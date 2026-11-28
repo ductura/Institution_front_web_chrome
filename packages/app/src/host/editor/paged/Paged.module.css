@@ -1,0 +1,31 @@
+/* ED-133: the sheet in the faculty's font, size and spacing, cut into pages by gaps between blocks. */
+.paged { font-family: var(--paged-font); font-size: var(--paged-size); line-height: var(--paged-line); }
+
+.paged :global(.ductura-page-gap) {
+  display: block;
+  height: calc(var(--paged-bottom) + var(--paged-top) + 26px);
+  margin: 0 calc(-1 * var(--paged-side));
+  user-select: none;
+  cursor: default;
+  font-style: normal;
+  font-weight: 400;
+  text-indent: 0;
+  background: linear-gradient(to bottom,
+    transparent var(--paged-bottom),
+    color-mix(in srgb, var(--ink) 12%, transparent) var(--paged-bottom),
+    color-mix(in srgb, var(--ink) 12%, transparent) calc(var(--paged-bottom) + 26px),
+    transparent calc(var(--paged-bottom) + 26px));
+}
+
+.paged :global(.ductura-page-gap) > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--paged-bottom);
+  padding: 0 var(--paged-side);
+  font-size: calc(var(--paged-size) * 0.92);
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.paged :global(.ductura-page-gap[data-align="right"]) > span { justify-content: flex-end; }

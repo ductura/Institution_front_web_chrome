@@ -10,7 +10,7 @@
 // phone gets "Brzi alati" above the keyboard. Only actions this editor has are offered; the rest stay hidden.
 import "./text-size.css";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { Button, ContextMenu, Dialog, type MenuEntry, type MenuPoint, type ShellTheme } from "@ductura/ui";
 import type { Editor } from "@tiptap/core";
 
@@ -42,6 +42,9 @@ import { SkeletonDialog } from "../areas/skeleton/SkeletonDialog";
 import { PageFormatDialog } from "@/components/editor/pages/PageFormatDialog";
 import { pagesMessages } from "@/components/editor/pages/messages.hr";
 import { pageFormatOf } from "../page-format/page-format-of";
+import { keepPaged, MIN_WIDTH_PX, readPaged, watchPaged } from "../paged/paged";
+import { PagedSheet } from "../paged/PagedSheet";
+import { pagedHr } from "../paged/messages.hr";
 import { useActiveProfile } from "../areas/skeleton/active-profile";
 import { useSkeletonAvailability } from "../areas/skeleton/use-skeleton-availability";
 import { skeletonMessages } from "../areas/skeleton/messages.hr";
@@ -274,6 +277,10 @@ export function StudentToolbar({ workPartsKey, footnoteDialog, confirmedWorkSche
   // ED-127: the selection the link goes on, kept while its dialog has the focus.
   const [linkAt, setLinkAt] = useState<{ from: number; to: number; href: string } | null>(null);
   const [recent, setRecent] = useState<string[]>(() => readRecent());
+  // ED-133: "List podijeljen na stranice", in the faculty's page format.
+  const [paged, setPaged] = useState(false);
+  useEffect(() => { setPaged(readPaged()); return watchPaged(setPaged); }, []);
+  const pageFormat = useMemo(() => pageFormatOf(workProfile ?? profileById(DEFAULT_PROFILE_ID) ?? null), [workProfile]);
   const writeOk = live(editor) && state.editable;
   const toast = useStudentToast();
   const openFind = useOpenFind();
@@ -356,6 +363,7 @@ export function StudentToolbar({ workPartsKey, footnoteDialog, confirmedWorkSche
     { id: "readingSettings", label: readingSettingsHr.menu },
     // F4-PM1-R12A: the page format from the faculty rules, read only, so also on a submitted work.
     { id: "pageFormat", label: pagesMessages.formatTitle },
+    { id: "viewPages", label: `${paged ? "✓ " : ""}${pagedHr.menu}` },
     ...textSizeItems(zoom),
     ...viewItems(clean, sheetToc),
     typoItem(typo),
@@ -415,6 +423,10 @@ export function StudentToolbar({ workPartsKey, footnoteDialog, confirmedWorkSche
         if (id === "citationSettings") setDialog("citation");
         else if (id === "readingSettings") setDialog("reading");
         else if (id === "pageFormat") setDialog("pageFormat");
+        else if (id === "viewPages") {
+          if (!paged && window.innerWidth < MIN_WIDTH_PX) toast(pagedHr.narrow);
+          else { keepPaged(!paged); toast(paged ? pagedHr.off : pagedHr.on); }
+        }
         else if (id === "structure") setDialog("structure");
         else if (id === "cleanText") setCleanText(setClean(document.documentElement, localStore, !clean));
         else if (id === "viewToc") setSheetToc(tocKey, !sheetToc);
@@ -471,7 +483,8 @@ export function StudentToolbar({ workPartsKey, footnoteDialog, confirmedWorkSche
           return true;
         }} />}
       {dialog === "citation" && <EditorCitationSettings onClose={() => setDialog(null)} />}
-      {dialog === "pageFormat" && <PageFormatDialog format={pageFormatOf(workProfile ?? profileById(DEFAULT_PROFILE_ID) ?? null)} onClose={() => setDialog(null)} />}
+      {dialog === "pageFormat" && <PageFormatDialog format={pageFormat} onClose={() => setDialog(null)} />}
+      <PagedSheet editor={editor} format={pageFormat} />
       {/* Always mounted: it creates the reading store, which puts the saved data-reading-* on <html> after a refresh. */}
       <ReadingSettingsDialog open={dialog === "reading"} onClose={() => setDialog(null)} />
       {v3.dialog}
