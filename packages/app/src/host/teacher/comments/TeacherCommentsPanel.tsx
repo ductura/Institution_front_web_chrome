@@ -15,6 +15,8 @@ import { consultationHr as tp } from "@/components/teacher/comments/messages.hr"
 import type { PlacedThread } from "@/components/teacher/TeacherComments";
 import styles from "@/components/teacher/LiveWorkView.module.css";
 
+import { useNarrow } from "../work/review/CardTable";
+import { ALONG_WIDE, alongText, bandIn, useScreenTick, viewOf } from "./along-text";
 import { COMMENT_TOAST_MS, teacherCommentsMessages as t } from "./messages.hr";
 import { entryWho, revisionLabel, threadTitle } from "./model";
 
@@ -205,7 +207,7 @@ function ConsultationPrint({ placed, nodeOrder, current }: {
  * Same data and props as the shared `TeacherComments`; the list comes from the server only.
  */
 export default function TeacherCommentsPanel({
-  documentId, outcome, placed, nodeOrder, draft, revision, current, readOnly = false, insert = null, onReload, onDraftDone, onShow,
+  documentId, outcome, placed, nodeOrder, draft, revision, current, readOnly = false, insert = null, textRoot, onReload, onDraftDone, onShow,
 }: {
   documentId: string;
   outcome: ListOutcome | null;
@@ -218,11 +220,23 @@ export default function TeacherCommentsPanel({
   readOnly?: boolean;
   /** A text from the comment bank for the new comment (WEB-V17-BANK-INSERT). */
   insert?: BankInsertion | null;
+  /** ED-131: the text on screen, for „Uz tekst”; absent, the panel has no such switch. */
+  textRoot?: () => HTMLElement | null;
   onReload: () => void;
   onDraftDone: () => void;
   onShow: (range: TextRange) => void;
 }) {
   const [toast, setToast] = useState("");
+  const [along, setAlong] = useState(false);
+  const wide = useNarrow(ALONG_WIDE);
+  // Only a text drawn with paragraph ids can be followed; another view of the text has no switch.
+  const shownText = textRoot?.() ?? null;
+  const canAlong = wide && outcome?.kind === "ok" && placed.length > 0 && shownText?.querySelector("[data-node-id]") != null;
+  const alongOn = canAlong && along;
+  // Read again whenever the text moves on screen; the tick only asks for a new render.
+  useScreenTick(alongOn);
+  const root = alongOn ? shownText : null;
+  const listed = root ? alongText(placed, (id) => bandIn(root, id), viewOf(root)) : placed;
   useEffect(() => {
     if (!toast) return;
     const timer = setTimeout(() => setToast(""), COMMENT_TOAST_MS);
@@ -234,10 +248,16 @@ export default function TeacherCommentsPanel({
   else if (outcome.kind === "forbidden") list = <p className={styles.muted}>{c.notAvailable}</p>;
   else if (outcome.kind !== "ok") list = <p className={styles.muted} role="status">{c[outcome.kind]}</p>;
   else if (placed.length === 0) list = <p className={styles.muted}>{t.empty}</p>;
-  else list = placed.map((p) => (
-    <ThreadCard key={p.thread.id} placed={p} current={current} readOnly={readOnly}
-      onChanged={onReload} onShow={onShow} onToast={setToast} />
-  ));
+  else list = <>
+    {root && listed.length === 0 && <p className={styles.muted}>{t.along.none}</p>}
+    {listed.map((p) => (
+      <ThreadCard key={p.thread.id} placed={p} current={current} readOnly={readOnly}
+        onChanged={onReload} onShow={onShow} onToast={setToast} />
+    ))}
+    {root && listed.length < placed.length && (
+      <p className={styles.muted}>{t.along.rest.replace("{n}", String(placed.length - listed.length))}</p>
+    )}
+  </>;
 
   const titleId = useId();
   return (
@@ -249,6 +269,13 @@ export default function TeacherCommentsPanel({
           documentId={documentId} anchor={draft} revision={revision} current={current} insert={insert}
           onDone={(created) => { onDraftDone(); if (created) { setToast(t.added); onReload(); } }} />
       ) : <p className={styles.muted}>{t.hint}</p>)}
+      {canAlong && (
+        <div className={styles.actions} data-along>
+          <button type="button" className={along ? "btn" : "btn secondary"} aria-pressed={along}
+            onClick={() => setAlong((on) => !on)}>{t.along.button}</button>
+          <span className={styles.muted}>{along ? t.along.on : t.along.off}</span>
+        </div>
+      )}
       {list}
       <p role="status" hidden={!toast}>{toast}</p>
       <div className={styles.actions}>
