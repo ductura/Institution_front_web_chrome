@@ -51,7 +51,6 @@ export const n13Messages = {
   keptNote: "Zapis o produljenju (stari i novi rok, tko i kada) se ne briše.",
   allStudents: "Svi studenti zadatka",
   newDue: "novi rok",
-  oldDue: "Stari rok",
   reasonLabel: "razlog",
   recordedBy: "zabilježio",
   byYou: "Vi",

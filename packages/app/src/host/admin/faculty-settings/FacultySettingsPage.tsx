@@ -1,6 +1,6 @@
 "use client";
 
-import { ActionRow, Button, Card, SummaryList } from "@ductura/ui";
+import { ActionRow, Button, Card } from "@ductura/ui";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 import { messagesHr } from "@/lib/i18n/messages.hr";
@@ -77,10 +77,10 @@ export default function FacultySettingsPage() {
         {(rows) => {
           const sum = summariseRetention(rows);
           return (
-            <SummaryList rows={[
-              { id: "count", label: t.retention.title, value: t.retention.count(sum.decided, sum.total) },
-              ...(sum.awaiting ? [{ id: "awaiting", label: t.retention.awaiting, value: "" }] : []),
-            ]} />
+            <>
+              <p>{t.retention.count(sum.decided, sum.total)}</p>
+              {sum.awaiting && <p>{t.retention.awaiting}</p>}
+            </>
           );
         }}
       </Panel>
