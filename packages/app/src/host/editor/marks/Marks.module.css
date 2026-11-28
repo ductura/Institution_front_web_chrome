@@ -19,4 +19,6 @@
 .pick p { margin: 0 0 6px; padding: 8px 9px 0; font-size: 13px; }
 .actions { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 9px 6px; }
 .level { color: var(--ink-muted); font-size: 12px; }
+/* ED-132: the source's entry, as it will stand in the bibliography. */
+.pick p.entry { font-style: italic; color: var(--ink); }
 .legendRow { display: grid; grid-template-columns: 9rem 1fr; gap: 4px 12px; margin: 6px 0; }
