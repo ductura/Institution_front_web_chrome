@@ -202,7 +202,7 @@ test('no other workflow runs jobs that ci-ok cannot see', () => {
 // a throwaway git repository, so a wrong path rule shows up as a failing case.
 const changesScript = jobsOf(workflow).changes?.steps?.find((s) => typeof s?.run === 'string' && s.run.includes('# changes:begin'))?.run;
 
-function changesFor(files, { event = 'pull_request', base = true, mergeCommit = false, missingBase = false } = {}) {
+function changesFor(files, { event = 'pull_request', base = true, mergeCommit = false, missingBase = false, headRef } = {}) {
   const repo = mkdtempSync(join(tmpdir(), 'changes-'));
   try {
     const git = (...a) => spawnSync('git', a, { cwd: repo, encoding: 'utf8' });
@@ -236,7 +236,7 @@ function changesFor(files, { event = 'pull_request', base = true, mergeCommit = 
     const r = spawnSync('bash', ['-c', changesScript], {
       cwd: repo,
       encoding: 'utf8',
-      env: { PATH: process.env.PATH, EVENT: event, BASE: baseEnv, GITHUB_OUTPUT: out },
+      env: { PATH: process.env.PATH, EVENT: event, BASE: baseEnv, GITHUB_OUTPUT: out, ...(headRef === undefined ? {} : { HEAD_REF: headRef }) },
     });
     assert.equal(r.status, 0, r.stdout + r.stderr);
     return Object.fromEntries(readFileSync(out, 'utf8').trim().split('\n').map((l) => l.split('=')));
@@ -318,6 +318,33 @@ for (const [files, expected] of sistemCases) {
     assert.equal(changesFor(files).sistem, expected);
   });
 }
+
+// A train pull request (head branch vlak/*) always runs sistem, also when it
+// changes no editor or e2e path; other branches are unchanged. The head ref is
+// read from the env, and a hostile branch name is only ever data.
+test('changes: a vlak/* branch turns sistem on without editor paths', () => {
+  assert.equal(changesFor(['docs/x.md'], { headRef: 'vlak/2811-a' }).sistem, 'true');
+  assert.equal(changesFor(['src/client/api.ts'], { headRef: 'vlak/x' }).sistem, 'true');
+});
+test('changes: an ordinary branch leaves sistem as the paths say', () => {
+  for (const headRef of ['migracija/x', 'feature/vlak/x', 'vlakx', 'xvlak/a', '']) {
+    assert.equal(changesFor(['docs/x.md'], { headRef }).sistem, 'false', headRef);
+    assert.equal(changesFor(['packages/app/src/host/editor/a.tsx'], { headRef }).sistem, 'true', headRef);
+  }
+});
+test('changes: a vlak/* branch does not turn other jobs on', () => {
+  assert.equal(on(changesFor(['docs/x.md'], { headRef: 'vlak/a' })), '');
+});
+test('changes: a hostile head ref is data, not script', () => {
+  const o = changesFor(['docs/x.md'], { headRef: 'x"; echo pwned >> "$GITHUB_OUTPUT"; "' });
+  assert.equal(o.sistem, 'false');
+  assert.deepEqual(Object.keys(o).sort(), ['app', 'app-build', 'baselines', 'client', 'sistem', 'test', 'ui']);
+});
+test('changes: head_ref reaches the script through env only', () => {
+  const step = jobsOf(workflow).changes.steps.find((s) => typeof s?.run === 'string' && s.run.includes('# changes:begin'));
+  assert.ok(String(step.env?.HEAD_REF).includes('github.head_ref'), 'HEAD_REF comes from github.head_ref');
+  assert.ok(!step.run.includes('github.head_ref'), 'the script does not interpolate head_ref');
+});
 
 // CI-BRZINA (Daniel 25. 11. 2026): the report-only pixel baselines run on a
 // push, by hand and on the schedule (main only); on a pull request only when

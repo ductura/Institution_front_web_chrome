@@ -73,6 +73,7 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD_REF: ${{ github.head_ref }}
         run: |
           # changes:begin
           set -uo pipefail
@@ -101,6 +102,11 @@ jobs:
           a="$(hit '^(packages/|src/|locales/)')"
           b="$(hit '^(catalog/|packages/ui/)')"
           s="$(hit '^(packages/app/src/host/editor/|e2e/sistem/|playwright\.sistem\.config\.ts$|src/client/migration-contract)')"
+          # A train pull request (branch vlak/*) always runs the system pass,
+          # whatever paths it changes: a train carries many changes, and a
+          # skipped sistem on it left the base red (train #1166). head_ref is
+          # passed through env, never interpolated into this script.
+          case "${HEAD_REF:-}" in vlak/*) s=true ;; esac
           emit "$t" "$c" "$u" "$a" "$b" "$s"
           # changes:end
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
