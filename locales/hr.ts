@@ -1648,8 +1648,7 @@ export const hr = {
     lead: "Polazno pravilo fakulteta za svaku vrstu rada i sve njegove objavljene verzije. Zaslon je samo za čitanje. Objavljena verzija se ne mijenja; nova verzija dolazi uz nju.",
     currentHeading: "Pravila na snazi",
     currentNote: "Za svaku vrstu rada vrijedi zadnja objavljena verzija.",
-    version: "Verzija {n}",
-    publishedOn: "objavljena {date}",
+    versionOf: "Verzija {n} · objavljena {date}",
     aiPolicy: "AI pomoć",
     policies: {
       prohibited: "Nije dopuštena",
@@ -1737,6 +1736,7 @@ export const hr = {
     older: "Prikaži starije dane",
     newest: "Prikaži najnovije dane",
     noOlder: "Starijih otvaranja nema.",
+    notFound: "Dnevnik pristupa nije dostupan ovom računu.",
     notStarted: "Rad još nije započet, pa ga nitko nije otvorio.",
     signInFirst: "Za dnevnik pristupa prijavite se.",
     signIn: "Prijava",
