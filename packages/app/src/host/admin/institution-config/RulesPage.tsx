@@ -93,7 +93,8 @@ function WorkTypeRules({ row, onPublished, onStale, onDenied }: {
         {current === null ? <p>{t.noVersion}</p> : (
           <>
             <p className={styles.meta}>
-              <span>{copy.versionOf.replace("{n}", String(current.versionNo)).replace("{date}", date.format(new Date(current.publishedAt)))}</span>
+              <span>{copy.version.replace("{n}", String(current.versionNo))}</span>
+              <span>{copy.publishedOn.replace("{date}", date.format(new Date(current.publishedAt)))}</span>
               <Tag>{t.readOnlyVersion}</Tag>
             </p>
             <dl className={styles.kv}>
