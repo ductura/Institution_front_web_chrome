@@ -51,6 +51,19 @@ describe("Postavke ustanove (OPE-R08)", () => {
     expect(text()).toContain(t.historyHeading);
     expect(calls.map((c) => c.method)).toEqual(["GET"]);
   });
+  it("U-06: verzija, datum i oznaka „samo za čitanje” su zasebni elementi, bez zareza među njima", async () => {
+    stub(() => Response.json({ current: v2, versions: [v1, v2] }));
+    await mount();
+    const meta = [...host!.querySelectorAll("p")].find((p) => p.textContent?.includes(t.readOnlyVersion));
+    expect(meta).toBeDefined();
+    const facts = [...meta!.children].map((c) => c.textContent);
+    expect(facts).toHaveLength(3);
+    expect(facts[0]).toBe(t.version.replace("{n}", "2"));
+    expect(facts[1]).toMatch(/^na snazi od /);
+    expect(facts[2]).toBe(t.readOnlyVersion);
+    expect(meta!.textContent).not.toContain(",");
+    expect(meta!.textContent).not.toContain("·");
+  });
   it("greška poslužitelja nije prazno stanje", async () => {
     stub(() => Response.json({ error: "unavailable", code: "unavailable", messageKey: "errors.unavailable", status: 503 }, { status: 503 }));
     await mount();
