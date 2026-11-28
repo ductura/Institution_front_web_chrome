@@ -19,14 +19,14 @@ const EDGE = 4;
  * A thread that is not placed in the text, or whose paragraph is not drawn, is left out.
  */
 export function alongText(placed: readonly PlacedThread[], bandOf: (nodeId: string) => Band | null, view: Band): PlacedThread[] {
-  const seen: { p: PlacedThread; top: number; i: number }[] = [];
+  const seen: { p: PlacedThread; y: number; i: number }[] = [];
   placed.forEach((p, i) => {
     if (p.range === null) return;
     const band = bandOf(p.range.nodeId);
     if (band === null || band.bottom <= view.top + EDGE || band.top >= view.bottom - EDGE) return;
-    seen.push({ p, top: band.top, i });
+    seen.push({ p, y: band.top, i });
   });
-  seen.sort((a, b) => a.top - b.top || (a.p.range?.start ?? 0) - (b.p.range?.start ?? 0) || a.i - b.i);
+  seen.sort((a, b) => a.y - b.y || (a.p.range?.start ?? 0) - (b.p.range?.start ?? 0) || a.i - b.i);
   return seen.map((x) => x.p);
 }
 
