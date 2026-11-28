@@ -15,9 +15,9 @@ export function courseHolders(roles: Pick<Roles, "confirmed">): readonly CourseH
 }
 
 /** institution.teacher-roles.get through the shared client; the administrator picks a holder by name (U-01). */
-export async function readCourseHolders(api = createApi()): Promise<CourseHoldersRead> {
+export async function readCourseHolders(call = createApi()): Promise<CourseHoldersRead> {
   try {
-    const result = await api("institution.teacher-roles.get", { params: undefined, query: {}, body: undefined });
+    const result = await call("institution.teacher-roles.get", { params: undefined, query: {}, body: undefined });
     if (result.ok) return { kind: "ready", holders: courseHolders(result.body) };
     if (result.status === 401) return { kind: "signedOut" };
     return { kind: result.status === 403 ? "forbidden" : "unavailable" };
