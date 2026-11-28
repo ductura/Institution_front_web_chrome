@@ -63,7 +63,8 @@ function ConfigForm({ current, versions, onPublished, onStale, onDenied }: {
         {current === null ? <p>{t.noVersion}</p> : (
           <>
             <p className={styles.meta}>
-              <span>{t.versionOf.replace("{n}", String(current.version)).replace("{date}", date.format(new Date(current.effectiveFrom)))}</span>
+              <span>{t.version.replace("{n}", String(current.version))}</span>
+              <span>{t.effectiveFrom.replace("{date}", date.format(new Date(current.effectiveFrom)))}</span>
               <Tag>{t.readOnlyVersion}</Tag>
             </p>
             <dl className={styles.kv}>
