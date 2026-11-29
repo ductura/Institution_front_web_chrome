@@ -1,0 +1,553 @@
+/**
+ * Canonical document model (F1 step F1-2a).
+ *
+ * Plain TypeScript: no React, no Supabase, no editor library. The canonical
+ * document is the academic source of truth; editor state is only a projection
+ * of it, never the other way around.
+ *
+ * F1 node model (dossier §5): text blocks of one level (paragraph, heading 1-3
+ * and, from E1, the bullet list item and the quote paragraph) and a single
+ * inline type (text with bold/italic marks). Blocks never nest: a list is
+ * consecutive list items, a block quote consecutive quote paragraphs. Ids are opaque UUIDs and
+ * are part of the canonical identity of a node, not a rendering detail.
+ */
+
+/** Schema version stamped on every canonical document produced in F1. */
+export const DOCUMENT_SCHEMA_VERSION = 1;
+
+/**
+ * Document v2: the citation node and the list of sources
+ * (docs/contracts/document-schema-v2.md, DAN-619). Accepted by
+ * `validateVersionedDocument` only; `validateDocument` and every caller that
+ * expects a v1 document still refuse it. A work keeps the version of its
+ * revision zero, and a v1 document never changes version on load,
+ * normalisation or sync: `schemaVersion` is in the hashed bytes.
+ */
+export const DOCUMENT_SCHEMA_VERSION_V2 = 2;
+
+/**
+ * Document v3: footnote, cross reference and the citation attributes `via`
+ * and `rq` (docs/contracts/document-schema-v3.md). Like v2 it is accepted by
+ * `validateVersionedDocument` only, and no work changes version.
+ */
+export const DOCUMENT_SCHEMA_VERSION_V3 = 3;
+
+declare const nodeIdBrand: unique symbol;
+
+/**
+ * Opaque node identity. Branded so a raw `string` cannot be passed where a
+ * validated node id is expected; at runtime it is just the UUID text.
+ */
+export type NodeId = string & { readonly [nodeIdBrand]: "NodeId" };
+
+/**
+ * RFC 4122 shape: 8-4-4-4-12 hex, version nibble 1-8, variant nibble 8/9/a/b.
+ * Case-insensitive on input; ids we mint are lowercase. The nil UUID and
+ * other version-0 strings are deliberately rejected: they are never a real
+ * identity and would silently collide across documents.
+ */
+const NODE_ID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+/** Structural check only: says nothing about whether the id exists anywhere. */
+export function isNodeId(value: unknown): value is NodeId {
+  return typeof value === "string" && NODE_ID_PATTERN.test(value);
+}
+
+/**
+ * Mints a new node id. `uuidFn` is injectable so tests and future replay
+ * tooling stay deterministic; the default is the platform CSPRNG.
+ *
+ * Throws if the generator returns something that is not a UUID, because a
+ * malformed id would poison the document and every later CAS round-trip.
+ */
+export function newNodeId(uuidFn: () => string = defaultUuid): NodeId {
+  const candidate = uuidFn();
+  if (!isNodeId(candidate)) {
+    throw new Error(`newNodeId: generator returned a non-UUID value`);
+  }
+  return candidate;
+}
+
+function defaultUuid(): string {
+  return crypto.randomUUID();
+}
+
+/** Inline formatting available in F1. */
+export type Mark = "bold" | "italic";
+
+/** Canonical mark order: bold before italic. Stored arrays are sorted by it. */
+export const MARK_ORDER: readonly Mark[] = ["bold", "italic"];
+
+const MARK_RANK: Record<Mark, number> = { bold: 0, italic: 1 };
+
+export function isMark(value: unknown): value is Mark {
+  return value === "bold" || value === "italic";
+}
+
+/** Sort comparator for the canonical mark order. */
+export function compareMarks(a: Mark, b: Mark): number {
+  return MARK_RANK[a] - MARK_RANK[b];
+}
+
+/** True when `marks` is deduplicated and in canonical order. */
+export function marksAreCanonical(marks: readonly Mark[]): boolean {
+  for (let i = 1; i < marks.length; i += 1) {
+    if (compareMarks(marks[i - 1]!, marks[i]!) >= 0) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/** Deduplicates and sorts marks into canonical order. Pure. */
+export function canonicalMarks(marks: readonly Mark[]): Mark[] {
+  return [...new Set(marks)].sort(compareMarks);
+}
+
+/** Set equality on two canonical mark arrays. */
+export function marksEqual(a: readonly Mark[], b: readonly Mark[]): boolean {
+  const left = canonicalMarks(a);
+  const right = canonicalMarks(b);
+  return left.length === right.length && left.every((mark, i) => mark === right[i]);
+}
+
+/** The only inline node in F1. `text` is always non-empty in a valid document. */
+export type InlineNode = {
+  type: "text";
+  text: string;
+  marks: Mark[];
+};
+
+export type ParagraphNode = {
+  type: "paragraph";
+  id: NodeId;
+  children: InlineNode[];
+};
+
+export type HeadingLevel = 1 | 2 | 3;
+
+export type HeadingNode = {
+  type: "heading";
+  id: NodeId;
+  level: HeadingLevel;
+  children: InlineNode[];
+};
+
+/**
+ * One item of a bullet list (E1, #823). A flat text block like a paragraph:
+ * consecutive items are shown as one list, and there is no nesting.
+ */
+export type BulletItemNode = {
+  type: "bulletItem";
+  id: NodeId;
+  children: InlineNode[];
+};
+
+/**
+ * One paragraph of a block quote (E1, #823). A flat text block like a
+ * paragraph: consecutive quote paragraphs are shown as one block quote.
+ */
+export type QuoteNode = {
+  type: "quote";
+  id: NodeId;
+  children: InlineNode[];
+};
+
+export type DocumentNode = ParagraphNode | HeadingNode | BulletItemNode | QuoteNode;
+
+/** Block types whose only fields are `type`, `id` and `children`. */
+export const PLAIN_BLOCK_TYPES = ["paragraph", "bulletItem", "quote"] as const;
+
+export type PlainBlockType = (typeof PLAIN_BLOCK_TYPES)[number];
+
+export function isPlainBlockType(value: unknown): value is PlainBlockType {
+  return (PLAIN_BLOCK_TYPES as readonly unknown[]).includes(value);
+}
+
+/**
+ * The block types each accepted document version takes, and the only list of
+ * accepted versions. A version is accepted only with its own entry here; a
+ * new node joins the version that brings it, never v1.
+ */
+export const DOCUMENT_BLOCK_TYPES_BY_VERSION: ReadonlyMap<number, ReadonlySet<string>> = new Map([
+  [DOCUMENT_SCHEMA_VERSION, new Set<string>(["heading", ...PLAIN_BLOCK_TYPES])],
+  [DOCUMENT_SCHEMA_VERSION_V2, new Set<string>(["heading", ...PLAIN_BLOCK_TYPES])],
+  [DOCUMENT_SCHEMA_VERSION_V3, new Set<string>(["heading", ...PLAIN_BLOCK_TYPES])],
+]);
+
+export type DocumentSchemaVersion =
+  | typeof DOCUMENT_SCHEMA_VERSION
+  | typeof DOCUMENT_SCHEMA_VERSION_V2
+  | typeof DOCUMENT_SCHEMA_VERSION_V3;
+
+export function isAcceptedDocumentSchemaVersion(value: unknown): value is DocumentSchemaVersion {
+  return typeof value === "number" && DOCUMENT_BLOCK_TYPES_BY_VERSION.has(value);
+}
+
+/**
+ * A whole document. Always at least one block node: an "empty document" is one
+ * paragraph with no children, never an empty `nodes` array.
+ */
+export type CanonicalDocument = {
+  schemaVersion: typeof DOCUMENT_SCHEMA_VERSION;
+  nodes: DocumentNode[];
+};
+
+export function isHeadingLevel(value: unknown): value is HeadingLevel {
+  return value === 1 || value === 2 || value === 3;
+}
+
+/** Builder for a text node; marks are canonicalised for the caller. */
+export function textNode(text: string, marks: readonly Mark[] = []): InlineNode {
+  return { type: "text", text, marks: canonicalMarks(marks) };
+}
+
+export function paragraphNode(id: NodeId, children: readonly InlineNode[] = []): ParagraphNode {
+  return { type: "paragraph", id, children: [...children] };
+}
+
+export function headingNode(
+  id: NodeId,
+  level: HeadingLevel,
+  children: readonly InlineNode[] = [],
+): HeadingNode {
+  return { type: "heading", id, level, children: [...children] };
+}
+
+export function bulletItemNode(id: NodeId, children: readonly InlineNode[] = []): BulletItemNode {
+  return { type: "bulletItem", id, children: [...children] };
+}
+
+export function quoteNode(id: NodeId, children: readonly InlineNode[] = []): QuoteNode {
+  return { type: "quote", id, children: [...children] };
+}
+
+// ---------------------------------------------------------------------------
+// Document v2 (docs/contracts/document-schema-v2.md §1 to §3)
+
+declare const sourceIdBrand: unique symbol;
+
+/** Id of a source record: a canonical lowercase UUID v4 (contract §2.1). */
+export type SourceId = string & { readonly [sourceIdBrand]: "SourceId" };
+
+/** The pattern of `STEP_NODE_ID` (edit-step.ts): lowercase v4, nil refused. */
+const SOURCE_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+export function isSourceId(value: unknown): value is SourceId {
+  return typeof value === "string" && SOURCE_ID_PATTERN.test(value);
+}
+
+/** Most sources one document holds (contract §1). */
+export const MAX_DOCUMENT_SOURCES = 500;
+/** Longest citation locator, in code points (contract §3.1). */
+export const MAX_CITATION_LOCATOR_CODE_POINTS = 100;
+export const MAX_SOURCE_AUTHORS = 50;
+export const MAX_SOURCE_EDITORS = 20;
+export const MAX_SOURCE_URL_LENGTH = 2048;
+
+/** Longest value of each text field of a source, in code points (§2.3). */
+export const SOURCE_TEXT_FIELD_MAX = {
+  title: 1000,
+  bookTitle: 1000,
+  journal: 500,
+  name: 300,
+  publisher: 300,
+  family: 200,
+  given: 200,
+  place: 200,
+  acronym: 50,
+  volume: 50,
+  issue: 50,
+  pages: 50,
+} as const;
+
+/**
+ * Inline atom pointing at a source (D-134, D-226). No marks, no text: it takes
+ * one position. `locator`, when present, is 1 to 100 code points.
+ */
+export type CitationNode = {
+  type: "citation";
+  sourceId: SourceId;
+  locator?: string;
+};
+
+export type InlineNodeV2 = InlineNode | CitationNode;
+
+export type ParagraphNodeV2 = { type: "paragraph"; id: NodeId; children: InlineNodeV2[] };
+export type BulletItemNodeV2 = { type: "bulletItem"; id: NodeId; children: InlineNodeV2[] };
+export type QuoteNodeV2 = { type: "quote"; id: NodeId; children: InlineNodeV2[] };
+
+/** A heading takes no citation (contract §3.1), so it is the v1 heading. */
+export type DocumentNodeV2 = ParagraphNodeV2 | HeadingNode | BulletItemNodeV2 | QuoteNodeV2;
+
+export type SourcePerson = { kind: "person"; family: string; given: string };
+export type SourceOrganization = { kind: "organization"; name: string; acronym?: string };
+export type SourceAuthor = SourcePerson | SourceOrganization;
+
+type DocumentSourceBase = {
+  id: SourceId;
+  authors: SourceAuthor[];
+  year: number;
+  title: string;
+};
+
+/**
+ * A source record as the document stores it (contract §2). The fields of
+ * `Source` in `src/domain/citation/types.ts` without `yearSuffix`, which the
+ * formatter derives from the whole list, plus the `id` citations point at.
+ */
+export type DocumentSource =
+  | (DocumentSourceBase & { type: "book"; place: string; publisher: string })
+  | (DocumentSourceBase & {
+      type: "article";
+      journal: string;
+      volume?: string;
+      issue?: string;
+      pages?: string;
+    })
+  | (DocumentSourceBase & {
+      type: "chapter";
+      editors: SourcePerson[];
+      bookTitle: string;
+      place: string;
+      publisher: string;
+      pages?: string;
+    })
+  | (DocumentSourceBase & { type: "web"; url: string; accessed: string });
+
+export const SOURCE_TYPES = ["book", "article", "chapter", "web"] as const;
+
+export type SourceType = (typeof SOURCE_TYPES)[number];
+
+export type CanonicalDocumentV2 = {
+  schemaVersion: typeof DOCUMENT_SCHEMA_VERSION_V2;
+  nodes: DocumentNodeV2[];
+  sources: DocumentSource[];
+};
+
+/** A document of any accepted version. */
+export type VersionedDocument = CanonicalDocument | CanonicalDocumentV2 | CanonicalDocumentV3;
+
+export function citationNode(sourceId: SourceId, locator?: string): CitationNode {
+  return locator === undefined
+    ? { type: "citation", sourceId }
+    : { type: "citation", sourceId, locator };
+}
+
+// ---------------------------------------------------------------------------
+// Document v3 (docs/contracts/document-schema-v3.md §1 to §3)
+
+/** Longest `via` of a citation, in code points (contract v3 §3.2). */
+export const MAX_CITATION_VIA_CODE_POINTS = 200;
+/** Longest text of a footnote, in code points (contract v3 §3.3). */
+export const MAX_FOOTNOTE_TEXT_CODE_POINTS = 2000;
+
+declare const requestIdBrand: unique symbol;
+
+/** Id of a "Mentor traži potvrdu" request kept outside the document (§3.2). */
+export type RequestId = string & { readonly [requestIdBrand]: "RequestId" };
+
+/** `rq` has the form of `sourceId`: a lowercase UUID v4, nil refused. */
+export function isRequestId(value: unknown): value is RequestId {
+  return typeof value === "string" && SOURCE_ID_PATTERN.test(value);
+}
+
+/**
+ * `targetId` of a cross reference (§3.4): a block id in the form an edit step
+ * writes it (lowercase UUID v4), narrower than `isNodeId` on purpose.
+ */
+export function isCrossReferenceTarget(value: unknown): value is NodeId {
+  return typeof value === "string" && SOURCE_ID_PATTERN.test(value);
+}
+
+/** The v2 citation with the optional `via` (§3.2) and `rq`. */
+export type CitationNodeV3 = CitationNode & { via?: string; rq?: RequestId };
+
+/** Plain text, no marks, one position (§3.3). Its number is derived. */
+export type FootnoteNode = { type: "footnote"; text: string };
+
+/**
+ * Points at a block by id (§3.4). A target that is no block, or no heading,
+ * is valid and shown as a cross reference without a target.
+ */
+export type CrossReferenceNode = { type: "crossReference"; targetId: NodeId };
+
+export type InlineNodeV3 = InlineNode | CitationNodeV3 | FootnoteNode | CrossReferenceNode;
+
+export type ParagraphNodeV3 = { type: "paragraph"; id: NodeId; children: InlineNodeV3[] };
+export type BulletItemNodeV3 = { type: "bulletItem"; id: NodeId; children: InlineNodeV3[] };
+export type QuoteNodeV3 = { type: "quote"; id: NodeId; children: InlineNodeV3[] };
+
+/** A heading takes no atom (§3.1), so it is the v1 heading. */
+export type DocumentNodeV3 = ParagraphNodeV3 | HeadingNode | BulletItemNodeV3 | QuoteNodeV3;
+
+export type CanonicalDocumentV3 = {
+  schemaVersion: typeof DOCUMENT_SCHEMA_VERSION_V3;
+  nodes: DocumentNodeV3[];
+  sources: DocumentSource[];
+};
+
+export function footnoteNode(text: string): FootnoteNode {
+  return { type: "footnote", text };
+}
+
+export function crossReferenceNode(targetId: NodeId): CrossReferenceNode {
+  return { type: "crossReference", targetId };
+}
+
+// ---------------------------------------------------------------------------
+// Document v4 (docs/contracts/document-schema-v4.md §1 to §4). Read by
+// `validateDocumentV4` only until the consumers take v4 (contract §11); it
+// is not yet in `DOCUMENT_BLOCK_TYPES_BY_VERSION` or `VersionedDocument`.
+
+export const DOCUMENT_SCHEMA_VERSION_V4 = 4;
+
+/** Longest `tex` of a block formula and of an inline formula (§4.1). */
+export const MAX_FORMULA_TEX_CODE_POINTS = 4000;
+export const MAX_INLINE_FORMULA_TEX_CODE_POINTS = 1000;
+/** Longest `caption` of a code block (§4.2). */
+export const MAX_CODE_CAPTION_CODE_POINTS = 300;
+/** Longest `href` of a link mark (§3). */
+export const MAX_LINK_HREF_LENGTH = 2048;
+
+export const CODE_LANGUAGES = ["c", "html", "java", "javascript", "python", "r", "sql"] as const;
+export type CodeLanguage = (typeof CODE_LANGUAGES)[number];
+
+export const BOX_KINDS = [
+  "definition",
+  "theorem",
+  "lemma",
+  "corollary",
+  "example",
+  "remark",
+  "proof",
+] as const;
+export type BoxKind = (typeof BOX_KINDS)[number];
+
+export type HighlightMark = { color: string; type: "highlight" };
+export type LangMark = { lang: string; type: "lang" };
+export type LinkMark = { href: string; type: "link" };
+export type PasteMark = { pasteId: string; sourceId?: SourceId; type: "paste" };
+
+/** A mark without attributes is a string, one with attributes an object (§3). */
+export type MarkV4 =
+  Mark | "sup" | "sub" | "imported" | HighlightMark | LangMark | LinkMark | PasteMark;
+
+/** Canonical order of mark types (§3); each type appears at most once. */
+export const MARK_V4_ORDER = [
+  "bold",
+  "italic",
+  "sup",
+  "sub",
+  "highlight",
+  "lang",
+  "link",
+  "paste",
+  "imported",
+] as const;
+export type MarkV4Type = (typeof MARK_V4_ORDER)[number];
+
+export function markV4Type(mark: MarkV4): MarkV4Type {
+  return typeof mark === "string" ? mark : mark.type;
+}
+
+export type TextNodeV4 = { type: "text"; text: string; marks: MarkV4[] };
+export type InlineFormulaNode = { type: "inlineFormula"; tex: string };
+export type InlineNodeV4 =
+  TextNodeV4 | CitationNodeV3 | FootnoteNode | CrossReferenceNode | InlineFormulaNode;
+
+export type ParagraphNodeV4 = {
+  type: "paragraph";
+  id: NodeId;
+  children: InlineNodeV4[];
+  variantGroup?: string;
+};
+export type HeadingNodeV4 = {
+  type: "heading";
+  id: NodeId;
+  level: HeadingLevel;
+  children: TextNodeV4[];
+};
+export type BulletItemNodeV4 = { type: "bulletItem"; id: NodeId; children: InlineNodeV4[] };
+export type QuoteNodeV4 = { type: "quote"; id: NodeId; children: InlineNodeV4[] };
+/**
+ * An item of a numbered list (contract v4 §2.2, SRV#754): a flat text block
+ * like the bullet item, with no field but `type`, `id` and `children`; no
+ * nesting. The number is never stored: it is the item's position in a run of
+ * consecutive items (`orderedListNumbers`), so the editor and the export
+ * always agree.
+ */
+export type OrderedItemNodeV4 = { type: "orderedItem"; id: NodeId; children: InlineNodeV4[] };
+/** Text only, every text node with `marks: []` (§4.2). */
+export type CodeBlockNode = {
+  type: "codeBlock";
+  id: NodeId;
+  children: TextNodeV4[];
+  language?: CodeLanguage;
+  caption?: string;
+};
+/** The only nesting of v4: one or more paragraphs (§4.3). */
+export type BoxNode = { type: "box"; id: NodeId; kind: BoxKind; children: ParagraphNodeV4[] };
+export type FormulaNode = { type: "formula"; id: NodeId; tex: string };
+export type PageBreakNode = { type: "pageBreak"; id: NodeId };
+
+export type DocumentNodeV4 =
+  | ParagraphNodeV4
+  | HeadingNodeV4
+  | BulletItemNodeV4
+  | OrderedItemNodeV4
+  | QuoteNodeV4
+  | CodeBlockNode
+  | BoxNode
+  | FormulaNode
+  | PageBreakNode
+  | TableNode
+  | ImageNode;
+
+/** Document v4, the image (contract v4 §5.2) and the cover (§7). */
+export type ImageCrop = { bottom: number; left: number; right: number; top: number };
+export type ImageNode = {
+  type: "image";
+  id: NodeId;
+  widthPercent: number;
+  align: "left" | "center" | "right";
+  landscape: boolean;
+  attachmentId?: string;
+  attachmentSha256?: string;
+  crop?: ImageCrop;
+  title?: string;
+  source?: string;
+};
+export type CoverV4 = { study?: string; place?: string; date?: string };
+
+export type CanonicalDocumentV4 = {
+  schemaVersion: typeof DOCUMENT_SCHEMA_VERSION_V4;
+  nodes: DocumentNodeV4[];
+  sources: DocumentSource[];
+  cover?: CoverV4;
+};
+
+// Document v4, the table (contract v4 §5.1).
+
+/** Most cells of one table, longest cell and longest figure title or source. */
+export const MAX_TABLE_CELLS = 3000;
+export const MAX_TABLE_CELL_CODE_POINTS = 1000;
+export const MAX_FIGURE_TEXT_CODE_POINTS = 500;
+
+export type TableCellFill = { color: string; column: number; row: number };
+export type TableMerge = { column: number; columnSpan: number; row: number; rowSpan: number };
+
+export type TableNode = {
+  type: "table";
+  id: NodeId;
+  rows: string[][];
+  header: boolean;
+  stripes: boolean;
+  landscape: boolean;
+  headerFill?: string;
+  cellFills?: TableCellFill[];
+  merges?: TableMerge[];
+  title?: string;
+  source?: string;
+};

@@ -22,11 +22,12 @@ export const hr = {
   },
   shell: {
     skipToContent: "Preskoči na sadržaj",
-    demoBadge: "Demo · izmišljeni podaci",
+    demoBadge: "Demo, izmišljeni podaci",
     // Design v3 shell (#476 6314969336): only static labels and the role the
     // server read; no names or counts the app does not have.
     sideNav: "Bočna navigacija",
-    workNav: "Radni prostor",
+    // PAR2-A3: not the name of the fifth item, so a screen reader does not say "Radni prostor" twice.
+    workNav: "Glavna navigacija",
     home: `${APP_NAME}, početna`,
     space: {
       teacher: "Nastavnički prostor",
@@ -42,6 +43,8 @@ export const hr = {
       fastPath: "Brz put",
       // DAN-492 (N-16): the works a teacher mentors, outside any course.
       mentoredWorks: "Radovi uz mentora",
+      // WEB-17 (A-9): the course summary (N-17), the teacher's fourth place.
+      summary: "Zbirni pregled",
       workspace: "Radni prostor",
       enroll: "Upis u kolegij",
       institution: "Pregled ustanove",
@@ -51,6 +54,15 @@ export const hr = {
       institutionCourses: "Kolegiji",
       // DAN-590 (A-04): the faculty rule versions, /ustanova/pravila.
       facultyRules: "Pravila fakulteta",
+      // WEB-1301 (A-05): data classes and legal holds, /ustanova/cuvanje.
+      dataRetention: "Čuvanje podataka",
+      // WEB-1302 (SRV-1308): the student data export, /ustanova/izvoz-podataka.
+      studentDataExport: "Izvoz podataka studenta",
+      questionnaires: "Upitnici",
+      codingMaterials: "Gradivo za kodiranje",
+      codingExport: "Izvoz kodiranja",
+      practiceJournal: "Dnevnik prakse",
+      isvu: "Povezivanje s ISVU-om (probni izvor)",
     },
     role: { teacher: "Nastavnik", student: "Student", admin: "Administrator" },
     demoNote: "Nijedan stvarni osobni podatak.",
@@ -62,6 +74,8 @@ export const hr = {
     homeCrumb: "Početna",
     // DAN-431 (J-02): the explanation page, linked for everyone in the side bar.
     howItWorks: `Kako ${APP_NAME} radi`,
+    // WEB-1805 (M11.6, F-03): the link to the accessibility statement, under "Kako Ductura radi".
+    accessibilityStatement: "Izjava o pristupačnosti",
   },
   home: {
     openWorkspace: "Otvori radni prostor",
@@ -92,6 +106,23 @@ export const hr = {
     intro: `Student piše, a nastavnik prati kako rad nastaje i komentira uz odlomke. ${APP_NAME} ne procjenjuje autorstvo ni korištenje AI-ja, a prije početka vidite što nastavnik vidi i od kada.`,
     enter: "Prijavi se i počni",
     aaiOnly: "Prijava isključivo preko AAI@EduHr.",
+    // DEMO-1: the public home at /o-aplikaciji, outside the shell, with screenshots
+    // of invented data and the way to the demo (NEXT_PUBLIC_DEMO_URL).
+    demo: {
+      pageTitle: "O aplikaciji",
+      screensTitle: "Kako izgleda",
+      screensLead: "Snimke zaslona iz aplikacije. Ustanova, kolegiji, osobe i radovi na njima su izmišljeni.",
+      shots: {
+        studentTasks: "Student: zadaci s rokovima na jednom mjestu",
+        studentWriting: "Student: pisanje rada u uređivaču zadatka",
+        teacherCourses: "Nastavnik: kolegiji i zadaci",
+        teacherWork: "Nastavnik: rad studenta s komentarima uz odlomke",
+      },
+      tryTitle: "Isprobaj demo",
+      tryBody: "Demo je zasebna inačica aplikacije s izmišljenom ustanovom, kolegijima i radovima. U njoj nema stvarnih osoba ni radova.",
+      tryButton: "Isprobaj demo",
+      signInTitle: "Imate račun ustanove?",
+    },
     previewLabel: "Primjer radnog prostora: list rada i komentar nastavnika, izmišljeni podaci",
     previewSignature: "DUC · 371.3 · rad 07",
     previewTitle: "Gradski promet i održiva mobilnost",
@@ -682,7 +713,9 @@ export const hr = {
     lead: "Kolegiji u kojima predajete i njihovi zadaci. Poredak: akademska godina, pa naziv; zadaci po roku.",
     newCourse: "Novi kolegij i zadatak",
     empty: "Nemate kolegija u kojima predajete.",
-    emptyLead: "Stvorite kolegij i objavite prvi zadatak.",
+    // Design alignment 27. 11. 2026.: the faculty administrator creates a course (as teacherCourseCodes).
+    emptyBody: "Kolegij izrađuje administrator fakulteta i dodjeljuje ga nositelju. Kad Vas doda u kolegij, on se pojavljuje ovdje.",
+    emptyNext: "Treba li Vam novi kolegij, javite se administratoru svojeg fakulteta.",
     noAssignments: "Još nema zadataka.",
     unavailable: "Kolegiji trenutačno nisu dostupni. Pokušajte ponovno.",
     retry: "Pokušaj ponovno",
@@ -709,17 +742,18 @@ export const hr = {
   // DAN-492 (M2.6-P02, N-16), design pregled-radova-v2: only what the read gives (D-202).
   mentoredWorks: {
     title: "Radovi uz mentora",
-    lead: "Završni, diplomski i drugi radovi kojima ste mentor. Prikaz samo čita; ništa ne mijenja.",
-    listTitle: "Radovi · abecedno",
+    lead: "Radovi studenata kojima ste mentor, po prezimenu.",
+    listTitle: "Radovi, abecedno",
     orderNote: "Popis se ne može poredati po brojevima.",
-    empty: "Nemate otvorenih mentorstava.",
-    unavailable: "Radovi trenutačno nisu dostupni. Pokušajte ponovno.",
+    empty: "Nemate mentorstava",
+    emptyHint: "Mentorstvo nastaje kad odobrite studentov zahtjev.",
+    unavailable: "Popis mentorstava trenutačno nije dostupan. Pokušajte ponovno.",
     retry: "Pokušaj ponovno",
     unnamed: "Ime nije dostupno",
     open: "Otvori rad",
     // The state as text only, never a colour (D-128).
     state: {
-      not_started: "Student još nije započeo rad.",
+      not_started: "Rad nije započet.",
       in_progress: "U pisanju",
       submitted: "Predano",
     },
@@ -738,7 +772,7 @@ export const hr = {
     // #757 D1, za potvrdu: a student whose account has no name; never a number or an address.
     unnamed: "Ime nije dostupno",
     studentsLabel: "Studenti",
-    studentsTitle: "Studenti · po prezimenu",
+    studentsTitle: "Studenti, po prezimenu",
     // #732 item 18, design pregled-radova-v2 (D-80): the list has no order by numbers.
     orderNote: "Popis se ne može poredati po brojevima.",
     work: {
@@ -1540,7 +1574,7 @@ export const hr = {
     passwordNote: "Lozinku upisujete samo kod AAI@EduHr.",
     roleTitle: "Jedan ulaz. Vaš prostor.",
     roleBody:
-      "Nakon prijave otvara se vaš prostor prema dodijeljenoj ulozi. Ulogu nastavnika potvrđuje administrator fakulteta.",
+      "Nakon prijave otvara se Vaš prostor prema dodijeljenoj ulozi. Ulogu nastavnika potvrđuje administrator fakulteta.",
     codeSummary: "Prvi dolazak ili imate kod zadatka?",
     codeNote:
       "Prvo se prijavite sustavom AAI@EduHr. Kod zadatka od nastavnika upisujete nakon prijave.",
@@ -1614,7 +1648,8 @@ export const hr = {
     lead: "Polazno pravilo fakulteta za svaku vrstu rada i sve njegove objavljene verzije. Zaslon je samo za čitanje. Objavljena verzija se ne mijenja; nova verzija dolazi uz nju.",
     currentHeading: "Pravila na snazi",
     currentNote: "Za svaku vrstu rada vrijedi zadnja objavljena verzija.",
-    versionOf: "Verzija {n} · objavljena {date}",
+    version: "Verzija {n}",
+    publishedOn: "objavljena {date}",
     aiPolicy: "AI pomoć",
     policies: {
       prohibited: "Nije dopuštena",
@@ -1702,7 +1737,6 @@ export const hr = {
     older: "Prikaži starije dane",
     newest: "Prikaži najnovije dane",
     noOlder: "Starijih otvaranja nema.",
-    notFound: "Dnevnik pristupa nije dostupan ovom računu.",
     notStarted: "Rad još nije započet, pa ga nitko nije otvorio.",
     signInFirst: "Za dnevnik pristupa prijavite se.",
     signIn: "Prijava",

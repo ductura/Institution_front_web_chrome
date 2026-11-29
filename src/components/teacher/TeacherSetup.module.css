@@ -1,0 +1,173 @@
+/*
+ * Screen 2 of the design handoff (demo-tok-v2, FE-D10), on the shared tokens
+ * (app/globals.css, D-123): the form and "Kako vidi student" side by side in
+ * two equal columns, one column below 900 px with the preview under the form.
+ */
+.layout {
+  display: grid;
+  gap: 24px;
+  align-items: start;
+}
+
+:global(.page) > .layout {
+  max-width: none;
+}
+
+@media (min-width: 900px) {
+  .layout {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .preview {
+    position: sticky;
+    top: 68px;
+  }
+}
+
+.code {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule-2);
+}
+
+.forms {
+  display: grid;
+  gap: 24px;
+  min-width: 0;
+}
+
+.card,
+.preview {
+  padding: 20px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--sheet);
+}
+
+.card h2,
+.preview h2 {
+  margin-top: 0;
+}
+
+.fields,
+.tools {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.tools legend {
+  padding: 0;
+  font-weight: 600;
+}
+
+.pair {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+}
+
+.field {
+  display: grid;
+  gap: 7px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.control {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid var(--ink-3);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  background: var(--sheet);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 400;
+}
+
+/* WCAG 2.4.7: Chromium's date or time field has an inner calendar button with a
+   Tab stop of its own, and while it has focus the field no longer matches
+   :focus-visible; :focus-within keeps the ring there, as TextField does. */
+.control:focus-visible,
+.control:focus-within,
+.check input:focus-visible {
+  outline: var(--focus-width) solid var(--accent);
+  outline-offset: var(--focus-offset);
+}
+
+.check {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 44px;
+}
+
+.check input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
+}
+
+.listHead {
+  margin: 4px 0 0;
+  font-weight: 600;
+}
+
+.banned,
+.summary {
+  margin: 0;
+  padding-left: 20px;
+  color: var(--ink-2);
+}
+
+.hint {
+  margin: 8px 0 0;
+  color: var(--ink-2);
+}
+
+.brief {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 12px;
+}
+
+/* Design alignment 27. 11. 2026. (A1, A2): a form error is red text, without a box. */
+.notice {
+  margin: 16px 0 0;
+  color: var(--error);
+}
+
+.fields:disabled .control {
+  cursor: not-allowed;
+}
+
+.steps,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+}
+
+.steps {
+  padding: 0;
+  list-style: none;
+  color: var(--ink-2);
+}
+
+.steps [aria-current="step"] {
+  color: var(--ink);
+  font-weight: 600;
+  border-bottom: 2px solid var(--accent);
+}
+
+.actions {
+  justify-content: flex-end;
+}

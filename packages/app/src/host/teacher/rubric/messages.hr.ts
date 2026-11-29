@@ -1,0 +1,25 @@
+// WEB-V17-RUBRIC-FORM: texts of the rubric field in the assignment form. No points, sum or ranking is named.
+export const rubricFormHr = {
+  heading: "Kriteriji ocjenjivanja",
+  note: "Neobavezno. Do 12 kriterija, svaki s tri razine opisa. Student ih vidi u uređivaču dok piše rad. Razine nemaju bodove.",
+  empty: "Kriteriji nisu zadani.",
+  add: "Dodaj kriterij",
+  limit: "Najviše 12 kriterija.",
+  remove: (n: number) => `Ukloni kriterij ${n}`,
+  criterion: (n: number) => `Kriterij ${n}`,
+  title: "Naziv kriterija",
+  level: (n: number) => `Razina ${n}`,
+  label: "Oznaka razine",
+  descriptor: "Opis razine",
+  required: "Obavezno polje.",
+  tooLong: (max: number) => `Najviše ${max} znakova.`,
+  summary: "Kriteriji nisu potpuni: ispunite označena polja.",
+  review: (n: number) => (n === 1 ? "1 kriterij" : `${n} kriterija`),
+  reviewLabel: "Kriteriji",
+  none: "Nisu zadani",
+  failed: {
+    failed: "Kriteriji nisu spremljeni na poslužitelju. Zadatak je objavljen bez kriterija.",
+    conflict: "Kriteriji nisu spremljeni na poslužitelju jer već postoje u drugoj verziji. Zadatak je objavljen.",
+    signedOut: "Kriteriji nisu spremljeni na poslužitelju jer ste odjavljeni. Zadatak je objavljen.",
+  },
+} as const;

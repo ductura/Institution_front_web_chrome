@@ -1,0 +1,115 @@
+/*
+ * The shared dialog (WEB-04) on the prototype's .dialog (VIZ-0): a raised
+ * surface on a --rule edge, 10 px corners, 16 px inside with 12 px between
+ * its parts, the --lift shadow, centred on the curtain; 480 px wide for the
+ * student, 520 px for the teacher (--dialog-w). The title is Newsreader 19 px
+ * (.sb-dlg-host .dialog h2). Inline (not modal) it sits on --card, which both
+ * sheets set under their own ink.
+ */
+.dialog {
+  width: min(var(--dialog-w), calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: var(--space-4);
+  overflow: auto;
+  border: 1px solid var(--glass-rim);
+  border-radius: var(--radius-glass);
+  /* Glass (25 Nov 2026, prototype.css). The blur is on a layer under the content,
+     so the dialog never becomes the containing block of a fixed popover inside it. */
+  isolation: isolate;
+  background: var(--glass-fill), var(--glass-raised);
+  color: var(--ink);
+  box-shadow: var(--glass-sheen), var(--glass-float);
+}
+
+.dialog::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+
+.dialog[open] {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.dialog::backdrop {
+  background: var(--scrim);
+  -webkit-backdrop-filter: var(--glass-scrim-blur);
+  backdrop-filter: var(--glass-scrim-blur);
+}
+
+.inline {
+  position: static;
+  width: auto;
+  max-width: 100%;
+  max-height: none;
+  margin: 0;
+  border-color: var(--rule);
+  border-radius: var(--radius-card);
+  background: var(--card);
+  box-shadow: none;
+}
+
+/* Inline, in the flow of a page or a sheet, the dialog is no glass. */
+.inline::before {
+  content: none;
+}
+
+.body {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--ff-display);
+  font-size: var(--fs-title-sm);
+  font-weight: 500;
+  line-height: var(--lh-heading);
+  letter-spacing: var(--tracking-display);
+}
+
+/* The prototype's .err: the text says what failed; colour or bar only points at it. */
+.error {
+  margin: 0;
+  color: var(--err-ink, var(--error));
+  font-size: var(--fs-sm);
+  font-weight: var(--err-weight);
+  border-left: var(--err-bar) solid var(--warn);
+  padding-left: var(--err-pad);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-2);
+  padding-top: var(--space-1);
+}
+
+/*
+ * Narrow (Figma Dialog, Prikaz=Uski, 327:101460): the actions stack, each the
+ * full width and 44 px high, the main action (last in the DOM) on top. The
+ * DOM order stays as it is, so the reading order and the Tab order do not move.
+ */
+@media (max-width: 640px) {
+  .actions {
+    flex-direction: column-reverse;
+    flex-wrap: nowrap;
+    align-items: stretch;
+  }
+
+  .actions > * {
+    width: 100%;
+    min-height: 44px;
+  }
+}

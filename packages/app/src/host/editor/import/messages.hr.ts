@@ -1,0 +1,32 @@
+// ED-20 (NF2-P19): the texts of the dialog "Uvezi tekst iz datoteke", from the prototype
+// (docs/prototip/editor/nf2.js, nf2imp). The server keeps the import event with its time.
+export const importHostHr = {
+  open: "Uvezi tekst iz datoteke",
+  title: "Uvezi tekst iz datoteke",
+  note: "Uvezeni tekst dobiva oznaku uvezeno i vrijeme uvoza, a ne oznaku teksta napisanog u Ducturi. To je zapis o tome odakle tekst dolazi, a ne dokaz o njegovu nastanku.",
+  file: "Datoteka (.docx ili .pdf, do 2 MB)",
+  run: "Pregledaj uvoz",
+  reading: "Čitam datoteku…",
+  previewHeading: "Pregled uvoza",
+  previewMeta: (name: string, words: number) => `${name} · ${words.toLocaleString("hr-HR")} riječi`,
+  waiting: "Pregled čeka Vašu potvrdu. Ništa nije dodano u rad.",
+  confirm: "Potvrdi uvoz",
+  confirming: "Uvozim…",
+  cancel: "Odustani",
+  close: "Zatvori",
+  done: (words: number) => `Uvezeno ${words.toLocaleString("hr-HR")} riječi, označeno kao uvezeno.`,
+  noFile: "Odaberite datoteku .docx ili .pdf.",
+  offline: "Uvoz traži vezu s mrežom. Tekst možete zalijepiti.",
+  refused: {
+    type: "Podržani su samo .docx i .pdf.",
+    tooLarge: "Datoteka je veća od 2 MB. Odaberite manju ili zalijepite tekst.",
+    empty: "U datoteci nema teksta za uvoz.",
+    unreadable: "Datoteku nije moguće pročitati. Provjerite je li ispravna ili zalijepite tekst.",
+    noTextLayer: "PDF nema sloj teksta, na primjer kad je skeniran. Odaberite DOCX ili PDF s tekstom.",
+  },
+  notAllowed: "Uvoz za ovaj rad nije dopušten.",
+  signedOut: "Sesija je istekla. Prijavite se ponovno.",
+  expired: "Pregled je istekao. Odaberite datoteku ponovno.",
+  changed: "Rad se u međuvremenu promijenio. Odaberite datoteku ponovno.",
+  unavailable: "Uvoz trenutačno nije dostupan. Tekst možete zalijepiti.",
+} as const;

@@ -39,12 +39,14 @@ describe("navFor", () => {
     expect(navFor("teacher")).toContainEqual({ href: "/nastavnik/mentorstva", label: "Radovi uz mentora" });
   });
 
-  // DAN-1082 (owner, 18. 11. 2026.): the teacher's rail holds places only.
-  it("gives a teacher exactly three places, in order, and no action among them", () => {
+  // DAN-1082 (owner, 18. 11. 2026.): the teacher's rail holds places only;
+  // A-9 (owner, 19. 11. 2026., #2028 c.6997707653) adds "Zbirni" as the fourth.
+  it("gives a teacher exactly four places, in order, and no action among them", () => {
     expect(navFor("teacher")).toEqual([
       { href: "/nastavnik", label: "Moji kolegiji" },
       { href: "/nastavnik/brz-put", label: "Brz put" },
       { href: "/nastavnik/mentorstva", label: "Radovi uz mentora" },
+      { href: "/nastavnik/zbirni", label: "Zbirni pregled" },
     ]);
     expect(navFor("teacher").some((item) => item.href === "/nastavnik/zadatak/novi")).toBe(false);
   });
@@ -54,6 +56,17 @@ describe("navFor", () => {
     expect(student.slice(0, 3)).toEqual(["/zadaci", "/zadaci/kolegiji", "/zadaci/radovi"]);
     expect(student).toContain("/rad");
     expect(student).toContain("/upis");
+  });
+
+  // F4-V18-22-R01: screens that had no entry and were reached only by typing the path.
+  it("gives a student the questionnaires, the coding material and export, and the practice journal", () => {
+    const student = navFor("student").map((item) => item.href);
+    for (const href of ["/zadaci/upitnici", "/zadaci/gradivo-kodiranja", "/zadaci/kodiranje-izvoz", "/zadaci/dnevnik-prakse"]) expect(student).toContain(href);
+  });
+
+  it("gives the administrator the ISVU connection and nobody else", () => {
+    expect(navFor("admin")).toContainEqual({ href: "/ustanova/isvu", label: "Povezivanje s ISVU-om (probni izvor)" });
+    expect(navFor("student").concat(navFor("teacher")).some((item) => item.href === "/ustanova/isvu")).toBe(false);
   });
 
   it("gives no item without a role", () => {
@@ -66,6 +79,9 @@ describe("navFor", () => {
       { href: "/ustanova/korisnici", label: "Korisnici" },
       { href: "/ustanova/kolegiji", label: "Kolegiji" },
       { href: "/ustanova/pravila", label: "Pravila fakulteta" },
+      { href: "/ustanova/cuvanje", label: "Čuvanje podataka" },
+      { href: "/ustanova/izvoz-podataka", label: "Izvoz podataka studenta" },
+      { href: "/ustanova/isvu", label: "Povezivanje s ISVU-om (probni izvor)" },
     ]);
     expect(navFor("teacher").concat(navFor("student")).some((item) => item.href.startsWith("/ustanova"))).toBe(false);
   });
@@ -86,12 +102,12 @@ describe("offersProblemReport", () => {
   });
 });
 
-// #2028 c.6993786629 §1: the app is served under /app/web and /app/chrome.
+// #2028 c.6993786629 §1: the app is served under /aplikacija and /aplikacija.
 describe("appHref", () => {
   it("puts every path of the app under its base, the home under base/", () => {
-    expect(appHref("/app/web", "/zadaci")).toBe("/app/web/zadaci");
-    expect(appHref("/app/chrome", "/ustanova/korisnici")).toBe("/app/chrome/ustanova/korisnici");
-    expect(appHref("/app/web", "/")).toBe("/app/web/");
+    expect(appHref("/aplikacija", "/zadaci")).toBe("/aplikacija/zadaci");
+    expect(appHref("/aplikacija", "/ustanova/korisnici")).toBe("/aplikacija/ustanova/korisnici");
+    expect(appHref("/aplikacija", "/")).toBe("/aplikacija/");
   });
 
   it("leaves the path alone without a base", () => {

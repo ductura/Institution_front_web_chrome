@@ -58,7 +58,7 @@ test("writes the report of real screens next to their reference images", async (
         // One moment for every capture, so a date on a screen does not change the report.
         await page.clock.setFixedTime(new Date("2026-10-12T08:00:00.000Z"));
         await fakeServer(page, screen.role);
-        await page.goto(`/app/web${screen.route}`);
+        await page.goto(`/aplikacija${screen.route}`);
         await expect(page.getByRole("heading", { level: 1 })).toHaveText(screen.heading);
         // The heading is there while the screen still loads; the invented data is not.
         await expect(page.getByText(screen.content).first()).toBeVisible();

@@ -1,0 +1,278 @@
+/**
+ * The words and the small decisions of the replay view (DAN-537, rb 261),
+ * kept apart from React so they are tested on their own. Nothing here knows
+ * who looks at the replay, and nothing here speaks about time: a change is
+ * only "change n of N" (D-143, D-239).
+ */
+
+import type { DocumentNodeV3, InlineNodeV3 } from "@/domain/document";
+import type { ParagraphHistoryEntry, ReplayGap } from "@/client/replay-record/replay-player";
+import type { ReplayChangeKind } from "@/client/replay-record/replay-timeline";
+import type { EvidenceSourceV2 } from "@/domain/forensics/evidence-segment-v2";
+import { tiptapToCanonical, tiptapToCanonicalV3 } from "@/editor";
+import { pluralHr } from "@/lib/i18n/hr";
+import { groupHr } from "@/lib/i18n/length-line";
+import { messagesHr } from "@/lib/i18n/messages.hr";
+
+const t = messagesHr.replay;
+
+/** `{name}` placeholders filled in; numbers are grouped as everywhere else in the UI. */
+export function fill(text: string, values: Readonly<Record<string, string | number>>): string {
+  return text.replace(/\{(\w+)\}/g, (whole, key: string) => {
+    const value = values[key];
+    return value === undefined ? whole : typeof value === "number" ? groupHr(value) : value;
+  });
+}
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** The document's sources when the editor's JSON is of document v3 (its root has them), else null. */
+function v3Sources(json: unknown): unknown[] | null {
+  if (!isObject(json) || !isObject(json.attrs) || !Object.hasOwn(json.attrs, "sources")) return null;
+  return Array.isArray(json.attrs.sources) ? json.attrs.sources : [];
+}
+
+/**
+ * The blocks of the replayed document, or null when the editor's JSON is no
+ * canonical document. A document of v3 (INT-23) is read as v3, so its
+ * citations, footnotes and cross references stay in it; a v1 document as before.
+ */
+export function replayBlocks(json: unknown): DocumentNodeV3[] | null {
+  if (v3Sources(json) !== null) {
+    const result = tiptapToCanonicalV3(json);
+    return result.ok ? result.doc.nodes : null;
+  }
+  const result = tiptapToCanonical(json);
+  return result.ok ? result.doc.nodes : null;
+}
+
+/** The sources a citation of the replayed document names; none for a v1 document. */
+export const replaySources = (json: unknown): readonly unknown[] => v3Sources(json) ?? [];
+
+/** The text of a block as the record's paragraph history counts it: its text only, never an atom. */
+export const nodeText = (node: DocumentNodeV3): string =>
+  node.children.map((child) => (child.type === "text" ? child.text : "")).join("");
+
+const str = (value: unknown): string => (typeof value === "string" ? value : "");
+
+/**
+ * How an inline atom of v3 is shown in the replayed text: a footnote with its
+ * words, a citation by its source's authors and year (or only "navod" when the
+ * document names no such source) and locator, a cross reference as a marker.
+ * Never left out, so the text shown is the text recorded. Null for text.
+ */
+export function atomLabel(child: InlineNodeV3, sources: readonly unknown[]): string | null {
+  if (child.type === "text") return null;
+  if (child.type === "footnote") return fill(t.atomFootnote, { text: child.text });
+  if (child.type === "crossReference") return t.atomCrossReference;
+  const source = sources.find((s) => isObject(s) && s.id === child.sourceId);
+  const authors = isObject(source) && Array.isArray(source.authors)
+    ? source.authors.map((a) => (isObject(a) ? str(a.family) || str(a.name) : "")).filter(Boolean).join(", ")
+    : "";
+  const year = isObject(source) && typeof source.year === "number" ? String(source.year) : "";
+  const name = [authors, year].filter(Boolean).join(" ") || t.atomCitationUnknown;
+  return child.locator === undefined || child.locator === ""
+    ? fill(t.atomCitation, { source: name })
+    : fill(t.atomCitationAt, { source: name, locator: child.locator });
+}
+
+/** Characters as a reader counts them: code points, so one emoji is one. */
+export const characters = (text: string): number => Array.from(text).length;
+
+export const sourceLabel = (source: EvidenceSourceV2): string => t.sources[source];
+
+function counted(n: number, forms: { one: string; few: string; many: string }): string {
+  return fill(pluralHr(n, forms.one, forms.few, forms.many), { count: n });
+}
+
+/**
+ * What one change did to one paragraph; `ordinal` is the paragraph's place,
+ * from 1, or null when it is in neither text around the change (deleted).
+ */
+export type ChangePart = { ordinal: number | null; removed: string; inserted: string };
+
+/** The line read out for change `index`: "Promjena 12: umetnut 1 znak u odlomku 2." */
+export function describeChange(index: number, kind: ReplayChangeKind, parts: readonly ChangePart[]): string {
+  if (parts.length === 0) return fill(t.changeBare, { n: index });
+  const said = parts.map(({ ordinal, removed, inserted }) => {
+    const out = characters(removed);
+    const into = characters(inserted);
+    if (out === 0 && into === 0) {
+      if (ordinal === null) return kind === "format" ? t.formatDeleted : t.structureDeleted;
+      return fill(kind === "format" ? t.format : t.structure, { k: ordinal });
+    }
+    const what = out > 0 && into > 0
+      ? fill(t.and, { a: counted(out, t.removed), b: counted(into, t.inserted) })
+      : out > 0 ? counted(out, t.removed) : counted(into, t.inserted);
+    return ordinal === null ? fill(t.inBlockDeleted, { what }) : fill(t.inBlock, { what, k: ordinal });
+  });
+  return fill(t.change, { n: index, parts: said.join("; ") });
+}
+
+/** A gap as the view says it, and the change a "go to" button takes the reader to (null: none). */
+export type GapWords = { text: string; note: string | null; target: number | null };
+
+export function gapWords(gap: ReplayGap, beforeIndex: number): GapWords {
+  const before = beforeIndex - 1;
+  if (gap === "starts_later") return { text: t.gapStartsLater, note: null, target: beforeIndex };
+  if (gap === "resumed") {
+    const text = before > 0 ? fill(t.gapBetween, { a: before, b: beforeIndex }) : fill(t.gapBefore, { b: beforeIndex });
+    return { text, note: t.gapResumed, target: beforeIndex };
+  }
+  return {
+    text: before > 0 ? fill(t.gapStopped, { a: before }) : t.gapStoppedStart,
+    note: t.gapStoppedNote,
+    target: before > 0 ? before : null,
+  };
+}
+
+/**
+ * The changes a reader steps through: every position for the whole work, else
+ * those that touched the paragraph and, after its first one, each resumed gap,
+ * where the paragraph may already read as the verified document has it.
+ */
+export function stepsOf(total: number, history: readonly ParagraphHistoryEntry[] | null): number[] {
+  if (history === null) return Array.from({ length: total + 1 }, (_, i) => i);
+  const own = history.flatMap((entry) => (entry.entry === "change" ? [entry.index] : []));
+  const first = own[0];
+  if (first === undefined) return own;
+  const resumed = history.flatMap((entry) =>
+    entry.entry === "gap" && entry.gap === "resumed" && entry.beforeIndex > first && entry.beforeIndex <= total
+      ? [entry.beforeIndex] : []);
+  return [...new Set([...own, ...resumed])].sort((a, b) => a - b);
+}
+
+/** Where `at` stands among `steps`: the last step not after it, else the first. */
+export function nearestStep(steps: readonly number[], at: number): number {
+  let place = 0;
+  steps.forEach((step, i) => {
+    if (step <= at) place = i;
+  });
+  return place;
+}
+
+export type HistoryRow =
+  | { row: "version"; label: string; text: string; replacedBy: string; source: string }
+  | { row: "gap"; text: string };
+
+/**
+ * The rows of a paragraph's history up to change `at`, newest first: the
+ * current version, the one just before it and the first recorded one, with
+ * every gap of the record up to `at` at its place, since the paragraph may
+ * have changed inside it. Once the paragraph has no later change, a record
+ * that stops after `at` shows its stop too.
+ *
+ * Across a resumed gap the paragraph may already differ in the verified
+ * document the replay resumes from. That text is a row of its own, and the
+ * version before the gap is said to be replaced inside the gap, not by the
+ * next change. `current` is the paragraph's text at `at` (null: not there),
+ * for a paragraph no change touched after the gap.
+ */
+export function historyRows(history: readonly ParagraphHistoryEntry[], at: number, current?: string | null): HistoryRow[] {
+  // The stop of the record ends the paragraph's history once no later change of
+  // it is left: with one paragraph replayed, `at` never passes its last change.
+  const final = history.every((entry) => entry.entry === "gap" || entry.index <= at);
+  const shown = history.filter((entry) => entry.entry === "change"
+    ? entry.index <= at
+    : entry.beforeIndex <= at || (entry.gap === "not_resumed" && final));
+  const changes = shown.flatMap((entry) => (entry.entry === "change" ? [entry] : []));
+  const first = changes[0];
+  const last = changes.at(-1);
+  if (first === undefined || last === undefined) return [];
+  // A resumed gap after change `from` and up to change `to`.
+  const resumedIn = (from: number, to: number) =>
+    shown.some((entry) => entry.entry === "gap" && entry.gap === "resumed" && entry.beforeIndex > from && entry.beforeIndex <= to);
+  // The verified text a change started from, when a resumed gap put it there.
+  const resumedText = (entry: (typeof changes)[number]): string | null | undefined => {
+    const prior = changes[changes.indexOf(entry) - 1];
+    if (!resumedIn(prior?.index ?? 0, entry.index)) return undefined;
+    return entry.before !== (prior?.after ?? null) ? entry.before : undefined;
+  };
+  const trailing = current !== undefined && current !== last.after && resumedIn(last.index, at);
+  // Later entries win: the current version is never called the first, and with
+  // two versions the older one is the first recorded, which it is.
+  const labels = new Map<number, string>(trailing
+    ? [[last.index, t.historyPrevious], [first.index, t.historyFirst]]
+    : [
+        [changes[changes.length - 2]?.index ?? -1, t.historyPrevious],
+        [first.index, t.historyFirst],
+        [last.index, t.historyCurrent],
+      ]);
+  const versionText = (text: string | null) => (text === null ? t.historyDeleted : `„${text}”`);
+  const rows: HistoryRow[] = [];
+  if (trailing) {
+    rows.push({ row: "version", label: t.historyResumedNow, text: versionText(current), replacedBy: t.historyNotYet, source: t.historyUnobserved });
+  }
+  for (const entry of [...shown].reverse()) {
+    if (entry.entry === "gap") {
+      rows.push({ row: "gap", text: gapWords(entry.gap, entry.beforeIndex).text });
+      continue;
+    }
+    const label = labels.get(entry.index);
+    if (label === undefined) continue;
+    const next = changes[changes.indexOf(entry) + 1];
+    const replacedInGap = next === undefined ? trailing : resumedText(next) !== undefined;
+    rows.push({
+      row: "version",
+      label: fill(label, { n: entry.index }),
+      text: versionText(entry.after),
+      replacedBy: replacedInGap ? t.historyInGap : next === undefined ? t.historyNotYet : fill(t.historyBy, { n: next.index }),
+      source: sourceLabel(entry.source),
+    });
+    const before = resumedText(entry);
+    if (before !== undefined) {
+      rows.push({
+        row: "version",
+        label: fill(t.historyResumed, { n: entry.index }),
+        text: versionText(before),
+        replacedBy: fill(t.historyBy, { n: entry.index }),
+        source: t.historyUnobserved,
+      });
+    }
+  }
+  return rows;
+}
+
+const shortened = (value: string): string => {
+  const text = value.trim();
+  return characters(text) > 60 ? `${Array.from(text).slice(0, 60).join("").trimEnd()}…` : text;
+};
+
+/** A paragraph as the select names it: its place and the start of its text. */
+export function paragraphOption(ordinal: number, node: DocumentNodeV3): string {
+  return fill(t.paragraphOption, { k: ordinal, text: shortened(nodeText(node)) });
+}
+
+/** A paragraph the final text no longer holds, named by the last text the record shows for it. */
+export function deletedOption(history: readonly ParagraphHistoryEntry[]): string {
+  let last = "";
+  for (const entry of history) {
+    if (entry.entry === "change") last = entry.after ?? entry.before ?? last;
+  }
+  return fill(t.deletedOption, { text: shortened(last) });
+}
+
+/**
+ * The paragraphs the record's changes touched that the final text no longer
+ * holds, in the order they were first touched: their history stays reachable.
+ */
+export function deletedParagraphs(changes: readonly { blockIds: readonly string[] }[], finalIds: ReadonlySet<string>): string[] {
+  return [...new Set(changes.flatMap((change) => change.blockIds))].filter((id) => !finalIds.has(id));
+}
+
+/**
+ * The Timeline's positions over `steps`: the whole text is every change and already starts at
+ * change 0; one paragraph's own changes get the start of the record in front, so a paragraph
+ * with a single change still has a start and one step.
+ */
+export function timelineOf(wholeText: boolean, steps: readonly number[], n: number, place: number): { total: number; value: number } {
+  if (wholeText) return { total: steps.length - 1, value: Math.max(place, 0) };
+  return { total: steps.length, value: steps.length === 0 || n < steps[0]! ? 0 : place + 1 };
+}
+
+/** The change a Timeline position stands for (0 is the start of the record). */
+export function changeAt(wholeText: boolean, steps: readonly number[], position: number): number | null {
+  if (wholeText) return steps[position] ?? null;
+  return position === 0 ? 0 : steps[position - 1] ?? null;
+}

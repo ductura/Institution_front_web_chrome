@@ -1,4 +1,4 @@
-import { messagesHr as t } from "../../../locales/hr.ts";
+import { messagesHr, type Messages } from "../../../locales/hr.ts";
 
 /**
  * The side navigation of the design v3 shell (#476 6314969336, I3): which
@@ -13,7 +13,8 @@ export type NavItem = {
   label: string;
 };
 
-const NAV: Record<ShellRole, readonly NavItem[]> = {
+// The labels come from the catalogue of the interface language (D-70, WEB-1804); Croatian by default.
+const nav = (t: Messages): Record<ShellRole, readonly NavItem[]> => ({
   teacher: [
     // DAN-1082: three places. "Novi kolegij i zadatak" is an action, not a
     // place: it is the button on "Moji kolegiji" (TeacherCourses), not an item.
@@ -21,6 +22,9 @@ const NAV: Record<ShellRole, readonly NavItem[]> = {
     { href: "/nastavnik/brz-put", label: t.shell.nav.fastPath },
     // DAN-492 (N-16): the works the teacher mentors (DAN-477).
     { href: "/nastavnik/mentorstva", label: t.shell.nav.mentoredWorks },
+    // WEB-17 (A-9, owner 19. 11. 2026., #2028 c.6997707653): "Zbirni" joins
+    // the teacher's navigation; N-17 shows its empty state until its read.
+    { href: "/nastavnik/zbirni", label: t.shell.nav.summary },
   ],
   student: [
     { href: "/zadaci", label: t.shell.nav.assignments },
@@ -30,6 +34,11 @@ const NAV: Record<ShellRole, readonly NavItem[]> = {
     { href: "/zadaci/radovi", label: t.shell.nav.works },
     { href: "/rad", label: t.shell.nav.workspace },
     { href: "/upis", label: t.shell.nav.enroll },
+    // F4-V18-22-R01: screens that were reached only by typing the path.
+    { href: "/zadaci/upitnici", label: t.shell.nav.questionnaires },
+    { href: "/zadaci/gradivo-kodiranja", label: t.shell.nav.codingMaterials },
+    { href: "/zadaci/kodiranje-izvoz", label: t.shell.nav.codingExport },
+    { href: "/zadaci/dnevnik-prakse", label: t.shell.nav.practiceJournal },
   ],
   // DAN-313 (A-01): the administrator's overview of their own institution.
   admin: [
@@ -40,12 +49,18 @@ const NAV: Record<ShellRole, readonly NavItem[]> = {
     { href: "/ustanova/kolegiji", label: t.shell.nav.institutionCourses },
     // DAN-590 (A-04): the faculty rule versions, read only.
     { href: "/ustanova/pravila", label: t.shell.nav.facultyRules },
+    // WEB-1301 (A-05): the data classes and the legal holds.
+    { href: "/ustanova/cuvanje", label: t.shell.nav.dataRetention },
+    // WEB-1302 (SRV-1308): the registry office's requests, started by the administrator.
+    { href: "/ustanova/izvoz-podataka", label: t.shell.nav.studentDataExport },
+    // F4-V18-22-R01 (V22-08): the ISVU connection, until now reached only by its path.
+    { href: "/ustanova/isvu", label: t.shell.nav.isvu },
   ],
-};
+});
 
-/** The items of `role`; none without a role (signed out, or neither role). */
-export function navFor(role: ShellRole | null): readonly NavItem[] {
-  return role === null ? [] : NAV[role];
+/** The items of `role`; none without a role (signed out, or neither role). Labels in the language of `t`. */
+export function navFor(role: ShellRole | null, t: Messages = messagesHr): readonly NavItem[] {
+  return role === null ? [] : nav(t)[role];
 }
 
 export type AccountPlace = "own" | "signOut" | "none";
@@ -90,8 +105,8 @@ export function homeHref(role: ShellRole | null): string {
 export const HOW_IT_WORKS_HREF = "/kako-radi";
 
 /**
- * A path of the app under `base`, the prefix the app is served under (/app/web
- * or /app/chrome, #2028 c.6993786629 §1): "/" is the base itself. An empty
+ * A path of the app under `base`, the prefix the app is served under (/aplikacija
+ * or /aplikacija, #2028 c.6993786629 §1): "/" is the base itself. An empty
  * base leaves the path as it is.
  */
 export function appHref(base: string, path: string): string {

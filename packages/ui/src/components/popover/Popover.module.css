@@ -1,0 +1,26 @@
+/* The popover (UI-6A): the prototype's #pop (editor.css) on the tokens of this package. */
+.popover {
+  position: fixed;
+  z-index: 60;
+  box-sizing: border-box;
+  min-width: 220px;
+  max-width: min(340px, calc(100vw - 16px));
+  max-height: 60vh;
+  overflow: auto;
+  padding: 6px;
+  border: 1px solid var(--glass-rim);
+  border-radius: var(--radius-card);
+  /* Glass (25 Nov 2026, prototype.css): what lies under it is blurred, never seen raw. */
+  background: var(--glass-fill), var(--glass-raised);
+  color: var(--ink);
+  box-shadow: var(--glass-sheen), var(--glass-float);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.inline {
+  position: static;
+  box-shadow: var(--glass-sheen);
+}

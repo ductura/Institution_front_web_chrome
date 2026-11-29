@@ -9,14 +9,24 @@
 // and the empty anchor of a collaboration list item. A 409 of live.document.put
 // and collaboration.revision-requests.post can be an answer (ok), checked
 // against its own schema like a 2xx.
-// Evidence ingest is the recorded exception: see README.md. no-direct-api.test.ts
-// keeps every other call out of the code.
-import { createClient, validateInput, type OperationId, type Operations, type Result } from "@ductura/contracts";
+// The evidence routes read a ductus-protocol header that the contract's
+// RequestSpec does not carry yet: createApi sends it for those routes only,
+// when the caller names the protocol (ApiOptions.protocol, README.md).
+// no-direct-api.test.ts keeps every other call out of the code.
+import { canonicalJson, createClient, validateInput, type OperationId, type Operations, type SharedErrorCode } from "@ductura/contracts";
 import openapi from "@ductura/contracts/openapi/v1.json" with { type: "json" };
 import catalog from "@ductura/contracts/errors/catalog.json" with { type: "json" };
+import migrationContracts from "./migration-contracts.generated.json" with { type: "json" };
+import type { MigrationOperations } from "./migration-contract-types.generated";
 import { matchesSchema, type Schema } from "./schema-check";
 
-type ResponseSpec = { readonly content?: Readonly<Record<string, { readonly schema?: Schema }>> };
+// A binary answer (a file download) names only its description and headers; with no content schema the body
+// is read as no JSON at all, exactly as before (WEB-2004A).
+type ResponseSpec = {
+  readonly description?: string;
+  readonly headers?: Readonly<Record<string, unknown>>;
+  readonly content?: Readonly<Record<string, { readonly schema?: Schema }>>;
+};
 type BodySchema = { readonly properties?: object; readonly anyOf?: readonly BodySchema[]; readonly additionalProperties?: unknown };
 type Operation = {
   readonly operationId: string;
@@ -28,10 +38,45 @@ const OPERATIONS: readonly Operation[] = Object.values(
   (openapi as unknown as { paths: Record<string, Record<string, Operation>> }).paths,
 ).flatMap((methods) => Object.values(methods));
 
+type MigrationRoute = {
+  readonly path: string;
+  readonly method: string;
+  readonly params?: Schema;
+  /** Only an operation whose contract has a query schema takes a query (WEB-2007). */
+  readonly query?: Schema;
+  readonly body?: Schema;
+  readonly responses: Readonly<Record<string, ResponseSpec>>;
+  readonly errors: Readonly<Record<string, readonly string[]>>;
+};
+
+// WEB-07: remove this supplement once the published package includes these operations.
+const MIGRATION_ROUTES: ReadonlyMap<string, MigrationRoute> = new Map(Object.entries(migrationContracts));
+const responses = new Map(OPERATIONS.map((op) => [op.operationId, op.responses] as const));
+for (const [id, route] of MIGRATION_ROUTES) {
+  responses.set(id, { ...responses.get(id), ...route.responses });
+}
+
 /** Responses of every operation of the contract, by operationId, then status. */
-export const RESPONSES: ReadonlyMap<string, Readonly<Record<string, ResponseSpec>>> = new Map(
-  OPERATIONS.map((op) => [op.operationId, op.responses] as const),
-);
+export const RESPONSES: ReadonlyMap<string, Readonly<Record<string, ResponseSpec>>> = responses;
+
+/**
+ * Operations the server's extract is ahead of the published package on, where the package refuses an input the server
+ * takes (a general comment, anchor null; access-log and login with no query; the assignment's `documentKind`, WEB-V13; the commit's `resolution`, KR-V4-RESOLUTION). Their refused inputs go by the extract's route; remove with the package bump.
+ */
+/** True when the extract's route for the operation takes this input (the package may refuse it). */
+export function acceptedByExtract(id: string, input: { readonly params?: unknown; readonly query?: unknown; readonly body?: unknown }): boolean {
+  const route = MIGRATION_ROUTES.get(id);
+  return route !== undefined && acceptsPart(route.query, input.query) && acceptsPart(route.params, input.params) && acceptsPart(route.body, input.body);
+}
+
+export const AHEAD_OF_PACKAGE: ReadonlySet<string> = new Set([
+  "collaboration.comments.post", "student.access-log.get", "auth.login.get",
+  // WEB-V13-VRSTA-ZADATKA: the package's body names no `documentKind`; the extract's route takes it (SRV-V13-UGOVOR-VRSTA, WEB#828).
+  "institution.course-assignments.post", "institution.assignment-versions.post",
+  // KR-V4-RESOLUTION: the package's commit body names no `resolution` (a revision committed over a conflict,
+  // F4-EDI-R05-SRV); the extract's route takes it. A commit without one still goes by the package.
+  "evidence.commit.post",
+]);
 
 const PARTS = ["params", "query", "body"] as const;
 type Part = (typeof PARTS)[number];
@@ -153,23 +198,32 @@ export function signInHref(returnTo?: unknown): string {
 export type SessionExpired = { ok: false; status: 401; code: "session_expired" };
 
 /** The code a JSON error body sends: the first string of code, error, status, as the generated client reads it. */
+function codeFromBody(body: unknown): string | undefined {
+  if (typeof body !== "object" || body === null) return undefined;
+  const own = (name: string): unknown => (Object.hasOwn(body, name) ? (body as Record<string, unknown>)[name] : undefined);
+  return [own("code"), own("error"), own("status")].find((value): value is string => typeof value === "string");
+}
+
 function sentCode(bytes: ArrayBuffer): string | undefined {
   try {
-    const body: unknown = JSON.parse(new TextDecoder().decode(bytes));
-    if (typeof body !== "object" || body === null) return undefined;
-    // Own fields only: a string on a prototype never stands in for the body's own code.
-    const own = (name: string): unknown => (Object.hasOwn(body, name) ? (body as Record<string, unknown>)[name] : undefined);
-    return [own("code"), own("error"), own("status")].find((value): value is string => typeof value === "string");
+    return codeFromBody(JSON.parse(new TextDecoder().decode(bytes)));
   } catch {
     return undefined;
   }
 }
 
-export type Input<Id extends OperationId> = Pick<Operations[Id], "params" | "query" | "body">;
+type ApiOperations = Omit<Operations, keyof MigrationOperations> & MigrationOperations;
+export type ApiOperationId = keyof ApiOperations;
+export type Input<Id extends ApiOperationId> = Pick<ApiOperations[Id], "params" | "query" | "body">;
+type WireInput = Record<Part, unknown>;
 
 /** Refused before the request was sent: the input breaks the contract. */
 export type Rejected = { ok: false; status: 0; code: "client_rejected" };
-export type ApiResult<Id extends OperationId> = Result<Id> | Rejected | SessionExpired;
+export type ApiResult<Id extends ApiOperationId> =
+  | (ApiOperations[Id]["success"] & { ok: true })
+  | { ok: false; status: number; code: ApiOperations[Id]["errorCode"] | SharedErrorCode | "unexpected" }
+  | Rejected
+  | SessionExpired;
 
 /** A plain copy of one part: getters run once, toJSON and prototypes do not travel. */
 function snapshot(value: unknown): unknown {
@@ -189,8 +243,45 @@ export function responseMatches(id: string, status: number, body: unknown, bodyB
   const spec = RESPONSES.get(id)?.[String(status)];
   if (spec === undefined) return false;
   const schema = spec.content?.["application/json"]?.schema;
-  if (schema === undefined) return body === undefined && bodyBytes === 0;
+  // A declared non-JSON body (the JPEG proof image, WEB-2133B) is bytes the client does not read.
+  const bytes = Object.keys(spec.content ?? {}).some((type) => type !== "application/json");
+  if (schema === undefined) return body === undefined && (bytes || bodyBytes === 0);
   return body !== undefined && matchesSchema(schema, body);
+}
+
+/**
+ * The routes whose server reads `ductus-protocol` (the contract's summaries:
+ * evidence open, commit and replay, the submission and the live read). The contract's
+ * RequestSpec names no request headers yet, so the list is written here and
+ * closed; protocol.test.ts checks it against the vectors' headers.
+ */
+export const PROTOCOL_ROUTES: ReadonlySet<string> = new Set([
+  "evidence.open.post", "evidence.commit.post", "evidence.replay.post", "submission.submit.post", "live.document.get",
+]);
+export type ProtocolVersion = "1" | "2";
+
+/**
+ * Migration routes whose server reads `ductus-protocol` (their vectors send it). With
+ * ApiOptions.protocol such a route sends the header and an error keeps its JSON body as sent
+ * (`errorBody`): the extract declares no error schema, so the caller checks its shape
+ * (PIL-K-IZJAVA-VRATA, submission.ts). Closed; any other migration route is unchanged.
+ */
+export const MIGRATION_PROTOCOL_ROUTES: ReadonlySet<string> = new Set(["submission.submit-second.post"]);
+
+/** The error body when it is exactly one the contract declares for the status; else undefined. */
+function declaredError(id: string, status: number, bytes: ArrayBuffer): unknown {
+  try {
+    const body: unknown = JSON.parse(new TextDecoder().decode(bytes));
+    return isDeclaredError(id, status, body) ? body : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Whether the parsed error body is exactly one the contract declares for the status. */
+function isDeclaredError(id: string, status: number, body: unknown): boolean {
+  const schema = RESPONSES.get(id)?.[String(status)]?.content?.["application/json"]?.schema;
+  return schema !== undefined && matchesSchema(schema, body);
 }
 
 export type ApiOptions = {
@@ -198,56 +289,176 @@ export type ApiOptions = {
   readonly baseUrl?: string;
   /** Transport for tests; the browser's fetch by default. */
   readonly fetchImpl?: typeof fetch;
+  /**
+   * `ductus-protocol` for a route of PROTOCOL_ROUTES; ignored for any other.
+   * With it, an error of that route also keeps its body (`errorBody`) when the
+   * body is exactly one the contract declares for its status: a 409 stale_base
+   * carries the work's state. Without it nothing changes.
+   */
+  readonly protocol?: ProtocolVersion;
 };
+
+/** The body an error of a protocol route kept (ApiOptions.protocol); undefined for anything else. */
+export function errorBody(result: { readonly ok: boolean }): unknown {
+  return !result.ok && Object.hasOwn(result, "body") ? (result as { body?: unknown }).body : undefined;
+}
+
+function isEmptyObject(value: unknown): boolean {
+  return typeof value === "object" && value !== null && !Array.isArray(value) && Object.keys(value).length === 0;
+}
+
+function acceptsPart(schema: Schema | undefined, part: unknown): boolean {
+  // No schema: no part, or an empty query where the generated types ask for an object (institution.retention.get).
+  if (schema === undefined) return part === undefined || (isEmptyObject(part));
+  // An absent part is an empty object for a schema that requires nothing (a query with only optional names).
+  return matchesSchema(schema, part === undefined ? {} : part);
+}
+
+function migrationError(route: MigrationRoute, status: number, body: unknown): string {
+  const sent = codeFromBody(body);
+  const codes = route.errors[String(status)] ?? [];
+  if (sent === undefined) return codes.length === 1 ? codes[0] ?? "unexpected" : "unexpected";
+  if (status === 401 && codes.length > 0 && sent === SESSION_EXPIRED_ENTRY.code) return sent;
+  if ((status === 429 && sent === "too_many_requests") || (status === 500 && sent === "internal")) return sent;
+  return codes.includes(sent) ? sent : "unexpected";
+}
+
+async function callMigrationRoute<Id extends ApiOperationId>(
+  id: Id, route: MigrationRoute, wire: WireInput, baseUrl: string, transport: typeof fetch, protocol?: ProtocolVersion,
+): Promise<ApiResult<Id>> {
+  if (!acceptsPart(route.query, wire.query) || !acceptsPart(route.params, wire.params) || !acceptsPart(route.body, wire.body)) {
+    return { ok: false, status: 0, code: "client_rejected" };
+  }
+  let requestBody: string | undefined;
+  if (route.body !== undefined) {
+    try {
+      requestBody = canonicalJson(wire.body);
+    } catch {
+      return { ok: false, status: 0, code: "client_rejected" };
+    }
+  }
+  const params = wire.params as Record<string, string> | undefined;
+  const path = route.path.replace(/\{(\w+)\}/g, (_, name: string) => encodeURIComponent(params?.[name] ?? ""));
+  const url = new URL(path, baseUrl);
+  if (route.query !== undefined && wire.query !== undefined) {
+    // acceptsPart checked the query against the schema above: an object of string values named by the contract.
+    for (const [name, value] of Object.entries(wire.query as Record<string, string>)) url.searchParams.set(name, value);
+  }
+  const headers: Record<string, string> = {
+    ...(requestBody === undefined ? {} : { "content-type": "application/json" }),
+    ...(protocol === undefined ? {} : { "ductus-protocol": protocol }),
+  };
+  const response = await transport(url, {
+    method: route.method,
+    redirect: "manual",
+    headers: Object.keys(headers).length === 0 ? undefined : headers,
+    body: requestBody,
+  });
+  const status = response.status;
+  const bytes = await response.arrayBuffer();
+  let body: unknown;
+  if (response.headers.get("content-type")?.startsWith("application/json")) {
+    try {
+      body = JSON.parse(new TextDecoder().decode(bytes));
+    } catch {
+      return { ok: false, status: unreadableStatus(status), code: "unexpected" };
+    }
+  }
+  if (status >= 400) {
+    const error = { ok: false, status, code: migrationError(route, status, body) };
+    const kept = protocol !== undefined && typeof body === "object" && body !== null && !Array.isArray(body);
+    return (kept ? { ...error, body } : error) as ApiResult<Id>;
+  }
+  if (!responseMatches(id, status, body, bytes.byteLength)) return { ok: false, status, code: "unexpected" };
+  return { ok: true, status, body, headers: {} } as ApiResult<Id>;
+}
+
+/**
+ * The status of an answer declared JSON whose body is not JSON. A 5xx keeps its
+ * own status (WEB-ER, Ductus#2028 c.7020060555): the server or a proxy did not
+ * finish, so a caller may send the same request again, as for any other 5xx.
+ * Anything else is 0: an unreadable success never confirms anything, and an
+ * unreadable 4xx is not the refusal its status names.
+ */
+function unreadableStatus(status: number): number {
+  return status >= 500 && status <= 599 ? status : 0;
+}
+
+/** The browser's own transport, for a caller that wraps it before handing it to createApi (WEB-38). */
+export const browserTransport: typeof fetch = (input, init) => fetch(input, init);
 
 export function createApi(options: ApiOptions = {}) {
   const baseUrl = options.baseUrl ?? globalThis.location.origin;
-  const transport: typeof fetch = options.fetchImpl ?? ((input, init) => fetch(input, init));
-  return async function api<Id extends OperationId>(id: Id, input: Input<Id>): Promise<ApiResult<Id>> {
+  const transport: typeof fetch = options.fetchImpl ?? browserTransport;
+  return async function api<Id extends ApiOperationId>(id: Id, input: Input<Id>): Promise<ApiResult<Id>> {
     const names = NAMES.get(id);
-    let wire: Record<Part, unknown>;
+    let wire: WireInput;
     try {
       wire = { params: snapshot(input.params), query: snapshot(input.query), body: snapshot(input.body) };
     } catch {
       return { ok: false, status: 0, code: "client_rejected" };
     }
-    if (names === undefined || !PARTS.every((part) => onlyNamed(names[part], wire[part]) && validateInput(id, part, wire[part]))) {
+    if (names === undefined) {
+      const route = MIGRATION_ROUTES.get(id);
+      if (route === undefined) return { ok: false, status: 0, code: "client_rejected" };
+      const protocol = options.protocol !== undefined && MIGRATION_PROTOCOL_ROUTES.has(id) ? options.protocol : undefined;
+      return callMigrationRoute(id, route, wire, baseUrl, transport, protocol);
+    }
+    const publishedId = id as OperationId;
+    const ahead = AHEAD_OF_PACKAGE.has(id) ? MIGRATION_ROUTES.get(id) : undefined;
+    if (ahead !== undefined && !PARTS.every((part) => validateInput(publishedId, part, wire[part]))
+      && acceptedByExtract(id, wire)) {
+      // KR-V4-RESOLUTION: a route of PROTOCOL_ROUTES (the commit with a resolution) sends its header here too and,
+      // as on the package's path, keeps an error body only when it is exactly the one declared for its status.
+      const protocol = options.protocol !== undefined && PROTOCOL_ROUTES.has(id) ? options.protocol : undefined;
+      const result = await callMigrationRoute(id, ahead, wire, baseUrl, transport, protocol);
+      if (result.ok || !Object.hasOwn(result, "body")) return result;
+      const { body, ...error } = result as unknown as { status: number; body: unknown };
+      return (isDeclaredError(id, error.status, body) ? result : error) as ApiResult<Id>;
+    }
+    if (!PARTS.every((part) => onlyNamed(names[part], wire[part]) && validateInput(publishedId, part, wire[part]))) {
       return { ok: false, status: 0, code: "client_rejected" };
     }
     let bodyBytes = 0;
     let code: string | undefined;
+    const protocol = options.protocol !== undefined && PROTOCOL_ROUTES.has(id) ? options.protocol : undefined;
+    let errorBytes: ArrayBuffer | null = null;
+    let answered = 0;
     const measured: typeof fetch = async (url, init) => {
-      const res = await transport(url, init);
+      const headers = protocol === undefined ? init?.headers : { ...(init?.headers as Record<string, string>), "ductus-protocol": protocol };
+      const res = await transport(url, protocol === undefined ? init : { ...init, headers });
+      answered = res.status;
       const bytes = res.type === "opaqueredirect" ? new ArrayBuffer(0) : await res.clone().arrayBuffer();
       bodyBytes = bytes.byteLength;
+      if (protocol !== undefined && res.status >= 400 && res.headers.get("content-type")?.startsWith("application/json")) errorBytes = bytes;
       // The same content type test as the generated client: only a body it reads as JSON.
       if (res.status === SESSION_EXPIRED_ENTRY.status && res.headers.get("content-type")?.startsWith("application/json")) code = sentCode(bytes);
       return res;
     };
-    let result: Result<Id>;
+    let result: Awaited<ReturnType<ReturnType<typeof createClient>>>;
     try {
-      result = await createClient(baseUrl, measured)(id, wire as Input<Id>);
+      result = await createClient(baseUrl, measured)(publishedId, wire as Pick<Operations[OperationId], Part>);
     } catch (error) {
       // A JSON content type with a body that is not JSON breaks the contract too.
-      if (error instanceof SyntaxError) return { ok: false, status: 0, code: "unexpected" } as Result<Id>;
+      if (error instanceof SyntaxError) return { ok: false, status: unreadableStatus(answered), code: "unexpected" };
       throw error;
     }
     if (!result.ok) {
       const expired = result.status === SESSION_EXPIRED_ENTRY.status && result.code === "unexpected"
         && code === SESSION_EXPIRED_ENTRY.code && RESPONSES.get(id)?.["401"] !== undefined && !id.startsWith("auth.");
-      return expired ? { ok: false, status: 401, code: "session_expired" } : result;
+      if (expired) return { ok: false, status: 401, code: "session_expired" };
+      const kept = errorBytes === null ? undefined : declaredError(id, result.status, errorBytes);
+      return (kept === undefined ? result : { ...result, body: kept }) as ApiResult<Id>;
     }
     const { status, body } = result as unknown as { status: number; body: unknown };
-    return responseMatches(id, status, body, bodyBytes) ? result : ({ ok: false, status, code: "unexpected" } as Result<Id>);
+    return responseMatches(id, status, body, bodyBytes) ? result as ApiResult<Id> : { ok: false, status, code: "unexpected" };
   };
 }
 
 // ---------------------------------------------------------------------------
 // Session of the institution front (contract #2028 c.6993786629 §3.3).
-// GET /api/v1/me is not in @ductura/contracts 2.8.0 yet: Institution_server
-// adds it (w1111a), and until the contract names it, it is read here by hand,
-// the one file that may call the API. Its answer is read field by field and
-// unknown fields are ignored, so a wider answer never breaks the shell.
+// The existing shell uses this reader for the older session shapes. New callers
+// can use createApi("profile.me.get") for the closed migration contract.
 
 /** The session route of the institution server (same origin). */
 export const SESSION_PATH = "/api/v1/me";
@@ -268,7 +479,7 @@ export type Session = {
 export type SessionRead =
   | { readonly kind: "signedIn"; readonly session: Session }
   | { readonly kind: "signedOut" }
-  | { readonly kind: "unavailable" };
+  | { readonly kind: "unavailable"; readonly noRole?: true };
 
 const ROLE_ORDER: readonly SessionRole[] = ["institution_admin", "teacher", "student", "network_engineer"];
 const ROLE_ALIASES: Readonly<Record<string, SessionRole>> = { admin: "institution_admin" };
@@ -310,8 +521,9 @@ export function parseSession(body: unknown): Session | null {
 
 /**
  * One read of the session: 200 with a JSON object is signed in, 401 signed
- * out, anything else (a broken connection included) unavailable. Same origin,
- * with the session cookie.
+ * out, anything else (a broken connection included) unavailable; 403 is
+ * unavailable too, marked `noRole` (signed in through AAI@EduHr, no role: E-1
+ * "bezuloge"). Same origin, with the session cookie.
  */
 export async function readSession(options: ApiOptions = {}): Promise<SessionRead> {
   const baseUrl = options.baseUrl ?? globalThis.location.origin;
@@ -324,6 +536,7 @@ export async function readSession(options: ApiOptions = {}): Promise<SessionRead
       headers: { accept: "application/json" },
     });
     if (res.status === 401) return { kind: "signedOut" };
+    if (res.status === 403) return { kind: "unavailable", noRole: true };
     if (res.status !== 200 || !res.headers.get("content-type")?.startsWith("application/json")) return { kind: "unavailable" };
     const session = parseSession(await res.json());
     return session === null ? { kind: "unavailable" } : { kind: "signedIn", session };
@@ -332,7 +545,11 @@ export async function readSession(options: ApiOptions = {}): Promise<SessionRead
   }
 }
 
-/** Leaves the app for an address of the same origin. The only navigation out of the app. */
+/**
+ * Leaves the app for an address of the same origin. Every navigation out of
+ * the app goes here, except the sign-out, which follows the logout route
+ * natively (followLogoutNatively).
+ */
 export function leaveFor(href: string): void {
   globalThis.location.assign(href);
 }
@@ -344,7 +561,8 @@ export function goToSignIn(here: string, leave: (href: string) => void = leaveFo
 
 /**
  * Signs out through auth.logout.post (303 on success). True when the server
- * ended the session; the caller then leaves for the preloader.
+ * ended the session; the caller then calls followLogoutNatively, so the
+ * browser follows the route on to the provider's logout (INT-20c).
  */
 export async function signOut(options: ApiOptions = {}): Promise<boolean> {
   try {
@@ -353,4 +571,236 @@ export async function signOut(options: ApiOptions = {}): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+/**
+ * Signs out of every session of the person through auth.logout-all.post
+ * (OPE-30, 303 on success). True when the server ended them; the caller then
+ * calls followLogoutNatively, as after signOut.
+ */
+export async function signOutAll(options: ApiOptions = {}): Promise<boolean> {
+  try {
+    const result = await createApi(options)("auth.logout-all.post", { params: undefined, query: undefined, body: undefined } as Input<"auth.logout-all.post">);
+    return result.ok;
+  } catch {
+    return false;
+  }
+}
+
+function postPathOf(paths: Paths, operationId: "auth.logout.post" | "auth.logout-all.post"): string {
+  const found = Object.entries(paths).filter(([, methods]) => methods.post?.operationId === operationId);
+  const path = found[0]?.[0];
+  if (found.length !== 1 || path === undefined || !path.startsWith("/") || path.startsWith("//")) {
+    throw new Error(`contract: no single POST ${operationId}`);
+  }
+  return path;
+}
+
+/** The path of POST auth.logout.post, read from the contract; throws unless there is exactly one local one. */
+export function logoutPath(paths: Paths): string {
+  return postPathOf(paths, "auth.logout.post");
+}
+export const LOGOUT_PATH = logoutPath((openapi as unknown as { paths: Paths }).paths);
+
+/** The path of POST auth.logout-all.post, read from the contract the same way. */
+export function logoutAllPath(paths: Paths): string {
+  return postPathOf(paths, "auth.logout-all.post");
+}
+export const LOGOUT_ALL_PATH = logoutAllPath((openapi as unknown as { paths: Paths }).paths);
+
+/**
+ * WEB-39 (DAN-212): after `signOut` confirmed, the same POST once more,
+ * natively, so the browser follows the route's 303 on to the provider's
+ * logout, which a fetch cannot. It goes without the cookie, so it closes
+ * nothing twice. A hidden form of its own, so it holds while the page
+ * re-renders; the one native request outside createApi.
+ */
+export function followLogoutNatively(doc: Pick<Document, "createElement" | "body"> = document): void {
+  const form = doc.createElement("form");
+  form.method = "post";
+  form.action = LOGOUT_PATH;
+  form.hidden = true;
+  doc.body.append(form);
+  form.submit();
+}
+
+// ---------------------------------------------------------------------------
+// WEB-02 (Ductus#2028 c.7008147932): the Next.js app passes every /api/v1/*
+// request on to Institution_server, and its server-side pages read through
+// createApi with the request's cookies. Both live here, the one file that may
+// call the API; src/client/server.ts and src/app/api/v1/[...path] only wire
+// them up. The web never reaches the database.
+
+/** The path prefix the institution server owns; nothing else is passed on. */
+export const SERVER_PREFIX = "/api/v1/";
+
+/** Hop-by-hop headers (RFC 9110 §7.6.1) and those the transport sets itself: never passed on. */
+const NOT_FORWARDED: ReadonlySet<string> = new Set([
+  "connection", "keep-alive", "proxy-connection", "proxy-authenticate", "proxy-authorization", "te", "trailer",
+  "transfer-encoding", "upgrade", "host", "content-length",
+]);
+/** The transport already decoded the body, so its encoding and length no longer hold. */
+const NOT_RETURNED: ReadonlySet<string> = new Set([...NOT_FORWARDED, "content-encoding", "set-cookie"]);
+const NULL_BODY_STATUS: ReadonlySet<number> = new Set([101, 103, 204, 205, 304]);
+
+function proxyError(status: number, error: string): Response {
+  return Response.json({ error }, { status, headers: { "cache-control": "no-store" } });
+}
+
+/**
+ * One request of the browser, passed on to the institution server at
+ * `server` (an origin) unchanged: method, path, query, body and headers but
+ * the hop-by-hop ones, with the cookie. Redirects are not followed, so a 303
+ * of sign-in or sign-out reaches the browser with its Location and every
+ * Set-Cookie. A path outside /api/v1/ is 404; an unreachable server is 502.
+ */
+export async function forwardToServer(request: Request, server: string, transport: typeof fetch = (input, init) => fetch(input, init)): Promise<Response> {
+  const incoming = new URL(request.url);
+  if (!incoming.pathname.startsWith(SERVER_PREFIX)) return proxyError(404, "not_found");
+  const target = new URL(incoming.pathname + incoming.search, server);
+  const headers = new Headers();
+  request.headers.forEach((value, name) => {
+    if (!NOT_FORWARDED.has(name)) headers.set(name, value);
+  });
+  headers.set("x-forwarded-host", request.headers.get("host") ?? incoming.host);
+  headers.set("x-forwarded-proto", incoming.protocol.replace(/:$/, ""));
+  const withBody = request.method !== "GET" && request.method !== "HEAD";
+  let res: Response;
+  try {
+    res = await transport(target, {
+      method: request.method,
+      headers,
+      body: withBody ? await request.arrayBuffer() : undefined,
+      redirect: "manual",
+      cache: "no-store",
+    });
+  } catch {
+    return proxyError(502, "server_unavailable");
+  }
+  const out = new Headers();
+  res.headers.forEach((value, name) => {
+    if (!NOT_RETURNED.has(name)) out.set(name, value);
+  });
+  for (const cookie of res.headers.getSetCookie()) out.append("set-cookie", cookie);
+  const empty = request.method === "HEAD" || NULL_BODY_STATUS.has(res.status);
+  return new Response(empty ? null : res.body, { status: res.status, statusText: res.statusText, headers: out });
+}
+
+/** A transport that sends `cookie` (the browser request's Cookie header) with every call; for server-side reads. */
+export function cookieTransport(cookie: string, transport: typeof fetch = (input, init) => fetch(input, init)): typeof fetch {
+  return (input, init) => {
+    const headers = new Headers(init?.headers);
+    if (cookie !== "") headers.set("cookie", cookie);
+    return transport(input, { ...init, headers, cache: "no-store" });
+  };
+}
+
+/**
+ * WEB-1402 (plan M2.1, DAN-330): the student's "Započni rad", POST /api/v1/assignments/{id}/start.
+ * Not in the pinned contract yet (TODO(ugovor)), so createApi does not know it; kept here,
+ * the only file allowed an API URL. The id is a path segment, encoded.
+ */
+export type StartWorkTransport = (
+  assignmentId: string,
+) => Promise<{ ok: true; status: number; body: unknown } | { ok: false; status: number; code: string }>;
+
+/** The code of an error body (`code`, then `error`), or "error" when there is none. */
+async function errorCodeOf(response: Response): Promise<string> {
+  try {
+    const body: unknown = await response.json();
+    if (typeof body !== "object" || body === null) return "error";
+    const record = body as Record<string, unknown>;
+    const code = Object.hasOwn(record, "code") ? record.code : Object.hasOwn(record, "error") ? record.error : undefined;
+    return typeof code === "string" ? code : "error";
+  } catch {
+    return "error";
+  }
+}
+
+/**
+ * The transport of "Započni rad": the browser's own fetch, same origin, session cookie only,
+ * an empty JSON body. A failure keeps its status and the code of its body (a 401 that says the
+ * session ended reads differently from one that never had a session); an answer without a JSON
+ * body is a failure, never a started work.
+ */
+export function startWorkCall(transport: typeof fetch = browserTransport): StartWorkTransport {
+  return async (assignmentId) => {
+    try {
+      const path = `/api/v1/assignments/${encodeURIComponent(assignmentId)}/start`;
+      const response = await transport(new URL(path, globalThis.location.origin), {
+        method: "POST",
+        redirect: "manual",
+        credentials: "same-origin",
+        headers: { "content-type": "application/json" },
+        body: "{}",
+      });
+      if (response.status >= 400) return { ok: false, status: response.status, code: await errorCodeOf(response) };
+      const type = response.headers.get("content-type") ?? "";
+      if (!type.startsWith("application/json")) return { ok: false, status: 0, code: "unexpected" };
+      return { ok: true, status: response.status, body: await response.json() };
+    } catch {
+      return { ok: false, status: 0, code: "unexpected" };
+    }
+  };
+}
+
+/**
+ * WEB-1304 (plan M7.10): the student's portable record, student.portable-record.get. The answer is a
+ * file, not JSON, so createApi does not read it; the path and the id's shape come from the contract
+ * and the caller (client/portable-record.ts) reads the answer. The id is a path segment, encoded.
+ */
+const PORTABLE_RECORD = migrationContracts["student.portable-record.get"];
+
+export type PortableRecordTransport = (submissionId: string) => Promise<Response>;
+
+export function portableRecordCall(transport: typeof fetch = browserTransport, baseUrl: string = globalThis.location.origin): PortableRecordTransport {
+  return (submissionId) => transport(new URL(PORTABLE_RECORD.path.replace("{submissionId}", encodeURIComponent(submissionId)), baseUrl), {
+    method: PORTABLE_RECORD.method,
+    redirect: "manual",
+    credentials: "same-origin",
+  });
+}
+
+/** Whether an id is one the contract's params accept (a UUID). */
+export function portableRecordIdFits(submissionId: string): boolean {
+  return matchesSchema(PORTABLE_RECORD.params as Schema, { submissionId });
+}
+
+/**
+ * WEB-1302B (SRV-1308): the student's one-time download, student.data-export.get. The answer is
+ * a file, which createApi does not read, so the path comes from the contract and the caller
+ * (client/student-data-export.ts) reads the answer. The token is a path segment, encoded, and no
+ * session is sent.
+ */
+const STUDENT_DATA_DOWNLOAD = migrationContracts["student.data-export.get"].path;
+
+export type StudentDataDownloadTransport = (token: string) => Promise<Response>;
+
+export function studentDataDownloadCall(transport: typeof fetch = browserTransport, baseUrl: string = globalThis.location.origin): StudentDataDownloadTransport {
+  return (token) => transport(new URL(STUDENT_DATA_DOWNLOAD.replace("{token}", encodeURIComponent(token)), baseUrl), {
+    method: "GET",
+    redirect: "manual",
+    credentials: "omit",
+  });
+}
+
+/**
+ * ED-10 (NF2-P10): student.assistant-request.post. The server requires an Idempotency-Key header,
+ * which createApi does not send, so the path comes from the contract and the caller
+ * (host/editor/assistant-chat) reads the answer with responseMatches. The same key repeats a retry
+ * of the same question; a new question gets a new key.
+ */
+const ASSISTANT_REQUEST = migrationContracts["student.assistant-request.post"];
+
+export type AssistantRequestTransport = (body: unknown, idempotencyKey: string) => Promise<Response>;
+
+export function assistantRequestCall(transport: typeof fetch = browserTransport, baseUrl: string = globalThis.location.origin): AssistantRequestTransport {
+  return (body, idempotencyKey) => transport(new URL(ASSISTANT_REQUEST.path, baseUrl), {
+    method: ASSISTANT_REQUEST.method,
+    redirect: "manual",
+    cache: "no-store",
+    credentials: "same-origin",
+    headers: { "content-type": "application/json", "idempotency-key": idempotencyKey },
+    body: JSON.stringify(body),
+  });
 }

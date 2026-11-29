@@ -90,11 +90,12 @@ function editorName(editor: Person): string {
 
 function formatAccessed(iso: string, label: string): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso.trim());
-  const date = match ? new Date(Date.UTC(+match[1], +match[2] - 1, +match[3])) : undefined;
-  if (!match || !date || date.getUTCMonth() !== +match[2] - 1 || date.getUTCDate() !== +match[3]) {
+  const [, y, m, d] = match ?? [];
+  const date = match ? new Date(Date.UTC(+y!, +m! - 1, +d!)) : undefined;
+  if (!match || !date || date.getUTCMonth() !== +m! - 1 || date.getUTCDate() !== +d!) {
     throw new CitationInputError("accessed must be a valid YYYY-MM-DD date");
   }
-  return `(${label} ${+match[3]}. ${+match[2]}. ${match[1]}.)`;
+  return `(${label} ${+d!}. ${+m!}. ${y}.)`;
 }
 
 function body(source: Source, style: CitationStyle): string {
@@ -136,6 +137,26 @@ export function formatBibliographyEntry(source: Source, style: CitationStyle): s
   return `${authors} ${year} ${body(source, style)}`;
 }
 
+function numericOf(style: CitationStyle): NonNullable<CitationStyle["numeric"]> {
+  if (style.numeric === undefined) throw new CitationInputError("the style is not numeric");
+  return style.numeric;
+}
+
+/** `[3]` or `[3, str. 12]`: the number of the source by first citation, then the locator. */
+export function formatNumericCitation(number: number, style: CitationStyle, locator?: string): string {
+  const n = numericOf(style);
+  // As formatCitationInText: a whitespace-only locator is valid and shown as stored.
+  const shown = locator === undefined || locator === "" ? undefined : locator.trim() === "" ? locator : normalizePages(locator, style);
+  const page = shown === undefined ? "" : `${n.pageSeparator}${n.pageLabel}${shown}`;
+  return `${n.open}${number}${page}${n.close}`;
+}
+
+/** A list entry led by its number: `[3] ...` or `3. ...`. */
+export function formatNumberedBibliographyEntry(number: number, source: Source, style: CitationStyle): string {
+  const marker = numericOf(style).listMarker === "bracket" ? `[${number}]` : `${number}.`;
+  return `${marker} ${formatBibliographyEntry(source, style)}`;
+}
+
 function sortKey(author: Author): string {
   return author.kind === "person" ? `${author.family} ${author.given}` : (author.acronym ?? author.name);
 }
@@ -143,7 +164,7 @@ function sortKey(author: Author): string {
 function compareSources(a: Source, b: Source): number {
   const length = Math.min(a.authors.length, b.authors.length);
   for (let i = 0; i < length; i++) {
-    const byName = collator.compare(sortKey(a.authors[i]), sortKey(b.authors[i]));
+    const byName = collator.compare(sortKey(a.authors[i]!), sortKey(b.authors[i]!));
     if (byName !== 0) return byName;
   }
   if (a.authors.length !== b.authors.length) return a.authors.length - b.authors.length;

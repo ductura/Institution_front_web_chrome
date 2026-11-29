@@ -5,7 +5,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readFileSync, readdirSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { parseDocument } from 'yaml';
 
 const dir = new URL('../../.github/workflows/', import.meta.url);
@@ -61,7 +63,25 @@ const run = (value) => {
 };
 const needs = (o) => JSON.stringify(Object.fromEntries(Object.entries(o).map(([k, v]) => [k, { result: v, outputs: {} }])));
 
+// A needs object with `changes` and its outputs: skipped jobs listed in `off`
+// were switched off by changes, the others it wanted to run.
+const withChanges = (results, outputs, changes = 'success') =>
+  JSON.stringify({
+    changes: { result: changes, outputs },
+    ...Object.fromEntries(Object.entries(results).map(([k, v]) => [k, { result: v, outputs: {} }])),
+  });
+
 const cases = [
+  ['skipped job that changes switched off', withChanges({ a: 'success', b: 'skipped' }, { a: 'true', b: 'false' }), 0],
+  ['every job switched off', withChanges({ a: 'skipped', b: 'skipped' }, { a: 'false', b: 'false' }), 0],
+  ['skipped job that changes wanted', withChanges({ a: 'success', b: 'skipped' }, { a: 'true', b: 'true' }), 1],
+  ['skipped job with no changes output', withChanges({ a: 'success', b: 'skipped' }, { a: 'true' }), 1],
+  ['skipped job, output not exactly false', withChanges({ b: 'skipped' }, { b: 'False' }), 1],
+  ['skipped because changes itself failed', withChanges({ b: 'skipped' }, { b: 'false' }, 'failure'), 1],
+  ['changes itself skipped', withChanges({ b: 'success' }, { b: 'true' }, 'skipped'), 1],
+  ['switched-off job that failed anyway', withChanges({ b: 'failure' }, { b: 'false' }), 1],
+  ['switched-off job cancelled', withChanges({ b: 'cancelled' }, { b: 'false' }), 1],
+
   ['one failure', needs({ a: 'success', b: 'failure' }), 1],
   ['cancelled', needs({ a: 'success', b: 'cancelled' }), 1],
   ['skipped', needs({ a: 'success', b: 'skipped' }), 1],
@@ -147,6 +167,11 @@ test('jobs are read in any YAML spelling', () => {
   assert.throws(() => jobsOf(workflowOf('on: push\njobs:\n  a: run\n')));
 });
 
+// Jobs that only report and never block (ZEL-CI-WEB): the pixel baselines of
+// the catalogue (Daniel, 22. 11. 2026, until VIZ-0). ci-ok does not need them,
+// so it does not wait for them; the test below holds each to report only.
+const REPORT_ONLY = ['ui-baselines'];
+
 test('ci-ok is a plain job named ci-ok that runs always over every other job', () => {
   const jobs = jobsOf(workflow);
   assert.ok(isMap(ciOk), 'ci.yml has a ci-ok job');
@@ -156,7 +181,7 @@ test('ci-ok is a plain job named ci-ok that runs always over every other job', (
   assert.ok(['always()', '${{ always() }}'].includes(ciOk.if), `ci-ok if: ${ciOk.if}`);
   const step = ciOk.steps.find((s) => s.run === script);
   assert.equal(step.env?.NEEDS, '${{ toJSON(needs) }}');
-  const others = Object.keys(jobs).filter((j) => j !== 'ci-ok');
+  const others = Object.keys(jobs).filter((j) => j !== 'ci-ok' && !REPORT_ONLY.includes(j));
   assert.ok(others.length > 0);
   assert.deepEqual([...needsOf(ciOk)].sort(), others.sort());
 });
@@ -171,4 +196,431 @@ test('no other workflow runs jobs that ci-ok cannot see', () => {
   for (const file of readdirSync(dir).filter((f) => /\.ya?ml$/i.test(f) && f !== 'ci.yml')) {
     assert.deepEqual(strayEvents(readFileSync(new URL(file, dir), 'utf8')), [], file);
   }
+});
+
+// The `changes` job decides which jobs a change needs. Its script runs here in
+// a throwaway git repository, so a wrong path rule shows up as a failing case.
+const changesScript = jobsOf(workflow).changes?.steps?.find((s) => typeof s?.run === 'string' && s.run.includes('# changes:begin'))?.run;
+
+function changesFor(files, { event = 'pull_request', base = true, mergeCommit = false, missingBase = false, headRef } = {}) {
+  const repo = mkdtempSync(join(tmpdir(), 'changes-'));
+  try {
+    const git = (...a) => spawnSync('git', a, { cwd: repo, encoding: 'utf8' });
+    git('init', '-q');
+    git('config', 'user.email', 'a@example.invalid');
+    git('config', 'user.name', 'a');
+    writeFileSync(join(repo, 'seed.md'), 'x');
+    git('add', '.');
+    git('commit', '-q', '-m', 'base');
+    const baseSha = git('rev-parse', 'HEAD').stdout.trim();
+    for (const f of files) {
+      mkdirSync(join(repo, dirname(f)), { recursive: true });
+      writeFileSync(join(repo, f), 'y');
+    }
+    git('add', '.');
+    git('commit', '-q', '--allow-empty', '-m', 'change');
+    // As on a pull request whose base moved: HEAD is a merge commit whose first
+    // parent is a newer base, and BASE names a commit this checkout lacks.
+    let baseEnv = base ? baseSha : '';
+    if (mergeCommit) {
+      const change = git('rev-parse', 'HEAD').stdout.trim();
+      git('checkout', '-q', '-b', 'newer-base', baseSha);
+      writeFileSync(join(repo, 'other.ts'), 'z');
+      git('add', '.');
+      git('commit', '-q', '-m', 'newer base');
+      git('merge', '-q', '--no-ff', '-m', 'merge', change);
+    }
+    if (mergeCommit || missingBase) baseEnv = '0123456789abcdef0123456789abcdef01234567';
+    const out = join(repo, '..', `out-${process.pid}-${Math.random()}`);
+    writeFileSync(out, '');
+    const r = spawnSync('bash', ['-c', changesScript], {
+      cwd: repo,
+      encoding: 'utf8',
+      env: { PATH: process.env.PATH, EVENT: event, BASE: baseEnv, GITHUB_OUTPUT: out, ...(headRef === undefined ? {} : { HEAD_REF: headRef }) },
+    });
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    return Object.fromEntries(readFileSync(out, 'utf8').trim().split('\n').map((l) => l.split('=')));
+  } finally {
+    rmSync(repo, { recursive: true, force: true });
+  }
+}
+const JOBS = ['test', 'client', 'ui', 'app'];
+const on = (o) => JOBS.filter((k) => o[k] === 'true').sort().join(',');
+
+const pathCases = [
+  [['docs/x.md'], ''],
+  [['README.md'], ''],
+  [['packages/app/src/host/a.tsx'], 'app,ui'],
+  [['packages/ui/src/a.tsx'], 'app,ui'],
+  [['catalog/a.ts'], 'ui'],
+  [['packages/editor-core/src/a.ts'], 'app,client,ui'],
+  [['src/client/api.ts'], 'app,client,ui'],
+  [['src/components/a.tsx'], 'app,test,ui'],
+  [['test/unit/a.test.js'], 'test'],
+  [['e2e/a.spec.ts'], 'test'],
+  [['package.json'], 'app,client,test,ui'],
+  [['pnpm-lock.yaml'], 'app,client,test,ui'],
+  [['pnpm-workspace.yaml'], 'app,client,test,ui'],
+  [['.github/workflows/ci.yml'], 'app,client,test,ui'],
+  [['docs/x.md', 'package.json'], 'app,client,test,ui'],
+];
+for (const [files, expected] of pathCases) {
+  test(`changes: ${files.join(', ')} runs [${expected}]`, () => {
+    assert.equal(typeof changesScript, 'string', 'changes has the changes:begin block');
+    assert.equal(on(changesFor(files)), expected);
+  });
+}
+test('changes: a push runs every job', () => {
+  assert.equal(on(changesFor(['docs/x.md'], { event: 'push' })), 'app,client,test,ui');
+});
+test('changes: no base sha runs every job', () => {
+  assert.equal(on(changesFor(['docs/x.md'], { base: false })), 'app,client,test,ui');
+});
+// A base sha missing from the checkout used to run every job ("diff failed").
+// The merge commit's first parent gives this change alone, without the files
+// the newer base brought in (other.ts would turn test, app and ui on).
+test('changes: a base sha missing from the checkout diffs the merge commit', () => {
+  assert.equal(on(changesFor(['docs/x.md'], { mergeCommit: true })), '');
+  assert.equal(on(changesFor(['catalog/a.ts'], { mergeCommit: true })), 'ui');
+});
+test('changes: a missing base sha and no merge commit still runs every job', () => {
+  assert.equal(on(changesFor(['docs/x.md'], { missingBase: true })), 'app,client,test,ui');
+});
+
+// ZEL-CI-RED: app-build always follows app, and the checks of src/client run
+// inside the ui part `checks`, so every change that turns client on turns ui
+// on too (otherwise they would run nowhere).
+test('changes: app-build equals app and client implies ui, for every case', () => {
+  const runs = [...pathCases.map(([files]) => changesFor(files)), changesFor(['docs/x.md'], { event: 'push' }), changesFor(['docs/x.md'], { base: false })];
+  for (const o of runs) {
+    assert.ok(['true', 'false'].includes(o.app), JSON.stringify(o));
+    assert.equal(o['app-build'], o.app, JSON.stringify(o));
+    if (o.client === 'true') assert.equal(o.ui, 'true', JSON.stringify(o));
+  }
+});
+
+// sistem runs on a pull request that changes the editor host, e2e/sistem/,
+// its config or the contract extract (ZEL-WEB-SISTEM-2711: a stale extract
+// refused the server's answer and only sistem saw it); other client files
+// leave it off.
+const sistemCases = [
+  [['src/client/migration-contracts.generated.json'], 'true'],
+  [['src/client/migration-contract-types.generated.ts'], 'true'],
+  [['src/client/migration-contract-vectors.generated.json'], 'true'],
+  [['e2e/sistem/a.sistem.ts'], 'true'],
+  [['playwright.sistem.config.ts'], 'true'],
+  [['packages/app/src/host/editor/a.tsx'], 'true'],
+  [['src/client/api.ts'], 'false'],
+  [['docs/x.md'], 'false'],
+];
+for (const [files, expected] of sistemCases) {
+  test(`changes: sistem ${expected === 'true' ? 'on' : 'off'} for ${files.join(', ')}`, () => {
+    assert.equal(changesFor(files).sistem, expected);
+  });
+}
+
+// A train pull request (head branch vlak/*) always runs sistem, also when it
+// changes no editor or e2e path; other branches are unchanged. The head ref is
+// read from the env, and a hostile branch name is only ever data.
+test('changes: a vlak/* branch turns sistem on without editor paths', () => {
+  assert.equal(changesFor(['docs/x.md'], { headRef: 'vlak/2811-a' }).sistem, 'true');
+  assert.equal(changesFor(['src/client/api.ts'], { headRef: 'vlak/x' }).sistem, 'true');
+});
+test('changes: an ordinary branch leaves sistem as the paths say', () => {
+  for (const headRef of ['migracija/x', 'feature/vlak/x', 'vlakx', 'xvlak/a', '']) {
+    assert.equal(changesFor(['docs/x.md'], { headRef }).sistem, 'false', headRef);
+    assert.equal(changesFor(['packages/app/src/host/editor/a.tsx'], { headRef }).sistem, 'true', headRef);
+  }
+});
+test('changes: a vlak/* branch does not turn other jobs on', () => {
+  assert.equal(on(changesFor(['docs/x.md'], { headRef: 'vlak/a' })), '');
+});
+test('changes: a hostile head ref is data, not script', () => {
+  const o = changesFor(['docs/x.md'], { headRef: 'x"; echo pwned >> "$GITHUB_OUTPUT"; "' });
+  assert.equal(o.sistem, 'false');
+  assert.deepEqual(Object.keys(o).sort(), ['app', 'app-build', 'baselines', 'build', 'client', 'sistem', 'test', 'ui']);
+});
+test('changes: head_ref reaches the script through env only', () => {
+  const step = jobsOf(workflow).changes.steps.find((s) => typeof s?.run === 'string' && s.run.includes('# changes:begin'));
+  assert.ok(String(step.env?.HEAD_REF).includes('github.head_ref'), 'HEAD_REF comes from github.head_ref');
+  assert.ok(!step.run.includes('github.head_ref'), 'the script does not interpolate head_ref');
+});
+
+// CI-BRZINA (Daniel 25. 11. 2026): the report-only pixel baselines run on a
+// push, by hand and on the schedule (main only); on a pull request only when
+// it changes what they show, catalog/ or packages/ui/. Anything else on a
+// pull request, a root file and .github/ included, leaves them off.
+const baselineCases = [
+  [['catalog/a.ts'], 'pull_request', 'true'],
+  [['packages/ui/src/a.tsx'], 'pull_request', 'true'],
+  [['packages/ui/src/a.module.css'], 'pull_request', 'true'],
+  [['docs/x.md', 'catalog/src/b.tsx'], 'pull_request', 'true'],
+  [['.github/workflows/ci.yml', 'catalog/a.ts'], 'pull_request', 'false'],
+  [['src/catalog/a.ts'], 'pull_request', 'false'],
+  [['packages/editor-core/src/a.ts'], 'pull_request', 'false'],
+  [['packages/app/src/host/a.tsx'], 'pull_request', 'false'],
+  [['docs/x.md'], 'pull_request', 'false'],
+  [['.github/workflows/ci.yml'], 'pull_request', 'false'],
+  [['pnpm-lock.yaml'], 'pull_request', 'false'],
+  [['catalog/a.ts'], 'push', 'true'],
+  [['docs/x.md'], 'schedule', 'true'],
+  [['docs/x.md'], 'workflow_dispatch', 'true'],
+];
+for (const [files, event, expected] of baselineCases) {
+  test(`changes: baselines ${expected === 'true' ? 'on' : 'off'} for ${event} ${files.join(', ')}`, () => {
+    assert.equal(changesFor(files, { event }).baselines, expected);
+  });
+}
+// Checks that read the whole repository run as steps of `changes`, which has
+// no `if` and no `needs` (ZEL-W20a; a step of changes since ZEL-CI-RED, one
+// runner less per run): nothing can switch them off or skip them.
+test('every job except changes is gated by changes and needs it', () => {
+  for (const [name, job] of Object.entries(jobsOf(workflow))) {
+    if (name === 'changes' || REPORT_ONLY.includes(name)) continue;
+    assert.ok(needsOf(job).includes('changes'), `${name} needs changes`);
+    // The host build is a job of its own; whoever downloads it waits for it.
+    if (name === 'app' || name === 'sistem') assert.ok(needsOf(job).includes('build'), ` needs build`);
+    if (name !== 'ci-ok') assert.equal(job.if, `\${{ needs.changes.outputs.${name} == 'true' }}`, name);
+  }
+});
+
+// The CRLF check of the index (DAN-952) runs on EVERY pull request (ZEL-W20a,
+// review of #435): before, it ran only in the job `test`, which a change to
+// docs/, packages/, catalog/ or a .md file switches off. Since ZEL-CI-RED it
+// is a step of `changes`, so a CRLF file fails `changes` and with it ci-ok.
+const lineEndings = jobsOf(workflow).changes;
+const lineEndingsScript = lineEndings?.steps?.find((s) => typeof s?.run === 'string' && s.run.includes('# line-endings:begin'))?.run;
+
+test('the CRLF check runs always: a step of changes, which has no if, no needs and is required by ci-ok', () => {
+  assert.equal(jobsOf(workflow)['line-endings'], undefined, 'no separate line-endings job');
+  assert.equal(lineEndings.if, undefined, 'changes has no if');
+  assert.deepEqual(needsOf(lineEndings), [], 'changes needs nothing');
+  assert.equal(lineEndings.strategy, undefined, 'changes is one job, not a matrix');
+  assert.ok(needsOf(ciOk).includes('changes'), 'ci-ok needs changes');
+  assert.equal(typeof lineEndingsScript, 'string', 'changes has the line-endings:begin block');
+  assert.match(lineEndingsScript, /^\s*set -euo pipefail$/m);
+  assert.match(lineEndingsScript, /^\s*node --test test\/unit\/gitattributes\.test\.js$/m);
+  const step = lineEndings.steps.find((s) => s.run === lineEndingsScript);
+  assert.equal(step.if, undefined, 'the check step has no if');
+  assert.notEqual(step['continue-on-error'], true, 'the check step blocks');
+  assert.ok(!lineEndings.steps.some((s) => s['continue-on-error']), 'no step of changes is report-only');
+  assert.equal(lineEndings['continue-on-error'], undefined);
+});
+
+// A pull request that changes only docs/x.md or packages/ui/a.css: `changes`
+// switches test off (docs: every job off), yet the CRLF check still runs in
+// `changes`, and a failed check fails `changes` and so ci-ok.
+for (const [file, expected] of [['docs/x.md', ''], ['packages/ui/a.css', 'app,ui']]) {
+  test(`changes: ${file} only still runs the CRLF check`, () => {
+    const outputs = changesFor([file]);
+    assert.equal(on(outputs), expected);
+    assert.equal(outputs.test, 'false', 'the job test is off, so only line-endings checks CRLF');
+    const results = Object.fromEntries(['test', 'ui', 'app'].map((j) => [j, outputs[j] === 'true' ? 'success' : 'skipped']));
+    assert.equal(run(withChanges(results, outputs)).code, 0, 'green with the check passing');
+    const skippedAll = Object.fromEntries(Object.keys(results).map((j) => [j, 'skipped']));
+    for (const r of ['failure', 'cancelled']) {
+      const out = run(withChanges(skippedAll, outputs, r));
+      assert.equal(out.code, 1, `changes ${r} (the check failed) fails ci-ok`);
+      assert.match(out.out, new RegExp(`::error::job changes result: ${r}`));
+    }
+  });
+}
+
+// The check step itself, in a throwaway repository: a CRLF file stored in
+// packages/ fails it (so ci-ok is red), the same tree with LF passes.
+function lineEndingsIn(path, crlf) {
+  const repo = mkdtempSync(join(tmpdir(), 'line-endings-'));
+  const home = mkdtempSync(join(tmpdir(), 'line-endings-home-'));
+  try {
+    const env = { PATH: process.env.PATH, HOME: home, XDG_CONFIG_HOME: home, GIT_CONFIG_NOSYSTEM: '1' };
+    const git = (args, input) => {
+      const r = spawnSync('git', ['-c', 'core.autocrlf=false', ...args], { cwd: repo, encoding: 'utf8', input, env });
+      assert.equal(r.status, 0, `git ${args.join(' ')}: ${r.stderr}`);
+      return r.stdout.trim();
+    };
+    git(['init', '-q']);
+    git(['config', 'user.email', 'a@example.invalid']);
+    git(['config', 'user.name', 'a']);
+    mkdirSync(join(repo, 'test', 'unit'), { recursive: true });
+    for (const f of ['.gitattributes', 'test/unit/gitattributes.test.js']) {
+      writeFileSync(join(repo, f), readFileSync(new URL(`../../${f}`, import.meta.url)));
+    }
+    git(['add', '.']);
+    // .gitattributes would turn CRLF into LF on add, so the blob goes into
+    // the index unfiltered, as a client without the file would store it.
+    const body = crlf ? 'a { color: red; }\r\nb { color: blue; }\r\n' : 'a { color: red; }\nb { color: blue; }\n';
+    const blob = git(['hash-object', '-w', '--no-filters', '--stdin'], body);
+    git(['update-index', '--add', '--cacheinfo', `100644,${blob},${path}`]);
+    git(['commit', '-q', '-m', 'change']);
+    git(['checkout', '-q', '--', '.']);
+    const r = spawnSync('bash', ['-c', lineEndingsScript], { cwd: repo, encoding: 'utf8', env });
+    return { code: r.status, out: r.stdout + r.stderr };
+  } finally {
+    rmSync(repo, { recursive: true, force: true });
+    rmSync(home, { recursive: true, force: true });
+  }
+}
+
+test('line-endings: CRLF in packages/ fails the check, LF passes', () => {
+  assert.equal(typeof lineEndingsScript, 'string', 'changes has the line-endings:begin block');
+  const bad = lineEndingsIn('packages/ui/a.css', true);
+  assert.notEqual(bad.code, 0, bad.out);
+  assert.match(bad.out, /packages\/ui\/a\.css/, 'the failure names the CRLF file');
+  const good = lineEndingsIn('packages/ui/a.css', false);
+  assert.equal(good.code, 0, good.out);
+});
+
+test('line-endings: CRLF in docs/ and a root .md file fails the check too', () => {
+  for (const path of ['docs/x.md', 'README.md', 'catalog/a.ts']) {
+    const r = lineEndingsIn(path, true);
+    assert.notEqual(r.code, 0, `${path}: ${r.out}`);
+  }
+});
+
+// ZEL-CI-WEB: the ui checks run as two parts of the matrix `ui`, `checks`
+// (typecheck and the coverage check) and `unit` (every package's unit tests).
+// ci-ok needs `ui`, so it needs both: a failure in either part fails `ui`.
+// CI-BRZINA: the unit tests of ./src/** run in `checks`, after the typecheck,
+// and `unit` runs the complement, so every workspace package runs in exactly
+// one part and no part of its own waits for a runner for 25 s of tests.
+const ui = jobsOf(workflow).ui;
+const uiStep = (pattern) => ui.steps.filter((s) => typeof s.run === 'string' && pattern.test(s.run));
+
+test('ui runs typecheck and unit tests in two blocking parts of its matrix', () => {
+  const parts = ui.strategy.matrix.include.map((p) => p.part);
+  assert.ok(parts.includes('checks') && parts.includes('unit'), parts.join(','));
+  assert.ok(needsOf(ciOk).includes('ui'), 'ci-ok needs ui');
+  assert.equal(ui.strategy['fail-fast'], false);
+  const [typecheck] = uiStep(/^pnpm -r run typecheck --incremental --tsBuildInfoFile \.tsbuildinfo$/);
+  const units = uiStep(/^pnpm -r --filter "\$PACKAGES" --filter "!\{\.\}" run test$/);
+  // CI-BRZINA: the unit tests are one part of two steps, packages/app and its
+  // complement, so every package still runs in exactly one leg.
+  assert.deepEqual(units.map((s) => s.env?.PACKAGES), ['./packages/app', '!./packages/app'], 'leg 1 runs packages/app, leg 2 its complement');
+  assert.ok(ui.strategy.matrix.include.every((p) => p.packages === undefined), 'no matrix entry carries a package filter any more');
+  assert.equal(ui.strategy.matrix.include.filter((p) => p.part === 'unit').length, 1, 'one unit job');
+  assert.equal(typecheck?.if, "matrix.part == 'checks'");
+  assert.equal(units[0].if, "matrix.part == 'unit'");
+  assert.equal(units[1].if, "always() && matrix.part == 'unit'", 'leg 2 runs also when leg 1 failed');  // CI-BRZINA: both axe shells run in one part; the light shell runs also
+  // when the dark one failed, and nothing else may skip them.
+  assert.deepEqual(ui.strategy.matrix.include.filter((p) => p.part.startsWith('axe')).map((p) => p.part), ['axe']);
+  const [dark] = uiStep(/--grep "\$AXE_DARK"$/);
+  const [light] = uiStep(/--grep "\$AXE_LIGHT"$/);
+  assert.equal(dark?.if, "matrix.part == 'axe'");
+  assert.equal(light?.if, "always() && matrix.part == 'axe'");
+  const [coverage] = uiStep(/the ui parts do not cover every catalogue test exactly once/);
+  assert.equal(coverage?.if, "matrix.part == 'checks'");
+  assert.ok(!ui.steps.some((s) => s['continue-on-error']), 'no step of ui is report-only');
+  assert.equal(ui['continue-on-error'], undefined);
+  // Only the browser parts install a browser; checks and unit need none.
+  for (const p of ui.strategy.matrix.include) {
+    assert.equal(Boolean(p.browser), !['checks', 'unit'].includes(p.part), `${p.part} browser`);
+  }
+});
+
+test('report-only jobs run only the catalogue baselines, when changes says baselines, outside ci-ok', () => {
+  const jobs = jobsOf(workflow);
+  for (const name of REPORT_ONLY) {
+    const job = jobs[name];
+    assert.ok(isMap(job), `${name} exists`);
+    assert.ok(!needsOf(ciOk).includes(name), `ci-ok does not need ${name}`);
+    assert.equal(job.if, "${{ needs.changes.outputs.baselines == 'true' }}", `${name} runs when changes says baselines`);
+    assert.deepEqual(needsOf(job), ['changes'], `${name} needs changes only`);
+    assert.equal(job.env?.BASELINES, ui.env.BASELINES, 'the same baseline filter as ui');
+    const tests = job.steps.filter((s) => typeof s.run === 'string' && /playwright test|test:visual/.test(s.run));
+    assert.equal(tests.length, 1, `${name} runs one test step`);
+    assert.equal(tests[0]['continue-on-error'], true, 'the step only reports');
+    assert.match(tests[0].run, /^pnpm --filter @ductura\/catalog run test:visual --grep "\$BASELINES" --shard="\$\{\{ matrix\.shard \}\}"$/);
+    assert.deepEqual(job.strategy.matrix.shard, ['1/3', '2/3', '3/3']);
+  }
+});
+
+// The baselines run in the report-only job only: no blocking job greps them in,
+// and ui still filters them out of every part (its coverage check counts them out).
+test('no blocking job runs the baselines', () => {
+  for (const [name, job] of Object.entries(jobsOf(workflow))) {
+    if (REPORT_ONLY.includes(name)) continue;
+    for (const s of job.steps ?? []) {
+      if (typeof s.run !== 'string') continue;
+      assert.doesNotMatch(s.run, /--grep "\$BASELINES"/, `${name}: ${s.name ?? s.run}`);
+    }
+  }
+});
+
+// ZEL-CI-RED: the checks of src/client run in the ui part `checks`, only when
+// `changes` says client, and the read-only package token reaches its install
+// step only.
+test('the client checks run in the ui part checks when changes says client', () => {
+  const when = "matrix.part == 'checks' && needs.changes.outputs.client == 'true'";
+  const [typecheck] = uiStep(/^pnpm run typecheck$/);
+  const [tests] = uiStep(/^pnpm run test$/);
+  for (const s of [typecheck, tests]) {
+    assert.equal(s?.if, when, s?.name);
+    assert.equal(s['working-directory'], 'src/client', s.name);
+  }
+  const withToken = ui.steps.filter((s) => s.env?.NODE_AUTH_TOKEN);
+  assert.equal(withToken.length, 1);
+  assert.equal(withToken[0].if, "matrix.part == 'checks'");
+  assert.equal(ui.permissions?.packages, 'read');
+  assert.equal(jobsOf(workflow).client, undefined, 'no separate client job');
+});
+
+// ZEL-CI-RED: the host is built once and every app shard starts that build;
+// no shard builds again. CI-BRZINA: the build is a job of its own, so `changes`
+// stays a few seconds; it runs only when app or sistem needs it (the `build`
+// output of `changes`), and both wait for it.
+test('app shards download the one build of the job build', () => {
+  const jobs = jobsOf(workflow);
+  const build = jobs.build;
+  const app = jobs.app;
+  assert.deepEqual(needsOf(app), ['changes', 'build']);
+  assert.equal(jobs['app-build'], undefined, 'no separate app-build job');
+  const step = build.steps.find((s) => s.run === 'pnpm run build');
+  assert.equal(step?.env?.INSTITUTION_SERVER_URL, 'http://127.0.0.1:9');
+  const upload = build.steps.find((s) => String(s.uses).startsWith('actions/upload-artifact@'));
+  assert.equal(upload.with.name, 'app-build');
+  assert.equal(upload.with['include-hidden-files'], true);
+  assert.equal(upload.with['if-no-files-found'], 'error');
+  const download = app.steps.findIndex((s) => String(s.uses).startsWith('actions/download-artifact@'));
+  const e2e = app.steps.findIndex((s) => typeof s.run === 'string' && s.run.includes('test:e2e'));
+  assert.ok(download >= 0 && download < e2e, 'the shard downloads the build before the e2e');
+  assert.equal(app.steps[download].with.path, 'packages/app/.next');
+  assert.ok(!app.steps.some((s) => typeof s.run === 'string' && /\bbuild\b/.test(s.run)), 'no shard builds');
+});
+
+// ZEL-CI-RED: a newer push to the migration base cancels the older run, as a
+// newer push to a pull request does; a push to main never.
+test('concurrency cancels older pull request and base runs, never main', () => {
+  const { group, 'cancel-in-progress': cancel } = workflow.concurrency;
+  assert.match(group, /github\.event\.pull_request\.number/);
+  assert.match(group, /github\.event_name/);
+  assert.match(cancel, /github\.event_name == 'pull_request'/);
+  assert.match(cancel, /github\.ref == 'refs\/heads\/migracija\/kopija-ductus-front'/);
+  assert.doesNotMatch(cancel, /refs\/heads\/main/);
+});
+
+// CI-WEB-NOGE: the system pass takes the build of changes instead of
+// building the host itself; the fake server URL baked into it is replaced.
+test('sistem downloads the build of the job build and does not build again', () => {
+  const jobs = jobsOf(workflow);
+  assert.deepEqual(needsOf(jobs.sistem), ['changes', 'build']);
+  assert.equal(jobs.sistem.with?.build_artifact, true);
+  // The build job runs only when changes says build, and no step of changes builds.
+  assert.deepEqual(needsOf(jobs.build), ['changes']);
+  assert.equal(jobs.build.if, "${{ needs.changes.outputs.build == 'true' }}");
+  assert.ok(jobs.build.steps.some((s) => s.run === 'pnpm run build'), 'build builds the host');
+  assert.ok(!jobs.changes.steps.some((s) => s.run === 'pnpm run build'), 'changes does not build');
+  // ci-ok treats a skipped build as fine only when changes says build=false, so the output must exist.
+  for (const o of [changesFor(['docs/x.md']), changesFor(['packages/app/src/a.tsx']), changesFor(['packages/app/src/host/editor/a.tsx']), changesFor(['docs/x.md'], { event: 'push' })]) {
+    assert.equal(o.build, o.app === 'true' || o.sistem === 'true' ? 'true' : 'false', JSON.stringify(o));
+  }
+  const sistem =jobsOf(workflowOf(readFileSync(new URL('sistem.yml', dir), 'utf8'))).sistem;
+  const download = sistem.steps.find((s) => String(s.uses).startsWith('actions/download-artifact@'));
+  assert.equal(download.with.name, 'app-build');
+  assert.equal(download.with.path, 'Institution_front_web_chrome/packages/app/.next');
+  assert.equal(download.if, '${{ inputs.build_artifact }}');
+  const patch = sistem.steps.find((s) => /routes-manifest/.test(s.run ?? ''));
+  assert.match(patch.run, /routes-manifest\.json/);
+  assert.match(patch.run, /exit 1/);
+  const front = sistem.steps.find((s) => /pnpm start/.test(s.run ?? ''));
+  assert.match(front.run, /if \[ "\$BUILD_ARTIFACT" != "true" \]; then pnpm build; fi/);
 });

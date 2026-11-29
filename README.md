@@ -12,23 +12,34 @@ Preneseni Ductus e2e (DAN-755, 755-2): `e2e/local-editor.spec.js` (axe na strani
 
 ## Front institucije (`packages/app`)
 
-Domaćin aplikacije prema ugovoru #2028 c.6993786629 §1 i §3.3. `pnpm build` gradi ekrane iz `src/components` pod bazom `/app/web/`, a `pnpm dev` ih poslužuje na :5173 pod `/app/web/` i `/app/chrome/` (isti build). Na startu aplikacija zove `GET /api/v1/me`. Na 401 šalje preglednik na `/api/v1/auth/login?returnTo=<trenutna putanja>` (AAI@EduHr, D-09), a na 200 otvara početni ekran uloge s imenom ustanove u ljusci. „Odjava” šalje `POST /api/v1/auth/logout` pa vodi na `/`. API ide samo kroz `src/client/api.ts`. `dev-server.mjs` prosljeđuje `/api/v1/*` na `INSTITUTION_SERVER_URL` (zadano `http://127.0.0.1:4000`), pa front radi i izravno na :5173. Kroz edge na :8000 te zahtjeve prima Institution_server.
+Domaćin aplikacije prema ugovoru #2028 c.6993786629 §1 i §3.3. Front je Next.js aplikacija u `packages/app`: `pnpm build` je `next build`, a `pnpm dev` (`next dev`) ekrane iz `src/components` poslužuje na :5173 pod `/aplikacija/`. Na startu aplikacija zove `GET /api/v1/me`. Na 401 šalje preglednik na `/api/v1/auth/login?returnTo=<trenutna putanja>` (AAI@EduHr, D-09), a na 200 otvara početni ekran uloge s imenom ustanove u ljusci. „Odjava” šalje `POST /api/v1/auth/logout` pa vodi na `/`. API ide samo kroz `src/client/api.ts`. Next prosljeđuje `/api/v1/*` na `INSTITUTION_SERVER_URL` (zadano `http://127.0.0.1:4000`), pa front radi i izravno na :5173. Kroz edge na :8000 te zahtjeve prima Institution_server.
 
 ```bash
 pnpm install && (cd src/client && pnpm install --ignore-workspace --frozen-lockfile --ignore-scripts)
 pnpm build
-pnpm dev                                   # http://localhost:5173/app/web/
+pnpm dev                                   # http://localhost:5173/aplikacija/
 pnpm --filter @ductura/app run test:e2e    # lažni /api/v1, axe
 ```
 
 ## Pokretanje
 
 ```bash
-npm install
-npm run dev                 # http://localhost:5173 s memorijskim API-jem
-npm run test:helpers        # pomoćne funkcije (public/lib/doc.js)
-npx playwright install chromium firefox webkit   # chrome i msedge samo uz DUCTURA_BRANDED=1
-npm run test:functional     # funkcionalni test u pregledniku
+pnpm install --frozen-lockfile
+node dev-server.mjs         # stari kostur na http://localhost:5173 s memorijskim API-jem
+pnpm run test:helpers       # pomoćne funkcije (public/lib/doc.js)
+pnpm exec playwright install chromium firefox webkit   # chrome i msedge samo uz DUCTURA_BRANDED=1
+pnpm run test:functional    # funkcionalni test u pregledniku
 ```
 
-`dev-server.mjs` oponaša `Ductura/server` API. U produkciji frontend zove pravi API na `/api` iste domene (ductura.org).
+## Nestabilni testovi: pravilo „3 zelena zaredom”
+
+Test je stabilan, a popravak nestabilnog testa prihvaćen, tek kad isti CI posao prođe **3 puta zaredom na istom commitu**. Jedan zeleni run nije dokaz: pad koji se javlja jednom u pet pokretanja prođe i dvaput zaredom.
+
+```bash
+node scripts/ci/tri-zelena.mjs --run <id runa>                      # cijeli run
+node scripts/ci/tri-zelena.mjs --run <id runa> --job '^app \(2/3\)$'  # jedan posao
+```
+
+Skripta ponovno pokreće pravi posao na istom runu (isti commit i postavke) dok ne skupi 3 zelena pokušaja, a staje s izlazom 1 na prvom koji nije zelen. Pokušaj se ne broji kao zelen ni kad je test prošao tek u ponovnom pokušaju Playwrighta (`retries: 1` u CI-ju, „N flaky” u logu). Strože je od CI-ja i ne mijenja nijednu kapiju: ne dodaje retry, ne preskače test i ne dira axe. Pravilo grane, 3 zelena `ci-ok` zaredom na bazi, provjerava `scripts/ci-nestabilni.mjs` u `ductura/.github`. Testovi skripte: `test/unit/tri-zelena.test.js`.
+
+`dev-server.mjs` (stari kostur, ne front institucije) oponaša `Ductura/server` API. U produkciji frontend zove pravi API na `/api` iste domene (ductura.org).

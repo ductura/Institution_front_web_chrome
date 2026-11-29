@@ -22,7 +22,7 @@ const en = {
   },
   shell: {
     skipToContent: "Skip to content",
-    demoBadge: "Demo · invented data",
+    demoBadge: "Demo, invented data",
     // Design v3 shell (#476 6314969336): only static labels and the role the
     // server read; no names or counts the app does not have.
     sideNav: "Side navigation",
@@ -42,6 +42,8 @@ const en = {
       fastPath: "Quick path",
       // DAN-492 (N-16): the works a teacher mentors, outside any course.
       mentoredWorks: "Mentored works",
+      // WEB-17 (A-9): the course summary (N-17), the teacher's fourth place.
+      summary: "Course summary",
       workspace: "Workspace",
       enroll: "Join a course",
       institution: "Institution overview",
@@ -51,6 +53,15 @@ const en = {
       institutionCourses: "Courses",
       // DAN-590 (A-04): the faculty rule versions, /ustanova/pravila.
       facultyRules: "Faculty rules",
+      // WEB-1301 (A-05): data classes and legal holds, /ustanova/cuvanje.
+      dataRetention: "Data retention",
+      // WEB-1302 (SRV-1308): the student data export, /ustanova/izvoz-podataka.
+      studentDataExport: "Student data export",
+      questionnaires: "Questionnaires",
+      codingMaterials: "Coding material",
+      codingExport: "Coding export",
+      practiceJournal: "Practice journal",
+      isvu: "Connection to ISVU (trial source)",
     },
     role: { teacher: "Teacher", student: "Student", admin: "Administrator" },
     demoNote: "No real personal data.",
@@ -61,6 +72,7 @@ const en = {
     breadcrumb: "Path",
     homeCrumb: "Home",
     howItWorks: `How ${APP_NAME} works`,
+    accessibilityStatement: "Accessibility statement",
   },
   home: {
     openWorkspace: "Open workspace",
@@ -91,6 +103,23 @@ const en = {
     intro: `The student writes, and the teacher follows how the work takes shape and comments next to paragraphs. ${APP_NAME} does not assess authorship or AI use, and before you start you see what the teacher sees and from when.`,
     enter: "Sign in and start",
     aaiOnly: "Sign-in only through AAI@EduHr.",
+    // DEMO-1: the public home at /o-aplikaciji, outside the shell, with screenshots
+    // of invented data and the way to the demo (NEXT_PUBLIC_DEMO_URL).
+    demo: {
+      pageTitle: "About the app",
+      screensTitle: "What it looks like",
+      screensLead: "Screenshots of the app. The institution, courses, people and works in them are invented.",
+      shots: {
+        studentTasks: "Student: assignments and deadlines in one place",
+        studentWriting: "Student: writing the work in the assignment editor",
+        teacherCourses: "Teacher: courses and assignments",
+        teacherWork: "Teacher: a student's work with comments next to paragraphs",
+      },
+      tryTitle: "Try the demo",
+      tryBody: "The demo is a separate instance of the app with an invented institution, courses and works. It holds no real people or works.",
+      tryButton: "Try the demo",
+      signInTitle: "Do you have an institution account?",
+    },
     previewLabel: "Example workspace: a page of the work and a teacher comment, invented data",
     previewSignature: "DUC · 371.3 · work 07",
     previewTitle: "Urban transport and sustainable mobility",
@@ -694,7 +723,8 @@ const en = {
     lead: "Courses you teach and their assignments. Order: academic year, then name; assignments by deadline.",
     newCourse: "New course and assignment",
     empty: "You have no courses that you teach.",
-    emptyLead: "Create a course and publish the first assignment.",
+    emptyBody: "A course is created by the faculty administrator, who assigns it to its holder. Once you are added to a course, it appears here.",
+    emptyNext: "If you need a new course, contact your faculty administrator.",
     noAssignments: "No assignments yet.",
     unavailable: "Courses are not available right now. Please try again.",
     retry: "Try again",
@@ -721,9 +751,10 @@ const en = {
   mentoredWorks: {
     title: "Works you mentor",
     lead: "Bachelor's, master's and other theses you mentor. This view only reads; it changes nothing.",
-    listTitle: "Works · alphabetical",
+    listTitle: "Works, alphabetical",
     orderNote: "The list cannot be ordered by numbers.",
-    empty: "You have no open mentorships.",
+    empty: "You have no mentorships",
+    emptyHint: "A mentorship begins when you approve a student's request.",
     unavailable: "Works are not available right now. Please try again.",
     retry: "Try again",
     unnamed: "Name not available",
@@ -750,7 +781,7 @@ const en = {
     // #757 D1, za potvrdu: a student whose account has no name; never a number or an address.
     unnamed: "Name not available",
     studentsLabel: "Students",
-    studentsTitle: "Students · by surname",
+    studentsTitle: "Students, by surname",
     // #732 item 18, design pregled-radova-v2 (D-80): the list has no order by numbers.
     orderNote: "The list cannot be ordered by numbers.",
     work: {
@@ -1627,7 +1658,8 @@ const en = {
     lead: "The faculty's default rule for each type of work and all of its published versions. This screen is read-only. A published version does not change; a new version is added next to it.",
     currentHeading: "Rules in force",
     currentNote: "For each type of work the latest published version applies.",
-    versionOf: "Version {n} · published {date}",
+    version: "Version {n}",
+    publishedOn: "published {date}",
     aiPolicy: "AI assistance",
     policies: {
       prohibited: "Not allowed",
@@ -1716,7 +1748,6 @@ const en = {
     older: "Show older days",
     newest: "Show the newest days",
     noOlder: "There are no older openings.",
-    notFound: "The access log is not available to this account.",
     notStarted: "The work has not been started yet, so no one has opened it.",
     signInFirst: "Sign in to see the access log.",
     signIn: "Sign in",

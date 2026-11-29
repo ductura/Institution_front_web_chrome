@@ -10,7 +10,7 @@ Izvještaj je `packages/app/e2e/reference-report/dist/index.html` (mapa se ne sp
 
 ## Što radi
 
-1. Izgradi aplikaciju i pokrene `dev-server.mjs` na vlastitom portu (5192).
+1. Izgradi aplikaciju i pokrene `next start` na vlastitom portu (5192, adresa `/aplikacija/`).
 2. Poslužitelj ustanove oponaša u pregledniku (`page.route`), s istim izmišljenim podacima kao `e2e/session.spec.ts`. Nijedan zahtjev ne izlazi iz preglednika.
 3. Snimi cijelu stranicu svake spojene rute (`screens.ts`) na 1440 i 400 px, tamno i svijetlo: 16 snimki.
 4. Za svaku snimku složi red: referenca, stvarna snimka i razlika, s udjelom piksela koji se razlikuju.

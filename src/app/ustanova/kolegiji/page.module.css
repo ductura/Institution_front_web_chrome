@@ -1,0 +1,7 @@
+/* WEB-20: the "Novi kolegij" form, in the layout of A-03. */
+.heading { display: grid; gap: 8px; margin-bottom: 24px; }
+.lead { margin: 0; color: var(--ink-3); max-width: 64ch; }
+.form, .done { display: grid; gap: 20px; max-width: 480px; }
+/* Design alignment 27. 11. 2026. (U-01): the outcomes of the form are red text, with no box. */
+.alert { margin: 0; color: var(--error); }
+.done ul { margin: 0; padding-left: 20px; }

@@ -1,0 +1,45 @@
+/*
+ * Reading font for dyslexia (WEB-V20-FONT-DISLEKSIJA, val20-razlika §2.1).
+ * Active only while <html data-reading-font="dyslexia"> is set (reading-prefs).
+ * Without the attribute nothing here applies. The shell (navigation, buttons,
+ * panels) keeps the interface font; only the sheet (.manuscript, with its title)
+ * and the text of the work change. .manuscript is the sheet of every view that
+ * shows the work: the student's editor, the teacher's live text, replay and the
+ * submission view.
+ *
+ * Font: OpenDyslexic (SIL OFL 1.1), served from our own origin (fonts/dyslexia/,
+ * README.md has source, version and checksums). local() comes first, url() after;
+ * no CDN and no remote request (A-13).
+ */
+@font-face {
+  font-family: "Ductura Dyslexia";
+  src:
+    local("OpenDyslexic"),
+    local("OpenDyslexic Regular"),
+    url("../fonts/dyslexia/OpenDyslexic-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Ductura Dyslexia";
+  src:
+    local("OpenDyslexic Bold"),
+    url("../fonts/dyslexia/OpenDyslexic-Bold.woff2") format("woff2");
+  font-weight: 500 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root[data-reading-font="dyslexia"] {
+  --ff-reading: "Ductura Dyslexia", var(--ff-ui);
+}
+
+:root[data-reading-font="dyslexia"] .manuscript,
+:root[data-reading-font="dyslexia"] .manuscript__title,
+:root[data-reading-font="dyslexia"] .manuscript__placeholder,
+:root[data-reading-font="dyslexia"] .editor-surface .ProseMirror,
+:root[data-reading-font="dyslexia"] .manuscript :is(p, h1, h2, h3, li, blockquote) {
+  font-family: var(--ff-reading);
+}

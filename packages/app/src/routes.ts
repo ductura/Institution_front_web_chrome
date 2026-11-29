@@ -1,17 +1,62 @@
 // Routes of the institution front (#2028 c.6993786629 §1, §3.3): the base the
 // app is served under, the page of a path for the signed-in role, and which
-// links the app opens itself. Pure functions; App.tsx does the effects.
-import { HOW_IT_WORKS_HREF, homeHref, navFor, type ShellRole } from "../../../src/components/index.ts";
+// links the app opens itself. Pure functions; src/host/Host.tsx does the effects.
+import { HOW_IT_WORKS_HREF, homeHref, navFor, type ShellRole } from "../../../src/components/shell/nav.ts";
 import { messagesHr as t } from "../../../locales/hr.ts";
+import { consultationMessages } from "../../../src/components/teacher/consultation-records/messages.hr.ts";
+import { n11Messages } from "./host/teacher/n11/messages.hr.ts";
+import { interviewMessages } from "./host/teacher/interview/messages.hr.ts";
+import { n10Messages } from "./host/teacher/n10/messages.hr.ts";
+import { messagesHr as workText } from "../../../src/lib/i18n/messages.hr.ts";
 
 import type { SessionRole } from "../../../src/client/api.ts";
 
-export const BASES = ["/app/web", "/app/chrome"] as const;
-export type Base = (typeof BASES)[number];
+import { BASE, type Base } from "./bases";
+import { studentDataExportMessages } from "./host/institution/student-data-export/messages.hr";
+import { studentDataDownloadMessages } from "./host/public/student-data-download/messages.hr";
+import { publicVerificationHr } from "../../../src/components/public-verification/messages.hr.ts";
+import { VERIFY_PATH } from "./host/public/verify/model";
+import { courseStudentsMessages } from "./host/teacher/n04/messages.hr";
+import { courseAggregateMessages } from "./host/teacher/course-aggregate/messages.hr";
+import { questionnaireExportText } from "./host/teacher/questionnaire-export/messages.hr";
+import { merlinMessages } from "./host/teacher/merlin/messages.hr";
+import { submissionsMessages } from "./host/teacher/submissions/messages.hr";
+import { accessDeniedHr, pageLabelsHr, profileHr } from "./i18n/messages.hr";
+import { originText } from "./host/teacher/provenance/origin-messages.hr";
+import { interviewMessages as studentInterviewText } from "./host/student/interview/messages.hr";
+import { thresholdMessages } from "./host/institution/origin-thresholds/messages.hr";
+import { facultySettingsMessages } from "./host/admin/faculty-settings/messages.hr";
+import { thesisOverviewMessages } from "./host/admin/thesis-overview/messages.hr";
+import { milestoneTemplateMessages } from "./host/admin/milestone-template/messages.hr";
+import { workTemplateMessages } from "./host/admin/work-template/messages.hr";
+import { myRightsMessages } from "./host/public/my-rights/messages.hr";
+import { pilotMetricsMessages } from "./host/operator/pilot-metrics/messages.hr";
+import { actionLogMessages } from "./host/operator/action-log/messages.hr";
+import { problemReportsMessages } from "./host/operator/problem-reports/messages.hr";
+import { ACTION_LOG, PROBLEM_REPORTS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH } from "./host/operator/paths";
+import { healthMessages } from "./host/operator/health/messages.hr";
+import { eventsMessages } from "./host/operator/events/messages.hr";
+import { securityKeyMessages } from "./host/operator/webauthn/messages.hr";
+import { hostText } from "./text";
+import { teacherViewText } from "./host/student/work/teacher-view/messages.hr";
+import { reviewMessages } from "./host/teacher/work/review/messages.hr";
+import { practiceJournalText } from "./host/student/practice-journal/messages.hr";
+import { qualExportText } from "./host/student/qual-export/messages.hr";
+import { qualCodingText } from "./host/student/qual-coding/messages.hr";
+import { qualMaterialsText } from "./host/student/qual-materials/messages.hr";
+import { questionnaireText } from "./host/student/questionnaire/messages.hr";
+import { peerReviewText } from "./host/student/peer-review/messages.hr";
+import { workTeamText } from "./host/student/work-team/messages.hr";
+import { teacherTeamText } from "./host/teacher/work-team/messages.hr";
+import { teacherPeerReviewText } from "./host/teacher/peer-review/messages.hr";
+import { codeTestsText } from "./host/teacher/code-tests/messages.hr";
+import { analysisPageMessages } from "./host/analysis/messages.hr";
 
-/** /app/chrome for a path under it, /app/web for every other path. */
-export function baseOf(pathname: string): Base {
-  return pathname === "/app/chrome" || pathname.startsWith("/app/chrome/") ? "/app/chrome" : "/app/web";
+export { BASES, type Base } from "./bases";
+
+/** The base of every path: /aplikacija is the only prefix the app is served under (D-318). */
+export function baseOf(_pathname: string): Base {
+  return BASE;
 }
 
 /** The app's own path: the pathname without its base and without a trailing slash; "/" for the base itself. */
@@ -19,6 +64,29 @@ export function routeOf(pathname: string, base: Base): string {
   const rest = pathname === base || pathname.startsWith(`${base}/`) ? pathname.slice(base.length) : pathname;
   const trimmed = rest.replace(/\/+$/, "");
   return trimmed === "" ? "/" : trimmed;
+}
+
+/**
+ * The route for an address the browser shows. The edge (D-318, Preloader deploy/edge/routes.ts)
+ * serves pages of the front at addresses of its own and the browser keeps them:
+ * "/" is /naslovnica, a public page ("/pomoc", "/stanje" …) keeps its path, and
+ * an address under the base is the front's own.
+ */
+export function browserRoute(pathname: string, base: Base): string {
+  return pathname === "/" ? "/naslovnica" : routeOf(pathname, base);
+}
+
+/**
+ * The host's route from Next's pathname (`usePathname()`, without the basePath)
+ * and the browser's address (`browserPathname`, null on the server). The server
+ * renders the path the edge rewrote to; in the browser, an edge address outside
+ * the base ("/", "/pomoc") is not under the basePath, so the route comes from the
+ * address itself. Without this, "/" rendered the landing page and hydrated as
+ * sign-in or "Stranica ne postoji".
+ */
+export function hostRoute(nextPathname: string, browserPathname: string | null, base: Base): string {
+  const underBase = browserPathname === null || browserPathname === base || browserPathname.startsWith(`${base}/`);
+  return underBase ? routeOf(`${base}${nextPathname}`, base) : browserRoute(browserPathname, base);
 }
 
 /** The shell's role for a session role; an account kind without a space of its own has none. */
@@ -30,13 +98,45 @@ export function shellRole(role: SessionRole | null): ShellRole | null {
 
 export type PageKind = "studentHome" | "studentCourses" | "teacherCourses" | "mentoredWorks" | "pending";
 export type Page = {
+  /** The route; a segment in brackets ("/zadatak/[id]") is any one segment, as in app/(host)/. */
   readonly path: string;
   readonly label: string;
   readonly kind: PageKind;
   /** Roles that may open it; empty: everyone signed in. */
   readonly roles: readonly ShellRole[];
+  /** The navigation item it marks as current, if any. */
+  readonly current?: string;
+  /** Opened without reading the session and outside the shell, as Ductus /stanje and /prijava. */
+  readonly public?: boolean;
+  /**
+   * With `public`: a signed-in person still gets the shell (the host reads the session), a signed-out
+   * one gets the page bare; no sign-in is forced. Only "/kako-radi" (J-03, the owner's decision of 28 Nov).
+   */
+  readonly shellWhenSignedIn?: boolean;
+  /**
+   * Account kinds that alone may open it, whatever their shell role (NF-7 OA-1: the operator has
+   * none); `roles` is then not read. Every other account is refused (NO_ACCESS), not led home.
+   */
+  readonly accounts?: readonly SessionRole[];
 };
 
+/** NF-7 OA-1: the operator's own page, the pilot's aggregate measures; the operator's home. */
+export const OPERATOR_HOME = "/operater/mjerila-pilota";
+export { ACTION_LOG, PROBLEM_REPORTS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH } from "./host/operator/paths";
+/** M1.8: where a refused page leads, with the refusal ("Nemate ovlasti za ovaj prikaz"). */
+export const NO_ACCESS = "/nema-ovlasti?kind=denied";
+/** WEB-OPERATER-POCETNA: the operator's pages have no index of their own; this path forwards to the first one the account may open. */
+export const OPERATOR_INDEX = "/operater";
+
+/** Whether a route is a page's path: the same segments, a bracketed one standing for any. */
+export function pathMatches(path: string, route: string): boolean {
+  const want = path.split("/");
+  const have = route.split("/");
+  return want.length === have.length && want.every((w, i) => (/^\[\w+\]$/.test(w) ? (have[i] ?? "") !== "" : w === have[i]));
+}
+
+/** In the administrator's navigation, but open to every signed-in account (the registry office has no role); listed once below. */
+const STUDENT_DATA_EXPORT_PATH = "/ustanova/izvoz-podataka";
 const ROLES: readonly ShellRole[] = ["student", "teacher", "admin"];
 const KINDS: Readonly<Record<string, PageKind>> = {
   "/zadaci": "studentHome",
@@ -45,13 +145,132 @@ const KINDS: Readonly<Record<string, PageKind>> = {
   "/nastavnik/mentorstva": "mentoredWorks",
 };
 
-/** Every page: the navigation of each role (nav.ts) and "Kako Ductura radi" for everyone. */
+/**
+ * Every page: the navigation of each role (nav.ts), the pages of Ductus app/
+ * reached from it, and "Kako Ductura radi" for everyone.
+ */
 export const PAGES: readonly Page[] = [
-  ...ROLES.flatMap((role) => navFor(role).map((item) => ({
-    path: item.href, label: item.label, kind: KINDS[item.href] ?? "pending", roles: [role],
+  ...ROLES.flatMap((role) => navFor(role).filter((item) => item.href !== STUDENT_DATA_EXPORT_PATH).map((item) => ({
+    path: item.href, label: item.label, kind: KINDS[item.href] ?? "pending", roles: [role], current: item.href,
   }))),
-  { path: HOW_IT_WORKS_HREF, label: t.shell.howItWorks, kind: "pending", roles: [] },
+  { path: "/zadatak/[id]", label: t.student.title, kind: "pending", roles: ["student", "teacher"] },
+  { path: "/upis/kolegij/[courseId]", label: t.student.enroll.title, kind: "pending", roles: ["student"], current: "/upis" },
+  // WEB-1404: the student's request for a mentor.
+  { path: "/zadaci/mentorstvo", label: hostText.mentorshipRequest, kind: "pending", roles: ["student"], current: "/zadaci" },
+  // WEB-V19-DNEVNIK-STUDENT: the student's journal of a professional practice.  Entered from nav.ts (F4-V18-22-R01).
+  // WEB-V19-DNEVNIK-MENTOR: the mentor's side of the journal, entered from N-16 by a link.
+  { path: "/nastavnik/mentorstva/dnevnik-prakse", label: hostText.mentorPracticeJournal, kind: "pending", roles: ["teacher"], current: "/nastavnik/mentorstva" },
+  // WEB-V19-GRUPA: the student's team on one assignment, entered from the assignment's notice by a link.
+  { path: "/zadatak/[id]/tim", label: workTeamText.title, kind: "pending", roles: ["student"], current: "/zadaci" },
+  // WEB-V19-RECENZIJA-STUDENT: the student's anonymous peer review of one assignment, entered from the assignment's notice by a link.
+  { path: "/zadatak/[id]/recenzija", label: peerReviewText.title, kind: "pending", roles: ["student"], current: "/zadaci" },
+  { path: "/zadatak/[id]/recenzija/primljene", label: peerReviewText.received.title, kind: "pending", roles: ["student"], current: "/zadaci" },
+  { path: "/zadatak/[id]/recenzija/rad/[taskId]", label: peerReviewText.work.title, kind: "pending", roles: ["student"], current: "/zadaci" },
+  // WEB-V19-GRUPA: the teacher's teams of one assignment, entered from the task's card in N-01 by a link.
+  { path: "/nastavnik/zadatak/[assignmentId]/timovi", label: teacherTeamText.title, kind: "pending", roles: ["teacher"], current: "/nastavnik" },
+  // WEB-V19-RECENZIJA-NASTAVNIK: the teacher's peer-review round of one assignment, entered from the task's card in N-01 by a link.
+  { path: "/nastavnik/zadatak/[assignmentId]/recenzija", label: teacherPeerReviewText.title, kind: "pending", roles: ["teacher"], current: "/nastavnik" },
+  // WEB-V21-KOD-TESTOVI-OBRAZAC: the teacher's code tests of one assignment, a standalone screen reached by its path.
+  { path: "/nastavnik/zadatak/[assignmentId]/testovi", label: codeTestsText.title, kind: "pending", roles: ["teacher"], current: "/nastavnik" },
+  // WEB-V18-KODIRANJE-GRADIVO: the student's own material for qualitative coding.  Entered from nav.ts (F4-V18-22-R01).
+  // WEB-V18-UPITNIK-ISPUNJAVANJE: the open questionnaires of the student's courses.  Entered from nav.ts (F4-V18-22-R01).
+  // WEB-V18-KODIRANJE-IZVOZ: the student's own codebook and marked passages as JSON and CSV.  Entered from nav.ts (F4-V18-22-R01).
+  // WEB-V18-KODIRANJE-OZNAKE: the codebook and the marking of one material (`?gradivo=`), entered from the material list.
+  { path: "/zadaci/kodiranje", label: qualCodingText.title, kind: "pending", roles: ["student"], current: "/zadaci" },
+  // HOST-S1: the editor of one work.
+  { path: "/rad/[assignmentId]", label: t.workspace.title, kind: "pending", roles: ["student"], current: "/rad" },
+  { path: "/rad/[assignmentId]/predaja", label: t.submission.title, kind: "pending", roles: ["student"] },
+  // HOST-S2: the steps of the submission (WEB-24..27).
+  { path: "/rad/[assignmentId]/predaja/izjava", label: workText.declaration.title, kind: "pending", roles: ["student"] },
+  { path: "/rad/[assignmentId]/predaja/pregled", label: workText.beforeSubmit.title, kind: "pending", roles: ["student"] },
+  { path: "/rad/[assignmentId]/predaja/slanje", label: workText.submit.title, kind: "pending", roles: ["student"] },
+  { path: "/rad/[assignmentId]/predaja/potvrda", label: workText.receipt.title, kind: "pending", roles: ["student"] },
+  { path: "/rad/[assignmentId]/dnevnik-pristupa", label: t.accessLog.context, kind: "pending", roles: ["student"] },
+  { path: "/rad/[assignmentId]/reprodukcija", label: t.replay.titleStudent, kind: "pending", roles: ["student"] },
+  // PIL-P1-SASTAV-STUDENT: the student sees the same composition as the teacher (P-1 rule 2.2).
+  // F4-EDI-R14: "Kako vidi nastavnik", the student's own work read only.
+  { path: "/rad/[assignmentId]/nastavnik", label: teacherViewText.title, kind: "pending", roles: ["student"] },
+  { path: "/rad/[assignmentId]/podrijetlo", label: originText.title, kind: "pending", roles: ["student"] },
+  // PIL-K-RAZGOVOR: the student's side of the teacher's interview preparation (N-14, WEB-1531).
+  { path: "/rad/[assignmentId]/razgovor", label: studentInterviewText.pageTitle, kind: "pending", roles: ["student"] },
+  { path: "/nastavnik/kolegiji", label: t.teacherCourses.title, kind: "teacherCourses", roles: ["teacher"], current: "/nastavnik" },
+  // WEB-2143: N-04 "Popis studenata", reached from the course card (N-01).
+  { path: "/nastavnik/kolegiji/[courseId]/studenti", label: courseStudentsMessages.title, kind: "pending", roles: ["teacher"], current: "/nastavnik" },
+  // PIL-K-ZBIRNO: the course aggregate (N-17), reached from the course roster (N-04).
+  { path: "/nastavnik/kolegiji/[courseId]/zbirno", label: courseAggregateMessages.title, kind: "pending", roles: ["teacher"], current: "/nastavnik" },
+  // WEB-V18-UPITNIK-IZVOZ: the export of a questionnaire's responses (JSON and CSV); the author's list links here.
+  { path: "/nastavnik/upitnici/[questionnaireId]/izvoz", label: questionnaireExportText.title, kind: "pending", roles: ["teacher"], current: "/nastavnik" },
+  { path: "/nastavnik/rad/[id]", label: t.liveView.context, kind: "pending", roles: ["teacher"] },
+  { path: "/nastavnik/rad/[id]/reprodukcija", label: t.replay.titleTeacher, kind: "pending", roles: ["teacher"] },
+  { path: "/nastavnik/rad/[id]/predaja", label: workText.receipt.title, kind: "pending", roles: ["teacher"] },
+  { path: "/nastavnik/rad/[id]/usporedba", label: n11Messages.title, kind: "pending", roles: ["teacher"] },
+  { path: "/nastavnik/rad/[id]/sazetak", label: n10Messages.title, kind: "pending", roles: ["teacher"] },
+  { path: "/nastavnik/rad/[id]/priprema-razgovora", label: interviewMessages.title, kind: "pending", roles: ["teacher"] },
+  // WEB-NUZ-PG (NF-5 PG-1): one review of the work, reached from the work's views.
+  { path: "/nastavnik/rad/[id]/pregled", label: reviewMessages.title, kind: "pending", roles: ["teacher"] },
+  { path: "/nastavnik/rad/[id]/konzultacije", label: consultationMessages.title, kind: "pending", roles: ["teacher"] },
+  { path: "/nastavnik/zadatak/novi", label: t.teacher.title, kind: "pending", roles: ["teacher"], current: "/nastavnik" },
+  { path: "/nastavnik/zadatak/[assignmentId]/uredi", label: t.teacher.newVersion.title, kind: "pending", roles: ["teacher"], current: "/nastavnik" },
+  { path: "/nastavnik/zadatak/[assignmentId]/rad/[documentId]/jezik", label: t.teacher.workLanguageException.title, kind: "pending", roles: ["teacher"], current: "/nastavnik" },
+  // HOST-T3: N-13 "Produljenje roka" (WEB-1113), reached from the overview page (N-17).
+  { path: "/nastavnik/zadatak/[assignmentId]/produljenje", label: hostText.deadlineExtensions, kind: "pending", roles: ["teacher"], current: "/nastavnik/zbirni" },
+  // WEB-2163: N-18 "Izvoz za Merlin", reached from the course card (N-01).
+  { path: "/nastavnik/zadatak/[assignmentId]/merlin", label: merlinMessages.title, kind: "pending", roles: ["teacher"], current: "/nastavnik" },
+  // PIL-D2-PREDAJE: the submissions of one assignment (WEB-1502), reached from the course card (N-01).
+  { path: "/nastavnik/zadatak/[assignmentId]/predaje", label: submissionsMessages.pageTitle, kind: "pending", roles: ["teacher"], current: "/nastavnik" },
+  // WEB-V15-STRANICA: "Statistička analiza", not in the navigation (hidden until the server switches the function on).
+  { path: "/analiza", label: analysisPageMessages.title, kind: "pending", roles: ["teacher", "student"] },
+  { path: HOW_IT_WORKS_HREF, label: t.shell.howItWorks, kind: "pending", roles: [], current: HOW_IT_WORKS_HREF, public: true, shellWhenSignedIn: true },
+  // WEB-1804 (M11.5): interface language, name and notifications, for everyone signed in.
+  { path: "/profil", label: profileHr.title, kind: "pending", roles: [] },
+  // WEB-1302: the registry office requests a student's data export, the administrator starts it;
+  // open to everyone signed in, since the registry office has no role of its own and the server decides.
+  { path: STUDENT_DATA_EXPORT_PATH, label: studentDataExportMessages.title, kind: "pending", roles: [], current: STUDENT_DATA_EXPORT_PATH },
+  // PIL-P1-PRAGOVI-ADMIN (P-1 rule 12): the faculty's thresholds per origin kind, next to the faculty rules.
+  { path: "/ustanova/pragovi", label: thresholdMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova/pravila" },
+  // NF-7 OA-2 / OA-9: the faculty's settings in one place, and the assistant's settings (read only).
+  { path: "/ustanova/postavke", label: facultySettingsMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova" },
+  { path: "/ustanova/postavke/asistent", label: facultySettingsMessages.assistant.title, kind: "pending", roles: ["admin"], current: "/ustanova" },
+  // WEB-V16-ETAPE-ADMIN: the institution's milestone template.
+  { path: "/ustanova/etape", label: milestoneTemplateMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova" },
+  // WEB-V16-POPIS-FAKULTET: the faculty's read-only list of final and graduate theses.
+  { path: "/ustanova/zavrsni-radovi", label: thesisOverviewMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova" },
+  // WEB-V17-TEMPLATE-ADMIN: the faculty's template of a work per type of work.
+  { path: "/ustanova/predlozak-rada", label: workTemplateMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova" },
+  // WEB-V22-RUTE: the trial ISVU roster link, for the administrator, the grade export (teacher of the course) and the public entry from Studomat.
+  { path: "/nastavnik/kolegiji/[courseId]/isvu-ocjene", label: pageLabelsHr.isvuGrades, kind: "pending", roles: ["teacher"], current: "/nastavnik" },
+  { path: "/ulaz/studomat", label: pageLabelsHr.studomatEntry, kind: "pending", roles: [], public: true },
+  // NF-7 OA-5: "Moja prava", static help for everyone signed in.
+  { path: "/moja-prava", label: myRightsMessages.title, kind: "pending", roles: [], current: "/moja-prava" },
+  // WEB-NUZ-OPERATER (NF-7 OA-1, OA-12): the operator's view of the institution, the pilot's aggregates only.
+  { path: OPERATOR_HOME, label: pilotMetricsMessages.title, kind: "pending", roles: [], accounts: ["network_engineer"], current: OPERATOR_HOME },
+  // NF-7 OA-3, OA-7: the log of actions and the problem reports, for the operator and the faculty's administrator.
+  { path: ACTION_LOG, label: actionLogMessages.title, kind: "pending", roles: [], accounts: ["network_engineer", "institution_admin"], current: OPERATOR_HOME },
+  { path: PROBLEM_REPORTS, label: problemReportsMessages.title, kind: "pending", roles: [], accounts: ["network_engineer", "institution_admin"], current: OPERATOR_HOME },
+  // F4-PM2-R16 (E2): the operator's own pages: the state of the system, its events and the confirmation by a security key.
+  { path: SYSTEM_HEALTH, label: healthMessages.title, kind: "pending", roles: [], accounts: ["network_engineer"], current: OPERATOR_HOME },
+  { path: SYSTEM_EVENTS, label: eventsMessages.title, kind: "pending", roles: [], accounts: ["network_engineer"], current: OPERATOR_HOME },
+  { path: SECURITY_KEY, label: securityKeyMessages.title, kind: "pending", roles: [], accounts: ["network_engineer"], current: OPERATOR_HOME },
+  // DAN-1520: the public home page after the owner's concept; public, it is the way in.
+  { path: "/naslovnica", label: workText.landing.header.home, kind: "pending", roles: [], public: true },
+  { path: "/stanje", label: t.statusPage.pageTitle, kind: "pending", roles: [], public: true },
+  { path: "/prijava", label: hostText.signIn, kind: "pending", roles: [], public: true },
+  // M1.8: 401/403 and an ended session; public, since an ended session cannot be read.
+  { path: "/nema-ovlasti", label: accessDeniedHr.pageTitle, kind: "pending", roles: [], public: true },
+  // WEB-1805 (M11.6, F-03): the accessibility statement; public, as the law asks.
+  { path: "/pristupacnost", label: t.shell.accessibilityStatement, kind: "pending", roles: [], public: true },
+  // DEMO-1: what the app is and the way to the demo; public, it reads no session.
+  { path: "/o-aplikaciji", label: t.landing.demo.pageTitle, kind: "pending", roles: [], public: true },
+  // WEB-1302: the student's one-time download; public, the token in the link is the only key.
+  { path: "/izvoz-podataka/[token]", label: studentDataDownloadMessages.labels.title, kind: "pending", roles: [], public: true },
+  // WEB-2111 (R-41, V-5, C-6): the check of a receipt; public, anyone holding the receipt checks it.
+  { path: VERIFY_PATH, label: publicVerificationHr.title, kind: "pending", roles: [], public: true },
 ];
+
+/** The public page of a route, or null when the route needs the session. */
+export function publicPage(route: string): Page | null {
+  return PAGES.find((p) => p.public === true && pathMatches(p.path, route)) ?? null;
+}
 
 export type Resolved =
   | { readonly kind: "redirect"; readonly to: string }
@@ -62,13 +281,27 @@ export type Resolved =
 /**
  * What a path shows to a role. "/" leads to the role's own home; a page of
  * another role leads there too, since the server would refuse its reads
- * anyway. Without a role only "Kako Ductura radi" and the plain home remain.
+ * anyway. Without a role only "Kako Ductura radi" and the plain home remain,
+ * and for the operator (`accounts`, the session's account kinds) its own page.
+ * A page kept for some account kinds refuses every other account.
  */
-export function resolve(route: string, role: ShellRole | null): Resolved {
+export function resolve(route: string, role: ShellRole | null, accounts: readonly SessionRole[] = []): Resolved {
   const home = homeHref(role);
-  if (route === "/") return role === null ? { kind: "noRole" } : { kind: "redirect", to: home };
-  const page = PAGES.find((p) => p.path === route);
+  const operator = role === null && accounts.includes("network_engineer");
+  if (route === "/") {
+    if (operator) return { kind: "redirect", to: OPERATOR_HOME };
+    return role === null ? { kind: "noRole" } : { kind: "redirect", to: home };
+  }
+  if (route === OPERATOR_INDEX) {
+    if (accounts.includes("network_engineer")) return { kind: "redirect", to: OPERATOR_HOME };
+    if (accounts.includes("institution_admin")) return { kind: "redirect", to: PROBLEM_REPORTS };
+    return { kind: "notFound" };
+  }
+  const page = PAGES.find((p) => pathMatches(p.path, route));
   if (page === undefined) return { kind: "notFound" };
+  if (page.accounts !== undefined) {
+    return page.accounts.some((kind) => accounts.includes(kind)) ? { kind: "page", page } : { kind: "redirect", to: NO_ACCESS };
+  }
   if (page.roles.length === 0 || (role !== null && page.roles.includes(role))) return { kind: "page", page };
   return role === null ? { kind: "redirect", to: "/" } : { kind: "redirect", to: home };
 }
@@ -79,15 +312,34 @@ export function crumbsOf(page: Page, role: ShellRole | null): readonly string[] 
 }
 
 /**
+ * VIZ-MOB-TRAKA-1: where the back link of the top row at 640 px and below leads: the nearest
+ * page above the route the role may open, else the role's home; none on the home itself.
+ */
+export function parentOf(route: string, role: ShellRole | null): { path: string; page: Page } | null {
+  const home = homeHref(role);
+  if (route === home) return null;
+  const opens = (page: Page) => page.public !== true && page.accounts === undefined
+    && (page.roles.length === 0 || (role !== null && page.roles.includes(role)));
+  const parts = route.split("/").filter(Boolean);
+  for (let n = parts.length - 1; n > 0; n -= 1) {
+    const up = `/${parts.slice(0, n).join("/")}`;
+    const page = PAGES.find((p) => pathMatches(p.path, up) && opens(p));
+    if (page !== undefined) return { path: up, page };
+  }
+  const page = PAGES.find((p) => p.path === home);
+  return page === undefined ? null : { path: home, page };
+}
+
+/**
  * The app path a link leads to when the app should open it itself, else null
  * (the browser follows it: another origin, the preloader's or the admin's
  * pages, the server). Links of the screens are written without the base
- * ("/zadaci"), the shell's with it ("/app/web/zadaci"); both open here.
+ * ("/zadaci"), the shell's with it ("/aplikacija/zadaci"); both open here.
  */
 export function internalRoute(href: string, base: Base): string | null {
   if (!href.startsWith("/") || href.startsWith("//")) return null;
   const path = href.split(/[?#]/, 1)[0] ?? "";
-  if (path === base || path.startsWith(`${base}/`)) return routeOf(path, base);
-  if (path === "/" || PAGES.some((p) => p.path === path)) return path;
+  if (path === base || path.startsWith(`${base}/`)) return `${routeOf(path, base)}${href.slice(path.length)}`;
+  if (path === "/" || PAGES.some((p) => pathMatches(p.path, path))) return path;
   return null;
 }

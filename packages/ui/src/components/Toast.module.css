@@ -1,0 +1,93 @@
+/*
+ * Toasts (WEB-04) on the prototype's #toast (VIZ-0): centred at the foot of
+ * the viewport, 16 px up (or the safe area), a raised surface on a --rule
+ * edge with 6 px corners, 10 px by 14 px inside, the --lift shadow.
+ */
+.region {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: max(16px, env(safe-area-inset-bottom, 0px));
+  z-index: 60;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  width: fit-content;
+  max-width: calc(100vw - 32px);
+  margin: 0 auto;
+}
+
+.inline {
+  position: static;
+  width: auto;
+  max-width: 100%;
+  margin: 0;
+  justify-items: start;
+}
+
+.region:has(.list:empty + .list:empty) {
+  pointer-events: none;
+}
+
+.list {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+}
+
+.inline .list {
+  justify-items: start;
+}
+
+/* In the flow of a page (a sheet included) the toast sits on --card, which both sheets set under their own ink. */
+.inline .toast {
+  background: var(--card);
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.toast {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-2h) var(--space-3h);
+  border: 1px solid var(--glass-rim);
+  border-radius: var(--radius-card);
+  /* Glass (25 Nov 2026, prototype.css): the page under the toast is blurred. */
+  background: var(--glass-fill), var(--glass-raised);
+  color: var(--ink);
+  box-shadow: var(--glass-sheen), var(--glass-float);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  max-width: calc(100vw - 32px);
+}
+
+/* The text says it is an error; the edge only points at it. */
+.toast[data-tone="error"] {
+  border-color: var(--error);
+}
+
+.text {
+  flex: 1;
+  margin: 0;
+}
+
+/* Closing stays possible (WCAG 2.2.1), as the prototype's quiet underlined text. */
+.close {
+  min-height: var(--target-dense);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+  text-decoration: underline;
+  text-decoration-color: var(--link-rule);
+  text-underline-offset: 3px;
+}
+
+.close:hover {
+  background: var(--hover);
+  color: var(--ink);
+}

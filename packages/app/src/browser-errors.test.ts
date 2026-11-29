@@ -46,8 +46,14 @@ describe("createBrowserErrorReporter", () => {
     expect(sent[0]!.page).toBe("other");
   });
 
-  it("has a code for every page of the app, each a plain word of the contract's form", () => {
-    expect(PAGES.map((page) => page.path).filter((path) => !Object.hasOwn(PAGE_CODES, path))).toEqual([]);
+  // The codes are the server's closed catalogue (Institution_server#795), written for the pages of the
+  // first host. A page added since has no code there and is reported as "other" until the catalogue grows
+  // (a contract matter); a code of a page that no longer exists is a stale entry and fails here.
+  it("has a code only for pages of the app, every other page is \"other\", each code a plain word of the contract's form", () => {
+    const paths = PAGES.map((page) => page.path);
+    // "/" is the root of the app (app/(host)/page.tsx), which the host sends on to the screen of the role.
+    expect(Object.keys(PAGE_CODES).filter((path) => path !== "/" && !paths.includes(path))).toEqual([]);
+    for (const path of paths) expect([...Object.values(PAGE_CODES), "other"]).toContain(pageCode(path));
     const codes = Object.values(PAGE_CODES);
     expect(new Set(codes).size).toBe(codes.length);
     for (const code of codes) expect(code).toMatch(/^[a-z_]{1,40}$/);

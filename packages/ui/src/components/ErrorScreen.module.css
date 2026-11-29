@@ -1,0 +1,49 @@
+/*
+ * #732 item 3, on the prototype's error card (VIZ-0, E-2 "greška"): the page
+ * column of the prototype's .main, one .card with a Newsreader title, the
+ * note in --ink-2 and the actions; the retry is primary, the way home outlined.
+ */
+.screen {
+  max-width: var(--main-w);
+  padding: var(--main-pad-top) var(--space-6) var(--space-9);
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+}
+
+.screen > * {
+  max-width: none;
+}
+
+.card {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-6);
+  border: 1px solid var(--rule-2);
+  border-radius: var(--radius-card);
+  background: var(--card);
+}
+
+/* The h1 keeps no class of its own (screens are matched by their plain <h1>). */
+.screen .card > h1 {
+  font-size: var(--fs-title-lg);
+}
+
+.body {
+  color: var(--ink-2);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+@media (max-width: 640px) {
+  .screen {
+    padding: var(--space-5) var(--gutter-r) var(--space-8) var(--gutter-l);
+  }
+
+  .card {
+    padding: var(--space-4);
+  }
+}

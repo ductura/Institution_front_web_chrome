@@ -25,7 +25,8 @@ const t = messagesHr.mentoredWorks;
 export default function MentoredWorks({ works }: { works: readonly MentoredWork[] }) {
   if (works.length === 0) {
     return h("section", { className: styles.empty, "aria-labelledby": "bez-mentorstava" },
-      h("h2", { id: "bez-mentorstava" }, t.empty));
+      h("h2", { id: "bez-mentorstava" }, t.empty),
+      h("p", null, t.emptyHint));
   }
   return h(Fragment, null,
     h("section", { className: styles.list, "aria-labelledby": "radovi-abecedno" },
@@ -37,7 +38,7 @@ export default function MentoredWorks({ works }: { works: readonly MentoredWork[
           return h("li", { key: work.mentorshipId, className: styles.work },
             h("span", { className: styles.name }, studentName(work)),
             h("span", { className: styles.title }, work.title),
-            h("span", { className: styles.meta }, type === "" ? stateText(work) : `${type} · ${stateText(work)}`),
+            h("span", { className: styles.meta }, type === "" ? null : h("span", null, type), h("span", null, stateText(work))),
             href === null ? null : h("a", { className: styles.open, href }, t.open));
         }))),
     h("p", { className: styles.note }, t.orderNote));

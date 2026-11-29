@@ -1,0 +1,1965 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Ductura studentski prototip</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&display=swap" rel="stylesheet">
+<style>/* Ductura prototip: tokeni "papir i grafit" (D-188), prepisani iz app/globals.css. */
+:root {
+  --ground:#242422; --sheet:#2e2e2b; --chrome:#292a28; --ink:#faf9f5; --ink-2:#dedbd3; --ink-3:#c9c5bb;
+  --rule:#8c887f; --rule-2:#5a5853; --hover:#3a3a36; --raised:#2e2e2b; --raised-rule:#b3aea3; --card:#33332f;
+  --selected:#3a3a36; --well:#3a3a36; --ink-muted:#8c887f; --warn:#e9c58b; --error:#f0a08f;
+  --accent:#c8aa6e; --accent-hover:#dcc28a; --accent-ink:#242422; --accent-soft:#3a3a36; --link-rule:#b3aea3;
+  --field:#2a2a27; --field-rule:#a6a196; --field-placeholder:#bcb7ac; --error-soft:#3e302b;
+  --synced:#a2c6e5; --synced-soft:#24303a; --warn-soft:#3a2f22;
+  --cmt:#e9c58b; --cmt-ink:#e9c58b; --cmt-bg:#e9c58b26;
+  --radius:6px; --radius-sm:4px; --radius-control:5px; --radius-lg:10px;
+  --scrim:#0008; --lift:0 1px 1px #0007, 0 12px 34px -10px #000a;
+  --ff-ui:"Instrument Sans", ui-sans-serif, system-ui, sans-serif;
+  --ff-display:"Newsreader", Georgia, serif;
+  --ff-mono:"JetBrains Mono", ui-monospace, Menlo, monospace;
+  --gutter-l:max(16px, env(safe-area-inset-left)); --gutter-r:max(16px, env(safe-area-inset-right));
+  color-scheme:dark;
+}
+:root[data-theme="light"] {
+  --ground:#f3f2ee; --chrome:#faf9f6; --raised:#faf9f6; --hover:#ecebe5; --selected:#ecebe5; --rule:#cfccc4; --rule-2:#e2e0d9;
+  --well:#ecebe5; --ink:#242422; --ink-2:#55534d; --ink-3:#5c5a54; --accent:#806529; --accent-ink:#fcfbf8; --accent-soft:#efe9dc;
+  --warn:#7a5420; --synced:#355b81; --sheet:#fcfbf8; --ink-muted:#5c5a54; --accent-hover:#6b5420; --error:#9c3f33;
+  --warn-soft:#f3e6cf; --synced-soft:#e3edf6; --cmt:#7a5420; --cmt-ink:#7a5420; --cmt-bg:#e9c58b40;
+  --card:#fcfbf8; --raised-rule:#85827a; --link-rule:#8a7550; --field:#fcfbf8; --field-rule:#85827a; --field-placeholder:#5c5a54;
+  --error-soft:#f7e4dd; --lift:0 1px 1px #0001, 0 12px 34px -10px #0002; color-scheme:light;
+}
+/* List: taman (zadano) ili bijeli papir; ne nasljeđuje ljusku. */
+.sheet { --sheet:#2e2e2b; --ink:#faf9f5; --ink-2:#dedbd3; --ink-3:#c9c5bb; --rule:#8c887f; --rule-2:#5a5853; --accent:#c8aa6e; --accent-ink:#242422;
+  --well:#3a3a36; --card:#33332f; --cmt:#e9c58b; --cmt-ink:#e9c58b; --cmt-bg:#e9c58b26; --link-rule:#b3aea3; color-scheme:dark;
+  background:var(--sheet); color:var(--ink); }
+.sheet[data-sheet-theme="light"] { --sheet:#fcfbf8; --ink:#242422; --ink-2:#55534d; --ink-3:#5c5a54; --rule:#cfccc4; --rule-2:#f1efea; --accent:#806529; --accent-ink:#fcfbf8;
+  --well:#efede7; --card:#fcfbf8; --cmt:#b8862a; --cmt-ink:#8a6420; --cmt-bg:#b8862a26; --link-rule:#8a7550; color-scheme:light; }
+
+*,*::before,*::after { box-sizing:border-box; }
+html, body { height:100%; }
+body { margin:0; background:var(--ground); color:var(--ink); font:13.5px/1.5 var(--ff-ui); display:grid; grid-template-rows:auto minmax(0,1fr); -webkit-text-size-adjust:100%; }
+h1,h2,h3,h4 { font-family:var(--ff-display); font-weight:500; letter-spacing:-0.015em; margin:0; line-height:1.15; }
+p { margin:0; } ul,ol { margin:0; }
+button, input, select, textarea { font:inherit; color:inherit; }
+button { cursor:pointer; }
+a { color:var(--accent); text-decoration:underline; text-decoration-color:var(--link-rule); text-underline-offset:3px; }
+:focus-visible { outline:3px solid var(--accent); outline-offset:4px; }
+[hidden] { display:none !important; }
+input[type="checkbox"] { accent-color:var(--accent); width:18px; height:18px; margin:0; flex:none; }
+@media (prefers-reduced-motion: reduce) { *,*::before,*::after { animation:none !important; transition:none !important; } }
+
+/* Traka prototipa: nije dio sučelja proizvoda. */
+#proto-bar { display:flex; gap:6px 10px; flex-wrap:wrap; align-items:center; padding:6px var(--gutter-r) 6px var(--gutter-l); background:#1b1b1a; color:#c9c5bb; border-bottom:1px dashed #5a5853; font:11.5px/1.3 var(--ff-mono); }
+#proto-bar b { color:#c8aa6e; font-weight:500; text-transform:uppercase; letter-spacing:.06em; }
+#proto-bar label { display:inline-flex; gap:5px; align-items:center; }
+#proto-bar select, #proto-bar button { font:11.5px var(--ff-mono); background:#2a2a27; color:#faf9f5; border:1px solid #5a5853; border-radius:4px; min-height:30px; padding:0 6px; max-width:46vw; }
+#stage { min-height:0; overflow:auto; position:relative; }
+
+/* Zajednički dijelovi */
+.btn { display:inline-flex; align-items:center; justify-content:center; gap:6px; font:600 13.5px/1.1 var(--ff-ui); min-height:44px; padding:0 14px; border-radius:5px; border:1px solid var(--accent); background:var(--accent); color:var(--accent-ink); text-decoration:none; }
+.btn:hover { background:var(--accent-hover); border-color:var(--accent-hover); }
+.btn.secondary { background:transparent; color:var(--ink); border-color:var(--rule); }
+.btn.secondary:hover { background:var(--hover); border-color:var(--rule); }
+.btn.ghost { background:transparent; color:var(--ink); border-color:transparent; text-decoration:underline; text-decoration-color:var(--link-rule); text-underline-offset:3px; }
+.btn.small { padding:0 10px; }
+.btn.dense { min-height:32px; padding:0 8px; font-weight:500; }
+.btn[aria-disabled="true"], .btn:disabled { background:var(--well); color:var(--ink-3); border-color:var(--rule-2); cursor:not-allowed; }
+.input { min-height:44px; padding:6px 10px; border:1px solid var(--field-rule); border-radius:5px; background:var(--field); color:var(--ink); }
+.input::placeholder { color:var(--field-placeholder); }
+.input[aria-invalid="true"] { border-color:var(--error); }
+.input.code { font:15px var(--ff-mono); letter-spacing:.08em; text-transform:uppercase; text-align:center; min-width:0; width:0; flex:1; }
+.field { display:grid; gap:4px; } .field label { font-size:12.5px; color:var(--ink-3); }
+.err { color:var(--error); font-size:12.5px; } .ok { color:var(--synced); font-size:12.5px; }
+.eyebrow, .meta { color:var(--ink-3); font-size:12.5px; }
+.note, .lede { color:var(--ink-2); }
+.mono { font-family:var(--ff-mono); }
+.tag { display:inline-block; font-size:12.5px; font-weight:600; color:var(--ink-2); border:1px solid var(--rule); border-radius:4px; padding:1px 6px; white-space:nowrap; }
+.tag.open { border-style:dashed; } .tag.near { border-color:var(--warn); color:var(--ink); }
+.card { background:var(--card); border:1px solid var(--rule-2); border-radius:10px; padding:24px; display:grid; gap:12px; width:100%; }
+.card.center { text-align:center; justify-items:center; }
+.list { display:grid; gap:8px; margin:0; padding:0; list-style:none; }
+.item { background:var(--card); border:1px solid var(--rule-2); border-radius:6px; padding:10px 12px; display:grid; gap:6px; min-width:0; }
+.item .title { font-weight:600; }
+.row { background:var(--card); border:1px solid var(--rule-2); border-radius:6px; padding:10px 12px; display:grid; gap:4px; }
+.panel { background:var(--chrome); border:1px solid var(--rule-2); border-radius:10px; overflow:clip; }
+.skel { height:12px; border-radius:4px; background:var(--well); animation:skel 1.4s ease-in-out infinite alternate; }
+.skel.w40{width:40%} .skel.w60{width:60%} .skel.w80{width:80%}
+@keyframes skel { from{opacity:.55} to{opacity:1} }
+.dot { width:8px; height:8px; border-radius:50%; background:var(--synced); display:inline-block; flex:none; }
+.dot.local { background:transparent; border:2px solid var(--ink-2); }
+.facts { margin:0; padding-left:18px; color:var(--ink-2); display:grid; gap:2px; }
+.scrim { position:fixed; inset:0; background:var(--scrim); z-index:40; }
+.dialog { background:var(--raised); border:1px solid var(--rule); border-radius:10px; padding:16px; display:grid; gap:12px; box-shadow:var(--lift); }
+#toast { position:fixed; left:50%; bottom:max(16px, env(safe-area-inset-bottom)); transform:translateX(-50%); z-index:60; background:var(--raised); color:var(--ink); border:1px solid var(--rule); border-radius:6px; padding:10px 14px; box-shadow:var(--lift); max-width:calc(100vw - 32px); }
+
+/* Ljuska izvan uređivača: bočna traka 64 px (D-202); ispod 800 px gornja crta s "Izbornik". */
+.shell { display:grid; grid-template-columns:64px minmax(0,1fr); min-height:100%; }
+.side { background:var(--chrome); border-right:1px solid var(--rule-2); padding:14px 4px; display:flex; flex-direction:column; gap:14px; position:sticky; top:0; height:100%; max-height:100vh; align-self:start; }
+.side .brand { display:grid; place-items:center; min-height:44px; color:var(--ink); text-decoration:none; font:500 24px/1 var(--ff-display); }
+.side .brand .word { display:none; }
+.side nav { display:grid; gap:4px; }
+.side nav a { display:grid; place-items:center; text-align:center; min-height:44px; padding:6px 2px; border-radius:5px; color:var(--ink-2); text-decoration:none; font-size:11px; line-height:1.2; }
+.side nav a:hover { background:var(--hover); }
+.side nav a[aria-current="page"] { background:var(--well); color:var(--ink); font-weight:600; }
+.side-foot { margin-top:auto; display:grid; gap:6px; }
+.side-foot .btn { width:100%; padding:0 2px; font-size:11px; }
+.side .menu { display:none; }
+.main { width:100%; max-width:880px; margin:0 auto; padding:32px 24px 56px; display:grid; gap:24px; align-content:start; }
+.main.narrow { max-width:640px; }
+@media (max-width:800px) {
+  .shell { grid-template-columns:minmax(0,1fr); grid-template-rows:auto 1fr; }
+  .side { flex-direction:row; flex-wrap:wrap; justify-content:space-between; align-items:center; border-right:0; border-bottom:1px solid var(--rule-2); padding:8px var(--gutter-r) 8px var(--gutter-l); height:auto; z-index:5; }
+  .side nav, .side-foot { display:none; flex-basis:100%; }
+  .side[data-open="true"] nav { display:grid; }
+  .side[data-open="true"] nav a { place-items:center start; padding:6px 10px; font-size:13.5px; }
+  .side[data-open="true"] .side-foot { display:flex; margin:0; }
+  .side[data-open="true"] .side-foot .btn { width:auto; padding:0 12px; font-size:13.5px; }
+  .side .brand .mark { display:none; } .side .brand .word { display:inline; font-size:19px; }
+  .side .menu { display:inline-flex; }
+}
+@media (max-width:640px) { .main { padding:20px var(--gutter-r) 40px var(--gutter-l); } .card { padding:16px; } }
+</style>
+<div id="proto-bar"><b>Prototip</b><label>ekran <select id="proto-view" aria-label="Ekran prototipa"></select></label><label>stanje <select id="proto-variant" aria-label="Stanje ekrana"></select></label><label>zvonce <select id="proto-bell" aria-label="Stanje zvonca obavijesti"></select></label><button type="button" data-core="theme">tema ◐</button><button type="button" id="proto-reset">ispočetka</button></div>
+<div id="stage"></div><div id="toast" role="status" hidden></div>
+<script>/* Jezgra prototipa: usmjerivač po #imenu, stanje, ljuska, traka prototipa. */
+(function () {
+  var screens = {}, order = [];
+  var App = window.App = {
+    data: {
+      student: 'Student A', today: '5. 11. 2026.',
+      tasks: [
+        { id: 't1', course: 'Kolegij A', kind: 'Seminarski rad', title: 'Lokalni mediji i izborna kampanja', due: '8. 11. 2026., 23:59', iso: '2026-11-08', near: 'Rok za 3 dana', mentor: 'Nastavnik A', words: '1.200 do 1.600', ext: { prev: '1. 11. 2026., 23:59', reason: 'tehnicki', scope: 'svi' } },
+        { id: 't2', course: 'Kolegij B', kind: 'Esej', title: 'Javna rasprava o školskom kurikulu', due: '15. 1. 2027., 23:59', iso: '2027-01-15', mentor: 'Nastavnik B', words: '1.500 do 2.000' },
+        { id: 't3', course: 'Kolegij C', kind: 'Esej', title: 'Esej o povjerenju u institucije', due: '1. 10. 2026., 23:59', iso: '2026-10-01', mentor: 'Nastavnik C', words: '1.000 do 1.500' },
+        { id: 't4', course: 'Kolegij D', kind: 'Seminarski rad', title: 'Pregled literature o lokalnoj samoupravi', due: '20. 12. 2026., 23:59', iso: '2026-12-20', mentor: 'Nastavnik D', words: '3.000 do 4.000', hidden: true },
+        { id: 't5', course: 'Kolegij B', kind: 'Esej', title: 'Sažetak stručnog članka o medijskoj pismenosti', due: '30. 10. 2026., 23:59', iso: '2026-10-30', mentor: 'Nastavnik B', words: '800 do 1.200' }
+      ],
+      enrollCode: 'KOL-D-2026',
+      todayIso: '2026-11-05',
+      // NF-1 / P-1, P-2: obavijesti u zvoncu (izmišljeni podaci). Vrste kao u ugovoru notifications.list.get.
+      notifs: [
+        { id: 'n1', kind: 'assignment_version', task: 't2', at: '5. 11. 2026., 9:12', read: false },
+        { id: 'n2', kind: 'deadline_reminder', task: 't1', at: '5. 11. 2026., 8:00', read: false },
+        { id: 'n3', kind: 'comment_posted', task: 't3', at: '3. 11. 2026., 16:40', read: true },
+        { id: 'n4', kind: 'submission_recorded', task: 't3', at: '3. 10. 2026., 14:20', read: true },
+        { id: 'n5', kind: 'course_handover', course: 'Kolegij C', at: '29. 9. 2026., 11:05', read: true },
+        { id: 'n6', kind: 'nova_vrsta_koju_klijent_ne_zna', at: '28. 9. 2026., 10:00', read: false }
+      ]
+    },
+    state: {
+      loggedIn: false,
+      ack: { t1: true, t3: true, t5: true },          // potvrđena obavijest po zadatku
+      started: { t1: true, t3: true },      // rad otvoren
+      submitted: { t3: '3. 10. 2026., 14:20' }, // vrijeme poslužitelja pri predaji
+      enrolledD: false,
+      current: 't1',                         // zadatak koji je otvoren
+      sheetTheme: 'dark',
+      variant: {},
+      bell: 'puno', bellOpen: false,          // NF-1 P-1: stanje zvonca (traka prototipa) i je li ploča otvorena
+      workFilter: 'sve', pollOrder: 'rok',     // NF-1 P-4, P-5
+      attempts: 0,                             // NF-1 P-10: neuspjeli pokušaji upisa
+      notifPrefs: { email: false, push: false, kinds: { version: true, reminder: true, comment: true, submission: false } }
+    },
+    task: function (id) { id = id || App.state.current; return App.data.tasks.filter(function (t) { return t.id === id; })[0]; },
+    visibleTasks: function () { return App.data.tasks.filter(function (t) { return !t.hidden || App.state.enrolledD; }); },
+    register: function (name, def) { screens[name] = def; order.push(name); },
+    go: function (name) { if (location.hash === '#' + name) render(); else location.hash = name; },
+    rerender: function () { render(); },
+    variant: function () { var n = current(); return App.state.variant[n] || 'puno'; },
+    toast: function (msg) {
+      var t = document.getElementById('toast'); t.textContent = msg; t.hidden = false;
+      clearTimeout(App._tt); App._tt = setTimeout(function () { t.hidden = true; }, 3200);
+    },
+    setTheme: function (th) { document.documentElement.setAttribute('data-theme', th); }
+  };
+  function current() { var n = location.hash.replace('#', ''); return screens[n] ? n : 'prijava'; }
+  var NAV = [['pocetna', 'Moji zadaci'], ['kolegiji', 'Moji kolegiji'], ['radovi', 'Moji radovi'], ['rad', 'Radni prostor'], ['upis', 'Upis u kolegij']];
+  function shell(name, inner) {
+    return '<div class="shell"><aside class="side" data-open="false">' +
+      '<a class="brand" href="#pocetna" aria-label="Ductura, studentska početna"><span class="mark" aria-hidden="true">D</span><span class="word">Ductura</span></a>' +
+      (App.shellQuick ? App.shellQuick() : '') +
+      '<button class="btn small secondary menu" type="button" data-core="menu" aria-expanded="false">Izbornik</button>' +
+      '<nav aria-label="Glavna navigacija">' + NAV.map(function (n) {
+        return '<a href="#' + n[0] + '"' + (n[0] === name ? ' aria-current="page"' : '') + '>' + n[1] + '</a>';
+      }).join('') + '</nav>' +
+      '<div class="side-foot">' + (App.bellButton ? App.bellButton('') : '') + '<button class="btn small secondary" type="button" data-core="theme" aria-label="Promijeni svijetlu ili tamnu temu">◐</button>' +
+      '<button class="btn small secondary" type="button" data-core="logout">Odjava</button></div></aside>' + (App.bellRoot ? App.bellRoot() : '') +
+      '<main class="main' + (screens[name].narrow ? ' narrow' : '') + '" id="sadrzaj" tabindex="-1">' + inner + '</main></div>';
+  }
+  function ctx() { return { variant: App.variant(), state: App.state, data: App.data, task: App.task() }; }
+  function render() {
+    var name = current(), def = screens[name], stage = document.getElementById('stage'), c = ctx();
+    var html = def.render(c);
+    stage.setAttribute('data-view', name);
+    stage.innerHTML = def.shell === 'side' ? shell(name, html) : html;
+    stage.scrollTop = 0;
+    if (def.after) def.after(stage, c);
+    var sv = document.getElementById('proto-view'), ss = document.getElementById('proto-variant');
+    sv.innerHTML = order.map(function (n) { return '<option value="' + n + '"' + (n === name ? ' selected' : '') + '>' + (screens[n].title || n) + '</option>'; }).join('');
+    var vs = def.variants || [{ id: 'puno', label: 'puno' }];
+    ss.innerHTML = vs.map(function (v) { return '<option value="' + v.id + '"' + (v.id === c.variant ? ' selected' : '') + '>' + v.label + '</option>'; }).join('');
+  }
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest('[data-go],[data-act],[data-core]'); if (!el) return;
+    if (el.getAttribute('aria-disabled') === 'true') { e.preventDefault(); return; }
+    var core = el.getAttribute('data-core');
+    if (core === 'theme') { App.setTheme(document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light'); return; }
+    if (core === 'logout') { App.state.loggedIn = false; App.go('prijava'); return; }
+    if (core === 'menu') { var s = el.closest('.side'), o = s.getAttribute('data-open') !== 'true'; s.setAttribute('data-open', o); el.setAttribute('aria-expanded', o); return; }
+    var act = el.getAttribute('data-act');
+    if (act) { var def = screens[current()]; if (def.actions && def.actions[act]) { e.preventDefault(); def.actions[act](el, ctx(), e); } return; }
+    var go = el.getAttribute('data-go'); if (go) { e.preventDefault(); App.go(go); }
+  });
+  document.addEventListener('submit', function (e) {
+    var act = e.target.getAttribute('data-submit'); if (!act) return; e.preventDefault();
+    var def = screens[current()]; if (def.actions && def.actions[act]) def.actions[act](e.target, ctx(), e);
+  });
+  window.addEventListener('hashchange', render);
+  document.addEventListener('DOMContentLoaded', function () {
+    document.getElementById('proto-view').addEventListener('change', function (e) { App.go(e.target.value); });
+    document.getElementById('proto-variant').addEventListener('change', function (e) { App.state.variant[current()] = e.target.value; render(); });
+    document.getElementById('proto-reset').addEventListener('click', function () { location.hash = 'prijava'; location.reload(); });
+    render();
+  });
+})();
+</script>
+<!-- nf1: zvonce obavijesti (NF-1 P-1, P-2, P-13) -->
+<style>
+.nf-bell-btn { display:inline-flex; flex-direction:column; gap:2px; line-height:1.15; padding-top:4px; padding-bottom:4px; }
+.nf-badge { display:inline-block; min-width:20px; padding:0 5px; border-radius:10px; background:var(--accent); color:var(--accent-ink); font:600 11px/18px var(--ff-ui); text-align:center; }
+.side .quick { display:none; }
+#nf-root { display:contents; }
+.nf-panel { position:fixed; left:72px; bottom:16px; width:min(380px, calc(100vw - 88px)); max-height:min(70vh, 560px); overflow:auto; z-index:30; align-content:start; }
+.nf-head { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+.nf-head h2 { font-size:20px; }
+.nf-list { display:grid; gap:6px; list-style:none; padding:0; margin:0; }
+.nf-item { display:grid; gap:2px; width:100%; text-align:left; min-height:44px; padding:8px 10px; border:1px solid var(--rule-2); border-radius:6px; background:var(--card); color:var(--ink); }
+.nf-item:hover { background:var(--hover); }
+.nf-item b { font-weight:600; display:flex; gap:8px; align-items:flex-start; }
+.nf-item b .dot { margin-top:6px; }
+.nf-item[data-read="true"] b { font-weight:500; }
+.nf-foot { display:flex; gap:8px 16px; flex-wrap:wrap; align-items:center; justify-content:space-between; border-top:1px solid var(--rule-2); padding-top:10px; }
+.nf-foot a { display:inline-flex; align-items:center; min-height:44px; }
+.nf-sr { position:absolute; left:-9999px; }
+@media (max-width:800px) {
+  .side .quick { display:flex; gap:6px; margin-left:auto; margin-right:6px; }
+  .side[data-open="true"] .quick { display:none; }
+  .nf-bell-btn { flex-direction:row; align-items:center; gap:6px; }
+  .nf-panel { left:var(--gutter-l); right:var(--gutter-r); width:auto; top:64px; bottom:auto; max-height:calc(100vh - 80px); }
+}
+</style>
+<script>
+(function () {
+  var KIND_LABEL = { assignment_version: 'Nova verzija zadatka', deadline_reminder: 'Podsjetnik na rok', comment_posted: 'Novi komentar', submission_recorded: 'Predaja zabilježena', course_handover: 'Promjena na kolegiju' };
+  var OLDER = [
+    { id: 'n7', kind: 'deadline_reminder', task: 't3', at: '28. 9. 2026., 8:00', read: true },
+    { id: 'n8', kind: 'assignment_version', task: 't3', at: '21. 9. 2026., 13:30', read: true }
+  ];
+  var more = false, lastFocus = null;
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function known(n) { return !!KIND_LABEL[n.kind]; }      // nepoznata vrsta se preskače, ne ruši popis
+  function items() { return App.data.notifs.concat(more ? OLDER : []).filter(known); }
+  function unread() { return App.state.bell === 'puno' ? items().filter(function (n) { return !n.read; }).length : 0; }
+  function task(n) { return n.task ? App.task(n.task) : null; }
+  function text(n) {
+    var t = task(n);
+    if (n.kind === 'assignment_version') return ['Nova verzija zadatka: ' + t.title, 'Nastavnik je objavio novu verziju uputa. Pročitajte je i potvrdite prije nastavka rada.'];
+    if (n.kind === 'deadline_reminder') return ['Rok za zadatak ' + t.title + ': ' + t.due, t.course + ' · podsjetnik u aplikaciji'];
+    if (n.kind === 'comment_posted') return ['Novi komentar uz rad: ' + t.title, 'Komentar otvorite u radu. Tekst komentara se ne prikazuje u obavijesti.'];
+    if (n.kind === 'submission_recorded') return ['Predaja je zabilježena: ' + t.title, 'Potvrdu o predaji možete otvoriti u radu.'];
+    return ['Promjena na kolegiju ' + n.course, 'Pogledajte popis kolegija i zadataka.'];
+  }
+  function btnLabel() { var u = unread(); return 'Obavijesti' + (u ? ', ' + u + ' nepročitano' + (u === 1 ? '' : 'ih') : ''); }
+  App.bellButton = function (cls) {
+    var u = unread();
+    return '<button class="btn small secondary nf-bell-btn ' + (cls || '') + '" type="button" data-nf="bell" aria-haspopup="dialog" aria-expanded="' + !!App.state.bellOpen + '" aria-controls="nf-panel" aria-label="' + btnLabel() + '"><span aria-hidden="true">Obavijesti</span>' + (u ? '<span class="nf-badge" aria-hidden="true">' + u + '</span>' : '') + '</button>';
+  };
+  App.shellQuick = function () { return '<span class="quick">' + App.bellButton('q') + '<button class="btn small secondary" type="button" data-core="logout">Odjava</button></span>'; };
+  function body() {
+    var b = App.state.bell;
+    if (b === 'ucitavanje') return '<div aria-busy="true" role="status"><span class="nf-sr">Učitavanje obavijesti</span><div class="skel w80"></div><div class="skel w60"></div><div class="skel w40"></div></div>';
+    if (b === 'greska') return '<div role="alert"><p class="note">Obavijesti trenutačno nisu dostupne. To ne znači da ih nema.</p><button class="btn small" type="button" data-nf="retry">Pokušaj ponovno</button></div>';
+    if (b === 'prazno') return '<p class="note" role="status">Nema novih obavijesti. Ovdje će se prikazati nova verzija zadatka, podsjetnici na rok, komentari i potvrde predaje.</p>';
+    var list = items();
+    return '<ul class="nf-list" aria-label="Popis obavijesti">' + list.map(function (n) {
+      var tx = text(n);
+      return '<li><button class="nf-item" type="button" data-nf="open" data-id="' + n.id + '" data-read="' + n.read + '"><b>' + (n.read ? '' : '<span class="dot" aria-hidden="true"></span><span class="nf-sr">Nepročitano: </span>') + esc(tx[0]) + '</b><span class="meta">' + esc(tx[1]) + '</span><span class="meta">' + esc(n.at) + '</span></button></li>';
+    }).join('') + '</ul>' + (more ? '' : '<button class="btn small secondary" type="button" data-nf="older" style="justify-self:start">Starije obavijesti</button>');
+  }
+  App.bellRoot = function () {
+    if (!App.state.bellOpen) return '<div id="nf-root"></div>';
+    return '<div id="nf-root"><section class="dialog nf-panel" id="nf-panel" role="dialog" aria-labelledby="nf-h" tabindex="-1"><div class="nf-head"><h2 id="nf-h">Obavijesti</h2><button class="btn small secondary" type="button" data-nf="close">Zatvori</button></div>' + body() +
+      '<div class="nf-foot"><button class="btn small secondary" type="button" data-nf="readall"' + (App.state.bell === 'puno' && unread() ? '' : ' aria-disabled="true"') + '>Označi sve kao pročitano</button><a href="#postavke" data-go="postavke">Postavke obavijesti</a></div></section></div>';
+  };
+  function refresh(focusPanel) {
+    var root = document.getElementById('nf-root'); if (!root) return;
+    root.outerHTML = App.bellRoot();
+    Array.prototype.forEach.call(document.querySelectorAll('.nf-bell-btn'), function (b) {
+      var q = b.classList.contains('q');
+      b.outerHTML = App.bellButton(q ? 'q' : '');
+    });
+    if (focusPanel) { var p = document.getElementById('nf-panel'); if (p) p.focus({ preventScroll: true }); }
+  }
+  function visibleBell() { return Array.prototype.filter.call(document.querySelectorAll('.nf-bell-btn'), function (b) { return b.offsetParent !== null; })[0]; }
+  function close(restore) {
+    if (!App.state.bellOpen) return;
+    App.state.bellOpen = false; refresh(false);
+    if (restore) { var b = visibleBell(); if (b) b.focus(); }
+  }
+  App.bellClose = close;
+  function open(n) {
+    n.read = true; App.state.bellOpen = false;
+    var t = task(n), st = App.state;
+    if (n.kind === 'assignment_version') { st.current = t.id; st.variant.obavijest = 'promijenjeno'; App.go('obavijest'); }
+    else if (n.kind === 'deadline_reminder') { st.current = t.id; App.go(st.submitted[t.id] ? 'potvrda' : !st.ack[t.id] ? 'obavijest' : 'rad'); }
+    else if (n.kind === 'comment_posted') { st.current = t.id; App.go(st.submitted[t.id] ? 'potvrda' : 'rad'); }
+    else if (n.kind === 'submission_recorded') { st.current = t.id; App.go('potvrda'); }
+    else App.go('kolegiji');
+    refresh(false);
+  }
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest('[data-nf]');
+    if (!el) { if (App.state.bellOpen && !e.target.closest('#nf-panel') && !e.target.closest('[data-go]')) close(false); return; }
+    if (el.getAttribute('aria-disabled') === 'true') { e.preventDefault(); return; }
+    var a = el.getAttribute('data-nf');
+    if (a === 'bell') { App.state.bellOpen = !App.state.bellOpen; refresh(App.state.bellOpen); if (!App.state.bellOpen) { var b = visibleBell(); if (b) b.focus(); } }
+    else if (a === 'close') close(true);
+    else if (a === 'retry') { App.state.bell = 'ucitavanje'; refresh(false); setTimeout(function () { App.state.bell = 'puno'; syncBar(); refresh(false); }, 600); }
+    else if (a === 'older') { more = true; refresh(false); }
+    else if (a === 'readall') { App.data.notifs.concat(OLDER).forEach(function (n) { n.read = true; }); refresh(false); App.toast('Sve obavijesti su označene kao pročitane.'); }
+    else if (a === 'open') { var id = el.getAttribute('data-id'); App.data.notifs.concat(OLDER).forEach(function (n) { if (n.id === id) open(n); }); }
+  });
+  document.addEventListener('click', function (e) { if (e.target.closest('#nf-panel [data-go]')) { App.state.bellOpen = false; } });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(true); });
+  window.addEventListener('hashchange', function () { App.state.bellOpen = false; });
+  var BV = [['puno', 'puno, s nepročitanima'], ['prazno', 'prazno'], ['ucitavanje', 'učitavanje'], ['greska', 'greška']];
+  function syncBar() { var sel = document.getElementById('proto-bell'); if (sel) sel.value = App.state.bell; }
+  document.addEventListener('DOMContentLoaded', function () {
+    var sel = document.getElementById('proto-bell'); if (!sel) return;
+    sel.innerHTML = BV.map(function (v) { return '<option value="' + v[0] + '">' + v[1] + '</option>'; }).join('');
+    sel.value = App.state.bell;
+    sel.addEventListener('change', function (e) { App.state.bell = e.target.value; App.state.bellOpen = true; App.rerender(); });
+  });
+})();
+</script>
+
+<!-- prijava -->
+<style>
+.pj-page { min-height:100%; display:grid; grid-template-rows:auto 1fr auto; }
+.pj-top { display:flex; justify-content:space-between; align-items:center; padding:16px 24px; }
+.pj-brand { font:600 19px var(--ff-display); }
+.pj-top a { display:inline-flex; align-items:center; min-height:44px; min-width:44px; }
+.pj-login { display:grid; grid-template-columns:1fr 430px; gap:64px; align-items:center; width:100%; max-width:1180px; margin:0 auto; padding:24px; }
+.pj-left { display:grid; gap:18px; min-width:0; }
+.pj-left h1 { font-size:64px; font-weight:400; line-height:1; }
+.pj-left h1 em, .pj-card h2 em, .pj-paper em { font-style:italic; color:var(--accent); }
+.pj-paper { --ink:#242422; --ink-2:#55534d; --accent:#806529; background:#fcfbf8; color:var(--ink); border:1px solid #cfccc4; border-radius:6px; padding:20px 24px; display:grid; gap:6px; font-family:var(--ff-display); max-width:460px; }
+.pj-paper .meta { font-family:var(--ff-ui); color:#5c5a54; }
+.pj-paper b { font-size:26px; font-weight:500; }
+.pj-card { background:var(--raised); border:1px solid var(--rule); border-radius:12px; padding:28px; display:grid; gap:16px; text-align:center; min-width:0; }
+.pj-card h2 { font-size:26px; }
+.pj-card > .btn { justify-self:stretch; }
+.pj-card > a { justify-self:center; display:inline-flex; align-items:center; min-height:44px; min-width:44px; }
+.pj-card .row { text-align:left; }
+.pj-card .row a { display:inline-flex; align-items:center; min-height:44px; justify-self:start; }
+.pj-card .row h3 { font:600 13.5px/1.4 var(--ff-ui); letter-spacing:0; }
+.pj-card details { text-align:left; border-top:1px solid var(--rule-2); padding-top:10px; display:grid; gap:8px; }
+.pj-card summary { min-height:44px; display:flex; align-items:center; cursor:pointer; }
+.pj-card details > .row { margin-bottom:8px; }
+.pj-bar { height:3px; border-radius:2px; background:var(--well); overflow:clip; }
+.pj-bar span { display:block; width:40%; height:100%; background:var(--accent); animation:pj-slide 1.1s ease-in-out infinite alternate; }
+@keyframes pj-slide { from { transform:translateX(0); } to { transform:translateX(150%); } }
+.pj-foot { text-align:center; color:var(--ink-3); font-size:12.5px; padding:0 24px 24px; }
+@media (max-width:1050px) { .pj-login { grid-template-columns:minmax(0,1fr); gap:32px; } }
+@media (max-width:640px) { .pj-top { padding:8px var(--gutter-r) 8px var(--gutter-l); } .pj-login { padding:16px var(--gutter-r) 16px var(--gutter-l); } .pj-left h1 { font-size:40px; } .pj-card { padding:20px; } .pj-foot { padding:0 var(--gutter-r) 24px var(--gutter-l); } }
+</style>
+<script>
+(function () {
+  var timer = null, busy = false;
+  function stop() { clearTimeout(timer); timer = null; busy = false; }
+  window.addEventListener('hashchange', stop);
+  function help(open) {
+    return '<details' + (open ? ' open' : '') + '><summary>Trebate pomoć?</summary>' +
+      '<div class="row"><h3>Ne možete se prijaviti računom AAI@EduHr?</h3><span class="meta">Za zaboravljenu korisničku oznaku ili lozinku obratite se službi svoje matične ustanove.</span><a href="#" data-act="pomoc-aai">Službena pomoć AAI@EduHr</a></div>' +
+      '<div class="row"><h3>Prijava je uspjela, ali nemate pristup?</h3><span class="meta">Javite se koordinatoru (administratoru fakulteta) na svojoj ustanovi.</span></div></details>';
+  }
+  function card(v) {
+    if (busy) v = 'preusmjeravanje';
+    if (v === 'preusmjeravanje') return '<section class="pj-card" role="status" aria-labelledby="pj-c"><h2 id="pj-c">Preusmjeravamo Vas na AAI@EduHr</h2><div class="pj-bar" aria-hidden="true"><span></span></div><span class="meta">Lozinku upisujete samo kod AAI@EduHr.</span><button class="btn" type="button" disabled>Prijava sustavom AAI@EduHr</button></section>';
+    if (v === 'greska') return '<section class="pj-card" role="alert"><h2>Prijava nije dovršena</h2><p class="note">Prijavu nije bilo moguće dovršiti. Pokušajte ponovno; ako se ponovi, javite se koordinatoru na svojoj ustanovi.</p><button class="btn" type="button" data-act="ponovno">Pokušaj ponovno</button><a href="#" data-act="ponovno">Na početnu</a></section>';
+    if (v === 'nedostupno') return '<section class="pj-card" role="alert"><h2>Prijava nije dovršena</h2><p class="note">Prijava preko AAI@EduHr trenutačno ne odgovara. Pokušajte ponovno za nekoliko minuta.</p><button class="btn" type="button" data-act="ponovno">Pokušaj ponovno</button></section>';
+    if (v === 'odbijeno') return '<section class="pj-card" role="alert"><h2>Prijava je odbijena</h2><p class="note">Vaš račun AAI@EduHr nema pristup ovom prostoru. To nije kvar prijave i ponovni pokušaj ga neće promijeniti.</p><p class="note">Javite se koordinatoru (administratoru fakulteta) na svojoj ustanovi.</p><button class="btn secondary" type="button" data-act="ponovno">Na početnu</button></section>';
+    if (v === 'bezuloge') return '<section class="pj-card" role="status"><h2>Prijava je uspjela</h2><p class="note">Ovaj račun još nema dodijeljenu ulogu, pa se Vaš prostor ne može otvoriti. Ulogu dodjeljuje administrator fakulteta.</p><p class="note">Javite se koordinatoru (administratoru fakulteta) na svojoj ustanovi.</p><button class="btn secondary" type="button" data-act="ponovno">Odjava</button></section>';
+    var pomoc = v === 'pomoc';
+    return '<section class="pj-card" aria-labelledby="pj-c"><span class="eyebrow">Prijava</span><h2 id="pj-c">Vaš akademski <em>identitet.</em></h2>' +
+      '<p class="note">Prijavite se korisničkim računom AAI@EduHr, istim kojim se prijavljujete u Studomat i Merlin. Studenti i nastavnici koriste isti ulaz.</p>' +
+      '<button class="btn" type="button" data-act="prijava">Prijava sustavom AAI@EduHr</button><span class="meta">Lozinku upisujete samo kod AAI@EduHr.</span>' +
+      '<div class="row"><h3 style="font:600 13.5px/1.4 var(--ff-ui);letter-spacing:0">Jedan ulaz. Vaš prostor.</h3><span class="meta">Nakon prijave otvara se Vaš prostor prema dodijeljenoj ulozi. Ulogu nastavnika potvrđuje administrator fakulteta.</span></div>' +
+      '<details' + (pomoc ? '' : ' open') + '><summary>Prvi dolazak ili imate kod zadatka?</summary><p class="note">Prvo se prijavite sustavom AAI@EduHr. Kod zadatka od nastavnika upisujete nakon prijave.</p></details>' +
+      (pomoc ? help(true) : '<details><summary>Trebate pomoć?</summary>' + help(false).replace(/^<details><summary>[^<]*<\/summary>/, '').replace(/<\/details>$/, '') + '</details>') +
+      '</section>';
+  }
+  App.register('prijava', {
+    title: 'S-01 Prijava', shell: 'none',
+    variants: [{id:'zadano',label:'zadano'},{id:'preusmjeravanje',label:'preusmjeravanje'},{id:'greska',label:'greška, odbijena prijava'},{id:'nedostupno',label:'AAI@EduHr ne odgovara'},{id:'odbijeno',label:'prijava odbijena (račun bez pristupa)'},{id:'bezuloge',label:'nova osoba bez uloge'},{id:'pomoc',label:'pomoć otvorena'}],
+    render: function (ctx) {
+      if (ctx.variant !== 'zadano' && ctx.variant !== 'puno') stop();
+      var v = ctx.variant === 'puno' ? 'zadano' : ctx.variant;
+      return '<div class="pj-page"><div class="pj-top"><span class="pj-brand">Ductura</span><a href="#" data-act="naslovnica">Na naslovnicu</a></div>' +
+        '<div class="pj-login"><div class="pj-left"><span class="eyebrow">Vaš akademski prostor</span><h1>Dobro došli u svoj <em>prostor.</em></h1>' +
+        '<p class="lede">Jedan ulaz za studente i nastavnike. Pisanje, povratna informacija i razgovor o radu.</p>' +
+        '<div class="pj-paper" aria-hidden="true"><span class="meta">Ductura / akademski rad</span><b>Prije prve <em>rečenice.</em></b><span>Jasne upute. Povezan razgovor.</span><span>Student piše. Nastavnik usmjerava.</span></div></div>' +
+        card(v) + '</div><p class="pj-foot">Identitet AAI@EduHr · pristup prema dodijeljenoj ulozi</p></div>';
+    },
+    actions: {
+      prijava: function () {
+        if (timer) return;
+        busy = true; App.rerender();
+        timer = setTimeout(function () { timer = null; busy = false; App.state.loggedIn = true; App.go('pocetna'); }, 900);
+      },
+      ponovno: function () { stop(); App.state.variant.prijava = 'zadano'; App.rerender(); },
+      naslovnica: function () { App.toast('Naslovnica nije dio prototipa.'); },
+      'pomoc-aai': function () { App.toast('Otvara se službena pomoć AAI@EduHr (izvan prototipa).'); }
+    },
+    after: function (stage) { var b = stage.querySelector('[data-act="prijava"]'); if (b && !stage.querySelector('[data-act]:focus')) { /* bez automatskog fokusa */ } }
+  });
+})();
+</script>
+
+<!-- pocetna -->
+<style>
+.po-wrap { width:100%; max-width:640px; margin:0 auto; display:grid; gap:24px; min-width:0; }
+.po-hero { display:grid; gap:6px; text-align:center; }
+.po-hero h1 { font-size:40px; font-weight:400; }
+.po-hero h1 em { font-style:italic; color:var(--accent); }
+.po-head h1 { font-size:32px; font-weight:400; }
+.po-continue { background:var(--card); border:1px solid var(--rule-2); border-radius:10px; padding:20px 24px; display:grid; gap:8px; justify-items:center; text-align:center; }
+.po-continue b { font:600 21px/1.3 var(--ff-display); }
+.po-sec { display:grid; gap:8px; }
+.po-sec h2 { font-size:20px; }
+.po-task { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px 16px; align-items:center; }
+.po-task .title { display:block; font-weight:600; overflow-wrap:anywhere; }
+.po-when { display:flex; gap:6px 12px; flex-wrap:wrap; align-items:center; color:var(--ink-2); font-size:12.5px; margin-top:2px; }
+.po-course { background:var(--chrome); border:1px solid var(--rule-2); border-radius:10px; padding:14px 16px; display:grid; gap:10px; }
+.po-course h2 { font-size:20px; }
+.po-tags { display:flex; gap:6px; flex-wrap:wrap; }
+.po-code { display:flex; gap:8px; width:100%; max-width:440px; }
+.po-card h3 { font:600 13.5px/1.4 var(--ff-ui); letter-spacing:0; }
+.po-card h2 { font-size:20px; }
+.po-card .row { text-align:left; width:100%; }
+.po-steps { display:grid; gap:12px; text-align:left; width:100%; }
+.tag.late { border-color:var(--error); color:var(--ink); }
+.po-ext { display:block; margin-top:2px; }
+.po-sec h3 { font:600 13.5px/1.4 var(--ff-ui); letter-spacing:0; color:var(--ink-2); margin-top:8px; }
+.po-tools { display:flex; gap:8px 16px; flex-wrap:wrap; align-items:center; justify-content:space-between; }
+.po-tools label { display:inline-flex; gap:8px; align-items:center; color:var(--ink-3); font-size:12.5px; }
+.po-tools .input { min-height:44px; }
+.po-ics { display:grid; gap:6px; justify-items:start; }
+.po-card.card.center .btn { justify-self:center; }
+@media (max-width:640px) { .po-hero h1 { font-size:30px; } .po-task { grid-template-columns:minmax(0,1fr); } .po-task .btn { justify-self:stretch; } .po-continue { padding:16px; } }
+</style>
+<script>
+(function () {
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+  var ST = { pocetna: ['puno','prazno','kolegijbeztaska','ucitavanje','greska'], kolegiji: ['puno','jedan','prazno','ucitavanje','greska','istekla'], radovi: ['puno','bezrezultata','prazno','ucitavanje','greska'] };
+  var VL = { puno:'puno', prazno:'nema kolegija', kolegijbeztaska:'kolegij bez zadatka', ucitavanje:'učitavanje', greska:'greška', jedan:'jedan kolegij', istekla:'prijava istekla', bezrezultata:'filtar bez rezultata' };
+  function variants(n) { return ST[n].map(function (id) { return { id: id, label: id === 'prazno' && n === 'kolegiji' ? 'prazno' : VL[id] }; }); }
+
+  function kind(t, s) { return s.submitted[t.id] ? 'predano' : !s.ack[t.id] ? 'obavijest' : s.started[t.id] ? 'rad' : 'zadatak'; }
+  /* NF-1 P-13: gumb ima naziv s naslovom zadatka i opis s rokom (jedan naziv po retku, oznake povezane s retkom). */
+  function btn(t, s, small, desc) {
+    var k = kind(t, s), c = 'btn' + (small ? ' small' : ''), d = desc ? ' aria-describedby="' + desc + '"' : '';
+    var lab = k === 'obavijest' ? 'Pročitaj upute' : (k === 'rad' || k === 'predano') ? 'Otvori rad' : 'Otvori zadatak';
+    return '<button class="' + c + (k === 'predano' || k === 'obavijest' ? ' secondary' : '') + '" type="button" data-act="otvori" data-id="' + t.id + '" aria-label="' + lab + ': ' + esc(t.title) + '"' + d + '>' + lab + '</button>';
+  }
+  /* NF-1 P-3, P-6, P-7: činjenične oznake roka; nikad tvrdnja o ponašanju studenta. */
+  function isoOf(str) { var m = /(\d+)\. (\d+)\. (\d{4})/.exec(str || ''); return m ? m[3] + '-' + (m[2].length < 2 ? '0' : '') + m[2] + '-' + (m[1].length < 2 ? '0' : '') + m[1] : ''; }
+  function overdue(t, s) { return !s.submitted[t.id] && t.iso < App.data.todayIso; }
+  function afterDue(t, s) { return !!s.submitted[t.id] && isoOf(s.submitted[t.id]) > t.iso; }
+  var REASON = { opravdano: 'opravdani razlog', tehnicki: 'tehnički razlog', dogovor: 'dogovor s nastavnikom' };
+  function extNote(t) { return t.ext ? '<span class="meta po-ext">Prethodni rok: ' + esc(t.ext.prev) + '. Razlog: ' + REASON[t.ext.reason] + '. Vrijedi za ' + (t.ext.scope === 'svi' ? 'sve studente kolegija' : 'samo Vas') + '.</span>' : ''; }
+  function dueTags(t, s) { return (t.near ? '<span class="tag near">' + esc(t.near) + '</span>' : '') + (overdue(t, s) ? '<span class="tag late">Rok je prošao ' + esc(t.due.split(',')[0]) + '</span>' : ''); }
+  function when(t, s) {
+    var k = kind(t, s);
+    if (k === 'predano') return '<span>Predano ' + esc(s.submitted[t.id]) + '</span>' + (afterDue(t, s) ? '<span class="tag late">Predano nakon roka</span>' : '');
+    return '<span>' + (t.ext ? 'Produljeni rok: ' : 'Rok: ') + esc(t.due) + '</span>' + dueTags(t, s) + (k === 'obavijest' ? '<span class="tag open">Prvo pročitajte obavijest</span>' : '');
+  }
+  function task(t, s, withCourse) {
+    var k = kind(t, s);
+    return '<li class="item po-task"><span>' + (withCourse ? '<span class="eyebrow">' + esc(t.course) + '</span>' : '') + '<span class="title">' + esc(t.title) + '</span><span class="po-when" id="pw-' + t.id + '">' + when(t, s) + '</span>' + (k === 'predano' ? '' : extNote(t)) + '</span>' + btn(t, s, true, 'pw-' + t.id) + '</li>';
+  }
+  /* NF-1 P-11: isto pravilo kao pri upisu: bez razmaka i crtica, velika slova, najviše 32 znaka. */
+  function normCode(v) { return String(v || '').replace(/[\s\-]/g, '').toUpperCase().slice(0, 32); }
+  function codeForm(id) {
+    return '<form class="po-code" data-submit="kod" novalidate><input class="input code" name="kod" aria-label="Kod kolegija" placeholder="KOD-KOLEGIJA" autocomplete="off" autocapitalize="characters" maxlength="32"><button class="btn" type="submit">Upiši</button></form>';
+  }
+  function loading() { return '<div class="po-course" aria-busy="true" role="status"><span class="meta" style="position:absolute;left:-9999px">Učitavanje</span><div class="skel w40"></div><div class="item"><div class="skel w80"></div><div class="skel w60"></div></div><div class="item"><div class="skel w80"></div><div class="skel w40"></div></div></div>'; }
+  function error() { return '<div class="card po-card" role="alert"><h2>Prikaz trenutačno nije dostupan.</h2><p class="note">Podatke nije bilo moguće učitati. To ne znači da nema kolegija ili radova.</p><button class="btn" type="button" data-act="ponovno" style="justify-self:start">Pokušaj ponovno</button></div>'; }
+  function groups(s) {
+    var g = [], by = {};
+    App.visibleTasks().forEach(function (t) { if (!by[t.course]) { by[t.course] = { name: t.course, tasks: [] }; g.push(by[t.course]); } by[t.course].tasks.push(t); });
+    return g;
+  }
+  function courseCard(c, s) {
+    var tags = c.name === 'Kolegij A' ? '<div class="po-tags"><span class="tag">Seminarska grupa 2</span><span class="tag">Seminarska grupa 4</span></div>' : '';
+    return '<section class="po-course" aria-label="' + esc(c.name) + '"><span class="eyebrow">Kolegij · 2026./27.</span><h2>' + esc(c.name) + '</h2>' + tags +
+      '<ul class="list">' + c.tasks.map(function (t) { return task(t, s, false); }).join('') + '</ul></section>';
+  }
+  function noCourses() {
+    return '<div class="card center po-card"><h2>Još nemate kolegija.</h2><p class="note">Ovdje će se prikazati Vaši kolegiji i njihovi zadaci.</p><h3>Imate kod kolegija?</h3>' + codeForm() +
+      '<h3>Što slijedi nakon upisa?</h3><div class="po-steps"><div class="row"><h3>Odaberite zadatak</h3><span class="meta">U svakom kolegiju nastavnik Vam dodjeljuje zadatke.</span></div><div class="row"><h3>Pročitajte upute</h3><span class="meta">Svaki zadatak dolazi s jasnim uputama i očekivanjima.</span></div><div class="row"><h3>Otvorite rad</h3><span class="meta">Nakon što ste spremni, započinjete pisanje u uređivaču.</span></div></div></div>';
+  }
+
+  function addDays(iso, n) { var d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+  function pocetna(ctx) {
+    var s = ctx.state, v = ctx.variant, tasks = App.visibleTasks();
+    var hero = '<div class="po-hero"><span class="eyebrow">' + esc(ctx.data.today) + '</span><h1>Vaš studentski <em>prostor</em></h1><p class="lede">Zadaci na kolegijima.</p></div>';
+    var body;
+    if (v === 'ucitavanje') body = loading();
+    else if (v === 'greska') body = error();
+    else if (v === 'prazno') body = noCourses();
+    else if (v === 'kolegijbeztaska') body = ['Kolegij A', 'Kolegij B'].map(function (n) { return '<div class="po-course"><span class="eyebrow">Kolegij</span><h2>' + n + '</h2><p class="note">U ovom kolegiju zasad nema zadatka.</p></div>'; }).join('') + codeCard();
+    else {
+      /* NF-1 P-4: „nastavak rada” je započeti rad s najbližim rokom, ne prvi po redu. */
+      function byDue(a, b) { return a.iso < b.iso ? -1 : a.iso > b.iso ? 1 : 0; }
+      var cur = tasks.filter(function (t) { return s.started[t.id] && !s.submitted[t.id] && s.ack[t.id]; }).sort(byDue)[0] ||
+                tasks.filter(function (t) { return s.started[t.id] && !s.submitted[t.id]; }).sort(byDue)[0];
+      body = '';
+      if (cur) body += '<section class="po-continue" aria-labelledby="po-n"><span class="eyebrow">' + esc(cur.kind) + ' · ' + esc(cur.course) + '</span><b id="po-n">' + esc(cur.title) + '</b><span class="meta">Rad je započet, nije predan · Rok: ' + esc(cur.due) + '</span><button class="btn" type="button" data-act="otvori" data-id="' + cur.id + '">Otvori rad</button></section>';
+      var byRok = s.pollOrder !== 'kolegij', soon = addDays(App.data.todayIso, 14), list = '';
+      if (byRok) {
+        [['po-s1', 'Uskoro', function (t) { return !s.submitted[t.id] && t.iso <= soon; }],
+         ['po-s2', 'Kasnije', function (t) { return !s.submitted[t.id] && t.iso > soon; }],
+         ['po-s3', 'Predano', function (t) { return !!s.submitted[t.id]; }]].forEach(function (g) {
+          var part = tasks.filter(g[2]).sort(byDue);
+          if (part.length) list += '<h3 id="' + g[0] + '">' + g[1] + '</h3><ul class="list" aria-labelledby="' + g[0] + '">' + part.map(function (t) { return task(t, s, true); }).join('') + '</ul>';
+        });
+      } else list = '<ul class="list">' + tasks.map(function (t) { return task(t, s, true); }).join('') + '</ul>';
+      var open = tasks.filter(function (t) { return !s.submitted[t.id]; }).length;
+      body += '<section class="po-sec" aria-labelledby="po-h"><div class="po-tools"><h2 id="po-h">Moji zadaci</h2>' +
+        '<label>Poredak <select class="input" data-sel="order" aria-label="Poredak zadataka"><option value="rok"' + (byRok ? ' selected' : '') + '>Po roku</option><option value="kolegij"' + (byRok ? '' : ' selected') + '>Po kolegiju</option></select></label></div>' + list +
+        '<div class="po-ics"><button class="btn secondary" type="button" data-act="ics"' + (open ? '' : ' aria-disabled="true"') + ' aria-describedby="po-ics-n">Dodaj rokove u kalendar</button>' +
+        '<span class="meta" id="po-ics-n">' + (open ? 'Datoteka (.ics) nastaje u Vašem pregledniku i ne šalje se poslužitelju. Sadrži samo naslov zadatka, kolegij i rok. Ako se rok promijeni, kalendar se ne ažurira sam.' : 'Nema rokova za izvoz: svi zadaci su predani.') + '</span></div></section>' + codeCard();
+    }
+    return '<div class="po-wrap">' + hero + body + '</div>';
+  }
+  function codeCard() { return '<section class="card center po-card" aria-labelledby="po-k"><h3 id="po-k">Imate kod novog kolegija?</h3>' + codeForm() + '</section>'; }
+
+  function kolegiji(ctx) {
+    var s = ctx.state, v = ctx.variant;
+    var head = '<div class="po-head"><h1>Moji kolegiji</h1><p class="lede">Kolegiji na koje ste upisani i njihovi zadaci.</p></div>';
+    var body;
+    if (v === 'ucitavanje') body = loading();
+    else if (v === 'greska') body = error();
+    else if (v === 'istekla') body = '<div class="card center po-card"><p class="note">Prijava nije valjana. Prijavite se ponovno.</p><button class="btn" type="button" data-act="aai">Prijava sustavom AAI@EduHr</button></div>';
+    else if (v === 'prazno') body = '<div class="card center po-card"><p class="note">Zasad niste upisani ni u jedan kolegij.</p><button class="btn" type="button" data-act="upis">Upiši kolegij kodom</button></div>';
+    else if (v === 'jedan') body = courseCard({ name: 'Kolegij C', tasks: App.data.tasks.filter(function (t) { return t.id === 't3'; }) }, s);
+    else body = groups(s).map(function (c) { return courseCard(c, s); }).join('');
+    return '<div class="po-wrap">' + head + body + '</div>';
+  }
+
+  function stateText(t, s) {
+    var k = kind(t, s);
+    if (k === 'predano') return 'Predano ' + s.submitted[t.id];
+    if (k === 'obavijest') return 'Upute još nisu potvrđene';
+    if (k === 'rad') return 'Rad je započet, nije predan';
+    return 'Rad nije započet';
+  }
+  function radovi(ctx) {
+    var s = ctx.state, v = ctx.variant;
+    var head = '<div class="po-head"><h1>Moji radovi</h1><p class="lede">Vaši radovi na svim kolegijima i njihovo stanje.</p></div>';
+    var body;
+    if (v === 'ucitavanje') body = loading();
+    else if (v === 'greska') body = error();
+    else if (v === 'prazno') body = '<div class="card center po-card"><h2>Još nemate radova.</h2><p class="note">Radovi se ovdje prikazuju kad se upišete u kolegij sa zadatkom.</p><button class="btn" type="button" data-act="upis">Upiši kolegij kodom</button></div>';
+    else {
+      /* NF-1 P-5: filtar po stanju (uz pretragu i godinu iz weba, A-10). */
+      var f = v === 'bezrezultata' ? 'predano-nema' : (s.workFilter || 'sve');
+      var FL = [['sve', 'Sve'], ['zapredati', 'Za predati'], ['predano', 'Predano'], ['obavijest', 'Čeka potvrdu uputa']];
+      var shown = App.visibleTasks().filter(function (t) { var k = kind(t, s); return f === 'sve' || (f === 'zapredati' && (k === 'rad' || k === 'zadatak')) || (f === 'predano' && k === 'predano') || (f === 'obavijest' && k === 'obavijest'); });
+      var tools = '<div class="po-tools"><label>Stanje <select class="input" data-sel="filter" aria-label="Filtar po stanju rada">' + FL.map(function (o) { return '<option value="' + o[0] + '"' + ((f === o[0] || (f === 'predano-nema' && o[0] === 'predano')) ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>' +
+        '<span class="meta" role="status">' + (f === 'predano-nema' ? 'Prikazano 0 od ' + App.visibleTasks().length : 'Prikazano ' + shown.length + ' od ' + App.visibleTasks().length) + '</span></div>';
+      if (v === 'bezrezultata') body = tools + '<div class="card center po-card"><p class="note">Nema radova za odabrani filter.</p><button class="btn secondary" type="button" data-act="filtarSve">Prikaži sve radove</button></div>';
+      else body = tools + '<ul class="list" aria-label="Popis radova">' + shown.map(function (t) {
+        return '<li class="item po-task"><span><span class="eyebrow">' + esc(t.course) + '</span><span class="title">' + esc(t.title) + '</span><span class="po-when" id="pr-' + t.id + '"><span>' + esc(stateText(t, s)) + '</span>' +
+          (s.submitted[t.id] ? (afterDue(t, s) ? '<span class="tag late">Predano nakon roka</span>' : '') : '<span>' + (t.ext ? 'Produljeni rok ' : 'Rok ') + esc(t.due) + '</span>' + dueTags(t, s)) + '</span>' + (s.submitted[t.id] ? '' : extNote(t)) + '</span>' + btn(t, s, true, 'pr-' + t.id) + '</li>';
+      }).join('') + '</ul>';
+    }
+    return '<div class="po-wrap">' + head + body + '</div>';
+  }
+
+  var actions = {
+    otvori: function (el, ctx) {
+      var id = el.getAttribute('data-id'), s = App.state; s.current = id;
+      App.go(s.submitted[id] ? 'potvrda' : !s.ack[id] ? 'obavijest' : 'rad');
+    },
+    kod: function (form) {
+      var v = normCode(form.elements.kod.value);   // NF-1 P-11: isto pravilo kao na upisu
+      App.state.pendingCode = v; App.go('upis');
+    },
+    filtarSve: function () { App.state.workFilter = 'sve'; App.state.variant.radovi = 'puno'; App.rerender(); },
+    ics: function (el) {
+      var list = App.visibleTasks().filter(function (t) { return !App.state.submitted[t.id]; });
+      if (!list.length) { App.toast('Nema rokova za izvoz.'); return; }
+      function e(x) { return String(x).replace(/[\\;,]/g, function (c) { return '\\' + c; }); }
+      var L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Ductura//student//HR', 'CALSCALE:GREGORIAN'];
+      list.forEach(function (t) { var d = t.iso.replace(/-/g, '') + 'T235900'; L.push('BEGIN:VEVENT', 'UID:' + t.id + '@ductura.invalid', 'DTSTAMP:20261105T080000Z', 'DTSTART:' + d, 'DTEND:' + d, 'SUMMARY:' + e('Rok: ' + t.title + ' (' + t.course + ')'), 'END:VEVENT'); });
+      L.push('END:VCALENDAR');
+      try {
+        var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([L.join('\r\n') + '\r\n'], { type: 'text/calendar' })); a.download = 'ductura-rokovi.ics';
+        document.body.appendChild(a); a.click(); a.remove();
+        App.toast('Datoteka rokova je preuzeta (' + list.length + ').');
+      } catch (err) { App.toast('Datoteku rokova nije moguće napraviti u ovom pregledniku.'); }
+    },
+    ponovno: function () { var n = location.hash.replace('#', ''); App.state.variant[n] = 'puno'; App.rerender(); },
+    upis: function () { App.go('upis'); },
+    aai: function () { App.state.loggedIn = false; App.state.variant.prijava = 'zadano'; App.go('prijava'); }
+  };
+  [['pocetna', 'S-02 Početna', pocetna], ['kolegiji', 'S-03 Moji kolegiji', kolegiji], ['radovi', 'Moji radovi', radovi]].forEach(function (r) {
+    App.register(r[0], { title: r[1], shell: 'side', variants: variants(r[0]), render: r[2], actions: actions, after: function (stage) {
+      Array.prototype.forEach.call(stage.querySelectorAll('[data-sel]'), function (sel) {
+        sel.addEventListener('change', function () {
+          if (sel.getAttribute('data-sel') === 'order') App.state.pollOrder = sel.value; else { App.state.workFilter = sel.value; App.state.variant.radovi = 'puno'; }
+          App.rerender(); var again = document.querySelector('[data-sel="' + sel.getAttribute('data-sel') + '"]'); if (again) again.focus();
+        });
+      });
+    } });
+  });
+})();
+</script>
+
+<!-- upis -->
+<style>
+.up-center { text-align:center; justify-items:center; }
+.up-row { display:flex; gap:8px; width:100%; max-width:440px; }
+.up-row .btn { flex:none; }
+.up-center .field { width:100%; justify-items:center; }
+.up-center h1 { font-size:26px; }
+.up-center .btn, .up-center a.up-link { justify-self:center; }
+.up-link, .up-back { display:inline-flex; align-items:center; min-height:44px; min-width:44px; }
+.up-back { justify-self:start; }
+.up-hero { display:grid; gap:6px; text-align:center; }
+.up-hero h1 { font-size:40px; font-weight:400; }
+.up-hero h1 em { font-style:italic; color:var(--accent); }
+.up-card h2 { font-size:22px; }
+.up-card h3 { font:600 13.5px/1.4 var(--ff-ui); letter-spacing:0; }
+.up-card h4 { font:600 13px/1.4 var(--ff-ui); letter-spacing:0; margin:8px 0 0; }
+.up-list { list-style:none; padding:0; }
+.up-list.ok li::before { content:"✓ "; color:var(--synced); }
+.up-list.no li::before { content:"× "; color:var(--ink-3); }
+.up-card details { border-top:1px solid var(--rule-2); padding-top:6px; display:grid; gap:8px; }
+.up-card summary { min-height:44px; display:flex; align-items:center; cursor:pointer; }
+.up-cols { display:grid; grid-template-columns:repeat(2,1fr); gap:16px; border-top:1px solid var(--rule-2); padding-top:12px; }
+.up-cols > div, .up-card > div { display:grid; gap:6px; align-content:start; min-width:0; }
+.up-check { display:flex; gap:10px; align-items:flex-start; text-align:left; min-height:44px; width:100%; }
+.up-check input { margin-top:2px; }
+.up-act { display:grid; gap:12px; justify-items:center; text-align:center; }
+.up-hint { color:var(--ink-3); font-size:12.5px; }
+.up-sum { background:var(--well); border-left:3px solid var(--accent); border-radius:6px; padding:10px 14px; display:grid; gap:6px; }
+.up-sum h3 { font:600 13.5px/1.4 var(--ff-ui); letter-spacing:0; }
+.up-diff { width:100%; border-collapse:collapse; text-align:left; font-size:13px; }
+.up-diff caption { text-align:left; font:600 13.5px/1.4 var(--ff-ui); padding-bottom:6px; }
+.up-diff th, .up-diff td { border-top:1px solid var(--rule-2); padding:6px 8px 6px 0; vertical-align:top; }
+.up-diff th { font-weight:600; color:var(--ink-2); }
+.up-diff td.new { color:var(--ink); font-weight:600; }
+@media (max-width:1050px) { .up-cols { grid-template-columns:1fr; } }
+@media (max-width:640px) { .up-hero h1 { font-size:30px; } .up-row { max-width:none; } }
+</style>
+<script>
+(function () {
+  var val = '', timer = null;
+  function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); }
+  function norm(s) { return String(s || '').replace(/[\s\-]/g, '').toUpperCase(); }
+
+  /* ---------- S-04 ---------- */
+  var MSG = {
+    neispravan: 'Kod ima od 8 do 32 slova i brojke. Provjerite ga i upišite ponovno.',
+    istekao: 'Kod ne postoji ili je istekao. Provjerite ga s nastavnikom.',
+    mreza: 'Nema veze s poslužiteljem. Provjerite mrežu i pokušajte ponovno.',
+    previse: 'Previše pokušaja. Pričekajte malo i pokušajte ponovno ili se javite nastavniku.'
+  };
+  var SAMPLE = { upisivanje: 'KOL-D-2026', neispravan: 'K7', istekao: 'KOLA-0000-ZZ', mreza: 'KOL-D-2026', previse: 'KOLA-0000-ZZ' };
+  window.addEventListener('hashchange', function () { if (location.hash !== '#upis') App.state.attempts = 0; });
+
+  function field(v, busy, errKey) {
+    var e = errKey ? MSG[errKey] : '';
+    return '<form class="up-center" style="display:grid;gap:12px;justify-items:center;width:100%" data-submit="upisi" novalidate>' +
+      '<div class="field"><label for="up-kod">Kod kolegija</label>' +
+      '<span class="up-row"><input class="input code" id="up-kod" name="kod" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="32" placeholder="KOD-KOLEGIJA" value="' + esc(v) + '"' +
+      (busy ? ' readonly' : '') + (errKey && errKey !== 'mreza' && errKey !== 'previse' ? ' aria-invalid="true"' : '') +
+      ' aria-describedby="up-uputa' + (e ? ' up-greska' : '') + '">' +
+      '<button class="btn" type="submit"' + (busy ? ' aria-disabled="true"' : '') + '>' + (busy ? 'Upisivanje…' : 'Upiši') + '</button></span></div>' +
+      (e ? '<span class="err" id="up-greska" role="alert">' + e + '</span>' : '') +
+      '<span class="meta" id="up-uputa">Kod Vam daje nastavnik. Razmaci, crtice i velika ili mala slova nisu bitni.</span>' +
+      '<span class="up-hint">Pomoć prototipa: probni kod je <span class="mono">' + esc(App.data.enrollCode) + '</span>.</span></form>';
+  }
+
+  function renderUpis(ctx) {
+    var v = ctx.variant, s = ctx.state, html;
+    if (v === 'puno' && s.pendingCode) { val = String(s.pendingCode); delete s.pendingCode; }
+    if (v === 'puno') return '<section class="card up-center" aria-labelledby="up-h"><h1 id="up-h">Upiši kolegij</h1>' + field(val, false, '') + '</section>';
+    if (v === 'upisivanje') return '<section class="card up-center" aria-busy="true" aria-labelledby="up-h"><h1 id="up-h">Upiši kolegij</h1>' + field(val || SAMPLE.upisivanje, true, '') + '<span class="meta" role="status">Upisivanje u kolegij…</span></section>';
+    if (v === 'neispravan' || v === 'istekao' || v === 'mreza' || v === 'previse')
+      return '<section class="card up-center" aria-labelledby="up-h"><h1 id="up-h">Upiši kolegij</h1>' + field(val || SAMPLE[v], false, v) + '</section>';
+    if (v === 'vecupisan')
+      return '<section class="card up-center"><h1 class="up-sr" style="position:absolute;left:-9999px">Upiši kolegij</h1><p class="note" role="status">Već ste upisani u ovaj kolegij.</p><button class="btn" type="button" data-act="otvori">Otvori zadatak</button></section>';
+    if (v === 'bezzadatka')
+      return '<section class="card up-center"><p class="note" role="status">Upisani ste u kolegij, ali u njemu zasad nema otvorenog zadatka. Kad ga nastavnik objavi, vratite se na ovu stranicu.</p><a class="up-link" href="#upis" data-act="drugi">Upiši drugi kolegij</a></section>';
+    return '';
+  }
+
+  function setVar(v) { App.state.variant.upis = v; App.rerender(); }
+
+  App.register('upis', {
+    title: 'S-04 Upis kodom', shell: 'side', narrow: true,
+    variants: [{ id: 'puno', label: 'zadano' }, { id: 'upisivanje', label: 'upisivanje' }, { id: 'neispravan', label: 'neispravan kod' },
+      { id: 'istekao', label: 'istekao ili nepostojeći kod' }, { id: 'vecupisan', label: 'već upisan' },
+      { id: 'mreza', label: 'greška, bez mreže' }, { id: 'previse', label: 'previše pokušaja (3 pogrešna koda)' }, { id: 'bezzadatka', label: 'upisan, kolegij bez zadatka' }],
+    render: renderUpis,
+    actions: {
+      upisi: function (form, ctx) {
+        var inp = form.querySelector('input[name="kod"]'), raw = inp ? inp.value : '';
+        if (ctx.variant === 'upisivanje') return;
+        val = raw;
+        var n = norm(raw);
+        if ((App.state.attempts || 0) >= 3) { setVar('previse'); return; }
+        if (!/^[A-Z0-9]{8,32}$/.test(n)) { setVar('neispravan'); return; }
+        if (n !== norm(App.data.enrollCode)) { App.state.attempts = (App.state.attempts || 0) + 1; setVar(App.state.attempts >= 3 ? 'previse' : 'istekao'); return; }
+        if (App.state.enrolledD) { setVar('vecupisan'); return; }
+        setVar('upisivanje');
+        clearTimeout(timer);
+        timer = setTimeout(function () {
+          if (location.hash !== '#upis') return;
+          App.state.enrolledD = true; App.state.current = 't4'; App.state.attempts = 0;
+          App.state.variant.upis = 'puno'; val = '';
+          App.toast('Upisani ste u Kolegij D.');
+          App.go('obavijest');
+        }, 700);
+      },
+      otvori: function () { App.state.variant.upis = 'puno'; App.state.current = 't4'; App.go('obavijest'); },
+      drugi: function () { val = ''; setVar('puno'); }
+    },
+    after: function (stage) {
+      var i = stage.querySelector('#up-kod');
+      if (i && !i.readOnly) { try { i.focus({ preventScroll: true }); } catch (e) {} }
+    }
+  });
+
+  /* ---------- S-05 ---------- */
+  var TOOLS_OK = ['korištenje za lektoriranje i jezičnu provjeru vlastitih pisanih radova;', 'pronalaženje znanstvene i stručne literature (stavak 1, treća natuknica)'];
+  var TOOLS_NO = ['korištenje za formatiranje vlastitih pisanih radova;',
+    'transkribiranje intervjua te audiozapisa ili videozapisa, uz obveznu provjeru točnosti transkribiranog sadržaja i brigu o zaštiti osobnih podataka;',
+    'prevođenje sa stranih jezika na hrvatski jezik ili s hrvatskog jezika na strani jezik, uz obveznu provjeru značenja i terminologije.'];
+  var BANNED = ['generiranje dijelova ili cijelih usmenih izlaganja, podnesaka, eseja, seminarskih, završnih ili diplomskih radova;',
+    'generiranje dijelova ili cijelih medijskih sadržaja, osim ako to nastavnik nije izričito zadao kao dio studentskog zadatka i samo u onom obliku u kojemu je to eksplicitno zadao;',
+    'generiranje i kodiranje kvalitativnih i kvantitativnih podataka, osim ako to nastavnik nije izričito zadao kao dio studentskog zadatka i samo u onom obliku u kojemu je to eksplicitno zadao;',
+    'korištenje GenUI-ja za savladavanje i rješavanje ocjenskih problemskih i analitičkih zadataka, osim ako to nastavnik nije izričito zadao kao dio studentskog zadatka i samo u onom obliku u kojemu je to eksplicitno zadao;',
+    'preuzimanje argumenata, interpretacija ili zaključaka;',
+    'prikazivanje sadržaja generiranog GenUI-jem u pisanim radovima, usmenim izlaganjima i drugim oblicima radova i njihovo iznošenje kao svojih radova;',
+    'korištenje neprovjerenih izvora, citata ili empirijskih podataka koji su nastali GenUI-jem te su dijelom ili u potpunosti izmišljeni;',
+    'korištenje GenUI-ja tijekom ispita ili provjera znanja ako to nije izrijekom dopušteno i samo u onom obliku u kojemu je to eksplicitno dopušteno;',
+    'izrada sažetaka i vlastitih bilješki bez čitanja radova iz kojih se bilješke rade;',
+    'generiranje ideja za studentske radove bez aktivnog sudjelovanja studenta u razvoju argumentacije.'];
+  var FAC_OK = ['korištenje za formatiranje vlastitih pisanih radova;', 'korištenje za lektoriranje i jezičnu provjeru vlastitih pisanih radova;',
+    'pronalaženje znanstvene i stručne literature (stavak 1, treća natuknica)'].concat(TOOLS_NO.slice(1));
+  var CONDITION = '2) U svim navedenim slučajevima, konačni sadržaj mora proizaći iz individualnog promišljanja i rada studenta.';
+  var DESC = { t2: 'Esej od 1.500 do 2.000 riječi. Analizirajte kako se u javnoj raspravi o školskom kurikulu argumentira na temelju triju izvora.' };
+
+  var EXT_REASON = { opravdano: 'opravdani razlog', tehnicki: 'tehnički razlog', dogovor: 'dogovor s nastavnikom' };
+  /* NF-1 P-16: izmišljeni primjer razlike verzija v1 → v2 (poslužitelj za to nema polje, vidi INVENTAR PO-27). */
+  var PREV_DUE = { t1: '1. 11. 2026., 23:59', t2: '8. 1. 2027., 23:59', t3: '25. 9. 2026., 23:59', t4: '13. 12. 2026., 23:59', t5: '23. 10. 2026., 23:59' };
+  var PREV_WORDS = { t1: '1.000 do 1.400', t2: '1.200 do 1.600', t3: '800 do 1.200', t4: '2.500 do 3.500', t5: '600 do 1.000' };
+  function diff(t) {
+    return '<table class="up-diff"><caption>Što se promijenilo (v1 → v2)</caption><thead><tr><th scope="col">Stavka</th><th scope="col">Bilo (v1)</th><th scope="col">Sada (v2)</th></tr></thead><tbody>' +
+      '<tr><th scope="row">Rok</th><td>' + esc(PREV_DUE[t.id] || '—') + '</td><td class="new">' + esc(t.due) + '</td></tr>' +
+      '<tr><th scope="row">Opseg riječi</th><td>' + esc(PREV_WORDS[t.id] || '—') + '</td><td class="new">' + esc(t.words) + '</td></tr>' +
+      '<tr><th scope="row">Pravilo uporabe alata</th><td>Dopušteno: lektoriranje i jezična provjera.</td><td class="new">Dopušteno: lektoriranje i jezična provjera; pronalaženje literature.</td></tr></tbody></table>';
+  }
+  function ul(cls, a) { return '<ul class="facts up-list ' + cls + '">' + a.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul>'; }
+
+  function notice(t) {
+    var desc = DESC[t.id] || 'Pročitajte upute zadatka i pravila uporabe alata prije nego što počnete pisati.';
+    /* NF-1 P-7: produljeni rok s prethodnim rokom i razlogom (tekst razloga čeka pravni pregled). P-8: sažetak na vrhu. */
+    var ext = t.ext ? '<span class="meta">Rok je produljen. Prethodni rok: ' + esc(t.ext.prev) + '. Razlog: ' + EXT_REASON[t.ext.reason] + '. Vrijedi za ' + (t.ext.scope === 'svi' ? 'sve studente kolegija' : 'samo Vas') + '.</span>' : '';
+    return '<span class="eyebrow">' + esc(t.course) + '</span><h2 id="up-h2">' + esc(t.title) + '</h2><span class="meta">' + (t.ext ? 'Produljeni rok: ' : 'Rok: ') + esc(t.due) + '</span>' + ext +
+      '<section class="up-sum" aria-labelledby="up-sum-h"><h3 id="up-sum-h">Ukratko</h3><ul class="facts">' +
+        '<li>Rok: ' + esc(t.due) + '.</li><li>Opseg: ' + esc(t.words) + ' riječi.</li>' +
+        '<li>Dopušteno: lektoriranje i jezična provjera vlastitog rada; pronalaženje literature.</li>' +
+        '<li>Asistent u Ducturi radi u pilotu za dopuštene svrhe; razgovori se bilježe, a Vi ih možete priložiti izjavi.</li>' +
+        '<li>Bilježe se promjene teksta u uređivaču i verzije. Ne bilježe se pritisnute tipke, druge aplikacije, kamera, mikrofon ni zaslon.</li>' +
+        '<li>Potvrda nije privola.</li></ul><span class="meta">Puni tekst obavijesti je ispod.</span></section>' +
+      '<p class="note">' + desc + '</p>' +
+      '<h3>Uporaba alata u ovom zadatku (FPZG čl. 8)</h3>' +
+      '<p class="meta">Pravilo je postavio nastavnik kolegija (' + esc(t.mentor) + '). Razlikuje se od pravila fakulteta.</p>' +
+      '<h4>Dopušteno u ovom zadatku</h4>' + ul('ok', TOOLS_OK) + '<p class="note">' + CONDITION + '</p>' +
+      '<h4>Nije dopušteno</h4>' + ul('no', TOOLS_NO.concat(BANNED)) +
+      '<details><summary>Pravilo fakulteta (FPZG čl. 8)</summary>' +
+        '<h4>Dopušteno pravilom fakulteta</h4>' + ul('ok', FAC_OK) + '<p class="note">' + CONDITION + '</p>' +
+        '<h4>Nije dopušteno pravilom fakulteta</h4>' + ul('no', BANNED) + '</details>' +
+      '<p class="meta">Izvor: Smjernice za uporabu generativne umjetne inteligencije u nastavi i izradi studentskih radova, Fakultetsko vijeće FPZG-a, 21. 5. 2026., članak 8. Treća natuknica stavka 1 skraćena je, a stavak 3 nije prikazan; puni tekst je u Smjernicama.</p>' +
+      '<div class="up-cols">' +
+        '<div><h3>Što se bilježi</h3><ul class="facts">' +
+          '<li>Promjene teksta, sažete u odsječke od najviše 30 sekundi. Odsječak nosi jedno vrijeme, zaokruženo na minutu.</li>' +
+          '<li>U ovom zadatku bilježit će se svaka promjena teksta, znak po znak, s redoslijedom i vremenom: unos i brisanje, lijepljenje, uvoz, razgovori s Asistentom, prijenos iz Asistenta i izmjene nastavnika. Uz svaku promjenu bilježit će se i način unosa, pa će nastavnik (mentor) vidjeti oznaku kad uređivač uz unos nije vidio pritisak tipke ni lijepljenje, na primjer kod diktiranja, nekih tipkovnica na mobitelu ili pomoćnih alata. Oznaka govori samo kako je tekst ušao u uređivač, ne tko ga je napisao. To će služiti samo prikazu uživo i reprodukciji.</li>' +
+          '<li>Svaki korak spremanja dobiva digitalni otisak povezan s prethodnim, pa se svaka kasnija izmjena zapisa vidi.</li>' +
+          '<li>Verzije, predaja i napomene koje dodate.</li></ul></div>' +
+        '<div><h3>Što se ne bilježi</h3><ul class="facts">' +
+          '<li>Koja je tipka pritisnuta i koliko je držana. Iz vremena promjena ne računaju se brzina, ritam ni bilo kakva mjera, osim sesija: sesije se određuju prekidom dužim od praga P-01. Reprodukcija neće preskakati ni isticati stanke.</li>' +
+          '<li>Druge aplikacije i kartice preglednika, kamera, mikrofon i zaslon.</li>' +
+          '<li>IP adresa i podaci o uređaju.</li>' +
+          '<li>Otvaranje ove obavijesti. Prije Vaše potvrde ništa se ne bilježi; bilježi se tek potvrda.</li></ul></div></div>' +
+      '<div><h3>Što vidi nastavnik (mentor)</h3><ul class="facts">' +
+        '<li>Od prvog dana pratit će Vaš rad uživo, dok nastaje, pa i tekst koji ćete kasnije možda obrisati. Ono što napišete bez mreže vidjet će tek kad se veza vrati.</li>' +
+        '<li>Nastavnik (mentor) zadatka moći će reproducirati nastanak rada znak po znak, pa i obrisani tekst. Istu reprodukciju svog rada vidjet ćete i Vi.</li>' +
+        '<li>Nastavnik (mentor) zadatka moći će usporediti dvije poslane verzije rada, poslane na pregled ili predane. Usporedba pokazuje samo razliku između njih. Istu usporedbu svog rada vidjet ćete i Vi.</li>' +
+        '<li>Prikaz uživo i reprodukcija služit će praćenju nastanka rada i komentarima, nikad ocjeni ni rangiranju.</li>' +
+        '<li>Povijest verzija i sažetak procesa, isti kao što ga vidite Vi.</li>' +
+        '<li>Mentor (nastavnik zadatka) moći će voditi i radne zapise o Vašem radu: oznaku zadnjeg pregleda s vremenom, privatne bilješke i predloške komentara. Oni nisu prikaz rada: nećete ih vidjeti u aplikaciji, ali ćete ih moći zatražiti pravom pristupa. U njima nema mjera ni zaključaka koje je izračunala Ductura. Ne ulaze u sažetak, izvoz ni predaju, brišu se kad i rad i ne smiju utjecati na kašnjenje ni ocjenu. Rubrika i nacrt izvješća također bi bili radni zapisi, ali se u Ducturi zasad ne vode. Ni objava ocjene u Ducturi zasad nije dostupna.</li></ul>' +
+        '<p class="note">Ductura ne procjenjuje autorstvo ni korištenje AI-ja.</p>' +
+        '<p class="meta">Zapis se čuva uz rad do isteka roka koji propisuje fakultet. Prije konačne predaje uz rad možete dodati napomenu. Napomene se samo dodaju.</p></div>';
+  }
+
+  var BACK = '<a class="up-back" href="#kolegiji" data-go="kolegiji">Moji kolegiji i zadaci</a>';
+  function hero() { return '<div class="up-hero"><span class="eyebrow">Prije pisanja</span><h1>Prije prve <em>rečenica</em></h1></div>'.replace('rečenica', 'rečenice'); }
+
+  function renderObavijest(ctx) {
+    var v = ctx.variant, t = ctx.task, s = ctx.state;
+    if (v === 'ucitavanje') return '<div class="card" aria-busy="true"><span class="meta" role="status">Učitavanje zadatka…</span><div class="skel w60"></div><div class="skel w80"></div><div class="skel w40"></div></div>';
+    if (v === 'greska') return '<div class="card" role="alert"><p class="note">Zadatak trenutačno nije moguće učitati. Pokušajte ponovno.</p><button class="btn" type="button" data-act="ponovno" style="justify-self:start">Pokušaj ponovno</button></div>';
+    if (v === 'nijeotvoren') return BACK + '<div class="card"><h2>Kritički osvrt na izvore</h2><p class="note">Zadatak se otvara 10. 11. 2026., 8:00. Obavijest potvrđujete kad se zadatak otvori.</p></div>';
+    if (v === 'bezprava') return '<div class="card" role="alert"><p class="err">Ovaj račun ne može potvrditi obavijest za ovaj zadatak.</p><a class="up-link" href="#kolegiji" data-go="kolegiji">Moji kolegiji i zadaci</a></div>';
+    if (v === 'promijenjeno' || v === 'promijenjenobezrazlike' || v === 'razlikaucitava') {
+      var dz = v === 'promijenjeno' ? diff(t) : v === 'razlikaucitava' ? '<div aria-busy="true" role="status"><span class="meta">Učitavanje razlike…</span><div class="skel w80"></div><div class="skel w60"></div></div>' : '<p class="note" role="status">Razlika između verzija trenutačno nije dostupna. Pročitajte novu verziju u cijelosti.</p>';
+      return BACK + '<div class="card"><span class="tag open" style="justify-self:start">Nova verzija uputa (v2), još nije potvrđena</span><p class="err" role="alert">Nastavnik je u međuvremenu objavio novu verziju zadatka. Ponovno učitajte stranicu i pročitajte je.</p>' + dz + '<button class="btn" type="button" data-act="ponovno" style="justify-self:start">Ponovno učitaj</button></div>';
+    }
+    var acked = v === 'potvrdeno' || (v === 'puno' && s.ack && s.ack[t.id]);
+    if (acked) {
+      var at = (s.ackAt && s.ackAt[t.id]) || '5. 11. 2026., 10:42';
+      return BACK + '<div class="up-hero"><span class="eyebrow">Obavijest o zadatku</span><h1>Pročitana <em>obavijest</em></h1></div>' +
+        '<div class="card center" style="text-align:center"><span class="eyebrow">' + esc(t.course) + '</span><h2>' + esc(t.title) + '</h2>' +
+        '<p class="ok" role="status">Potvrđeno ' + esc(at) + '. Zapis počinje s prvom izmjenom.</p>' +
+        '<button class="btn" type="button" data-act="otvoriRad">Otvori rad</button></div>' +
+        '<section class="card up-card" aria-labelledby="up-h2" style="padding-top:8px"><details><summary>Prikaži obavijest</summary>' + notice(t) + '</details></section>';
+    }
+    return BACK + hero() + '<section class="card up-card" aria-labelledby="up-h2">' + notice(t) + '</section>' +
+      '<div class="up-act"><label class="up-check"><input type="checkbox" id="up-ack">Pročitao/la sam obavijest. Znam što se bilježi i što vidi nastavnik (mentor).</label>' +
+      '<button class="btn" type="button" id="up-potvrdi" data-act="potvrdi" aria-disabled="true">Potvrdi i otvori editor</button>' +
+      '<span class="meta">Potvrda nije privola. Prije potvrde ništa se ne šalje na poslužitelj.</span></div>';
+  }
+
+  App.register('obavijest', {
+    title: 'S-05 Obavijest o zadatku', shell: 'side', narrow: true,
+    variants: [{ id: 'puno', label: 'zadano' }, { id: 'neprocitano', label: 'zadano, prije potvrde' }, { id: 'ucitavanje', label: 'učitavanje' }, { id: 'greska', label: 'greška' },
+      { id: 'nijeotvoren', label: 'zadatak još nije otvoren' }, { id: 'potvrdeno', label: 'potvrđeno' },
+      { id: 'promijenjeno', label: 'promijenjen tekst obavijesti, s razlikom verzija' }, { id: 'razlikaucitava', label: 'promijenjen tekst, razlika se učitava' }, { id: 'promijenjenobezrazlike', label: 'promijenjen tekst, razlika nedostupna' }, { id: 'bezprava', label: 'račun bez prava potvrde' }],
+    render: renderObavijest,
+    actions: {
+      potvrdi: function (el, ctx) {
+        var c = document.getElementById('up-ack');
+        if (!c || !c.checked) return;
+        var t = ctx.task, s = App.state, d = new Date();
+        function p(n) { return (n < 10 ? '0' : '') + n; }
+        s.ack = s.ack || {}; s.started = s.started || {}; s.ackAt = s.ackAt || {};
+        s.ack[t.id] = true; s.started[t.id] = true;
+        s.ackAt[t.id] = App.data.today.replace(/\.$/, '') + ', ' + d.getHours() + ':' + p(d.getMinutes());
+        s.variant.obavijest = 'puno';
+        App.go('rad');
+      },
+      otvoriRad: function () { App.state.variant.obavijest = 'puno'; App.go('rad'); },
+      ponovno: function () { App.state.variant.obavijest = 'puno'; App.rerender(); }
+    },
+    after: function (stage) {
+      var c = stage.querySelector('#up-ack'), b = stage.querySelector('#up-potvrdi');
+      if (c && b) c.addEventListener('change', function () { b.setAttribute('aria-disabled', c.checked ? 'false' : 'true'); });
+    }
+  });
+})();
+</script>
+
+<!-- rad -->
+<style>
+.ed-app { height:100%; display:grid; grid-template-rows:auto auto minmax(0,1fr) auto; background:var(--ground); min-width:0; }
+.ed-top { display:flex; align-items:center; gap:8px 12px; padding:8px 16px; background:var(--chrome); border-bottom:1px solid var(--rule-2); min-width:0; flex-wrap:wrap; }
+.ed-back { flex:none; }
+.ed-title { flex:1 1 220px; min-width:0; display:grid; gap:0; }
+.ed-title b { font:600 16px/1.3 var(--ff-display); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.ed-title span { color:var(--ink-2); font-size:12.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.ed-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.ed-proto { font-size:11.5px; line-height:1.4; color:var(--ink-2); border:1px dashed var(--rule); border-radius:var(--radius-sm, 6px); padding:4px 8px; margin:8px 16px 0; justify-self:start; max-width:calc(100% - 32px); }
+.ed-canvas { overflow:auto; min-height:0; padding:24px 16px 48px; }
+.ed-banner { max-width:720px; margin:0 auto 12px; background:var(--well); border-left:3px solid var(--accent); border-radius:6px; padding:10px 14px; display:grid; gap:8px; }
+.ed-banner p { margin:0; }
+.ed-banner-acts { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }  /* NF-3 PR-1, PR-16 */
+.ed-app .sheet.ed-sheet { max-width:720px; width:100%; margin:0 auto; border-radius:6px; padding:56px 72px 64px; min-height:60vh;
+  font:16.5px/1.7 'Newsreader', var(--ff-display); box-shadow:var(--lift, none); outline:none; }
+.ed-sheet:focus-visible { box-shadow:0 0 0 2px var(--accent); }
+.ed-sheet h1 { font:500 24px/1.3 'Newsreader', var(--ff-display); text-align:center; margin:0 0 6px; }
+.ed-sheet .ed-sub { text-align:center; color:var(--ink-2); font-size:14px; margin:0 0 32px; }
+.ed-sheet h2 { font:600 18px/1.4 'Newsreader', var(--ff-display); margin:28px 0 8px; }
+.ed-sheet p { margin:0 0 12px; text-align:justify; hyphens:auto; }
+.ed-sheet blockquote { margin:12px 0 12px 24px; padding-left:14px; border-left:2px solid var(--rule); color:var(--ink-2); }
+.ed-sheet .ed-cite { background:var(--well); border-radius:3px; padding:0 3px; }
+.ed-sheet .ed-open { border:1px dashed var(--rule); border-radius:3px; padding:0 4px; color:var(--ink-2); font-size:14px; }
+.ed-sheet .ed-mark { background:var(--cmt-bg); border-bottom:2px solid var(--cmt); }
+.ed-sheet sup { color:var(--accent); font-size:11px; }
+.ed-sheet .ed-notes { border-top:1px solid var(--rule); margin-top:32px; padding-top:8px; font-size:13.5px; color:var(--ink-2); }
+.ed-sheet[contenteditable="true"]:empty::before, .ed-sheet .ed-ph::before { content:attr(data-ph); color:var(--ink-3); }
+.ed-sheet .ed-ph { margin:0; }
+.ed-status { display:flex; align-items:center; gap:6px 16px; padding:6px 16px; min-height:32px; background:var(--chrome); border-top:1px solid var(--rule-2); font-size:12.5px; color:var(--ink-2); flex-wrap:wrap; }
+.ed-save { display:inline-flex; align-items:center; gap:8px; color:var(--ink); }
+.ed-save[data-tone="ok"] { font-weight:600; }
+.ed-save .dot.ed-progress { background:var(--accent); animation:ed-pulse 1s ease-in-out infinite alternate; }
+.ed-save .dot.ed-err { background:var(--ink); }
+@keyframes ed-pulse { from { opacity:.35 } to { opacity:1 } }
+.ed-words { margin-left:auto; }
+.ed-net { color:var(--ink); font-weight:600; }
+.ed-load { max-width:720px; margin:0 auto; display:grid; gap:14px; padding:56px 72px; background:var(--card); border-radius:6px; }
+@media (max-width:640px) {
+  .ed-top { padding:8px 12px; }
+  .ed-top .btn { min-height:44px; }
+  .ed-actions { width:100%; }
+  .ed-actions .btn.ed-primary { flex:1 1 auto; }
+  .ed-proto { margin:8px 12px 0; max-width:calc(100% - 24px); }
+  .ed-canvas { padding:12px 0 32px; }
+  .ed-app .sheet.ed-sheet { border-radius:0; padding:32px 20px 40px; }
+  .ed-sheet p { text-align:left; }
+  .ed-load { padding:32px 20px; border-radius:0; }
+  .ed-banner { margin:0 12px 12px; }
+  .ed-status { padding:6px 12px; }
+  .ed-words { margin-left:0; }
+}
+</style>
+<script>
+(function () {
+  var timers = [];
+  function clear() { timers.forEach(clearTimeout); timers = []; }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function now() { var d = new Date(); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); }
+  function fmt(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+  function words(el) {
+    var c = el.cloneNode(true); var n = c.querySelector('.ed-notes'); if (n) n.remove();
+    var t = (c.innerText || c.textContent || '').trim(); return t ? t.split(/\s+/).length : 0;
+  }
+  function wordLabel(n) { var m = n % 10, h = n % 100; return fmt(n) + (m === 1 && h !== 11 ? ' riječ' : (m >= 2 && m <= 4 && (h < 12 || h > 14) ? ' riječi' : ' riječi')); }
+
+  var BODY =
+    '<h1>Lokalni mediji i izborna kampanja</h1>' +
+    '<p class="ed-sub">Seminarski rad · Student A · Kolegij A</p>' +
+    '<h2>1. Uvod</h2>' +
+    '<p>Lokalni mediji u izbornoj kampanji imaju dvostruku ulogu: prenose poruke kandidata i istodobno oblikuju teme o kojima se u zajednici raspravlja. Ovaj rad ispituje kako su tri lokalna portala i jedna gradska radijska postaja izvještavali o kampanji za gradsko vijeće u izmišljenom Gradu A.</p>' +
+    '<p>Polazište je da lokalni urednici, zbog bliskosti s izvorima, češće objavljuju priopćenja bez dodatne provjere <span class="ed-cite">(Autor A, 2019: 14)</span>. Rad pokušava provjeriti vrijedi li ta tvrdnja i u manjim sredinama.</p>' +
+    '<h2>2. Teorijski okvir</h2>' +
+    '<p>Teorija postavljanja dnevnog reda pretpostavlja da mediji ne govore publici što da misli, nego o čemu da misli.<sup>1</sup> Na lokalnoj razini taj se učinak pojačava jer publika ima manje alternativnih izvora informacija.</p>' +
+    '<blockquote>„Lokalna redakcija rijetko bira između više tema; češće bira između objave i šutnje.” <span class="ed-cite">(Autor B, 2021: 63)</span></blockquote>' +
+    '<p><span class="ed-mark" title="Komentar mentora">Ovaj odnos dodatno slabi kad je oglašivač ujedno i kandidat</span>, što je u Gradu A bio slučaj s dvjema listama. Podaci o oglašavanju preuzeti su iz javnih izvješća <span class="ed-open" contenteditable="false">otvoreno mjesto za izvor</span>.</p>' +
+    '<h2>3. Metoda</h2>' +
+    '<p>Analizirano je 214 objava iz razdoblja od šest tjedana prije izbora. Svaka je objava kodirana prema temi, izvoru i tome je li uključen glas suprotne strane.</p>' +
+    '<h2>4. Rasprava</h2>' +
+    '<p>Prvi rezultati pokazuju da je udio objava s jednim izvorom najveći u posljednja dva tjedna kampanje, kad redakcije imaju najviše materijala i najmanje vremena.</p>' +
+    '<div class="ed-notes" contenteditable="false"><p><sup>1</sup> Pojam se ovdje koristi u užem smislu, kako ga opisuje Autor C (2018: 22).</p></div>';
+
+  var EMPTY = '<p class="ed-ph" data-ph="Počnite pisati…"><br></p>';
+  var REVISION_DUE = '20. 11. 2026., 23:59';   // NF-3: izmišljen rok dorade
+
+  App.register('rad', {
+    title: 'Radni prostor',
+    shell: 'none',
+    variants: [
+      { id: 'puno', label: 'puno' }, { id: 'prazno', label: 'prazno (novi rad)' },
+      { id: 'ucitavanje', label: 'učitavanje' }, { id: 'greska', label: 'greška' },
+      { id: 'bez-mreze', label: 'bez mreže' }, { id: 'predano', label: 'predano (samo čitanje)' },
+      { id: 'dorada', label: 'NF-3 vraćeno na doradu' }
+    ],
+    render: function (ctx) {
+      clear();
+      var t = ctx.task, v = ctx.variant, st = ctx.state;
+      var at = st.submitted[t.id] || (v === 'predano' ? '8. 11. 2026., 21:14' : '');
+      var ro = !!at;
+      var theme = st.sheetTheme === 'light' ? 'light' : 'dark';
+      var top =
+        '<header class="ed-top">' +
+          '<a class="btn small ghost ed-back" href="#pocetna" data-go="pocetna">← Moji zadaci</a>' +
+          '<div class="ed-title"><b>' + esc(t.title) + '</b><span>' + esc(t.course) + ' · ' + esc(t.kind) + ' · rok ' + esc(t.due) + '</span></div>' +
+          '<div class="ed-actions">' +
+            '<button class="btn small secondary" type="button" data-act="sheet" aria-pressed="' + (theme === 'light') + '">' + (theme === 'light' ? 'Tamni list' : 'Bijeli list') + '</button>' +
+            (ro ? '' : (v === 'dorada' ? '<span class="tag">Dorada do ' + esc(REVISION_DUE) + '</span>' : '') + '<button class="btn small ed-primary" type="button" data-act="review"' + (v === 'ucitavanje' || v === 'greska' ? ' aria-disabled="true"' : '') + '>' + (v === 'dorada' ? 'Predaj doradu' : 'Predaja rada') + '</button>') +
+          '</div>' +
+        '</header>' +
+        '<p class="ed-proto mono">Prototip: uređivač je ovdje samo zamjena; stvarni uređivač već postoji u proizvodu</p>';
+
+      var banner = '', body = '', save = '', net = '';
+      if (v === 'ucitavanje') {
+        body = '<div class="ed-load" aria-busy="true"><p class="note">Učitavanje…</p><div class="skel w60"></div><div class="skel w80"></div><div class="skel w80"></div><div class="skel w40"></div></div>';
+        save = '<span class="ed-save"><span class="dot local"></span>Učitavanje…</span>';
+      } else if (v === 'greska') {
+        body = '<div class="ed-banner" role="alert"><p>Rad trenutačno nije moguće otvoriti. Tekst spremljen na ovom uređaju ostaje netaknut.</p><div><button class="btn small secondary" type="button" data-act="retry">Pokušaj ponovno</button></div></div>';
+        save = '<span class="ed-save"><span class="dot ed-err"></span>Greška pri otvaranju</span>';
+      } else {
+        /* NF-3 (PR-1): banner „predano” nosi radnje; povlačenje samo dok rok traje (isti `student.submission-withdrawal.get`). */
+        if (ro) banner = '<div class="ed-banner" role="status"><p><b>Predano ' + esc(at) + '.</b> Rad je predan, pa se ovdje više ne može pisati.</p>' +
+          '<div class="ed-banner-acts"><a class="btn small secondary" href="#potvrda" data-go="potvrda">Otvori potvrdu o predaji</a>' +
+          (t.iso >= App.data.todayIso ? '<button class="btn small secondary" type="button" data-act="withdraw">Povuci predaju</button>' : '') + '</div></div>';
+        /* NF-3 (PR-16): dorada kao jedna cjelina: rok, komentar nastavnika i „Predaj doradu”; slanje dorade nije dostupno. */
+        if (v === 'dorada') banner = '<div class="ed-banner" role="status"><p><b>Rad je kod Vas: dorada.</b> Rok dorade: ' + esc(REVISION_DUE) + '.</p>' +
+          '<p class="note">Komentar nastavnika: „Molim Vas da proširite odjeljak 3. Metoda i navedete kriterije kodiranja objava.”</p>' +
+          '<div class="ed-banner-acts"><button class="btn small secondary" type="button" aria-disabled="true" aria-describedby="ed-send-why">Pošalji doradu</button><span class="meta" id="ed-send-why">Slanje dorade trenutačno nije dostupno.</span></div></div>';
+        if (v === 'bez-mreze') banner = '<div class="ed-banner" role="status"><p><b>Bez mreže.</b> Tekst se i dalje sprema na ovom uređaju i čeka slanje na poslužitelj kad se veza vrati.</p></div>';
+        body = banner + '<article class="sheet ed-sheet" data-sheet-theme="' + theme + '" aria-label="Tekst rada"' +
+          (ro ? ' contenteditable="false" aria-readonly="true"' : ' contenteditable="true" spellcheck="true" role="textbox" aria-multiline="true"') + '>' +
+          (v === 'prazno' ? EMPTY : BODY) + '</article>';
+        if (ro) save = '<span class="ed-save" data-tone="ok"><span class="dot"></span>Predano ' + esc(at) + '</span>';
+        else if (v === 'bez-mreze') { save = '<span class="ed-save"><span class="dot local"></span>Spremljeno na uređaju · čeka slanje</span>'; net = '<span class="ed-net">Bez mreže</span>'; }
+        else if (v === 'prazno') save = '<span class="ed-save"><span class="dot local"></span>Novi rad, još ništa nije upisano</span>';
+        else save = '<span class="ed-save" data-tone="ok"><span class="dot"></span>Spremljeno na poslužitelju u 21:02</span>';
+      }
+      var wc = (v === 'ucitavanje' || v === 'greska') ? '' : '<span class="ed-words" data-words>…</span>';
+      return '<div class="ed-app" data-variant="' + v + '">' + top +
+        '<div class="ed-canvas">' + body + '</div>' +
+        '<footer class="ed-status" aria-label="Stanje rada"><span data-save role="status" aria-live="polite">' + save + '</span>' + wc + net + '</footer></div>';
+    },
+    actions: {
+      review: function () { App.go('izjava'); },
+      withdraw: function (el, ctx) { if (!App.state.submitted[ctx.task.id]) App.state.submitted[ctx.task.id] = '5. 11. 2026., 21:14'; App.state.sbWd = true; App.go('potvrda'); },   // NF-3 PR-1: otvara dijalog „Povući predaju?” na koraku 5
+      retry: function () { App.state.variant.rad = 'puno'; App.rerender(); },
+      sheet: function () { App.state.sheetTheme = App.state.sheetTheme === 'light' ? 'dark' : 'light'; App.rerender(); }
+    },
+    after: function (stage, ctx) {
+      var sheet = stage.querySelector('.ed-sheet'), wEl = stage.querySelector('[data-words]'), sEl = stage.querySelector('[data-save]');
+      if (!sheet) return;
+      var offline = ctx.variant === 'bez-mreze';
+      function count() { if (wEl) wEl.textContent = wordLabel(words(sheet)) + ' · opseg 1.200 do 1.600 · vidite samo Vi'; }
+      count();
+      if (sheet.getAttribute('contenteditable') !== 'true') return;
+      function set(dot, text, tone) { sEl.innerHTML = '<span class="ed-save"' + (tone ? ' data-tone="' + tone + '"' : '') + '><span class="dot ' + dot + '"></span>' + text + '</span>'; }
+      sheet.addEventListener('input', function () {
+        var ph = sheet.querySelector('.ed-ph'); if (ph && ph.textContent.trim()) ph.classList.remove('ed-ph');
+        count(); clear();
+        set('ed-progress', 'Spremanje…');
+        timers.push(setTimeout(function () {
+          set('local', offline ? 'Spremljeno na uređaju · čeka slanje' : 'Spremljeno na uređaju');
+          if (!offline) timers.push(setTimeout(function () { set('', 'Spremljeno na poslužitelju u ' + now(), 'ok'); }, 1500));
+        }, 400));
+      });
+    }
+  });
+})();
+</script>
+
+<!-- predaja -->
+<style>
+/* Predaja: korak 2 Izjava (izjava), 3 Prije predaje (pregled), 4 Predaja (predaja), 5 Potvrda (m7-reference). Prefiks sb-. */
+.sb-wrap { min-height:100%; display:grid; grid-template-rows:auto 1fr; }
+.sb-bar { position:sticky; top:0; z-index:5; display:flex; align-items:center; gap:4px 12px; flex-wrap:wrap; padding:6px var(--gutter-r) 6px var(--gutter-l); background:var(--chrome); border-bottom:1px solid var(--rule-2); }
+.sb-bar .btn { min-height:44px; padding:0 10px; }
+.sb-crumb { color:var(--ink-3); font-size:12.5px; min-width:0; overflow-wrap:anywhere; }
+.sb-crumb b { color:var(--ink-2); font-weight:600; }
+.sb-page { width:100%; max-width:720px; margin:0 auto; padding:28px 24px 56px; display:grid; gap:24px; align-content:start; }
+.sb-page.sb-two { max-width:1120px; }
+@media (min-width:1050px) { .sb-two { grid-template-columns:minmax(0,440px) minmax(0,1fr); align-items:start; } .sb-two > .sb-stick { position:sticky; top:72px; } }
+.sb-top { display:flex; justify-content:space-between; align-items:center; gap:8px 12px; flex-wrap:wrap; padding:12px 16px; border-bottom:1px solid var(--rule-2); }
+.sb-top h1, .sb-top h2 { font-size:19px; min-width:0; }
+.sb-body { padding:14px 16px 16px; display:grid; gap:12px; min-width:0; }
+.sb-body.sb-sum { gap:12px; }
+.sb-panel a:not(.btn) { display:inline-flex; align-items:center; min-height:44px; min-width:44px; justify-self:start; }
+.sb-panel ul a:not(.btn) { min-height:32px; }
+.sb-steps { display:flex; flex-wrap:wrap; gap:4px 12px; margin:0; padding:0; list-style:none; font-size:12.5px; color:var(--ink-3); }
+.sb-steps li[aria-current="step"] { color:var(--ink); font-weight:600; border-bottom:2px solid var(--accent); }
+.sb-state { display:grid; gap:2px; border-top:1px solid var(--rule-2); padding-top:8px; min-width:0; }
+.sb-state > .sb-h { font-weight:600; }
+.sb-state h3 { font:600 13.5px/1.4 var(--ff-ui); letter-spacing:0; }
+.sb-state ul.sb-places { margin:0; padding-left:18px; }
+.sb-kv { display:flex; justify-content:space-between; gap:12px; }
+.sb-kv b { font:500 13.5px/1.4 var(--ff-mono); text-align:right; }
+.sb-ev { display:flex; justify-content:space-between; align-items:baseline; gap:4px 8px; flex-wrap:wrap; }
+.sb-acts { display:flex; flex-wrap:wrap; gap:8px; }
+.sb-mono { font:12.5px/1.5 var(--ff-mono); overflow-wrap:anywhere; }
+.sb-decl { border:1px solid var(--rule-2); border-radius:6px; padding:10px 12px; display:grid; gap:6px; background:var(--card); min-width:0; }
+.sb-decl.own { border-style:dashed; border-color:var(--rule); background:transparent; }
+.sb-decl h3, .sb-decl .sb-dh { font:600 13.5px/1.4 var(--ff-ui); letter-spacing:0; display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+.sb-body > h2, .sb-body > h3.sb-sub { font:500 16px/1.3 var(--ff-display); }
+.sb-entry { border-left:2px solid var(--rule); padding:2px 0 2px 10px; display:grid; gap:2px; }
+.sb-entry .sb-who { font-size:12.5px; color:var(--ink-3); }
+.sb-quote { margin:0; padding-left:10px; border-left:2px solid var(--rule); color:var(--ink-2); font-family:var(--ff-display); }
+.sb-check { display:flex; gap:10px; align-items:center; min-height:44px; cursor:pointer; }
+.sb-body textarea.input { min-height:88px; resize:vertical; width:100%; }
+.sb-body select.input { width:100%; min-width:0; text-overflow:ellipsis; }
+.sb-body details summary { cursor:pointer; padding:10px 0; }
+.sb-qr { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+.sb-qr svg { width:96px; height:96px; flex:none; background:var(--sheet); border:1px solid var(--rule-2); border-radius:4px; padding:6px; color:var(--ink); }
+.sb-qr .meta { max-width:36ch; }
+.sb-dlg-host { position:fixed; inset:0; z-index:41; display:grid; place-items:center; padding:16px var(--gutter-r) 16px var(--gutter-l); pointer-events:none; }
+.sb-dlg-host .dialog { pointer-events:auto; width:100%; max-width:480px; max-height:calc(100% - 32px); overflow:auto; }
+.sb-dlg-host .dialog h2 { font-size:19px; }
+.sb-dlg-host .dialog .sb-acts { padding-top:4px; }
+.sb-vh { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }  /* NF-3 PR-18: cijeli otisak za čitač zaslona */
+.sb-spin { display:inline-block; width:12px; height:12px; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; animation:sb-spin .8s linear infinite; }
+@keyframes sb-spin { to { transform:rotate(360deg); } }
+@media (max-width:640px) {
+  .sb-page { padding:16px var(--gutter-r) 40px var(--gutter-l); gap:16px; }
+  .sb-panel ul a:not(.btn) { min-height:44px; }
+  .sb-acts .btn { flex:1 1 auto; }
+  .sb-kv { flex-direction:column; gap:0; }
+  .sb-kv b { text-align:left; }
+}
+</style>
+<script>
+(function () {
+  /* ---------- pomoćno ---------- */
+  function S() {
+    return App.state.sb || (App.state.sb = { declared: {}, check: {}, notes: {}, noteOpen: false, dialog: null, sending: false, showSum: false, form: {},
+      data: {}, declNotes: {}, ver: {}, lateOk: false, withdrawn: {}, hist: {}, opener: '', att: { 1: true, 2: false } });
+  }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function parse(s) {
+    var m = /(\d+)\.\s*(\d+)\.\s*(\d{4})\.,?\s*(?:u\s*)?(\d+):(\d+)/.exec(s || ''); if (!m) return null;
+    return { d: +m[1], m: +m[2], y: +m[3], h: +m[4], mi: +m[5] };
+  }
+  function two(n) { return (n < 10 ? '0' : '') + n; }
+  function fmt(p) { return p.d + '. ' + p.m + '. ' + p.y + '. u ' + two(p.h) + ':' + two(p.mi); }
+  function day(p) { return p.d + '. ' + p.m + '. ' + p.y + '.'; }
+  function off(p) { return p.m >= 4 && p.m <= 10 ? 2 : 1; }
+  function zoned(p) { return fmt(p) + ' (UTC+' + off(p) + ')'; }
+  function key(p) { return ((p.y * 100 + p.m) * 100 + p.d) * 10000 + p.h * 100 + p.mi; }
+  function addMin(p, n) { var t = new Date(Date.UTC(p.y, p.m - 1, p.d, p.h, p.mi + n)); return { d: t.getUTCDate(), m: t.getUTCMonth() + 1, y: t.getUTCFullYear(), h: t.getUTCHours(), mi: t.getUTCMinutes() }; }
+  function iso(p, sec, micro) {
+    var t = new Date(Date.UTC(p.y, p.m - 1, p.d, p.h - off(p), p.mi, sec));
+    return t.toISOString().slice(0, 19) + '.' + micro + 'Z';
+  }
+  function hex(seed) { // izmišljeni otisak, deterministički po zadatku
+    var h = 2166136261, out = '';
+    for (var i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 16777619) >>> 0;
+    for (var j = 0; j < 64; j++) { h = Math.imul(h ^ (h >>> 13), 1103515245) + 12345 >>> 0; out += '0123456789abcdef'[(h >>> 7) & 15]; }
+    return out;
+  }
+  var SERVER_NOW = function () { return App.data.today + ', 21:14'; };
+  var FALLBACK_SUB = '5. 11. 2026., 21:14';
+  var EXC = { d: 12, m: 11, y: 2026, h: 23, mi: 59 };   // NF-3 (odgovor 3): rok iznimke za pojedinog studenta (izmišljeno)
+  var REVISION_DUE = '20. 11. 2026., 23:59';
+  function dueP(task) { return parse(task.due); }
+  function isLate(task, subP) { var d = dueP(task); return !!(d && subP && key(subP) > key(d)); }
+  function screenName() { return location.hash.replace('#', ''); }
+
+  /* NF-3 (PR-21, promijenjeno 23. 11. 2026., Danielova odluka: Asistent (OC-1) u pilotu radi): student vidi svoje razgovore s Asistentom
+     osim u stanju „bez razgovora”. Pružatelj ni model se nikad ne imenuju (Q-10 nije donesena), samo „Asistent”. Razgovori su izmišljeni. */
+  function chatsOn() { return App.state.variant.izjava !== 'bezrazgovora'; }
+  var AS_LIMIT = 10;
+  var CONVS = [
+    { n: 1, date: '28. 10. 2026.', purpose: 'sažimanje literature', q: 1, transfer: true },
+    { n: 2, date: '31. 10. 2026.', purpose: 'pregled argumenata', q: 1, transfer: false }
+  ];
+  /* Stanja Asistenta: radi, zabranjeno zadatkom (aiPolicy), samo sažimanje (aiSummaryOnly), ograničenje uporabe, greška. Bira se varijantom ekrana Izjava. */
+  function asMode() {
+    return { asistent_zabranjeno: 'prohibited', asistent_sazimanje: 'summary', asistent_ogranicenje: 'limit', asistent_greska: 'error' }[App.state.variant.izjava] || 'ok';
+  }
+  function asTag() {
+    return { ok: 'radi', prohibited: 'nedostupan za ovaj zadatak', summary: 'samo sažimanje', limit: 'ograničenje uporabe', error: 'greška' }[asMode()];
+  }
+  function asNote() {
+    var m = asMode();
+    if (m === 'prohibited') return '<p class="note" role="status"><b>Asistent nije dostupan.</b> Obavijest ovog zadatka ne dopušta alate. Ranije razgovore i dalje možete pročitati.</p>';
+    if (m === 'summary') return '<p class="note" role="status"><b>Za ovaj zadatak Asistent samo sažima.</b> Drugi upiti nisu dopušteni. Postavka „samo sažimanje” u izvatku obavijesti nedostaje (aiSummaryOnly), pa je ovdje samo prikazana.</p>';
+    if (m === 'limit') return '<p class="note" role="status"><b>Dosegnuto je ograničenje uporabe (' + AS_LIMIT + ' upita).</b> Ponovno ćete moći pitati kad se ograničenje obnovi. Razgovori ostaju vidljivi i mogu se priložiti izjavi.</p>';
+    if (m === 'error') return '<p class="note" role="alert"><b>Asistent trenutačno ne odgovara.</b> Upit nije poslan i nije zabilježen. Tekst rada je netaknut. Razgovori su i dalje vidljivi.</p>';
+    return '<p class="meta">Asistent radi u pilotu. Odgovore daje Asistent, a ne Vi. Ductura bilježi razgovor, a Vi ga možete priložiti izjavi.</p>';
+  }
+  function attN() { var c = 0; for (var i = 0; i < CONVS.length; i++) if (S().att[CONVS[i].n]) c++; return c; }
+
+  /* NF-3 (PR-2): jedno stanje izjave za sve korake (none, draft, confirmed, stale, bound), kao `student.declaration.get`. */
+  function declState(t, v, scr) {
+    if (App.state.submitted[t.id]) return 'bound';
+    if (v === 'neaktualna') return 'stale';
+    if (S().declared[t.id]) return 'confirmed';
+    if ((scr === 'izjava' && v === 'prazno') || v === 'izjavaprazna') return 'none';
+    return 'draft';
+  }
+  function declWords(st, t) {
+    if (st === 'confirmed') return 'Potvrđena ' + S().declared[t.id] + '.';
+    if (st === 'stale') return 'Tekst rada se promijenio nakon potvrde. Izjavu treba potvrditi ponovno.';
+    if (st === 'draft') return 'Izjava je ispunjena, ali još nije potvrđena.';
+    if (st === 'bound') return 'Predana s radom.';
+    return 'Izjava još nije ispunjena.';
+  }
+  var DEF = { tools: 'nijedan', purpose: 'sažimanje literature', phase: 'priprema', helpKind: 'lektura', helpText: 'lektura kolege' };
+  var HELP = { nema: 'nema', lektura: 'lektura', savjet: 'savjetovanje', drugo: 'drugo' };   // izmišljen zatvoren skup; stvarni daje declaration-v1 (OD-12)
+  function dd(id) { var d = S().data[id] || {}; return { tools: d.tools || DEF.tools, purpose: d.purpose || DEF.purpose, phase: d.phase || DEF.phase, helpKind: d.helpKind || DEF.helpKind, helpText: d.helpText === undefined ? DEF.helpText : d.helpText }; }
+  function declReq(v) { return v !== 'bezizjave'; }   // NF-3 (PR-7): zadatak ne traži uvijek izjavu (`declarationRequired`)
+
+  function bar(task, label) {
+    return '<header class="sb-bar"><a class="btn ghost" href="#rad" data-go="rad">Natrag na rad</a>' +
+      '<p class="sb-crumb"><b>' + esc(task.course) + '</b> · ' + esc(task.title) + (label ? ' · ' + label : '') + '</p></header>';
+  }
+  function steps(cur) {
+    var n = ['1 Tekst', '2 Izjava', '3 Prije predaje', '4 Predaja', '5 Potvrda'];
+    return '<ol class="sb-steps" aria-label="Koraci predaje">' + n.map(function (s, i) {
+      return '<li' + (i + 1 === cur ? ' aria-current="step"' : '') + '>' + s + '</li>';
+    }).join('') + '</ol>';
+  }
+  function panel(id, title, tag, body, extra, h) {
+    h = h || 'h1';
+    return '<section class="panel sb-panel' + (extra || '') + '" aria-labelledby="' + id + '"' + (/sb-busy/.test(extra || '') ? ' aria-busy="true"' : '') + '>' +
+      '<div class="sb-top"><' + h + ' id="' + id + '"' + (h === 'h2' ? ' tabindex="-1"' : '') + '>' + title + '</' + h + '>' + (tag ? '<span class="tag">' + tag + '</span>' : '') + '</div>' +
+      '<div class="sb-body">' + body + '</div></section>';
+  }
+  function loadingBody(msg) { return '<p class="note" role="status">' + msg + '</p><div class="skel w80"></div><div class="skel w60"></div><div class="skel w40"></div>'; }
+  function page(task, label, inner, two) {
+    return '<div class="sb-wrap">' + bar(task, label) + '<div class="sb-page' + (two ? ' sb-two' : '') + '" id="sadrzaj" tabindex="-1">' + inner + '</div></div>';
+  }
+
+  /* ---------- sažetak procesa (S-33), isti za studenta i nastavnika ---------- */
+  function summary(task, o) {
+    var notes = S().notes[task.id] || [];
+    var dt = o.submitted ? parse(o.submitted) : null;
+    var obs = '<span class="tag">opaženo</span>', decl = '<span class="tag open">izjavljeno</span>';
+    var h = '';
+    if (!o.submitted) h += '<p class="note">Rad još nije predan. Sažetak se dopunjuje dok pišete; nastavnik ga može otvoriti u svakom trenutku.</p>';
+    h += '<section class="sb-state"><div class="sb-ev"><h3>Razdoblje rada</h3>' + obs + '</div>' +
+      (dt ? '<div class="sb-kv"><span>Prvi zabilježeni događaj</span><b>20. 10. 2026. u 18:05</b></div><div class="sb-kv"><span>Posljednji zabilježeni događaj</span><b>' + fmt(dt) + '</b></div>'
+          : '<div class="sb-kv"><span>Do sada</span><b>20. 10. do 5. 11. 2026.</b></div>') + '</section>';
+    h += '<section class="sb-state"><div class="sb-ev"><h3>Sesije</h3>' + obs + '</div>' +
+      '<div class="sb-kv"><span>Sesije iz primljenih odsječaka</span><b>6 sesija</b></div>' +
+      '<p class="meta">Sesija je niz promjena bez prekida duljeg od 30 minuta (prag P-01, postavka fakulteta).' + (o.gaps ? ' Raspon praznine nije uračunat.' : '') + '</p>' +
+      '<details><summary>Popis sesija</summary><ul class="facts"><li>20. 10. 2026., 18:05 do 19:40</li><li>22. 10. 2026., 10:00 do 11:10</li><li>26. 10. 2026., 20:15 do 21:45</li><li>28. 10. 2026., 9:30 do 10:50</li><li>31. 10. 2026., 19:10 do 20:05</li><li>5. 11. 2026., 19:00 do 21:05</li></ul></details></section>';
+    h += '<section class="sb-state"><div class="sb-ev"><h3>Aktivno vrijeme uređivanja</h3>' + obs + '</div>' +
+      '<div class="sb-kv"><span>Zbroj trajanja 6 sesija</span><b>8 h 05 min</b></div>' +
+      '<p class="note">Vrijeme uređivanja nije mjera truda ni vremena razmišljanja.</p></section>';
+    h += '<section class="sb-state"><div class="sb-ev"><h3>Verzije</h3>' + obs + '</div><ul class="facts"><li>28. 10. 2026. u 10:50 · poslano na pregled</li>' +
+      (dt ? '<li>' + fmt(dt) + ' · predano</li>' : '') + '</ul></section>';
+    h += '<section class="sb-state"><h3>Lijepljenja</h3><ul class="list"><li class="item"><div class="sb-ev"><span>22. 10. 2026., odsječak oko 10:35 · 640 znakova</span>' + obs + '</div>' +
+      '<span class="note">Izvor nije opažen.</span><a href="#rad" data-go="rad">Prikaži mjesto u radu</a></li></ul>' +
+      '<p class="meta">Popisano je svako lijepljenje dulje od 200 znakova (prag P-02, postavka fakulteta). Vrijeme je zaokruženo na odsječak zapisa. Bez zbroja i bez udjela u radu.</p></section>';
+    h += '<section class="sb-state"><h3>Asistent <span class="tag">' + asTag() + '</span></h3>' + asNote();
+    if (chatsOn()) {
+      h += '<ul class="list"><li class="item"><div class="sb-ev"><span>28. 10. 2026. u 10:05 · Asistent · svrha: sažimanje literature · prijenos u tekst, 96 znakova</span>' + obs + '</div>' +
+        '<blockquote class="sb-quote">Prvi pristup naglašava pravila, drugi interese, a treći povijesni slijed odluka.</blockquote><a href="#rad" data-go="rad">Prikaži mjesto u radu</a></li></ul>' +
+        '<p class="meta">Razgovora s Asistentom: ' + CONVS.length + '. Priloženo izjavi: ' + attN() + '. Popisano je svako prenošenje teksta iz Asistenta u rad. Nastavnik vidi samo priložene razgovore.</p>';
+    } else {
+      h += '<p>Nema zabilježenih razgovora ni prijenosa teksta.</p>';
+    }
+    h += '</section>';
+    h += '<section class="sb-state"><div class="sb-ev"><h3>Praznine u zapisu</h3>' + obs + '</div>' +
+      (o.gaps ? '<ul class="facts"><li>Od verzije 26. 10. 2026. u 21:45 do verzije 28. 10. 2026. u 10:50. Poslužitelj je primio obje verzije, ali ne i odsječke između njih, pa promjene u tom rasponu nisu zabilježene pojedinačno.</li></ul>' +
+        (o.submitted ? '' : '<p class="meta">Uz prazninu možete dodati napomenu. Nastavnik je vidi uz sažetak.</p>')
+        : '<p>Zapis nema praznina.</p>') + '</section>';
+    var dtime = (S().declared[task.id] ? 'Potvrđena ' + S().declared[task.id] : null) || (o.submitted ? 'Potvrđena ' + fmt(addMin(dt, -4)) : null);
+    var dv = dd(task.id);
+    h += '<section class="sb-state"><h3>Izjava o korištenju generativne umjetne inteligencije</h3>' +
+      (dtime ? '<p class="meta">' + dtime + ' · po čl. 9 i 15 pravilnika fakulteta</p>' +
+        (chatsOn()
+          ? '<div class="sb-decl"><div class="sb-dh"><span>Zabilježeno u Ducturi</span>' + obs + '</div><div class="sb-entry"><span>Prijenos iz Asistenta, 28. 10. 2026. u 10:05</span><span class="sb-who">Asistent · svrha: sažimanje literature</span></div><div class="sb-kv"><span>Razgovori / prilozi</span><b>' + CONVS.length + ' / ' + attN() + '</b></div></div>'
+          : '<div class="sb-decl"><div class="sb-dh"><span>Zabilježeno u Ducturi</span>' + obs + '</div><p class="note">U ovom radu nije zabilježen razgovor s Asistentom.</p></div>') +
+        '<div class="sb-decl own"><div class="sb-dh"><span>Izjava studenta</span>' + decl + '</div><div class="sb-kv"><span>Vanjski alati</span><b>' + esc(dv.tools) + '</b></div><div class="sb-kv"><span>Svrha</span><b>' + esc(dv.purpose) + '</b></div><div class="sb-kv"><span>Faza rada</span><b>' + esc(dv.phase) + '</b></div><div class="sb-kv"><span>Ljudska pomoć</span><b>' + esc(dv.helpText || HELP[dv.helpKind]) + '</b></div></div>'
+        : '<p>Izjava još nije potvrđena. Potvrđujete je u koracima predaje.</p>') + '</section>';
+    h += '<section class="sb-state" id="sb-notes"><h3>Napomene studenta</h3>' +
+      (notes.length ? notes.map(function (n) { return '<div class="sb-ev"><span>' + esc(n.text) + ' <span class="meta">· ' + n.at + '</span></span>' + decl + '</div>'; }).join('') : '<p class="meta">Nema napomena.</p>') +
+      (o.submitted ? '' : noteForm()) + '</section>';
+    h += '<section class="sb-state"><div class="sb-ev"><h3>Stanje zapisa</h3>' + obs + '</div>' +
+      (o.gaps ? '<p>Zapis ima praznine (vidi popis).</p>' : '<p>Zapis je cjelovit.</p>') +
+      (o.submitted ? '<p class="meta">Zapis je neizmijenjen od primitka na poslužitelj.</p>' : '') + '</section>';
+    h += '<section class="sb-state"><h3>Karta podrijetla</h3><p class="meta">Isti događaji mogu se prikazati kao oznake u tekstu rada, na mjestu gdje su nastali.</p><a href="#rad" data-go="rad">Prikaži oznake u tekstu</a></section>';
+    return h;
+  }
+  function noteForm() {
+    if (!S().noteOpen) return '';
+    /* NF-3 (PR-6): jasno tko vidi napomenu; neuspjeh se ne tvrdi kao uspjeh. */
+    return '<form class="sb-decl own" data-submit="addNote"><div class="field"><label for="sb-note">Napomena uz rad (nije obavezna)</label>' +
+      '<textarea class="input" id="sb-note" name="note" maxlength="600"></textarea></div>' +
+      (S().noteErr ? '<p class="note" role="alert">Nije potvrđeno je li napomena dodana. Osvježite stranicu prije novog pokušaja.</p>' : '') +
+      '<p class="meta">Prije konačne predaje uz rad možete dodati napomenu. Napomene se samo dodaju. Vidi je nastavnik uz sažetak.</p>' +
+      '<div class="sb-acts"><button class="btn" type="submit">Dodaj napomenu</button><button class="btn secondary" type="button" data-act="noteCancel">Odustani</button></div></form>';
+  }
+  function summaryPanel(task, o, h) {
+    return panel('sb-sum-h', 'Sažetak procesa', esc(task.kind), '', '', h).replace('<div class="sb-body"></div>', '<div class="sb-body sb-sum">' + summary(task, o) + '</div>');
+  }
+
+  /* ---------- NF-3: rok, kasna predaja, iznimka (odgovor 3) ---------- */
+  function timing(t, v) {
+    var d = dueP(t);
+    if (v === 'zabranjeno') return { kind: 'zabranjeno', d: d };
+    if (v === 'iznimka') return { kind: 'iznimka', d: d, ex: EXC };
+    if (v === 'nakonroka' || (v === 'puno' && isLate(t, parse(SERVER_NOW())))) return { kind: 'nakonroka', d: d };
+    if (v === 'produljen') return { kind: 'produljen', d: d };
+    return { kind: 'redovno', d: d };
+  }
+  function lateNote(tm) {
+    if (tm.kind === 'nakonroka') return '<p class="note" id="sb-late">Rok je prošao ' + fmt(tm.d) + '. Predaja je moguća i bit će označena kao predaja nakon roka.</p>';
+    if (tm.kind === 'iznimka') return '<p class="note" id="sb-late">Rok je prošao ' + fmt(tm.d) + '. Zadatak ne dopušta predaju nakon roka, ali je nastavnik za Vas iznimno odobrio kasnu predaju do ' + fmt(tm.ex) + '. Predaja će biti označena kao predaja nakon roka.</p>';
+    if (tm.kind === 'zabranjeno') return '<p class="note" role="alert" id="sb-late">Predaja za ovaj zadatak više nije otvorena. Rok je bio ' + fmt(tm.d) + '. Obratite se nastavniku kolegija.</p>' +
+      '<p class="meta">Zadatak ne dopušta predaju nakon roka. Nastavnik može iznimno odobriti kasnu predaju pojedinom studentu; tada ovdje stoji rok iznimke.</p>';
+    return '';
+  }
+
+  /* ---------- NF-3 (PR-10): novija verzija na uređaju ---------- */
+  function newerLocal(t) {
+    var c = S().ver[t.id];
+    return '<div class="sb-state" id="sb-newer"><span class="sb-h">Na uređaju je novija verzija</span>' +
+      '<p class="note">Poslužitelj je potvrdio verziju V3, a na uređaju je novija verzija V4 koja još nije stigla na poslužitelj. Predaje se uvijek samo ono što je poslužitelj potvrdio.</p>' +
+      '<label class="sb-check"><input type="radio" name="sb-ver" value="send"' + (c === 'send' ? ' checked' : '') + '> Pošalji najprije zadnju verziju pa predaj</label>' +
+      '<label class="sb-check"><input type="radio" name="sb-ver" value="v3"' + (c === 'v3' ? ' checked' : '') + '> Predaj potvrđenu verziju V3</label></div>';
+  }
+
+  /* zajedničke radnje dijaloga (PD-2, PD-3, PD-10, PD-11) */
+  function closeDlg() {
+    var dl = S().dialog; if (!dl || S().sending || S().wdSending) return;
+    S().dialog = null; S().lateOk = false; App.rerender();
+    var f = dl.kind === 'chat' ? document.querySelector('[data-act="chat"][data-n="' + dl.n + '"]') : (S().opener ? document.querySelector(S().opener) : null);
+    if (f) f.focus();
+  }
+  function openDlg(kind, opener, extra) {
+    var d = { kind: kind, screen: screenName() }; for (var k in (extra || {})) d[k] = extra[k];
+    S().dialog = d; S().opener = opener || ''; S().lateOk = false; App.rerender();
+  }
+  var SHARED = {
+    close: closeDlg, noop: function () {},
+    declOpen: function () { openDlg('decl', '[data-act="declOpen"]'); },
+    saveDecl: function (form, ctx) {
+      var id = ctx.task.id, f = form.elements, conf = !!f.confirm.checked, scr = screenName();
+      S().data[id] = { tools: f.tools.value.trim() || DEF.tools, purpose: f.purpose.value.trim() || DEF.purpose, phase: f.phase.value, helpKind: f.helpKind.value, helpText: f.helpText.value.trim() };
+      if (conf) { S().declared[id] = App.data.today + ' u 21:10'; if (App.state.variant[scr] === 'neaktualna' || App.state.variant[scr] === 'izjavaprazna') App.state.variant[scr] = 'puno'; if (scr === 'izjava' && App.state.variant.izjava === 'prazno') App.state.variant.izjava = 'puno'; }
+      else { delete S().declared[id]; if (scr === 'izjava' && App.state.variant.izjava === 'prazno') App.state.variant.izjava = 'puno'; }
+      var op = S().opener; S().dialog = null; App.rerender();
+      App.toast(conf ? 'Izjava je potvrđena.' : 'Izjava je spremljena, ali još nije potvrđena.');
+      var fo = op ? document.querySelector(op) : null; if (fo) fo.focus();
+    },
+    todo: function () { App.toast('Dodavanje objašnjenja uz zabilježeni razgovor: nedostaje u ugovoru izjave (OD-12).'); },
+    attach: function (el) {
+      var n = +el.getAttribute('data-n'), on = !S().att[n]; S().att[n] = on; App.rerender();
+      var f = document.querySelector('[data-act="attach"][data-n="' + n + '"]'); if (f) f.focus();
+      App.toast(on ? 'Razgovor ' + n + ' priložen je izjavi.' : 'Razgovor ' + n + ' skinut je s izjave.');
+    }
+  };
+  function merge(own, scr) { var o = {}, k; for (k in SHARED) o[k] = SHARED[k]; for (k in own) o[k] = own[k]; return o; }
+
+  /* ---------- S-30 Pregled prije predaje ---------- */
+  App.register('pregled', {
+    title: 'S-30 Pregled prije predaje',
+    shell: 'none',
+    variants: [
+      { id: 'puno', label: 'puno (stanje toka)' }, { id: 'zatvoreno', label: 'sve zatvoreno' },
+      { id: 'bezmreze', label: 'bez mreže' }, { id: 'predano', label: 'već predano' },
+      { id: 'prazno', label: 'prazno (rad nije započet)' }, { id: 'ucitavanje', label: 'učitavanje' }, { id: 'greska', label: 'greška' },
+      { id: 'neaktualna', label: 'NF-3 izjava zastarjela (tekst promijenjen)' }, { id: 'izjavaprazna', label: 'NF-3 izjava nije ispunjena' },
+      { id: 'nakonroka', label: 'NF-3 nakon roka' }, { id: 'zabranjeno', label: 'NF-3 zabranjena predaja nakon roka' },
+      { id: 'iznimka', label: 'NF-3 iznimno odobrena kasna predaja' }, { id: 'novijalokalno', label: 'NF-3 novija verzija na uređaju' },
+      { id: 'napomenagreska', label: 'NF-3 napomena: neuspjelo dodavanje' }
+    ],
+    render: function (ctx) {
+      var t = ctx.task, v = ctx.variant, st = ctx.state, kind = esc(t.kind);
+      if (v === 'ucitavanje') return page(t, 'Predaja', panel('sb-h', 'Predaja', '', loadingBody('Učitavam stanje rada s poslužitelja.'), ' sb-busy'));
+      if (v === 'greska') return page(t, 'Predaja', panel('sb-h', 'Predaja', '',
+        '<p class="note" role="alert">Stanje rada trenutačno nije moguće učitati, pa se ne vidi je li rad predan. Tekst rada nije zahvaćen. Prije nove predaje pokušajte ponovno: ako je predaja zabilježena, ovdje će stajati potvrda.</p>' +
+        '<div class="sb-acts"><button class="btn secondary" type="button" data-act="retry">Pokušaj ponovno</button></div>'));
+      if (v === 'prazno' || (v === 'puno' && !st.started[t.id] && !st.submitted[t.id])) return page(t, 'Predaja', panel('sb-h', 'Predaja', '',
+        '<p class="note">Rad još nije započet. Započnite ga u radnom prostoru.</p><a href="#rad" data-go="rad">Otvori radni prostor</a>'));
+      if (v === 'predano' || (v === 'puno' && st.submitted[t.id])) {
+        var sp = parse(st.submitted[t.id] || FALLBACK_SUB);
+        return page(t, 'Predaja', panel('sb-h', 'Predaja', kind,
+          '<p class="note">Predaja ovog rada već je zatražena ' + fmt(sp) + '.</p><a href="#potvrda" data-go="potvrda">Otvori potvrdu o predaji</a>'));
+      }
+      var closed = v === 'zatvoreno', offline = v === 'bezmreze';
+      var ds = declState(t, v, 'pregled'), tm = timing(t, v), blocked = tm.kind === 'zabranjeno';
+      var ok = ds === 'confirmed';
+      var b = steps(3) + '<p class="note">Popis pokazuje je li sve priloženo. Ne ocjenjuje rad.</p>';
+      if (offline) b += '<p class="note" role="status" id="sb-off">Nema veze s poslužiteljem. Predaja traži vezu; tekst je spremljen na uređaju i šalje se čim se veza vrati.</p>';
+      b += lateNote(tm);   // NF-3 (PR-17): rok je jasan već na koraku 3, ne tek na koraku 4
+      /* NF-3 (PR-2): „Što još fali” iz istih provjera kao korak 4 (ista stanja izjave kao `student.declaration.get`). */
+      b += '<div class="sb-state"><span class="sb-h">Što još fali</span>' +
+        (ok ? '<span>Ništa ne blokira predaju.</span>' : '<ul class="sb-places"><li>Potvrda izjave (blokira predaju).</li></ul>') +
+        '<span class="meta">Mjesta za izvor, lijepljenja i pravila oblika ne zaustavljaju predaju.</span></div>';
+      b += '<div class="sb-state"><span class="sb-h">Izjava</span><span>' + esc(declWords(ds, t)) + '</span>' +
+        (ds === 'confirmed' ? '' : '<a href="#izjava" data-act="declOpen">' + (ds === 'stale' ? 'Potvrdi izjavu ponovno' : 'Otvori izjavu') + '</a>') + '</div>';
+      /* NF-3 (PR-21, 23. 11. 2026.: Asistent radi): broj razgovora i priloga; nastavnik vidi samo priložene. */
+      b += '<div class="sb-state"><span class="sb-h">Razgovori uz izjavu <span class="tag">Asistent: ' + asTag() + '</span></span>' + (chatsOn() ? '<span>Razgovora: ' + CONVS.length + ', priloženo: ' + attN() + '. Nastavnik vidi samo priložene razgovore.</span><a href="#izjava" data-act="declOpen">Uredi priloge</a>' : '<span>Nema razgovora za prilaganje.</span>') + '</div>';
+      b += '<div class="sb-state"><span class="sb-h">Mjesta za izvor koja ste ostavili u tekstu</span>' + (closed ? '<span>Nema otvorenih mjesta za izvor.</span>' :
+        '<ul class="sb-places"><li><a href="#rad" data-go="rad">2. Teorijski okvir, odlomak 4</a></li><li><a href="#rad" data-go="rad">3. Analiza, odlomak 2</a></li></ul>') + '</div>';
+      b += '<div class="sb-state"><span class="sb-h">Zalijepljeno (izvor nije opažen)</span>' + (closed ? '<span>Oznaka podrijetla dodana uz sva zalijepljena mjesta.</span>' :
+        '<ul class="sb-places"><li><a href="#rad" data-go="rad">1. Uvod, odlomak 3</a></li></ul><span class="meta">Možete dodati oznaku podrijetla. Nije obavezno.</span>') + '</div>';
+      b += '<div class="sb-state"><span class="sb-h">Pravila oblika</span><span>Provjera oblika nije dostupna u pilotu.</span></div>';   // NF-3 (PR-3, C-19): bez dvosmislenog „nije pokrenuta”
+      if (v === 'novijalokalno') b += newerLocal(t);
+      b += '<a href="#sb-notes" data-act="noteOpen">Dodaj napomenu (nije obavezna)</a>';
+      var needVer = v === 'novijalokalno' && !S().ver[t.id];
+      var why = blocked ? 'Predaja za ovaj zadatak više nije otvorena.' : !ok ? 'Dalje je moguće kad potvrdite izjavu.' : needVer ? 'Odaberite koju verziju predajete.' : '';
+      b += (why ? '<p class="meta" id="sb-why-d">' + why + '</p>' : '') +
+        '<div class="sb-acts"><button class="btn" type="button"' + (why ? ' aria-disabled="true" aria-describedby="sb-why-d"' : ' data-go="predaja"') + '>Dalje</button><button class="btn secondary" type="button" data-go="izjava">Natrag</button></div>';
+      var tag = offline ? 'Bez veze' : tm.kind === 'iznimka' ? 'Iznimka do ' + day(tm.ex) : kind;
+      var left = panel('sb-h', 'Prije predaje', tag, b, ' sb-stick');
+      return page(t, 'Prije predaje', left + summaryPanel(t, { gaps: true }, 'h2'), true) + dialog(t);
+    },
+    actions: merge({
+      retry: function () { App.state.variant.pregled = 'puno'; App.rerender(); },
+      noteOpen: function () { S().noteOpen = true; S().focusNote = true; App.rerender(); },
+      noteCancel: function () { S().noteOpen = false; S().noteErr = false; App.rerender(); },
+      addNote: function (form, ctx) {
+        var txt = form.note.value.trim(); if (!txt) { form.note.setAttribute('aria-invalid', 'true'); form.note.focus(); return; }
+        if (ctx.variant === 'napomenagreska') { S().noteErr = true; S().focusNote = true; App.rerender(); return; }   // NF-3 (PR-6): neuspjeh bez obećanja
+        var n = S().notes; (n[ctx.task.id] = n[ctx.task.id] || []).push({ text: txt, at: App.data.today + ' u 21:08' });
+        S().noteOpen = false; S().noteErr = false; App.rerender(); App.toast('Napomena je dodana.');
+      }
+    }, 'pregled'),
+    after: function (stage) {
+      if (S().focusNote) { S().focusNote = false; var n = stage.querySelector('#sb-note'); if (n) { n.scrollIntoView({ block: 'center' }); n.focus(); } }
+      bindVer(stage); trapDialog(stage);
+    }
+  });
+  function bindVer(stage) {
+    var r = stage.querySelectorAll('input[name="sb-ver"]');
+    for (var i = 0; i < r.length; i++) r[i].addEventListener('change', function (e) {
+      S().ver[App.state.current] = e.target.value; App.rerender();
+      var f = document.querySelector('input[name="sb-ver"][value="' + e.target.value + '"]'); if (f) f.focus();
+    });
+  }
+
+  /* ---------- S-31 Izjava i konačna predaja ---------- */
+  function declBlock(t, st, withLink) {
+    var dv = dd(t.id);
+    if (st === 'none') return '<div class="sb-decl own"><h3>Vaša izjava <span class="tag open">izjavljeno</span></h3><p class="note">Izjava još nije ispunjena.</p>' + (withLink ? '<a href="#izjava" data-act="declOpen">Ispuni izjavu</a>' : '') + '</div>';
+    return '<div class="sb-decl own"><h3>Vaša izjava <span class="tag open">izjavljeno</span></h3>' +
+      '<div class="sb-kv"><span>Vanjski alati</span><b>' + esc(dv.tools) + '</b></div><div class="sb-kv"><span>Svrha</span><b>' + esc(dv.purpose) + '</b></div>' +
+      '<div class="sb-kv"><span>Faza rada</span><b>' + esc(dv.phase) + '</b></div><div class="sb-kv"><span>Ljudska pomoć</span><b>' + esc((HELP[dv.helpKind] || '') + (dv.helpText ? ': ' + dv.helpText : '')) + '</b></div>' +
+      (withLink ? '<a href="#izjava" data-act="declOpen">Uredi izjavu</a>' : '') + '</div>';
+  }
+  function declPanel(t, v) {
+    var id = t.id, st = declState(t, v, 'izjava'), checked = st === 'confirmed';
+    if (v === 'nesklad') {
+      return panel('sb-h', 'Izjava o korištenju generativne umjetne inteligencije', '',
+        '<div class="field"><label for="sb-form">Obrazac izjave</label><select class="input" id="sb-form"><option>Generativnu umjetnu inteligenciju nisam koristio ni koristila</option><option>Generativnu umjetnu inteligenciju koristio sam ili koristila uz izjavu</option></select></div>' +
+        '<p class="note" role="status">Zapis bilježi prijenos iz Asistenta na 2. Teorijski okvir, odlomak 1. Provjerite odabrani obrazac.</p>' + checkbox(checked, st));
+    }
+    var rec;
+    if (chatsOn()) {
+      rec = '<div class="sb-decl"><h3>Zabilježeno u Ducturi <span class="tag">zabilježeno</span></h3>' +
+        '<div class="sb-entry"><span>Prijenos iz Asistenta, 28. 10. 2026. u 10:05</span><span class="sb-who">Asistent · 2. Teorijski okvir, odlomak 1</span></div>' +
+        '<div class="sb-entry"><span>Razgovor s Asistentom bez prijenosa, 31. 10. 2026.</span><span class="sb-who">Asistent</span></div>' +
+        '<div class="sb-kv"><span>Razgovori</span><b>' + CONVS.length + '</b></div><div class="sb-kv"><span>Prilozi</span><b>' + attN() + '</b></div>' +
+        '<a href="#izjava" data-act="todo">Dodaj objašnjenje</a></div>';
+    } else {
+      rec = '<div class="sb-decl"><h3>Zabilježeno u Ducturi <span class="tag">zabilježeno</span></h3><p class="note">U ovom radu nije zabilježen razgovor s Asistentom.</p>' +
+        '<p class="meta">Ovdje se bilježi ono što napravi sama Ductura, uključujući razgovore s Asistentom. Alate izvan Ducture navedite u „Vašoj izjavi”. Nema razgovora za prilaganje.</p></div>';
+    }
+    var b = '<p class="meta">po čl. 9 i 15 pravilnika fakulteta</p>' +
+      '<p class="note" role="status" id="sb-dstate">' + esc(declWords(st, t)) + '</p>' + rec + declBlock(t, st, true);
+    b += '<h3 class="sb-sub">Asistent <span class="tag">' + asTag() + '</span></h3>' + asNote();
+    if (chatsOn()) {
+      b += '<h3 class="sb-sub">Razgovori s Asistentom (' + CONVS.length + ')</h3><p class="note">Vidite sve svoje razgovore. Uz izjavu se prilaže cijeli razgovor, točno kako je zabilježen. Pregledajte ga prije potvrde. Nastavnik vidi samo priložene razgovore. Priloženo: ' + attN() + ' od ' + CONVS.length + '.</p>' +
+        '<ul class="list">' + CONVS.map(function (c) {
+          var on = !!S().att[c.n];
+          return '<li class="item"><span class="title">Razgovor ' + c.n + ' · ' + c.date + '</span><span class="meta">Svrha: ' + c.purpose + ' · ' + (c.transfer ? 'iz ovog razgovora prenesen je tekst · ' : '') + (on ? 'priloženo izjavi' : 'nije priloženo') + '</span>' +
+            '<div class="sb-acts"><button class="btn secondary small" type="button" data-act="chat" data-n="' + c.n + '">Pregledaj razgovor</button>' +
+            '<button class="btn secondary small" type="button" data-act="attach" data-n="' + c.n + '" aria-pressed="' + on + '">' + (on ? 'Skini s izjave' : 'Priloži izjavi') + '</button></div></li>';
+        }).join('') + '</ul>';
+    } else {
+      b += '<h3 class="sb-sub">Prilozi</h3><p class="note">Nema razgovora za prilaganje.</p>';
+    }
+    /* NF-3 (PR-20, odgovor 2): pitanje nastavnika uz izjavu je u pilotu; server za to polje nema (INVENTAR PO-34). */
+    if (v !== 'bezpitanja') {
+      b += '<h3 class="sb-sub">Pitanje nastavnika</h3><p class="note">Kako ste provjerili izvore koje navodite u radu?</p>' +
+        '<div class="field"><label for="sb-ans">Odgovor (nije obavezan)</label><textarea class="input" id="sb-ans" aria-describedby="sb-ans-m">' + esc(S().form[id] || '') + '</textarea></div>' +
+        '<p class="meta" id="sb-ans-m">Odgovor vidi nastavnik uz izjavu.</p>';
+    }
+    return panel('sb-h', 'Izjava o korištenju generativne umjetne inteligencije', '', b + checkbox(checked, st));
+  }
+  function checkbox(c, st) {
+    var none = st === 'none';
+    return '<label class="sb-check"><input type="checkbox" id="sb-confirm"' + (c ? ' checked' : '') + (none ? ' disabled aria-describedby="sb-why-d"' : '') + '> ' + (st === 'stale' ? 'Potvrđujem izjavu ponovno' : 'Potvrđujem izjavu') + '</label>' +
+      (c ? '' : '<p class="meta" id="sb-why-d">' + (none ? 'Potvrda je moguća kad ispunite izjavu.' : 'Dalje je moguće kad potvrdite izjavu.') + '</p>') +
+      '<div class="sb-acts"><button class="btn" type="button"' + (c ? ' data-go="pregled"' : ' aria-disabled="true" aria-describedby="sb-why-d"') + '>Dalje</button><button class="btn secondary" type="button" data-go="rad">Natrag</button></div>';
+  }
+
+  function submitPanel(t, v, st) {
+    var tm = timing(t, v), d = tm.d, kind = esc(t.kind), late = tm.kind === 'nakonroka' || tm.kind === 'iznimka';
+    var offline = v === 'bezmreze' || (v === 'puno' && typeof navigator !== 'undefined' && navigator.onLine === false);
+    var sending = v === 'utijeku' || S().sending, ds = declState(t, v, 'predaja'), req = declReq(v);
+    var ok = !req || ds === 'confirmed' || v === 'utijeku';
+    var b = '', tag = kind;
+    if (tm.kind === 'zabranjeno') {   // NF-3 (PR-17, odgovor 3): `not_open`, bez tona kazne i bez gumba „Predaj rad”
+      return panel('sb-h', 'Predaja nije otvorena', kind, lateNote(tm) + '<div class="sb-acts"><a class="btn secondary" href="#rad" data-go="rad">Otvori radni prostor</a><button class="btn secondary" type="button" data-go="pregled">Natrag</button></div>');
+    }
+    if (offline) {
+      tag = 'Bez veze';
+      b += '<div class="sb-kv"><span>Rok</span><b>' + fmt(d) + '</b></div>' +
+        '<p class="note" role="status" id="sb-why">Nema veze s poslužiteljem. Predaja traži vezu; tekst je spremljen na uređaju i šalje se čim se veza vrati.</p>';
+    } else if (tm.kind === 'iznimka') {
+      tag = 'Iznimka do ' + day(tm.ex);
+      b += lateNote(tm) + '<div class="sb-kv"><span>Rok iznimke</span><b>' + fmt(tm.ex) + '</b></div>' +
+        '<p class="note">Vrijeme predaje je trenutak kad zahtjev za predaju stigne na poslužitelj, ne trenutak klika. Nakon predaje tekst ovog rada više nije moguće mijenjati.</p>';
+    } else if (late) {
+      b += '<p class="note">Rok je bio ' + fmt(d) + '. Vrijeme predaje bit će trenutak kad zahtjev za predaju stigne na poslužitelj, ne trenutak klika. Predaja će biti označena kao predaja nakon roka.</p>' +
+        '<p class="note">Nakon predaje tekst ovog rada više nije moguće mijenjati.</p>';
+    } else if (v === 'produljen') {
+      tag = 'Rok produljen do 15. 11. 2026.';
+      b += '<p class="note">Rok je produljen do 15. 11. 2026. u 23:59.</p><p class="note">Nakon predaje tekst ovog rada više nije moguće mijenjati.</p>';
+    } else {
+      b += '<div class="sb-kv"><span>Rok</span><b>' + fmt(d) + '</b></div><div class="sb-kv"><span>Riječi u predanom tekstu</span><b>5.120</b></div>' +
+        (chatsOn() ? '<div class="sb-kv"><span>Razgovori uz izjavu</span><b>' + attN() + ' priloženo</b></div>' : '') +   // NF-3 (PR-7, PR-21): samo ako ih ima
+        (req ? '' : '<div class="sb-kv"><span>Izjava</span><b>nije potrebna za ovaj zadatak</b></div>') +
+        '<p class="note">Vrijeme predaje je trenutak kad zahtjev za predaju stigne na poslužitelj, ne trenutak klika. Nakon predaje tekst ovog rada više nije moguće mijenjati.</p>';
+    }
+    if (v === 'novijalokalno') b += newerLocal(t);
+    var needVer = v === 'novijalokalno' && !S().ver[t.id];
+    var dis = offline || !ok || sending || needVer;
+    if (!offline && !ok) b += '<p class="note" id="sb-why">' + (ds === 'stale' ? 'Tekst rada se promijenio nakon potvrde pa izjavu treba potvrditi ponovno.' : 'Predaja je moguća kad potvrdite izjavu.') + ' <a href="#izjava" data-act="declOpen">' + (ds === 'stale' ? 'Potvrdi izjavu ponovno' : 'Otvori izjavu') + '</a></p>';
+    else if (needVer) b += '<p class="note" id="sb-why">Odaberite koju verziju predajete.</p>';
+    if (sending) b += '<p class="note" role="status" id="sb-why"><span class="sb-spin" aria-hidden="true"></span> Predaja u tijeku…</p>';
+    b += '<div class="sb-acts"><button class="btn" type="button" data-act="ask"' + (dis ? ' aria-disabled="true" aria-describedby="sb-why"' : '') + '>' +
+      (sending ? 'Predaja u tijeku…' : 'Predaj rad') + '</button><button class="btn secondary" type="button" data-go="pregled">Natrag</button></div>';
+    return panel('sb-h', 'Predati rad?', tag, b, sending ? ' sb-busy' : '', 'h1');
+  }
+
+  /* NF-3 (PR-8, PR-9): ishodi slanja u zasebnoj ploči „Predaja”, svaki s vlastitim radnjama. */
+  function outcomePanel(t, v) {
+    var now = fmt(parse(SERVER_NOW())), work = '<a class="btn secondary" href="#rad" data-go="rad">Otvori radni prostor</a>';
+    var retryOff = '<button class="btn secondary" type="button" aria-disabled="true" aria-describedby="sb-why-r">Pokušaj ponovno</button><p class="meta" id="sb-why-r">Pokušaj ponovno je moguće kad stanje u radnom prostoru bude „Spremljeno na poslužitelju”.</p>';
+    if (v === 'odbijeno') return panel('sb-h', 'Predaja nije prihvaćena', '',
+      '<p class="note" role="alert">Predaja nije prihvaćena: poslužitelj još nije potvrdio cijeli zapis ove verzije teksta. Ostavite radni prostor otvoren s vezom; predaju možete pokušati čim se stanje u radnom prostoru promijeni u „spremljeno na poslužitelju”.</p>' +
+      '<p class="note">Rad nije predan. Tekst je spremljen na uređaju.</p><div class="sb-acts">' + work + retryOff + '</div>');
+    if (v === 'odbijenospremno') return panel('sb-h', 'Predaja nije prihvaćena', '',
+      '<p class="note" role="alert">Predaja nije prihvaćena: poslužitelj još nije potvrdio cijeli zapis ove verzije teksta.</p>' +
+      '<p class="note" role="status">Stanje u radnom prostoru je „Spremljeno na poslužitelju”. Predaju možete pokušati ponovno.</p><p class="note">Rad nije predan.</p>' +
+      '<div class="sb-acts">' + work + '<button class="btn" type="button" data-act="retry">Pokušaj ponovno</button></div>');
+    if (v === 'prekid') return panel('sb-h', 'Predaja nije prihvaćena', '',
+      '<p class="note" role="alert">Predaja nije prihvaćena: zapis ove verzije teksta na poslužitelju nije cjelovit.</p><p class="note">Rad nije predan. Tekst je spremljen na uređaju.</p><div class="sb-acts">' + work + retryOff + '</div>');
+    if (v === 'bezzapisa') return panel('sb-h', 'Predaja nije prihvaćena', '',
+      '<p class="note" role="alert">Predaja nije prihvaćena: na poslužitelju nema zapisa ovog rada.</p><p class="note">Rad nije predan. Tekst je spremljen na uređaju.</p><div class="sb-acts">' + work + retryOff + '</div>');
+    if (v === 'zastarjelo') return panel('sb-h', 'Predaja nije prihvaćena', '',
+      '<p class="note" role="alert">Na poslužitelju je novija verzija teksta. Osvježite i pokušajte ponovno.</p><p class="note">Rad nije predan.</p>' +
+      '<div class="sb-acts"><button class="btn" type="button" data-act="retry">Učitaj ponovno</button>' + work + '</div>');
+    if (v === 'nedovrseno' || v === 'nedovrsenozamjenski') return panel('sb-h', 'Predaja nije dovršena', '',
+      '<p class="note" role="alert">Predaja nije dovršena: tekst sastavljen iz zapisa ne podudara se s tekstom na poslužitelju.</p>' +
+      '<p class="note">Vrijeme Vašeg zahtjeva (' + now + ') je zabilježeno i ostaje vrijeme predaje.</p>' +
+      '<p class="note">' + (v === 'nedovrsenozamjenski' ? 'Fakultet će nastaviti predaju zamjenskim postupkom koji je naveo poslužitelj. Obratite se nastavniku kolegija.' : 'Zamjenski postupak trenutačno nije dostupan. Obratite se nastavniku kolegija.') + '</p>');
+    /* nepoznato: PR-9, jedna istinita poruka, stanje se ponovno čita, „Predaj rad” se ne nudi dok stanje nije pročitano */
+    var known = v === 'nepoznato' || v === 'nepoznatoprobl';
+    var head = v === 'nepoznatobezvremena'
+      ? '<p class="note">Odgovor poslužitelja nije stigao, pa ishod predaje nije poznat. Rad je možda predan.</p>'
+      : '<p class="note">Predaja ovog rada već je zatražena ' + now + '.</p>';
+    var tail = v === 'nepoznatoprobl'
+      ? '<p class="note" role="alert">Stanje predaje nije moguće pročitati ni nakon trećeg pokušaja. Rad je možda predan; tekst rada nije zahvaćen.</p>'
+      : '<p class="note" role="alert">Potvrda nije stigla, pa ishod predaje nije poznat. Prije ponovnog pokušaja otvorite ovu stranicu ponovno: ako je predaja zabilježena, ovdje će stajati potvrda.</p>' +
+        '<p class="meta" role="status">Stanje se ponovno čita kad se veza vrati i još jednom nakon 10 s. Pokušaj 1 od 3. Dok se stanje ne pročita, predaja se ne nudi.</p>';
+    return panel('sb-h', 'Predaja', '', head + tail + '<div class="sb-acts"><button class="btn secondary" type="button" data-act="check">Provjeri stanje predaje</button>' +
+      (v === 'nepoznatoprobl' ? '<button class="btn secondary" type="button" data-act="report">Javi problem</button>' : '') + '</div>' +
+      (v === 'nepoznatoprobl' ? '<p class="meta">Prijava problema ne sadrži tekst Vašeg rada.</p>' : ''));
+  }
+
+  /* ---------- dijalozi: PD-2 razgovor, PD-3 predaja, PD-10 izjava, PD-11 povlačenje ---------- */
+  function dialog(t) {
+    var dl = S().dialog; if (!dl || dl.screen !== screenName()) return '';
+    var inner, v = App.variant();
+    if (dl.kind === 'chat') {
+      inner = dl.n === 1
+        ? '<h2 id="sb-dlg-h">Razgovor 1 · 28. 10. 2026.</h2><p class="meta">Točno kako je zabilježen i kako će ga vidjeti nastavnik.</p>' +
+          '<div class="sb-entry"><span class="sb-who">Vi · 10:01</span><span>Sažmi tri glavna pristupa iz poglavlja o institucijama.</span></div>' +
+          '<div class="sb-entry"><span class="sb-who">Asistent · 10:02</span><span>Prvi pristup naglašava pravila, drugi interese, a treći povijesni slijed odluka.</span></div>' +
+          '<div class="sb-entry"><span class="sb-who">Prijenos u tekst · 10:05</span><span>2. Teorijski okvir, odlomak 1</span></div>'
+        : '<h2 id="sb-dlg-h">Razgovor 2 · 31. 10. 2026.</h2><p class="meta">Točno kako je zabilježen i kako će ga vidjeti nastavnik.</p>' +
+          '<div class="sb-entry"><span class="sb-who">Vi · 19:22</span><span>Koja su dva najčešća prigovora prvom pristupu?</span></div>' +
+          '<div class="sb-entry"><span class="sb-who">Asistent · 19:23</span><span>Najčešće se navodi da zanemaruje interese sudionika i da teško objašnjava promjenu pravila.</span></div>';
+      inner += '<div class="sb-acts"><button class="btn secondary" type="button" data-act="close">Zatvori</button></div>';
+    } else if (dl.kind === 'decl') {
+      /* PD-10 (NF-3, PR-5): izjava kao dijalog ch-h; zatvaranje vraća na isti korak. */
+      var st = declState(t, v, screenName()), dv = dd(t.id), opt = function (m, sel) { return Object.keys(m).map(function (k) { return '<option value="' + k + '"' + (k === sel ? ' selected' : '') + '>' + m[k] + '</option>'; }).join(''); };
+      var PH = ['priprema', 'pisanje', 'završna obrada'];
+      inner = '<h2 id="sb-dlg-h">Izjava o korištenju generativne umjetne inteligencije</h2><p class="meta">po čl. 9 i 15 pravilnika fakulteta. Po zatvaranju ostajete na istom koraku predaje.</p>' +
+        (st === 'stale' ? '<p class="note" role="status">Tekst rada se promijenio nakon potvrde. Izjavu treba potvrditi ponovno.</p>' : '') +
+        '<form data-submit="saveDecl"><div class="field"><label for="sb-d-tools">Vanjski alati</label><input class="input" id="sb-d-tools" name="tools" value="' + esc(dv.tools) + '" maxlength="200"></div>' +
+        '<div class="field"><label for="sb-d-purpose">Svrha</label><input class="input" id="sb-d-purpose" name="purpose" value="' + esc(dv.purpose) + '" maxlength="200"></div>' +
+        '<div class="field"><label for="sb-d-phase">Faza rada</label><select class="input" id="sb-d-phase" name="phase">' + PH.map(function (k) { return '<option' + (k === dv.phase ? ' selected' : '') + '>' + k + '</option>'; }).join('') + '</select></div>' +
+        '<div class="field"><label for="sb-d-hk">Ljudska pomoć: vrsta</label><select class="input" id="sb-d-hk" name="helpKind">' + opt(HELP, dv.helpKind) + '</select></div>' +
+        '<div class="field"><label for="sb-d-ht">Ljudska pomoć: opis</label><input class="input" id="sb-d-ht" name="helpText" value="' + esc(dv.helpText) + '" maxlength="200"></div>' +
+        '<label class="sb-check"><input type="checkbox" name="confirm" id="sb-d-confirm"' + (st === 'confirmed' ? ' checked' : '') + '> ' + (st === 'stale' ? 'Potvrđujem izjavu ponovno' : 'Potvrđujem izjavu') + '</label>' +
+        '<div class="sb-acts"><button class="btn" type="submit">Spremi izjavu</button><button class="btn secondary" type="button" data-act="close">Zatvori</button></div></form>';
+    } else if (dl.kind === 'withdraw') {
+      /* PD-11 (NF-3, PR-13): povlačenje; vrijeme i revizija se bilježe, nastavnik vidi i predaju i povlačenje. */
+      var wd = S().wdSending;
+      inner = '<h2 id="sb-dlg-h">Povući predaju?</h2>' +
+        '<p class="note">Povlačenje se bilježi: zapisuju se vrijeme i revizija koju povlačite, a nastavnik u povijesti vidi i predaju i povlačenje.</p>' +
+        '<p class="note">Dok rok traje, rad možete ponovno mijenjati i predati iznova. Rok: ' + fmt(dueP(t)) + '.</p>' +
+        (wd ? '<p class="note" role="status"><span class="sb-spin" aria-hidden="true"></span> Povlačenje u tijeku…</p>' : '') +
+        '<div class="sb-acts"><button class="btn" type="button" data-act="wdDo"' + (wd ? ' aria-disabled="true"' : '') + '>' + (wd ? 'Povlačenje u tijeku…' : 'Povuci predaju') + '</button>' +
+        '<button class="btn secondary" type="button" data-act="close"' + (wd ? ' aria-disabled="true"' : '') + '>Natrag</button></div>';
+    } else {
+      var sending = S().sending, tm = timing(t, v), lateD = tm.kind === 'nakonroka' || tm.kind === 'iznimka';
+      var withDecl = declReq(v) && declState(t, v, 'predaja') === 'confirmed';
+      var gate = lateD && !S().lateOk;
+      /* PD-3 (NF-3, PR-7): tekst iz stvarnih podataka; „s izjavom” samo ako je zadatak traži i potvrđena je; razgovori samo ako ih ima. */
+      inner = '<h2 id="sb-dlg-h">Predati rad?</h2>' +
+        '<p class="note">Predaje se tekst rada „' + esc(t.title) + '” spremljen na poslužitelju' + (withDecl ? ', s izjavom' : '') + (chatsOn() && attN() ? ' i ' + (attN() === 1 ? 'jedan priloženi razgovor' : 'priložena razgovora (' + attN() + ')') : '') + '. Riječi: 5.120.</p>' +
+        '<p class="note">Nakon predaje tekst ovog rada više nije moguće mijenjati.</p>' +
+        (lateD ? '<p class="note">' + (tm.kind === 'iznimka' ? 'Rok je prošao; nastavnik je za Vas iznimno odobrio kasnu predaju do ' + fmt(tm.ex) + '. Potvrda će navesti da je rad predan nakon roka.' : 'Rok je prošao, pa će potvrda navesti da je rad predan nakon roka.') + '</p>' +
+          '<label class="sb-check"><input type="checkbox" id="sb-late-ok"' + (S().lateOk ? ' checked' : '') + '> Razumijem da će predaja biti označena kao predaja nakon roka.</label>' +
+          (gate ? '<p class="meta" id="sb-late-why">Predaja je moguća kad potvrdite ovu rečenicu.</p>' : '') : '') +
+        (sending ? '<p class="note" role="status"><span class="sb-spin" aria-hidden="true"></span> Predaja u tijeku…</p>' : '') +
+        '<div class="sb-acts"><button class="btn" type="button" data-act="submit"' + (sending ? ' aria-disabled="true"' : gate ? ' aria-disabled="true" aria-describedby="sb-late-why"' : '') + '>' + (sending ? 'Predaja u tijeku…' : 'Predaj rad') + '</button>' +
+        '<button class="btn secondary" type="button" data-act="close"' + (sending ? ' aria-disabled="true"' : '') + '>Natrag</button></div>';
+    }
+    var busy = S().sending || S().wdSending;
+    return '<div class="scrim" data-act="' + (busy ? 'noop' : 'close') + '"></div><div class="sb-dlg-host"><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="sb-dlg-h" tabindex="-1">' + inner + '</div></div>';
+  }
+
+  function trapDialog(stage) {
+      var dlg = stage.querySelector('.dialog[role="dialog"]');
+      if (dlg) {
+        var first = dlg.querySelector('input:not([disabled]), .btn:not([aria-disabled="true"])') || dlg;
+        if (S().dialog && S().dialog.kind === 'submit') first = dlg.querySelector('[data-act="submit"]:not([aria-disabled="true"])') || dlg.querySelector('input') || first;
+        first.focus();
+        var lo = dlg.querySelector('#sb-late-ok');
+        if (lo) lo.addEventListener('change', function () { S().lateOk = lo.checked; App.rerender(); var n = document.getElementById('sb-late-ok'); if (n) n.focus(); });
+        dlg.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape') { e.preventDefault(); if (!S().sending && !S().wdSending) { var c = dlg.querySelector('[data-act="close"]'); if (c) c.click(); } }
+          if (e.key === 'Tab') {
+            var f = dlg.querySelectorAll('button, a[href], textarea, input:not([disabled]), select'); if (!f.length) return;
+            var a = f[0], z = f[f.length - 1];
+            if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); }
+            else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); }
+          }
+        });
+      }
+  }
+
+  var NOTSTARTED = function (t) { return page(t, 'Predaja', panel('sb-h', 'Predaja', '',
+    '<p class="note">Rad još nije započet. Započnite ga u radnom prostoru.</p><a href="#rad" data-go="rad">Otvori radni prostor</a>')); };
+  App.register('izjava', {
+    title: 'S-31 Izjava',
+    shell: 'none',
+    variants: [
+      { id: 'puno', label: 'puno (izjava ispunjena, Asistent radi)' }, { id: 'nesklad', label: 'izjava i zapis se ne slažu' }, { id: 'prazno', label: 'prazno (izjava nije ispunjena)' },
+      { id: 'ucitavanje', label: 'učitavanje' }, { id: 'greska', label: 'greška učitavanja' },
+      { id: 'neaktualna', label: 'NF-3 izjava zastarjela (tekst promijenjen)' }, { id: 'bezpitanja', label: 'NF-3 zadatak bez pitanja nastavnika' },
+      { id: 'bezrazgovora', label: 'NF-3 bez razgovora s Asistentom' },
+      { id: 'asistent_zabranjeno', label: 'Asistent: zabranjeno zadatkom' }, { id: 'asistent_sazimanje', label: 'Asistent: samo sažimanje' },
+      { id: 'asistent_ogranicenje', label: 'Asistent: ograničenje uporabe' }, { id: 'asistent_greska', label: 'Asistent: greška' }
+    ],
+    render: function (ctx) {
+      var t = ctx.task, v = ctx.variant, st = ctx.state;
+      if (v === 'ucitavanje') return page(t, 'Izjava', panel('sb-h', 'Izjava', '', loadingBody('Učitavam zabilježene stavke i priloge.'), ' sb-busy'));
+      if (v === 'greska') return page(t, 'Izjava', panel('sb-h', 'Izjava', '',
+        '<p class="note" role="alert">Zabilježene stavke trenutačno nije moguće učitati. Izjavu zato još nije moguće potvrditi.</p><div class="sb-acts"><button class="btn secondary" type="button" data-act="retry">Pokušaj ponovno</button></div>'));
+      if (st.submitted[t.id]) {
+        /* NF-3 (PR-14, „za pravni pregled”): ispravak izjave nakon predaje kao napomena uz izjavu; potvrđena izjava se ne mijenja. */
+        var notes = S().declNotes[t.id] || [];
+        return page(t, 'Predaja', panel('sb-h', 'Predaja', esc(t.kind),
+          '<p class="note">Predaja ovog rada već je zatražena ' + fmt(parse(st.submitted[t.id])) + '. Izjava je predana s radom i više se ne mijenja.</p><a href="#potvrda" data-go="potvrda">Otvori potvrdu o predaji</a>' +
+          '<div class="sb-decl own" id="sb-correct"><h3>Ispravak izjave <span class="tag open">za pravni pregled</span></h3>' +
+          '<p class="meta">Tekst ovog odjeljka čeka pravni pregled.</p>' +
+          '<p class="note">Ako ste u izjavi nešto propustili, uz predani rad možete dodati napomenu uz izjavu. Vidi je nastavnik uz sažetak; potvrđena izjava se time ne mijenja. Dok rok traje, možete i povući predaju i predati je ponovno.</p>' +
+          (notes.length ? '<ul class="list">' + notes.map(function (n) { return '<li class="item"><span>' + esc(n.text) + '</span><span class="meta">' + n.at + '</span></li>'; }).join('') + '</ul>' : '<p class="meta">Nema napomena uz izjavu.</p>') +
+          '<form data-submit="addDeclNote"><div class="field"><label for="sb-cnote">Napomena uz izjavu (nije obavezna)</label><textarea class="input" id="sb-cnote" name="note" maxlength="600"></textarea></div>' +
+          '<div class="sb-acts"><button class="btn" type="submit">Dodaj napomenu uz izjavu</button></div></form></div>'));
+      }
+      if (!st.started[t.id]) return NOTSTARTED(t);
+      return page(t, 'Izjava', '<div>' + steps(2) + '</div>' + declPanel(t, v)) + dialog(t);
+    },
+    actions: merge({
+      retry: function () { App.state.variant.izjava = 'puno'; App.rerender(); },
+      chat: function (el) { openDlg('chat', '', { n: +el.getAttribute('data-n') }); },
+      addDeclNote: function (form, ctx) {
+        var txt = form.note.value.trim(); if (!txt) { form.note.setAttribute('aria-invalid', 'true'); form.note.focus(); return; }
+        var n = S().declNotes; (n[ctx.task.id] = n[ctx.task.id] || []).push({ text: txt, at: App.data.today + ' u 21:16' });
+        App.rerender(); App.toast('Napomena uz izjavu je dodana.');
+      }
+    }, 'izjava'),
+    after: function (stage, ctx) {
+      var id = ctx.task.id, box = stage.querySelector('#sb-confirm');
+      if (box) box.addEventListener('change', function () {
+        S().check[id] = box.checked;
+        if (box.checked) { S().declared[id] = App.data.today + ' u 21:10'; if (App.state.variant.izjava === 'neaktualna') App.state.variant.izjava = 'puno'; } else delete S().declared[id];
+        App.rerender();
+        var b = document.getElementById('sb-confirm'); if (b) b.focus();
+      });
+      var ans = stage.querySelector('#sb-ans');
+      if (ans) ans.addEventListener('input', function () { S().form[id] = ans.value; });
+      trapDialog(stage);
+    }
+  });
+
+  App.register('predaja', {
+    title: 'S-31 Predaja',
+    shell: 'none',
+    variants: [
+      { id: 'puno', label: 'puno (stanje toka)' },
+      { id: 'nakonroka', label: 'nakon roka' }, { id: 'produljen', label: 'produljen rok' }, { id: 'bezmreze', label: 'bez mreže' },
+      { id: 'utijeku', label: 'predaja u tijeku' }, { id: 'odbijeno', label: 'greška predaje: zapis nije potvrđen' },
+      { id: 'nedovrseno', label: 'predaja nije dovršena' }, { id: 'nepoznato', label: 'ishod nepoznat' },
+      { id: 'ucitavanje', label: 'učitavanje' }, { id: 'greska', label: 'greška učitavanja' },
+      { id: 'neaktualna', label: 'NF-3 izjava zastarjela' }, { id: 'izjavaprazna', label: 'NF-3 izjava nije ispunjena' }, { id: 'bezizjave', label: 'NF-3 zadatak ne traži izjavu' },
+      { id: 'zabranjeno', label: 'NF-3 zabranjena predaja nakon roka (not_open)' }, { id: 'iznimka', label: 'NF-3 iznimno odobrena kasna predaja' },
+      { id: 'novijalokalno', label: 'NF-3 novija verzija na uređaju' },
+      { id: 'odbijenospremno', label: 'NF-3 odbijeno: spremljeno na poslužitelju' }, { id: 'prekid', label: 'NF-3 odbijeno: zapis nije cjelovit' },
+      { id: 'bezzapisa', label: 'NF-3 odbijeno: nema zapisa' }, { id: 'zastarjelo', label: 'NF-3 odbijeno: novija verzija na poslužitelju' },
+      { id: 'nedovrsenozamjenski', label: 'NF-3 nedovršeno: zamjenski postupak naveden' },
+      { id: 'nepoznatobezvremena', label: 'NF-3 nepoznato: vrijeme zahtjeva nije poznato' }, { id: 'nepoznatoprobl', label: 'NF-3 nepoznato: ni treći pokušaj' }
+    ],
+    render: function (ctx) {
+      var t = ctx.task, v = ctx.variant, st = ctx.state;
+      if (v === 'ucitavanje') return page(t, 'Predaja', panel('sb-h', 'Predaja', '', loadingBody('Učitavam stanje rada s poslužitelja.'), ' sb-busy'));
+      if (v === 'greska') return page(t, 'Predaja', panel('sb-h', 'Predaja', '',
+        '<p class="note" role="alert">Stanje rada trenutačno nije moguće učitati, pa se ne vidi je li rad predan. Tekst rada nije zahvaćen. Prije nove predaje pokušajte ponovno: ako je predaja zabilježena, ovdje će stajati potvrda.</p>' +
+        '<div class="sb-acts"><button class="btn secondary" type="button" data-act="retry">Pokušaj ponovno</button></div>'));
+      if (/^(odbijeno|odbijenospremno|prekid|bezzapisa|zastarjelo|nedovrseno|nedovrsenozamjenski|nepoznato|nepoznatobezvremena|nepoznatoprobl)$/.test(v)) return page(t, 'Predaja', outcomePanel(t, v));
+      if (st.submitted[t.id]) return page(t, 'Predaja', panel('sb-h', 'Predaja', esc(t.kind),
+        '<p class="note">Predaja ovog rada već je zatražena ' + fmt(parse(st.submitted[t.id])) + '. Izjava je predana s radom i više se ne mijenja.</p><a href="#potvrda" data-go="potvrda">Otvori potvrdu o predaji</a>'));
+      if (v === 'puno' && !st.started[t.id]) return page(t, 'Predaja', panel('sb-h', 'Predaja', '',
+        '<p class="note">Rad još nije započet. Započnite ga u radnom prostoru.</p><a href="#rad" data-go="rad">Otvori radni prostor</a>'));
+      var body = '<div>' + steps(4) + '</div>' + submitPanel(t, v, st);
+      return page(t, 'Predaja', body) + dialog(t);
+    },
+    actions: merge({
+      retry: function () { App.state.variant.predaja = 'puno'; App.rerender(); },
+      check: function () { App.toast('Stanje predaje provjerava se na poslužitelju.'); },
+      report: function () { App.toast('Prijava problema je poslana. Ne sadrži tekst rada.'); },
+      ask: function () { openDlg('submit', '[data-act="ask"]'); },
+      submit: function (el, ctx) {
+        if (S().sending) return;
+        var tm = timing(ctx.task, ctx.variant); if ((tm.kind === 'nakonroka' || tm.kind === 'iznimka') && !S().lateOk) return;
+        var id = ctx.task.id; S().sending = true; App.rerender();
+        setTimeout(function () {
+          S().sending = false; S().dialog = null; S().lateOk = false;
+          var now = SERVER_NOW(), h = S().hist[id] = S().hist[id] || [];
+          h.push({ attempt: h.length + 1, at: now, late: tm.kind === 'nakonroka' || tm.kind === 'iznimka', current: true });
+          App.state.submitted[id] = now;
+          App.state.variant.potvrda = 'puno';
+          App.go('potvrda');
+        }, 900);
+      }
+    }, 'predaja'),
+    after: function (stage) { bindVer(stage); trapDialog(stage); }
+  });
+
+  /* ---------- S-32 Potvrda predaje ---------- */
+  function qr(seed) {
+    var n = 21, hx = hex(seed + 'qr'), cells = '', bit = 0;
+    function finder(x, y) { return '<path d="M' + x + ' ' + y + 'h7v7h-7z M' + (x + 1) + ' ' + (y + 1) + 'v5h5v-5z" fill-rule="evenodd"/><rect x="' + (x + 2) + '" y="' + (y + 2) + '" width="3" height="3"/>'; }
+    for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) {
+      if ((x < 8 && y < 8) || (x > 12 && y < 8) || (x < 8 && y > 12)) continue;
+      var v = parseInt(hx[bit % 64], 16) >> (bit % 4) & 1; bit += 3;
+      if ((v ^ ((x * y + x) % 3 === 0 ? 1 : 0))) cells += 'M' + x + ' ' + y + 'h1v1h-1z';
+    }
+    return '<svg viewBox="0 0 21 21" aria-hidden="true" focusable="false" fill="currentColor" shape-rendering="crispEdges">' +
+      finder(0, 0) + finder(14, 0) + finder(0, 14) + '<path d="' + cells + '"/></svg>';
+  }
+  /* NF-3 (PR-13): razlog zašto povlačenje nije moguće; samo ono što klijent zna (rok iz `dueAt`, `withdrawalAllowed` iz povijesti). */
+  function withdrawal(t, v, sp) {
+    var d = dueP(t);
+    if (v === 'povlacenjezabranjeno') return { ok: false, why: 'Nastavnik ili fakultet ne dopušta povlačenje za ovaj zadatak.' };
+    if (v === 'povlacenjemoguce') return { ok: true };
+    if (key(parse(SERVER_NOW())) > key(d)) return { ok: false, why: 'Povlačenje predaje više nije moguće: rok je istekao ' + fmt(d) + '.' };
+    return { ok: true };
+  }
+  function histList(t, v, sp, late) {
+    var h = S().hist[t.id], rows;
+    if (v === 'povijest') rows = [{ attempt: 1, at: fmt(addMin(sp, -2300)), late: false, wd: fmt(addMin(sp, -1100)) }, { attempt: 2, at: fmt(sp), late: late, current: true }];
+    else rows = (h && h.length ? h : [{ attempt: 1, at: fmt(sp), late: late, current: true }]).map(function (r) { return { attempt: r.attempt, at: r.at && r.at.indexOf('u ') < 0 ? fmt(parse(r.at)) : r.at, late: r.late, current: r.current, wd: r.wd }; });
+    return '<h3 class="sb-sub">Moje predaje</h3><ul class="list">' + rows.slice().reverse().map(function (r) {
+      return '<li class="item"><span class="title">Predaja ' + r.attempt + ' · ' + r.at + (r.late ? ' · nakon roka' : '') + '</span>' +
+        (r.current ? '<span class="meta">Trenutno važeća predaja.</span><a href="#potvrda" data-go="potvrda">Otvori potvrdu o predaji</a>'
+          : '<span class="meta">Povučena ' + r.wd + '.</span><a href="#potvrda" data-act="wdPdf">Preuzmi potvrdu povlačenja</a>') + '</li>';
+    }).join('') + '</ul>';
+  }
+  App.register('potvrda', {
+    title: 'S-32 Potvrda predaje',
+    shell: 'none',
+    variants: [
+      { id: 'puno', label: 'puno (stanje toka)' }, { id: 'ceka', label: 'potvrda čeka potpis' }, { id: 'nakonroka', label: 'nakon roka' },
+      { id: 'praznine', label: 'zapis ima praznine' }, { id: 'prazno', label: 'prazno (rad nije predan)' },
+      { id: 'ucitavanje', label: 'učitavanje' }, { id: 'greska', label: 'greška' },
+      { id: 'povlacenjemoguce', label: 'NF-3 povlačenje moguće (rok traje)' }, { id: 'povlacenjezabranjeno', label: 'NF-3 povlačenje isključeno' },
+      { id: 'povucena', label: 'NF-3 predaja povučena' }, { id: 'povijest', label: 'NF-3 više predaja (jedna povučena)' },
+      { id: 'preuzimanjegreska', label: 'NF-3 preuzimanje potvrde nije uspjelo' }
+    ],
+    render: function (ctx) {
+      var t = ctx.task, v = ctx.variant, st = ctx.state, kind = esc(t.kind);
+      if (App.state.sbWd) { App.state.sbWd = false; if (st.submitted[t.id]) { S().dialog = { kind: 'withdraw', screen: 'potvrda' }; S().opener = '[data-act="wdAsk"]'; } }
+      if (v === 'ucitavanje') return page(t, 'Potvrda', panel('sb-h', 'Potvrda predaje', '', loadingBody('Učitavam potvrdu s poslužitelja.'), ' sb-busy'));
+      if (v === 'greska') return page(t, 'Potvrda', panel('sb-h', 'Potvrda predaje', '',
+        '<p class="note" role="alert">Potvrdu trenutačno nije moguće učitati. Ako je rad predan, predaja i vrijeme predaje time se ne mijenjaju.</p><div class="sb-acts"><button class="btn secondary" type="button" data-act="retry">Pokušaj ponovno</button></div>'));
+      var wdr = S().withdrawn[t.id];
+      if (v === 'povucena' || (v === 'puno' && !st.submitted[t.id] && wdr)) {
+        /* NF-3 (PR-13): nakon povlačenja jasan sljedeći korak i vrijeme do roka. */
+        var wat = wdr ? wdr.at : fmt(parse(SERVER_NOW()));
+        return page(t, 'Potvrda', panel('sb-h', 'Predaja je povučena', kind,
+          '<p class="note" role="status">Predaja je povučena. Rad možete ponovno mijenjati do ' + fmt(dueP(t)) + '. Zatim ga predajte iznova.</p>' +
+          '<div class="sb-acts"><a class="btn" href="#rad" data-go="rad">Otvori radni prostor</a></div>' +
+          '<h3 class="sb-sub">Potvrde povlačenja</h3><ul class="list"><li class="item"><span class="title">Revizija 4, povučeno ' + wat + '</span><a href="#potvrda" data-act="wdPdf">Preuzmi potvrdu</a></li></ul>' +
+          '<p class="meta">Nastavnik u povijesti vidi i predaju i povlačenje.</p>'));
+      }
+      if (v === 'prazno' || (v === 'puno' && !st.submitted[t.id])) return page(t, 'Potvrda', panel('sb-h', 'Potvrda predaje', '',
+        '<p class="note">Ovaj rad još nije predan, pa potvrde nema.</p><a href="#rad" data-go="rad">Otvori radni prostor</a>'));
+      var sp = parse(st.submitted[t.id] || FALLBACK_SUB), d = dueP(t);
+      if (v === 'nakonroka' && !isLate(t, sp)) sp = addMin(d, 13);
+      var late = isLate(t, sp), signed = addMin(sp, v === 'nakonroka' ? 1 : 0);
+      var foot = '<div class="sb-acts"><button class="btn secondary" type="button" data-go="pocetna">Na početnu</button></div>';
+      if (v === 'ceka') {
+        return page(t, 'Potvrda', steps(5) + panel('sb-h', 'Predaja u obradi', kind,
+          '<p class="note" role="status">Predaja je zabilježena ' + fmt(sp) + '. Potpis potvrde još se izdaje; vrijeme predaje se time ne mijenja.</p>' +
+          '<div class="sb-kv"><span>Vrijeme predaje</span><b>' + zoned(sp) + '</b></div><div class="sb-kv"><span>Rok</span><b>' + zoned(d) + '</b></div>' +
+          '<div class="sb-kv"><span>Potpisivanje potvrde započelo</span><b>još nije zabilježeno</b></div>' +
+          '<a href="#rad" data-go="rad">Otvori radni prostor</a>' + foot));
+      }
+      var gaps = v === 'praznine' || v === 'puno';
+      var hx = hex(t.id + fmt(sp)), grouped = hx.match(/.{4}/g).join(' ');
+      var dtime = S().declared[t.id] || fmt(addMin(sp, -4)), nNotes = (S().notes[t.id] || []).length;
+      var wd = withdrawal(t, v, sp);
+      var b = '<div class="sb-kv"><span>Vrijeme predaje</span><b>' + zoned(sp) + '</b></div>' +
+        '<div class="sb-kv"><span>Rok</span><b>' + zoned(d) + '</b></div>' +
+        '<div class="sb-kv"><span>Potpisivanje potvrde započelo</span><b>' + zoned(signed) + '</b></div>' +
+        '<details><summary>Točne vrijednosti iz potvrde (UTC)</summary><p class="sb-mono">requestedAt ' + iso(sp, 7, '482193') + '<br>dueAt ' + iso(d, 59, '000000') + '<br>signedAt ' + iso(signed, 9, '106457') + '</p></details>' +
+        '<h3 class="sb-sub">Otisak predanog teksta</h3><p class="sb-mono" id="sb-hash"><span aria-hidden="true">' + grouped + '</span><span class="sb-vh">' + hx + '</span></p>' +   // NF-3 (PR-18): čitač čita cijeli niz, ne 16 riječi
+        '<p class="meta">Niz znakova izračunan iz točnog predanog teksta. Ako se tekst promijeni i za jedan znak, otisak više nije isti.</p>' +
+        '<div class="sb-acts"><button class="btn secondary" type="button" data-act="copy" data-hash="' + hx + '">Kopiraj otisak</button></div>' +
+        /* NF-3 (PR-11): što je predano */
+        '<div class="sb-state" id="sb-given"><h3 class="sb-sub">Što je predano</h3><ul class="facts"><li>Verzija teksta: V4</li><li>Riječi: 5.120</li>' +
+        '<li>Izjava: ' + (declReq(v) ? 'potvrđena ' + esc(dtime) : 'nije bila potrebna') + '</li><li>Napomene uz rad: ' + nNotes + '</li></ul></div>' +
+        (gaps ? '<p class="note">Zapis ima praznine.</p>' : '') +
+        '<a href="#potvrda" data-act="sum" aria-expanded="' + (S().showSum ? 'true' : 'false') + '" aria-controls="sb-sum-h">Otvori sažetak procesa</a>' +
+        (S().showSum ? '<p class="meta" role="status">Sažetak procesa je otvoren ispod.</p>' : '') +
+        '<p class="note">Potpis potvrde provjerava se na stranici Provjera potvrde, bez prijave.</p>' +
+        '<a href="#potvrda" data-act="verify">Provjera potvrde</a>' +
+        '<div class="sb-qr">' + qr(t.id) + '<p class="meta">QR kod je u preuzetom zapisu. Ovdje je samo uzorak bez sadržaja.</p></div>' +
+        /* NF-3 (PR-12, odgovor 1): student u pilotu dobiva samo PDF s QR kodom; paket za referadu i prenosivi zapis se ne prikazuju. */
+        '<div class="sb-state" id="sb-save"><h3 class="sb-sub">Sačuvaj potvrdu</h3>' +
+        '<p class="note">Za Vas, mentora i osobnu pohranu: PDF s QR kodom i otiskom teksta.</p>' +
+        (v === 'preuzimanjegreska' ? '<p class="note" role="alert">Zapis trenutačno nije moguće preuzeti. Pokušajte ponovno.</p>' : '') +
+        '<a href="#potvrda" data-act="pdf">Preuzmi zapis (PDF s QR kodom)</a></div>' +
+        /* NF-3 (PR-13): povlačenje s razlogom */
+        '<div class="sb-state" id="sb-wd"><h3 class="sb-sub">Povlačenje predaje</h3>' +
+        (wd.ok ? '<p class="note">Dok rok traje, predaju možete povući i predati ponovno. Rok: ' + fmt(d) + '.</p><div class="sb-acts"><button class="btn secondary" type="button" data-act="wdAsk">Povuci predaju</button></div>'
+               : '<p class="note" role="status">' + esc(wd.why) + '</p>') + '</div>' +
+        histList(t, v, sp, late) + foot;   // NF-3 (PR-15): povijest pokušaja
+      var title = 'Predano ' + fmt(sp) + (late ? ', nakon roka' : '');
+      var out = steps(5) + panel('sb-h', title, kind, b);
+      if (S().showSum) out += summaryPanel(t, { submitted: st.submitted[t.id] || FALLBACK_SUB, gaps: gaps }, 'h2');
+      return page(t, 'Potvrda', out) + dialog(t);
+    },
+    actions: merge({
+      retry: function () { App.state.variant.potvrda = 'puno'; App.rerender(); },
+      copy: function (el) {
+        var h = el.getAttribute('data-hash');
+        try { if (navigator.clipboard) navigator.clipboard.writeText(h).catch(function () {}); } catch (e) {}
+        App.toast('Otisak je u međuspremniku (64 znaka, bez razmaka).');
+      },
+      verify: function () { App.toast('Provjera potvrde otvara se na stranici /provjera. U prototipu nije izvedena.'); },
+      pdf: function () { App.toast('Preuzimanje zapisa (PDF s QR kodom) u prototipu nije izvedeno.'); },
+      wdPdf: function () { App.toast('Preuzimanje potvrde povlačenja u prototipu nije izvedeno.'); },
+      wdAsk: function () { openDlg('withdraw', '[data-act="wdAsk"]'); },
+      wdDo: function (el, ctx) {
+        if (S().wdSending) return;
+        var id = ctx.task.id; S().wdSending = true; App.rerender();
+        setTimeout(function () {
+          S().wdSending = false; S().dialog = null;
+          var now = fmt(parse(SERVER_NOW())), h = S().hist[id] = S().hist[id] || [{ attempt: 1, at: App.state.submitted[id], late: false }];
+          h[h.length - 1].current = false; h[h.length - 1].wd = now;
+          S().withdrawn[id] = { at: now };
+          delete App.state.submitted[id]; S().showSum = false;
+          App.state.variant.potvrda = 'puno';
+          App.toast('Predaja je povučena. Potvrdu povlačenja možete preuzeti.');
+          App.rerender();
+        }, 900);
+      },
+      sum: function () {
+        S().showSum = !S().showSum; App.rerender();
+        if (S().showSum) { var h = document.getElementById('sb-sum-h'); if (h) { h.scrollIntoView({ block: 'start' }); h.focus(); } }   // NF-3 (PR-18): fokus i najava
+      }
+    }, 'potvrda'),
+    after: function (stage) { trapDialog(stage); }
+  });
+})();
+</script>
+
+
+<!-- postavke: obavijesti izvan zvonca (NF-1 P-17) -->
+<style>
+.ps-sec h2 { font-size:20px; }
+.ps-sec h3 { font:600 13.5px/1.4 var(--ff-ui); letter-spacing:0; }
+.ps-check { display:flex; gap:10px; align-items:flex-start; min-height:44px; text-align:left; }
+.ps-check input { margin-top:2px; }
+.ps-cols { display:grid; grid-template-columns:repeat(2,1fr); gap:16px; }
+.ps-cols > div { display:grid; gap:6px; align-content:start; min-width:0; }
+.ps-mail { background:var(--sheet); border:1px solid var(--rule); border-radius:6px; padding:12px 14px; display:grid; gap:4px; }
+.ps-mail b { font-weight:600; }
+.nf-solo { min-height:100%; display:grid; place-items:center; padding:24px 16px; }
+.nf-solo .pj-card { width:100%; max-width:460px; }
+@media (max-width:640px) { .ps-cols { grid-template-columns:1fr; } }
+</style>
+<script>
+(function () {
+  var ADDR = 'student.a@example.test';
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  var KINDS = [['version', 'Novi zadatak i nova verzija zadatka'], ['reminder', 'Podsjetnik prije roka'], ['comment', 'Novi komentar uz rad'], ['submission', 'Potvrda predaje']];
+  function loading() { return '<div class="card" aria-busy="true"><span class="meta" role="status">Učitavanje postavki…</span><div class="skel w60"></div><div class="skel w80"></div><div class="skel w40"></div></div>'; }
+  function check(id, label, on, dis, desc) { return '<label class="ps-check"><input type="checkbox" id="' + id + '"' + (on ? ' checked' : '') + (dis ? ' disabled' : '') + (desc ? ' aria-describedby="' + desc + '"' : '') + '>' + label + '</label>'; }
+  function preview() {
+    return '<div class="ps-mail" role="group" aria-label="Primjer poruke"><span class="meta">Primjer poruke (izmišljeni podaci)</span><b>Predmet: Ductura: nova verzija zadatka na kolegiju Kolegij B</b>' +
+      '<span>Kolegij B · Javna rasprava o školskom kurikulu</span><span>Rok: 15. 1. 2027., 23:59</span><span>Otvorite Ducturu za upute.</span>' +
+      '<span class="meta">Obavijesti e-poštom možete isključiti poveznicom „Odjava iz obavijesti” na dnu poruke.</span></div>';
+  }
+  function render(ctx) {
+    var v = ctx.variant, p = ctx.state.notifPrefs;
+    var head = '<div class="po-head"><h1>Postavke obavijesti</h1><p class="lede">Odaberite gdje želite primati obavijesti o zadacima. Obavijesti u aplikaciji, u zvoncu, uvijek su uključene.</p></div>';
+    if (v === 'ucitavanje') return '<div class="po-wrap">' + head + loading() + '</div>';
+    if (v === 'greska') return '<div class="po-wrap">' + head + '<div class="card po-card" role="alert"><h2>Postavke trenutačno nisu dostupne.</h2><p class="note">Podatke nije bilo moguće učitati. Vaše postojeće postavke nisu promijenjene.</p><button class="btn" type="button" data-act="ponovno" style="justify-self:start">Pokušaj ponovno</button></div></div>';
+    var busy = v === 'spremanje', noAddr = v === 'bezadrese', blocked = v === 'pushblokiran';
+    var stat = busy ? '<span class="meta" role="status">Spremanje postavki…</span>' :
+      v === 'greskaspremanja' ? '<span class="err" role="alert">Postavke nisu promijenjene. Pokušajte ponovno. Do tada vrijede prethodne.</span>' :
+      v === 'spremljeno' ? '<span class="ok" role="status">Postavke obavijesti su promijenjene.' + (p.email ? ' E-pošta je uključena.' : '') + '</span>' : '';
+    return '<div class="po-wrap" id="ps-root"' + (busy ? ' aria-busy="true"' : '') + '>' + head +
+      '<section class="card ps-sec" aria-labelledby="ps-e"><h2 id="ps-e">E-pošta</h2>' +
+        (noAddr ? '<p class="note" role="status">Račun AAI@EduHr ne daje e-adresu pa se obavijesti e-poštom ne mogu uključiti. Obavijesti u aplikaciji ostaju uključene.</p>' :
+          '<p class="note">Poruke se šalju na adresu iz Vašeg računa AAI@EduHr: <span class="mono">' + ADDR + '</span>. Adresu ne možete promijeniti ovdje.</p>') +
+        check('ps-email', 'Pristajem da mi Ductura šalje obavijesti na tu e-adresu.', p.email && !noAddr, noAddr || busy, 'ps-email-n') +
+        '<span class="meta" id="ps-email-n">Pristanak je dobrovoljan i možete ga povući u svakom trenutku: ovdje ili poveznicom „Odjava iz obavijesti” u svakoj poruci.</span></section>' +
+      '<section class="card ps-sec" aria-labelledby="ps-p"><h2 id="ps-p">U pregledniku (push)</h2>' +
+        (blocked ? '<p class="err" role="alert">Preglednik ne dopušta obavijesti za ovu stranicu. Dopuštenje promijenite u postavkama preglednika, pa ponovno uključite.</p>' : '<p class="note">Obavijest se prikazuje i kad Ductura nije otvorena. Vrijedi samo za ovaj preglednik; preglednik će zatražiti dopuštenje.</p>') +
+        check('ps-push', 'Prikaži obavijesti u ovom pregledniku.', p.push && !blocked, blocked || busy, '') + '</section>' +
+      '<section class="card ps-sec" aria-labelledby="ps-k"><h2 id="ps-k">Koje obavijesti</h2><p class="meta">Odabir vrijedi za e-poštu i preglednik.</p>' +
+        KINDS.map(function (k) { return check('ps-k-' + k[0], k[1], p.kinds[k[0]], busy, ''); }).join('') + '</section>' +
+      '<section class="card ps-sec" aria-labelledby="ps-s"><h2 id="ps-s">Što poruka sadrži</h2><div class="ps-cols"><div><h3>Sadrži</h3><ul class="facts"><li>Naslov zadatka i naziv kolegija.</li><li>Rok.</li><li>Poveznicu na Ducturu.</li></ul></div>' +
+        '<div><h3>Ne sadrži</h3><ul class="facts"><li>Nijedan dio Vašeg rada ni podatke o tome što ste pisali i kada.</li><li>Tekst komentara nastavnika.</li><li>Ocjene.</li></ul></div></div>' + preview() + '</section>' +
+      '<div class="up-act">' + stat + '<button class="btn" type="button" data-act="spremi"' + (busy ? ' aria-disabled="true"' : '') + '>' + (busy ? 'Spremanje…' : 'Spremi postavke') + '</button><a class="up-link" href="#pocetna" data-go="pocetna">Natrag na Moje zadatke</a></div></div>';
+  }
+  var timer = null;
+  App.register('postavke', {
+    title: 'S-06 Postavke obavijesti', shell: 'side', narrow: true,
+    variants: [{ id: 'puno', label: 'zadano (e-pošta i push isključeni)' }, { id: 'ucitavanje', label: 'učitavanje' }, { id: 'greska', label: 'greška pri učitavanju' }, { id: 'spremanje', label: 'spremanje' }, { id: 'spremljeno', label: 'postavke promijenjene' }, { id: 'greskaspremanja', label: 'greška pri spremanju' }, { id: 'bezadrese', label: 'račun bez e-adrese' }, { id: 'pushblokiran', label: 'preglednik blokira obavijesti' }],
+    render: render,
+    actions: {
+      ponovno: function () { App.state.variant.postavke = 'puno'; App.rerender(); },
+      spremi: function (el, ctx) {
+        if (ctx.variant === 'spremanje') return;
+        var p = App.state.notifPrefs;
+        p.email = !!(document.getElementById('ps-email') && document.getElementById('ps-email').checked);
+        p.push = !!(document.getElementById('ps-push') && document.getElementById('ps-push').checked);
+        KINDS.forEach(function (k) { var c = document.getElementById('ps-k-' + k[0]); if (c) p.kinds[k[0]] = c.checked; });
+        App.state.variant.postavke = 'spremanje'; App.rerender();
+        clearTimeout(timer);
+        timer = setTimeout(function () { if (location.hash !== '#postavke') return; App.state.variant.postavke = 'spremljeno'; App.rerender(); App.toast('Postavke obavijesti su promijenjene.'); }, 700);
+      }
+    },
+    after: function (stage) {
+      var c = stage.querySelector('#ps-email'), p = stage.querySelector('#ps-push');
+      if (c) c.addEventListener('change', function () { App.state.notifPrefs.email = c.checked; });
+      if (p) p.addEventListener('change', function () { App.state.notifPrefs.push = p.checked; });
+    }
+  });
+
+  /* Javna poveznica „Odjava iz obavijesti” iz poruke e-pošte: bez ljuske, bez prijave (token u poveznici). */
+  function solo(inner) { return '<div class="nf-solo">' + inner + '</div>'; }
+  App.register('odjavaposte', {
+    title: 'S-07 Odjava iz obavijesti e-poštom (poveznica iz poruke)', shell: 'none',
+    variants: [{ id: 'puno', label: 'zadano' }, { id: 'odjavljivanje', label: 'odjavljivanje' }, { id: 'uspjeh', label: 'odjavljeno' }, { id: 'istekla', label: 'poveznica ne vrijedi' }, { id: 'greska', label: 'greška, poslužitelj ne odgovara' }],
+    render: function (ctx) {
+      var v = ctx.variant;
+      if (v === 'odjavljivanje') return solo('<section class="pj-card" role="status" aria-busy="true"><h2>Odjavljujemo Vas</h2><div class="pj-bar" aria-hidden="true"><span></span></div><button class="btn" type="button" disabled>Odjava iz obavijesti</button></section>');
+      if (v === 'uspjeh') return solo('<section class="pj-card" role="status"><h2>Odjavljeni ste</h2><p class="note">Obavijesti e-poštom više se ne šalju na tu adresu. Obavijesti u aplikaciji ostaju uključene.</p><p class="meta">Možete ih ponovno uključiti u postavkama obavijesti nakon prijave.</p><a href="#prijava" data-go="prijava">Prijava sustavom AAI@EduHr</a></section>');
+      if (v === 'istekla') return solo('<section class="pj-card" role="alert"><h2>Poveznica ne vrijedi</h2><p class="note">Poveznica je istekla ili je već iskorištena. Prijavite se i isključite obavijesti e-poštom u postavkama obavijesti.</p><a href="#prijava" data-go="prijava">Prijava sustavom AAI@EduHr</a></section>');
+      if (v === 'greska') return solo('<section class="pj-card" role="alert"><h2>Odjava nije dovršena</h2><p class="note">Poslužitelj trenutačno ne odgovara. Vaše postavke nisu promijenjene. Pokušajte ponovno za nekoliko minuta.</p><button class="btn" type="button" data-act="odjava">Pokušaj ponovno</button></section>');
+      return solo('<section class="pj-card" aria-labelledby="oj-h"><h2 id="oj-h">Odjava iz obavijesti e-poštom</h2><p class="note">Ductura više neće slati obavijesti o zadacima na Vašu e-adresu. Obavijesti u aplikaciji ostaju uključene.</p><button class="btn" type="button" data-act="odjava">Odjava iz obavijesti</button></section>');
+    },
+    actions: {
+      odjava: function () {
+        App.state.variant.odjavaposte = 'odjavljivanje'; App.rerender();
+        setTimeout(function () { if (location.hash !== '#odjavaposte') return; App.state.notifPrefs.email = false; App.state.variant.odjavaposte = 'uspjeh'; App.rerender(); }, 700);
+      }
+    }
+  });
+})();
+</script>
+</body></html>

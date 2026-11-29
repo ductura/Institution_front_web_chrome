@@ -1,12 +1,19 @@
 import { defineConfig, devices } from '@playwright/test';
 
-// e2e matrica (DAN-755, docs/PLAN.md §6): isti scenariji u svakom stupcu.
+// e2e matrica (DAN-755, docs/plan/PLAN-MIGRACIJE.md §6 i §8 t. 16): isti scenariji u svakom stupcu.
 // CI znači da je CI postavljen i neprazan (Playwrightova konvencija).
 const ci = Boolean(process.env.CI);
 // Pravi Chrome i Edge traže instalirane preglednike: CI ih instalira i tada su
 // obvezni (nedostajući preglednik ruši posao). Lokalno ih uključuje
 // DUCTURA_BRANDED=1; inače se ta dva projekta ne registriraju (nema preskakanja).
 const branded = ci || process.env.DUCTURA_BRANDED === '1';
+
+// Na pull requestu CI vrti tri motora preglednika: chromium, firefox i webkit
+// (PM2-R13, plan M0.3: obvezna provjera na svakom PR-u). Pravi Chrome i Edge te
+// mobilna i tablet emulacija ostaju na pushu na bazu i main te na noćnom
+// rasporedu. Bez varijable matrica je cijela.
+const PR_ENGINES = ['chromium', 'firefox', 'webkit'];
+const prEngines = process.env.DUCTURA_PR_ENGINES === 'true';
 
 const matrix = [
   { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
@@ -30,5 +37,5 @@ export default defineConfig({
   fullyParallel: false,
   use: { baseURL: 'http://127.0.0.1:5173', trace: 'retain-on-failure' },
   webServer: { command: 'node dev-server.mjs', url: 'http://127.0.0.1:5173', reuseExistingServer: !ci },
-  projects: matrix.filter((p) => branded || !p.branded).map(({ name, use }) => ({ name, use })),
+  projects: matrix.filter((p) => (branded || !p.branded) && (!prEngines || PR_ENGINES.includes(p.name))).map(({ name, use }) => ({ name, use })),
 });
