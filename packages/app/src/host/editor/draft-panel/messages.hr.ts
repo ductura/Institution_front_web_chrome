@@ -32,6 +32,7 @@ export const draftHr = {
   kindAbbreviation: "Kratica",
   addTerm: "Dodaj u pojmovnik",
   removeTerm: "Ukloni",
+  cutNotes: (n: number) => `${n === 1 ? "Jedna stara bilješka bila je dulja" : `${n} starih bilješki bilo je duljih`} od 300 znakova pa je prenesena skraćena. Cijeli tekst ostaje u ovom pregledniku.`,
   termLimit: "Pojmovnik je pun (najviše 200 unosa). Uklonite neki unos prije dodavanja novog.",
   termIncomplete: "Upišite pojam i objašnjenje.",
   moved: "Poglavlje je pomaknuto.",

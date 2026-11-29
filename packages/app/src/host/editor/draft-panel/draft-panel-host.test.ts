@@ -180,6 +180,22 @@ describe("DraftPanelHost over the server plan", () => {
     await act(async () => { (field(el, "Pitanje rada") as HTMLInputElement).blur(); (field(el, "Pitanje rada") as HTMLInputElement).dispatchEvent(new FocusEvent("focusout", { bubbles: true })); });
     expect(writes.at(-1)!.plan.purposes).toEqual({ [id(1)]: "svrha" });
   });
+  it("says to sign in again when the write is refused with 401", async () => {
+    const { plans } = api({ kind: "ready", plan: EMPTY_PLAN }, "signedOut");
+    const el = await mount(plans);
+    await type(field(el, "Pitanje rada") as HTMLInputElement, "q");
+    await act(async () => { (field(el, "Pitanje rada") as HTMLInputElement).dispatchEvent(new FocusEvent("focusout", { bubbles: true })); });
+    expect(el.textContent).toContain("Prijavite se ponovno");
+    expect(el.textContent).not.toContain("Plan je zapisan uz rad.");
+  });
+  it("tells when old notes were cut on the move, and keeps them in the browser", async () => {
+    const stored = JSON.stringify({ [id(1)]: "x".repeat(500), [id(3)]: "kratka" });
+    const storage = { getItem: (k: string) => (k === "ductura.draft-notes.doc-1" ? stored : null), setItem: () => undefined };
+    const { plans, writes } = api({ kind: "ready", plan: EMPTY_PLAN });
+    const el = await mount(plans, "doc-1", storage);
+    expect(el.textContent).toContain("Jedna stara bilješka bila je dulja od 300 znakova");
+    expect(Array.from(writes[0]!.plan.purposes[id(1)]!)).toHaveLength(300);
+  });
   it("without a work id it makes no call", async () => {
     const { plans } = api({ kind: "ready", plan: EMPTY_PLAN });
     const el = await mount(plans, null);

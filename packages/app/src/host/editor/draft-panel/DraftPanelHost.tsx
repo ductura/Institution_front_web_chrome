@@ -13,7 +13,7 @@ import { createTocStore, EMPTY_TOC, goToHeading, moveChapterInEditor, type TocEd
 import { Button, Select, TextArea, TextField } from "@ductura/ui";
 
 import {
-  draftRows, dragSteps, EMPTY_PLAN, loadNotes, MAX_DEFINITION_LENGTH, MAX_NOTE_LENGTH, MAX_PLAN_ITEMS, MAX_QUESTION_LENGTH, MAX_TERM_LENGTH, pruneNotes,
+  draftRows, dragSteps, EMPTY_PLAN, loadNotes, MAX_DEFINITION_LENGTH, MAX_NOTE_LENGTH, MAX_PLAN_ITEMS, MAX_QUESTION_LENGTH, MAX_TERM_LENGTH, countCutNotes,
   threadRows, withoutTerm, withPurpose, withQuestion, withTerm, type DraftPlan, type NoteStorage, type TermKind,
 } from "./draft-model";
 import { draftHr as t } from "./messages.hr";
@@ -63,6 +63,7 @@ export function DraftPanelHost({ editor, documentId, legacyKey, storage, plans }
   const [announce, setAnnounce] = useState("");
   const [draft, setDraft] = useState<{ term: string; definition: string; kind: TermKind }>({ term: "", definition: "", kind: "term" });
   const [draftError, setDraftError] = useState(false);
+  const [cutNotes, setCutNotes] = useState(0);
   const noteStore = storage === undefined ? browserStorage() : storage;
   const keys = toc.entries.map((e) => e.key);
   const keysRef = useRef<readonly string[]>(keys);
@@ -107,7 +108,7 @@ export function DraftPanelHost({ editor, documentId, legacyKey, storage, plans }
       const old = empty && !done ? loadNotes(noteStore, legacyKey ?? documentId) : {};
       const local = Object.keys(old).length > 0 || legacyKey === undefined ? old : loadNotes(noteStore, documentId);
       const moved = !done && empty && Object.keys(local).length > 0;
-      if (moved) next = { ...next, purposes: local };
+      if (moved) { next = { ...next, purposes: local }; setCutNotes(Math.max(countCutNotes(noteStore, legacyKey ?? documentId), countCutNotes(noteStore, documentId))); }
       latest.current = next;
       setPlan(next);
       setLoad("ready");
@@ -116,15 +117,6 @@ export function DraftPanelHost({ editor, documentId, legacyKey, storage, plans }
     }).catch(() => { if (active) setLoad("unavailable"); });
     return () => { active = false; };
   }, [api, documentId, legacyKey, noteStore, attempt, flush]);
-
-  // A purpose of a deleted heading is dropped from the plan (and so from the server on the next save).
-  useEffect(() => {
-    if (load !== "ready" || keys.length === 0) return;
-    const pruned = pruneNotes(plan.purposes, keys);
-    if (Object.keys(pruned).length !== Object.keys(plan.purposes).length) commit({ ...plan, purposes: pruned }, true);
-    // keys changes identity every render; the joined text is the dependency.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [keys.join("|"), load]);
 
   const rows = draftRows(toc.entries, plan.purposes);
   const move = (key: string, direction: "up" | "down", times = 1) => {
@@ -240,6 +232,7 @@ export function DraftPanelHost({ editor, documentId, legacyKey, storage, plans }
         {draftError && <p role="alert">{plan.terms.length >= MAX_PLAN_ITEMS ? t.termLimit : t.termIncomplete}</p>}
         <Button onClick={addTerm}>{t.addTerm}</Button>
       </section>
+      {cutNotes > 0 && <p role="status">{t.cutNotes(cutNotes)}</p>}
       {save === "failed" && (
         <p role="alert">{t.saveFailed} <Button tone="quiet" onClick={() => { void flush(); }}>{t.saveRetry}</Button></p>
       )}

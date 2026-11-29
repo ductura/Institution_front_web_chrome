@@ -5,6 +5,13 @@
 // block id, and is never written into the document or the export.
 import type { EditorTocEntry, MoveDirection } from "../../../../../editor-core/src/outline/index.ts";
 
+/** Cuts to `max` code points (never inside a surrogate pair) and drops lone surrogates, which the server refuses. */
+export function cutCodePoints(text: string, max: number): string {
+  const whole = text.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/gu, "");
+  const points = Array.from(whole);
+  return points.length <= max ? whole : points.slice(0, max).join("");
+}
+
 export const MAX_NOTE_LENGTH = 300;
 export const MAX_QUESTION_LENGTH = 300;
 export const MAX_TERM_LENGTH = 80;
@@ -57,7 +64,7 @@ export type ChapterNotes = Readonly<Record<string, string>>;
 /** A note as stored: trimmed of control characters and cut to the limit. */
 export function cleanNote(text: string): string {
   // eslint-disable-next-line no-control-regex
-  return text.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/gu, "").slice(0, MAX_NOTE_LENGTH);
+  return cutCodePoints(text.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/gu, ""), MAX_NOTE_LENGTH);
 }
 
 export function withNote(notes: ChapterNotes, key: string, text: string): ChapterNotes {
@@ -121,7 +128,7 @@ const BLOCK_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0
 /** Text as the server stores it: no control characters, no outer whitespace, cut to `max`; "" when nothing is left. */
 export function cleanLine(text: string, max: number): string {
   // eslint-disable-next-line no-control-regex
-  return text.replace(/[\u0000-\u001f\u007f-\u009f]/gu, " ").slice(0, max).trim();
+  return cutCodePoints(text.replace(/[\u0000-\u001f\u007f-\u009f]/gu, " "), max).trim();
 }
 
 /** The plan as the server answered; anything malformed is dropped, never guessed. */
@@ -143,14 +150,19 @@ export function planFromServer(body: unknown): DraftPlan {
   return { question: typeof b.question === "string" && b.question !== "" ? b.question : null, purposes, terms };
 }
 
-/** The body of work.plan.put: only valid, live chapters; every text cleaned to the server's limits. */
+/**
+ * The body of work.plan.put: valid ids only, every text cleaned to the server's limits. A purpose is never dropped
+ * because its chapter is missing from the list the editor gives right now (it may be loading); only beyond the
+ * server's 200 are the purposes of chapters that no longer exist the first to go.
+ */
 export function planBody(plan: DraftPlan, liveKeys?: readonly string[]): { question: string | null; purposes: { nodeId: string; purpose: string }[]; terms: PlanTerm[] } {
-  const live = liveKeys ? new Set(liveKeys) : null;
-  const purposes = Object.entries(plan.purposes)
-    .filter(([k]) => BLOCK_ID.test(k) && (live === null || live.has(k)))
+  const live = liveKeys && liveKeys.length > 0 ? new Set(liveKeys) : null;
+  let purposes = Object.entries(plan.purposes)
+    .filter(([k]) => BLOCK_ID.test(k))
     .map(([nodeId, purpose]) => ({ nodeId, purpose: cleanLine(purpose, MAX_NOTE_LENGTH) }))
-    .filter((p) => p.purpose !== "")
-    .slice(0, MAX_PLAN_ITEMS);
+    .filter((p) => p.purpose !== "");
+  if (purposes.length > MAX_PLAN_ITEMS && live) purposes = [...purposes.filter((p) => live.has(p.nodeId)), ...purposes.filter((p) => !live.has(p.nodeId))];
+  purposes = purposes.slice(0, MAX_PLAN_ITEMS);
   const seen = new Set<string>();
   const terms: PlanTerm[] = [];
   for (const t of plan.terms) {
@@ -165,7 +177,7 @@ export function planBody(plan: DraftPlan, liveKeys?: readonly string[]): { quest
 }
 
 export function withQuestion(plan: DraftPlan, text: string): DraftPlan {
-  return { ...plan, question: text.trim() === "" ? null : text.slice(0, MAX_QUESTION_LENGTH) };
+  return { ...plan, question: text.trim() === "" ? null : cutCodePoints(text, MAX_QUESTION_LENGTH) };
 }
 export function withPurpose(plan: DraftPlan, key: string, text: string): DraftPlan {
   return { ...plan, purposes: withNote(plan.purposes, key, text) };
@@ -198,5 +210,18 @@ export function documentIdOfWorkPartsKey(workPartsKey: string): string | null {
     return typeof id === "string" && id !== "" ? id : null;
   } catch {
     return null;
+  }
+}
+
+/** How many old browser notes are longer than the plan keeps (they are cut on the move; the browser copy stays). */
+export function countCutNotes(storage: NoteStorage | null, workId: string): number {
+  try {
+    const raw = storage?.getItem(noteStorageKey(workId));
+    if (!raw) return 0;
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return 0;
+    return Object.values(parsed).filter((v) => typeof v === "string" && Array.from(v).length > MAX_NOTE_LENGTH).length;
+  } catch {
+    return 0;
   }
 }

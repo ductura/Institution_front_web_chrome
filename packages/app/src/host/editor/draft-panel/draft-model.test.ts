@@ -72,7 +72,7 @@ describe("chapter notes", () => {
 });
 
 // F4-PM2-R15: the plan on the server. Invented headings and terms only.
-import { documentIdOfWorkPartsKey, EMPTY_PLAN, MAX_DEFINITION_LENGTH, MAX_TERM_LENGTH, planBody, planFromServer, threadRows, withoutTerm, withPurpose, withQuestion, withTerm } from "./draft-model";
+import { cleanLine, countCutNotes, documentIdOfWorkPartsKey, MAX_QUESTION_LENGTH, EMPTY_PLAN, MAX_DEFINITION_LENGTH, MAX_TERM_LENGTH, planBody, planFromServer, threadRows, withoutTerm, withPurpose, withQuestion, withTerm } from "./draft-model";
 
 describe("the plan of the Draft panel", () => {
   it("reads the server's answer and drops what is malformed", () => {
@@ -81,13 +81,34 @@ describe("the plan of the Draft panel", () => {
     expect(planFromServer(null)).toEqual(EMPTY_PLAN);
     expect(planFromServer({ question: "", purposes: "x", terms: 3 })).toEqual(EMPTY_PLAN);
   });
-  it("sends only live chapters, cleaned to the server's limits", () => {
+  it("keeps a purpose even when the chapter is missing from the list right now; only beyond 200 do missing chapters go first", () => {
     const plan = withPurpose(withPurpose(EMPTY_PLAN, id(1), `${"a".repeat(400)}  `), id(3), "druga");
     const body = planBody(plan, [id(1)]);
-    expect(body.purposes).toHaveLength(1);
-    expect(body.purposes[0]!.purpose).toHaveLength(MAX_NOTE_LENGTH);
-    expect(planBody(plan, [id(1), id(3)]).purposes).toHaveLength(2);
+    expect(body.purposes).toHaveLength(2);
+    expect(body.purposes.find((p) => p.nodeId === id(1))!.purpose).toHaveLength(MAX_NOTE_LENGTH);
     expect(planBody({ ...EMPTY_PLAN, purposes: { "not-an-id": "x" } }).purposes).toEqual([]);
+    const many: Record<string, string> = {};
+    for (let i = 0; i < 201; i += 1) many[id(i)] = "x";
+    const kept = planBody({ ...EMPTY_PLAN, purposes: many }, [id(200)]).purposes;
+    expect(kept).toHaveLength(200);
+    expect(kept[0]!.nodeId).toBe(id(200));
+  });
+  it("never cuts inside a surrogate pair and drops lone halves, as the server refuses them", () => {
+    const emoji = "😀";
+    const cut = cleanLine(`${"a".repeat(MAX_TERM_LENGTH - 1)}${emoji}${emoji}`, MAX_TERM_LENGTH);
+    expect(Array.from(cut)).toHaveLength(MAX_TERM_LENGTH);
+    expect(cut.endsWith(emoji)).toBe(true);
+    expect(cleanLine("a\uD83Db", 10)).toBe("ab");
+    expect(cleanLine("a\uDE00b", 10)).toBe("ab");
+    const note = planBody({ ...EMPTY_PLAN, purposes: { [id(1)]: `${"b".repeat(MAX_NOTE_LENGTH - 1)}${emoji}x` } }).purposes[0]!.purpose;
+    expect(Array.from(note)).toHaveLength(MAX_NOTE_LENGTH);
+    expect(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/.test(note)).toBe(false);
+    expect(withQuestion(EMPTY_PLAN, `${"q".repeat(MAX_QUESTION_LENGTH - 1)}${emoji}${emoji}`).question).toSatisfy((q: string) => Array.from(q).length === MAX_QUESTION_LENGTH);
+  });
+  it("counts the old notes that are longer than the plan keeps", () => {
+    const storage = { getItem: () => JSON.stringify({ [id(1)]: "x".repeat(MAX_NOTE_LENGTH + 1), [id(3)]: "kratka" }), setItem: () => undefined };
+    expect(countCutNotes(storage, "w")).toBe(1);
+    expect(countCutNotes(null, "w")).toBe(0);
   });
   it("a purpose cannot start or end with a blank, as the server refuses it", () => {
     const body = planBody({ ...EMPTY_PLAN, purposes: { [id(1)]: "  ab  " } });
