@@ -10,6 +10,8 @@ import { fakeTimeMachinePort } from "../../student/time-machine/fake-port";
 import { restoreMessages } from "../../student/document-history/restore/messages.hr";
 import { timeMachineMessages } from "../../student/time-machine/messages.hr";
 import { workHistoryHr } from "../work-history/messages.hr";
+import { fakeDocumentHistoryPort } from "../../shared/document-history/fake-port";
+import { documentHistoryMessages } from "../../shared/document-history/messages.hr";
 import { HistorySection } from "./HistorySection";
 import { leftSectionsFor } from "./LeftSectionsHost";
 
@@ -84,6 +86,15 @@ describe("Povijest dokumenta in the left panel (PIL-D7-POVIJEST, mount)", () => 
     expect(el.querySelector("button[aria-haspopup=dialog]")?.textContent).toBe(workHistoryHr.title);
     expect(versions).toHaveBeenCalledWith("dok-1");
     expect(versions.mock.calls.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("F4-PM2-R14: HistorySection mounts the import history of the work on its own port", async () => {
+    const importsPort = fakeDocumentHistoryPort();
+    const read = vi.spyOn(importsPort, "read");
+    const el = await mount(createElement(HistorySection, { documentId: "dok-1", port: fakeTimeMachinePort(), importsPort }));
+    expect(el.querySelector(`section[aria-label="${documentHistoryMessages.title}"]`)).not.toBeNull();
+    expect(el.querySelectorAll("[data-import]")).toHaveLength(2);
+    expect(read).toHaveBeenCalledWith("dok-1");
   });
 
   it("HistorySection offers no restore while the list cannot be read", async () => {
