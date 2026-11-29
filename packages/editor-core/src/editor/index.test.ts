@@ -37,6 +37,8 @@ const PUBLIC_NAMES = [
     "Paste", "Sub", "Sup", "Table", "V4_CORE_EXTENSIONS", "V4_EXTENSION_NAMES", "blockAtomFromAttrs",
     "blockAtomToAttrs", "canonicalToTiptapV4", "codeBlockTab", "createEditorExtensionsV4", "createProvenanceGuard",
     "isBlockAtomType", "markToTiptapV4", "tidyText", "tiptapToCanonicalV4", "validBlockAtom",
+    // v4 stored document (KR-V4-WEB part 1, not yet called by any work)
+    "replaceWithStoredDocumentV4", "storableDocumentV4",
 ];
 
 describe("editor-core entry @/editor", () => {
