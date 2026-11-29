@@ -101,7 +101,7 @@ jobs:
           t=false
           if grep -Ev '^src/client/' <<< "$files" | grep -Eq '^(src/|test/|tests/|e2e/|locales/|config/|public/|scripts/)'; then t=true; fi
           c="$(hit '^(src/client/|packages/editor-core/)')"
-          u="$(hit '^(packages/|catalog/|src/|scripts/forbidden-terms/|locales/)')"
+          u="$(hit '^(packages/|catalog/|src/|scripts/forbidden-terms/|scripts/tekst-lint/|locales/)')"
           a="$(hit '^(packages/|src/|locales/)')"
           b="$(hit '^(catalog/|packages/ui/)')"
           s="$(hit '^(packages/app/src/host/editor/|e2e/sistem/|playwright\.sistem\.config\.ts$|src/client/migration-contract)')"
@@ -324,6 +324,11 @@ jobs:
       - name: Typecheck
         if: matrix.part == 'checks'
         run: pnpm -r run typecheck --incremental --tsBuildInfoFile .tsbuildinfo
+      # WEB-TEKST-LINT: texts of the interface (messages.hr.ts); fails only on findings
+      # that are not in scripts/tekst-lint/postojece.json. Plain node, no build needed.
+      - name: Tekst-lint (Croatian interface texts)
+        if: matrix.part == 'checks'
+        run: pnpm run tekst:lint
       - name: Typecheck of src/client
         if: matrix.part == 'checks' && needs.changes.outputs.client == 'true'
         working-directory: src/client
