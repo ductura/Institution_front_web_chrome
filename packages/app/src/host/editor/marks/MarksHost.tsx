@@ -22,6 +22,7 @@ import { GHOST_KEY, ghostPlugin } from "./ghost";
 import { pageStarts, readPageEstimate, watchPageEstimate } from "./page-estimate";
 import { cardFits, requestCommentCard, requestCommentFocus } from "../comments/comment-card";
 import { askSourceInstead, holeNeedsSource, linkHoleToSource, sourcesOf } from "./hole-source";
+import { linkedCiteAt, showInLiterature, type CitePick } from "./cite-source";
 
 const NEED_ALERT = "marks-need-proof";
 
@@ -63,15 +64,31 @@ function marksPlugin() {
  * when there is another mark of the kind, and for "Za provjeru" "Provjereno, ukloni" (only when the
  * text can be written; a submitted work only explains).
  */
-export function MarkActions({ place, more, editable, onNext, onRemove, onLink, sources, onSource, onAskSource }: {
+export function MarkActions({ place, more, editable, onNext, onRemove, onLink, sources, onSource, onAskSource, entry, onShowSource, onGoOn }: {
   place: Place; more: boolean; editable: boolean; onNext: () => void; onRemove: () => void; onLink: () => void;
   /** ED-104: set when the hole asks for a source; the work's sources to choose from. */
   sources?: readonly { id: string; label: string }[];
   onSource?: (id: string) => void;
   onAskSource?: () => void;
+  /** ED-132: for a linked citation, its source's entry in the bibliography. */
+  entry?: string;
+  onShowSource?: () => void;
+  onGoOn?: () => void;
 }) {
   const hole = place.kind === "hole";
   const plain = place.kind === "plain";
+  if (place.kind === "cite" && entry !== undefined && onShowSource) {
+    return (
+      <>
+        <p className={styles.entry}>{entry}</p>
+        <p>{t.actions.citeEntry}</p>
+        <div className={styles.actions}>
+          <Button tone="quiet" onClick={onShowSource}>{t.actions.showSource}</Button>
+          {editable && onGoOn && <Button onClick={onGoOn}>{t.actions.goOn}</Button>}
+        </div>
+      </>
+    );
+  }
   if (hole && sources && editable && onSource) {
     return (
       <>
@@ -106,7 +123,7 @@ export function MarkActions({ place, more, editable, onNext, onRemove, onLink, s
 export function MarksHost() {
   const editor = useLocalEditor();
   const [legend, setLegend] = useState(false);
-  const [pick, setPick] = useState<{ x: number; y: number; at: Place[] } | null>(null);
+  const [pick, setPick] = useState<{ x: number; y: number; at: Place[]; cite?: CitePick } | null>(null);
   const [width, setWidth] = useState(() => (typeof window === "undefined" ? 0 : window.innerWidth));
   // ED-126: "Procjena stranica u rubu" from the view menu.
   const [pagesOn, setPagesOn] = useState(false);
@@ -164,6 +181,9 @@ export function MarksHost() {
         openComment(hit.pos);
         return;
       }
+      // ED-132: a citation linked to a source, with no other mark there, says how it will stand in Literatura.
+      const cite = hit && at.length === 0 ? linkedCiteAt(editor.state.doc, hit) : null;
+      if (cite) { setPick({ x: event.clientX, y: event.clientY + 12, at: [cite.place], cite }); return; }
       setPick(at.length ? { x: event.clientX, y: event.clientY + 12, at } : null);
     };
     dom.addEventListener("click", onClick);
@@ -237,7 +257,10 @@ export function MarksHost() {
                 onLink={() => { setPick(null); requestPanel("sources"); }}
                 sources={holeNeedsSource(editor.state.doc, pick.at[0]!) ? sourcesOf(editor.state.doc) : undefined}
                 onSource={(id) => { const p = pick.at[0]!; setPick(null); linkHoleToSource(editor, p, id); }}
-                onAskSource={() => { const p = pick.at[0]!; setPick(null); askSourceInstead(editor, p); }} />}
+                onAskSource={() => { const p = pick.at[0]!; setPick(null); askSourceInstead(editor, p); }}
+                entry={pick.cite?.entry}
+                onShowSource={pick.cite ? () => { const c = pick.cite!; setPick(null); showInLiterature(c.entry); } : undefined}
+                onGoOn={pick.cite ? () => { const c = pick.cite!; setPick(null); editor.chain().setTextSelection(c.place.to).focus().run(); } : undefined} />}
           <Button tone="quiet" onClick={() => setPick(null)}>{t.close}</Button>
         </div>
       ) : null}

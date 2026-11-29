@@ -2,11 +2,12 @@
 // When the server changes a contract, the extract and its vectors are regenerated and this file fails in
 // CI before the merge, not in the app. For each vector with a JSON answer the reader (createApi in api.ts)
 // must accept the valid answer, refuse a field of the wrong type and refuse an answer that lacks a required
-// field. Every vector with an object answer must make at least one such negative check, or be listed in
-// NO_MUTABLE_FIELDS below, so a field behind $ref/anyOf/oneOf is never skipped without a trace.
+// field. Negative checks use the outer schema and any uniquely discriminated union branch. Every vector
+// with an object answer needs at least one negative check or an explicit entry in NO_MUTABLE_FIELDS.
 import { describe, expect, it } from "vitest";
 import { createApi, RESPONSES, type ApiOperationId, type Input } from "./api";
 import vectors from "./migration-contract-vectors.generated.json" with { type: "json" };
+import { matchesSchema } from "./schema-check";
 
 const BASE_URL = "https://ductura.example.invalid";
 type Vector = (typeof vectors)[number];
@@ -25,7 +26,7 @@ function isObject(value: unknown): value is Json {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** A value of another JSON type than the given one. */
+/** The existing type-or-shape mutation for fields declared on the outer schema. */
 function otherType(value: unknown): unknown {
   return typeof value === "string" ? 12345 : { wrong: true };
 }
@@ -35,11 +36,9 @@ function schemaOf(vector: Vector): Json | undefined {
   return spec?.content?.["application/json"]?.schema as Json | undefined;
 }
 
-/** Vectors (`route name`) whose answer has no field this test can mutate (fields behind $ref/anyOf/oneOf, or an empty object). */
-// 69 answers are a top-level anyOf (no `properties` to mutate) and 2 have properties without a plain type/const.
+/** Vectors (`route name`) without a supported single-field mutation. */
+// Their unions lack a unique discriminator for the vector, or the outer schema has no directly mutable field.
 const NO_MUTABLE_FIELDS = new Set<string>([
-  "auth.webauthn-challenge.post assertion",
-  "auth.webauthn-challenge.post registration",
   "collaboration.comments.post created",
   "collaboration.comments.post created-general",
   "collaboration.comments.post created-general-without-revision",
@@ -49,10 +48,6 @@ const NO_MUTABLE_FIELDS = new Set<string>([
   "collaboration.revision-requests.post applied",
   "collaboration.revision-requests.post created",
   "collaboration.revision-requests.post listed",
-  "course.aggregate.get course-aggregate",
-  "course.aggregate.get suppressed",
-  "institution.teaching-team-view.get success-assistant",
-  "institution.teaching-team-view.get success-holder",
   "live.document.get state",
   "live.document.get submitted",
   // mentorship.working-style.get (MEN-R09): the answer is anyOf (text or nulls), so no single properties list to mutate.
@@ -60,10 +55,6 @@ const NO_MUTABLE_FIELDS = new Set<string>([
   "mentorship.working-style.get written",
   "ops.events.get empty",
   "ops.events.get page",
-  "profile.staff-affiliation.get confirmed",
-  "profile.staff-affiliation.get missing",
-  "public.verification.post match",
-  "public.verification.post no-match",
   "student.assistant-request.post ai-disabled",
   "student.assistant-request.post budget-exceeded",
   "student.assistant-request.post completed",
@@ -73,48 +64,12 @@ const NO_MUTABLE_FIELDS = new Set<string>([
   "student.assistant-request.post provider-failed",
   "student.assistant-request.post purpose-not-allowed",
   "student.assistant-request.post request-outcome-unknown",
-  "student.submission.get ceka",
-  "student.submission.get none",
-  "student.submission.get potvrdeno",
-  // work-team (SRV#729): answers are a top-level anyOf discriminated by `state`.
-  "student.work-team-contribution.get disabled",
-  "student.work-team-contribution.get failed",
-  "student.work-team-contribution.get none",
-  "student.work-team-contribution.get pending",
-  "student.work-team-contribution.get ready",
-  "student.work-team.get disabled",
-  "student.work-team.get member",
-  "student.work-team.get none",
-  "student.work-team.get none-teacher-forms",
-  "student.work-team.post created",
-  "student.work-team.post joined",
-  "student.work-team.post left",
-  "teacher.declaration-second.get bound-declaration",
-  "teacher.declaration-second.get bound-with-conversation",
-  "teacher.declaration-second.get no-live-submission",
-  "teacher.declaration-third.get bound-declaration",
-  "teacher.declaration-third.get bound-with-conversation",
-  "teacher.declaration-third.get no-live-submission",
-  "teacher.declaration.get bound-declaration",
-  "teacher.declaration.get no-live-submission",
-  "teacher.mentorship-request-decision.post approve",
-  "teacher.mentorship-request-decision.post decline-with-reason",
-  "teacher.mentorship-request-decision.post decline-without-reason",
   "teacher.merlin-package.get expired",
   "teacher.merlin-package.get failed",
   "teacher.merlin-package.get queued",
   "teacher.merlin-package.get ready",
-  "teacher.submission-receipt.get ceka",
-  "teacher.submission-receipt.get none",
-  "teacher.submission-receipt.get potvrdeno",
-  "teacher.work-team-contribution.get disabled",
-  "teacher.work-team-contribution.get failed",
-  "teacher.work-team-contribution.get none",
-  "teacher.work-team-contribution.get pending",
-  "teacher.work-team-contribution.get ready",
   "work.comment-drafts.post reply-created",
   "work.comment-drafts.post thread-created",
-  "work.export-pdf.get ordinary",
   // work.restore.post (INT-21 C): recorded/already_recorded with a revision, or no_matching_revision alone.
   "work.restore.post already-recorded",
   "work.restore.post no-matching-revision",
@@ -124,16 +79,154 @@ const NO_MUTABLE_FIELDS = new Set<string>([
   "work.version.get snapshot",
 ]);
 
-/** The negative checks one object answer supports: fields with a plain type/const, and required fields present. */
-function negativeChecks(vector: Vector, body: Json): { wrongType: string[]; missing: string[] } {
-  const schema = schemaOf(vector);
-  const properties = isObject(schema?.properties) ? schema.properties : {};
-  const required = Array.isArray(schema?.required) ? (schema.required as string[]) : [];
+function propertiesOf(schema: Json | undefined): Json {
+  return isObject(schema?.properties) ? schema.properties : {};
+}
+
+function requiredOf(schema: Json | undefined): string[] {
+  return Array.isArray(schema?.required) ? (schema.required as string[]) : [];
+}
+
+type CheckSource = { schema: Json | undefined; matchesSibling?: (answer: Json) => boolean };
+
+/** Select a branch using only fields that every branch requires to have a JSON const. */
+function selectBranch(branches: unknown, body: Json): CheckSource | undefined {
+  if (!Array.isArray(branches) || !branches.every(isObject)) return undefined;
+  const tagged = branches.map((schema) => {
+    const properties = propertiesOf(schema);
+    const tags = new Map<string, unknown>();
+    for (const key of requiredOf(schema)) {
+      const property = properties[key];
+      if (isObject(property) && Object.hasOwn(property, "const")) tags.set(key, property.const);
+    }
+    return { schema, tags };
+  });
+  const [first] = tagged;
+  if (!first) return undefined;
+  const shared = [...first.tags.keys()].filter((key) => tagged.every(({ tags }) => tags.has(key)));
+  if (shared.length === 0) return undefined;
+
+  // Use the contract's JSON equality on the tags alone. The reader still tests the full mutation.
+  const matchesTags = (tags: Map<string, unknown>, answer: Json) =>
+    shared.every((key) => Object.hasOwn(answer, key) && matchesSchema({ const: tags.get(key) }, answer[key]));
+  const [selected, tied] = tagged.filter(({ tags }) => matchesTags(tags, body));
+  if (!selected || tied) return undefined;
   return {
-    wrongType: Object.keys(body).filter((key) => key in properties && isObject(properties[key]) && ("type" in properties[key] || "const" in properties[key])),
-    missing: required.filter((key) => key in body),
+    schema: selected.schema,
+    matchesSibling: (answer) => tagged.some((branch) => branch !== selected && matchesTags(branch.tags, answer)),
   };
 }
+
+function wrongBranchValue(property: Json, value: unknown): unknown {
+  // An arbitrary object may still satisfy an object field in a branch.
+  const wrong = isObject(value) ? 12345 : otherType(value);
+  if (Object.hasOwn(property, "const")) return wrong;
+  const types = Array.isArray(property.type) ? property.type : [property.type];
+  const allowsWrongType = typeof wrong === "number"
+    ? types.includes("number") || types.includes("integer")
+    : types.includes("object");
+  return allowsWrongType ? undefined : wrong;
+}
+
+/** Collect single-field mutations while retaining the outer schema's existing checks. */
+function negativeChecks(schema: Json | undefined, body: Json) {
+  const sources: CheckSource[] = [{ schema }];
+  for (const keyword of ["anyOf", "oneOf"] as const) {
+    const selected = selectBranch(schema?.[keyword], body);
+    if (selected) sources.push(selected);
+  }
+
+  const wrongType = new Map<string, unknown>();
+  const missing = new Set<string>();
+  for (const { schema: source, matchesSibling } of sources) {
+    const properties = propertiesOf(source);
+    for (const key of Object.keys(body)) {
+      const property = properties[key];
+      if (wrongType.has(key) || !isObject(property) || !("type" in property || Object.hasOwn(property, "const"))) continue;
+      const wrong = matchesSibling ? wrongBranchValue(property, body[key]) : otherType(body[key]);
+      // A changed discriminator can make an otherwise invalid mutation valid in a sibling branch.
+      if (wrong !== undefined && !matchesSibling?.({ ...body, [key]: wrong })) wrongType.set(key, wrong);
+    }
+    // Removing a shared discriminator also rules out every sibling because each requires it.
+    for (const key of requiredOf(source)) if (Object.hasOwn(body, key)) missing.add(key);
+  }
+  return { wrongType, missing };
+}
+
+describe.each(["anyOf", "oneOf"] as const)("response mutations for %s", (keyword) => {
+  const branch = (state: unknown) => ({
+    type: "object",
+    properties: { state: { const: state }, payload: { type: "object" } },
+    required: ["state", "payload"],
+  });
+  const body = { state: "ready", payload: {} };
+  const branches = [branch("pending"), branch("ready")];
+  const empty = { wrongType: new Map(), missing: new Set() };
+
+  it("checks the selected branch and still checks the outer schema", () => {
+    const schema = {
+      [keyword]: branches,
+      properties: { meta: { type: "object", additionalProperties: false } },
+      required: ["meta"],
+    };
+    const checks = negativeChecks(schema, { ...body, meta: {} });
+    expect(checks.wrongType).toEqual(new Map<string, unknown>([
+      ["meta", { wrong: true }], ["state", 12345], ["payload", 12345],
+    ]));
+    expect(checks.missing).toEqual(new Set(["meta", "state", "payload"]));
+  });
+
+  it("skips a replacement that can validate in a sibling branch", () => {
+    const schema = { [keyword]: [branch("ready"), branch(12345)] };
+    expect(matchesSchema(schema, { ...body, state: 12345 })).toBe(true);
+    const checks = negativeChecks(schema, body);
+    expect(checks.wrongType).toEqual(new Map([["payload", 12345]]));
+    expect(checks.missing).toEqual(new Set(["state", "payload"]));
+  });
+
+  it("compares JSON discriminator values regardless of object key order", () => {
+    const schema = { [keyword]: [branch({ a: 1, b: 2 }), branch(null)] };
+    const checks = negativeChecks(schema, { ...body, state: { b: 2, a: 1 } });
+    expect(checks.missing).toEqual(new Set(["state", "payload"]));
+  });
+
+  it("skips a replacement whose type the field allows", () => {
+    const ready = branch("ready");
+    const schema = { [keyword]: [
+      { ...ready, properties: { ...ready.properties, payload: { type: ["object", "integer"] } } },
+      branch("pending"),
+    ] };
+    const checks = negativeChecks(schema, body);
+    expect(checks.wrongType).toEqual(new Map([["state", 12345]]));
+    expect(checks.missing).toEqual(new Set(["state", "payload"]));
+  });
+
+  it.each([
+    { name: "duplicate matching tags", variants: [branch("ready"), branch("ready")], answer: body },
+    { name: "a missing tag", variants: branches, answer: { payload: {} } },
+    { name: "an unknown tag", variants: branches, answer: { ...body, state: "unknown" } },
+    { name: "an optional tag", variants: [branch("ready"), { ...branch("pending"), required: ["payload"] }], answer: body },
+    { name: "a branch with no object schema", variants: [branch("ready"), true], answer: body },
+  ])("adds no branch checks for $name", ({ variants, answer }) => {
+    expect(negativeChecks({ [keyword]: variants }, answer)).toEqual(empty);
+  });
+
+  it("uses all shared tags together", () => {
+    const scopedBranch = (state: string, scope: string) => {
+      const base = branch(state);
+      return {
+        ...base,
+        properties: { ...base.properties, scope: { const: scope } },
+        required: [...base.required, "scope"],
+      };
+    };
+    const schema = { [keyword]: [
+      scopedBranch("ready", "a"), scopedBranch("ready", "b"), scopedBranch("pending", "c"),
+    ] };
+    expect(negativeChecks(schema, { ...body, scope: "b" }).missing).toEqual(new Set(["state", "payload", "scope"]));
+    expect(negativeChecks(schema, { ...body, scope: "c" })).toEqual(empty);
+  });
+});
 
 const multipart = (v: Vector) => (v.request as { headers?: Record<string, string> }).headers?.["content-type"]?.startsWith("multipart/") === true;
 const successes = vectors.filter((v) => v.response.status < 400 && (v.response as { contentType?: string }).contentType?.startsWith("application/json") === true);
@@ -163,15 +256,15 @@ describe("client reader against the migration vectors", () => {
 
     if (isObject(body)) {
       it(`${id} ${vector.name}: refuses a wrong type and a missing required field`, async () => {
-        const { wrongType, missing } = negativeChecks(vector, body);
+        const { wrongType, missing } = negativeChecks(schemaOf(vector), body);
         const label = `${id} ${vector.name}`;
         if (NO_MUTABLE_FIELDS.has(label)) {
-          expect(wrongType.length + missing.length, `${label} is listed as unmutable but has fields to mutate`).toBe(0);
+          expect(wrongType.size + missing.size, `${label} is listed as unmutable but has fields to mutate`).toBe(0);
           return;
         }
-        expect(wrongType.length + missing.length, `${label} has no field to mutate: fix the vector or list it in NO_MUTABLE_FIELDS`).toBeGreaterThan(0);
-        for (const key of wrongType) {
-          expect(await read({ ...body, [key]: otherType(body[key]) }), `${key} of the wrong type`).toEqual({ ok: false, status, code: "unexpected" });
+        expect(wrongType.size + missing.size, `${label} has no field to mutate: fix the vector or list it in NO_MUTABLE_FIELDS`).toBeGreaterThan(0);
+        for (const [key, value] of wrongType) {
+          expect(await read({ ...body, [key]: value }), `${key} of the wrong type`).toEqual({ ok: false, status, code: "unexpected" });
         }
         for (const key of missing) {
           const { [key]: _removed, ...rest } = body;

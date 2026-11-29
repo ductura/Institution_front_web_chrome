@@ -64,6 +64,11 @@ export const marksHr = {
     allSources: (n: number) => `Svi izvori (${n})`,
     newSource: "Dodaj novi izvor…",
     askSource: "Zapravo treba izvor",
+    // ED-132 (prototype text2.js t2Bib, t2Cont): a citation linked to a source.
+    citeTitle: "Navod je povezan s izvorom",
+    citeEntry: "Ovako će izvor stajati u popisu literature na kraju rada.",
+    showSource: "Pokaži u literaturi",
+    goOn: "Nastavi pisati",
   },
   // INVENTAR §2.6 text2 "Privatna bilješka" and level 3/4 marks are not drawn here:
   // no API for private notes (Q-6), advice and origin marks wait on other tasks (B-1, C-13).
