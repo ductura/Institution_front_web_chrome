@@ -12,12 +12,17 @@ export type Facts = {
   readonly state: ServerState;
   readonly previousId: string | null;
   readonly nextId: string | null;
+  /** F4-NAS-R16: the open return of the work (work.revision-due.get); null when there is none or it could not be read. */
+  readonly revisionDue?: RevisionDue | null;
   /** Only for a signed receipt. */
   readonly receipt: {
     readonly submittedAt: string; readonly dueAt: string; readonly afterDeadline: boolean;
     readonly version: number; readonly record: "continuous" | "with_gaps";
   } | null;
 };
+
+/** The deadline of the work's open return for revision (per work and round, not per request); dueAt null = no deadline. */
+export type RevisionDue = { readonly round: number; readonly dueAt: string | null };
 
 export type ProcessGap = { readonly previousEndedAt: string; readonly nextStartedAt: string };
 
@@ -38,10 +43,17 @@ export function stateLine(facts: Facts): string {
   return text.live;
 }
 
-/** "Slijed rada": only what the server states. Requests for a revision are another task (WEB-2151). */
+/** F4-NAS-R16: "Zatražena dorada, rok …" for an open return; "bez roka" when the server gives no deadline. */
+export const revisionDueText = (due: RevisionDue): string =>
+  due.dueAt === null || !Number.isFinite(Date.parse(due.dueAt)) ? text.seqRevisionNoDue : text.seqRevision(formatDateTimeHr(due.dueAt));
+
+/** "Slijed rada": only what the server states; the open return for revision comes after the submission (NAS-46). */
 export function sequence(facts: Facts): readonly string[] {
   const { receipt } = facts;
-  return receipt === null || !isSubmitted(facts) ? [] : [text.seqSubmitted(formatDateTimeHr(receipt.submittedAt), receipt.version)];
+  return [
+    ...(receipt === null || !isSubmitted(facts) ? [] : [text.seqSubmitted(formatDateTimeHr(receipt.submittedAt), receipt.version)]),
+    ...(facts.revisionDue ? [revisionDueText(facts.revisionDue)] : []),
+  ];
 }
 
 export type Link = { readonly key: string; readonly label: string; readonly path: string };
