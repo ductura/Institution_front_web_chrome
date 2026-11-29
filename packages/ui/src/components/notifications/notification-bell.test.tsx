@@ -44,3 +44,23 @@ describe("NotificationBell", () => {
     expect(html({ defaultOpen: true, status: "unavailable" })).toContain("Obavijesti nisu dostupne.");
   });
 });
+
+describe("VIZ-POLIR-1: the badge is readable in both themes (Figma L-01, gold)", () => {
+  it("draws the count in accent-ink on accent, 4.5:1 or more light and dark", async () => {
+    const { readFileSync } = await import("node:fs");
+    const css = readFileSync(new URL("./NotificationBell.module.css", import.meta.url), "utf8");
+    const badge = css.slice(css.indexOf(".badge {")).split("}")[0]!;
+    expect(badge).toMatch(/background:\s*var\(--accent\)/);
+    expect(badge).toMatch(/color:\s*var\(--accent-ink\)/);
+    const globals = readFileSync(new URL("../../tokens/globals.css", import.meta.url), "utf8");
+    const hex = (block: string, name: string) => block.match(new RegExp(`${name}:\\s*(#[0-9a-fA-F]{6})`))![1]!;
+    const lum = (h: string) => {
+      const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((s) => (s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+    };
+    const ratio = (a: string, b: string) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi! + 0.05) / (lo! + 0.05); };
+    const blocks = [...globals.matchAll(/\{([^}]*--accent-ink:[^}]*)\}/g)].map((m) => m[1]!);
+    expect(blocks.length).toBeGreaterThanOrEqual(2);
+    for (const block of blocks) expect(ratio(hex(block, "--accent"), hex(block, "--accent-ink"))).toBeGreaterThanOrEqual(4.5);
+  });
+});

@@ -57,6 +57,8 @@ for (const role of ["student", "teacher", "institution_admin"] as const) {
   test(`the shell of the ${role} links to the statement`, async ({ page }) => {
     await fakeServer(page, role);
     await page.goto("/aplikacija/");
+    // VIZ-POLIR-1: from 800 px the statement waits under "Više" in the rail's foot.
+    await page.getByRole("complementary").getByRole("button", { name: "Više" }).click();
     const link = page.getByRole("complementary").getByRole("link", { name: "Izjava o pristupačnosti" });
     await expect(link).toHaveAttribute("href", "/aplikacija/pristupacnost");
     await link.click();

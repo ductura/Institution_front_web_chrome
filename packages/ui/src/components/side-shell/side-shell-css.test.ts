@@ -12,7 +12,7 @@ describe("STU-R07 / P-13: below 800 px the bell and Odjava need no menu", () => 
     expect(narrow).toMatch(/\.foot\s*\{[^}]*display:\s*flex/);
   });
   it("hides only the context, quiet links and theme button until the menu opens", () => {
-    const hidden = narrow.match(/\.foot > :is\(([^)]*)\)\s*\{\s*display:\s*none/);
+    const hidden = narrow.match(/:is\(\.foot, \.more\) > :is\(([^)]*)\)\s*\{\s*display:\s*none/);
     expect(hidden?.[1]).toBe(".context, .quiet, .footButton");
     expect(hidden?.[1]).not.toMatch(/tools|account/);
   });
@@ -35,5 +35,32 @@ describe("VIZ-MOB-TRAKA-1: one row of 56 px at 640 px and below", () => {
   it("keeps the title to one line and Odjava under ⋯ until it opens", () => {
     expect(block(".title")).toMatch(/white-space:\s*nowrap[^}]*text-overflow:\s*ellipsis/);
     expect(block('.side[data-here="true"]:not([data-open="true"]) .account')).toMatch(/display:\s*none/);
+  });
+});
+
+describe("VIZ-POLIR-1: the rail's labels, the open item and the path bar", () => {
+  const top = css.slice(0, css.indexOf("@media"));
+  const rule = (selector: string) => top.slice(top.indexOf(`${selector} {`)).split("}")[0]!;
+  it("breaks the rail's labels only between words, and nothing in the foot mid-word", () => {
+    expect(rule(".nav a")).toMatch(/font-size:\s*var\(--fs-2xs\)/);
+    expect(rule(".nav a")).toMatch(/overflow-wrap:\s*normal/);
+    expect(css).not.toMatch(/hyphens:\s*auto/);
+    expect(css).not.toMatch(/overflow-wrap:\s*break-word/);
+  });
+  it("draws the open item as the switch's 8 % pill in full ink, not bold", () => {
+    const open = rule('.nav a[aria-current="page"]');
+    expect(open).toMatch(/background:\s*color-mix\(in srgb, var\(--ink\) 8%, transparent\)/);
+    expect(open).toMatch(/color:\s*var\(--ink\)/);
+    expect(open).not.toMatch(/font-weight:\s*[6-9]00/);
+  });
+  it("does not make the path bar sticky, so the sticky teacher work bar (top 0, z-index 5) is never covered", () => {
+    expect(rule(".topbar")).not.toMatch(/position:\s*sticky/);
+  });
+  it("makes the path bar glass with the blur on a layer, and hides it at 640 px and below", () => {
+    expect(rule(".topbar")).toMatch(/background:\s*var\(--glass-fill\), var\(--glass-bar\)/);
+    expect(rule(".topbar")).not.toMatch(/backdrop-filter/);
+    expect(rule(".topbar::before")).toMatch(/backdrop-filter:\s*var\(--glass-blur\)/);
+    const small = css.slice(css.indexOf("@media (max-width: 640px)"));
+    expect(small.slice(small.indexOf(".topbar {")).split("}")[0]).toMatch(/display:\s*none/);
   });
 });

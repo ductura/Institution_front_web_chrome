@@ -4,6 +4,11 @@ export const sideShellHr = {
   menu: "Izbornik",
   /** VIZ-MOB-TRAKA-1: the back link of the row at 640 px and below, before the parent's name ("Natrag: Moji kolegiji"). */
   back: "Natrag",
+  /** VIZ-POLIR-1 (Figma N-00 "Gornja traka", "Put (mrvice)"): the name of the path above the page, and its first step. */
+  breadcrumb: "Put do stranice",
+  breadcrumbHome: "Početna",
+  /** VIZ-POLIR-1 (Figma L-01 "D Izbornik Više"): the rail's button that opens the quiet links of the foot. */
+  more: "Više",
   /** The mark's name for assistive technology, by role. */
   home: {
     student: "Ductura, studentska početna",

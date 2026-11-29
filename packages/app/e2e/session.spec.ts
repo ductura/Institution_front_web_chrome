@@ -116,6 +116,8 @@ test("a student lands on Vaš studentski prostor with the institution's name, wi
   await expect(page).toHaveURL(/\/aplikacija\/zadaci$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Vaš studentski prostor");
   await expect(page.getByText("Izmišljeni zadatak 1")).toBeVisible();
+  // VIZ-POLIR-1: from 800 px the institution and the quiet links wait under "Više".
+  await page.getByRole("complementary").getByRole("button", { name: "Više" }).click();
   await expect(page.getByText(INSTITUTION)).toBeVisible();
   expect(seen.me).toBe(1);
   await axe(page);
@@ -150,6 +152,8 @@ test("a teacher lands on /nastavnik and an administrator on /ustanova", async ({
   await expect(page).toHaveURL(/\/aplikacija\/nastavnik$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Moji kolegiji");
   await expect(page.getByText("Izmišljeni kolegij nastavnika")).toBeVisible();
+  // VIZ-POLIR-1: from 800 px the institution and the quiet links wait under "Više".
+  await page.getByRole("complementary").getByRole("button", { name: "Više" }).click();
   await expect(page.getByText(INSTITUTION)).toBeVisible();
   await axe(page);
 
@@ -166,6 +170,8 @@ test("a teacher lands on /nastavnik and an administrator on /ustanova", async ({
   await page.goto("/aplikacija/zadaci");
   await expect(page).toHaveURL(/\/aplikacija\/ustanova$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pregled ustanove");
+  // VIZ-POLIR-1: from 800 px the institution and the quiet links wait under "Više".
+  await page.getByRole("complementary").getByRole("button", { name: "Više" }).click();
   await expect(page.getByText(INSTITUTION)).toBeVisible();
   await axe(page);
   expect(errors).toEqual([]);
@@ -462,6 +468,8 @@ test("401 during course creation returns to the administrator's Chrome route aft
 test("Kako Ductura radi opens the explanation inside the signed-in shell", async ({ page }) => {
   const seen = await fakeServer(page, { status: 200, body: { role: "student", institutionName: INSTITUTION } });
   await page.goto("/aplikacija/zadaci");
+  // VIZ-POLIR-1: from 800 px the institution and the quiet links wait under "Više".
+  await page.getByRole("complementary").getByRole("button", { name: "Više" }).click();
   await page.getByRole("link", { name: "Kako Ductura radi" }).click();
   await expect(page).toHaveURL(/\/aplikacija\/kako-radi$/);
   await expect(page.getByRole("heading", { name: "Kako Ductura radi", level: 1 })).toBeVisible();

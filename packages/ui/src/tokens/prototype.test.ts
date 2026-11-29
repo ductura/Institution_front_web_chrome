@@ -69,11 +69,11 @@ describe("prototype.css: the prototype parity layer over globals.css", () => {
     expect(["--space-1", "--space-2", "--space-3", "--space-4"].map((name) => token(root, name))).toEqual(["4px", "8px", "12px", "16px"]);
   });
 
-  it("gives the student and the teacher their own page frame and error mark", () => {
+  it("gives every role one page frame (VIZ-POLIR-1) and the teacher its own error mark", () => {
     const root = rule(LAYER, DARK);
     const teacher = rule(LAYER, '[data-shell-role="teacher"]');
-    expect([token(root, "--main-w"), token(teacher, "--main-w")]).toEqual(["880px", "960px"]);
-    expect([token(root, "--main-narrow-w"), token(teacher, "--main-narrow-w")]).toEqual(["640px", "680px"]);
+    expect([token(root, "--main-w"), token(root, "--main-narrow-w"), token(root, "--main-pad-top")]).toEqual(["880px", "640px", "32px"]);
+    expect(teacher).not.toMatch(/--main-(w|narrow-w|pad-top|gap):/);
     expect([token(root, "--dialog-w"), token(teacher, "--dialog-w")]).toEqual(["480px", "520px"]);
     expect(token(teacher, "--field-invalid")).toBe("var(--warn)");
     expect(token(teacher, "--err-ink")).toBe("currentcolor");

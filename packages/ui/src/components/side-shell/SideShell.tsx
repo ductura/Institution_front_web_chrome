@@ -21,6 +21,15 @@ export type SideShellProps = {
   sideLabel: string;
   navLabel: string;
   items: readonly SideShellItem[];
+  /**
+   * VIZ-POLIR-1 (Figma N-00 "Gornja traka", "Put (mrvice)"): the path to this page, from the role's
+   * home to the page itself (the last step, not a link), in the glass bar above the page from 641 px.
+   */
+  crumbs?: readonly SideShellItem[];
+  /** Name of that path for assistive technology ("Put do stranice"). */
+  crumbsLabel?: string;
+  /** VIZ-POLIR-1 (Figma L-01 "Više"): the visible word of the rail's button that opens the foot's quiet links. */
+  moreLabel?: string;
   /** The href of the item this page belongs to, if any. */
   current?: string;
   /** The visible word of the button that opens the navigation below 800 px ("Izbornik"). */
@@ -73,17 +82,47 @@ function flipTheme() {
  * The prototypes' shell (VIZ-0; Ductura_student.html and Ductura_nastavnik.html
  * `.shell`, D-202): a 64 px side bar with the mark, the navigation in a
  * centred column and the foot (theme ◐, Odjava), and the page in
- * `<main id="sadrzaj">` at most 880 px wide (960 px for the teacher). There is
- * no top bar. Below 800 px the side bar becomes one row at the top with the
+ * `<main id="sadrzaj">` at most 880 px wide for every role (VIZ-POLIR-1). From
+ * 641 px a glass bar above the page carries the path to it (Figma N-00), and from
+ * 800 px the foot's quiet links wait under "Više" (Figma L-01). Below 800 px the side bar becomes one row at the top with the
  * name and "Izbornik"; the button opens the navigation and the foot in place,
  * under that row. Esc and following a link close it again.
  */
 export function SideShell({
   role = null, name, mark = "D", homeHref, homeLabel, sideLabel, navLabel, items, current, menuLabel, themeLabel,
-  context = null, links = [], help, tools, account, title = null, back = null, narrow = false, ownMain = false, navId = "bocna-navigacija", frame = "main", children,
+  context = null, links = [], help, tools, account, title = null, back = null, narrow = false, ownMain = false, navId = "bocna-navigacija", frame = "main",
+  crumbs = [], crumbsLabel, moreLabel, children,
 }: SideShellProps) {
   const [open, setOpen] = useState(false);
+  const [more, setMore] = useState(false);
   const menu = useRef<HTMLButtonElement>(null);
+  const moreButton = useRef<HTMLButtonElement>(null);
+  const morePanel = useRef<HTMLDivElement>(null);
+  const moreId = `${navId}-vise`;
+  const hasMore = moreLabel !== undefined && (context !== null || links.length > 0 || help !== undefined);
+
+  // "Više" (from 800 px) closes with Esc, a click outside it or a followed link; a dialog it opened keeps it open.
+  useEffect(() => {
+    if (!more) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || document.querySelector("dialog[open]")) return;
+      setMore(false);
+      moreButton.current?.focus();
+    };
+    const onDown = (event: PointerEvent) => {
+      if (document.querySelector("dialog[open]")) return;
+      const path = event.composedPath();
+      if (morePanel.current && path.includes(morePanel.current)) return;
+      if (moreButton.current && path.includes(moreButton.current)) return;
+      setMore(false);
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("pointerdown", onDown);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("pointerdown", onDown);
+    };
+  }, [more]);
 
   useEffect(() => {
     if (!open) return;
@@ -107,8 +146,36 @@ export function SideShell({
 
   // Following a link of the side bar closes it (the page changes in place).
   const closeOnLink = (event: { target: EventTarget }) => {
-    if (event.target instanceof Element && event.target.closest("a[href]") !== null) setOpen(false);
+    if (event.target instanceof Element && event.target.closest("a[href]") !== null) {
+      setOpen(false);
+      setMore(false);
+    }
   };
+
+  const quiet = (
+    <>
+      {context ? <p className={styles.context}>{context}</p> : null}
+      {links.map((link) => (
+        <a key={link.href} className={styles.quiet} href={link.href}
+          aria-current={current === link.href ? "page" : undefined}>{link.label}</a>
+      ))}
+      {help?.(styles.quiet ?? "")}
+    </>
+  );
+
+  const bar = crumbs.length > 0 ? (
+    <nav className={styles.topbar} aria-label={crumbsLabel}>
+      <ol className={styles.crumbs}>
+        {crumbs.map((crumb, at) => (
+          <li key={`${crumb.href}-${at}`}>
+            {at === crumbs.length - 1
+              ? <span aria-current="page">{crumb.label}</span>
+              : <a href={crumb.href}>{crumb.label}</a>}
+          </li>
+        ))}
+      </ol>
+    </nav>
+  ) : null;
 
   return (
     <div className={styles.shell} data-shell-role={role ?? undefined}>
@@ -141,26 +208,32 @@ export function SideShell({
           </nav>
         ) : null}
         <div className={styles.foot}>
-          {context ? <p className={styles.context}>{context}</p> : null}
           {tools !== undefined ? <div className={styles.tools}>{tools}</div> : null}
-          {links.map((link) => (
-            <a key={link.href} className={styles.quiet} href={link.href}
-              aria-current={current === link.href ? "page" : undefined}>{link.label}</a>
-          ))}
-          {help?.(styles.quiet ?? "")}
           <button type="button" className={styles.footButton} aria-label={themeLabel} onClick={flipTheme}>◐</button>
+          {hasMore ? (
+            <>
+              <button ref={moreButton} type="button" className={`${styles.footButton} ${styles.moreButton}`}
+                aria-expanded={more} aria-controls={moreId} onClick={() => setMore((was) => !was)}>
+                {moreLabel}
+              </button>
+              <div ref={morePanel} id={moreId} className={styles.more} data-open={more}>{quiet}</div>
+            </>
+          ) : quiet}
           {account !== undefined ? <div className={styles.account}>{account}</div> : null}
         </div>
       </aside>
-      {ownMain ? (
-        <div className={styles.own}>{children}</div>
-      ) : frame === "div" ? (
-        <div className={narrow ? `${styles.main} ${styles.narrow}` : styles.main}>{children}</div>
-      ) : (
-        <main id="sadrzaj" tabIndex={-1} className={narrow ? `${styles.main} ${styles.narrow}` : styles.main}>
-          {children}
-        </main>
-      )}
+      <div className={styles.column}>
+        {bar}
+        {ownMain ? (
+          <div className={styles.own}>{children}</div>
+        ) : frame === "div" ? (
+          <div className={narrow ? `${styles.main} ${styles.narrow}` : styles.main}>{children}</div>
+        ) : (
+          <main id="sadrzaj" tabIndex={-1} className={narrow ? `${styles.main} ${styles.narrow}` : styles.main}>
+            {children}
+          </main>
+        )}
+      </div>
     </div>
   );
 }
