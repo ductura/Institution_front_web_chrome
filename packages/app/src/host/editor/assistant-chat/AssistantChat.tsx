@@ -11,7 +11,7 @@ import {
   SHOWN, SUMMARY_MIN_WORDS, SUMMARY_PURPOSE, askablePurposes, clockOf, createAssistantPort, exchangesOf, heldChat, keepConversation, keptConversations, mergeConversations, newKey, requestsLeft, summaryOnlyOf, titleOf, wordCount,
   type AssistantPort, type AvailabilityRead, type ConversationRead, type ConversationsRead, type RemainingRead, type HeldChat, type Kept,
 } from "./assistant-chat";
-import { createAttachPort, type AttachPort } from "./declaration-attach";
+import { createAttachPort, type Attached, type AttachPort } from "./declaration-attach";
 import { assistantChatHr as t } from "./messages.hr";
 import { findPersonalData, removePersonalData, type PersonalDataFinding } from "./personal-data";
 import styles from "./AssistantChat.module.css";
@@ -170,7 +170,7 @@ export function AssistantChatView({ assignmentId, scope, readOnly, port, attachP
   }, [port, assignmentId, refreshRemaining, refreshList]);
 
   // F4-EDI-R07: which conversations the declaration attaches, read from the server (null: unknown).
-  const [attached, setAttached] = useState<ReadonlySet<string> | null>(null);
+  const [attached, setAttached] = useState<Attached | null>(null);
   const [savingId, setSavingId] = useState<string | null>(null);
   const [attachNote, setAttachNote] = useState<{ readonly text: string; readonly alert: boolean } | null>(null);
   const refreshAttached = useCallback(async (live: () => boolean = () => true) => {
@@ -185,16 +185,16 @@ export function AssistantChatView({ assignmentId, scope, readOnly, port, attachP
   }, [refreshAttached]);
 
   async function toggle(conversationId: string) {
-    if (attachPort === undefined || attached === null || savingId !== null) return;
-    const on = !attached.has(conversationId);
+    if (attachPort === undefined || attached === null || !attached.canChange || savingId !== null) return;
+    const on = !attached.ids.has(conversationId);
     setSavingId(conversationId);
     setAttachNote(null);
     try {
       const outcome = await attachPort.set(assignmentId, conversationId, on);
       if (outcome === "saved") {
-        const next = new Set(attached);
+        const next = new Set(attached.ids);
         if (on) next.add(conversationId); else next.delete(conversationId);
-        setAttached(next);
+        setAttached({ ids: next, canChange: true });
         setAttachNote({ text: on ? t.attach.saved : t.attach.removed, alert: false });
         setSay(on ? t.attach.saved : t.attach.removed);
         return;
@@ -304,7 +304,7 @@ export function AssistantChatView({ assignmentId, scope, readOnly, port, attachP
       <h3 id={`${ids}-title`} className={styles.title}>
         {t.title} <span className={`${styles.tag} ${prohibited || blocked ? styles.warn : styles.ok}`}>{tag}</span>
       </h3>
-      <p className={styles.asn}><b>{t.noticeLead}</b>{t.notice}{attached !== null && !readOnly ? t.attach.lead : ""}</p>
+      <p className={styles.asn}><b>{t.noticeLead}</b>{t.notice}{attached !== null && attached.canChange && !readOnly ? t.attach.lead : ""}</p>
       <p className={styles.sr} aria-live="polite" role="status">{say}</p>
 
       {!online ? <div className={`${styles.banner} ${styles.asb}`} role="status"><b>{t.offlineLead}</b>{t.offline}</div> : null}
@@ -369,8 +369,8 @@ export function AssistantChatView({ assignmentId, scope, readOnly, port, attachP
           ? <p className={attachNote.alert ? styles.error : styles.muted} role={attachNote.alert ? "alert" : undefined} data-attach-note>{attachNote.text}</p> : null}
         {newestFirst.map((k, i) => (
           <Conversation key={k.id} kept={k} read={reads[k.id]} open={i === 0} attach={{
-            attached: attached === null ? null : attached.has(k.id),
-            canChange: !readOnly && online && (savingId === null || savingId === k.id),
+            attached: attached === null ? null : attached.ids.has(k.id),
+            canChange: !readOnly && online && attached?.canChange === true && (savingId === null || savingId === k.id),
             saving: savingId === k.id,
             onToggle: () => void toggle(k.id),
           }} />

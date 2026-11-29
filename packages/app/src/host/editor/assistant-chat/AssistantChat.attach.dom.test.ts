@@ -51,11 +51,11 @@ describe("F4-EDI-R07 Asistent: Priloži izjavi", () => {
   const conv = (host: HTMLElement, id: string) => host.querySelector<HTMLElement>(`[data-conversation="${id}"]`)!;
   const button = (host: HTMLElement, id: string) => conv(host, id).querySelector<HTMLButtonElement>("button");
 
-  const fake = (attached: string[] | null, outcome: AttachOutcome = "saved") => {
+  const fake = (attached: string[] | null, outcome: AttachOutcome = "saved", canChange = true) => {
     const calls: [string, string, boolean][] = [];
     let reads = 0;
     const attachPort: AttachPort = {
-      attached: async () => { reads += 1; return attached === null ? null : new Set(attached); },
+      attached: async () => { reads += 1; return attached === null ? null : { ids: new Set(attached), canChange }; },
       set: async (a, id, on) => { calls.push([a, id, on]); return outcome; },
     };
     return { attachPort, calls, reads: () => reads };
@@ -119,6 +119,14 @@ describe("F4-EDI-R07 Asistent: Priloži izjavi", () => {
     expect(button(host, C1)).toBeNull();
   });
 
+  it("a confirmed declaration without a draft: shows its attachments, offers no change", async () => {
+    const host = await mount(fake([C1], "saved", false).attachPort);
+    expect(conv(host, C1).querySelector("summary")!.textContent).toContain(t.attach.attached);
+    expect(conv(host, C2).querySelector("summary")!.textContent).toContain(t.attach.notAttached);
+    expect(button(host, C1)).toBeNull();
+    expect(host.textContent).not.toContain(t.attach.lead.trim());
+  });
+
   it("read-only: shows the state, offers no change", async () => {
     const host = await mount(fake([C1]).attachPort, true);
     expect(conv(host, C1).querySelector("summary")!.textContent).toContain(t.attach.attached);
@@ -128,14 +136,34 @@ describe("F4-EDI-R07 Asistent: Priloži izjavi", () => {
 
 describe("F4-EDI-R07 createAttachPort over the declaration step's ports", () => {
   const chat = (id: string, attached: boolean | null) => ({ n: 1, date: "20. 11. 2026.", required: false, entries: [], conversationId: id, attached });
-  const ready = (chats: unknown[], extra: Record<string, unknown> = {}) => ({
-    kind: "read" as const, confirmed: false, statement: { kind: "unavailable" } as never,
+  const ready = (chats: unknown[], extra: Record<string, unknown> = {}, confirmed = false) => ({
+    kind: "read" as const, confirmed, statement: { kind: "unavailable" } as never,
     view: { kind: "ready", recorded: [], declared: null, chats, question: null, ...extra } as never,
+  });
+  const second = (draft: unknown, attachments: string[]) => async () => ({
+    kind: "ready" as const, refs: [], count: attachments.length,
+    body: { state: "confirmed", draft, payload: { ai: { attachments: attachments.map((conversationId) => ({ conversationId })) } } },
   });
 
   it("reads the attached ids", async () => {
     const p = createAttachPort({ read: async () => ready([chat(C1, true), chat(C2, false)]), attach: async () => "saved" });
-    expect([...(await p.attached(ASSIGNMENT))!]).toEqual([C1]);
+    expect(await p.attached(ASSIGNMENT)).toEqual({ ids: new Set([C1]), canChange: true });
+  });
+
+  it("a confirmed declaration without a draft: the payload's attachments, not to be changed", async () => {
+    // The draft is null, so the step's chats say nothing is attached; the payload holds C2.
+    const p = createAttachPort({ read: async () => ready([chat(C1, false), chat(C2, false)], {}, true) }, second(null, [C2]));
+    expect(await p.attached(ASSIGNMENT)).toEqual({ ids: new Set([C2]), canChange: false });
+  });
+
+  it("a confirmed declaration with a draft: the draft's attachments, to be changed", async () => {
+    const p = createAttachPort({ read: async () => ready([chat(C1, true), chat(C2, false)], {}, true) }, second({ ai: { attachments: [] } }, [C2]));
+    expect(await p.attached(ASSIGNMENT)).toEqual({ ids: new Set([C1]), canChange: true });
+  });
+
+  it("a confirmed declaration that cannot be read again: nothing is offered", async () => {
+    const p = createAttachPort({ read: async () => ready([chat(C1, false)], {}, true) }, async () => ({ kind: "unavailable" }));
+    expect(await p.attached(ASSIGNMENT)).toBeNull();
   });
 
   it("is null when the attachments or the list cannot be read, or the person is signed out", async () => {
