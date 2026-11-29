@@ -65,6 +65,7 @@ export const pageLabelsEn = {
   merlinExport: "Export for Merlin",
   assignmentSubmissions: "Assignment submissions",
   courseStudents: "Student list",
+  groupOverview: "Group overview",
   courseAggregate: "Course summary",
   receiptCheck: "Receipt check",
   originThresholds: "Thresholds per origin kind",
