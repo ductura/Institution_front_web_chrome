@@ -1,7 +1,7 @@
 "use client";
 
 import { Skeleton } from "@ductura/ui";
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { WorkPage } from "../n07/WorkPage";
 import { RevisionSection } from "../revision";
@@ -25,12 +25,18 @@ export default function WorkFrame({ documentId, current = () => true, gaps, dead
   const { base } = useHost();
   const [read, setRead] = useState<FrameRead | null>(null);
   const [attempt, setAttempt] = useState(0);
+  // F4-NAS-R16: a confirmed revision change re-reads the facts (new "Zatražena dorada · rok") without the skeleton,
+  // which would unmount the revision section and its toast.
+  const [refresh, setRefresh] = useState(0);
+  const onChanged = useCallback(() => setRefresh((n) => n + 1), []);
+  const seen = useRef("");
   useEffect(() => {
     let live = true;
-    setRead(null);
+    const key = `${documentId}:${attempt}`;
+    if (seen.current !== key) { seen.current = key; setRead(null); }
     void readFrame(documentId).then((next) => { if (live) setRead(next); });
     return () => { live = false; };
-  }, [documentId, attempt]);
+  }, [documentId, attempt, refresh]);
 
   // F4-NAS-R12: the assignment's title and kind in the heading; "Rad" until read or when the course list does not name it.
   const context = useTaskContext(read?.kind === "ready" ? read.facts.assignmentId : null);
@@ -64,7 +70,7 @@ export default function WorkFrame({ documentId, current = () => true, gaps, dead
       : <a href={appHref(base, href)} rel={rel} className="btn secondary">{label}</a>;
   };
   return (
-    <RevisionSection documentId={documentId} current={current} compareHref={isSubmitted(facts) && workPath !== "" ? appHref(base, `${workPath}/usporedba`) : undefined}>
+    <RevisionSection documentId={documentId} current={current} onChanged={onChanged} compareHref={isSubmitted(facts) && workPath !== "" ? appHref(base, `${workPath}/usporedba`) : undefined}>
       {(rev) => (
         <WorkPage back={backHref} backLabel={text.backToCourses} crumb={title} wide>
           <section className={`panel ${styles.head}`}>

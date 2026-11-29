@@ -11,15 +11,17 @@ import { workFrameMessages as text } from "./messages.hr";
 
 const facts: Facts = { studentName: "Student A", assignmentId: "a1", state: "nije_predano", previousId: null, nextId: null, receipt: null };
 const courses = vi.hoisted(() => ({ read: vi.fn() }));
-const frame = vi.hoisted(() => ({ facts: null as unknown }));
+const frame = vi.hoisted(() => ({ facts: null as unknown, onChanged: undefined as (() => void) | undefined, reads: 0 }));
 
-vi.mock("./read", () => ({ readFrame: async () => ({ kind: "ready", facts: frame.facts }) }));
+vi.mock("./read", () => ({ readFrame: async () => { frame.reads += 1; return { kind: "ready", facts: frame.facts }; } }));
 vi.mock("@/client/api", () => ({ createApi: () => () => Promise.reject(new Error("unused")) }));
 // F4-NAS-R12: the deadline (NAS-R05) and the title come from one teacher.courses.get read (readContext).
 vi.mock("../work/review/read", () => ({ readContext: courses.read }));
 vi.mock("../revision", () => ({
-  RevisionSection: ({ children }: { children: (r: { action: null; banner: null; dialog: null }) => ReactNode }) =>
-    children({ action: null, banner: null, dialog: null }),
+  RevisionSection: ({ children, onChanged }: { children: (r: { action: null; banner: null; dialog: null }) => ReactNode; onChanged?: () => void }) => {
+    frame.onChanged = onChanged;
+    return children({ action: null, banner: null, dialog: null });
+  },
 }));
 vi.mock("../n07/WorkPage", () => ({ WorkPage: ({ children }: { children: ReactNode }) => h("div", null, children) }));
 
@@ -73,5 +75,17 @@ describe("WorkFrame heading (F4-NAS-R12)", () => {
     const view = await show("2020-01-01T10:00:00.000Z", "predano");
     expect(view.querySelector("h1")?.textContent).toContain("„Izmišljeni seminar”");
     expect(view.textContent).not.toContain(text.notSubmittedBanner);
+  });
+});
+
+describe("WorkFrame after a revision change (F4-NAS-R16)", () => {
+  it("re-reads the facts and shows the new deadline in the sequence without a reload", async () => {
+    frame.reads = 0;
+    const view = await show(null, "predano");
+    expect(view.textContent).not.toContain("Zatražena dorada");
+    frame.facts = { ...(frame.facts as Facts), revisionDue: { round: 1, dueAt: "2026-11-20T22:59:00.000Z" } };
+    await act(async () => { frame.onChanged!(); });
+    expect(frame.reads).toBe(2);
+    expect(view.querySelector("ol")!.textContent).toContain("Zatražena dorada, rok 20. studenoga 2026. u 23:59");
   });
 });
