@@ -173,12 +173,16 @@ async function sourceSteps(before: readonly DocumentSource[], after: readonly Do
 /**
  * The cover is a document attribute, so a change of it is a `docAttr` step;
  * the format writes it whole, with the hash of the old one (contract v4 §9,
- * point 7). The editor holds `null` for no cover.
+ * point 7). The editor holds `null` for no cover. A cover set to the one it
+ * already is changes nothing and is not written (the replayer refuses it as
+ * `step_changes_nothing`), like any other step that changes nothing: a stored
+ * document put into the sheet (`replaceWithStoredDocumentV4`, the kept text
+ * of a conflict) always sets the cover (KR-V4-WEB, review of web#1196).
  */
-async function coverStep(before: unknown, after: unknown): Promise<JcsJsonValue> {
+async function coverStep(before: unknown, after: unknown): Promise<JcsJsonValue | null> {
   const old = before === null || before === undefined ? null : canonicalizeJcs(before as JcsJsonValue);
   const next = after === null || after === undefined ? null : canonicalizeJcs(after as JcsJsonValue);
-  if (old === next) throw new CaptureError("unsupported_step");
+  if (old === next) return null;
   return {
     stepType: "coverSet",
     ...(next === null ? {} : { cover: after as JcsJsonValue }),
@@ -227,7 +231,8 @@ async function changeSteps(change: CapturedChange, version: CaptureVersion): Pro
     if (nodeIdFixesOf(step) !== null) continue;
     const json = step.toJSON() as Record<string, unknown>;
     if (version === 4 && json.stepType === "docAttr" && json.attr === "cover") {
-      steps.push(await coverStep(doc.attrs.cover, json.value));
+      const written = await coverStep(doc.attrs.cover, json.value);
+      if (written !== null) steps.push(written);
       const next = step.apply(doc).doc;
       if (!next) throw new CaptureError("unsupported_step");
       doc = next;

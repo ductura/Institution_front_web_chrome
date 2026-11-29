@@ -155,7 +155,7 @@
         "location": "/",
         "set-cookie": [
           "__Host-ductus_session=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0",
-          "__Secure-ductus_signed_out=1; Path=/api/v1/auth; Secure; HttpOnly; SameSite=Lax; Max-Age=300",
+          "__Secure-ductus_signed_out=1; Path=/api/v1/auth; Secure; HttpOnly; SameSite=Lax; Max-Age=43200",
           "__Host-ductus_login=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0"
         ]
       }
@@ -209,7 +209,7 @@
         "location": "/",
         "set-cookie": [
           "__Host-ductus_session=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0",
-          "__Secure-ductus_signed_out=1; Path=/api/v1/auth; Secure; HttpOnly; SameSite=Lax; Max-Age=300",
+          "__Secure-ductus_signed_out=1; Path=/api/v1/auth; Secure; HttpOnly; SameSite=Lax; Max-Age=43200",
           "__Host-ductus_login=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0"
         ]
       }
@@ -4492,6 +4492,7 @@
         "headSegmentHash": "3c7e9a1f3c7e9a1f3c7e9a1f3c7e9a1f3c7e9a1f3c7e9a1f3c7e9a1f3c7e9a1f",
         "lastSequenceTo": 9,
         "schemaVersion": 3,
+        "workSchemaVersion": 3,
         "revisionZeroHash": "b6d1831785f40ae90b5a44a70d28b401913eecd347f02961f14874734fcd9141",
         "document": "eyJub2RlcyI6W3siY2hpbGRyZW4iOlt7Im1hcmtzIjpbXSwidGV4dCI6Ikl6bWnFoWxqZW5pIG9kbG9tYWsgbyBrb21wb3N0aXJhbmp1LiIsInR5cGUiOiJ0ZXh0In0seyJ0ZXh0IjoiSXptacWhbGplbm8gb2JqYcWhbmplbmplLiIsInR5cGUiOiJmb290bm90ZSJ9XSwiaWQiOiI1ZjBjMWU4YS0zYjdkLTRjMmUtOWE2MS0wZDRlOGIyZjdjMTMiLCJ0eXBlIjoicGFyYWdyYXBoIn1dLCJzY2hlbWFWZXJzaW9uIjozLCJzb3VyY2VzIjpbXX0=",
         "receiptKeys": [
@@ -4898,6 +4899,58 @@
       "body": {
         "status": "unavailable",
         "stage": "context"
+      }
+    }
+  },
+  {
+    "route": "evidence.open.post",
+    "name": "opened-spreadsheet-work-kind",
+    "request": {
+      "headers": {
+        "cookie": "__Host-ductus_session=izmisljeni-token-evidencije-000000000000001",
+        "origin": "https://ductura.example.invalid",
+        "sec-fetch-site": "same-origin",
+        "content-type": "application/json",
+        "ductus-protocol": "1"
+      },
+      "body": {
+        "assignmentId": "00000000-0000-4000-8000-0000000000a1",
+        "start": true
+      }
+    },
+    "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "body": {
+        "status": "opened",
+        "documentId": "dokument-izmisljeni-zv-1",
+        "evidenceProfileId": "standard-v1",
+        "currentRevision": 0,
+        "documentHash": "70f7ffa27faf9f771316120c2b2f94e351aed32af3b94177d4c85ff56b0066e4",
+        "headSegmentHash": null,
+        "lastSequenceTo": 0,
+        "document": "eyJraW5kIjoic3ByZWFkc2hlZXQiLCJzY2hlbWFWZXJzaW9uIjoxLCJzaGVldHMiOlt7ImNlbGxzIjp7fSwiY29sdW1ucyI6MTAsImlkIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAwIiwibmFtZSI6Ikxpc3QxIiwicm93cyI6MTAwfV19",
+        "receiptKeys": [
+          {
+            "algorithm": "Ed25519",
+            "keyId": "ductus-golden-rfc8032-test-1",
+            "keyVersion": "1",
+            "encoding": "spki-der",
+            "keyBase64Url": "MCowBQYDK2VwAyEA11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo",
+            "evidenceDomainId": "d21fe0a3-103c-42e5-a29e-c102f9030af5",
+            "purpose": "receipt",
+            "validFrom": "2026-01-01T00:00:00.000Z",
+            "validTo": null,
+            "revokedAt": null
+          }
+        ],
+        "submitted": false,
+        "lastSignedAt": null,
+        "workKind": "spreadsheet",
+        "sheetSchemaVersion": 1
       }
     }
   },
@@ -7633,6 +7686,132 @@
     }
   },
   {
+    "route": "institution.assignment-versions.post",
+    "name": "published-kind-text",
+    "request": {
+      "params": {
+        "assignmentId": "8c7b6a5d-4e3f-4b2a-8d9c-6e5f4a3b2c01"
+      },
+      "headers": {
+        "cookie": "__Host-ductus_session=izmisljeni-token-ustanove-00000000000000000",
+        "origin": "https://ductura.example.invalid",
+        "sec-fetch-site": "same-origin",
+        "content-type": "application/json"
+      },
+      "body": {
+        "expectedVersion": 1,
+        "title": "Izmišljeni zadatak",
+        "instructions": "Izmišljene upute za pisanje.",
+        "workType": "essay",
+        "opensAt": "2026-11-20T08:00:00Z",
+        "dueAt": "2026-12-20T23:59:00+01:00",
+        "aiPolicy": "partially_allowed",
+        "aiPurposes": [
+          "proofreading",
+          "formatting"
+        ],
+        "evidenceProfile": "basic",
+        "importAllowed": false,
+        "wordMin": 1500,
+        "wordMax": null,
+        "documentKind": "text"
+      }
+    },
+    "response": {
+      "status": 201,
+      "contentType": "application/json",
+      "body": {
+        "assignmentId": "8c7b6a5d-4e3f-4b2a-8d9c-6e5f4a3b2c01",
+        "versionNo": 2
+      }
+    }
+  },
+  {
+    "route": "institution.assignment-versions.post",
+    "name": "document-kind-unknown",
+    "request": {
+      "params": {
+        "assignmentId": "8c7b6a5d-4e3f-4b2a-8d9c-6e5f4a3b2c01"
+      },
+      "headers": {
+        "cookie": "__Host-ductus_session=izmisljeni-token-ustanove-00000000000000000",
+        "origin": "https://ductura.example.invalid",
+        "sec-fetch-site": "same-origin",
+        "content-type": "application/json"
+      },
+      "body": {
+        "expectedVersion": 1,
+        "title": "Izmišljeni zadatak",
+        "instructions": "Izmišljene upute za pisanje.",
+        "workType": "essay",
+        "opensAt": "2026-11-20T08:00:00Z",
+        "dueAt": "2026-12-20T23:59:00+01:00",
+        "aiPolicy": "partially_allowed",
+        "aiPurposes": [
+          "proofreading",
+          "formatting"
+        ],
+        "evidenceProfile": "basic",
+        "importAllowed": false,
+        "wordMin": 1500,
+        "wordMax": null,
+        "documentKind": "video"
+      }
+    },
+    "response": {
+      "status": 422,
+      "contentType": "application/json",
+      "body": {
+        "error": "invalid_input",
+        "code": "invalid_input",
+        "messageKey": "errors.invalidInput",
+        "status": 422,
+        "requestId": "00000000-0000-4000-8000-000000002106"
+      }
+    }
+  },
+  {
+    "route": "institution.assignment-versions.post",
+    "name": "document-kind-slides",
+    "request": {
+      "params": {
+        "assignmentId": "8c7b6a5d-4e3f-4b2a-8d9c-6e5f4a3b2c01"
+      },
+      "headers": {
+        "cookie": "__Host-ductus_session=izmisljeni-token-ustanove-00000000000000000",
+        "origin": "https://ductura.example.invalid",
+        "sec-fetch-site": "same-origin",
+        "content-type": "application/json"
+      },
+      "body": {
+        "expectedVersion": 1,
+        "title": "Izmišljeni zadatak",
+        "instructions": "Izmišljene upute za pisanje.",
+        "workType": "essay",
+        "opensAt": "2026-11-20T08:00:00Z",
+        "dueAt": "2026-12-20T23:59:00+01:00",
+        "aiPolicy": "partially_allowed",
+        "aiPurposes": [
+          "proofreading",
+          "formatting"
+        ],
+        "evidenceProfile": "basic",
+        "importAllowed": false,
+        "wordMin": 1500,
+        "wordMax": null,
+        "documentKind": "slides"
+      }
+    },
+    "response": {
+      "status": 201,
+      "contentType": "application/json",
+      "body": {
+        "assignmentId": "8c7b6a5d-4e3f-4b2a-8d9c-6e5f4a3b2c01",
+        "versionNo": 2
+      }
+    }
+  },
+  {
     "route": "institution.assignment.get",
     "name": "current",
     "request": {
@@ -9492,6 +9671,244 @@
         "messageKey": "errors.invalidInput",
         "status": 422,
         "requestId": "00000000-0000-4000-8000-000000002103"
+      }
+    }
+  },
+  {
+    "route": "institution.course-assignments.post",
+    "name": "created-kind-text",
+    "request": {
+      "params": {
+        "courseId": "7e1a2b3c-4d5e-4f60-8a71-b2c3d4e5f601"
+      },
+      "headers": {
+        "cookie": "__Host-ductus_session=izmisljeni-token-nositelja-0000000000000001",
+        "origin": "https://ductura.example.invalid",
+        "sec-fetch-site": "same-origin",
+        "content-type": "application/json"
+      },
+      "body": {
+        "requestKey": "b15e6f70-8192-4da4-8eb5-f60718293a05",
+        "title": "Seminarski rad: kućno kompostiranje",
+        "instructions": "Izmišljene upute za izmišljeni zadatak.",
+        "workType": "seminar_paper",
+        "opensAt": "2026-10-01T08:00:00+02:00",
+        "dueAt": "2027-01-31T23:59:00+01:00",
+        "aiPolicy": "partially_allowed",
+        "aiPurposes": [
+          "proofreading",
+          "literature_search"
+        ],
+        "evidenceProfile": "basic",
+        "importAllowed": false,
+        "wordMin": 1500,
+        "wordMax": 2500,
+        "documentKind": "text"
+      }
+    },
+    "response": {
+      "status": 201,
+      "contentType": "application/json",
+      "body": {
+        "id": "a04d5e6f-7081-4c93-9da4-e5f607182904"
+      }
+    }
+  },
+  {
+    "route": "institution.course-assignments.post",
+    "name": "document-kind-unknown",
+    "request": {
+      "params": {
+        "courseId": "7e1a2b3c-4d5e-4f60-8a71-b2c3d4e5f601"
+      },
+      "headers": {
+        "cookie": "__Host-ductus_session=izmisljeni-token-nositelja-0000000000000001",
+        "origin": "https://ductura.example.invalid",
+        "sec-fetch-site": "same-origin",
+        "content-type": "application/json"
+      },
+      "body": {
+        "requestKey": "b15e6f70-8192-4da4-8eb5-f60718293a05",
+        "title": "Seminarski rad: kućno kompostiranje",
+        "instructions": "Izmišljene upute za izmišljeni zadatak.",
+        "workType": "seminar_paper",
+        "opensAt": "2026-10-01T08:00:00+02:00",
+        "dueAt": "2027-01-31T23:59:00+01:00",
+        "aiPolicy": "partially_allowed",
+        "aiPurposes": [],
+        "evidenceProfile": "basic",
+        "importAllowed": false,
+        "wordMin": 1500,
+        "wordMax": 2500,
+        "documentKind": "video"
+      }
+    },
+    "response": {
+      "status": 422,
+      "contentType": "application/json",
+      "body": {
+        "error": "invalid_input",
+        "code": "invalid_input",
+        "messageKey": "errors.invalidInput",
+        "status": 422,
+        "requestId": "00000000-0000-4000-8000-000000002104"
+      }
+    }
+  },
+  {
+    "route": "institution.course-assignments.post",
+    "name": "document-kind-slides",
+    "request": {
+      "params": {
+        "courseId": "7e1a2b3c-4d5e-4f60-8a71-b2c3d4e5f601"
+      },
+      "headers": {
+        "cookie": "__Host-ductus_session=izmisljeni-token-nositelja-0000000000000001",
+        "origin": "https://ductura.example.invalid",
+        "sec-fetch-site": "same-origin",
+        "content-type": "application/json"
+      },
+      "body": {
+        "requestKey": "b15e6f70-8192-4da4-8eb5-f60718293a05",
+        "title": "Seminarski rad: kućno kompostiranje",
+        "instructions": "Izmišljene upute za izmišljeni zadatak.",
+        "workType": "seminar_paper",
+        "opensAt": "2026-10-01T08:00:00+02:00",
+        "dueAt": "2027-01-31T23:59:00+01:00",
+        "aiPolicy": "partially_allowed",
+        "aiPurposes": [],
+        "evidenceProfile": "basic",
+        "importAllowed": false,
+        "wordMin": 1500,
+        "wordMax": 2500,
+        "documentKind": "slides"
+      }
+    },
+    "response": {
+      "status": 201,
+      "contentType": "application/json",
+      "body": {
+        "id": "a04d5e6f-7081-4c93-9da4-e5f607182904"
+      }
+    }
+  },
+  {
+    "route": "institution.course-assignments.post",
+    "name": "work-kind-spreadsheet",
+    "request": {
+      "params": {
+        "courseId": "7e1a2b3c-4d5e-4f60-8a71-b2c3d4e5f601"
+      },
+      "headers": {
+        "cookie": "__Host-ductus_session=izmisljeni-token-nositelja-0000000000000001",
+        "origin": "https://ductura.example.invalid",
+        "sec-fetch-site": "same-origin",
+        "content-type": "application/json"
+      },
+      "body": {
+        "requestKey": "b15e6f70-8192-4da4-8eb5-f60718293a05",
+        "title": "Seminarski rad: kućno kompostiranje",
+        "instructions": "Izmišljene upute za izmišljeni zadatak.",
+        "workType": "seminar_paper",
+        "opensAt": "2026-10-01T08:00:00+02:00",
+        "dueAt": "2027-01-31T23:59:00+01:00",
+        "aiPolicy": "partially_allowed",
+        "aiPurposes": [],
+        "evidenceProfile": "basic",
+        "importAllowed": false,
+        "wordMin": 1500,
+        "wordMax": 2500,
+        "workKind": "spreadsheet"
+      }
+    },
+    "response": {
+      "status": 201,
+      "contentType": "application/json",
+      "body": {
+        "id": "a04d5e6f-7081-4c93-9da4-e5f607182904"
+      }
+    }
+  },
+  {
+    "route": "institution.course-assignments.post",
+    "name": "work-kind-conflicts-with-document-kind",
+    "request": {
+      "params": {
+        "courseId": "7e1a2b3c-4d5e-4f60-8a71-b2c3d4e5f601"
+      },
+      "headers": {
+        "cookie": "__Host-ductus_session=izmisljeni-token-nositelja-0000000000000001",
+        "origin": "https://ductura.example.invalid",
+        "sec-fetch-site": "same-origin",
+        "content-type": "application/json"
+      },
+      "body": {
+        "requestKey": "b15e6f70-8192-4da4-8eb5-f60718293a05",
+        "title": "Seminarski rad: kućno kompostiranje",
+        "instructions": "Izmišljene upute za izmišljeni zadatak.",
+        "workType": "seminar_paper",
+        "opensAt": "2026-10-01T08:00:00+02:00",
+        "dueAt": "2027-01-31T23:59:00+01:00",
+        "aiPolicy": "partially_allowed",
+        "aiPurposes": [],
+        "evidenceProfile": "basic",
+        "importAllowed": false,
+        "wordMin": 1500,
+        "wordMax": 2500,
+        "workKind": "text",
+        "documentKind": "slides"
+      }
+    },
+    "response": {
+      "status": 422,
+      "contentType": "application/json",
+      "body": {
+        "error": "invalid_input",
+        "code": "invalid_input",
+        "messageKey": "errors.invalidInput",
+        "status": 422,
+        "requestId": "00000000-0000-4000-8000-000000002105"
+      }
+    }
+  },
+  {
+    "route": "institution.course-assignments.post",
+    "name": "work-kind-unknown",
+    "request": {
+      "params": {
+        "courseId": "7e1a2b3c-4d5e-4f60-8a71-b2c3d4e5f601"
+      },
+      "headers": {
+        "cookie": "__Host-ductus_session=izmisljeni-token-nositelja-0000000000000001",
+        "origin": "https://ductura.example.invalid",
+        "sec-fetch-site": "same-origin",
+        "content-type": "application/json"
+      },
+      "body": {
+        "requestKey": "b15e6f70-8192-4da4-8eb5-f60718293a05",
+        "title": "Seminarski rad: kućno kompostiranje",
+        "instructions": "Izmišljene upute za izmišljeni zadatak.",
+        "workType": "seminar_paper",
+        "opensAt": "2026-10-01T08:00:00+02:00",
+        "dueAt": "2027-01-31T23:59:00+01:00",
+        "aiPolicy": "partially_allowed",
+        "aiPurposes": [],
+        "evidenceProfile": "basic",
+        "importAllowed": false,
+        "wordMin": 1500,
+        "wordMax": 2500,
+        "workKind": "video"
+      }
+    },
+    "response": {
+      "status": 422,
+      "contentType": "application/json",
+      "body": {
+        "error": "invalid_input",
+        "code": "invalid_input",
+        "messageKey": "errors.invalidInput",
+        "status": 422,
+        "requestId": "00000000-0000-4000-8000-000000002104"
       }
     }
   },
@@ -29007,7 +29424,8 @@
             "requestedAt": "2027-01-10T12:00:00.000Z",
             "state": "declined",
             "endedAt": "2027-01-12T12:00:00.000Z",
-            "mentorshipId": null
+            "mentorshipId": null,
+            "declineReason": "Ovaj semestar nemam slobodnih termina."
           },
           {
             "requestId": "00000000-0000-4000-8000-000000001424",
@@ -29017,7 +29435,8 @@
             "requestedAt": "2027-01-05T12:00:00.000Z",
             "state": "withdrawn",
             "endedAt": "2027-01-06T12:00:00.000Z",
-            "mentorshipId": null
+            "mentorshipId": null,
+            "declineReason": null
           }
         ]
       }
@@ -30205,7 +30624,7 @@
       "body": {
         "status": "ok",
         "state": "ok",
-        "apiVersion": "1.184.0",
+        "apiVersion": "1.195.0",
         "serverVersion": "0.1.0",
         "minClientVersion": "1.0.0"
       }
@@ -30221,7 +30640,7 @@
       "body": {
         "status": "ok",
         "state": "degraded",
-        "apiVersion": "1.184.0",
+        "apiVersion": "1.195.0",
         "serverVersion": "0.1.0",
         "minClientVersion": "1.0.0"
       }
@@ -35538,6 +35957,33 @@
     }
   },
   {
+    "route": "student-work.start.post",
+    "name": "slides-work",
+    "request": {
+      "headers": {
+        "cookie": "__Host-ductus_session=izmisljeni-token-studenta-00000000000000001",
+        "origin": "https://ductura.example.invalid",
+        "sec-fetch-site": "same-origin"
+      },
+      "params": {
+        "assignmentId": "00000000-0000-4000-8000-000000001412"
+      }
+    },
+    "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "body": {
+        "workId": "00000000-0000-4000-8000-0000000014c1",
+        "rulesVersion": 2,
+        "language": "hr",
+        "documentKind": "slides"
+      }
+    }
+  },
+  {
     "route": "student-work.works.get",
     "name": "works",
     "request": {
@@ -35564,7 +36010,8 @@
             "state": "in_progress",
             "revision": 3,
             "submittedAt": null,
-            "language": "hr"
+            "language": "hr",
+            "noticeChangedSinceSeen": true
           },
           {
             "workId": "00000000-0000-4000-8000-0000000014c2",
@@ -35577,7 +36024,9 @@
             "state": "submitted",
             "revision": 12,
             "submittedAt": "2027-01-19T10:15:00.000Z",
-            "language": "en"
+            "language": "en",
+            "noticeChangedSinceSeen": false,
+            "afterDeadline": false
           }
         ]
       }
@@ -36287,7 +36736,9 @@
                 "noticeFirst": false,
                 "workType": "seminar_paper",
                 "mentor": null,
-                "extendedDueAt": "2026-12-08T22:59:00.000Z"
+                "extendedDueAt": "2026-12-08T22:59:00.000Z",
+                "documentKind": "slides",
+                "workKind": "slides"
               },
               {
                 "id": "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e02",
@@ -36300,7 +36751,9 @@
                   "givenName": "Izmišljena",
                   "familyName": "Nositeljica"
                 },
-                "extendedDueAt": null
+                "extendedDueAt": null,
+                "documentKind": "text",
+                "workKind": "text"
               }
             ]
           },
@@ -40897,7 +41350,8 @@
         "aiSummaryOnly": true,
         "previousVersion": null,
         "courseName": null,
-        "mentorName": null
+        "mentorName": null,
+        "differsFromFacultyRules": true
       }
     }
   },
@@ -68922,6 +69376,41 @@
   },
   {
     "route": "work.consultation-records.post",
+    "name": "created-with-time",
+    "request": {
+      "headers": {
+        "cookie": "__Host-ductus_session=izmisljeni-token-rada-000000000000000000001",
+        "origin": "https://ductura.example.invalid",
+        "sec-fetch-site": "same-origin",
+        "content-type": "application/json"
+      },
+      "params": {
+        "documentId": "izmisljeni-rad-0001"
+      },
+      "body": {
+        "heldOn": "2026-11-18",
+        "revision": 3,
+        "topic": "Izmišljena struktura rada",
+        "agreement": "Dodati zaključak do petka.",
+        "heldAt": "2026-11-18T10:15:42.123Z"
+      }
+    },
+    "response": {
+      "status": 201,
+      "contentType": "application/json",
+      "body": {
+        "id": "6a5b4c3d-2e1f-4a0b-9c8d-7e6f5a4b3c12",
+        "heldOn": "2026-11-18",
+        "revision": 3,
+        "topic": "Izmišljena struktura rada",
+        "agreement": "Dodati zaključak do petka.",
+        "additions": [],
+        "heldAt": "2026-11-18T10:15:00.000Z"
+      }
+    }
+  },
+  {
+    "route": "work.consultation-records.post",
     "name": "origin-missing",
     "request": {
       "params": {
@@ -94712,6 +95201,31 @@
     }
   },
   {
+    "route": "work.version.get",
+    "name": "slides-snapshot",
+    "request": {
+      "params": {
+        "documentId": "00000000-0000-4000-8000-0000000000d1",
+        "revision": "2"
+      },
+      "headers": {
+        "cookie": "__Host-ductus_session=izmisljeni-token-verzija-0000000000000000"
+      }
+    },
+    "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "body": {
+        "revision": 2,
+        "document": "{\"documentKind\":\"slides\",\"schemaVersion\":1,\"slides\":[]}",
+        "documentKind": "slides"
+      }
+    }
+  },
+  {
     "route": "work.versions.get",
     "name": "empty",
     "request": {
@@ -114033,58 +114547,6 @@
     }
   },
   {
-    "route": "student-work.start.post",
-    "name": "slides-work",
-    "request": {
-      "headers": {
-        "cookie": "__Host-ductus_session=izmisljeni-token-studenta-00000000000000001",
-        "origin": "https://ductura.example.invalid",
-        "sec-fetch-site": "same-origin"
-      },
-      "params": {
-        "assignmentId": "00000000-0000-4000-8000-000000001412"
-      }
-    },
-    "response": {
-      "status": 200,
-      "contentType": "application/json",
-      "headers": {
-        "cache-control": "no-store"
-      },
-      "body": {
-        "workId": "00000000-0000-4000-8000-0000000014c1",
-        "rulesVersion": 2,
-        "language": "hr",
-        "documentKind": "slides"
-      }
-    }
-  },
-  {
-    "route": "work.version.get",
-    "name": "slides-snapshot",
-    "request": {
-      "params": {
-        "documentId": "00000000-0000-4000-8000-0000000000d1",
-        "revision": "2"
-      },
-      "headers": {
-        "cookie": "__Host-ductus_session=izmisljeni-token-verzija-0000000000000000"
-      }
-    },
-    "response": {
-      "status": 200,
-      "contentType": "application/json",
-      "headers": {
-        "cache-control": "no-store"
-      },
-      "body": {
-        "revision": 2,
-        "document": "{\"documentKind\":\"slides\",\"schemaVersion\":1,\"slides\":[]}",
-        "documentKind": "slides"
-      }
-    }
-  },
-  {
     "route": "teacher.questionnaire-state.post",
     "name": "opened",
     "request": {
@@ -128133,257 +128595,6 @@
     }
   },
   {
-    "route": "institution.assignment-versions.post",
-    "name": "published-kind-text",
-    "request": {
-      "params": {
-        "assignmentId": "8c7b6a5d-4e3f-4b2a-8d9c-6e5f4a3b2c01"
-      },
-      "headers": {
-        "cookie": "__Host-ductus_session=izmisljeni-token-ustanove-00000000000000000",
-        "origin": "https://ductura.example.invalid",
-        "sec-fetch-site": "same-origin",
-        "content-type": "application/json"
-      },
-      "body": {
-        "expectedVersion": 1,
-        "title": "Izmišljeni zadatak",
-        "instructions": "Izmišljene upute za pisanje.",
-        "workType": "essay",
-        "opensAt": "2026-11-20T08:00:00Z",
-        "dueAt": "2026-12-20T23:59:00+01:00",
-        "aiPolicy": "partially_allowed",
-        "aiPurposes": [
-          "proofreading",
-          "formatting"
-        ],
-        "evidenceProfile": "basic",
-        "importAllowed": false,
-        "wordMin": 1500,
-        "wordMax": null,
-        "documentKind": "text"
-      }
-    },
-    "response": {
-      "status": 201,
-      "contentType": "application/json",
-      "body": {
-        "assignmentId": "8c7b6a5d-4e3f-4b2a-8d9c-6e5f4a3b2c01",
-        "versionNo": 2
-      }
-    }
-  },
-  {
-    "route": "institution.assignment-versions.post",
-    "name": "document-kind-unknown",
-    "request": {
-      "params": {
-        "assignmentId": "8c7b6a5d-4e3f-4b2a-8d9c-6e5f4a3b2c01"
-      },
-      "headers": {
-        "cookie": "__Host-ductus_session=izmisljeni-token-ustanove-00000000000000000",
-        "origin": "https://ductura.example.invalid",
-        "sec-fetch-site": "same-origin",
-        "content-type": "application/json"
-      },
-      "body": {
-        "expectedVersion": 1,
-        "title": "Izmišljeni zadatak",
-        "instructions": "Izmišljene upute za pisanje.",
-        "workType": "essay",
-        "opensAt": "2026-11-20T08:00:00Z",
-        "dueAt": "2026-12-20T23:59:00+01:00",
-        "aiPolicy": "partially_allowed",
-        "aiPurposes": [
-          "proofreading",
-          "formatting"
-        ],
-        "evidenceProfile": "basic",
-        "importAllowed": false,
-        "wordMin": 1500,
-        "wordMax": null,
-        "documentKind": "video"
-      }
-    },
-    "response": {
-      "status": 422,
-      "contentType": "application/json",
-      "body": {
-        "error": "invalid_input",
-        "code": "invalid_input",
-        "messageKey": "errors.invalidInput",
-        "status": 422,
-        "requestId": "00000000-0000-4000-8000-000000002106"
-      }
-    }
-  },
-  {
-    "route": "institution.assignment-versions.post",
-    "name": "document-kind-slides-not-stored",
-    "request": {
-      "params": {
-        "assignmentId": "8c7b6a5d-4e3f-4b2a-8d9c-6e5f4a3b2c01"
-      },
-      "headers": {
-        "cookie": "__Host-ductus_session=izmisljeni-token-ustanove-00000000000000000",
-        "origin": "https://ductura.example.invalid",
-        "sec-fetch-site": "same-origin",
-        "content-type": "application/json"
-      },
-      "body": {
-        "expectedVersion": 1,
-        "title": "Izmišljeni zadatak",
-        "instructions": "Izmišljene upute za pisanje.",
-        "workType": "essay",
-        "opensAt": "2026-11-20T08:00:00Z",
-        "dueAt": "2026-12-20T23:59:00+01:00",
-        "aiPolicy": "partially_allowed",
-        "aiPurposes": [
-          "proofreading",
-          "formatting"
-        ],
-        "evidenceProfile": "basic",
-        "importAllowed": false,
-        "wordMin": 1500,
-        "wordMax": null,
-        "documentKind": "slides"
-      }
-    },
-    "response": {
-      "status": 422,
-      "contentType": "application/json",
-      "body": {
-        "error": "invalid_input",
-        "code": "invalid_input",
-        "messageKey": "errors.invalidInput",
-        "status": 422,
-        "requestId": "00000000-0000-4000-8000-000000002107"
-      }
-    }
-  },
-  {
-    "route": "institution.course-assignments.post",
-    "name": "created-kind-text",
-    "request": {
-      "params": {
-        "courseId": "7e1a2b3c-4d5e-4f60-8a71-b2c3d4e5f601"
-      },
-      "headers": {
-        "cookie": "__Host-ductus_session=izmisljeni-token-nositelja-0000000000000001",
-        "origin": "https://ductura.example.invalid",
-        "sec-fetch-site": "same-origin",
-        "content-type": "application/json"
-      },
-      "body": {
-        "requestKey": "b15e6f70-8192-4da4-8eb5-f60718293a05",
-        "title": "Seminarski rad: kućno kompostiranje",
-        "instructions": "Izmišljene upute za izmišljeni zadatak.",
-        "workType": "seminar_paper",
-        "opensAt": "2026-10-01T08:00:00+02:00",
-        "dueAt": "2027-01-31T23:59:00+01:00",
-        "aiPolicy": "partially_allowed",
-        "aiPurposes": [
-          "proofreading",
-          "literature_search"
-        ],
-        "evidenceProfile": "basic",
-        "importAllowed": false,
-        "wordMin": 1500,
-        "wordMax": 2500,
-        "documentKind": "text"
-      }
-    },
-    "response": {
-      "status": 201,
-      "contentType": "application/json",
-      "body": {
-        "id": "a04d5e6f-7081-4c93-9da4-e5f607182904"
-      }
-    }
-  },
-  {
-    "route": "institution.course-assignments.post",
-    "name": "document-kind-unknown",
-    "request": {
-      "params": {
-        "courseId": "7e1a2b3c-4d5e-4f60-8a71-b2c3d4e5f601"
-      },
-      "headers": {
-        "cookie": "__Host-ductus_session=izmisljeni-token-nositelja-0000000000000001",
-        "origin": "https://ductura.example.invalid",
-        "sec-fetch-site": "same-origin",
-        "content-type": "application/json"
-      },
-      "body": {
-        "requestKey": "b15e6f70-8192-4da4-8eb5-f60718293a05",
-        "title": "Seminarski rad: kućno kompostiranje",
-        "instructions": "Izmišljene upute za izmišljeni zadatak.",
-        "workType": "seminar_paper",
-        "opensAt": "2026-10-01T08:00:00+02:00",
-        "dueAt": "2027-01-31T23:59:00+01:00",
-        "aiPolicy": "partially_allowed",
-        "aiPurposes": [],
-        "evidenceProfile": "basic",
-        "importAllowed": false,
-        "wordMin": 1500,
-        "wordMax": 2500,
-        "documentKind": "video"
-      }
-    },
-    "response": {
-      "status": 422,
-      "contentType": "application/json",
-      "body": {
-        "error": "invalid_input",
-        "code": "invalid_input",
-        "messageKey": "errors.invalidInput",
-        "status": 422,
-        "requestId": "00000000-0000-4000-8000-000000002104"
-      }
-    }
-  },
-  {
-    "route": "institution.course-assignments.post",
-    "name": "document-kind-slides-not-stored",
-    "request": {
-      "params": {
-        "courseId": "7e1a2b3c-4d5e-4f60-8a71-b2c3d4e5f601"
-      },
-      "headers": {
-        "cookie": "__Host-ductus_session=izmisljeni-token-nositelja-0000000000000001",
-        "origin": "https://ductura.example.invalid",
-        "sec-fetch-site": "same-origin",
-        "content-type": "application/json"
-      },
-      "body": {
-        "requestKey": "b15e6f70-8192-4da4-8eb5-f60718293a05",
-        "title": "Seminarski rad: kućno kompostiranje",
-        "instructions": "Izmišljene upute za izmišljeni zadatak.",
-        "workType": "seminar_paper",
-        "opensAt": "2026-10-01T08:00:00+02:00",
-        "dueAt": "2027-01-31T23:59:00+01:00",
-        "aiPolicy": "partially_allowed",
-        "aiPurposes": [],
-        "evidenceProfile": "basic",
-        "importAllowed": false,
-        "wordMin": 1500,
-        "wordMax": 2500,
-        "documentKind": "slides"
-      }
-    },
-    "response": {
-      "status": 422,
-      "contentType": "application/json",
-      "body": {
-        "error": "invalid_input",
-        "code": "invalid_input",
-        "messageKey": "errors.invalidInput",
-        "status": 422,
-        "requestId": "00000000-0000-4000-8000-000000002105"
-      }
-    }
-  },
-  {
     "route": "work.export-slides.get",
     "name": "pptx-newest-version",
     "request": {
@@ -128912,182 +129123,6 @@
       "contentType": "application/json",
       "body": {
         "error": "invalid_input"
-      }
-    }
-  },
-  {
-    "route": "evidence.open.post",
-    "name": "opened-spreadsheet-work-kind",
-    "request": {
-      "headers": {
-        "cookie": "__Host-ductus_session=izmisljeni-token-evidencije-000000000000001",
-        "origin": "https://ductura.example.invalid",
-        "sec-fetch-site": "same-origin",
-        "content-type": "application/json",
-        "ductus-protocol": "1"
-      },
-      "body": {
-        "assignmentId": "00000000-0000-4000-8000-0000000000a1",
-        "start": true
-      }
-    },
-    "response": {
-      "status": 200,
-      "contentType": "application/json",
-      "headers": {
-        "cache-control": "no-store"
-      },
-      "body": {
-        "status": "opened",
-        "documentId": "dokument-izmisljeni-zv-1",
-        "evidenceProfileId": "standard-v1",
-        "currentRevision": 0,
-        "documentHash": "70f7ffa27faf9f771316120c2b2f94e351aed32af3b94177d4c85ff56b0066e4",
-        "headSegmentHash": null,
-        "lastSequenceTo": 0,
-        "document": "eyJraW5kIjoic3ByZWFkc2hlZXQiLCJzY2hlbWFWZXJzaW9uIjoxLCJzaGVldHMiOlt7ImNlbGxzIjp7fSwiY29sdW1ucyI6MTAsImlkIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAwIiwibmFtZSI6Ikxpc3QxIiwicm93cyI6MTAwfV19",
-        "receiptKeys": [
-          {
-            "algorithm": "Ed25519",
-            "keyId": "ductus-golden-rfc8032-test-1",
-            "keyVersion": "1",
-            "encoding": "spki-der",
-            "keyBase64Url": "MCowBQYDK2VwAyEA11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo",
-            "evidenceDomainId": "d21fe0a3-103c-42e5-a29e-c102f9030af5",
-            "purpose": "receipt",
-            "validFrom": "2026-01-01T00:00:00.000Z",
-            "validTo": null,
-            "revokedAt": null
-          }
-        ],
-        "submitted": false,
-        "lastSignedAt": null,
-        "workKind": "spreadsheet",
-        "sheetSchemaVersion": 1
-      }
-    }
-  },
-  {
-    "route": "institution.course-assignments.post",
-    "name": "work-kind-spreadsheet-not-stored",
-    "request": {
-      "params": {
-        "courseId": "7e1a2b3c-4d5e-4f60-8a71-b2c3d4e5f601"
-      },
-      "headers": {
-        "cookie": "__Host-ductus_session=izmisljeni-token-nositelja-0000000000000001",
-        "origin": "https://ductura.example.invalid",
-        "sec-fetch-site": "same-origin",
-        "content-type": "application/json"
-      },
-      "body": {
-        "requestKey": "b15e6f70-8192-4da4-8eb5-f60718293a05",
-        "title": "Seminarski rad: kućno kompostiranje",
-        "instructions": "Izmišljene upute za izmišljeni zadatak.",
-        "workType": "seminar_paper",
-        "opensAt": "2026-10-01T08:00:00+02:00",
-        "dueAt": "2027-01-31T23:59:00+01:00",
-        "aiPolicy": "partially_allowed",
-        "aiPurposes": [],
-        "evidenceProfile": "basic",
-        "importAllowed": false,
-        "wordMin": 1500,
-        "wordMax": 2500,
-        "workKind": "spreadsheet"
-      }
-    },
-    "response": {
-      "status": 422,
-      "contentType": "application/json",
-      "body": {
-        "error": "invalid_input",
-        "code": "invalid_input",
-        "messageKey": "errors.invalidInput",
-        "status": 422,
-        "requestId": "00000000-0000-4000-8000-000000002105"
-      }
-    }
-  },
-  {
-    "route": "institution.course-assignments.post",
-    "name": "work-kind-conflicts-with-document-kind",
-    "request": {
-      "params": {
-        "courseId": "7e1a2b3c-4d5e-4f60-8a71-b2c3d4e5f601"
-      },
-      "headers": {
-        "cookie": "__Host-ductus_session=izmisljeni-token-nositelja-0000000000000001",
-        "origin": "https://ductura.example.invalid",
-        "sec-fetch-site": "same-origin",
-        "content-type": "application/json"
-      },
-      "body": {
-        "requestKey": "b15e6f70-8192-4da4-8eb5-f60718293a05",
-        "title": "Seminarski rad: kućno kompostiranje",
-        "instructions": "Izmišljene upute za izmišljeni zadatak.",
-        "workType": "seminar_paper",
-        "opensAt": "2026-10-01T08:00:00+02:00",
-        "dueAt": "2027-01-31T23:59:00+01:00",
-        "aiPolicy": "partially_allowed",
-        "aiPurposes": [],
-        "evidenceProfile": "basic",
-        "importAllowed": false,
-        "wordMin": 1500,
-        "wordMax": 2500,
-        "workKind": "text",
-        "documentKind": "slides"
-      }
-    },
-    "response": {
-      "status": 422,
-      "contentType": "application/json",
-      "body": {
-        "error": "invalid_input",
-        "code": "invalid_input",
-        "messageKey": "errors.invalidInput",
-        "status": 422,
-        "requestId": "00000000-0000-4000-8000-000000002105"
-      }
-    }
-  },
-  {
-    "route": "institution.course-assignments.post",
-    "name": "work-kind-unknown",
-    "request": {
-      "params": {
-        "courseId": "7e1a2b3c-4d5e-4f60-8a71-b2c3d4e5f601"
-      },
-      "headers": {
-        "cookie": "__Host-ductus_session=izmisljeni-token-nositelja-0000000000000001",
-        "origin": "https://ductura.example.invalid",
-        "sec-fetch-site": "same-origin",
-        "content-type": "application/json"
-      },
-      "body": {
-        "requestKey": "b15e6f70-8192-4da4-8eb5-f60718293a05",
-        "title": "Seminarski rad: kućno kompostiranje",
-        "instructions": "Izmišljene upute za izmišljeni zadatak.",
-        "workType": "seminar_paper",
-        "opensAt": "2026-10-01T08:00:00+02:00",
-        "dueAt": "2027-01-31T23:59:00+01:00",
-        "aiPolicy": "partially_allowed",
-        "aiPurposes": [],
-        "evidenceProfile": "basic",
-        "importAllowed": false,
-        "wordMin": 1500,
-        "wordMax": 2500,
-        "workKind": "video"
-      }
-    },
-    "response": {
-      "status": 422,
-      "contentType": "application/json",
-      "body": {
-        "error": "invalid_input",
-        "code": "invalid_input",
-        "messageKey": "errors.invalidInput",
-        "status": 422,
-        "requestId": "00000000-0000-4000-8000-000000002104"
       }
     }
   },
@@ -137074,6 +137109,85 @@
           "confirmedAt": "2026-11-20T10:00:00.000000Z"
         },
         "declarationSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "question": {
+          "questionId": "00000000-0000-4000-8000-0000000000e1",
+          "text": "Koji ti je izvor najviše pomogao u radu?"
+        },
+        "questionAnswer": {
+          "questionId": "00000000-0000-4000-8000-0000000000e1",
+          "questionText": "Koji ti je izvor najviše pomogao u radu?",
+          "text": "Izmišljeni udžbenik iz metodologije."
+        }
+      }
+    }
+  },
+  {
+    "route": "teacher.declaration-third.get",
+    "name": "bound-with-unbound-transfers",
+    "request": {
+      "headers": {
+        "cookie": "__Host-ductus_session=izmisljeni-token-nastavnika-000000000000001"
+      },
+      "params": {
+        "assignmentId": "3a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c01",
+        "studentId": "5e4d3c2b-1a09-4f8e-8d7c-6b5a4f3e2d01"
+      }
+    },
+    "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "body": {
+        "state": "bound",
+        "payload": {
+          "declarationSchema": "ductura-declaration-v1",
+          "declarationId": "d1000000-0000-4000-8000-000000000001",
+          "declarationVersion": 1,
+          "principalId": "5e4d3c2b-1a09-4f8e-8d7c-6b5a4f3e2d01",
+          "assignmentId": "3a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c01",
+          "assignmentVersion": 1,
+          "documentId": "izmisljeni-dokument-1",
+          "revision": 3,
+          "form": {
+            "formId": "test-izjava",
+            "formVersion": 1,
+            "formSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "ownWork": {
+            "confirmed": true
+          },
+          "humanHelp": {
+            "received": true,
+            "entries": [
+              {
+                "kind": "language",
+                "text": "Izmišljena kolegica pregledala je uvod."
+              }
+            ]
+          },
+          "ai": {
+            "use": "not_used",
+            "declaredTools": [],
+            "recorded": [],
+            "attachments": []
+          },
+          "confirmedAt": "2026-11-20T10:00:00.000000Z"
+        },
+        "declarationSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "ai": {
+          "unbound": [
+            {
+              "aiTransferId": "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c91",
+              "aiTransferSha256": "1111111111111111111111111111111111111111111111111111111111111111"
+            },
+            {
+              "aiTransferId": "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c92",
+              "aiTransferSha256": "2222222222222222222222222222222222222222222222222222222222222222"
+            }
+          ]
+        },
         "question": {
           "questionId": "00000000-0000-4000-8000-0000000000e1",
           "text": "Koji ti je izvor najviše pomogao u radu?"
