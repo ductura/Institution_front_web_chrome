@@ -77,6 +77,18 @@ describe("Postavke fakulteta (OA-2)", () => {
     expect(links).toEqual(expect.arrayContaining(["/aplikacija/ustanova/pravila", "/aplikacija/ustanova/pragovi", "/aplikacija/ustanova/cuvanje"]));
     expect(urls.length).toBe(5);
   });
+  it("U-04: kartica „Čuvanje podataka” ne ponavlja naslov ispod sebe", async () => {
+    stub({
+      "/institution/faculty-rules": () => Response.json(rules),
+      "/institution/origin-thresholds": () => Response.json(thresholds),
+      "/institution/retention": () => Response.json(retention),
+      "/institution/thesis-forms": () => Response.json(thesisForms),
+      "/institution/thesis-settings": () => Response.json(thesisSettings),
+    });
+    await mount("/ustanova/postavke", "settings");
+    expect(text().split(t.retention.title)).toHaveLength(2);
+    expect(host!.querySelectorAll("dt")).toHaveLength(0);
+  });
   it("obrasci i postavka završnih radova: prazan popis i isključen prekidač se razlikuju od greške, krivi oblik je nedostupan", async () => {
     stub({
       "/institution/faculty-rules": () => Response.json(rules),

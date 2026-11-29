@@ -4,6 +4,7 @@ import { createHash, generateKeyPairSync, sign as nodeSign } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { emptyDocument } from "../../packages/editor-core/src/document/document";
+import { REVISION_ZERO_V3_SHA256, REVISION_ZERO_V4_SHA256 } from "../../packages/editor-core/src/document/document/revision-zero";
 import { MAX_DOCUMENT_SNAPSHOT_BYTES } from "../../packages/editor-core/src/document/document/snapshot";
 import { MAX_EVIDENCE_SEGMENT_BYTES } from "../../packages/editor-core/src/document/forensics/evidence-chain-v2";
 import type { EvidenceReceiptPayloadV2, SignedEvidenceReceiptV2 } from "../../packages/editor-core/src/document/forensics/evidence-receipt";
@@ -134,6 +135,39 @@ describe("F-8 3c: the commit envelope", () => {
     expect(await commitEvidence({ ...INPUT, document: big(MAX_DOCUMENT_SNAPSHOT_BYTES) }, fetchImpl)).toEqual({ status: "too_large" });
     expect(await commitEvidence({ ...INPUT, clientTransactionId: "" }, fetchImpl)).toEqual({ status: "invalid_client_transaction_id" });
     expect(calls).toEqual([]);
+  });
+
+  it("sends the resolution of a kept conflict as a closed field, and keeps a malformed one on the device (KR-V4-RESOLUTION)", async () => {
+    const resolution = { kind: "keep_local", conflictBaseRevision: 2 } as const;
+    const { calls, fetchImpl } = scripted(committed("committed", BASE.revision, trusted.sign({})));
+    await commitEvidence({ ...INPUT, baseRevision: 5, resolution }, fetchImpl);
+    const body = JSON.parse(calls[0]!.init.body as string);
+    expect(Object.keys(body).sort()).toEqual(["baseRevision", "clientTransactionId", "document", "documentId", "resolution", "segments"]);
+    expect(body.resolution).toEqual({ kind: "keep_local", conflictBaseRevision: 2 });
+
+    const none = scripted();
+    const bad: unknown[] = [
+      { kind: "keep_local", conflictBaseRevision: 5 },
+      { kind: "keep_local", conflictBaseRevision: -1 },
+      { kind: "keep_local", conflictBaseRevision: 1.5 },
+      { kind: "keep_server", conflictBaseRevision: 0 },
+      { kind: "keep_local", conflictBaseRevision: 0, device: "x" },
+      { kind: "keep_local" },
+    ];
+    for (const value of bad) {
+      const input = { ...INPUT, baseRevision: 5, resolution: value } as Parameters<typeof commitEvidence>[0];
+      expect(await commitEvidence(input, none.fetchImpl)).toEqual({ status: "invalid" });
+    }
+    expect(none.calls).toEqual([]);
+  });
+
+  it("a refusal before the body sends the same resolution once more, never a second one (SRV txid_reused)", async () => {
+    const resolution = { kind: "keep_local", conflictBaseRevision: 0 } as const;
+    const { calls, fetchImpl } = scripted(json(426, { status: "upgrade_required" }), committed("committed", BASE.revision, trusted.sign({})));
+    await commitEvidence({ ...INPUT, baseRevision: 1, resolution }, fetchImpl);
+    expect(calls).toHaveLength(2);
+    expect(calls[1]!.init.body).toBe(calls[0]!.init.body);
+    expect(JSON.parse(calls[1]!.init.body as string).resolution).toEqual(resolution);
   });
 
   it("round-trips bytes of every value through base64 and refuses a second spelling", () => {
@@ -389,6 +423,70 @@ describe("F-8 3c: the open route", () => {
     expect(work?.revisionZeroHash).toBe("b".repeat(64));
     expect(openedWorkFrom(openBody({ schemaVersion: 3 }))).not.toBeNull();
     expect(openedWorkFrom(openBody({ schemaVersion: 3 }))).not.toHaveProperty("revisionZeroHash");
+  });
+
+  // KR-V4-WEB (API 1.195.0): the schema of the work is `workSchemaVersion ?? schemaVersion`.
+  it("reads a confirmed v4 work: workSchemaVersion 4, no schemaVersion, the v4 revision zero hash, a text work", () => {
+    for (const kind of [{}, { workKind: "text" }, { documentKind: "text" }]) {
+      const work = openedWorkFrom(openBody({ workSchemaVersion: 4, revisionZeroHash: REVISION_ZERO_V4_SHA256, ...kind }));
+      expect(work?.schemaVersion).toBe(4);
+      expect(work?.revisionZeroHash).toBe(REVISION_ZERO_V4_SHA256);
+      expect(work).not.toHaveProperty("documentKind");
+    }
+  });
+
+  it.each([
+    ["4 with another revision zero hash", { workSchemaVersion: 4, revisionZeroHash: "b".repeat(64) }],
+    ["4 with the v3 revision zero hash", { workSchemaVersion: 4, revisionZeroHash: REVISION_ZERO_V3_SHA256 }],
+    ["4 without a revision zero hash", { workSchemaVersion: 4 }],
+    ["4 beside a schemaVersion", { workSchemaVersion: 4, schemaVersion: 3, revisionZeroHash: REVISION_ZERO_V4_SHA256 }],
+    ["4 for a slides work", { workSchemaVersion: 4, revisionZeroHash: REVISION_ZERO_V4_SHA256, workKind: "slides" }],
+    ["4 for a spreadsheet work", { workSchemaVersion: 4, revisionZeroHash: REVISION_ZERO_V4_SHA256, workKind: "spreadsheet", sheetSchemaVersion: 1 }],
+    ["the v4 hash without workSchemaVersion", { revisionZeroHash: REVISION_ZERO_V4_SHA256 }],
+    ["workSchemaVersion other than schemaVersion", { workSchemaVersion: 2, schemaVersion: 3 }],
+    ["workSchemaVersion 3 without schemaVersion", { workSchemaVersion: 3 }],
+    ["workSchemaVersion 5", { workSchemaVersion: 5, revisionZeroHash: REVISION_ZERO_V4_SHA256 }],
+    ["workSchemaVersion as a string", { workSchemaVersion: "4", revisionZeroHash: REVISION_ZERO_V4_SHA256 }],
+  ])("an unconfirmed 4 or a contradiction is refused or stays below v4: %s", (_name, over) => {
+    expect(openedWorkFrom(openBody(over))?.schemaVersion).not.toBe(4);
+  });
+
+  it("refuses an answer whose 4 is not confirmed, or whose two versions disagree", () => {
+    expect(openedWorkFrom(openBody({ workSchemaVersion: 4, revisionZeroHash: "b".repeat(64) }))).toBeNull();
+    expect(openedWorkFrom(openBody({ workSchemaVersion: 4 }))).toBeNull();
+    expect(openedWorkFrom(openBody({ workSchemaVersion: 4, schemaVersion: 3, revisionZeroHash: REVISION_ZERO_V4_SHA256 }))).toBeNull();
+    expect(openedWorkFrom(openBody({ workSchemaVersion: 4, revisionZeroHash: REVISION_ZERO_V4_SHA256, workKind: "slides" }))).toBeNull();
+    expect(openedWorkFrom(openBody({ workSchemaVersion: 2, schemaVersion: 3 }))).toBeNull();
+    expect(openedWorkFrom(openBody({ workSchemaVersion: 3 }))).toBeNull();
+  });
+
+  it("reads a v1 to v3 work as before, with or without the same workSchemaVersion", () => {
+    for (const version of [1, 2, 3] as const) {
+      const hash = "b".repeat(64);
+      expect(openedWorkFrom(openBody({ schemaVersion: version, revisionZeroHash: hash }))).toMatchObject({ schemaVersion: version, revisionZeroHash: hash });
+      expect(openedWorkFrom(openBody({ schemaVersion: version, workSchemaVersion: version, revisionZeroHash: hash })))
+        .toEqual(openedWorkFrom(openBody({ schemaVersion: version, revisionZeroHash: hash })));
+    }
+    // The v4 hash on a v3 work is the v3 session's to refuse (verifiedAs), as any other wrong hash.
+    expect(openedWorkFrom(openBody({ schemaVersion: 3, workSchemaVersion: 3, revisionZeroHash: REVISION_ZERO_V4_SHA256 }))?.schemaVersion).toBe(3);
+    expect(openedWorkFrom(openBody())).not.toHaveProperty("schemaVersion");
+  });
+
+  // F4-V13-R04: the kind is `workKind ?? documentKind ?? "text"` (SRV-V14-KIND-ENUM); the server sends workKind alone for slides.
+  it.each([
+    ["slides by workKind alone", { workKind: "slides", slidesSchemaVersion: 1 }, "slides"],
+    ["slides by both fields", { workKind: "slides", documentKind: "slides" }, "slides"],
+    ["slides by documentKind alone (an older server)", { documentKind: "slides" }, "slides"],
+    ["text by workKind", { workKind: "text" }, undefined],
+    ["text by documentKind alone", { documentKind: "text" }, undefined],
+    ["text when neither is sent", {}, undefined],
+    ["workKind first: text over a documentKind of slides", { workKind: "text", documentKind: "slides" }, undefined],
+    ["spreadsheet stays as the contract says", { workKind: "spreadsheet", documentKind: "text", sheetSchemaVersion: 1 }, undefined],
+  ] as const)("reads the kind of the work: %s", (_name, over, kind) => {
+    const work = openedWorkFrom(openBody(over));
+    expect(work).not.toBeNull();
+    expect(work?.documentKind).toBe(kind);
+    if (kind === undefined) expect(work).not.toHaveProperty("documentKind");
   });
 
   it.each([true, false])("reads submitted as the server says it (%s)", (submitted) => {

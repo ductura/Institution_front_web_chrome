@@ -233,6 +233,28 @@ describe("buildReplayTimeline (DAN-344 §4, D-143)", () => {
     })).toStrictEqual({ ok: false, reason: "step_failed" });
   });
 
+  it("marks the first change of a segment committed over a conflict, and fails closed on a mark of no segment (KR-V4-RESOLUTION)", async () => {
+    const r = record(start, [
+      { at: "10:00", events: [{ edit: (tr) => tr.insert(17, schema.text("X")) }] },
+      { at: "10:01", events: [{ edit: (tr) => tr.insert(18, schema.text("Y")) }, { edit: (tr) => tr.insert(19, schema.text("Z")) }] },
+    ]);
+    const keep = { kind: "keep_local", conflictBaseRevision: 3 } as const;
+    const marked = await build(r, { resolutions: { [r.hashes[1]]: keep } });
+    if (!marked.ok) throw new Error(marked.reason);
+    expect(marked.markers.filter((m) => m.kind === "resolution")).toStrictEqual([
+      { kind: "resolution", beforeIndex: 2, conflictBaseRevision: 3 },
+    ]);
+    // The mark explains a change; the changes and documents are the record's own.
+    const plain = await build(r);
+    if (!plain.ok) throw new Error(plain.reason);
+    expect(marked.changes).toStrictEqual(plain.changes);
+    expect(marked.documentAt(3)).toStrictEqual(r.ends[1].toJSON());
+
+    expect(await build(r, { resolutions: { [sha("drugi segment")]: keep } })).toStrictEqual({ ok: false, reason: "invalid_segment" });
+    const bad = { kind: "keep_local", conflictBaseRevision: -1 } as const;
+    expect(await build(r, { resolutions: { [r.hashes[0]]: bad } })).toStrictEqual({ ok: false, reason: "invalid_segment" });
+  });
+
   it("is empty for an empty record", async () => {
     const timeline = await buildReplayTimeline(
       { startDocument: null, segments: [], head: null, resumeDocuments: {}, sessionBreakAboveMinutes: 30 }, steps);

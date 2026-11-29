@@ -78,7 +78,17 @@ export type ReplayChange = {
 /** Before the change `beforeIndex`. A pause has no duration. */
 export type ReplayMarker =
   | { kind: "pause"; beforeIndex: number }
-  | { kind: "gap"; beforeIndex: number; resumed: boolean };
+  | { kind: "gap"; beforeIndex: number; resumed: boolean }
+  /**
+   * KR-V4-RESOLUTION (F4-EDI-R05-SRV): the segment starting at change
+   * `beforeIndex` was committed over a conflict: its device kept its own text,
+   * begun from revision `conflictBaseRevision`, over the revisions of another
+   * device after it. Those stay in the chain; nothing was removed.
+   */
+  | { kind: "resolution"; beforeIndex: number; conflictBaseRevision: number };
+
+/** A mark of the replay pages (`resolutions`), per segment hash; outside the signed chain. */
+export type ReplayResolution = { kind: "keep_local"; conflictBaseRevision: number };
 
 export type ReplayBlockChange = {
   index: number;
@@ -119,6 +129,11 @@ export type ReplayTimelineInput = {
   segments: readonly string[];
   head: EvidenceChainHeadV2 | null;
   resumeDocuments: Readonly<Record<string, string>>;
+  /**
+   * KR-V4-RESOLUTION: per hash of a segment of this record committed over a
+   * conflict. A mark for no segment of the record gives no timeline.
+   */
+  resolutions?: Readonly<Record<string, ReplayResolution>>;
   /** P-01 (faculty configuration). */
   sessionBreakAboveMinutes: number;
 };
@@ -168,6 +183,19 @@ export async function buildReplayTimeline<TDocument>(
     return { ok: false, reason: chain.reason === "too_large" || chain.reason === "invalid_segment" ? "invalid_segment" : "chain_mismatch" };
   }
   const segments = input.segments.map((text) => JSON.parse(text) as EvidenceSegmentV2);
+  // KR-V4-RESOLUTION: each mark must name a segment of this verified record, and be exactly a keep_local mark.
+  const marks = new Map<number, number>();
+  const resolutions = Object.entries(input.resolutions ?? {});
+  if (resolutions.length > 0) {
+    const hashes = await Promise.all(input.segments.map((text) => sha256WebCrypto(text)));
+    for (const [hash, mark] of resolutions) {
+      const at = hashes.indexOf(hash);
+      if (at < 0 || mark.kind !== "keep_local" || !Number.isSafeInteger(mark.conflictBaseRevision) || mark.conflictBaseRevision < 0) {
+        return { ok: false, reason: "invalid_segment" };
+      }
+      marks.set(at, mark.conflictBaseRevision);
+    }
+  }
 
   const changes: ReplayChange[] = [];
   const markers: ReplayMarker[] = [];
@@ -232,6 +260,10 @@ export async function buildReplayTimeline<TDocument>(
           const apart = Date.parse(segment.observedStartedAt) - Date.parse(previous.observedEndedAt);
           if (apart > input.sessionBreakAboveMinutes * MINUTE_MS) markers.push({ kind: "pause", beforeIndex: nextIndex });
         }
+      }
+      const conflictBaseRevision = marks.get(segmentIndex);
+      if (conflictBaseRevision !== undefined) {
+        markers.push({ kind: "resolution", beforeIndex: changes.length + 1, conflictBaseRevision });
       }
 
       for (const event of segment.events) {

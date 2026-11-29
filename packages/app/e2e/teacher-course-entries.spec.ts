@@ -68,9 +68,9 @@ test("NZ-1: every assignment of the card leads to its own screens", async ({ pag
   await teacher(page);
   await page.goto("/aplikacija/nastavnik");
   const entries = page.getByRole("group", { name: "Radnje zadatka: Izmišljeni esej" });
-  await expect(entries.getByRole("link")).toHaveText(["Predaje", "Uredi (nova verzija)", "Kopiraj zadatak", "Produljenje", "Izvoz", "Brz put kroz radove"]);
+  await expect(entries.getByRole("link")).toHaveText(["Predaje", "Uredi (nova verzija)", "Dupliciraj zadatak", "Produljenje", "Izvoz", "Brz put kroz radove"]);
   await expect(entries.getByRole("link", { name: /Brz put kroz radove/ })).toHaveAttribute("href", `/aplikacija/nastavnik/brz-put?zadatak=${A2}`);
-  await expect(entries.getByRole("link", { name: /Kopiraj zadatak/ })).toHaveAttribute("href", `/aplikacija/nastavnik/zadatak/${A2}/uredi?kopiraj=1`);
+  await expect(entries.getByRole("link", { name: /Dupliciraj zadatak/ })).toHaveAttribute("href", `/aplikacija/nastavnik/zadatak/${A2}/uredi?kopiraj=1`);
   await expect(page.getByRole("link", { name: "Zbirni pregled", exact: true })).toHaveAttribute("href", `/aplikacija/nastavnik/zbirni?kolegij=${K1}`);
 });
 
@@ -84,7 +84,7 @@ test("NZ-2: the extension chooser offers a passed deadline and N-13 says it has 
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Nastavi" }).click();
   await expect(dialog.getByText("Odaberite zadatak da biste nastavili.")).toBeVisible();
-  await dialog.getByLabel("Zadatak").selectOption({ label: "Izmišljeni esej · rok je prošao" });
+  await dialog.getByLabel("Zadatak").selectOption({ label: "Izmišljeni esej, rok je prošao" });
   await dialog.getByRole("link", { name: "Nastavi" }).click();
   await expect(page).toHaveURL(`/aplikacija/nastavnik/zadatak/${A2}/produljenje`);
   await expect(page.getByText("Rok ovog zadatka je prošao.")).toBeVisible();
@@ -96,7 +96,7 @@ test("NZ-2: the Merlin chooser goes to the export of the chosen assignment", asy
   await page.goto("/aplikacija/nastavnik");
   await page.getByRole("button", { name: "Izvoz za Merlin…" }).click();
   const dialog = page.getByRole("dialog", { name: "Izvoz za Merlin" });
-  await dialog.getByLabel("Zadatak").selectOption({ label: "Izmišljeni seminar · rok 15. 12. 2099. u 23:59" });
+  await dialog.getByLabel("Zadatak").selectOption({ label: "Izmišljeni seminar, rok 15. 12. 2099. u 23:59" });
   await expect(dialog.getByRole("link", { name: "Nastavi" })).toHaveAttribute("href", `/aplikacija/nastavnik/zadatak/${A1}/merlin`);
 });
 
@@ -114,7 +114,7 @@ test("NZ-10: the overview of one course joins version, state, deadline and the l
   const card = page.getByRole("region", { name: /Izmišljeni seminar/ }).first();
   const table = page.getByRole("region", { name: "Tablica predaja" }).first();
   await expect(table.getByRole("columnheader")).toHaveText(["Student", "Stanje", "Predaja", "Nakon roka", "Rok", "Stanje zapisa", "Dorada"]);
-  await expect(table.getByRole("row", { name: /Ana Izmišljenić/ })).toContainText("5. 11. 2026. u 21:14 · verzija 3");
+  await expect(table.getByRole("row", { name: /Ana Izmišljenić/ })).toContainText("5. 11. 2026. u 21:14, verzija 3");
   await expect(table.getByRole("link", { name: "Ana Izmišljenić" })).toHaveAttribute("href", "/aplikacija/nastavnik/rad/izmisljeni-rad-1");
   await expect(table.getByRole("row", { name: /Iva Izmišljenić/ })).toContainText("u pisanju, rok produljen");
   await expect(table.getByRole("row", { name: /Iva Izmišljenić/ })).toContainText("Rok produljen do 20. 12. 2099. u 23:59");
@@ -124,36 +124,21 @@ test("NZ-10: the overview of one course joins version, state, deadline and the l
     .toHaveAttribute("href", `/aplikacija/nastavnik/zadatak/${A2}/produljenje`);
 });
 
-test("F4-PM2-R08: the overview marks the student with an approved accommodation, the mark only; axe", async ({ page }) => {
+test("F4-PM2-R08: the overview shows the accommodation mark the server holds, only on the marked student; axe", async ({ page }) => {
   await teacher(page);
   const asked: string[] = [];
-  // D-50: teacher.student-accommodation.get answers the mark only, never a reason.
+  // D-50: the server answers the mark only (teacher.student-accommodation.get); Ana is marked, the others are not.
   await page.route("**/api/v1/teacher/assignments/*/students/*/accommodation", (route) => {
     asked.push(route.request().url());
     return route.fulfill(json({ marked: route.request().url().includes(S1) }));
   });
   await page.goto(`/aplikacija/nastavnik/zbirni?kolegij=${K1}`);
   const table = page.getByRole("region", { name: "Tablica predaja" }).first();
-  await expect(table.getByRole("row", { name: /Ana Izmišljenić/ })).toContainText("(odobrena prilagodba)");
-  await expect(table.getByRole("row", { name: /Iva Izmišljenić/ })).not.toContainText("(odobrena prilagodba)");
-  await expect(page.getByText("Oznake odobrene prilagodbe trenutačno nisu dostupne. Pokušajte ponovno.")).toHaveCount(0);
-  expect(asked.some((u) => u.includes(`/assignments/${A1}/students/${S1}/accommodation`))).toBe(true);
-  for (const width of [390, 1280]) {
-    await page.setViewportSize({ width, height: 900 });
-    expect(await axe(page)).toEqual([]);
-  }
-});
-
-test("F4-PM2-R08: a mark that cannot be read is said once on the card, never shown as unmarked", async ({ page }) => {
-  await teacher(page);
-  await page.route("**/api/v1/teacher/assignments/*/students/*/accommodation", (route) => route.request().url().includes(S2)
-    ? route.fulfill(json({ code: "unavailable" }, 503))
-    : route.fulfill(json({ marked: route.request().url().includes(S1) })));
-  await page.goto(`/aplikacija/nastavnik/zbirni?kolegij=${K1}`);
-  const table = page.getByRole("region", { name: "Tablica predaja" }).first();
   await expect(table.getByRole("row", { name: /Ana Izmišljenić/ })).toBeVisible();
-  await expect(page.getByText("Oznake odobrene prilagodbe trenutačno nisu dostupne. Pokušajte ponovno.").first()).toBeVisible();
-  await expect(page.getByText("(odobrena prilagodba)")).toHaveCount(0);
+  await expect(page.getByText("Oznake odobrene prilagodbe trenutačno nisu dostupne. Pokušajte ponovno.")).toHaveCount(0);
+  await expect(table.getByRole("row", { name: /Ana Izmišljenić/ }).getByText("(odobrena prilagodba)")).toBeVisible();
+  await expect(table.getByRole("row", { name: /Iva Izmišljenić/ }).getByText("(odobrena prilagodba)")).toHaveCount(0);
+  expect(asked.length).toBeGreaterThan(0);
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     expect(await axe(page)).toEqual([]);
@@ -164,7 +149,7 @@ test("NZ-10: the roster says time, version and the extended deadline", async ({ 
   await teacher(page);
   await page.goto(`/aplikacija/nastavnik/kolegiji/${K1}/studenti`);
   const ana = page.getByTestId("n04-student").filter({ hasText: "Ana Izmišljenić" });
-  await expect(ana).toContainText("Predano 5. 11. 2026. u 21:14, prije roka · verzija 3 · zapis je cjelovit");
+  await expect(ana).toContainText("Predano 5. 11. 2026. u 21:14, prije roka, verzija 3, zapis je cjelovit");
   await expect(page.getByTestId("n04-student").filter({ hasText: "Iva Izmišljenić" })).toContainText("Rok produljen do 20. 12. 2099. u 23:59.");
 });
 

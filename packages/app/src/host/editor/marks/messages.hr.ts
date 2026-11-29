@@ -24,6 +24,12 @@ export const marksHr = {
   open: "otvori",
   close: "Zatvori",
   gutter: "Rub lista s oznakama",
+  // ED-126 (prototype text2.js t2Pg).
+  pages: {
+    toggle: "Procjena stranica u rubu",
+    title: "Brojevi stranica su procjena prema broju riječi. Točan broj daje Word pri izvozu.",
+    mark: (page: number) => `≈ str. ${page}`,
+  },
   legend: {
     open: "Što znače oznake",
     title: "Što znače oznake u tekstu",
@@ -52,6 +58,17 @@ export const marksHr = {
     next: "Sljedeće mjesto ›",
     checked: "Provjereno, ukloni",
     link: "Poveži u Literaturi",
+    // ED-104 (prototype text2.js holePop): a mark that asks for a source ([izvor], [citat], [stranica]).
+    sourceTitle: "Ovdje nedostaje izvor",
+    sourceIntro: "Odaberite izvor i oznaka postaje navod. Kursor ostaje na istom mjestu.",
+    allSources: (n: number) => `Svi izvori (${n})`,
+    newSource: "Dodaj novi izvor…",
+    askSource: "Zapravo treba izvor",
+    // ED-132 (prototype text2.js t2Bib, t2Cont): a citation linked to a source.
+    citeTitle: "Navod je povezan s izvorom",
+    citeEntry: "Ovako će izvor stajati u popisu literature na kraju rada.",
+    showSource: "Pokaži u literaturi",
+    goOn: "Nastavi pisati",
   },
   // INVENTAR §2.6 text2 "Privatna bilješka" and level 3/4 marks are not drawn here:
   // no API for private notes (Q-6), advice and origin marks wait on other tasks (B-1, C-13).

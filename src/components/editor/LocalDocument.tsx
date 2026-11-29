@@ -44,7 +44,7 @@ import {
 } from "react";
 
 import type { WorkLanguage } from "@/domain/assignment/work-language";
-import { documentWordCount, type CanonicalDocument, type CanonicalDocumentV3 } from "@/domain/document";
+import { documentWordCount, documentWordCountV4, type CanonicalDocument, type CanonicalDocumentV3, type CanonicalDocumentV4 } from "@/domain/document";
 import {
   browserMarkStore, currentSession, endAfterLogout, hasEnded, SESSION_END_CHANNEL, type SessionMark,
 } from "@/client/session-marks";
@@ -54,12 +54,14 @@ import {
   countWords, NODE_ID_ATTRIBUTE, tiptapToCanonical, startFreshHistory, replaceWithStoredDocument,
   createEditorExtensions, ArrowCollapse, ChapterNumbers, StorableInput, storableDocument, SourceObserver,
   createEditorExtensionsV3, replaceWithStoredDocumentV3, sheetSchemaVersion, storableDocumentV3, tiptapToCanonicalV3,
+  createEditorExtensionsV4, replaceWithStoredDocumentV4, storableDocumentV4, tiptapToCanonicalV4,
   type SheetSchemaVersion,
 } from "@/editor";
 import { messagesHr as t } from "@/lib/i18n/messages.hr";
-import { createLivePublisher, livePublishAllowed, type LivePublisher } from "@/client/live-publisher";
+import { createLivePublisher, livePublishAllowed, type LiveDocument, type LivePublisher } from "@/client/live-publisher";
 import { followLogoutNatively, postLogout } from "@/client/logout-request";
 import { signInHref } from "@/client/api";
+import { createOriginSegmentsPort } from "@/client/origin-segments";
 import {
   editorSignOutPlan, planAfterDiscard, readLogoutHold, unsavedAfterSettle, untilLoaded, withinHoldLimit, type HoldRead,
 } from "@/client/logout-hold";
@@ -77,6 +79,7 @@ import {
 import { ConflictDialog } from "./ConflictDialog";
 import { applyKeptDocument, type ConflictChoice, type ConflictOffer, type ConflictOutcome } from "./conflict-resolution";
 import type { EvidenceSession, SheetDocument } from "./evidence-session";
+import { OriginReporter } from "./origin/origin-reporter";
 import LogoutDialog from "./LogoutDialog";
 import { blockedLastSavedText } from "./blocked-notice";
 import { StoppedReport } from "./stopped-report/StoppedReport";
@@ -231,9 +234,15 @@ function sameIds(editor: Editor, doc: SheetDocument): boolean {
 /**
  * What the sheet holds as the document it proposes, or null when it cannot
  * be stored as shown (PIL-K-SPREMANJE-V3: a v3 sheet projects with the v3
- * interop; the v1 sheet exactly as before).
+ * interop; the v1 sheet exactly as before). KR-V4-WEB: a v4 sheet the same
+ * way with the v4 interop.
  */
 export function sheetCandidate(editor: Editor, sheet: SheetSchemaVersion): { doc: SheetDocument; words: number } | null {
+  if (sheet === 4) {
+    const candidate = tiptapToCanonicalV4(editor.getJSON());
+    if (!candidate.ok || !sameIds(editor, candidate.doc) || storableDocumentV4(candidate.doc) !== candidate.doc) return null;
+    return { doc: candidate.doc, words: documentWordCountV4(candidate.doc) };
+  }
   if (sheet === 3) {
     const candidate = tiptapToCanonicalV3(editor.getJSON());
     if (!candidate.ok || !sameIds(editor, candidate.doc) || storableDocumentV3(candidate.doc) !== candidate.doc) return null;
@@ -248,6 +257,10 @@ export function sheetCandidate(editor: Editor, sheet: SheetSchemaVersion): { doc
 
 /** Loads the stored document into the sheet; false when it is refused, never repaired. */
 export function loadStored(editor: Editor, doc: SheetDocument, sheet: SheetSchemaVersion): boolean {
+  if (sheet === 4) {
+    const v4 = doc as CanonicalDocumentV4;
+    return v4.schemaVersion === 4 && storableDocumentV4(v4) === v4 && replaceWithStoredDocumentV4(editor.view, v4).ok;
+  }
   if (sheet === 3) {
     const v3 = doc as CanonicalDocumentV3;
     return v3.schemaVersion === 3 && storableDocumentV3(v3) === v3 && replaceWithStoredDocumentV3(editor.view, v3).ok;
@@ -256,8 +269,18 @@ export function loadStored(editor: Editor, doc: SheetDocument, sheet: SheetSchem
   return storableDocument(v1) === v1 && replaceWithStoredDocument(editor.view, v1).ok;
 }
 
+/**
+ * KR-V4-WEB: the document the live view takes, or null. The teacher's live
+ * view reads v1 and v3 only, so a v4 work is not published live yet; its
+ * evidence and journal are not touched by this.
+ */
+function liveOf(doc: SheetDocument): LiveDocument | null {
+  return doc.schemaVersion === 4 ? null : doc;
+}
+
 function wordsOf(doc: SheetDocument, sheet: SheetSchemaVersion): number {
-  return sheet === 3 ? documentWordCount(doc) : countWords(doc as CanonicalDocument);
+  if (sheet === 4) return documentWordCountV4(doc as CanonicalDocumentV4);
+  return sheet === 3 ? documentWordCount(doc as CanonicalDocumentV3) : countWords(doc as CanonicalDocument);
 }
 
 /**
@@ -335,6 +358,8 @@ export function LocalDocumentProvider({
   // F4-EDI-R05: bumped after a decision, so the lock run reads the journal again; the kept text waits in the ref.
   const [reloadKey, setReloadKey] = useState(0);
   const keepRef = useRef<SheetDocument | null>(null);
+  // KR-V4-RESOLUTION: the revision the kept text was written on (`AdoptResult.keptOver`), set and used with keepRef.
+  const keepOverRef = useRef<number | undefined>(undefined);
   // Set while this tab holds the lock with an editable document.
   const logoutRef = useRef<LockedLogout | null>(null);
   const channelRef = useRef<BroadcastChannel | null>(null);
@@ -347,6 +372,8 @@ export function LocalDocumentProvider({
   const saverRef = useRef<DocumentSaver | null>(null);
   // Set while an evidence session writes the sheet; it alone records changes.
   const evidenceRef = useRef<EvidenceSession | null>(null);
+  // PM1-R01: the origin ranges of the sheet, sent after each revision the server confirms.
+  const originsRef = useRef<OriginReporter | null>(null);
   // Only watches the editor's events (3d-1c, I6); one per provider.
   const [observer] = useState(() => new SourceObserver());
   const editorRef = useRef<Editor | null>(null);
@@ -385,8 +412,9 @@ export function LocalDocumentProvider({
     setInvalid(false);
     setWords(candidate.words);
     void saver.propose(candidate.doc);
-    // The same candidate the journal takes, v1 or v3 (INT-26).
-    publisherRef.current?.offer(candidate.doc);
+    // The same candidate the journal takes, v1 or v3 (INT-26); a v4 one is not published live yet.
+    const live = liveOf(candidate.doc);
+    if (live) publisherRef.current?.offer(live);
   });
 
   const editor = useEditor({
@@ -397,7 +425,8 @@ export function LocalDocumentProvider({
     // CroatianQuotes: a typed straight quote becomes „ ” or ‚ ’ (WEB-1605).
     // DashEllipsis: " - " becomes " – " and "..." becomes "…" (ED-48).
     // PIL-K-SPREMANJE-V3: the v3 schema (footnote, cross reference) only for a confirmed v3 work.
-    extensions: [...(sheet === 3 ? createEditorExtensionsV3(t.editor.placeholder) : createEditorExtensions(t.editor.placeholder)), StorableInput, ArrowCollapse, ChapterNumbers, ChapterMove, SentenceMove, CroatianQuotes, DashEllipsis, observer.extension],
+    // KR-V4-WEB: the v4 schema only for a confirmed v4 work.
+    extensions: [...(sheet === 4 ? createEditorExtensionsV4(t.editor.placeholder) : sheet === 3 ? createEditorExtensionsV3(t.editor.placeholder) : createEditorExtensions(t.editor.placeholder)), StorableInput, ArrowCollapse, ChapterNumbers, ChapterMove, SentenceMove, CroatianQuotes, DashEllipsis, observer.extension],
     editable: false,
     immediatelyRender: false,
     injectCSS: false, // app/prosemirror.css (DAN-489)
@@ -433,7 +462,9 @@ export function LocalDocumentProvider({
       if (!evidence) return;
       const all = [transaction, ...appendedTransactions];
       const seen = observer.take(all);
-      if (readyRef.current) evidence.record(all, seen, Date.now());
+      if (!readyRef.current) return;
+      const source = evidence.record(all, seen, Date.now());
+      originsRef.current?.note(all, source);
     };
     editor.on("transaction", onTransaction);
     return () => { editor.off("transaction", onTransaction); };
@@ -550,7 +581,7 @@ export function LocalDocumentProvider({
       // Only the tab holding the lock opens the work (3d-2c2 §4, one writer).
       // No evidence request leaves a tab whose sign-in has ended (F-154).
       const { saver, evidence } = createDocumentSaver({
-        journal, documentId, assignmentId, current: () => !ended(), ...(sheet === 3 ? { schemaVersion: 3 as const } : {}),
+        journal, documentId, assignmentId, current: () => !ended(), ...(sheet === 3 || sheet === 4 ? { schemaVersion: sheet } : {}),
       });
       // The cleanup's flush may still emit after `setSnapshot(null)`; what the
       // old saver reports then must not come back as the next lock's notice.
@@ -567,17 +598,27 @@ export function LocalDocumentProvider({
       // This run's own values: the refs are shared with the next run (F-125 t. 2).
       let publisher: LivePublisher | null = null;
       let locked: LockedLogout | null = null;
+      let offConfirmed: () => void = () => {};
+      const origins = evidence ? new OriginReporter(createOriginSegmentsPort(), documentId) : null;
       try {
         const result = await saver.load();
         if (disposed) return;
         // The text to type onto the server's version after a "keep this device"; used once.
         const keep = keepRef.current;
+        const over = keepOverRef.current;
         keepRef.current = null;
+        keepOverRef.current = undefined;
         // Undo never reaches past this load: not into an earlier person's
         // or document's sheet, nor into the one emptied when a session ended.
         startFreshHistory(editor.view, "keep");
         saverRef.current = saver;
         evidenceRef.current = evidence;
+        // PM1-R01: a failed send of the ranges never reaches the writing or the saving of the text.
+        if (evidence && origins) {
+          originsRef.current = origins;
+          offConfirmed = evidence.onConfirmed(({ revision, document }) => { void origins.confirmed(revision, document).catch(() => null); });
+          if (result.kind === "ready") void origins.seed(evidence.loadedRevision(), result.document).catch(() => null);
+        }
         setSnapshot(saver.snapshot());
         if (result.kind !== "unavailable" && result.document) {
           // The only way stored ids enter the editor (#226): validated, never
@@ -613,7 +654,11 @@ export function LocalDocumentProvider({
         setPhase("ready");
         // F4-EDI-R05: the text of this device goes in as one change on the server's version, so the
         // saver journals it, the recorder records it and the drain sends it as a new commit.
-        if (keep && readyRef.current && applyKeptDocument(editor, keep, sheet)) {
+        // KR-V4-RESOLUTION: the segment of that change is committed with a keep_local resolution over `over`.
+        const kept = keep && readyRef.current && (evidence
+          ? evidence.keepLocal(over, () => applyKeptDocument(editor, keep, sheet))
+          : applyKeptDocument(editor, keep, sheet));
+        if (kept) {
           // The replacement raises no update itself: the change goes on as the author's own would.
           editsRef.current += 1;
           saver.edit();
@@ -638,7 +683,8 @@ export function LocalDocumentProvider({
           ? createLivePublisher({ documentId, current: () => !ended(), held: () => heldRef.current }) : null;
         publisherRef.current = publisher;
         const own = publisher;
-        if (own && result.document) own.offer(result.document);
+        const shown = result.document ? liveOf(result.document) : null;
+        if (own && shown) own.offer(shown);
         // The teacher view holds it from the start: what was offered waits.
         if (!heldRef.current) own?.start();
         locked = {
@@ -687,9 +733,9 @@ export function LocalDocumentProvider({
             await journal.discardAfterSubmission(documentId);
           },
         };
-        // A v3 work's journal is read under its verified opening, which only
+        // A v3 (or v4) work's journal is read under its verified opening, which only
         // the session holds (PIL-K-SPREMANJE-V3); the v1 read above is unchanged.
-        if (sheet === 3 && evidence) locked.held = () => withinHoldLimit<number | null>(() => evidence.heldRows(), null);
+        if ((sheet === 3 || sheet === 4) && evidence) locked.held = () => withinHoldLimit<number | null>(() => evidence.heldRows(), null);
         logoutRef.current = locked;
         await new Promise<void>((resolve) => {
           release = resolve;
@@ -698,6 +744,8 @@ export function LocalDocumentProvider({
       } finally {
         endRun({ publisher: publisherRef, logout: logoutRef }, { publisher, logout: locked });
         if (evidenceRef.current === evidence) evidenceRef.current = null;
+        if (originsRef.current === origins) originsRef.current = null;
+        offConfirmed();
         evidence?.pause();
         await saver.settled();
         evidence?.close();
@@ -825,6 +873,7 @@ export function LocalDocumentProvider({
       const result = await evidence.adoptServer(true);
       if (result.kind !== "adopted") return result.kind === "refused" ? "refused" : "unavailable";
       keepRef.current = local;
+      keepOverRef.current = local ? result.keptOver : undefined;
       setReloadKey((key) => key + 1);
       return "done";
     },

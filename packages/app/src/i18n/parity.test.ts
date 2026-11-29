@@ -21,6 +21,17 @@ function texts(node: unknown): string[] {
   return [];
 }
 
+// DIZ-ZAKRPE-1: S-42 has no "not found" text (a 404 goes to J-08), and the version line of "Pravila fakulteta" (U-06)
+// keeps the version and the date as two facts, with no dot separator joining them.
+describe("DIZ-ZAKRPE-1 catalogue", () => {
+  it.each([["hr", interfaceHr], ["en", interfaceEn]] as const)("%s: accessLog has no notFound, and the rules version line has no joined form", (_, catalogue) => {
+    expect(catalogue.accessLog).not.toHaveProperty("notFound");
+    expect(catalogue.facultyRuleVersions).not.toHaveProperty("versionOf");
+    expect(catalogue.facultyRuleVersions.version).not.toContain("·");
+    expect(catalogue.facultyRuleVersions.publishedOn).not.toContain("·");
+  });
+});
+
 // M11.5 criterion 1 (D-70): every table of the interface has every key of the
 // Croatian one in English, with the same placeholders, and nothing more. A
 // key missing in English is text that would show untranslated.

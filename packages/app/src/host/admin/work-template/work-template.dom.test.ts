@@ -85,7 +85,7 @@ describe("Predložak rada", () => {
     expect(put).toHaveLength(1);
     expect(put[0]!.url).toContain("/short_paper");
     expect(put[0]!.body).toEqual({ expectedVersion: 1, titlePage: ["title", "author"], sections: [{ title: "Uvod", hint: "Cilj rada" }, { title: "Zaključak", hint: "" }], citationStyle: "fpzg" });
-    expect(text()).toContain("spremljen kao verzija 2");
+    expect(text()).toContain("spremljen na poslužitelju kao verzija 2");
   });
 
   it("ne dopušta 31. odjeljak i ne šalje nepromijenjen predložak", async () => {
@@ -118,7 +118,9 @@ describe("Predložak rada", () => {
   it("403 pokazuje da predložak vidi samo administrator, bez obrasca", async () => {
     stub({ get: () => Response.json({ error: "forbidden" }, { status: 403 }) });
     await mount();
-    expect(text()).toContain("samo administrator ustanove");
+    expect(text()).toContain("Nemate pristup ovom prikazu");
+    expect(text()).not.toContain("samo administrator");
+    expect([...host!.querySelectorAll("a")].map((a) => a.textContent)).toContain("Natrag na moj prostor");
     expect(button("Spremi novu verziju")).toBeUndefined();
   });
 

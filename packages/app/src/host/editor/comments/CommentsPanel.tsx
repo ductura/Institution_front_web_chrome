@@ -8,14 +8,17 @@ import { Button, Chip, Dialog, PillTag } from "@ductura/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useReportOpenComments } from "@/components/editor/layout-prefs/panel-counts";
+import { listsStartWholeWork } from "@/components/editor/layout-prefs/preferences";
 
 import { ASK_COMMENT_EVENT, askedComment, takeAskedComment } from "./ask-comment";
+import { COMMENT_FOCUS_EVENT, cardPosition, commentAt, takeCommentFocus } from "./comment-card";
 import styles from "./comments.module.css";
 import { MyChanges, type ReadMyChanges } from "./my-changes";
 import { commentsHr as t } from "./messages.hr";
+import { CommentsWalk, type WalkState } from "./walk";
 import {
   KINDS, abilities, applyFilters, bodyText, byRound, countsFor, isMine, messageFor, openForPrint, printText, quickReply,
-  repeated, safely, showFilters, statusOf, turnLabel, turnOf, usableSelection, withComment,
+  repeated, safely, showFilters, statusOf, turnLabel, turnOf, usableSelection, walkList, withComment,
   type Comment, type CommentsPort, type Kind, type Place, type Role, type Selection, type Template, type TurnFilter,
 } from "./model";
 
@@ -39,7 +42,10 @@ export function BeforeAfter({ quote, now }: { quote: string; now: string | null 
   );
 }
 
-export function CommentsPanel({ workId, role, submitted = false, port, selection, docSize, currentText, activeId, seen = 0, onJump, onSessionEnd, onSeen, now = Date.now, changes }: {
+/** ED-97: the chapter the cursor is in (level 2 heading up to the next one); null outside every chapter. */
+export type ChapterScope = { readonly title: string; readonly from: number; readonly to: number } | null;
+
+export function CommentsPanel({ workId, role, submitted = false, port, selection, docSize, currentText, activeId, seen = 0, onJump, onSessionEnd, onSeen, now = Date.now, changes, chapter }: {
   workId: string; role: Role; submitted?: boolean; port: CommentsPort | null;
   /** The text at a comment's place in the document as it is now; null when it cannot be read. */
   currentText?: (place: Place) => string | null;
@@ -48,8 +54,12 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
   onJump: (place: Place) => void; onSessionEnd?: () => void; onSeen?: () => void; now?: () => number;
   /** ED-42: the student's own changes since the last review; absent, the menu has no such item. */
   changes?: ReadMyChanges;
+  /** ED-97: absent, the card has no "Ovo poglavlje / Cijeli rad" scope (a view without the text). */
+  chapter?: ChapterScope;
 }) {
   const [load, setLoad] = useState<Load>({ kind: "loading" });
+  // ED-116: "Popisi prvo pokazuju" in the right panel's settings chooses where the list opens.
+  const [wholeWork, setWholeWork] = useState(listsStartWholeWork);
   const [turn, setTurn] = useState<TurnFilter>(null);
   const [kindFilter, setKindFilter] = useState<Kind | null>(null);
   const [replyFor, setReplyFor] = useState<string | null>(null);
@@ -60,6 +70,10 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
   const [form, setForm] = useState<{ text: string; kind: Kind; save: boolean; place: Place | null }>({ text: "", kind: "must", save: false, place: null });
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // WEB-F4-EDI-R20: "Prethodni / Sljedeći" walks the comments now shown, in their order.
+  const [cursor, setCursor] = useState<string | null>(null);
+  // ED-78: "Riješi redom", the open comments one at a time; null while the card shows its list.
+  const [walk, setWalk] = useState<WalkState | null>(null);
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
 
@@ -92,6 +106,31 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
     setForm({ text: asked, kind: "must", save: false, place });
     setDlg("new");
   }, [asked, load.kind, selection, now, docSize]);
+  // ED-119 (prototype app.js `.cmt` click): a click on a comment in the text brings it into focus here,
+  // past the filters and the chapter scope, and scrolls its card into view.
+  const [focusAt, setFocusAt] = useState<number | null>(null);
+  const [pinned, setPinned] = useState<string | null>(null);
+  useEffect(() => {
+    const early = takeCommentFocus();
+    if (early !== null) setFocusAt(early);
+    const onFocus = (event: Event) => { if (cardPosition(event) === null) return; const pos = takeCommentFocus(); if (pos !== null) setFocusAt(pos); };
+    document.addEventListener(COMMENT_FOCUS_EVENT, onFocus);
+    return () => document.removeEventListener(COMMENT_FOCUS_EVENT, onFocus);
+  }, []);
+  useEffect(() => {
+    if (focusAt === null || load.kind !== "ready") return;
+    setFocusAt(null);
+    const hit = commentAt(load.comments, focusAt);
+    if (!hit) return;
+    setWalk(null);
+    setPinned(hit.id);
+    setCursor(hit.id);
+  }, [focusAt, load]);
+  useEffect(() => {
+    if (pinned === null) return;
+    const card = [...document.querySelectorAll("[data-cid]")].find((el) => el.getAttribute("data-cid") === pinned);
+    if (card && typeof card.scrollIntoView === "function") card.scrollIntoView({ block: "nearest" });
+  }, [pinned]);
   useEffect(() => () => { onSeen?.(); }, [onSeen]);
   // ED-38 (P2-7): the count beside the card's tab, the same open comments the print lists.
   useReportOpenComments(load.kind === "ready" ? openForPrint(load.comments).length : 0);
@@ -109,7 +148,24 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
   const { comments, templates, round } = load;
   const live = comments;
   const counts = countsFor(live, role, seen);
-  const shown = applyFilters(live, role, seen, turn, kindFilter, activeId ?? replyFor);
+  const filtered = applyFilters(live, role, seen, turn, kindFilter, activeId ?? replyFor ?? pinned);
+  // ED-97: in "Ovo poglavlje" the comments placed elsewhere (or whose text is gone) step aside,
+  // except the one in focus and the one being answered; a link brings the whole work back.
+  const byChapter = chapter !== undefined && chapter !== null && !wholeWork;
+  const shown = byChapter
+    ? filtered.filter((c) => c.id === activeId || c.id === replyFor || c.id === pinned || (!c.place.lost && c.place.from >= chapter.from && c.place.from < chapter.to))
+    : filtered;
+  const elsewhere = filtered.length - shown.length;
+  const at = shown.findIndex((c) => c.id === cursor);
+  const step = (by: 1 | -1) => {
+    if (shown.length === 0) return;
+    const next = shown[at < 0 ? (by === 1 ? 0 : shown.length - 1) : (at + by + shown.length) % shown.length]!;
+    setCursor(next.id);
+    if (!next.place.lost) onJump(next.place);
+    const card = [...document.querySelectorAll("[data-cid]")].find((el) => el.getAttribute("data-cid") === next.id);
+    if (card && typeof card.scrollIntoView === "function") card.scrollIntoView({ block: "nearest" });
+  };
+  const focusId = activeId ?? (at >= 0 ? cursor : null);
   const mentorWord = role === "teacher" ? "studenta" : "mentora";
 
   const run = async (call: () => Promise<Awaited<ReturnType<typeof safely>>>, ok: string, matches: (c: Comment) => boolean = () => true) => {
@@ -161,6 +217,23 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
     setMessage(messageFor(answer.kind, t.saved));
     if (answer.kind === "ok") setLoad((l) => (l.kind === "ready" ? { ...l, templates: answer.templates } : l));
   };
+  const toWalk = walkList(comments, role, submitted);
+  const resolveInWalk = async (c: Comment, raw: string): Promise<boolean> => {
+    const fix = raw.trim();
+    if (fix !== "") {
+      const body = bodyText(fix);
+      if (body === null) return false;
+      const sent = await run(() => port!.reply(workId, c.id, body), t.saved, (x) => x.replies.some((r) => r.text === body));
+      if (sent?.kind !== "ok") return false;
+    }
+    const done = await run(() => port!.setResolved(workId, c.id, true), t.saved, (x) => x.resolved);
+    if (done?.kind !== "ok") return false;
+    setWalk((w) => (w === null ? w : { ...w, i: w.i + 1, fixes: fix === "" ? w.fixes : { ...w.fixes, [c.id]: fix } }));
+    return true;
+  };
+  const copyWalk = async (summary: string) => {
+    try { await navigator.clipboard.writeText(summary); setMessage(t.walk.copied); } catch { setMessage(t.copyFailed); }
+  };
   const copyPrint = async () => {
     try { await navigator.clipboard.writeText(printText(comments)); setMessage(t.copied); } catch { setMessage(t.copyFailed); }
   };
@@ -174,6 +247,15 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
   return (
     <section className={styles.root} aria-label={t.title}>
       <h3 className={styles.ptitle}>{t.title} ({live.length})</h3>
+      {chapter !== undefined && (
+        <div className={styles.scope}>
+          <div role="group" aria-label={t.scope}>
+            <Chip pressed={!wholeWork} onClick={() => setWholeWork(false)}>{t.scopeChapter}</Chip>
+            <Chip pressed={wholeWork} onClick={() => setWholeWork(true)}>{t.scopeWork}</Chip>
+          </div>
+          {!wholeWork && <p className={styles.muted} data-scope-where="">{chapter ? chapter.title : t.noChapter}</p>}
+        </div>
+      )}
       {role === "collaborator" && <p className={styles.muted}>{t.readOnly}</p>}
       <p className={styles.muted}>{t.noteScope}</p>
       {message && <p role="status" className={styles.muted}>{message}</p>}
@@ -193,6 +275,9 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
       ))}
       <div className={styles.bar}>
         {!submitted && <Button tone="secondary" size="dense" onClick={() => openNew()}>{t.newTitle}</Button>}
+        {walk === null && toWalk.length > 0 && (
+          <Button tone="secondary" size="dense" onClick={() => setWalk({ ids: toWalk, i: 0, fixes: {} })}>{t.walk.start(toWalk.length)}</Button>
+        )}
         <details className={styles.more}>
           <summary>{t.more}</summary>
           <div className={styles.menu}>
@@ -204,14 +289,26 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
           </div>
         </details>
       </div>
-      {shown.length === 0 && <p className={styles.muted}>{t.empty}</p>}
-      <ul className={styles.list}>
-        {shown.map((c) => {
+      {walk !== null && (
+        <CommentsWalk comments={comments} walk={walk} busy={busy} onJump={onJump} onResolve={resolveInWalk}
+          onSkip={() => setWalk((w) => (w === null ? w : { ...w, i: w.i + 1 }))}
+          onEnd={() => setWalk(null)} onCopy={(s) => void copyWalk(s)} />
+      )}
+      {walk === null && shown.length === 0 && <p className={styles.muted}>{byChapter ? t.emptyHere : t.empty}</p>}
+      {walk === null && shown.length > 1 && (
+        <div className={styles.actions} role="group" aria-label={t.stepGroup}>
+          <Button tone="ghost" size="dense" onClick={() => step(-1)}>{t.prevComment}</Button>
+          <span role="status" className={styles.muted}>{at < 0 ? t.stepNone(shown.length) : t.stepAt(at + 1, shown.length)}</span>
+          <Button tone="ghost" size="dense" onClick={() => step(1)}>{t.nextComment}</Button>
+        </div>
+      )}
+      <ul className={styles.list} hidden={walk !== null}>
+        {walk === null && shown.map((c) => {
           const can = abilities(c, role, submitted);
           const tn = turnOf(c);
           const label = turnLabel(tn, role);
           return (
-            <li key={c.id} className={`${styles.card} ${c.id === activeId ? styles.active : ""} ${c.kind === "praise" ? styles.praise : ""}`} data-cid={c.id}>
+            <li key={c.id} className={`${styles.card} ${c.id === focusId ? styles.active : ""} ${c.kind === "praise" ? styles.praise : ""}`} data-cid={c.id}>
               <div className={styles.meta}>
                 {c.kind && <PillTag tone={kindTone(c.kind)}>{t.kinds[c.kind]}</PillTag>}
                 <PillTag tone={c.resolved ? "ok" : "neutral"}>{statusOf(c)}</PillTag>
@@ -269,6 +366,9 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
           );
         })}
       </ul>
+      {walk === null && elsewhere > 0 && (
+        <button type="button" className={styles.moreLink} onClick={() => setWholeWork(true)}>{t.moreElsewhere(elsewhere)}</button>
+      )}
 
       <Dialog open={dlg === "rounds"} title={t.rounds} onClose={() => setDlg(null)} actions={<Button tone="quiet" onClick={() => setDlg(null)}>{t.cancel}</Button>}>
         <p className={styles.muted}>{t.roundsNote}</p>

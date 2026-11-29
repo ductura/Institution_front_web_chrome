@@ -49,15 +49,18 @@ import {
   isNodeId,
   newNodeId,
   validateDocument,
+  validateDocumentV4,
   validateVersionedDocument,
   type CanonicalDocument,
   type CanonicalDocumentV3,
+  type CanonicalDocumentV4,
   type NodeId,
   type ValidationError,
 } from "../document/document";
 
 import { canonicalToTiptap, NODE_ID_ATTRIBUTE } from "./interop";
 import { canonicalToTiptapV3 } from "./interop-v3";
+import { canonicalToTiptapV4 } from "./interop-v4";
 
 /** Mints the id of a new block. Injectable so tests stay deterministic. */
 export type NodeIdMinter = () => NodeId;
@@ -605,6 +608,37 @@ export function replaceWithStoredDocumentV3(
   const tr = state.tr
     .replaceWith(0, state.doc.content.size, content)
     .setDocAttribute("sources", json.attrs.sources)
+    .setMeta("addToHistory", false)
+    .setMeta("preventUpdate", true);
+  storedLoads.add(tr);
+  view.dispatch(tr);
+  return { ok: true };
+}
+
+/**
+ * `replaceWithStoredDocumentV3` for a v4 document (KR-V4-WEB): the editor must
+ * be built with `createEditorExtensionsV4`. Takes only a document
+ * `validateDocumentV4` accepts (so `schemaVersion: 4`), never repairs one, and
+ * sets the sources and the cover (`null` when absent) on the document node
+ * with the content, ids of the box and of its paragraphs included. Not an
+ * edit either. No work is opened as v4 yet: nothing calls this until the
+ * client confirms a v4 work.
+ */
+export function replaceWithStoredDocumentV4(
+  view: Dispatcher,
+  doc: CanonicalDocumentV4,
+): { ok: true } | { ok: false; errors: ValidationError[] } {
+  const validated = validateDocumentV4(doc);
+  if (!validated.ok) {
+    return { ok: false, errors: validated.errors };
+  }
+  const { state } = view;
+  const json = canonicalToTiptapV4(validated.doc);
+  const content = state.schema.nodeFromJSON(json).content;
+  const tr = state.tr
+    .replaceWith(0, state.doc.content.size, content)
+    .setDocAttribute("sources", json.attrs.sources)
+    .setDocAttribute("cover", json.attrs.cover)
     .setMeta("addToHistory", false)
     .setMeta("preventUpdate", true);
   storedLoads.add(tr);

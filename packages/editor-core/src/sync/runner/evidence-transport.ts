@@ -45,6 +45,8 @@ export function createEvidenceTransport(
       baseRevision: tx.baseRevision,
       segment: tx.segment,
       document: tx.document,
+      // KR-V4-RESOLUTION: the row's own resolution, the same one on every retry of it.
+      ...(tx.resolution === undefined ? {} : { resolution: tx.resolution }),
     }, fetchImpl, protocol);
   };
 }

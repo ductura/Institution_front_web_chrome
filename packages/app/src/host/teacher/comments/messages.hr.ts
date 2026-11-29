@@ -23,6 +23,14 @@ export const teacherCommentsMessages = {
   emptyBody: "Unesite tekst komentara.",
   /** INT-15: the revision a thread was written on; a thread without one names none. */
   revision: "uz verziju V{n}",
+  /** ED-131: „Uz tekst” (prototype mentor3.js `m3Align`). */
+  along: {
+    button: "Uz tekst",
+    off: "Poravnaj komentare s mjestom u tekstu.",
+    on: "Vide se komentari uz dio teksta koji je na zaslonu.",
+    none: "Uz dio teksta na zaslonu nema komentara.",
+    rest: "Ostalih komentara: {n}. Vide se kad dođete do njihova teksta.",
+  },
 } as const;
 
 /** How long the confirmation stays on screen (prototype toast, 3200 ms). */

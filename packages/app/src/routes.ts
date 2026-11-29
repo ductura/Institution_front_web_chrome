@@ -1,7 +1,7 @@
 // Routes of the institution front (#2028 c.6993786629 §1, §3.3): the base the
 // app is served under, the page of a path for the signed-in role, and which
 // links the app opens itself. Pure functions; src/host/Host.tsx does the effects.
-import { HOW_IT_WORKS_HREF, homeHref, navFor, type ShellRole } from "../../../src/components/index.ts";
+import { HOW_IT_WORKS_HREF, homeHref, navFor, type ShellRole } from "../../../src/components/shell/nav.ts";
 import { messagesHr as t } from "../../../locales/hr.ts";
 import { consultationMessages } from "../../../src/components/teacher/consultation-records/messages.hr.ts";
 import { n11Messages } from "./host/teacher/n11/messages.hr.ts";
@@ -66,6 +66,29 @@ export function routeOf(pathname: string, base: Base): string {
   return trimmed === "" ? "/" : trimmed;
 }
 
+/**
+ * The route for an address the browser shows. The edge (D-318, Preloader deploy/edge/routes.ts)
+ * serves pages of the front at addresses of its own and the browser keeps them:
+ * "/" is /naslovnica, a public page ("/pomoc", "/stanje" …) keeps its path, and
+ * an address under the base is the front's own.
+ */
+export function browserRoute(pathname: string, base: Base): string {
+  return pathname === "/" ? "/naslovnica" : routeOf(pathname, base);
+}
+
+/**
+ * The host's route from Next's pathname (`usePathname()`, without the basePath)
+ * and the browser's address (`browserPathname`, null on the server). The server
+ * renders the path the edge rewrote to; in the browser, an edge address outside
+ * the base ("/", "/pomoc") is not under the basePath, so the route comes from the
+ * address itself. Without this, "/" rendered the landing page and hydrated as
+ * sign-in or "Stranica ne postoji".
+ */
+export function hostRoute(nextPathname: string, browserPathname: string | null, base: Base): string {
+  const underBase = browserPathname === null || browserPathname === base || browserPathname.startsWith(`${base}/`);
+  return underBase ? routeOf(`${base}${nextPathname}`, base) : browserRoute(browserPathname, base);
+}
+
 /** The shell's role for a session role; an account kind without a space of its own has none. */
 export function shellRole(role: SessionRole | null): ShellRole | null {
   if (role === "institution_admin") return "admin";
@@ -85,6 +108,11 @@ export type Page = {
   readonly current?: string;
   /** Opened without reading the session and outside the shell, as Ductus /stanje and /prijava. */
   readonly public?: boolean;
+  /**
+   * With `public`: a signed-in person still gets the shell (the host reads the session), a signed-out
+   * one gets the page bare; no sign-in is forced. Only "/kako-radi" (J-03, the owner's decision of 28 Nov).
+   */
+  readonly shellWhenSignedIn?: boolean;
   /**
    * Account kinds that alone may open it, whatever their shell role (NF-7 OA-1: the operator has
    * none); `roles` is then not read. Every other account is refused (NO_ACCESS), not led home.
@@ -192,7 +220,7 @@ export const PAGES: readonly Page[] = [
   { path: "/nastavnik/zadatak/[assignmentId]/predaje", label: submissionsMessages.pageTitle, kind: "pending", roles: ["teacher"], current: "/nastavnik" },
   // WEB-V15-STRANICA: "Statistička analiza", not in the navigation (hidden until the server switches the function on).
   { path: "/analiza", label: analysisPageMessages.title, kind: "pending", roles: ["teacher", "student"] },
-  { path: HOW_IT_WORKS_HREF, label: t.shell.howItWorks, kind: "pending", roles: [], current: HOW_IT_WORKS_HREF },
+  { path: HOW_IT_WORKS_HREF, label: t.shell.howItWorks, kind: "pending", roles: [], current: HOW_IT_WORKS_HREF, public: true, shellWhenSignedIn: true },
   // WEB-1804 (M11.5): interface language, name and notifications, for everyone signed in.
   { path: "/profil", label: profileHr.title, kind: "pending", roles: [] },
   // WEB-1302: the registry office requests a student's data export, the administrator starts it;
@@ -281,6 +309,25 @@ export function resolve(route: string, role: ShellRole | null, accounts: readonl
 /** Breadcrumb of a page: none on the role's own home, else the page's label. */
 export function crumbsOf(page: Page, role: ShellRole | null): readonly string[] {
   return page.path === homeHref(role) ? [] : [page.label];
+}
+
+/**
+ * VIZ-MOB-TRAKA-1: where the back link of the top row at 640 px and below leads: the nearest
+ * page above the route the role may open, else the role's home; none on the home itself.
+ */
+export function parentOf(route: string, role: ShellRole | null): { path: string; page: Page } | null {
+  const home = homeHref(role);
+  if (route === home) return null;
+  const opens = (page: Page) => page.public !== true && page.accounts === undefined
+    && (page.roles.length === 0 || (role !== null && page.roles.includes(role)));
+  const parts = route.split("/").filter(Boolean);
+  for (let n = parts.length - 1; n > 0; n -= 1) {
+    const up = `/${parts.slice(0, n).join("/")}`;
+    const page = PAGES.find((p) => pathMatches(p.path, up) && opens(p));
+    if (page !== undefined) return { path: up, page };
+  }
+  const page = PAGES.find((p) => p.path === home);
+  return page === undefined ? null : { path: home, page };
 }
 
 /**

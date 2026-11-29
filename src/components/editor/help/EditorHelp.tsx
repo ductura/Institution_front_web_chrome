@@ -4,7 +4,7 @@ import { Button, Checkbox, Dialog } from "@ductura/ui";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { editorHelpHr as t } from "../../../lib/i18n/messages.hr";
-import { defaultHelp, forLevel, levelOf, readHelp, settingsKey, toggleWarning, warningKeys, warnings, type HelpSettings, type Level, type Warning } from "./preferences";
+import { defaultHelp, forLevel, HELP_CHANGED, levelOf, readHelp, settingsKey, toggleWarning, warningKeys, warnings, type HelpSettings, type Level, type Warning } from "./preferences";
 import { WhatIsRecorded } from "./what-is-recorded";
 import styles from "./EditorHelp.module.css";
 
@@ -14,6 +14,7 @@ export function useEditorHelp() {
   const save = (next: HelpSettings) => {
     setSettings(next);
     try { localStorage.setItem(settingsKey, JSON.stringify(next)); } catch { /* The changes work for this page. */ }
+    window.dispatchEvent(new CustomEvent<HelpSettings>(HELP_CHANGED, { detail: next }));
   };
   return {
     ...settings,
@@ -23,6 +24,17 @@ export function useEditorHelp() {
       save({ enabled, level: levelOf(enabled) });
     },
   } as const;
+}
+
+/** ED-125: the help level in words, for the row in the Rad group. */
+export const helpLevelLine = (level: Level) => t.panelLine.replace("{level}", t.levels[level]);
+
+/** ED-125 (prototype panels.upute): what is underlined now, and a way to the settings dialog. */
+export function HelpLevelRow({ level, onChange }: { level: Level; onChange: () => void }) {
+  return <p data-help-level="">
+    {helpLevelLine(level)}{" "}
+    <Button tone="quiet" aria-haspopup="dialog" onClick={onChange}>{t.panelChange}</Button>
+  </p>;
 }
 
 export type EditorHelpView = "writing" | "firstSentence" | "recorded";

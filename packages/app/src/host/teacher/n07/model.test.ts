@@ -76,7 +76,7 @@ describe("N-07 receipt view", () => {
   });
   it("prazno only for a work the server calls not submitted", () => {
     const v = receiptView(ready({ kind: "none" }, "nije_predano"));
-    expect(v).toEqual({ kind: "notSubmitted", body: "Ovaj rad nije predan, pa potvrde nema. U pisanju · prikaz se osvježava dok student piše." });
+    expect(v).toEqual({ kind: "notSubmitted", body: "Ovaj rad nije predan, pa potvrde nema. U pisanju, prikaz se osvježava dok student piše." });
     expect(receiptView(ready({ kind: "none" }, "predano"))).toEqual({ kind: "error" });
   });
   it("the Prije predaje panel and the fallback key follow the read", () => {
@@ -102,7 +102,7 @@ describe("N-07 fingerprint, check and QR sample", () => {
     expect(qrCells("abc")).toBe("");
   });
   it("texts as in the prototype", () => {
-    expect(text.copy).toBe("Kopiraj otisak");
+    expect(text.copy).toBe("Stavi otisak u međuspremnik");
     expect(text.copied).toBe("Otisak je u međuspremniku (64 znaka, bez razmaka).");
   });
 });

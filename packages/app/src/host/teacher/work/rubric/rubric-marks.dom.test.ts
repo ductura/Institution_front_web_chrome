@@ -34,6 +34,23 @@ describe("RubricMarks", () => {
     return host;
   };
 
+  it("a mark of a criterion that no longer exists shows the sentence, never the identifier", async () => {
+    const call = client({ "teacher.work-rubric.get": () => ok({ rubricVersion: 1, marks: [{ criterionId: "k-obrisan-77", level: null, note: null }] }) });
+    const host = await mount(call);
+    expect(host.textContent).toContain("Kriterij više ne postoji.");
+    expect(host.textContent).not.toContain("k-obrisan-77");
+  });
+
+  it("an unavailable read is one alert frame with a retry that reads again", async () => {
+    let calls = 0;
+    const call = client({ "teacher.work-rubric.get": () => (calls++ === 0 ? { ok: false, status: 503, code: "unavailable" } : ok({ rubricVersion: 1, marks: [] })) });
+    const host = await mount(call);
+    expect(host.querySelector("[role=alert]")?.textContent).toBe("Kriteriji trenutačno nisu dostupni.");
+    await act(async () => { [...host.querySelectorAll("button")].find((x) => x.textContent === "Pokušaj ponovno")!.click(); });
+    await settle();
+    expect(host.querySelector("[role=alert]")).toBeNull();
+  });
+
   it("marks a level and saves it; the save button waits for a change", async () => {
     const call = client();
     const host = await mount(call);
@@ -46,7 +63,7 @@ describe("RubricMarks", () => {
     await settle();
     const put = call.mock.calls.find((c) => c[0] === "teacher.work-rubric-mark.put")!;
     expect(put[1]).toMatchObject({ params: { documentId: "d1", criterionId: "k1" }, body: { level: 1, note: null } });
-    expect(host.textContent).toContain("Spremljeno.");
+    expect(host.textContent).toContain("Spremljeno na poslužitelju.");
     expect(host.textContent).not.toMatch(/\d+\s*\/\s*\d+|zbroj ukupno/i);
   });
 
@@ -71,7 +88,7 @@ describe("RubricMarks", () => {
     await act(async () => { [...host.querySelectorAll("button")].find((b) => b.textContent === "Spremi")!.click(); });
     await settle();
     expect(host.textContent).toContain("Oznaka nije spremljena");
-    expect(host.textContent).not.toContain("Spremljeno.");
+    expect(host.textContent).not.toContain("Spremljeno na poslužitelju.");
   });
 
   it("handles a criterion whose id is an Object.prototype name", async () => {

@@ -1,10 +1,10 @@
 // N-13 "Produljenje roka" (WEB-2162, PARITET N-13): interface text as in the prototype and INVENTAR-nastavnik 3.13.
 export const n13Messages = {
   title: "Produljenje roka",
-  /** "Seminarski rad „X”, Kolegij A · rok 8. 11. 2026. u 23:59. Produljenje pokrećete samo Vi; …" Parts the read does not give are left out. */
+  /** "Seminarski rad „X”, Kolegij A, rok 8. 11. 2026. u 23:59. Produljenje pokrećete samo Vi; …" Parts the read does not give are left out. */
   lead: (task: string | null, course: string | null, due: string | null): string => {
     const head = [task === null ? null : `Zadatak „${task}”`, course].filter((p) => p !== null).join(", ");
-    const head2 = due === null ? head : head === "" ? `Rok ${due}` : `${head} · rok ${due}`;
+    const head2 = due === null ? head : head === "" ? `Rok ${due}` : `${head}, rok ${due}`;
     return `${head2 === "" ? "" : `${head2}. `}Produljenje pokrećete samo Vi; student ga ne traži kroz Ducturu.`;
   },
   loading: "Učitavanje rokova…",
@@ -46,7 +46,7 @@ export const n13Messages = {
   filterAll: "Svi studenti",
   filterEmpty: "Za odabranog studenta nema produljenja.",
   // null: another teacher's reason, which the student reads but this teacher does not (review of WEB#595, point 6).
-  studentSees: (oldDue: string, reason: string | null): string => `Student vidi: Bio ${oldDue}, razlog: ${reason ?? "(skriven Vama)"}`,
+  studentSees: (oldDue: string, reason: string | null): string => `Student vidi: Bio ${oldDue}, razlog: ${reason ?? "(nije prikazano Vama)"}`,
   studentSeesHidden: "Razlog koji je zabilježio drugi nastavnik ne vidite; student ga vidi.",
   keptNote: "Zapis o produljenju (stari i novi rok, tko i kada) se ne briše.",
   allStudents: "Svi studenti zadatka",

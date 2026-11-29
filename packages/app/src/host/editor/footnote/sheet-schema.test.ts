@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // PIL-K-SHEMA-V3: the real student page (EditorPageWork with the host's StudentToolbar and
-// FootnoteDialogHost, as host/student/work.tsx mounts it) builds the sheet in LocalDocument by the
-// work's server-confirmed schema version. A work confirmed as 3 gets the v3 schema, and the toolbar's
+// FootnoteDialogHost, as host/student/WorkEditorPage.tsx mounts it) builds the sheet in LocalDocument by the
+// work's server-confirmed schema version. A work confirmed as 3 gets the v3 schema (as 4 the v4 one), and the toolbar's
 // Umetni > Fusnota opens the host's dialog and inserts a footnote node; a work confirmed as 1, any
 // other version or none keeps the v1 schema, with no footnote node and no dialog. Another confirmed
 // version of the same work is a new sheet (the provider's key). Invented ids and text only.
@@ -116,7 +116,7 @@ async function askForFootnote(editor: Editor) {
 
 describe("the student's page mounts the sheet's schema by the confirmed version", () => {
   it("uses the editor core's own reading of the version", () => {
-    expect([3, 1, 2, 4, undefined, "3", 3.5].map(sheetSchemaVersion)).toEqual([3, 1, 1, 1, 1, 1, 1]);
+    expect([3, 1, 2, 4, 5, undefined, "3", "4", 3.5].map(sheetSchemaVersion)).toEqual([3, 1, 1, 4, 1, 1, 1, 1, 1]);
   });
 
   it("a work confirmed as 3 gets the v3 sheet, and Umetni > Fusnota inserts a footnote node", async () => {
@@ -136,7 +136,26 @@ describe("the student's page mounts the sheet's schema by the confirmed version"
     expect(document.querySelector("dialog")).toBeNull();
   });
 
-  it.each([["1", 1], ["2", 2], ["4", 4], ["missing", undefined]] as const)(
+  // KR-V4-WEB part 2: a work confirmed as 4 (workSchemaVersion 4 with the v4 revision zero hash, read by
+  // openedWorkFrom) gets the v4 sheet, which has the v3 atoms too.
+  it("a work confirmed as 4 gets the v4 sheet, and Umetni > Fusnota inserts a footnote node", async () => {
+    opened.set("zadatak-v4", 4);
+    await render("zadatak-v4");
+    const editor = sheet();
+    expect(editor.schema.nodes.footnote).toBeDefined();
+    expect(editor.schema.nodes.crossReference).toBeDefined();
+    expect(await askForFootnote(editor)).toBe(true);
+    const field = document.querySelector("dialog textarea") as HTMLTextAreaElement;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field, "Izmišljena bilješka.");
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await click("Umetni");
+    expect(footnotesOf(editor)).toEqual(["Izmišljena bilješka."]);
+    expect(document.querySelector("dialog")).toBeNull();
+  });
+
+  it.each([["1", 1], ["2", 2], ["5", 5], ["missing", undefined]] as const)(
     "a work confirmed as %s keeps the v1 sheet: no footnote node and no dialog", async (_, version) => {
       opened.set("zadatak-v1", version);
       await render("zadatak-v1");

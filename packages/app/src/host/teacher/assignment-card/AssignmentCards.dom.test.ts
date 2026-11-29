@@ -70,7 +70,7 @@ describe("N-01 course card entries (NZ-1, NZ-2)", () => {
     expect(links(host, "Prikaz članka")).toEqual([
       ["Predaje", `/aplikacija/nastavnik/zadatak/${A2}/predaje`],
       ["Uredi (nova verzija)", `/aplikacija/nastavnik/zadatak/${A2}/uredi`],
-      ["Kopiraj zadatak", `/aplikacija/nastavnik/zadatak/${A2}/uredi?kopiraj=1`],
+      ["Dupliciraj zadatak", `/aplikacija/nastavnik/zadatak/${A2}/uredi?kopiraj=1`],
       ["Produljenje", `/aplikacija/nastavnik/zadatak/${A2}/produljenje`],
       ["Izvoz", `/aplikacija/nastavnik/zadatak/${A2}/merlin`],
       ["Brz put kroz radove", `/aplikacija/nastavnik/brz-put?zadatak=${A2}`],
@@ -85,7 +85,7 @@ describe("N-01 course card entries (NZ-1, NZ-2)", () => {
     const dialog = host.querySelector("dialog")!;
     expect(dialog.textContent).toContain(t.pickLead.extension);
     const select = dialog.querySelector("select")!;
-    expect([...select.options].map((o) => o.textContent)).toEqual([t.pickPlaceholder, "Kućno kompostiranje · rok 15. 12. 2099. u 23:59", "Prikaz članka · rok je prošao"]);
+    expect([...select.options].map((o) => o.textContent)).toEqual([t.pickPlaceholder, "Kućno kompostiranje, rok 15. 12. 2099. u 23:59", "Prikaz članka, rok je prošao"]);
     await act(async () => button(host, t.pickGo).click());
     expect(dialog.textContent).toContain(t.pickNone);
     await act(async () => {

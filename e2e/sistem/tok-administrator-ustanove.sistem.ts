@@ -96,7 +96,10 @@ test('INT-05: administrator izrađuje kolegij, postavlja profil provjera, a nosi
       expect(academicYear).toMatch(/^\d{4}\/\d{4}$/);
       const aiPolicy = 'partially_allowed';
       await page.getByLabel(form.aiPolicy, { exact: true }).selectOption(aiPolicy);
-      await page.getByLabel(form.holder, { exact: true }).fill(holder.id);
+      // U-01 (#1162): the holder is chosen by name among the confirmed teachers; the value is still the personId.
+      const holderSelect = page.getByLabel(t.institutionCourses.holder, { exact: true });
+      await holderSelect.selectOption({ label: `${holder.givenName} ${holder.familyName}` });
+      await expect(holderSelect).toHaveValue(holder.id);
 
       const [created] = await Promise.all([
         page.waitForResponse((response) => response.url() === `${webOrigin}${createCourseApi}`

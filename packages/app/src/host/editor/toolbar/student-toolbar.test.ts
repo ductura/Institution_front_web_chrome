@@ -7,10 +7,13 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { createEditorExtensionsV3, NODE_ID_ATTRIBUTE } from "../../../../../editor-core/src/editor/schema";
+import { createEditorExtensionsV3, createEditorExtensionsV4, NODE_ID_ATTRIBUTE } from "../../../../../editor-core/src/editor/schema";
 import { BLOCK_STYLES, stateOf, TOOLS } from "../../../../../../src/components/editor/EditorToolbarFor.tsx";
 import { EditorToolbarHost } from "./EditorToolbarHost";
-import { copyToastText, exportMenuItems, KEPT_LABELS, KEPT_TOOLBAR_LABEL, PENDING_INSERTS, toolbarCommands, toolbarStateOf, withPendingInserts } from "./StudentToolbar";
+import {
+  copyToastText, exportMenuItems, hasNumberedList, inNumberedList, KEPT_LABELS, KEPT_TOOLBAR_LABEL, omittedTools, PENDING_INSERTS,
+  toolbarCommands, toolbarStateOf, withPendingInserts,
+} from "./StudentToolbar";
 import { toolbarGroups } from "./toolbar-model";
 
 const ID = "00000000-0000-4000-8000-000000000001";
@@ -113,8 +116,13 @@ describe("student toolbar over the editor", () => {
 
   // ED-44 (P2-16): every "Umetni" item of the prototype is there; those the host cannot do yet are off, never hidden.
   it("shows the prototype's whole Umetni, with what is not there yet disabled", () => {
+    // ED-92: Navod and Novi izvor are the host's own items now, in the prototype's first places.
     const items = withPendingInserts([
+      { id: "newSource", label: "Novi izvor" },
+      { id: "cite", label: "Navod" },
       { id: "footnote", label: "Fusnota" },
+      // F4-PM2-R05: Slika is the host's own item now (image/ImageHost), not a pending one.
+      { id: "image", label: "Slika" },
       { id: "hole", label: "Za provjeru" },
       { id: "workParts", label: "Dijelovi rada", disabled: true },
     ]);
@@ -124,6 +132,9 @@ describe("student toolbar over the editor", () => {
     for (const id of PENDING_INSERTS) {
       expect(items.find((i) => i.id === id)).toMatchObject({ disabled: true, hint: "nedostupno" });
     }
+    expect(PENDING_INSERTS as readonly string[]).not.toContain("cite");
+    expect(PENDING_INSERTS as readonly string[]).not.toContain("newSource");
+    expect(items.find((i) => i.id === "cite")!.disabled).toBeUndefined();
     expect(items.find((i) => i.id === "footnote")!.disabled).toBeUndefined();
     expect(items.find((i) => i.id === "workParts")!.disabled).toBe(true);
   });
@@ -136,5 +147,62 @@ describe("student toolbar over the editor", () => {
   it("says how the copy went", () => {
     expect(copyToastText(true)).toBe("Tekst je stavljen u međuspremnik.");
     expect(copyToastText(false)).toBe("Nije uspjelo. Označite tekst i upotrijebite Ctrl+C.");
+  });
+});
+
+// F4-EDI-R01: "Numerirani popis" is offered only where the schema has the v4 numbered list item.
+describe("numbered list on the student toolbar", () => {
+  function editorV4(): Editor {
+    const element = document.createElement("div");
+    document.body.append(element);
+    const e = new Editor({
+      element, extensions: createEditorExtensionsV4(),
+      content: { type: "doc", content: [{ type: "paragraph", attrs: { [NODE_ID_ATTRIBUTE]: ID }, content: [{ type: "text", text: "Izmišljena stavka." }] }] },
+    });
+    e.commands.setTextSelection(3);
+    made.push(e);
+    return e;
+  }
+  const bar = (e: Editor) => renderToStaticMarkup(createElement(EditorToolbarHost, {
+    state: toolbarStateOf(stateOf(e), inNumberedList(e)), commands: toolbarCommands(e), label: KEPT_TOOLBAR_LABEL, labels: KEPT_LABELS, omit: omittedTools(e),
+  }));
+
+  it("is left out under v3, and its command changes nothing there", () => {
+    const e = editorWith();
+    expect(hasNumberedList(e)).toBe(false);
+    expect(omittedTools(e)).toEqual(["numberedList"]);
+    expect(bar(e)).not.toContain("Numerirani popis");
+    const before = JSON.stringify(e.getJSON());
+    toolbarCommands(e).toggleNumberedList();
+    expect(JSON.stringify(e.getJSON())).toBe(before);
+    expect(inNumberedList(e)).toBe(false);
+  });
+
+  it("is offered under v4 and turns the paragraph into an item and back", () => {
+    const e = editorV4();
+    expect(hasNumberedList(e)).toBe(true);
+    expect(omittedTools(e)).toEqual([]);
+    expect(bar(e)).toContain("Numerirani popis");
+    toolbarCommands(e).toggleNumberedList();
+    expect(e.getJSON().content?.[0]?.type).toBe("orderedItem");
+    expect(e.state.doc.firstChild?.textContent).toBe("Izmišljena stavka.");
+    expect(inNumberedList(e)).toBe(true);
+    expect(toolbarStateOf(stateOf(e), inNumberedList(e)).numberedList).toBe(true);
+    toolbarCommands(e).toggleNumberedList();
+    expect(e.getJSON().content?.[0]?.type).toBe("paragraph");
+    expect(inNumberedList(e)).toBe(false);
+  });
+
+  it("does nothing under v4 while the editor cannot be written in", () => {
+    const e = editorV4();
+    e.setEditable(false);
+    const before = JSON.stringify(e.getJSON());
+    toolbarCommands(e).toggleNumberedList();
+    expect(JSON.stringify(e.getJSON())).toBe(before);
+  });
+
+  it("offers nothing without an editor", () => {
+    expect(hasNumberedList(null)).toBe(false);
+    expect(omittedTools(null)).toEqual(["numberedList"]);
   });
 });

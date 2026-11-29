@@ -80,7 +80,15 @@ export type EvidenceSegmentTransaction = {
   sequenceTo: number;
   /** ISO-8601 instant the row was queued. */
   createdAt: string;
+  /**
+   * KR-V4-RESOLUTION (F4-EDI-R05-SRV): only on the row that keeps the text of
+   * this device over a conflict; sent with it on every try, never on another.
+   */
+  resolution?: EvidenceResolution;
 };
+
+/** The text of this device kept over revision `conflictBaseRevision`, below the row's `baseRevision`. */
+export type EvidenceResolution = { kind: "keep_local"; conflictBaseRevision: number };
 
 export type QueuedTransaction = DocumentTransaction | EvidenceSegmentTransaction;
 
@@ -98,6 +106,8 @@ export type EvidenceSegmentInput = {
     sequenceFrom: number;
     events: readonly { sequence: number; stepOffsetsMs: readonly number[] }[];
   };
+  /** KR-V4-RESOLUTION: the segment keeps the text of this device over a conflict (checked against the row's base). */
+  resolution?: EvidenceResolution;
 };
 
 /** The time of every step of one segment: local only, kept until logout. */
@@ -161,7 +171,8 @@ export type StoredWorkOpening = {
   /** Exact JCS bytes of the opened snapshot, verified against `documentHash` at every read. */
   document: Uint8Array;
   evidenceProfileId: string;
-  schemaVersion: DocumentSchemaVersion;
+  /** KR-V4-WEB: 4 only for a work verified as v4, with the v4 revision zero hash below. */
+  schemaVersion: DocumentSchemaVersion | 4;
   /** The revision zero hash the opening was verified with (the server's proof of a later v3 revision). */
   revisionZeroHash: string;
   /** ISO-8601 instant of the verified open. */

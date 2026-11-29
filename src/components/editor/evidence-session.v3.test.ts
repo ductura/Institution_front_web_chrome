@@ -113,7 +113,9 @@ async function ready(session: EvidenceSession) {
 describe("PIL-K-SPREMANJE-V3: which schema the sheet takes", () => {
   it("v3 only for a confirmed 3; an absent, unknown or other version is v1", () => {
     expect(sheetSchemaVersion(3)).toBe(3);
-    for (const other of [undefined, null, 1, 2, 4, "3", 3.5, Number.NaN]) expect(sheetSchemaVersion(other)).toBe(1);
+    // KR-V4-WEB: exactly 4 is the v4 sheet; "4" and 5 stay v1 like every other.
+    expect(sheetSchemaVersion(4)).toBe(4);
+    for (const other of [undefined, null, 1, 2, 5, "3", "4", 3.5, Number.NaN]) expect(sheetSchemaVersion(other)).toBe(1);
   });
 
   it("the browser adapters keep the v1 replayer unless the sheet is v3", () => {
@@ -124,6 +126,10 @@ describe("PIL-K-SPREMANJE-V3: which schema the sheet takes", () => {
     const v3 = browserEvidenceSessionDeps({ journal, documentId: DOC, assignmentId: "zadatak-izmisljeni", current: () => true, schemaVersion: 3 });
     expect(v3.replayer().transactionFormat).toBe("ductus-edit-steps-v3");
     expect(v3.schemaVersion).toBe(3);
+    // KR-V4-WEB (review of web#1196): a v4 sheet takes the v4 replayer.
+    const v4 = browserEvidenceSessionDeps({ journal, documentId: DOC, assignmentId: "zadatak-izmisljeni", current: () => true, schemaVersion: 4 });
+    expect(v4.replayer().transactionFormat).toBe("ductus-edit-steps-v4");
+    expect(v4.schemaVersion).toBe(4);
   });
 
   it("a v3 session never opens on an answer that does not confirm v3", async () => {

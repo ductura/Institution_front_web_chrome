@@ -219,7 +219,9 @@ test("/prijava shows the six variants of E-1 and goes to AAI@EduHr only from the
   await expect(page.locator("details", { hasText: "Prvi dolazak ili imate kod zadatka?" })).toHaveAttribute("open", "");
   await axe(page);
   expect(seen.login).toEqual([]);
-  expect(seen.me).toBe(0);
+  expect(seen.me).toBe(1); // KA-05-WEB: one read per visit, to skip the screen when signed in.
+  // KA-05-WEB: the footer of the concept, six links.
+  await expect(page.getByRole("contentinfo").getByRole("navigation").getByRole("link")).toHaveCount(6);
 
   await page.goto("/aplikacija/prijava?stanje=pomoc");
   await expect(page.locator("details", { hasText: "Trebate pomoć?" })).toHaveAttribute("open", "");
@@ -250,7 +252,15 @@ test("/prijava shows the six variants of E-1 and goes to AAI@EduHr only from the
   await page.getByRole("link", { name: "Pokušaj ponovno" }).click();
   await page.waitForURL(/\/api\/v1\/auth\/login\?returnTo=/, { waitUntil: "commit" });
   expect(new URL(seen.login[0]!).searchParams.get("returnTo")).toBe("/aplikacija/zadaci/kolegiji");
-  expect(errors).toEqual([]);
+  // A signed-out visitor's read of /me answers 401, which the browser logs; nothing else may be logged.
+  expect(errors.filter((e) => !e.includes("401 (Unauthorized)"))).toEqual([]);
+});
+
+test("/prijava is skipped when the session exists (KA-05-WEB)", async ({ page }) => {
+  await fakeServer(page, { status: 200, body: { role: "student", roles: ["student"], displayName: "Student Jedan" } });
+  await page.goto("/aplikacija/prijava");
+  await expect(page).toHaveURL((url) => url.pathname !== "/aplikacija/prijava");
+  await expect(page.getByText("Dobro došli")).toHaveCount(0);
 });
 
 // F4-STU-R01: the server returns a failed or refused sign-in to /prijava?greska=<code> at the ROOT.
@@ -270,7 +280,8 @@ test("the root /prijava of the server's error codes reaches E-1 with the whole q
   // Without a code the root path still lands on the app's sign-in, with no query invented.
   await page.goto("/prijava", { waitUntil: "domcontentloaded" });
   await expect(page).toHaveURL((url) => url.pathname === "/aplikacija/prijava" && url.search === "");
-  expect(errors).toEqual([]);
+  // KA-05-WEB: the sign-in reads /me once per visit; a signed-out answer is a 401 the browser logs. Nothing else may be logged.
+  expect(errors.filter((e) => !e.includes("401 (Unauthorized)"))).toEqual([]);
 });
 
 test("an unanswering institution server shows a retry, not an empty app", async ({ page }) => {
@@ -388,9 +399,17 @@ const HOLDER_ID = "00000000-0000-4000-8000-000000000001";
 
 async function openNewCourse(page: Page, base: "/aplikacija") {
   await fakeServer(page, { status: 200, body: { role: "institution_admin", institution: { displayName: INSTITUTION } } });
+  await page.route("**/api/v1/institution/teachers", (route) => route.fulfill({ json: {
+    pending: [],
+    confirmed: [
+      { personId: "00000000-0000-4000-8000-000000000009", name: { givenName: "Ana", familyName: "Izmišljena" }, confirmedAt: "2026-10-02T08:00:00.000Z", forReview: false },
+      { personId: HOLDER_ID, name: { givenName: "Ivo", familyName: "Primjer" }, confirmedAt: "2026-10-02T08:00:00.000Z", forReview: false },
+    ],
+  } }));
   await page.goto(`${base}/ustanova/kolegiji`);
   await page.getByLabel("Naziv kolegija").fill(COURSE_NAME);
-  await page.getByLabel("Identifikator nositelja").fill(HOLDER_ID);
+  // U-01: the holder is picked by name among the confirmed teachers; the second one is sent as holderId.
+  await page.getByLabel("Nositelj").selectOption({ label: "Ivo Primjer" });
 }
 
 test("course creation reports a failed write and confirms only after the API responds", async ({ page }) => {
@@ -451,11 +470,12 @@ test("Kako Ductura radi opens the explanation inside the signed-in shell", async
   expect(seen.me).toBe(1);
 });
 
-test("Kako Ductura radi preserves the current base when sign-in is needed", async ({ page }) => {
+test("Kako Ductura radi opens bare for a signed-out visitor, with no forced sign-in", async ({ page }) => {
   const seen = await fakeServer(page, { status: 401 });
   await page.goto("/aplikacija/kako-radi");
-  await expect(page).toHaveURL(/\/api\/v1\/auth\/login\?returnTo=/);
-  expect(new URL(seen.login[0]!).searchParams.get("returnTo")).toBe("/aplikacija/kako-radi");
+  await expect(page.getByRole("heading", { name: "Kako Ductura radi", level: 1 })).toBeVisible();
+  await expect(page).toHaveURL(/\/aplikacija\/kako-radi$/);
+  expect(seen.login).toHaveLength(0);
 });
 
 const STATUS_PATH = "**/api/v1/status";
@@ -482,9 +502,11 @@ test("Stanje sustava and Prijava open without reading the session", async ({ pag
   await expect(page.getByText("Trenutačno nema planiranih održavanja.")).toBeVisible();
   await expect(page.getByText("Nema zabilježenih prekida.")).toBeVisible();
   expect(seen.login).toEqual([]);
+  expect(seen.me).toBe(0);
   await axe(page);
   expect(errors).toEqual([]);
 
+  // KA-05-WEB: the sign-in reads the session once per visit (to skip itself when signed in); Stanje never does.
   await page.goto("/aplikacija/prijava?returnTo=%2Fzadaci%2Fkolegiji");
   await page.getByRole("link", { name: "Prijava sustavom AAI@EduHr" }).click();
   await page.waitForURL(/\/api\/v1\/auth\/login\?returnTo=/, { waitUntil: "commit" });
@@ -495,7 +517,7 @@ test("Stanje sustava and Prijava open without reading the session", async ({ pag
   await page.waitForURL(/\/api\/v1\/auth\/login\?returnTo=/, { waitUntil: "commit" });
   expect(seen.login).toHaveLength(2);
   expect(new URL(seen.login[1]!).searchParams.get("returnTo")).toBe("/aplikacija/");
-  expect(seen.me).toBe(0);
+  expect(seen.me).toBe(2);
 });
 
 test("Stanje sustava has no horizontal scroll at 360 px", async ({ page }) => {

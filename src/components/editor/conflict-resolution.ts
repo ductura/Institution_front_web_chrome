@@ -7,12 +7,15 @@
  *   local text stays on the device as a copy, never sent.
  * - "mine": the same take, then the local text is typed into the sheet in one
  *   replacement, so it goes out as a NEW commit on the server's version through
- *   the existing evidence route. Nothing here sends a request.
+ *   the existing evidence route. KR-V4-RESOLUTION (F4-EDI-R05-SRV): that commit
+ *   carries `resolution: keep_local` over the revision the local text was
+ *   written on (`AdoptResult.keptOver`, `EvidenceSession.keepLocal`), so the
+ *   replay shows the replacement as a kept conflict. Nothing here sends a request.
  */
 import type { Editor } from "@tiptap/core";
 
-import type { CanonicalDocument, CanonicalDocumentV3 } from "@/domain/document";
-import { replaceWithStoredDocument, replaceWithStoredDocumentV3 } from "@/editor";
+import type { CanonicalDocument, CanonicalDocumentV3, CanonicalDocumentV4 } from "@/domain/document";
+import { replaceWithStoredDocument, replaceWithStoredDocumentV3, replaceWithStoredDocumentV4 } from "@/editor";
 
 import type { SheetDocument } from "./evidence-session";
 
@@ -25,18 +28,40 @@ export type ConflictPart = { kind: "same" | "added" | "removed"; text: string };
  * citation is shown as `[sourceId, locator]` and the work's source records
  * follow as blocks of their own, so a difference in them is seen before the
  * author discards a version (review c.4712144285).
+ *
+ * KR-V4-WEB (review of web#1196): a v4 work shows its other content too, so
+ * two versions that differ only there do not look the same: a formula and an
+ * inline formula as `$tex$`, the rows of a table (cells by ` | `), the
+ * language and caption of a code block, the title and source of an image or
+ * a table, the paragraphs of a box, and the cover as a block of its own. No
+ * v1 to v3 node has these fields, so their text does not change.
  */
 export function documentText(doc: SheetDocument): string {
+  const isText = (v: unknown): v is string => typeof v === "string" && v.length > 0;
   const collect = (value: unknown): string => {
     if (Array.isArray(value)) return value.map(collect).join("");
     if (value === null || typeof value !== "object") return "";
-    const node = value as { text?: unknown; children?: unknown; content?: unknown; sourceId?: unknown; locator?: unknown };
+    const node = value as {
+      type?: unknown; text?: unknown; children?: unknown; content?: unknown; sourceId?: unknown; locator?: unknown;
+      tex?: unknown; rows?: unknown; language?: unknown; caption?: unknown; title?: unknown; source?: unknown;
+    };
     const cited = typeof node.sourceId === "string"
       ? `[${node.sourceId}${typeof node.locator === "string" && node.locator ? `, ${node.locator}` : ""}]` : "";
-    return (typeof node.text === "string" ? node.text : "") + cited + collect(node.children) + collect(node.content);
+    const formula = typeof node.tex === "string" ? `$${node.tex}$` : "";
+    const children = node.type === "box" && Array.isArray(node.children)
+      ? node.children.map(collect).join("\n") : collect(node.children);
+    const own = (typeof node.text === "string" ? node.text : "") + cited + formula + children + collect(node.content);
+    const table = Array.isArray(node.rows)
+      ? node.rows.map((row: unknown) => Array.isArray(row) ? row.map((cell) => typeof cell === "string" ? cell : "").join(" | ") : "").join("\n")
+      : "";
+    return [own, table, node.language, node.caption, node.title, node.source].filter(isText).join("\n");
   };
-  const record = doc as { nodes?: unknown; sources?: unknown };
-  const blocks = Array.isArray(record.nodes) ? record.nodes.map(collect) : [];
+  const record = doc as { nodes?: unknown; sources?: unknown; cover?: unknown };
+  const cover = record.cover !== null && typeof record.cover === "object"
+    ? [(record.cover as { study?: unknown }).study, (record.cover as { place?: unknown }).place, (record.cover as { date?: unknown }).date]
+      .filter(isText).join("\n")
+    : "";
+  const blocks = [...(cover ? [cover] : []), ...(Array.isArray(record.nodes) ? record.nodes.map(collect) : [])];
   const sources = Array.isArray(record.sources)
     ? record.sources.map((source: unknown) => source !== null && typeof source === "object"
       ? Object.values(source).filter((v): v is string => typeof v === "string").join(" · ") : "")
@@ -97,8 +122,9 @@ export function conflictParts(local: string, server: string): ConflictPart[] {
  * change like an edit of the author (`onUpdate`). False when the sheet is not
  * writable or the document is refused.
  */
-export function applyKeptDocument(editor: Editor, doc: SheetDocument, sheet: 1 | 3): boolean {
+export function applyKeptDocument(editor: Editor, doc: SheetDocument, sheet: 1 | 3 | 4): boolean {
   if (!editor.isEditable) return false;
+  if (sheet === 4) return replaceWithStoredDocumentV4(editor.view, doc as CanonicalDocumentV4).ok;
   return sheet === 3
     ? replaceWithStoredDocumentV3(editor.view, doc as CanonicalDocumentV3).ok
     : replaceWithStoredDocument(editor.view, doc as CanonicalDocument).ok;

@@ -20,6 +20,7 @@ import type { Editor } from "@tiptap/react";
 import { openWork, type OpenOutcome } from "@/client/evidence-ingest";
 import { useOnline } from "@/client/online-status";
 import type { SessionMark } from "@/client/session-marks";
+import loadAlert from "@/components/shell/LoadAlert.module.css";
 import SessionObserver from "@/components/shell/SessionObserver";
 import { messagesHr as t } from "@/lib/i18n/messages.hr";
 
@@ -31,7 +32,7 @@ import type { FootnoteDialogComponent } from "./footnotes/useV3EditorDialogs";
 import EditorCommands from "./commands/EditorCommands";
 import { LocalDocumentProvider, LocalEditor, useLocalEditor, useLocalPending, useLocalSaveRead, useLocalSavingOnDevice, useLocalSignedOut, useLocalSubmitted } from "./LocalDocument";
 import { offlineWaitingText, reconnectShown, reconnectText } from "./save-level";
-import { EditorHelpDialogs, useEditorHelp, type EditorHelpView } from "./help/EditorHelp";
+import { EditorHelpDialogs, HelpLevelRow, useEditorHelp, type EditorHelpView } from "./help/EditorHelp";
 import { EditorHelpMenu } from "./help/EditorHelpMenu";
 import { EditorNotices } from "./help/EditorNotices";
 import helpStyles from "./help/EditorHelp.module.css";
@@ -77,6 +78,10 @@ export type HostSections = {
   assistant?: (ctx: HostSectionContext) => ReactNode;
   /** ED-09 (NF2-P9): the assignment's instructions in "Prvi redak"; none without it. */
   instructions?: (ctx: HostSectionContext) => ReactNode;
+  /** ED-77: the row at the foot of the right panel (the writing session); none without it. */
+  footer?: (ctx: HostSectionContext) => ReactNode;
+  /** ED-71: what the host shows on the sheet above the text (prototype `#toc`, "Sadržaj na listu"). */
+  sheetTop?: (ctx: HostSectionContext) => ReactNode;
 };
 
 export type OpenRead =
@@ -140,7 +145,8 @@ function Note({ read, assignmentId, base, onRetry }: {
   const exit = openFailureExit(read.failure, { assignmentId, base });
   return (
     <div role="alert" data-open-failure={read.failure}>
-      <p>{openFailureText(read.failure)}</p>
+      {/* Design alignment 27. 11. 2026. (E5): the cause in the error frame of LoadAlert; the way out stays under it. */}
+      <p className={loadAlert.alert}>{openFailureText(read.failure)}</p>
       {exit.kind === "link"
         ? <a className="btn" href={exit.href}>{exit.label}</a>
         : <button type="button" className="btn" onClick={exit.kind === "retry" ? onRetry : () => globalThis.location.reload()}>{exit.label}</button>}
@@ -294,17 +300,20 @@ function WorkSurface({ course, title, topBar, length, assignmentId, documentId, 
       rightSections={{ sources: <>{literature?.({ documentId })}<EditorSourceProofs assignmentId={assignmentId} documentId={documentId} /></>,
         comments: hostSections?.comments ? hostSections.comments(ctx) : <CommentPanel documentId={documentId} session={session} />,
         review: hostSections?.review?.(ctx),
-        assistant: hostSections?.assistant ? hostSections.assistant(ctx) : <AssistantComingSoonCard /> }}
+        assistant: hostSections?.assistant ? hostSections.assistant(ctx) : <AssistantComingSoonCard />,
+        footer: hostSections?.footer?.(ctx) }}
       renderWork={(closeDrawer) => <>
         {!signedOut && <SubmissionRehearsal editor={editor} assignmentId={assignmentId} documentId={documentId}
           sessionTag={session.tag} session={session} onJumpToDocument={closeDrawer}
           supplements={supplements} onPrintPreview={() => setPrintOpen(true)} />}
         <RevisionPanel documentId={documentId} assignmentId={assignmentId} session={session} />
+        <HelpLevelRow level={help.level} onChange={() => { closeDrawer(); setView("writing"); }} />
         {hostSections?.work?.(ctx)}
       </>}>
       <EditorNotices notices={!online
         ? [{ kind: "offline", savingLocally, resumesSync: true, waiting: pending ? offlineWaitingText(pending) : null }]
         : reconnected ? [{ kind: "reconnected", sending: reconnectText(pending) }] : []} />
+      {hostSections?.sheetTop?.(ctx)}
       <LocalEditor lastSignedAt={lastSignedAt} />
       {triggers ? triggers({ documentId }) : <TriggerPopover editor={editor} />}
       <EditorHelpDialogs view={view} onClose={() => setView(null)} help={help} documentId={documentId} assignmentId={assignmentId}

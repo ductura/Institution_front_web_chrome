@@ -35,7 +35,8 @@ export default function SourceList<T extends ListedSource>({ items, editable, on
       <h3 id={`${id}-${key}`} className={styles.group}>{title.replace("{n}", String(rows.length))}</h3>
       <ul className={styles.list}>
         {rows.map((item) => (
-          <li key={item.entry}>
+          // ED-132: "Pokaži u literaturi" finds the row of a citation's source by its entry.
+          <li key={item.entry} data-literature-entry={item.entry}>
             <p>{item.entry}</p>
             {item.tag ? <span className={styles.tag}>{t.tags[item.tag]}</span> : null}
             <button

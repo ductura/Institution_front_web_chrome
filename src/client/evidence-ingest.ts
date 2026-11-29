@@ -25,6 +25,7 @@
  *   request is sent once more under "1" and that tab stays on "1".
  */
 
+import { REVISION_ZERO_V4_SHA256 } from "../../packages/editor-core/src/document/document/revision-zero";
 import { MAX_DOCUMENT_SNAPSHOT_BYTES } from "../../packages/editor-core/src/document/document/snapshot";
 import { exceedsEvidenceSegmentLimit } from "../../packages/editor-core/src/document/forensics/evidence-chain-v2";
 import { isReceiptClientTransactionId } from "../../packages/editor-core/src/document/forensics/evidence-receipt";
@@ -65,11 +66,15 @@ export type OpenedWork = {
   receiptKeys: readonly EvidenceDomainKey[];
   /** True exactly when the student's submission of this work is recorded (DAN-289 O2). */
   submitted: boolean;
-  /** The server-confirmed schema version of the work's revision zero; absent when the server did not state it. */
-  schemaVersion?: 1 | 2 | 3;
+  /**
+   * The server-confirmed schema version of the work's revision zero; absent
+   * when the server did not state it. 4 only for a text work the server
+   * confirmed as v4 with the v4 revision zero hash (KR-V4-WEB, `workSchemaVersion`).
+   */
+  schemaVersion?: 1 | 2 | 3 | 4;
   /** The server's hash of the work's revision zero; a v3 work at a later revision is verified with it (PIL-K-SPREMANJE-V3). */
   revisionZeroHash?: string;
-  /** WEB-V13-DNEVNIK-SINKRONIZACIJA: "slides" when the server says the work is a slides work; absent for text (the contract's field is optional). */
+  /** WEB-V13-DNEVNIK-SINKRONIZACIJA: "slides" when the work is a slides work by `workKind ?? documentKind ?? "text"`; absent otherwise. */
   documentKind?: "slides";
   /** ED-22 (NF2-P26): the minute of the work's last signed save on the server; absent when there is none yet or the server did not state it. */
   lastSignedAt?: string;
@@ -92,7 +97,16 @@ export type EvidenceCommitInput = {
   segment: Uint8Array;
   /** Exact JCS bytes of the document after the segment's last event. */
   document: Uint8Array;
+  /**
+   * KR-V4-RESOLUTION (F4-EDI-R05-SRV): only on the commit that keeps the text
+   * of this device over a conflict; `conflictBaseRevision` is the revision that
+   * text was written on, below `baseRevision`. A retry sends the same one.
+   */
+  resolution?: EvidenceCommitResolution;
 };
+
+/** A revision committed on purpose over a conflict: the local text kept over `conflictBaseRevision`. */
+export type EvidenceCommitResolution = { kind: "keep_local"; conflictBaseRevision: number };
 
 const SHA256_HEX = /^[0-9a-f]{64}$/;
 const BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
@@ -106,6 +120,13 @@ const OPENED: Schema | undefined = RESPONSES.get("evidence.open.post")?.["200"]?
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** The server's rule for a resolution (422 invalid otherwise): keep_local, over a revision below the base. */
+function isCommitResolution(value: unknown, baseRevision: number): value is EvidenceCommitResolution {
+  if (!isObject(value) || Object.keys(value).length !== 2 || value.kind !== "keep_local") return false;
+  const over = value.conflictBaseRevision;
+  return typeof over === "number" && Number.isSafeInteger(over) && over >= 0 && over < baseRevision;
+}
 
 const isCount = (value: unknown): value is number =>
   typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
@@ -213,6 +234,7 @@ async function send(
       ? await api(id, { params: undefined, query: undefined, body: body as { assignmentId: string } })
       : await api(id, {
         params: undefined, query: undefined,
+        // KR-V4-RESOLUTION: the package's type has no `resolution`; createApi sends it by the extract (AHEAD_OF_PACKAGE).
         body: body as { documentId: string; clientTransactionId: string; baseRevision: number; segments: string[]; document: string },
       });
     if (!result.ok && result.status === 0) return result.code === "client_rejected" ? "not_sent" : { http: 0, body: undefined };
@@ -247,6 +269,34 @@ function receiptDomainOf(keys: unknown): { domain: string; keys: EvidenceDomainK
  * the editor's limit, a profile the journal and segment v2 take, and receipt
  * keys of exactly one evidence domain.
  */
+/**
+ * The kind of an opened work by the contract's client rule (SRV-V14-KIND-ENUM):
+ * `workKind ?? documentKind ?? "text"`. The server always sends workKind; an
+ * older server sent only documentKind, and an answer with neither is text.
+ */
+function kindOfOpened(value: { workKind?: unknown; documentKind?: unknown }): unknown {
+  return value.workKind ?? value.documentKind ?? "text";
+}
+
+/**
+ * KR-V4-WEB: the schema version of the work by the contract's client rule
+ * (`workSchemaVersion ?? schemaVersion`, API 1.195.0), or "refused". An
+ * answer without `workSchemaVersion` reads exactly as before. A v1 to v3 text
+ * work carries both fields with the same value, so two different values are
+ * refused. 4 is taken only as a confirmed v4 work: a text work, no
+ * `schemaVersion` (which never says 4) and the v4 revision zero hash; any
+ * other answer with 4 is refused, as every answer with 4 was before.
+ */
+function confirmedSchemaVersion(value: Record<string, unknown>): 1 | 2 | 3 | 4 | undefined | "refused" {
+  const { schemaVersion, workSchemaVersion } = value;
+  if (workSchemaVersion === 4) {
+    return schemaVersion === undefined && value.revisionZeroHash === REVISION_ZERO_V4_SHA256 &&
+      kindOfOpened(value) === "text" ? 4 : "refused";
+  }
+  if (workSchemaVersion !== undefined && workSchemaVersion !== schemaVersion) return "refused";
+  return schemaVersion === 1 || schemaVersion === 2 || schemaVersion === 3 ? schemaVersion : undefined;
+}
+
 export function openedWorkFrom(value: unknown): OpenedWork | null {
   if (OPENED === undefined || !isObject(value) || !matchesSchema(OPENED, value)) return null;
   const {
@@ -264,7 +314,8 @@ export function openedWorkFrom(value: unknown): OpenedWork | null {
   ) {
     return null;
   }
-  const schemaVersion = value.schemaVersion;
+  const schemaVersion = confirmedSchemaVersion(value);
+  if (schemaVersion === "refused") return null;
   const revisionZeroHash = value.revisionZeroHash;
   const lastSignedAt = value.lastSignedAt;
   // The contract states the minute's shape; a minute that is no calendar minute is not shown.
@@ -272,9 +323,9 @@ export function openedWorkFrom(value: unknown): OpenedWork | null {
   return {
     documentId, evidenceProfileId, currentRevision, documentHash, headSegmentHash, lastSequenceTo,
     document, evidenceDomainId: keys.domain, receiptKeys: keys.keys, submitted,
-    ...(schemaVersion === 1 || schemaVersion === 2 || schemaVersion === 3 ? { schemaVersion } : {}),
+    ...(schemaVersion === undefined ? {} : { schemaVersion }),
     ...(typeof revisionZeroHash === "string" ? { revisionZeroHash } : {}),
-    ...(value.documentKind === "slides" ? { documentKind: "slides" as const } : {}),
+    ...(kindOfOpened(value) === "slides" ? { documentKind: "slides" as const } : {}),
     ...(typeof lastSignedAt === "string" ? { lastSignedAt } : {}),
   };
 }
@@ -372,12 +423,15 @@ export async function commitEvidence(
   if (exceedsEvidenceSegmentLimit(input.segment.byteLength) || input.document.byteLength > MAX_DOCUMENT_SNAPSHOT_BYTES) {
     return { status: "too_large" };
   }
+  const { resolution } = input;
+  if (resolution !== undefined && !isCommitResolution(resolution, input.baseRevision)) return { status: "invalid" };
   const payload = {
     documentId: input.documentId,
     clientTransactionId: input.clientTransactionId,
     baseRevision: input.baseRevision,
     segments: [encodeBase64(input.segment)],
     document: encodeBase64(input.document),
+    ...(resolution === undefined ? {} : { resolution: { kind: resolution.kind, conflictBaseRevision: resolution.conflictBaseRevision } }),
   };
   const release = await enterProtocol(protocol);
   let sentUnder = protocol.version;

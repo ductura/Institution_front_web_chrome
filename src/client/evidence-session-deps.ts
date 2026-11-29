@@ -147,13 +147,16 @@ export type BrowserEvidenceInput = {
   current: () => boolean;
   fetchImpl?: FetchLike;
   source?: OnlineSource;
-  /** PIL-K-SPREMANJE-V3: 3 for a sheet built with the v3 schema; absent keeps every v1 adapter. */
-  schemaVersion?: 3;
+  /**
+   * PIL-K-SPREMANJE-V3: 3 for a sheet built with the v3 schema, 4 for one
+   * built with the v4 schema (KR-V4-WEB); absent keeps every v1 adapter.
+   */
+  schemaVersion?: 3 | 4;
 };
 
 /**
- * The drain's journal for a v3 work: its rows are read under the verified
- * opening, as the journal holds a v3 snapshot only under it.
+ * The drain's journal for a v3 or v4 work: its rows are read under the verified
+ * opening, as the journal holds a v3 or v4 snapshot only under it.
  */
 export function drainJournalFor(journal: DrainJournal & EvidenceSessionDeps["journal"], verified: VerifiedWorkOpening): DrainJournal {
   return {
@@ -176,7 +179,9 @@ export function browserEvidenceSessionDeps(input: BrowserEvidenceInput): Evidenc
     journal: input.journal,
     documentId: input.documentId,
     open,
-    replayer: input.schemaVersion === 3 ? () => createBrowserAcademicReplayer(3) : createBrowserEditStepsV1Replayer,
+    replayer: input.schemaVersion === 3 ? () => createBrowserAcademicReplayer(3)
+      : input.schemaVersion === 4 ? () => createBrowserAcademicReplayer(4)
+      : createBrowserEditStepsV1Replayer,
     createRunner: (work, verified) => createDrainRunner<QueuedTransaction>({
       journal: verified ? drainJournalFor(input.journal, verified) : input.journal,
       transport: verified
@@ -184,7 +189,7 @@ export function browserEvidenceSessionDeps(input: BrowserEvidenceInput): Evidenc
         : createEvidenceTransport(closed.fetchImpl, tabCommitProtocol),
       verifyFor: evidenceVerifierFor(work),
     }),
-    ...(input.schemaVersion === 3 ? { schemaVersion: 3 as const } : {}),
+    ...(input.schemaVersion === 3 || input.schemaVersion === 4 ? { schemaVersion: input.schemaVersion } : {}),
     watchSubmission: closed.watch,
     storedProfile: (meta) => meta?.evidenceProfileId ?? null,
     network: {

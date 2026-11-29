@@ -26,8 +26,10 @@ jobs:
   # file included), or a diff that cannot be read, runs EVERY job. Otherwise a
   # job runs when a path it reads changed. src/ feeds ui (pnpm -r runs the
   # tests of every workspace package) and app (it imports src/), so a change
-  # there runs both. `app-build` follows `app`; the client checks run in the
-  # ui part `checks` and every path of `client` also turns `ui` on.
+  # there runs both. The build steps of this job (`app-build`) follow `app`
+  # and `sistem` and now run in the job `build` (its `if` is the `build` output
+  # of this job); the client checks run in the ui part `checks` and every path
+  # of `client` also turns `ui` on.
   # `baselines` (report only, outside ci-ok) is on for a push, a run by hand
   # and the schedule (main only). On a pull request it is on only when the
   # pull request changes the catalogue or packages/ui/, what the baselines
@@ -48,7 +50,7 @@ jobs:
   # and ci-ok fails ("job changes result: failure").
   changes:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 20
     permissions:
       contents: read
     outputs:
@@ -59,6 +61,7 @@ jobs:
       app-build: ${{ steps.paths.outputs.app-build }}
       baselines: ${{ steps.paths.outputs.baselines }}
       sistem: ${{ steps.paths.outputs.sistem }}
+      build: ${{ steps.paths.outputs.build }}
     steps:
       # Depth 2 is enough: on a pull request HEAD is the merge commit and the
       # base sha is its first parent. If the base moved after the merge commit
@@ -72,10 +75,12 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD_REF: ${{ github.head_ref }}
         run: |
           # changes:begin
           set -uo pipefail
-          emit() { printf 'test=%s\nclient=%s\nui=%s\napp=%s\napp-build=%s\nbaselines=%s\nsistem=%s\n' "$1" "$2" "$3" "$4" "$4" "$5" "$6" | tee -a "$GITHUB_OUTPUT"; }
+          # `build` is the job of its own that builds the host: on when app or sistem is.
+          emit() { bld=false; if [ "$4" = true ] || [ "$6" = true ]; then bld=true; fi; printf 'test=%s\nclient=%s\nui=%s\napp=%s\napp-build=%s\nbaselines=%s\nsistem=%s\nbuild=%s\n' "$1" "$2" "$3" "$4" "$4" "$5" "$6" "$bld" | tee -a "$GITHUB_OUTPUT"; }
           all() { b=true; [ "$EVENT" != "pull_request" ] || b=false; echo "changes: running every job ($1)"; emit true true true true "$b" true; exit 0; }
           [ "$EVENT" = "pull_request" ] || all "not a pull request"
           [ -n "$BASE" ] || all "no base sha"
@@ -99,7 +104,12 @@ jobs:
           u="$(hit '^(packages/|catalog/|src/|scripts/forbidden-terms/|locales/)')"
           a="$(hit '^(packages/|src/|locales/)')"
           b="$(hit '^(catalog/|packages/ui/)')"
-          s="$(hit '^(packages/app/src/host/editor/|e2e/sistem/|playwright\.sistem\.config\.ts$)')"
+          s="$(hit '^(packages/app/src/host/editor/|e2e/sistem/|playwright\.sistem\.config\.ts$|src/client/migration-contract)')"
+          # A train pull request (branch vlak/*) always runs the system pass,
+          # whatever paths it changes: a train carries many changes, and a
+          # skipped sistem on it left the base red (train #1166). head_ref is
+          # passed through env, never interpolated into this script.
+          case "${HEAD_REF:-}" in vlak/*) s=true ;; esac
           emit "$t" "$c" "$u" "$a" "$b" "$s"
           # changes:end
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -115,6 +125,44 @@ jobs:
           set -euo pipefail
           node --test test/unit/gitattributes.test.js
           # line-endings:end
+  # The host build for the app shards and the system pass, a job of its own
+  # since CI-BRZINA (Daniel 29. 11. 2026): `changes` stays a few seconds, so
+  # every other job starts at once, and the 60 s build runs next to them. The
+  # app shards download this build instead of building the host again; the
+  # system pass downloads it too (about 55 s) and patches the server URL baked
+  # into the rewrites. `changes` says `build` when app or sistem is on; both
+  # need this job, and a failed or cancelled build fails ci-ok, which needs it.
+  build:
+    needs: changes
+    if: ${{ needs.changes.outputs.build == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with: { version: 10.33.0 }
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: Install src/client
+        working-directory: src/client
+        run: pnpm install --ignore-workspace --frozen-lockfile --ignore-scripts
+      - name: Build
+        env:
+          INSTITUTION_SERVER_URL: http://127.0.0.1:9
+        run: pnpm run build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-build
+          path: |
+            packages/app/.next
+            !packages/app/.next/cache
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
   test:
     needs: changes
     if: ${{ needs.changes.outputs.test == 'true' }}
@@ -202,12 +250,20 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # The unit tests of ./src/** take about 25 s; as a job of their own
-          # they took a runner and about 45 s of setup for that. checks runs
-          # them after the typecheck and still ends before the longest
-          # behaviour leg. Every package still runs in exactly one part.
-          - { part: checks, packages: "./src/**" }
-          - { part: unit, packages: "!./src/**" }
+          # CI-BRZINA (29. 11.): the two legs below are now two steps of the one job
+          # `unit`, not two jobs; `checks` stays apart, merged with them it would be
+          # the longest job of the run (about 6 minutes).
+          # CI-WEB-NOGE: the unit tests are two legs of their own and `checks`
+          # keeps only the typecheck. Measured per package (4 cores, seconds):
+          # app 123, editor-core 45, components 31, client 19, forbidden-terms
+          # 10, ui 9, catalog 4, every other src/ package 1 to 3. Leg 1 is
+          # packages/app (about 123 s), leg 2 every other package (about 125
+          # s); before, `unit` ran all of them in about 190 s next to a
+          # `checks` that held the typecheck and the src/ tests. The two
+          # filters are each other's complement, so every package still runs
+          # in exactly one leg.
+          - { part: checks }
+          - { part: unit }
           - { part: behaviour, leg: 1, of: 3, browser: true }
           - { part: behaviour, leg: 2, of: 3, browser: true }
           - { part: behaviour, leg: 3, of: 3, browser: true }
@@ -276,10 +332,18 @@ jobs:
         if: matrix.part == 'checks' && needs.changes.outputs.client == 'true'
         working-directory: src/client
         run: pnpm run test
-      - name: Unit tests (tokens, provenance, save state, catalogue coverage)
-        if: matrix.packages
+      # The two legs of the unit tests are two steps of one job (CI-BRZINA,
+      # 29. 11.): one runner setup less per run. Same commands, same filters;
+      # leg 2 also runs when leg 1 failed, so a run reports both.
+      - name: Unit tests, leg 1 of 2 (tokens, provenance, save state, catalogue coverage)
+        if: matrix.part == 'unit'
         env:
-          PACKAGES: ${{ matrix.packages }}
+          PACKAGES: "./packages/app"
+        run: pnpm -r --filter "$PACKAGES" --filter "!{.}" run test
+      - name: Unit tests, leg 2 of 2 (tokens, provenance, save state, catalogue coverage)
+        if: always() && matrix.part == 'unit'
+        env:
+          PACKAGES: "!./packages/app"
         run: pnpm -r --filter "$PACKAGES" --filter "!{.}" run test
       # Every blocking catalogue test must run in exactly one part: a new axe
       # test outside both shell filters would otherwise run nowhere.
@@ -479,41 +543,6 @@ jobs:
           name: catalog-baselines-${{ strategy.job-index }}
           path: catalog/test-results/
 
-  # The one build of the host for the e2e (ZEL-CI-RED): before, each of the
-  # three app shards built the same app (about 40 s each). `next build` runs
-  # once here and the shards download .next (without its cache). The rewrites
-  # read the server URL at build time, so it is the same fake one as in
-  # packages/app/playwright.config.ts. It follows `app` (`changes` gives
-  # `app-build` the same value), and ci-ok needs it.
-  app-build:
-    needs: changes
-    if: ${{ needs.changes.outputs.app-build == 'true' }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { persist-credentials: false }
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with: { version: 10.33.0 }
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with: { node-version: 22, cache: pnpm }
-      - run: pnpm install --frozen-lockfile
-      - name: Install src/client
-        working-directory: src/client
-        run: pnpm install --ignore-workspace --frozen-lockfile --ignore-scripts
-      - name: Build
-        env:
-          INSTITUTION_SERVER_URL: http://127.0.0.1:9
-        run: pnpm run build
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: app-build
-          path: |
-            packages/app/.next
-            !packages/app/.next/cache
-          include-hidden-files: true
-          if-no-files-found: error
-          retention-days: 1
-
   # The institution front's host (#2028 c.6993786629 §1, §3.3): packages/app
   # built and served by dev-server.mjs under /aplikacija/, over a
   # fake institution server (page.route), with axe.
@@ -525,7 +554,7 @@ jobs:
   # the whole workflow. ci-ok needs the job `app`, whose result is success
   # only when every shard succeeded.
   app:
-    needs: [changes, app-build]
+    needs: [changes, build]
     if: ${{ needs.changes.outputs.app == 'true' }}
     name: app (${{ matrix.shard }})
     runs-on: ubuntu-latest
@@ -544,7 +573,7 @@ jobs:
       - name: Install src/client
         working-directory: src/client
         run: pnpm install --ignore-workspace --frozen-lockfile --ignore-scripts
-      # The build of the job app-build: in CI the Playwright webServer only
+      # The build of the job changes: in CI the Playwright webServer only
       # starts it (packages/app/playwright.config.ts).
       - name: The built app
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -610,12 +639,16 @@ jobs:
   # The system pass on the real stack (INT-08, INT-10): sistem.yml as a
   # reusable workflow (Daniel 25. 11. 2026, option 1 on WEB#682). It runs on
   # every push to the base, on a pull request that changes the editor host,
-  # e2e/sistem/ or its config, and on everything that runs every job.
+  # e2e/sistem/ or its config, the contract extract src/client/migration-contract*
+  # (ZEL-WEB-SISTEM-2711: a stale extract broke sistem unseen), and on
+  # everything that runs every job.
   # ci-ok needs it.
   sistem:
-    needs: changes
+    needs: [changes, build]
     if: ${{ needs.changes.outputs.sistem == 'true' }}
     uses: ./.github/workflows/sistem.yml
+    with:
+      build_artifact: true
     permissions:
       contents: read
 
@@ -625,7 +658,7 @@ jobs:
   ci-ok:
     name: ci-ok
     if: ${{ always() }}
-    needs: [changes, test, ui, app-build, app, sistem]
+    needs: [changes, build, test, ui, app, sistem]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}

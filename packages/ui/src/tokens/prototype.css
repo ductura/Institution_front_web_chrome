@@ -93,6 +93,36 @@
   --err-bar: 0px;
   --err-pad: 0px;
   --field-invalid-width: 1px;
+
+  /*
+   * Glass, tokens only (VIZ-STAKLO-1, glass 1/5; owner decision of 26 Nov
+   * 2026, Ductus#2059 c.7203875717; values of dizajn/staklo 341dd2b, the
+   * Figma collection "Ductura staklo"). A glass surface is a translucent base
+   * (--glass-bar, --glass-panel, --glass-raised, --glass-card) under the fill,
+   * with the rim, the sheen and the blur. The blur goes on a ::before layer of
+   * an isolated surface, never on the surface itself. The bases are mixed at
+   * the root, so they are shell surfaces only: the writing sheet stays opaque.
+   * Bars and floating surfaces keep 88 % of their colour, so --ink-3 stays
+   * 4.5:1 or more even over the white sheet, also under a dark bar (4.79:1;
+   * 86 % gave 4.50:1; VIZ-STAKLO 2/5, Ductus#2059 c.7248608381).
+   */
+  --glass-fill: linear-gradient(180deg, #ffffff10, #ffffff05);
+  --glass-rim: #ffffff17;
+  --glass-sheen: inset 0 1px 0 #ffffff24, inset 0 -1px 0 #ffffff08;
+  --glass-blur: blur(22px) saturate(165%);
+  /* The curtain behind a dialog or drawer softens the page a little. */
+  --glass-scrim-blur: blur(6px);
+  --glass-float: 0 50px 90px -40px #000000c8;
+  --glass-bar: color-mix(in srgb, var(--chrome) 88%, transparent);
+  --glass-panel: color-mix(in srgb, var(--chrome) 78%, transparent);
+  --glass-raised: color-mix(in srgb, var(--raised) 88%, transparent);
+  --glass-card: color-mix(in srgb, var(--card) 76%, transparent);
+  --radius-glass: 14px;
+  /* The light fields behind everything, in the logo's gold and blue. */
+  --ambient:
+    radial-gradient(48vw 48vw at 8% -6%, #c8aa6e38, transparent 70%),
+    radial-gradient(42vw 42vw at 100% 30%, #8fb0e02e, transparent 70%),
+    radial-gradient(38vw 38vw at 45% 110%, #c8aa6e1a, transparent 70%);
 }
 
 :root[data-theme="light"]:not(:has(#prijava-kartica, #pocetna-naslov)) {
@@ -100,6 +130,33 @@
   --p-ai: #a8642a;
   --p-match: #8a7420;
   --p-imp: #6d55a3;
+  /* Glass on paper: a white fill, a graphite rim and a softer float and ambient. */
+  --glass-fill: linear-gradient(180deg, #ffffff66, #ffffff26);
+  --glass-rim: #2424221c;
+  --glass-sheen: inset 0 1px 0 #ffffffb3, inset 0 -1px 0 #2424220a;
+  --glass-float: 0 40px 80px -40px #24242247;
+  --ambient:
+    radial-gradient(48vw 48vw at 8% -6%, #c8aa6e24, transparent 70%),
+    radial-gradient(42vw 42vw at 100% 30%, #8fb0e01f, transparent 70%),
+    radial-gradient(38vw 38vw at 45% 110%, #c8aa6e12, transparent 70%);
+}
+
+/*
+ * Reduced transparency: every glass base is its own opaque colour again and
+ * nothing is blurred; the ground keeps its plain colour.
+ */
+@media (prefers-reduced-transparency: reduce) {
+  :root,
+  :root[data-theme="light"]:not(:has(#prijava-kartica, #pocetna-naslov)) {
+    --glass-fill: linear-gradient(transparent, transparent);
+    --glass-blur: none;
+    --glass-scrim-blur: none;
+    --glass-bar: var(--chrome);
+    --glass-panel: var(--chrome);
+    --glass-raised: var(--raised);
+    --glass-card: var(--card);
+    --ambient: linear-gradient(transparent, transparent);
+  }
 }
 
 [data-shell-role="teacher"] {
@@ -714,4 +771,158 @@ textarea.input {
   .ed-sheet p {
     text-align: left;
   }
+}
+
+/*
+ * Glass on the ground, VIZ-STAKLO 4/5 (Ductus#2059 c.7249272910; Figma Card
+ * 8:232, Ploča 275:317 and 275:372). Cards, items and rows are glass-card
+ * (76 %), panels glass-panel (78 %), all on the glass rim with the sheen;
+ * cards keep their 10 px corners, panels take --radius-glass (14 px). The
+ * blur is on a ::before layer under the content, not on the surface: on the
+ * surface it would make it the containing block of every fixed popover and
+ * tooltip inside. A surface with focus inside comes forward, so an open
+ * popover is not drawn under the next card. Inside a sheet nothing is glass.
+ */
+:is(.card, .item, .row, .panel):not(.sheet *, .ed-sheet *) {
+  position: relative;
+  isolation: isolate;
+  border-color: var(--glass-rim);
+  background: var(--glass-fill), var(--glass-card);
+  box-shadow: var(--glass-sheen);
+}
+
+:is(.card, .item, .row, .panel):not(.sheet *, .ed-sheet *)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+
+:is(.card, .item, .row, .panel):not(.sheet *, .ed-sheet *):focus-within {
+  z-index: 1;
+}
+
+.panel:not(.sheet *, .ed-sheet *) {
+  border-radius: var(--radius-glass);
+  background: var(--glass-fill), var(--glass-panel);
+}
+
+/* VIZ-STAKLO 5/5 (Ductus#2059 c.7249414102): the switch and the light fields. */
+/*
+ * The glass switch of the public landing page (25 Nov 2026), the one look
+ * for every choice of a few: a faint pill, the open choice a brighter pill in
+ * full ink. The ink mix follows the theme and the sheet. Buttons of the
+ * package take tone="segment"; plain buttons inside `.segmented` look the same.
+ */
+.segmented {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+}
+
+.segmented > button:not([data-tone]) {
+  min-height: 34px;
+  padding: 7px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-3);
+  font: 500 13.5px / 1.2 var(--ff-ui);
+  cursor: pointer;
+}
+
+.segmented > button:not([data-tone]):hover {
+  color: var(--ink);
+}
+
+.segmented > button:not([data-tone]):is([aria-pressed="true"], [aria-selected="true"]) {
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  color: var(--ink);
+}
+
+/* The ported strips (globals.css stays as the source) take the same look. */
+.modes,
+.sheet-theme__options {
+  gap: 2px;
+  padding: 3px;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+}
+
+.modes__item,
+.sheet-theme__option,
+.panel-tabs__tab {
+  border-radius: 999px;
+  color: var(--ink-3);
+  font-weight: 500;
+}
+
+.modes__item,
+.sheet-theme__option {
+  padding: 0 16px;
+  font-size: 13.5px;
+}
+
+.panel-tabs__list {
+  gap: 2px;
+  padding: 6px 12px;
+}
+
+.panel-tabs__tab {
+  min-height: 32px;
+  padding: 6px 12px;
+  font-size: 12.5px;
+}
+
+.sheet-theme__option:hover,
+.panel-tabs__tab:hover {
+  color: var(--ink);
+}
+
+.modes__item[aria-current="page"],
+.sheet-theme__option[aria-pressed="true"],
+.panel-tabs__tab[aria-selected="true"] {
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  color: var(--ink);
+  font-weight: 500;
+  box-shadow: none;
+}
+
+.sheet-theme__option[aria-pressed="true"]::before {
+  content: none;
+}
+
+/* The phone floor of interface text (globals.css) holds for the tabs. */
+@media (max-width: 640px) {
+  .panel-tabs__tab {
+    font-size: 13px;
+  }
+}
+
+@media (pointer: coarse) {
+  .segmented > button:not([data-tone]),
+  .tabs button {
+    min-height: var(--target);
+  }
+}
+
+/*
+ * Glass for the whole app, VIZ-STAKLO 5/5 (owner decision 25 Nov 2026; Figma
+ * ambient 228:260-262 on the ground 6:158). The light fields lie on the ground behind everything (fixed, so
+ * they stay put while a page scrolls); the sign-in screen and the public
+ * home page keep their own ground. Shells that paint the ground over the
+ * body (SideShell, the editor's frame) paint the same fields.
+ */
+body:not(:has(#prijava-kartica, #pocetna-naslov)) {
+  background: var(--ambient), var(--ground);
+  background-attachment: fixed;
 }

@@ -7,6 +7,26 @@ export type SeedAccount = 'demo-student' | 'demo-student-2' | 'demo-teacher' | '
   | 'sim:nastavnik:demo-admin@demo.ductus.test';
 
 /**
+ * The Preloader moves on to `/aplikacija/prijava` by itself after 1.5 s (P-0.3), so on a cold
+ * start the link `a#open-app` can vanish between goto and the click. Both outcomes are the
+ * same step: the link is clicked while it is there, or the move has already happened.
+ */
+async function reachSignInScreen(page: Page) {
+  const signInPath = new RegExp(`^${appBase}/prijava/?$`);
+  const arrived = () => signInPath.test(new URL(page.url()).pathname);
+  const open = page.locator('a#open-app');
+  await expect.poll(async () => arrived() || (await open.count()) > 0, { timeout: 30_000, message: '/ulaz: poveznica ili već nastali prijelaz' }).toBe(true);
+  if (!arrived()) {
+    // The link is checked and clicked in one step; if the automatic move wins, the click is
+    // abandoned and the move is what is asserted below, never a skipped check.
+    const href = await open.getAttribute('href', { timeout: 2_000 }).catch(() => null);
+    if (href !== null) expect(href).toBe(`${appBase}/prijava`);
+    await open.click({ timeout: 2_000 }).catch(() => undefined);
+  }
+  await expect(page).toHaveURL((url) => url.origin === webOrigin && signInPath.test(url.pathname), { timeout: 30_000 });
+}
+
+/**
  * Sign-in as a user enters (INT-10, DAN-887): the Preloader's first screen on
  * `/ulaz` (D-318), its link to the app's sign-in screen `/aplikacija/prijava`, which offers the link to
  * `/api/v1/auth/login?returnTo=/aplikacija/`, the fake AAI@EduHr, and back on the shipped app under /aplikacija/, which leads
@@ -14,9 +34,7 @@ export type SeedAccount = 'demo-student' | 'demo-student-2' | 'demo-teacher' | '
  */
 export async function signInThroughPreloader(page: Page, pick: SeedAccount | ((page: Page) => Promise<void>)) {
   await page.goto('/ulaz');
-  const open = page.locator('a#open-app');
-  await expect(open).toHaveAttribute('href', `${appBase}/prijava`);
-  await open.click();
+  await reachSignInScreen(page);
   // The app's sign-in screen offers the AAI@EduHr link to the login of the institution server, which returns to /aplikacija/.
   const signIn = page.getByRole('link', { name: 'Prijava sustavom AAI@EduHr', exact: true });
   await expect(signIn).toHaveAttribute('href', '/api/v1/auth/login?returnTo=%2Faplikacija%2F');

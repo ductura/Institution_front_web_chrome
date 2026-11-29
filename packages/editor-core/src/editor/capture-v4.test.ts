@@ -114,6 +114,19 @@ describe("capture and replay of a v4 work", () => {
     expect(replayed).toMatchObject({ ok: true });
   });
 
+  // KR-V4-WEB (review of web#1196): a stored document put into the sheet sets the cover it already has.
+  it("a cover set to the one it is is not written, and the rest of the change still is", async () => {
+    const { replayed, built } = await run((state, record) => {
+      record(state().tr.setDocAttribute("cover", { place: "Zagreb" }));
+      record(state().tr.insertText("Izmišljeni tekst", 1).setDocAttribute("cover", { place: "Zagreb" }));
+      record(state().tr.insertText(" i dalje", 17).setDocAttribute("cover", null).setDocAttribute("cover", { place: "Zagreb" }));
+    });
+    const kinds = built.segment.events.flatMap((event) => event.steps).map((step) => (step as { stepType: string }).stepType);
+    expect(kinds.filter((kind) => kind === "coverSet")).toHaveLength(3);
+    expect(kinds.filter((kind) => kind === "replace")).toHaveLength(2);
+    expect(replayed).toMatchObject({ ok: true, canonicalDocument: new TextDecoder().decode(built.document) });
+  });
+
   it("refuses a replay whose cover hash is wrong", async () => {
     const { built } = await run((state, record) => {
       record(state().tr.setDocAttribute("cover", { place: "Zagreb" }));

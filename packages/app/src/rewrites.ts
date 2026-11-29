@@ -36,11 +36,35 @@ export interface Redirect {
 }
 
 /**
+ * Old callers of /api/auth/* (login, callback, logout, logout-all) are sent on to the
+ * server's /api/v1/auth/*. A temporary redirect (307) keeps the method, so an old logout
+ * form still posts. Only these paths: "/" and the rest of the origin are never touched, the
+ * front lives under its basePath only (D-318, KA-07-WEB). After sign-out the server leads
+ * the person back to "/" (the preloader; on a standalone Vercel deployment, the app).
+ */
+export function legacyAuthRedirects(): Redirect[] {
+  return [{ source: "/api/auth/:path+", destination: "/api/v1/auth/:path+", basePath: false, permanent: false }];
+}
+
+/**
  * F4-STU-R01: the server's failed or refused sign-in returns to /prijava?greska=<code> at the root
  * (login_refused, login_failed, provider_unavailable), but the app has only /aplikacija/prijava.
  * This sends the root path there, and Next carries the whole query (greska, returnTo) over. Not
  * permanent: the answer depends on the code and must not be cached by the browser.
+ *
+ * WEB-KORIJEN-PREUSMJERI: a standalone Vercel deployment (staging) has no edge and no preloader,
+ * so "/" had no page (404), yet sign-out ends there (OIDC_POST_LOGOUT_REDIRECT_URI = APP_ORIGIN
+ * + "/"). Only there, and only the exact root, goes to "/aplikacija". Elsewhere "/" stays the
+ * preloader's (behind the edge, and in e2e, where sign-out must leave for it). Not permanent, so
+ * a later root page is not shadowed by a cached redirect.
  */
-export function institutionRedirects(): Redirect[] {
-  return [{ source: "/prijava", destination: "/aplikacija/prijava", basePath: false, permanent: false }];
+export function institutionRedirects(standalone = false): Redirect[] {
+  const rules: Redirect[] = [{ source: "/prijava", destination: "/aplikacija/prijava", basePath: false, permanent: false }];
+  if (standalone) rules.push({ source: "/", destination: "/aplikacija", basePath: false, permanent: false });
+  return rules;
+}
+
+/** Vercel sets VERCEL=1 in its builds; there the app stands alone, without the edge (WEB-KORIJEN-PREUSMJERI). */
+export function standaloneDeployment(vercel: string | undefined): boolean {
+  return vercel === "1";
 }

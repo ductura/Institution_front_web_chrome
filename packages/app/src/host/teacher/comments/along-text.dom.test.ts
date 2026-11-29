@@ -1,0 +1,105 @@
+// @vitest-environment jsdom
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+import type { CommentThread } from "@/client/comments";
+import type { PlacedThread } from "@/components/teacher/TeacherComments";
+
+import { teacherCommentsMessages as t } from "./messages.hr";
+import TeacherCommentsPanel from "./TeacherCommentsPanel";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+let root: Root | null = null;
+let host: HTMLElement | null = null;
+let text: HTMLElement | null = null;
+let wide = true;
+
+const rect = (top: number, bottom: number) => () => ({ top, bottom, left: 0, right: 0, width: 0, height: bottom - top, x: 0, y: top, toJSON: () => ({}) }) as DOMRect;
+/** A text of three invented paragraphs: two on screen (window 768 px high), one far below. */
+const drawText = () => {
+  text = document.body.appendChild(document.createElement("div"));
+  text.getBoundingClientRect = rect(0, 3000);
+  for (const [id, top] of [["n1", 100], ["n2", 400], ["n3", 2000]] as const) {
+    const p = text.appendChild(document.createElement("p"));
+    p.setAttribute("data-node-id", id);
+    p.textContent = `Izmišljeni odlomak ${id}.`;
+    p.getBoundingClientRect = rect(top, top + 80);
+  }
+};
+const thread = (id: string, number: number, quote: string): CommentThread => ({
+  id, number, state: "open", revision: null, comments: [],
+  anchor: { nodeId: "n1" as never, quote, prefix: "", suffix: "", startHint: 0, endHint: quote.length },
+});
+const placedOn = (id: string, nodeId: string, quote: string): PlacedThread => ({
+  thread: thread(id, Number(id.slice(1)), quote), range: { nodeId: nodeId as never, start: 0, end: 3 }, pending: false,
+});
+const PLACED = [placedOn("t1", "n3", "navod dolje"), placedOn("t2", "n2", "navod u sredini"), placedOn("t3", "n1", "navod gore")];
+
+const render = async (withText = true) => {
+  host ??= document.body.appendChild(document.createElement("div"));
+  root ??= createRoot(host);
+  await act(async () => {
+    root!.render(createElement(TeacherCommentsPanel, {
+      documentId: "d1", outcome: { kind: "ok", threads: PLACED.map((p) => p.thread) }, placed: PLACED, nodeOrder: [], draft: null, revision: 1,
+      current: () => true, readOnly: true, textRoot: withText ? () => text : undefined,
+      onReload: () => undefined, onDraftDone: () => undefined, onShow: () => undefined,
+    }));
+  });
+};
+const toggle = () => [...host!.querySelectorAll("button")].find((b) => b.textContent === t.along.button) ?? null;
+const titles = () => [...host!.querySelectorAll("article header b")].map((b) => b.textContent);
+
+beforeEach(() => {
+  wide = true;
+  window.matchMedia = ((query: string) => ({
+    matches: wide, media: query, onchange: null,
+    addEventListener: () => undefined, removeEventListener: () => undefined,
+    addListener: () => undefined, removeListener: () => undefined, dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia;
+  drawText();
+});
+afterEach(() => { act(() => root?.unmount()); host?.remove(); text?.remove(); root = null; host = null; text = null; });
+
+describe("„Uz tekst” in the mentor's comments (ED-131)", () => {
+  it("shows every comment until the switch is on, then only those beside the text on screen", async () => {
+    await render();
+    await render(); // the text root is read once the page has drawn it
+    expect(toggle()?.getAttribute("aria-pressed")).toBe("false");
+    expect(host!.textContent).toContain(t.along.off);
+    expect(titles()).toHaveLength(3);
+
+    await act(async () => { toggle()!.click(); });
+    expect(toggle()?.getAttribute("aria-pressed")).toBe("true");
+    expect(host!.textContent).toContain(t.along.on);
+    expect(titles()).toHaveLength(2);
+    expect(titles().join(" ")).toMatch(/gore.*sredini/);
+    expect(host!.textContent).toContain(t.along.rest.replace("{n}", "1"));
+
+    await act(async () => { toggle()!.click(); });
+    expect(titles()).toHaveLength(3);
+  });
+
+  it("says so when no commented text is on screen", async () => {
+    await render();
+    await render();
+    for (const p of text!.querySelectorAll("p")) p.getBoundingClientRect = rect(5000, 5100);
+    await act(async () => { toggle()!.click(); });
+    expect(titles()).toHaveLength(0);
+    expect(host!.textContent).toContain(t.along.none);
+  });
+
+  it("has no switch on a narrow screen or without the text", async () => {
+    wide = false;
+    await render();
+    await render();
+    expect(toggle()).toBeNull();
+    wide = true;
+    await act(async () => root!.unmount());
+    root = null;
+    await render(false);
+    expect(toggle()).toBeNull();
+    expect(titles()).toHaveLength(3);
+  });
+});

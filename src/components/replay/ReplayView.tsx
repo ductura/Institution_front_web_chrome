@@ -175,6 +175,9 @@ export function ReplayPlayerView({ player }: { player: Player }) {
       const words = gapWords(g.gap, g.beforeIndex);
       return h(GapMark, { key: `${g.gap}-${g.beforeIndex}`, text: words.text, note: words.note });
     }),
+    // KR-V4-RESOLUTION: this change kept the text of one device over a conflict; the other device's changes stay before it.
+    change?.resolution === undefined ? null : h("div", { className: styles.gap, role: "note" },
+      h("strong", null, t.resolutionTitle), h("span", null, t.resolutionText), h("span", null, t.resolutionNote)),
     h(Text, { nodes, touched: new Set(change?.blockIds ?? []), sources: replaySources(player.documentAt(n)) }),
     shownId === null ? null : h(
       "section",

@@ -19,8 +19,22 @@ import { marksHr as t } from "./messages.hr";
 import styles from "./Marks.module.css";
 import { reportAlert } from "../../../../../../src/components/editor/layout-prefs/context-alerts.ts";
 import { GHOST_KEY, ghostPlugin } from "./ghost";
+import { pageStarts, readPageEstimate, watchPageEstimate } from "./page-estimate";
+import { cardFits, requestCommentCard, requestCommentFocus } from "../comments/comment-card";
+import { askSourceInstead, holeNeedsSource, linkHoleToSource, sourcesOf } from "./hole-source";
+import { linkedCiteAt, showInLiterature, type CitePick } from "./cite-source";
 
 const NEED_ALERT = "marks-need-proof";
+
+/**
+ * A click on a comment alone in the text: up to 1050 px its card (ED-98), wider the Komentari group of
+ * the right panel with that comment in focus (ED-119, prototype app.js `.cmt`).
+ */
+export function openComment(pos: number, width = typeof window === "undefined" ? 0 : window.innerWidth): void {
+  if (cardFits(width)) { requestCommentCard(pos); return; }
+  requestPanel("comments");
+  requestCommentFocus(pos);
+}
 
 const KEY = new PluginKey("ductusMarks");
 const CLASS: Partial<Record<MarkKind, string>> = { hole: styles.hole, plain: styles.plain, need: styles.need };
@@ -50,17 +64,54 @@ function marksPlugin() {
  * when there is another mark of the kind, and for "Za provjeru" "Provjereno, ukloni" (only when the
  * text can be written; a submitted work only explains).
  */
-export function MarkActions({ place, more, editable, onNext, onRemove, onLink }: {
+export function MarkActions({ place, more, editable, onNext, onRemove, onLink, sources, onSource, onAskSource, entry, onShowSource, onGoOn }: {
   place: Place; more: boolean; editable: boolean; onNext: () => void; onRemove: () => void; onLink: () => void;
+  /** ED-104: set when the hole asks for a source; the work's sources to choose from. */
+  sources?: readonly { id: string; label: string }[];
+  onSource?: (id: string) => void;
+  onAskSource?: () => void;
+  /** ED-132: for a linked citation, its source's entry in the bibliography. */
+  entry?: string;
+  onShowSource?: () => void;
+  onGoOn?: () => void;
 }) {
   const hole = place.kind === "hole";
   const plain = place.kind === "plain";
+  if (place.kind === "cite" && entry !== undefined && onShowSource) {
+    return (
+      <>
+        <p className={styles.entry}>{entry}</p>
+        <p>{t.actions.citeEntry}</p>
+        <div className={styles.actions}>
+          <Button tone="quiet" onClick={onShowSource}>{t.actions.showSource}</Button>
+          {editable && onGoOn && <Button onClick={onGoOn}>{t.actions.goOn}</Button>}
+        </div>
+      </>
+    );
+  }
+  if (hole && sources && editable && onSource) {
+    return (
+      <>
+        <p><b>{t.actions.sourceTitle}</b></p>
+        <p>{t.actions.sourceIntro}</p>
+        {sources.length > 0 && <p>{t.actions.allSources(sources.length)}</p>}
+        {sources.length > 0 && <ul>{sources.map((s) => (
+          <li key={s.id}><Button tone="quiet" onClick={() => onSource(s.id)}>{s.label}</Button></li>))}
+        </ul>}
+        <div className={styles.actions}>
+          <Button tone="quiet" onClick={onLink}>{t.actions.newSource}</Button>
+          {more && <Button tone="quiet" onClick={onNext}>{t.actions.next}</Button>}
+        </div>
+      </>
+    );
+  }
   return (
     <>
       <p>{t.explain[place.kind]}</p>
       {(more || ((hole || plain) && editable)) && (
         <div className={styles.actions}>
           {hole && editable && <Button onClick={onRemove}>{t.actions.checked}</Button>}
+          {hole && editable && onAskSource && <Button tone="quiet" onClick={onAskSource}>{t.actions.askSource}</Button>}
           {plain && editable && <Button onClick={onLink}>{t.actions.link}</Button>}
           {more && <Button tone="quiet" onClick={onNext}>{t.actions.next}</Button>}
         </div>
@@ -72,8 +123,18 @@ export function MarkActions({ place, more, editable, onNext, onRemove, onLink }:
 export function MarksHost() {
   const editor = useLocalEditor();
   const [legend, setLegend] = useState(false);
-  const [pick, setPick] = useState<{ x: number; y: number; at: Place[] } | null>(null);
+  const [pick, setPick] = useState<{ x: number; y: number; at: Place[]; cite?: CitePick } | null>(null);
   const [width, setWidth] = useState(() => (typeof window === "undefined" ? 0 : window.innerWidth));
+  // ED-126: "Procjena stranica u rubu" from the view menu.
+  const [pagesOn, setPagesOn] = useState(false);
+  useEffect(() => { setPagesOn(readPageEstimate()); return watchPageEstimate(setPagesOn); }, []);
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    if (!editor || editor.isDestroyed || !pagesOn) return;
+    const bump = (p: { transaction: { docChanged: boolean } }) => { if (p.transaction.docChanged) setTick((n) => n + 1); };
+    editor.on("transaction", bump);
+    return () => { editor.off("transaction", bump); };
+  }, [editor, pagesOn]);
 
   useEffect(() => {
     if (!editor || editor.isDestroyed) return;
@@ -113,6 +174,16 @@ export function MarksHost() {
     const onClick = (event: MouseEvent) => {
       const hit = editor.view.posAtCoords({ left: event.clientX, "top": event.clientY });
       const at = hit ? placesAt(places, hit.pos) : [];
+      // ED-98: on a phone a comment alone opens its card, not a popover (prototype text2.js).
+      // ED-119: wider, it opens Komentari with that comment in focus (prototype app.js `.cmt`).
+      if (hit && at.length > 0 && at.every((p) => p.kind === "cmt")) {
+        setPick(null);
+        openComment(hit.pos);
+        return;
+      }
+      // ED-132: a citation linked to a source, with no other mark there, says how it will stand in Literatura.
+      const cite = hit && at.length === 0 ? linkedCiteAt(editor.state.doc, hit) : null;
+      if (cite) { setPick({ x: event.clientX, y: event.clientY + 12, at: [cite.place], cite }); return; }
       setPick(at.length ? { x: event.clientX, y: event.clientY + 12, at } : null);
     };
     dom.addEventListener("click", onClick);
@@ -130,6 +201,10 @@ export function MarksHost() {
   if (!editor || editor.isDestroyed) return null;
   const go = (p: Place) => {
     setPick(null);
+    // ED-98: on a phone a comment chosen in the list „Na ovom mjestu” opens its card.
+    if (p.kind === "cmt" && cardFits(window.innerWidth)) { requestCommentCard(p.from); return; }
+    // ED-119: wider, the comment is also brought into focus in Komentari.
+    if (p.kind === "cmt") { requestPanel("comments"); requestCommentFocus(p.from); }
     editor.chain().setTextSelection({ from: p.from, to: p.to }).scrollIntoView().focus().run();
   };
   const jump = (kind: MarkKind) => {
@@ -144,16 +219,24 @@ export function MarksHost() {
   };
   const host = editor.view.dom.parentElement;
   const base = host?.getBoundingClientRect();
-  const dots = !host || !base || !showGutter(width) ? [] : gutterDots(places, (pos) => {
-    try { return editor.view.coordsAtPos(pos).top - base.top; } catch { return null; }
-  });
+  // Not "top": the no-direct-api guard reads a bare `top` as the window alias.
+  const topOf = (pos: number) => {
+    try { return editor.view.coordsAtPos(pos).top - base!.top; } catch { return null; }
+  };
+  const dots = !host || !base || !showGutter(width) ? [] : gutterDots(places, topOf);
+  const pageMarks = !pagesOn || !host || !base || !showGutter(width) ? []
+    : pageStarts(editor.state.doc).map((p) => ({ ...p, y: topOf(p.pos) })).filter((p) => p.y !== null);
 
   // ED-60 (Ductus#2058 c.7187555639): no counter bar under the editor, as in the prototype, whose
   // counts are in the review; the jump to the next mark of a kind is the popover's "Sljedeće mjesto ›".
   return (
     <>
-      {host && dots.length > 0 ? createPortal(
+      {host && dots.length + pageMarks.length > 0 ? createPortal(
         <div className={styles.gutter} aria-hidden="true" data-gutter="" aria-label={t.gutter}>
+          {pageMarks.map((p) => (
+            <span key={`page:${p.page}`} className={styles.page} data-page-estimate={p.page} title={t.pages.title}
+              style={{ top: p.y! }}>{t.pages.mark(p.page)}</span>
+          ))}
           {dots.map((d) => (
             <button key={`${d.place.kind}:${d.place.from}`} type="button" tabIndex={-1}
               className={`${styles.dot} ${d.kind === "cmt" ? styles.dotCmt : styles.dotHole}`}
@@ -171,7 +254,13 @@ export function MarksHost() {
             </ul>
           ) : <MarkActions place={pick.at[0]!} more={hasNext(places, pick.at[0]!.kind)}
                 editable={editor.isEditable} onNext={() => jump(pick.at[0]!.kind)} onRemove={() => remove(pick.at[0]!)}
-                onLink={() => { setPick(null); requestPanel("sources"); }} />}
+                onLink={() => { setPick(null); requestPanel("sources"); }}
+                sources={holeNeedsSource(editor.state.doc, pick.at[0]!) ? sourcesOf(editor.state.doc) : undefined}
+                onSource={(id) => { const p = pick.at[0]!; setPick(null); linkHoleToSource(editor, p, id); }}
+                onAskSource={() => { const p = pick.at[0]!; setPick(null); askSourceInstead(editor, p); }}
+                entry={pick.cite?.entry}
+                onShowSource={pick.cite ? () => { const c = pick.cite!; setPick(null); showInLiterature(c.entry); } : undefined}
+                onGoOn={pick.cite ? () => { const c = pick.cite!; setPick(null); editor.chain().setTextSelection(c.place.to).focus().run(); } : undefined} />}
           <Button tone="quiet" onClick={() => setPick(null)}>{t.close}</Button>
         </div>
       ) : null}
