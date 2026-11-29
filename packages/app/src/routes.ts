@@ -312,6 +312,25 @@ export function crumbsOf(page: Page, role: ShellRole | null): readonly string[] 
 }
 
 /**
+ * VIZ-MOB-TRAKA-1: where the back link of the top row at 640 px and below leads: the nearest
+ * page above the route the role may open, else the role's home; none on the home itself.
+ */
+export function parentOf(route: string, role: ShellRole | null): { path: string; page: Page } | null {
+  const home = homeHref(role);
+  if (route === home) return null;
+  const opens = (page: Page) => page.public !== true && page.accounts === undefined
+    && (page.roles.length === 0 || (role !== null && page.roles.includes(role)));
+  const parts = route.split("/").filter(Boolean);
+  for (let n = parts.length - 1; n > 0; n -= 1) {
+    const up = `/${parts.slice(0, n).join("/")}`;
+    const page = PAGES.find((p) => pathMatches(p.path, up) && opens(p));
+    if (page !== undefined) return { path: up, page };
+  }
+  const page = PAGES.find((p) => p.path === home);
+  return page === undefined ? null : { path: home, page };
+}
+
+/**
  * The app path a link leads to when the app should open it itself, else null
  * (the browser follows it: another origin, the preloader's or the admin's
  * pages, the server). Links of the screens are written without the base

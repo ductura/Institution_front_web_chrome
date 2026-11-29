@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, ACTION_LOG, baseOf, crumbsOf, internalRoute, NO_ACCESS, OPERATOR_HOME, OPERATOR_INDEX, PROBLEM_REPORTS, PAGES, pathMatches, publicPage, resolve, routeOf, shellRole, browserRoute, hostRoute } from "./routes";
+import { SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, ACTION_LOG, baseOf, crumbsOf, parentOf, internalRoute, NO_ACCESS, OPERATOR_HOME, OPERATOR_INDEX, PROBLEM_REPORTS, PAGES, pathMatches, publicPage, resolve, routeOf, shellRole, browserRoute, hostRoute } from "./routes";
 
 describe("baseOf and routeOf", () => {
   it("serves the app under /aplikacija only (D-318)", () => {
@@ -271,6 +271,24 @@ describe("crumbsOf", () => {
     const courses = PAGES.find((p) => p.path === "/zadaci/kolegiji")!;
     expect(crumbsOf(home, "student")).toEqual([]);
     expect(crumbsOf(courses, "student")).toEqual([courses.label]);
+  });
+});
+
+describe("parentOf (VIZ-MOB-TRAKA-1)", () => {
+  it("gives the role's home no way back", () => {
+    expect(parentOf("/zadaci", "student")).toBeNull();
+    expect(parentOf("/nastavnik", "teacher")).toBeNull();
+  });
+  it("leads to the nearest page above the route, keeping its own segments", () => {
+    expect(parentOf("/zadaci/kolegiji", "student")?.path).toBe("/zadaci");
+    expect(parentOf("/rad/42/predaja/izjava", "student")?.path).toBe("/rad/42/predaja");
+    expect(parentOf("/zadatak/5/recenzija/primljene", "student")?.path).toBe("/zadatak/5/recenzija");
+  });
+  it("skips segments no page has and pages the role may not open, ending at the role's home", () => {
+    const up = parentOf("/nastavnik/kolegiji/7/studenti", "teacher")!;
+    expect(up.path.startsWith("/nastavnik")).toBe(true);
+    expect(up.page.roles.length === 0 || up.page.roles.includes("teacher")).toBe(true);
+    expect(parentOf("/upis/kolegij/9", "student")?.path).toBe(PAGES.some((p) => p.path === "/upis") ? "/upis" : "/zadaci");
   });
 });
 

@@ -37,6 +37,13 @@ export type SideShellProps = {
   tools?: ReactNode;
   /** The account place at the end of the foot: "Odjava" (and the profile link), as outlined buttons. */
   account?: ReactNode;
+  /**
+   * VIZ-MOB-TRAKA-1 (Figma 451:975): the page's name, shown at 640 px and below in place of the app's
+   * name, in one row of 56 px with the back link, the tools and "⋯" (the menu).
+   */
+  title?: string | null;
+  /** Where the back link of that row leads and its name ("Natrag: Moji kolegiji"); none on the role's home. */
+  back?: SideShellItem | null;
   /** The prototype's .main.narrow (640 px; 680 px for the teacher). */
   narrow?: boolean;
   /** The page brings its own `<main id="sadrzaj">` (the workspace). */
@@ -73,7 +80,7 @@ function flipTheme() {
  */
 export function SideShell({
   role = null, name, mark = "D", homeHref, homeLabel, sideLabel, navLabel, items, current, menuLabel, themeLabel,
-  context = null, links = [], help, tools, account, narrow = false, ownMain = false, navId = "bocna-navigacija", frame = "main", children,
+  context = null, links = [], help, tools, account, title = null, back = null, narrow = false, ownMain = false, navId = "bocna-navigacija", frame = "main", children,
 }: SideShellProps) {
   const [open, setOpen] = useState(false);
   const menu = useRef<HTMLButtonElement>(null);
@@ -105,11 +112,23 @@ export function SideShell({
 
   return (
     <div className={styles.shell} data-shell-role={role ?? undefined}>
-      <aside className={styles.side} data-open={open} aria-label={sideLabel} id={navId} onClick={closeOnLink}>
+      <aside className={styles.side} data-open={open} data-here={title ? "true" : undefined} aria-label={sideLabel} id={navId} onClick={closeOnLink}>
         <a className={styles.brand} href={homeHref} aria-label={homeLabel}>
           <span className={styles.mark} aria-hidden="true">{mark}</span>
           <span className={styles.word} aria-hidden="true">{name}</span>
         </a>
+        {title ? (
+          <div className={styles.here}>
+            {back ? (
+              <a className={styles.back} href={back.href} aria-label={back.label}>
+                <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" focusable="false">
+                  <path d="M12.5 4.5 7 10l5.5 5.5" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </a>
+            ) : null}
+            <span className={styles.title} aria-current="page">{title}</span>
+          </div>
+        ) : null}
         <button ref={menu} type="button" className={styles.menu} aria-expanded={open} aria-controls={navId}
           onClick={() => setOpen((was) => !was)}>
           {menuLabel}

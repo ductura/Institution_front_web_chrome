@@ -129,3 +129,32 @@ describe("SideShell (the prototypes' shell, VIZ-0)", () => {
     expect(Object.keys(uiMessagesEn.sideShell.home)).toEqual(Object.keys(uiMessagesHr.sideShell.home));
   });
 });
+
+describe("VIZ-MOB-TRAKA-1: the one row at 640 px and below (Figma 451:975)", () => {
+  it("names the page with aria-current and leads back to the parent by name", () => {
+    mount({ title: "Moji kolegiji", back: { href: "/zadaci", label: `${uiMessagesHr.sideShell.back}: Moji zadaci` } });
+    const side = host.querySelector("aside")!;
+    expect(side.dataset.here).toBe("true");
+    const title = side.querySelector('[aria-current="page"]:not(a)')!;
+    expect(title.textContent).toBe("Moji kolegiji");
+    const back = side.querySelector<HTMLAnchorElement>('a[aria-label="Natrag: Moji zadaci"]')!;
+    expect(back.getAttribute("href")).toBe("/zadaci");
+    expect(back.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+  });
+  it("keeps the menu's name Izbornik and shows no row without a title", () => {
+    const { side, menu } = mount();
+    expect(side.dataset.here).toBeUndefined();
+    expect(menu.textContent).toBe("Izbornik");
+    expect(side.querySelector("a[aria-label^='Natrag']")).toBeNull();
+  });
+  it("has no back link on the role's home", () => {
+    const { side } = mount({ title: "Moji zadaci", back: null });
+    expect(side.querySelector("a[aria-label^='Natrag']")).toBeNull();
+    expect(side.querySelector('[aria-current="page"]:not(a)')?.textContent).toBe("Moji zadaci");
+  });
+  it("passes axe with the row", async () => {
+    mount({ title: "Moji kolegiji", back: { href: "/zadaci", label: "Natrag: Moji zadaci" } });
+    const result = await axe.run(host, { rules: { region: { enabled: false } } });
+    expect(result.violations.map((v) => v.id)).toEqual([]);
+  });
+});

@@ -24,6 +24,7 @@ export const uiMessagesEn = {
   },
   sideShell: {
     menu: "Menu",
+    back: "Back",
     home: {
       student: "Ductura, student home",
       teacher: "Ductura, teacher home",
