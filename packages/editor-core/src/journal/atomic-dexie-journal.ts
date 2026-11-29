@@ -28,12 +28,12 @@
  * opened the database creates it on first use, even right after a logout.
  */
 import Dexie, { type DexieOptions, type Table } from "dexie";
-import { validateDocument, validateVersionedDocument, type CanonicalDocument, type DocumentTransaction, type VersionedDocument } from "../document/document";
-import { verifyDocumentSnapshot, verifyVersionedDocumentSnapshot } from "../document/document/snapshot";
+import { validateDocument, validateDocumentV4, validateVersionedDocument, type CanonicalDocument, type DocumentTransaction, type VersionedDocument } from "../document/document";
+import { verifyDocumentSnapshot, verifyDocumentSnapshotV4, verifyVersionedDocumentSnapshot } from "../document/document/snapshot";
 import { verifyCanonicalEvidencePayloadV2 } from "../document/forensics/evidence-chain-v2";
 import { isEvidenceProfileIdV2 } from "../document/forensics/evidence-segment-v2";
 import { commitRequestFromTransaction } from "../serverSync/contract";
-import { REVISION_ZERO_SHA256, REVISION_ZERO_V2_SHA256, REVISION_ZERO_V3_SHA256 } from "../document/document/revision-zero";
+import { REVISION_ZERO_SHA256, REVISION_ZERO_V2_SHA256, REVISION_ZERO_V3_SHA256, REVISION_ZERO_V4_SHA256 } from "../document/document/revision-zero";
 import { matchesWorkSchema, verifyWorkOpening, type VerifiedWorkOpening } from "../serverSync/work-opening";
 import { verifySlidesSnapshot } from "../slides/json";
 import { SLIDES_REVISION_ZERO_SHA256 } from "../slides/model";
@@ -263,6 +263,15 @@ function snapshotVerifierFor(work?: VerifiedWorkOpening) {
         : { ok: false as const };
     };
   }
+  // KR-V4-WEB: a v4 work's snapshots by the v4 reader alone; every other text work's reader refuses v4.
+  if (work?.schemaVersion === 4) {
+    return async (bytes: Uint8Array) => {
+      const checked = await verifyDocumentSnapshotV4(bytes);
+      return checked.ok
+        ? { ok: true as const, sha256: checked.sha256, document: checked.document as unknown as VersionedDocument }
+        : { ok: false as const };
+    };
+  }
   return work ? verifyVersionedDocumentSnapshot : verifyDocumentSnapshot;
 }
 
@@ -392,7 +401,9 @@ async function verifyOpening(documentId: string, opened: EvidenceOpening, work?:
 }
 
 /** The revision zero hash of each schema: the proof `verifyWorkOpening` accepted for `work`. */
-const REVISION_ZERO_OF = { 1: REVISION_ZERO_SHA256, 2: REVISION_ZERO_V2_SHA256, 3: REVISION_ZERO_V3_SHA256 } as const;
+const REVISION_ZERO_OF = {
+  1: REVISION_ZERO_SHA256, 2: REVISION_ZERO_V2_SHA256, 3: REVISION_ZERO_V3_SHA256, 4: REVISION_ZERO_V4_SHA256,
+} as const;
 
 /** The row `readVerifiedWork` verifies again: the answer `opening` checked under `work`. */
 function storedOpening(documentId: string, opening: VerifiedOpening, work: VerifiedWorkOpening, verifiedAt: string): StoredOpening {
@@ -434,7 +445,7 @@ function wellFormedOpening(documentId: string, row: StoredOpening | undefined): 
       ? row.schemaVersion === 1 && row.revisionZeroHash === SHEET_REVISION_ZERO_SHA256
       : slides
       ? row.schemaVersion === 1 && row.revisionZeroHash === SLIDES_REVISION_ZERO_SHA256
-      : (row.schemaVersion === 1 || row.schemaVersion === 2 || row.schemaVersion === 3) &&
+      : (row.schemaVersion === 1 || row.schemaVersion === 2 || row.schemaVersion === 3 || row.schemaVersion === 4) &&
         row.revisionZeroHash === REVISION_ZERO_OF[row.schemaVersion]);
 }
 
@@ -871,6 +882,9 @@ export class AtomicDexieJournal {
       ? ((v) => (v.ok ? { ok: true as const, doc: v.value } : { ok: false as const }))(validateSheetDocument(document)) as unknown as ReturnType<typeof validateDocument>
       : work?.documentKind === "slides"
       ? validateSlidesDocument(document) as unknown as ReturnType<typeof validateDocument>
+      // KR-V4-WEB: a v4 work takes only a v4 document; no other work takes one.
+      : work?.schemaVersion === 4
+      ? validateDocumentV4(document) as unknown as ReturnType<typeof validateDocument>
       : (work ? validateVersionedDocument : validateDocument)(document);
     if (!validDocumentId(documentId) || !canonicalUtc(savedAt) || !validSeq(expectedLocalSeq) ||
         !checked.ok || !["gap", "unsupported_step", "block_identity", "too_large"].includes(reason)) {

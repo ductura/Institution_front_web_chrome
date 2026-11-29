@@ -23,9 +23,18 @@ const stateAt = (kind: "paragraph" | "heading") => {
 it("requires both server confirmation for this work and the atom types", () => {
   const legacy = new Schema({ nodes: blocks });
   expect(supportsAcademicAtoms(legacy, 3)).toBe(false);
-  for (const version of [undefined, 1, 2, 4]) {
+  expect(supportsAcademicAtoms(legacy, 4)).toBe(false);
+  for (const version of [undefined, 1, 2, 5]) {
     expect(insertAcademicAtom(stateAt("paragraph"), version, "footnote", { text: "Izmišljena fusnota" })).toBeNull();
   }
+});
+
+it("KR-V4-WEB: a confirmed v4 work takes the same atoms as v3", () => {
+  expect(supportsAcademicAtoms(schema, 4)).toBe(true);
+  expect(insertAcademicAtom(stateAt("paragraph"), 4, "footnote", { text: "Izmišljena fusnota" })?.doc.nodeAt(3)?.toJSON()).toEqual({
+    type: "footnote", attrs: { text: "Izmišljena fusnota" },
+  });
+  expect(insertAcademicAtom(stateAt("heading"), 4, "footnote", { text: "Izmišljena fusnota" })).toBeNull();
 });
 
 it("inserts the contracted attributes in body text and protects headings", () => {

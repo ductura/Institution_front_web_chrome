@@ -131,7 +131,7 @@ export function createDocumentSaver(input: {
    * the page does only for a work the server confirmed as v3, and only with
    * an assignment; anything else is the v1 saver as before.
    */
-  schemaVersion?: 3;
+  schemaVersion?: 3 | 4;
 }): { saver: DocumentSaver; evidence: EvidenceSession | null } {
   const { journal, documentId, assignmentId, current } = input;
   if (!assignmentId) return { saver: new LocalDocumentSaver(journal, documentId), evidence: null };
@@ -139,7 +139,7 @@ export function createDocumentSaver(input: {
     journal, documentId, assignmentId, current,
     ...(input.fetchImpl ? { fetchImpl: input.fetchImpl } : {}),
     ...(input.source ? { source: input.source } : {}),
-    ...(input.schemaVersion === 3 ? { schemaVersion: 3 as const } : {}),
+    ...(input.schemaVersion === 3 || input.schemaVersion === 4 ? { schemaVersion: input.schemaVersion } : {}),
   }));
   return { saver: evidence, evidence };
 }

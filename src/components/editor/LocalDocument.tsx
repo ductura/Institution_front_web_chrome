@@ -44,7 +44,7 @@ import {
 } from "react";
 
 import type { WorkLanguage } from "@/domain/assignment/work-language";
-import { documentWordCount, type CanonicalDocument, type CanonicalDocumentV3 } from "@/domain/document";
+import { documentWordCount, documentWordCountV4, type CanonicalDocument, type CanonicalDocumentV3, type CanonicalDocumentV4 } from "@/domain/document";
 import {
   browserMarkStore, currentSession, endAfterLogout, hasEnded, SESSION_END_CHANNEL, type SessionMark,
 } from "@/client/session-marks";
@@ -54,10 +54,11 @@ import {
   countWords, NODE_ID_ATTRIBUTE, tiptapToCanonical, startFreshHistory, replaceWithStoredDocument,
   createEditorExtensions, ArrowCollapse, ChapterNumbers, StorableInput, storableDocument, SourceObserver,
   createEditorExtensionsV3, replaceWithStoredDocumentV3, sheetSchemaVersion, storableDocumentV3, tiptapToCanonicalV3,
+  createEditorExtensionsV4, replaceWithStoredDocumentV4, storableDocumentV4, tiptapToCanonicalV4,
   type SheetSchemaVersion,
 } from "@/editor";
 import { messagesHr as t } from "@/lib/i18n/messages.hr";
-import { createLivePublisher, livePublishAllowed, type LivePublisher } from "@/client/live-publisher";
+import { createLivePublisher, livePublishAllowed, type LiveDocument, type LivePublisher } from "@/client/live-publisher";
 import { followLogoutNatively, postLogout } from "@/client/logout-request";
 import { signInHref } from "@/client/api";
 import { createOriginSegmentsPort } from "@/client/origin-segments";
@@ -233,9 +234,15 @@ function sameIds(editor: Editor, doc: SheetDocument): boolean {
 /**
  * What the sheet holds as the document it proposes, or null when it cannot
  * be stored as shown (PIL-K-SPREMANJE-V3: a v3 sheet projects with the v3
- * interop; the v1 sheet exactly as before).
+ * interop; the v1 sheet exactly as before). KR-V4-WEB: a v4 sheet the same
+ * way with the v4 interop.
  */
 export function sheetCandidate(editor: Editor, sheet: SheetSchemaVersion): { doc: SheetDocument; words: number } | null {
+  if (sheet === 4) {
+    const candidate = tiptapToCanonicalV4(editor.getJSON());
+    if (!candidate.ok || !sameIds(editor, candidate.doc) || storableDocumentV4(candidate.doc) !== candidate.doc) return null;
+    return { doc: candidate.doc, words: documentWordCountV4(candidate.doc) };
+  }
   if (sheet === 3) {
     const candidate = tiptapToCanonicalV3(editor.getJSON());
     if (!candidate.ok || !sameIds(editor, candidate.doc) || storableDocumentV3(candidate.doc) !== candidate.doc) return null;
@@ -250,6 +257,10 @@ export function sheetCandidate(editor: Editor, sheet: SheetSchemaVersion): { doc
 
 /** Loads the stored document into the sheet; false when it is refused, never repaired. */
 export function loadStored(editor: Editor, doc: SheetDocument, sheet: SheetSchemaVersion): boolean {
+  if (sheet === 4) {
+    const v4 = doc as CanonicalDocumentV4;
+    return v4.schemaVersion === 4 && storableDocumentV4(v4) === v4 && replaceWithStoredDocumentV4(editor.view, v4).ok;
+  }
   if (sheet === 3) {
     const v3 = doc as CanonicalDocumentV3;
     return v3.schemaVersion === 3 && storableDocumentV3(v3) === v3 && replaceWithStoredDocumentV3(editor.view, v3).ok;
@@ -258,8 +269,18 @@ export function loadStored(editor: Editor, doc: SheetDocument, sheet: SheetSchem
   return storableDocument(v1) === v1 && replaceWithStoredDocument(editor.view, v1).ok;
 }
 
+/**
+ * KR-V4-WEB: the document the live view takes, or null. The teacher's live
+ * view reads v1 and v3 only, so a v4 work is not published live yet; its
+ * evidence and journal are not touched by this.
+ */
+function liveOf(doc: SheetDocument): LiveDocument | null {
+  return doc.schemaVersion === 4 ? null : doc;
+}
+
 function wordsOf(doc: SheetDocument, sheet: SheetSchemaVersion): number {
-  return sheet === 3 ? documentWordCount(doc) : countWords(doc as CanonicalDocument);
+  if (sheet === 4) return documentWordCountV4(doc as CanonicalDocumentV4);
+  return sheet === 3 ? documentWordCount(doc as CanonicalDocumentV3) : countWords(doc as CanonicalDocument);
 }
 
 /**
@@ -389,8 +410,9 @@ export function LocalDocumentProvider({
     setInvalid(false);
     setWords(candidate.words);
     void saver.propose(candidate.doc);
-    // The same candidate the journal takes, v1 or v3 (INT-26).
-    publisherRef.current?.offer(candidate.doc);
+    // The same candidate the journal takes, v1 or v3 (INT-26); a v4 one is not published live yet.
+    const live = liveOf(candidate.doc);
+    if (live) publisherRef.current?.offer(live);
   });
 
   const editor = useEditor({
@@ -401,7 +423,8 @@ export function LocalDocumentProvider({
     // CroatianQuotes: a typed straight quote becomes „ ” or ‚ ’ (WEB-1605).
     // DashEllipsis: " - " becomes " – " and "..." becomes "…" (ED-48).
     // PIL-K-SPREMANJE-V3: the v3 schema (footnote, cross reference) only for a confirmed v3 work.
-    extensions: [...(sheet === 3 ? createEditorExtensionsV3(t.editor.placeholder) : createEditorExtensions(t.editor.placeholder)), StorableInput, ArrowCollapse, ChapterNumbers, ChapterMove, SentenceMove, CroatianQuotes, DashEllipsis, observer.extension],
+    // KR-V4-WEB: the v4 schema only for a confirmed v4 work.
+    extensions: [...(sheet === 4 ? createEditorExtensionsV4(t.editor.placeholder) : sheet === 3 ? createEditorExtensionsV3(t.editor.placeholder) : createEditorExtensions(t.editor.placeholder)), StorableInput, ArrowCollapse, ChapterNumbers, ChapterMove, SentenceMove, CroatianQuotes, DashEllipsis, observer.extension],
     editable: false,
     immediatelyRender: false,
     injectCSS: false, // app/prosemirror.css (DAN-489)
@@ -556,7 +579,7 @@ export function LocalDocumentProvider({
       // Only the tab holding the lock opens the work (3d-2c2 §4, one writer).
       // No evidence request leaves a tab whose sign-in has ended (F-154).
       const { saver, evidence } = createDocumentSaver({
-        journal, documentId, assignmentId, current: () => !ended(), ...(sheet === 3 ? { schemaVersion: 3 as const } : {}),
+        journal, documentId, assignmentId, current: () => !ended(), ...(sheet === 3 || sheet === 4 ? { schemaVersion: sheet } : {}),
       });
       // The cleanup's flush may still emit after `setSnapshot(null)`; what the
       // old saver reports then must not come back as the next lock's notice.
@@ -652,7 +675,8 @@ export function LocalDocumentProvider({
           ? createLivePublisher({ documentId, current: () => !ended(), held: () => heldRef.current }) : null;
         publisherRef.current = publisher;
         const own = publisher;
-        if (own && result.document) own.offer(result.document);
+        const shown = result.document ? liveOf(result.document) : null;
+        if (own && shown) own.offer(shown);
         // The teacher view holds it from the start: what was offered waits.
         if (!heldRef.current) own?.start();
         locked = {
@@ -701,9 +725,9 @@ export function LocalDocumentProvider({
             await journal.discardAfterSubmission(documentId);
           },
         };
-        // A v3 work's journal is read under its verified opening, which only
+        // A v3 (or v4) work's journal is read under its verified opening, which only
         // the session holds (PIL-K-SPREMANJE-V3); the v1 read above is unchanged.
-        if (sheet === 3 && evidence) locked.held = () => withinHoldLimit<number | null>(() => evidence.heldRows(), null);
+        if ((sheet === 3 || sheet === 4) && evidence) locked.held = () => withinHoldLimit<number | null>(() => evidence.heldRows(), null);
         logoutRef.current = locked;
         await new Promise<void>((resolve) => {
           release = resolve;

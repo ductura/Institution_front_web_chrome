@@ -116,7 +116,7 @@ jobs:
       - name: "Stog gore (INT-01): baza, server, simulator"
         working-directory: Institution_server
         env:
-          DATABASE_URL: postgres://ductus:ductus-local-only@127.0.0.1:54329/ductus
+          DATABASE_URL: postgres://ductus:ductus-local-only@127.0.0.1:54329/ductura
         run: |
           docker compose up -d --build --wait postgres-main
           nohup node scripts/lokalno/lokalno.ts --izvor=http://localhost:8000 > "$RUNNER_TEMP/stog.log" 2>&1 &
@@ -191,7 +191,7 @@ jobs:
           ps -eo pid,ppid,args --forest | grep -E 'node|pnpm' | grep -v grep || true
       - name: Seed INT-04
         working-directory: Institution_server
-        run: docker compose exec -T postgres-main psql -U ductus -d ductus -v ON_ERROR_STOP=1 < ../Institution_front_web_chrome/e2e/sistem/seed-int04.sql
+        run: docker compose exec -T postgres-main psql -U ductus -d ductura -v ON_ERROR_STOP=1 < ../Institution_front_web_chrome/e2e/sistem/seed-int04.sql
       - name: pnpm test:sistem
         working-directory: Institution_front_web_chrome
         env:

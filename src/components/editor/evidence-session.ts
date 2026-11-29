@@ -25,7 +25,7 @@ import type { Node as PmNode } from "@tiptap/pm/model";
 import type { Transaction } from "@tiptap/pm/state";
 
 import type { OpenedWork, OpenOutcome } from "@/client/evidence-ingest";
-import { validateDocument, validateVersionedDocument, type CanonicalDocument, type CanonicalDocumentV3, type VersionedDocument } from "@/domain/document";
+import { validateDocument, validateDocumentV4, validateVersionedDocument, type CanonicalDocument, type CanonicalDocumentV3, type CanonicalDocumentV4, type VersionedDocument } from "@/domain/document";
 import type { AsyncEvidenceStepReplayerV2 } from "@/domain/forensics/evidence-replay-v2";
 import { replayEvidenceSegmentsV2 } from "@/domain/forensics/evidence-replay-v2";
 import { canonicalizeJcs, type JcsJsonValue } from "@/domain/forensics/jcs";
@@ -81,8 +81,9 @@ export type EvidenceSessionDeps = {
    * for a work the server confirmed as v3. Absent is the v1 session, whose
    * document, journal and evidence stay byte for byte as before. A v3 session
    * opens only once the server's answer is verified as this v3 work.
+   * KR-V4-WEB: 4 the same way, for a work the server confirmed as v4.
    */
-  schemaVersion?: 3;
+  schemaVersion?: 3 | 4;
   network: NetworkSignal;
   /**
    * Calls back when the commit route answers 409 `not_accepting`: a
@@ -146,7 +147,7 @@ export type EvidenceSnapshot = SaverSnapshot & {
 };
 
 /** What the sheet proposes: a v1 document, or a v3 one for a v3 session. */
-export type SheetDocument = CanonicalDocument | CanonicalDocumentV3;
+export type SheetDocument = CanonicalDocument | CanonicalDocumentV3 | CanonicalDocumentV4;
 
 type Candidate = { doc: SheetDocument; gen: number; marks: number };
 /** A revision the server confirmed with a verified receipt, and the document it holds (PM1-R01). */
@@ -255,16 +256,16 @@ export class EvidenceSession {
     let contents: Contents;
     let opened: OpenOutcome;
     try {
-      if (this.deps.schemaVersion === 3) {
-        // The journal holds a v3 work only under its verified opening, so the
+      if (this.deps.schemaVersion !== undefined) {
+        // The journal holds a v3 (or v4) work only under its verified opening, so the
         // answer comes first; without it nothing is read or written.
         opened = await this.openSafely();
         if (this.closed) return { kind: "unavailable" };
         // PIL-K-V3-BEZ-MREZE: the server's answer, when there is one, decides;
         // only no answer at all opens the work from its stored verified opening.
         this.verified = opened.status === "opened"
-          ? await verifiedV3(this.id, opened.work)
-          : opened.status === "unavailable" ? await this.storedV3() : null;
+          ? await verifiedAs(this.deps.schemaVersion, this.id, opened.work)
+          : opened.status === "unavailable" ? await this.storedAs(this.deps.schemaVersion) : null;
         if (this.closed) return { kind: "unavailable" };
         if (!this.verified) return this.haltLoad("unavailable");
         contents = await this.readJournal();
@@ -294,7 +295,7 @@ export class EvidenceSession {
     if (this.closed) return { kind: "unavailable" };
     const { meta, snapshot } = contents;
     if (!meta?.evidenceHead || !snapshot) return this.haltLoad("unavailable");
-    const document = this.verified ? validV3(snapshot.document) : validateDocument(snapshot.document);
+    const document = this.verified ? validAs(this.verified.schemaVersion, snapshot.document) : validateDocument(snapshot.document);
     if (!document.ok) return this.haltLoad("corrupt", { kind: "recovery", reason: "corrupt", document: null });
     const restored = restoreSyncState(contents as unknown as JournalContents);
     // The sequence the way out of a sticky state expects (`adoptServer`).
@@ -323,7 +324,7 @@ export class EvidenceSession {
       return { kind: "ready", document: document.doc };
     }
     if (this.work) this.runner = this.verified ? this.deps.createRunner(this.work, this.verified) : this.deps.createRunner(this.work);
-    this.recorder = this.verified ? new EvidenceRecorder(undefined, 3) : new EvidenceRecorder();
+    this.recorder = this.verified ? new EvidenceRecorder(undefined, this.verified.schemaVersion === 4 ? 4 : 3) : new EvidenceRecorder();
     this.sessionId = this.newId();
     this.unwatch = this.deps.watchSubmission?.(() => this.closeBySubmission()) ?? (() => {});
     this.unlisten = this.deps.network.onOnline(() => {
@@ -566,7 +567,7 @@ export class EvidenceSession {
     if (this.ended) return false;
     this.stopped = reason;
     const meta = this.verified
-      ? await this.deps.journal.saveUncovered(this.id, doc, reason, this.now().toISOString(), this.seq, this.verified)
+      ? await this.deps.journal.saveUncovered(this.id, doc as VersionedDocument, reason, this.now().toISOString(), this.seq, this.verified)
       : await this.deps.journal.saveUncovered(this.id, doc as CanonicalDocument, reason, this.now().toISOString(), this.seq);
     this.seq = meta.localSeq;
     this.stored = meta.state;
@@ -654,9 +655,9 @@ export class EvidenceSession {
       if (opened.status !== "opened" || this.closed) return;
       // PIL-K-V3-BEZ-MREZE: a v3 work opened from its stored opening is
       // verified again against the server's answer, which takes its place.
-      const fresh = this.deps.schemaVersion === 3 ? await verifiedV3(this.id, opened.work).catch(() => null) : null;
+      const fresh = this.deps.schemaVersion !== undefined ? await verifiedAs(this.deps.schemaVersion, this.id, opened.work).catch(() => null) : null;
       if (this.closed || this.work) return;
-      if (opened.work.documentId !== this.id || (this.deps.schemaVersion === 3 && !fresh)) {
+      if (opened.work.documentId !== this.id || (this.deps.schemaVersion !== undefined && !fresh)) {
         this.failure = "unavailable";
         this.halted = true;
         return;
@@ -687,11 +688,11 @@ export class EvidenceSession {
     }
   }
 
-  /** The stored verified opening of this v3 work (`readVerifiedWork`), or null; never a throw. */
-  private async storedV3(): Promise<VerifiedWorkOpening | null> {
+  /** The stored verified opening of this v3 (or v4) work (`readVerifiedWork`), or null; never a throw. */
+  private async storedAs(version: 3 | 4): Promise<VerifiedWorkOpening | null> {
     try {
       const stored = await this.deps.journal.readVerifiedWork?.(this.id);
-      return stored?.schemaVersion === 3 ? stored : null;
+      return stored?.schemaVersion === version ? stored : null;
     } catch {
       return null;
     }
@@ -708,7 +709,7 @@ export class EvidenceSession {
    * server's version and keeping the local text as a copy (3d-2b,
    * `adoptServerEvidence`). The server's version is asked for now: a v1
    * session hands it over as before, a v3 session only once it is verified
-   * again as this v3 work (`verifiedV3`), since the server's revision moved
+   * again as this v3 work (`verifiedAs`), since the server's revision moved
    * past the one verified at load. `confirmed` is the author's word.
    */
   async adoptServer(confirmed: boolean): Promise<AdoptResult> {
@@ -729,9 +730,9 @@ export class EvidenceSession {
       const opened = await this.openSafely();
       if (this.closed || opened.status !== "opened" || opened.work.documentId !== this.id) return result;
       let fresh: VerifiedWorkOpening | null = null;
-      if (this.deps.schemaVersion === 3) {
+      if (this.deps.schemaVersion !== undefined) {
         try {
-          fresh = await verifiedV3(this.id, opened.work);
+          fresh = await verifiedAs(this.deps.schemaVersion, this.id, opened.work);
         } catch {
           fresh = null;
         }
@@ -790,9 +791,9 @@ export class EvidenceSession {
     try {
       const opened = await this.openSafely();
       if (this.closed || opened.status !== "opened" || opened.work.documentId !== this.id) return null;
-      if (this.deps.schemaVersion === 3 && !(await verifiedV3(this.id, opened.work))) return null;
+      if (this.deps.schemaVersion !== undefined && !(await verifiedAs(this.deps.schemaVersion, this.id, opened.work))) return null;
       const parsed: unknown = JSON.parse(new TextDecoder().decode(opened.work.document));
-      const valid = this.deps.schemaVersion === 3 ? validV3(parsed) : validateDocument(parsed);
+      const valid = this.deps.schemaVersion !== undefined ? validAs(this.deps.schemaVersion, parsed) : validateDocument(parsed);
       return valid.ok ? valid.doc : null;
     } catch {
       return null;
@@ -806,7 +807,7 @@ export class EvidenceSession {
    */
   async salvage(): Promise<SalvageCopy<VersionedDocument>[] | null> {
     const { journal } = this.deps;
-    if (!journal.readSalvage || (this.deps.schemaVersion === 3 && !this.verified)) return null;
+    if (!journal.readSalvage || (this.deps.schemaVersion !== undefined && !this.verified)) return null;
     try {
       return this.verified ? await journal.readSalvage(this.id, this.verified) : await journal.readSalvage(this.id);
     } catch {
@@ -848,16 +849,23 @@ export class EvidenceSession {
  * PIL-K-SPREMANJE-V3: the open answer verified as a v3 work, or null. A
  * later revision needs the server's revision zero hash (work-opening.ts); an
  * answer for any other version is never taken into a v3 session.
+ * KR-V4-WEB: the same for a v4 session: only an answer the server confirmed
+ * as v4 (`openedWorkFrom`), verified with the v4 revision zero as its proof.
  */
-async function verifiedV3(documentId: string, work: OpenedWork): Promise<VerifiedWorkOpening | null> {
-  if (work.schemaVersion !== 3) return null;
+async function verifiedAs(version: 3 | 4, documentId: string, work: OpenedWork): Promise<VerifiedWorkOpening | null> {
+  if (work.schemaVersion !== version) return null;
   const proof = work.revisionZeroHash === undefined ? undefined : { documentId, sha256: work.revisionZeroHash };
   const verified = await verifyWorkOpening(documentId, work, proof);
-  return verified?.schemaVersion === 3 ? verified : null;
+  return verified?.schemaVersion === version ? verified : null;
 }
 
-/** A stored v3 snapshot, or the refusal `validateDocument` would give for any other. */
-function validV3(document: unknown): { ok: true; doc: CanonicalDocumentV3 } | { ok: false } {
+/** A stored snapshot of the session's version, or the refusal `validateDocument` would give for any other. */
+function validAs(version: 3 | 4 | 1 | 2, document: unknown): { ok: true; doc: CanonicalDocumentV3 | CanonicalDocumentV4 } | { ok: false } {
+  if (version === 4) {
+    const v4 = validateDocumentV4(document);
+    return v4.ok ? { ok: true, doc: v4.doc } : { ok: false };
+  }
+  if (version !== 3) return { ok: false };
   const valid = validateVersionedDocument(document);
   return valid.ok && valid.doc.schemaVersion === 3 ? { ok: true, doc: valid.doc } : { ok: false };
 }
