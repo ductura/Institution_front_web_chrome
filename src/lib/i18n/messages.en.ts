@@ -2862,6 +2862,7 @@ const en = {
       continuous: "The record has no breaks.",
       with_gaps: "The record has gaps. Gaps do not change the submission; the details are in the process summary.",
     },
+    code: "Confirmation code",
     fingerprint: "Fingerprint of the submitted text (SHA-256)",
     fingerprintNote: "The code confirms that the submitted text has not changed since the submission.",
     summary: "Process summary",

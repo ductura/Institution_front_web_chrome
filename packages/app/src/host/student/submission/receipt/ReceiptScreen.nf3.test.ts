@@ -146,12 +146,21 @@ describe("PR-11: SubmittedReceipt reads what the receipt stands for", () => {
     readSummary: async () => ({ kind: "unavailable" }),
     listNotes: async () => ({ ok: true, status: 200, body: { notes: [{ id: "n1", text: "Izmišljena napomena.", createdAt: "2026-11-04T10:00:00.000Z" }] } }),
     gate: async () => ({ kind: "confirmed", detail: "bound", confirmedAt: "2026-11-04T10:00:00.000000Z" }),
+    readCode: async () => ({ kind: "ok", code: "DK7M-4Q9P-X2HT-R8VN" }),
   });
   const lines = () => [...host!.querySelectorAll("#sb-given li")].map((li) => li.textContent);
 
   it("the version, the words of that version, the declaration and the notes", async () => {
     await render(createElement(SubmittedReceipt, { read: RECEIPT, retryHref: "/r", workHref: "/w", homeHref: "/", ports: ports(3), onSignIn: () => undefined }));
     expect(lines()).toEqual(["Verzija teksta: V3", "Riječi: 5", "Izjava: potvrđena 4. 11. 2026. u 11:00", "Napomene uz rad: 1"]);
+  });
+
+  it("S-08: the code the server issued is the first row; a failed read leaves no row", async () => {
+    await render(createElement(SubmittedReceipt, { read: RECEIPT, retryHref: "/r", workHref: "/w", homeHref: "/", ports: ports(3), onSignIn: () => undefined }));
+    expect(host!.textContent).toContain("Kod potvrde");
+    expect(host!.textContent).toContain("DK7M-4Q9P-X2HT-R8VN");
+    await render(createElement(SubmittedReceipt, { read: RECEIPT, retryHref: "/r", workHref: "/w", homeHref: "/", ports: { ...ports(3), readCode: async () => ({ kind: "unavailable" as const }) }, onSignIn: () => undefined }));
+    expect(host!.textContent).not.toContain("Kod potvrde");
   });
 
   it("the words of another revision are not counted as submitted", async () => {

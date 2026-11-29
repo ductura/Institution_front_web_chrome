@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { createApi } from "../../../../../../../src/client/api.ts";
+import { readStudentConfirmationCode, type ConfirmationCodeRead } from "../../../../../../../src/client/confirmation-code.ts";
 import { createEventDisputes } from "../../../../../../../src/client/event-disputes.ts";
 import { useOnline } from "../../../../../../../src/client/online-status.ts";
 import { fetchProcessSummary } from "../../../../../../../src/client/process-summary.ts";
@@ -27,6 +28,8 @@ export type SubmittedPorts = {
   readonly readSummary: typeof fetchProcessSummary;
   readonly listNotes: (assignmentId: string) => Promise<ClientAnswer>;
   readonly gate: GateRead;
+  /** S-08: the confirmation code of the signed receipt. */
+  readonly readCode: (assignmentId: string) => Promise<ConfirmationCodeRead>;
 };
 
 const SERVER: SubmittedPorts = {
@@ -34,6 +37,7 @@ const SERVER: SubmittedPorts = {
   readSummary: (documentId) => fetchProcessSummary(documentId),
   listNotes: (assignmentId) => createApi()("student.submission-notes.get", { params: { assignmentId }, query: undefined, body: undefined }) as Promise<ClientAnswer>,
   gate: serverGate,
+  readCode: (assignmentId) => readStudentConfirmationCode(createApi(), assignmentId),
 };
 
 const DISPUTES = createEventDisputes(createApi());
@@ -80,11 +84,19 @@ export default function SubmittedReceipt({ ports = SERVER, onSignIn, ...screen }
     return () => { live = false; };
   }, [assignmentId, ports]);
 
+  const [code, setCode] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    setCode(null);
+    void ports.readCode(assignmentId).then((read) => { if (live) setCode(read.kind === "ok" ? read.code : null); }, () => undefined);
+    return () => { live = false; };
+  }, [assignmentId, ports, attempt]);
+
   const given = givenLines({ revision, words: work.words, declaration: gate, notes });
   const summary = work.summary.kind === "signIn" ? { kind: "error" as const } : work.summary;
   const documentId = summary.kind === "ready" ? summary.documentId : null;
   return (
-    <ReceiptScreen {...screen} given={given} summary={<>
+    <ReceiptScreen {...screen} given={given} code={code} summary={<>
       {/* WEB-V14-SHEET-SUBMIT: the kind and counts of a spreadsheet work; nothing for any other kind. */}
       <SheetSummary assignmentId={assignmentId} revision={revision} onSignIn={() => signIn.current()} />
       <SummaryPanel summary={summary} notes={notes} submitted confirmed={opensSending(gate)} kind={screen.kind}

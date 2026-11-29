@@ -34,7 +34,7 @@ function utcRows(rows: readonly (readonly [string, string, string])[]): readonly
 }
 
 /** What step 5 shows for one read: the same words for each variant of the prototype. */
-export function receiptView(read: ReceiptRead): ReceiptView {
+export function receiptView(read: ReceiptRead, code: string | null = null): ReceiptView {
   if (read.kind === "loading") return { kind: "loading" };
   if (read.kind === "error") return { kind: "error" };
   if (read.kind === "none") return { kind: "none" };
@@ -54,6 +54,8 @@ export function receiptView(read: ReceiptRead): ReceiptView {
     title: (p.afterDeadline ? t.titleAfterDeadline : t.titleSubmitted).replace("{when}", when(p.requestedAt)),
     afterDeadline: p.afterDeadline, gaps: p.evidenceRecord === "with_gaps", fingerprint: p.artifactSha256,
     rows: [
+      // S-08: "Kod potvrde" first, only the server's own code; "čeka potpis" (K3) has none.
+      ...(code === null ? [] : [{ id: "code", label: t.code, value: code }]),
       { id: "requested", label: t.submittedAt, value: zoned(p.requestedAt) },
       { id: "due", label: t.dueAt, value: zoned(p.dueAt) },
       { id: "signed", label: t.signingStarted, value: zoned(p.signedAt) },
