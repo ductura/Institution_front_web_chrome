@@ -97,7 +97,16 @@ export type EvidenceCommitInput = {
   segment: Uint8Array;
   /** Exact JCS bytes of the document after the segment's last event. */
   document: Uint8Array;
+  /**
+   * KR-V4-RESOLUTION (F4-EDI-R05-SRV): only on the commit that keeps the text
+   * of this device over a conflict; `conflictBaseRevision` is the revision that
+   * text was written on, below `baseRevision`. A retry sends the same one.
+   */
+  resolution?: EvidenceCommitResolution;
 };
+
+/** A revision committed on purpose over a conflict: the local text kept over `conflictBaseRevision`. */
+export type EvidenceCommitResolution = { kind: "keep_local"; conflictBaseRevision: number };
 
 const SHA256_HEX = /^[0-9a-f]{64}$/;
 const BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
@@ -111,6 +120,13 @@ const OPENED: Schema | undefined = RESPONSES.get("evidence.open.post")?.["200"]?
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** The server's rule for a resolution (422 invalid otherwise): keep_local, over a revision below the base. */
+function isCommitResolution(value: unknown, baseRevision: number): value is EvidenceCommitResolution {
+  if (!isObject(value) || Object.keys(value).length !== 2 || value.kind !== "keep_local") return false;
+  const over = value.conflictBaseRevision;
+  return typeof over === "number" && Number.isSafeInteger(over) && over >= 0 && over < baseRevision;
+}
 
 const isCount = (value: unknown): value is number =>
   typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
@@ -218,6 +234,7 @@ async function send(
       ? await api(id, { params: undefined, query: undefined, body: body as { assignmentId: string } })
       : await api(id, {
         params: undefined, query: undefined,
+        // KR-V4-RESOLUTION: the package's type has no `resolution`; createApi sends it by the extract (AHEAD_OF_PACKAGE).
         body: body as { documentId: string; clientTransactionId: string; baseRevision: number; segments: string[]; document: string },
       });
     if (!result.ok && result.status === 0) return result.code === "client_rejected" ? "not_sent" : { http: 0, body: undefined };
@@ -406,12 +423,15 @@ export async function commitEvidence(
   if (exceedsEvidenceSegmentLimit(input.segment.byteLength) || input.document.byteLength > MAX_DOCUMENT_SNAPSHOT_BYTES) {
     return { status: "too_large" };
   }
+  const { resolution } = input;
+  if (resolution !== undefined && !isCommitResolution(resolution, input.baseRevision)) return { status: "invalid" };
   const payload = {
     documentId: input.documentId,
     clientTransactionId: input.clientTransactionId,
     baseRevision: input.baseRevision,
     segments: [encodeBase64(input.segment)],
     document: encodeBase64(input.document),
+    ...(resolution === undefined ? {} : { resolution: { kind: resolution.kind, conflictBaseRevision: resolution.conflictBaseRevision } }),
   };
   const release = await enterProtocol(protocol);
   let sentUnder = protocol.version;

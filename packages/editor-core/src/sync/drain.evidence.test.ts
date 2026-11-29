@@ -55,6 +55,11 @@ describe("F-8 3d-2a: planDrain over evidence segments", () => {
     expect(planDrain(rows, LOCAL)).toEqual({ send: rows[1], supersededUpTo: null });
   });
 
+  it("sends a row that keeps a conflict over a revision below its base (KR-V4-RESOLUTION)", () => {
+    const rows = [segment(1, { resolution: { kind: "keep_local", conflictBaseRevision: 2 } }), segment(2)];
+    expect(planDrain(rows, LOCAL)).toEqual({ send: rows[0], supersededUpTo: null });
+  });
+
   it("replays the held row, never the next one", () => {
     const rows = [segment(1), segment(2), segment(3)];
     expect(planDrain(rows, LOCAL, awaitingReceiptFor(rows[0]!))).toEqual({ send: rows[0], supersededUpTo: null });
@@ -77,6 +82,11 @@ describe("F-8 3d-2a: planDrain over evidence segments", () => {
     ["no document bytes", { document: new Uint8Array() }],
     ["a malformed hash", { segmentHash: "Z".repeat(64) }],
     ["a falling sequence", { sequenceFrom: 2, sequenceTo: 1 }],
+    // KR-V4-RESOLUTION: the server refuses (422) a resolution that is not keep_local below the base.
+    ["a resolution at the base", { resolution: { kind: "keep_local", conflictBaseRevision: 4 } }],
+    ["a resolution below zero", { resolution: { kind: "keep_local", conflictBaseRevision: -1 } }],
+    ["a resolution of another kind", { resolution: { kind: "keep_server", conflictBaseRevision: 0 } as never }],
+    ["a resolution with an extra field", { resolution: { kind: "keep_local", conflictBaseRevision: 0, device: "x" } as never }],
   ])("a damaged oldest row (%s) sends nothing; a damaged later row lets only the rows before it go", (_name, damage) => {
     expect(planDrain([segment(1, damage), segment(2)], LOCAL)).toEqual({ send: null, supersededUpTo: null });
     const rows = [segment(1), segment(2, damage), segment(3)];

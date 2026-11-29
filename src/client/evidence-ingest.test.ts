@@ -137,6 +137,39 @@ describe("F-8 3c: the commit envelope", () => {
     expect(calls).toEqual([]);
   });
 
+  it("sends the resolution of a kept conflict as a closed field, and keeps a malformed one on the device (KR-V4-RESOLUTION)", async () => {
+    const resolution = { kind: "keep_local", conflictBaseRevision: 2 } as const;
+    const { calls, fetchImpl } = scripted(committed("committed", BASE.revision, trusted.sign({})));
+    await commitEvidence({ ...INPUT, baseRevision: 5, resolution }, fetchImpl);
+    const body = JSON.parse(calls[0]!.init.body as string);
+    expect(Object.keys(body).sort()).toEqual(["baseRevision", "clientTransactionId", "document", "documentId", "resolution", "segments"]);
+    expect(body.resolution).toEqual({ kind: "keep_local", conflictBaseRevision: 2 });
+
+    const none = scripted();
+    const bad: unknown[] = [
+      { kind: "keep_local", conflictBaseRevision: 5 },
+      { kind: "keep_local", conflictBaseRevision: -1 },
+      { kind: "keep_local", conflictBaseRevision: 1.5 },
+      { kind: "keep_server", conflictBaseRevision: 0 },
+      { kind: "keep_local", conflictBaseRevision: 0, device: "x" },
+      { kind: "keep_local" },
+    ];
+    for (const value of bad) {
+      const input = { ...INPUT, baseRevision: 5, resolution: value } as Parameters<typeof commitEvidence>[0];
+      expect(await commitEvidence(input, none.fetchImpl)).toEqual({ status: "invalid" });
+    }
+    expect(none.calls).toEqual([]);
+  });
+
+  it("a refusal before the body sends the same resolution once more, never a second one (SRV txid_reused)", async () => {
+    const resolution = { kind: "keep_local", conflictBaseRevision: 0 } as const;
+    const { calls, fetchImpl } = scripted(json(426, { status: "upgrade_required" }), committed("committed", BASE.revision, trusted.sign({})));
+    await commitEvidence({ ...INPUT, baseRevision: 1, resolution }, fetchImpl);
+    expect(calls).toHaveLength(2);
+    expect(calls[1]!.init.body).toBe(calls[0]!.init.body);
+    expect(JSON.parse(calls[1]!.init.body as string).resolution).toEqual(resolution);
+  });
+
   it("round-trips bytes of every value through base64 and refuses a second spelling", () => {
     const bytes = Uint8Array.from({ length: 256 }, (_, i) => i);
     expect(decodeBase64(encodeBase64(bytes))).toEqual(bytes);

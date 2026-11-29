@@ -303,6 +303,77 @@ describe("PIL-K-V3-OPORAVAK: a v3 work leaves CONFLICT as a v1 work does", () =>
   });
 });
 
+describe("KR-V4-RESOLUTION: keeping the local text sends its resolution (F4-EDI-R05-SRV)", () => {
+  /** Loads `session` on a headless v1 sheet that records as LocalDocument does. */
+  async function sheet(session: EvidenceSession) {
+    const result = await session.load();
+    if (result.kind !== "ready") throw new Error(`load: ${result.kind}`);
+    const editor = new Editor({ element: null, extensions: createEditorExtensions(), content: canonicalToTiptap(result.document as CanonicalDocument) });
+    editor.view.updateState(editor.state.reconfigure({ plugins: editor.extensionManager.plugins }));
+    editors.push(editor);
+    let at = Date.parse(NOW);
+    editor.on("transaction", ({ transaction, appendedTransactions }) => {
+      session.record([transaction, ...appendedTransactions], undefined, (at += 100));
+    });
+    const save = async () => {
+      const candidate = sheetCandidate(editor, 1);
+      if (!candidate) throw new Error("the sheet cannot be stored");
+      session.edit();
+      await session.propose(candidate.doc);
+      await session.settled();
+    };
+    return { editor, save };
+  }
+
+  it("names the revision the kept text began from; the next segment carries it once, the one after none", async () => {
+    const { journal, local, serverWork } = await inConflict(1);
+    const { session } = sessionFor(journal, 1, [opened(serverWork)]);
+    expect((await session.load()).kind).toBe("recovery");
+    // The local text began from revision 0; the server's version is at 2.
+    expect(await session.adoptServer(true)).toMatchObject({ kind: "adopted", keptOver: 0 });
+
+    const next = sessionFor(journal, 1, [opened(serverWork)]).session;
+    const { editor, save } = await sheet(next);
+    expect(next.keepLocal(0, () => applyKeptDocument(editor, local, 1))).toBe(true);
+    await save();
+    editor.view.dispatch(editor.state.tr.insertText(" i nastavak"));
+    await save();
+    const { pending } = await journal.readEvidence(DOC);
+    expect(pending).toHaveLength(2);
+    expect(pending[0]!.tx).toMatchObject({ baseRevision: 2, resolution: { kind: "keep_local", conflictBaseRevision: 0 } });
+    expect(documentText(sheetCandidate(editor, 1)!.doc)).toContain("Moj izmišljeni uvod");
+    expect(pending[1]!.tx).not.toHaveProperty("resolution");
+  });
+
+  it("arms nothing without a recorded change, without a revision, or over a revision not below the loaded one", async () => {
+    const { journal, local, serverWork } = await inConflict(1);
+    const { session } = sessionFor(journal, 1, [opened(serverWork)]);
+    await session.load();
+    await session.adoptServer(true);
+    const next = sessionFor(journal, 1, [opened(serverWork)]).session;
+    const { editor, save } = await sheet(next);
+    expect(next.keepLocal(0, () => true)).toBe(true); // nothing recorded
+    expect(next.keepLocal(0, () => false)).toBe(false); // not applied
+    expect(next.keepLocal(2, () => applyKeptDocument(editor, local, 1))).toBe(true); // 2 is the loaded revision
+    await save();
+    editor.view.dispatch(editor.state.tr.insertText(" i nastavak"));
+    expect(next.keepLocal(undefined, () => true)).toBe(true);
+    await save();
+    const { pending } = await journal.readEvidence(DOC);
+    expect(pending.length).toBeGreaterThan(0);
+    for (const row of pending) expect(row.tx).not.toHaveProperty("resolution");
+  });
+
+  it("a take of the server's version outside CONFLICT names no revision", async () => {
+    const { journal, serverWork } = await inConflict(1, () => json(409, { status: "txid_reused" }), "RECOVERY_REQUIRED");
+    const { session } = sessionFor(journal, 1, [opened(serverWork)]);
+    await session.load();
+    const result = await session.adoptServer(false);
+    expect(result).toMatchObject({ kind: "adopted" });
+    expect(result).not.toHaveProperty("keptOver");
+  });
+});
+
 describe("PIL-K-V3-OPORAVAK: RECOVERY_REQUIRED and the author's word", () => {
   it("a v3 work leaves RECOVERY_REQUIRED; only the diverged row owed needs no confirmation", async () => {
     const { journal, local, serverWork, otherDocument } = await inConflict(3, () => json(409, { status: "txid_reused" }), "RECOVERY_REQUIRED");

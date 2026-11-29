@@ -357,7 +357,8 @@ export function LocalDocumentProvider({
   const [stickyLoad, setStickyLoad] = useState(false);
   // F4-EDI-R05: bumped after a decision, so the lock run reads the journal again; the kept text waits in the ref.
   const [reloadKey, setReloadKey] = useState(0);
-  const keepRef = useRef<SheetDocument | null>(null);
+  // KR-V4-RESOLUTION: `over` is the revision the kept text was written on (`AdoptResult.keptOver`).
+  const keepRef = useRef<{ doc: SheetDocument; over: number | undefined } | null>(null);
   // Set while this tab holds the lock with an editable document.
   const logoutRef = useRef<LockedLogout | null>(null);
   const channelRef = useRef<BroadcastChannel | null>(null);
@@ -650,7 +651,11 @@ export function LocalDocumentProvider({
         setPhase("ready");
         // F4-EDI-R05: the text of this device goes in as one change on the server's version, so the
         // saver journals it, the recorder records it and the drain sends it as a new commit.
-        if (keep && readyRef.current && applyKeptDocument(editor, keep, sheet)) {
+        // KR-V4-RESOLUTION: the segment of that change is committed with a keep_local resolution over `keep.over`.
+        const kept = keep && readyRef.current && (evidence
+          ? evidence.keepLocal(keep.over, () => applyKeptDocument(editor, keep.doc, sheet))
+          : applyKeptDocument(editor, keep.doc, sheet));
+        if (kept) {
           // The replacement raises no update itself: the change goes on as the author's own would.
           editsRef.current += 1;
           saver.edit();
@@ -864,7 +869,7 @@ export function LocalDocumentProvider({
       if (choice === "mine" && !local) return "unavailable";
       const result = await evidence.adoptServer(true);
       if (result.kind !== "adopted") return result.kind === "refused" ? "refused" : "unavailable";
-      keepRef.current = local;
+      keepRef.current = local ? { doc: local, over: result.keptOver } : null;
       setReloadKey((key) => key + 1);
       return "done";
     },
