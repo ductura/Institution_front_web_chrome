@@ -11,6 +11,8 @@
 /* The sheets set no --chrome of their own; there the header row sits on their --well. */
 :global(.sheet) .table thead th { background: var(--well); }
 .table tbody th { font-weight: 600; }
+/* VIZ-POLIR-3: a date and time in a cell stays on one line (dnevnik radnji); a wide table scrolls. */
+.table time { white-space: nowrap; }
 .table [data-numeric] { text-align: end; font-variant-numeric: tabular-nums; }
 .sort {
   display: inline-flex; align-items: center; gap: 6px; min-height: 32px; margin: -4px -6px; padding: 0 6px;
