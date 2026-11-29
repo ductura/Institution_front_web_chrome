@@ -10,7 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { Button, Card } from "@ductura/ui";
 
 import { browserTransport } from "../../../../../../src/client/api.ts";
-import { createCommitProtocol, openWork, type OpenedWork } from "../../../../../../src/client/evidence-ingest.ts";
+import { openWork, type OpenedWork } from "../../../../../../src/client/evidence-ingest.ts";
 import { guardedFetch, watchClosedBySubmission } from "../../../../../../src/client/evidence-session-deps.ts";
 import { readOnline } from "../../../../../../src/client/online-status.ts";
 import { browserMarkStore, hasEnded, SESSION_END_CHANNEL, type SessionMark } from "../../../../../../src/client/session-marks.ts";
@@ -29,6 +29,7 @@ import { createDrainRunner, type DrainJournal, type DrainRunner } from "../../..
 import { createEvidenceTransport, evidenceVerifierFor } from "../../../../../editor-core/src/sync/runner/evidence-transport.ts";
 import type { SyncState } from "../../../../../editor-core/src/sync/states.ts";
 import { LoadAlert } from "../../states/States";
+import { tabCommitProtocol } from "../evidence-protocol";
 import SheetExport from "../sheet-export/SheetExport";
 import { SheetGrid } from "./SheetGrid";
 import { sheetPageHr as t } from "./messages.hr";
@@ -155,7 +156,6 @@ export async function stepsBetween(before: SheetDocument, after: SheetDocument):
 
 // ---------------------------------------------------------------- session
 
-const tabCommitProtocol = createCommitProtocol();
 const STICKY: ReadonlySet<SyncState> = new Set(["CONFLICT", "RECOVERY_REQUIRED"]);
 const SAVE_DEBOUNCE_MS = 800;
 

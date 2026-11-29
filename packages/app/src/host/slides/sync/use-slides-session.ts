@@ -10,7 +10,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { browserTransport } from "../../../../../../src/client/api.ts";
-import { createCommitProtocol, openWork, type FetchLike, type OpenedWork } from "../../../../../../src/client/evidence-ingest.ts";
+import { openWork, type FetchLike, type OpenedWork } from "../../../../../../src/client/evidence-ingest.ts";
 import { guardedFetch, watchClosedBySubmission } from "../../../../../../src/client/evidence-session-deps.ts";
 import { readOnline } from "../../../../../../src/client/online-status.ts";
 import { browserMarkStore, hasEnded, SESSION_END_CHANNEL, type SessionMark } from "../../../../../../src/client/session-marks.ts";
@@ -22,11 +22,10 @@ import type { SlideStep } from "../../../../../editor-core/src/slides/steps.ts";
 import type { QueuedTransaction } from "../../../../../editor-core/src/sync/journal-types.ts";
 import { createDrainRunner, type DrainJournal } from "../../../../../editor-core/src/sync/runner/drain-runner.ts";
 import { createEvidenceTransport, evidenceVerifierFor } from "../../../../../editor-core/src/sync/runner/evidence-transport.ts";
+import { tabCommitProtocol } from "../../editor/evidence-protocol.ts";
 import type { AdoptResult, SlidesSaverDeps, SlidesSnapshot } from "./slides-saver.ts";
 import { SlidesSaver } from "./slides-saver.ts";
 
-/** One `Ductus-Protocol` state for the life of the tab, as the text editor keeps it. */
-const tabCommitProtocol = createCommitProtocol();
 
 /** The drain's journal for a slides work: its rows are read under the verified opening. */
 function drainJournalFor(journal: AtomicDexieJournal, verified: VerifiedWorkOpening): DrainJournal {

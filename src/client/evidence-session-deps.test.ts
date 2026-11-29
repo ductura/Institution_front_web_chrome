@@ -9,6 +9,13 @@ import {
   browserEvidenceSessionDeps, guardedFetch, SignedOutError, watchClosedBySubmission, type BrowserEvidenceInput,
 } from "./evidence-session-deps";
 
+
+// SKP-8: the tab now starts on protocol "1" unless the client is built with
+// NEXT_PUBLIC_DUCTUS_ASYNC_COMMIT_PROTOCOL=1 (host/editor/evidence-protocol.ts).
+// The tests of this file are the protocol "2" path (probe, 426, 202), so they
+// run with that flag on, set before any module reads it. Flag off:
+// evidence-session-deps.opening.integration.test.ts.
+vi.hoisted(() => { process.env.NEXT_PUBLIC_DUCTUS_ASYNC_COMMIT_PROTOCOL = "1"; });
 vi.mock("../../packages/editor-core/src/sync/runner/evidence-transport", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../packages/editor-core/src/sync/runner/evidence-transport")>();
   return { ...actual, createEvidenceTransport: vi.fn(actual.createEvidenceTransport) };
