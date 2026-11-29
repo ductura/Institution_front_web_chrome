@@ -12,11 +12,16 @@
 
 import {
   normalizeDocument,
+  normalizeDocumentV4,
   type CanonicalDocument,
   type CanonicalDocumentV3,
+  type CanonicalDocumentV4,
   type DocumentNode,
   type DocumentNodeV3,
+  type DocumentNodeV4,
   type InlineNodeV3,
+  type InlineNodeV4,
+  type ParagraphNodeV4,
 } from "../document/document";
 
 // With the `u` flag a valid pair is one code point outside this range, so the
@@ -70,4 +75,41 @@ export function storableDocumentV3(doc: CanonicalDocumentV3): CanonicalDocumentV
     return { ...node, children } as DocumentNodeV3;
   });
   return changed ? normalizeDocument({ ...doc, nodes }) : doc;
+}
+
+/**
+ * `storableDocumentV3` for a v4 document (KR-V4-WEB): text runs and the text
+ * of a footnote are made storable in every text block, the paragraphs of a
+ * box and a code block included. The other text of v4 (a formula, a code
+ * caption, a table cell, a figure title or source, the cover) and the
+ * attributes of a mark are refused by `validateDocumentV4` when they hold a
+ * lone surrogate or U+0000, so they are left as they are. Returns `doc`
+ * itself when nothing changed; otherwise a `normalizeDocumentV4` copy (a run
+ * that held only NUL is dropped). Node ids, the sources and the cover are kept.
+ */
+export function storableDocumentV4(doc: CanonicalDocumentV4): CanonicalDocumentV4 {
+  let changed = false;
+  const children = (inline: readonly InlineNodeV4[]): InlineNodeV4[] =>
+    inline.map((child): InlineNodeV4 => {
+      if (child.type !== "text" && child.type !== "footnote") return child;
+      const text = storableText(child.text);
+      if (text === child.text) return child;
+      changed = true;
+      return { ...child, text };
+    });
+  const block = (node: DocumentNodeV4): DocumentNodeV4 => {
+    switch (node.type) {
+      case "table":
+      case "image":
+      case "formula":
+      case "pageBreak":
+        return node;
+      case "box":
+        return { ...node, children: node.children.map((child) => block(child) as ParagraphNodeV4) };
+      default:
+        return { ...node, children: children(node.children as readonly InlineNodeV4[]) } as DocumentNodeV4;
+    }
+  };
+  const nodes = doc.nodes.map(block);
+  return changed ? normalizeDocumentV4({ ...doc, nodes }) : doc;
 }

@@ -1,7 +1,8 @@
 import { canonicalizeJcs } from "../forensics/jcs";
 
-import type { CanonicalDocument, VersionedDocument } from "./schema";
+import type { CanonicalDocument, CanonicalDocumentV4, VersionedDocument } from "./schema";
 import { validateDocument, validateVersionedDocument } from "./validate";
+import { validateDocumentV4 } from "./validate-v4";
 
 /**
  * The cap of one document snapshot in UTF-8 bytes: 2 MiB, the same as the
@@ -47,12 +48,31 @@ export async function verifyVersionedDocumentSnapshot(
   return verify(bytes, validateVersionedDocument);
 }
 
-async function verify(
+export type DocumentSnapshotV4Verification =
+  | { ok: true; document: CanonicalDocumentV4; text: string; sha256: string }
+  | { ok: false; reason: "too_large" | "invalid" };
+
+/**
+ * The same check for a v4 document (KR-V4-WEB), by `validateDocumentV4`
+ * alone: the same cap, JCS form and hash. A separate entry because
+ * `verifyVersionedDocumentSnapshot` still refuses `schemaVersion: 4` and the
+ * client confirms no work as v4 yet; this one accepts nothing else.
+ */
+export async function verifyDocumentSnapshotV4(
+  bytes: Uint8Array,
+): Promise<DocumentSnapshotV4Verification> {
+  return verify(bytes, validateDocumentV4);
+}
+
+async function verify<TDocument = VersionedDocument>(
   bytes: Uint8Array,
   validate: (
     doc: unknown,
-  ) => { ok: true; doc: VersionedDocument } | { ok: false; errors: readonly unknown[] },
-): Promise<VersionedDocumentSnapshotVerification> {
+  ) => { ok: true; doc: TDocument } | { ok: false; errors: readonly unknown[] },
+): Promise<
+  | { ok: true; document: TDocument; text: string; sha256: string }
+  | { ok: false; reason: "too_large" | "invalid" }
+> {
   if (!(bytes instanceof Uint8Array)) return { ok: false, reason: "invalid" };
   if (bytes.byteLength > MAX_DOCUMENT_SNAPSHOT_BYTES) return { ok: false, reason: "too_large" };
   // Copied once, so the bytes that are checked are the bytes that are hashed.
