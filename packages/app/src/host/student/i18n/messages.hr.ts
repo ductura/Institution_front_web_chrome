@@ -13,6 +13,8 @@ export const studentHostHr = {
     signedOut: "Prijavite se da vidite zadatak.",
     notFound: "Ovaj zadatak nije dostupan ovom računu. Upišite kolegij kodom koji Vam daje nastavnik.",
     unavailable: "Zadatak trenutačno nije moguće učitati. Pokušajte ponovno.",
+    /** P-D1: the one sentence under the "Probni" mark in the editor's header. */
+    practiceNote: "Vježba: rad se ne ocjenjuje i ne izvozi u ISVU ni Merlin.",
     home: {
       courses: "Moji kolegiji",
       coursesLede: "Kolegiji na koje ste upisani i njihovi zadaci.",

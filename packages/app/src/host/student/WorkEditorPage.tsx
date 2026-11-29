@@ -25,7 +25,9 @@ import { browserTransport, createApi, goToSignIn } from "../../../../../src/clie
 import { withMentoredAssignments } from "../../../../../src/components/student/mentored-assignments.ts";
 import { messagesHr as t } from "../../../../../src/lib/i18n/messages.hr.ts";
 
-import { SaveState } from "@ductura/ui";
+import { PracticeBadge, SaveState } from "@ductura/ui";
+import { studentHostHr } from "./i18n/messages.hr";
+import { practiceOf } from "./courses/model";
 import { nextPath } from "../../bases";
 import { useHost } from "../context";
 import { useLocale } from "../../i18n";
@@ -114,6 +116,27 @@ function sheetBody(variant: WorkspaceVariant, assignmentId: string, title: strin
   );
 }
 
+type Rows = { readonly courses?: readonly { readonly assignments?: readonly unknown[] }[] };
+
+/** P-D1: whether the server marked this assignment as practice; a failed read, a missing row or field is not practice. */
+export function isPracticeAssignment(assignments: { readonly ok?: boolean; readonly body?: unknown }, assignmentId: string): boolean {
+  if (assignments.ok !== true) return false;
+  for (const course of (assignments.body as Rows | null | undefined)?.courses ?? []) {
+    for (const row of course.assignments ?? []) {
+      if (typeof row !== "object" || row === null) continue;
+      const id = (row as { id?: unknown }).id;
+      if (typeof id === "string" && id.toLowerCase() === assignmentId.toLowerCase()) return practiceOf(row);
+    }
+  }
+  return false;
+}
+
+/** The "Probni" mark and its sentence, under the top bar; nothing for a regular assignment. */
+function PracticeNote({ practice }: { practice: boolean }) {
+  if (!practice) return null;
+  return <div data-practice-note=""><PracticeBadge practice /> <span>{studentHostHr.student.practiceNote}</span></div>;
+}
+
 type Shown = { kind: "loading" } | { kind: "notFound" } | { kind: "page"; node: ReactNode };
 
 export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
@@ -155,7 +178,10 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
         useBeforeCount={frame.variant === "puno" ? beforeSubmissionFor(assignmentId) : undefined} />;
       // F4-EDI-R14: "Kako vidi nastavnik" leads to the student's own read-only view (no teacher data).
       // WEB-2136: view mode, "samo naslovi" and panel widths, only where the panels are (the full editor).
-      const topBar = frame.variant === "puno" ? <ShellView teacherHref={appHref(base, `/rad/${assignmentId}/nastavnik`)}>{bar}</ShellView> : bar;
+      const shellBar = frame.variant === "puno" ? <ShellView teacherHref={appHref(base, `/rad/${assignmentId}/nastavnik`)}>{bar}</ShellView> : bar;
+      // P-D1: a practice assignment says so in the header of the editor (the submission flow is not touched).
+      const practice = read.kind === "ready" && isPracticeAssignment(assignments, assignmentId);
+      const topBar = practice ? <>{shellBar}<PracticeNote practice /></> : shellBar;
       const length = { words: null, range: frame.range };
       // WEB-V13-UREDNIK: a slides work in progress opens the slides editor, anything else the text editor below.
       // Its top bar is the plain one: the shell view switches and the history buttons only work on the text editor.
