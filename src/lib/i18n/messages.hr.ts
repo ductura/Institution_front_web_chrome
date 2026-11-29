@@ -3000,6 +3000,7 @@ export const hr = {
       continuous: "Zapis je bez prekida.",
       with_gaps: "Zapis ima praznine. Praznine ne mijenjaju predaju; pojedinosti su u sažetku procesa.",
     },
+    code: "Kod potvrde", // nacrt (S-08, Ductus#2059)
     fingerprint: "Otisak predanog teksta (SHA-256)",
     fingerprintNote: "Kod potvrđuje da se predani tekst nije mijenjao od predaje.",
     summary: "Sažetak procesa",

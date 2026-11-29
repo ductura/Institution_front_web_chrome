@@ -28,7 +28,7 @@ export async function readTeacherWorkAccess(options?: ApiOptions): Promise<Acces
 }
 
 type TeacherReceiptRead =
-  | { kind: "ready"; state: WorkState; studentName: string | null; submission: SubmissionState }
+  | { kind: "ready"; state: WorkState; studentName: string | null; submission: SubmissionState; assignmentId: string; studentId: string }
   | { kind: "signedOut" | "notFound" | "unavailable" };
 
 export async function readTeacherWorkReceipt(
@@ -57,7 +57,7 @@ export async function readTeacherWorkReceipt(
     if (submission.kind !== "none" && submission.kind !== "ceka" && submission.kind !== "potvrdeno") {
       return { kind: "unavailable" };
     }
-    return { kind: "ready", studentName, state, submission };
+    return { kind: "ready", studentName, state, submission, assignmentId, studentId };
   } catch {
     return { kind: "unavailable" };
   }
