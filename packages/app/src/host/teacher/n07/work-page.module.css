@@ -32,7 +32,7 @@
 .state h3 { margin: 0; font: 600 13.5px / 1.4 var(--ff-ui); letter-spacing: 0; }
 .places { margin: 0; padding-left: 18px; }
 .kv { display: flex; justify-content: space-between; gap: 12px; }
-.kv b { font: 500 13.5px / 1.4 var(--ff-mono); text-align: right; }
+.kv b { font: 500 13.5px / 1.4 var(--ff-ui); font-variant-numeric: tabular-nums; text-align: right; }
 .ev { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; }
 .mono { font: 12.5px / 1.5 var(--ff-mono); overflow-wrap: anywhere; }
 .quote { margin: 0; padding-left: 10px; border-left: 2px solid var(--rule); color: var(--ink-2); font-family: var(--ff-display); }
