@@ -21,6 +21,13 @@ export type PostAttachment = (upload: { bytes: Uint8Array; type: string; sha256:
 export type Uploaded = { attachmentId: string; attachmentSha256: string };
 export type UploadFailure = "type" | "empty" | "size" | "send";
 
+/** A refusal the server named (too big, wrong type); a `post` throws it so the student reads the cause, not just "send". */
+export class AttachmentRefused extends Error {
+  constructor(readonly reason: "size" | "type") {
+    super(`attachment_${reason}`);
+  }
+}
+
 
 export function checkFile(file: { type: string; size: number }): UploadFailure | null {
   if (!(ACCEPTED_TYPES as readonly string[]).includes(file.type)) return "type";
@@ -46,7 +53,8 @@ export async function uploadImage(file: Blob, post: PostAttachment): Promise<Upl
     const answer = await post({ bytes, type: file.type, sha256 });
     if (!isSourceId(answer.attachmentId) || (answer.attachmentSha256 !== undefined && answer.attachmentSha256 !== sha256)) return { ok: false, reason: "send" };
     return { ok: true, value: { attachmentId: answer.attachmentId, attachmentSha256: sha256 } };
-  } catch {
+  } catch (error) {
+    if (error instanceof AttachmentRefused) return { ok: false, reason: error.reason };
     return { ok: false, reason: "send" };
   }
 }
