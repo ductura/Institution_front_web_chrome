@@ -1,6 +1,6 @@
 export const bankPageMessages = {
   title: "Banka komentara",
-  lead: "Vaši spremljeni komentari za pregled radova. Vidite ih samo vi.",
+  lead: "Vaši komentari za pregled radova, spremni za ponovnu uporabu. Vidite ih samo vi.",
   loading: "Učitavanje banke komentara…",
   unavailable: "Banka komentara trenutačno nije dostupna.",
   retry: "Pokušaj ponovno",
