@@ -3,7 +3,6 @@
 .seg :is(button, a) {
   min-height: 34px; padding: 0 16px; border: 0; border-radius: 999px; background: transparent;
   color: var(--ink-3); font: 500 13.5px / 1.2 var(--ff-ui); white-space: nowrap; cursor: pointer; display: inline-flex; align-items: center; text-decoration: none; box-sizing: border-box;
-  transition: color .2s, background .2s;
 }
 .seg :is(button, a):hover:not(:disabled, [aria-pressed="true"]) { color: var(--ink); }
 .seg :is(button, a)[aria-pressed="true"] { background: color-mix(in srgb, var(--ink) 8%, transparent); color: var(--ink); }

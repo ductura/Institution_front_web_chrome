@@ -89,6 +89,15 @@ describe("every choice of a few is the glass switch (VIZ-STAKLO 5/5)", () => {
     }
   });
 
+  it("changes colour at once, with no transition (a theme switch must not leave the old ink mid-fade: axe light, WEB#1195)", () => {
+    for (const block of [
+      decls(SEG, ".seg :is(button, a)"),
+      decls(LAYER, ".segmented > button:not([data-tone])"),
+      decls(LAYER, ".modes__item,\n.sheet-theme__option,\n.panel-tabs__tab"),
+      decls(BUTTON, '.button[data-tone="segment"]'),
+    ]) expect(block).not.toMatch(/transition/);
+  });
+
   it("keeps the switch readable on dark glass-card over the ground (Dizajner: 5.13 and 6.73)", () => {
     const root = decls(GLOBALS, ":root");
     const layer = decls(LAYER, ":root");

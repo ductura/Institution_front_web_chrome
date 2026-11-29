@@ -837,7 +837,6 @@ textarea.input {
   color: var(--ink-3);
   font: 500 13.5px / 1.2 var(--ff-ui);
   cursor: pointer;
-  transition: color .2s, background .2s;
 }
 
 .segmented > button:not([data-tone]):hover {
@@ -865,7 +864,6 @@ textarea.input {
   border-radius: 999px;
   color: var(--ink-3);
   font-weight: 500;
-  transition: color .2s, background .2s;
 }
 
 .modes__item,
