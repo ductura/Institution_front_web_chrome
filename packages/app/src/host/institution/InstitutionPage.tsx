@@ -1,14 +1,16 @@
 "use client";
 
+import { appHref } from "@/components/index";
+
 import { useHost } from "../context";
 import ConfigPage from "../admin/institution-config/ConfigPage";
 import RulesPage from "../admin/institution-config/RulesPage";
 import { CoursesPanel, OverviewPanel, UsersPanel } from "./InstitutionPanels";
 import type { messagesHr as t } from "./messages.hr";
 
-/** The host owns the session and role check. The three screens read the contract through ./reads (LOK-WEB-8); */
+/** The host owns the session and role check. The three screens read the contract through ./reads (LOK-WEB-8). */
 export default function InstitutionPage({ view }: { view: keyof typeof t }) {
-  const { page, role } = useHost();
+  const { base, page, role } = useHost();
 
   return (
     <section className="page" data-role={role ?? undefined}>
@@ -17,7 +19,7 @@ export default function InstitutionPage({ view }: { view: keyof typeof t }) {
       {view === "users" && <UsersPanel />}
       {view === "rules" && <RulesPage />}
       {view === "rules" && <ConfigPage />}
-      {view === "courses" && <CoursesPanel />}
+      {view === "courses" && <CoursesPanel here={appHref(base, page.path)} />}
     </section>
   );
 }

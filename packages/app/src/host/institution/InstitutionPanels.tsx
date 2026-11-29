@@ -3,6 +3,7 @@
 import { Button, Card, Dialog, KeyValueList, Notice, Select, Tag, TextField } from "@ductura/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { goToSignIn } from "@/client/api";
 import { zagrebParts } from "@/components/summary/zagreb-time";
 import { pluralHr } from "@/lib/i18n/hr";
 import { messagesHr } from "@/lib/i18n/messages.hr";
@@ -293,7 +294,7 @@ function GroupTools({ course, teachers, unnamed, report }: GroupToolsProps) {
 const count = (n: number, forms: { one: string; few: string; many: string }) => `${n} ${pluralHr(n, forms.one, forms.few, forms.many)}`;
 
 /** The courses of one academic year with their holder, team and groups, read only. Students are counted, never named. */
-export function CoursesPanel() {
+export function CoursesPanel({ here }: { here?: string } = {}) {
   const t = messagesHr.institutionCourses;
   const unnamed = messagesHr.teacherRoles.unnamed;
   const [asked, setAsked] = useState<string | null>(null);
@@ -325,7 +326,11 @@ export function CoursesPanel() {
     if (outcome.academicYear === shownYear.current) retryRef.current();
     else setAsked(outcome.academicYear);
   }, []);
-  const ended = useCallback(() => setChange({ ok: false, text: h.signedOut }), []);
+  // An ended sign-in goes to the sign-in and back to this page; without a page to return to it only says so.
+  const ended = useCallback(() => {
+    if (here !== undefined) goToSignIn(here);
+    setChange({ ok: false, text: h.signedOut });
+  }, [here]);
   // A year picked in the list asks again for its own courses.
   const first = useRef(true);
   useEffect(() => {
