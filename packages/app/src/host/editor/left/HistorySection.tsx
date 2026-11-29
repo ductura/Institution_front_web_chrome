@@ -11,18 +11,23 @@ import { Button } from "@ductura/ui";
 import { requestWorkHistory } from "../../../../../../src/components/editor/commands/work-history-event.ts";
 import { clientTimeMachinePort } from "../../student/time-machine/client-port";
 import RestoreHost from "../../student/document-history/restore/RestoreHost";
+import DocumentHistory from "../../shared/document-history/DocumentHistory";
+import type { DocumentHistoryPort } from "../../shared/document-history/model";
+import { clientDocumentHistoryPort } from "../../shared/document-history/client-port";
 import VersionHistory from "../../student/time-machine/VersionHistory";
 import type { TimeMachinePort } from "../../student/time-machine/model";
 import { workHistoryHr } from "../work-history/messages.hr";
 import styles from "./Left.module.css";
 
-export function HistorySection({ documentId, port }: { documentId: string; port?: TimeMachinePort }) {
+export function HistorySection({ documentId, port, importsPort: given }: { documentId: string; port?: TimeMachinePort; importsPort?: DocumentHistoryPort }) {
   const real = useMemo(() => port ?? clientTimeMachinePort(), [port]);
+  const importsPort = useMemo(() => given ?? clientDocumentHistoryPort(), [given]);
   const [round, setRound] = useState(0);
   return (
     <div className={styles.stack}>
       <VersionHistory key={round} documentId={documentId} port={real} />
       <RestoreHost key={documentId} documentId={documentId} history={real} onRestored={() => setRound((n) => n + 1)} />
+      <DocumentHistory key={`imports-${documentId}`} workId={documentId} port={importsPort} />
       <div><Button tone="secondary" aria-haspopup="dialog" onClick={() => requestWorkHistory()}>{workHistoryHr.title}</Button></div>
     </div>
   );
