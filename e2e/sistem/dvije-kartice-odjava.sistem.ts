@@ -18,6 +18,8 @@ import { describePageOnFailure, dismissGuide, journalHolds, openDemoWork, signIn
 describePageOnFailure();
 
 const COMMIT = `${webOrigin}/api/v1/evidence/commit`;
+/** How long a work may take to open, as in WEB-14 (editor-val1.sistem.ts) and VS-1. */
+const OPEN_MS = 30_000;
 
 /** "Odjava" from the student's home page; the work's own sheet has no account place. */
 async function signOut(page: Page) {
@@ -42,9 +44,13 @@ test('INT-20: odjava u kartici A, kartica B ne vidi lokalni dnevnik ni opseg kar
     const workPath = await test.step('A: prijava, otvaranje rada i rečenica u lokalnom dnevniku', async () => {
       await signInDemoStudent(tabA);
       const path = await openDemoWork(tabA);
-      await dismissGuide(tabA);
       const editor = editorOf(tabA);
-      await expect(editor).toBeEditable();
+      // The first open of the run reads the scope, opens the work, then takes the lock and
+      // opens the journal and the evidence session (EditorPageWork, LocalDocument); none of it
+      // waits for a commit. On a slow machine that takes longer than the default 5 s, so the
+      // budget is WEB-14's (editor-val1 openWork); the guide is closed once the sheet is writable.
+      await expect(editor).toBeEditable({ timeout: OPEN_MS });
+      await dismissGuide(tabA);
       await editor.click();
       await tabA.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowDown' : 'Control+End');
       await tabA.keyboard.press('Enter');
@@ -56,7 +62,7 @@ test('INT-20: odjava u kartici A, kartica B ne vidi lokalni dnevnik ni opseg kar
     await test.step('B: ista sesija prije odjave vidi isti rad', async () => {
       await tabB.goto(workPath);
       await expect(tabB).toHaveURL(`${webOrigin}${workPath}`);
-      await expect(editorOf(tabB)).toBeVisible();
+      await expect(editorOf(tabB)).toBeVisible({ timeout: OPEN_MS });
       const me = await tabB.request.get('/api/v1/me');
       await expect(me).toBeOK();
     });
