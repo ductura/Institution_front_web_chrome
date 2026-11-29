@@ -16,6 +16,8 @@ import type { MatchCall } from "../../provenance/contract";
 import ProvenanceMap from "../../provenance/ProvenanceMap";
 import type { ProvenanceCall } from "../../provenance/read";
 import { isSubmitted } from "../../n06/model";
+import type { RhythmCall } from "../../review/rhythm/read";
+import RhythmSection from "../../review/rhythm/RhythmSection";
 import ProcessOverview from "./ProcessOverview";
 import { realExtras, type ReviewExtras } from "./extras";
 import ExportPanel, { type ExportDeps } from "./ExportPanel";
@@ -48,9 +50,9 @@ const NOW = (): Date => new Date();
  * it the views of the work are tabs. The open tab is kept in the address, so "Prethodni/Sljedeći rad" open the
  * other work on the same tab. Read only: nothing here writes, and no mark goes into a grade (the grade is in Merlin and Studomat).
  */
-export default function ReviewPage({ documentId, current = ALWAYS, reads: given, matchCall, provenanceCall, declarationPort, extras = realExtras, exportDeps }: {
+export default function ReviewPage({ documentId, current = ALWAYS, reads: given, matchCall, provenanceCall, rhythmCall, declarationPort, extras = realExtras, exportDeps }: {
   documentId: string; current?: () => boolean; reads?: ReviewReads; matchCall?: MatchCall;
-  provenanceCall?: ProvenanceCall; declarationPort?: DeclarationPort; extras?: ReviewExtras; exportDeps?: ExportDeps;
+  provenanceCall?: ProvenanceCall; rhythmCall?: RhythmCall; declarationPort?: DeclarationPort; extras?: ReviewExtras; exportDeps?: ExportDeps;
 }) {
   const { base } = useHost();
   const reads = useMemo(() => given ?? reviewReads(current), [given, current]);
@@ -108,6 +110,8 @@ export default function ReviewPage({ documentId, current = ALWAYS, reads: given,
     { id: "podrijetlo", label: t.tabOrigin, content: <>
       <ProvenanceMap documentId={documentId} call={provenanceCall} matchCall={matchCall} />
       <Composition documentId={documentId} extras={extras} />
+      {/* NF5-Q4-RITAM-PREGLED (C13): the raw rhythm of typing, next to the origin it is read with. */}
+      <RhythmSection documentId={documentId} call={rhythmCall} />
       <Notes documentId={documentId} extras={extras} />
     </> },
     { id: "reprodukcija", label: t.tabReplay, content: view(t.tabReplay, <>
