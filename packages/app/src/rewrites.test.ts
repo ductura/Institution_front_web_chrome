@@ -69,6 +69,14 @@ describe("institutionRedirects (F4-STU-R01)", () => {
   it("sends the root /prijava of the server's failed sign-in to the app's own /prijava, not permanently", () => {
     expect(institutionRedirects()).toEqual([
       { source: "/prijava", destination: "/aplikacija/prijava", basePath: false, permanent: false },
+      { source: "/", destination: "/aplikacija", basePath: false, permanent: false },
     ]);
+  });
+
+  it("sends only the exact root to the app, so no other path of the origin is touched (WEB-KORIJEN-PREUSMJERI)", () => {
+    const sources = institutionRedirects().map((r) => r.source);
+    expect(sources).toContain("/");
+    expect(sources.some((s) => s.includes(":") || s.includes("*") || s.includes("("))).toBe(false);
+    expect(institutionRedirects().every((r) => r.permanent === false && r.basePath === false)).toBe(true);
   });
 });

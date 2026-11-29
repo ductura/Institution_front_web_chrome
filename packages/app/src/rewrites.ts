@@ -39,8 +39,8 @@ export interface Redirect {
  * Old callers of /api/auth/* (login, callback, logout, logout-all) are sent on to the
  * server's /api/v1/auth/*. A temporary redirect (307) keeps the method, so an old logout
  * form still posts. Only these paths: "/" and the rest of the origin are never touched, the
- * front lives under its basePath only (D-318, KA-07-WEB), and after sign-out the server
- * leads the person back to "/".
+ * front lives under its basePath only (D-318, KA-07-WEB). After sign-out the server leads
+ * the person back to "/", which institutionRedirects sends on to the app.
  */
 export function legacyAuthRedirects(): Redirect[] {
   return [{ source: "/api/auth/:path+", destination: "/api/v1/auth/:path+", basePath: false, permanent: false }];
@@ -51,7 +51,15 @@ export function legacyAuthRedirects(): Redirect[] {
  * (login_refused, login_failed, provider_unavailable), but the app has only /aplikacija/prijava.
  * This sends the root path there, and Next carries the whole query (greska, returnTo) over. Not
  * permanent: the answer depends on the code and must not be cached by the browser.
+ *
+ * WEB-KORIJEN-PREUSMJERI: where this app answers the bare origin itself (Vercel, next start),
+ * "/" had no page (404), yet sign-out ends there (OIDC_POST_LOGOUT_REDIRECT_URI = APP_ORIGIN
+ * + "/"). Only the exact root goes to "/aplikacija"; behind the edge "/" never reaches this app.
+ * Not permanent, so a later root page is not shadowed by a cached redirect.
  */
 export function institutionRedirects(): Redirect[] {
-  return [{ source: "/prijava", destination: "/aplikacija/prijava", basePath: false, permanent: false }];
+  return [
+    { source: "/prijava", destination: "/aplikacija/prijava", basePath: false, permanent: false },
+    { source: "/", destination: "/aplikacija", basePath: false, permanent: false },
+  ];
 }

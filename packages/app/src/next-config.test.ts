@@ -22,6 +22,10 @@ describe("next.config (LOK-WEB-6)", () => {
     );
   });
 
+  it("redirects the bare root to the app, where sign-out ends (WEB-KORIJEN-PREUSMJERI)", async () => {
+    expect(await nextConfig.redirects?.()).toContainEqual({ source: "/", destination: "/aplikacija", basePath: false, permanent: false });
+  });
+
   it("sends the frame's CSP on every code-run page and on nothing else (PL-CSP-OKVIR)", async () => {
     const rules = await nextConfig.headers!();
     expect(rules).toEqual([{ source: "/code-run/:path*", headers: [{ key: "Content-Security-Policy", value: CODE_RUN_FRAME_CSP }] }]);
