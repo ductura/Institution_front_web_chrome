@@ -7,7 +7,10 @@
  *   local text stays on the device as a copy, never sent.
  * - "mine": the same take, then the local text is typed into the sheet in one
  *   replacement, so it goes out as a NEW commit on the server's version through
- *   the existing evidence route. Nothing here sends a request.
+ *   the existing evidence route. KR-V4-RESOLUTION (F4-EDI-R05-SRV): that commit
+ *   carries `resolution: keep_local` over the revision the local text was
+ *   written on (`AdoptResult.keptOver`, `EvidenceSession.keepLocal`), so the
+ *   replay shows the replacement as a kept conflict. Nothing here sends a request.
  */
 import type { Editor } from "@tiptap/core";
 

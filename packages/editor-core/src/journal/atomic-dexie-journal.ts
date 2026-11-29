@@ -46,7 +46,7 @@ import type {
   StoredWorkOpening,
 } from "../sync/journal-types";
 import {
-  ackedRevision, adoptDiscardsNewerRows, awaitingReceiptFor, isDiverged, nextAwaitingReceipt,
+  ackedRevision, adoptDiscardsNewerRows, awaitingReceiptFor, isDiverged, isEvidenceResolution, nextAwaitingReceipt,
   type AwaitingReceipt, type DrainOutcome, type QueuedRow,
 } from "../sync/drain";
 import { SYNC_STATES, syncReducer, type SyncState } from "../sync/states";
@@ -835,6 +835,9 @@ export class AtomicDexieJournal {
     if (!validDocumentId(documentId) || !canonicalUtc(savedAt) || !validSeq(expectedLocalSeq)) {
       throw new JournalError("invalid_input");
     }
+    // KR-V4-RESOLUTION: copied before any await, so what is checked is what is stored and sent.
+    const claimed: unknown = input?.resolution;
+    const resolution = claimed === undefined ? undefined : { ...(claimed as object) };
     const verified = await verifySegment(documentId, input, savedAt, work);
     return this.whileUsable(() => this.db.transaction(
       "rw", [this.db.snapshots, this.db.pending, this.db.meta, this.db.control, this.db.timings],
@@ -850,7 +853,12 @@ export class AtomicDexieJournal {
         if (verified.tx.sequenceFrom !== head.lastSequenceTo + 1 || verified.predecessor !== head.segmentHash) {
           throw new JournalError("chain_broken");
         }
-        const tx: EvidenceSegmentTransaction = { ...verified.tx, baseRevision: snapshotBefore!.revision };
+        const baseRevision = snapshotBefore!.revision;
+        // A resolution keeps the local text over a revision below this row's base, or the row is not queued.
+        if (resolution !== undefined && !isEvidenceResolution(resolution, baseRevision)) throw new JournalError("invalid_input");
+        const tx: EvidenceSegmentTransaction = {
+          ...verified.tx, baseRevision, ...(resolution === undefined ? {} : { resolution }),
+        };
         const snapshot: JournalSnapshot<VersionedDocument> = {
           documentId, revision: snapshotBefore!.revision, document: verified.document, savedAt,
         };

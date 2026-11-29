@@ -117,6 +117,28 @@ describe("F-8 3d-2a: journal v3", () => {
     await refuses(journal, "logout_in_progress", () => journal.saveSegment(DOC, SEG[1]!, UTC, 1));
   });
 
+  it("6: saveSegment keeps the resolution of a kept conflict on its row, and refuses one the server would refuse (KR-V4-RESOLUTION)", async () => {
+    const journal = await started();
+    for (const resolution of [
+      { kind: "keep_local", conflictBaseRevision: R0 },
+      { kind: "keep_local", conflictBaseRevision: -1 },
+      { kind: "keep_local", conflictBaseRevision: 0.5 },
+      { kind: "keep_server", conflictBaseRevision: 0 },
+      { kind: "keep_local", conflictBaseRevision: 0, device: "x" },
+    ]) {
+      await refuses(journal, "invalid_input", () => journal.saveSegment(DOC, { ...SEG[0]!, resolution } as never, UTC, 0));
+    }
+    const input = { ...SEG[0]!, resolution: { kind: "keep_local" as const, conflictBaseRevision: R0 - 1 } };
+    await journal.saveSegment(DOC, input, UTC, 0);
+    // A later change to the caller's object is not the stored row.
+    (input.resolution as { conflictBaseRevision: number }).conflictBaseRevision = 0;
+    const [row] = (await journal.readEvidence(DOC)).pending;
+    expect(row!.tx).toMatchObject({ kind: "EVIDENCE_SEGMENT", resolution: { kind: "keep_local", conflictBaseRevision: R0 - 1 } });
+    // A segment with no resolution stores none.
+    await save(journal, SEG[1]!);
+    expect("resolution" in (await journal.readEvidence(DOC)).pending[1]!.tx).toBe(false);
+  });
+
   it("6: a document of replacements takes no segment, a CONFLICT none either", async () => {
     const plain = open();
     await plain.saveLocal(DOC, {

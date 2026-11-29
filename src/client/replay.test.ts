@@ -205,6 +205,71 @@ describe("fetchReplayRecord (DAN-537)", () => {
   });
 });
 
+describe("resolutions of the replay pages (KR-V4-RESOLUTION, F4-EDI-R05-SRV)", () => {
+  const keep = (conflictBaseRevision: number) => ({ kind: "keep_local", conflictBaseRevision });
+  const marked = (from: number, size: number, resolutions: unknown) => ({ ...pageOf(one, from, size), resolutions });
+  const pin = one.head as EvidenceChainHeadV2;
+
+  it("takes a page with marks for its own segments, and one with none (API 1.193.0)", () => {
+    expect(parseReplayPage(marked(0, 2, {}), 0, null)).toMatchObject({ resolutions: {} });
+    expect(parseReplayPage(marked(0, 2, { [one.hashes[1]]: keep(0) }), 0, null)).toMatchObject({
+      resolutions: { [one.hashes[1]]: { kind: "keep_local", conflictBaseRevision: 0 } },
+    });
+    expect(parseReplayPage({ ...EMPTY, resolutions: {} }, 0, null)).toMatchObject({ segmentCount: 0, resolutions: {} });
+    // An older server sends no field: the page has no marks.
+    expect(parseReplayPage(pageOf(one, 0, 2), 0, null)).toMatchObject({ resolutions: {} });
+  });
+
+  const rejected: [string, unknown][] = [
+    ["resolutions that are not an object", marked(0, 2, [keep(0)])],
+    ["a mark under a key that is no hash", marked(0, 2, { abc: keep(0) })],
+    ["a mark under an upper-case hash", marked(0, 2, { [one.hashes[0].toUpperCase()]: keep(0) })],
+    ["a mark of another kind", marked(0, 2, { [one.hashes[0]]: { kind: "keep_server", conflictBaseRevision: 0 } })],
+    ["a mark with an extra field", marked(0, 2, { [one.hashes[0]]: { ...keep(0), device: "x" } })],
+    ["a mark with no revision", marked(0, 2, { [one.hashes[0]]: { kind: "keep_local" } })],
+    ["a mark with a negative revision", marked(0, 2, { [one.hashes[0]]: keep(-1) })],
+    ["a mark with a revision that is no whole number", marked(0, 2, { [one.hashes[0]]: keep(1.5) })],
+    ["a mark on the empty record", { ...EMPTY, resolutions: { [one.hashes[0]]: keep(0) } }],
+    ["more marks than segments", marked(0, 1, { [one.hashes[0]]: keep(0), [one.hashes[1]]: keep(0) })],
+  ];
+  it.each(rejected)("rejects %s", (_name, value) => {
+    expect(parseReplayPage(value, 0, null)).toBeNull();
+  });
+
+  it("joins the marks of the pages into the record", async () => {
+    const { fetcher } = scripted([ok(marked(0, 2, { [one.hashes[1]]: keep(0) })), ok({ ...marked(2, 1, { [one.hashes[2]]: keep(1) }) })]);
+    const read = await fetchReplayRecord(DOC, () => true, fetcher);
+    expect(read).toStrictEqual({ kind: "ok", record: {
+      startDocument: jcsOf(start), segments: one.segments, head: pin, resumeDocuments: {},
+      resolutions: { [one.hashes[1]]: { kind: "keep_local", conflictBaseRevision: 0 }, [one.hashes[2]]: { kind: "keep_local", conflictBaseRevision: 1 } },
+    } });
+    // Pages with no marks give the record of before, with no field.
+    const none = await fetchReplayRecord(DOC, () => true, scripted([ok(marked(0, 3, {}))]).fetcher);
+    expect(none).toStrictEqual({ kind: "ok", record: { startDocument: jcsOf(start), segments: one.segments, head: pin, resumeDocuments: {} } });
+  });
+
+  it("is unavailable for a mark of a segment that is not on its page, or a mark sent twice", async () => {
+    // The hash of segment 3 on the page of segments 1 and 2.
+    const elsewhere = scripted([ok(marked(0, 2, { [one.hashes[2]]: keep(0) }))]);
+    expect(await fetchReplayRecord(DOC, () => true, elsewhere.fetcher)).toStrictEqual({ kind: "unavailable" });
+    // A hash of no segment of the record.
+    const unknown = scripted([ok(marked(0, 3, { [sha("drugi segment")]: keep(0) }))]);
+    expect(await fetchReplayRecord(DOC, () => true, unknown.fetcher)).toStrictEqual({ kind: "unavailable" });
+    // A later page repeating a mark of an earlier one names a segment not on it.
+    const repeated = scripted([ok(marked(0, 2, { [one.hashes[1]]: keep(0) })), ok(marked(2, 1, { [one.hashes[1]]: keep(0) }))]);
+    expect(await fetchReplayRecord(DOC, () => true, repeated.fetcher)).toStrictEqual({ kind: "unavailable" });
+  });
+
+  it("replays a record with a mark and shows it on the first change of its segment, for every viewer alike", async () => {
+    const { fetcher } = scripted([ok(marked(0, 3, { [one.hashes[1]]: keep(0) }))]);
+    const loaded = await loadReplay(DOC, () => true, fetcher);
+    if (loaded.kind !== "ok") throw new Error(loaded.kind);
+    const changes = loaded.player.entries.flatMap((e) => (e.entry === "change" ? [e.change] : []));
+    expect(changes.map((c) => c.resolution ?? null)).toStrictEqual([null, { conflictBaseRevision: 0 }, null]);
+    expect(loaded.player.documentAt(3)).toStrictEqual(one.ends[2].toJSON());
+  });
+});
+
 describe("loadReplay (DAN-537)", () => {
   it("replays a record read over pages, with no input about who looks", async () => {
     const { fetcher } = scripted([ok(pageOf(one, 0, 2)), ok(pageOf(one, 2, 2))]);

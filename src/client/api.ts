@@ -61,7 +61,7 @@ export const RESPONSES: ReadonlyMap<string, Readonly<Record<string, ResponseSpec
 
 /**
  * Operations the server's extract is ahead of the published package on, where the package refuses an input the server
- * takes (a general comment, anchor null; access-log and login with no query; the assignment's `documentKind`, WEB-V13). Their refused inputs go by the extract's route; remove with the package bump.
+ * takes (a general comment, anchor null; access-log and login with no query; the assignment's `documentKind`, WEB-V13; the commit's `resolution`, KR-V4-RESOLUTION). Their refused inputs go by the extract's route; remove with the package bump.
  */
 /** True when the extract's route for the operation takes this input (the package may refuse it). */
 export function acceptedByExtract(id: string, input: { readonly params?: unknown; readonly query?: unknown; readonly body?: unknown }): boolean {
@@ -73,6 +73,9 @@ export const AHEAD_OF_PACKAGE: ReadonlySet<string> = new Set([
   "collaboration.comments.post", "student.access-log.get", "auth.login.get",
   // WEB-V13-VRSTA-ZADATKA: the package's body names no `documentKind`; the extract's route takes it (SRV-V13-UGOVOR-VRSTA, WEB#828).
   "institution.course-assignments.post", "institution.assignment-versions.post",
+  // KR-V4-RESOLUTION: the package's commit body names no `resolution` (a revision committed over a conflict,
+  // F4-EDI-R05-SRV); the extract's route takes it. A commit without one still goes by the package.
+  "evidence.commit.post",
 ]);
 
 const PARTS = ["params", "query", "body"] as const;
@@ -267,14 +270,18 @@ export const MIGRATION_PROTOCOL_ROUTES: ReadonlySet<string> = new Set(["submissi
 
 /** The error body when it is exactly one the contract declares for the status; else undefined. */
 function declaredError(id: string, status: number, bytes: ArrayBuffer): unknown {
-  const schema = RESPONSES.get(id)?.[String(status)]?.content?.["application/json"]?.schema;
-  if (schema === undefined) return undefined;
   try {
     const body: unknown = JSON.parse(new TextDecoder().decode(bytes));
-    return matchesSchema(schema, body) ? body : undefined;
+    return isDeclaredError(id, status, body) ? body : undefined;
   } catch {
     return undefined;
   }
+}
+
+/** Whether the parsed error body is exactly one the contract declares for the status. */
+function isDeclaredError(id: string, status: number, body: unknown): boolean {
+  const schema = RESPONSES.get(id)?.[String(status)]?.content?.["application/json"]?.schema;
+  return schema !== undefined && matchesSchema(schema, body);
 }
 
 export type ApiOptions = {
@@ -401,7 +408,13 @@ export function createApi(options: ApiOptions = {}) {
     const ahead = AHEAD_OF_PACKAGE.has(id) ? MIGRATION_ROUTES.get(id) : undefined;
     if (ahead !== undefined && !PARTS.every((part) => validateInput(publishedId, part, wire[part]))
       && acceptedByExtract(id, wire)) {
-      return callMigrationRoute(id, ahead, wire, baseUrl, transport);
+      // KR-V4-RESOLUTION: a route of PROTOCOL_ROUTES (the commit with a resolution) sends its header here too and,
+      // as on the package's path, keeps an error body only when it is exactly the one declared for its status.
+      const protocol = options.protocol !== undefined && PROTOCOL_ROUTES.has(id) ? options.protocol : undefined;
+      const result = await callMigrationRoute(id, ahead, wire, baseUrl, transport, protocol);
+      if (result.ok || !Object.hasOwn(result, "body")) return result;
+      const { body, ...error } = result as unknown as { status: number; body: unknown };
+      return (isDeclaredError(id, error.status, body) ? result : error) as ApiResult<Id>;
     }
     if (!PARTS.every((part) => onlyNamed(names[part], wire[part]) && validateInput(publishedId, part, wire[part]))) {
       return { ok: false, status: 0, code: "client_rejected" };
