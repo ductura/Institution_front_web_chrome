@@ -47,7 +47,7 @@ describe("Ritam unosa (raw rhythm)", () => {
     expect(rows).toHaveLength(2);
     expect(rows[0]?.textContent).toContain("20. listopada 2026. u 18:10");
     expect(rows[0]?.textContent).toContain("3");
-    expect(el.querySelector("[data-gaps]")?.textContent).toBe("210 · 0 · 1999 ms");
+    expect(el.querySelector("[data-gaps]")?.textContent).toBe("210, 0, 1999 ms");
     expect(el.textContent).toContain("nije dokaz autorstva");
     expect(el.textContent).toContain(t.part);
     expect(el.textContent).not.toMatch(/medijan|prosje|brzin|sumnj|neobičn|za pregled/i);
@@ -123,8 +123,8 @@ describe("Ritam unosa mounted in Pregled rada", () => {
     root = createRoot(el);
     await act(async () => {
       root!.render(h(HostContext.Provider, { value: HOST }, h(ReviewPage, {
-        documentId: DOCUMENT, reads, extras: QUIET, rhythmCall, matchCall: async () => ({ kind: "none" }),
-        provenanceCall: async () => ({ kind: "noMarks" }),
+        documentId: DOCUMENT, reads, extras: QUIET, rhythmCall, matchCall: async () => ({ kind: "none" as const }),
+        provenanceCall: async () => ({ kind: "noMarks" as const }),
       })));
     });
     for (let i = 0; i < 8; i += 1) await act(async () => { await Promise.resolve(); });

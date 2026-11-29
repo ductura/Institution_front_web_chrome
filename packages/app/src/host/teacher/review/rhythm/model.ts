@@ -32,4 +32,4 @@ export function visibleRows(rows: readonly RhythmRow[], pages: number): readonly
 }
 
 /** The gaps as written in the table: the numbers as recorded, in milliseconds. */
-export const gapsText = (gaps: readonly number[]): string => `${gaps.join(" · ")} ms`;
+export const gapsText = (gaps: readonly number[]): string => `${gaps.join(", ")} ms`;

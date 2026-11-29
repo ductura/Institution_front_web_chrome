@@ -17,7 +17,7 @@ describe("rhythm rows (C13: only what the record holds)", () => {
     expect(rows.map((row) => row.id)).toEqual([burst(2).id, burst(1).id]);
     expect(rows[0]).toMatchObject({ count: 3, gaps: [5, 0, 3600000] });
     expect(rows[0]?.at).toBe("20. listopada 2026. u 18:10");
-    expect(gapsText(rows[0]!.gaps)).toBe("5 · 0 · 3600000 ms");
+    expect(gapsText(rows[0]!.gaps)).toBe("5, 0, 3600000 ms");
   });
 
   it("pages rows without dropping or inventing any", () => {
