@@ -94,7 +94,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
     const crumbs: { href: string; label: string }[] = [];
     if (here !== null) {
       const home = homeHref(role);
-      for (let step = parent, guard = 0; step !== null && step.path !== home && guard < 8; step = parentOf(step.path, role), guard += 1) {
+      for (let step = parentOf(route, role), guard = 0; step !== null && step.path !== home && guard < 8; step = parentOf(step.path, role), guard += 1) {
         crumbs.unshift({ href: link(step.path), label: labelOf(step.page) });
       }
       crumbs.unshift({ href: link(home), label: ui.sideShell.breadcrumbHome });

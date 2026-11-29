@@ -53,7 +53,7 @@ describe("VIZ-POLIR-1: the badge is readable in both themes (Figma L-01, gold)",
     expect(badge).toMatch(/background:\s*var\(--accent\)/);
     expect(badge).toMatch(/color:\s*var\(--accent-ink\)/);
     const globals = readFileSync(new URL("../../tokens/globals.css", import.meta.url), "utf8");
-    const hex = (block: string, name: string) => block.match(new RegExp(`${name}:\s*(#[0-9a-fA-F]{6})`))![1]!;
+    const hex = (block: string, name: string) => block.match(new RegExp(`${name}:\\s*(#[0-9a-fA-F]{6})`))![1]!;
     const lum = (h: string) => {
       const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((s) => (s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4));
       return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
