@@ -28,7 +28,7 @@ type FormState = {
   working: boolean;
   failure: Failure | null;
   set: (key: keyof NewCourseFields) => (event: { target: { value: string } }) => void;
-  submit: () => Promise<void>;
+  send: () => Promise<void>;
 };
 
 /**
@@ -47,7 +47,7 @@ export function useCourseForm(initial: NewCourseFields, onCreated: (outcome: Ext
     setErrors((now) => (now[key] === undefined ? now : { ...now, [key]: undefined }));
   };
 
-  const submit = async () => {
+  const send = async () => {
     if (inFlight.current) return;
     setFailure(null);
     const checked = checkNewCourse(fields);
@@ -71,7 +71,7 @@ export function useCourseForm(initial: NewCourseFields, onCreated: (outcome: Ext
     setFailure(outcome.kind);
   };
 
-  return { fields, errors, working, failure, set, submit };
+  return { fields, errors, working, failure, set, send };
 }
 
 type FieldsProps = {
@@ -129,7 +129,7 @@ export function NewCourseCard({ knownYears, teachers, unnamed, onCreated, onEnde
       <p>{t.lead}</p>
       <CourseFields form={form} years={years} teachers={teachers} unnamed={unnamed} />
       <div role="alert">{form.failure === null ? null : <p>{failureLine(form.failure)}</p>}</div>
-      <Button busy={form.working} disabled={disabled} onClick={() => void form.submit()}>{form.working ? t.busy : t.submit}</Button>
+      <Button busy={form.working} disabled={disabled} onClick={() => void form.send()}>{form.working ? t.busy : t.submit}</Button>
     </Card>
   );
 }
@@ -156,7 +156,7 @@ export function NextYearDialog({ courseName, fields, knownYears, teachers, unnam
       error={form.failure === null ? undefined : failureLine(form.failure)}
       actions={(
         <>
-          <Button busy={form.working} disabled={blocked} onClick={() => void form.submit()}>{form.working ? t.busy : t.submit}</Button>
+          <Button busy={form.working} disabled={blocked} onClick={() => void form.send()}>{form.working ? t.busy : t.submit}</Button>
           <Button ref={safe} tone="secondary" disabled={form.working} onClick={onClose}>{t.nextYear.cancel}</Button>
         </>
       )}>
