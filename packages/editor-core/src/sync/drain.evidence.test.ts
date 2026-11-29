@@ -76,7 +76,7 @@ describe("F-8 3d-2a: planDrain over evidence segments", () => {
     expect(planDrain(damaged, LOCAL, awaitingReceiptFor(damaged[1]!))).toEqual({ send: null, supersededUpTo: null });
   });
 
-  it.each([
+  it.each<[string, Partial<EvidenceSegmentTransaction>]>([
     ["an unsendable key", { clientTransactionId: "" }],
     ["a segment over the limit", { segment: new Uint8Array(MAX_EVIDENCE_SEGMENT_BYTES + 1) }],
     ["no document bytes", { document: new Uint8Array() }],
