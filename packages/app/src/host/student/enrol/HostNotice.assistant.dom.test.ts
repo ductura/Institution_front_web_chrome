@@ -37,3 +37,21 @@ describe("HostNotice and the Assistant", () => {
     expect(await textOf({ ...base, aiPurposes: [] })).not.toContain(t.student.recordedAssistant);
   });
 });
+
+describe("HostNotice rule source (F4-STU-R08)", () => {
+  afterEach(() => { document.body.innerHTML = ""; });
+  it("names the mentor and course and says the rule differs only when the server says so", async () => {
+    const full = await textOf({ ...base, courseName: "Izmišljeni kolegij", mentorName: "Izmišljena Mentorica", differsFromFacultyRules: true });
+    expect(full).toContain("Pravilo je postavio Izmišljena Mentorica.");
+    expect(full).toContain("Kolegij: Izmišljeni kolegij.");
+    expect(full).toContain("Razlikuje se od pravila fakulteta.");
+  });
+  it("claims nothing about the faculty rule when the field is false, null or absent", async () => {
+    for (const extra of [{ differsFromFacultyRules: false }, { differsFromFacultyRules: null, courseName: null, mentorName: null }, {}]) {
+      const text = await textOf({ ...base, ...extra });
+      expect(text).not.toContain("Razlikuje se od pravila fakulteta");
+      expect(text).toContain("Pravilo je postavio nastavnik kolegija.");
+      expect(text).not.toContain("Kolegij:");
+    }
+  });
+});
