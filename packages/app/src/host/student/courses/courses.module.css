@@ -35,7 +35,8 @@
 .start { justify-self: start; }
 .filter { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; }
 .noMatch { margin: 0; color: var(--ink-2); }
-.reset { color: var(--accent); }
+/* Ink, not accent (Daniel, VIZ-STAKLO 5/5): accent is 4.45 : 1 on dark glass-card over the light fields; the link keeps its underline. */
+.reset { color: var(--ink); }
 @media (max-width: 640px) {
   .card { padding: 16px; }
   .item { grid-template-columns: minmax(0, 1fr); }
