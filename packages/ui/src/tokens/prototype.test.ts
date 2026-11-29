@@ -87,3 +87,69 @@ describe("prototype.css: the prototype parity layer over globals.css", () => {
     }
   });
 });
+
+// VIZ-STAKLO-1 (glass 1/5): the glass tokens of dizajn/staklo 341dd2b and the
+// Figma collection "Ductura staklo", light theme; no surface uses them yet.
+describe("prototype.css: glass tokens (VIZ-STAKLO-1)", () => {
+  const hex = (value: string) => [1, 3, 5].map((i) => parseInt(value.slice(i, i + 2), 16) / 255);
+  const toHex = (rgb: number[]) => `#${rgb.map((c) => Math.round(c * 255).toString(16).padStart(2, "0")).join("")}`;
+  const over = (top: number[], alpha: number, under: number[]) => top.map((c, i) => c * alpha + under[i]! * (1 - alpha));
+  const alphaOf = (value: string) => parseInt(value.slice(7, 9), 16) / 255;
+  const percent = (mix: string) => Number(/(\d+)%/.exec(mix)![1]) / 100;
+  const base = (mix: string) => /var\((--[a-z-]+)\)/.exec(mix)![1]!;
+  const stops = (fill: string) => fill.match(/#[0-9a-f]{8}/g)!;
+
+  it("holds every glass token at the root, the light theme overriding the fill, rim, sheen, float and ambient", () => {
+    const root = rule(LAYER, DARK);
+    const light = rule(LAYER, LIGHT);
+    for (const name of ["--glass-fill", "--glass-rim", "--glass-sheen", "--glass-blur", "--glass-scrim-blur", "--glass-float",
+      "--glass-bar", "--glass-panel", "--glass-raised", "--glass-card", "--radius-glass"]) expect(token(root, name)).toBeTruthy();
+    expect(root).toMatch(/--ambient:\n\s+radial-gradient/);
+    expect(token(root, "--radius-glass")).toBe("14px");
+    expect(token(root, "--glass-blur")).toBe("blur(22px) saturate(165%)");
+    expect(token(light, "--glass-fill")).toBe("linear-gradient(180deg, #ffffff66, #ffffff26)");
+    expect(token(light, "--glass-rim")).toBe("#2424221c");
+    expect(token(light, "--glass-sheen")).toBe("inset 0 1px 0 #ffffffb3, inset 0 -1px 0 #2424220a");
+    expect(token(light, "--glass-float")).toBe("0 40px 80px -40px #24242247");
+    expect(light).toMatch(/--ambient:\n\s+radial-gradient\(48vw 48vw at 8% -6%, #c8aa6e24/);
+  });
+
+  it("keeps bars 86 % and floating surfaces 88 % of their colour, cards and panels on the ground only clearer", () => {
+    const root = rule(LAYER, DARK);
+    expect(["--glass-bar", "--glass-raised", "--glass-panel", "--glass-card"].map((name) => percent(token(root, name)))).toEqual([0.86, 0.88, 0.78, 0.76]);
+    expect(["--glass-bar", "--glass-panel", "--glass-raised", "--glass-card"].map((name) => base(token(root, name))))
+      .toEqual(["--chrome", "--chrome", "--raised", "--card"]);
+  });
+
+  it("keeps --ink-3 at 4.5:1 or more on a light bar or floating surface over the white sheet and over graphite", () => {
+    const root = rule(LAYER, DARK);
+    const light = rule(LAYER, LIGHT);
+    const palette = rule(GLOBALS, LIGHT);
+    const ink = token(palette, "--ink-3");
+    for (const name of ["--glass-bar", "--glass-raised"]) {
+      const mix = token(root, name);
+      for (const behind of ["#ffffff", "#242422", "#000000"]) {
+        for (const stop of stops(token(light, "--glass-fill"))) {
+          const surface = over([1, 1, 1], alphaOf(stop), over(hex(token(palette, base(mix))), percent(mix), hex(behind)));
+          expect([name, behind, stop, contrast(ink, toHex(surface)) >= 4.5]).toEqual([name, behind, stop, true]);
+        }
+      }
+    }
+  });
+
+  it("makes every glass base opaque and drops the blur and ambient under reduced transparency", () => {
+    const block = LAYER.slice(LAYER.indexOf("@media (prefers-reduced-transparency: reduce)"));
+    expect(block).not.toBe(LAYER);
+    const inner = block.slice(0, block.indexOf("\n}\n"));
+    for (const [name, value] of Object.entries({ "--glass-blur": "none", "--glass-scrim-blur": "none", "--glass-bar": "var(--chrome)",
+      "--glass-panel": "var(--chrome)", "--glass-raised": "var(--raised)", "--glass-card": "var(--card)" })) {
+      expect(inner).toContain(`${name}: ${value};`);
+    }
+    expect(inner).toContain("--ambient: linear-gradient(transparent, transparent);");
+  });
+
+  it("leaves globals.css without glass and the writing sheet without it", () => {
+    expect(GLOBALS).not.toMatch(/--glass-|--radius-glass|--ambient/);
+    expect(rule(LAYER, DARK)).not.toContain(".sheet");
+  });
+});

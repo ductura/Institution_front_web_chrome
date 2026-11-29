@@ -93,6 +93,35 @@
   --err-bar: 0px;
   --err-pad: 0px;
   --field-invalid-width: 1px;
+
+  /*
+   * Glass, tokens only (VIZ-STAKLO-1, glass 1/5; owner decision of 26 Nov
+   * 2026, Ductus#2059 c.7203875717; values of dizajn/staklo 341dd2b, the
+   * Figma collection "Ductura staklo"). A glass surface is a translucent base
+   * (--glass-bar, --glass-panel, --glass-raised, --glass-card) under the fill,
+   * with the rim, the sheen and the blur. The blur goes on a ::before layer of
+   * an isolated surface, never on the surface itself. The bases are mixed at
+   * the root, so they are shell surfaces only: the writing sheet stays opaque.
+   * Bars and floating surfaces keep 86-88 % of their colour, so --ink-3 stays
+   * 4.5:1 or more even over the white sheet. No surface uses them yet.
+   */
+  --glass-fill: linear-gradient(180deg, #ffffff10, #ffffff05);
+  --glass-rim: #ffffff17;
+  --glass-sheen: inset 0 1px 0 #ffffff24, inset 0 -1px 0 #ffffff08;
+  --glass-blur: blur(22px) saturate(165%);
+  /* The curtain behind a dialog or drawer softens the page a little. */
+  --glass-scrim-blur: blur(6px);
+  --glass-float: 0 50px 90px -40px #000000c8;
+  --glass-bar: color-mix(in srgb, var(--chrome) 86%, transparent);
+  --glass-panel: color-mix(in srgb, var(--chrome) 78%, transparent);
+  --glass-raised: color-mix(in srgb, var(--raised) 88%, transparent);
+  --glass-card: color-mix(in srgb, var(--card) 76%, transparent);
+  --radius-glass: 14px;
+  /* The light fields behind everything, in the logo's gold and blue. */
+  --ambient:
+    radial-gradient(48vw 48vw at 8% -6%, #c8aa6e38, transparent 70%),
+    radial-gradient(42vw 42vw at 100% 30%, #8fb0e02e, transparent 70%),
+    radial-gradient(38vw 38vw at 45% 110%, #c8aa6e1a, transparent 70%);
 }
 
 :root[data-theme="light"]:not(:has(#prijava-kartica, #pocetna-naslov)) {
@@ -100,6 +129,33 @@
   --p-ai: #a8642a;
   --p-match: #8a7420;
   --p-imp: #6d55a3;
+  /* Glass on paper: a white fill, a graphite rim and a softer float and ambient. */
+  --glass-fill: linear-gradient(180deg, #ffffff66, #ffffff26);
+  --glass-rim: #2424221c;
+  --glass-sheen: inset 0 1px 0 #ffffffb3, inset 0 -1px 0 #2424220a;
+  --glass-float: 0 40px 80px -40px #24242247;
+  --ambient:
+    radial-gradient(48vw 48vw at 8% -6%, #c8aa6e24, transparent 70%),
+    radial-gradient(42vw 42vw at 100% 30%, #8fb0e01f, transparent 70%),
+    radial-gradient(38vw 38vw at 45% 110%, #c8aa6e12, transparent 70%);
+}
+
+/*
+ * Reduced transparency: every glass base is its own opaque colour again and
+ * nothing is blurred; the ground keeps its plain colour.
+ */
+@media (prefers-reduced-transparency: reduce) {
+  :root,
+  :root[data-theme="light"]:not(:has(#prijava-kartica, #pocetna-naslov)) {
+    --glass-fill: linear-gradient(transparent, transparent);
+    --glass-blur: none;
+    --glass-scrim-blur: none;
+    --glass-bar: var(--chrome);
+    --glass-panel: var(--chrome);
+    --glass-raised: var(--raised);
+    --glass-card: var(--card);
+    --ambient: linear-gradient(transparent, transparent);
+  }
 }
 
 [data-shell-role="teacher"] {

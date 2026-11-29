@@ -16,6 +16,7 @@ import type { Editor } from "@tiptap/core";
 
 import { BLOCK_STYLES, blockStyleOf, stateOf, TOOLS, type ToolbarState as EditorState } from "@/components/editor/EditorToolbarFor";
 import { useLocalEditor } from "@/components/editor/LocalDocument";
+import { ORDERED_ITEM } from "../../../../../editor-core/src/lists/ordered-item";
 import { useOpenFind } from "@/components/editor/commands/open-find";
 import { editorCommandsHr } from "@/components/editor/commands/messages.hr";
 import { crossReferenceMessages } from "@/components/editor/crossref/messages.hr";
@@ -116,12 +117,30 @@ export function insertDictatedPhrase(editor: Editor | null, phrase: string): boo
   return true;
 }
 
-/** The editor's state as the toolbar model wants it. The V2 schema has no numbered list, so it is never on. */
-export function toolbarStateOf(s: EditorState): ToolbarState {
+/**
+ * F4-EDI-R01: whether this editor's schema holds the numbered list item (contract v4 §2.2). Only the v4
+ * extensions have it; under v1 and v3 the bar does not offer "Numerirani popis" at all.
+ */
+export function hasNumberedList(editor: Editor | null): boolean {
+  return !!editor && !editor.isDestroyed && !!editor.schema.nodes[ORDERED_ITEM];
+}
+
+/** Whether the selection is in a numbered list item; false where the schema has none. */
+export function inNumberedList(editor: Editor | null): boolean {
+  return hasNumberedList(editor) && editor!.isActive(ORDERED_ITEM);
+}
+
+/** The editor's state as the toolbar model wants it; the numbered list is on only in a v4 item (`inNumberedList`). */
+export function toolbarStateOf(s: EditorState, numbered = false): ToolbarState {
   return {
     canUndo: s.canUndo, canRedo: s.canRedo, block: blockStyleOf(s), bold: s.bold, italic: s.italic,
-    bulletList: s.bulletItem, numberedList: false, quote: s.quote, editable: s.editable,
+    bulletList: s.bulletItem, numberedList: numbered, quote: s.quote, editable: s.editable,
   };
+}
+
+/** The bar's tools left out for this editor: the numbered list where the schema has no item for it. */
+export function omittedTools(editor: Editor | null): "numberedList"[] {
+  return hasNumberedList(editor) ? [] : ["numberedList"];
 }
 
 /** The names the copied toolbar gave its tools, kept (the @ductura/ui bar names the headings and the quote differently). */
@@ -141,7 +160,9 @@ export function toolbarCommands(editor: Editor | null): ToolbarCommands {
   };
   return {
     undo: tool("undo"), redo: tool("redo"), toggleBold: tool("bold"), toggleItalic: tool("italic"),
-    toggleBulletList: tool("bulletItem"), toggleQuote: tool("quote"), toggleNumberedList: () => undefined,
+    toggleBulletList: tool("bulletItem"), toggleQuote: tool("quote"),
+    // As Mod-Shift-7 does (ordered-item.ts): the block becomes an item and back; nothing without the v4 item.
+    toggleNumberedList: () => { if (live(editor) && hasNumberedList(editor)) editor.chain().focus().toggleNode(ORDERED_ITEM, "paragraph").run(); },
     setBlock: (style: BlockStyle) => { if (live(editor)) BLOCK_STYLES.find((b) => b.key === style)?.run(editor); },
   };
 }
@@ -243,10 +264,10 @@ function Menu({ label, items, onSelect }: { label: string; items: readonly Item[
 }
 
 /** The editor's state, read again on every transaction and kept when nothing changed (the host has no @tiptap/react). */
-function useEditorSnapshot(editor: Editor | null): EditorState {
-  const [state, setState] = useState<EditorState>(() => stateOf(editor));
+function useEditorSnapshot(editor: Editor | null): EditorState & { numbered: boolean } {
+  const [state, setState] = useState<EditorState & { numbered: boolean }>(() => ({ ...stateOf(editor), numbered: inNumberedList(editor) }));
   useEffect(() => {
-    const read = () => setState((was) => { const next = stateOf(editor); return JSON.stringify(was) === JSON.stringify(next) ? was : next; });
+    const read = () => setState((was) => { const next = { ...stateOf(editor), numbered: inNumberedList(editor) }; return JSON.stringify(was) === JSON.stringify(next) ? was : next; });
     read();
     if (!editor || editor.isDestroyed) return;
     editor.on("transaction", read);
@@ -371,7 +392,7 @@ export function StudentToolbar({ workPartsKey, footnoteDialog, confirmedWorkSche
   ];
   return (
     <>
-      <EditorToolbarHost state={toolbarStateOf(state)} commands={toolbarCommands(editor)} label={KEPT_TOOLBAR_LABEL} labels={KEPT_LABELS} omit={["numberedList"]}
+      <EditorToolbarHost state={toolbarStateOf(state, state.numbered)} commands={toolbarCommands(editor)} label={KEPT_TOOLBAR_LABEL} labels={KEPT_LABELS} omit={omittedTools(editor)}
         behaviour={{
           prefs, onPrefs, fit: true, intro: state.editable ? "write" : "locked",
           place: cursorPlaceOf(state), hideContext: hiddenContextActions(Boolean(openCrossReference)),
