@@ -2,8 +2,11 @@
 .wrap { display: grid; grid-template-rows: auto 1fr; }
 .bar {
   position: sticky; top: 0; z-index: 5; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px;
-  padding: 6px var(--gutter-r) 6px var(--gutter-l); background: var(--chrome); border-bottom: 1px solid var(--rule-2);
+  padding: 6px var(--gutter-r) 6px var(--gutter-l); background: var(--glass-fill), var(--glass-bar); border-bottom: 1px solid var(--glass-rim);
+  isolation: isolate;
 }
+/* Glass, VIZ-STAKLO 5/5: the work scrolls blurred under the bar; the blur is on a layer, not the bar. */
+.bar::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
 .bar > a { min-height: 44px; padding: 0 10px; }
 .page {
   max-width: 760px; margin: 0 auto; padding: 24px 24px 56px; display: grid; gap: 20px; align-content: start; min-width: 0; width: 100%;
