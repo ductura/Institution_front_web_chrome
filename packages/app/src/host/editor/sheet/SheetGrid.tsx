@@ -20,8 +20,10 @@ export type SheetGridProps = {
   /** Loading, failed and empty are three different screens: a failed read is never shown as an empty sheet. */
   state: SheetGridState;
   document: SheetDocument | null;
-  /** Every accepted edit, undo and redo hands the whole new document up; the port that stores it is the page's. */
-  onChange: (next: SheetDocument) => void;
+  /** The page accepts or refuses a proposed document synchronously, even when it records the change later. */
+  onChange: (next: SheetDocument) => boolean | void;
+  /** Reads the latest accepted document even before React has rendered it. */
+  getWorkingDocument?: () => SheetDocument;
   onRetry?: () => void;
   readOnly?: boolean;
   /** Ids of new sheets; the page may supply its own (default: random). */
@@ -34,7 +36,7 @@ type Edit = { ref: string; draft: string; source: "cell" | "bar" };
 const randomSheetId = () => `sheet-${Math.random().toString(36).slice(2, 10)}`;
 const keyOf = (p: Position) => `${p.row}:${p.column}`;
 
-export function SheetGrid({ state, document: doc, onChange, onRetry, readOnly = false, newSheetId = randomSheetId }: SheetGridProps) {
+export function SheetGrid({ state, document: doc, onChange, getWorkingDocument, onRetry, readOnly = false, newSheetId = randomSheetId }: SheetGridProps) {
   if (state === "loading") return <p role="status" aria-busy="true" data-sheet-state="loading">{t.loading}</p>;
   if (state === "error" || doc === null) {
     return (
@@ -44,18 +46,25 @@ export function SheetGrid({ state, document: doc, onChange, onRetry, readOnly = 
       </div>
     );
   }
-  return <Grid doc={doc} onChange={onChange} readOnly={readOnly} newSheetId={newSheetId} />;
+  return <Grid doc={doc} onChange={onChange} getWorkingDocument={getWorkingDocument} readOnly={readOnly} newSheetId={newSheetId} />;
 }
 
-function Grid({ doc, onChange, readOnly, newSheetId }: { doc: SheetDocument; onChange: (d: SheetDocument) => void; readOnly: boolean; newSheetId: () => string }) {
+function Grid({ doc, onChange, getWorkingDocument = () => doc, readOnly, newSheetId }: {
+  doc: SheetDocument;
+  onChange: SheetGridProps["onChange"];
+  getWorkingDocument?: SheetGridProps["getWorkingDocument"];
+  readOnly: boolean;
+  newSheetId: () => string;
+}) {
   const panelId = useId();
   const [sheetId, setSheetId] = useState(doc.sheets[0]!.id);
-  const sheet = doc.sheets.find((s) => s.id === sheetId) ?? doc.sheets[0]!;
+  const activeSheet = (from: SheetDocument) => from.sheets.find((s) => s.id === sheetId) ?? from.sheets[0]!;
+  const sheet = activeSheet(doc);
   const [selection, setSelection] = useState<Selection>(startSelection);
   const [edit, setEdit] = useState<Edit | null>(null);
   const [problem, setProblem] = useState<RefusalCode | null>(null);
   const [message, setMessage] = useState("");
-  const [history, setHistory] = useState<History>(emptyHistory);
+  const history = useRef<History>(emptyHistory());
   const cells = useRef(new Map<string, HTMLElement>());
   const wantFocus = useRef(false);
   const dragging = useRef(false);
@@ -78,27 +87,29 @@ function Grid({ doc, onChange, readOnly, newSheetId }: { doc: SheetDocument; onC
   const refuse = (error: RefusalCode) => setProblem(error);
 
   /** Applies an edit result: accepted ones go up and into the history, refused ones stay on screen. */
-  const apply = (result: EditResult, announce = ""): boolean => {
-    if (!result.ok) { refuse(result.error); return false; }
-    setProblem(null);
-    if (result.doc !== doc) {
-      setHistory(recordEdit(history, doc));
-      onChange(result.doc);
+  const apply = (before: SheetDocument, result: EditResult, announce = ""): SheetDocument | null => {
+    if (!result.ok) { refuse(result.error); return null; }
+    if (result.doc !== before) {
+      if (onChange(result.doc) === false) return null;
+      history.current = recordEdit(history.current, before);
     }
+    setProblem(null);
     setMessage(announce);
-    return true;
+    return result.doc;
   };
 
   const commit = (step?: { key: "Enter" | "Tab"; shift: boolean }): boolean => {
     const edit = live.current;
     if (edit === null) return true;
-    const unchanged = edit.draft === cellInputText(sheet.cells[edit.ref]);
-    if (!unchanged && !apply(setCellText(doc, sheet.id, edit.ref, edit.draft))) return false;
+    const before = getWorkingDocument();
+    const active = activeSheet(before);
+    const unchanged = edit.draft === cellInputText(active.cells[edit.ref]);
+    if (!unchanged && !apply(before, setCellText(before, active.id, edit.ref, edit.draft))) return false;
     setProblem(null);
     live.current = null;
     setEdit(null);
     wantFocus.current = true;
-    if (step) setSelection(stepAfterCommit(sel, step.key, step.shift, sheet));
+    if (step) setSelection(stepAfterCommit(sel, step.key, step.shift, active));
     return true;
   };
 
@@ -116,19 +127,20 @@ function Grid({ doc, onChange, readOnly, newSheetId }: { doc: SheetDocument; onC
   };
 
   const runUndo = () => {
-    const step = undo(history, doc);
+    const step = undo(history.current, getWorkingDocument());
     if (step === null) { setMessage(t.nothingToUndo); return; }
-    setHistory(step.history);
+    if (onChange(step.doc) === false) return;
+    history.current = step.history;
+    live.current = null;
     setEdit(null);
-    onChange(step.doc);
     setMessage(t.undone);
   };
   const runRedo = () => {
-    const step = redo(history, doc);
-    if (step === null) return;
-    setHistory(step.history);
+    const step = redo(history.current, getWorkingDocument());
+    if (step === null || onChange(step.doc) === false) return;
+    history.current = step.history;
+    live.current = null;
     setEdit(null);
-    onChange(step.doc);
     setMessage(t.redone);
   };
 
@@ -154,11 +166,12 @@ function Grid({ doc, onChange, readOnly, newSheetId }: { doc: SheetDocument; onC
     }
     if (event.key === "Enter" || event.key === "F2") {
       event.preventDefault();
-      beginEdit(cellInputText(sheet.cells[activeRef]), "cell");
+      beginEdit(cellInputText(activeSheet(getWorkingDocument()).cells[activeRef]), "cell");
     } else if (event.key === "Delete" || event.key === "Backspace") {
       event.preventDefault();
       if (readOnly) { setMessage(t.readOnly); return; }
-      apply(clearRange(doc, sheet.id, range), t.cleared(rangeName(range)));
+      const before = getWorkingDocument();
+      apply(before, clearRange(before, activeSheet(before).id, range), t.cleared(rangeName(range)));
     } else if (isTypingKey(event)) {
       event.preventDefault();
       beginEdit(event.key, "cell");
@@ -193,27 +206,25 @@ function Grid({ doc, onChange, readOnly, newSheetId }: { doc: SheetDocument; onC
     setSelection(startSelection());
   };
   /** The document with a pending edit written into it (null: that edit is refused and stays open). */
-  const withPendingEdit = (): SheetDocument | null => {
+  const withPendingEdit = (before: SheetDocument): SheetDocument | null => {
     const pending = live.current;
-    if (pending === null || pending.draft === cellInputText(sheet.cells[pending.ref])) return doc;
-    const written = setCellText(doc, sheet.id, pending.ref, pending.draft);
+    const active = activeSheet(before);
+    if (pending === null || pending.draft === cellInputText(active.cells[pending.ref])) return before;
+    const written = setCellText(before, active.id, pending.ref, pending.draft);
     if (!written.ok) { refuse(written.error); return null; }
     return written.doc;
   };
 
   /** Hands up a structural change built on the document that includes the pending edit, so neither is lost. */
   const structural = (build: (base: SheetDocument) => EditResult, announce = ""): SheetDocument | null => {
-    const base = withPendingEdit();
+    const before = getWorkingDocument();
+    const base = withPendingEdit(before);
     if (base === null) return null;
-    const result = build(base);
-    if (!result.ok) { refuse(result.error); return null; }
+    const result = apply(before, build(base), announce);
+    if (result === null) return null;
     live.current = null;
     setEdit(null);
-    setProblem(null);
-    setHistory(recordEdit(history, doc));
-    onChange(result.doc);
-    setMessage(announce);
-    return result.doc;
+    return result;
   };
 
   const onAddSheet = () => {
@@ -224,9 +235,10 @@ function Grid({ doc, onChange, readOnly, newSheetId }: { doc: SheetDocument; onC
   };
 
   const onAddLine = (axis: "row" | "column") => {
-    const size = axis === "row" ? sheet.rows : sheet.columns;
+    const active = activeSheet(getWorkingDocument());
+    const size = axis === "row" ? active.rows : active.columns;
     structural(
-      (base) => insertLine(base, sheet.id, axis, size + 1),
+      (base) => insertLine(base, active.id, axis, size + 1),
       axis === "row" ? t.lines.rowAdded(size + 1) : t.lines.columnAdded(columnName(size + 1)),
     );
   };
@@ -295,7 +307,7 @@ function Grid({ doc, onChange, readOnly, newSheetId }: { doc: SheetDocument; onC
                       onFocus={() => { if (!isActive && edit === null) setSelection({ active: at, focus: at }); }}
                       onMouseDown={(event) => pointerDown(event, at)}
                       onMouseEnter={(event) => pointerOver(event, at)}
-                      onDoubleClick={() => beginEdit(cellInputText(sheet.cells[ref]), "cell")}
+                      onDoubleClick={() => beginEdit(cellInputText(activeSheet(getWorkingDocument()).cells[ref]), "cell")}
                     >
                       {editing ? (
                         <input

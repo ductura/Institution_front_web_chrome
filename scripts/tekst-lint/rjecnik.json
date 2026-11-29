@@ -1,0 +1,12 @@
+{
+  "opis": "Jedan naziv za isti pojam u sučelju. 'zabranjeno' su početci riječi (bez obzira na nastavak) koje se ne smiju koristiti umjesto 'kanonski'. Dodaj samo gdje je jasno; mentor i nastavnik su dvije uloge, ne sinonimi.",
+  "pojmovi": [
+    { "kanonski": "predaja", "zabranjeno": ["predavanj"], "napomena": "Student predaje rad (predaja, predati); 'predavanje' je nastava." },
+    { "kanonski": "student", "zabranjeno": ["učenik", "ucenik"], "napomena": "Korisnik u ulozi studenta je student." },
+    { "kanonski": "nastavnik", "zabranjeno": ["profesor"], "napomena": "Uloga u zadatku i kolegiju je nastavnik." },
+    { "kanonski": "zadatak", "zabranjeno": ["zadać"], "napomena": "Naziv za zadatak kolegija." },
+    { "kanonski": "kolegij", "zabranjeno": ["predmet"], "napomena": "Naziv za kolegij; 'predmet' samo u značenju stvari, što u sučelju nije potrebno." },
+    { "kanonski": "spremi", "zabranjeno": ["pohran"], "napomena": "Spremanje teksta kaže se 'spremi' (stanje: 'Sprema se…')." },
+    { "kanonski": "student/mentor/nastavnik", "zabranjeno": ["korisnik"], "napomena": "Imenuj ulogu umjesto općenitog 'korisnik'." }
+  ]
+}
