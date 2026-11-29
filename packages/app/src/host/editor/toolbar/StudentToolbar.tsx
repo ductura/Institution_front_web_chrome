@@ -80,6 +80,7 @@ import { DEFAULT_PREFS, loadPrefs, savePrefs, type ToolbarPrefs } from "./toolba
 import { currentShell, pendingViewItems, readClean, setClean, setShell, shellItems, typoItem, viewItems } from "./view-menu";
 import { setTypingTypography, subscribeTypingTypography, typingTypographyOn } from "../../../../../editor-core/src/typography/typing-switch.ts";
 import { DraftPanelHost } from "../draft-panel/DraftPanelHost";
+import { documentIdOfWorkPartsKey } from "../draft-panel/draft-model";
 import { requestPanel } from "@/components/editor/layout-prefs/open-panel";
 import { readSheetToc, setSheetToc, sheetTocKeyOf, subscribeSheetToc } from "../toc/sheet-toc";
 import { requestPregledView } from "../right/pregled-view";
@@ -496,7 +497,7 @@ export function StudentToolbar({ workPartsKey, footnoteDialog, confirmedWorkSche
       {dialog === "structure" && (
         <Dialog open title={toolbarBehaviourHr.viewStructure} onClose={() => setDialog(null)}
           actions={<Button onClick={() => setDialog(null)}>{toolbarBehaviourHr.viewStructureClose}</Button>}>
-          <DraftPanelHost editor={editor as unknown as TocEditor | null} workId={workPartsKey} />
+          <DraftPanelHost editor={editor as unknown as TocEditor | null} documentId={documentIdOfWorkPartsKey(workPartsKey)} legacyKey={workPartsKey} />
         </Dialog>
       )}
       {dialog === "phrases" && editor && <PhrasesDialog onClose={() => setDialog(null)}
