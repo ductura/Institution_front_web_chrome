@@ -7,7 +7,7 @@
 import { readFileSync } from "node:fs";
 
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "./fixtures/test";
+import { expect, test, type Page, type Route } from "./fixtures/test";
 
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 const INSTITUTION = "Izmišljeni fakultet za testove";
@@ -406,26 +406,32 @@ async function openNewCourse(page: Page, base: "/aplikacija") {
       { personId: HOLDER_ID, name: { givenName: "Ivo", familyName: "Primjer" }, confirmedAt: "2026-10-02T08:00:00.000Z", forReview: false },
     ],
   } }));
+  // The form sits under the list of the year: the reads it needs are faked, the write is left to each test.
+  await page.route("**/api/v1/institution/admin/academic-years", (route) => route.fulfill({ json: { years: ["2026/2027"] } }));
+  // The read carries ?academicYear=, which ADMIN_COURSES does not match.
+  await page.route(`${ADMIN_COURSES}?*`, (route) => route.fulfill({ json: { academicYear: "2026/2027", courses: [] } }));
   await page.goto(`${base}/ustanova/kolegiji`);
   await page.getByLabel("Naziv kolegija").fill(COURSE_NAME);
   // U-01: the holder is picked by name among the confirmed teachers; the second one is sent as holderId.
-  await page.getByLabel("Nositelj").selectOption({ label: "Ivo Primjer" });
+  await page.getByLabel("Nositelj kolegija").selectOption({ label: "Ivo Primjer" });
 }
 
 test("course creation reports a failed write and confirms only after the API responds", async ({ page }) => {
   await openNewCourse(page, "/aplikacija");
-  await page.route(ADMIN_COURSES, (route) => route.fulfill({ status: 503, json: { code: "unavailable" } }));
+  const failing = (route: Route) => (route.request().method() === "POST" ? route.fulfill({ status: 503, json: { code: "unavailable" } }) : route.fallback());
+  await page.route(ADMIN_COURSES, failing);
   const submit = page.getByRole("button", { name: "Izradi kolegij" });
-  const confirmed = page.getByText(`Kolegij „${COURSE_NAME}” je izrađen.`, { exact: true });
+  const confirmed = page.getByText(new RegExp(`^Kolegij „${COURSE_NAME}” je izrađen za akademsku godinu`));
   await submit.click();
-  await expect(page.getByRole("region", { name: "Novi kolegij" }).getByRole("alert"))
-    .toHaveText("Kolegij trenutačno nije moguće izraditi. Pokušajte ponovno.");
+  await expect(page.getByRole("alert").filter({ hasText: "Kolegij trenutačno nije moguće izraditi." }))
+    .toContainText("Provjerite popis kolegija prije ponovnog pokušaja.");
   await expect(confirmed).toHaveCount(0);
-  await page.unroute(ADMIN_COURSES);
+  await page.unroute(ADMIN_COURSES, failing);
 
   let releaseResponse!: () => void;
   const responseGate = new Promise<void>((resolve) => { releaseResponse = resolve; });
   await page.route(ADMIN_COURSES, async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
     await responseGate;
     await route.fulfill({ status: 200, json: {
       id: "00000000-0000-4000-8000-000000000002",
@@ -447,13 +453,13 @@ test("course creation reports a failed write and confirms only after the API res
     releaseResponse();
   }
   await expect(confirmed).toBeVisible();
-  await page.getByRole("button", { name: "Izradi još jedan kolegij" }).click();
+  // The form is empty again for the next course.
   await expect(page.getByLabel("Naziv kolegija")).toHaveValue("");
 });
 
 test("401 during course creation returns to the administrator's Chrome route after sign-in", async ({ page }) => {
   await openNewCourse(page, "/aplikacija");
-  await page.route(ADMIN_COURSES, (route) => route.fulfill({ status: 401, json: { code: "unauthorized" } }));
+  await page.route(ADMIN_COURSES, (route) => (route.request().method() === "POST" ? route.fulfill({ status: 401, json: { code: "unauthorized" } }) : route.fallback()));
   await page.getByRole("button", { name: "Izradi kolegij" }).click();
   await expect(page).toHaveURL(/\/api\/v1\/auth\/login\?returnTo=/);
   expect(new URL(page.url()).searchParams.get("returnTo")).toBe("/aplikacija/ustanova/kolegiji");
