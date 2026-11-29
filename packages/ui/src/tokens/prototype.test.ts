@@ -114,9 +114,9 @@ describe("prototype.css: glass tokens (VIZ-STAKLO-1)", () => {
     expect(light).toMatch(/--ambient:\n\s+radial-gradient\(48vw 48vw at 8% -6%, #c8aa6e24/);
   });
 
-  it("keeps bars 86 % and floating surfaces 88 % of their colour, cards and panels on the ground only clearer", () => {
+  it("keeps bars and floating surfaces 88 % of their colour, cards and panels on the ground only clearer", () => {
     const root = rule(LAYER, DARK);
-    expect(["--glass-bar", "--glass-raised", "--glass-panel", "--glass-card"].map((name) => percent(token(root, name)))).toEqual([0.86, 0.88, 0.78, 0.76]);
+    expect(["--glass-bar", "--glass-raised", "--glass-panel", "--glass-card"].map((name) => percent(token(root, name)))).toEqual([0.88, 0.88, 0.78, 0.76]);
     expect(["--glass-bar", "--glass-panel", "--glass-raised", "--glass-card"].map((name) => base(token(root, name))))
       .toEqual(["--chrome", "--chrome", "--raised", "--card"]);
   });
@@ -135,6 +135,21 @@ describe("prototype.css: glass tokens (VIZ-STAKLO-1)", () => {
         }
       }
     }
+  });
+
+  // VIZ-STAKLO 2/5 (Ductus#2059 c.7248608381; pregled/alati/kontrast-staklo.mjs): the worst case of a bar is the dark bar
+  // over the white sheet (.sheet[data-sheet-theme="light"], #fcfbf8, also in the dark theme), under the top stop of the fill.
+  it("keeps --ink-3 at 4.5:1 and --field-rule at 3:1 on the dark bar over the white sheet", () => {
+    const root = rule(LAYER, DARK);
+    const palette = rule(GLOBALS, DARK);
+    const sheet = token(rule(GLOBALS, '.sheet[data-sheet-theme="light"]'), "--sheet");
+    expect(sheet).toBe("#fcfbf8");
+    const mix = token(root, "--glass-bar");
+    const top = stops(token(root, "--glass-fill"))[0]!;
+    const surface = toHex(over([1, 1, 1], alphaOf(top), over(hex(token(palette, base(mix))), percent(mix), hex(sheet))));
+    expect(contrast(token(palette, "--ink-3"), surface)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(token(palette, "--field-rule"), surface)).toBeGreaterThanOrEqual(3);
+    expect(contrast(token(palette, "--ink-3"), surface)).toBeCloseTo(4.79, 1);
   });
 
   it("makes every glass base opaque and drops the blur and ambient under reduced transparency", () => {
