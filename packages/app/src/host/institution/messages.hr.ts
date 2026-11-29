@@ -41,3 +41,46 @@ export const courseGroupMessages = {
   unknown: "Nije potvrđeno je li promjena spremljena na poslužitelju. Provjerite stanje popisa.",
   check: "Provjeri stanje",
 } as const;
+
+/** FUN-KOPIJA-WEB-ADMIN: "Novi kolegij" and "Kolegij za sljedeću godinu" of the administrator. */
+export const newCourseMessages = {
+  heading: "Novi kolegij",
+  lead: "Administrator izrađuje kolegij s nositeljem i, po želji, seminarskim grupama. Nositelj ga zatim vidi među svojim kolegijima.",
+  name: "Naziv kolegija",
+  nameHint: "Najviše 160 znakova.",
+  academicYear: "Akademska godina",
+  aiPolicy: "AI pravilo kolegija",
+  holder: "Nositelj kolegija",
+  holderPlaceholder: "Odaberite potvrđenog nastavnika",
+  groups: "Seminarske grupe",
+  groupsHint: "Jedan naziv u retku, najviše 20 grupa, svaki do 80 znakova. Polje može ostati prazno.",
+  submit: "Izradi kolegij",
+  busy: "Izrađuje se…",
+  teachersUnavailable: "Popis potvrđenih nastavnika trenutačno nije dostupan, pa se nositelj ne može odabrati. Osvježite prikaz.",
+  noTeachers: "Ustanova nema potvrđenih nastavnika. Nastavnika potvrđujete u „Korisnici i uloge”.",
+  nextYear: {
+    action: "Kolegij za sljedeću godinu",
+    title: "Kolegij za sljedeću godinu",
+    lead: "Naziv, nositelj i nazivi grupa preuzeti su iz kolegija „{name}”; godina je {year}. Studenti, zadaci i radovi se ne prenose. AI pravilo nije dio popisa kolegija, pa provjerite odabrano.",
+    holderGone: "Nositelj kolegija više nije potvrđeni nastavnik. Odaberite novog nositelja.",
+    cancel: "Odustani",
+  },
+  errors: {
+    nameRequired: "Upišite naziv kolegija.",
+    nameTooLong: "Naziv može imati najviše 160 znakova.",
+    yearInvalid: "Odaberite akademsku godinu.",
+    policyInvalid: "Odaberite AI pravilo.",
+    holderRequired: "Odaberite nositelja kolegija.",
+    groupsTooMany: "Najviše 20 grupa.",
+    groupTooLong: "Naziv grupe može imati najviše 80 znakova.",
+    groupDuplicate: "Dvije grupe imaju isti naziv.",
+  },
+  outcome: {
+    created: "Kolegij „{name}” je izrađen za akademsku godinu {year}. Nastavnici zadatke prenose sami: „Prenesi zadatke u drugi kolegij”.",
+    conflict: "Kolegij s tim nazivom u toj akademskoj godini već postoji s drukčijim sadržajem (nositelj, AI pravilo ili grupe). Promijenite naziv ili sadržaj.",
+    invalid: "Poslužitelj nije prihvatio podatke. Provjerite je li nositelj potvrđeni nastavnik vaše ustanove i jesu li nazivi grupa ispravni.",
+    forbidden: "Kolegij može izraditi samo administrator ustanove.",
+    unauthorized: "Prijava je istekla. Prijavite se ponovno.",
+    unavailable: "Kolegij trenutačno nije moguće izraditi. Provjerite popis kolegija prije ponovnog pokušaja.",
+  },
+} as const;
