@@ -14,6 +14,7 @@ export const receiptText = {
   notYetRecorded: "još nije zabilježeno",
   utc: "Točna vremena iz potvrde (UTC)", // nacrt (S-08, Ductus#2059): the old label spoke of values; the block now holds times in words
   fingerprintTitle: "Otisak predanog teksta",
+  code: "Kod potvrde", // nacrt (S-08, Ductus#2059): the first row of a signed receipt; the server issues it
   fingerprintNote: "Niz znakova izračunan iz točnog predanog teksta. Ako se tekst promijeni i za jedan znak, otisak više nije isti.",
   copy: "Otisak u međuspremnik",
   copied: "Otisak: kopirano u međuspremnik.",

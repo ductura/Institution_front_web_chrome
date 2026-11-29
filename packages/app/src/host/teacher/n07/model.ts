@@ -20,6 +20,8 @@ export type ReceiptInput =
   | {
     readonly kind: "ready"; readonly state: ServerState; readonly studentName: string | null;
     readonly submission: SubmissionState;
+    /** For the confirmation code (S-08); absent in reads made before it was asked for. */
+    readonly assignmentId?: string; readonly studentId?: string;
   };
 
 export type Row = { readonly id: string; readonly label: string; readonly value: string };
@@ -65,7 +67,7 @@ export function verifyPath(submissionId: string, sha256: string): string | null 
   return code === null ? null : `${VERIFY_PATH}#r=${code.receiptId}&o=${code.fingerprint}`;
 }
 
-export function receiptView(input: ReceiptInput): ReceiptView {
+export function receiptView(input: ReceiptInput, code: string | null = null): ReceiptView {
   if (input === null || input.kind === "signedOut") return { kind: "loading" };
   if (input.kind === "notFound") return { kind: "notFound" };
   if (input.kind === "unavailable") return { kind: "error" };
@@ -90,6 +92,8 @@ export function receiptView(input: ReceiptInput): ReceiptView {
     kind: "submitted",
     title: text.submittedTitle(shortTime(p.requestedAt), p.afterDeadline),
     rows: [
+      // S-08 (N-04 as well): "Kod potvrde" first; a receipt still waiting for its signature has none.
+      ...(code === null ? [] : [{ id: "code", label: text.code, value: code }]),
       { id: "requested", label: text.submittedAt, value: zonedTime(p.requestedAt) },
       { id: "due", label: text.dueAt, value: zonedTime(p.dueAt) },
       { id: "signed", label: text.signingStarted, value: zonedTime(p.signedAt) },

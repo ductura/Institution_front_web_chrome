@@ -23,6 +23,8 @@ export const workFrameMessages = {
   seqLabel: "Slijed rada",
   seqEmpty: "Još ništa nije poslano na pregled ni predano.",
   seqSubmitted: (when: string, version: number): string => `Predano ${when}, verzija ${version}`,
+  seqRevision: (due: string): string => `Zatražena dorada, rok ${due}`,
+  seqRevisionNoDue: "Zatražena dorada, bez roka",
   submitted: (when: string, due: string, late: boolean, version: number, gaps: boolean): string =>
     `Predano ${when}${late ? `, nakon roka (rok ${due})` : `, rok ${due}`}, verzija ${version}, ${gaps ? "zapis ima praznine" : "zapis je cjelovit"}`,
   submittedBare: (late: boolean): string => `Predano${late ? ", nakon roka" : ""}, vrijeme, rok i verzija nisu dostupni`,

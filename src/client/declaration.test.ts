@@ -287,6 +287,82 @@ describe("declaration adapter (PIL-K-IZJAVA-PORT)", () => {
     });
   });
 
+  describe("the teacher reads the attached conversations (F4-NAS-R04, D-41)", () => {
+    const C1 = "00000000-0000-4000-8000-0000000000f1";
+    const C2 = "00000000-0000-4000-8000-0000000000f2";
+    const SHA1 = "1".repeat(64);
+    const SHA2 = "2".repeat(64);
+    const target = { teacherTarget: () => ({ assignmentId: ASSIGNMENT, studentId: ASSIGNMENT }) };
+    const bound = (attachments: unknown[]) => json(200, { state: "bound", declarationSha256: "b".repeat(64), payload: {
+      declarationSchema: "ductura-declaration-v1", declarationId: "d1000000-0000-4000-8000-000000000001", declarationVersion: 1,
+      principalId: ASSIGNMENT, assignmentId: ASSIGNMENT, assignmentVersion: 1, documentId: "izmisljeni-dokument-1", revision: 3,
+      form: FORM, ownWork: { confirmed: true }, humanHelp: { received: false, entries: [] },
+      ai: { use: "used", declaredTools: STATE.draft.ai.declaredTools, recorded: [], attachments },
+      confirmedAt: "2026-11-20T10:00:00.000000Z",
+    } });
+    const refs = [
+      { conversationId: C1, throughSeq: 2, messagesSha256: SHA1, reason: "transferred" },
+      { conversationId: C2, throughSeq: 1, messagesSha256: SHA2, reason: "student_added" },
+    ];
+    const messages = (id: string) => id === C1
+      ? { conversationId: C1, throughSeq: 2, messagesSha256: SHA1, messages: [
+        { seq: 1, role: "student_paragraph", content: "Izmišljeno pitanje.", contentSha256: "a".repeat(64), createdAt: "2026-11-19T10:00:00.000Z" },
+        { seq: 2, role: "provider_response", content: "Izmišljen odgovor.", contentSha256: "b".repeat(64), createdAt: "2026-11-19T10:01:00.000Z" },
+      ] }
+      : { conversationId: C2, throughSeq: 1, messagesSha256: SHA2, messages: [
+        { seq: 1, role: "student_paragraph", content: "Izmišljena bilješka.", contentSha256: "c".repeat(64), createdAt: "2026-11-19T11:00:00.000Z" },
+      ] };
+    /** A server that answers the declaration and each conversation by the path it is asked on. */
+    function routed(conversation: (id: string) => Response, attachments: unknown[] = refs) {
+      const sent: string[] = [];
+      const fetchImpl: typeof fetch = async (input) => {
+        const path = new URL(String(input)).pathname;
+        sent.push(path);
+        const hit = /\/declaration\/conversations\/([^/]+)$/.exec(path);
+        return hit ? conversation(hit[1]!) : bound(attachments);
+      };
+      return { sent, port: createDeclarationPort(createApi({ baseUrl: "https://ductura.example.invalid", fetchImpl }), target) };
+    }
+
+    it("lists each attached conversation with its turns, from the route and not from an empty list", async () => {
+      const s = routed((id) => json(200, messages(id)));
+      const read = await s.port.readTeacher("s-1");
+      expect(read).toMatchObject({ kind: "ready" });
+      const conversations = read.kind === "ready" ? read.conversations : [];
+      expect(conversations.map((c) => [c.conversationId, c.title, c.reason, c.throughSeq])).toEqual([
+        [C1, "Razgovor 1", "transfer", 2], [C2, "Razgovor 2", "student_added", 1],
+      ]);
+      expect(conversations[0]!.turns).toEqual([
+        { seq: 1, author: "student", text: "Izmišljeno pitanje." }, { seq: 2, author: "assistant", text: "Izmišljen odgovor." },
+      ]);
+      expect(s.sent.filter((p) => p.includes("/declaration/conversations/")).sort()).toEqual([
+        `/api/v1/teacher/assignments/${ASSIGNMENT}/students/${ASSIGNMENT}/declaration/conversations/${C1}`,
+        `/api/v1/teacher/assignments/${ASSIGNMENT}/students/${ASSIGNMENT}/declaration/conversations/${C2}`,
+      ]);
+    });
+
+    it("asks for nothing when no conversation is attached (printouts alone)", async () => {
+      const s = routed(() => error(500, "never"), [{ externalAttachmentId: PRINTOUT, format: "text/plain", byteLength: 4, contentSha256: "d".repeat(64), reason: "external_upload" }]);
+      expect(await s.port.readTeacher("s-1")).toMatchObject({ kind: "ready", conversations: [] });
+      expect(s.sent).toHaveLength(1);
+    });
+
+    it("a conversation that cannot be read says so for the whole declaration, never a shorter list", async () => {
+      for (const status of [403, 404, 503]) {
+        const s = routed((id) => (id === C2 ? error(status, "x") : json(200, messages(id))));
+        expect(await s.port.readTeacher("s-1")).toEqual({ kind: "unavailable" });
+      }
+      expect(await routed((id) => (id === C1 ? error(401, "unauthorized") : json(200, messages(id)))).port.readTeacher("s-1")).toEqual({ kind: "signedOut" });
+    });
+
+    it("an answer for another conversation or another version than the confirmed one is not shown", async () => {
+      expect(await routed((id) => json(200, { ...messages(id), throughSeq: 5 })).port.readTeacher("s-1")).toEqual({ kind: "unavailable" });
+      expect(await routed((id) => json(200, { ...messages(id), messagesSha256: "9".repeat(64) })).port.readTeacher("s-1")).toEqual({ kind: "unavailable" });
+      expect(await routed((id) => json(200, messages(id === C1 ? C2 : C1))).port.readTeacher("s-1")).toEqual({ kind: "unavailable" });
+      expect(await routed(() => json(200, { conversationId: C1 })).port.readTeacher("s-1")).toEqual({ kind: "unavailable" });
+    });
+  });
+
   it("declaration-fake.ts stays for tests and the catalogue: no app source imports it", () => {
     const root = fileURLToPath(new URL("../../", import.meta.url));
     const found: string[] = [];

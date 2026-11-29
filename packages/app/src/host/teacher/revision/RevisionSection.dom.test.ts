@@ -10,8 +10,9 @@ import { revisionMessages as t } from "./messages.hr";
 import type { ActionOutcome, RevisionPort } from "./port";
 import RevisionSection, { type RevisionSlots } from "./RevisionSection";
 
+const frame = vi.hoisted(() => ({ due: null as { round: number; dueAt: string | null } | null }));
 vi.mock("../n06/read", () => ({
-  readFrame: async () => ({ kind: "ready", facts: { state: "predano" } }),
+  readFrame: async () => ({ kind: "ready", facts: { state: "predano", revisionDue: frame.due } }),
 }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -36,12 +37,12 @@ function portWith(requests: () => RevisionRequest[], withdraw: RevisionPort["wit
   return { port, list };
 }
 
-async function show(port: RevisionPort, compareHref?: string) {
+async function show(port: RevisionPort, compareHref?: string, onChanged?: () => void) {
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
   const slots = (s: RevisionSlots) => h(Fragment, null, s.action, s.banner, s.dialog);
-  await act(async () => { root!.render(h(RevisionSection, { documentId: "izmisljeni-rad-0001", current: () => true, port, compareHref, children: slots })); });
+  await act(async () => { root!.render(h(RevisionSection, { documentId: "izmisljeni-rad-0001", current: () => true, port, compareHref, onChanged, children: slots })); });
   await act(async () => {});
 }
 
@@ -54,6 +55,7 @@ async function click(label: string) {
 const dialog = () => host!.querySelector("dialog");
 
 afterEach(() => {
+  frame.due = null;
   act(() => root?.unmount());
   host?.remove();
   root = null; host = null;
@@ -68,6 +70,32 @@ describe("doradaBanner of an open request", () => {
     expect(link?.getAttribute("href")).toBe(COMPARE);
     expect(button(t.withdraw)).not.toBeNull();
     expect(button(t.accept)).toBeNull();
+  });
+
+  it("F4-NAS-R16: names the deadline of the work's open return next to the request; none without a return", async () => {
+    frame.due = { round: 1, dueAt: "2026-11-20T22:59:00.000Z" };
+    await show(portWith(() => [request("open")], async () => "ok").port);
+    expect(host!.querySelector(".banner")!.textContent).toContain("Zatražena dorada, rok 20. studenoga 2026. u 23:59");
+    act(() => root?.unmount()); host?.remove();
+    frame.due = { round: 1, dueAt: null };
+    await show(portWith(() => [request("open")], async () => "ok").port);
+    expect(host!.querySelector(".banner")!.textContent).toContain("Zatražena dorada, bez roka");
+    act(() => root?.unmount()); host?.remove();
+    frame.due = null;
+    await show(portWith(() => [request("open")], async () => "ok").port);
+    expect(host!.querySelector(".banner")!.textContent).not.toContain("Zatražena dorada");
+  });
+
+  it("F4-NAS-R16: tells the frame about a confirmed change, not about a refusal", async () => {
+    const onChanged = vi.fn();
+    const refuse = vi.fn(async (): Promise<ActionOutcome> => "forbidden" as ActionOutcome);
+    await show(portWith(() => [request("open")], refuse).port, COMPARE, onChanged);
+    await click(t.withdraw); await click(t.withdrawConfirm);
+    expect(onChanged).not.toHaveBeenCalled();
+    act(() => root?.unmount()); host?.remove();
+    await show(portWith(() => [request("open")], async () => "ok").port, COMPARE, onChanged);
+    await click(t.withdraw); await click(t.withdrawConfirm);
+    expect(onChanged).toHaveBeenCalledTimes(1);
   });
 
   it("has no comparison link when the frame gives none", async () => {

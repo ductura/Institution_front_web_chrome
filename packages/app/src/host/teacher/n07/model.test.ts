@@ -106,3 +106,16 @@ describe("N-07 fingerprint, check and QR sample", () => {
     expect(text.copied).toBe("Otisak je u međuspremniku (64 znaka, bez razmaka).");
   });
 });
+
+describe("N-07 confirmation code (S-08, as N-04)", () => {
+  it("is the first row of a signed receipt and absent without a code", () => {
+    const v = receiptView(signed(), "DK7M-4Q9P-X2HT-R8VN");
+    expect(v.kind === "submitted" && v.rows[0]).toEqual({ id: "code", label: "Kod potvrde", value: "DK7M-4Q9P-X2HT-R8VN" });
+    const bare = receiptView(signed());
+    expect(bare.kind === "submitted" && bare.rows.map((r) => r.id)).toEqual(["requested", "due", "signed", "version"]);
+  });
+  it("a receipt waiting for its signature has no code row (K3)", () => {
+    const v = receiptView(ready({ kind: "ceka", revision: 1, requestedAt: "2026-11-05T20:14:07.482Z" }), "DK7M-4Q9P-X2HT-R8VN");
+    expect(v.kind === "pending" && v.rows.map((r) => r.id)).toEqual(["requested", "signed"]);
+  });
+});
