@@ -30,11 +30,6 @@ export function groupPath(courseId: string, group: string): string {
   return `/nastavnik/kolegiji/${encodeURIComponent(courseId)}/grupe/${encodeURIComponent(group)}`;
 }
 
-/** The route segment back to a group name; a malformed escape is no group. */
-export function groupFromSegment(segment: string): string {
-  try { return decodeURIComponent(segment); } catch { return ""; }
-}
-
 export function stateOf(work: RosterWork): GroupWorkState {
   switch (work.status) {
     case "submitted": return "submitted";
