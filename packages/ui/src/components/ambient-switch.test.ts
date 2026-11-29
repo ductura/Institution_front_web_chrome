@@ -1,0 +1,103 @@
+import { readFileSync } from "node:fs";
+
+import { describe, expect, it } from "vitest";
+
+// VIZ-STAKLO 5/5: the light fields lie on the ground behind every screen (Figma
+// ambient 228:260-262 on the ground 6:158), and every choice of a few is the glass
+// switch (Figma Prekidač 229:105287, `.segmented`): a faint pill, the open choice a
+// brighter pill in full ink.
+const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
+const LAYER = read("../tokens/prototype.css");
+const GLOBALS = read("../tokens/globals.css");
+const SEG = read("./segmented/SegmentedControl.module.css");
+const BUTTON = read("./Button.module.css");
+const SIDE = read("./side-shell/SideShell.module.css");
+const STEP = read("../submission-step/submission-step.module.css");
+
+const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** The declarations of the first rule whose selector is exactly `selector`. */
+function decls(source: string, selector: string): string {
+  const at = source.search(new RegExp(`(^|\\n|\\})\\s*${escape(selector)}\\s*\\{`));
+  if (at === -1) throw new Error(`no rule for ${selector}`);
+  const open = source.indexOf("{", at);
+  return source.slice(open + 1, source.indexOf("}", open));
+}
+
+function value(block: string, name: string): string {
+  const match = block.match(new RegExp(`(?:^|[;\\s{])${escape(name)}:\\s*([^;]+);`));
+  if (!match) throw new Error(`no ${name}`);
+  return match[1]!.trim().toLowerCase();
+}
+
+const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const over = (top: number[], alpha: number, under: number[]) => top.map((c, i) => c * alpha + under[i]! * (1 - alpha));
+function contrast(a: number[], b: number[]): number {
+  const lum = (c: number[]) => {
+    const [r, g, bl] = c.map((v) => {
+      const s = v / 255;
+      return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r! + 0.7152 * g! + 0.0722 * bl!;
+  };
+  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+  return (hi! + 0.05) / (lo! + 0.05);
+}
+
+describe("the light fields lie on the ground (VIZ-STAKLO 5/5)", () => {
+  it("paints the body, the side shell and the editor frame with the ambient over the ground, fixed", () => {
+    const body = decls(LAYER, "body:not(:has(#prijava-kartica, #pocetna-naslov))");
+    expect(value(body, "background")).toBe("var(--ambient), var(--ground)");
+    expect(value(body, "background-attachment")).toBe("fixed");
+    const shell = decls(SIDE, ".shell");
+    expect(value(shell, "background")).toBe("var(--ambient), var(--ground)");
+    expect(value(shell, "background-attachment")).toBe("fixed");
+  });
+
+  it("turns the light fields off with reduced transparency", () => {
+    const at = LAYER.indexOf("@media (prefers-reduced-transparency: reduce)");
+    expect(LAYER.slice(at, LAYER.indexOf("\n}\n", at))).toContain("--ambient: linear-gradient(transparent, transparent);");
+  });
+
+  it("makes the side rail and the step bar glass-bar with the blur on a layer", () => {
+    const side = decls(SIDE, ".side");
+    expect(value(side, "background")).toBe("var(--glass-fill), var(--glass-bar)");
+    expect(value(side, "isolation")).toBe("isolate");
+    expect(() => value(side, "backdrop-filter")).toThrow();
+    expect(value(decls(SIDE, ".side::before"), "backdrop-filter")).toBe("var(--glass-blur)");
+    const bar = decls(STEP, ".bar");
+    expect(value(bar, "background")).toBe("var(--glass-fill), var(--glass-bar)");
+    expect(() => value(bar, "backdrop-filter")).toThrow();
+    expect(value(decls(STEP, ".bar::before"), "backdrop-filter")).toBe("var(--glass-blur)");
+  });
+});
+
+describe("every choice of a few is the glass switch (VIZ-STAKLO 5/5)", () => {
+  it("draws `.segmented`, the SegmentedControl and tone=segment as one pill", () => {
+    const pill = "color-mix(in srgb, var(--ink) 4%, transparent)";
+    const on = "color-mix(in srgb, var(--ink) 8%, transparent)";
+    expect(value(decls(LAYER, ".segmented"), "background")).toBe(pill);
+    expect(value(decls(LAYER, ".segmented"), "border-radius")).toBe("999px");
+    expect(value(decls(SEG, ".seg"), "background")).toBe(pill);
+    expect(value(decls(SEG, ".seg"), "border-radius")).toBe("999px");
+    expect(value(decls(SEG, '.seg :is(button, a)[aria-pressed="true"]'), "background")).toBe(on);
+    expect(value(decls(LAYER, '.segmented > button:not([data-tone]):is([aria-pressed="true"], [aria-selected="true"])'), "background")).toBe(on);
+    expect(value(decls(BUTTON, '.button[data-tone="segment"]:is([aria-pressed="true"], [aria-selected="true"])'), "background")).toBe(on);
+    for (const block of [decls(SEG, ".seg :is(button, a)"), decls(LAYER, ".segmented > button:not([data-tone])"), decls(BUTTON, '.button[data-tone="segment"]')]) {
+      expect(value(block, "color")).toBe("var(--ink-3)");
+      expect(value(block, "border-radius")).toBe("999px");
+    }
+  });
+
+  it("keeps the switch readable on dark glass-card over the ground (Dizajner: 5.13 and 6.73)", () => {
+    const root = decls(GLOBALS, ":root");
+    const layer = decls(LAYER, ":root");
+    const top = parseInt(value(layer, "--glass-fill").match(/#ffffff([0-9a-f]{2})/)![1]!, 16) / 255;
+    const ink = rgb(value(root, "--ink"));
+    const card = over([255, 255, 255], top, over(rgb(value(root, "--card")), 0.76, rgb(value(root, "--ground"))));
+    const pill = over(ink, 0.04, card);
+    const pressed = over(ink, 0.08, pill);
+    expect(contrast(rgb(value(root, "--ink-3")), pill)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(ink, pressed)).toBeGreaterThanOrEqual(4.5);
+  });
+});
