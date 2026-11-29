@@ -13,7 +13,7 @@ import { createTocStore, EMPTY_TOC, goToHeading, moveChapterInEditor, type TocEd
 import { Button, Select, TextArea, TextField } from "@ductura/ui";
 
 import {
-  draftRows, dragSteps, EMPTY_PLAN, loadNotes, MAX_DEFINITION_LENGTH, MAX_NOTE_LENGTH, MAX_PLAN_ITEMS, MAX_QUESTION_LENGTH, MAX_TERM_LENGTH, countCutNotes,
+  draftRows, dragSteps, EMPTY_PLAN, loadNotes, MAX_DEFINITION_LENGTH, MAX_NOTE_LENGTH, MAX_PLAN_ITEMS, MAX_QUESTION_LENGTH, MAX_TERM_LENGTH, countCutNotes, documentIdOfWorkPartsKey,
   threadRows, withoutTerm, withPurpose, withQuestion, withTerm, type DraftPlan, type NoteStorage, type TermKind,
 } from "./draft-model";
 import { draftHr as t } from "./messages.hr";
@@ -51,7 +51,16 @@ function waitForWrites(documentId: string): Promise<unknown> {
 type Load = "loading" | "ready" | "signedOut" | "unavailable";
 type Save = "idle" | "saving" | "saved" | "failed" | "signedOut";
 
-export function DraftPanelHost({ editor, documentId, legacyKey, storage, plans }: { editor: TocEditor | null; documentId: string | null; legacyKey?: string; storage?: NoteStorage | null; plans?: PlanApi }) {
+type HostProps = { editor: TocEditor | null; storage?: NoteStorage | null; plans?: PlanApi } & (
+  | { workId: string; documentId?: undefined; legacyKey?: undefined }
+  | { workId?: undefined; documentId: string | null; legacyKey?: string }
+);
+
+/** `workId` is the editor's work-parts key (the caller's old prop): the document id and the old local-notes key come from it. */
+export function DraftPanelHost(props: HostProps) {
+  const { editor, storage, plans } = props;
+  const documentId = props.workId !== undefined ? documentIdOfWorkPartsKey(props.workId) : props.documentId;
+  const legacyKey = props.workId !== undefined ? props.workId : props.legacyKey;
   const store = useMemo(() => createTocStore(editor), [editor]);
   const toc = useSyncExternalStore(store.subscribe, store.getSnapshot, () => EMPTY_TOC);
   const api = useMemo(() => plans ?? createPlanApi(), [plans]);

@@ -42,6 +42,16 @@ const field = (root: HTMLElement, label: string) => {
 };
 
 describe("DraftPanelHost over the server plan", () => {
+  it("takes the work-parts key as workId (the toolbar\'s prop) and reads the plan of that document", async () => {
+    const { plans } = api({ kind: "ready", plan: { question: "Zašto ljeto?", purposes: {}, terms: [] } });
+    host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    const key = `ductura.editor.work-parts:${JSON.stringify(["x", "doc-7"])}`;
+    await act(async () => { root!.render(createElement(DraftPanelHost, { editor: null, workId: key, storage: null, plans })); });
+    expect(plans.read).toHaveBeenCalledWith("doc-7");
+  });
+
   it("shows the plan the server keeps, in the Nit and the Pojmovnik", async () => {
     const { plans } = api({ kind: "ready", plan: { question: "Zašto ljeto?", purposes: {}, terms: [{ term: "RAM", definition: "radna memorija", kind: "abbreviation" }] } });
     const el = await mount(plans);
