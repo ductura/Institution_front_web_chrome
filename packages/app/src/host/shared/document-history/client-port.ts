@@ -12,7 +12,7 @@ export function clientDocumentHistoryPort(call: Call = createApi()): DocumentHis
   return {
     async read(workId): Promise<HistoryRead> {
       try {
-        const result = await call("work.imports.get", { params: { documentId: workId }, query: {}, body: undefined });
+        const result = await call("work.imports.get", { params: { documentId: workId }, query: undefined, body: undefined });
         if (!result.ok) return { kind: result.status === 401 ? "signedOut" : "unavailable" };
         const imports: ImportRecord[] = [];
         for (const item of result.body.imports) {
