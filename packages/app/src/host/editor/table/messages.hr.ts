@@ -1,0 +1,22 @@
+// ED-84: tekstovi tablice (izbornik Umetni i dijalog), prema prototipu (dijalog „Tablica”, features.js).
+export const tableHr = {
+  insert: "Tablica…",
+  dialogTitle: "Tablica",
+  dialogHint: "Tablica dobiva broj sama. Naslov ide iznad tablice, izvor ispod nje.",
+  cells: "Ćelije",
+  cellsHint: "Svaki redak u novi red, stupci odvojeni znakom |.",
+  header: "Prvi redak je zaglavlje",
+  title: "Naslov (ide iznad tablice)",
+  source: "Izvor (ide ispod tablice)",
+  sourcePlaceholder: "npr. izrada autora",
+  counter: (length: number, max: number) => `${length} od ${max} znakova`,
+  empty: "Upišite barem jednu ćeliju.",
+  tooLong: (length: number, max: number) => `Tekst je predug: ${length} od najviše ${max} znakova.`,
+  tooMany: (max: number) => `Tablica može imati najviše ${max} ćelija.`,
+  invalid: "Tablicu nije moguće spremiti. Provjerite ćelije, naslov i izvor.",
+  refused: "Tablicu nije moguće umetnuti. Unos je zadržan.",
+  confirm: "Umetni",
+  cancel: "Odustani",
+  disabledSchema: "Tablica traži rad u novom obliku dokumenta.",
+  disabledReadOnly: "Rad se ne može uređivati.",
+} as const;
