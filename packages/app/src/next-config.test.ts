@@ -22,8 +22,9 @@ describe("next.config (LOK-WEB-6)", () => {
     );
   });
 
-  it("redirects the bare root to the app, where sign-out ends (WEB-KORIJEN-PREUSMJERI)", async () => {
-    expect(await nextConfig.redirects?.()).toContainEqual({ source: "/", destination: "/aplikacija", basePath: false, permanent: false });
+  it("leaves the bare root to the preloader outside Vercel (WEB-KORIJEN-PREUSMJERI)", async () => {
+    if (process.env.VERCEL === "1") return;
+    expect((await nextConfig.redirects?.())?.some((r) => r.source === "/")).toBe(false);
   });
 
   it("sends the frame's CSP on every code-run page and on nothing else (PL-CSP-OKVIR)", async () => {

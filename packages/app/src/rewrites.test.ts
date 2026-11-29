@@ -6,6 +6,7 @@ import {
   institutionRewrites,
   institutionServerUrl,
   legacyAuthRedirects,
+  standaloneDeployment,
 } from "./rewrites";
 
 const SERVER = "http://127.0.0.1:4010";
@@ -69,14 +70,25 @@ describe("institutionRedirects (F4-STU-R01)", () => {
   it("sends the root /prijava of the server's failed sign-in to the app's own /prijava, not permanently", () => {
     expect(institutionRedirects()).toEqual([
       { source: "/prijava", destination: "/aplikacija/prijava", basePath: false, permanent: false },
-      { source: "/", destination: "/aplikacija", basePath: false, permanent: false },
     ]);
   });
 
-  it("sends only the exact root to the app, so no other path of the origin is touched (WEB-KORIJEN-PREUSMJERI)", () => {
-    const sources = institutionRedirects().map((r) => r.source);
-    expect(sources).toContain("/");
-    expect(sources.some((s) => s.includes(":") || s.includes("*") || s.includes("("))).toBe(false);
-    expect(institutionRedirects().every((r) => r.permanent === false && r.basePath === false)).toBe(true);
+  it("leaves the root to the preloader unless the app stands alone (WEB-KORIJEN-PREUSMJERI)", () => {
+    expect(institutionRedirects().some((r) => r.source === "/")).toBe(false);
+    expect(institutionRedirects(false).some((r) => r.source === "/")).toBe(false);
+  });
+
+  it("on a standalone deployment sends only the exact root to the app, not permanently (WEB-KORIJEN-PREUSMJERI)", () => {
+    const rules = institutionRedirects(true);
+    expect(rules).toContainEqual({ source: "/", destination: "/aplikacija", basePath: false, permanent: false });
+    expect(rules.some((r) => /[:*(]/.test(r.source))).toBe(false);
+    expect(rules.every((r) => r.permanent === false && r.basePath === false)).toBe(true);
+  });
+});
+
+describe("standaloneDeployment (WEB-KORIJEN-PREUSMJERI)", () => {
+  it("is true only for Vercel's VERCEL=1", () => {
+    expect(standaloneDeployment("1")).toBe(true);
+    for (const v of [undefined, "", "0", "true"]) expect(standaloneDeployment(v)).toBe(false);
   });
 });
