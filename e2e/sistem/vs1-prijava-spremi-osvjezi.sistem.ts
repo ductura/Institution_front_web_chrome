@@ -88,6 +88,27 @@ async function openedValues(open: Response | APIResponse, sentence: string): Pro
   return { documentId: body.documentId, revision: body.currentRevision, text, hash, body };
 }
 
+/**
+ * VS-1.10 replay. `page.request` reuses a keep-alive socket that the edge may have closed while the
+ * test was idle, which surfaces as ECONNRESET before any response (no server answer to act on;
+ * the idempotency key makes a repeat safe). Only that is retried (at most twice), with the same clientTransactionId and the same
+ * bytes: the commit being replayed already happened, so a retry that does reach the server is the
+ * duplicate this step asserts, and the revision is checked afterwards through evidence/open. Any
+ * other error, and any HTTP status, fails the step at once.
+ */
+async function replayCommit(page: Page, request: { headers: Record<string, string>; body: string }) {
+  let resets = 0;
+  for (;;) {
+    try {
+      const response = await page.request.post('/api/v1/evidence/commit', { headers: request.headers, data: request.body });
+      return { response, resets };
+    } catch (error) {
+      if (!/ECONNRESET|socket hang up/i.test(String(error)) || resets >= 2) throw error;
+      resets += 1;
+    }
+  }
+}
+
 /** Headers of a browser request that a replay may send again (no cookie or framing). */
 function replayHeaders(headers: Record<string, string>) {
   const skip = new Set(['cookie', 'host', 'content-length', 'connection']);
@@ -195,7 +216,7 @@ test('VS-1: kroz Preloader student piše u isporučenom packages/app, spremanje 
   expect(before.text).toContain(sentence);
 
   await test.step('VS-1.10: isti ključ i isti bajtovi daju jednu reviziju', async () => {
-    const replay = await page.request.post('/api/v1/evidence/commit', { headers: before.request.headers, data: before.request.body });
+    const { response: replay, resets } = await replayCommit(page, before.request);
     const body = await replay.json().catch(() => null);
     expect(replay.status(), `ponovljeni zahtjev: ${JSON.stringify(body)}`).toBe(200);
     expect(body).toMatchObject({ status: 'duplicate', revision: before.revision });
@@ -206,7 +227,7 @@ test('VS-1: kroz Preloader student piše u isporučenom packages/app, spremanje 
     const now = await openedValues(open, sentence);
     expect(now.revision, 'nakon ponavljanja i dalje ista revizija').toBe(before.revision);
     expect(now.hash).toBe(before.hash);
-    claims['VS-1.10'] = `ponovljeni zahtjev (isti clientTransactionId, isti bajtovi): HTTP 200 duplicate, revizija ostaje ${before.revision}`;
+    claims['VS-1.10'] = `ponovljeni zahtjev (isti clientTransactionId, isti bajtovi): HTTP 200 duplicate, revizija ostaje ${before.revision}${resets ? `; ${resets}× mrežni reset prije odgovora` : ''}`;
   });
 
   await test.step('VS-1.8: nakon osvježavanja rečenica je i dalje u radu', async () => {
