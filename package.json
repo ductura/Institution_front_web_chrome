@@ -21,7 +21,8 @@
     "next:dev": "next dev -p 3000",
     "next:build": "next build",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "ci:local": "node scripts/ci-local.mjs"
+    "ci:local": "node scripts/ci-local.mjs",
+    "tekst:lint": "node scripts/tekst-lint/cli.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.13.0",
