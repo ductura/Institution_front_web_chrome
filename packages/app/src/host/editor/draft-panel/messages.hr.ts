@@ -32,6 +32,7 @@ export const draftHr = {
   kindAbbreviation: "Kratica",
   addTerm: "Dodaj u pojmovnik",
   removeTerm: "Ukloni",
+  termLimit: "Pojmovnik je pun (najviše 200 unosa). Uklonite neki unos prije dodavanja novog.",
   termIncomplete: "Upišite pojam i objašnjenje.",
   moved: "Poglavlje je pomaknuto.",
 } as const;

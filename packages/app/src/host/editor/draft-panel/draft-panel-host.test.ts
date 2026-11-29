@@ -15,11 +15,11 @@ let root: Root | null = null;
 let host: HTMLElement | null = null;
 afterEach(() => { act(() => root?.unmount()); host?.remove(); root = null; host = null; });
 
-async function mount(plans: PlanApi, documentId: string | null = "doc-1", storage: { getItem: (k: string) => string | null; setItem: (k: string, v: string) => void } | null = null) {
+async function mount(plans: PlanApi, documentId: string | null = "doc-1", storage: { getItem: (k: string) => string | null; setItem: (k: string, v: string) => void } | null = null, legacyKey?: string) {
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
-  await act(async () => { root!.render(createElement(DraftPanelHost, { editor: null, documentId, storage, plans })); });
+  await act(async () => { root!.render(createElement(DraftPanelHost, { editor: null, documentId, legacyKey, storage, plans })); });
   return host;
 }
 const api = (read: PlanRead | (() => PlanRead), write: PlanWrite = "saved") => {
@@ -103,6 +103,33 @@ describe("DraftPanelHost over the server plan", () => {
     const second = api({ kind: "ready", plan: { ...EMPTY_PLAN, question: "q" } });
     await mount(second.plans, "doc-1", storage);
     expect(second.writes).toHaveLength(0);
+  });
+  it("moves notes stored under the old work-parts key", async () => {
+    const legacy = 'ductura.editor.work-parts:["s","doc-1"]';
+    const storage = { getItem: (k: string) => (k === `ductura.draft-notes.${legacy}` ? JSON.stringify({ [id(1)]: "stara" }) : null), setItem: () => undefined };
+    const { plans, writes } = api({ kind: "ready", plan: EMPTY_PLAN });
+    await mount(plans, "doc-1", storage, legacy);
+    expect(writes[0]!.plan.purposes).toEqual({ [id(1)]: "stara" });
+  });
+  it("refuses a term beyond the 200 the server keeps", async () => {
+    const terms = Array.from({ length: 200 }, (_, i) => ({ term: `t${i}`, definition: "d", kind: "term" as const }));
+    const { plans, writes } = api({ kind: "ready", plan: { ...EMPTY_PLAN, terms } });
+    const el = await mount(plans);
+    await type(field(el, "Pojam ili kratica") as HTMLInputElement, "novi");
+    await type(field(el, "Objašnjenje") as HTMLTextAreaElement, "x");
+    await click(byText(el, "Dodaj u pojmovnik"));
+    expect(writes).toHaveLength(0);
+    expect(el.textContent).toContain("Pojmovnik je pun");
+  });
+  it("writes a pending edit when the panel closes without a blur", async () => {
+    const { plans, writes } = api({ kind: "ready", plan: EMPTY_PLAN });
+    const el = await mount(plans);
+    await type(field(el, "Pitanje rada") as HTMLInputElement, "Što je nit?");
+    expect(writes).toHaveLength(0);
+    await act(async () => { root!.unmount(); });
+    root = null;
+    expect(writes).toHaveLength(1);
+    expect(writes[0]!.plan.question).toBe("Što je nit?");
   });
   it("without a work id it makes no call", async () => {
     const { plans } = api({ kind: "ready", plan: EMPTY_PLAN });

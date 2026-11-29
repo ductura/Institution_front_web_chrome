@@ -13,7 +13,7 @@ import { createTocStore, EMPTY_TOC, goToHeading, moveChapterInEditor, type TocEd
 import { Button, Select, TextArea, TextField } from "@ductura/ui";
 
 import {
-  draftRows, dragSteps, EMPTY_PLAN, loadNotes, MAX_DEFINITION_LENGTH, MAX_NOTE_LENGTH, MAX_QUESTION_LENGTH, MAX_TERM_LENGTH, pruneNotes,
+  draftRows, dragSteps, EMPTY_PLAN, loadNotes, MAX_DEFINITION_LENGTH, MAX_NOTE_LENGTH, MAX_PLAN_ITEMS, MAX_QUESTION_LENGTH, MAX_TERM_LENGTH, pruneNotes,
   threadRows, withoutTerm, withPurpose, withQuestion, withTerm, type DraftPlan, type NoteStorage, type TermKind,
 } from "./draft-model";
 import { draftHr as t } from "./messages.hr";
@@ -30,7 +30,7 @@ function browserStorage(): NoteStorage | null {
 type Load = "loading" | "ready" | "signedOut" | "unavailable";
 type Save = "idle" | "saving" | "saved" | "failed" | "signedOut";
 
-export function DraftPanelHost({ editor, documentId, storage, plans }: { editor: TocEditor | null; documentId: string | null; storage?: NoteStorage | null; plans?: PlanApi }) {
+export function DraftPanelHost({ editor, documentId, legacyKey, storage, plans }: { editor: TocEditor | null; documentId: string | null; legacyKey?: string; storage?: NoteStorage | null; plans?: PlanApi }) {
   const store = useMemo(() => createTocStore(editor), [editor]);
   const toc = useSyncExternalStore(store.subscribe, store.getSnapshot, () => EMPTY_TOC);
   const api = useMemo(() => plans ?? createPlanApi(), [plans]);
@@ -49,10 +49,12 @@ export function DraftPanelHost({ editor, documentId, storage, plans }: { editor:
   const latest = useRef<DraftPlan>(EMPTY_PLAN);
   const writing = useRef(false);
   const again = useRef(false);
+  const dirty = useRef(false);
 
   // One write at a time; the newest plan is always the one that ends up on the server.
   const flush = useCallback(async () => {
     if (documentId === null) return;
+    dirty.current = false;
     if (writing.current) { again.current = true; return; }
     writing.current = true;
     setSave("saving");
@@ -69,7 +71,11 @@ export function DraftPanelHost({ editor, documentId, storage, plans }: { editor:
     latest.current = next;
     setPlan(next);
     if (write) void flush();
+    else dirty.current = true;
   }, [flush]);
+
+  // Closing the dialog unmounts a focused field without a blur: write what is still pending.
+  useEffect(() => () => { if (dirty.current) void flush(); }, [flush]);
 
   useEffect(() => {
     if (documentId === null) return undefined;
@@ -81,7 +87,8 @@ export function DraftPanelHost({ editor, documentId, storage, plans }: { editor:
       let next = answer.plan;
       // Notes kept in this browser before the plan lived on the server move over once, only into an empty plan.
       const empty = next.question === null && next.terms.length === 0 && Object.keys(next.purposes).length === 0;
-      const local = empty ? loadNotes(noteStore, documentId) : {};
+      const old = empty ? loadNotes(noteStore, legacyKey ?? documentId) : {};
+      const local = Object.keys(old).length > 0 || legacyKey === undefined ? old : loadNotes(noteStore, documentId);
       const moved = Object.keys(local).length > 0;
       if (moved) next = { ...next, purposes: local };
       latest.current = next;
@@ -90,7 +97,7 @@ export function DraftPanelHost({ editor, documentId, storage, plans }: { editor:
       if (moved) void flush();
     }).catch(() => { if (active) setLoad("unavailable"); });
     return () => { active = false; };
-  }, [api, documentId, noteStore, attempt, flush]);
+  }, [api, documentId, legacyKey, noteStore, attempt, flush]);
 
   // A purpose of a deleted heading is dropped from the plan (and so from the server on the next save).
   useEffect(() => {
@@ -124,6 +131,7 @@ export function DraftPanelHost({ editor, documentId, storage, plans }: { editor:
   const addTerm = () => {
     const next = withTerm(plan, draft);
     if (next === plan) { setDraftError(true); return; }
+    if (plan.terms.length >= MAX_PLAN_ITEMS && next.terms.length > plan.terms.length) { setDraftError(true); return; }
     setDraftError(false);
     setDraft({ term: "", definition: "", kind: draft.kind });
     commit(next, true);
@@ -211,7 +219,7 @@ export function DraftPanelHost({ editor, documentId, storage, plans }: { editor:
         <TextArea label={t.definitionLabel} maxLength={MAX_DEFINITION_LENGTH} value={draft.definition} onChange={(e) => setDraft({ ...draft, definition: e.target.value })} />
         <Select label={t.kindLabel} value={draft.kind} options={[{ value: "term", label: t.kindTerm }, { value: "abbreviation", label: t.kindAbbreviation }]}
           onChange={(e) => setDraft({ ...draft, kind: e.target.value === "abbreviation" ? "abbreviation" : "term" })} />
-        {draftError && <p role="alert">{t.termIncomplete}</p>}
+        {draftError && <p role="alert">{plan.terms.length >= MAX_PLAN_ITEMS ? t.termLimit : t.termIncomplete}</p>}
         <Button onClick={addTerm}>{t.addTerm}</Button>
       </section>
       {save === "failed" && (

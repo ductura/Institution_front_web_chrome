@@ -497,7 +497,7 @@ export function StudentToolbar({ workPartsKey, footnoteDialog, confirmedWorkSche
       {dialog === "structure" && (
         <Dialog open title={toolbarBehaviourHr.viewStructure} onClose={() => setDialog(null)}
           actions={<Button onClick={() => setDialog(null)}>{toolbarBehaviourHr.viewStructureClose}</Button>}>
-          <DraftPanelHost editor={editor as unknown as TocEditor | null} documentId={documentIdOfWorkPartsKey(workPartsKey)} />
+          <DraftPanelHost editor={editor as unknown as TocEditor | null} documentId={documentIdOfWorkPartsKey(workPartsKey)} legacyKey={workPartsKey} />
         </Dialog>
       )}
       {dialog === "phrases" && editor && <PhrasesDialog onClose={() => setDialog(null)}
