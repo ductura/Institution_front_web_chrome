@@ -37,12 +37,12 @@ function portWith(requests: () => RevisionRequest[], withdraw: RevisionPort["wit
   return { port, list };
 }
 
-async function show(port: RevisionPort, compareHref?: string) {
+async function show(port: RevisionPort, compareHref?: string, onChanged?: () => void) {
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
   const slots = (s: RevisionSlots) => h(Fragment, null, s.action, s.banner, s.dialog);
-  await act(async () => { root!.render(h(RevisionSection, { documentId: "izmisljeni-rad-0001", current: () => true, port, compareHref, children: slots })); });
+  await act(async () => { root!.render(h(RevisionSection, { documentId: "izmisljeni-rad-0001", current: () => true, port, compareHref, onChanged, children: slots })); });
   await act(async () => {});
 }
 
@@ -84,6 +84,18 @@ describe("doradaBanner of an open request", () => {
     frame.due = null;
     await show(portWith(() => [request("open")], async () => "ok").port);
     expect(host!.querySelector(".banner")!.textContent).not.toContain("Zatražena dorada");
+  });
+
+  it("F4-NAS-R16: tells the frame about a confirmed change, not about a refusal", async () => {
+    const onChanged = vi.fn();
+    const refuse = vi.fn(async (): Promise<ActionOutcome> => "forbidden" as ActionOutcome);
+    await show(portWith(() => [request("open")], refuse).port, COMPARE, onChanged);
+    await click(t.withdraw); await click(t.withdrawConfirm);
+    expect(onChanged).not.toHaveBeenCalled();
+    act(() => root?.unmount()); host?.remove();
+    await show(portWith(() => [request("open")], async () => "ok").port, COMPARE, onChanged);
+    await click(t.withdraw); await click(t.withdrawConfirm);
+    expect(onChanged).toHaveBeenCalledTimes(1);
   });
 
   it("has no comparison link when the frame gives none", async () => {

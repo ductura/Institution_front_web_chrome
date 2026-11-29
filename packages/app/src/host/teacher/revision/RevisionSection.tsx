@@ -31,8 +31,10 @@ type Read = { kind: "loading" } | { kind: "unavailable" } | { kind: "ready"; req
  */
 export type RevisionSlots = { action: ReactNode; banner: ReactNode; dialog: ReactNode };
 
-export default function RevisionSection({ documentId, current, port = revisionPort, compareHref, children }: {
+export default function RevisionSection({ documentId, current, port = revisionPort, compareHref, onChanged, children }: {
   documentId: string; current: () => boolean; port?: RevisionPort;
+  /** Called after a confirmed change (new, withdrawn, accepted or reopened request), so the frame can re-read its facts. */
+  onChanged?: () => void;
   /** Link of the banner to the comparison with the submitted version; none when the frame has no such page. */
   compareHref?: string;
   /** The frame places the button in the heading actions and the banner under the heading, as the prototype does. */
@@ -60,6 +62,7 @@ export default function RevisionSection({ documentId, current, port = revisionPo
     return () => { live = false; };
   }, [documentId, port, current, attempt]);
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
+  const changed = useCallback(() => { setAttempt((n) => n + 1); onChanged?.(); }, [onChanged]);
 
   if (read.kind === "loading") return <>{children({ action: null, banner: <p role="status">{t.loading}</p>, dialog: null })}</>;
   if (read.kind === "unavailable") {
@@ -75,7 +78,7 @@ export default function RevisionSection({ documentId, current, port = revisionPo
     setBusy(true); setFailure(null);
     const outcome = await toastWhenConfirmed(async () => { const o = await run(); return { ok: o === "ok", o }; }, toasts.show, done);
     setBusy(false);
-    if (outcome.o === "ok") reload(); else setFailure(outcome.o);
+    if (outcome.o === "ok") changed(); else setFailure(outcome.o);
   };
   const banners = (
     <>
@@ -117,7 +120,7 @@ export default function RevisionSection({ documentId, current, port = revisionPo
     banner: banners,
     dialog: <>
       {open && <AskDialog documentId={documentId} port={port} onClose={() => setOpen(false)}
-        onSent={() => { setOpen(false); toasts.show(t.sent); reload(); }} />}
+        onSent={() => { setOpen(false); toasts.show(t.sent); changed(); }} />}
       {withdrawDialog}
     </>,
   })}</>;
