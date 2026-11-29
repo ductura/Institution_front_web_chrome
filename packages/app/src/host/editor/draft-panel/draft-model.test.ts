@@ -70,3 +70,53 @@ describe("chapter notes", () => {
     expect(saveNotes({ getItem: () => null, setItem: () => { throw new Error("full"); } }, "w1", {})).toBe(false);
   });
 });
+
+// F4-PM2-R15: the plan on the server. Invented headings and terms only.
+import { documentIdOfWorkPartsKey, EMPTY_PLAN, MAX_DEFINITION_LENGTH, MAX_TERM_LENGTH, planBody, planFromServer, threadRows, withoutTerm, withPurpose, withQuestion, withTerm } from "./draft-model";
+
+describe("the plan of the Draft panel", () => {
+  it("reads the server's answer and drops what is malformed", () => {
+    const plan = planFromServer({ question: "Zašto ljeto?", purposes: [{ nodeId: id(1), purpose: "uvod" }, { nodeId: 5 }], terms: [{ term: "RAM", definition: "memorija", kind: "abbreviation" }, { term: "x", definition: "y", kind: "other" }], updatedAt: null });
+    expect(plan).toEqual({ question: "Zašto ljeto?", purposes: { [id(1)]: "uvod" }, terms: [{ term: "RAM", definition: "memorija", kind: "abbreviation" }] });
+    expect(planFromServer(null)).toEqual(EMPTY_PLAN);
+    expect(planFromServer({ question: "", purposes: "x", terms: 3 })).toEqual(EMPTY_PLAN);
+  });
+  it("sends only live chapters, cleaned to the server's limits", () => {
+    const plan = withPurpose(withPurpose(EMPTY_PLAN, id(1), `${"a".repeat(400)}  `), id(3), "druga");
+    const body = planBody(plan, [id(1)]);
+    expect(body.purposes).toHaveLength(1);
+    expect(body.purposes[0]!.purpose).toHaveLength(MAX_NOTE_LENGTH);
+    expect(planBody(plan, [id(1), id(3)]).purposes).toHaveLength(2);
+    expect(planBody({ ...EMPTY_PLAN, purposes: { "not-an-id": "x" } }).purposes).toEqual([]);
+  });
+  it("a purpose cannot start or end with a blank, as the server refuses it", () => {
+    const body = planBody({ ...EMPTY_PLAN, purposes: { [id(1)]: "  ab  " } });
+    expect(body.purposes[0]!.purpose).toBe("ab");
+  });
+  it("blank question is null", () => {
+    expect(withQuestion(EMPTY_PLAN, "   ").question).toBeNull();
+    expect(planBody(withQuestion(EMPTY_PLAN, " tko? ")).question).toBe("tko?");
+  });
+  it("adds a term once per kind, replaces its definition, and refuses blanks", () => {
+    let plan = withTerm(EMPTY_PLAN, { term: "Ljeto", definition: "godišnje doba", kind: "term" });
+    plan = withTerm(plan, { term: "ljeto", definition: "toplo doba", kind: "term" });
+    plan = withTerm(plan, { term: "Ljeto", definition: "kratica?", kind: "abbreviation" });
+    expect(plan.terms.map((t) => [t.kind, t.definition])).toEqual([["term", "toplo doba"], ["abbreviation", "kratica?"]]);
+    expect(withTerm(plan, { term: " ", definition: "x", kind: "term" })).toBe(plan);
+    expect(withTerm(plan, { term: "x", definition: "", kind: "term" })).toBe(plan);
+    expect(withoutTerm(plan, "abbreviation", "Ljeto").terms).toHaveLength(1);
+    const long = withTerm(EMPTY_PLAN, { term: "t".repeat(200), definition: "d".repeat(900), kind: "term" });
+    expect(long.terms[0]!.term).toHaveLength(MAX_TERM_LENGTH);
+    expect(long.terms[0]!.definition).toHaveLength(MAX_DEFINITION_LENGTH);
+  });
+  it("the Nit lists the chapters that have a purpose, in document order", () => {
+    const plan = withPurpose(withPurpose(EMPTY_PLAN, id(6), "kraj"), id(1), "početak");
+    expect(threadRows(entries, plan).map((r) => [r.number, r.purpose])).toEqual([["1", "početak"], ["3", "kraj"]]);
+  });
+  it("reads the document id out of the toolbar's work-parts key", () => {
+    expect(documentIdOfWorkPartsKey('ductura.editor.work-parts:["scope","doc-1"]')).toBe("doc-1");
+    expect(documentIdOfWorkPartsKey("k")).toBeNull();
+    expect(documentIdOfWorkPartsKey("ductura.editor.work-parts:{broken")).toBeNull();
+    expect(documentIdOfWorkPartsKey('ductura.editor.work-parts:["scope"]')).toBeNull();
+  });
+});
