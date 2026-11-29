@@ -26,6 +26,7 @@ const PEOPLE: { id: string; given: string; family: string; group: string | null;
   { id: "7d2b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c22", given: "Iva", family: "Horvat", group: "Grupa 2", a1: "in_progress", a2: "not_started" },
   { id: "7d2b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c23", given: "Luka", family: "Babić", group: "Grupa 2", a1: "not_started", a2: "submitted" },
   { id: "7d2b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c24", given: "Mate", family: "Zorić", group: "Grupa 3/B", a1: "not_started", a2: "not_started" },
+  { id: "7d2b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c26", given: "Pero", family: "Postotak", group: "Grupa 50%", a1: "submitted", a2: "not_started" },
   { id: "7d2b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c25", given: "Tin", family: "Bezgrupić", group: null, a1: "not_started", a2: "not_started" },
 ];
 
@@ -81,6 +82,15 @@ test("a group of one student shows its exact numbers: no suppression threshold",
   await page.goto(`/aplikacija/nastavnik/kolegiji/${K1}/grupe/${encodeURIComponent("Grupa 3/B")}`);
   await expect(page.getByTestId("grupa-zadatak").nth(0)).toContainText("Predano: 0. Nepredano: 1.");
   await expect(page.getByTestId("grupa-nepredano").nth(0)).toContainText("Mate Zorić");
+});
+
+test("a group name with a percent sign opens its own overview", async ({ page }) => {
+  await teacher(page);
+  await page.goto(`/aplikacija/nastavnik/kolegiji/${K1}/studenti`);
+  await page.getByRole("combobox", { name: "Prikaz" }).selectOption("Grupa 50%");
+  await page.getByTestId("n04-group-overview").click();
+  await expect(page.getByRole("heading", { level: 1, name: "Grupa Grupa 50%" })).toBeVisible();
+  await expect(page.getByTestId("grupa-student").locator(".title")).toHaveText(["Pero Postotak"]);
 });
 
 test("an unknown group is said as not found, not as an empty list", async ({ page }) => {

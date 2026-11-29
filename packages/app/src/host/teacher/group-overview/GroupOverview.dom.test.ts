@@ -40,6 +40,16 @@ describe("GroupOverview", () => {
     expect(host.querySelector('[data-testid="grupa-nema"]')).not.toBeNull();
     expect(host.querySelector('[data-testid="grupa-student"]')).toBeNull();
   });
+  it("returns to this group after sign-in, not to the roster", async () => {
+    const left: string[] = [];
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    const port: CourseStudentsPort = { read: async () => ({ kind: "signedOut" }) };
+    await act(async () => { root?.render(h(HostContext.Provider, { value: HOST }, h(GroupOverview, { courseId: "c1", group: "Grupa A 1", port, leave: (href: string) => { left.push(href); } }))); });
+    expect(left).toHaveLength(1);
+    expect(decodeURIComponent(left[0] ?? "")).toContain("/nastavnik/kolegiji/c1/grupe/Grupa%20A%201");
+  });
   it("says unavailable with a button when the read fails, never an empty list", async () => {
     const host = await render(async () => { throw new Error("x"); }, "A");
     expect(host.querySelector('[role="alert"]')?.textContent).toBe(t.unavailable);

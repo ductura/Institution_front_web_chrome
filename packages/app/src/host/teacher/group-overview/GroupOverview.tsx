@@ -6,7 +6,7 @@ import { appHref } from "../../../../../../src/components/shell/nav";
 import { useHost } from "../../context";
 import { TeacherPage, type TeacherRead } from "../shell/TeacherPage";
 import { loadRoster, rosterPath, unavailablePort, type CourseStudentsPort, type RosterRead } from "../n04/model";
-import { signInWhenSignedOut } from "../n04/port";
+import { goToSignIn } from "../../../../../../src/client/api";
 import { groupOverview, groupPath, stateWords, type GroupOverview as Overview } from "./model";
 import { groupOverviewMessages as text } from "./messages.hr";
 
@@ -16,8 +16,10 @@ import { groupOverviewMessages as text } from "./messages.hr";
  * not submitted works per assignment and the names of those who have not submitted. A failed read says
  * "unavailable" with a button, never an empty list; an unknown group is said, not shown as empty.
  */
-export default function GroupOverview({ courseId, group, port = unavailablePort }: {
+export default function GroupOverview({ courseId, group, port = unavailablePort, leave }: {
   courseId: string; group: string; port?: CourseStudentsPort;
+  /** Where the browser goes to sign in; tests replace it. */
+  leave?: (href: string) => void;
 }) {
   const { base } = useHost();
   const [read, setRead] = useState<RosterRead | null>(null);
@@ -28,11 +30,12 @@ export default function GroupOverview({ courseId, group, port = unavailablePort 
     setRead(null);
     void loadRoster(port, courseId).then((next) => {
       if (!live) return;
-      signInWhenSignedOut(next, base, courseId);
+      // A signed-out read returns here, to this group, not to the roster of N-04.
+      if (next.kind === "signedOut") goToSignIn(appHref(base, groupPath(courseId, group)), leave);
       setRead(next);
     });
     return () => { live = false; };
-  }, [courseId, port, attempt, base]);
+  }, [courseId, group, port, attempt, base, leave]);
 
   const teacherRead: TeacherRead<Overview> | null = read === null ? null
     : read.kind === "ready" ? { kind: "ready", value: groupOverview(read.data.students, group) } : { kind: read.kind };
