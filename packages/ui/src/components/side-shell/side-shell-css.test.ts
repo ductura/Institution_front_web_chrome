@@ -53,6 +53,9 @@ describe("VIZ-POLIR-1: the rail's labels, the open item and the path bar", () =>
     expect(open).toMatch(/color:\s*var\(--ink\)/);
     expect(open).not.toMatch(/font-weight:\s*[6-9]00/);
   });
+  it("does not make the path bar sticky, so the sticky teacher work bar (top 0, z-index 5) is never covered", () => {
+    expect(rule(".topbar")).not.toMatch(/position:\s*sticky/);
+  });
   it("makes the path bar glass with the blur on a layer, and hides it at 640 px and below", () => {
     expect(rule(".topbar")).toMatch(/background:\s*var\(--glass-fill\), var\(--glass-bar\)/);
     expect(rule(".topbar")).not.toMatch(/backdrop-filter/);
