@@ -1,0 +1,113 @@
+// FUN-KOPIJA-WEB-ADMIN: /ustanova/kolegiji over a fake institution server (page.route). The administrator makes a course
+// for 2027/2028 from the course of 2026/2027 with one confirmation; a 409 and a 422 are said and nothing is shown as
+// created. Invented people and courses only.
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "./fixtures/test";
+
+const COURSE = "11111111-1111-4111-8111-111111111111";
+const GROUP_A = "22222222-2222-4222-8222-222222222222";
+const GROUP_B = "55555555-5555-4555-8555-555555555555";
+const T1 = "33333333-3333-4333-8333-333333333333";
+const T2 = "44444444-4444-4444-8444-444444444444";
+const ME = (role: string) => ({ role, displayName: "Ana Izmišljena", institution: { slug: "izm", displayName: "Izmišljeni fakultet za testove" } });
+const ana = { givenName: "Ana", familyName: "Izmišljena" };
+
+type Fake = { posts: unknown[]; reply?: { status: number; body: unknown }; made: boolean };
+
+async function fakeServer(page: Page, role: string, fake: Fake) {
+  await page.route("**/api/v1/me", (route) => route.fulfill({ json: ME(role) }));
+  await page.route("**/api/v1/institution/admin/academic-years", (route) => route.fulfill({ json: { years: fake.made ? ["2027/2028", "2026/2027"] : ["2026/2027"] } }));
+  await page.route("**/api/v1/institution/teachers", (route) => route.fulfill({ json: {
+    pending: [], confirmed: [
+      { personId: T1, name: ana, confirmedAt: "2026-10-01T08:00:00.000Z", forReview: false },
+      { personId: T2, name: { givenName: "Ivo", familyName: "Primjer" }, confirmedAt: "2026-10-02T08:00:00.000Z", forReview: false },
+    ],
+  } }));
+  await page.route("**/api/v1/institution/admin/courses**", async (route) => {
+    if (route.request().method() === "POST") {
+      fake.posts.push(JSON.parse(route.request().postData() ?? "null"));
+      const reply = fake.reply ?? { status: 200, body: { id: "66666666-6666-4666-8666-666666666666", groups: [{ id: GROUP_A, name: "Grupa A" }, { id: GROUP_B, name: "Grupa B" }] } };
+      if (reply.status === 200) fake.made = true;
+      await route.fulfill({ status: reply.status, contentType: "application/json", body: JSON.stringify(reply.body) });
+      return;
+    }
+    const year = new URL(route.request().url()).searchParams.get("academicYear");
+    const courses = year === "2026/2027"
+      ? [{ courseId: COURSE, name: "Izmišljeni seminar", students: 3, holder: { personId: T1, name: ana }, team: [],
+        groups: [{ groupId: GROUP_A, name: "Grupa A", students: 2, teachers: [] }, { groupId: GROUP_B, name: "Grupa B", students: 1, teachers: [] }] }]
+      : year === "2027/2028" && fake.made
+        ? [{ courseId: "66666666-6666-4666-8666-666666666666", name: "Izmišljeni seminar", students: 0, holder: { personId: T1, name: ana }, team: [], groups: [] }]
+        : [];
+    await route.fulfill({ json: { academicYear: year, courses } });
+  });
+}
+
+const serious = async (page: Page) => (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze())
+  .violations.filter((v) => v.impact === "serious" || v.impact === "critical");
+
+test("the administrator makes the course of 2027/2028 from the course of 2026/2027 with one confirmation", async ({ page }) => {
+  const fake: Fake = { posts: [], made: false };
+  await fakeServer(page, "institution_admin", fake);
+  await page.goto("/aplikacija/ustanova/kolegiji");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Kolegiji");
+  expect(await serious(page)).toEqual([]);
+
+  await page.getByRole("button", { name: "Kolegij za sljedeću godinu" }).click();
+  const dialog = page.getByRole("dialog", { name: "Kolegij za sljedeću godinu" });
+  await expect(dialog.getByLabel("Naziv kolegija")).toHaveValue("Izmišljeni seminar");
+  await expect(dialog.getByLabel("Akademska godina")).toHaveValue("2027/2028");
+  await expect(dialog.getByLabel("Nositelj kolegija")).toHaveValue(T1);
+  await expect(dialog.getByLabel("Seminarske grupe")).toHaveValue("Grupa A\nGrupa B");
+  expect(await serious(page)).toEqual([]);
+  expect(fake.posts).toEqual([]);
+
+  await dialog.getByRole("button", { name: "Izradi kolegij" }).click();
+  await expect(page.getByText(/Kolegij „Izmišljeni seminar” je izrađen za akademsku godinu 2027\.\/2028\./)).toBeVisible();
+  await expect(page.getByText(/Prenesi zadatke u drugi kolegij/)).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByLabel("Akademske godine")).toHaveValue("2027/2028");
+  expect(fake.posts).toEqual([{ name: "Izmišljeni seminar", academicYear: "2027/2028", aiPolicy: "prohibited", holderId: T1, groups: ["Grupa A", "Grupa B"] }]);
+});
+
+test("a new course is made from the form, and the same name with other content is a 409", async ({ page }) => {
+  const fake: Fake = { posts: [], made: false, reply: { status: 409, body: { error: "conflict", code: "conflict", messageKey: "errors.conflict", status: 409 } } };
+  await fakeServer(page, "institution_admin", fake);
+  await page.goto("/aplikacija/ustanova/kolegiji");
+  const card = page.getByRole("region", { name: "Novi kolegij" }).or(page.locator("section", { has: page.getByRole("heading", { name: "Novi kolegij" }) })).first();
+  await card.getByLabel("Naziv kolegija").fill("Drugi izmišljeni kolegij");
+  await card.getByLabel("Nositelj kolegija").selectOption(T2);
+  await card.getByRole("button", { name: "Izradi kolegij" }).click();
+  await expect(page.getByText(/već postoji s drukčijim sadržajem/)).toBeVisible();
+  await expect(page.getByText(/je izrađen/)).toHaveCount(0);
+  expect(fake.posts).toHaveLength(1);
+  expect(await serious(page)).toEqual([]);
+});
+
+test("a 422 is said, and nothing is shown as created", async ({ page }) => {
+  const fake: Fake = { posts: [], made: false, reply: { status: 422, body: { error: "invalid_input", code: "invalid_input", messageKey: "errors.invalid_input", status: 422 } } };
+  await fakeServer(page, "institution_admin", fake);
+  await page.goto("/aplikacija/ustanova/kolegiji");
+  await page.getByRole("button", { name: "Kolegij za sljedeću godinu" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Izradi kolegij" }).click();
+  await expect(page.getByRole("dialog").getByText(/Poslužitelj nije prihvatio podatke/)).toBeVisible();
+  await expect(page.getByText(/je izrađen/)).toHaveCount(0);
+});
+
+test("a form fault stops before any request, beside its field", async ({ page }) => {
+  const fake: Fake = { posts: [], made: false };
+  await fakeServer(page, "institution_admin", fake);
+  await page.goto("/aplikacija/ustanova/kolegiji");
+  await page.getByRole("button", { name: "Izradi kolegij" }).click();
+  await expect(page.getByText("Upišite naziv kolegija.")).toBeVisible();
+  await expect(page.getByText("Odaberite nositelja kolegija.")).toBeVisible();
+  expect(fake.posts).toEqual([]);
+  expect(await serious(page)).toEqual([]);
+});
+
+test("a teacher does not see the page", async ({ page }) => {
+  const fake: Fake = { posts: [], made: false };
+  await fakeServer(page, "teacher", fake);
+  await page.goto("/aplikacija/ustanova/kolegiji");
+  await expect(page.getByRole("button", { name: "Kolegij za sljedeću godinu" })).toHaveCount(0);
+  expect(fake.posts).toEqual([]);
+});
