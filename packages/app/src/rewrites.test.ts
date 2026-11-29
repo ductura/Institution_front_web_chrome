@@ -6,6 +6,7 @@ import {
   institutionRewrites,
   institutionServerUrl,
   legacyAuthRedirects,
+  standaloneDeployment,
 } from "./rewrites";
 
 const SERVER = "http://127.0.0.1:4010";
@@ -70,5 +71,24 @@ describe("institutionRedirects (F4-STU-R01)", () => {
     expect(institutionRedirects()).toEqual([
       { source: "/prijava", destination: "/aplikacija/prijava", basePath: false, permanent: false },
     ]);
+  });
+
+  it("leaves the root to the preloader unless the app stands alone (WEB-KORIJEN-PREUSMJERI)", () => {
+    expect(institutionRedirects().some((r) => r.source === "/")).toBe(false);
+    expect(institutionRedirects(false).some((r) => r.source === "/")).toBe(false);
+  });
+
+  it("on a standalone deployment sends only the exact root to the app, not permanently (WEB-KORIJEN-PREUSMJERI)", () => {
+    const rules = institutionRedirects(true);
+    expect(rules).toContainEqual({ source: "/", destination: "/aplikacija", basePath: false, permanent: false });
+    expect(rules.some((r) => /[:*(]/.test(r.source))).toBe(false);
+    expect(rules.every((r) => r.permanent === false && r.basePath === false)).toBe(true);
+  });
+});
+
+describe("standaloneDeployment (WEB-KORIJEN-PREUSMJERI)", () => {
+  it("is true only for Vercel's VERCEL=1", () => {
+    expect(standaloneDeployment("1")).toBe(true);
+    for (const v of [undefined, "", "0", "true"]) expect(standaloneDeployment(v)).toBe(false);
   });
 });
