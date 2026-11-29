@@ -13,16 +13,19 @@ import styles from "./isvu.module.css";
 import { countByStatus, countsSummary, hasNewStudents, reasonText, statusText } from "./model";
 import { csvImportMessages as t, isvuImportMessages as m, isvuPageMessages as p } from "./messages.hr";
 import { confirmImport, previewCsvImport, type CsvImportPreview, type CsvRejection, type CsvSource, type Failure, type ImportResult } from "./reads";
+import { decodeExport, fileLine, readRosterExport, type RosterRead } from "./roster-format";
 
 type Row = CsvImportPreview["rows"][number];
 type Load = "loading" | "ready" | "empty" | Failure;
 type Shown =
-  | { kind: "none" } | { kind: "busy" } | { kind: "preview"; value: CsvImportPreview }
-  | { kind: "failed"; failure: Failure } | { kind: "rejected"; reason: CsvRejection };
+  | { kind: "none" } | { kind: "busy" } | { kind: "preview"; value: CsvImportPreview; read: Extract<RosterRead, { ok: true }> }
+  | { kind: "failed"; failure: Failure } | { kind: "rejected"; reason: CsvRejection } | { kind: "local"; text: string };
 
 /**
  * F4-OPE-R05: the administrator's CSV roster import. Same review as the trial source: a read failure is its own state, a
  * preview enrols nobody, the confirmation is a dialog, a failed confirmation keeps the preview.
+ * WEB-NF7-UVOZ (OA-10): the list may come from a chosen file; the assumed export format is read in the browser
+ * (roster-format.ts) and only the three columns the server needs are sent.
  */
 export default function CsvImport({ onDenied }: { readonly onDenied?: () => void } = {}) {
   const { base } = useHost();
@@ -76,14 +79,30 @@ export default function CsvImport({ onDenied }: { readonly onDenied?: () => void
   const changed = () => { previewTicket.current += 1; setShown({ kind: "none" }); setResult(null); };
   const ready = courseId !== "" && csv.trim() !== "" && shown.kind !== "busy";
 
+  const pickFile = async (file: File | undefined) => {
+    if (file === undefined) return;
+    changed();
+    let text: string | null;
+    try { text = decodeExport(await file.arrayBuffer()); } catch { setShown({ kind: "local", text: t.fileReadError }); return; }
+    if (!alive.current) return;
+    if (text === null) { setShown({ kind: "local", text: t.fileTooLarge }); return; }
+    setCsv(text);
+  };
+
   const runPreview = async () => {
     if (!ready) return;
+    const read = readRosterExport(csv, source);
+    if (!read.ok) {
+      setResult(null);
+      setShown({ kind: "local", text: read.reason === "columns" ? t.missingColumns(read.missing.map((c) => t.column[source][c]).join(", ")) : read.reason === "malformed" ? t.malformed : t.invalid });
+      return;
+    }
     const mine = ++previewTicket.current;
     setShown({ kind: "busy" }); setResult(null);
-    const r = await previewCsvImport(courseId, source, csv);
+    const r = await previewCsvImport(courseId, source, read.csv);
     if (!alive.current || mine !== previewTicket.current) return; // the input changed meanwhile: this answer is for another list
     if (r.kind === "signedOut" || r.kind === "denied") { setLoad(r.kind); return; }
-    if (r.kind === "ok") setShown({ kind: "preview", value: r.value });
+    if (r.kind === "ok") setShown({ kind: "preview", value: { ...r.value, rows: r.value.rows.map((row) => ({ ...row, line: fileLine(read, row.line) })) }, read });
     else if (r.kind === "rejected") setShown({ kind: "rejected", reason: r.reason });
     else setShown({ kind: "failed", failure: r.kind });
   };
@@ -132,7 +151,12 @@ export default function CsvImport({ onDenied }: { readonly onDenied?: () => void
               options={[{ value: "merlin", label: t.sourceMerlin }, { value: "isvu", label: t.sourceIsvu }]}
               onChange={(e) => { changed(); setSource(e.target.value === "isvu" ? "isvu" : "merlin"); }} />
           </div>
-          <TextArea label={t.csvLabel} hint={t.csvHint} name="csv-text" rows={8} value={csv}
+          <div className={styles.stack}>
+            <label htmlFor="csv-file">{t.fileLabel}</label>
+            <input id="csv-file" name="csv-file" type="file" accept=".csv,.txt,text/csv,text/plain"
+              onChange={(e) => { void pickFile(e.currentTarget.files?.[0]); }} />
+          </div>
+          <TextArea label={t.csvLabel} hint={t.csvHint[source]} name="csv-text" rows={8} value={csv}
             onChange={(e) => { changed(); setCsv(e.currentTarget.value); }} />
           <div className={styles.row}>
             <Button busy={shown.kind === "busy"} aria-disabled={ready ? undefined : true} onClick={() => void runPreview()}>
@@ -140,6 +164,7 @@ export default function CsvImport({ onDenied }: { readonly onDenied?: () => void
             </Button>
           </div>
           {shown.kind === "rejected" && <LoadAlert body={t[shown.reason]} />}
+          {shown.kind === "local" && <LoadAlert body={shown.text} />}
           {shown.kind === "failed" && (
             <div className={styles.stack}>
               <LoadAlert body={failureText(shown.failure)} />

@@ -24,7 +24,8 @@ const ownCourses = { academicYear: "2026/2027", courses: [{ courseId: COURSE, na
 const row = (line: number, status: string, reason: string | null, id: string) => ({ line, identifier: id, givenName: "Ivo", familyName: `Student${line}`, status, reason });
 const preview = (rows: unknown[]) => ({ importId: IMPORT, source: "merlin", expiresAt: "2026-11-26T10:00:00.000Z", counts: { new: 1, alreadyEnrolled: 0, unsuitable: 1 }, rows });
 const mixed = preview([row(2, "new", null, "a@aai-test.hr"), row(3, "unsuitable", "unknown_account", "b@aai-test.hr")]);
-const CSV = "identifier,givenName,familyName\na@aai-test.hr,Ivo,Student2\n";
+const CSV = "identifikator,ime,prezime\na@aai-test.hr,Ivo,Student2\n";
+const SENT = "identifikator;ime;prezime\na@aai-test.hr;Ivo;Student2\n";
 
 function stub(handler: Handler) {
   const calls: Call[] = [];
@@ -80,11 +81,37 @@ describe("Uvoz popisa iz CSV-a", () => {
   it("the preview posts the chosen source and the text and enrols nobody", async () => {
     const calls = stub((c) => (isPreview(c) ? Response.json(mixed) : undefined));
     await mount(); await fill(); await click("Pregledaj CSV");
-    expect(JSON.parse(calls.find(isPreview)!.body)).toEqual({ source: "isvu", csv: CSV });
+    expect(JSON.parse(calls.find(isPreview)!.body)).toEqual({ source: "isvu", csv: SENT });
     expect(text()).toContain("Novi: 1");
     expect(text()).toContain("Student se još nije prijavio kroz AAI@EduHr");
     await click("Potvrdi upis…");
     expect(calls.some(isConfirm)).toBe(false);
+  });
+
+  it("WEB-NF7-UVOZ: a chosen ISVU file sends only the three columns and the table shows the file's lines", async () => {
+    const calls = stub((c) => (isPreview(c) ? Response.json(mixed) : undefined));
+    await mount(); await choose("csv-course", COURSE); await choose("csv-source", "isvu");
+    const file = new File(["Izmišljeni kolegij\nJMBAG;Prezime;Ime;AAI@EduHr identifikator\n0000000001;Student2;Ivo;a@aai-test.hr\n0000000002;Student3;Ivo;b@aai-test.hr\n"], "popis.csv", { type: "text/csv" });
+    const input = host!.querySelector('input[type="file"]') as HTMLInputElement;
+    expect(document.querySelector('label[for="csv-file"]')?.textContent).toBe("Datoteka izvoza (CSV)");
+    await act(async () => { Object.defineProperty(input, "files", { value: [file], configurable: true }); input.dispatchEvent(new Event("change", { bubbles: true })); });
+    await settle();
+    await click("Pregledaj CSV");
+    const sent = JSON.parse(calls.find(isPreview)!.body) as { csv: string };
+    expect(sent.csv).toBe("identifikator;ime;prezime\na@aai-test.hr;Ivo;Student2\nb@aai-test.hr;Ivo;Student3\n");
+    expect(sent.csv).not.toContain("0000000001");
+    // the server's lines 2 and 3 are the file's lines 3 and 4
+    expect([...host!.querySelectorAll("tbody tr")].map((tr) => tr.firstElementChild?.textContent)).toEqual(["3", "4"]);
+  });
+
+  it("WEB-NF7-UVOZ: a list without the needed columns is refused in the browser and names them", async () => {
+    const calls = stub(() => undefined);
+    await mount(); await choose("csv-course", COURSE); await choose("csv-source", "merlin");
+    await paste("Ime;Prezime;Adresa e-pošte\nIvo;Student2;a@primjer.invalid\n");
+    await click("Pregledaj CSV");
+    expect(text()).toContain("nisu pronađeni stupci: Korisničko ime (AAI@EduHr)");
+    expect(calls.some(isPreview)).toBe(false);
+    expect(host!.querySelector("table")).toBeNull();
   });
 
   it("an empty text is not sent", async () => {
