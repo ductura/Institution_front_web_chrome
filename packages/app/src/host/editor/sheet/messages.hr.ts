@@ -72,7 +72,7 @@ export const sheetPageHr = {
   recoveryBody: "Verzija na ovom uređaju i verzija na poslužitelju se razlikuju. Prikazana je verzija s ovog uređaja i ne mijenja se.",
   stoppedNote: "Zapis promjena je prekinut. Tablica se i dalje sprema na ovom uređaju, ali poslužitelj je više ne preuzima.",
   refusedNote: "Poslužitelj nije preuzeo zadnju promjenu. Ponovno učitajte stranicu da se pošalje ponovno.",
-  journalNote: "Spremanje na ovom uređaju je zastalo. Ponovno učitajte stranicu.",
+  journalNote: "Spremanje je zastalo. Zadnje izmjene možda nisu spremljene na uređaju.",
   notRecordable: "Ova se promjena još ne može zabilježiti i nije primijenjena.",
   submittedNote: "Rad je predan i tablica se samo čita.",
 } as const;
