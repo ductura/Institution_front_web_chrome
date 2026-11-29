@@ -121,6 +121,8 @@ describe("student toolbar over the editor", () => {
       { id: "newSource", label: "Novi izvor" },
       { id: "cite", label: "Navod" },
       { id: "footnote", label: "Fusnota" },
+      // F4-PM2-R05: Slika is the host's own item now (image/ImageHost), not a pending one.
+      { id: "image", label: "Slika" },
       { id: "hole", label: "Za provjeru" },
       { id: "workParts", label: "Dijelovi rada", disabled: true },
     ]);
