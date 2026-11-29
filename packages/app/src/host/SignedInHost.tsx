@@ -9,8 +9,8 @@ import ErrorScreen from "../../../../src/components/shell/ErrorScreen.ts";
 import { goToSignIn, readSession, type SessionRead } from "../../../../src/client/api.ts";
 
 import type { Base } from "../bases";
-import { browserRoute, publicPage, resolve, shellRole } from "../routes";
-import { useLocale } from "../i18n";
+import { browserRoute, parentOf, publicPage, resolve, shellRole, type Page } from "../routes";
+import { navLabel, useLocale } from "../i18n";
 import { isNarrow, withoutShell } from "./ljuska-po-ekranu";
 import { HostContext } from "./context";
 import { useDocumentTitle } from "./document-title";
@@ -41,7 +41,8 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
 }) {
   const [session, setSession] = useState<SessionRead | null>(null);
   const keepsSignIn = signedOutPage !== null;
-  const { t, app: { host: hostText }, ui, syncFromServer } = useLocale();
+  const catalogues = useLocale();
+  const { t, app: { host: hostText }, ui, syncFromServer } = catalogues;
 
   const load = useCallback(() => {
     setSession(null);
@@ -83,9 +84,12 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
   // VIZ-0: the prototypes' shell (SideShell of @ductura/ui): the 64 px rail with
   // the navigation and its foot, no top bar. The links the old top bar and side
   // bar carried stay, in the rail's foot.
-  const shell = (current: string | undefined, body: ReactNode, ownMain = false, narrow = false) => {
+  const shell = (current: string | undefined, body: ReactNode, ownMain = false, narrow = false, here: Page | null = null) => {
     const shellText = shellMessagesFor(t, role);
     const link = (path: string) => appHref(base, path);
+    // VIZ-MOB-TRAKA-1: the page's name and the way back to its parent, for the one row at 640 px and below.
+    const labelOf = (page: Page) => navLabel(page, role, { ...catalogues, t: shellText });
+    const parent = here === null ? null : parentOf(route, role);
     return (
       <EditorSignOutSlot>
         <SideShell
@@ -107,6 +111,8 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
           help={(linkClass) => <ProblemReportHelp triggerClass={linkClass} />}
           tools={<ShellNotifications base={base} />}
           account={<SignOut base={base} />}
+          title={here === null ? null : labelOf(here)}
+          back={parent === null ? null : { href: link(parent.path), label: `${ui.sideShell.back}: ${labelOf(parent.page)}` }}
           ownMain={ownMain}
           narrow={narrow}
         >
@@ -135,5 +141,5 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
       </EditorSignOutSlot>
     );
   }
-  return shell(page.current, <HostContext value={{ base, page, role }}>{children}</HostContext>, false, isNarrow(route, frameRole));
+  return shell(page.current, <HostContext value={{ base, page, role }}>{children}</HostContext>, false, isNarrow(route, frameRole), page);
 }
