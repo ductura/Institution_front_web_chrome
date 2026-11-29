@@ -32,8 +32,8 @@ export function useImageHost(editor: Editor | null, schemaVersion: number | unde
   const picker = useRef<HTMLInputElement | null>(null);
   const available = useRef(availability.enabled);
   available.current = availability.enabled;
-  const api = useRef<ImageApi | null>(null);
-  const call = () => (api.current ??= makeApi());
+  const client = useRef<ImageApi | null>(null);
+  const call = () => (client.current ??= makeApi());
   const [message, setMessage] = useState<Message>(null);
 
   useEffect(() => {

@@ -25,6 +25,23 @@ export function imageAvailability(schema: Schema, schemaVersion: number | undefi
 
 export const imageViewKey = new PluginKey("ductura-image-view");
 
+/** Draws the picture's bytes on the canvas; false when the browser cannot decode them. */
+async function draw(canvas: HTMLCanvasElement, bytes: Blob): Promise<boolean> {
+  try {
+    const bitmap = await createImageBitmap(bytes);
+    const context = canvas.getContext("2d");
+    if (!context) return false;
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    context.drawImage(bitmap, 0, 0);
+    bitmap.close?.();
+    canvas.hidden = false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
 
 function drawImage(initial: PmNode, load: () => LoadAttachment | undefined): NodeView {
@@ -33,17 +50,18 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined): Nod
   dom.setAttribute("data-image", "");
   dom.contentEditable = "false";
   const caption = document.createElement("figcaption");
-  const picture = document.createElement("img");
+  // The bytes are drawn on a canvas (createImageBitmap), so no address of the picture ever exists in the page.
+  const picture = document.createElement("canvas");
+  picture.setAttribute("role", "img");
   picture.hidden = true;
   const status = document.createElement("p");
   status.setAttribute("data-image-status", "");
   const source = document.createElement("small");
   dom.append(caption, picture, status, source);
 
-  let url: string | null = null;
   let shown: string | null = null;
   let run = 0;
-  const release = () => { if (url) { URL.revokeObjectURL(url); url = null; } picture.removeAttribute("src"); picture.hidden = true; };
+  const release = () => { picture.hidden = true; picture.width = 0; picture.height = 0; };
   const say = (message: string, alert: boolean) => {
     release();
     status.textContent = message;
@@ -57,11 +75,9 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined): Nod
     try { read = (await load()?.(id)) ?? { kind: "unavailable" }; } catch { read = { kind: "unavailable" }; }
     if (mine !== run) return; // a newer node, or the view is gone
     if (read.kind === "ready" && (sha === "" || read.sha256 === sha)) {
-      release();
-      url = URL.createObjectURL(new Blob([read.bytes as BlobPart], { type: read.mediaType }));
-      picture.src = url;
-      picture.hidden = false;
-      say("", false);
+      const drawn = await draw(picture, new Blob([read.bytes as BlobPart], { type: read.mediaType }));
+      if (mine !== run) return;
+      if (drawn) { status.textContent = ""; status.hidden = true; status.removeAttribute("role"); } else say(t.unavailable, true);
     } else if (read.kind === "ready") say(t.unavailable, true);
     else say(t[read.kind], true);
   };
@@ -72,7 +88,7 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined): Nod
     caption.hidden = title === "";
     source.textContent = credit === "" ? "" : t.source(credit);
     source.hidden = credit === "";
-    picture.alt = title === "" ? t.altFallback : title;
+    picture.setAttribute("aria-label", title === "" ? t.altFallback : title);
     const id = text(node.attrs.attachmentId);
     const sha = text(node.attrs.attachmentSha256);
     const width = Number(node.attrs.widthPercent);

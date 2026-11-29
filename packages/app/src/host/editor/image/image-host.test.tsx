@@ -92,8 +92,6 @@ describe("useImageHost", () => {
   it("uploads through work.attachments.post and inserts a node with the attachment id and sha256", async () => {
     const { api, calls } = fakeApi({ post: await stored(), get: await readable() });
     await render(4, api);
-    URL.createObjectURL = vi.fn(() => "blob:test");
-    URL.revokeObjectURL = vi.fn();
     await pick(png());
     expect(calls[0]).toMatchObject({ id: "work.attachments.post", input: { params: { assignmentId: ASSIGNMENT } } });
     expect(imageNodes()).toHaveLength(1);
@@ -127,21 +125,23 @@ describe("useImageHost", () => {
     const sha = await sha256Hex(BYTES);
     const content = { type: "doc", content: [{ type: "image", attrs: { attachmentId: ATT, attachmentSha256: sha, widthPercent: 60, align: "center", landscape: false, title: "Kompostište" } }, { type: "paragraph" }] } as JSONContent;
     const ok = fakeApi({ get: await readable() });
-    URL.createObjectURL = vi.fn(() => "blob:test");
-    URL.revokeObjectURL = vi.fn();
+    const draws: number[] = [];
+    (globalThis as { createImageBitmap?: unknown }).createImageBitmap = async () => ({ width: 7, height: 3, close() {} });
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ drawImage: () => { draws.push(1); } } as never);
     const view = await render(4, ok.api, ASSIGNMENT, content);
     await act(async () => { await Promise.resolve(); });
     expect(ok.calls.map((c) => c.id)).toEqual(["work.attachments.get"]);
     expect(ok.calls[0]!.input.params.attachmentId).toBe(ATT);
-    const img = view.element.querySelector("figure[data-image] img")!;
-    expect(img.getAttribute("src")).toBe("blob:test");
-    expect(img.getAttribute("alt")).toBe("Kompostište");
+    const img = view.element.querySelector("figure[data-image] canvas")!;
+    expect(draws).toHaveLength(1);
+    expect(img.hasAttribute("hidden")).toBe(false);
+    expect([img.getAttribute("role"), img.getAttribute("aria-label")]).toEqual(["img", "Kompostište"]);
     expect(view.element.querySelector("figcaption")!.textContent).toBe("Slika: Kompostište");
     act(() => root?.unmount()); mount?.remove(); editor?.destroy();
     const gone = fakeApi({ get: { ok: false, status: 404, code: "not_found" } });
     const view2 = await render(4, gone.api, ASSIGNMENT, content);
     await act(async () => { await Promise.resolve(); });
-    expect(view2.element.querySelector("figure[data-image] img")!.hasAttribute("src")).toBe(false);
+    expect(view2.element.querySelector("figure[data-image] canvas")!.hasAttribute("hidden")).toBe(true);
     expect(view2.element.querySelector("[data-image-status]")!.textContent).toBe(imageHostHr.notFound);
     expect(view2.element.querySelector("[data-image-status]")!.getAttribute("role")).toBe("alert");
   });
