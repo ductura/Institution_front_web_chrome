@@ -102,8 +102,9 @@
    * with the rim, the sheen and the blur. The blur goes on a ::before layer of
    * an isolated surface, never on the surface itself. The bases are mixed at
    * the root, so they are shell surfaces only: the writing sheet stays opaque.
-   * Bars and floating surfaces keep 86-88 % of their colour, so --ink-3 stays
-   * 4.5:1 or more even over the white sheet. No surface uses them yet.
+   * Bars and floating surfaces keep 88 % of their colour, so --ink-3 stays
+   * 4.5:1 or more even over the white sheet, also under a dark bar (4.79:1;
+   * 86 % gave 4.50:1; VIZ-STAKLO 2/5, Ductus#2059 c.7248608381).
    */
   --glass-fill: linear-gradient(180deg, #ffffff10, #ffffff05);
   --glass-rim: #ffffff17;
@@ -112,7 +113,7 @@
   /* The curtain behind a dialog or drawer softens the page a little. */
   --glass-scrim-blur: blur(6px);
   --glass-float: 0 50px 90px -40px #000000c8;
-  --glass-bar: color-mix(in srgb, var(--chrome) 86%, transparent);
+  --glass-bar: color-mix(in srgb, var(--chrome) 88%, transparent);
   --glass-panel: color-mix(in srgb, var(--chrome) 78%, transparent);
   --glass-raised: color-mix(in srgb, var(--raised) 88%, transparent);
   --glass-card: color-mix(in srgb, var(--card) 76%, transparent);
