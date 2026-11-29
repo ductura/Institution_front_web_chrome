@@ -23,7 +23,7 @@ Zadani `nacin` je `usporedba` (dosadašnji rad). Workflow nema `pull_request` ok
 
 ## Ručno
 
-- Svoj popis ekrana: `VIZ_EKRANI="student: moji zadaci, prijava"` (imena kao u `screens.ts`), u workflowu nije izložen; lokalno ga postavi uz `odaberi.ts`.
+- Svoj popis ekrana umjesto odabira iz diffa: ulaz `-f ekrani="student: moji zadaci,prijava"` (imena kao u `screens.ts`); lokalno `VIZ_EKRANI` uz `odaberi.ts`.
 - Lokalno (iz `packages/app`, aplikacija izgrađena i pokrenuta): `node e2e/viz/odaberi.ts`, zatim `VIZ_URL=<url> STRANA=poslije pnpm exec playwright test -c e2e/viz/playwright.prije-poslije.config.ts`, isto s `STRANA=prije` na izgradnji `main`, pa `node e2e/viz/slozi.ts <grana>`.
 
 ## Granice

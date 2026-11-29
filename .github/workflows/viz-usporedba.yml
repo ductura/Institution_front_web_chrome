@@ -17,6 +17,7 @@ on:
       vrata: { description: "Ruši provjeru kad ekran ili širina prijeđe prag", type: boolean, default: false }
       prag: { description: "Najveći dopušteni udio različitih piksela u %", type: string, default: "2" }
       nacin: { description: "usporedba (s prototipom, zadano) ili prije-poslije (ekrani koje grana dira, main naspram grane)", type: choice, options: [usporedba, prije-poslije], default: usporedba }
+      ekrani: { description: "Samo za prije-poslije: imena ekrana odvojena zarezom (e2e/a11y/screens.ts) umjesto odabira iz diffa", type: string, default: "" }
       tema: { description: "Tema koja se uspoređuje: light, dark ili obje (isti prag i iste širine)", type: string, default: "obje" }
 permissions:
   contents: read
@@ -88,6 +89,7 @@ jobs:
         id: odabir
         if: ${{ inputs.nacin == 'prije-poslije' }}
         working-directory: packages/app
+        env: { VIZ_EKRANI: "${{ inputs.ekrani }}" }
         run: node e2e/viz/odaberi.ts origin/main
       - name: Start the branch build
         if: ${{ inputs.nacin == 'prije-poslije' && steps.odabir.outputs.ima == 'true' }}
