@@ -4,6 +4,7 @@
  * answers with the id and the sha256 of what it stored. Nothing here writes to a table: only the route.
  */
 import type { createApi } from "./api";
+import { AttachmentRefused } from "../components/editor/rich/table-image/attachment";
 import type { MigrationOperations } from "./migration-contract-types.generated";
 
 type Call = ReturnType<typeof createApi>;
@@ -25,7 +26,12 @@ export function fromBase64(text: string): Uint8Array {
 export function postViaApi(call: Call, assignmentId: string): PostBytes {
   return async ({ bytes, type, sha256 }) => {
     const sent = await call("work.attachments.post", { params: { assignmentId }, query: undefined, body: { imageBase64: toBase64(bytes) } });
-    if (!sent.ok) throw new Error(`attachment_${sent.status}`);
+    if (!sent.ok) {
+      // The server names why: too big or not a png/jpeg. Anything else (network, session, 5xx) is a plain send failure.
+      if (sent.code === "body_too_large" || sent.code === "content_length_invalid") throw new AttachmentRefused("size");
+      if (sent.code === "unsupported_media_type" || sent.code === "invalid_input") throw new AttachmentRefused("type");
+      throw new Error(`attachment_${sent.status}`);
+    }
     const stored = sent.body;
     // The server decides the type from the bytes; a different type or hash than we sent is not our image.
     if (stored.mediaType !== type || stored.attachmentSha256 !== sha256) throw new Error("attachment_mismatch");

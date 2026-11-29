@@ -56,4 +56,13 @@ describe("work attachments through createApi (F4-PM1-R03)", () => {
     }
     expect(await readAttachment(ok, "bad")).toEqual({ kind: "unavailable" });
   });
+  it("tells size and type refusals from a network failure (F4-PM2-R05)", async () => {
+    const file = new Blob([BYTES], { type: "image/png" });
+    for (const [status, code, reason] of [[413, "body_too_large", "size"], [415, "unsupported_media_type", "type"], [422, "invalid_input", "type"], [503, "unavailable", "send"]] as const) {
+      const api = createApi({ baseUrl: "https://x.test", fetchImpl: (async () => json(status, { error: { code } })) as typeof fetch });
+      expect(await uploadImage(file, postViaApi(api, ASSIGNMENT))).toEqual({ ok: false, reason });
+    }
+    const offline = createApi({ baseUrl: "https://x.test", fetchImpl: (async () => { throw new TypeError("offline"); }) as typeof fetch });
+    expect(await uploadImage(file, postViaApi(offline, ASSIGNMENT))).toEqual({ ok: false, reason: "send" });
+  });
 });

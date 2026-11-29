@@ -39,9 +39,9 @@ export const tableImageMessages = {
   uploading: "Slika se učitava…",
   uploaded: "Slika je umetnuta. Upišite naslov i izvor.",
   failed: {
-    type: "Slika mora biti PNG, JPEG ili WebP.",
+    type: "Slika mora biti PNG ili JPEG.",
     empty: "Datoteka je prazna.",
-    size: "Slika je veća od 8 MB.",
+    size: "Slika je veća od 5 MB.",
     send: "Slika se nije mogla učitati. Pokušajte ponovno.",
   },
   cropTitle: "Izreži sliku",
