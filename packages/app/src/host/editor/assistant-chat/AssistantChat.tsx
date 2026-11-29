@@ -11,6 +11,7 @@ import {
   SHOWN, SUMMARY_MIN_WORDS, SUMMARY_PURPOSE, askablePurposes, clockOf, createAssistantPort, exchangesOf, heldChat, keepConversation, keptConversations, mergeConversations, newKey, requestsLeft, summaryOnlyOf, titleOf, wordCount,
   type AssistantPort, type AvailabilityRead, type ConversationRead, type ConversationsRead, type RemainingRead, type HeldChat, type Kept,
 } from "./assistant-chat";
+import { createAttachPort, type AttachPort } from "./declaration-attach";
 import { assistantChatHr as t } from "./messages.hr";
 import { findPersonalData, removePersonalData, type PersonalDataFinding } from "./personal-data";
 import styles from "./AssistantChat.module.css";
@@ -66,14 +67,18 @@ function BannerView({ kind, onRetry }: { kind: Banner; onRetry: () => void }) {
   return <div className={`${styles.banner} ${styles.asb}`} role="status">{lead ? <b>{lead}</b> : null}{rest}</div>;
 }
 
-function Conversation({ kept, read, open }: { kept: Kept; read: ConversationRead | undefined; open: boolean }) {
+/** F4-EDI-R07: the conversation's place on the declaration. `attached` null: unknown, nothing is offered. */
+type AttachView = { readonly attached: boolean | null; readonly canChange: boolean; readonly saving: boolean; readonly onToggle: () => void };
+
+function Conversation({ kept, read, open, attach }: { kept: Kept; read: ConversationRead | undefined; open: boolean; attach: AttachView }) {
   const messages = read?.kind === "ok" ? read.messages : [];
   const exchanges = exchangesOf(messages);
+  const state = attach.attached === null ? "" : ` · ${attach.attached ? t.attach.attached : t.attach.notAttached}`;
   return (
-    <details className={styles.cv} open={open} data-conversation={kept.id}>
+    <details className={styles.cv} open={open} data-conversation={kept.id} data-attached={attach.attached ?? undefined}>
       <summary>
         <b>{read === undefined ? t.loadingConversation : read.kind === "ok" ? titleOf(messages) : t.unreadable}</b>{" "}
-        <span className={styles.muted}>· {purposeLabel(kept.purposeKey)}{read?.kind === "ok" ? ` · ${t.questions(exchanges.length)}` : ""}</span>
+        <span className={styles.muted}>· {purposeLabel(kept.purposeKey)}{read?.kind === "ok" ? ` · ${t.questions(exchanges.length)}` : ""}{state}</span>
       </summary>
       {read?.kind === "ok" ? exchanges.map((e) => (
         <div key={e.question.seq}>
@@ -83,11 +88,22 @@ function Conversation({ kept, read, open }: { kept: Kept; read: ConversationRead
             : <div className={`${styles.m} ${styles.a}`}><b>{t.assistant} · {clockOf(e.answer.at)}</b>{e.answer.text}</div>}
         </div>
       )) : null}
+      {attach.attached !== null && attach.canChange ? (
+        <div className={`${styles.row} ${styles.m}`}>
+          <button type="button" className={styles.btn} aria-pressed={attach.attached} disabled={attach.saving} onClick={attach.onToggle}>
+            {attach.saving ? t.attach.saving : attach.attached ? t.attach.off : t.attach.on}
+          </button>
+        </div>
+      ) : null}
     </details>
   );
 }
 
-export function AssistantChatView({ assignmentId, scope, readOnly, port }: { assignmentId: string; scope: string; readOnly: boolean; port: AssistantPort }) {
+export function AssistantChatView({ assignmentId, scope, readOnly, port, attachPort }: {
+  assignmentId: string; scope: string; readOnly: boolean; port: AssistantPort;
+  /** F4-EDI-R07: the declaration's attachments; absent, the card offers no attaching. */
+  attachPort?: AttachPort;
+}) {
   const notice = useAssignmentNotice(assignmentId);
   const online = useOnline();
   const ids = useId();
@@ -152,6 +168,44 @@ export function AssistantChatView({ assignmentId, scope, readOnly, port }: { ass
     void refreshList(() => live);
     return () => { live = false; };
   }, [port, assignmentId, refreshRemaining, refreshList]);
+
+  // F4-EDI-R07: which conversations the declaration attaches, read from the server (null: unknown).
+  const [attached, setAttached] = useState<ReadonlySet<string> | null>(null);
+  const [savingId, setSavingId] = useState<string | null>(null);
+  const [attachNote, setAttachNote] = useState<{ readonly text: string; readonly alert: boolean } | null>(null);
+  const refreshAttached = useCallback(async (live: () => boolean = () => true) => {
+    if (attachPort === undefined) return;
+    const read = await attachPort.attached(assignmentId);
+    if (live()) setAttached(read);
+  }, [attachPort, assignmentId]);
+  useEffect(() => {
+    let live = true;
+    void refreshAttached(() => live);
+    return () => { live = false; };
+  }, [refreshAttached]);
+
+  async function toggle(conversationId: string) {
+    if (attachPort === undefined || attached === null || savingId !== null) return;
+    const on = !attached.has(conversationId);
+    setSavingId(conversationId);
+    setAttachNote(null);
+    try {
+      const outcome = await attachPort.set(assignmentId, conversationId, on);
+      if (outcome === "saved") {
+        const next = new Set(attached);
+        if (on) next.add(conversationId); else next.delete(conversationId);
+        setAttached(next);
+        setAttachNote({ text: on ? t.attach.saved : t.attach.removed, alert: false });
+        setSay(on ? t.attach.saved : t.attach.removed);
+        return;
+      }
+      setAttachNote({ text: t.attach[outcome], alert: true });
+      // A conflict or a stale conversation: the server's state is read again before another try.
+      if (outcome === "conflict" || outcome === "stale") await refreshAttached();
+    } finally {
+      setSavingId(null);
+    }
+  }
 
   const available = notice?.kind === "available" ? notice.view : null;
   const prohibited = available?.aiPolicy === "prohibited";
@@ -250,7 +304,7 @@ export function AssistantChatView({ assignmentId, scope, readOnly, port }: { ass
       <h3 id={`${ids}-title`} className={styles.title}>
         {t.title} <span className={`${styles.tag} ${prohibited || blocked ? styles.warn : styles.ok}`}>{tag}</span>
       </h3>
-      <p className={styles.asn}><b>{t.noticeLead}</b>{t.notice}</p>
+      <p className={styles.asn}><b>{t.noticeLead}</b>{t.notice}{attached !== null && !readOnly ? t.attach.lead : ""}</p>
       <p className={styles.sr} aria-live="polite" role="status">{say}</p>
 
       {!online ? <div className={`${styles.banner} ${styles.asb}`} role="status"><b>{t.offlineLead}</b>{t.offline}</div> : null}
@@ -311,7 +365,16 @@ export function AssistantChatView({ assignmentId, scope, readOnly, port }: { ass
       {listRead !== null && listRead.kind !== "ok" && listRead.kind !== "signedOut" ? <p className={styles.muted} role="status">{t.listUnavailable}</p> : null}
       {kept.length === 0 ? <p className={styles.muted}>{t.none}</p> : <>
         <h4 className={styles.sub}>{t.conversations(kept.length)}</h4>
-        {newestFirst.map((k, i) => <Conversation key={k.id} kept={k} read={reads[k.id]} open={i === 0} />)}
+        {attachNote !== null
+          ? <p className={attachNote.alert ? styles.error : styles.muted} role={attachNote.alert ? "alert" : undefined} data-attach-note>{attachNote.text}</p> : null}
+        {newestFirst.map((k, i) => (
+          <Conversation key={k.id} kept={k} read={reads[k.id]} open={i === 0} attach={{
+            attached: attached === null ? null : attached.has(k.id),
+            canChange: !readOnly && online && (savingId === null || savingId === k.id),
+            saving: savingId === k.id,
+            onToggle: () => void toggle(k.id),
+          }} />
+        ))}
         <p className={styles.muted}>{listRead?.kind === "ok" ? "" : t.thisDevice}</p>
       </>}
     </section>
@@ -320,5 +383,6 @@ export function AssistantChatView({ assignmentId, scope, readOnly, port }: { ass
 
 export function AssistantChat({ assignmentId, scope, readOnly }: { assignmentId: string; scope: string; readOnly: boolean }) {
   const port = useMemo(() => createAssistantPort(), []);
-  return <AssistantChatView assignmentId={assignmentId} scope={scope} readOnly={readOnly} port={port} />;
+  const attachPort = useMemo(() => createAttachPort(), []);
+  return <AssistantChatView assignmentId={assignmentId} scope={scope} readOnly={readOnly} port={port} attachPort={attachPort} />;
 }
