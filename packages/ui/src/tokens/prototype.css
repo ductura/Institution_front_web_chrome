@@ -654,7 +654,8 @@ textarea.input {
 }
 
 .sb-kv b {
-  font: 500 13.5px/1.4 var(--ff-mono);
+  font: 500 13.5px/1.4 var(--ff-ui);
+  font-variant-numeric: tabular-nums;
   text-align: right;
 }
 
