@@ -338,7 +338,7 @@ test('changes: a vlak/* branch does not turn other jobs on', () => {
 test('changes: a hostile head ref is data, not script', () => {
   const o = changesFor(['docs/x.md'], { headRef: 'x"; echo pwned >> "$GITHUB_OUTPUT"; "' });
   assert.equal(o.sistem, 'false');
-  assert.deepEqual(Object.keys(o).sort(), ['app', 'app-build', 'baselines', 'client', 'sistem', 'test', 'ui']);
+  assert.deepEqual(Object.keys(o).sort(), ['app', 'app-build', 'baselines', 'build', 'client', 'sistem', 'test', 'ui']);
 });
 test('changes: head_ref reaches the script through env only', () => {
   const step = jobsOf(workflow).changes.steps.find((s) => typeof s?.run === 'string' && s.run.includes('# changes:begin'));
@@ -378,9 +378,9 @@ test('every job except changes is gated by changes and needs it', () => {
   for (const [name, job] of Object.entries(jobsOf(workflow))) {
     if (name === 'changes' || REPORT_ONLY.includes(name)) continue;
     assert.ok(needsOf(job).includes('changes'), `${name} needs changes`);
-    // CI-WEB-NOGE: app-build also runs for sistem, which downloads its build.
-    const alsoFor = name === 'app-build' ? " || needs.changes.outputs.sistem == 'true'" : '';
-    if (name !== 'ci-ok') assert.equal(job.if, `\${{ needs.changes.outputs.${name} == 'true'${alsoFor} }}`, name);
+    // The host build is a job of its own; whoever downloads it waits for it.
+    if (name === 'app' || name === 'sistem') assert.ok(needsOf(job).includes('build'), ` needs build`);
+    if (name !== 'ci-ok') assert.equal(job.if, `\${{ needs.changes.outputs.${name} == 'true' }}`, name);
   }
 });
 
@@ -492,20 +492,15 @@ test('ui runs typecheck and unit tests in two blocking parts of its matrix', () 
   assert.ok(needsOf(ciOk).includes('ui'), 'ci-ok needs ui');
   assert.equal(ui.strategy['fail-fast'], false);
   const [typecheck] = uiStep(/^pnpm -r run typecheck --incremental --tsBuildInfoFile \.tsbuildinfo$/);
-  const [unit] = uiStep(/^pnpm -r --filter "\$PACKAGES" --filter "!\{\.\}" run test$/);
-  assert.equal(unit?.env?.PACKAGES, '${{ matrix.packages }}');
-  const withPackages = ui.strategy.matrix.include.filter((p) => p.packages !== undefined);
-  // CI-WEB-NOGE: checks keeps the typecheck only; the unit tests are two legs,
-  // packages/app and its complement, so every package runs in exactly one leg.
-  assert.deepEqual(
-    withPackages.map((p) => `${p.part} ${p.leg}/${p.of}:${p.packages}`),
-    ['unit 1/2:./packages/app', 'unit 2/2:!./packages/app'],
-    'unit leg 1 runs packages/app, leg 2 its complement',
-  );
-  assert.equal(ui.strategy.matrix.include.find((p) => p.part === 'checks').packages, undefined, 'checks runs no unit tests');
+  const units = uiStep(/^pnpm -r --filter "\$PACKAGES" --filter "!\{\.\}" run test$/);
+  // CI-BRZINA: the unit tests are one part of two steps, packages/app and its
+  // complement, so every package still runs in exactly one leg.
+  assert.deepEqual(units.map((s) => s.env?.PACKAGES), ['./packages/app', '!./packages/app'], 'leg 1 runs packages/app, leg 2 its complement');
+  assert.ok(ui.strategy.matrix.include.every((p) => p.packages === undefined), 'no matrix entry carries a package filter any more');
+  assert.equal(ui.strategy.matrix.include.filter((p) => p.part === 'unit').length, 1, 'one unit job');
   assert.equal(typecheck?.if, "matrix.part == 'checks'");
-  assert.equal(unit?.if, 'matrix.packages');
-  // CI-BRZINA: both axe shells run in one part; the light shell runs also
+  assert.equal(units[0].if, "matrix.part == 'unit'");
+  assert.equal(units[1].if, "always() && matrix.part == 'unit'", 'leg 2 runs also when leg 1 failed');  // CI-BRZINA: both axe shells run in one part; the light shell runs also
   // when the dark one failed, and nothing else may skip them.
   assert.deepEqual(ui.strategy.matrix.include.filter((p) => p.part.startsWith('axe')).map((p) => p.part), ['axe']);
   const [dark] = uiStep(/--grep "\$AXE_DARK"$/);
@@ -570,14 +565,14 @@ test('the client checks run in the ui part checks when changes says client', () 
 });
 
 // ZEL-CI-RED: the host is built once and every app shard starts that build;
-// no shard builds again. CI-RED-KARIKE: the build is a step of `changes`, not a
-// job of its own (one wait for a runner less), and runs only when app or
-// sistem needs it.
-test('app shards download the one build of changes', () => {
+// no shard builds again. CI-BRZINA: the build is a job of its own, so `changes`
+// stays a few seconds; it runs only when app or sistem needs it (the `build`
+// output of `changes`), and both wait for it.
+test('app shards download the one build of the job build', () => {
   const jobs = jobsOf(workflow);
-  const build = jobs.changes;
+  const build = jobs.build;
   const app = jobs.app;
-  assert.deepEqual(needsOf(app), ['changes']);
+  assert.deepEqual(needsOf(app), ['changes', 'build']);
   assert.equal(jobs['app-build'], undefined, 'no separate app-build job');
   const step = build.steps.find((s) => s.run === 'pnpm run build');
   assert.equal(step?.env?.INSTITUTION_SERVER_URL, 'http://127.0.0.1:9');
@@ -605,19 +600,18 @@ test('concurrency cancels older pull request and base runs, never main', () => {
 
 // CI-WEB-NOGE: the system pass takes the build of changes instead of
 // building the host itself; the fake server URL baked into it is replaced.
-test('sistem downloads the build of changes and does not build again', () => {
+test('sistem downloads the build of the job build and does not build again', () => {
   const jobs = jobsOf(workflow);
-  assert.deepEqual(needsOf(jobs.sistem), ['changes']);
+  assert.deepEqual(needsOf(jobs.sistem), ['changes', 'build']);
   assert.equal(jobs.sistem.with?.build_artifact, true);
-  // Every step after the CRLF check is the build, on only when app or sistem
-  // needs it; the CRLF check itself has no if.
-  const steps = jobs.changes.steps;
-  const build = steps.slice(steps.findIndex((s) => String(s.run ?? '').includes('# line-endings:begin')) + 1);
-  assert.ok(build.some((s) => s.run === 'pnpm run build'), 'changes builds the host');
-  for (const s of build) {
-    const label = s.name ?? s.uses ?? s.run;
-    assert.match(String(s.if), /steps\.paths\.outputs\.app-build == 'true'/, label);
-    assert.match(String(s.if), /steps\.paths\.outputs\.sistem == 'true'/, label);
+  // The build job runs only when changes says build, and no step of changes builds.
+  assert.deepEqual(needsOf(jobs.build), ['changes']);
+  assert.equal(jobs.build.if, "${{ needs.changes.outputs.build == 'true' }}");
+  assert.ok(jobs.build.steps.some((s) => s.run === 'pnpm run build'), 'build builds the host');
+  assert.ok(!jobs.changes.steps.some((s) => s.run === 'pnpm run build'), 'changes does not build');
+  // ci-ok treats a skipped build as fine only when changes says build=false, so the output must exist.
+  for (const o of [changesFor(['docs/x.md']), changesFor(['packages/app/src/a.tsx']), changesFor(['packages/app/src/host/editor/a.tsx']), changesFor(['docs/x.md'], { event: 'push' })]) {
+    assert.equal(o.build, o.app === 'true' || o.sistem === 'true' ? 'true' : 'false', JSON.stringify(o));
   }
   const sistem =jobsOf(workflowOf(readFileSync(new URL('sistem.yml', dir), 'utf8'))).sistem;
   const download = sistem.steps.find((s) => String(s.uses).startsWith('actions/download-artifact@'));

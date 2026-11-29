@@ -7,9 +7,19 @@
 .eyebrow { display: flex; flex-wrap: wrap; gap: 0 12px; }
 .note { margin: 0; color: var(--ink-2); }
 .hidden { position: absolute; left: -9999px; }
-.card, .course { background: var(--card); border: 1px solid var(--rule-2); border-radius: 10px; display: grid; gap: 12px; width: 100%; min-width: 0; color: var(--ink); }
+/* Glass, VIZ-STAKLO 4/5 (Figma Card 8:232): glass-card 76 % on the glass rim, the card's 10 px corners.
+   The blur is on a layer under the card, so a card is never the containing block of a fixed popover. */
+.card, .course {
+  background: var(--glass-fill), var(--glass-card); border: 1px solid var(--glass-rim); border-radius: var(--radius-card); box-shadow: var(--glass-sheen);
+  position: relative; isolation: isolate;
+  display: grid; gap: 12px; width: 100%; min-width: 0; color: var(--ink);
+}
 .card { padding: 24px; }
-.course { background: var(--chrome); padding: 14px 16px; gap: 10px; }
+.card::before, .course::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+}
+.course { background: var(--glass-fill), var(--glass-panel); padding: 14px 16px; gap: 10px; }
 .course h2, .card h2 { margin: 0; font: 500 var(--fs-title)/1.15 var(--ff-display); letter-spacing: -0.015em; }
 .center { text-align: center; justify-items: center; }
 .tags { display: flex; gap: 6px; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; }
