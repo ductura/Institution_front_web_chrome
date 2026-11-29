@@ -9,7 +9,10 @@ export const enrolText = {
 };
 
 export const noticeText = {
-  ruleBy: "Pravilo je postavio nastavnik kolegija (Mentor). Razlikuje se od pravila fakulteta.",
+  ruleByTeacher: "Pravilo je postavio nastavnik kolegija.",
+  ruleByMentor: "Pravilo je postavio {mentor}.",
+  course: "Kolegij: {course}.",
+  differsFromFaculty: "Razlikuje se od pravila fakulteta.",
   facultyRule: "Pravilo fakulteta (FPZG čl. 8)",
   facultyAllowed: "Dopušteno pravilom fakulteta",
   facultyBanned: "Nije dopušteno pravilom fakulteta",
