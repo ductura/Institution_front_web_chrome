@@ -9,9 +9,9 @@
 //
 // It is part of `pnpm test:sistem` and runs in the Sistem workflow
 // (.github/workflows/sistem.yml) on the stack it brings up; without that
-// stack globalSetup (stog.ts) fails at once with what to start. The file
-// sorts before VS-1 and INT-03, which use the same work, so it writes while
-// the work is still open; every paragraph it adds is unique to the run and
+// stack globalSetup (stog.ts) fails at once with what to start. The seed's work
+// it writes in is never submitted (INT-03 submits a work of its own, SKP-5), so it
+// runs in any order; every paragraph it adds is unique to the run and
 // the work is left in plain paragraphs and bold, as a student would.
 import { expect, test, type Browser, type Page } from '@playwright/test';
 

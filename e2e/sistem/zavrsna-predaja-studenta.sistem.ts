@@ -4,7 +4,8 @@ import { expect, test, type Response } from '@playwright/test';
 
 import { canonicalizeJcs } from '../../packages/editor-core/src/document/forensics/jcs';
 import { webOrigin } from './stog';
-import { UNCONFIRMED_V2, journalHolds, assignmentOf, describePageOnFailure, dismissGuide, openDemoWork, signInDemoStudent } from './student';
+import { UNCONFIRMED_V2, journalHolds, describePageOnFailure, dismissGuide, signInDemoStudent, signInThroughPreloader } from './student';
+import { createFreshAssignment, enrolAndStartWork, int03Names } from './svjez-zadatak';
 
 describePageOnFailure();
 
@@ -30,7 +31,7 @@ async function expectHttp200(response: Response, operation: string) {
   expect(response.status(), `${operation}: HTTP ${response.status()}${detail ? ` (${detail})` : ''}`).toBe(200);
 }
 
-test('INT-03: student sinkronizira odlomke, potvrdi Izjavu i preda rad', async ({ page }) => {
+test('INT-03: student sinkronizira odlomke, potvrdi Izjavu i preda rad', async ({ page, browser }) => {
   const runId = randomUUID();
   const unconfirmed = `${UNCONFIRMED_V2} (${runId}).`;
   const heldCommits: Array<{ abort: () => Promise<void> }> = [];
@@ -41,13 +42,27 @@ test('INT-03: student sinkronizira odlomke, potvrdi Izjavu i preda rad', async (
   const editor = page.getByRole('textbox', { name: 'Tekst rada', exact: true });
   const statusBar = page.locator('footer[aria-label="Stanje rada"]');
 
-  const workPath = await test.step('Prijava preko AAI@EduHr i otvaranje rada iz seeda', async () => {
-    await signInDemoStudent(page);
-    const path = await openDemoWork(page);
-    await expect(editor, 'Za predaju treba uređiv rad iz svježeg lokalnog seeda.').toBeEditable();
-    return path;
+  // SKP-5: a submission is final, so INT-03 submits a work of its own run, never the seed's shared
+  // demo work that VS-1, INT-13, INT-20 and the headings test write in. The assignment has the seed
+  // assignment's settings (a seminar paper, AI partly allowed), so the same declaration step follows.
+  const { assignmentId, code } = await test.step('Nastavnik kolegija stvara zadatak ovog pokretanja', async () => {
+    const teacher = await browser.newContext({ baseURL: webOrigin });
+    try {
+      const teacherPage = await teacher.newPage();
+      await signInThroughPreloader(teacherPage, 'demo-teacher');
+      return await createFreshAssignment(teacherPage, {
+        ...int03Names(new Date(), runId),
+        workType: 'seminar_paper', aiPolicy: 'partially_allowed', aiPurposes: ['proofreading', 'literature_search'],
+      });
+    } finally {
+      await teacher.close();
+    }
   });
-  const assignmentId = assignmentOf(workPath);
+
+  const workPath = await test.step('Prijava preko AAI@EduHr, upis kodom i otvaranje novog rada', async () => {
+    await signInDemoStudent(page);
+    return enrolAndStartWork(page, code, assignmentId);
+  });
   const submissionPath = `${workPath}/predaja`;
 
   const savedWork = await test.step('Upis dvaju odlomaka i potvrda spremanja te snimke', async () => {
