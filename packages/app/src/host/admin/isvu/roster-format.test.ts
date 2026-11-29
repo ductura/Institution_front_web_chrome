@@ -1,6 +1,8 @@
 // WEB-NF7-UVOZ: the assumed Merlin/ISVU export format. Invented people and identifiers only.
 import { describe, expect, it } from "vitest";
 
+import { findForbiddenTerms } from "../../../../../../scripts/forbidden-terms/terms.ts";
+import { csvImportMessages } from "./messages.hr";
 import { COLUMNS, decodeExport, fileLine, headerKey, MAX_FILE_BYTES, readRosterExport, SERVER_HEADER } from "./roster-format";
 
 const ok = (input: string, source: "merlin" | "isvu" = "merlin") => {
@@ -71,5 +73,14 @@ describe("decodeExport", () => {
     // "Košić" in Windows-1250: š = 0x9A, ć = 0xE6
     expect(decodeExport(new Uint8Array([0x4b, 0x6f, 0x9a, 0x69, 0xe6]).buffer)).toBe("Košić");
     expect(decodeExport(new ArrayBuffer(MAX_FILE_BYTES + 1))).toBeNull();
+  });
+});
+
+describe("the texts of the file import", () => {
+  it("hold no forbidden term (Ductus PRODUCT §5)", () => {
+    const texts = [csvImportMessages.lead, csvImportMessages.fileLabel, csvImportMessages.fileTooLarge, csvImportMessages.fileReadError,
+      csvImportMessages.csvHint.merlin, csvImportMessages.csvHint.isvu, csvImportMessages.missingColumns("Ime"),
+      ...Object.values(csvImportMessages.column).flatMap((c) => Object.values(c))];
+    for (const value of texts) expect(findForbiddenTerms(value, "hr")).toEqual([]);
   });
 });
