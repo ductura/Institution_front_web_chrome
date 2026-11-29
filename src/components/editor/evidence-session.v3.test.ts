@@ -113,7 +113,9 @@ async function ready(session: EvidenceSession) {
 describe("PIL-K-SPREMANJE-V3: which schema the sheet takes", () => {
   it("v3 only for a confirmed 3; an absent, unknown or other version is v1", () => {
     expect(sheetSchemaVersion(3)).toBe(3);
-    for (const other of [undefined, null, 1, 2, 4, "3", 3.5, Number.NaN]) expect(sheetSchemaVersion(other)).toBe(1);
+    // KR-V4-WEB: exactly 4 is the v4 sheet; "4" and 5 stay v1 like every other.
+    expect(sheetSchemaVersion(4)).toBe(4);
+    for (const other of [undefined, null, 1, 2, 5, "3", "4", 3.5, Number.NaN]) expect(sheetSchemaVersion(other)).toBe(1);
   });
 
   it("the browser adapters keep the v1 replayer unless the sheet is v3", () => {

@@ -1,9 +1,9 @@
-import { EDIT_STEP_FORMAT_V1, EDIT_STEP_FORMAT_V2, EDIT_STEP_FORMAT_V3 } from "../document/document/edit-step";
+import { EDIT_STEP_FORMAT_V1, EDIT_STEP_FORMAT_V2, EDIT_STEP_FORMAT_V3, EDIT_STEP_FORMAT_V4 } from "../document/document/edit-step";
 import {
-  REVISION_ZERO_SHA256, REVISION_ZERO_V2_SHA256, REVISION_ZERO_V3_SHA256,
+  REVISION_ZERO_SHA256, REVISION_ZERO_V2_SHA256, REVISION_ZERO_V3_SHA256, REVISION_ZERO_V4_SHA256,
 } from "../document/document/revision-zero";
-import type { DocumentSchemaVersion, VersionedDocument } from "../document/document/schema";
-import { verifyVersionedDocumentSnapshot } from "../document/document/snapshot";
+import type { CanonicalDocumentV4, DocumentSchemaVersion, VersionedDocument } from "../document/document/schema";
+import { verifyDocumentSnapshotV4, verifyVersionedDocumentSnapshot } from "../document/document/snapshot";
 import { verifyCanonicalEvidencePayloadV2 } from "../document/forensics/evidence-chain-v2";
 import type { EvidenceStepFormat } from "../document/forensics/evidence-segment-v2";
 import { SLIDES_REVISION_ZERO_SHA256, type SlidesDocument } from "../slides/model";
@@ -22,6 +22,13 @@ const schema = {
 /** Adapted from an authenticated open response, bound to the work it describes. */
 export type RevisionZeroProof = Readonly<{ documentId: string; sha256: string }>;
 
+/**
+ * KR-V4-WEB: the schema of a verified text work. 4 only for a work the
+ * server confirmed as v4 (`verifyWorkOpeningV4`); `DocumentSchemaVersion`
+ * itself stays 1 | 2 | 3, so no other reader takes a v4 document.
+ */
+export type WorkSchemaVersion = DocumentSchemaVersion | 4;
+
 const verified = Symbol("verified work opening");
 
 export type VerifiedWorkOpening = Readonly<{
@@ -29,8 +36,9 @@ export type VerifiedWorkOpening = Readonly<{
   documentId: string;
   revision: number;
   snapshotSha256: string;
-  schemaVersion: DocumentSchemaVersion;
+  schemaVersion: WorkSchemaVersion;
   transactionFormat: EvidenceStepFormat;
+  /** A v4 work's document is a `CanonicalDocumentV4`: read it with `v4Of`. */
   document: VersionedDocument;
   /**
    * WEB-V13-DNEVNIK-SINKRONIZACIJA: set to "slides" for a slides work and
@@ -52,6 +60,13 @@ export type OpeningInput = EvidenceOpening & Readonly<{ documentKind?: "slides" 
 /** The slides document of an opening of a slides work, or null for any other opening. */
 export function slidesOf(work: VerifiedWorkOpening): SlidesDocument | null {
   return work.documentKind === "slides" ? (work.document as unknown as SlidesDocument) : null;
+}
+
+/** KR-V4-WEB: the v4 document of an opening of a confirmed v4 work, or null for any other opening. */
+export function v4Of(work: VerifiedWorkOpening): CanonicalDocumentV4 | null {
+  return work.documentKind === undefined && work.schemaVersion === 4
+    ? (work.document as unknown as CanonicalDocumentV4)
+    : null;
 }
 
 /**
@@ -116,9 +131,38 @@ export async function verifySlidesWorkOpening(
 }
 
 /**
+ * KR-V4-WEB: the open answer of a text work the server confirmed as v4. The
+ * confirmation is the proof itself: the server's revision zero hash of this
+ * work, which must be the one v4 revision zero (contract v4 §10), at every
+ * revision, revision 0 included. The snapshot is read by `validateDocumentV4`
+ * alone, so no v1 to v3 document passes here, and no v4 document passes
+ * anywhere else: without this proof `verifyWorkOpening` refuses it as before.
+ */
+async function verifyWorkOpeningV4(
+  expectedDocumentId: string,
+  opened: OpeningInput,
+  proof: RevisionZeroProof,
+): Promise<VerifiedWorkOpening | null> {
+  const { documentId, currentRevision, documentHash, document, headSegmentHash, lastSequenceTo } = opened;
+  if (documentId !== expectedDocumentId || documentId.length === 0 ||
+      !Number.isSafeInteger(currentRevision) || currentRevision < 0) return null;
+  if (proof.documentId !== documentId || proof.sha256 !== REVISION_ZERO_V4_SHA256) return null;
+  const snapshot = await verifyDocumentSnapshotV4(document);
+  if (!snapshot.ok || snapshot.sha256 !== documentHash) return null;
+  if (currentRevision === 0 &&
+      (snapshot.sha256 !== REVISION_ZERO_V4_SHA256 || lastSequenceTo !== 0 || headSegmentHash !== null)) return null;
+  return Object.freeze({
+    [verified]: true as const, documentId, revision: currentRevision, snapshotSha256: snapshot.sha256,
+    schemaVersion: 4 as const, transactionFormat: EDIT_STEP_FORMAT_V4,
+    document: snapshot.document as unknown as VersionedDocument,
+  });
+}
+
+/**
  * A revision zero snapshot is itself proof. For a later v3 revision the caller
  * must supply the server's revision zero hash for this same work. Legacy v1/v2
  * responses can still identify their own snapshot version without that field.
+ * A v4 work is taken only with the v4 revision zero as proof (KR-V4-WEB).
  */
 export async function verifyWorkOpening(
   expectedDocumentId: string,
@@ -127,6 +171,7 @@ export async function verifyWorkOpening(
 ): Promise<VerifiedWorkOpening | null> {
   if (opened.documentKind === "slides") return verifySlidesWorkOpening(expectedDocumentId, opened, proof);
   if (opened.documentKind === "spreadsheet") return verifySheetWorkOpening(expectedDocumentId, opened, proof);
+  if (proof?.sha256 === REVISION_ZERO_V4_SHA256) return verifyWorkOpeningV4(expectedDocumentId, opened, proof);
   const { documentId, currentRevision, documentHash, document, headSegmentHash, lastSequenceTo } = opened;
   if (documentId !== expectedDocumentId || documentId.length === 0 ||
       !Number.isSafeInteger(currentRevision) || currentRevision < 0) return null;
@@ -173,7 +218,8 @@ export async function matchesWorkOpening(
   }
   const [segment, snapshot] = await Promise.all([
     verifyCanonicalEvidencePayloadV2(tx.segment, opening.transactionFormat),
-    verifyVersionedDocumentSnapshot(tx.document),
+    // KR-V4-WEB: a v4 work's snapshot by the v4 reader alone; any other by the versioned one, which refuses v4.
+    opening.schemaVersion === 4 ? verifyDocumentSnapshotV4(tx.document) : verifyVersionedDocumentSnapshot(tx.document),
   ]);
   return segment.ok && snapshot.ok && segment.sha256 === tx.segmentHash &&
     segment.segment.documentId === documentId && snapshot.document.schemaVersion === opening.schemaVersion &&
@@ -183,7 +229,7 @@ export async function matchesWorkOpening(
 export function matchesWorkSchema(
   work: VerifiedWorkOpening,
   documentId: string,
-  schemaVersion: DocumentSchemaVersion,
+  schemaVersion: WorkSchemaVersion,
 ): boolean {
   return work[verified] === true && work.documentId === documentId && work.schemaVersion === schemaVersion;
 }

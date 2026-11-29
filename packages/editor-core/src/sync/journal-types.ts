@@ -161,7 +161,8 @@ export type StoredWorkOpening = {
   /** Exact JCS bytes of the opened snapshot, verified against `documentHash` at every read. */
   document: Uint8Array;
   evidenceProfileId: string;
-  schemaVersion: DocumentSchemaVersion;
+  /** KR-V4-WEB: 4 only for a work verified as v4, with the v4 revision zero hash below. */
+  schemaVersion: DocumentSchemaVersion | 4;
   /** The revision zero hash the opening was verified with (the server's proof of a later v3 revision). */
   revisionZeroHash: string;
   /** ISO-8601 instant of the verified open. */

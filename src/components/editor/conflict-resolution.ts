@@ -11,8 +11,8 @@
  */
 import type { Editor } from "@tiptap/core";
 
-import type { CanonicalDocument, CanonicalDocumentV3 } from "@/domain/document";
-import { replaceWithStoredDocument, replaceWithStoredDocumentV3 } from "@/editor";
+import type { CanonicalDocument, CanonicalDocumentV3, CanonicalDocumentV4 } from "@/domain/document";
+import { replaceWithStoredDocument, replaceWithStoredDocumentV3, replaceWithStoredDocumentV4 } from "@/editor";
 
 import type { SheetDocument } from "./evidence-session";
 
@@ -97,8 +97,9 @@ export function conflictParts(local: string, server: string): ConflictPart[] {
  * change like an edit of the author (`onUpdate`). False when the sheet is not
  * writable or the document is refused.
  */
-export function applyKeptDocument(editor: Editor, doc: SheetDocument, sheet: 1 | 3): boolean {
+export function applyKeptDocument(editor: Editor, doc: SheetDocument, sheet: 1 | 3 | 4): boolean {
   if (!editor.isEditable) return false;
+  if (sheet === 4) return replaceWithStoredDocumentV4(editor.view, doc as CanonicalDocumentV4).ok;
   return sheet === 3
     ? replaceWithStoredDocumentV3(editor.view, doc as CanonicalDocumentV3).ok
     : replaceWithStoredDocument(editor.view, doc as CanonicalDocument).ok;
