@@ -70,7 +70,6 @@ jobs:
           exit $status
       - name: Summary
         if: ${{ always() && inputs.nacin != 'prije-poslije' }}
-        if: always()
         run: |
           {
             echo "## Usporedba s prototipom"
