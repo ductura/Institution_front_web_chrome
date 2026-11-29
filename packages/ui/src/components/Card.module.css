@@ -1,8 +1,17 @@
-/* The prototype's .card (Ductura_student.html, Ductura_nastavnik.html; VIZ-0). */
+/* The prototype's .card (Ductura_student.html, Ductura_nastavnik.html; VIZ-0). Glass, VIZ-STAKLO 4/5
+   (Figma Card 8:232): glass-card 76 % on the glass rim with the sheen, 10 px corners. The blur is on a
+   layer under the card, so the card is never the containing block of a fixed popover inside it. */
 .card {
+  position: relative; isolation: isolate;
   display: grid; gap: var(--space-3); width: 100%; min-width: 0; padding: var(--space-6);
-  background: var(--card); color: var(--ink); border: 1px solid var(--rule-2); border-radius: var(--radius-card);
+  background: var(--glass-fill), var(--glass-card); color: var(--ink); border: 1px solid var(--glass-rim); border-radius: var(--radius-card);
+  box-shadow: var(--glass-sheen);
 }
+.card::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+}
+.card:focus-within { z-index: 1; }
 .card[data-center] { justify-items: center; text-align: center; }
 .title { margin: 0; font-family: var(--ff-display); font-size: var(--fs-title); font-weight: 500; line-height: var(--lh-heading); letter-spacing: var(--tracking-display); }
 .quiet { margin: 0; color: var(--ink-2); }
