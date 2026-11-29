@@ -43,7 +43,7 @@ describe("teacher work receipt", () => {
     const fetchImpl = vi.fn<typeof fetch>().mockResolvedValueOnce(reply(200, work))
       .mockResolvedValueOnce(reply(200, { state: "ceka", revision: 1, requestedAt }));
     expect(await readTeacherWorkReceipt(doc, () => true, { baseUrl, fetchImpl })).toEqual({
-      kind: "ready", state: "ceka", studentName: work.studentName, submission: { kind: "ceka", revision: 1, requestedAt },
+      kind: "ready", state: "ceka", studentName: work.studentName, submission: { kind: "ceka", revision: 1, requestedAt }, assignmentId, studentId,
     });
     expect(fetchImpl.mock.calls.map(([url]) => String(url))).toEqual([
       `${baseUrl}/api/v1/teacher/works/${doc}`, `${baseUrl}/api/v1/teacher/assignments/${assignmentId}/students/${studentId}/submission`,
