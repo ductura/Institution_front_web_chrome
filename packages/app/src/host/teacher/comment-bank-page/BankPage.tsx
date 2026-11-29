@@ -79,7 +79,7 @@ export default function BankPage({ port = unavailablePort, leave }: { port?: Com
 
   const setEntries = (change: (current: readonly BankEntry[]) => readonly BankEntry[]) =>
     setRead((current) => (current?.kind === "ready" ? { kind: "ready", entries: change(current.entries) } : current));
-  const signOut = () => goToSignIn(appHref(base, BANK_PATH), leave);
+  const toSignIn = () => goToSignIn(appHref(base, BANK_PATH), leave);
 
   /** One write at a time; a second click before the buttons re-render sends nothing. */
   const run = async (work: () => Promise<void>) => {
@@ -93,20 +93,20 @@ export default function BankPage({ port = unavailablePort, leave }: { port?: Com
     const result = await saveBankEntry(port, input);
     said(saveEntryMessage(result), result.kind === "saved");
     if (result.kind === "saved") { setEntries((c) => withEntry(c, result.entry)); setEditing(null); }
-    if (result.kind === "signedOut") signOut();
+    if (result.kind === "signedOut") toSignIn();
   });
   const change = (id: string, input: BankInput) => run(async () => {
     const result = await updateBankEntry(port, id, input);
     said(updateMessage(result), result.kind === "updated");
     if (result.kind === "updated") { setEntries((c) => withEntry(c, result.entry)); setEditing(null); }
     if (result.kind === "gone") { setEntries((c) => withoutEntry(c, id)); setEditing(null); }
-    if (result.kind === "signedOut") signOut();
+    if (result.kind === "signedOut") toSignIn();
   });
   const remove = (entry: BankEntry) => run(async () => {
     const result = await removeBankEntry(port, entry.id);
     setConfirming(null);
     if (result.kind === "removed") { said(removeMessage(result), true); setEntries((c) => withoutEntry(c, entry.id)); return; }
-    if (result.kind === "signedOut") { said(text.signedOut, false); signOut(); return; }
+    if (result.kind === "signedOut") { said(text.signedOut, false); toSignIn(); return; }
     // A refusal can mean the entry is gone (404 is not told apart by the port): read again and say so when it is.
     if (result.kind === "rejected") {
       const next = await port.read().catch((): Load => ({ kind: "unavailable" }));
