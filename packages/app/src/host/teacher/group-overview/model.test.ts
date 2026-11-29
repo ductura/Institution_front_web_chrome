@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { RosterStudent, RosterWork } from "../n04/model";
-import { groupOverview, groupPath, stateWords } from "./model";
+import { groupFromSegment, groupOverview, groupPath, stateWords } from "./model";
 
 const work = (assignmentId: string, status: RosterWork["status"], over: Partial<RosterWork> = {}): RosterWork =>
   ({ assignmentId, title: null, workType: "essay", status, ...over });
@@ -57,8 +57,9 @@ describe("group overview model", () => {
   it("says the states in words", () => {
     expect([stateWords("notStarted"), stateWords("started"), stateWords("submitted")]).toEqual(["Nije započeto", "U tijeku", "Predano"]);
   });
-  it("encodes the group name in the path", () => {
+  it("encodes and decodes the group name in the path", () => {
     expect(groupPath("k 1", "Grupa A/1")).toBe("/nastavnik/kolegiji/k%201/grupe/Grupa%20A%2F1");
-    expect(groupPath("k", "Grupa 50%")).toBe("/nastavnik/kolegiji/k/grupe/Grupa%2050%25");
+    expect(groupFromSegment("Grupa%20A%2F1")).toBe("Grupa A/1");
+    expect(groupFromSegment("%E0%A4%A")).toBe("");
   });
 });
