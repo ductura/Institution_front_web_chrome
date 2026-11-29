@@ -17,6 +17,8 @@ import { studentDataDownloadMessages } from "./host/public/student-data-download
 import { publicVerificationHr } from "../../../src/components/public-verification/messages.hr.ts";
 import { VERIFY_PATH } from "./host/public/verify/model";
 import { courseStudentsMessages } from "./host/teacher/n04/messages.hr";
+import { bankPageMessages } from "./host/teacher/comment-bank-page/messages.hr";
+import { groupOverviewMessages } from "./host/teacher/group-overview/messages.hr";
 import { courseAggregateMessages } from "./host/teacher/course-aggregate/messages.hr";
 import { questionnaireExportText } from "./host/teacher/questionnaire-export/messages.hr";
 import { merlinMessages } from "./host/teacher/merlin/messages.hr";
@@ -196,6 +198,10 @@ export const PAGES: readonly Page[] = [
   { path: "/nastavnik/kolegiji", label: t.teacherCourses.title, kind: "teacherCourses", roles: ["teacher"], current: "/nastavnik" },
   // WEB-2143: N-04 "Popis studenata", reached from the course card (N-01).
   { path: "/nastavnik/kolegiji/[courseId]/studenti", label: courseStudentsMessages.title, kind: "pending", roles: ["teacher"], current: "/nastavnik" },
+  // FUN-GRUPA-WEB: the teacher's page of one group, reached from the course roster (N-04).
+  { path: "/nastavnik/kolegiji/[courseId]/grupe/[grupa]", label: groupOverviewMessages.titleFallback, kind: "pending", roles: ["teacher"], current: "/nastavnik" },
+  // FUN-BANKA-WEB-STRANICA: the teacher's own comment bank, without opening a work.
+  { path: "/nastavnik/banka-komentara", label: bankPageMessages.title, kind: "pending", roles: ["teacher"], current: "/nastavnik" },
   // PIL-K-ZBIRNO: the course aggregate (N-17), reached from the course roster (N-04).
   { path: "/nastavnik/kolegiji/[courseId]/zbirno", label: courseAggregateMessages.title, kind: "pending", roles: ["teacher"], current: "/nastavnik" },
   // WEB-V18-UPITNIK-IZVOZ: the export of a questionnaire's responses (JSON and CSV); the author's list links here.
