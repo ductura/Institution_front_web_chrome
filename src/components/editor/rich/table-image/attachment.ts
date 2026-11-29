@@ -11,6 +11,7 @@
  */
 
 import { isSourceId } from "@/domain/document/schema";
+import { withoutMetadata } from "./strip-metadata";
 
 export const ACCEPTED_TYPES = ["image/png", "image/jpeg"] as const;
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -48,7 +49,9 @@ export async function uploadImage(file: Blob, post: PostAttachment): Promise<Upl
   const bad = checkFile(file);
   if (bad) return { ok: false, reason: bad };
   try {
-    const bytes = new Uint8Array(await file.arrayBuffer());
+    const original = new Uint8Array(await file.arrayBuffer());
+    // The server stores the image without Exif/GPS/text metadata (#692) and hashes those bytes; do the same first so the hashes agree.
+    const bytes = withoutMetadata(original, file.type) ?? original;
     const sha256 = await sha256Hex(bytes);
     const answer = await post({ bytes, type: file.type, sha256 });
     if (!isSourceId(answer.attachmentId) || (answer.attachmentSha256 !== undefined && answer.attachmentSha256 !== sha256)) return { ok: false, reason: "send" };
