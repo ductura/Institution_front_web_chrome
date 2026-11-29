@@ -8,7 +8,9 @@ import { pluralHr } from "@/lib/i18n/hr";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import { assignGroupTeacher, createCourseGroup, groupName, MAX_GROUP_NAME, type GroupOutcome } from "./groups";
-import { courseGroupMessages as g, institutionHostMessages as h } from "./messages.hr";
+import { courseGroupMessages as g, institutionHostMessages as h, newCourseMessages as nc } from "./messages.hr";
+import { NewCourseCard, NextYearDialog } from "./NewCourse";
+import { nextYearFields, type NewCourseFields } from "./new-course";
 import {
   changeTeacherRole, readAcademicYears, readAdminCourses, readTeacherRoles,
   type FailedKind, type InstitutionCourse, type Read, type RoleAction, type RoleOutcome, type TeacherRoles,
@@ -306,6 +308,7 @@ export function CoursesPanel() {
     return { kind: "ok", value: { years: years.value, year, courses: courses.value, teachers: roles.kind === "ok" ? roles.value.confirmed : null } };
   });
   const [change, setChange] = useState<{ ok: boolean; text: string } | null>(null);
+  const [next, setNext] = useState<{ name: string; fields: NewCourseFields } | null>(null);
   const report = useCallback((outcome: GroupOutcome, done: string) => {
     setChange({ ok: outcome === "ok", text: groupLine(outcome, done) });
     // Whatever the answer, the list is read again: an unknown outcome is settled by what the server holds.
@@ -313,6 +316,15 @@ export function CoursesPanel() {
   }, []);
   const retryRef = useRef<() => void>(() => undefined);
   retryRef.current = retry;
+  // A created course leads to the list of its own year; the list is read again even when that is the year already shown.
+  const shownYear = useRef<string | null>(null);
+  const created = useCallback((outcome: { academicYear: string; name: string }) => {
+    setNext(null);
+    setChange({ ok: true, text: nc.outcome.created.replace("{name}", outcome.name).replace("{year}", yearLabel(outcome.academicYear)) });
+    if (outcome.academicYear === shownYear.current) retryRef.current();
+    else setAsked(outcome.academicYear);
+  }, []);
+  const ended = useCallback(() => setChange({ ok: false, text: h.signedOut }), []);
   // A year picked in the list asks again for its own courses.
   const first = useRef(true);
   useEffect(() => {
@@ -324,8 +336,19 @@ export function CoursesPanel() {
   if (state.kind === "loading") return <Waiting title={h.loading} />;
   if (state.kind !== "ok") return <Failed title={t.title} message={failure(state.kind, t.unavailable)} retry={retry} retryLabel={t.retry} />;
   const { years, year, courses, teachers } = state.value;
+  shownYear.current = year;
+  const tools = (
+    <NewCourseCard key={`new-${year ?? ""}-${years.join()}`} knownYears={years} year={year} teachers={teachers} unnamed={unnamed}
+      onCreated={created} onEnded={ended} />
+  );
   if (year === null) {
-    return <Card level={2} title={t.noCourses}><p>{t.emptyNote}</p></Card>;
+    return (
+      <section>
+        <div role="status">{change?.ok === true ? <p>{change.text}</p> : null}</div>
+        <Card level={2} title={t.noCourses}><p>{t.emptyNote}</p></Card>
+        {tools}
+      </section>
+    );
   }
   const names = (people: readonly { name: Parameters<typeof displayName>[0] }[]) => people.map((p) => displayName(p.name, unnamed)).join(", ");
   return (
@@ -341,6 +364,10 @@ export function CoursesPanel() {
             { id: "holder", label: t.holder, value: course.holder === null ? t.noHolder : displayName(course.holder.name, unnamed) },
             { id: "team", label: t.team, value: course.team.length === 0 ? t.noTeam : names(course.team) },
           ]} />
+          <Button tone="secondary" size="small" onClick={() => {
+            const fields = nextYearFields(course, year);
+            if (fields !== null) setNext({ name: course.name, fields });
+          }}>{nc.nextYear.action}</Button>
           <StudentActions />
           {course.groups.length === 0 ? <Notice>{t.noGroups}</Notice> : course.groups.map((group) => (
             <section key={group.groupId} aria-label={group.name}>
@@ -354,6 +381,11 @@ export function CoursesPanel() {
           <GroupTools course={course} teachers={teachers} unnamed={unnamed} report={report} />
         </Card>
       ))}
+      {tools}
+      {next === null ? null : (
+        <NextYearDialog key={`${next.name}-${next.fields.academicYear}`} courseName={next.name} fields={next.fields} knownYears={years}
+          teachers={teachers} unnamed={unnamed} onCreated={created} onEnded={ended} onClose={() => setNext(null)} />
+      )}
     </section>
   );
 }
