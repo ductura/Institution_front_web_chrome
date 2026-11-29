@@ -33,6 +33,65 @@ describe("documentText", () => {
   it("is empty for a document with no blocks", () => {
     expect(documentText({ schemaVersion: 1, nodes: [] } as never)).toBe("");
   });
+
+  // KR-V4-WEB (review of web#1196): every content of a v4 work is shown, so a difference only there is seen.
+  describe("a v4 work", () => {
+    const P = "11111111-1111-4111-8111-111111111111";
+    const T = "22222222-2222-4222-8222-222222222222";
+    const text = (value: string) => ({ type: "text", text: value, marks: [] });
+    const v4 = (over: { cover?: object; nodes?: object[] } = {}) => ({
+      schemaVersion: 4, sources: [], ...over.cover ? { cover: over.cover } : {},
+      nodes: over.nodes ?? [{ type: "paragraph", id: P, children: [text("Izmišljeni odlomak")] }],
+    });
+    const table = (rows: string[][], title?: string, source?: string) => ({
+      type: "table", id: T, rows, header: true, stripes: false, landscape: false,
+      ...title === undefined ? {} : { title }, ...source === undefined ? {} : { source },
+    });
+    const differs = (a: object, b: object) => {
+      expect(documentText(a as never)).not.toBe(documentText(b as never));
+      expect(conflictParts(documentText(a as never), documentText(b as never)).some((part) => part.kind !== "same")).toBe(true);
+    };
+
+    it("shows the rows of a table, its title and its source", () => {
+      const doc = v4({ nodes: [table([["Godina", "Broj"], ["2025", "12"]], "Izmišljena tablica", "Izmišljeni izvor")] });
+      expect(documentText(doc as never)).toBe("Godina | Broj\n2025 | 12\nIzmišljena tablica\nIzmišljeni izvor");
+      differs(doc, v4({ nodes: [table([["Godina", "Broj"], ["2025", "13"]], "Izmišljena tablica", "Izmišljeni izvor")] }));
+      differs(doc, v4({ nodes: [table([["Godina", "Broj"], ["2025", "12"]], "Druga tablica", "Izmišljeni izvor")] }));
+      differs(doc, v4({ nodes: [table([["Godina", "Broj"], ["2025", "12"]], "Izmišljena tablica", "Drugi izvor")] }));
+    });
+
+    it("shows a block formula and an inline formula as $tex$", () => {
+      const block = (tex: string) => v4({ nodes: [{ type: "formula", id: P, tex }] });
+      expect(documentText(block("a^2 + b^2") as never)).toBe("$a^2 + b^2$");
+      differs(block("a^2 + b^2"), block("a^2 - b^2"));
+      const inline = (tex: string) => v4({ nodes: [{ type: "paragraph", id: P, children: [text("Vrijedi "), { type: "inlineFormula", tex }] }] });
+      expect(documentText(inline("x = 1") as never)).toBe("Vrijedi $x = 1$");
+      differs(inline("x = 1"), inline("x = 2"));
+    });
+
+    it("shows the cover as a block of its own, before the text", () => {
+      const doc = v4({ cover: { study: "Izmišljeni studij", place: "Izmišljeni grad", date: "2026." } });
+      expect(documentText(doc as never)).toBe("Izmišljeni studij\nIzmišljeni grad\n2026.\n\nIzmišljeni odlomak");
+      differs(doc, v4({ cover: { study: "Izmišljeni studij", place: "Drugi grad", date: "2026." } }));
+      differs(doc, v4());
+    });
+
+    it("shows the title and source of an image, and the language and caption of a code block", () => {
+      const image = (title: string) => v4({ nodes: [{ type: "image", id: P, widthPercent: 50, align: "center", landscape: false, title, source: "Izmišljeni autor" }] });
+      expect(documentText(image("Izmišljena slika") as never)).toBe("Izmišljena slika\nIzmišljeni autor");
+      differs(image("Izmišljena slika"), image("Druga slika"));
+      const code = (caption: string) => v4({ nodes: [{ type: "codeBlock", id: P, children: [text("x = 1")], language: "python", caption }] });
+      expect(documentText(code("Izmišljeni ispis") as never)).toBe("x = 1\npython\nIzmišljeni ispis");
+      differs(code("Izmišljeni ispis"), code("Drugi ispis"));
+    });
+
+    it("shows the paragraphs of a box apart", () => {
+      const doc = v4({ nodes: [{ type: "box", id: P, kind: "note", children: [
+        { type: "paragraph", id: T, children: [text("Prvi")] }, { type: "paragraph", id: P, children: [text("Drugi")] },
+      ] }] });
+      expect(documentText(doc as never)).toBe("Prvi\nDrugi");
+    });
+  });
 });
 
 describe("conflictParts", () => {

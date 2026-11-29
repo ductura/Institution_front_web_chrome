@@ -126,6 +126,10 @@ describe("PIL-K-SPREMANJE-V3: which schema the sheet takes", () => {
     const v3 = browserEvidenceSessionDeps({ journal, documentId: DOC, assignmentId: "zadatak-izmisljeni", current: () => true, schemaVersion: 3 });
     expect(v3.replayer().transactionFormat).toBe("ductus-edit-steps-v3");
     expect(v3.schemaVersion).toBe(3);
+    // KR-V4-WEB (review of web#1196): a v4 sheet takes the v4 replayer.
+    const v4 = browserEvidenceSessionDeps({ journal, documentId: DOC, assignmentId: "zadatak-izmisljeni", current: () => true, schemaVersion: 4 });
+    expect(v4.replayer().transactionFormat).toBe("ductus-edit-steps-v4");
+    expect(v4.schemaVersion).toBe(4);
   });
 
   it("a v3 session never opens on an answer that does not confirm v3", async () => {
