@@ -5,7 +5,11 @@
 // block id, and is never written into the document or the export.
 import type { EditorTocEntry, MoveDirection } from "../../../../../editor-core/src/outline/index.ts";
 
-export const MAX_NOTE_LENGTH = 2000;
+export const MAX_NOTE_LENGTH = 300;
+export const MAX_QUESTION_LENGTH = 300;
+export const MAX_TERM_LENGTH = 80;
+export const MAX_DEFINITION_LENGTH = 500;
+export const MAX_PLAN_ITEMS = 200;
 
 export type DraftRow = {
   readonly key: string;
@@ -97,5 +101,102 @@ export function saveNotes(storage: NoteStorage | null, workId: string, notes: Ch
     return storage != null;
   } catch {
     return false;
+  }
+}
+
+// F4-PM2-R15 (M5.14b/c): the plan of the Draft panel now lives on the server
+// (work.plan.get/put, kept by the owner of the work). A chapter note is the
+// chapter's "purpose" there, keyed by the heading's block id.
+export type TermKind = "term" | "abbreviation";
+export type PlanTerm = { readonly term: string; readonly definition: string; readonly kind: TermKind };
+export type DraftPlan = {
+  readonly question: string | null;
+  readonly purposes: ChapterNotes;
+  readonly terms: readonly PlanTerm[];
+};
+export const EMPTY_PLAN: DraftPlan = { question: null, purposes: {}, terms: [] };
+
+const BLOCK_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
+
+/** Text as the server stores it: no control characters, no outer whitespace, cut to `max`; "" when nothing is left. */
+export function cleanLine(text: string, max: number): string {
+  // eslint-disable-next-line no-control-regex
+  return text.replace(/[\u0000-\u001f\u007f-\u009f]/gu, " ").slice(0, max).trim();
+}
+
+/** The plan as the server answered; anything malformed is dropped, never guessed. */
+export function planFromServer(body: unknown): DraftPlan {
+  if (typeof body !== "object" || body === null) return EMPTY_PLAN;
+  const b = body as { question?: unknown; purposes?: unknown; terms?: unknown };
+  const purposes: Record<string, string> = {};
+  if (Array.isArray(b.purposes)) {
+    for (const p of b.purposes as { nodeId?: unknown; purpose?: unknown }[]) {
+      if (typeof p?.nodeId === "string" && typeof p.purpose === "string" && p.purpose !== "") purposes[p.nodeId] = p.purpose;
+    }
+  }
+  const terms: PlanTerm[] = [];
+  if (Array.isArray(b.terms)) {
+    for (const x of b.terms as { term?: unknown; definition?: unknown; kind?: unknown }[]) {
+      if (typeof x?.term === "string" && typeof x.definition === "string" && (x.kind === "term" || x.kind === "abbreviation")) terms.push({ term: x.term, definition: x.definition, kind: x.kind });
+    }
+  }
+  return { question: typeof b.question === "string" && b.question !== "" ? b.question : null, purposes, terms };
+}
+
+/** The body of work.plan.put: only valid, live chapters; every text cleaned to the server's limits. */
+export function planBody(plan: DraftPlan, liveKeys?: readonly string[]): { question: string | null; purposes: { nodeId: string; purpose: string }[]; terms: PlanTerm[] } {
+  const live = liveKeys ? new Set(liveKeys) : null;
+  const purposes = Object.entries(plan.purposes)
+    .filter(([k]) => BLOCK_ID.test(k) && (live === null || live.has(k)))
+    .map(([nodeId, purpose]) => ({ nodeId, purpose: cleanLine(purpose, MAX_NOTE_LENGTH) }))
+    .filter((p) => p.purpose !== "")
+    .slice(0, MAX_PLAN_ITEMS);
+  const seen = new Set<string>();
+  const terms: PlanTerm[] = [];
+  for (const t of plan.terms) {
+    const term = cleanLine(t.term, MAX_TERM_LENGTH);
+    const definition = cleanLine(t.definition, MAX_DEFINITION_LENGTH);
+    const id = `${t.kind}:${term.toLocaleLowerCase("hr")}`;
+    if (term === "" || definition === "" || seen.has(id)) continue;
+    seen.add(id);
+    terms.push({ term, definition, kind: t.kind });
+  }
+  return { question: plan.question === null ? null : cleanLine(plan.question, MAX_QUESTION_LENGTH) || null, purposes, terms: terms.slice(0, MAX_PLAN_ITEMS) };
+}
+
+export function withQuestion(plan: DraftPlan, text: string): DraftPlan {
+  return { ...plan, question: text.trim() === "" ? null : text.slice(0, MAX_QUESTION_LENGTH) };
+}
+export function withPurpose(plan: DraftPlan, key: string, text: string): DraftPlan {
+  return { ...plan, purposes: withNote(plan.purposes, key, text) };
+}
+/** Adds a term, or replaces the definition of the same term of the same kind. Blank term or definition: unchanged. */
+export function withTerm(plan: DraftPlan, entry: PlanTerm): DraftPlan {
+  const term = cleanLine(entry.term, MAX_TERM_LENGTH);
+  const definition = cleanLine(entry.definition, MAX_DEFINITION_LENGTH);
+  if (term === "" || definition === "") return plan;
+  const same = (t: PlanTerm) => t.kind === entry.kind && t.term.toLocaleLowerCase("hr") === term.toLocaleLowerCase("hr");
+  const next: PlanTerm = { term, definition, kind: entry.kind };
+  return { ...plan, terms: plan.terms.some(same) ? plan.terms.map((t) => (same(t) ? next : t)) : [...plan.terms, next] };
+}
+export function withoutTerm(plan: DraftPlan, kind: TermKind, term: string): DraftPlan {
+  return { ...plan, terms: plan.terms.filter((t) => !(t.kind === kind && t.term === term)) };
+}
+
+/** The Nit: the question, then each chapter that has a purpose, in document order. */
+export function threadRows(entries: readonly EditorTocEntry[], plan: DraftPlan): { key: string; number: string; title: string; purpose: string }[] {
+  return entries.filter((e) => (plan.purposes[e.key] ?? "") !== "").map((e) => ({ key: e.key, number: e.number, title: e.title, purpose: plan.purposes[e.key]! }));
+}
+
+/** The document id inside the toolbar's work-parts key (`ductura.editor.work-parts:[scope, documentId]`); null for any other. */
+export function documentIdOfWorkPartsKey(workPartsKey: string): string | null {
+  const prefix = "ductura.editor.work-parts:";
+  if (!workPartsKey.startsWith(prefix)) return null;
+  try {
+    const parsed: unknown = JSON.parse(workPartsKey.slice(prefix.length));
+    const id = Array.isArray(parsed) ? parsed[1] : null;
+    return typeof id === "string" && id !== "" ? id : null;
+  } catch {
+    return null;
   }
 }
