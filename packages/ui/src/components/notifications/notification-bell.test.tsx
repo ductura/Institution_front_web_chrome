@@ -59,7 +59,7 @@ describe("VIZ-POLIR-1: the badge is readable in both themes (Figma L-01, gold)",
       return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
     };
     const ratio = (a: string, b: string) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi! + 0.05) / (lo! + 0.05); };
-    const blocks = [...globals.matchAll(/\{([^}]*--accent-ink[^}]*)\}/g)].map((m) => m[1]!);
+    const blocks = [...globals.matchAll(/\{([^}]*--accent-ink:[^}]*)\}/g)].map((m) => m[1]!);
     expect(blocks.length).toBeGreaterThanOrEqual(2);
     for (const block of blocks) expect(ratio(hex(block, "--accent"), hex(block, "--accent-ink"))).toBeGreaterThanOrEqual(4.5);
   });
