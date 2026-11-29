@@ -2,12 +2,14 @@ import { randomUUID } from 'node:crypto';
 
 import { expect, test, type Page } from '@playwright/test';
 
+import { newCourseMessages } from '../../packages/app/src/host/institution/messages.hr';
 import { messagesHr as t } from '../../src/lib/i18n/messages.hr';
 import { app, webOrigin } from './stog';
 import { describePageOnFailure, signInDemoStudent, signInThroughPreloader } from './student';
 
 describePageOnFailure();
 
+const yearLabel = (year: string) => year.split('/').map((part) => `${part}.`).join('/');
 const adminCourses = app('/ustanova/kolegiji');
 const teacherCourses = app('/nastavnik');
 const createCourseApi = '/api/v1/institution/admin/courses';
@@ -89,15 +91,16 @@ test('INT-05: administrator izrađuje kolegij, postavlja profil provjera, a nosi
       if (!holder) throw new Error('U redovnom seedu nedostaje demo-teacher-2 u Grupi B.');
       expect(holder.id).toMatch(uuid);
 
-      const form = t.institutionCourses.newCourse;
-      await expect(page.getByRole('heading', { name: form.title, exact: true })).toBeVisible();
+      // The form of the host (FUN-KOPIJA-WEB-ADMIN): its own texts, not the old catalogue's.
+      const form = newCourseMessages;
+      await expect(page.getByRole('heading', { name: form.heading, exact: true })).toBeVisible();
       await page.getByLabel(form.name, { exact: true }).fill(courseName);
       const academicYear = await page.getByLabel(form.academicYear, { exact: true }).inputValue();
       expect(academicYear).toMatch(/^\d{4}\/\d{4}$/);
       const aiPolicy = 'partially_allowed';
       await page.getByLabel(form.aiPolicy, { exact: true }).selectOption(aiPolicy);
       // U-01 (#1162): the holder is chosen by name among the confirmed teachers; the value is still the personId.
-      const holderSelect = page.getByLabel(t.institutionCourses.holder, { exact: true });
+      const holderSelect = page.getByLabel(form.holder, { exact: true });
       await holderSelect.selectOption({ label: `${holder.givenName} ${holder.familyName}` });
       await expect(holderSelect).toHaveValue(holder.id);
 
@@ -112,7 +115,7 @@ test('INT-05: administrator izrađuje kolegij, postavlja profil provjera, a nosi
       const body = await created.json();
       expect(created.status(), `Izrada kolegija: ${JSON.stringify(body)}`).toBe(200);
       expect(body).toMatchObject({ id: expect.stringMatching(uuid), groups: [] });
-      await expect(page.getByRole('status').filter({ hasText: courseName })).toHaveText(form.created.replace('{name}', courseName));
+      await expect(page.getByRole('status').filter({ hasText: courseName })).toHaveText(form.outcome.created.replace('{name}', courseName).replace('{year}', yearLabel(academicYear)));
       return { courseId: body.id as string, academicYear, aiPolicy };
     });
 
