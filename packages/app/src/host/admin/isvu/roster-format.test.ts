@@ -59,6 +59,14 @@ describe("readRosterExport", () => {
     expect(readRosterExport('ime;prezime;identifikator\n"Ana;Perić;a@aai-test.hr\n', "merlin")).toEqual({ ok: false, reason: "malformed" });
   });
 
+  it("refuses a quote inside an unquoted cell or text after a closing quote instead of changing the data", () => {
+    const head = "identifikator;ime;prezime\n";
+    expect(readRosterExport(`${head}a"@aai-test.hr";Ana;Perić\n`, "merlin")).toEqual({ ok: false, reason: "malformed" });
+    expect(readRosterExport(`${head}a@aai-test.hr;Ana "Nina";Perić\n`, "merlin")).toEqual({ ok: false, reason: "malformed" });
+    expect(readRosterExport(`${head}a@aai-test.hr;"Ana"x;Perić\n`, "merlin")).toEqual({ ok: false, reason: "malformed" });
+    expect(ok(`${head}a@aai-test.hr;"Ana ""Nina""";""\n`).csv).toBe(`${SERVER_HEADER}\na@aai-test.hr;"Ana ""Nina""";\n`);
+  });
+
   it("compares header names without case, diacritics and extra spaces", () => {
     expect(headerKey("  KORISNIČKO   ime ")).toBe("korisnicko ime");
     expect(headerKey("Elektronički identitet")).toBe("elektronicki identitet");

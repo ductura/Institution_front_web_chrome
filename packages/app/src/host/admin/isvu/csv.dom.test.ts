@@ -65,6 +65,11 @@ const paste = async (value: string) => {
     t.dispatchEvent(new Event("input", { bubbles: true }));
   });
 };
+const pick = async (file: File) => {
+  const input = host!.querySelector('input[type="file"]') as HTMLInputElement;
+  await act(async () => { Object.defineProperty(input, "files", { value: [file], configurable: true }); input.dispatchEvent(new Event("change", { bubbles: true })); });
+  await settle();
+};
 const fill = async () => { await choose("csv-course", COURSE); await choose("csv-source", "isvu"); await paste(CSV); };
 const isPreview = (c: Call) => c.path === `/api/v1/institution/admin/courses/${COURSE}/roster-imports`;
 const isConfirm = (c: Call) => c.path.endsWith("/confirm");
@@ -102,6 +107,35 @@ describe("Uvoz popisa iz CSV-a", () => {
     expect(sent.csv).not.toContain("0000000001");
     // the server's lines 2 and 3 are the file's lines 3 and 4
     expect([...host!.querySelectorAll("tbody tr")].map((tr) => tr.firstElementChild?.textContent)).toEqual(["3", "4"]);
+  });
+
+  it("WEB-NF7-UVOZ: a too large file is refused before it is read", async () => {
+    const calls = stub(() => undefined);
+    await mount(); await choose("csv-course", COURSE);
+    const file = new File(["x"], "velik.csv");
+    Object.defineProperty(file, "size", { value: 2_000_001 });
+    const read = vi.spyOn(file, "arrayBuffer");
+    await pick(file);
+    expect(read).not.toHaveBeenCalled();
+    expect(text()).toContain("Datoteka je prevelika");
+    expect(calls.some(isPreview)).toBe(false);
+  });
+
+  it("WEB-NF7-UVOZ: no preview while a file is read, and a slower earlier file never replaces a later one", async () => {
+    const calls = stub((c) => (isPreview(c) ? Response.json(mixed) : undefined));
+    await mount(); await choose("csv-course", COURSE); await paste(CSV);
+    let finishOld: (b: ArrayBuffer) => void = () => undefined;
+    const old = new File(["x"], "stari.csv");
+    vi.spyOn(old, "arrayBuffer").mockReturnValue(new Promise<ArrayBuffer>((done) => { finishOld = done; }));
+    await pick(old);
+    await click("Pregledaj CSV");
+    expect(calls.some(isPreview)).toBe(false); // the old pasted list is not sent while the file is read
+    await pick(new File(["identifikator;ime;prezime\nb@aai-test.hr;Ivo;Student3\n"], "novi.csv"));
+    await act(async () => { finishOld(new TextEncoder().encode("identifikator;ime;prezime\nz@aai-test.hr;Stari;Popis\n").buffer as ArrayBuffer); });
+    await settle();
+    expect((host!.querySelector('textarea[name="csv-text"]') as HTMLTextAreaElement).value).toContain("b@aai-test.hr");
+    await click("Pregledaj CSV");
+    expect(JSON.parse(calls.find(isPreview)!.body).csv).toBe("identifikator;ime;prezime\nb@aai-test.hr;Ivo;Student3\n");
   });
 
   it("WEB-NF7-UVOZ: a list without the needed columns is refused in the browser and names them", async () => {

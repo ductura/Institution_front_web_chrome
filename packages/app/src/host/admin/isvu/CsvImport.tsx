@@ -13,7 +13,7 @@ import styles from "./isvu.module.css";
 import { countByStatus, countsSummary, hasNewStudents, reasonText, statusText } from "./model";
 import { csvImportMessages as t, isvuImportMessages as m, isvuPageMessages as p } from "./messages.hr";
 import { confirmImport, previewCsvImport, type CsvImportPreview, type CsvRejection, type CsvSource, type Failure, type ImportResult } from "./reads";
-import { decodeExport, fileLine, readRosterExport, type RosterRead } from "./roster-format";
+import { decodeExport, fileLine, MAX_FILE_BYTES, readRosterExport, type RosterRead } from "./roster-format";
 
 type Row = CsvImportPreview["rows"][number];
 type Load = "loading" | "ready" | "empty" | Failure;
@@ -77,14 +77,23 @@ export default function CsvImport({ onDenied }: { readonly onDenied?: () => void
   useEffect(() => { if (load === "denied") onDenied?.(); }, [load, onDenied]);
 
   const changed = () => { previewTicket.current += 1; setShown({ kind: "none" }); setResult(null); };
-  const ready = courseId !== "" && csv.trim() !== "" && shown.kind !== "busy";
+  const [reading, setReading] = useState(false);
+  const readTicket = useRef(0);
+  const ready = courseId !== "" && csv.trim() !== "" && shown.kind !== "busy" && !reading;
 
   const pickFile = async (file: File | undefined) => {
     if (file === undefined) return;
+    const mine = ++readTicket.current; // a later choice wins over a slower earlier one
     changed();
-    let text: string | null;
-    try { text = decodeExport(await file.arrayBuffer()); } catch { setShown({ kind: "local", text: t.fileReadError }); return; }
-    if (!alive.current) return;
+    if (file.size > MAX_FILE_BYTES) { setReading(false); setShown({ kind: "local", text: t.fileTooLarge }); return; }
+    setReading(true);
+    let text: string | null = null;
+    let unreadable = false;
+    try { text = decodeExport(await file.arrayBuffer()); } catch { unreadable = true; }
+    if (!alive.current || mine !== readTicket.current) return;
+    setReading(false);
+    changed(); // a preview made meanwhile was for the old text
+    if (unreadable) { setShown({ kind: "local", text: t.fileReadError }); return; }
     if (text === null) { setShown({ kind: "local", text: t.fileTooLarge }); return; }
     setCsv(text);
   };

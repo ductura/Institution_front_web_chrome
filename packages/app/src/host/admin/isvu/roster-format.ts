@@ -60,33 +60,38 @@ export const headerKey = (name: string): string =>
 
 type Record_ = { readonly line: number; readonly cells: readonly string[] };
 
-/** RFC 4180 records with the line each starts on, or null when a quote is left open. */
+/**
+ * Strict RFC 4180 records with the line each starts on, or null when the text is not valid CSV: a quote left open, a
+ * quote inside an unquoted cell, or anything but a separator or a line end after a closing quote. Nothing is
+ * silently changed: `a"b` is refused, never read as `ab`.
+ */
 function recordsOf(text: string, separator: string): Record_[] | null {
   const records: Record_[] = [];
   let cells: string[] = [];
   let cell = "";
-  let quoted = false;
+  let state: "fresh" | "plain" | "quoted" | "closed" = "fresh";
   let line = 1;
   let start = 1;
-  const end = () => { cells.push(cell); records.push({ line: start, cells }); cells = []; cell = ""; };
+  const end = () => { cells.push(cell); records.push({ line: start, cells }); cells = []; cell = ""; state = "fresh"; };
   for (let at = 0; at < text.length; at += 1) {
     const char = text[at]!;
-    if (quoted) {
+    if (state === "quoted") {
       if (char === '"') {
-        if (text[at + 1] === '"') { cell += '"'; at += 1; } else quoted = false;
+        if (text[at + 1] === '"') { cell += '"'; at += 1; } else state = "closed";
       } else {
         if (char === "\n" || (char === "\r" && text[at + 1] !== "\n")) line += 1;
         cell += char;
       }
-    } else if (char === '"') quoted = true;
-    else if (char === separator) { cells.push(cell); cell = ""; }
+    } else if (char === separator) { cells.push(cell); cell = ""; state = "fresh"; }
     else if (char === "\r" || char === "\n") {
       if (char === "\r" && text[at + 1] === "\n") at += 1;
       end(); line += 1; start = line;
-    } else cell += char;
+    } else if (state === "closed") return null;
+    else if (char === '"') { if (state !== "fresh") return null; state = "quoted"; }
+    else { cell += char; state = "plain"; }
   }
-  if (quoted) return null;
-  if (cell !== "" || cells.length > 0) end();
+  if (state === "quoted") return null;
+  if (cell !== "" || cells.length > 0 || state === "closed") end();
   return records;
 }
 
@@ -129,7 +134,8 @@ export function readRosterExport(input: string, source: RosterSource): RosterRea
   const size = (t: Found) => Object.keys(t.columns).length;
   const found = parsed.reduce((a, b) => (size(b) > size(a) ? b : a));
   const missing = ROSTER_COLUMNS.filter((c) => found.columns[c] === undefined);
-  if (missing.length > 0) return { ok: false, reason: "columns", missing };
+  // a separator whose reading was refused may be the file's own: then the text is malformed, not missing columns
+  if (missing.length > 0) return parsed.length < tries.length ? { ok: false, reason: "malformed" } : { ok: false, reason: "columns", missing };
 
   const lines = [SERVER_HEADER];
   const lineOf: number[] = [0, found.records[found.at]!.line];
