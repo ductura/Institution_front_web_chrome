@@ -33,7 +33,7 @@ function server(input: RequestInfo | URL, init?: RequestInit): Response {
   const method = init?.method ?? "GET";
   calls.push({ method, path: url.pathname, search: url.search, body: init?.body === undefined ? undefined : JSON.parse(String(init.body)) });
   if (method === "POST") return post();
-  if (url.pathname.endsWith("/academic-years")) return json(200, { years: created ? ["2027/2028", "2026/2027"] : ["2026/2027"] });
+  if (url.pathname.endsWith("/academic-years")) return json(200, { years: noYears ? [] : created ? ["2027/2028", "2026/2027"] : ["2026/2027"] });
   if (url.pathname.endsWith("/admin/courses")) return json(200, mine(url.searchParams.get("academicYear") ?? ""));
   if (url.pathname.endsWith("/teachers")) {
     return json(200, { pending: [], confirmed: [
@@ -44,6 +44,7 @@ function server(input: RequestInfo | URL, init?: RequestInit): Response {
   return json(404, {});
 }
 let created = false;
+let noYears = false;
 
 const settle = () => act(async () => { await new Promise((done) => setTimeout(done, 0)); });
 const text = () => host!.textContent ?? "";
@@ -79,7 +80,7 @@ async function show() {
 const dialog = () => document.querySelector("dialog")!;
 
 beforeEach(() => {
-  calls = []; created = false;
+  calls = []; created = false; noYears = false;
   post = () => { created = true; return json(200, { id: NEW, groups: [{ id: GROUP, name: "Grupa A" }] }); };
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => server(input, init)));
   // jsdom has no modal dialog.
@@ -136,6 +137,16 @@ describe("Novi kolegij", () => {
       expect(text()).toContain(line);
       expect(text()).not.toContain("je izrađen");
     }
+  });
+});
+
+describe("ustanova bez akademske godine", () => {
+  it("still offers the confirmed teachers, so the first course can be made", async () => {
+    noYears = true;
+    await show();
+    expect(field<HTMLSelectElement>("select", t.holder).options).toHaveLength(3);
+    expect(buttons(t.submit)[0]!.disabled).toBe(false);
+    expect(calls.some((c) => c.path.endsWith("/teachers"))).toBe(true);
   });
 });
 

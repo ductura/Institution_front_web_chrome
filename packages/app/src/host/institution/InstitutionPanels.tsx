@@ -298,11 +298,12 @@ export function CoursesPanel() {
   const unnamed = messagesHr.teacherRoles.unnamed;
   const [asked, setAsked] = useState<string | null>(null);
   const [state, retry] = useRead<CoursesRead>(async () => {
-    const years = await readAcademicYears();
+    // The teachers are read whether or not a year exists: the first course of an institution needs a holder.
+    const [years, roles] = await Promise.all([readAcademicYears(), readTeacherRoles()]);
     if (years.kind !== "ok") return years;
     const year = chosenYear(years.value, asked);
-    if (year === null) return { kind: "ok", value: { years: years.value, year, courses: [], teachers: null } };
-    const [courses, roles] = await Promise.all([readAdminCourses(year), readTeacherRoles()]);
+    if (year === null) return { kind: "ok", value: { years: years.value, year, courses: [], teachers: roles.kind === "ok" ? roles.value.confirmed : null } };
+    const courses = await readAdminCourses(year);
     if (courses.kind !== "ok") return courses;
     // A failed read of the teachers is not an empty list: the groups stay, the assignment says it is unavailable.
     return { kind: "ok", value: { years: years.value, year, courses: courses.value, teachers: roles.kind === "ok" ? roles.value.confirmed : null } };
