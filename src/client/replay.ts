@@ -11,12 +11,23 @@
  * longer holds the pinned head (409, a submission cut it) everything read so
  * far is dropped and the reading starts again from the first page, at most
  * twice; pages of two records are never joined.
+ *
+ * KR-V4-RESOLUTION (F4-EDI-R05-SRV, API 1.193.0): a page also carries
+ * `resolutions`, per hash of a segment on that page whose revision was
+ * committed over a conflict: the committing device kept its text, begun from
+ * revision `conflictBaseRevision`, over the revisions of another device after
+ * it. The marks are not in the signed chain; they only explain the change in
+ * the replay. A mark of any other shape, or for a segment not on its page, is
+ * no page; a page without the field (an older server) has none.
  */
 
 import type { EvidenceChainHeadV2 } from "../../packages/editor-core/src/document/forensics/evidence-chain-v2";
 
+import { sha256WebCrypto } from "../../packages/editor-core/src/document/forensics/crypto";
+
 import { browserTransport, createApi, type ProtocolVersion } from "./api";
 import { buildReplayPlayer, type ReplayPlayer, type ReplayRecord } from "./replay-record/replay-player";
+import type { ReplayResolution } from "./replay-record/replay-timeline";
 import { createBrowserReplayStepsV1, createBrowserReplayStepsV3 } from "./replay-record/replay-steps";
 import type { ReplayStepReplayer } from "./replay-record/replay-timeline";
 
@@ -38,10 +49,14 @@ export type ReplayPage = {
   startDocument: string | null;
   segments: string[];
   resumeDocuments: Record<string, string>;
+  /** KR-V4-RESOLUTION: per segment hash; checked against the page's segments by `readPage`. */
+  resolutions: Record<string, ReplayResolution>;
 };
 
 const HASH = /^[0-9a-f]{64}$/;
 const KEYS = ["replayFormat", "segmentCount", "head", "from", "next", "startDocument", "segments", "resumeDocuments"];
+/** Since API 1.193.0 every page also has `resolutions`; the contract keeps it optional for older servers. */
+const KEYS_WITH_RESOLUTIONS = [...KEYS, "resolutions"];
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -71,13 +86,25 @@ function texts(value: unknown): Record<string, string> | null {
   return out;
 }
 
+/** Exactly `{kind: "keep_local", conflictBaseRevision: M}` per segment hash, M a whole number; otherwise null. */
+function resolutionsOf(value: unknown): Record<string, ReplayResolution> | null {
+  if (!isObject(value)) return null;
+  const out: Record<string, ReplayResolution> = {};
+  for (const [key, mark] of Object.entries(value)) {
+    if (!HASH.test(key) || !exactly(mark, ["kind", "conflictBaseRevision"])) return null;
+    if (mark.kind !== "keep_local" || !whole(mark.conflictBaseRevision, 0)) return null;
+    out[key] = { kind: "keep_local", conflictBaseRevision: mark.conflictBaseRevision };
+  }
+  return out;
+}
+
 /**
  * The page when `value` is exactly the replay page that starts at `from` and,
  * for every page after the first, ends at the `pin` the first one reported;
  * otherwise null.
  */
 export function parseReplayPage(value: unknown, from: number, pin: EvidenceChainHeadV2 | null): ReplayPage | null {
-  if (!exactly(value, KEYS) || value.replayFormat !== REPLAY_PAGE_FORMAT) return null;
+  if (!(exactly(value, KEYS) || exactly(value, KEYS_WITH_RESOLUTIONS)) || value.replayFormat !== REPLAY_PAGE_FORMAT) return null;
   const { segmentCount: count, next, startDocument, segments } = value;
   if (!whole(count, 0) || value.from !== from) return null;
 
@@ -93,6 +120,10 @@ export function parseReplayPage(value: unknown, from: number, pin: EvidenceChain
   if (segments.length > REPLAY_PAGE_MAX_SEGMENTS) return null;
   const resumeDocuments = texts(value.resumeDocuments);
   if (resumeDocuments === null) return null;
+  const resolutions = Object.hasOwn(value, "resolutions") ? resolutionsOf(value.resolutions) : {};
+  if (resolutions === null) return null;
+  // A segment resolves at most one conflict, so a page has no more marks than segments.
+  if (Object.keys(resolutions).length > segments.length) return null;
 
   if (count === 0) {
     // The empty record is one first page with nothing on it.
@@ -113,7 +144,16 @@ export function parseReplayPage(value: unknown, from: number, pin: EvidenceChain
     startDocument: startDocument as string | null,
     segments: segments as string[],
     resumeDocuments,
+    resolutions,
   };
+}
+
+/** True when every mark of `page` names a segment on it (the SHA-256 of its exact text). */
+async function marksOnPage(page: ReplayPage): Promise<boolean> {
+  const keys = Object.keys(page.resolutions);
+  if (keys.length === 0) return true;
+  const hashes = new Set(await Promise.all(page.segments.map((segment) => sha256WebCrypto(segment))));
+  return keys.every((key) => hashes.has(key));
 }
 
 export type ReplayRecordOutcome =
@@ -157,7 +197,8 @@ async function readPage(
     return { kind: "unavailable" };
   }
   const page = parseReplayPage(value, from, pin);
-  return page === null ? { kind: "unavailable" } : { kind: "page", page };
+  if (page === null || !await marksOnPage(page)) return { kind: "unavailable" };
+  return { kind: "page", page };
 }
 
 /**
@@ -176,6 +217,7 @@ export async function fetchReplayRecord(
     let startDocument: string | null = null;
     const segments: string[] = [];
     const resumeDocuments: Record<string, string> = {};
+    const resolutions: Record<string, ReplayResolution> = {};
     let from: number | null = 0;
     let changed = false;
     while (from !== null) {
@@ -196,10 +238,19 @@ export async function fetchReplayRecord(
         if (Object.hasOwn(resumeDocuments, hash) && resumeDocuments[hash] !== text) return { kind: "unavailable" };
         resumeDocuments[hash] = text;
       }
+      for (const [hash, mark] of Object.entries(page.resolutions)) {
+        // A segment is on one page only; a second mark for it is no record.
+        if (Object.hasOwn(resolutions, hash)) return { kind: "unavailable" };
+        resolutions[hash] = mark;
+      }
       segments.push(...page.segments);
       from = page.next;
     }
-    if (!changed) return { kind: "ok", record: { startDocument, segments, head: pin, resumeDocuments } };
+    if (!changed) {
+      const record: ReplayRecord = { startDocument, segments, head: pin, resumeDocuments };
+      // A record with no mark is the record of before (no field), so every reader sees it the same way.
+      return { kind: "ok", record: Object.keys(resolutions).length === 0 ? record : { ...record, resolutions } };
+    }
   }
   return { kind: "unavailable" };
 }

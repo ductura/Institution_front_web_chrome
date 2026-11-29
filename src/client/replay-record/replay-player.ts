@@ -5,6 +5,7 @@ import type { JcsJsonValue } from "@/domain/forensics/jcs";
 import {
   buildReplayTimeline,
   type ReplayChangeKind,
+  type ReplayResolution,
   type ReplayStepReplayer,
   type ReplayTimelineFailure,
   revisionZeroHashOf,
@@ -46,6 +47,13 @@ export type ReplayPlayerChange = {
   source: EvidenceSourceV2;
   evidenceKind: "observed";
   blockIds: readonly string[];
+  /**
+   * KR-V4-RESOLUTION: only on the first change of a segment committed over a
+   * conflict (the device kept its text, begun from revision
+   * `conflictBaseRevision`). The same for every viewer; the revisions of the
+   * other device stay before it in the record.
+   */
+  resolution?: { conflictBaseRevision: number };
 };
 
 export type ReplayPlayerEntry =
@@ -88,6 +96,8 @@ export type ReplayRecord = {
   segments: readonly string[];
   head: EvidenceChainHeadV2 | null;
   resumeDocuments: Readonly<Record<string, string>>;
+  /** KR-V4-RESOLUTION: the pages' marks per segment hash; none from an older server. */
+  resolutions?: Readonly<Record<string, ReplayResolution>>;
 };
 
 type Gap = { gap: ReplayGap; beforeIndex: number };
@@ -136,13 +146,22 @@ export async function buildReplayPlayer<TDocument>(
     gaps.push({ gap, beforeIndex: marker.beforeIndex });
   }
 
-  const changes = timeline.changes.map(({ index, kind, source, blockIds }) => ({
-    index,
-    kind,
-    source,
-    evidenceKind: "observed" as const,
-    blockIds: [...blockIds],
-  }));
+  // KR-V4-RESOLUTION: a mark before a change past the last one (a segment with no step) names no change.
+  const resolvedAt = new Map<number, number>();
+  for (const marker of timeline.markers) {
+    if (marker.kind === "resolution") resolvedAt.set(marker.beforeIndex, marker.conflictBaseRevision);
+  }
+  const changes: ReplayPlayerChange[] = timeline.changes.map(({ index, kind, source, blockIds }) => {
+    const conflictBaseRevision = resolvedAt.get(index);
+    return {
+      index,
+      kind,
+      source,
+      evidenceKind: "observed" as const,
+      blockIds: [...blockIds],
+      ...(conflictBaseRevision === undefined ? {} : { resolution: { conflictBaseRevision } }),
+    };
+  });
   const entries = interleave<ReplayPlayerEntry>(
     changes.map((change) => ({ index: change.index, item: { entry: "change", change } })),
     gaps,

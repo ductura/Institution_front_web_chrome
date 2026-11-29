@@ -31,7 +31,7 @@ import { replayEvidenceSegmentsV2 } from "@/domain/forensics/evidence-replay-v2"
 import { canonicalizeJcs, type JcsJsonValue } from "@/domain/forensics/jcs";
 import { MAX_DOCUMENT_SNAPSHOT_BYTES } from "@/domain/document/snapshot";
 import type {
-  EvidenceSegmentTransaction, EvidenceStop, JournalContents, SalvageCopy, SyncMeta,
+  EvidenceResolution, EvidenceSegmentTransaction, EvidenceStop, JournalContents, SalvageCopy, SyncMeta,
 } from "@/domain/sync/journal-types";
 import { restoreSyncState } from "@/domain/sync/restore";
 import type { SyncState } from "@/domain/sync/states";
@@ -57,7 +57,11 @@ export type EvidenceJournal = Pick<AtomicDexieJournal, "readEvidence" | "startEv
  * its code (nothing written; `confirmation_required` asks the author first).
  */
 export type AdoptResult =
-  | { kind: "adopted"; meta: SyncMeta }
+  /**
+   * KR-V4-RESOLUTION: `keptOver` only when the take left CONFLICT: the revision
+   * the local text was written on, for `keepLocal` of the next session.
+   */
+  | { kind: "adopted"; meta: SyncMeta; keptOver?: number }
   | { kind: "unavailable" }
   | { kind: "refused"; code: string };
 
@@ -195,6 +199,8 @@ export class EvidenceSession {
    * as it was, so the segment still fits its head.
    */
   private unsaved: BuiltSegment | null = null;
+  /** KR-V4-RESOLUTION: the next covered segment keeps the local text over a conflict (`keepLocal`). */
+  private resolution: EvidenceResolution | null = null;
   private saving = false;
   /** `adoptServer` runs: no write or drain step starts until the journal answered. */
   private adopting = false;
@@ -375,6 +381,26 @@ export class EvidenceSession {
     this.emit();
   }
 
+  /**
+   * KR-V4-RESOLUTION (F4-EDI-R05-SRV): the author kept the text of this device
+   * over a conflict ("mine"). `apply` puts it into the sheet as one recorded
+   * change; the segment that carries that change is committed with a
+   * resolution over `conflictBaseRevision`, the revision the text was written
+   * on (`AdoptResult.keptOver`), so the replay shows why the text was replaced.
+   * Marked only when the change was recorded and the revision is below the one
+   * loaded; false when `apply` refused.
+   */
+  keepLocal(conflictBaseRevision: number | undefined, apply: () => boolean): boolean {
+    const before = this.recorded;
+    if (!apply()) return false;
+    const base = this.loadedAt;
+    if (this.recorded > before && base !== null && conflictBaseRevision !== undefined &&
+        Number.isSafeInteger(conflictBaseRevision) && conflictBaseRevision >= 0 && conflictBaseRevision < base) {
+      this.resolution = { kind: "keep_local", conflictBaseRevision };
+    }
+    return true;
+  }
+
   propose(doc: SheetDocument): Promise<void> {
     if (!this.loaded) {
       if (this.halted) return Promise.resolve();
@@ -543,10 +569,14 @@ export class EvidenceSession {
         return this.saveUncovered(candidate.doc, "too_large");
       }
       this.unsaved = built;
+      // KR-V4-RESOLUTION: the first segment after `keepLocal` holds the kept text; it alone carries the resolution.
+      const resolution = this.resolution;
+      const input = resolution === null ? built : { ...built, resolution };
       const result = this.verified
-        ? await journal.saveSegment(this.id, built, this.now().toISOString(), this.seq, this.verified)
-        : await journal.saveSegment(this.id, built, this.now().toISOString(), this.seq);
+        ? await journal.saveSegment(this.id, input, this.now().toISOString(), this.seq, this.verified)
+        : await journal.saveSegment(this.id, input, this.now().toISOString(), this.seq);
       this.unsaved = null;
+      this.resolution = null;
       this.seq = result.localSeq;
       this.stored = result.meta.state;
       this.syncedHere = false;
@@ -743,7 +773,15 @@ export class EvidenceSession {
       if (keepsLate && (this.flight || this.next || this.unsaved)) return (result = { kind: "refused", code: "pending_write" });
       const decidedAt = this.now().toISOString();
       let meta: SyncMeta;
+      let keptOver: number | undefined;
       try {
+        // KR-V4-RESOLUTION: in CONFLICT the local text was written on the snapshot's revision. Read under the same
+        // sequence the take expects, so a write between the two fails the take (stale_local_sequence).
+        const before = await this.readJournal();
+        if (before.meta?.state === "CONFLICT" && before.meta.localSeq === this.seq && before.snapshot !== null &&
+            before.snapshot.revision < opened.work.currentRevision) {
+          keptOver = before.snapshot.revision;
+        }
         meta = fresh
           ? await journal.adoptServerEvidence(this.id, opened.work, confirmed, decidedAt, this.seq, fresh)
           : await journal.adoptServerEvidence(this.id, opened.work, confirmed, decidedAt, this.seq);
@@ -751,7 +789,7 @@ export class EvidenceSession {
         const code = (error as { code?: unknown } | null)?.code;
         return (result = { kind: "refused", code: typeof code === "string" ? code : "unknown" });
       }
-      result = { kind: "adopted", meta };
+      result = keptOver === undefined ? { kind: "adopted", meta } : { kind: "adopted", meta, keptOver };
       this.seq = meta.localSeq;
       this.stored = meta.state;
       this.syncedHere = false;

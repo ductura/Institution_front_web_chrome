@@ -39,7 +39,7 @@ import type {
   ServerSyncErrorCode,
 } from "../serverSync/contract";
 import type {
-  EvidenceSegmentTransaction, PendingTransaction, QueuedTransaction, SyncMeta,
+  EvidenceResolution, EvidenceSegmentTransaction, PendingTransaction, QueuedTransaction, SyncMeta,
 } from "./journal-types";
 import type { SyncEvent } from "./states";
 
@@ -329,8 +329,21 @@ function isSendableSegment(documentId: string, tx: EvidenceSegmentTransaction): 
     /^[0-9a-f]{64}$/.test(tx.segmentHash) &&
     isLocalSeq(tx.sequenceFrom) &&
     isLocalSeq(tx.sequenceTo) &&
-    tx.sequenceTo >= tx.sequenceFrom
+    tx.sequenceTo >= tx.sequenceFrom &&
+    (tx.resolution === undefined || isEvidenceResolution(tx.resolution, tx.baseRevision))
   );
+}
+
+/**
+ * KR-V4-RESOLUTION: whether `value` is exactly a resolution a segment row on
+ * `baseRevision` can carry. The server's rule (422 invalid otherwise): keep_local,
+ * over a revision below the base.
+ */
+export function isEvidenceResolution(value: unknown, baseRevision: number): value is EvidenceResolution {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const { kind, conflictBaseRevision } = value as Record<string, unknown>;
+  return Object.keys(value).length === 2 && kind === "keep_local" && typeof conflictBaseRevision === "number" &&
+    Number.isSafeInteger(conflictBaseRevision) && conflictBaseRevision >= 0 && conflictBaseRevision < baseRevision;
 }
 
 /**
