@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import nextConfig, { CODE_RUN_FRAME_CSP, FLOOR_CSP, SECURITY_HEADERS } from "../next.config";
+import nextConfig, { CODE_RUN_FRAME_CSP, FLOOR_CSP, FLOOR_CSP_SOURCES, HOME_CSP, SECURITY_HEADERS } from "../next.config";
 
 describe("next.config (LOK-WEB-6)", () => {
   it("lets next dev serve its scripts and HMR to a page opened on 127.0.0.1", () => {
@@ -48,7 +48,7 @@ describe("next.config (LOK-WEB-6)", () => {
 
   it("puts the hardening floor on every answer under /aplikacija and nowhere else (ZAGLAVLJA-OTVRDNI)", async () => {
     const rules = await nextConfig.headers!();
-    expect(rules[0]).toEqual({ source: "/:path*", headers: [...SECURITY_HEADERS, { key: "Content-Security-Policy", value: FLOOR_CSP }] });
+    expect(rules[0]).toEqual({ source: "/:path*", headers: [...SECURITY_HEADERS] });
     // basePath stays on everywhere: /api/v1 (rewritten to the server) and the root keep their own headers.
     expect(rules.some((rule) => (rule as { basePath?: unknown }).basePath === false)).toBe(false);
     const floor = new Map(SECURITY_HEADERS.map((h) => [h.key, h.value as string]));
@@ -72,9 +72,20 @@ describe("next.config (LOK-WEB-6)", () => {
     expect(policy).not.toContain("*");
   });
 
-  it("lets nothing load or run where the page middleware does not reach", () => {
+  it("lets nothing load or run on what the page middleware skips, and only there", async () => {
     expect(FLOOR_CSP.split("; ")).toEqual(["default-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'"]);
-    expect(FLOOR_CSP).not.toMatch(/unsafe-|\*/);
+    const rules = await nextConfig.headers!();
+    const strict = rules.filter((rule) => rule.headers.some((h) => h.value === FLOOR_CSP)).map((rule) => rule.source);
+    expect(strict).toEqual([...FLOOR_CSP_SOURCES]);
+    // A page (middleware matcher or the bare base) must never get it: it would stop Next's scripts.
+    expect(strict.some((source) => source === "/" || source === "/:path*")).toBe(false);
+  });
+
+  it("gives the bare base a policy that refuses framing without touching scripts", async () => {
+    const rules = await nextConfig.headers!();
+    expect(rules.filter((rule) => rule.source === "/")).toEqual([{ source: "/", headers: [{ key: "Content-Security-Policy", value: HOME_CSP }] }]);
+    for (const part of ["frame-ancestors 'none'", "object-src 'none'", "base-uri 'none'"]) expect(HOME_CSP).toContain(part);
+    expect(HOME_CSP).not.toMatch(/default-src|script-src|style-src|unsafe-/);
   });
 
   it("leaves the headers to next.config: vercel.json sets none of its own", () => {

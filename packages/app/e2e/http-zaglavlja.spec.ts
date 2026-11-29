@@ -2,7 +2,7 @@
 // the build's own files and the code-run frame, which keeps exactly its own policy. Invented data only.
 import { expect, test } from "./fixtures/test";
 
-import { CODE_RUN_FRAME_CSP, FLOOR_CSP, SECURITY_HEADERS } from "../next.config";
+import { CODE_RUN_FRAME_CSP, FLOOR_CSP, HOME_CSP, SECURITY_HEADERS } from "../next.config";
 
 function expectFloor(headers: Record<string, string>, frame = false) {
   for (const { key, value } of SECURITY_HEADERS) {
@@ -27,6 +27,19 @@ test("a page carries the hardening floor and still runs its scripts", async ({ p
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Nemate ovlasti za ovaj prikaz");
   // Hydrated: React has attached to the server markup, so no policy stopped Next's scripts.
   await expect.poll(() => page.evaluate(() => Object.keys(document.querySelector("h1")!).some((k) => k.startsWith("__react")))).toBe(true);
+  expect(refused).toEqual([]);
+});
+
+test("the bare home carries the floor, refuses framing and still runs its scripts", async ({ page }) => {
+  const refused: string[] = [];
+  page.on("console", (message) => { if (/Content Security Policy|Permissions policy/i.test(message.text())) refused.push(message.text()); });
+  await page.route("**/api/v1/me", (route) => route.fulfill({ status: 401, json: {} }));
+  await page.route("**/api/v1/auth/login**", (route) => route.fulfill({ status: 200, contentType: "text/plain", body: "izmišljena prijava" }));
+  const response = await page.goto("/aplikacija");
+  expectFloor(response!.headers());
+  expect(response!.headers()["content-security-policy"]).toBe(HOME_CSP);
+  // Without a session the home's script leads on to sign-in: it ran, so the policy did not stop it.
+  await expect(page).toHaveURL(/\/api\/v1\/auth\/login/);
   expect(refused).toEqual([]);
 });
 

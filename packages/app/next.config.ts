@@ -44,11 +44,16 @@ export const SECURITY_HEADERS = [
   },
 ] as const;
 
-// The policy of what the page middleware (src/middleware.ts at the repository root, which this build picks up) leaves
-// out: the build's own files, favicon.ico and /aplikacija/api/*. Their HTML errors (e.g. a 416 on a chunk) may then
-// load and run nothing; browsers ignore it on a script or a stylesheet. Pages get the middleware's nonce policy, which
-// replaces this one, so a page never carries two. As Ductus STATIC_CONTENT_SECURITY_POLICY.
+// The policy of what the page middleware (src/middleware.ts with its nonce policy) leaves out: the build's own files,
+// favicon.ico and /aplikacija/api/*. Their HTML errors (e.g. a 416 on a chunk) may then load and run nothing; browsers
+// ignore it on a script or a stylesheet. As Ductus STATIC_CONTENT_SECURITY_POLICY.
 export const FLOOR_CSP = "default-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+export const FLOOR_CSP_SOURCES = ["/_next/static/:path*", "/favicon.ico", "/api/:path*"] as const;
+
+// The bare base "/aplikacija" (the home) is outside the middleware's matcher too, so it has no nonce: a script or
+// default source here would stop Next's inline scripts. It still refuses framing, plugins and <base>. Should the
+// middleware reach it later, its nonce policy replaces this one.
+export const HOME_CSP = "base-uri 'none'; object-src 'none'; frame-ancestors 'none'";
 
 const nextConfig: NextConfig = {
   basePath: BASE_PATH,
@@ -73,7 +78,9 @@ const nextConfig: NextConfig = {
     // may still be framed by this origin (X-Frame-Options would else refuse what frame-ancestors 'self' allows).
     // basePath stays on: /api/v1 and the root belong to the institution server and the preloader, not to this app.
     return [
-      { source: "/:path*", headers: [...SECURITY_HEADERS, { key: "Content-Security-Policy", value: FLOOR_CSP }] },
+      { source: "/:path*", headers: [...SECURITY_HEADERS] },
+      { source: "/", headers: [{ key: "Content-Security-Policy", value: HOME_CSP }] },
+      ...FLOOR_CSP_SOURCES.map((source) => ({ source, headers: [{ key: "Content-Security-Policy", value: FLOOR_CSP }] })),
       {
         source: "/code-run/:path*",
         headers: [
