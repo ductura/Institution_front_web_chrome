@@ -8,7 +8,7 @@ export type PlanRead = { readonly kind: "ready"; readonly plan: DraftPlan } | { 
 export type PlanWrite = "saved" | "signedOut" | "unavailable";
 export type PlanApi = {
   readonly read: (documentId: string) => Promise<PlanRead>;
-  readonly write: (documentId: string, plan: DraftPlan, liveKeys: readonly string[]) => Promise<PlanWrite>;
+  readonly write: (documentId: string, plan: DraftPlan, liveKeys: readonly string[] | undefined) => Promise<PlanWrite>;
 };
 
 type Call = ReturnType<typeof createApi>;

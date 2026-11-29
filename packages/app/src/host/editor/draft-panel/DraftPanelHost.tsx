@@ -17,7 +17,7 @@ import {
   threadRows, withoutTerm, withPurpose, withQuestion, withTerm, type DraftPlan, type NoteStorage, type TermKind,
 } from "./draft-model";
 import { draftHr as t } from "./messages.hr";
-import { createPlanApi, type PlanApi } from "./plan-api";
+import { createPlanApi, type PlanApi, type PlanWrite } from "./plan-api";
 
 function browserStorage(): NoteStorage | null {
   try {
@@ -25,6 +25,27 @@ function browserStorage(): NoteStorage | null {
   } catch {
     return null;
   }
+}
+
+const migratedKey = (documentId: string) => `ductura.draft-notes-migrated.${documentId}`;
+function readMarker(storage: NoteStorage | null, key: string): boolean {
+  try { return storage?.getItem(key) === "1"; } catch { return false; }
+}
+function writeMarker(storage: NoteStorage | null, key: string): void {
+  try { storage?.setItem(key, "1"); } catch { /* no storage: the import may repeat, never lose data */ }
+}
+
+// Pending writes per work, shared by every panel instance: the dialog is unmounted on close, its PUT is not.
+const inflight = new Map<string, Promise<unknown>>();
+function queueWrite(documentId: string, task: () => Promise<PlanWrite>): Promise<PlanWrite> {
+  const run = (inflight.get(documentId) ?? Promise.resolve()).then(task, task);
+  inflight.set(documentId, run);
+  const clear = () => { if (inflight.get(documentId) === run) inflight.delete(documentId); };
+  run.then(clear, clear);
+  return run;
+}
+function waitForWrites(documentId: string): Promise<unknown> {
+  return (inflight.get(documentId) ?? Promise.resolve()).catch(() => undefined);
 }
 
 type Load = "loading" | "ready" | "signedOut" | "unavailable";
@@ -47,24 +68,17 @@ export function DraftPanelHost({ editor, documentId, legacyKey, storage, plans }
   const keysRef = useRef<readonly string[]>(keys);
   keysRef.current = keys;
   const latest = useRef<DraftPlan>(EMPTY_PLAN);
-  const writing = useRef(false);
-  const again = useRef(false);
   const dirty = useRef(false);
 
-  // One write at a time; the newest plan is always the one that ends up on the server.
-  const flush = useCallback(async () => {
-    if (documentId === null) return;
+  // Writes of one work are queued outside this instance (see `queueWrite`), so a panel reopened
+  // before the last PUT ended neither reads the old plan nor overwrites the newer one.
+  const flush = useCallback(async (): Promise<PlanWrite | null> => {
+    if (documentId === null) return null;
     dirty.current = false;
-    if (writing.current) { again.current = true; return; }
-    writing.current = true;
     setSave("saving");
-    let result: Awaited<ReturnType<PlanApi["write"]>> = "saved";
-    do {
-      again.current = false;
-      result = await api.write(documentId, latest.current, keysRef.current.length === 0 ? [] : keysRef.current);
-    } while (again.current && result === "saved");
-    writing.current = false;
+    const result = await queueWrite(documentId, () => api.write(documentId, latest.current, keysRef.current.length === 0 ? undefined : keysRef.current));
     setSave(result === "saved" ? "saved" : result === "signedOut" ? "signedOut" : "failed");
+    return result;
   }, [api, documentId]);
 
   const commit = useCallback((next: DraftPlan, write: boolean) => {
@@ -81,20 +95,24 @@ export function DraftPanelHost({ editor, documentId, legacyKey, storage, plans }
     if (documentId === null) return undefined;
     let active = true;
     setLoad("loading");
-    void api.read(documentId).then((answer) => {
+    void waitForWrites(documentId).then(() => api.read(documentId)).then((answer) => {
       if (!active) return;
       if (answer.kind !== "ready") { setLoad(answer.kind); return; }
       let next = answer.plan;
-      // Notes kept in this browser before the plan lived on the server move over once, only into an empty plan.
+      // Notes kept in this browser before the plan lived on the server move over once, into an empty plan,
+      // and a marker is kept once the server holds the plan, so a plan emptied on purpose stays empty.
+      const marker = migratedKey(documentId);
+      const done = readMarker(noteStore, marker);
       const empty = next.question === null && next.terms.length === 0 && Object.keys(next.purposes).length === 0;
-      const old = empty ? loadNotes(noteStore, legacyKey ?? documentId) : {};
+      const old = empty && !done ? loadNotes(noteStore, legacyKey ?? documentId) : {};
       const local = Object.keys(old).length > 0 || legacyKey === undefined ? old : loadNotes(noteStore, documentId);
-      const moved = Object.keys(local).length > 0;
+      const moved = !done && empty && Object.keys(local).length > 0;
       if (moved) next = { ...next, purposes: local };
       latest.current = next;
       setPlan(next);
       setLoad("ready");
-      if (moved) void flush();
+      if (moved) void flush().then((result) => { if (result === "saved") writeMarker(noteStore, marker); });
+      else if (!done) writeMarker(noteStore, marker);
     }).catch(() => { if (active) setLoad("unavailable"); });
     return () => { active = false; };
   }, [api, documentId, legacyKey, noteStore, attempt, flush]);

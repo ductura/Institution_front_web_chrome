@@ -131,6 +131,55 @@ describe("DraftPanelHost over the server plan", () => {
     expect(writes).toHaveLength(1);
     expect(writes[0]!.plan.question).toBe("Što je nit?");
   });
+  it("does not import the old notes again once they have moved, even when the plan is emptied", async () => {
+    const data = new Map<string, string>([["ductura.draft-notes.doc-1", JSON.stringify({ [id(1)]: "stara" })]]);
+    const storage = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v) };
+    const first = api({ kind: "ready", plan: EMPTY_PLAN });
+    await mount(first.plans, "doc-1", storage);
+    expect(first.writes).toHaveLength(1);
+    act(() => root?.unmount()); host?.remove(); root = null;
+    const again = api({ kind: "ready", plan: EMPTY_PLAN });
+    await mount(again.plans, "doc-1", storage);
+    expect(again.writes).toHaveLength(0);
+  });
+  it("keeps the old notes for another try when the migration write fails", async () => {
+    const data = new Map<string, string>([["ductura.draft-notes.doc-1", JSON.stringify({ [id(1)]: "stara" })]]);
+    const storage = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v) };
+    await mount(api({ kind: "ready", plan: EMPTY_PLAN }, "unavailable").plans, "doc-1", storage);
+    act(() => root?.unmount()); host?.remove(); root = null;
+    const retry = api({ kind: "ready", plan: EMPTY_PLAN });
+    await mount(retry.plans, "doc-1", storage);
+    expect(retry.writes[0]!.plan.purposes).toEqual({ [id(1)]: "stara" });
+  });
+  it("a reopened panel waits for the write the closed one left pending, and reads after it", async () => {
+    const order: string[] = [];
+    let release: (v: PlanWrite) => void = () => undefined;
+    const slow: PlanApi = {
+      read: vi.fn(async () => { order.push("read"); return { kind: "ready", plan: EMPTY_PLAN } as PlanRead; }),
+      write: vi.fn(() => new Promise<PlanWrite>((resolve) => { order.push("write"); release = resolve; })),
+    };
+    const el = await mount(slow, "doc-9");
+    order.length = 0;
+    await type(field(el, "Pitanje rada") as HTMLInputElement, "Što je nit?");
+    await act(async () => { root!.unmount(); });
+    root = null;
+    expect(order).toEqual(["write"]);
+    const next = document.createElement("div");
+    document.body.append(next);
+    root = createRoot(next);
+    host = next;
+    await act(async () => { root!.render(createElement(DraftPanelHost, { editor: null, documentId: "doc-9", storage: null, plans: slow })); });
+    expect(order).toEqual(["write"]);
+    await act(async () => { release("saved"); });
+    expect(order).toEqual(["write", "read"]);
+  });
+  it("a write while the chapter list is still empty keeps the purposes", async () => {
+    const { plans, writes } = api({ kind: "ready", plan: { ...EMPTY_PLAN, purposes: { [id(1)]: "svrha" } } });
+    const el = await mount(plans);
+    await type(field(el, "Pitanje rada") as HTMLInputElement, "q");
+    await act(async () => { (field(el, "Pitanje rada") as HTMLInputElement).blur(); (field(el, "Pitanje rada") as HTMLInputElement).dispatchEvent(new FocusEvent("focusout", { bubbles: true })); });
+    expect(writes.at(-1)!.plan.purposes).toEqual({ [id(1)]: "svrha" });
+  });
   it("without a work id it makes no call", async () => {
     const { plans } = api({ kind: "ready", plan: EMPTY_PLAN });
     const el = await mount(plans, null);
