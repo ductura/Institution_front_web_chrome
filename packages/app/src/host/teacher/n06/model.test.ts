@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deadlinePassedFor, extensionPath, gapsBanner, heading, links, sequence, showNotSubmittedBanner, stateLine, type Facts } from "./model";
+import { deadlinePassedFor, extensionPath, gapsBanner, heading, links, revisionDueText, sequence, showNotSubmittedBanner, stateLine, type Facts } from "./model";
 import { workFrameMessages as text } from "./messages.hr";
 
 const receipt = { submittedAt: "2026-11-02T08:50:00.000Z", dueAt: "2026-11-02T22:59:00.000Z", afterDeadline: false, version: 2, record: "continuous" as const };
@@ -21,6 +21,16 @@ describe("N-06 frame model", () => {
   it("sequence only lists what the server states", () => {
     expect(sequence(base)).toEqual(["Predano 2. studenoga 2026. u 09:50, verzija 2"]);
     expect(sequence({ ...base, state: "nije_predano", receipt: null })).toEqual([]);
+  });
+  it("F4-NAS-R16: an open return adds \"Zatražena dorada, rok\" to the sequence; no deadline says so; no return adds nothing", () => {
+    const due = { round: 1, dueAt: "2026-11-20T22:59:00.000Z" };
+    expect(sequence({ ...base, revisionDue: due })).toEqual([
+      "Predano 2. studenoga 2026. u 09:50, verzija 2", "Zatražena dorada, rok 20. studenoga 2026. u 23:59",
+    ]);
+    expect(sequence({ ...base, revisionDue: { round: 1, dueAt: null } }).at(-1)).toBe(text.seqRevisionNoDue);
+    expect(revisionDueText({ round: 1, dueAt: "not a date" })).toBe(text.seqRevisionNoDue);
+    expect(sequence({ ...base, revisionDue: null })).toEqual(sequence(base));
+    expect(sequence({ ...base, state: "nije_predano", receipt: null, revisionDue: due })).toEqual(["Zatražena dorada, rok 20. studenoga 2026. u 23:59"]);
   });
   it("submission and compare links only for a submitted work", () => {
     expect(links(base, "/w").map((l) => l.key)).toEqual(["submission", "summary", "replay", "compare", "interview", "consultations"]);

@@ -23,6 +23,8 @@ import own from "./HostNotice.module.css";
 
 /** The notice as student.notice reads it (the shape of src/client, no copy). */
 type NoticeView = Extract<StudentNoticeRead, { kind: "available" }>["view"];
+/** F4-STU-R08: the optional course, mentor and faculty-rule fields of student.notice.get (absent or null = not known). */
+type NoticeContext = { courseName?: string | null; mentorName?: string | null; differsFromFacultyRules?: boolean | null };
 
 const s = t.student;
 const tools = t.teacher.tools;
@@ -43,7 +45,15 @@ function Marks({ items, mark }: { items: string[]; mark: "yes" | "no" }) {
   );
 }
 
-function ToolsCard({ view }: { view: NoticeView }) {
+function ToolsCard({ view }: { view: NoticeView & NoticeContext }) {
+  const course = view.courseName?.trim();
+  const mentor = view.mentorName?.trim();
+  const ruleBy = [
+    mentor ? noticeText.ruleByMentor.replace("{mentor}", mentor) : noticeText.ruleByTeacher,
+    course ? noticeText.course.replace("{course}", course) : null,
+    // Only an explicit true: absent or null means the server does not know, and nothing is claimed.
+    view.differsFromFacultyRules === true ? noticeText.differsFromFaculty : null,
+  ].filter(Boolean).join(" ");
   const allowed = AI_PURPOSES.filter((p) => view.aiPurposes.includes(p));
   const banned = [...AI_PURPOSES.filter((p) => !allowed.includes(p)).map((p) => tools.purposes[p]), ...Object.values(tools.alwaysBanned)];
   const always = Object.values(tools.alwaysBanned);
@@ -52,7 +62,7 @@ function ToolsCard({ view }: { view: NoticeView }) {
       <p className={styles.brief}>{view.instructions}</p>
       <div className={styles.rule}>
         <h2 id="alati">{s.toolsHeading}</h2>
-        <p className={styles.source}>{noticeText.ruleBy}</p>
+        <p className={styles.source}>{ruleBy}</p>
         {allowed.length ? (
           <>
             <p className={styles.listHead}>{tools.allowed}</p>

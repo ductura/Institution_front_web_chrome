@@ -75,3 +75,17 @@ it("a pending receipt holds its UTC time in words, and leaves out a value that i
 it("verification is stated as unavailable and links nowhere", () => {
   expect(html(receipt(false))).toContain("Provjera potvrde još nije dostupna.");
 });
+
+// S-08: "Kod potvrde" is the first row of a signed receipt, the server's code only; no code, no row.
+it("Kod potvrde: first row with the server's code; none without it and none while waiting for the signature (K3)", () => {
+  const v = receiptView(receipt(false), "DK7M-4Q9P-X2HT-R8VN");
+  expect(v.kind === "potvrdeno" && v.rows[0]).toEqual({ id: "code", label: "Kod potvrde", value: "DK7M-4Q9P-X2HT-R8VN" });
+  const bare = receiptView(receipt(false));
+  expect(bare.kind === "potvrdeno" && bare.rows.map((r) => r.id)).toEqual(["requested", "due", "signed"]);
+  const waiting = receiptView({ kind: "ceka", revision: 1, requestedAt: "2026-11-12T20:15:00.000000Z" }, "DK7M-4Q9P-X2HT-R8VN");
+  expect(waiting.kind === "ceka" && waiting.rows.map((r) => r.id)).toEqual(["requested", "signed"]);
+  const out = renderToStaticMarkup(createElement(ReceiptScreen, { read: receipt(false), code: "DK7M-4Q9P-X2HT-R8VN", retryHref: "/r", workHref: "/w", homeHref: "/" }));
+  expect(out.indexOf("Kod potvrde")).toBeGreaterThan(-1);
+  expect(out.indexOf("Kod potvrde")).toBeLessThan(out.indexOf("Vrijeme predaje"));
+  expect(html(receipt(false))).not.toContain("Kod potvrde");
+});

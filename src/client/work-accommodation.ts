@@ -3,16 +3,17 @@
  * teacher.student-accommodation.get answers `{ marked: boolean }` for one student of one assignment
  * (Institution_server#888). The teacher sees the mark only, never a reason.
  *
- * TODO(ugovor): the route is not in the WEB extract yet. Until it is, the shape is local (below) and the
- * caller passes the transport (`AccommodationCall`); on the extract the shape gives way to the contract's.
+ * The route is in the WEB extract of the server contract (migration-contracts.generated.json), so the call is
+ * the typed `createApi` client itself: the contract checks the params and the answer before this code sees it.
  */
 
+import type { ApiResult, Input } from "./api";
 import { matchesSchema, type Schema } from "./schema-check";
 
-export type AccommodationCall = (
-  id: "teacher.student-accommodation.get",
-  input: { readonly params: { readonly assignmentId: string; readonly studentId: string } },
-) => Promise<{ ok: true; status: number; body: unknown } | { ok: false; status: number; code: string }>;
+const ROUTE = "teacher.student-accommodation.get";
+
+/** The generated client, narrowed to this one route (a stand-in transport fits it in tests). */
+export type AccommodationCall = (id: typeof ROUTE, input: Input<typeof ROUTE>) => Promise<ApiResult<typeof ROUTE>>;
 
 const MARK: Schema = {
   type: "object",
@@ -23,7 +24,7 @@ const MARK: Schema = {
 
 /** One student's mark; null when the read fails or the answer is off the shape. */
 export async function readStudentAccommodation(call: AccommodationCall, assignmentId: string, studentId: string): Promise<boolean | null> {
-  const answer = await call("teacher.student-accommodation.get", { params: { assignmentId, studentId } }).catch(() => null);
+  const answer = await call(ROUTE, { params: { assignmentId, studentId }, query: undefined, body: undefined }).catch(() => null);
   if (answer === null || !answer.ok || !matchesSchema(MARK, answer.body)) return null;
   return (answer.body as { marked: boolean }).marked;
 }

@@ -139,3 +139,18 @@ describe("studentReceiptRead (WEB-27)", () => {
     expect(studentReceiptRead({ kind: "nepoznato" }, "not_started")).toEqual({ kind: "none" });
   });
 });
+
+describe("ReceiptPanel confirmation code (S-08)", () => {
+  const view = (read: ReceiptRead, code?: string | null) =>
+    text(renderToStaticMarkup(<ReceiptPanel read={read} retryHref="/r" code={code} />));
+  it("shows the server's code as the first row of a signed receipt", () => {
+    const shown = view({ kind: "potvrdeno", receipt: receipt() }, "DK7M-4Q9P-X2HT-R8VN");
+    expect(shown).toContain(`${t.code} DK7M-4Q9P-X2HT-R8VN`);
+    expect(shown.indexOf(t.code)).toBeLessThan(shown.indexOf(t.submittedAt));
+  });
+  it("shows no row without a code and none for a receipt waiting for its signature (K3)", () => {
+    expect(view({ kind: "potvrdeno", receipt: receipt() })).not.toContain(t.code);
+    expect(view({ kind: "potvrdeno", receipt: receipt() }, null)).not.toContain(t.code);
+    expect(view({ kind: "ceka", revision: 1, requestedAt: "2026-11-19T13:05:00.000000Z" }, "DK7M-4Q9P-X2HT-R8VN")).not.toContain(t.code);
+  });
+});

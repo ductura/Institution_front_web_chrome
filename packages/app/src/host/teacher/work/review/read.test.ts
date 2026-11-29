@@ -37,7 +37,7 @@ describe("WEB-NUZ-PG reads", () => {
     });
     const read = await readHeader(DOCUMENT, options);
     expect(read).toEqual({ kind: "ready", header: {
-      facts: { studentName: "Student A", assignmentId: ASSIGNMENT, state: "nije_predano", previousId: null, nextId: null, receipt: null },
+      facts: { studentName: "Student A", assignmentId: ASSIGNMENT, state: "nije_predano", previousId: null, nextId: null, receipt: null, revisionDue: null },
       context: { course: "Kolegij A", title: "Lokalni mediji", workType: "seminar_paper", dueAt: "2026-11-30T22:59:00.000Z" },
       grade: "practice",
     } });
