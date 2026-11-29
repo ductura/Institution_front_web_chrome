@@ -4,6 +4,7 @@ import { Button, Details } from "@ductura/ui";
 import { useEffect, useState } from "react";
 
 import { createApi, goToSignIn } from "@/client/api";
+import { readTeacherConfirmationCode } from "@/client/confirmation-code";
 import { readTeacherWorkReceiptPdf, type ReceiptPdfRead, type SubmissionsCall } from "@/client/teacher-submissions";
 import { readTeacherWorkReceipt } from "@/client/teacher-work";
 import { appHref } from "@/components/shell/nav";
@@ -145,7 +146,21 @@ export default function N07ReceiptPage({ documentId, workHref, current, loadPdf 
   const submission = input?.kind === "ready" ? input.submission : null;
   const submittedRevision = submission?.kind === "potvrdeno" ? submission.receipt.payload.revision : submission?.kind === "ceka" ? submission.revision : undefined;
   const summary = useProcessSummary(documentId, current, submitted);
-  const view = receiptView(input);
+  // S-08: the server's code, asked only for a signed receipt; a failed read shows no row.
+  const [code, setCode] = useState<string | null>(null);
+  const signedFor = input?.kind === "ready" && input.submission.kind === "potvrdeno" ? input : null;
+  const codeAssignment = signedFor?.assignmentId;
+  const codeStudent = signedFor?.studentId;
+  useEffect(() => {
+    setCode(null);
+    if (codeAssignment === undefined || codeStudent === undefined) return;
+    let active = true;
+    void readTeacherConfirmationCode(createApi(), codeAssignment, codeStudent).then((read) => {
+      if (active && current()) setCode(read.kind === "ok" ? read.code : null);
+    });
+    return () => { active = false; };
+  }, [codeAssignment, codeStudent, current]);
+  const view = receiptView(input, code);
   // N-10 (WEB-2157): the process summary is its own page under the work.
   const summaryHref = `${workHref}/sazetak`;
   const name = input?.kind === "ready" ? input.studentName : null;

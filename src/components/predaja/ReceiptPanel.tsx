@@ -70,9 +70,11 @@ export type ReceiptPanelProps = {
   readonly summaryHref?: string;
   /** Where a work without a receipt goes on (variant prazno); omitted for a reader who cannot submit. */
   readonly submitHref?: string;
+  /** S-08: the server's confirmation code, the first row of a signed receipt; null or absent: no row (K3, unread). */
+  readonly code?: string | null;
 };
 
-export function ReceiptPanel({ read, retryHref, summaryHref, submitHref }: ReceiptPanelProps) {
+export function ReceiptPanel({ read, retryHref, summaryHref, submitHref, code = null }: ReceiptPanelProps) {
   if (read.kind === "loading") return <p role="status">{t.loading}</p>;
   if (read.kind === "error") {
     return (
@@ -105,6 +107,7 @@ export function ReceiptPanel({ read, retryHref, summaryHref, submitHref }: Recei
   const p = read.receipt.payload;
   const gaps = p.evidenceRecord === "with_gaps";
   const items: KeyValueItem[] = [
+    ...(code === null ? [] : [{ id: "code", label: t.code, value: code }]),
     { id: "requested", label: t.submittedAt, value: zagreb(p.requestedAt) },
     { id: "due", label: t.dueAt, value: zagreb(p.dueAt) },
     { id: "signed", label: t.signingStarted, value: zagreb(p.signedAt) },

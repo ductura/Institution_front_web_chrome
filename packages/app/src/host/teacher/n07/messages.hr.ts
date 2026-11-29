@@ -23,6 +23,7 @@ export const n07Messages = {
   versionValue: (n: number): string => `verzija ${n} (predana)`,
   utc: "Točne vrijednosti iz potvrde (UTC)",
   fingerprintTitle: "Otisak predanog teksta",
+  code: "Kod potvrde", // nacrt (S-08, Ductus#2059): the same words as the student's receipt
   fingerprintNote: "Niz znakova izračunan iz točnog predanog teksta. Ako se tekst promijeni i za jedan znak, otisak više nije isti.",
   copy: "Stavi otisak u međuspremnik",
   copied: "Otisak je u međuspremniku (64 znaka, bez razmaka).",

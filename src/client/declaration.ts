@@ -273,6 +273,43 @@ export function linkedUploads(state: StudentState, uploaded: readonly string[] =
   return [...new Set([...(state.draft?.ai.externalAttachmentIds ?? []), ...held, ...uploaded])].slice(0, MAX_LINKED_PRINTOUTS);
 }
 
+type AttachedRef = { readonly conversationId: string; readonly throughSeq: number; readonly messagesSha256: string; readonly reason: string };
+
+/** The server names no assistant to the teacher; the label is the generic one. */
+const ASSISTANT_LABEL = "Asistent";
+
+/**
+ * One attached conversation of a confirmed declaration (teacher.declaration-conversation.get), as the
+ * teacher reads it. Only what the student attached is asked for, so nothing else is reachable (D-41).
+ * An answer for another conversation or another version than the one confirmed is not shown.
+ */
+async function readAttachedConversation(
+  call: Call, target: DeclarationTarget, ref: AttachedRef, ordinal: number,
+): Promise<TeacherConversation | { readonly kind: "unavailable" | "signedOut" }> {
+  let result: ApiResult<"teacher.declaration-conversation.get">;
+  try {
+    result = await call("teacher.declaration-conversation.get", {
+      params: { assignmentId: target.assignmentId, studentId: target.studentId, conversationId: ref.conversationId },
+      query: undefined, body: undefined,
+    });
+  } catch {
+    return { kind: "unavailable" };
+  }
+  if (!result.ok) return { kind: result.status === 401 ? "signedOut" : "unavailable" };
+  const body = result.body;
+  if (body.conversationId !== ref.conversationId || body.throughSeq !== ref.throughSeq || body.messagesSha256 !== ref.messagesSha256) {
+    return { kind: "unavailable" };
+  }
+  return {
+    conversationId: ref.conversationId,
+    title: `Razgovor ${ordinal}`,
+    reason: ref.reason === "student_added" ? "student_added" : "transfer",
+    assistantName: ASSISTANT_LABEL,
+    throughSeq: body.throughSeq,
+    turns: body.messages.map((m) => ({ seq: m.seq, author: m.role === "student_paragraph" ? "student" : "assistant", text: m.content })),
+  };
+}
+
 /** The file name a printout is shown under: the contract keeps no original name. */
 export function printoutName(id: string, format: "application/pdf" | "text/plain"): string {
   return `${id}${format === "application/pdf" ? ".pdf" : ".txt"}`;
@@ -386,6 +423,15 @@ export function createDeclarationPort(call: Call = createApi(), options: Declara
       if (result.body.state === "none") return { kind: "pending", ...qa };
       const payload = result.body.payload;
       if (payload.ai.use === "not_used") return { kind: "no_use", confirmedAt: payload.confirmedAt, ...qa };
+      // The attached conversations, each in the version the student confirmed (D-41). A read that
+      // fails or answers another version is said, never a shorter list.
+      const refs = payload.ai.attachments.flatMap((a) => ("conversationId" in a ? [a] : []));
+      const reads = await Promise.all(refs.map((ref, i) => readAttachedConversation(call, target, ref, i + 1)));
+      const conversations: TeacherConversation[] = [];
+      for (const read of reads) {
+        if ("kind" in read) return { kind: read.kind };
+        conversations.push(read);
+      }
       return {
         ...qa,
         kind: "ready",
@@ -394,7 +440,7 @@ export function createDeclarationPort(call: Call = createApi(), options: Declara
         assistantAllowed: true,
         uses: payload.ai.declaredTools.map((t) => ({ purpose: t.purposeText, provider: t.toolLabel, phase: t.phaseText })),
         transfers: [],
-        conversations: [],
+        conversations,
         external: payload.ai.attachments.flatMap((a) => ("externalAttachmentId" in a ? [{ id: a.externalAttachmentId, title: printoutName(a.externalAttachmentId, a.format) }] : [])),
       };
     },
