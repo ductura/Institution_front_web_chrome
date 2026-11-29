@@ -311,7 +311,11 @@ describe("no API call outside src/client/api.ts", () => {
     const { found, problems } = violations(checkedFiles(files), (file) => readFileSync(join(ROOT, file)));
     expect(problems).toEqual([]);
     expect(outsideBaseline(found)).toEqual([]);
-  });
+    // The scan reads every shipped file once and runs about thirty rules on each, on the raw and
+    // on the normalised text. It already reads each file once and its regexes are compiled once,
+    // so it cannot be made cheaper without changing what it checks. It timed out at the default
+    // 5000 ms on a loaded CI runner, so this one test has 30000 ms.
+  }, 30000);
 
   it("the waiver list is closed and empty until its files arrive", () => {
     expect(Reflect.ownKeys(WAIVED_RULES)).toEqual([]);
