@@ -27,6 +27,29 @@ const institutionServer = institutionServerUrl(process.env.INSTITUTION_SERVER_UR
 // Worker only from blob:, and only this origin may embed it. Source paths are relative to basePath "/aplikacija".
 export const CODE_RUN_FRAME_CSP = "default-src 'none'; script-src 'self'; worker-src blob:; frame-ancestors 'self'";
 
+// ZAGLAVLJA-OTVRDNI: the floor of every answer under /aplikacija (pages, the build's files, 404s), values as in
+// Ductus src/server/http/security-headers.ts and docs/engineering/sigurnosna-zaglavlja.md §6.2. HSTS is ignored over
+// plain http (RFC 6797 §8.1), so it acts only behind TLS. The microphone stays allowed for this origin only: the
+// student toolbar's dictation (SpeechControls) needs it; the clipboard write for the copy buttons.
+export const SECURITY_HEADERS = [
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
+  { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+  {
+    key: "Permissions-Policy",
+    value:
+      "camera=(), microphone=(self), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), hid=(), display-capture=(), clipboard-write=(self)",
+  },
+] as const;
+
+// The policy of what the page middleware (src/middleware.ts at the repository root, which this build picks up) leaves
+// out: the build's own files, favicon.ico and /aplikacija/api/*. Their HTML errors (e.g. a 416 on a chunk) may then
+// load and run nothing; browsers ignore it on a script or a stylesheet. Pages get the middleware's nonce policy, which
+// replaces this one, so a page never carries two. As Ductus STATIC_CONTENT_SECURITY_POLICY.
+export const FLOOR_CSP = "default-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+
 const nextConfig: NextConfig = {
   basePath: BASE_PATH,
   poweredByHeader: false,
@@ -46,7 +69,19 @@ const nextConfig: NextConfig = {
     return [...institutionRedirects(standaloneDeployment(process.env.VERCEL)), ...legacyAuthRedirects()];
   },
   async headers() {
-    return [{ source: "/code-run/:path*", headers: [{ key: "Content-Security-Policy", value: CODE_RUN_FRAME_CSP }] }];
+    // Next lets the last matching rule win for the same key, so the code-run frame keeps exactly its own policy and
+    // may still be framed by this origin (X-Frame-Options would else refuse what frame-ancestors 'self' allows).
+    // basePath stays on: /api/v1 and the root belong to the institution server and the preloader, not to this app.
+    return [
+      { source: "/:path*", headers: [...SECURITY_HEADERS, { key: "Content-Security-Policy", value: FLOOR_CSP }] },
+      {
+        source: "/code-run/:path*",
+        headers: [
+          { key: "Content-Security-Policy", value: CODE_RUN_FRAME_CSP },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+        ],
+      },
+    ];
   },
   async rewrites() {
     return institutionRewrites(institutionServer, process.env.NODE_ENV);
