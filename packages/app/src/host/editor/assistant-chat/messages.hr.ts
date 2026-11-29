@@ -71,7 +71,8 @@ export const assistantChatHr = {
     notAttached: "nije priloženo",
     saving: "Spremam…",
     lead: " Razgovor možete priložiti izjavi; nastavnik vidi samo priložene razgovore.",
-    saved: "Razgovor je priložen izjavi. Vidi ga i nastavnik.",
+    // Attaching saves the declaration's draft: the teacher sees it once the declaration is confirmed.
+    saved: "Razgovor je priložen nacrtu izjave. Nastavnik će ga vidjeti kad potvrdite izjavu.",
     removed: "Razgovor više nije priložen izjavi.",
     conflict: "Izjava se u međuvremenu promijenila. Učitana je ponovno; pokušajte još jednom.",
     stale: "Razgovor se promijenio otkad je učitan. Pokušajte ponovno.",

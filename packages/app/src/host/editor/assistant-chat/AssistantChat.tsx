@@ -178,11 +178,13 @@ export function AssistantChatView({ assignmentId, scope, readOnly, port, attachP
     const read = await attachPort.attached(assignmentId);
     if (live()) setAttached(read);
   }, [attachPort, assignmentId]);
+  // Read again each time the network returns: a read that failed offline does not hide attaching for good.
   useEffect(() => {
+    if (!online) return;
     let live = true;
     void refreshAttached(() => live);
     return () => { live = false; };
-  }, [refreshAttached]);
+  }, [refreshAttached, online]);
 
   async function toggle(conversationId: string) {
     if (attachPort === undefined || attached === null || !attached.canChange || savingId !== null) return;

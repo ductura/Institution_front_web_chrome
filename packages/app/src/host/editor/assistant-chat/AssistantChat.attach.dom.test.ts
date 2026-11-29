@@ -114,6 +114,27 @@ describe("F4-EDI-R07 Asistent: Priloži izjavi", () => {
     expect(host.textContent).not.toContain(t.attach.lead.trim());
   });
 
+  it("a read that failed is tried again when the network returns", async () => {
+    const answers: (Set<string> | null)[] = [null, new Set([C2])];
+    const attachPort: AttachPort = {
+      attached: async () => { const ids = answers.shift() ?? null; return ids === null ? null : { ids, canChange: true }; },
+      set: async () => "saved",
+    };
+    const onLine = vi.spyOn(navigator, "onLine", "get");
+    try {
+      const host = await mount(attachPort);
+      expect(button(host, C1)).toBeNull();
+      onLine.mockReturnValue(false);
+      await act(async () => { globalThis.dispatchEvent(new Event("offline")); });
+      onLine.mockReturnValue(true);
+      await act(async () => { globalThis.dispatchEvent(new Event("online")); });
+      expect(button(host, C1)!.textContent).toBe(t.attach.on);
+      expect(button(host, C2)!.textContent).toBe(t.attach.off);
+    } finally {
+      onLine.mockRestore();
+    }
+  });
+
   it("offers nothing without a port", async () => {
     const host = await mount(undefined);
     expect(button(host, C1)).toBeNull();
