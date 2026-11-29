@@ -1,8 +1,20 @@
 import { createApi, type ApiOptions } from "@/client/api";
 import { readTeacherReceipt } from "@/client/teacher-reads";
-import type { Facts } from "./model";
+import type { Facts, RevisionDue } from "./model";
 
 export type FrameRead = { kind: "ready"; facts: Facts } | { kind: "signedOut" | "notFound" | "unavailable" };
+
+/** work.revision-due.get: the open return of the work with its deadline; null without one or when it cannot be read (nothing is guessed). */
+export async function readRevisionDue(documentId: string, options?: ApiOptions): Promise<RevisionDue | null> {
+  try {
+    const due = await createApi(options)("work.revision-due.get", { params: { documentId }, query: undefined, body: undefined });
+    if (!due.ok) return null;
+    const returned = due.body.returned;
+    return returned === null ? null : { round: returned.round, dueAt: returned.revisionDueAt };
+  } catch {
+    return null;
+  }
+}
 
 /** teacher.work.get plus, for a submitted work, its receipt. Never throws. */
 export async function readFrame(documentId: string, options?: ApiOptions): Promise<FrameRead> {
@@ -13,6 +25,7 @@ export async function readFrame(documentId: string, options?: ApiOptions): Promi
     if (!work.ok) return { kind: work.status === 404 ? "notFound" : "unavailable" };
     const b = work.body;
     if (b.documentId !== documentId) return { kind: "unavailable" };
+    const revisionDue = await readRevisionDue(documentId, options);
     let receipt: Facts["receipt"] = null;
     if (b.state === "predano" || b.state === "nakon_roka") {
       const sub = await readTeacherReceipt(
@@ -26,7 +39,7 @@ export async function readFrame(documentId: string, options?: ApiOptions): Promi
     }
     return { kind: "ready", facts: {
       studentName: b.studentName, assignmentId: b.assignmentId, state: b.state,
-      previousId: b.prevDocumentId, nextId: b.nextDocumentId, receipt,
+      previousId: b.prevDocumentId, nextId: b.nextDocumentId, receipt, revisionDue,
     } };
   } catch {
     return { kind: "unavailable" };

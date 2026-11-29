@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 import type { RevisionRequest } from "@/client/revision-requests";
 import { zagrebWall } from "@/lib/i18n/zagreb";
+import { revisionDueText, type RevisionDue } from "../n06/model";
 import { readFrame } from "../n06/read";
 import { TeacherToastRegion, toastWhenConfirmed, useTeacherToasts } from "../toast";
 import { revisionMessages as t } from "./messages.hr";
@@ -21,7 +22,7 @@ const dateLabels = {
   invalid: t.invalidDate, months: [...t.months], weekdays: [...t.weekdays],
 };
 
-type Read = { kind: "loading" } | { kind: "unavailable" } | { kind: "ready"; requests: RevisionRequest[]; submitted: boolean };
+type Read = { kind: "loading" } | { kind: "unavailable" } | { kind: "ready"; requests: RevisionRequest[]; submitted: boolean; due: RevisionDue | null };
 
 /**
  * N-06 teacher's revision request (WEB-2151): "Zatraži doradu" for a submitted work, the dd-h dialog with a
@@ -53,6 +54,7 @@ export default function RevisionSection({ documentId, current, port = revisionPo
       setRead(list.kind !== "ok" ? { kind: "unavailable" } : {
         kind: "ready", requests: list.requests,
         submitted: frame.kind === "ready" && (frame.facts.state === "predano" || frame.facts.state === "nakon_roka"),
+        due: frame.kind === "ready" ? frame.facts.revisionDue ?? null : null,
       });
     });
     return () => { live = false; };
@@ -80,6 +82,7 @@ export default function RevisionSection({ documentId, current, port = revisionPo
       {banner !== null && (
         <div className="banner" role="status">
           <p><b>{banner.head}</b></p>
+          {read.due !== null && <p className="meta">{revisionDueText(read.due)}</p>}
           <p className="note">{t.studentSees} „{banner.instruction}”</p>
           <p className="meta">{t.statesNote}</p>
           {compareHref !== undefined && <p><a href={compareHref}>{t.compare}</a></p>}

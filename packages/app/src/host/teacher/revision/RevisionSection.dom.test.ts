@@ -10,8 +10,9 @@ import { revisionMessages as t } from "./messages.hr";
 import type { ActionOutcome, RevisionPort } from "./port";
 import RevisionSection, { type RevisionSlots } from "./RevisionSection";
 
+const frame = vi.hoisted(() => ({ due: null as { round: number; dueAt: string | null } | null }));
 vi.mock("../n06/read", () => ({
-  readFrame: async () => ({ kind: "ready", facts: { state: "predano" } }),
+  readFrame: async () => ({ kind: "ready", facts: { state: "predano", revisionDue: frame.due } }),
 }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -54,6 +55,7 @@ async function click(label: string) {
 const dialog = () => host!.querySelector("dialog");
 
 afterEach(() => {
+  frame.due = null;
   act(() => root?.unmount());
   host?.remove();
   root = null; host = null;
@@ -68,6 +70,20 @@ describe("doradaBanner of an open request", () => {
     expect(link?.getAttribute("href")).toBe(COMPARE);
     expect(button(t.withdraw)).not.toBeNull();
     expect(button(t.accept)).toBeNull();
+  });
+
+  it("F4-NAS-R16: names the deadline of the work's open return next to the request; none without a return", async () => {
+    frame.due = { round: 1, dueAt: "2026-11-20T22:59:00.000Z" };
+    await show(portWith(() => [request("open")], async () => "ok").port);
+    expect(host!.querySelector(".banner")!.textContent).toContain("Zatražena dorada, rok 20. studenoga 2026. u 23:59");
+    act(() => root?.unmount()); host?.remove();
+    frame.due = { round: 1, dueAt: null };
+    await show(portWith(() => [request("open")], async () => "ok").port);
+    expect(host!.querySelector(".banner")!.textContent).toContain("Zatražena dorada, bez roka");
+    act(() => root?.unmount()); host?.remove();
+    frame.due = null;
+    await show(portWith(() => [request("open")], async () => "ok").port);
+    expect(host!.querySelector(".banner")!.textContent).not.toContain("Zatražena dorada");
   });
 
   it("has no comparison link when the frame gives none", async () => {
