@@ -27,7 +27,7 @@ import { shellMessagesFor } from "./teacher/shell/messages";
  * The pages of the shell (#2028 c.6993786629 §3.3), loaded by the host only off
  * the public pages (DAN-1571): reads the session once, sends a signed-out browser
  * to AAI@EduHr sign-in (D-09), and shows the page of the path for the session's
- * role inside the prototypes' shell (VIZ-0: no top bar, so no breadcrumb; the
+ * role inside the prototypes' shell (VIZ-0; VIZ-POLIR-1 adds the path bar above the page; the
  * institution's name moves to the side bar's foot).
  */
 export default function SignedInHost({ base, route, navigate, detail, signedOutPage = null, children }: {
@@ -82,14 +82,24 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
   if (resolved === null || resolved.kind === "redirect") return <RouteLoading label={hostText.loading} />;
 
   // VIZ-0: the prototypes' shell (SideShell of @ductura/ui): the 64 px rail with
-  // the navigation and its foot, no top bar. The links the old top bar and side
-  // bar carried stay, in the rail's foot.
+  // the navigation and its foot; VIZ-POLIR-1: the glass path bar above the page and
+  // the foot's quiet links under "Više".
   const shell = (current: string | undefined, body: ReactNode, ownMain = false, narrow = false, here: Page | null = null) => {
     const shellText = shellMessagesFor(t, role);
     const link = (path: string) => appHref(base, path);
     // VIZ-MOB-TRAKA-1: the page's name and the way back to its parent, for the one row at 640 px and below.
     const labelOf = (page: Page) => navLabel(page, role, { ...catalogues, t: shellText });
     const parent = here === null ? null : parentOf(route, role);
+    // VIZ-POLIR-1 (Figma N-00 "Put (mrvice)"): Početna, the parents up from the page, then the page.
+    const crumbs: { href: string; label: string }[] = [];
+    if (here !== null) {
+      const home = homeHref(role);
+      for (let step = parent, guard = 0; step !== null && step.path !== home && guard < 8; step = parentOf(step.path, role), guard += 1) {
+        crumbs.unshift({ href: link(step.path), label: labelOf(step.page) });
+      }
+      crumbs.unshift({ href: link(home), label: ui.sideShell.breadcrumbHome });
+      crumbs.push({ href: link(route), label: labelOf(here) });
+    }
     return (
       <EditorSignOutSlot>
         <SideShell
@@ -113,6 +123,9 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
           account={<SignOut base={base} />}
           title={here === null ? null : labelOf(here)}
           back={parent === null ? null : { href: link(parent.path), label: `${ui.sideShell.back}: ${labelOf(parent.page)}` }}
+          crumbs={crumbs}
+          crumbsLabel={ui.sideShell.breadcrumb}
+          moreLabel={ui.sideShell.more}
           ownMain={ownMain}
           narrow={narrow}
         >

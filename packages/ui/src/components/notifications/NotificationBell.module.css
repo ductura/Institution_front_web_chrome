@@ -6,9 +6,10 @@
 }
 .button:hover { background: var(--raised); border-color: var(--raised-rule); }
 .button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+/* VIZ-POLIR-1 (Figma L-01 "Obavijesti"): the gold badge; accent on accent-ink is 5.6:1 light, 7.5:1 dark. */
 .badge {
   position: absolute; inset-block-start: 2px; inset-inline-end: 0; min-width: 16px; padding: 0 4px;
-  border-radius: 8px; background: var(--ink); color: var(--paper, #fff); font-size: 11px; line-height: 16px; text-align: center;
+  border-radius: 8px; background: var(--accent); color: var(--accent-ink); font-size: 11px; line-height: 16px; text-align: center;
 }
 .live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .list { list-style: none; margin: 0; padding: 0; }

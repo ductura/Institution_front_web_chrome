@@ -25,6 +25,9 @@ export const uiMessagesEn = {
   sideShell: {
     menu: "Menu",
     back: "Back",
+    breadcrumb: "Path to this page",
+    breadcrumbHome: "Home",
+    more: "More",
     home: {
       student: "Ductura, student home",
       teacher: "Ductura, teacher home",

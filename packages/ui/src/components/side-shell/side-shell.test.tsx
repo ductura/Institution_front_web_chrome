@@ -78,7 +78,51 @@ describe("SideShell (the prototypes' shell, VIZ-0)", () => {
     expect(host.querySelector("aside p")?.textContent).toBe("Izmišljeni fakultet");
   });
 
-  it("marks the teacher's frame, which the tokens widen (prototype.css)", () => {
+  it("VIZ-POLIR-1: shows the path to the page in a named list, the page itself not a link", () => {
+    mount({ crumbs: [{ href: "/zadaci", label: "Početna" }, { href: "/zadaci/kolegiji", label: "Moji kolegiji" }], crumbsLabel: "Put do stranice" });
+    const path = host.querySelector('nav[aria-label="Put do stranice"]')!;
+    expect([...path.querySelectorAll("li")].map((li) => li.textContent)).toEqual(["Početna", "Moji kolegiji"]);
+    expect(path.querySelector("a")?.getAttribute("href")).toBe("/zadaci");
+    expect(path.querySelector('[aria-current="page"]')?.tagName).toBe("SPAN");
+    expect(path.compareDocumentPosition(host.querySelector("main")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("VIZ-POLIR-1: has no path bar without a path", () => {
+    mount();
+    expect(host.querySelectorAll("nav")).toHaveLength(1);
+  });
+
+  it("VIZ-POLIR-1: Više holds the institution and the quiet links, opens and closes with Esc", () => {
+    mount({ context: "Izmišljeni fakultet", moreLabel: "Više" });
+    const more = [...host.querySelectorAll("button")].find((b) => b.textContent === "Više")!;
+    const panel = host.querySelector(`#${more.getAttribute("aria-controls")}`)!;
+    expect(panel.textContent).toContain("Izmišljeni fakultet");
+    expect(panel.querySelector('a[href="/kako-radi"]')).not.toBeNull();
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+    expect(panel.getAttribute("data-open")).toBe("false");
+    act(() => more.click());
+    expect(more.getAttribute("aria-expanded")).toBe("true");
+    expect(panel.getAttribute("data-open")).toBe("true");
+    act(() => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); });
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(more);
+  });
+
+  it("VIZ-POLIR-1: without the word Više the quiet links stay in the foot", () => {
+    mount({ context: "Izmišljeni fakultet" });
+    expect([...host.querySelectorAll("button")].some((b) => b.textContent === "Više")).toBe(false);
+    expect(host.querySelector('aside a[href="/kako-radi"]')).not.toBeNull();
+  });
+
+  it("VIZ-POLIR-1: passes axe with the path bar and Više open", async () => {
+    mount({ context: "Izmišljeni fakultet", moreLabel: "Više", crumbs: [{ href: "/zadaci", label: "Početna" }, { href: "/upis", label: "Upis u kolegij" }], crumbsLabel: "Put do stranice" });
+    const more = [...host.querySelectorAll("button")].find((b) => b.textContent === "Više")!;
+    act(() => more.click());
+    const result = await axe.run(host, { rules: { "color-contrast": { enabled: false }, region: { enabled: false } } });
+    expect(result.violations.map((v) => v.id)).toEqual([]);
+  });
+
+  it("marks the teacher's frame (prototype.css keeps its error mark)", () => {
     mount({ role: "teacher" });
     expect(host.querySelector("[data-shell-role]")?.getAttribute("data-shell-role")).toBe("teacher");
   });

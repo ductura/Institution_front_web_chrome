@@ -2,7 +2,8 @@
  * The prototypes' shell (VIZ-0): Ductura_student.html / Ductura_nastavnik.html
  * `.shell`, `.side`, `.side-foot`, `.main`; D-202 (64 px rail, no icons).
  * Below 800 px the side bar is one row at the top; "Izbornik" opens the
- * navigation and the foot in place under it.
+ * navigation and the foot in place under it. VIZ-POLIR-1: from 641 px a glass
+ * bar above the page carries the path to it (Figma N-00 "Gornja traka").
  */
 .shell {
   display: grid;
@@ -90,7 +91,7 @@
   gap: var(--space-1);
 }
 
-/* The prototype's rail labels: 11 px, centred, breaking inside the rail. */
+/* The rail labels: 11 px, centred, breaking only between words (VIZ-POLIR-1, Figma N-00). */
 /* Block, not grid: a centred grid item takes its text's widest line and runs out of the rail. */
 .nav a {
   display: block;
@@ -103,7 +104,9 @@
   line-height: 1.2;
   text-align: center;
   text-decoration: none;
-  overflow-wrap: break-word;
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: manual;
 }
 
 .nav a:hover {
@@ -111,10 +114,11 @@
   color: var(--ink-2);
 }
 
+/* VIZ-POLIR-1: the open item is the switch's 8 % pill in full ink, not bold (Figma N-00 "Moji kolegiji"). */
 .nav a[aria-current="page"] {
-  background: var(--well);
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
   color: var(--ink);
-  font-weight: 600;
+  font-weight: inherit;
 }
 
 .foot {
@@ -131,8 +135,8 @@
   font-size: var(--fs-2xs);
   line-height: 1.2;
   text-align: center;
-  overflow-wrap: break-word;
-  hyphens: auto;
+  overflow-wrap: normal;
+  hyphens: manual;
 }
 
 .tools {
@@ -156,8 +160,8 @@
   text-align: center;
   text-decoration: none;
   white-space: normal;
-  overflow-wrap: break-word;
-  hyphens: auto;
+  overflow-wrap: normal;
+  hyphens: manual;
   cursor: pointer;
 }
 
@@ -201,6 +205,125 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-1h);
+}
+
+/*
+ * VIZ-POLIR-1 (Figma L-01 "D Izbornik Više"): from 800 px the foot's quiet links (the
+ * institution, "Kako Ductura radi", the accessibility statement, "Prijavi problem") wait in a
+ * glass panel beside the rail, so no long word has to break in 64 px.
+ */
+.moreButton {
+  font-weight: 400;
+}
+
+.moreButton[aria-expanded="true"] {
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+
+.more {
+  position: fixed;
+  bottom: var(--space-3h);
+  left: calc(var(--side-w) + var(--space-2));
+  z-index: 20;
+  display: none;
+  width: 240px;
+  max-width: calc(100vw - var(--side-w) - var(--space-4));
+  padding: var(--space-2);
+  border: 1px solid var(--glass-rim);
+  border-radius: 14px;
+  background: var(--glass-fill), var(--glass-panel);
+  box-shadow: var(--glass-sheen), var(--glass-float);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+
+.more[data-open="true"] {
+  display: grid;
+  gap: var(--space-0);
+}
+
+.more > .context {
+  padding: var(--space-1h) var(--space-2h) var(--space-2);
+  margin-bottom: var(--space-1);
+  border-bottom: 1px solid var(--rule);
+  font-size: var(--fs-sm);
+  text-align: left;
+}
+
+.more > .quiet {
+  min-height: var(--target-dense);
+  padding: var(--space-1h) var(--space-2h);
+  font-size: var(--fs-ui);
+  text-align: left;
+}
+
+/* The column right of the rail: the path bar, then the page. */
+.column {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* VIZ-POLIR-1 (Figma N-00 "Gornja traka", "Put (mrvice)"): glass, the blur on a layer as the rail's. */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  min-height: 76px;
+  padding: 0 var(--space-7);
+  background: var(--glass-fill), var(--glass-bar);
+  border-bottom: 1px solid var(--glass-rim);
+  isolation: isolate;
+}
+
+.topbar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+
+.crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1h);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-3);
+  font: 400 var(--fs-ui) / 1.3 var(--ff-ui);
+}
+
+.crumbs li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1h);
+  min-width: 0;
+}
+
+.crumbs li + li::before {
+  content: "›" / "";
+  color: var(--ink-3);
+}
+
+.crumbs a {
+  color: var(--ink-2);
+  text-decoration: none;
+}
+
+.crumbs a:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+.crumbs [aria-current="page"] {
+  color: var(--ink);
 }
 
 .main {
@@ -278,7 +401,16 @@
     margin: 0;
   }
 
-  .foot > :is(.context, .quiet, .footButton) {
+  .moreButton {
+    display: none !important;
+  }
+
+  .more,
+  .more[data-open="true"] {
+    display: contents;
+  }
+
+  :is(.foot, .more) > :is(.context, .quiet, .footButton) {
     display: none;
   }
 
@@ -292,14 +424,14 @@
     text-align: left;
   }
 
-  .side[data-open="true"] .foot > .context {
+  .side[data-open="true"] :is(.foot, .more) > .context {
     display: block;
     flex-basis: 100%;
     text-align: left;
     font-size: var(--fs-sm);
   }
 
-  .side[data-open="true"] .foot > .quiet {
+  .side[data-open="true"] :is(.foot, .more) > .quiet {
     display: block;
     width: auto;
     padding: 0 var(--space-2h);
@@ -331,12 +463,13 @@
 }
 
 @media (max-width: 640px) {
-  .main {
-    padding: var(--space-5) var(--gutter-r) var(--space-8) var(--gutter-l);
+  /* VIZ-MOB-TRAKA-1 keeps no breadcrumb path at 640 px and below: the row's back link stands for it. */
+  .topbar {
+    display: none;
   }
 
-  [data-shell-role="teacher"] .main {
-    padding-top: var(--space-4);
+  .main {
+    padding: var(--space-5) var(--gutter-r) var(--space-8) var(--gutter-l);
   }
 
   /*
@@ -444,11 +577,11 @@
     display: grid;
   }
 
-  .foot > .context {
+  :is(.foot, .more) > .context {
     display: block;
   }
 
-  .foot > .quiet {
+  :is(.foot, .more) > .quiet {
     display: block;
   }
 
@@ -458,5 +591,25 @@
 
   .menu {
     display: none;
+  }
+}
+
+/* Without JavaScript "Više" cannot open anything: from 800 px its links stay in the foot. */
+@media (scripting: none) and (min-width: 800px) {
+  .moreButton {
+    display: none;
+  }
+
+  .more {
+    position: static;
+    display: grid;
+    width: auto;
+    max-width: none;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 }
