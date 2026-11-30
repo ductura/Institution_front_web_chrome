@@ -166,9 +166,9 @@ export function MyCoursesPage({ unrecognised }: { unrecognised?: number | null }
   return (
     <Frame title={home.courses} lede={home.coursesLede} actions={shown ? <MoreMenu base={base} /> : undefined} meta={shown ? <SyncLine base={base} /> : undefined}>
       {read === null ? <CourseCardsSkeleton /> : <State read={read} retry={retry} here="/zadaci/kolegiji" base={base} />}
+      {shown && read.courses.length > 0 ? <CourseSearch base={base} courses={read.courses} /> : null}
       {shown && read.courses.length > 0 ? <CourseCards courses={read.courses} states={read.states} now={now} /> : null}
       {shown ? <UnrecognisedNotice base={base} count={unrecognised} /> : null}
-      {shown && read.courses.length > 0 ? <CourseSearch base={base} courses={read.courses} /> : null}
       {shown && read.courses.length === 0 ? (
         <section className={`${own.card} ${own.center}`} aria-labelledby="kolegiji-prazno">
           <p id="kolegiji-prazno" className={own.note}>{t.coursesEmpty}</p>
