@@ -61,6 +61,19 @@ describe("the host's API route (app/api/v1/[...path])", () => {
     expect(headers?.get("x-ductura-client-ip-sig")).toBe(VECTOR_SIG);
   });
 
+  it("off a standalone Vercel deployment answers 404 and never calls the server", async () => {
+    vi.stubEnv("VERCEL", "");
+    vi.stubEnv("DUCTURA_EDGE_IP_KEY", VECTOR_KEY);
+    const route = await import("../app/api/v1/[...path]/route.ts");
+    for (const method of METHODS) {
+      const res = await route[method](new Request("https://app.test/aplikacija/api/v1/me", {
+        method, headers: { "x-vercel-forwarded-for": "192.0.2.10" },
+      }));
+      expect(res.status).toBe(404);
+    }
+    expect(seen).toEqual([]);
+  });
+
   it("without the key sends none of the headers, the client's own included", async () => {
     vi.stubEnv("VERCEL", "1");
     vi.stubEnv("DUCTURA_EDGE_IP_KEY", "");

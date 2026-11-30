@@ -267,15 +267,30 @@ describe("hostForwarder (the deployed host's API route) with the client address"
     expect(clientIpOf(seen[0]?.init)[CLIENT_IP_SIG_HEADER]).toBe(await signClientIp(key, "v1|192.0.2.10|1700000000|POST|/api/v1/session"));
   });
 
-  it("drops the client's own headers and adds nothing without a key or off Vercel", async () => {
-    for (const env of [{ INSTITUTION_SERVER_URL: "http://srv.test" }, { VERCEL: "1", INSTITUTION_SERVER_URL: "http://srv.test" },
-      { DUCTURA_EDGE_IP_KEY: VECTOR_KEY, INSTITUTION_SERVER_URL: "http://srv.test" }]) {
+  it("drops the client's own headers and adds nothing without a key", async () => {
+    for (const env of [{ VERCEL: "1", INSTITUTION_SERVER_URL: "http://srv.test" },
+      { VERCEL: "1", DUCTURA_EDGE_IP_KEY: "too short", INSTITUTION_SERVER_URL: "http://srv.test" }]) {
       const { seen, transport } = fakeServer(() => Response.json({}));
       await hostForwarder("/aplikacija", transport, env, AT_VECTOR_TIME)(new Request("http://web.test/aplikacija/api/v1/me", {
         headers: { ...FORGED, "x-vercel-forwarded-for": "192.0.2.10" },
       }));
       expect(seen.map((call) => call.url)).toEqual(["http://srv.test/api/v1/me"]);
       expect(clientIpOf(seen[0]?.init)).toEqual({});
+    }
+  });
+
+  it("off a standalone Vercel deployment answers 404 and never calls the server, key or not", async () => {
+    for (const env of [{ INSTITUTION_SERVER_URL: "http://srv.test" }, { ...HOST_ENV, VERCEL: "0" },
+      { DUCTURA_EDGE_IP_KEY: VECTOR_KEY, INSTITUTION_SERVER_URL: "http://srv.test" }, { ...HOST_ENV, VERCEL: "true" }]) {
+      for (const [path, method] of [["/aplikacija/api/v1/me", "GET"], ["/api/v1/me", "GET"], ["/aplikacija/api/v1/auth/logout", "POST"]]) {
+        const { seen, transport } = fakeServer(() => Response.json({}));
+        const res = await hostForwarder("/aplikacija", transport, env, AT_VECTOR_TIME)(new Request(`http://web.test${path}`, {
+          method, headers: { "x-vercel-forwarded-for": "192.0.2.10" },
+        }));
+        expect(res.status).toBe(404);
+        expect(await res.json()).toEqual({ error: "not_found" });
+        expect(seen).toEqual([]);
+      }
     }
   });
 

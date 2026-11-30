@@ -59,11 +59,15 @@ export function forwardRequest(request: Request): Promise<Response> {
  * The path the server sees is the one without the basePath; the client's own x-ductura-client-ip* headers are
  * dropped and, with DUCTURA_EDGE_IP_KEY, the signed address is added, as in forwardRequest. Whichever path Vercel
  * hands over (the root one or the rewritten one) leads to the same server path.
+ *
+ * Only on a standalone Vercel deployment (VERCEL=1). Anywhere else (behind the edge, `next dev`, `next start`)
+ * the API has its own way to the server, so this route answers 404 and never calls the server (review on #1331).
  */
 export function hostForwarder(
   basePath: string, transport?: Transport, env: Env = process.env, now: () => number = Date.now,
 ): (request: Request) => Promise<Response> {
   return async (request) => {
+    if (env.VERCEL !== "1") return Response.json({ error: "not_found" }, { status: 404, headers: { "cache-control": "no-store" } });
     const url = new URL(request.url);
     const underBase = basePath !== "" && url.pathname.startsWith(basePath + SERVER_PREFIX);
     if (underBase) url.pathname = url.pathname.slice(basePath.length);
