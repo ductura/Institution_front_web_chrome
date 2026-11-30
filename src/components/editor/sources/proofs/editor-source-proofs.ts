@@ -23,7 +23,8 @@ import { SourceProofsPanel } from "./SourceProofsPanel";
 type Read = { sources: ProofSource[]; citations: CitationPlace[]; editable: boolean; canInsert: boolean; key: string };
 const EMPTY: Read = { sources: [], citations: [], editable: false, canInsert: false, key: "" };
 
-export function EditorSourceProofs({ assignmentId, documentId }: { assignmentId: string; documentId: string }) {
+/** `bibliography` false: the host mounts its own "Stanje literature" card (with the course), so it is not drawn twice. */
+export function EditorSourceProofs({ assignmentId, documentId, bibliography = true }: { assignmentId: string; documentId: string; bibliography?: boolean }) {
   const editor = useLocalEditor();
   const signedOut = useLocalSignedOut();
   const read = useEditorState({
@@ -47,7 +48,7 @@ export function EditorSourceProofs({ assignmentId, documentId }: { assignmentId:
   if (signedOut) return null;
   return h(Fragment, null,
     h(ProofRequests, { assignmentId, sources: read.sources }),
-    editor && !editor.isDestroyed && h(StudentBibliographyHost, { documentId, editor, assignmentId }),
+    bibliography && editor && !editor.isDestroyed && h(StudentBibliographyHost, { documentId, editor, assignmentId }),
     editor && !editor.isDestroyed && h(SourceNotebookHost, {
       documentId, editor, sources: read.sources, canInsert: read.canInsert, supported: Boolean(editor.schema.nodes[CITATION]),
     }),
