@@ -8,6 +8,7 @@ import {
   institutionRewrites,
   institutionServerUrl,
   legacyAuthRedirects,
+  securityTxtRedirect,
   standaloneDeployment,
 } from "./src/rewrites.ts";
 
@@ -85,7 +86,11 @@ const nextConfig: NextConfig = {
   turbopack: { root },
   outputFileTracingRoot: root,
   async redirects() {
-    return [...institutionRedirects(standaloneDeployment(process.env.VERCEL)), ...legacyAuthRedirects()];
+    return [
+      ...institutionRedirects(standaloneDeployment(process.env.VERCEL)),
+      ...legacyAuthRedirects(),
+      securityTxtRedirect(),
+    ];
   },
   async headers() {
     // Next lets the last matching rule win for the same key, so the code-run frame keeps exactly its own policy and
