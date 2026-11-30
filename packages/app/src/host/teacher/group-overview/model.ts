@@ -23,7 +23,9 @@ export type GroupAssignment = {
 };
 export type GroupOverview =
   | { readonly kind: "notFound" }
-  | { readonly kind: "ready"; readonly group: string; readonly students: readonly GroupStudent[]; readonly assignments: readonly GroupAssignment[] };
+  | { readonly kind: "ready"; readonly group: string; readonly students: readonly GroupStudent[]; readonly assignments: readonly GroupAssignment[];
+      /** True only when there is at least one assignment and every work of it is known and submitted. */
+      readonly allSubmitted: boolean }
 
 /** The page of one group; `group` is the decoded group name. */
 export function groupPath(courseId: string, group: string): string {
@@ -86,5 +88,6 @@ export function groupOverview(students: readonly RosterStudent[], group: string)
       missing: entries.filter((e) => e.state === "notStarted" || e.state === "started").map((e) => e.name),
     };
   });
-  return { kind: "ready", group, students: rows, assignments };
+  const allSubmitted = assignments.length > 0 && assignments.every((a) => a.notSubmitted === 0 && a.unknown === 0);
+  return { kind: "ready", group, students: rows, assignments, allSubmitted };
 }

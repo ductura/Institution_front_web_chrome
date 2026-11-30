@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { RosterStudent, RosterWork } from "../n04/model";
-import { groupFromSegment, groupOverview, groupPath, stateWords } from "./model";
+import { groupFromSegment, groupOverview, groupPath, stateOf, stateWords } from "./model";
 
 const work = (assignmentId: string, status: RosterWork["status"], over: Partial<RosterWork> = {}): RosterWork =>
   ({ assignmentId, title: null, workType: "essay", status, ...over });
@@ -61,5 +61,19 @@ describe("group overview model", () => {
     expect(groupPath("k 1", "Grupa A/1")).toBe("/nastavnik/kolegiji/k%201/grupe/Grupa%20A%2F1");
     expect(groupFromSegment("Grupa%20A%2F1")).toBe("Grupa A/1");
     expect(groupFromSegment("%E0%A4%A")).toBe("");
+  });
+  it("maps the roster's statuses to states; an unconfirmed notice (NAS-08) is not started, an unknown status stays unknown", () => {
+    expect(stateOf(work("a", "submitted"))).toBe("submitted");
+    expect(stateOf(work("a", "writing"))).toBe("started");
+    expect(stateOf(work("a", "not_submitted"))).toBe("notStarted");
+    expect(stateOf(work("a", "unconfirmed"))).toBe("notStarted");
+    expect(stateOf(work("a", "unknown"))).toBe("unknown");
+  });
+  it("says everyone submitted only when there is an assignment and every state is known and submitted", () => {
+    const all = (o: ReturnType<typeof groupOverview>) => o.kind === "ready" && o.allSubmitted;
+    expect(all(groupOverview([student("1", "Ana Šarić", "G", [work("a", "submitted")])], "G"))).toBe(true);
+    expect(all(groupOverview([student("1", "Ana Šarić", "G", [])], "G"))).toBe(false);
+    expect(all(groupOverview([student("1", "Ana Šarić", "G", [work("a", "unknown")])], "G"))).toBe(false);
+    expect(all(groupOverview([student("1", "Ana Šarić", "G", [work("a", "submitted")]), student("2", "Ivan Babić", "G", [work("a", "writing")])], "G"))).toBe(false);
   });
 });
