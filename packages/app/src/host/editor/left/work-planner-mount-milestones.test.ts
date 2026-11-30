@@ -7,7 +7,7 @@ import { leftSectionsFor } from "./LeftSectionsHost";
 
 // FUN-PLANER-WEB-STUDENT (mount): "Međurokovi" shows under the planner of a course work and a mentored work never reads them.
 const reads = vi.hoisted(() => ({ ids: [] as string[] }));
-vi.mock("../chapter-length/milestones", async (original) => ({
+vi.mock("../chapter-length/milestone-stages", async (original) => ({
   ...(await original<Record<string, unknown>>()),
   readStages: async (id: string) => { reads.ids.push(id); return { kind: "ready", stages: [{ id: "s1", title: "Prvi nacrt", date: "1. prosinca 2099.", when: "za 5 dana", past: false }] }; },
 }));
