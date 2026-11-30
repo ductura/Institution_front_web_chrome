@@ -482,6 +482,29 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
+
+  test("1280: the sources' search shows its whole text, \"Traži među izvorima (n)\"", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await open(page);
+    const guide = page.getByRole("region", { name: "Prvi koraci" });
+    await guide.waitFor({ state: "visible", timeout: 5_000 }).catch(() => undefined);
+    if (await guide.isVisible()) {
+      await guide.getByRole("heading", { name: "Prvi koraci" }).press("Escape");
+      await expect(guide).toBeHidden();
+    }
+    await page.locator("[data-panel-scroll] [role=tablist]").getByRole("tab", { name: /^Izvori/u }).click();
+    const search = page.getByRole("searchbox", { name: /^Traži među izvorima/u });
+    await expect(search).toBeVisible();
+    // EDF-4 (P4): the placeholder's width in the field's own font fits the field's text box.
+    const fit = await search.evaluate((input: HTMLInputElement) => {
+      const s = getComputedStyle(input);
+      const ctx = document.createElement("canvas").getContext("2d")!;
+      ctx.font = `${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+      const box = input.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
+      return { text: Math.ceil(ctx.measureText(input.placeholder).width), box };
+    });
+    expect(fit.text).toBeLessThanOrEqual(fit.box);
+  });
   for (const theme of ["dark", "light"] as const) {
     test(`axe 1280 ${theme}`, async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 900 });
