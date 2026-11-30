@@ -48,3 +48,20 @@
 .open:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
 .open[data-tone="secondary"] { background: transparent; color: var(--ink); border-color: var(--rule); }
 .open[data-tone="secondary"]:hover { background: var(--hover); border-color: var(--rule); }
+
+/* VIZ-UPIS-KODOM: enrolling by code is a quiet fallback (stol-upis-kodom.html, places 2, 4, 5 and 8). Ink and rule tokens only, no gold. */
+.titleRow { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.more { display: inline-grid; place-items: center; flex: none; min-width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 10px; background: transparent; color: var(--ink-2); cursor: pointer; }
+.more:hover, .more[aria-expanded="true"] { background: var(--hover); color: var(--ink); }
+.sync { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; margin: 8px 0 0; color: var(--ink-3); font-size: var(--fs-sm); }
+.quietLink { padding: 0; min-height: 44px; border: 0; background: transparent; color: var(--ink-2); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.quietLink:hover { color: var(--ink); }
+.head .lede { margin-top: 8px; }
+.slot { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0 12px; border: 1px dashed var(--rule); border-radius: 12px; background: transparent; color: var(--ink-3); font: inherit; cursor: pointer; }
+.slot:hover { color: var(--ink-2); background: var(--hover); }
+.notice { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; border: 1px solid var(--rule); border-radius: 12px; background: var(--glass-fill), var(--glass-panel); color: var(--ink-2); }
+.notice > div { flex: 1; display: grid; gap: 2px; min-width: 0; }
+.notice b { font-weight: 500; color: var(--ink); }
+.quietButton { flex: none; min-height: 44px; padding: 0 12px; border: 1px solid var(--rule); border-radius: 10px; background: transparent; color: var(--ink-2); font: inherit; font-weight: 500; cursor: pointer; }
+.quietButton:hover { background: var(--hover); color: var(--ink); }
+@media (max-width: 640px) { .notice { flex-direction: column; } }
