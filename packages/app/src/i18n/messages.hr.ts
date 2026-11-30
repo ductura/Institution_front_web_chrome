@@ -80,6 +80,12 @@ export const pageLabelsHr = {
   isvuImport: "Povezivanje s ISVU-om (probni izvor)",
   isvuGrades: "Izvoz ocjena u ISVU (probni izvor)",
   analysis: "Statistička analiza",
+  // D-318 (DAN-1574): the public information pages; the titles equal those of host/public/pages/content.hr.ts.
+  infoDownloads: "Ductura za računalo",
+  infoHelp: "Pomoć",
+  infoContact: "Kontakt",
+  infoTerms: "Uvjeti korištenja",
+  infoPrivacy: "Privatnost",
   studomatEntry: "Ulaz iz Studomata",
 };
 
