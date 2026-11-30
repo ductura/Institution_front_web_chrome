@@ -176,6 +176,33 @@ describe("SearchField", () => {
     expect(host!.querySelector('[role="listbox"]')).toBeNull();
   });
 
+  it("with no hit the panel says so and offers one quiet action; choosing it closes the panel", () => {
+    const onAction = vi.fn();
+    mount(<Page withPanel emptyText="Nema kolegija." emptyAction={{ label: "Upiši ga kodom", onSelect: onAction }} />);
+    type("zzz");
+    const action = host!.querySelector<HTMLButtonElement>("button[class*=emptyAction]")!;
+    expect(host!.textContent).toContain("Nema kolegija.");
+    expect(action.textContent).toBe("Upiši ga kodom");
+    expect(host!.querySelector('[role="listbox"]')).toBeNull();
+    act(() => action.click());
+    expect(onAction).toHaveBeenCalledTimes(1);
+    expect(host!.querySelector("button[class*=emptyAction]")).toBeNull();
+  });
+
+  it("the action is not drawn while there are hits, and Escape in the panel returns to the field", async () => {
+    mount(<Page withPanel emptyText="Nema." emptyAction={{ label: "Upiši ga kodom", onSelect: () => undefined }} />);
+    type("analiza");
+    expect(host!.querySelector("button[class*=emptyAction]")).toBeNull();
+    type("zzz");
+    const action = host!.querySelector<HTMLButtonElement>("button[class*=emptyAction]")!;
+    action.focus();
+    key("Escape", action);
+    expect(host!.querySelector("button[class*=emptyAction]")).toBeNull();
+    expect(document.activeElement).toBe(input());
+    type("zzzz");
+    const check = await axe.run(host!, { rules: { region: { enabled: false }, "color-contrast": { enabled: false } } });
+    expect(check.violations.map((v) => v.id)).toEqual([]);
+  });
   it("without suggestions it stays a plain search box", () => {
     mount(<Page />);
     expect(input().getAttribute("type")).toBe("search");

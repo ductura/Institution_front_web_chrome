@@ -34,8 +34,9 @@ export function EditorHelpMenu({ onSelect }: { onSelect: (view: EditorHelpView) 
     {/* ED-PROTO-JEDNAKO (P3): as in the prototype, the guide is a dialog on a scrim, centred near the top of the page (#dlg), not a
         card that hangs under the toolbar and covers the right panel. It is a region like before; Esc closes it. A guide that
         came by itself to a student already writing stays that card beside the sheet, so no scrim lies over the focused text. */}
-    <div className={onboarding.mode === null || onboarding.beside ? styles.guideAnchor : `${styles.guideAnchor} ${styles.guideOpen}`} data-guide="">
-      <EditorOnboarding locale={onboarding.locale} mode={onboarding.mode} onClose={(how) => {
+    {/* EDF-2 (P3): a first visit gets only a short notice, without the scrim; "Pokaži vodič" opens the guide as Pomoć does. */}
+    <div className={onboarding.mode === "help" ? `${styles.guideAnchor} ${styles.guideOpen}` : styles.guideAnchor} data-guide="">
+      <EditorOnboarding locale={onboarding.locale} mode={onboarding.mode} onExpand={onboarding.openFromHelp} onClose={(how) => {
         onboarding.close(how);
         menu.current?.querySelector<HTMLButtonElement>("button")?.focus();
       }} />

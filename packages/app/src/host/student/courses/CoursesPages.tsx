@@ -19,6 +19,8 @@ import { LoadAlert } from "../../states/States";
 import { StudentDenied } from "../read/denied";
 import { useHost } from "../../context";
 import { protoDateTime } from "../home/format";
+import { CourseSearch } from "./CourseSearch";
+import { CourseCards, CourseCardsSkeleton } from "./CourseCard";
 import { AddCourseSlot, MoreMenu, SyncLine, UnrecognisedNotice } from "./EnrolFallback";
 import { coursesText as t } from "./messages.hr";
 import { deadlineTagOf, effectiveDue, extensionText, groupLabels, nearTag, practiceOf, ROW_ACTION, rowKind, submittedLine, workMeta, yearLabel, type ExtensionNote, type RowKind, type Submitted } from "./model";
@@ -163,7 +165,9 @@ export function MyCoursesPage({ unrecognised }: { unrecognised?: number | null }
   const shown = read !== null && read.kind === "ready";
   return (
     <Frame title={home.courses} lede={home.coursesLede} actions={shown ? <MoreMenu base={base} /> : undefined} meta={shown ? <SyncLine base={base} /> : undefined}>
-      <State read={read} retry={retry} here="/zadaci/kolegiji" base={base} />
+      {read === null ? <CourseCardsSkeleton /> : <State read={read} retry={retry} here="/zadaci/kolegiji" base={base} />}
+      {shown && read.courses.length > 0 ? <CourseSearch base={base} courses={read.courses} /> : null}
+      {shown && read.courses.length > 0 ? <CourseCards courses={read.courses} states={read.states} now={now} /> : null}
       {shown ? <UnrecognisedNotice base={base} count={unrecognised} /> : null}
       {shown && read.courses.length === 0 ? (
         <section className={`${own.card} ${own.center}`} aria-labelledby="kolegiji-prazno">

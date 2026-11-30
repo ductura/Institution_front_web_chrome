@@ -70,4 +70,18 @@ describe("ContextMenu while open (ED-06)", () => {
     expect(first).not.toHaveBeenCalled();
     expect(second).toHaveBeenCalledTimes(1);
   });
+
+  it("stays open when a region that does not hold the opener scrolls (the sheet under a toolbar menu)", () => {
+    const { render } = mount();
+    const sheet = document.createElement("main");
+    document.body.append(sheet);
+    const onClose = vi.fn();
+    render(onClose);
+
+    act(() => sheet.dispatchEvent(new Event("scroll")));
+    expect(onClose).not.toHaveBeenCalled();
+
+    act(() => document.dispatchEvent(new Event("scroll")));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
 });

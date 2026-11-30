@@ -41,6 +41,8 @@ function expectedCode(vector: Vector): string {
   const sent = sentCode(vector);
   if (sent === undefined) return vector.name.replaceAll("-", "_");
   if ((status === 429 && sent === "too_many_requests") || (status === 500 && sent === "internal")) return sent;
+  // contracts 3.0.0: a shared code of the package (the idle session), read as sent.
+  if (status === 401 && sent === "session_idle_expired") return sent;
   // Declared by the extract's list for the status, or by the package's schema for it (the extract's list of a
   // published operation can be a description sentence, as for the 409 of a revision request).
   const schema = RESPONSES.get(vector.route)?.[String(status)]?.content?.["application/json"]?.schema;

@@ -59,7 +59,11 @@ describe("schema check against the contract", () => {
     expect([...new Set(open.map((s) => JSON.stringify(s)))].sort()).toEqual([
       JSON.stringify({ additionalProperties: true, type: "object", properties: {} }),
       JSON.stringify({ type: "object", properties: {} }),
-    ]);
+      // contracts 3.0.0: the answers of a questionnaire by id of its question (a map, open by contract).
+      JSON.stringify({ type: "object", patternProperties: { "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$": { anyOf: [
+        { minLength: 1, maxLength: 2000, type: "string" }, { type: "number" },
+        { minItems: 1, maxItems: 20, type: "array", items: { minLength: 1, maxLength: 40, type: "string" } }, { type: "null" }] } } }),
+    ].sort());
   });
 });
 

@@ -9,6 +9,8 @@ export const onboardingHr = {
   next: "Dalje",
   skip: "Preskoči vodič",
   finish: "Završi vodič",
+  notice: "Kratki vodič kroz editor uvijek je u izborniku Pomoć → Prvi koraci.",
+  show: "Pokaži vodič",
   steps: [
     ["Pisanje i oblikovanje", "Pišite na listu. Na traci iznad lista odaberite stil odlomka ili naslov, oblikujte odabrani tekst i poništite zadnju izmjenu."],
     ["Naredbe u tekstu", "Na početku retka upišite / za popis naredbi. Strelicama se pomičete kroz prijedloge, a tipkom Enter odabirete naredbu."],

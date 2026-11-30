@@ -163,6 +163,20 @@ describe("prototype.css: glass tokens (VIZ-STAKLO-1)", () => {
     expect(inner).toContain("--ambient: linear-gradient(transparent, transparent);");
   });
 
+  it("density by role (3C): airy tokens in :root, compact for every staff role", () => {
+    const root = rule(LAYER, DARK);
+    expect(token(root, "--dens-gap")).toBe("var(--space-6)");
+    expect(token(root, "--dens-text")).toBe("16px");
+    expect(token(root, "--dens-row")).toBe("var(--space-9)");
+    // The row may shrink to 40 px, interactive targets may not.
+    expect(token(root, "--target")).toBe("44px");
+    const m = /(\.page\[data-role\][^{]*)\{([^}]*)\}/.exec(LAYER.slice(LAYER.indexOf("Density by role (decision 3C): only")));
+    expect(m).not.toBeNull();
+    expect(token(m![2]!, "--dens-gap")).toBe("var(--space-3)");
+    expect(token(m![2]!, "--dens-text")).toBe("14px");
+    expect(token(m![2]!, "--dens-row")).toBe("40px");
+  });
+
   it("leaves globals.css without glass and the writing sheet without it", () => {
     expect(GLOBALS).not.toMatch(/--glass-|--radius-glass|--ambient/);
     expect(rule(LAYER, DARK)).not.toContain(".sheet");

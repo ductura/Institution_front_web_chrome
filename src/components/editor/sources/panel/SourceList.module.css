@@ -1,4 +1,9 @@
 .root { display: grid; gap: 10px; }
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+/* EDF-4 (P4): a short placeholder, "Traži…", as in the prototype; the full "Traži među izvorima (n)" stays the
+   field's accessible name, so the field and the buttons keep one row and nothing is cut off. */
+.toolbar .search { flex: 1 1 7rem; min-width: 7rem; }
+.actions { display: flex; gap: 6px; }
 .group { margin: 6px 0 4px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
 .list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .list li { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; align-items: start; }

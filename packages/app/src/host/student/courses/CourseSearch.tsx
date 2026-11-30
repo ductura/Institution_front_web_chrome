@@ -1,0 +1,39 @@
+"use client";
+
+// VIZ-UPIS-MJESTO-3 (Daniel 30. 11.): the search over the student's courses. With a hit it lists the courses and jumps
+// to the one chosen; with no hit the panel says so and offers the one quiet way into enrolling by code (the page
+// /upis, the same flow as every other place). Prototype: pregled/koncepti/staklo-2/stol-upis-kodom.html, place 3.
+import { SearchField } from "@ductura/ui";
+import { useState } from "react";
+
+import type { Base } from "../../../bases";
+import { useEnrolRoute } from "./EnrolFallback";
+import { coursesText as t } from "./messages.hr";
+import { matchCourses } from "./model";
+
+export function CourseSearch({ base, courses }: { base: Base; courses: readonly { id: string; name: string }[] }) {
+  const enrol = useEnrolRoute(base);
+  const [query, setQuery] = useState("");
+  const hits = matchCourses(courses, query);
+  const shown = query.trim();
+  return (
+    <SearchField
+      fill
+      label={t.searchLabel}
+      value={query}
+      onChange={setQuery}
+      maxLength={200}
+      suggestions={[{ id: "courses", items: hits.map((c) => ({ id: c.id, label: c.name })) }]}
+      emptyText={shown === "" ? undefined : t.searchNone.replace("{q}", shown)}
+      emptyAction={{ label: t.searchEnrol, onSelect: enrol }}
+      onSelectSuggestion={(item) => {
+        const target = document.getElementById(`kolegij-${item.id}`);
+        if (!target) return;
+        target.scrollIntoView({ block: "start" });
+        target.setAttribute("tabindex", "-1");
+        // The field takes the focus back right after this callback; move it on once that has happened.
+        queueMicrotask(() => target.focus({ preventScroll: true }));
+      }}
+    />
+  );
+}

@@ -38,6 +38,7 @@ import { accessDeniedEntries } from "./access-denied";
 import { portableRecordEntries } from "./portable-record";
 import { studentDataExportEntries } from "./student-data-export";
 import { practiceBadgeEntries } from "./practice-badge";
+import { rowSectionActionEntries } from "./row-section-action";
 import { submissionStepEntries } from "./submission-step";
 import { formPartsEntries } from "./form-parts";
 import { coverCardEntries } from "./cover-card";
@@ -307,6 +308,7 @@ export const ENTRIES = {
   ...portableRecordEntries,
   ...studentDataExportEntries,
   ...practiceBadgeEntries,
+  ...rowSectionActionEntries,
   ...submissionStepEntries,
   ...formPartsEntries,
   ...provenanceShareEntries,
@@ -337,7 +339,7 @@ export const ENTRIES = {
     prazno: () => <p>Vodič je zatvoren.</p>,
     učitavanje: () => <RouteLoading label="Učitavanje postavke vodiča…" />,
     greška: () => <p>Vodič je dostupan iz izbornika Pomoć.</p>,
-    puno: () => <EditorOnboarding locale="hr" mode="automatic" onClose={nothing} />,
+    puno: () => <EditorOnboarding locale="hr" mode="help" onClose={nothing} />,
     onemogućeno: () => <Button disabled>Prvi koraci</Button>,
   },
   EditorOutline: {

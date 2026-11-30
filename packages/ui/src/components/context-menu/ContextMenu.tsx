@@ -55,9 +55,14 @@ export function ContextMenu({ anchor, entries, label, onSelect, onClose }: Conte
       if (!menu.contains(event.target as Node)) close.current();
     };
     document.addEventListener("pointerdown", outside, true);
-    // The menu scrolls itself when long (max-height); only the page behind it dismisses.
+    // The menu scrolls itself when long (max-height); only the page behind it dismisses. A scroll in a region
+    // that does not hold what opened the menu (the sheet under a toolbar menu) leaves the anchor where it was.
     const pageScroll = (event: Event) => {
-      if (!menu.contains(event.target as Node)) close.current();
+      const target = event.target;
+      if (target instanceof Node && menu.contains(target)) return;
+      const origin = previous.current;
+      if (target instanceof Element && origin instanceof Element && origin !== document.body && !target.contains(origin)) return;
+      close.current();
     };
     const resize = () => close.current();
     window.addEventListener("scroll", pageScroll, true);
@@ -100,6 +105,7 @@ export function ContextMenu({ anchor, entries, label, onSelect, onClose }: Conte
       role="menu"
       aria-label={label}
       className={styles.menu}
+      data-placed={visible || undefined}
       style={menuStyle(placed ?? anchor, placed === null)}
       onKeyDown={onKeyDown}
       onContextMenu={(event) => event.preventDefault()}
@@ -107,6 +113,8 @@ export function ContextMenu({ anchor, entries, label, onSelect, onClose }: Conte
       {entries.map((entry, index) =>
         entry.kind === "heading" ? (
           <div key={`h${index}`} role="presentation" className={styles.heading}>{entry.label}</div>
+        ) : entry.kind === "separator" ? (
+          <div key={`s${index}`} role="separator" className={styles.separator} />
         ) : (
           <button
             key={entry.id}
@@ -115,6 +123,7 @@ export function ContextMenu({ anchor, entries, label, onSelect, onClose }: Conte
             data-entry={index}
             className={styles.item}
             aria-disabled={entry.disabled || undefined}
+            data-danger={entry.danger || undefined}
             tabIndex={-1}
             onClick={() => {
               if (entry.disabled) return;
