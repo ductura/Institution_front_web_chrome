@@ -59,7 +59,7 @@ export function ToolbarCounters({ editor }: { editor: Editor | null }) {
           {b.label} <span aria-hidden="true">{b.count}</span>
         </Button>
       ))}
-      <Button ref={anchor} tone="quiet" aria-haspopup="dialog" aria-expanded={open} title={hr.tbSendTip}
+      <Button ref={anchor} tone="quiet" data-tool="send" aria-haspopup="dialog" aria-expanded={open} title={hr.tbSendTip}
         aria-label={total ? `${hr.tbSend}: ${total}` : hr.tbSend} onClick={() => setOpen((o) => !o)}>
         {hr.tbSend}{total ? <span aria-hidden="true"> {total}</span> : null}
       </Button>

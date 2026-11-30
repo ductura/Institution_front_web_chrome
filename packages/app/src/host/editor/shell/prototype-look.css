@@ -31,3 +31,43 @@
   /* "Pregled ispisa" is also the first entry of "Izvezi ▾" (the prototype keeps it only there). */
   :root[data-editor-look] [data-editor-chrome] [data-print-open] { display: none; }
 }
+
+/* ED-PROTOTIP-USKLADI (3/3): the tools are the prototype's icons (toolbar2.js `IC`, look "i"). The
+   words stay in the button, only too small to draw, so every tool keeps its accessible name and its
+   tests; the title shows the word on hover. A menu keeps its small ▾ as in the prototype's `.tbc`. */
+:root[data-editor-look] [data-editor-chrome] :is(button[data-tool], [data-tool] button[aria-haspopup]) {
+  font-size: 0;
+  gap: 2px;
+  min-inline-size: var(--target);
+  justify-content: center;
+  padding-inline: 7px;
+}
+:root[data-editor-look] [data-editor-chrome] :is(button[data-tool], [data-tool] button[aria-haspopup])::before {
+  content: "";
+  flex: none;
+  inline-size: 18px;
+  block-size: 18px;
+  background: currentColor;
+  -webkit-mask: var(--tool-icon) center / 18px 18px no-repeat;
+  mask: var(--tool-icon) center / 18px 18px no-repeat;
+}
+:root[data-editor-look] [data-editor-chrome] :is(button[data-tool], [data-tool] button)[aria-haspopup="menu"]::after {
+  content: "▾";
+  font-size: 9px;
+  opacity: 0.7;
+}
+/* The count beside an icon stays readable ("Pošalji mentoru 5"). */
+:root[data-editor-look] [data-editor-chrome] button[data-tool] > span { font-size: 12px; font-weight: 600; }
+
+:root[data-editor-look] [data-tool="insert"] { --tool-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 4v10M4 9h10'/%3E%3C/svg%3E"); }
+:root[data-editor-look] [data-tool="convert"] { --tool-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M11.5 3.5l3 3-8 8h-3v-3zM10 5l3 3'/%3E%3C/svg%3E"); }
+:root[data-editor-look] [data-tool="char"] { --tool-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 14.5h3.5v-1.7A5.2 5.2 0 1 1 11 12.8v1.7h3.5'/%3E%3C/svg%3E"); }
+:root[data-editor-look] [data-tool="find"] { --tool-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='8' cy='8' r='4.5'/%3E%3Cpath d='M11.5 11.5 15 15'/%3E%3C/svg%3E"); }
+:root[data-editor-look] [data-tool="view"] { --tool-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 9c2-3.5 4.5-5 7-5s5 1.5 7 5c-2 3.5-4.5 5-7 5s-5-1.5-7-5z'/%3E%3Ccircle cx='9' cy='9' r='2'/%3E%3C/svg%3E"); }
+:root[data-editor-look] [data-tool="export"] { --tool-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 3v8M5.5 8 9 11.5 12.5 8M3.5 14.5h11'/%3E%3C/svg%3E"); }
+:root[data-editor-look] [data-tool="marks"] { --tool-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 15.5V3h8.5l-2 3 2 3H4.5'/%3E%3C/svg%3E"); }
+:root[data-editor-look] [data-tool="send"] { --tool-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15.5 2.5 2.5 8l5.5 2.2 2.2 5.3zM8 10.2l7.5-7.7'/%3E%3C/svg%3E"); }
+:root[data-editor-look] [data-tool="read"] { --tool-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 7h2.5L9 4v10l-3.5-3H3zM12 6.5a3.5 3.5 0 0 1 0 5M13.8 4.5a6.2 6.2 0 0 1 0 9'/%3E%3C/svg%3E"); }
+:root[data-editor-look] [data-tool="dictate"] { --tool-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='6.5' y='2.5' width='5' height='8' rx='2.5'/%3E%3Cpath d='M4 9a5 5 0 0 0 10 0M9 14v2'/%3E%3C/svg%3E"); }
+:root[data-editor-look] [data-tool="help"] { --tool-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='9' cy='9' r='6.5'/%3E%3Cpath d='M7 7.2a2 2 0 1 1 2.6 1.9c-.4.2-.6.5-.6.9v.6M9 12.6v.1'/%3E%3C/svg%3E"); }
+:root[data-editor-look] [data-tool="commands"] { --tool-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 5.5 7.5 9 4 12.5M9.5 13H14'/%3E%3C/svg%3E"); }

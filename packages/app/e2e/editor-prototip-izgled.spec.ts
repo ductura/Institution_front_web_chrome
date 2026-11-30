@@ -60,6 +60,21 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await expect(page.locator("[data-editor-chrome] [data-print-open]")).toBeHidden();
   });
 
+  test("1440: the tools are the prototype's icons, each keeps its name and tells it on hover", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await open(page);
+    for (const [tool, name] of [["insert", /^Umetni/], ["view", /^Prikaz/], ["export", /^Izvezi/], ["find", /^Traži/], ["commands", /^Naredbe/]] as const) {
+      const button = page.locator(`[data-editor-chrome] button[data-tool="${tool}"]`);
+      await expect(button).toBeVisible();
+      await expect(button).toHaveAccessibleName(name);
+      await expect(button).toHaveAttribute("title", name);
+      expect(await button.evaluate((b) => {
+        const icon = getComputedStyle(b, "::before");
+        return { text: getComputedStyle(b).fontSize, icon: (icon.maskImage || icon.webkitMaskImage).startsWith("url(") };
+      })).toEqual({ text: "0px", icon: true });
+    }
+  });
+
   test("390: the targets stay 44 px", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 900 });
     await open(page);
