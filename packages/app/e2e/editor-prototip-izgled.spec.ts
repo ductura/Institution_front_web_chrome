@@ -49,6 +49,16 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await expect(editor).toHaveCSS("outline-style", "none");
   });
 
+  test("1440: the tools are one row, as the prototype's #tools", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await open(page);
+    const top = async (name: string) => (await page.getByRole("button", { name: new RegExp(`^${name}`) }).first().boundingBox())!.y;
+    const first = await top("Umetni");
+    for (const name of ["Izvezi", "Pomoć", "Naredbe"]) expect(Math.abs((await top(name)) - first)).toBeLessThanOrEqual(8);
+    // "Pregled ispisa" stays the first entry of "Izvezi ▾"; on the bar it is not repeated.
+    await expect(page.locator("[data-editor-chrome] [data-print-open]")).toBeHidden();
+  });
+
   test("390: the targets stay 44 px", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 900 });
     await open(page);
