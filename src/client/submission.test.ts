@@ -421,6 +421,29 @@ describe("submitWork on 429 (WEB-429-PREDAJA, over a fake server)", () => {
     expect(s.sent).toHaveLength(1);
   });
 
+  it("asks the server once per wait, before the same request goes again, whether it is still the page's session", async () => {
+    let asked = 0;
+    const s = server([busy("3"), busy("3"), fromVector(ok)], { sameSession: async () => { asked += 1; return true; } });
+    expect((await submitWork(SENT, s.deps)).kind).toBe("predano");
+    expect(asked).toBe(2);
+    expect(s.sent).toHaveLength(3);
+  });
+
+  it("sends nothing more when another session holds the cookie now, or the server cannot say (review #1334)", async () => {
+    for (const sameSession of [async () => false, async () => { throw new TypeError("offline"); }]) {
+      const s = server([busy("3"), fromVector(ok)], { sameSession });
+      expect(await submitWork(SENT, s.deps)).toEqual({ kind: "nepoznato" });
+      expect(s.sent).toHaveLength(1);
+    }
+  });
+
+  it("is session-expired when the session ended here while the server was asked", async () => {
+    let signedIn = true;
+    const s = server([busy("3"), fromVector(ok)], { current: () => signedIn, sameSession: async () => { signedIn = false; return false; } });
+    expect(await submitWork(SENT, s.deps)).toEqual({ kind: "session-expired" });
+    expect(s.sent).toHaveLength(1);
+  });
+
   it("waits on the real timer by default, and the abort ends it at once", async () => {
     const stop = new AbortController();
     const s = server([busy("1"), fromVector(ok)], { signal: stop.signal });

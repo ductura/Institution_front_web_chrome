@@ -13,8 +13,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { browserTransport, createApi, goToSignIn } from "../../../../../../../src/client/api";
 import { useOnline } from "../../../../../../../src/client/online-status";
 import { readSubmissionState, submitWork, type LocalCall, type SubmitInput, type SubmitOutcome } from "../../../../../../../src/client/submission";
-import { watchSessionEnd } from "../../../../../../../src/client/session-end";
-import { browserMarkStore, currentSession } from "../../../../../../../src/client/session-marks";
 import { readWork } from "../../../../../../../src/components/student/Submission";
 import { oneAtATime, whileShown, type WorkRead } from "../work-read";
 import { SERVER_PREFIX } from "../../../../../../../src/client/api";
@@ -26,6 +24,7 @@ import outcome from "./Outcome.module.css";
 import { clockOf, dayOf } from "../steps/time";
 import { atOf, fill, isErrorLine, nextOf, thousands, wordCount, type Answer, type Known, type Next, type SubmitStage } from "./model";
 import OutcomePanel, { OUTCOME_ID } from "./OutcomePanel";
+import { readPageMark, useRetryHalt, type PageMarkRead } from "./retry-halt";
 import { dialogLateLine, isLate, lateLine, timingOf, timingTag, type Timing } from "./timing";
 import { useRecheck } from "./use-recheck";
 import { RetryWaitText, useRetryWait } from "./retry-wait";
@@ -80,6 +79,8 @@ export type SubmitStepProps = {
   readonly declarationGate?: GateRead;
   /** F4-PRE-R02: the conversations that go with the declaration; the server's by default. */
   readonly attachedConversations?: AttachedCountRead;
+  /** WEB-429-PREDAJA: the session this page is read under (profile.me.get); the server's by default. */
+  readonly sessionMark?: PageMarkRead;
 };
 
 /** PD-3 (PR-7): the dialog's sentence from what is true of this submission: the declaration only when confirmed. */
@@ -92,7 +93,7 @@ export default function SubmitStep(props: SubmitStepProps) {
   return <Step key={props.assignmentId} {...props} />;
 }
 
-function Step({ assignmentId, title, stage, dueAt, timing: given, declarationGate = serverGate, attachedConversations = serverAttachedCount }: SubmitStepProps) {
+function Step({ assignmentId, title, stage, dueAt, timing: given, declarationGate = serverGate, attachedConversations = serverAttachedCount, sessionMark = readPageMark }: SubmitStepProps) {
   const router = useRouter();
   const { base } = useHost();
   const online = useOnline();
@@ -116,19 +117,14 @@ function Step({ assignmentId, title, stage, dueAt, timing: given, declarationGat
   const timing = given ?? timingOf(stage, dueAt, null, Date.now());
   const idPath = `/rad/${encodeURIComponent(assignmentId)}`;
   const here = `${idPath}/predaja/slanje`;
-  // WEB-429-PREDAJA: a 429 is sent again after its Retry-After; the wait ends when this step goes or the session ends here.
+  // WEB-429-PREDAJA: a 429 is sent again after its Retry-After; the wait ends when this step goes or the
+  // session this page is read under ends (review #1334: the server's mark, not only the browser's record).
   const retry = useRetryWait();
-  const halt = useRef<{ readonly signal: AbortSignal; readonly current: () => boolean } | null>(null);
-  useEffect(() => {
-    const stop = new AbortController();
-    const watch = watchSessionEnd(currentSession(browserMarkStore()), () => stop.abort());
-    halt.current = { signal: stop.signal, current: () => !watch.ended() };
-    return () => { stop.abort(); watch.close(); halt.current = null; };
-  }, []);
+  const halt = useRetryHalt(sessionMark);
   const onWait = useRef(retry.onWait);
   onWait.current = retry.onWait;
   const send = useRef(oneAtATime((input: SubmitInput) => submitWork(input, {
-    local, signal: halt.current?.signal, current: halt.current?.current, onWait: (wait) => onWait.current(wait),
+    local, signal: halt.current?.signal, current: halt.current?.current, sameSession: halt.current?.sameSession, onWait: (wait) => onWait.current(wait),
   }))).current;
   const ticket = useRef(0);
   const shown = useRef(false);

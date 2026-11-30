@@ -6,6 +6,7 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { endSessions, type SessionMark } from "../../../../../../../src/client/session-marks";
 import type { RetryWait, SubmitDeps, SubmitOutcome } from "../../../../../../../src/client/submission";
 import { ASSIGNMENT, CONFIRMED, gateServer } from "../summary/declaration-gate.fixture";
 import { submitText as t } from "./messages.hr";
@@ -38,9 +39,19 @@ HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const NOW = Date.parse("2026-11-30T12:00:00.000Z");
+const TAG = "izmisljena-oznaka-sesije-0001";
+/** The page's session as profile.me.get gives it; `tags` in turn, the last one after. */
+const marks = { tags: [TAG] as (string | null)[], reads: 0 };
+const sessionMark = async (): Promise<SessionMark | null> => {
+  const tag = marks.tags[Math.min(marks.reads, marks.tags.length - 1)] ?? null;
+  marks.reads += 1;
+  return tag === null ? null : { tag, at: NOW };
+};
 let root: Root | null = null;
 beforeEach(() => {
   push.mockReset(); submitWork.mockReset(); device.newer = false;
+  marks.tags = [TAG]; marks.reads = 0;
+  localStorage.clear();
   vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
   vi.setSystemTime(NOW);
 });
@@ -52,7 +63,7 @@ async function mount() {
   document.body.append(host);
   root = createRoot(host);
   await act(async () => {
-    root?.render(h(SubmitStep, { assignmentId: ASSIGNMENT, title: "Izmišljeni rad", stage: { kind: "open" }, dueAt: "2026-12-12T22:59:00.000Z", declarationGate: gateServer(() => CONFIRMED).read }));
+    root?.render(h(SubmitStep, { assignmentId: ASSIGNMENT, title: "Izmišljeni rad", stage: { kind: "open" }, dueAt: "2026-12-12T22:59:00.000Z", declarationGate: gateServer(() => CONFIRMED).read, sessionMark }));
   });
   await settle();
   return host;
@@ -130,6 +141,43 @@ describe("WEB-429-PREDAJA step 4 while the server asks to wait", () => {
     expect(deps.signal?.aborted).toBe(true);
     // The step is gone: a late wait report changes nothing and throws nothing.
     expect(() => deps.onWait?.({ retryAt: Date.now() + 1000, attempt: 3 })).not.toThrow();
+  });
+});
+
+describe("WEB-429-PREDAJA the wait is tied to the session the page is read under (review #1334)", () => {
+  it("ends the wait on a sign-out elsewhere though this browser had recorded no session", async () => {
+    expect(localStorage.length).toBe(0);
+    const host = await mount();
+    const sent = await sendIntoWait(host, 60);
+    const deps = sent.deps();
+    expect(deps.signal?.aborted).toBe(false);
+    expect(deps.current?.()).toBe(true);
+    // Another tab signs this session out: the record of the ended tag, then the storage event here.
+    endSessions(localStorage, [TAG]);
+    await act(async () => { globalThis.window.dispatchEvent(new StorageEvent("storage")); });
+    expect(deps.signal?.aborted).toBe(true);
+    expect(deps.current?.()).toBe(false);
+  });
+
+  it("asks the server again before the next request: another person's session is not the page's", async () => {
+    marks.tags = [TAG, "izmisljena-oznaka-sesije-0002"];
+    const host = await mount();
+    const deps = (await sendIntoWait(host, 5)).deps();
+    expect(await deps.sameSession?.()).toBe(false);
+  });
+
+  it("is still the page's session while the server gives the same tag", async () => {
+    const host = await mount();
+    const deps = (await sendIntoWait(host, 5)).deps();
+    expect(await deps.sameSession?.()).toBe(true);
+  });
+
+  it("offers no wait at all while the page's session is not known", async () => {
+    marks.tags = [null];
+    const host = await mount();
+    const deps = (await sendIntoWait(host, 5)).deps();
+    expect(deps.signal).toBeUndefined();
+    expect(deps.sameSession).toBeUndefined();
   });
 });
 

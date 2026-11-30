@@ -221,6 +221,12 @@ export type SubmitDeps = {
    * Waiting is opt-in: without a signal the caller cannot stop it, so a 429 stays `nepoznato` at once.
    */
   readonly signal?: AbortSignal;
+  /**
+   * Asked once each wait is over, right before the same request goes again: true only when the
+   * server still answers for the session the page was read under. Anything else ends as `nepoznato`,
+   * so a request never goes out under a cookie that replaced it (review #1334).
+   */
+  readonly sameSession?: () => Promise<boolean>;
   /** Told of each wait after a 429, and `null` when it is over. */
   readonly onWait?: (wait: RetryWait | null) => void;
   /** The clock and the timer, for tests. */
@@ -314,6 +320,9 @@ export async function submitWork(input: SubmitInput, deps: SubmitDeps = {}): Pro
     // A sign-out during the wait is the end of the session; a closed page sends nothing more.
     if (deps.current !== undefined && !deps.current()) return EXPIRED;
     if (!waited) return UNKNOWN;
+    const same = deps.sameSession === undefined ? true : await deps.sameSession().catch(() => false);
+    if (deps.current !== undefined && !deps.current()) return EXPIRED;
+    if (!same || deps.signal.aborted) return UNKNOWN;
   }
   if (outcome.kind !== "already_requested") return outcome;
   if (deps.local === undefined) return UNKNOWN;
