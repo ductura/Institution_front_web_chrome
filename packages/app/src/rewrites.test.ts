@@ -6,6 +6,8 @@ import {
   institutionRewrites,
   institutionServerUrl,
   legacyAuthRedirects,
+  SECURITY_TXT_PATH,
+  securityTxtRewrite,
   standaloneDeployment,
 } from "./rewrites";
 
@@ -41,7 +43,9 @@ describe("institutionRewrites", () => {
   });
 
   it("has no role switch route in a production build", () => {
-    const sources = institutionRewrites(SERVER, "production").map((rule) => rule.source);
+    const sources = institutionRewrites(SERVER, "production").map(
+      (rule) => rule.source,
+    );
     expect(sources).toEqual(["/api/v1/:path*"]);
   });
 });
@@ -49,7 +53,9 @@ describe("institutionRewrites", () => {
 describe("legacyAuthRedirects", () => {
   const [rule] = legacyAuthRedirects();
   const match = (path: string): string | null => {
-    const m = new RegExp(`^${rule!.source.replace(":path+", "(.+)")}$`).exec(path);
+    const m = new RegExp(`^${rule!.source.replace(":path+", "(.+)")}$`).exec(
+      path,
+    );
     return m === null ? null : rule!.destination.replace(":path+", m[1]!);
   };
 
@@ -60,35 +66,76 @@ describe("legacyAuthRedirects", () => {
   });
 
   it("leaves / and the rest of the origin alone", () => {
-    for (const path of ["/", "/aplikacija", "/api/auth", "/api/v1/auth/logout", "/api/authx/login", "/prijava"])
+    for (const path of [
+      "/",
+      "/aplikacija",
+      "/api/auth",
+      "/api/v1/auth/logout",
+      "/api/authx/login",
+      "/prijava",
+    ])
       expect(match(path)).toBeNull();
-    expect(institutionRewrites(SERVER, "development").some((r) => r.source === "/" || r.source === "/:path*")).toBe(false);
+    expect(
+      institutionRewrites(SERVER, "development").some(
+        (r) => r.source === "/" || r.source === "/:path*",
+      ),
+    ).toBe(false);
   });
 });
 
 describe("institutionRedirects (F4-STU-R01)", () => {
   it("sends the root /prijava of the server's failed sign-in to the app's own /prijava, not permanently", () => {
     expect(institutionRedirects()).toEqual([
-      { source: "/prijava", destination: "/aplikacija/prijava", basePath: false, permanent: false },
+      {
+        source: "/prijava",
+        destination: "/aplikacija/prijava",
+        basePath: false,
+        permanent: false,
+      },
     ]);
   });
 
   it("leaves the root to the preloader unless the app stands alone (WEB-KORIJEN-PREUSMJERI)", () => {
     expect(institutionRedirects().some((r) => r.source === "/")).toBe(false);
-    expect(institutionRedirects(false).some((r) => r.source === "/")).toBe(false);
+    expect(institutionRedirects(false).some((r) => r.source === "/")).toBe(
+      false,
+    );
   });
 
   it("on a standalone deployment sends only the exact root to the app, not permanently (WEB-KORIJEN-PREUSMJERI)", () => {
     const rules = institutionRedirects(true);
-    expect(rules).toContainEqual({ source: "/", destination: "/aplikacija", basePath: false, permanent: false });
+    expect(rules).toContainEqual({
+      source: "/",
+      destination: "/aplikacija",
+      basePath: false,
+      permanent: false,
+    });
     expect(rules.some((r) => /[:*(]/.test(r.source))).toBe(false);
-    expect(rules.every((r) => r.permanent === false && r.basePath === false)).toBe(true);
+    expect(
+      rules.every((r) => r.permanent === false && r.basePath === false),
+    ).toBe(true);
   });
 });
 
 describe("standaloneDeployment (WEB-KORIJEN-PREUSMJERI)", () => {
   it("is true only for Vercel's VERCEL=1", () => {
     expect(standaloneDeployment("1")).toBe(true);
-    for (const v of [undefined, "", "0", "true"]) expect(standaloneDeployment(v)).toBe(false);
+    for (const v of [undefined, "", "0", "true"])
+      expect(standaloneDeployment(v)).toBe(false);
+  });
+});
+
+describe("securityTxtRewrite (RFC 9116)", () => {
+  it("answers exactly /.well-known/security.txt at the root with the app's own public file", () => {
+    expect(SECURITY_TXT_PATH).toBe("/.well-known/security.txt");
+    expect(securityTxtRewrite()).toEqual({
+      source: "/.well-known/security.txt",
+      destination: "/aplikacija/.well-known/security.txt",
+      basePath: false,
+    });
+  });
+
+  it("takes no other path of /.well-known or the root", () => {
+    expect(securityTxtRewrite().source).not.toMatch(/[:*(]/);
   });
 });

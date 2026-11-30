@@ -1,6 +1,8 @@
 // What this host passes on to the institution server. Behind the edge neither path
 // reaches the app; on `next dev`, `next start` and Vercel the rules below apply.
 
+import { BASE_PATH } from "./bases.ts";
+
 export const DEFAULT_INSTITUTION_SERVER = "http://127.0.0.1:4000";
 
 export interface Rewrite {
@@ -12,7 +14,11 @@ export interface Rewrite {
 /** The server URL from INSTITUTION_SERVER_URL, without a trailing slash. */
 export function institutionServerUrl(value: string | undefined): string {
   const trimmed = value?.trim();
-  return (trimmed === undefined || trimmed === "" ? DEFAULT_INSTITUTION_SERVER : trimmed).replace(/\/+$/, "");
+  return (
+    trimmed === undefined || trimmed === ""
+      ? DEFAULT_INSTITUTION_SERVER
+      : trimmed
+  ).replace(/\/+$/, "");
 }
 
 /**
@@ -21,10 +27,23 @@ export function institutionServerUrl(value: string | undefined): string {
  * this rule a local sign-in through the front ends on a 404. A production build
  * has no such route.
  */
-export function institutionRewrites(server: string, nodeEnv: string | undefined): Rewrite[] {
-  const rules: Rewrite[] = [{ source: "/api/v1/:path*", destination: `${server}/api/v1/:path*`, basePath: false }];
+export function institutionRewrites(
+  server: string,
+  nodeEnv: string | undefined,
+): Rewrite[] {
+  const rules: Rewrite[] = [
+    {
+      source: "/api/v1/:path*",
+      destination: `${server}/api/v1/:path*`,
+      basePath: false,
+    },
+  ];
   if (nodeEnv !== "production")
-    rules.push({ source: "/__lazni/:path*", destination: `${server}/__lazni/:path*`, basePath: false });
+    rules.push({
+      source: "/__lazni/:path*",
+      destination: `${server}/__lazni/:path*`,
+      basePath: false,
+    });
   return rules;
 }
 
@@ -43,7 +62,14 @@ export interface Redirect {
  * the person back to "/" (the preloader; on a standalone Vercel deployment, the app).
  */
 export function legacyAuthRedirects(): Redirect[] {
-  return [{ source: "/api/auth/:path+", destination: "/api/v1/auth/:path+", basePath: false, permanent: false }];
+  return [
+    {
+      source: "/api/auth/:path+",
+      destination: "/api/v1/auth/:path+",
+      basePath: false,
+      permanent: false,
+    },
+  ];
 }
 
 /**
@@ -59,12 +85,42 @@ export function legacyAuthRedirects(): Redirect[] {
  * a later root page is not shadowed by a cached redirect.
  */
 export function institutionRedirects(standalone = false): Redirect[] {
-  const rules: Redirect[] = [{ source: "/prijava", destination: "/aplikacija/prijava", basePath: false, permanent: false }];
-  if (standalone) rules.push({ source: "/", destination: "/aplikacija", basePath: false, permanent: false });
+  const rules: Redirect[] = [
+    {
+      source: "/prijava",
+      destination: "/aplikacija/prijava",
+      basePath: false,
+      permanent: false,
+    },
+  ];
+  if (standalone)
+    rules.push({
+      source: "/",
+      destination: "/aplikacija",
+      basePath: false,
+      permanent: false,
+    });
   return rules;
 }
 
 /** Vercel sets VERCEL=1 in its builds; there the app stands alone, without the edge (WEB-KORIJEN-PREUSMJERI). */
 export function standaloneDeployment(vercel: string | undefined): boolean {
   return vercel === "1";
+}
+
+/** RFC 9116 §3: the security contact lives at this exact path of the origin, outside the app's basePath. */
+export const SECURITY_TXT_PATH = "/.well-known/security.txt";
+
+/**
+ * The file itself is public/.well-known/security.txt of this app, so Next serves it under the basePath.
+ * This rule answers the root path RFC 9116 asks for with that file. Only this one path: the rest of
+ * /.well-known and the root stay untouched. Behind the edge the root never reaches the app, so there the
+ * edge (or the preloader) has to route this path here.
+ */
+export function securityTxtRewrite(): Rewrite {
+  return {
+    source: SECURITY_TXT_PATH,
+    destination: `${BASE_PATH}${SECURITY_TXT_PATH}`,
+    basePath: false,
+  };
 }
