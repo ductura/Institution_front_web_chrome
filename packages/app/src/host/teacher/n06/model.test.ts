@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deadlinePassedFor, extensionPath, gapsBanner, heading, links, revisionDueText, sequence, showNotSubmittedBanner, stateLine, type Facts } from "./model";
+import { deadlinePassedFor, extensionPath, gapsBanner, heading, isLate, links, revisionDueText, sequence, showNotSubmittedBanner, stateLine, type Facts } from "./model";
 import { workFrameMessages as text } from "./messages.hr";
 
 const receipt = { submittedAt: "2026-11-02T08:50:00.000Z", dueAt: "2026-11-02T22:59:00.000Z", afterDeadline: false, version: 2, record: "continuous" as const };
@@ -54,5 +54,20 @@ describe("N-06 frame model", () => {
     expect(deadlinePassedFor("a1", courses, at("2026-11-02T00:00:00.000Z"))).toBe(false);
     expect(deadlinePassedFor("other", courses, 0)).toBeNull();
     expect(deadlinePassedFor("a1", [{ assignments: [{ id: "a1", dueAt: "bad" }] }], 0)).toBeNull();
+  });
+});
+
+describe("isLate (N-06 variant nakon-roka)", () => {
+  const base = { state: "predano" as const, receipt: null };
+  it("is late for the server state nakon_roka, also without a receipt", () => {
+    expect(isLate({ ...base, state: "nakon_roka" })).toBe(true);
+  });
+  it("is late when the signed receipt says after the deadline", () => {
+    const receipt = { submittedAt: "2026-11-02T10:00:00.000Z", dueAt: "2026-11-01T10:00:00.000Z", afterDeadline: true, version: 1, record: "continuous" as const };
+    expect(isLate({ state: "predano", receipt })).toBe(true);
+    expect(isLate({ state: "predano", receipt: { ...receipt, afterDeadline: false } })).toBe(false);
+  });
+  it("is never late for an unsubmitted work", () => {
+    expect(isLate({ state: "nije_predano", receipt: null })).toBe(false);
   });
 });

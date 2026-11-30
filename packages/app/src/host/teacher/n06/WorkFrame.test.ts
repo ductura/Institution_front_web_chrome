@@ -89,3 +89,12 @@ describe("WorkFrame after a revision change (F4-NAS-R16)", () => {
     expect(view.querySelector("ol")!.textContent).toContain("Zatražena dorada, rok 20. studenoga 2026. u 23:59");
   });
 });
+
+describe("WorkFrame late mark (N-06 variant nakon-roka)", () => {
+  it("shows the tag for a work submitted after the deadline", async () => {
+    expect((await show("2020-01-01T10:00:00.000Z", "nakon_roka")).textContent).toContain("Nakon roka");
+  });
+  it("shows no tag for a work submitted in time", async () => {
+    expect((await show("2999-01-01T10:00:00.000Z", "predano")).textContent).not.toContain("Nakon roka");
+  });
+});
