@@ -75,7 +75,7 @@ export default function EditorCommands({ children }: { children: ReactNode }) {
         if (event.key === "Escape" && !event.defaultPrevented) editor?.view.focus();
       }}>
         <div className={styles.tools}><OpenFindContext.Provider value={editor ? openFind : null}>{children}</OpenFindContext.Provider></div>
-        {editor ? <Button tone="quiet" data-command-trigger="" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K"
+        {editor ? <Button tone="quiet" data-command-trigger="" data-tool="commands" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K"
           title={`${t.palette} (Ctrl+K)`} onClick={() => setDialog("palette")}>
           {t.palette}
         </Button> : null}

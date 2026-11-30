@@ -76,7 +76,7 @@ export {
   type ProvenanceShareState, type ShareCategory, type ShareEntry, type ShareRecord,
 } from "./components/provenance-share";
 export { ProblemReportForm, type ProblemReportFormLabels, type ProblemReportFormProps, type ProblemReportFormView } from "./components/problem-report";
-export { EditorToolbar, type EditorToolbarAction, type EditorToolbarGroup, type EditorToolbarProps } from "./components/editor-toolbar";
+export { EditorToolbar, type EditorToolbarAction, type EditorToolbarChoice, type EditorToolbarGroup, type EditorToolbarProps } from "./components/editor-toolbar";
 export { EditorOutline, type EditorOutlineProps, type OutlineEntry } from "./components/editor-toolbar";
 export { EditorProgress, type EditorProgressProps } from "./components/editor-toolbar";
 export { bodyWordCount, editorToolbarHr, groupWords, progressOf, rangeText, type Progress, type ProgressBlock, type ProgressStatus, type WordRange } from "./components/editor-toolbar";

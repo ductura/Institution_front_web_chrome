@@ -77,13 +77,14 @@ export function ShellView({ children, teacherHref, mode = "write", editable = tr
           <SegmentedControl label={t.modeLabel} value={mode}
             options={[{ value: "write", label: t.write }, { value: "teacher", label: teacherLabel, ariaLabel: t.teacher, href: teacherHref }]} />
         )}
-        {/* PIL-D8-PRECACI (P-D8): the shortcut list, from its button or "?" outside a text field. */}
-        <EditorShortcutListHost editable={editable} />
+        {/* The prototype's header order (nf2.js `.nf2h`): Povijest, Prečaci, the sheet's colour, Predaja rada. */}
         {/* ED-16 (NF2-P14): "Povijest" opens the one history dialog the page's host mounts. */}
         <Button tone="quiet" aria-haspopup="dialog" title={workHistoryHr.title} onClick={() => requestWorkHistory()}>{workHistoryHr.open}</Button>
+        {/* PIL-D8-PRECACI (P-D8): the shortcut list, from its button or "?" outside a text field. */}
+        <EditorShortcutListHost editable={editable} />
       </div>
       {/* Read again on every opening: a dialog is offered only while its host can open it. */}
-      <details className={styles.view} onToggle={(event) => setMenuOpen(event.currentTarget.open)}>
+      <details className={styles.view} data-shell-layout="" onToggle={(event) => setMenuOpen(event.currentTarget.open)}>
         <summary>{t.viewMenu} ▾</summary>
         <div className={styles.menu}>
           <div className={styles.group}>

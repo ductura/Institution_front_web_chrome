@@ -84,16 +84,21 @@ export function RightPanel({ layout, sections = {}, settings, selection: asked, 
   const content = (group: PanelGroup) => sections[group] ?? <p className="rail-empty">{t.emptyGroup}</p>;
   const shown = selection ?? (drawer ? groups[0] : null);
   const label = (group: PanelGroup) => group === "work" ? t.workFull : t.groups[group];
-  const view = (group: PanelGroup) => <div className={styles.rightContent}><h2>{label(group)}</h2>{content(group)}</div>;
+  const view = (group: PanelGroup) => <div className={styles.rightContent} data-panel-content=""><h2 data-panel-title="">{label(group)}</h2>{content(group)}</div>;
   return <OpenCommentsReport.Provider value={setOpenComments}><div className={styles.rightLayout} data-layout={layout}>
+    <div className={styles.rightScroll} data-panel-scroll="">
     <div className={styles.rightSettings}>{settings}</div>
     {layout === "a" && <PanelTabs label={messagesHr.workspace.panelTabs} selected={selection ?? undefined} onChange={(id) => onSelect(id as PanelGroup)}
       tabs={groups.map((id) => ({ id, label: t.groups[id], content: content(id), count: count(id) }))} />}
     {layout === "b" && <>
-      <div className={`${styles.panelHeading} ${styles.contextHeading}`}>
-        {selection ? <Button tone="quiet" onClick={() => onSelect(null)}>{t.backToContext}</Button> : <span>{t.variants.right.b}</span>}
+      <div className={`${styles.panelHeading} ${styles.contextHeading}`} data-context-heading="">
+        {selection ? <>
+          <Button tone="quiet" onClick={() => onSelect(null)}>{t.backToContext}</Button>
+          {/* The prototype's `.rptt`; the view's own heading below stays for assistive technology. */}
+          <b aria-hidden="true">{label(selection)}</b>
+        </> : <span>{t.variants.right.b}</span>}
       </div>
-      {selection ? view(selection) : <div className={styles.rightContent}>
+      {selection ? view(selection) : <div className={styles.rightContent} data-panel-content="">
         <ChapterContext openGroup={onSelect} />
         <h2>{t.wholeWork}</h2>
         <div className={styles.workGroups}>
@@ -112,6 +117,7 @@ export function RightPanel({ layout, sections = {}, settings, selection: asked, 
       </div>
       {shown && view(shown)}
     </>}
+    </div>
     {layout !== "c" && sections.footer ? <div className={styles.rightFooter} data-panel-footer="">{sections.footer}</div> : null}
   </div></OpenCommentsReport.Provider>;
 }

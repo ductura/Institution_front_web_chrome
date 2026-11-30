@@ -50,7 +50,7 @@ describe("Prikaz: what the host cannot show yet", () => {
   it("lists the prototype's Prikaz group, disabled and marked, never hidden", () => {
     const items = pendingViewItems();
     expect(items.map((i) => i.id)).toEqual([...PENDING_VIEWS]);
-    expect(items.map((i) => i.label)).toEqual(["Promjene od predaje mentoru", "Povijest rada"]);
+    expect(items.map((i) => i.label)).toEqual(["Promjene od predaje mentoru"]);
     for (const item of items) expect(item).toMatchObject({ disabled: true, hint: "nedostupno" });
   });
 });
