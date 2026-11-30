@@ -1,4 +1,5 @@
-/* A native table: never display block, grid or flex on its parts, or it loses its header semantics. */
+/* A native table. Its parts carry explicit roles (index.tsx), so the narrow layout below may make them blocks
+   without losing the header semantics; nothing else should change their display. */
 .wrap { position: relative; min-inline-size: 0; }
 /* The prototype's .tbl (Ductura_nastavnik.html, VIZ-0): a --rule-2 frame with 6 px corners. */
 .scroll { overflow-x: auto; max-width: 100%; border: 1px solid var(--rule-2); border-radius: var(--radius); }
@@ -21,3 +22,29 @@
 .arrow { color: var(--ink-3); }
 .empty { color: var(--ink-2); }
 .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* VIZ-POLIR-2 (VIZ-PREGLED-MAIN, P1): up to 640 px a row is a glass card. The naming cell is its
+   title and every other value stands under its column name, so nothing is cut or one word a line.
+   The column names stay in the table for a screen reader; only the sort buttons stay visible. */
+@media (max-width: 640px) {
+  .scroll { overflow: visible; border: 0; border-radius: 0; }
+  .table, .table tbody, .table tbody tr, .table tbody th, .table tbody td { display: block; }
+  .caption { padding-inline: 0; }
+  .table thead tr { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+  .table thead th { padding: 0; background: none; border: 0; }
+  .table thead th:not([data-sortable]) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .table thead th[data-sortable] { padding-top: var(--space-2); }
+  .sort { margin: 0; min-height: var(--target, 44px); padding: 0 var(--space-3); border: 1px solid var(--rule-2); border-radius: 999px; }
+  .table tbody tr {
+    margin-top: var(--space-2); padding: var(--space-1) var(--space-3);
+    border: 1px solid var(--glass-rim, var(--rule-2)); border-radius: var(--radius-glass, var(--radius));
+    background: var(--glass-fill, none), var(--glass-card, var(--sheet)); box-shadow: var(--glass-sheen, none);
+  }
+  .table tbody th, .table tbody td { padding: var(--space-2) 0; text-align: start; overflow-wrap: anywhere; }
+  .table tbody tr:last-child > * { border-bottom: 1px solid var(--rule-2); }
+  .table tbody tr > :last-child { border-bottom: 0; }
+  .table tbody td[data-label]::before {
+    content: attr(data-label); display: block; margin-bottom: 2px;
+    font-size: var(--fs-sm); font-weight: 600; color: var(--ink-3);
+  }
+}
