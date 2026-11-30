@@ -100,7 +100,7 @@ export function InfoPage({ page }: { page: InfoPageContent }) {
       <nav className={styles.footer} aria-label={infoText.footer}>
         <ul>
           {FOOTER_LINKS.map((link) => (
-            <li key={link.href}><a href={link.href} aria-current={link.href === page.path ? "page" : undefined}>{link.label}</a></li>
+            <li key={link.href}><a href={link.href} aria-current={page.path === link.href ? "page" : undefined}>{link.label}</a></li>
           ))}
         </ul>
       </nav>
