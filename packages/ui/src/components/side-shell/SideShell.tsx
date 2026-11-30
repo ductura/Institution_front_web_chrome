@@ -419,7 +419,8 @@ export function SideShell({
     : undefined;
   const wideLabel = wide ? railText.collapse : railText.expand;
   const order = new Map(items.map((item, index) => [item.href, index]));
-  const showMore = !wide || groupOpen;
+  // Only the narrow desktop or tablet rail (icons, no group title) shows the places always; the phone's drawer keeps the fold.
+  const showMore = (rail && !wide) || groupOpen;
   const hasMenu = person !== null || links.length > 0 || help !== undefined || account !== undefined;
   const marks = [railText.markNarrow, railText.markWide, railText.markWidest];
 

@@ -674,6 +674,11 @@
   gap: var(--space-1);
   box-sizing: border-box;
   width: 248px;
+  /* A low window: the menu stays inside it and scrolls within itself, so "Odjava" at its end stays reachable. */
+  max-height: calc(100vh - var(--space-3h) - 8px);
+  max-height: calc(100dvh - var(--space-3h) - 8px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: var(--space-2);
   border: 1px solid var(--glass-rim);
   border-radius: 16px;

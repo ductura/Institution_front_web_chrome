@@ -307,6 +307,16 @@ describe("VIZ-TRAKA-VAL-A: header, group, badge, avatar menu, hint and marks", (
     expect(title().getAttribute("aria-expanded")).toBe("true");
   });
 
+  it("keeps the group folded in the phone's drawer (only the narrow rail shows its places always)", () => {
+    wide = false; // no min-width query matches: the phone
+    mount({ items: OSTALO });
+    expect(title().getAttribute("aria-expanded")).toBe("false");
+    const body = host.querySelector<HTMLElement>(`#${CSS.escape(title().getAttribute("aria-controls")!)}`)!;
+    expect(body.hasAttribute("inert")).toBe(true);
+    act(() => title().click());
+    expect(body.hasAttribute("inert")).toBe(false);
+  });
+
   it("shows no group title when no place is grouped", () => {
     mount();
     expect(host.querySelector("nav button")).toBeNull();
