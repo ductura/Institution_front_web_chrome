@@ -4,7 +4,7 @@
 // nastavnik" (the teacher's view is a real second user, not a switch of this
 // state: without its route the button says so), "Samo naslovi" with its banner,
 // and the width of the two panels. Nothing here writes to the server.
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Button, SegmentedControl } from "@ductura/ui";
 
 import { TopBarSlot } from "../../../../../../src/components/editor/WorkspaceTopBar.tsx";
@@ -16,11 +16,12 @@ import { marksHr } from "../marks/messages.hr";
 import { keepPageEstimate, readPageEstimate, watchPageEstimate } from "../marks/page-estimate";
 import { rulesHr } from "../rules/messages.hr";
 import { EditorShortcutListHost } from "../shortcuts/EditorShortcutListHost";
+import { outlineOnly, setOutlineOnly, watchOutlineOnly } from "./outline-only";
 import { shellHr as t } from "./messages.hr";
 import styles from "./ShellView.module.css";
 import "./prototype-look.css";
 import {
-  DEFAULT_VIEW, keepWidths, markEditorLook, readWidths, shellCss, watchWidths, WIDTH_KEYS, withOutline, withWidth, type ShellMode, type ShellView as View, type Side,
+  DEFAULT_VIEW, keepWidths, markEditorLook, readWidths, shellCss, watchWidths, WIDTH_KEYS, withWidth, type ShellMode, type ShellView as View, type Side,
 } from "./shell-model";
 
 /** Each dialog's entry says what its own button said before (ED-60). */
@@ -37,7 +38,12 @@ export type ShellViewProps = {
 };
 
 export function ShellView({ children, teacherHref, mode = "write", editable = true }: ShellViewProps) {
-  const [view, setView] = useState<View>(DEFAULT_VIEW);
+  const [state, setView] = useState<View>(DEFAULT_VIEW);
+  // ED-PROTO-JEDNAKO (L3): "Samo naslovi" is one switch, shared with the ≡ in the rail's head (outline-only.ts).
+  const outlineOn = useSyncExternalStore(watchOutlineOnly, outlineOnly, () => false);
+  const view: View = { ...state, outlineOnly: outlineOn };
+  // Like before, it lives for this page only: leaving the workspace shows the text again.
+  useEffect(() => () => setOutlineOnly(false), []);
   const [menuOpen, setMenuOpen] = useState(false);
   useEffect(() => setView((v) => ({ ...v, widths: readWidths() })), []);
   // ED-PROTOTIP-USKLADI: the prototype's measures (prototype-look.css) while this workspace is open.
@@ -88,7 +94,7 @@ export function ShellView({ children, teacherHref, mode = "write", editable = tr
         <div className={styles.menu}>
           <div className={styles.group}>
             <Button tone="quiet" size="small" aria-pressed={view.outlineOnly} title={t.outlineOnlyTitle}
-              onClick={() => setView(withOutline(view, !view.outlineOnly))}>{t.outlineOnly}</Button>
+              onClick={() => setOutlineOnly(!outlineOn)}>{t.outlineOnly}</Button>
             <Button tone="quiet" size="small" aria-haspopup="dialog" onClick={() => requestWorkHistory()}>{workHistoryHr.title}</Button>
             {/* ED-126: estimated page starts in the gutter, kept in this browser. */}
             <Button tone="quiet" size="small" aria-pressed={pagesOn} title={marksHr.pages.title}
@@ -113,7 +119,7 @@ export function ShellView({ children, teacherHref, mode = "write", editable = tr
       </details>
       {view.outlineOnly ? (
         <p role="status" className={styles.banner}>{t.outlineBanner}{" "}
-          <button type="button" onClick={() => setView(withOutline(view, false))}>{t.outlineResume}</button></p>
+          <button type="button" onClick={() => setOutlineOnly(false)}>{t.outlineResume}</button></p>
       ) : null}
     </>
   );
