@@ -62,6 +62,7 @@ export const facultySettingsMessages = {
     savedOn: "Promjena je spremljena na poslužitelju: suglasnost mentora sada je uvjet za predaju rada.",
     savedOff: "Promjena je spremljena na poslužitelju: suglasnost mentora više nije uvjet za predaju rada.",
     failed: "Promjena nije provedena, postavka je ostala kakva je bila. Pokušajte ponovno.",
+    unconfirmed: "Ishod nije moguće potvrditi: postavka je možda promijenjena. Osvježite stranicu i provjerite stanje.",
     invalid: "Poslužitelj nije prihvatio promjenu, postavka je ostala kakva je bila.",
   },
   assistant: {

@@ -71,8 +71,17 @@ function ThesisSettingsBody({ initial }: { initial: ThesisSettings }) {
       setDone(out.value.mentorConsentRequired ? t.thesisSettings.savedOn : t.thesisSettings.savedOff);
     } else if (out.kind === "signedOut") {
       goToSignIn(appHref(base, "/ustanova/postavke"));
+    } else if (out.kind === "unavailable") {
+      // The answer may have been lost after the server applied the change: read it back before saying anything.
+      const again = await readThesisSettingsPart();
+      if (again.kind !== "ready") setProblem(t.thesisSettings.unconfirmed);
+      else {
+        setCurrent(again.value);
+        if (again.value.mentorConsentRequired === target) { setAsking(false); setDone(target ? t.thesisSettings.savedOn : t.thesisSettings.savedOff); }
+        else setProblem(t.thesisSettings.failed);
+      }
     } else {
-      setProblem(out.kind === "denied" ? t.denied : out.kind === "invalid" ? t.thesisSettings.invalid : t.thesisSettings.failed);
+      setProblem(out.kind === "denied" ? t.denied : t.thesisSettings.invalid);
     }
   };
   return (

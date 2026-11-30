@@ -141,13 +141,13 @@ describe("Postavka završnih radova: spremanje (OA-2)", () => {
     "/institution/thesis-forms": () => Response.json({ forms: [] }),
   };
   /** Stub that also records the writes (method and body), to prove nothing is sent before the confirmation. */
-  function stubWrites(put: () => Response) {
+  function stubWrites(put: () => Response, reread: () => Response = () => Response.json(thesisSettings)) {
     const writes: { method: string; body: string }[] = [];
     vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
       const req = input instanceof Request ? input : new Request(String(input), init);
       const url = req.url;
       if (url.includes("/institution/thesis-settings") && req.method === "PUT") { writes.push({ method: req.method, body: await req.text() }); return put(); }
-      if (url.includes("/institution/thesis-settings")) return Response.json(thesisSettings);
+      if (url.includes("/institution/thesis-settings")) return reread();
       const key = Object.keys(base).find((k) => url.includes(k));
       return key === undefined ? new Response("{}", { status: 404 }) : base[key as keyof typeof base]();
     });
@@ -193,6 +193,24 @@ describe("Postavka završnih radova: spremanje (OA-2)", () => {
     await click(t.thesisSettings.confirmOff);
     expect(text()).toContain(t.denied);
     expect(text()).not.toContain(t.thesisSettings.savedOff);
+  });
+  it("izgubljen odgovor: stanje se ponovno čita; primijenjena promjena se kaže kao spremljena, a nepotvrdivo kao nepotvrđeno", async () => {
+    let reads = 0;
+    stubWrites(() => Response.json({}, { status: 503 }), () => (reads++ === 0 ? Response.json(thesisSettings) : Response.json({ mentorConsentRequired: false, changedAt: "2026-11-30T10:00:00.000Z" })));
+    await mount("/ustanova/postavke", "settings");
+    await click(t.thesisSettings.change);
+    await click(t.thesisSettings.confirmOff);
+    expect(text()).toContain(t.thesisSettings.savedOff);
+    expect(text()).toContain(t.thesisSettings.consentOff);
+    act(() => root?.unmount()); host?.remove(); root = null; host = null;
+    vi.unstubAllGlobals();
+    let n = 0;
+    stubWrites(() => Response.json({}, { status: 503 }), () => (n++ === 0 ? Response.json(thesisSettings) : Response.json({}, { status: 503 })));
+    await mount("/ustanova/postavke", "settings");
+    await click(t.thesisSettings.change);
+    await click(t.thesisSettings.confirmOff);
+    expect(text()).toContain(t.thesisSettings.unconfirmed);
+    expect(text()).not.toContain(t.thesisSettings.failed);
   });
   it("odgovor krivog oblika na spremanje nije „spremljeno”", async () => {
     stubWrites(() => Response.json({ mentorConsentRequired: "da" }));
