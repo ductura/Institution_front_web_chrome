@@ -1,18 +1,19 @@
 import type { NotificationBellLabels } from "@ductura/ui";
 
-import type { InboxKind } from "./inbox";
+import type { AnyInboxKind } from "./inbox";
 
 /**
  * Croatian text of the bell (WEB-1702, P-1/P-2 of NF-1, PD-9). Kept beside the
  * component: the catalogue sections are other lanes'. The contract's item has
  * no title of the assignment, so a line names only what happened.
  */
-export const notificationKindText: Record<InboxKind, string> = {
+export const notificationKindText: Record<AnyInboxKind, string> = {
   assignment_version: "Nova verzija zadatka",
   deadline_reminder: "Podsjetnik na rok zadatka",
   comment_posted: "Novi komentar uz rad",
   submission_recorded: "Predaja je zabilježena",
   course_handover: "Promjena na kolegiju",
+  questionnaire_opened: "Otvoren je novi upitnik",
 };
 
 export const bellLabels: NotificationBellLabels = {

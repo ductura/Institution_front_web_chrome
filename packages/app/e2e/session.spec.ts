@@ -34,6 +34,7 @@ async function fakeServer(page: Page, me: Me) {
     await route.fulfill({ status: me.status, contentType: "application/json", body: JSON.stringify(me.body ?? { code: "unauthenticated" }) });
   });
   // WEB-NUZ-NF1 (P-1): the shell's bell reads the inbox; it is empty here.
+  await page.route("**/api/v1/notifications/questionnaires", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
   await page.route("**/api/v1/notifications", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ notifications: [], nextBefore: null }) }));
   // WEB-1804: the host reads the saved interface language once signed in; none is saved here.

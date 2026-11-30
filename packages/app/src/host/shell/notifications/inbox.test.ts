@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import vectors from "../../../../../../src/client/migration-contract-vectors.generated.json" with { type: "json" };
 
-import { contractInbox, inboxItem, inboxRoute, INBOX_KINDS, markInboxRead, readInbox, type InboxAnswer, type InboxTransport } from "./inbox";
+import { contractInbox, inboxItem, inboxRoute, INBOX_KINDS, markInboxRead, readInbox, readQuestionnaireInbox, type InboxAnswer, type InboxTransport } from "./inbox";
 import { notificationKindText } from "./text";
 
 // Invented identifiers only.
@@ -43,7 +43,7 @@ describe("P-1 inbox over notifications.list.get", () => {
       expect(inboxItem(item({ kind }))?.kind).toBe(kind);
       expect(notificationKindText[kind]).toMatch(/\S/);
     }
-    expect(new Set(Object.values(notificationKindText)).size).toBe(INBOX_KINDS.length);
+    expect(new Set(Object.values(notificationKindText)).size).toBe(INBOX_KINDS.length + 1); // + questionnaire_opened
   });
   it("leads each kind to its page", () => {
     expect(inboxRoute({ kind: "assignment_version", targetId: TARGET })).toBe(`/zadatak/${TARGET}`);
@@ -51,6 +51,45 @@ describe("P-1 inbox over notifications.list.get", () => {
     expect(inboxRoute({ kind: "comment_posted", targetId: TARGET })).toBe(`/rad/${TARGET}`);
     expect(inboxRoute({ kind: "submission_recorded", targetId: TARGET })).toBe(`/rad/${TARGET}/predaja/potvrda`);
     expect(inboxRoute({ kind: "course_handover", targetId: TARGET })).toBe("/zadaci/kolegiji");
+    expect(inboxRoute({ kind: "questionnaire_opened", targetId: TARGET })).toBe("/zadaci/upitnici");
+  });
+});
+
+describe("VIZ-OBAVIJESTI questionnaire notifications over notifications.questionnaires.list.get", () => {
+  const COURSE = "c5000000-0000-4000-8000-000000000001";
+  const q = (over: Record<string, unknown> = {}) => ({ id: ID, kind: "questionnaire_opened", targetId: TARGET, courseId: COURSE, createdAt: "2026-11-21T08:00:00.000Z", readAt: null, ...over });
+  const withQuestionnaires = (answer: InboxAnswer): InboxTransport => ({ ...answering({ ok: true, body: { notifications: [], nextBefore: null } }), listQuestionnaires: async () => answer });
+
+  it("reads the questionnaire page and keeps only its own kind", async () => {
+    const read = await readQuestionnaireInbox(withQuestionnaires({ ok: true, body: { notifications: [q(), q({ id: ID2, kind: "assignment_version" })], nextBefore: null } }));
+    expect(read.kind === "available" && read.items.map((i) => i.id)).toEqual([ID]);
+  });
+  it("the main page leaves the questionnaire kind out", async () => {
+    const read = await readInbox(answering({ ok: true, body: { notifications: [q()], nextBefore: null } }));
+    expect(read.kind === "available" && read.items).toEqual([]);
+  });
+  it("a transport without the route reads as an empty page; a failing one as unavailable or signed out", async () => {
+    expect(await readQuestionnaireInbox(answering({ ok: true, body: undefined }))).toEqual({ kind: "available", items: [], nextBefore: null });
+    expect(await readQuestionnaireInbox(withQuestionnaires({ ok: false, status: 503 }))).toEqual({ kind: "unavailable" });
+    expect(await readQuestionnaireInbox(withQuestionnaires({ ok: false, status: 401 }))).toEqual({ kind: "signedOut" });
+  });
+  it("is the one route the contract extract has for it, with the contract's own vector", async () => {
+    const vector = (vectors as Array<{ route: string; name: string; response: { body: { notifications: unknown[] } } }>)
+      .find((v) => v.route === "notifications.questionnaires.list.get" && v.name === "inbox");
+    const read = await readQuestionnaireInbox(withQuestionnaires({ ok: true, body: vector?.response.body }));
+    expect(read.kind === "available" && read.items.map((i) => i.kind)).toEqual(["questionnaire_opened"]);
+  });
+  it("asks the contract client for the route and marks through notifications.read.post", async () => {
+    const seen: string[] = [];
+    const inbox = contractInbox(async (input, init) => {
+      seen.push(`${init?.method ?? "GET"} ${new URL(String(input), "http://x").pathname}`);
+      return String(input).endsWith("/read") ? new Response(null, { status: 204 }) : new Response(JSON.stringify({ notifications: [q()], nextBefore: null }), { status: 200, headers: { "content-type": "application/json" } });
+    });
+    globalThis.location ??= { origin: "http://127.0.0.1" } as Location;
+    const read = await readQuestionnaireInbox(inbox);
+    expect(read.kind === "available" && read.items.map((i) => i.targetId)).toEqual([TARGET]);
+    await markInboxRead(inbox, ID);
+    expect(seen).toEqual(["GET /api/v1/notifications/questionnaires", `POST /api/v1/notifications/${ID}/read`]);
   });
 });
 
