@@ -129,3 +129,17 @@
 :root[data-editor-look] [data-next-step] ul button:hover { color: var(--ink); }
 :root[data-editor-look] [data-next-step] button:focus-visible { outline: var(--focus-width, 2px) solid var(--accent); outline-offset: var(--focus-offset, 1px); }
 @media (max-width: 640px) { :root[data-editor-look] [data-next-step] ul button { padding-block: 10px; } }
+
+/* ED-PROTOTIP-USKLADI (gornja traka): the prototype's header (index.html `.top`, nf2.js `.nf2h`) is the
+   mark, the title, "Pisanje / Kako vidi nastavnik", "Povijest", "Prečaci", the sheet's colour, "Predaja
+   rada" and the panel's button; the order is set in ShellView. "Raspored" has no place in it; its entries
+   (widths, "Samo naslovi", the dialogs) stay, as the quiet icon the prototype uses for its panel button
+   (`.ib`). The word stays in the summary for assistive technology and for tests. */
+:root[data-editor-look] [data-editor-chrome] [data-shell-layout] > summary {
+  font-size: 0; gap: 2px; justify-content: center; min-inline-size: 36px; padding-inline: 7px; color: var(--ink-2);
+}
+:root[data-editor-look] [data-editor-chrome] [data-shell-layout] > summary::before {
+  content: ""; flex: none; inline-size: 18px; block-size: 18px; background: currentColor;
+  -webkit-mask: url("./tool-icons/layout.svg") center / 18px 18px no-repeat; mask: url("./tool-icons/layout.svg") center / 18px 18px no-repeat;
+}
+:root[data-editor-look] [data-editor-chrome] [data-shell-layout] > summary::after { content: "▾"; font-size: 9px; opacity: 0.7; }

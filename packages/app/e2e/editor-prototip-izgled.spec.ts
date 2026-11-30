@@ -123,6 +123,32 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await more.click();
     await expect(rail.getByRole("group", { name: "Više radnji nad poglavljem" })).toBeVisible();
   });
+  test("1440: the top bar is the prototype's, in its order; Raspored is a quiet icon and Povijest rada is in Prikaz", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await open(page);
+    // docs/prototip/editor: mark, title, Pisanje / Kako vidi nastavnik, Povijest, Prečaci, the sheet's colour, Predaja rada.
+    const header = page.locator("[data-editor-chrome] header");
+    const names = await header.locator("a, button, summary").evaluateAll((all) => all
+      .filter((e) => e.getClientRects().length > 0)
+      .map((e) => (e.textContent ?? "").replace(/\s+/g, " ").trim()));
+    const order = [/^Ductura/, /^Pisanje/, /^Kako vidi nastavnik/, /^Povijest$/, /^Prečaci/, /^Raspored/, /^(Tamni|Bijeli) list/, /^Predaja rada/];
+    expect(names).toHaveLength(order.length);
+    order.forEach((pattern, i) => expect(names[i]).toMatch(pattern));
+
+    // "Raspored" has no word on the bar: the prototype's quiet icon, still named and still opening its menu.
+    const layout = header.locator("summary", { hasText: "Raspored" });
+    expect(await layout.evaluate((s) => ({ text: getComputedStyle(s).fontSize, icon: getComputedStyle(s, "::before").maskImage.startsWith("url(") }))).toEqual({ text: "0px", icon: true });
+    expect((await layout.boundingBox())!.height).toBeLessThanOrEqual(36);
+    await layout.click();
+    await expect(page.getByRole("button", { name: "Povijest i usporedba" })).toBeVisible();
+    await layout.click();
+
+    // The prototype's Prikaz menu has "Povijest rada": it opens the same dialog as the bar's "Povijest".
+    await page.locator('[data-editor-chrome] button[data-tool="view"]').click();
+    await page.getByRole("menuitem", { name: "Povijest rada" }).click();
+    await expect(page.getByRole("dialog").getByRole("heading", { name: "Povijest i usporedba" })).toBeVisible();
+  });
+
   test("390: the targets stay 44 px", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 900 });
     await open(page);
