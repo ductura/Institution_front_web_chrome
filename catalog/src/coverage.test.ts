@@ -93,6 +93,7 @@ const PENDING_SCREEN_ENTRIES = new Set([
   "status/StatusBoard.tsx",
   "student/AccessLogView.tsx",
   "student/AssignmentNotice.tsx",
+  "student/AssignmentsDesk.tsx", // VIZ-MOJI-ZADACI: the glass list of /zadaci; catalogue entry follows with its visual review.
   "student/EnrollForm.tsx",
   "student/NoticeCourse.tsx",
   "student/StudentWorkspace.tsx",
