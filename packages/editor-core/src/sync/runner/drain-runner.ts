@@ -37,7 +37,7 @@ import {
   type SignedCommitReceiptVerifier,
 } from "../drain";
 import type { DocumentTransaction } from "../../document/document";
-import type { JournalContents, QueuedTransaction, ServerWait } from "../journal-types";
+import type { JournalContents, QueuedTransaction } from "../journal-types";
 import { nextServerWait, rateLimitExhausted, waitInForce } from "../retry-after";
 import { syncReducer, type SyncEvent, type SyncState } from "../states";
 import {
@@ -58,7 +58,6 @@ export type DrainJournal = Pick<AtomicDexieJournal, "beginSend"> & {
   read(documentId: string): Promise<JournalContents<QueuedTransaction>>;
   recordAnswer(
     documentId: string, sent: QueuedRow, outcome: DrainOutcome, state: SyncState | null,
-    serverWait?: ServerWait | null,
   ): Promise<AnswerResult<QueuedTransaction>>;
 };
 
@@ -149,18 +148,20 @@ export function createDrainRunner<T extends QueuedTransaction = DocumentTransact
     const owed = after.pending.some((queued) =>
       queued.localSeq === row.localSeq && queued.tx.clientTransactionId === row.tx.clientTransactionId);
     if (exhausted && owed) events = RATE_LIMIT_EXHAUSTED;
+    // On the same object: identity-keyed bookkeeping (#181) still sees this answer.
+    if (outcome?.status === "rate_limited" && serverWait) outcome.wait = serverWait;
 
     const current = after.meta?.state ?? "SYNCING";
     const reduced = events.reduce(syncReducer, syncReducer(current, { type: "SYNC_STARTED" }));
     const state = EDITOR_STATES.has(reduced) ? null : reduced;
     let result;
     try {
-      result = await deps.journal.recordAnswer(documentId, row, outcome, state, serverWait);
+      result = await deps.journal.recordAnswer(documentId, row, outcome, state);
     } catch (error) {
       // A local save landed between the read and the write: the verified
       // prefix still goes, but SYNCED would describe older text.
       if (!(error instanceof JournalError && error.code === "unconfirmed_sync")) throw error;
-      result = await deps.journal.recordAnswer(documentId, row, outcome, null, serverWait);
+      result = await deps.journal.recordAnswer(documentId, row, outcome, null);
     }
 
     schedules = scheduleAfterOutcome(schedules, documentId, result.meta.awaitingReceipt ?? null, now(), jitter);

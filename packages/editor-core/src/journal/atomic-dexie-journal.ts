@@ -170,6 +170,14 @@ function sameRow(a: QueuedRow | AwaitingReceipt, sent: QueuedRow): boolean {
     txid === sent.tx.clientTransactionId;
 }
 
+/** WEB-429-SYNC: the drain runner's wait as a plain record, or null for anything else. */
+function storedWait(wait: ServerWait | undefined): ServerWait | null {
+  return wait !== undefined && Number.isFinite(wait.notBefore) &&
+    Number.isSafeInteger(wait.attempts) && wait.attempts >= 1
+    ? { notBefore: wait.notBefore, attempts: wait.attempts }
+    : null;
+}
+
 function sticky(state: SyncState | undefined): boolean {
   return state === "CONFLICT" || state === "RECOVERY_REQUIRED";
 }
@@ -960,7 +968,6 @@ export class AtomicDexieJournal {
    */
   async recordAnswer<T extends QueuedTransaction = DocumentTransaction>(
     documentId: string, sent: PendingTransaction<T>, outcome: DrainOutcome, state: SyncState | null,
-    serverWait: ServerWait | null = null,
   ): Promise<AnswerResult<T>> {
     if (!validDocumentId(documentId) || !validSent(documentId, sent) ||
         (state !== null && !ANSWER_STATES.has(state))) {
@@ -993,7 +1000,8 @@ export class AtomicDexieJournal {
         if (after) meta.awaitingReceipt = after;
         else delete meta.awaitingReceipt;
         // WEB-429-SYNC: the server's wait goes with this answer; any other answer ends it.
-        if (serverWait) meta.serverWait = { notBefore: serverWait.notBefore, attempts: serverWait.attempts };
+        const wait = outcome?.status === "rate_limited" ? storedWait(outcome.wait) : null;
+        if (wait) meta.serverWait = wait;
         else delete meta.serverWait;
         if (prior.evidenceHead !== undefined && meta.state === "CONFLICT" && outcome?.status === "stale_base") {
           meta.conflictRevision = Math.max(prior.conflictRevision ?? 0, outcome.currentRevision);

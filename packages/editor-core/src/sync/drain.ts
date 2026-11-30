@@ -39,7 +39,7 @@ import type {
   ServerSyncErrorCode,
 } from "../serverSync/contract";
 import type {
-  EvidenceResolution, EvidenceSegmentTransaction, PendingTransaction, QueuedTransaction, SyncMeta,
+  EvidenceResolution, EvidenceSegmentTransaction, PendingTransaction, QueuedTransaction, ServerWait, SyncMeta,
 } from "./journal-types";
 import type { SyncEvent } from "./states";
 
@@ -58,8 +58,11 @@ export type TransportError = { status: "transport_error" };
  * nothing was stored. `retryAfter` is the raw Retry-After header, or null;
  * `retry-after.ts` reads it against the runner's clock. The same row is sent
  * again after the wait, at most `MAX_RATE_LIMITED_ATTEMPTS` answers in a row.
+ * `wait` is set by the drain runner on this same object before the answer is
+ * recorded, so it reaches the journal through any adapter that forwards the
+ * outcome; the journal stores exactly it (`SyncMeta.serverWait`).
  */
-export type RateLimited = { status: "rate_limited"; retryAfter: string | null };
+export type RateLimited = { status: "rate_limited"; retryAfter: string | null; wait?: ServerWait };
 
 /** Server-side state of the receipt for a committed revision. */
 export type CommitReceiptState =

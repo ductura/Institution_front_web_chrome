@@ -5,7 +5,7 @@ import type { AtomicDexieJournal } from "../../journal/atomic-dexie-journal";
 import type { QueuedTransaction } from "../journal-types";
 import { MAX_RATE_LIMITED_ATTEMPTS } from "../retry-after";
 
-import { createDrainRunner } from "./drain-runner";
+import { createDrainRunner, type DrainJournal } from "./drain-runner";
 import { createEvidenceTransport, evidenceVerifierFor } from "./evidence-transport";
 import { capture, DOC, DOMAIN, journalKit, R0, save, server, trusted, UTC, type Answer, type Chain } from "./evidence-test-kit";
 
@@ -37,11 +37,21 @@ const tooMany = (retryAfter: string | null, body: "json" | "none" = "json"): Ans
     : new Response(null, { status: 429, headers });
 };
 
-/** One tab: its own journal connection on `scope` and its own runner, on the shared clock. */
+/**
+ * One tab: its own journal connection on `scope` and its own runner, on the
+ * shared clock. The journal goes in through an adapter as the browser's
+ * (evidence-session-deps.ts, SheetPage.tsx, use-slides-session.ts): four
+ * arguments forwarded, nothing else.
+ */
 function tab(scope: string, net: ReturnType<typeof server>, clock: Clock, jitter = 0) {
   const journal = open(scope);
+  const adapter: DrainJournal = {
+    read: (documentId) => journal.read(documentId),
+    beginSend: (documentId, sent) => journal.beginSend(documentId, sent),
+    recordAnswer: (documentId, sent, outcome, state) => journal.recordAnswer(documentId, sent, outcome, state),
+  };
   const runner = createDrainRunner<QueuedTransaction>({
-    journal,
+    journal: adapter,
     transport: createEvidenceTransport(net.fetchImpl),
     verifyFor: evidenceVerifierFor({ evidenceDomainId: DOMAIN, receiptKeys: [trusted.key] }),
     now: () => clock.t,
