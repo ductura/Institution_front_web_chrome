@@ -70,6 +70,11 @@
   /* Sizes. */
   --target: 44px;
   --target-dense: 32px;
+  /* Density by role (decision 3C): airy for students. --dens-row is the min-height of a
+     non-interactive list row only; interactive targets stay at --target (44 px). */
+  --dens-gap: var(--space-6);
+  --dens-text: 16px;
+  --dens-row: var(--space-9);
   --side-w: 64px;
   --radius-card: 10px;
   --radius-pill: 999px;
@@ -1028,3 +1033,16 @@ body:not(:has(#prijava-kartica, #pocetna-naslov)) {
 .sec-panel > * { min-width: 0; }
 .sec-panel > :is(h2, h3, p, ul, ol) { margin: 0; }
 .sec-panel + .sec-panel { margin-top: var(--space-6); }
+
+/* Density by role (decision 3C): compact for teacher and the other staff roles. Students and pages without data-role stay airy. */
+.page[data-role="teacher"],
+.page[data-role="admin"],
+.page[data-role="mentor"],
+.page[data-role="chair"],
+.page[data-role="holder"],
+.page[data-role="collaborator"],
+.page[data-role="operator"] {
+  --dens-gap: var(--space-3);
+  --dens-text: 14px;
+  --dens-row: 40px;
+}
