@@ -1,8 +1,13 @@
 "use client";
 
 import { Button, FormSection as Section, TextArea, TextField } from "@ductura/ui";
+import { useRef } from "react";
+
+import { createApi } from "@/client/api";
 
 import { rubricFormHr as t } from "./messages.hr";
+import type { Call } from "./port";
+import { RubricTake } from "./RubricTake";
 import {
   addCriterion, LEVEL_COUNT, MAX_CRITERIA, MAX_DESCRIPTOR, MAX_LABEL, MAX_TITLE, removeCriterion, setLevel, setTitle,
   type Rubric, type RubricErrors,
@@ -12,11 +17,19 @@ const message = (kind: "required" | "too-long" | undefined, max: number) =>
   kind === undefined ? {} : { error: kind === "required" ? t.required : t.tooLong(max) };
 
 /** The assignment form's rubric section: controlled, it only reports the edited list; saving is the form's step after publishing. */
-export function RubricField({ value, onChange, errors }: { value: Rubric; onChange: (next: Rubric) => void; errors?: RubricErrors }) {
+export function RubricField({ value, onChange, errors, exceptAssignmentId, client }: {
+  value: Rubric; onChange: (next: Rubric) => void; errors?: RubricErrors;
+  /** The assignment being edited, left out of the "take over" list. */
+  exceptAssignmentId?: string; client?: Call;
+}) {
   const fields = errors?.fields ?? {};
+  // One client per mount, made only when the teacher asks for the source list (it needs the browser).
+  const made = useRef<Call | null>(null);
+  const call = (): Call => client ?? (made.current ??= createApi());
   return (
     <Section id="zs-rubric" title={t.heading}>
       <p className="note">{t.note}</p>
+      <RubricTake call={call} exceptAssignmentId={exceptAssignmentId} onTake={onChange} />
       {value.length === 0 && <p className="meta">{t.empty}</p>}
       {value.map((criterion, i) => (
         <fieldset key={criterion.id} className="card">
