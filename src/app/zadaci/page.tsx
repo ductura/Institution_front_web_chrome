@@ -2,6 +2,7 @@ import { headers } from "next/headers";
 
 import { serverApi } from "../../client/server";
 import RoleShell, { signInPage } from "../../components/shell/RoleShell";
+import AssignmentsDesk from "../../components/student/AssignmentsDesk";
 import { withMentoredCall } from "../../components/student/mentored-assignments";
 import { readMyAssignments } from "../../components/student/my-assignments-read";
 import StudentHome from "../../components/student/StudentHome";
@@ -31,6 +32,14 @@ async function Assignments() {
       <a className="btn" href="/upis">{t.student.home.enrollLink}</a>
     </p>
   );
+  // VIZ-MOJI-ZADACI: the glass list when there is something to list; every other state stays StudentHome's.
+  if (read.kind === "ready" && read.courses.length > 0) {
+    return (
+      <div className="page">
+        <AssignmentsDesk courses={read.courses} nowIso={new Date().toISOString()} hrefBase="/rad" />
+      </div>
+    );
+  }
   return (
     <div className="page">
       <StudentHome read={read} enroll={enroll} signIn={signInPage} assignmentHref={workHref} />
