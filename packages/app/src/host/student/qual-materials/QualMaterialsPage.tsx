@@ -155,7 +155,7 @@ export default function QualMaterialsPage({ call = defaultCall }: { call?: () =>
         actions={asking === null ? null : (
           <>
             <Button tone="quiet" disabled={busy} onClick={() => setAsking(null)}>{t.confirmNo}</Button>
-            <Button busy={busy} onClick={() => void confirmRemove(asking)}>{busy ? t.removing : t.confirmYes}</Button>
+            <Button tone="danger" busy={busy} onClick={() => void confirmRemove(asking)}>{busy ? t.removing : t.confirmYes}</Button>
           </>
         )}
       >

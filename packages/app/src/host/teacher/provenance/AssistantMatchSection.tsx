@@ -23,9 +23,11 @@ const COLUMNS: readonly DataTableColumn<MatchRow>[] = [
 /**
  * `level` is the heading level the parent gives: 3 inside the map panel (default), 2 directly under a page title.
  * `shareListed`: the parent already lists the share of this kind (the student's composition), so it is not repeated.
+ * `panel`: the section is its own glass panel (`sec-panel`) and only when it draws something, so an empty answer
+ * leaves no empty panel behind.
  */
-export default function AssistantMatchSection({ documentId, call = readAssistantMatch, level = 3, shareListed = false }: {
-  documentId: string; call?: MatchCall; level?: 2 | 3; shareListed?: boolean;
+export default function AssistantMatchSection({ documentId, call = readAssistantMatch, level = 3, shareListed = false, panel = false }: {
+  documentId: string; call?: MatchCall; level?: 2 | 3; shareListed?: boolean; panel?: boolean;
 }) {
   const [read, setRead] = useState<MatchRead | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -35,25 +37,26 @@ export default function AssistantMatchSection({ documentId, call = readAssistant
     void call(documentId).then((answer) => { if (active) setRead(answer); });
     return () => { active = false; };
   }, [call, documentId, attempt]);
-  return <AssistantMatchView read={read} level={level} shareListed={shareListed} onRetry={() => setAttempt((n) => n + 1)} />;
+  return <AssistantMatchView read={read} level={level} shareListed={shareListed} panel={panel} onRetry={() => setAttempt((n) => n + 1)} />;
 }
 
 /** Loading, none, not found and signed out draw nothing: the surrounding screen already says those. */
-export function AssistantMatchView({ read, onRetry, level = 3, shareListed = false }: {
-  read: MatchRead | null; onRetry: () => void; level?: 2 | 3; shareListed?: boolean;
+export function AssistantMatchView({ read, onRetry, level = 3, shareListed = false, panel = false }: {
+  read: MatchRead | null; onRetry: () => void; level?: 2 | 3; shareListed?: boolean; panel?: boolean;
 }) {
+  const panelClass = panel ? "sec-panel" : undefined;
   const Heading = level === 2 ? "h2" : "h3";
   if (read === null || read.kind === "none" || read.kind === "notFound" || read.kind === "signedOut") return null;
   if (read.kind === "unavailable") {
     return (
-      <div data-assistant-match="unavailable">
+      <div data-assistant-match="unavailable" className={panelClass}>
         <p className="note" role="alert">{t.unavailable}</p>
         <Button tone="secondary" onClick={onRetry}>{t.retry}</Button>
       </div>
     );
   }
   return (
-    <section aria-labelledby="assistant-match-h" data-assistant-match="ready">
+    <section aria-labelledby="assistant-match-h" data-assistant-match="ready" className={panelClass}>
       <Heading id="assistant-match-h">{t.heading}</Heading>
       {!(shareListed && read.percent > 0) && <p data-assistant-match-share><b>{shareLabel(read.percent)}</b></p>}
       <p className="note">{t.intro}</p>

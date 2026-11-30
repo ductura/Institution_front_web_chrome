@@ -4,6 +4,7 @@
 import { axe, hiddenFocus, setTheme } from "./a11y/check";
 
 import { expect, test, type Page } from "./fixtures/test";
+import { skipGuide } from "./fixtures/guide";
 
 const ID = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c50";
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d40";
@@ -38,12 +39,21 @@ async function openStopped(page: Page, reports: unknown[], status = 201) {
   await page.goto(PATH);
   const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
   await expect(editor).toBeVisible({ timeout: 20_000 });
+  await skipGuide(page);
   await editor.focus();
   await page.keyboard.press("Control+End");
   await page.keyboard.type(` ${SENTENCE}`);
   await expect.poll(() => page.evaluate(stopJournal), { timeout: 15_000 }).toBeGreaterThan(0);
   await page.reload();
   await expect(page.getByText("Slanje na poslužitelj je zaustavljeno.", { exact: false })).toBeVisible({ timeout: 20_000 });
+  // After the reload nothing has the focus, so the "Prvi koraci" guide opens by itself on a timer and lies over the
+  // bar; close it so it cannot take the click meant for "Javi problem" (the guide has its own spec, first-steps).
+  const guide = page.getByRole("region", { name: "Prvi koraci" });
+  await guide.waitFor({ state: "visible", timeout: 5_000 }).catch(() => undefined);
+  if (await guide.isVisible()) {
+    await guide.getByRole("heading", { name: "Prvi koraci" }).press("Escape");
+    await expect(guide).toBeHidden();
+  }
 }
 
 /** In the page: sets evidenceStopped on every work row of every journal; how many rows it set. */

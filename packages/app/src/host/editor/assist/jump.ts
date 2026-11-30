@@ -7,8 +7,11 @@ export type JumpKind = "hole" | "comment" | "plain" | "figure" | "obs";
 export type JumpPlace = { readonly chapterId: string };
 export type JumpChip = { readonly kind: JumpKind; readonly label: string; readonly places: readonly JumpPlace[] };
 
+/** What the search needs of a heading: the left panel's rows have it as well as the help's chapters. */
+export type HeadingLike = Pick<AssistChapter, "id" | "title" | "parentId">;
+
 /** Headings that match the query; every heading when the query is empty. */
-export function filterHeadings(chapters: readonly AssistChapter[], query: string): AssistChapter[] {
+export function filterHeadings<C extends HeadingLike>(chapters: readonly C[], query: string): C[] {
   const q = norm(query).trim();
   if (q === "") return [...chapters];
   const hits = new Set(chapters.filter((c) => norm(c.title).includes(q)).map((c) => c.id));

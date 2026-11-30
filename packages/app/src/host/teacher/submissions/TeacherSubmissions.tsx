@@ -88,7 +88,7 @@ export default function TeacherSubmissions(
   }
 
   return (
-    <section aria-labelledby="submissions-h">
+    <section aria-labelledby="submissions-h" className="sec-panel">
       <h2 id="submissions-h">{text.title}</h2>
       {history !== undefined && <WithdrawalSwitch call={history} assignmentId={assignmentId} onSignedOut={onSignedOut} />}
       <DataTable caption={text.caption} columns={columns} rows={read?.rows ?? []} rowKey={(row) => `${row.studentId}:${row.revision}`}

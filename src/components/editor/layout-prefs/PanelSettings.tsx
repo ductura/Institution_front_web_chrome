@@ -7,7 +7,7 @@ import { editorPanelLayoutsHr as t } from "@/lib/i18n/messages.hr";
 
 import { DEFAULT_SETTINGS, type PanelSize } from "../layout/layout-settings";
 import {
-  DEFAULT_PREFERENCES, groupOrder, LAYOUTS, LIST_SCOPES, partOrder, ROW_PARTS, rowShows, SUB_MODES, visibleGroups, withGroupMoved,
+  ALWAYS_SHOWN_GROUP, DEFAULT_PREFERENCES, groupOrder, LAYOUTS, LIST_SCOPES, partOrder, ROW_PARTS, rowShows, SUB_MODES, visibleGroups, withGroupMoved,
   withGroupShown, withPartMoved, withPartShown, withRowPart, withScope, withSubs,
   type LayoutPreferences, type Side,
 } from "./preferences";
@@ -69,10 +69,12 @@ export function PanelSettings({ side, value, onChange, width, onWidth }: {
         {side === "right" && <fieldset className={styles.mobileChoices}>
           <legend>{t.groupParts}</legend>
           {groupOrder(value).map((group, index, order) => {
-            const shown = !(value.hideGroups?.includes(group) ?? false);
+            const locked = group === ALWAYS_SHOWN_GROUP;
+            const shown = locked || !(value.hideGroups?.includes(group) ?? false);
             const label = t.groups[group];
             return <div key={group} className={styles.partRow}>
-              <Checkbox label={label} checked={shown} disabled={shown && visibleGroups(value).length === 1}
+              <Checkbox label={label} checked={shown} disabled={locked || (shown && visibleGroups(value).length === 1)}
+                hint={locked ? t.groupAlwaysShown : undefined}
                 onChange={(event) => onChange(withGroupShown(value, group, event.currentTarget.checked))} />
               <Button tone="quiet" aria-label={t.moveUp(label)} disabled={index === 0}
                 onClick={() => onChange(withGroupMoved(value, group, -1))}><span aria-hidden="true">↑</span></Button>

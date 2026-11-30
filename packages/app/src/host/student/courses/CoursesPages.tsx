@@ -19,6 +19,7 @@ import { LoadAlert } from "../../states/States";
 import { StudentDenied } from "../read/denied";
 import { useHost } from "../../context";
 import { protoDateTime } from "../home/format";
+import { AddCourseSlot, MoreMenu, SyncLine, UnrecognisedNotice } from "./EnrolFallback";
 import { coursesText as t } from "./messages.hr";
 import { deadlineTagOf, effectiveDue, extensionText, groupLabels, nearTag, practiceOf, ROW_ACTION, rowKind, submittedLine, workMeta, yearLabel, type ExtensionNote, type RowKind, type Submitted } from "./model";
 import { readCourses, readExtensions, serverHistory, type Assignment, type Course, type CoursesCall, type CoursesRead } from "./read";
@@ -55,11 +56,13 @@ export function useExtensions(read: CoursesRead | null): ReadonlyMap<string, Ext
   return notes;
 }
 
-export function Frame({ title, lede, children }: { title: string; lede: string | null; children: ReactNode }) {
+/** `actions` sit beside the title (the "Više" menu), `meta` right under it (the sync line); both optional. */
+export function Frame({ title, lede, actions, meta, children }: { title: string; lede: string | null; actions?: ReactNode; meta?: ReactNode; children: ReactNode }) {
   return (
     <div className={own.wrap}>
       <div className={own.head}>
-        <h1>{title}</h1>
+        {actions === undefined ? <h1>{title}</h1> : <div className={own.titleRow}><h1>{title}</h1>{actions}</div>}
+        {meta}
         {lede === null ? null : <p className={own.lede}>{lede}</p>}
       </div>
       {children}
@@ -141,21 +144,27 @@ export function TaskItem({ a, course, kind, now, line, extension, submitted, sho
   );
 }
 
+/** VIZ-UPIS-KODOM: enrolling by code is a fallback, so even in an empty state it is the quiet (ghost) button, never the gold one. */
 export function EnrollLink({ base }: { base: Base }) {
   const router = useRouter();
-  return <Button onClick={() => router.push(nextPath(base, "/upis"))}>{t.enroll}</Button>;
+  return <Button tone="ghost" onClick={() => router.push(nextPath(base, "/upis"))}>{t.enroll}</Button>;
 }
 
-/** E-3 "Moji kolegiji": a card per course with year, seminar groups and its tasks. */
-export function MyCoursesPage() {
+/**
+ * E-3 "Moji kolegiji": a card per course with year, seminar groups and its tasks. Courses come from ISVU, so the
+ * enrol-by-code fallback is quiet: the "Više" menu, the sync line, the dashed slot at the end of the list, and
+ * (only when `unrecognised` says ISVU did not recognise something, which the app cannot tell yet) a notice.
+ */
+export function MyCoursesPage({ unrecognised }: { unrecognised?: number | null }) {
   const { base } = useHost();
   const [read, retry] = useCoursesRead(true);
   const extensions = useExtensions(read);
   const now = new Date();
   const shown = read !== null && read.kind === "ready";
   return (
-    <Frame title={home.courses} lede={home.coursesLede}>
+    <Frame title={home.courses} lede={home.coursesLede} actions={shown ? <MoreMenu base={base} /> : undefined} meta={shown ? <SyncLine base={base} /> : undefined}>
       <State read={read} retry={retry} here="/zadaci/kolegiji" base={base} />
+      {shown ? <UnrecognisedNotice base={base} count={unrecognised} /> : null}
       {shown && read.courses.length === 0 ? (
         <section className={`${own.card} ${own.center}`} aria-labelledby="kolegiji-prazno">
           <p id="kolegiji-prazno" className={own.note}>{t.coursesEmpty}</p>
@@ -179,6 +188,7 @@ export function MyCoursesPage() {
           )}
         </section>
       )) : null}
+      {shown && read.courses.length > 0 ? <AddCourseSlot base={base} /> : null}
     </Frame>
   );
 }
