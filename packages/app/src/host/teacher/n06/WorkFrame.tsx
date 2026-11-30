@@ -75,7 +75,8 @@ export default function WorkFrame({ documentId, current = () => true, gaps, dead
         <WorkPage back={backHref} backLabel={text.backToCourses} crumb={title} wide>
           <section className={`panel ${styles.head}`}>
             <h1>{title}</h1>
-            <p>{isLate(facts) && <StateTag state="late" />} {stateLine(facts)}</p>
+            {isLate(facts) && <p><StateTag state="late" /></p>}
+            <p>{stateLine(facts)}</p>
             {items.length === 0 ? <p className="meta">{text.seqEmpty}</p>
               : <ol className="facts" aria-label={text.seqLabel}>{items.map((i) => <li key={i}>{i}</li>)}</ol>}
             <nav className={styles.links} aria-label={text.linksLabel}>
