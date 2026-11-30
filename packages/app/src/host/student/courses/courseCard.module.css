@@ -1,0 +1,76 @@
+/* VIZ-KARTICA-KOLEGIJA (stol-kartica.html): glass card with a thin rim, lifts under the mouse, "Poslije toga" panel
+   below it. Tokens only (both themes), no @keyframes (DIZAJN-PRAVILA §3/2), no style attributes (CSP). */
+.list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; align-items: start; }
+.hidden { position: absolute; left: -9999px; }
+
+/* Entry: staggered 35 ms, the first 8 only; the rest come with the eighth (§2/1). The list gets .entered after mount. */
+.item { position: relative; opacity: 0; transform: translateY(6px); transition: opacity 250ms cubic-bezier(.2, .8, .2, 1), transform 250ms cubic-bezier(.2, .8, .2, 1); }
+.entered .item { opacity: 1; transform: none; }
+.entered .item:nth-child(2) { transition-delay: 35ms; }
+.entered .item:nth-child(3) { transition-delay: 70ms; }
+.entered .item:nth-child(4) { transition-delay: 105ms; }
+.entered .item:nth-child(5) { transition-delay: 140ms; }
+.entered .item:nth-child(6) { transition-delay: 175ms; }
+.entered .item:nth-child(7) { transition-delay: 210ms; }
+.entered .item:nth-child(n + 8) { transition-delay: 245ms; }
+.item:hover, .item:focus-within { z-index: 2; }
+
+.card {
+  position: relative; isolation: isolate; display: grid; gap: 12px; padding: 18px; border-radius: 16px; color: var(--ink); text-decoration: none;
+  background: var(--glass-fill), var(--glass-card); box-shadow: inset 0 0 0 1px var(--glass-rim), 0 4px 14px #00000020;
+  transition: transform 160ms cubic-bezier(.4, 0, 1, 1), box-shadow 160ms cubic-bezier(.4, 0, 1, 1), background-color 160ms cubic-bezier(.4, 0, 1, 1), border-radius 100ms;
+}
+.card::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
+.name { margin: 0; font: 500 16px/1.3 var(--ff-ui); text-wrap: balance; overflow-wrap: anywhere; }
+.next { display: flex; align-items: baseline; gap: 10px; font-size: var(--fs-sm); color: var(--ink-2); }
+.nextText { min-width: 0; overflow-wrap: anywhere; }
+.next b { font-weight: 500; color: var(--ink); }
+.none { font-size: var(--fs-sm); color: var(--ink-2); }
+.days { margin-left: auto; flex: none; padding: 2px 8px; border-radius: 999px; font: 600 12px/18px var(--ff-ui); font-variant-numeric: tabular-nums; background: var(--hover); color: var(--ink-2); }
+.days[data-near="true"] { background: var(--accent); color: var(--accent-ink); }
+.progress { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; align-items: baseline; font-size: 12px; color: var(--ink-2); }
+.count { font-variant-numeric: tabular-nums; color: var(--ink); }
+.bar { grid-column: 1 / -1; display: block; height: 2px; border-radius: 2px; background: var(--rule-2); overflow: hidden; }
+.bar i { display: block; height: 100%; width: var(--p, 0%); background: var(--accent); }
+
+/* The panel hangs over the cards below, so the layout does not move (§3/3). Hidden: clipped from the top. */
+.more {
+  position: absolute; left: 0; right: 0; top: 100%; display: grid; gap: 8px; padding: 12px 18px 14px; font-size: var(--fs-sm); color: var(--ink-2);
+  border-radius: 0 0 16px 16px; background: var(--glass-fill), var(--glass-raised); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  box-shadow: inset 1px 0 0 var(--glass-rim), inset -1px 0 0 var(--glass-rim), inset 0 -1px 0 var(--glass-rim), 0 14px 30px #00000052;
+  clip-path: inset(0 -40px 100% -40px); visibility: hidden;
+  transition: clip-path 160ms cubic-bezier(.4, 0, 1, 1), visibility 0s linear 160ms;
+}
+.moreTitle { font: 500 11px/1.4 var(--ff-ui); letter-spacing: .04em; color: var(--ink-3); }
+.laterRow { display: flex; gap: 10px; align-items: baseline; }
+.laterRow .count { margin-left: auto; color: var(--ink-2); }
+
+.card:focus-visible { outline: none; box-shadow: inset 0 0 0 1px var(--glass-rim), 0 0 0 2px var(--ground), 0 0 0 4px var(--ink); }
+.card:focus-visible .more { box-shadow: inset 0 0 0 1px var(--glass-rim), 0 0 0 2px var(--ground), 0 0 0 4px var(--ink); }
+.card:focus-visible { background: var(--glass-fill), var(--glass-raised); border-radius: 16px 16px 0 0; }
+.card:focus-visible .more { clip-path: inset(0 -40px -40px -40px); visibility: visible; transition: clip-path 250ms cubic-bezier(.2, .8, .2, 1) 160ms, visibility 0s linear 120ms; }
+
+/* The mouse opens it after a short hold (120 ms), so the panels do not flash open while the mouse only passes. Touch taps navigate. */
+@media (hover: hover) {
+  .card:hover { background: var(--glass-fill), var(--glass-raised); border-radius: 16px 16px 0 0; transform: translateY(-2px); box-shadow: inset 0 0 0 1px var(--rule-2), 0 14px 30px #00000052;
+    transition: transform 250ms cubic-bezier(.2, .8, .2, 1) 120ms, box-shadow 250ms cubic-bezier(.2, .8, .2, 1) 120ms, background-color 250ms cubic-bezier(.2, .8, .2, 1) 120ms, border-radius 100ms 120ms; }
+  .card:hover .more { clip-path: inset(0 -40px -40px -40px); visibility: visible; transition: clip-path 250ms cubic-bezier(.2, .8, .2, 1) 160ms, visibility 0s linear 120ms; }
+}
+
+/* Skeleton: the height of a card, no motion. */
+.skeleton { pointer-events: none; }
+.skeleton i { display: block; height: 12px; border-radius: 6px; background: var(--well); }
+.sk1 { height: 17px; width: 70%; } .sk2 { width: 90%; } .sk3 { width: 30%; height: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .item, .entered .item { transform: none; transition: opacity 100ms; transition-delay: 0ms; }
+  .entered .item:nth-child(n) { transition-delay: 0ms; }
+  .card, .card:focus-visible { transform: none; transition: background-color 100ms, box-shadow 100ms; }
+  .more { clip-path: none; opacity: 0; transition: opacity 100ms, visibility 0s; }
+  .card:focus-visible .more { clip-path: none; opacity: 1; transition: opacity 100ms, visibility 0s; }
+}
+@media (prefers-reduced-motion: reduce) and (hover: hover) {
+  .card:hover { transform: none; transition: background-color 100ms, box-shadow 100ms; }
+  .card:hover .more { clip-path: none; opacity: 1; transition: opacity 100ms, visibility 0s; }
+}
+@media (max-width: 640px) { .list { grid-template-columns: minmax(0, 1fr); } }
