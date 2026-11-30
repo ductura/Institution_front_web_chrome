@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, PracticeBadge, SegmentedControl, Tag } from "@ductura/ui";
+import { Button } from "@ductura/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -16,46 +16,14 @@ import { StudentDenied } from "../read/denied";
 import { useHost } from "../../context";
 import { CodeCard, CodeForm } from "./CodeForm";
 import { DeadlinesExport } from "./DeadlinesExport";
+import { TasksDesk } from "./TasksDesk";
 import { protoDateTime, protoToday } from "./format";
 import styles from "./Home.module.css";
 import { homeText as t } from "./messages.hr";
 import { readHomeExtras, serverHistory } from "../courses/read";
-import { continueRow, coursesWithoutTask, deadlineTag, extensionLine, flatRows, nearTag, ORDERS, rowAction, rowRoute, sections, submittedText, type Extras, type Order, type RowKind, type TaskRow } from "./model";
+import { continueRow, coursesWithoutTask, flatRows, rowRoute, type Extras, type Order, type RowKind } from "./model";
 
 const dueText = protoDateTime;
-
-/**
- * One primary button per row (STU-R07, P-13, PAR2-A4): "Započni rad" is not drawn here; it stays on the
- * course's own task cards (E-3), and the row's one link leads to the task.
- */
-export function Row({ row, now, base }: { row: TaskRow; now: number; base: Base }) {
-  const { label, primary } = rowAction(row.kind);
-  const near = row.kind === "predano" ? null : nearTag(row.dueAt, now);
-  const deadline = deadlineTag(row, now);
-  const extension = extensionLine(row, dueText);
-  // E-2h: the row's link names the task and is described by the line with the deadline and its tags.
-  const whenId = `po-rok-${row.id}`;
-  return (
-    <li className={styles.item}>
-      <span>
-        <span className={styles.eyebrow}>{row.course}</span>
-        <span className={styles.title}>{row.title}</span>
-        <span className={styles.when} id={whenId}>
-          {row.kind === "predano" ? <span>{submittedText(row, dueText)}</span> : dueText(row.dueAt) === "" ? null : <span>{(row.extended ? t.extendedDue : t.due).replace("{due}", dueText(row.dueAt))}</span>}
-          {near === null ? null : <Tag tone="warn">{near}</Tag>}
-          {deadline === null ? null : <Tag tone={deadline.kind === "late" ? "warn" : "neutral"}>{deadline.text}</Tag>}
-          {extension === null ? null : <span className={styles.meta}>{extension}</span>}
-          {row.kind === "obavijest" ? <Tag tone="open">{t.noticeFirst}</Tag> : null}
-          <PracticeBadge practice={row.practice} />
-        </span>
-      </span>
-      <span className={styles.itemActions}>
-        <a className={styles.open} data-tone={primary ? "primary" : "secondary"} aria-label={t.openFor.replace("{action}", label).replace("{title}", row.title)}
-          aria-describedby={whenId} href={appHref(base, rowRoute(row))}>{label}</a>
-      </span>
-    </li>
-  );
-}
 
 function Hero() {
   // The date is the browser's moment in Zagreb time; empty until mounted, so server and client markup agree.
@@ -176,22 +144,9 @@ export function HomePage() {
               onClick={() => go(rowRoute(current))}>{t.openWork}</Button>
           </section>
         )}
-        <section className={styles.section} aria-labelledby="po-h">
-          <h2 id="po-h">{t.tasksHeading}</h2>
-          <SegmentedControl label={t.orderLabel} value={order} onChange={(value) => setOrder(value as Order)}
-            options={ORDERS.map((value) => ({ value, label: t.orders[value] }))} />
-          {sections(rows, now, order).map((group) => (
-            <div className={styles.group} key={group.key}>
-              {order === "rok" ? <h3 className={styles.groupHeading}>{t.sections[group.key]}</h3> : null}
-              <ul className={styles.list}>
-                {group.rows.map((row) => (
-                  <Row key={row.id} row={row} now={now} base={base} />
-                ))}
-              </ul>
-            </div>
-          ))}
+        <TasksDesk rows={rows} now={now} base={base} order={order} onOrder={setOrder}>
           <DeadlinesExport rows={rows} />
-        </section>
+        </TasksDesk>
         <CodeCard />
       </>
     );
