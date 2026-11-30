@@ -926,3 +926,18 @@ body:not(:has(#prijava-kartica, #pocetna-naslov)) {
   background: var(--ambient), var(--ground);
   background-attachment: fixed;
 }
+
+/* VIZ-POLIR-4 (VIZ-PREGLED-MAIN): a section that stood bare on the page is a glass panel, the
+   heading inside it, and panels stand 24 px apart. For sections directly under a page title. */
+.sec-panel {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-4) var(--space-5) var(--space-5);
+  border: 1px solid var(--glass-rim);
+  border-radius: var(--radius-glass);
+  background: var(--glass-fill), var(--glass-panel);
+  box-shadow: var(--glass-sheen);
+}
+.sec-panel > :is(h2, h3, p, ul, ol) { margin: 0; }
+.sec-panel + .sec-panel { margin-top: var(--space-6); }
