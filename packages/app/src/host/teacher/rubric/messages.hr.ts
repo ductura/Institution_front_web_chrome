@@ -27,7 +27,7 @@ export const rubricFormHr = {
 /** Rubric on the edit page and the "take over" action. No points, sum, grade or ranking is named. */
 export const rubricLiveHr = {
   heading: "Kriteriji ocjenjivanja zadatka",
-  version: (n: number) => (n === 0 ? "Kriteriji još nisu spremljeni." : `Trenutačna verzija kriterija: ${n}`),
+  version: (n: number) => (n === 0 ? "Kriteriji još nisu spremljeni na poslužitelju." : `Trenutačna verzija kriterija: ${n}`),
   loading: "Učitavanje kriterija…",
   unavailable: "Kriteriji trenutačno nisu dostupni.",
   missing: "Zadatak više nije dostupan.",
