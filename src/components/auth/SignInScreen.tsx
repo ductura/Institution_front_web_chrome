@@ -1,5 +1,3 @@
-import Link from "next/link";
-
 import AppHeader from "@/components/shell/AppHeader";
 import { messagesHr as t } from "@/lib/i18n/messages.hr";
 
@@ -28,10 +26,13 @@ export default function SignInScreen({ href, notice }: SignInScreenProps) {
     <div className={styles.screen}>
       <AppHeader
         end={
-          <Link className={styles.back} href="/">
+          // The public landing lives at the origin's "/", outside basePath "/aplikacija"; next/link
+          // would lead to the app's own home, which sends a signed-out visitor back to sign-in.
+          // eslint-disable-next-line @next/next/no-html-link-for-pages -- see above
+          <a className={styles.back} href="/">
             <span aria-hidden="true">←</span>{" "}
             {t.prijava.back}
-          </Link>
+          </a>
         }
       />
       <main id="sadrzaj" tabIndex={-1} className={styles.main}>
