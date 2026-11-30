@@ -1503,6 +1503,8 @@ const en = {
     submitWork: "Submission",
     submitOffline: "Submitting the work needs a network connection.",
     scopeRange: "length {min} to {max}",
+    recordedOpen: "What is recorded",
+    scopeCount: "{words} / {min} to {max} words",
     scopeMin: "length at least {min}",
     scopeMax: "length at most {max}",
     scopePrivate: "only you see this",
