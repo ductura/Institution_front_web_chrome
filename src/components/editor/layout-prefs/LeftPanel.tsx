@@ -70,10 +70,12 @@ export function foldedBySubs<H>(subs: LeftParts["subs"], chapter: H, active: H |
 
 type Outline = { headings: NumberedHeading[]; current: NumberedHeading | undefined; words?: readonly number[] };
 
-function ChapterCards({ outline, go, label }: {
+function ChapterCards({ outline, go, label, more }: {
   outline: Outline;
   go: (heading: NumberedHeading) => void;
   label: (heading: NumberedHeading) => ReactNode;
+  /** EDF-1: the row's "…" (the chapter's actions), beside the open chapter and each of its subchapters. */
+  more: (heading: NumberedHeading) => ReactNode;
 }) {
   const [open, setOpen] = useState<string | null>(null);
   const returnTo = useRef<string | null>(null);
@@ -100,11 +102,15 @@ function ChapterCards({ outline, go, label }: {
     const children = headings.slice(chapterIndex + 1, next === -1 ? undefined : next);
     return <div className={styles.chapterCards}>
       <Button ref={back} tone="quiet" onClick={() => setOpen(null)}>{t.allChapters}</Button>
-      <Button tone="quiet" onClick={() => go(chapter)}>{label(chapter)}</Button>
+      <div className={styles.chapterCardRow}>
+        <Button tone="quiet" onClick={() => go(chapter)}>{label(chapter)}</Button>
+        {more(chapter)}
+      </div>
       <h2>{t.subchapters}</h2>
-      {children.map((heading) => <Button key={headingKey(heading)} tone="quiet" onClick={() => go(heading)}>
-        {label(heading)}
-      </Button>)}
+      {children.map((heading) => <div key={headingKey(heading)} className={styles.chapterCardRow}>
+        <Button tone="quiet" onClick={() => go(heading)}>{label(heading)}</Button>
+        {more(heading)}
+      </div>)}
       {children.length === 0 && <p>{t.noSubchapters}</p>}
     </div>;
   }
@@ -187,6 +193,10 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
     editor.chain().setTextSelection(pos + 1).scrollIntoView().run();
     requestChapterMenu(undefined, anchor);
   };
+  const more = (heading: NumberedHeading) => <Button tone="quiet" className="outline__more" aria-haspopup="dialog"
+    aria-label={t.chapterActions(heading.title || messagesHr.outline.untitledHeading)} onClick={(event) => openActions(heading, event.currentTarget)}>
+    <span aria-hidden="true">…</span>
+  </Button>;
   // ED-PROTO-JEDNAKO (L6): the prototype's order (rail.js `railA`): the head, "Traži naslov", the thesis, the work's title
   // (level 1, no number, `.rtitle`), then the chapters and subchapters; level 1 is not repeated among the rows.
   const titles = data.headings.filter(({ level }) => level === 1);
@@ -223,10 +233,7 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
           </Button>}
           <Button tone="quiet" className="outline__link" aria-current={heading === data.current ? "location" : undefined}
             onClick={() => go(heading)}>{label(heading)}</Button>
-          <Button tone="quiet" className="outline__more" aria-haspopup="dialog"
-            aria-label={t.chapterActions(heading.title || messagesHr.outline.untitledHeading)} onClick={(event) => openActions(heading, event.currentTarget)}>
-            <span aria-hidden="true">…</span>
-          </Button>
+          {more(heading)}
         </li>)}
       </ol>}
   </>;
@@ -234,7 +241,7 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
   const outline = <nav aria-label={messagesHr.outline.label}>
     {railHead}
     {sections.thesis}
-    {layout === "c" && !searching ? <ChapterCards outline={data} go={go} label={label} /> : list}
+    {layout === "c" && !searching ? <ChapterCards outline={data} go={go} label={label} more={more} /> : list}
   </nav>;
 
   return <>

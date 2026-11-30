@@ -155,7 +155,13 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     const menu = page.getByRole("dialog", { name: "Više radnji nad poglavljem" });
     await expect(menu).toBeVisible();
     await expect(menu.getByRole("button", { name: "Preimenuj" })).toBeVisible();
+    // EDF-1 (L2): the chapter's state, ↑↓, purpose and note are in this menu, not in a form under the outline.
+    await expect(menu.getByLabel("Stanje poglavlja")).toBeVisible();
+    await expect(menu.getByLabel("Svrha poglavlja")).toBeVisible();
+    await expect(menu.getByLabel("Bilješka uz poglavlje")).toBeVisible();
     await page.keyboard.press("Escape");
+    await expect(rail.getByLabel("Svrha poglavlja")).toHaveCount(0);
+    await expect(rail.getByLabel("Stanje poglavlja")).toHaveCount(0);
     await expect(menu).toHaveCount(0);
     await expect(more).toBeFocused();
     // From the keyboard the focus goes into the menu at once (its first action), not through the rest of the outline.
