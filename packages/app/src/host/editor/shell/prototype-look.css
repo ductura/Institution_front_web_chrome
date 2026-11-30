@@ -31,7 +31,3 @@
   /* "Pregled ispisa" is also the first entry of "Izvezi ▾" (the prototype keeps it only there). */
   :root[data-editor-look] [data-editor-chrome] [data-print-open] { display: none; }
 }
-
-/* The page is the writing surface (prototype `#ed:focus { outline: none }`): the caret shows where
-   the focus is, so the sheet's text is not framed in the accent while one writes. */
-:root[data-editor-look] .ProseMirror.manuscript:focus-visible { outline: none; }
