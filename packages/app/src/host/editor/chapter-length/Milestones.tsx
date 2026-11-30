@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { chapterLengthHr as t } from "./messages.hr";
-import { readStages, type Stages } from "./milestones";
+import { readStages, type Stages } from "./milestone-stages";
 
 /** The "Međurokovi" sub-card: the stages the teacher set. The planner's own numbers stay on the device. */
 export function MilestonesView({ stages }: { stages: Stages }) {
