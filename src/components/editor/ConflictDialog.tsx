@@ -21,7 +21,7 @@ import { useEffect, useState } from "react";
 
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
-import { conflictParts, documentText, type ConflictChoice, type ConflictOffer, type ConflictPart } from "./conflict-resolution";
+import { conflictParts, documentText, outcomeMessage, type ConflictChoice, type ConflictOffer, type ConflictPart } from "./conflict-resolution";
 
 const t = messagesHr.editor.conflictDialog;
 
@@ -62,7 +62,7 @@ export function ConflictDialog({ offer }: { offer: ConflictOffer }) {
     }
     setWorking(false);
     if (outcome === "done") setOpen(false);
-    else setError(outcome === "refused" ? t.refused : t.failed);
+    else setError(outcomeMessage(outcome, t));
   };
 
   const ready = shown.kind === "ready";

@@ -269,6 +269,18 @@ describe("PIL-K-V3-OPORAVAK: a v3 work leaves CONFLICT as a v1 work does", () =>
     }
   });
 
+  it("ED-86: an ended sign-in comes back as signed-out, writes nothing, and the author can still decide later", async () => {
+    const { journal, serverWork } = await inConflict(3);
+    const { session } = sessionFor(journal, 3, [opened(serverWork), { status: "unauthenticated" } as const, opened(serverWork)]);
+    expect((await session.load()).kind).toBe("recovery");
+    const before = await everything(journal);
+    expect(await session.adoptServer(true)).toEqual({ kind: "signed-out" });
+    expect(await everything(journal)).toEqual(before);
+    // Signed in again: the same session takes the server's version, keeping the local text over the conflict.
+    expect(await session.adoptServer(true)).toMatchObject({ kind: "adopted", keptOver: 0 });
+    session.close();
+  });
+
   it("the journal's own refusals come back as codes and write nothing", async () => {
     const { journal, serverWork } = await inConflict(3);
     // A server version behind the revision the refusal named.

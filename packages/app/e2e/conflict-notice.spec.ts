@@ -85,6 +85,27 @@ test.describe("ED-08 Sukob", () => {
     await expect(page.getByRole("button", { name: "Odluči o razlici" })).toHaveCount(1);
   });
 
+  test("ED-86: the decision dialog says honestly when the server's version cannot be read, and decides nothing", async ({ page }) => {
+    await openConflict(page);
+    // From here the server does not answer: neither choice can be made, and nothing is sent.
+    await page.route("**/api/v1/evidence/open", (route) => route.fulfill({ status: 503, json: { status: "unavailable" } }));
+    let commits = 0;
+    await page.route("**/api/v1/evidence/commit", (route) => { commits += 1; return route.fallback(); });
+    await page.getByRole("button", { name: "Odluči o razlici" }).click();
+    const dialog = page.getByRole("dialog", { name: "Rad na poslužitelju razlikuje se od teksta na ovom uređaju" });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole("alert")).toContainText("Verzija s poslužitelja trenutačno nije dostupna. Tekst ostaje na uređaju.");
+    await expect(dialog.getByRole("button", { name: "Zadrži tekst s ovog uređaja" })).toBeDisabled();
+    await expect(dialog.getByRole("button", { name: "Uzmi verziju s poslužitelja" })).toBeDisabled();
+    await axe(page, test.info(), "ed86-sukob-dijalog-1280-dark");
+    await dialog.getByRole("button", { name: "Zatvori" }).click();
+    await expect(dialog).toHaveCount(0);
+    // The notice stays, the text of this device stays.
+    await expect(notice(page)).toBeVisible();
+    await expect(page.locator(".ProseMirror").first()).toContainText(SENTENCE);
+    expect(commits).toBe(0);
+  });
+
   for (const width of [390, 1280]) {
     for (const theme of ["dark", "light"] as const) {
       test(`axe ${width} ${theme}`, async ({ page }) => {

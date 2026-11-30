@@ -874,7 +874,7 @@ export function LocalDocumentProvider({
       const local = choice === "mine" ? sheetCandidate(current, sheetRef.current)?.doc ?? null : null;
       if (choice === "mine" && !local) return "unavailable";
       const result = await evidence.adoptServer(true);
-      if (result.kind !== "adopted") return result.kind === "refused" ? "refused" : "unavailable";
+      if (result.kind !== "adopted") return result.kind === "refused" || result.kind === "signed-out" ? result.kind : "unavailable";
       keepRef.current = local;
       keepOverRef.current = local ? result.keptOver : undefined;
       setReloadKey((key) => key + 1);

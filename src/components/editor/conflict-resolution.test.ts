@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { messagesEn } from "@/lib/i18n/messages.en";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
-import { conflictParts, documentText } from "./conflict-resolution";
+import { conflictParts, documentText, outcomeMessage } from "./conflict-resolution";
 
 const source = (file: string) => readFileSync(fileURLToPath(new URL(file, import.meta.url)), "utf8");
 
@@ -145,5 +145,30 @@ describe("the dialog's two choices", () => {
     expect(dialog).toContain('choose("mine")');
     // No request of its own: the new commit goes out through the evidence session and its drain.
     expect(dialog).not.toMatch(/fetch\(|callMigrationRoute|\/api\//);
+  });
+});
+
+describe("ED-86: what the dialog says when a choice did not apply", () => {
+  for (const [language, t] of [["hr", messagesHr.editor.conflictDialog], ["en", messagesEn.editor.conflictDialog]] as const) {
+    it(`${language}: done says nothing; refused, no answer and an ended sign-in each say their own cause`, () => {
+      expect(outcomeMessage("done", t)).toBeUndefined();
+      expect(outcomeMessage("refused", t)).toBe(t.refused);
+      expect(outcomeMessage("unavailable", t)).toBe(t.failed);
+      expect(outcomeMessage("signed-out", t)).toBe(t.signedOut);
+      expect(new Set([t.refused, t.failed, t.signedOut]).size).toBe(3);
+    });
+  }
+
+  it("an ended sign-in keeps the text and asks to sign in, never says the server is down", () => {
+    const hr = messagesHr.editor.conflictDialog.signedOut;
+    expect(hr).toMatch(/prijava istekla/);
+    expect(hr).toMatch(/Tekst je ostao na uređaju/);
+    expect(hr).not.toMatch(/ne odgovara/);
+  });
+
+  it("the sheet passes the session's signed-out on, and the dialog shows each outcome through outcomeMessage", () => {
+    expect(source("LocalDocument.tsx")).toContain('result.kind === "refused" || result.kind === "signed-out" ? result.kind : "unavailable"');
+    expect(source("ConflictDialog.tsx")).toContain("setError(outcomeMessage(outcome, t))");
+    expect(source("evidence-session.ts")).toContain('opened.status === "unauthenticated") return (result = { kind: "signed-out" })');
   });
 });

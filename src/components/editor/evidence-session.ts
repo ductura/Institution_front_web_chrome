@@ -63,6 +63,8 @@ export type AdoptResult =
    */
   | { kind: "adopted"; meta: SyncMeta; keptOver?: number }
   | { kind: "unavailable" }
+  /** ED-86: the server says the sign-in ended (`unauthenticated`); nothing written, the author signs in again. */
+  | { kind: "signed-out" }
   | { kind: "refused"; code: string };
 
 /**
@@ -786,6 +788,7 @@ export class EvidenceSession {
     try {
       await this.settled();
       const opened = await this.openSafely();
+      if (!this.closed && opened.status === "unauthenticated") return (result = { kind: "signed-out" });
       if (this.closed || opened.status !== "opened" || opened.work.documentId !== this.id) return result;
       let fresh: VerifiedWorkOpening | null = null;
       if (this.deps.schemaVersion !== undefined) {

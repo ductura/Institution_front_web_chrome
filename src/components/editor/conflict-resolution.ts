@@ -130,8 +130,21 @@ export function applyKeptDocument(editor: Editor, doc: SheetDocument, sheet: 1 |
     : replaceWithStoredDocument(editor.view, doc as CanonicalDocument).ok;
 }
 
-/** How a choice ended: the sheet reloads on "done"; the other two leave everything as it was. */
-export type ConflictOutcome = "done" | "refused" | "unavailable";
+/**
+ * How a choice ended: the sheet reloads on "done"; the others leave everything as it was.
+ * ED-86: "signed-out" when the server says the sign-in ended, so the author is told to sign in, not that the server is down.
+ */
+export type ConflictOutcome = "done" | "refused" | "unavailable" | "signed-out";
+
+/** ED-86: the dialog's sentence for a choice that did not apply; undefined for "done". */
+export function outcomeMessage(
+  outcome: ConflictOutcome,
+  t: { refused: string; failed: string; signedOut: string },
+): string | undefined {
+  if (outcome === "done") return undefined;
+  if (outcome === "refused") return t.refused;
+  return outcome === "signed-out" ? t.signedOut : t.failed;
+}
 
 /** What the sheet offers the dialog while the work is in CONFLICT. */
 export type ConflictOffer = {
