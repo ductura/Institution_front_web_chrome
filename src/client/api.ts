@@ -19,6 +19,7 @@ import catalog from "@ductura/contracts/errors/catalog.json" with { type: "json"
 import migrationContracts from "./migration-contracts.generated.json" with { type: "json" };
 import type { MigrationOperations } from "./migration-contract-types.generated";
 import { matchesSchema, type Schema } from "./schema-check";
+import { forgetTabData } from "./tab-data";
 
 // A binary answer (a file download) names only its description and headers; with no content schema the body
 // is read as no JSON at all, exactly as before (WEB-2004A).
@@ -613,9 +614,11 @@ export const LOGOUT_ALL_PATH = logoutAllPath((openapi as unknown as { paths: Pat
  * natively, so the browser follows the route's 303 on to the provider's
  * logout, which a fetch cannot. It goes without the cookie, so it closes
  * nothing twice. A hidden form of its own, so it holds while the page
- * re-renders; the one native request outside createApi.
+ * re-renders; the one native request outside createApi. The session has
+ * ended by then: this tab's unsent work of the person is dropped first.
  */
 export function followLogoutNatively(doc: Pick<Document, "createElement" | "body"> = document): void {
+  forgetTabData();
   const form = doc.createElement("form");
   form.method = "post";
   form.action = LOGOUT_PATH;
