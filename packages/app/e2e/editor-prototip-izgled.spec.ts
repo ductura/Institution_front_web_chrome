@@ -186,6 +186,45 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await bar.locator('button[data-tool="focus"]').click();
     await expect(page.locator('[data-focus="true"]').first()).toBeAttached();
   });
+  test("1440: the right panel's tabs are the prototype's, in its order, each opens its own content", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await open(page);
+    // right.js SHORT in the order of DEF.order: Izvori, Komentari, Pregled, Mentor, Asistent; the guide is no tab.
+    const list = page.locator("[data-panel-scroll] [role=tablist]");
+    await expect(list).toBeVisible();
+    const tabs = list.getByRole("tab");
+    await expect(tabs).toHaveCount(5);
+    const names = (await tabs.evaluateAll((all) => all.map((t) => (t.firstChild?.textContent ?? "").trim())));
+    expect(names).toEqual(["Izvori", "Komentari", "Pregled", "Mentor", "Asistent"]);
+
+    // Plain words on the chrome ground, no pill; the open one has the accent line under it and weight 500.
+    const look = await tabs.evaluateAll((all) => all.map((t) => {
+      const s = getComputedStyle(t);
+      return { radius: s.borderTopLeftRadius, height: t.getBoundingClientRect().height, weight: s.fontWeight, line: s.boxShadow, open: t.getAttribute("aria-selected") };
+    }));
+    for (const t of look) {
+      expect(t.radius).toBe("0px");
+      expect(t.height).toBeGreaterThanOrEqual(42);
+    }
+    const shown = look.filter((t) => t.open === "true");
+    expect(shown).toHaveLength(1);
+    expect(shown[0]!.weight).toBe("500");
+    expect(shown[0]!.line).not.toBe("none");
+
+    // Each tab opens its own tabpanel, one at a time, and keeps its name.
+    for (let i = 0; i < 5; i++) {
+      await tabs.nth(i).click();
+      await expect(tabs.nth(i)).toHaveAttribute("aria-selected", "true");
+      const panel = page.locator(`[role=tabpanel][aria-labelledby="${await tabs.nth(i).getAttribute("id")}"]`);
+      await expect(panel).toBeVisible();
+      expect(await page.locator("[data-panel-scroll] [role=tabpanel]").evaluateAll((all) => all.filter((p) => (p as HTMLElement).checkVisibility({ visibilityProperty: true })).length)).toBe(1);
+    }
+
+    // The panel's button sits after the last tab and keeps its name.
+    const settings = page.locator("[data-panel-scroll]").getByRole("button", { name: /Prilagodi desni panel/u });
+    await expect(settings).toBeVisible();
+    expect((await settings.boundingBox())!.x).toBeGreaterThan((await tabs.last().boundingBox())!.x);
+  });
   test("390: the targets stay 44 px", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 900 });
     await open(page);

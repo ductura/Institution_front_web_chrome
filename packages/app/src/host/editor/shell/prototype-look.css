@@ -161,3 +161,35 @@
   /* A narrow bar wraps; a separator at a line's end would hang there alone. */
   :root[data-editor-look] [data-editor-chrome] [data-tool-sep] { display: none; }
 }
+/* ED-PROTOTIP-USKLADI (6, desni panel): the prototype's tab strip (editor.css `.tabs`, right.js) is plain words,
+   the open one in ink at weight 500 with a 2 px accent line under it, not a pill; 42 px tall, 12.5 px, 7 px of
+   padding, on the chrome ground with a hairline below. The panel's button is its 34 px `.rpcfg` (ink-3, no frame).
+   Text of the body starts 14 px from the edge (`.pbody`); the name of a view is `.rpc-h`, 17 px display. The
+   tabs keep their roles, names, keys and counts; the guide stays in the help menu, as the prototype's dialog. */
+:root[data-editor-look] [data-panel-scroll] .panel-tabs__list {
+  gap: 0; padding: 0 6px; background: var(--chrome); border-block-end: 1px solid var(--rule-2);
+}
+:root[data-editor-look] [data-panel-scroll] .panel-tabs__tab {
+  min-block-size: 42px; padding: 0 7px; border-radius: 0; background: transparent; box-shadow: none;
+  font-size: 12.5px; font-weight: 400; color: var(--ink-2);
+}
+:root[data-editor-look] [data-panel-scroll] .panel-tabs__tab:hover { background: transparent; color: var(--ink); }
+:root[data-editor-look] [data-panel-scroll] .panel-tabs__tab[aria-selected="true"] {
+  background: transparent; color: var(--ink); font-weight: 500; box-shadow: inset 0 -2px 0 var(--accent);
+}
+:root[data-editor-look] [data-panel-scroll] .panel-tabs__count { margin-inline-start: 3px; }
+:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel,
+:root[data-editor-look] [data-panel-scroll] [data-panel-content] { padding: 14px; }
+:root[data-editor-look] [data-panel-scroll] [data-panel-title] {
+  margin: 0 0 12px; font: 500 17px var(--ff-display); text-transform: none; letter-spacing: normal; color: var(--ink);
+}
+:root[data-editor-look] [data-panel-scroll] > div:first-child > button {
+  inline-size: 34px; block-size: 34px; margin: 4px 3px 0 0; color: var(--ink-3); border-radius: var(--radius-control, var(--radius));
+}
+:root[data-editor-look] [data-panel-scroll] > div:first-child > button:hover { background: var(--hover, var(--well)); color: var(--ink); }
+@media (max-width: 640px) {
+  :root[data-editor-look] [data-panel-scroll] .panel-tabs__tab { padding-inline: 6px; font-size: 13px; }
+}
+@media (pointer: coarse) {
+  :root[data-editor-look] [data-panel-scroll] .panel-tabs__tab { min-block-size: var(--target); }
+}
