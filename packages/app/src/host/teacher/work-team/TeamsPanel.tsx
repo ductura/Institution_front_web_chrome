@@ -170,7 +170,7 @@ export function TeamsPanel({ assignmentId, call, setting, version, onSignedOut }
         actions={(
           <>
             <Button tone="quiet" onClick={() => setRemoving(null)}>{t.teams.removeConfirmNo}</Button>
-            <Button onClick={() => {
+            <Button tone="danger" onClick={() => {
               const r = removing;
               setRemoving(null);
               if (r !== null) void run(`remove-${r.studentId}`, () => memberAction(call(), assignmentId, r.teamId, { studentId: r.studentId, action: "remove" }), t.teams.removed);
