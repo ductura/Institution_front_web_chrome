@@ -10,7 +10,7 @@
 // ED-36 (C-02, C-03, C-05): the writing help of the chapter sits under the
 // note: its role, "Što ovdje ide", what the text shows, the review that marks
 // it "gotovo", the plan, own tasks and the sources it cites.
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Button, Select, TextArea } from "@ductura/ui";
 
 import { createTocStore, EMPTY_TOC, goToHeading, headingPosition, moveChapterInEditor } from "../../../../../editor-core/src/outline/index.ts";
@@ -20,6 +20,7 @@ import { ChapterHelp } from "../assist/ChapterHelp";
 import { askComment } from "../comments/ask-comment";
 import { loadNotes, notesKey, saveNotes, withPlan, withRole, withTodoAdded, withTodoDone, withTodoRemoved, type NoteStorage, type WorkNotes } from "../assist/work-notes";
 import { EMPTY_HELP, helpDocumentOf } from "./chapter-help";
+import { onChapterMenuRequest } from "./chapter-menu-event";
 import { CHAPTER_STATES, defaultState, parseStates, parseTextMap, parseThread, EMPTY_THREAD, withText, type ChapterState } from "./left-model";
 import { leftHr as t } from "./messages.hr";
 import { ONLY_CHAPTER_KEY, onlyChapterKey, onlyChapterPlugin, showOnlyChapter } from "./only-chapter";
@@ -43,6 +44,13 @@ export function ChapterPanel({ workId }: { workId: string }) {
   const [menu, setMenu] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [editingThesis, setEditingThesis] = useState(false);
+  const moreButton = useRef<HTMLButtonElement>(null);
+  // The "…" on a chapter row (ED-PROTOTIP-USKLADI) has put the cursor in that chapter; its menu opens here.
+  useEffect(() => onChapterMenuRequest(() => {
+    setMenu(true);
+    setConfirm(false);
+    requestAnimationFrame(() => { moreButton.current?.focus(); moreButton.current?.scrollIntoView?.({ block: "nearest" }); });
+  }), []);
   const key = toc.currentKey;
   const entry = toc.entries.find((e) => e.key === key);
   const index = toc.entries.findIndex((e) => e.key === key);
@@ -154,7 +162,7 @@ export function ChapterPanel({ workId }: { workId: string }) {
           <Button tone="quiet" disabled={!live} aria-keyshortcuts="Alt+Shift+ArrowDown" onClick={() => move("down")}>↓<span className="sr-only"> {t.chapter.moveDown}</span></Button>
         </span>
       </div>
-      <Button tone="quiet" aria-expanded={menu} aria-label={t.chapter.moreLabel} onClick={() => { setMenu(!menu); setConfirm(false); }}>{t.chapter.more}</Button>
+      <Button ref={moreButton} tone="quiet" aria-expanded={menu} aria-label={t.chapter.moreLabel} onClick={() => { setMenu(!menu); setConfirm(false); }}>{t.chapter.more}</Button>
       {menu && (
         <div className={styles.menu} role="group" aria-label={t.chapter.moreLabel}>
           <Button tone="quiet" disabled={!live || entry.level >= 3} onClick={addSub}>{t.chapter.addSub}</Button>

@@ -9,9 +9,9 @@
 //
 // It is part of `pnpm test:sistem` and runs in the Sistem workflow
 // (.github/workflows/sistem.yml) on the stack it brings up; without that
-// stack globalSetup (stog.ts) fails at once with what to start. The file
-// sorts before VS-1 and INT-03, which use the same work, so it writes while
-// the work is still open; every paragraph it adds is unique to the run and
+// stack globalSetup (stog.ts) fails at once with what to start. The seed's work
+// it writes in is never submitted (INT-03 submits a work of its own, SKP-5), so it
+// runs in any order; every paragraph it adds is unique to the run and
 // the work is left in plain paragraphs and bold, as a student would.
 import { expect, test, type Browser, type Page } from '@playwright/test';
 
@@ -192,15 +192,18 @@ test.describe('editor, val 1 (WEB-14, WEB-15) u isporučenom packages/app', () =
       await expect(tool(page, name)).toHaveAttribute('aria-pressed', 'false');
     }
 
-    // The block style buttons (PIL-K-TRAKA, WEB #527): the pressed one names the current style, the others
-    // are not pressed, and each heading makes the line a heading.
+    // The block style (PIL-K-TRAKA, WEB #527; one select since ED-PROTOTIP-USKLADI, as the prototype's
+    // #blockStyle): the chosen option names the current style, and each heading makes the line a heading.
     const STYLES = ['Naslov rada', 'Poglavlje', 'Potpoglavlje', 'Odlomak'] as const;
     const heading = editor.locator('h1, h2, h3, h4', { hasText: text });
+    const blockStyle = toolbarOf(page).getByRole('combobox', { name: 'Stil odlomka', exact: true });
     for (const name of STYLES) {
       await selectParagraph(page, text);
-      await tool(page, name).click();
-      for (const other of STYLES) await expect(tool(page, other)).toHaveAttribute('aria-pressed', String(other === name));
+      await blockStyle.selectOption({ label: name });
       await expect(heading).toHaveCount(name === 'Odlomak' ? 0 : 1);
+      // The select follows the line: back in it, it still names the style just chosen.
+      await selectParagraph(page, text);
+      await expect(blockStyle.locator('option:checked')).toHaveText(name);
     }
 
     // The toggles follow the selection: on in the bold line, off in the plain one.

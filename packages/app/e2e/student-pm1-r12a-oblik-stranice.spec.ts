@@ -2,6 +2,7 @@
 // "Oblik stranice". It is read only: nothing to type into, nothing sent. Invented assignment, invented server.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
+import { skipGuide } from "./fixtures/guide";
 
 const ID = "4d5e6f7a-8b9c-4dad-9e1f-2a3b4c5d6e72";
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d72";
@@ -28,6 +29,7 @@ test("PM1-R12A: Prikaz opens the read-only page format, which closes again and p
   const sent: string[] = [];
   await page.goto(PATH);
   await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
+  await skipGuide(page);
   page.on("request", (request) => { if (request.method() !== "GET" && request.url().includes("/api/")) sent.push(new URL(request.url()).pathname); });
 
   await page.getByRole("button", { name: "Prikaz ▾" }).click();

@@ -10,6 +10,8 @@ import { fakeTimeMachinePort } from "../../student/time-machine/fake-port";
 import { restoreMessages } from "../../student/document-history/restore/messages.hr";
 import { timeMachineMessages } from "../../student/time-machine/messages.hr";
 import { workHistoryHr } from "../work-history/messages.hr";
+import { fakeDocumentHistoryPort } from "../../shared/document-history/fake-port";
+import { documentHistoryMessages } from "../../shared/document-history/messages.hr";
 import { HistorySection } from "./HistorySection";
 import { leftSectionsFor } from "./LeftSectionsHost";
 
@@ -75,7 +77,7 @@ describe("Povijest dokumenta in the left panel (PIL-D7-POVIJEST, mount)", () => 
   it("HistorySection holds the versions and the restore on the same port, and the way into Povijest i usporedba (ED-16)", async () => {
     const port = fakeTimeMachinePort();
     const versions = vi.spyOn(port, "versions");
-    const el = await mount(createElement(HistorySection, { documentId: "dok-1", port }));
+    const el = await mount(createElement(HistorySection, { documentId: "dok-1", port, importsPort: fakeDocumentHistoryPort() }));
     expect(el.querySelector("[data-version-history]")).not.toBeNull();
     expect(el.querySelectorAll("[data-version-history] li button")).toHaveLength(3);
     // RestoreHost reads the list through the same port and, with an older version in it, offers the restore.
@@ -86,9 +88,18 @@ describe("Povijest dokumenta in the left panel (PIL-D7-POVIJEST, mount)", () => 
     expect(versions.mock.calls.length).toBeGreaterThanOrEqual(2);
   });
 
+  it("F4-PM2-R14: HistorySection mounts the import history of the work on its own port", async () => {
+    const importsPort = fakeDocumentHistoryPort();
+    const read = vi.spyOn(importsPort, "read");
+    const el = await mount(createElement(HistorySection, { documentId: "dok-1", port: fakeTimeMachinePort(), importsPort }));
+    expect(el.querySelector(`section[aria-label="${documentHistoryMessages.title}"]`)).not.toBeNull();
+    expect(el.querySelectorAll("[data-import]")).toHaveLength(2);
+    expect(read).toHaveBeenCalledWith("dok-1");
+  });
+
   it("HistorySection offers no restore while the list cannot be read", async () => {
     const port = { ...fakeTimeMachinePort(), versions: async () => ({ kind: "unavailable" as const }) };
-    const el = await mount(createElement(HistorySection, { documentId: "dok-1", port }));
+    const el = await mount(createElement(HistorySection, { documentId: "dok-1", port, importsPort: fakeDocumentHistoryPort() }));
     expect(el.querySelector(`section[aria-label="${restoreMessages.title}"]`)).toBeNull();
     expect(el.querySelector("[role=alert]")?.textContent).toBe(timeMachineMessages.unavailable);
   });

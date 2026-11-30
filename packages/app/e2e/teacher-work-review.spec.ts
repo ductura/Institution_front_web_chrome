@@ -8,6 +8,7 @@ import type ContractVectors from "../../../src/client/migration-contract-vectors
 
 import { axe, setTheme } from "./a11y/check";
 import { reviewMessages as t } from "../src/host/teacher/work/review/messages.hr";
+import { rhythmMessages as rhythm } from "../src/host/teacher/review/rhythm/messages.hr";
 
 const vectors = JSON.parse(readFileSync(
   new URL("../../../src/client/migration-contract-vectors.generated.json", import.meta.url), "utf8",
@@ -60,6 +61,11 @@ async function fakeServer(page: Page) {
       ] } });
       case `/api/v1/teacher/assignments/${assignmentId}/students/${studentId}/declaration-v2`:
         return route.fulfill({ json: { state: "none", payload: null, declarationSha256: null } });
+      // NF5-Q4-RITAM-PREGLED: invented bursts, as work.input-rhythm.get gives them.
+      case `/api/v1/works/${documentId}/input-rhythm`: return route.fulfill({ json: { bursts: [
+        { id: "00000000-0000-4000-8000-000000000b01", gapsMs: [210, 180, 340], recordedAt: "2026-10-20T16:10:00.000Z" },
+        { id: "00000000-0000-4000-8000-000000000b02", gapsMs: [95], recordedAt: "2026-10-21T08:05:00.000Z" },
+      ] } });
       default: return route.fallback();
     }
   });
@@ -108,6 +114,25 @@ test("the live work links to the review", async ({ page }) => {
   await page.goto(`${review}`);
   await expect(page.getByRole("tab", { name: t.tabText })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("link", { name: t.textOpen })).toHaveAttribute("href", `/aplikacija/nastavnik/rad/${documentId}`);
+});
+
+test("NF5-Q4: the origin tab shows the raw rhythm, with no measure or verdict", async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await fakeServer(page);
+  await page.goto(`${review}?kartica=podrijetlo`);
+  const part = page.locator('[data-part="rhythm"]');
+  await expect(part).toHaveAttribute("data-state", "ready");
+  await expect(part.locator("tbody tr")).toHaveCount(2);
+  await expect(part).toContainText("nije dokaz autorstva");
+  await part.getByText(rhythm.gapsSummary(3)).click();
+  await expect(part.getByText("210, 180, 340 ms")).toBeVisible();
+  await expect(part).not.toContainText(/medijan|prosje|brzin|sumnj/i);
+  for (const theme of ["light", "dark"] as const) {
+    await setTheme(page, theme);
+    await axe(page, info, `pregled-ritam-390-${theme}`);
+  }
+  const scroll = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(scroll).toBeLessThanOrEqual(0);
 });
 
 for (const width of [390, 1280]) {

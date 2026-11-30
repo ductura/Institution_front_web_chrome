@@ -8,12 +8,11 @@ import { teacherCommentsMessages as commentText } from '../../packages/app/src/h
 import { fastPathHostText } from '../../packages/app/src/host/teacher/n05/messages.hr';
 import { messagesHr as t } from '../../src/lib/i18n/messages.hr';
 import { app, webOrigin } from './stog';
-import { UNCONFIRMED_V2, describePageOnFailure, openDemoAssignment, signInDemoStudent, signInThroughPreloader } from './student';
+import { UNCONFIRMED_V2, describePageOnFailure, signInDemoStudent, signInThroughPreloader } from './student';
+import { INT03_COURSE_PREFIX } from './svjez-zadatak';
 
 describePageOnFailure();
 
-const title = 'Seminarski rad: kućno kompostiranje';
-const course = 'Izmišljeni seminar iz ekologije grada';
 const otherCourse = 'Izmišljeni seminar o gradskim krovovima';
 const studentName = /Lucija Đaković/;
 /**
@@ -68,17 +67,29 @@ function postFromBrowser(page: Page, path: string, data: object) {
 }
 
 test('INT-04: nastavnik otvara predaju, pregledava sažetak i komentira, drugi kolegij nema pristup', async ({ page, browser }) => {
-  const { assignmentId, documentId, artifactSha256 } = await test.step('Pronađi spremljenu potvrdu iz INT-03', async () => {
+  const { assignmentId, documentId, artifactSha256, course, title } = await test.step('Pronađi spremljenu potvrdu iz INT-03', async () => {
     await signInDemoStudent(page);
-    const { assignmentId } = await openDemoAssignment(page);
-    const response = await page.request.get(`/api/v1/student/assignments/${assignmentId}/submission`);
-    await expect(response).toBeOK();
-    const submission = await response.json();
-    expect(submission, 'Prvo završi INT-03 na istoj bazi.').toMatchObject({
-      state: 'potvrdeno',
-      receipt: { payload: { assignmentId, documentId: expect.any(String), artifactSha256: expect.stringMatching(/^[0-9a-f]{64}$/) } },
-    });
-    return submission.receipt.payload as { assignmentId: string; documentId: string; artifactSha256: string };
+    // SKP-5: INT-03 submits on a course of its own run; the newest one with a confirmed submission is
+    // found from the server's state, so this test runs alone too, on any database INT-03 has run on.
+    const listed = await page.request.get('/api/v1/student/assignments');
+    await expect(listed).toBeOK();
+    const { courses } = await listed.json() as { courses: Array<{ name: string; assignments: Array<{ id: string; title: string }> }> };
+    const own = courses.filter((entry) => entry.name.startsWith(INT03_COURSE_PREFIX))
+      .sort((a, b) => b.name.localeCompare(a.name));
+    for (const entry of own) {
+      for (const assignment of entry.assignments) {
+        const response = await page.request.get(`/api/v1/student/assignments/${assignment.id}/submission`);
+        await expect(response).toBeOK();
+        const submission = await response.json();
+        if (submission?.state !== 'potvrdeno') continue;
+        expect(submission).toMatchObject({
+          receipt: { payload: { assignmentId: assignment.id, documentId: expect.any(String), artifactSha256: expect.stringMatching(/^[0-9a-f]{64}$/) } },
+        });
+        const { payload } = submission.receipt as { payload: { assignmentId: string; documentId: string; artifactSha256: string } };
+        return { ...payload, course: entry.name, title: assignment.title };
+      }
+    }
+    throw new Error('Prvo završi INT-03 na istoj bazi: nema predanog rada na kolegiju INT-03.');
   });
   const fastPath = app(`/nastavnik/brz-put?zadatak=${encodeURIComponent(assignmentId)}`);
   const workPath = app(`/nastavnik/rad/${encodeURIComponent(documentId)}`);

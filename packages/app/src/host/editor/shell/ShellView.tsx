@@ -18,8 +18,9 @@ import { rulesHr } from "../rules/messages.hr";
 import { EditorShortcutListHost } from "../shortcuts/EditorShortcutListHost";
 import { shellHr as t } from "./messages.hr";
 import styles from "./ShellView.module.css";
+import "./prototype-look.css";
 import {
-  DEFAULT_VIEW, keepWidths, readWidths, shellCss, watchWidths, WIDTH_KEYS, withOutline, withWidth, type ShellMode, type ShellView as View, type Side,
+  DEFAULT_VIEW, keepWidths, markEditorLook, readWidths, shellCss, watchWidths, WIDTH_KEYS, withOutline, withWidth, type ShellMode, type ShellView as View, type Side,
 } from "./shell-model";
 
 /** Each dialog's entry says what its own button said before (ED-60). */
@@ -39,6 +40,8 @@ export function ShellView({ children, teacherHref, mode = "write", editable = tr
   const [view, setView] = useState<View>(DEFAULT_VIEW);
   const [menuOpen, setMenuOpen] = useState(false);
   useEffect(() => setView((v) => ({ ...v, widths: readWidths() })), []);
+  // ED-PROTOTIP-USKLADI: the prototype's measures (prototype-look.css) while this workspace is open.
+  useEffect(() => markEditorLook(document.documentElement), []);
   // ED-39: the dialog "Prilagodi panel" chooses the same widths; the menu follows it.
   useEffect(() => watchWidths((widths) => setView((v) => ({ ...v, widths }))), []);
   const [pagesOn, setPagesOn] = useState(false);
@@ -74,13 +77,13 @@ export function ShellView({ children, teacherHref, mode = "write", editable = tr
           <SegmentedControl label={t.modeLabel} value={mode}
             options={[{ value: "write", label: t.write }, { value: "teacher", label: teacherLabel, ariaLabel: t.teacher, href: teacherHref }]} />
         )}
-        {/* PIL-D8-PRECACI (P-D8): the shortcut list, from its button or "?" outside a text field. */}
+        {/* ED-PROTO-JEDNAKO (H1): the prototype's bar has no Povijest, Prečaci, sheet colour or Predaja rada. Povijest rada and
+            Prečaci are in Prikaz (and Povijest in the layout menu below), the sheet's colour in Prikaz, Predaja rada in the work tab. */}
+        {/* PIL-D8-PRECACI (P-D8): the shortcut list (no button here), from Prikaz, Ctrl+/ or "?" outside a text field. */}
         <EditorShortcutListHost editable={editable} />
-        {/* ED-16 (NF2-P14): "Povijest" opens the one history dialog the page's host mounts. */}
-        <Button tone="quiet" aria-haspopup="dialog" title={workHistoryHr.title} onClick={() => requestWorkHistory()}>{workHistoryHr.open}</Button>
       </div>
       {/* Read again on every opening: a dialog is offered only while its host can open it. */}
-      <details className={styles.view} onToggle={(event) => setMenuOpen(event.currentTarget.open)}>
+      <details className={styles.view} data-shell-layout="" onToggle={(event) => setMenuOpen(event.currentTarget.open)}>
         <summary>{t.viewMenu} ▾</summary>
         <div className={styles.menu}>
           <div className={styles.group}>

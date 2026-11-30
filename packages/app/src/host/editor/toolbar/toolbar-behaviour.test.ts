@@ -27,7 +27,7 @@ describe("toolbar preferences (S.tb)", () => {
   it("sends tools set to Više, and those that do not fit the width, to the menu, and keeps the paragraph style", () => {
     const out = arrangeToolbar(groups, { look: "icons", off: ["italic"], order: [] }, ["redo"]);
     expect(out.more.map((a) => a.id)).toEqual(["redo", "italic"]);
-    expect(out.groups.find((g) => g.id === "block")?.actions).toHaveLength(4);
+    expect(out.groups.find((g) => g.id === "block")?.choice?.options).toHaveLength(4);
     expect(out.groups.flatMap((g) => g.actions.map((a) => a.id))).not.toContain("italic");
   });
   it("drops a group whose tools all went to Više", () => {

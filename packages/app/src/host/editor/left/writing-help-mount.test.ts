@@ -26,10 +26,14 @@ async function mount(node: ReactNode) {
 }
 
 describe("writing help in the left panel (EDI-R16)", () => {
-  it("Napredak carries Sljedeći korak, Nastavi gdje ste stali, Brzi skok and Ravnoteža; Nit rada carries the thread", async () => {
+  it("Napredak carries Nastavi gdje ste stali, Brzi skok and Ravnoteža; Sljedeći korak stands on top of the panel; Nit rada carries the thread", async () => {
     const sections = leftSectionsFor("rad-1", "dok-1", null, { min: 3000, max: 5000 });
+    // ED-PROTOTIP-USKLADI: the prototype's `railTop`; the card is not repeated inside Napredak.
+    const top = await mount(sections.top);
+    expect(top.querySelectorAll("[data-next-step]")).toHaveLength(1);
+    host?.remove();
     const progress = await mount(sections.progress);
-    expect(progress.querySelector("[data-next-step]")).not.toBeNull();
+    expect(progress.querySelector("[data-next-step]")).toBeNull();
     expect(progress.querySelector("[data-resume]")).not.toBeNull();
     expect(progress.querySelector("[data-quick-jump]")).not.toBeNull();
     expect(progress.querySelector("[data-balance]")).not.toBeNull();

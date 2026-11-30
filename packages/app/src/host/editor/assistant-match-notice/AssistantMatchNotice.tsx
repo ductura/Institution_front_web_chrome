@@ -46,11 +46,16 @@ export default function AssistantMatchNotice({ call, documentId, explainable = t
   if (read === null || read.kind !== "ready") return null;
   const open = matches.filter((m) => !dismissed.has(m.segmentId));
   if (open.length === 0) return null;
+  // VIZ-PREGLED: with more than one match the title and the neutral sentence stand once above, and each
+  // match is a short row ("1. mjesto") with its own actions, so the same sentence is not repeated.
+  const grouped = open.length > 1;
   return (
-    <div data-assistant-match-notice className={styles.list}>
-      {open.map((m) => (
+    <div data-assistant-match-notice className={grouped ? styles.group : styles.list}>
+      {grouped && <p className={styles.head}><b>{t.title}.</b> {t.neutral}</p>}
+      {open.map((m, i) => (
         <Item
           key={m.segmentId}
+          place={grouped ? i + 1 : undefined}
           match={m}
           call={call}
           documentId={documentId}
@@ -67,8 +72,8 @@ export default function AssistantMatchNotice({ call, documentId, explainable = t
   );
 }
 
-function Item({ match, call, documentId, explainable, savedNow, onSaved, onDismiss }: {
-  match: AssistantMatch; call: MatchCall; documentId: string; explainable: boolean; savedNow: boolean;
+function Item({ place, match, call, documentId, explainable, savedNow, onSaved, onDismiss }: {
+  place?: number; match: AssistantMatch; call: MatchCall; documentId: string; explainable: boolean; savedNow: boolean;
   onSaved: (m: AssistantMatch) => void; onDismiss: () => void;
 }) {
   const [dialog, setDialog] = useState(false);
@@ -106,8 +111,8 @@ function Item({ match, call, documentId, explainable, savedNow, onSaved, onDismi
 
   return (
     <>
-    <div role="status" className={styles.banner} data-match={match.segmentId}>
-      <span><b>{t.title}.</b> {t.neutral}{match.explanation !== undefined && <> {savedNow ? t.saved : t.explained}</>}</span>
+    <div role="status" className={place === undefined ? styles.banner : styles.row} data-match={match.segmentId}>
+      <span>{place === undefined ? <><b>{t.title}.</b> {t.neutral}</> : <b>{t.place(place)}</b>}{match.explanation !== undefined && <> {savedNow ? t.saved : t.explained}</>}</span>
       <span className={styles.grow} />
       {canExplain && <button type="button" className={styles.lnk} onClick={() => setDialog(true)}>{t.explainOpen}</button>}
       <button type="button" className={styles.lnk} onClick={onDismiss}>{t.dismiss}</button>

@@ -33,7 +33,7 @@ const render = (rows: readonly OverviewRow[] | null, extra: { loading?: boolean;
 const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
 /** The cells of the row whose header holds `marker`. */
 const cells = (html: string, marker: string) => {
-  const tr = html.split("<tr>").find((part) => part.includes(marker)) ?? "";
+  const tr = html.split(/<tr[^>]*>/).find((part) => part.includes(marker)) ?? "";
   return [...tr.matchAll(/<t[hd][^>]*>(.*?)<\/t[hd]>/g)].map((m) => text(m[1] ?? "").trim());
 };
 
