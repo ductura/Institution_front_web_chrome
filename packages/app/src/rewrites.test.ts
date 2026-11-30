@@ -7,7 +7,7 @@ import {
   institutionServerUrl,
   legacyAuthRedirects,
   SECURITY_TXT_PATH,
-  securityTxtRewrite,
+  securityTxtRedirect,
   standaloneDeployment,
 } from "./rewrites";
 
@@ -95,17 +95,18 @@ describe("standaloneDeployment (WEB-KORIJEN-PREUSMJERI)", () => {
   });
 });
 
-describe("securityTxtRewrite (RFC 9116)", () => {
-  it("answers exactly /.well-known/security.txt at the root with the app's own public file", () => {
+describe("securityTxtRedirect (RFC 9116)", () => {
+  it("sends exactly /.well-known/security.txt at the root to the app's own public file, not permanently", () => {
     expect(SECURITY_TXT_PATH).toBe("/.well-known/security.txt");
-    expect(securityTxtRewrite()).toEqual({
+    expect(securityTxtRedirect()).toEqual({
       source: "/.well-known/security.txt",
       destination: "/aplikacija/.well-known/security.txt",
       basePath: false,
+      permanent: false,
     });
   });
 
   it("takes no other path of /.well-known or the root", () => {
-    expect(securityTxtRewrite().source).not.toMatch(/[:*(]/);
+    expect(securityTxtRedirect().source).not.toMatch(/[:*(]/);
   });
 });

@@ -75,11 +75,12 @@ export function standaloneDeployment(vercel: string | undefined): boolean {
 export const SECURITY_TXT_PATH = "/.well-known/security.txt";
 
 /**
- * The file itself is public/.well-known/security.txt of this app, so Next serves it under the basePath.
- * This rule answers the root path RFC 9116 asks for with that file. Only this one path: the rest of
- * /.well-known and the root stay untouched. Behind the edge the root never reaches the app, so there the
- * edge (or the preloader) has to route this path here.
+ * The file itself is public/.well-known/security.txt of this app, so Next serves it under the basePath, at
+ * /aplikacija/.well-known/security.txt. The root path RFC 9116 asks for is sent there. A redirect, not a rewrite:
+ * Next refuses a rewrite with basePath false to a path of its own ("invalid-external-rewrite"). Same origin, not
+ * permanent. Only this one path: the rest of /.well-known and the root stay untouched. Behind the edge the root
+ * never reaches the app, so there the edge (or the preloader) has to route this path here.
  */
-export function securityTxtRewrite(): Rewrite {
-  return { source: SECURITY_TXT_PATH, destination: `${BASE_PATH}${SECURITY_TXT_PATH}`, basePath: false };
+export function securityTxtRedirect(): Redirect {
+  return { source: SECURITY_TXT_PATH, destination: `${BASE_PATH}${SECURITY_TXT_PATH}`, basePath: false, permanent: false };
 }
