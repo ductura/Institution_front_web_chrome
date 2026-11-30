@@ -145,13 +145,13 @@ export function ChapterPanel({ workId }: { workId: string }) {
     <div className={styles.sheet} role="group" aria-label={t.chapter.label}>
       {onlyBanner}
       {thesis}
-      <div className={styles.row}>
+      <div className={styles.stateRow}>
         <Select label={t.chapter.state} value={state} disabled={!live}
           options={CHAPTER_STATES.map((s) => ({ value: s, label: t.chapter.states[s] }))}
           onChange={(e) => { setStates({ ...states, [entry.key]: e.currentTarget.value as ChapterState }); setMessage(t.chapter.saved); }} />
-        <span className={styles.row}>
-          <Button tone="quiet" disabled={!live} aria-keyshortcuts="Alt+Shift+ArrowUp" onClick={() => move("up")}>↑<span className="sr-only"> {t.chapter.moveUp}</span></Button>
-          <Button tone="quiet" disabled={!live} aria-keyshortcuts="Alt+Shift+ArrowDown" onClick={() => move("down")}>↓<span className="sr-only"> {t.chapter.moveDown}</span></Button>
+        <span>
+          <Button tone="quiet" className={styles.mini} disabled={!live} aria-keyshortcuts="Alt+Shift+ArrowUp" onClick={() => move("up")}>↑<span className="sr-only"> {t.chapter.moveUp}</span></Button>
+          <Button tone="quiet" className={styles.mini} disabled={!live} aria-keyshortcuts="Alt+Shift+ArrowDown" onClick={() => move("down")}>↓<span className="sr-only"> {t.chapter.moveDown}</span></Button>
         </span>
       </div>
       <Button tone="quiet" aria-expanded={menu} aria-label={t.chapter.moreLabel} onClick={() => { setMenu(!menu); setConfirm(false); }}>{t.chapter.more}</Button>

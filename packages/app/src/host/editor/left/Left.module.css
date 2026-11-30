@@ -14,3 +14,10 @@
 .dot[data-state="working"] { background: var(--warn, currentColor); border-color: var(--warn, currentColor); }
 .dot[data-state="done"] { background: var(--accent, currentColor); border-color: var(--accent, currentColor); }
 .live { min-block-size: 1.2em; margin: 0; font-size: 0.875em; }
+/* ED-PROTO-IZGLED (prototype `.mini`, `.chip`, `.thesis`, `.oirow`): the chapter sheet is compact. */
+/* Desktop only: below 1051 px the target stays 44 px (DIZAJN-PRAVILA §1/7). */
+@media (min-width: 1051px) {
+  .mini.mini { inline-size: 26px; min-inline-size: 26px; block-size: 26px; min-block-size: 26px; padding: 0; border-color: var(--rule-2); color: var(--ink-2); font-size: 14px; }
+}
+.stateRow { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; }
+.stateRow > span { display: flex; gap: 4px; }

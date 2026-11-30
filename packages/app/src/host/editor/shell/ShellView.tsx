@@ -18,6 +18,7 @@ import { rulesHr } from "../rules/messages.hr";
 import { EditorShortcutListHost } from "../shortcuts/EditorShortcutListHost";
 import { shellHr as t } from "./messages.hr";
 import styles from "./ShellView.module.css";
+import proto from "./Prototip.module.css";
 import {
   DEFAULT_VIEW, keepWidths, readWidths, shellCss, watchWidths, WIDTH_KEYS, withOutline, withWidth, type ShellMode, type ShellView as View, type Side,
 } from "./shell-model";
@@ -50,6 +51,14 @@ export function ShellView({ children, teacherHref, mode = "write", editable = tr
     editors.forEach((e) => { e.inert = true; });
     return () => editors.forEach((e) => { e.inert = false; });
   }, [view.outlineOnly]);
+
+  // ED-PROTO-IZGLED: the prototype's density for the rail, the panel and the toolbar, while the shell is mounted.
+  useEffect(() => {
+    const name = proto.proto ?? "";
+    if (name === "") return;
+    document.body.classList.add(name);
+    return () => document.body.classList.remove(name);
+  }, []);
 
   const pick = (side: Side, size: (typeof WIDTH_KEYS)[number]) => {
     const next = withWidth(view, side, size);
