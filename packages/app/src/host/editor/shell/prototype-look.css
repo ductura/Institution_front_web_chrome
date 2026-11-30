@@ -88,6 +88,11 @@
 :root[data-editor-look] .outline__item > .outline__link > span {
   flex: 1; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: start;
 }
+/* The chapter's words sit at the row's end, small and quiet (the prototype's `.oi .w`), not on a line of their own. */
+:root[data-editor-look] .outline__item > .outline__link [data-chapter-length] {
+  display: inline; float: inline-end; margin-inline-start: 6px; font-size: 12px; color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
 :root[data-editor-look] .outline__item > .outline__link[aria-current="location"] { color: var(--ink); font-weight: 400; box-shadow: none; }
 :root[data-editor-look] .outline__item > .outline__more {
   flex: none; inline-size: max(30px, var(--target)); min-inline-size: 0; padding: 0; justify-content: center;
