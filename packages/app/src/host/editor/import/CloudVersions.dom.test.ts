@@ -152,6 +152,24 @@ describe("CloudVersions", () => {
     expect(button("Poveži")).toBeTruthy();
   });
 
+  it("lets a student withdraw access to a provider the institution has since switched off", async () => {
+    const answers: Record<string, unknown> = {
+      "cloud-imports.providers.get": ok({ providers: [{ provider: "microsoft", enabled: false, connected: true }, { provider: "google", enabled: false, connected: false }] }),
+      "cloud-imports.disconnect.post": ok(undefined, 204),
+    };
+    const { calls } = await mount(answers);
+    expect(button("OneDrive").disabled).toBe(false);
+    expect(button("Google Drive").disabled).toBe(true);
+    await act(async () => button("OneDrive").click());
+    expect(host.querySelector("#uvoz-oblak-datoteka")).toBeNull();
+    expect(host.textContent).not.toContain("Poveži");
+    await act(async () => { button("Povuci pristup").click(); });
+    await settle();
+    expect(calls.map((c) => c.id)).toContain("cloud-imports.disconnect.post");
+    expect(host.querySelector("[data-cloud-message]")?.textContent).toBe("Pristup je povučen.");
+    expect(host.textContent).not.toContain("Poveži");
+  });
+
   it("shows unavailable, not an empty list, when the provider list cannot be read", async () => {
     await mount({ "cloud-imports.providers.get": { ok: false, status: 503, code: "unavailable" } });
     expect(host.querySelector("[data-cloud-message]")?.textContent).toContain("trenutačno nije dostupno");

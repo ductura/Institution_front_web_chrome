@@ -99,22 +99,24 @@ export function CloudVersions({ documentId, call, onPreview }: Props) {
         {CLOUD_PROVIDERS.map((name) => {
           const known = providers?.find((p) => p.provider === name);
           return (
-            <Button key={name} tone="quiet" aria-pressed={provider === name} disabled={!known?.enabled || busy} onClick={() => pick(name)}>
+            <Button key={name} tone="quiet" aria-pressed={provider === name} disabled={!known || (!known.enabled && !known.connected) || busy} onClick={() => pick(name)}>
               {t.provider[name]}{known && !known.enabled ? ` (${t.off})` : known?.connected ? ` (${t.connected})` : ""}
             </Button>
           );
         })}
       </div>
-      {provider && state && !state.connected && (consent
+      {provider && state && state.enabled && !state.connected && (consent
         ? <p><a href={consent} rel="noreferrer">{t.connectNext}</a></p>
         : <Button disabled={busy} onClick={() => void connect()}>{t.connect}</Button>)}
       {provider && state?.connected && <>
+        {state.enabled && <>
         <label htmlFor="uvoz-oblak-datoteka">{t.fileRef}</label>
         <input id="uvoz-oblak-datoteka" value={fileRef} disabled={busy} onChange={(event) => { latest.current += 1; setBusy(false); setMessage(""); setFileRef(event.target.value); setVersions(null); }} aria-describedby="uvoz-oblak-pomoc" />
         <p id="uvoz-oblak-pomoc">{t.fileRefHint}</p>
         <Button disabled={busy} onClick={() => void list()}>{t.list}</Button>
+        </>}
         <Button tone="quiet" disabled={busy} onClick={() => void disconnect()}>{t.disconnect}</Button>
-        {versions && (
+        {state.enabled && versions && (
           <div role="group" aria-label={t.versions}>
             <p>{versions.length === 0 ? t.none : t.partial}</p>
             <ul>
