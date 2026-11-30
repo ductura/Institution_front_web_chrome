@@ -107,6 +107,7 @@ describe("Button busy", () => {
       "",
     ]);
     expect(busy[0]?.props["aria-hidden"]).toBe(true);
+    expect(busy[1]?.props["aria-hidden"]).toBeUndefined();
     expect(
       Button({ busy: true, busyLabel: "Spremam", children: "Spremi" }).props,
     ).toMatchObject({ "aria-busy": true, "data-labelled": "" });
@@ -115,7 +116,11 @@ describe("Button busy", () => {
       doneLabel: "Spremljeno",
       done: true,
     });
-    expect(done.map((n) => n.props["data-hidden"])).toEqual(["", undefined]);
+    expect(done.map((n) => n.props["data-hidden"])).toEqual([
+      "",
+      "",
+      undefined,
+    ]);
   });
 
   it("has a danger tone", () => {
@@ -124,4 +129,3 @@ describe("Button busy", () => {
     ).toMatchObject({ "data-tone": "danger" });
   });
 });
-

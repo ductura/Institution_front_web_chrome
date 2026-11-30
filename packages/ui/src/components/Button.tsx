@@ -39,12 +39,7 @@ export function Button({
   ...rest
 }: ButtonProps) {
   const labelled = busyLabel !== undefined || doneLabel !== undefined;
-  const active =
-    busy && busyLabel !== undefined
-      ? "busy"
-      : done && !busy && doneLabel !== undefined
-        ? "done"
-        : "idle";
+  const active = busy ? "busy" : done ? "done" : "idle";
   const slot = (name: string, content: ReactNode) =>
     content === undefined ? null : (
       <span
@@ -76,8 +71,8 @@ export function Button({
       {labelled ? (
         <span className={styles.labels}>
           {slot("idle", children)}
-          {slot("busy", busyLabel)}
-          {slot("done", doneLabel)}
+          {slot("busy", busyLabel ?? children)}
+          {slot("done", doneLabel ?? children)}
         </span>
       ) : (
         children

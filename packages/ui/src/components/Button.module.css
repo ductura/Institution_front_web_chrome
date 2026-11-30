@@ -68,7 +68,6 @@
    The icons are drawn with borders (a ring and a check): the CSP allows images only from 'self', so no data: URIs. */
 .button[aria-busy="true"], .button[data-done] { cursor: progress; --icon: 12px; }
 .button[data-size="small"], .button[data-size="dense"] { --icon: 9px; }
-.button[data-labelled] { --icon: 16px; }
 .button:not([data-labelled])[aria-busy="true"]::before, .button:not([data-labelled])[data-done]:not([aria-busy="true"])::before {
   content: ""; position: absolute; top: 50%; left: 1px; box-sizing: border-box; width: var(--icon); height: var(--icon); margin-top: calc(var(--icon) / -2);
   border: 2px solid currentColor; border-radius: 50%; border-right-color: transparent;
@@ -77,29 +76,34 @@
   width: calc(var(--icon) * 0.4); height: calc(var(--icon) * 0.7); margin-top: calc(var(--icon) * -0.45); left: calc(var(--icon) * 0.3);
   border-style: solid; border-color: transparent currentColor currentColor transparent; border-width: 0 2px 2px 0; border-radius: 0; transform: rotate(45deg);
 }
-.button[aria-busy="true"]::before { animation: button-spin 0.9s linear infinite; }
+.button:not([data-labelled])[aria-busy="true"]::before { animation: button-spin 0.9s linear infinite; }
 .button[data-done]:not([aria-busy="true"])::after {
   content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
   animation: button-pulse 0.3s ease-out;
 }
-/* Visible state text (busyLabel / doneLabel): the labels share one grid cell, so the button is as wide as the widest and
-   never changes width; only the active one is visible. The icon box is always there (same width idle, busy, done) and
-   hidden while idle. */
-.labels { display: inline-grid; justify-items: center; }
-.labels > span { grid-area: 1 / 1; }
+/* Visible state text (busyLabel / doneLabel): each state is a whole [icon + text] in one grid cell, centred; only the
+   active one is visible, so the button is as wide as the widest state and idle is just the centred text, no gap. */
+.labels { display: inline-grid; justify-items: center; align-items: center; }
+.labels > span { grid-area: 1 / 1; display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1h); }
 .labels > span[data-hidden] { visibility: hidden; }
-.button[data-labelled]::before { content: ""; flex: none; box-sizing: border-box; width: var(--icon); height: var(--icon); visibility: hidden; }
-.button[data-labelled][aria-busy="true"]::before { visibility: visible; border: 2px solid currentColor; border-radius: 50%; border-right-color: transparent; }
-.button[data-labelled][data-done]:not([aria-busy="true"])::before {
-  visibility: visible; width: calc(var(--icon) * 0.4); height: calc(var(--icon) * 0.7); margin: calc(var(--icon) * -0.15) calc(var(--icon) * 0.3) 0;
-  border-style: solid; border-color: transparent currentColor currentColor transparent; border-width: 0 2px 2px 0; transform: rotate(45deg);
-}@keyframes button-pulse { from { box-shadow: 0 0 0 0 var(--btn-glow); } to { box-shadow: 0 0 0 9px transparent; } }
+.labels > span[data-label="busy"]::before {
+  content: ""; flex: none; box-sizing: border-box; width: 16px; height: 16px;
+  border: 2px solid currentColor; border-radius: 50%; border-right-color: transparent; animation: button-spin 0.9s linear infinite;
+}
+.labels > span[data-label="done"]::before {
+  content: ""; flex: none; box-sizing: border-box; width: 7px; height: 12px; margin: -3px 3px 0 0;
+  border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg);
+}
+@keyframes button-spin { to { transform: rotate(360deg); } }
+@keyframes button-pulse { from { box-shadow: 0 0 0 0 var(--btn-glow); } to { box-shadow: 0 0 0 9px transparent; } }
 @media (prefers-reduced-motion: reduce) {
   .button { transition: none; }
   .button:active:not(:disabled, [aria-disabled="true"]) { transform: none; }
-  .button[aria-busy="true"]::before { animation: none; }
+  .button[aria-busy="true"]::before, .labels > span[data-label="busy"]::before { animation: none; }
   .button[data-done]:not([aria-busy="true"])::after { animation: none; box-shadow: 0 0 0 2px var(--btn-glow); }
 }
+
+
 
 
 
