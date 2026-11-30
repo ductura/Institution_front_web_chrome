@@ -1,0 +1,6 @@
+/* The card's actions sit with its content (DIZAJN-PRAVILA 1/7): the one primary action first, "Više" beside it.
+   Both buttons are 44 px tall (Button's --target); the link primary takes the same Button class. */
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.actions > * { min-height: var(--target, 44px); min-width: var(--target, 44px); }
+.actions > a { text-decoration: none; }
+@media (max-width: 640px) { .actions > * { flex: 1 1 auto; } }
