@@ -178,6 +178,24 @@ describe("EditorToolbar with a choice (the block style select)", () => {
     expect(onChange).toHaveBeenCalledWith("heading2");
   });
 
+  it("keeps focus on the select after a keyboard change, though the command focuses the editor", () => {
+    const other = document.createElement("button");
+    document.body.append(other);
+    const onChange = vi.fn(() => other.focus());
+    const el = mount(<EditorToolbar groups={withChoice({}, onChange)} />);
+    const select = selectOf(el);
+    const change = () => act(() => { select.value = "heading2"; select.dispatchEvent(new Event("change", { bubbles: true })); });
+    select.focus();
+    key(select, "ArrowDown");
+    change();
+    expect(document.activeElement).toBe(select);
+    // A pointer choice leaves focus where the command put it.
+    act(() => { select.dispatchEvent(new Event("pointerdown", { bubbles: true })); });
+    change();
+    expect(document.activeElement).toBe(other);
+    other.remove();
+  });
+
   it("shows a disabled dash when no option applies", () => {
     const el = mount(<EditorToolbar groups={withChoice({ value: null })} />);
     const select = selectOf(el);
