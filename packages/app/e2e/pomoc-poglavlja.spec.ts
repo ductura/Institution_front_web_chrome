@@ -36,7 +36,8 @@ test.describe("ED-36 writing help of a chapter", () => {
     await page.keyboard.press("Enter");
     await page.keyboard.type("Uvod");
     await page.keyboard.press("Control+Alt+2");
-    await expect(editor.locator("h2", { hasText: "Uvod" })).toBeVisible();
+    // The template (L7) already opens with an "Uvod" chapter; the one typed here is the last.
+    await expect(editor.locator("h2", { hasText: "Uvod" }).last()).toBeVisible();
 
     const help = page.locator("[data-chapter-help]");
     await expect(help).toBeVisible();
