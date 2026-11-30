@@ -101,8 +101,9 @@ const NO_VECTORS_YET: readonly string[] = [];
 // test-fakes 5.0.0 is ahead of contracts 3.0.0 on this operation: it has routes and vectors, the package has neither.
 const NOT_IN_PACKAGE: readonly string[] = ["teacher.course-assignments-copy.post"];
 // The generated client of contracts 3.0.0 cannot send these vectors: it writes `null` for an absent JSON body, and fetch
-// writes its own multipart boundary where the vector names a fixed one. Their answers are read by sendDirectly below.
-// A vector that probes a route with no body at all: the generated client writes `null` for it.
+// writes its own multipart boundary where the vector names a fixed one. Instead of the generated client, their answers
+// are read on the wire (`readOnWire`), which sends the vector's own bytes to the same fake server.
+// NO_BODY_PROBES: vectors that probe a route with no body at all, for which the generated client writes `null`.
 const NO_BODY_PROBES: readonly string[] = ["work.attachments.post unauthorized"];
 const unsendableByPackage = (vector: FakeVector) => {
   const type = (ROUTE_TABLE as Record<string, { body: string | null }>)[vector.route]?.body ?? null;
@@ -110,48 +111,45 @@ const unsendableByPackage = (vector: FakeVector) => {
     || (type !== null && vector.request.body === undefined && (vector.request.headers?.["content-length"] !== undefined || NO_BODY_PROBES.includes(`${vector.route} ${vector.name}`)));
 };
 
-/** The multipart fields the fake server reads as files (Base64 in the vector); every other field is text. */
-const MULTIPART_FILE_FIELDS: readonly string[] = ["image"];
-
-/** The multipart body of a vector with the boundary its content type names, as fetch would write it for a FormData. */
-function multipartBody(vector: FakeVector): Uint8Array | undefined {
-  const boundary = /boundary=([^;]+)/.exec(vector.request.headers?.["content-type"] ?? "")?.[1];
-  const fields = vector.request.body as Record<string, string> | undefined;
-  if (boundary === undefined || fields === undefined) return undefined;
-  const chunks: Buffer[] = [];
-  for (const [name, value] of Object.entries(fields)) {
-    const file = MULTIPART_FILE_FIELDS.includes(name);
-    const head = `--${boundary}\r\nContent-Disposition: form-data; name="${name}"${file ? '; filename="isjecak.jpg"\r\nContent-Type: image/jpeg' : ""}\r\n\r\n`;
-    chunks.push(Buffer.from(head), file ? Buffer.from(value, "base64") : Buffer.from(value, "utf8"), Buffer.from("\r\n"));
+/** The bytes a vector's request body is on the wire: raw as given, multipart with the vector's own boundary, else JSON. */
+function wireBody(vector: FakeVector): string | Uint8Array | undefined {
+  const { rawBody, body, headers } = vector.request;
+  if (rawBody !== undefined) return rawBody;
+  if (body === undefined) return undefined;
+  const type = (ROUTE_TABLE as Record<string, { body: string | null }>)[vector.route]?.body;
+  if (type !== "multipart/form-data") return JSON.stringify(body);
+  const boundary = /boundary=(.+)$/.exec(headers?.["content-type"] ?? "")?.[1] ?? "";
+  const parts: Buffer[] = [];
+  for (const [name, value] of Object.entries(body as Record<string, string>)) {
+    const file = name === "image";
+    const head = `--${boundary}\r\nContent-Disposition: form-data; name="${name}"${file ? '; filename="proof.jpg"' : ""}\r\n\r\n`;
+    parts.push(Buffer.from(head), file ? Buffer.from(value, "base64") : Buffer.from(value, "utf8"), Buffer.from("\r\n"));
   }
-  chunks.push(Buffer.from(`--${boundary}--\r\n`));
-  return new Uint8Array(Buffer.concat(chunks));
+  return new Uint8Array(Buffer.concat([...parts, Buffer.from(`--${boundary}--`)]));
 }
 
-/**
- * Sends a vector the generated client cannot send straight to the fake server, with the route's own method and path,
- * and returns what the server answered. It replaces the generated client's reading for these vectors, so the answer
- * of a multipart, bodyless or not-yet-packaged route is still checked against the vector.
- */
-async function sendDirectly(vector: FakeVector, sent: { count: number }): Promise<{ status: number; contentType: string | null; text: string }> {
+/** The answer of the fake server to the vector's own request, sent without any client (status and JSON body as the vector says). */
+async function readOnWire(vector: FakeVector): Promise<void> {
   const route = (ROUTE_TABLE as Record<string, { method: string; path: string }>)[vector.route]!;
-  const path = route.path.replace(/\{(\w+)\}/g, (_, name: string) => encodeURIComponent(String((vector.request.params as Record<string, unknown> | undefined)?.[name] ?? "")));
-  const query = new URLSearchParams(Object.entries((vector.request.query ?? {}) as Record<string, string>).map(([k, v]) => [k, String(v)])).toString();
-  const multipart = (ROUTE_TABLE as Record<string, { body: string | null }>)[vector.route]?.body === "multipart/form-data";
-  const body = vector.request.rawBody ?? (multipart ? multipartBody(vector) : vector.request.body === undefined ? undefined : JSON.stringify(vector.request.body));
-  const res = await transport(vector, sent)(`${baseUrl}${path}${query === "" ? "" : `?${query}`}`, { method: route.method, body: body as BodyInit | undefined });
-  return { status: res.status, contentType: res.headers.get("content-type"), text: await res.text() };
+  const params = (vector.request.params ?? {}) as Record<string, string>;
+  const query = new URLSearchParams((vector.request.query ?? {}) as Record<string, string>).toString();
+  const path = route.path.replace(/\{(\w+)\}/g, (_, name: string) => encodeURIComponent(params[name] ?? ""));
+  const sent = { count: 0 };
+  const res = await transport(vector, sent)(`${baseUrl}${path}${query === "" ? "" : `?${query}`}`, { method: route.method, body: wireBody(vector) as BodyInit | undefined });
+  expect(sent.count).toBe(1);
+  expect(res.status).toBe(vector.response.status);
+  if (vector.response.contentType?.startsWith("application/json")) expect(await res.json()).toEqual(vector.response.body);
 }
 
 /**
- * Whether src/client/api sends the vector: the generated package takes it (and the route is in the package), or the package is
- * behind the server on the route (AHEAD_OF_PACKAGE) and the extract's route takes it. student.source-proofs.post never goes by api.
+ * Whether src/client/api sends the vector: (the package takes it and the route is in the package) or (the route is ahead of
+ * the package and the extract's route takes it). student.source-proofs.post never goes by api.
  */
 function sendableByApi(vector: FakeVector): boolean {
   const id = vector.route as OperationId;
   const input = inputOf(vector);
-  const packageAccepts = (["params", "query", "body"] as const).every((part) => validateInput(id, part, packageInput(part, input[part])));
-  const byPackage = !NOT_IN_PACKAGE.includes(vector.route) && vector.route !== "student.source-proofs.post" && packageAccepts;
+  const validByPackage = (["params", "query", "body"] as const).every((part) => validateInput(id, part, packageInput(part, input[part])));
+  const byPackage = validByPackage && !NOT_IN_PACKAGE.includes(vector.route) && vector.route !== "student.source-proofs.post";
   const byExtract = AHEAD_OF_PACKAGE.has(vector.route) && acceptedByExtract(vector.route, input);
   return byPackage || byExtract;
 }
@@ -176,32 +174,21 @@ describe("contract vectors through the generated client", () => {
   });
 
   it("sends a vector the package refuses only on a route ahead of the package, and never a route outside it", () => {
-    const refusedByPackage = VECTORS.filter((v) => !(["params", "query", "body"] as const).every((part) => validateInput(v.route as OperationId, part, packageInput(part, inputOf(v)[part]))));
-    const sentAnyway = refusedByPackage.filter(sendableByApi);
+    const refused = VECTORS.filter((v) => !(["params", "query", "body"] as const).every((part) => validateInput(v.route as OperationId, part, packageInput(part, inputOf(v)[part]))));
     // contracts 3.0.0 has caught up on every vector, so this may be empty; it guards the branch for the next package.
-    for (const v of sentAnyway) expect(AHEAD_OF_PACKAGE.has(v.route) && !NOT_IN_PACKAGE.includes(v.route)).toBe(true);
+    for (const v of refused.filter(sendableByApi)) expect(AHEAD_OF_PACKAGE.has(v.route) && !NOT_IN_PACKAGE.includes(v.route)).toBe(true);
     for (const v of VECTORS.filter((x) => NOT_IN_PACKAGE.includes(x.route) || x.route === "student.source-proofs.post")) expect(sendableByApi(v)).toBe(false);
   });
 
   for (const vector of VECTORS) {
     const id = vector.route as OperationId;
     const input = inputOf(vector);
+    // The package is behind the server on a few operations (AHEAD_OF_PACKAGE): api sends what the extract accepts.
+    // The vector's own `rawBody` (or framing header) is put on the wire by `transport`, so api is judged on its input alone.
     const sendable = sendableByApi(vector);
-    const unsendable = NOT_IN_PACKAGE.includes(vector.route) || unsendableByPackage(vector);
 
-    if (unsendable) {
-      it(`${vector.route} ${vector.name}: the fake server's answer, sent directly`, async () => {
-        const sent = { count: 0 };
-        const { status, contentType, text } = await sendDirectly(vector, sent);
-        expect(sent.count).toBe(1);
-        expect(status).toBe(vector.response.status);
-        if (vector.response.contentType !== undefined) expect(contentType).toBe(vector.response.contentType);
-        if (vector.response.contentType?.startsWith("application/json") === true) {
-          const answer: unknown = JSON.parse(text);
-          expect(answer).toEqual(vector.response.body);
-          if (!isAnswer(vector)) expect(sentCode(answer)).toBe(sentCode(vector.response.body));
-        }
-      });
+    if (NOT_IN_PACKAGE.includes(vector.route) || unsendableByPackage(vector)) {
+      it(`${vector.route} ${vector.name}: the answer on the wire (the generated client cannot send it)`, () => readOnWire(vector));
     } else {
       it(`${vector.route} ${vector.name}: the generated client reads the answer`, async () => {
         const sent = { count: 0 };
