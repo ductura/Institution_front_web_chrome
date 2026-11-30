@@ -8,11 +8,11 @@ import { citationRange, insertCitation } from "@/components/editor/citations/cit
 import { useLocalEditor, useLocalSignedOut } from "@/components/editor/LocalDocument";
 import SourceList from "@/components/editor/sources/panel/SourceList";
 import styles from "./LiteratureList.module.css";
-import { documentCitations, documentSources } from "@/components/editor/sources/proofs/proof-sources";
+import { documentSources } from "@/components/editor/sources/proofs/proof-sources";
 import { QuickSource } from "@/components/editor/sources/quick-source/QuickSource";
 import { createSourceLookup } from "@/components/editor/sources/quick-source/server-lookup";
 import {
-  addSourceTransaction, citationCount, editSourceTransaction, jumpTo, linkPlaceTransaction, listedSources,
+  addSourceTransaction, citationCount, citedSourcesIn, editSourceTransaction, jumpTo, linkPlaceTransaction, listedSources,
   placeExcerpt, unsourcedCitationPlaces, removeSourceTransaction, sourceDraftOf,
 } from "./mention-model";
 import { sourcesMentionHr as t } from "./messages.hr";
@@ -67,16 +67,9 @@ export function LiteratureList() {
   const [wholeWork, setWholeWork] = useState(listsStartWholeWork);
   const byChapter = !wholeWork && chapter !== null;
   const places = useMemo(() => (byChapter ? allPlaces.filter(({ pos }) => pos >= chapter.from && pos < chapter.to) : allPlaces), [allPlaces, byChapter, chapter]);
-  const citedHere = useMemo(() => {
-    const ids = new Set<string>();
-    if (!doc || !byChapter) return ids;
-    doc.nodesBetween(chapter.from, chapter.to, (node) => {
-      if (node.type.name !== "citation") return true;
-      for (const c of documentCitations({ type: "citation", attrs: node.attrs as Record<string, unknown> })) ids.add(c.sourceId);
-      return false;
-    });
-    return ids;
-  }, [doc, byChapter, chapter]);
+  const citedHere = useMemo(
+    () => (doc && byChapter ? citedSourcesIn(doc, chapter.from, chapter.to) : new Set<string>()),
+    [doc, byChapter, chapter]);
   const bib = useMemo(() => bibSources(json), [json]);
   if (signedOut || !editor || !doc) return null;
   const editable = editor.isEditable;
