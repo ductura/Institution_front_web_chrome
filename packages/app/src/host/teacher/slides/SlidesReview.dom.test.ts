@@ -69,6 +69,16 @@ describe("SlidesOrWork", () => {
     expect(host.textContent).not.toContain("TEKSTNA STRANICA");
   });
 
+  it("shows the milestone review beside the slides, and not beside a text work (WEB#1360)", async () => {
+    const mountBelow = async (answer: unknown) => {
+      await act(async () => { root.render(h(SlidesOrWork, { documentId: "doc-1", path: "/nastavnik/rad/doc-1", fallback: h("p", null, "TEKSTNA STRANICA"), below: h("p", null, "ETAPE ZA PREGLED"), read: async () => answer as never })); });
+    };
+    await mountBelow({ kind: "slides", revisions, more: false });
+    expect(host.textContent).toContain("ETAPE ZA PREGLED");
+    await mountBelow({ kind: "text" });
+    expect(host.textContent).toBe("TEKSTNA STRANICA");
+  });
+
   it("steps back through the revisions and shows the older state", async () => {
     await mount({ kind: "slides", revisions, more: true });
     expect(host.textContent).toContain(t.olderExist);
