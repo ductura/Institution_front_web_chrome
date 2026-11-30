@@ -19,7 +19,11 @@ vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("../../../context", () => ({ useHost: () => ({ base: "" }) }));
 vi.mock("../../../../../../../src/client/online-status", () => ({ useOnline: () => true }));
 vi.mock("../../../ProblemReportHelp", () => ({ default: () => h("button", { type: "button" }, "Prijavi problem") }));
-vi.mock("./local-hold", () => ({ deviceHasNewer: async () => false, sendLatestFromDevice: async () => null }));
+const device = { newer: false };
+vi.mock("./local-hold", () => ({
+  deviceHasNewer: async () => device.newer,
+  sendLatestFromDevice: async () => ({ documentId: "izmisljeni-dokument-1", revision: 3 }),
+}));
 vi.mock("../../../../../../../src/components/student/Submission", async (actual) => ({
   ...(await actual<object>()),
   readWork: async () => ({ kind: "ready", documentId: "izmisljeni-dokument-1", revision: 2, nodes: [{ type: "paragraph", children: [{ text: "Izmišljen tekst rada.", marks: [] }] }] }),
@@ -36,7 +40,7 @@ HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.
 const NOW = Date.parse("2026-11-30T12:00:00.000Z");
 let root: Root | null = null;
 beforeEach(() => {
-  push.mockReset(); submitWork.mockReset();
+  push.mockReset(); submitWork.mockReset(); device.newer = false;
   vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
   vi.setSystemTime(NOW);
 });
@@ -56,7 +60,7 @@ async function mount() {
 const button = (host: ParentNode, text: string) => [...host.querySelectorAll("button")].find((b) => b.textContent === text);
 
 /** Sends: submitWork reports a wait of `seconds` and answers only when `answer` is called. */
-async function sendIntoWait(host: HTMLElement, seconds: number) {
+async function sendIntoWait(host: HTMLElement, seconds: number, latest = false) {
   let answer: (outcome: SubmitOutcome) => void = () => {};
   let deps: SubmitDeps = {};
   submitWork.mockImplementation((_input: unknown, given: SubmitDeps) => {
@@ -67,6 +71,10 @@ async function sendIntoWait(host: HTMLElement, seconds: number) {
   await act(async () => { button(host, t.submit)?.click(); });
   await act(async () => { button(document.querySelector("dialog") as HTMLElement, t.submit)?.click(); });
   await settle();
+  if (latest) {
+    await act(async () => { button(document.querySelector("dialog") as HTMLElement, t.newer.latest)?.click(); });
+    await settle();
+  }
   return { answer: (o: SubmitOutcome) => answer(o), deps: () => deps };
 }
 
@@ -82,6 +90,16 @@ describe("WEB-429-PREDAJA step 4 while the server asks to wait", () => {
     expect(document.querySelector("[role=timer]")?.textContent).toBe("Pokušavam ponovno za 5 s.");
     expect(document.body.textContent).not.toMatch(/predan[oa]?\b(?! za)/i);
     expect(push).not.toHaveBeenCalled();
+  });
+
+  it("shows the wait in the newer-version dialog too, after the newest version was sent first", async () => {
+    device.newer = true;
+    const host = await mount();
+    await sendIntoWait(host, 4, true);
+    expect(submitWork).toHaveBeenCalledWith(expect.objectContaining({ revision: 3 }), expect.anything());
+    const dialog = document.querySelector("dialog") as HTMLElement;
+    expect(dialog.querySelector("[role=timer]")?.textContent).toBe("Pokušavam ponovno za 4 s.");
+    expect(dialog.textContent).not.toContain(t.newer.sendingLatest);
   });
 
   it("goes to the receipt only once the server's answer is predano", async () => {

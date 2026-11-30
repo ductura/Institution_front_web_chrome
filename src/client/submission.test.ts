@@ -325,7 +325,7 @@ describe("submitWork on 429 (WEB-429-PREDAJA, over a fake server)", () => {
     };
     const { early = 0, ...rest } = extra;
     const deps: SubmitDeps = {
-      local: WAITING, api: { baseUrl: BASE, fetchImpl }, now: () => clock, onWait: (w) => waits.push(w),
+      local: WAITING, api: { baseUrl: BASE, fetchImpl }, now: () => clock, onWait: (w) => waits.push(w), signal: new AbortController().signal,
       // `early`: the first timer fires that many ms too soon, as browsers' timers may.
       sleep: async (ms) => { clock += slept.length === 0 ? ms - early : ms; slept.push(ms); },
       ...rest,
@@ -386,6 +386,14 @@ describe("submitWork on 429 (WEB-429-PREDAJA, over a fake server)", () => {
   it("reads the state when a retry finds the first request recorded (409 already_requested)", async () => {
     const s = server([busy("3"), fromVector(requested)]);
     expect(await submitWork(SENT, s.deps)).toMatchObject({ kind: "stanje", revision: 6 });
+  });
+
+  it("does not wait for a caller that cannot stop the wait (no signal): nepoznato after one request", async () => {
+    const s = server([busy("1"), fromVector(ok)]);
+    const { signal: _none, ...unstoppable } = s.deps;
+    expect(await submitWork(SENT, unstoppable)).toEqual({ kind: "nepoznato" });
+    expect(s.sent).toHaveLength(1);
+    expect(s.waits).toEqual([]);
   });
 
   it("does not wait longer than the maximum: nepoznato after one request", async () => {

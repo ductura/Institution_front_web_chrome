@@ -216,7 +216,10 @@ export type SubmitDeps = {
   /** TODO(ugovor): student.submission.get; without it already_requested is `nepoznato`. */
   readonly local?: LocalCall;
   readonly api?: ApiOptions;
-  /** Ends a wait after a 429 (sign-out, the page closed): nothing more is sent, nothing local is touched. */
+  /**
+   * Ends a wait after a 429 (sign-out, the page closed): nothing more is sent, nothing local is touched.
+   * Waiting is opt-in: without a signal the caller cannot stop it, so a 429 stays `nepoznato` at once.
+   */
   readonly signal?: AbortSignal;
   /** Told of each wait after a 429, and `null` when it is over. */
   readonly onWait?: (wait: RetryWait | null) => void;
@@ -280,7 +283,8 @@ async function waitUntil(retryAt: number, deps: SubmitDeps): Promise<boolean> {
 
 /**
  * Sends one submission of what the student sees. Never throws. A 429 is sent
- * again, the same bytes, after its Retry-After (WEB-429-PREDAJA); after
+ * again, the same bytes, after its Retry-After when the caller can stop the
+ * wait (`signal`; WEB-429-PREDAJA); after
  * RETRY_ATTEMPTS requests, a wait over RETRY_MAX_MS or a stopped wait it is
  * `nepoznato`, never `predano` and never "not submitted".
  */
@@ -298,11 +302,14 @@ export async function submitWork(input: SubmitInput, deps: SubmitDeps = {}): Pro
   for (let attempt = 1; outcome === undefined; attempt += 1) {
     const answer = await attemptOnce(sent, deps);
     if (answer.kind === "answer") { outcome = answer.outcome; break; }
-    if (attempt >= RETRY_ATTEMPTS) return UNKNOWN;
-    const delay = retryDelayMs(answer.retryAfter, now());
+    // No signal, no wait: a request never goes out after the page that sent it is gone (review #1330).
+    if (deps.signal === undefined || attempt >= RETRY_ATTEMPTS) return UNKNOWN;
+    const answeredAt = now();
+    const delay = retryDelayMs(answer.retryAfter, answeredAt);
     if (delay > RETRY_MAX_MS) return UNKNOWN;
-    deps.onWait?.({ retryAt: now() + delay, attempt: attempt + 1 });
-    const waited = await waitUntil(now() + delay, deps);
+    const retryAt = answeredAt + delay;
+    deps.onWait?.({ retryAt, attempt: attempt + 1 });
+    const waited = await waitUntil(retryAt, deps);
     deps.onWait?.(null);
     // A sign-out during the wait is the end of the session; a closed page sends nothing more.
     if (deps.current !== undefined && !deps.current()) return EXPIRED;

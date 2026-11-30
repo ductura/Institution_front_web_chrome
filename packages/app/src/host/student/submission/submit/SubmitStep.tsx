@@ -365,7 +365,7 @@ function Step({ assignmentId, title, stage, dueAt, timing: given, declarationGat
           )}>
           <p className="note">{t.newer.text}</p>
           {late && <p className="note">{dialogLateLine(timing)}</p>}
-          {sending && <p className="note" role="status"><StepSpinner /> {sendingLatest ? t.newer.sendingLatest : retry.seconds === null ? t.inProgress : <RetryWaitText seconds={retry.seconds} />}</p>}
+          {sending && <p className="note" role="status"><StepSpinner /> {retry.seconds !== null ? <RetryWaitText seconds={retry.seconds} /> : sendingLatest ? t.newer.sendingLatest : t.inProgress}</p>}
         </Dialog>
       )}
     </div>
