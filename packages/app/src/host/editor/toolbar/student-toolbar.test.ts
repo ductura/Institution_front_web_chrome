@@ -87,7 +87,7 @@ describe("student toolbar over the editor", () => {
   it("keeps the labels and the shortcuts of the copied toolbar", () => {
     const e = editorWith();
     const groups = toolbarGroups(toolbarStateOf(stateOf(e)), toolbarCommands(e));
-    const shown = groups.flatMap((g) => g.actions.map((a) => ({ ...a, label: KEPT_LABELS[a.id as keyof typeof KEPT_LABELS] ?? a.label })));
+    const shown = groups.flatMap((g) => [...(g.choice?.options ?? []), ...g.actions].map((a) => ({ ...a, shortcut: "shortcut" in a ? a.shortcut : undefined, label: KEPT_LABELS[("id" in a ? a.id : a.value) as keyof typeof KEPT_LABELS] ?? a.label })));
     for (const tool of TOOLS.filter((t) => t.key !== "blockStyle")) {
       const action = shown.find((a) => a.label === tool.label);
       expect(action, tool.label).toBeTruthy();

@@ -54,12 +54,14 @@ export function ToolbarCounters({ editor }: { editor: Editor | null }) {
 
   return (
     <span role="group" aria-label={hr.counters} data-counters="">
+      <span data-tool-sep="" aria-hidden="true" />
       {counterButtons(counts).map((b) => (
         <Button key={b.id} tone="quiet" data-counter={b.id} title={b.tip} aria-label={`${b.label}: ${b.count}`} onClick={() => go(b.id)}>
           {b.label} <span aria-hidden="true">{b.count}</span>
         </Button>
       ))}
-      <Button ref={anchor} tone="quiet" aria-haspopup="dialog" aria-expanded={open} title={hr.tbSendTip}
+      {total > 0 && <span data-tool-sep="" aria-hidden="true" />}
+      <Button ref={anchor} tone="quiet" data-tool="send" aria-haspopup="dialog" aria-expanded={open} title={hr.tbSendTip}
         aria-label={total ? `${hr.tbSend}: ${total}` : hr.tbSend} onClick={() => setOpen((o) => !o)}>
         {hr.tbSend}{total ? <span aria-hidden="true"> {total}</span> : null}
       </Button>

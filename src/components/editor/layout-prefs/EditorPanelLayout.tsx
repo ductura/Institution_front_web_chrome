@@ -174,12 +174,8 @@ export function EditorPanelLayout({ header, tools, status, title, children, left
   return <EditorShellFrame className={styles.workspace} focus={focus} style={vars}
     header={<>
       <Button tone="quiet" aria-label={w.structureLabel} aria-expanded={narrowRail ? drawer === "left" : railVisible}
-        aria-keyshortcuts="Control+\ Meta+\"
-        onClick={() => narrowRail ? setDrawer("left") : setRailVisible(!railVisible)}>
-        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
-          <path d="M3 4.5h12M3 9h8M3 13.5h10" stroke="currentColor" strokeWidth="1.6" fill="none" strokeLinecap="round" />
-        </svg>
-      </Button>
+        aria-keyshortcuts="Control+\ Meta+\" data-shell-icon="rail"
+        onClick={() => narrowRail ? setDrawer("left") : setRailVisible(!railVisible)} />
       {header}
       <span className={shell.grow} />
       {narrowPanel && <Button tone="quiet" aria-label={w.panelTabs} aria-expanded={drawer === "right"}

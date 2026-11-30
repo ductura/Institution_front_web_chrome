@@ -54,6 +54,7 @@ import CommentBank from "../comment-bank/CommentBank";
 import { commentBankPort, draftCommentsPort } from "../comment-bank/port";
 import TeacherDirectEdit from "../direct-edit/TeacherDirectEdit";
 import { TEACHER_EDIT_WRITABLE, teacherEditPort } from "../direct-edit/port";
+import { WorkMilestones } from "../work-milestones/WorkMilestones";
 import { RubricMarks } from "./rubric/RubricMarks";
 import TextChecksCard from "./text-checks/TextChecksCard";
 import { teacherWorkMessages as workText } from "./messages.hr";
@@ -241,6 +242,7 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
               anchor={placeAnchor(view.document, draft) ? draft : null}
               onInsert={(inserted) => setInsertion((now) => ({ n: (now?.n ?? 0) + 1, text: inserted }))} />
             <RubricMarks key={`rubric:${documentId}`} documentId={documentId} call={rubricCall} />
+            <WorkMilestones key={`milestones:${documentId}`} documentId={documentId} call={rubricCall} />
             <ProposalsPanel documentId={documentId} send={proposalsPort} current={current} />
             {/* WEB-1704 (M6.7): changes since the last review, read from the server; marking only with a route. */}
             <ChangesSinceReview key={`changes:${documentId}`} documentId={documentId} port={changesPort} />

@@ -6,6 +6,23 @@ import { describe, expect, it } from "vitest";
 import nextConfig, { CODE_RUN_FRAME_CSP, FLOOR_CSP, FLOOR_CSP_SOURCES, HOME_CSP, SECURITY_HEADERS } from "../next.config";
 
 describe("next.config (LOK-WEB-6)", () => {
+  it("sends the root security.txt RFC 9116 asks for to the app's public file, and rewrites nothing outside the basePath to itself", async () => {
+    expect(await nextConfig.redirects?.()).toContainEqual({
+      source: "/.well-known/security.txt",
+      destination: "/aplikacija/.well-known/security.txt",
+      basePath: false,
+      permanent: false,
+    });
+    // next build refuses a basePath-false rewrite to a path of its own (invalid-external-rewrite).
+    const rewrites = await nextConfig.rewrites?.();
+    for (const rule of Array.isArray(rewrites) ? rewrites : [])
+      if (rule.basePath === false) expect(rule.destination).toMatch(/^https?:\/\//);
+    const text = readFileSync(join(import.meta.dirname, "../public/.well-known/security.txt"), "utf8");
+    expect(text).toMatch(/^Contact: mailto:sigurnost@ductura\.org$/m);
+    expect(text).toMatch(/^Expires: \d{4}-\d{2}-\d{2}T/m);
+    expect(text).toMatch(/^Canonical: https:\/\/ductura\.org\/\.well-known\/security\.txt$/m);
+  });
+
   it("lets next dev serve its scripts and HMR to a page opened on 127.0.0.1", () => {
     expect(nextConfig.allowedDevOrigins).toContain("127.0.0.1");
   });

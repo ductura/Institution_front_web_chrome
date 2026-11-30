@@ -47,7 +47,7 @@
 .places a { display: inline-flex; align-items: center; min-height: 32px; }
 
 .kv { display: flex; justify-content: space-between; gap: 12px; }
-.kv b { font: 500 13.5px/1.4 var(--ff-mono); text-align: right; }
+.kv b { font: 500 13.5px/1.4 var(--ff-ui); font-variant-numeric: tabular-nums; text-align: right; }
 .ev { display: flex; justify-content: space-between; align-items: baseline; gap: 4px 8px; flex-wrap: wrap; }
 .acts { display: flex; flex-wrap: wrap; gap: 8px; }
 .mono { font: 12.5px/1.5 var(--ff-mono); overflow-wrap: anywhere; margin: 0; }

@@ -1,0 +1,148 @@
+import { expect, test, type Page } from '@playwright/test';
+
+import { app, appBase, webOrigin } from './stog';
+import { describePageOnFailure, signInThroughPreloader, type SeedAccount } from './student';
+
+// QA-NAV-KLIK (Ductus#2063, 30. 11.): every navigation item a student, a teacher and a signed-out
+// visitor can click leads where it says, on a desktop and on a phone width. The expected
+// destinations were written down before the items were clicked, and they live in the tables below:
+// a new item or a changed destination is one row. The browser's settled address and the page's
+// heading are checked, not the HTTP status: an address without a page also answers 200 and only
+// then sends a signed-out visitor to sign-in. Items whose destination the owner has not decided yet
+// (the public help, contact, privacy, terms and downloads pages) are not listed here.
+
+describePageOnFailure();
+
+type Row = { readonly link: string; readonly path: string | RegExp; readonly heading: string | RegExp };
+
+const DESKTOP = { width: 1366, height: 900 };
+const PHONE = { width: 390, height: 844 };
+const OPEN_MS = 30_000;
+
+/** The shell's own items, the same for both roles: the footer of the side navigation and the account place. */
+const SHELL: readonly Row[] = [
+  { link: 'Kako Ductura radi', path: app('/kako-radi'), heading: 'Kako Ductura radi' },
+  { link: 'Izjava o pristupačnosti', path: app('/pristupacnost'), heading: 'Izjava o pristupačnosti' },
+  { link: 'Postavke profila', path: app('/profil'), heading: 'Postavke profila' },
+];
+
+const ROLES: readonly { readonly name: string; readonly account: SeedAccount; readonly home: string; readonly rows: readonly Row[] }[] = [
+  {
+    name: 'student',
+    account: 'demo-student',
+    home: app('/zadaci'),
+    rows: [
+      { link: 'Moji zadaci', path: app('/zadaci'), heading: 'Vaš studentski prostor' },
+      { link: 'Moji kolegiji', path: app('/zadaci/kolegiji'), heading: 'Moji kolegiji' },
+      { link: 'Moji radovi', path: app('/zadaci/radovi'), heading: 'Moji radovi' },
+      // "Radni prostor" opens the student's current work.
+      { link: 'Radni prostor', path: new RegExp(`^${appBase}/rad(/[^/]+)?$`), heading: /\S/ },
+      { link: 'Upis u kolegij', path: app('/upis'), heading: 'Upiši kolegij' },
+      { link: 'Upitnici', path: app('/zadaci/upitnici'), heading: 'Upitnici' },
+      { link: 'Gradivo za kodiranje', path: app('/zadaci/gradivo-kodiranja'), heading: 'Gradivo za kodiranje' },
+      { link: 'Izvoz kodiranja', path: app('/zadaci/kodiranje-izvoz'), heading: 'Izvoz kodiranja' },
+      { link: 'Dnevnik prakse', path: app('/zadaci/dnevnik-prakse'), heading: 'Dnevnik prakse' },
+      ...SHELL,
+    ],
+  },
+  {
+    name: 'nastavnik',
+    account: 'demo-teacher',
+    home: app('/nastavnik'),
+    rows: [
+      { link: 'Moji kolegiji', path: app('/nastavnik'), heading: 'Moji kolegiji' },
+      { link: 'Brz put', path: app('/nastavnik/brz-put'), heading: 'Brz put' },
+      { link: 'Radovi uz mentora', path: app('/nastavnik/mentorstva'), heading: 'Radovi uz mentora' },
+      { link: 'Zbirni', path: app('/nastavnik/zbirni'), heading: 'Zbirni pregled' },
+      ...SHELL,
+    ],
+  },
+];
+
+/** The public home page: the section links of its header (desktop only) and the pages of its footer. */
+const LANDING_SECTIONS: readonly { readonly link: string; readonly id: string }[] = [
+  { link: 'Kako radi', id: 'kako' },
+  { link: 'Za nastavnike', id: 'nastavnik' },
+  { link: 'Privatnost', id: 'privatnost' },
+  { link: 'Za ustanove', id: 'ustanove' },
+];
+const LANDING_FOOTER: readonly Row[] = [
+  { link: 'Pristupačnost', path: '/pristupacnost', heading: 'Izjava o pristupačnosti' },
+  { link: 'Stanje sustava', path: '/stanje', heading: 'Stanje sustava' },
+];
+const SIGN_IN_FOOTER: readonly Row[] = [
+  { link: 'Pomoć', path: app('/prijava'), heading: /\S/ },
+  { link: 'Pristupačnost', path: app('/pristupacnost'), heading: 'Izjava o pristupačnosti' },
+  { link: 'Stanje sustava', path: app('/stanje'), heading: 'Stanje sustava' },
+];
+
+async function landsOn(page: Page, row: Row) {
+  await expect(page).toHaveURL((url) => url.origin === webOrigin
+    && (typeof row.path === 'string' ? url.pathname === row.path : row.path.test(url.pathname)), { timeout: OPEN_MS });
+  await expect(page.getByRole('heading', { level: 1 }).first()).toHaveText(row.heading, { timeout: OPEN_MS });
+}
+
+for (const [width, viewport] of [['računalo', DESKTOP], ['mobitel', PHONE]] as const) {
+  test.describe(`odredišta izbornika (${width})`, () => {
+    test.use({ viewport });
+
+    for (const role of ROLES) {
+      test(`${role.name}: svaka stavka bočne navigacije vodi na svoju stranicu`, async ({ page }) => {
+        await signInThroughPreloader(page, role.account);
+        await expect(page).toHaveURL(`${webOrigin}${role.home}`, { timeout: OPEN_MS });
+        for (const row of role.rows) {
+          await test.step(row.link, async () => {
+            await page.goto(role.home);
+            // On a phone the side navigation is a drawer behind "Izbornik".
+            const menu = page.getByRole('button', { name: 'Izbornik', exact: true });
+            const link = page.locator('aside').getByRole('link', { name: row.link, exact: true });
+            // Opening and following are retried together: a click before hydration is lost, and the
+            // drawer can close again while the page settles.
+            await expect(async () => {
+              if (await menu.isVisible() && (await menu.getAttribute('aria-expanded')) !== 'true') await menu.click();
+              await link.click({ timeout: 2_000 });
+            }).toPass({ timeout: OPEN_MS });
+            await landsOn(page, row);
+          });
+        }
+      });
+    }
+
+    test('javna naslovnica: odjeljci zaglavlja i stranice podnožja', async ({ page }) => {
+      await page.goto('/');
+      if (viewport === DESKTOP) {
+        for (const section of LANDING_SECTIONS) {
+          await test.step(section.link, async () => {
+            await page.getByRole('banner').getByRole('link', { name: section.link, exact: true }).click();
+            await expect(page).toHaveURL(`${webOrigin}/#${section.id}`);
+            await expect(page.locator(`#${section.id}`)).toBeInViewport();
+          });
+        }
+      }
+      await test.step('Prijava', async () => {
+        await page.getByRole('banner').getByRole('link', { name: 'Prijava', exact: true }).click();
+        await expect(page).toHaveURL((url) => url.origin === webOrigin && (url.pathname === '/ulaz' || url.pathname === app('/prijava')), { timeout: OPEN_MS });
+      });
+      for (const row of LANDING_FOOTER) {
+        await test.step(row.link, async () => {
+          await page.goto('/');
+          await page.getByRole('contentinfo').getByRole('link', { name: row.link, exact: true }).click();
+          await landsOn(page, row);
+        });
+      }
+    });
+
+    test('ekran prijave: put na naslovnicu i podnožje', async ({ page }) => {
+      await page.goto(app('/prijava'));
+      await page.getByRole('banner').getByRole('link', { name: 'Na naslovnicu', exact: true }).click();
+      await expect(page).toHaveURL(`${webOrigin}/`, { timeout: OPEN_MS });
+      for (const row of SIGN_IN_FOOTER) {
+        await test.step(row.link, async () => {
+          await page.goto(app('/prijava'));
+          await page.getByRole('contentinfo').getByRole('link', { name: row.link, exact: true }).click();
+          await landsOn(page, row);
+        });
+      }
+    });
+  });
+}
