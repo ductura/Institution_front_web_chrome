@@ -61,7 +61,6 @@ import { FootnoteDialogHost } from "../editor/footnote/FootnoteHost";
 import { StudentToolbar } from "../editor/toolbar/StudentToolbar";
 import { SelectionBubbleHost } from "../editor/selection-bubble/SelectionBubbleHost";
 import { CodeRunMount } from "../editor/code-run/CodeRunPanel";
-import { TableOfContentsMount } from "../editor/toc/TableOfContentsMount";
 import { SheetToc } from "../editor/toc/SheetToc";
 import { SheetAbbreviations, type AbbreviationsEditor } from "../editor/abbreviations/SheetAbbreviations";
 import type { TocEditor } from "../../../../editor-core/src/outline/index.ts";
@@ -209,7 +208,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
                 <SheetAbbreviations editor={editor as unknown as AbbreviationsEditor | null} scope={scope} documentId={documentId} />
               </>,
             }}
-            leftSections={({ documentId }) => ({ ...leftSectionsFor(assignmentId, documentId, read.dueAt, undefined, courseIdOf(assignments, assignmentId) !== null), chapter: <><TableOfContentsMount /><ChapterPanel workId={assignmentId} /></>,
+            leftSections={({ documentId }) => ({ ...leftSectionsFor(assignmentId, documentId, read.dueAt, undefined, courseIdOf(assignments, assignmentId) !== null), chapter: <ChapterPanel workId={assignmentId} />,
               footer: <RailFooter range={frame.range} dueAt={read.dueAt} />,
               chapterMarks: (headingId, words, show) => <ChapterMarks workId={assignmentId} headingId={headingId} words={words} show={show} /> })}
             renderPdf={(version) => <PdfExport assignmentId={assignmentId} version={version} here={`/rad/${assignmentId}`} />}
