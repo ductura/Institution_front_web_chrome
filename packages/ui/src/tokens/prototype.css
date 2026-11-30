@@ -931,6 +931,7 @@ body:not(:has(#prijava-kartica, #pocetna-naslov)) {
    heading inside it, and panels stand 24 px apart. For sections directly under a page title. */
 .sec-panel {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
   min-width: 0;
   padding: var(--space-4) var(--space-5) var(--space-5);
@@ -939,5 +940,6 @@ body:not(:has(#prijava-kartica, #pocetna-naslov)) {
   background: var(--glass-fill), var(--glass-panel);
   box-shadow: var(--glass-sheen);
 }
+.sec-panel > * { min-width: 0; }
 .sec-panel > :is(h2, h3, p, ul, ol) { margin: 0; }
 .sec-panel + .sec-panel { margin-top: var(--space-6); }
