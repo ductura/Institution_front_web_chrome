@@ -13,11 +13,23 @@ export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   size?: "regular" | "small" | "dense";
   /** Work in progress: the button stays focusable but does nothing (aria-disabled). */
   busy?: boolean;
+  /** Success: the label gives way to a check and the button pulses once; the caller clears it after ~1.6 s. */
+  done?: boolean;
   /** React 19 passes a ref as a prop; a dialog's initialFocus points here (WEB-04). */
   ref?: Ref<HTMLButtonElement>;
 };
 
-export function Button({ tone = "primary", size = "regular", busy = false, type = "button", className, onClick, "aria-disabled": ariaDisabled, ...rest }: ButtonProps) {
+export function Button({
+  tone = "primary",
+  size = "regular",
+  busy = false,
+  done = false,
+  type = "button",
+  className,
+  onClick,
+  "aria-disabled": ariaDisabled,
+  ...rest
+}: ButtonProps) {
   return (
     <button
       {...rest}
@@ -26,8 +38,11 @@ export function Button({ tone = "primary", size = "regular", busy = false, type 
       data-tone={tone}
       data-size={size === "regular" ? undefined : size}
       aria-busy={busy || undefined}
+      data-done={done && !busy ? "" : undefined}
       // The caller's own aria-disabled (a step that is not open yet, the prototype's dimmed "Dalje") shows as well.
-      aria-disabled={busy || ariaDisabled === true || ariaDisabled === "true" || undefined}
+      aria-disabled={
+        busy || ariaDisabled === true || ariaDisabled === "true" || undefined
+      }
       // aria-disabled alone would still submit a form: a busy click does nothing.
       onClick={busy ? (event) => event.preventDefault() : onClick}
     />
