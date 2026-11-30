@@ -97,6 +97,7 @@ export const toolbarBehaviourHr = {
   viewToc: "Sadržaj na listu",
   viewDiff: "Promjene od predaje mentoru",
   viewHistory: "Povijest rada",
+  viewShortcuts: "Prečaci",
   viewFirstLines: "Prvi redovi",
   // ED-99: prototype acad.js `acTypo`.
   viewTypo: "Tipografija dok tipkam",
@@ -124,6 +125,15 @@ export const toolbarBehaviourHr = {
   cntSrcTip: "Skok na sljedeći navod koji nije povezan s izvorom",
   tbSend: "Pošalji mentoru",
   tbSendTip: "Što još čeka prije slanja",
+  // ED-PROTOTIP-USKLADI (5): the bar's own Navod, Komentar and Za provjeru (prototype #tools data-act cite, comment, hole) and Mirni način.
+  barCite: "Navod",
+  barCiteTip: "Navod (ili upišite @)",
+  barComment: "Komentar",
+  barCommentTip: "Komentar uz označeni tekst (Ctrl+Alt+M ili desni klik)",
+  barHole: "Za provjeru",
+  barHoleTip: "Za provjeru: nastavite pisati, vratite se poslije",
+  barFocus: "Mirni način",
+  barFocusTip: "Mirni način (Ctrl+.)",
   sendTitle: "Prije slanja mentoru",
   sendHole: ["mjesto za provjeru", "mjesta za provjeru", "mjesta za provjeru"],
   sendCmt: ["otvoren komentar", "otvorena komentara", "otvorenih komentara"],

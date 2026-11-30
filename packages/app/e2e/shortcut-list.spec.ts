@@ -1,9 +1,10 @@
-// ED-03 (NF2-P5, P2-2): one shortcut list. Ctrl+/, "?" outside the text and the "Prečaci" button
+// ED-03 (NF2-P5, P2-2): one shortcut list. Ctrl+/, "?" outside the text and the Prikaz "Prečaci" item
 // open the same dialog, and every row it shows is pressed here in the real editor: a row whose
 // keys do nothing fails, and a new row without a probe fails too. Invented assignment, invented server.
 import { axe, hiddenFocus, setTheme } from "./a11y/check";
 
 import { expect, test, type Page } from "./fixtures/test";
+import { skipGuide } from "./fixtures/guide";
 
 import { shortcutListGroups, SHORTCUTS } from "../../../src/components/editor/commands/shortcut-definitions";
 
@@ -33,6 +34,7 @@ async function openEditor(page: Page, path = PATH) {
   await page.goto(path);
   const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
   await expect(editor).toBeVisible({ timeout: 20_000 });
+  await skipGuide(page);
   // At 390 px the guide panel lies over the text; the keyboard reaches the editor anyway.
   await editor.focus();
   await page.keyboard.press("Control+End");
@@ -225,7 +227,7 @@ test("Lab S13: moves a formatted quotation with its citation past initials and a
   await expect(paragraph).toHaveAttribute("data-node-id", blockId!);
 });
 
-test("Ctrl+/, ? and the Prečaci button open the same one list, with the rows of the one definition", async ({ page }) => {
+test("Ctrl+/, ? and the Prikaz Prečaci item open the same one list, with the rows of the one definition", async ({ page }) => {
   await openEditor(page);
   const rows = shortcutListGroups(true).flatMap(({ items }) => items.map(({ label }) => label));
 
@@ -241,7 +243,8 @@ test("Ctrl+/, ? and the Prečaci button open the same one list, with the rows of
   await expect(page.getByRole("dialog")).toHaveCount(1);
   await page.keyboard.press("Escape");
 
-  await page.getByRole("button", { name: "Prečaci" }).click();
+  await page.locator('[data-editor-chrome] button[data-tool="view"]').click();
+  await page.getByRole("menuitem", { name: /^Prečaci/ }).click();
   await expect(list(page)).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(1);
   expect(await list(page).locator("li").allInnerTexts()).toEqual(fromKeys);
