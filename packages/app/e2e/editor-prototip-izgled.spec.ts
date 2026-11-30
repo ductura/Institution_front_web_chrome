@@ -158,6 +158,12 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await page.keyboard.press("Escape");
     await expect(menu).toHaveCount(0);
     await expect(more).toBeFocused();
+    // From the keyboard the focus goes into the menu at once (its first action), not through the rest of the outline.
+    await page.keyboard.press("Enter");
+    await expect(menu).toBeVisible();
+    await expect(menu.locator("button:not(:disabled)").first()).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(more).toBeFocused();
   });
   test("1440: the top bar is the prototype's, in its order; Raspored is a quiet icon and Povijest rada is in Prikaz", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });

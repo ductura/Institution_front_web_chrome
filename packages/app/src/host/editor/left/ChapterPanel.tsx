@@ -54,6 +54,19 @@ export function ChapterPanel({ workId }: { workId: string }) {
     setConfirm(false);
   }), []);
   const closeMenu = () => { setMenu(false); setConfirm(false); };
+  // The Popover does not move the focus in, and it stands after the whole outline in the tab order: on opening, the focus goes
+  // to the menu's first action, so a keyboard user is in it at once. When the menu closes with the focus nowhere (an action
+  // that closed it, or its own button removed), the focus goes back to the "…" it was opened from.
+  const menuBox = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!menu) {
+      const back = menuAnchor.current;
+      if (back?.isConnected && (document.activeElement === null || document.activeElement === document.body)) back.focus();
+      return;
+    }
+    const frame = requestAnimationFrame(() => menuBox.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [menu]);
   const key = toc.currentKey;
   const entry = toc.entries.find((e) => e.key === key);
   const index = toc.entries.findIndex((e) => e.key === key);
@@ -152,7 +165,7 @@ export function ChapterPanel({ workId }: { workId: string }) {
       </div>
       <Button ref={moreButton} tone="quiet" aria-expanded={menu} aria-label={t.chapter.moreLabel} onClick={() => { menuAnchor.current = moreButton.current; setMenu(!menu); setConfirm(false); }}>{t.chapter.more}</Button>
       <Popover open={menu} anchor={menuAnchor} label={t.chapter.moreLabel} onClose={closeMenu}>
-        <div className={styles.menu} role="group" aria-label={t.chapter.moreLabel}>
+        <div ref={menuBox} className={styles.menu} role="group" aria-label={t.chapter.moreLabel}>
           <Button tone="quiet" disabled={!live || entry.level >= 3} onClick={addSub}>{t.chapter.addSub}</Button>
           <Button tone="quiet" disabled={!live} onClick={rename}>{t.chapter.rename}</Button>
           <Button tone="quiet" disabled={!live || entry.level <= 1} onClick={() => setLevel(-1)}>{t.chapter.raise}</Button>
