@@ -45,7 +45,6 @@ async function openEditor(page: Page) {
   await page.goto(PATH);
   const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
   await expect(editor).toBeVisible({ timeout: 20_000 });
-  await skipGuide(page);
   return editor;
 }
 
@@ -53,6 +52,9 @@ async function typeOffline(page: Page, context: BrowserContext) {
   const editor = await openEditor(page);
   await context.setOffline(true);
   await expect(chip(page)).toContainText("Izvan mreže");
+  // Offline first, then the guide: waiting for the guide online would let a commit leave, and the route above never answers
+  // it, so that request would hang past going offline. The guide opens 700 ms in and lies over the sheet until skipped.
+  await skipGuide(page);
   await editor.click();
   await page.keyboard.press("End");
   await page.keyboard.type(" Izmišljena druga rečenica.");
