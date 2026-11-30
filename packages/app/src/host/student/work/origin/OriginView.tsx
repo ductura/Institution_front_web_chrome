@@ -9,12 +9,13 @@ import type { OriginRead } from "../../../teacher/provenance/origin";
 /**
  * The composition by origin kind with the captions of the teacher's screen (WEB-0911): same labels, same order,
  * "Nepoznato podrijetlo nije prekršaj…" and "Ductura ne otkriva alate izvan sebe…". The student sees only their own
- * work; the page has no role prop and no figure that is not in the answer.
+ * work; the page has no role prop and no figure that is not in the answer. VIZ-POLIR-4: a glass panel headed
+ * "Sastav teksta", so it does not repeat the page title "Podrijetlo teksta".
  */
 export function OriginView({ read, onRetry }: { read: OriginRead | null; onRetry: () => void }) {
   return (
-    <section aria-labelledby="origin-student-h">
-      <h2 id="origin-student-h">{t.title}</h2>
+    <section aria-labelledby="origin-student-h" className="sec-panel">
+      <h2 id="origin-student-h">{t.compositionHeading}</h2>
       <p>{t.intro}</p>
       <Body read={read} onRetry={onRetry} />
       <p>{t.limits}</p>
@@ -38,7 +39,6 @@ function Body({ read, onRetry }: { read: OriginRead | null; onRetry: () => void 
   const unknown = unknownLine(read.composition);
   return (
     <>
-      <h3>{t.compositionHeading}</h3>
       <ul>
         {shareRows(read.composition).map((row) => <li key={row.kind} data-kind={row.kind}>{row.label}</li>)}
       </ul>

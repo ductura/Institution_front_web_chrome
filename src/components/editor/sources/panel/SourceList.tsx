@@ -8,6 +8,8 @@
 
 import { useId, useState, type ReactNode } from "react";
 
+import { SearchField } from "@ductura/ui";
+
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import styles from "./SourceList.module.css";
@@ -70,10 +72,7 @@ export default function SourceList<T extends ListedSource>({ items, editable, on
   return (
     <div className={styles.root}>
       <div className={styles.toolbar}>
-        <label className={styles.search}>
-          <span>{t.search.replace("{n}", String(items.length))}</span>
-          <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
-        </label>
+        <SearchField fill className={styles.search} label={t.search.replace("{n}", String(items.length))} value={query} onChange={setQuery} />
         {searchActions ? <div className={styles.actions}>{searchActions}</div> : null}
       </div>
       {lead}

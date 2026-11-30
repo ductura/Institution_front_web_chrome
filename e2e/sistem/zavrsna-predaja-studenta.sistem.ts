@@ -66,6 +66,8 @@ test('INT-03: student sinkronizira odlomke, potvrdi Izjavu i preda rad', async (
   const submissionPath = `${workPath}/predaja`;
 
   const savedWork = await test.step('Upis dvaju odlomaka i potvrda spremanja te snimke', async () => {
+    // The first-steps guide is a dialog on a scrim 700 ms after the editor opens; it would take the clicks below.
+    await dismissGuide(page);
     await editor.click();
     await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowDown' : 'Control+End');
     const [commit] = await Promise.all([
@@ -141,8 +143,9 @@ test('INT-03: student sinkronizira odlomke, potvrdi Izjavu i preda rad', async (
 
   const work = await test.step('Potvrda Izjave i pregled spremljenih odlomaka prije predaje', async () => {
     await dismissGuide(page);
-    // At 1280×720 the editor's toolbar lies over the top bar's "Predaja rada" and takes the pointer
-    // (open finding in the PR); the link is opened from the keyboard, as a keyboard user does.
+    // "Predaja rada" is a block of the panel's work tab (ED-PROTO-JEDNAKO H1; the top bar no longer has it).
+    // The link is opened from the keyboard, as a keyboard user does.
+    await page.getByRole('tab', { name: 'Mentor' }).click();
     await page.getByRole('link', { name: 'Predaja rada', exact: true }).focus();
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(`${submissionPath}/izjava`);

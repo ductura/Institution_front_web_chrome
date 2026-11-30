@@ -16,13 +16,17 @@ describe("chapter menu request", () => {
     expect(handler).toHaveBeenCalledTimes(2);
   });
 
-  it("carries no data: the sheet reads the chapter from the cursor", () => {
+  it("carries only the button the menu is anchored to", () => {
     const target = new EventTarget();
+    const anchors: (HTMLElement | null)[] = [];
+    onChapterMenuRequest((anchor) => anchors.push(anchor), target);
     let seen: Event | null = null;
-    onChapterMenuRequest(() => undefined, target);
     target.addEventListener(CHAPTER_MENU_EVENT, (e) => { seen = e; });
     requestChapterMenu(target);
     expect(seen).not.toBeNull();
     expect((seen as unknown as CustomEvent).detail ?? null).toBeNull();
+    const button = { tagName: "BUTTON" } as unknown as HTMLElement;
+    requestChapterMenu(target, button);
+    expect(anchors).toEqual([null, button]);
   });
 });

@@ -97,6 +97,7 @@ export const toolbarBehaviourHr = {
   viewToc: "Sadržaj na listu",
   viewDiff: "Promjene od predaje mentoru",
   viewHistory: "Povijest rada",
+  viewShortcuts: "Prečaci",
   viewFirstLines: "Prvi redovi",
   // ED-99: prototype acad.js `acTypo`.
   viewTypo: "Tipografija dok tipkam",
