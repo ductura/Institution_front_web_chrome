@@ -59,6 +59,11 @@ export function deriveChapters(
   // The latest heading seen at each level, for the parent of a deeper one.
   const latest: (NodeId | null)[] = [null, null, null];
   let own: NodeId[] = preambleBlockIds;
+  // EDF-3: a work without a level 1 heading (chapters as level 2, the template's form) is numbered from
+  // its highest level, "1", "2", not "0.1", "0.2". The path keeps the levels; only the label drops the
+  // levels no heading of the work uses.
+  let top = 3;
+  for (const node of document.nodes) if (node.type === "heading") top = Math.min(top, node.level);
 
   for (const node of document.nodes) {
     if (node.type !== "heading") {
@@ -78,7 +83,7 @@ export function deriveChapters(
       blockId: node.id,
       level: node.level,
       path,
-      number: profile.label([...path]),
+      number: profile.label(path.slice(top - 1)),
       title: node.children
         .map((child) => child.text)
         .join("")
