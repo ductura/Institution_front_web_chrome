@@ -29,6 +29,8 @@ type Props = {
   assignmentId?: string;
   /** The course of the assignment, for the required literature; null/absent when unknown (then it is said to be unavailable). */
   courseId?: string | null;
+  /** True where the sources list draws its own "Uvezi" (LiteratureList); otherwise the import form stays here (the /rad fallback). */
+  importElsewhere?: boolean;
 };
 
 const MAX_FILE = 1_000_000;
@@ -59,7 +61,7 @@ async function copyCite(text: string | null, say: (m: string) => void) {
   }
 }
 
-function Bibliography({ documentId, editor, proofCounts, assignmentId, courseId, shown: style }: Props & { shown: EffectiveStyle }) {
+function Bibliography({ documentId, editor, proofCounts, assignmentId, courseId, importElsewhere, shown: style }: Props & { shown: EffectiveStyle }) {
   const [doc, setDoc] = useState(() => (editor.isDestroyed ? null : editor.state.doc));
   useEffect(() => {
     const sync = () => setDoc(editor.isDestroyed ? null : editor.state.doc);
@@ -128,6 +130,7 @@ function Bibliography({ documentId, editor, proofCounts, assignmentId, courseId,
 
   if (sources.length === 0) return <div className={styles.content}>
     <p role="status">{t.empty}</p>
+    {!importElsewhere && <Details summary={t.importTitle}><ImportRefs editor={editor} sources={sources} editable={editable} /></Details>}
     <Unavailable assignmentId={assignmentId} courseId={courseId} />
   </div>;
 
@@ -197,6 +200,7 @@ function Bibliography({ documentId, editor, proofCounts, assignmentId, courseId,
 
     <Button tone="quiet" onClick={() => setOverviewOpen(true)}>{t.overview}</Button>
     <Overview open={overviewOpen} onClose={() => setOverviewOpen(false)} stats={stats} showProofs={Boolean(proofCounts)} />
+    {!importElsewhere && <Details summary={t.importTitle}><ImportRefs editor={editor} sources={sources} editable={editable} /></Details>}
     <StyledView json={json} sources={sources} shown={style} />
     <Unavailable assignmentId={assignmentId} courseId={courseId} />
     <p role="status">{message}</p>
