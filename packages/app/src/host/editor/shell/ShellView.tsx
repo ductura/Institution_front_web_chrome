@@ -77,13 +77,13 @@ export function ShellView({ children, teacherHref, mode = "write", editable = tr
           <SegmentedControl label={t.modeLabel} value={mode}
             options={[{ value: "write", label: t.write }, { value: "teacher", label: teacherLabel, ariaLabel: t.teacher, href: teacherHref }]} />
         )}
-        {/* PIL-D8-PRECACI (P-D8): the shortcut list, from its button or "?" outside a text field. */}
+        {/* ED-PROTO-JEDNAKO (H1): the prototype's bar has no Povijest, Prečaci, sheet colour or Predaja rada. Povijest rada and
+            Prečaci are in Prikaz (and Povijest in the layout menu below), the sheet's colour in Prikaz, Predaja rada in the work tab. */}
+        {/* PIL-D8-PRECACI (P-D8): the shortcut list (no button here), from Prikaz, Ctrl+/ or "?" outside a text field. */}
         <EditorShortcutListHost editable={editable} />
-        {/* ED-16 (NF2-P14): "Povijest" opens the one history dialog the page's host mounts. */}
-        <Button tone="quiet" aria-haspopup="dialog" title={workHistoryHr.title} onClick={() => requestWorkHistory()}>{workHistoryHr.open}</Button>
       </div>
       {/* Read again on every opening: a dialog is offered only while its host can open it. */}
-      <details className={styles.view} onToggle={(event) => setMenuOpen(event.currentTarget.open)}>
+      <details className={styles.view} data-shell-layout="" onToggle={(event) => setMenuOpen(event.currentTarget.open)}>
         <summary>{t.viewMenu} ▾</summary>
         <div className={styles.menu}>
           <div className={styles.group}>

@@ -3,6 +3,7 @@
 // Invented assignment, invented server.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
+import { skipGuide } from "./fixtures/guide";
 
 const ID = "4d5e6f7a-8b9c-4dad-9e1f-2a3b4c5d6e71";
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d71";
@@ -29,6 +30,7 @@ test("ED-71: Sadržaj na listu shows and hides the contents on the sheet, Prvi r
   const sent: string[] = [];
   await page.goto(PATH);
   await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
+  await skipGuide(page);
   page.on("request", (request) => { if (request.method() !== "GET" && request.url().includes("/api/")) sent.push(new URL(request.url()).pathname); });
 
   const box = page.getByRole("navigation", { name: "Sadržaj na listu" });

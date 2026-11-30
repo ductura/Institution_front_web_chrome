@@ -30,6 +30,8 @@ export type WorkspaceTopBarProps = {
    * (the rehearsal's "Što još fali"); null while it cannot say. Constant for the bar's life.
    */
   readonly useBeforeCount?: () => number | null;
+  /** ED-PROTO-JEDNAKO (H1): the prototype's bar, without the sheet switch and "Predaja rada" (they live in Prikaz and the panel). */
+  readonly compact?: boolean;
 };
 
 /**
@@ -58,16 +60,13 @@ export function WorkspaceTopBarView({
   subtitle = null,
   readOnly = false,
   inert = false,
+  compact = false,
   online,
   theme,
   onTheme,
   before = null,
 }: Omit<WorkspaceTopBarProps, "useBeforeCount"> & { online: boolean; theme: SheetTheme; onTheme: (theme: SheetTheme) => void; before?: number | null }) {
   const light = theme === "light";
-  const count = before !== null && before > 0 ? before : null;
-  const things = count === null ? null : beforeCountText(count);
-  // PR-1 (G-1): the whole name on wide screens, "Predaja" up to 640 px; the name read aloud is always the whole one.
-  const label = <><span className={styles.wide}>{t.workspace.submitWork}</span><span className={styles.narrow} aria-hidden="true">{rehearsal.submitShort}</span></>;
   const slot = useContext(TopBarSlot);
   return (
     <header className={styles.bar} aria-label={t.workspace.barLabel}>
@@ -81,31 +80,62 @@ export function WorkspaceTopBarView({
       <span className={styles.grow} />
       {/* PR-1 (G-1): the shell's switches give way (they scroll) before "Predaja rada" is cut. */}
       {slot === null ? null : <span className={styles.slot}>{slot}</span>}
-      <div className={styles.actions} role="group" aria-label={t.workspace.sheetTheme}>
-        <button type="button" className={styles.theme} aria-pressed={light} onClick={() => onTheme(light ? "dark" : "light")}>
-          {light ? t.workspace.sheetThemeDark : t.workspace.sheetThemeLight}
-        </button>
-        {readOnly ? null : inert ? (
-          <Button size="small" className={styles.primary} aria-disabled="true" aria-label={t.workspace.submitWork}>{label}</Button>
-        ) : online ? (
-          <span className={styles.submit}>
-            {/* ED-81 (NF2-P23): like the mark, under the base the app is served under. */}
-            <a className={styles.link} href={appHref(base, `/rad/${encodeURIComponent(assignmentId)}/predaja`)}
-              aria-label={things === null ? t.workspace.submitWork : `${t.workspace.submitWork}: ${things}`}>
-              {label}
-              {count === null ? null : <b className={styles.count} aria-hidden="true">{count}</b>}
-            </a>
-            {things === null ? null : <span className={styles.note} aria-hidden="true">{things}</span>}
-          </span>
-        ) : (
-          <span className={styles.submit}>
-            <Button size="small" className={styles.primary} disabled aria-label={t.workspace.submitWork} aria-describedby={OFFLINE_NOTE}>{label}</Button>
-            <span id={OFFLINE_NOTE} className={styles.note}>{t.workspace.submitOffline}</span>
-          </span>
-        )}
-      </div>
+      {/* ED-PROTO-JEDNAKO (H1): the text editor's bar is the prototype's (mark, title, view switch, layout); the sheet's
+          colour is in Prikaz and "Predaja rada" in the panel's work tab (WorkSubmitEntry). Other pages keep both here. */}
+      {compact ? null : (
+        <div className={styles.actions} role="group" aria-label={t.workspace.sheetTheme}>
+          <button type="button" className={styles.theme} aria-pressed={light} onClick={() => onTheme(light ? "dark" : "light")}>
+            {light ? t.workspace.sheetThemeDark : t.workspace.sheetThemeLight}
+          </button>
+          <WorkSubmitEntryView assignmentId={assignmentId} base={base} readOnly={readOnly} inert={inert} online={online} before={before} />
+        </div>
+      )}
     </header>
   );
+}
+
+/**
+ * "Predaja rada": opens the submission screen, it does not submit. Without a network it is a disabled button with
+ * the reason beside it, never a link that fails. Nothing on a read only work.
+ */
+export function WorkSubmitEntryView({
+  assignmentId, base = "", readOnly = false, inert = false, online, before = null,
+}: Pick<WorkspaceTopBarProps, "assignmentId" | "base" | "readOnly" | "inert"> & { online: boolean; before?: number | null }) {
+  const count = before !== null && before > 0 ? before : null;
+  const things = count === null ? null : beforeCountText(count);
+  // PR-1 (G-1): the whole name on wide screens, "Predaja" up to 640 px; the name read aloud is always the whole one.
+  const label = <><span className={styles.wide}>{t.workspace.submitWork}</span><span className={styles.narrow} aria-hidden="true">{rehearsal.submitShort}</span></>;
+  if (readOnly) return null;
+  if (inert) return <Button size="small" className={styles.primary} aria-disabled="true" aria-label={t.workspace.submitWork}>{label}</Button>;
+  if (!online) {
+    return (
+      <span className={styles.submit}>
+        <Button size="small" className={styles.primary} disabled aria-label={t.workspace.submitWork} aria-describedby={OFFLINE_NOTE}>{label}</Button>
+        <span id={OFFLINE_NOTE} className={styles.note}>{t.workspace.submitOffline}</span>
+      </span>
+    );
+  }
+  return (
+    <span className={styles.submit}>
+      {/* ED-81 (NF2-P23): like the mark, under the base the app is served under. */}
+      <a className={styles.link} href={appHref(base, `/rad/${encodeURIComponent(assignmentId)}/predaja`)}
+        aria-label={things === null ? t.workspace.submitWork : `${t.workspace.submitWork}: ${things}`}>
+        {label}
+        {count === null ? null : <b className={styles.count} aria-hidden="true">{count}</b>}
+      </a>
+      {things === null ? null : <span className={styles.note} aria-hidden="true">{things}</span>}
+    </span>
+  );
+}
+
+/**
+ * "Predaja rada" in the right panel's work tab (prototype features.js, the "Predaja" block): the same link and the
+ * same count the top bar had.
+ */
+export function WorkSubmitEntry({ useBeforeCount = noCount, ...props }: Pick<WorkspaceTopBarProps, "assignmentId" | "base" | "readOnly" | "inert" | "useBeforeCount">) {
+  const online = useOnline();
+  const before = useBeforeCount();
+  return <section className={styles.panelSubmit} aria-label={t.workspace.submitWork}><WorkSubmitEntryView {...props} online={online} before={before} /></section>;
 }
 
 /** The top bar of /rad/[assignmentId], reading the browser's network and the page's sheet theme. */

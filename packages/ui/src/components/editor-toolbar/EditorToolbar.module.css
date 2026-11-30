@@ -15,10 +15,19 @@
 .button:disabled { cursor: not-allowed; color: var(--ink-3); }
 .button:focus-visible, .link:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
 .text { white-space: nowrap; }
+/* The block style: a native select in the look of the buttons (the prototype's #blockStyle). */
+.select {
+  flex: none; min-height: 32px; padding: 0 8px; font: inherit; font-size: 13px; color: var(--ink);
+  background: transparent; border: 1px solid var(--field-rule); border-radius: var(--radius-control); cursor: pointer;
+}
+.select:hover:not(:disabled) { background: var(--hover); }
+.select:disabled { cursor: not-allowed; color: var(--ink-3); }
+.select:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
 /* Narrow widths: the buttons keep their icons, the words go (the name stays in aria-label), targets grow to 44 px (NF2-P4). */
 @media (max-width: 640px) {
   .toolbar { padding: 4px 6px; }
   .button { min-width: 44px; min-height: 44px; }
+  .select { min-height: 44px; }
   .text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .secondary { display: none; }
 }

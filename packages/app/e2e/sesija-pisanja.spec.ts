@@ -55,3 +55,35 @@ test("ED-77: a writing session counts the words written and sums them up", async
   await done.getByRole("button", { name: "Zatvori" }).click();
   await expect(footer.getByRole("button", { name: "Započni sesiju pisanja" })).toBeVisible();
 });
+
+test("ED-77: the panel's foot row stands below the scrolling area, never over its content", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await student(page);
+  await page.goto(`/aplikacija/rad/${T1}`);
+  await skipGuide(page);
+  await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
+
+  const footer = page.locator("[data-panel-footer]");
+  const scroller = page.locator("[data-panel-scroll]");
+  await expect(footer).toBeVisible();
+  const [f, s] = await Promise.all([footer.boundingBox(), scroller.boundingBox()]);
+  expect(f).not.toBeNull();
+  expect(s).not.toBeNull();
+  expect(s!.y + s!.height).toBeLessThanOrEqual(f!.y + 1);
+
+  // The last control in the scrolling area, scrolled into view, is not covered by the foot row.
+  // Only a drawn control counts (a hidden tab's controls are never scrolled to).
+  const result = await scroller.evaluate((area) => {
+    const drawn = [...area.querySelectorAll<HTMLElement>("button, a[href], input, textarea, select, [tabindex='0']")]
+      .filter((el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden");
+    const last = drawn.at(-1);
+    if (!last) return { found: false, covered: false };
+    last.scrollIntoView({ block: "end" });
+    const r = last.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+    return { found: true, covered: hit !== null && hit.closest("[data-panel-footer]") !== null };
+  });
+  expect(result.found).toBe(true);
+  expect(result.covered).toBe(false);
+});
