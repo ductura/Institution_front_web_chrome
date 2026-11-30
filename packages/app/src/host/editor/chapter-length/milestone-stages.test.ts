@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { Milestones, MilestonesView } from "./Milestones";
-import { readStages, stagesOf, type Stages } from "./milestones";
+import { readStages, stagesOf, type Stages } from "./milestone-stages";
 
 // Invented stages only. "Today": 10. 12. 2099. at noon, Zagreb.
 const NOW = Date.parse("2099-12-10T11:00:00.000Z");
