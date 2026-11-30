@@ -436,6 +436,9 @@ export function LocalDocumentProvider({
         "aria-multiline": "true",
         "aria-label": t.workspace.documentLabel,
         "aria-readonly": readyRef.current ? "false" : "true",
+        // A read-only text (the work open in another tab) stays reachable from the keyboard, so its
+        // sheet can be read and scrolled without a mouse (axe scrollable-region-focusable).
+        tabindex: "0",
         class: "manuscript",
       }),
     },
