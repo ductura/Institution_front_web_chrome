@@ -157,12 +157,18 @@ export function planFromServer(body: unknown): DraftPlan {
  */
 export function planBody(plan: DraftPlan, liveKeys?: readonly string[]): { question: string | null; purposes: { nodeId: string; purpose: string }[]; terms: PlanTerm[] } {
   const live = liveKeys && liveKeys.length > 0 ? new Set(liveKeys) : null;
-  let purposes = Object.entries(plan.purposes)
+  const items = planItems(plan);
+  let purposes = items.purposes;
+  if (purposes.length > MAX_PLAN_ITEMS && live) purposes = [...purposes.filter((p) => live.has(p.nodeId)), ...purposes.filter((p) => !live.has(p.nodeId))];
+  return { question: plan.question === null ? null : cleanLine(plan.question, MAX_QUESTION_LENGTH) || null, purposes: purposes.slice(0, MAX_PLAN_ITEMS), terms: items.terms.slice(0, MAX_PLAN_ITEMS) };
+}
+
+/** The purposes and terms as the server would keep them, before any limit. */
+function planItems(plan: DraftPlan): { purposes: { nodeId: string; purpose: string }[]; terms: PlanTerm[] } {
+  const purposes = Object.entries(plan.purposes)
     .filter(([k]) => BLOCK_ID.test(k))
     .map(([nodeId, purpose]) => ({ nodeId, purpose: cleanLine(purpose, MAX_NOTE_LENGTH) }))
     .filter((p) => p.purpose !== "");
-  if (purposes.length > MAX_PLAN_ITEMS && live) purposes = [...purposes.filter((p) => live.has(p.nodeId)), ...purposes.filter((p) => !live.has(p.nodeId))];
-  purposes = purposes.slice(0, MAX_PLAN_ITEMS);
   const seen = new Set<string>();
   const terms: PlanTerm[] = [];
   for (const t of plan.terms) {
@@ -173,7 +179,18 @@ export function planBody(plan: DraftPlan, liveKeys?: readonly string[]): { quest
     seen.add(id);
     terms.push({ term, definition, kind: t.kind });
   }
-  return { question: plan.question === null ? null : cleanLine(plan.question, MAX_QUESTION_LENGTH) || null, purposes, terms: terms.slice(0, MAX_PLAN_ITEMS) };
+  return { purposes, terms };
+}
+
+/**
+ * Which list is beyond the server's 200 as the server would keep it (null when the plan fits). A plan merged with
+ * changes saved elsewhere can grow past the limit although each view stayed within it: such a plan is never sent,
+ * because `planBody` would have to cut it.
+ */
+export function planOverflow(plan: DraftPlan): "purposes" | "terms" | null {
+  const items = planItems(plan);
+  if (items.terms.length > MAX_PLAN_ITEMS) return "terms";
+  return items.purposes.length > MAX_PLAN_ITEMS ? "purposes" : null;
 }
 
 export function withQuestion(plan: DraftPlan, text: string): DraftPlan {

@@ -19,6 +19,8 @@ export const draftHr = {
   saved: "Plan je zapisan uz rad.",
   saveFailed: "Plan nije zapisan uz rad. Promjena je još samo na ovom zaslonu; pokušajte ponovno.",
   saveRetry: "Spremi ponovno",
+  overTerms: "Plan nije zapisan uz rad: s unosima zapisanima u drugoj kartici ili na drugom uređaju pojmovnik bi imao više od 200 unosa. Svi su prikazani; uklonite neki pa spremite ponovno.",
+  overPurposes: "Plan nije zapisan uz rad: sa svrhama zapisanima u drugoj kartici ili na drugom uređaju plan bi imao više od 200 svrha poglavlja. Obrišite neku svrhu pa spremite ponovno.",
   threadHeading: "Nit",
   questionLabel: "Pitanje rada",
   questionHint: "Jedna rečenica o čemu rad odgovara. Samo vi je vidite.",

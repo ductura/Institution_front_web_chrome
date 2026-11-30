@@ -13,11 +13,23 @@ export type PlanApi = {
 
 type Call = ReturnType<typeof createApi>;
 
+/**
+ * A plan call that has not answered by then counts as unavailable (the change stays kept and is offered again). A
+ * write holds the lock every tab of this browser waits on (plan-writes.ts), so a call that never answers on a bad
+ * connection must not keep the other tabs from saving.
+ */
+export const PLAN_CALL_DEADLINE_MS = 15_000;
+function inTime<T>(answer: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("deadline")), PLAN_CALL_DEADLINE_MS); });
+  return Promise.race([answer, late]).finally(() => clearTimeout(timer));
+}
+
 export function createPlanApi(call: Call = createApi()): PlanApi {
   return {
     async read(documentId) {
       try {
-        const answer = await call("work.plan.get", { params: { documentId }, query: undefined, body: undefined });
+        const answer = await inTime(call("work.plan.get", { params: { documentId }, query: undefined, body: undefined }));
         if (answer.ok) return { kind: "ready", plan: planFromServer(answer.body) };
         return { kind: answer.status === 401 ? "signedOut" : "unavailable" };
       } catch {
@@ -26,7 +38,7 @@ export function createPlanApi(call: Call = createApi()): PlanApi {
     },
     async write(documentId, plan, liveKeys) {
       try {
-        const answer = await call("work.plan.put", { params: { documentId }, query: undefined, body: planBody(plan, liveKeys) });
+        const answer = await inTime(call("work.plan.put", { params: { documentId }, query: undefined, body: planBody(plan, liveKeys) }));
         if (answer.ok) return "saved";
         return answer.status === 401 ? "signedOut" : "unavailable";
       } catch {

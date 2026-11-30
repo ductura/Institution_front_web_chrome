@@ -84,6 +84,8 @@ function persist(map: Map<string, UnsavedPlan>): void {
 export const unsavedPlans = {
   get: (documentId: string): UnsavedPlan | undefined => all().get(documentId),
   has: (documentId: string): boolean => all().has(documentId),
+  /** Whether any work has a change the server does not hold yet (under the current session). */
+  any: (): boolean => all().size > 0,
   set: (documentId: string, value: UnsavedPlan): void => { const map = all(); map.set(documentId, value); persist(map); },
   delete: (documentId: string): void => { const map = all(); if (map.delete(documentId)) persist(map); },
   clear: (): void => { const map = all(); map.clear(); persist(map); },
@@ -93,3 +95,18 @@ export const unsavedPlans = {
 export function dropUnsavedMemory(): void {
   cache = null;
 }
+
+// Leaving the page while a plan is not on the server: the browser asks first. The guard belongs to the store, not
+// to a panel, so a dialog closed after a failed or still pending write (the panel unmounted) keeps it, as does a
+// reloaded tab whose kept plan was never opened again. Nothing is asked once the session ended (`all` forgets then).
+let guarded = false;
+function guardLeaving(): void {
+  if (guarded || typeof window === "undefined") return;
+  guarded = true;
+  window.addEventListener("beforeunload", (e) => {
+    if (!unsavedPlans.any()) return;
+    e.preventDefault();
+    e.returnValue = "";
+  });
+}
+guardLeaving();
