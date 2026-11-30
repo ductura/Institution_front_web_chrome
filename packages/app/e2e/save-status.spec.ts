@@ -5,6 +5,7 @@
 import { axe, hiddenFocus, setTheme } from "./a11y/check";
 import type { BrowserContext } from "@playwright/test";
 
+import { skipGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
 
 import { messagesHr } from "../../../src/lib/i18n/messages.hr";
@@ -44,6 +45,7 @@ async function openEditor(page: Page) {
   await page.goto(PATH);
   const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
   await expect(editor).toBeVisible({ timeout: 20_000 });
+  await skipGuide(page);
   return editor;
 }
 

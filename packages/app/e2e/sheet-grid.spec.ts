@@ -14,6 +14,7 @@ import {
 import type { EvidenceSegmentTransaction, PendingTransaction } from "../../editor-core/src/sync/journal-types";
 import { axe, hiddenFocus, setTheme } from "./a11y/check";
 
+import { skipGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
 
 const ID = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c5a";
@@ -54,6 +55,7 @@ async function openSheet(page: Page) {
   await page.goto(PATH);
   const grid = page.getByRole("grid", { name: /Tablica/ });
   await expect(grid).toBeVisible({ timeout: 20_000 });
+  await skipGuide(page);
   return grid;
 }
 
