@@ -42,6 +42,18 @@ export const coursesText = {
     agreement: "dogovor s nastavnikom",
     all: "odluka za sve studente kolegija",
   },
+  // VIZ-KARTICA-KOLEGIJA (stol-kartica.html): the course card and its "Poslije toga" panel.
+  cardsLabel: "Sažetak kolegija",
+  cardNext: "Idući rok",
+  cardLater: "Poslije toga",
+  cardNoDeadlines: "Nema otvorenih rokova.",
+  cardNoMore: "Drugih rokova nema.",
+  cardAllSubmitted: "Svi zadaci su predani.",
+  cardProgress: "Predano",
+  cardDaysToday: "danas",
+  cardDaysIn: "{n} {unit}",
+  cardLaterIn: "za {n} {unit}",
+  cardLaterToday: "danas",
   filterState: "Stanje",
   filterStates: {
     sve: "Sve",
