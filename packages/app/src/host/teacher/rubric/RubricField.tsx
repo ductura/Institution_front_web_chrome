@@ -17,10 +17,12 @@ const message = (kind: "required" | "too-long" | undefined, max: number) =>
   kind === undefined ? {} : { error: kind === "required" ? t.required : t.tooLong(max) };
 
 /** The assignment form's rubric section: controlled, it only reports the edited list; saving is the form's step after publishing. */
-export function RubricField({ value, onChange, errors, exceptAssignmentId, client }: {
+export function RubricField({ value, onChange, errors, exceptAssignmentId, client, onTakingChange }: {
   value: Rubric; onChange: (next: Rubric) => void; errors?: RubricErrors;
   /** The assignment being edited, left out of the "take over" list. */
   exceptAssignmentId?: string; client?: Call;
+  /** True while "take over" is reading another rubric; saving must wait for it. */
+  onTakingChange?: (taking: boolean) => void;
 }) {
   const fields = errors?.fields ?? {};
   // One client per mount, made only when the teacher asks for the source list (it needs the browser).
@@ -29,7 +31,7 @@ export function RubricField({ value, onChange, errors, exceptAssignmentId, clien
   return (
     <Section id="zs-rubric" title={t.heading}>
       <p className="note">{t.note}</p>
-      <RubricTake call={call} exceptAssignmentId={exceptAssignmentId} onTake={onChange} />
+      <RubricTake call={call} exceptAssignmentId={exceptAssignmentId} onTake={onChange} onBusyChange={onTakingChange} />
       {value.length === 0 && <p className="meta">{t.empty}</p>}
       {value.map((criterion, i) => (
         <fieldset key={criterion.id} className="card">

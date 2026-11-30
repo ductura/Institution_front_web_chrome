@@ -25,6 +25,8 @@ export default function RubricLive({ assignmentId, client }: { assignmentId: str
   const [errors, setErrors] = useState<RubricErrors | undefined>(undefined);
   const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
+  // A "take over" read is running: saving now would send the old criteria while the form is about to change.
+  const [taking, setTaking] = useState(false);
   const [note, setNote] = useState<Note | null>(null);
   const here = `/nastavnik/zadatak/${encodeURIComponent(assignmentId)}/uredi`;
 
@@ -42,7 +44,7 @@ export default function RubricLive({ assignmentId, client }: { assignmentId: str
   }, [call, assignmentId, attempt, base, here]);
 
   async function save() {
-    if (read?.kind !== "ready" || busy) return;
+    if (read?.kind !== "ready" || busy || taking) return;
     const found = checkRubric(rubric);
     if (found.list !== undefined || Object.keys(found.fields).length > 0) {
       setErrors(found);
@@ -83,10 +85,10 @@ export default function RubricLive({ assignmentId, client }: { assignmentId: str
       {/* Locked while the PUT runs: the confirmation must describe exactly the criteria that were sent. */}
       <fieldset disabled={busy}>
         <RubricField value={rubric} onChange={(next) => { setNote(null); setRubric(next); }} errors={errors}
-          exceptAssignmentId={assignmentId} client={call} />
+          exceptAssignmentId={assignmentId} client={call} onTakingChange={setTaking} />
       </fieldset>
       {note !== null && <p role={note.tone === "alert" ? "alert" : "status"} className="note">{note.text}</p>}
-      <Button type="button" onClick={() => void save()} busy={busy}>{busy ? t.saving : t.save}</Button>
+      <Button type="button" onClick={() => void save()} busy={busy} disabled={taking}>{busy ? t.saving : t.save}</Button>
     </div>
   );
 }

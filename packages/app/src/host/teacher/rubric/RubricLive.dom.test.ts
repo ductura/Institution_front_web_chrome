@@ -128,6 +128,27 @@ describe("RubricLive", () => {
     expect(titleInput().value).toBe("Iz drugog, uređeno");
   });
 
+  it("cannot save while another rubric is being taken, so the confirmation matches the form", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    const { client } = await mount(async (id, i) => {
+      if (id === "teacher.courses.get") return ok(COURSES);
+      if (id === "teacher.assignment-rubric.get" && i.params?.assignmentId === "b2") { await gate; return ok({ version: 2, criteria: [crit("src", "Iz drugog")] }); }
+      if (id === "teacher.assignment-rubric.get") return ok({ version: 1, criteria: [crit("k1", "Tema")] });
+      return ok({ version: 2, criteria: [] });
+    });
+    await act(async () => { button(take.action).click(); });
+    const select = document.querySelector("select")!;
+    await act(async () => { select.value = "b2"; select.dispatchEvent(new Event("change", { bubbles: true })); });
+    await act(async () => { button(take.take).click(); });
+    expect(button(live.save).disabled).toBe(true);
+    await act(async () => { button(live.save).click(); });
+    expect(client.mock.calls.some(([id]) => id === "teacher.assignment-rubric.put")).toBe(false);
+    await act(async () => { release(); await gate; });
+    expect(titleInput().value).toBe("Iz drugog");
+    expect(button(live.save).disabled).toBe(false);
+  });
+
   it("says when the chosen assignment has no rubric and keeps the form as it was", async () => {
     await mount((id, i) => {
       if (id === "teacher.courses.get") return ok(COURSES);

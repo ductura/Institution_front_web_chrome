@@ -3,7 +3,7 @@
 // "Preuzmi rubriku iz drugog zadatka": the source list comes from teacher.courses.get and the criteria from
 // teacher.assignment-rubric.get. The criteria only land in the form (nothing is saved here), where they can be edited.
 import { Button, Select } from "@ductura/ui";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { rubricTakeHr as t } from "./messages.hr";
 import { readRubric, readSources, type Call, type SourceAssignment } from "./port";
@@ -15,14 +15,19 @@ type Phase =
   | { kind: "ready"; assignments: SourceAssignment[] }
   | { kind: "error"; text: string };
 
-export function RubricTake({ call, exceptAssignmentId, onTake }: {
+export function RubricTake({ call, exceptAssignmentId, onTake, onBusyChange }: {
   call: () => Call; exceptAssignmentId?: string; onTake: (rubric: Rubric) => void;
+  /** True while the source rubric is being read, so the caller can hold back saving until the form has its final criteria. */
+  onBusyChange?: (busy: boolean) => void;
 }) {
   const [phase, setPhase] = useState<Phase>({ kind: "closed" });
   const [source, setSource] = useState("");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const run = useRef(0);
+
+  useEffect(() => { onBusyChange?.(busy); }, [busy, onBusyChange]);
+  useEffect(() => () => onBusyChange?.(false), [onBusyChange]);
 
   async function open() {
     const id = ++run.current;
