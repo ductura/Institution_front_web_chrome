@@ -265,7 +265,9 @@ function Menu({ label, tool, items, onSelect }: { label: string; tool: string; i
   return (
     <>
       <Button tone="quiet" aria-haspopup="menu" data-tool={tool} title={label}
-        onClick={(e) => { const b = e.currentTarget.getBoundingClientRect(); setAnchor({ x: b.left, y: b.bottom }); }}>{label} ▾</Button>
+        // The button takes the focus (Safari leaves it on the text): the menu hands it back there, and a scroll of
+        // the sheet, which does not hold the button, leaves the menu open.
+        onClick={(e) => { const b = e.currentTarget.getBoundingClientRect(); e.currentTarget.focus(); setAnchor({ x: b.left, y: b.bottom }); }}>{label} ▾</Button>
       <ContextMenu anchor={anchor} entries={entries} label={label} onClose={() => setAnchor(null)}
         onSelect={(id) => { setAnchor(null); onSelect(id); }} />
     </>
