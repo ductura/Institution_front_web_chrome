@@ -39,6 +39,16 @@ export function shellCss(view: ShellView): string {
   return rules.join("\n");
 }
 
+/**
+ * ED-PROTOTIP-USKLADI: marks the page for the prototype's look (prototype-look.css) and gives back
+ * what takes the mark off again, so leaving the workspace leaves no trace on the next screen.
+ */
+export const EDITOR_LOOK_ATTRIBUTE = "data-editor-look";
+export function markEditorLook(root: HTMLElement): () => void {
+  root.setAttribute(EDITOR_LOOK_ATTRIBUTE, "");
+  return () => root.removeAttribute(EDITOR_LOOK_ATTRIBUTE);
+}
+
 /** The stored widths, or the defaults; the stored value never throws. */
 export const readWidths = (): LayoutSettings => loadSettings();
 /** ED-39: a width chosen elsewhere on the page (the dialog "Prilagodi panel"). */
