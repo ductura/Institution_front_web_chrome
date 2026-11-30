@@ -18,7 +18,7 @@ import EditorPageWork from "../../../../../src/components/editor/EditorPageWork.
 import { ReadOnlyMentor } from "../../../../../src/components/editor/mentor/work-state/ReadOnlyMentor.tsx";
 import { readSubmittedWork } from "../../../../../src/components/editor/mentor/work-state/submitted-work-read.ts";
 import StatusBar from "../../../../../src/components/editor/StatusBar.tsx";
-import WorkspaceTopBar from "../../../../../src/components/editor/WorkspaceTopBar.tsx";
+import WorkspaceTopBar, { WorkSubmitEntry } from "../../../../../src/components/editor/WorkspaceTopBar.tsx";
 import { workspaceSubtitle } from "../../../../../src/components/editor/workspace-subtitle.ts";
 import { workspaceFrame, type WorkspaceVariant } from "../../../../../src/components/editor/workspace-variant.ts";
 import { browserTransport, createApi, goToSignIn } from "../../../../../src/client/api.ts";
@@ -144,14 +144,14 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
         return setShown({ kind: "page", node: <div className="page"><DeniedState title={t.access.deniedTitle} backLabel={t.access.backToOwn} backHref={appHref(base, "/")} /></div> });
       }
       const frame = workspaceFrame(read, undefined, { kind: "ready", wordRange });
+      const useBeforeCount = beforeSubmissionFor(assignmentId);
       const title = read.kind === "ready" ? read.title : null;
       setName(title);
       // Design alignment 27. 11. 2026. (S-07): "{kolegij}, {vrsta}, rok {rok}", the extended deadline when there is one.
       const subtitle = read.kind === "ready" ? workspaceSubtitle(read) : null;
       // WEB-NUZ-PREDAJA-1 (P-17): only the full editor has the text the count reads, so only it counts.
       const bar = <WorkspaceTopBar assignmentId={assignmentId} base={base} title={title} subtitle={subtitle}
-        readOnly={frame.variant === "predano"} inert={frame.variant === "greska"}
-        useBeforeCount={frame.variant === "puno" ? beforeSubmissionFor(assignmentId) : undefined} />;
+        readOnly={frame.variant === "predano"} inert={frame.variant === "greska"} compact={frame.variant === "puno"} />;
       // F4-EDI-R14: "Kako vidi nastavnik" leads to the student's own read-only view (no teacher data).
       // WEB-2136: view mode, "samo naslovi" and panel widths, only where the panels are (the full editor).
       const topBar = frame.variant === "puno" ? <ShellView teacherHref={appHref(base, `/rad/${assignmentId}/nastavnik`)}>{bar}</ShellView> : bar;
@@ -186,6 +186,8 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
                 {/* ED-60 (Daniel, Ductus#2058 c.7185479035): the teacher's direct edits are set here, above the round's actions. */}
                 <DirectEditSettingHost documentId={documentId} here={here} submitted={submitted} />
                 <RevisionActionsHost documentId={documentId} role="student" today={new Date().toISOString().slice(0, 10)} />
+                {/* ED-PROTO-JEDNAKO (H1): "Predaja rada" is a block of the work tab, as in the prototype, not a button of the top bar. */}
+                <WorkSubmitEntry assignmentId={assignmentId} base={base} readOnly={submitted} useBeforeCount={useBeforeCount} />
               </>,
               // PIL-K-KOMENTARI-EDITOR: the Comments card over the real port, in place of the old CommentPanel.
               comments: ({ editor, documentId, session, submitted, signedOut }) =>

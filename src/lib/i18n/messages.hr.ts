@@ -33,6 +33,7 @@ export const editorPanelLayoutsHr = {
   parts: "Donji dijelovi",
   // ED-118: the right panel's groups, as in the prototype "Prilagodi desni panel".
   groupParts: "Dijelovi panela i redoslijed",
+  groupAlwaysShown: "Uvijek je prikazan jer je u njemu predaja rada.",
   moveUp: (label: string) => `Pomakni gore: ${label}`,
   moveDown: (label: string) => `Pomakni dolje: ${label}`,
   width: "Širina na računalu",
