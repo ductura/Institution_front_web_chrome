@@ -99,6 +99,7 @@ function expectAnswer(vector: FakeVector, result: { ok: boolean; status: number;
 const NO_VECTORS_YET: readonly string[] = [];
 
 // test-fakes 5.0.0 is ahead of contracts 3.0.0 on this operation: it has routes and vectors, the package has neither.
+// Since the extract of 3e70cb35 the server's extract has its route, so src/client/api sends it by that route alone.
 const NOT_IN_PACKAGE: readonly string[] = ["teacher.course-assignments-copy.post"];
 // The generated client of contracts 3.0.0 cannot send these vectors: it writes `null` for an absent JSON body, and fetch
 // writes its own multipart boundary where the vector names a fixed one. Instead of the generated client, their answers
@@ -143,14 +144,14 @@ async function readOnWire(vector: FakeVector): Promise<void> {
 
 /**
  * Whether src/client/api sends the vector: (the package takes it and the route is in the package) or (the route is ahead of
- * the package and the extract's route takes it). student.source-proofs.post never goes by api.
+ * the package, or outside it, and the extract's route takes it). student.source-proofs.post never goes by api.
  */
 function sendableByApi(vector: FakeVector): boolean {
   const id = vector.route as OperationId;
   const input = inputOf(vector);
   const validByPackage = (["params", "query", "body"] as const).every((part) => validateInput(id, part, packageInput(part, input[part])));
   const byPackage = validByPackage && !NOT_IN_PACKAGE.includes(vector.route) && vector.route !== "student.source-proofs.post";
-  const byExtract = AHEAD_OF_PACKAGE.has(vector.route) && acceptedByExtract(vector.route, input);
+  const byExtract = (AHEAD_OF_PACKAGE.has(vector.route) || NOT_IN_PACKAGE.includes(vector.route)) && acceptedByExtract(vector.route, input);
   return byPackage || byExtract;
 }
 
@@ -159,7 +160,8 @@ describe("contract vectors through the generated client", () => {
     const routes = new Set(VECTORS.map((v) => v.route));
     const tableRoutes = Object.keys(ROUTE_TABLE);
     expect([...routes].sort()).toEqual([...tableRoutes].sort());
-    for (const r of NOT_IN_PACKAGE) expect(RESPONSES.has(r)).toBe(false);
+    // A route outside the package is known to api only through the extract.
+    for (const r of NOT_IN_PACKAGE) expect(RESPONSES.has(r)).toBe(migrationVectors.some((vector) => vector.route === r));
     // The contract may be ahead of test-fakes only by the named operations.
     const allRoutes = new Set([...tableRoutes.filter((r) => !NOT_IN_PACKAGE.includes(r)), ...NO_VECTORS_YET, ...migrationVectors.map((vector) => vector.route)]);
     expect([...RESPONSES.keys()].sort()).toEqual([...allRoutes].sort());
@@ -173,11 +175,12 @@ describe("contract vectors through the generated client", () => {
     expect([...new Set(answered.map((v) => `${v.route} ${v.response.status}`))].sort()).toEqual([...ANSWERS]);
   });
 
-  it("sends a vector the package refuses only on a route ahead of the package, and never a route outside it", () => {
+  it("sends a vector the package refuses only on a route ahead of the package, and a route outside it only by the extract", () => {
     const refused = VECTORS.filter((v) => !(["params", "query", "body"] as const).every((part) => validateInput(v.route as OperationId, part, packageInput(part, inputOf(v)[part]))));
     // contracts 3.0.0 has caught up on every vector, so this may be empty; it guards the branch for the next package.
-    for (const v of refused.filter(sendableByApi)) expect(AHEAD_OF_PACKAGE.has(v.route) && !NOT_IN_PACKAGE.includes(v.route)).toBe(true);
-    for (const v of VECTORS.filter((x) => NOT_IN_PACKAGE.includes(x.route) || x.route === "student.source-proofs.post")) expect(sendableByApi(v)).toBe(false);
+    for (const v of refused.filter(sendableByApi)) expect(AHEAD_OF_PACKAGE.has(v.route) || NOT_IN_PACKAGE.includes(v.route)).toBe(true);
+    for (const v of VECTORS.filter((x) => x.route === "student.source-proofs.post")) expect(sendableByApi(v)).toBe(false);
+    for (const v of VECTORS.filter((x) => NOT_IN_PACKAGE.includes(x.route))) expect(sendableByApi(v)).toBe(acceptedByExtract(v.route, inputOf(v)));
   });
 
   for (const vector of VECTORS) {

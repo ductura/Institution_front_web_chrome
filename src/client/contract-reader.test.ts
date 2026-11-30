@@ -53,7 +53,9 @@ const NO_MUTABLE_FIELDS = new Set<string>([
   "collaboration.revision-requests.post accepted-without-range",
   "collaboration.revision-requests.post applied",
   "collaboration.revision-requests.post created",
+  "collaboration.revision-requests.post created-with-due",
   "collaboration.revision-requests.post listed",
+  "collaboration.revision-requests.post listed-with-due",
   "live.document.get state",
   "live.document.get submitted",
   // mentorship.working-style.get (MEN-R09): the answer is anyOf (text or nulls), so no single properties list to mutate.
