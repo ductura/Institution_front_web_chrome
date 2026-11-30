@@ -1,10 +1,25 @@
 /*
- * The prototypes' shell (VIZ-0): Ductura_student.html / Ductura_nastavnik.html
- * `.shell`, `.side`, `.side-foot`, `.main`; D-202 (64 px rail, no icons).
- * Below 800 px the side bar is one row at the top; "Izbornik" opens the
- * navigation and the foot in place under it.
+ * The prototypes' shell (VIZ-0) as the left glass rail (VIZ-TRAKA-STAKLO, koncepti/staklo-2/traka.html).
+ * From 1100 px a rail of 64 / 232 / 300 px with a handle; from 768 px a narrow rail that opens over the
+ * page; below 768 px one row at the top whose "Izbornik" opens a drawer.
+ *
+ * Before the page has mounted the width comes from the media queries below; afterwards the shell carries
+ * `data-ready`, `data-wide` and the inline --side-w / --rail-w, which take over. The rail itself has
+ * no radius and a straight right edge; only the flyout (izlet) is rounded, 16 px.
+ * No transform on the rail or on a parent of the bell: it would trap the bell's fixed popover.
  */
 .shell {
+  /* The wide look is the default; the narrow one is set by --labels, --jc, --gap, --ta below. */
+  --side-w: 232px;
+  --rail-w: var(--side-w);
+  --lab-max: 100%;
+  --lab-op: 1;
+  --jc: flex-start;
+  --gap: var(--space-2h);
+  --ta: left;
+  --pad-x: var(--space-2h);
+  --word: inline;
+  --rail-line: #8fb0e0;
   display: grid;
   grid-template-columns: var(--side-w) minmax(0, 1fr);
   min-height: 100vh;
@@ -15,23 +30,60 @@
   color: var(--ink);
 }
 
+/* The narrow rail, from the media query before the page has mounted and from `data-wide` after it. */
+@media (min-width: 768px) and (max-width: 1099.98px) {
+  .shell:not([data-wide]) {
+    --side-w: 64px;
+    --lab-max: 0;
+    --lab-op: 0;
+    --jc: center;
+    --gap: 0;
+    --ta: center;
+    --pad-x: 0;
+    --word: none;
+  }
+}
+
+.shell[data-wide="false"] {
+  --lab-max: 0;
+  --lab-op: 0;
+  --jc: center;
+  --gap: 0;
+  --ta: center;
+  --pad-x: 0;
+  --word: none;
+}
+
 .side {
   position: sticky;
   top: 0;
+  z-index: 20;
   align-self: start;
   display: flex;
   flex-direction: column;
   gap: var(--space-3h);
+  box-sizing: border-box;
   height: 100vh;
   height: 100dvh;
   padding: var(--space-3h) var(--space-1);
+  overflow-x: hidden;
   overflow-y: auto;
+  border-radius: 0;
   /* Glass rail, VIZ-STAKLO 5/5: the light fields show blurred through it. */
   background: var(--glass-fill), var(--glass-bar);
   border-right: 1px solid var(--glass-rim);
   box-shadow: var(--glass-sheen);
   /* The blur sits on a layer, not the rail: a filter on the rail would trap the bell's fixed popover. */
   isolation: isolate;
+}
+
+.shell[data-ready="true"]:not([data-mode="mobile"]) .side {
+  width: var(--rail-w);
+}
+
+/* A tablet's wide rail floats over the page; the page's column stays 64 px. */
+.shell[data-float="true"] .side {
+  box-shadow: var(--glass-sheen), var(--glass-float);
 }
 
 .side::before {
@@ -44,10 +96,28 @@
   backdrop-filter: var(--glass-blur);
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .shell[data-ready="true"] {
+    transition: grid-template-columns 0.22s ease;
+  }
+
+  .shell[data-ready="true"] .side {
+    transition: width 0.22s ease;
+  }
+
+  .shell[data-dragging="true"],
+  .shell[data-dragging="true"] .side {
+    transition: none;
+  }
+}
+
 .brand {
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: var(--jc);
+  gap: var(--space-2);
   min-height: var(--target);
+  padding: 0 var(--pad-x);
   color: var(--ink);
   font: 500 24px / 1 var(--ff-display);
   text-decoration: none;
@@ -57,8 +127,17 @@
   color: var(--ink);
 }
 
+.mark {
+  flex: none;
+  width: 28px;
+  height: 28px;
+}
+
 .word {
-  display: none;
+  display: var(--word);
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
 }
 
 .menu {
@@ -83,6 +162,11 @@
   display: none;
 }
 
+/* Where the navigation and the foot sit as one: a column of the rail, a drawer on a phone. */
+.panel {
+  display: contents;
+}
+
 /* One column as wide as the rail: a long word breaks inside it instead of widening it. */
 .nav {
   display: grid;
@@ -90,31 +174,71 @@
   gap: var(--space-1);
 }
 
-/* The prototype's rail labels: 11 px, centred, breaking inside the rail. */
-/* Block, not grid: a centred grid item takes its text's widest line and runs out of the rail. */
-.nav a {
-  display: block;
-  align-content: center;
-  min-height: var(--target);
-  padding: var(--space-1h) var(--space-0);
-  border-radius: var(--radius-control);
-  color: var(--ink-2);
-  font-size: var(--fs-2xs);
-  line-height: 1.2;
-  text-align: center;
-  text-decoration: none;
-  overflow-wrap: break-word;
+.icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
 }
 
-.nav a:hover {
-  background: var(--hover);
+.label {
+  display: block;
+  min-width: 0;
+  max-width: var(--lab-max);
+  overflow: hidden;
+  opacity: var(--lab-op);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nav a,
+.fold {
+  display: flex;
+  align-items: center;
+  justify-content: var(--jc);
+  gap: var(--gap);
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--target);
+  padding: var(--space-1h) var(--pad-x);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
   color: var(--ink-2);
+  font: 400 var(--fs-ui) / 1.2 var(--ff-ui);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.nav a:hover,
+.fold:hover {
+  background: var(--hover);
+  color: var(--ink);
 }
 
 .nav a[aria-current="page"] {
   background: var(--well);
   color: var(--ink);
   font-weight: 600;
+}
+
+/* A bar of copper before the open place, so the colour is not its only mark. */
+.nav a[aria-current="page"] .icon {
+  color: var(--accent);
+}
+
+.fold {
+  display: none;
+}
+
+.shell[data-ready="true"]:not([data-mode="mobile"]) .fold {
+  display: flex;
+}
+
+/* The tools (the bell) sit above the foot and take the free space of the column. */
+.tools {
+  display: grid;
+  place-items: center;
+  margin-top: auto;
 }
 
 .foot {
@@ -124,23 +248,22 @@
   margin-top: auto;
 }
 
+.tools ~ .panel .foot {
+  margin-top: 0;
+}
+
 /* Not in the prototypes: the institution's name, kept from the old top bar, as quiet 11 px text. */
 .context {
   margin: 0;
   color: var(--ink-3);
   font-size: var(--fs-2xs);
   line-height: 1.2;
-  text-align: center;
+  text-align: var(--ta);
   overflow-wrap: break-word;
   hyphens: auto;
 }
 
-.tools {
-  display: grid;
-  place-items: center;
-}
-
-/* Quiet links of the foot (and the account's links, e.g. "Postavke profila"): as the rail's labels, centred, 11 px. */
+/* Quiet links of the foot (and the account's links, e.g. "Postavke profila"): 11 px. */
 .quiet,
 .account a:not(dialog *, [role="dialog"] *) {
   display: block;
@@ -153,7 +276,7 @@
   background: transparent;
   color: var(--ink-2);
   font: 400 var(--fs-2xs) / 1.2 var(--ff-ui);
-  text-align: center;
+  text-align: var(--ta);
   text-decoration: none;
   white-space: normal;
   overflow-wrap: break-word;
@@ -203,6 +326,72 @@
   gap: var(--space-1h);
 }
 
+/* The handle: a full-height blue line on the rail's right edge, 12 px wide to grab. */
+.handle {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--rail-w) - 6px);
+  z-index: 25;
+  width: 12px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.handle::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 5px;
+  width: 2px;
+  background: var(--rail-line);
+  opacity: 0.4;
+}
+
+.handle:hover::after,
+.handle:focus-visible::after,
+.shell[data-dragging="true"] .handle::after {
+  opacity: 1;
+}
+
+.handle:focus-visible {
+  outline: 2px solid var(--rail-line);
+  outline-offset: -2px;
+}
+
+/* The flyout (izlet) of the narrow rail: rounded 16 px, glass, beside the item it names. */
+.izlet {
+  position: fixed;
+  left: calc(var(--rail-w) + 12px);
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--glass-rim);
+  border-radius: 16px;
+  background: var(--glass-fill), var(--glass-raised);
+  box-shadow: var(--glass-sheen), var(--glass-float);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  color: var(--ink);
+  font: 600 var(--fs-ui) / 1.2 var(--ff-ui);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 19;
+  background: var(--scrim, #00000066);
+}
+
+.edge {
+  display: none;
+}
+
 .main {
   display: grid;
   align-content: start;
@@ -226,8 +415,9 @@
   min-width: 0;
 }
 
-@media (max-width: 799.98px) {
+@media (max-width: 767.98px) {
   .shell {
+    --side-w: 0px;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto 1fr;
   }
@@ -246,8 +436,8 @@
     border-bottom: 1px solid var(--glass-rim);
   }
 
-  .mark {
-    display: none;
+  .scrim {
+    z-index: 4;
   }
 
   .word {
@@ -259,15 +449,18 @@
     display: inline-flex;
   }
 
+  .tools {
+    margin-top: 0;
+  }
+
   .nav {
     display: none;
     flex-basis: 100%;
   }
 
   /*
-   * STU-R07 / P-13: the bell ("Obavijesti") and "Odjava" stay in the top row's second line
-   * without opening "Izbornik"; only the quiet links, the institution line and the theme
-   * button wait for the menu.
+   * STU-R07 / P-13: the bell ("Obavijesti") and "Odjava" stay in the top row without opening
+   * "Izbornik"; only the quiet links, the institution line and the theme button wait for the menu.
    */
   .foot {
     display: flex;
@@ -282,19 +475,52 @@
     display: none;
   }
 
+  /* The open menu is a drawer of 288 px at the left, over the page and its shade (traka.html). */
+  .side[data-open="true"] .panel {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3h);
+    box-sizing: border-box;
+    width: min(288px, 88vw);
+    padding: var(--space-3h) var(--space-2);
+    overflow-y: auto;
+    background: var(--glass-fill), var(--glass-bar);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+    border-right: 1px solid var(--glass-rim);
+    box-shadow: var(--glass-sheen), var(--glass-float);
+  }
+
+  .side[data-open="true"] .panel :is(.nav, .context, .quiet, .account, .footButton) {
+    flex-basis: auto;
+    order: 0;
+  }
+
+  .side[data-open="true"] .panel .foot {
+    display: flex;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    margin-top: auto;
+  }
+
   .side[data-open="true"] .nav {
     display: grid;
   }
 
   .side[data-open="true"] .nav a {
-    padding: var(--space-1h) var(--space-2h);
-    font-size: var(--fs-ui);
-    text-align: left;
+    --jc: flex-start;
+    --gap: var(--space-2h);
+    --lab-max: 100%;
+    --lab-op: 1;
+    --pad-x: var(--space-2h);
   }
 
   .side[data-open="true"] .foot > .context {
     display: block;
-    flex-basis: 100%;
     text-align: left;
     font-size: var(--fs-sm);
   }
@@ -304,10 +530,21 @@
     width: auto;
     padding: 0 var(--space-2h);
     font-size: var(--fs-ui);
+    text-align: left;
   }
 
   .side[data-open="true"] .foot > .footButton {
     display: inline-flex;
+  }
+
+  /* The edge of the page that a swipe to the right opens the drawer from. */
+  .edge {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 6;
+    display: block;
+    width: 20px;
+    touch-action: pan-y;
   }
 
   .account,
@@ -330,6 +567,19 @@
   }
 }
 
+@media (max-width: 767.98px) and (prefers-reduced-motion: no-preference) {
+  .side[data-open="true"] .panel {
+    animation: drawer-in 0.22s ease;
+  }
+
+  @keyframes drawer-in {
+    from {
+      opacity: 0;
+      translate: -24px 0;
+    }
+  }
+}
+
 @media (max-width: 640px) {
   .main {
     padding: var(--space-5) var(--gutter-r) var(--space-8) var(--gutter-l);
@@ -342,7 +592,7 @@
   /*
    * VIZ-MOB-TRAKA-1 (Figma 451:975, the owner's decision of 29 Nov, Ductus#2059 c.7248314549):
    * one row of 56 px: back to the parent, the page's name in one line, the one main action
-   * (the bell) and "⋯", which opens the navigation, the foot and "Odjava" under the row.
+   * (the bell) and "⋯", which opens the navigation, the foot and "Odjava" in the drawer.
    * No breadcrumb path here; 641 px and up keep the rows above.
    */
   .side[data-here="true"] {
@@ -439,7 +689,7 @@
 }
 
 /* Without JavaScript "Izbornik" cannot open anything, so the navigation and the foot stay open (I5). */
-@media (scripting: none) and (max-width: 799.98px) {
+@media (scripting: none) and (max-width: 767.98px) {
   .nav {
     display: grid;
   }

@@ -25,6 +25,11 @@ export const uiMessagesEn = {
   sideShell: {
     menu: "Menu",
     back: "Back",
+    rail: {
+      resize: "Side bar width",
+      collapse: "Collapse the side bar",
+      expand: "Expand the side bar",
+    },
     home: {
       student: "Ductura, student home",
       teacher: "Ductura, teacher home",
