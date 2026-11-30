@@ -24,6 +24,7 @@ import {
   type FetchLike,
   type OpenedWork,
 } from "../../../../../src/client/evidence-ingest";
+import { browserTransport } from "../../../../../src/client/api";
 import type { QueuedRow, SignedCommitReceiptVerifier } from "../drain";
 import type { QueuedTransaction } from "../journal-types";
 import type { CommitTransport } from "./drain-runner";
@@ -43,7 +44,7 @@ export function createEvidenceTransport(
     }
     // The last answer's status and Retry-After, read before createApi takes the body.
     const seen: { status: number; retryAfter: string | null } = { status: 0, retryAfter: null };
-    const base: FetchLike = fetchImpl ?? ((input, init) => fetch(input, init));
+    const base: FetchLike = fetchImpl ?? browserTransport;
     const watched: FetchLike = async (input, init) => {
       seen.status = 0;
       seen.retryAfter = null;
