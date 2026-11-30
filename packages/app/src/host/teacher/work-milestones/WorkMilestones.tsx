@@ -3,6 +3,7 @@
 import { Button, DatePicker, Dialog, parseHrDate } from "@ductura/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { notifyWorkMilestonesChanged } from "../../../../../../src/client/work-milestones-changed";
 import { LoadAlert } from "../../states/States";
 import { workMilestonesMessages as t } from "./messages.hr";
 import { buildDue, rowsOf, todayZagreb, withDue, type Milestone, type MilestoneRow } from "./model";
@@ -59,7 +60,7 @@ export function WorkMilestones({ documentId, call, onSessionEnd }: { documentId:
       </ul>
       {editing !== null && <DueDialog key={editing.id} documentId={documentId} call={call} row={editing}
         onClose={() => setEditing(null)} onSessionEnd={onSessionEnd}
-        onSaved={(milestone) => { setList((all) => withDue(all, milestone.id, milestone.dueAt)); setEditing(null); }}
+        onSaved={(milestone) => { setList((all) => withDue(all, milestone.id, milestone.dueAt)); setEditing(null); notifyWorkMilestonesChanged(documentId); }}
         onGone={() => { setEditing(null); void load(); }} />}
     </section>
   );

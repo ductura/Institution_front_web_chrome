@@ -4,6 +4,7 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
+import { onWorkMilestonesChanged } from "../../../../../../src/client/work-milestones-changed";
 import { WorkMilestones } from "./WorkMilestones";
 import type { Call } from "./port";
 
@@ -86,6 +87,22 @@ describe("WorkMilestones", () => {
     const other = await mount(call, "w2");
     expect(other.textContent).toContain("Rok: 10. 12. 2026.");
     expect(other.textContent).not.toContain("2099");
+  });
+
+  it("a saved deadline tells the other views of this work (mentor card) to read the milestones again", async () => {
+    const call = server();
+    const changed = vi.fn();
+    const off = onWorkMilestonesChanged("w1", changed);
+    const otherWork = vi.fn();
+    const offOther = onWorkMilestonesChanged("w2", otherWork);
+    await mount(call);
+    await act(async () => { button("Promijeni rok za ovaj rad").click(); });
+    await typeDate("20. 12. 2099.");
+    await act(async () => { button("Spremi rok").click(); });
+    await settle();
+    expect(changed).toHaveBeenCalledTimes(1);
+    expect(otherWork).not.toHaveBeenCalled();
+    off(); offOther();
   });
 
   it("409 says the final submission already happened, and the deadline stays as it was", async () => {
