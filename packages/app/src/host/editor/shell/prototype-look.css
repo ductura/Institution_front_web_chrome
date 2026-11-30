@@ -1,0 +1,33 @@
+/*
+ * ED-PROTOTIP-USKLADI (1/2, raspored): the editor's chrome in the prototype's measures
+ * (docs/prototip/editor/editor.css `.tb`, `.btn`, `#ed`). Active only while <html data-editor-look>
+ * is set, which ShellView does for the student's workspace. Global, not a module: the rules hang
+ * on <html> and reach the @ductura/ui buttons in the bars, the rail, the panel and the dialogs.
+ * Only the look changes; every control keeps its name, place in the tab order and behaviour.
+ */
+
+/* The prototype's controls are 32 px (--target-dense) where the pointer is fine and the panels are
+   beside the sheet; touch screens and drawers keep the 44 px targets. */
+@media (pointer: fine) and (min-width: 1051px) {
+  :root[data-editor-look] { --target: var(--target-dense); }
+  /* `.btn` in the prototype is medium weight; the 600 of @ductura/ui reads as a call to action. */
+  :root[data-editor-look] [data-tone="quiet"],
+  :root[data-editor-look] [data-tone="secondary"] { font-weight: 500; }
+}
+
+/* The bars hold tools, not boxes: the prototype's `.tb` has no border until it is hovered. */
+:root[data-editor-look] [data-editor-chrome] [data-tone="quiet"]:not(:disabled, [aria-disabled="true"], [aria-pressed="true"]) {
+  border-color: transparent;
+}
+
+/* ED-PROTOTIP-USKLADI (2/2): the tools are one row of 44 px, as the prototype's `#tools`: the word
+   buttons have the prototype's `.tb` padding (0 7px) and the menus sit 2 px apart. */
+@media (pointer: fine) and (min-width: 1051px) {
+  :root[data-editor-look] [data-editor-chrome] button[data-tone="quiet"]:not([role="toolbar"] *, [role="menu"] *, dialog *) {
+    padding-inline: 7px;
+  }
+  /* The formatting tools are part of the same row, not a box inside it. */
+  :root[data-editor-look] [data-editor-chrome] [role="toolbar"] { padding-inline: 0; gap: 2px; }
+  /* "Pregled ispisa" is also the first entry of "Izvezi ▾" (the prototype keeps it only there). */
+  :root[data-editor-look] [data-editor-chrome] [data-print-open] { display: none; }
+}

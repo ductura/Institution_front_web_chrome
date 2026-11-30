@@ -21,6 +21,7 @@ import {
 } from "../assist";
 import { EMPTY_HELP, helpDocumentOf } from "./chapter-help";
 import { ChapterLength } from "../chapter-length/ChapterLength";
+import { Milestones } from "../chapter-length/Milestones";
 import { WorkPlanner } from "../chapter-length/WorkPlanner";
 import { useChapterTargets } from "../chapter-length/use-chapter-targets";
 import {
@@ -162,7 +163,8 @@ function Stash({ workId }: Props) {
   );
 }
 
-function Progress({ dueAt, now = new Date() }: Due & { now?: Date }) {
+/** `milestonesOf`: the document of a course work, whose teacher-set stages show under the planner; mentored works leave it out. */
+function Progress({ dueAt, now = new Date(), milestonesOf }: Due & { now?: Date; milestonesOf?: string }) {
   const due = dueLine(dueAt, now);
   const snap = useWorkSnapshot();
   const targets = useChapterTargets(true);
@@ -197,6 +199,7 @@ function Progress({ dueAt, now = new Date() }: Due & { now?: Date }) {
         chapters={snap.headings.map((h, i) => ({ id: h.id ?? String(h.pos), label: `${h.number}. ${h.title}`, words: snap.words[i] ?? 0, target: h.id ? targets.get(h.id) : undefined }))}
         daysLeft={dueDaysCount(dueAt, now)}
       />
+      {milestonesOf && <Milestones documentId={milestonesOf} />}
     </div>
   );
 }
@@ -464,10 +467,10 @@ function ThreadHelp({ workId }: Props) {
 type SectionKey = "requirements" | "figures" | "stash" | "progress" | "deadlines" | "thread" | "history";
 
 /** The sections, keyed as the left panel expects them; "Povijest dokumenta" once the work's document is known. */
-export function leftSectionsFor(workId: string, documentId?: string, dueAt?: string | null, range?: WorkRange | null): Partial<Record<SectionKey, ReactNode>> {
+export function leftSectionsFor(workId: string, documentId?: string, dueAt?: string | null, range?: WorkRange | null, courseWork = false): Partial<Record<SectionKey, ReactNode>> {
   return {
     requirements: <Requirements />, figures: <Figures />, stash: <Stash workId={workId} />,
-    progress: <><WritingHelp workId={workId} range={range} /><Progress dueAt={dueAt} /></>, deadlines: <Deadlines workId={workId} dueAt={dueAt} />,
+    progress: <><WritingHelp workId={workId} range={range} /><Progress dueAt={dueAt} milestonesOf={courseWork && documentId ? documentId : undefined} /></>, deadlines: <Deadlines workId={workId} dueAt={dueAt} />,
     thread: <><Thread workId={workId} /><ThreadHelp workId={workId} /></>,
     ...(documentId ? { history: <HistorySection documentId={documentId} /> } : {}),
   };

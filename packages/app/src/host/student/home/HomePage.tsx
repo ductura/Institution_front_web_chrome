@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, PracticeBadge, Select, Tag } from "@ductura/ui";
+import { Button, PracticeBadge, SegmentedControl, Tag } from "@ductura/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -178,7 +178,7 @@ export function HomePage() {
         )}
         <section className={styles.section} aria-labelledby="po-h">
           <h2 id="po-h">{t.tasksHeading}</h2>
-          <Select label={t.orderLabel} value={order} onChange={(event) => setOrder(event.target.value as Order)}
+          <SegmentedControl label={t.orderLabel} value={order} onChange={(value) => setOrder(value as Order)}
             options={ORDERS.map((value) => ({ value, label: t.orders[value] }))} />
           {sections(rows, now, order).map((group) => (
             <div className={styles.group} key={group.key}>

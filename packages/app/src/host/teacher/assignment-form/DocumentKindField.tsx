@@ -13,14 +13,17 @@ export function kindOf(value: unknown): DocumentKind {
 }
 
 /**
- * The create body with the kind: the contract field `documentKind` (SRV-V13-UGOVOR-VRSTA), always sent so the
- * default "text" is explicit on the wire. The caller's draft holds nothing else than the two contract values.
+ * The create body with the kind. Text and slides are the contract field `documentKind` (SRV-V13-UGOVOR-VRSTA), always
+ * sent so the default "text" is explicit on the wire. A table is only `workKind: "spreadsheet"` (SRV-V14-KIND-ENUM v2,
+ * decision b; vector `work-kind-spreadsheet`): the enum `documentKind` is not widened, and the server answers 422 when
+ * both fields are sent (vector `work-kind-conflicts-with-document-kind`), so `documentKind` is left out for a table.
+ * The client reads `workKind ?? documentKind`.
  */
-export function withDocumentKind<T extends object>(body: T, draft: { documentKind?: DocumentKind }): T & { documentKind: "text" | "slides"; workKind?: "spreadsheet" } {
+export function withDocumentKind<T extends object>(body: T, draft: { documentKind?: DocumentKind }): T & ({ documentKind: "text" | "slides"; workKind?: undefined } | { workKind: "spreadsheet"; documentKind?: undefined }) {
   const kind = kindOf(draft.documentKind);
-  // WEB-V14-SHEET-PAGE (SRV-V14-KIND-ENUM v2, decision b): the enum `documentKind` is not widened; a table is
-  // `workKind: "spreadsheet"` beside the always-sent `documentKind: "text"`. The client reads `workKind ?? documentKind`.
-  return kind === "spreadsheet" ? { ...body, documentKind: "text", workKind: "spreadsheet" } : { ...body, documentKind: kind };
+  const { documentKind: _drop, workKind: _drop2, ...rest } = body as T & { documentKind?: unknown; workKind?: unknown };
+  void _drop; void _drop2;
+  return (kind === "spreadsheet" ? { ...rest, workKind: "spreadsheet" } : { ...rest, documentKind: kind }) as never;
 }
 
 /** The "Vrsta dokumenta" choice of the form: "Tekst" (default) or "Slajdovi". */

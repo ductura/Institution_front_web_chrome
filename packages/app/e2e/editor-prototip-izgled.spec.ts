@@ -1,0 +1,77 @@
+// ED-PROTOTIP-USKLADI (1/2, raspored): the student's workspace in the prototype's measures
+// (docs/prototip/editor/editor.css). With a fine pointer and the panels beside the sheet the controls
+// are 32 px and the bars' word buttons have no frame; the text keeps its visible focus and on a phone
+// every target stays 44 px. Invented assignment, invented server.
+import { axe, hiddenFocus, setTheme } from "./a11y/check";
+
+import { expect, test, type Page } from "./fixtures/test";
+
+const ID = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c52";
+const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d42";
+const SCOPE = "d".repeat(64);
+const PATH = `/aplikacija/rad/${ID}`;
+
+async function open(page: Page) {
+  await page.route("**/api/v1/me", (route) => route.fulfill({
+    json: { role: "student", institution: { displayName: "Izmišljeni fakultet" }, journalScope: SCOPE, sessionTag: "izmisljena-oznaka-prijave-0201" },
+  }));
+  await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
+    json: { courses: [{ id: COURSE, name: "Izmišljeni kolegij", assignments: [
+      { id: ID, title: "Izmišljeni seminar o gradskim vrtovima", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
+    ] }] },
+  }));
+  await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({
+    json: { assignments: [{ assignmentId: ID, workState: "in_progress" }] },
+  }));
+  await page.goto(PATH);
+  const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
+  await expect(editor).toBeVisible({ timeout: 20_000 });
+  return editor;
+}
+
+const target = (page: Page) => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--target").trim());
+
+test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
+  test("1280: 32 px controls, frameless bar words, the text's focus still visible", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const editor = await open(page);
+    await expect(page.locator("html")).toHaveAttribute("data-editor-look", "");
+    expect(await target(page)).toBe("32px");
+
+    const history = page.getByRole("button", { name: "Povijest", exact: true });
+    await expect(history).toBeVisible();
+    expect((await history.boundingBox())!.height).toBe(32);
+    await expect(history).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
+    await expect(history).toHaveCSS("font-weight", "500");
+
+    // The prototype draws no frame round the text (#ed:focus), but the app keeps a visible focus there (WCAG 2.4.7).
+    await editor.focus();
+    await page.keyboard.type("Izmišljena rečenica.");
+    expect(await hiddenFocus(page)).toEqual([]);
+  });
+
+  test("1440: the tools are one row, as the prototype's #tools", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await open(page);
+    const top = async (name: string) => (await page.getByRole("button", { name: new RegExp(`^${name}`) }).first().boundingBox())!.y;
+    const first = await top("Umetni");
+    for (const name of ["Izvezi", "Pomoć", "Naredbe"]) expect(Math.abs((await top(name)) - first)).toBeLessThanOrEqual(8);
+    // "Pregled ispisa" stays the first entry of "Izvezi ▾"; on the bar it is not repeated.
+    await expect(page.locator("[data-editor-chrome] [data-print-open]")).toBeHidden();
+  });
+
+  test("390: the targets stay 44 px", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 900 });
+    await open(page);
+    expect(await target(page)).toBe("44px");
+  });
+
+  for (const theme of ["dark", "light"] as const) {
+    test(`axe 1280 ${theme}`, async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await open(page);
+      await setTheme(page, theme);
+      await axe(page, test.info(), `ed-prototip-izgled-1280-${theme}`);
+    });
+  }
+});

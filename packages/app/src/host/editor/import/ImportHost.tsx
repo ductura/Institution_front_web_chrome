@@ -11,6 +11,7 @@ import { useLocalEditor } from "../../../../../../src/components/editor/LocalDoc
 import { confirmImport, previewImport } from "../../../../../../src/client/import.ts";
 import { useDialogRequest } from "../../../../../../src/components/editor/commands/dialog-request.ts";
 
+import { announceImportConfirmed } from "../../shared/document-history/import-confirmed-event";
 import { afterConfirm, afterNotebook, afterPreview, editorContent, notebookContent, START, type ImportState } from "./import-model";
 import { ipynbHr } from "./ipynb/messages.hr";
 import { IPYNB_MAX_BYTES } from "./ipynb/parse";
@@ -69,6 +70,7 @@ export function ImportHost({ documentId, api }: Props) {
     if (next.step === "done") {
       if (!editor.isDestroyed && editor.isEditable) editor.chain().focus("end").insertContent(editorContent(state.preview.blocks)).run();
       setDone(t.done(next.words));
+      announceImportConfirmed(documentId);
       setOpen(false);
       setState(START);
       return;
