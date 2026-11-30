@@ -24,12 +24,12 @@ type Props<T extends ListedSource> = {
   /** ED-PROTO-IZVORI: the buttons beside the search ("+ Izvor", "Uvezi"), as the prototype's first row. */
   searchActions?: ReactNode;
   /** Between the search row and the groups: the scope switch and the citations without a source. */
-  top?: ReactNode;
+  lead?: ReactNode;
   /** The sources are listed by chapter ("U ovom poglavlju", "Ostali izvori") when set; otherwise cited and not cited. */
   byChapter?: boolean;
 };
 
-export default function SourceList<T extends ListedSource>({ items, editable, onCite, rowActions, searchActions, top, byChapter = false }: Props<T>) {
+export default function SourceList<T extends ListedSource>({ items, editable, onCite, rowActions, searchActions, lead, byChapter = false }: Props<T>) {
   const id = useId();
   const [query, setQuery] = useState("");
   const shown = filterSources(items, query);
@@ -76,7 +76,7 @@ export default function SourceList<T extends ListedSource>({ items, editable, on
         </label>
         {searchActions ? <div className={styles.actions}>{searchActions}</div> : null}
       </div>
-      {top}
+      {lead}
       {items.length === 0 ? <p className="rail-empty">{t.none}</p> : shown.length === 0 ? <p className="rail-empty">{t.noMatch}</p> : byChapter && query.trim() === "" ? (
         <>
           {here.length > 0 ? group("here", t.here, here) : <p className="rail-empty">{t.hereNone}</p>}

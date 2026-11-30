@@ -98,7 +98,7 @@ export function LiteratureList() {
         <Button tone="quiet" onClick={() => setOpen({ kind: "new" })}>{t.newSource}</Button>
         <Button tone="quiet" onClick={() => setOpen({ kind: "import" })}>{t.importSources}</Button>
       </>}
-      top={<>
+      lead={<>
         <div className={styles.scope}>
           <div role="group" aria-label={t.scope}>
             <Chip pressed={!wholeWork} onClick={() => setWholeWork(false)}>{t.scopeChapter}</Chip>
