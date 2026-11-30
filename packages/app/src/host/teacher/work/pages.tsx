@@ -137,7 +137,7 @@ function OpenWork({ documentId, path, view, session }: {
       replayHref={`${workHref}${VIEWS.replay.suffix}`} />;
   }
   if (view === "summary") {
-    // N-10 (WEB-2157): the summary as its own page; the origin map (N-10 br. 18) is another task.
+    // N-10 (WEB-2157): the summary as its own page; the origin map (ProvenanceMap) sits beside the text in the live work.
     return <SummaryPage key={documentId} port={summaryPort} documentId={documentId} workHref={workHref}
       signInHref={`${workHref}${VIEWS.summary.suffix}`} />;
   }

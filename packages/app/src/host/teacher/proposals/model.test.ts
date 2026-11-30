@@ -4,7 +4,7 @@ import { decideSuggestion, decisionsFor, listSuggestions } from "@/components/ed
 import { createTextAnchor } from "../../../../../editor-core/src/document/collaboration";
 import { findForbiddenTerms } from "../../../../../../scripts/forbidden-terms/terms.ts";
 import { teacherProposalsMessages } from "./messages.hr";
-import { orderedProposals, proposalsStatus, withdrawToast } from "./model";
+import { acceptedSummary, orderedProposals, proposalsStatus, withdrawToast } from "./model";
 import { createProposalsPort } from "./port";
 
 type Reply = { status: number; body: unknown };
@@ -82,5 +82,15 @@ describe("teacher proposals", () => {
   });
   it("uses no forbidden term", () => {
     expect(findForbiddenTerms(Object.values(teacherProposalsMessages).join(" "), "hr")).toEqual([]);
+  });
+});
+
+describe("acceptedSummary (N-08 variant prijedlog prihvaćen)", () => {
+  it("is null without an accepted proposal", () => {
+    expect(acceptedSummary([])).toBeNull();
+    expect(acceptedSummary([{ state: "pending" }, { state: "withdrawn" }])).toBeNull();
+  });
+  it("counts the accepted ones against all listed", () => {
+    expect(acceptedSummary([{ state: "accepted" }, { state: "pending" }])).toBe("Student je prihvatio prijedlog izmjene: 1 od 2.");
   });
 });
