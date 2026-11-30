@@ -85,12 +85,15 @@ export function DraftPanelHost(props: HostProps) {
   const base = useRef<DraftPlan>(EMPTY_PLAN);
   const dirty = useRef(false);
   const ended = useRef(false);
+  // Aborted when the session ends: a read or a PUT still on its way is cut off, and none is started after it.
+  const stopped = useRef(new AbortController());
   // The work this panel shows now: a write of the previous work that ends later never lands on this one.
   const shown = useRef(documentId);
   shown.current = documentId;
 
   const end = useCallback(() => {
     ended.current = true;
+    stopped.current.abort();
     dirty.current = false;
     latest.current = EMPTY_PLAN;
     base.current = EMPTY_PLAN;
@@ -120,7 +123,9 @@ export function DraftPanelHost(props: HostProps) {
       const sent = here() ? latest.current : asked.plan;
       const from = here() ? base.current : asked.base;
       const keep = () => { if (!ended.current) unsavedPlans.set(documentId, { plan: here() ? latest.current : sent, base: from }); };
-      const now = await api.read(documentId).catch(() => ({ kind: "unavailable" }) as const);
+      const now = await api.read(documentId, stopped.current.signal).catch(() => ({ kind: "unavailable" }) as const);
+      // The session may have ended while the read was on its way: the plan of that session is neither shown nor sent.
+      if (ended.current) return null;
       if (now.kind !== "ready") { if (now.kind === "unavailable") keep(); return now.kind; }
       const merged = samePlan(now.plan, from) ? sent : mergePlan(from, sent, now.plan);
       const over = overSave(merged);
@@ -134,9 +139,9 @@ export function DraftPanelHost(props: HostProps) {
         unsavedPlans.set(documentId, { plan: latest.current, base: now.plan });
         return over;
       }
-      const answer = await api.write(documentId, merged, keysRef.current.length === 0 ? undefined : keysRef.current).catch((): PlanWrite => "unavailable");
-      if (answer !== "saved") { if (answer === "unavailable") keep(); return answer; }
+      const answer = await api.write(documentId, merged, keysRef.current.length === 0 ? undefined : keysRef.current, stopped.current.signal).catch((): PlanWrite => "unavailable");
       if (ended.current) return null;
+      if (answer !== "saved") { if (answer === "unavailable") keep(); return answer; }
       if (!here()) { unsavedPlans.delete(documentId); writeMarker(noteStore, migratedKey(documentId)); return null; }
       // The server holds a plan written here: old browser notes never come back into it (a plan emptied on purpose stays empty).
       writeMarker(noteStore, migratedKey(documentId));
@@ -192,7 +197,7 @@ export function DraftPanelHost(props: HostProps) {
     if (documentId === null || sessionEnded) return undefined;
     let active = true;
     setLoad("loading");
-    void writes.settled(documentId).then(() => api.read(documentId)).then((answer) => {
+    void writes.settled(documentId).then(() => api.read(documentId, stopped.current.signal)).then((answer) => {
       if (!active || ended.current) return;
       if (answer.kind !== "ready") {
         if (answer.kind === "signedOut") end();

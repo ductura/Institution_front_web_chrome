@@ -53,13 +53,13 @@ describe("DraftPanelHost over the server plan", () => {
     root = createRoot(host);
     const key = `ductura.editor.work-parts:${JSON.stringify(["x", "doc-7"])}`;
     await act(async () => { root!.render(createElement(DraftPanelHost, { editor: null, workId: key, storage: null, plans })); });
-    expect(plans.read).toHaveBeenCalledWith("doc-7");
+    expect(plans.read).toHaveBeenCalledWith("doc-7", expect.any(AbortSignal));
   });
 
   it("shows the plan the server keeps, in the Nit and the Pojmovnik", async () => {
     const { plans } = api({ kind: "ready", plan: { question: "Zašto ljeto?", purposes: {}, terms: [{ term: "RAM", definition: "radna memorija", kind: "abbreviation" }] } });
     const el = await mount(plans);
-    expect(plans.read).toHaveBeenCalledWith("doc-1");
+    expect(plans.read).toHaveBeenCalledWith("doc-1", expect.any(AbortSignal));
     expect((field(el, "Pitanje rada") as HTMLInputElement).value).toBe("Zašto ljeto?");
     expect(el.querySelector("[data-draft-glossary]")!.textContent).toContain("RAM");
     expect(el.querySelector("[data-draft-glossary]")!.textContent).toContain("Kratica");
