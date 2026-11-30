@@ -29,7 +29,7 @@ async function signOut(page: Page) {
   await page.getByRole('link', { name: 'Ductura: Moji zadaci', exact: true }).click();
   await expect(page).toHaveURL((url) => url.origin === webOrigin && url.pathname === app('/zadaci'), { timeout: OPEN_MS });
   // VIZ-TRAKA-VAL-A: on a desktop the sign-out sits in the avatar menu of the rail.
-  const avatar = page.locator('aside button[aria-expanded]').filter({ hasNotText: /Ostalo|Izbornik/ }).first();
+  const avatar = page.locator('aside button:has(+ [role="group"])');
   if (await avatar.isVisible() && (await avatar.getAttribute('aria-expanded')) !== 'true') await avatar.click();
   await page.getByRole('button', { name: 'Odjava', exact: true }).first().click();
   const dialog = page.getByRole('dialog', { name: 'Odjava' });
