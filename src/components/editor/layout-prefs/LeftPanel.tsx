@@ -193,14 +193,14 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
   const searching = query.trim() !== "";
   const rows = visibleHeadings(data.headings.filter(({ level }) => level !== 1), searching ? () => false : isFolded);
   const matching = !searching ? null : new Set(filterHeadings(data.headings.filter(({ level }) => level !== 1).map((heading, index, all) => {
-    const parent = heading.level === 3 ? all.slice(0, index).findLast(({ level }) => level === 2) : undefined;
-    return { id: headingKey(heading), title: heading.title, parentId: parent ? headingKey(parent) : null };
+    const parentHeading = heading.level === 3 ? all.slice(0, index).findLast(({ level }) => level === 2) : undefined;
+    return { id: headingKey(heading), title: heading.title, parentId: parentHeading ? headingKey(parentHeading) : null };
   }), query).map(({ id }) => id));
   const shownRows = matching === null ? rows : rows.filter((heading) => matching.has(headingKey(heading)));
   // The prototype's `.rhead`: the word "Struktura", "Sklopi sve" as a word, then ≡ (only the headings) and ⧉ (copy the contents).
   const railHead = <>
     <div className="outline__head"><h2>{t.structureHeading}</h2>
-      {withKids.size > 0 && <Button tone="quiet" onClick={() => foldAll(!allFolded)}>
+      {withKids.size > 0 && layout !== "c" && <Button tone="quiet" onClick={() => foldAll(!allFolded)}>
         {allFolded ? t.expandAll : t.collapseAll}
       </Button>}
       <Button tone="quiet" className="outline__mini" aria-pressed={outlineOn} title={t.outlineOnlyTitle} aria-label={t.outlineOnly}
@@ -209,9 +209,7 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
     </div>
     {sections.railTools?.({ query, onQuery: setQuery })}
   </>;
-  const outline = <nav aria-label={messagesHr.outline.label}>
-    {railHead}
-    {sections.thesis}
+  const list = <>
     {titles.map((heading) => <Button key={headingKey(heading)} tone="quiet" className="outline__title" onClick={() => go(heading)}>
       {heading.title || messagesHr.outline.untitledHeading}
     </Button>)}
@@ -231,13 +229,19 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
           </Button>
         </li>)}
       </ol>}
+  </>;
+  // Layout c draws chapter cards in place of the list, under the same head (search, ≡, ⧉); a search shows the matching rows.
+  const outline = <nav aria-label={messagesHr.outline.label}>
+    {railHead}
+    {sections.thesis}
+    {layout === "c" && !searching ? <ChapterCards outline={data} go={go} label={label} /> : list}
   </nav>;
 
   return <>
     <div className={styles.panelHeading} data-rail-variant=""><span>{t.variants.left[layout]}</span>{settings}</div>
     {layout === "b" ? <PanelTabs label={w.structureLabel} tabs={[{ id: "structure", label: w.structure, content: <>{sections.top}{outline}{sections.chapter}</> }, ...content]} /> : <>
       {sections.top}
-      {layout === "c" ? <>{sections.thesis}<ChapterCards outline={data} go={go} label={label} /></> : outline}
+      {outline}
       {sections.chapter}
       <div data-rail-sections="">
         {content.map(({ id, label, content: section }) => <Details key={id} summary={label}>{section}</Details>)}
