@@ -17,7 +17,7 @@ export const courseStagesText = {
   submit: "Predaj etapu",
   submitFor: (title: string) => `Predaj etapu: ${title}`,
   resubmit: "Predaj etapu ponovno",
-  submitting: "Predavanje…",
+  submitting: "Slanje etape…",
   workLabel: (title: string) => `Etape rada: ${title}`,
   notices: {
     saved: "Etapa je predana. Nastavnik je može odobriti ili vratiti na doradu.",
