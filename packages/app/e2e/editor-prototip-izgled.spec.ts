@@ -190,6 +190,14 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
   test("1440: the right panel's tabs are the prototype's, in its order, each opens its own content", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await open(page);
+    // The "Prvi koraci" guide opens by itself with the first work and lies over the bar; Escape closes it
+    // (first-steps.spec.ts), so the clicks below reach the tabs.
+    const guide = page.getByRole("region", { name: "Prvi koraci" });
+    await guide.waitFor({ state: "visible", timeout: 5_000 }).catch(() => undefined);
+    if (await guide.isVisible()) {
+      await guide.getByRole("heading", { name: "Prvi koraci" }).press("Escape");
+      await expect(guide).toBeHidden();
+    }
     // right.js SHORT in the order of DEF.order: Izvori, Komentari, Pregled, Mentor, Asistent; the guide is no tab.
     const list = page.locator("[data-panel-scroll] [role=tablist]");
     await expect(list).toBeVisible();
