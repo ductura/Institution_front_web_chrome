@@ -87,7 +87,7 @@ describe("WorkMilestones review", () => {
     const call = server(SUBMITTED, { "work.milestones.approve.post": () => ok(entry(ID2, "approved")) });
     const host = await mount(call);
     await click(byLabel("Odobri etapu: Nacrt rada"));
-    expect(host.querySelector("[role=alert]")?.textContent).toContain("Nije potvrđeno je li pregled spremljen");
+    expect(host.querySelector("[role=alert]")?.textContent).toContain("Nije potvrđeno je li pregled stigao do poslužitelja");
     expect(call.mock.calls.filter((c) => c[0] === "work.milestone-states.get")).toHaveLength(2);
   });
 
