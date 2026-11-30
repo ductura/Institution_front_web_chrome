@@ -13,6 +13,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { browserTransport, createApi, goToSignIn } from "../../../../../../../src/client/api";
 import { useOnline } from "../../../../../../../src/client/online-status";
 import { readSubmissionState, submitWork, type LocalCall, type SubmitInput, type SubmitOutcome } from "../../../../../../../src/client/submission";
+import { watchSessionEnd } from "../../../../../../../src/client/session-end";
+import { browserMarkStore, currentSession } from "../../../../../../../src/client/session-marks";
 import { readWork } from "../../../../../../../src/components/student/Submission";
 import { oneAtATime, whileShown, type WorkRead } from "../work-read";
 import { SERVER_PREFIX } from "../../../../../../../src/client/api";
@@ -26,6 +28,7 @@ import { atOf, fill, isErrorLine, nextOf, thousands, wordCount, type Answer, typ
 import OutcomePanel, { OUTCOME_ID } from "./OutcomePanel";
 import { dialogLateLine, isLate, lateLine, timingOf, timingTag, type Timing } from "./timing";
 import { useRecheck } from "./use-recheck";
+import { RetryWaitText, useRetryWait } from "./retry-wait";
 import { useSavedOnServer } from "./use-saved-on-server";
 import { submitConfirmed, type Confirmed, type NewerChoice } from "./newer-local";
 import { deviceHasNewer, sendLatestFromDevice } from "./local-hold";
@@ -113,7 +116,20 @@ function Step({ assignmentId, title, stage, dueAt, timing: given, declarationGat
   const timing = given ?? timingOf(stage, dueAt, null, Date.now());
   const idPath = `/rad/${encodeURIComponent(assignmentId)}`;
   const here = `${idPath}/predaja/slanje`;
-  const send = useRef(oneAtATime((input: SubmitInput) => submitWork(input, { local }))).current;
+  // WEB-429-PREDAJA: a 429 is sent again after its Retry-After; the wait ends when this step goes or the session ends here.
+  const retry = useRetryWait();
+  const halt = useRef<{ readonly signal: AbortSignal; readonly current: () => boolean } | null>(null);
+  useEffect(() => {
+    const stop = new AbortController();
+    const watch = watchSessionEnd(currentSession(browserMarkStore()), () => stop.abort());
+    halt.current = { signal: stop.signal, current: () => !watch.ended() };
+    return () => { stop.abort(); watch.close(); halt.current = null; };
+  }, []);
+  const onWait = useRef(retry.onWait);
+  onWait.current = retry.onWait;
+  const send = useRef(oneAtATime((input: SubmitInput) => submitWork(input, {
+    local, signal: halt.current?.signal, current: halt.current?.current, onWait: (wait) => onWait.current(wait),
+  }))).current;
   const ticket = useRef(0);
   const shown = useRef(false);
 
@@ -303,7 +319,7 @@ function Step({ assignmentId, title, stage, dueAt, timing: given, declarationGat
           )}
           {!offline && gate.kind === "unavailable" && ready !== null && <StepActions><Button tone="secondary" onClick={readGate}>{t.declarationRetry}</Button></StepActions>}
           {next?.retry && next.offer === "declaration" && <Button tone="secondary" onClick={() => setDeclaring(true)}>{declareLabel ?? t.openDeclaration}</Button>}
-          {sending && <p className="note" role="status" id={WHY_ID}><StepSpinner /> {t.inProgress}</p>}
+          {sending && <p className="note" role="status" id={WHY_ID}><StepSpinner /> {retry.seconds === null ? t.inProgress : <RetryWaitText seconds={retry.seconds} />}</p>}
           <StepActions>
             <Button ref={mainSubmit} aria-disabled={!canSend || undefined} aria-describedby={describedBy}
               onClick={openDialog}>{sending ? t.inProgress : t.submit}</Button>
@@ -334,7 +350,7 @@ function Step({ assignmentId, title, stage, dueAt, timing: given, declarationGat
               {lateHold && <p className="meta" id={LATE_WHY_ID}>{t.lateConfirmWhy}</p>}
             </>
           )}
-          {sending && <p className="note" role="status"><StepSpinner /> {t.inProgress}</p>}
+          {sending && <p className="note" role="status"><StepSpinner /> {retry.seconds === null ? t.inProgress : <RetryWaitText seconds={retry.seconds} />}</p>}
         </Dialog>
       ) : (
         // INT-16: a warning, not a stop. The first choice is the default and takes the focus.
@@ -349,7 +365,7 @@ function Step({ assignmentId, title, stage, dueAt, timing: given, declarationGat
           )}>
           <p className="note">{t.newer.text}</p>
           {late && <p className="note">{dialogLateLine(timing)}</p>}
-          {sending && <p className="note" role="status"><StepSpinner /> {sendingLatest ? t.newer.sendingLatest : t.inProgress}</p>}
+          {sending && <p className="note" role="status"><StepSpinner /> {retry.seconds !== null ? <RetryWaitText seconds={retry.seconds} /> : sendingLatest ? t.newer.sendingLatest : t.inProgress}</p>}
         </Dialog>
       )}
     </div>
