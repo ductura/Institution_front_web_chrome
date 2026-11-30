@@ -34,9 +34,10 @@ export function tableAvailability(schema: Schema, schemaVersion: number | undefi
 export function parseCells(text: string): string[][] | null {
   const rows = unpaddedRows(text);
   if (rows === null) return null;
-  const width = Math.max(...rows.map((row) => row.length));
   // The cell limit is checked before padding: one wide row among many short ones would otherwise allocate
   // the whole rectangle (millions of cells) on every keystroke before the validator could refuse it.
+  if (rows.length > MAX_TABLE_CELLS) return null;
+  const width = widthOf(rows);
   if (rows.length * width > MAX_TABLE_CELLS) return null;
   return rows.map((row) => [...row, ...Array<string>(width - row.length).fill("")]);
 }
@@ -44,7 +45,14 @@ export function parseCells(text: string): string[][] | null {
 /** Broj ćelija tablice iz unosa (retci × najširi redak), bez dopunjavanja; 0 kad nema ćelije s tekstom. */
 export function cellCountOf(text: string): number {
   const rows = unpaddedRows(text);
-  return rows === null ? 0 : rows.length * Math.max(...rows.map((row) => row.length));
+  return rows === null ? 0 : rows.length * widthOf(rows);
+}
+
+/** Najširi redak petljom: `Math.max(...rows)` baca RangeError kad redaka ima više od ~100 000. */
+function widthOf(rows: readonly string[][]): number {
+  let width = 0;
+  for (const row of rows) if (row.length > width) width = row.length;
+  return width;
 }
 
 function unpaddedRows(text: string): string[][] | null {

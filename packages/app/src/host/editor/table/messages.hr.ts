@@ -2,7 +2,7 @@
 export const tableHr = {
   insert: "Tablica…",
   dialogTitle: "Tablica",
-  dialogHint: "Tablica dobiva broj sama. Naslov ide iznad tablice, izvor ispod nje.",
+  dialogHint: "Naslov ide iznad tablice, izvor ispod nje.",
   cells: "Ćelije",
   cellsHint: "Svaki redak u novi red, stupci odvojeni znakom |.",
   header: "Prvi redak je zaglavlje",

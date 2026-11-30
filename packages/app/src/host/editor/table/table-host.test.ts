@@ -83,6 +83,14 @@ describe("parseCells and tableInputOf", () => {
     expect(cellCountOf("a | b\nc")).toBe(4);
     expect(cellCountOf(" | ")).toBe(0);
   });
+
+  it("counts and refuses a paste of hundreds of thousands of rows without throwing", () => {
+    const tall = Array.from({ length: 200_000 }, () => "a").join("\n");
+    expect(() => parseCells(tall)).not.toThrow();
+    expect(parseCells(tall)).toBeNull();
+    expect(cellCountOf(tall)).toBe(200_000);
+    expect(tableInputOf({ cells: tall, header: true, title: "", source: "" })).toBeNull();
+  });
 });
 
 describe("TableDialog", () => {
