@@ -861,7 +861,11 @@ export function LocalDocumentProvider({
   };
 
   const conflict: ConflictOffer | null = snapshotSpeaks(phase, stickyLoad) && evidenceNotice(snapshot) === "conflict" ? {
-    serverVersion: async () => evidenceRef.current?.serverVersion() ?? null,
+    serverVersion: async () => {
+      const read = await evidenceRef.current?.readServerVersion();
+      if (read?.kind === "signed-out") return "signed-out";
+      return read?.kind === "version" ? read.doc : null;
+    },
     local: () => {
       const current = editorRef.current;
       return current && !current.isDestroyed ? sheetCandidate(current, sheetRef.current)?.doc ?? null : null;
@@ -874,7 +878,7 @@ export function LocalDocumentProvider({
       const local = choice === "mine" ? sheetCandidate(current, sheetRef.current)?.doc ?? null : null;
       if (choice === "mine" && !local) return "unavailable";
       const result = await evidence.adoptServer(true);
-      if (result.kind !== "adopted") return result.kind === "refused" ? "refused" : "unavailable";
+      if (result.kind !== "adopted") return result.kind === "refused" || result.kind === "signed-out" ? result.kind : "unavailable";
       keepRef.current = local;
       keepOverRef.current = local ? result.keptOver : undefined;
       setReloadKey((key) => key + 1);
