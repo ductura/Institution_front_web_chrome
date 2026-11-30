@@ -55,9 +55,14 @@ export function ContextMenu({ anchor, entries, label, onSelect, onClose }: Conte
       if (!menu.contains(event.target as Node)) close.current();
     };
     document.addEventListener("pointerdown", outside, true);
-    // The menu scrolls itself when long (max-height); only the page behind it dismisses.
+    // The menu scrolls itself when long (max-height); only the page behind it dismisses. A scroll in a region
+    // that does not hold what opened the menu (the sheet under a toolbar menu) leaves the anchor where it was.
     const pageScroll = (event: Event) => {
-      if (!menu.contains(event.target as Node)) close.current();
+      const target = event.target;
+      if (target instanceof Node && menu.contains(target)) return;
+      const opener = previous.current;
+      if (target instanceof Element && opener instanceof Element && opener !== document.body && !target.contains(opener)) return;
+      close.current();
     };
     const resize = () => close.current();
     window.addEventListener("scroll", pageScroll, true);
