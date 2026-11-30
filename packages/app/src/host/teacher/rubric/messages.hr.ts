@@ -23,3 +23,39 @@ export const rubricFormHr = {
     signedOut: "Kriteriji nisu spremljeni na poslužitelju jer ste odjavljeni. Zadatak je objavljen.",
   },
 } as const;
+
+/** Rubric on the edit page and the "take over" action. No points, sum, grade or ranking is named. */
+export const rubricLiveHr = {
+  heading: "Kriteriji ocjenjivanja zadatka",
+  version: (n: number) => (n === 0 ? "Kriteriji još nisu spremljeni na poslužitelju." : `Trenutačna verzija kriterija: ${n}`),
+  loading: "Učitavanje kriterija…",
+  unavailable: "Kriteriji trenutačno nisu dostupni.",
+  missing: "Zadatak više nije dostupan.",
+  signedOut: "Prijava je istekla.",
+  retry: "Pokušaj ponovno",
+  save: "Spremi kriterije",
+  saving: "Spremanje kriterija…",
+  saved: (n: number) => `Kriteriji su spremljeni na poslužitelju (verzija ${n}).`,
+  nothing: "Dodajte barem jedan kriterij.",
+  summary: "Kriteriji nisu potpuni: ispunite označena polja.",
+  failed: "Kriteriji nisu spremljeni na poslužitelju. Pokušajte ponovno.",
+  conflict: "Kriteriji su u međuvremenu promijenjeni u drugoj verziji. Vaše izmjene nisu poslane; prikazana je trenutačna verzija.",
+} as const;
+
+export const rubricTakeHr = {
+  action: "Preuzmi rubriku iz drugog zadatka",
+  assignment: "Zadatak iz kojeg se preuzima",
+  choose: "Odaberite zadatak",
+  loading: "Učitavanje zadataka…",
+  empty: "Nemate drugih zadataka.",
+  take: "Preuzmi kriterije",
+  taking: "Preuzimanje…",
+  cancel: "Odustani",
+  replaces: "Preuzeti kriteriji zamjenjuju kriterije u obrascu. Možete ih urediti prije spremanja.",
+  taken: (n: number) => `Preuzeto kriterija: ${n}. Provjerite ih i uredite prije spremanja.`,
+  none: "Odabrani zadatak nema kriterija.",
+  unavailable: "Popis zadataka ili kriteriji trenutačno nisu dostupni.",
+  notTeacher: "Za preuzimanje je potreban nastavnički račun.",
+  missing: "Odabrani zadatak više nije dostupan.",
+  signedOut: "Prijava je istekla.",
+} as const;
