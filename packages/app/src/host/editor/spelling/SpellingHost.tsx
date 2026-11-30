@@ -8,14 +8,22 @@ import { useEffect, useMemo } from "react";
 
 import { useLocalEditor } from "@/components/editor/LocalDocument";
 import { SpellingController, SpellingPopover, spellingKey, spellingPlugin } from "@/components/editor/spelling";
+import { DICTIONARY_BASE, loadHrSpeller } from "@/components/editor/spelling/engine";
 
+import { BASE_PATH } from "../../../bases";
 import { useStudentToast } from "../../student/toast/StudentToasts";
 import { setActiveSpelling } from "./active-spelling";
+
+/** The dictionary as this host serves it: packages/app/public/dictionaries/hr under the basePath. */
+export const HOST_DICTIONARY_BASE = `${BASE_PATH}${DICTIONARY_BASE}`;
 
 export function SpellingHost({ workId }: { workId: string }) {
   const editor = useLocalEditor();
   const toast = useStudentToast();
-  const controller = useMemo(() => new SpellingController({ workId }), [workId]);
+  const controller = useMemo(
+    () => new SpellingController({ workId, load: () => loadHrSpeller(undefined, HOST_DICTIONARY_BASE) }),
+    [workId],
+  );
 
   useEffect(() => {
     setActiveSpelling(controller);
