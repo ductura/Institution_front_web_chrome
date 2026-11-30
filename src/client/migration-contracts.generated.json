@@ -67763,5 +67763,850 @@
         "unavailable"
       ]
     }
+  },
+  "cloud-imports.disconnect.post": {
+    "path": "/api/v1/cloud-imports/{provider}/disconnect",
+    "method": "POST",
+    "params": {
+      "type": "object",
+      "required": [
+        "provider"
+      ],
+      "properties": {
+        "provider": {
+          "anyOf": [
+            {
+              "const": "microsoft",
+              "type": "string"
+            },
+            {
+              "const": "google",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "responses": {
+      "204": {
+        "description": "the access is withdrawn"
+      }
+    },
+    "errors": {
+      "400": [
+        "content_length_invalid",
+        "content_length_mismatch",
+        "body_stream_error"
+      ],
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "origin_missing",
+        "origin_mismatch",
+        "cross_site"
+      ],
+      "408": [
+        "body_timeout"
+      ],
+      "413": [
+        "body_too_large"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "cloud-imports.providers.get": {
+    "path": "/api/v1/cloud-imports/providers",
+    "method": "GET",
+    "responses": {
+      "200": {
+        "description": "the providers and whether each is on and connected",
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "providers"
+              ],
+              "properties": {
+                "providers": {
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "provider",
+                      "enabled",
+                      "connected"
+                    ],
+                    "properties": {
+                      "provider": {
+                        "anyOf": [
+                          {
+                            "const": "microsoft",
+                            "type": "string"
+                          },
+                          {
+                            "const": "google",
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "enabled": {
+                        "type": "boolean"
+                      },
+                      "connected": {
+                        "type": "boolean"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "401": [
+        "unauthorized"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "work.cloud-imports.connect.post": {
+    "path": "/api/v1/works/{documentId}/cloud-imports/{provider}/connect",
+    "method": "POST",
+    "params": {
+      "type": "object",
+      "required": [
+        "documentId",
+        "provider"
+      ],
+      "properties": {
+        "documentId": {
+          "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,256}(?<!\\s)(?![\\s\\S])",
+          "type": "string"
+        },
+        "provider": {
+          "anyOf": [
+            {
+              "const": "microsoft",
+              "type": "string"
+            },
+            {
+              "const": "google",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "body": {
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "returnPath"
+      ],
+      "properties": {
+        "returnPath": {
+          "pattern": "^/(?![/\\\\])[A-Za-z0-9._~!$&'()*+,;=:@%/?-]{0,511}(?![\\s\\S])",
+          "type": "string"
+        }
+      }
+    },
+    "responses": {
+      "200": {
+        "description": "the provider's consent page to open",
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "authorizationUrl",
+                "expiresAt"
+              ],
+              "properties": {
+                "authorizationUrl": {
+                  "minLength": 9,
+                  "maxLength": 4096,
+                  "pattern": "^https://",
+                  "type": "string"
+                },
+                "expiresAt": {
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z(?![\\s\\S])",
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "400": [
+        "content_length_invalid",
+        "content_length_mismatch",
+        "body_stream_error",
+        "invalid_json"
+      ],
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "origin_missing",
+        "origin_mismatch",
+        "cross_site",
+        "import_not_allowed"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "408": [
+        "body_timeout"
+      ],
+      "413": [
+        "body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
+      ],
+      "422": [
+        "invalid_input"
+      ],
+      "503": [
+        "cloud_import_disabled",
+        "unavailable"
+      ]
+    }
+  },
+  "work.cloud-imports.versions.get": {
+    "path": "/api/v1/works/{documentId}/cloud-imports/{provider}/versions",
+    "method": "GET",
+    "params": {
+      "type": "object",
+      "required": [
+        "documentId",
+        "provider"
+      ],
+      "properties": {
+        "documentId": {
+          "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,256}(?<!\\s)(?![\\s\\S])",
+          "type": "string"
+        },
+        "provider": {
+          "anyOf": [
+            {
+              "const": "microsoft",
+              "type": "string"
+            },
+            {
+              "const": "google",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "query": {
+      "type": "object",
+      "required": [
+        "fileRef"
+      ],
+      "properties": {
+        "fileRef": {
+          "pattern": "^[A-Za-z0-9!._-]{1,256}(?::[A-Za-z0-9!._-]{1,256})?(?![\\s\\S])",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "responses": {
+      "200": {
+        "description": "the versions the provider listed",
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "provider",
+                "fileRef",
+                "versions",
+                "complete"
+              ],
+              "properties": {
+                "provider": {
+                  "anyOf": [
+                    {
+                      "const": "microsoft",
+                      "type": "string"
+                    },
+                    {
+                      "const": "google",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "fileRef": {
+                  "pattern": "^[A-Za-z0-9!._-]{1,256}(?::[A-Za-z0-9!._-]{1,256})?(?![\\s\\S])",
+                  "type": "string"
+                },
+                "versions": {
+                  "maxItems": 200,
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "versionId",
+                      "savedAt",
+                      "byteLength"
+                    ],
+                    "properties": {
+                      "versionId": {
+                        "pattern": "^[A-Za-z0-9!._:-]{1,256}(?![\\s\\S])",
+                        "type": "string"
+                      },
+                      "savedAt": {
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:00\\.000Z(?![\\s\\S])",
+                        "type": "string"
+                      },
+                      "byteLength": {
+                        "anyOf": [
+                          {
+                            "minimum": 0,
+                            "maximum": 9007199254740991,
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                },
+                "complete": {
+                  "const": false,
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "import_not_allowed"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "409": [
+        "cloud_not_connected"
+      ],
+      "422": [
+        "invalid_input"
+      ],
+      "503": [
+        "cloud_import_disabled",
+        "unavailable"
+      ]
+    }
+  },
+  "work.cloud-imports.versions.post": {
+    "path": "/api/v1/works/{documentId}/cloud-imports/{provider}/versions",
+    "method": "POST",
+    "params": {
+      "type": "object",
+      "required": [
+        "documentId",
+        "provider"
+      ],
+      "properties": {
+        "documentId": {
+          "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,256}(?<!\\s)(?![\\s\\S])",
+          "type": "string"
+        },
+        "provider": {
+          "anyOf": [
+            {
+              "const": "microsoft",
+              "type": "string"
+            },
+            {
+              "const": "google",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "body": {
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "fileRef",
+        "versionId"
+      ],
+      "properties": {
+        "fileRef": {
+          "pattern": "^[A-Za-z0-9!._-]{1,256}(?::[A-Za-z0-9!._-]{1,256})?(?![\\s\\S])",
+          "type": "string"
+        },
+        "versionId": {
+          "pattern": "^[A-Za-z0-9!._:-]{1,256}(?![\\s\\S])",
+          "type": "string"
+        }
+      }
+    },
+    "responses": {
+      "201": {
+        "description": "the preview of the imported version, waiting for the student's confirmation",
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "importId",
+                "manifestSha256",
+                "source",
+                "evidenceKind",
+                "importKind",
+                "fileFormat",
+                "content",
+                "traces",
+                "rawByteLength",
+                "fileName",
+                "savedAt",
+                "baseRevision",
+                "expiresAt"
+              ],
+              "properties": {
+                "importId": {
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                  "type": "string"
+                },
+                "manifestSha256": {
+                  "pattern": "^[0-9a-f]{64}$",
+                  "type": "string"
+                },
+                "source": {
+                  "const": "import",
+                  "type": "string"
+                },
+                "evidenceKind": {
+                  "const": "imported",
+                  "type": "string"
+                },
+                "importKind": {
+                  "const": "cloud-version",
+                  "type": "string"
+                },
+                "fileFormat": {
+                  "const": "docx",
+                  "type": "string"
+                },
+                "content": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "schemaVersion",
+                    "nodes",
+                    "sources"
+                  ],
+                  "properties": {
+                    "schemaVersion": {
+                      "const": 2,
+                      "type": "number"
+                    },
+                    "nodes": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": false,
+                            "type": "object",
+                            "required": [
+                              "type",
+                              "id",
+                              "children"
+                            ],
+                            "properties": {
+                              "type": {
+                                "const": "paragraph",
+                                "type": "string"
+                              },
+                              "id": {
+                                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                "type": "string"
+                              },
+                              "children": {
+                                "type": "array",
+                                "items": {
+                                  "additionalProperties": false,
+                                  "type": "object",
+                                  "required": [
+                                    "type",
+                                    "text",
+                                    "marks"
+                                  ],
+                                  "properties": {
+                                    "type": {
+                                      "const": "text",
+                                      "type": "string"
+                                    },
+                                    "text": {
+                                      "minLength": 1,
+                                      "type": "string"
+                                    },
+                                    "marks": {
+                                      "maxItems": 2,
+                                      "uniqueItems": true,
+                                      "type": "array",
+                                      "items": {
+                                        "anyOf": [
+                                          {
+                                            "const": "bold",
+                                            "type": "string"
+                                          },
+                                          {
+                                            "const": "italic",
+                                            "type": "string"
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "additionalProperties": false,
+                            "type": "object",
+                            "required": [
+                              "type",
+                              "id",
+                              "level",
+                              "children"
+                            ],
+                            "properties": {
+                              "type": {
+                                "const": "heading",
+                                "type": "string"
+                              },
+                              "id": {
+                                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                "type": "string"
+                              },
+                              "level": {
+                                "anyOf": [
+                                  {
+                                    "const": 1,
+                                    "type": "number"
+                                  },
+                                  {
+                                    "const": 2,
+                                    "type": "number"
+                                  },
+                                  {
+                                    "const": 3,
+                                    "type": "number"
+                                  }
+                                ]
+                              },
+                              "children": {
+                                "type": "array",
+                                "items": {
+                                  "additionalProperties": false,
+                                  "type": "object",
+                                  "required": [
+                                    "type",
+                                    "text",
+                                    "marks"
+                                  ],
+                                  "properties": {
+                                    "type": {
+                                      "const": "text",
+                                      "type": "string"
+                                    },
+                                    "text": {
+                                      "minLength": 1,
+                                      "type": "string"
+                                    },
+                                    "marks": {
+                                      "maxItems": 2,
+                                      "uniqueItems": true,
+                                      "type": "array",
+                                      "items": {
+                                        "anyOf": [
+                                          {
+                                            "const": "bold",
+                                            "type": "string"
+                                          },
+                                          {
+                                            "const": "italic",
+                                            "type": "string"
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "additionalProperties": false,
+                            "type": "object",
+                            "required": [
+                              "type",
+                              "id",
+                              "children"
+                            ],
+                            "properties": {
+                              "type": {
+                                "const": "bulletItem",
+                                "type": "string"
+                              },
+                              "id": {
+                                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                "type": "string"
+                              },
+                              "children": {
+                                "type": "array",
+                                "items": {
+                                  "additionalProperties": false,
+                                  "type": "object",
+                                  "required": [
+                                    "type",
+                                    "text",
+                                    "marks"
+                                  ],
+                                  "properties": {
+                                    "type": {
+                                      "const": "text",
+                                      "type": "string"
+                                    },
+                                    "text": {
+                                      "minLength": 1,
+                                      "type": "string"
+                                    },
+                                    "marks": {
+                                      "maxItems": 2,
+                                      "uniqueItems": true,
+                                      "type": "array",
+                                      "items": {
+                                        "anyOf": [
+                                          {
+                                            "const": "bold",
+                                            "type": "string"
+                                          },
+                                          {
+                                            "const": "italic",
+                                            "type": "string"
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "additionalProperties": false,
+                            "type": "object",
+                            "required": [
+                              "type",
+                              "id",
+                              "children"
+                            ],
+                            "properties": {
+                              "type": {
+                                "const": "quote",
+                                "type": "string"
+                              },
+                              "id": {
+                                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                "type": "string"
+                              },
+                              "children": {
+                                "type": "array",
+                                "items": {
+                                  "additionalProperties": false,
+                                  "type": "object",
+                                  "required": [
+                                    "type",
+                                    "text",
+                                    "marks"
+                                  ],
+                                  "properties": {
+                                    "type": {
+                                      "const": "text",
+                                      "type": "string"
+                                    },
+                                    "text": {
+                                      "minLength": 1,
+                                      "type": "string"
+                                    },
+                                    "marks": {
+                                      "maxItems": 2,
+                                      "uniqueItems": true,
+                                      "type": "array",
+                                      "items": {
+                                        "anyOf": [
+                                          {
+                                            "const": "bold",
+                                            "type": "string"
+                                          },
+                                          {
+                                            "const": "italic",
+                                            "type": "string"
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    "sources": {
+                      "maxItems": 0,
+                      "type": "array",
+                      "items": {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "properties": {}
+                      }
+                    }
+                  }
+                },
+                "traces": {
+                  "maxItems": 3,
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "traceKind",
+                      "count"
+                    ],
+                    "properties": {
+                      "traceKind": {
+                        "anyOf": [
+                          {
+                            "const": "comment",
+                            "type": "string"
+                          },
+                          {
+                            "const": "deletion",
+                            "type": "string"
+                          },
+                          {
+                            "const": "insertion",
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "count": {
+                        "minimum": 1,
+                        "maximum": 9007199254740991,
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "rawByteLength": {
+                  "minimum": 1,
+                  "maximum": 2097152,
+                  "type": "integer"
+                },
+                "fileName": {
+                  "type": "null"
+                },
+                "savedAt": {
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:00\\.000Z(?![\\s\\S])",
+                  "type": "string"
+                },
+                "baseRevision": {
+                  "minimum": 0,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
+                },
+                "expiresAt": {
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z(?![\\s\\S])",
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "400": [
+        "content_length_invalid",
+        "content_length_mismatch",
+        "body_stream_error",
+        "invalid_json"
+      ],
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "origin_missing",
+        "origin_mismatch",
+        "cross_site",
+        "import_not_allowed"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "408": [
+        "body_timeout"
+      ],
+      "409": [
+        "cloud_not_connected"
+      ],
+      "413": [
+        "body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
+      ],
+      "422": [
+        "invalid_input",
+        "invalid_document"
+      ],
+      "503": [
+        "cloud_import_disabled",
+        "unavailable"
+      ]
+    }
   }
 }

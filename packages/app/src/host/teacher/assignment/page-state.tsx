@@ -43,6 +43,7 @@ export function AssignmentPage<T>({ title, read, retry, unavailable, missing, ch
   const { base } = useHost();
   const href = (path: string) => appHref(base, path);
   let body: ReactNode;
+  const busy = read === null || read.kind === "signedOut";
   if (read === null || read.kind === "signedOut") body = <p role="status">{read === null ? hostText.loading : hostText.signingIn}</p>;
   else if (read.kind === "notTeacher") body = <p role="alert">{messagesHr.teacher.signedOut}</p>;
   else if (read.kind === "notFound") body = <p role="alert">{missing ?? unavailable}</p>;
@@ -57,7 +58,7 @@ export function AssignmentPage<T>({ title, read, retry, unavailable, missing, ch
   return (
     <div className="page">
       <h1>{title}</h1>
-      {body}
+      <div aria-busy={busy ? "true" : undefined}>{body}</div>
       <p><a href={href("/nastavnik")}>{messagesHr.teacher.backCourses}</a></p>
     </div>
   );
