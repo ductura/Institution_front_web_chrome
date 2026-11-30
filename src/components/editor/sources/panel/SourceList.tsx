@@ -72,7 +72,7 @@ export default function SourceList<T extends ListedSource>({ items, editable, on
   return (
     <div className={styles.root}>
       <div className={styles.toolbar}>
-        <SearchField fill className={styles.search} label={t.search.replace("{n}", String(items.length))} value={query} onChange={setQuery} />
+        <SearchField fill className={styles.search} label={t.search.replace("{n}", String(items.length))} placeholder={t.searchHint} value={query} onChange={setQuery} />
         {searchActions ? <div className={styles.actions}>{searchActions}</div> : null}
       </div>
       {lead}

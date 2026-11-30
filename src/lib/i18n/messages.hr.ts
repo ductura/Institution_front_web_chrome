@@ -1478,6 +1478,7 @@ export const hr = {
       // WEB-7C (E§3.4): the list of sources, its search and the summary.
       list: {
         search: "Traži među izvorima ({n})",
+        searchHint: "Traži…",
         noMatch: "Nijedan izvor ne odgovara pretrazi.",
         none: "U radu još nema izvora. Dodajte ga gumbom + Izvor ili ga uvezite.",
         here: "U ovom poglavlju ({n})",
