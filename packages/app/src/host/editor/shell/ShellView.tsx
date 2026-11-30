@@ -18,8 +18,9 @@ import { rulesHr } from "../rules/messages.hr";
 import { EditorShortcutListHost } from "../shortcuts/EditorShortcutListHost";
 import { shellHr as t } from "./messages.hr";
 import styles from "./ShellView.module.css";
+import "./prototype-look.css";
 import {
-  DEFAULT_VIEW, keepWidths, readWidths, shellCss, watchWidths, WIDTH_KEYS, withOutline, withWidth, type ShellMode, type ShellView as View, type Side,
+  DEFAULT_VIEW, keepWidths, markEditorLook, readWidths, shellCss, watchWidths, WIDTH_KEYS, withOutline, withWidth, type ShellMode, type ShellView as View, type Side,
 } from "./shell-model";
 
 /** Each dialog's entry says what its own button said before (ED-60). */
@@ -39,6 +40,8 @@ export function ShellView({ children, teacherHref, mode = "write", editable = tr
   const [view, setView] = useState<View>(DEFAULT_VIEW);
   const [menuOpen, setMenuOpen] = useState(false);
   useEffect(() => setView((v) => ({ ...v, widths: readWidths() })), []);
+  // ED-PROTOTIP-USKLADI: the prototype's measures (prototype-look.css) while this workspace is open.
+  useEffect(() => markEditorLook(document.documentElement), []);
   // ED-39: the dialog "Prilagodi panel" chooses the same widths; the menu follows it.
   useEffect(() => watchWidths((widths) => setView((v) => ({ ...v, widths }))), []);
   const [pagesOn, setPagesOn] = useState(false);
