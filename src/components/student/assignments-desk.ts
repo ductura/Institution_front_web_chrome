@@ -56,6 +56,8 @@ export type DeskCourse = {
   name: string;
   slot: CourseSlot;
   teachers: readonly CourseTeacher[];
+  /** As the read gives it (2026/2027), or null. */
+  academicYear: string | null;
   tasks: readonly DeskTask[];
 };
 
@@ -81,7 +83,7 @@ export function deskCourses(courses: readonly MyCourse[]): DeskCourse[] {
       };
     });
     tasks.sort(byDue);
-    return { id: course.id, name: course.name, slot, teachers: course.teachers ?? [], tasks };
+    return { id: course.id, name: course.name, slot, teachers: course.teachers ?? [], academicYear: course.academicYear ?? null, tasks };
   });
 }
 
@@ -200,4 +202,18 @@ export function shortDay(task: DeskTask, words: Pick<Words, "weekdays">): string
   const due = zagrebWall(task.dueMs);
   const weekday = new Date(Date.UTC(due.year, due.month - 1, due.day)).getUTCDay();
   return `${words.weekdays[weekday]} ${due.day}. ${due.month}.`;
+}
+
+/** Where an assignment opens: the one address StudentHome's cards use (WEB-09); /rad sends an unacknowledged notice first. */
+export const workHref = (assignmentId: string): string => `/rad/${encodeURIComponent(assignmentId)}`;
+
+/** The contract's `2026/2027` as written in Croatian, `2026./2027.`; anything else as it came. */
+export function academicYearHr(year: string): string {
+  const match = /^(\d{4})\/(\d{4})$/.exec(year);
+  return match === null ? year : `${match[1]}./${match[2]}.`;
+}
+
+/** `Iva Horvat (nositelj), Ana Kovač (suradnik)`, in the order the read returns them. */
+export function teacherLine(teachers: readonly CourseTeacher[], roles: Record<CourseTeacher["role"], string>): string {
+  return teachers.map((t) => `${t.givenName} ${t.familyName} (${roles[t.role]})`).join(", ");
 }

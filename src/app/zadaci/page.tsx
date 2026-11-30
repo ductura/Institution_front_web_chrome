@@ -2,6 +2,7 @@ import { headers } from "next/headers";
 
 import { serverApi } from "../../client/server";
 import RoleShell, { signInPage } from "../../components/shell/RoleShell";
+import { workHref } from "../../components/student/assignments-desk";
 import AssignmentsDesk from "../../components/student/AssignmentsDesk";
 import { withMentoredCall } from "../../components/student/mentored-assignments";
 import { readMyAssignments } from "../../components/student/my-assignments-read";
@@ -14,8 +15,6 @@ export const metadata = { title: `${t.student.assignments.title}, ${t.app.name}`
 
 const HERE = "/zadaci";
 
-/** The Next route of a work (WEB-14); it sends an unacknowledged notice first. */
-const workHref = (assignmentId: string) => `/rad/${encodeURIComponent(assignmentId)}`;
 
 /**
  * The list, read only once RoleShell has found a session with a role: signed
@@ -36,7 +35,7 @@ async function Assignments() {
   if (read.kind === "ready" && read.courses.length > 0) {
     return (
       <div className="page">
-        <AssignmentsDesk courses={read.courses} nowIso={new Date().toISOString()} hrefBase="/rad" />
+        <AssignmentsDesk courses={read.courses} nowIso={new Date().toISOString()} />
       </div>
     );
   }

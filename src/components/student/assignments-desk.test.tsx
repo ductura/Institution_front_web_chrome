@@ -20,6 +20,9 @@ import {
   nextDeadline,
   relativeDue,
   shortDay,
+  academicYearHr,
+  teacherLine,
+  workHref,
 } from "./assignments-desk";
 import type { MyCourse } from "./my-assignments-read";
 
@@ -176,5 +179,35 @@ describe("AssignmentsDesk markup", () => {
     const css = await readFile(new URL("./AssignmentsDesk.module.css", import.meta.url), "utf8");
     expect(css).not.toContain("@keyframes");
     expect(css).not.toContain("·");
+  });
+});
+
+describe("parity with StudentHome", () => {
+  it("opens a work at /rad/<id>, encoded, for every case (the notice-first decision stays with /rad)", () => {
+    expect(workHref("a-1")).toBe("/rad/a-1");
+    expect(workHref("a b/č")).toBe("/rad/a%20b%2F%C4%8D");
+  });
+
+  it("links every card, a notice-first one included, to the same address as StudentHome", () => {
+    const mentored: MyCourse = {
+      id: "mentorstvo",
+      name: "Radovi uz mentora",
+      assignments: [{ id: "m 1", title: "Završni rad", dueAt: "2026-12-10T12:00:00+01:00", noticeFirst: false }],
+    };
+    const html = renderToStaticMarkup(<AssignmentsDesk courses={[...COURSES, mentored]} nowIso={NOW_ISO} />);
+    for (const id of ["a-urgent", "a-later", "a-week", "a-past"]) expect(html).toContain(`href="${workHref(id)}"`);
+    expect(html).toContain(`href="${workHref("m 1")}"`);
+    expect(html).toContain("Radovi uz mentora");
+    expect(html).toContain('href="/upis"');
+  });
+
+  it("keeps the academic year and the teacher roles StudentHome showed", () => {
+    expect(academicYearHr("2026/2027")).toBe("2026./2027.");
+    expect(academicYearHr("x")).toBe("x");
+    const roles = messagesHr.student.home.teacherRole;
+    expect(teacherLine([{ id: "t", givenName: "Ana", familyName: "Test", role: "collaborator" }], roles)).toBe("Ana Test (suradnik)");
+    const html = renderToStaticMarkup(<AssignmentsDesk courses={[{ ...COURSES[0], academicYear: "2026/2027" }]} nowIso={NOW_ISO} />);
+    expect(html).toContain("2026./2027.");
+    expect(html).toContain("Ana Test (nositelj)");
   });
 });

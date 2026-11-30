@@ -1,7 +1,7 @@
 "use client";
 
 import { SearchField, SegmentedControl, hrCount } from "@ductura/ui";
-import { useId, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { messagesHr as webHr } from "../../lib/i18n/messages.hr";
 import { zagrebParts } from "../summary/zagreb-time.ts";
@@ -17,6 +17,9 @@ import {
   nextDeadline,
   relativeDue,
   shortDay,
+  academicYearHr,
+  teacherLine,
+  workHref,
   type Bucket,
   type DeskCourse,
   type DeskFilter,
@@ -47,9 +50,12 @@ function fullDue(iso: string): string | null {
 
 /** The count in a capsule rolls through a registered integer property; the real number stays for assistive technology. */
 function Num({ n }: { n: number }) {
+  // Set through the CSSOM, not a style attribute: the page policy is `style-src 'self'`, which drops inline styles.
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => { ref.current?.style.setProperty("--n", String(n)); }, [n]);
   return (
     <>
-      <span className={styles.num} style={{ "--n": n } as CSSProperties} aria-hidden="true" />
+      <span ref={ref} className={styles.num} aria-hidden="true" />
       <span className={styles.sr}>{n}</span>
     </>
   );
@@ -96,10 +102,6 @@ function Card({ task, now, open, onToggle, href, words }: {
     >
       <div className={styles.row}>
         <span className={styles.ring} aria-hidden="true">
-          <svg viewBox="0 0 40 40" focusable="false">
-            <circle className={styles.ringTrack} cx="20" cy="20" r="18" />
-            <circle className={styles.ringEdge} cx="20" cy="20" r="18" strokeDasharray="0.01 200" />
-          </svg>
           <Calendar />
         </span>
         <div className={styles.main}>
@@ -134,10 +136,9 @@ function Card({ task, now, open, onToggle, href, words }: {
   );
 }
 
-export default function AssignmentsDesk({ courses, nowIso, hrefBase = "/rad" }: {
+export default function AssignmentsDesk({ courses, nowIso }: {
   courses: MyCourse[];
   nowIso: string;
-  hrefBase?: string;
 }) {
   const [filter, setFilter] = useState<DeskFilter>("all");
   const [grouping, setGrouping] = useState<DeskGrouping>("course");
@@ -158,7 +159,7 @@ export default function AssignmentsDesk({ courses, nowIso, hrefBase = "/rad" }: 
   const course = courseId === null ? null : (desk.find((c) => c.id === courseId) ?? null);
 
   const words = { today: t.today, tomorrow: t.tomorrow, inDays: t.inDays, pastDue: t.pastDue, weekdays: t.weekdays };
-  const hrefOf = (task: DeskTask) => `${hrefBase}/${encodeURIComponent(task.id)}`;
+  const hrefOf = (task: DeskTask) => workHref(task.id);
   const toggle = (id: string) => setOpenId((current) => (current === id ? null : id));
   const cards = (tasks: readonly DeskTask[]) => (
     <ul className={styles.cards}>
@@ -254,9 +255,10 @@ export default function AssignmentsDesk({ courses, nowIso, hrefBase = "/rad" }: 
                 >
                   <span className={styles.dot} aria-hidden="true" />
                   <span className={styles.gname}>{group.name}</span>
+                  {group.academicYear === null ? null : <span className={styles.gteach}>{academicYearHr(group.academicYear)}</span>}
                   {group.teachers.length === 0 ? null : (
                     <span className={styles.gteach}>
-                      {group.teachers.map((teacher) => `${teacher.givenName} ${teacher.familyName}`).join(", ")}
+                      {teacherLine(group.teachers, home.teacherRole)}
                     </span>
                   )}
                   <span className={styles.gcount}>{hrCount(tasks.length, t.taskForms)}</span>

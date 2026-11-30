@@ -276,27 +276,10 @@
   inline-size: 40px;
   block-size: 40px;
   color: var(--kc, var(--ink2));
+  /* No progress data yet: a quiet course-coloured disc instead of an empty ring. */
+  border-radius: 50%;
+  background: color-mix(in oklch, var(--kc, var(--ink2)) 14%, transparent);
 }
-
-.ring svg {
-  display: block;
-  inline-size: 40px;
-  block-size: 40px;
-}
-
-.ringTrack {
-  fill: none;
-  stroke: var(--track);
-  stroke-width: 2;
-}
-
-.ringEdge {
-  fill: none;
-  stroke: var(--kc, var(--ink2));
-  stroke-width: 2;
-  opacity: 0.55;
-}
-
 .card[data-state="submitted"] .ring { --kc: var(--st-submitted); }
 .card[data-state="returned"] .ring { --kc: var(--st-returned); }
 .card[data-state="graded"] .ring { --kc: var(--st-graded); }
