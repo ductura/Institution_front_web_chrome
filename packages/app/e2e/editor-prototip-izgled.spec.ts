@@ -75,6 +75,22 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     }
   });
 
+  test("1440: block style is one select, as the prototype", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const editor = await open(page);
+    const style = page.getByRole("combobox", { name: "Stil odlomka" });
+    await expect(style).toBeVisible();
+    // One control, not four buttons: no paragraph or heading button is left on the bar.
+    await expect(page.getByRole("button", { name: "Poglavlje", exact: true })).toHaveCount(0);
+    await editor.click();
+    await page.keyboard.type("Izmišljeni naslov poglavlja");
+    await expect(style).toHaveValue("paragraph");
+    await style.selectOption({ label: "Poglavlje" });
+    await expect(editor.locator("h2", { hasText: "Izmišljeni naslov poglavlja" })).toBeVisible();
+    await expect(style).toHaveValue("heading2");
+    await style.selectOption({ label: "Odlomak" });
+    await expect(editor.locator("h2")).toHaveCount(0);
+  });
   test("390: the targets stay 44 px", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 900 });
     await open(page);
