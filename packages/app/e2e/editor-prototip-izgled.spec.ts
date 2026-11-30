@@ -344,7 +344,8 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     expect(await visible(button)).toBe(true);
     await expect(button).toHaveAccessibleName("Struktura rada");
     await expect(button).toHaveAttribute("aria-keyshortcuts", /Control\+\\/);
-    expect(await button.locator("svg").count()).toBe(0);
+    // The /rad fallback SVG stays in the markup; the prototype look does not draw it (its icon is the mask below).
+    await expect(button.locator("svg")).toBeHidden();
     expect((await pseudo(button, "::before")).mask).toMatch(/^url\(.*outline.*\)$/);
     const box = (await button.boundingBox())!;
     expect(box.width).toBeCloseTo(36, 0);
