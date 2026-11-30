@@ -70,3 +70,93 @@ describe("chapter notes", () => {
     expect(saveNotes({ getItem: () => null, setItem: () => { throw new Error("full"); } }, "w1", {})).toBe(false);
   });
 });
+
+// F4-PM2-R15: the plan on the server. Invented headings and terms only.
+import { cleanLine, countCutNotes, documentIdOfWorkPartsKey, MAX_QUESTION_LENGTH, EMPTY_PLAN, MAX_DEFINITION_LENGTH, MAX_TERM_LENGTH, planBody, planFromServer, threadRows, withoutTerm, withPurpose, withQuestion, withTerm } from "./draft-model";
+
+describe("the plan of the Draft panel", () => {
+  it("reads the server's answer and drops what is malformed", () => {
+    const plan = planFromServer({ question: "Zašto ljeto?", purposes: [{ nodeId: id(1), purpose: "uvod" }, { nodeId: 5 }], terms: [{ term: "RAM", definition: "memorija", kind: "abbreviation" }, { term: "x", definition: "y", kind: "other" }], updatedAt: null });
+    expect(plan).toEqual({ question: "Zašto ljeto?", purposes: { [id(1)]: "uvod" }, terms: [{ term: "RAM", definition: "memorija", kind: "abbreviation" }] });
+    expect(planFromServer(null)).toEqual(EMPTY_PLAN);
+    expect(planFromServer({ question: "", purposes: "x", terms: 3 })).toEqual(EMPTY_PLAN);
+  });
+  it("keeps a purpose even when the chapter is missing from the list right now; only beyond 200 do missing chapters go first", () => {
+    const plan = withPurpose(withPurpose(EMPTY_PLAN, id(1), `${"a".repeat(400)}  `), id(3), "druga");
+    const body = planBody(plan, [id(1)]);
+    expect(body.purposes).toHaveLength(2);
+    expect(body.purposes.find((p) => p.nodeId === id(1))!.purpose).toHaveLength(MAX_NOTE_LENGTH);
+    expect(planBody({ ...EMPTY_PLAN, purposes: { "not-an-id": "x" } }).purposes).toEqual([]);
+    const many: Record<string, string> = {};
+    for (let i = 0; i < 201; i += 1) many[id(i)] = "x";
+    const kept = planBody({ ...EMPTY_PLAN, purposes: many }, [id(200)]).purposes;
+    expect(kept).toHaveLength(200);
+    expect(kept[0]!.nodeId).toBe(id(200));
+  });
+  it("never cuts inside a surrogate pair and drops lone halves, as the server refuses them", () => {
+    const emoji = "😀";
+    const cut = cleanLine(`${"a".repeat(MAX_TERM_LENGTH - 1)}${emoji}${emoji}`, MAX_TERM_LENGTH);
+    expect(Array.from(cut)).toHaveLength(MAX_TERM_LENGTH);
+    expect(cut.endsWith(emoji)).toBe(true);
+    expect(cleanLine("a\uD83Db", 10)).toBe("ab");
+    expect(cleanLine("a\uDE00b", 10)).toBe("ab");
+    const note = planBody({ ...EMPTY_PLAN, purposes: { [id(1)]: `${"b".repeat(MAX_NOTE_LENGTH - 1)}${emoji}x` } }).purposes[0]!.purpose;
+    expect(Array.from(note)).toHaveLength(MAX_NOTE_LENGTH);
+    expect(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/.test(note)).toBe(false);
+    expect(withQuestion(EMPTY_PLAN, `${"q".repeat(MAX_QUESTION_LENGTH - 1)}${emoji}${emoji}`).question).toSatisfy((q: string) => Array.from(q).length === MAX_QUESTION_LENGTH);
+  });
+  it("counts the old notes that are longer than the plan keeps", () => {
+    const storage = { getItem: () => JSON.stringify({ [id(1)]: "x".repeat(MAX_NOTE_LENGTH + 1), [id(3)]: "kratka" }), setItem: () => undefined };
+    expect(countCutNotes(storage, "w")).toBe(1);
+    expect(countCutNotes(null, "w")).toBe(0);
+  });
+  it("a purpose cannot start or end with a blank, as the server refuses it", () => {
+    const body = planBody({ ...EMPTY_PLAN, purposes: { [id(1)]: "  ab  " } });
+    expect(body.purposes[0]!.purpose).toBe("ab");
+  });
+  it("blank question is null", () => {
+    expect(withQuestion(EMPTY_PLAN, "   ").question).toBeNull();
+    expect(planBody(withQuestion(EMPTY_PLAN, " tko? ")).question).toBe("tko?");
+  });
+  it("adds a term once per kind, replaces its definition, and refuses blanks", () => {
+    let plan = withTerm(EMPTY_PLAN, { term: "Ljeto", definition: "godišnje doba", kind: "term" });
+    plan = withTerm(plan, { term: "ljeto", definition: "toplo doba", kind: "term" });
+    plan = withTerm(plan, { term: "Ljeto", definition: "kratica?", kind: "abbreviation" });
+    expect(plan.terms.map((t) => [t.kind, t.definition])).toEqual([["term", "toplo doba"], ["abbreviation", "kratica?"]]);
+    expect(withTerm(plan, { term: " ", definition: "x", kind: "term" })).toBe(plan);
+    expect(withTerm(plan, { term: "x", definition: "", kind: "term" })).toBe(plan);
+    expect(withoutTerm(plan, "abbreviation", "Ljeto").terms).toHaveLength(1);
+    const long = withTerm(EMPTY_PLAN, { term: "t".repeat(200), definition: "d".repeat(900), kind: "term" });
+    expect(long.terms[0]!.term).toHaveLength(MAX_TERM_LENGTH);
+    expect(long.terms[0]!.definition).toHaveLength(MAX_DEFINITION_LENGTH);
+  });
+  it("the Nit lists the chapters that have a purpose, in document order", () => {
+    const plan = withPurpose(withPurpose(EMPTY_PLAN, id(6), "kraj"), id(1), "početak");
+    expect(threadRows(entries, plan).map((r) => [r.number, r.purpose])).toEqual([["1", "početak"], ["3", "kraj"]]);
+  });
+  it("reads the document id out of the toolbar's work-parts key", () => {
+    expect(documentIdOfWorkPartsKey('ductura.editor.work-parts:["scope","doc-1"]')).toBe("doc-1");
+    expect(documentIdOfWorkPartsKey("k")).toBeNull();
+    expect(documentIdOfWorkPartsKey("ductura.editor.work-parts:{broken")).toBeNull();
+    expect(documentIdOfWorkPartsKey('ductura.editor.work-parts:["scope"]')).toBeNull();
+  });
+});
+
+describe("withPurpose beyond the server's 200", () => {
+  const full = () => Object.fromEntries(Array.from({ length: 200 }, (_, i) => [id(i + 1), `s${i}`]));
+  it("refuses a purpose for a 201st chapter and gives the same plan back", () => {
+    const plan = { ...EMPTY_PLAN, purposes: full() };
+    expect(withPurpose(plan, id(500), "nova")).toBe(plan);
+  });
+  it("still edits or clears an existing purpose when full", () => {
+    const plan = { ...EMPTY_PLAN, purposes: full() };
+    expect(withPurpose(plan, id(1), "izmijenjeno").purposes[id(1)]).toBe("izmijenjeno");
+    expect(id(1) in withPurpose(plan, id(1), "").purposes).toBe(false);
+  });
+  it("gives up purposes of deleted chapters to make room", () => {
+    const plan = { ...EMPTY_PLAN, purposes: full() };
+    const next = withPurpose(plan, id(500), "nova", [id(500), id(2)]);
+    expect(next.purposes[id(500)]).toBe("nova");
+    expect(Object.keys(next.purposes).sort()).toEqual([id(2), id(500)].sort());
+  });
+});

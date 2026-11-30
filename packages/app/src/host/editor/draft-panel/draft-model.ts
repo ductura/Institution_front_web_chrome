@@ -5,7 +5,18 @@
 // block id, and is never written into the document or the export.
 import type { EditorTocEntry, MoveDirection } from "../../../../../editor-core/src/outline/index.ts";
 
-export const MAX_NOTE_LENGTH = 2000;
+/** Cuts to `max` code points (never inside a surrogate pair) and drops lone surrogates, which the server refuses. */
+export function cutCodePoints(text: string, max: number): string {
+  const whole = text.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/gu, "");
+  const points = Array.from(whole);
+  return points.length <= max ? whole : points.slice(0, max).join("");
+}
+
+export const MAX_NOTE_LENGTH = 300;
+export const MAX_QUESTION_LENGTH = 300;
+export const MAX_TERM_LENGTH = 80;
+export const MAX_DEFINITION_LENGTH = 500;
+export const MAX_PLAN_ITEMS = 200;
 
 export type DraftRow = {
   readonly key: string;
@@ -53,7 +64,7 @@ export type ChapterNotes = Readonly<Record<string, string>>;
 /** A note as stored: trimmed of control characters and cut to the limit. */
 export function cleanNote(text: string): string {
   // eslint-disable-next-line no-control-regex
-  return text.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/gu, "").slice(0, MAX_NOTE_LENGTH);
+  return cutCodePoints(text.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/gu, ""), MAX_NOTE_LENGTH);
 }
 
 export function withNote(notes: ChapterNotes, key: string, text: string): ChapterNotes {
@@ -97,5 +108,131 @@ export function saveNotes(storage: NoteStorage | null, workId: string, notes: Ch
     return storage != null;
   } catch {
     return false;
+  }
+}
+
+// F4-PM2-R15 (M5.14b/c): the plan of the Draft panel now lives on the server
+// (work.plan.get/put, kept by the owner of the work). A chapter note is the
+// chapter's "purpose" there, keyed by the heading's block id.
+export type TermKind = "term" | "abbreviation";
+export type PlanTerm = { readonly term: string; readonly definition: string; readonly kind: TermKind };
+export type DraftPlan = {
+  readonly question: string | null;
+  readonly purposes: ChapterNotes;
+  readonly terms: readonly PlanTerm[];
+};
+export const EMPTY_PLAN: DraftPlan = { question: null, purposes: {}, terms: [] };
+
+const BLOCK_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
+
+/** Text as the server stores it: no control characters, no outer whitespace, cut to `max`; "" when nothing is left. */
+export function cleanLine(text: string, max: number): string {
+  // eslint-disable-next-line no-control-regex
+  return cutCodePoints(text.replace(/[\u0000-\u001f\u007f-\u009f]/gu, " "), max).trim();
+}
+
+/** The plan as the server answered; anything malformed is dropped, never guessed. */
+export function planFromServer(body: unknown): DraftPlan {
+  if (typeof body !== "object" || body === null) return EMPTY_PLAN;
+  const b = body as { question?: unknown; purposes?: unknown; terms?: unknown };
+  const purposes: Record<string, string> = {};
+  if (Array.isArray(b.purposes)) {
+    for (const p of b.purposes as { nodeId?: unknown; purpose?: unknown }[]) {
+      if (typeof p?.nodeId === "string" && typeof p.purpose === "string" && p.purpose !== "") purposes[p.nodeId] = p.purpose;
+    }
+  }
+  const terms: PlanTerm[] = [];
+  if (Array.isArray(b.terms)) {
+    for (const x of b.terms as { term?: unknown; definition?: unknown; kind?: unknown }[]) {
+      if (typeof x?.term === "string" && typeof x.definition === "string" && (x.kind === "term" || x.kind === "abbreviation")) terms.push({ term: x.term, definition: x.definition, kind: x.kind });
+    }
+  }
+  return { question: typeof b.question === "string" && b.question !== "" ? b.question : null, purposes, terms };
+}
+
+/**
+ * The body of work.plan.put: valid ids only, every text cleaned to the server's limits. A purpose is never dropped
+ * because its chapter is missing from the list the editor gives right now (it may be loading); only beyond the
+ * server's 200 are the purposes of chapters that no longer exist the first to go.
+ */
+export function planBody(plan: DraftPlan, liveKeys?: readonly string[]): { question: string | null; purposes: { nodeId: string; purpose: string }[]; terms: PlanTerm[] } {
+  const live = liveKeys && liveKeys.length > 0 ? new Set(liveKeys) : null;
+  let purposes = Object.entries(plan.purposes)
+    .filter(([k]) => BLOCK_ID.test(k))
+    .map(([nodeId, purpose]) => ({ nodeId, purpose: cleanLine(purpose, MAX_NOTE_LENGTH) }))
+    .filter((p) => p.purpose !== "");
+  if (purposes.length > MAX_PLAN_ITEMS && live) purposes = [...purposes.filter((p) => live.has(p.nodeId)), ...purposes.filter((p) => !live.has(p.nodeId))];
+  purposes = purposes.slice(0, MAX_PLAN_ITEMS);
+  const seen = new Set<string>();
+  const terms: PlanTerm[] = [];
+  for (const t of plan.terms) {
+    const term = cleanLine(t.term, MAX_TERM_LENGTH);
+    const definition = cleanLine(t.definition, MAX_DEFINITION_LENGTH);
+    const id = `${t.kind}:${term.toLocaleLowerCase("hr")}`;
+    if (term === "" || definition === "" || seen.has(id)) continue;
+    seen.add(id);
+    terms.push({ term, definition, kind: t.kind });
+  }
+  return { question: plan.question === null ? null : cleanLine(plan.question, MAX_QUESTION_LENGTH) || null, purposes, terms: terms.slice(0, MAX_PLAN_ITEMS) };
+}
+
+export function withQuestion(plan: DraftPlan, text: string): DraftPlan {
+  return { ...plan, question: text.trim() === "" ? null : cutCodePoints(text, MAX_QUESTION_LENGTH) };
+}
+/**
+ * Sets the purpose of a chapter. A purpose for a chapter that has none, beyond the server's 200, is refused: the same
+ * plan comes back (never cut silently on the way to the server). Purposes of chapters that no longer exist (`liveKeys`)
+ * are given up first, so a full plan of deleted headings does not block a new one.
+ */
+export function withPurpose(plan: DraftPlan, key: string, text: string, liveKeys?: readonly string[]): DraftPlan {
+  const adds = !(key in plan.purposes) && cleanNote(text).trim() !== "";
+  if (adds && Object.keys(plan.purposes).length >= MAX_PLAN_ITEMS) {
+    const live = liveKeys && liveKeys.length > 0 ? pruneNotes(plan.purposes, liveKeys) : plan.purposes;
+    if (Object.keys(live).length >= MAX_PLAN_ITEMS) return plan;
+    return { ...plan, purposes: withNote(live, key, text) };
+  }
+  return { ...plan, purposes: withNote(plan.purposes, key, text) };
+}
+/** Adds a term, or replaces the definition of the same term of the same kind. Blank term or definition: unchanged. */
+export function withTerm(plan: DraftPlan, entry: PlanTerm): DraftPlan {
+  const term = cleanLine(entry.term, MAX_TERM_LENGTH);
+  const definition = cleanLine(entry.definition, MAX_DEFINITION_LENGTH);
+  if (term === "" || definition === "") return plan;
+  const same = (t: PlanTerm) => t.kind === entry.kind && t.term.toLocaleLowerCase("hr") === term.toLocaleLowerCase("hr");
+  const next: PlanTerm = { term, definition, kind: entry.kind };
+  return { ...plan, terms: plan.terms.some(same) ? plan.terms.map((t) => (same(t) ? next : t)) : [...plan.terms, next] };
+}
+export function withoutTerm(plan: DraftPlan, kind: TermKind, term: string): DraftPlan {
+  return { ...plan, terms: plan.terms.filter((t) => !(t.kind === kind && t.term === term)) };
+}
+
+/** The Nit: the question, then each chapter that has a purpose, in document order. */
+export function threadRows(entries: readonly EditorTocEntry[], plan: DraftPlan): { key: string; number: string; title: string; purpose: string }[] {
+  return entries.filter((e) => (plan.purposes[e.key] ?? "") !== "").map((e) => ({ key: e.key, number: e.number, title: e.title, purpose: plan.purposes[e.key]! }));
+}
+
+/** The document id inside the toolbar's work-parts key (`ductura.editor.work-parts:[scope, documentId]`); null for any other. */
+export function documentIdOfWorkPartsKey(workPartsKey: string): string | null {
+  const prefix = "ductura.editor.work-parts:";
+  if (!workPartsKey.startsWith(prefix)) return null;
+  try {
+    const parsed: unknown = JSON.parse(workPartsKey.slice(prefix.length));
+    const id = Array.isArray(parsed) ? parsed[1] : null;
+    return typeof id === "string" && id !== "" ? id : null;
+  } catch {
+    return null;
+  }
+}
+
+/** How many old browser notes are longer than the plan keeps (they are cut on the move; the browser copy stays). */
+export function countCutNotes(storage: NoteStorage | null, workId: string): number {
+  try {
+    const raw = storage?.getItem(noteStorageKey(workId));
+    if (!raw) return 0;
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return 0;
+    return Object.values(parsed).filter((v) => typeof v === "string" && Array.from(v).length > MAX_NOTE_LENGTH).length;
+  } catch {
+    return 0;
   }
 }
