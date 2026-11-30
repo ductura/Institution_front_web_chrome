@@ -252,12 +252,13 @@ export function withPendingInserts(items: readonly Item[]): Item[] {
   return all.map((item, at) => ({ item, at })).sort((a, b) => rank(a.item.id) - rank(b.item.id) || a.at - b.at).map((x) => x.item);
 }
 
-function Menu({ label, items, onSelect }: { label: string; items: readonly Item[]; onSelect: (id: string) => void }) {
+/** ED-PROTOTIP-USKLADI: `tool` names the prototype's icon (prototype-look.css); the words stay the button's name. */
+function Menu({ label, tool, items, onSelect }: { label: string; tool: string; items: readonly Item[]; onSelect: (id: string) => void }) {
   const [anchor, setAnchor] = useState<MenuPoint | null>(null);
   const entries: MenuEntry[] = items.map((i) => ({ kind: "item", id: i.id, label: i.label, disabled: i.disabled, hint: i.hint }));
   return (
     <>
-      <Button tone="quiet" aria-haspopup="menu"
+      <Button tone="quiet" aria-haspopup="menu" data-tool={tool} title={label}
         onClick={(e) => { const b = e.currentTarget.getBoundingClientRect(); setAnchor({ x: b.left, y: b.bottom }); }}>{label} ▾</Button>
       <ContextMenu anchor={anchor} entries={entries} label={label} onClose={() => setAnchor(null)}
         onSelect={(id) => { setAnchor(null); onSelect(id); }} />
@@ -403,7 +404,7 @@ export function StudentToolbar({ workPartsKey, footnoteDialog, confirmedWorkSche
           place: cursorPlaceOf(state), hideContext: hiddenContextActions(Boolean(openCrossReference)),
           onContextAction: (id) => runContextAction(editor, id, openCrossReference),
         }} />
-      <Menu label={t.toolbar.insert} items={insert} onSelect={(id) => {
+      <Menu label={t.toolbar.insert} tool="insert" items={insert} onSelect={(id) => {
         if (id === "cite" || id === "newSource") { if (writeOk) insertSourceAction(editor, id); }
         else if (id === "footnote") v3.openInsert?.("footnote");
         else if (id === "xref") v3.openInsert?.("crossReference");
@@ -423,7 +424,7 @@ export function StudentToolbar({ workPartsKey, footnoteDialog, confirmedWorkSche
         }
         else if (id === "unlink" && writeOk && editor) { if (removeLink(editor)) toast(linkHr.removed); else toast(linkHr.noLink, "error"); }
       }} />
-      <Menu label={t.toolbar.convert} items={convert} onSelect={(id) => {
+      <Menu label={t.toolbar.convert} tool="convert" items={convert} onSelect={(id) => {
         if (id === "toQuote" || id === "fromQuote") convertBlock(editor, id === "toQuote" ? "quote" : "paragraph");
         // ED-95: after the menu has given the focus back, as the prototype's toFn.
         else if (id === "toFootnote" && writeOk) setTimeout(() => {
@@ -436,7 +437,7 @@ export function StudentToolbar({ workPartsKey, footnoteDialog, confirmedWorkSche
           if (moved !== "done") toast(sentenceMenuHr[moved]);
         }, 0);
       }} />
-      <Menu label={t.toolbar.specialChar} items={chars} onSelect={(id) => {
+      <Menu label={t.toolbar.specialChar} tool="char" items={chars} onSelect={(id) => {
         const ch = id.slice("char:".length);
         if (!insertChar(editor, ch)) return;
         const next = pushRecent(recent, ch);
@@ -444,9 +445,9 @@ export function StudentToolbar({ workPartsKey, footnoteDialog, confirmedWorkSche
         writeRecent(next);
       }} />
       {/* ED-34 (P2-9): "Traži" as in the prototype's bar, also on a submitted work; it opens the row Ctrl+F opens. */}
-      {openFind && <Button tone="quiet" data-find-open="" aria-keyshortcuts="Control+F Meta+F"
+      {openFind && <Button tone="quiet" data-find-open="" data-tool="find" aria-keyshortcuts="Control+F Meta+F"
         title={`${editorCommandsHr.findAndReplace} (Ctrl+F)`} onClick={openFind}>{editorCommandsHr.find}</Button>}
-      <Menu label={t.toolbar.view} items={view} onSelect={(id) => {
+      <Menu label={t.toolbar.view} tool="view" items={view} onSelect={(id) => {
         if (id === "citationSettings") setDialog("citation");
         else if (id === "readingSettings") setDialog("reading");
         else if (id === "pageFormat") setDialog("pageFormat");
@@ -463,7 +464,7 @@ export function StudentToolbar({ workPartsKey, footnoteDialog, confirmedWorkSche
         else if (id === "shell:dark" || id === "shell:light") setShellTheme(setShell(document.documentElement, localStore, id === "shell:light" ? "light" : "dark"));
         else if (id === "dark" || id === "light") setSheetTheme(id);
       }} />
-      <Menu label={t.toolbar.export} items={[...exportMenuItems(editor), latexMenuItem(editor, confirmedWorkSchemaVersion, latexStyle)]}
+      <Menu label={t.toolbar.export} tool="export" items={[...exportMenuItems(editor), latexMenuItem(editor, confirmedWorkSchemaVersion, latexStyle)]}
         onSelect={(id) => {
           if (id === "print") askPrintPreview();
           else if (id === "latex") toast(downloadLatex(editor, confirmedWorkSchemaVersion, latexStyle) ? stemHr.latex.done : stemHr.latex.failed);

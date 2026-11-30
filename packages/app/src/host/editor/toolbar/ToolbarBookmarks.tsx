@@ -35,7 +35,7 @@ export function ToolbarBookmarks({ editor, work, toast }: { editor: Editor | nul
 
   return (
     <>
-      <Button ref={anchor} tone="quiet" aria-haspopup="dialog" aria-expanded={open} title={hr.marksTip}
+      <Button ref={anchor} tone="quiet" data-tool="marks" aria-haspopup="dialog" aria-expanded={open} title={hr.marksTip}
         onClick={() => setOpen((o) => !o)}>{hr.marks}</Button>
       <Popover open={open} anchor={anchor} label={hr.marks} onClose={() => setOpen(false)}>
         <h3>{hr.marks}</h3>
