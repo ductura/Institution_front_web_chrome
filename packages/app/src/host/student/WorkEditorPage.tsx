@@ -42,6 +42,7 @@ import { AssistantRules, NoticeInstructions } from "../editor/assistant-rules/As
 import { AssistantChat } from "../editor/assistant-chat/AssistantChat";
 import PdfExport from "../editor/export/PdfExport";
 import { StatusExtras, beforeSubmissionFor, rehearsalSupplementsFor } from "../editor/status/StatusExtras";
+import { SelfNoteStatus } from "../editor/status/SelfNoteStatus";
 import { PregledHost } from "../editor/right/PregledHost";
 import { MentorMount } from "../editor/right/MentorMount";
 import { SourcesMention } from "../editor/sources-mention/SourcesMention";
@@ -172,12 +173,12 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
           kind: "page",
           node: <EditorPageWork assignmentId={assignmentId} base={base} course={read.course} title={read.title} topBar={topBar} length={length}
             startContent={startContentFor(readTemplate, startWorkText.titleFields)}
-            statusExtra={<StatusExtras />} footnoteDialog={FootnoteDialogHost}
+            statusExtra={<StatusExtras />} statusTrailing={<SelfNoteStatus workId={assignmentId} />} footnoteDialog={FootnoteDialogHost}
             toolbar={(ctx) => <><StudentToolbar {...ctx} /><CodeRunMount assignmentId={assignmentId} />
               <SelectionBubbleHost workId={assignmentId} confirmedWorkSchemaVersion={ctx.confirmedWorkSchemaVersion} /></>} useSupplements={rehearsalSupplementsFor(assignmentId)}
             triggers={({ documentId }) => <SourcesMention documentId={documentId}
               openOrigin={() => router.push(nextPath(base, `/rad/${encodeURIComponent(assignmentId)}/podrijetlo`))} />}
-            literature={({ documentId }) => <><LiteratureList courseId={courseIdOf(assignments, assignmentId)} /><BibliographyMount documentId={documentId} assignmentId={assignmentId} courseId={courseIdOf(assignments, assignmentId)} /></>}
+            literature={({ documentId }) => <><LiteratureList /><BibliographyMount documentId={documentId} assignmentId={assignmentId} courseId={courseIdOf(assignments, assignmentId)} /></>}
             hostSections={{
               review: ({ editor, assignmentId: id, documentId }) => <PregledHost editor={editor} assignmentId={id} documentId={documentId} />,
               // WEB-NUZ-MENTOR-1 (MK-1): the whole Mentor card above the round's actions in the "Mentor" tab.
@@ -290,5 +291,5 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
 /** V18-22-R02 (V20-11, V20-14): the list of literature in the institution's style, under the sources of the work. */
 function BibliographyMount({ documentId, assignmentId, courseId }: { documentId: string; assignmentId: string; courseId: string | null }) {
   const editor = useLocalEditor();
-  return editor ? <StudentBibliographyHost documentId={documentId} editor={editor} assignmentId={assignmentId} courseId={courseId} /> : null;
+  return editor ? <StudentBibliographyHost documentId={documentId} editor={editor} assignmentId={assignmentId} courseId={courseId} importElsewhere /> : null;
 }

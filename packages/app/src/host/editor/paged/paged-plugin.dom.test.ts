@@ -63,6 +63,14 @@ describe("page gaps", () => {
 });
 
 describe("the choice", () => {
+  it("is on until the person turns it off, as in the prototype", () => {
+    window.localStorage.removeItem("ductura:editor:paged");
+    expect(readPaged()).toBe(true);
+    keepPaged(false);
+    expect(readPaged()).toBe(false);
+    window.localStorage.removeItem("ductura:editor:paged");
+  });
+
   it("is kept in this browser and heard by whoever follows it", () => {
     const heard: boolean[] = [];
     const stop = watchPaged((on) => heard.push(on));

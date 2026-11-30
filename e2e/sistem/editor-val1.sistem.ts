@@ -72,23 +72,36 @@ async function expectOnServer(browser: Browser, id: string, text: string) {
 /** A line unique to this run, so a repeated run never matches an earlier run's text. */
 const line = (what: string) => `${what} ${Date.now()}`;
 
-/** True when the caret is in the editor's last block. */
-const caretInLastBlock = (page: Page) => editorOf(page).evaluate((editor) => {
-  const anchor = window.getSelection()?.anchorNode;
-  return anchor != null && editor.lastElementChild != null && editor.lastElementChild.contains(anchor);
+/**
+ * True when the caret is collapsed at the very end of the editor's last block.
+ * Being somewhere in that block is not enough: an Enter mid-line splits the
+ * earlier run's line and its tail ends up after the new text.
+ */
+const caretAtEnd = (page: Page) => editorOf(page).evaluate((editor) => {
+  const selection = window.getSelection();
+  const last = editor.lastElementChild;
+  if (!selection || !selection.isCollapsed || selection.anchorNode == null || last == null || !last.contains(selection.anchorNode)) return false;
+  const rest = document.createRange();
+  rest.setStart(selection.anchorNode, selection.anchorOffset);
+  rest.setEnd(last, last.childNodes.length);
+  return rest.toString() === '';
 });
 
 /**
  * Puts the caret at the end of the text and starts a new paragraph with `text`.
  * The click goes to the last block and the caret is checked there before
  * Enter: ProseMirror settles a click's selection after mouseup, so a
- * Control+End sent at once could be overtaken by the click point.
+ * Control+End sent at once could be overtaken by the click point; it is sent
+ * again until the caret is at the very end.
  */
 async function writeParagraph(page: Page, text: string) {
   const editor = editorOf(page);
   await editor.locator(':scope > *').last().click();
-  await page.keyboard.press('Control+End');
-  await expect.poll(() => caretInLastBlock(page), { message: 'kursor na kraju teksta' }).toBe(true);
+  // Control+End again until the caret stays at the end: the click's own selection may land after the first one.
+  await expect(async () => {
+    await page.keyboard.press('Control+End');
+    expect(await caretAtEnd(page), 'kursor na kraju teksta').toBe(true);
+  }).toPass({ timeout: 5_000 });
   await page.keyboard.press('Enter');
   await page.keyboard.type(text);
   await expect(editor.locator(':scope > *').last()).toHaveText(text);

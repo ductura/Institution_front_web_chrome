@@ -25,7 +25,7 @@ describe("ScopeParts", () => {
   it("draws the length line as separate elements, with no middle dot", () => {
     const parts = scopeParts(340, { min: 1200, max: 1600 });
     const html = renderToStaticMarkup(createElement(ScopeParts, { parts: parts! }));
-    expect(html).toContain("<span>340 riječi</span>");
+    expect(html).toContain("<span>340 / 1.200 do 1.600 riječi</span>");
     expect(html).toContain("<span>vidite samo Vi</span>");
     expect(html).not.toContain("·");
   });
