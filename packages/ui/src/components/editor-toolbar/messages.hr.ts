@@ -11,7 +11,7 @@ export const editorToolbarHr = {
   bulletList: "Popis",
   numberedList: "Numerirani popis",
   quote: "Citat",
-  blockStyle: "Stil bloka",
+  blockStyle: "Stil odlomka",
   history: "Povijest izmjena",
   text: "Tekst",
   blocks: "Blokovi",

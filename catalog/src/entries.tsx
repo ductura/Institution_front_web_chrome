@@ -40,6 +40,7 @@ import { studentDataExportEntries } from "./student-data-export";
 import { practiceBadgeEntries } from "./practice-badge";
 import { submissionStepEntries } from "./submission-step";
 import { formPartsEntries } from "./form-parts";
+import { coverCardEntries } from "./cover-card";
 import { provenanceShareEntries } from "./provenance-share";
 import { problemReportEntries } from "./problem-report";
 import { eventDisputeEntries } from "./event-dispute";
@@ -1011,6 +1012,7 @@ const proofDialog = (state: Capture) => <ProofDialog state={state} dispatch={not
 const proofFrame = { x: 40, y: 60, width: 420, height: 110 };
 
 export const SCREEN_ENTRIES = {
+  ...coverCardEntries,
   AppShell: {
     prazno: () => <AppShell navId="bocna-navigacija-1" role={null} scope={null} crumbs={[]} ownMain>{page}</AppShell>,
     učitavanje: () => <AppShell navId="bocna-navigacija-2" role="student" scope={SCOPE} current="/zadaci" crumbs={work} ownMain><p role="status">{t.student.loading}</p></AppShell>,

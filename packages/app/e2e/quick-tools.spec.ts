@@ -1,6 +1,7 @@
 // ED-31 (P2-1b): the context button follows the cursor, Prikaz sets the text size on the screen, and a phone
 // gets "Brzi alati" above the keyboard with only the tools this editor has. Invented assignment, invented server.
 import { expect, test, type Page } from "./fixtures/test";
+import { skipGuide } from "./fixtures/guide";
 
 const ID = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c31";
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d31";
@@ -27,6 +28,7 @@ async function openEditor(page: Page) {
   await page.goto(PATH);
   const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
   await expect(editor).toBeVisible({ timeout: 20_000 });
+  await skipGuide(page);
   await editor.focus();
   await page.keyboard.press("Control+End");
   await page.keyboard.press("Enter");
@@ -61,6 +63,7 @@ test.describe("ED-31 on a wide screen", () => {
     expect(await size()).toBeCloseTo(16.5 * 1.15, 1);
     await page.reload();
     await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
+    await skipGuide(page);
     await expect(page.locator("html")).toHaveAttribute("data-text-size", "115");
     await page.getByRole("button", { name: "Prikaz ▾" }).click();
     await page.getByRole("menuitem", { name: "Manji tekst" }).click();

@@ -12,8 +12,8 @@ import { toolbarBehaviourHr as hr } from "./messages.hr";
 
 type Item = { id: string; label: string; disabled?: boolean; hint?: string };
 
-/** The rest of the prototype's Prikaz group: Promjene od predaje mentoru, Povijest rada. */
-export const PENDING_VIEWS = ["viewDiff", "viewHistory"] as const;
+/** The rest of the prototype's Prikaz group: Promjene od predaje mentoru (Povijest rada is live: StudentToolbar). */
+export const PENDING_VIEWS = ["viewDiff"] as const;
 // "Sadržaj na listu" (ED-71), "Struktura rada" (DraftPanelHost), "Čisti tekst" and
 // "Prvi redovi" (ED-71) are no longer pending: see viewItems.
 

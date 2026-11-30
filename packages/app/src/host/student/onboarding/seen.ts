@@ -22,3 +22,11 @@ export function markOnboardingSeen(key: string, storage: Store): void {
     storage().setItem(key, "1");
   } catch { /* Kept for this page only. */ }
 }
+
+/**
+ * ED-PROTO-JEDNAKO (P3): the guide that opens by itself is a dialog on a scrim only while nothing has the focus.
+ * A student already writing or working in a field keeps it, and the guide comes beside the sheet without the scrim.
+ */
+export function opensByItself(active: Element | null, body: Element | null): boolean {
+  return active === null || active === body;
+}
