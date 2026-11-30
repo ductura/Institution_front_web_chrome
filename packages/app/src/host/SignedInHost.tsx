@@ -99,12 +99,13 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
           homeLabel={{ student: hostText.homeLabelStudent, teacher: hostText.homeLabelTeacher, admin: hostText.homeLabelAdmin, none: ui.sideShell.home.none }[role ?? "none"]}
           sideLabel={shellText.shell.sideNav}
           navLabel={shellText.shell.workNav}
-          items={navFor(role, shellText).map((item) => ({ href: link(item.href), label: item.label }))}
+          items={navFor(role, shellText).map((item) => ({ href: link(item.href), label: item.label, ...(item.group === undefined ? {} : { group: item.group }) }))}
           current={current === undefined ? undefined : link(current)}
           menuLabel={ui.sideShell.menu}
           railText={ui.sideShell.rail}
           themeLabel={shellText.shell.theme}
           context={signedIn?.institution ?? null}
+          person={signedIn?.displayName != null && role !== null ? { name: signedIn.displayName, role: shellText.shell.role[role] } : null}
           links={[
             { href: link(HOW_IT_WORKS_HREF), label: shellText.shell.howItWorks },
             { href: link("/pristupacnost"), label: shellText.shell.accessibilityStatement },

@@ -164,11 +164,8 @@
   }
 }
 
+/* VIZ-POLIR-1: one page frame for every role (880); the teacher keeps the error mark and the dialog width. */
 [data-shell-role="teacher"] {
-  --main-w: 960px;
-  --main-narrow-w: 680px;
-  --main-pad-top: 24px;
-  --main-gap: 20px;
   --dialog-w: 520px;
   /* currentColor is resolved where it is used: the ink of the surface, shell or sheet. */
   --err-ink: currentColor;

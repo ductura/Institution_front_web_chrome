@@ -5,7 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { uiMessagesEn, uiMessagesHr } from "../../i18n/catalogue";
-import { SideShell, type SideShellProps } from "./SideShell";
+import { SideShell, initialsOf, type SideShellProps } from "./SideShell";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -261,6 +261,149 @@ describe("VIZ-MOB-TRAKA-1: the one row at 640 px and below (Figma 451:975)", () 
   it("passes axe with the row", async () => {
     mount({ title: "Moji kolegiji", back: { href: "/zadaci", label: "Natrag: Moji zadaci" } });
     const result = await axe.run(host, { rules: { region: { enabled: false } } });
+    expect(result.violations.map((v) => v.id)).toEqual([]);
+  });
+});
+
+describe("VIZ-TRAKA-VAL-A: header, group, badge, avatar menu, hint and marks", () => {
+  const OSTALO = [
+    ...ITEMS,
+    { href: "/zadaci/upitnici", label: "Upitnici", group: "more" as const },
+    { href: "/zadaci/dnevnik-prakse", label: "Dnevnik prakse", group: "more" as const },
+  ];
+  const side = () => host.querySelector("aside")!;
+  const title = () => host.querySelector<HTMLButtonElement>("nav button[aria-controls]")!;
+  const avatar = () => [...host.querySelectorAll<HTMLButtonElement>("aside button[aria-controls]")].find((b) => b.textContent !== "Izbornik" && b.closest("nav") === null)!;
+
+  beforeEach(() => {
+    window.localStorage.clear();
+    Element.prototype.setPointerCapture = vi.fn();
+    wide = true;
+  });
+
+  it("shows the institution under the word in the header, and no row without a name", () => {
+    mount({ context: "Izmišljeni fakultet" });
+    const inst = side().querySelector("p")!;
+    expect(inst.textContent).toBe("Izmišljeni fakultet");
+    expect(side().firstElementChild?.contains(inst)).toBe(true);
+    act(() => root!.unmount());
+    host.remove();
+    mount({ context: null });
+    expect(side().querySelector("p")).toBeNull();
+  });
+
+  it("folds the places of the group Ostalo under a title with aria-expanded; the open page opens it", () => {
+    mount({ items: OSTALO });
+    expect(title().textContent).toBe("Ostalo");
+    expect(title().getAttribute("aria-expanded")).toBe("false");
+    const body = host.querySelector<HTMLElement>(`#${CSS.escape(title().getAttribute("aria-controls")!)}`)!;
+    expect(body.hasAttribute("inert")).toBe(true);
+    act(() => title().click());
+    expect(title().getAttribute("aria-expanded")).toBe("true");
+    expect(body.hasAttribute("inert")).toBe(false);
+    act(() => root!.unmount());
+    host.remove();
+    mount({ items: OSTALO, current: "/zadaci/upitnici" });
+    expect(title().getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("keeps the group folded in the phone's drawer (only the narrow rail shows its places always)", () => {
+    wide = false; // no min-width query matches: the phone
+    mount({ items: OSTALO });
+    expect(title().getAttribute("aria-expanded")).toBe("false");
+    const body = host.querySelector<HTMLElement>(`#${CSS.escape(title().getAttribute("aria-controls")!)}`)!;
+    expect(body.hasAttribute("inert")).toBe(true);
+    act(() => title().click());
+    expect(body.hasAttribute("inert")).toBe(false);
+  });
+
+  it("shows no group title when no place is grouped", () => {
+    mount();
+    expect(host.querySelector("nav button")).toBeNull();
+  });
+
+  it("writes the badge's number (99+ above 99) and says it in words for assistive technology", () => {
+    mount({ items: [{ href: "/zadaci", label: "Moji zadaci", count: 120 }, { href: "/upis", label: "Upis u kolegij", count: 0 }] });
+    const links = host.querySelectorAll("nav a");
+    expect(links[0]!.querySelector("[data-num='new']")?.textContent).toBe("99+");
+    expect(links[0]!.textContent).toContain("nepročitano");
+    expect(links[1]!.querySelector("[data-num]")).toBeNull();
+  });
+
+  it("opens the avatar menu with the links and the theme, flips the theme, and Esc closes it", () => {
+    mount({ person: { name: "Ana Ivić", role: "Student" } });
+    expect(avatar().textContent).toContain("Ana Ivić");
+    expect(avatar().textContent).toContain("Student");
+    expect(avatar().getAttribute("aria-expanded")).toBe("false");
+    document.documentElement.setAttribute("data-theme", "dark");
+    act(() => avatar().click());
+    expect(avatar().getAttribute("aria-expanded")).toBe("true");
+    const menu = host.querySelector<HTMLElement>(`#${CSS.escape(avatar().getAttribute("aria-controls")!)}`)!;
+    expect(menu.hasAttribute("inert")).toBe(false);
+    expect([...menu.querySelectorAll("a")].map((a) => a.textContent)).toEqual(["Kako Ductura radi"]);
+    expect(menu.textContent).toContain("Odjava");
+    const theme = [...menu.querySelectorAll("button")].find((b) => b.textContent?.startsWith("Tema"))!;
+    expect(theme.textContent).toBe("Tema: tamna");
+    act(() => theme.click());
+    expect(document.documentElement.getAttribute("data-theme")).toBe("light");
+    expect(theme.textContent).toBe("Tema: svijetla");
+    act(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })));
+    expect(avatar().getAttribute("aria-expanded")).toBe("false");
+    expect(menu.hasAttribute("inert")).toBe(true);
+    expect(document.activeElement).toBe(avatar());
+  });
+
+  it("takes the institution, the links and Odjava out of the foot on the rail; the phone keeps them", () => {
+    mount({ context: "Izmišljeni fakultet" });
+    expect(host.querySelector('button[aria-label^="Promijeni"]')).toBeNull();
+    expect(side().querySelector(".izb, [role='group'] a")?.textContent).toBe("Kako Ductura radi");
+    wide = false;
+    act(() => root!.unmount());
+    host.remove();
+    mount({ context: "Izmišljeni fakultet" });
+    expect(host.querySelector('button[aria-label^="Promijeni"]')).not.toBeNull();
+  });
+
+  it("shows the handle's hint after half a second at rest, not before, and the marks while dragging", () => {
+    vi.useFakeTimers();
+    try {
+      mount();
+      const handle = host.querySelector<HTMLElement>('[role="separator"]')!;
+      const marks = () => host.querySelector<HTMLElement>("[data-show]") ?? host.querySelectorAll<HTMLElement>("[aria-hidden='true']")[0]!;
+      act(() => { handle.dispatchEvent(new MouseEvent("pointerover", { bubbles: true })); handle.dispatchEvent(new MouseEvent("pointerenter")); });
+      act(() => { vi.advanceTimersByTime(400); });
+      expect(handle.dataset.hint).toBeUndefined();
+      act(() => { vi.advanceTimersByTime(150); });
+      expect(handle.dataset.hint).toBe("true");
+      expect(handle.textContent).toBe("Povuci za širinu, dvaput klikni za zadanu");
+      act(() => { handle.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0, clientX: 232 })); });
+      expect(handle.dataset.hint).toBeUndefined();
+      expect(marks()).not.toBeNull();
+      expect(host.querySelectorAll("[data-show='true']").length).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("marks the handle while the magnet holds 232 px", () => {
+    mount();
+    const handle = host.querySelector<HTMLElement>('[role="separator"]')!;
+    expect(handle.dataset.snap).toBe("true");
+    act(() => { handle.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true, cancelable: true })); });
+    expect(handle.dataset.snap).toBeUndefined();
+  });
+
+  it("makes the letters of the avatar from the first and the last word of the name", () => {
+    expect(initialsOf("Ana Ivić")).toBe("AI");
+    expect(initialsOf("  Ana Marija Horvat ")).toBe("AH");
+    expect(initialsOf("Ana")).toBe("A");
+    expect(initialsOf("  ")).toBe("");
+  });
+
+  it("has no axe findings with the group and the open avatar menu", async () => {
+    mount({ items: OSTALO, person: { name: "Ana Ivić", role: "Student" }, context: "Izmišljeni fakultet" });
+    act(() => avatar().click());
+    const result = await axe.run(host, { rules: { "color-contrast": { enabled: false }, region: { enabled: false } } });
     expect(result.violations.map((v) => v.id)).toEqual([]);
   });
 });
