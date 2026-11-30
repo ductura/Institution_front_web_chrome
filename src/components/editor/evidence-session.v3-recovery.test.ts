@@ -666,6 +666,19 @@ describe.each([1, 3] as const)("F4-EDI-R05: the author's choice in a CONFLICT (s
     expect(await session.serverVersion()).toBeNull();
   });
 
+  it("ED-86: an ended sign-in while the server's version is read says signed-out, not 'none', and writes nothing", async () => {
+    const { journal, serverWork } = await inConflict(version);
+    const { session } = sessionFor(journal, version, [opened(serverWork), { status: "unauthenticated" }, { status: "unavailable", offline: true }, opened(serverWork)]);
+    await session.load();
+    const before = await everything(journal);
+    expect(await session.readServerVersion()).toEqual({ kind: "signed-out" });
+    expect(await session.readServerVersion()).toEqual({ kind: "none" });
+    const read = await session.readServerVersion();
+    expect(read.kind).toBe("version");
+    expect(await everything(journal)).toEqual(before);
+    expect(session.snapshot().state).toBe("CONFLICT");
+  });
+
   it("keep this device: the server's version becomes the base and the local text is one new commit on it", async () => {
     const { journal, local, serverWork } = await inConflict(version);
     const verified = version === 3

@@ -1574,6 +1574,7 @@ const en = {
       refused: "The decision was not applied. The text is as it was. Try again.",
       failed: "The decision was not applied because the server does not answer. The text is as it was.",
       signedOut: "The decision was not applied because the sign-in expired. The text stays on this device. Sign in again, then decide.",
+      signedOutRead: "The sign-in expired, so the server's version cannot be read. The text stays on this device. Sign in again, then try again.",
       cancel: "Close",
     },
     exportText: "Export text",

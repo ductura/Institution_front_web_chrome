@@ -861,7 +861,11 @@ export function LocalDocumentProvider({
   };
 
   const conflict: ConflictOffer | null = snapshotSpeaks(phase, stickyLoad) && evidenceNotice(snapshot) === "conflict" ? {
-    serverVersion: async () => evidenceRef.current?.serverVersion() ?? null,
+    serverVersion: async () => {
+      const read = await evidenceRef.current?.readServerVersion();
+      if (read?.kind === "signed-out") return "signed-out";
+      return read?.kind === "version" ? read.doc : null;
+    },
     local: () => {
       const current = editorRef.current;
       return current && !current.isDestroyed ? sheetCandidate(current, sheetRef.current)?.doc ?? null : null;

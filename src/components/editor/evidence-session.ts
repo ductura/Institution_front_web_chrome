@@ -67,6 +67,12 @@ export type AdoptResult =
   | { kind: "signed-out" }
   | { kind: "refused"; code: string };
 
+/** ED-86: the server's version read for the difference, or why there is none. */
+export type ServerVersionRead =
+  | { kind: "version"; doc: SheetDocument }
+  | { kind: "signed-out" }
+  | { kind: "none" };
+
 /**
  * Whether the browser reports a network, and a call on each `online` event.
  * `onOffline` (WEB-SAVE-STATUS-OFFLINE-UZROK): a call on each `offline` event,
@@ -856,16 +862,28 @@ export class EvidenceSession {
    * another work's, it cannot be verified, or its document is not valid.
    */
   async serverVersion(): Promise<SheetDocument | null> {
-    if (this.closed) return null;
+    const read = await this.readServerVersion();
+    return read.kind === "version" ? read.doc : null;
+  }
+
+  /**
+   * ED-86 (review of web#1380): `serverVersion` with the reason when there is
+   * none, so an ended sign-in is told apart from a server that does not answer.
+   * Read only, as `serverVersion`.
+   */
+  async readServerVersion(): Promise<ServerVersionRead> {
+    if (this.closed) return { kind: "none" };
     try {
       const opened = await this.openSafely();
-      if (this.closed || opened.status !== "opened" || opened.work.documentId !== this.id) return null;
-      if (this.deps.schemaVersion !== undefined && !(await verifiedAs(this.deps.schemaVersion, this.id, opened.work))) return null;
+      if (this.closed) return { kind: "none" };
+      if (opened.status === "unauthenticated") return { kind: "signed-out" };
+      if (opened.status !== "opened" || opened.work.documentId !== this.id) return { kind: "none" };
+      if (this.deps.schemaVersion !== undefined && !(await verifiedAs(this.deps.schemaVersion, this.id, opened.work))) return { kind: "none" };
       const parsed: unknown = JSON.parse(new TextDecoder().decode(opened.work.document));
       const valid = this.deps.schemaVersion !== undefined ? validAs(this.deps.schemaVersion, parsed) : validateDocument(parsed);
-      return valid.ok ? valid.doc : null;
+      return valid.ok ? { kind: "version", doc: valid.doc } : { kind: "none" };
     } catch {
-      return null;
+      return { kind: "none" };
     }
   }
 

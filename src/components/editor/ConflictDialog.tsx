@@ -21,14 +21,11 @@ import { useEffect, useState } from "react";
 
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
-import { conflictParts, documentText, outcomeMessage, type ConflictChoice, type ConflictOffer, type ConflictPart } from "./conflict-resolution";
+import { outcomeMessage, shownFor, type ConflictChoice, type ConflictOffer, type ConflictShown } from "./conflict-resolution";
 
 const t = messagesHr.editor.conflictDialog;
 
-type Shown =
-  | { kind: "loading" }
-  | { kind: "unavailable" }
-  | { kind: "ready"; parts: ConflictPart[] };
+type Shown = { kind: "loading" } | ConflictShown;
 
 export function ConflictDialog({ offer }: { offer: ConflictOffer }) {
   const [open, setOpen] = useState(false);
@@ -43,10 +40,7 @@ export function ConflictDialog({ offer }: { offer: ConflictOffer }) {
     setShown({ kind: "loading" });
     void offer.serverVersion().then((server) => {
       if (!current) return;
-      const local = offer.local();
-      setShown(server && local
-        ? { kind: "ready", parts: conflictParts(documentText(local), documentText(server)) }
-        : { kind: "unavailable" });
+      setShown(shownFor(server, offer.local()));
     }).catch(() => { if (current) setShown({ kind: "unavailable" }); });
     return () => { current = false; };
   }, [open, attempt, offer]);
@@ -89,6 +83,9 @@ export function ConflictDialog({ offer }: { offer: ConflictOffer }) {
         {shown.kind === "loading" ? <p role="status">{t.loading}</p> : null}
         {shown.kind === "unavailable" ? (
           <p role="alert">{t.unavailable} <Button onClick={() => setAttempt((n) => n + 1)}>{t.retry}</Button></p>
+        ) : null}
+        {shown.kind === "signed-out" ? (
+          <p role="alert">{t.signedOutRead} <Button onClick={() => setAttempt((n) => n + 1)}>{t.retry}</Button></p>
         ) : null}
         {shown.kind === "ready" ? (
           <>

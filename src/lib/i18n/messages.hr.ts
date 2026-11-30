@@ -1683,6 +1683,7 @@ export const hr = {
       refused: "Odluka nije primijenjena. Tekst je ostao kakav je bio. Pokušajte ponovno.",
       failed: "Odluka nije primijenjena jer poslužitelj ne odgovara. Tekst je ostao kakav je bio.",
       signedOut: "Odluka nije primijenjena jer je prijava istekla. Tekst je ostao na uređaju. Prijavite se ponovno pa odlučite.",
+      signedOutRead: "Prijava je istekla, pa se verzija s poslužitelja ne može pročitati. Tekst ostaje na uređaju. Prijavite se ponovno pa pokušajte opet.",
       cancel: "Zatvori",
     },
     exportText: "Izvezi tekst",

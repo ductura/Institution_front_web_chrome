@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { messagesEn } from "@/lib/i18n/messages.en";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
-import { conflictParts, documentText, outcomeMessage } from "./conflict-resolution";
+import { conflictParts, documentText, outcomeMessage, shownFor } from "./conflict-resolution";
 
 const source = (file: string) => readFileSync(fileURLToPath(new URL(file, import.meta.url)), "utf8");
 
@@ -166,9 +166,30 @@ describe("ED-86: what the dialog says when a choice did not apply", () => {
     expect(hr).not.toMatch(/ne odgovara/);
   });
 
-  it("the sheet passes the session's signed-out on, and the dialog shows each outcome through outcomeMessage", () => {
-    expect(source("LocalDocument.tsx")).toContain('result.kind === "refused" || result.kind === "signed-out" ? result.kind : "unavailable"');
-    expect(source("ConflictDialog.tsx")).toContain("setError(outcomeMessage(outcome, t))");
-    expect(source("evidence-session.ts")).toContain('opened.status === "unauthenticated") return (result = { kind: "signed-out" })');
+  it("an ended sign-in while the server's version is read has its own sentence, not 'not available'", () => {
+    for (const t of [messagesHr.editor.conflictDialog, messagesEn.editor.conflictDialog]) {
+      expect(new Set([t.unavailable, t.signedOutRead, t.signedOut]).size).toBe(3);
+    }
+    expect(messagesHr.editor.conflictDialog.signedOutRead).toMatch(/Prijava je istekla/);
+    expect(messagesHr.editor.conflictDialog.signedOutRead).toMatch(/Tekst ostaje na uređaju/);
+  });
+});
+
+describe("ED-86: shownFor, the dialog's view of the server's version as it was read", () => {
+  const doc = (text: string) => ({ schemaVersion: 1, nodes: [{ id: "a", type: "paragraph", children: [{ text }] }] }) as never;
+
+  it("an ended sign-in shows signed-out, whatever the sheet holds", () => {
+    expect(shownFor("signed-out", doc("Moj izmišljeni uvod"))).toEqual({ kind: "signed-out" });
+    expect(shownFor("signed-out", null)).toEqual({ kind: "signed-out" });
+  });
+
+  it("no answer, or no sheet, shows unavailable", () => {
+    expect(shownFor(null, doc("Moj izmišljeni uvod"))).toEqual({ kind: "unavailable" });
+    expect(shownFor(doc("Uvod s drugog uređaja"), null)).toEqual({ kind: "unavailable" });
+  });
+
+  it("both versions show the difference", () => {
+    const shown = shownFor(doc("Uvod s drugog uređaja"), doc("Moj izmišljeni uvod"));
+    expect(shown.kind).toBe("ready");
   });
 });
