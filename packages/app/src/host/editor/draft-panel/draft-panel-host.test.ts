@@ -1,0 +1,249 @@
+// @vitest-environment jsdom
+// F4-PM2-R15: the Draft panel reads and saves its plan over work.plan.get/put. Invented data only.
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+const session = vi.hoisted(() => ({ ended: false }));
+vi.mock("@/components/editor/LocalDocument", () => ({ useLocalSignedOut: () => session.ended }));
+
+import { DraftPanelHost } from "./DraftPanelHost";
+import { EMPTY_PLAN, type DraftPlan } from "./draft-model";
+import { dropUnsavedMemory, unsavedPlans } from "./unsaved-plans";
+import type { PlanApi, PlanRead, PlanWrite } from "./plan-api";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+let root: Root | null = null;
+let host: HTMLElement | null = null;
+afterEach(() => { session.ended = false; unsavedPlans.clear(); act(() => root?.unmount()); host?.remove(); root = null; host = null; });
+
+async function mount(plans: PlanApi, documentId: string | null = "doc-1", storage: { getItem: (k: string) => string | null; setItem: (k: string, v: string) => void } | null = null, legacyKey?: string) {
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  await act(async () => { root!.render(createElement(DraftPanelHost, { editor: null, documentId, legacyKey, storage, plans })); });
+  return host;
+}
+const api = (read: PlanRead | (() => PlanRead), write: PlanWrite = "saved") => {
+  const writes: { plan: DraftPlan }[] = [];
+  const plans: PlanApi = {
+    read: vi.fn(async () => (typeof read === "function" ? read() : read)),
+    write: vi.fn(async (_id, plan) => { writes.push({ plan }); return write; }),
+  };
+  return { plans, writes };
+};
+const click = async (el: Element) => { await act(async () => { (el as HTMLElement).click(); }); };
+const type = async (el: HTMLInputElement | HTMLTextAreaElement, value: string) => {
+  const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+  await act(async () => { Object.getOwnPropertyDescriptor(proto, "value")!.set!.call(el, value); el.dispatchEvent(new Event("input", { bubbles: true })); });
+};
+const byText = (root: HTMLElement, text: string) => [...root.querySelectorAll("button")].find((b) => b.textContent?.includes(text))!;
+const field = (root: HTMLElement, label: string) => {
+  const l = [...root.querySelectorAll("label")].find((x) => x.textContent === label)!;
+  return document.getElementById(l.htmlFor) as HTMLInputElement | HTMLTextAreaElement;
+};
+
+describe("DraftPanelHost over the server plan", () => {
+  it("takes the work-parts key as workId (the toolbar\'s prop) and reads the plan of that document", async () => {
+    const { plans } = api({ kind: "ready", plan: { question: "Zašto ljeto?", purposes: {}, terms: [] } });
+    host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    const key = `ductura.editor.work-parts:${JSON.stringify(["x", "doc-7"])}`;
+    await act(async () => { root!.render(createElement(DraftPanelHost, { editor: null, workId: key, storage: null, plans })); });
+    expect(plans.read).toHaveBeenCalledWith("doc-7");
+  });
+
+  it("shows the plan the server keeps, in the Nit and the Pojmovnik", async () => {
+    const { plans } = api({ kind: "ready", plan: { question: "Zašto ljeto?", purposes: {}, terms: [{ term: "RAM", definition: "radna memorija", kind: "abbreviation" }] } });
+    const el = await mount(plans);
+    expect(plans.read).toHaveBeenCalledWith("doc-1");
+    expect((field(el, "Pitanje rada") as HTMLInputElement).value).toBe("Zašto ljeto?");
+    expect(el.querySelector("[data-draft-glossary]")!.textContent).toContain("RAM");
+    expect(el.querySelector("[data-draft-glossary]")!.textContent).toContain("Kratica");
+  });
+  it("saves an added term with PUT and shows it", async () => {
+    const { plans, writes } = api({ kind: "ready", plan: EMPTY_PLAN });
+    const el = await mount(plans);
+    await type(field(el, "Pojam ili kratica") as HTMLInputElement, "Nit");
+    await type(field(el, "Objašnjenje") as HTMLTextAreaElement, "crvena nit rada");
+    await click(byText(el, "Dodaj u pojmovnik"));
+    expect(writes).toHaveLength(1);
+    expect(writes[0]!.plan.terms).toEqual([{ term: "Nit", definition: "crvena nit rada", kind: "term" }]);
+    expect(el.querySelector("[data-draft-glossary]")!.textContent).toContain("crvena nit rada");
+    expect(el.textContent).toContain("Plan je zapisan uz rad.");
+  });
+  it("refuses an incomplete term without writing", async () => {
+    const { plans, writes } = api({ kind: "ready", plan: EMPTY_PLAN });
+    const el = await mount(plans);
+    await click(byText(el, "Dodaj u pojmovnik"));
+    expect(writes).toHaveLength(0);
+    expect(el.textContent).toContain("Upišite pojam i objašnjenje.");
+  });
+  it("says it could not read, never an empty plan, and retries", async () => {
+    let answer: PlanRead = { kind: "unavailable" };
+    const { plans } = api(() => answer);
+    const el = await mount(plans);
+    expect(el.textContent).toContain("trenutačno nije dostupan");
+    expect(el.querySelector("[data-draft-glossary]")).toBeNull();
+    answer = { kind: "ready", plan: EMPTY_PLAN };
+    await click(byText(el, "Pokušaj ponovno"));
+    expect(el.querySelector("[data-draft-glossary]")).not.toBeNull();
+  });
+  it("a refused read (signed out) offers no retry; someone else's work (404) reads as unavailable", async () => {
+    const out = await mount(api({ kind: "signedOut" }).plans);
+    expect(out.textContent).toContain("Prijavite se ponovno");
+    expect(out.textContent).not.toContain("Pokušaj ponovno");
+  });
+  it("keeps the change and says so when the save fails", async () => {
+    const { plans } = api({ kind: "ready", plan: EMPTY_PLAN }, "unavailable");
+    const el = await mount(plans);
+    await type(field(el, "Pojam ili kratica") as HTMLInputElement, "Nit");
+    await type(field(el, "Objašnjenje") as HTMLTextAreaElement, "crvena nit");
+    await click(byText(el, "Dodaj u pojmovnik"));
+    expect(el.textContent).toContain("Plan nije zapisan uz rad");
+    expect(el.querySelector("[data-draft-glossary]")!.textContent).toContain("crvena nit");
+    expect(byText(el, "Spremi ponovno")).toBeTruthy();
+  });
+  it("moves notes kept in this browser into an empty server plan once", async () => {
+    const stored = JSON.stringify({ [id(1)]: "stara bilješka" });
+    const storage = { getItem: (k: string) => (k === "ductura.draft-notes.doc-1" ? stored : null), setItem: () => undefined };
+    const { plans, writes } = api({ kind: "ready", plan: EMPTY_PLAN });
+    await mount(plans, "doc-1", storage);
+    expect(writes).toHaveLength(1);
+    expect(writes[0]!.plan.purposes).toEqual({ [id(1)]: "stara bilješka" });
+    const second = api({ kind: "ready", plan: { ...EMPTY_PLAN, question: "q" } });
+    await mount(second.plans, "doc-1", storage);
+    expect(second.writes).toHaveLength(0);
+  });
+  it("moves notes stored under the old work-parts key", async () => {
+    const legacy = 'ductura.editor.work-parts:["s","doc-1"]';
+    const storage = { getItem: (k: string) => (k === `ductura.draft-notes.${legacy}` ? JSON.stringify({ [id(1)]: "stara" }) : null), setItem: () => undefined };
+    const { plans, writes } = api({ kind: "ready", plan: EMPTY_PLAN });
+    await mount(plans, "doc-1", storage, legacy);
+    expect(writes[0]!.plan.purposes).toEqual({ [id(1)]: "stara" });
+  });
+  it("refuses a term beyond the 200 the server keeps", async () => {
+    const terms = Array.from({ length: 200 }, (_, i) => ({ term: `t${i}`, definition: "d", kind: "term" as const }));
+    const { plans, writes } = api({ kind: "ready", plan: { ...EMPTY_PLAN, terms } });
+    const el = await mount(plans);
+    await type(field(el, "Pojam ili kratica") as HTMLInputElement, "novi");
+    await type(field(el, "Objašnjenje") as HTMLTextAreaElement, "x");
+    await click(byText(el, "Dodaj u pojmovnik"));
+    expect(writes).toHaveLength(0);
+    expect(el.textContent).toContain("Pojmovnik je pun");
+  });
+  it("writes a pending edit when the panel closes without a blur", async () => {
+    const { plans, writes } = api({ kind: "ready", plan: EMPTY_PLAN });
+    const el = await mount(plans);
+    await type(field(el, "Pitanje rada") as HTMLInputElement, "Što je nit?");
+    expect(writes).toHaveLength(0);
+    await act(async () => { root!.unmount(); });
+    root = null;
+    expect(writes).toHaveLength(1);
+    expect(writes[0]!.plan.question).toBe("Što je nit?");
+  });
+  it("does not import the old notes again once they have moved, even when the plan is emptied", async () => {
+    const data = new Map<string, string>([["ductura.draft-notes.doc-1", JSON.stringify({ [id(1)]: "stara" })]]);
+    const storage = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v) };
+    const first = api({ kind: "ready", plan: EMPTY_PLAN });
+    await mount(first.plans, "doc-1", storage);
+    expect(first.writes).toHaveLength(1);
+    act(() => root?.unmount()); host?.remove(); root = null;
+    const again = api({ kind: "ready", plan: EMPTY_PLAN });
+    await mount(again.plans, "doc-1", storage);
+    expect(again.writes).toHaveLength(0);
+  });
+  it("keeps the old notes for another try when the migration write fails", async () => {
+    const data = new Map<string, string>([["ductura.draft-notes.doc-1", JSON.stringify({ [id(1)]: "stara" })]]);
+    const storage = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v) };
+    await mount(api({ kind: "ready", plan: EMPTY_PLAN }, "unavailable").plans, "doc-1", storage);
+    act(() => root?.unmount()); host?.remove(); root = null;
+    const retry = api({ kind: "ready", plan: EMPTY_PLAN });
+    const el = await mount(retry.plans, "doc-1", storage);
+    expect(el.textContent).toContain("Plan nije zapisan uz rad");
+    await click(byText(el, "Spremi ponovno"));
+    expect(retry.writes[0]!.plan.purposes).toEqual({ [id(1)]: "stara" });
+  });
+  it("keeps an edit whose PUT fails after the dialog closed, and shows it with the failure on reopening", async () => {
+    let release: (v: PlanWrite) => void = () => undefined;
+    const writes: DraftPlan[] = [];
+    const plans: PlanApi = {
+      read: vi.fn(async () => ({ kind: "ready", plan: EMPTY_PLAN }) as PlanRead),
+      write: vi.fn((_id, plan) => { writes.push(plan); return new Promise<PlanWrite>((resolve) => { release = resolve; }); }),
+    };
+    const el = await mount(plans, "doc-5");
+    await type(field(el, "Pitanje rada") as HTMLInputElement, "Što je nit?");
+    await act(async () => { root!.unmount(); });
+    root = null;
+    await act(async () => { release("unavailable"); });
+    const next = await mount(plans, "doc-5");
+    expect((field(next, "Pitanje rada") as HTMLInputElement).value).toBe("Što je nit?");
+    expect(next.textContent).toContain("Plan nije zapisan uz rad");
+    await click(byText(next, "Spremi ponovno"));
+    expect(writes.at(-1)!.question).toBe("Što je nit?");
+  });
+  it("forgets the kept edit once a write succeeds", async () => {
+    unsavedPlans.set("doc-6", { plan: { ...EMPTY_PLAN, question: "stara" }, base: EMPTY_PLAN });
+    const first = api({ kind: "ready", plan: EMPTY_PLAN });
+    const el = await mount(first.plans, "doc-6");
+    await click(byText(el, "Spremi ponovno"));
+    expect(unsavedPlans.has("doc-6")).toBe(false);
+    act(() => root?.unmount()); host?.remove(); root = null;
+    const again = await mount(api({ kind: "ready", plan: { ...EMPTY_PLAN, question: "novo" } }).plans, "doc-6");
+    expect((field(again, "Pitanje rada") as HTMLInputElement).value).toBe("novo");
+  });
+  it("a reopened panel waits for the write the closed one left pending, and reads after it", async () => {
+    const order: string[] = [];
+    let release: (v: PlanWrite) => void = () => undefined;
+    const slow: PlanApi = {
+      read: vi.fn(async () => { order.push("read"); return { kind: "ready", plan: EMPTY_PLAN } as PlanRead; }),
+      write: vi.fn(() => new Promise<PlanWrite>((resolve) => { order.push("write"); release = resolve; })),
+    };
+    const el = await mount(slow, "doc-9");
+    order.length = 0;
+    await type(field(el, "Pitanje rada") as HTMLInputElement, "Što je nit?");
+    await act(async () => { root!.unmount(); });
+    root = null;
+    expect(order).toEqual(["read", "write"]);
+    const next = document.createElement("div");
+    document.body.append(next);
+    root = createRoot(next);
+    host = next;
+    await act(async () => { root!.render(createElement(DraftPanelHost, { editor: null, documentId: "doc-9", storage: null, plans: slow })); });
+    expect(order).toEqual(["read", "write"]);
+    await act(async () => { release("saved"); });
+    expect(order).toEqual(["read", "write", "read"]);
+  });
+  it("a write while the chapter list is still empty keeps the purposes", async () => {
+    const { plans, writes } = api({ kind: "ready", plan: { ...EMPTY_PLAN, purposes: { [id(1)]: "svrha" } } });
+    const el = await mount(plans);
+    await type(field(el, "Pitanje rada") as HTMLInputElement, "q");
+    await act(async () => { (field(el, "Pitanje rada") as HTMLInputElement).blur(); (field(el, "Pitanje rada") as HTMLInputElement).dispatchEvent(new FocusEvent("focusout", { bubbles: true })); });
+    expect(writes.at(-1)!.plan.purposes).toEqual({ [id(1)]: "svrha" });
+  });
+  it("says to sign in again when the write is refused with 401", async () => {
+    const { plans } = api({ kind: "ready", plan: EMPTY_PLAN }, "signedOut");
+    const el = await mount(plans);
+    await type(field(el, "Pitanje rada") as HTMLInputElement, "q");
+    await act(async () => { (field(el, "Pitanje rada") as HTMLInputElement).dispatchEvent(new FocusEvent("focusout", { bubbles: true })); });
+    expect(el.textContent).toContain("Prijavite se ponovno");
+    expect(el.textContent).not.toContain("Plan je zapisan uz rad.");
+  });
+  it("tells when old notes were cut on the move, and keeps them in the browser", async () => {
+    const stored = JSON.stringify({ [id(1)]: "x".repeat(500), [id(3)]: "kratka" });
+    const storage = { getItem: (k: string) => (k === "ductura.draft-notes.doc-1" ? stored : null), setItem: () => undefined };
+    const { plans, writes } = api({ kind: "ready", plan: EMPTY_PLAN });
+    const el = await mount(plans, "doc-1", storage);
+    expect(el.textContent).toContain("Jedna stara bilješka bila je dulja od 300 znakova");
+    expect(Array.from(writes[0]!.plan.purposes[id(1)]!)).toHaveLength(300);
+  });
+  it("without a work id it makes no call", async () => {
+    const { plans } = api({ kind: "ready", plan: EMPTY_PLAN });
+    const el = await mount(plans, null);
+    expect(plans.read).not.toHaveBeenCalled();
+    expect(el.textContent).toContain("nije dostupan dok rad nije otvoren");
+  });
+});
