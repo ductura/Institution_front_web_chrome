@@ -1,6 +1,6 @@
 "use client";
 
-// WEB-1908, mounted by PIL-D8-PRECACI (P-D8): the shortcut list opens from "Prečaci" in the toolbar's Prikaz menu
+// WEB-1908, mounted by PIL-D8-PRECACI (P-D8): the shortcut list opens from the Prečaci item of the toolbar Prikaz menu
 // (ED-PROTO-JEDNAKO H1: the prototype has no such button in the top bar), by the question mark key outside a text field and by Ctrl/Cmd+/ (ED-03, through the editor
 // commands); Esc or "Zatvori" closes it (shared Dialog).
 // The list is the one definition in shortcut-definitions.ts; the editor commands read it too.

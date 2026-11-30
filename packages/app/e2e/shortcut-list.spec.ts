@@ -4,6 +4,7 @@
 import { axe, hiddenFocus, setTheme } from "./a11y/check";
 
 import { expect, test, type Page } from "./fixtures/test";
+import { skipGuide } from "./fixtures/guide";
 
 import { shortcutListGroups, SHORTCUTS } from "../../../src/components/editor/commands/shortcut-definitions";
 
@@ -33,6 +34,7 @@ async function openEditor(page: Page, path = PATH) {
   await page.goto(path);
   const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
   await expect(editor).toBeVisible({ timeout: 20_000 });
+  await skipGuide(page);
   // At 390 px the guide panel lies over the text; the keyboard reaches the editor anyway.
   await editor.focus();
   await page.keyboard.press("Control+End");

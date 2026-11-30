@@ -5,6 +5,7 @@
 import { axe, hiddenFocus, setTheme } from "./a11y/check";
 
 import { expect, test, type Page } from "./fixtures/test";
+import { skipGuide } from "./fixtures/guide";
 
 const ID = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c52";
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d42";
@@ -26,6 +27,7 @@ async function open(page: Page) {
   await page.goto(PATH);
   const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
   await expect(editor).toBeVisible({ timeout: 20_000 });
+  await skipGuide(page);
   return editor;
 }
 
@@ -92,7 +94,8 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await expect(editor.locator("h2", { hasText: "Izmišljeni naslov poglavlja" })).toBeVisible();
     await expect(style).toHaveValue("heading2");
     await style.selectOption({ label: "Odlomak" });
-    await expect(editor.locator("h2")).toHaveCount(0);
+    // The opened work has its own chapters (h2); only the line chosen as "Odlomak" must no longer be one.
+    await expect(editor.locator("h2", { hasText: "Izmišljeni naslov poglavlja" })).toHaveCount(0);
   });
   test("1440: the left column as the prototype: next step on top, rows without frames, \"…\" opens the chapter menu", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });

@@ -74,6 +74,8 @@ async function openWorkTab(page: Page, width: number) {
   await skipGuide(page);
   if (width <= 640) await page.getByRole("button", { name: "Bočni panel" }).click();
   await page.getByRole("tab", { name: "Mentor" }).click();
+  // The block comes after the tab's other parts in the scrolling panel: scroll to it as a student does, then it must be whole.
+  await page.getByRole("link", { name: /^Predaja rada/ }).scrollIntoViewIfNeeded();
 }
 
 for (const width of [390, 1280]) {
