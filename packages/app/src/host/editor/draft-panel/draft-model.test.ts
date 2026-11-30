@@ -141,3 +141,22 @@ describe("the plan of the Draft panel", () => {
     expect(documentIdOfWorkPartsKey('ductura.editor.work-parts:["scope"]')).toBeNull();
   });
 });
+
+describe("withPurpose beyond the server's 200", () => {
+  const full = () => Object.fromEntries(Array.from({ length: 200 }, (_, i) => [id(i + 1), `s${i}`]));
+  it("refuses a purpose for a 201st chapter and gives the same plan back", () => {
+    const plan = { ...EMPTY_PLAN, purposes: full() };
+    expect(withPurpose(plan, id(500), "nova")).toBe(plan);
+  });
+  it("still edits or clears an existing purpose when full", () => {
+    const plan = { ...EMPTY_PLAN, purposes: full() };
+    expect(withPurpose(plan, id(1), "izmijenjeno").purposes[id(1)]).toBe("izmijenjeno");
+    expect(id(1) in withPurpose(plan, id(1), "").purposes).toBe(false);
+  });
+  it("gives up purposes of deleted chapters to make room", () => {
+    const plan = { ...EMPTY_PLAN, purposes: full() };
+    const next = withPurpose(plan, id(500), "nova", [id(500), id(2)]);
+    expect(next.purposes[id(500)]).toBe("nova");
+    expect(Object.keys(next.purposes).sort()).toEqual([id(2), id(500)].sort());
+  });
+});

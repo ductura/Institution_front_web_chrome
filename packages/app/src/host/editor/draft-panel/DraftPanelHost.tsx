@@ -17,6 +17,7 @@ import {
   threadRows, withoutTerm, withPurpose, withQuestion, withTerm, type DraftPlan, type NoteStorage, type TermKind,
 } from "./draft-model";
 import { draftHr as t } from "./messages.hr";
+import { unsavedPlans } from "./unsaved-plans";
 import { createPlanApi, type PlanApi, type PlanWrite } from "./plan-api";
 
 function browserStorage(): NoteStorage | null {
@@ -72,6 +73,7 @@ export function DraftPanelHost(props: HostProps) {
   const [announce, setAnnounce] = useState("");
   const [draft, setDraft] = useState<{ term: string; definition: string; kind: TermKind }>({ term: "", definition: "", kind: "term" });
   const [draftError, setDraftError] = useState(false);
+  const [purposeError, setPurposeError] = useState(false);
   const [cutNotes, setCutNotes] = useState(0);
   const noteStore = storage === undefined ? browserStorage() : storage;
   const keys = toc.entries.map((e) => e.key);
@@ -86,7 +88,13 @@ export function DraftPanelHost(props: HostProps) {
     if (documentId === null) return null;
     dirty.current = false;
     setSave("saving");
-    const result = await queueWrite(documentId, () => api.write(documentId, latest.current, keysRef.current.length === 0 ? undefined : keysRef.current));
+    const result = await queueWrite(documentId, async () => {
+      const sent = latest.current;
+      const answer = await api.write(documentId, sent, keysRef.current.length === 0 ? undefined : keysRef.current).catch((): PlanWrite => "unavailable");
+      if (answer === "saved") unsavedPlans.delete(documentId);
+      else unsavedPlans.set(documentId, sent);
+      return answer;
+    });
     setSave(result === "saved" ? "saved" : result === "signedOut" ? "signedOut" : "failed");
     return result;
   }, [api, documentId]);
@@ -108,6 +116,14 @@ export function DraftPanelHost(props: HostProps) {
     void waitForWrites(documentId).then(() => api.read(documentId)).then((answer) => {
       if (!active) return;
       if (answer.kind !== "ready") { setLoad(answer.kind); return; }
+      const kept = unsavedPlans.get(documentId);
+      if (kept) {
+        latest.current = kept;
+        setPlan(kept);
+        setSave("failed");
+        setLoad("ready");
+        return;
+      }
       let next = answer.plan;
       // Notes kept in this browser before the plan lived on the server move over once, into an empty plan,
       // and a marker is kept once the server holds the plan, so a plan emptied on purpose stays empty.
@@ -200,7 +216,12 @@ export function DraftPanelHost(props: HostProps) {
               placeholder={t.notePlaceholder}
               maxLength={MAX_NOTE_LENGTH}
               value={plan.purposes[row.key] ?? ""}
-              onChange={(e) => commit(withPurpose(plan, row.key, e.target.value), false)}
+              onChange={(e) => {
+                const next = withPurpose(plan, row.key, e.target.value, keys);
+                const refused = next === plan && e.target.value.trim() !== "" && !(row.key in plan.purposes);
+                setPurposeError(refused);
+                if (!refused) commit(next, false);
+              }}
               onBlur={() => { void flush(); }}
             />
           </li>
@@ -241,6 +262,7 @@ export function DraftPanelHost(props: HostProps) {
         {draftError && <p role="alert">{plan.terms.length >= MAX_PLAN_ITEMS ? t.termLimit : t.termIncomplete}</p>}
         <Button onClick={addTerm}>{t.addTerm}</Button>
       </section>
+      {purposeError && <p role="alert">{t.purposeLimit}</p>}
       {cutNotes > 0 && <p role="status">{t.cutNotes(cutNotes)}</p>}
       {save === "failed" && (
         <p role="alert">{t.saveFailed} <Button tone="quiet" onClick={() => { void flush(); }}>{t.saveRetry}</Button></p>

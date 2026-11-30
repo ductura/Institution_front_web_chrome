@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { DraftPanelHost } from "./DraftPanelHost";
 import { EMPTY_PLAN, type DraftPlan } from "./draft-model";
+import { unsavedPlans } from "./unsaved-plans";
 import type { PlanApi, PlanRead, PlanWrite } from "./plan-api";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -13,7 +14,7 @@ import type { PlanApi, PlanRead, PlanWrite } from "./plan-api";
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 let root: Root | null = null;
 let host: HTMLElement | null = null;
-afterEach(() => { act(() => root?.unmount()); host?.remove(); root = null; host = null; });
+afterEach(() => { unsavedPlans.clear(); act(() => root?.unmount()); host?.remove(); root = null; host = null; });
 
 async function mount(plans: PlanApi, documentId: string | null = "doc-1", storage: { getItem: (k: string) => string | null; setItem: (k: string, v: string) => void } | null = null, legacyKey?: string) {
   host = document.createElement("div");
@@ -158,8 +159,38 @@ describe("DraftPanelHost over the server plan", () => {
     await mount(api({ kind: "ready", plan: EMPTY_PLAN }, "unavailable").plans, "doc-1", storage);
     act(() => root?.unmount()); host?.remove(); root = null;
     const retry = api({ kind: "ready", plan: EMPTY_PLAN });
-    await mount(retry.plans, "doc-1", storage);
+    const el = await mount(retry.plans, "doc-1", storage);
+    expect(el.textContent).toContain("Plan nije zapisan uz rad");
+    await click(byText(el, "Spremi ponovno"));
     expect(retry.writes[0]!.plan.purposes).toEqual({ [id(1)]: "stara" });
+  });
+  it("keeps an edit whose PUT fails after the dialog closed, and shows it with the failure on reopening", async () => {
+    let release: (v: PlanWrite) => void = () => undefined;
+    const writes: DraftPlan[] = [];
+    const plans: PlanApi = {
+      read: vi.fn(async () => ({ kind: "ready", plan: EMPTY_PLAN }) as PlanRead),
+      write: vi.fn((_id, plan) => { writes.push(plan); return new Promise<PlanWrite>((resolve) => { release = resolve; }); }),
+    };
+    const el = await mount(plans, "doc-5");
+    await type(field(el, "Pitanje rada") as HTMLInputElement, "Što je nit?");
+    await act(async () => { root!.unmount(); });
+    root = null;
+    await act(async () => { release("unavailable"); });
+    const next = await mount(plans, "doc-5");
+    expect((field(next, "Pitanje rada") as HTMLInputElement).value).toBe("Što je nit?");
+    expect(next.textContent).toContain("Plan nije zapisan uz rad");
+    await click(byText(next, "Spremi ponovno"));
+    expect(writes.at(-1)!.question).toBe("Što je nit?");
+  });
+  it("forgets the kept edit once a write succeeds", async () => {
+    unsavedPlans.set("doc-6", { ...EMPTY_PLAN, question: "stara" });
+    const first = api({ kind: "ready", plan: EMPTY_PLAN });
+    const el = await mount(first.plans, "doc-6");
+    await click(byText(el, "Spremi ponovno"));
+    expect(unsavedPlans.has("doc-6")).toBe(false);
+    act(() => root?.unmount()); host?.remove(); root = null;
+    const again = await mount(api({ kind: "ready", plan: { ...EMPTY_PLAN, question: "novo" } }).plans, "doc-6");
+    expect((field(again, "Pitanje rada") as HTMLInputElement).value).toBe("novo");
   });
   it("a reopened panel waits for the write the closed one left pending, and reads after it", async () => {
     const order: string[] = [];

@@ -34,6 +34,7 @@ export const draftHr = {
   removeTerm: "Ukloni",
   cutNotes: (n: number) => `${n === 1 ? "Jedna stara bilješka bila je dulja" : `${n} starih bilješki bilo je duljih`} od 300 znakova pa je prenesena skraćena. Cijeli tekst ostaje u ovom pregledniku.`,
   termLimit: "Pojmovnik je pun (najviše 200 unosa). Uklonite neki unos prije dodavanja novog.",
+  purposeLimit: "Plan ima najviše 200 svrha poglavlja. Obrišite neku svrhu prije nego upišete novu; ova nije zapisana.",
   termIncomplete: "Upišite pojam i objašnjenje.",
   moved: "Poglavlje je pomaknuto.",
 } as const;

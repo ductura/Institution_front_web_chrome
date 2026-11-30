@@ -179,7 +179,18 @@ export function planBody(plan: DraftPlan, liveKeys?: readonly string[]): { quest
 export function withQuestion(plan: DraftPlan, text: string): DraftPlan {
   return { ...plan, question: text.trim() === "" ? null : cutCodePoints(text, MAX_QUESTION_LENGTH) };
 }
-export function withPurpose(plan: DraftPlan, key: string, text: string): DraftPlan {
+/**
+ * Sets the purpose of a chapter. A purpose for a chapter that has none, beyond the server's 200, is refused: the same
+ * plan comes back (never cut silently on the way to the server). Purposes of chapters that no longer exist (`liveKeys`)
+ * are given up first, so a full plan of deleted headings does not block a new one.
+ */
+export function withPurpose(plan: DraftPlan, key: string, text: string, liveKeys?: readonly string[]): DraftPlan {
+  const adds = !(key in plan.purposes) && cleanNote(text).trim() !== "";
+  if (adds && Object.keys(plan.purposes).length >= MAX_PLAN_ITEMS) {
+    const live = liveKeys && liveKeys.length > 0 ? pruneNotes(plan.purposes, liveKeys) : plan.purposes;
+    if (Object.keys(live).length >= MAX_PLAN_ITEMS) return plan;
+    return { ...plan, purposes: withNote(live, key, text) };
+  }
   return { ...plan, purposes: withNote(plan.purposes, key, text) };
 }
 /** Adds a term, or replaces the definition of the same term of the same kind. Blank term or definition: unchanged. */
