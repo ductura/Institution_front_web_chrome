@@ -91,8 +91,12 @@ export function RightPanel({ layout, sections = {}, settings, selection: asked, 
     {layout === "a" && <PanelTabs label={messagesHr.workspace.panelTabs} selected={selection ?? undefined} onChange={(id) => onSelect(id as PanelGroup)}
       tabs={groups.map((id) => ({ id, label: t.groups[id], content: content(id), count: count(id) }))} />}
     {layout === "b" && <>
-      <div className={`${styles.panelHeading} ${styles.contextHeading}`}>
-        {selection ? <Button tone="quiet" onClick={() => onSelect(null)}>{t.backToContext}</Button> : <span>{t.variants.right.b}</span>}
+      <div className={`${styles.panelHeading} ${styles.contextHeading}`} data-context-heading="">
+        {selection ? <>
+          <Button tone="quiet" onClick={() => onSelect(null)}>{t.backToContext}</Button>
+          {/* The prototype's `.rptt`; the view's own heading below stays for assistive technology. */}
+          <b aria-hidden="true">{label(selection)}</b>
+        </> : <span>{t.variants.right.b}</span>}
       </div>
       {selection ? view(selection) : <div className={styles.rightContent} data-panel-content="">
         <ChapterContext openGroup={onSelect} />

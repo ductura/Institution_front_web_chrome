@@ -60,6 +60,7 @@ export const editorPanelLayoutsHr = {
     requirements: "Zahtjevi", figures: "Prikazi i fusnote", stash: "Odloženo",
     progress: "Napredak", deadlines: "Rokovi", thread: "Nit rada", history: "Povijest dokumenta",
   },
+  structureHeading: "Struktura",
   allChapters: "‹ Sva poglavlja",
   subchapters: "Potpoglavlja",
   noSubchapters: "Poglavlje nema potpoglavlja.",

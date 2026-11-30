@@ -327,6 +327,110 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
 
+  // ED-PROTOTIP-USKLADI (8, detalji): the last details against editor.css `.ib` (57), `.rvar` (330), `.rhead` (332), `.racc` (348), `.rfoot` (350),
+  // `.rptt` / `.rpback` (462) and the phone's drawers (286-298).
+  const visible = (locator: ReturnType<Page["locator"]>) => locator.evaluate((e) => (e as HTMLElement).checkVisibility({ visibilityProperty: true }));
+  const pseudo = (locator: ReturnType<Page["locator"]>, which: "::before" | "::after") => locator.evaluate((e, w) => {
+    const s = getComputedStyle(e, w);
+    return { content: s.content, mask: s.maskImage || s.webkitMaskImage };
+  }, which);
+
+  test("1440: the structure button is a masked icon and keeps its name and key", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await open(page);
+    await closeGuide(page);
+    const button = page.locator('[data-editor-chrome] button[data-shell-icon="rail"]');
+    expect(await visible(button)).toBe(true);
+    await expect(button).toHaveAccessibleName("Struktura rada");
+    await expect(button).toHaveAttribute("aria-keyshortcuts", /Control\+\\/);
+    expect(await button.locator("svg").count()).toBe(0);
+    expect((await pseudo(button, "::before")).mask).toMatch(/^url\(.*outline.*\)$/);
+    const box = (await button.boundingBox())!;
+    expect(box.width).toBeCloseTo(36, 0);
+    expect(box.height).toBeCloseTo(36, 0);
+  });
+
+  test("1440: the rail's last details: way of listing, Struktura, accordion, foot", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const editor = await open(page);
+    await closeGuide(page);
+    await editor.click();
+    await page.keyboard.press("Control+End");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("Izmišljeni naslov poglavlja");
+    await page.getByRole("combobox", { name: "Stil odlomka" }).selectOption({ label: "Poglavlje" });
+    const rail = page.locator('aside[aria-label="Struktura rada"]');
+
+    const variant = rail.locator("[data-rail-variant]");
+    await expect(variant).toHaveCSS("border-top-width", "1px");
+    await expect(variant.locator("> span")).toHaveCSS("font-weight", "500");
+    await expect(variant.getByRole("button", { name: /Prilagodi/u })).toHaveCSS("text-decoration-line", "underline");
+
+    const head = rail.locator(".outline__head > h2");
+    await expect(head).toHaveText("Struktura");
+    await expect(head).toHaveCSS("text-transform", "uppercase");
+    await expect(head).toHaveCSS("font-size", "12px");
+
+    const first = rail.locator("[data-rail-sections] > details > summary").first();
+    expect(await visible(first)).toBe(true);
+    await expect(first).toHaveCSS("justify-content", "space-between");
+    expect((await pseudo(first, "::after")).content).toBe('"▸"');
+    await first.click();
+    expect((await pseudo(first, "::after")).content).toBe('"▾"');
+
+    const foot = rail.locator("[data-rail-foot]");
+    expect(await visible(foot)).toBe(true);
+    await expect(foot).toHaveCSS("position", "sticky");
+    await expect(foot).toHaveCSS("border-top-width", "1px");
+  });
+
+  test("390: the rail's drawer has no title bar, only the small close and the foot", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await open(page);
+    await closeGuide(page);
+    await page.locator('[data-editor-chrome] button[data-shell-icon="rail"]').click();
+    const drawer = page.locator('dialog[data-drawer-side="left"]');
+    await expect(drawer).toBeVisible();
+    // The name stays for assistive technology, but nothing of the title bar is drawn.
+    await expect(drawer).toHaveAccessibleName("Struktura rada");
+    expect(await visible(drawer.locator("> :first-child > h2"))).toBe(true);
+    expect((await drawer.locator("> :first-child > h2").boundingBox())!.width).toBeLessThanOrEqual(1);
+    const close = drawer.getByRole("button", { name: "Zatvori" });
+    expect((await close.boundingBox())!.width).toBeLessThanOrEqual(44);
+    await expect(drawer.locator("> :first-child")).toHaveCSS("position", "absolute");
+    const foot = drawer.locator("[data-rail-foot]");
+    await expect(foot).toHaveCSS("position", "sticky");
+    // The foot sits at the drawer's bottom edge.
+    const d = (await drawer.boundingBox())!;
+    const f = (await foot.boundingBox())!;
+    expect(f.y + f.height).toBeCloseTo(d.y + d.height, -1);
+    await close.click();
+    await expect(drawer).toBeHidden();
+  });
+
+  test("390: the panel's drawer has the close at the start of the tabs and the foot at the bottom", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await open(page);
+    await closeGuide(page);
+    await page.getByRole("button", { name: "Bočni panel" }).click();
+    const drawer = page.locator('dialog[data-drawer-side="right"]');
+    await expect(drawer).toBeVisible();
+    const close = drawer.getByRole("button", { name: "Zatvori" });
+    const tabs = drawer.getByRole("tab");
+    expect((await close.boundingBox())!.x).toBeLessThan((await tabs.first().boundingBox())!.x);
+    expect((await close.boundingBox())!.width).toBeLessThanOrEqual(44);
+    await expect(drawer.locator("> :first-child")).toHaveCSS("position", "absolute");
+    const scroll = drawer.locator("[data-panel-scroll]");
+    const s = (await scroll.boundingBox())!;
+    const d = (await drawer.boundingBox())!;
+    const footer = drawer.locator("[data-panel-footer]");
+    if (await footer.count() > 0) {
+      const f = (await footer.boundingBox())!;
+      expect(f.y).toBeGreaterThanOrEqual(s.y + s.height - 1);
+      expect(f.y + f.height).toBeCloseTo(d.y + d.height, -1);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  });
   for (const theme of ["dark", "light"] as const) {
     test(`axe 1280 ${theme}`, async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 900 });

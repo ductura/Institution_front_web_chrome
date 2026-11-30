@@ -176,10 +176,12 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
     editor.chain().setTextSelection(pos + 1).scrollIntoView().run();
     requestChapterMenu();
   };
+  // The prototype's `.rhead`: the word "Struktura" and, at the row's end, the fold control.
   const outline = data.headings.length ? <nav aria-label={messagesHr.outline.label}>
-    {withKids.size > 0 && <Button tone="quiet" onClick={() => foldAll(!allFolded)}>
-      {allFolded ? t.expandAll : t.collapseAll}
-    </Button>}
+    <div className="outline__head"><h2>{t.structureHeading}</h2>
+      {withKids.size > 0 && <Button tone="quiet" onClick={() => foldAll(!allFolded)}>
+        {allFolded ? t.expandAll : t.collapseAll}
+      </Button>}</div>
     <ol className="outline">
       {visibleHeadings(data.headings, isFolded).map((heading) => <li key={headingKey(heading)} data-level={heading.level} className="outline__item">
         {withKids.has(heading) && <Button tone="quiet" aria-expanded={!isFolded(heading)}
@@ -197,12 +199,14 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
   </nav> : <p className="rail-empty">{w.structureEmpty}</p>;
 
   return <>
-    <div className={styles.panelHeading}><span>{t.variants.left[layout]}</span>{settings}</div>
+    <div className={styles.panelHeading} data-rail-variant=""><span>{t.variants.left[layout]}</span>{settings}</div>
     {layout === "b" ? <PanelTabs label={w.structureLabel} tabs={[{ id: "structure", label: w.structure, content: <>{sections.top}{outline}{sections.chapter}</> }, ...content]} /> : <>
       {sections.top}
       {layout === "c" ? <ChapterCards outline={data} go={go} label={label} /> : outline}
       {sections.chapter}
-      {content.map(({ id, label, content: section }) => <Details key={id} summary={label}>{section}</Details>)}
+      <div data-rail-sections="">
+        {content.map(({ id, label, content: section }) => <Details key={id} summary={label}>{section}</Details>)}
+      </div>
     </>}
     {sections.footer}
   </>;
