@@ -1,5 +1,5 @@
 export const assignmentCopyMessages = {
-  title: "Dupliciraj zadatak",
+  title: "Kopiraj zadatak",
   course: "Odredišni kolegij",
   choose: "Odaberite kolegij",
   close: "Zatvori",
