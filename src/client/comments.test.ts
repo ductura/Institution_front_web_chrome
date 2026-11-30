@@ -243,7 +243,8 @@ describe("the route's vectors on the fake server", () => {
     const created = vector("created");
     const sent: string[] = [];
     const c = body(created);
-    expect(await createComment(String(c.documentId), String(c.body), c.anchor as TextAnchor, () => true, through(created, sent))).toBe("ok");
+    // The vector of contracts 3.0.0 is the teacher's: it names the revision the comment is on.
+    expect(await createRevisionComment(String(c.documentId), String(c.body), c.anchor as TextAnchor, Number(c.revision), () => true, through(created, sent))).toBe("ok");
     const replied = vector("replied");
     const r = body(replied);
     expect(await replyComment(String(r.threadId), String(r.body), () => true, through(replied, sent))).toBe("ok");

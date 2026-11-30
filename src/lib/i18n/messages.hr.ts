@@ -1478,7 +1478,12 @@ export const hr = {
       // WEB-7C (E§3.4): the list of sources, its search and the summary.
       list: {
         search: "Traži među izvorima ({n})",
+        searchHint: "Traži…",
         noMatch: "Nijedan izvor ne odgovara pretrazi.",
+        none: "U radu još nema izvora. Dodajte ga gumbom + Izvor ili ga uvezite.",
+        here: "U ovom poglavlju ({n})",
+        elsewhere: "Ostali izvori ({n})",
+        hereNone: "U ovom poglavlju još nema navoda. Upišite @ u tekstu ili odaberite Citiraj uz izvor.",
         cited: "Citirano ({n})",
         uncited: "Nije citirano ({n})",
         review: "Pregled literature",
@@ -1677,6 +1682,8 @@ export const hr = {
       working: "Radim…",
       refused: "Odluka nije primijenjena. Tekst je ostao kakav je bio. Pokušajte ponovno.",
       failed: "Odluka nije primijenjena jer poslužitelj ne odgovara. Tekst je ostao kakav je bio.",
+      signedOut: "Odluka nije primijenjena jer je prijava istekla. Tekst je ostao na uređaju. Prijavite se ponovno pa odlučite.",
+      signedOutRead: "Prijava je istekla, pa se verzija s poslužitelja ne može pročitati. Tekst ostaje na uređaju. Prijavite se ponovno pa pokušajte opet.",
       cancel: "Zatvori",
     },
     exportText: "Izvezi tekst",

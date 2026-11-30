@@ -78,6 +78,12 @@ describe("requestsFromList: input classes", () => {
     expect(withdrawn[0]!.state).toBe("withdrawn");
   });
 
+  it("valid: SRV-8D due date on the row, null or a time, or no key from an older server", () => {
+    expect(requestsFromList({ requests: [row(R1, 1, { due_at: "2030-01-15T22:00:00.000Z" })] })).toHaveLength(1);
+    expect(requestsFromList({ requests: [row(R1, 1, { due_at: null })] })).toHaveLength(1);
+    expect(requestsFromList({ requests: [row(R1, 1)] })).toHaveLength(1);
+  });
+
   it("keeps markup as plain text", () => {
     const list = requestsFromList({ requests: [row(R1, 1, { instruction: "<img src=x onerror=alert(1)>" })] })!;
     expect(list[0]!.versions[0]!.instruction).toBe("<img src=x onerror=alert(1)>");
@@ -97,6 +103,8 @@ describe("requestsFromList: input classes", () => {
     ["instruction not text", { requests: [row(R1, 1, { instruction: 5 })] }],
     ["own flag not boolean", { requests: [row(R1, 1, { opened_is_own: "false" })] }],
     ["bad time", { requests: [row(R1, 1, { opened_window: "jučer" })] }],
+    ["due date not a time", { requests: [row(R1, 1, { due_at: "sutra" })] }],
+    ["due date as a number", { requests: [row(R1, 1, { due_at: 5 })] }],
     ["bad id", { requests: [row("R1", 1)] }],
     ["row_seq zero", { requests: [row(R1, 1, {}, { request_row_seq: 0 })] }],
     ["row_seq as text", { requests: [row(R1, 1, {}, { request_row_seq: "3" })] }],

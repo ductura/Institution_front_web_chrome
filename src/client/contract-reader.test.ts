@@ -39,6 +39,12 @@ function schemaOf(vector: Vector): Json | undefined {
 /** Vectors (`route name`) without a supported single-field mutation. */
 // Their unions lack a unique discriminator for the vector, or the outer schema has no directly mutable field.
 const NO_MUTABLE_FIELDS = new Set<string>([
+  "student.practice-feedback.post budget-exceeded",
+  "student.practice-feedback.post completed",
+  "student.practice-feedback.post idempotency-conflict",
+  "student.practice-feedback.post in-progress",
+  "student.practice-feedback.post provider-failed",
+  "student.practice-feedback.post request-outcome-unknown",
   "collaboration.comments.post created",
   "collaboration.comments.post created-general",
   "collaboration.comments.post created-general-without-revision",
@@ -47,7 +53,9 @@ const NO_MUTABLE_FIELDS = new Set<string>([
   "collaboration.revision-requests.post accepted-without-range",
   "collaboration.revision-requests.post applied",
   "collaboration.revision-requests.post created",
+  "collaboration.revision-requests.post created-with-due",
   "collaboration.revision-requests.post listed",
+  "collaboration.revision-requests.post listed-with-due",
   "live.document.get state",
   "live.document.get submitted",
   // mentorship.working-style.get (MEN-R09): the answer is anyOf (text or nulls), so no single properties list to mutate.

@@ -64,9 +64,11 @@ const initialDraft: FormDraft = {
  * NAS-19: after the server confirmed, and every follow-up switch was set, the teacher goes back to /nastavnik,
  * where the toast says the assignment is published (3200 ms). A follow-up that failed keeps this screen with its alert.
  */
-export default function AssignmentForm({ course, publish = publishAssignment, cancelHref = "/nastavnik", doneHref = cancelHref, navigate = goTo, loadGroups, setRules, setRubricFor, setTemplateFor, setQuestionFor, loadOutline = loadOutlineDefault }: {
+export default function AssignmentForm({ course, publish = publishAssignment, cancelHref = "/nastavnik", doneHref = cancelHref, navigate = goTo, loadGroups, setRules, setRubricFor, setTemplateFor, setQuestionFor, loadOutline = loadOutlineDefault, rubricClient }: {
   course: Course; publish?: Publish; cancelHref?: string; doneHref?: string; navigate?: Navigate; loadGroups?: LoadGroups; setRules?: ApplyRules; setRubricFor?: SaveRubric;
   setTemplateFor?: SaveTemplate; setQuestionFor?: SaveQuestion; loadOutline?: LoadOutline;
+  /** Client for the "take over a rubric" action; injectable for tests. */
+  rubricClient?: Call;
 }) {
   const request = useRef<{ body: string; key: string } | null>(null);
   const summary = useRef<HTMLParagraphElement>(null);
@@ -80,6 +82,8 @@ export default function AssignmentForm({ course, publish = publishAssignment, ca
   const [ruleFailures, setRuleFailures] = useState<RuleName[]>([]);
   const [rubric, setRubric] = useState<Rubric>([]);
   const [rubricErrors, setRubricErrors] = useState<RubricErrors | undefined>(undefined);
+  // "Take over a rubric" is reading another assignment: the review and the publishing wait until the criteria are final.
+  const [rubricTaking, setRubricTaking] = useState(false);
   const [rubricOutcome, setRubricOutcome] = useState<SaveOutcome>("none");
   const [useTemplate, setUseTemplate] = useState(false);
   const [question, setQuestion] = useState("");
@@ -105,6 +109,7 @@ export default function AssignmentForm({ course, publish = publishAssignment, ca
   }, [course.id, loadGroups]);
 
   function toReview() {
+    if (rubricTaking) return;
     const found = checkForm(draft);
     if (groupsMissing(groups, choices)) found.groups = f.errors.groups;
     const rubricFound = checkRubric(rubric);
@@ -117,6 +122,7 @@ export default function AssignmentForm({ course, publish = publishAssignment, ca
   }
 
   async function confirm() {
+    if (rubricTaking) return;
     const body = assignmentBody(draft, course.aiPolicy);
     if (!body) { setPhase("form"); setFailure(a.errors.invalid); return; }
     const base = courseProhibits || body.aiPurposes.length === 0 ? body : { ...body, aiPolicy: course.aiPolicy };
@@ -218,7 +224,7 @@ export default function AssignmentForm({ course, publish = publishAssignment, ca
           <p className="note">{publishHr.reviewNote}</p>
           {failure && <p className="note" role="alert">{failure}</p>}
           <ActionRow>
-            <Button type="button" onClick={() => void confirm()}>{f.publish}</Button>
+            <Button type="button" onClick={() => void confirm()} disabled={rubricTaking}>{f.publish}</Button>
             <Button type="button" tone="secondary" onClick={() => setPhase("form")}>{f.backToForm}</Button>
           </ActionRow>
         </section>
@@ -308,13 +314,13 @@ export default function AssignmentForm({ course, publish = publishAssignment, ca
           <SubmissionRules value={choices} onChange={(next) => setChoices((current) => ({ ...current, ...next }))} />
         </Section>
 
-        <RubricField value={rubric} onChange={setRubric} errors={rubricErrors} />
+        <RubricField value={rubric} onChange={setRubric} errors={rubricErrors} client={rubricClient} onTakingChange={setRubricTaking} />
 
         <TemplateField value={useTemplate} onChange={setUseTemplate} workType={draft.workType} load={loadOutline} />
 
         <p className="meta">{f.submitHint}</p>
         <ActionRow>
-          <Button type="button" onClick={toReview}>{f.review}</Button>
+          <Button type="button" onClick={toReview} disabled={rubricTaking}>{f.review}</Button>
           <a className="btn secondary" href={cancelHref}>{f.cancel}</a>
         </ActionRow>
       </div>

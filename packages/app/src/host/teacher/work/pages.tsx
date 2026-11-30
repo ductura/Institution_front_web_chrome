@@ -159,9 +159,18 @@ function OpenWork({ documentId, path, view, session }: {
   }
   // WEB-V13-NASTAVNIK-PREGLED: a slides work opens the slides reading, any other work this page.
   // WEB-V14-SHEET-SUBMIT: a spreadsheet work opens the read-only grid; every other kind falls through to the line above.
-  return <SheetOrWork key={documentId} documentId={documentId} path={path} fallback={
-    <SlidesOrWork documentId={documentId} path={path}
+  // The milestone review (approve, ask for a revision) is mounted in the slides and the sheet reading too, so a
+  // teacher can answer a stage a student submitted for any kind of work (WEB#1360).
+  const milestones = <KindMilestones documentId={documentId} />;
+  return <SheetOrWork key={documentId} documentId={documentId} path={path} below={milestones} fallback={
+    <SlidesOrWork documentId={documentId} path={path} below={milestones}
       fallback={<LiveWork documentId={documentId} workHref={workHref} session={session} />} />} />;
+}
+
+/** The milestone review of a slides or a spreadsheet work; the text work mounts it inside its own page. */
+function KindMilestones({ documentId }: { documentId: string }) {
+  const call = useMemo(() => createApi(), []);
+  return <WorkMilestones key={`milestones:${documentId}`} documentId={documentId} call={call} />;
 }
 
 function LiveWork({ documentId, workHref, session }: { documentId: string; workHref: string; session: SessionMark }) {

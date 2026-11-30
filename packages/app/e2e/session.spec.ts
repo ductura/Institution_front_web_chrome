@@ -4,6 +4,7 @@
 // sign-out posts auth.logout.post and then follows it natively on to the
 // provider's logout and the preloader (INT-20c). Invented
 // people, institutions and courses only.
+import { openAccountMenu } from "./rail-izbornik";
 import { readFileSync } from "node:fs";
 
 import AxeBuilder from "@axe-core/playwright";
@@ -174,6 +175,7 @@ test("a teacher lands on /nastavnik and an administrator on /ustanova", async ({
 test("Odjava posts auth.logout.post and leaves for the preloader", async ({ page }) => {
   const seen = await fakeServer(page, { status: 200, body: { role: "student", institution: { displayName: INSTITUTION } } });
   await page.goto("/aplikacija/zadaci");
+  await openAccountMenu(page);
   await page.getByRole("button", { name: "Odjava" }).click();
   // A-6: the dialog asks first; "Ostani" ends nothing.
   const dialog = page.getByRole("dialog", { name: "Odjava" });
@@ -182,6 +184,7 @@ test("Odjava posts auth.logout.post and leaves for the preloader", async ({ page
   await dialog.getByRole("button", { name: "Ostani" }).click();
   await expect(dialog).toBeHidden();
   expect(seen.logout).toBe(0);
+  await openAccountMenu(page);
   await page.getByRole("button", { name: "Odjava" }).click();
   await dialog.getByRole("button", { name: "Odjavi se" }).click();
   await expect(page).toHaveURL((url) => url.pathname === "/");
@@ -468,6 +471,7 @@ test("401 during course creation returns to the administrator's Chrome route aft
 test("Kako Ductura radi opens the explanation inside the signed-in shell", async ({ page }) => {
   const seen = await fakeServer(page, { status: 200, body: { role: "student", institutionName: INSTITUTION } });
   await page.goto("/aplikacija/zadaci");
+  await openAccountMenu(page);
   await page.getByRole("link", { name: "Kako Ductura radi" }).click();
   await expect(page).toHaveURL(/\/aplikacija\/kako-radi$/);
   await expect(page.getByRole("heading", { name: "Kako Ductura radi", level: 1 })).toBeVisible();

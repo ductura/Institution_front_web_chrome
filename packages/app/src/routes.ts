@@ -51,6 +51,7 @@ import { teacherTeamText } from "./host/teacher/work-team/messages.hr";
 import { teacherPeerReviewText } from "./host/teacher/peer-review/messages.hr";
 import { codeTestsText } from "./host/teacher/code-tests/messages.hr";
 import { analysisPageMessages } from "./host/analysis/messages.hr";
+import { INFO_PAGES } from "./host/public/pages/content.hr";
 
 export { BASES, type Base } from "./bases";
 
@@ -261,6 +262,8 @@ export const PAGES: readonly Page[] = [
   { path: "/pristupacnost", label: t.shell.accessibilityStatement, kind: "pending", roles: [], public: true },
   // DEMO-1: what the app is and the way to the demo; public, it reads no session.
   { path: "/o-aplikaciji", label: t.landing.demo.pageTitle, kind: "pending", roles: [], public: true },
+  // D-318 (DAN-1574): the five public information pages of the address map; public, they read no session.
+  ...INFO_PAGES.map((page): Page => ({ path: page.path, label: page.title, kind: "pending", roles: [], public: true })),
   // WEB-1302: the student's one-time download; public, the token in the link is the only key.
   { path: "/izvoz-podataka/[token]", label: studentDataDownloadMessages.labels.title, kind: "pending", roles: [], public: true },
   // WEB-2111 (R-41, V-5, C-6): the check of a receipt; public, anyone holding the receipt checks it.

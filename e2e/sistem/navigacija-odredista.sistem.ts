@@ -100,6 +100,11 @@ for (const [width, viewport] of [['računalo', DESKTOP], ['mobitel', PHONE]] as 
             // drawer can close again while the page settles.
             await expect(async () => {
               if (await menu.isVisible() && (await menu.getAttribute('aria-expanded')) !== 'true') await menu.click();
+              // VIZ-TRAKA-VAL-A: the group "Ostalo" is folded and the footer links sit in the avatar menu.
+              const group = page.locator('aside').getByRole('button', { name: 'Ostalo', exact: true });
+              if (await group.isVisible() && (await group.getAttribute('aria-expanded')) !== 'true') await group.click();
+              const avatar = page.locator('aside button:has(+ [role="group"])');
+              if (await avatar.isVisible() && (await avatar.getAttribute('aria-expanded')) !== 'true') await avatar.click();
               await link.click({ timeout: 2_000 });
             }).toPass({ timeout: OPEN_MS });
             await landsOn(page, row);

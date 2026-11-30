@@ -26,6 +26,12 @@ export const SCREENS: readonly Screen[] = [
   { name: "prijava istekla", path: "/nema-ovlasti?kind=expired", role: null },
   { name: "izjava o pristupačnosti", path: "/pristupacnost", role: null },
   { name: "o aplikaciji", path: "/o-aplikaciji", role: null },
+  // D-318 (DAN-1574): the five public information pages of the address map.
+  { name: "preuzimanja", path: "/preuzimanja", role: null },
+  { name: "pomoć", path: "/pomoc", role: null },
+  { name: "kontakt", path: "/kontakt", role: null },
+  { name: "uvjeti korištenja", path: "/uvjeti-koristenja", role: null },
+  { name: "privatnost", path: "/privatnost", role: null },
   { name: "preuzimanje izvoza podataka", path: "/izvoz-podataka/IzmisljeniTokenZaProvjeruPristupacnosti_001", role: null },
   // Student.
   { name: "student: moji zadaci", path: "/zadaci", role: "student" },
