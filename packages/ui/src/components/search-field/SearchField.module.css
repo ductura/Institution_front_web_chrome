@@ -38,6 +38,7 @@
   flex: 1; min-inline-size: 0; block-size: 100%; padding: 0; border: 0; outline: none; background: none;
   color: var(--ink); font: inherit; font-size: var(--sf-fs); -webkit-appearance: none; appearance: none;
 }
+.input:focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: 4px; border-radius: 4px; }
 .input::placeholder { color: var(--ink-3); opacity: 1; }
 .input::-webkit-search-cancel-button, .input::-webkit-search-decoration { display: none; -webkit-appearance: none; }
 .input:disabled { cursor: not-allowed; }
@@ -52,12 +53,12 @@
 .clear {
   display: grid; place-items: center; flex: none; inline-size: 28px; block-size: 28px; padding: 0; border: 0; border-radius: 8px;
   background: none; color: var(--ink-3); cursor: pointer;
-  opacity: 0; pointer-events: none; transform: scale(0.8); filter: blur(4px);
-  transition: opacity 0.2s, transform 0.2s, filter 0.2s, color 0.2s;
+  opacity: 0; pointer-events: none; filter: blur(4px);
+  transition: opacity 0.2s, filter 0.2s, color 0.2s;
 }
 .clear svg { inline-size: 14px; block-size: 14px; }
 .clear:hover { color: var(--ink); }
-.root[data-has-text] .clear { opacity: 1; pointer-events: auto; transform: none; filter: none; }
+.root[data-has-text] .clear { opacity: 1; pointer-events: auto; filter: none; }
 .root[data-has-text] .clear:disabled { pointer-events: none; }
 
 /* compact: only the magnifier at rest */
