@@ -38,6 +38,8 @@ const ARROWS = { ascending: "↑", descending: "↓" } as const;
  * reader reads the header with each cell. Sorting is a button in the header
  * (Enter or Space), shown by aria-sort and announced once. On a narrow screen
  * the table scrolls inside a focusable region instead of losing its shape.
+ * VIZ-POLIR-2: up to 640 px each row is a card with the column name over each
+ * value; the explicit roles keep the table semantics once the parts are blocks.
  */
 export function DataTable<R>({
   caption, columns, rows, rowKey, empty, loading = false, loadingLabel = t.loading, initialSort,
@@ -63,24 +65,24 @@ export function DataTable<R>({
     : sorted.length === 0
       ? <tr><td colSpan={columns.length} className={styles.empty}>{empty}</td></tr>
       : sorted.map((row) => (
-        <tr key={rowKey(row)}>
+        <tr key={rowKey(row)} role="row">
           {columns.map((column) => column.rowHeader
-            ? <th key={column.id} scope="row" data-numeric={numeric(column)}>{column.cell(row)}</th>
-            : <td key={column.id} data-numeric={numeric(column)}>{column.cell(row)}</td>)}
+            ? <th key={column.id} scope="row" role="rowheader" data-numeric={numeric(column)}>{column.cell(row)}</th>
+            : <td key={column.id} role="cell" data-label={column.header} data-numeric={numeric(column)}>{column.cell(row)}</td>)}
         </tr>
       ));
 
   return (
     <div className={styles.wrap}>
       <div role="region" aria-labelledby={captionId} tabIndex={0} className={styles.scroll}>
-        <table className={styles.table} aria-busy={loading || undefined}>
+        <table role="table" className={styles.table} aria-busy={loading || undefined}>
           <caption id={captionId} className={styles.caption}>{caption}</caption>
-          <thead>
-            <tr>
+          <thead role="rowgroup">
+            <tr role="row">
               {columns.map((column) => {
                 const direction = sort?.column === column.id ? sort.direction : undefined;
                 return (
-                  <th key={column.id} scope="col" aria-sort={column.sortValue ? direction : undefined} data-numeric={numeric(column)}>
+                  <th key={column.id} scope="col" role="columnheader" aria-sort={column.sortValue ? direction : undefined} data-numeric={numeric(column)} data-sortable={column.sortValue ? true : undefined}>
                     {column.sortValue
                       ? (
                         <button type="button" className={styles.sort} onClick={() => press(column)}>
@@ -94,7 +96,7 @@ export function DataTable<R>({
               })}
             </tr>
           </thead>
-          <tbody>{body}</tbody>
+          <tbody role="rowgroup">{body}</tbody>
         </table>
       </div>
       <p role="status" className={styles.hidden}>{announced}</p>

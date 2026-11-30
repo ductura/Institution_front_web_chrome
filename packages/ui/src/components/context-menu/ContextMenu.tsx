@@ -32,6 +32,13 @@ export function ContextMenu({ anchor, entries, label, onSelect, onClose }: Conte
   const previous = useRef<Element | null>(null);
   const [placed, setPlaced] = useState<Point | null>(null);
   const open = anchor !== null;
+  // The owner usually passes a new onClose on every render. The dismiss listeners read the latest one
+  // and stay put while the menu is open: re-running them would run the cleanup, which hands the focus
+  // back to where it was, and on a narrow screen that focus scrolls the page and closes the menu (ED-06).
+  const close = useRef(onClose);
+  useLayoutEffect(() => {
+    close.current = onClose;
+  });
 
   useLayoutEffect(() => {
     const menu = ref.current;
@@ -45,23 +52,24 @@ export function ContextMenu({ anchor, entries, label, onSelect, onClose }: Conte
     const menu = ref.current;
     if (!open || menu === null) return;
     const outside = (event: Event) => {
-      if (!menu.contains(event.target as Node)) onClose();
+      if (!menu.contains(event.target as Node)) close.current();
     };
     document.addEventListener("pointerdown", outside, true);
     // The menu scrolls itself when long (max-height); only the page behind it dismisses.
     const pageScroll = (event: Event) => {
-      if (!menu.contains(event.target as Node)) onClose();
+      if (!menu.contains(event.target as Node)) close.current();
     };
+    const resize = () => close.current();
     window.addEventListener("scroll", pageScroll, true);
-    window.addEventListener("resize", onClose);
+    window.addEventListener("resize", resize);
     return () => {
       document.removeEventListener("pointerdown", outside, true);
       window.removeEventListener("scroll", pageScroll, true);
-      window.removeEventListener("resize", onClose);
+      window.removeEventListener("resize", resize);
       const back = previous.current;
       if (back instanceof HTMLElement && back.isConnected) back.focus();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   // Only once placed is the menu visible, and a hidden element cannot take the focus.
   const visible = placed !== null;

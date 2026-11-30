@@ -222,6 +222,90 @@ input[type="radio"] {
   accent-color: var(--accent);
 }
 
+/* VIZ-POLIR-5 (VIZ-PREGLED-MAIN, forms): a bare native control, one with no class of its own,
+   looks like .input, so selects, text fields and file pickers match the system and stand at one
+   height beside each other. :where() keeps the weight at zero and :not([class]) leaves every
+   styled control alone. The border stays --field-rule (3:1 against the page, WCAG 1.4.11). */
+:where(
+  select:not([class]),
+  textarea:not([class]),
+  input:not([class]):not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="hidden"], [type="file"], [type="submit"], [type="button"], [type="reset"], [type="image"])
+) {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--target);
+  padding: var(--space-1h) var(--space-2h);
+  border: 1px solid var(--field-rule);
+  border-radius: var(--radius-control);
+  background-color: var(--field);
+  color: var(--ink);
+}
+
+:where(textarea:not([class])) {
+  min-height: 88px;
+  resize: vertical;
+}
+
+:where(textarea:not([class]), input:not([class]))::placeholder {
+  color: var(--field-placeholder);
+  opacity: 1;
+}
+
+:where(select:not([class], [multiple], [size])) {
+  appearance: none;
+  padding-inline-end: calc(var(--space-2h) + 22px);
+  text-overflow: ellipsis;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: right calc(var(--space-2h) + 6px) center, right var(--space-2h) center;
+  background-size: 6px 6px, 6px 6px;
+  background-repeat: no-repeat;
+}
+
+:where(select:not([class]), textarea:not([class]), input:not([class]))[aria-invalid="true"] {
+  border-color: var(--field-invalid, var(--error));
+  border-width: var(--field-invalid-width);
+}
+
+/* The file picker's own button in the product font, as a secondary button. */
+:where(input[type="file"])::file-selector-button {
+  min-height: var(--target);
+  margin-inline-end: var(--space-3);
+  padding: var(--space-1h) var(--space-4);
+  font: inherit;
+  color: var(--ink);
+  background: var(--field);
+  border: 1px solid var(--field-rule);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+/* A bare group of fields reads as one glass panel with its title above. */
+:where(fieldset:not([class])) {
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border: 1px solid var(--glass-rim);
+  border-radius: var(--radius-glass);
+  background: var(--glass-fill), var(--glass-card);
+  box-shadow: var(--glass-sheen);
+}
+
+/* A group inside a group stays plain, so panels do not stack. */
+:where(fieldset:not([class]) fieldset:not([class])) {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+:where(fieldset:not([class]) > legend:not([class])) {
+  padding: 0 var(--space-1);
+  font-weight: 600;
+  color: var(--ink);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -654,7 +738,8 @@ textarea.input {
 }
 
 .sb-kv b {
-  font: 500 13.5px/1.4 var(--ff-mono);
+  font: 500 13.5px/1.4 var(--ff-ui);
+  font-variant-numeric: tabular-nums;
   text-align: right;
 }
 

@@ -45,7 +45,7 @@ export default function SignInScreen({ view, href, onStart, base = "" }: SignInS
     ? { title: work.signInState.signedOutTitle, body: work.signInState.signedOutBody }
     : view === "expired" ? { title: work.access.expiredTitle, body: work.access.expiredBody } : null;
 
-  const home = <a className={own.homeLink} href="/">{work.auth.home}</a>;
+  const home = <a className={own.homeLink} href="/" data-edge>{work.auth.home}</a>;
   const retry = <a className={screen.button} href={href} onClick={start}>{work.auth.retry}</a>;
 
   // PAR2-A1 (E-1): the help sits inside the default card, open for `pomoc`.
@@ -144,7 +144,7 @@ export default function SignInScreen({ view, href, onStart, base = "" }: SignInS
     <div className={screen.screen}>
       <AppHeader
         end={
-          <a className={screen.back} href="/">
+          <a className={screen.back} href="/" data-edge>
             <span aria-hidden="true">←</span> {p.back}
           </a>
         }
