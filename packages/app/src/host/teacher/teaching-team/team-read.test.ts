@@ -2,7 +2,7 @@
 // Invented data only.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { forgetTeamReads, readTeam } from "./team-read";
+import { FORBIDDEN_MS, forgetTeamReads, readTeam } from "./team-read";
 
 const COURSE = "00000000-0000-4000-8000-0000000000c1";
 const OTHER = "00000000-0000-4000-8000-0000000000c2";
@@ -38,6 +38,33 @@ describe("readTeam", () => {
     await Promise.resolve();
     expect((await readTeam(COURSE, api)).kind).toBe("ready");
     expect(api).toHaveBeenCalledTimes(2);
+  });
+
+  it("never keeps a view: a role or team change shows on the next read", async () => {
+    const api = call(assistantView, assistantView);
+    await readTeam(COURSE, api);
+    await readTeam(COURSE, api);
+    expect(api).toHaveBeenCalledTimes(2);
+  });
+
+  it("asks a 403 course again after FORBIDDEN_MS", async () => {
+    let t = 1000;
+    const api = call(forbidden, assistantView);
+    expect(await readTeam(COURSE, api, () => t)).toEqual({ kind: "forbidden" });
+    t += FORBIDDEN_MS - 1;
+    expect(await readTeam(COURSE, api, () => t)).toEqual({ kind: "forbidden" });
+    t += 1;
+    expect((await readTeam(COURSE, api, () => t)).kind).toBe("ready");
+    expect(api).toHaveBeenCalledTimes(2);
+  });
+
+  it("drops every remembered 403 once a read says the caller is signed out (another user may follow)", async () => {
+    const api = call(forbidden, { ok: false, status: 401, code: "unauthorized" }, assistantView);
+    expect(await readTeam(COURSE, api)).toEqual({ kind: "forbidden" });
+    expect(await readTeam(OTHER, api)).toEqual({ kind: "signedOut" });
+    await Promise.resolve();
+    expect((await readTeam(COURSE, api)).kind).toBe("ready");
+    expect(api).toHaveBeenCalledTimes(3);
   });
 
   it("keeps courses apart: a 403 on one does not hide another", async () => {
