@@ -13,11 +13,11 @@ import { appHref, readTeacherCourses, type TeacherCoursesCall } from "../../../.
 import { createApi } from "../../../../../src/client/api.ts";
 import { readDeadlineExtensions, readExtensionStudents, recordDeadlineExtension } from "../../../../../src/client/deadline-extensions.ts";
 import { readAssignmentOverview, type TeacherCall } from "../../../../../src/client/teacher-reads.ts";
-import { createTeachingTeam } from "../../../../../src/client/teaching-team.ts";
 import { readStudentAccommodations } from "../../../../../src/client/work-accommodation.ts";
 
 import { roleOf, type CardRole } from "./assignment-card/model";
 import { followUp } from "./assignment-facts/read";
+import { readTeam } from "./teaching-team/team-read";
 
 import N17Overview from "./n17/Overview";
 import { joinRows, type N17Port, type N17Read, type RowJoin } from "./n17/model";
@@ -47,7 +47,7 @@ async function courseWorks(call: OverviewCall, courseId: string): Promise<Readon
 
 /** The caller's role in one course (holder or collaborator); "unknown" when the team view cannot be read. */
 async function roleIn(call: OverviewCall, courseId: string): Promise<CardRole> {
-  const answer = await createTeachingTeam(courseId, call).read().catch(() => null);
+  const answer = await readTeam(courseId, call);
   return roleOf(answer?.kind === "ready" ? answer.view : null);
 }
 
