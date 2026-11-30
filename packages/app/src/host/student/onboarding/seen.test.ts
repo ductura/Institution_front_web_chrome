@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { markOnboardingSeen, onboardingKey, onboardingSeen } from "./seen";
+import { markOnboardingSeen, onboardingKey, onboardingSeen, opensByItself } from "./seen";
 
 const memory = () => {
   const saved = new Map<string, string>();
@@ -30,4 +30,12 @@ it("when the browser refuses storage, a finished guide stays finished for this p
   expect(onboardingSeen(key, blocked)).toBe(false);
   markOnboardingSeen(key, blocked);
   expect(onboardingSeen(key, blocked)).toBe(true);
+});
+
+it("ED-PROTO-JEDNAKO (P3): the guide that opens by itself takes the page only while nothing has the focus", () => {
+  const body = { tagName: "BODY" } as unknown as Element;
+  const editor = { tagName: "DIV" } as unknown as Element;
+  expect(opensByItself(null, body)).toBe(true);
+  expect(opensByItself(body, body)).toBe(true);
+  expect(opensByItself(editor, body)).toBe(false);
 });

@@ -100,11 +100,14 @@ it("moves and hides the right groups, keeps one shown and stores nothing for the
   expect(moved.groups).toEqual(["comments", "sources", "review", "work", "assistant"]);
   expect(withGroupMoved(moved, "comments", 1)).toEqual(start);
   expect(withGroupMoved(start, "sources", -1)).toBe(start);
-  let hidden = withGroupShown(moved, "work", false);
-  expect(visibleGroups(hidden)).toEqual(["comments", "sources", "review", "assistant"]);
-  for (const group of ["comments", "sources", "review"] as const) hidden = withGroupShown(hidden, group, false);
-  expect(visibleGroups(hidden)).toEqual(["assistant"]);
-  expect(withGroupShown(hidden, "assistant", false)).toBe(hidden);
+  // ED-PROTO-JEDNAKO (H1): the Mentor group holds "Predaja rada" and is never hidden, not even from a stored value.
+  expect(withGroupShown(moved, "work", false)).toBe(moved);
+  expect(visibleGroups({ ...moved, hideGroups: ["work"] })).toEqual(["comments", "sources", "review", "work", "assistant"]);
+  let hidden = withGroupShown(moved, "review", false);
+  expect(visibleGroups(hidden)).toEqual(["comments", "sources", "work", "assistant"]);
+  for (const group of ["comments", "sources", "assistant"] as const) hidden = withGroupShown(hidden, group, false);
+  expect(visibleGroups(hidden)).toEqual(["work"]);
+  expect(withGroupShown(hidden, "work", false)).toBe(hidden);
   writePreferences({ left: DEFAULT_PREFERENCES.left, right: hidden });
   expect(readPreferences().right).toEqual(hidden);
   values.set(PREFERENCES_KEY, JSON.stringify({

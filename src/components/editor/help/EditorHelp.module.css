@@ -69,6 +69,12 @@
   width: min(420px, calc(100vw - 20px));
 }
 
+/* A guide that came by itself to a student already writing hangs beside the sheet, without the scrim (no overlay over the
+   text that has the focus). While the panel stands in the layout (above 1050 px) it opens beside it, over the sheet. */
+@media (min-width: 1051px) {
+  .guideAnchor { right: calc(var(--panel-w, 340px) + 10px); }
+}
+
 /* ED-PROTO-JEDNAKO (P3): prototype #dlg and .dialog (editor.css): scrim, the card 620 px wide, 64 px from the top. */
 .guideOpen {
   position: fixed;

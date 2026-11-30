@@ -14,6 +14,8 @@ export type SubMode = (typeof SUB_MODES)[number];
 /** ED-118 (prototype right.js "Dijelovi panela i redoslijed"): the right panel's groups, in default order. */
 export const RIGHT_GROUPS = ["sources", "comments", "review", "work", "assistant"] as const;
 export type PanelGroup = (typeof RIGHT_GROUPS)[number];
+/** ED-PROTO-JEDNAKO (H1): "Predaja rada" lives in the Mentor group, so that group is always shown (it cannot be switched off). */
+export const ALWAYS_SHOWN_GROUP: PanelGroup = "work";
 /**
  * `dense` (ED-39, "Gustoća: Zbijeno") is kept only when chosen; without it the side is "Prozračno".
  * `hideRow` (ED-37) lists the row parts switched off, in ROW_PARTS order; without it the row shows all.
@@ -51,7 +53,9 @@ function readSide(side: Side, value: unknown): LayoutPreferences[Side] {
   const off = Array.isArray(hideParts) ? LEFT_PARTS.filter((part) => hideParts.includes(part)) : [];
   const ordered = partOrder({ order: Array.isArray(order) ? order : undefined });
   const groupsOrdered = groupOrder({ groups: Array.isArray(groups) ? groups : undefined });
-  const groupsOff = Array.isArray(hideGroups) ? RIGHT_GROUPS.filter((group) => hideGroups.includes(group)) : [];
+  // A stored value that hides every group is not valid and is dropped whole; the Mentor group is never hidden.
+  const allOff = Array.isArray(hideGroups) && RIGHT_GROUPS.every((group) => hideGroups.includes(group));
+  const groupsOff = Array.isArray(hideGroups) && !allOff ? RIGHT_GROUPS.filter((group) => group !== ALWAYS_SHOWN_GROUP && hideGroups.includes(group)) : [];
   return {
     layout: isPanelLayout(layout) ? layout : defaults.layout,
     mobile: mobile === "same" || isPanelLayout(mobile) ? mobile : defaults.mobile,
@@ -62,7 +66,7 @@ function readSide(side: Side, value: unknown): LayoutPreferences[Side] {
     ...(side === "left" && (subs === "closed" || subs === "active") ? { subs } : {}),
     ...(side === "right" && scope === "all" ? { scope: "all" as const } : {}),
     ...(side === "right" && !isDefaultGroupOrder(groupsOrdered) ? { groups: groupsOrdered } : {}),
-    ...(side === "right" && groupsOff.length > 0 && groupsOff.length < RIGHT_GROUPS.length ? { hideGroups: groupsOff } : {}),
+    ...(side === "right" && groupsOff.length > 0 ? { hideGroups: groupsOff } : {}),
   };
 }
 
@@ -117,7 +121,7 @@ export function groupOrder(value: { groups?: readonly unknown[] }): PanelGroup[]
 
 /** ED-118: the groups the right panel shows, in the person's order. */
 export function visibleGroups(value: LayoutPreferences[Side]): PanelGroup[] {
-  return groupOrder(value).filter((group) => !(value.hideGroups?.includes(group) ?? false));
+  return groupOrder(value).filter((group) => group === ALWAYS_SHOWN_GROUP || !(value.hideGroups?.includes(group) ?? false));
 }
 
 /** The side with one right group moved one place up (-1) or down (1); the default order leaves no key. */
@@ -132,8 +136,9 @@ export function withGroupMoved(value: LayoutPreferences[Side], group: PanelGroup
   return next;
 }
 
-/** The side with one right group shown or hidden; the last shown group cannot be hidden. */
+/** The side with one right group shown or hidden; the last shown group and the Mentor group (submission) cannot be hidden. */
 export function withGroupShown(value: LayoutPreferences[Side], group: PanelGroup, shown: boolean): LayoutPreferences[Side] {
+  if (group === ALWAYS_SHOWN_GROUP && !shown) return value;
   const { hideGroups, ...rest } = value;
   const hidden = RIGHT_GROUPS.filter((g) => (g === group ? !shown : hideGroups?.includes(g) ?? false));
   if (hidden.length === RIGHT_GROUPS.length) return value;
