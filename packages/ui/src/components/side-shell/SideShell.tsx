@@ -83,7 +83,7 @@ function localStore(): Storage | null {
   }
 }
 
-type Flyout = { label: string; top: number; height: number };
+type Flyout = { label: string; y: number; height: number };
 
 /**
  * The left glass rail (VIZ-TRAKA-STAKLO, approved prototype koncepti/staklo-2/traka.html). From 1100 px
@@ -229,7 +229,7 @@ export function SideShell({
     const show = () => {
       const box = element.getBoundingClientRect();
       flyoutShown.current = true;
-      setFlyout({ label, top: box.top, height: box.height });
+      setFlyout({ label, y: box.top, height: box.height });
     };
     if (immediate) show();
     else flyoutTimer.current = window.setTimeout(show, flyoutShown.current ? 60 : 150);
@@ -357,7 +357,7 @@ export function SideShell({
         <div className={styles.edge} aria-hidden="true" onPointerDown={onEdgeDown} onPointerMove={onEdgeMove} onPointerUp={onEdgeUp} onPointerCancel={() => { swipe.current = null; }} />
       ) : null}
       {flyout !== null && !wide && !mobile && !dragging ? (
-        <div className={styles.izlet} aria-hidden="true" style={{ top: flyout.top, minHeight: flyout.height }}>{flyout.label}</div>
+        <div className={styles.izlet} aria-hidden="true" style={{ top: flyout.y, minHeight: flyout.height }}>{flyout.label}</div>
       ) : null}
       {ownMain ? (
         <div className={styles.own} inert={open && mobile}>{children}</div>
