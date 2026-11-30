@@ -149,6 +149,42 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await expect(page.getByRole("dialog").getByRole("heading", { name: "Povijest i usporedba" })).toBeVisible();
   });
 
+  test("1440: the bar's right side as the prototype's, with icons, names and the same actions", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const editor = await open(page);
+    const tools = await page.locator("[data-editor-chrome] [data-tool]").evaluateAll((all) => all
+      .filter((e) => e.getClientRects().length > 0 && !e.closest("[role=menu]"))
+      .map((e) => e.getAttribute("data-tool") ?? ""));
+    // toolbar2.js: Navod, Komentar, Za provjeru, then the menus; Traži, Prikaz, Izvezi and Mirni način close the row.
+    const order = ["cite", "comment", "hole", "marks", "insert", "convert", "find", "view", "export", "focus"];
+    const at = order.map((id) => tools.indexOf(id));
+    expect(at.every((i) => i >= 0), `missing in ${tools.join(",")}`).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+
+    // Each is an icon with its word kept as the name and as the title; Traži starts the right group.
+    const bar = page.locator("[data-editor-chrome]");
+    for (const [id, name] of [["cite", "Navod"], ["comment", "Komentar"], ["hole", "Za provjeru"], ["focus", "Mirni način"], ["find", "Traži"], ["view", "Prikaz"], ["export", "Izvezi"]] as const) {
+      const button = bar.locator(`button[data-tool="${id}"]`).first();
+      await expect(button).toBeVisible();
+      await expect(button).toContainText(name);
+      await expect(button).toHaveAttribute("title", new RegExp(name));
+      expect(await button.evaluate((b) => getComputedStyle(b, "::before").maskImage.startsWith("url("))).toBe(true);
+    }
+    const left = (id: string) => bar.locator(`button[data-tool="${id}"]`).first().evaluate((b) => b.getBoundingClientRect().left);
+    expect(await left("find")).toBeGreaterThan(await left("hole") + 300);
+
+    // They still do what they did: Za provjeru leaves its mark, Komentar asks for a selection, Mirni način hides the panels.
+    await editor.click();
+    await page.keyboard.press("Control+End");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("Rečenica za provjeru");
+    await bar.locator('button[data-tool="hole"]').click();
+    await expect(editor).toContainText("?");
+    await bar.locator('button[data-tool="comment"]').click();
+    await expect(page.getByText("Označite dio teksta unutar jednog odlomka.")).toBeVisible();
+    await bar.locator('button[data-tool="focus"]').click();
+    await expect(page.locator('[data-focus="true"]').first()).toBeAttached();
+  });
   test("390: the targets stay 44 px", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 900 });
     await open(page);

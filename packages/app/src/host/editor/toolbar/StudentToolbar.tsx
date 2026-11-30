@@ -81,7 +81,9 @@ import { DEFAULT_PREFS, loadPrefs, savePrefs, type ToolbarPrefs } from "./toolba
 import { currentShell, pendingViewItems, readClean, setClean, setShell, shellItems, typoItem, viewItems } from "./view-menu";
 import { setTypingTypography, subscribeTypingTypography, typingTypographyOn } from "../../../../../editor-core/src/typography/typing-switch.ts";
 import { DraftPanelHost } from "../draft-panel/DraftPanelHost";
+import { requestFocusMode } from "@/components/editor/layout-prefs/focus-mode";
 import { requestPanel } from "@/components/editor/layout-prefs/open-panel";
+import { askComment } from "../comments/ask-comment";
 import { readSheetToc, setSheetToc, sheetTocKeyOf, subscribeSheetToc } from "../toc/sheet-toc";
 import { requestPregledView } from "../right/pregled-view";
 
@@ -407,6 +409,23 @@ export function StudentToolbar({ workPartsKey, footnoteDialog, confirmedWorkSche
           place: cursorPlaceOf(state), hideContext: hiddenContextActions(Boolean(openCrossReference)),
           onContextAction: (id) => runContextAction(editor, id, openCrossReference),
         }} />
+      {/* ED-PROTOTIP-USKLADI (5): the prototype's #tools has Navod, Komentar, Za provjeru and Oznake right after the formatting
+          tools, then the menus, then the counters; Traži, Prikaz, Izvezi, Mirni način and Naredbe are pushed to the right. */}
+      <span data-tool-sep="" aria-hidden="true" />
+      <Button tone="quiet" data-tool="cite" title={toolbarBehaviourHr.barCiteTip} disabled={!writeOk}
+        onClick={() => { if (writeOk) insertSourceAction(editor, "cite"); }}>{toolbarBehaviourHr.barCite}</Button>
+      <Button tone="quiet" data-tool="comment" title={toolbarBehaviourHr.barCommentTip} aria-keyshortcuts="Control+Alt+M" disabled={!writeOk}
+        onClick={() => {
+          if (!writeOk || !editor) return;
+          if (editor.state.selection.empty) { toast(toolbarBehaviourHr.commentNeedsSelection); return; }
+          requestPanel("comments");
+          askComment("");
+        }}>{toolbarBehaviourHr.barComment}</Button>
+      <Button tone="quiet" data-tool="hole" title={toolbarBehaviourHr.barHoleTip} disabled={!writeOk}
+        onClick={() => { if (writeOk) insertHole(editor); }}>{toolbarBehaviourHr.barHole}</Button>
+      {/* ED-102: "Oznake", paragraphs marked to come back to, only in this browser. */}
+      <ToolbarBookmarks editor={editor} work={workPartsKey} toast={toast} />
+      <span data-tool-sep="" aria-hidden="true" />
       <Menu label={t.toolbar.insert} tool="insert" items={insert} onSelect={(id) => {
         if (id === "cite" || id === "newSource") { if (writeOk) insertSourceAction(editor, id); }
         else if (id === "footnote") v3.openInsert?.("footnote");
@@ -447,6 +466,11 @@ export function StudentToolbar({ workPartsKey, footnoteDialog, confirmedWorkSche
         setRecent(next);
         writeRecent(next);
       }} />
+      {/* ED-101: what still waits in the text, and "Pošalji mentoru" with the list before sending. */}
+      <ToolbarCounters editor={editor} />
+      <ReadAloudControls editor={editor} />
+      {/* ED-R18: dictation into the document; reading aloud is the menu above, so only "Diktiraj" shows. */}
+      <SpeechControls reading={false} editable={writeOk} getText={() => ""} onPhrase={(phrase) => { insertDictatedPhrase(editor, phrase); }} />
       {/* ED-34 (P2-9): "Traži" as in the prototype's bar, also on a submitted work; it opens the row Ctrl+F opens. */}
       {openFind && <Button tone="quiet" data-find-open="" data-tool="find" aria-keyshortcuts="Control+F Meta+F"
         title={`${editorCommandsHr.findAndReplace} (Ctrl+F)`} onClick={openFind}>{editorCommandsHr.find}</Button>}
@@ -474,13 +498,9 @@ export function StudentToolbar({ workPartsKey, footnoteDialog, confirmedWorkSche
           else if (id === "latex") toast(downloadLatex(editor, confirmedWorkSchemaVersion, latexStyle) ? stemHr.latex.done : stemHr.latex.failed);
           else if (id === "copy") void copyWorkText(editor).then((ok) => toast(copyToastText(ok)));
         }} />
-      {/* ED-102: "Oznake", paragraphs marked to come back to, only in this browser. */}
-      <ToolbarBookmarks editor={editor} work={workPartsKey} toast={toast} />
-      {/* ED-101: what still waits in the text, and "Pošalji mentoru" with the list before sending. */}
-      <ToolbarCounters editor={editor} />
-      <ReadAloudControls editor={editor} />
-      {/* ED-R18: dictation into the document; reading aloud is the menu above, so only "Diktiraj" shows. */}
-      <SpeechControls reading={false} editable={writeOk} getText={() => ""} onPhrase={(phrase) => { insertDictatedPhrase(editor, phrase); }} />
+      {/* ED-PROTOTIP-USKLADI (5): the prototype's "Mirni način" (◎) after Izvezi; Ctrl+. and the palette do the same. */}
+      <Button tone="quiet" data-tool="focus" title={toolbarBehaviourHr.barFocusTip} aria-keyshortcuts="Control+Period Meta+Period"
+        onClick={() => requestFocusMode()}>{toolbarBehaviourHr.barFocus}</Button>
       <MobileQuickBar editable={writeOk} focused={focused} dialogOpen={dialog !== null} canUndo={state.canUndo} hide={HIDDEN_QUICK_TOOLS}
         onTool={(id, at) => {
           if (id === "undo") toolbarCommands(editor).undo();

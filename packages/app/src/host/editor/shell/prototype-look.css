@@ -143,3 +143,17 @@
   -webkit-mask: url("./tool-icons/layout.svg") center / 18px 18px no-repeat; mask: url("./tool-icons/layout.svg") center / 18px 18px no-repeat;
 }
 :root[data-editor-look] [data-editor-chrome] [data-shell-layout] > summary::after { content: "▾"; font-size: 9px; opacity: 0.7; }
+
+/* ED-PROTOTIP-USKLADI (5): the right side of the bar. Navod, Komentar, Za provjeru and Mirni nacin are the
+   prototype's icon buttons (toolbar2.js IC); the separators are its .sep; Trazi, Prikaz, Izvezi and Mirni
+   nacin sit at the row's end after a flexible gap, as the prototype's <span class="grow">. */
+[data-editor-look] [data-editor-chrome] [data-tool-sep] {
+  flex: none; inline-size: 1px; block-size: 20px; margin-inline: 4px; background: var(--rule-2, currentColor); opacity: 0.8;
+}
+@media (pointer: fine) and (min-width: 1051px) {
+  :root[data-editor-look] [data-editor-chrome] button[data-tool="find"] { margin-inline-start: auto; }
+}
+@media (max-width: 1050px), (pointer: coarse) {
+  /* A narrow bar wraps; a separator at a line's end would hang there alone. */
+  :root[data-editor-look] [data-editor-chrome] [data-tool-sep] { display: none; }
+}
