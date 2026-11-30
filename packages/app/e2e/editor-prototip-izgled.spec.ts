@@ -129,7 +129,8 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     // docs/prototip/editor: mark, title, Pisanje / Kako vidi nastavnik, Povijest, Prečaci, the sheet's colour, Predaja rada.
     const header = page.locator("[data-editor-chrome] header");
     const names = await header.locator("a, button, summary").evaluateAll((all) => all
-      .filter((e) => e.getClientRects().length > 0)
+      // Drawn controls only: the closed "Raspored" menu keeps its entries in the DOM, not on the screen.
+      .filter((e) => e.checkVisibility({ visibilityProperty: true }))
       .map((e) => (e.textContent ?? "").replace(/\s+/g, " ").trim()));
     const order = [/^Ductura/, /^Pisanje/, /^Kako vidi nastavnik/, /^Povijest$/, /^Prečaci/, /^Raspored/, /^(Tamni|Bijeli) list/, /^Predaja rada/];
     expect(names).toHaveLength(order.length);
