@@ -87,6 +87,28 @@ describe("CloudVersions", () => {
     expect(calls.map((c) => c.id)).not.toContain("work.imports.confirm.post");
   });
 
+  it("ignores a versions answer that arrives after the file reference was changed", async () => {
+    let release!: (answer: unknown) => void;
+    const slow = new Promise((resolve) => { release = resolve; });
+    const calls: { id: string; input: unknown }[] = [];
+    const api = (async (id: string, input: unknown) => {
+      calls.push({ id, input });
+      if (id === "work.cloud-imports.versions.get") return slow;
+      return id === "cloud-imports.providers.get" ? providers(true) : ok(PREVIEW_BODY, 201);
+    }) as never;
+    act(() => root.render(h(CloudVersions, { documentId: D, call: api, onPreview: vi.fn() })));
+    await settle();
+    await act(async () => button("OneDrive").click());
+    await type(REF);
+    await act(async () => button("Prikaži verzije").click());
+    await type("drugi-dokument.2");
+    await act(async () => release(ok({ provider: "microsoft", fileRef: REF, complete: true, versions: [{ versionId: "v1", savedAt: "2026-11-01T10:00:00.000Z", byteLength: 10 }] })));
+    await settle();
+    expect(host.querySelectorAll("li").length).toBe(0);
+    expect(button("Prikaži verzije").disabled).toBe(false);
+    expect(calls.some((c) => c.id === "work.cloud-imports.versions.post")).toBe(false);
+  });
+
   it("says plainly when the provider is not connected or the work is not the student's", async () => {
     await mount({
       "cloud-imports.providers.get": providers(true),

@@ -108,7 +108,7 @@ export function CloudVersions({ documentId, call, onPreview }: Props) {
         : <Button disabled={busy} onClick={() => void connect()}>{t.connect}</Button>)}
       {provider && state?.connected && <>
         <label htmlFor="uvoz-oblak-datoteka">{t.fileRef}</label>
-        <input id="uvoz-oblak-datoteka" value={fileRef} onChange={(event) => { setFileRef(event.target.value); setVersions(null); }} aria-describedby="uvoz-oblak-pomoc" />
+        <input id="uvoz-oblak-datoteka" value={fileRef} onChange={(event) => { latest.current += 1; setBusy(false); setMessage(""); setFileRef(event.target.value); setVersions(null); }} aria-describedby="uvoz-oblak-pomoc" />
         <p id="uvoz-oblak-pomoc">{t.fileRefHint}</p>
         <Button disabled={busy} onClick={() => void list()}>{t.list}</Button>
         <Button tone="quiet" disabled={busy} onClick={() => void disconnect()}>{t.disconnect}</Button>
