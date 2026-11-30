@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, DatePicker, Dialog } from "@ductura/ui";
+import { Button, DatePicker, Dialog, parseHrDate } from "@ductura/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { LoadAlert } from "../../states/States";
@@ -74,11 +74,15 @@ function DueDialog({ documentId, call, row, onClose, onSaved, onGone, onSessionE
   const [error, setError] = useState<string | null>(null);
   const sending = useRef(false);
   const alive = useRef(true);
+  const field = useRef<HTMLDivElement>(null);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   const today = todayZagreb();
 
   const submit = async () => {
     if (sending.current) return;
+    // The picker keeps the last valid day when the typed text is not a date; the text on screen must be the day sent.
+    const shown = field.current?.querySelector<HTMLInputElement>('input[type="text"]')?.value.trim() ?? "";
+    if (shown !== "" && parseHrDate(shown) !== day) { setError(t.invalidDate); return; }
     const built = buildDue(day, today);
     if (!built.ok) { setError(t.errors[built.error]); return; }
     sending.current = true;
@@ -101,7 +105,7 @@ function DueDialog({ documentId, call, row, onClose, onSaved, onGone, onSessionE
         <Button onClick={() => void submit()} busy={busy}>{busy ? t.saving : t.save}</Button>
       </>}>
       <p>{t.explain}</p>
-      <DatePicker value={day} onChange={setDay} labels={dateLabels} min={today} today={today} />
+      <div ref={field}><DatePicker value={day} onChange={setDay} labels={dateLabels} min={today} today={today} /></div>
     </Dialog>
   );
 }

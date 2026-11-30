@@ -108,6 +108,17 @@ describe("WorkMilestones", () => {
     expect(document.querySelector("dialog")).not.toBeNull();
   });
 
+  it("an invalid typed date is not replaced by the old deadline: nothing is sent", async () => {
+    const call = server();
+    await mount(call);
+    await act(async () => { button("Promijeni rok za ovaj rad").click(); });
+    await typeDate("31. 2. 2099.");
+    await act(async () => { button("Spremi rok").click(); });
+    await settle();
+    expect(call.mock.calls.some((c) => c[0] === "work.milestones.patch")).toBe(false);
+    expect(document.querySelector("dialog")).not.toBeNull();
+  });
+
   it("saving a milestone that has no deadline without choosing a date sends nothing", async () => {
     const call = server();
     await mount(call);
