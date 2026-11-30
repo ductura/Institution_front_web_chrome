@@ -9,6 +9,7 @@ import { messagesHr } from "@/lib/i18n/messages.hr";
 import { AssignmentCopy } from "../assignment-copy/AssignmentCopy";
 import { NoticePreview } from "../publish/NoticePreview";
 import { DocumentKindReadBack } from "../assignment-form/DocumentKindField";
+import AssignmentMilestones from "../assignment-milestones/AssignmentMilestones";
 import RubricLive from "../rubric/RubricLive";
 import { PracticeReadBack } from "../assignment-form/PracticeField";
 import { QuestionLive } from "../assignment-form/QuestionField";
@@ -33,6 +34,7 @@ export default function AssignmentVersionPage({ assignmentId }: { assignmentId: 
         <AssignmentVersionForm current={current} backHref={href("/nastavnik")} onReload={retry} />
         <SubmissionRulesLive assignmentId={assignmentId} />
         <RubricLive assignmentId={assignmentId} />
+        <AssignmentMilestones assignmentId={assignmentId} opensAt={current.opensAt} dueAt={current.dueAt} />
         <QuestionLive assignmentId={assignmentId} />
       </>}
     </AssignmentPage>
