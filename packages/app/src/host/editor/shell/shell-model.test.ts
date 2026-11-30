@@ -1,6 +1,18 @@
 import { describe, expect, it } from "vitest";
 
-import { DEFAULT_VIEW, shellCss, widthPx, withOutline, withWidth, WIDTH_KEYS } from "./shell-model";
+import { DEFAULT_VIEW, EDITOR_LOOK_ATTRIBUTE, markEditorLook, shellCss, widthPx, withOutline, withWidth, WIDTH_KEYS } from "./shell-model";
+
+// ED-PROTOTIP-USKLADI: the prototype's look is on only while the workspace is open.
+describe("markEditorLook", () => {
+  it("marks the page and takes the mark off again", () => {
+    const attrs = new Map<string, string>();
+    const root = { setAttribute: (k: string, v: string) => attrs.set(k, v), removeAttribute: (k: string) => attrs.delete(k) } as unknown as HTMLElement;
+    const off = markEditorLook(root);
+    expect(attrs.get(EDITOR_LOOK_ATTRIBUTE)).toBe("");
+    off();
+    expect(attrs.has(EDITOR_LOOK_ATTRIBUTE)).toBe(false);
+  });
+});
 
 // WEB-2136: widths are the prototype's (rail 248/288/340, panel 300/340/400).
 describe("widths", () => {
