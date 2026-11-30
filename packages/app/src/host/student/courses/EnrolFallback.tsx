@@ -4,7 +4,7 @@
 // (a transfer, something ISVU did not recognise). It is no longer a gold button in the page's head; it lives in
 // quiet places, and every one of them opens the one existing flow, the page /upis (EnrolForm). Prototype:
 // pregled/koncepti/staklo-2/stol-upis-kodom.html, places 2, 4, 5 and 8 (3 waits for the shared search).
-import { ContextMenu, type MenuEntry, type MenuPoint } from "@ductura/ui";
+import { Button, ContextMenu, type MenuEntry, type MenuPoint } from "@ductura/ui";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
@@ -76,7 +76,7 @@ export function SyncLine({ base, syncedAt }: { base: Base; syncedAt?: string | n
   return (
     <p className={own.sync}>
       <span>{syncedAt ? t.syncedAt.replace("{when}", syncedAt) : t.fromIsvu}</span>
-      <button type="button" className={own.quietLink} onClick={enrol}>{t.missing}</button>
+      <Button tone="ghost" size="small" onClick={enrol}>{t.missing}</Button>
     </p>
   );
 }
@@ -107,7 +107,7 @@ export function UnrecognisedNotice({ base, count }: { base: Base; count?: number
         <b id="neprepoznato-n">{count === 1 ? t.unrecognisedOne : t.unrecognisedMany.replace("{n}", String(count))}</b>
         <span>{t.unrecognisedBody}</span>
       </div>
-      <button type="button" className={own.quietButton} onClick={enrol}>{t.unrecognisedAction}</button>
+      <Button tone="secondary" size="small" onClick={enrol}>{t.unrecognisedAction}</Button>
     </section>
   );
 }
