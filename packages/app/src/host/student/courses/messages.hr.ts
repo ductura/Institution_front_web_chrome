@@ -15,6 +15,10 @@ export const coursesText = {
   syncedAt: "Iz ISVU-a, osvježeno {when}.",
   missing: "Nešto nedostaje?",
   addSlot: "Dodaj kolegij kodom",
+  // VIZ-UPIS-MJESTO-3: place 3, the search panel with no hit.
+  searchLabel: "Traži među kolegijima",
+  searchNone: "Nema kolegija „{q}” na Vašem popisu.",
+  searchEnrol: "Upiši ga kodom",
   unrecognisedOne: "Jedan kolegij nije prepoznat",
   unrecognisedMany: "Nije prepoznato kolegija: {n}",
   unrecognisedBody: "Nakon premještaja ISVU još nije poslao sve kolegije. Možete ga dodati kodom koji Vam je dao nastavnik.",
