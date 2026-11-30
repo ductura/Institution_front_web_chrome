@@ -86,6 +86,7 @@ export function RightPanel({ layout, sections = {}, settings, selection: asked, 
   const label = (group: PanelGroup) => group === "work" ? t.workFull : t.groups[group];
   const view = (group: PanelGroup) => <div className={styles.rightContent}><h2>{label(group)}</h2>{content(group)}</div>;
   return <OpenCommentsReport.Provider value={setOpenComments}><div className={styles.rightLayout} data-layout={layout}>
+    <div className={styles.rightScroll} data-panel-scroll="">
     <div className={styles.rightSettings}>{settings}</div>
     {layout === "a" && <PanelTabs label={messagesHr.workspace.panelTabs} selected={selection ?? undefined} onChange={(id) => onSelect(id as PanelGroup)}
       tabs={groups.map((id) => ({ id, label: t.groups[id], content: content(id), count: count(id) }))} />}
@@ -112,6 +113,7 @@ export function RightPanel({ layout, sections = {}, settings, selection: asked, 
       </div>
       {shown && view(shown)}
     </>}
+    </div>
     {layout !== "c" && sections.footer ? <div className={styles.rightFooter} data-panel-footer="">{sections.footer}</div> : null}
   </div></OpenCommentsReport.Provider>;
 }

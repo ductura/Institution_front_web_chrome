@@ -82,7 +82,10 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await expect(style).toBeVisible();
     // One control, not four buttons: no paragraph or heading button is left on the bar.
     await expect(page.getByRole("button", { name: "Poglavlje", exact: true })).toHaveCount(0);
+    // A new paragraph at the end of the text (the click may land in the work's title).
     await editor.click();
+    await page.keyboard.press("Control+End");
+    await page.keyboard.press("Enter");
     await page.keyboard.type("Izmišljeni naslov poglavlja");
     await expect(style).toHaveValue("paragraph");
     await style.selectOption({ label: "Poglavlje" });

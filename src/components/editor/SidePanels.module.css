@@ -129,7 +129,9 @@
 .chapterCards button[aria-current] { background: var(--selected); }
 .chapterCards h2 { margin: 6px 0 0; font-size: 13px; }
 
-.rightLayout { position: relative; min-height: 100%; }
+/* The foot row stands below the scrolling area, never over it (prototype editor.css .pbody / .pfoot). */
+.rightLayout { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+.rightScroll { position: relative; flex: 1 1 auto; min-height: 0; overflow-y: auto; }
 .rightSettings { position: absolute; top: 0; right: 0; z-index: 1; }
 .rightSettings > button { width: 40px; height: 42px; padding: 0; }
 .rightLayout :global(.panel-tabs__list) { margin-right: 40px; }
@@ -137,7 +139,7 @@
 .rightContent { flex: 1; min-width: 0; padding: 12px; }
 .rightContent h2 { font-size: 13px; }
 /* ED-77: the panel's foot row (prototype editor.css .pfoot). */
-.rightFooter { position: sticky; bottom: 0; display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 8px 14px; border-top: 1px solid var(--rule-2); background: var(--chrome); font-size: 12.5px; }
+.rightFooter { flex: none; display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 8px 14px; border-top: 1px solid var(--rule-2); background: var(--chrome); font-size: 12.5px; }
 @media (max-width: 640px) { .rightFooter { padding: 8px 12px; } }
 .chapterContext { display: grid; gap: 4px; padding: 10px 12px; background: var(--well); border-radius: var(--radius); }
 .chapterContext span { font-size: 12px; color: var(--ink-2); }
@@ -155,7 +157,7 @@
 .iconStrip button { display: grid; justify-items: center; gap: 3px; font-size: 10.5px; padding: 6px 0; }
 .iconStrip button[aria-pressed="true"] { background: var(--selected); }
 @media (min-width: 1051px) {
-  .rightLayout[data-layout="c"] { display: grid; grid-template: auto 1fr / minmax(0, 1fr) 66px; }
+  .rightLayout[data-layout="c"] .rightScroll { display: grid; grid-template: auto 1fr / minmax(0, 1fr) 66px; }
   .rightLayout[data-layout="c"] .rightSettings { position: static; grid-area: 2 / 2; border-left: 1px solid var(--rule-2); text-align: center; }
   .iconStrip { grid-area: 1 / 2; }
   .rightLayout[data-layout="c"] .rightContent { grid-area: 1 / 1 / 3; }
