@@ -57,10 +57,13 @@ function widthOf(rows: readonly string[][]): number {
 
 function unpaddedRows(text: string): string[][] | null {
   const lines = text.replace(/\r\n?/g, "\n").split("\n");
-  while (lines.length > 0 && lines[0]!.trim() === "") lines.shift();
-  while (lines.length > 0 && lines[lines.length - 1]!.trim() === "") lines.pop();
-  if (lines.length === 0) return null;
-  const rows = lines.map((line) => line.split("|").map((cell) => cell.trim()));
+  // Edge blank lines are skipped by index: a repeated `shift()` is quadratic on a paste with many blank lines.
+  let start = 0;
+  let end = lines.length;
+  while (start < end && lines[start]!.trim() === "") start++;
+  while (end > start && lines[end - 1]!.trim() === "") end--;
+  if (start === end) return null;
+  const rows = lines.slice(start, end).map((line) => line.split("|").map((cell) => cell.trim()));
   return rows.some((row) => row.some((cell) => cell !== "")) ? rows : null;
 }
 

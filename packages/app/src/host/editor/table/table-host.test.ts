@@ -91,6 +91,16 @@ describe("parseCells and tableInputOf", () => {
     expect(cellCountOf(tall)).toBe(200_000);
     expect(tableInputOf({ cells: tall, header: true, title: "", source: "" })).toBeNull();
   });
+
+  it("skips hundreds of thousands of blank edge lines in linear time", () => {
+    const blank = "\n".repeat(300_000);
+    const padded = `${blank}Godina | Broj\n2024 | 12${blank}`;
+    const started = performance.now();
+    expect(parseCells(padded)).toEqual([["Godina", "Broj"], ["2024", "12"]]);
+    expect(cellCountOf(padded)).toBe(4);
+    expect(parseCells(blank)).toBeNull();
+    expect(performance.now() - started).toBeLessThan(2000);
+  });
 });
 
 describe("TableDialog", () => {
