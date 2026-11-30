@@ -105,6 +105,7 @@ export function ContextMenu({ anchor, entries, label, onSelect, onClose }: Conte
       role="menu"
       aria-label={label}
       className={styles.menu}
+      data-placed={visible || undefined}
       style={menuStyle(placed ?? anchor, placed === null)}
       onKeyDown={onKeyDown}
       onContextMenu={(event) => event.preventDefault()}
@@ -112,6 +113,8 @@ export function ContextMenu({ anchor, entries, label, onSelect, onClose }: Conte
       {entries.map((entry, index) =>
         entry.kind === "heading" ? (
           <div key={`h${index}`} role="presentation" className={styles.heading}>{entry.label}</div>
+        ) : entry.kind === "separator" ? (
+          <div key={`s${index}`} role="separator" className={styles.separator} />
         ) : (
           <button
             key={entry.id}
@@ -120,6 +123,7 @@ export function ContextMenu({ anchor, entries, label, onSelect, onClose }: Conte
             data-entry={index}
             className={styles.item}
             aria-disabled={entry.disabled || undefined}
+            data-danger={entry.danger || undefined}
             tabIndex={-1}
             onClick={() => {
               if (entry.disabled) return;

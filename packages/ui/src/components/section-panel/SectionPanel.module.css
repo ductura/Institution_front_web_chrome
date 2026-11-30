@@ -1,0 +1,20 @@
+/* The section panel (8A + 1A, owner decision 30 Nov 2026): glass-panel on the glass rim with the sheen and --radius-glass,
+   the same recipe as the prototype's .panel and as Card (the blur sits on a layer under it, so a fixed popover inside is not clipped). */
+.panel {
+  position: relative; isolation: isolate;
+  display: grid; gap: var(--dens-gap, var(--space-6)); width: 100%; min-width: 0; padding: var(--space-6);
+  background: var(--glass-fill), var(--glass-panel); color: var(--ink); border: 1px solid var(--glass-rim); border-radius: var(--radius-glass, 14px);
+  box-shadow: var(--glass-sheen);
+}
+.panel::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+}
+.panel:focus-within { z-index: 1; }
+.title {
+  margin: 0; font-family: var(--ff-display); font-size: var(--fs-title-lg); font-weight: 500; line-height: var(--lh-heading);
+  letter-spacing: var(--tracking-display); text-wrap: balance;
+}
+/* The blocks inside are one column, a density gap apart. */
+.body { display: grid; gap: var(--dens-gap, var(--space-6)); min-width: 0; }
+@media (max-width: 640px) { .panel { padding: var(--space-4); } }
