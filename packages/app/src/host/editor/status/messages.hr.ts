@@ -17,7 +17,7 @@ export const statusHostHr = {
     close: "Zatvori",
     saved: "Poruka je spremljena na uređaju za sljedeći put.",
     removed: "Poruka je obrisana.",
-    notKept: "Poruka nije spremljena na uređaju: pohrana u pregledniku nije dostupna.",
+    notKept: "Poruka nije spremljena na uređaju: preglednik ne dopušta spremanje.",
     empty: "Upišite poruku ili zatvorite prozor.",
   },
   /** The row's detail while the server or the owner has not given the data (never a guess). */
