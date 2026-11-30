@@ -7,6 +7,11 @@ type Label = (c: Catalogues) => string;
 
 /** Pages outside the navigation whose label is a catalogue text, by path (the same texts as PAGES in routes.ts). */
 const LABELS: Readonly<Record<string, Label>> = {
+  "/preuzimanja": (c) => c.app.pages.infoDownloads,
+  "/pomoc": (c) => c.app.pages.infoHelp,
+  "/kontakt": (c) => c.app.pages.infoContact,
+  "/uvjeti-koristenja": (c) => c.app.pages.infoTerms,
+  "/privatnost": (c) => c.app.pages.infoPrivacy,
   "/zadatak/[id]": (c) => c.t.student.title,
   "/upis/kolegij/[courseId]": (c) => c.t.student.enroll.title,
   "/rad/[assignmentId]": (c) => c.t.workspace.title,

@@ -4,7 +4,7 @@
 // The profile comes from sign-in and the assignment in the real app; until the server gives it, invented
 // profiles are shown and the Lekta package is "nedostupno" (Q-11). A collaborator only reads.
 import { useEffect, useMemo, useState } from "react";
-import { Button, Checkbox, Details, Dialog, Tag } from "@ductura/ui";
+import { Button, Checkbox, Details, Dialog, SearchField, Tag } from "@ductura/ui";
 
 import { useDialogRequest } from "../../../../../../src/components/editor/commands/dialog-request.ts";
 import { fill, rulesHr as t } from "./messages.hr";
@@ -159,10 +159,7 @@ function FacultyPicker({ chosen, unitId, query, locked, role, readOnly, onQuery,
       <p>{t.faculty.intro}</p>
       <p>{t.faculty.prototypeNote}</p>
       {role === "collaborator" ? <p>{t.role.collaborator}</p> : readOnly ? <p>{t.faculty.readOnly}</p> : null}
-      <label>
-        {t.faculty.search}
-        <input type="search" value={query} onChange={(e) => onQuery(e.target.value)} />
-      </label>
+      <SearchField fill label={t.faculty.search} value={query} onChange={onQuery} />
       {groups.length === 0 ? <p>{t.faculty.none}</p> : groups.map((g) => (
         <section key={g.area} aria-label={t.areas[g.area]}>
           <h3>{t.areas[g.area]}</h3>

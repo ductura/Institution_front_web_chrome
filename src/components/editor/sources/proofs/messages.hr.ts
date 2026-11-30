@@ -1,6 +1,8 @@
 /** Interface text of "Potvrde iz izvora" (WEB-1106, E§3.4 proofs, B-8). */
 export const proofsHr = {
   heading: "Potvrde iz izvora",
+  /** EDF-2 (P2): the one entry under the sources list that holds the notebook and the proofs, closed until opened. */
+  entry: "Bilješke i potvrde iz izvora",
   intro: "Uz izvor priložite isječak stranice: sliku mobitelom, sliku ili izrez iz PDF-a. Šalje se samo isječak; PDF ostaje na Vašem uređaju.",
   noSources: "U radu još nema izvora. Kad dodate izvor, ovdje mu možete priložiti potvrdu.",
   sourceProofs: "Potvrde ({n})",

@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Details, Select, TextArea, TextField } from "@ductura/ui";
+import { Button, Details, SearchField, Select, TextArea, TextField } from "@ductura/ui";
 import { useEffect, useState } from "react";
 import { createSourceNote, deleteSourceNote, updateSourceNote } from "@/client/source-notebook";
 import type { useLocalEditor } from "@/components/editor/LocalDocument";
@@ -127,8 +127,8 @@ function NotebookNotes({ documentId, editor, sources, canInsert }: Props) {
         setForm({ sourceId: workSources.length === 1 ? workSources[0]!.id : "", noteId: null, draft: { quote: "", page: "", note: "" } });
       }}>{t.add}</Button>}
     {entries.length > 0 && <>
-      <TextField type="search" autoComplete="off" label={t.search} value={query}
-        onChange={(event) => { setQuery(event.currentTarget.value); setFeedback(null); }} />
+      <SearchField fill label={t.search} value={query}
+        onChange={(next) => { setQuery(next); setFeedback(null); }} />
       {!canInsert && editor.isEditable && <p>{t.selectText}</p>}
       <ul className={styles.notes}>
         {results.map((entry) => {

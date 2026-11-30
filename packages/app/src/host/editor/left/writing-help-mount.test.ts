@@ -26,13 +26,28 @@ async function mount(node: ReactNode) {
 }
 
 describe("writing help in the left panel (EDI-R16)", () => {
-  it("Napredak carries Sljedeći korak, Nastavi gdje ste stali, Brzi skok and Ravnoteža; Nit rada carries the thread", async () => {
+  it("Napredak carries Nastavi gdje ste stali, Brzi skok and Ravnoteža; Sljedeći korak stands on top of the panel; Nit rada carries the thread", async () => {
     const sections = leftSectionsFor("rad-1", "dok-1", null, { min: 3000, max: 5000 });
+    // ED-PROTOTIP-USKLADI: the prototype's `railTop`; the card is not repeated inside Napredak.
+    const top = await mount(sections.top);
+    expect(top.querySelectorAll("[data-next-step]")).toHaveLength(1);
+    host?.remove();
     const progress = await mount(sections.progress);
-    expect(progress.querySelector("[data-next-step]")).not.toBeNull();
+    expect(progress.querySelector("[data-next-step]")).toBeNull();
     expect(progress.querySelector("[data-resume]")).not.toBeNull();
-    expect(progress.querySelector("[data-quick-jump]")).not.toBeNull();
+    // ED-PROTO-JEDNAKO (L4): "Brzi skok" moved up into the rail ("Traži naslov"); it is not repeated inside Napredak.
+    expect(progress.querySelector("[data-quick-jump]")).toBeNull();
     expect(progress.querySelector("[data-balance]")).not.toBeNull();
+    host?.remove();
+    // ... and in the rail it filters the list through the rail's own query.
+    const queries: string[] = [];
+    const tools = await mount(sections.railTools!({ query: "uvo", onQuery: (q) => queries.push(q) }));
+    const search = tools.querySelector<HTMLInputElement>("[data-quick-jump] input")!;
+    expect(search.value).toBe("uvo");
+    expect(tools.querySelector("[data-quick-jump] ul")).toBeNull();
+    host?.remove();
+    const thesis = await mount(sections.thesis);
+    expect(thesis.querySelector("[data-rail-thesis] button")?.textContent).toBe("+ Teza ili istraživačko pitanje");
     host?.remove();
     const thread = await mount(sections.thread);
     expect(thread.querySelector("[data-thread]")).not.toBeNull();

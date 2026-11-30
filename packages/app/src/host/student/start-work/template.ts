@@ -2,6 +2,10 @@
 // template (student.assignment-template.get): the title page and empty sections as
 // editor-v1 blocks (headings and paragraphs only; v3 goes through PIL-K-SHEMA-V3).
 // Pure: the server's answer in, blocks out. Nothing is made up when there is none.
+// A section is a chapter, so its heading is level 2 (HELP_CHAPTER_LEVEL): in this editor
+// heading 1 is the title of the work, and the writing help reads chapters at level 2.
+
+import { HELP_CHAPTER_LEVEL } from "../../editor/left/chapter-help";
 
 export const TITLE_FIELDS = ["title", "author", "mentor", "course", "date"] as const;
 export type TitleField = (typeof TITLE_FIELDS)[number];
@@ -56,7 +60,7 @@ const text = (value: string): Block["content"] => (value === "" ? undefined : [{
 export function templateBlocks(template: WorkTemplate, labels: Readonly<Record<TitleField, string>>): readonly Block[] {
   const page: Block[] = template.titlePage.map((f) => ({ type: "paragraph", content: text(`${labels[f]}: `) }));
   const sections = template.sections.flatMap((s): Block[] => [
-    { type: "heading", attrs: { level: 1 }, content: text(s.title) },
+    { type: "heading", attrs: { level: HELP_CHAPTER_LEVEL }, content: text(s.title) },
     { type: "paragraph", content: text(s.hint) },
   ]);
   return [...page, ...sections];

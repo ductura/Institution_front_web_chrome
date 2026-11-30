@@ -33,6 +33,15 @@ describe("SheetOrWork", () => {
     await mount((() => new Promise(() => {})) as never);
     expect(host.textContent).toBe("TEKSTNA STRANICA");
   });
+  it("shows the milestone review beside the grid, and not beside a text work (WEB#1360)", async () => {
+    const mountBelow = async (read: () => Promise<SheetRead>) => {
+      await act(async () => { root.render(h(SheetOrWork, { documentId: "doc-1", path: "/nastavnik/rad/doc-1", fallback: h("p", null, "TEKSTNA STRANICA"), below: h("p", null, "ETAPE ZA PREGLED"), read })); });
+    };
+    await mountBelow(async () => ({ kind: "sheet", revision: 3, document: doc() }));
+    expect(host.textContent).toContain("ETAPE ZA PREGLED");
+    await mountBelow(async () => ({ kind: "text" }));
+    expect(host.textContent).toBe("TEKSTNA STRANICA");
+  });
   it("opens the grid read only for a spreadsheet work", async () => {
     await mount(async () => ({ kind: "sheet", revision: 3, document: doc() }));
     expect(host.textContent).toContain("Tablica se samo čita.");

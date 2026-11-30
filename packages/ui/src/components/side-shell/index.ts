@@ -1,1 +1,1 @@
-export { SideShell, type SideShellItem, type SideShellProps } from "./SideShell";
+export { SideShell, initialsOf, type SideShellItem, type SideShellPerson, type SideShellProps, type SideShellRailText } from "./SideShell";

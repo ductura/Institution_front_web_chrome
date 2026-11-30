@@ -43,6 +43,8 @@ function HostInner({ base, detail, children }: { base: Base; detail: string | nu
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const anchor = event.target instanceof Element ? event.target.closest("a[href]") : null;
       if (anchor === null || anchor.hasAttribute("download") || (anchor.getAttribute("target") ?? "_self") !== "_self") return;
+      // data-edge: the address is a page of the edge (the public landing "/"), not a route of the app; the browser loads it.
+      if (anchor.hasAttribute("data-edge")) return;
       const to = internalRoute(anchor.getAttribute("href") ?? "", base);
       if (to === null) return;
       event.preventDefault();

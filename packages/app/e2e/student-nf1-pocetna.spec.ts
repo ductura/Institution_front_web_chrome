@@ -51,7 +51,7 @@ for (const width of [390, 1280]) {
       const tasks = page.getByRole("region", { name: "Moji zadaci" });
       await expect(tasks.getByRole("heading", { level: 3 })).toHaveText(["Uskoro", "Kasnije", "Predano"]);
       await expect(tasks.getByRole("listitem").first()).toContainText("Sažetak o bliskom roku");
-      await page.getByLabel("Poredak").selectOption("kolegij");
+      await page.getByRole("group", { name: "Poredak" }).getByRole("button", { name: "Po kolegiju" }).click();
       await expect(tasks.getByRole("heading", { level: 3 })).toHaveCount(0);
       await expect(tasks.getByRole("listitem").first()).toContainText("Esej o dalekom roku");
       await axe(page);

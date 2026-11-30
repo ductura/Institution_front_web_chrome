@@ -12,6 +12,8 @@
  *   passes the tab's one state (`evidence-session-deps.ts`), so a 426 to "2"
  *   keeps every work opened in this tab on "1" until a reload and touches no
  *   other tab (QA c.6730803432). Without one, the transport keeps its own.
+ * - WEB-429-SYNC: a 429 is `rate_limited` with the raw Retry-After of that
+ *   answer, whatever its body; the runner stores the wait (`retry-after.ts`).
  */
 
 import {
@@ -22,6 +24,7 @@ import {
   type FetchLike,
   type OpenedWork,
 } from "../../../../../src/client/evidence-ingest";
+import { browserTransport } from "../../../../../src/client/api";
 import type { QueuedRow, SignedCommitReceiptVerifier } from "../drain";
 import type { QueuedTransaction } from "../journal-types";
 import type { CommitTransport } from "./drain-runner";
@@ -39,7 +42,24 @@ export function createEvidenceTransport(
       tx = { ...tx, segment: new Uint8Array(tx.segment), document: new Uint8Array(tx.document) };
       if (!await matchesWorkOpening(work, documentId, tx)) return { status: "invalid_document" };
     }
-    return commitEvidence({
+    // The last answer's status and Retry-After, read before createApi takes the body.
+    const seen: { status: number; retryAfter: string | null } = { status: 0, retryAfter: null };
+    const base: FetchLike = fetchImpl ?? browserTransport;
+    const watched: FetchLike = async (input, init) => {
+      seen.status = 0;
+      seen.retryAfter = null;
+      const response = await base(input, init);
+      seen.status = response?.status ?? 0;
+      if (seen.status === 429) {
+        try {
+          seen.retryAfter = response.headers.get("retry-after");
+        } catch {
+          seen.retryAfter = null;
+        }
+      }
+      return response;
+    };
+    const outcome = await commitEvidence({
       documentId,
       clientTransactionId: tx.clientTransactionId,
       baseRevision: tx.baseRevision,
@@ -47,7 +67,8 @@ export function createEvidenceTransport(
       document: tx.document,
       // KR-V4-RESOLUTION: the row's own resolution, the same one on every retry of it.
       ...(tx.resolution === undefined ? {} : { resolution: tx.resolution }),
-    }, fetchImpl, protocol);
+    }, watched, protocol);
+    return seen.status === 429 ? { status: "rate_limited", retryAfter: seen.retryAfter } : outcome;
   };
 }
 

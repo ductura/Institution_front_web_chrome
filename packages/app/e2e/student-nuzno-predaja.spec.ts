@@ -66,8 +66,17 @@ async function skipGuide(page: Page) {
   await skip.waitFor({ state: "visible", timeout: 5000 }).then(() => skip.click(), () => undefined);
 }
 
-/** "Predaja rada" in the top bar, by its name read aloud (with or without the count). */
-const submitLink = (page: Page) => page.getByRole("banner").getByRole("link", { name: /^Predaja rada/ });
+/** "Predaja rada" in the panel's work tab (ED-PROTO-JEDNAKO H1: the prototype's top bar has none), by its name read aloud (with or without the count). */
+const submitLink = (page: Page) => page.getByRole("link", { name: /^Predaja rada/ });
+
+/** Opens the work tab ("Mentor"); on a phone first the panel's drawer. */
+async function openWorkTab(page: Page, width: number) {
+  await skipGuide(page);
+  if (width <= 640) await page.getByRole("button", { name: "Bočni panel" }).click();
+  await page.getByRole("tab", { name: "Mentor" }).click();
+  // The block comes after the tab's other parts in the scrolling panel: scroll to it as a student does, then it must be whole.
+  await page.getByRole("link", { name: /^Predaja rada/ }).scrollIntoViewIfNeeded();
+}
 
 for (const width of [390, 1280]) {
   for (const theme of ["light", "dark"] as const) {
@@ -76,13 +85,14 @@ for (const width of [390, 1280]) {
       await student(page, { declaration: DRAFT });
       await page.goto(`/aplikacija/rad/${T1}`);
       await setTheme(page, theme);
+      await openWorkTab(page, width);
       const link = submitLink(page);
       // The draft is one thing before the submission; the places left in the text add to it.
       await expect(link).toHaveAccessibleName(/^Predaja rada: \d+ stvari? prije predaje$/);
       // ED-81 (NF2-P23): the link itself carries the base the app is served under.
       await expect(link).toHaveAttribute("href", `/aplikacija/rad/${T1}/predaja`);
       await expect(link).toBeInViewport({ ratio: 1 });
-      await expect(link).toHaveText(width <= 640 ? /^Predaja\s*\d+$/ : /^Predaja rada\s*\d+$/, { useInnerText: true });
+      await expect(link).toHaveText(/^Predaja rada\s*\d+$/, { useInnerText: true });
       await link.focus();
       await expect(link).toBeFocused();
       await axe(page, info, `predaja-ulaz-${width}-${theme}`);
@@ -95,6 +105,7 @@ for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     await student(page, { declaration: CONFIRMED });
     await page.goto(`/aplikacija/rad/${T1}`);
+    await openWorkTab(page, width);
     const link = submitLink(page);
     await expect(link).toBeInViewport({ ratio: 1 });
     // Only places left in the text can make a count now; the name is whole even where "Predaja" is shown.
