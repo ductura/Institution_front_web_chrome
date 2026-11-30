@@ -212,6 +212,25 @@ describe("Postavka završnih radova: spremanje (OA-2)", () => {
     expect(text()).toContain(t.thesisSettings.unconfirmed);
     expect(text()).not.toContain(t.thesisSettings.failed);
   });
+  it("dok traje kontrolno čitanje, spremanje ostaje zaključano: nema drugog PUT-a ni zatvaranja dijaloga", async () => {
+    let release!: (r: Response) => void;
+    let reads = 0;
+    const writes = stubWrites(() => Response.json({}, { status: 503 }), () => (reads++ === 0 ? Response.json(thesisSettings) : new Promise<Response>((done) => { release = done; }) as unknown as Response));
+    await mount("/ustanova/postavke", "settings");
+    await click(t.thesisSettings.change);
+    await click(t.thesisSettings.confirmOff);
+    expect(writes).toHaveLength(1);
+    expect(text()).toContain(t.thesisSettings.saving);
+    await click(t.thesisSettings.saving);
+    await click(t.thesisSettings.cancel);
+    expect(writes).toHaveLength(1);
+    expect(host!.querySelector("dialog")?.hasAttribute("open")).toBe(true);
+    await act(async () => { release(Response.json({ mentorConsentRequired: false, changedAt: "2026-11-30T10:00:00.000Z" })); });
+    await settle();
+    expect(writes).toHaveLength(1);
+    expect(text()).toContain(t.thesisSettings.savedOff);
+    expect(host!.querySelector("dialog[open]")).toBeNull();
+  });
   it("odgovor krivog oblika na spremanje nije „spremljeno”", async () => {
     stubWrites(() => Response.json({ mentorConsentRequired: "da" }));
     await mount("/ustanova/postavke", "settings");

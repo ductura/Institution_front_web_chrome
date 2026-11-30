@@ -1,7 +1,7 @@
 "use client";
 
 import { ActionRow, Button, Card, Dialog, Notice } from "@ductura/ui";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { messagesHr } from "@/lib/i18n/messages.hr";
 import { appHref } from "@/components/index";
@@ -59,12 +59,23 @@ function ThesisSettingsBody({ initial }: { initial: ThesisSettings }) {
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | undefined>(undefined);
   const [done, setDone] = useState<string | null>(null);
+  // Held from the click until the check-read has finished, so a second save never overlaps the first one's read-back.
+  const busy = useRef(false);
   const target = !current.mentorConsentRequired;
   const run = async () => {
+    if (busy.current) return;
+    busy.current = true;
     setSaving(true);
     setProblem(undefined);
+    try {
+      await attempt();
+    } finally {
+      busy.current = false;
+      setSaving(false);
+    }
+  };
+  const attempt = async () => {
     const out = await saveThesisSettings(target);
-    setSaving(false);
     if (out.kind === "saved") {
       setCurrent(out.value);
       setAsking(false);
