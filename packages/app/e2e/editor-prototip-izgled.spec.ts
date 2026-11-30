@@ -97,7 +97,10 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
   test("1440: the left column as the prototype: next step on top, rows without frames, \"…\" opens the chapter menu", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     const editor = await open(page);
+    // A new line at the end of the text (the click may land in the work's title).
     await editor.click();
+    await page.keyboard.press("Control+End");
+    await page.keyboard.press("Enter");
     await page.keyboard.type("Izmišljeni naslov poglavlja");
     await page.getByRole("combobox", { name: "Stil odlomka" }).selectOption({ label: "Poglavlje" });
 
