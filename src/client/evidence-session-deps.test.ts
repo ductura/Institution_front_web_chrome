@@ -113,6 +113,56 @@ describe("browserEvidenceSessionDeps: stored profile (Codex #803)", () => {
   });
 });
 
+describe("browserEvidenceSessionDeps: the browser's network (WEB-SAVE-STATUS-OFFLINE-UZROK)", () => {
+  /** A window whose events are fired by hand; `onLine` follows the last one. */
+  function windowLike() {
+    const listeners = new Map<string, Set<() => void>>();
+    const win = {
+      navigator: { onLine: true },
+      addEventListener: (type: string, listener: () => void) => {
+        listeners.set(type, (listeners.get(type) ?? new Set()).add(listener));
+      },
+      removeEventListener: (type: string, listener: () => void) => { listeners.get(type)?.delete(listener); },
+      fire(type: "online" | "offline") {
+        win.navigator.onLine = type === "online";
+        for (const listener of [...(listeners.get(type) ?? [])]) listener();
+      },
+      count: (type: string) => listeners.get(type)?.size ?? 0,
+    };
+    return win;
+  }
+
+  it("calls onOffline on the window's offline event only, and lets go of it", () => {
+    const win = windowLike();
+    const { network } = browserEvidenceSessionDeps({
+      journal: {} as BrowserEvidenceInput["journal"],
+      documentId: "doc-1",
+      assignmentId: ASSIGNMENT,
+      current: () => true,
+      fetchImpl: async () => new Response(null, { status: 503 }),
+      source: win as unknown as BrowserEvidenceInput["source"],
+    });
+    const offline = vi.fn();
+    const online = vi.fn();
+    const stopOffline = network.onOffline!(offline);
+    const stopOnline = network.onOnline(online);
+    win.fire("offline");
+    expect(network.online()).toBe(false);
+    expect(offline).toHaveBeenCalledTimes(1);
+    expect(online).not.toHaveBeenCalled();
+    win.fire("online");
+    expect(network.online()).toBe(true);
+    expect(offline).toHaveBeenCalledTimes(1);
+    expect(online).toHaveBeenCalledTimes(1);
+    stopOffline();
+    stopOnline();
+    expect(win.count("offline")).toBe(0);
+    expect(win.count("online")).toBe(0);
+    win.fire("offline");
+    expect(offline).toHaveBeenCalledTimes(1);
+  });
+});
+
 // F-155: a commit 409 not_accepting is a submission, a version not
 // acknowledged or one not open yet; only the server's "submitted" closes.
 describe("watchClosedBySubmission (F-155)", () => {
