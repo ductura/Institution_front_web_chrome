@@ -240,6 +240,93 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     expect(await target(page)).toBe("44px");
   });
 
+  // ED-PROTOTIP-USKLADI (7, list): the sheet against editor.css `.sheet` (105), `#ed` (106-115), `.status` (76), the phone (300-319).
+  async function closeGuide(page: Page) {
+    const guide = page.getByRole("region", { name: "Prvi koraci" });
+    await guide.waitFor({ state: "visible", timeout: 5_000 }).catch(() => undefined);
+    if (await guide.isVisible()) {
+      await guide.getByRole("heading", { name: "Prvi koraci" }).press("Escape");
+      await expect(guide).toBeHidden();
+    }
+  }
+
+  test("1920: the sheet is the prototype's paper, title, headings, paragraphs and status bar", async ({ page }) => {
+    await page.setViewportSize({ width: 1920, height: 1000 });
+    const editor = await open(page);
+    await closeGuide(page);
+    const sheet = page.locator("main > .sheet");
+    expect(await sheet.evaluate((s) => (s as HTMLElement).checkVisibility({ visibilityProperty: true }))).toBe(true);
+    const paper = await sheet.evaluate((s) => {
+      const c = getComputedStyle(s);
+      return { width: s.getBoundingClientRect().width, pad: [c.paddingTop, c.paddingRight, c.paddingBottom, c.paddingLeft], radius: c.borderTopLeftRadius, shadow: c.boxShadow, ground: c.backgroundColor, ink: c.color };
+    });
+    expect(paper.width).toBe(820);
+    expect(paper.pad).toEqual(["56px", "50px", "48px", "50px"]);
+    expect(paper.radius).not.toBe("0px");
+    expect(paper.shadow).not.toBe("none");
+    // The paper is the sheet's own colour (`--sheet`), the ink its own (`--ink`): never the page's.
+    expect(paper.ground).toBe(await sheet.evaluate((s) => { const p = document.createElement("i"); p.style.background = "var(--sheet)"; s.appendChild(p); const v = getComputedStyle(p).backgroundColor; p.remove(); return v; }));
+
+    // The title: `#ed h1`, 29 px, weight 500, line 1.15, 1em below.
+    const title = await sheet.locator(":scope > h1").evaluate((h) => { const c = getComputedStyle(h); return { size: c.fontSize, weight: c.fontWeight, line: c.lineHeight, after: c.marginBottom, align: c.textAlign, track: c.letterSpacing }; });
+    expect(title).toEqual({ size: "29px", weight: "500", line: "33.35px", after: "29px", align: "start", track: "-0.58px" });
+
+    // The text and its blocks, drawn on the sheet and measured at once (the editor's own nodes are not touched).
+    const probe = await editor.evaluate((pm) => {
+      const make = (tag: string, attrs: Record<string, string> = {}) => {
+        const e = document.createElement(tag);
+        for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+        e.textContent = "Izmišljen tekst";
+        pm.appendChild(e);
+        return e;
+      };
+      const read = (e: HTMLElement) => { const c = getComputedStyle(e); return { size: c.fontSize, weight: c.fontWeight, style: c.fontStyle, line: c.lineHeight, top: c.marginTop, bottom: c.marginBottom, left: c.marginLeft, align: c.textAlign, drawn: e.checkVisibility({ visibilityProperty: true }) }; };
+      const nodes = [make("p"), make("h1", { "data-chapter-number": "1" }), make("h2", { "data-chapter-number": "1.1" }), make("h3"),
+        make("p", { "data-block": "bullet-item" }), make("p", { "data-block": "quote" })];
+      const out = { body: getComputedStyle(pm).fontSize + "/" + getComputedStyle(pm).lineHeight, min: getComputedStyle(pm).minHeight, p: read(nodes[0]!), h1: read(nodes[1]!), h2: read(nodes[2]!), h3: read(nodes[3]!), bullet: read(nodes[4]!), quote: read(nodes[5]!),
+        number: getComputedStyle(nodes[1]!, "::before").fontStyle };
+      for (const n of nodes) n.remove();
+      return out;
+    });
+    expect(probe.body).toBe("16.5px/28.05px");
+    expect(probe.min).toBe("400px");
+    expect(probe.p).toMatchObject({ size: "16.5px", bottom: "14.85px", align: "justify", drawn: true });
+    // `#ed h2` (the app's chapter): 21 px, 1.7em above and .6em below. Weight 500, not 600: Newsreader is served at 400-500 only.
+    expect(probe.h1).toMatchObject({ size: "21px", weight: "500", line: "26.25px", top: "35.7px", bottom: "12.6px", drawn: true });
+    // `#ed h3` (the app's subchapter): 17.5 px italic, 1.3em above and .5em below.
+    for (const h of [probe.h2, probe.h3]) expect(h).toMatchObject({ size: "17.5px", style: "italic", top: "22.75px", bottom: "8.75px", drawn: true });
+    expect(probe.number).toBe("normal");
+    // The probe's item is the last of its list here, so it has the list's 0.9em below it.
+    expect(probe.bullet).toMatchObject({ left: "21.45px", bottom: "14.85px" });
+    expect(probe.quote).toMatchObject({ size: "15.5px", left: "24.8px", bottom: "13.95px" });
+
+    // The status bar: `.status`, 30 px at least, 12 px, 14 px of side padding, a hairline above.
+    const bar = await page.locator("footer").first().evaluate((f) => { const row = f.parentElement!; const c = getComputedStyle(row); const own = getComputedStyle(f); return { min: c.minHeight, height: row.getBoundingClientRect().height, side: [c.paddingLeft, c.paddingRight], top: c.borderTopWidth, size: own.fontSize, gap: own.columnGap }; });
+    expect(bar).toMatchObject({ min: "30px", side: ["14px", "14px"], top: "1px", size: "12px", gap: "14px" });
+    expect(bar.height).toBeGreaterThanOrEqual(30);
+
+    // The text keeps a visible focus (the one deviation from the prototype, WCAG 2.4.7).
+    await editor.focus();
+    expect(await hiddenFocus(page)).toEqual([]);
+  });
+
+  test("390: the sheet is the prototype's phone page, flat and flush", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 900 });
+    const editor = await open(page);
+    await closeGuide(page);
+    const sheet = page.locator("main > .sheet");
+    expect(await sheet.evaluate((s) => (s as HTMLElement).checkVisibility({ visibilityProperty: true }))).toBe(true);
+    const paper = await sheet.evaluate((s) => { const c = getComputedStyle(s); return { pad: [c.paddingTop, c.paddingRight, c.paddingBottom, c.paddingLeft], radius: c.borderTopLeftRadius, shadow: c.boxShadow, width: s.getBoundingClientRect().width }; });
+    expect(paper.pad).toEqual(["26px", "20px", "34px", "20px"]);
+    expect(paper.radius).toBe("0px");
+    expect(paper.shadow).toBe("none");
+    expect(paper.width).toBeGreaterThanOrEqual(380);
+    expect(await sheet.locator(":scope > h1").evaluate((h) => getComputedStyle(h).fontSize)).toBe("25px");
+    const para = await editor.evaluate((pm) => { const p = document.createElement("p"); p.textContent = "Izmišljen tekst"; pm.appendChild(p); const c = getComputedStyle(p); const r = { align: c.textAlign, hyphens: c.hyphens }; p.remove(); return r; });
+    expect(para).toEqual({ align: "left", hyphens: "manual" });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  });
+
   for (const theme of ["dark", "light"] as const) {
     test(`axe 1280 ${theme}`, async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 900 });

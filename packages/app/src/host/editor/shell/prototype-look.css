@@ -193,3 +193,60 @@
 @media (pointer: coarse) {
   :root[data-editor-look] [data-panel-scroll] .panel-tabs__tab { min-block-size: var(--target); }
 }
+
+/* ED-PROTOTIP-USKLADI (7, list): the sheet as the prototype's `.sheet` and `#ed` (editor.css 105-115, 300-312, 675-676).
+   820 px of paper, 56 / 50 / 48 / 50 px of margin, the paper's own colour and `--lift` (no hairline ring), the title as its
+   `#ed h1`, the chapter as `h2` and the subchapter as `h3`, paragraphs 0.9em apart. Chosen against the specificity of what
+   already sets these: the module `.sheet` and the global `.sheet` (0,1,0), `.editor-surface .ProseMirror ...` (up to 0,4,2),
+   `:root[data-text-size]` (0,4,1) and the reading preferences (`html[data-reading-*]`, up to 0,5,3). The preferences keep
+   winning where they set the same property (width "wide", paragraph gap); line-height, letter-spacing and the text font are
+   not set on the text at all. Newsreader is served at 400-500 only (src/app/fonts), so the headings stay at 500, not the
+   prototype's 600 (a 600 would be a synthetic bold). The visible focus of the text is kept (WCAG 2.4.7). */
+[data-editor-look] main > .sheet {
+  max-width: 820px;
+  min-height: 0;
+  padding: 56px 50px 48px;
+  border-radius: var(--radius);
+  background: var(--sheet);
+  color: var(--ink);
+}
+[data-editor-look] main > .sheet:not(:focus-visible) { box-shadow: var(--lift); }
+:root[data-editor-look] .sheet > h1 {
+  margin: 0 0 1em;
+  font-size: calc(29px * var(--tz, 1));
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  text-align: start;
+}
+[data-editor-look] .editor-surface .ProseMirror { min-height: 40vh; }
+[data-editor-look] .editor-surface .ProseMirror ::selection { background: color-mix(in srgb, var(--accent) 30%, transparent); }
+[data-editor-look] .editor-surface .ProseMirror p:not([data-block="bullet-item"], [data-block="quote"]) { margin: 0 0 0.9em; }
+:root[data-editor-look] body .editor-surface .ProseMirror h1 {
+  margin: 1.7em 0 0.6em; font-size: calc(21px * var(--tz, 1)); font-weight: 500; line-height: 1.25;
+}
+:root[data-editor-look] body .editor-surface .ProseMirror :is(h2, h3) {
+  margin: 1.3em 0 0.5em; font-size: calc(17.5px * var(--tz, 1)); font-weight: 500; font-style: italic; line-height: 1.7;
+}
+/* The chapter's number is a quiet prefix, upright and regular (`#ed h2::before`). */
+:root[data-editor-look] body .editor-surface .ProseMirror [data-chapter-number]::before {
+  color: var(--ink-3); font-weight: 400; font-style: normal;
+}
+/* A list item sits 1.3em in, items 0.2em apart, the list 0.9em from what follows (`#ed ul`, `#ed li p`). */
+[data-editor-look] .editor-surface .ProseMirror p[data-block="bullet-item"] { margin: 0 0 0.2em 1.3em; }
+[data-editor-look] .editor-surface .ProseMirror p[data-block="bullet-item"]:not(:has(+ p[data-block="bullet-item"])) { margin-bottom: 0.9em; }
+/* A quote is indented 1.6em, 15.5 px, in the quiet ink, without a rule (`#ed blockquote`). */
+[data-editor-look] .editor-surface .ProseMirror p[data-block="quote"] {
+  margin: 0 0 0.9em 1.6em; padding: 0; border-inline-start: 0; font-size: calc(15.5px * var(--tz, 1));
+}
+[data-editor-look] .editor-surface .ProseMirror p[data-block="quote"]:not(:has(+ p[data-block="quote"])) { margin-bottom: 0.9em; padding-bottom: 0; }
+/* The empty sheet's invitation is the prototype's `p.ghost`: italic. */
+[data-editor-look] .editor-surface .ProseMirror p.is-editor-empty:first-child::before { font-style: italic; }
+
+/* The phone: the sheet fills the stage, square and flat, 26 / 20 / 34 px; paragraphs flush left, no hyphens; the title 25 px. */
+@media (max-width: 640px) {
+  [data-editor-look] main > .sheet { padding: 26px 20px 34px; border-radius: 0; }
+  [data-editor-look] main > .sheet:not(:focus-visible) { box-shadow: none; }
+  :root[data-editor-look] .sheet > h1 { font-size: calc(25px * var(--tz, 1)); }
+  [data-editor-look] .editor-surface .ProseMirror p:not([data-block="bullet-item"], [data-block="quote"]) { text-align: left; hyphens: manual; }
+}
