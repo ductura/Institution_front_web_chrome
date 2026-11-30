@@ -81,7 +81,10 @@ import { ToolbarBookmarks } from "./ToolbarBookmarks";
 import { ToolbarCounters } from "./ToolbarCounters";
 import type { BlockStyle, ToolbarCommands, ToolbarState } from "./toolbar-model";
 import { DEFAULT_PREFS, loadPrefs, savePrefs, type ToolbarPrefs } from "./toolbar-prefs";
-import { currentShell, pendingViewItems, readClean, setClean, setShell, shellItems, typoItem, viewItems } from "./view-menu";
+import { currentShell, pendingViewItems, readClean, setClean, setShell, shellItems, spellingItems, typoItem, viewItems } from "./view-menu";
+import { goToNext, menuState, toggleSpelling } from "@/components/editor/spelling";
+import { editorSpellingHr } from "@/components/editor/spelling/messages.hr";
+import { activeSpelling, spellingVersion, subscribeSpelling } from "../spelling/active-spelling";
 import { setTypingTypography, subscribeTypingTypography, typingTypographyOn } from "../../../../../editor-core/src/typography/typing-switch.ts";
 import { DraftPanelHost } from "../draft-panel/DraftPanelHost";
 import { requestFocusMode } from "@/components/editor/layout-prefs/focus-mode";
@@ -344,6 +347,9 @@ export function StudentToolbar({ workPartsKey, footnoteDialog, confirmedWorkSche
   const sheetToc = useSyncExternalStore(subscribeSheetToc, () => readSheetToc(tocKey), () => false);
   // ED-99: "Tipografija dok tipkam", on until switched off; the server's markup shows it on.
   const typo = useSyncExternalStore(subscribeTypingTypography, () => typingTypographyOn(), () => true);
+  // ED-PRAVOPIS: read on every switch, load or dictionary change; the count is read with the editor's state.
+  useSyncExternalStore(subscribeSpelling, spellingVersion, () => 0);
+  const spelling = activeSpelling();
   const focused = useEditorFocused(editor);
   const [quickMore, setQuickMore] = useState<MenuPoint | null>(null);
   const openCrossReference = v3.openInsert ? () => v3.openInsert?.("crossReference") : undefined;
@@ -405,6 +411,7 @@ export function StudentToolbar({ workPartsKey, footnoteDialog, confirmedWorkSche
     ...textSizeItems(zoom),
     ...viewItems(clean, sheetToc),
     typoItem(typo),
+    ...spellingItems(spelling ? menuState(spelling, editor) : null, editorSpellingHr.next),
     // The prototype keeps "Povijest rada" in Prikaz as well as in the top bar (ED-PROTOTIP-USKLADI, gornja traka).
     { id: "viewHistory", label: toolbarBehaviourHr.viewHistory },
     // ED-PROTO-JEDNAKO (H1): the prototype's "Prečaci" (tbKeys, Ctrl+/) is in Prikaz, no longer a button of the top bar.
@@ -497,6 +504,8 @@ export function StudentToolbar({ workPartsKey, footnoteDialog, confirmedWorkSche
         else if (id === "cleanText") setCleanText(setClean(document.documentElement, localStore, !clean));
         else if (id === "viewToc") setSheetToc(tocKey, !sheetToc);
         else if (id === "viewTypo") toast(setTypingTypography(!typo) ? toolbarBehaviourHr.typoOn : toolbarBehaviourHr.typoOff);
+        else if (id === "spellToggle") { const c = activeSpelling(); if (c) toast(toggleSpelling(c)); }
+        else if (id === "spellNext") { const c = activeSpelling(); if (c && editor && !editor.isDestroyed) toast(goToNext(editor, c)); }
         else if (id === "viewHistory") requestWorkHistory();
         else if (id === "viewShortcuts") requestShortcutList();
         else if (id === "viewFirstLines") { requestPanel("review"); requestPregledView("nacrt"); }

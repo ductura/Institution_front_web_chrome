@@ -50,6 +50,18 @@ export function typoItem(on: boolean): Item {
   return { id: "viewTypo", label: mark(on, hr.viewTypo) };
 }
 
+/**
+ * ED-PRAVOPIS (prototype rich.js `viewItems`, group "Pisanje"): "Pravopis" with its state, ticked while
+ * on, and "Sljedeća pravopisna pogreška", disabled while nothing is marked. None without a check on the page.
+ */
+export function spellingItems(state: { label: string; note: string; checked: boolean; next: { label: string } | null } | null, nextLabel: string): Item[] {
+  if (!state) return [];
+  return [
+    { id: "spellToggle", label: mark(state.checked, `${state.label} (${state.note})`) },
+    { id: "spellNext", label: nextLabel, disabled: state.next === null },
+  ];
+}
+
 export function readClean(root: Pick<HTMLElement, "getAttribute"> | null, storage: () => Pick<Storage, "getItem"> | undefined): boolean {
   const on = root?.getAttribute(CLEAN_ATTR);
   if (on === "on") return true;

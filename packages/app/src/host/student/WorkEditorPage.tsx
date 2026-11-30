@@ -51,6 +51,7 @@ import { StudentBibliographyHost } from "../editor/bibliography/student/StudentB
 import { useLocalEditor } from "../../../../../src/components/editor/LocalDocument.tsx";
 import { courseIdOf } from "../editor/sources-mention/required-literature";
 import { MarksHost } from "../editor/marks/MarksHost";
+import { SpellingHost } from "../editor/spelling/SpellingHost";
 import { HintsHost } from "../editor/hints/HintsHost";
 import { ReadAloudHost } from "../editor/read-aloud/ReadAloudHost";
 import { CommentsHost } from "../editor/comments/CommentsHost";
@@ -225,6 +226,8 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               <ImportHost documentId={documentId} />
               <RulesHost role="student" />
               <MarksHost />
+              {/* ED-PRAVOPIS: the spelling check (Prikaz › Pravopis), its underline and its popover. */}
+              <SpellingHost workId={assignmentId} />
               {/* ED-98: the comments lit in the text and, up to 1050 px, the card of a tapped comment. */}
               <CommentCardHost documentId={documentId} session={session} />
               <HintsHost scope={scope} workId={documentId} />
