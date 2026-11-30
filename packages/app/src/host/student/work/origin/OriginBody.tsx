@@ -13,5 +13,5 @@ import { OriginView } from "./OriginView";
  */
 export function OriginBody({ read, onRetry, documentId, matchCall }: { read: OriginRead | null; onRetry: () => void; documentId: string; matchCall?: MatchCall }) {
   const readOk = read?.kind === "ready" || read?.kind === "empty";
-  return <><OriginView read={read} onRetry={onRetry} />{readOk && <div className="sec-panel"><AssistantMatchSection documentId={documentId} call={matchCall} level={2} shareListed /></div>}</>;
+  return <><OriginView read={read} onRetry={onRetry} />{readOk && <AssistantMatchSection documentId={documentId} call={matchCall} level={2} shareListed panel />}</>;
 }
