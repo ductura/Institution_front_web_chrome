@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { messagesHr as t } from "@/lib/i18n/messages.hr";
 
 import EditorPage from "./EditorPage";
-import { WorkspaceTopBarView } from "./WorkspaceTopBar";
+import { WorkSubmitEntryView, WorkspaceTopBarView } from "./WorkspaceTopBar";
 
 // WEB-23 (S: E-7): the top bar of the workspace. Invented assignment.
 const ID = "00000000-0000-4000-8000-000000000023";
@@ -68,6 +68,21 @@ describe("WorkspaceTopBarView", () => {
     );
     expect(html).toContain("Izmišljeni kolegij, Esej, rok 8. studenoga 2026. u 23:59");
     expect(html).not.toContain(t.workspace.submitWork);
+  });
+});
+
+describe("the compact bar (ED-PROTO-JEDNAKO H1)", () => {
+  it("has the prototype's mark and title only: no sheet switch, no Predaja rada", () => {
+    const html = renderToStaticMarkup(createElement(WorkspaceTopBarView, { assignmentId: ID, title: "Izmišljeni rad", compact: true, online: true, theme: "light", onTheme: () => {} }));
+    expect(html).toContain("Izmišljeni rad");
+    expect(html).not.toContain(t.workspace.submitWork);
+    expect(html).not.toContain("aria-pressed");
+  });
+  it("gives Predaja rada to the panel, with the base and the offline reason", () => {
+    const entry = (p: Record<string, unknown>) => renderToStaticMarkup(createElement(WorkSubmitEntryView, { assignmentId: ID, online: true, ...p }));
+    expect(entry({ base: "/aplikacija" })).toContain(`href="/aplikacija/rad/${ID}/predaja"`);
+    expect(entry({ online: false })).toContain(t.workspace.submitOffline);
+    expect(entry({ readOnly: true })).toBe("");
   });
 });
 

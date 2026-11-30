@@ -56,7 +56,7 @@ export function SpeechControls({ getText, onPhrase, editable, reading: showReadi
 
   return (
     <div role="group" aria-label={t.local}>
-      {canDictate && editable ? <Button tone="quiet" aria-pressed={dictating} onClick={toggleDictation}>{dictating ? t.dictateStop : t.dictate}</Button> : null}
+      {canDictate && editable ? <Button tone="quiet" data-tool="dictate" title={dictating ? t.dictateStop : t.dictate} aria-pressed={dictating} onClick={toggleDictation}>{dictating ? t.dictateStop : t.dictate}</Button> : null}
       {canRead ? <Button tone="quiet" aria-pressed={reading} onClick={toggleReading}>{reading ? t.readStop : t.read}</Button> : null}
       <p role="status" className={failure ? styles.error : undefined}>{note}</p>
       {failure === "failed" && canDictate && editable

@@ -5,6 +5,7 @@
 import { axe, hiddenFocus, setTheme } from "./a11y/check";
 import type { BrowserContext } from "@playwright/test";
 
+import { skipGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
 
 import { messagesHr } from "../../../src/lib/i18n/messages.hr";
@@ -51,6 +52,9 @@ async function typeOffline(page: Page, context: BrowserContext) {
   const editor = await openEditor(page);
   await context.setOffline(true);
   await expect(chip(page)).toContainText("Izvan mreže");
+  // Offline first, then the guide: waiting for the guide online would let a commit leave, and the route above never answers
+  // it, so that request would hang past going offline. The guide opens 700 ms in and lies over the sheet until skipped.
+  await skipGuide(page);
   await editor.click();
   await page.keyboard.press("End");
   await page.keyboard.type(" Izmišljena druga rečenica.");

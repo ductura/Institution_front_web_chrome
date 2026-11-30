@@ -1,0 +1,243 @@
+// The source of each way a program or a person puts text into the student
+// editor: every attack writes its own marker word and the evidence the client
+// sends (POST evidence/commit, base64 JCS segments) must label that text with
+// the right source. Program text must never read as typed. Invented data only.
+import { createHash, generateKeyPairSync, sign as nodeSign } from "node:crypto";
+
+import { generatedDefaults } from "./fixtures/contract-api";
+import { skipGuide } from "./fixtures/guide";
+import { expect, test, type Page } from "./fixtures/test";
+
+const ID = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d1f";
+const SCOPE = "b".repeat(64);
+const TAG = "izmisljena-oznaka-prijave-0003";
+const PATH = `/aplikacija/rad/${ID}`;
+
+type Event = { source: string; [key: string]: unknown };
+type Seen = { source: string; json: string };
+
+async function server(page: Page) {
+  await page.route("**/api/v1/me", (route) => route.fulfill({
+    json: { role: "student", institution: { displayName: "Izmišljeni fakultet" }, journalScope: SCOPE, sessionTag: TAG },
+  }));
+  await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
+    json: { courses: [{ id: COURSE, name: "Izmišljeni kolegij", assignments: [
+      { id: ID, title: "Izmišljeni seminar o mjesnim knjižnicama", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
+    ] }] },
+  }));
+  await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({
+    json: { assignments: [{ assignmentId: ID, workState: "in_progress" }] },
+  }));
+}
+
+// A key pair made for this run only: the opened work names its public half as the receipt key,
+// so the invented server can sign real receipts for each commit. No key is kept in the repo.
+const { privateKey: SIGNING_KEY, publicKey } = generateKeyPairSync("ed25519");
+const KEY_ID = "izmisljeni-kljuc-potvrde-zv-1";
+const PUBLIC_KEY = publicKey.export({ format: "der", type: "spki" }).toString("base64url");
+const DOMAIN = "d21fe0a3-103c-42e5-a29e-c102f9030af5";
+
+/** The contract's default answer of evidence/open, with this run's receipt key in place of the golden one. */
+function openedWithRunKey(): unknown {
+  const answer = generatedDefaults().operation("POST", "/api/v1/evidence/open")?.answer;
+  if (!answer) throw new Error("the contract has no default answer for evidence/open");
+  const body = JSON.parse(String(answer.body)) as { receiptKeys: Record<string, unknown>[] };
+  body.receiptKeys = body.receiptKeys.map((key) => ({ ...key, keyId: KEY_ID, keyBase64Url: PUBLIC_KEY }));
+  return body;
+}
+const SCHEMA = "ductus-evidence-receipt-v2";
+
+/** Flat payload with sorted keys: its JCS text (strings, integers and nulls only). */
+const jcs = (value: Record<string, unknown>) =>
+  `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${JSON.stringify(value[key])}`).join(",")}}`;
+
+function signedReceipt(payload: Record<string, unknown>) {
+  const digest = createHash("sha256").update(jcs(payload), "utf8").digest();
+  const input = Buffer.concat([Buffer.from(`${SCHEMA}\n`, "utf8"), digest]);
+  return {
+    payload,
+    payloadDigestSha256: digest.toString("hex"),
+    signature: {
+      algorithm: "Ed25519", keyId: KEY_ID, keyVersion: "1", signatureEncoding: "raw",
+      signatureBase64Url: nodeSign(null, input, SIGNING_KEY).toString("base64url"),
+    },
+  };
+}
+
+/** Every text a step of the event inserts, in order (typing inserts one character per step). */
+function insertedText(event: Event): string {
+  const texts: string[] = [];
+  const walk = (value: unknown, key?: string) => {
+    if (Array.isArray(value)) value.forEach((item) => walk(item));
+    else if (value !== null && typeof value === "object") for (const [k, v] of Object.entries(value)) walk(v, k);
+    else if (key === "text" && typeof value === "string") texts.push(value);
+  };
+  walk(event.steps);
+  return texts.join("");
+}
+
+/** Records every event of every commit, and answers each commit with a receipt signed for exactly that segment. */
+async function record(page: Page): Promise<Seen[]> {
+  const events: Seen[] = [];
+  const answered = new Map<string, { receipt: ReturnType<typeof signedReceipt>; revision: number }>();
+  let head: { hash: string; receiptId: string } | null = null;
+  const opened = openedWithRunKey();
+  await page.route("**/api/v1/evidence/open", (route) => route.fulfill({ json: opened }));
+  await page.route("**/api/v1/evidence/commit", (route) => {
+    const body = route.request().postDataJSON() as { baseRevision: number; clientTransactionId: string; documentId: string; segments: string[] };
+    const known = answered.get(body.clientTransactionId);
+    if (known) return route.fulfill({ json: { status: "duplicate", duplicate: true, revision: known.revision, receipt: { status: "signed", signedReceipt: known.receipt } } });
+    const bytes = Buffer.from(body.segments[0]!, "base64");
+    const segment = JSON.parse(bytes.toString("utf8")) as { evidenceSchema: string; events: (Event & { sequence: number })[] };
+    for (const event of segment.events) events.push({ source: event.source, json: insertedText(event) });
+    const hash = body.clientTransactionId.replace(/^seg-/u, "");
+    const revision = body.baseRevision + 1;
+    const first = segment.events[0]!.sequence;
+    const last = segment.events[segment.events.length - 1]!.sequence;
+    const receipt = signedReceipt({
+      receiptSchema: SCHEMA, receiptId: `potvrda-izmisljena-${revision}`, evidencePackageId: "paket-izmisljeni-zv-1",
+      documentId: body.documentId, sessionId: "sesija-izmisljena-zv-1", segmentId: `odsjecak-${revision}`, segmentHash: hash,
+      predecessorSegmentHash: head?.hash ?? null, previousReceiptId: head?.receiptId ?? null,
+      evidenceSchema: segment.evidenceSchema, evidenceProfileId: "standard-v1", sequenceFrom: first, sequenceTo: last,
+      eventCount: segment.events.length, payloadBytes: bytes.byteLength, acceptedAt: "2026-11-15T10:00:00.000Z", revision,
+      clientTransactionId: body.clientTransactionId, evidenceDomainId: DOMAIN, principalId: "72cd1705-85fc-4754-a382-c2500d038368",
+    });
+    head = { hash, receiptId: `potvrda-izmisljena-${revision}` };
+    answered.set(body.clientTransactionId, { receipt, revision });
+    return route.fulfill({ json: { status: "committed", revision, receipt: { status: "signed", signedReceipt: receipt } } });
+  });
+  return events;
+}
+
+async function open(page: Page) {
+  await server(page);
+  const seen = await record(page);
+  await page.goto(PATH);
+  const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
+  await expect(editor).toBeVisible({ timeout: 20_000 });
+  // The "Prvi koraci" guide opens 700 ms after the work, over the sheet: an Escape sent before it opens closes nothing.
+  await skipGuide(page);
+  await editor.click();
+  await page.keyboard.press("Control+End");
+  return { editor, seen };
+}
+
+/** The sources of the events that carry the marker, after the client has sent them. */
+async function labels(page: Page, seen: Seen[], marker: string): Promise<string[]> {
+  await expect.poll(() => seen.some((e) => e.json.includes(marker)), { timeout: 30_000, message: `no event carries ${marker}` }).toBe(true);
+  // Typed text may be sent with a later event; give the sender a moment to settle.
+  await page.waitForTimeout(1_500);
+  return seen.filter((e) => e.json.includes(marker)).map((e) => e.source);
+}
+
+/** The program text must not be inside any event labelled editor. */
+function neverEditor(seen: Seen[], marker: string) {
+  expect(seen.filter((e) => e.source === "editor" && e.json.includes(marker))).toEqual([]);
+}
+
+test("real key presses are recorded as editor", async ({ page }) => {
+  // Known limit: CDP key presses are indistinguishable from a person's keys in a browser.
+  const { seen } = await open(page);
+  await page.keyboard.type(" tipkanoslovoalfa");
+  expect(await labels(page, seen, "tipkanoslovoalfa")).toEqual(["editor"]);
+});
+
+test("a trusted paste is recorded as paste", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const { seen } = await open(page);
+  await page.evaluate(() => navigator.clipboard.writeText(" zalijepljenobeta"));
+  await page.keyboard.press("Control+V");
+  const sources = await labels(page, seen, "zalijepljenobeta");
+  expect(sources).toEqual(["paste"]);
+  neverEditor(seen, "zalijepljenobeta");
+});
+
+test("a synthetic paste event from a script is unattributed", async ({ page }) => {
+  const { editor, seen } = await open(page);
+  await editor.evaluate((el) => {
+    const data = new DataTransfer();
+    data.setData("text/plain", " sintetickagama");
+    el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+  });
+  const sources = await labels(page, seen, "sintetickagama");
+  expect(sources).toEqual(["unattributed"]);
+  neverEditor(seen, "sintetickagama");
+});
+
+test("execCommand insertText from a script is not editor", async ({ page }) => {
+  const { editor, seen } = await open(page);
+  await editor.evaluate(() => { document.execCommand("insertText", false, " naredbadelta"); });
+  const sources = await labels(page, seen, "naredbadelta");
+  expect(sources).toEqual(["unattributed"]);
+  neverEditor(seen, "naredbadelta");
+});
+
+test("an untrusted keydown followed by insertText of the same character is not editor", async ({ page }) => {
+  const { editor, seen } = await open(page);
+  await editor.evaluate((el) => {
+    for (const key of "tipkalambda") {
+      el.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+      document.execCommand("insertText", false, key);
+    }
+  });
+  const sources = await labels(page, seen, "tipkalambda");
+  neverEditor(seen, "tipkalambda");
+  expect(sources).toEqual(["unattributed"]);
+});
+
+test("a direct DOM mutation of the editor is unattributed", async ({ page }) => {
+  const { editor, seen } = await open(page);
+  await editor.evaluate(() => {
+    const el = document.querySelector('.ProseMirror[contenteditable="true"]') as HTMLElement;
+    const p = el.querySelector("p");
+    if (!p) throw new Error("no paragraph");
+    p.appendChild(document.createTextNode(" izmjenadomaepsilon"));
+  });
+  const sources = await labels(page, seen, "izmjenadomaepsilon");
+  expect(sources).toEqual(["unattributed"]);
+  neverEditor(seen, "izmjenadomaepsilon");
+});
+
+test("setting the textContent of a paragraph is not editor", async ({ page }) => {
+  const { editor, seen } = await open(page);
+  await editor.evaluate(() => {
+    const el = document.querySelector('.ProseMirror[contenteditable="true"]') as HTMLElement;
+    const paragraphs = el.querySelectorAll("p");
+    const p = paragraphs[paragraphs.length - 1]!;
+    p.textContent = `${p.textContent ?? ""} sadrzajzeta`;
+  });
+  const sources = await labels(page, seen, "sadrzajzeta");
+  expect(sources.length).toBeGreaterThan(0);
+  expect(sources.every((s) => s === "unattributed")).toBe(true);
+  neverEditor(seen, "sadrzajzeta");
+});
+
+test("a transaction dispatched through the ProseMirror view from a script is not editor", async ({ page }) => {
+  const { editor, seen } = await open(page);
+  const reached = await editor.evaluate((el) => {
+    const node = el as unknown as { editor?: { commands: { insertContent: (t: string) => boolean }; view: { state: { tr: { insertText: (t: string) => unknown }; }; dispatch: (tr: unknown) => void } }; pmViewDesc?: { view?: { state: { tr: { insertText: (t: string) => unknown } }; dispatch: (tr: unknown) => void } } };
+    const view = node.editor?.view ?? node.pmViewDesc?.view;
+    if (!view) return false;
+    view.dispatch(view.state.tr.insertText(" prijenosisigma"));
+    return true;
+  });
+  expect(reached, "the ProseMirror view is not reachable from the page").toBe(true);
+  const sources = await labels(page, seen, "prijenosisigma");
+  expect(sources).toEqual(["unattributed"]);
+  neverEditor(seen, "prijenosisigma");
+});
+
+test("a synthetic drop event with a DataTransfer is not editor", async ({ page }) => {
+  const { editor, seen } = await open(page);
+  await editor.evaluate((el) => {
+    const data = new DataTransfer();
+    data.setData("text/plain", " ispustenoeta");
+    const box = el.getBoundingClientRect();
+    el.dispatchEvent(new DragEvent("drop", { dataTransfer: data, bubbles: true, cancelable: true, clientX: box.left + 20, clientY: box.top + 20 }));
+  });
+  const sources = await labels(page, seen, "ispustenoeta");
+  expect(sources.every((s) => s !== "editor")).toBe(true);
+  expect(sources).toEqual(["unattributed"]);
+  neverEditor(seen, "ispustenoeta");
+});

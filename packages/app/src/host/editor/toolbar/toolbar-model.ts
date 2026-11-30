@@ -41,19 +41,21 @@ const keysOf = (id: string) => ariaKeyShortcuts(id, IS_MAC);
 
 export function toolbarGroups(state: ToolbarState, run: ToolbarCommands): EditorToolbarGroup[] {
   const off = !state.editable;
-  const block = (style: BlockStyle, label: string, icon: "paragraph" | "heading", shortcut?: string) =>
-    ({ id: style, label, icon, pressed: state.block === style, disabled: off, shortcut, onSelect: () => run.setBlock(style) }) as const;
   return [
     { id: "history", label: t.history, actions: [
       { id: "undo", label: t.undo, icon: "undo", disabled: off || !state.canUndo, shortcut: keysOf("undo"), onSelect: run.undo },
       { id: "redo", label: t.redo, icon: "redo", disabled: off || !state.canRedo, shortcut: keysOf("redo"), onSelect: run.redo },
     ] },
-    { id: "block", label: t.blockStyle, actions: [
-      block("paragraph", t.paragraph, "paragraph", keysOf("paragraph")),
-      block("heading1", t.heading1, "heading", keysOf("heading1")),
-      block("heading2", t.heading2, "heading", keysOf("heading2")),
-      block("heading3", t.heading3, "heading", keysOf("heading3")),
-    ] },
+    // The paragraph style is one select (the prototype's #blockStyle). Inside a list item or a quote the selection has
+    // no style (block is null): the select then shows a disabled "—" and nothing is claimed. The keyboard shortcuts
+    // (paragraph, heading1..3) are the editor's own keymap and do not depend on this control.
+    { id: "block", label: t.blockStyle, actions: [], choice: {
+      value: state.block, disabled: off, onChange: (value) => run.setBlock(value as BlockStyle),
+      options: [
+        { value: "paragraph", label: t.paragraph }, { value: "heading1", label: t.heading1 },
+        { value: "heading2", label: t.heading2 }, { value: "heading3", label: t.heading3 },
+      ],
+    } },
     { id: "text", label: t.text, actions: [
       { id: "bold", label: t.bold, icon: "bold", pressed: state.bold, disabled: off, shortcut: keysOf("bold"), onSelect: run.toggleBold },
       { id: "italic", label: t.italic, icon: "italic", pressed: state.italic, disabled: off, shortcut: keysOf("italic"), onSelect: run.toggleItalic },

@@ -48,6 +48,7 @@ import type { LeftSections } from "./layout-prefs/LeftPanel";
 import { WorkPrintExport, type RenderPdf } from "./print-export/docx-download/WorkPrintExport";
 import { PRINT_PREVIEW_EVENT } from "./print-export/print-event";
 import { TriggerPopover } from "./triggers/TriggerPopover";
+import { CoverCardMount } from "./pages/cover-card-mount";
 
 /** A host's toolbar for the tools slot; it is mounted inside the document provider. */
 export type ToolbarSlot = (ctx: {
@@ -307,6 +308,8 @@ function WorkSurface({ course, title, topBar, length, assignmentId, documentId, 
           sessionTag={session.tag} session={session} onJumpToDocument={closeDrawer}
           supplements={supplements} onPrintPreview={() => setPrintOpen(true)} />}
         <RevisionPanel documentId={documentId} assignmentId={assignmentId} session={session} />
+        {/* F4-PM1-R12B: the cover's data, kept on a v4 work as a coverSet step (contract v4 §9, point 7). */}
+        <CoverCardMount editor={editor} schemaVersion={schemaVersion} readOnly={submitted || signedOut} />
         <HelpLevelRow level={help.level} onChange={() => { closeDrawer(); setView("writing"); }} />
         {hostSections?.work?.(ctx)}
       </>}>

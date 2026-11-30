@@ -5,6 +5,7 @@
 import { axe, hiddenFocus, setTheme } from "./a11y/check";
 
 import { expect, test, type Page } from "./fixtures/test";
+import { skipGuide } from "./fixtures/guide";
 
 const ID = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c52";
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d42";
@@ -26,6 +27,7 @@ async function open(page: Page) {
   await page.goto(PATH);
   const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
   await expect(editor).toBeVisible({ timeout: 20_000 });
+  await skipGuide(page);
   return editor;
 }
 
@@ -38,11 +40,11 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await expect(page.locator("html")).toHaveAttribute("data-editor-look", "");
     expect(await target(page)).toBe("32px");
 
-    const history = page.getByRole("button", { name: "Povijest", exact: true });
-    await expect(history).toBeVisible();
-    expect((await history.boundingBox())!.height).toBe(32);
-    await expect(history).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
-    await expect(history).toHaveCSS("font-weight", "500");
+    // ED-PROTO-JEDNAKO (H1): the top bar no longer has "Povijest"; the bar's words are the toolbar's, e.g. Prikaz.
+    const view = page.locator('[data-editor-chrome] button[data-tool="view"]');
+    await expect(view).toBeVisible();
+    expect((await view.boundingBox())!.height).toBe(32);
+    await expect(view).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
 
     // The prototype draws no frame round the text (#ed:focus), but the app keeps a visible focus there (WCAG 2.4.7).
     await editor.focus();
@@ -60,12 +62,425 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await expect(page.locator("[data-editor-chrome] [data-print-open]")).toBeHidden();
   });
 
+  test("1440: the tools are the prototype's icons, each keeps its name and tells it on hover", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await open(page);
+    for (const [tool, name] of [["insert", /^Umetni/], ["view", /^Prikaz/], ["export", /^Izvezi/], ["find", /^Traži/], ["commands", /^Naredbe/]] as const) {
+      const button = page.locator(`[data-editor-chrome] button[data-tool="${tool}"]`);
+      await expect(button).toBeVisible();
+      await expect(button).toHaveAccessibleName(name);
+      await expect(button).toHaveAttribute("title", name);
+      expect(await button.evaluate((b) => {
+        const icon = getComputedStyle(b, "::before");
+        return { text: getComputedStyle(b).fontSize, icon: (icon.maskImage || icon.webkitMaskImage).startsWith("url(") };
+      })).toEqual({ text: "0px", icon: true });
+    }
+  });
+
+  test("1440: block style is one select, as the prototype", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const editor = await open(page);
+    const style = page.getByRole("combobox", { name: "Stil odlomka" });
+    await expect(style).toBeVisible();
+    // One control, not four buttons: no paragraph or heading button is left on the bar.
+    await expect(page.getByRole("button", { name: "Poglavlje", exact: true })).toHaveCount(0);
+    // A new paragraph at the end of the text (the click may land in the work's title).
+    await editor.click();
+    await page.keyboard.press("Control+End");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("Izmišljeni naslov poglavlja");
+    await expect(style).toHaveValue("paragraph");
+    await style.selectOption({ label: "Poglavlje" });
+    await expect(editor.locator("h2", { hasText: "Izmišljeni naslov poglavlja" })).toBeVisible();
+    await expect(style).toHaveValue("heading2");
+    await style.selectOption({ label: "Odlomak" });
+    // The template (L7) opens with its own chapters; only the one turned back here must be gone.
+    await expect(editor.locator("h2", { hasText: "Izmišljeni naslov poglavlja" })).toHaveCount(0);
+  });
+  test("1440: the left column as the prototype: next step on top, rows without frames, \"…\" opens the chapter menu", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const editor = await open(page);
+    // A new line at the end of the text (the click may land in the work's title).
+    await editor.click();
+    await page.keyboard.press("Control+End");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("Izmišljeni naslov poglavlja");
+    await page.getByRole("combobox", { name: "Stil odlomka" }).selectOption({ label: "Poglavlje" });
+
+    const rail = page.locator('aside[aria-label="Struktura rada"]');
+    // "Sljedeći korak" is the first thing in the column, a card with the accent frame (prototype `.nx`), not inside Napredak.
+    const card = rail.locator("[data-next-step]");
+    await expect(card).toHaveCount(1);
+    const cardBox = (await card.boundingBox())!;
+    const outlineBox = (await rail.locator("nav .outline").boundingBox())!;
+    expect(cardBox.y).toBeLessThan(outlineBox.y);
+
+    // The structure rows are links on a soft ground, not framed 44 px boxes.
+    const link = rail.locator(".outline__link").first();
+    await expect(link).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
+    expect((await link.boundingBox())!.height).toBeLessThan(44);
+
+    // ED-PROTO-JEDNAKO (L6): the prototype's order: head, "Traži naslov", thesis, then the rows; no second list of contents (L1).
+    const headY = (await rail.locator(".outline__head").boundingBox())!.y;
+    const searchY = (await rail.getByRole("searchbox", { name: "Traži naslov u strukturi" }).boundingBox())!.y;
+    const thesisY = (await rail.locator("[data-rail-thesis]").boundingBox())!.y;
+    expect(headY).toBeLessThan(searchY);
+    expect(searchY).toBeLessThan(thesisY);
+    expect(thesisY).toBeLessThan((await rail.locator(".outline__item").first().boundingBox())!.y);
+    await expect(rail.locator("[data-toc]")).toHaveCount(0);
+    await expect(rail.locator("[data-rail-thesis] button")).toHaveText("+ Teza ili istraživačko pitanje");
+
+    // ED-PROTO-JEDNAKO (L3): ≡ "Samo naslovi" and ⧉ "Kopiraj sadržaj rada" end the head as the prototype's `.mini`; ≡ is one switch.
+    const only = rail.getByRole("button", { name: "Samo naslovi", exact: true });
+    const copy = rail.getByRole("button", { name: "Stavi sadržaj rada u međuspremnik" });
+    await expect(copy).toBeVisible();
+    await expect(only).toHaveAttribute("aria-pressed", "false");
+    await only.click();
+    await expect(only).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("status").filter({ hasText: "Prikaz samo naslova" })).toBeVisible();
+    await page.getByRole("button", { name: "Nastavi pisati" }).click();
+    await expect(only).toHaveAttribute("aria-pressed", "false");
+
+    // ED-PROTO-JEDNAKO (L4): "Traži naslov" filters the rows.
+    await rail.getByRole("searchbox", { name: "Traži naslov u strukturi" }).fill("nepostojeći izraz");
+    await expect(rail.locator(".outline__item")).toHaveCount(0);
+    await rail.getByRole("searchbox", { name: "Traži naslov u strukturi" }).fill("Izmišljeni");
+    await expect(rail.locator(".outline__item")).toHaveCount(1);
+    await rail.getByRole("searchbox", { name: "Traži naslov u strukturi" }).fill("");
+
+    // "…" on the chapter row puts the cursor there and opens "Više radnji" as a popover beside it (L2); Escape gives the focus back to it.
+    const more = rail.getByRole("button", { name: /^Radnje za poglavlje: .*Izmišljeni naslov poglavlja/ });
+    await expect(more).toBeVisible();
+    await more.click();
+    const menu = page.getByRole("dialog", { name: "Više radnji nad poglavljem" });
+    await expect(menu).toBeVisible();
+    await expect(menu.getByRole("button", { name: "Preimenuj" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+    await expect(more).toBeFocused();
+    // From the keyboard the focus goes into the menu at once (its first action), not through the rest of the outline.
+    await page.keyboard.press("Enter");
+    await expect(menu).toBeVisible();
+    await expect(menu.locator("button:not(:disabled)").first()).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(more).toBeFocused();
+  });
+  test("1440: the top bar is the prototype's, in its order; Raspored is a quiet icon and Povijest rada is in Prikaz", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await open(page);
+    // _prototipovi/editor header.top: mark, title, Pisanje / Kako vidi nastavnik (+ the layout icon of the app). Povijest, Prečaci,
+    // the sheet's colour and Predaja rada are not on the bar: Prikaz and the panel's work tab have them.
+    const header = page.locator("[data-editor-chrome] header");
+    const names = await header.locator("a, button, summary").evaluateAll((all) => all
+      // Drawn controls only: the closed "Raspored" menu keeps its entries in the DOM, not on the screen.
+      .filter((e) => e.checkVisibility({ visibilityProperty: true }))
+      .map((e) => (e.textContent ?? "").replace(/\s+/g, " ").trim()));
+    const order = [/^Ductura/, /^Pisanje/, /^Kako vidi nastavnik/, /^Raspored/];
+    expect(names).toHaveLength(order.length);
+    order.forEach((pattern, i) => expect(names[i]).toMatch(pattern));
+
+    // "Raspored" has no word on the bar: the prototype's quiet icon, still named and still opening its menu.
+    const layout = header.locator("summary", { hasText: "Raspored" });
+    expect(await layout.evaluate((s) => ({ text: getComputedStyle(s).fontSize, icon: getComputedStyle(s, "::before").maskImage.startsWith("url(") }))).toEqual({ text: "0px", icon: true });
+    expect((await layout.boundingBox())!.height).toBeLessThanOrEqual(36);
+    await layout.click();
+    await expect(page.getByRole("button", { name: "Povijest i usporedba" })).toBeVisible();
+    await layout.click();
+
+    // The prototype's Prikaz menu has "Povijest rada": it opens the same dialog as the bar's "Povijest".
+    await page.locator('[data-editor-chrome] button[data-tool="view"]').click();
+    await page.getByRole("menuitem", { name: "Povijest rada" }).click();
+    await expect(page.getByRole("dialog").getByRole("heading", { name: "Povijest i usporedba" })).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    // ...and "Prečaci" (Ctrl+/) opens the shortcut list, "Tamni/Bijeli" is the sheet's colour.
+    await page.locator('[data-editor-chrome] button[data-tool="view"]').click();
+    await expect(page.getByRole("menuitem", { name: /Tamni|Bijeli/ }).first()).toBeVisible();
+    await page.getByRole("menuitem", { name: /^Prečaci/ }).click();
+    await expect(page.getByRole("dialog", { name: "Prečaci" })).toBeVisible();
+  });
+
+  test("1440: the bar's right side as the prototype's, with icons, names and the same actions", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const editor = await open(page);
+    const tools = await page.locator("[data-editor-chrome] [data-tool]").evaluateAll((all) => all
+      .filter((e) => e.getClientRects().length > 0 && !e.closest("[role=menu]"))
+      .map((e) => e.getAttribute("data-tool") ?? ""));
+    // toolbar2.js: Navod, Komentar, Za provjeru, then the menus; Traži, Prikaz, Izvezi and Mirni način close the row.
+    const order = ["cite", "comment", "hole", "marks", "insert", "convert", "find", "view", "export", "focus"];
+    const at = order.map((id) => tools.indexOf(id));
+    expect(at.every((i) => i >= 0), `missing in ${tools.join(",")}`).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+
+    // Each is an icon with its word kept as the name and as the title; Traži starts the right group.
+    const bar = page.locator("[data-editor-chrome]");
+    for (const [id, name] of [["cite", "Navod"], ["comment", "Komentar"], ["hole", "Za provjeru"], ["focus", "Mirni način"], ["find", "Traži"], ["view", "Prikaz"], ["export", "Izvezi"]] as const) {
+      const button = bar.locator(`button[data-tool="${id}"]`).first();
+      await expect(button).toBeVisible();
+      await expect(button).toContainText(name);
+      await expect(button).toHaveAttribute("title", new RegExp(name));
+      const icon = await button.evaluate((b) => { const s = getComputedStyle(b, "::before"); return (s.maskImage || s.webkitMaskImage).slice(0, 40); });
+      expect(icon, `the ${id} icon`).toMatch(/^url\(/);
+    }
+    const left = (id: string) => bar.locator(`button[data-tool="${id}"]`).first().evaluate((b) => b.getBoundingClientRect().left);
+    expect(await left("find")).toBeGreaterThan(await left("hole") + 300);
+
+    // They still do what they did: Za provjeru leaves its mark, Komentar asks for a selection, Mirni način hides the panels.
+    await editor.click();
+    await page.keyboard.press("Control+End");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("Rečenica za provjeru");
+    await bar.locator('button[data-tool="hole"]').click();
+    await expect(editor).toContainText("?");
+    await bar.locator('button[data-tool="comment"]').click();
+    await expect(page.getByText("Označite dio teksta unutar jednog odlomka.")).toBeVisible();
+    await bar.locator('button[data-tool="focus"]').click();
+    await expect(page.locator('[data-focus="true"]').first()).toBeAttached();
+  });
+  test("1440: the right panel's tabs are the prototype's, in its order, each opens its own content", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await open(page);
+    // The "Prvi koraci" guide opens by itself with the first work and lies over the bar; Escape closes it
+    // (first-steps.spec.ts), so the clicks below reach the tabs.
+    const guide = page.getByRole("region", { name: "Prvi koraci" });
+    await guide.waitFor({ state: "visible", timeout: 5_000 }).catch(() => undefined);
+    if (await guide.isVisible()) {
+      await guide.getByRole("heading", { name: "Prvi koraci" }).press("Escape");
+      await expect(guide).toBeHidden();
+    }
+    // right.js SHORT in the order of DEF.order: Izvori, Komentari, Pregled, Mentor, Asistent; the guide is no tab.
+    const list = page.locator("[data-panel-scroll] [role=tablist]");
+    await expect(list).toBeVisible();
+    const tabs = list.getByRole("tab");
+    await expect(tabs).toHaveCount(5);
+    const names = (await tabs.evaluateAll((all) => all.map((t) => (t.firstChild?.textContent ?? "").trim())));
+    expect(names).toEqual(["Izvori", "Komentari", "Pregled", "Mentor", "Asistent"]);
+
+    // Plain words on the chrome ground, no pill; the open one has the accent line under it and weight 500.
+    const look = await tabs.evaluateAll((all) => all.map((t) => {
+      const s = getComputedStyle(t);
+      return { radius: s.borderTopLeftRadius, height: t.getBoundingClientRect().height, weight: s.fontWeight, line: s.boxShadow, open: t.getAttribute("aria-selected") };
+    }));
+    for (const t of look) {
+      expect(t.radius).toBe("0px");
+      expect(t.height).toBeGreaterThanOrEqual(42);
+    }
+    const shown = look.filter((t) => t.open === "true");
+    expect(shown).toHaveLength(1);
+    expect(shown[0]!.weight).toBe("500");
+    expect(shown[0]!.line).not.toBe("none");
+
+    // Each tab opens its own tabpanel, one at a time, and keeps its name.
+    for (let i = 0; i < 5; i++) {
+      await tabs.nth(i).click();
+      await expect(tabs.nth(i)).toHaveAttribute("aria-selected", "true");
+      const panel = page.locator(`[role=tabpanel][aria-labelledby="${await tabs.nth(i).getAttribute("id")}"]`);
+      await expect(panel).toBeVisible();
+      expect(await page.locator("[data-panel-scroll] [role=tabpanel]").evaluateAll((all) => all.filter((p) => (p as HTMLElement).checkVisibility({ visibilityProperty: true })).length)).toBe(1);
+    }
+
+    // The panel's button sits after the last tab and keeps its name.
+    const settings = page.locator("[data-panel-scroll]").getByRole("button", { name: /Prilagodi desni panel/u });
+    await expect(settings).toBeVisible();
+    expect((await settings.boundingBox())!.x).toBeGreaterThan((await tabs.last().boundingBox())!.x);
+  });
   test("390: the targets stay 44 px", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 900 });
     await open(page);
     expect(await target(page)).toBe("44px");
   });
 
+  // ED-PROTOTIP-USKLADI (7, list): the sheet against editor.css `.sheet` (105), `#ed` (106-115), `.status` (76), the phone (300-319).
+  async function closeGuide(page: Page) {
+    const guide = page.getByRole("region", { name: "Prvi koraci" });
+    await guide.waitFor({ state: "visible", timeout: 5_000 }).catch(() => undefined);
+    if (await guide.isVisible()) {
+      await guide.getByRole("heading", { name: "Prvi koraci" }).press("Escape");
+      await expect(guide).toBeHidden();
+    }
+  }
+
+  test("1920: the sheet is the prototype's paper, title, headings, paragraphs and status bar", async ({ page }) => {
+    await page.setViewportSize({ width: 1920, height: 1000 });
+    const editor = await open(page);
+    await closeGuide(page);
+    const sheet = page.locator("main > .sheet");
+    expect(await sheet.evaluate((s) => (s as HTMLElement).checkVisibility({ visibilityProperty: true }))).toBe(true);
+    const paper = await sheet.evaluate((s) => {
+      const c = getComputedStyle(s);
+      return { width: s.getBoundingClientRect().width, pad: [c.paddingTop, c.paddingRight, c.paddingBottom, c.paddingLeft], radius: c.borderTopLeftRadius, shadow: c.boxShadow, ground: c.backgroundColor, ink: c.color };
+    });
+    expect(paper.width).toBe(820);
+    expect(paper.pad).toEqual(["56px", "50px", "48px", "50px"]);
+    expect(paper.radius).not.toBe("0px");
+    expect(paper.shadow).not.toBe("none");
+    // The paper is the sheet's own colour (`--sheet`), the ink its own (`--ink`): never the page's.
+    expect(paper.ground).toBe(await sheet.evaluate((s) => { const p = document.createElement("i"); p.style.background = "var(--sheet)"; s.appendChild(p); const v = getComputedStyle(p).backgroundColor; p.remove(); return v; }));
+
+    // The title: `#ed h1`, 29 px, weight 500, line 1.15, 1em below.
+    const title = await sheet.locator(":scope > h1").evaluate((h) => { const c = getComputedStyle(h); return { size: c.fontSize, weight: c.fontWeight, line: c.lineHeight, after: c.marginBottom, align: c.textAlign, track: c.letterSpacing }; });
+    expect(title).toEqual({ size: "29px", weight: "500", line: "33.35px", after: "29px", align: "start", track: "-0.58px" });
+
+    // The text and its blocks, drawn on the sheet and measured at once (the editor's own nodes are not touched).
+    const probe = await editor.evaluate((pm) => {
+      const make = (tag: string, attrs: Record<string, string> = {}) => {
+        const e = document.createElement(tag);
+        for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+        e.textContent = "Izmišljen tekst";
+        pm.appendChild(e);
+        return e;
+      };
+      const read = (e: HTMLElement) => { const c = getComputedStyle(e); return { size: c.fontSize, weight: c.fontWeight, style: c.fontStyle, line: c.lineHeight, top: c.marginTop, bottom: c.marginBottom, left: c.marginLeft, align: c.textAlign, drawn: e.checkVisibility({ visibilityProperty: true }) }; };
+      const nodes = [make("p"), make("h1", { "data-chapter-number": "1" }), make("h2", { "data-chapter-number": "1.1" }), make("h3"),
+        make("p", { "data-block": "bullet-item" }), make("p", { "data-block": "quote" })];
+      const out = { body: getComputedStyle(pm).fontSize + "/" + getComputedStyle(pm).lineHeight, min: getComputedStyle(pm).minHeight, p: read(nodes[0]!), h1: read(nodes[1]!), h2: read(nodes[2]!), h3: read(nodes[3]!), bullet: read(nodes[4]!), quote: read(nodes[5]!),
+        number: getComputedStyle(nodes[1]!, "::before").fontStyle };
+      for (const n of nodes) n.remove();
+      return out;
+    });
+    expect(probe.body).toBe("16.5px/28.05px");
+    expect(probe.min).toBe("400px");
+    expect(probe.p).toMatchObject({ size: "16.5px", bottom: "14.85px", align: "justify", drawn: true });
+    // `#ed h2` (the app's chapter): 21 px, 1.7em above and .6em below. Weight 500, not 600: Newsreader is served at 400-500 only.
+    expect(probe.h1).toMatchObject({ size: "21px", weight: "500", line: "26.25px", top: "35.7px", bottom: "12.6px", drawn: true });
+    // `#ed h3` (the app's subchapter): 17.5 px italic, 1.3em above and .5em below.
+    for (const h of [probe.h2, probe.h3]) expect(h).toMatchObject({ size: "17.5px", style: "italic", top: "22.75px", bottom: "8.75px", drawn: true });
+    expect(probe.number).toBe("normal");
+    // The probe's item is the last of its list here, so it has the list's 0.9em below it.
+    expect(probe.bullet).toMatchObject({ left: "21.45px", bottom: "14.85px" });
+    expect(probe.quote).toMatchObject({ size: "15.5px", left: "24.8px", bottom: "13.95px" });
+
+    // The status bar: `.status`, 30 px at least, 12 px, 14 px of side padding, a hairline above.
+    const bar = await page.locator("footer").first().evaluate((f) => { const row = f.parentElement!; const c = getComputedStyle(row); const own = getComputedStyle(f); return { min: c.minHeight, height: row.getBoundingClientRect().height, side: [c.paddingLeft, c.paddingRight], top: c.borderTopWidth, size: own.fontSize, gap: own.columnGap }; });
+    expect(bar).toMatchObject({ min: "30px", side: ["14px", "14px"], top: "1px", size: "12px", gap: "14px" });
+    expect(bar.height).toBeGreaterThanOrEqual(30);
+
+    // The text keeps a visible focus (the one deviation from the prototype, WCAG 2.4.7).
+    await editor.focus();
+    expect(await hiddenFocus(page)).toEqual([]);
+  });
+
+  test("390: the sheet is the prototype's phone page, flat and flush", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 900 });
+    const editor = await open(page);
+    await closeGuide(page);
+    const sheet = page.locator("main > .sheet");
+    expect(await sheet.evaluate((s) => (s as HTMLElement).checkVisibility({ visibilityProperty: true }))).toBe(true);
+    const paper = await sheet.evaluate((s) => { const c = getComputedStyle(s); return { pad: [c.paddingTop, c.paddingRight, c.paddingBottom, c.paddingLeft], radius: c.borderTopLeftRadius, shadow: c.boxShadow, width: s.getBoundingClientRect().width }; });
+    expect(paper.pad).toEqual(["26px", "20px", "34px", "20px"]);
+    expect(paper.radius).toBe("0px");
+    expect(paper.shadow).toBe("none");
+    expect(paper.width).toBeGreaterThanOrEqual(380);
+    expect(await sheet.locator(":scope > h1").evaluate((h) => getComputedStyle(h).fontSize)).toBe("25px");
+    const para = await editor.evaluate((pm) => { const p = document.createElement("p"); p.textContent = "Izmišljen tekst"; pm.appendChild(p); const c = getComputedStyle(p); const r = { align: c.textAlign, hyphens: c.hyphens }; p.remove(); return r; });
+    expect(para).toEqual({ align: "left", hyphens: "manual" });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  });
+
+  // ED-PROTOTIP-USKLADI (8, detalji): the last details against editor.css `.ib` (57), `.rvar` (330), `.rhead` (332), `.racc` (348), `.rfoot` (350),
+  // `.rptt` / `.rpback` (462) and the phone's drawers (286-298).
+  const visible = (locator: ReturnType<Page["locator"]>) => locator.evaluate((e) => (e as HTMLElement).checkVisibility({ visibilityProperty: true }));
+  const pseudo = (locator: ReturnType<Page["locator"]>, which: "::before" | "::after") => locator.evaluate((e, w) => {
+    const s = getComputedStyle(e, w);
+    return { content: s.content, mask: s.maskImage || s.webkitMaskImage };
+  }, which);
+
+  test("1440: the structure button is a masked icon and keeps its name and key", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await open(page);
+    await closeGuide(page);
+    const button = page.locator('[data-editor-chrome] button[data-shell-icon="rail"]');
+    expect(await visible(button)).toBe(true);
+    await expect(button).toHaveAccessibleName("Struktura rada");
+    await expect(button).toHaveAttribute("aria-keyshortcuts", /Control\+\\/);
+    expect(await button.locator("svg").count()).toBe(0);
+    expect((await pseudo(button, "::before")).mask).toMatch(/^url\(.*outline.*\)$/);
+    const box = (await button.boundingBox())!;
+    expect(box.width).toBeCloseTo(36, 0);
+    expect(box.height).toBeCloseTo(36, 0);
+  });
+
+  test("1440: the rail's last details: way of listing, Struktura, accordion, foot", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const editor = await open(page);
+    await closeGuide(page);
+    await editor.click();
+    await page.keyboard.press("Control+End");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("Izmišljeni naslov poglavlja");
+    await page.getByRole("combobox", { name: "Stil odlomka" }).selectOption({ label: "Poglavlje" });
+    const rail = page.locator('aside[aria-label="Struktura rada"]');
+
+    const variant = rail.locator("[data-rail-variant]");
+    await expect(variant).toHaveCSS("border-top-width", "1px");
+    await expect(variant.locator("> span")).toHaveCSS("font-weight", "500");
+    await expect(variant.getByRole("button", { name: /Prilagodi/u })).toHaveCSS("text-decoration-line", "underline");
+
+    const head = rail.locator(".outline__head > h2");
+    await expect(head).toHaveText("Struktura");
+    await expect(head).toHaveCSS("text-transform", "uppercase");
+    await expect(head).toHaveCSS("font-size", "12px");
+
+    const first = rail.locator("[data-rail-sections] > details > summary").first();
+    expect(await visible(first)).toBe(true);
+    await expect(first).toHaveCSS("justify-content", "space-between");
+    expect((await pseudo(first, "::after")).content).toBe('"▸"');
+    await first.click();
+    expect((await pseudo(first, "::after")).content).toBe('"▾"');
+
+    const foot = rail.locator("[data-rail-foot]");
+    expect(await visible(foot)).toBe(true);
+    await expect(foot).toHaveCSS("position", "sticky");
+    await expect(foot).toHaveCSS("border-top-width", "1px");
+  });
+
+  test("390: the rail's drawer has no title bar, only the small close and the foot", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await open(page);
+    await closeGuide(page);
+    await page.locator('[data-editor-chrome] button[data-shell-icon="rail"]').click();
+    const drawer = page.locator('dialog[data-drawer-side="left"]');
+    await expect(drawer).toBeVisible();
+    // The name stays for assistive technology, but nothing of the title bar is drawn.
+    await expect(drawer).toHaveAccessibleName("Struktura rada");
+    expect(await visible(drawer.locator("> :first-child > h2"))).toBe(true);
+    expect((await drawer.locator("> :first-child > h2").boundingBox())!.width).toBeLessThanOrEqual(1);
+    const close = drawer.getByRole("button", { name: "Zatvori" });
+    expect((await close.boundingBox())!.width).toBeLessThanOrEqual(44);
+    await expect(drawer.locator("> :first-child")).toHaveCSS("position", "absolute");
+    const foot = drawer.locator("[data-rail-foot]");
+    await expect(foot).toHaveCSS("position", "sticky");
+    // The foot sits at the drawer's bottom edge.
+    const d = (await drawer.boundingBox())!;
+    const f = (await foot.boundingBox())!;
+    expect(f.y + f.height).toBeCloseTo(d.y + d.height, -1);
+    await close.click();
+    await expect(drawer).toBeHidden();
+  });
+
+  test("390: the panel's drawer has the close at the start of the tabs and the foot at the bottom", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await open(page);
+    await closeGuide(page);
+    await page.getByRole("button", { name: "Bočni panel" }).click();
+    const drawer = page.locator('dialog[data-drawer-side="right"]');
+    await expect(drawer).toBeVisible();
+    const close = drawer.getByRole("button", { name: "Zatvori" });
+    const tabs = drawer.getByRole("tab");
+    expect((await close.boundingBox())!.x).toBeLessThan((await tabs.first().boundingBox())!.x);
+    expect((await close.boundingBox())!.width).toBeLessThanOrEqual(44);
+    await expect(drawer.locator("> :first-child")).toHaveCSS("position", "absolute");
+    const scroll = drawer.locator("[data-panel-scroll]");
+    const s = (await scroll.boundingBox())!;
+    const d = (await drawer.boundingBox())!;
+    const footer = drawer.locator("[data-panel-footer]");
+    if (await footer.count() > 0) {
+      const f = (await footer.boundingBox())!;
+      expect(f.y).toBeGreaterThanOrEqual(s.y + s.height - 1);
+      expect(f.y + f.height).toBeCloseTo(d.y + d.height, -1);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  });
   for (const theme of ["dark", "light"] as const) {
     test(`axe 1280 ${theme}`, async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 900 });
