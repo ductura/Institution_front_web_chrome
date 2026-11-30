@@ -1228,3 +1228,24 @@
     display: none;
   }
 }
+
+/*
+ * VIZ-OBAVIJESTI: while the notification panel is open on a wide screen the page makes room for it (the panel is
+ * 376 px and 8 px from the edge), so it covers nothing; the bell sets data-obavijesti on the root. Narrower, the
+ * panel floats over the page. The page glides by a transition, left alone for those who asked for less motion.
+ */
+@media (min-width: 1100px) {
+  :global(:root[data-obavijesti="open"]) .shell {
+    padding-inline-end: 384px;
+  }
+}
+
+@media (min-width: 1100px) and (prefers-reduced-motion: no-preference) {
+  .shell {
+    transition: padding-inline-end 0.16s cubic-bezier(0.65, 0, 0.35, 1);
+  }
+
+  :global(:root[data-obavijesti="open"]) .shell {
+    transition-duration: 0.25s;
+  }
+}

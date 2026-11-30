@@ -12,6 +12,8 @@ const EXTENDED = "6e2f3a41-5b6c-4d7e-8f90-a1b2c3d4e522";
 const N1 = "00000000-0000-4000-8000-00000000f101";
 const N2 = "00000000-0000-4000-8000-00000000f102";
 const N3 = "00000000-0000-4000-8000-00000000f103";
+const N4 = "00000000-0000-4000-8000-00000000f104";
+const QUESTIONNAIRE = "b0000000-0000-4000-8000-000000000001";
 
 async function axe(page: Page) {
   const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
@@ -39,6 +41,8 @@ async function student(page: Page) {
       { id: N3, kind: "deadline_reminder", targetId: EXTENDED, createdAt: "2026-11-19T08:00:00.000Z", readAt: "2026-11-19T09:00:00.000Z" },
     ], nextBefore: null },
   }));
+  // The questionnaires page of the inbox (SRV #1167): empty here; one test below brings a line.
+  await page.route("**/api/v1/notifications/questionnaires", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
   await page.route("**/api/v1/notifications/*/read", (route) => {
     seen.reads.push(new URL(route.request().url()).pathname);
     expect(route.request().method()).toBe("POST");
@@ -86,6 +90,19 @@ test("P-1: the bell counts only known unread kinds, opens the list, and marks an
   await list.getByRole("link", { name: /Nova verzija zadatka/ }).click();
   await expect(page).toHaveURL(new RegExp(`/aplikacija/zadatak/${LATE}$`));
   await expect.poll(() => seen.reads).toEqual([`/api/v1/notifications/${N1}/read`]);
+});
+
+test("VIZ-OBAVIJESTI: an opened questionnaire is a line of the bell, leads to the questionnaires and is marked read on the way", async ({ page }) => {
+  const seen = await student(page);
+  await page.route("**/api/v1/notifications/questionnaires", (route) => route.fulfill({
+    json: { notifications: [{ id: N4, kind: "questionnaire_opened", targetId: QUESTIONNAIRE, courseId: COURSE, createdAt: "2026-11-21T08:00:00.000Z", readAt: null }], nextBefore: null },
+  }));
+  await page.goto("/aplikacija/zadaci");
+  await page.getByRole("button", { name: "Obavijesti, nepročitanih: 2" }).click();
+  const list = page.getByRole("dialog", { name: "Popis obavijesti" });
+  await list.getByRole("link", { name: /Otvoren je novi upitnik/ }).click();
+  await expect(page).toHaveURL(/\/aplikacija\/zadaci\/upitnici$/);
+  await expect.poll(() => seen.reads).toEqual([`/api/v1/notifications/${N4}/read`]);
 });
 
 test("P-1: an unavailable inbox says so and does not claim there are none", async ({ page }) => {
@@ -151,7 +168,8 @@ test("P-1: the bell works from the keyboard: Enter opens the list, Tab reaches a
   await page.keyboard.press("Enter");
   await expect(list).toBeVisible();
   let reached = false;
-  for (let i = 0; i < 4 && !reached; i += 1) {
+  // The focus enters at the heading: close, "Sve", "Nepročitane" and the first line with its tick come before this link.
+  for (let i = 0; i < 12 && !reached; i += 1) {
     await page.keyboard.press("Tab");
     reached = await list.getByRole("link", { name: /Rok za zadatak Esej o izmišljenom gradu: / }).evaluate((el) => el === document.activeElement);
   }

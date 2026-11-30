@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { InboxItem } from "./inbox";
-import { applyMarked, applyRead, entriesOf, INITIAL, textOf, unreadOf } from "./notifications-state";
+import { applyMarked, applyRead, applyReads, entriesOf, INITIAL, textOf, unreadOf } from "./notifications-state";
 
 const n = (id: string, readAt: string | null, kind: InboxItem["kind"] = "comment_posted"): InboxItem =>
   ({ id, kind, targetId: "t" + id, createdAt: "2026-11-03T09:14:00.000Z", readAt });
@@ -48,5 +48,22 @@ describe("P-2 deadline reminder", () => {
   it("shows it in the bell's entries", () => {
     const [e] = entriesOf(applyRead(INITIAL, page([reminder])), () => "/zadatak/t1", known);
     expect(e!.text.startsWith("Rok za zadatak Esej o izmišljenom gradu: ")).toBe(true);
+  });
+});
+
+describe("VIZ-OBAVIJESTI the two routes together", () => {
+  const q = (id: string, createdAt: string): InboxItem => ({ id, kind: "questionnaire_opened", targetId: "q" + id, createdAt, readAt: null });
+  it("merges newest first and gives the questionnaire its own icon and route", () => {
+    const state = applyReads(INITIAL, page([n("1", null)]), page([q("2", "2026-11-04T09:00:00.000Z")]));
+    expect(state.items.map((i) => i.id)).toEqual(["2", "1"]);
+    const [first] = entriesOf(state, (i) => `/x/${i.id}`);
+    expect(first).toMatchObject({ id: "2", kind: "questionnaire", text: "Otvoren je novi upitnik" });
+  });
+  it("a failed questionnaire read keeps the questionnaire lines already known; a failed main read is unavailable", () => {
+    const a = applyReads(INITIAL, page([n("1", null)]), page([q("2", "2026-11-04T09:00:00.000Z")]));
+    const b = applyReads(a, page([n("1", null)]), { kind: "unavailable" });
+    expect(b.status).toBe("ready");
+    expect(b.items.map((i) => i.id)).toEqual(["2", "1"]);
+    expect(applyReads(a, { kind: "unavailable" }, page([])).status).toBe("unavailable");
   });
 });
