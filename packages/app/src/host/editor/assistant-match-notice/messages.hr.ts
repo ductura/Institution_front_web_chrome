@@ -20,6 +20,8 @@ export const noticeText = {
   conflict: "Za ovaj dio objašnjenje je već zabilježeno.",
   signedOut: "Sesija je istekla. Prijavi se ponovno.",
   dismiss: "Sakrij obavijest",
+  // VIZ-PREGLED: one row per match under a single title when there are several.
+  place: (n: number) => `${n}. mjesto`,
   // ED-38: the line in the "Uz tekst" alert row (prune.js `ctxAlerts`).
   row: (n: number) => `${n} ${pluralHr(n, "mjesto se podudara", "mjesta se podudaraju", "mjesta se podudara")} s odgovorom pomoćnika`,
 } as const;
