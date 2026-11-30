@@ -214,7 +214,7 @@ function Codebook({ codes, busy, setBusy, call, setNote, lost, reconcile }: Shar
         actions={asking === null ? null : (
           <>
             <Button tone="quiet" disabled={busy} onClick={() => setAsking(null)}>{t.confirmNo}</Button>
-            <Button busy={busy} onClick={() => void remove(asking, true)}>{busy ? t.removing : t.confirmCodeYes}</Button>
+            <Button tone="danger" busy={busy} onClick={() => void remove(asking, true)}>{busy ? t.removing : t.confirmCodeYes}</Button>
           </>
         )}
       >

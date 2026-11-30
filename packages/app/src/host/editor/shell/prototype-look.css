@@ -289,6 +289,54 @@
   flex: 1; margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-3);
 }
 
+/* ED-PROTO-JEDNAKO (L3): the ≡ and ⧉ at the head's end are the prototype's `.mini` (26 px square, a hairline frame, `.mini.on` a soft
+   ground); they are drawn glyphs, not words, so they lose the underline of the head's word buttons. 36 px where the prototype's
+   `.mini` grows (touch). */
+:root[data-editor-look] .outline__head > button.outline__mini {
+  inline-size: 26px; block-size: 26px; padding: 0; justify-content: center; text-decoration: none; font-size: 14px; line-height: 1;
+  color: var(--ink-2); border: 1px solid var(--rule-2); border-radius: 0;
+}
+:root[data-editor-look] .outline__head > button.outline__mini:hover { background: var(--hover); color: var(--ink); }
+:root[data-editor-look] .outline__head > button.outline__mini[aria-pressed="true"] { background: var(--selected); color: var(--ink); }
+@media (pointer: coarse) {
+  :root[data-editor-look] .outline__head > button.outline__mini { inline-size: 36px; block-size: 36px; }
+}
+
+/* ED-PROTO-JEDNAKO (L4): "Traži naslov" and its chips (`.rtools`, `.rtools .in`, `.rchips .chip`). */
+:root[data-editor-look] [data-rail-tools] { margin: 0 4px 8px; }
+:root[data-editor-look] [data-rail-tools] > input {
+  display: block; inline-size: 100%; block-size: 30px; padding: 0 8px; font-size: 12.5px; color: var(--ink);
+  background: var(--card); border: 1px solid var(--rule-2); border-radius: 0;
+}
+:root[data-editor-look] [data-rail-tools] > div { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+:root[data-editor-look] [data-rail-tools] [data-chip] {
+  inline-size: auto; min-inline-size: 0; min-block-size: 0; padding: 1px 8px; font-size: 11.5px; color: var(--ink-2);
+  background: transparent; border: 1px solid var(--rule-2); border-radius: 0; box-shadow: none; cursor: pointer;
+}
+:root[data-editor-look] [data-rail-tools] [data-chip]:hover { background: var(--hover); color: var(--ink); }
+@media (pointer: coarse) {
+  :root[data-editor-look] [data-rail-tools] > input { block-size: 40px; }
+  :root[data-editor-look] [data-rail-tools] [data-chip] { min-block-size: 34px; padding: 0 10px; }
+}
+
+/* ED-PROTO-JEDNAKO (L6): the thesis (`.thesis`, `.clamp2`) is a dashed button, two lines at most; the work's title (`.rtitle`) is a line
+   in the display face with no number, above the chapters. */
+:root[data-editor-look] .rail-thesis {
+  display: block; inline-size: 100%; min-block-size: 0; padding: 8px; margin-bottom: 8px; text-align: start;
+  font-family: var(--ff-display, inherit); font-size: 14px; line-height: 1.4; color: var(--ink-2);
+  background: transparent; border: 1px dashed var(--rule-2); border-radius: 0; box-shadow: none; cursor: pointer;
+}
+:root[data-editor-look] .rail-thesis:hover:not(:disabled) { background: var(--hover); }
+:root[data-editor-look] .rail-thesis > span {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 13.5px;
+}
+:root[data-editor-look] button.outline__title {
+  display: block; inline-size: 100%; min-inline-size: 0; min-block-size: 0; padding: 6px 8px; margin-bottom: 4px; text-align: start;
+  font-family: var(--ff-display, inherit); font-size: 15px; font-weight: 400; line-height: 1.3; color: var(--ink);
+  background: transparent; border-color: transparent; border-radius: 0; box-shadow: none;
+}
+:root[data-editor-look] button.outline__title:hover { background: var(--hover); }
+
 /* The lower parts are the prototype's accordion (`.raccs`, `.racc`): words at the left, ▸ / ▾ at the right, a hairline between. */
 :root[data-editor-look] [data-rail-sections] { margin-top: 14px; border-top: 1px solid var(--rule-2); padding-bottom: 8px; }
 :root[data-editor-look] [data-rail-sections] > details { border: 0; border-bottom: 1px solid var(--rule-2); border-radius: 0; background: transparent; }
@@ -340,3 +388,8 @@
 :root[data-editor-look] dialog[data-drawer-side="right"] [data-panel-scroll] .panel-tabs__list,
 :root[data-editor-look] dialog[data-drawer-side="right"] [data-panel-scroll] [data-context-heading],
 :root[data-editor-look] dialog[data-drawer-side="right"] [data-panel-scroll] > [role="group"] { padding-inline-start: 44px; }
+
+/* Daniel 30. 11.: the left rail has no rounded corners, on any side (the prototype's radius is not carried over). The floating
+   "Više radnji" popover keeps its own radius. */
+:root[data-editor-look] :is([data-rail-variant], .outline__item, .outline__item > button, .outline__head button, [data-next-step],
+  [data-next-step] button, [data-rail-tools] *, [data-rail-thesis] *, button.outline__title, .rail-thesis) { border-radius: 0; }

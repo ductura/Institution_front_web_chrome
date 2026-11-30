@@ -1,9 +1,10 @@
 // WEB-NUZ-NZ NZ-2 and NZ-10: the N-17 port over createApi with a stand-in transport. One course or all,
 // the rows joined with the course's students, the submissions and the extensions; invented data only.
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { createApi } from "../../../../../src/client/api";
 import { overviewPort } from "./overview";
+import { forgetTeamReads } from "./teaching-team/team-read";
 import type { N17Card } from "./n17/model";
 
 const K1 = "00000000-0000-4000-8000-0000000000c1";
@@ -56,6 +57,23 @@ function client(answers: Record<string, unknown>, asked: string[] = []) {
 }
 
 describe("N-17 overview port (NZ-2, NZ-10)", () => {
+  beforeEach(forgetTeamReads);
+  it("SKP-9: a course the caller is not on (403 on the team view) has the role unknown, no failure, and is asked once", async () => {
+    const asked: string[] = [];
+    const inner = client(ANSWERS, asked);
+    const call = () => {
+      const api = inner();
+      return ((id: string, input: never) => id === "institution.teaching-team-view.get"
+        ? (asked.push("team-view"), Promise.resolve({ ok: false, status: 403, code: "forbidden" }))
+        : (api as (i: string, n: never) => unknown)(id, input)) as unknown as ReturnType<typeof inner>;
+    };
+    const first = await overviewPort({ course: K1, task: null }, call).read();
+    if (first.kind !== "ready") throw new Error(first.kind);
+    expect(first.cards[0]!.role).toBe("unknown");
+    expect(first.cards[0]!.rows).not.toBeNull();
+    await overviewPort({ course: K1, task: null }, call).read();
+    expect(asked.filter((p) => p === "team-view")).toHaveLength(1);
+  });
   it("reads only the course of `?kolegij=` and joins the version, the state and the document", async () => {
     const asked: string[] = [];
     const read = await overviewPort({ course: K1, task: null }, client(ANSWERS, asked)).read();

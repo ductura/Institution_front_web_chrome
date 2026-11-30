@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  API_REWRITE,
   DEFAULT_INSTITUTION_SERVER,
   institutionRedirects,
   institutionRewrites,
@@ -40,6 +41,14 @@ describe("institutionRewrites", () => {
         basePath: false,
       });
     }
+  });
+
+  it("on a standalone Vercel deployment leaves the API to vercel.json and the app's signing route (WEB-IP-LANAC)", () => {
+    for (const env of ["production", "development", undefined]) {
+      expect(institutionRewrites(SERVER, env, true).map((rule) => rule.source)).not.toContain("/api/v1/:path*");
+      expect(institutionRewrites(SERVER, env, true).some((rule) => rule.destination.includes("/api/v1/"))).toBe(false);
+    }
+    expect(API_REWRITE).toEqual({ source: "/api/v1/:path*", destination: "/aplikacija/api/v1/:path*" });
   });
 
   it("has no role switch route in a production build", () => {

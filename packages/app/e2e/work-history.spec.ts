@@ -1,4 +1,4 @@
-// ED-16 (NF2-P14): one way into the work's history, "Povijest i usporedba". The header button, the
+// ED-16 (NF2-P14): one way into the work's history, "Povijest i usporedba". The Prikaz menu item, the
 // Raspored menu and Ctrl+K open the same dialog: the list "Verzije rada (n)", one version only for
 // reading, and the comparison of sent versions only. The server is the VIZ "puno" scenario with the
 // version reads answered per test. Every text and identifier is invented.
@@ -69,6 +69,14 @@ async function press(page: Page, name: string) {
   await page.keyboard.press("Enter");
 }
 
+/** ED-PROTO-JEDNAKO (H1): the top bar has no "Povijest" button; the history opens from "Povijest rada" in the toolbar's Prikaz menu. */
+async function openHistory(page: Page) {
+  const view = page.locator('[data-editor-chrome] button[data-tool="view"]');
+  await view.focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("menuitem", { name: "Povijest rada" }).click();
+}
+
 for (const { width, theme } of [{ width: 1280, theme: "dark" as const }, { width: 390, theme: "light" as const }]) {
   test.describe(`ED-16 Povijest i usporedba ${width} px, ${theme}`, () => {
     test.use({ viewport: { width, height: 900 } });
@@ -76,7 +84,7 @@ for (const { width, theme } of [{ width: 1280, theme: "dark" as const }, { width
     test("Povijest lists the versions, shows one only for reading and compares sent ones", async ({ page }, info) => {
       const { dialog } = await openEditor(page, versions(FULL));
       await setTheme(page, theme);
-      await press(page, "Povijest");
+      await openHistory(page);
       await expect(dialog.getByRole("heading", { name: "Povijest i usporedba" })).toBeVisible();
       await expect(dialog.getByRole("heading", { name: "Verzije rada (3)" })).toBeVisible();
       const rows = dialog.getByRole("listitem");
@@ -104,7 +112,7 @@ for (const { width, theme } of [{ width: 1280, theme: "dark" as const }, { width
     test("an unavailable list keeps the local text and Pokušaj ponovno asks again", async ({ page }, info) => {
       const { dialog, asked, answer } = await openEditor(page, { status: 503, json: { error: "unavailable" } });
       await setTheme(page, theme);
-      await press(page, "Povijest");
+      await openHistory(page);
       await expect(dialog.getByRole("alert")).toHaveText("Verzije trenutačno nije moguće dohvatiti. Tekst na ovom uređaju je netaknut.");
       await axe(page, info, `work-history-error-${width}-${theme}`);
       const before = asked.length;
@@ -121,13 +129,13 @@ test.describe("ED-16 Povijest i usporedba, stanja i ulazi", () => {
 
   test("while the list is read the dialog says it is loading", async ({ page }) => {
     const { dialog } = await openEditor(page, "hang");
-    await press(page, "Povijest");
+    await openHistory(page);
     await expect(dialog.getByRole("status")).toHaveText("Učitavam verzije…");
   });
 
   test("with one sent version there is nothing to compare", async ({ page }) => {
     const { dialog } = await openEditor(page, versions([FULL[0]!, FULL[1]!]));
-    await press(page, "Povijest");
+    await openHistory(page);
     await expect(dialog.getByRole("heading", { name: "Verzije rada (2)" })).toBeVisible();
     await expect(dialog.getByText("Za usporedbu su potrebne dvije poslane verzije.", { exact: false })).toBeVisible();
     await expect(dialog.getByRole("combobox")).toHaveCount(0);

@@ -4,7 +4,7 @@
 // ("Predano" without a time, the contract has none), "Rok" only for what is not
 // submitted, the same filter as before (search and year, A-10), skeleton, a real
 // "Pokušaj ponovno" and the empty state with the enrol link.
-import { Button, Select, TextField } from "@ductura/ui";
+import { Button, SearchField, Select } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/index.ts";
 import { studentHostHr as messagesHr } from "../i18n/messages.hr.ts";
@@ -64,7 +64,7 @@ export function MyWorksPage({ filter }: { filter: WorksFilter }) {
       {ready && items.length > 0 ? (
         <>
           <form key={JSON.stringify([filter.q, filter.year, stateFilter])} className={own.filter} method="get" action={here} role="search">
-            <TextField label={w.search} type="search" name="q" defaultValue={filter.q} maxLength={200} autoComplete="off" />
+            <SearchField label={w.search} name="q" defaultValue={filter.q} maxLength={200} />
             <Select label={w.year} name="godina" defaultValue={filter.year} autoComplete="off"
               placeholder={w.allYears} options={years.map((y) => ({ value: y, label: yearLabel(y) }))} />
             <Select label={t.filterState} name="stanje" defaultValue={stateFilter} autoComplete="off"
