@@ -1,8 +1,15 @@
 // WEB-02: the /api/v1 bridge of the Next.js app, over a fake transport.
+// WEB-IP-LANAC: the signed client address (edge-ip.ts) on both ways to the server.
+import { readdirSync, readFileSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { cookieTransport, forwardToServer } from "./api";
-import { DEFAULT_SERVER_URL, institutionServerUrl } from "./server";
+import { cookieTransport, forwardToServer, isClientIpHeader, wireMethod } from "./api";
+import {
+  canonicalIp, CLIENT_IP_HEADER, CLIENT_IP_SIG_HEADER, CLIENT_IP_TS_HEADER, clientIpMessage, clientIpStamp, edgeIpKey,
+  platformClientIp, signClientIp,
+} from "./edge-ip";
+import { currentRequestHeaders, DEFAULT_SERVER_URL, institutionServerUrl, serverTransport } from "./server";
 
 type Seen = { url: string; init: RequestInit };
 
@@ -104,5 +111,222 @@ describe("cookieTransport", () => {
     const { seen, transport } = fakeServer(() => Response.json({}));
     await cookieTransport("", transport)("http://srv.test/api/v1/me");
     expect(new Headers(seen[0]?.init.headers).has("cookie")).toBe(false);
+  });
+});
+
+// The shared vector of SRV-IP-LANAC and WEB-IP-LANAC (Ductus#2063): key 32 bytes of 0x01, this exact message.
+const VECTOR_KEY = "\u0001".repeat(32);
+const VECTOR_MESSAGE = "v1|192.0.2.10|1700000000|GET|/api/v1/session";
+const VECTOR_SIG = "d11aSaAI0Qtup0kyjD7AoMmNDA1aNTVK8xJQXmc-S-0";
+const ON_VERCEL = { VERCEL: "1", DUCTURA_EDGE_IP_KEY: VECTOR_KEY };
+const AT_VECTOR_TIME = () => 1_700_000_000_123;
+const FORGED = { "x-ductura-client-ip": "203.0.113.66", "x-ductura-client-ip-ts": "1700000000", "X-Ductura-Client-IP-Sig": "forged", "x-ductura-client-ip-extra": "1" };
+
+function clientIpOf(init: RequestInit | undefined): Record<string, string> {
+  const out: Record<string, string> = {};
+  new Headers(init?.headers).forEach((value, name) => {
+    if (isClientIpHeader(name)) out[name] = value;
+  });
+  return out;
+}
+
+describe("edge-ip: the signature", () => {
+  it("matches the fixed vector of the contract", async () => {
+    const key = edgeIpKey({ DUCTURA_EDGE_IP_KEY: VECTOR_KEY });
+    expect(key).toEqual(new Uint8Array(32).fill(1));
+    expect(clientIpMessage("192.0.2.10", "1700000000", "GET", "/api/v1/session")).toBe(VECTOR_MESSAGE);
+    expect(await signClientIp(key as Uint8Array<ArrayBuffer>, VECTOR_MESSAGE)).toBe(VECTOR_SIG);
+  });
+
+  it("changes with every part of the message", async () => {
+    const key = new Uint8Array(32).fill(1);
+    for (const message of ["v1|192.0.2.11|1700000000|GET|/api/v1/session", "v1|192.0.2.10|1700000001|GET|/api/v1/session",
+      "v1|192.0.2.10|1700000000|POST|/api/v1/session", "v1|192.0.2.10|1700000000|GET|/api/v1/me", "v2|192.0.2.10|1700000000|GET|/api/v1/session"]) {
+      expect(await signClientIp(key, message)).not.toBe(VECTOR_SIG);
+    }
+  });
+
+  it("signs with the first of two keys (rotation) and refuses a key under 32 bytes", () => {
+    const second = "b".repeat(40);
+    expect(edgeIpKey({ DUCTURA_EDGE_IP_KEY: ` ${"a".repeat(32)} , ${second}` })).toEqual(new TextEncoder().encode("a".repeat(32)));
+    for (const value of [undefined, "", "  ", "a".repeat(31), `,${second}`, `${"a".repeat(31)},${second}`]) {
+      expect(edgeIpKey({ DUCTURA_EDGE_IP_KEY: value })).toBeNull();
+    }
+  });
+});
+
+describe("edge-ip: the address", () => {
+  it("writes IPv4 and IPv6 canonically", () => {
+    expect(canonicalIp("192.0.2.10")).toBe("192.0.2.10");
+    expect(canonicalIp("2001:DB8:0:0:0:0:0:1")).toBe("2001:db8::1");
+    expect(canonicalIp("2001:db8:0:1:1:1:1:1")).toBe("2001:db8:0:1:1:1:1:1");
+    expect(canonicalIp("::1")).toBe("::1");
+    expect(canonicalIp("::ffff:192.0.2.10")).toBe("192.0.2.10");
+  });
+
+  it("refuses anything that is not one address", () => {
+    for (const value of ["", "192.0.2", "192.0.2.256", "192.000.002.010", "01.2.3.4", "192.0.2.10:443", "[2001:db8::1]",
+      "fe80::1%eth0", "2001:db8::1::2", "1.2.3.4, 5.6.7.8", "localhost", "192.0.2.10 ", "2001:db8:::1", "::g"]) {
+      expect(canonicalIp(value), value).toBeNull();
+    }
+  });
+
+  it("is taken only from the platform's own header, and only on Vercel", () => {
+    const incoming = new Headers({ "x-vercel-forwarded-for": "192.0.2.10", "x-forwarded-for": "203.0.113.1", "x-real-ip": "203.0.113.2" });
+    expect(platformClientIp(incoming, { VERCEL: "1" })).toBe("192.0.2.10");
+    expect(platformClientIp(incoming, {})).toBeNull();
+    expect(platformClientIp(incoming, { VERCEL: "0" })).toBeNull();
+    expect(platformClientIp(new Headers({ "x-forwarded-for": "203.0.113.1", "x-real-ip": "203.0.113.2" }), { VERCEL: "1" })).toBeNull();
+    expect(platformClientIp(new Headers({ "x-vercel-forwarded-for": "192.0.2.10, 203.0.113.1" }), { VERCEL: "1" })).toBeNull();
+  });
+});
+
+describe("forwardToServer with the client address", () => {
+  it("sends the signed address for the path and method the server sees", async () => {
+    const { seen, transport } = fakeServer(() => Response.json({}));
+    const request = new Request("http://web.test/api/v1/session?x=1", { headers: { "x-vercel-forwarded-for": "192.0.2.10" } });
+    await forwardToServer(request, "http://srv.test", transport, clientIpStamp(request.headers, ON_VERCEL, AT_VECTOR_TIME));
+    expect(clientIpOf(seen[0]?.init)).toEqual({
+      [CLIENT_IP_HEADER]: "192.0.2.10", [CLIENT_IP_TS_HEADER]: "1700000000", [CLIENT_IP_SIG_HEADER]: VECTOR_SIG,
+    });
+  });
+
+  it("drops the client's own x-ductura-client-ip* headers, with and without a key", async () => {
+    for (const env of [{}, ON_VERCEL, { VERCEL: "1" }]) {
+      const { seen, transport } = fakeServer(() => Response.json({}));
+      const request = new Request("http://web.test/api/v1/session", { headers: FORGED });
+      await forwardToServer(request, "http://srv.test", transport, clientIpStamp(request.headers, env, AT_VECTOR_TIME));
+      expect(clientIpOf(seen[0]?.init)).toEqual({});
+    }
+    const { seen, transport } = fakeServer(() => Response.json({}));
+    const request = new Request("http://web.test/api/v1/session", { headers: { ...FORGED, "x-vercel-forwarded-for": "192.0.2.10" } });
+    await forwardToServer(request, "http://srv.test", transport, clientIpStamp(request.headers, ON_VERCEL, AT_VECTOR_TIME));
+    expect(clientIpOf(seen[0]?.init)).toEqual({
+      [CLIENT_IP_HEADER]: "192.0.2.10", [CLIENT_IP_TS_HEADER]: "1700000000", [CLIENT_IP_SIG_HEADER]: VECTOR_SIG,
+    });
+  });
+
+  it("drops them also without any stamp (the call as before WEB-IP-LANAC)", async () => {
+    const { seen, transport } = fakeServer(() => Response.json({}));
+    await forwardToServer(new Request("http://web.test/api/v1/me", { headers: FORGED }), "http://srv.test", transport);
+    expect(clientIpOf(seen[0]?.init)).toEqual({});
+  });
+
+  it("sends nothing without a key, off Vercel, or with an address that is not canonical", async () => {
+    for (const [env, address] of [[{ VERCEL: "1" }, "192.0.2.10"], [{ DUCTURA_EDGE_IP_KEY: VECTOR_KEY }, "192.0.2.10"],
+      [ON_VERCEL, "192.0.2.10:1"], [ON_VERCEL, ""]] as const) {
+      const { seen, transport } = fakeServer(() => Response.json({}));
+      const request = new Request("http://web.test/api/v1/session", { headers: { "x-vercel-forwarded-for": address } });
+      await forwardToServer(request, "http://srv.test", transport, clientIpStamp(request.headers, env, AT_VECTOR_TIME));
+      expect(seen).toHaveLength(1);
+      expect(clientIpOf(seen[0]?.init)).toEqual({});
+    }
+  });
+
+  it("goes on without the headers when the stamp fails", async () => {
+    const { seen, transport } = fakeServer(() => Response.json({}));
+    const res = await forwardToServer(new Request("http://web.test/api/v1/me"), "http://srv.test", transport, async (headers) => {
+      headers.set(CLIENT_IP_HEADER, "192.0.2.10");
+      throw new Error("no clock");
+    });
+    expect(res.status).toBe(200);
+    expect(clientIpOf(seen[0]?.init)).toEqual({});
+  });
+});
+
+describe("serverTransport (server-side reads) with the client address", () => {
+  it("signs the call's own method and path, from the request being rendered", async () => {
+    const { seen, transport } = fakeServer(() => Response.json({}));
+    const incoming = async () => new Headers({ "x-vercel-forwarded-for": "192.0.2.10", cookie: "s=abc" });
+    const stamp = clientIpStamp(incoming, ON_VERCEL, AT_VECTOR_TIME);
+    await cookieTransport("s=abc", transport, stamp)("http://srv.test/api/v1/session?y=2", { headers: { "x-ductura-client-ip": "203.0.113.66" } });
+    await cookieTransport("s=abc", transport, stamp)(new Request("http://srv.test/api/v1/session", { method: "post" }));
+    expect(clientIpOf(seen[0]?.init)).toEqual({
+      [CLIENT_IP_HEADER]: "192.0.2.10", [CLIENT_IP_TS_HEADER]: "1700000000", [CLIENT_IP_SIG_HEADER]: VECTOR_SIG,
+    });
+    expect(new Headers(seen[0]?.init.headers).get("cookie")).toBe("s=abc");
+    const key = new Uint8Array(32).fill(1);
+    expect(clientIpOf(seen[1]?.init)[CLIENT_IP_SIG_HEADER]).toBe(await signClientIp(key, "v1|192.0.2.10|1700000000|POST|/api/v1/session"));
+  });
+
+  it("adds nothing outside a request (no next/headers scope) or without a key", async () => {
+    expect(await currentRequestHeaders()).toBeNull();
+    const { seen, transport } = fakeServer(() => Response.json({}));
+    await serverTransport("s=abc", transport)("http://srv.test/api/v1/me", { headers: FORGED });
+    await serverTransport("s=abc", transport, new Headers({ "x-vercel-forwarded-for": "192.0.2.10" }))("http://srv.test/api/v1/me");
+    expect(seen).toHaveLength(2);
+    for (const call of seen) {
+      expect(clientIpOf(call.init)).toEqual({});
+      expect(new Headers(call.init.headers).get("cookie")).toBe("s=abc");
+    }
+  });
+
+  it("puts Fetch's method spelling on the wire", () => {
+    expect(wireMethod(undefined)).toBe("GET");
+    expect(wireMethod("post")).toBe("POST");
+    expect(wireMethod("patch")).toBe("patch");
+    expect(wireMethod("PATCH")).toBe("PATCH");
+  });
+});
+
+// The key and the signing stay on the server: edge-ip.ts is imported by server.ts only, server.ts imports
+// next/headers (Next refuses it in a client module), and no module a "use client" file reaches imports either.
+describe("edge-ip stays out of the browser bundle", () => {
+  const ROOT = resolve(import.meta.dirname, "../..");
+  const SOURCE = /\.(?:ts|tsx|mts|js|jsx|mjs)$/;
+  const TEST = /\.(?:test|spec)\.[cm]?[jt]sx?$/;
+  const SKIP = new Set(["node_modules", ".git", ".next", "dist", "e2e", "test-results", "playwright-report", "_cekanje"]);
+
+  function walk(dir: string, out: string[] = []): string[] {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (SKIP.has(entry.name)) continue;
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) walk(path, out);
+      else if (SOURCE.test(entry.name) && !TEST.test(entry.name)) out.push(path);
+    }
+    return out;
+  }
+
+  const files = ["src", "packages/app"].flatMap((dir) => walk(join(ROOT, dir)));
+  const known = new Set(files);
+  const text = new Map(files.map((file) => [file, readFileSync(file, "utf8")]));
+
+  function resolveImport(from: string, spec: string): string | null {
+    const base = spec.startsWith("@/") ? join(ROOT, "src", spec.slice(2)) : spec.startsWith(".") ? resolve(dirname(from), spec) : null;
+    if (base === null) return null;
+    for (const candidate of [base, ...[".ts", ".tsx", ".js", ".mjs", "/index.ts", "/index.tsx"].map((ext) => base + ext)]) {
+      if (known.has(candidate)) return candidate;
+    }
+    return null;
+  }
+
+  function imports(file: string): string[] {
+    const found = [...(text.get(file) ?? "").matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*)["'`]([^"'`]+)["'`]/g)];
+    return found.map((m) => resolveImport(file, m[1] ?? "")).filter((path): path is string => path !== null);
+  }
+
+  const edgeIp = join(ROOT, "src/client/edge-ip.ts");
+  const server = join(ROOT, "src/client/server.ts");
+
+  it("edge-ip.ts is imported by server.ts only, and server.ts imports next/headers", () => {
+    const importers = files.filter((file) => imports(file).includes(edgeIp)).map((file) => relative(ROOT, file));
+    expect(importers).toEqual(["src/client/server.ts"]);
+    expect(text.get(server)).toMatch(/from "next\/headers"/);
+    expect(imports(join(ROOT, "src/client/api.ts"))).not.toContain(edgeIp);
+  });
+
+  it("no module a client component reaches imports server.ts or edge-ip.ts", () => {
+    const clientEntries = files.filter((file) => /^\s*(?:\/\/[^\n]*\n\s*|\/\*[\s\S]*?\*\/\s*)*["']use client["']/.test(text.get(file) ?? ""));
+    expect(clientEntries.length).toBeGreaterThan(0);
+    const reached = new Set<string>();
+    const queue = [...clientEntries];
+    while (queue.length > 0) {
+      const file = queue.pop() as string;
+      if (reached.has(file)) continue;
+      reached.add(file);
+      queue.push(...imports(file));
+    }
+    expect([...reached].filter((file) => file === server || file === edgeIp).map((file) => relative(ROOT, file))).toEqual([]);
+    expect(reached.has(join(ROOT, "src/client/api.ts"))).toBe(true);
   });
 });

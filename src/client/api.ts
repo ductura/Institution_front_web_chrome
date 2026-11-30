@@ -642,6 +642,43 @@ const NOT_FORWARDED: ReadonlySet<string> = new Set([
   "connection", "keep-alive", "proxy-connection", "proxy-authenticate", "proxy-authorization", "te", "trailer",
   "transfer-encoding", "upgrade", "host", "content-length",
 ]);
+/**
+ * WEB-IP-LANAC: the signed client address the institution server trusts (x-ductura-client-ip, -ts, -sig) is
+ * written only by the web's own server (src/client/edge-ip.ts, through server.ts). Every header under this
+ * prefix that came with a request is dropped, so a client can never send its own.
+ */
+export const CLIENT_IP_HEADER_PREFIX = "x-ductura-client-ip";
+
+/** Whether a header name is one of the signed client address headers (any of them, any case). */
+export function isClientIpHeader(name: string): boolean {
+  return name.toLowerCase().startsWith(CLIENT_IP_HEADER_PREFIX);
+}
+
+/**
+ * Adds the signed client address to an outgoing call, given the method and path the server will see. Made by
+ * server.ts (clientIpStamp of edge-ip.ts); without it, or when it adds nothing, the call goes as before.
+ */
+export type ClientIpStamp = (headers: Headers, method: string, path: string) => Promise<void>;
+
+/** The methods Fetch sends upper-cased (Fetch "normalize a method"); any other goes as written. */
+const NORMALIZED_METHODS: ReadonlySet<string> = new Set(["DELETE", "GET", "HEAD", "OPTIONS", "POST", "PUT"]);
+
+/** The method as it goes on the wire, so the signature covers what the server reads. */
+export function wireMethod(method: string | undefined): string {
+  const value = method ?? "GET";
+  return NORMALIZED_METHODS.has(value.toUpperCase()) ? value.toUpperCase() : value;
+}
+
+async function stampSafely(stamp: ClientIpStamp | undefined, headers: Headers, method: string, path: string): Promise<void> {
+  if (stamp === undefined) return;
+  try {
+    await stamp(headers, method, path);
+  } catch {
+    // A stamp that fails adds nothing, not even part of it: the call goes as it went before WEB-IP-LANAC.
+    for (const name of [...headers.keys()]) if (isClientIpHeader(name)) headers.delete(name);
+  }
+}
+
 /** The transport already decoded the body, so its encoding and length no longer hold. */
 const NOT_RETURNED: ReadonlySet<string> = new Set([...NOT_FORWARDED, "content-encoding", "set-cookie"]);
 const NULL_BODY_STATUS: ReadonlySet<number> = new Set([101, 103, 204, 205, 304]);
@@ -656,17 +693,20 @@ function proxyError(status: number, error: string): Response {
  * the hop-by-hop ones, with the cookie. Redirects are not followed, so a 303
  * of sign-in or sign-out reaches the browser with its Location and every
  * Set-Cookie. A path outside /api/v1/ is 404; an unreachable server is 502.
+ * The request's own x-ductura-client-ip* headers never go on; `stamp`
+ * (server.ts) may add the signed ones for the path the server will see.
  */
-export async function forwardToServer(request: Request, server: string, transport: typeof fetch = (input, init) => fetch(input, init)): Promise<Response> {
+export async function forwardToServer(request: Request, server: string, transport: typeof fetch = (input, init) => fetch(input, init), stamp?: ClientIpStamp): Promise<Response> {
   const incoming = new URL(request.url);
   if (!incoming.pathname.startsWith(SERVER_PREFIX)) return proxyError(404, "not_found");
   const target = new URL(incoming.pathname + incoming.search, server);
   const headers = new Headers();
   request.headers.forEach((value, name) => {
-    if (!NOT_FORWARDED.has(name)) headers.set(name, value);
+    if (!NOT_FORWARDED.has(name) && !isClientIpHeader(name)) headers.set(name, value);
   });
   headers.set("x-forwarded-host", request.headers.get("host") ?? incoming.host);
   headers.set("x-forwarded-proto", incoming.protocol.replace(/:$/, ""));
+  await stampSafely(stamp, headers, wireMethod(request.method), target.pathname);
   const withBody = request.method !== "GET" && request.method !== "HEAD";
   let res: Response;
   try {
@@ -689,11 +729,20 @@ export async function forwardToServer(request: Request, server: string, transpor
   return new Response(empty ? null : res.body, { status: res.status, statusText: res.statusText, headers: out });
 }
 
-/** A transport that sends `cookie` (the browser request's Cookie header) with every call; for server-side reads. */
-export function cookieTransport(cookie: string, transport: typeof fetch = (input, init) => fetch(input, init)): typeof fetch {
-  return (input, init) => {
+/**
+ * A transport that sends `cookie` (the browser request's Cookie header) with every call; for server-side reads.
+ * x-ductura-client-ip* headers a caller put in never go on; `stamp` (server.ts) may add the signed ones.
+ */
+export function cookieTransport(cookie: string, transport: typeof fetch = (input, init) => fetch(input, init), stamp?: ClientIpStamp): typeof fetch {
+  return async (input, init) => {
     const headers = new Headers(init?.headers);
+    for (const name of [...headers.keys()]) if (isClientIpHeader(name)) headers.delete(name);
     if (cookie !== "") headers.set("cookie", cookie);
+    if (stamp !== undefined) {
+      const request = input instanceof Request ? input : null;
+      const url = new URL(request?.url ?? String(input));
+      await stampSafely(stamp, headers, wireMethod(init?.method ?? request?.method), url.pathname);
+    }
     return transport(input, { ...init, headers, cache: "no-store" });
   };
 }
