@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type KeyboardEvent } from "react";
+import { useRef, useState, type KeyboardEvent } from "react";
 
 import { Icon, type IconName } from "../../icons/icons";
 import { editorToolbarHr } from "./messages.hr";
@@ -51,6 +51,9 @@ export type EditorToolbarProps = {
  */
 export function EditorToolbar({ groups, label = editorToolbarHr.toolbar }: EditorToolbarProps) {
   const [active, setActive] = useState(0);
+  // A keyboard change of the style select keeps focus on the select: the command focuses the editor,
+  // so the next arrow would move the caret instead of the choice.
+  const keyed = useRef(false);
   // A choice (select) is one stop in the same row of controls, before the buttons of its group.
   const flat = groups.flatMap((g) => [...(g.choice ? [{ disabled: g.choice.disabled }] : []), ...g.actions.map((a) => ({ disabled: a.disabled }))]);
   // The one tab stop sits on an enabled control: the active one, else the next enabled, else the first.
@@ -79,7 +82,13 @@ export function EditorToolbar({ groups, label = editorToolbarHr.toolbar }: Edito
             const i = index;
             return (
             <select className={styles.select} aria-label={group.label} title={group.label} value={group.choice.value ?? ""}
-              disabled={group.choice.disabled} tabIndex={i === tabStop ? 0 : -1} onFocus={() => setActive(i)} onChange={(e) => group.choice!.onChange(e.target.value)}>
+              disabled={group.choice.disabled} tabIndex={i === tabStop ? 0 : -1} onFocus={() => setActive(i)} onKeyDown={() => { keyed.current = true; }} onPointerDown={() => { keyed.current = false; }}
+              onChange={(e) => {
+                const select = e.currentTarget, byKey = keyed.current;
+                keyed.current = false;
+                group.choice!.onChange(e.target.value);
+                if (byKey) select.focus();
+              }}>
               {group.choice.value === null && <option value="" disabled>—</option>}
               {group.choice.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
