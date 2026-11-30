@@ -73,14 +73,17 @@ test("ED-77: the panel's foot row stands below the scrolling area, never over it
   expect(s!.y + s!.height).toBeLessThanOrEqual(f!.y + 1);
 
   // The last control in the scrolling area, scrolled into view, is not covered by the foot row.
-  const last = scroller.locator("button, a[href], input, textarea, select, [tabindex='0']").last();
-  if (await last.count()) {
-    await last.scrollIntoViewIfNeeded();
-    const covered = await last.evaluate((el) => {
-      const r = el.getBoundingClientRect();
-      const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
-      return hit !== null && hit.closest("[data-panel-footer]") !== null;
-    });
-    expect(covered).toBe(false);
-  }
+  // Only a drawn control counts (a hidden tab's controls are never scrolled to).
+  const result = await scroller.evaluate((area) => {
+    const drawn = [...area.querySelectorAll<HTMLElement>("button, a[href], input, textarea, select, [tabindex='0']")]
+      .filter((el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden");
+    const last = drawn.at(-1);
+    if (!last) return { found: false, covered: false };
+    last.scrollIntoView({ block: "end" });
+    const r = last.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+    return { found: true, covered: hit !== null && hit.closest("[data-panel-footer]") !== null };
+  });
+  expect(result.found).toBe(true);
+  expect(result.covered).toBe(false);
 });
