@@ -42,7 +42,7 @@ import { SHEET_REVISION_ZERO_SHA256, verifySheetSnapshot } from "../sheet/steps"
 import { validateSheetDocument } from "../sheet/validate";
 import type {
   EvidenceOpening, EvidenceSegmentInput, EvidenceSegmentTransaction, EvidenceStop, EvidenceTiming,
-  JournalContents, JournalSnapshot, PendingTransaction, QueuedTransaction, SalvageCopy, SyncMeta,
+  JournalContents, JournalSnapshot, PendingTransaction, QueuedTransaction, SalvageCopy, ServerWait, SyncMeta,
   StoredWorkOpening,
 } from "../sync/journal-types";
 import {
@@ -960,6 +960,7 @@ export class AtomicDexieJournal {
    */
   async recordAnswer<T extends QueuedTransaction = DocumentTransaction>(
     documentId: string, sent: PendingTransaction<T>, outcome: DrainOutcome, state: SyncState | null,
+    serverWait: ServerWait | null = null,
   ): Promise<AnswerResult<T>> {
     if (!validDocumentId(documentId) || !validSent(documentId, sent) ||
         (state !== null && !ANSWER_STATES.has(state))) {
@@ -991,6 +992,9 @@ export class AtomicDexieJournal {
         const meta: SyncMeta = { ...prior, state: recorded ?? prior.state };
         if (after) meta.awaitingReceipt = after;
         else delete meta.awaitingReceipt;
+        // WEB-429-SYNC: the server's wait goes with this answer; any other answer ends it.
+        if (serverWait) meta.serverWait = { notBefore: serverWait.notBefore, attempts: serverWait.attempts };
+        else delete meta.serverWait;
         if (prior.evidenceHead !== undefined && meta.state === "CONFLICT" && outcome?.status === "stale_base") {
           meta.conflictRevision = Math.max(prior.conflictRevision ?? 0, outcome.currentRevision);
         }

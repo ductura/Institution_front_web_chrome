@@ -16,6 +16,12 @@
  *
  * One runner per document: steps of one runner never overlap, and across
  * tabs the editor's Web Lock (3c) keeps a second runner out.
+ *
+ * WEB-429-SYNC: a 429 stores the server's wait in the journal with the answer
+ * (`retry-after.ts`), and every step reads it before anything else, so this
+ * runner, a runner after a reload and one in the tab that takes the lock next
+ * all wait for it. After `MAX_RATE_LIMITED_ATTEMPTS` in a row the send fails
+ * (ERROR, a manual retry); the queued rows are never touched.
  */
 
 import {
@@ -31,8 +37,9 @@ import {
   type SignedCommitReceiptVerifier,
 } from "../drain";
 import type { DocumentTransaction } from "../../document/document";
-import type { JournalContents, QueuedTransaction } from "../journal-types";
-import { syncReducer, type SyncState } from "../states";
+import type { JournalContents, QueuedTransaction, ServerWait } from "../journal-types";
+import { nextServerWait, rateLimitExhausted, waitInForce } from "../retry-after";
+import { syncReducer, type SyncEvent, type SyncState } from "../states";
 import {
   JournalError, type AnswerResult, type AtomicDexieJournal,
 } from "../../journal/atomic-dexie-journal";
@@ -51,6 +58,7 @@ export type DrainJournal = Pick<AtomicDexieJournal, "beginSend"> & {
   read(documentId: string): Promise<JournalContents<QueuedTransaction>>;
   recordAnswer(
     documentId: string, sent: QueuedRow, outcome: DrainOutcome, state: SyncState | null,
+    serverWait?: ServerWait | null,
   ): Promise<AnswerResult<QueuedTransaction>>;
 };
 
@@ -85,6 +93,8 @@ export type DrainRunner = {
 
 const EDITOR_STATES: ReadonlySet<SyncState> = new Set(["EDITING", "SAVING_LOCAL"]);
 
+const RATE_LIMIT_EXHAUSTED: SyncEvent[] = [{ type: "SYNC_FAILED", retryable: false }];
+
 export function createDrainRunner<T extends QueuedTransaction = DocumentTransaction>(
   deps: DrainRunnerDeps<T>,
 ): DrainRunner {
@@ -103,6 +113,9 @@ export function createDrainRunner<T extends QueuedTransaction = DocumentTransact
     const before = await deps.journal.read(documentId);
     const stored = before.meta?.state ?? null;
     if (before.pending.length === 0) return { kind: "idle" };
+    // The server's wait, as stored: from this tab, an earlier load or another tab.
+    const held = waitInForce(before.meta?.serverWait, now());
+    if (held !== null) return { kind: "waiting", notBefore: held };
     if (!mayAttempt(schedules, documentId, now())) {
       return { kind: "waiting", notBefore: schedules.get(documentId)!.notBefore };
     }
@@ -123,7 +136,7 @@ export function createDrainRunner<T extends QueuedTransaction = DocumentTransact
 
     const after = await deps.journal.read(documentId);
     const revision = (outcome as { revision?: unknown })?.revision;
-    const events = await outcomeToEvents(outcome, {
+    let events = await outcomeToEvents(outcome, {
       expected: {
         documentId,
         clientTransactionId: row.tx.clientTransactionId,
@@ -131,22 +144,30 @@ export function createDrainRunner<T extends QueuedTransaction = DocumentTransact
       },
       verify: deps.verifyFor ? deps.verifyFor(row) : deps.verify!,
     }, { sent: row, pending: after.pending });
+    const serverWait = nextServerWait(after.meta?.serverWait, outcome, now(), jitter);
+    const exhausted = rateLimitExhausted(serverWait);
+    const owed = after.pending.some((queued) =>
+      queued.localSeq === row.localSeq && queued.tx.clientTransactionId === row.tx.clientTransactionId);
+    if (exhausted && owed) events = RATE_LIMIT_EXHAUSTED;
 
     const current = after.meta?.state ?? "SYNCING";
     const reduced = events.reduce(syncReducer, syncReducer(current, { type: "SYNC_STARTED" }));
     const state = EDITOR_STATES.has(reduced) ? null : reduced;
     let result;
     try {
-      result = await deps.journal.recordAnswer(documentId, row, outcome, state);
+      result = await deps.journal.recordAnswer(documentId, row, outcome, state, serverWait);
     } catch (error) {
       // A local save landed between the read and the write: the verified
       // prefix still goes, but SYNCED would describe older text.
       if (!(error instanceof JournalError && error.code === "unconfirmed_sync")) throw error;
-      result = await deps.journal.recordAnswer(documentId, row, outcome, null);
+      result = await deps.journal.recordAnswer(documentId, row, outcome, null, serverWait);
     }
 
     schedules = scheduleAfterOutcome(schedules, documentId, result.meta.awaitingReceipt ?? null, now(), jitter);
-    if (result.meta.state === "ERROR" && !isRetryable(outcome)) manualOnly.set(documentId, row.tx.clientTransactionId);
+    // A 429 is timed by the server's wait, not by the backoff on top of it.
+    const scheduled = schedules.get(documentId);
+    if (serverWait && scheduled) schedules = new Map(schedules).set(documentId, { ...scheduled, notBefore: serverWait.notBefore });
+    if (result.meta.state === "ERROR" && (!isRetryable(outcome) || exhausted)) manualOnly.set(documentId, row.tx.clientTransactionId);
     else manualOnly.delete(documentId);
     return { kind: "sent", state: result.meta.state, ackedRevision: result.ackedRevision };
   }
