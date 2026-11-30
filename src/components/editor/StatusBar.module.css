@@ -9,7 +9,9 @@
 .bar button { color: inherit; font-size: 12px; text-decoration: underline; text-decoration-color: var(--link-rule); text-underline-offset: 3px; }
 /* The length goes to the right edge. */
 /* Design alignment 27. 11. 2026. (S-07): the parts of the length line 12 px apart, no dot. */
-.scope { margin-left: auto; display: inline-flex; flex-wrap: wrap; column-gap: 12px; }
+.scope { display: inline-flex; flex-wrap: wrap; column-gap: 12px; }
+/* S1 (prototype): "Poruka sebi" alone at the right edge, after the grow. */
+.trailing { margin-left: auto; }
 /* S-07: the parts of the length line are separate elements 12 px apart, with no "·". */
 .scopeParts { display: inline-flex; flex-wrap: wrap; column-gap: 12px; }
 .net { color: var(--ink); font-weight: 600; }
@@ -19,5 +21,5 @@
    focusable in it cannot be reached by keyboard (axe scrollable-region-focusable at 400 px). */
 @media (max-width: 640px) {
   .bar { flex-wrap: wrap; gap: 2px 14px; padding: 4px 0; white-space: normal; }
-  .scope { margin-left: 0; }
+  .trailing { margin-left: 0; }
 }
