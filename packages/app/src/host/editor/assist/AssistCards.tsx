@@ -75,18 +75,23 @@ export function ResumeCard({ chapter, selfNote, editable, onGo, onSaveNote }: {
   );
 }
 
-export function QuickJump({ chapters, places, onJump }: {
+export function QuickJump({ chapters, places, onJump, query: given, onQuery }: {
   chapters: readonly AssistChapter[]; places: Readonly<Partial<Record<JumpKind, readonly JumpPlace[]>>>; onJump: (id: string) => void;
+  /** ED-PROTO-JEDNAKO (L4): in the rail the query is the rail's, and the structure list under it is the one that is filtered. */
+  query?: string; onQuery?: (query: string) => void;
 }) {
-  const [query, setQuery] = useState("");
+  const [own, setOwn] = useState("");
+  const inRail = onQuery !== undefined;
+  const query = given ?? own;
+  const setQuery = onQuery ?? setOwn;
   const [cursor, setCursor] = useState<Partial<Record<JumpKind, number>>>({});
   const shown = filterHeadings(chapters, query);
   return (
-    <section className={styles.card} data-quick-jump="">
+    <section className={inRail ? undefined : styles.card} data-quick-jump="" data-rail-tools={inRail ? "" : undefined}>
       <input type="search" value={query} placeholder={t.jump.search} aria-label={t.jump.searchLabel} onChange={(e) => setQuery(e.target.value)} />
       <div className={styles.chips}>
         {chipsOf(places).map((chip) => (
-          <button key={chip.kind} type="button" className={styles.chip} title={t.jump.title} onClick={() => {
+          <button key={chip.kind} type="button" className={inRail ? undefined : styles.chip} data-chip="" title={t.jump.title} onClick={() => {
             const next = nextPlace(chip.places, cursor[chip.kind] ?? -1);
             if (!next) return;
             setCursor({ ...cursor, [chip.kind]: next.cursor });
@@ -94,7 +99,7 @@ export function QuickJump({ chapters, places, onJump }: {
           }}>{chip.label}</button>
         ))}
       </div>
-      {query.trim() !== "" && (shown.length === 0
+      {!inRail && query.trim() !== "" && (shown.length === 0
         ? <p className={styles.muted}>{t.jump.none}</p>
         : <ul className={styles.list}>{shown.map((c) => <li key={c.id}><button type="button" className={styles.row} onClick={() => onJump(c.id)}>{c.number} {c.title}</button></li>)}</ul>)}
     </section>

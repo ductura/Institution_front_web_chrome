@@ -40,6 +40,9 @@ export const leftHr = {
   thesis: {
     label: "Teza ili istraživačko pitanje",
     add: "+ Teza…",
+    /** The rail's dashed button when there is no thesis yet (prototype rail.js `thesis`). */
+    addInRail: "+ Teza ili istraživačko pitanje",
+    railTitle: "Jedna rečenica: što rad tvrdi ili pita?",
     edit: "Uredi tezu",
     hint: "Vidite samo Vi; ne ulazi u tekst ni izvoz.",
     empty: "Pitanje rada nije zapisano.",

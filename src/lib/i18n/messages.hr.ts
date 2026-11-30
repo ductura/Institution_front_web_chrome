@@ -66,6 +66,10 @@ export const editorPanelLayoutsHr = {
   noSubchapters: "Poglavlje nema potpoglavlja.",
   collapseAll: "Sklopi sve",
   expandAll: "Rasklopi sve",
+  /** ED-PROTO-JEDNAKO (L3): the prototype's ≡ and ⧉ in the head of "Struktura" (rail.js `headBar`). */
+  outlineOnly: "Samo naslovi",
+  outlineOnlyTitle: "Samo naslovi i svrhe poglavlja",
+  copyToc: "Stavi sadržaj rada u međuspremnik",
   foldChapter: (title: string) => `Sklopi ili rasklopi potpoglavlja: ${title}`,
   /** The "…" on a chapter row (prototype rail.js `rmore`): opens the chapter's "Više radnji" menu in the sheet below the list. */
   chapterActions: (title: string) => `Radnje za poglavlje: ${title}`,

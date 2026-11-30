@@ -117,11 +117,44 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await expect(link).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
     expect((await link.boundingBox())!.height).toBeLessThan(44);
 
-    // "…" on the chapter row puts the cursor there and opens "Više radnji" in the chapter sheet.
+    // ED-PROTO-JEDNAKO (L6): the prototype's order: head, "Traži naslov", thesis, then the rows; no second list of contents (L1).
+    const headY = (await rail.locator(".outline__head").boundingBox())!.y;
+    const searchY = (await rail.getByRole("searchbox", { name: "Traži naslov u strukturi" }).boundingBox())!.y;
+    const thesisY = (await rail.locator("[data-rail-thesis]").boundingBox())!.y;
+    expect(headY).toBeLessThan(searchY);
+    expect(searchY).toBeLessThan(thesisY);
+    expect(thesisY).toBeLessThan((await rail.locator(".outline__item").first().boundingBox())!.y);
+    await expect(rail.locator("[data-toc]")).toHaveCount(0);
+    await expect(rail.locator("[data-rail-thesis] button")).toHaveText("+ Teza ili istraživačko pitanje");
+
+    // ED-PROTO-JEDNAKO (L3): ≡ "Samo naslovi" and ⧉ "Kopiraj sadržaj rada" end the head as the prototype's `.mini`; ≡ is one switch.
+    const only = rail.getByRole("button", { name: "Samo naslovi", exact: true });
+    const copy = rail.getByRole("button", { name: "Stavi sadržaj rada u međuspremnik" });
+    await expect(copy).toBeVisible();
+    await expect(only).toHaveAttribute("aria-pressed", "false");
+    await only.click();
+    await expect(only).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("status").filter({ hasText: "Prikaz samo naslova" })).toBeVisible();
+    await page.getByRole("button", { name: "Nastavi pisati" }).click();
+    await expect(only).toHaveAttribute("aria-pressed", "false");
+
+    // ED-PROTO-JEDNAKO (L4): "Traži naslov" filters the rows.
+    await rail.getByRole("searchbox", { name: "Traži naslov u strukturi" }).fill("nepostojeći izraz");
+    await expect(rail.locator(".outline__item")).toHaveCount(0);
+    await rail.getByRole("searchbox", { name: "Traži naslov u strukturi" }).fill("Izmišljeni");
+    await expect(rail.locator(".outline__item")).toHaveCount(1);
+    await rail.getByRole("searchbox", { name: "Traži naslov u strukturi" }).fill("");
+
+    // "…" on the chapter row puts the cursor there and opens "Više radnji" as a popover beside it (L2); Escape gives the focus back to it.
     const more = rail.getByRole("button", { name: /^Radnje za poglavlje: .*Izmišljeni naslov poglavlja/ });
     await expect(more).toBeVisible();
     await more.click();
-    await expect(rail.getByRole("group", { name: "Više radnji nad poglavljem" })).toBeVisible();
+    const menu = page.getByRole("dialog", { name: "Više radnji nad poglavljem" });
+    await expect(menu).toBeVisible();
+    await expect(menu.getByRole("button", { name: "Preimenuj" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+    await expect(more).toBeFocused();
   });
   test("1440: the top bar is the prototype's, in its order; Raspored is a quiet icon and Povijest rada is in Prikaz", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
