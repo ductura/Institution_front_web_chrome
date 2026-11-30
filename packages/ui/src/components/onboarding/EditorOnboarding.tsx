@@ -37,6 +37,22 @@ export function EditorOnboarding({ locale, mode, onClose, onExpand }: Props) {
     if (mode === "help" || expanded) heading.current?.focus();
   }, [mode, expanded]);
 
+  // The notice never has focus, so Esc pressed with nothing focused (on the page itself) dismisses it too.
+  // Esc inside the text, a menu or a dialog stays theirs.
+  const closeRef = useRef(close);
+  closeRef.current = close;
+  useEffect(() => {
+    if (!notice) return undefined;
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target;
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (target !== document.body && target !== document.documentElement && target !== document) return;
+      closeRef.current("dismiss");
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [notice]);
+
   function close(how: "finish" | "skip" | "dismiss") {
     setStep(0);
     setExpanded(false);

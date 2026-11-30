@@ -76,6 +76,19 @@ test("left open or closed with Esc, the guide comes back with the next visit", a
   await expect(guide(page)).toBeVisible();
 });
 
+test("Esc with nothing focused closes the notice, which never had focus, and it comes back next time", async ({ page }) => {
+  await server(page);
+  await open(page);
+  await expect(guide(page)).toBeVisible();
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await expect.poll(() => page.evaluate(() => document.activeElement === document.body)).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(guide(page)).toHaveCount(0);
+  await page.reload();
+  await expect(editor(page)).toBeVisible({ timeout: 20_000 });
+  await expect(guide(page)).toBeVisible();
+});
+
 test("'Preskoči vodič' marks it seen: it does not come back by itself", async ({ page }) => {
   await server(page);
   await open(page);
