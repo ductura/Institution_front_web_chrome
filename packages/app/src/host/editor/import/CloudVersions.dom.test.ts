@@ -134,6 +134,24 @@ describe("CloudVersions", () => {
     expect(calls.map((c) => c.id)).toEqual(["cloud-imports.providers.get"]);
   });
 
+  it("keeps a successful revocation and locks the controls while it is pending", async () => {
+    let release!: (value: unknown) => void;
+    const pending = new Promise((resolve) => { release = resolve; });
+    const answers: Record<string, unknown> = { "cloud-imports.providers.get": providers(true), "cloud-imports.disconnect.post": pending };
+    const api = (async (id: string) => answers[id]) as never;
+    act(() => root.render(h(CloudVersions, { documentId: D, call: api, onPreview: vi.fn() })));
+    await settle();
+    await act(async () => button("OneDrive").click());
+    await act(async () => { button("Povuci pristup").click(); });
+    expect(host.querySelector<HTMLInputElement>("#uvoz-oblak-datoteka")!.disabled).toBe(true);
+    expect(button("OneDrive").disabled).toBe(true);
+    await act(async () => { release(ok(undefined, 204)); });
+    await settle();
+    expect(host.querySelector("[data-cloud-message]")?.textContent).toBe("Pristup je povučen.");
+    expect(host.querySelector("#uvoz-oblak-datoteka")).toBeNull();
+    expect(button("Poveži")).toBeTruthy();
+  });
+
   it("shows unavailable, not an empty list, when the provider list cannot be read", async () => {
     await mount({ "cloud-imports.providers.get": { ok: false, status: 503, code: "unavailable" } });
     expect(host.querySelector("[data-cloud-message]")?.textContent).toContain("trenutačno nije dostupno");
