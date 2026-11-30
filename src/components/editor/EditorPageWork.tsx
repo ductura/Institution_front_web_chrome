@@ -165,6 +165,7 @@ export default function EditorPageWork({
   sessionControls,
   renderPdf,
   statusExtra,
+  statusTrailing,
   useSupplements,
   triggers,
   literature,
@@ -188,6 +189,8 @@ export default function EditorPageWork({
   renderPdf?: RenderPdf;
   /** Rendered at the end of the status bar, inside the document provider (host/editor/status). */
   statusExtra?: ReactNode;
+  /** S1 (prototype): the host's "Poruka sebi" at the right edge of the status bar; not shown to a submitted work. */
+  statusTrailing?: ReactNode;
   /** The rehearsal's extra rows; a hook of the host, constant for the page's life. */
   useSupplements?: () => SubmissionRehearsalProps["supplements"];
   /** The host's "@" and "/" menus with the sources of the work; without it the menus open without sources (WEB-2123). */
@@ -230,7 +233,7 @@ export default function EditorPageWork({
         startContent={startContent ? () => startContent(assignmentId) : undefined}>
         <WorkSurface course={course} title={title} topBar={topBar} length={length}
           assignmentId={assignmentId} documentId={read.documentId} scope={read.scope} session={read.session} schemaVersion={read.schemaVersion} lastSignedAt={read.lastSignedAt} saveSummary={Boolean(sessionControls)} renderPdf={renderPdf} hostSections={hostSections} leftSections={leftSections} footnoteDialog={footnoteDialog} toolbar={toolbar} triggers={triggers} literature={literature}
-          statusExtra={statusExtra} useSupplements={useSupplements} />
+          statusExtra={statusExtra} statusTrailing={statusTrailing} useSupplements={useSupplements} />
         {sessionControls?.(read)}
       </LocalDocumentProvider>
     </>
@@ -239,7 +242,7 @@ export default function EditorPageWork({
 
 const noSupplements = (): SubmissionRehearsalProps["supplements"] => undefined;
 
-function WorkSurface({ course, title, topBar, length, assignmentId, documentId, scope, session, schemaVersion, lastSignedAt, saveSummary, renderPdf, hostSections, leftSections, footnoteDialog, toolbar, triggers, literature, statusExtra, useSupplements }: {
+function WorkSurface({ course, title, topBar, length, assignmentId, documentId, scope, session, schemaVersion, lastSignedAt, saveSummary, renderPdf, hostSections, leftSections, footnoteDialog, toolbar, triggers, literature, statusExtra, statusTrailing, useSupplements }: {
   course: string;
   title: string;
   topBar?: ReactNode;
@@ -253,6 +256,8 @@ function WorkSurface({ course, title, topBar, length, assignmentId, documentId, 
   saveSummary: boolean;
   renderPdf?: RenderPdf;
   statusExtra?: ReactNode;
+  /** S1 (prototype): the host's "Poruka sebi" at the right edge of the status bar; not shown to a submitted work. */
+  statusTrailing?: ReactNode;
   useSupplements?: () => SubmissionRehearsalProps["supplements"];
   triggers?: (work: { documentId: string }) => ReactNode;
   /** The host's list of the work's sources above the proofs in the sources card (WEB-2123). */
@@ -297,7 +302,9 @@ function WorkSurface({ course, title, topBar, length, assignmentId, documentId, 
         <EditorHelpMenu onSelect={setView} />
         {!signedOut && <WorkPrintExport documentId={documentId} title={title} renderPdf={renderPdf} open={printOpen} onOpenChange={setPrintOpen} />}
       </div></EditorCommands>}
-      status={<StatusBarLive evidence length={length} online={saveSummary ? online : undefined} pending={pending} liveWords={Boolean(statusExtra)}>{statusExtra}</StatusBarLive>}
+      status={<StatusBarLive evidence length={length} online={saveSummary ? online : undefined} pending={pending} liveWords={Boolean(statusExtra)}
+        onRecorded={() => setView("recorded")}
+        trailing={submitted || signedOut ? null : statusTrailing}>{statusExtra}</StatusBarLive>}
       rightSections={{ sources: <>{literature?.({ documentId })}<EditorSourceProofs assignmentId={assignmentId} documentId={documentId} bibliography={!literature} /></>,
         comments: hostSections?.comments ? hostSections.comments(ctx) : <CommentPanel documentId={documentId} session={session} />,
         review: hostSections?.review?.(ctx),

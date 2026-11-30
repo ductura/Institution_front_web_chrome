@@ -1608,6 +1608,8 @@ export const hr = {
     submitWork: "Predaja rada",
     submitOffline: "Predaja rada traži vezu s mrežom.",
     scopeRange: "opseg {min} do {max}",
+    recordedOpen: "Što se bilježi",
+    scopeCount: "{words} / {min} do {max} riječi",
     scopeMin: "opseg najmanje {min}",
     scopeMax: "opseg najviše {max}",
     scopePrivate: "vidite samo Vi",

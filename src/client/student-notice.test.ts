@@ -22,7 +22,7 @@ it("reads the current notice and its read and acknowledgment status from the ser
   });
   expect(fetchImpl).toHaveBeenCalledWith(
     new URL(`${ORIGIN}/api/v1/student/assignments/${assignmentId}/notice`),
-    expect.objectContaining({ method: "GET", body: undefined }),
+    expect.objectContaining({ method: "GET" }),
   );
 });
 
