@@ -16,6 +16,7 @@ import { afterConfirm, afterNotebook, afterPreview, editorContent, notebookConte
 import { ipynbHr } from "./ipynb/messages.hr";
 import { IPYNB_MAX_BYTES } from "./ipynb/parse";
 import { importHostHr as t } from "./messages.hr";
+import { CloudVersions } from "./CloudVersions";
 
 /** The file as text; null when it cannot be read. (jsdom's File has no `text()`, so FileReader is the fallback.) */
 const readText = (file: Blob): Promise<string | null> =>
@@ -141,6 +142,7 @@ export function ImportHost({ documentId, api }: Props) {
             <label htmlFor="uvoz-datoteka">{t.file}</label>
             <input ref={input} id="uvoz-datoteka" type="file" accept=".docx,.pdf,.ipynb" aria-describedby="uvoz-greska" />
             <p>{ipynbHr.hint}</p>
+            <CloudVersions documentId={documentId} call={api} onPreview={(next) => setState({ step: "preview", preview: next })} />
           </>}
           <p id="uvoz-greska" role="alert">{error}</p>
         </Dialog>
