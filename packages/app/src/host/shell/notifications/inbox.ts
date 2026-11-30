@@ -91,6 +91,31 @@ function readPage(answer: InboxAnswer | null, kinds: readonly string[]): InboxRe
   }
 }
 
+/** The most pages one inbox is followed through when everything unread is collected (50 each: far beyond any real inbox, and a stop for a cursor that never ends). */
+export const MAX_PAGES = 100;
+
+/**
+ * Every unread id of both inboxes, following nextBefore through all pages. A page that fails or a cursor
+ * that repeats ends that inbox; the ids found so far still count, so "mark all" never does less than it can.
+ */
+export async function readUnreadIds(transport: InboxTransport): Promise<string[]> {
+  const ids = new Set<string>();
+  const walk = async (page: (before?: string) => Promise<InboxRead>) => {
+    const seen = new Set<string>();
+    let before: string | undefined;
+    for (let i = 0; i < MAX_PAGES; i += 1) {
+      const read = await page(before);
+      if (read.kind !== "available") return;
+      for (const item of read.items) if (item.readAt === null) ids.add(item.id);
+      if (read.nextBefore === null || seen.has(read.nextBefore)) return;
+      seen.add(read.nextBefore);
+      before = read.nextBefore;
+    }
+  };
+  await Promise.all([walk((before) => readInbox(transport, before)), walk((before) => readQuestionnaireInbox(transport, before))]);
+  return [...ids];
+}
+
 /** Marks one notification read; the contract answers 204 without a body. Never throws. */
 export async function markInboxRead(transport: InboxTransport, id: string): Promise<InboxMark> {
   if (!UUID.test(id)) return { kind: "notFound" };

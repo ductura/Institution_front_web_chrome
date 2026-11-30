@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import vectors from "../../../../../../src/client/migration-contract-vectors.generated.json" with { type: "json" };
 
-import { contractInbox, inboxItem, inboxRoute, INBOX_KINDS, markInboxRead, readInbox, readQuestionnaireInbox, type InboxAnswer, type InboxTransport } from "./inbox";
+import { contractInbox, inboxItem, inboxRoute, INBOX_KINDS, markInboxRead, readInbox, readQuestionnaireInbox, readUnreadIds, type InboxAnswer, type InboxTransport } from "./inbox";
 import { notificationKindText } from "./text";
 
 // Invented identifiers only.
@@ -130,5 +130,33 @@ describe("P-1 contract transport", () => {
     globalThis.location ??= { origin: "http://127.0.0.1" } as Location;
     expect(await readInbox(contractInbox(async () => json(503, { code: "unavailable" })))).toEqual({ kind: "unavailable" });
     expect(await readInbox(contractInbox(async () => json(401, { code: "unauthorized" })))).toEqual({ kind: "signedOut" });
+  });
+});
+
+describe("VIZ-OBAVIJESTI mark all reaches every page of both inboxes", () => {
+  const uid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+  const page = (ids: number[], kind: string, next: number | null, readAt: string | null = null) =>
+    ({ ok: true, body: { notifications: ids.map((n) => ({ id: uid(n), kind, targetId: TARGET, createdAt: "2026-11-21T08:00:00.000Z", readAt })), nextBefore: next === null ? null : uid(next) } }) as InboxAnswer;
+
+  it("follows nextBefore through every page of the main and the questionnaire inbox and keeps only the unread", async () => {
+    const asked: string[] = [];
+    const transport: InboxTransport = {
+      list: async (before) => { asked.push(`main ${before ?? "first"}`); return before === undefined ? page([1, 2], "assignment_version", 2) : page([3], "deadline_reminder", null); },
+      listQuestionnaires: async (before) => { asked.push(`q ${before ?? "first"}`); return before === undefined ? page([11], "questionnaire_opened", 11) : page([12, 13], "questionnaire_opened", null, "2026-11-22T08:00:00.000Z"); },
+      markRead: async () => ({ ok: true, body: undefined }),
+    };
+    expect((await readUnreadIds(transport)).sort()).toEqual([uid(1), uid(2), uid(3), uid(11)]);
+    expect(asked.sort()).toEqual([`main ${uid(2)}`, "main first", `q ${uid(11)}`, "q first"].sort());
+  });
+
+  it("stops at a cursor that repeats and keeps what it found when a page fails", async () => {
+    let calls = 0;
+    const transport: InboxTransport = {
+      list: async () => { calls += 1; return page([1], "assignment_version", 5); },
+      listQuestionnaires: async () => ({ ok: false, status: 503 }),
+      markRead: async () => ({ ok: true, body: undefined }),
+    };
+    expect(await readUnreadIds(transport)).toEqual([uid(1)]);
+    expect(calls).toBe(2);
   });
 });
