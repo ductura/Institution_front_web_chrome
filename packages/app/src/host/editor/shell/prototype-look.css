@@ -71,6 +71,10 @@
 :root[data-editor-look] [data-editor-chrome] :is([data-tool="dictate"], [data-tool="dictate"] button[aria-haspopup])::before { -webkit-mask-image: url("./tool-icons/dictate.svg"); mask-image: url("./tool-icons/dictate.svg"); }
 :root[data-editor-look] [data-editor-chrome] :is([data-tool="help"], [data-tool="help"] button[aria-haspopup])::before { -webkit-mask-image: url("./tool-icons/help.svg"); mask-image: url("./tool-icons/help.svg"); }
 :root[data-editor-look] [data-editor-chrome] :is([data-tool="commands"], [data-tool="commands"] button[aria-haspopup])::before { -webkit-mask-image: url("./tool-icons/commands.svg"); mask-image: url("./tool-icons/commands.svg"); }
+:root[data-editor-look] [data-editor-chrome] button[data-tool="cite"]::before { -webkit-mask-image: url("./tool-icons/cite.svg"); mask-image: url("./tool-icons/cite.svg"); }
+:root[data-editor-look] [data-editor-chrome] button[data-tool="comment"]::before { -webkit-mask-image: url("./tool-icons/comment.svg"); mask-image: url("./tool-icons/comment.svg"); }
+:root[data-editor-look] [data-editor-chrome] button[data-tool="hole"]::before { -webkit-mask-image: url("./tool-icons/hole.svg"); mask-image: url("./tool-icons/hole.svg"); }
+:root[data-editor-look] [data-editor-chrome] button[data-tool="focus"]::before { -webkit-mask-image: url("./tool-icons/focus.svg"); mask-image: url("./tool-icons/focus.svg"); }
 
 /* ED-PROTOTIP-USKLADI (lijevo): the structure list and "Sljedeći korak" as the prototype's rail
    (editor.css `.ra`, `.ram`, `.rmore`, `.nx`, `.nx-t`, `.nx-o`, `.rtxt`). Rows are links, not boxes:
