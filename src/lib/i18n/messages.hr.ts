@@ -877,8 +877,8 @@ export const hr = {
     download: {
       title: `${APP_NAME} za računalo`,
       body: "Isti prostor za pisanje kao u pregledniku, i kad mreža zakaže.",
-      windows: "Preuzmi za Windows",
-      macos: "Preuzmi za macOS",
+      windows: "Izdanje za Windows",
+      macos: "Izdanje za macOS",
       orStart: "Ili nastavite ",
       orLink: "u pregledniku, bez instalacije.",
     },

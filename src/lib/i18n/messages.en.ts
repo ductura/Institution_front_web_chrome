@@ -784,8 +784,8 @@ const en = {
     download: {
       title: `${APP_NAME} for desktop`,
       body: "The same writing space as in the browser, even when the network fails.",
-      windows: "Download for Windows",
-      macos: "Download for macOS",
+      windows: "Edition for Windows",
+      macos: "Edition for macOS",
       orStart: "Or continue ",
       orLink: "in the browser, without installing.",
     },

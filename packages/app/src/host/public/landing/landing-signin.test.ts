@@ -24,6 +24,7 @@ describe("landing links (DAN-1574)", () => {
     it(`sign-in buttons lead to /ulaz under base "${base}"`, () => {
       const links = hrefs(renderToStaticMarkup(createElement(Landing, { base })));
       expect(links.filter((h) => h === EDGE_SIGN_IN)).toHaveLength(3);
+      expect(links.filter((h) => h === "/kontakt#ustanove")).toHaveLength(1);
       expect(links.filter((h) => h.endsWith("/ulaz") && h !== EDGE_SIGN_IN)).toEqual([]);
       expect(links.filter((h) => h.includes("/prijava"))).toEqual([]);
       expect(links.filter((h) => h.startsWith("/app") || h.includes("naslovnica"))).toEqual([]);

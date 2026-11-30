@@ -81,7 +81,9 @@ describe("public information pages (D-318, DAN-1574)", () => {
 
   it("invents no address, date or version: what the owner has not decided says so", () => {
     const all = INFO_PAGES.map((p) => plain(html(p))).join(" ");
-    expect(all).not.toMatch(/[\w.-]+@[\w-]+\.[a-z]{2,}/i);
+    expect(all.match(/[\w.-]+@[\w-]+\.[a-z]{2,}/gi)).toEqual(["kontakt@ductura.org"]);
+    const contact = INFO_PAGES.find((page) => page.path === "/kontakt");
+    expect(contact && html(contact)).toContain('href="mailto:kontakt@ductura.org"');
     expect(all).not.toMatch(/\bv?\d+\.\d+\.\d+\b/);
     expect(all).toContain("Čeka vlasnika");
     expect(all).toContain("Čeka pravnika");
