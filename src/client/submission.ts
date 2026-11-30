@@ -180,9 +180,35 @@ export function submitOutcomeFrom(
     return kept.status === "not_acknowledged" || kept.status === "not_open" ? { kind: "greska", code: kept.status } : UNKNOWN;
   }
   const code = result.code === undefined || !Object.hasOwn(REFUSALS, result.code) ? undefined : REFUSALS[result.code];
-  // 408 timeout, 503 unavailable, 429, 500, "unexpected": the work may have been submitted.
+  // 408 timeout, 503 unavailable, 500, "unexpected" (and a 429 submitWork no longer waits for): the work may have been submitted.
   return code === undefined ? UNKNOWN : { kind: "greska", code };
 }
+
+/**
+ * WEB-429-PREDAJA: a 429 is the server asking to wait, not an answer about the work. The same request
+ * (the same document and revision, so the same bytes and the same idempotency of the server's
+ * already_requested) is sent again once Retry-After has passed, at most RETRY_ATTEMPTS requests in all.
+ */
+export const RETRY_ATTEMPTS = 5;
+/** The wait when Retry-After is missing or not a valid value (RFC 9110 §10.2.3). */
+export const RETRY_DEFAULT_MS = 5_000;
+/** No request again sooner than this, whatever Retry-After says (0, a date in the past). */
+export const RETRY_FLOOR_MS = 1_000;
+/** A longer wait is not waited here: the outcome stays `nepoznato` and the page reads the state. */
+export const RETRY_MAX_MS = 300_000;
+
+/** The wait in milliseconds that a 429's Retry-After asks for: delay-seconds or an HTTP-date (IMF-fixdate). */
+export function retryDelayMs(header: string | null, now: number): number {
+  const value = header?.trim() ?? "";
+  if (/^[0-9]{1,9}$/.test(value)) return Math.max(Number(value) * 1000, RETRY_FLOOR_MS);
+  const at = /^[A-Z][a-z]{2}, [0-9]{2} [A-Z][a-z]{2} [0-9]{4} [0-9]{2}:[0-9]{2}:[0-9]{2} GMT$/.test(value) ? Date.parse(value) : Number.NaN;
+  // A date the calendar does not have (31 Feb, a wrong weekday) does not survive the round trip.
+  if (Number.isNaN(at) || new Date(at).toUTCString() !== value) return RETRY_DEFAULT_MS;
+  return Math.max(at - now, RETRY_FLOOR_MS);
+}
+
+/** The wait the page shows: the next request goes at `retryAt` (ms since the epoch); `attempt` is its number. */
+export type RetryWait = { readonly retryAt: number; readonly attempt: number };
 
 export type SubmitDeps = {
   /** False once the session has ended in this browser: nothing is sent (D-118). */
@@ -190,34 +216,97 @@ export type SubmitDeps = {
   /** TODO(ugovor): student.submission.get; without it already_requested is `nepoznato`. */
   readonly local?: LocalCall;
   readonly api?: ApiOptions;
+  /** Ends a wait after a 429 (sign-out, the page closed): nothing more is sent, nothing local is touched. */
+  readonly signal?: AbortSignal;
+  /** Told of each wait after a 429, and `null` when it is over. */
+  readonly onWait?: (wait: RetryWait | null) => void;
+  /** The clock and the timer, for tests. */
+  readonly now?: () => number;
+  readonly sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
 };
 
-/** Sends one submission of what the student sees. Never throws. */
-export async function submitWork(input: SubmitInput, deps: SubmitDeps = {}): Promise<SubmitOutcome> {
-  if (deps.current !== undefined && !deps.current()) return EXPIRED;
-  let outcome: ReturnType<typeof submitOutcomeFrom>;
-  let sent: SubmitInput;
+/** Resolves after `ms`, or at once when `signal` aborts. Never rejects. */
+function sleepFor(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    if (signal?.aborted) { resolve(); return; }
+    const done = () => { clearTimeout(timer); signal?.removeEventListener("abort", done); resolve(); };
+    const timer = setTimeout(done, ms);
+    signal?.addEventListener("abort", done, { once: true });
+  });
+}
+
+type Attempt =
+  | { readonly kind: "answer"; readonly outcome: ReturnType<typeof submitOutcomeFrom> }
+  | { readonly kind: "busy"; readonly retryAfter: string | null };
+
+/** One request of `sent`. A 429, whatever its body, is `busy` with its Retry-After. Never throws. */
+async function attemptOnce(sent: SubmitInput, deps: SubmitDeps): Promise<Attempt> {
   let answered = 0;
+  let retryAfter: string | null = null;
   try {
-    // One copy, read once: what is sent is what the answer is checked against, whatever the caller changes meanwhile.
-    sent = { assignmentId: String(input.assignmentId), documentId: String(input.documentId), revision: Number(input.revision) };
     const transport = deps.api?.fetchImpl ?? browserTransport;
     const measured: NonNullable<ApiOptions["fetchImpl"]> = async (url, init) => {
       const response = await transport(url, init);
       answered = response.status;
+      retryAfter = response.headers.get("retry-after");
       return response;
     };
     const api = createApi({ ...deps.api, fetchImpl: measured, protocol: "1" });
     const result = await api(SUBMIT_ROUTE, {
       params: undefined, query: undefined, body: { documentId: sent.documentId, revision: sent.revision },
     });
+    if (!result.ok && answered === 429) return { kind: "busy", retryAfter };
     // A 401 whose body is not JSON reaches here as status 0: it is still the end of the session.
-    if (!result.ok && result.status === 0 && answered === 401) return EXPIRED;
+    if (!result.ok && result.status === 0 && answered === 401) return { kind: "answer", outcome: EXPIRED };
     const body = errorBody(result);
-    outcome = submitOutcomeFrom(result, result.status === 409 && matchesSchema(REFUSED, body) ? body : undefined, sent);
+    return { kind: "answer", outcome: submitOutcomeFrom(result, result.status === 409 && matchesSchema(REFUSED, body) ? body : undefined, sent) };
   } catch {
     // A 401 whose body broke off after the headers is still the end of the session; anything else may be submitted.
-    return answered === 401 ? EXPIRED : UNKNOWN;
+    if (answered === 429) return { kind: "busy", retryAfter };
+    return { kind: "answer", outcome: answered === 401 ? EXPIRED : UNKNOWN };
+  }
+}
+
+/** Waits until `retryAt` by the clock, never less; false when `signal` ended the wait. */
+async function waitUntil(retryAt: number, deps: SubmitDeps): Promise<boolean> {
+  const now = deps.now ?? Date.now;
+  const sleep = deps.sleep ?? sleepFor;
+  for (let left = retryAt - now(); left > 0; left = retryAt - now()) {
+    if (deps.signal?.aborted) return false;
+    await sleep(left, deps.signal);
+  }
+  return deps.signal?.aborted !== true;
+}
+
+/**
+ * Sends one submission of what the student sees. Never throws. A 429 is sent
+ * again, the same bytes, after its Retry-After (WEB-429-PREDAJA); after
+ * RETRY_ATTEMPTS requests, a wait over RETRY_MAX_MS or a stopped wait it is
+ * `nepoznato`, never `predano` and never "not submitted".
+ */
+export async function submitWork(input: SubmitInput, deps: SubmitDeps = {}): Promise<SubmitOutcome> {
+  if (deps.current !== undefined && !deps.current()) return EXPIRED;
+  let sent: SubmitInput;
+  try {
+    // One copy, read once: what is sent is what the answer is checked against, whatever the caller changes meanwhile.
+    sent = { assignmentId: String(input.assignmentId), documentId: String(input.documentId), revision: Number(input.revision) };
+  } catch {
+    return UNKNOWN;
+  }
+  const now = deps.now ?? Date.now;
+  let outcome: ReturnType<typeof submitOutcomeFrom> | undefined;
+  for (let attempt = 1; outcome === undefined; attempt += 1) {
+    const answer = await attemptOnce(sent, deps);
+    if (answer.kind === "answer") { outcome = answer.outcome; break; }
+    if (attempt >= RETRY_ATTEMPTS) return UNKNOWN;
+    const delay = retryDelayMs(answer.retryAfter, now());
+    if (delay > RETRY_MAX_MS) return UNKNOWN;
+    deps.onWait?.({ retryAt: now() + delay, attempt: attempt + 1 });
+    const waited = await waitUntil(now() + delay, deps);
+    deps.onWait?.(null);
+    // A sign-out during the wait is the end of the session; a closed page sends nothing more.
+    if (deps.current !== undefined && !deps.current()) return EXPIRED;
+    if (!waited) return UNKNOWN;
   }
   if (outcome.kind !== "already_requested") return outcome;
   if (deps.local === undefined) return UNKNOWN;

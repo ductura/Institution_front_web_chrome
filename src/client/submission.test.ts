@@ -5,8 +5,9 @@
 import { describe, expect, it } from "vitest";
 import vectors from "./migration-contract-vectors.generated.json" with { type: "json" };
 import {
-  addNote, NOTE_MAX, readNotes, readRequirements, readSubmissionState, submitOutcomeFrom, submitWork,
-  type LocalCall, type SubmissionReceipt, type SubmitInput,
+  addNote, NOTE_MAX, readNotes, readRequirements, readSubmissionState, RETRY_ATTEMPTS, RETRY_DEFAULT_MS, RETRY_FLOOR_MS,
+  RETRY_MAX_MS, retryDelayMs, submitOutcomeFrom, submitWork, type LocalCall, type RetryWait, type SubmissionReceipt,
+  type SubmitDeps, type SubmitInput,
 } from "./submission";
 
 const BASE = "https://ductura.example.invalid";
@@ -146,7 +147,6 @@ describe("submitWork", () => {
     [409, { status: "blocked", reason: "something_new" }, "application/json"],
     [409, { status: "something_new" }, "application/json"],
     [409, { status: "already_requested" }, "application/json"],
-    [429, { status: "too_many_requests" }, "application/json"],
     [500, { status: "internal" }, "application/json"],
     [502, "<html></html>", "text/html"],
   ] as const)("%i %j is nepoznato", async (status, body, type) => {
@@ -276,6 +276,152 @@ describe("submitWork", () => {
   it("is session-expired on a 401 session_expired", async () => {
     const outcome = await submitWork(SENT, { api: { baseUrl: BASE, fetchImpl: reply(401, { code: "session_expired" }) } });
     expect(outcome).toEqual({ kind: "session-expired" });
+  });
+});
+
+describe("retryDelayMs (WEB-429-PREDAJA)", () => {
+  const NOW = Date.parse("2026-11-30T12:00:00.000Z");
+  it.each([
+    ["7", 7_000],
+    ["120", 120_000],
+    ["0", RETRY_FLOOR_MS],
+    [" 3 ", 3_000],
+    ["Mon, 30 Nov 2026 12:00:42 GMT", 42_000],
+    ["Mon, 30 Nov 2026 11:59:00 GMT", RETRY_FLOOR_MS],
+  ] as const)("Retry-After %j waits %i ms", (header, ms) => {
+    expect(retryDelayMs(header, NOW)).toBe(ms);
+  });
+
+  it.each([
+    null, "", "soon", "-1", "1.5", "1e3", "0x10", "1234567890",
+    "Tue, 30 Nov 2026 12:00:42 GMT", "Tue, 31 Feb 2026 12:00:42 GMT", "Monday, 30-Nov-26 12:00:42 GMT",
+    "2026-11-30T12:00:42Z", "Mon, 30 Nov 2026 12:00:42 UTC",
+  ])("Retry-After %j is not a value: the default wait", (header) => {
+    expect(retryDelayMs(header, NOW)).toBe(RETRY_DEFAULT_MS);
+  });
+});
+
+describe("submitWork on 429 (WEB-429-PREDAJA, over a fake server)", () => {
+  const ok = SUBMIT.find((v) => v.name === "submitted") as FakeVector;
+  const requested = SUBMIT.find((v) => v.name === "already-requested") as FakeVector;
+  const START = Date.parse("2026-11-30T12:00:00.000Z");
+  type Answer = { status: number; body: unknown; type?: string; retryAfter?: string };
+  const busy = (retryAfter?: string, body: unknown = { status: "too_many_requests" }, type = "application/json"): Answer =>
+    ({ status: 429, body, type, ...(retryAfter === undefined ? {} : { retryAfter }) });
+  const fromVector = (v: FakeVector): Answer => ({ status: v.response.status, body: v.response.body, type: v.response.contentType });
+
+  /** A fake server that answers in turn, and a clock that moves only when the client sleeps. */
+  function server(answers: readonly Answer[], extra: Partial<SubmitDeps> & { early?: number } = {}) {
+    let clock = START;
+    const sent: (Sent & { at: number })[] = [];
+    const waits: (RetryWait | null)[] = [];
+    const slept: number[] = [];
+    const fetchImpl: typeof fetch = async (input, init) => {
+      sent.push({ url: String(input), method: init?.method ?? "GET", headers: new Headers(init?.headers), body: String(init?.body ?? ""), at: clock });
+      const a = answers[Math.min(sent.length - 1, answers.length - 1)] as Answer;
+      const headers: Record<string, string> = { "content-type": a.type ?? "application/json" };
+      if (a.retryAfter !== undefined) headers["retry-after"] = a.retryAfter;
+      return new Response(typeof a.body === "string" ? a.body : JSON.stringify(a.body), { status: a.status, headers });
+    };
+    const { early = 0, ...rest } = extra;
+    const deps: SubmitDeps = {
+      local: WAITING, api: { baseUrl: BASE, fetchImpl }, now: () => clock, onWait: (w) => waits.push(w),
+      // `early`: the first timer fires that many ms too soon, as browsers' timers may.
+      sleep: async (ms) => { clock += slept.length === 0 ? ms - early : ms; slept.push(ms); },
+      ...rest,
+    };
+    return { sent, waits, slept, deps, at: () => clock };
+  }
+
+  it("waits the seconds of Retry-After, then sends the same bytes again and reads the receipt", async () => {
+    const s = server([busy("7"), fromVector(ok)]);
+    const outcome = await submitWork(SENT, s.deps);
+    expect(outcome.kind).toBe("predano");
+    expect(s.sent.map((r) => r.at - START)).toEqual([0, 7_000]);
+    expect(s.sent[1]?.body).toBe(s.sent[0]?.body);
+    expect(JSON.parse(s.sent[1]?.body ?? "")).toEqual({ documentId: SENT.documentId, revision: SENT.revision });
+    expect([...(s.sent[1]?.headers ?? [])]).toEqual([...(s.sent[0]?.headers ?? [])]);
+    expect(s.waits).toEqual([{ retryAt: START + 7_000, attempt: 2 }, null]);
+  });
+
+  it("waits until an HTTP-date", async () => {
+    const s = server([busy("Mon, 30 Nov 2026 12:00:30 GMT"), fromVector(ok)]);
+    expect((await submitWork(SENT, s.deps)).kind).toBe("predano");
+    expect(s.sent.map((r) => r.at - START)).toEqual([0, 30_000]);
+  });
+
+  it("waits the default without Retry-After, or with one that is not a value", async () => {
+    for (const header of [undefined, "soon", "Tue, 31 Feb 2026 12:00:30 GMT"]) {
+      const s = server([busy(header), fromVector(ok)]);
+      expect((await submitWork(SENT, s.deps)).kind).toBe("predano");
+      expect(s.sent.map((r) => r.at - START)).toEqual([0, RETRY_DEFAULT_MS]);
+    }
+  });
+
+  it("reads a 429 whose body is not JSON, or is broken JSON, as a wait too", async () => {
+    for (const [body, type] of [["<html>busy</html>", "text/html"], ["{not json", "application/json"]] as const) {
+      const s = server([busy("2", body, type), fromVector(ok)]);
+      expect((await submitWork(SENT, s.deps)).kind).toBe("predano");
+      expect(s.sent).toHaveLength(2);
+    }
+  });
+
+  it("never sends before the wait is over, though the timer fires early", async () => {
+    const s = server([busy("10"), fromVector(ok)], { early: 4_000 });
+    expect((await submitWork(SENT, s.deps)).kind).toBe("predano");
+    expect(s.slept).toEqual([10_000, 4_000]);
+    expect(s.sent).toHaveLength(2);
+    expect((s.sent[1]?.at ?? 0) - START).toBeGreaterThanOrEqual(10_000);
+  });
+
+  it(`sends at most ${RETRY_ATTEMPTS} requests, then is nepoznato, never predano`, async () => {
+    const s = server([busy("1")]);
+    expect(await submitWork(SENT, s.deps)).toEqual({ kind: "nepoznato" });
+    expect(s.sent).toHaveLength(RETRY_ATTEMPTS);
+    expect(new Set(s.sent.map((r) => r.body)).size).toBe(1);
+    expect(s.waits.filter((w) => w !== null).map((w) => w?.attempt)).toEqual([2, 3, 4, 5]);
+    expect(s.waits.at(-1)).toBeNull();
+  });
+
+  it("reads the state when a retry finds the first request recorded (409 already_requested)", async () => {
+    const s = server([busy("3"), fromVector(requested)]);
+    expect(await submitWork(SENT, s.deps)).toMatchObject({ kind: "stanje", revision: 6 });
+  });
+
+  it("does not wait longer than the maximum: nepoznato after one request", async () => {
+    const s = server([busy(String(RETRY_MAX_MS / 1000 + 1)), fromVector(ok)]);
+    expect(await submitWork(SENT, s.deps)).toEqual({ kind: "nepoznato" });
+    expect(s.sent).toHaveLength(1);
+    expect(s.waits).toEqual([]);
+  });
+
+  it("stops the wait when the page closes: nothing more is sent", async () => {
+    const stop = new AbortController();
+    const s = server([busy("60"), fromVector(ok)], { signal: stop.signal });
+    s.deps = { ...s.deps, sleep: async () => { stop.abort(); } };
+    expect(await submitWork(SENT, s.deps)).toEqual({ kind: "nepoznato" });
+    expect(s.sent).toHaveLength(1);
+    expect(s.waits.at(-1)).toBeNull();
+  });
+
+  it("stops the wait on a sign-out: the session has ended, nothing more is sent", async () => {
+    let signedIn = true;
+    const s = server([busy("60"), fromVector(ok)], { current: () => signedIn });
+    const sleep = s.deps.sleep;
+    s.deps = { ...s.deps, sleep: async (ms, signal) => { signedIn = false; await sleep?.(ms, signal); } };
+    expect(await submitWork(SENT, s.deps)).toEqual({ kind: "session-expired" });
+    expect(s.sent).toHaveLength(1);
+  });
+
+  it("waits on the real timer by default, and the abort ends it at once", async () => {
+    const stop = new AbortController();
+    const s = server([busy("1"), fromVector(ok)], { signal: stop.signal });
+    const { sleep: _fake, now: _clock, ...real } = s.deps;
+    const pending = submitWork(SENT, real);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    stop.abort();
+    expect(await pending).toEqual({ kind: "nepoznato" });
+    expect(s.sent).toHaveLength(1);
   });
 });
 
