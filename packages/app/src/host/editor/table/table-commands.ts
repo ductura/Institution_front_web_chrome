@@ -1,0 +1,89 @@
+// ED-84: tablica u studentskom editoru (v4). Iz unosa dijaloga („svaki redak u novi red, stupci odvojeni
+// znakom |”) nastaju retci tablice; provjeru radi isti validator kao dokument (`validBlockAtom`), pa dijalog
+// nikad ne ponudi „Umetni” za tablicu koju dokument ne bi prihvatio. Umetanje ide kroz `insertTable`.
+import type { Editor } from "@tiptap/core";
+import type { Schema } from "@tiptap/pm/model";
+
+import { tidyText, validBlockAtom, type TableInput } from "../../../../../editor-core/src/editor/extensions-v4.ts";
+import { MAX_FIGURE_TEXT_CODE_POINTS, MAX_TABLE_CELLS } from "../../../../../editor-core/src/document/document/schema.ts";
+import { tableHr as t } from "./messages.hr.ts";
+
+export { MAX_FIGURE_TEXT_CODE_POINTS, MAX_TABLE_CELLS };
+
+export type TableAvailability = { enabled: true } | { enabled: false; reason: string };
+
+/** Novi prikaz u dijalogu: dva retka po dva stupca, kao u prototipu. */
+export const STARTER_CELLS = " | \n | ";
+
+/** Tablica postoji samo u shemi v4 (blok `table` s poljem `rows`). */
+export function supportsTables(schema: Schema, schemaVersion: number | undefined): boolean {
+  const node = schema.nodes.table;
+  return schemaVersion === 4 && !!node && !node.isInline && !!node.spec.attrs && "rows" in node.spec.attrs && "header" in node.spec.attrs;
+}
+
+export function tableAvailability(schema: Schema, schemaVersion: number | undefined, editable: boolean): TableAvailability {
+  if (!supportsTables(schema, schemaVersion)) return { enabled: false, reason: t.disabledSchema };
+  if (!editable) return { enabled: false, reason: t.disabledReadOnly };
+  return { enabled: true };
+}
+
+/**
+ * Retci iz unosa: prazni retci na rubovima se izostavljaju, ćelije se obrezuju, a kraći retci dopunjuju praznim
+ * ćelijama do najšireg. Null kad nema nijedne ćelije s tekstom.
+ */
+export function parseCells(text: string): string[][] | null {
+  const rows = unpaddedRows(text);
+  if (rows === null) return null;
+  // The cell limit is checked before padding: one wide row among many short ones would otherwise allocate
+  // the whole rectangle (millions of cells) on every keystroke before the validator could refuse it.
+  if (rows.length > MAX_TABLE_CELLS) return null;
+  const width = widthOf(rows);
+  if (rows.length * width > MAX_TABLE_CELLS) return null;
+  return rows.map((row) => [...row, ...Array<string>(width - row.length).fill("")]);
+}
+
+/** Broj ćelija tablice iz unosa (retci × najširi redak), bez dopunjavanja; 0 kad nema ćelije s tekstom. */
+export function cellCountOf(text: string): number {
+  const rows = unpaddedRows(text);
+  return rows === null ? 0 : rows.length * widthOf(rows);
+}
+
+/** Najširi redak petljom: `Math.max(...rows)` baca RangeError kad redaka ima više od ~100 000. */
+function widthOf(rows: readonly string[][]): number {
+  let width = 0;
+  for (const row of rows) if (row.length > width) width = row.length;
+  return width;
+}
+
+function unpaddedRows(text: string): string[][] | null {
+  const lines = text.replace(/\r\n?/g, "\n").split("\n");
+  // Edge blank lines are skipped by index: a repeated `shift()` is quadratic on a paste with many blank lines.
+  let start = 0;
+  let end = lines.length;
+  while (start < end && lines[start]!.trim() === "") start++;
+  while (end > start && lines[end - 1]!.trim() === "") end--;
+  if (start === end) return null;
+  const rows = lines.slice(start, end).map((line) => line.split("|").map((cell) => cell.trim()));
+  return rows.some((row) => row.some((cell) => cell !== "")) ? rows : null;
+}
+
+export type TableDraft = { cells: string; header: boolean; title: string; source: string };
+
+/** Unos dijaloga kao `TableInput`, ili null kad ga dokument ne bi prihvatio. */
+export function tableInputOf(draft: TableDraft): TableInput | null {
+  const rows = parseCells(draft.cells);
+  if (rows === null) return null;
+  const title = tidyText(draft.title);
+  const source = tidyText(draft.source);
+  const input: TableInput = { rows, header: draft.header, ...(title ? { title } : {}), ...(source ? { source } : {}) };
+  return validBlockAtom("table", { stripes: false, landscape: false, ...input }) ? input : null;
+}
+
+export function codePoints(value: string): number {
+  return Array.from(tidyText(value)).length;
+}
+
+export function insertTable(editor: Editor | null, input: TableInput): boolean {
+  if (!editor || editor.isDestroyed) return false;
+  return editor.chain().focus().insertTable(input).run();
+}
