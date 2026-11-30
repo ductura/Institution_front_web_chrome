@@ -9,7 +9,7 @@ import {
   canonicalIp, CLIENT_IP_HEADER, CLIENT_IP_SIG_HEADER, CLIENT_IP_TS_HEADER, clientIpMessage, clientIpStamp, edgeIpKey,
   platformClientIp, signClientIp,
 } from "./edge-ip";
-import { currentRequestHeaders, DEFAULT_SERVER_URL, institutionServerUrl, serverTransport } from "./server";
+import { currentRequestHeaders, DEFAULT_SERVER_URL, hostForwarder, institutionServerUrl, serverTransport } from "./server";
 
 type Seen = { url: string; init: RequestInit };
 
@@ -231,6 +231,61 @@ describe("forwardToServer with the client address", () => {
     });
     expect(res.status).toBe(200);
     expect(clientIpOf(seen[0]?.init)).toEqual({});
+  });
+});
+
+// Codex on WEB#1334: the deployed host (packages/app, basePath /aplikacija) proxies the root /api/v1/* through its own
+// route (vercel.json rewrites it to /aplikacija/api/v1/*); that route must sign as forwardRequest does.
+describe("hostForwarder (the deployed host's API route) with the client address", () => {
+  const HOST_ENV = { ...ON_VERCEL, INSTITUTION_SERVER_URL: "http://srv.test/" };
+
+  it("passes the rewritten path on without the basePath, signed for the path and method the server sees", async () => {
+    for (const path of ["/aplikacija/api/v1/session?x=1", "/api/v1/session?x=1"]) {
+      const { seen, transport } = fakeServer(() => Response.json({ ok: true }));
+      const forward = hostForwarder("/aplikacija", transport, HOST_ENV, AT_VECTOR_TIME);
+      const res = await forward(new Request(`http://web.test${path}`, { headers: { ...FORGED, "x-vercel-forwarded-for": "192.0.2.10", cookie: "s=abc" } }));
+      expect(res.status).toBe(200);
+      expect(seen.map((call) => call.url)).toEqual(["http://srv.test/api/v1/session?x=1"]);
+      expect(clientIpOf(seen[0]?.init)).toEqual({
+        [CLIENT_IP_HEADER]: "192.0.2.10", [CLIENT_IP_TS_HEADER]: "1700000000", [CLIENT_IP_SIG_HEADER]: VECTOR_SIG,
+      });
+      expect(new Headers(seen[0]?.init.headers).get("cookie")).toBe("s=abc");
+    }
+  });
+
+  it("keeps the method and the body, and signs that method", async () => {
+    const { seen, transport } = fakeServer(() => new Response(null, { status: 204 }));
+    const forward = hostForwarder("/aplikacija", transport, HOST_ENV, AT_VECTOR_TIME);
+    const body = JSON.stringify({ title: "Izmišljeni naslov" });
+    const res = await forward(new Request("http://web.test/aplikacija/api/v1/session", {
+      method: "POST", body, headers: { "content-type": "application/json", "x-vercel-forwarded-for": "192.0.2.10" },
+    }));
+    expect(res.status).toBe(204);
+    expect(seen[0]?.init.method).toBe("POST");
+    expect(new TextDecoder().decode(seen[0]?.init.body as ArrayBuffer)).toBe(body);
+    const key = new Uint8Array(32).fill(1);
+    expect(clientIpOf(seen[0]?.init)[CLIENT_IP_SIG_HEADER]).toBe(await signClientIp(key, "v1|192.0.2.10|1700000000|POST|/api/v1/session"));
+  });
+
+  it("drops the client's own headers and adds nothing without a key or off Vercel", async () => {
+    for (const env of [{ INSTITUTION_SERVER_URL: "http://srv.test" }, { VERCEL: "1", INSTITUTION_SERVER_URL: "http://srv.test" },
+      { DUCTURA_EDGE_IP_KEY: VECTOR_KEY, INSTITUTION_SERVER_URL: "http://srv.test" }]) {
+      const { seen, transport } = fakeServer(() => Response.json({}));
+      await hostForwarder("/aplikacija", transport, env, AT_VECTOR_TIME)(new Request("http://web.test/aplikacija/api/v1/me", {
+        headers: { ...FORGED, "x-vercel-forwarded-for": "192.0.2.10" },
+      }));
+      expect(seen.map((call) => call.url)).toEqual(["http://srv.test/api/v1/me"]);
+      expect(clientIpOf(seen[0]?.init)).toEqual({});
+    }
+  });
+
+  it("answers 404 for a path outside the API, without calling the server", async () => {
+    for (const path of ["/aplikacija/api/v1", "/aplikacija/zadaci", "/aplikacija/api/v2/me", "/aplikacijaapi/v1/me", "/other/api/v1/me"]) {
+      const { seen, transport } = fakeServer(() => Response.json({}));
+      const res = await hostForwarder("/aplikacija", transport, HOST_ENV, AT_VECTOR_TIME)(new Request(`http://web.test${path}`));
+      expect(res.status).toBe(404);
+      expect(seen).toEqual([]);
+    }
   });
 });
 

@@ -8,14 +8,16 @@
 // server: Next refuses to build a client module that imports it.
 import { headers as requestHeaders } from "next/headers";
 
-import { cookieTransport, createApi, forwardToServer, type ApiOptions } from "./api";
+import { cookieTransport, createApi, forwardToServer, SERVER_PREFIX, type ApiOptions } from "./api";
 import { clientIpStamp, type IncomingHeaders } from "./edge-ip";
 
 /** The institution server of the local stack (Institution_server `pnpm lokalno`), as dev-server.mjs has it. */
 export const DEFAULT_SERVER_URL = "http://127.0.0.1:4000";
 
 /** The institution server's origin: INSTITUTION_SERVER_URL, or the local one; no trailing slash. */
-export function institutionServerUrl(env: Readonly<Record<string, string | undefined>> = process.env): string {
+type Env = Readonly<Record<string, string | undefined>>;
+
+export function institutionServerUrl(env: Env = process.env): string {
   const value = env.INSTITUTION_SERVER_URL?.trim();
   return (value === undefined || value === "" ? DEFAULT_SERVER_URL : value).replace(/\/+$/, "");
 }
@@ -47,4 +49,30 @@ export function serverApi(cookie: string, options: Omit<ApiOptions, "baseUrl" | 
  */
 export function forwardRequest(request: Request): Promise<Response> {
   return forwardToServer(request, institutionServerUrl(), undefined, clientIpStamp(request.headers));
+}
+
+/**
+ * The API route of the deployed host (packages/app, basePath "/aplikacija"). Next serves nothing outside its
+ * basePath, so on a standalone Vercel deployment the root SERVER_PREFIX comes here through the rewrite of
+ * packages/app/vercel.json (API_REWRITE of packages/app/src/rewrites.ts) to the same path under the basePath,
+ * instead of going to the server untouched (Codex on WEB#1334).
+ * The path the server sees is the one without the basePath; the client's own x-ductura-client-ip* headers are
+ * dropped and, with DUCTURA_EDGE_IP_KEY, the signed address is added, as in forwardRequest. Whichever path Vercel
+ * hands over (the root one or the rewritten one) leads to the same server path.
+ */
+export function hostForwarder(
+  basePath: string, transport?: Transport, env: Env = process.env, now: () => number = Date.now,
+): (request: Request) => Promise<Response> {
+  return async (request) => {
+    const url = new URL(request.url);
+    const underBase = basePath !== "" && url.pathname.startsWith(basePath + SERVER_PREFIX);
+    if (underBase) url.pathname = url.pathname.slice(basePath.length);
+    const withBody = request.method !== "GET" && request.method !== "HEAD";
+    const own = !underBase ? request : new Request(url, {
+      method: request.method,
+      headers: request.headers,
+      body: withBody ? await request.arrayBuffer() : undefined,
+    });
+    return forwardToServer(own, institutionServerUrl(env), transport, clientIpStamp(request.headers, env, now));
+  };
 }
