@@ -60,7 +60,7 @@ export function WorkPrintExport({ documentId, title, renderPdf, open: controlled
   const open = controlled ?? own;
   const setOpen = onOpenChange ?? setOwn;
   return <>
-    <Button tone="quiet" onClick={() => setOpen(true)}>{t.title}</Button>
+    <Button tone="quiet" data-print-open="" onClick={() => setOpen(true)}>{t.title}</Button>
     {open && <OpenWorkPrintExport key={documentId} documentId={documentId} title={title} onClose={() => setOpen(false)} renderPdf={renderPdf} />}
   </>;
 }
