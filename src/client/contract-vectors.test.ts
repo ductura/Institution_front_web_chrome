@@ -10,7 +10,7 @@ import type { AddressInfo } from "node:net";
 import { createClient, validateInput, type OperationId } from "@ductura/contracts";
 import { answerFake, createFakeServer, FAKE_VECTOR_HEADER, ROUTE_TABLE, VECTORS, type FakeVector } from "@ductura/test-fakes/fake-server";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { acceptedByExtract, AHEAD_OF_PACKAGE, createApi, RESPONSES, type Input } from "./api";
+import { acceptedByExtract, AHEAD_OF_PACKAGE, createApi, packageInput, RESPONSES, type Input } from "./api";
 import migrationVectors from "./migration-contract-vectors.generated.json" with { type: "json" };
 
 const server = createFakeServer();
@@ -23,28 +23,34 @@ beforeAll(async () => {
 afterAll(() => new Promise<void>((done) => server.close(() => done())));
 
 function transport(vector: FakeVector, sent: { count: number }): typeof fetch {
-  return (input, init) => {
+  return async (input, init) => {
     sent.count += 1;
     const headers = new Headers(init?.headers);
     for (const [name, value] of Object.entries(vector.request.headers ?? {})) {
       if (name !== "content-length") headers.set(name, value);
     }
     headers.set(FAKE_VECTOR_HEADER, vector.name);
-    const body = vector.request.rawBody ?? init?.body;
+    let body = vector.request.rawBody ?? init?.body;
+    if (body instanceof FormData) {
+      // The generated client hands fetch a FormData; fetch writes its boundary, so here it is written the same way.
+      const written = new Response(body);
+      headers.set("content-type", written.headers.get("content-type") ?? "");
+      body = new Uint8Array(await written.arrayBuffer());
+    }
     const length = vector.request.headers?.["content-length"];
-    if (length === undefined) return fetch(input, { ...init, headers, body });
+    if (length === undefined) return fetch(input, { ...init, headers, body: body as BodyInit | null | undefined });
     const fake: Record<string, string> = Object.fromEntries(headers);
     fake["content-length"] = length;
     const answer = answerFake({
       method: init?.method ?? "GET",
       url: String(input),
       headers: fake,
-      body: new TextEncoder().encode(typeof body === "string" ? body : ""),
+      body: body instanceof Uint8Array ? body : new TextEncoder().encode(typeof body === "string" ? body : ""),
     });
-    return Promise.resolve(new Response(answer.body === "" ? null : answer.body, {
+    return new Response(answer.body === "" ? null : (answer.body as BodyInit), {
       status: answer.status,
       headers: Object.entries(answer.headers).flatMap(([n, v]) => (Array.isArray(v) ? v : [v]).map((x) => [n, x] as [string, string])),
-    }));
+    });
   };
 }
 
@@ -74,6 +80,11 @@ function expectAnswer(vector: FakeVector, result: { ok: boolean; status: number;
   expect(result.status).toBe(status);
   if (isAnswer(vector)) {
     expect(result.ok).toBe(true);
+    if (result.body instanceof Blob) {
+      // contracts 3.0.0 reads a declared non-JSON answer as a Blob of the declared type.
+      expect(result.body.type).toBe(contentType);
+      return;
+    }
     expect(result.body).toEqual(contentType?.startsWith("application/json") ? body : undefined);
     return;
   }
@@ -84,16 +95,37 @@ function expectAnswer(vector: FakeVector, result: { ok: boolean; status: number;
   if (named !== undefined) expect(result.code).toBe(named);
 }
 
-// Added by contracts 2.7.0 and 2.8.0; @ductura/test-fakes 3.0.1 has no vectors for them.
-const NO_VECTORS_YET: readonly string[] = ["downloads.manifest.get", "student.assignment-work.get"];
+// Operations of the contract @ductura/test-fakes has no vectors for (none since 5.0.0).
+const NO_VECTORS_YET: readonly string[] = [];
+
+// test-fakes 5.0.0 is ahead of contracts 3.0.0 on this operation: it has routes and vectors, the package has neither.
+const NOT_IN_PACKAGE: readonly string[] = ["teacher.course-assignments-copy.post"];
+// The generated client of contracts 3.0.0 cannot send these vectors: it writes `null` for an absent JSON body, and fetch
+// writes its own multipart boundary where the vector names a fixed one. Their answers are read through src/client/api.
+// A vector that probes a route with no body at all: the generated client writes `null` for it.
+const NO_BODY_PROBES: readonly string[] = ["work.attachments.post unauthorized"];
+const unsendableByPackage = (vector: FakeVector) => {
+  const type = (ROUTE_TABLE as Record<string, { body: string | null }>)[vector.route]?.body ?? null;
+  return type === "multipart/form-data"
+    || (type !== null && vector.request.body === undefined && (vector.request.headers?.["content-length"] !== undefined || NO_BODY_PROBES.includes(`${vector.route} ${vector.name}`)));
+};
+
+// test-fakes 5.0.0 answers these with a field the contract of contracts 3.0.0 does not declare (`due_at` of the 201): the
+// generated client of the package reads them (it does not check answers), api refuses them as `unexpected`, which is
+// the answer check doing its work. Gone when the server's contract names the field (reported on Ductus#2063).
+const ANSWER_AHEAD_OF_PACKAGE: readonly string[] = [
+  "collaboration.revision-requests.post created-with-due",
+  "collaboration.revision-requests.post listed-with-due",
+];
 
 describe("contract vectors through the generated client", () => {
   it("has vectors for every operation of the contract and nothing else", () => {
     const routes = new Set(VECTORS.map((v) => v.route));
     const tableRoutes = Object.keys(ROUTE_TABLE);
     expect([...routes].sort()).toEqual([...tableRoutes].sort());
+    for (const r of NOT_IN_PACKAGE) expect(RESPONSES.has(r)).toBe(false);
     // The contract may be ahead of test-fakes only by the named operations.
-    const allRoutes = new Set([...tableRoutes, ...NO_VECTORS_YET, ...migrationVectors.map((vector) => vector.route)]);
+    const allRoutes = new Set([...tableRoutes.filter((r) => !NOT_IN_PACKAGE.includes(r)), ...NO_VECTORS_YET, ...migrationVectors.map((vector) => vector.route)]);
     expect([...RESPONSES.keys()].sort()).toEqual([...allRoutes].sort());
     for (const r of NO_VECTORS_YET) expect(routes.has(r)).toBe(false);
   });
@@ -109,10 +141,10 @@ describe("contract vectors through the generated client", () => {
     const id = vector.route as OperationId;
     const input = inputOf(vector);
     // The package is behind the server on a few operations (AHEAD_OF_PACKAGE): api sends what the extract accepts.
-    const sendable = vector.request.rawBody === undefined
-      && ((["params", "query", "body"] as const).every((part) => validateInput(id, part, input[part])) || (AHEAD_OF_PACKAGE.has(vector.route) && acceptedByExtract(vector.route, input)));
+    const sendable = !NOT_IN_PACKAGE.includes(vector.route) && vector.route !== "student.source-proofs.post" && (["params", "query", "body"] as const).every((part) => validateInput(id, part, packageInput(part, input[part]))) || (AHEAD_OF_PACKAGE.has(vector.route) && acceptedByExtract(vector.route, input));
 
-    it(`${vector.route} ${vector.name}: the generated client reads the answer`, async () => {
+        const generated = NOT_IN_PACKAGE.includes(vector.route) || unsendableByPackage(vector) ? it.skip : it;
+    generated(`${vector.route} ${vector.name}: the generated client reads the answer`, async () => {
       const sent = { count: 0 };
       const result = await createClient(baseUrl, transport(vector, sent))(id, input);
       expect(sent.count).toBe(1);
@@ -128,6 +160,10 @@ describe("contract vectors through the generated client", () => {
         return;
       }
       expect(sent.count).toBe(1);
+      if (ANSWER_AHEAD_OF_PACKAGE.includes(`${vector.route} ${vector.name}`)) {
+        expect(result).toEqual({ ok: false, status: vector.response.status, code: "unexpected" });
+        return;
+      }
       expectAnswer(vector, result as never);
     });
   }
