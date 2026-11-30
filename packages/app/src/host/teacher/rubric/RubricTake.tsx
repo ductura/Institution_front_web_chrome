@@ -28,6 +28,8 @@ export function RubricTake({ call, exceptAssignmentId, onTake, onBusyChange }: {
 
   useEffect(() => { onBusyChange?.(busy); }, [busy, onBusyChange]);
   useEffect(() => () => onBusyChange?.(false), [onBusyChange]);
+  // Unmounting cancels whatever is still pending: a late answer must not change criteria after the teacher left this section.
+  useEffect(() => () => { run.current += 1; }, []);
 
   async function open() {
     const id = ++run.current;
@@ -42,9 +44,11 @@ export function RubricTake({ call, exceptAssignmentId, onTake, onBusyChange }: {
 
   async function take() {
     if (source === "" || busy) return;
+    const id = ++run.current;
     setBusy(true);
     setNote(null);
     const result = await readRubric(call(), source);
+    if (id !== run.current) return;
     setBusy(false);
     if (result.kind === "ready") {
       onTake(result.rubric);

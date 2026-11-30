@@ -149,6 +149,25 @@ describe("RubricLive", () => {
     expect(button(live.save).disabled).toBe(false);
   });
 
+  it("a source answer that arrives after the page is gone does not touch the form or save anything", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    const { client } = await mount(async (id, i) => {
+      if (id === "teacher.courses.get") return ok(COURSES);
+      if (id === "teacher.assignment-rubric.get" && i.params?.assignmentId === "b2") { await gate; return ok({ version: 2, criteria: [crit("src", "Iz drugog")] }); }
+      return ok({ version: 1, criteria: [crit("k1", "Tema")] });
+    });
+    await act(async () => { button(take.action).click(); });
+    const select = document.querySelector("select")!;
+    await act(async () => { select.value = "b2"; select.dispatchEvent(new Event("change", { bubbles: true })); });
+    await act(async () => { button(take.take).click(); });
+    act(() => root?.unmount());
+    root = undefined;
+    await act(async () => { release(); await gate; });
+    expect(document.body.textContent).not.toContain("Iz drugog");
+    expect(client.mock.calls.some(([id]) => id === "teacher.assignment-rubric.put")).toBe(false);
+  });
+
   it("says when the chosen assignment has no rubric and keeps the form as it was", async () => {
     await mount((id, i) => {
       if (id === "teacher.courses.get") return ok(COURSES);
