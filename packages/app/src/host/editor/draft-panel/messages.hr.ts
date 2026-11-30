@@ -35,6 +35,13 @@ export const draftHr = {
   cutNotes: (n: number) => `${n === 1 ? "Jedna stara bilješka bila je dulja" : `${n} starih bilješki bilo je duljih`} od 300 znakova pa je prenesena skraćena. Cijeli tekst ostaje u ovom pregledniku.`,
   termLimit: "Pojmovnik je pun (najviše 200 unosa). Uklonite neki unos prije dodavanja novog.",
   purposeLimit: "Plan ima najviše 200 svrha poglavlja. Obrišite neku svrhu prije nego upišete novu; ova nije zapisana.",
+  leftoverHeading: "Stare bilješke koje nisu prenesene",
+  leftover: (n: number) => {
+    const few = n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14);
+    const what = n % 10 === 1 && n % 100 !== 11 ? `${n} stara bilješka nije prenesena` : few ? `${n} stare bilješke nisu prenesene` : `${n} starih bilježaka nije preneseno`;
+    return `${what} jer plan ima najviše 200 svrha poglavlja. Ostaju u ovom pregledniku; prenesite ih kad obrišete neku svrhu.`;
+  },
+  leftoverMove: "Prenesi u plan",
   termIncomplete: "Upišite pojam i objašnjenje.",
   moved: "Poglavlje je pomaknuto.",
 } as const;

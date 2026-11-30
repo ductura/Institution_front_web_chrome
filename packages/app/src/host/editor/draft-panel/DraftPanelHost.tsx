@@ -11,10 +11,11 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 
 import { createTocStore, EMPTY_TOC, goToHeading, moveChapterInEditor, type TocEditor } from "../../../../../editor-core/src/outline/index.ts";
 import { Button, Select, TextArea, TextField } from "@ductura/ui";
+import { useLocalSignedOut } from "@/components/editor/LocalDocument";
 
 import {
   draftRows, dragSteps, EMPTY_PLAN, loadNotes, MAX_DEFINITION_LENGTH, MAX_NOTE_LENGTH, MAX_PLAN_ITEMS, MAX_QUESTION_LENGTH, MAX_TERM_LENGTH, countCutNotes, documentIdOfWorkPartsKey,
-  threadRows, withoutTerm, withPurpose, withQuestion, withTerm, type DraftPlan, type NoteStorage, type TermKind,
+  mergePlan, samePlan, splitOldNotes, threadRows, withoutTerm, withPurpose, withQuestion, withTerm, type DraftPlan, type NoteStorage, type TermKind,
 } from "./draft-model";
 import { draftHr as t } from "./messages.hr";
 import { unsavedPlans } from "./unsaved-plans";
@@ -38,7 +39,7 @@ function writeMarker(storage: NoteStorage | null, key: string): void {
 
 // Pending writes per work, shared by every panel instance: the dialog is unmounted on close, its PUT is not.
 const inflight = new Map<string, Promise<unknown>>();
-function queueWrite(documentId: string, task: () => Promise<PlanWrite>): Promise<PlanWrite> {
+function queueWrite(documentId: string, task: () => Promise<PlanWrite | null>): Promise<PlanWrite | null> {
   const run = (inflight.get(documentId) ?? Promise.resolve()).then(task, task);
   inflight.set(documentId, run);
   const clear = () => { if (inflight.get(documentId) === run) inflight.delete(documentId); };
@@ -50,7 +51,8 @@ function waitForWrites(documentId: string): Promise<unknown> {
 }
 
 type Load = "loading" | "ready" | "signedOut" | "unavailable";
-type Save = "idle" | "saving" | "saved" | "failed" | "signedOut";
+type Save = "idle" | "saving" | "saved" | "failed";
+const EMPTY_DRAFT = { term: "", definition: "", kind: "term" as TermKind };
 
 type HostProps = { editor: TocEditor | null; storage?: NoteStorage | null; plans?: PlanApi } & (
   | { workId: string; documentId?: undefined; legacyKey?: undefined }
@@ -62,6 +64,8 @@ export function DraftPanelHost(props: HostProps) {
   const { editor, storage, plans } = props;
   const documentId = props.workId !== undefined ? documentIdOfWorkPartsKey(props.workId) : props.documentId;
   const legacyKey = props.workId !== undefined ? props.workId : props.legacyKey;
+  // D-118: once the session ended, here or in another tab, the plan of this person is dropped at once.
+  const sessionEnded = useLocalSignedOut();
   const store = useMemo(() => createTocStore(editor), [editor]);
   const toc = useSyncExternalStore(store.subscribe, store.getSnapshot, () => EMPTY_TOC);
   const api = useMemo(() => plans ?? createPlanApi(), [plans]);
@@ -69,79 +73,148 @@ export function DraftPanelHost(props: HostProps) {
   const [load, setLoad] = useState<Load>("loading");
   const [attempt, setAttempt] = useState(0);
   const [save, setSave] = useState<Save>("idle");
+  const [refused, setRefused] = useState(false);
   const [dragging, setDragging] = useState<string | null>(null);
   const [announce, setAnnounce] = useState("");
-  const [draft, setDraft] = useState<{ term: string; definition: string; kind: TermKind }>({ term: "", definition: "", kind: "term" });
+  const [draft, setDraft] = useState<{ term: string; definition: string; kind: TermKind }>(EMPTY_DRAFT);
   const [draftError, setDraftError] = useState(false);
   const [purposeError, setPurposeError] = useState(false);
   const [cutNotes, setCutNotes] = useState(0);
+  const [leftover, setLeftover] = useState<readonly [string, string][]>([]);
   const noteStore = storage === undefined ? browserStorage() : storage;
   const keys = toc.entries.map((e) => e.key);
   const keysRef = useRef<readonly string[]>(keys);
   keysRef.current = keys;
   const latest = useRef<DraftPlan>(EMPTY_PLAN);
+  // The plan as the server last gave or took it here: what this view changed is `latest` against it.
+  const base = useRef<DraftPlan>(EMPTY_PLAN);
   const dirty = useRef(false);
+  const ended = useRef(false);
+  // The work this panel shows now: a write of the previous work that ends later never lands on this one.
+  const shown = useRef(documentId);
+  shown.current = documentId;
 
-  // Writes of one work are queued outside this instance (see `queueWrite`), so a panel reopened
-  // before the last PUT ended neither reads the old plan nor overwrites the newer one.
+  const end = useCallback(() => {
+    ended.current = true;
+    dirty.current = false;
+    latest.current = EMPTY_PLAN;
+    base.current = EMPTY_PLAN;
+    unsavedPlans.clear();
+    setPlan(EMPTY_PLAN);
+    setLeftover([]);
+    setCutNotes(0);
+    setDraft(EMPTY_DRAFT);
+    setRefused(true);
+  }, []);
+  useEffect(() => { if (sessionEnded) end(); }, [sessionEnded, end]);
+
+  // Writes of one work are queued outside this instance (see `queueWrite`), so a panel reopened before the last PUT
+  // ended neither reads the old plan nor overwrites the newer one. Each write first reads the plan the server holds
+  // now and puts only this view's changes over it (`mergePlan`), so another tab or device keeps its newer edits.
   const flush = useCallback(async (): Promise<PlanWrite | null> => {
-    if (documentId === null) return null;
+    if (documentId === null || ended.current) return null;
     dirty.current = false;
     setSave("saving");
+    const asked = { plan: latest.current, base: base.current };
     const result = await queueWrite(documentId, async () => {
-      const sent = latest.current;
-      const answer = await api.write(documentId, sent, keysRef.current.length === 0 ? undefined : keysRef.current).catch((): PlanWrite => "unavailable");
-      if (answer === "saved") unsavedPlans.delete(documentId);
-      else unsavedPlans.set(documentId, sent);
+      if (ended.current) return null;
+      const here = () => !ended.current && shown.current === documentId;
+      // The newest plan of this work when the write starts; if the panel moved on to another work, the one asked for.
+      const sent = here() ? latest.current : asked.plan;
+      const from = here() ? base.current : asked.base;
+      const keep = () => { if (!ended.current) unsavedPlans.set(documentId, { plan: here() ? latest.current : sent, base: from }); };
+      const now = await api.read(documentId).catch(() => ({ kind: "unavailable" }) as const);
+      if (now.kind !== "ready") { if (now.kind === "unavailable") keep(); return now.kind; }
+      const merged = samePlan(now.plan, from) ? sent : mergePlan(from, sent, now.plan);
+      const answer = await api.write(documentId, merged, keysRef.current.length === 0 ? undefined : keysRef.current).catch((): PlanWrite => "unavailable");
+      if (answer !== "saved") { if (answer === "unavailable") keep(); return answer; }
+      if (ended.current) return null;
+      if (!here()) { unsavedPlans.delete(documentId); writeMarker(noteStore, migratedKey(documentId)); return null; }
+      // The server holds a plan written here: old browser notes never come back into it (a plan emptied on purpose stays empty).
+      writeMarker(noteStore, migratedKey(documentId));
+      base.current = merged;
+      latest.current = latest.current === sent ? merged : mergePlan(sent, latest.current, merged);
+      setPlan(latest.current);
+      if (latest.current === merged) unsavedPlans.delete(documentId);
+      else unsavedPlans.set(documentId, { plan: latest.current, base: merged });
       return answer;
     });
-    setSave(result === "saved" ? "saved" : result === "signedOut" ? "signedOut" : "failed");
+    if (result === "signedOut") end();
+    else if (result !== null && shown.current === documentId) setSave(result === "saved" ? "saved" : "failed");
     return result;
-  }, [api, documentId]);
+  }, [api, documentId, noteStore, end]);
 
   const commit = useCallback((next: DraftPlan, write: boolean) => {
+    if (ended.current) return;
     latest.current = next;
     setPlan(next);
+    // Kept at every change (this tab's sessionStorage), so a reload or a closed dialog before the write loses nothing.
+    if (documentId !== null) unsavedPlans.set(documentId, { plan: next, base: base.current });
     if (write) void flush();
     else dirty.current = true;
-  }, [flush]);
+  }, [flush, documentId]);
+  // A field left without a change sends nothing: viewing the plan never writes an older copy over a newer one.
+  const flushIfChanged = () => { if (dirty.current) void flush(); };
 
   // Closing the dialog unmounts a focused field without a blur: write what is still pending.
   useEffect(() => () => { if (dirty.current) void flush(); }, [flush]);
 
+  // Leaving the page: a hidden tab writes what is pending; while a change is not on the server the browser asks first.
   useEffect(() => {
     if (documentId === null) return undefined;
+    const hidden = () => { if (document.visibilityState === "hidden" && dirty.current) void flush(); };
+    const leave = (e: BeforeUnloadEvent) => {
+      if (ended.current || !(dirty.current || inflight.has(documentId) || unsavedPlans.has(documentId))) return;
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    document.addEventListener("visibilitychange", hidden);
+    window.addEventListener("pagehide", hidden);
+    window.addEventListener("beforeunload", leave);
+    return () => {
+      document.removeEventListener("visibilitychange", hidden);
+      window.removeEventListener("pagehide", hidden);
+      window.removeEventListener("beforeunload", leave);
+    };
+  }, [documentId, flush]);
+
+  useEffect(() => {
+    if (documentId === null || sessionEnded) return undefined;
     let active = true;
     setLoad("loading");
     void waitForWrites(documentId).then(() => api.read(documentId)).then((answer) => {
-      if (!active) return;
-      if (answer.kind !== "ready") { setLoad(answer.kind); return; }
-      const kept = unsavedPlans.get(documentId);
-      if (kept) {
-        latest.current = kept;
-        setPlan(kept);
-        setSave("failed");
-        setLoad("ready");
+      if (!active || ended.current) return;
+      if (answer.kind !== "ready") {
+        if (answer.kind === "signedOut") end();
+        setLoad(answer.kind);
         return;
       }
-      let next = answer.plan;
-      // Notes kept in this browser before the plan lived on the server move over once, into an empty plan,
-      // and a marker is kept once the server holds the plan, so a plan emptied on purpose stays empty.
+      // Notes kept in this browser before the plan lived on the server.
+      const first = loadNotes(noteStore, legacyKey ?? documentId);
+      const local = Object.keys(first).length > 0 || legacyKey === undefined ? first : loadNotes(noteStore, documentId);
+      const kept = unsavedPlans.get(documentId);
+      let next = kept ? kept.plan : answer.plan;
+      base.current = kept ? kept.base : answer.plan;
+      // They move over once, into an empty plan, and a marker is kept once the server holds a plan written here.
       const marker = migratedKey(documentId);
       const done = readMarker(noteStore, marker);
       const empty = next.question === null && next.terms.length === 0 && Object.keys(next.purposes).length === 0;
-      const old = empty && !done ? loadNotes(noteStore, legacyKey ?? documentId) : {};
-      const local = Object.keys(old).length > 0 || legacyKey === undefined ? old : loadNotes(noteStore, documentId);
-      const moved = !done && empty && Object.keys(local).length > 0;
-      if (moved) { next = { ...next, purposes: local }; setCutNotes(Math.max(countCutNotes(noteStore, legacyKey ?? documentId), countCutNotes(noteStore, documentId))); }
+      const moved = !kept && !done && empty && Object.keys(local).length > 0;
+      if (moved) {
+        next = { ...next, purposes: splitOldNotes(local, keysRef.current).moved };
+        setCutNotes(Math.max(countCutNotes(noteStore, legacyKey ?? documentId), countCutNotes(noteStore, documentId)));
+      }
+      // Beyond the server's 200, old notes not in the plan are listed (never dropped silently) on every opening.
+      setLeftover(Object.keys(local).length > MAX_PLAN_ITEMS ? Object.entries(local).filter(([k]) => !(k in next.purposes)) : []);
       latest.current = next;
       setPlan(next);
       setLoad("ready");
-      if (moved) void flush().then((result) => { if (result === "saved") writeMarker(noteStore, marker); });
+      if (kept) setSave("failed");
+      else if (moved) commit(next, true);
       else if (!done) writeMarker(noteStore, marker);
     }).catch(() => { if (active) setLoad("unavailable"); });
     return () => { active = false; };
-  }, [api, documentId, legacyKey, noteStore, attempt, flush]);
+  }, [api, documentId, legacyKey, noteStore, attempt, sessionEnded, end, commit]);
 
   const rows = draftRows(toc.entries, plan.purposes);
   const move = (key: string, direction: "up" | "down", times = 1) => {
@@ -153,13 +226,14 @@ export function DraftPanelHost(props: HostProps) {
   const editable = toc.editable && editor !== null;
   const thread = threadRows(toc.entries, plan);
 
+  if (sessionEnded || refused) return <p data-draft-panel="" role="alert">{t.signedOut}</p>;
   if (documentId === null) return <p data-draft-panel="">{t.noWork}</p>;
   if (load === "loading") return <p data-draft-panel="" role="status">{t.loading}</p>;
   if (load !== "ready") {
     return (
       <section data-draft-panel="" aria-label={t.label}>
-        <p role="alert">{load === "signedOut" ? t.signedOut : t.unavailable}</p>
-        {load === "unavailable" && <Button tone="quiet" onClick={() => setAttempt((n) => n + 1)}>{t.retry}</Button>}
+        <p role="alert">{t.unavailable}</p>
+        <Button tone="quiet" onClick={() => setAttempt((n) => n + 1)}>{t.retry}</Button>
       </section>
     );
   }
@@ -222,7 +296,7 @@ export function DraftPanelHost(props: HostProps) {
                 setPurposeError(refused);
                 if (!refused) commit(next, false);
               }}
-              onBlur={() => { void flush(); }}
+              onBlur={flushIfChanged}
             />
           </li>
         ))}
@@ -235,7 +309,7 @@ export function DraftPanelHost(props: HostProps) {
           maxLength={MAX_QUESTION_LENGTH}
           value={plan.question ?? ""}
           onChange={(e) => commit(withQuestion(plan, e.target.value), false)}
-          onBlur={() => { void flush(); }}
+          onBlur={flushIfChanged}
         />
         {thread.length === 0 ? <p>{t.threadEmpty}</p> : (
           <ol>
@@ -264,10 +338,29 @@ export function DraftPanelHost(props: HostProps) {
       </section>
       {purposeError && <p role="alert">{t.purposeLimit}</p>}
       {cutNotes > 0 && <p role="status">{t.cutNotes(cutNotes)}</p>}
+      {leftover.length > 0 && (
+        <section data-draft-leftover="" aria-label={t.leftoverHeading}>
+          <h3>{t.leftoverHeading}</h3>
+          <p role="status">{t.leftover(leftover.length)}</p>
+          <ul>
+            {leftover.map(([key, text]) => (
+              <li key={key}>
+                {text}
+                <Button tone="quiet" aria-label={`${t.leftoverMove}: ${text}`} onClick={() => {
+                  const next = withPurpose(plan, key, text, keys);
+                  if (next === plan) { setPurposeError(true); return; }
+                  setPurposeError(false);
+                  setLeftover(leftover.filter(([k]) => k !== key));
+                  commit(next, true);
+                }}>{t.leftoverMove}</Button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {save === "failed" && (
         <p role="alert">{t.saveFailed} <Button tone="quiet" onClick={() => { void flush(); }}>{t.saveRetry}</Button></p>
       )}
-      {save === "signedOut" && <p role="alert">{t.signedOut}</p>}
       <p role="status">{save === "saving" ? t.saving : save === "saved" ? t.saved : announce}</p>
     </section>
   );

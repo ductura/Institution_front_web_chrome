@@ -72,7 +72,7 @@ describe("chapter notes", () => {
 });
 
 // F4-PM2-R15: the plan on the server. Invented headings and terms only.
-import { cleanLine, countCutNotes, documentIdOfWorkPartsKey, MAX_QUESTION_LENGTH, EMPTY_PLAN, MAX_DEFINITION_LENGTH, MAX_TERM_LENGTH, planBody, planFromServer, threadRows, withoutTerm, withPurpose, withQuestion, withTerm } from "./draft-model";
+import { cleanLine, countCutNotes, documentIdOfWorkPartsKey, MAX_QUESTION_LENGTH, EMPTY_PLAN, MAX_DEFINITION_LENGTH, MAX_TERM_LENGTH, planBody, planFromServer, threadRows, withoutTerm, withPurpose, withQuestion, withTerm, mergePlan, samePlan, splitOldNotes, planFromStore, type DraftPlan } from "./draft-model";
 
 describe("the plan of the Draft panel", () => {
   it("reads the server's answer and drops what is malformed", () => {
@@ -158,5 +158,41 @@ describe("withPurpose beyond the server's 200", () => {
     const next = withPurpose(plan, id(500), "nova", [id(500), id(2)]);
     expect(next.purposes[id(500)]).toBe("nova");
     expect(Object.keys(next.purposes).sort()).toEqual([id(2), id(500)].sort());
+  });
+});
+
+describe("plan merge for two tabs (F4-PM2-R15, WEB#1284)", () => {
+  const u = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+  const base: DraftPlan = { question: "q", purposes: { [u(1)]: "a", [u(2)]: "b" }, terms: [{ term: "Nit", definition: "d", kind: "term" }] };
+  it("keeps what the other tab changed and puts this tab's change over it", () => {
+    const server: DraftPlan = { question: "q2", purposes: { [u(1)]: "a2", [u(2)]: "b" }, terms: [...base.terms, { term: "RAM", definition: "m", kind: "abbreviation" }] };
+    const local: DraftPlan = { ...base, purposes: { [u(1)]: "a" }, terms: [{ term: "Nit", definition: "nova", kind: "term" }] };
+    expect(mergePlan(base, local, server)).toEqual({
+      question: "q2",
+      purposes: { [u(1)]: "a2" },
+      terms: [{ term: "Nit", definition: "nova", kind: "term" }, { term: "RAM", definition: "m", kind: "abbreviation" }],
+    });
+  });
+  it("an unchanged view gives the server's plan; a removed term stays removed", () => {
+    const server: DraftPlan = { ...base, question: "q3" };
+    expect(mergePlan(base, base, server)).toEqual(server);
+    expect(mergePlan(base, { ...base, terms: [] }, server).terms).toEqual([]);
+  });
+  it("samePlan ignores order, not content", () => {
+    const flipped: DraftPlan = { ...base, purposes: { [u(2)]: "b", [u(1)]: "a" } };
+    expect(samePlan(base, flipped)).toBe(true);
+    expect(samePlan(base, { ...base, question: "x" })).toBe(false);
+  });
+  it("splitOldNotes moves 200, chapters still in the work first, and lists the rest", () => {
+    const notes = Object.fromEntries(Array.from({ length: 202 }, (_, i) => [u(i + 1), `n${i + 1}`]));
+    const { moved, left } = splitOldNotes(notes, [u(202)]);
+    expect(Object.keys(moved)).toHaveLength(200);
+    expect(moved[u(202)]).toBe("n202");
+    expect(left.map(([k]) => k)).toEqual([u(200), u(201)]);
+  });
+  it("planFromStore refuses a malformed copy", () => {
+    expect(planFromStore({ question: 1, purposes: {}, terms: [] })).toBeNull();
+    expect(planFromStore({ question: null, purposes: [], terms: [] })).toBeNull();
+    expect(planFromStore(base)).toEqual(base);
   });
 });

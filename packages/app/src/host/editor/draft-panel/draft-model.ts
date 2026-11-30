@@ -236,3 +236,63 @@ export function countCutNotes(storage: NoteStorage | null, workId: string): numb
     return 0;
   }
 }
+
+const termId = (t: PlanTerm) => `${t.kind}:${t.term.toLocaleLowerCase("hr")}`;
+
+/** Whether two plans are the same as the server keeps them (order of purposes and terms aside). */
+export function samePlan(a: DraftPlan, b: DraftPlan): boolean {
+  const key = (p: DraftPlan) => {
+    const body = planBody(p);
+    return JSON.stringify([body.question, body.purposes.map((x) => [x.nodeId, x.purpose]).sort(), body.terms.map((x) => [termId(x), x.definition]).sort()]);
+  };
+  return key(a) === key(b);
+}
+
+/**
+ * Three-way merge for a plan open in two tabs or on two devices: what this view changed since `base` (the plan it
+ * last read or wrote) goes over `server` (the plan there now); everything this view did not touch stays the server's,
+ * so a newer question, purpose or term saved elsewhere is never written back to its older value.
+ */
+export function mergePlan(base: DraftPlan, local: DraftPlan, server: DraftPlan): DraftPlan {
+  const question = local.question === base.question ? server.question : local.question;
+  const purposes: Record<string, string> = { ...server.purposes };
+  for (const k of new Set([...Object.keys(base.purposes), ...Object.keys(local.purposes)])) {
+    if (local.purposes[k] === base.purposes[k]) continue;
+    if (local.purposes[k] === undefined) delete purposes[k];
+    else purposes[k] = local.purposes[k]!;
+  }
+  const before = new Map(base.terms.map((t) => [termId(t), t]));
+  const now = new Map(local.terms.map((t) => [termId(t), t]));
+  const terms = new Map(server.terms.map((t) => [termId(t), t]));
+  for (const k of new Set([...before.keys(), ...now.keys()])) {
+    const b = before.get(k);
+    const l = now.get(k);
+    if (b?.term === l?.term && b?.definition === l?.definition) continue;
+    if (l === undefined) terms.delete(k);
+    else terms.set(k, l);
+  }
+  return { question, purposes, terms: [...terms.values()] };
+}
+
+/**
+ * Old browser notes split for the move into the plan: at most the server's 200 move (chapters still in the work
+ * first), the rest is `left` and is shown, never dropped silently; the browser copy of every note stays.
+ */
+export function splitOldNotes(notes: ChapterNotes, liveKeys: readonly string[]): { moved: ChapterNotes; left: [string, string][] } {
+  const live = new Set(liveKeys);
+  const all = Object.entries(notes).filter(([k]) => BLOCK_ID.test(k));
+  const ordered = [...all.filter(([k]) => live.has(k)), ...all.filter(([k]) => !live.has(k))];
+  return { moved: Object.fromEntries(ordered.slice(0, MAX_PLAN_ITEMS)), left: ordered.slice(MAX_PLAN_ITEMS) };
+}
+
+/** A plan read back from this browser's session copy; anything malformed is null. */
+export function planFromStore(value: unknown): DraftPlan | null {
+  if (typeof value !== "object" || value === null) return null;
+  const v = value as { question?: unknown; purposes?: unknown; terms?: unknown };
+  if (!(v.question === null || typeof v.question === "string")) return null;
+  if (typeof v.purposes !== "object" || v.purposes === null || Array.isArray(v.purposes) || !Array.isArray(v.terms)) return null;
+  const purposes: Record<string, string> = {};
+  for (const [k, p] of Object.entries(v.purposes)) if (typeof p === "string") purposes[k] = p;
+  const terms = planFromServer({ terms: v.terms }).terms;
+  return { question: v.question, purposes, terms };
+}

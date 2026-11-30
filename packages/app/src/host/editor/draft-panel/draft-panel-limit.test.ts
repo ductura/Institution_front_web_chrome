@@ -20,6 +20,8 @@ vi.mock("../../../../../editor-core/src/outline/index.ts", async (original) => {
   return { ...real, createTocStore: () => ({ subscribe: () => () => {}, getSnapshot: () => snapshot }) };
 });
 
+vi.mock("@/components/editor/LocalDocument", () => ({ useLocalSignedOut: () => false }));
+
 import { DraftPanelHost } from "./DraftPanelHost";
 
 let root: Root | null = null;

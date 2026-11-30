@@ -4,9 +4,12 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+const session = vi.hoisted(() => ({ ended: false }));
+vi.mock("@/components/editor/LocalDocument", () => ({ useLocalSignedOut: () => session.ended }));
+
 import { DraftPanelHost } from "./DraftPanelHost";
 import { EMPTY_PLAN, type DraftPlan } from "./draft-model";
-import { unsavedPlans } from "./unsaved-plans";
+import { dropUnsavedMemory, unsavedPlans } from "./unsaved-plans";
 import type { PlanApi, PlanRead, PlanWrite } from "./plan-api";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -14,7 +17,7 @@ import type { PlanApi, PlanRead, PlanWrite } from "./plan-api";
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 let root: Root | null = null;
 let host: HTMLElement | null = null;
-afterEach(() => { unsavedPlans.clear(); act(() => root?.unmount()); host?.remove(); root = null; host = null; });
+afterEach(() => { session.ended = false; unsavedPlans.clear(); act(() => root?.unmount()); host?.remove(); root = null; host = null; });
 
 async function mount(plans: PlanApi, documentId: string | null = "doc-1", storage: { getItem: (k: string) => string | null; setItem: (k: string, v: string) => void } | null = null, legacyKey?: string) {
   host = document.createElement("div");
@@ -183,7 +186,7 @@ describe("DraftPanelHost over the server plan", () => {
     expect(writes.at(-1)!.question).toBe("Što je nit?");
   });
   it("forgets the kept edit once a write succeeds", async () => {
-    unsavedPlans.set("doc-6", { ...EMPTY_PLAN, question: "stara" });
+    unsavedPlans.set("doc-6", { plan: { ...EMPTY_PLAN, question: "stara" }, base: EMPTY_PLAN });
     const first = api({ kind: "ready", plan: EMPTY_PLAN });
     const el = await mount(first.plans, "doc-6");
     await click(byText(el, "Spremi ponovno"));
@@ -204,15 +207,15 @@ describe("DraftPanelHost over the server plan", () => {
     await type(field(el, "Pitanje rada") as HTMLInputElement, "Što je nit?");
     await act(async () => { root!.unmount(); });
     root = null;
-    expect(order).toEqual(["write"]);
+    expect(order).toEqual(["read", "write"]);
     const next = document.createElement("div");
     document.body.append(next);
     root = createRoot(next);
     host = next;
     await act(async () => { root!.render(createElement(DraftPanelHost, { editor: null, documentId: "doc-9", storage: null, plans: slow })); });
-    expect(order).toEqual(["write"]);
+    expect(order).toEqual(["read", "write"]);
     await act(async () => { release("saved"); });
-    expect(order).toEqual(["write", "read"]);
+    expect(order).toEqual(["read", "write", "read"]);
   });
   it("a write while the chapter list is still empty keeps the purposes", async () => {
     const { plans, writes } = api({ kind: "ready", plan: { ...EMPTY_PLAN, purposes: { [id(1)]: "svrha" } } });
