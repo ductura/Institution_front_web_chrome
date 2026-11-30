@@ -35,8 +35,19 @@ describe("writing help in the left panel (EDI-R16)", () => {
     const progress = await mount(sections.progress);
     expect(progress.querySelector("[data-next-step]")).toBeNull();
     expect(progress.querySelector("[data-resume]")).not.toBeNull();
-    expect(progress.querySelector("[data-quick-jump]")).not.toBeNull();
+    // ED-PROTO-JEDNAKO (L4): "Brzi skok" moved up into the rail ("Traži naslov"); it is not repeated inside Napredak.
+    expect(progress.querySelector("[data-quick-jump]")).toBeNull();
     expect(progress.querySelector("[data-balance]")).not.toBeNull();
+    host?.remove();
+    // ... and in the rail it filters the list through the rail's own query.
+    const queries: string[] = [];
+    const tools = await mount(sections.railTools!({ query: "uvo", onQuery: (q) => queries.push(q) }));
+    const search = tools.querySelector<HTMLInputElement>("[data-quick-jump] input")!;
+    expect(search.value).toBe("uvo");
+    expect(tools.querySelector("[data-quick-jump] ul")).toBeNull();
+    host?.remove();
+    const thesis = await mount(sections.thesis);
+    expect(thesis.querySelector("[data-rail-thesis] button")?.textContent).toBe("+ Teza ili istraživačko pitanje");
     host?.remove();
     const thread = await mount(sections.thread);
     expect(thread.querySelector("[data-thread]")).not.toBeNull();
