@@ -182,3 +182,18 @@ export function extensionText(note: ExtensionNote, format: (iso: string) => stri
     ? t.extensionNoReason.replace("{prev}", prev).replace("{scope}", scope)
     : t.extension.replace("{prev}", prev).replace("{reason}", t.extensionReason[note.reasonId]).replace("{scope}", scope);
 }
+
+/**
+ * VIZ-UPIS-MJESTO-3: the courses whose name contains the query (case and diacritics do not matter, so "fonetika"
+ * finds "Fonetika i fonologija" and "casovi" finds "časovi"). An empty or blank query matches nothing: the search
+ * panel offers courses only once the student has typed something.
+ */
+export function matchCourses<T extends { name: string }>(courses: readonly T[], query: string): T[] {
+  const q = foldName(query.trim());
+  if (q === "") return [];
+  return courses.filter((c) => foldName(c.name).includes(q));
+}
+
+function foldName(text: string): string {
+  return text.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase();
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { deadlineTagOf, effectiveDue, extensionOf, extensionText, groupLabels, matchesState, mentorLabel, nearTag, practiceOf, rowKind, stateFilterOf, submittedLine, submittedOf, workMeta, workTypeLabel, yearLabel } from "./model";
+import { deadlineTagOf, effectiveDue, extensionOf, extensionText, groupLabels, matchCourses, matchesState, mentorLabel, nearTag, practiceOf, rowKind, stateFilterOf, submittedLine, submittedOf, workMeta, workTypeLabel, yearLabel } from "./model";
 import { coursesText } from "./messages.hr";
 import { homeText } from "../home/messages.hr";
 import { nearTag as homeNearTag } from "../home/model";
@@ -230,5 +230,19 @@ describe("P-3 deadline tag on E-3 and E-4 (one function with E-2)", () => {
     expect(deadlineTagOf({ ...base, submitted: true }, now)).toBeNull();
     expect(deadlineTagOf({ ...base, dueAt: "2026-11-30T10:00:00Z", originalDueAt: "2026-11-30T10:00:00Z" }, now)).toBeNull();
     expect(deadlineTagOf({ ...base, dueAt: "nije datum" }, now)).toBeNull();
+  });
+});
+
+describe("matchCourses (VIZ-UPIS-MJESTO-3)", () => {
+  const courses = [{ id: "a", name: "Fonetika i fonologija" }, { id: "b", name: "Časovi hrvatskoga" }, { id: "c", name: "Đakovština" }];
+  it("finds by part of the name, ignoring case and diacritics", () => {
+    expect(matchCourses(courses, "FONET").map((c) => c.id)).toEqual(["a"]);
+    expect(matchCourses(courses, "casovi").map((c) => c.id)).toEqual(["b"]);
+    expect(matchCourses(courses, "dakov").map((c) => c.id)).toEqual(["c"]);
+  });
+  it("a blank query matches nothing, and an unknown one too", () => {
+    expect(matchCourses(courses, "")).toEqual([]);
+    expect(matchCourses(courses, "   ")).toEqual([]);
+    expect(matchCourses(courses, "Sintaksa")).toEqual([]);
   });
 });
