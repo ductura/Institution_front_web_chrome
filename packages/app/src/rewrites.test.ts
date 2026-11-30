@@ -6,6 +6,8 @@ import {
   institutionRewrites,
   institutionServerUrl,
   legacyAuthRedirects,
+  SECURITY_TXT_PATH,
+  securityTxtRedirect,
   standaloneDeployment,
 } from "./rewrites";
 
@@ -90,5 +92,21 @@ describe("standaloneDeployment (WEB-KORIJEN-PREUSMJERI)", () => {
   it("is true only for Vercel's VERCEL=1", () => {
     expect(standaloneDeployment("1")).toBe(true);
     for (const v of [undefined, "", "0", "true"]) expect(standaloneDeployment(v)).toBe(false);
+  });
+});
+
+describe("securityTxtRedirect (RFC 9116)", () => {
+  it("sends exactly /.well-known/security.txt at the root to the app's own public file, not permanently", () => {
+    expect(SECURITY_TXT_PATH).toBe("/.well-known/security.txt");
+    expect(securityTxtRedirect()).toEqual({
+      source: "/.well-known/security.txt",
+      destination: "/aplikacija/.well-known/security.txt",
+      basePath: false,
+      permanent: false,
+    });
+  });
+
+  it("takes no other path of /.well-known or the root", () => {
+    expect(securityTxtRedirect().source).not.toMatch(/[:*(]/);
   });
 });
