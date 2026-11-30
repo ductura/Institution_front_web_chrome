@@ -1,5 +1,6 @@
 // ED-37 (P2-6): "Rokovi" in the left panel shows the assignment's submission deadline instead of
 // "nije dostupan". Invented assignment, invented server.
+import { skipGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
 
 const ID = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c37";
@@ -29,6 +30,7 @@ test.describe("ED-37 submission deadline in the left panel", () => {
     await server(page);
     await page.goto(PATH);
     await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
+    await skipGuide(page);
     await page.getByText("Rokovi", { exact: true }).first().click();
     const due = page.locator("p[data-due]").filter({ hasText: "Rok predaje" });
     await expect(due).toBeVisible();
