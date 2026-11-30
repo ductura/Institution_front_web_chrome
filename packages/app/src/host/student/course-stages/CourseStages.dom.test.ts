@@ -50,7 +50,7 @@ describe("CourseStages", () => {
   it("submit sends that stage of that work once (a double click is one request) and reads again", async () => {
     let calls = 0;
     const submit = vi.fn(async () => ({ kind: "saved" as const, milestone: stage(ID1, "Nacrt", "submitted") }));
-    const read = vi.fn(async () => { calls += 1; return calls === 1 ? VIEW() : ({ kind: "ready", works: [{ ...(VIEW() as { works: unknown[] }).works[0] as object, milestones: [stage(ID1, "Nacrt", "submitted")] }] } as never); });
+    const read = vi.fn(async () => { calls += 1; return calls === 1 ? VIEW() : ({ kind: "ready", works: [{ ...(VIEW() as unknown as { works: unknown[] }).works[0] as object, milestones: [stage(ID1, "Nacrt", "submitted")] }] } as never); });
     const host = await mount(read, submit as never);
     await act(async () => { byLabel("Predaj etapu: Nacrt")!.click(); byLabel("Predaj etapu: Nacrt")!.click(); });
     await settle();
