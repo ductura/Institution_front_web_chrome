@@ -49,6 +49,8 @@ export { useContextMenu } from "./components/context-menu/useContextMenu";
 export { type MenuEntry, type Point as MenuPoint } from "./components/context-menu/menu-logic";
 export { SearchableList, type SearchableListProps } from "./components/searchable-list/SearchableList";
 export { type SearchableListItem } from "./components/searchable-list/search";
+export { SearchField, type SearchFieldGroup, type SearchFieldItem, type SearchFieldProps, type SearchFieldSize } from "./components/search-field/SearchField";
+export { foldDiacritics, highlightMatch, hrCount, hrPlural, matchesIgnoringDiacritics } from "./components/search-field/search-field-logic";
 export { ObjectToolbar, type ObjectToolbarAction, type ObjectToolbarProps } from "./components/object-toolbar";
 export { PreviewDialog, type PreviewDialogProps, type PreviewKind } from "./components/preview-dialog";
 export { CommentThread, replyKeyAction, replyText, visibleEntries, type CommentEntry, type CommentThreadData, type CommentThreadLabels, type CommentThreadProps } from "./components/comment-thread";
@@ -76,7 +78,7 @@ export {
   type ProvenanceShareState, type ShareCategory, type ShareEntry, type ShareRecord,
 } from "./components/provenance-share";
 export { ProblemReportForm, type ProblemReportFormLabels, type ProblemReportFormProps, type ProblemReportFormView } from "./components/problem-report";
-export { EditorToolbar, type EditorToolbarAction, type EditorToolbarGroup, type EditorToolbarProps } from "./components/editor-toolbar";
+export { EditorToolbar, type EditorToolbarAction, type EditorToolbarChoice, type EditorToolbarGroup, type EditorToolbarProps } from "./components/editor-toolbar";
 export { EditorOutline, type EditorOutlineProps, type OutlineEntry } from "./components/editor-toolbar";
 export { EditorProgress, type EditorProgressProps } from "./components/editor-toolbar";
 export { bodyWordCount, editorToolbarHr, groupWords, progressOf, rangeText, type Progress, type ProgressBlock, type ProgressStatus, type WordRange } from "./components/editor-toolbar";

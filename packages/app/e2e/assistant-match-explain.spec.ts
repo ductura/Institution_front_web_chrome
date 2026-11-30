@@ -3,6 +3,7 @@
 import { axe, hiddenFocus, setTheme } from "./a11y/check";
 
 import { expect, test, type Page } from "./fixtures/test";
+import { skipGuide } from "./fixtures/guide";
 
 const ID = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c13";
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d13";
@@ -50,6 +51,7 @@ async function open(page: Page, opts: Options = {}) {
   const sent = await server(page, opts);
   await page.goto(PATH);
   await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
+  await skipGuide(page);
   await expect(banner(page)).toBeVisible({ timeout: 20_000 });
   return sent;
 }
@@ -118,6 +120,7 @@ test.describe("ED-13 Podudaranje: Objasni, ako želiš", () => {
     await server(page, { findings: [] });
     await page.goto(PATH);
     await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
+    await skipGuide(page);
     await expect(page.locator("[data-assistant-match-notice]")).toHaveCount(0);
   });
 

@@ -33,6 +33,7 @@ export const editorPanelLayoutsHr = {
   parts: "Donji dijelovi",
   // ED-118: the right panel's groups, as in the prototype "Prilagodi desni panel".
   groupParts: "Dijelovi panela i redoslijed",
+  groupAlwaysShown: "Uvijek je prikazan jer je u njemu predaja rada.",
   moveUp: (label: string) => `Pomakni gore: ${label}`,
   moveDown: (label: string) => `Pomakni dolje: ${label}`,
   width: "Širina na računalu",
@@ -60,12 +61,19 @@ export const editorPanelLayoutsHr = {
     requirements: "Zahtjevi", figures: "Prikazi i fusnote", stash: "Odloženo",
     progress: "Napredak", deadlines: "Rokovi", thread: "Nit rada", history: "Povijest dokumenta",
   },
+  structureHeading: "Struktura",
   allChapters: "‹ Sva poglavlja",
   subchapters: "Potpoglavlja",
   noSubchapters: "Poglavlje nema potpoglavlja.",
   collapseAll: "Sklopi sve",
   expandAll: "Rasklopi sve",
+  /** ED-PROTO-JEDNAKO (L3): the prototype's ≡ and ⧉ in the head of "Struktura" (rail.js `headBar`). */
+  outlineOnly: "Samo naslovi",
+  outlineOnlyTitle: "Samo naslovi i svrhe poglavlja",
+  copyToc: "Stavi sadržaj rada u međuspremnik",
   foldChapter: (title: string) => `Sklopi ili rasklopi potpoglavlja: ${title}`,
+  /** The "…" on a chapter row (prototype rail.js `rmore`): opens the chapter's "Više radnji" menu in the sheet below the list. */
+  chapterActions: (title: string) => `Radnje za poglavlje: ${title}`,
   groups: { sources: "Izvori", comments: "Komentari", review: "Pregled", work: "Mentor", assistant: "Asistent" },
   workFull: "Mentor i predaja",
   emptyGroup: "Ovdje još nema sadržaja.",
