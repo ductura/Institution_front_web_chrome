@@ -81,8 +81,9 @@ async function chooseFromMenu(page, menu, item) {
 async function chooseTechnicalProfile(page) {
   await page.locator('summary', { hasText: 'Raspored' }).click();
   await page.getByRole('button', { name: 'Zahtjevi i fakultet', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Zahtjevi rada', exact: true });
-  await dialog.getByRole('button', { name: 'Promijeni profil' }).click();
+  await page.getByRole('dialog', { name: 'Zahtjevi rada', exact: true }).getByRole('button', { name: 'Promijeni profil' }).click();
+  // The dialog's title follows its view: after "Promijeni profil" it is "Fakultet i profil".
+  const dialog = page.getByRole('dialog', { name: 'Fakultet i profil', exact: true });
   await dialog.getByRole('button', { name: 'Tehnički fakultet Primjer', exact: true }).click();
   await dialog.getByRole('button', { name: 'Završni rad' }).click();
   await expect(dialog.getByRole('button', { name: 'Završni rad', pressed: true })).toBeVisible();
