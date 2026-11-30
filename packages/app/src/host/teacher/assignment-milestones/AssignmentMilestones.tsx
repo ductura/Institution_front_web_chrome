@@ -13,7 +13,7 @@ import { useHost } from "../../context";
 import { assignmentMilestonesMessages as t } from "./messages.hr";
 import {
   checkLine, checkList, dayOf, draftsOf, dueText, instantOf, MAX_DESCRIPTION, MAX_TITLE, move, sameList,
-  type Draft, type DraftError, type Window,
+  type Draft, type DraftError, type Span,
 } from "./model";
 import { readMilestones, writeMilestones, type Call, type MilestonesRead } from "./port";
 
@@ -30,7 +30,7 @@ export default function AssignmentMilestones({ assignmentId, opensAt, dueAt, cli
 }) {
   const { base } = useHost();
   const call = useMemo(() => client ?? createApi(), [client]);
-  const window = useMemo<Window>(() => ({ opensAt, dueAt }), [opensAt, dueAt]);
+  const span = useMemo<Span>(() => ({ opensAt, dueAt }), [opensAt, dueAt]);
   const [read, setRead] = useState<MilestonesRead | null>(null);
   const [saved, setSaved] = useState<readonly Draft[]>([]);
   const [drafts, setDrafts] = useState<readonly Draft[]>([]);
@@ -60,7 +60,7 @@ export default function AssignmentMilestones({ assignmentId, opensAt, dueAt, cli
 
   async function save() {
     if (busy) return;
-    const found = checkList(drafts, window);
+    const found = checkList(drafts, span);
     if (!found.ok) {
       setErrors(found.lines);
       setListError(found.list === "tooMany" ? t.tooMany : null);
@@ -104,7 +104,7 @@ export default function AssignmentMilestones({ assignmentId, opensAt, dueAt, cli
       cell: (d) => <>{d.title}{errors.has(d.key) && <p role="alert">{t.lineErrors[errors.get(d.key)!]}</p>}</>,
     },
     { id: "description", header: t.columns.description, cell: (d) => (d.description.trim() === "" ? t.noDescription : d.description) },
-    { id: "due", header: t.columns.due, cell: (d) => { const at = instantOf(d, window); return at === null ? "" : dueText(at); } },
+    { id: "due", header: t.columns.due, cell: (d) => { const at = instantOf(d, span); return at === null ? "" : dueText(at); } },
     {
       id: "actions", header: t.columns.actions,
       cell: (d) => {
@@ -135,7 +135,7 @@ export default function AssignmentMilestones({ assignmentId, opensAt, dueAt, cli
         setEditing({ draft: { key: `new-${counter.current}`, id: null, title: "", description: "", day: "", dueAt: null }, isNew: true });
       }}>{t.add}</Button>
       <Button type="button" onClick={() => void save()} busy={busy} disabled={!dirty && !busy}>{busy ? t.saving : t.save}</Button>
-      {editing !== null && <LineDialog key={editing.draft.key} edit={editing} window={window} onClose={() => setEditing(null)}
+      {editing !== null && <LineDialog key={editing.draft.key} edit={editing} span={span} onClose={() => setEditing(null)}
         onApply={(d) => {
           change(editing.isNew ? [...drafts, d] : drafts.map((x) => (x.key === d.key ? d : x)));
           setEditing(null);
@@ -144,22 +144,22 @@ export default function AssignmentMilestones({ assignmentId, opensAt, dueAt, cli
   );
 }
 
-function LineDialog({ edit, window, onClose, onApply }: { edit: Edit; window: Window; onClose: () => void; onApply: (d: Draft) => void }) {
+function LineDialog({ edit, span, onClose, onApply }: { edit: Edit; span: Span; onClose: () => void; onApply: (d: Draft) => void }) {
   const [title, setTitle] = useState(edit.draft.title);
   const [description, setDescription] = useState(edit.draft.description);
   const [day, setDay] = useState(edit.draft.day);
   const [error, setError] = useState<string | null>(null);
   const field = useRef<HTMLDivElement>(null);
   const today = dayOf(new Date().toISOString());
-  const min = dayOf(window.opensAt);
-  const max = dayOf(window.dueAt);
+  const min = dayOf(span.opensAt);
+  const max = dayOf(span.dueAt);
 
   const apply = () => {
     // The picker keeps the last valid day when the typed text is not a date; the text on screen must be the day used.
     const shown = field.current?.querySelector<HTMLInputElement>('input[type="text"]')?.value.trim() ?? "";
     if (shown !== "" && parseHrDate(shown) !== day) { setError(t.invalidDate); return; }
     const next: Draft = { ...edit.draft, title, description, day };
-    const { error: fault } = checkLine(next, window, null);
+    const { error: fault } = checkLine(next, span, null);
     if (fault !== null) { setError(t.lineErrors[fault]); return; }
     onApply(next);
   };
@@ -172,7 +172,7 @@ function LineDialog({ edit, window, onClose, onApply }: { edit: Edit; window: Wi
       </>}>
       <TextField label={t.titleLabel} value={title} maxLength={MAX_TITLE} onChange={(e) => setTitle(e.target.value)} />
       <TextArea label={t.descriptionLabel} value={description} maxLength={MAX_DESCRIPTION} onChange={(e) => setDescription(e.target.value)} />
-      <p className="meta">{t.window(dueText(window.opensAt), dueText(window.dueAt))}</p>
+      <p className="meta">{t.span(dueText(span.opensAt), dueText(span.dueAt))}</p>
       <div ref={field}><DatePicker value={day} onChange={setDay} labels={dateLabels} min={min} max={max} today={day === "" ? (today < min ? min : today > max ? max : today) : today} /></div>
     </Dialog>
   );

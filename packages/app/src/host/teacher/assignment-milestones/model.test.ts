@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { checkList, draftsOf, instantOf, move, sameList, type Draft, type Window } from "./model";
+import { checkList, draftsOf, instantOf, move, sameList, type Draft, type Span } from "./model";
 
-const W: Window = { opensAt: "2026-10-01T08:00:00.000Z", dueAt: "2026-12-20T22:59:00.000Z" };
+const W: Span = { opensAt: "2026-10-01T08:00:00.000Z", dueAt: "2026-12-20T22:59:00.000Z" };
 const line = (key: string, day: string, over: Partial<Draft> = {}): Draft => ({ key, id: null, title: `Etapa ${key}`, description: "", day, dueAt: null, ...over });
 
 describe("checkList", () => {

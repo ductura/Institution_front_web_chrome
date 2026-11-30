@@ -32,7 +32,7 @@ export const assignmentMilestonesMessages = {
   weekdays: ["pon", "uto", "sri", "čet", "pet", "sub", "ned"],
   cancel: "Odustani",
   apply: "Primijeni",
-  window: (from: string, to: string) => `Rok mora biti između otvaranja zadatka (${from}) i roka zadatka (${to}).`,
+  span: (from: string, to: string) => `Rok mora biti između otvaranja zadatka (${from}) i roka zadatka (${to}).`,
   lineErrors: {
     noTitle: "Upišite naslov međuroka.",
     titleLong: "Naslov može imati najviše 200 znakova.",

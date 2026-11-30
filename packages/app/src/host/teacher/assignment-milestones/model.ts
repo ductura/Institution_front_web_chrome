@@ -26,7 +26,7 @@ export type Draft = {
   readonly dueAt: string | null;
 };
 
-export type Window = { readonly opensAt: string; readonly dueAt: string };
+export type Span = { readonly opensAt: string; readonly dueAt: string };
 export type DraftError = "noTitle" | "titleLong" | "descriptionLong" | "noDay" | "beforeOpen" | "afterDue" | "backwards";
 export type ListError = "tooMany";
 export type Checked =
@@ -55,37 +55,37 @@ export function draftsOf(milestones: readonly Milestone[]): Draft[] {
 }
 
 /** The instant of a draft: the one the server gave while the day is unchanged, else the end of that Zagreb day, never after the assignment's deadline. */
-export function instantOf(d: Draft, window: Window): string | null {
+export function instantOf(d: Draft, span: Span): string | null {
   if (d.day === "") return null;
   if (d.dueAt !== null && dayOf(d.dueAt) === d.day) return d.dueAt;
   const end = zagrebInstant(`${d.day}T23:59`);
   if (end === null) return null;
-  return d.day === dayOf(window.dueAt) && Date.parse(end) > Date.parse(window.dueAt) ? window.dueAt : end;
+  return d.day === dayOf(span.dueAt) && Date.parse(end) > Date.parse(span.dueAt) ? span.dueAt : end;
 }
 
-export function checkLine(d: Draft, window: Window, previous: number | null): { error: DraftError | null; at: number | null } {
+export function checkLine(d: Draft, span: Span, previous: number | null): { error: DraftError | null; at: number | null } {
   if (d.title.trim() === "") return { error: "noTitle", at: null };
   if (d.title.trim().length > MAX_TITLE) return { error: "titleLong", at: null };
   if (d.description.length > MAX_DESCRIPTION) return { error: "descriptionLong", at: null };
-  const instant = instantOf(d, window);
+  const instant = instantOf(d, span);
   if (instant === null) return { error: "noDay", at: null };
   const at = Date.parse(instant);
-  if (at < Date.parse(window.opensAt)) return { error: "beforeOpen", at };
-  if (at > Date.parse(window.dueAt)) return { error: "afterDue", at };
+  if (at < Date.parse(span.opensAt)) return { error: "beforeOpen", at };
+  if (at > Date.parse(span.dueAt)) return { error: "afterDue", at };
   if (previous !== null && at < previous) return { error: "backwards", at };
   return { error: null, at };
 }
 
 /** Checks the whole list the way the server will; the first fault of each line is reported, in list order. */
-export function checkList(drafts: readonly Draft[], window: Window): Checked {
+export function checkList(drafts: readonly Draft[], span: Span): Checked {
   const lines = new Map<string, DraftError>();
   const body: { id?: string; title: string; description: string; dueAt: string }[] = [];
   let previous: number | null = null;
   for (const d of drafts) {
-    const { error, at } = checkLine(d, window, previous);
+    const { error, at } = checkLine(d, span, previous);
     if (error !== null) lines.set(d.key, error);
     if (at !== null) previous = at;
-    const instant = instantOf(d, window);
+    const instant = instantOf(d, span);
     if (error === null && instant !== null) body.push({ ...(d.id === null ? {} : { id: d.id }), title: d.title.trim(), description: d.description, dueAt: instant });
   }
   const tooMany = drafts.length > MAX_MILESTONES;
