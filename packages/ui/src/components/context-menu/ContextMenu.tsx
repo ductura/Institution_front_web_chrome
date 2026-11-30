@@ -60,8 +60,8 @@ export function ContextMenu({ anchor, entries, label, onSelect, onClose }: Conte
     const pageScroll = (event: Event) => {
       const target = event.target;
       if (target instanceof Node && menu.contains(target)) return;
-      const opener = previous.current;
-      if (target instanceof Element && opener instanceof Element && opener !== document.body && !target.contains(opener)) return;
+      const origin = previous.current;
+      if (target instanceof Element && origin instanceof Element && origin !== document.body && !target.contains(origin)) return;
       close.current();
     };
     const resize = () => close.current();
