@@ -6,7 +6,8 @@ import { createPortal } from "react-dom";
 import type { Editor } from "@tiptap/core";
 
 import { CoverPage } from "@/components/editor/pages/CoverPage";
-import { buildCover } from "@/components/editor/pages/cover";
+import { buildCover, type Cover, type CoverWork } from "@/components/editor/pages/cover";
+import { readCover } from "@/components/editor/pages/cover-v4";
 import type { PageFormat } from "@/components/editor/pages/page-format";
 
 import { geometryOf, MIN_WIDTH_PX, pageBreaks, readPaged, watchPaged } from "./paged";
@@ -29,12 +30,17 @@ function coverHostOf(dom: HTMLElement): HTMLElement | null {
 /** The work's title as the sheet shows it; the document's own headings are sections, not the work's name. */
 const sheetTitleOf = (dom: HTMLElement) => dom.closest("article")?.querySelector("h1")?.textContent ?? "";
 
+/** The title page from what the work keeps (a v4 sheet's study, place and date); none kept, the general values. */
+export function pagedCover(editor: Pick<Editor, "schema" | "state">, work: CoverWork, now: Date): Cover {
+  return buildCover(readCover(editor) ?? {}, work, now);
+}
+
 /** Lays the pages over the sheet of the given editor; draws nothing itself. */
 export function PagedSheet({ editor, format }: { editor: Editor | null; format: PageFormat }) {
   const [on, setOn] = useState(false);
   useEffect(() => { setOn(readPaged()); return watchPaged(setOn); }, []);
   // The title page above the first page; null while the pages are not drawn (off, or the window too narrow).
-  const [cover, setCover] = useState<{ host: HTMLElement; style: CSSProperties; title: string } | null>(null);
+  const [cover, setCover] = useState<{ host: HTMLElement; style: CSSProperties; title: string; data: Cover } | null>(null);
 
   useEffect(() => {
     if (!on || !editor || editor.isDestroyed) return;
@@ -70,6 +76,7 @@ export function PagedSheet({ editor, format }: { editor: Editor | null; format: 
       if (host) {
         setCover({
           host, title: sheetTitleOf(dom),
+          data: pagedCover(editor, { title: sheetTitleOf(dom), unit: format.unit }, new Date()),
           style: {
             "--paged-font": g.font, "--paged-size": `${g.fontSize}px`, "--paged-line": String(g.lineHeight),
             "--paged-top": `${format.margins.top * g.px}px`, "--paged-bottom": `${format.margins.bottom * g.px}px`,
@@ -97,10 +104,9 @@ export function PagedSheet({ editor, format }: { editor: Editor | null; format: 
   }, [editor, format, on]);
 
   if (!cover) return null;
-  const data = buildCover({}, { title: cover.title, unit: format.unit }, new Date());
   return createPortal(
     <div className={styles.coverFrame} style={cover.style}>
-      <CoverPage cover={data} />
+      <CoverPage cover={cover.data} />
       <div className={styles.coverGap} aria-hidden="true" />
     </div>,
     cover.host,
