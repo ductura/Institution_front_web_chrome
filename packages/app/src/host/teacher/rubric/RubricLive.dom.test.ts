@@ -57,6 +57,22 @@ describe("RubricLive", () => {
     expect(document.body.textContent).toContain(live.version(4));
   });
 
+  it("locks the criteria while saving, so the confirmation matches what was sent", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    await mount(async (id, i) => {
+      if (id === "teacher.assignment-rubric.get") return ok({ version: 3, criteria: [crit("k1", "Tema")] });
+      await gate;
+      return ok({ version: 4, criteria: (i.body as { criteria: unknown[] }).criteria });
+    });
+    await act(async () => { button(live.save).click(); });
+    expect(document.querySelector("fieldset")!.disabled).toBe(true);
+    expect(titleInput().matches(":disabled")).toBe(true);
+    await act(async () => { release(); await gate; });
+    expect(titleInput().matches(":disabled")).toBe(false);
+    expect(document.body.textContent).toContain(live.saved(4));
+  });
+
   it("on 409 says so, overwrites nothing and reads the rubric again", async () => {
     let reads = 0;
     const { client } = await mount((id) => {

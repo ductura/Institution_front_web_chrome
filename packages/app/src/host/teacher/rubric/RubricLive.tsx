@@ -80,8 +80,11 @@ export default function RubricLive({ assignmentId, client }: { assignmentId: str
   return (
     <div className="card">
       <p className="meta">{t.version(read.version)}</p>
-      <RubricField value={rubric} onChange={(next) => { setNote(null); setRubric(next); }} errors={errors}
-        exceptAssignmentId={assignmentId} client={call} />
+      {/* Locked while the PUT runs: the confirmation must describe exactly the criteria that were sent. */}
+      <fieldset disabled={busy}>
+        <RubricField value={rubric} onChange={(next) => { setNote(null); setRubric(next); }} errors={errors}
+          exceptAssignmentId={assignmentId} client={call} />
+      </fieldset>
       {note !== null && <p role={note.tone === "alert" ? "alert" : "status"} className="note">{note.text}</p>}
       <Button type="button" onClick={() => void save()} busy={busy}>{busy ? t.saving : t.save}</Button>
     </div>
