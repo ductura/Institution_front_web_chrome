@@ -92,7 +92,8 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await expect(editor.locator("h2", { hasText: "Izmišljeni naslov poglavlja" })).toBeVisible();
     await expect(style).toHaveValue("heading2");
     await style.selectOption({ label: "Odlomak" });
-    await expect(editor.locator("h2")).toHaveCount(0);
+    // The template (L7) opens with its own chapters; only the one turned back here must be gone.
+    await expect(editor.locator("h2", { hasText: "Izmišljeni naslov poglavlja" })).toHaveCount(0);
   });
   test("1440: the left column as the prototype: next step on top, rows without frames, \"…\" opens the chapter menu", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
