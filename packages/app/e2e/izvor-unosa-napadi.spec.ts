@@ -5,6 +5,7 @@
 import { createHash, generateKeyPairSync, sign as nodeSign } from "node:crypto";
 
 import { generatedDefaults } from "./fixtures/contract-api";
+import { skipGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
 
 const ID = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
@@ -115,8 +116,8 @@ async function open(page: Page) {
   await page.goto(PATH);
   const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
   await expect(editor).toBeVisible({ timeout: 20_000 });
-  // The "Prvi koraci" guide may take focus; Escape closes it.
-  await page.keyboard.press("Escape");
+  // The "Prvi koraci" guide opens 700 ms after the work, over the sheet: an Escape sent before it opens closes nothing.
+  await skipGuide(page);
   await editor.click();
   await page.keyboard.press("Control+End");
   return { editor, seen };
