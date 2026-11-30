@@ -23,7 +23,7 @@ export function EditorHelpMenu({ onSelect }: { onSelect: (view: EditorHelpView) 
   const t = editorOnboardingMessages[onboarding.locale];
   const guide = { key: "onboarding", label: t.title, checked: false, role: "menuitem" } as const;
   return <>
-    <div ref={menu}>
+    <div ref={menu} data-tool="help" title={t.help}>
       <ToolbarMenu label={t.help} menuLabel={t.help} items={[guide, ...items]} roving="editor-help" tabIndex={0}
         open={open} onOpenChange={setOpen} onSelect={(key) => {
           if (key === "onboarding") onboarding.openFromHelp();
