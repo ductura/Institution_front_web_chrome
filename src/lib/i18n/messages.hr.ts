@@ -1474,6 +1474,10 @@ export const hr = {
       list: {
         search: "Traži među izvorima ({n})",
         noMatch: "Nijedan izvor ne odgovara pretrazi.",
+        none: "U radu još nema izvora. Dodajte ga gumbom + Izvor ili ga uvezite.",
+        here: "U ovom poglavlju ({n})",
+        elsewhere: "Ostali izvori ({n})",
+        hereNone: "U ovom poglavlju još nema navoda. Upišite @ u tekstu ili odaberite Citiraj uz izvor.",
         cited: "Citirano ({n})",
         uncited: "Nije citirano ({n})",
         review: "Pregled literature",

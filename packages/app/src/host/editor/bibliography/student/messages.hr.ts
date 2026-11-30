@@ -1,6 +1,6 @@
 /** Interface text of the student's bibliography tools (WEB-2132, INVENTAR-editor §2.4 tools.js and sources2.js). */
 export const bibliographyStudentHr = {
-  heading: "Literatura",
+  heading: "Stanje literature",
   empty: "U radu još nema izvora.",
   summary: (total: number, cited: number, proofs: number) => `${total} izvora · citirano ${cited} · s potvrdom ${proofs}`,
   summaryNoProofs: (total: number, cited: number) => `${total} izvora · citirano ${cited}`,

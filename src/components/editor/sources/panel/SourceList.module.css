@@ -1,4 +1,7 @@
 .root { display: grid; gap: 10px; }
+.toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: 6px 8px; }
+.toolbar .search { flex: 1 1 110px; min-width: 110px; }
+.actions { display: flex; gap: 6px; }
 .search { display: grid; gap: 4px; font-size: 12.5px; }
 .search input { font: inherit; padding: 6px 8px; border: 1px solid var(--rule-2, currentColor); background: transparent; color: inherit; border-radius: 6px; }
 .group { margin: 6px 0 4px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }

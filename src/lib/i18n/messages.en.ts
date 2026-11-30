@@ -1380,6 +1380,10 @@ const en = {
       list: {
         search: "Search the sources ({n})",
         noMatch: "No source matches the search.",
+        none: "The work has no sources yet. Add one with + Source or import them.",
+        here: "In this chapter ({n})",
+        elsewhere: "Other sources ({n})",
+        hereNone: "Nothing is cited in this chapter yet. Type @ in the text or choose Cite beside a source.",
         cited: "Cited ({n})",
         uncited: "Not cited ({n})",
         review: "Literature review",

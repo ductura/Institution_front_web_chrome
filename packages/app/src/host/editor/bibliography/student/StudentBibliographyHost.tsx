@@ -128,7 +128,6 @@ function Bibliography({ documentId, editor, proofCounts, assignmentId, courseId,
 
   if (sources.length === 0) return <div className={styles.content}>
     <p role="status">{t.empty}</p>
-    <ImportRefs editor={editor} sources={sources} editable={editable} />
     <Unavailable assignmentId={assignmentId} courseId={courseId} />
   </div>;
 
@@ -198,7 +197,6 @@ function Bibliography({ documentId, editor, proofCounts, assignmentId, courseId,
 
     <Button tone="quiet" onClick={() => setOverviewOpen(true)}>{t.overview}</Button>
     <Overview open={overviewOpen} onClose={() => setOverviewOpen(false)} stats={stats} showProofs={Boolean(proofCounts)} />
-    <ImportRefs editor={editor} sources={sources} editable={editable} />
     <StyledView json={json} sources={sources} shown={style} />
     <Unavailable assignmentId={assignmentId} courseId={courseId} />
     <p role="status">{message}</p>
@@ -286,7 +284,8 @@ export function Unavailable({ assignmentId, courseId }: { assignmentId: string |
   </Details>;
 }
 
-function ImportRefs({ editor, sources, editable }: { editor: Editor; sources: readonly BibSource[]; editable: boolean }) {
+/** The import form; the "Uvezi" button above the list opens it in a dialog (prototype impOpen). */
+export function ImportRefs({ editor, sources, editable }: { editor: Editor; sources: readonly BibSource[]; editable: boolean }) {
   const [text, setText] = useState("");
   const [result, setResult] = useState("");
   const [scan, setScan] = useState<ScanResult | "busy" | null>(null);
@@ -314,7 +313,7 @@ function ImportRefs({ editor, sources, editable }: { editor: Editor; sources: re
     setScan(await scanBarcode(file));
   };
 
-  return <Details summary={t.importTitle}>
+  return <>
     {!supported ? <p>{t.importUnavailable}</p> : !editable ? <p>{t.importReadOnly}</p> : <div className={styles.content}>
       <p>{t.importIntro}</p>
       <TextArea label={t.importText} value={text} rows={6} onChange={(e) => { setText(e.currentTarget.value); setResult(""); }} />
@@ -327,5 +326,5 @@ function ImportRefs({ editor, sources, editable }: { editor: Editor; sources: re
       <p role="status">{scan === "busy" ? t.scanBusy : scan === null ? "" : scan.kind === "isbn" ? t.scanFound(scan.isbn)
         : scan.kind === "unsupported" ? t.scanUnsupported : scan.kind === "none" ? t.scanNone : t.scanFailed}</p>
     </div>}
-  </Details>;
+  </>;
 }
