@@ -1,13 +1,12 @@
 "use client";
 
-// WEB-1908, mounted by PIL-D8-PRECACI (P-D8): the shortcut list opens from its button in the
-// shell's view bar, by the question mark key outside a text field and by Ctrl/Cmd+/ (ED-03, through the editor
+// WEB-1908, mounted by PIL-D8-PRECACI (P-D8): the shortcut list opens from "Prečaci" in the toolbar's Prikaz menu
+// (ED-PROTO-JEDNAKO H1: the prototype has no such button in the top bar), by the question mark key outside a text field and by Ctrl/Cmd+/ (ED-03, through the editor
 // commands); Esc or "Zatvori" closes it (shared Dialog).
 // The list is the one definition in shortcut-definitions.ts; the editor commands read it too.
 import { useCallback, useEffect, useState } from "react";
-import { Button, ShortcutListDialog } from "@ductura/ui";
+import { ShortcutListDialog } from "@ductura/ui";
 
-import { shortcutsHostHr as t } from "./messages.hr";
 import { SHORTCUT_LIST_EVENT, shortcutListGroups } from "./shortcut-definitions";
 import { opensEditorShortcutList } from "./shortcut-key";
 
@@ -36,9 +35,6 @@ export function EditorShortcutListHost({ editable }: { editable: boolean }) {
   }, [toggle]);
   return (
     <>
-      <Button tone="quiet" aria-haspopup="dialog" aria-keyshortcuts="Control+/ Meta+/ ?" title={t.openTitle} onClick={() => setOpen(true)}>
-        {t.open}
-      </Button>
       <ShortcutListDialog open={open} groups={shortcutListGroups(editable, IS_MAC)} onClose={() => setOpen(false)} />
     </>
   );

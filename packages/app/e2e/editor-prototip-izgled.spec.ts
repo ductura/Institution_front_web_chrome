@@ -38,11 +38,11 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await expect(page.locator("html")).toHaveAttribute("data-editor-look", "");
     expect(await target(page)).toBe("32px");
 
-    const history = page.getByRole("button", { name: "Povijest", exact: true });
-    await expect(history).toBeVisible();
-    expect((await history.boundingBox())!.height).toBe(32);
-    await expect(history).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
-    await expect(history).toHaveCSS("font-weight", "500");
+    // ED-PROTO-JEDNAKO (H1): the top bar no longer has "Povijest"; the bar's words are the toolbar's, e.g. Prikaz.
+    const view = page.locator('[data-editor-chrome] button[data-tool="view"]');
+    await expect(view).toBeVisible();
+    expect((await view.boundingBox())!.height).toBe(32);
+    await expect(view).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
 
     // The prototype draws no frame round the text (#ed:focus), but the app keeps a visible focus there (WCAG 2.4.7).
     await editor.focus();
@@ -126,13 +126,14 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
   test("1440: the top bar is the prototype's, in its order; Raspored is a quiet icon and Povijest rada is in Prikaz", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await open(page);
-    // docs/prototip/editor: mark, title, Pisanje / Kako vidi nastavnik, Povijest, Prečaci, the sheet's colour, Predaja rada.
+    // _prototipovi/editor header.top: mark, title, Pisanje / Kako vidi nastavnik (+ the layout icon of the app). Povijest, Prečaci,
+    // the sheet's colour and Predaja rada are not on the bar: Prikaz and the panel's work tab have them.
     const header = page.locator("[data-editor-chrome] header");
     const names = await header.locator("a, button, summary").evaluateAll((all) => all
       // Drawn controls only: the closed "Raspored" menu keeps its entries in the DOM, not on the screen.
       .filter((e) => e.checkVisibility({ visibilityProperty: true }))
       .map((e) => (e.textContent ?? "").replace(/\s+/g, " ").trim()));
-    const order = [/^Ductura/, /^Pisanje/, /^Kako vidi nastavnik/, /^Povijest$/, /^Prečaci/, /^Raspored/, /^(Tamni|Bijeli) list/, /^Predaja rada/];
+    const order = [/^Ductura/, /^Pisanje/, /^Kako vidi nastavnik/, /^Raspored/];
     expect(names).toHaveLength(order.length);
     order.forEach((pattern, i) => expect(names[i]).toMatch(pattern));
 
@@ -148,6 +149,13 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await page.locator('[data-editor-chrome] button[data-tool="view"]').click();
     await page.getByRole("menuitem", { name: "Povijest rada" }).click();
     await expect(page.getByRole("dialog").getByRole("heading", { name: "Povijest i usporedba" })).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    // ...and "Prečaci" (Ctrl+/) opens the shortcut list, "Tamni/Bijeli" is the sheet's colour.
+    await page.locator('[data-editor-chrome] button[data-tool="view"]').click();
+    await expect(page.getByRole("menuitem", { name: /Tamni|Bijeli/ }).first()).toBeVisible();
+    await page.getByRole("menuitem", { name: /^Prečaci/ }).click();
+    await expect(page.getByRole("dialog", { name: "Prečaci" })).toBeVisible();
   });
 
   test("1440: the bar's right side as the prototype's, with icons, names and the same actions", async ({ page }) => {

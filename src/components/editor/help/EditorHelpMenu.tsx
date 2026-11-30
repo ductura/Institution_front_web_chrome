@@ -31,8 +31,9 @@ export function EditorHelpMenu({ onSelect }: { onSelect: (view: EditorHelpView) 
           return "close-return";
         }} />
     </div>
-    {/* The guide hangs below the toolbar: inside the 44 px bar it overflowed upward over the header and covered "Predaja rada". */}
-    <div className={styles.guideAnchor} data-guide="">
+    {/* ED-PROTO-JEDNAKO (P3): as in the prototype, the guide is a dialog on a scrim, centred near the top of the page (#dlg), not a
+        card that hangs under the toolbar and covers the right panel. It is a region like before; Esc closes it. */}
+    <div className={onboarding.mode === null ? styles.guideAnchor : `${styles.guideAnchor} ${styles.guideOpen}`} data-guide="">
       <EditorOnboarding locale={onboarding.locale} mode={onboarding.mode} onClose={(how) => {
         onboarding.close(how);
         menu.current?.querySelector<HTMLButtonElement>("button")?.focus();

@@ -30,7 +30,8 @@ describe("ShellView (first draw)", () => {
     expect(live).not.toContain("Pogled nastavnika još nije spojen");
     expect(live).toMatch(/<a[^>]*href="\/x"[^>]*>/);
   });
-  it("mounts the shortcut list's button, opened by ? and closed with the dialog (PIL-D8-PRECACI)", () => {
-    expect(html).toMatch(/<button[^>]*aria-haspopup="dialog"[^>]*aria-keyshortcuts="Control\+\/ Meta\+\/ \?"[^>]*>Prečaci<\/button>/);
+  it("has no Povijest or Prečaci button in the bar; the list is opened from Prikaz, Ctrl+/ and ? (ED-PROTO-JEDNAKO H1)", () => {
+    expect(html).not.toMatch(/<button[^>]*>Prečaci<\/button>/);
+    expect(html).not.toMatch(/<button[^>]*>Povijest<\/button>/);
   });
 });

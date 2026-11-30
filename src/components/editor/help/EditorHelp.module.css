@@ -68,3 +68,31 @@
   z-index: 20;
   width: min(420px, calc(100vw - 20px));
 }
+
+/* ED-PROTO-JEDNAKO (P3): prototype #dlg and .dialog (editor.css): scrim, the card 620 px wide, 64 px from the top. */
+.guideOpen {
+  position: fixed;
+  inset: 0;
+  width: auto;
+  right: 0;
+  z-index: 70;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 64px 14px 14px;
+  overflow: auto;
+  background: var(--scrim);
+}
+
+.guideOpen > section {
+  width: min(620px, 100%);
+  margin: 0;
+  padding: 20px;
+  background: var(--raised);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+}
+
+@media (max-width: 640px) {
+  .guideOpen { padding: 16px 8px; }
+}
