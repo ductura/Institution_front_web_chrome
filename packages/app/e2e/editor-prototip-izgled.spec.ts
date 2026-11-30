@@ -169,7 +169,8 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
       await expect(button).toBeVisible();
       await expect(button).toContainText(name);
       await expect(button).toHaveAttribute("title", new RegExp(name));
-      expect(await button.evaluate((b) => getComputedStyle(b, "::before").maskImage.startsWith("url("))).toBe(true);
+      const icon = await button.evaluate((b) => { const s = getComputedStyle(b, "::before"); return (s.maskImage || s.webkitMaskImage).slice(0, 40); });
+      expect(icon, `the ${id} icon`).toMatch(/^url\(/);
     }
     const left = (id: string) => bar.locator(`button[data-tool="${id}"]`).first().evaluate((b) => b.getBoundingClientRect().left);
     expect(await left("find")).toBeGreaterThan(await left("hole") + 300);
