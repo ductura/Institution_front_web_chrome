@@ -17,4 +17,17 @@ export const chapterLengthHr = {
     chapterOver: (label: string) => `${label}: iznad najvećeg opsega`,
     chapterMet: (label: string) => `${label}: cilj je dosegnut`,
   },
+  milestones: {
+    title: "Međurokovi",
+    setByTeacher: "Međurokove postavlja nastavnik i on ih vidi.",
+    plannerPrivate: "Brojke planera vidite samo Vi.",
+    loading: "Učitavanje međurokova…",
+    unavailable: "Međurokovi nisu dostupni.",
+    signedOut: "Prijavite se ponovno da vidite međurokove.",
+    empty: "Nastavnik nije postavio međurokove.",
+    undated: "bez datuma",
+    today: "danas",
+    passed: "rok je prošao",
+    inDays: (days: number) => `za ${days} ${days % 10 === 1 && days % 100 !== 11 ? "dan" : "dana"}`,
+  },
 };
