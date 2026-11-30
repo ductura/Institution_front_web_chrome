@@ -6,7 +6,7 @@
 // callback; mounting them into the panel and moving the cursor is the shell's.
 import { useState } from "react";
 
-import { Button, TextArea } from "@ductura/ui";
+import { Button, SearchField, TextArea } from "@ductura/ui";
 
 import type { AssistChapter } from "./blocks";
 import { balanceRows, statusText, type BalanceStatus } from "./balance";
@@ -83,7 +83,7 @@ export function QuickJump({ chapters, places, onJump }: {
   const shown = filterHeadings(chapters, query);
   return (
     <section className={styles.card} data-quick-jump="">
-      <input type="search" value={query} placeholder={t.jump.search} aria-label={t.jump.searchLabel} onChange={(e) => setQuery(e.target.value)} />
+      <SearchField fill value={query} placeholder={t.jump.search} label={t.jump.searchLabel} onChange={setQuery} />
       <div className={styles.chips}>
         {chipsOf(places).map((chip) => (
           <button key={chip.kind} type="button" className={styles.chip} title={t.jump.title} onClick={() => {
