@@ -339,7 +339,7 @@ export const ENTRIES = {
     prazno: () => <p>Vodič je zatvoren.</p>,
     učitavanje: () => <RouteLoading label="Učitavanje postavke vodiča…" />,
     greška: () => <p>Vodič je dostupan iz izbornika Pomoć.</p>,
-    puno: () => <EditorOnboarding locale="hr" mode="automatic" onClose={nothing} />,
+    puno: () => <EditorOnboarding locale="hr" mode="help" onClose={nothing} />,
     onemogućeno: () => <Button disabled>Prvi koraci</Button>,
   },
   EditorOutline: {
