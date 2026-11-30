@@ -192,15 +192,18 @@ test.describe('editor, val 1 (WEB-14, WEB-15) u isporučenom packages/app', () =
       await expect(tool(page, name)).toHaveAttribute('aria-pressed', 'false');
     }
 
-    // The block style buttons (PIL-K-TRAKA, WEB #527): the pressed one names the current style, the others
-    // are not pressed, and each heading makes the line a heading.
+    // The block style (PIL-K-TRAKA, WEB #527; one select since ED-PROTOTIP-USKLADI, as the prototype's
+    // #blockStyle): the chosen option names the current style, and each heading makes the line a heading.
     const STYLES = ['Naslov rada', 'Poglavlje', 'Potpoglavlje', 'Odlomak'] as const;
     const heading = editor.locator('h1, h2, h3, h4', { hasText: text });
+    const blockStyle = toolbarOf(page).getByRole('combobox', { name: 'Stil odlomka', exact: true });
     for (const name of STYLES) {
       await selectParagraph(page, text);
-      await tool(page, name).click();
-      for (const other of STYLES) await expect(tool(page, other)).toHaveAttribute('aria-pressed', String(other === name));
+      await blockStyle.selectOption({ label: name });
       await expect(heading).toHaveCount(name === 'Odlomak' ? 0 : 1);
+      // The select follows the line: back in it, it still names the style just chosen.
+      await selectParagraph(page, text);
+      await expect(blockStyle.locator('option:checked')).toHaveText(name);
     }
 
     // The toggles follow the selection: on in the bold line, off in the plain one.
