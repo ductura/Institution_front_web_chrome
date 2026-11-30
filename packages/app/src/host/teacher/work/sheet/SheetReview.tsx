@@ -14,8 +14,8 @@ import { readSheetReview, type SheetRead } from "./read.ts";
 
 const noop = () => undefined;
 
-export function SheetOrWork({ documentId, path, fallback, read = readSheetReview }: {
-  documentId: string; path: string; fallback: ReactNode; read?: (documentId: string) => Promise<SheetRead>;
+export function SheetOrWork({ documentId, path, fallback, below, read = readSheetReview }: {
+  documentId: string; path: string; fallback: ReactNode; below?: ReactNode; read?: (documentId: string) => Promise<SheetRead>;
 }) {
   const { base } = useHost();
   const [answer, setAnswer] = useState<SheetRead | null>(null);
@@ -37,6 +37,7 @@ export function SheetOrWork({ documentId, path, fallback, read = readSheetReview
       {answer.kind === "sheet" ? <p>{t.revision.replace("{n}", String(answer.revision))}</p> : null}
       <SheetGrid state={answer.kind === "sheet" ? "ready" : "error"} document={answer.kind === "sheet" ? answer.document : null}
         onChange={noop} onRetry={() => setAttempt((n) => n + 1)} readOnly />
+      {below}
     </div>
   );
 }
