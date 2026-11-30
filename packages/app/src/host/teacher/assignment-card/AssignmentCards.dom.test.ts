@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { HostContext, type HostValue } from "../../context";
 import type { TeacherCourse } from "../../../../../../src/components/teacher/teacher-courses-read";
+import { forgetTeamReads } from "../teaching-team/team-read";
 import { AssignmentCards } from "./AssignmentCards";
 import { assignmentCardMessages as t } from "./messages.hr";
 
@@ -17,10 +18,11 @@ HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.
 
 const search = { value: "" };
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(search.value) }));
-const role = { value: "holder" as "holder" | "assistant" };
+const role = { value: "holder" as "holder" | "assistant" | "forbidden" };
+const teamReads = vi.hoisted(() => ({ count: 0 }));
 vi.mock("../../../../../../src/client/teaching-team", () => ({
   createTeachingTeam: () => ({
-    read: async () => ({ kind: "ready", view: role.value === "holder"
+    read: async () => role.value === "forbidden" ? (teamReads.count++, { kind: "forbidden" }) : ({ kind: "ready", view: role.value === "holder"
       ? { role: "holder", students: [], groups: [], assistantIds: [] }
       : { role: "assistant", groups: [] } }),
   }),
@@ -43,6 +45,7 @@ describe("N-01 course card entries (NZ-1, NZ-2)", () => {
   beforeEach(() => {
     search.value = "";
     role.value = "holder";
+    forgetTeamReads();
     // The practice flag reads institution.assignment.get; here it fails, so no badge.
     vi.stubGlobal("fetch", async () => { throw new Error("offline"); });
   });
@@ -64,6 +67,17 @@ describe("N-01 course card entries (NZ-1, NZ-2)", () => {
   const links = (host: HTMLElement, title: string) => [...host.querySelectorAll(`[aria-label="${t.taskActions}: ${title}"] a`)]
     .map((a) => [a.textContent, a.getAttribute("href")]);
   const button = (host: HTMLElement, name: string) => [...host.querySelectorAll("button")].find((b) => b.textContent === name)!;
+
+  it("SKP-9: a course the caller is not on says nothing about it, offers no writing entry and asks once", async () => {
+    role.value = "forbidden";
+    teamReads.count = 0;
+    const host = await mount();
+    await mount();
+    expect(teamReads.count).toBe(1);
+    expect(host.querySelector('[role="alert"]')?.textContent ?? "").toBe("");
+    expect(host.textContent).not.toMatch(/forbidden|403|greška/i);
+    expect(links(host, "Prikaz članka").map(([label]) => label)).not.toContain("Uredi (nova verzija)");
+  });
 
   it("gives every assignment its six entries, each a page of the host", async () => {
     const host = await mount();

@@ -89,7 +89,7 @@ export default function CourseStudents({ courseId, port = unavailablePort, assis
       title={ask === null ? "" : ask?.op === "return" ? text.returnTitle(ask.name) : text.removeTitle(ask.name)}
       actions={(
         <>
-          <Button busy={working} onClick={() => void send()}>{ask?.op === "return" ? text.allowReturn : text.remove}</Button>
+          <Button tone={ask?.op === "return" ? "primary" : "danger"} busy={working} onClick={() => void send()}>{ask?.op === "return" ? text.allowReturn : text.remove}</Button>
           <Button ref={safe} tone="secondary" disabled={working} onClick={() => setAsk(null)}>{text.cancel}</Button>
         </>
       )}>

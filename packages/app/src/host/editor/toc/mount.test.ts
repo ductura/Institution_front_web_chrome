@@ -59,8 +59,11 @@ describe("TableOfContentsHost over a live editor", () => {
 describe("the student's editor", () => {
   const read = (...p: string[]) => readFileSync(join(import.meta.dirname, ...p), "utf8");
   const work = read("..", "..", "student", "WorkEditorPage.tsx");
-  it("mounts the table of contents in the left panel and never the old HeadingOutline", () => {
-    expect(work).toMatch(/chapter: <><TableOfContentsMount \/><ChapterPanel /);
+  // ED-PROTO-JEDNAKO (L1): the structure is the one list in the rail; the second list (TableOfContentsMount) is gone and its
+  // "Kopiraj sadržaj rada" is the ⧉ in the head of "Struktura" (CopyTocButton).
+  it("has no second table of contents in the left panel and never the old HeadingOutline", () => {
+    expect(work).toMatch(/chapter: <ChapterPanel /);
+    expect(work).not.toMatch(/TableOfContentsMount/);
     expect(work).not.toMatch(/HeadingOutline/);
     expect(read("..", "..", "..", "..", "..", "..", "src", "components", "editor", "EditorPageWork.tsx")).not.toMatch(/HeadingOutline/);
   });

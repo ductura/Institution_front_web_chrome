@@ -5,12 +5,13 @@ import { useSearchParams } from "next/navigation";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 
 import { createApi, goToSignIn } from "../../../../../../src/client/api";
-import { createTeachingTeam, type TeachingTeamView } from "../../../../../../src/client/teaching-team";
+import type { TeachingTeamView } from "../../../../../../src/client/teaching-team";
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { codeOutcome } from "../../../../../../src/components/teacher/kolegiji/course-codes";
 import { newAssignmentHref } from "../../../../../../src/components/teacher/links";
 import type { TeacherCourse } from "../../../../../../src/components/teacher/teacher-courses-read";
 import { useHost } from "../../context";
+import { readTeam } from "../teaching-team/team-read";
 import { followUp, openRevisions } from "../assignment-facts/read";
 import { canRevoke, chosenInstant, codeStateOf, codeStateText, firstValidUntil, revocationOf, type CodeState } from "./code-state";
 import { assignmentCardMessages as t } from "./messages.hr";
@@ -28,7 +29,7 @@ function useTeam(courseId: string): { view: TeachingTeamView | null; done: boole
   const [state, setState] = useState<{ view: TeachingTeamView | null; done: boolean }>({ view: null, done: false });
   useEffect(() => {
     let live = true;
-    void createTeachingTeam(courseId).read().then((answer) => {
+    void readTeam(courseId).then((answer) => {
       if (live) setState({ view: answer.kind === "ready" ? answer.view : null, done: true });
     });
     return () => {
