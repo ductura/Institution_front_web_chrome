@@ -1,6 +1,6 @@
 // ED-84: tablica u studentskom editoru (v4). Iz unosa dijaloga („svaki redak u novi red, stupci odvojeni
-// znakom |”) nastaju retci tablice; provjeru radi isti validator kao spremanje (`validBlockAtom`), pa dijalog
-// nikad ne ponudi „Spremi” za tablicu koju dokument ne bi prihvatio. Umetanje ide kroz `insertTable`.
+// znakom |”) nastaju retci tablice; provjeru radi isti validator kao dokument (`validBlockAtom`), pa dijalog
+// nikad ne ponudi „Umetni” za tablicu koju dokument ne bi prihvatio. Umetanje ide kroz `insertTable`.
 import type { Editor } from "@tiptap/core";
 import type { Schema } from "@tiptap/pm/model";
 
@@ -32,14 +32,28 @@ export function tableAvailability(schema: Schema, schemaVersion: number | undefi
  * ćelijama do najšireg. Null kad nema nijedne ćelije s tekstom.
  */
 export function parseCells(text: string): string[][] | null {
+  const rows = unpaddedRows(text);
+  if (rows === null) return null;
+  const width = Math.max(...rows.map((row) => row.length));
+  // The cell limit is checked before padding: one wide row among many short ones would otherwise allocate
+  // the whole rectangle (millions of cells) on every keystroke before the validator could refuse it.
+  if (rows.length * width > MAX_TABLE_CELLS) return null;
+  return rows.map((row) => [...row, ...Array<string>(width - row.length).fill("")]);
+}
+
+/** Broj ćelija tablice iz unosa (retci × najširi redak), bez dopunjavanja; 0 kad nema ćelije s tekstom. */
+export function cellCountOf(text: string): number {
+  const rows = unpaddedRows(text);
+  return rows === null ? 0 : rows.length * Math.max(...rows.map((row) => row.length));
+}
+
+function unpaddedRows(text: string): string[][] | null {
   const lines = text.replace(/\r\n?/g, "\n").split("\n");
   while (lines.length > 0 && lines[0]!.trim() === "") lines.shift();
   while (lines.length > 0 && lines[lines.length - 1]!.trim() === "") lines.pop();
   if (lines.length === 0) return null;
   const rows = lines.map((line) => line.split("|").map((cell) => cell.trim()));
-  if (!rows.some((row) => row.some((cell) => cell !== ""))) return null;
-  const width = Math.max(...rows.map((row) => row.length));
-  return rows.map((row) => [...row, ...Array<string>(width - row.length).fill("")]);
+  return rows.some((row) => row.some((cell) => cell !== "")) ? rows : null;
 }
 
 export type TableDraft = { cells: string; header: boolean; title: string; source: string };

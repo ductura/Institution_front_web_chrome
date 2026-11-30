@@ -6,7 +6,7 @@ import { Button, Checkbox, Dialog, TextArea, TextField } from "@ductura/ui";
 import { useEffect, useState } from "react";
 
 import type { TableInput } from "../../../../../editor-core/src/editor/extensions-v4.ts";
-import { MAX_FIGURE_TEXT_CODE_POINTS, MAX_TABLE_CELLS, STARTER_CELLS, codePoints, parseCells, tableInputOf } from "./table-commands.ts";
+import { MAX_FIGURE_TEXT_CODE_POINTS, MAX_TABLE_CELLS, STARTER_CELLS, cellCountOf, codePoints, tableInputOf } from "./table-commands.ts";
 import { tableHr as t } from "./messages.hr.ts";
 
 export type TableDialogProps = {
@@ -26,8 +26,7 @@ export function TableDialog({ open, onConfirm, onClose }: TableDialogProps) {
     if (open) { setCells(STARTER_CELLS); setHeader(true); setTitle(""); setSource(""); setRefused(false); }
   }, [open]);
 
-  const rows = parseCells(cells);
-  const cellCount = rows ? rows.length * rows[0]!.length : 0;
+  const cellCount = cellCountOf(cells);
   const titleLength = codePoints(title);
   const sourceLength = codePoints(source);
   const result = tableInputOf({ cells, header, title, source });
@@ -35,7 +34,7 @@ export function TableDialog({ open, onConfirm, onClose }: TableDialogProps) {
     : titleLength > MAX_FIGURE_TEXT_CODE_POINTS ? t.tooLong(titleLength, MAX_FIGURE_TEXT_CODE_POINTS)
     : sourceLength > MAX_FIGURE_TEXT_CODE_POINTS ? t.tooLong(sourceLength, MAX_FIGURE_TEXT_CODE_POINTS)
     : cellCount > MAX_TABLE_CELLS ? t.tooMany(MAX_TABLE_CELLS)
-    : rows !== null && result === null ? t.invalid
+    : cellCount > 0 && result === null ? t.invalid
     : undefined;
   const confirm = () => { if (result && onConfirm(result) === false) setRefused(true); };
   const edit = <T,>(set: (value: T) => void) => (value: T) => { set(value); setRefused(false); };
@@ -49,7 +48,7 @@ export function TableDialog({ open, onConfirm, onClose }: TableDialogProps) {
       <p>{t.dialogHint}</p>
       <TextField label={t.title} value={title} hint={t.counter(titleLength, MAX_FIGURE_TEXT_CODE_POINTS)}
         onChange={(event) => edit(setTitle)(event.target.value)} />
-      <TextArea label={t.cells} value={cells} rows={6} hint={rows === null ? t.empty : t.cellsHint} spellCheck={false}
+      <TextArea label={t.cells} value={cells} rows={6} hint={cellCount === 0 ? t.empty : t.cellsHint} spellCheck={false}
         data-table-cells="" onChange={(event) => edit(setCells)(event.target.value)} />
       <Checkbox label={t.header} checked={header} onChange={(event) => edit(setHeader)(event.target.checked)} />
       <TextField label={t.source} value={source} placeholder={t.sourcePlaceholder} hint={t.counter(sourceLength, MAX_FIGURE_TEXT_CODE_POINTS)}

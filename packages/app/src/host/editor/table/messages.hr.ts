@@ -13,7 +13,7 @@ export const tableHr = {
   empty: "Upišite barem jednu ćeliju.",
   tooLong: (length: number, max: number) => `Tekst je predug: ${length} od najviše ${max} znakova.`,
   tooMany: (max: number) => `Tablica može imati najviše ${max} ćelija.`,
-  invalid: "Tablicu nije moguće spremiti. Provjerite ćelije, naslov i izvor.",
+  invalid: "Dokument ne prihvaća ovu tablicu. Provjerite ćelije, naslov i izvor.",
   refused: "Tablicu nije moguće umetnuti. Unos je zadržan.",
   confirm: "Umetni",
   cancel: "Odustani",

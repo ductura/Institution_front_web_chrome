@@ -10,7 +10,8 @@ import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extens
 import { createEditorExtensionsV3, createEditorExtensionsV4 } from "../../../../../editor-core/src/editor/schema";
 import { useTableHost, type TableHostApi } from "./TableHost";
 import { tableHr } from "./messages.hr";
-import { parseCells, tableInputOf } from "./table-commands";
+import { TableDialog } from "./TableDialog";
+import { MAX_FIGURE_TEXT_CODE_POINTS, MAX_TABLE_CELLS, cellCountOf, parseCells, tableInputOf } from "./table-commands";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 (globalThis as { requestAnimationFrame?: (cb: () => void) => number }).requestAnimationFrame = (cb) => { cb(); return 0; };
@@ -70,9 +71,62 @@ describe("parseCells and tableInputOf", () => {
   });
 
   it("refuses what the v4 validator refuses", () => {
-    expect(tableInputOf({ cells: "a", header: true, title: "x".repeat(501), source: "" })).toBeNull();
+    expect(tableInputOf({ cells: "a", header: true, title: "x".repeat(MAX_FIGURE_TEXT_CODE_POINTS + 1), source: "" })).toBeNull();
     expect(tableInputOf({ cells: "a".repeat(1001), header: true, title: "", source: "" })).toBeNull();
     expect(tableInputOf({ cells: Array.from({ length: 1501 }, () => "a | b").join("\n"), header: true, title: "", source: "" })).toBeNull();
+  });
+
+  it("refuses an oversized rectangle before padding it and still counts its cells", () => {
+    const wide = ["a" + " |".repeat(2999), ...Array.from({ length: 2999 }, () => "b")].join("\n");
+    expect(parseCells(wide)).toBeNull();
+    expect(cellCountOf(wide)).toBe(3000 * 3000);
+    expect(cellCountOf("a | b\nc")).toBe(4);
+    expect(cellCountOf(" | ")).toBe(0);
+  });
+});
+
+describe("TableDialog", () => {
+  it("stays open and keeps the input when the editor refuses the table", async () => {
+    let closed = false;
+    const results: unknown[] = [];
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    await act(async () => {
+      root!.render(createElement(TableDialog, { open: true, onConfirm: (r) => { results.push(r); return false; }, onClose: () => { closed = true; } }));
+    });
+    type(field<HTMLTextAreaElement>("[data-table-cells]"), "Godina | Broj");
+    await act(async () => { button(tableHr.confirm).click(); });
+    expect(results).toEqual([{ rows: [["Godina", "Broj"]], header: true }]);
+    expect(closed).toBe(false);
+    expect(field<HTMLTextAreaElement>("[data-table-cells]").value).toBe("Godina | Broj");
+    expect(document.body.textContent).toContain(tableHr.refused);
+    type(field<HTMLTextAreaElement>("[data-table-cells]"), "Godina | Broj | Udio");
+    expect(document.body.textContent).not.toContain(tableHr.refused);
+  });
+
+  it("names the limit that a long title or too many cells break", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    await act(async () => { root!.render(createElement(TableDialog, { open: true, onConfirm: () => true, onClose: () => {} })); });
+    type(field<HTMLTextAreaElement>("[data-table-cells]"), "a");
+    type(document.querySelectorAll<HTMLInputElement>("input[type=text], input:not([type])")[0]!, "x".repeat(MAX_FIGURE_TEXT_CODE_POINTS + 1));
+    expect(document.body.textContent).toContain(tableHr.tooLong(MAX_FIGURE_TEXT_CODE_POINTS + 1, MAX_FIGURE_TEXT_CODE_POINTS));
+    type(document.querySelectorAll<HTMLInputElement>("input[type=text], input:not([type])")[0]!, "");
+    type(field<HTMLTextAreaElement>("[data-table-cells]"), Array.from({ length: MAX_TABLE_CELLS / 2 + 1 }, () => "a | b").join("\n"));
+    expect(document.body.textContent).toContain(tableHr.tooMany(MAX_TABLE_CELLS));
+    expect(button(tableHr.confirm).disabled).toBe(true);
+  });
+});
+
+describe("drawn table", () => {
+  it("shows the title above the table and the source below it", async () => {
+    await render(4);
+    editor!.chain().insertTable({ rows: [["a", "b"]], header: false, title: "Prihodi", source: "izrada autora" }).run();
+    const html = editor!.getHTML();
+    expect(html).toMatch(/<table><caption>Prihodi<\/caption><tbody>/);
+    expect(html).toMatch(/<\/table><p data-table-source="">izrada autora<\/p>/);
   });
 });
 
