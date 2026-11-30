@@ -41,9 +41,10 @@ describe("landing links (DAN-1574)", () => {
     expect(a.filter((x) => x.href === "#preuzmi")).toEqual([]);
   });
 
-  it("the Download buttons Preuzmi lead to /preuzimanja", () => {
+  it("the Download buttons lead to the Windows and macOS sections of /preuzimanja", () => {
     const a = anchors(renderToStaticMarkup(createElement(Download)));
-    expect(a.filter((x) => x.href === "/preuzimanja")).toHaveLength(2);
+    expect(a.filter((x) => x.href === "/preuzimanja#windows")).toHaveLength(1);
+    expect(a.filter((x) => x.href === "/preuzimanja#macos")).toHaveLength(1);
     expect(a.filter((x) => x.href === "#")).toEqual([]);
   });
 
