@@ -11,6 +11,8 @@ export type ShellRole = "teacher" | "student" | "admin";
 export type NavItem = {
   href: string;
   label: string;
+  /** VIZ-TRAKA-VAL-A: "more" places sit in the rail's group "Ostalo", folded until opened. */
+  group?: "more";
 };
 
 // The labels come from the catalogue of the interface language (D-70, WEB-1804); Croatian by default.
@@ -35,10 +37,10 @@ const nav = (t: Messages): Record<ShellRole, readonly NavItem[]> => ({
     { href: "/rad", label: t.shell.nav.workspace },
     { href: "/upis", label: t.shell.nav.enroll },
     // F4-V18-22-R01: screens that were reached only by typing the path.
-    { href: "/zadaci/upitnici", label: t.shell.nav.questionnaires },
-    { href: "/zadaci/gradivo-kodiranja", label: t.shell.nav.codingMaterials },
-    { href: "/zadaci/kodiranje-izvoz", label: t.shell.nav.codingExport },
-    { href: "/zadaci/dnevnik-prakse", label: t.shell.nav.practiceJournal },
+    { href: "/zadaci/upitnici", label: t.shell.nav.questionnaires, group: "more" },
+    { href: "/zadaci/gradivo-kodiranja", label: t.shell.nav.codingMaterials, group: "more" },
+    { href: "/zadaci/kodiranje-izvoz", label: t.shell.nav.codingExport, group: "more" },
+    { href: "/zadaci/dnevnik-prakse", label: t.shell.nav.practiceJournal, group: "more" },
   ],
   // DAN-313 (A-01): the administrator's overview of their own institution.
   admin: [
@@ -48,13 +50,13 @@ const nav = (t: Messages): Record<ShellRole, readonly NavItem[]> => ({
     // DAN-591 (A-03): the courses, teams and groups by academic year, read only.
     { href: "/ustanova/kolegiji", label: t.shell.nav.institutionCourses },
     // DAN-590 (A-04): the faculty rule versions, read only.
-    { href: "/ustanova/pravila", label: t.shell.nav.facultyRules },
+    { href: "/ustanova/pravila", label: t.shell.nav.facultyRules, group: "more" },
     // WEB-1301 (A-05): the data classes and the legal holds.
-    { href: "/ustanova/cuvanje", label: t.shell.nav.dataRetention },
+    { href: "/ustanova/cuvanje", label: t.shell.nav.dataRetention, group: "more" },
     // WEB-1302 (SRV-1308): the registry office's requests, started by the administrator.
-    { href: "/ustanova/izvoz-podataka", label: t.shell.nav.studentDataExport },
+    { href: "/ustanova/izvoz-podataka", label: t.shell.nav.studentDataExport, group: "more" },
     // F4-V18-22-R01 (V22-08): the ISVU connection, until now reached only by its path.
-    { href: "/ustanova/isvu", label: t.shell.nav.isvu },
+    { href: "/ustanova/isvu", label: t.shell.nav.isvu, group: "more" },
   ],
 });
 
