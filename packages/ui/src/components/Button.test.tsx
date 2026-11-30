@@ -65,4 +65,63 @@ describe("Button busy", () => {
     const busy = Button({ busy: true, children: "Spremi" });
     expect((busy.props as { children?: unknown }).children).toBe("Spremi");
   });
+
+  it("stacks the state labels in one cell and shows only the active one", () => {
+    type Node_ = {
+      props: {
+        className?: string;
+        children?: Node_[] | Node_ | string;
+        "data-hidden"?: string;
+        "aria-hidden"?: boolean;
+        "data-label"?: string;
+      };
+    };
+    const labels = (props: Parameters<typeof Button>[0]) => {
+      const root = (Button(props).props as { children: Node_ }).children;
+      return [root.props.children as Node_[]].flat().filter(Boolean) as Node_[];
+    };
+    const idle = labels({
+      children: "Spremi",
+      busyLabel: "Spremam",
+      doneLabel: "Spremljeno",
+    });
+    expect(idle.map((n) => n.props["data-label"])).toEqual([
+      "idle",
+      "busy",
+      "done",
+    ]);
+    expect(idle.map((n) => n.props["data-hidden"])).toEqual([
+      undefined,
+      "",
+      "",
+    ]);
+    const busy = labels({
+      children: "Spremi",
+      busyLabel: "Spremam",
+      doneLabel: "Spremljeno",
+      busy: true,
+    });
+    expect(busy.map((n) => n.props["data-hidden"])).toEqual([
+      "",
+      undefined,
+      "",
+    ]);
+    expect(busy[0]?.props["aria-hidden"]).toBe(true);
+    expect(
+      Button({ busy: true, busyLabel: "Spremam", children: "Spremi" }).props,
+    ).toMatchObject({ "aria-busy": true, "data-labelled": "" });
+    const done = labels({
+      children: "Spremi",
+      doneLabel: "Spremljeno",
+      done: true,
+    });
+    expect(done.map((n) => n.props["data-hidden"])).toEqual(["", undefined]);
+  });
+
+  it("has a danger tone", () => {
+    expect(
+      Button({ tone: "danger", children: "Odjavi me" }).props,
+    ).toMatchObject({ "data-tone": "danger" });
+  });
 });
+

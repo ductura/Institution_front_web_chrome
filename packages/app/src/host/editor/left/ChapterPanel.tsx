@@ -166,7 +166,7 @@ export function ChapterPanel({ workId }: { workId: string }) {
           {confirm ? (
             <div role="alertdialog" aria-label={t.chapter.remove}>
               <p>{t.chapter.removeConfirm}</p>
-              <Button onClick={remove}>{t.chapter.removeYes}</Button>
+              <Button tone="danger" onClick={remove}>{t.chapter.removeYes}</Button>
               <Button tone="quiet" onClick={() => setConfirm(false)}>{t.chapter.removeNo}</Button>
             </div>
           ) : <Button tone="quiet" disabled={!live} onClick={() => setConfirm(true)}>{t.chapter.remove}</Button>}

@@ -31,13 +31,22 @@
 .button:is([data-tone="secondary"], [data-tone="quiet"]):hover:not(:disabled, [aria-disabled="true"]) {
   background: color-mix(in srgb, var(--ink) 10%, transparent); border-color: color-mix(in srgb, var(--ink) 18%, transparent); box-shadow: none;
 }
+/* Danger: never gold. Dark glass with the error colour as text and outline (contrast of --error on --error-soft is above 4.5:1 in both themes). */
+.button[data-tone="danger"] {
+  --btn-ink: var(--error);
+  background: var(--error-soft); color: var(--btn-ink);
+  border-color: color-mix(in srgb, var(--error) 55%, transparent); box-shadow: none;
+}
+.button[data-tone="danger"]:hover:not(:disabled, [aria-disabled="true"]) {
+  background: color-mix(in srgb, var(--error) 12%, var(--error-soft)); border-color: var(--error); box-shadow: none;
+}
 .button[data-tone="ghost"] {
   --btn-ink: var(--ink);
   background: transparent; color: var(--btn-ink); border-color: transparent; box-shadow: none;
   text-decoration: underline; text-decoration-color: var(--link-rule); text-underline-offset: 3px;
 }
 .button[data-tone="ghost"]:hover:not(:disabled, [aria-disabled="true"]) { background: var(--hover); border-color: transparent; box-shadow: none; }
-.button:is([data-tone="secondary"], [data-tone="quiet"], [data-tone="ghost"]):active:not(:disabled, [aria-disabled="true"]) { transform: scale(0.97); box-shadow: none; }
+.button:is([data-tone="secondary"], [data-tone="quiet"], [data-tone="ghost"], [data-tone="danger"]):active:not(:disabled, [aria-disabled="true"]) { transform: scale(0.97); box-shadow: none; }
 .button[data-size="small"] { padding: 0 var(--space-2h); }
 .button[data-size="dense"] { min-height: var(--target-dense); padding: 0 var(--space-2); font-weight: 500; }
 .button[aria-pressed="true"] { background: var(--well); border-color: var(--ink-2); color: var(--ink); box-shadow: none; }
@@ -54,29 +63,45 @@
   cursor: not-allowed; background: var(--well); color: var(--ink-3); border-color: var(--rule-2); box-shadow: none;
 }
 
-/* Busy and done: the label turns invisible (it keeps the width) and an icon takes its place. */
-.button[aria-busy="true"], .button[data-done] { cursor: progress; color: transparent; }
-.button[aria-busy="true"]::before, .button[data-done]::before {
-  content: ""; position: absolute; top: 50%; left: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px;
-  background: var(--btn-ink);
-  -webkit-mask: var(--btn-icon) center / contain no-repeat; mask: var(--btn-icon) center / contain no-repeat;
+/* Busy and done without labels: the label stays (axe needs readable text and the width stays) and a small icon sits in the left padding.
+   With busyLabel/doneLabel (data-labelled) the icon stands in flow in front of the visible state text instead.
+   The icons are drawn with borders (a ring and a check): the CSP allows images only from 'self', so no data: URIs. */
+.button[aria-busy="true"], .button[data-done] { cursor: progress; --icon: 12px; }
+.button[data-size="small"], .button[data-size="dense"] { --icon: 9px; }
+.button[data-labelled] { --icon: 16px; }
+.button:not([data-labelled])[aria-busy="true"]::before, .button:not([data-labelled])[data-done]:not([aria-busy="true"])::before {
+  content: ""; position: absolute; top: 50%; left: 1px; box-sizing: border-box; width: var(--icon); height: var(--icon); margin-top: calc(var(--icon) / -2);
+  border: 2px solid currentColor; border-radius: 50%; border-right-color: transparent;
 }
-.button[aria-busy="true"]::before {
-  --btn-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 12a9 9 0 1 1-6.219-8.56'/%3E%3C/svg%3E");
-  animation: button-spin 0.9s linear infinite;
+.button:not([data-labelled])[data-done]:not([aria-busy="true"])::before {
+  width: calc(var(--icon) * 0.4); height: calc(var(--icon) * 0.7); margin-top: calc(var(--icon) * -0.45); left: calc(var(--icon) * 0.3);
+  border-style: solid; border-color: transparent currentColor currentColor transparent; border-width: 0 2px 2px 0; border-radius: 0; transform: rotate(45deg);
 }
-.button[data-done]:not([aria-busy="true"])::before {
-  --btn-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
-}
+.button[aria-busy="true"]::before { animation: button-spin 0.9s linear infinite; }
 .button[data-done]:not([aria-busy="true"])::after {
   content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
   animation: button-pulse 0.3s ease-out;
 }
-@keyframes button-spin { to { transform: rotate(360deg); } }
-@keyframes button-pulse { from { box-shadow: 0 0 0 0 var(--btn-glow); } to { box-shadow: 0 0 0 9px transparent; } }
+/* Visible state text (busyLabel / doneLabel): the labels share one grid cell, so the button is as wide as the widest and
+   never changes width; only the active one is visible. The icon box is always there (same width idle, busy, done) and
+   hidden while idle. */
+.labels { display: inline-grid; justify-items: center; }
+.labels > span { grid-area: 1 / 1; }
+.labels > span[data-hidden] { visibility: hidden; }
+.button[data-labelled]::before { content: ""; flex: none; box-sizing: border-box; width: var(--icon); height: var(--icon); visibility: hidden; }
+.button[data-labelled][aria-busy="true"]::before { visibility: visible; border: 2px solid currentColor; border-radius: 50%; border-right-color: transparent; }
+.button[data-labelled][data-done]:not([aria-busy="true"])::before {
+  visibility: visible; width: calc(var(--icon) * 0.4); height: calc(var(--icon) * 0.7); margin: calc(var(--icon) * -0.15) calc(var(--icon) * 0.3) 0;
+  border-style: solid; border-color: transparent currentColor currentColor transparent; border-width: 0 2px 2px 0; transform: rotate(45deg);
+}@keyframes button-pulse { from { box-shadow: 0 0 0 0 var(--btn-glow); } to { box-shadow: 0 0 0 9px transparent; } }
 @media (prefers-reduced-motion: reduce) {
   .button { transition: none; }
   .button:active:not(:disabled, [aria-disabled="true"]) { transform: none; }
   .button[aria-busy="true"]::before { animation: none; }
   .button[data-done]:not([aria-busy="true"])::after { animation: none; box-shadow: 0 0 0 2px var(--btn-glow); }
 }
+
+
+
+
+

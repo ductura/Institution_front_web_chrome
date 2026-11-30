@@ -169,7 +169,7 @@ export default function CommentBank(
                       {onInsert && <><Button disabled={!anchor} onClick={() => onInsert(entry.body)}>{text.insert}</Button>{" "}</>}
                       <Button onClick={() => setBody(entry.body)}>{text.pick}</Button>{" "}
                       <Button disabled={busy} onClick={() => setEditing(entry.id)}>{text.edit}</Button>{" "}
-                      <Button disabled={busy} onClick={() => void remove(entry.id)}>{text.remove}</Button>
+                      <Button tone="danger" disabled={busy} onClick={() => void remove(entry.id)}>{text.remove}</Button>
                     </>
                   )}
                 </li>

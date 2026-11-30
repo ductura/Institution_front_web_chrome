@@ -61,7 +61,7 @@ export function SignOutDialogButton({ className, label }: { className?: string; 
           <>
             <Button ref={stay} tone="quiet" onClick={close} disabled={busy}>{work.auth.logoutStay}</Button>
             <Button tone="quiet" busy={busy && all} onClick={() => void confirm(true)} disabled={busy}>{busy && all ? work.auth.loggingOut : app.host.signOutAll}</Button>
-            <Button busy={busy && !all} onClick={() => void confirm(false)} disabled={busy}>{busy && !all ? work.auth.loggingOut : work.auth.logoutConfirm}</Button>
+            <Button tone="danger" busy={busy && !all} onClick={() => void confirm(false)} disabled={busy}>{busy && !all ? work.auth.loggingOut : work.auth.logoutConfirm}</Button>
           </>
         }
       >
