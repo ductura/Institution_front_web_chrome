@@ -7,6 +7,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { blockPosition, currentHeading, numberedHeadings, type NumberedHeading } from "@/editor";
 import { editorPanelLayoutsHr as t, messagesHr } from "@/lib/i18n/messages.hr";
 
+import { requestChapterMenu } from "../../../../packages/app/src/host/editor/left/chapter-menu-event";
 import { ChapterLength } from "../../../../packages/app/src/host/editor/chapter-length/ChapterLength";
 import { editorChapterWordCounts } from "../../../../packages/app/src/host/editor/chapter-length/chapter-length";
 import { useChapterTargets } from "../../../../packages/app/src/host/editor/chapter-length/use-chapter-targets";
@@ -19,7 +20,8 @@ const headingKey = (heading: NumberedHeading) => heading.id ?? `pos-${heading.po
 const headingLabel = (heading: NumberedHeading) => `${heading.number}. ${heading.title || messagesHr.outline.untitledHeading}`;
 
 /** `footer` (ED-37) stands under the sections in every layout, as the prototype's rail footer. */
-export type LeftSections = Partial<Record<"requirements" | "figures" | "stash" | "progress" | "deadlines" | "thread" | "history" | "chapter" | "footer", ReactNode>> & {
+export type LeftSections = Partial<Record<"requirements" | "figures" | "stash" | "progress" | "deadlines" | "thread" | "history" | "chapter" | "footer" | "top", ReactNode>> & {
+  // `top` (ED-PROTOTIP-USKLADI) stands above the structure in every layout: the prototype's "Sljedeći korak".
   /** ED-37 (P2-6): what a chapter row shows after its title and words (the state dot, "za popraviti"); in every layout. */
   chapterMarks?: (headingId: string, words: number, show: { status: boolean; flags: boolean }) => ReactNode;
 };
@@ -165,6 +167,15 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
   const content = keys.map((key) => ({
     id: key, label: t.leftSections[key], content: sections[key] ?? <p className="rail-empty">{t.emptyGroup}</p>,
   }));
+  // ED-PROTOTIP-USKLADI: the prototype's "…" on a chapter row. The cursor goes to the chapter (the editor keeps its
+  // focus where it is) and the chapter sheet below the list opens its "Više radnji" menu for it.
+  const openActions = (heading: NumberedHeading) => {
+    if (!editor || editor.isDestroyed) return;
+    const pos = heading.id ? blockPosition(editor.state.doc, heading.id) : heading.pos;
+    if (pos === null) return;
+    editor.chain().setTextSelection(pos + 1).scrollIntoView().run();
+    requestChapterMenu();
+  };
   const outline = data.headings.length ? <nav aria-label={messagesHr.outline.label}>
     {withKids.size > 0 && <Button tone="quiet" onClick={() => foldAll(!allFolded)}>
       {allFolded ? t.expandAll : t.collapseAll}
@@ -177,13 +188,18 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
         </Button>}
         <Button tone="quiet" className="outline__link" aria-current={heading === data.current ? "location" : undefined}
           onClick={() => go(heading)}>{label(heading)}</Button>
+        {heading.level > 1 && <Button tone="quiet" className="outline__more" aria-haspopup="true"
+          aria-label={t.chapterActions(heading.title || messagesHr.outline.untitledHeading)} onClick={() => openActions(heading)}>
+          <span aria-hidden="true">…</span>
+        </Button>}
       </li>)}
     </ol>
   </nav> : <p className="rail-empty">{w.structureEmpty}</p>;
 
   return <>
     <div className={styles.panelHeading}><span>{t.variants.left[layout]}</span>{settings}</div>
-    {layout === "b" ? <PanelTabs label={w.structureLabel} tabs={[{ id: "structure", label: w.structure, content: <>{outline}{sections.chapter}</> }, ...content]} /> : <>
+    {layout === "b" ? <PanelTabs label={w.structureLabel} tabs={[{ id: "structure", label: w.structure, content: <>{sections.top}{outline}{sections.chapter}</> }, ...content]} /> : <>
+      {sections.top}
       {layout === "c" ? <ChapterCards outline={data} go={go} label={label} /> : outline}
       {sections.chapter}
       {content.map(({ id, label, content: section }) => <Details key={id} summary={label}>{section}</Details>)}

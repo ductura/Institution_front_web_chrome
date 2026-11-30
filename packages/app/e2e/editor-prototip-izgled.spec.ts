@@ -91,6 +91,32 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await style.selectOption({ label: "Odlomak" });
     await expect(editor.locator("h2")).toHaveCount(0);
   });
+  test("1440: the left column as the prototype: next step on top, rows without frames, \"…\" opens the chapter menu", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const editor = await open(page);
+    await editor.click();
+    await page.keyboard.type("Izmišljeni naslov poglavlja");
+    await page.getByRole("combobox", { name: "Stil odlomka" }).selectOption({ label: "Poglavlje" });
+
+    const rail = page.locator('aside[aria-label="Struktura rada"]');
+    // "Sljedeći korak" is the first thing in the column, a card with the accent frame (prototype `.nx`), not inside Napredak.
+    const card = rail.locator("[data-next-step]");
+    await expect(card).toHaveCount(1);
+    const cardBox = (await card.boundingBox())!;
+    const outlineBox = (await rail.locator("nav .outline").boundingBox())!;
+    expect(cardBox.y).toBeLessThan(outlineBox.y);
+
+    // The structure rows are links on a soft ground, not framed 44 px boxes.
+    const link = rail.locator(".outline__link").first();
+    await expect(link).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
+    expect((await link.boundingBox())!.height).toBeLessThan(44);
+
+    // "…" on the chapter row puts the cursor there and opens "Više radnji" in the chapter sheet.
+    const more = rail.getByRole("button", { name: /^Radnje za poglavlje: .*Izmišljeni naslov poglavlja/ });
+    await expect(more).toBeVisible();
+    await more.click();
+    await expect(rail.getByRole("group", { name: "Više radnji nad poglavljem" })).toBeVisible();
+  });
   test("390: the targets stay 44 px", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 900 });
     await open(page);

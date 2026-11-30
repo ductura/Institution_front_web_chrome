@@ -71,3 +71,52 @@
 :root[data-editor-look] [data-editor-chrome] :is([data-tool="dictate"], [data-tool="dictate"] button[aria-haspopup])::before { -webkit-mask-image: url("./tool-icons/dictate.svg"); mask-image: url("./tool-icons/dictate.svg"); }
 :root[data-editor-look] [data-editor-chrome] :is([data-tool="help"], [data-tool="help"] button[aria-haspopup])::before { -webkit-mask-image: url("./tool-icons/help.svg"); mask-image: url("./tool-icons/help.svg"); }
 :root[data-editor-look] [data-editor-chrome] :is([data-tool="commands"], [data-tool="commands"] button[aria-haspopup])::before { -webkit-mask-image: url("./tool-icons/commands.svg"); mask-image: url("./tool-icons/commands.svg"); }
+
+/* ED-PROTOTIP-USKLADI (lijevo): the structure list and "Sljedeći korak" as the prototype's rail
+   (editor.css `.ra`, `.ram`, `.rmore`, `.nx`, `.nx-t`, `.nx-o`, `.rtxt`). Rows are links, not boxes:
+   no frame, a soft ground on hover and on the chapter the cursor is in; the "…" is the prototype's
+   `.rmore` at the row's end. The rows keep 44 px where the pointer is coarse (--target). */
+:root[data-editor-look] .outline__item { display: flex; align-items: stretch; border-radius: var(--radius-sm); }
+:root[data-editor-look] .outline__item:hover { background: var(--hover); }
+:root[data-editor-look] .outline__item:has(> [aria-current="location"]) { background: var(--selected); }
+:root[data-editor-look] .outline__item > button { border-color: transparent; background: transparent; box-shadow: none; }
+:root[data-editor-look] .outline__item > .outline__link {
+  flex: 1; min-inline-size: 0; inline-size: auto; min-block-size: max(34px, var(--target));
+  padding-block: 7px; color: var(--ink-2); font-weight: 400; line-height: 1.3;
+}
+:root[data-editor-look] .outline__item > .outline__link[aria-current="location"] { color: var(--ink); font-weight: 400; box-shadow: none; }
+:root[data-editor-look] .outline__item > .outline__more {
+  flex: none; inline-size: max(30px, var(--target)); min-inline-size: 0; padding: 0; justify-content: center;
+  color: var(--ink-3); font-size: 15px; border-radius: var(--radius-sm);
+}
+:root[data-editor-look] .outline__item > .outline__more:hover { background: var(--well); color: var(--ink); }
+:root[data-editor-look] .outline__item > button:not(.outline__link, .outline__more) {
+  flex: none; inline-size: 20px; min-inline-size: 0; padding: 0; align-self: center; justify-content: center; min-block-size: 0;
+}
+
+:root[data-editor-look] [data-next-step] {
+  display: block; margin-bottom: 10px; padding: 9px 10px; background: var(--card);
+  border: 1px solid var(--accent); border-radius: var(--radius);
+}
+:root[data-editor-look] [data-next-step] > span {
+  display: block; font-size: 11.5px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-3);
+}
+:root[data-editor-look] [data-next-step] button {
+  display: block; inline-size: 100%; min-block-size: 0; text-align: start; border: 0; background: transparent; box-shadow: none; border-radius: 0;
+}
+:root[data-editor-look] [data-next-step] > button:first-of-type {
+  margin: 3px 0 2px; padding: 2px 0; font-size: inherit; font-weight: 500; line-height: 1.35; color: var(--ink);
+}
+:root[data-editor-look] [data-next-step] > button:first-of-type:hover { color: var(--accent); }
+/* "Što još (n)" / "Sakrij ostalo": the prototype's `.rtxt`, an underlined word, not a chip. */
+:root[data-editor-look] [data-next-step] button[aria-expanded] {
+  display: inline-block; inline-size: auto; padding: 4px 0; border-radius: var(--radius-sm); font-size: 12px; color: var(--ink-2);
+  text-decoration: underline; text-decoration-color: var(--link-rule, currentColor); text-underline-offset: 3px;
+}
+:root[data-editor-look] [data-next-step] button[aria-expanded]:hover { background: var(--hover); color: var(--ink); }
+:root[data-editor-look] [data-next-step] ul button {
+  padding: 6px 0; border-block-start: 1px solid var(--rule-2); font-size: 12.5px; line-height: 1.35; color: var(--ink-2);
+}
+:root[data-editor-look] [data-next-step] ul button:hover { color: var(--ink); }
+:root[data-editor-look] [data-next-step] button:focus-visible { outline: var(--focus-width, 2px) solid var(--accent); outline-offset: var(--focus-offset, 1px); }
+@media (max-width: 640px) { :root[data-editor-look] [data-next-step] ul button { padding-block: 10px; } }
