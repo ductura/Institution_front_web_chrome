@@ -77,7 +77,7 @@ describe("VIZ-OBAVIJESTI questionnaire notifications over notifications.question
     const vector = (vectors as Array<{ route: string; name: string; response: { body: { notifications: unknown[] } } }>)
       .find((v) => v.route === "notifications.questionnaires.list.get" && v.name === "inbox");
     const read = await readQuestionnaireInbox(withQuestionnaires({ ok: true, body: vector?.response.body }));
-    expect(read.kind === "available" && read.items.map((i) => i.kind)).toEqual(["questionnaire_opened"]);
+    expect(read.kind === "available" && read.items.map((i) => i.kind)).toEqual(["questionnaire_opened", "questionnaire_opened"]);
   });
   it("asks the contract client for the route and marks through notifications.read.post", async () => {
     const seen: string[] = [];
