@@ -5,7 +5,7 @@ export const assignmentCopyMessages = {
   close: "Zatvori",
   loading: "Učitavanje kolegija…",
   empty: "Nemate kolegija za novi zadatak.",
-  scope: "U novi zadatak prenose se naslov, upute, datumi i postavke važeće verzije.",
+  scope: "U novi zadatak prenose se naslov, upute, datumi, postavke važeće verzije i rubrika.",
   excluded: "Predaje i podaci o studentima ne prenose se u novi zadatak.",
   importLabel: "Uvoz teksta",
   importAllowed: "Dopušten",
