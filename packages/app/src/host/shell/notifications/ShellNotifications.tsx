@@ -70,6 +70,16 @@ export default function ShellNotifications({ base, transport }: { base: Base; tr
     });
   }, [inbox, refresh]);
 
+  const onMarkRead = useCallback((entry: NotificationEntry) => onOpenEntry(entry), [onOpenEntry]);
+
+  // The contract marks one notification at a time (no "all" route): the unread ones are marked together, and the list is read again.
+  const onMarkAll = useCallback(() => {
+    const ids = state.items.filter((item) => item.readAt === null).map((item) => item.id);
+    void Promise.all(ids.map((id) => markInboxRead(inbox, id).then((mark) => {
+      if (mark.kind === "marked" && alive.current) dispatch({ marked: { id, readAt: new Date().toISOString() } });
+    }))).then(() => refresh());
+  }, [inbox, refresh, state.items]);
+
   return (
     <NotificationBell
       entries={entriesOf(state, (item) => appHref(base, inboxRoute(item)), deadlines)}
@@ -77,6 +87,8 @@ export default function ShellNotifications({ base, transport }: { base: Base; tr
       status={state.status}
       labels={bellLabels}
       onOpenEntry={onOpenEntry}
+      onMarkRead={onMarkRead}
+      onMarkAll={onMarkAll}
     />
   );
 }

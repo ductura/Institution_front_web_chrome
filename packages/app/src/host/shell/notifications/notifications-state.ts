@@ -1,6 +1,6 @@
-import type { NotificationEntry } from "@ductura/ui";
+import type { NotificationEntry, NotificationKind } from "@ductura/ui";
 
-import type { InboxItem, InboxRead } from "./inbox";
+import type { InboxItem, InboxKind, InboxRead } from "./inbox";
 import { deadlineReminderLine, notificationKindText } from "./text";
 
 export type NotificationsState = { status: "ready" | "unavailable"; items: readonly InboxItem[] };
@@ -32,6 +32,11 @@ export function textOf(item: InboxItem, deadlines?: Deadlines): string {
   return deadlineReminderLine.replace("{title}", known.title).replace("{due}", zagreb(known.dueAt));
 }
 
+/** The panel's icon by the server's kind; a kind the server adds later (questionnaire_opened, SRV #1167) gets its place here once it is in the contract. */
+export const kindOf: Record<InboxKind, NotificationKind> = {
+  assignment_version: "assignment", deadline_reminder: "deadline", comment_posted: "comment", submission_recorded: "submission", course_handover: "course",
+};
+
 /** The bell's lines: Croatian text by kind, Zagreb time, and the route of each entry. */
 export function entriesOf(state: NotificationsState, hrefOf: (item: InboxItem) => string, deadlines?: Deadlines): NotificationEntry[] {
   return state.items.map((n) => ({
@@ -40,5 +45,7 @@ export function entriesOf(state: NotificationsState, hrefOf: (item: InboxItem) =
     when: new Date(n.createdAt).toLocaleString("hr-HR", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Zagreb" }),
     read: n.readAt !== null,
     href: hrefOf(n),
+    kind: kindOf[n.kind],
+    at: n.createdAt,
   }));
 }

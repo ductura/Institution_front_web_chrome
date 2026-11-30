@@ -19,10 +19,19 @@ export const bellLabels: NotificationBellLabels = {
   button: "Obavijesti",
   buttonWithCount: (n) => `Obavijesti, nepročitanih: ${n}`,
   panel: "Popis obavijesti",
-  empty: "Nema obavijesti. Ovdje će se prikazati nova verzija zadatka, podsjetnici na rok, komentari i potvrde predaje.",
+  empty: "Nema novih obavijesti. Ovdje će se prikazati nova verzija zadatka, podsjetnici na rok, komentari i potvrde predaje.",
   unavailable: "Obavijesti trenutačno nisu dostupne. To ne znači da ih nema.",
   unreadMark: "Novo",
   changed: (n) => (n === 0 ? "Nema nepročitanih obavijesti." : `Nepročitanih obavijesti: ${n}`),
+  title: "Obavijesti",
+  close: "Zatvori ploču",
+  groups: { today: "Danas", yesterday: "Jučer", earlier: "Ranije" },
+  filter: "Prikaz obavijesti",
+  filterAll: "Sve",
+  filterUnread: (n) => (n === 0 ? "Nepročitane" : `Nepročitane (${n})`),
+  allRead: "Sve je pročitano.",
+  markAll: "Označi sve pročitanim",
+  markOne: (text) => `Označi pročitanom: ${text}`,
 };
 
 /** P-2: with the assignment known, the line names it and its deadline; no pressure, no claim about behaviour. */
