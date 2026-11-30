@@ -29,6 +29,7 @@ export const uiMessagesEn = {
       resize: "Side bar width",
       collapse: "Collapse the side bar",
       expand: "Expand the side bar",
+      collapsed: "collapsed",
     },
     home: {
       student: "Ductura, student home",

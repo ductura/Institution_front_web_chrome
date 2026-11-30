@@ -32,7 +32,7 @@ export type SideShellProps = {
   /** Name of the theme button (◐), e.g. "Promijeni svijetlu ili tamnu temu". */
   themeLabel: string;
   /** The words of the rail's handle and its fold button; Croatian when absent. */
-  railText?: { resize: string; collapse: string; expand: string };
+  railText?: { resize: string; collapse: string; expand: string; collapsed: string };
   /** A quiet line at the top of the foot: the institution's name from the session (#2028 c.6993786629 §3.3). */
   context?: string | null;
   /** Quiet links of the foot ("Kako Ductura radi", "Izjava o pristupačnosti"). */
@@ -349,7 +349,7 @@ export function SideShell({
       {rail ? (
         <div className={styles.handle} role="separator" aria-orientation="vertical" aria-label={railText.resize} tabIndex={0}
           aria-controls={navId} aria-valuemin={RAIL_MIN} aria-valuemax={RAIL_MAX} aria-valuenow={Math.round(clampRail(width))}
-          aria-valuetext={railValueText(width)}
+          aria-valuetext={railValueText(width, railText.collapsed)}
           onPointerDown={onHandleDown} onPointerMove={onHandleMove} onPointerUp={onHandleUp} onPointerCancel={onHandleUp}
           onKeyDown={onHandleKey} onDoubleClick={() => commit(RAIL_DEFAULT)} />
       ) : null}

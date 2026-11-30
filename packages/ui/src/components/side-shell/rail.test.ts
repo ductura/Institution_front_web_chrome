@@ -76,8 +76,8 @@ describe("the keys of the handle", () => {
   it("keeps the last wide width and says it to assistive technology", () => {
     expect(nextLastWide(RAIL_MIN, 280)).toBe(280);
     expect(nextLastWide(250, 280)).toBe(250);
-    expect(railValueText(RAIL_MIN)).toBe("sažeta");
-    expect(railValueText(232)).toBe("232 px");
+    expect(railValueText(RAIL_MIN, "sažeta")).toBe("sažeta");
+    expect(railValueText(232, "sažeta")).toBe("232 px");
   });
 });
 

@@ -84,8 +84,8 @@ export function nextLastWide(width: number, lastWide: number): number {
 }
 
 /** What the handle's separator tells assistive technology. */
-export function railValueText(width: number): string {
-  return isWide(width) ? `${Math.round(width)} px` : "sažeta";
+export function railValueText(width: number, collapsed: string): string {
+  return isWide(width) ? `${Math.round(width)} px` : collapsed;
 }
 
 /**

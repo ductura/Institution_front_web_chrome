@@ -9,6 +9,7 @@ export const sideShellHr = {
     resize: "Širina bočne trake",
     collapse: "Sažmi traku",
     expand: "Proširi traku",
+    collapsed: "sažeta",
   },
   /** The mark's name for assistive technology, by role. */
   home: {
