@@ -71,7 +71,7 @@ export default function CourseStages({ here, read = readCourseStages, submit }: 
     void (submit ? submit(workId, milestoneId) : submitMilestone(workId, milestoneId)).then((result) => {
       sending.current = false;
       setBusyId(null);
-      if (result.kind === "session-expired") { setNotice("sessionExpired"); return; }
+      if (result.kind === "session-expired") { setNotice("sessionExpired"); setView({ kind: "signedOut" }); return; }
       setNotice(result.kind === "saved" ? "saved" : result.kind === "promijenjeno" ? "changed" : "unknown");
       // Every outcome but a certain "saved" is read again: the write may be recorded, so the screen shows the server's state.
       setAttempt((n) => n + 1);

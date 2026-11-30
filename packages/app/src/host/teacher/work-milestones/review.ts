@@ -1,7 +1,7 @@
 // FUN-ETAPE-PREDAJA-WEB etape-kolegija-predaja-odobrenje-web: the course teacher's review of one milestone of one work,
 // through the shared client only: work.milestone-states.get (state), work.milestones.approve.post and
 // work.milestones.request-revision.post. A write counts as done only when the answer names the milestone that was
-// sent in the state the action asks for (B-6); anything else is "failed" and the screen keeps what it had.
+// sent in the state the action asks for (B-6); anything else is "unknown" (read again) and the screen keeps what it had.
 import type { createApi } from "@/client/api";
 
 type Call = ReturnType<typeof createApi>;
@@ -30,7 +30,8 @@ export type ReviewResult =
   /** 409: the state changed meanwhile (the student took it back, another review): the states are read again. */
   | { readonly kind: "conflict" }
   | { readonly kind: "invalid" }
-  | { readonly kind: "failed" };
+  /** A transport failure, 408/5xx or an answer that does not name the milestone: the write may be recorded, so the states are read again. */
+  | { readonly kind: "unknown" };
 
 type Body = { readonly id: string } & Record<string, unknown>;
 
@@ -55,11 +56,11 @@ export async function readStates(call: Call, documentId: string): Promise<States
 function settle(result: { ok: true; body: Body } | { ok: false; status: number }, milestoneId: string, expected: StageState): ReviewResult {
   if (result.ok) {
     const entry = entryOf(result.body);
-    return entry.id.toLowerCase() === milestoneId.toLowerCase() && entry.state === expected ? { kind: "saved", entry } : { kind: "failed" };
+    return entry.id.toLowerCase() === milestoneId.toLowerCase() && entry.state === expected ? { kind: "saved", entry } : { kind: "unknown" };
   }
   const s = result.status;
   return s === 401 ? { kind: "signedOut" } : s === 403 ? { kind: "forbidden" } : s === 404 ? { kind: "gone" }
-    : s === 409 ? { kind: "conflict" } : s === 422 ? { kind: "invalid" } : { kind: "failed" };
+    : s === 409 ? { kind: "conflict" } : s === 422 ? { kind: "invalid" } : { kind: "unknown" };
 }
 
 export async function approveStage(call: Call, documentId: string, milestoneId: string, message?: string): Promise<ReviewResult> {
@@ -67,7 +68,7 @@ export async function approveStage(call: Call, documentId: string, milestoneId: 
     const body = message === undefined || message.trim() === "" ? {} : { message: message.trim() };
     return settle(await call("work.milestones.approve.post", { params: { documentId, milestoneId }, query: undefined, body }), milestoneId, "approved");
   } catch {
-    return { kind: "failed" };
+    return { kind: "unknown" };
   }
 }
 
@@ -76,6 +77,6 @@ export async function requestStageRevision(call: Call, documentId: string, miles
     const body = { comment: comment.trim(), revisionDueAt };
     return settle(await call("work.milestones.request-revision.post", { params: { documentId, milestoneId }, query: undefined, body }), milestoneId, "revision_requested");
   } catch {
-    return { kind: "failed" };
+    return { kind: "unknown" };
   }
 }

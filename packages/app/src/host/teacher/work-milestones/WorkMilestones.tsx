@@ -53,11 +53,13 @@ export function WorkMilestones({ documentId, call, onSessionEnd }: { documentId:
     if (result.kind === "saved") {
       setStates((all) => new Map(all).set(result.entry.id.toLowerCase(), result.entry));
       setNotice(null);
+      // The mentor panel and the timeline of the same page keep their own copy of the milestones.
+      notifyWorkMilestonesChanged(documentId);
       return true;
     }
     if (result.kind === "signedOut") onSessionEnd?.();
     setNotice(t.reviewErrors[result.kind]);
-    if (result.kind === "conflict" || result.kind === "gone") void load();
+    if (result.kind === "conflict" || result.kind === "gone" || result.kind === "unknown") void load();
     return false;
   };
   const approve = async (row: MilestoneRow) => {
@@ -101,7 +103,7 @@ export function WorkMilestones({ documentId, call, onSessionEnd }: { documentId:
       {notice !== null && <p role="alert">{notice}</p>}
       {revising !== null && <RevisionDialog key={revising.id} documentId={documentId} call={call} row={revising}
         onClose={() => setRevising(null)} onSessionEnd={onSessionEnd}
-        onDone={(result) => { if (afterReview(result)) setRevising(null); else if (result.kind === "conflict" || result.kind === "gone") setRevising(null); }} />}
+        onDone={(result) => { afterReview(result); setRevising(null); }} />}
       {editing !== null && <DueDialog key={editing.id} documentId={documentId} call={call} row={editing}
         onClose={() => setEditing(null)} onSessionEnd={onSessionEnd}
         onSaved={(milestone) => { setList((all) => withDue(all, milestone.id, milestone.dueAt)); setEditing(null); notifyWorkMilestonesChanged(documentId); }}
@@ -189,9 +191,13 @@ function RevisionDialog({ documentId, call, row, onClose, onDone, onSessionEnd }
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   const today = todayZagreb();
 
+  const field = useRef<HTMLDivElement>(null);
   const send = async () => {
     if (sending.current) return;
     if (comment.trim() === "") { setError(t.reviewErrors.noComment); return; }
+    // The picker keeps the last valid day when the typed text is not a date; the text on screen must be the day sent.
+    const shown = field.current?.querySelector<HTMLInputElement>('input[type="text"]')?.value.trim() ?? "";
+    if (shown !== "" && parseHrDate(shown) !== day) { setError(t.invalidDate); return; }
     const built = buildDue(day, today);
     if (!built.ok) { setError(t.reviewErrors[built.error]); return; }
     sending.current = true;
@@ -201,7 +207,7 @@ function RevisionDialog({ documentId, call, row, onClose, onDone, onSessionEnd }
     sending.current = false;
     if (!alive.current) return;
     setBusy(false);
-    if (result.kind === "saved" || result.kind === "conflict" || result.kind === "gone" || result.kind === "signedOut") {
+    if (result.kind === "saved" || result.kind === "conflict" || result.kind === "gone" || result.kind === "unknown" || result.kind === "signedOut") {
       if (result.kind === "signedOut") onSessionEnd?.();
       return onDone(result);
     }
@@ -216,7 +222,7 @@ function RevisionDialog({ documentId, call, row, onClose, onDone, onSessionEnd }
       </>}>
       <p>{t.revisionExplain}</p>
       <TextArea label={t.commentLabel} value={comment} onChange={(e) => setComment(e.target.value)} maxLength={2000} />
-      <DatePicker value={day} onChange={setDay} labels={{ ...dateLabels, field: t.revisionDateLabel }} min={today} today={today} />
+      <div ref={field}><DatePicker value={day} onChange={setDay} labels={{ ...dateLabels, field: t.revisionDateLabel }} min={today} today={today} /></div>
     </Dialog>
   );
 }

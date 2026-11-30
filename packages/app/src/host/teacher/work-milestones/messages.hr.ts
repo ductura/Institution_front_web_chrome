@@ -47,7 +47,7 @@ export const workMilestonesMessages = {
     forbidden: "Etapu rada pregledava samo nastavnik kolegija.",
     gone: "Etapa više ne postoji. Učitajte međurokove ponovno.",
     signedOut: "Prijava je istekla. Prijavite se ponovno.",
-    failed: "Pregled nije spremljen na poslužitelju. Pokušajte ponovno.",
+    unknown: "Nije potvrđeno je li pregled spremljen. Prikaz je osvježen, provjerite stanje etape prije novog pokušaja.",
   },
   errors: {
     noDate: "Odaberite novi rok.",

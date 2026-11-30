@@ -87,8 +87,40 @@ describe("WorkMilestones review", () => {
     const call = server(SUBMITTED, { "work.milestones.approve.post": () => ok(entry(ID2, "approved")) });
     const host = await mount(call);
     await click(byLabel("Odobri etapu: Nacrt rada"));
-    expect(host.querySelector("[role=alert]")?.textContent).toBe("Pregled nije spremljen na poslužitelju. Pokušajte ponovno.");
-    expect(host.querySelector("[data-testid=stage-state]")?.textContent).toBe("Predano, čeka Vaš pregled");
+    expect(host.querySelector("[role=alert]")?.textContent).toContain("Nije potvrđeno je li pregled spremljen");
+    expect(call.mock.calls.filter((c) => c[0] === "work.milestone-states.get")).toHaveLength(2);
+  });
+
+  it("a lost answer (the write may be recorded) reads the states again, so a recorded approval is not offered again", async () => {
+    let now = SUBMITTED();
+    const call = server(() => now, { "work.milestones.approve.post": () => { now = [entry(ID1, "approved"), entry(ID2, "not_submitted")]; throw new Error("network"); } });
+    await mount(call);
+    await click(byLabel("Odobri etapu: Nacrt rada"));
+    expect(byLabel("Odobri etapu: Nacrt rada")).toBeNull();
+    expect(byLabel("Zatraži doradu: Nacrt rada")).toBeNull();
+  });
+
+  it("a saved review tells the other milestone views of the page", async () => {
+    const seen = vi.fn();
+    const { onWorkMilestonesChanged } = await import("../../../../../../src/client/work-milestones-changed");
+    const off = onWorkMilestonesChanged("w1", seen);
+    await mount(server(SUBMITTED, { "work.milestones.approve.post": ({ params }) => ok(entry(params!.milestoneId!, "approved")) }));
+    await click(byLabel("Odobri etapu: Nacrt rada"));
+    off();
+    expect(seen).toHaveBeenCalled();
+  });
+
+  it("a typed revision date that is not a date is not replaced by the last valid one: nothing is sent", async () => {
+    const call = server(SUBMITTED);
+    await mount(call);
+    await click(byLabel("Zatraži doradu: Nacrt rada"));
+    await typeInto(document.querySelector("textarea")!, "Dopunite uvod.");
+    const input = document.querySelector<HTMLInputElement>('input[type="text"]')!;
+    await typeInto(input, "20. 12. 2099.");
+    await typeInto(input, "31. 2. 2099.");
+    await click(button("Pošalji na doradu"));
+    expect(call.mock.calls.some((c) => c[0] === "work.milestones.request-revision.post")).toBe(false);
+    expect(document.querySelector("dialog")).not.toBeNull();
   });
 
   it("409 (the student took it back meanwhile) says so and reads the states again", async () => {

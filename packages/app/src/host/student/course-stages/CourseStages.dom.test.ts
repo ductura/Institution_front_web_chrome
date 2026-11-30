@@ -10,7 +10,8 @@ import type { StagesView } from "./read";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 vi.mock("../../context", () => ({ useHost: () => ({ base: "" }) }));
-vi.mock("@/client/api", () => ({ createApi: () => ({}), goToSignIn: vi.fn() }));
+const { goToSignIn } = vi.hoisted(() => ({ goToSignIn: vi.fn() }));
+vi.mock("@/client/api", () => ({ createApi: () => ({}), goToSignIn }));
 
 const ID1 = "6f1d3c52-8c1a-4b7e-9d2f-0a1b2c3d4e5f";
 const ID2 = "7a2e4d63-9d2b-4c8f-8e3a-1b2c3d4e5f60";
@@ -72,6 +73,16 @@ describe("CourseStages", () => {
       expect(read).toHaveBeenCalledTimes(2);
       act(() => root?.unmount()); document.body.innerHTML = "";
     }
+  });
+
+  it("401 on submit enters the signed-out state: no more submit buttons, the sign-in navigation runs", async () => {
+    const submit = vi.fn(async () => ({ kind: "session-expired" as const }));
+    const host = await mount(async () => VIEW(), submit as never);
+    await act(async () => { byLabel("Predaj etapu: Nacrt")!.click(); });
+    await settle();
+    expect(host.textContent).toContain("Prijava je istekla");
+    expect(byLabel("Predaj etapu: Nacrt")).toBeNull();
+    expect(goToSignIn).toHaveBeenCalled();
   });
 
   it("a failed read is an alert with a retry, never the empty text", async () => {
