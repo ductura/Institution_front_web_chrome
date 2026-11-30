@@ -6,6 +6,7 @@ import { forgetTabData } from "@/client/tab-data";
 
 import { EMPTY_PLAN } from "./draft-model";
 import { dropUnsavedMemory, setMarkStoreForTests, unsavedPlans } from "./unsaved-plans";
+import { openWriteSession } from "./write-session";
 
 const KEY = "ductura.draft-plan-unsaved";
 const kept = { plan: { ...EMPTY_PLAN, question: "Izmišljeno neposlano pitanje" }, base: EMPTY_PLAN };
@@ -82,5 +83,45 @@ describe("unsaved plans belong to the session they were written under (F4-PM2-R1
     reload();
     expect(window.sessionStorage.getItem(KEY)).toBeNull();
     expect(unsavedPlans.has("doc-1")).toBe(false);
+  });
+
+  it("a write of an ended session keeps nothing under the next one (codex DraftPanelHost.tsx:125)", () => {
+    const store = marks();
+    setMarkStoreForTests(() => store);
+    signIn(store, "tag-a", 1);
+    const owner = { tag: "tag-a", at: 1 };
+    endSessions(store, ["tag-a"]);
+    signIn(store, "tag-b", 2);
+    unsavedPlans.set("doc-1", kept, owner);
+    expect(unsavedPlans.has("doc-1")).toBe(false);
+    expect(window.sessionStorage.getItem(KEY)).toBeNull();
+    // The live session's own write is kept, and an ended session's delete leaves it.
+    unsavedPlans.set("doc-1", kept, { tag: "tag-b", at: 2 });
+    unsavedPlans.delete("doc-1", owner);
+    expect(unsavedPlans.has("doc-1")).toBe(true);
+  });
+
+  it("a write started without a session stops once someone signs in (heard in storage)", () => {
+    const store = marks();
+    setMarkStoreForTests(() => store);
+    const session = openWriteSession(null, undefined, { store, target: window, openChannel: null });
+    expect(session.alive()).toBe(true);
+    signIn(store, "tag-b", 2);
+    window.dispatchEvent(new StorageEvent("storage", { key: CURRENT_KEY }));
+    expect(session.signal.aborted).toBe(true);
+    expect(session.alive()).toBe(false);
+    session.close();
+  });
+
+  it("a write stops when its panel's own stop aborts", () => {
+    const store = marks();
+    setMarkStoreForTests(() => store);
+    signIn(store, "tag-a", 1);
+    const stop = new AbortController();
+    const session = openWriteSession({ tag: "tag-a", at: 1 }, stop.signal, { store, target: null, openChannel: null });
+    expect(session.alive()).toBe(true);
+    stop.abort();
+    expect(session.alive()).toBe(false);
+    session.close();
   });
 });

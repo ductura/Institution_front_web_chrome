@@ -81,13 +81,37 @@ function persist(map: Map<string, UnsavedPlan>): void {
   } catch { /* storage off or full: the copy in memory stays */ }
 }
 
+/** The session the browser holds now (null: none); a write started now belongs to it. */
+export function currentOwner(): SessionMark | null {
+  return currentSession(marks());
+}
+/** Whether `owner` is still the browser's live session: not ended, not replaced by a sign-in, and still signed out if null. */
+export function ownerIsCurrent(owner: SessionMark | null): boolean {
+  const store = marks();
+  return sameMark(owner, currentSession(store)) && (owner === null || !hasEnded(store, owner));
+}
+/** Where the session record is read from (tests give their own). */
+export function markStore(): MarkStore | null {
+  return marks();
+}
+
 export const unsavedPlans = {
   get: (documentId: string): UnsavedPlan | undefined => all().get(documentId),
   has: (documentId: string): boolean => all().has(documentId),
   /** Whether any work has a change the server does not hold yet (under the current session). */
   any: (): boolean => all().size > 0,
-  set: (documentId: string, value: UnsavedPlan): void => { const map = all(); map.set(documentId, value); persist(map); },
-  delete: (documentId: string): void => { const map = all(); if (map.delete(documentId)) persist(map); },
+  /**
+   * `owner`: the session the plan was written under. A write that ends after that session ended (a sign-out, here
+   * or in another tab, or another person's sign-in) keeps nothing: the plan is never tied to the next session.
+   */
+  set: (documentId: string, value: UnsavedPlan, owner?: SessionMark | null): void => {
+    if (owner !== undefined && !ownerIsCurrent(owner)) return;
+    const map = all(); map.set(documentId, value); persist(map);
+  },
+  delete: (documentId: string, owner?: SessionMark | null): void => {
+    if (owner !== undefined && !ownerIsCurrent(owner)) return;
+    const map = all(); if (map.delete(documentId)) persist(map);
+  },
   clear: (): void => { const map = all(); map.clear(); persist(map); },
 };
 

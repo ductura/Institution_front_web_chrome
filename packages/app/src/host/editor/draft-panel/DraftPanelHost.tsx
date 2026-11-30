@@ -18,7 +18,8 @@ import {
   mergePlan, planOverflow, samePlan, splitOldNotes, threadRows, withoutTerm, withPurpose, withQuestion, withTerm, type DraftPlan, type NoteStorage, type TermKind,
 } from "./draft-model";
 import { draftHr as t } from "./messages.hr";
-import { unsavedPlans } from "./unsaved-plans";
+import { currentOwner, unsavedPlans } from "./unsaved-plans";
+import { openWriteSession } from "./write-session";
 import { createPlanApi, type PlanApi, type PlanWrite } from "./plan-api";
 import { tabWrites, type WriteQueue } from "./plan-writes";
 
@@ -90,6 +91,9 @@ export function DraftPanelHost(props: HostProps) {
   // The work this panel shows now: a write of the previous work that ends later never lands on this one.
   const shown = useRef(documentId);
   shown.current = documentId;
+  // The session this panel opened under: every write of its plan belongs to it, even one that ends after the dialog
+  // closed. A write whose session is no longer the browser's live one sends and keeps nothing (write-session.ts).
+  const [owner] = useState(currentOwner);
 
   const end = useCallback(() => {
     ended.current = true;
@@ -116,56 +120,66 @@ export function DraftPanelHost(props: HostProps) {
     dirty.current = false;
     setSave("saving");
     const asked = { plan: latest.current, base: base.current };
+    const stop = stopped.current.signal;
     const result = await writes.run(documentId, async (): Promise<Flush | null> => {
-      if (ended.current) return null;
-      const here = () => !ended.current && shown.current === documentId;
-      // The newest plan of this work when the write starts; if the panel moved on to another work, the one asked for.
-      const sent = here() ? latest.current : asked.plan;
-      const from = here() ? base.current : asked.base;
-      const keep = () => { if (!ended.current) unsavedPlans.set(documentId, { plan: here() ? latest.current : sent, base: from }); };
-      const now = await api.read(documentId, stopped.current.signal).catch(() => ({ kind: "unavailable" }) as const);
-      // The session may have ended while the read was on its way: the plan of that session is neither shown nor sent.
-      if (ended.current) return null;
-      if (now.kind !== "ready") { if (now.kind === "unavailable") keep(); return now.kind; }
-      const merged = samePlan(now.plan, from) ? sent : mergePlan(from, sent, now.plan);
-      const over = overSave(merged);
-      if (over !== null) {
-        if (ended.current) return null;
-        if (!here()) { unsavedPlans.set(documentId, { plan: merged, base: now.plan }); return null; }
-        // What came from elsewhere is now this view's base; this view's changes stay pending over it.
-        base.current = now.plan;
+      // The queue outlives this panel: the session is watched here, not by the panel, so a dialog closed before a
+      // sign-out in another tab cannot let this write go on after it (write-session.ts).
+      const session = openWriteSession(owner, stop);
+      try {
+        const live = () => !ended.current && session.alive();
+        if (!live()) return null;
+        const here = () => live() && shown.current === documentId;
+        // The newest plan of this work when the write starts; if the panel moved on to another work, the one asked for.
+        const sent = here() ? latest.current : asked.plan;
+        const from = here() ? base.current : asked.base;
+        const keep = () => { if (live()) unsavedPlans.set(documentId, { plan: here() ? latest.current : sent, base: from }, owner); };
+        const now = await api.read(documentId, session.signal).catch(() => ({ kind: "unavailable" }) as const);
+        // The session may have ended while the read was on its way: the plan of that session is neither shown nor sent.
+        if (!live()) return null;
+        if (now.kind !== "ready") { if (now.kind === "unavailable") keep(); return now.kind; }
+        const merged = samePlan(now.plan, from) ? sent : mergePlan(from, sent, now.plan);
+        const over = overSave(merged);
+        if (over !== null) {
+          if (!here()) { unsavedPlans.set(documentId, { plan: merged, base: now.plan }, owner); return null; }
+          // What came from elsewhere is now this view's base; this view's changes stay pending over it.
+          base.current = now.plan;
+          latest.current = latest.current === sent ? merged : mergePlan(sent, latest.current, merged);
+          setPlan(latest.current);
+          unsavedPlans.set(documentId, { plan: latest.current, base: now.plan }, owner);
+          return over;
+        }
+        // Checked once more right before sending: nothing of an ended session is put on the server.
+        if (!live()) return null;
+        const answer = await api.write(documentId, merged, keysRef.current.length === 0 ? undefined : keysRef.current, session.signal).catch((): PlanWrite => "unavailable");
+        if (!live()) return null;
+        if (answer !== "saved") { if (answer === "unavailable") keep(); return answer; }
+        if (!here()) { unsavedPlans.delete(documentId, owner); writeMarker(noteStore, migratedKey(documentId)); return null; }
+        // The server holds a plan written here: old browser notes never come back into it (a plan emptied on purpose stays empty).
+        writeMarker(noteStore, migratedKey(documentId));
+        base.current = merged;
         latest.current = latest.current === sent ? merged : mergePlan(sent, latest.current, merged);
         setPlan(latest.current);
-        unsavedPlans.set(documentId, { plan: latest.current, base: now.plan });
-        return over;
+        if (latest.current === merged) unsavedPlans.delete(documentId, owner);
+        else unsavedPlans.set(documentId, { plan: latest.current, base: merged }, owner);
+        return answer;
+      } finally {
+        session.close();
       }
-      const answer = await api.write(documentId, merged, keysRef.current.length === 0 ? undefined : keysRef.current, stopped.current.signal).catch((): PlanWrite => "unavailable");
-      if (ended.current) return null;
-      if (answer !== "saved") { if (answer === "unavailable") keep(); return answer; }
-      if (!here()) { unsavedPlans.delete(documentId); writeMarker(noteStore, migratedKey(documentId)); return null; }
-      // The server holds a plan written here: old browser notes never come back into it (a plan emptied on purpose stays empty).
-      writeMarker(noteStore, migratedKey(documentId));
-      base.current = merged;
-      latest.current = latest.current === sent ? merged : mergePlan(sent, latest.current, merged);
-      setPlan(latest.current);
-      if (latest.current === merged) unsavedPlans.delete(documentId);
-      else unsavedPlans.set(documentId, { plan: latest.current, base: merged });
-      return answer;
     }).catch((): Flush => "unavailable");
     if (result === "signedOut") end();
     else if (result !== null && shown.current === documentId) setSave(result === "saved" ? "saved" : result === "unavailable" ? "failed" : result);
     return result;
-  }, [api, documentId, noteStore, end, writes]);
+  }, [api, documentId, noteStore, end, writes, owner]);
 
   const commit = useCallback((next: DraftPlan, write: boolean) => {
     if (ended.current) return;
     latest.current = next;
     setPlan(next);
     // Kept at every change (this tab's sessionStorage), so a reload or a closed dialog before the write loses nothing.
-    if (documentId !== null) unsavedPlans.set(documentId, { plan: next, base: base.current });
+    if (documentId !== null) unsavedPlans.set(documentId, { plan: next, base: base.current }, owner);
     if (write) void flush();
     else dirty.current = true;
-  }, [flush, documentId]);
+  }, [flush, documentId, owner]);
   // A field left without a change sends nothing: viewing the plan never writes an older copy over a newer one.
   const flushIfChanged = () => { if (dirty.current) void flush(); };
 
