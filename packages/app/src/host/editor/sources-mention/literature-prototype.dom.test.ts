@@ -39,9 +39,10 @@ const button = (host: HTMLElement, name: string) =>
 describe("the sources card as the prototype draws it", () => {
   it("has the search with the number of sources, then + Izvor, Uvezi and the scope switch, before the lists", async () => {
     const host = await mount();
-    const order = [...host.querySelectorAll("input[type=search], button")].map((e) => (e.tagName === "INPUT" ? "search" : e.textContent));
+    // The shared search field carries its own clear button; it belongs to the field, not to the card's order.
+    const order = [...host.querySelectorAll("input[type=search], button:not([aria-label='Obriši upit'])")].map((e) => (e.tagName === "INPUT" ? "search" : e.textContent));
     expect(order.slice(0, 5)).toEqual(["search", "+ Izvor", "Uvezi", "Ovo poglavlje", "Cijeli rad"]);
-    expect(host.textContent).toContain("Traži među izvorima (1)");
+    expect(host.querySelector("input[type=search]")?.getAttribute("aria-label")).toBe("Traži među izvorima (1)");
     expect(host.textContent).not.toContain("Obvezna literatura kolegija");
   });
 
