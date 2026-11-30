@@ -19,7 +19,3 @@
 :root[data-editor-look] [data-editor-chrome] [data-tone="quiet"]:not(:disabled, [aria-disabled="true"], [aria-pressed="true"]) {
   border-color: transparent;
 }
-
-/* The page is the writing surface (prototype `#ed:focus { outline: none }`): the caret shows where
-   the focus is, so the sheet's text is not framed in the accent while one writes. */
-:root[data-editor-look] .ProseMirror.manuscript:focus-visible { outline: none; }

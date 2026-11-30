@@ -1,8 +1,8 @@
 // ED-PROTOTIP-USKLADI (1/2, raspored): the student's workspace in the prototype's measures
 // (docs/prototip/editor/editor.css). With a fine pointer and the panels beside the sheet the controls
-// are 32 px, the bars' word buttons have no frame and the text one writes is not framed in the accent;
-// on a phone every target stays 44 px. Invented assignment, invented server.
-import { axe, setTheme } from "./a11y/check";
+// are 32 px and the bars' word buttons have no frame; the text keeps its visible focus and on a phone
+// every target stays 44 px. Invented assignment, invented server.
+import { axe, hiddenFocus, setTheme } from "./a11y/check";
 
 import { expect, test, type Page } from "./fixtures/test";
 
@@ -32,7 +32,7 @@ async function open(page: Page) {
 const target = (page: Page) => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--target").trim());
 
 test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
-  test("1280: 32 px controls, frameless bar words, no accent frame round the text", async ({ page }) => {
+  test("1280: 32 px controls, frameless bar words, the text's focus still visible", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     const editor = await open(page);
     await expect(page.locator("html")).toHaveAttribute("data-editor-look", "");
@@ -44,9 +44,10 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await expect(history).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
     await expect(history).toHaveCSS("font-weight", "500");
 
+    // The prototype draws no frame round the text (#ed:focus), but the app keeps a visible focus there (WCAG 2.4.7).
     await editor.focus();
     await page.keyboard.type("Izmišljena rečenica.");
-    await expect(editor).toHaveCSS("outline-style", "none");
+    expect(await hiddenFocus(page)).toEqual([]);
   });
 
   test("390: the targets stay 44 px", async ({ page }) => {
