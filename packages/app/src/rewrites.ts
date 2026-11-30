@@ -14,11 +14,7 @@ export interface Rewrite {
 /** The server URL from INSTITUTION_SERVER_URL, without a trailing slash. */
 export function institutionServerUrl(value: string | undefined): string {
   const trimmed = value?.trim();
-  return (
-    trimmed === undefined || trimmed === ""
-      ? DEFAULT_INSTITUTION_SERVER
-      : trimmed
-  ).replace(/\/+$/, "");
+  return (trimmed === undefined || trimmed === "" ? DEFAULT_INSTITUTION_SERVER : trimmed).replace(/\/+$/, "");
 }
 
 /**
@@ -27,23 +23,10 @@ export function institutionServerUrl(value: string | undefined): string {
  * this rule a local sign-in through the front ends on a 404. A production build
  * has no such route.
  */
-export function institutionRewrites(
-  server: string,
-  nodeEnv: string | undefined,
-): Rewrite[] {
-  const rules: Rewrite[] = [
-    {
-      source: "/api/v1/:path*",
-      destination: `${server}/api/v1/:path*`,
-      basePath: false,
-    },
-  ];
+export function institutionRewrites(server: string, nodeEnv: string | undefined): Rewrite[] {
+  const rules: Rewrite[] = [{ source: "/api/v1/:path*", destination: `${server}/api/v1/:path*`, basePath: false }];
   if (nodeEnv !== "production")
-    rules.push({
-      source: "/__lazni/:path*",
-      destination: `${server}/__lazni/:path*`,
-      basePath: false,
-    });
+    rules.push({ source: "/__lazni/:path*", destination: `${server}/__lazni/:path*`, basePath: false });
   return rules;
 }
 
@@ -62,14 +45,7 @@ export interface Redirect {
  * the person back to "/" (the preloader; on a standalone Vercel deployment, the app).
  */
 export function legacyAuthRedirects(): Redirect[] {
-  return [
-    {
-      source: "/api/auth/:path+",
-      destination: "/api/v1/auth/:path+",
-      basePath: false,
-      permanent: false,
-    },
-  ];
+  return [{ source: "/api/auth/:path+", destination: "/api/v1/auth/:path+", basePath: false, permanent: false }];
 }
 
 /**
@@ -85,21 +61,8 @@ export function legacyAuthRedirects(): Redirect[] {
  * a later root page is not shadowed by a cached redirect.
  */
 export function institutionRedirects(standalone = false): Redirect[] {
-  const rules: Redirect[] = [
-    {
-      source: "/prijava",
-      destination: "/aplikacija/prijava",
-      basePath: false,
-      permanent: false,
-    },
-  ];
-  if (standalone)
-    rules.push({
-      source: "/",
-      destination: "/aplikacija",
-      basePath: false,
-      permanent: false,
-    });
+  const rules: Redirect[] = [{ source: "/prijava", destination: "/aplikacija/prijava", basePath: false, permanent: false }];
+  if (standalone) rules.push({ source: "/", destination: "/aplikacija", basePath: false, permanent: false });
   return rules;
 }
 
@@ -118,9 +81,5 @@ export const SECURITY_TXT_PATH = "/.well-known/security.txt";
  * edge (or the preloader) has to route this path here.
  */
 export function securityTxtRewrite(): Rewrite {
-  return {
-    source: SECURITY_TXT_PATH,
-    destination: `${BASE_PATH}${SECURITY_TXT_PATH}`,
-    basePath: false,
-  };
+  return { source: SECURITY_TXT_PATH, destination: `${BASE_PATH}${SECURITY_TXT_PATH}`, basePath: false };
 }

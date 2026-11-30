@@ -21,15 +21,12 @@ const root = path.join(import.meta.dirname, "../..");
 // The API path belongs to the institution server. Behind the edge it never reaches
 // this app; on `next dev`, `next start` and Vercel it is passed on to
 // INSTITUTION_SERVER_URL, read when the app is built (src/rewrites.ts).
-const institutionServer = institutionServerUrl(
-  process.env.INSTITUTION_SERVER_URL,
-);
+const institutionServer = institutionServerUrl(process.env.INSTITUTION_SERVER_URL);
 
 // PL-CSP-OKVIR (V21-14): the sandboxed code-run frame (public/code-run/) refuses to run code unless its own
 // page carries this policy (frame.js "fails closed"). No script from elsewhere, no network (no connect-src), a
 // Worker only from blob:, and only this origin may embed it. Source paths are relative to basePath "/aplikacija".
-export const CODE_RUN_FRAME_CSP =
-  "default-src 'none'; script-src 'self'; worker-src blob:; frame-ancestors 'self'";
+export const CODE_RUN_FRAME_CSP = "default-src 'none'; script-src 'self'; worker-src blob:; frame-ancestors 'self'";
 
 // ZAGLAVLJA-OTVRDNI: the floor of every answer under /aplikacija (pages, the build's files, 404s), values as in
 // Ductus src/server/http/security-headers.ts and docs/engineering/sigurnosna-zaglavlja.md §6.2. HSTS is ignored over
@@ -39,10 +36,7 @@ export const SECURITY_HEADERS = [
   { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  {
-    key: "Strict-Transport-Security",
-    value: "max-age=63072000; includeSubDomains",
-  },
+  { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
   { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
   { key: "Permissions-Policy", value: permissionsPolicy() },
 ] as const;
@@ -62,26 +56,19 @@ export function permissionsPolicy(): string {
     ["display-capture", []],
     ["clipboard-write", own],
   ];
-  return features
-    .map(([feature, origins]) => `${feature}=(${origins.join(" ")})`)
-    .join(", ");
+  return features.map(([feature, origins]) => `${feature}=(${origins.join(" ")})`).join(", ");
 }
 
 // The policy of what the page middleware (src/middleware.ts with its nonce policy) leaves out: the build's own files
 // and favicon.ico. Their HTML errors (e.g. a 416 on a chunk) may then load and run nothing; browsers
 // ignore it on a script or a stylesheet. As Ductus STATIC_CONTENT_SECURITY_POLICY.
-export const FLOOR_CSP =
-  "default-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
-export const FLOOR_CSP_SOURCES = [
-  "/_next/static/:path*",
-  "/favicon.ico",
-] as const;
+export const FLOOR_CSP = "default-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+export const FLOOR_CSP_SOURCES = ["/_next/static/:path*", "/favicon.ico"] as const;
 
 // The bare base "/aplikacija" (the home) is outside the middleware's matcher too, so it has no nonce: a script or
 // default source here would stop Next's inline scripts. It still refuses framing, plugins and <base>. Should the
 // middleware reach it later, its nonce policy replaces this one.
-export const HOME_CSP =
-  "base-uri 'none'; object-src 'none'; frame-ancestors 'none'";
+export const HOME_CSP = "base-uri 'none'; object-src 'none'; frame-ancestors 'none'";
 
 const nextConfig: NextConfig = {
   basePath: BASE_PATH,
@@ -99,10 +86,7 @@ const nextConfig: NextConfig = {
   turbopack: { root },
   outputFileTracingRoot: root,
   async redirects() {
-    return [
-      ...institutionRedirects(standaloneDeployment(process.env.VERCEL)),
-      ...legacyAuthRedirects(),
-    ];
+    return [...institutionRedirects(standaloneDeployment(process.env.VERCEL)), ...legacyAuthRedirects()];
   },
   async headers() {
     // Next lets the last matching rule win for the same key, so the code-run frame keeps exactly its own policy and
@@ -110,14 +94,8 @@ const nextConfig: NextConfig = {
     // basePath stays on: the server's API path and the root belong to the institution server and the preloader.
     return [
       { source: "/:path*", headers: [...SECURITY_HEADERS] },
-      {
-        source: "/",
-        headers: [{ key: "Content-Security-Policy", value: HOME_CSP }],
-      },
-      ...FLOOR_CSP_SOURCES.map((source) => ({
-        source,
-        headers: [{ key: "Content-Security-Policy", value: FLOOR_CSP }],
-      })),
+      { source: "/", headers: [{ key: "Content-Security-Policy", value: HOME_CSP }] },
+      ...FLOOR_CSP_SOURCES.map((source) => ({ source, headers: [{ key: "Content-Security-Policy", value: FLOOR_CSP }] })),
       {
         source: "/code-run/:path*",
         headers: [
@@ -128,10 +106,7 @@ const nextConfig: NextConfig = {
     ];
   },
   async rewrites() {
-    return [
-      ...institutionRewrites(institutionServer, process.env.NODE_ENV),
-      securityTxtRewrite(),
-    ];
+    return [...institutionRewrites(institutionServer, process.env.NODE_ENV), securityTxtRewrite()];
   },
 };
 
