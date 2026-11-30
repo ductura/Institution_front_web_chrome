@@ -53,12 +53,12 @@ Nakon ispravka alat broji i oznake, pa ima više tekstova za usporedbu. Udio zat
 | # | Stavka | Oznaka | Dokaz | Prijedlog |
 |---|---|---|---|---|
 | 9 | „Nastavni tim i grupe” | (a) | Na kartici kolegija postoji gumb, a stranica je `/aplikacija/nastavnik/kolegiji/<id>/studenti` (`host/teacher/teaching-team/`). | Ništa. |
-| 10 | „Dodaj zadatak”, „Uredi (nova verzija)”, „Kopiraj zadatak” | (a) | Gumbi su na kartici (`host/teacher/assignment-card/`). Kopiranje se zove „Dupliciraj zadatak” (`assignment-card` i `assignment-copy/messages.hr.ts`), a SRV ima `teacher.assignment-copy.post`. | Daniel je 30. 11. odlučio: „Kopiraj zadatak”. Treba promijeniti tekst na WEB-u. |
+| 10 | „Dodaj zadatak”, „Uredi (nova verzija)”, „Kopiraj zadatak” | (a) | Gumbi su na kartici (`host/teacher/assignment-card/`). Kopiranje se zove „Dupliciraj zadatak” (`assignment-card` i `assignment-copy/messages.hr.ts`), a SRV ima `teacher.assignment-copy.post`. | Ostaje „Dupliciraj zadatak”, dakle (b): PRODUCT.md §5 (D-59) u sučelju dopušta „kopir-” samo u radnjama s navodom, a skener zabranjenih izraza to provjerava. Daniel, 30. 11. |
 | 11 | „Produljenje roka” | (a) | Na kartici je „Produljenje roka…”, a stranica je `/aplikacija/nastavnik/zadatak/<id>/produljenje`. SRV ima `teacher.deadline-extension.post`. | Ništa. |
 | 12 | „Izvoz za Merlin” | (a) | Na kartici je „Izvoz za Merlin…”, a stranica je `/aplikacija/nastavnik/zadatak/<id>/merlin`. SRV ima rute `teacher.merlin-*`. | Ništa. |
 | 13 | „Novi kod za upis”, „Opozovi kod” | (a) | Gumbi su u `assignment-card/AssignmentCards.tsx` i vidi ih samo nositelj kolegija, dok suradnik vidi „Izdaje nositelj kolegija.” Lažni podaci usporedbe imaju ulogu suradnika. SRV ima `institution.enrollment-code*`. | Ništa. U alatu dodati par s ulogom nositelja. |
 | 14 | „Predaje”, „Brz put kroz radove” | (a) | Gumbi su na kartici zadatka i vide se na snimci. Stranica je `host/teacher/n05/FastPathPage.tsx`. Kao nedostajuće su ih javile samo oznake u prvom prolazu alata. | Ništa. |
-| 15 | „Ductura, nastavnička početna” | (c), samo WEB | Kao 8: host ima „Ductura, moji kolegiji” (`text.ts`, `homeLabelTeacher`). | Isti posao kao 8. Provjeriti i `homeLabelAdmin`. |
+| 15 | „Ductura, nastavnička početna” | (c), samo WEB | Kao 8: host ima „Ductura, moji kolegiji” (`text.ts`, `homeLabelTeacher`). | Isti posao kao 8. Provjeriti i `homeLabelAdmin`. Dosadašnja oznaka došla je iz WEB-NASLOVI-SVE (27. 11.). Daniel je 30. 11. odlučio da vrijedi prototip (WEB#1300). |
 
 ## Prijedlog zadataka
 
@@ -67,5 +67,5 @@ Ništa od ovoga ne dira autentikaciju, sesije, prava, migracije, evidenciju ni p
 1. **WEB, XS:** oznake logotipa „studentska početna” i „nastavnička početna” prema `ui` i prototipu (stavke 8 i 15).
 2. **WEB, S:** gumbi „Mirni način”, „Izvor +” i „Komentar” na traci editora, uz postojeće radnje (stavke 3 i 4). „Izvor +” ovisi o biraču navoda.
 3. **Dokumentacija:** retci EDI-70 u `pregled-funkcija-f4.md` i E-0 u `paritet-student-2.md`.
-4. **WEB, XS:** „Dupliciraj zadatak” postaje „Kopiraj zadatak” (stavka 10, Danielova odluka 30. 11.). Odluka o tekstu poveznice za preskakanje (stavka 1) nije obavezna.
+4. **Stavka 10 ostaje „Dupliciraj zadatak”** zbog PRODUCT.md §5 (Daniel, 30. 11.). Odluka o tekstu poveznice za preskakanje (stavka 1) nije obavezna.
 5. **Alat, `.github`:** `prototip.mjs` broji i oznaku i vidljivi tekst. Sljedeći korak je par nastavnika s ulogom nositelja.
