@@ -67764,59 +67764,6 @@
       ]
     }
   },
-  "cloud-imports.callback.get": {
-    "path": "/api/v1/cloud-imports/{provider}/callback",
-    "method": "GET",
-    "params": {
-      "type": "object",
-      "required": [
-        "provider"
-      ],
-      "properties": {
-        "provider": {
-          "anyOf": [
-            {
-              "const": "microsoft",
-              "type": "string"
-            },
-            {
-              "const": "google",
-              "type": "string"
-            }
-          ]
-        }
-      },
-      "additionalProperties": false
-    },
-    "query": {
-      "type": "object",
-      "required": [],
-      "properties": {
-        "code": {
-          "maxLength": 4096,
-          "type": "string"
-        },
-        "state": {
-          "maxLength": 512,
-          "type": "string"
-        },
-        "error": {
-          "maxLength": 512,
-          "type": "string"
-        }
-      },
-      "additionalProperties": false
-    },
-    "responses": {},
-    "errors": {
-      "303": [
-        "back to the application"
-      ],
-      "503": [
-        "unavailable"
-      ]
-    }
-  },
   "cloud-imports.disconnect.post": {
     "path": "/api/v1/cloud-imports/{provider}/disconnect",
     "method": "POST",
