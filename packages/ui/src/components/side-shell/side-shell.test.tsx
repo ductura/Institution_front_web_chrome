@@ -63,7 +63,8 @@ describe("SideShell (the prototypes' shell, VIZ-0)", () => {
     const brand = side.querySelector("a")!;
     expect(brand.getAttribute("aria-label")).toBe("Ductura, studentska početna");
     expect(brand.getAttribute("href")).toBe("/zadaci");
-    expect(brand.textContent).toBe("DDuctura");
+    expect(brand.textContent).toBe("Ductura");
+    expect(brand.querySelector("svg")?.getAttribute("width")).toBe("28");
     const nav = side.querySelector("nav")!;
     expect(nav.getAttribute("aria-label")).toBe("Radni prostor");
     expect([...nav.querySelectorAll("a")].map((a) => a.textContent)).toEqual(["Moji zadaci", "Moji kolegiji", "Upis u kolegij"]);
@@ -95,7 +96,7 @@ describe("SideShell (the prototypes' shell, VIZ-0)", () => {
     expect(document.activeElement).toBe(menu);
   });
 
-  it("following a link closes it, and so does a window that grows to 800 px", () => {
+  it("following a link closes it, and so does a window that grows to 768 px", () => {
     const { side, menu } = mount();
     act(() => menu.click());
     act(() => side.querySelectorAll("nav a")[1]!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })));
@@ -127,6 +128,111 @@ describe("SideShell (the prototypes' shell, VIZ-0)", () => {
   it("has its words in both catalogues", () => {
     expect(uiMessagesEn.sideShell.menu).toBe("Menu");
     expect(Object.keys(uiMessagesEn.sideShell.home)).toEqual(Object.keys(uiMessagesHr.sideShell.home));
+  });
+});
+
+describe("VIZ-TRAKA-STAKLO: the left glass rail", () => {
+  const down = (el: Element, x: number) => act(() => { el.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0, clientX: x })); });
+  const move = (el: Element, x: number) => act(() => { el.dispatchEvent(new MouseEvent("pointermove", { bubbles: true, clientX: x })); });
+  const up = (el: Element, x: number) => act(() => { el.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, clientX: x })); });
+  const key = (el: Element, k: string, shiftKey = false) => act(() => { el.dispatchEvent(new KeyboardEvent("keydown", { key: k, shiftKey, bubbles: true, cancelable: true })); });
+  const handle = () => host.querySelector<HTMLElement>('[role="separator"]')!;
+  const shell = () => host.querySelector<HTMLElement>("[data-shell-role]")!;
+
+  beforeEach(() => {
+    window.localStorage.clear();
+    Element.prototype.setPointerCapture = vi.fn();
+  });
+
+  it("starts at 232 px on the desktop with a labelled, focusable handle", () => {
+    wide = true;
+    mount();
+    expect(shell().dataset.mode).toBe("desktop");
+    expect(shell().style.getPropertyValue("--side-w")).toBe("232px");
+    expect(handle().getAttribute("aria-label")).toBe("Širina bočne trake");
+    expect(handle().getAttribute("aria-valuemin")).toBe("64");
+    expect(handle().getAttribute("aria-valuemax")).toBe("300");
+    expect(handle().getAttribute("aria-valuenow")).toBe("232");
+    expect(handle().tabIndex).toBe(0);
+  });
+
+  it("moves by keyboard: Home 64, End 300, arrows step, Enter toggles, double click resets", () => {
+    wide = true;
+    mount();
+    key(handle(), "Home");
+    expect(handle().getAttribute("aria-valuenow")).toBe("64");
+    expect(handle().getAttribute("aria-valuetext")).toBe("sažeta");
+    key(handle(), "ArrowRight");
+    expect(handle().getAttribute("aria-valuenow")).toBe("120");
+    key(handle(), "ArrowRight");
+    expect(handle().getAttribute("aria-valuenow")).toBe("136");
+    key(handle(), "End");
+    expect(handle().getAttribute("aria-valuenow")).toBe("300");
+    key(handle(), "Enter");
+    expect(handle().getAttribute("aria-valuenow")).toBe("64");
+    key(handle(), "Enter");
+    expect(handle().getAttribute("aria-valuenow")).toBe("300");
+    act(() => { handle().dispatchEvent(new MouseEvent("dblclick", { bubbles: true })); });
+    expect(handle().getAttribute("aria-valuenow")).toBe("232");
+  });
+
+  it("a drag below the threshold snaps to 64, near 232 it magnets to 232", () => {
+    wide = true;
+    mount();
+    down(handle(), 232);
+    move(handle(), 40);
+    up(handle(), 40);
+    expect(handle().getAttribute("aria-valuenow")).toBe("64");
+    down(handle(), 64);
+    move(handle(), 64 + 163);
+    up(handle(), 64 + 163);
+    expect(handle().getAttribute("aria-valuenow")).toBe("232");
+  });
+
+  it("keeps the width on the desktop only", () => {
+    wide = true;
+    mount();
+    key(handle(), "End");
+    expect(window.localStorage.getItem("ductura-traka")).not.toBeNull();
+    act(() => root!.unmount());
+    host.remove();
+    mount();
+    expect(handle().getAttribute("aria-valuenow")).toBe("300");
+  });
+
+  it("a tablet always starts narrow and keeps nothing", () => {
+    window.localStorage.setItem("ductura-traka", JSON.stringify({ w: 300, siroka: true }));
+    window.matchMedia = vi.fn((query: string) => ({
+      matches: query.includes("768"),
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    })) as unknown as typeof window.matchMedia;
+    mount();
+    expect(shell().dataset.mode).toBe("tablet");
+    expect(handle().getAttribute("aria-valuenow")).toBe("64");
+    key(handle(), "End");
+    expect(JSON.parse(window.localStorage.getItem("ductura-traka")!)).toEqual({ w: 300, siroka: true });
+  });
+
+  it("on a phone there is no handle; an edge swipe to the right opens the drawer, Esc closes it", () => {
+    const { side } = mount();
+    expect(shell().dataset.mode).toBe("mobile");
+    expect(host.querySelector('[role="separator"]')).toBeNull();
+    const edge = host.querySelector("[aria-hidden='true']:not(svg):not(span)")!;
+    expect(edge).not.toBeNull();
+    act(() => { edge.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, clientX: 2, clientY: 100 })); });
+    act(() => { edge.dispatchEvent(new MouseEvent("pointermove", { bubbles: true, clientX: 200, clientY: 104 })); });
+    act(() => { edge.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, clientX: 200, clientY: 104 })); });
+    expect(side.dataset.open).toBe("true");
+    act(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })));
+    expect(side.dataset.open).toBe("false");
+  });
+
+  it("has no axe findings on the desktop", async () => {
+    wide = true;
+    mount();
+    const result = await axe.run(host, { rules: { "color-contrast": { enabled: false }, region: { enabled: false } } });
+    expect(result.violations.map((v) => v.id)).toEqual([]);
   });
 });
 

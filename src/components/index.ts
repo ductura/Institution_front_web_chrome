@@ -19,3 +19,4 @@ export { SubmitDialog } from "./predaja/SubmitDialog";
 export { VerificationForm } from "./public-verification/VerificationForm";
 export { ProofDialog, type ProofDialogProps } from "./editor/sources/proofs/ProofDialog";
 export { SourceProofsPanel, type SourceProofsPanelProps } from "./editor/sources/proofs/SourceProofsPanel";
+export { CoverCard, type CoverCardProps, type CoverCardState } from "./editor/pages/CoverCard";

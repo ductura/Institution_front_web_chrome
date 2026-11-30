@@ -28,7 +28,8 @@ export function CodeForm() {
       <input className={styles.codeInput} name="kod" aria-label={t.codeLabel} placeholder={t.codePlaceholder}
         autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={CODE_MAX} value={code}
         onChange={(event) => setCode(event.target.value)} />
-      <Button type="submit">{t.codeSubmit}</Button>
+      {/* VIZ-UPIS-KODOM: enrolling by code is a quiet fallback, never the gold main action. */}
+      <Button type="submit" tone="ghost">{t.codeSubmit}</Button>
     </form>
   );
 }

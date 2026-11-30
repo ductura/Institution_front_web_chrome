@@ -19,8 +19,10 @@ import {
 const root = path.join(import.meta.dirname, "../..");
 
 // The API path belongs to the institution server. Behind the edge it never reaches
-// this app; on `next dev`, `next start` and Vercel it is passed on to
-// INSTITUTION_SERVER_URL, read when the app is built (src/rewrites.ts).
+// this app; on `next dev` and `next start` it is passed on to
+// INSTITUTION_SERVER_URL, read when the app is built (src/rewrites.ts). On Vercel
+// vercel.json sends it to this app's own API route (API_REWRITE), which signs the client address
+// (WEB-IP-LANAC) and passes it on to INSTITUTION_SERVER_URL at run time.
 const institutionServer = institutionServerUrl(process.env.INSTITUTION_SERVER_URL);
 
 // PL-CSP-OKVIR (V21-14): the sandboxed code-run frame (public/code-run/) refuses to run code unless its own
@@ -110,7 +112,7 @@ const nextConfig: NextConfig = {
     ];
   },
   async rewrites() {
-    return institutionRewrites(institutionServer, process.env.NODE_ENV);
+    return institutionRewrites(institutionServer, process.env.NODE_ENV, standaloneDeployment(process.env.VERCEL));
   },
 };
 

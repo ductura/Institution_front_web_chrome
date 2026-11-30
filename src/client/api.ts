@@ -79,6 +79,11 @@ export const AHEAD_OF_PACKAGE: ReadonlySet<string> = new Set([
   "evidence.commit.post",
 ]);
 
+/** contracts 3.0.0 refuses an absent query for a GET with a query schema; its own client sends `input.query ?? {}`. */
+export function packageInput(part: "params" | "query" | "body", value: unknown): unknown {
+  return part === "query" && value === undefined ? {} : value;
+}
+
 const PARTS = ["params", "query", "body"] as const;
 type Part = (typeof PARTS)[number];
 
@@ -99,6 +104,14 @@ const NAMES: ReadonlyMap<string, Readonly<Record<Part, ReadonlySet<string> | nul
     const body = bodies.includes(null) ? null : new Set(bodies.flatMap((names) => names ?? []));
     return [op.operationId, { params: of("path"), query: of("query"), body }] as const;
   }),
+);
+
+/**
+ * Operations whose body is multipart/form-data. contracts 3.0.0 sends them (FormData); this client never does
+ * (source-proofs.ts, KR-W19): they stay refused before sending, as before the bump.
+ */
+const MULTIPART: ReadonlySet<string> = new Set(
+  OPERATIONS.filter((op) => Object.keys(op.requestBody?.content ?? {}).includes("multipart/form-data")).map((op) => op.operationId),
 );
 
 type CatalogEntry = { readonly status: number; readonly code: string; readonly messageKey: string };
@@ -257,7 +270,7 @@ export function responseMatches(id: string, status: number, body: unknown, bodyB
  * closed; protocol.test.ts checks it against the vectors' headers.
  */
 export const PROTOCOL_ROUTES: ReadonlySet<string> = new Set([
-  "evidence.open.post", "evidence.commit.post", "evidence.replay.post", "submission.submit.post", "live.document.get",
+  "evidence.open.post", "evidence.commit.post", "evidence.replay.post", "submission.submit.post", "submission.submit-second.post", "live.document.get",
 ]);
 export type ProtocolVersion = "1" | "2";
 
@@ -405,9 +418,10 @@ export function createApi(options: ApiOptions = {}) {
       const protocol = options.protocol !== undefined && MIGRATION_PROTOCOL_ROUTES.has(id) ? options.protocol : undefined;
       return callMigrationRoute(id, route, wire, baseUrl, transport, protocol);
     }
+    if (MULTIPART.has(id)) return { ok: false, status: 0, code: "client_rejected" };
     const publishedId = id as OperationId;
     const ahead = AHEAD_OF_PACKAGE.has(id) ? MIGRATION_ROUTES.get(id) : undefined;
-    if (ahead !== undefined && !PARTS.every((part) => validateInput(publishedId, part, wire[part]))
+    if (ahead !== undefined && !PARTS.every((part) => validateInput(publishedId, part, packageInput(part, wire[part])))
       && acceptedByExtract(id, wire)) {
       // KR-V4-RESOLUTION: a route of PROTOCOL_ROUTES (the commit with a resolution) sends its header here too and,
       // as on the package's path, keeps an error body only when it is exactly the one declared for its status.
@@ -417,7 +431,7 @@ export function createApi(options: ApiOptions = {}) {
       const { body, ...error } = result as unknown as { status: number; body: unknown };
       return (isDeclaredError(id, error.status, body) ? result : error) as ApiResult<Id>;
     }
-    if (!PARTS.every((part) => onlyNamed(names[part], wire[part]) && validateInput(publishedId, part, wire[part]))) {
+    if (!PARTS.every((part) => onlyNamed(names[part], wire[part]) && validateInput(publishedId, part, packageInput(part, wire[part])))) {
       return { ok: false, status: 0, code: "client_rejected" };
     }
     let bodyBytes = 0;
@@ -451,8 +465,11 @@ export function createApi(options: ApiOptions = {}) {
       const kept = errorBytes === null ? undefined : declaredError(id, result.status, errorBytes);
       return (kept === undefined ? result : { ...result, body: kept }) as ApiResult<Id>;
     }
-    const { status, body } = result as unknown as { status: number; body: unknown };
-    return responseMatches(id, status, body, bodyBytes) ? result as ApiResult<Id> : { ok: false, status, code: "unexpected" };
+    const { status, body: read } = result as unknown as { status: number; body: unknown };
+    // contracts 3.0.0 reads a declared non-JSON answer (the proof image, the exports) as a Blob; this client reads no such bytes.
+    const body = read instanceof Blob ? undefined : read;
+    if (!responseMatches(id, status, body, bodyBytes)) return { ok: false, status, code: "unexpected" };
+    return (body === read ? result : { ...result, body }) as unknown as ApiResult<Id>;
   };
 }
 
@@ -642,6 +659,43 @@ const NOT_FORWARDED: ReadonlySet<string> = new Set([
   "connection", "keep-alive", "proxy-connection", "proxy-authenticate", "proxy-authorization", "te", "trailer",
   "transfer-encoding", "upgrade", "host", "content-length",
 ]);
+/**
+ * WEB-IP-LANAC: the signed client address the institution server trusts (x-ductura-client-ip, -ts, -sig) is
+ * written only by the web's own server (src/client/edge-ip.ts, through server.ts). Every header under this
+ * prefix that came with a request is dropped, so a client can never send its own.
+ */
+export const CLIENT_IP_HEADER_PREFIX = "x-ductura-client-ip";
+
+/** Whether a header name is one of the signed client address headers (any of them, any case). */
+export function isClientIpHeader(name: string): boolean {
+  return name.toLowerCase().startsWith(CLIENT_IP_HEADER_PREFIX);
+}
+
+/**
+ * Adds the signed client address to an outgoing call, given the method and path the server will see. Made by
+ * server.ts (clientIpStamp of edge-ip.ts); without it, or when it adds nothing, the call goes as before.
+ */
+export type ClientIpStamp = (headers: Headers, method: string, path: string) => Promise<void>;
+
+/** The methods Fetch sends upper-cased (Fetch "normalize a method"); any other goes as written. */
+const NORMALIZED_METHODS: ReadonlySet<string> = new Set(["DELETE", "GET", "HEAD", "OPTIONS", "POST", "PUT"]);
+
+/** The method as it goes on the wire, so the signature covers what the server reads. */
+export function wireMethod(method: string | undefined): string {
+  const value = method ?? "GET";
+  return NORMALIZED_METHODS.has(value.toUpperCase()) ? value.toUpperCase() : value;
+}
+
+async function stampSafely(stamp: ClientIpStamp | undefined, headers: Headers, method: string, path: string): Promise<void> {
+  if (stamp === undefined) return;
+  try {
+    await stamp(headers, method, path);
+  } catch {
+    // A stamp that fails adds nothing, not even part of it: the call goes as it went before WEB-IP-LANAC.
+    for (const name of [...headers.keys()]) if (isClientIpHeader(name)) headers.delete(name);
+  }
+}
+
 /** The transport already decoded the body, so its encoding and length no longer hold. */
 const NOT_RETURNED: ReadonlySet<string> = new Set([...NOT_FORWARDED, "content-encoding", "set-cookie"]);
 const NULL_BODY_STATUS: ReadonlySet<number> = new Set([101, 103, 204, 205, 304]);
@@ -656,17 +710,20 @@ function proxyError(status: number, error: string): Response {
  * the hop-by-hop ones, with the cookie. Redirects are not followed, so a 303
  * of sign-in or sign-out reaches the browser with its Location and every
  * Set-Cookie. A path outside /api/v1/ is 404; an unreachable server is 502.
+ * The request's own x-ductura-client-ip* headers never go on; `stamp`
+ * (server.ts) may add the signed ones for the path the server will see.
  */
-export async function forwardToServer(request: Request, server: string, transport: typeof fetch = (input, init) => fetch(input, init)): Promise<Response> {
+export async function forwardToServer(request: Request, server: string, transport: typeof fetch = (input, init) => fetch(input, init), stamp?: ClientIpStamp): Promise<Response> {
   const incoming = new URL(request.url);
   if (!incoming.pathname.startsWith(SERVER_PREFIX)) return proxyError(404, "not_found");
   const target = new URL(incoming.pathname + incoming.search, server);
   const headers = new Headers();
   request.headers.forEach((value, name) => {
-    if (!NOT_FORWARDED.has(name)) headers.set(name, value);
+    if (!NOT_FORWARDED.has(name) && !isClientIpHeader(name)) headers.set(name, value);
   });
   headers.set("x-forwarded-host", request.headers.get("host") ?? incoming.host);
   headers.set("x-forwarded-proto", incoming.protocol.replace(/:$/, ""));
+  await stampSafely(stamp, headers, wireMethod(request.method), target.pathname);
   const withBody = request.method !== "GET" && request.method !== "HEAD";
   let res: Response;
   try {
@@ -689,11 +746,20 @@ export async function forwardToServer(request: Request, server: string, transpor
   return new Response(empty ? null : res.body, { status: res.status, statusText: res.statusText, headers: out });
 }
 
-/** A transport that sends `cookie` (the browser request's Cookie header) with every call; for server-side reads. */
-export function cookieTransport(cookie: string, transport: typeof fetch = (input, init) => fetch(input, init)): typeof fetch {
-  return (input, init) => {
+/**
+ * A transport that sends `cookie` (the browser request's Cookie header) with every call; for server-side reads.
+ * x-ductura-client-ip* headers a caller put in never go on; `stamp` (server.ts) may add the signed ones.
+ */
+export function cookieTransport(cookie: string, transport: typeof fetch = (input, init) => fetch(input, init), stamp?: ClientIpStamp): typeof fetch {
+  return async (input, init) => {
     const headers = new Headers(init?.headers);
+    for (const name of [...headers.keys()]) if (isClientIpHeader(name)) headers.delete(name);
     if (cookie !== "") headers.set("cookie", cookie);
+    if (stamp !== undefined) {
+      const request = input instanceof Request ? input : null;
+      const url = new URL(request?.url ?? String(input));
+      await stampSafely(stamp, headers, wireMethod(init?.method ?? request?.method), url.pathname);
+    }
     return transport(input, { ...init, headers, cache: "no-store" });
   };
 }

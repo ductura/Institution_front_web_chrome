@@ -4,6 +4,22 @@ import { pluralHr } from "../../../../../../src/lib/i18n/hr.ts";
 export const statusHostHr = {
   selected: (words: number) => `označeno: ${words} ${pluralHr(words, "riječ", "riječi", "riječi")}`,
   noHoles: "ništa za provjeru",
+  // S1 (prototype features.js noteSelf): "Poruka sebi" at the right edge of the status bar; the same note ResumeCard shows.
+  selfNote: {
+    open: "Poruka sebi",
+    openHint: "Jedna rečenica za sljedeći put",
+    lead: "Jedna rečenica za sljedeći put. Kursor će Vas čekati u odlomku u kojem sada pišete.",
+    label: "Poruka",
+    placeholder: "npr. sutra: dovrši primjer u 2.2",
+    where: "Ostaje samo na ovom uređaju uz ovaj rad. Ne šalje se poslužitelju i nastavnik je ne vidi.",
+    save: "Spremi",
+    remove: "Obriši",
+    close: "Zatvori",
+    saved: "Poruka je spremljena na uređaju za sljedeći put.",
+    removed: "Poruka je obrisana.",
+    notKept: "Poruka nije spremljena na uređaju: preglednik ne dopušta spremanje.",
+    empty: "Upišite poruku ili zatvorite prozor.",
+  },
   /** The row's detail while the server or the owner has not given the data (never a guess). */
   unavailable: "Podatak trenutačno nije dostupan.",
   uncitedNone: "Svi izvori su citirani.",

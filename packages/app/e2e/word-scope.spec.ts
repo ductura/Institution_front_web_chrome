@@ -67,7 +67,7 @@ test("below, within and over the range: the line states the fact, the region say
   await page.reload();
   await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
   // S-07: the parts of the line are separate elements, so each is asserted on its own.
-  await expect(bar(page)).toContainText(`opseg ${w + 2} do ${w + 4}`);
+  await expect(bar(page)).toContainText(`${w} / ${w + 2} do ${w + 4} riječi`);
   await expect(bar(page)).toContainText("još 2 do donje granice");
   // Opening the work says nothing.
   await expect(said(page)).toHaveText("");
