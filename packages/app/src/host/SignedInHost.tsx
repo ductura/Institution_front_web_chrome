@@ -102,6 +102,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
           items={navFor(role, shellText).map((item) => ({ href: link(item.href), label: item.label }))}
           current={current === undefined ? undefined : link(current)}
           menuLabel={ui.sideShell.menu}
+          railText={ui.sideShell.rail}
           themeLabel={shellText.shell.theme}
           context={signedIn?.institution ?? null}
           links={[

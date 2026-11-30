@@ -4,6 +4,13 @@ export const sideShellHr = {
   menu: "Izbornik",
   /** VIZ-MOB-TRAKA-1: the back link of the row at 640 px and below, before the parent's name ("Natrag: Moji kolegiji"). */
   back: "Natrag",
+  /** The left rail (VIZ-TRAKA-STAKLO): the handle's name and the button that folds or opens the rail. */
+  rail: {
+    resize: "Širina bočne trake",
+    collapse: "Sažmi traku",
+    expand: "Proširi traku",
+    collapsed: "sažeta",
+  },
   /** The mark's name for assistive technology, by role. */
   home: {
     student: "Ductura, studentska početna",
