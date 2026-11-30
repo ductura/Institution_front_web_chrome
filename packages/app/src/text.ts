@@ -20,10 +20,10 @@ export const hostText = {
   mentorshipRequest: "Zahtjev za mentorstvo",
   practiceJournal: "Dnevnik prakse",
   // WEB-NASLOVI-SVE: the part of a work's tab title, "<naziv rada> — Pisanje" / "— Predaja".
-  // WEB-NASLOVI-SVE: the logo link leads to the personal space, named for what it is (no "Početna" of two meanings).
-  homeLabelStudent: "Ductura, moji zadaci",
-  homeLabelTeacher: "Ductura, moji kolegiji",
-  homeLabelAdmin: "Ductura, ustanova",
+  // PROTO-OZNAKE-KOPIRAJ (Daniel 30. 11.): the logo's name follows the prototype and @ductura/ui (sideShell.home).
+  homeLabelStudent: "Ductura, studentska početna",
+  homeLabelTeacher: "Ductura, nastavnička početna",
+  homeLabelAdmin: "Ductura, početna ustanove",
   titleWriting: "Pisanje",
   titleSubmission: "Predaja",
   qualMaterials: "Gradivo za kodiranje",
