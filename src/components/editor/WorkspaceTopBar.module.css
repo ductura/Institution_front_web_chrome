@@ -47,3 +47,7 @@
 @media (max-width: 1050px) { .crumb { max-width: 38vw; } .crumb i { display: none; } .submit .note { display: none; } }
 @media (max-width: 640px) { .bar { gap: 4px; padding-right: 2px; } .slot { gap: 4px; } .crumb, .theme { display: none; } .link { height: 36px; padding: 0 10px; } .mark { font-size: 16px; }
   .wide { display: none; } .narrow { display: inline; } }
+/* ED-PROTO-JEDNAKO (H1): "Predaja rada" as a block of the panel's work tab. */
+.panelSubmit { display: flex; align-items: center; padding: 8px 0; }
+.panelSubmit .wide { display: inline; }
+.panelSubmit .narrow { display: none; }

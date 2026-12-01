@@ -12,6 +12,8 @@ import FacultySettingsRoute from "./routes";
 import { facultySettingsMessages as t } from "./messages.hr";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+HTMLDialogElement.prototype.showModal = function showModal() { this.setAttribute("open", ""); };
+HTMLDialogElement.prototype.close = function close() { this.removeAttribute("open"); };
 
 let root: Root | null = null;
 let host: HTMLElement | null = null;
@@ -128,6 +130,114 @@ describe("Postavke fakulteta (OA-2)", () => {
     expect(text()).toContain(t.rules.count(1, 7));
     expect(text()).toContain(t.unavailable);
     expect([...host!.querySelectorAll("button")].some((b) => b.textContent === t.retry)).toBe(true);
+  });
+});
+
+describe("Postavka završnih radova: spremanje (OA-2)", () => {
+  const base = {
+    "/institution/faculty-rules": () => Response.json(rules),
+    "/institution/origin-thresholds": () => Response.json(thresholds),
+    "/institution/retention": () => Response.json(retention),
+    "/institution/thesis-forms": () => Response.json({ forms: [] }),
+  };
+  /** Stub that also records the writes (method and body), to prove nothing is sent before the confirmation. */
+  function stubWrites(put: () => Response, reread: () => Response = () => Response.json(thesisSettings)) {
+    const writes: { method: string; body: string }[] = [];
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      const req = input instanceof Request ? input : new Request(String(input), init);
+      const url = req.url;
+      if (url.includes("/institution/thesis-settings") && req.method === "PUT") { writes.push({ method: req.method, body: await req.text() }); return put(); }
+      if (url.includes("/institution/thesis-settings")) return reread();
+      const key = Object.keys(base).find((k) => url.includes(k));
+      return key === undefined ? new Response("{}", { status: 404 }) : base[key as keyof typeof base]();
+    });
+    return writes;
+  }
+  const button = (label: string) => [...host!.querySelectorAll("button")].find((b) => b.textContent === label) as HTMLButtonElement | undefined;
+  const click = async (label: string) => { await act(async () => { button(label)!.click(); }); await settle(); };
+
+  it("ništa se ne šalje dok se ne potvrdi; odustajanje ne mijenja postavku", async () => {
+    const writes = stubWrites(() => Response.json({ mentorConsentRequired: false, changedAt: "2026-11-30T10:00:00.000Z" }));
+    await mount("/ustanova/postavke", "settings");
+    await click(t.thesisSettings.change);
+    expect(host!.querySelector("dialog")?.hasAttribute("open")).toBe(true);
+    expect(text()).toContain(t.thesisSettings.dialogOff);
+    await click(t.thesisSettings.cancel);
+    expect(writes).toEqual([]);
+    expect(text()).toContain(t.thesisSettings.consentOn);
+  });
+  it("potvrda šalje suprotnu vrijednost i kaže ishod; prikaz prati odgovor poslužitelja", async () => {
+    const writes = stubWrites(() => Response.json({ mentorConsentRequired: false, changedAt: "2026-11-30T10:00:00.000Z" }));
+    await mount("/ustanova/postavke", "settings");
+    await click(t.thesisSettings.change);
+    await click(t.thesisSettings.confirmOff);
+    expect(writes).toHaveLength(1);
+    expect(JSON.parse(writes[0]!.body)).toEqual({ mentorConsentRequired: false });
+    expect(text()).toContain(t.thesisSettings.savedOff);
+    expect(text()).toContain(t.thesisSettings.consentOff);
+    expect(host!.querySelector("dialog[open]")).toBeNull();
+  });
+  it("neuspjeh se kaže izričito i ne mijenja prikazanu postavku; 403 se razlikuje od greške", async () => {
+    stubWrites(() => Response.json({ error: "unavailable", code: "unavailable", messageKey: "errors.unavailable", status: 503 }, { status: 503 }));
+    await mount("/ustanova/postavke", "settings");
+    await click(t.thesisSettings.change);
+    await click(t.thesisSettings.confirmOff);
+    expect(text()).toContain(t.thesisSettings.failed);
+    expect(text()).not.toContain(t.thesisSettings.savedOff);
+    expect(text()).toContain(t.thesisSettings.consentOn);
+    act(() => root?.unmount()); host?.remove(); root = null; host = null;
+    vi.unstubAllGlobals();
+    stubWrites(() => Response.json({ error: "forbidden", code: "forbidden", messageKey: "errors.forbidden", status: 403 }, { status: 403 }));
+    await mount("/ustanova/postavke", "settings");
+    await click(t.thesisSettings.change);
+    await click(t.thesisSettings.confirmOff);
+    expect(text()).toContain(t.denied);
+    expect(text()).not.toContain(t.thesisSettings.savedOff);
+  });
+  it("izgubljen odgovor: stanje se ponovno čita; primijenjena promjena se kaže kao spremljena, a nepotvrdivo kao nepotvrđeno", async () => {
+    let reads = 0;
+    stubWrites(() => Response.json({}, { status: 503 }), () => (reads++ === 0 ? Response.json(thesisSettings) : Response.json({ mentorConsentRequired: false, changedAt: "2026-11-30T10:00:00.000Z" })));
+    await mount("/ustanova/postavke", "settings");
+    await click(t.thesisSettings.change);
+    await click(t.thesisSettings.confirmOff);
+    expect(text()).toContain(t.thesisSettings.savedOff);
+    expect(text()).toContain(t.thesisSettings.consentOff);
+    act(() => root?.unmount()); host?.remove(); root = null; host = null;
+    vi.unstubAllGlobals();
+    let n = 0;
+    stubWrites(() => Response.json({}, { status: 503 }), () => (n++ === 0 ? Response.json(thesisSettings) : Response.json({}, { status: 503 })));
+    await mount("/ustanova/postavke", "settings");
+    await click(t.thesisSettings.change);
+    await click(t.thesisSettings.confirmOff);
+    expect(text()).toContain(t.thesisSettings.unconfirmed);
+    expect(text()).not.toContain(t.thesisSettings.failed);
+  });
+  it("dok traje kontrolno čitanje, spremanje ostaje zaključano: nema drugog PUT-a ni zatvaranja dijaloga", async () => {
+    let release!: (r: Response) => void;
+    let reads = 0;
+    const writes = stubWrites(() => Response.json({}, { status: 503 }), () => (reads++ === 0 ? Response.json(thesisSettings) : new Promise<Response>((done) => { release = done; }) as unknown as Response));
+    await mount("/ustanova/postavke", "settings");
+    await click(t.thesisSettings.change);
+    await click(t.thesisSettings.confirmOff);
+    expect(writes).toHaveLength(1);
+    expect(text()).toContain(t.thesisSettings.saving);
+    await click(t.thesisSettings.saving);
+    await click(t.thesisSettings.cancel);
+    expect(writes).toHaveLength(1);
+    expect(host!.querySelector("dialog")?.hasAttribute("open")).toBe(true);
+    await act(async () => { release(Response.json({ mentorConsentRequired: false, changedAt: "2026-11-30T10:00:00.000Z" })); });
+    await settle();
+    expect(writes).toHaveLength(1);
+    expect(text()).toContain(t.thesisSettings.savedOff);
+    expect(host!.querySelector("dialog[open]")).toBeNull();
+  });
+  it("odgovor krivog oblika na spremanje nije „spremljeno”", async () => {
+    stubWrites(() => Response.json({ mentorConsentRequired: "da" }));
+    await mount("/ustanova/postavke", "settings");
+    await click(t.thesisSettings.change);
+    await click(t.thesisSettings.confirmOff);
+    expect(text()).toContain(t.thesisSettings.failed);
+    expect(text()).not.toContain(t.thesisSettings.savedOff);
   });
 });
 

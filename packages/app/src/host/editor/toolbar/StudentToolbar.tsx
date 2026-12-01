@@ -38,6 +38,8 @@ import { formulaToolsOf, useFormulaHost } from "../formula/FormulaHost";
 import { formulaHostHr } from "../formula/messages.hr";
 import { useCodeBlockHost } from "../code-block/CodeBlockHost";
 import { codeBlockHr } from "../code-block/messages.hr";
+import { useTableHost } from "../table/TableHost";
+import { tableHr } from "../table/messages.hr";
 import { useImageHost } from "../image/ImageHost";
 import { imageHostHr } from "../image/messages.hr";
 import { profileById, DEFAULT_PROFILE_ID, type RuleProfile } from "../rules/profiles";
@@ -62,6 +64,8 @@ import { placeFromFlags, type ContextAction, type CursorPlace } from "./context-
 import { useOfferSlashCommands } from "../slash-commands";
 import { EditorToolbarHost } from "./EditorToolbarHost";
 import { toolbarBehaviourHr } from "./messages.hr";
+import { requestShortcutList } from "../../../../../../src/components/editor/commands/shortcut-definitions.ts";
+import { requestWorkHistory } from "../../../../../../src/components/editor/commands/work-history-event.ts";
 import { selectionToFootnote, selectionToFootnoteHr } from "../footnote/selection-to-footnote";
 import { moveSentenceFromMenu, sentenceMenuHr } from "../sentence/sentence-menu";
 import { insertPhrase } from "../phrases/phrases";
@@ -77,10 +81,15 @@ import { ToolbarBookmarks } from "./ToolbarBookmarks";
 import { ToolbarCounters } from "./ToolbarCounters";
 import type { BlockStyle, ToolbarCommands, ToolbarState } from "./toolbar-model";
 import { DEFAULT_PREFS, loadPrefs, savePrefs, type ToolbarPrefs } from "./toolbar-prefs";
-import { currentShell, pendingViewItems, readClean, setClean, setShell, shellItems, typoItem, viewItems } from "./view-menu";
+import { currentShell, pendingViewItems, readClean, setClean, setShell, shellItems, spellingItems, typoItem, viewItems } from "./view-menu";
+import { goToNext, menuState, toggleSpelling } from "@/components/editor/spelling";
+import { editorSpellingHr } from "@/components/editor/spelling/messages.hr";
+import { activeSpelling, spellingVersion, subscribeSpelling } from "../spelling/active-spelling";
 import { setTypingTypography, subscribeTypingTypography, typingTypographyOn } from "../../../../../editor-core/src/typography/typing-switch.ts";
 import { DraftPanelHost } from "../draft-panel/DraftPanelHost";
+import { requestFocusMode } from "@/components/editor/layout-prefs/focus-mode";
 import { requestPanel } from "@/components/editor/layout-prefs/open-panel";
+import { askComment } from "../comments/ask-comment";
 import { readSheetToc, setSheetToc, sheetTocKeyOf, subscribeSheetToc } from "../toc/sheet-toc";
 import { requestPregledView } from "../right/pregled-view";
 
@@ -238,7 +247,7 @@ function useEditorFocused(editor: Editor | null): boolean {
 type Item = { id: string; label: string; disabled?: boolean; /** The reason an item is off, shown beside it. */ hint?: string };
 
 /** ED-44 (P2-16): the prototype's "Umetni" items the host cannot insert yet; shown, never hidden (Val 6). */
-export const PENDING_INSERTS = ["table", "phrase", "variant"] as const;
+export const PENDING_INSERTS = ["phrase", "variant"] as const;
 /** The prototype's order of "Umetni"; the host's own items not in the prototype follow. */
 const INSERT_ORDER = ["cite", "newSource", "table", "image", "footnote", "xref", "formula", "inlineFormula", "chem", "codeBlock", "hole", "phrase", "variant"];
 
@@ -252,13 +261,16 @@ export function withPendingInserts(items: readonly Item[]): Item[] {
   return all.map((item, at) => ({ item, at })).sort((a, b) => rank(a.item.id) - rank(b.item.id) || a.at - b.at).map((x) => x.item);
 }
 
-function Menu({ label, items, onSelect }: { label: string; items: readonly Item[]; onSelect: (id: string) => void }) {
+/** ED-PROTOTIP-USKLADI: `tool` names the prototype's icon (prototype-look.css); the words stay the button's name. */
+function Menu({ label, tool, items, onSelect }: { label: string; tool: string; items: readonly Item[]; onSelect: (id: string) => void }) {
   const [anchor, setAnchor] = useState<MenuPoint | null>(null);
   const entries: MenuEntry[] = items.map((i) => ({ kind: "item", id: i.id, label: i.label, disabled: i.disabled, hint: i.hint }));
   return (
     <>
-      <Button tone="quiet" aria-haspopup="menu"
-        onClick={(e) => { const b = e.currentTarget.getBoundingClientRect(); setAnchor({ x: b.left, y: b.bottom }); }}>{label} ▾</Button>
+      <Button tone="quiet" aria-haspopup="menu" data-tool={tool} title={label}
+        // The button takes the focus (Safari leaves it on the text): the menu hands it back there, and a scroll of
+        // the sheet, which does not hold the button, leaves the menu open.
+        onClick={(e) => { const b = e.currentTarget.getBoundingClientRect(); e.currentTarget.focus(); setAnchor({ x: b.left, y: b.bottom }); }}>{label} ▾</Button>
       <ContextMenu anchor={anchor} entries={entries} label={label} onClose={() => setAnchor(null)}
         onSelect={(id) => { setAnchor(null); onSelect(id); }} />
     </>
@@ -294,6 +306,8 @@ export function StudentToolbar({ workPartsKey, footnoteDialog, confirmedWorkSche
   const workTools = formulaToolsOf(workProfile);
   const formula = useFormulaHost(editor, confirmedWorkSchemaVersion, workTools);
   const code = useCodeBlockHost(editor, confirmedWorkSchemaVersion);
+  // ED-84: Tablica, v4 radovi samo.
+  const table = useTableHost(editor, confirmedWorkSchemaVersion);
   // F4-PM2-R05: Slika, v4 radovi samo; the work is the one in the address.
   const image = useImageHost(editor, confirmedWorkSchemaVersion, typeof window === "undefined" ? null : assignmentIdFromPath(window.location.pathname));
   const skeletonState = useSkeletonAvailability(editor, workProfile ?? profileById(DEFAULT_PROFILE_ID) ?? null);
@@ -333,6 +347,9 @@ export function StudentToolbar({ workPartsKey, footnoteDialog, confirmedWorkSche
   const sheetToc = useSyncExternalStore(subscribeSheetToc, () => readSheetToc(tocKey), () => false);
   // ED-99: "Tipografija dok tipkam", on until switched off; the server's markup shows it on.
   const typo = useSyncExternalStore(subscribeTypingTypography, () => typingTypographyOn(), () => true);
+  // ED-PRAVOPIS: read on every switch, load or dictionary change; the count is read with the editor's state.
+  useSyncExternalStore(subscribeSpelling, spellingVersion, () => 0);
+  const spelling = activeSpelling();
   const focused = useEditorFocused(editor);
   const [quickMore, setQuickMore] = useState<MenuPoint | null>(null);
   const openCrossReference = v3.openInsert ? () => v3.openInsert?.("crossReference") : undefined;
@@ -352,6 +369,7 @@ export function StudentToolbar({ workPartsKey, footnoteDialog, confirmedWorkSche
     // ED-92: Navod opens the source list at the caret (as "@"), Novi izvor the quick source dialog (as "@ › Dodaj").
     { id: "cite", label: t.toolbar.insertItems.cite, disabled: !writeOk },
     { id: "newSource", label: t.toolbar.insertItems.newSource, disabled: !writeOk },
+    { id: "table", label: tableHr.insert, disabled: !writeOk || !table.availability.enabled, hint: table.availability.enabled ? undefined : table.availability.reason },
     { id: "footnote", label: t.toolbar.insertItems.footnote, disabled: !writeOk || !v3.openInsert },
     { id: "xref", label: crossReferenceMessages.title, disabled: !writeOk || !v3.openInsert },
     { id: "formula", label: formulaHostHr.insertBlock, disabled: !writeOk || !formula.availability.enabled, hint: formula.availability.enabled ? undefined : formula.availability.reason },
@@ -393,6 +411,11 @@ export function StudentToolbar({ workPartsKey, footnoteDialog, confirmedWorkSche
     ...textSizeItems(zoom),
     ...viewItems(clean, sheetToc),
     typoItem(typo),
+    ...spellingItems(spelling ? menuState(spelling, editor) : null, editorSpellingHr.next),
+    // The prototype keeps "Povijest rada" in Prikaz as well as in the top bar (ED-PROTOTIP-USKLADI, gornja traka).
+    { id: "viewHistory", label: toolbarBehaviourHr.viewHistory },
+    // ED-PROTO-JEDNAKO (H1): the prototype's "Prečaci" (tbKeys, Ctrl+/) is in Prikaz, no longer a button of the top bar.
+    { id: "viewShortcuts", label: toolbarBehaviourHr.viewShortcuts, hint: "Ctrl+/" },
     ...pendingViewItems(),
   ];
   return (
@@ -403,7 +426,24 @@ export function StudentToolbar({ workPartsKey, footnoteDialog, confirmedWorkSche
           place: cursorPlaceOf(state), hideContext: hiddenContextActions(Boolean(openCrossReference)),
           onContextAction: (id) => runContextAction(editor, id, openCrossReference),
         }} />
-      <Menu label={t.toolbar.insert} items={insert} onSelect={(id) => {
+      {/* ED-PROTOTIP-USKLADI (5): the prototype's #tools has Navod, Komentar, Za provjeru and Oznake right after the formatting
+          tools, then the menus, then the counters; Traži, Prikaz, Izvezi, Mirni način and Naredbe are pushed to the right. */}
+      <span data-tool-sep="" aria-hidden="true" />
+      <Button tone="quiet" data-tool="cite" title={toolbarBehaviourHr.barCiteTip} disabled={!writeOk}
+        onClick={() => { if (writeOk) insertSourceAction(editor, "cite"); }}>{toolbarBehaviourHr.barCite}</Button>
+      <Button tone="quiet" data-tool="comment" title={toolbarBehaviourHr.barCommentTip} aria-keyshortcuts="Control+Alt+M" disabled={!writeOk}
+        onClick={() => {
+          if (!writeOk || !editor) return;
+          if (editor.state.selection.empty) { toast(toolbarBehaviourHr.commentNeedsSelection); return; }
+          requestPanel("comments");
+          askComment("");
+        }}>{toolbarBehaviourHr.barComment}</Button>
+      <Button tone="quiet" data-tool="hole" title={toolbarBehaviourHr.barHoleTip} disabled={!writeOk}
+        onClick={() => { if (writeOk) insertHole(editor); }}>{toolbarBehaviourHr.barHole}</Button>
+      {/* ED-102: "Oznake", paragraphs marked to come back to, only in this browser. */}
+      <ToolbarBookmarks editor={editor} work={workPartsKey} toast={toast} />
+      <span data-tool-sep="" aria-hidden="true" />
+      <Menu label={t.toolbar.insert} tool="insert" items={insert} onSelect={(id) => {
         if (id === "cite" || id === "newSource") { if (writeOk) insertSourceAction(editor, id); }
         else if (id === "footnote") v3.openInsert?.("footnote");
         else if (id === "xref") v3.openInsert?.("crossReference");
@@ -412,6 +452,7 @@ export function StudentToolbar({ workPartsKey, footnoteDialog, confirmedWorkSche
         else if (id === "chem") formula.openChem();
         else if (id === "codeBlock" && writeOk) code.open(code.inBlock);
         else if (id === "image" && writeOk) image.open();
+        else if (id === "table" && writeOk) table.open();
         else if (id === "skeleton" && writeOk) setDialog("skeleton");
         else if (id === "hole") insertHole(editor);
         else if (id === "phrase" && writeOk) setDialog("phrases");
@@ -423,7 +464,7 @@ export function StudentToolbar({ workPartsKey, footnoteDialog, confirmedWorkSche
         }
         else if (id === "unlink" && writeOk && editor) { if (removeLink(editor)) toast(linkHr.removed); else toast(linkHr.noLink, "error"); }
       }} />
-      <Menu label={t.toolbar.convert} items={convert} onSelect={(id) => {
+      <Menu label={t.toolbar.convert} tool="convert" items={convert} onSelect={(id) => {
         if (id === "toQuote" || id === "fromQuote") convertBlock(editor, id === "toQuote" ? "quote" : "paragraph");
         // ED-95: after the menu has given the focus back, as the prototype's toFn.
         else if (id === "toFootnote" && writeOk) setTimeout(() => {
@@ -436,17 +477,22 @@ export function StudentToolbar({ workPartsKey, footnoteDialog, confirmedWorkSche
           if (moved !== "done") toast(sentenceMenuHr[moved]);
         }, 0);
       }} />
-      <Menu label={t.toolbar.specialChar} items={chars} onSelect={(id) => {
+      <Menu label={t.toolbar.specialChar} tool="char" items={chars} onSelect={(id) => {
         const ch = id.slice("char:".length);
         if (!insertChar(editor, ch)) return;
         const next = pushRecent(recent, ch);
         setRecent(next);
         writeRecent(next);
       }} />
+      {/* ED-101: what still waits in the text, and "Pošalji mentoru" with the list before sending. */}
+      <ToolbarCounters editor={editor} />
+      <ReadAloudControls editor={editor} />
+      {/* ED-R18: dictation into the document; reading aloud is the menu above, so only "Diktiraj" shows. */}
+      <SpeechControls reading={false} editable={writeOk} getText={() => ""} onPhrase={(phrase) => { insertDictatedPhrase(editor, phrase); }} />
       {/* ED-34 (P2-9): "Traži" as in the prototype's bar, also on a submitted work; it opens the row Ctrl+F opens. */}
-      {openFind && <Button tone="quiet" data-find-open="" aria-keyshortcuts="Control+F Meta+F"
+      {openFind && <Button tone="quiet" data-find-open="" data-tool="find" aria-keyshortcuts="Control+F Meta+F"
         title={`${editorCommandsHr.findAndReplace} (Ctrl+F)`} onClick={openFind}>{editorCommandsHr.find}</Button>}
-      <Menu label={t.toolbar.view} items={view} onSelect={(id) => {
+      <Menu label={t.toolbar.view} tool="view" items={view} onSelect={(id) => {
         if (id === "citationSettings") setDialog("citation");
         else if (id === "readingSettings") setDialog("reading");
         else if (id === "pageFormat") setDialog("pageFormat");
@@ -458,24 +504,24 @@ export function StudentToolbar({ workPartsKey, footnoteDialog, confirmedWorkSche
         else if (id === "cleanText") setCleanText(setClean(document.documentElement, localStore, !clean));
         else if (id === "viewToc") setSheetToc(tocKey, !sheetToc);
         else if (id === "viewTypo") toast(setTypingTypography(!typo) ? toolbarBehaviourHr.typoOn : toolbarBehaviourHr.typoOff);
+        else if (id === "spellToggle") { const c = activeSpelling(); if (c) toast(toggleSpelling(c)); }
+        else if (id === "spellNext") { const c = activeSpelling(); if (c && editor && !editor.isDestroyed) toast(goToNext(editor, c)); }
+        else if (id === "viewHistory") requestWorkHistory();
+        else if (id === "viewShortcuts") requestShortcutList();
         else if (id === "viewFirstLines") { requestPanel("review"); requestPregledView("nacrt"); }
         else if (id === "textSmaller" || id === "textLarger") onZoom(id === "textSmaller" ? -1 : 1);
         else if (id === "shell:dark" || id === "shell:light") setShellTheme(setShell(document.documentElement, localStore, id === "shell:light" ? "light" : "dark"));
         else if (id === "dark" || id === "light") setSheetTheme(id);
       }} />
-      <Menu label={t.toolbar.export} items={[...exportMenuItems(editor), latexMenuItem(editor, confirmedWorkSchemaVersion, latexStyle)]}
+      <Menu label={t.toolbar.export} tool="export" items={[...exportMenuItems(editor), latexMenuItem(editor, confirmedWorkSchemaVersion, latexStyle)]}
         onSelect={(id) => {
           if (id === "print") askPrintPreview();
           else if (id === "latex") toast(downloadLatex(editor, confirmedWorkSchemaVersion, latexStyle) ? stemHr.latex.done : stemHr.latex.failed);
           else if (id === "copy") void copyWorkText(editor).then((ok) => toast(copyToastText(ok)));
         }} />
-      {/* ED-102: "Oznake", paragraphs marked to come back to, only in this browser. */}
-      <ToolbarBookmarks editor={editor} work={workPartsKey} toast={toast} />
-      {/* ED-101: what still waits in the text, and "Pošalji mentoru" with the list before sending. */}
-      <ToolbarCounters editor={editor} />
-      <ReadAloudControls editor={editor} />
-      {/* ED-R18: dictation into the document; reading aloud is the menu above, so only "Diktiraj" shows. */}
-      <SpeechControls reading={false} editable={writeOk} getText={() => ""} onPhrase={(phrase) => { insertDictatedPhrase(editor, phrase); }} />
+      {/* ED-PROTOTIP-USKLADI (5): the prototype's "Mirni način" (◎) after Izvezi; Ctrl+. and the palette do the same. */}
+      <Button tone="quiet" data-tool="focus" title={toolbarBehaviourHr.barFocusTip} aria-keyshortcuts="Control+Period Meta+Period"
+        onClick={() => requestFocusMode()}>{toolbarBehaviourHr.barFocus}</Button>
       <MobileQuickBar editable={writeOk} focused={focused} dialogOpen={dialog !== null} canUndo={state.canUndo} hide={HIDDEN_QUICK_TOOLS}
         onTool={(id, at) => {
           if (id === "undo") toolbarCommands(editor).undo();
@@ -517,6 +563,7 @@ export function StudentToolbar({ workPartsKey, footnoteDialog, confirmedWorkSche
       {v3.dialog}
       {formula.dialog}
       {code.dialog}
+      {table.dialog}
       {image.ui}
     </>
   );

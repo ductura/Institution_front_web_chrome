@@ -6,7 +6,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { WorkspaceTopBarView } from "../../../../../../src/components/editor/WorkspaceTopBar.tsx";
+import { WorkSubmitEntryView } from "../../../../../../src/components/editor/WorkspaceTopBar.tsx";
 import {
   atHr, beforeCountText, beforeSubmission, declarationText, opensSending, type GateState,
 } from "../../../../../../src/components/editor/submission-rehearsal/declaration-gate.ts";
@@ -86,9 +86,9 @@ describe("what is still missing (E-8a, P-17)", () => {
   });
 });
 
-describe("Predaja rada in the top bar (PR-1, P-17)", () => {
-  const bar = (props: Record<string, unknown>) => renderToStaticMarkup(h(WorkspaceTopBarView, {
-    assignmentId: ID, title: "Izmišljeni rad", online: true, theme: "light", onTheme: () => undefined, ...props,
+describe("Predaja rada in the panel's work tab (PR-1, P-17; ED-PROTO-JEDNAKO H1)", () => {
+  const bar = (props: Record<string, unknown>) => renderToStaticMarkup(h(WorkSubmitEntryView, {
+    assignmentId: ID, online: true, ...props,
   }));
 
   it("carries the count and reads it aloud with the whole name", () => {

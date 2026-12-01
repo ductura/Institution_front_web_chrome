@@ -17,7 +17,7 @@ describe("operaterska mjerila pilota", () => {
     const fetchImpl = vi.fn<typeof fetch>(async () => Response.json(demo));
     await expect(readPilotMetrics({ baseUrl, fetchImpl })).resolves.toEqual({ kind: "ready", data: demo });
     expect(fetchImpl).toHaveBeenCalledExactlyOnceWith(
-      new URL("/api/v1/ops/pilot-metrics", baseUrl), expect.objectContaining({ method: "GET", body: undefined }),
+      new URL("/api/v1/ops/pilot-metrics", baseUrl), expect.objectContaining({ method: "GET" }),
     );
   });
 

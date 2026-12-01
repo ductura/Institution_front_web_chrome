@@ -88,7 +88,8 @@ describe("ImportHost", () => {
 
   it("refuses a wrong format or a file over 2 MB without a call, and says when import is not allowed", async () => {
     let calls = 0;
-    const api = (async () => { calls += 1; return { ok: false, status: 403, code: "import_not_allowed" }; }) as unknown as NonNullable<Parameters<typeof ImportHost>[0]["api"]>;
+    // The cloud section only reads which providers are on; that is no import call.
+    const api = (async (id: string) => { if (!id.startsWith("cloud-imports.")) calls += 1; return { ok: false, status: 403, code: "import_not_allowed" }; }) as unknown as NonNullable<Parameters<typeof ImportHost>[0]["api"]>;
     act(() => root.render(h(ImportHost, { documentId: D, api })));
     act(() => { requestDialog("import"); });
     await choose("rad.odt");
@@ -127,7 +128,7 @@ describe("ImportHost", () => {
 
   it("reads a notebook in the browser without any call, previews it and inserts only after Potvrdi uvoz", async () => {
     let calls = 0;
-    const api = (async () => { calls += 1; return {}; }) as unknown as NonNullable<Parameters<typeof ImportHost>[0]["api"]>;
+    const api = (async (id: string) => { if (!id.startsWith("cloud-imports.")) calls += 1; return {}; }) as unknown as NonNullable<Parameters<typeof ImportHost>[0]["api"]>;
     (editor.value as Record<string, unknown>).schema = { nodes: { codeBlock: {} }, marks: { imported: {} } };
     act(() => root.render(h(ImportHost, { documentId: D, api })));
     act(() => { requestDialog("import"); });

@@ -5,7 +5,7 @@
    forbids an inline <style>, so this is a file: ShellView puts the class `proto` on <body> while it is mounted
    (`:where` keeps the rules at their own specificity, so a module class such as `.mini.mini` still wins).
    Only tokens. Desktop only (above the panel breakpoint, 1050 px): below it the targets stay 44 px (DIZAJN-PRAVILA §1/7). */
-@media (min-width: 1051px) {
+@media (min-width: 1051px) and (pointer: fine) {
   :where(.proto) aside[aria-label] button:where(:not([role="tab"]):not([class*="panel-tabs"]):not([class*="outline"]):not([class*="iconStrip"] button)) { min-height: 32px; height: 32px; padding-inline: 12px; font-size: 12.5px; font-weight: 500; border-radius: var(--radius-control); }
   :where(.proto) aside[aria-label] button:where(:not([role="tab"]):not([class*="panel-tabs"]):not([class*="outline"]):not([class*="iconStrip"] button))[data-tone="quiet"]:hover:not(:disabled), :where(.proto) aside[aria-label] button:where(:not([role="tab"]):not([class*="panel-tabs"]):not([class*="outline"]):not([class*="iconStrip"] button))[data-tone="secondary"]:hover:not(:disabled) { background: var(--hover); }
   :where(.proto) aside[aria-label] button:disabled { opacity: .45; }

@@ -20,6 +20,11 @@ export const submitText = {
   retry: "Pokušaj ponovno",
   empty: "Na poslužitelju još nema teksta ovog rada. Predaja je moguća kad tekst stigne na poslužitelj.",
   inProgress: "Predaja u tijeku…",
+  // WEB-429-PREDAJA: the server asked to wait (429); the same request goes again by itself.
+  retryWait: {
+    reason: "Predaja čeka jer je poslužitelj trenutačno zauzet.",
+    next: "Pokušavam ponovno za {n} s.",
+  },
   declarationRetry: "Provjeri izjavu ponovno",
   declarationRequiredTitle: "Izjava nije potvrđena",
   declarationRequired: "Ovaj zadatak traži izjavu, a poslužitelj nema potvrđenu izjavu za ovu verziju teksta. Rad nije predan. Potvrdite izjavu pa predajte rad.",

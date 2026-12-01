@@ -80,7 +80,7 @@ export function Drawer({
   if (!open) return null;
   const classes = [styles.drawer, side === "left" ? styles.left : styles.right, modal ? "" : styles.inline].filter(Boolean).join(" ");
   return (
-    <dialog ref={ref} open={modal ? undefined : true} className={classes} aria-labelledby={titleId}
+    <dialog ref={ref} open={modal ? undefined : true} className={classes} aria-labelledby={titleId} data-drawer-side={side}
       onCancel={onCancel} onKeyDown={onKeyDown} onClick={onClick}>
       <div className={styles.header}>
         <h2 id={titleId} className={styles.title}>{title}</h2>

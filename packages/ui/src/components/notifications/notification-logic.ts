@@ -9,3 +9,35 @@ export function announcement(previous: number | null, unread: number, say: (unre
   if (previous === null || previous === unread) return "";
   return say(unread);
 }
+
+export type NotificationGroup = "today" | "yesterday" | "earlier";
+
+/** The calendar day of an instant in Zagreb, as "YYYY-MM-DD" (the glass panel groups by the person's day, not UTC's). */
+function zagrebDay(instant: Date): string {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Zagreb", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(instant);
+  const at = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  return `${at("year")}-${at("month")}-${at("day")}`;
+}
+
+/** "Danas", "Jučer" or "Ranije" for an ISO instant; an instant that cannot be read, or one in the future, is not claimed to be today. */
+export function groupOf(at: string | undefined, now: Date): NotificationGroup {
+  if (at === undefined) return "earlier";
+  const then = new Date(at);
+  if (Number.isNaN(then.getTime())) return "earlier";
+  const day = zagrebDay(then);
+  if (day === zagrebDay(now)) return "today";
+  // Noon of the previous Zagreb day, found from the day's own digits (no 24 h arithmetic across a clock change).
+  const [y, m, d] = zagrebDay(now).split("-").map(Number) as [number, number, number];
+  const yesterday = new Date(Date.UTC(y, m - 1, d - 1, 12));
+  return day === yesterday.toISOString().slice(0, 10) ? "yesterday" : "earlier";
+}
+
+export const GROUP_ORDER: readonly NotificationGroup[] = ["today", "yesterday", "earlier"];
+
+/** The entries kept by the choice ("all" or "unread"), grouped by day in the order of the panel; empty groups are left out. */
+export function groupEntries<T extends { read: boolean; at?: string | undefined }>(
+  entries: readonly T[], filter: "all" | "unread", now: Date,
+): { group: NotificationGroup; entries: T[] }[] {
+  const kept = filter === "unread" ? entries.filter((e) => !e.read) : entries;
+  return GROUP_ORDER.map((group) => ({ group, entries: kept.filter((e) => groupOf(e.at, now) === group) })).filter((g) => g.entries.length > 0);
+}

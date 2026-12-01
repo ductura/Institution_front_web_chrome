@@ -2,6 +2,7 @@
 // (page.route). The interface language is saved through
 // profile.interface-locale.post and the whole shell changes language at once,
 // with no new sign-in; dates and numbers follow it. Invented people only.
+import { openAccountMenu } from "./rail-izbornik";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
 
@@ -56,7 +57,8 @@ test("switching to English saves it and changes the shell at once, without a new
   await page.goto("/aplikacija/profil");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Postavke profila");
   await expect(page.locator("html")).toHaveAttribute("lang", "hr");
-  await expect(page.getByText("Iva Izmišljena")).toBeVisible();
+  // VIZ-TRAKA-VAL-A: the rail's avatar names the person too, so the page's own mention is read inside main.
+  await expect(page.getByRole("main").getByText("Iva Izmišljena")).toBeVisible();
   await expect(page.getByText("21. studenoga 2026. u 14:05")).toBeVisible();
   await expect(page.getByText("1.234.567,5")).toBeVisible();
   await expect(page.getByText("Postavke obavijesti još nisu dostupne na poslužitelju ustanove.")).toBeVisible();
@@ -73,6 +75,7 @@ test("switching to English saves it and changes the shell at once, without a new
   await expect(page.getByText("1,234,567.5")).toBeVisible();
   // The shell is in English too, and the session was not read again.
   await expect(page.getByRole("navigation", { name: "Workspace" }).getByRole("link", { name: "My assignments" })).toBeVisible();
+  await openAccountMenu(page);
   await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
   expect(fake.login).toBe(0);
   await expect(page).toHaveTitle("Profile settings, Ductura");
@@ -91,6 +94,7 @@ test("the language saved on the server is used on another device", async ({ page
   await page.goto("/aplikacija/zadaci");
   await expect(page.getByRole("navigation", { name: "Workspace" }).getByRole("link", { name: "My assignments" })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await openAccountMenu(page);
   await page.getByRole("link", { name: "Profile settings" }).click();
   await expect(page).toHaveURL(/\/aplikacija\/profil$/);
   await expect(page.getByLabel("Language", { exact: true })).toHaveValue("en");

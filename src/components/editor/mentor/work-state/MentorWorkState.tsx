@@ -4,6 +4,7 @@ import { Button, Details } from "@ductura/ui";
 import { useEffect, useState } from "react";
 import { readConsultationVersions, type VersionsPage } from "../../../../client/consultation-records";
 import type { WorkMilestone } from "../../../../client/work-milestones";
+import { onWorkMilestonesChanged } from "../../../../client/work-milestones-changed";
 import { MentoredStudents } from "../../../teacher/mentored-students/MentoredStudents";
 import { MentorTime, WorkTimeline } from "../timeline/WorkTimeline";
 import { readMilestones, workStatus } from "../timeline/work-timeline";
@@ -27,6 +28,15 @@ export function MentorWorkState({ documentId, role, submitted, submittedAt, rece
     void readMilestones(documentId).then((read) => { if (live) setMilestones(read); });
     return () => { live = false; };
   }, [documentId, submitted]);
+
+  useEffect(() => {
+    if (!documentId) return;
+    let live = true;
+    const off = onWorkMilestonesChanged(documentId, () => {
+      void readMilestones(documentId).then((read) => { if (live && read) setMilestones(read); });
+    });
+    return () => { live = false; off(); };
+  }, [documentId]);
 
   const status = workStatus(submitted, versions);
   const submissionTime = versions?.versions.find((version) => version.kind === "submission")?.savedMinute ?? submittedAt;
