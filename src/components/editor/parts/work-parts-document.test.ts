@@ -3,7 +3,7 @@ import { EditorState } from "@tiptap/pm/state";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { workPartsMessages as t } from "./messages.hr";
-import { readWorkParts, readWorkPartsDisplay, writeWorkParts, writeWorkPartsDisplay } from "./work-parts-document";
+import { overwritesWorkPart, readWorkParts, readWorkPartsDisplay, workPartPositions, writeWorkParts, writeWorkPartsDisplay } from "./work-parts-document";
 import type { WorkParts } from "./WorkPartsDialog";
 
 const display = { abbreviations: false, romanNumerals: false, endnotes: false, index: false };
@@ -60,9 +60,47 @@ it("maps edits to several existing sections without touching the following chapt
   ))).toBe(true);
 });
 
+it("keeps a same-name work title and ordinary internal subheading outside the work parts", () => {
+  const title = heading(t.acknowledgments, 1);
+  const chapter = heading("Pokus");
+  const ordinary = heading(t.acknowledgments);
+  const body = paragraph("Izmišljeni opis pokusa.");
+  const next = heading("Zaključak");
+  const doc = document(title, chapter, ordinary, body, next);
+  const tr = EditorState.create({ doc }).tr;
+  const original = readWorkParts(doc, display)!;
+  expect(workPartPositions(doc)).toEqual({});
+  expect(original.acknowledgments.enabled).toBe(false);
+
+  const enable = { ...original, acknowledgments: { enabled: true, text: "Izmišljena zahvala." } };
+  expect(overwritesWorkPart(original, enable)).toBe(false);
+  expect(writeWorkParts(tr, enable)).toBe(true);
+  expect(tr.doc.eq(document(title, heading(t.acknowledgments), paragraph("Izmišljena zahvala."), chapter, ordinary, body, next))).toBe(true);
+  expect(workPartPositions(tr.doc).acknowledgments?.from).toBe(title.nodeSize);
+  expect(readWorkParts(tr.doc, display)?.acknowledgments).toEqual(enable.acknowledgments);
+});
+
+it("requires confirmation only for changes to existing same-position text", () => {
+  const doc = document(heading("Izmišljeni rad", 1), heading(t.acknowledgments), paragraph("Izmišljeni odjeljak."), heading("Uvod"));
+  const original = readWorkParts(doc, display)!;
+  expect(original.acknowledgments).toEqual({ enabled: true, text: "Izmišljeni odjeljak." });
+  expect(overwritesWorkPart(original, { ...original, endnotes: true })).toBe(false);
+  expect(overwritesWorkPart(original, { ...original, acknowledgments: { enabled: false, text: original.acknowledgments.text } })).toBe(true);
+  expect(overwritesWorkPart(original, { ...original, acknowledgments: { enabled: true, text: "Drukčiji tekst." } })).toBe(true);
+});
+
 it("protects an ambiguous document with duplicate section headings", () => {
   const doc = document(heading(t.biography), paragraph("Prvi primjer."), heading(t.biography), paragraph("Drugi primjer."));
   const tr = EditorState.create({ doc }).tr;
+  expect(readWorkParts(doc, display)).toBeNull();
+  expect(writeWorkParts(tr, sections)).toBe(false);
+  expect(tr.doc.eq(doc)).toBe(true);
+});
+
+it("keeps reversed opening parts outside destructive edits", () => {
+  const doc = document(heading(t.acknowledgments), paragraph("Izmišljena građa."), heading(t.declaration));
+  const tr = EditorState.create({ doc }).tr;
+  expect(workPartPositions(doc)).toEqual({});
   expect(readWorkParts(doc, display)).toBeNull();
   expect(writeWorkParts(tr, sections)).toBe(false);
   expect(tr.doc.eq(doc)).toBe(true);

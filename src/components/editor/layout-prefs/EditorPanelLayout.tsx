@@ -44,6 +44,7 @@ export type EditorPanelLayoutProps = {
   header: ReactNode;
   headerNote?: ReactNode;
   tools: ReactNode;
+  focusInTools?: boolean;
   status: ReactNode;
   title: string;
   children: ReactNode;
@@ -52,7 +53,7 @@ export type EditorPanelLayoutProps = {
   renderWork?: (closeDrawer: () => void) => ReactNode;
 };
 
-export function EditorPanelLayout({ header, headerNote, tools, status, title, children, leftSections, rightSections, renderWork }: EditorPanelLayoutProps) {
+export function EditorPanelLayout({ header, headerNote, tools, focusInTools = false, status, title, children, leftSections, rightSections, renderWork }: EditorPanelLayoutProps) {
   const theme = useSheetTheme();
   const narrowRail = useSyncExternalStore(railQuery.subscribe, railQuery.snapshot, serverSnapshot);
   const narrowPanel = useSyncExternalStore(panelQuery.subscribe, panelQuery.snapshot, serverSnapshot);
@@ -66,6 +67,7 @@ export function EditorPanelLayout({ header, headerNote, tools, status, title, ch
   const [focus, setFocus] = useState(false);
   const enter = useRef<HTMLButtonElement>(null);
   const exit = useRef<HTMLButtonElement>(null);
+  const toolFocusReturn = useRef<HTMLElement | null>(null);
   const moveFocus = useRef(false);
   const { toasts, show, dismiss } = useToasts();
 
@@ -81,7 +83,12 @@ export function EditorPanelLayout({ header, headerNote, tools, status, title, ch
   }, [drawer, narrowRail, narrowPanel]);
 
   useEffect(() => {
-    if (moveFocus.current) (focus ? exit : enter).current?.focus();
+    if (moveFocus.current) {
+      if (focus) exit.current?.focus();
+      else if (toolFocusReturn.current?.getClientRects().length) toolFocusReturn.current.focus();
+      else (enter.current ?? document.querySelector<HTMLElement>('[data-student-tools] [data-toolbar-action="more"]'))?.focus();
+    }
+    if (!focus) toolFocusReturn.current = null;
     moveFocus.current = false;
     if (focus) {
       const notice = show(t.focusNotice);
@@ -96,7 +103,14 @@ export function EditorPanelLayout({ header, headerNote, tools, status, title, ch
       moveFocus.current = document.activeElement === exit.current || document.activeElement === enter.current;
       setFocus(!focus);
     };
-    const onRequest = () => setFocus(true);
+    const onRequest = () => {
+      const active = document.activeElement?.closest<HTMLElement>('[data-tool="focus"]');
+      if (active) {
+        toolFocusReturn.current = active;
+        moveFocus.current = true;
+      }
+      setFocus(true);
+    };
     document.addEventListener("keydown", onKey);
     document.addEventListener(FOCUS_MODE_EVENT, onRequest);
     return () => {
@@ -192,8 +206,8 @@ export function EditorPanelLayout({ header, headerNote, tools, status, title, ch
       </Button>}
     </>} headerNote={headerNote} tools={<>
       {tools}
-      <Button ref={enter} tone="quiet" aria-label={t.focus} aria-keyshortcuts="Control+. Meta+."
-        onClick={() => { moveFocus.current = true; setFocus(true); }}>◎</Button>
+      {!focusInTools && <Button ref={enter} tone="quiet" aria-label={t.focus} aria-keyshortcuts="Control+. Meta+."
+        onClick={() => { moveFocus.current = true; setFocus(true); }}>◎</Button>}
     </>} status={status}
     rail={!narrowRail && railVisible && <aside className={`${shell.rail} ${styles.workspaceSide}`} aria-label={w.structureLabel}>{left}</aside>}
     panel={!narrowPanel && <aside className={`${shell.panel} ${styles.workspaceSide} ${rightLayout === "c" && selection === null ? styles.collapsedPanel : ""}`}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@ductura/ui";
 
 import { addonsMessages as t } from "./messages.hr";
@@ -15,9 +15,10 @@ type Props = {
   editable: boolean;
   /** False when reading aloud is offered elsewhere (the toolbar's "Čitaj naglas" menu): only dictation shows. */
   reading?: boolean;
+  renderDictation?: (action: { label: string; toggle: () => void } | null) => ReactNode;
 };
 
-export function SpeechControls({ getText, onPhrase, editable, reading: showReading = true }: Props) {
+export function SpeechControls({ getText, onPhrase, editable, reading: showReading = true, renderDictation }: Props) {
   const [support, setSupport] = useState<{ dictation: boolean; reading: boolean } | null>(null);
   const [dictating, setDictating] = useState(false);
   const [reading, setReading] = useState(false);
@@ -32,10 +33,12 @@ export function SpeechControls({ getText, onPhrase, editable, reading: showReadi
   canEdit.current = editable;
   useEffect(() => { if (!editable) stop.current?.(); }, [editable]);
   useEffect(() => { setSupport(speechSupport()); return () => { stop.current?.(); stopReading(); }; }, []);
-  if (support === null) return null;
-  const canDictate = support.dictation;
-  const canRead = showReading && support.reading;
-  if (!canDictate && !canRead) return showReading ? <p role="status" className={styles.error}>{t.unsupported}</p> : null;
+  const canDictate = Boolean(support?.dictation);
+  const canRead = showReading && Boolean(support?.reading);
+  if (!renderDictation) {
+    if (support === null) return null;
+    if (!canDictate && !canRead) return showReading ? <p role="status" className={styles.error}>{t.unsupported}</p> : null;
+  }
 
   const toggleDictation = () => {
     if (dictating) return stop.current?.();
@@ -54,13 +57,18 @@ export function SpeechControls({ getText, onPhrase, editable, reading: showReadi
     if (!getText().trim()) setNote(t.readEmpty); else setNote("");
   };
 
+  const dictateLabel = dictating ? t.dictateStop : t.dictate;
+  const dictation = canDictate && editable ? { label: dictateLabel, toggle: toggleDictation } : null;
   return (
-    <div role="group" aria-label={t.local}>
-      {canDictate && editable ? <Button tone="quiet" data-tool="dictate" title={dictating ? t.dictateStop : t.dictate} aria-pressed={dictating} onClick={toggleDictation}>{dictating ? t.dictateStop : t.dictate}</Button> : null}
+    <>
+    {renderDictation?.(dictation)}
+    {(!renderDictation || canRead || note || failure) && <div role="group" aria-label={t.local}>
+      {!renderDictation && dictation ? <Button tone="quiet" data-tool="dictate" title={dictateLabel} aria-pressed={dictating} onClick={toggleDictation}>{dictateLabel}</Button> : null}
       {canRead ? <Button tone="quiet" aria-pressed={reading} onClick={toggleReading}>{reading ? t.readStop : t.read}</Button> : null}
       <p role="status" className={failure ? styles.error : undefined}>{note}</p>
       {failure === "failed" && canDictate && editable
         ? <p><button type="button" className={styles.retry} onClick={toggleDictation}>{t.retry}</button></p> : null}
-    </div>
+    </div>}
+    </>
   );
 }

@@ -1,46 +1,109 @@
-import type { Node } from "@tiptap/pm/model";
+import { Fragment, Slice, type Node } from "@tiptap/pm/model";
 import type { Transaction } from "@tiptap/pm/state";
 
 import { storableText } from "@/editor/storable-text";
 import { workPartsMessages as t } from "./messages.hr";
-import type { WorkParts } from "./WorkPartsDialog";
+import type { WorkParts, WorkTextPart } from "./WorkPartsDialog";
 
 const TEXT_PARTS = ["declaration", "acknowledgments", "biography"] as const;
 const DISPLAY_PARTS = ["abbreviations", "romanNumerals", "endnotes", "index"] as const;
-type TextPart = typeof TEXT_PARTS[number];
 export type WorkPartsDisplay = Pick<WorkParts, typeof DISPLAY_PARTS[number]>;
 
-type Section = { from: number; body: number; to: number; text: string };
-type Sections = Partial<Record<TextPart, Section>>;
+type Section = { from: number; body: number; to: number; text: string; empty: boolean };
+type Sections = Partial<Record<WorkTextPart, Section>>;
 
-function sectionsOf(doc: Node): Sections | null {
-  const sections: Sections = {};
+function frontStart(doc: Node): number {
+  const first = doc.firstChild;
+  return first?.type.name === "heading" && first.attrs.level === 1 ? first.nodeSize : 0;
+}
+
+function sectionsOf(doc: Node, includeText = true): Sections | null {
+  const headings: { key: WorkTextPart | undefined; section: Section }[] = [];
   let current: Section | undefined;
-  let duplicate = false;
   doc.forEach((node, pos) => {
     if (node.type.name === "heading") {
-      current = undefined;
-      const key = TEXT_PARTS.find((name) => t[name] === node.textContent);
-      if (!key) return;
-      if (sections[key]) duplicate = true;
+      const key = node.attrs.level === 2 ? TEXT_PARTS.find((name) => t[name] === node.textContent) : undefined;
       const body = pos + node.nodeSize;
-      current = sections[key] = { from: pos, body, to: body, text: "" };
+      current = { from: pos, body, to: body, text: "", empty: true };
+      headings.push({ key, section: current });
     } else if (current) {
       current.to = pos + node.nodeSize;
+      if (node.type.name !== "paragraph" || node.content.size > 0) current.empty = false;
     }
   });
-  if (duplicate) return null;
-  for (const section of Object.values(sections)) {
-    section.text = doc.textBetween(section.body, section.to, "\n", "");
+
+  const sections: Sections = {};
+  const start = frontStart(doc);
+  const front = headings.findIndex(({ section }) => section.from === start);
+  for (const { key, section } of front < 0 ? [] : headings.slice(front)) {
+    if (key !== "declaration" && key !== "acknowledgments") break;
+    if (sections[key] || (key === "declaration" && sections.acknowledgments)) return null;
+    sections[key] = section;
+  }
+  const last = headings.at(-1);
+  if (last?.key === "biography") {
+    if (headings.at(-2)?.key === "biography") return null;
+    sections.biography = last.section;
+  }
+
+  if (includeText) {
+    for (const section of Object.values(sections)) {
+      section.text = doc.textBetween(section.body, section.to, "\n", "");
+    }
   }
   return sections;
+}
+
+export function workPartPositions(doc: Node): Partial<Record<WorkTextPart, Pick<Section, "from" | "to" | "empty">>> {
+  return sectionsOf(doc, false) ?? {};
 }
 
 export function readWorkParts(doc: Node, display: WorkPartsDisplay): WorkParts | null {
   const sections = sectionsOf(doc);
   if (!sections) return null;
-  const part = (key: TextPart) => ({ enabled: !!sections[key], text: sections[key]?.text ?? "" });
+  const part = (key: WorkTextPart) => ({ enabled: !!sections[key], text: sections[key]?.text ?? "" });
   return { ...display, declaration: part("declaration"), acknowledgments: part("acknowledgments"), biography: part("biography") };
+}
+
+function effectivePartText(key: WorkTextPart, text: string): string {
+  const input = storableText(text).replace(/\r\n?/g, "\n");
+  return key === "declaration" && !input.trim() ? t.declarationTemplate : input;
+}
+
+/** A same-name heading in the right slot can still contain ordinary text. */
+export function overwritesWorkPart(original: WorkParts, next: WorkParts): boolean {
+  return TEXT_PARTS.some((key) => {
+    const before = original[key];
+    const after = next[key];
+    return before.enabled && (!after.enabled || (before.text !== after.text && before.text !== effectivePartText(key, after.text)));
+  });
+}
+
+function insertWorkPartBlocks(tr: Transaction, pos: number, blocks: Node[]): boolean {
+  if (pos === 0) {
+    tr.insert(pos, blocks);
+    return true;
+  }
+  let previous = tr.doc.resolve(pos).nodeBefore;
+  if (!previous?.isTextblock) {
+    const { codeBlock } = tr.doc.type.schema.nodes;
+    const first = blocks[0];
+    if (!codeBlock || !first?.isTextblock) return false;
+    // At a V4 atom boundary the evidence format allows a whole code block.
+    // Change its markup and fill it within this transaction, before it is shown.
+    tr.insert(pos, codeBlock.create());
+    tr.setNodeMarkup(pos, first.type, first.attrs);
+    tr.replaceWith(pos + 1, pos + 1, first.content);
+    previous = tr.doc.nodeAt(pos);
+    pos += first.nodeSize;
+    blocks = blocks.slice(1);
+    if (!blocks.length) return true;
+  }
+  if (!previous) return false;
+  // Evidence writes text blocks at a boundary as a split at the end of the preceding block.
+  const split = new Slice(Fragment.fromArray([previous.copy(Fragment.empty), ...blocks]), 1, 1);
+  tr.replace(pos - 1, pos - 1, split);
+  return true;
 }
 
 /** Updates named sections in a single editor transaction. Text in other sections stays in place. */
@@ -57,8 +120,7 @@ export function writeWorkParts(tr: Transaction, value: WorkParts): boolean {
       continue;
     }
     if (section?.text === part.text) continue;
-    const input = storableText(part.text).replace(/\r\n?/g, "\n");
-    const effective = key === "declaration" && !input.trim() ? t.declarationTemplate : input;
+    const effective = effectivePartText(key, part.text);
     if (section?.text === effective) continue;
     const paragraphs = effective.split("\n").map((line) => paragraph.create(null, line ? schema.text(line) : undefined));
     if (section) {
@@ -69,13 +131,13 @@ export function writeWorkParts(tr: Transaction, value: WorkParts): boolean {
         if (node.type !== paragraph && (!node.isText || node.marks.length > 0)) richContent = true;
       });
       if (richContent) return false;
-      tr.replaceWith(from, to, paragraphs);
+      if (from !== to) tr.delete(from, to);
+      if (!insertWorkPartBlocks(tr, from, paragraphs)) return false;
     } else {
-      const first = tr.doc.firstChild;
-      const afterTitle = first?.type === heading && first.attrs.level === 1 ? first.nodeSize : 0;
       const afterDeclaration = key === "acknowledgments" ? sectionsOf(tr.doc)?.declaration?.to : undefined;
-      const pos = key === "biography" ? tr.doc.content.size : afterDeclaration ?? afterTitle;
-      tr.insert(pos, [heading.create({ level: 2 }, schema.text(t[key])), ...paragraphs]);
+      const pos = key === "biography" ? tr.doc.content.size : afterDeclaration ?? frontStart(tr.doc);
+      const title = heading.create({ level: 2 }, schema.text(t[key]));
+      if (!insertWorkPartBlocks(tr, pos, [title, ...paragraphs])) return false;
     }
   }
   return true;

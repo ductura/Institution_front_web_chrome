@@ -19,4 +19,13 @@ export const tableHr = {
   cancel: "Odustani",
   disabledSchema: "Tablica traži rad u novom obliku dokumenta.",
   disabledReadOnly: "Rad se ne može uređivati.",
+  chartBar: "Grafikon iz tablice: stupci",
+  chartLine: "Grafikon iz tablice: linija",
+  chartColumn: (column: number) => `Stupac ${column}`,
+  chartSeries: (column: number) => `Niz ${column}`,
+  chartSource: (table: number) => `izrada autora prema Tablici ${table}`,
+  chartNeedsNumbers: "Za grafikon treba tablica s nazivima u prvom stupcu i brojkama u ostalima.",
+  chartChanged: "Tablica se promijenila. Ponovno odaberite grafikon.",
+  chartFailed: "Grafikon nije moguće umetnuti.",
+  chartDone: "Grafikon je umetnut ispod tablice kao slika. Ako promijenite brojke, izradite ga ponovno.",
 } as const;

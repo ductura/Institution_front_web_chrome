@@ -77,7 +77,7 @@ async function open(page: Page, origin: string, state: ReturnType<typeof institu
   const skip = page.getByRole("button", { name: "Preskoči vodič" });
   await skip.waitFor({ state: "visible", timeout: 5000 }).then(() => skip.click(), () => undefined);
   await page.locator('button[data-tool="view"]').click();
-  await page.getByRole("menuitem", { name: "Struktura rada", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Nacrt rada", exact: true }).click();
   await expect(question(page)).toHaveValue("Početno pitanje");
 }
 
