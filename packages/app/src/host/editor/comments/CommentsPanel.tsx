@@ -5,7 +5,7 @@
 // saved comments. A write shows success only from the server's answer (B-6); a failed write keeps
 // what was typed. The collaborator only reads and comments (INVENTAR §7 t. 5).
 import { Button, Chip, Dialog, PillTag } from "@ductura/ui";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useReportOpenComments } from "@/components/editor/layout-prefs/panel-counts";
 import { listsStartWholeWork } from "@/components/editor/layout-prefs/preferences";
@@ -45,10 +45,12 @@ export function BeforeAfter({ quote, now }: { quote: string; now: string | null 
 /** ED-97: the chapter the cursor is in (level 2 heading up to the next one); null outside every chapter. */
 export type ChapterScope = { readonly title: string; readonly from: number; readonly to: number } | null;
 
-export function CommentsPanel({ workId, role, submitted = false, port, selection, docSize, currentText, activeId, seen = 0, onJump, onSessionEnd, onSeen, now = Date.now, changes, chapter }: {
+export function CommentsPanel({ workId, role, submitted = false, port, selection, docSize, currentText, activeId, seen = 0, onJump, onSessionEnd, onSeen, now = Date.now, changes, chapter, projectPlace }: {
   workId: string; role: Role; submitted?: boolean; port: CommentsPort | null;
   /** The text at a comment's place in the document as it is now; null when it cannot be read. */
   currentText?: (place: Place) => string | null;
+  /** Reproject a stored anchor onto the document currently shown in the editor. */
+  projectPlace?: (place: Place) => Place;
   /** The last selection in the text, kept by the editor (buttons here must not lose it). */
   selection: () => Selection | null; docSize: () => number; activeId?: string | null; seen?: number;
   onJump: (place: Place) => void; onSessionEnd?: () => void; onSeen?: () => void; now?: () => number;
@@ -58,6 +60,14 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
   chapter?: ChapterScope;
 }) {
   const [load, setLoad] = useState<Load>({ kind: "loading" });
+  const comments = useMemo(() => {
+    if (load.kind !== "ready") return [];
+    if (!projectPlace) return load.comments;
+    return load.comments.map((comment) => {
+      const place = projectPlace(comment.place);
+      return place === comment.place ? comment : { ...comment, place };
+    });
+  }, [load, projectPlace]);
   // ED-116: "Popisi prvo pokazuju" in the right panel's settings chooses where the list opens.
   const [wholeWork, setWholeWork] = useState(listsStartWholeWork);
   const [turn, setTurn] = useState<TurnFilter>(null);
@@ -120,12 +130,12 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
   useEffect(() => {
     if (focusAt === null || load.kind !== "ready") return;
     setFocusAt(null);
-    const hit = commentAt(load.comments, focusAt);
+    const hit = commentAt(comments, focusAt);
     if (!hit) return;
     setWalk(null);
     setPinned(hit.id);
     setCursor(hit.id);
-  }, [focusAt, load]);
+  }, [focusAt, load, comments]);
   useEffect(() => {
     if (pinned === null) return;
     const card = [...document.querySelectorAll("[data-cid]")].find((el) => el.getAttribute("data-cid") === pinned);
@@ -133,7 +143,7 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
   }, [pinned]);
   useEffect(() => () => { onSeen?.(); }, [onSeen]);
   // ED-38 (P2-7): the count beside the card's tab, the same open comments the print lists.
-  useReportOpenComments(load.kind === "ready" ? openForPrint(load.comments).length : 0);
+  useReportOpenComments(openForPrint(comments).length);
 
   if (load.kind === "loading") return <p role="status" className={styles.muted}>{t.loading}</p>;
   if (load.kind !== "ready") {
@@ -145,7 +155,7 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
     );
   }
 
-  const { comments, templates, round } = load;
+  const { templates, round } = load;
   const live = comments;
   const counts = countsFor(live, role, seen);
   const filtered = applyFilters(live, role, seen, turn, kindFilter, activeId ?? replyFor ?? pinned);

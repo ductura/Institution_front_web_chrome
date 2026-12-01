@@ -2,13 +2,18 @@
 // PIL-K-KOMENTARI-EDITOR: the student's Comments card over the real port (no editor mounted): the
 // threads come from the route, a reply is shown once the server lists it, a submitted work is
 // read only. Invented texts only.
+import { Editor } from "@tiptap/core";
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { newNodeId, type CanonicalDocumentV4, type NodeId } from "@/domain/document";
+import { createEditorExtensionsV4, replaceWithStoredDocumentV4 } from "@/editor";
+import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
+
 import { CommentsHost } from "./CommentsHost";
 import { commentsHr as t } from "./messages.hr";
-import { ORIGIN, fakeRoute } from "./fake-route.test";
+import { ANCHOR, ORIGIN, fakeRoute } from "./fake-route.test";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -45,6 +50,78 @@ describe("CommentsHost (student)", () => {
     expect(route.calls[1]!.body).toMatchObject({ body: "Izvor je dodan." });
     expect(host.textContent).toContain("Izvor je dodan.");
     expect(host.textContent).toContain(t.saved);
+  });
+
+  it("repositions an early comment by node ID across chapters and withholds an uncertain jump", async () => {
+    const { host, route } = await mount(false);
+    const thread = () => [...host.querySelectorAll("li[data-cid]")].find((item) => item.textContent?.includes("Tvrdnja traži izvor."));
+    const id = thread()?.getAttribute("data-cid");
+    expect(id).toBeTruthy();
+    expect(thread()?.textContent).toContain(t.textGone);
+    expect(button(host, t.show)).toBeUndefined();
+
+    const editorElement = document.createElement("div");
+    document.body.append(editorElement);
+    const editor = new Editor({
+      element: editorElement, enableCoreExtensions: V4_CORE_EXTENSIONS, extensions: createEditorExtensionsV4(),
+      content: { type: "doc", content: [{ type: "paragraph" }] },
+      editorProps: { handleScrollToSelection: () => true },
+    });
+    const newId = (suffix: string) => newNodeId(() => "11111111-0000-4000-8000-00000000000" + suffix);
+    const nodeId = newNodeId(() => ANCHOR.nodeId);
+    const textOf = (text: string) => [{ type: "text" as const, text, marks: [] }];
+    const title = (id: NodeId, text: string) => ({ type: "heading" as const, id, level: 2 as const, children: textOf(text) });
+    const paragraph = (id: NodeId, text: string) => ({ type: "paragraph" as const, id, children: textOf(text) });
+    const intro = title(newId("1"), "Uvod");
+    const methods = title(newId("2"), "Metoda");
+    const passage = ANCHOR.prefix + ANCHOR.quote + ANCHOR.suffix;
+    const anchored = paragraph(nodeId, passage);
+    const duplicate = paragraph(newId("3"), passage);
+    const show = async (nodes: CanonicalDocumentV4["nodes"], cursor: NodeId) => {
+      await act(async () => {
+        expect(replaceWithStoredDocumentV4(editor.view, { schemaVersion: 4, sources: [], nodes })).toEqual({ ok: true });
+        editor.state.doc.forEach((node, offset) => {
+          if (node.attrs.nodeId === cursor) editor.commands.setTextSelection(offset + 1);
+        });
+      });
+    };
+    const press = async (label: string) => {
+      const action = button(host, label);
+      expect(action).toBeDefined();
+      await act(async () => { action!.click(); });
+    };
+
+    try {
+      await act(async () => { root?.render(h(CommentsHost, { editor, documentId: "doc-demo-1", session: null, submitted: false })); });
+      await show([intro, anchored, methods, duplicate], intro.id);
+      await press(t.scopeChapter);
+      expect(thread()?.getAttribute("data-cid")).toBe(id);
+      expect(thread()?.textContent).not.toContain(t.textGone);
+
+      await show([intro, duplicate, methods, anchored], intro.id);
+      expect(thread()).toBeUndefined();
+      await act(async () => { editor.commands.setTextSelection(editor.state.doc.content.size - 2); });
+      expect(host.textContent).toContain("2. Metoda");
+      expect(thread()?.getAttribute("data-cid")).toBe(id);
+      await press(t.show);
+      const { from, to, $from } = editor.state.selection;
+      expect($from.parent.attrs.nodeId).toBe(nodeId);
+      expect(editor.state.doc.textBetween(from, to)).toBe(ANCHOR.quote);
+
+      await press(t.scopeWork);
+      await show([intro, duplicate, methods, paragraph(nodeId, passage + " " + passage)], methods.id);
+      expect(thread()?.textContent).toContain(t.textGone);
+      expect(button(host, t.show)).toBeUndefined();
+      await show([intro, duplicate, methods], methods.id);
+      expect(thread()?.getAttribute("data-cid")).toBe(id);
+      expect(thread()?.textContent).toContain(t.textGone);
+      expect(button(host, t.show)).toBeUndefined();
+      expect(route.calls.map(({ action }) => action)).toEqual(["list"]);
+    } finally {
+      act(() => root?.unmount());
+      root = undefined;
+      editor.destroy();
+    }
   });
 
   it("a submitted work is read only: no reply, no new comment, nothing sent", async () => {

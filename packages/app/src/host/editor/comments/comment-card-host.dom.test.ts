@@ -7,7 +7,7 @@ import { expect, it, vi } from "vitest";
 import { listComments, type CommentThread } from "@/client/comments";
 import { newNodeId, type CanonicalDocumentV4, type NodeId } from "@/domain/document";
 import { createEditorExtensionsV4, replaceWithStoredDocumentV4 } from "@/editor";
-import { commentHighlightKey } from "../../../../../editor-core/src/editor/comment-anchor";
+import { anchorRange, commentHighlightKey } from "../../../../../editor-core/src/editor/comment-anchor";
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
 import { ToolbarCounters } from "../toolbar/ToolbarCounters";
 import { CommentCardHost } from "./CommentCard";
@@ -79,6 +79,18 @@ it("places early comments when the work arrives and clears an anchor that no lon
     expect(counter()).toBe("Otvoreni komentari: 2");
     expect(listComments).toHaveBeenCalledOnce();
 
+    // An identical quote on another node cannot take the highlight of the moved thread.
+    const [anchored, other] = work.nodes;
+    const duplicate = { ...anchored!, id: other!.id } as CanonicalDocumentV4["nodes"][number];
+    await act(async () => {
+      expect(replaceWithStoredDocumentV4(editor.view, { ...work, nodes: [duplicate, anchored!] })).toEqual({ ok: true });
+    });
+    expect(markers()).toEqual([first]);
+    expect(editorHost.querySelector(".comment-mark")?.closest("[data-node-id]")?.getAttribute("data-node-id")).toBe(ids[0]);
+    expect(editor.state.doc.lastChild?.attrs.nodeId).toBe(ids[0]);
+    expect(listComments).toHaveBeenCalledOnce();
+    await act(async () => { expect(replaceWithStoredDocumentV4(editor.view, work)).toEqual({ ok: true }); });
+
     // This edit preserves the old decoration endpoints when ProseMirror maps the transaction.
     const from = 1 + first.indexOf("tvrdnja");
     await act(async () => { editor.view.dispatch(editor.state.tr.insertText("bilješka", from, from + "tvrdnja".length)); });
@@ -99,5 +111,42 @@ it("places early comments when the work arrives and clears an anchor that no lon
     editor.destroy();
     editorHost.remove();
     reactHost.remove();
+  }
+});
+
+it("indexes each document once for independent comment anchor reads", () => {
+  const editor = new Editor({
+    element: document.createElement("div"),
+    enableCoreExtensions: V4_CORE_EXTENSIONS,
+    extensions: createEditorExtensionsV4(),
+    content: { type: "doc", content: [{ type: "paragraph" }] },
+  });
+
+  try {
+    expect(replaceWithStoredDocumentV4(editor.view, work)).toEqual({ ok: true });
+    const firstDoc = editor.state.doc;
+    const firstScan = vi.spyOn(firstDoc, "descendants");
+    const firstAnchor = thread(0, ids[0], first).anchor!;
+    const secondAnchor = thread(1, ids[1], second).anchor!;
+    const missing = { ...firstAnchor, quote: "Citat kojeg nema." };
+
+    expect(anchorRange(firstDoc, firstAnchor)).toEqual({ from: 1, to: first.length + 1 });
+    expect(anchorRange(firstDoc, secondAnchor)).toEqual({
+      from: first.length + 3, to: first.length + second.length + 3,
+    });
+    expect(anchorRange(firstDoc, missing)).toBeNull();
+    expect(anchorRange(firstDoc, firstAnchor)).toEqual({ from: 1, to: first.length + 1 });
+    expect(firstScan).toHaveBeenCalledTimes(1);
+
+    expect(replaceWithStoredDocumentV4(editor.view, { ...work, nodes: [...work.nodes].reverse() })).toEqual({ ok: true });
+    const secondDoc = editor.state.doc;
+    const secondScan = vi.spyOn(secondDoc, "descendants");
+    expect(anchorRange(secondDoc, secondAnchor)).toEqual({ from: 1, to: second.length + 1 });
+    expect(anchorRange(secondDoc, firstAnchor)).toEqual({
+      from: second.length + 3, to: second.length + first.length + 3,
+    });
+    expect(secondScan).toHaveBeenCalledTimes(1);
+  } finally {
+    editor.destroy();
   }
 });

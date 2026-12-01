@@ -7,7 +7,7 @@
 // session ends, here or in another tab, no thread or typed reply stays on screen (F-093). A
 // submitted work is read only. Without an editor (the submitted view) no place is claimed.
 import type { Node as PmNode } from "@tiptap/pm/model";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import { watchSessionEnd, type SessionWatch } from "@/client/session-end";
 import type { SessionMark } from "@/client/session-marks";
@@ -138,6 +138,18 @@ function SessionComments({ editor, documentId, session, submitted, signedOut = f
     anchorFor: (place) => { const e = live(); return e ? anchorAt(e.state.doc, place) : null; },
   }), [current]);
 
+  const subscribe = useCallback((change: () => void) => {
+    if (!editor || editor.isDestroyed || typeof editor.on !== "function") return () => {};
+    editor.on("transaction", change);
+    return () => { editor.off("transaction", change); };
+  }, [editor]);
+  const readDocument = useCallback(() => editor && !editor.isDestroyed ? editor.state.doc : null, [editor]);
+  const doc = useSyncExternalStore(subscribe, readDocument, () => null);
+  const projectPlace = useMemo(() => {
+    const locate = (anchor: TextAnchor) => doc ? anchorRange(doc, anchor) : null;
+    return (place: Place) => port.projectPlace(place, locate);
+  }, [doc, port]);
+
   const selection = useCallback((): Selection | null => {
     const e = liveOf(editorRef);
     if (!e || submitted) return null;
@@ -155,12 +167,9 @@ function SessionComments({ editor, documentId, session, submitted, signedOut = f
     e.chain().setTextSelection(range).scrollIntoView().run();
     e.view.focus();
   }, [port]);
-  const currentText = useCallback((place: Place): string | null => {
-    const e = liveOf(editorRef);
-    const anchor = e ? port.anchorOf(place) : null;
-    const range = e && anchor ? anchorRange(e.state.doc, anchor) : null;
-    return e && range ? e.state.doc.textBetween(range.from, range.to, " ") : null;
-  }, [port]);
+  // The list projects each place against this same document snapshot.
+  const currentText = useCallback((range: Place): string | null =>
+    doc && !range.lost ? doc.textBetween(range.from, range.to, " ") : null, [doc]);
   const onSessionEnd = useCallback(() => setEnded(true), []);
   // ED-97: the chapter under the cursor, for "Ovo poglavlje"; without an editor the card has no scope.
   const chapter = useChapterScope(editor);
@@ -180,7 +189,7 @@ function SessionComments({ editor, documentId, session, submitted, signedOut = f
     <>
       {submitted && <p className={styles.muted}>{t.submittedNote}</p>}
       <CommentsPanel workId={documentId} role="student" submitted={submitted} port={port} selection={selection} docSize={docSize} currentText={currentText}
-        seen={seen} onJump={onJump} onSessionEnd={onSessionEnd} onSeen={onSeen} changes={readMyChanges}
+        seen={seen} onJump={onJump} onSessionEnd={onSessionEnd} onSeen={onSeen} changes={readMyChanges} projectPlace={projectPlace}
         chapter={editor ? chapter : undefined} />
       <Proposals editorRef={editorRef} documentId={documentId} submitted={submitted} current={current} />
     </>

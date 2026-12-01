@@ -37,22 +37,43 @@ function positionOf(block: PmNode, blockPos: number, offset: number, atEnd: bool
   return found;
 }
 
-/** Where the anchor lies in `doc`, or null when it cannot be placed reliably. */
-export function anchorRange(doc: PmNode, anchor: TextAnchor): CommentRange | null {
-  let range: CommentRange | null = null;
-  doc.descendants((node, pos) => {
-    if (range !== null) return false;
-    if (node.attrs[NODE_ID_ATTRIBUTE] !== anchor.nodeId) return true;
-    if (!node.isTextblock) return false;
-    const resolved = resolveTextAnchor(anchor, anchor.nodeId, node.textContent);
-    if (resolved.status === "exact" || resolved.status === "moved") {
-      const from = positionOf(node, pos, resolved.start, false);
-      const to = positionOf(node, pos, resolved.end, true);
-      if (from !== null && to !== null && from < to) range = { from, to };
+type IndexedBlock = { node: PmNode; position: number };
+
+// ProseMirror documents are immutable. Both the list and the inline marks
+// reuse this index until a transaction creates a new document.
+const blocksByDocument = new WeakMap<PmNode, Map<string, IndexedBlock[]>>();
+
+function indexedBlocks(doc: PmNode): Map<string, IndexedBlock[]> {
+  const cached = blocksByDocument.get(doc);
+  if (cached) return cached;
+  const blocks = new Map<string, IndexedBlock[]>();
+  doc.descendants((node, position) => {
+    if (!node.isTextblock) return true;
+    const id = node.attrs[NODE_ID_ATTRIBUTE];
+    if (typeof id === "string") {
+      const entry = { node, position };
+      const matches = blocks.get(id);
+      if (matches) matches.push(entry);
+      else blocks.set(id, [entry]);
     }
     return false;
   });
-  return range;
+  blocksByDocument.set(doc, blocks);
+  return blocks;
+}
+
+/** Where the anchor lies in `doc`, or null when it cannot be placed reliably. */
+export function anchorRange(doc: PmNode, anchor: TextAnchor): CommentRange | null {
+  const blocks = indexedBlocks(doc).get(anchor.nodeId);
+  if (!blocks) return null;
+  for (const { node, position } of blocks) {
+    const resolved = resolveTextAnchor(anchor, anchor.nodeId, node.textContent);
+    if (resolved.status !== "exact" && resolved.status !== "moved") continue;
+    const from = positionOf(node, position, resolved.start, false);
+    const to = positionOf(node, position, resolved.end, true);
+    if (from !== null && to !== null && from < to) return { from, to };
+  }
+  return null;
 }
 
 /**
