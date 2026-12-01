@@ -35,6 +35,18 @@ describe("GroupOverview", () => {
     expect(host.querySelector('[data-testid="grupa-nepredano"]')?.textContent).toContain("Ivan Babić");
     expect([...host.querySelectorAll('[data-testid="grupa-student"] .title')].map((e) => e.textContent)).toEqual(["Ivan Babić", "Ana Šarić"]);
   });
+  it("says everyone submitted only when that is true, and says so for no assignments", async () => {
+    const mk = (works: ReturnType<typeof w>[]): RosterRead => ({ kind: "ready", data: { students: [{ studentId: "1", name: "Ana Šarić", group: "A", works }] } });
+    let host = await render(async () => mk([w("a", "submitted")]), "A");
+    expect(host.textContent).toContain(t.everyoneSubmitted);
+    act(() => root?.unmount()); document.body.innerHTML = "";
+    host = await render(async () => mk([]), "A");
+    expect(host.textContent).not.toContain(t.everyoneSubmitted);
+    expect(host.textContent).toContain(t.noAssignments);
+    act(() => root?.unmount()); document.body.innerHTML = "";
+    host = await render(async () => mk([{ ...w("a", "submitted"), status: "unknown" as never }]), "A");
+    expect(host.textContent).not.toContain(t.everyoneSubmitted);
+  });
   it("says an unknown group is not found, not empty", async () => {
     const host = await render(async () => ready, "Z");
     expect(host.querySelector('[data-testid="grupa-nema"]')).not.toBeNull();

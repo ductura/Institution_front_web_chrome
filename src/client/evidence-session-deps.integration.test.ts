@@ -36,6 +36,13 @@ import {
 } from "./evidence-ingest";
 import { browserEvidenceSessionDeps, type BrowserEvidenceInput } from "./evidence-session-deps";
 
+// SKP-8: the tab now starts on protocol "1" unless the client is built with
+// NEXT_PUBLIC_DUCTUS_ASYNC_COMMIT_PROTOCOL=1 (host/editor/evidence-protocol.ts).
+// The tests of this file are the protocol "2" path (probe, 426, 202), so they
+// run with that flag on, set before any module reads it. Flag off:
+// evidence-session-deps.opening.integration.test.ts.
+vi.hoisted(() => { process.env.NEXT_PUBLIC_DUCTUS_ASYNC_COMMIT_PROTOCOL = "1"; });
+
 const ASSIGNMENT = "44444444-4444-4444-8444-444444444444";
 const source = { navigator: { onLine: true }, addEventListener: () => {}, removeEventListener: () => {} };
 

@@ -68,7 +68,8 @@ export default function GroupOverview({ courseId, group, port = unavailablePort,
           </section>
           <section aria-labelledby="grupa-nisu" data-testid="grupa-nisu">
             <h2 id="grupa-nisu">{text.missingHeading}</h2>
-            {overview.assignments.every((a) => a.missing.length === 0) && <p className="note" role="status">{text.everyoneSubmitted}</p>}
+            {overview.allSubmitted && <p className="note" role="status">{text.everyoneSubmitted}</p>}
+            {overview.assignments.length === 0 && <p className="note" role="status">{text.noAssignments}</p>}
             <ul className="list" role="list">
               {overview.assignments.filter((a) => a.missing.length > 0).map((a) => (
                 <li key={a.assignmentId} className="item" data-testid="grupa-nepredano">

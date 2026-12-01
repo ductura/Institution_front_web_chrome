@@ -145,3 +145,91 @@ describe("progress logic", () => {
     expect(rangeText(null)).toBe("");
   });
 });
+
+describe("EditorToolbar with a choice (the block style select)", () => {
+  const OPTIONS = [{ value: "paragraph", label: "Odlomak" }, { value: "heading2", label: "Poglavlje" }];
+  const withChoice = (over: Partial<NonNullable<EditorToolbarGroup["choice"]>> = {}, onChange = vi.fn()): EditorToolbarGroup[] => [
+    { id: "history", label: "Povijest izmjena", actions: [{ id: "undo", label: "Poništi", icon: "undo", onSelect: () => undefined }] },
+    { id: "block", label: "Stil odlomka", actions: [], choice: { value: "paragraph", options: OPTIONS, onChange, ...over } },
+    { id: "text", label: "Tekst", actions: [{ id: "bold", label: "Podebljano", icon: "bold", onSelect: () => undefined }] },
+  ];
+  const selectOf = (el: Element) => el.querySelector("select")!;
+
+  it("draws one named select in its place, showing the value, and has no axe violations", async () => {
+    const el = mount(<EditorToolbar groups={withChoice({ value: "heading2" })} />);
+    const select = selectOf(el);
+    expect(el.querySelectorAll("select")).toHaveLength(1);
+    expect(select.getAttribute("aria-label")).toBe("Stil odlomka");
+    expect(select.value).toBe("heading2");
+    expect([...select.options].map((o) => o.textContent)).toEqual(["Odlomak", "Poglavlje"]);
+    // history | style | text: the select sits between the two button groups.
+    expect([...el.querySelectorAll("button, select")].map((c) => c.tagName)).toEqual(["BUTTON", "SELECT", "BUTTON"]);
+    expect(await violations(el)).toEqual([]);
+  });
+
+  it("reports the chosen value", () => {
+    const onChange = vi.fn();
+    const el = mount(<EditorToolbar groups={withChoice({}, onChange)} />);
+    const select = selectOf(el);
+    act(() => {
+      select.value = "heading2";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(onChange).toHaveBeenCalledWith("heading2");
+  });
+
+  it("keeps focus on the select after a keyboard change, though the command focuses the editor", () => {
+    const other = document.createElement("button");
+    document.body.append(other);
+    const onChange = vi.fn(() => other.focus());
+    const el = mount(<EditorToolbar groups={withChoice({}, onChange)} />);
+    const select = selectOf(el);
+    const change = () => act(() => { select.value = "heading2"; select.dispatchEvent(new Event("change", { bubbles: true })); });
+    select.focus();
+    key(select, "ArrowDown");
+    change();
+    expect(document.activeElement).toBe(select);
+    // A pointer choice leaves focus where the command put it.
+    act(() => { select.dispatchEvent(new Event("pointerdown", { bubbles: true })); });
+    change();
+    expect(document.activeElement).toBe(other);
+    other.remove();
+  });
+
+  it("shows a disabled dash when no option applies", () => {
+    const el = mount(<EditorToolbar groups={withChoice({ value: null })} />);
+    const select = selectOf(el);
+    expect(select.value).toBe("");
+    expect(select.selectedOptions[0]!.textContent).toBe("—");
+    expect(select.selectedOptions[0]!.disabled).toBe(true);
+  });
+
+  it("can be disabled, and is then skipped by the arrows and the tab stop", () => {
+    const el = mount(<EditorToolbar groups={withChoice({ disabled: true })} />);
+    const bar = el.querySelector('[role="toolbar"]')!;
+    expect(selectOf(el).disabled).toBe(true);
+    const buttons = el.querySelectorAll("button");
+    buttons[0]!.focus();
+    key(bar, "ArrowRight"); expect(document.activeElement).toBe(buttons[1]);
+  });
+
+  it("is one tab stop with the buttons and joins the arrow walk; up and down stay the select's", () => {
+    const el = mount(<EditorToolbar groups={withChoice()} />);
+    const bar = el.querySelector('[role="toolbar"]')!;
+    const select = selectOf(el);
+    const buttons = el.querySelectorAll("button");
+    expect([buttons[0]!.tabIndex, select.tabIndex, buttons[1]!.tabIndex]).toEqual([0, -1, -1]);
+    buttons[0]!.focus();
+    key(bar, "ArrowRight"); expect(document.activeElement).toBe(select);
+    key(select, "ArrowRight"); expect(document.activeElement).toBe(buttons[1]);
+    key(buttons[1]!, "ArrowLeft"); expect(document.activeElement).toBe(select);
+    key(select, "ArrowLeft"); expect(document.activeElement).toBe(buttons[0]);
+    act(() => select.focus());
+    const down = new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true });
+    act(() => { select.dispatchEvent(down); });
+    expect(down.defaultPrevented).toBe(false);
+    expect(document.activeElement).toBe(select);
+    // The select is now the tab stop (it was the last focused control).
+    expect(select.tabIndex).toBe(0);
+  });
+});

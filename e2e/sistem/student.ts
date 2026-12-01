@@ -65,12 +65,13 @@ export async function openDemoWork(page: Page) {
 }
 
 /**
- * The editor's first-run guide ("Prvi koraci") covers the sheet's top bar
+ * The editor's first-run guide ("Prvi koraci") lies over the sheet's top bar
  * until it is closed; a student closes it with "Preskoči vodič".
  */
 export async function dismissGuide(page: Page) {
   const skip = page.getByRole('button', { name: 'Preskoči vodič', exact: true });
-  if (await skip.isVisible()) await skip.click();
+  // The guide opens 700 ms after the editor (ED-PROTO-JEDNAKO P3: a dialog on a scrim), so wait for it a little.
+  await skip.waitFor({ state: 'visible', timeout: 5000 }).then(() => skip.click(), () => undefined);
 }
 
 /**

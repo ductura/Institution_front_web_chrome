@@ -1,6 +1,6 @@
 import {
   AssistantComingSoon, CheckActionList, AppointmentCalendar, Button, Card, Checkbox, Chip, CodeField, CommandPalette, CommentThread, DatePicker, ContextMenu, DataTable, Details, Dialog, Drawer, ErrorScreen, FindBar, Fingerprint,
-  EditorOnboarding, EditorOutline, ActionRow, EntryList, FieldGrid, FormSection, Notice, OptionGroup, SummaryList, EditorProgress, EditorToolbar, Icon, ICON_NAMES, KeyValueList, ObjectToolbar, PanelTabs, TabCount, Popover, PreviewDialog, RouteLoading, SaveState, SegmentedControl, SearchableList, Select, ShortcutList, ShortcutListDialog, ShortcutsDialog,
+  EditorOnboarding, EditorOutline, ActionRow, EntryList, FieldGrid, FormSection, Notice, OptionGroup, SummaryList, EditorProgress, EditorToolbar, Icon, ICON_NAMES, KeyValueList, ObjectToolbar, PanelTabs, TabCount, Popover, PreviewDialog, RouteLoading, SaveState, SegmentedControl, SearchableList, SearchField, hrCount, highlightMatch, matchesIgnoringDiacritics, Select, ShortcutList, ShortcutListDialog, ShortcutsDialog,
   PillTag, SideShell, Skeleton, SourceForm, StateTag, Steps, STATE_TAG_STATES, Tag, TextArea, TextField, ToastRegion,
   type Appointment, type AppointmentCalendarLabels, type CommentThreadData, type CommentThreadLabels, type DatePickerLabels, type Command, type DataTableColumn, type FindBarLabels, type IconName, type MenuEntry, type ShortcutGroup, type ShortcutListGroup,
 } from "@ductura/ui";
@@ -38,8 +38,10 @@ import { accessDeniedEntries } from "./access-denied";
 import { portableRecordEntries } from "./portable-record";
 import { studentDataExportEntries } from "./student-data-export";
 import { practiceBadgeEntries } from "./practice-badge";
+import { rowSectionActionEntries } from "./row-section-action";
 import { submissionStepEntries } from "./submission-step";
 import { formPartsEntries } from "./form-parts";
+import { coverCardEntries } from "./cover-card";
 import { provenanceShareEntries } from "./provenance-share";
 import { problemReportEntries } from "./problem-report";
 import { eventDisputeEntries } from "./event-dispute";
@@ -73,7 +75,20 @@ function SearchableListExample() {
   const [selected, setSelected] = useState("");
   return <div>
     <SearchableList items={SAMPLE_SOURCES} label="Pretraži primjere izvora" onSelect={(item) => setSelected(item.label)} />
-    <p role="status">{selected}</p>
+    <p role="status">{selected || "Ništa nije odabrano."}</p>
+  </div>;
+}
+const SEARCH_TASKS = [["Esej o metodologiji", "Metodologija istraživanja"], ["Kratki ispit iz sintakse", "Uvod u lingvistiku"], ["Prijevod odlomka", "Engleski jezik III"], ["Analiza teksta", "Uvod u lingvistiku"]] as const;
+function SearchFieldExample({ size, panel = false, start = "", disabled = false }: { size: "medium" | "compact" | "large"; panel?: boolean; start?: string; disabled?: boolean }) {
+  const [query, setQuery] = useState(start);
+  const [chosen, setChosen] = useState("");
+  const hits = SEARCH_TASKS.filter(([title, course]) => matchesIgnoringDiacritics(`${title} ${course}`, query));
+  return <div>
+    <SearchField label="Traži primjere zadataka" size={size} value={query} onChange={setQuery} disabled={disabled} resultCount={hits.length}
+      countText={(n) => hrCount(n, ["zadatak", "zadatka", "zadataka"])} emptyText={`Nema zadatka za „${query}”.`}
+      suggestions={panel ? [{ id: "tasks", title: "Zadaci", items: hits.map(([title, course]) => ({ id: title, label: highlightMatch(title, query), detail: course })) }] : undefined}
+      onSelectSuggestion={(item) => setChosen(String(item.id))} />
+    <p role="status">{chosen || "Ništa nije odabrano."}</p>
   </div>;
 }
 const SIDE_ITEMS = {
@@ -293,6 +308,7 @@ export const ENTRIES = {
   ...portableRecordEntries,
   ...studentDataExportEntries,
   ...practiceBadgeEntries,
+  ...rowSectionActionEntries,
   ...submissionStepEntries,
   ...formPartsEntries,
   ...provenanceShareEntries,
@@ -323,7 +339,7 @@ export const ENTRIES = {
     prazno: () => <p>Vodič je zatvoren.</p>,
     učitavanje: () => <RouteLoading label="Učitavanje postavke vodiča…" />,
     greška: () => <p>Vodič je dostupan iz izbornika Pomoć.</p>,
-    puno: () => <EditorOnboarding locale="hr" mode="automatic" onClose={nothing} />,
+    puno: () => <EditorOnboarding locale="hr" mode="help" onClose={nothing} />,
     onemogućeno: () => <Button disabled>Prvi koraci</Button>,
   },
   EditorOutline: {
@@ -389,12 +405,19 @@ export const ENTRIES = {
     puno: () => workTable("Radovi"),
     onemogućeno: () => <p>Popis radova trenutačno nije dostupan.</p>,
   },
+  SearchField: {
+    prazno: () => <SearchFieldExample size="medium" panel />,
+    učitavanje: () => <SearchFieldExample size="compact" />,
+    greška: () => <SearchFieldExample size="medium" panel start="zzz" />,
+    puno: () => <SearchFieldExample size="large" panel start="lingv" />,
+    onemogućeno: () => <SearchFieldExample size="medium" disabled />,
+  },
   SearchableList: {
     prazno: () => <SearchableList items={[]} onSelect={nothing} />,
     učitavanje: () => <SearchableList items={[]} pending onSelect={nothing} />,
     greška: () => <SearchableList items={[]} error="Izvori se nisu učitali." onSelect={nothing} />,
     puno: () => <SearchableListExample />,
-    onemogućeno: () => <SearchableList items={SAMPLE_SOURCES} disabled onSelect={nothing} />,
+    onemogućeno: () => <div><SearchableList items={SAMPLE_SOURCES} disabled onSelect={nothing} /><p>Traženje izvora je isključeno.</p></div>,
   },
   Fingerprint: {
     prazno: () => <p>Još nema otiska potvrde.</p>,
@@ -1011,6 +1034,7 @@ const proofDialog = (state: Capture) => <ProofDialog state={state} dispatch={not
 const proofFrame = { x: 40, y: 60, width: 420, height: 110 };
 
 export const SCREEN_ENTRIES = {
+  ...coverCardEntries,
   AppShell: {
     prazno: () => <AppShell navId="bocna-navigacija-1" role={null} scope={null} crumbs={[]} ownMain>{page}</AppShell>,
     učitavanje: () => <AppShell navId="bocna-navigacija-2" role="student" scope={SCOPE} current="/zadaci" crumbs={work} ownMain><p role="status">{t.student.loading}</p></AppShell>,

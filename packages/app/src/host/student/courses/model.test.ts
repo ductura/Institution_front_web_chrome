@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { deadlineTagOf, effectiveDue, extensionOf, extensionText, groupLabels, matchesState, mentorLabel, nearTag, practiceOf, rowKind, stateFilterOf, submittedLine, submittedOf, workMeta, workTypeLabel, yearLabel } from "./model";
+import { daysBadge, daysLater, daysUntil, deadlineTagOf, effectiveDue, extensionOf, extensionText, groupLabels, isNearDays, matchCourses, matchesState, mentorLabel, nearTag, openDeadlines, practiceOf, progressOf, rowKind, stateFilterOf, submittedLine, submittedOf, workMeta, workTypeLabel, yearLabel } from "./model";
 import { coursesText } from "./messages.hr";
 import { homeText } from "../home/messages.hr";
 import { nearTag as homeNearTag } from "../home/model";
@@ -230,5 +230,57 @@ describe("P-3 deadline tag on E-3 and E-4 (one function with E-2)", () => {
     expect(deadlineTagOf({ ...base, submitted: true }, now)).toBeNull();
     expect(deadlineTagOf({ ...base, dueAt: "2026-11-30T10:00:00Z", originalDueAt: "2026-11-30T10:00:00Z" }, now)).toBeNull();
     expect(deadlineTagOf({ ...base, dueAt: "nije datum" }, now)).toBeNull();
+  });
+});
+
+describe("matchCourses (VIZ-UPIS-MJESTO-3)", () => {
+  const courses = [{ id: "a", name: "Fonetika i fonologija" }, { id: "b", name: "Časovi hrvatskoga" }, { id: "c", name: "Đakovština" }];
+  it("finds by part of the name, ignoring case and diacritics", () => {
+    expect(matchCourses(courses, "FONET").map((c) => c.id)).toEqual(["a"]);
+    expect(matchCourses(courses, "casovi").map((c) => c.id)).toEqual(["b"]);
+    expect(matchCourses(courses, "dakov").map((c) => c.id)).toEqual(["c"]);
+  });
+  it("a blank query matches nothing, and an unknown one too", () => {
+    expect(matchCourses(courses, "")).toEqual([]);
+    expect(matchCourses(courses, "   ")).toEqual([]);
+    expect(matchCourses(courses, "Sintaksa")).toEqual([]);
+  });
+});
+
+describe("course card model (VIZ-KARTICA-KOLEGIJA)", () => {
+  const A = (id: string, dueAt: string, extra: object = {}) => ({ id, title: `Zadatak ${id}`, dueAt, ...extra });
+  const NOWMS = Date.parse("2026-11-22T10:00:00Z");
+  it("lists the deadlines ahead, nearest first, without submitted or past ones", () => {
+    const list = [A("a", "2026-12-01T10:00:00Z"), A("b", "2026-11-25T10:00:00Z"), A("c", "2026-11-20T10:00:00Z"), A("d", "2026-11-23T10:00:00Z")];
+    const states = new Map<string, "not_started" | "in_progress" | "submitted">([["d", "submitted"]]);
+    expect(openDeadlines(list, states, NOWMS).map((d) => d.id)).toEqual(["b", "a"]);
+  });
+  it("counts the extended deadline as the one in force", () => {
+    const list = [A("a", "2026-11-20T10:00:00Z", { extendedDueAt: "2026-11-30T10:00:00Z" })];
+    expect(openDeadlines(list, null, NOWMS)).toEqual([{ id: "a", title: "Zadatak a", dueAt: "2026-11-30T10:00:00Z" }]);
+  });
+  it("shows a deadline later today, and nothing for an unreadable one", () => {
+    expect(openDeadlines([A("a", "2026-11-22T20:00:00Z"), A("b", "nije datum")], null, NOWMS).map((d) => d.id)).toEqual(["a"]);
+  });
+  it("gives no list at all when nothing is open", () => {
+    expect(openDeadlines([], null, NOWMS)).toEqual([]);
+  });
+  it("counts days, with today as 0, and gold only within 3 days", () => {
+    expect(daysUntil("2026-11-22T20:00:00Z", NOWMS)).toBe(0);
+    expect(daysUntil("2026-11-23T10:00:00Z", NOWMS)).toBe(1);
+    expect(daysUntil("2026-11-25T10:00:00Z", NOWMS)).toBe(3);
+    expect(daysUntil("2026-11-25T10:00:01Z", NOWMS)).toBe(4);
+    expect([0, 1, 3].map(isNearDays)).toEqual([true, true, true]);
+    expect(isNearDays(4)).toBe(false);
+  });
+  it("words the days in Croatian", () => {
+    expect([0, 1, 2, 4, 11, 21].map(daysBadge)).toEqual(["danas", "1 dan", "2 dana", "4 dana", "11 dana", "21 dan"]);
+    expect([0, 1, 9].map(daysLater)).toEqual(["danas", "za 1 dan", "za 9 dana"]);
+  });
+  it("gives the progress only when the work states are proven and there are assignments", () => {
+    const list = [{ id: "a" }, { id: "b" }, { id: "c" }];
+    expect(progressOf(list, new Map([["a", "submitted"], ["b", "in_progress"]]))).toEqual({ done: 1, total: 3 });
+    expect(progressOf(list, null)).toBeNull();
+    expect(progressOf([], new Map())).toBeNull();
   });
 });

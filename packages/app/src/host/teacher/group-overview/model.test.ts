@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { RosterStudent, RosterWork } from "../n04/model";
-import { groupFromSegment, groupOverview, groupPath, stateWords } from "./model";
+import { groupFromSegment, groupOverview, groupPath, stateOf, stateWords } from "./model";
 
 const work = (assignmentId: string, status: RosterWork["status"], over: Partial<RosterWork> = {}): RosterWork =>
   ({ assignmentId, title: null, workType: "essay", status, ...over });
@@ -27,6 +27,23 @@ describe("group overview model", () => {
     expect(o.assignments.map((a) => [a.assignmentId, a.label, a.submitted, a.notSubmitted, a.unknown, a.missing])).toEqual([
       ["a", "Esej", 1, 1, 1, ["Ivan Babić"]],
       ["b", "Seminarski rad", 1, 2, 0, ["Ivan Babić", "Ana Šarić"]],
+    ]);
+  });
+  it("keeps different assignment titles for two works of the same type", () => {
+    const o = groupOverview([
+      student("1", "Ana Šarić", "G1", [
+        work("a", "submitted", { title: "Prvi esej" }),
+        work("b", "writing", { title: "Drugi esej" }),
+      ]),
+      student("2", "Ivan Babić", "G1", [
+        work("a", "submitted", { title: "Prvi esej" }),
+        work("b", "not_submitted", { title: "Drugi esej" }),
+      ]),
+    ], "G1");
+    if (o.kind !== "ready") throw new Error("ready expected");
+    expect(o.assignments).toEqual([
+      { assignmentId: "a", label: "Prvi esej", submitted: 2, notSubmitted: 0, unknown: 0, missing: [] },
+      { assignmentId: "b", label: "Drugi esej", submitted: 0, notSubmitted: 2, unknown: 0, missing: ["Ivan Babić", "Ana Šarić"] },
     ]);
   });
   it("applies no suppression threshold: a group of one student shows its exact numbers and name", () => {
@@ -61,5 +78,19 @@ describe("group overview model", () => {
     expect(groupPath("k 1", "Grupa A/1")).toBe("/nastavnik/kolegiji/k%201/grupe/Grupa%20A%2F1");
     expect(groupFromSegment("Grupa%20A%2F1")).toBe("Grupa A/1");
     expect(groupFromSegment("%E0%A4%A")).toBe("");
+  });
+  it("maps the roster's statuses to states; an unconfirmed notice (NAS-08) is not started, an unknown status stays unknown", () => {
+    expect(stateOf(work("a", "submitted"))).toBe("submitted");
+    expect(stateOf(work("a", "writing"))).toBe("started");
+    expect(stateOf(work("a", "not_submitted"))).toBe("notStarted");
+    expect(stateOf(work("a", "unconfirmed"))).toBe("notStarted");
+    expect(stateOf(work("a", "unknown"))).toBe("unknown");
+  });
+  it("says everyone submitted only when there is an assignment and every state is known and submitted", () => {
+    const all = (o: ReturnType<typeof groupOverview>) => o.kind === "ready" && o.allSubmitted;
+    expect(all(groupOverview([student("1", "Ana Šarić", "G", [work("a", "submitted")])], "G"))).toBe(true);
+    expect(all(groupOverview([student("1", "Ana Šarić", "G", [])], "G"))).toBe(false);
+    expect(all(groupOverview([student("1", "Ana Šarić", "G", [work("a", "unknown")])], "G"))).toBe(false);
+    expect(all(groupOverview([student("1", "Ana Šarić", "G", [work("a", "submitted")]), student("2", "Ivan Babić", "G", [work("a", "writing")])], "G"))).toBe(false);
   });
 });

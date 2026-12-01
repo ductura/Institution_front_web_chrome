@@ -16,6 +16,7 @@ export const groupOverviewMessages = {
   unknownCount: (n: number): string => `Stanje nije poznato: ${n}`,
   missingHeading: "Tko još nije predao",
   everyoneSubmitted: "Svi studenti ove grupe su predali.",
+  noAssignments: "Za ovu grupu nema zadataka.",
   studentsHeading: "Studenti grupe",
   noName: "Ime nije dostupno",
   noWorks: "Nema zadataka.",

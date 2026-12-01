@@ -9,9 +9,9 @@
 //
 // It is part of `pnpm test:sistem` and runs in the Sistem workflow
 // (.github/workflows/sistem.yml) on the stack it brings up; without that
-// stack globalSetup (stog.ts) fails at once with what to start. The file
-// sorts before VS-1 and INT-03, which use the same work, so it writes while
-// the work is still open; every paragraph it adds is unique to the run and
+// stack globalSetup (stog.ts) fails at once with what to start. The seed's work
+// it writes in is never submitted (INT-03 submits a work of its own, SKP-5), so it
+// runs in any order; every paragraph it adds is unique to the run and
 // the work is left in plain paragraphs and bold, as a student would.
 import { expect, test, type Browser, type Page } from '@playwright/test';
 
@@ -72,26 +72,42 @@ async function expectOnServer(browser: Browser, id: string, text: string) {
 /** A line unique to this run, so a repeated run never matches an earlier run's text. */
 const line = (what: string) => `${what} ${Date.now()}`;
 
-/** True when the caret is in the editor's last block. */
-const caretInLastBlock = (page: Page) => editorOf(page).evaluate((editor) => {
-  const anchor = window.getSelection()?.anchorNode;
-  return anchor != null && editor.lastElementChild != null && editor.lastElementChild.contains(anchor);
+/**
+ * True when the caret is collapsed at the very end of the editor's last block.
+ * Being somewhere in that block is not enough: an Enter mid-line splits the
+ * earlier run's line and its tail ends up after the new text.
+ */
+const caretAtEnd = (page: Page) => editorOf(page).evaluate((editor) => {
+  const selection = window.getSelection();
+  const last = editor.lastElementChild;
+  if (!selection || !selection.isCollapsed || selection.anchorNode == null || last == null || !last.contains(selection.anchorNode)) return false;
+  const rest = document.createRange();
+  rest.setStart(selection.anchorNode, selection.anchorOffset);
+  rest.setEnd(last, last.childNodes.length);
+  return rest.toString() === '';
 });
 
-/**
- * Puts the caret at the end of the text and starts a new paragraph with `text`.
- * The click goes to the last block and the caret is checked there before
- * Enter: ProseMirror settles a click's selection after mouseup, so a
- * Control+End sent at once could be overtaken by the click point.
- */
+/** Appends a paragraph without a pointer event competing for the selection. */
 async function writeParagraph(page: Page, text: string) {
   const editor = editorOf(page);
-  await editor.locator(':scope > *').last().click();
-  await page.keyboard.press('Control+End');
-  await expect.poll(() => caretInLastBlock(page), { message: 'kursor na kraju teksta' }).toBe(true);
+  const blocks = editor.locator(':scope > *');
+  const previousCount = await blocks.count();
+  const previousText = await blocks.last().textContent();
+
+  await editor.focus();
+  const documentEnd = process.platform === 'darwin' ? 'Meta+ArrowDown' : 'Control+End';
+  await expect(async () => {
+    await editor.press(documentEnd);
+    expect(await caretAtEnd(page), 'kursor na kraju teksta').toBe(true);
+  }).toPass({ timeout: 5_000 });
+
   await page.keyboard.press('Enter');
+  await expect(blocks, 'Enter dodaje točno jedan odlomak').toHaveCount(previousCount + 1);
+  await expect(blocks.last(), 'novi je odlomak prazan prije tipkanja').toHaveText('');
+  await expect(blocks.nth(previousCount - 1), 'prethodni odlomak ostaje cijeli').toHaveText(previousText ?? '');
+
   await page.keyboard.type(text);
-  await expect(editor.locator(':scope > *').last()).toHaveText(text);
+  await expect(blocks.last()).toHaveText(text);
 }
 
 /** Selects the paragraph holding `text` (the caret is in it). */
@@ -192,15 +208,18 @@ test.describe('editor, val 1 (WEB-14, WEB-15) u isporučenom packages/app', () =
       await expect(tool(page, name)).toHaveAttribute('aria-pressed', 'false');
     }
 
-    // The block style buttons (PIL-K-TRAKA, WEB #527): the pressed one names the current style, the others
-    // are not pressed, and each heading makes the line a heading.
+    // The block style (PIL-K-TRAKA, WEB #527; one select since ED-PROTOTIP-USKLADI, as the prototype's
+    // #blockStyle): the chosen option names the current style, and each heading makes the line a heading.
     const STYLES = ['Naslov rada', 'Poglavlje', 'Potpoglavlje', 'Odlomak'] as const;
     const heading = editor.locator('h1, h2, h3, h4', { hasText: text });
+    const blockStyle = toolbarOf(page).getByRole('combobox', { name: 'Stil odlomka', exact: true });
     for (const name of STYLES) {
       await selectParagraph(page, text);
-      await tool(page, name).click();
-      for (const other of STYLES) await expect(tool(page, other)).toHaveAttribute('aria-pressed', String(other === name));
+      await blockStyle.selectOption({ label: name });
       await expect(heading).toHaveCount(name === 'Odlomak' ? 0 : 1);
+      // The select follows the line: back in it, it still names the style just chosen.
+      await selectParagraph(page, text);
+      await expect(blockStyle.locator('option:checked')).toHaveText(name);
     }
 
     // The toggles follow the selection: on in the bold line, off in the plain one.

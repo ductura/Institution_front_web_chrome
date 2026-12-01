@@ -40,9 +40,11 @@ describe("documentKind on the bodies", () => {
     expect(withDocumentKind(base(), { documentKind: "slides" })).toMatchObject({ documentKind: "slides" });
   });
 
-  it("sends a table as workKind spreadsheet beside documentKind text (the enum is not widened)", () => {
+  it("sends a table as workKind spreadsheet alone: documentKind is left out (the contract answers 422 for both)", () => {
     const body = withDocumentKind(base(), { documentKind: "spreadsheet" });
-    expect(body).toMatchObject({ documentKind: "text", workKind: "spreadsheet" });
+    expect(body).toMatchObject({ workKind: "spreadsheet" });
+    expect(body).not.toHaveProperty("documentKind");
+    expect(withDocumentKind({ ...base(), documentKind: "slides" } as never, { documentKind: "spreadsheet" })).not.toHaveProperty("documentKind");
     expect(withDocumentKind(base(), { documentKind: "slides" })).not.toHaveProperty("workKind");
   });
 
@@ -138,7 +140,29 @@ describe("AssignmentForm document kind", () => {
     await click(button(f.review));
     expect(document.body.textContent).toContain(k.options.spreadsheet);
     await click(button(f.publish));
-    expect(sentBody(publish)).toMatchObject({ documentKind: "text", workKind: "spreadsheet" });
+    expect(sentBody(publish)).toMatchObject({ workKind: "spreadsheet" });
+    expect(sentBody(publish)).not.toHaveProperty("documentKind");
+  });
+
+  // Behaviour: the teacher creates a Tablica assignment through the form; the fake server enforces the contract
+  // (vectors work-kind-spreadsheet -> 201, work-kind-conflicts-with-document-kind -> 422).
+  it("creates a Tablica assignment through the form and the contract-checking fake answers 201", async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async (_url, init) => {
+      const body = JSON.parse(String(init?.body)) as { documentKind?: string; workKind?: string };
+      const conflict = body.workKind !== undefined && body.documentKind !== undefined;
+      return conflict ? Response.json({ code: "invalid_request" }, { status: 422 }) : Response.json({ id: "9f8e7d6c-5b4a-4321-8fed-cba987654321" }, { status: 201 });
+    });
+    const api = createApi({ baseUrl: "https://ductura.invalid", fetchImpl });
+    const publish = vi.fn((id: string, body: Record<string, unknown>, key: string) => publishAssignment(id, body as never, key, api));
+    await start({ publish, course: { ...course, id: courseId } });
+    await click(radio("spreadsheet"));
+    await click(button(f.review));
+    await click(button(f.publish));
+    const result = await publish.mock.results[0]!.value;
+    expect(result.kind).toBe("available");
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(fetchImpl.mock.calls[0]?.[1]?.body))).toMatchObject({ workKind: "spreadsheet" });
+    expect(document.querySelector('[role="alert"]')).toBeNull();
   });
 
   it("shows a contract refusal as an error, not as published", async () => {

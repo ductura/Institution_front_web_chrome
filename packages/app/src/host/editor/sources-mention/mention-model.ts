@@ -164,3 +164,20 @@ export function editSourceTransaction(state: EditorState, sourceId: string, draf
   return state.tr.setDocAttribute("sources", sources.map((s) =>
     (s as { id?: unknown } | null)?.id === sourceId ? { id: sourceId, ...draft } : s));
 }
+
+/**
+ * The sources cited between `from` and `to` (a chapter). The bounds may come from an earlier
+ * document than `doc` (the chapter is React state, the document a store), so they are kept
+ * inside this document: a shortened document never throws, it only yields less.
+ */
+export function citedSourcesIn(doc: EditorState["doc"], from: number, to: number): Set<string> {
+  const ids = new Set<string>();
+  const end = Math.min(Math.max(to, 0), doc.content.size);
+  const start = Math.min(Math.max(from, 0), end);
+  doc.nodesBetween(start, end, (node) => {
+    if (node.type.name !== "citation") return true;
+    for (const c of documentCitations({ type: "citation", attrs: node.attrs as Record<string, unknown> })) ids.add(c.sourceId);
+    return false;
+  });
+  return ids;
+}
