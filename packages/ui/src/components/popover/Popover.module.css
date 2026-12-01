@@ -24,3 +24,20 @@
   position: static;
   box-shadow: var(--glass-sheen);
 }
+
+/* The editor reference's #pop uses a solid raised surface in either theme. */
+:global(:root[data-editor-look]) .popover:not(.inline) {
+  border-color: var(--raised-rule);
+  border-radius: var(--radius);
+  background: var(--raised);
+  box-shadow: var(--lift);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  font-size: 13.5px;
+}
+
+@media (max-width: 640px) {
+  :global(:root[data-editor-look]) .popover:not(.inline) {
+    font-size: 14px;
+  }
+}
