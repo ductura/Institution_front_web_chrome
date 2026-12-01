@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { CommentThread } from "@/client/comments";
 import type { PlacedThread } from "@/components/teacher/TeacherComments";
+
+import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import { teacherCommentsMessages as t } from "./messages.hr";
 import TeacherCommentsPanel from "./TeacherCommentsPanel";
@@ -37,14 +39,21 @@ const placedOn = (id: string, nodeId: string, quote: string): PlacedThread => ({
 });
 const PLACED = [placedOn("t1", "n3", "navod dolje"), placedOn("t2", "n2", "navod u sredini"), placedOn("t3", "n1", "navod gore")];
 
-const render = async (withText = true) => {
+const render = async ({
+  withText = true, placed = PLACED, readOnly = true, onShow = () => undefined,
+}: {
+  withText?: boolean;
+  placed?: PlacedThread[];
+  readOnly?: boolean;
+  onShow?: (range: NonNullable<PlacedThread["range"]>) => void;
+} = {}) => {
   host ??= document.body.appendChild(document.createElement("div"));
   root ??= createRoot(host);
   await act(async () => {
     root!.render(createElement(TeacherCommentsPanel, {
-      documentId: "d1", outcome: { kind: "ok", threads: PLACED.map((p) => p.thread) }, placed: PLACED, nodeOrder: [], draft: null, revision: 1,
-      current: () => true, readOnly: true, textRoot: withText ? () => text : undefined,
-      onReload: () => undefined, onDraftDone: () => undefined, onShow: () => undefined,
+      documentId: "d1", outcome: { kind: "ok", threads: placed.map((p) => p.thread) }, placed, nodeOrder: [], draft: null, revision: 1,
+      current: () => true, readOnly, textRoot: withText ? () => text : undefined,
+      onReload: () => undefined, onDraftDone: () => undefined, onShow,
     }));
   });
 };
@@ -98,8 +107,35 @@ describe("„Uz tekst” in the mentor's comments (ED-131)", () => {
     wide = true;
     await act(async () => root!.unmount());
     root = null;
-    await render(false);
+    await render({ withText: false });
     expect(toggle()).toBeNull();
     expect(titles()).toHaveLength(3);
   });
+});
+
+it("marks only a lost anchor and retains the comment actions and the jump to a placed range", async () => {
+  const c = messagesHr.comments;
+  const general = { thread: { ...thread("t1", 1, ""), anchor: null }, range: null, pending: false };
+  const loading = { thread: thread("t2", 2, "navod još nije prikazan"), range: null, pending: true };
+  const lost = { thread: thread("t3", 3, "izgubljeni navod"), range: null, pending: false };
+  const moved = placedOn("t4", "n2", "premješteni navod");
+  const onShow = vi.fn();
+
+  await render({ placed: [general, loading, lost, moved], readOnly: false, onShow });
+
+  const cards = [...host!.querySelectorAll("article")];
+  const button = (card: HTMLElement, label: string) =>
+    [...card.querySelectorAll("button")].find((item) => item.textContent === label);
+  expect(cards).toHaveLength(4);
+  expect(cards.map((card) => card.textContent?.includes(c.notPlaced))).toEqual([false, false, true, false]);
+  for (const card of cards) {
+    expect(button(card, t.resolve)).toBeDefined();
+    expect(card.querySelector("textarea")).not.toBeNull();
+  }
+  for (const card of cards.slice(0, 3)) {
+    expect(button(card, c.showInText)).toBeUndefined();
+  }
+
+  await act(async () => { button(cards[3]!, c.showInText)!.click(); });
+  expect(onShow).toHaveBeenCalledExactlyOnceWith(moved.range);
 });
