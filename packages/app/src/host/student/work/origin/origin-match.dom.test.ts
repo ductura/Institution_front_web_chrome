@@ -62,4 +62,35 @@ describe("student's Podrijetlo teksta with the assistant match", () => {
       act(() => root?.unmount()); document.body.innerHTML = "";
     }
   });
+
+  // The glass panel belongs to the section: an answer that draws nothing must not leave an empty panel behind.
+  it("draws no empty panel when the match draws nothing (none, loading, not found, signed out)", async () => {
+    for (const match of [{ kind: "none" }, { kind: "notFound" }, { kind: "signedOut" }] as const) {
+      const { host } = await mount(readOfParts(parts(0)), match);
+      const panels = [...host.querySelectorAll(".sec-panel")];
+      expect(panels).toHaveLength(1); // the composition's own panel only
+      for (const panel of panels) expect(panel.textContent?.trim()).not.toBe("");
+      act(() => root?.unmount()); document.body.innerHTML = "";
+    }
+  });
+
+  it("loading match (call not answered yet) leaves only the composition panel", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    const pending = () => new Promise<MatchRead>(() => {});
+    await act(async () => { root?.render(h(OriginBody, { read: readOfParts(parts(4)), onRetry: () => {}, documentId: DOCUMENT, matchCall: pending })); });
+    expect(host.querySelectorAll(".sec-panel")).toHaveLength(1);
+  });
+
+  it("match ready or unavailable: the section itself is the second panel, with content", async () => {
+    for (const [match, marker] of [[{ kind: "ready", percent: 4, findings: [FAKE_FINDING] }, "ready"], [{ kind: "unavailable" }, "unavailable"]] as const) {
+      const { host } = await mount(readOfParts(parts(4)), match);
+      expect(host.querySelectorAll(".sec-panel")).toHaveLength(2);
+      const own = host.querySelector(`[data-assistant-match="${marker}"]`);
+      expect(own?.classList.contains("sec-panel")).toBe(true);
+      expect(own?.textContent?.trim()).not.toBe("");
+      act(() => root?.unmount()); document.body.innerHTML = "";
+    }
+  });
 });

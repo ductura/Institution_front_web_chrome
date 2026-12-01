@@ -2,6 +2,7 @@
 // chapter under the cursor: its role, "Što ovdje ide", and the review that marks it "gotovo".
 // Invented assignment, invented server.
 import { expect, test, type Page } from "./fixtures/test";
+import { skipGuide } from "./fixtures/guide";
 
 const ID = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c36";
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d36";
@@ -31,12 +32,14 @@ test.describe("ED-36 writing help of a chapter", () => {
     await page.goto(PATH);
     const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
     await expect(editor).toBeVisible({ timeout: 20_000 });
+    await skipGuide(page);
     await editor.focus();
     await page.keyboard.press("Control+End");
     await page.keyboard.press("Enter");
     await page.keyboard.type("Uvod");
     await page.keyboard.press("Control+Alt+2");
-    await expect(editor.locator("h2", { hasText: "Uvod" })).toBeVisible();
+    // The template (L7) already opens with an "Uvod" chapter; the one typed here is the last.
+    await expect(editor.locator("h2", { hasText: "Uvod" }).last()).toBeVisible();
 
     const help = page.locator("[data-chapter-help]");
     await expect(help).toBeVisible();
@@ -51,6 +54,8 @@ test.describe("ED-36 writing help of a chapter", () => {
     await expect(review).toBeVisible();
     await review.getByRole("button", { name: "Ipak označi gotovo" }).click();
     await expect(review).toBeHidden();
-    await expect(page.getByLabel("Stanje poglavlja")).toHaveValue("done");
+    // EDF-1: the chapter's state is in the "⋯" menu of its row (the cursor is still in the typed "Uvod").
+    await page.getByRole("button", { name: /^Radnje za poglavlje: .*Uvod/ }).last().click();
+    await expect(page.getByRole("dialog", { name: "Više radnji nad poglavljem" }).getByLabel("Stanje poglavlja")).toHaveValue("done");
   });
 });

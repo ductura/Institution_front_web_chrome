@@ -103,7 +103,7 @@ export default function BulkDownload(
   const started = view?.kind === "ready" && current?.started === true;
   const status = busy ? t.requesting : view?.kind === "ready" ? (started ? t.started : t.ready) : view?.kind === "expired" ? t.expired : "";
   return (
-    <section aria-labelledby="bulk-download-h">
+    <section aria-labelledby="bulk-download-h" className="sec-panel">
       <h2 id="bulk-download-h" className={styles.title}>{t.title}</h2>
       <p>{t.idle}</p>
       <fieldset disabled={busy} className={styles.formats}>

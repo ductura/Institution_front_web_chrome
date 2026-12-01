@@ -1,0 +1,62 @@
+// @vitest-environment jsdom
+// ED-PROTO-IZVORI: the sources card opens as the prototype (right.js vSrc): search, "+ Izvor", "Uvezi", the scope switch.
+// Every source and name here is invented.
+import { Editor } from "@tiptap/core";
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { createEditorExtensionsV2 } from "@/editor";
+
+let current: Editor | null = null;
+vi.mock("@/components/editor/LocalDocument", () => ({ useLocalEditor: () => current, useLocalSignedOut: () => false }));
+const { LiteratureList } = await import("./LiteratureList");
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+HTMLDialogElement.prototype.showModal = function showModal() { this.setAttribute("open", ""); };
+HTMLDialogElement.prototype.close = function close() { this.removeAttribute("open"); };
+
+const ID = "00000000-0000-4000-8000-00000000c0a1";
+const book = { id: ID, type: "book", title: "Izmišljeni vrt", year: 2026, place: "Izmišljeni grad", publisher: "Izmišljeni nakladnik",
+  authors: [{ kind: "organization", name: "Izmišljeni institut" }] };
+
+let root: Root | null = null;
+afterEach(() => { act(() => root?.unmount()); root = null; current?.destroy(); current = null; document.body.innerHTML = ""; });
+
+async function mount() {
+  current = new Editor({ extensions: createEditorExtensionsV2(), content: { type: "doc", attrs: { sources: [book] }, content: [{
+    type: "paragraph", attrs: { nodeId: "00000000-0000-4000-8000-000000000001" }, content: [{ type: "text", text: "Tekst bez navoda." }] }] } });
+  const host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  await act(async () => { root?.render(createElement(LiteratureList)); });
+  return host;
+}
+const button = (host: HTMLElement, name: string) =>
+  [...host.querySelectorAll("button")].find((b) => b.textContent === name)!;
+
+
+describe("the sources card as the prototype draws it", () => {
+  it("has the search with the number of sources, then + Izvor, Uvezi and the scope switch, before the lists", async () => {
+    const host = await mount();
+    // The shared search field carries its own clear button; it belongs to the field, not to the card's order.
+    const order = [...host.querySelectorAll("input[type=search], button:not([aria-label='Obriši upit'])")].map((e) => (e.tagName === "INPUT" ? "search" : e.textContent));
+    expect(order.slice(0, 5)).toEqual(["search", "+ Izvor", "Uvezi", "Ovo poglavlje", "Cijeli rad"]);
+    expect(host.querySelector("input[type=search]")?.getAttribute("aria-label")).toBe("Traži među izvorima (1)");
+    expect(host.textContent).not.toContain("Obvezna literatura kolegija");
+  });
+
+  it("lists all sources when the scope is the whole work, and opens the import form from Uvezi", async () => {
+    const host = await mount();
+    await act(async () => { button(host, "Cijeli rad").click(); });
+    expect(host.textContent).toContain("Nije citirano (1)");
+    await act(async () => { button(host, "Uvezi").click(); });
+    expect(document.querySelector("dialog[open]")?.textContent).toContain("BibTeX ili RIS zapis");
+  });
+
+  it("adds a source without a place from + Izvor (the quick source dialog opens)", async () => {
+    const host = await mount();
+    await act(async () => { button(host, "+ Izvor").click(); });
+    expect(document.querySelector("dialog[open]")?.textContent).toContain("Brzi izvor");
+  });
+});

@@ -5,6 +5,7 @@
 import { axe, hiddenFocus, setTheme } from "./a11y/check";
 import type { BrowserContext } from "@playwright/test";
 
+import { skipGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
 
 import { messagesHr } from "../../../src/lib/i18n/messages.hr";
@@ -51,6 +52,9 @@ async function typeOffline(page: Page, context: BrowserContext) {
   const editor = await openEditor(page);
   await context.setOffline(true);
   await expect(chip(page)).toContainText("Izvan mreže");
+  // Offline first, then the guide: waiting for the guide online would let a commit leave, and the route above never answers
+  // it, so that request would hang past going offline. The guide opens 700 ms in and lies over the sheet until skipped.
+  await skipGuide(page);
   await editor.click();
   await page.keyboard.press("End");
   await page.keyboard.type(" Izmišljena druga rečenica.");
@@ -72,6 +76,25 @@ test("offline: the chip and the notice say how many changes wait, the region say
   await expect(said(page)).toHaveText(t.saveLevel.offline);
   // Typing more stays on the same level: nothing new is said.
   await page.keyboard.type(" Još malo.");
+  await expect(said(page)).toHaveText(t.saveLevel.offline);
+});
+
+// WEB-SAVE-STATUS-OFFLINE-UZROK: the race typeOffline avoids, forced. A commit leaves online and is never answered;
+// when the network goes, the text is on the device, so the chip says so at once instead of staying on "Sprema se…".
+test("a commit that left before the network went never holds the chip on Sprema se", async ({ page, context }) => {
+  // The work's first commit leaves soon after it opens; the route never answers it.
+  const left = page.waitForRequest("**/api/v1/evidence/commit", { timeout: 20_000 });
+  const editor = await openEditor(page);
+  await left;
+  await context.setOffline(true);
+  await expect(chip(page)).toContainText("Izvan mreže · Spremljeno na uređaju");
+  await expect(chip(page)).not.toContainText("Sprema se");
+  await skipGuide(page);
+  // Typing offline stays on the device; the old request still waits.
+  await editor.click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" Izmišljena rečenica nakon prekida.");
+  await expect(chip(page)).toContainText(/Izvan mreže · Spremljeno na uređaju · čeka slanje: \d+ izmjen/, { timeout: 15_000 });
   await expect(said(page)).toHaveText(t.saveLevel.offline);
 });
 

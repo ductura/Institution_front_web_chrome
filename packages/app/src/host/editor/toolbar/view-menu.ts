@@ -12,8 +12,8 @@ import { toolbarBehaviourHr as hr } from "./messages.hr";
 
 type Item = { id: string; label: string; disabled?: boolean; hint?: string };
 
-/** The rest of the prototype's Prikaz group: Promjene od predaje mentoru, Povijest rada. */
-export const PENDING_VIEWS = ["viewDiff", "viewHistory"] as const;
+/** The rest of the prototype's Prikaz group: Promjene od predaje mentoru (Povijest rada is live: StudentToolbar). */
+export const PENDING_VIEWS = ["viewDiff"] as const;
 // "Sadržaj na listu" (ED-71), "Struktura rada" (DraftPanelHost), "Čisti tekst" and
 // "Prvi redovi" (ED-71) are no longer pending: see viewItems.
 
@@ -48,6 +48,18 @@ export function viewItems(clean: boolean, toc = false): Item[] {
 /** ED-99: "Tipografija dok tipkam" (prototype acad.js `acTypo`), ticked while typed „ ” – … are made. */
 export function typoItem(on: boolean): Item {
   return { id: "viewTypo", label: mark(on, hr.viewTypo) };
+}
+
+/**
+ * ED-PRAVOPIS (prototype rich.js `viewItems`, group "Pisanje"): "Pravopis" with its state, ticked while
+ * on, and "Sljedeća pravopisna pogreška", disabled while nothing is marked. None without a check on the page.
+ */
+export function spellingItems(state: { label: string; note: string; checked: boolean; next: { label: string } | null } | null, nextLabel: string): Item[] {
+  if (!state) return [];
+  return [
+    { id: "spellToggle", label: mark(state.checked, `${state.label} (${state.note})`) },
+    { id: "spellNext", label: nextLabel, disabled: state.next === null },
+  ];
 }
 
 export function readClean(root: Pick<HTMLElement, "getAttribute"> | null, storage: () => Pick<Storage, "getItem"> | undefined): boolean {

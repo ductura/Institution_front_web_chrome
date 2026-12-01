@@ -7,6 +7,9 @@
 export const EDGE_SIGN_IN = "/ulaz";
 export const EDGE_HOME = "/";
 export const EDGE_DOWNLOADS = "/preuzimanja";
+/** The Windows and macOS buttons lead to their own sections of /preuzimanja (ids in pages/content.hr.ts). */
+export const EDGE_DOWNLOADS_WINDOWS = `${EDGE_DOWNLOADS}#windows`;
+export const EDGE_DOWNLOADS_MACOS = `${EDGE_DOWNLOADS}#macos`;
 
 /** The footer links, in order: help, contact, terms, privacy, accessibility, status. */
 export const EDGE_FOOTER = {
@@ -29,4 +32,6 @@ const edgeLink = <H extends string>(href: H) => ({ href, target: "_top" }) as co
 export const EDGE_LINK = edgeLink(EDGE_SIGN_IN);
 export const EDGE_HOME_LINK = edgeLink(EDGE_HOME);
 export const EDGE_DOWNLOADS_LINK = edgeLink(EDGE_DOWNLOADS);
+export const EDGE_WINDOWS_LINK = edgeLink(EDGE_DOWNLOADS_WINDOWS);
+export const EDGE_MACOS_LINK = edgeLink(EDGE_DOWNLOADS_MACOS);
 export { edgeLink };

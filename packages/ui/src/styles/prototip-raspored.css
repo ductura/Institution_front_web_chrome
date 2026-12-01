@@ -49,10 +49,6 @@
   .main {
     padding: var(--space-5) var(--gutter-r) var(--space-8) var(--gutter-l);
   }
-
-  [data-shell-role="teacher"] .main {
-    padding-top: var(--space-4);
-  }
 }
 
 /* .sb-two (both prototypes, l.814 / l.151): a form and its sticky summary. */

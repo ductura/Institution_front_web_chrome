@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { Button, Dialog, TextField } from "@ductura/ui";
 
+import { MAX_COVER_DATE_CODE_POINTS, MAX_COVER_PLACE_CODE_POINTS, MAX_COVER_STUDY_CODE_POINTS } from "@/domain/document";
+
 import type { CoverFields } from "./cover";
 import { pagesMessages as t } from "./messages.hr";
 
@@ -10,28 +12,37 @@ type Props = {
   value: CoverFields;
   /** Cover rules from the faculty profile; empty shows the general-layout note. */
   rules: readonly string[];
-  onApply: (fields: CoverFields) => void;
+  /** F4-PM1-R12B: `false` refuses the draft; the dialog stays open and says so. */
+  onApply: (fields: CoverFields) => boolean | void;
   onClose: () => void;
 };
 
-/** Mount on opening. Edits stay a draft until "Gotovo". */
+/**
+ * Mount on opening. Edits stay a draft until "Spremi naslovnicu". Only what a
+ * v4 work keeps (contract v4 §7: study, place, date) is asked; the student's and
+ * the mentor's names come from the sign-in and the assignment.
+ */
 export function CoverDialog({ value, rules, onApply, onClose }: Props) {
   const [draft, setDraft] = useState(value);
-  const field = (key: keyof CoverFields, label: string, hint?: string) => (
-    <TextField label={label} hint={hint} value={draft[key]} maxLength={120}
-      onChange={(event) => setDraft((previous) => ({ ...previous, [key]: event.target.value }))} />
+  const [refused, setRefused] = useState(false);
+  const field = (key: "study" | "place" | "date", label: string, maxLength: number, hint?: string) => (
+    <TextField label={label} hint={hint} value={draft[key]} maxLength={maxLength}
+      onChange={(event) => { setRefused(false); setDraft((previous) => ({ ...previous, [key]: event.target.value })); }} />
   );
+  const save = () => {
+    if (onApply(draft) === false) { setRefused(true); return; }
+    onClose();
+  };
   return (
     <Dialog open title={t.coverTitle} onClose={onClose} actions={<>
       <Button tone="quiet" onClick={onClose}>{t.cancel}</Button>
-      <Button onClick={() => { onApply(draft); onClose(); }}>{t.done}</Button>
+      <Button onClick={save}>{t.saveCover}</Button>
     </>}>
       <p>{t.coverNote}</p>
-      {field("student", t.student, t.studentHint)}
-      {field("mentor", t.mentor, t.mentorHint)}
-      {field("study", t.study, t.studyHint)}
-      {field("place", t.place)}
-      {field("date", t.date)}
+      {field("study", t.study, MAX_COVER_STUDY_CODE_POINTS, t.studyHint)}
+      {field("place", t.place, MAX_COVER_PLACE_CODE_POINTS)}
+      {field("date", t.date, MAX_COVER_DATE_CODE_POINTS, t.dateHint)}
+      {refused && <p role="alert">{t.coverRefused}</p>}
       <h3>{t.coverRules}</h3>
       {rules.length > 0 ? <ul>{rules.map((rule) => <li key={rule}>{rule}</li>)}</ul> : <p>{t.coverGeneral}</p>}
     </Dialog>

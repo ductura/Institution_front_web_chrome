@@ -13,7 +13,7 @@ import { describePageOnFailure, dismissGuide, journalHolds, openDemoWork, signIn
 // design (accessDenied.heldNote: the student can continue after signing in again).
 //
 // No commit reaches the server: the context aborts every evidence/commit, so the
-// work's revisions stay as VS-1, INT-03 and INT-04 expect them.
+// work's revisions stay as VS-1 expects them.
 
 describePageOnFailure();
 
@@ -23,13 +23,18 @@ const OPEN_MS = 30_000;
 
 /** "Odjava" from the student's home page; the work's own sheet has no account place. */
 async function signOut(page: Page) {
+  // The way home and the sign-out each wait for the shipped app's answer, which on a cold local
+  // stack can take longer than the default 5 s (INT-20, SKP-5), as the work's opening does.
   // VIZ-E1: the top bar's way home is the Ductura mark, named "Ductura: Moji zadaci".
   await page.getByRole('link', { name: 'Ductura: Moji zadaci', exact: true }).click();
-  await expect(page).toHaveURL((url) => url.origin === webOrigin && url.pathname === app('/zadaci'));
+  await expect(page).toHaveURL((url) => url.origin === webOrigin && url.pathname === app('/zadaci'), { timeout: OPEN_MS });
+  // VIZ-TRAKA-VAL-A: on a desktop the sign-out sits in the avatar menu of the rail.
+  const avatar = page.locator('aside button:has(+ [role="group"])');
+  if (await avatar.isVisible() && (await avatar.getAttribute('aria-expanded')) !== 'true') await avatar.click();
   await page.getByRole('button', { name: 'Odjava', exact: true }).first().click();
   const dialog = page.getByRole('dialog', { name: 'Odjava' });
   await dialog.getByRole('button', { name: /^Odjavi se/ }).first().click();
-  await expect(page).toHaveURL((url) => url.origin === webOrigin && url.pathname === '/');
+  await expect(page).toHaveURL((url) => url.origin === webOrigin && url.pathname === '/', { timeout: OPEN_MS });
 }
 
 test('INT-20: odjava u kartici A, kartica B ne vidi lokalni dnevnik ni opseg kartice A', async ({ browser }) => {

@@ -220,6 +220,15 @@ describe("followLogoutNatively", () => {
       tag: "form", method: "post", action: "/api/v1/auth/logout", hidden: true, submitted: true, children: [],
     })]);
   });
+
+  it("first drops this tab's unsent plan of the person (D-118), and nothing else", () => {
+    const kept = new Map([["ductura.draft-plan-unsaved", "{}"], ["other", "1"]]);
+    vi.stubGlobal("sessionStorage", { removeItem: (key: string) => void kept.delete(key) });
+    const createElement = () => ({ submit: () => expect(kept.has("ductura.draft-plan-unsaved")).toBe(false) });
+    vi.stubGlobal("document", { body: { append: () => undefined }, createElement });
+    followLogoutNatively();
+    expect([...kept.keys()]).toEqual(["other"]);
+  });
 });
 
 describe("logoutPath (WEB-39)", () => {

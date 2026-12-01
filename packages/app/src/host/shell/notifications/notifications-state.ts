@@ -1,6 +1,6 @@
-import type { NotificationEntry } from "@ductura/ui";
+import type { NotificationEntry, NotificationKind } from "@ductura/ui";
 
-import type { InboxItem, InboxRead } from "./inbox";
+import type { AnyInboxKind, InboxItem, InboxRead } from "./inbox";
 import { deadlineReminderLine, notificationKindText } from "./text";
 
 export type NotificationsState = { status: "ready" | "unavailable"; items: readonly InboxItem[] };
@@ -11,6 +11,17 @@ export const INITIAL: NotificationsState = { status: "ready", items: [] };
 export function applyRead(state: NotificationsState, read: InboxRead): NotificationsState {
   if (read.kind === "available") return { status: "ready", items: read.items };
   return { ...state, status: "unavailable" };
+}
+
+/**
+ * The two inbox routes read together: newest first. A failed main read is "unavailable" as before; a failed
+ * questionnaire read keeps the questionnaire lines already known, so the bell does not forget them for a hiccup.
+ */
+export function applyReads(state: NotificationsState, main: InboxRead, questionnaires: InboxRead): NotificationsState {
+  if (main.kind !== "available") return { ...state, status: "unavailable" };
+  const asked = questionnaires.kind === "available" ? questionnaires.items : state.items.filter((n) => n.kind === "questionnaire_opened");
+  const items = [...main.items, ...asked].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+  return { status: "ready", items };
 }
 
 /** Optimistic mark: the item is read at once, the count follows from the items. */
@@ -32,6 +43,12 @@ export function textOf(item: InboxItem, deadlines?: Deadlines): string {
   return deadlineReminderLine.replace("{title}", known.title).replace("{due}", zagreb(known.dueAt));
 }
 
+/** The panel's icon by the server's kind. */
+export const kindOf: Record<AnyInboxKind, NotificationKind> = {
+  assignment_version: "assignment", deadline_reminder: "deadline", comment_posted: "comment", submission_recorded: "submission", course_handover: "course",
+  questionnaire_opened: "questionnaire",
+};
+
 /** The bell's lines: Croatian text by kind, Zagreb time, and the route of each entry. */
 export function entriesOf(state: NotificationsState, hrefOf: (item: InboxItem) => string, deadlines?: Deadlines): NotificationEntry[] {
   return state.items.map((n) => ({
@@ -40,5 +57,7 @@ export function entriesOf(state: NotificationsState, hrefOf: (item: InboxItem) =
     when: new Date(n.createdAt).toLocaleString("hr-HR", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Zagreb" }),
     read: n.readAt !== null,
     href: hrefOf(n),
+    kind: kindOf[n.kind],
+    at: n.createdAt,
   }));
 }
