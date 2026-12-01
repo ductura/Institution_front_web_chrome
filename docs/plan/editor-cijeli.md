@@ -22,7 +22,7 @@ Odluka vlasnika (Daniel, 1. 12. 2026.): editor se dovršava u **jednom PR-u** (g
 
 Brojevi su iz „PRIJEDLOG ZADATAKA” u `paritet-editor-2.md`. Kvačica znači „uglavnom gotovo” prema reviziji 1. 12.; ostatak se zatvara kroz retke u `paritet-editor-3.md`.
 
-- [ ] 25 Lažni poslužitelj: VIZ „puno” otvara editor (`/me` s `journalScope` i `sessionTag`)
+- [x] 25 Lažni poslužitelj: VIZ „puno” otvara editor (`/me` s `journalScope` i `sessionTag`)
 - [ ] 1 Alatna traka: `behaviour` u `StudentToolbar` (opisi, Više, sklapanje, prilagodba, kontekst, mobilno) (djelomično: ponašanje spojeno, izgled odstupa)
 - [ ] 2 Prečaci: vezati ili skinuti s popisa (djelomično: Alt+F10 nije na novoj traci)
 - [ ] 23 Tipografija lista i „Predaja rada” u zaglavlju

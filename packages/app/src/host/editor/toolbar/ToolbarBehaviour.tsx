@@ -244,6 +244,21 @@ export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], f
   }, [groups]);
   const tip = useToolTip(wrap, lookup);
 
+  // ED-CIJELI: Alt+F10 moves focus to this bar's roving stop (prototype toolbar2 `X.hooks.key`). Captured first, so the
+  // page's shortcut handler (which can only reach the command button) finds the key already taken. Esc returns to the text.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.key !== "F10" || e.defaultPrevented) return;
+      if (document.querySelector("dialog:modal") !== null) return;
+      const stop = wrap.current?.querySelector<HTMLElement>('[role="toolbar"] [tabindex="0"]:not(:disabled)');
+      if (!stop) return;
+      e.preventDefault();
+      stop.focus();
+    };
+    document.addEventListener("keydown", onKey, true);
+    return () => document.removeEventListener("keydown", onKey, true);
+  }, []);
+
   // The browser's own title would show beside the tool tip: the name stays in aria-label.
   useEffect(() => { wrap.current?.querySelectorAll("button[title]").forEach((b) => b.removeAttribute("title")); });
 

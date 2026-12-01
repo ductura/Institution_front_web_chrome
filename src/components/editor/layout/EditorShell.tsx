@@ -5,6 +5,8 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { PANEL_WIDTHS, RAIL_WIDTHS, loadSettings, type LayoutSettings, DEFAULT_SETTINGS } from "./layout-settings";
 import styles from "./Layout.module.css";
 
+const SKIP_LABEL = "Preskoči na sadržaj";
+
 export type EditorShellProps = {
   header: ReactNode;
   tools?: ReactNode;
@@ -23,6 +25,8 @@ export function EditorShellFrame({ header, tools, rail, panel, status, children,
   children: ReactNode; controls?: ReactNode; className?: string; style?: CSSProperties; focus?: boolean;
 }) {
   return <div className={[styles.app, className].filter(Boolean).join(" ")} style={style} data-focus={focus}>
+    {/* ED-CIJELI: the prototype's skip link (index.html .skip), first in tab order, to the sheet area. */}
+    <a className={styles.skip} href="#sadrzaj">{SKIP_LABEL}</a>
     <div className={styles.top} data-editor-chrome>{header}</div>
     {tools != null && <div className={styles.tools} data-editor-chrome>{tools}</div>}
     <div className={styles.body}>

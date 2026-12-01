@@ -2,6 +2,8 @@
 /* Glass, VIZ-STAKLO 4/5 and 5/5: the frame paints the ground with the light fields (prototype.css); the bars
    are glass-bar, the rail and the panel glass-panel over it; the sheet stays opaque. The layout is unchanged. */
 .app { display: flex; flex-direction: column; height: 100dvh; background: var(--ambient), var(--ground); background-attachment: fixed; color: var(--ink); }
+.skip { position: absolute; left: 8px; top: -48px; z-index: 99; padding: 8px 12px; background: var(--raised); color: var(--ink); }
+.skip:focus { top: 8px; }
 .top { position: relative; z-index: 2; isolation: isolate; flex: none; display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 14px; background: var(--glass-fill), var(--glass-bar); border-bottom: 1px solid var(--glass-rim); box-shadow: var(--glass-sheen); }
 /* INT-13: min-height, not height: a toolbar that wraps on a narrow window grows the row
    instead of hanging over the sheet (axe colour-contrast at 400 px). */

@@ -47,6 +47,17 @@ const press = (init: KeyboardEventInit) => act(() => {
   document.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }));
 });
 
+describe("EditorPanelLayout: skip link (ED-CIJELI)", () => {
+  it("is the first thing in the frame and leads to the sheet area", () => {
+    width = 1400;
+    mount();
+    const link = document.querySelector<HTMLAnchorElement>('a[href="#sadrzaj"]');
+    expect(link?.textContent).toBe("Preskoči na sadržaj");
+    expect(link?.parentElement?.firstElementChild).toBe(link);
+    expect(document.querySelector("main#sadrzaj")).not.toBeNull();
+  });
+});
+
 describe("EditorPanelLayout: Struktura rada (ED-112)", () => {
   it("Ctrl+\\ hides the rail and shows it again; the button says so and names its keys", () => {
     width = 1400;

@@ -240,8 +240,19 @@
   margin: 0 0 0.9em 1.6em; padding: 0; border-inline-start: 0; font-size: calc(15.5px * var(--tz, 1));
 }
 [data-editor-look] .editor-surface .ProseMirror p[data-block="quote"]:not(:has(+ p[data-block="quote"])) { margin-bottom: 0.9em; padding-bottom: 0; }
-/* The empty sheet's invitation is the prototype's `p.ghost`: italic. */
-[data-editor-look] .editor-surface .ProseMirror p.is-editor-empty:first-child::before { font-style: italic; }
+/* Paragraphs are justified and hyphenated on a wide sheet (`#ed p`); the phone block below and the reading preferences override. */
+[data-editor-look] .editor-surface .ProseMirror p:not([data-block="bullet-item"], [data-block="quote"]) { text-align: justify; hyphens: auto; }
+/* The empty sheet's invitation is the prototype's `p.ghost`: italic, quiet, never justified (`#ed p.ghost::before`). */
+[data-editor-look] .editor-surface .ProseMirror p.is-editor-empty:first-child::before { font-style: italic; text-align: left; white-space: pre-wrap; }
+/* ED-CIJELI: `p.ghost` and `p.variant` as the prototype draws them (editor.css 130, 259-260), for blocks that carry them. */
+[data-editor-look] .editor-surface .ProseMirror p.ghost::before {
+  content: attr(data-ghost); float: left; block-size: 0; pointer-events: none; color: var(--ink-3); font-style: italic; white-space: pre-wrap; text-align: left;
+}
+[data-editor-look] .editor-surface .ProseMirror p.variant { position: relative; padding: 8px 10px; border: 1px dashed var(--rule); border-radius: var(--radius-sm); }
+[data-editor-look] .editor-surface .ProseMirror p.variant::after {
+  content: attr(data-var); position: absolute; inset-inline-end: 8px; inset-block-start: -9px; padding: 0 5px;
+  background: var(--sheet); color: var(--ink-3); font: 11.5px var(--ff-ui);
+}
 
 /* The phone: the sheet fills the stage, square and flat, 26 / 20 / 34 px; paragraphs flush left, no hyphens; the title 25 px. */
 @media (max-width: 640px) {
@@ -257,7 +268,10 @@
 
 /* The structure button of the bar is the prototype's `.ib` with its "≡" drawn as a mask like the tools (the SVG
    file is the prototype's own path); it keeps its name, its shortcut and its behaviour. The prototype shows it
-   only below 1250 px; here it also hides and shows the column on a wide window, so it stays (a recorded deviation). */
+   only below 1250 px, and so does this one (ED-CIJELI): on a wide window Ctrl+\ and the palette still hide and show the column. */
+@media (min-width: 1251px) {
+  :root[data-editor-look] [data-editor-chrome] button[data-shell-icon="rail"] { display: none; }
+}
 :root[data-editor-look] [data-editor-chrome] button[data-shell-icon="rail"] {
   inline-size: max(36px, var(--target)); block-size: max(36px, var(--target)); min-inline-size: 0; padding: 0; justify-content: center; color: var(--ink-2);
 }
