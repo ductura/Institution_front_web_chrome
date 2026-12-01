@@ -121,14 +121,14 @@ export default function TeacherViewPage({ assignmentId: raw }: { assignmentId: s
       <WorkspaceTopBar assignmentId={id} base={base} title={rows?.title ?? null} subtitle={rows?.course} compact readOnly />
     </ShellView>
   );
-  const sheet = reader === undefined ? null : (
-    <TeacherViewSheet key={reader.documentId} documentId={reader.documentId} session={reader.session}
-      heading={<h1>{rows?.title ?? t.title}</h1>}
-      renderV4={(document, marks) => <V4Blocks document={document} marks={marks} />} />
-  );
+  if (reader !== undefined) {
+    return <TeacherViewSheet key={reader.documentId} documentId={reader.documentId} session={reader.session}
+      heading={<h1>{rows?.title ?? t.title}</h1>} workspace={{ header: topBar, details: facts }}
+      renderV4={(document, marks) => <V4Blocks document={document} marks={marks} />} />;
+  }
   const retry = <SheetRetry label={t.retry} onRetry={() => setAttempt((n) => n + 1)} />;
   return (
-    <EditorPage course={rows?.course ?? null} title={t.title} topBar={topBar} status={null} stand={sheet} aside={facts}>
+    <EditorPage course={rows?.course ?? null} title={t.title} topBar={topBar} status={null} aside={facts}>
       {back}
       {read === null ? <p role="status">{t.loading}</p>
         : rows === null ? <><p role="alert">{t.unavailable}</p>{retry}</>

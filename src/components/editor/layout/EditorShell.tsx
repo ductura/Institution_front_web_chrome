@@ -8,7 +8,8 @@ import styles from "./Layout.module.css";
 export type EditorShellProps = {
   header: ReactNode;
   tools?: ReactNode;
-  rail?: ReactNode;
+  /** Navigation in the rail can close its drawer on a narrow screen. */
+  rail?: ReactNode | ((closeDrawer: () => void) => ReactNode);
   panel?: ReactNode;
   status: ReactNode;
   children: ReactNode;
@@ -66,7 +67,9 @@ export default function EditorShell({ header, tools = null, rail = null, panel =
         )}
       </>}
       tools={tools !== null ? <div role="toolbar">{tools}</div> : null}
-      rail={rail !== null && <aside className={styles.rail} aria-label={railLabel}>{rail}</aside>}
+      rail={rail !== null && <aside className={styles.rail} aria-label={railLabel}>
+        {typeof rail === "function" ? rail(() => setDrawer(null)) : rail}
+      </aside>}
       panel={<>
         {panel !== null && <aside className={styles.panel} aria-label={panelLabel}>
           <button type="button" className={styles.close} onClick={() => setDrawer(null)}>{closeLabel}</button>
