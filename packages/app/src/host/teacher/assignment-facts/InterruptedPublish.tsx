@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 
 import { createApi, goToSignIn } from "@/client/api";
 import { watchSessionEnd } from "@/client/session-end";
@@ -22,6 +22,7 @@ export function InterruptedPublish({ onChecked, attempt }: {
   attempt?: PublishAttempt & { courseId: string; session: PublishSession };
 }) {
   const { base } = useHost();
+  const pathname = usePathname();
   const search = useSearchParams();
   const which = attempt ? { courseId: attempt.courseId, title: attempt.title, recoveryId: attempt.id } : interruptedOf(search);
   const fromForm = attempt !== undefined;
@@ -70,8 +71,10 @@ export function InterruptedPublish({ onChecked, attempt }: {
     markPublishCreated(session, courseId, recoveryId, found.id);
     setCompleted({ id: found.id, session });
     if (fromForm) return;
-    const url = new URL(window.location.href);
-    for (const field of ["objava", "kolegij", "zadatak", "pokusaj"]) url.searchParams.delete(field);
+    const params = new URLSearchParams(search.toString());
+    for (const field of ["objava", "kolegij", "zadatak", "pokusaj"]) params.delete(field);
+    const query = params.toString();
+    const url = appHref(base, pathname) + (query ? `?${query}` : "") + window.location.hash;
     window.history.replaceState(null, "", url);
     show(text.checkedPublished);
   }
