@@ -5,7 +5,7 @@ import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 
 import { listComments, type CommentThread } from "@/client/comments";
-import { newNodeId, type CanonicalDocumentV4 } from "@/domain/document";
+import { newNodeId, type CanonicalDocumentV4, type NodeId } from "@/domain/document";
 import { createEditorExtensionsV4, replaceWithStoredDocumentV4 } from "@/editor";
 import { commentHighlightKey } from "../../../../../editor-core/src/editor/comment-anchor";
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
@@ -27,7 +27,7 @@ const ids = [
 ] as const;
 const first = "Izmišljena tvrdnja.";
 const second = "Izmišljeni primjer.";
-const thread = (index: number, nodeId: string, quote: string): CommentThread => ({
+const thread = (index: number, nodeId: NodeId, quote: string): CommentThread => ({
   id: "thread-" + index,
   number: index + 1,
   state: "open",
