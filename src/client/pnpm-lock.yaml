@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@ductura/contracts':
-        specifier: https://github.com/ductura/Institution_server/releases/download/contracts-v3.0.0/ductura-contracts-3.0.0.tgz
-        version: https://github.com/ductura/Institution_server/releases/download/contracts-v3.0.0/ductura-contracts-3.0.0.tgz
+        specifier: https://github.com/ductura/Institution_server/releases/download/contracts-v3.3.0/ductura-contracts-3.3.0.tgz
+        version: https://github.com/ductura/Institution_server/releases/download/contracts-v3.3.0/ductura-contracts-3.3.0.tgz
     devDependencies:
       '@ductura/test-fakes':
         specifier: https://github.com/ductura/Institution_server/releases/download/test-fakes-v5.0.0/ductura-test-fakes-5.0.0.tgz
@@ -42,9 +42,9 @@ importers:
 
 packages:
 
-  '@ductura/contracts@https://github.com/ductura/Institution_server/releases/download/contracts-v3.0.0/ductura-contracts-3.0.0.tgz':
-    resolution: {integrity: sha512-ij27EUhcVNEs42XziG7sWQqjW+o2wQrt0fCKjpKSGpDlC3hWRMD1W2kBWbwGPOEOdZcTab58kZqIu2TC+vzs2A==, tarball: https://github.com/ductura/Institution_server/releases/download/contracts-v3.0.0/ductura-contracts-3.0.0.tgz}
-    version: 3.0.0
+  '@ductura/contracts@https://github.com/ductura/Institution_server/releases/download/contracts-v3.3.0/ductura-contracts-3.3.0.tgz':
+    resolution: {integrity: sha512-rSG7+Y+43apZtlWE/kMJNLeQzFCmfzoVrCB4UxcOZdLtWaRyZI+28jWEFxncKbTcSKQOEnEx+T/J8sr4nB2LNA==, tarball: https://github.com/ductura/Institution_server/releases/download/contracts-v3.3.0/ductura-contracts-3.3.0.tgz}
+    version: 3.3.0
 
   '@ductura/test-fakes@https://github.com/ductura/Institution_server/releases/download/test-fakes-v5.0.0/ductura-test-fakes-5.0.0.tgz':
     resolution: {integrity: sha512-LlI5u430msORZMiIW5KaxcZ5HbLrZKOPg9JmGlJS8Ui4IHlNwtlkxlfx7HWKet5UaRioYmbwT1LgGyKkK3mDlA==, tarball: https://github.com/ductura/Institution_server/releases/download/test-fakes-v5.0.0/ductura-test-fakes-5.0.0.tgz}
@@ -697,7 +697,7 @@ packages:
 
 snapshots:
 
-  '@ductura/contracts@https://github.com/ductura/Institution_server/releases/download/contracts-v3.0.0/ductura-contracts-3.0.0.tgz': {}
+  '@ductura/contracts@https://github.com/ductura/Institution_server/releases/download/contracts-v3.3.0/ductura-contracts-3.3.0.tgz': {}
 
   '@ductura/test-fakes@https://github.com/ductura/Institution_server/releases/download/test-fakes-v5.0.0/ductura-test-fakes-5.0.0.tgz':
     dependencies:
