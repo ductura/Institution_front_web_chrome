@@ -12,24 +12,40 @@ export type WorkPartsDisplay = Pick<WorkParts, typeof DISPLAY_PARTS[number]>;
 type Section = { from: number; body: number; to: number; text: string; empty: boolean };
 type Sections = Partial<Record<WorkTextPart, Section>>;
 
+function frontStart(doc: Node): number {
+  const first = doc.firstChild;
+  return first?.type.name === "heading" && first.attrs.level === 1 ? first.nodeSize : 0;
+}
+
 function sectionsOf(doc: Node, includeText = true): Sections | null {
-  const sections: Sections = {};
+  const headings: { key: WorkTextPart | undefined; section: Section }[] = [];
   let current: Section | undefined;
-  let duplicate = false;
   doc.forEach((node, pos) => {
     if (node.type.name === "heading") {
-      current = undefined;
-      const key = TEXT_PARTS.find((name) => t[name] === node.textContent);
-      if (!key) return;
-      if (sections[key]) duplicate = true;
+      const key = node.attrs.level === 2 ? TEXT_PARTS.find((name) => t[name] === node.textContent) : undefined;
       const body = pos + node.nodeSize;
-      current = sections[key] = { from: pos, body, to: body, text: "", empty: true };
+      current = { from: pos, body, to: body, text: "", empty: true };
+      headings.push({ key, section: current });
     } else if (current) {
       current.to = pos + node.nodeSize;
       if (node.type.name !== "paragraph" || node.content.size > 0) current.empty = false;
     }
   });
-  if (duplicate) return null;
+
+  const sections: Sections = {};
+  const start = frontStart(doc);
+  const front = headings.findIndex(({ section }) => section.from === start);
+  for (const { key, section } of front < 0 ? [] : headings.slice(front)) {
+    if (key !== "declaration" && key !== "acknowledgments") break;
+    if (sections[key] || (key === "declaration" && sections.acknowledgments)) return null;
+    sections[key] = section;
+  }
+  const last = headings.at(-1);
+  if (last?.key === "biography") {
+    if (headings.at(-2)?.key === "biography") return null;
+    sections.biography = last.section;
+  }
+
   if (includeText) {
     for (const section of Object.values(sections)) {
       section.text = doc.textBetween(section.body, section.to, "\n", "");
@@ -47,6 +63,20 @@ export function readWorkParts(doc: Node, display: WorkPartsDisplay): WorkParts |
   if (!sections) return null;
   const part = (key: WorkTextPart) => ({ enabled: !!sections[key], text: sections[key]?.text ?? "" });
   return { ...display, declaration: part("declaration"), acknowledgments: part("acknowledgments"), biography: part("biography") };
+}
+
+function effectivePartText(key: WorkTextPart, text: string): string {
+  const input = storableText(text).replace(/\r\n?/g, "\n");
+  return key === "declaration" && !input.trim() ? t.declarationTemplate : input;
+}
+
+/** A same-name heading in the right slot can still contain ordinary text. */
+export function overwritesWorkPart(original: WorkParts, next: WorkParts): boolean {
+  return TEXT_PARTS.some((key) => {
+    const before = original[key];
+    const after = next[key];
+    return before.enabled && (!after.enabled || (before.text !== after.text && before.text !== effectivePartText(key, after.text)));
+  });
 }
 
 function insertWorkPartBlocks(tr: Transaction, pos: number, blocks: Node[]): boolean {
@@ -90,8 +120,7 @@ export function writeWorkParts(tr: Transaction, value: WorkParts): boolean {
       continue;
     }
     if (section?.text === part.text) continue;
-    const input = storableText(part.text).replace(/\r\n?/g, "\n");
-    const effective = key === "declaration" && !input.trim() ? t.declarationTemplate : input;
+    const effective = effectivePartText(key, part.text);
     if (section?.text === effective) continue;
     const paragraphs = effective.split("\n").map((line) => paragraph.create(null, line ? schema.text(line) : undefined));
     if (section) {
@@ -105,10 +134,8 @@ export function writeWorkParts(tr: Transaction, value: WorkParts): boolean {
       if (from !== to) tr.delete(from, to);
       if (!insertWorkPartBlocks(tr, from, paragraphs)) return false;
     } else {
-      const first = tr.doc.firstChild;
-      const afterTitle = first?.type === heading && first.attrs.level === 1 ? first.nodeSize : 0;
       const afterDeclaration = key === "acknowledgments" ? sectionsOf(tr.doc)?.declaration?.to : undefined;
-      const pos = key === "biography" ? tr.doc.content.size : afterDeclaration ?? afterTitle;
+      const pos = key === "biography" ? tr.doc.content.size : afterDeclaration ?? frontStart(tr.doc);
       const title = heading.create({ level: 2 }, schema.text(t[key]));
       if (!insertWorkPartBlocks(tr, pos, [title, ...paragraphs])) return false;
     }

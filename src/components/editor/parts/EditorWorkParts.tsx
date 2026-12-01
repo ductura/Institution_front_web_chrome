@@ -6,7 +6,7 @@ import type { Editor } from "@tiptap/react";
 
 import { WorkPartsDialog, type ContextualWorkPart } from "./WorkPartsDialog";
 import { workPartsMessages as t } from "./messages.hr";
-import { readWorkParts, readWorkPartsDisplay, workPartPositions, writeWorkParts, writeWorkPartsDisplay } from "./work-parts-document";
+import { overwritesWorkPart, readWorkParts, readWorkPartsDisplay, workPartPositions, writeWorkParts, writeWorkPartsDisplay } from "./work-parts-document";
 
 export function EditorWorkParts({ editor, storageKey, initialPart, onClose }: {
   editor: Editor; storageKey: string; initialPart?: ContextualWorkPart | null; onClose: () => void;
@@ -20,8 +20,10 @@ export function EditorWorkParts({ editor, storageKey, initialPart, onClose }: {
     <Dialog open title={t.title} error={t.ambiguous} onClose={onClose}
       actions={<Button onClick={onClose}>{t.close}</Button>} />
   );
+  const original = initial.parts;
   return (
-    <WorkPartsDialog value={initial.parts} declarationTemplate={t.declarationTemplate} initialPart={initialPart} onClose={onClose} onApply={(value) => {
+    <WorkPartsDialog value={original} declarationTemplate={t.declarationTemplate} initialPart={initialPart} onClose={onClose}
+      requiresConfirmation={(value) => overwritesWorkPart(original, value)} onApply={(value) => {
       if (editor.isDestroyed || !editor.isEditable || editor.state.doc !== initial.doc) return false;
       const tr = editor.state.tr;
       if (!writeWorkParts(tr, value) || !writeWorkPartsDisplay(storageKey, initial.display, value)) return false;

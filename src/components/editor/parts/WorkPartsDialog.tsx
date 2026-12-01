@@ -22,19 +22,31 @@ type WorkPartsDialogProps = {
   value: WorkParts;
   declarationTemplate?: string;
   initialPart?: ContextualWorkPart | null;
+  requiresConfirmation?: (parts: WorkParts) => boolean;
   onApply: (parts: WorkParts) => boolean;
   onClose: () => void;
 };
 
 /** Mount on opening. Edits remain a draft until the work accepts the whole change. */
-export function WorkPartsDialog({ value, declarationTemplate, initialPart, onApply, onClose }: WorkPartsDialogProps) {
+export function WorkPartsDialog({ value, declarationTemplate, initialPart, requiresConfirmation, onApply, onClose }: WorkPartsDialogProps) {
   const [draft, setDraft] = useState(value);
   const [error, setError] = useState<string>();
+  const [confirming, setConfirming] = useState(false);
   const initialField = useRef<HTMLTextAreaElement>(null);
 
   function update<Key extends keyof WorkParts>(key: Key, next: WorkParts[Key]) {
     setDraft((previous) => ({ ...previous, [key]: next }));
     setError(undefined);
+    setConfirming(false);
+  }
+
+  function apply() {
+    if (!confirming && requiresConfirmation?.(draft)) return setConfirming(true);
+    if (onApply(draft)) onClose();
+    else {
+      setConfirming(false);
+      setError(t.applyError);
+    }
   }
 
   function textPart(
@@ -61,8 +73,9 @@ export function WorkPartsDialog({ value, declarationTemplate, initialPart, onApp
   return (
     <Dialog open title={t.title} error={error} onClose={onClose} initialFocus={initialField} actions={<>
       <Button tone="quiet" onClick={onClose}>{t.cancel}</Button>
-      <Button onClick={() => { if (onApply(draft)) onClose(); else setError(t.applyError); }}>{t.done}</Button>
+      <Button onClick={apply}>{confirming ? t.confirmOverwrite : t.done}</Button>
     </>}>
+      {confirming && <p role="alert">{t.overwriteWarning}</p>}
       <h3>{t.front}</h3>
       <p>{t.frontHint}</p>
       {textPart("declaration", t.declaration, t.declarationText, declarationTemplate)}

@@ -35,6 +35,8 @@ export const workPartsMessages = {
   ]),
   settingsUnavailable: "Postavke citiranja trenutačno nisu dostupne.",
   applyError: "Promjene nije moguće primijeniti.",
+  overwriteWarning: "Ovim ćete zamijeniti ili ukloniti postojeći odjeljak i njegov sadržaj. Provjerite da je to dio rada koji želite urediti.",
+  confirmOverwrite: "Potvrdi izmjene postojećih odjeljaka",
   ambiguous: "U radu postoji više naslova istog dijela. Razlikujte naslove u tekstu.",
   close: "Zatvori",
   cancel: "Odustani",
