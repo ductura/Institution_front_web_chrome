@@ -65,7 +65,7 @@ function ThreadCard({ placed, current, readOnly, onChanged, onShow, onToast }: {
         {revision === null ? null : <span>{revision}</span>}
         <span>{c.state[thread.state]}</span>
       </header>
-      {range || pending ? null : <p className={styles.muted}>{c.notPlaced}</p>}
+      {thread.anchor !== null && !pending && !range && <p className={styles.muted}>{c.notPlaced}</p>}
       {thread.comments.map((entry) => (
         <p key={entry.id} className={styles.reply}>
           <span className={styles.muted}>{entryWho(entry)}</span>{" "}
