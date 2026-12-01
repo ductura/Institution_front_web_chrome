@@ -10,7 +10,7 @@ vi.mock("@/components/editor/LocalDocument", () => ({ useLocalSignedOut: () => s
 import { DraftPanelHost } from "./DraftPanelHost";
 import { EMPTY_PLAN, type DraftPlan } from "./draft-model";
 import { dropUnsavedMemory, unsavedPlans } from "./unsaved-plans";
-import type { PlanApi, PlanRead, PlanWrite } from "./plan-api";
+import { versionedTestApi, type PlanApi, type PlanRead, type PlanWrite } from "./plan-test-fixture";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -23,7 +23,7 @@ async function mount(plans: PlanApi, documentId: string | null = "doc-1", storag
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
-  await act(async () => { root!.render(createElement(DraftPanelHost, { editor: null, documentId, legacyKey, storage, plans })); });
+  await act(async () => { root!.render(createElement(DraftPanelHost, { editor: null, documentId, legacyKey, storage, plans: versionedTestApi(plans) })); });
   return host;
 }
 const api = (read: PlanRead | (() => PlanRead), write: PlanWrite = "saved") => {
@@ -52,7 +52,7 @@ describe("DraftPanelHost over the server plan", () => {
     document.body.append(host);
     root = createRoot(host);
     const key = `ductura.editor.work-parts:${JSON.stringify(["x", "doc-7"])}`;
-    await act(async () => { root!.render(createElement(DraftPanelHost, { editor: null, workId: key, storage: null, plans })); });
+    await act(async () => { root!.render(createElement(DraftPanelHost, { editor: null, workId: key, storage: null, plans: versionedTestApi(plans) })); });
     expect(plans.read).toHaveBeenCalledWith("doc-7", expect.any(AbortSignal));
   });
 
@@ -186,7 +186,8 @@ describe("DraftPanelHost over the server plan", () => {
     expect(writes.at(-1)!.question).toBe("Što je nit?");
   });
   it("forgets the kept edit once a write succeeds", async () => {
-    unsavedPlans.set("doc-6", { plan: { ...EMPTY_PLAN, question: "stara" }, base: EMPTY_PLAN });
+    unsavedPlans.set("doc-6", { plan: { ...EMPTY_PLAN, question: "stara" }, base: EMPTY_PLAN,
+      versions: { stateVersion: "0", lastClearedVersion: "0" } });
     const first = api({ kind: "ready", plan: EMPTY_PLAN });
     const el = await mount(first.plans, "doc-6");
     await click(byText(el, "Spremi ponovno"));
@@ -194,6 +195,18 @@ describe("DraftPanelHost over the server plan", () => {
     act(() => root?.unmount()); host?.remove(); root = null;
     const again = await mount(api({ kind: "ready", plan: { ...EMPTY_PLAN, question: "novo" } }).plans, "doc-6");
     expect((field(again, "Pitanje rada") as HTMLInputElement).value).toBe("novo");
+  });
+  it("shows a kept copy without versions only after authorization and never retries it", async () => {
+    unsavedPlans.set("doc-6", { plan: { ...EMPTY_PLAN, question: "stara kopija" }, base: EMPTY_PLAN });
+    const snapshot = api({ kind: "ready", plan: { ...EMPTY_PLAN, question: "spremljeno" } });
+    const el = await mount(snapshot.plans, "doc-6");
+    expect(el.textContent).toContain("Ova je kopija dostupna za pregled");
+    expect(field(el, "Pitanje rada")).toMatchObject({ value: "stara kopija", disabled: true });
+    await act(async () => { window.dispatchEvent(new Event("online")); });
+    expect(snapshot.writes).toHaveLength(0);
+    await click(byText(el, "Zadrži spremljeni plan"));
+    expect(field(el, "Pitanje rada")).toMatchObject({ value: "spremljeno", disabled: false });
+    expect(snapshot.writes).toHaveLength(0);
   });
   it("a reopened panel waits for the write the closed one left pending, and reads after it", async () => {
     const order: string[] = [];
@@ -212,7 +225,7 @@ describe("DraftPanelHost over the server plan", () => {
     document.body.append(next);
     root = createRoot(next);
     host = next;
-    await act(async () => { root!.render(createElement(DraftPanelHost, { editor: null, documentId: "doc-9", storage: null, plans: slow })); });
+    await act(async () => { root!.render(createElement(DraftPanelHost, { editor: null, documentId: "doc-9", storage: null, plans: versionedTestApi(slow) })); });
     expect(order).toEqual(["read", "write"]);
     await act(async () => { release("saved"); });
     expect(order).toEqual(["read", "write", "read"]);
