@@ -1,0 +1,12 @@
+.blocks { min-inline-size: 0; }
+.blocks > li + li { margin-block-start: 0.5rem; }
+.blocks > li { min-inline-size: 0; overflow-wrap: anywhere; }
+.scrollable { max-inline-size: 100%; overflow-x: auto; margin-block: 0.5rem; }
+.table { border-collapse: collapse; }
+.table[data-landscape="true"] { inline-size: max-content; }
+.table caption { text-align: start; font-weight: 600; }
+.table :is(th, td) { min-inline-size: 5rem; padding: 0.35rem 0.5rem; text-align: start; border: 1px solid var(--rule); }
+.table th, .table[data-striped="true"] tbody tr:nth-child(even) { background: var(--well); }
+.source { display: block; font-weight: normal; }
+.code { margin: 0; }
+.code pre { padding: 0.5rem; background: var(--well); white-space: pre; }

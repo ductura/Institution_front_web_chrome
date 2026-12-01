@@ -46,6 +46,50 @@ describe("ChangesSinceReview card (WEB-1704)", () => {
       .toEqual(FAKE_BLOCKS.map((b) => [b.change, expect.stringContaining(b.text)]));
   });
 
+  it("shows a submitted round, merged table, intact code and one-based move positions", async () => {
+    await show({ read: async () => ({ kind: "ready", snapshot: {
+      reviewedRevision: 3, currentRevision: 9, fromRevision: 2, toRevision: 5, changed: true,
+      blocks: [
+        { kind: "codeBlock", change: "removed", text: "prvi\n  drugi", caption: "Primjer", language: "js" },
+        { kind: "table", change: "added", header: true, stripes: true, landscape: true,
+          title: "Rezultati", source: "Izmišljena zbirka", headerFill: "#111111",
+          rows: [["Skup", "Mjera"], ["", "Broj"]], merges: [{ row: 0, column: 0, rowSpan: 2, columnSpan: 1 }],
+          cellFills: [{ row: 1, column: 1, color: "#eeeeee" }],
+        },
+        { kind: "paragraph", change: "unchanged", text: "Predani tekst." },
+      ],
+      moves: [
+        { nodeId: "m1", state: "moved", from: { position: 0, heading: null }, to: { position: 2, heading: "Metoda" } },
+        { nodeId: "m2", state: "changed", from: { position: 4, heading: "Nalazi" }, to: { position: 4, heading: "Nalazi" } },
+      ],
+    } }) });
+    expect(host!.textContent).toContain("Trenutačna verzija: 9.");
+    expect(host!.textContent).toContain("Usporedba predanih verzija: 2 – 5.");
+    expect([...host!.querySelectorAll("[data-change]")].map((item) => item.getAttribute("data-change")))
+      .toEqual(["removed", "added", "unchanged"]);
+    expect(host!.querySelector("pre > code")?.textContent).toBe("prvi\n  drugi");
+    expect(host!.querySelector("figcaption")?.textContent).toBe("Primjer, js");
+    const table = host!.querySelector("table")!;
+    expect(table.caption?.textContent).toBe("Rezultati Izvor: Izmišljena zbirka");
+    expect(table.dataset.striped).toBe("true");
+    expect(table.dataset.landscape).toBe("true");
+    expect(table.querySelector("th")?.scope).toBe("col");
+    expect(table.querySelector("th")?.rowSpan).toBe(2);
+    expect(table.querySelector("th")?.style.color).toBe("rgb(255, 255, 255)");
+    expect([...table.querySelectorAll("td")].map((cell) => cell.textContent)).toEqual(["Broj"]);
+    expect(host!.textContent).toContain("Premješteno: Bez naslova poglavlja, mjesto 1 → Metoda, mjesto 3");
+    expect(host!.textContent).toContain("Izmijenjeno: Nalazi, mjesto 5 → Nalazi, mjesto 5");
+  });
+
+  it("does not promise a full text when the server does not have a submitted round", async () => {
+    await show({ read: async () => ({ kind: "ready", snapshot: {
+      reviewedRevision: null, currentRevision: 9, fromRevision: null, toRevision: 5, changed: false, blocks: [], moves: [],
+    } }) });
+    expect(host!.textContent).toContain(text.noSubmittedRange);
+    expect(host!.textContent).not.toContain("Prikazan je cijeli tekst");
+    expect(host!.textContent).not.toContain(text.none);
+  });
+
   it("hides the review action when the contract has no route", async () => {
     await show({ read: async () => ready(3) });
     expect(buttons()).not.toContain(text.markReviewed);

@@ -50,7 +50,7 @@ import InterviewPage from "../interview/InterviewPage";
 import { interviewMessages } from "../interview/messages.hr";
 import { interviewPort } from "../interview/port";
 import ChangesSinceReview from "../changes-since-review/ChangesSinceReview";
-import { changesPort } from "../changes-since-review/port";
+import { teacherDetailChangesPort } from "../changes-since-review/port";
 import CommentBank from "../comment-bank/CommentBank";
 import { commentBankPort, draftCommentsPort } from "../comment-bank/port";
 import TeacherDirectEdit from "../direct-edit/TeacherDirectEdit";
@@ -256,7 +256,7 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
             <WorkMilestones key={`milestones:${documentId}`} documentId={documentId} call={rubricCall} />
             <ProposalsPanel documentId={documentId} send={proposalsPort} current={current} />
             {/* WEB-1704 (M6.7): changes since the last review, read from the server; marking only with a route. */}
-            <ChangesSinceReview key={`changes:${documentId}`} documentId={documentId} port={changesPort} />
+            <ChangesSinceReview key={`changes:${documentId}`} documentId={documentId} port={teacherDetailChangesPort} />
             <TeacherBibliographyHost documentId={documentId} submitted={view.submitted} />
             <SummaryCardBody outcome={summary.outcome} onReload={() => void summary.load()} />
             <ProvenanceMap documentId={documentId} />
