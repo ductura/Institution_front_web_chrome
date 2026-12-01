@@ -33,7 +33,7 @@ const ROLES: readonly { readonly name: string; readonly sessionRole: 'student' |
     account: 'demo-student',
     home: demoStudentHome,
     rows: [
-      { link: 'Moji zadaci', path: app('/zadaci'), heading: 'Vaš studentski prostor' },
+      { link: 'Moji zadaci', path: demoStudentHome, heading: 'Vaš studentski prostor' },
       { link: 'Moji kolegiji', path: app('/zadaci/kolegiji'), heading: 'Moji kolegiji' },
       { link: 'Moji radovi', path: app('/zadaci/radovi'), heading: 'Moji radovi' },
       // "Radni prostor" opens the student's current work.
@@ -52,7 +52,7 @@ const ROLES: readonly { readonly name: string; readonly sessionRole: 'student' |
     account: 'demo-teacher',
     home: demoTeacherHome,
     rows: [
-      { link: 'Moji kolegiji', path: app('/nastavnik'), heading: 'Moji kolegiji' },
+      { link: 'Moji kolegiji', path: demoTeacherHome, heading: 'Moji kolegiji' },
       { link: 'Brz put', path: app('/nastavnik/brz-put'), heading: 'Brz put' },
       { link: 'Radovi uz mentora', path: app('/nastavnik/mentorstva'), heading: 'Radovi uz mentora' },
       { link: 'Zbirni', path: app('/nastavnik/zbirni'), heading: 'Zbirni pregled' },
