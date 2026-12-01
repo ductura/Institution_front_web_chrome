@@ -492,6 +492,7 @@ export type Session = {
   readonly displayName: string | null;
   /** The institution's display name, shown in the shell. */
   readonly institution: string | null;
+  readonly institutionSlug: string | null;
 };
 
 export type SessionRead =
@@ -526,14 +527,19 @@ export function parseSession(body: unknown): Session | null {
   }
   const roles = ROLE_ORDER.filter((role) => found.has(role));
   const institution = own(body, "institution");
-  const institutionName = typeof institution === "object" && institution !== null
-    ? text(own(institution, "displayName")) ?? text(own(institution, "name"))
+  const institutionObject = typeof institution === "object" && institution !== null && !Array.isArray(institution)
+    ? institution
+    : null;
+  const institutionName = institutionObject !== null
+    ? text(own(institutionObject, "displayName")) ?? text(own(institutionObject, "name"))
     : text(institution);
+  const slug = institutionObject === null ? null : own(institutionObject, "slug");
   return {
     role: roles[0] ?? null,
     roles,
     displayName: text(own(body, "displayName")),
     institution: institutionName ?? text(own(body, "institutionName")),
+    institutionSlug: typeof slug === "string" && /^[a-z0-9-]{2,32}$/.test(slug) ? slug : null,
   };
 }
 

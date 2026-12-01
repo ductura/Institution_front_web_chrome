@@ -115,7 +115,7 @@ test("a student lands on Vaš studentski prostor with the institution's name, wi
   const errors = errorsOf(page);
   const seen = await fakeServer(page, { status: 200, body: { role: "student", displayName: "Iva Izmišljena", institution: { slug: "izm", displayName: INSTITUTION } } });
   await page.goto("/aplikacija/");
-  await expect(page).toHaveURL(/\/aplikacija\/zadaci$/);
+  await expect(page).toHaveURL("/aplikacija/fakultet/izm/zadaci");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Vaš studentski prostor");
   await expect(page.getByText("Izmišljeni zadatak 1")).toBeVisible();
   await expect(page.getByText(INSTITUTION)).toBeVisible();
@@ -128,8 +128,28 @@ test("a student lands on Vaš studentski prostor with the institution's name, wi
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Moji kolegiji");
   expect(seen.me).toBe(1);
   await page.goBack();
-  await expect(page).toHaveURL(/\/aplikacija\/zadaci$/);
+  await expect(page).toHaveURL("/aplikacija/fakultet/izm/zadaci");
   expect(errors).toEqual([]);
+});
+
+test("the session's faculty and role take precedence over a faculty address", async ({ page }) => {
+  const slug = "drugo-izmisljeno-uciliste";
+  await fakeServer(page, { status: 200, body: { roles: ["teacher"], institution: { slug, displayName: INSTITUTION } } });
+  const home = `/aplikacija/fakultet/${slug}/nastavnik`;
+  await page.goto("/aplikacija/");
+  await expect(page).toHaveURL(home);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Moji kolegiji");
+  await expect(page.getByText(INSTITUTION)).toBeVisible();
+  let studentReads = 0;
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/api/v1/student/assignments") studentReads += 1;
+  });
+  await page.goto("/aplikacija/fakultet/izm/zadaci");
+  await expect(page).toHaveURL(home);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Moji kolegiji");
+  expect(studentReads).toBe(0);
+  await page.goto("/aplikacija/nastavnik");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Moji kolegiji");
 });
 
 /** LOK-WEB-8: the administrator's three reads, answering with invented data. */

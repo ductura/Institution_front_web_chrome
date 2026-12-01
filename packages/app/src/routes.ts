@@ -289,6 +289,14 @@ export type Resolved =
   | { readonly kind: "noRole" }
   | { readonly kind: "notFound" };
 
+/** A faculty address names a view of the existing home, using the slug from /me. */
+export function signedInHome(role: ShellRole | null, institutionSlug: string | null): string {
+  const home = homeHref(role);
+  return institutionSlug !== null && (role === "student" || role === "teacher")
+    ? `/fakultet/${institutionSlug}${home}`
+    : home;
+}
+
 /**
  * What a path shows to a role. "/" leads to the role's own home; a page of
  * another role leads there too, since the server would refuse its reads
@@ -296,8 +304,13 @@ export type Resolved =
  * and for the operator (`accounts`, the session's account kinds) its own page.
  * A page kept for some account kinds refuses every other account.
  */
-export function resolve(route: string, role: ShellRole | null, accounts: readonly SessionRole[] = []): Resolved {
-  const home = homeHref(role);
+export function resolve(
+  route: string,
+  role: ShellRole | null,
+  accounts: readonly SessionRole[] = [],
+  institutionSlug: string | null = null,
+): Resolved {
+  const home = signedInHome(role, institutionSlug);
   const operator = role === null && accounts.includes("network_engineer");
   if (route === "/") {
     if (operator) return { kind: "redirect", to: OPERATOR_HOME };
@@ -308,7 +321,13 @@ export function resolve(route: string, role: ShellRole | null, accounts: readonl
     if (accounts.includes("institution_admin")) return { kind: "redirect", to: PROBLEM_REPORTS };
     return { kind: "notFound" };
   }
-  const page = PAGES.find((p) => pathMatches(p.path, route));
+  const facultyHome = /^\/fakultet\/[a-z0-9-]{2,32}\/(?:zadaci|nastavnik)$/.test(route);
+  if (facultyHome && route !== home) {
+    if (operator) return { kind: "redirect", to: OPERATOR_HOME };
+    return role === null ? { kind: "noRole" } : { kind: "redirect", to: home };
+  }
+  const pagePath = facultyHome ? homeHref(role) : route;
+  const page = PAGES.find((p) => pathMatches(p.path, pagePath));
   if (page === undefined) return { kind: "notFound" };
   if (page.accounts !== undefined) {
     return page.accounts.some((kind) => accounts.includes(kind)) ? { kind: "page", page } : { kind: "redirect", to: NO_ACCESS };
