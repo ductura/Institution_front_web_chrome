@@ -15,6 +15,8 @@ import { internalRoute, routeOf } from "../routes";
 import { hostText } from "../text";
 import { useHost } from "./context";
 import { AssignmentCards, NewCourseLink } from "./teacher/assignment-card/AssignmentCards";
+import { courseCopyMessages } from "./teacher/course-copy/messages.hr";
+import { courseCopyPath } from "./teacher/course-copy/model";
 import { CourseTasks, InterruptedPublish } from "./teacher/assignment-facts/AssignmentFacts";
 import { assignmentCardMessages as card } from "./teacher/assignment-card/messages.hr";
 import { teacherShellHr } from "./teacher/shell/messages.hr";
@@ -119,7 +121,13 @@ export function TeacherCoursesPage() {
     actions={(courses) => (courses.length > 0 ? <NewCourseLink /> : null)}
     ready={(courses) => <AssignmentCards courses={courses} here={appHref(base, "/nastavnik")}
       tasks={(course) => <CourseTasks course={course} />}
-      extra={(course) => <><CourseRhythm courseId={course.id} name={course.name} /><CourseTeachingTeam courseId={course.id} courseName={course.name} /><CourseQuestionnaires courseId={course.id} courseName={course.name} /></>} />} />;
+      extra={(course) => <>
+        {course.assignments.length > 0 && <div className="acts"><a className="btn secondary small" href={appHref(base, courseCopyPath(course.id))} aria-label={courseCopyMessages.cardLink + " " + course.name + ", " + course.academicYear}>
+          {courseCopyMessages.cardLink}
+        </a></div>}
+        <CourseRhythm courseId={course.id} name={course.name} /><CourseTeachingTeam courseId={course.id} courseName={course.name} />
+        <CourseQuestionnaires courseId={course.id} courseName={course.name} />
+      </>} />} />;
 }
 
 /** N-16 "Radovi uz mentora" over teacher.mentorships.get. */

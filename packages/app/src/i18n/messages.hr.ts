@@ -64,6 +64,7 @@ export const pageLabelsHr = {
   courseStudents: "Popis studenata",
   groupOverview: "Pregled grupe",
   commentBankPage: "Banka komentara",
+  courseCopy: "Prijenos zadataka",
   courseAggregate: "Zbirni pregled kolegija",
   receiptCheck: "Provjera potvrde",
   originThresholds: "Pragovi po vrsti podrijetla",
