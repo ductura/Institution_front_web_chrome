@@ -55,9 +55,13 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
   test("1440: the tools are one row, as the prototype's #tools", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await open(page);
-    const top = async (name: string) => (await page.getByRole("button", { name: new RegExp(`^${name}`) }).first().boundingBox())!.y;
-    const first = await top("Umetni");
-    for (const name of ["Izvezi", "Pomoć", "Naredbe"]) expect(Math.abs((await top(name)) - first)).toBeLessThanOrEqual(8);
+    const top = async (tool: string) => {
+      const button = page.locator(`[data-editor-chrome] button[data-tool="${tool}"]`);
+      await expect(button).toBeVisible();
+      return (await button.boundingBox())!.y;
+    };
+    const first = await top("insert");
+    for (const tool of ["export", "view", "commands"]) expect(Math.abs((await top(tool)) - first)).toBeLessThanOrEqual(8);
     // "Pregled ispisa" stays the first entry of "Izvezi ▾"; on the bar it is not repeated.
     await expect(page.locator("[data-editor-chrome] [data-print-open]")).toBeHidden();
   });

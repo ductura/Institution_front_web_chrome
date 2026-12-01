@@ -45,7 +45,7 @@ test("the first work shows a short notice, no scrim, the keyboard stays; 'Pokaž
   await server(page);
   await open(page);
   await expect(guide(page)).toBeVisible();
-  await expect(guide(page)).toContainText("Kratki vodič kroz editor uvijek je u izborniku Prikaz → Prvi koraci.");
+  await expect(guide(page)).toContainText("Kratki vodič kroz editor možete ponovno otvoriti putem stavke „Prvi koraci”.");
   await expect(guide(page)).not.toContainText("Korak 1 od 3");
   await expect(guide(page).getByRole("heading", { name: "Prvi koraci" })).not.toBeFocused();
   // EDF-2 (P3): a short card, not a dialog over the panel or the text.
