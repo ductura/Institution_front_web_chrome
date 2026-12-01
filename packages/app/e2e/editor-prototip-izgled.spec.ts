@@ -66,6 +66,25 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await expect(page.locator("[data-editor-chrome] [data-print-open]")).toBeHidden();
   });
 
+  for (const width of [1051, 1280, 1440]) {
+    test(`${width}: editing tools start at the left and document actions reach the right edge`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await open(page);
+      const bar = page.locator("[data-student-tools]");
+      const undo = bar.locator('button[data-toolbar-action="undo"]');
+      const commands = bar.locator('button[data-tool="commands"]');
+      await expect(undo).toBeVisible();
+      await expect(commands).toBeVisible();
+      const row = (await bar.boundingBox())!;
+      const first = (await undo.boundingBox())!;
+      const last = (await commands.boundingBox())!;
+      expect(Math.abs(first.x - row.x)).toBeLessThanOrEqual(1);
+      expect(Math.abs(row.x + row.width - last.x - last.width)).toBeLessThanOrEqual(3);
+      expect(Math.abs(first.y + first.height / 2 - last.y - last.height / 2)).toBeLessThan(3);
+      expect(await bar.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    });
+  }
+
   test("1440: the tools are the prototype's icons, each keeps its name and tells it on hover", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await open(page);

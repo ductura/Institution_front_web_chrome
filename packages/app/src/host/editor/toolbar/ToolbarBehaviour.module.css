@@ -42,9 +42,14 @@
 .wrap[data-compact="true"] .counters { flex-wrap: wrap; }
 
 @media (pointer: fine) and (min-width: 1051px) {
-  :global([data-student-tools]):has(> .wrap) { justify-content: center; }
   :global(:root[data-editor-look] [data-editor-chrome] [data-student-tools]) > :global(button[data-tool="find"]) { margin-inline-start: 0; }
-  :global([data-student-tools]) > :global([data-toolbar-spacer]) { flex: 0 0 20px; }
+  /* The prototype's spacer takes the room between the writing tools and the document actions. */
+  :global([data-student-tools]) > :global([data-toolbar-spacer]) { flex: 1 1 0; }
+  /* The zero-width button text leaves the accessible name without spacing the icons apart. */
+  :global(:root[data-editor-look] [data-editor-chrome] [data-student-tools])
+    > :global(button:is([data-tool="find"], [data-tool="view"], [data-tool="export"], [data-tool="focus"], [data-tool="commands"])) {
+    column-gap: 0;
+  }
   :global([data-student-tools]) > :global([data-tool="help"]) { display: none; }
   :global([data-student-tools]) > :global([data-tool="marks"])::after {
     content: "▾";
