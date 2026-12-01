@@ -2,6 +2,7 @@ import { navFor, type ShellRole } from "../../../../src/components/shell/nav.ts"
 
 import type { Page } from "../routes";
 import type { Catalogues } from "./catalogue";
+import { courseCopyMessages } from "../host/teacher/course-copy/messages.hr";
 
 type Label = (c: Catalogues) => string;
 
@@ -30,6 +31,7 @@ const LABELS: Readonly<Record<string, Label>> = {
   "/nastavnik/kolegiji/[courseId]/grupe/[grupa]": (c) => c.app.pages.groupOverview,
   "/nastavnik/banka-komentara": (c) => c.app.pages.commentBankPage,
   "/nastavnik/kolegiji/[courseId]/zbirno": (c) => c.app.pages.courseAggregate,
+  "/nastavnik/kolegiji/[courseId]/prijenos": () => courseCopyMessages.title,
   "/nastavnik/rad/[id]": (c) => c.t.liveView.context,
   "/nastavnik/rad/[id]/reprodukcija": (c) => c.t.replay.titleTeacher,
   "/nastavnik/rad/[id]/predaja": (c) => c.work.receipt.title,
