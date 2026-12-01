@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { REVISION_ZERO_JCS, REVISION_ZERO_SHA256 } from "../../packages/editor-core/src/document/document/revision-zero";
+import { FIXTURE_V4 } from "../../packages/editor-core/src/document/document/fixture-v4";
 import { canonicalizeJcs } from "../../packages/editor-core/src/document/forensics/jcs";
 
 import {
@@ -51,6 +52,19 @@ describe("readLiveState", () => {
     expect(String(url)).toBe(`${ORIGIN}/api/v1/live/rad%2F1%3Fx`);
     expect(init).toMatchObject({ method: "GET", credentials: "same-origin", cache: "no-store" });
     expect(headersOf(init)).toEqual({ "ductus-protocol": "1" });
+  });
+
+  it("accepts a canonical submitted v4 document only at its exact hash", async () => {
+    const bytes = canonicalizeJcs(FIXTURE_V4);
+    const hash = await sha256(bytes);
+    expect(await readLiveState(DOC, null, async () => reply(200, bytes, hash, "submitted")))
+      .toEqual({ kind: "state", document: FIXTURE_V4, hash, submitted: true });
+    expect(await readLiveState(DOC, null, async () => reply(200, bytes, REVISION_ZERO_SHA256, "submitted")))
+      .toEqual({ kind: "unavailable" });
+    const pretty = JSON.stringify(FIXTURE_V4, null, 2);
+    const prettyHash = await sha256(pretty);
+    expect(await readLiveState(DOC, null, async () => reply(200, pretty, prettyHash, "submitted")))
+      .toEqual({ kind: "unavailable" });
   });
 
   it("names the document it already holds and reads 304 for that document as unchanged", async () => {
