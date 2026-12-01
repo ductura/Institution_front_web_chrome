@@ -64,14 +64,14 @@ test("the roster links to the chosen group's overview, with exact numbers and na
   await expect(page.getByTestId("grupa-student").locator(".title")).toHaveText(["Luka Babić", "Iva Horvat", "Ana Šarić"]);
   const counts = page.getByTestId("grupa-zadatak");
   await expect(counts).toHaveCount(2);
-  await expect(counts.nth(0)).toContainText("Seminarski rad");
+  await expect(counts.nth(0)).toContainText("Izmišljeni seminar");
   await expect(counts.nth(0)).toContainText("Predano: 1. Nepredano: 2.");
   await expect(counts.nth(1)).toContainText("Predano: 2. Nepredano: 1.");
   const missing = page.getByTestId("grupa-nepredano");
   await expect(missing.nth(0)).toContainText("Luka Babić, Iva Horvat");
   await expect(missing.nth(1)).toContainText("Iva Horvat");
-  await expect(page.getByTestId("grupa-student").filter({ hasText: "Luka Babić" })).toContainText("Seminarski rad: Nije započeto");
-  await expect(page.getByTestId("grupa-student").filter({ hasText: "Iva Horvat" })).toContainText("Seminarski rad: U tijeku");
+  await expect(page.getByTestId("grupa-student").filter({ hasText: "Luka Babić" })).toContainText("Izmišljeni seminar: Nije započeto");
+  await expect(page.getByTestId("grupa-student").filter({ hasText: "Iva Horvat" })).toContainText("Izmišljeni seminar: U tijeku");
   // Other groups and the student without a group are in no overview.
   await expect(page.getByText("Zorić")).toHaveCount(0);
   await expect(page.getByText("Bezgrupić")).toHaveCount(0);

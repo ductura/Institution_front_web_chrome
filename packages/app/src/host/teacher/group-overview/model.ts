@@ -50,7 +50,7 @@ export function stateOf(work: RosterWork): GroupWorkState {
 
 /** Without a title the assignment is shown as in N-04: by its type, else by the neutral word (C-23). */
 export function assignmentLabel(work: RosterWork): string {
-  return (work.workType !== null && text.workType[work.workType]) || work.title || text.fallbackWork;
+  return work.title || (work.workType !== null && text.workType[work.workType]) || text.fallbackWork;
 }
 
 export function stateWords(state: GroupWorkState): string {

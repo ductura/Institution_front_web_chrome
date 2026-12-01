@@ -29,6 +29,23 @@ describe("group overview model", () => {
       ["b", "Seminarski rad", 1, 2, 0, ["Ivan Babić", "Ana Šarić"]],
     ]);
   });
+  it("keeps different assignment titles for two works of the same type", () => {
+    const o = groupOverview([
+      student("1", "Ana Šarić", "G1", [
+        work("a", "submitted", { title: "Prvi esej" }),
+        work("b", "writing", { title: "Drugi esej" }),
+      ]),
+      student("2", "Ivan Babić", "G1", [
+        work("a", "submitted", { title: "Prvi esej" }),
+        work("b", "not_submitted", { title: "Drugi esej" }),
+      ]),
+    ], "G1");
+    if (o.kind !== "ready") throw new Error("ready expected");
+    expect(o.assignments).toEqual([
+      { assignmentId: "a", label: "Prvi esej", submitted: 2, notSubmitted: 0, unknown: 0, missing: [] },
+      { assignmentId: "b", label: "Drugi esej", submitted: 0, notSubmitted: 2, unknown: 0, missing: ["Ivan Babić", "Ana Šarić"] },
+    ]);
+  });
   it("applies no suppression threshold: a group of one student shows its exact numbers and name", () => {
     const o = groupOverview(ROSTER, "G2");
     if (o.kind !== "ready") throw new Error("ready expected");
