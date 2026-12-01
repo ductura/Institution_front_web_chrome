@@ -5,7 +5,7 @@
 // server is faked per test (page.route over the contract defaults); invented people and courses only.
 import AxeBuilder from "@axe-core/playwright";
 
-import { BLOCKING, WCAG_TAGS } from "./a11y/check";
+import { BLOCKING, setTheme, WCAG_TAGS } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
 
 const K1 = "7c1d0e9f-8a7b-4c6d-9e5f-4a3b2c1d0e11";
@@ -133,6 +133,62 @@ async function axe(page: Page) {
 }
 
 const shown = (page: Page) => page.getByTestId("n04-student").locator(".title");
+
+for (const width of [320, 390, 1280]) {
+  test(`VIZ-POLIR-3: both task pickers show the full title and deadline at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await teacher(page);
+    const longTitle = "Izmišljeni završni rad o istraživanju lokalnih medija i izbornih kampanja u manjim gradovima";
+    await page.route("**/api/v1/teacher/courses", (route) => route.fulfill(json({ courses: [{
+      ...COURSE,
+      assignments: COURSE.assignments.map((task) => task.id === A2 ? { ...task, title: longTitle } : task),
+    }] })));
+    await page.goto("/aplikacija/nastavnik");
+
+    for (const [label, name, suffix] of [
+      ["Produljenje roka…", "Produljenje roka", "produljenje"],
+      ["Izvoz za Merlin…", "Izvoz za Merlin", "merlin"],
+    ] as const) {
+      const trigger = page.getByRole("button", { name: label, exact: true });
+      await expect(trigger).toHaveAttribute("aria-haspopup", "dialog");
+      await trigger.focus();
+      await page.keyboard.press("Enter");
+      const dialog = page.getByRole("dialog", { name, exact: true });
+      const field = dialog.getByRole("combobox", { name: "Zadatak", exact: true });
+      const selected = dialog.locator("[data-selected-task]");
+      await expect(field).toHaveValue("");
+      await expect(selected).toHaveCount(0);
+
+      await field.focus();
+      await page.keyboard.press("End");
+      await expect(field).toHaveValue(A2);
+      await expect(selected).toHaveText(`${longTitle}, rok 30. 6. 2099. u 23:59`);
+      await expect(dialog.getByRole("link", { name: "Nastavi", exact: true })).toHaveAttribute(
+        "href", `/aplikacija/nastavnik/zadatak/${A2}/${suffix}`,
+      );
+
+      await page.evaluate(() => document.fonts.ready);
+      for (const theme of ["light", "dark"] as const) {
+        await setTheme(page, theme);
+        const geometry = await selected.evaluate((element) => {
+          const rect = element.getBoundingClientRect();
+          const range = document.createRange();
+          range.selectNodeContents(element);
+          return {
+            textOutside: Math.max(0, ...[...range.getClientRects()].map((line) => Math.ceil(line.right - rect.right))),
+            documentOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          };
+        });
+        expect(geometry).toEqual({ textOutside: 0, documentOverflow: 0 });
+        expect(await axe(page), `axe ${suffix} ${width}px ${theme}`).toEqual([]);
+      }
+
+      await page.keyboard.press("Escape");
+      await expect(dialog).toHaveCount(0);
+      await expect(trigger).toBeFocused();
+    }
+  });
+}
 
 test("NZ-11: the roster filters by state, orders by surname or by state and counts who has not started", async ({ page }) => {
   await teacher(page);

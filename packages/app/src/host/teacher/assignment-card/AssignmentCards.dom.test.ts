@@ -107,6 +107,7 @@ describe("N-01 course card entries (NZ-1, NZ-2)", () => {
       select.dispatchEvent(new Event("change", { bubbles: true }));
     });
     const go = [...dialog.querySelectorAll("a")].find((a) => a.textContent === t.pickGo)!;
+    expect(dialog.querySelector("[data-selected-task]")?.textContent).toBe("Prikaz članka, rok 8. 11. 2020. u 23:59");
     expect(go.getAttribute("href")).toBe(`/aplikacija/nastavnik/zadatak/${A2}/produljenje`);
   });
 
@@ -119,6 +120,7 @@ describe("N-01 course card entries (NZ-1, NZ-2)", () => {
       select.dispatchEvent(new Event("change", { bubbles: true }));
     });
     const go = [...host.querySelectorAll("dialog a")].find((a) => a.textContent === t.pickGo)!;
+    expect(host.querySelector("[data-selected-task]")?.textContent).toBe("Kućno kompostiranje, rok 15. 12. 2099. u 23:59");
     expect(go.getAttribute("href")).toBe(`/aplikacija/nastavnik/zadatak/${A1}/merlin`);
   });
 
