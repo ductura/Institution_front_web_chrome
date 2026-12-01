@@ -14,7 +14,7 @@ import type { ReactNode } from "react";
 
 import type { SessionMark } from "@/client/session-marks";
 import { placeThreads } from "@/components/teacher/comment-place";
-import LiveText, { liveStopped, openMarks, useLiveView } from "@/components/teacher/LiveText";
+import LiveText, { liveStopped, openMarks, useLiveView, type LiveTextProps } from "@/components/teacher/LiveText";
 import RecordLimits from "@/components/teacher/RecordLimits";
 import SummaryCard from "@/components/teacher/SummaryCard";
 import { useComments } from "@/components/teacher/TeacherComments";
@@ -22,12 +22,13 @@ import { messagesHr as t } from "@/lib/i18n/messages.hr";
 
 import styles from "./TeacherViewSheet.module.css";
 
-export default function TeacherViewSheet({ documentId, session, heading }: {
+export default function TeacherViewSheet({ documentId, session, heading, renderV4 }: {
   /** The document id returned for the student's own assignment, never the address. */
   documentId: string;
   session: SessionMark | null;
   /** The sheet's h1, the same as in writing. */
   heading: ReactNode;
+  renderV4?: LiveTextProps["renderV4"];
 }) {
   const { view, current } = useLiveView(documentId, session);
   const stopped = liveStopped(view);
@@ -38,7 +39,7 @@ export default function TeacherViewSheet({ documentId, session, heading }: {
   return (
     <div className="sheet-area">
       <p className={`sheet-note ${styles.lead}`}>{t.workspace.teacherViewLead}</p>
-      <LiveText view={view} marks={marks} heading={heading} />
+      <LiveText view={view} marks={marks} heading={heading} renderV4={renderV4} />
       <div className={styles.after}>
         {stopped ? null : <SummaryCard documentId={documentId} current={current} />}
         <RecordLimits />

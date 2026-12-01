@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { REVISION_ZERO_JCS } from "../../editor-core/src/document/document/revision-zero";
+import { FIXTURE_V4 } from "../../editor-core/src/document/document/fixture-v4";
 import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
 import { expect, test, type Page } from "./fixtures/test";
 
@@ -12,9 +13,12 @@ const TEXT = "Objavljena rečenica iz izmišljenog rada.";
 const DUE = "2099-12-15T22:59:00.000Z";
 const PATH = `/aplikacija/rad/${ID}`;
 
-async function server(page: Page, { noticeFirst = false, listed = ID }: { noticeFirst?: boolean; listed?: string } = {}) {
+async function server(page: Page, { noticeFirst = false, listed = ID, submittedV4 = false }: {
+  noticeFirst?: boolean; listed?: string; submittedV4?: boolean;
+} = {}) {
   const live: { method: string; path: string }[] = [];
   let workReads = 0;
+  const state = submittedV4 ? "submitted" : "in_progress";
   const editorWrites: string[] = [];
   page.on("request", (request) => {
     const path = new URL(request.url()).pathname;
@@ -30,23 +34,25 @@ async function server(page: Page, { noticeFirst = false, listed = ID }: { notice
     json: { courses: [{ id: COURSE, name: "Izmišljeni kolegij", assignments: [{ id: ID, title: TITLE, dueAt: DUE, noticeFirst }] }] },
   }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({
-    json: { assignments: [{ assignmentId: ID, workState: "in_progress" }] },
+    json: { assignments: [{ assignmentId: ID, workState: state }] },
   }));
   await page.route("**/api/v1/student/works", (route) => {
     workReads += 1;
     return route.fulfill({ json: { works: [{
       workId: DOC, assignmentId: listed, assignmentTitle: TITLE, courseId: COURSE, courseName: "Izmišljeni kolegij",
-      academicYear: "2099/2100", dueAt: DUE, revision: 1, state: "in_progress", submittedAt: null, language: "hr", workKind: "text",
+      academicYear: "2099/2100", dueAt: DUE, revision: 1, state, submittedAt: submittedV4 ? DUE : null, language: "hr", workKind: "text",
     }] } });
   });
   const doc = JSON.parse(REVISION_ZERO_JCS);
   doc.nodes[0].children = [{ type: "text", text: TEXT, marks: [] }];
-  const body = canonicalizeJcs(doc);
+  const body = canonicalizeJcs(submittedV4 ? FIXTURE_V4 : doc);
   const etag = `"${createHash("sha256").update(body).digest("hex")}"`;
   await page.route("**/api/v1/live/**", (route) => {
     const request = route.request();
     live.push({ method: request.method(), path: new URL(request.url()).pathname });
-    return route.fulfill({ body, contentType: "application/json", headers: { etag } });
+    return route.fulfill({
+      body, contentType: "application/json", headers: submittedV4 ? { etag, "ductus-live-state": "submitted" } : { etag },
+    });
   });
   return { live, editorWrites, reads: () => workReads };
 }
@@ -70,6 +76,16 @@ for (const width of [1440, 400]) {
     await expect(page).toHaveURL(new RegExp(`${PATH}$`));
   });
 }
+
+test("the student preview renders rich blocks of a verified submitted V4 work", async ({ page }) => {
+  await server(page, { submittedV4: true });
+  await page.goto(`${PATH}/nastavnik`);
+  const sheet = page.locator('[role="document"]');
+  await expect(sheet.getByRole("heading", { name: "Kućno kompostiranje" })).toBeVisible();
+  await expect(sheet.getByRole("table")).toBeVisible();
+  await expect(sheet.locator("[data-image]")).toBeVisible();
+  await expect(sheet.locator('[contenteditable="true"]')).toHaveCount(0);
+});
 
 test("the notice takes precedence over reading the published text", async ({ page }) => {
   const read = await server(page, { noticeFirst: true });
