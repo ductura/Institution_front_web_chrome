@@ -20,6 +20,7 @@ import styles from "./ToolbarBehaviour.module.css";
 
 const MORE_ID = "more";
 export const ToolbarMenuLayer = createContext<HTMLElement | null>(null);
+export const CloseToolbarOverflow = createContext<(() => void) | null>(null);
 const PHONE = "(max-width: 640px)";
 const phoneMedia = () => typeof window.matchMedia === "function" ? window.matchMedia(PHONE) : null;
 const onPhone = () => phoneMedia()?.matches ?? false;
@@ -347,10 +348,12 @@ export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], f
             }}>
             <div className={styles.overflowContent}>
               {moreItems.map((item) => <Button key={item.id} tone="quiet" disabled={item.disabled} onClick={() => selectMore(item.id)}>{item.label}</Button>)}
-              <ToolbarMenuLayer.Provider value={menuLayer}>
-                {context}
-                {overflowTools}
-              </ToolbarMenuLayer.Provider>
+              <CloseToolbarOverflow.Provider value={closeMore}>
+                <ToolbarMenuLayer.Provider value={menuLayer}>
+                  {context}
+                  {overflowTools}
+                </ToolbarMenuLayer.Provider>
+              </CloseToolbarOverflow.Provider>
             </div>
             <div ref={setMenuLayer} />
           </div>
