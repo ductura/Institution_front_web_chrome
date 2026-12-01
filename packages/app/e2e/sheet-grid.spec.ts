@@ -12,7 +12,7 @@ import {
   type Sheet, type SheetDocument, type SheetStep,
 } from "../../editor-core/src/sheet/index";
 import type { EvidenceSegmentTransaction, PendingTransaction } from "../../editor-core/src/sync/journal-types";
-import { axe, hiddenFocus, setTheme } from "./a11y/check";
+import { axe, hiddenFocus, setTheme, type Theme } from "./a11y/check";
 
 import { skipGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
@@ -67,6 +67,13 @@ async function fill(page: Page, ref: string, text: string, finish = "Enter") {
   await page.keyboard.press("Control+a");
   await page.keyboard.type(text);
   await page.keyboard.press(finish);
+}
+
+async function openSheetForAccessibility(page: Page, theme: Theme) {
+  await openSheet(page);
+  await fill(page, "A1", "5");
+  await fill(page, "B1", "=A1*2");
+  await setTheme(page, theme);
 }
 
 async function editDuringFirstSave(page: Page, edit: () => Promise<void>) {
@@ -225,13 +232,18 @@ for (const width of [1250, 400]) {
     });
 
     for (const theme of ["dark", "light"] as const) {
-      test(`axe and visible focus (${theme})`, async ({ page }, info) => {
-        await openSheet(page);
-        await fill(page, "A1", "5");
-        await fill(page, "B1", "=A1*2");
-        await setTheme(page, theme);
-        await axe(page, info, `sheet-grid-${width}-${theme}`);
-        expect(await hiddenFocus(page, 20)).toEqual([]);
+      test.describe(theme, () => {
+        // Keep these fresh page contexts on the same worker to avoid two copies of the same grid competing.
+        test.describe.configure({ mode: "default" });
+        test("axe", async ({ page }, info) => {
+          await openSheetForAccessibility(page, theme);
+          await test.step("scan the full page with axe", () => axe(page, info, `sheet-grid-${width}-${theme}`, { singleDocument: true }));
+        });
+
+        test("visible focus", async ({ page }) => {
+          await openSheetForAccessibility(page, theme);
+          expect(await hiddenFocus(page, 20)).toEqual([]);
+        });
       });
     }
   });
