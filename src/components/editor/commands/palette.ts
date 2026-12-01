@@ -13,12 +13,13 @@ import { convertBlock, copyText, insertHole } from "../toolbar-menu";
 import { editorCommandsHr as text } from "./messages.hr";
 import { requestPanel } from "../layout-prefs/open-panel";
 import { askPrintPreview } from "../print-export/print-event";
+import { abbreviationsHr } from "../../../../packages/app/src/host/editor/abbreviations/messages.hr";
 import { askComment } from "../../../../packages/app/src/host/editor/comments/ask-comment";
 import { slashCommandsOf } from "../../../../packages/app/src/host/editor/slash-commands";
 import { insertSourceAction } from "../../../../packages/app/src/host/editor/sources-mention/new-source-request";
 
 type Action = Command & { run?: () => void };
-type EditorToolActions = Partial<Record<"table" | "image" | "docx", () => void>>;
+type EditorToolActions = Partial<Record<"table" | "image" | "docx" | "abbreviations", () => void>>;
 const editorToolbarActions = new WeakMap<Editor, EditorToolActions>();
 
 export function registerEditorToolbarActions(editor: Editor, actions: EditorToolActions) {
@@ -66,6 +67,7 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
     action("xref", t.toolbar.insertItems.xref, later(offered.ref), "/ref", !state.editable || !offered.ref),
     // ED-122: Fraza opens "Fraze" through "/fraza" (ED-94), whenever the toolbar offers it.
     action("phrase", t.toolbar.insertItems.phrase, later(offered.fraza), "/fraza", !state.editable || !offered.fraza),
+    ...(tools?.abbreviations ? [action("abbreviations", abbreviationsHr.title, later(tools.abbreviations), abbreviationsHr.toggle)] : []),
     // A comment stands on the selected text, as the selection bubble's Komentar.
     action("comment", text.comment, edit(() => { requestPanel("comments"); askComment(""); }), text.selectedText,
       !state.editable || !selected),
