@@ -4,8 +4,9 @@ import { useEffect, useState, type ReactNode } from "react";
 import type { Editor } from "@tiptap/react";
 import type { Attrs, Node } from "@tiptap/pm/model";
 import { NodeSelection } from "@tiptap/pm/state";
+import { createPortal } from "react-dom";
 
-import { numberedHeadings } from "@/editor/chapter-numbers";
+import { crossReferenceTargets } from "@/editor/cross-references";
 import { CrossReferenceDialog } from "../crossref/CrossReferenceDialog";
 import { FootnoteDialog } from "./FootnoteDialog";
 import { insertAcademicAtom, supportsAcademicAtoms, type AcademicAtom } from "./inline-atoms";
@@ -41,9 +42,9 @@ export function useV3EditorDialogs(
       const hit = view.posAtCoords(new DOMRect(event.clientX, event.clientY));
       if (hit && hit.inside >= 0 && inspect(hit.inside)) event.preventDefault();
     };
-    // The footnote mark is a focusable button (role=button, tabindex=0): Enter and Space open it as a click does.
+    // Both inline marks are focusable buttons: Enter and Space inspect them too.
     const markPos = (event: KeyboardEvent) => {
-      const mark = event.target instanceof Element ? event.target.closest("[data-footnote]") : null;
+      const mark = event.target instanceof Element ? event.target.closest("[data-footnote], [data-cross-reference]") : null;
       const holder = mark?.parentNode;
       if (!mark || !holder || !view.dom.contains(mark)) return null;
       return view.posAtDOM(holder, Array.prototype.indexOf.call(holder.childNodes, mark));
@@ -74,10 +75,10 @@ export function useV3EditorDialogs(
 
   if (!active || !request) return { openInsert, dialog: null };
   const close = () => setRequest(null);
-  // Closing a footnote returns the caret to the text, so writing continues where it was left.
+  const focusEditor = () => requestAnimationFrame(() => { if (!active.isDestroyed) active.view.focus(); });
   const closeToEditor = () => {
     close();
-    requestAnimationFrame(() => { if (!active.isDestroyed) active.view.focus(); });
+    focusEditor();
   };
   const writable = () => !active.isDestroyed && active.isEditable && active.state.doc === request.document;
   const insert = (attrs: Attrs) => {
@@ -118,19 +119,40 @@ export function useV3EditorDialogs(
     }
   } else if (request.mode === "insert") {
     dialog = <CrossReferenceDialog mode="insert" document={active.state.doc}
-      onInsert={(targetId) => insert({ targetId })} onClose={close} />;
+      anchor={active.view.dom} getAnchorRect={() => active.view.coordsAtPos(active.state.selection.from)}
+      onInsert={(targetId) => {
+        const applied = insert({ targetId });
+        if (applied) focusEditor();
+        return applied;
+      }} onClose={close} />;
   } else {
     const targetId = request.node.attrs.targetId;
+    const dom = active.view.nodeDOM(request.pos);
     const follow = (id: string) => {
       if (active.isDestroyed) return;
-      const heading = numberedHeadings(active.state.doc).find((candidate) => candidate.id === id);
-      if (!heading) return;
-      active.chain().setTextSelection(heading.pos + 1).scrollIntoView().run();
-      close();
-      requestAnimationFrame(() => { if (!active.isDestroyed) active.view.focus(); });
+      const target = crossReferenceTargets(active.state.doc).find((candidate) => candidate.id === id);
+      if (!target) return;
+      const chain = active.chain();
+      if (active.state.doc.nodeAt(target.pos)?.isTextblock) chain.setTextSelection(target.pos + 1);
+      else chain.setNodeSelection(target.pos);
+      chain.scrollIntoView().run();
+      closeToEditor();
     };
-    if (typeof targetId === "string") dialog = <CrossReferenceDialog mode="read" document={active.state.doc}
-      targetId={targetId} onFollow={follow} onRemove={writable() ? () => change() : undefined} onClose={close} />;
+    const remove = writable() ? () => {
+      const applied = change();
+      if (applied) focusEditor();
+      return applied;
+    } : undefined;
+    if (typeof targetId === "string") dialog = <CrossReferenceDialog key={request.pos} mode="read" document={active.state.doc}
+      anchor={dom instanceof HTMLElement ? dom : active.view.dom}
+      targetId={targetId} onFollow={follow} onRemove={remove} onClose={close} />;
   }
-  return { openInsert, dialog };
+  // The caret and marker use viewport coordinates. Mount these popovers
+  // outside the toolbar so its flex rules cannot override their width.
+  return {
+    openInsert,
+    dialog: request.kind === "crossReference" && dialog
+      ? createPortal(dialog, active.view.dom.ownerDocument.body)
+      : dialog,
+  };
 }
