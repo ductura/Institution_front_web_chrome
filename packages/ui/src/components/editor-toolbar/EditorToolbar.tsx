@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import { Icon, type IconName } from "../../icons/icons";
 import { editorToolbarHr } from "./messages.hr";
@@ -12,6 +12,8 @@ export type EditorToolbarAction = {
   /** The accessible name; also the visible text above 640 px. */
   label: string;
   icon: IconName;
+  visual?: ReactNode;
+  popup?: "menu" | "dialog";
   onSelect: () => void;
   /** A toggle: shown with aria-pressed. */
   pressed?: boolean;
@@ -63,7 +65,7 @@ export function EditorToolbar({ groups, label = editorToolbarHr.toolbar }: Edito
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     // Up and down belong to an open or focused select; Home and End stay the select's own too.
     if (event.target instanceof HTMLSelectElement && event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-    const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement | HTMLSelectElement>("button, select")].filter((b) => !b.disabled && (b.offsetParent !== null || !b.closest("[data-secondary]")));
+    const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement | HTMLSelectElement>("button, select")].filter((b) => !b.disabled && b.getClientRects().length > 0);
     const current = buttons.indexOf(document.activeElement as HTMLButtonElement | HTMLSelectElement);
     const next = toolbarIndex(current < 0 ? 0 : current, buttons.length, event.key);
     if (next === null) return;
@@ -75,7 +77,7 @@ export function EditorToolbar({ groups, label = editorToolbarHr.toolbar }: Edito
   return (
     <div role="toolbar" aria-label={label} aria-orientation="horizontal" className={styles.toolbar} onKeyDown={onKeyDown}>
       {groups.map((group) => (
-        <div key={group.id} role="group" aria-label={group.label} data-secondary={group.secondary ? "" : undefined}
+        <div key={group.id} role="group" aria-label={group.label} data-toolbar-group={group.id} data-secondary={group.secondary ? "" : undefined}
           className={group.secondary ? `${styles.group} ${styles.secondary}` : styles.group}>
           {group.choice && (() => {
             index += 1;
@@ -98,10 +100,11 @@ export function EditorToolbar({ groups, label = editorToolbarHr.toolbar }: Edito
             index += 1;
             const i = index;
             return (
-              <button key={a.id} type="button" className={styles.button} aria-label={a.label} title={a.label}
+              <button key={a.id} type="button" className={styles.button} aria-label={a.label} title={a.label} aria-haspopup={a.popup}
+                data-toolbar-action={a.id}
                 aria-pressed={a.pressed} aria-keyshortcuts={a.shortcut} disabled={a.disabled}
                 tabIndex={i === tabStop ? 0 : -1} onFocus={() => setActive(i)} onClick={a.onSelect}>
-                <Icon name={a.icon} />
+                {a.visual ?? <Icon name={a.icon} />}
                 <span className={styles.text} aria-hidden="true">{a.label}</span>
               </button>
             );

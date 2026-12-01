@@ -52,10 +52,11 @@ import { CoverCardMount } from "./pages/cover-card-mount";
 
 /** A host's toolbar for the tools slot; it is mounted inside the document provider. */
 export type ToolbarSlot = (ctx: {
-  workPartsKey: string; footnoteDialog?: FootnoteDialogComponent;
+  workPartsKey: string; assignmentId: string; documentId: string; footnoteDialog?: FootnoteDialogComponent;
   /** The server-confirmed schema version of the work; footnotes open only for 3. */
   confirmedWorkSchemaVersion?: number;
   trailingTools: ReactNode;
+  openHelp: (view: EditorHelpView) => void;
 }) => ReactNode;
 
 /** What a host section is given: the live editor, the ids of the work and the state of its session. */
@@ -300,8 +301,8 @@ function WorkSurface({ course, title, topBar, length, assignmentId, documentId, 
   </>;
   return (
     <EditorPanelLayout title={title} leftSections={typeof leftSections === "function" ? leftSections({ documentId }) : leftSections} header={topBar ?? <p>{course} / {title}</p>}
-      tools={toolbar ? <EditorCommands>{(commandTrigger) => <div className={helpStyles.toolbar}>
-        {toolbar({ workPartsKey, footnoteDialog, confirmedWorkSchemaVersion: schemaVersion, trailingTools: <>{trailingTools}{commandTrigger}</> })}
+      tools={toolbar ? <EditorCommands>{(commandTrigger) => <div className={helpStyles.toolbar} data-student-tools="">
+        {toolbar({ workPartsKey, assignmentId, documentId, footnoteDialog, confirmedWorkSchemaVersion: schemaVersion, openHelp: setView, trailingTools: <>{trailingTools}{commandTrigger}</> })}
         <div ref={setGuideTarget} style={{ display: "contents" }} />
       </div>}</EditorCommands> : <EditorCommands><div className={helpStyles.toolbar}>
         <EditorToolbar footnoteDialog={footnoteDialog} workPartsKey={workPartsKey} confirmedWorkSchemaVersion={schemaVersion} />

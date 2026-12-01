@@ -2,9 +2,12 @@
 // the buttons of the bar and the menus beside it alike; wider screens keep the dense 32 px bar.
 // Invented assignment, invented server.
 import type { Locator } from "@playwright/test";
+import { createHash } from "node:crypto";
 
 import { expect, test, type Page } from "./fixtures/test";
 import { skipGuide } from "./fixtures/guide";
+import { generatedDefaults } from "./fixtures/contract-api";
+import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document/revision-zero";
 
 const ID = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c25";
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d25";
@@ -113,4 +116,69 @@ test("at 1280 px the bar stays dense", async ({ page }) => {
   const bar = await sizes(barButtons(page));
   expect(bar.length).toBeGreaterThan(3);
   expect(bar.every((s) => s.height < 40)).toBe(true);
+});
+
+test("the wide toolbar uses the prototype groups, colours and real writing commands", async ({ page }, testInfo) => {
+  test.setTimeout(75_000);
+  const opened = generatedDefaults().operation("POST", "/api/v1/evidence/open")?.answer?.body;
+  expect(opened).toBeTruthy();
+  const document = JSON.stringify({ nodes: [{
+    children: [{ marks: [], text: "„Primjer citata”", type: "text" }],
+    id: "c805c8ab-f245-467a-bb39-b714cbd44304", type: "paragraph",
+  }], schemaVersion: 4, sources: [] });
+  await page.route("**/api/v1/evidence/open", (route) => route.fulfill({ json: {
+    ...JSON.parse(opened!),
+    currentRevision: 1, lastSequenceTo: 0, headSegmentHash: null,
+    schemaVersion: undefined, workSchemaVersion: 4, revisionZeroHash: REVISION_ZERO_V4_SHA256,
+    documentHash: createHash("sha256").update(document).digest("hex"), document: Buffer.from(document).toString("base64"),
+  } }));
+  await page.route("**/api/v1/evidence/commit", () => { /* Keep these changes in the local test document. */ });
+  await openEditor(page, 1912);
+
+  const surface = page.locator("[data-student-tools]");
+  const row = surface.locator("xpath=ancestor::*[@data-editor-chrome][1]");
+  await expect(row).toHaveCSS("background-color", "rgb(41, 42, 40)");
+  await expect(row).toHaveCSS("background-image", "none");
+  const core = surface.getByRole("toolbar");
+  await expect(core.locator("[data-toolbar-action]:visible")).toHaveCount(8);
+  expect(await core.locator("[data-toolbar-action]:visible").evaluateAll((buttons) => buttons.map((button) => button.getAttribute("data-toolbar-action"))))
+    .toEqual(["undo", "redo", "bold", "italic", "marker", "bulletList", "numberedList", "quote"]);
+  const visibleTools = surface.locator('button[data-tool]:visible');
+  expect(await visibleTools.evaluateAll((buttons) => buttons.map((button) => button.getAttribute("data-tool"))))
+    .toEqual(["cite", "comment", "hole", "marks", "insert", "convert", "send", "find", "view", "export", "focus", "commands"]);
+  expect((await surface.locator('[data-tool="find"]').boundingBox())!.x).toBeGreaterThan(1500);
+  await row.screenshot({ path: testInfo.outputPath("traka-tamna.png") });
+
+  const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
+  await editor.getByText("„Primjer citata”", { exact: true }).click();
+  await page.keyboard.press("Home");
+  await page.keyboard.press("Shift+End");
+  await core.getByRole("button", { name: "Marker" }).click();
+  await page.getByRole("dialog", { name: "Marker" }).getByRole("button", { name: /^Marker:/u }).first().click();
+  await expect(editor.locator("mark").first()).toHaveText("„Primjer citata”");
+
+  const edit = surface.getByRole("button", { name: /^Uredi\b/u });
+  await edit.click();
+  await page.getByRole("menuitem", { name: /^Označeno u blok-citat/u }).click();
+  const quote = editor.locator('[data-block="quote"]');
+  await expect(quote).toHaveText("Primjer citata");
+  await quote.click();
+  await edit.click();
+  await page.getByRole("menuitem", { name: /^Blok-citat u odlomak/u }).click();
+  await expect(quote).toHaveCount(0);
+  await expect(editor).toContainText("„Primjer citata”");
+
+  await editor.getByText("„Primjer citata”").click();
+  await surface.getByRole("button", { name: /^Umetni\b/u }).click();
+  await page.getByRole("menuitem", { name: /inačic/iu }).click();
+  await expect(editor.locator("[data-variant-group]")).toHaveCount(2);
+  await edit.click();
+  await page.getByRole("menuitem", { name: /^Zadrži samo ovu inačicu/u }).click();
+  await expect(editor.locator("[data-variant-group]")).toHaveCount(0);
+  await expect(editor.getByText("„Primjer citata”")).toHaveCount(1);
+
+  await surface.getByRole("button", { name: /^Prikaz\b/u }).click();
+  await page.getByRole("menuitem", { name: /Svijetla/u }).click();
+  await expect(row).toHaveCSS("background-color", "rgb(250, 249, 246)");
+  await row.screenshot({ path: testInfo.outputPath("traka-svijetla.png") });
 });

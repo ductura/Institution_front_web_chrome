@@ -6,6 +6,8 @@
 /* INT-13: min-height, not height: a toolbar that wraps on a narrow window grows the row
    instead of hanging over the sheet (axe colour-contrast at 400 px). */
 .tools { position: relative; z-index: 1; isolation: isolate; flex: none; display: flex; align-items: center; gap: 2px; min-height: 44px; padding: 0 10px; overflow: visible; background: var(--glass-fill), var(--glass-bar); border-bottom: 1px solid var(--glass-rim); }
+.tools:has([data-student-tools]) { background: var(--chrome); border-bottom-color: var(--rule-2); }
+.tools:has([data-student-tools]) > button[aria-keyshortcuts="Control+. Meta+."] { display: none; }
 /* ED-60: the bar's content takes the row's width; the row, not its tools, sets how wide the icon bar may be. */
 .tools > * { flex: 1; min-width: 0; }
 .body { flex: 1; min-height: 0; display: flex; }

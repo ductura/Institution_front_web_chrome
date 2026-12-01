@@ -289,6 +289,14 @@ export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], f
   const context = <ContextButton place={place} editable={editable} hide={hideContext} onAction={onContextAction ?? (() => undefined)} />;
 
   useEffect(() => {
+    const toolbar = wrap.current?.closest("[data-student-tools]");
+    if (!toolbar) return;
+    const openCustomise = () => setCustomising(true);
+    toolbar.addEventListener("ductura:customise-toolbar", openCustomise);
+    return () => toolbar.removeEventListener("ductura:customise-toolbar", openCustomise);
+  }, []);
+
+  useEffect(() => {
     if (!compact || mobileTop === null) return;
     const frame = requestAnimationFrame(() => overflow.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus());
     return () => cancelAnimationFrame(frame);
@@ -296,7 +304,7 @@ export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], f
 
   return (
     <>
-    <div ref={wrap} className={styles.wrap} data-look={prefs.look} data-compact={compact || undefined}>
+    <div ref={wrap} className={styles.wrap} data-look={prefs.look} data-compact={compact || undefined} data-show-more={arranged.more.length > 0}>
       <EditorToolbar groups={drawn} label={label} />
       {compact ? (
           <div ref={overflow} className={styles.overflow} role="dialog" aria-label={t.more} popover="auto"

@@ -1,7 +1,7 @@
 "use client";
 
 import { EditorOnboarding, editorOnboardingMessages } from "@ductura/ui";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { useEditorOnboarding } from "../../../../packages/app/src/host/student/onboarding/useEditorOnboarding";
@@ -16,11 +16,22 @@ const views = {
   recorded: editorHelpHr.recorded,
 };
 const items: MenuItem[] = Object.entries(views).map(([key, label]) => ({ key, label, checked: false, role: "menuitem" }));
+const OPEN_GUIDE = "ductura:open-editor-guide";
+
+export function requestEditorGuide() {
+  document.querySelector("[data-student-tools]")?.dispatchEvent(new Event(OPEN_GUIDE));
+}
 
 export function EditorHelpMenu({ onSelect, guideTarget }: { onSelect: (view: EditorHelpView) => void; guideTarget?: HTMLElement | null }) {
   const [open, setOpen] = useState(false);
   const menu = useRef<HTMLDivElement>(null);
   const onboarding = useEditorOnboarding();
+  useEffect(() => {
+    const toolbar = menu.current?.closest("[data-student-tools]");
+    if (!toolbar) return;
+    toolbar.addEventListener(OPEN_GUIDE, onboarding.openFromHelp);
+    return () => toolbar.removeEventListener(OPEN_GUIDE, onboarding.openFromHelp);
+  }, [onboarding.openFromHelp]);
   const t = editorOnboardingMessages[onboarding.locale];
   const guide = { key: "onboarding", label: t.title, checked: false, role: "menuitem" } as const;
   const guidePanel = (
@@ -29,7 +40,12 @@ export function EditorHelpMenu({ onSelect, guideTarget }: { onSelect: (view: Edi
         onboarding.close(how);
         const trigger = menu.current?.querySelector<HTMLButtonElement>("button");
         if (trigger?.getClientRects().length) trigger.focus();
-        else menu.current?.closest("[popover]")?.parentElement?.querySelector<HTMLButtonElement>('[popovertarget]')?.focus();
+        else {
+          const fallback = menu.current?.closest("[data-student-tools]")?.querySelector<HTMLButtonElement>(
+            menu.current.closest("[popover]") ? '[data-toolbar-action="more"]' : '[data-tool="view"]',
+          );
+          fallback?.focus();
+        }
       }} />
     </div>
   );
