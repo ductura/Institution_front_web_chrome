@@ -16,6 +16,8 @@ import { courseStudentsMessages as text } from "./messages.hr";
 import { aggregatePath } from "../course-aggregate/model";
 import { issueCodePath } from "../assignment-card/model";
 import { signInWhenSignedOut } from "./port";
+import { groupPath } from "../group-overview/model";
+import { groupOverviewMessages as groupText } from "../group-overview/messages.hr";
 import CourseAssistantCard from "../course-assistant/CourseAssistantCard";
 import type { CourseAssistantPort } from "../course-assistant/port";
 
@@ -134,6 +136,9 @@ export default function CourseStudents({ courseId, port = unavailablePort, assis
             {options.length > 0 && (
               <Select label={text.filter} options={[...options]} value={options.some((o) => o.value === group) ? group : ""}
                 onChange={(event) => setGroup(event.target.value)} />
+            )}
+            {options.some((o) => o.value === group) && group !== "" && (
+              <a className="btn secondary" data-testid="n04-group-overview" href={appHref(base, groupPath(courseId, group))}>{groupText.openOverview(group)}</a>
             )}
             <Select label={text.stateLabel} options={[...stateOptions(roster.students)]} value={state}
               onChange={(event) => setState(event.target.value as StateFilter)} />
