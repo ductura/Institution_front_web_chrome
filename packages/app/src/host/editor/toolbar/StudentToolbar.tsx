@@ -10,7 +10,7 @@
 // phone gets "Brzi alati" above the keyboard. Only actions this editor has are offered; the rest stay hidden.
 import "./text-size.css";
 
-import { useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Button, ContextMenu, Dialog, type MenuEntry, type MenuPoint, type ShellTheme } from "@ductura/ui";
 import type { Editor } from "@tiptap/core";
@@ -30,6 +30,8 @@ import { useV3EditorDialogs, type FootnoteDialogComponent } from "@/components/e
 import { EditorCitationSettings } from "@/components/editor/parts/EditorCitationSettings";
 import { EditorWorkParts } from "@/components/editor/parts/EditorWorkParts";
 import { workPartsMessages } from "@/components/editor/parts/messages.hr";
+import type { ContextualWorkPart } from "@/components/editor/parts/WorkPartsDialog";
+import { useWorkPartLinks } from "@/components/editor/parts/useWorkPartLinks";
 import { setSheetTheme, useSheetTheme } from "@/components/shell/useSheetTheme";
 import {
   glyphOf, insertChar, insertHole, pushRecent, readRecent, SPECIAL_CHARS, writeRecent,
@@ -363,6 +365,11 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     if (color) chain.setMark("highlight", { color }).run();
     else chain.unsetMark("highlight", { extendEmptyMarkRange: true }).run();
   };
+  const [partTarget, setPartTarget] = useState<ContextualWorkPart | null>(null);
+  const openWorkParts = useCallback((part: ContextualWorkPart | null) => {
+    setPartTarget(part);
+    setDialog("parts");
+  }, []);
   // ED-127: the selection the link goes on, kept while its dialog has the focus.
   const [linkAt, setLinkAt] = useState<{ from: number; to: number; href: string } | null>(null);
   const [recent, setRecent] = useState<string[]>(() => readRecent());
@@ -371,6 +378,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   useEffect(() => { setPaged(readPaged()); return watchPaged(setPaged); }, []);
   const pageFormat = useMemo(() => pageFormatOf(workProfile ?? profileById(DEFAULT_PROFILE_ID) ?? null), [workProfile]);
   const writeOk = live(editor) && state.editable;
+  useWorkPartLinks(editor, writeOk, openWorkParts);
   const toast = useStudentToast();
   const startComment = () => {
     if (!live(editor)) return;
@@ -544,7 +552,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         if (id === "cite" || id === "newSource") { if (writeOk) insertSourceAction(editor, id); }
         else if (id === "footnote") v3.openInsert?.("footnote");
         else if (id === "xref") v3.openInsert?.("crossReference");
-        else if (id === "workParts" && writeOk) setDialog("parts");
+        else if (id === "workParts" && writeOk) openWorkParts(null);
         else if (id === "formula" || id === "inlineFormula") formula.open(id === "formula" ? "block" : "inline");
         else if (id === "chem") formula.openChem();
         else if (id === "codeBlock" && writeOk) code.open(code.inBlock);
@@ -703,7 +711,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
           else if (id === "bold") run.toggleBold();
           else if (id === "italic") run.toggleItalic();
         }} />
-      {dialog === "parts" && editor && <EditorWorkParts editor={editor} storageKey={workPartsKey} onClose={() => setDialog(null)} />}
+      {dialog === "parts" && editor && <EditorWorkParts editor={editor} storageKey={workPartsKey} initialPart={partTarget} onClose={() => setDialog(null)} />}
       {dialog === "skeleton" && editor && <SkeletonDialog editor={editor} profile={workProfile ?? profileById(DEFAULT_PROFILE_ID) ?? null} onClose={() => setDialog(null)} />}
       {dialog === "structure" && (
         <Dialog open title={toolbarBehaviourHr.viewStructure} onClose={() => setDialog(null)}
