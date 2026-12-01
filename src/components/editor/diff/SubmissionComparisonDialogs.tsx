@@ -1,18 +1,41 @@
 "use client";
 
 import { Button, Dialog } from "@ductura/ui";
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 
 import { VersionComparison, type VersionComparisonProps } from "./VersionComparison";
 import { comparisonHr as t } from "./messages.hr";
+
+/** ED-CIJELI D34 (mentor3.js:111-129 m3in): the counts the caller reads; `null` = the page cannot give them yet. */
+export type RoundSummary = {
+  comments: { done: number; open: number; answered: number; student: number } | null;
+  flags: readonly { count: number; text: string }[] | null;
+  origin: { unknownPct: number; aiPct: number } | null;
+};
 
 type Props = VersionComparisonProps & {
   mode: "submissions" | "round" | null;
   onClose: () => void;
   onCompare: () => void;
   /** Supplied by the mentor host when it has a round to review. */
-  round?: { number: number; openComments?: () => void; openReview?: () => void };
+  round?: {
+    number: number; openComments?: () => void; openReview?: () => void; openOrigin?: () => void;
+    /** Absent = the three sections say "nedostupno" (never guessed). */
+    summary?: RoundSummary;
+    /** "Vrati na doradu", only while the round awaits review. */
+    sendBack?: () => void;
+  };
 };
+
+const Count = ({ n, text }: { n: number; text: string }) => <p><strong>{n}</strong> {text}</p>;
+
+function RoundSection({ title, read, children, action }: { title: string; read: unknown; children: ReactNode; action?: ReactNode }) {
+  return <section aria-label={title}>
+    <h3>{title}</h3>
+    {read === null || read === undefined ? <p role="status">{t.roundUnavailable}</p> : children}
+    {action}
+  </section>;
+}
 
 export function SubmissionComparisonDialogs({ mode, onClose, onCompare, round, ...props }: Props) {
   const close = useRef<HTMLButtonElement>(null);
@@ -20,13 +43,35 @@ export function SubmissionComparisonDialogs({ mode, onClose, onCompare, round, .
   if (mode === null || (mode === "round" && !round)) return null;
   const title = isRound ? t.roundNumber(round.number) : t.submissions;
   return <Dialog open title={title} onClose={onClose}
-    actions={<Button ref={close} tone="quiet" onClick={onClose}>{t.close}</Button>}>
+    actions={<>
+      {isRound && round.sendBack && <Button tone="secondary" onClick={() => { onClose(); round.sendBack?.(); }}>{t.sendBack}</Button>}
+      <Button ref={close} tone={isRound ? "primary" : "quiet"} onClick={onClose}>{isRound ? t.roundOk : t.close}</Button>
+    </>}>
     {isRound && <h3>{t.whatsNew}</h3>}
     <VersionComparison {...props} mode={isRound ? "round" : "submissions"} />
     {isRound && <>
+      <RoundSection title={t.roundComments} read={round.summary?.comments}
+        action={round.openComments && <Button tone="quiet" onClick={() => { onClose(); round.openComments?.(); }}>{t.openComments}</Button>}>
+        {round.summary?.comments && <>
+          <Count n={round.summary.comments.done} text={t.cDone} />
+          <Count n={round.summary.comments.open} text={t.cOpen} />
+          <Count n={round.summary.comments.answered} text={t.cAnswered} />
+          {round.summary.comments.student > 0 && <Count n={round.summary.comments.student} text={t.cStudent} />}
+        </>}
+      </RoundSection>
+      <RoundSection title={t.roundFlags} read={round.summary?.flags}
+        action={round.openReview && <Button tone="quiet" onClick={() => { onClose(); round.openReview?.(); }}>{t.openReview}</Button>}>
+        {round.summary?.flags && (round.summary.flags.length === 0 ? <p>{t.noFlags}</p>
+          : round.summary.flags.map((f) => <Count key={f.text} n={f.count} text={f.text} />))}
+      </RoundSection>
+      <RoundSection title={t.roundOrigin} read={round.summary?.origin}
+        action={round.openOrigin && <Button tone="quiet" onClick={() => { onClose(); round.openOrigin?.(); }}>{t.openOrigin}</Button>}>
+        {round.summary?.origin && <>
+          <p><strong>{round.summary.origin.unknownPct} %</strong> {t.oUnknown}</p>
+          <p><strong>{round.summary.origin.aiPct} %</strong> {t.oAi}</p>
+        </>}
+      </RoundSection>
       <Button onClick={() => { close.current?.focus(); onCompare(); }}>{t.submissions}</Button>
-      {round.openComments && <Button tone="quiet" onClick={() => { onClose(); round.openComments?.(); }}>{t.openComments}</Button>}
-      {round.openReview && <Button tone="quiet" onClick={() => { onClose(); round.openReview?.(); }}>{t.openReview}</Button>}
     </>}
   </Dialog>;
 }

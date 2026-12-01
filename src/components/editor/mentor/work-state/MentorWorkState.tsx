@@ -8,6 +8,7 @@ import { onWorkMilestonesChanged } from "../../../../client/work-milestones-chan
 import { MentoredStudents } from "../../../teacher/mentored-students/MentoredStudents";
 import { MentorTime, WorkTimeline } from "../timeline/WorkTimeline";
 import { readMilestones, workStatus } from "../timeline/work-timeline";
+import { inDaysText } from "../days";
 import { mentorWorkHr as t } from "./messages.hr";
 import styles from "./MentorWorkState.module.css";
 
@@ -45,14 +46,14 @@ export function MentorWorkState({ documentId, role, submitted, submittedAt, rece
     <section className={styles.state} aria-label={t.state}>
       <h3>{t.state}</h3>
       <p role="status"><strong>{t[status]}</strong></p>
-      {next && <p>{t.next} · {next.title}{next.dueAt && <> · {t.due} <MentorTime at={next.dueAt} /></>}</p>}
+      {next && <p>{t.next}: {next.title}{next.dueAt && <>, {t.due} <MentorTime at={next.dueAt} /> ({inDaysText(next.dueAt)})</>}</p>}
     </section>
     <div className={styles.actions}>
       {documentId && <Button tone="quiet" onClick={() => setShowTimeline(true)}>{t.timeline}</Button>}
       {role === "teacher" && versions && <MentoredStudents role={role} />}
     </div>
     <Details summary={t.after} open={status === "submitted"}>
-      {status === "submitted" ? <p>{t.submitted}{submissionTime && <> · <MentorTime at={submissionTime} /></>}</p>
+      {status === "submitted" ? <p>{t.submitted}{submissionTime && <>, <MentorTime at={submissionTime} /></>}</p>
         : <p>{status === "inProgress" ? t.afterWaiting : t[status]}</p>}
       {status === "submitted" && receiptHref && <p><a href={receiptHref}>{t.receipt}</a></p>}
     </Details>

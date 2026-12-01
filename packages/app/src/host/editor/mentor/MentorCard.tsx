@@ -38,6 +38,12 @@ export type MentorCardProps = {
   prepPanel?: ReactNode;
   /** ED-113: "Kostur za obranu" (DefensePanel), mounted by the caller beside the preparation. */
   defense?: ReactNode;
+  /** ED-CIJELI (mentor3.js:176 m2bar): "Podrijetlo teksta", drawn only when the caller wires it. */
+  onOrigin?: () => void;
+  /** ED-CIJELI (D36): the single "Usporedi s …" menu, mounted by the caller. */
+  compare?: ReactNode;
+  /** ED-CIJELI (D34, mentor3.js:176): "Pregled runde", the teacher's, drawn only when wired. */
+  onRound?: () => void;
   onAction?: (action: ActionId) => void;
   onOpenAbstract?: () => void;
   onCopyPrep?: (text: string) => Promise<boolean>;
@@ -74,6 +80,13 @@ export function MentorCard(p: MentorCardProps) {
         )}
         {next !== null && <p className={styles.line}>{next}</p>}
       </section>
+      {(p.onOrigin !== undefined || p.compare !== undefined || (p.role === "teacher" && p.onRound !== undefined)) && (
+        <div className={styles.row} role="toolbar" aria-label={t.toolbar}>
+          {p.onOrigin && <Button size="dense" tone="secondary" onClick={p.onOrigin}>{t.origin}</Button>}
+          {p.compare}
+          {p.role === "teacher" && p.onRound && <Button size="dense" tone="secondary" onClick={p.onRound}>{t.round}</Button>}
+        </div>
+      )}
       {p.said}
       {p.consult}
       <Details className={styles.rpd} summary={t.prep.title}>
