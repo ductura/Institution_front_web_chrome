@@ -50,23 +50,23 @@ Brojevi su iz „PRIJEDLOG ZADATAKA” u `paritet-editor-2.md`. Kvačica znači 
 
 ## Odluke vlasnika
 
-Popunjava se kako prolazimo popis (16 stavki u `paritet-editor-2.md`).
+Vlasnik je odlučio 1. 12. 2026. Time je odgođeno iz plana (shema v4, pravopis, podrijetlo, dodaci) uvučeno u ovaj PR. Sve što traži poslužitelj ide kao zadatak Poslužitelju preko orkestratora; dotad je u sučelju onemogućeno, ne glumljeno.
 
 | # | Pitanje | Odluka |
 |---|---|---|
-| 1 | Shema v4 u pilotu? | |
-| 2 | „Kako vidi nastavnik” prije pilota? | |
-| 3 | Prečaci: vezati ili skinuti? | |
-| 4 | Pošalji doradu: ruta `send` prije pilota? | |
-| 5 | Kriteriji ocjene: operacija na poslužitelju u ovom krugu? | |
-| 6 | Zapisnik konzultacija: privatni ili zajednički? | |
-| 7 | Privatna bilješka mentora i „Dokle sam stao” u pilotu? | |
-| 8 | Vrste komentara i runde (Q-6)? | |
-| 9 | Podrijetlo teksta: opseg za studenta | |
-| 10 | Fraze, Kostur za obranu, Sesija pisanja, Novi prazan rad | |
-| 11 | Pravopis i savjeti pisanja prema pilotu | |
-| 12 | Usporedba verzija: i trenutni nacrt? | |
-| 13 | Izjava o AI-ju: dijalog ili korak predaje? | |
-| 14 | Direktne izmjene nastavnika ostaju? | |
-| 15 | „Predaja rada” i prebacivač lista u zaglavlju | |
-| 16 | Profil pravila fakulteta, banner o prazninama, C-19 | |
+| 1 | Shema v4 u pilotu? | U ovaj PR (tablica, slika, formula, kod, marker, stranice, naslovnica). Spremanje blokova traži Poslužitelja. |
+| 2 | „Kako vidi nastavnik” prije pilota? | Spojiti sad: pogled samo za čitanje. |
+| 3 | Prečaci: vezati ili skinuti? | Vezati sve. |
+| 4 | Pošalji doradu: ruta `send` prije pilota? | Tri polja (Kome / Što / Zašto) sad; proširenje ugovora traži Poslužitelja. |
+| 5 | Kriteriji ocjene: operacija na poslužitelju u ovom krugu? | Da, sad; operacija na Poslužitelju. |
+| 6 | Zapisnik konzultacija: privatni ili zajednički? | Zajednički (kao danas); izgled po prototipu. |
+| 7 | Privatna bilješka mentora i „Dokle sam stao” u pilotu? | Da, oboje; ugovor na Poslužitelju; privatna bilješka po PRODUCT §5 pravilo 5. |
+| 8 | Vrste komentara i runde (Q-6)? | Da, u ovaj PR; proširenje ugovora `comments` na Poslužitelju. |
+| 9 | Podrijetlo teksta: opseg za studenta | Sve kao prototip; podaci koji nedostaju traže Poslužitelja. |
+| 10 | Fraze, Kostur za obranu, Sesija pisanja, Novi prazan rad | Sve četiri ulaze (Fraze, Kostur za obranu, Sesija pisanja, Novi prazan rad). |
+| 11 | Pravopis i savjeti pisanja prema pilotu | Da, sve (pravopis, savjeti, isticanje, prikaz stranica). |
+| 12 | Usporedba verzija: i trenutni nacrt? | I trenutni nacrt. |
+| 13 | Izjava o AI-ju: dijalog ili korak predaje? | Dijalog u editoru. |
+| 14 | Direktne izmjene nastavnika ostaju? | Ostaju. |
+| 15 | „Predaja rada” i prebacivač lista u zaglavlju | Potvrđeno, ostaju u zaglavlju. |
+| 16 | Profil pravila fakulteta, banner o prazninama, C-19 | Pravi profil pravila fakulteta sad; traži Poslužitelja. |
