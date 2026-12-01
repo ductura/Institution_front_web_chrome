@@ -24,11 +24,33 @@ import { readHomeExtras, serverHistory } from "../courses/read";
 import { continueRow, coursesWithoutTask, flatRows, rowRoute, type Extras, type Order, type RowKind } from "./model";
 
 const dueText = protoDateTime;
+const CLOCK_REFRESH_MS = 30_000;
 
-function Hero() {
-  // The date is the browser's moment in Zagreb time; empty until mounted, so server and client markup agree.
-  const [today, setToday] = useState("");
-  useEffect(() => setToday(protoToday(new Date())), []);
+function useHomeClock(): number | null {
+  // Leave the date unset during server rendering and the first browser render.
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => {
+    const refresh = () => setNow(Date.now());
+    const refreshVisible = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
+    refresh();
+    const timer = window.setInterval(refreshVisible, CLOCK_REFRESH_MS);
+    document.addEventListener("visibilitychange", refreshVisible);
+    window.addEventListener("focus", refresh);
+    window.addEventListener("pageshow", refresh);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refreshVisible);
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("pageshow", refresh);
+    };
+  }, []);
+  return now;
+}
+
+function Hero({ now }: { now: number | null }) {
+  const today = now === null ? "" : protoToday(new Date(now));
   return (
     <div className={styles.hero}>
       <span className={styles.meta}>{today}</span>
@@ -81,6 +103,7 @@ function CoursesWithoutTask({ courses }: { courses: readonly MyCourse[] }) {
 export function HomePage() {
   const { base } = useHost();
   const router = useRouter();
+  const now = useHomeClock();
   const [read, setRead] = useState<WorksRead | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [order, setOrder] = useState<Order>("rok");
@@ -107,7 +130,7 @@ export function HomePage() {
   const go = (route: string) => router.push(nextPath(base, route));
 
   let body;
-  if (read === null) {
+  if (read === null || now === null) {
     body = (
       <div className={styles.course} aria-busy="true" role="status">
         <span className={styles.hidden}>{t.loading}</span>
@@ -131,7 +154,6 @@ export function HomePage() {
   } else if (read.courses.length === 0) body = <Empty />;
   else {
     const rows = flatRows(read.courses, read.states, extras);
-    const now = Date.now();
     const current = continueRow(rows);
     body = rows.length === 0 ? <CoursesWithoutTask courses={coursesWithoutTask(read.courses)} /> : (
       <>
@@ -153,7 +175,7 @@ export function HomePage() {
   }
   return (
     <div className={styles.wrap}>
-      <Hero />
+      <Hero now={now} />
       {body}
     </div>
   );
