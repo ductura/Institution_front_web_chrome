@@ -87,24 +87,27 @@ const caretAtEnd = (page: Page) => editorOf(page).evaluate((editor) => {
   return rest.toString() === '';
 });
 
-/**
- * Puts the caret at the end of the text and starts a new paragraph with `text`.
- * The click goes to the last block and the caret is checked there before
- * Enter: ProseMirror settles a click's selection after mouseup, so a
- * Control+End sent at once could be overtaken by the click point; it is sent
- * again until the caret is at the very end.
- */
+/** Appends a paragraph without a pointer event competing for the selection. */
 async function writeParagraph(page: Page, text: string) {
   const editor = editorOf(page);
-  await editor.locator(':scope > *').last().click();
-  // Control+End again until the caret stays at the end: the click's own selection may land after the first one.
+  const blocks = editor.locator(':scope > *');
+  const previousCount = await blocks.count();
+  const previousText = await blocks.last().textContent();
+
+  await editor.focus();
+  const documentEnd = process.platform === 'darwin' ? 'Meta+ArrowDown' : 'Control+End';
   await expect(async () => {
-    await page.keyboard.press('Control+End');
+    await editor.press(documentEnd);
     expect(await caretAtEnd(page), 'kursor na kraju teksta').toBe(true);
   }).toPass({ timeout: 5_000 });
+
   await page.keyboard.press('Enter');
+  await expect(blocks, 'Enter dodaje točno jedan odlomak').toHaveCount(previousCount + 1);
+  await expect(blocks.last(), 'novi je odlomak prazan prije tipkanja').toHaveText('');
+  await expect(blocks.nth(previousCount - 1), 'prethodni odlomak ostaje cijeli').toHaveText(previousText ?? '');
+
   await page.keyboard.type(text);
-  await expect(editor.locator(':scope > *').last()).toHaveText(text);
+  await expect(blocks.last()).toHaveText(text);
 }
 
 /** Selects the paragraph holding `text` (the caret is in it). */
