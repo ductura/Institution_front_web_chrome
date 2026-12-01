@@ -22,19 +22,26 @@ for (const width of [1440, 400]) {
       await expect(paragraph).toBeVisible();
       const tool = page.locator('button[data-tool="marks"]');
       const menu = page.getByRole("dialog", { name: "Oznake", exact: true });
+      const openMenu = async () => {
+        if (!(await tool.isVisible())) {
+          await page.getByRole("toolbar", { name: "Oblikovanje teksta" })
+            .getByRole("button", { name: "Više", exact: true }).click();
+        }
+        await tool.click();
+      };
 
-      await tool.click();
+      await openMenu();
       await menu.getByRole("button", { name: /Označi ovaj odlomak/ }).click();
       await expect(paragraph).toHaveAttribute("data-work-bookmark", "saved");
 
-      await tool.click();
+      await openMenu();
       const row = menu.getByRole("listitem").filter({ hasText: text });
       await row.getByRole("button", { name: new RegExp(text) }).click();
       await expect(paragraph).toHaveAttribute("data-work-bookmark", "jump");
       await expect(sheet).toBeFocused();
       await expect(paragraph).toHaveAttribute("data-work-bookmark", "saved");
 
-      await tool.click();
+      await openMenu();
       await row.getByRole("button", { name: "Ukloni oznaku" }).click();
       await expect(paragraph).not.toHaveAttribute("data-work-bookmark");
       await expect(menu).toHaveCount(0);
