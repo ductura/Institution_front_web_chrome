@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 
 import { createApi, goToSignIn } from "@/client/api";
@@ -26,6 +26,11 @@ export function InterruptedPublish({ onChecked, attempt }: {
   const search = useSearchParams();
   const which = attempt ? { courseId: attempt.courseId, title: attempt.title, recoveryId: attempt.id } : interruptedOf(search);
   const fromForm = attempt !== undefined;
+  const mounted = useRef(false);
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
   const [completed, setCompleted] = useState<{ id: string; session: PublishSession } | null>(
     attempt?.assignmentId ? { id: attempt.assignmentId, session: attempt.session } : null,
   );
@@ -47,36 +52,51 @@ export function InterruptedPublish({ onChecked, attempt }: {
     setBusy(true);
     setFailed(false);
     const { courseId, recoveryId } = which;
-    const session = recoveryId ? await readPublishSession() : null;
-    if (recoveryId && (!session || (attempt && !samePublishSession(attempt.session, session)))) {
-      setBusy(false);
-      return setFailed(true);
+    const route = appHref(base, pathname);
+    const formCourse = search.get("kolegij");
+
+    // History can change before Next publishes new navigation values to this component.
+    function currentParams(): URLSearchParams | null {
+      if (!mounted.current || window.location.pathname !== route) return null;
+      const params = new URLSearchParams(window.location.search);
+      if (fromForm) return params.get("kolegij") === formCourse ? params : null;
+      const current = interruptedOf(params);
+      return current?.courseId === courseId && current.recoveryId === recoveryId ? params : null;
     }
-    const saved = session && courseId ? readPublishAttempt(session, courseId) : null;
-    const read = await readTeacherCourses(createApi() as unknown as TeacherCoursesCall);
-    setBusy(false);
-    if (read.kind === "signedOut") return goToSignIn(appHref(base, "/nastavnik"));
-    if (read.kind !== "ready") return setFailed(true);
-    onChecked?.();
-    if (!session || !courseId || !recoveryId || saved?.id !== recoveryId) return void show(text.checkedUnknown);
-    // Verify that the list and the cached attempt still belong to the same live session.
-    setBusy(true);
-    const current = await readPublishSession();
-    setBusy(false);
-    if (!samePublishSession(session, current)) {
-      return setFailed(true);
+
+    try {
+      if (!currentParams()) return;
+      const session = recoveryId ? await readPublishSession() : null;
+      if (!currentParams()) return;
+      if (recoveryId && (!session || (attempt && !samePublishSession(attempt.session, session)))) {
+        return setFailed(true);
+      }
+      const saved = session && courseId ? readPublishAttempt(session, courseId) : null;
+      const read = await readTeacherCourses(createApi() as unknown as TeacherCoursesCall);
+      if (!currentParams()) return;
+      if (read.kind === "signedOut") return goToSignIn(appHref(base, "/nastavnik"));
+      if (read.kind !== "ready") return setFailed(true);
+      onChecked?.();
+      if (!session || !courseId || !recoveryId || saved?.id !== recoveryId) return void show(text.checkedUnknown);
+      // Verify that the list and the cached attempt still belong to the same live session.
+      const current = await readPublishSession();
+      const params = currentParams();
+      if (!params) return;
+      if (!samePublishSession(session, current)) return setFailed(true);
+
+      const found = publishedIn(read.courses, courseId, saved.requestKey);
+      if (found === null) return void show(text.checkedUnknown);
+      markPublishCreated(session, courseId, recoveryId, found.id);
+      setCompleted({ id: found.id, session });
+      if (fromForm) return;
+      for (const field of ["objava", "kolegij", "zadatak", "pokusaj"]) params.delete(field);
+      const query = params.toString();
+      const url = route + (query ? `?${query}` : "") + window.location.hash;
+      window.history.replaceState(null, "", url);
+      show(text.checkedPublished);
+    } finally {
+      if (mounted.current) setBusy(false);
     }
-    const found = publishedIn(read.courses, courseId, saved.requestKey);
-    if (found === null) return void show(text.checkedUnknown);
-    markPublishCreated(session, courseId, recoveryId, found.id);
-    setCompleted({ id: found.id, session });
-    if (fromForm) return;
-    const params = new URLSearchParams(search.toString());
-    for (const field of ["objava", "kolegij", "zadatak", "pokusaj"]) params.delete(field);
-    const query = params.toString();
-    const url = appHref(base, pathname) + (query ? `?${query}` : "") + window.location.hash;
-    window.history.replaceState(null, "", url);
-    show(text.checkedPublished);
   }
 
   return (

@@ -153,6 +153,88 @@ for (const interruption of ["lost reply", "reload before reply"] as const) {
   });
 }
 
+for (const navigation of ["update query", "change recovery ID", "leave the page"] as const) {
+  test("a delayed recovery check respects navigation: " + navigation, async ({ page }) => {
+    const recoveryId = "delayed-recovery";
+    const assignment = { ...course.assignments[0], id: savedId, title, requestKey: otherKey };
+    const storageKey = "ductura.nastavnik.prekinuta-objava." + JSON.stringify([
+      teacherSession.journalScope, teacherSession.sessionTag, course.id,
+    ]);
+    await page.addInitScript(({ storageKey, recoveryId, title, requestKey }) => {
+      sessionStorage.setItem(storageKey, JSON.stringify({ id: recoveryId, title, requestKey }));
+    }, { storageKey, recoveryId, title, requestKey: otherKey });
+    await page.route("**/api/v1/me", (route) => route.fulfill({ json: teacherSession }));
+    const writes = writesOf(page);
+    let holdNextRead = false;
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => { release = resolve; });
+    await page.route("**" + coursesPath, async (route) => {
+      expect(route.request().method()).toBe("GET");
+      if (holdNextRead) {
+        holdNextRead = false;
+        await pending;
+      }
+      await route.fulfill({ json: { courses: [{ ...course, assignments: [assignment] }, otherCourse] } });
+    });
+
+    const listPath = "/aplikacija/nastavnik";
+    const recoveryQuery = new URLSearchParams({
+      objava: "prekinuta", kolegij: course.id, pokusaj: recoveryId, zadatak: title, prikaz: "stari",
+    });
+    const recoveryPath = listPath + "?" + recoveryQuery + "#staro";
+    await page.goto(recoveryPath);
+    await expect(page.getByText(assignment.title, { exact: true })).toBeVisible();
+
+    const check = page.getByRole("button", { name: facts.check, exact: true });
+    const response = page.waitForResponse((response) => new URL(response.url()).pathname === coursesPath);
+    holdNextRead = true;
+    const started = page.waitForRequest((request) => new URL(request.url()).pathname === coursesPath);
+    await check.click();
+    await started;
+
+    const historyLength = await page.evaluate(() => history.length);
+    recoveryQuery.set("prikaz", "novi");
+    recoveryQuery.append("prikaz", "drugi");
+    if (navigation === "change recovery ID") recoveryQuery.set("pokusaj", "novi-pokusaj");
+    const destination = navigation === "leave the page"
+      ? "/aplikacija/nastavnik/zadatak/novi?kolegij=" + otherCourse.id
+      : listPath + "?" + recoveryQuery + "#novo";
+    try {
+      if (navigation === "leave the page") {
+        await page.evaluate((href) => {
+          const link = document.createElement("a");
+          link.href = href;
+          document.body.append(link);
+          link.click();
+          link.remove();
+        }, destination);
+        await expect(page.getByLabel("Naslov zadatka", { exact: true })).toBeVisible();
+      } else {
+        await page.evaluate((href) => history.replaceState(null, "", href), destination);
+        await expect(page).toHaveURL(destination);
+      }
+    } finally {
+      release();
+    }
+    await (await response).finished();
+
+    if (navigation === "update query") {
+      await expectCreated(page);
+      await expect(page).toHaveURL(listPath + "?prikaz=novi&prikaz=drugi#novo");
+      expect(await page.evaluate(() => history.length)).toBe(historyLength);
+      await page.reload();
+      await expect(page).toHaveURL(listPath + "?prikaz=novi&prikaz=drugi#novo");
+      await expect(check).toHaveCount(0);
+    } else {
+      if (navigation === "change recovery ID") await expect(check).toBeEnabled();
+      await expect(page).toHaveURL(destination);
+      await expect(page.getByText(facts.checkedPublished, { exact: true })).toHaveCount(0);
+      expect(await page.evaluate((key) => JSON.parse(sessionStorage.getItem(key)!).assignmentId, storageKey)).toBeUndefined();
+    }
+    expect(writes).toEqual([]);
+  });
+}
+
 test("reload during settings keeps the confirmed assignment without replaying writes", async ({ page }) => {
   const writes = writesOf(page);
   const settingsPath = "/api/v1/institution/assignments/" + savedId + "/late-submission";
