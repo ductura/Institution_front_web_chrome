@@ -8,5 +8,6 @@ export const teacherProposalsMessages = {
   signedOut: "Prijava je istekla. Prijavite se ponovno.",
   refresh: "Osvježi prijedloge",
   acceptedLabel: "prihvaćen prijedlog mentora",
+  acceptedSummary: (accepted: number, all: number): string => `Student je prihvatio prijedlog izmjene: ${accepted} od ${all}.`,
   proposalMark: "prijedlog",
 } as const;
