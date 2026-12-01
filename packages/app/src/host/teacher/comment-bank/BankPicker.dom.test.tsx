@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 // The „Iz banke” picker (WEB-V17-BANK-INSERT follow-up): search, kind filter, insertion and the field limit.
 // Entries are invented.
-import { act, createElement as h, useState } from "react";
+import { Dialog } from "@ductura/ui";
+import { act, createElement as h, useState, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import BankPicker from "./BankPicker";
 import { fakeCommentBankPort, FAKE_BANK } from "./fake-port";
@@ -21,10 +22,10 @@ function Field({ port, limit, start = "" }: { port: CommentBankPort; limit: numb
   const [value, setValue] = useState(start);
   return h("div", null, h("output", { "data-field": "" }, value), h(BankPicker, { value, limit, onChange: setValue, port }));
 }
-async function show(port: CommentBankPort, limit = 2000, start = "") {
+async function show(port: CommentBankPort, limit = 2000, start = "", wrap = (field: ReactElement) => field) {
   host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
-  await act(async () => { root!.render(h(Field, { port, limit, start })); });
+  await act(async () => { root!.render(wrap(h(Field, { port, limit, start }))); });
 }
 const field = () => host!.querySelector("[data-field]")!.textContent;
 const button = (label: string) => [...document.body.querySelectorAll("button")].find((b) => b.textContent === label) ?? null;
@@ -39,6 +40,11 @@ const set = async (el: HTMLInputElement | HTMLSelectElement, value: string) => {
     Object.getOwnPropertyDescriptor(proto, "value")!.set!.call(el, value);
     el.dispatchEvent(new Event(el instanceof HTMLSelectElement ? "change" : "input", { bubbles: true }));
   });
+};
+const press = async (key: string, shiftKey = false) => {
+  const event = new KeyboardEvent("keydown", { key, shiftKey, bubbles: true, cancelable: true });
+  await act(async () => { document.activeElement!.dispatchEvent(event); });
+  return event.defaultPrevented;
 };
 
 afterEach(() => { act(() => root?.unmount()); host?.remove(); document.body.innerHTML = ""; root = null; host = null; });
@@ -96,5 +102,44 @@ describe("BankPicker", () => {
     await click(t.pickerClose);
     expect(field()).toBe("Tekst.");
     expect(button(t.pickerOpen)).not.toBeNull();
+  });
+
+  it.each([true, false])("owns the nested picker keyboard events when the outer dialog is modal=%s", async (modal) => {
+    const closeParent = vi.fn();
+    await show(fakeCommentBankPort(), 2000, "Tekst.", (field) => h(Dialog, {
+      open: true, modal, title: "Uredi komentar", onClose: closeParent,
+      actions: h("button", { type: "button" }, "Spremi komentar"),
+    }, field));
+    const parent = host!.querySelector("dialog")!;
+    const opener = button(t.pickerOpen)!;
+    opener.focus();
+    await click(t.pickerOpen);
+    const picker = parent.querySelector("dialog[open]")!;
+    const search = picker.querySelector("input")!;
+    const kind = picker.querySelector("select")!;
+    search.focus();
+
+    expect(await press("Tab")).toBe(true);
+    expect(document.activeElement).toBe(kind);
+    expect(await press("Tab", true)).toBe(true);
+    expect(document.activeElement).toBe(search);
+    await press("Tab", true);
+    expect(document.activeElement).toBe(button(t.pickerClose));
+    await press("Tab");
+    expect(document.activeElement).toBe(search);
+
+    // jsdom has no Escape default action. Dispatch the native cancel separately.
+    expect(await press("Escape")).toBe(false);
+    const cancel = new Event("cancel", { cancelable: true });
+    await act(async () => { picker.dispatchEvent(cancel); });
+    expect(cancel.defaultPrevented).toBe(true);
+    expect(closeParent).not.toHaveBeenCalled();
+    expect(parent.open).toBe(true);
+    expect(parent.querySelector("dialog")).toBeNull();
+    expect(document.activeElement).toBe(opener);
+    expect(field()).toBe("Tekst.");
+
+    expect(await press("Tab")).toBe(modal);
+    expect(document.activeElement).toBe(modal ? button("Spremi komentar") : opener);
   });
 });
