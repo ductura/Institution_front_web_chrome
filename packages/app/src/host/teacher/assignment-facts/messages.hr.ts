@@ -44,8 +44,10 @@ export const assignmentFactsMessages = {
   checking: "Provjeravam…",
   checkedPublished: "Objava osnovnog zadatka je potvrđena.",
   checkedUnknown: "Popis zadataka je učitan. Ishod objave još nije potvrđen.",
-  checkSettings: "Zasebno provjerite jesu li spremljeni pravila, rubrika, predložak i pitanja.",
+  checkSettings: "Pravila, rubriku i pitanja provjerite u postavkama zadatka.",
+  templateUnknown: "Status spremanja predloška ostaje nepotvrđen.",
   openSettings: "Otvori postavke zadatka",
+  startAnother: "Započni drugi zadatak",
   checkUnavailable: "Popis zadataka trenutačno nije dostupan. Pokušajte ponovno.",
   // NZ-5 (variant B): an exception for one student is a record of its own, marked „iznimka” in the list.
   late: {

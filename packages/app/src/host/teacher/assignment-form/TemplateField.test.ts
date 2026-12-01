@@ -9,7 +9,13 @@ import AssignmentForm from "./AssignmentForm";
 import { assignmentFormHr as f, templateFieldHr as t } from "./messages.hr";
 import { readOutline, saveTemplate, TemplateField, type Outline } from "./TemplateField";
 
+vi.mock("../assignment-facts/publish-recovery", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../assignment-facts/publish-recovery")>(),
+  readPublishSession: async () => ({ scope: "a".repeat(64), mark: { tag: "b".repeat(64), at: Date.now() } }),
+}));
+
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+afterEach(() => sessionStorage.clear());
 type Call = Parameters<typeof saveTemplate>[0];
 const callOf = (answer: (id: string, input: { body?: unknown }) => unknown) =>
   vi.fn(async (id: string, input: { body?: unknown }) => answer(id, input)) as unknown as Call & ReturnType<typeof vi.fn>;

@@ -1,0 +1,103 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+
+import { createApi, goToSignIn } from "@/client/api";
+import { watchSessionEnd } from "@/client/session-end";
+import { appHref } from "@/components/shell/nav";
+import { readTeacherCourses, type TeacherCoursesCall } from "@/components/teacher/teacher-courses-read";
+import { useHost } from "../../context";
+import cardStyles from "../assignment-card/AssignmentCards.module.css";
+import { publishHr } from "../publish/messages.hr";
+import { takePublished } from "../publish/published-handoff";
+import { TeacherToastRegion, useTeacherToasts } from "../toast";
+import { assignmentFactsMessages as text } from "./messages.hr";
+import { interruptedOf, publishedIn } from "./model";
+import { markPublishCreated, readPublishAttempt, readPublishSession, samePublishSession, type PublishAttempt, type PublishSession } from "./publish-recovery";
+
+/** Check an interrupted creation on the courses page or after reloading the form. */
+export function InterruptedPublish({ onChecked, attempt }: {
+  onChecked?: () => void;
+  attempt?: PublishAttempt & { courseId: string; session: PublishSession };
+}) {
+  const { base } = useHost();
+  const search = useSearchParams();
+  const which = attempt ? { courseId: attempt.courseId, title: attempt.title, recoveryId: attempt.id } : interruptedOf(search);
+  const fromForm = attempt !== undefined;
+  const [completed, setCompleted] = useState<{ id: string; session: PublishSession } | null>(
+    attempt?.assignmentId ? { id: attempt.assignmentId, session: attempt.session } : null,
+  );
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const { toasts, show, dismiss } = useTeacherToasts();
+
+  // NAS-19: the form came back to the courses after all writes were confirmed.
+  useEffect(() => { if (!fromForm && takePublished()) show(publishHr.published); }, [fromForm, show]);
+  useEffect(() => {
+    const watch = watchSessionEnd(completed?.session.mark ?? null, () => {
+      setCompleted(null);
+    });
+    return watch.close;
+  }, [completed]);
+
+  async function check() {
+    if (busy || which === null) return;
+    setBusy(true);
+    setFailed(false);
+    const { courseId, recoveryId } = which;
+    const session = recoveryId ? await readPublishSession() : null;
+    if (recoveryId && (!session || (attempt && !samePublishSession(attempt.session, session)))) {
+      setBusy(false);
+      return setFailed(true);
+    }
+    const saved = session && courseId ? readPublishAttempt(session, courseId) : null;
+    const read = await readTeacherCourses(createApi() as unknown as TeacherCoursesCall);
+    setBusy(false);
+    if (read.kind === "signedOut") return goToSignIn(appHref(base, "/nastavnik"));
+    if (read.kind !== "ready") return setFailed(true);
+    onChecked?.();
+    if (!session || !courseId || !recoveryId || saved?.id !== recoveryId) return void show(text.checkedUnknown);
+    // Verify that the list and the cached attempt still belong to the same live session.
+    setBusy(true);
+    const current = await readPublishSession();
+    setBusy(false);
+    if (!samePublishSession(session, current)) {
+      return setFailed(true);
+    }
+    const found = publishedIn(read.courses, courseId, saved.requestKey);
+    if (found === null) return void show(text.checkedUnknown);
+    markPublishCreated(session, courseId, recoveryId, found.id);
+    setCompleted({ id: found.id, session });
+    if (fromForm) return;
+    const url = new URL(window.location.href);
+    for (const field of ["objava", "kolegij", "zadatak", "pokusaj"]) url.searchParams.delete(field);
+    window.history.replaceState(null, "", url);
+    show(text.checkedPublished);
+  }
+
+  return (
+    <>
+      {which !== null && completed === null && (
+        <div className={cardStyles.banner} role="status">
+          <p><b>{text.interruptedTitle(attempt?.title ?? (which.recoveryId === null ? which.title : null))}</b> {text.interruptedBody}</p>
+          {failed && <p role="alert" className="err">{text.checkUnavailable}</p>}
+          <div className="acts">
+            <button type="button" className="btn secondary" disabled={busy} onClick={() => void check()}>{busy ? text.checking : text.check}</button>
+          </div>
+        </div>
+      )}
+      {completed !== null && (
+        <>
+          {attempt && <p role="status"><span>{text.checkedPublished}</span>{" "}<b>{attempt.title}</b></p>}
+          <p className="note">
+            {text.checkSettings}{" "}
+            <a href={appHref(base, `/nastavnik/zadatak/${encodeURIComponent(completed.id)}/uredi`)}>{text.openSettings}</a>
+          </p>
+          <p className="note">{text.templateUnknown}</p>
+        </>
+      )}
+      <TeacherToastRegion toasts={toasts} onDismiss={dismiss} />
+    </>
+  );
+}

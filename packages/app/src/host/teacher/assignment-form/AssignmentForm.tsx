@@ -7,6 +7,7 @@ import {
   AI_PURPOSES, assignmentBody, type AssignmentCreation, type AssignmentDraft, type WorkType,
 } from "@/components/teacher/assignment-create";
 import { createApi, leaveFor } from "@/client/api";
+import { watchSessionEnd } from "@/client/session-end";
 import { publishAssignment } from "@/components/teacher/TeacherSetup/assignment-mutations";
 import type { TeacherCourse } from "@/components/teacher/teacher-courses-read";
 import { formatDateTimeHr } from "@/lib/i18n/hr";
@@ -31,7 +32,9 @@ import { publishHr } from "../publish/messages.hr";
 import { PublishDone } from "../publish/PublishDone";
 import { HostContext } from "../../context";
 import { appHref } from "@/components/shell/nav";
-import { forgetPublishAttempt, rememberPublishAttempt } from "../assignment-facts/publish-recovery";
+import { InterruptedPublish } from "../assignment-facts/InterruptedPublish";
+import { assignmentFactsMessages as recoveryText } from "../assignment-facts/messages.hr";
+import { forgetPublishAttempt, markPublishCreated, readPublishAttempt, readPublishSession, rememberPublishAttempt, type PublishAttempt, type PublishSession } from "../assignment-facts/publish-recovery";
 import { isUncertain, publishOutcome } from "../publish/publish-outcome";
 import { handOverPublished } from "../publish/published-handoff";
 import { toastWhenConfirmed } from "../toast";
@@ -79,7 +82,8 @@ export default function AssignmentForm({ course, publish = publishAssignment, ca
   const [draft, setDraft] = useState<FormDraft>(initialDraft);
   const [phase, setPhase] = useState<Phase>("form");
   const [errors, setErrors] = useState<FormErrors>({});
-  const [uncertain, setUncertain] = useState<{ title: string; recoveryId: string } | null>(null);
+  const [uncertain, setUncertain] = useState<PublishAttempt | null>(null);
+  const [restored, setRestored] = useState<{ attempt: PublishAttempt; session: PublishSession } | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [choices, setChoices] = useState<RuleChoices>(defaultChoices);
   const [groups, setGroups] = useState<GroupsRead | null>(null);
@@ -99,6 +103,21 @@ export default function AssignmentForm({ course, publish = publishAssignment, ca
   const summaryText = errorSummary(errors);
 
   useEffect(() => { if (summaryText) summary.current?.focus(); }, [summaryText]);
+  useEffect(() => {
+    let current = true;
+    setRestored(null);
+    void readPublishSession().then((session) => {
+      if (!current || !session) return;
+      const attempt = readPublishAttempt(session, course.id);
+      if (attempt) setRestored({ attempt, session });
+    });
+    return () => { current = false; };
+  }, [course.id]);
+
+  useEffect(() => {
+    const watch = watchSessionEnd(restored?.session.mark ?? null, () => setRestored(null));
+    return watch.close;
+  }, [restored]);
 
   // The course groups are read once per course; a failed read is shown, never taken for "no groups".
   useEffect(() => {
@@ -137,24 +156,33 @@ export default function AssignmentForm({ course, publish = publishAssignment, ca
       request.current = { body: serialized, key: crypto.randomUUID(), recoveryId: crypto.randomUUID() };
     }
     const attempt = request.current;
+    const recovery = { id: attempt.recoveryId, title: body.title, requestKey: attempt.key };
     setFailure(null);
     setPhase("publishing");
+    const session = await readPublishSession();
+    if (session) {
+      // A pending attempt found by this fresh read wins a race with the mount read.
+      const saved = readPublishAttempt(session, course.id);
+      if (saved && saved.id !== recovery.id) {
+        setRestored({ attempt: saved, session });
+        setPhase("form");
+        return;
+      }
+      rememberPublishAttempt(session, course.id, recovery);
+    }
     // The toast only after the server confirmed (B-6, decision 2164): `confirmed` is set by `toastWhenConfirmed` alone.
     let confirmed = false;
     const { result, ...outcome } = await toastWhenConfirmed(async () => {
       const answer = await publish(course.id, aiBody, attempt.key);
       return { ...publishOutcome(answer), result: answer };
     }, () => { confirmed = true; }, publishHr.published);
-    if (isUncertain(result)) {
-      rememberPublishAttempt(attempt.recoveryId, course.id, attempt.key);
-      setUncertain({ title: body.title, recoveryId: attempt.recoveryId });
-    } else {
-      forgetPublishAttempt(attempt.recoveryId);
-      setUncertain(null);
-    }
+    const unclear = isUncertain(result);
+    setUncertain(unclear ? recovery : null);
+    if (session && !outcome.ok && !unclear) forgetPublishAttempt(session, course.id, recovery.id);
     if (outcome.ok) {
       // Withdrawal and the declaration are switches of the new assignment: set after the create answer, each by its route.
       const id = result.kind === "available" ? result.id : null;
+      if (session && id !== null) markPublishCreated(session, course.id, recovery.id, id);
       const rules = id === null ? [] : await (setRules ?? ((assignmentId, picked) => applyRules(createApi() as Call, assignmentId, picked)))(id, choices).catch((): RuleName[] => ["late", "withdrawal", "declaration"]);
       const rubricDone: SaveOutcome = id === null ? "none" : await (setRubricFor ?? ((assignmentId, picked) => saveRubric(createApi() as Call, assignmentId, picked)))(id, rubric).catch((): SaveOutcome => "failed");
       const templateDone: TemplateOutcome = id === null ? "none" : await (setTemplateFor ?? ((assignmentId, use) => saveTemplate(createApi() as Call, assignmentId, use)))(id, useTemplate).catch((): TemplateOutcome => "failed");
@@ -165,6 +193,7 @@ export default function AssignmentForm({ course, publish = publishAssignment, ca
       setQuestionOutcome(questionDone);
       const settled = (o: string) => o === "saved" || o === "none";
       const allSet = rules.length === 0 && settled(rubricDone) && settled(templateDone) && settled(questionDone);
+      if (session && id !== null && allSet) forgetPublishAttempt(session, course.id, recovery.id);
       // Back to the courses, whose toast region says it; without session storage the confirmation stays here.
       if (confirmed && allSet && handOverPublished()) { navigate(doneHref); return; }
       setPhase("published");
@@ -173,6 +202,20 @@ export default function AssignmentForm({ course, publish = publishAssignment, ca
   }
 
   const heading = <p className="lede">{f.intro}</p>;
+
+  if (restored) {
+    return (
+      <section className="card" aria-label={course.name}>
+        <InterruptedPublish key={restored.attempt.id} attempt={{ ...restored.attempt, courseId: course.id, session: restored.session }} />
+        <ActionRow>
+          <Button type="button" tone="secondary" onClick={() => {
+            forgetPublishAttempt(restored.session, course.id, restored.attempt.id);
+            setRestored(null);
+          }}>{recoveryText.startAnother}</Button>
+        </ActionRow>
+      </section>
+    );
+  }
 
   if (phase === "published") {
     return (
@@ -233,7 +276,7 @@ export default function AssignmentForm({ course, publish = publishAssignment, ca
             <p><b>{publishHr.uncertainTitle}</b> {publishHr.uncertainBody}</p>
             <ActionRow>
               <a className="btn secondary" href={appHref(host.base, "/nastavnik/kolegiji?" + new URLSearchParams({
-                objava: "prekinuta", kolegij: course.id, zadatak: uncertain.title, pokusaj: uncertain.recoveryId,
+                objava: "prekinuta", kolegij: course.id, pokusaj: uncertain.id,
               }))}>{publishHr.checkList}</a>
             </ActionRow>
           </Notice>
