@@ -11,14 +11,16 @@ export type QuickSourceProps = {
   allowCite?: boolean;
   disabled?: boolean;
   lookup?: SourceLookup;
+  /** ED-CIJELI (prototype sources2.js scan): a scanned ISBN that is already in the identifier field. */
+  initialIdentifier?: string;
 };
 
 const message = { invalid: t.invalid, not_found: t.notFound, unavailable: t.unavailable, offline: t.offline, failed: t.failed } as const;
 
 /** Quick source (E§3.3): a DOI or ISBN looked up on the server, or manual entry; the form always checks the result. */
-export function QuickSource({ onSubmit, allowCite, disabled, lookup }: QuickSourceProps) {
+export function QuickSource({ onSubmit, allowCite, disabled, lookup, initialIdentifier = "" }: QuickSourceProps) {
   const manualRef = useRef<HTMLButtonElement>(null);
-  const [identifier, setIdentifier] = useState("");
+  const [identifier, setIdentifier] = useState(initialIdentifier);
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<LookupOutcome | null>(null);
   const [draft, setDraft] = useState<SourceDraft | undefined>();

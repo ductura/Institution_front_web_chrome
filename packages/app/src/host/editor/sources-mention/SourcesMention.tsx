@@ -60,7 +60,7 @@ export function SourcesMention({ documentId, openOrigin }: { documentId: string;
   const editor = useLocalEditor();
   const signedOut = useLocalSignedOut();
   const [notes, setNotes] = useState<readonly MentionNote[]>([]);
-  const [quick, setQuick] = useState<{ author: string } | null>(null);
+  const [quick, setQuick] = useState<{ author: string; identifier?: string } | null>(null);
   const [problem, setProblem] = useState<"addFailed" | "limit" | null>(null);
 
   const offered = useSlashCommands(editor);
@@ -86,7 +86,11 @@ export function SourcesMention({ documentId, openOrigin }: { documentId: string;
   const writable = !signedOut && !!editor && read.editable;
   useEffect(() => {
     if (!writable) return;
-    const take = (event: Event) => { event.preventDefault(); setQuick({ author: "" }); };
+    const take = (event: Event) => {
+      event.preventDefault();
+      const identifier = (event as CustomEvent<{ identifier?: string } | null>).detail?.identifier;
+      setQuick(identifier ? { author: "", identifier } : { author: "" });
+    };
     document.addEventListener(NEW_SOURCE_REQUEST, take);
     return () => document.removeEventListener(NEW_SOURCE_REQUEST, take);
   }, [writable]);
@@ -131,7 +135,7 @@ export function SourcesMention({ documentId, openOrigin }: { documentId: string;
         so a dialog inside it would put the sheet's dark ink on the theme's dark dialog. */}
     {createPortal(<Dialog open={quick !== null} title={t.quickTitle} onClose={() => setQuick(null)}
       actions={<Button tone="quiet" onClick={() => setQuick(null)}>{t.cancel}</Button>}>
-      {quick && <QuickSource allowCite disabled={!read.editable} lookup={lookup} onSubmit={write} />}
+      {quick && <QuickSource allowCite disabled={!read.editable} lookup={lookup} onSubmit={write} initialIdentifier={quick.identifier} />}
     </Dialog>, document.body)}
   </>;
 }

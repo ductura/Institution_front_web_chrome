@@ -74,6 +74,7 @@ export const bibliographyStudentHr = {
   scanNone: "Na slici nije pronađen crtični kod. Slikajte poleđinu knjige izbliza.",
   scanFailed: "Crtični kod se ne može pročitati. Upišite ISBN ručno.",
   scanFound: (isbn: string) => `Pročitan ISBN ${isbn}. Upišite ga u brzi unos izvora.`,
+  scanFilled: (isbn: string) => `Pročitan ISBN ${isbn}. Upisan je u brzi unos izvora; pritisnite Traži.`,
   scanCopy: "Stavi ISBN u međuspremnik",
   scanCopied: "ISBN: kopirano u međuspremnik.",
   // WEB-V20-STIL-POPIS: the list and in-text citations in the style of the institution (read only).

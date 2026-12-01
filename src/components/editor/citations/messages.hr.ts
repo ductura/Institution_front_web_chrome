@@ -18,6 +18,7 @@ export const citationMessagesHr = {
   close: "Zatvori",
   recent: "Zadnje korišteni",
   allSources: "Svi izvori",
+  openLiterature: "Otvori Literaturu",
   newSource: "Dodaj novi izvor…",
   fasterHint: "Brže bez miša: u tekstu upišite @ i početak prezimena, pa Enter. Novi izvor dodajete na istom mjestu.",
 } as const;

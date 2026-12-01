@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button, Popover, SearchableList, TextField } from "@ductura/ui";
 import { useEditorState, type Editor } from "@tiptap/react";
 
+import { requestPanel } from "@/components/editor/layout-prefs/open-panel";
 import { citationRange, insertCitation, validCitationPage } from "./citation-document";
 import { citedBefore, citedThisSession, recentSources, rememberCited } from "./citation-recent";
 import { citationMessagesHr as t } from "./messages.hr";
@@ -82,6 +83,8 @@ function CitationForm({ sources, recent, pending, error, onCancel, onInsert, onN
         resultsLabel={t.sources} emptyMessage={t.noSources} pending={pending} error={error} />
       <p>{t.fasterHint}</p>
       {onNewSource && <Button tone="quiet" onClick={onNewSource}>{t.newSource}</Button>}
+      {/* ED-CIJELI (B37, prototype app.js cite popover): "Otvori Literaturu" opens the Literatura panel. */}
+      <Button tone="quiet" onClick={() => { onCancel(); requestPanel("sources"); }}>{t.openLiterature}</Button>
     </>}
     {failed && <p role="alert">{t.selectionChanged}</p>}
     <Button tone="quiet" onClick={onCancel}>{t.cancel}</Button>

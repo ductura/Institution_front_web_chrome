@@ -4,6 +4,7 @@ import { Button, Details, Dialog, Select, TextArea } from "@ductura/ui";
 import { TextSelection } from "@tiptap/pm/state";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { useLocalEditor } from "@/components/editor/LocalDocument";
+import { requestNewSource } from "../../sources-mention/new-source-request";
 import { scanBarcode, type ScanResult } from "./barcode";
 import {
   bibSources, citePlaces, missingFields, overviewRows, possibleDuplicates, relianceNotes, sourcesByChapter, sourceStats,
@@ -311,7 +312,9 @@ function ImportRefs({ editor, sources, editable }: { editor: Editor; sources: re
   const scanFile = async (file: File | undefined) => {
     if (!file) return;
     setScan("busy");
-    setScan(await scanBarcode(file));
+    const result = await scanBarcode(file);
+    // ED-CIJELI (C-44, prototype sources2.js): a read ISBN goes into the quick source's identifier field.
+    setScan(result.kind === "isbn" && editable && requestNewSource(document, result.isbn) ? { kind: "isbn", isbn: result.isbn, filled: true } : result);
   };
 
   return <Details summary={t.importTitle}>
@@ -324,7 +327,7 @@ function ImportRefs({ editor, sources, editable }: { editor: Editor; sources: re
       <p role="status">{result}</p>
       <label className={styles.file}>{t.scan}
         <input type="file" accept="image/*" capture="environment" onChange={(e) => void scanFile(e.currentTarget.files?.[0])} /></label>
-      <p role="status">{scan === "busy" ? t.scanBusy : scan === null ? "" : scan.kind === "isbn" ? t.scanFound(scan.isbn)
+      <p role="status">{scan === "busy" ? t.scanBusy : scan === null ? "" : scan.kind === "isbn" ? (scan.filled ? t.scanFilled(scan.isbn) : t.scanFound(scan.isbn))
         : scan.kind === "unsupported" ? t.scanUnsupported : scan.kind === "none" ? t.scanNone : t.scanFailed}</p>
     </div>}
   </Details>;

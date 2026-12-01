@@ -1,7 +1,7 @@
 /** "Skeniraj crtični kod" (sources2.js): BarcodeDetector ean_13 on a photo of the back of a book. */
 import { parseIdentifier } from "@/components/editor/sources/quick-source/identifier";
 
-export type ScanResult = { kind: "isbn"; isbn: string } | { kind: "unsupported" | "none" | "failed" };
+export type ScanResult = { kind: "isbn"; isbn: string; filled?: boolean } | { kind: "unsupported" | "none" | "failed" };
 
 type Detector = { detect(image: ImageBitmapSource): Promise<{ rawValue: string }[]> };
 type DetectorCtor = new (options: { formats: string[] }) => Detector;
