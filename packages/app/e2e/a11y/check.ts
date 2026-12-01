@@ -41,7 +41,7 @@ async function scanSingleDocument(page: Page) {
     if (attachedFrame || page.frames().length !== 1) return null;
     // The full adapter handles frames. Discard this result if one appears during the scan.
     const results = await page.evaluate((tags) => {
-      const browserAxe = (window as Window & { axe: typeof axeCore }).axe;
+      const browserAxe = (window as typeof window & { axe: Pick<typeof axeCore, "run"> }).axe;
       return browserAxe.run(document, { runOnly: { type: "tag", values: tags }, resultTypes: ["violations"], iframes: false });
     }, WCAG_TAGS);
     return attachedFrame || page.frames().length !== 1 ? null : results;
