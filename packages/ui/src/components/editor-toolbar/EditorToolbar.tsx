@@ -14,6 +14,8 @@ export type EditorToolbarAction = {
   icon: IconName;
   visual?: ReactNode;
   popup?: "menu" | "dialog";
+  expanded?: boolean;
+  controls?: string;
   onSelect: () => void;
   /** A toggle: shown with aria-pressed. */
   pressed?: boolean;
@@ -102,7 +104,7 @@ export function EditorToolbar({ groups, label = editorToolbarHr.toolbar }: Edito
             return (
               <button key={a.id} type="button" className={styles.button} aria-label={a.label} title={a.label} aria-haspopup={a.popup}
                 data-toolbar-action={a.id}
-                aria-pressed={a.pressed} aria-keyshortcuts={a.shortcut} disabled={a.disabled}
+                aria-expanded={a.expanded} aria-controls={a.controls} aria-pressed={a.pressed} aria-keyshortcuts={a.shortcut} disabled={a.disabled}
                 tabIndex={i === tabStop ? 0 : -1} onFocus={() => setActive(i)} onClick={a.onSelect}>
                 {a.visual ?? <Icon name={a.icon} />}
                 <span className={styles.text} aria-hidden="true">{a.label}</span>

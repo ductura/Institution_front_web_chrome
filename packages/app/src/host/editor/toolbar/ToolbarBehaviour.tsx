@@ -3,7 +3,7 @@
 // WEB-2131 (par-e-traka): the behaviour around the @ductura/ui toolbar: the tool tip, the look of the buttons,
 // "Više" and the customise dialog, the context button, the quick bar on a phone and the text size. The shell hands
 // in the editor's state and commands; nothing here reads or writes the document.
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { Button, ContextMenu, Dialog, EditorToolbar, type EditorToolbarGroup, type MenuEntry, type MenuPoint } from "@ductura/ui";
 
@@ -237,17 +237,22 @@ export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], f
   const wrap = useRef<HTMLDivElement>(null);
   const moreButton = useRef<HTMLButtonElement>(null);
   const overflow = useRef<HTMLDivElement>(null);
+  const overflowId = useId();
   const phone = useSyncExternalStore(subscribePhone, onPhone, () => false);
   const compact = phone && overflowTools !== undefined;
   const [customising, setCustomising] = useState(false);
   const [readingOpen, setReadingOpen] = useState(false);
   const [moreAt, setMoreAt] = useState<MenuPoint | null>(null);
+  const [mobileOpen, setMobileOpen] = useState(false);
   const [mobileTop, setMobileTop] = useState<number | null>(null);
   const [menuLayer, setMenuLayer] = useState<HTMLDivElement | null>(null);
   const folded = useFold(wrap, fit, groups, prefs);
   const arranged = arrangeToolbar(groups, prefs, fit ? folded : collapsed);
   const moreGroup: EditorToolbarGroup = { id: "more", label: t.more, actions: [{
     id: MORE_ID, label: t.more, icon: "chevronDown",
+    popup: compact ? "dialog" : undefined,
+    expanded: compact ? mobileOpen : undefined,
+    controls: compact ? overflowId : undefined,
     onSelect: () => {
       const button = wrap.current?.querySelector<HTMLButtonElement>(`button[aria-label="${t.more}"]`);
       moreButton.current = button ?? null;
@@ -302,6 +307,12 @@ export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], f
   }, []);
 
   useEffect(() => {
+    if (compact) return;
+    setMobileOpen(false);
+    setMobileTop(null);
+  }, [compact]);
+
+  useEffect(() => {
     if (!compact || mobileTop === null) return;
     const frame = requestAnimationFrame(() => overflow.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus());
     return () => cancelAnimationFrame(frame);
@@ -312,10 +323,12 @@ export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], f
     <div ref={wrap} className={styles.wrap} data-look={prefs.look} data-compact={compact || undefined} data-show-more={arranged.more.length > 0}>
       <EditorToolbar groups={drawn} label={label} />
       {compact ? (
-          <div ref={overflow} className={styles.overflow} role="dialog" aria-label={t.more} popover="auto"
+          <div ref={overflow} id={overflowId} className={styles.overflow} role="dialog" aria-label={t.more} popover="auto"
             style={{ insetBlockStart: mobileTop ?? 0 }}
             onToggle={(event) => {
-              if (!event.currentTarget.matches(":popover-open")) setMobileTop(null);
+              const open = event.currentTarget.matches(":popover-open");
+              setMobileOpen(open);
+              if (!open) setMobileTop(null);
             }}
             onClick={(event) => {
               if (!event.currentTarget.matches(":popover-open") || !(event.target instanceof Element)) return;
