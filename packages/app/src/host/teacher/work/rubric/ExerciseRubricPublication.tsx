@@ -55,8 +55,7 @@ export function ExerciseRubricPublication({ documentId, call, current }: Props) 
   const reload = () => { setAnswer(null); setAttempt((n) => n + 1); };
   if (read === null || read.kind === "hidden") return null;
   if (read.kind !== "ready") {
-    const text = read.kind === "definitionDenied" ? t.definitionDenied : messageOf(read.kind);
-    return <section aria-label={t.heading}><LoadAlert body={text}
+    return <section aria-label={t.heading}><LoadAlert body={messageOf(read.kind)}
       retry={read.kind === "unavailable" ? { label: t.retry, onRetry: reload } : undefined} /></section>;
   }
 

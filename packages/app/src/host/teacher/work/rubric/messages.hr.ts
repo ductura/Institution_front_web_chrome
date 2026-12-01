@@ -31,7 +31,6 @@ export const exercisePublicationHr = {
   published: "Objava je potvrđena.",
   conflict: "Kriteriji su izmijenjeni. Ponovno ih učitajte prije objave.",
   unavailable: "Objava trenutačno nije dostupna. Pokušajte ponovno.",
-  definitionDenied: "Kriteriji potrebni za objavu nisu dostupni za ovaj rad.",
   invalid: "Provjerite odabrane razine i tekst povratne informacije.",
   signedOut: "Prijava je istekla. Prijavite se ponovno.",
   notFound: "Objava više nije dostupna za ovaj rad.",

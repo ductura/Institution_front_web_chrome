@@ -1,6 +1,5 @@
 import type { createApi } from "@/client/api";
 import type { MigrationOperations } from "@/client/migration-contract-types.generated";
-import { readAssignmentVersion } from "@/client/teacher-assignment";
 
 import { consultHr } from "../editor/work/consult/messages.hr";
 
@@ -50,24 +49,17 @@ function definition(version: number, criteria: readonly ExerciseCriterion[] | nu
   return new Set(criteria.map(({ id }) => id)).size === criteria.length ? criteria : null;
 }
 
-type TeacherRead = Failure | { kind: "hidden" | "definitionDenied" } | {
+type TeacherRead = Failure | { kind: "hidden" } | {
   kind: "ready"; version: number; criteria: readonly ExerciseCriterion[];
 };
 
-/** Practice status is authoritative and checked before any publication controls are shown. */
+/** The server checks practice status and the teacher’s relationship to this specific work. */
 export async function readTeacherExerciseRubric(call: Api, documentId: string): Promise<TeacherRead> {
   try {
-    const work = await call("teacher.work.get", { params: { documentId }, query: undefined, body: undefined });
-    if (!work.ok) return work.status === 404 ? { kind: "hidden" } : failure(work.status);
-    if (work.body.documentId !== documentId || typeof work.body.assignmentId !== "string") return { kind: "unavailable" };
-    const assignmentId = work.body.assignmentId;
-    const assignment = await readAssignmentVersion(assignmentId, call);
-    if (assignment.kind === "signedOut") return { kind: "signedOut" };
-    if (assignment.kind !== "ready") return assignment.kind === "notFound" ? { kind: "hidden" } : { kind: "unavailable" };
-    if (assignment.value.isPractice !== true) return { kind: "hidden" };
-
-    const rubric = await call("teacher.assignment-rubric.get", { params: { assignmentId }, query: undefined, body: undefined });
-    if (!rubric.ok) return rubric.status === 404 ? { kind: "definitionDenied" } : failure(rubric.status);
+    const rubric = await call("teacher.exercise-rubric-definition.get", {
+      params: { documentId }, query: undefined, body: undefined,
+    });
+    if (!rubric.ok) return rubric.status === 404 ? { kind: "hidden" } : failure(rubric.status);
     const { version, criteria } = rubric.body;
     const checked = definition(version, version === 0 && criteria?.length === 0 ? null : criteria);
     return checked === null ? { kind: "unavailable" } : { kind: "ready", version, criteria: checked };
