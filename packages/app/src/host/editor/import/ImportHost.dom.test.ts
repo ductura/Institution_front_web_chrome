@@ -54,6 +54,18 @@ afterEach(() => { act(() => root.unmount()); host.remove(); });
 
 const fakeApi = (answers: Record<string, unknown>) =>
   (async (id: string) => answers[id]) as unknown as NonNullable<Parameters<typeof ImportHost>[0]["api"]>;
+function deferredDocxReview() {
+  let resolve!: (answer: unknown) => void;
+  const pending = new Promise((finish) => { resolve = finish; });
+  return {
+    api: fakeApi({
+      "work.imports.post": { ok: true, status: 201, body: BODY },
+      "work.imports.preview.post": pending,
+      "work.imports.confirm.post": { ok: true, status: 200, body: { importId: I, eventId: "e-1" } },
+    }),
+    finish: () => act(async () => { resolve({ ok: true, status: 200, body: DOCX_REVIEW_BODY }); }),
+  };
+}
 const button = (name: string) => [...document.querySelectorAll("button")].find((b) => b.textContent === name)!;
 const settle = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
 async function choose(name: string, size = 4) {
@@ -151,6 +163,32 @@ describe("ImportHost", () => {
     expect(dialog.textContent).toContain("U detaljnom pregledu nema elemenata za prikaz.");
     expect(dialog.textContent).toContain("DOCX pregled ne navodi izostavljene elemente.");
     expect(dialog.querySelector("li")).toBeNull();
+    expect(inserted).toEqual([]);
+  });
+
+  it("can confirm the text while the rich DOCX request is pending", async () => {
+    const review = deferredDocxReview();
+    act(() => root.render(h(ImportHost, { documentId: D, api: review.api })));
+    act(() => { requestDialog("import"); });
+    await choose("rad.docx");
+    expect(document.querySelector("dialog")?.textContent).toContain("Izmišljeni uvezeni odlomak.");
+    expect(button("Potvrdi uvoz")?.disabled).toBe(false);
+    await act(async () => button("Potvrdi uvoz").click());
+    expect(inserted).toHaveLength(1);
+    await review.finish();
+    expect(document.querySelector("dialog")).toBeNull();
+    expect(inserted).toHaveLength(1);
+  });
+
+  it("adds a late rich DOCX result only to the same open preview", async () => {
+    const review = deferredDocxReview();
+    act(() => root.render(h(ImportHost, { documentId: D, api: review.api })));
+    act(() => { requestDialog("import"); });
+    await choose("rad.docx");
+    expect(document.querySelector("dialog")?.textContent).not.toContain("Fusnote: 2");
+    await review.finish();
+    expect(document.querySelector("dialog")?.textContent).toContain("Fusnote: 2");
+    expect(button("Potvrdi uvoz")?.disabled).toBe(false);
     expect(inserted).toEqual([]);
   });
 

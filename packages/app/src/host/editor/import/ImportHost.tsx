@@ -79,15 +79,14 @@ export function ImportHost({ documentId, api }: Props) {
     }
     const result = await previewImport(documentId, file, api);
     if (mine !== latest.current) return;
+    setState(afterPreview(result));
     if (result.kind === "preview" && result.preview.format === "docx") {
       const docxReview = await reviewDocxImport(documentId, file, api);
-      if (mine !== latest.current) return;
-      if (docxReview) {
-        setState(afterPreview({ ...result, preview: { ...result.preview, docxReview } }));
-        return;
-      }
+      if (mine !== latest.current || !docxReview) return;
+      setState((current) => current.step === "preview" && current.preview === result.preview
+        ? { ...current, preview: { ...current.preview, docxReview } }
+        : current);
     }
-    setState(afterPreview(result));
   };
   const confirm = async () => {
     if (state.step !== "preview") return;
