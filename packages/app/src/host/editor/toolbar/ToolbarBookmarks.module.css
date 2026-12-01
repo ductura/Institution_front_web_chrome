@@ -1,0 +1,70 @@
+.title {
+  margin: 0;
+  padding: 6px 9px 2px;
+  color: var(--ink-3);
+  font: 400 11.5px / 1.55 var(--ff-ui);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.item[data-tone], .remove[data-tone] {
+  border: 0;
+  border-radius: var(--radius-sm);
+  box-shadow: none;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+}
+
+.item[data-tone]:hover:not(:disabled), .remove[data-tone]:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.item[data-tone] {
+  width: 100%;
+  min-width: 0;
+  min-height: max(34px, var(--target));
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 7px 9px;
+  text-align: left;
+}
+
+.item span, .item small {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.item small { color: var(--ink-3); font-size: 12px; }
+.list { list-style: none; margin: 0; padding: 0; }
+.list li { display: flex; align-items: center; gap: 2px; }
+.remove[data-tone] { width: var(--target); min-width: var(--target); padding: 0; color: var(--ink-2); }
+.empty { margin: 0; padding: 8px 9px; color: var(--ink-3); }
+
+.marked { position: relative; }
+.marked::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: -17px;
+  inset-block-start: 0.45em;
+  width: 9px;
+  height: 11px;
+  background: var(--accent);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%);
+  pointer-events: none;
+}
+
+.flashing { animation: bookmark-flash 1.7s ease-out; }
+@keyframes bookmark-flash {
+  from { background: var(--selected); }
+  to { background: transparent; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flashing { animation: none; outline: 2px solid var(--rule); }
+}
+@media print {
+  .marked::after { display: none; }
+  .flashing { animation: none; outline: none; }
+}
