@@ -57,6 +57,11 @@ async function setQuestion(page: Page, value: string) {
   await question(page).fill(value);
   await question(page).blur();
 }
+async function addTerm(page: Page) {
+  await dialog(page).getByLabel("Pojam ili kratica").fill("Pojam za provjeru");
+  await dialog(page).getByLabel("Objašnjenje").fill("Izmišljeno objašnjenje");
+  await dialog(page).getByRole("button", { name: "Dodaj u pojmovnik" }).click();
+}
 
 async function open(page: Page, origin: string, state: ReturnType<typeof institution>, actor: string) {
   const fake = generatedServer("puno");
@@ -93,13 +98,11 @@ test("different fields survive a 409 and a conditional retry", async ({ browser,
   try {
     await setQuestion(a, "Pitanje s uređaja A");
     await paused.started;
-    await dialog(b).getByLabel("Pojam ili kratica").fill("Pojam B");
-    await dialog(b).getByLabel("Objašnjenje").fill("Objašnjenje B");
-    await dialog(b).getByRole("button", { name: "Dodaj u pojmovnik" }).click();
+    await addTerm(b);
     await saved(b);
   } finally { paused.release(); }
   await saved(a);
-  expect(state.state()).toMatchObject({ question: "Pitanje s uređaja A", terms: [{ term: "Pojam B" }] });
+  expect(state.state()).toMatchObject({ question: "Pitanje s uređaja A", terms: [{ term: "Pojam za provjeru" }] });
   expect(state.puts).toEqual([{ actor: "A", expected: "1" }, { actor: "B", expected: "1" }, { actor: "A", expected: "2" }]);
 }));
 
@@ -135,7 +138,30 @@ test("a delayed success leaves newer local typing pending", async ({ browser, ba
   expect(state.state().question).toBe("Noviji unos");
 }));
 
-test("a clear and recreation on device B fences a late write from device A", async ({ browser, baseURL }) => two(browser, baseURL!, async (a, b, state) => {
+test("a delayed 409 retry success requires a choice for typing that overlaps the merged field", async ({ browser, baseURL }) => two(browser, baseURL!, async (a, b, state) => {
+  const first = state.pause("A", "before");
+  let releaseRetry = () => {};
+  try {
+    await addTerm(a);
+    await first.started;
+    await setQuestion(b, "Pitanje s uređaja B");
+    await saved(b);
+    const retry = state.pause("A", "after");
+    releaseRetry = retry.release;
+    first.release();
+    await retry.started;
+    await setQuestion(a, "Noviji lokalni unos");
+  } finally { first.release(); releaseRetry(); }
+  await expect(review(a)).toBeVisible();
+  expect(state.puts.filter((put) => put.actor === "A").map((put) => put.expected)).toEqual(["1", "2"]);
+  expect(state.state()).toMatchObject({ question: "Pitanje s uređaja B", terms: [{ term: "Pojam za provjeru" }], stateVersion: "3" });
+  await review(a).getByRole("button", { name: "Moja izmjena: Noviji lokalni unos" }).click();
+  await review(a).getByRole("button", { name: "Spremi odabrane izmjene" }).click();
+  await saved(a);
+  expect(state.state()).toMatchObject({ question: "Noviji lokalni unos", terms: [{ term: "Pojam za provjeru" }], stateVersion: "4" });
+}));
+
+test("clearing and recreating identical content on B fences A's late write and pending input", async ({ browser, baseURL }) => two(browser, baseURL!, async (a, b, state) => {
   const paused = state.pause("A", "before");
   try {
     await setQuestion(a, "Stari unos");
@@ -143,10 +169,12 @@ test("a clear and recreation on device B fences a late write from device A", asy
     await setQuestion(b, "");
     await saved(b);
     expect(state.state()).toMatchObject({ question: null, stateVersion: "2", lastClearedVersion: "2" });
-    await setQuestion(b, "Plan napravljen nakon pražnjenja");
+    await setQuestion(b, "Stari unos");
     await saved(b);
+    await setQuestion(a, "Noviji unos nakon kojeg čeka odgovor");
   } finally { paused.release(); }
   await expect(review(a)).toContainText("Plan je u međuvremenu ispražnjen");
+  await expect(question(a)).toHaveValue("Noviji unos nakon kojeg čeka odgovor");
   expect(state.puts.filter((put) => put.actor === "A")).toHaveLength(1);
-  expect(state.state()).toMatchObject({ question: "Plan napravljen nakon pražnjenja", stateVersion: "3", lastClearedVersion: "2" });
+  expect(state.state()).toMatchObject({ question: "Stari unos", stateVersion: "3", lastClearedVersion: "2" });
 }));

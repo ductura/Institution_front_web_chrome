@@ -21,7 +21,7 @@ import { draftHr as t } from "./messages.hr";
 import { currentOwner, unsavedPlans } from "./unsaved-plans";
 import { openWriteSession } from "./write-session";
 import { createPlanApi, type PlanApi, type PlanSnapshot, type PlanVersions } from "./plan-api";
-import { isPristine, mergeVersionedPlan, reviewOf, savePlan, type PlanChoices, type PlanIntent, type PlanReview } from "./plan-sync";
+import { clearedAfter, isPristine, mergeVersionedPlan, reviewOf, savePlan, type PlanChoices, type PlanIntent, type PlanReview } from "./plan-sync";
 import { tabWrites, type WriteQueue } from "./plan-writes";
 
 function browserStorage(): NoteStorage | null {
@@ -65,7 +65,7 @@ export function DraftPanelHost(props: HostProps) {
   const sessionEnded = useLocalSignedOut();
   const store = useMemo(() => createTocStore(editor), [editor]);
   const toc = useSyncExternalStore(store.subscribe, store.getSnapshot, () => EMPTY_TOC);
-  const api = useMemo(() => plans ?? createPlanApi(), [plans]);
+  const planTransport = useMemo(() => plans ?? createPlanApi(), [plans]);
   const [plan, setPlan] = useState<DraftPlan>(EMPTY_PLAN);
   const [load, setLoad] = useState<Load>("loading");
   const [attempt, setAttempt] = useState(0);
@@ -87,6 +87,7 @@ export function DraftPanelHost(props: HostProps) {
   const latest = useRef<DraftPlan>(EMPTY_PLAN);
   // The plan as the server last gave or took it here: what this view changed is `latest` against it.
   const base = useRef<DraftPlan>(EMPTY_PLAN);
+  const comparisonBase = useRef<DraftPlan | undefined>(undefined);
   const versions = useRef<PlanVersions | undefined>(undefined);
   const legacy = useRef<true | undefined>(undefined);
   const blocked = useRef(false);
@@ -107,6 +108,7 @@ export function DraftPanelHost(props: HostProps) {
     dirty.current = false;
     latest.current = EMPTY_PLAN;
     base.current = EMPTY_PLAN;
+    comparisonBase.current = undefined;
     versions.current = undefined;
     legacy.current = undefined;
     blocked.current = false;
@@ -121,7 +123,8 @@ export function DraftPanelHost(props: HostProps) {
   }, []);
   useEffect(() => { if (sessionEnded) end(); }, [sessionEnded, end]);
 
-  const intent = useCallback((plan: DraftPlan): PlanIntent => ({ plan, base: base.current, versions: versions.current, legacy: legacy.current }), []);
+  const intent = useCallback((plan: DraftPlan): PlanIntent => ({ plan, base: base.current, versions: versions.current,
+    legacy: legacy.current, comparisonBase: comparisonBase.current }), []);
   const showReview = useCallback((next: PlanReview | null) => {
     blocked.current = next !== null;
     setReview(next);
@@ -147,7 +150,7 @@ export function DraftPanelHost(props: HostProps) {
         if (here() && blocked.current) return null;
         if (here()) setSave("saving");
         const sent = here() ? intent(latest.current) : asked;
-        const answer = await savePlan(api, documentId, sent, keysRef.current, session.signal, live);
+        const answer = await savePlan(planTransport, documentId, sent, keysRef.current, session.signal, live);
         if (!live() || answer.kind === "stopped") return null;
         const newest = here() ? latest.current : unsavedPlans.get(documentId)?.plan ?? sent.plan;
         if (answer.kind === "review") {
@@ -164,12 +167,33 @@ export function DraftPanelHost(props: HostProps) {
 
         const { current } = answer;
         const confirmed = answer.kind === "saved" ? current.plan : answer.plan;
-        const next = newest === sent.plan ? confirmed : mergePlan(sent.plan, newest, confirmed);
+        let next = confirmed;
+        if (newest !== sent.plan) {
+          const pending = { plan: newest, base: current.plan, versions: versionsOf(current), comparisonBase: sent.plan };
+          if (answer.kind === "saved") {
+            const rebased = mergeVersionedPlan(sent.plan, newest, confirmed);
+            if (rebased.conflicts.length > 0) {
+              writeMarker(noteStore, migratedKey(documentId));
+              unsavedPlans.set(documentId, pending, owner);
+              if (here()) {
+                base.current = current.plan;
+                versions.current = pending.versions;
+                comparisonBase.current = sent.plan;
+                legacy.current = undefined;
+                dirty.current = false;
+                showReview({ kind: "review", reason: "fields", current, conflicts: rebased.conflicts });
+              }
+              return "idle";
+            }
+            next = rebased.plan;
+          } else next = mergePlan(sent.plan, newest, confirmed);
+        }
         const pending = answer.kind === "over" || overSave(next) !== null || !samePlan(next, current.plan);
         if (answer.kind === "saved") writeMarker(noteStore, migratedKey(documentId));
         if (here()) {
           base.current = current.plan;
           versions.current = versionsOf(current);
+          comparisonBase.current = undefined;
           legacy.current = undefined;
           latest.current = next;
           dirty.current = pending;
@@ -188,7 +212,7 @@ export function DraftPanelHost(props: HostProps) {
     if (result === "signedOut") end();
     else if (result !== null && shown.current === documentId) setSave(result);
     return result;
-  }, [api, documentId, noteStore, end, writes, owner, intent, showReview]);
+  }, [planTransport, documentId, noteStore, end, writes, owner, intent, showReview]);
 
   const commit = useCallback((next: DraftPlan, write: boolean) => {
     if (ended.current || blocked.current) return;
@@ -238,7 +262,7 @@ export function DraftPanelHost(props: HostProps) {
       const session = openWriteSession(owner, stopped.current.signal);
       try {
         if (!session.alive()) return null;
-        const answer = await api.read(documentId, session.signal);
+        const answer = await planTransport.read(documentId, session.signal);
         return session.alive() ? answer : null;
       } finally {
         session.close();
@@ -257,13 +281,15 @@ export function DraftPanelHost(props: HostProps) {
       let next = answer.plan;
       base.current = answer.plan;
       versions.current = versionsOf(answer);
+      comparisonBase.current = undefined;
       legacy.current = undefined;
       if (kept) {
-        const alreadySaved = kept.versions !== undefined && overSave(kept.plan) === null && samePlan(kept.plan, answer.plan);
+        const alreadySaved = kept.versions !== undefined && !clearedAfter(kept, answer)
+          && overSave(kept.plan) === null && samePlan(kept.plan, answer.plan);
         const inspection = alreadySaved ? null : reviewOf(kept, answer);
         if (alreadySaved) unsavedPlans.delete(documentId, owner);
         else if (inspection === null) {
-          next = mergeVersionedPlan(kept.base, kept.plan, answer.plan).plan;
+          next = mergeVersionedPlan(kept.comparisonBase ?? kept.base, kept.plan, answer.plan).plan;
           // A persisted retry can recognize a previous write whose response did not arrive.
           if (overSave(next) === null && samePlan(next, answer.plan)) unsavedPlans.delete(documentId, owner);
           else {
@@ -275,6 +301,7 @@ export function DraftPanelHost(props: HostProps) {
           next = kept.plan;
           base.current = kept.base;
           versions.current = kept.versions;
+          comparisonBase.current = kept.comparisonBase;
           legacy.current = kept.legacy;
           showReview(inspection);
         }
@@ -299,12 +326,13 @@ export function DraftPanelHost(props: HostProps) {
       else if (!done && !kept) writeMarker(noteStore, marker);
     }).catch(() => { if (active) setLoad("unavailable"); });
     return () => { active = false; };
-  }, [api, documentId, legacyKey, noteStore, attempt, sessionEnded, end, commit, writes, showReview, intent, owner]);
+  }, [planTransport, documentId, legacyKey, noteStore, attempt, sessionEnded, end, commit, writes, showReview, intent, owner]);
 
   const settleReview = (next: DraftPlan, current: PlanSnapshot) => {
     if (documentId === null || ended.current) return;
     base.current = current.plan;
     versions.current = versionsOf(current);
+    comparisonBase.current = undefined;
     legacy.current = undefined;
     latest.current = next;
     dirty.current = false;
@@ -479,8 +507,8 @@ export function DraftPanelHost(props: HostProps) {
             ))}
           </ul>}
           {review.reason === "fields" && <Button disabled={choices.size !== review.conflicts.length}
-            onClick={() => settleReview(mergeVersionedPlan(base.current, latest.current, review.current.plan, choices).plan, review.current)}>{t.saveChoices}</Button>}
-          {review.reason === "cleared" && <Button onClick={() => settleReview(mergePlan(base.current, latest.current, review.current.plan), review.current)}>{t.applyLocal}</Button>}
+            onClick={() => settleReview(mergeVersionedPlan(comparisonBase.current ?? base.current, latest.current, review.current.plan, choices).plan, review.current)}>{t.saveChoices}</Button>}
+          {review.reason === "cleared" && <Button onClick={() => settleReview(mergePlan(comparisonBase.current ?? base.current, latest.current, review.current.plan), review.current)}>{t.applyLocal}</Button>}
           <Button tone="quiet" onClick={() => settleReview(review.current.plan, review.current)}>{t.useSaved}</Button>
         </section>
       )}

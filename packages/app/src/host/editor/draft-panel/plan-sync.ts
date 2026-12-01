@@ -53,6 +53,8 @@ export type PlanIntent = {
   readonly base: DraftPlan;
   readonly versions?: PlanVersions;
   readonly legacy?: true;
+  /** The submitted view behind unconfirmed typing when the server also merged another device's changes. */
+  readonly comparisonBase?: DraftPlan;
 };
 export type PlanReview = {
   readonly kind: "review";
@@ -69,20 +71,23 @@ export const isPristine = (v: PlanVersions): boolean => v.stateVersion === "0" &
 const newer = (a: string, b: string): boolean => BigInt(a) > BigInt(b);
 
 /** A clear is a fence even when a later writer has already created a new plan. */
+export const clearedAfter = (intent: PlanIntent, current: PlanSnapshot): boolean =>
+  intent.versions !== undefined && newer(current.lastClearedVersion, intent.versions.stateVersion);
+
 export function reviewOf(intent: PlanIntent, current: PlanSnapshot): PlanReview | null {
   if (intent.versions === undefined) return { kind: "review", reason: "unversioned", current, conflicts: [] };
-  if (newer(current.lastClearedVersion, intent.versions.stateVersion)) {
+  if (clearedAfter(intent, current)) {
     return { kind: "review", reason: "cleared", current, conflicts: [] };
   }
   if (intent.legacy && !isPristine(current)) return { kind: "review", reason: "unversioned", current, conflicts: [] };
-  const { conflicts } = mergeVersionedPlan(intent.base, intent.plan, current.plan);
+  const { conflicts } = mergeVersionedPlan(intent.comparisonBase ?? intent.base, intent.plan, current.plan);
   return conflicts.length === 0 ? null : { kind: "review", reason: "fields", current, conflicts };
 }
 
 /** Queued callers keep their Web Lock across this read / compare / conditional write sequence. */
-export async function savePlan(api: PlanApi, documentId: string, intent: PlanIntent, liveKeys: readonly string[], signal: AbortSignal,
+export async function savePlan(planTransport: PlanApi, documentId: string, intent: PlanIntent, liveKeys: readonly string[], signal: AbortSignal,
   alive: () => boolean): Promise<PlanSave> {
-  const read = () => api.read(documentId, signal).catch((): PlanRead => ({ kind: "unavailable" }));
+  const read = () => planTransport.read(documentId, signal).catch((): PlanRead => ({ kind: "unavailable" }));
   let current = await read();
   if (!alive()) return { kind: "stopped" };
   let attempted: DraftPlan | null = null;
@@ -90,17 +95,18 @@ export async function savePlan(api: PlanApi, documentId: string, intent: PlanInt
   for (let writes = 0; writes <= 2; writes += 1) {
     if (current.kind !== "ready") return { kind: current.kind };
     if (intent.versions && newer(intent.versions.stateVersion, current.stateVersion)) return { kind: "unavailable" };
+    if (clearedAfter(intent, current)) return { kind: "review", reason: "cleared", current, conflicts: [] };
     if (attempted !== null && samePlan(attempted, current.plan)) return { kind: "saved", current };
     const review = reviewOf(intent, current);
     if (review !== null) return review;
-    const merged = mergeVersionedPlan(intent.base, intent.plan, current.plan).plan;
+    const merged = mergeVersionedPlan(intent.comparisonBase ?? intent.base, intent.plan, current.plan).plan;
     const overflow = planOverflow(merged);
     if (overflow !== null) return { kind: "over", current, plan: merged, list: overflow };
     if (samePlan(merged, current.plan)) return { kind: "saved", current };
     if (writes === 2) return { kind: "unavailable" };
     attempted = planFromServer(planBody(merged, liveKeys));
     if (!alive()) return { kind: "stopped" };
-    const result = await api.write(documentId, merged, current.stateVersion, liveKeys, signal)
+    const result = await planTransport.write(documentId, merged, current.stateVersion, liveKeys, signal)
       .catch((): PlanWrite => ({ kind: "uncertain" }));
     if (!alive()) return { kind: "stopped" };
     if (result.kind === "saved") return { kind: "saved", current: result };

@@ -61,6 +61,13 @@ describe("conditional plan writes", () => {
     expect(api.write).toHaveBeenCalledOnce();
   });
 
+  it("requires review when another device recreated identical content after a clear", async () => {
+    const recreated = snapshot(intent.plan, "9007199254740995", "9007199254740994");
+    const { api, result } = save([ready(initial), { kind: "ready", ...recreated }], [{ kind: "conflict" }]);
+    expect(await result).toEqual({ kind: "review", reason: "cleared", current: { kind: "ready", ...recreated }, conflicts: [] });
+    expect(api.write).toHaveBeenCalledOnce();
+  });
+
   it("reports a simultaneous change of the question without retrying it", async () => {
     const { api, result } = save([ready(initial), ready(withQuestion("Drugo pitanje"), "9007199254740994")], [{ kind: "conflict" }]);
     expect(await result).toMatchObject({ kind: "review", reason: "fields", conflicts: [{ field: "question", mine: "Moje pitanje", saved: "Drugo pitanje" }] });

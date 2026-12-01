@@ -66,11 +66,13 @@ function all(): Map<string, UnsavedPlan> {
       if (!sameMark(kept, owner) || (kept !== null && hasEnded(store, kept))) return forget(owner);
       const plans = (parsed as { plans?: unknown }).plans;
       for (const [id, v] of Object.entries(typeof plans === "object" && plans !== null ? plans : {})) {
-        const entry = v as { plan?: unknown; base?: unknown; versions?: unknown; legacy?: unknown } | null;
+        const entry = v as { plan?: unknown; base?: unknown; versions?: unknown; legacy?: unknown; comparisonBase?: unknown } | null;
         const plan = planFromStore(entry?.plan);
         const base = planFromStore(entry?.base);
         const versions = typeof entry?.versions === "object" && entry.versions !== null ? planVersions(entry.versions) : null;
-        if (plan && base) cache.set(id, { plan, base, ...(versions && { versions }), ...(entry?.legacy === true && { legacy: true }) });
+        const comparisonBase = planFromStore(entry?.comparisonBase);
+        if (plan && base) cache.set(id, { plan, base, ...(versions && { versions }),
+          ...(entry?.legacy === true && { legacy: true }), ...(comparisonBase && { comparisonBase }) });
       }
     }
   } catch { /* unreadable: nothing kept */ }

@@ -9,6 +9,7 @@ vi.mock("@/components/editor/LocalDocument", () => ({ useLocalSignedOut: () => s
 
 import { DraftPanelHost } from "./DraftPanelHost";
 import { EMPTY_PLAN, type DraftPlan } from "./draft-model";
+import type { PlanApi as VersionedTransport, PlanRead as VersionedRead, PlanWrite as VersionedWrite } from "./plan-api";
 import { dropUnsavedMemory, unsavedPlans } from "./unsaved-plans";
 import { versionedTestApi, type PlanApi, type PlanRead, type PlanWrite } from "./plan-test-fixture";
 
@@ -19,13 +20,16 @@ let root: Root | null = null;
 let host: HTMLElement | null = null;
 afterEach(() => { session.ended = false; unsavedPlans.clear(); act(() => root?.unmount()); host?.remove(); root = null; host = null; });
 
-async function mount(plans: PlanApi, documentId: string | null = "doc-1", storage: { getItem: (k: string) => string | null; setItem: (k: string, v: string) => void } | null = null, legacyKey?: string) {
+type TestStorage = { getItem: (k: string) => string | null; setItem: (k: string, v: string) => void };
+async function mountTransport(plans: VersionedTransport, documentId: string | null = "doc-1", storage: TestStorage | null = null, legacyKey?: string) {
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
-  await act(async () => { root!.render(createElement(DraftPanelHost, { editor: null, documentId, legacyKey, storage, plans: versionedTestApi(plans) })); });
+  await act(async () => { root!.render(createElement(DraftPanelHost, { editor: null, documentId, legacyKey, storage, plans })); });
   return host;
 }
+const mount = (plans: PlanApi, documentId?: string | null, storage?: TestStorage | null, legacyKey?: string) =>
+  mountTransport(versionedTestApi(plans), documentId, storage, legacyKey);
 const api = (read: PlanRead | (() => PlanRead), write: PlanWrite = "saved") => {
   const writes: { plan: DraftPlan }[] = [];
   const plans: PlanApi = {
@@ -204,9 +208,66 @@ describe("DraftPanelHost over the server plan", () => {
     expect(field(el, "Pitanje rada")).toMatchObject({ value: "stara kopija", disabled: true });
     await act(async () => { window.dispatchEvent(new Event("online")); });
     expect(snapshot.writes).toHaveLength(0);
-    await click(byText(el, "Zadrži spremljeni plan"));
+    await click(byText(el, "Zadrži inačicu na poslužitelju"));
     expect(field(el, "Pitanje rada")).toMatchObject({ value: "spremljeno", disabled: false });
     expect(snapshot.writes).toHaveLength(0);
+  });
+  it("reviews a restored copy despite equal content when the server plan was cleared and recreated", async () => {
+    const plan = { ...EMPTY_PLAN, question: "Obnovljeno pitanje" };
+    unsavedPlans.set("doc-1", { plan, base: EMPTY_PLAN, versions: { stateVersion: "1", lastClearedVersion: "0" } });
+    dropUnsavedMemory();
+    const plans: VersionedTransport = {
+      read: async () => ({ kind: "ready", plan, stateVersion: "3", lastClearedVersion: "2" }),
+      write: vi.fn(async (): Promise<VersionedWrite> => ({ kind: "unavailable" })),
+    };
+    const el = await mountTransport(plans);
+    expect(el.textContent).toContain("Plan je u međuvremenu ispražnjen");
+    expect(unsavedPlans.has("doc-1")).toBe(true);
+    await act(async () => { window.dispatchEvent(new Event("online")); });
+    expect(plans.write).not.toHaveBeenCalled();
+  });
+  it("retains a late overlapping edit through a successful 409 retry, reopening, and explicit choice", async () => {
+    const before = { ...EMPTY_PLAN, question: "Polazište" };
+    let remote: VersionedRead = { kind: "ready", plan: before, stateVersion: "1", lastClearedVersion: "0" };
+    const writes: string[] = [];
+    let release: () => void = () => {};
+    const waiting = new Promise<void>((ready) => { release = ready; });
+    const plans: VersionedTransport = {
+      read: async () => remote,
+      write: async (_id, plan, expected) => {
+        writes.push(expected);
+        if (expected === "1") {
+          remote = { kind: "ready", plan: { ...before, question: "Inačica drugog uređaja" }, stateVersion: "2", lastClearedVersion: "0" };
+          return { kind: "conflict" };
+        }
+        if (expected === "2") await waiting;
+        const versions = { stateVersion: String(BigInt(expected) + 1n), lastClearedVersion: "0" };
+        remote = { kind: "ready", plan, ...versions };
+        return { kind: "saved", plan, ...versions };
+      },
+    };
+    const el = await mountTransport(plans);
+    await type(field(el, "Pojam ili kratica"), "Pojam");
+    await type(field(el, "Objašnjenje"), "Opis");
+    await click(byText(el, "Dodaj u pojmovnik"));
+    expect(writes).toEqual(["1", "2"]);
+    const question = field(el, "Pitanje rada");
+    await type(question, "Noviji lokalni unos");
+    await act(async () => { question.dispatchEvent(new FocusEvent("focusout", { bubbles: true })); });
+    await act(async () => { release(); });
+    expect(el.textContent).toContain("Plan je promijenjen na drugom uređaju");
+    expect(writes).toEqual(["1", "2"]);
+    expect(remote).toMatchObject({ plan: { question: "Inačica drugog uređaja", terms: [{ term: "Pojam" }] }, stateVersion: "3" });
+
+    act(() => root?.unmount()); host?.remove(); root = null;
+    dropUnsavedMemory();
+    const again = await mountTransport(plans);
+    expect(again.textContent).toContain("Plan je promijenjen na drugom uređaju");
+    expect(field(again, "Pitanje rada").value).toBe("Noviji lokalni unos");
+    await click(byText(again, "Moja izmjena: Noviji lokalni unos"));
+    await click(byText(again, "Spremi odabrane izmjene"));
+    expect(writes).toEqual(["1", "2", "3"]);
+    expect(remote).toMatchObject({ plan: { question: "Noviji lokalni unos", terms: [{ term: "Pojam" }] }, stateVersion: "4" });
   });
   it("a reopened panel waits for the write the closed one left pending, and reads after it", async () => {
     const order: string[] = [];
