@@ -34,3 +34,20 @@ export function insertSourceAction(editor: Editor, id: "cite" | "newSource", tar
     if (!taken) requestPanel("sources", target);
   }, 0);
 }
+
+export const EDIT_SOURCE_REQUEST = "ductura:source-edit";
+
+/** Asks the open Literatura list to open the edit form of a source; false when no list is listening. */
+export function requestEditSource(sourceId: string, target: EventTarget = document): boolean {
+  return !target.dispatchEvent(new CustomEvent<{ sourceId: string }>(EDIT_SOURCE_REQUEST, { cancelable: true, detail: { sourceId } }));
+}
+
+/**
+ * ED-CIJELI (C-23, prototype srcEdit "Dopuni"): opens the edit form of a source. The Literatura panel is opened
+ * first when its list is not on the page yet, and the request is repeated once it is there.
+ */
+export function openSourceEdit(sourceId: string, target: EventTarget = document): void {
+  if (requestEditSource(sourceId, target)) return;
+  requestPanel("sources", target);
+  setTimeout(() => { requestEditSource(sourceId, target); }, 150);
+}

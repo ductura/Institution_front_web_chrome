@@ -34,6 +34,7 @@ export const bibliographyStudentHr = {
   byChapterNote: "Popis literature slaže se iz citiranih izvora.",
   // To complete.
   incomplete: (n: number) => `Za dopuniti (${n})`,
+  complete: "Dopuni",
   missing: (fields: string) => `nedostaje: ${fields}`,
   duplicate: "Mogući dvostruki unos",
   duplicateOf: (label: string) => `Isti naslov kao ${label}.`,

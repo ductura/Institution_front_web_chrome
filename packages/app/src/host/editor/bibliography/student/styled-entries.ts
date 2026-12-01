@@ -101,7 +101,14 @@ export function toSource(raw: Record<string, unknown>): Source | null {
   }
 }
 
-type Cited = { sourceId: string; locator: string | undefined };
+type Cited = { sourceId: string; locator: string | undefined; via: string | undefined };
+
+/** ED-CIJELI (prototype app.js citeInner): "(Bell, 1973, cit. prema Autor, 2020)"; the brackets of the style stay outside. */
+export function withVia(line: string, via: string | undefined): string {
+  if (via === undefined || via.trim() === "") return line;
+  const wrapped = /^([([])(.*)([)\]])$/s.exec(line);
+  return wrapped ? `${wrapped[1]}${via}, cit. prema ${wrapped[2]}${wrapped[3]}` : `${via}, cit. prema ${line}`;
+}
 
 function citationsOf(doc: Json | null | undefined): Cited[] {
   const out: Cited[] = [];
@@ -109,7 +116,8 @@ function citationsOf(doc: Json | null | undefined): Cited[] {
     if (node.type === "citation") {
       if (typeof node.attrs?.sourceId === "string") {
         const locator = node.attrs.locator;
-        out.push({ sourceId: node.attrs.sourceId, locator: typeof locator === "string" ? locator : undefined });
+        const via = node.attrs.via;
+        out.push({ sourceId: node.attrs.sourceId, locator: typeof locator === "string" ? locator : undefined, via: typeof via === "string" ? via : undefined });
       }
       return;
     }
@@ -188,10 +196,10 @@ export function styledLiterature(doc: Json | null | undefined, style: CitationSt
       entries.push({ sourceId, number, text: line });
     }
     const citations: StyledCitation[] = [];
-    cites.forEach(({ sourceId, locator }, index) => {
+    cites.forEach(({ sourceId, locator, via }, index) => {
       const number = numbers.get(sourceId);
       const line = number === undefined ? null : safely(() => formatNumericCitation(number, style, locator));
-      if (line !== null) citations.push({ index, sourceId, text: line });
+      if (line !== null) citations.push({ index, sourceId, text: withVia(line, via) });
     });
     return { entries, citations, unformatted, orphanCitations };
   }
@@ -202,10 +210,10 @@ export function styledLiterature(doc: Json | null | undefined, style: CitationSt
   const withSuffix = new Map(ordered.map(({ sourceId, ...rest }) => [sourceId, rest as Source]));
   const entries: StyledEntry[] = ordered.map(({ sourceId, ...rest }) => ({ sourceId, text: formatBibliographyEntry(rest as Source, style) }));
   const citations: StyledCitation[] = [];
-  cites.forEach(({ sourceId, locator }, index) => {
+  cites.forEach(({ sourceId, locator, via }, index) => {
     const source = withSuffix.get(sourceId);
     const line = source === undefined ? null : safely(() => formatCitationInText(source, style, locator));
-    if (line !== null) citations.push({ index, sourceId, text: line });
+    if (line !== null) citations.push({ index, sourceId, text: withVia(line, via) });
   });
   return { entries, citations, unformatted, orphanCitations };
 }

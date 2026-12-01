@@ -35,6 +35,9 @@ import { HistorySection } from "./HistorySection";
 import { RailThesis } from "./RailThesis";
 import type { LeftSections } from "../../../../../../src/components/editor/layout-prefs/LeftPanel.tsx";
 import { momentHr } from "../../student/work/frame";
+import { SourceNotebookHost } from "../source-notebook/SourceNotebookHost";
+import { citationRange } from "../../../../../../src/components/editor/citations/citation-document.ts";
+import { documentSources } from "../../../../../../src/components/editor/sources/proofs/proof-sources.ts";
 import styles from "./Left.module.css";
 
 type Props = { workId: string };
@@ -504,6 +507,18 @@ function ThreadHelp({ workId }: Props) {
   );
 }
 
+/** ED-CIJELI (B90, prototype tools.js Bilježnica izvora): the notebook of the work's sources, under "Odloženo" in the left panel. */
+function NotebookMount({ documentId }: { documentId: string }) {
+  const editor = useLocalEditor();
+  const read = useEditorRead(editor, (e) => ({
+    sources: documentSources({ attrs: { sources: e.state.doc.attrs.sources } }),
+    supported: Array.isArray(e.state.doc.attrs.sources),
+    canInsert: Boolean(e.isEditable && citationRange(e.state)),
+  }), { sources: [], supported: false, canInsert: false });
+  if (!editor) return null;
+  return <SourceNotebookHost documentId={documentId} editor={editor} sources={read.sources} canInsert={read.canInsert} supported={read.supported} />;
+}
+
 type SectionKey = "requirements" | "figures" | "stash" | "progress" | "deadlines" | "thread" | "history";
 
 /** The sections, keyed as the left panel expects them; "Povijest dokumenta" once the work's document is known. */
@@ -512,7 +527,7 @@ export function leftSectionsFor(workId: string, documentId?: string, dueAt?: str
     top: <NextStepTop workId={workId} range={range} />,
     thesis: <RailThesis workId={workId} />,
     railTools: ({ query, onQuery }) => <RailJump workId={workId} query={query} onQuery={onQuery} />,
-    requirements: <Requirements />, figures: <Figures />, stash: <Stash workId={workId} />,
+    requirements: <Requirements />, figures: <Figures />, stash: <><Stash workId={workId} />{documentId ? <NotebookMount documentId={documentId} /> : null}</>,
     progress: <><WritingHelp workId={workId} range={range} nextStep={false} /><Progress dueAt={dueAt} milestonesOf={courseWork && documentId ? documentId : undefined} /></>, deadlines: <Deadlines workId={workId} dueAt={dueAt} />,
     thread: <><Thread workId={workId} /><ThreadHelp workId={workId} /></>,
     ...(documentId ? { history: <HistorySection documentId={documentId} /> } : {}),

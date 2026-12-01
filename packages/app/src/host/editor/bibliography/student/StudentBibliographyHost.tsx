@@ -4,7 +4,7 @@ import { Button, Details, Dialog, Select, TextArea } from "@ductura/ui";
 import { TextSelection } from "@tiptap/pm/state";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { useLocalEditor } from "@/components/editor/LocalDocument";
-import { requestNewSource } from "../../sources-mention/new-source-request";
+import { openSourceEdit, requestNewSource } from "../../sources-mention/new-source-request";
 import { scanBarcode, type ScanResult } from "./barcode";
 import {
   bibSources, citePlaces, missingFields, overviewRows, possibleDuplicates, relianceNotes, sourcesByChapter, sourceStats,
@@ -191,7 +191,8 @@ function Bibliography({ documentId, editor, proofCounts, assignmentId, courseId,
     {(incomplete.length > 0 || doubles.length > 0) && <Details summary={t.incomplete(incomplete.length + doubles.length)}>
       <ul className={styles.list}>
         {incomplete.map(({ s, missing }) => <li key={`m${s.id}`} className={styles.item}>
-          <strong>{s.label}</strong><small>{t.missing(missing.join(", "))}</small></li>)}
+          <strong>{s.label}</strong><small>{t.missing(missing.join(", "))}</small>
+          {editable && <Button tone="quiet" aria-label={`${t.complete}: ${s.label}`} onClick={() => openSourceEdit(s.id)}>{t.complete}</Button>}</li>)}
         {doubles.map(({ source, of }) => <li key={`d${source.id}`} className={styles.item}>
           <strong>{t.duplicate}</strong><small>{source.label}. {t.duplicateOf(of.label)}</small></li>)}
       </ul>

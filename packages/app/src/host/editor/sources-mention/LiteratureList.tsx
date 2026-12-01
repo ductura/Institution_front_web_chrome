@@ -2,7 +2,7 @@
 
 import { Button, Dialog, SearchableList, SourceForm, type SourceDraft } from "@ductura/ui";
 import type { Transaction } from "@tiptap/pm/state";
-import { useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import { citationRange, insertCitation } from "@/components/editor/citations/citation-document";
 import { useLocalEditor, useLocalSignedOut } from "@/components/editor/LocalDocument";
@@ -14,6 +14,7 @@ import {
   addSourceTransaction, citationCount, editSourceTransaction, jumpTo, linkPlaceTransaction, listedSources,
   placeExcerpt, unsourcedCitationPlaces, removeSourceTransaction, sourceDraftOf,
 } from "./mention-model";
+import { EDIT_SOURCE_REQUEST } from "./new-source-request";
 import { sourcesMentionHr as t } from "./messages.hr";
 import { RequiredLiterature } from "./RequiredLiterature";
 
@@ -58,6 +59,16 @@ export function LiteratureList({ courseId = null }: { courseId?: string | null }
   const items = useMemo(() => listedSources(json), [json]);
   const choices = useMemo(() => documentSources(json), [json]);
   const places = useMemo(() => (doc ? unsourcedCitationPlaces(doc) : []), [doc]);
+  // ED-CIJELI (C-23): "Dopuni" of the student's list asks for the edit form of one source.
+  const takeEdit = useRef<(id: string) => boolean>(() => false);
+  useEffect(() => {
+    const listen = (event: Event) => {
+      const id = (event as CustomEvent<{ sourceId?: string } | null>).detail?.sourceId;
+      if (typeof id === "string" && takeEdit.current(id)) event.preventDefault();
+    };
+    document.addEventListener(EDIT_SOURCE_REQUEST, listen);
+    return () => document.removeEventListener(EDIT_SOURCE_REQUEST, listen);
+  }, []);
   if (signedOut || !editor || !doc) return null;
   const editable = editor.isEditable;
 
@@ -71,6 +82,13 @@ export function LiteratureList({ courseId = null }: { courseId?: string | null }
     return true;
   };
   const close = () => setOpen(null);
+  takeEdit.current = (id) => {
+    if (!editor.isEditable) return false;
+    const draft = sourceDraftOf(editor.state.doc.attrs.sources, id);
+    if (!draft) { setNotice({ alert: true, text: t.editUnavailable }); return true; }
+    setOpen({ kind: "edit", id, draft });
+    return true;
+  };
 
   return <div ref={anchor}>
     {courseId !== null && <RequiredLiterature courseId={courseId} />}

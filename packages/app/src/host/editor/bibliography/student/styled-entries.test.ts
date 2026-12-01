@@ -4,7 +4,7 @@ import { citationStyleOf } from "../../citation-styles/catalog";
 import { citationStyleText } from "../../citation-styles/messages.hr";
 import { deriveBibliography, formatCitation } from "../../../../../../editor-core/src/document/citation/index.ts";
 import type { CanonicalDocumentV3, CitationNode, DocumentSource } from "../../../../../../editor-core/src/document/document/schema";
-import { citationToCopy, effectiveStyle, styledLiterature, toSource } from "./styled-entries";
+import { citationToCopy, effectiveStyle, styledLiterature, toSource, withVia } from "./styled-entries";
 
 // Synthetic data only: invented authors, titles and publishers.
 const book = (family: string, title: string, year = 2020, extra: Record<string, unknown> = {}) =>
@@ -164,5 +164,14 @@ describe("effectiveStyle", () => {
     expect(effectiveStyle(read("fallback")).note).toBe(citationStyleText.unavailableStyle);
     expect(effectiveStyle(read("loading")).note).toBe(citationStyleText.loading);
     expect(effectiveStyle(read("loading")).style).toBe(style("fpzg"));
+  });
+});
+
+describe("withVia (ED-CIJELI, prototype app.js citeInner)", () => {
+  it("puts 'cit. prema' inside the brackets of the style", () => {
+    expect(withVia("(Bell, 1973)", "Autor, 2020")).toBe("(Autor, 2020, cit. prema Bell, 1973)");
+    expect(withVia("[3]", "Autor")).toBe("[Autor, cit. prema 3]");
+    expect(withVia("(Bell, 1973)", undefined)).toBe("(Bell, 1973)");
+    expect(withVia("(Bell, 1973)", "  ")).toBe("(Bell, 1973)");
   });
 });
