@@ -16,7 +16,7 @@ import { DraftPanelHost } from "./DraftPanelHost";
 import { EMPTY_PLAN, type DraftPlan } from "./draft-model";
 import { dropUnsavedMemory, unsavedPlans } from "./unsaved-plans";
 import { createWriteQueue } from "./plan-writes";
-import type { PlanApi, PlanRead, PlanWrite } from "./plan-api";
+import { versionedTestApi, type PlanApi, type PlanRead, type PlanWrite } from "./plan-test-fixture";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -65,7 +65,7 @@ async function open(plans: PlanApi): Promise<{ root: Root; el: HTMLElement; clos
   const root = createRoot(el);
   // Its own queue (a fresh tab): a write a test leaves pending never holds up the next test.
   const writes = createWriteQueue(() => null);
-  await act(async () => { root.render(createElement(DraftPanelHost, { editor: null, documentId: "doc-1", storage: null, plans, writes })); });
+  await act(async () => { root.render(createElement(DraftPanelHost, { editor: null, documentId: "doc-1", storage: null, plans: versionedTestApi(plans), writes })); });
   // Closing the dialog unmounts the panel (StudentToolbar); a pending change is written from the unmount.
   return { root, el, close: () => { act(() => root.unmount()); el.remove(); } };
 }

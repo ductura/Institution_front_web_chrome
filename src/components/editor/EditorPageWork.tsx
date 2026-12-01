@@ -165,6 +165,7 @@ export default function EditorPageWork({
   course,
   title,
   topBar,
+  headerNote,
   length,
   sessionControls,
   renderPdf,
@@ -187,6 +188,7 @@ export default function EditorPageWork({
   course: string;
   title: string;
   topBar?: ReactNode;
+  headerNote?: ReactNode;
   length?: ComponentProps<typeof StatusBar>["length"];
   sessionControls?: (work: Extract<OpenRead, { kind: "ready" }>) => ReactNode;
   /** The host's PDF download in the print preview (WEB-1803). */
@@ -224,7 +226,7 @@ export default function EditorPageWork({
 
   if (read.kind !== "ready") {
     return (
-      <EditorPage course={course} title={title} topBar={topBar} status={<StatusBar save={null} length={length} />}>
+      <EditorPage course={course} title={title} topBar={topBar} banner={headerNote} status={<StatusBar save={null} length={length} />}>
         <Note read={read} assignmentId={assignmentId} base={base} onRetry={() => setAttempt((n) => n + 1)} />
       </EditorPage>
     );
@@ -235,7 +237,7 @@ export default function EditorPageWork({
       {/* The confirmed schema version is part of the key: another version mounts a new sheet (PIL-K-SHEMA-V3). */}
       <LocalDocumentProvider key={`${read.session.tag}:${read.scope}:${read.documentId}:${read.schemaVersion ?? ""}`} scope={read.scope} documentId={read.documentId} assignmentId={assignmentId} session={read.session} schemaVersion={read.schemaVersion}
         startContent={startContent ? () => startContent(assignmentId) : undefined}>
-        <WorkSurface course={course} title={title} topBar={topBar} length={length}
+        <WorkSurface course={course} title={title} topBar={topBar} headerNote={headerNote} length={length}
           assignmentId={assignmentId} documentId={read.documentId} scope={read.scope} session={read.session} schemaVersion={read.schemaVersion} lastSignedAt={read.lastSignedAt} saveSummary={Boolean(sessionControls)} renderPdf={renderPdf} hostSections={hostSections} leftSections={leftSections} footnoteDialog={footnoteDialog} toolbar={toolbar} triggers={triggers} literature={literature}
           statusExtra={statusExtra} statusTrailing={statusTrailing} useSupplements={useSupplements} />
         {sessionControls?.(read)}
@@ -246,10 +248,11 @@ export default function EditorPageWork({
 
 const noSupplements = (): SubmissionRehearsalProps["supplements"] => undefined;
 
-function WorkSurface({ course, title, topBar, length, assignmentId, documentId, scope, session, schemaVersion, lastSignedAt, saveSummary, renderPdf, hostSections, leftSections, footnoteDialog, toolbar, triggers, literature, statusExtra, statusTrailing, useSupplements }: {
+function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, documentId, scope, session, schemaVersion, lastSignedAt, saveSummary, renderPdf, hostSections, leftSections, footnoteDialog, toolbar, triggers, literature, statusExtra, statusTrailing, useSupplements }: {
   course: string;
   title: string;
   topBar?: ReactNode;
+  headerNote?: ReactNode;
   length?: ComponentProps<typeof StatusBar>["length"];
   assignmentId: string;
   documentId: string;
@@ -302,7 +305,7 @@ function WorkSurface({ course, title, topBar, length, assignmentId, documentId, 
     {!signedOut && <WorkPrintExport documentId={documentId} title={title} renderPdf={renderPdf} open={printOpen} onOpenChange={setPrintOpen} overlayTarget={guideTarget} />}
   </>;
   return (
-    <EditorPanelLayout title={title} focusInTools={Boolean(toolbar)} leftSections={typeof leftSections === "function" ? leftSections({ documentId }) : leftSections}
+    <EditorPanelLayout title={title} headerNote={headerNote} focusInTools={Boolean(toolbar)} leftSections={typeof leftSections === "function" ? leftSections({ documentId }) : leftSections}
       header={<>
         <a className={editorLayoutStyles.skipEditor} href="#tekst-rada" onClick={(event) => {
           if (!editor || editor.isDestroyed || !editor.isEditable) return;
