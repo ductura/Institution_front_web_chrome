@@ -83,8 +83,12 @@ export function QuickSource({ onClose, onSubmit, allowCite, disabled, lookup }: 
         if (!disabled && operation === null) void search(identifier, ++run.current);
       }} noValidate>
         <p className={styles.hint}>{t.hint}</p>
-        <TextField label={t.identifier} value={identifier} disabled={disabled} invalid={result?.error}
-          busy={operation !== null} onChange={(event) => { setIdentifier(event.currentTarget.value); setResult(null); }} />
+        <TextField label={t.identifier} value={identifier} disabled={disabled} invalid={result?.error} onChange={(event) => {
+          run.current += 1;
+          setIdentifier(event.currentTarget.value);
+          setOperation(null);
+          setResult(null);
+        }} />
         <div className={styles.buttons}>
           <Button type="submit" tone="secondary" size="small" disabled={disabled} aria-disabled={operation !== null}>
             {t.lookup}

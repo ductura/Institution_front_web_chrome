@@ -1,6 +1,6 @@
 .content, .lookup {
   display: grid;
-  gap: 8px;
+  gap: 6px;
   min-inline-size: 0;
 }
 
@@ -14,6 +14,8 @@
   border-color: var(--rule);
   background: transparent;
   box-shadow: none;
+  font-size: var(--fs-sm);
+  font-weight: 500;
 }
 
 .buttons button[data-tone]:hover:not(:disabled, [aria-disabled="true"]) {
@@ -28,3 +30,7 @@
 
 .status:empty { position: absolute; }
 .status[data-error] { color: var(--err-ink, var(--error)); }
+
+@media (min-width: 641px) {
+  .lookup { gap: 8px; }
+}

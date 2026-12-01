@@ -27,7 +27,7 @@ const article = {
   year: 2021, journal: "Izmišljeni časopis", volume: "12", issue: "3", pages: "45-60",
 };
 
-type Reply = { status: number; json: unknown };
+type Reply = { status: number; json: unknown; wait?: Promise<void> };
 
 async function server(page: Page, replies: Reply[]) {
   const bodies: unknown[] = [];
@@ -55,6 +55,7 @@ async function server(page: Page, replies: Reply[]) {
   await page.route("**/api/v1/sources/lookup", async (route) => {
     bodies.push(route.request().postDataJSON());
     const reply = replies.shift() ?? { status: 200, json: { source: null } };
+    await reply.wait;
     await route.fulfill({ status: reply.status, json: reply.json });
   });
   return bodies;
@@ -156,6 +157,50 @@ test("keyboard only: Tab reaches the field and the lookup, Enter looks up", asyn
   expect(bodies).toEqual([{ kind: "doi", identifier: DOI }]);
 });
 
+test("editing the identifier while a lookup is pending allows a fresh lookup and ignores the earlier result", async ({ page }) => {
+  let releaseEarlier!: () => void;
+  const earlier = new Promise<void>((release) => { releaseEarlier = release; });
+  const replacement = { ...article, title: "Drugi izmišljeni članak" };
+  const { dialog, bodies } = await openQuick(page, [
+    { status: 200, json: { source: article }, wait: earlier },
+    { status: 200, json: { source: replacement } },
+  ]);
+  const field = dialog.getByLabel("DOI, ISBN ili poveznica");
+  const lookup = dialog.getByRole("button", { name: "Dohvati podatke" });
+  const title = dialog.getByRole("textbox", { name: "Naslov", exact: true });
+  const firstResponse = page.waitForResponse((response) => response.url().endsWith("/api/v1/sources/lookup") &&
+    response.request().postDataJSON().identifier === DOI);
+  try {
+    await field.fill(DOI);
+    await lookup.click();
+    await expect.poll(() => bodies.length).toBe(1);
+    await expect(lookup).toBeDisabled();
+    await expect(field).toBeEditable();
+    await field.fill(`${DOI}.drugi`);
+    await expect(lookup).toBeEnabled();
+    await lookup.click();
+    await expect(title).toHaveValue(replacement.title);
+  } finally {
+    releaseEarlier();
+  }
+  await (await firstResponse).finished();
+  await page.keyboard.press("Tab");
+  await expect(title).toHaveValue(replacement.title);
+  expect(bodies).toEqual([{ kind: "doi", identifier: DOI }, { kind: "doi", identifier: `${DOI}.drugi` }]);
+});
+
+test("at 400 px the three actions fit on one row with mobile touch targets", async ({ page }) => {
+  await page.setViewportSize({ width: 400, height: 900 });
+  const { dialog } = await openQuick(page);
+  const buttons = ["Odustani", "Samo u literaturu", "Dodaj i citiraj"];
+  const positions = await Promise.all(buttons.map(name => dialog.getByRole("button", { name, exact: true }).boundingBox()));
+  for (const position of positions) {
+    expect(position!.height).toBeGreaterThanOrEqual(44);
+    expect(position!.y).toBeCloseTo(positions[0]!.y, 0);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(400);
+});
+
 test("manual entry saves to the bibliography without inserting a citation", async ({ page }) => {
   const { dialog, bodies } = await openQuick(page);
   const save = dialog.getByRole("button", { name: "Samo u literaturu" });
@@ -167,6 +212,13 @@ test("manual entry saves to the bibliography without inserting a citation", asyn
   await dialog.getByLabel("Naslov", { exact: true }).fill("Izmišljena knjiga");
   await dialog.getByLabel("Mjesto izdanja").fill("Zagreb");
   await dialog.getByLabel("Nakladnik").fill("Izmišljeni nakladnik");
+  await dialog.getByRole("button", { name: "Dodaj autora" }).click();
+  const secondAuthor = dialog.getByRole("group", { name: "Autor 2", exact: true });
+  await secondAuthor.getByLabel("Vrsta autora").selectOption("organization");
+  await secondAuthor.getByLabel("Naziv organizacije").fill("Izmišljena organizacija");
+  await secondAuthor.getByLabel("Kratica").fill("IZO");
+  await secondAuthor.getByRole("button", { name: "Ukloni – Autor 2" }).click();
+  await expect(secondAuthor).toHaveCount(0);
   await save.click();
   await expect(dialog).toHaveCount(0);
   await expect(page.locator(".ProseMirror [data-citation]")).toHaveCount(0);

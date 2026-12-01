@@ -101,7 +101,10 @@ function SourceFields({ anchor, floating, embedded, initial, editing, allowCite,
           setType(event.currentTarget.value as SourceType);
           setErrors({});
         }} />
-        {embedded ? <>{authors}{year}{title}</> : <>{title}{year}{authors}</>}
+        {embedded ? <>
+          {authors}
+          <div className={styles.titleFields}>{year}{title}</div>
+        </> : <>{title}{year}{authors}</>}
         <div key={type} className={embedded && type === "book" ? `${styles.fields} ${styles.bookFields}` : styles.fields}>
           {fieldsByType[type].map((field) => (
             <TextField key={field} label={t[field]} name={field} required={isRequired(field)} defaultValue={initialFields[field]}
