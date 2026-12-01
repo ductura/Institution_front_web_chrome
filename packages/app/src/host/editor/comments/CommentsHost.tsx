@@ -167,12 +167,9 @@ function SessionComments({ editor, documentId, session, submitted, signedOut = f
     e.chain().setTextSelection(range).scrollIntoView().run();
     e.view.focus();
   }, [port]);
-  const currentText = useCallback((place: Place): string | null => {
-    const e = liveOf(editorRef);
-    const anchor = e ? port.anchorOf(place) : null;
-    const range = e && anchor ? anchorRange(e.state.doc, anchor) : null;
-    return e && range ? e.state.doc.textBetween(range.from, range.to, " ") : null;
-  }, [port]);
+  // The list projects each place against this same document snapshot.
+  const currentText = useCallback((range: Place): string | null =>
+    doc && !range.lost ? doc.textBetween(range.from, range.to, " ") : null, [doc]);
   const onSessionEnd = useCallback(() => setEnded(true), []);
   // ED-97: the chapter under the cursor, for "Ovo poglavlje"; without an editor the card has no scope.
   const chapter = useChapterScope(editor);
