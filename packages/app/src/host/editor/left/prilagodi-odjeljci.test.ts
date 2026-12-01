@@ -40,7 +40,7 @@ describe("ED-70: Donji dijelovi", () => {
       sections: { history: createElement("p", null, "povijest") },
     }));
     const s = t.leftSections;
-    expect(groups(el)).toEqual([s.requirements, s.thread, s.figures, s.progress, s.deadlines, s.history]);
+    expect(groups(el)).toEqual([s.requirements, s.thread, `${s.figures} (0)`, s.progress, s.deadlines, s.history]);
   });
 
   it("Prilagodi panel moves a part with its arrows, disabled at the ends, and hides it with its box", async () => {

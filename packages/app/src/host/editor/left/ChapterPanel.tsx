@@ -18,8 +18,11 @@ import { createTocStore, EMPTY_TOC, goToHeading, headingPosition, moveChapterInE
 import { useLocalEditor } from "../../../../../../src/components/editor/LocalDocument.tsx";
 import { requestPanel } from "../../../../../../src/components/editor/layout-prefs/open-panel.ts";
 import { ChapterHelp } from "../assist/ChapterHelp";
+import { ChapterLength } from "../chapter-length/ChapterLength";
+import { chapterLengthHr as lengthHr } from "../chapter-length/messages.hr";
+import { useChapterTargets } from "../chapter-length/use-chapter-targets";
 import { askComment } from "../comments/ask-comment";
-import { loadNotes, notesKey, saveNotes, withPlan, withRole, withTodoAdded, withTodoDone, withTodoRemoved, type NoteStorage, type WorkNotes } from "../assist/work-notes";
+import { loadNotes, notesKey, openTodos, saveNotes, withPlan, withRole, withTodoAdded, withTodoDone, withTodoRemoved, type NoteStorage, type WorkNotes } from "../assist/work-notes";
 import { EMPTY_HELP, helpDocumentOf } from "./chapter-help";
 import { onChapterMenuRequest } from "./chapter-menu-event";
 import { CHAPTER_STATES, defaultState, parseStates, parseTextMap, parseThread, EMPTY_THREAD, withText, type ChapterState } from "./left-model";
@@ -32,6 +35,13 @@ function noteStorage(): NoteStorage | null {
   try { return typeof window === "undefined" ? null : window.localStorage; } catch { return null; }
 }
 
+/** ED-CIJELI: a chapter's goal as words: "najmanje 800", "do 1200" or "800 do 1200" (the assignment's own limits). */
+function goalText(goal: { min: number | null; max: number | null } | undefined): string {
+  const min = goal?.min ?? null;
+  const max = goal?.max ?? null;
+  return min !== null && max !== null ? lengthHr.range(min, max) : min !== null ? lengthHr.minimum(min) : max !== null ? lengthHr.maximum(max) : t.chapter.goalNone;
+}
+
 export function ChapterPanel({ workId }: { workId: string }) {
   const editor = useLocalEditor();
   const store = useMemo(() => createTocStore(editor), [editor]);
@@ -41,6 +51,7 @@ export function ChapterPanel({ workId }: { workId: string }) {
   const [purposes, setPurposes] = useDeviceValue("purpose", workId, parseTextMap, {});
   const [notes, setNotes] = useDeviceValue("note", workId, parseTextMap, {});
   const [thread] = useDeviceValue("thread", workId, parseThread, EMPTY_THREAD);
+  const targets = useChapterTargets(editor !== null);
   const [message, setMessage] = useState("");
   const [menu, setMenu] = useState(false);
   const [confirm, setConfirm] = useState(false);
@@ -97,6 +108,8 @@ export function ChapterPanel({ workId }: { workId: string }) {
   const words = snap.words[index] ?? 0;
   const state: ChapterState = states[entry.key] ?? defaultState(words);
   const pos = headingPosition(editor.state, entry.key);
+  const citeCount = help.chapters.find((c) => c.id === entry.key)?.cites ?? null;
+  const openCount = openTodos(workNotes, entry.key).length;
 
   const move = (direction: "up" | "down") => {
     const canMove = direction === "up" ? toc.canMoveUp : toc.canMoveDown;
@@ -163,6 +176,15 @@ export function ChapterPanel({ workId }: { workId: string }) {
           <Button tone="quiet" disabled={!live} aria-keyshortcuts="Alt+Shift+ArrowDown" onClick={() => move("down")}>↓<span className="sr-only"> {t.chapter.moveDown}</span></Button>
         </span>
       </div>
+      {/* ED-CIJELI (prototype `.rsheet`: `chOpts`, `chInfo`): words against the goal, the citations, what is still open; the goal and
+          the deadline are the server's, and say "nedostupno" when it gives none. Nothing here is made up. */}
+      <dl className={styles.facts} data-chapter-facts="" aria-label={t.chapter.info}>
+        <div><dt>{t.chapter.info}</dt><dd><ChapterLength words={words} target={targets.get(entry.key)} />
+          {citeCount !== null && `, ${t.chapter.cites(citeCount)}`}
+          {`, ${openCount > 0 ? t.chapter.open(openCount) : t.chapter.nothingOpen}`}</dd></div>
+        <div><dt>{t.chapter.goal}</dt><dd data-unavailable={targets.has(entry.key) ? undefined : ""}>{targets.has(entry.key) ? goalText(targets.get(entry.key)) : t.chapter.goalNone}</dd></div>
+        <div><dt>{t.chapter.due}</dt><dd data-unavailable="">{t.chapter.dueUnavailable}</dd></div>
+      </dl>
       <Button ref={moreButton} tone="quiet" aria-expanded={menu} aria-label={t.chapter.moreLabel} onClick={() => { menuAnchor.current = moreButton.current; setMenu(!menu); setConfirm(false); }}>{t.chapter.more}</Button>
       <Popover open={menu} anchor={menuAnchor} label={t.chapter.moreLabel} onClose={closeMenu}>
         <div ref={menuBox} className={styles.menu} role="group" aria-label={t.chapter.moreLabel}>

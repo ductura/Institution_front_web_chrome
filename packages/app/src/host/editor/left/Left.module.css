@@ -14,3 +14,13 @@
 .dot[data-state="working"] { background: var(--warn, currentColor); border-color: var(--warn, currentColor); }
 .dot[data-state="done"] { background: var(--accent, currentColor); border-color: var(--accent, currentColor); }
 .live { min-block-size: 1.2em; margin: 0; font-size: 0.875em; }
+/* ED-CIJELI: the prototype's `.rbar` (editor.css): a thin bar at the foot of a chapter's row, words against the goal. */
+.hasBar { position: relative; }
+.rbar { position: absolute; inset-inline: 30px 8px; inset-block-end: 3px; block-size: 2px; border-radius: 999px; background: var(--well, var(--rule-2, rgba(0, 0, 0, 0.12))); overflow: hidden; pointer-events: none; }
+.rbar > i { display: block; block-size: 100%; background: var(--accent, currentColor); }
+/* ED-CIJELI: the chapter sheet's facts (`.rinfo`): label over value, no boxes. */
+.facts { display: flex; flex-direction: column; gap: 4px; margin: 0; font-size: 0.875em; }
+.facts > div { display: flex; flex-direction: column; }
+.facts dt { font-size: 0.8125em; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-3, var(--ink-soft, inherit)); }
+.facts dd { margin: 0; }
+.facts dd[data-unavailable] { color: var(--ink-soft, inherit); }

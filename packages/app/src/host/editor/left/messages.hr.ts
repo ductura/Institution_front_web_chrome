@@ -36,6 +36,15 @@ export const leftHr = {
     removeYes: "Da, obriši",
     removeNo: "Odustani",
     saved: "Spremljeno na uređaju.",
+    /** ED-CIJELI (prototype `chInfo`, `chOpts`): the chapter sheet's goal, deadline and information. What the server does not give says so. */
+    info: "Podaci o poglavlju",
+    goal: "Cilj riječi",
+    goalNone: "nedostupno: nastavnik nije zadao opseg poglavlja",
+    due: "Rok poglavlja",
+    dueUnavailable: "nedostupno: poslužitelj ne vodi rokove poglavlja",
+    cites: (n: number) => `${n} ${n === 1 ? "navod" : "navoda"}`,
+    open: (n: number) => `${n} za popraviti`,
+    nothingOpen: "nema otvorenih napomena",
   },
   thesis: {
     label: "Teza ili istraživačko pitanje",

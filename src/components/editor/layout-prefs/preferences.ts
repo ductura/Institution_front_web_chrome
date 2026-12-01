@@ -3,8 +3,11 @@ export type PanelLayout = (typeof LAYOUTS)[number];
 export type MobileLayout = PanelLayout | "same";
 export type Side = "left" | "right";
 /** ED-37 (P2-6): what a chapter row can show after its title ("U retku poglavlja"). */
-export const ROW_PARTS = ["words", "status", "flags"] as const;
+// ED-CIJELI: "bar" is the prototype's progress bar under a chapter row (rail.js `bar`), in the prototype's order.
+export const ROW_PARTS = ["words", "bar", "status", "flags"] as const;
 export type RowPart = (typeof ROW_PARTS)[number];
+/** ED-CIJELI: the prototype's defaults (rail.js `DEF`: words false, bar, status and flags true); only the word count starts hidden. */
+export const DEFAULT_HIDDEN_ROW: readonly RowPart[] = ["words"];
 /** ED-70 (prototype railcfg "Donji dijelovi"): the left sections a person may hide and reorder, in default order. */
 export const LEFT_PARTS = ["figures", "stash", "progress", "deadlines", "thread"] as const;
 export type LeftPart = (typeof LEFT_PARTS)[number];
@@ -18,7 +21,8 @@ export type PanelGroup = (typeof RIGHT_GROUPS)[number];
 export const ALWAYS_SHOWN_GROUP: PanelGroup = "work";
 /**
  * `dense` (ED-39, "Gustoća: Zbijeno") is kept only when chosen; without it the side is "Prozračno".
- * `hideRow` (ED-37) lists the row parts switched off, in ROW_PARTS order; without it the row shows all.
+ * `hideRow` (ED-37) lists the row parts switched off, in ROW_PARTS order; without it the row has the prototype's defaults
+ * (DEFAULT_HIDDEN_ROW), so an empty list is kept: it means "show all".
  * `order` (ED-70) is the order of LEFT_PARTS when it differs from the default; `hideParts` the parts
  * switched off, in LEFT_PARTS order; `subs` the "Potpoglavlja" choice other than "open".
  * `scope` (ED-116, right only, "Popisi prvo pokazuju") is kept only as "all"; without it lists open on this chapter.
@@ -49,7 +53,7 @@ function readSide(side: Side, value: unknown): LayoutPreferences[Side] {
   const defaults = DEFAULT_PREFERENCES[side];
   if (typeof value !== "object" || value === null) return defaults;
   const { layout, mobile, dense, hideRow, order, hideParts, subs, scope, groups, hideGroups } = value as Record<string, unknown>;
-  const hidden = Array.isArray(hideRow) ? ROW_PARTS.filter((part) => hideRow.includes(part)) : [];
+  const hidden = Array.isArray(hideRow) ? ROW_PARTS.filter((part) => hideRow.includes(part)) : null;
   const off = Array.isArray(hideParts) ? LEFT_PARTS.filter((part) => hideParts.includes(part)) : [];
   const ordered = partOrder({ order: Array.isArray(order) ? order : undefined });
   const groupsOrdered = groupOrder({ groups: Array.isArray(groups) ? groups : undefined });
@@ -60,7 +64,7 @@ function readSide(side: Side, value: unknown): LayoutPreferences[Side] {
     layout: isPanelLayout(layout) ? layout : defaults.layout,
     mobile: mobile === "same" || isPanelLayout(mobile) ? mobile : defaults.mobile,
     ...(dense === true ? { dense: true as const } : {}),
-    ...(hidden.length > 0 ? { hideRow: hidden } : {}),
+    ...(hidden !== null && !isDefaultRow(hidden) ? { hideRow: hidden } : {}),
     ...(side === "left" && !isDefaultOrder(ordered) ? { order: ordered } : {}),
     ...(side === "left" && off.length > 0 ? { hideParts: off } : {}),
     ...(side === "left" && (subs === "closed" || subs === "active") ? { subs } : {}),
@@ -152,17 +156,19 @@ export function withSubs(value: LayoutPreferences[Side], subs: SubMode): LayoutP
   return next;
 }
 
-/** The side with one row part switched on or off; an empty list is dropped, so the default stays "show all". */
+const isDefaultRow = (hidden: readonly RowPart[]) => hidden.length === DEFAULT_HIDDEN_ROW.length && DEFAULT_HIDDEN_ROW.every((part) => hidden.includes(part));
+
+/** The side with one row part switched on or off; the prototype's default leaves no key. */
 export function withRowPart(value: LayoutPreferences[Side], part: RowPart, shown: boolean): LayoutPreferences[Side] {
   const { hideRow, ...rest } = value;
-  const hidden = ROW_PARTS.filter((p) => (p === part ? !shown : hideRow?.includes(p) ?? false));
-  return hidden.length > 0 ? { ...rest, hideRow: hidden } : rest;
+  const hidden = ROW_PARTS.filter((p) => (p === part ? !shown : hideRow?.includes(p) ?? (DEFAULT_HIDDEN_ROW as readonly RowPart[]).includes(p)));
+  return isDefaultRow(hidden) ? rest : { ...rest, hideRow: hidden };
 }
 
 /** What a chapter row shows under these preferences. */
 export function rowShows(value: LayoutPreferences[Side]): Record<RowPart, boolean> {
-  const off = (part: RowPart) => value.hideRow?.includes(part) ?? false;
-  return { words: !off("words"), status: !off("status"), flags: !off("flags") };
+  const off = (part: RowPart) => value.hideRow?.includes(part) ?? (DEFAULT_HIDDEN_ROW as readonly RowPart[]).includes(part);
+  return { words: !off("words"), bar: !off("bar"), status: !off("status"), flags: !off("flags") };
 }
 
 export function readPreferences(): LayoutPreferences {

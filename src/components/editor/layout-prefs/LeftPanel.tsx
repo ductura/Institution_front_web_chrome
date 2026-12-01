@@ -15,8 +15,12 @@ import { requestChapterMenu } from "../../../../packages/app/src/host/editor/lef
 import { ChapterLength } from "../../../../packages/app/src/host/editor/chapter-length/ChapterLength";
 import { editorChapterWordCounts } from "../../../../packages/app/src/host/editor/chapter-length/chapter-length";
 import { useChapterTargets } from "../../../../packages/app/src/host/editor/chapter-length/use-chapter-targets";
+import { progressRatio } from "../../../../packages/app/src/host/editor/left/left-model";
+import leftStyles from "../../../../packages/app/src/host/editor/left/Left.module.css";
+import { useWorkSnapshot } from "../../../../packages/app/src/host/editor/left/use-left";
 import { useLocalEditor } from "../LocalDocument";
 import styles from "../SidePanels.module.css";
+import { layoutPrefsHr as prefsHr } from "./messages.hr";
 import { partOrder, type LayoutPreferences, type LeftPart, type PanelLayout, type RowPart } from "./preferences";
 
 const w = messagesHr.workspace;
@@ -48,7 +52,17 @@ export function foldable<H extends { level: number }>(headings: readonly H[]): S
   return new Set(headings.filter((heading, index) => heading.level === 2 && (headings[index + 1]?.level ?? 0) > 2));
 }
 
-const ALL_ROW: Record<RowPart, boolean> = { words: true, status: true, flags: true };
+// ED-CIJELI: the prototype's row defaults (rail.js `DEF`): the word count is off, the bar, state dot and notes are on.
+const ALL_ROW: Record<RowPart, boolean> = { words: false, bar: true, status: true, flags: true };
+
+/**
+ * ED-CIJELI (prototype rail.js `pct`): how far a chapter's bar is filled, 0 to 100: its words against the goal when
+ * the assignment gives one, else against the longest chapter.
+ */
+export function barPercent(words: number, goal: { min?: number | null; max?: number | null } | undefined, longest: number): number {
+  const ratio = progressRatio(words, goal ? { min: goal.min ?? undefined, max: goal.max ?? undefined } : undefined);
+  return Math.round(100 * (ratio ?? Math.min(1, words / Math.max(1, longest))));
+}
 
 /** ED-70: what the left panel takes from "Potpoglavlja" and "Donji dijelovi". */
 export type LeftParts = Pick<LayoutPreferences["left"], "order" | "hideParts" | "subs">;
@@ -120,6 +134,14 @@ function ChapterCards({ outline, go, label }: {
   </div>;
 }
 
+/** ED-CIJELI: `.rbar` under a chapter row; read out as a progress bar with the words (and the goal) as its title. */
+function RowBar({ heading, words, goal, longest }: { heading: NumberedHeading; words: number; goal: { min: number | null; max: number | null } | undefined; longest: number }) {
+  const percent = barPercent(words, goal, longest);
+  const title = prefsHr.barTitle(words, goal?.min ?? goal?.max ?? null);
+  return <span className={leftStyles.rbar} role="progressbar" aria-label={headingLabel(heading)} aria-valuetext={title} aria-valuemin={0} aria-valuemax={100}
+    aria-valuenow={percent} title={title} data-row-bar=""><i style={{ inlineSize: `${percent}%` }} /></span>;
+}
+
 export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_ROW, parts = {} }: {
   layout: PanelLayout;
   /** ED-70: the "Potpoglavlja" mode and the order and hiding of "Donji dijelovi"; defaults show all, open. */
@@ -138,6 +160,7 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
     return { headings, current: headings[currentHeading(headings, selection.from)], words: editorChapterWordCounts(doc) };
   } }) ?? { headings: [], current: undefined };
   const targets = useChapterTargets(editor !== null);
+  const longest = Math.max(1, ...data.headings.flatMap((heading, index) => (heading.level === 2 ? [data.words?.[index] ?? 0] : [])));
   const wordsByPosition = new Map(data.headings.map((heading, index) => [heading.pos, data.words?.[index]]));
   const label = (heading: NumberedHeading) => {
     const words = wordsByPosition.get(heading.pos);
@@ -175,8 +198,10 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
   // ED-70 "Donji dijelovi": Zahtjevi stay first and Povijest dokumenta last; the parts between follow
   // the person's order, hidden ones left out. "Povijest dokumenta" is a group only for a caller that gives it.
   const keys: (keyof typeof t.leftSections)[] = ["requirements", ...visibleParts(parts), ...(sections.history !== undefined ? ["history" as const] : [])];
+  // ED-CIJELI: "Prikazi i fusnote (n)" carries the number of tables, figures and footnotes, as the prototype's accordion does.
+  const figureCount = useWorkSnapshot().figures.length;
   const content = keys.map((key) => ({
-    id: key, label: t.leftSections[key], content: sections[key] ?? <p className="rail-empty">{t.emptyGroup}</p>,
+    id: key, label: key === "figures" ? `${t.leftSections[key]} (${figureCount})` : t.leftSections[key], content: sections[key] ?? <p className="rail-empty">{t.emptyGroup}</p>,
   }));
   // ED-PROTOTIP-USKLADI: the prototype's "…" on a chapter row. The cursor goes to the chapter (the editor keeps its
   // focus where it is) and the chapter sheet below the list opens its "Više radnji" menu for it.
@@ -216,7 +241,7 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
     {data.headings.length === 0 ? <p className="rail-empty">{w.structureEmpty}</p>
       : searching && shownRows.length === 0 ? <p className="rail-empty">{assistHr.jump.none}</p>
       : <ol className="outline">
-        {shownRows.map((heading) => <li key={headingKey(heading)} data-level={heading.level} className="outline__item">
+        {shownRows.map((heading) => <li key={headingKey(heading)} data-level={heading.level} className={`outline__item${row.bar && heading.level === 2 ? ` ${leftStyles.hasBar}` : ""}`}>
           {withKids.has(heading) && !searching && <Button tone="quiet" aria-expanded={!isFolded(heading)}
             aria-label={t.foldChapter(heading.title || messagesHr.outline.untitledHeading)} onClick={() => fold(heading)}>
             <span aria-hidden="true">{isFolded(heading) ? "▸" : "▾"}</span>
@@ -227,6 +252,8 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
             aria-label={t.chapterActions(heading.title || messagesHr.outline.untitledHeading)} onClick={(event) => openActions(heading, event.currentTarget)}>
             <span aria-hidden="true">…</span>
           </Button>
+          {row.bar && heading.level === 2 && <RowBar heading={heading} words={wordsByPosition.get(heading.pos) ?? 0}
+            goal={heading.id ? targets.get(heading.id) : undefined} longest={longest} />}
         </li>)}
       </ol>}
   </>;
