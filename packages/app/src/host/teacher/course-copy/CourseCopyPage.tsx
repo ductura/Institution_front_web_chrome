@@ -57,15 +57,15 @@ export default function CourseCopyPage({ courseId, port = courseCopyPort }: { co
         {source === undefined ? <p role="alert">{t.errors.missing}</p>
           : session !== null && <CopyForm key={pendingCopyKey(session, source.id)} source={source}
             targets={targetsOf(courses, source.id)} session={session} port={port} href={href}
-            signOut={() => setRead({ kind: "signedOut" })} />}
+            showSignedOut={() => setRead({ kind: "signedOut" })} />}
         <p><a href={href("/nastavnik")}>{t.back}</a></p>
       </section>;
     }} />;
 }
 
-function CopyForm({ source, targets, session, port, href, signOut }: {
+function CopyForm({ source, targets, session, port, href, showSignedOut }: {
   source: TeacherCourse; targets: readonly TeacherCourse[]; session: CopySession; port: CourseCopyPort;
-  href: (path: string) => string; signOut: () => void;
+  href: (path: string) => string; showSignedOut: () => void;
 }) {
   const storageKey = pendingCopyKey(session, source.id);
   const [stored] = useState(() => readPendingCopy(storageKey));
@@ -108,7 +108,7 @@ function CopyForm({ source, targets, session, port, href, signOut }: {
         return;
       }
       if (current.kind !== "ready" || current.session.scope !== session.scope || current.session.mark.tag !== session.mark.tag) {
-        signOut();
+        showSignedOut();
         return;
       }
       const previous = pending;
@@ -125,7 +125,7 @@ function CopyForm({ source, targets, session, port, href, signOut }: {
         if (mounted.current) setPending(null);
       }
       if (mounted.current) {
-        if (outcome.kind === "signedOut") signOut();
+        if (outcome.kind === "signedOut") showSignedOut();
         else setResult(outcome);
       }
     } finally {
