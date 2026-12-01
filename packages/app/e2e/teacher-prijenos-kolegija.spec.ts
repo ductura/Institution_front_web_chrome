@@ -16,7 +16,8 @@ const tasks = response.copies.map((copy, i) => ({
 test("nastavnik s kartice prenosi zadatke i otvara popis potvrđenih kopija", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 900 });
   await page.route("**/api/v1/me", (route) => route.fulfill({ json: {
-    role: "teacher", displayName: "Iva Izmišljena", institution: { slug: "izm", displayName: "Izmišljeni fakultet" },
+    roles: ["teacher"], journalScope: "a".repeat(64), sessionTag: "b".repeat(64),
+    displayName: "Iva Izmišljena", institution: { slug: "izm", displayName: "Izmišljeni fakultet" },
   } }));
   await page.route("**/api/v1/teacher/courses", (route) => route.fulfill({ json: { courses: [
     { id: courseId, name: "Izvorni kolegij", academicYear: "2026/2027", aiPolicy: "encouraged", assignments: tasks },
@@ -25,6 +26,9 @@ test("nastavnik s kartice prenosi zadatke i otvara popis potvrđenih kopija", as
   const posted: unknown[] = [];
   await page.route("**/api/v1/teacher/courses/" + courseId + "/assignments-copy", (route) => {
     posted.push(route.request().postDataJSON());
+    if (posted.length === 1) return route.fulfill({ status: 503, json: {
+      error: "unavailable", code: "unavailable", messageKey: "errors.notFound", status: 503, requestId: "req",
+    } });
     return route.fulfill({ status: 201, json: response });
   });
 
@@ -45,10 +49,21 @@ test("nastavnik s kartice prenosi zadatke i otvara popis potvrđenih kopija", as
   expect(report.violations.filter((v) => BLOCKING.includes(v.impact ?? ""))).toEqual([]);
 
   await page.getByRole("button", { name: "Potvrdi prijenos" }).click();
+  const retry = page.getByRole("button", { name: "Pokušaj prijenos ponovno" });
+  await expect(retry).toBeVisible();
+  await page.reload();
+  await expect(retry).toBeVisible();
+  await expect(target).toHaveValue(targetCourseId);
+  await expect(target).toBeDisabled();
+  await expect(page.getByRole("spinbutton", { name: "Pomak rokova u danima" })).toHaveValue("364");
+  expect(posted).toHaveLength(1);
+  await retry.click();
   await expect(page.getByText("Prijenos je potvrđen.")).toBeVisible();
-  expect(posted).toEqual([{
+  expect(posted).toHaveLength(2);
+  expect(posted[1]).toEqual(posted[0]);
+  expect(posted[0]).toEqual({
     targetCourseId, shiftDays: 364, requestKey: expect.stringMatching(/^[0-9a-f-]{36}$/),
-  }]);
+  });
   for (const [i, copy] of response.copies.entries()) {
     await expect(page.getByRole("link", { name: tasks[i]!.title })).toHaveAttribute("href", "/aplikacija/nastavnik/zadatak/" + copy.id + "/uredi");
   }

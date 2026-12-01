@@ -1,6 +1,6 @@
 import { createApi } from "@/client/api";
 import { describe, expect, it, vi } from "vitest";
-import { copyCourseAssignments } from "./client";
+import { copyCourseAssignments, readCopySession } from "./client";
 
 const SOURCE = "00000000-0000-4000-8000-0000000000b1";
 const DRAFT = {
@@ -10,6 +10,21 @@ const DRAFT = {
 };
 
 describe("course transfer port", () => {
+  it("uses the closed session contract and validates the server's scope and session tag", async () => {
+    const body = {
+      displayName: "Iva", roles: ["teacher"], institution: { slug: "izm", displayName: "Izmisljena ustanova" },
+      journalScope: "a".repeat(64), sessionTag: "b".repeat(64),
+    };
+    const fetchImpl = vi.fn<typeof fetch>(async () => Response.json(body));
+    const transport = createApi({ baseUrl: "https://ductura.example.invalid", fetchImpl });
+    expect(await readCopySession(transport)).toEqual({ kind: "ready", session: {
+      scope: body.journalScope, mark: { tag: body.sessionTag, at: expect.any(Number) },
+    } });
+    expect(new URL(String(fetchImpl.mock.calls[0]?.[0])).pathname).toBe("/api/v1/me");
+    fetchImpl.mockImplementationOnce(async () => Response.json({ ...body, sessionTag: "invalid" }));
+    expect(await readCopySession(transport)).toEqual({ kind: "unavailable" });
+  });
+
   it("sends the source in the path and the stable key with the target and shift", async () => {
     const copies = [{ sourceId: "00000000-0000-4000-8000-0000000000a1", id: "00000000-0000-4000-8000-000000220011" }];
     const fetchImpl = vi.fn<typeof fetch>(async () => Response.json({ copies }, { status: 201 }));
