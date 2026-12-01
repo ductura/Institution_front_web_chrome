@@ -1,7 +1,7 @@
 "use client";
 
-import { ActionRow, Button, FieldGrid, FormSection as Section, OptionGroup, Select, SummaryList, TextArea, TextField } from "@ductura/ui";
-import { useEffect, useRef, useState } from "react";
+import { ActionRow, Button, Notice, FieldGrid, FormSection as Section, OptionGroup, Select, SummaryList, TextArea, TextField } from "@ductura/ui";
+import { useContext, useEffect, useRef, useState } from "react";
 
 import {
   AI_PURPOSES, assignmentBody, type AssignmentCreation, type AssignmentDraft, type WorkType,
@@ -28,7 +28,10 @@ import { saveRubric, type SaveOutcome } from "../rubric/port";
 import { RubricField } from "../rubric/RubricField";
 import { checkRubric, type Rubric, type RubricErrors } from "../rubric/rubric-model";
 import { publishHr } from "../publish/messages.hr";
-import { CheckListLink, PublishDone } from "../publish/PublishDone";
+import { PublishDone } from "../publish/PublishDone";
+import { HostContext } from "../../context";
+import { appHref } from "@/components/shell/nav";
+import { forgetPublishAttempt, rememberPublishAttempt } from "../assignment-facts/publish-recovery";
 import { isUncertain, publishOutcome } from "../publish/publish-outcome";
 import { handOverPublished } from "../publish/published-handoff";
 import { toastWhenConfirmed } from "../toast";
@@ -70,12 +73,13 @@ export default function AssignmentForm({ course, publish = publishAssignment, ca
   /** Client for the "take over a rubric" action; injectable for tests. */
   rubricClient?: Call;
 }) {
-  const request = useRef<{ body: string; key: string } | null>(null);
+  const host = useContext(HostContext);
+  const request = useRef<{ body: string; key: string; recoveryId: string } | null>(null);
   const summary = useRef<HTMLParagraphElement>(null);
   const [draft, setDraft] = useState<FormDraft>(initialDraft);
   const [phase, setPhase] = useState<Phase>("form");
   const [errors, setErrors] = useState<FormErrors>({});
-  const [uncertain, setUncertain] = useState(false);
+  const [uncertain, setUncertain] = useState<{ title: string; recoveryId: string } | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [choices, setChoices] = useState<RuleChoices>(defaultChoices);
   const [groups, setGroups] = useState<GroupsRead | null>(null);
@@ -129,16 +133,25 @@ export default function AssignmentForm({ course, publish = publishAssignment, ca
     const aiBody = withDocumentKind(withPractice({ ...base, ...bodyExtras({ ...choices, summaryOnly: choices.summaryOnly && allowsHelp }, groups?.kind === "ready" ? groups.groups.length : null) }, draft), draft);
     const serialized = JSON.stringify(aiBody);
     // One retry key per body, so a repeated click after an unclear reply cannot create a second assignment.
-    if (request.current?.body !== serialized) request.current = { body: serialized, key: crypto.randomUUID() };
+    if (request.current?.body !== serialized) {
+      request.current = { body: serialized, key: crypto.randomUUID(), recoveryId: crypto.randomUUID() };
+    }
+    const attempt = request.current;
     setFailure(null);
     setPhase("publishing");
     // The toast only after the server confirmed (B-6, decision 2164): `confirmed` is set by `toastWhenConfirmed` alone.
     let confirmed = false;
     const { result, ...outcome } = await toastWhenConfirmed(async () => {
-      const answer = await publish(course.id, aiBody, request.current!.key);
+      const answer = await publish(course.id, aiBody, attempt.key);
       return { ...publishOutcome(answer), result: answer };
     }, () => { confirmed = true; }, publishHr.published);
-    setUncertain(isUncertain(result));
+    if (isUncertain(result)) {
+      rememberPublishAttempt(attempt.recoveryId, course.id, attempt.key);
+      setUncertain({ title: body.title, recoveryId: attempt.recoveryId });
+    } else {
+      forgetPublishAttempt(attempt.recoveryId);
+      setUncertain(null);
+    }
     if (outcome.ok) {
       // Withdrawal and the declaration are switches of the new assignment: set after the create answer, each by its route.
       const id = result.kind === "available" ? result.id : null;
@@ -215,7 +228,16 @@ export default function AssignmentForm({ course, publish = publishAssignment, ca
     return (
       <>
         <p className="lede">{f.reviewIntro}</p>
-        {uncertain && <CheckListLink courseId={course.id} title={draft.title.trim()} />}
+        {uncertain && host && (
+          <Notice tone="warn">
+            <p><b>{publishHr.uncertainTitle}</b> {publishHr.uncertainBody}</p>
+            <ActionRow>
+              <a className="btn secondary" href={appHref(host.base, "/nastavnik/kolegiji?" + new URLSearchParams({
+                objava: "prekinuta", kolegij: course.id, zadatak: uncertain.title, pokusaj: uncertain.recoveryId,
+              }))}>{publishHr.checkList}</a>
+            </ActionRow>
+          </Notice>
+        )}
         <section className="card" aria-labelledby="po-h2">
           <h2 id="po-h2">{f.reviewHeading}</h2>
           <SummaryList rows={rows} />

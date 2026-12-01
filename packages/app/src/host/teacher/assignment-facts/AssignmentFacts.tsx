@@ -8,7 +8,7 @@ import { useSearchParams } from "next/navigation";
 
 import { createApi, goToSignIn } from "../../../../../../src/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
-import { readTeacherCourses, type TeacherCourse, type TeacherCoursesCall } from "../../../../../../src/components/teacher/teacher-courses-read";
+import { readTeacherCourses, type TeacherAssignment, type TeacherCourse, type TeacherCoursesCall } from "../../../../../../src/components/teacher/teacher-courses-read";
 import { useHost } from "../../context";
 import cardStyles from "../assignment-card/AssignmentCards.module.css";
 import { assignmentCardMessages as card } from "../assignment-card/messages.hr";
@@ -24,6 +24,7 @@ import { assignmentFactsMessages as text } from "./messages.hr";
 import { codeTestsText } from "../code-tests/messages.hr";
 import { factsOf, interruptedOf, publishedIn, type AssignmentReads } from "./model";
 import { readCourseFacts, type CourseFactsRead } from "./read";
+import { forgetPublishAttempt, recoverPublishKey } from "./publish-recovery";
 import { AssignmentRhythm } from "../input-rhythm/mounts";
 import { teacherTeamText } from "../work-team/messages.hr";
 import { teacherPeerReviewText } from "../peer-review/messages.hr";
@@ -120,7 +121,7 @@ export function CourseTasks({ course }: { course: TeacherCourse }) {
 export function InterruptedPublish({ onChecked }: { onChecked: () => void }) {
   const { base } = useHost();
   const which = interruptedOf(useSearchParams());
-  const [done, setDone] = useState(false);
+  const [completed, setCompleted] = useState<TeacherAssignment | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const { toasts, show, dismiss } = useTeacherToasts();
@@ -136,17 +137,23 @@ export function InterruptedPublish({ onChecked }: { onChecked: () => void }) {
     setBusy(false);
     if (read.kind === "signedOut") return goToSignIn(appHref(base, "/nastavnik"));
     if (read.kind !== "ready") return setFailed(true);
-    const found = publishedIn(read.courses, which);
-    setDone(true);
-    window.history.replaceState(null, "", window.location.pathname);
+    const found = publishedIn(read.courses, which.courseId, recoverPublishKey(which.recoveryId, which.courseId));
     onChecked();
-    // The toast only after the server's answer (decision 2164).
-    show(found === null ? text.checkedUnknown : found ? text.checkedPublished : text.checkedNotPublished);
+    if (found === null) {
+      show(text.checkedUnknown);
+      return;
+    }
+    forgetPublishAttempt(which.recoveryId);
+    setCompleted(found);
+    const url = new URL(window.location.href);
+    for (const field of ["objava", "kolegij", "zadatak", "pokusaj"]) url.searchParams.delete(field);
+    window.history.replaceState(null, "", url);
+    show(text.checkedPublished);
   }
 
   return (
     <>
-      {which !== null && !done ? (
+      {which !== null && completed === null ? (
         <div className={`${cardStyles.banner}`} role="status">
           <p><b>{text.interruptedTitle(which.title)}</b> {text.interruptedBody}</p>
           {failed ? <p role="alert" className="err">{text.checkUnavailable}</p> : null}
@@ -155,6 +162,12 @@ export function InterruptedPublish({ onChecked }: { onChecked: () => void }) {
           </div>
         </div>
       ) : null}
+      {completed !== null && (
+        <p className="note">
+          {text.checkSettings}{" "}
+          <a href={appHref(base, `/nastavnik/zadatak/${encodeURIComponent(completed.id)}/uredi`)}>{text.openSettings}</a>
+        </p>
+      )}
       <TeacherToastRegion toasts={toasts} onDismiss={dismiss} />
     </>
   );

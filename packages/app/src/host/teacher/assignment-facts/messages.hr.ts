@@ -42,9 +42,10 @@ export const assignmentFactsMessages = {
   interruptedBody: "Prije ponovne objave provjerite popis zadataka: ako je zadatak objavljen, pojavit će se ovdje.",
   check: "Provjeri popis zadataka",
   checking: "Provjeravam…",
-  checkedNotPublished: "Popis zadataka učitan s poslužitelja; zadatak nije objavljen.",
-  checkedPublished: "Popis zadataka učitan s poslužitelja; zadatak je objavljen.",
-  checkedUnknown: "Popis zadataka učitan s poslužitelja.",
+  checkedPublished: "Objava osnovnog zadatka je potvrđena.",
+  checkedUnknown: "Popis zadataka je učitan. Ishod objave još nije potvrđen.",
+  checkSettings: "Zasebno provjerite jesu li spremljeni pravila, rubrika, predložak i pitanja.",
+  openSettings: "Otvori postavke zadatka",
   checkUnavailable: "Popis zadataka trenutačno nije dostupan. Pokušajte ponovno.",
   // NZ-5 (variant B): an exception for one student is a record of its own, marked „iznimka” in the list.
   late: {
