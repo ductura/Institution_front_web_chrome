@@ -141,9 +141,8 @@ export function LiteratureList() {
         if (apply(() => linkPlaceTransaction(editor.state, open.pos, source.id), t.linked)) editor.commands.focus();
       }} />}
     </Dialog>
-    <Dialog open={open?.kind === "new"} title={t.quickTitle} onClose={close}
-      actions={<Button tone="quiet" onClick={close}>{t.cancel}</Button>}>
-      {open?.kind === "new" && <QuickSource disabled={!editable} lookup={lookup} onSubmit={(draft) => {
+    <Dialog open={open?.kind === "new"} title={t.quickTitle} onClose={close}>
+      {open?.kind === "new" && <QuickSource disabled={!editable} lookup={lookup} onClose={close} onSubmit={(draft) => {
         close();
         apply(() => addSourceTransaction(editor.state, draft, crypto.randomUUID()), t.added);
       }} />}
@@ -152,9 +151,8 @@ export function LiteratureList() {
       actions={<Button tone="quiet" onClick={close}>{t.close}</Button>}>
       {open?.kind === "import" && <ImportRefs editor={editor} sources={bib} editable={editable} />}
     </Dialog>
-    <Dialog open={open?.kind === "add"} title={t.quickTitle} onClose={close}
-      actions={<Button tone="quiet" onClick={close}>{t.cancel}</Button>}>
-      {open?.kind === "add" && <QuickSource disabled={!editable} lookup={lookup} onSubmit={(draft) => {
+    <Dialog open={open?.kind === "add"} title={t.quickTitle} onClose={close}>
+      {open?.kind === "add" && <QuickSource disabled={!editable} lookup={lookup} onClose={close} onSubmit={(draft) => {
         close();
         const id = crypto.randomUUID();
         // Two steps, as "Dodaj i citiraj": the source must be in the work before the place can point at it.

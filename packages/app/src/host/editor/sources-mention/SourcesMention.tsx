@@ -129,9 +129,8 @@ export function SourcesMention({ documentId, openOrigin }: { documentId: string;
     </div>
     {/* Under <body>, not in the sheet: the white sheet sets its own ink but no raised surface (tokens.test.ts),
         so a dialog inside it would put the sheet's dark ink on the theme's dark dialog. */}
-    {createPortal(<Dialog open={quick !== null} title={t.quickTitle} onClose={() => setQuick(null)}
-      actions={<Button tone="quiet" onClick={() => setQuick(null)}>{t.cancel}</Button>}>
-      {quick && <QuickSource allowCite disabled={!read.editable} lookup={lookup} onSubmit={write} />}
+    {createPortal(<Dialog open={quick !== null} title={t.quickTitle} onClose={() => setQuick(null)}>
+      {quick && <QuickSource allowCite disabled={!read.editable} lookup={lookup} onClose={() => setQuick(null)} onSubmit={write} />}
     </Dialog>, document.body)}
   </>;
 }
