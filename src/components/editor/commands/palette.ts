@@ -18,6 +18,13 @@ import { slashCommandsOf } from "../../../../packages/app/src/host/editor/slash-
 import { insertSourceAction } from "../../../../packages/app/src/host/editor/sources-mention/new-source-request";
 
 type Action = Command & { run?: () => void };
+type EditorToolActions = Partial<Record<"table" | "image" | "docx", () => void>>;
+const editorToolbarActions = new WeakMap<Editor, EditorToolActions>();
+
+export function registerEditorToolbarActions(editor: Editor, actions: EditorToolActions) {
+  editorToolbarActions.set(editor, actions);
+  return () => { if (editorToolbarActions.get(editor) === actions) editorToolbarActions.delete(editor); };
+}
 
 /**
  * What a submitted (read-only) work still offers: reading, finding, viewing and exporting, as the prototype's
@@ -35,6 +42,7 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
   };
   // ED-92: what Umetni offers runs from here too, through the same doors; the palette closes first (later()).
   const offered = slashCommandsOf(editor);
+  const tools = editorToolbarActions.get(editor);
   const later = (fn?: () => void) => fn && (() => { setTimeout(fn, 0); });
   const selected = !editor.state.selection.empty;
   const commands = [
@@ -53,7 +61,7 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
     action("copy", text.copyWork, () => { void copyText(editor); }),
     action("cite", t.toolbar.insertItems.cite, edit(() => insertSourceAction(editor, "cite")), "@", !state.editable),
     action("newSource", t.toolbar.insertItems.newSource, edit(() => insertSourceAction(editor, "newSource")), undefined, !state.editable),
-    ...(["table", "image"] as const).map((key) => action(key, t.toolbar.insertItems[key])),
+    ...(["table", "image"] as const).map((key) => action(key, t.toolbar.insertItems[key], later(tools?.[key]))),
     action("footnote", t.toolbar.insertItems.footnote, later(offered.fusnota), "/fusnota", !state.editable || !offered.fusnota),
     action("xref", t.toolbar.insertItems.xref, later(offered.ref), "/ref", !state.editable || !offered.ref),
     // ED-122: Fraza opens "Fraze" through "/fraza" (ED-94), whenever the toolbar offers it.
@@ -63,7 +71,7 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
       !state.editable || !selected),
     action("focus", text.focus, () => requestFocusMode(), "Ctrl+."),
     action("outline", text.outline, () => requestStructureRail(), "Ctrl+\\"),
-    action("docx", t.toolbar.exportItems.docx),
+    action("docx", t.toolbar.exportItems.docx, later(tools?.docx)),
     action("print", t.toolbar.exportItems.print, () => { askPrintPreview(); }),
   ];
   return [

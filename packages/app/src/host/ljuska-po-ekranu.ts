@@ -11,6 +11,7 @@
  * (the shared frame PR) gives it one; the difference is listed in the PR.
  */
 import { pathMatches } from "../routes";
+import { courseCopyMessages } from "./teacher/course-copy/messages.hr";
 
 export type ShellKind = "side" | "none";
 export type Role = "student" | "teacher";
@@ -50,6 +51,7 @@ export const SCREEN_FRAMES: readonly ScreenFrame[] = [
   s("/zadatak/[id]/recenzija/primljene", "Primljene recenzije", "side", true),
   s("/zadatak/[id]/recenzija/rad/[taskId]", "Recenzija rada", "side", true),
   s("/rad/[assignmentId]", "Radni prostor", "none", false, true),
+  s("/rad/[assignmentId]/nastavnik", "Kako vidi nastavnik", "none", false, true),
   s("/rad/[assignmentId]/predaja", "S-31 Izjava", "none", false, true),
   s("/rad/[assignmentId]/predaja/pregled", "S-30 Pregled prije predaje", "none", false, true),
   s("/rad/[assignmentId]/predaja/izjava", "S-31 Izjava", "none", false, true),
@@ -66,6 +68,7 @@ export const SCREEN_FRAMES: readonly ScreenFrame[] = [
   n("/nastavnik/brz-put", "N-05 Brz put", "side"),
   n("/nastavnik/zbirni", "N-17 Zbirni pregled", "side"),
   n("/nastavnik/kolegiji/[courseId]/zbirno", "N-17 Zbirni pregled", "side"),
+  n("/nastavnik/kolegiji/[courseId]/prijenos", courseCopyMessages.title, "side"),
   n("/nastavnik/upitnici/[questionnaireId]/izvoz", "Izvoz odgovora upitnika", "side"),
   n("/nastavnik/rad/[id]", "N-06/N-07/N-08 Rad", "none"),
   n("/nastavnik/rad/[id]/predaja", "N-07 Što je student predao", "none"),

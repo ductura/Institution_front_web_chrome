@@ -142,8 +142,8 @@ test("the student reads the criteria of the assignment without points, sum or gr
   await page.goto(`/aplikacija/rad/${EDITED}`);
   await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
   await skipGuide(page);
-  await page.getByRole("button", { name: /^Pomoć/ }).click();
-  await page.getByText("Prije prve rečenice", { exact: true }).click();
+  await page.locator('[data-editor-chrome] button[data-tool="view"]').click();
+  await page.getByRole("menuitem", { name: "Prva rečenica" }).click();
   const criteria = page.getByTestId("rubric-criteria");
   await expect(criteria).toContainText("Tema rada");
   await expect(page.getByTestId("rubric-criterion").getByRole("listitem")).toHaveCount(3);

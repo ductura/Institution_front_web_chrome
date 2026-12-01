@@ -1,4 +1,22 @@
 /* VIZ-E1: the prototype's `.find` (editor.css; INVENTAR-editor §1.4). */
+:global([data-editor-chrome]):has(> :global([data-find-replace]) > .find) {
+  --find-toolbar-inset: 10px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(43px, auto) auto;
+  row-gap: 0;
+  border-bottom: 0;
+}
+
+/* The formatting controls and the focus button share the first row. */
+:global([data-editor-chrome] > [data-find-replace]):has(> .find) {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  min-width: 0;
+  margin-inline: calc(-1 * var(--find-toolbar-inset));
+  border-block-start: 1px solid var(--rule-2);
+}
+
 .find {
   display: flex;
   align-items: center;
@@ -51,15 +69,20 @@
 .btn { height: 28px; }
 .case { height: 28px; padding: 0 8px; border-color: var(--rule-2); color: var(--ink-2); }
 .case[aria-pressed="true"] { background: var(--selected); color: var(--ink); border-color: var(--rule); }
-.x { width: 36px; padding: 0; border-color: transparent; color: var(--ink-2); font-size: 14px; }
+.x { width: 36px; height: 36px; padding: 0; border-color: transparent; color: var(--ink-2); font-size: 14px; }
 .btn:hover:not(:disabled), .case:hover, .x:hover { background: var(--hover); color: var(--ink); }
 .btn:disabled { opacity: .45; cursor: default; }
 .msg { flex: none; color: var(--ink-3); white-space: nowrap; }
+.hit { background: color-mix(in srgb, var(--accent) 28%, transparent); }
+.hit[data-find-hit="active"] { background: color-mix(in srgb, var(--accent) 60%, transparent); }
 .grow { flex: 1; }
 .find :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 @media (max-width: 640px) {
-  .in { width: 130px; height: 40px; }
-  .sel, .x { height: 40px; }
-  .btn { height: 34px; }
-  .case { height: 34px; }
+  :global([data-editor-chrome]):has(> :global([data-find-replace]) > .find) {
+    --find-toolbar-inset: 6px;
+    grid-template-rows: minmax(49px, auto) auto;
+  }
+  .in { width: 130px; }
+  .in, .sel, .btn, .case, .x { height: max(44px, var(--target)); }
+  .btn, .case, .x { min-inline-size: 44px; }
 }

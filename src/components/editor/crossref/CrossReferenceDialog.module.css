@@ -1,0 +1,45 @@
+.title {
+  margin: 0;
+  padding: 6px 9px 2px;
+  color: var(--ink-3);
+  font: 400 11.5px / 1.55 var(--ff-ui);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.text, .hint, .error {
+  margin: 0;
+  padding: 8px 9px;
+}
+
+.hint { color: var(--ink-3); }
+.error { color: var(--error); }
+
+.option[data-tone], .button[data-tone] {
+  min-height: max(34px, var(--target, 34px));
+  padding: 7px 9px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink);
+  box-shadow: none;
+  font: inherit;
+}
+
+.option[data-tone] {
+  width: 100%;
+  justify-content: flex-start;
+  white-space: normal;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.option[data-tone]:hover:not(:disabled), .button[data-tone]:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}

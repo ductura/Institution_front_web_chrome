@@ -28,6 +28,8 @@ export type InfoPageContent = {
 
 const AAI_HELP = { href: "https://www.aaiedu.hr/kontakt", label: "Službena pomoć AAI@EduHr" } as const;
 
+const DUCTURA_CONTACT = { href: "mailto:kontakt@ductura.org", label: "kontakt@ductura.org" } as const;
+
 export const DOWNLOADS_PATH = "/preuzimanja";
 export const HELP_PATH = "/pomoc";
 export const CONTACT_PATH = "/kontakt";
@@ -42,22 +44,22 @@ export const downloadsPage: InfoPageContent = {
   title: "Ductura za računalo",
   eyebrow: "Preuzimanja",
   heading: ["Ductura za računalo", "stiže uskoro."],
-  lead: "Isti prostor za pisanje kao u pregledniku, i kad mreža zakaže. Instalacija ne treba; aplikacija za računalo je izbor, ne uvjet.",
+  lead: "Ducturu možete koristiti u pregledniku bez instalacije. Izdanja za Windows i macOS u pripremi su.",
   sections: [
     {
       id: DOWNLOAD_SECTIONS.windows,
       title: "Windows",
-      blocks: [{ kind: "p", text: "U pripremi. Datum i verzija se ne objavljuju dok ih nitko nije odredio." }],
+      blocks: [{ kind: "p", text: "Izdanje je u pripremi." }],
     },
     {
       id: DOWNLOAD_SECTIONS.macos,
       title: "macOS",
-      blocks: [{ kind: "p", text: "U pripremi. Datum i verzija se ne objavljuju dok ih nitko nije odredio." }],
+      blocks: [{ kind: "p", text: "Izdanje je u pripremi." }],
     },
     {
       id: "preglednik",
-      title: "Do tada: preglednik",
-      blocks: [{ kind: "p", text: "Prijava je ista kao u aplikaciji: računom AAI@EduHr." }],
+      title: "Rad u pregledniku",
+      blocks: [{ kind: "p", text: "Ako vam je ustanova omogućila pristup, prijavite se računom AAI@EduHr." }],
     },
   ],
 };
@@ -67,7 +69,7 @@ export const helpPage: InfoPageContent = {
   title: "Pomoć",
   eyebrow: "Pomoć",
   heading: ["Kako vam", "možemo pomoći?"],
-  lead: "Odgovori na pitanja o prijavi, prvom dolasku i radu u Ducturi. Ako odgovor nije ovdje, na dnu stranice piše kome se javiti.",
+  lead: "Pomoć za prijavu, pisanje, predaju rada i mentorstvo u Ducturi.",
   sections: [
     {
       id: "prijava",
@@ -76,9 +78,9 @@ export const helpPage: InfoPageContent = {
         {
           kind: "faq",
           items: [
-            { question: "Kojim se računom prijavljujem?", answer: "Korisničkim računom AAI@EduHr, istim kojim se prijavljujete u Studomat i Merlin. Studenti i nastavnici koriste isti ulaz. Drugog načina prijave nema." },
-            { question: "Gdje upisujem lozinku?", answer: "Lozinku upisujete samo kod AAI@EduHr. Ductura je ne vidi i ne traži." },
-            { question: "Ne sjećam se korisničke oznake ili lozinke.", answer: ["Obratite se službi svoje matične ustanove. ", AAI_HELP] },
+            { question: "Kojim se računom prijavljujem?", answer: "Studenti i nastavnici prijavljuju se računom AAI@EduHr koji im je dodijelila matična ustanova. Pristup prostoru Ducture ovisi o vašoj ustanovi i dodijeljenoj ulozi." },
+            { question: "Gdje upisujem lozinku?", answer: "Lozinku upisujete na stranici AAI@EduHr." },
+            { question: "Ne sjećam se korisničke oznake ili lozinke.", answer: ["Obratite se administratoru elektroničkog imenika matične ustanove. ", AAI_HELP] },
             { question: "Prijava je uspjela, ali nemam pristup.", answer: "Javite se koordinatoru na svojoj ustanovi. Ulogu nastavnika potvrđuje administrator fakulteta." },
           ],
         },
@@ -91,24 +93,41 @@ export const helpPage: InfoPageContent = {
         {
           kind: "faq",
           items: [
-            { question: "Imam kod zadatka od nastavnika. Gdje ga upisujem?", answer: "Prvo se prijavite sustavom AAI@EduHr. Kod zadatka upisujete nakon prijave." },
+            { question: "Gdje upisujem kod koji sam dobio od nastavnika?", answer: "Nakon prijave otvorite Upis u kolegij i unesite kod. Ako kod više ne vrijedi ili ne vidite očekivani zadatak, javite se nastavniku." },
             { question: "Što se otvori nakon prijave?", answer: "Vaš prostor, prema dodijeljenoj ulozi." },
-            { question: "Što znam prije nego počnem pisati?", answer: ["Prvi ekran svakog zadatka kaže što nastavnik vidi i od kada. Pročitate ga prije prve rečenice. Više o tome piše na stranici ", { href: PRIVACY_PATH, label: "Privatnost" }, "."] },
+            { question: "Što trebam pročitati prije pisanja?", answer: "Otvorite obavijest zadatka. U njoj su upute, rok i pravila te opis podataka koji se bilježe i kojima nastavnik može pristupiti." },
           ],
         },
       ],
     },
     {
       id: "rad",
-      title: "Rad u Ducturi",
+      title: "Studenti",
       blocks: [
         {
           kind: "faq",
           items: [
-            { question: "Što ako veza pukne tijekom pisanja?", answer: "Tekst se sprema na uređaju, a oznaka kaže je li stigao na poslužitelj. Rad napisan bez veze ostaje označen kao takav i nakon usklađivanja. Za predaju je potrebna veza." },
-            { question: "Moram li koristiti AI?", answer: "Ne. Ništa u zadatku ne traži AI od studenta, a pomoćnik je moguć samo ako ga zadatak dopušta." },
+            { question: "Što ako veza pukne tijekom pisanja?", answer: "Ostanite u otvorenom uređivaču i provjerite oznaku spremanja. Kad se veza vrati, pričekajte potvrdu da je tekst spremljen na poslužitelju. Za predaju treba veza s poslužiteljem." },
+            { question: "Što ako uređivač kaže „Nije spremljeno na uređaju”?", answer: "Ostavite karticu otvorenu. Ako se prikaže Izvezi tekst, spremite kopiju i potom opišite poteškoću službi za podršku." },
+            { question: "Kako znam je li rad predan?", answer: "Otvorite Potvrda predaje. Ako ishod još nije poznat, odaberite Provjeri stanje predaje prije novog pokušaja. Predaje se verzija potvrđena na poslužitelju." },
+            { question: "Što ako je rok prošao?", answer: "Otvorite zadatak i provjerite prikaz roka. Ako je predaja zatvorena ili trebate produljenje, obratite se nastavniku." },
+            { question: "Kako znam koja je pomoć dopuštena?", answer: "Pravila zadatka navode dopuštenu pomoć i traži li se izjava pri predaji." },
             { question: "Tvrdi li Ductura tko je napisao rad?", answer: "Ne. Ductura prikazuje što je opaženo u uređivaču i ne računa nikakve mjere o studentu. Zaključak donosi čovjek." },
             { question: "Treba li instalirati aplikaciju?", answer: ["Ne. Ductura radi u pregledniku. Aplikacija za računalo je izbor, ne uvjet, i ", { href: DOWNLOADS_PATH, label: "stiže uskoro" }, "."] },
+          ],
+        },
+      ],
+    },
+    {
+      id: "nastavnici",
+      title: "Nastavnici i mentori",
+      blocks: [
+        {
+          kind: "faq",
+          items: [
+            { question: "Kako studenti dobivaju pristup zadatku?", answer: "U prostoru Moji kolegiji objavite zadatak i studentima dostavite važeći kod za upis u kolegij." },
+            { question: "Koje radove mogu otvoriti?", answer: "Radove zadataka koje vodite i radove za koje ste ovlašteni mentor. Opseg prikaza ovisi o odnosu prema radu i pravilima zadatka." },
+            { question: "Kako dajem povratnu informaciju?", answer: "Otvorite rad iz zadatka ili iz prostora Radovi uz mentora. U dostupnom prikazu pročitajte rad i ostavite komentar." },
           ],
         },
       ],
@@ -124,7 +143,7 @@ export const helpPage: InfoPageContent = {
             { term: "Ductura ne radi kako treba", text: "Odgovara održavatelj Ducture." },
             { term: "Ne mogu se prijaviti sustavom AAI@EduHr", text: "Odgovara AAI administrator fakulteta." },
             { term: "Pitanje o uputama ili roku", text: "Odgovara koordinator pilota." },
-            { term: "Prepreka u pristupačnosti", text: ["Javite se administratoru svog fakulteta. Odgovor ćete dobiti najkasnije u roku od 15 dana. ", { href: "/pristupacnost", label: "Izjava o pristupačnosti" }] },
+            { term: "Prepreka u pristupačnosti", text: ["Kontakt za prijavu prepreke potražite u izjavi. ", { href: "/pristupacnost", label: "Izjava o pristupačnosti" }] },
           ],
         },
         { kind: "p", text: ["Ostali kontakti su na stranici ", { href: CONTACT_PATH, label: "Kontakt" }, "."] },
@@ -149,7 +168,7 @@ export const contactPage: InfoPageContent = {
           rows: [
             { term: "Ductura ne radi kako treba", text: ["Održavatelj Ducture, kroz obrazac ", { b: "Prijavi problem" }, " u aplikaciji."] },
             { term: "Prijava sustavom AAI@EduHr", text: ["AAI administrator fakulteta. ", AAI_HELP] },
-            { term: "Upute ili rok zadatka", text: "Koordinator pilota na vašoj ustanovi." },
+            { term: "Upute ili rok zadatka", text: "Nastavnik ili mentor zadužen za vaš rad." },
             { term: "Uloga ili pristup", text: "Koordinator na vašoj ustanovi. Ulogu nastavnika potvrđuje administrator fakulteta." },
             { term: "Vaši podaci i prava", text: ["Referada vašeg fakulteta. Više na stranici ", { href: PRIVACY_PATH, label: "Privatnost" }, "."] },
           ],
@@ -160,14 +179,13 @@ export const contactPage: InfoPageContent = {
       id: "ustanove",
       title: "Ustanove",
       blocks: [
-        { kind: "p", text: "Za uvođenje Ducture na fakultet ili sveučilište javite se izravno timu Ducture." },
-        { kind: "waiting", label: "Čeka vlasnika", text: "adresa e-pošte za ustanove. Isti podatak treba i gumbu „Javite se za uvođenje” na naslovnici." },
+        { kind: "p", text: ["Za uvođenje Ducture na ustanovi javite se na ", DUCTURA_CONTACT, ". U upitu navedite naziv ustanove, želite li Ducturu koristiti za kolegij ili mentorstvo te službeni kontakt za odgovor."] },
       ],
     },
     {
       id: "impresum",
       title: "Tko stoji iza Ducture",
-      blocks: [{ kind: "waiting", label: "Čeka vlasnika", text: "naziv tvrtke, sjedište, OIB i adresa e-pošte." }],
+      blocks: [{ kind: "waiting", label: "Čeka vlasnika", text: "naziv pružatelja, sjedište i registracijski podaci." }],
     },
   ],
 };

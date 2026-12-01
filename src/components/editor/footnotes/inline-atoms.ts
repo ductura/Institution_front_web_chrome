@@ -19,5 +19,6 @@ export function insertAcademicAtom(
   if (!type || !$from.sameParent($to) || $from.parent.type.name === "heading"
     || !$from.parent.canReplaceWith($from.index(), $to.index(), type)) return null;
   const tr = state.tr.replaceSelectionWith(type.create(attrs), false);
+  if (tr.docChanged && kind === "crossReference") tr.insertText(" ");
   return tr.docChanged ? tr : null;
 }

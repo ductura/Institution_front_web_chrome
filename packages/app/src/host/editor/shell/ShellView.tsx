@@ -33,12 +33,13 @@ export type ShellViewProps = {
   readonly children?: ReactNode;
   /** Where "Kako vidi nastavnik" leads; undefined while there is no such view. */
   readonly teacherHref?: string;
+  readonly writeHref?: string;
   readonly mode?: ShellMode;
   /** Whether the work can be written in; a locked work's shortcut list omits the writing keys. */
   readonly editable?: boolean;
 };
 
-export function ShellView({ children, teacherHref, mode = "write", editable = true }: ShellViewProps) {
+export function ShellView({ children, teacherHref, writeHref, mode = "write", editable = true }: ShellViewProps) {
   const [state, setView] = useState<View>(DEFAULT_VIEW);
   // ED-PROTO-JEDNAKO (L3): "Samo naslovi" is one switch, shared with the ≡ in the rail's head (outline-only.ts).
   const outlineOn = useSyncExternalStore(watchOutlineOnly, outlineOnly, () => false);
@@ -89,15 +90,18 @@ export function ShellView({ children, teacherHref, mode = "write", editable = tr
           </>
         ) : (
           <SegmentedControl label={t.modeLabel} value={mode}
-            options={[{ value: "write", label: t.write }, { value: "teacher", label: teacherLabel, ariaLabel: t.teacher, href: teacherHref }]} />
+            options={[
+              { value: "write", label: t.write, href: writeHref },
+              { value: "teacher", label: teacherLabel, ariaLabel: t.teacher, href: mode === "write" ? teacherHref : undefined },
+            ]} />
         )}
         {/* ED-PROTO-JEDNAKO (H1): the prototype's bar has no Povijest, Prečaci, sheet colour or Predaja rada. Povijest rada and
             Prečaci are in Prikaz (and Povijest in the layout menu below), the sheet's colour in Prikaz, Predaja rada in the work tab. */}
         {/* PIL-D8-PRECACI (P-D8): the shortcut list (no button here), from Prikaz, Ctrl+/ or "?" outside a text field. */}
-        <EditorShortcutListHost editable={editable} />
+        {mode === "write" && <EditorShortcutListHost editable={editable} />}
       </div>
       {/* Read again on every opening: a dialog is offered only while its host can open it. */}
-      <details className={styles.view} data-shell-layout="" onToggle={(event) => setMenuOpen(event.currentTarget.open)}>
+      {mode === "write" && <details className={styles.view} data-shell-layout="" onToggle={(event) => setMenuOpen(event.currentTarget.open)}>
         <summary>{t.viewMenu} ▾</summary>
         <div className={styles.menu}>
           <div className={styles.group}>
@@ -124,7 +128,7 @@ export function ShellView({ children, teacherHref, mode = "write", editable = tr
             </div>
           ))}
         </div>
-      </details>
+      </details>}
       {view.outlineOnly ? (
         <p role="status" className={styles.banner}>{t.outlineBanner}{" "}
           <button type="button" onClick={() => setOutlineOnly(false)}>{t.outlineResume}</button></p>

@@ -5,3 +5,19 @@
 .group { border: 1px solid var(--rule-2); border-radius: var(--radius-control); padding: 8px; margin: 0; }
 .group legend { padding-inline: 4px; color: var(--ink); font-weight: 600; }
 .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.embedded { padding: 0; }
+.embedded .group { border: 0; padding: 0; gap: 8px; }
+.embedded .group legend { padding: 0; font-size: var(--fs-sm); font-weight: 400; color: var(--ink-3); }
+.embedded .group > .group:only-of-type > legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.embedded .group > .group { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.embedded .group > .group > :first-of-type:has(select) { grid-column: 1 / -1; }
+.embedded .group > button { justify-self: start; }
+.embedded .bookFields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.embedded .actions { justify-content: flex-end; margin-top: 6px; }
+.embedded button[data-tone] { box-shadow: none; }

@@ -1,5 +1,7 @@
 export const editorCommandsHr = {
   palette: "Naredbe",
+  paletteLabel: "Naredba, poglavlje ili izvor",
+  palettePlaceholder: "Upišite naredbu, poglavlje ili izvor",
   chapters: "Poglavlja",
   goTo: "Idi na",
   sources: "Izvori",

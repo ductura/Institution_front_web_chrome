@@ -6,3 +6,17 @@ export type TeacherViewRows = { readonly course: string; readonly title: string;
 export function rowsOf(read: EditorWorkRead): TeacherViewRows | null {
   return read.kind === "ready" ? { course: read.course, title: read.title, dueAt: read.dueAt, workState: read.workState } : null;
 }
+
+type ListedWork = {
+  readonly assignmentId: string;
+  readonly workId: string;
+  readonly workKind?: "text" | "slides" | "spreadsheet";
+  readonly documentKind?: "text" | "slides";
+};
+
+/** The id for the live read comes from the student's own works, not from the URL. */
+export function publishedDocumentIdOf(assignmentId: string, works: readonly ListedWork[]): string | null {
+  const work = works.find((row) => row.assignmentId === assignmentId);
+  if (work === undefined || (work.workKind ?? work.documentKind ?? "text") !== "text") return null;
+  return work.workId;
+}
