@@ -24,8 +24,8 @@ it("shows the target's current number after it moves", () => {
   const before = renderToStaticMarkup(<CrossReferenceDialog {...read} document={work(target, other)} />);
   const html = renderToStaticMarkup(<CrossReferenceDialog {...read}
     document={work(other, target)} />);
-  expect(before).toContain("Poglavlje 1 Izmišljeno poglavlje");
-  expect(html).toContain("Poglavlje 2 Izmišljeno poglavlje");
+  expect(before).toContain("Poglavlje 1. Izmišljeno poglavlje");
+  expect(html).toContain("Poglavlje 2. Izmišljeno poglavlje");
   expect(html).toContain("Idi na cilj");
 });
 

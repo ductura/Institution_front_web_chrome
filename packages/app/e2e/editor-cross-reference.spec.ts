@@ -62,6 +62,10 @@ for (const width of [1440, 400]) {
 
       const picker = page.getByRole("dialog", { name: "Unakrsna referenca", exact: true });
       await expect(picker.getByRole("heading", { name: "Prikazi" })).toBeVisible();
+      const bounds = await picker.boundingBox();
+      expect(bounds?.width).toBeLessThanOrEqual(340);
+      expect(bounds?.x).toBeGreaterThanOrEqual(8);
+      expect((bounds?.x ?? 0) + (bounds?.width ?? 0)).toBeLessThanOrEqual(width - 8);
       await expect(picker.getByRole("button", { name: /Slika 1.*Kompostište/ })).toBeVisible();
       await expect(picker.getByRole("heading", { name: "Formule" })).toBeVisible();
       await expect(picker.getByRole("button", { name: /Ispis 1.*Prosjek/ })).toBeVisible();

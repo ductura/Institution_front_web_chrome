@@ -37,7 +37,7 @@ export function crossReferenceTargets(doc: PmNode): CrossReferenceTarget[] {
     if (!isCrossReferenceTarget(id)) continue;
     targets.push({
       id, pos, group: "chapters", text: `poglavlje ${number}`,
-      label: `${number} ${title}`.trimEnd(), inPicker: level > 1,
+      label: `${number}. ${title}`.trimEnd(), inPicker: level > 1,
     });
   }
 

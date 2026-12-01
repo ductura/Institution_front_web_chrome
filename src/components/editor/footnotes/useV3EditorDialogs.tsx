@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import type { Editor } from "@tiptap/react";
 import type { Attrs, Node } from "@tiptap/pm/model";
 import { NodeSelection } from "@tiptap/pm/state";
+import { createPortal } from "react-dom";
 
 import { crossReferenceTargets } from "@/editor/cross-references";
 import { CrossReferenceDialog } from "../crossref/CrossReferenceDialog";
@@ -146,5 +147,12 @@ export function useV3EditorDialogs(
       anchor={dom instanceof HTMLElement ? dom : active.view.dom}
       targetId={targetId} onFollow={follow} onRemove={remove} onClose={close} />;
   }
-  return { openInsert, dialog };
+  // The caret and marker use viewport coordinates. Mount these popovers
+  // outside the toolbar so its flex rules cannot override their width.
+  return {
+    openInsert,
+    dialog: request.kind === "crossReference" && dialog
+      ? createPortal(dialog, active.view.dom.ownerDocument.body)
+      : dialog,
+  };
 }
