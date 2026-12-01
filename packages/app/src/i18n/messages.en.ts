@@ -1,3 +1,6 @@
+import type { ExerciseRubricDefaults } from "../host/exercise-rubric/publication";
+import type { publishedExerciseRubricHr } from "../host/student/rubric/messages.hr";
+import type { exercisePublicationHr } from "../host/teacher/work/rubric/messages.hr";
 import type { ProfileMessages } from "./messages.hr";
 
 /**
@@ -195,3 +198,38 @@ export const teacherAiLabelsEn = {
   back: "Back to the use of AI",
   sameView: "The student sees this same view in their submission.",
 };
+
+export const exercisePublicationEn = {
+  heading: "Publish practice feedback",
+  help: "The student sees only the levels you select here and the feedback you enter here.",
+  feedback: "Feedback for the student",
+  skip: "Leave this level unpublished",
+  publish: "Publish feedback",
+  retry: "Reload criteria",
+  working: "Publishing feedback.",
+  published: "Feedback published.",
+  conflict: "The criteria have changed. Reload them before publishing.",
+  unavailable: "Feedback publication is unavailable right now. Please try again.",
+  invalid: "Check the selected levels and the feedback text.",
+  signedOut: "Your sign-in has expired. Sign in again.",
+  notFound: "Feedback publication is no longer available for this work.",
+} satisfies Record<keyof typeof exercisePublicationHr, string>;
+
+export const publishedExerciseRubricEn = {
+  heading: "Practice feedback",
+  empty: "The teacher has not published feedback yet.",
+  unavailable: "Feedback is unavailable right now.",
+  retry: "Try again",
+} satisfies Record<keyof typeof publishedExerciseRubricHr, string>;
+
+export const exerciseRubricDefaultsEn = {
+  names: {
+    topic: "Topic, aim and research question",
+    structure: "Structure and flow",
+    sources: "Sources and citation",
+    method: "Method and analysis",
+    language: "Language and style",
+    formatting: "Formatting",
+  },
+  assessments: { 0: "Needs work", 1: "Good", 2: "Very good" },
+} satisfies ExerciseRubricDefaults;

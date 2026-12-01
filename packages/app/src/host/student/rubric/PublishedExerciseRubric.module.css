@@ -1,0 +1,7 @@
+/* The work sheet can choose its own ink and opaque card surface separately from the shell. */
+.feedbackCard {
+  --glass-fill: none;
+  --glass-card: var(--card);
+  --glass-rim: var(--rule);
+  --glass-sheen: none;
+}

@@ -4,17 +4,17 @@ import { useEffect, useRef, useState } from "react";
 import { Button, OptionGroup, TextArea } from "@ductura/ui";
 import type { createApi } from "@/client/api";
 
+import { useLocale, type AppMessages } from "../../../../i18n";
 import { LoadAlert } from "../../../states/States";
 import {
-  FEEDBACK_MAX, feedbackOf, publishExerciseRubric, readTeacherExerciseRubric,
+  FEEDBACK_MAX, defaultExerciseCriteria, feedbackOf, publishExerciseRubric, readTeacherExerciseRubric,
   type ExerciseLevel, type PublicationInput,
 } from "../../../exercise-rubric/publication";
-import { exercisePublicationHr as t } from "./messages.hr";
 
 type Props = { documentId: string; call: ReturnType<typeof createApi>; current: () => boolean };
 type Answer = Awaited<ReturnType<typeof publishExerciseRubric>>["kind"];
 
-function messageOf(answer: Answer): string {
+function messageOf(t: AppMessages["exercisePublication"], answer: Answer): string {
   switch (answer) {
     case "published": return t.published;
     case "conflict": return t.conflict;
@@ -26,6 +26,7 @@ function messageOf(answer: Answer): string {
 }
 
 export function ExerciseRubricPublication({ documentId, call, current }: Props) {
+  const { exercisePublication: t, exerciseRubricDefaults } = useLocale().app;
   const [read, setRead] = useState<Awaited<ReturnType<typeof readTeacherExerciseRubric>> | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [feedback, setFeedback] = useState("");
@@ -55,12 +56,13 @@ export function ExerciseRubricPublication({ documentId, call, current }: Props) 
   const reload = () => { setAnswer(null); setAttempt((n) => n + 1); };
   if (read === null || read.kind === "hidden") return null;
   if (read.kind !== "ready") {
-    return <section aria-label={t.heading}><LoadAlert body={messageOf(read.kind)}
+    return <section aria-label={t.heading}><LoadAlert body={messageOf(t, read.kind)}
       retry={read.kind === "unavailable" ? { label: t.retry, onRetry: reload } : undefined} /></section>;
   }
 
+  const criteria = read.version === 0 ? defaultExerciseCriteria(exerciseRubricDefaults) : read.criteria;
   const normalized = feedbackOf(feedback);
-  const selectedLevels: PublicationInput["selectedLevels"] = read.criteria.flatMap(({ id }) => {
+  const selectedLevels: PublicationInput["selectedLevels"] = criteria.flatMap(({ id }) => {
     const level = selections.get(id);
     return level === undefined ? [] : [{ criterionId: id, level }];
   });
@@ -93,7 +95,7 @@ export function ExerciseRubricPublication({ documentId, call, current }: Props) 
   return <section aria-label={t.heading}>
     <h2>{t.heading}</h2>
     <p>{t.help}</p>
-    {read.criteria.map((criterion) => <OptionGroup key={criterion.id}
+    {criteria.map((criterion) => <OptionGroup key={criterion.id}
       legend={criterion.title}
       name={`exercise-publication-${criterion.id}`}
       value={String(selections.get(criterion.id) ?? "none")}
@@ -116,7 +118,7 @@ export function ExerciseRubricPublication({ documentId, call, current }: Props) 
     {busy && <p role="status">{t.working}</p>}
     {normalized === undefined && <LoadAlert body={t.invalid} />}
     {answer === "published" && <p role="status">{t.published}</p>}
-    {answer !== null && answer !== "published" && <LoadAlert body={messageOf(answer)}
+    {answer !== null && answer !== "published" && <LoadAlert body={messageOf(t, answer)}
       retry={answer === "conflict" ? { label: t.retry, onRetry: reload } : undefined} />}
   </section>;
 }

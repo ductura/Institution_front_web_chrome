@@ -287,3 +287,60 @@ test("student čita povratnu informaciju za dokument iz potvrde predaje", async 
   await expect(page.getByRole("heading", { name: student.heading })).toBeVisible();
   await expect(page.getByText(FEEDBACK, { exact: true })).toBeVisible();
 });
+
+const defaultCopy = {
+  hr: { teacher: teacher.heading, student: student.heading, criterion: "Tema, cilj i istraživačko pitanje", level: "treba doraditi" },
+  en: { teacher: "Publish practice feedback", student: "Practice feedback", criterion: "Topic, aim and research question", level: "Needs work" },
+} as const;
+
+for (const locale of ["hr", "en"] as const) {
+  const copy = defaultCopy[locale];
+  test("jezik nastavničke objave i ugrađenih razina " + locale, async ({ page }) => {
+    await teacherRoutes(page, true);
+    await page.route("**/api/v1/profile/interface-locale", (route) => route.fulfill({ json: { locale } }));
+    await page.route("**/api/v1/teacher/works/" + DOCUMENT + definitionPath, (route) =>
+      route.fulfill({ json: { version: 0, criteria: [] } }));
+    await page.goto("/aplikacija/nastavnik/rad/" + DOCUMENT);
+    await expect(page.locator("html")).toHaveAttribute("lang", locale);
+    const form = page.getByRole("region", { name: copy.teacher, exact: true });
+    const first = form.getByRole("group", { name: copy.criterion, exact: true });
+    await expect(first.getByRole("radio", { name: copy.level, exact: true })).toBeVisible();
+  });
+
+  test("jezik studentske objave i kontrast bijelog lista u tamnoj ljusci " + locale, async ({ page }) => {
+    await sheetRoutes(page);
+    await page.route("**/api/v1/profile/interface-locale", (route) => route.fulfill({ json: { locale } }));
+    await page.route("**/api/v1/works/" + DOCUMENT + "/rubric-publication", (route) =>
+      route.fulfill({ json: { publication: {
+        rubricVersion: 0, criteria: null, selectedLevels: [{ criterionId: "topic", level: 0 }],
+        feedback: FEEDBACK, publishedAt,
+      } } }));
+    await page.goto("/aplikacija/rad/" + ASSIGNMENT);
+    await expect(page.locator("html")).toHaveAttribute("lang", locale);
+    const card = page.getByRole("region", { name: copy.student, exact: true });
+    await expect(card.getByText(copy.criterion, { exact: true })).toBeVisible();
+    await expect(card.getByText(copy.level, { exact: true })).toBeVisible();
+    await expect(card.getByText(FEEDBACK, { exact: true })).toBeVisible();
+
+    for (const width of [400, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.locator("html").evaluate((html) => html.setAttribute("data-theme", "dark"));
+      await expect(card.locator("xpath=ancestor::*[@data-sheet-theme][1]")).toHaveAttribute("data-sheet-theme", "light");
+      const contrast = await card.evaluate((element) => {
+        const luminance = (color: string) => {
+          const values = color.match(/^rgb\((\d+), (\d+), (\d+)\)$/u)?.slice(1).map(Number);
+          if (values === undefined) throw new Error("Opaque RGB expected: " + color);
+          const linear = values.map(component => component / 255)
+            .map(component => component <= 0.04045 ? component / 12.92 : ((component + 0.055) / 1.055) ** 2.4);
+          const [red, green, blue] = linear as [number, number, number];
+          return red * 0.2126 + green * 0.7152 + blue * 0.0722;
+        };
+        const { backgroundColor, color } = getComputedStyle(element);
+        const background = luminance(backgroundColor);
+        const ink = luminance(color);
+        return (Math.max(ink, background) + 0.05) / (Math.min(ink, background) + 0.05);
+      });
+      expect(contrast, "contrast at " + width + " px").toBeGreaterThanOrEqual(4.5);
+    }
+  });
+}

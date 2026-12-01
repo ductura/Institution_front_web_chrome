@@ -13,11 +13,23 @@ export type Publication = NonNullable<MigrationOperations["student.exercise-rubr
 type Failure = { kind: "signedOut" | "notFound" | "unavailable" };
 export const FEEDBACK_MAX = 2_000;
 
-const defaultCriteria: readonly ExerciseCriterion[] = Object.entries(consultHr.criteria.names).map(([id, title]) => ({
-  id,
-  title,
-  levels: Object.values(consultHr.criteria.assessments).map((label) => ({ label, descriptor: "" })),
-}));
+export type ExerciseRubricDefaults = {
+  names: Readonly<Record<keyof typeof consultHr.criteria.names, string>>;
+  assessments: Readonly<Record<ExerciseLevel, string>>;
+};
+
+const defaultIds = Object.keys(consultHr.criteria.names) as (keyof ExerciseRubricDefaults["names"])[];
+const levelOrder: readonly ExerciseLevel[] = [0, 1, 2];
+
+export function defaultExerciseCriteria(text: ExerciseRubricDefaults): readonly ExerciseCriterion[] {
+  return defaultIds.map((id) => ({
+    id,
+    title: text.names[id],
+    levels: levelOrder.map((level) => ({ label: text.assessments[level], descriptor: "" })),
+  }));
+}
+
+const defaultCriteria = defaultExerciseCriteria(consultHr.criteria);
 const criterionId = /^[a-z0-9][a-z0-9_-]{0,31}$/u;
 const bidi = /[\u202A-\u202E\u2066-\u2069]/u;
 
@@ -93,8 +105,8 @@ export async function publishExerciseRubric(call: Api, documentId: string, input
 }
 
 export type PublishedRead = Failure | { kind: "empty" } | {
-  kind: "ready"; feedback: string | null; selections: readonly {
-    id: string; title: string; label: string; descriptor: string;
+  kind: "ready"; rubricVersion: number; feedback: string | null; selections: readonly {
+    id: string; level: ExerciseLevel; title: string; label: string; descriptor: string;
   }[];
 };
 
@@ -121,9 +133,9 @@ export async function readPublishedExerciseRubric(call: Api, documentId: string)
       const level = criterion?.levels[selection.level];
       if (!criterion || !level) return { kind: "unavailable" };
       seen.add(criterion.id);
-      selections.push({ id: criterion.id, title: criterion.title, label: level.label, descriptor: level.descriptor });
+      selections.push({ id: criterion.id, level: selection.level, title: criterion.title, label: level.label, descriptor: level.descriptor });
     }
-    return { kind: "ready", feedback: publication.feedback, selections };
+    return { kind: "ready", rubricVersion: publication.rubricVersion, feedback: publication.feedback, selections };
   } catch {
     return { kind: "unavailable" };
   }

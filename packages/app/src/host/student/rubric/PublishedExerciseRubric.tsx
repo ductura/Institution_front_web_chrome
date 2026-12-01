@@ -6,14 +6,16 @@ import { createApi, goToSignIn } from "@/client/api";
 import { watchSessionEnd } from "@/client/session-end";
 import { browserMarkStore, currentSession, type SessionMark } from "@/client/session-marks";
 
-import { readPublishedExerciseRubric, type PublishedRead } from "../../exercise-rubric/publication";
+import { useLocale } from "../../../i18n";
+import { defaultExerciseCriteria, readPublishedExerciseRubric, type PublishedRead } from "../../exercise-rubric/publication";
 import { LoadAlert } from "../../states/States";
-import { publishedExerciseRubricHr as t } from "./messages.hr";
+import styles from "./PublishedExerciseRubric.module.css";
 
 /** Callers supply the confirmed work document, never the assignment identifier. */
 export function PublishedExerciseRubric({ documentId, here, session }: {
   documentId: string; here: string; session?: SessionMark;
 }) {
+  const { publishedExerciseRubric: t, exerciseRubricDefaults } = useLocale().app;
   const [state, setState] = useState<{ documentId: string; read: PublishedRead } | null>(null);
   const [attempt, setAttempt] = useState(0);
 
@@ -39,14 +41,21 @@ export function PublishedExerciseRubric({ documentId, here, session }: {
     return <LoadAlert body={t.unavailable}
       retry={{ label: t.retry, onRetry: () => setAttempt((n) => n + 1) }} />;
   }
-  return <Card level={2} title={t.heading}>
+  const builtIns = read.kind === "ready" && read.rubricVersion === 0
+    ? defaultExerciseCriteria(exerciseRubricDefaults)
+    : [];
+  return <div className={styles.feedbackCard}><Card level={2} title={t.heading}>
     {read.kind === "empty" ? <p role="status">{t.empty}</p> : read.kind === "ready" && <>
         {read.selections.length > 0 && <ul>
-          {read.selections.map(({ id, title, label, descriptor }) => <li key={id}>
-            <strong>{title}</strong><p>{label}{descriptor === "" ? null : ` — ${descriptor}`}</p>
-          </li>)}
+          {read.selections.map(({ id, level, title, label, descriptor }) => {
+            const builtIn = builtIns.find((criterion) => criterion.id === id);
+            return <li key={id}>
+              <strong>{builtIn?.title ?? title}</strong>
+              <p>{builtIn?.levels[level]?.label ?? label}{descriptor === "" ? null : ` — ${descriptor}`}</p>
+            </li>;
+          })}
         </ul>}
         {read.feedback !== null && <p style={{ whiteSpace: "pre-wrap" }}>{read.feedback}</p>}
       </>}
-  </Card>;
+  </Card></div>;
 }
