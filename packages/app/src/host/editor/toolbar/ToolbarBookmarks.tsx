@@ -2,13 +2,14 @@
 
 // ED-102 (prototype toolbar2.js menu-marks): "Oznake" on the bar lists the marked paragraphs, jumps to one, takes one
 // off, and "Označi ovaj odlomak" marks the paragraph at the cursor. Only in this browser, for this work.
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { Button, Popover } from "@ductura/ui";
 import type { Editor } from "@tiptap/core";
 
 import { jumpToBlock } from "../right/jump";
 import { BOOKMARK_VIEW, bookmarkPlugin } from "./bookmark-decorations";
 import { addBookmark, loadBookmarks, placeBookmarks, removeBookmark, saveBookmarks, type Bookmark } from "./bookmarks";
+import { CloseToolbarOverflow } from "./ToolbarBehaviour";
 import { toolbarBehaviourHr as hr } from "./messages.hr";
 import styles from "./ToolbarBookmarks.module.css";
 
@@ -24,6 +25,7 @@ export function markHere(editor: Editor | null, marks: readonly Bookmark[]): { m
 }
 
 export function ToolbarBookmarks({ editor, work, toast }: { editor: Editor | null; work: string; toast: (text: string) => void }) {
+  const closeOverflow = useContext(CloseToolbarOverflow);
   const anchor = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [saved, setSaved] = useState<{ work: string; marks: Bookmark[] }>();
@@ -54,7 +56,9 @@ export function ToolbarBookmarks({ editor, work, toast }: { editor: Editor | nul
     setOpen(false);
     if (!editor || editor.isDestroyed) return;
     const [target] = placeBookmarks([mark], editor.state.doc);
-    if (target && jumpToBlock(editor, target.pos)) setFlashing({ work, id: mark.id });
+    if (!target) return;
+    closeOverflow?.();
+    if (jumpToBlock(editor, target.pos)) setFlashing({ work, id: mark.id });
   };
 
   return (
