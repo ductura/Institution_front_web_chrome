@@ -6,7 +6,7 @@ import { CrossReferenceDialog } from "./CrossReferenceDialog";
 
 const targetId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const otherId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
-const read = { mode: "read", targetId, onFollow() {}, onClose() {} } as const;
+const read = { mode: "read", anchor: null, targetId, onFollow() {}, onClose() {} } as const;
 const schema = new Schema({
   nodes: {
     doc: { content: "block+" },
@@ -24,14 +24,14 @@ it("shows the target's current number after it moves", () => {
   const before = renderToStaticMarkup(<CrossReferenceDialog {...read} document={work(target, other)} />);
   const html = renderToStaticMarkup(<CrossReferenceDialog {...read}
     document={work(other, target)} />);
-  expect(before).toContain("Poglavlje 1 Izmišljeno poglavlje");
-  expect(html).toContain("Poglavlje 2 Izmišljeno poglavlje");
+  expect(before).toContain("Poglavlje 1. Izmišljeno poglavlje");
+  expect(html).toContain("Poglavlje 2. Izmišljeno poglavlje");
   expect(html).toContain("Idi na cilj");
 });
 
 it("shows a broken reference when the block becomes a paragraph", () => {
   const html = renderToStaticMarkup(<CrossReferenceDialog {...read}
     document={work(schema.node("paragraph", { nodeId: targetId }), heading(otherId, "Izmišljeno poglavlje"))} />);
-  expect(html).toContain("Poveznica nema dostupno poglavlje.");
+  expect(html).toContain("Ono na što referenca upućuje više ne postoji.");
   expect(html).not.toContain("Idi na cilj");
 });

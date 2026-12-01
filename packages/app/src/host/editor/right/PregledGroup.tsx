@@ -35,7 +35,7 @@ import { blockTextAt, sentenceShape } from "./sentence-shape";
 
 type Editor = NonNullable<ReturnType<typeof useLocalEditor>>;
 // ED-73, ED-74: "oblik" and the five sub views are views of this group only; the Prikaz menu (pregled-view) asks for the first three.
-type View = PregledView | "oblik" | "savovi" | "ponavljanja" | "dosljednost" | "brojke" | "navodi";
+type View = PregledView | "savovi" | "ponavljanja" | "dosljednost" | "brojke" | "navodi";
 const VIEWS: readonly View[] = ["nacrt", "pojmovnik", "provjere", "oblik", "savovi", "ponavljanja", "dosljednost", "brojke", "navodi"];
 
 const browserStorage = (): TermStorage | null => { try { return typeof window === "undefined" ? null : window.localStorage; } catch { return null; } };

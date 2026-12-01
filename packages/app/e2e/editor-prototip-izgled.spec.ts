@@ -55,9 +55,13 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
   test("1440: the tools are one row, as the prototype's #tools", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await open(page);
-    const top = async (name: string) => (await page.getByRole("button", { name: new RegExp(`^${name}`) }).first().boundingBox())!.y;
-    const first = await top("Umetni");
-    for (const name of ["Izvezi", "Pomoć", "Naredbe"]) expect(Math.abs((await top(name)) - first)).toBeLessThanOrEqual(8);
+    const top = async (tool: string) => {
+      const button = page.locator(`[data-editor-chrome] button[data-tool="${tool}"]`);
+      await expect(button).toBeVisible();
+      return (await button.boundingBox())!.y;
+    };
+    const first = await top("insert");
+    for (const tool of ["export", "view", "commands"]) expect(Math.abs((await top(tool)) - first)).toBeLessThanOrEqual(8);
     // "Pregled ispisa" stays the first entry of "Izvezi ▾"; on the bar it is not repeated.
     await expect(page.locator("[data-editor-chrome] [data-print-open]")).toBeHidden();
   });
@@ -157,6 +161,12 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await expect(menu.getByRole("button", { name: "Preimenuj" })).toBeVisible();
     // EDF-1 (L2): the chapter's state, ↑↓, purpose and note are in this menu, not in a form under the outline.
     await expect(menu.getByLabel("Stanje poglavlja")).toBeVisible();
+    for (const [direction, key] of [["gore", "ArrowUp"], ["dolje", "ArrowDown"]]) {
+      const move = menu.getByRole("button", { name: `Pomakni poglavlje ${direction}` });
+      await expect(move).toHaveAttribute("aria-keyshortcuts", `Alt+Shift+${key}`);
+      await expect(move).toHaveCSS("width", "26px");
+      await expect(move).toHaveCSS("height", "26px");
+    }
     await expect(menu.getByLabel("Svrha poglavlja")).toBeVisible();
     await expect(menu.getByLabel("Bilješka uz poglavlje")).toBeVisible();
     await page.keyboard.press("Escape");
@@ -228,8 +238,15 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
       const icon = await button.evaluate((b) => { const s = getComputedStyle(b, "::before"); return (s.maskImage || s.webkitMaskImage).slice(0, 40); });
       expect(icon, `the ${id} icon`).toMatch(/^url\(/);
     }
-    const left = (id: string) => bar.locator(`button[data-tool="${id}"]`).first().evaluate((b) => b.getBoundingClientRect().left);
-    expect(await left("find")).toBeGreaterThan(await left("hole") + 300);
+    const bounds = await Promise.all(order.map((id) =>
+      bar.locator(`button[data-tool="${id}"]:visible`).first().evaluate((button) => {
+        const { left, right, y, height } = button.getBoundingClientRect();
+        return { left, right, center: y + height / 2 };
+      })));
+    const centers = bounds.map((box) => box.center);
+    expect(Math.max(...centers) - Math.min(...centers)).toBeLessThan(3);
+    expect(bounds.every((box, index) => index === 0 || box.left >= bounds[index - 1]!.right)).toBe(true);
+    await expect(bar.locator("[data-tool-sep]:visible").first()).toBeVisible();
 
     // They still do what they did: Za provjeru leaves its mark, Komentar asks for a selection, Mirni način hides the panels.
     await editor.click();

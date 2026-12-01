@@ -6,6 +6,9 @@ name: viz-usporedba
 # Zadano je izvještaj, ne vrata: nije u needs od ci-ok. Kad se brojke smire,
 # ulaz `vrata` uključuje prag (zadano 2 %, ulaz `prag`): svaki ekran i širina
 # iznad praga ruši korak i ovaj workflow.
+# Ulaz `nacin: prije-poslije` (WEB-PR-SNIMKE, docs/alati/pr-snimke.md) umjesto toga snima samo ekrane koje
+# grana dira (git diff prema origin/main), na main i na grani, i objavljuje stranicu s parovima
+# (artefakt viz-prije-poslije). Nije vrata i ne ulazi u ci-ok.
 on:
   # Bez pull_request: ci.yml mora biti jedini workflow na PR-u (test/unit/ci-ok.test.js).
   # Pisac ga pokreće na svojoj grani: gh workflow run viz-usporedba.yml --ref <grana>
@@ -13,6 +16,8 @@ on:
     inputs:
       vrata: { description: "Ruši provjeru kad ekran ili širina prijeđe prag", type: boolean, default: false }
       prag: { description: "Najveći dopušteni udio različitih piksela u %", type: string, default: "2" }
+      nacin: { description: "usporedba (s prototipom, zadano) ili prije-poslije (ekrani koje grana dira, main naspram grane)", type: choice, options: [usporedba, prije-poslije], default: usporedba }
+      ekrani: { description: "Samo za prije-poslije: JSON popis imena ekrana iz e2e/a11y/screens.ts, ili imena bez zareza odvojena zarezom", type: string, default: "" }
       tema: { description: "Tema koja se uspoređuje: light, dark ili obje (isti prag i iste širine)", type: string, default: "obje" }
 permissions:
   contents: read
@@ -43,6 +48,7 @@ jobs:
       - name: Tests of the gate
         run: node --test packages/app/e2e/viz/prag.test.ts packages/app/e2e/viz/tablica.test.ts packages/app/e2e/viz/ekrani.test.ts
       - name: Start the app over the fake institution server
+        if: ${{ inputs.nacin != 'prije-poslije' }}
         run: |
           cd packages/app
           INSTITUTION_SERVER_URL=http://127.0.0.1:9 nohup pnpm exec next start -p 5191 > "$RUNNER_TEMP/next.log" 2>&1 &
@@ -52,6 +58,7 @@ jobs:
       # viz-out/dark/. Both passes run even when the first fails the gate; the
       # table of both themes (viz-out/tablica.md) is written by the last pass.
       - name: Capture, compare, gate
+        if: ${{ inputs.nacin != 'prije-poslije' }}
         working-directory: packages/app
         env:
           VIZ_URL: http://127.0.0.1:5191
@@ -63,7 +70,7 @@ jobs:
           for t in $teme; do VIZ_THEME=$t pnpm run viz || status=1; done
           exit $status
       - name: Summary
-        if: always()
+        if: ${{ always() && inputs.nacin != 'prije-poslije' }}
         run: |
           {
             echo "## Usporedba s prototipom"
@@ -74,5 +81,64 @@ jobs:
             if [ -f packages/app/viz-out/tablica.md ]; then echo; cat packages/app/viz-out/tablica.md; fi
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
+        if: ${{ always() && inputs.nacin != 'prije-poslije' }}
         with: { name: viz-usporedba, path: packages/app/viz-out/, if-no-files-found: ignore }
+
+      # ---- nacin: prije-poslije (WEB-PR-SNIMKE) ----
+      - name: Pick the screens the branch touches
+        id: odabir
+        if: ${{ inputs.nacin == 'prije-poslije' }}
+        working-directory: packages/app
+        env: { VIZ_EKRANI: "${{ inputs.ekrani }}" }
+        run: node e2e/viz/odaberi.ts origin/main
+      - name: Start the branch build
+        if: ${{ inputs.nacin == 'prije-poslije' && steps.odabir.outputs.ima == 'true' }}
+        run: |
+          cd packages/app
+          INSTITUTION_SERVER_URL=http://127.0.0.1:9 nohup pnpm exec next start -p 5191 > "$RUNNER_TEMP/next-grana.log" 2>&1 &
+          for i in $(seq 1 60); do curl -fs http://127.0.0.1:5191/aplikacija/ > /dev/null && exit 0; sleep 1; done
+          cat "$RUNNER_TEMP/next-grana.log"; exit 1
+      - name: Shoot the branch ("poslije")
+        if: ${{ inputs.nacin == 'prije-poslije' && steps.odabir.outputs.ima == 'true' }}
+        working-directory: packages/app
+        env: { VIZ_URL: "http://127.0.0.1:5191", STRANA: poslije }
+        run: pnpm exec playwright test -c e2e/viz/playwright.prije-poslije.config.ts
+      # The base is built in its own worktree; the tool (specs, screens) stays the branch's, so both sides
+      # shoot the same screens in the same way and only the app under them differs.
+      # If every selected screen is new, the branch screenshots are enough to render the report.
+      - name: Build the base (main)
+        if: ${{ inputs.nacin == 'prije-poslije' && steps.odabir.outputs.ima_prije == 'true' }}
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/main" origin/main
+          cd "$RUNNER_TEMP/main"
+          pnpm install --frozen-lockfile
+          (cd src/client && pnpm install --ignore-workspace --frozen-lockfile --ignore-scripts)
+          pnpm run build
+          cd packages/app
+          INSTITUTION_SERVER_URL=http://127.0.0.1:9 nohup pnpm exec next start -p 5192 > "$RUNNER_TEMP/next-main.log" 2>&1 &
+          for i in $(seq 1 60); do curl -fs http://127.0.0.1:5192/aplikacija/ > /dev/null && exit 0; sleep 1; done
+          cat "$RUNNER_TEMP/next-main.log"; exit 1
+      - name: Shoot the base ("prije")
+        if: ${{ inputs.nacin == 'prije-poslije' && steps.odabir.outputs.ima_prije == 'true' }}
+        working-directory: packages/app
+        env: { VIZ_URL: "http://127.0.0.1:5192", STRANA: prije }
+        run: pnpm exec playwright test -c e2e/viz/playwright.prije-poslije.config.ts
+      - name: Put the pairs on one page
+        if: ${{ inputs.nacin == 'prije-poslije' && steps.odabir.outputs.ima == 'true' }}
+        working-directory: packages/app
+        run: node e2e/viz/slozi.ts "${GITHUB_REF_NAME}"
+      - name: Summary (before and after)
+        if: ${{ always() && inputs.nacin == 'prije-poslije' }}
+        run: |
+          {
+            echo "## Prije i poslije"
+            if [ "${{ steps.odabir.outputs.ima }}" = "true" ]; then
+              echo "Stranica s parovima je u artefaktu viz-prije-poslije (index.html)."
+              grep -E '"(razlog|promijenjeno)"' packages/app/viz-out/prije-poslije/odabir.json || true
+            else
+              echo "Grana ne dira nijedan ekran: nema snimki."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ always() && inputs.nacin == 'prije-poslije' }}
+        with: { name: viz-prije-poslije, path: packages/app/viz-out/prije-poslije/, if-no-files-found: ignore }

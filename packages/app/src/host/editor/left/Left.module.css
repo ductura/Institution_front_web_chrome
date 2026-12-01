@@ -15,3 +15,9 @@
 .dot[data-state="working"] { background: var(--warn, currentColor); border-color: var(--warn, currentColor); }
 .dot[data-state="done"] { background: var(--accent, currentColor); border-color: var(--accent, currentColor); }
 .live { min-block-size: 1.2em; margin: 0; font-size: 0.875em; }
+/* The chapter popover's prototype .mini controls use compact dimensions with a fine pointer. */
+@media (min-width: 1051px) and (pointer: fine) {
+  .mini.mini { inline-size: 26px; min-inline-size: 26px; block-size: 26px; min-block-size: 26px; padding: 0; border-color: var(--rule-2); color: var(--ink-2); font-size: 14px; }
+  .stateRow { align-items: flex-end; }
+  .stateRow > span { gap: 4px; }
+}

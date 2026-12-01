@@ -1,6 +1,6 @@
 "use client";
 
-import { Skeleton } from "@ductura/ui";
+import { Skeleton, StateTag } from "@ductura/ui";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { WorkPage } from "../n07/WorkPage";
@@ -9,7 +9,7 @@ import styles from "./frame.module.css";
 import { appHref } from "@/components/shell/nav";
 import { liveWorkHref } from "@/components/teacher/LiveWorkFrame";
 import { useHost } from "../../context";
-import { duePassed, extensionPath, gapsBanner, isSubmitted, links, sequence, showNotSubmittedBanner, stateLine, type Facts, type ProcessGap } from "./model";
+import { duePassed, extensionPath, gapsBanner, isLate, isSubmitted, links, sequence, showNotSubmittedBanner, stateLine, type Facts, type ProcessGap } from "./model";
 import { readFrame, type FrameRead } from "./read";
 import { taskHeading, useTaskContext } from "./task-context";
 import { workFrameMessages as text } from "./messages.hr";
@@ -75,6 +75,7 @@ export default function WorkFrame({ documentId, current = () => true, gaps, dead
         <WorkPage back={backHref} backLabel={text.backToCourses} crumb={title} wide>
           <section className={`panel ${styles.head}`}>
             <h1>{title}</h1>
+            {isLate(facts) && <p><StateTag state="late" /></p>}
             <p>{stateLine(facts)}</p>
             {items.length === 0 ? <p className="meta">{text.seqEmpty}</p>
               : <ol className="facts" aria-label={text.seqLabel}>{items.map((i) => <li key={i}>{i}</li>)}</ol>}

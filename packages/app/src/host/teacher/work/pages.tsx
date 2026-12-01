@@ -10,7 +10,7 @@ import type { SessionMark } from "@/client/session-marks";
 import { readTeacherWorkAccess } from "@/client/teacher-work";
 import { ReadOnlyMentor } from "@/components/editor/mentor/work-state/ReadOnlyMentor";
 import { appHref } from "@/components/shell/nav";
-import { anchorForSelection, placeAnchor, placeThreads } from "@/components/teacher/comment-place";
+import { anchorForSelection, commentBlocks, placeAnchor, placeThreads } from "@/components/teacher/comment-place";
 import LiveText, { liveStopped, openMarks, useLiveView } from "@/components/teacher/LiveText";
 import { liveWorkHref } from "@/components/teacher/LiveWorkFrame";
 import RecordLimits from "@/components/teacher/RecordLimits";
@@ -22,6 +22,7 @@ import ProposalsPanel from "../proposals/ProposalsPanel";
 import { TextElementsView } from "../text-elements/TextElements";
 import { textElementsMessages } from "../text-elements/messages.hr";
 import { elementsOfLive } from "../text-elements/model";
+import V4Blocks from "../submissions/v4-view/V4Blocks";
 import { useTextElements } from "../text-elements/useTextElements";
 import ProvenanceMap from "../provenance/ProvenanceMap";
 import { proposalsPort } from "../proposals/port";
@@ -137,7 +138,7 @@ function OpenWork({ documentId, path, view, session }: {
       replayHref={`${workHref}${VIEWS.replay.suffix}`} />;
   }
   if (view === "summary") {
-    // N-10 (WEB-2157): the summary as its own page; the origin map (N-10 br. 18) is another task.
+    // N-10 (WEB-2157): the summary as its own page; the origin map (ProvenanceMap) sits beside the text in the live work.
     return <SummaryPage key={documentId} port={summaryPort} documentId={documentId} workHref={workHref}
       signInHref={`${workHref}${VIEWS.summary.suffix}`} />;
   }
@@ -180,7 +181,7 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
   const summary = useProcessSummary(documentId, current, !stopped);
   const comments = useComments(documentId, current, !stopped);
   const textRef = useRef<HTMLDivElement>(null);
-  // WEB-2153: the shared reader shows only document v1; a v2/v3 text is read here, with citations and footnotes.
+  // WEB-2153: use the older text-elements route only when the live reader has not shown text.
   const elementsState = useTextElements(documentId, !stopped && view.document === null && view.connection === "retrying", current);
   // NAS-R19: a v3 text with citations or footnotes is drawn as elements whenever the shared reader holds it.
   const liveElements = useMemo(() => (stopped ? null : elementsOfLive(view.document)), [stopped, view.document]);
@@ -220,7 +221,8 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
             : <>
               {view.connection === "retrying" && view.document === null && <p role="alert">{workText.liveUnavailable}</p>}
               {elementsState.unavailable && <p role="status">{textElementsMessages.unavailable}</p>}
-              <LiveText view={view} marks={openMarks(placed)} textRef={textRef} onSelect={select} />
+              <LiveText view={view} marks={openMarks(placed)} textRef={textRef} onSelect={select}
+                renderV4={(document, marks) => <V4Blocks document={document} marks={marks} />} />
             </>}
           {!stopped && <ul className={linkStyles.links}>
             <li><a href={`${workHref}${VIEWS.review.suffix}`}>{reviewMessages.entry}</a></li>
@@ -236,7 +238,7 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
             {/* PM2-R04 (M6.4): direct edits; the setting is read from the server, writing waits for a route (TODO(ugovor)). */}
             <TeacherDirectEdit key={`direct:${documentId}`} assignmentId={documentId} port={editPort} segments={[]} writable={TEACHER_EDIT_WRITABLE} />
             <TeacherComments documentId={documentId} outcome={comments.outcome} placed={placed}
-              nodeOrder={view.document?.nodes ?? []} current={current} readOnly={view.document === null}
+              nodeOrder={view.document ? commentBlocks(view.document) : []} current={current} readOnly={view.document === null}
               draft={placeAnchor(view.document, draft) ? draft : null} revision={revision} insert={insertion}
               textRoot={() => textRef.current}
               onDraftDone={() => setDraft(null)}

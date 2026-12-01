@@ -1,28 +1,33 @@
 // @vitest-environment node
-import { Editor } from "@tiptap/core";
+import { Editor, type JSONContent } from "@tiptap/core";
 import { describe, expect, it } from "vitest";
 
 import { createEditorExtensionsV2 } from "@/editor";
 
-import { chapterRange, inScope } from "./find-scope";
+import { findMatches } from "../find-replace/find-replace-model";
+import { chapterRange, matchInScope } from "./find-scope";
 
 const id = (x: string) => ({ nodeId: `${x.repeat(8)}-0000-4000-8000-${x.repeat(12)}` });
 const text = (s: string) => [{ type: "text", text: s }];
 
-function doc() {
+function documentOf(content: JSONContent[]) {
   return new Editor({
     element: null,
     extensions: createEditorExtensionsV2(),
-    content: { type: "doc", content: [
-      { type: "paragraph", attrs: id("a"), content: text("Uvod prije naslova.") },
-      { type: "heading", attrs: { ...id("b"), level: 2 }, content: text("Prvo poglavlje") },
-      { type: "paragraph", attrs: id("c"), content: text("Tekst prvog.") },
-      { type: "heading", attrs: { ...id("d"), level: 3 }, content: text("Potpoglavlje") },
-      { type: "paragraph", attrs: id("e"), content: text("Još prvog.") },
-      { type: "heading", attrs: { ...id("f"), level: 2 }, content: text("Drugo poglavlje") },
-      { type: "paragraph", attrs: id("g"), content: text("Tekst drugog.") },
-    ] },
+    content: { type: "doc", content },
   }).state.doc;
+}
+
+function doc() {
+  return documentOf([
+    { type: "paragraph", attrs: id("a"), content: text("Uvod prije naslova.") },
+    { type: "heading", attrs: { ...id("b"), level: 2 }, content: text("Prvo poglavlje") },
+    { type: "paragraph", attrs: id("c"), content: text("Tekst prvog.") },
+    { type: "heading", attrs: { ...id("d"), level: 3 }, content: text("Potpoglavlje") },
+    { type: "paragraph", attrs: id("e"), content: text("Još prvog.") },
+    { type: "heading", attrs: { ...id("f"), level: 2 }, content: text("Drugo poglavlje") },
+    { type: "paragraph", attrs: id("g"), content: text("Tekst drugog.") },
+  ]);
 }
 
 describe("chapterRange", () => {
@@ -40,11 +45,29 @@ describe("chapterRange", () => {
   });
 });
 
-describe("inScope", () => {
-  const ms = [{ from: 1, to: 3 }, { from: 10, to: 12 }];
-  it("keeps all, the chapter's, or the quotes' matches", () => {
-    expect(inScope(ms, "all", { from: 0, to: 5 }, () => false)).toHaveLength(2);
-    expect(inScope(ms, "chap", { from: 0, to: 5 }, () => false)).toEqual([ms[0]]);
-    expect(inScope(ms, "quote", { from: 0, to: 5 }, (m) => m.from === 10)).toEqual([ms[1]]);
+describe("the scope of a search", () => {
+  it("includes direct quotations in the text and source-quote blocks", () => {
+    const d = documentOf([
+      { type: "paragraph", attrs: id("a"), content: text("Veza izvan, „veza u navodu”, veza iza.") },
+      { type: "quote", attrs: id("b"), content: text("Veza iz izvora.") },
+    ]);
+    const include = matchInScope(d, "quote", 0, d.content.size);
+    const all = findMatches(d, "veza", false)!;
+    const scoped = findMatches(d, "veza", false, include)!;
+    expect(scoped.matches).toEqual([all.matches[1], all.matches[3]]);
+    expect(findMatches(d, "navodu”, veza", false, include)!.matches).toEqual([]);
+  });
+
+  it("applies the limit after finding matches in the selected chapter", () => {
+    const d = documentOf([
+      { type: "heading", attrs: { ...id("a"), level: 2 }, content: text("Prvo poglavlje") },
+      { type: "paragraph", attrs: id("b"), content: text("veza ".repeat(1_001)) },
+      { type: "heading", attrs: { ...id("c"), level: 2 }, content: text("Drugo poglavlje") },
+      { type: "paragraph", attrs: id("d"), content: text("Jedna veza u drugom poglavlju.") },
+    ]);
+    const range = chapterRange(d, d.content.size - 2);
+    expect(findMatches(d, "veza", false)?.overLimit).toBe(true);
+    const scoped = findMatches(d, "veza", false, matchInScope(d, "chap", range.from, range.to));
+    expect(scoped).toMatchObject({ overLimit: false, matches: [{ blockId: id("d").nodeId }] });
   });
 });

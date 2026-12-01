@@ -3,19 +3,12 @@
  * switch does not cover. "Ljuska" is the app's own light or dark (`data-theme`
  * on `<html>`, kept in this browser by the design v3 theme), so on /rad, which
  * has no side shell and no switch of its own, Prikaz is where it changes.
- * The prototype's "Prikaz" group the host cannot show yet is listed, disabled,
- * never hidden (Val 6).
  */
 import { readTheme, saveTheme, type ShellTheme } from "@ductura/ui";
 
 import { toolbarBehaviourHr as hr } from "./messages.hr";
 
 type Item = { id: string; label: string; disabled?: boolean; hint?: string };
-
-/** The rest of the prototype's Prikaz group: Promjene od predaje mentoru (Povijest rada is live: StudentToolbar). */
-export const PENDING_VIEWS = ["viewDiff"] as const;
-// "Sadržaj na listu" (ED-71), "Struktura rada" (DraftPanelHost), "Čisti tekst" and
-// "Prvi redovi" (ED-71) are no longer pending: see viewItems.
 
 const mark = (on: boolean, label: string) => `${on ? "✓ " : ""}${label}`;
 
@@ -82,10 +75,6 @@ export function setClean(root: Pick<HTMLElement, "setAttribute">, storage: () =>
     // Storage blocked: the setting still holds on this page.
   }
   return next;
-}
-
-export function pendingViewItems(): Item[] {
-  return PENDING_VIEWS.map((id) => ({ id, label: hr[id], disabled: true, hint: hr.menuUnavailable }));
 }
 
 /** The shell's theme on this page: what `<html>` carries, else what the browser keeps. */

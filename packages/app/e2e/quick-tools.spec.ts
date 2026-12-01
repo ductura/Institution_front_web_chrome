@@ -85,7 +85,7 @@ test.describe("ED-31 on a phone", () => {
     const bar = page.getByRole("toolbar", { name: "Brzi alati" });
     await expect(bar).toBeVisible();
     const names = (await bar.getByRole("button").allInnerTexts()).map((n) => n.trim());
-    expect(names).toEqual(["Poništi", "Za provjeru", "Više"]);
+    expect(names).toEqual(["Poništi", "Navod", "Komentar", "Za provjeru", "Više"]);
 
     await page.keyboard.type("Izmišljena rečenica.");
     await bar.getByRole("button", { name: "Poništi" }).click();
@@ -93,8 +93,18 @@ test.describe("ED-31 on a phone", () => {
 
     await bar.getByRole("button", { name: "Više" }).click();
     const more = (await page.getByRole("menuitem").allInnerTexts()).map((n) => n.trim());
-    expect(more).toEqual(["Ponovi", "Podebljano", "Kurziv"]);
+    expect(more).toEqual(["Umetni", "Uredi", "Posebni znak", "Ponovi", "Podebljano", "Kurziv", "Naredbe"]);
     await page.getByRole("menuitem", { name: "Ponovi" }).click();
     await expect(editor).toContainText("Izmišljena rečenica.");
+    await editor.focus();
+    await bar.getByRole("button", { name: "Navod", exact: true }).click();
+    const citation = page.getByRole("dialog", { name: "Umetni navod" });
+    await expect(citation.getByRole("status")).toContainText("Nema izvora.");
+    await page.keyboard.press("Escape");
+    await expect(citation).toHaveCount(0);
+    await editor.focus();
+    await editor.press("End");
+    await bar.getByRole("button", { name: "Komentar", exact: true }).click();
+    await expect(page.getByText("Označite dio teksta unutar jednog odlomka.")).toBeVisible();
   });
 });

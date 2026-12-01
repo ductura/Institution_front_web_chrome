@@ -15,6 +15,9 @@ import { readDeadlineExtensions, readExtensionStudents, recordDeadlineExtension 
 import { readAssignmentOverview, type TeacherCall } from "../../../../../src/client/teacher-reads.ts";
 import { readStudentAccommodations } from "../../../../../src/client/work-accommodation.ts";
 
+import { useHost } from "../context";
+import { BANK_PATH } from "./comment-bank-page/model";
+import { bankPageMessages } from "./comment-bank-page/messages.hr";
 import { roleOf, type CardRole } from "./assignment-card/model";
 import { followUp } from "./assignment-facts/read";
 import { readTeam } from "./teaching-team/team-read";
@@ -116,7 +119,13 @@ export function AssignmentOverviewPage() {
   const course = query.get("kolegij");
   const task = query.get("zadatak");
   const port = useMemo(() => overviewPort({ course, task }), [course, task]);
-  return <N17Overview port={port} />;
+  const { base } = useHost();
+  return (
+    <>
+      <N17Overview port={port} />
+      <p><a href={appHref(base, BANK_PATH)} data-testid="poveznica-banka">{bankPageMessages.linkFromHome}</a></p>
+    </>
+  );
 }
 
 /** N-13 reads the extensions, the students and the task facts of teacher.courses.get; a part that fails is "unavailable", never empty. */

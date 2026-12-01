@@ -26013,6 +26013,17 @@
                               "minimum": 0,
                               "maximum": 9007199254740991,
                               "type": "integer"
+                            },
+                            "requestKey": {
+                              "anyOf": [
+                                {
+                                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
                             }
                           }
                         }

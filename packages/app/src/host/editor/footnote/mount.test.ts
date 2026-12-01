@@ -174,14 +174,19 @@ describe("footnote mark in the editor", () => {
   }
   const marks = () => Array.from(editor!.view.dom.querySelectorAll<HTMLElement>("span[data-footnote]"));
 
-  it.each(["Enter", " "])("%j on the focused second mark opens its dialog and leaves the document unchanged", async (key) => {
+  it.each(["Enter", " "])("%j opens a preview anchored to the second mark; Escape restores its focus", async (key) => {
     const root = await setUp();
     const before = JSON.stringify(editor!.getJSON());
     const mark = marks()[1]!;
     expect(mark.getAttribute("aria-label")).toBe("Fusnota 2");
     await act(async () => { mark.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })); });
-    expect(document.querySelector("dialog")?.textContent).toContain("Druga izmišljena napomena.");
-    expect(document.querySelector("dialog")?.textContent).toContain("Fusnota 2");
+    const preview = document.querySelector('[role="dialog"][aria-label="Fusnota 2"]');
+    expect(preview?.textContent).toContain("Druga izmišljena napomena.");
+    expect(preview?.contains(document.activeElement)).toBe(true);
+    expect(document.querySelector("dialog")).toBeNull();
+    await act(async () => { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", cancelable: true })); });
+    expect(document.activeElement).toBe(mark);
+    expect(preview?.isConnected).toBe(false);
     expect(JSON.stringify(editor!.getJSON())).toBe(before);
     await act(async () => { root.unmount(); });
   });
@@ -189,7 +194,7 @@ describe("footnote mark in the editor", () => {
   it("another key on the mark opens nothing", async () => {
     const root = await setUp();
     await act(async () => { marks()[0]!.dispatchEvent(new KeyboardEvent("keydown", { key: "a", bubbles: true, cancelable: true })); });
-    expect(document.querySelector("dialog")).toBeNull();
+    expect(document.querySelector("dialog, [role=dialog]")).toBeNull();
     await act(async () => { root.unmount(); });
   });
 });

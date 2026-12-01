@@ -35,6 +35,12 @@ function docxFileName(title: string) {
   return `${name || "rad"}.docx`;
 }
 
+export async function downloadSavedDocx(version: SavedDocxVersion, signal: AbortSignal): Promise<WorkDocxResult> {
+  const result = await requestWorkDocx(version.documentId, version.versionId, signal);
+  if (result.ok && !signal.aborted) downloadBlob(result.blob, docxFileName(version.title));
+  return result;
+}
+
 function SavedVersionDownload({ version }: { version: SavedDocxVersion }) {
   const active = useRef<AbortController | null>(null);
   const [state, setState] = useState<State>({ kind: "idle" });
@@ -50,13 +56,12 @@ function SavedVersionDownload({ version }: { version: SavedDocxVersion }) {
     active.current = controller;
     setState({ kind: "loading" });
     try {
-      const result = await requestWorkDocx(version.documentId, version.versionId, controller.signal);
+      const result = await downloadSavedDocx(version, controller.signal);
       if (controller.signal.aborted) return;
       if (!result.ok) {
         setState({ kind: "error", reason: result.reason });
         return;
       }
-      downloadBlob(result.blob, docxFileName(version.title));
       setState({ kind: "done", hash: result.snapshotSha256 });
     } catch {
       if (!controller.signal.aborted) setState({ kind: "error", reason: "downloadFailed" });

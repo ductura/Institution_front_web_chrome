@@ -1,0 +1,18 @@
+.preview {
+  display: grid;
+  gap: 6px;
+  padding: 8px 9px;
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.preview p { margin: 0; }
+.note { white-space: pre-wrap; overflow-wrap: anywhere; }
+.actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.actions button[data-tone] { padding-inline: 9px; font-size: 12px; }
+.actions button[data-tone="secondary"] { background: transparent; box-shadow: none; }
+.actions button[data-tone="secondary"]:hover { background: var(--hover); }
+
+@media (max-width: 640px) {
+  .preview { font-size: 14px; }
+}
