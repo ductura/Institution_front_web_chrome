@@ -169,24 +169,25 @@ test("nastavnik seminarske grupe objavljuje za rad iz svoje grupe", async ({ pag
   }]);
 });
 
-async function studentRoutes(page: Page, isPractice: boolean, workKind: "text" | "spreadsheet") {
+async function studentRoutes(page: Page, workKind: "text" | "spreadsheet" | "slides",
+  assignmentId = ASSIGNMENT, workState: "in_progress" | "submitted" = "in_progress") {
   await page.route("**/api/v1/me", (route) => route.fulfill({ json: {
     role: "student", institution: { displayName: "Izmišljeni fakultet" },
     journalScope: "d".repeat(64), sessionTag: "izmisljena-oznaka-prijave-vjezba",
   } }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({ json: { courses: [{
     id: COURSE, name: "Izmišljeni kolegij", assignments: [{
-      id: ASSIGNMENT, title: "Izmišljena tablica troškova", dueAt: DUE, noticeFirst: false,
-      documentKind: "text", workKind, isPractice,
+      id: assignmentId, title: "Izmišljeni rad", dueAt: DUE, noticeFirst: false,
+      documentKind: workKind === "slides" ? "slides" : "text", workKind,
     }],
   }] } }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({
-    json: { assignments: [{ assignmentId: ASSIGNMENT, workState: "in_progress" }] },
+    json: { assignments: [{ assignmentId, workState }] },
   }));
 }
 
 async function sheetRoutes(page: Page) {
-  await studentRoutes(page, true, "spreadsheet");
+  await studentRoutes(page, "spreadsheet");
   const document = '{"kind":"spreadsheet","schemaVersion":1,"sheets":[{"cells":{},"columns":10,"id":"00000000-0000-4000-8000-000000000000","name":"List1","rows":100}]}';
   await page.route("**/api/v1/evidence/open", (route) => route.fulfill({ json: {
     status: "opened", documentId: DOCUMENT, evidenceProfileId: "standard-v1", currentRevision: 0,
@@ -211,6 +212,7 @@ test("student provjerava objavu po identifikatoru rada, uz ponovni pokušaj i pr
   });
   await page.goto("/aplikacija/rad/" + ASSIGNMENT);
   await expect(page.getByText(student.unavailable, { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: student.heading })).toHaveCount(0);
   state = "ready";
   await page.getByRole("button", { name: student.retry, exact: true }).click();
   await expect(page.getByText("Početna razina — Početni opis.", { exact: true })).toBeVisible();
@@ -222,14 +224,18 @@ test("student provjerava objavu po identifikatoru rada, uz ponovni pokušaj i pr
   await expect(page.getByText(student.empty, { exact: true })).toBeVisible();
   await expect(page.getByText(FEEDBACK, { exact: true })).toHaveCount(0);
   state = "outside";
+  const regular = page.waitForResponse(response => response.url().endsWith("/" + DOCUMENT + "/rubric-publication")
+    && response.status() === 404);
   await page.reload();
-  await expect(page.getByText(student.gone, { exact: true })).toBeVisible();
+  await regular;
+  await expect(page.getByRole("heading", { name: student.heading })).toHaveCount(0);
+  await expect(page.getByText(student.empty, { exact: true })).toHaveCount(0);
   await expect(page.getByText(FEEDBACK, { exact: true })).toHaveCount(0);
   expect(paths).toEqual(Array(4).fill("/api/v1/works/" + DOCUMENT + "/rubric-publication"));
 });
 
 test("student vidi objavljenu povratnu informaciju uz upute tekstualnog rada", async ({ page }) => {
-  await studentRoutes(page, true, "text");
+  await studentRoutes(page, "text");
   const opening = vectors.find(({ route, name }) => route === "evidence.open.post" && name === "opened")?.response?.body;
   expect(opening).toBeDefined();
   await page.route("**/api/v1/evidence/open", (route) =>
@@ -249,4 +255,35 @@ test("student vidi objavljenu povratnu informaciju uz upute tekstualnog rada", a
   await expect(page.getByText(FEEDBACK, { exact: true })).toBeVisible();
   await expect(page.getByText(NOTE, { exact: true })).toHaveCount(0);
   expect(reads).toBeGreaterThan(0);
+});
+
+test("student vidi povratnu informaciju za prezentaciju bez zastavice u popisu zadataka", async ({ page }) => {
+  await studentRoutes(page, "slides");
+  const document = '{"documentKind":"slides","schemaVersion":1,"slides":[{"blocks":[],"id":"00000000-0000-4000-8000-000000000000","layout":"titleContent"}]}';
+  await page.route("**/api/v1/evidence/open", (route) => route.fulfill({ json: {
+    status: "opened", documentId: DOCUMENT, evidenceProfileId: "standard-v1", currentRevision: 0,
+    documentHash: "f593200307d93c988cc050521ab02853510a424d59763d575de83fda1cf8a0d8",
+    headSegmentHash: null, lastSequenceTo: 0, document: Buffer.from(document).toString("base64"), receiptKeys,
+    submitted: false, lastSignedAt: null, documentKind: "slides", workKind: "slides", slidesSchemaVersion: 1,
+  } }));
+  await page.route("**/api/v1/works/" + DOCUMENT + "/rubric-publication", (route) =>
+    route.fulfill({ json: { publication: { rubricVersion: 3, selectedLevels, feedback: FEEDBACK, criteria, publishedAt } } }));
+  await page.goto("/aplikacija/rad/" + ASSIGNMENT);
+  await expect(page.getByLabel("Uređivač slajdova").first()).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText(FEEDBACK, { exact: true })).toBeVisible();
+});
+
+test("student čita povratnu informaciju za dokument iz potvrde predaje", async ({ page }) => {
+  const confirmedAssignment = "00000000-0000-4000-8000-0000000000a1";
+  const confirmedDocument = "izmisljeni-rad-predaje-0001";
+  const receipt = vectors.find(({ route, name }) => route === "student.submission.get" && name === "potvrdeno")?.response?.body;
+  expect(receipt).toBeDefined();
+  await studentRoutes(page, "text", confirmedAssignment, "submitted");
+  await page.route("**/api/v1/student/assignments/" + confirmedAssignment + "/submission", (route) =>
+    route.fulfill({ json: receipt }));
+  await page.route("**/api/v1/works/" + confirmedDocument + "/rubric-publication", (route) =>
+    route.fulfill({ json: { publication: { rubricVersion: 3, selectedLevels, feedback: FEEDBACK, criteria, publishedAt } } }));
+  await page.goto("/aplikacija/rad/" + confirmedAssignment);
+  await expect(page.getByRole("heading", { name: student.heading })).toBeVisible();
+  await expect(page.getByText(FEEDBACK, { exact: true })).toBeVisible();
 });

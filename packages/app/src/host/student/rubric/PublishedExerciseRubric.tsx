@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Card, RouteLoading } from "@ductura/ui";
+import { Card } from "@ductura/ui";
 import { createApi, goToSignIn } from "@/client/api";
 import { watchSessionEnd } from "@/client/session-end";
 import { browserMarkStore, currentSession, type SessionMark } from "@/client/session-marks";
@@ -34,13 +34,13 @@ export function PublishedExerciseRubric({ documentId, here, session }: {
   }, [attempt, documentId, here, session]);
 
   const read = state?.documentId === documentId ? state.read : null;
-  if (read?.kind === "signedOut") return null;
+  if (read === null || read.kind === "signedOut" || read.kind === "notFound") return null;
+  if (read.kind === "unavailable") {
+    return <LoadAlert body={t.unavailable}
+      retry={{ label: t.retry, onRetry: () => setAttempt((n) => n + 1) }} />;
+  }
   return <Card level={2} title={t.heading}>
-    {read === null ? <RouteLoading label={t.loading} /> : read.kind === "empty" ? <p role="status">{t.empty}</p>
-      : read.kind === "notFound" ? <p role="status">{t.gone}</p>
-      : read.kind === "unavailable" ? <LoadAlert body={t.unavailable}
-        retry={{ label: t.retry, onRetry: () => setAttempt((n) => n + 1) }} />
-      : read.kind === "ready" && <>
+    {read.kind === "empty" ? <p role="status">{t.empty}</p> : read.kind === "ready" && <>
         {read.selections.length > 0 && <ul>
           {read.selections.map(({ id, title, label, descriptor }) => <li key={id}>
             <strong>{title}</strong><p>{label}{descriptor === "" ? null : ` — ${descriptor}`}</p>

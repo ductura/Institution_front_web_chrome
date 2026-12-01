@@ -183,8 +183,8 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
       // P-D1: a practice assignment says so in the header of the editor (the submission flow is not touched).
       const practice = read.kind === "ready" && isPracticeAssignment(assignments, assignmentId);
       const practiceNote = practice ? <PracticeNote /> : null;
-      const exerciseFeedback = practice ? (documentId: string) =>
-        <PublishedExerciseRubric key={documentId} documentId={documentId} here={here} /> : undefined;
+      const exerciseFeedback = (documentId: string) =>
+        <PublishedExerciseRubric key={documentId} documentId={documentId} here={here} />;
       const length = { words: null, range: frame.range };
       // WEB-V13-UREDNIK: a slides work in progress opens the slides editor, anything else the text editor below.
       // Its top bar is the plain one: the shell view switches and the history buttons only work on the text editor.
@@ -229,7 +229,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               </>,
               instructions: ({ documentId, session, signedOut }) => <>
                 <NoticeInstructions assignmentId={assignmentId} /><RubricCard assignmentId={assignmentId} here={here} />
-                {practice && !signedOut && <PublishedExerciseRubric key={`${documentId}:${session.tag}`}
+                {!signedOut && <PublishedExerciseRubric key={`${documentId}:${session.tag}`}
                   documentId={documentId} here={here} session={session} />}
               </>,
               // ED-77: "Sesija pisanja" at the foot of the right panel, kept on this device under the person's scope.
@@ -299,7 +299,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               <ReadOnlyMentor role="student" submitted documentId={receipt?.documentId} submittedAt={receipt?.requestedAt} />
               {receipt?.documentId === undefined ? null : <DirectEditSettingHost documentId={receipt.documentId} here={here} submitted />}
               {receipt?.documentId === undefined ? null : <CommentsHost editor={null} documentId={receipt.documentId} session={null} submitted />}
-              {receipt?.documentId === undefined ? null : exerciseFeedback?.(receipt.documentId)}
+              {receipt?.documentId === undefined ? null : exerciseFeedback(receipt.documentId)}
             </>}
           >
             {sheetBody(frame.variant, assignmentId, title, () => setAttempt((n) => n + 1), spreadsheet)}

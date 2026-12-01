@@ -15,9 +15,7 @@ export const rubricText = {
 
 export const publishedExerciseRubricHr = {
   heading: "Povratna informacija za vježbu",
-  loading: "Učitavanje povratne informacije…",
   empty: "Nastavnik još nije objavio povratnu informaciju.",
   unavailable: "Povratna informacija trenutačno nije dostupna.",
-  gone: "Povratna informacija nije dostupna za ovaj rad.",
   retry: "Pokušaj ponovno",
 } as const;
