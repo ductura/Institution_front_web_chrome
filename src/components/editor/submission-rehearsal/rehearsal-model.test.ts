@@ -14,7 +14,8 @@ describe("requirements of the opened assignment", () => {
       expect(fetchImpl).toHaveBeenCalledTimes(1);
       const [url, request] = fetchImpl.mock.calls[0]!;
       expect(String(url)).toBe(`${baseUrl}/api/v1/student/assignments/${assignmentId}/requirements`);
-      expect(request).toMatchObject({ method: "GET", body: undefined });
+      expect(request).toMatchObject({ method: "GET" });
+      expect(request).not.toHaveProperty("body");
     },
   );
 

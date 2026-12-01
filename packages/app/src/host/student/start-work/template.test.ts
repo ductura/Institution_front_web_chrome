@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseTemplate, startContentFor, templateBlocks, type TemplateRead, type TitleField } from "./template";
 import { readTemplate } from "./template-port";
+import { helpDocumentOf } from "../../editor/left/chapter-help";
 
 // Invented data only.
 const labels: Record<TitleField, string> = { title: "Naslov", author: "Autor", mentor: "Mentor", course: "Kolegij", date: "Datum" };
@@ -25,6 +26,15 @@ describe("templateBlocks", () => {
     expect(blocks[0]?.content?.[0]?.text).toBe("Naslov: ");
     expect(blocks[3]?.content?.[0]?.text).toBe("Predstavite temu.");
     expect(blocks[5]?.content).toBeUndefined();
+  });
+
+  // ED-PROTO-JEDNAKO (L7): the sections are chapters, so the writing help ("Sljedeći korak") counts them
+  // instead of saying the work has none.
+  it("puts each section at the chapter level the writing help reads", () => {
+    const blocks = templateBlocks(parseTemplate(body)!, labels);
+    expect(blocks.filter((b) => b.type === "heading").map((b) => b.attrs?.level)).toEqual([2, 2]);
+    const help = helpDocumentOf({ type: "doc", content: blocks });
+    expect(help.chapters.map((c) => c.title)).toEqual(["Uvod", "Zaključak"]);
   });
 });
 

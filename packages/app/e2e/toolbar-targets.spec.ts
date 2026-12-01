@@ -49,9 +49,12 @@ const menuButtons = (page: Page) => page.locator('button[aria-haspopup="menu"]')
 
 test("at 390 px every toolbar target is at least 44 × 44 px", async ({ page }) => {
   await openEditor(page, 390);
-  const bar = await sizes(barButtons(page));
+  // The block style is one select now (the prototype's #blockStyle): a target of the bar like the buttons,
+  // so the bar has undo, redo and the select where it had undo, redo and four style buttons.
+  const bar = await sizes(page.getByRole("toolbar").first().locator("button, select"));
   const menus = await sizes(menuButtons(page));
-  expect(bar.length).toBeGreaterThan(3);
+  expect(bar.length).toBeGreaterThan(2);
+  expect(bar.map((b) => b.name)).toEqual(expect.arrayContaining(["Stil odlomka"]));
   expect(menus.map((m) => m.name)).toEqual(expect.arrayContaining(["Izvezi ▾"]));
   // Half a pixel of rounding, no more.
   const small = [...bar, ...menus].filter((s) => s.width < 43.5 || s.height < 43.5);

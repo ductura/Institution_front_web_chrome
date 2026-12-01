@@ -9,6 +9,13 @@ import {
   browserEvidenceSessionDeps, guardedFetch, SignedOutError, watchClosedBySubmission, type BrowserEvidenceInput,
 } from "./evidence-session-deps";
 
+
+// SKP-8: the tab now starts on protocol "1" unless the client is built with
+// NEXT_PUBLIC_DUCTUS_ASYNC_COMMIT_PROTOCOL=1 (host/editor/evidence-protocol.ts).
+// The tests of this file are the protocol "2" path (probe, 426, 202), so they
+// run with that flag on, set before any module reads it. Flag off:
+// evidence-session-deps.opening.integration.test.ts.
+vi.hoisted(() => { process.env.NEXT_PUBLIC_DUCTUS_ASYNC_COMMIT_PROTOCOL = "1"; });
 vi.mock("../../packages/editor-core/src/sync/runner/evidence-transport", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../packages/editor-core/src/sync/runner/evidence-transport")>();
   return { ...actual, createEvidenceTransport: vi.fn(actual.createEvidenceTransport) };
@@ -103,6 +110,56 @@ describe("browserEvidenceSessionDeps: stored profile (Codex #803)", () => {
   it("gives no profile for a record without one, or no record", () => {
     expect(deps().storedProfile?.({} as unknown as SyncMeta)).toBeNull();
     expect(deps().storedProfile?.(null)).toBeNull();
+  });
+});
+
+describe("browserEvidenceSessionDeps: the browser's network (WEB-SAVE-STATUS-OFFLINE-UZROK)", () => {
+  /** A window whose events are fired by hand; `onLine` follows the last one. */
+  function windowLike() {
+    const listeners = new Map<string, Set<() => void>>();
+    const win = {
+      navigator: { onLine: true },
+      addEventListener: (type: string, listener: () => void) => {
+        listeners.set(type, (listeners.get(type) ?? new Set()).add(listener));
+      },
+      removeEventListener: (type: string, listener: () => void) => { listeners.get(type)?.delete(listener); },
+      fire(type: "online" | "offline") {
+        win.navigator.onLine = type === "online";
+        for (const listener of [...(listeners.get(type) ?? [])]) listener();
+      },
+      count: (type: string) => listeners.get(type)?.size ?? 0,
+    };
+    return win;
+  }
+
+  it("calls onOffline on the window's offline event only, and lets go of it", () => {
+    const win = windowLike();
+    const { network } = browserEvidenceSessionDeps({
+      journal: {} as BrowserEvidenceInput["journal"],
+      documentId: "doc-1",
+      assignmentId: ASSIGNMENT,
+      current: () => true,
+      fetchImpl: async () => new Response(null, { status: 503 }),
+      source: win as unknown as BrowserEvidenceInput["source"],
+    });
+    const offline = vi.fn();
+    const online = vi.fn();
+    const stopOffline = network.onOffline!(offline);
+    const stopOnline = network.onOnline(online);
+    win.fire("offline");
+    expect(network.online()).toBe(false);
+    expect(offline).toHaveBeenCalledTimes(1);
+    expect(online).not.toHaveBeenCalled();
+    win.fire("online");
+    expect(network.online()).toBe(true);
+    expect(offline).toHaveBeenCalledTimes(1);
+    expect(online).toHaveBeenCalledTimes(1);
+    stopOffline();
+    stopOnline();
+    expect(win.count("offline")).toBe(0);
+    expect(win.count("online")).toBe(0);
+    win.fire("offline");
+    expect(offline).toHaveBeenCalledTimes(1);
   });
 });
 

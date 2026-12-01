@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Button, Select, TextArea, TextField } from "@ductura/ui";
+import { Button, SearchField, Select, TextArea, TextField } from "@ductura/ui";
 
 import { LoadAlert } from "../../states/States";
 
@@ -153,7 +153,7 @@ export default function CommentBank(
           : <p role="status">{text.bankLoading}</p>
       ) : (
         <>
-          <label>{text.search}<input type="search" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
+          <SearchField fill label={text.search} value={query} onChange={setQuery} />
           <Select label={text.kindFilter} value={kindFilter ?? ""} placeholder={text.allKinds}
             options={BANK_KINDS.map((value) => ({ value, label: text.kinds[value] }))}
             onChange={(event) => setKindFilter(event.target.value === "" ? null : (event.target.value as BankKind))} />
@@ -169,7 +169,7 @@ export default function CommentBank(
                       {onInsert && <><Button disabled={!anchor} onClick={() => onInsert(entry.body)}>{text.insert}</Button>{" "}</>}
                       <Button onClick={() => setBody(entry.body)}>{text.pick}</Button>{" "}
                       <Button disabled={busy} onClick={() => setEditing(entry.id)}>{text.edit}</Button>{" "}
-                      <Button disabled={busy} onClick={() => void remove(entry.id)}>{text.remove}</Button>
+                      <Button tone="danger" disabled={busy} onClick={() => void remove(entry.id)}>{text.remove}</Button>
                     </>
                   )}
                 </li>

@@ -17,6 +17,7 @@ import { studentDataDownloadMessages } from "./host/public/student-data-download
 import { publicVerificationHr } from "../../../src/components/public-verification/messages.hr.ts";
 import { VERIFY_PATH } from "./host/public/verify/model";
 import { courseStudentsMessages } from "./host/teacher/n04/messages.hr";
+import { groupOverviewMessages } from "./host/teacher/group-overview/messages.hr";
 import { courseAggregateMessages } from "./host/teacher/course-aggregate/messages.hr";
 import { questionnaireExportText } from "./host/teacher/questionnaire-export/messages.hr";
 import { merlinMessages } from "./host/teacher/merlin/messages.hr";
@@ -51,6 +52,7 @@ import { teacherTeamText } from "./host/teacher/work-team/messages.hr";
 import { teacherPeerReviewText } from "./host/teacher/peer-review/messages.hr";
 import { codeTestsText } from "./host/teacher/code-tests/messages.hr";
 import { analysisPageMessages } from "./host/analysis/messages.hr";
+import { INFO_PAGES } from "./host/public/pages/content.hr";
 
 export { BASES, type Base } from "./bases";
 
@@ -196,6 +198,8 @@ export const PAGES: readonly Page[] = [
   { path: "/nastavnik/kolegiji", label: t.teacherCourses.title, kind: "teacherCourses", roles: ["teacher"], current: "/nastavnik" },
   // WEB-2143: N-04 "Popis studenata", reached from the course card (N-01).
   { path: "/nastavnik/kolegiji/[courseId]/studenti", label: courseStudentsMessages.title, kind: "pending", roles: ["teacher"], current: "/nastavnik" },
+  // FUN-GRUPA-WEB: the teacher's page of one group, reached from the course roster (N-04).
+  { path: "/nastavnik/kolegiji/[courseId]/grupe/[grupa]", label: groupOverviewMessages.titleFallback, kind: "pending", roles: ["teacher"], current: "/nastavnik" },
   // PIL-K-ZBIRNO: the course aggregate (N-17), reached from the course roster (N-04).
   { path: "/nastavnik/kolegiji/[courseId]/zbirno", label: courseAggregateMessages.title, kind: "pending", roles: ["teacher"], current: "/nastavnik" },
   // WEB-V18-UPITNIK-IZVOZ: the export of a questionnaire's responses (JSON and CSV); the author's list links here.
@@ -261,6 +265,8 @@ export const PAGES: readonly Page[] = [
   { path: "/pristupacnost", label: t.shell.accessibilityStatement, kind: "pending", roles: [], public: true },
   // DEMO-1: what the app is and the way to the demo; public, it reads no session.
   { path: "/o-aplikaciji", label: t.landing.demo.pageTitle, kind: "pending", roles: [], public: true },
+  // D-318 (DAN-1574): the five public information pages of the address map; public, they read no session.
+  ...INFO_PAGES.map((page): Page => ({ path: page.path, label: page.title, kind: "pending", roles: [], public: true })),
   // WEB-1302: the student's one-time download; public, the token in the link is the only key.
   { path: "/izvoz-podataka/[token]", label: studentDataDownloadMessages.labels.title, kind: "pending", roles: [], public: true },
   // WEB-2111 (R-41, V-5, C-6): the check of a receipt; public, anyone holding the receipt checks it.

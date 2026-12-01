@@ -81,3 +81,48 @@ describe("rubric field reaches the server only through the shared client", () =>
     for (const f of files) expect(readFileSync(join(import.meta.dirname, f), "utf8"), f).not.toMatch(/\b(?:fetch|XMLHttpRequest|axios)\b|["'`]\/?api\/|<form\b/);
   });
 });
+
+describe("rubric reads and replacement", () => {
+  const ok = (body: unknown) => ({ ok: true, status: 200, body });
+  const stored = { version: 2, criteria: [{ id: "k1", title: "Tema", levels: [1, 2, 3].map((n) => ({ label: `R${n}`, descriptor: "" })) }] };
+  it("reads the latest rubric, empty and refusals apart", async () => {
+    const { readRubric } = await import("./port");
+    expect(await readRubric(callOf(() => ok(stored)), "a1")).toMatchObject({ kind: "ready", version: 2 });
+    expect(await readRubric(callOf(() => ok({ version: 0, criteria: [] })), "a1")).toEqual({ kind: "empty", version: 0 });
+    expect(await readRubric(callOf(() => ({ ok: false, status: 404, code: "not_found" })), "a1")).toEqual({ kind: "notFound" });
+    expect(await readRubric(callOf(() => ({ ok: false, status: 401, code: "unauthorized" })), "a1")).toEqual({ kind: "signedOut" });
+    expect(await readRubric(callOf(() => ({ ok: false, status: 503, code: "unavailable" })), "a1")).toEqual({ kind: "unavailable" });
+    expect(await readRubric(callOf(() => { throw new Error("x"); }), "a1")).toEqual({ kind: "unavailable" });
+    expect(await readRubric(callOf(() => ok({ version: 1, criteria: [{ ...stored.criteria[0], levels: [] }] })), "a1")).toEqual({ kind: "unavailable" });
+  });
+  it("replaces with the expected version and tells a conflict apart", async () => {
+    const { replaceRubric } = await import("./port");
+    const r = filled(1);
+    const call = callOf(({ body }) => ok({ version: 8, criteria: (body as { criteria: unknown[] }).criteria }));
+    expect(await replaceRubric(call, "a1", r, 7)).toEqual({ kind: "saved", version: 8 });
+    expect((call.mock.calls[0]![1] as { body: { expectedVersion: number } }).body.expectedVersion).toBe(7);
+    expect(await replaceRubric(callOf(() => ({ ok: false, status: 409 })), "a1", r, 7)).toEqual({ kind: "conflict" });
+    expect(await replaceRubric(callOf(() => ok({ version: 8, criteria: [] })), "a1", r, 7)).toEqual({ kind: "failed" });
+    expect(await replaceRubric(call, "a1", [], 7)).toEqual({ kind: "none" });
+  });
+  it("lists the other assignments of the teacher's courses only", async () => {
+    const { readSources } = await import("./port");
+    const body = { courses: [{ id: "c", name: "K", assignments: [{ id: "A1", title: "X" }, { id: "b2", title: "Y" }] }] };
+    expect(await readSources(callOf(() => ok(body)), "a1")).toEqual({ kind: "ready", assignments: [{ id: "b2", label: "K: Y" }] });
+    expect(await readSources(callOf(() => ({ ok: false, status: 403 })), "a1")).toEqual({ kind: "notTeacher" });
+    expect(await readSources(callOf(() => ({ ok: false, status: 500 })), "a1")).toEqual({ kind: "unavailable" });
+  });
+});
+
+describe("rubric texts", () => {
+  it("keep to the terminology rules and name no points, sum, grade or ranking", async () => {
+    const { findForbiddenTerms } = await import("../../../../../../scripts/forbidden-terms/terms.ts");
+    const { rubricLiveHr, rubricTakeHr } = await import("./messages.hr");
+    const texts = [...Object.values(rubricLiveHr), ...Object.values(rubricTakeHr)]
+      .map((v) => (typeof v === "function" ? v(2) : v));
+    for (const text of texts) {
+      expect(findForbiddenTerms(text, "hr"), text).toEqual([]);
+      expect(text, text).not.toMatch(/\bbod|zbroj|\bocjen[aeu]\b|rangir|poredak/i);
+    }
+  });
+});

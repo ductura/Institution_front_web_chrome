@@ -1,6 +1,6 @@
 // ED-10 (NF2-P10, ASIST-1..9): the Asistent card. Texts from the prototype (nf2.js aiCard), without what
-// the server cannot do yet: no "priloži izjavi" (declaration-v1 keeps ai.attachments empty), no
-// and no sentence about simulated answers. F4-EDI-R04: the day's count (limit and used) is now read from the server.
+// the server cannot do, and no sentence about simulated answers. F4-EDI-R04: the day's count (limit and
+// used) is read from the server. F4-EDI-R07: "Priloži izjavi" on declaration-v2 (`attach`).
 export const assistantChatHr = {
   title: "Asistent",
   tag: {
@@ -62,6 +62,22 @@ export const assistantChatHr = {
     cut: "Ukloni ih i pošalji",
     go: "Pošalji svejedno",
     cancel: "Odustani",
+  },
+  // F4-EDI-R07 (prototype nf2.js asConvs and nf2AsAtt).
+  attach: {
+    on: "Priloži izjavi",
+    off: "Skini s izjave",
+    attached: "priloženo izjavi",
+    notAttached: "nije priloženo",
+    saving: "Spremam…",
+    lead: " Razgovor možete priložiti izjavi; nastavnik vidi samo priložene razgovore.",
+    // Attaching saves the declaration's draft: the teacher sees it once the declaration is confirmed.
+    saved: "Razgovor je priložen nacrtu izjave. Nastavnik će ga vidjeti kad potvrdite izjavu.",
+    removed: "Razgovor više nije priložen izjavi.",
+    conflict: "Izjava se u međuvremenu promijenila. Učitana je ponovno; pokušajte još jednom.",
+    stale: "Razgovor se promijenio otkad je učitan. Pokušajte ponovno.",
+    signedOut: "Prijava je istekla. Prijavite se ponovno pa priložite razgovor.",
+    unavailable: "Prilog izjavi trenutačno se ne može spremiti. Pokušajte kasnije.",
   },
   say: {
     asking: "Asistent odgovara.",

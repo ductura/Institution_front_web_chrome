@@ -1,0 +1,146 @@
+[
+  {
+    "datoteka": "packages/app/src/host/editor/marks/messages.hr.ts",
+    "pravilo": "rjecnik:predmet→kolegij",
+    "tekst": "Uvod: predmet i problem rada → cilj i istraživačko pitanje → izvori i metoda → kratak pregled poglavlja",
+    "broj": 1
+  },
+  {
+    "datoteka": "packages/app/src/host/editor/right/messages.hr.ts",
+    "pravilo": "rjecnik:pohran→spremi",
+    "tekst": "Pohrana u pregledniku nije dostupna; pojmovi se neće sačuvati.",
+    "broj": 1
+  },
+  {
+    "datoteka": "packages/app/src/host/institution/data-retention/messages.hr.ts",
+    "pravilo": "rjecnik:predmet→kolegij",
+    "tekst": "Odaberite vrstu predmeta.",
+    "broj": 1
+  },
+  {
+    "datoteka": "packages/app/src/host/institution/data-retention/messages.hr.ts",
+    "pravilo": "rjecnik:predmet→kolegij",
+    "tekst": "Oznaka predmeta",
+    "broj": 1
+  },
+  {
+    "datoteka": "packages/app/src/host/institution/data-retention/messages.hr.ts",
+    "pravilo": "rjecnik:predmet→kolegij",
+    "tekst": "Predmet s tom oznakom ne postoji. Provjerite vrstu i oznaku predmeta.",
+    "broj": 1
+  },
+  {
+    "datoteka": "packages/app/src/host/institution/data-retention/messages.hr.ts",
+    "pravilo": "rjecnik:predmet→kolegij",
+    "tekst": "Upišite predmet zadržavanja.",
+    "broj": 1
+  },
+  {
+    "datoteka": "packages/app/src/host/institution/data-retention/messages.hr.ts",
+    "pravilo": "rjecnik:predmet→kolegij",
+    "tekst": "Vrsta predmeta",
+    "broj": 1
+  },
+  {
+    "datoteka": "packages/app/src/host/institution/messages.hr.ts",
+    "pravilo": "rjecnik:korisnik→student/mentor/nastavnik",
+    "tekst": "Popis korisnika i uloga trenutačno nije dostupan.",
+    "broj": 1
+  },
+  {
+    "datoteka": "packages/app/src/host/institution/student-data-export/messages.hr.ts",
+    "pravilo": "rjecnik:korisnik→student/mentor/nastavnik",
+    "tekst": "Oznaka studenta iz popisa korisnika ustanove.",
+    "broj": 1
+  },
+  {
+    "datoteka": "packages/app/src/host/operator/health/messages.hr.ts",
+    "pravilo": "rjecnik:pohran→spremi",
+    "tekst": "Pohrana",
+    "broj": 1
+  },
+  {
+    "datoteka": "packages/app/src/host/student/submission/receipt/messages.hr.ts",
+    "pravilo": "rjecnik:pohran→spremi",
+    "tekst": "Za Vas, mentora i osobnu pohranu: PDF s QR kodom i otiskom teksta.",
+    "broj": 1
+  },
+  {
+    "datoteka": "packages/app/src/host/teacher/input-rhythm/messages.hr.ts",
+    "pravilo": "rjecnik:predmet→kolegij",
+    "tekst": "Postavka ovog zadatka. Nadjačava postavku predmeta.",
+    "broj": 1
+  },
+  {
+    "datoteka": "packages/app/src/host/teacher/input-rhythm/messages.hr.ts",
+    "pravilo": "rjecnik:predmet→kolegij",
+    "tekst": "Postavka predmeta.",
+    "broj": 1
+  },
+  {
+    "datoteka": "packages/app/src/host/teacher/input-rhythm/messages.hr.ts",
+    "pravilo": "rjecnik:predmet→kolegij",
+    "tekst": "Postavka predmeta. Vrijedi za sve zadatke koji nemaju vlastitu postavku.",
+    "broj": 1
+  },
+  {
+    "datoteka": "packages/app/src/host/teacher/input-rhythm/messages.hr.ts",
+    "pravilo": "rjecnik:predmet→kolegij",
+    "tekst": "Prema postavci predmeta.",
+    "broj": 1
+  },
+  {
+    "datoteka": "packages/app/src/host/teacher/input-rhythm/messages.hr.ts",
+    "pravilo": "rjecnik:predmet→kolegij",
+    "tekst": "Vrati na postavku predmeta",
+    "broj": 1
+  },
+  {
+    "datoteka": "packages/app/src/host/teacher/input-rhythm/messages.hr.ts",
+    "pravilo": "rjecnik:predmet→kolegij",
+    "tekst": "Vrati na postavku predmeta: ${…}",
+    "broj": 1
+  },
+  {
+    "datoteka": "packages/app/src/host/teacher/input-rhythm/messages.hr.ts",
+    "pravilo": "rjecnik:predmet→kolegij",
+    "tekst": "Zadana postavka. Predmet još nema vlastitu postavku.",
+    "broj": 1
+  },
+  {
+    "datoteka": "src/lib/i18n/messages.hr.ts",
+    "pravilo": "rjecnik:korisnik→student/mentor/nastavnik",
+    "tekst": "korisnike svoje ustanove",
+    "broj": 1
+  },
+  {
+    "datoteka": "src/lib/i18n/messages.hr.ts",
+    "pravilo": "rjecnik:korisnik→student/mentor/nastavnik",
+    "tekst": "Popis korisnika trenutačno nije dostupan. Pokušajte ponovno.",
+    "broj": 1
+  },
+  {
+    "datoteka": "src/lib/i18n/messages.hr.ts",
+    "pravilo": "rjecnik:pohran→spremi",
+    "tekst": "Ovaj uređaj nije mogao pohraniti dio teksta, pa bi se odjavom izgubio. Izvezite tekst prije odjave.",
+    "broj": 1
+  },
+  {
+    "datoteka": "src/lib/i18n/messages.hr.ts",
+    "pravilo": "rjecnik:predmet→kolegij",
+    "tekst": "Ilustracija: tamna scena u kojoj svjetlo pada samo na list u uređivaču. U mraku su skicirani i potpisani kartice preglednika, kamera, poruka, mobitel s glazbom, bilježnica, slušalice sa šalicom i mikrofon. Isprekidana crta izrezana je oko lista, a predmeti izvan nje su isprani.",
+    "broj": 1
+  },
+  {
+    "datoteka": "src/lib/i18n/messages.hr.ts",
+    "pravilo": "rjecnik:predmet→kolegij",
+    "tekst": "Postavka predmeta.",
+    "broj": 1
+  },
+  {
+    "datoteka": "src/lib/i18n/messages.hr.ts",
+    "pravilo": "rjecnik:predmet→kolegij",
+    "tekst": "Razmake između unosa, ne koje tipke. Uključuje ga i isključuje nastavnik, za predmet ili za pojedini zadatak.",
+    "broj": 1
+  }
+]

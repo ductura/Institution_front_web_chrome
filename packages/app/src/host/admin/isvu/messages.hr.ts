@@ -73,7 +73,15 @@ export const isvuPageMessages = {
 /** F4-OPE-R05: text of the CSV roster import, invented data only; the review texts are the model's. */
 export const csvImportMessages = {
   heading: "Uvoz popisa iz CSV-a",
-  lead: "Zalijepite popis studenata iz izvoza, pregledajte ga i tek onda potvrdite upis. Pregled nikoga ne upisuje.",
+  lead: "Odaberite datoteku izvoza ili zalijepite popis studenata, pregledajte ga i tek onda potvrdite upis. Pregled nikoga ne upisuje.",
+  fileLabel: "Datoteka izvoza (CSV)",
+  fileTooLarge: "Datoteka je prevelika. Izvezite popis studenata samo jednog kolegija.",
+  fileReadError: "Datoteku nije moguće pročitati. Pokušajte ponovno ili zalijepite popis.",
+  column: {
+    merlin: { identifier: "Korisničko ime (AAI@EduHr)", givenName: "Ime", familyName: "Prezime" },
+    isvu: { identifier: "AAI@EduHr identifikator", givenName: "Ime", familyName: "Prezime" },
+  },
+  missingColumns: (names: string): string => `U popisu nisu pronađeni stupci: ${names}. Provjerite redak s nazivima stupaca.`,
   yearLabel: "Akademska godina",
   courseLabel: "Kolegij u Ducturi",
   choose: "Odaberite…",
@@ -81,7 +89,10 @@ export const csvImportMessages = {
   sourceMerlin: "Merlin",
   sourceIsvu: "ISVU",
   csvLabel: "CSV popis",
-  csvHint: "Prvi redak su nazivi stupaca. Najviše 1000 redaka.",
+  csvHint: {
+    merlin: "Potrebni stupci: Korisničko ime (AAI@EduHr), Ime, Prezime. Ostali stupci, npr. e-pošta, ne šalju se. Najviše 1000 redaka.",
+    isvu: "Potrebni stupci: AAI@EduHr identifikator, Ime, Prezime. Ostali stupci, npr. JMBAG, ne šalju se. Najviše 1000 redaka.",
+  },
   preview: "Pregledaj CSV",
   previewing: "Pregled u tijeku…",
   previewHeading: "Pregled CSV popisa",

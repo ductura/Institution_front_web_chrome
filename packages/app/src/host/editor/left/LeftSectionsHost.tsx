@@ -16,11 +16,12 @@ import { requestPanel } from "../../../../../../src/components/editor/layout-pre
 import { useLocalEditor } from "../../../../../../src/components/editor/LocalDocument.tsx";
 import {
   allObservations, assistHr, BalancePanel, distribute, holesOf, EMPTY_NOTES, loadNotes, nextSteps, NextStepCard, notesKey, parseNotes, QuickJump, ResumeCard, loadSeen, saveSeen, whatsNew, WhatsNewCard, type Change, type Seen,
-  StartWizard, ThreadPanel, withLast, withSelfNote, withTargets, workStatus, type JumpKind, type JumpPlace, type NextStepInput,
+  StartWizard, ThreadPanel, withLast, withSelfNote, withTargets, workStatus, type AssistChapter, type JumpKind, type JumpPlace, type NextStepInput,
   type StepTarget, type WorkNotes, type WorkRange,
 } from "../assist";
 import { EMPTY_HELP, helpDocumentOf } from "./chapter-help";
 import { ChapterLength } from "../chapter-length/ChapterLength";
+import { Milestones } from "../chapter-length/Milestones";
 import { WorkPlanner } from "../chapter-length/WorkPlanner";
 import { useChapterTargets } from "../chapter-length/use-chapter-targets";
 import {
@@ -31,6 +32,8 @@ import { readMentorDates, type MentorDates, type MentorDatesCall } from "./mento
 import { leftHr as t } from "./messages.hr";
 import { announceDeviceChange, useDeviceChange, useDeviceValue, useEditorRead, useWorkSnapshot } from "./use-left";
 import { HistorySection } from "./HistorySection";
+import { RailThesis } from "./RailThesis";
+import type { LeftSections } from "../../../../../../src/components/editor/layout-prefs/LeftPanel.tsx";
 import { momentHr } from "../../student/work/frame";
 import styles from "./Left.module.css";
 
@@ -162,7 +165,8 @@ function Stash({ workId }: Props) {
   );
 }
 
-function Progress({ dueAt, now = new Date() }: Due & { now?: Date }) {
+/** `milestonesOf`: the document of a course work, whose teacher-set stages show under the planner; mentored works leave it out. */
+function Progress({ dueAt, now = new Date(), milestonesOf }: Due & { now?: Date; milestonesOf?: string }) {
   const due = dueLine(dueAt, now);
   const snap = useWorkSnapshot();
   const targets = useChapterTargets(true);
@@ -197,6 +201,7 @@ function Progress({ dueAt, now = new Date() }: Due & { now?: Date }) {
         chapters={snap.headings.map((h, i) => ({ id: h.id ?? String(h.pos), label: `${h.number}. ${h.title}`, words: snap.words[i] ?? 0, target: h.id ? targets.get(h.id) : undefined }))}
         daysLeft={dueDaysCount(dueAt, now)}
       />
+      {milestonesOf && <Milestones documentId={milestonesOf} />}
     </div>
   );
 }
@@ -385,7 +390,7 @@ function StartWork({ workId }: Props) {
 const sinceSession = new Map<string, { leftAs: Seen | null; since: Change[] | null }>();
 
 /** EDI-R16: "Sljedeći korak", "Nastavi gdje ste stali", "Brzi skok" and "Ravnoteža poglavlja" over the work as it is now. */
-function WritingHelp({ workId, range = null }: Props & { range?: WorkRange | null }) {
+function WritingHelp({ workId, range = null, nextStep = true }: Props & { range?: WorkRange | null; nextStep?: boolean }) {
   const { editor, help, live, current } = useHelpState();
   const snap = useWorkSnapshot();
   const [notes, change] = useWritingNotes(workId);
@@ -423,18 +428,13 @@ function WritingHelp({ workId, range = null }: Props & { range?: WorkRange | nul
     else if (target.kind === "wizard") window.dispatchEvent(new Event(wizardEvent));
     else if (target.tab === "work" || target.tab === "comments" || target.tab === "sources") requestPanel(target.tab);
   };
-  const places: Partial<Record<JumpKind, JumpPlace[]>> = {
-    hole: chapters.flatMap((c) => (holesOf([c]).count > 0 ? [{ chapterId: c.id }] : [])),
-    obs: allObservations(input).map((o) => ({ chapterId: o.chapterId })),
-  };
   const resume = chapters.find((c) => c.id === resumeAt) ?? null;
   const hasRange = wholeRange.min !== null && wholeRange.max !== null;
   return (
     <div className={styles.stack} data-writing-help="">
-      <NextStepCard steps={nextSteps(stepInput)} onGo={onGo} />
+      {nextStep && <NextStepCard steps={nextSteps(stepInput)} onGo={onGo} />}
       <WhatsNewCard changes={since ?? []} onGo={go} />
       <ResumeCard chapter={resume} selfNote={notes.selfNote} editable={live} onGo={go} onSaveNote={(text) => change((n) => withSelfNote(n, text))} />
-      <QuickJump chapters={chapters} places={places} onJump={go} />
       <BalancePanel chapters={chapters} targets={notes.targets} status={workStatus(snap.total, wholeRange)} onJump={go}
         canDistribute={live && hasRange}
         onDistribute={() => {
@@ -445,6 +445,49 @@ function WritingHelp({ workId, range = null }: Props & { range?: WorkRange | nul
         }} />
     </div>
   );
+}
+
+/** The places the chips of "Traži naslov" cycle through: the chapters with a hole, and the observations of the writing help. */
+function jumpPlaces(chapters: readonly AssistChapter[], input: Parameters<typeof allObservations>[0]): Partial<Record<JumpKind, JumpPlace[]>> {
+  return {
+    hole: chapters.flatMap((c) => (holesOf([c]).count > 0 ? [{ chapterId: c.id }] : [])),
+    obs: allObservations(input).map((o) => ({ chapterId: o.chapterId })),
+  };
+}
+
+/**
+ * ED-PROTO-JEDNAKO (L4): "Traži naslov" and its chips in the rail, under the head of "Struktura" (prototype `railTools`).
+ * This is the one place of "Brzi skok" (it is no longer inside "Napredak"). The query belongs to the rail,
+ * which filters its rows with it; the chips jump to the next place of their kind, wrapping round.
+ */
+function RailJump({ workId, query, onQuery }: Props & { query: string; onQuery: (query: string) => void }) {
+  const { editor, help } = useHelpState();
+  const [notes] = useWritingNotes(workId);
+  const [thread] = useDeviceValue("thread", workId, parseThread, EMPTY_THREAD);
+  const { chapters } = help;
+  const places = jumpPlaces(chapters, { chapters, thesis: thread.question, roles: notes.roles });
+  return <QuickJump chapters={chapters} places={places} query={query} onQuery={onQuery}
+    onJump={(id) => { if (editor && !editor.isDestroyed) goToHeading(editor, id); }} />;
+}
+
+/**
+ * ED-PROTOTIP-USKLADI (lijevo): "Sljedeći korak" at the top of the left panel, above the structure, as the
+ * prototype's `railTop` (plus.js). The same card the writing help drew inside "Napredak", from the same data:
+ * the chapters of the text, the question and roles kept on this device, and the first open task of each chapter.
+ */
+function NextStepTop({ workId, range = null }: Props & { range?: WorkRange | null }) {
+  const { editor, help } = useHelpState();
+  const [notes] = useWritingNotes(workId);
+  const [thread] = useDeviceValue("thread", workId, parseThread, EMPTY_THREAD);
+  const { chapters } = help;
+  const todos = chapters.flatMap((c) => (notes.todos[c.id] ?? []).filter((x) => !x.done).slice(0, 1).map((x) => ({ chapterId: c.id, text: x.text })));
+  const input: NextStepInput = { chapters, thesis: thread.question, roles: notes.roles, submitted: false, teacherView: false, range: range ?? { min: null, max: null }, todos };
+  const onGo = (target: StepTarget) => {
+    if (target.kind === "chapter") { if (editor && !editor.isDestroyed) goToHeading(editor, target.id); }
+    else if (target.kind === "wizard") window.dispatchEvent(new Event(wizardEvent));
+    else if (target.tab === "work" || target.tab === "comments" || target.tab === "sources") requestPanel(target.tab);
+  };
+  return <NextStepCard steps={nextSteps(input)} onGo={onGo} />;
 }
 
 /** EDI-R16: "Nit rada" of the writing help (question, hypotheses table, notes on the whole) and the entry to "Započnite rad". */
@@ -464,10 +507,13 @@ function ThreadHelp({ workId }: Props) {
 type SectionKey = "requirements" | "figures" | "stash" | "progress" | "deadlines" | "thread" | "history";
 
 /** The sections, keyed as the left panel expects them; "Povijest dokumenta" once the work's document is known. */
-export function leftSectionsFor(workId: string, documentId?: string, dueAt?: string | null, range?: WorkRange | null): Partial<Record<SectionKey, ReactNode>> {
+export function leftSectionsFor(workId: string, documentId?: string, dueAt?: string | null, range?: WorkRange | null, courseWork = false): Partial<Record<SectionKey | "top" | "thesis", ReactNode>> & Pick<LeftSections, "railTools"> {
   return {
+    top: <NextStepTop workId={workId} range={range} />,
+    thesis: <RailThesis workId={workId} />,
+    railTools: ({ query, onQuery }) => <RailJump workId={workId} query={query} onQuery={onQuery} />,
     requirements: <Requirements />, figures: <Figures />, stash: <Stash workId={workId} />,
-    progress: <><WritingHelp workId={workId} range={range} /><Progress dueAt={dueAt} /></>, deadlines: <Deadlines workId={workId} dueAt={dueAt} />,
+    progress: <><WritingHelp workId={workId} range={range} nextStep={false} /><Progress dueAt={dueAt} milestonesOf={courseWork && documentId ? documentId : undefined} /></>, deadlines: <Deadlines workId={workId} dueAt={dueAt} />,
     thread: <><Thread workId={workId} /><ThreadHelp workId={workId} /></>,
     ...(documentId ? { history: <HistorySection documentId={documentId} /> } : {}),
   };
@@ -478,4 +524,4 @@ export function StartWorkHost({ workId }: Props) {
   return <StartWork workId={workId} />;
 }
 
-export { Deadlines, dueLine, Figures, MentorDatesView, Progress, RailFooter, railFootLine, Requirements, Stash, Thread, ThreadHelp, WritingHelp };
+export { Deadlines, dueLine, Figures, MentorDatesView, NextStepTop, Progress, RailFooter, railFootLine, Requirements, Stash, Thread, ThreadHelp, WritingHelp };

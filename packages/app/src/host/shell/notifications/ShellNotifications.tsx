@@ -6,21 +6,21 @@ import { NotificationBell, type NotificationEntry } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/index.ts";
 import type { Base } from "../../../bases";
-import { contractInbox, inboxRoute, markInboxRead, readInbox, type InboxRead, type InboxTransport } from "./inbox";
-import { applyMarked, applyRead, entriesOf, INITIAL, unreadOf, type Deadlines, type NotificationsState } from "./notifications-state";
+import { contractInbox, inboxRoute, markInboxRead, readInbox, readQuestionnaireInbox, readUnreadIds, type InboxRead, type InboxTransport } from "./inbox";
+import { applyMarked, applyReads, entriesOf, INITIAL, unreadOf, type Deadlines, type NotificationsState } from "./notifications-state";
 import { readMyAssignments } from "../../../../../../src/components/student/my-assignments-read.ts";
 import { createApi } from "../../../../../../src/client/api";
 import { bellLabels } from "./text";
 
 export const POLL_MS = 60_000;
 
-type Action = { read: InboxRead } | { marked: { id: string; readAt: string } };
+type Action = { read: InboxRead; questionnaires: InboxRead } | { marked: { id: string; readAt: string } };
 const reduce = (state: NotificationsState, action: Action): NotificationsState =>
-  "read" in action ? applyRead(state, action.read) : applyMarked(state, action.marked.id, action.marked.readAt);
+  "read" in action ? applyReads(state, action.read, action.questionnaires) : applyMarked(state, action.marked.id, action.marked.readAt);
 
 /**
  * The bell in the shell's account place (WEB-1702, plan M6.6; P-1 of NF-1). It reads
- * the first page of notifications.list.get, again every minute and when the tab
+ * the first page of notifications.list.get and of notifications.questionnaires.list.get, again every minute and when the tab
  * becomes visible, so the count changes without a reload. A click on an entry
  * marks it read (notifications.read.post) and the link leads by kind (PD-9).
  */
@@ -32,8 +32,8 @@ export default function ShellNotifications({ base, transport }: { base: Base; tr
   const asked = useRef(false);
 
   const refresh = useCallback(async () => {
-    const read = await readInbox(inbox);
-    if (alive.current) dispatch({ read });
+    const [read, questionnaires] = await Promise.all([readInbox(inbox), readQuestionnaireInbox(inbox)]);
+    if (alive.current) dispatch({ read, questionnaires });
   }, [inbox]);
 
   useEffect(() => {
@@ -70,6 +70,19 @@ export default function ShellNotifications({ base, transport }: { base: Base; tr
     });
   }, [inbox, refresh]);
 
+  const onMarkRead = useCallback((entry: NotificationEntry) => onOpenEntry(entry), [onOpenEntry]);
+
+  // The contract marks one notification at a time (no "all" route): every unread id of both inboxes, on every page, is marked together, and the list is read again.
+  const onMarkAll = useCallback(() => {
+    const shown = state.items.filter((item) => item.readAt === null).map((item) => item.id);
+    void readUnreadIds(inbox).then((found) => {
+      const ids = [...new Set([...shown, ...found])];
+      return Promise.all(ids.map((id) => markInboxRead(inbox, id).then((mark) => {
+        if (mark.kind === "marked" && alive.current) dispatch({ marked: { id, readAt: new Date().toISOString() } });
+      })));
+    }).then(() => refresh());
+  }, [inbox, refresh, state.items]);
+
   return (
     <NotificationBell
       entries={entriesOf(state, (item) => appHref(base, inboxRoute(item)), deadlines)}
@@ -77,6 +90,8 @@ export default function ShellNotifications({ base, transport }: { base: Base; tr
       status={state.status}
       labels={bellLabels}
       onOpenEntry={onOpenEntry}
+      onMarkRead={onMarkRead}
+      onMarkAll={onMarkAll}
     />
   );
 }

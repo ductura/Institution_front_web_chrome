@@ -32,6 +32,13 @@ export function ContextMenu({ anchor, entries, label, onSelect, onClose }: Conte
   const previous = useRef<Element | null>(null);
   const [placed, setPlaced] = useState<Point | null>(null);
   const open = anchor !== null;
+  // The owner usually passes a new onClose on every render. The dismiss listeners read the latest one
+  // and stay put while the menu is open: re-running them would run the cleanup, which hands the focus
+  // back to where it was, and on a narrow screen that focus scrolls the page and closes the menu (ED-06).
+  const close = useRef(onClose);
+  useLayoutEffect(() => {
+    close.current = onClose;
+  });
 
   useLayoutEffect(() => {
     const menu = ref.current;
@@ -45,23 +52,29 @@ export function ContextMenu({ anchor, entries, label, onSelect, onClose }: Conte
     const menu = ref.current;
     if (!open || menu === null) return;
     const outside = (event: Event) => {
-      if (!menu.contains(event.target as Node)) onClose();
+      if (!menu.contains(event.target as Node)) close.current();
     };
     document.addEventListener("pointerdown", outside, true);
-    // The menu scrolls itself when long (max-height); only the page behind it dismisses.
+    // The menu scrolls itself when long (max-height); only the page behind it dismisses. A scroll in a region
+    // that does not hold what opened the menu (the sheet under a toolbar menu) leaves the anchor where it was.
     const pageScroll = (event: Event) => {
-      if (!menu.contains(event.target as Node)) onClose();
+      const target = event.target;
+      if (target instanceof Node && menu.contains(target)) return;
+      const origin = previous.current;
+      if (target instanceof Element && origin instanceof Element && origin !== document.body && !target.contains(origin)) return;
+      close.current();
     };
+    const resize = () => close.current();
     window.addEventListener("scroll", pageScroll, true);
-    window.addEventListener("resize", onClose);
+    window.addEventListener("resize", resize);
     return () => {
       document.removeEventListener("pointerdown", outside, true);
       window.removeEventListener("scroll", pageScroll, true);
-      window.removeEventListener("resize", onClose);
+      window.removeEventListener("resize", resize);
       const back = previous.current;
       if (back instanceof HTMLElement && back.isConnected) back.focus();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   // Only once placed is the menu visible, and a hidden element cannot take the focus.
   const visible = placed !== null;
@@ -92,6 +105,7 @@ export function ContextMenu({ anchor, entries, label, onSelect, onClose }: Conte
       role="menu"
       aria-label={label}
       className={styles.menu}
+      data-placed={visible || undefined}
       style={menuStyle(placed ?? anchor, placed === null)}
       onKeyDown={onKeyDown}
       onContextMenu={(event) => event.preventDefault()}
@@ -99,6 +113,8 @@ export function ContextMenu({ anchor, entries, label, onSelect, onClose }: Conte
       {entries.map((entry, index) =>
         entry.kind === "heading" ? (
           <div key={`h${index}`} role="presentation" className={styles.heading}>{entry.label}</div>
+        ) : entry.kind === "separator" ? (
+          <div key={`s${index}`} role="separator" className={styles.separator} />
         ) : (
           <button
             key={entry.id}
@@ -107,6 +123,7 @@ export function ContextMenu({ anchor, entries, label, onSelect, onClose }: Conte
             data-entry={index}
             className={styles.item}
             aria-disabled={entry.disabled || undefined}
+            data-danger={entry.danger || undefined}
             tabIndex={-1}
             onClick={() => {
               if (entry.disabled) return;

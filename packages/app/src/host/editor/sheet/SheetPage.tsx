@@ -10,7 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { Button, Card } from "@ductura/ui";
 
 import { browserTransport } from "../../../../../../src/client/api.ts";
-import { createCommitProtocol, openWork, type OpenedWork } from "../../../../../../src/client/evidence-ingest.ts";
+import { openWork, type OpenedWork } from "../../../../../../src/client/evidence-ingest.ts";
 import { guardedFetch, watchClosedBySubmission } from "../../../../../../src/client/evidence-session-deps.ts";
 import { readOnline } from "../../../../../../src/client/online-status.ts";
 import { browserMarkStore, hasEnded, SESSION_END_CHANNEL, type SessionMark } from "../../../../../../src/client/session-marks.ts";
@@ -29,6 +29,7 @@ import { createDrainRunner, type DrainJournal, type DrainRunner } from "../../..
 import { createEvidenceTransport, evidenceVerifierFor } from "../../../../../editor-core/src/sync/runner/evidence-transport.ts";
 import type { SyncState } from "../../../../../editor-core/src/sync/states.ts";
 import { LoadAlert } from "../../states/States";
+import { tabCommitProtocol } from "../evidence-protocol";
 import SheetExport from "../sheet-export/SheetExport";
 import { SheetGrid } from "./SheetGrid";
 import { sheetPageHr as t } from "./messages.hr";
@@ -90,19 +91,28 @@ async function cellSteps(sheetId: string, from: Sheet, to: Sheet): Promise<Sheet
   return steps;
 }
 
+/** Check which structural changes the journal format can represent before accepting a grid edit. */
+function canRecordChange(before: SheetDocument, after: SheetDocument): boolean {
+  return before.sheets.length === after.sheets.length && before.sheets.every((from, index) => {
+    const to = after.sheets[index]!;
+    const rows = Math.abs(to.rows - from.rows);
+    const columns = Math.abs(to.columns - from.columns);
+    return from.id === to.id && (rows === 0 || columns === 0) && rows <= 1 && columns <= 1;
+  });
+}
+
 /**
  * The steps that turn `before` into `after`, or null when the change is not expressible in
  * ductus-sheet-steps-v1 (a sheet added or removed, a jump of more than one row or column). What is returned is
  * verified: applied to `before` it gives exactly `after`. Exported for the tests.
  */
 export async function stepsBetween(before: SheetDocument, after: SheetDocument): Promise<SheetStep[] | null> {
-  if (before.sheets.length !== after.sheets.length) return null;
+  if (!canRecordChange(before, after)) return null;
   let working = before;
   const steps: SheetStep[] = [];
   for (let i = 0; i < before.sheets.length; i += 1) {
     const from = before.sheets[i]!;
     const to = after.sheets[i]!;
-    if (from.id !== to.id) return null;
     const push = async (step: SheetStep): Promise<boolean> => {
       const applied = await applySheetSteps(working, [step]);
       if (!applied.ok) return false;
@@ -114,7 +124,6 @@ export async function stepsBetween(before: SheetDocument, after: SheetDocument):
     if (from.name !== to.name && !(await push({ type: "sheetRename", sheetId: to.id, name: to.name, replacedSha256: await sheetTextSha256(from.name) }))) return null;
     const dRows = to.rows - from.rows;
     const dCols = to.columns - from.columns;
-    if ((dRows !== 0 && dCols !== 0) || Math.abs(dRows) > 1 || Math.abs(dCols) > 1) return null;
     if (dRows !== 0 || dCols !== 0) {
       const axis = dRows !== 0 ? "row" : "column";
       const grow = (dRows || dCols) > 0;
@@ -147,7 +156,6 @@ export async function stepsBetween(before: SheetDocument, after: SheetDocument):
 
 // ---------------------------------------------------------------- session
 
-const tabCommitProtocol = createCommitProtocol();
 const STICKY: ReadonlySet<SyncState> = new Set(["CONFLICT", "RECOVERY_REQUIRED"]);
 const SAVE_DEBOUNCE_MS = 800;
 
@@ -158,7 +166,7 @@ export type SheetSession =
   | { phase: "signed-out" }
   | { phase: "recovery"; document: SheetDocument | null; state: SyncState }
   | { phase: "ready"; documentId: string; document: SheetDocument; readOnly: boolean; state: SyncState; stopped: boolean; journalHalted: boolean; refused: boolean;
-      onChange: (next: SheetDocument) => Promise<boolean> };
+      recordingFailed: boolean; getWorkingDocument: () => SheetDocument; onChange: (next: SheetDocument) => boolean };
 
 const noBrowserStorage = () => typeof navigator === "undefined" || !navigator.locks || typeof indexedDB === "undefined" || !indexedDB;
 
@@ -217,13 +225,16 @@ export function useSheetSession(assignmentId: string, attempt = 0): SheetSession
         if (disposed) return dispose();
         if (load.kind !== "ready") { setSession({ phase: "unavailable" }); return await hold(dispose); }
 
-        let latest = load.document;
+        let working = load.document;
+        const getWorkingDocument = () => working;
+        let pendingChanges = 0;
+        let recordingFailed = false;
         let closed = opened?.submitted === true;
         let syncedHere = false;
         let syncing = false;
         let refused = false;
         let timer: ReturnType<typeof setTimeout> | null = null;
-        let queue: Promise<unknown> = Promise.resolve();
+        let queue = Promise.resolve();
         let runner: DrainRunner | null = null;
         const closedWatch = opened === null ? null : watchClosedBySubmission(guardedFetch(browserTransport, current), async () => {
           const again = await openWork(assignmentId, guardedFetch(browserTransport, current));
@@ -250,14 +261,14 @@ export function useSheetSession(assignmentId: string, attempt = 0): SheetSession
           const snap = saver.snapshot();
           const stored = drained ?? snap.state;
           let state: SyncState = stored;
-          if (STICKY.has(stored)) return setSession({ phase: "recovery", document: latest, state: stored });
-          if (snap.failure?.kind === "journal") state = "ERROR";
-          else if (snap.pendingEvents > 0 || timer !== null) state = "EDITING";
+          if (STICKY.has(stored)) return setSession({ phase: "recovery", document: working, state: stored });
+          if (snap.failure?.kind === "journal" || recordingFailed) state = "ERROR";
+          else if (pendingChanges > 0 || snap.pendingEvents > 0 || timer !== null) state = "EDITING";
           else if (syncing) state = "SYNCING";
           else if (stored === "SYNCING") state = "LOCAL_DURABLE";
           else if (stored === "SYNCED" && !syncedHere) state = "LOCAL_DURABLE";
           setSession({
-            phase: "ready", documentId, document: latest, readOnly: closed, state, onChange,
+            phase: "ready", documentId, document: working, readOnly: closed, state, getWorkingDocument, onChange, recordingFailed,
             stopped: snap.failure?.kind === "evidence_stopped", journalHalted: snap.failure?.kind === "journal", refused,
           });
         };
@@ -295,22 +306,38 @@ export function useSheetSession(assignmentId: string, attempt = 0): SheetSession
           return send ? saved.then(() => drive()) : saved;
         };
 
-        async function onChange(next: SheetDocument): Promise<boolean> {
-          if (closed || disposed || abort.signal.aborted) return false;
-          const result = (queue = queue.then(async () => {
-            const steps = await stepsBetween(latest, next);
-            if (steps === null) return false;
-            if (steps.length === 0) return true;
-            latest = next;
-            syncedHere = false;
-            drained = null;
-            await saver.edit({ steps, document: next });
-            if (timer !== null) clearTimeout(timer);
-            timer = setTimeout(() => { timer = null; void flush(); }, SAVE_DEBOUNCE_MS);
-            publish();
-            return true;
-          }).catch(() => false));
-          return result as Promise<boolean>;
+        function onChange(next: SheetDocument): boolean {
+          if (closed || disposed || abort.signal.aborted || recordingFailed || saver.snapshot().failure?.kind === "journal") return false;
+          const before = working;
+          if (!canRecordChange(before, next)) return false;
+          // The next grid action uses this document immediately. Recording retains the exact pair for each action.
+          working = next;
+          const at = Date.now();
+          pendingChanges += 1;
+          queue = queue.then(async () => {
+            try {
+              if (recordingFailed || saver.snapshot().failure?.kind === "journal") return;
+              const steps = await stepsBetween(before, next);
+              if (steps === null) {
+                recordingFailed = true;
+                return;
+              }
+              if (steps.length === 0) return;
+              syncedHere = false;
+              drained = null;
+              await saver.edit({ steps, document: next, at });
+              if (timer !== null) clearTimeout(timer);
+              timer = setTimeout(() => { timer = null; void flush(); }, SAVE_DEBOUNCE_MS);
+            } catch {
+              // Later pairs start from unrecorded work. Keep it visible and stop recording at this boundary.
+              recordingFailed = true;
+            } finally {
+              pendingChanges -= 1;
+              publish();
+            }
+          });
+          publish();
+          return true;
         }
 
         const leave = () => { void flush(); };
@@ -453,10 +480,15 @@ function Body({ session, retry, assignmentId, title }: { session: SheetSession; 
         {session.readOnly && <p role="status">{t.submittedNote}</p>}
         {session.stopped && <p role="alert">{t.stoppedNote}</p>}
         {session.refused && <p role="alert">{t.refusedNote}</p>}
-        {session.journalHalted && <p role="alert">{t.journalNote}</p>}
+        {(session.journalHalted || session.recordingFailed) && <p role="alert">{t.journalNote}</p>}
         {refusal && <p role="alert">{t.notRecordable}</p>}
-        <SheetGrid state="ready" document={session.document} readOnly={session.readOnly || session.journalHalted}
-          onChange={(next) => { void session.onChange(next).then((ok) => setRefusal(!ok)); }} />
+        <SheetGrid state="ready" document={session.document} getWorkingDocument={session.getWorkingDocument}
+          readOnly={session.readOnly || session.journalHalted || session.recordingFailed}
+          onChange={(next) => {
+            const ok = session.onChange(next);
+            setRefusal(!ok);
+            return ok;
+          }} />
         <SheetExport documentId={session.documentId} title={title} here={`/rad/${assignmentId}`} />
       </>
     );

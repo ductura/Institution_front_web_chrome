@@ -2,3 +2,8 @@
 .error {
   color: var(--color-error);
 }
+
+/* WEB-429-PREDAJA (DIZAJN-PRAVILA §3/9): the seconds of the wait change, so their digits keep their width. */
+.count {
+  font-variant-numeric: tabular-nums;
+}

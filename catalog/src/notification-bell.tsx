@@ -8,17 +8,26 @@ const LABELS: NotificationBellLabels = {
   button: "Obavijesti",
   buttonWithCount: (n) => `Obavijesti, nepročitanih: ${n}`,
   panel: "Popis obavijesti",
-  empty: "Nema obavijesti.",
+  empty: "Nema novih obavijesti.",
   unavailable: "Obavijesti trenutačno nisu dostupne.",
   unreadMark: "Novo",
   changed: (n) => (n === 0 ? "Nema nepročitanih obavijesti." : `Nepročitanih obavijesti: ${n}`),
+  title: "Obavijesti",
+  close: "Zatvori ploču",
+  groups: { today: "Danas", yesterday: "Jučer", earlier: "Ranije" },
+  filter: "Prikaz obavijesti",
+  filterAll: "Sve",
+  filterUnread: (n) => (n === 0 ? "Nepročitane" : `Nepročitane (${n})`),
+  allRead: "Sve je pročitano.",
+  markAll: "Označi sve pročitanim",
+  markOne: (text) => `Označi pročitanom: ${text}`,
 };
 
 // Invented entries only; the links lead nowhere outside the catalogue.
 const ENTRIES: NotificationEntry[] = [
-  { id: "n1", text: "Novi komentar na radu", when: "20. 11. 2026. 14:05", read: false, href: "#rad-izmisljeni-1" },
-  { id: "n2", text: "Nova verzija zadatka", when: "19. 11. 2026. 09:30", read: false, href: "#rad-izmisljeni-2" },
-  { id: "n3", text: "Zabilježena predaja", when: "17. 11. 2026. 18:12", read: true, href: "#rad-izmisljeni-3" },
+  { id: "n1", text: "Novi komentar na radu", when: "20. 11. 2026. 14:05", read: false, href: "#rad-izmisljeni-1", kind: "comment", at: "2026-11-20T13:05:00.000Z" },
+  { id: "n2", text: "Nova verzija zadatka", when: "19. 11. 2026. 09:30", read: false, href: "#rad-izmisljeni-2", kind: "assignment", at: "2026-11-19T08:30:00.000Z" },
+  { id: "n3", text: "Zabilježena predaja", when: "17. 11. 2026. 18:12", read: true, href: "#rad-izmisljeni-3", kind: "submission", at: "2026-11-17T17:12:00.000Z" },
 ];
 
 // The list is a fixed popover: in the catalogue the bell stays closed so it covers no other entry,
@@ -26,7 +35,8 @@ const ENTRIES: NotificationEntry[] = [
 const bell = (note: string, props: { entries?: NotificationEntry[]; unread?: number; status?: "ready" | "unavailable" } = {}) => (
   <div>
     <NotificationBell entries={props.entries ?? []} unread={props.unread ?? 0} status={props.status ?? "ready"}
-      labels={LABELS} onOpenEntry={() => undefined} />
+      labels={LABELS} onOpenEntry={() => undefined} onMarkRead={() => undefined} onMarkAll={() => undefined}
+      now={new Date("2026-11-20T15:00:00.000Z")} />
     <p>{note}</p>
   </div>
 );

@@ -1,0 +1,94 @@
+import type { ReactNode } from "react";
+
+// The rail's icons: 24 px grid, stroke only. The shapes are Lucide's (ISC licence), as in the approved
+// prototype (koncepti/staklo-2/traka.html). They are kept apart from the editor's toolbar set (icons/),
+// which is a 16 px grid; the icon library of the app changes in a PR of its own.
+
+const SHAPES = {
+  tasks: <><path d="M13 5h8" /><path d="M13 12h8" /><path d="M13 19h8" /><path d="m3 17 2 2 4-4" /><path d="m3 7 2 2 4-4" /></>,
+  courses: <><path d="M12 7v14" /><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z" /></>,
+  works: <><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" /><path d="M14 2v5a1 1 0 0 0 1 1h5" /><path d="M10 9H8" /><path d="M16 13H8" /><path d="M16 17H8" /></>,
+  workspace: <><path d="M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" /><rect width="20" height="14" x="2" y="6" rx="2" /></>,
+  enroll: <><path d="M5 12h14" /><path d="M12 5v14" /></>,
+  fast: <path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z" />,
+  people: <><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></>,
+  summary: <><path d="M3 3v16a2 2 0 0 0 2 2h16" /><path d="M18 17V9" /><path d="M13 17V5" /><path d="M8 17v-3" /></>,
+  institution: <><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z" /><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2" /><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2" /><path d="M10 6h4" /><path d="M10 10h4" /><path d="M10 14h4" /><path d="M10 18h4" /></>,
+  rules: <><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z" /><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z" /><path d="M7 21h10" /><path d="M12 3v18" /><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2" /></>,
+  archive: <><rect width="20" height="5" x="2" y="3" rx="1" /><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8" /><path d="M10 12h4" /></>,
+  database: <><ellipse cx="12" cy="5" rx="9" ry="3" /><path d="M3 5V19A9 3 0 0 0 21 19V5" /><path d="M3 12A9 3 0 0 0 21 12" /></>,
+  place: <circle cx="12" cy="12" r="3" />,
+  collapse: <><rect width="18" height="18" x="3" y="3" rx="2" /><path d="M9 3v18" /><path d="m16 15-3-3 3-3" /></>,
+  expand: <><rect width="18" height="18" x="3" y="3" rx="2" /><path d="M9 3v18" /><path d="m14 9 3 3-3 3" /></>,
+  chevron: <path d="m6 9 6 6 6-6" />,
+  sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2" /><path d="M12 20v2" /><path d="m4.93 4.93 1.41 1.41" /><path d="m17.66 17.66 1.41 1.41" /><path d="M2 12h2" /><path d="M20 12h2" /><path d="m6.34 17.66-1.41 1.41" /><path d="m19.07 4.93-1.41 1.41" /></>,
+  moon: <path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401" />,
+  // The notifications (VIZ-OBAVIJESTI): the bell, the kinds of a line, the marks.
+  bell: <><path d="M10.268 21a2 2 0 0 0 3.464 0" /><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326" /></>,
+  bellOff: <><path d="M10.268 21a2 2 0 0 0 3.464 0" /><path d="M17 17H4a1 1 0 0 1-.74-1.673C4.59 13.956 6 12.499 6 8a6 6 0 0 1 .258-1.742" /><path d="m2 2 20 20" /><path d="M8.668 3.01A6 6 0 0 1 18 8c0 2.687.77 4.653 1.707 6.05" /></>,
+  close: <><path d="M18 6 6 18" /><path d="m6 6 12 12" /></>,
+  check: <path d="M20 6 9 17l-5-5" />,
+  checks: <><path d="M18 6 7 17l-5-5" /><path d="m22 10-7.5 7.5L13 16" /></>,
+  calendar: <><path d="M8 2v4" /><path d="M16 2v4" /><rect width="18" height="18" x="3" y="4" rx="2" /><path d="M3 10h18" /></>,
+  comment: <path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z" />,
+  layers: <><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z" /><path d="m2 12 8.58 3.91a2 2 0 0 0 1.66 0L21 12" /><path d="m2 17 8.58 3.91a2 2 0 0 0 1.66 0L21 17" /></>,
+  submitted: <><circle cx="12" cy="12" r="10" /><path d="m9 12 2 2 4-4" /></>,
+  questionnaire: <><rect width="8" height="4" x="8" y="2" rx="1" ry="1" /><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" /><path d="M12 11h4" /><path d="M12 16h4" /><path d="M8 11h.01" /><path d="M8 16h.01" /></>,
+} satisfies Record<string, ReactNode>;
+
+export type RailIconName = keyof typeof SHAPES;
+
+// The place an item leads to, by the end of its path (the app may be served under a prefix).
+const BY_PATH: readonly (readonly [string, RailIconName])[] = [
+  ["/zadaci/kolegiji", "courses"],
+  ["/zadaci/radovi", "works"],
+  ["/zadaci/upitnici", "tasks"],
+  ["/zadaci/gradivo-kodiranja", "archive"],
+  ["/zadaci/kodiranje-izvoz", "database"],
+  ["/zadaci/dnevnik-prakse", "works"],
+  ["/zadaci", "tasks"],
+  ["/rad", "workspace"],
+  ["/upis", "enroll"],
+  ["/nastavnik/brz-put", "fast"],
+  ["/nastavnik/mentorstva", "people"],
+  ["/nastavnik/zbirni", "summary"],
+  ["/nastavnik", "courses"],
+  ["/ustanova/korisnici", "people"],
+  ["/ustanova/kolegiji", "courses"],
+  ["/ustanova/pravila", "rules"],
+  ["/ustanova/cuvanje", "archive"],
+  ["/ustanova/izvoz-podataka", "works"],
+  ["/ustanova/isvu", "database"],
+  ["/ustanova", "institution"],
+];
+
+/** The icon of a navigation item by its path; a plain dot for a place that has none yet. */
+export function railIconFor(href: string): RailIconName {
+  const path = href.split(/[?#]/)[0] ?? href;
+  return BY_PATH.find(([end]) => path.endsWith(end))?.[1] ?? "place";
+}
+
+export function RailIcon({ name, className }: { name: RailIconName; className?: string | undefined }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"
+      fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+      {SHAPES[name]}
+    </svg>
+  );
+}
+
+/** The Ductura mark (koncepti/naslovnica, symbol #znak): a D of the cream outline, copper and blue. */
+export function DucturaMark({ className }: { className?: string | undefined }) {
+  return (
+    <svg className={className} viewBox="0 0 120 120" width="28" height="28" aria-hidden="true" focusable="false">
+      <g fill="none" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M38 22 V98" stroke="#faf9f5" strokeWidth="40" />
+        <path d="M38 22 C104 22 104 98 38 98" stroke="#faf9f5" strokeWidth="40" />
+        <path d="M38 22 C104 22 104 98 38 98" stroke="#c8aa6e" strokeWidth="24" />
+        <path d="M38 22 V98" stroke="#8fb0e0" strokeWidth="24" />
+        <path d="M38 22 V48" stroke="#8fb0e0" strokeWidth="24" />
+        <path d="M38 98 C60 98 76 94 86 84" stroke="#c8aa6e" strokeWidth="24" opacity=".85" />
+      </g>
+    </svg>
+  );
+}

@@ -157,9 +157,15 @@ export function decodeBase64(text: unknown): Uint8Array | null {
 }
 
 /**
- * The `ductus-protocol` one tab speaks to the commit route. It starts at "2"
- * and turns to "1" only on a 426 `upgrade_required` answered to "2"; nothing
- * else changes it, and it never goes back to "2" within the tab.
+ * The `ductus-protocol` one tab speaks to the commit route. It starts at
+ * `start` and, from "2", turns to "1" only on a 426 `upgrade_required`
+ * answered to "2"; nothing else changes it, and it never goes back to "2"
+ * within the tab. A state that starts at "1" never probes "2".
+ *
+ * SKP-8: the tab's state is `tabCommitProtocol` of
+ * packages/app/src/host/editor/evidence-protocol.ts, which starts at "1"
+ * unless the client is built to probe "2". The default "2" here is only for
+ * a caller without a tab (the editor-core test kit).
  *
  * DAN-595 (QA c.6731112408): until the server has answered "2" once, only one
  * request of the tab goes out under "2" (`probe`); every other send waits for
@@ -175,8 +181,8 @@ export type CommitProtocol = {
   probe: Promise<void> | null;
 };
 
-export function createCommitProtocol(): CommitProtocol {
-  return { version: DUCTUS_ASYNC_COMMIT_PROTOCOL, agreed: false, probe: null };
+export function createCommitProtocol(start: ProtocolVersion = DUCTUS_ASYNC_COMMIT_PROTOCOL): CommitProtocol {
+  return { version: start === DUCTUS_PROTOCOL_VERSION ? DUCTUS_PROTOCOL_VERSION : DUCTUS_ASYNC_COMMIT_PROTOCOL, agreed: false, probe: null };
 }
 
 /**
@@ -411,7 +417,7 @@ export function commitOutcomeFrom(
  * could not be made or whose answer was lost is `transport_error`; an input
  * the contract refuses is never sent and is `invalid`.
  *
- * `protocol` is the tab's own (one per tab, `evidence-session-deps.ts`). A 426 `upgrade_required`
+ * `protocol` is the tab's own (one per tab, host/editor/evidence-protocol.ts). A 426 `upgrade_required`
  * to "2" is answered before the route reads the body, so nothing was stored:
  * the identical body, same key included, goes once more under "1", and
  * "1" stays for the tab. A 426 to "1" is `invalid` as before.
