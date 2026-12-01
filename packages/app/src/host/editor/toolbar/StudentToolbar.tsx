@@ -10,7 +10,7 @@
 // phone gets "Brzi alati" above the keyboard. Only actions this editor has are offered; the rest stay hidden.
 import "./text-size.css";
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Button, ContextMenu, Dialog, type MenuEntry, type MenuPoint, type ShellTheme } from "@ductura/ui";
 import type { Editor } from "@tiptap/core";
@@ -83,7 +83,7 @@ import { LinkDialog } from "../link/LinkDialog";
 import { linkHr } from "../link/messages.hr";
 import { MOBILE_MORE } from "./quick-tools";
 import { canStep, DEFAULT_ZOOM, loadZoom, saveZoom, snapZoom, stepZoom, zoomPercent, zoomToast } from "./text-size";
-import { MobileQuickBar } from "./ToolbarBehaviour";
+import { MobileQuickBar, ToolbarMenuLayer } from "./ToolbarBehaviour";
 import { ToolbarBookmarks } from "./ToolbarBookmarks";
 import { ToolbarCounters } from "./ToolbarCounters";
 import type { BlockStyle, ToolbarCommands, ToolbarState } from "./toolbar-model";
@@ -284,16 +284,17 @@ function Menu({ label, tool, items, onSelect, quick }: {
   quick?: { anchor: MenuPoint; close: () => void };
 }) {
   const [anchor, setAnchor] = useState<MenuPoint | null>(null);
+  const layer = useContext(ToolbarMenuLayer);
   const entries: MenuEntry[] = items.map((item) => "kind" in item ? item : { kind: "item", ...item });
   const close = () => { setAnchor(null); quick?.close(); };
-  const menu = <ContextMenu anchor={quick?.anchor ?? anchor} entries={entries} label={label} onClose={close} onSelect={onSelect} />;
+  const menu = <ContextMenu anchor={quick?.anchor ?? anchor} entries={entries} label={label} followAnchor={Boolean(layer && !quick)} onClose={close} onSelect={onSelect} />;
   return (
     <>
       <Button tone="quiet" aria-haspopup="menu" aria-expanded={anchor !== null} aria-label={`${label} ▾`} data-tool={tool} title={label}
         // The button takes the focus (Safari leaves it on the text): the menu hands it back there, and a scroll of
         // the sheet, which does not hold the button, leaves the menu open.
-        onClick={(e) => { const b = e.currentTarget.getBoundingClientRect(); e.currentTarget.focus(); setAnchor({ x: b.left, y: b.bottom }); }}>{label} ▾</Button>
-      {quick ? createPortal(menu, document.body) : menu}
+        onClick={(e) => { const b = e.currentTarget.getBoundingClientRect(); e.currentTarget.focus({ preventScroll: true }); setAnchor({ x: b.left, y: b.bottom }); }}>{label} ▾</Button>
+      {quick ? createPortal(menu, document.body) : layer ? createPortal(menu, layer) : menu}
     </>
   );
 }

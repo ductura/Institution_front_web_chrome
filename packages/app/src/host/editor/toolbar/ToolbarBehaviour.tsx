@@ -3,7 +3,8 @@
 // WEB-2131 (par-e-traka): the behaviour around the @ductura/ui toolbar: the tool tip, the look of the buttons,
 // "Više" and the customise dialog, the context button, the quick bar on a phone and the text size. The shell hands
 // in the editor's state and commands; nothing here reads or writes the document.
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
+import { createPortal } from "react-dom";
 import { Button, ContextMenu, Dialog, EditorToolbar, type EditorToolbarGroup, type MenuEntry, type MenuPoint } from "@ductura/ui";
 
 import { contextButton, type ContextAction, type CursorPlace } from "./context-button";
@@ -18,6 +19,7 @@ import { canStep, stepZoom, zoomPercent } from "./text-size";
 import styles from "./ToolbarBehaviour.module.css";
 
 const MORE_ID = "more";
+export const ToolbarMenuLayer = createContext<HTMLElement | null>(null);
 const PHONE = "(max-width: 640px)";
 const onPhone = () => window.matchMedia(PHONE).matches;
 const subscribePhone = (change: () => void) => {
@@ -158,16 +160,18 @@ function ContextButton({ place, editable, hide = [], onAction }: {
   onAction: (id: ContextAction) => void;
 }) {
   const [anchor, setAnchor] = useState<MenuPoint | null>(null);
+  const layer = useContext(ToolbarMenuLayer);
   const model = contextButton(place, editable);
   const items = model?.items.filter((i) => !hide.includes(i.id as ContextAction)) ?? [];
   if (model === null || items.length === 0) return null;
   const entries: MenuEntry[] = items.map((i) => ({ kind: "item", id: i.id, label: i.checked ? `✓ ${i.label}` : i.label, hint: i.hint }));
+  const menu = <ContextMenu anchor={anchor} entries={entries} label={model.label} followAnchor={Boolean(layer)} onClose={() => setAnchor(null)}
+    onSelect={(id) => { setAnchor(null); onAction(id as ContextAction); }} />;
   return (
     <span className={styles.ctx}>
       <Button tone="quiet" aria-haspopup="menu" title={model.description}
         onClick={(e) => { const b = e.currentTarget.getBoundingClientRect(); setAnchor({ x: b.left, y: b.bottom }); }}>{model.label} ▾</Button>
-      <ContextMenu anchor={anchor} entries={entries} label={model.label} onClose={() => setAnchor(null)}
-        onSelect={(id) => { setAnchor(null); onAction(id as ContextAction); }} />
+      {layer ? createPortal(menu, layer) : menu}
     </span>
   );
 }
@@ -239,6 +243,7 @@ export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], f
   const [readingOpen, setReadingOpen] = useState(false);
   const [moreAt, setMoreAt] = useState<MenuPoint | null>(null);
   const [mobileTop, setMobileTop] = useState<number | null>(null);
+  const [menuLayer, setMenuLayer] = useState<HTMLDivElement | null>(null);
   const folded = useFold(wrap, fit, groups, prefs);
   const arranged = arrangeToolbar(groups, prefs, fit ? folded : collapsed);
   const moreGroup: EditorToolbarGroup = { id: "more", label: t.more, actions: [{
@@ -325,9 +330,14 @@ export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], f
               closeMore();
               moreButton.current?.focus();
             }}>
-            {moreItems.map((item) => <Button key={item.id} tone="quiet" disabled={item.disabled} onClick={() => selectMore(item.id)}>{item.label}</Button>)}
-            {context}
-            {overflowTools}
+            <div className={styles.overflowContent}>
+              {moreItems.map((item) => <Button key={item.id} tone="quiet" disabled={item.disabled} onClick={() => selectMore(item.id)}>{item.label}</Button>)}
+              <ToolbarMenuLayer.Provider value={menuLayer}>
+                {context}
+                {overflowTools}
+              </ToolbarMenuLayer.Provider>
+            </div>
+            <div ref={setMenuLayer} />
           </div>
       ) : (
         <>

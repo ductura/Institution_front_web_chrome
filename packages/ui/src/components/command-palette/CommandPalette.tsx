@@ -50,7 +50,11 @@ export function CommandPalette({ open, commands, inputLabel = "Pretraga naredbi"
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
-    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    if (event.key === "Escape") {
+      // Search inputs otherwise consume Escape to clear their text before the dialog handles it.
+      event.preventDefault();
+      onClose();
+    } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       setActive(moveIndex(flat, active, event.key === "ArrowDown" ? 1 : -1));
     } else if (event.key === "Enter") {

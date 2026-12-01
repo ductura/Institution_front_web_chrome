@@ -11,6 +11,8 @@ export type ContextMenuProps = {
   entries: readonly MenuEntry[];
   /** The menu's accessible name. */
   label: string;
+  /** Keep attached to a toolbar button while its enclosing popover scrolls. */
+  followAnchor?: boolean;
   onSelect: (id: string) => void;
   onClose: () => void;
 };
@@ -27,9 +29,10 @@ function menuStyle(at: Point, hidden: boolean): CSSProperties {
  * over the enabled items (disabled ones are shown but skipped and do nothing), Enter or Space
  * picks, Escape and Tab close it, and the focus goes back to what had it.
  */
-export function ContextMenu({ anchor, entries, label, onSelect, onClose }: ContextMenuProps) {
+export function ContextMenu({ anchor, entries, label, followAnchor = false, onSelect, onClose }: ContextMenuProps) {
   const ref = useRef<HTMLDivElement>(null);
   const previous = useRef<Element | null>(null);
+  const attached = useRef<{ anchor: Point; rect: DOMRect } | null>(null);
   const [placed, setPlaced] = useState<Point | null>(null);
   const open = anchor !== null;
   // The owner usually passes a new onClose on every render. The dismiss listeners read the latest one
@@ -44,9 +47,15 @@ export function ContextMenu({ anchor, entries, label, onSelect, onClose }: Conte
     const menu = ref.current;
     if (!open || menu === null || anchor === null) return setPlaced(null);
     previous.current = document.activeElement;
+    const origin = previous.current;
+    const rect = origin instanceof HTMLElement && origin !== document.body ? origin.getBoundingClientRect() : null;
+    attached.current = followAnchor && rect && Math.abs(rect.left - anchor.x) < 2 &&
+      Math.min(Math.abs(rect.bottom - anchor.y), Math.abs(rect.top - anchor.y)) < 2
+      ? { anchor, rect }
+      : null;
     const { width, height } = menu.getBoundingClientRect();
     setPlaced(placeMenu(anchor, { width, height }, { width: window.innerWidth, height: window.innerHeight }));
-  }, [open, anchor]);
+  }, [open, anchor, followAnchor]);
 
   useEffect(() => {
     const menu = ref.current;
@@ -62,6 +71,17 @@ export function ContextMenu({ anchor, entries, label, onSelect, onClose }: Conte
       if (target instanceof Node && menu.contains(target)) return;
       const origin = previous.current;
       if (target instanceof Element && origin instanceof Element && origin !== document.body && !target.contains(origin)) return;
+      const attachment = attached.current;
+      if (attachment && origin?.isConnected) {
+        const rect = origin.getBoundingClientRect();
+        const point = {
+          x: attachment.anchor.x + rect.left - attachment.rect.left,
+          y: attachment.anchor.y + rect.top - attachment.rect.top,
+        };
+        const { width, height } = menu.getBoundingClientRect();
+        setPlaced(placeMenu(point, { width, height }, { width: window.innerWidth, height: window.innerHeight }));
+        return;
+      }
       close.current();
     };
     const resize = () => close.current();

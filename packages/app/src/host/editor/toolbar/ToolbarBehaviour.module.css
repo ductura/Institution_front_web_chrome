@@ -2,22 +2,28 @@
 .wrap { position: relative; }
 .wrap[data-compact="true"] { flex: 1 1 100%; min-width: 0; width: 100%; }
 .overflow:popover-open {
-  display: grid;
-  gap: 2px;
+  display: block;
   position: fixed;
   inset-inline: auto 8px;
   inset-block-end: auto;
   margin: 0;
   box-sizing: border-box;
   width: min(320px, calc(100vw - 16px));
-  max-height: 65vh;
-  overflow: auto;
-  padding: 6px;
+  overflow: visible;
+  padding: 0;
   color: var(--ink);
   background: var(--chrome);
   border: 1px solid var(--rule-2);
   border-radius: var(--radius-card);
   box-shadow: var(--glass-float);
+}
+.overflowContent {
+  display: grid;
+  gap: 2px;
+  max-height: 65vh;
+  overflow: auto;
+  padding: 6px;
+  border-radius: inherit;
 }
 .wrap[data-compact="true"] .overflow button { min-width: 44px; min-height: 44px; }
 .wrap[data-compact="true"] .overflow [data-tool-sep] { display: none; }
