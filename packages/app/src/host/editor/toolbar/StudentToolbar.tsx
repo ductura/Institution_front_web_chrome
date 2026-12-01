@@ -10,7 +10,7 @@
 // phone gets "Brzi alati" above the keyboard. Only actions this editor has are offered; the rest stay hidden.
 import "./text-size.css";
 
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { Button, ContextMenu, Dialog, type MenuEntry, type MenuPoint, type ShellTheme } from "@ductura/ui";
 import type { Editor } from "@tiptap/core";
 
@@ -24,6 +24,8 @@ import { useV3EditorDialogs, type FootnoteDialogComponent } from "@/components/e
 import { EditorCitationSettings } from "@/components/editor/parts/EditorCitationSettings";
 import { EditorWorkParts } from "@/components/editor/parts/EditorWorkParts";
 import { workPartsMessages } from "@/components/editor/parts/messages.hr";
+import type { ContextualWorkPart } from "@/components/editor/parts/WorkPartsDialog";
+import { useWorkPartLinks } from "@/components/editor/parts/useWorkPartLinks";
 import { setSheetTheme, useSheetTheme } from "@/components/shell/useSheetTheme";
 import {
   convertBlock, glyphOf, insertChar, insertHole, pushRecent, readRecent, SPECIAL_CHARS, writeRecent,
@@ -313,6 +315,11 @@ export function StudentToolbar({ workPartsKey, footnoteDialog, confirmedWorkSche
   const skeletonState = useSkeletonAvailability(editor, workProfile ?? profileById(DEFAULT_PROFILE_ID) ?? null);
   const latexStyle = useLatexStyle(typeof window === "undefined" ? null : assignmentIdFromPath(window.location.pathname));
   const [dialog, setDialog] = useState<"parts" | "citation" | "reading" | "skeleton" | "structure" | "pageFormat" | "phrases" | null>(null);
+  const [partTarget, setPartTarget] = useState<ContextualWorkPart | null>(null);
+  const openWorkParts = useCallback((part: ContextualWorkPart | null) => {
+    setPartTarget(part);
+    setDialog("parts");
+  }, []);
   // ED-127: the selection the link goes on, kept while its dialog has the focus.
   const [linkAt, setLinkAt] = useState<{ from: number; to: number; href: string } | null>(null);
   const [recent, setRecent] = useState<string[]>(() => readRecent());
@@ -321,6 +328,7 @@ export function StudentToolbar({ workPartsKey, footnoteDialog, confirmedWorkSche
   useEffect(() => { setPaged(readPaged()); return watchPaged(setPaged); }, []);
   const pageFormat = useMemo(() => pageFormatOf(workProfile ?? profileById(DEFAULT_PROFILE_ID) ?? null), [workProfile]);
   const writeOk = live(editor) && state.editable;
+  useWorkPartLinks(editor, writeOk, openWorkParts);
   const toast = useStudentToast();
   const openFind = useOpenFind();
   // ED-30: the bar's tool choice and look, kept in this browser (toolbar-prefs).
@@ -447,7 +455,7 @@ export function StudentToolbar({ workPartsKey, footnoteDialog, confirmedWorkSche
         if (id === "cite" || id === "newSource") { if (writeOk) insertSourceAction(editor, id); }
         else if (id === "footnote") v3.openInsert?.("footnote");
         else if (id === "xref") v3.openInsert?.("crossReference");
-        else if (id === "workParts" && writeOk) setDialog("parts");
+        else if (id === "workParts" && writeOk) openWorkParts(null);
         else if (id === "formula" || id === "inlineFormula") formula.open(id === "formula" ? "block" : "inline");
         else if (id === "chem") formula.openChem();
         else if (id === "codeBlock" && writeOk) code.open(code.inBlock);
@@ -537,7 +545,7 @@ export function StudentToolbar({ workPartsKey, footnoteDialog, confirmedWorkSche
           else if (id === "bold") run.toggleBold();
           else if (id === "italic") run.toggleItalic();
         }} />
-      {dialog === "parts" && editor && <EditorWorkParts editor={editor} storageKey={workPartsKey} onClose={() => setDialog(null)} />}
+      {dialog === "parts" && editor && <EditorWorkParts editor={editor} storageKey={workPartsKey} initialPart={partTarget} onClose={() => setDialog(null)} />}
       {dialog === "skeleton" && editor && <SkeletonDialog editor={editor} profile={workProfile ?? profileById(DEFAULT_PROFILE_ID) ?? null} onClose={() => setDialog(null)} />}
       {dialog === "structure" && (
         <Dialog open title={toolbarBehaviourHr.viewStructure} onClose={() => setDialog(null)}

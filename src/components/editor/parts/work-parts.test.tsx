@@ -16,6 +16,7 @@ it("shows the declaration template and keeps disabled text fields out of the dia
     }} />);
   expect(html).toContain('placeholder="Tekst za izmišljeni rad."');
   expect(html).toContain("Izmišljeni životopis");
+  expect(html).toContain('placeholder="Kratak životopis u trećem licu"');
   expect(html).not.toContain("Skrivena zahvala");
   expect(html).not.toContain("Tekst zahvale");
   expect(html.match(/<input[^>]*\bchecked=""/g)).toHaveLength(4);
