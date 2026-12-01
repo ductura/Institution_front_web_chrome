@@ -158,13 +158,13 @@ export function ChapterPanel({ workId }: { workId: string }) {
       <Popover open={menu} anchor={menuAnchor} label={t.chapter.moreLabel} onClose={closeMenu}>
         <div ref={menuBox} className={styles.menu} role="group" aria-label={t.chapter.moreLabel}>
           <p className={styles.menuTitle}>{entry.title.trim() === "" ? t.chapter.untitled : entry.title}</p>
-          <div className={styles.row}>
+          <div className={`${styles.row} ${styles.stateRow}`}>
             <Select label={t.chapter.state} value={state} disabled={!live}
               options={CHAPTER_STATES.map((s) => ({ value: s, label: t.chapter.states[s] }))}
               onChange={(e) => { setStates({ ...states, [entry.key]: e.currentTarget.value as ChapterState }); setMessage(t.chapter.saved); }} />
             <span className={styles.row}>
-              <Button tone="quiet" disabled={!live} aria-keyshortcuts="Alt+Shift+ArrowUp" onClick={() => move("up")}>↑<span className="sr-only"> {t.chapter.moveUp}</span></Button>
-              <Button tone="quiet" disabled={!live} aria-keyshortcuts="Alt+Shift+ArrowDown" onClick={() => move("down")}>↓<span className="sr-only"> {t.chapter.moveDown}</span></Button>
+              <Button tone="quiet" className={styles.mini} disabled={!live} aria-keyshortcuts="Alt+Shift+ArrowUp" onClick={() => move("up")}>↑<span className="sr-only"> {t.chapter.moveUp}</span></Button>
+              <Button tone="quiet" className={styles.mini} disabled={!live} aria-keyshortcuts="Alt+Shift+ArrowDown" onClick={() => move("down")}>↓<span className="sr-only"> {t.chapter.moveDown}</span></Button>
             </span>
           </div>
           {/* Saved on each change as well: a click outside closes the menu before the field could lose its focus. */}
