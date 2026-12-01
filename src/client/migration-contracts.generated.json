@@ -28485,7 +28485,7 @@
     },
     "responses": {
       "200": {
-        "description": "the changes since the last review",
+        "description": "the changes of the round since the last review, between two submitted revisions. fromRevision is the last submission at or before reviewedRevision and toRevision is the last submission of the work. currentRevision reports how far the live text is. blocks and moves describe only the submitted range. If a submission is missing or the range is empty, changed is false and both lists are empty. The server always sends fromRevision and toRevision. moves names blocks that kept their id. moved means the same text at another position. changed means the same id with different text. changed is true if there is a move entry or a block is added or removed, including when moved blocks have identical text. from and to give the block index and nearest preceding heading (null before the first heading) in the two submitted revisions.",
         "content": {
           "application/json": {
             "schema": {
@@ -28514,6 +28514,30 @@
                   "minimum": 0,
                   "maximum": 9007199254740991,
                   "type": "integer"
+                },
+                "fromRevision": {
+                  "anyOf": [
+                    {
+                      "minimum": 1,
+                      "maximum": 9007199254740991,
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "toRevision": {
+                  "anyOf": [
+                    {
+                      "minimum": 1,
+                      "maximum": 9007199254740991,
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "changed": {
                   "type": "boolean"
@@ -28610,6 +28634,89 @@
                         }
                       }
                     ]
+                  }
+                },
+                "moves": {
+                  "maxItems": 10000,
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "nodeId",
+                      "state",
+                      "from",
+                      "to"
+                    ],
+                    "properties": {
+                      "nodeId": {
+                        "minLength": 1,
+                        "maxLength": 64,
+                        "type": "string"
+                      },
+                      "state": {
+                        "anyOf": [
+                          {
+                            "const": "moved",
+                            "type": "string"
+                          },
+                          {
+                            "const": "changed",
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "from": {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "position",
+                          "heading"
+                        ],
+                        "properties": {
+                          "position": {
+                            "minimum": 0,
+                            "maximum": 10000,
+                            "type": "integer"
+                          },
+                          "heading": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      "to": {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "position",
+                          "heading"
+                        ],
+                        "properties": {
+                          "position": {
+                            "minimum": 0,
+                            "maximum": 10000,
+                            "type": "integer"
+                          },
+                          "heading": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    }
                   }
                 }
               }
