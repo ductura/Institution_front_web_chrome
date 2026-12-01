@@ -6,6 +6,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { RevisionRequest } from "@/client/revision-requests";
+import { fakeCommentBankPort, FAKE_BANK } from "../comment-bank/fake-port";
+import { commentBankMessages as bankText } from "../comment-bank/messages.hr";
 import { revisionMessages as t } from "./messages.hr";
 import type { ActionOutcome, RevisionPort } from "./port";
 import RevisionSection, { type RevisionSlots } from "./RevisionSection";
@@ -154,5 +156,36 @@ describe("Povuci zahtjev", () => {
       act(() => root?.unmount());
       host?.remove();
     }
+  });
+});
+
+describe("Iz banke u uputi za doradu", () => {
+  const textarea = () => dialog()!.querySelector("textarea") as HTMLTextAreaElement;
+  async function open() {
+    const { port } = portWith(() => [], async () => "ok");
+    host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    const slots = (x: RevisionSlots) => h(Fragment, null, x.action, x.banner, x.dialog);
+    await act(async () => { root!.render(h(RevisionSection, { documentId: "izmisljeni-rad-0001", current: () => true, port, bank: fakeCommentBankPort(), children: slots })); });
+    await act(async () => {});
+    await click(t.ask);
+  }
+  const type = async (value: string) => {
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(textarea(), value);
+      textarea().dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  };
+
+  it("puts the chosen bank text into the instruction after what the teacher wrote", async () => {
+    await open();
+    await type("Dopunite uvod.");
+    await click(bankText.pickerOpen);
+    // The picker dialog is the last open dialog; the second "Umetni" belongs to the second entry.
+    const insert = [...document.body.querySelectorAll("button")].filter((b) => b.textContent === bankText.pickerInsert);
+    await act(async () => { insert[1]!.click(); });
+    await act(async () => {});
+    expect(textarea().value).toBe(`Dopunite uvod.\n\n${FAKE_BANK[1]!.body}`);
   });
 });

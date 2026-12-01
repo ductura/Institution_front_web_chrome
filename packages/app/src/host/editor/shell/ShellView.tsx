@@ -19,6 +19,7 @@ import { EditorShortcutListHost } from "../shortcuts/EditorShortcutListHost";
 import { outlineOnly, setOutlineOnly, watchOutlineOnly } from "./outline-only";
 import { shellHr as t } from "./messages.hr";
 import styles from "./ShellView.module.css";
+import prototype from "./Prototip.module.css";
 import "./prototype-look.css";
 import {
   DEFAULT_VIEW, keepWidths, markEditorLook, readWidths, shellCss, watchWidths, WIDTH_KEYS, withWidth, type ShellMode, type ShellView as View, type Side,
@@ -46,8 +47,15 @@ export function ShellView({ children, teacherHref, mode = "write", editable = tr
   useEffect(() => () => setOutlineOnly(false), []);
   const [menuOpen, setMenuOpen] = useState(false);
   useEffect(() => setView((v) => ({ ...v, widths: readWidths() })), []);
-  // ED-PROTOTIP-USKLADI: the prototype's measures (prototype-look.css) while this workspace is open.
-  useEffect(() => markEditorLook(document.documentElement), []);
+  useEffect(() => {
+    const clearEditorLook = markEditorLook(document.documentElement);
+    const shellClass = prototype.proto;
+    if (shellClass) document.body.classList.add(shellClass);
+    return () => {
+      if (shellClass) document.body.classList.remove(shellClass);
+      clearEditorLook();
+    };
+  }, []);
   // ED-39: the dialog "Prilagodi panel" chooses the same widths; the menu follows it.
   useEffect(() => watchWidths((widths) => setView((v) => ({ ...v, widths }))), []);
   const [pagesOn, setPagesOn] = useState(false);
