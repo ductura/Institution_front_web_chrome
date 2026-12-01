@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import axe from "axe-core";
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -16,6 +17,21 @@ const BODY = {
   importId: I, manifestSha256: "a".repeat(64), source: "import", evidenceKind: "imported", fileFormat: "docx",
   content: { schemaVersion: 2, sources: [], nodes: [{ type: "paragraph", id: "p1", children: [{ type: "text", text: "Izmišljeni uvezeni odlomak.", marks: [] }] }] },
   traces: [], rawByteLength: 10, fileName: "rad.docx", baseRevision: 1, expiresAt: "2026-11-25T12:00:00.000Z",
+};
+
+const DOCX_REVIEW_BODY = {
+  importId: "44444444-4444-4444-8444-444444444444",
+  manifestSha256: "b".repeat(64),
+  source: "import", evidenceKind: "imported", fileFormat: "docx", rawByteLength: 4, fileName: "rad.docx", traces: [],
+  content: { schemaVersion: 4, sources: [], nodes: [
+    { type: "heading", id: "h1", level: 2, children: [{ type: "text", text: "Uvod", marks: ["imported"] }] },
+    { type: "paragraph", id: "p1", children: [
+      { type: "text", text: "Tekst", marks: ["imported"] },
+      { type: "footnote", text: "Prva fusnota" }, { type: "footnote", text: "Druga fusnota" },
+    ] },
+    { type: "table", id: "t1", rows: [["Ćelija"]], header: false, stripes: false, landscape: false },
+  ] },
+  omitted: [{ omittedKind: "comment", count: 2 }, { omittedKind: "image", count: 1 }],
 };
 
 let root: Root;
@@ -77,6 +93,8 @@ describe("ImportHost", () => {
     await choose("rad.docx");
     const dialog = document.querySelector("dialog")!;
     expect(dialog.textContent).toContain("rad.docx · 3 riječi");
+    expect(dialog.textContent).toContain("Detaljan pregled DOCX-a trenutačno nije dostupan.");
+    expect(dialog.textContent).not.toContain("Izostavljeno ili preneseno");
     expect(dialog.textContent).toContain("Pregled čeka Vašu potvrdu. Ništa nije dodano u rad.");
     expect(inserted).toEqual([]);
     await act(async () => button("Potvrdi uvoz").click());
@@ -84,6 +102,68 @@ describe("ImportHost", () => {
     expect(inserted).toEqual([[{ type: "paragraph", content: [{ type: "text", text: "Izmišljeni uvezeni odlomak." }] }]]);
     expect(document.querySelector("dialog")).toBeNull();
     expect(host.querySelector("[role=status]")?.textContent).toBe("Uvezeno 3 riječi, označeno kao uvezeno.");
+  });
+
+  it("shows DOCX counts accessibly and confirms only the text manifest", async () => {
+    const answers: Record<string, unknown> = {
+      "work.imports.post": { ok: true, status: 201, body: BODY },
+      "work.imports.preview.post": { ok: true, status: 200, body: DOCX_REVIEW_BODY },
+      "work.imports.confirm.post": { ok: true, status: 200, body: { importId: I, eventId: "e-1" } },
+    };
+    const call = vi.fn(async (id: string, _input: unknown) => answers[id]);
+    act(() => root.render(h(ImportHost, { documentId: D, api: call as unknown as Parameters<typeof ImportHost>[0]["api"] })));
+    act(() => { requestDialog("import"); });
+    await choose("rad.docx");
+
+    const dialog = document.querySelector("dialog")!;
+    expect([...dialog.querySelectorAll("li")].map((item) => item.textContent)).toEqual([
+      "Naslovi: 1", "Fusnote: 2", "Tablice: 1", "Odlomci: 1", "Komentari: 2", "Slike i crteži: 1",
+    ]);
+    expect(dialog.textContent).toContain("Fusnote i struktura tablica iz detaljnog pregleda još se ne mogu spremiti.");
+    expect(call.mock.calls.filter(([id]) => id.startsWith("work.imports.")).map(([id]) => id))
+      .toEqual(["work.imports.post", "work.imports.preview.post"]);
+    expect(inserted).toEqual([]);
+
+    const result = await axe.run(dialog, {
+      runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] },
+      rules: { "color-contrast": { enabled: false } }, // jsdom has no layout.
+    });
+    expect(result.violations.map(({ id, nodes }) => ({ id, targets: nodes.map((node) => node.target) }))).toEqual([]);
+
+    await act(async () => button("Potvrdi uvoz").click());
+    expect(call).toHaveBeenLastCalledWith("work.imports.confirm.post", {
+      params: { documentId: D, importId: I }, query: undefined, body: { importId: I, manifestSha256: BODY.manifestSha256 },
+    });
+    expect(inserted).toEqual([[{ type: "paragraph", content: [{ type: "text", text: "Izmišljeni uvezeni odlomak." }] }]]);
+  });
+
+  it("handles absent DOCX groups without showing zero counts", async () => {
+    const api = fakeApi({
+      "work.imports.post": { ok: true, status: 201, body: BODY },
+      "work.imports.preview.post": { ok: true, status: 200, body: {
+        ...DOCX_REVIEW_BODY, omitted: [], content: { ...DOCX_REVIEW_BODY.content, nodes: [] },
+      } },
+    });
+    act(() => root.render(h(ImportHost, { documentId: D, api })));
+    act(() => { requestDialog("import"); });
+    await choose("rad.docx");
+    const dialog = document.querySelector("dialog")!;
+    expect(dialog.textContent).toContain("U detaljnom pregledu nema elemenata za prikaz.");
+    expect(dialog.textContent).toContain("DOCX pregled ne navodi izostavljene elemente.");
+    expect(dialog.querySelector("li")).toBeNull();
+    expect(inserted).toEqual([]);
+  });
+
+  it("previews PDF without requesting DOCX details", async () => {
+    const call = vi.fn(async (id: string) => id === "work.imports.post"
+      ? { ok: true, status: 201, body: { ...BODY, fileFormat: "pdf", fileName: "rad.pdf" } } : undefined);
+    act(() => root.render(h(ImportHost, { documentId: D, api: call as unknown as Parameters<typeof ImportHost>[0]["api"] })));
+    act(() => { requestDialog("import"); });
+    await choose("rad.pdf");
+    expect(document.querySelector("dialog")?.textContent).toContain("rad.pdf · 3 riječi");
+    expect(document.querySelector("dialog")?.textContent).not.toContain("DOCX pregled");
+    expect(call.mock.calls.filter(([id]) => id.startsWith("work.imports.")).map(([id]) => id)).toEqual(["work.imports.post"]);
+    expect(inserted).toEqual([]);
   });
 
   it("refuses a wrong format or a file over 2 MB without a call, and says when import is not allowed", async () => {

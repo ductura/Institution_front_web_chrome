@@ -6,6 +6,7 @@
 // Both calls go through createApi with the generated contract, so an answer
 // of an unknown shape is "unavailable", never a partial preview.
 import { createApi } from "./api";
+import type { MigrationOperations } from "./migration-contract-types.generated";
 
 export type ImportFormat = "docx" | "pdf";
 /** The contract's ceiling: 2 MB of file is 2 796 204 characters of base64. */
@@ -18,6 +19,10 @@ export type ImportBlock =
   | { type: "paragraph" | "bulletItem" | "quote"; children: ImportText[] }
   | { type: "heading"; level: 1 | 2 | 3; children: ImportText[] };
 
+type DocxReviewBody = MigrationOperations["work.imports.preview.post"]["success"]["body"];
+/** The read-only review has its own manifest, which must never be confirmed. */
+export type DocxReview = Pick<DocxReviewBody, "content" | "omitted">;
+
 export type ImportPreview = {
   importId: string;
   manifestSha256: string;
@@ -26,6 +31,7 @@ export type ImportPreview = {
   blocks: ImportBlock[];
   words: number;
   expiresAt: string;
+  docxReview?: DocxReview;
 };
 export type ImportRefusalReason = "type" | "tooLarge" | "empty" | "unreadable" | "noTextLayer";
 
@@ -98,6 +104,21 @@ export async function previewImport(documentId: string, file: File, api: Api = c
     };
   } catch {
     return { kind: "unavailable" };
+  }
+}
+
+/** Additional DOCX structure for display only. Servers without this route still support the text import. */
+export async function reviewDocxImport(documentId: string, file: File, api: Api = createApi()): Promise<DocxReview | undefined> {
+  try {
+    const result = await api("work.imports.preview.post", {
+      params: { documentId }, query: undefined, body: { fileBase64: await fileBase64(file), fileName: file.name.slice(0, 1024) },
+    });
+    if (result.ok && result.status === 200) {
+      const { content, omitted } = result.body;
+      return { content, omitted };
+    }
+  } catch {
+    // The existing text preview is still usable.
   }
 }
 
