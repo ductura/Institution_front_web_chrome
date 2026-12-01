@@ -15,6 +15,7 @@ import {
 import { n17Messages as text } from "./messages.hr";
 import { useNarrow } from "../work/review/CardTable";
 import cardStyles from "../work/review/card-table.module.css";
+import styles from "./overview.module.css";
 
 /**
  * N-17 "Zbirni pregled" (WEB-2149): one card per assignment with a meta line and a six-column table,
@@ -81,7 +82,7 @@ export default function N17Overview({ port = unavailablePort }: { port?: N17Port
             <section key={card.assignmentId} className="card" aria-labelledby={`n17-${card.assignmentId}`} data-testid="n17-card">
               <h2 id={`n17-${card.assignmentId}`}>{text.cardTitle(card.courseName, card.title)}</h2>
               {cardDeadline(card, Date.now()) === null ? null : <p className="meta">{cardDeadline(card, Date.now())}</p>}
-              <div className="acts" role="group" aria-label={`${text.taskActions}: ${card.title}`}>
+              <div className={`acts ${styles.taskActions}`} role="group" aria-label={`${text.taskActions}: ${card.title}`}>
                 <a className="btn secondary small" href={task(card.assignmentId, "predaje")}>{text.submissions}</a>
                 {card.role === "holder" ? <a className="btn secondary small" href={task(card.assignmentId, "produljenje")}>{text.extension}</a> : null}
                 {card.role === "holder" ? <a className="btn secondary small" href={task(card.assignmentId, "merlin")}>{text.merlin}</a> : null}

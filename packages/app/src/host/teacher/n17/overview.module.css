@@ -1,0 +1,4 @@
+/* Keep N17 actions outside the rail while SideShell changes viewport mode. */
+:global([data-mode="desktop"] [data-page]):has(.taskActions) {
+  transform: none !important;
+}
