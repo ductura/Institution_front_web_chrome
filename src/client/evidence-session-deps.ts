@@ -24,7 +24,10 @@ import { createDrainRunner, type DrainJournal } from "../../packages/editor-core
 import { createEvidenceTransport, evidenceVerifierFor } from "../../packages/editor-core/src/sync/runner/evidence-transport";
 
 import { browserTransport, responseMatches } from "./api";
-import { createCommitProtocol, openWork, type FetchLike } from "./evidence-ingest";
+// SKP-8: the tab's one commit protocol state, shared with the sheet and slides pages.
+import { tabCommitProtocol } from "../../packages/app/src/host/editor/evidence-protocol";
+
+import { openWork, type FetchLike } from "./evidence-ingest";
 import { readOnline, type OnlineSource } from "./online-status";
 
 /** The commit route: its operation and the end of its path. */
@@ -57,14 +60,6 @@ async function declaredNotAccepting(response: Response): Promise<boolean> {
     return false;
   }
 }
-
-/**
- * DAN-595 (QA c.6730803432): one `Ductus-Protocol` state for the life of the
- * tab, not one per opened work. A 426 to "2" keeps the tab on "1" until a
- * reload, also for a work opened again through client-side navigation, so the
- * tab pays that 426 once.
- */
-const tabCommitProtocol = createCommitProtocol();
 
 /**
  * 3d-2c2a §4, O1 (a) (#476 c.6397490151): the commit client maps a 409
@@ -197,6 +192,11 @@ export function browserEvidenceSessionDeps(input: BrowserEvidenceInput): Evidenc
       onOnline: (listener) => {
         source.addEventListener("online", listener);
         return () => source.removeEventListener("online", listener);
+      },
+      // WEB-SAVE-STATUS-OFFLINE-UZROK: a step in flight stops showing SYNCING when the network goes.
+      onOffline: (listener) => {
+        source.addEventListener("offline", listener);
+        return () => source.removeEventListener("offline", listener);
       },
     },
   };

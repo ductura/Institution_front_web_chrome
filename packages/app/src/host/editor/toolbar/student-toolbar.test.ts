@@ -87,7 +87,7 @@ describe("student toolbar over the editor", () => {
   it("keeps the labels and the shortcuts of the copied toolbar", () => {
     const e = editorWith();
     const groups = toolbarGroups(toolbarStateOf(stateOf(e)), toolbarCommands(e));
-    const shown = groups.flatMap((g) => g.actions.map((a) => ({ ...a, label: KEPT_LABELS[a.id as keyof typeof KEPT_LABELS] ?? a.label })));
+    const shown = groups.flatMap((g) => [...(g.choice?.options ?? []), ...g.actions].map((a) => ({ ...a, shortcut: "shortcut" in a ? a.shortcut : undefined, label: KEPT_LABELS[("id" in a ? a.id : a.value) as keyof typeof KEPT_LABELS] ?? a.label })));
     for (const tool of TOOLS.filter((t) => t.key !== "blockStyle")) {
       const action = shown.find((a) => a.label === tool.label);
       expect(action, tool.label).toBeTruthy();
@@ -123,25 +123,29 @@ describe("student toolbar over the editor", () => {
       { id: "footnote", label: "Fusnota" },
       // F4-PM2-R05: Slika is the host's own item now (image/ImageHost), not a pending one.
       { id: "image", label: "Slika" },
+      // ED-84: Tablica is the host's own item now (table/TableHost), placed in the prototype's order.
+      { id: "table", label: "Tablica…" },
       { id: "hole", label: "Za provjeru" },
       { id: "workParts", label: "Dijelovi rada", disabled: true },
     ]);
     expect(items.map((i) => i.label)).toEqual([
-      "Navod", "Novi izvor", "Tablica", "Slika", "Fusnota", "Za provjeru", "Fraza", "Inačica odlomka", "Dijelovi rada",
+      "Navod", "Novi izvor", "Tablica…", "Slika", "Fusnota", "Za provjeru", "Fraza", "Inačica odlomka", "Dijelovi rada",
     ]);
     for (const id of PENDING_INSERTS) {
       expect(items.find((i) => i.id === id)).toMatchObject({ disabled: true, hint: "nedostupno" });
     }
     expect(PENDING_INSERTS as readonly string[]).not.toContain("cite");
     expect(PENDING_INSERTS as readonly string[]).not.toContain("newSource");
+    expect(PENDING_INSERTS as readonly string[]).not.toContain("table");
+    expect(items.find((i) => i.id === "table")!.disabled).toBeUndefined();
     expect(items.find((i) => i.id === "cite")!.disabled).toBeUndefined();
     expect(items.find((i) => i.id === "footnote")!.disabled).toBeUndefined();
     expect(items.find((i) => i.id === "workParts")!.disabled).toBe(true);
   });
 
   it("keeps the host's own item when it can do one of the pending ones", () => {
-    const items = withPendingInserts([{ id: "table", label: "Tablica" }]);
-    expect(items.filter((i) => i.id === "table")).toEqual([{ id: "table", label: "Tablica" }]);
+    const items = withPendingInserts([{ id: "phrase", label: "Fraza" }]);
+    expect(items.filter((i) => i.id === "phrase")).toEqual([{ id: "phrase", label: "Fraza" }]);
   });
 
   it("says how the copy went", () => {

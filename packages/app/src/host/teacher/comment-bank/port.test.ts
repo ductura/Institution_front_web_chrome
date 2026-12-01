@@ -147,6 +147,15 @@ describe("comment bank port (WEB-1704)", () => {
     expect(log).toEqual([]);
   });
 
+  it("reads a 422 on a valid input as a full bank, other refusals as before", async () => {
+    const answer = (status: number) => commentBankPortFor(() => stub({ "teacher.comment-bank.post": () => ({ ok: false, status }) }));
+    const input = { text: "Tekst", kind: "sugg", label: null } as const;
+    expect(await saveBankEntry(answer(422), input)).toEqual({ kind: "full" });
+    expect(await saveBankEntry(answer(401), input)).toEqual({ kind: "signedOut" });
+    expect(await saveBankEntry(answer(403), input)).toEqual({ kind: "rejected" });
+    expect(await saveBankEntry(answer(503), input)).toEqual({ kind: "unknown" });
+  });
+
   it("saves a new entry as the server named it, and is unknown when the answer names none", async () => {
     const good = commentBankPortFor(() => stub({ "teacher.comment-bank.post": () => ({ ok: true, status: 201, body: { id: C1, createdAt: "2026-11-23T10:00:00.000Z" } }) }));
     expect(await saveBankEntry(good, { text: "Tekst", kind: "sugg", label: null })).toEqual({

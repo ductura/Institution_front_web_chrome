@@ -35,8 +35,12 @@ export function EditorToolbarHost({ state, commands, behaviour, label, labels, o
   omit?: readonly string[];
 }) {
   const groups = toolbarGroups(state, commands)
-    .map((g) => ({ ...g, actions: g.actions.filter((a) => !omit?.includes(a.id)).map((a) => (labels?.[a.id] ? { ...a, label: labels[a.id]! } : a)) }))
-    .filter((g) => g.actions.length > 0);
+    .map((g) => ({
+      ...g,
+      actions: g.actions.filter((a) => !omit?.includes(a.id)).map((a) => (labels?.[a.id] ? { ...a, label: labels[a.id]! } : a)),
+      choice: g.choice && { ...g.choice, options: g.choice.options.map((o) => (labels?.[o.value] ? { ...o, label: labels[o.value]! } : o)) },
+    }))
+    .filter((g) => g.actions.length > 0 || g.choice);
   if (!behaviour) return <EditorToolbar groups={groups} label={label} />;
   return <ToolbarWithBehaviour groups={groups} editable={state.editable} label={label} {...behaviour} />;
 }

@@ -182,3 +182,78 @@ export function extensionText(note: ExtensionNote, format: (iso: string) => stri
     ? t.extensionNoReason.replace("{prev}", prev).replace("{scope}", scope)
     : t.extension.replace("{prev}", prev).replace("{reason}", t.extensionReason[note.reasonId]).replace("{scope}", scope);
 }
+
+/**
+ * VIZ-UPIS-MJESTO-3: the courses whose name contains the query (case and diacritics do not matter, so "fonetika"
+ * finds "Fonetika i fonologija" and "casovi" finds "časovi"). An empty or blank query matches nothing: the search
+ * panel offers courses only once the student has typed something.
+ */
+export function matchCourses<T extends { name: string }>(courses: readonly T[], query: string): T[] {
+  const q = foldName(query.trim());
+  if (q === "") return [];
+  return courses.filter((c) => foldName(c.name).includes(q));
+}
+
+function foldName(text: string): string {
+  return text.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase();
+}
+
+// ---- VIZ-KARTICA-KOLEGIJA: the course card (stol-kartica.html) -----------------------------------
+
+export type OpenDeadline = { id: string; title: string; dueAt: string };
+export type CardWorkState = "not_started" | "in_progress" | "submitted";
+
+/**
+ * The deadlines still ahead for one course, nearest first: not submitted (by the work states, when they are
+ * proven) and not yet past. The deadline in force is the extended one. Past ones are left out: the row of the
+ * task already says "Rok je prošao".
+ */
+export function openDeadlines(
+  assignments: readonly { id: string; title: string; dueAt: string; extendedDueAt?: string | null }[],
+  states: ReadonlyMap<string, CardWorkState> | null | undefined,
+  now: number | Date,
+): OpenDeadline[] {
+  const at = typeof now === "number" ? now : now.getTime();
+  return assignments
+    .filter((a) => states?.get(a.id) !== "submitted")
+    .map((a) => ({ id: a.id, title: a.title, dueAt: effectiveDue(a.dueAt, a.extendedDueAt) }))
+    .filter((d) => Number.isFinite(Date.parse(d.dueAt)) && Date.parse(d.dueAt) >= at)
+    .sort((x, y) => Date.parse(x.dueAt) - Date.parse(y.dueAt));
+}
+
+/** Whole started days to the deadline (at least 1), or 0 when it falls on today's date in Zagreb. */
+export function daysUntil(dueIso: string, now: number | Date): number {
+  const due = Date.parse(dueIso);
+  const at = typeof now === "number" ? now : now.getTime();
+  if (sameZagrebDay(due, at)) return 0;
+  return Math.max(1, Math.ceil((due - at) / 86_400_000));
+}
+
+/** The gold badge only for a deadline within 3 days (today included). */
+export function isNearDays(days: number): boolean {
+  return days <= 3;
+}
+
+const unitOf = (n: number): string => (n % 10 === 1 && n % 100 !== 11 ? t.dayOne : t.dayMany);
+
+/** "danas", "1 dan", "11 dana" for the badge. */
+export function daysBadge(days: number): string {
+  return days === 0 ? t.cardDaysToday : t.cardDaysIn.replace("{n}", String(days)).replace("{unit}", unitOf(days));
+}
+
+/** "danas", "za 9 dana" for a line of the "Poslije toga" panel. */
+export function daysLater(days: number): string {
+  return days === 0 ? t.cardLaterToday : t.cardLaterIn.replace("{n}", String(days)).replace("{unit}", unitOf(days));
+}
+
+/**
+ * Submitted of all, only when the work states are proven (a failed read gives null, never "0 of n") and the
+ * course has assignments.
+ */
+export function progressOf(
+  assignments: readonly { id: string }[],
+  states: ReadonlyMap<string, CardWorkState> | null | undefined,
+): { done: number; total: number } | null {
+  if (!states || assignments.length === 0) return null;
+  return { done: assignments.filter((a) => states.get(a.id) === "submitted").length, total: assignments.length };
+}

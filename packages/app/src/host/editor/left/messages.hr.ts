@@ -14,8 +14,8 @@ export const leftHr = {
     alreadyFirst: "Poglavlje je već prvo.",
     alreadyLast: "Poglavlje je već zadnje.",
     moved: "Poglavlje je pomaknuto.",
-    more: "Više radnji ⋯",
     moreLabel: "Više radnji nad poglavljem",
+    untitled: "Bez naslova",
     addSub: "Dodaj podnaslov",
     rename: "Preimenuj",
     raise: "Podigni razinu",
@@ -40,6 +40,9 @@ export const leftHr = {
   thesis: {
     label: "Teza ili istraživačko pitanje",
     add: "+ Teza…",
+    /** The rail's dashed button when there is no thesis yet (prototype rail.js `thesis`). */
+    addInRail: "+ Teza ili istraživačko pitanje",
+    railTitle: "Jedna rečenica: što rad tvrdi ili pita?",
     edit: "Uredi tezu",
     hint: "Vidite samo Vi; ne ulazi u tekst ni izvoz.",
     empty: "Pitanje rada nije zapisano.",

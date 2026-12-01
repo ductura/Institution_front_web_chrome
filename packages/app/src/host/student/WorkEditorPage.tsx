@@ -18,7 +18,7 @@ import EditorPageWork from "../../../../../src/components/editor/EditorPageWork.
 import { ReadOnlyMentor } from "../../../../../src/components/editor/mentor/work-state/ReadOnlyMentor.tsx";
 import { readSubmittedWork } from "../../../../../src/components/editor/mentor/work-state/submitted-work-read.ts";
 import StatusBar from "../../../../../src/components/editor/StatusBar.tsx";
-import WorkspaceTopBar from "../../../../../src/components/editor/WorkspaceTopBar.tsx";
+import WorkspaceTopBar, { WorkSubmitEntry } from "../../../../../src/components/editor/WorkspaceTopBar.tsx";
 import { workspaceSubtitle } from "../../../../../src/components/editor/workspace-subtitle.ts";
 import { workspaceFrame, type WorkspaceVariant } from "../../../../../src/components/editor/workspace-variant.ts";
 import { browserTransport, createApi, goToSignIn } from "../../../../../src/client/api.ts";
@@ -44,6 +44,7 @@ import { AssistantRules, NoticeInstructions } from "../editor/assistant-rules/As
 import { AssistantChat } from "../editor/assistant-chat/AssistantChat";
 import PdfExport from "../editor/export/PdfExport";
 import { StatusExtras, beforeSubmissionFor, rehearsalSupplementsFor } from "../editor/status/StatusExtras";
+import { SelfNoteStatus } from "../editor/status/SelfNoteStatus";
 import { PregledHost } from "../editor/right/PregledHost";
 import { MentorMount } from "../editor/right/MentorMount";
 import { SourcesMention } from "../editor/sources-mention/SourcesMention";
@@ -52,6 +53,7 @@ import { StudentBibliographyHost } from "../editor/bibliography/student/StudentB
 import { useLocalEditor } from "../../../../../src/components/editor/LocalDocument.tsx";
 import { courseIdOf } from "../editor/sources-mention/required-literature";
 import { MarksHost } from "../editor/marks/MarksHost";
+import { SpellingHost } from "../editor/spelling/SpellingHost";
 import { HintsHost } from "../editor/hints/HintsHost";
 import { ReadAloudHost } from "../editor/read-aloud/ReadAloudHost";
 import { CommentsHost } from "../editor/comments/CommentsHost";
@@ -63,7 +65,6 @@ import { FootnoteDialogHost } from "../editor/footnote/FootnoteHost";
 import { StudentToolbar } from "../editor/toolbar/StudentToolbar";
 import { SelectionBubbleHost } from "../editor/selection-bubble/SelectionBubbleHost";
 import { CodeRunMount } from "../editor/code-run/CodeRunPanel";
-import { TableOfContentsMount } from "../editor/toc/TableOfContentsMount";
 import { SheetToc } from "../editor/toc/SheetToc";
 import { SheetAbbreviations, type AbbreviationsEditor } from "../editor/abbreviations/SheetAbbreviations";
 import type { TocEditor } from "../../../../editor-core/src/outline/index.ts";
@@ -168,14 +169,14 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
         return setShown({ kind: "page", node: <div className="page"><DeniedState title={t.access.deniedTitle} backLabel={t.access.backToOwn} backHref={appHref(base, "/")} /></div> });
       }
       const frame = workspaceFrame(read, undefined, { kind: "ready", wordRange });
+      const useBeforeCount = beforeSubmissionFor(assignmentId);
       const title = read.kind === "ready" ? read.title : null;
       setName(title);
       // Design alignment 27. 11. 2026. (S-07): "{kolegij}, {vrsta}, rok {rok}", the extended deadline when there is one.
       const subtitle = read.kind === "ready" ? workspaceSubtitle(read) : null;
       // WEB-NUZ-PREDAJA-1 (P-17): only the full editor has the text the count reads, so only it counts.
       const bar = <WorkspaceTopBar assignmentId={assignmentId} base={base} title={title} subtitle={subtitle}
-        readOnly={frame.variant === "predano"} inert={frame.variant === "greska"}
-        useBeforeCount={frame.variant === "puno" ? beforeSubmissionFor(assignmentId) : undefined} />;
+        readOnly={frame.variant === "predano"} inert={frame.variant === "greska"} compact={frame.variant === "puno"} />;
       // F4-EDI-R14: "Kako vidi nastavnik" leads to the student's own read-only view (no teacher data).
       // WEB-2136: view mode, "samo naslovi" and panel widths, only where the panels are (the full editor).
       const shellBar = frame.variant === "puno" ? <ShellView teacherHref={appHref(base, `/rad/${assignmentId}/nastavnik`)}>{bar}</ShellView> : bar;
@@ -199,12 +200,12 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
           kind: "page",
           node: <EditorPageWork assignmentId={assignmentId} base={base} course={read.course} title={read.title} topBar={topBar} length={length}
             startContent={startContentFor(readTemplate, startWorkText.titleFields)}
-            statusExtra={<StatusExtras />} footnoteDialog={FootnoteDialogHost}
+            statusExtra={<StatusExtras />} statusTrailing={<SelfNoteStatus workId={assignmentId} />} footnoteDialog={FootnoteDialogHost}
             toolbar={(ctx) => <><StudentToolbar {...ctx} /><CodeRunMount assignmentId={assignmentId} />
               <SelectionBubbleHost workId={assignmentId} confirmedWorkSchemaVersion={ctx.confirmedWorkSchemaVersion} /></>} useSupplements={rehearsalSupplementsFor(assignmentId)}
             triggers={({ documentId }) => <SourcesMention documentId={documentId}
               openOrigin={() => router.push(nextPath(base, `/rad/${encodeURIComponent(assignmentId)}/podrijetlo`))} />}
-            literature={({ documentId }) => <><LiteratureList courseId={courseIdOf(assignments, assignmentId)} /><BibliographyMount documentId={documentId} assignmentId={assignmentId} courseId={courseIdOf(assignments, assignmentId)} /></>}
+            literature={({ documentId }) => <><LiteratureList /><BibliographyMount documentId={documentId} assignmentId={assignmentId} courseId={courseIdOf(assignments, assignmentId)} /></>}
             hostSections={{
               review: ({ editor, assignmentId: id, documentId }) => <PregledHost editor={editor} assignmentId={id} documentId={documentId} />,
               // WEB-NUZ-MENTOR-1 (MK-1): the whole Mentor card above the round's actions in the "Mentor" tab.
@@ -213,6 +214,8 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
                 {/* ED-60 (Daniel, Ductus#2058 c.7185479035): the teacher's direct edits are set here, above the round's actions. */}
                 <DirectEditSettingHost documentId={documentId} here={here} submitted={submitted} />
                 <RevisionActionsHost documentId={documentId} role="student" today={new Date().toISOString().slice(0, 10)} />
+                {/* ED-PROTO-JEDNAKO (H1): "Predaja rada" is a block of the work tab, as in the prototype, not a button of the top bar. */}
+                <WorkSubmitEntry assignmentId={assignmentId} base={base} readOnly={submitted} useBeforeCount={useBeforeCount} />
               </>,
               // PIL-K-KOMENTARI-EDITOR: the Comments card over the real port, in place of the old CommentPanel.
               comments: ({ editor, documentId, session, submitted, signedOut }) =>
@@ -233,7 +236,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
                 <SheetAbbreviations editor={editor as unknown as AbbreviationsEditor | null} scope={scope} documentId={documentId} />
               </>,
             }}
-            leftSections={({ documentId }) => ({ ...leftSectionsFor(assignmentId, documentId, read.dueAt), chapter: <><TableOfContentsMount /><ChapterPanel workId={assignmentId} /></>,
+            leftSections={({ documentId }) => ({ ...leftSectionsFor(assignmentId, documentId, read.dueAt, undefined, courseIdOf(assignments, assignmentId) !== null), chapter: <ChapterPanel workId={assignmentId} />,
               footer: <RailFooter range={frame.range} dueAt={read.dueAt} />,
               chapterMarks: (headingId, words, show) => <ChapterMarks workId={assignmentId} headingId={headingId} words={words} show={show} /> })}
             renderPdf={(version) => <PdfExport assignmentId={assignmentId} version={version} here={`/rad/${assignmentId}`} />}
@@ -249,6 +252,8 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               <ImportHost documentId={documentId} />
               <RulesHost role="student" />
               <MarksHost />
+              {/* ED-PRAVOPIS: the spelling check (Prikaz › Pravopis), its underline and its popover. */}
+              <SpellingHost workId={assignmentId} />
               {/* ED-98: the comments lit in the text and, up to 1050 px, the card of a tapped comment. */}
               <CommentCardHost documentId={documentId} session={session} />
               <HintsHost scope={scope} workId={documentId} />
@@ -315,5 +320,5 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
 /** V18-22-R02 (V20-11, V20-14): the list of literature in the institution's style, under the sources of the work. */
 function BibliographyMount({ documentId, assignmentId, courseId }: { documentId: string; assignmentId: string; courseId: string | null }) {
   const editor = useLocalEditor();
-  return editor ? <StudentBibliographyHost documentId={documentId} editor={editor} assignmentId={assignmentId} courseId={courseId} /> : null;
+  return editor ? <StudentBibliographyHost documentId={documentId} editor={editor} assignmentId={assignmentId} courseId={courseId} importElsewhere /> : null;
 }

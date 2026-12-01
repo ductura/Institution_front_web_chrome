@@ -220,7 +220,20 @@ export type SyncMeta = {
    * server last refused for good, with no hold left. Any other answer clears it.
    */
   refusedLocalSeq?: number;
+  /**
+   * WEB-429-SYNC: the wait the server asked for (429 with Retry-After), kept
+   * so that a reload or another tab sends nothing before `notBefore`
+   * (`retry-after.ts`). Any other answer ends it. The queue is never touched.
+   */
+  serverWait?: ServerWait;
 };
+
+/**
+ * WEB-429-SYNC: until when nothing of the document is sent, and how many
+ * answers in a row asked for the wait. Written by `recordAnswer` with the
+ * answer, read by the drain runner before every send.
+ */
+export type ServerWait = { notBefore: number; attempts: number };
 
 /**
  * Everything the journal holds about one document, read back together. `T`

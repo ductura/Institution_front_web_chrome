@@ -83,6 +83,17 @@ describe("AssistantMatchNoticeHost", () => {
     expect(host.textContent).not.toContain(noticeText.explainOpen);
   });
 
+  // VIZ-PREGLED: two matches give one title and two short rows, not the same sentence twice.
+  it("with several matches says the title once and gives each match its own row", async () => {
+    const second = { ...FINDING, segmentRef: "p-2", messageId: "m-2" };
+    await mount(server({ ok: true, status: 200, headers: {}, body: { findings: [FINDING, second] } }));
+    expect(host.textContent?.split(noticeText.title).length).toBe(2);
+    expect(host.querySelector("[data-match='p-1']")?.textContent).toContain(noticeText.place(1));
+    expect(host.querySelector("[data-match='p-2']")?.textContent).toContain(noticeText.place(2));
+    act(() => (host.querySelector("[data-match='p-1'] button:last-of-type") as HTMLButtonElement).click());
+    expect(host.querySelector("[data-match='p-2']")?.textContent).toContain(`${noticeText.title}. ${noticeText.neutral}`);
+  });
+
   it("with the faculty switch off (no finding stored) shows nothing", async () => {
     await mount(server({ ok: true, status: 200, headers: {}, body: { findings: [] } }));
     expect(host.innerHTML).toBe("");

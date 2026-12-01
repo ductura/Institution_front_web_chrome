@@ -18,4 +18,14 @@
 /* WCAG 2.4.7 (WEB-1805): the global outline sits 4 px outside the row and the menu scrolls, so its edge was cut; drawn inside the row it shows whole. */
 .item:focus-visible { outline-offset: calc(var(--focus-width) * -1); }
 .item[aria-disabled="true"] { color: var(--ink-3); cursor: not-allowed; background: transparent; }
+.item[data-danger] { color: var(--error); }
+.separator { height: 1px; margin: 6px 4px; background: var(--rule-2); }
+/* Opens in 180 ms from the corner at the trigger (DIZAJN-PRAVILA 2/2-4, 3/1): scale from 0.95 and fade. The menu is
+   unmounted on close, so there is no exit animation. Reduced motion keeps only the fade, at 100 ms at most. */
+.menu[data-placed] { transform-origin: top left; animation: menu-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes menu-in { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .menu[data-placed] { animation-name: menu-fade; animation-duration: 100ms; }
+  @keyframes menu-fade { from { opacity: 0; } to { opacity: 1; } }
+}
 .hint { color: var(--ink-3); font-size: 12px; white-space: nowrap; }

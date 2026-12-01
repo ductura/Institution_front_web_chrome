@@ -9,26 +9,34 @@ const run = (): ToolbarCommands => ({
 
 describe("toolbarGroups", () => {
   it("carries every action of E§3.6 with names, in toolbar order", () => {
-    const ids = toolbarGroups(state, run()).flatMap((g) => g.actions.map((a) => a.id));
+    const groups = toolbarGroups(state, run());
+    const ids = groups.flatMap((g) => [...(g.choice?.options.map((o) => o.value) ?? []), ...g.actions.map((a) => a.id)]);
     expect(ids).toEqual(["undo", "redo", "paragraph", "heading1", "heading2", "heading3", "bold", "italic", "bulletList", "numberedList", "quote"]);
+    expect(groups.map((g) => g.id)).toEqual(["history", "block", "text", "blocks"]);
+    expect(groups.find((g) => g.id === "block")!.actions).toEqual([]);
   });
   it("follows the selection: pressed, and undo/redo only when there is something to undo", () => {
-    const all = toolbarGroups(state, run()).flatMap((g) => g.actions);
+    const groups = toolbarGroups(state, run());
+    const all = groups.flatMap((g) => g.actions);
     const get = (id: string) => all.find((a) => a.id === id)!;
-    expect(get("heading2").pressed).toBe(true);
-    expect(get("paragraph").pressed).toBe(false);
+    const choice = groups.find((g) => g.id === "block")!.choice!;
+    expect(choice.value).toBe("heading2");
+    expect(toolbarGroups({ ...state, block: "paragraph" }, run()).find((g) => g.id === "block")!.choice!.value).toBe("paragraph");
+    expect(toolbarGroups({ ...state, block: null }, run()).find((g) => g.id === "block")!.choice!.value).toBeNull();
     expect(get("bold").pressed).toBe(true);
     expect(get("undo").disabled).toBe(false);
     expect(get("redo").disabled).toBe(true);
   });
   it("is fully disabled while the work is not editable", () => {
-    const all = toolbarGroups({ ...state, editable: false }, run()).flatMap((g) => g.actions);
-    expect(all.every((a) => a.disabled)).toBe(true);
+    const groups = toolbarGroups({ ...state, editable: false }, run());
+    expect(groups.flatMap((g) => g.actions).every((a) => a.disabled)).toBe(true);
+    expect(groups.find((g) => g.id === "block")!.choice!.disabled).toBe(true);
   });
   it("calls the editor command of the button", () => {
     const commands = run();
-    const all = toolbarGroups(state, commands).flatMap((g) => g.actions);
-    all.find((a) => a.id === "heading3")!.onSelect();
+    const groups = toolbarGroups(state, commands);
+    const all = groups.flatMap((g) => g.actions);
+    groups.find((g) => g.id === "block")!.choice!.onChange("heading3");
     all.find((a) => a.id === "quote")!.onSelect();
     expect(commands.setBlock).toHaveBeenCalledWith("heading3");
     expect(commands.toggleQuote).toHaveBeenCalledOnce();
