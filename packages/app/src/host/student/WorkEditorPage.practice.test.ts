@@ -24,7 +24,10 @@ vi.mock("../../../../../src/client/api.ts", async (importOriginal) => ({
     return { ok: false, status: 404, code: "not_found" };
   },
 }));
-vi.mock("../../../../../src/components/editor/EditorPageWork.tsx", () => ({ default: ({ topBar }: { topBar?: unknown }) => createElement("div", null, topBar as never, createElement("p", null, "TEKSTNI-UREDNIK")) }));
+vi.mock("../../../../../src/components/editor/EditorPageWork.tsx", () => ({ default: ({ topBar, headerNote }: { topBar?: unknown; headerNote?: unknown }) => createElement("div", null,
+  createElement("header", null, topBar as never),
+  createElement("div", { "data-editor-header-note": "" }, headerNote as never),
+  createElement("p", null, "TEKSTNI-UREDNIK")) }));
 vi.mock("./work/requirements", () => ({ readWordRange: async () => null }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -49,7 +52,8 @@ describe("WorkEditorPage, practice mark", { timeout: 30000 }, () => {
     row.extra = { isPractice: true };
     const el = await open();
     expect(el.querySelector("[data-practice-badge]")?.textContent).toContain("Probni");
-    expect(el.querySelector("[data-practice-note]")?.textContent).toContain(SENTENCE);
+    expect(el.querySelector("[data-editor-header-note] [data-practice-note]")?.textContent).toContain(SENTENCE);
+    expect(el.querySelector("header [data-practice-note]")).toBeNull();
   });
   it("a regular assignment shows neither", async () => {
     row.extra = { isPractice: false };

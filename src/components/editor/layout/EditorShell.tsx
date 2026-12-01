@@ -18,12 +18,13 @@ export type EditorShellProps = {
   closeLabel: string;
 };
 
-export function EditorShellFrame({ header, tools, rail, panel, status, children, controls, className, style, focus }: {
-  header: ReactNode; tools?: ReactNode; rail?: ReactNode; panel?: ReactNode; status: ReactNode;
+export function EditorShellFrame({ header, headerNote, tools, rail, panel, status, children, controls, className, style, focus }: {
+  header: ReactNode; headerNote?: ReactNode; tools?: ReactNode; rail?: ReactNode; panel?: ReactNode; status: ReactNode;
   children: ReactNode; controls?: ReactNode; className?: string; style?: CSSProperties; focus?: boolean;
 }) {
   return <div className={[styles.app, className].filter(Boolean).join(" ")} style={style} data-focus={focus}>
     <div className={styles.top} data-editor-chrome>{header}</div>
+    {headerNote != null && <div className={styles.headerNote} data-editor-chrome>{headerNote}</div>}
     {tools != null && <div className={styles.tools} data-editor-chrome>{tools}</div>}
     <div className={styles.body}>
       {rail}

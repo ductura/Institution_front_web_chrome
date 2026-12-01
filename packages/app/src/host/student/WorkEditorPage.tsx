@@ -133,8 +133,7 @@ export function isPracticeAssignment(assignments: { readonly ok?: boolean; reado
 }
 
 /** The "Probni" mark and its sentence, under the top bar; nothing for a regular assignment. */
-function PracticeNote({ practice }: { practice: boolean }) {
-  if (!practice) return null;
+function PracticeNote() {
   return <div data-practice-note=""><PracticeBadge practice /> <span>{studentHostHr.student.practiceNote}</span></div>;
 }
 
@@ -179,10 +178,10 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
         readOnly={frame.variant === "predano"} inert={frame.variant === "greska"} compact={frame.variant === "puno"} />;
       // F4-EDI-R14: "Kako vidi nastavnik" leads to the student's own read-only view (no teacher data).
       // WEB-2136: view mode, "samo naslovi" and panel widths, only where the panels are (the full editor).
-      const shellBar = frame.variant === "puno" ? <ShellView teacherHref={appHref(base, `/rad/${assignmentId}/nastavnik`)}>{bar}</ShellView> : bar;
+      const topBar = frame.variant === "puno" ? <ShellView teacherHref={appHref(base, `/rad/${assignmentId}/nastavnik`)}>{bar}</ShellView> : bar;
       // P-D1: a practice assignment says so in the header of the editor (the submission flow is not touched).
       const practice = read.kind === "ready" && isPracticeAssignment(assignments, assignmentId);
-      const topBar = practice ? <>{shellBar}<PracticeNote practice /></> : shellBar;
+      const practiceNote = practice ? <PracticeNote /> : null;
       const length = { words: null, range: frame.range };
       // WEB-V13-UREDNIK: a slides work in progress opens the slides editor, anything else the text editor below.
       // Its top bar is the plain one: the shell view switches and the history buttons only work on the text editor.
@@ -198,7 +197,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
       if (read.kind === "ready" && frame.variant === "puno") {
         return setShown({
           kind: "page",
-          node: <EditorPageWork assignmentId={assignmentId} base={base} course={read.course} title={read.title} topBar={topBar} length={length}
+          node: <EditorPageWork assignmentId={assignmentId} base={base} course={read.course} title={read.title} topBar={topBar} headerNote={practiceNote} length={length}
             startContent={startContentFor(readTemplate, startWorkText.titleFields)}
             statusExtra={<StatusExtras />} statusTrailing={<SelfNoteStatus workId={assignmentId} />} footnoteDialog={FootnoteDialogHost}
             toolbar={(ctx) => <><StudentToolbar {...ctx} /><CodeRunMount assignmentId={assignmentId} />
@@ -278,9 +277,9 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
             title={title}
             topBar={topBar}
             heading={frame.variant === "predano"}
-            banner={frame.variant === "predano"
+            banner={<>{practiceNote}{frame.variant === "predano"
               ? <SubmittedBanner assignmentId={assignmentId} base={base} lead={submittedAt === null ? undefined : workText.submittedLead.replace("{at}", submittedAt)} />
-              : frame.variant === "greska" ? null : <OfflineBanner />}
+              : frame.variant === "greska" ? null : <OfflineBanner />}</>}
             stand={frame.variant === "greska" ? <ErrorCard failure={frameFailureOf(assignments, work)} onRetry={() => setAttempt((n) => n + 1)} /> : undefined}
             status={frame.variant === "greska"
               ? <FrameStatus chip={<SaveState state="ERROR" label={workText.errorStatus} />} />
