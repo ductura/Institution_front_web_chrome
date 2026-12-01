@@ -97,8 +97,8 @@ test.describe("ED-09 Pravila za ovaj zadatak", () => {
     await page.goto(PATH);
     await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
     await skipGuide(page);
-    await page.getByRole("button", { name: "Pomoć" }).first().click();
-    await page.getByRole("menuitem", { name: "Prije prve rečenice" }).click();
+    await page.locator('[data-editor-chrome] button[data-tool="view"]').click();
+    await page.getByRole("menuitem", { name: "Prva rečenica" }).click();
     await expect(page.getByRole("dialog")).toContainText(INSTRUCTIONS);
   });
 

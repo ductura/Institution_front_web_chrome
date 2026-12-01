@@ -234,8 +234,15 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
       const icon = await button.evaluate((b) => { const s = getComputedStyle(b, "::before"); return (s.maskImage || s.webkitMaskImage).slice(0, 40); });
       expect(icon, `the ${id} icon`).toMatch(/^url\(/);
     }
-    const left = (id: string) => bar.locator(`button[data-tool="${id}"]`).first().evaluate((b) => b.getBoundingClientRect().left);
-    expect(await left("find")).toBeGreaterThan(await left("hole") + 300);
+    const bounds = await Promise.all(order.map((id) =>
+      bar.locator(`button[data-tool="${id}"]:visible`).first().evaluate((button) => {
+        const { left, right, y, height } = button.getBoundingClientRect();
+        return { left, right, center: y + height / 2 };
+      })));
+    const centers = bounds.map((box) => box.center);
+    expect(Math.max(...centers) - Math.min(...centers)).toBeLessThan(3);
+    expect(bounds.every((box, index) => index === 0 || box.left >= bounds[index - 1]!.right)).toBe(true);
+    await expect(bar.locator("[data-tool-sep]:visible").first()).toBeVisible();
 
     // They still do what they did: Za provjeru leaves its mark, Komentar asks for a selection, Mirni način hides the panels.
     await editor.click();

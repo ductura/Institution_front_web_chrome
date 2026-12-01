@@ -21,9 +21,11 @@ import styles from "./ToolbarBehaviour.module.css";
 const MORE_ID = "more";
 export const ToolbarMenuLayer = createContext<HTMLElement | null>(null);
 const PHONE = "(max-width: 640px)";
-const onPhone = () => window.matchMedia(PHONE).matches;
+const phoneMedia = () => typeof window.matchMedia === "function" ? window.matchMedia(PHONE) : null;
+const onPhone = () => phoneMedia()?.matches ?? false;
 const subscribePhone = (change: () => void) => {
-  const media = window.matchMedia(PHONE);
+  const media = phoneMedia();
+  if (!media) return () => {};
   media.addEventListener("change", change);
   return () => media.removeEventListener("change", change);
 };

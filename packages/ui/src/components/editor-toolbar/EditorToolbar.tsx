@@ -67,7 +67,10 @@ export function EditorToolbar({ groups, label = editorToolbarHr.toolbar }: Edito
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     // Up and down belong to an open or focused select; Home and End stay the select's own too.
     if (event.target instanceof HTMLSelectElement && event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-    const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement | HTMLSelectElement>("button, select")].filter((b) => !b.disabled && b.getClientRects().length > 0);
+    const toolbar = event.currentTarget;
+    const measured = toolbar.getClientRects().length > 0;
+    const buttons = [...toolbar.querySelectorAll<HTMLButtonElement | HTMLSelectElement>("button, select")]
+      .filter((button) => !button.disabled && (measured ? button.getClientRects().length > 0 : !button.closest("[hidden]")));
     const current = buttons.indexOf(document.activeElement as HTMLButtonElement | HTMLSelectElement);
     const next = toolbarIndex(current < 0 ? 0 : current, buttons.length, event.key);
     if (next === null) return;

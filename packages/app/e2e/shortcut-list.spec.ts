@@ -90,10 +90,11 @@ const PROBES: Record<string, Probe> = {
     await expect(page.locator("input[type='search']:focus")).toHaveCount(1);
   },
   toolbar: async (page) => {
+    const toolbar = page.locator('[data-student-tools] [role="toolbar"]');
+    const tabStop = toolbar.locator('[tabindex="0"]:enabled');
+    await expect(tabStop).toBeVisible();
     await page.keyboard.press("Alt+F10");
-    const inToolbar = await page.evaluate(() => !!document.activeElement?.closest("[data-roving], [data-command-trigger]")
-      || !!document.activeElement?.matches("[data-roving], [data-command-trigger]"));
-    expect(inToolbar).toBe(true);
+    await expect(tabStop).toBeFocused();
   },
   focus: async (page) => {
     await page.keyboard.press("Control+.");

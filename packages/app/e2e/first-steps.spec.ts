@@ -45,7 +45,7 @@ test("the first work shows a short notice, no scrim, the keyboard stays; 'Pokaž
   await server(page);
   await open(page);
   await expect(guide(page)).toBeVisible();
-  await expect(guide(page)).toContainText("Kratki vodič kroz editor uvijek je u izborniku Pomoć → Prvi koraci.");
+  await expect(guide(page)).toContainText("Kratki vodič kroz editor uvijek je u izborniku Prikaz → Prvi koraci.");
   await expect(guide(page)).not.toContainText("Korak 1 od 3");
   await expect(guide(page).getByRole("heading", { name: "Prvi koraci" })).not.toBeFocused();
   // EDF-2 (P3): a short card, not a dialog over the panel or the text.
@@ -99,7 +99,7 @@ test("'Preskoči vodič' marks it seen: it does not come back by itself", async 
   await staysAway(page);
 });
 
-test("'Završi vodič' marks it seen; Pomoć → Prvi koraci still opens it, focus on its heading", async ({ page }) => {
+test("'Završi vodič' marks it seen; Prikaz → Prvi koraci still opens it, focus on its heading", async ({ page }) => {
   await server(page);
   await open(page);
   await guide(page).getByRole("button", { name: "Pokaži vodič" }).click();
@@ -110,7 +110,7 @@ test("'Završi vodič' marks it seen; Pomoć → Prvi koraci still opens it, foc
   await page.reload();
   await expect(editor(page)).toBeVisible({ timeout: 20_000 });
   await staysAway(page);
-  await page.getByRole("button", { name: "Pomoć" }).click();
+  await page.locator('[data-editor-chrome] button[data-tool="view"]').click();
   await page.getByRole("menuitem", { name: "Prvi koraci" }).click();
   await expect(guide(page)).toBeVisible();
   await expect(guide(page).getByRole("heading", { name: "Prvi koraci" })).toBeFocused();

@@ -41,7 +41,13 @@ export default function EditorCommands({ children }: { children: ReactNode | ((t
       if (action === "toolbar") {
         if (dialog !== null) return;
         event.preventDefault();
-        toolbar.current?.querySelector<HTMLElement>("[data-roving][tabindex='0']:enabled, [data-command-trigger]:enabled")?.focus();
+        const student = toolbar.current?.querySelector('[data-student-tools] [role="toolbar"]');
+        const stop = student?.querySelector<HTMLElement>("[tabindex='0']:enabled");
+        const firstVisible = (items: NodeListOf<HTMLElement> | undefined) =>
+          items && Array.from(items).find((item) => item.getClientRects().length > 0);
+        const studentStop = stop && stop.getClientRects().length > 0 ? stop
+          : firstVisible(student?.querySelectorAll<HTMLElement>("button:enabled, select:enabled"));
+        (studentStop ?? toolbar.current?.querySelector<HTMLElement>("[data-roving][tabindex='0']:enabled, [data-command-trigger]:enabled"))?.focus();
         return;
       }
       if (action === "find") {
