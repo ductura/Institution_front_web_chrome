@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { app, appBase, webOrigin } from './stog';
-import { describePageOnFailure, signInThroughPreloader, type SeedAccount } from './student';
+import { app, appBase, demoStudentHome, demoTeacherHome, webOrigin } from './stog';
+import { describePageOnFailure, expectDemoSession, signInThroughPreloader, type SeedAccount } from './student';
 
 // QA-NAV-KLIK (Ductus#2063, 30. 11.): every navigation item a student, a teacher and a signed-out
 // visitor can click leads where it says, on a desktop and on a phone width. The expected
@@ -26,11 +26,12 @@ const SHELL: readonly Row[] = [
   { link: 'Postavke profila', path: app('/profil'), heading: 'Postavke profila' },
 ];
 
-const ROLES: readonly { readonly name: string; readonly account: SeedAccount; readonly home: string; readonly rows: readonly Row[] }[] = [
+const ROLES: readonly { readonly name: string; readonly sessionRole: 'student' | 'teacher'; readonly account: SeedAccount; readonly home: string; readonly rows: readonly Row[] }[] = [
   {
     name: 'student',
+    sessionRole: 'student',
     account: 'demo-student',
-    home: app('/zadaci'),
+    home: demoStudentHome,
     rows: [
       { link: 'Moji zadaci', path: app('/zadaci'), heading: 'Vaš studentski prostor' },
       { link: 'Moji kolegiji', path: app('/zadaci/kolegiji'), heading: 'Moji kolegiji' },
@@ -47,8 +48,9 @@ const ROLES: readonly { readonly name: string; readonly account: SeedAccount; re
   },
   {
     name: 'nastavnik',
+    sessionRole: 'teacher',
     account: 'demo-teacher',
-    home: app('/nastavnik'),
+    home: demoTeacherHome,
     rows: [
       { link: 'Moji kolegiji', path: app('/nastavnik'), heading: 'Moji kolegiji' },
       { link: 'Brz put', path: app('/nastavnik/brz-put'), heading: 'Brz put' },
@@ -90,6 +92,7 @@ for (const [width, viewport] of [['računalo', DESKTOP], ['mobitel', PHONE]] as 
       test(`${role.name}: svaka stavka bočne navigacije vodi na svoju stranicu`, async ({ page }) => {
         await signInThroughPreloader(page, role.account);
         await expect(page).toHaveURL(`${webOrigin}${role.home}`, { timeout: OPEN_MS });
+        await expectDemoSession(page, role.sessionRole);
         for (const row of role.rows) {
           await test.step(row.link, async () => {
             await page.goto(role.home);

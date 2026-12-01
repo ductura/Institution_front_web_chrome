@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { app, appBase, oidcOrigin, webOrigin } from './stog';
+import { app, appBase, demoInstitutionSlug, demoStudentHome, oidcOrigin, webOrigin } from './stog';
 
 /** Accounts of the fake AAI@EduHr that have a button on its page (Institution_server seed). */
 export type SeedAccount = 'demo-student' | 'demo-student-2' | 'demo-teacher' | 'demo-teacher-2'
@@ -49,11 +49,17 @@ export async function signInThroughPreloader(page: Page, pick: SeedAccount | ((p
 
 export async function signInDemoStudent(page: Page, account: 'demo-student' | 'demo-student-2' = 'demo-student') {
   await signInThroughPreloader(page, account);
-  await expect(page).toHaveURL(`${webOrigin}${app('/zadaci')}`);
+  await expect(page).toHaveURL(`${webOrigin}${demoStudentHome}`);
+  await expectDemoSession(page, 'student');
+}
 
+export async function expectDemoSession(page: Page, role: 'student' | 'teacher' | 'institution_admin') {
   const me = await page.request.get('/api/v1/me');
   await expect(me).toBeOK();
-  expect(await me.json()).toMatchObject({ roles: expect.arrayContaining(['student']) });
+  expect(await me.json()).toMatchObject({
+    institution: { slug: demoInstitutionSlug },
+    roles: expect.arrayContaining([role]),
+  });
 }
 
 /** Opens the seed's work from the student's home page; returns its path (/aplikacija/rad/<id>). */
