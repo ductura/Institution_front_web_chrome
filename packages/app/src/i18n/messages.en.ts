@@ -66,6 +66,7 @@ export const pageLabelsEn = {
   assignmentSubmissions: "Assignment submissions",
   courseStudents: "Student list",
   groupOverview: "Group overview",
+  commentBankPage: "Comment bank",
   courseAggregate: "Course summary",
   receiptCheck: "Receipt check",
   originThresholds: "Thresholds per origin kind",
