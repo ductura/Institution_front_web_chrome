@@ -35,12 +35,19 @@ for (const width of [400, 1440]) {
       await page.getByRole("toolbar", { name: "Oblikovanje teksta" }).getByRole("button", { name: "Više", exact: true }).click();
     }
     await insert.click();
-    await page.getByRole("menuitem", { name: /^Popis kratica/ }).click({ timeout: 5000 });
+    const menu = page.getByRole("menu", { name: "Umetni" });
+    await expect(menu).toBeVisible();
+    const items = await menu.getByRole("menuitem").allTextContents();
+    const abbreviationIndex = items.findIndex((item) => item.startsWith("Popis kratica"));
+    expect(items[abbreviationIndex - 1]).toBe("Posebni znak");
+    await menu.getByRole("menuitem", { name: /^Popis kratica/ }).click({ timeout: 5000 });
     await expect(box).toContainText("Izmišljena znanstvena ustanova");
     await expect(box).toBeInViewport();
     await box.getByRole("button", { name: "Uredi puni naziv kratice IZU" }).click();
     const dialog = page.getByRole("dialog", { name: "Kratica IZU" });
-    await dialog.getByRole("textbox", { name: "Puni naziv" }).fill("Izmišljena zajednička ustanova");
+    const fullName = dialog.getByRole("textbox", { name: "Puni naziv" });
+    await expect(fullName).toHaveAccessibleDescription("Prazno polje vraća naziv prepoznat iz teksta.");
+    await fullName.fill("Izmišljena zajednička ustanova");
     await dialog.getByRole("button", { name: "Spremi" }).click();
     await expect(box).toContainText("Izmišljena zajednička ustanova");
 

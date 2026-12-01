@@ -270,7 +270,10 @@ type MenuRow = Item | Extract<MenuEntry, { kind: "heading" | "separator" }>;
 /** ED-44 (P2-16): the prototype's "Umetni" items the host cannot insert yet; shown, never hidden (Val 6). */
 export const PENDING_INSERTS = ["phrase", "variant"] as const;
 /** The prototype's order of "Umetni"; the host's own items not in the prototype follow. */
-const INSERT_ORDER = ["cite", "newSource", "table", "image", "footnote", "xref", "formula", "inlineFormula", "chem", "codeBlock", "hole", "phrase", "variant"];
+const INSERT_ORDER = [
+  "cite", "newSource", "table", "image", "footnote", "xref", "formula", "inlineFormula", "chem", "codeBlock",
+  "hole", "phrase", "variant", "characters", "abbreviations", "link", "unlink", "workParts",
+];
 
 /** The host's insert items with the prototype's pending ones put in their place, disabled and marked "nedostupno". */
 export function withPendingInserts(items: readonly Item[]): Item[] {
@@ -490,6 +493,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     { id: "hole", label: t.toolbar.insertItems.hole, disabled: !writeOk },
     { id: "phrase", label: t.toolbar.insertItems.phrase, disabled: !writeOk },
     { id: "variant", label: t.toolbar.insertItems.variant, disabled: !writeOk || confirmedWorkSchemaVersion !== 4 },
+    { id: "characters", label: t.toolbar.specialChar, disabled: !writeOk },
+    { id: "abbreviations", label: abbreviationsHr.title, hint: abbreviationsOn ? "✓" : abbreviationsHr.automatic, disabled: !writeOk },
     // ED-127: the prototype's acLink and acLinkDel; v4 works only, as the mark is there only.
     // Whether the caret is in a link is read on the click: the snapshot does not follow the caret.
     { id: "link", label: linkHr.insert, disabled: !writeOk || !linkAvailable(editor), hint: linkAvailable(editor) ? undefined : linkHr.unavailable },
@@ -567,11 +572,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
       <ToolbarBookmarks editor={editor} work={workPartsKey} toast={toast} />
       <span data-tool-sep="" aria-hidden="true" />
       <Menu label={t.toolbar.insert} tool="insert" quick={quickSubmenu?.id === "insert" ? { anchor: quickSubmenu.anchor, close: () => setQuickSubmenu(null) } : undefined}
-        items={[
-          ...insert,
-          { id: "characters", label: t.toolbar.specialChar, disabled: !writeOk },
-          { id: "abbreviations", label: abbreviationsHr.title, hint: abbreviationsOn ? "✓" : abbreviationsHr.automatic, disabled: !writeOk },
-        ]} onSelect={(id) => {
+        items={insert} onSelect={(id) => {
         if (id === "cite" || id === "newSource") { if (writeOk) insertSourceAction(editor, id); }
         else if (id === "footnote") v3.openInsert?.("footnote");
         else if (id === "xref") v3.openInsert?.("crossReference");

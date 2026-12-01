@@ -68,3 +68,13 @@
   color: var(--ink-3);
   margin: 8px 0 0;
 }
+
+/* The prototype's short dialog shows the label and input on their own. Keep the reset hint associated with the input. */
+.dialogField > p:not([data-error]) {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
