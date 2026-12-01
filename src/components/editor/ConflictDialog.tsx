@@ -18,6 +18,7 @@
  */
 import { Button, Dialog, DiffView } from "@ductura/ui";
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
@@ -65,8 +66,9 @@ export function ConflictDialog({ offer }: { offer: ConflictOffer }) {
       <button type="button" className="btn editor-conflict" onClick={() => { setError(undefined); setOpen(true); }}>
         {t.open}
       </button>
-      <Dialog
-        open={open}
+      {/* Use the workspace's ink and surface together, independent of the sheet theme. */}
+      {open && createPortal(<Dialog
+        open
         title={t.title}
         dismissible={!working}
         onClose={() => setOpen(false)}
@@ -96,7 +98,7 @@ export function ConflictDialog({ offer }: { offer: ConflictOffer }) {
           </>
         ) : null}
         {working ? <p role="status">{t.working}</p> : null}
-      </Dialog>
+      </Dialog>, document.body)}
     </>
   );
 }
