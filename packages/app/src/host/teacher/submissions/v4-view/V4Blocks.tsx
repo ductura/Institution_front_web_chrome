@@ -11,11 +11,12 @@ import type {
 import { orderedListNumbers } from "../../../../../../editor-core/src/lists/numbering.ts";
 import { renderTex } from "../../../editor/formula/render.ts";
 import { v4ViewMessages as text } from "./messages.hr";
+import V4Image from "./V4Image";
 
 /**
  * A submitted v4 document for the teacher, read only (WEB-V21-STEM-NASTAVNIK-PRIKAZ): formula (KaTeX,
- * local), code with line numbers (never run), box, table and the place of an image (the picture is
- * not fetched here). The KaTeX stylesheet is a local copy (`./katex/`, fonts included): a specifier through the
+ * local), code with line numbers (never run), box, table and images from the authorized attachment
+ * route. The KaTeX stylesheet is a local copy (`./katex/`, fonts included): a specifier through the
  * package `dist` folder is an unwaivable "test file import" in src/client/no-direct-api.test.ts. Nothing is editable and no link is followed: a link mark shows its text only.
  */
 type MarksByBlock = ReadonlyMap<string, readonly TextRange[]>;
@@ -31,10 +32,17 @@ export default function V4Blocks({ document, marks = [] }: {
     else byBlock.set(mark.nodeId, [mark]);
   }
   const numbers = orderedListNumbers(document.nodes);
-  return <article data-v4="true">{document.nodes.map((node, i) => <Block key={node.id} node={node} number={numbers[i] ?? null} marks={byBlock} />)}</article>;
+  let figureNumber = 0;
+  return <article data-v4="true">{document.nodes.map((node, i) => node.type === "image"
+    ? <V4Image key={node.id} node={node} number={++figureNumber} />
+    : <Block key={node.id} node={node} number={numbers[i] ?? null} marks={byBlock} />)}</article>;
 }
 
-function Block({ node, number, marks }: { node: DocumentNodeV4; number: string | null; marks: MarksByBlock }): ReactNode {
+function Block({ node, number, marks }: {
+  node: Exclude<DocumentNodeV4, { type: "image" }>;
+  number: string | null;
+  marks: MarksByBlock;
+}): ReactNode {
   const ranges = marks.get(node.id) ?? [];
   switch (node.type) {
     case "heading": return <h4 data-node-id={node.id}><Inlines node={node} ranges={ranges} /></h4>;
@@ -47,7 +55,6 @@ function Block({ node, number, marks }: { node: DocumentNodeV4; number: string |
     case "codeBlock": return <Code node={node} ranges={ranges} />;
     case "box": return <Box kind={node.kind} paragraphs={node.children} marks={marks} />;
     case "table": return <Table node={node} />;
-    case "image": return <Figure node={node} />;
     case "pageBreak": return <hr aria-label={text.pageBreak} />;
   }
 }
@@ -135,14 +142,5 @@ function Table({ node }: { node: Extract<DocumentNodeV4, { type: "table" }> }) {
       {node.header && head !== undefined && <thead><tr>{head.map((c, i) => <th key={i} scope="col">{c}</th>)}</tr></thead>}
       <tbody>{body.map((row, r) => <tr key={r}>{row.map((c, i) => <td key={i}>{c}</td>)}</tr>)}</tbody>
     </table>
-  );
-}
-
-function Figure({ node }: { node: Extract<DocumentNodeV4, { type: "image" }> }) {
-  return (
-    <figure data-image="true">
-      <p role="img" aria-label={node.title ?? text.imageLabel}>{text.imageLabel}: {node.title ?? "—"}</p>
-      <figcaption>{text.imagePlaceholder}{node.source ? ` ${text.source}: ${node.source}` : ""}</figcaption>
-    </figure>
   );
 }

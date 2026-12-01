@@ -10,7 +10,6 @@ export const v4ViewMessages = {
   },
   tableLabel: "Tablica",
   imageLabel: "Slika",
-  imagePlaceholder: "Slika se u ovom pregledu ne učitava.",
   source: "Izvor",
   citation: "[navod]",
   footnote: "[bilješka]",

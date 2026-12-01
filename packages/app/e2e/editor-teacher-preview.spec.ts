@@ -12,11 +12,18 @@ const TITLE = "Izmišljeni seminar o planinskim stazama";
 const TEXT = "Objavljena rečenica iz izmišljenog rada.";
 const DUE = "2099-12-15T22:59:00.000Z";
 const PATH = `/aplikacija/rad/${ID}`;
+const IMAGE_PNG = "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAJ0lEQVR4nGMUsWliwAaYsIoyMDCwQKizTSfhQsZ15vh0kC7BSLKrAHAwBLWbt8npAAAAAElFTkSuQmCC";
+const OTHER_PNG = "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAFElEQVR4nGOskDNnwAaYsIoOWgkApdcA3Ulim64AAAAASUVORK5CYII=";
+const IMAGE_BYTES = Buffer.from(IMAGE_PNG, "base64");
+const IMAGE_HASH = createHash("sha256").update(IMAGE_BYTES).digest("hex");
+const ATTACHMENT = "ffffffff-ffff-4fff-8fff-ffffffffffff";
 
-async function server(page: Page, { noticeFirst = false, listed = ID, submittedV4 = false }: {
-  noticeFirst?: boolean; listed?: string; submittedV4?: boolean;
+async function server(page: Page, { noticeFirst = false, listed = ID, image }: {
+  noticeFirst?: boolean; listed?: string; image?: "ready" | "unattached" | "missing" | "wrong-hash" | "wrong-bytes";
 } = {}) {
   const live: { method: string; path: string }[] = [];
+  const imageReads: string[] = [];
+  const submittedV4 = image !== undefined;
   let workReads = 0;
   const state = submittedV4 ? "submitted" : "in_progress";
   const editorWrites: string[] = [];
@@ -45,8 +52,24 @@ async function server(page: Page, { noticeFirst = false, listed = ID, submittedV
   });
   const doc = JSON.parse(REVISION_ZERO_JCS);
   doc.nodes[0].children = [{ type: "text", text: TEXT, marks: [] }];
-  const body = canonicalizeJcs(submittedV4 ? FIXTURE_V4 : doc);
+  const body = canonicalizeJcs(image === undefined ? doc : { ...FIXTURE_V4, nodes: FIXTURE_V4.nodes.map((node) => {
+    if (node.type !== "image") return node;
+    const { attachmentId: _id, attachmentSha256: _hash, crop: _crop, ...label } = node;
+    return image === "unattached" ? label : {
+      ...label, attachmentId: ATTACHMENT, attachmentSha256: IMAGE_HASH,
+      crop: { left: 25, top: 25, right: 25, bottom: 25 },
+    };
+  }) });
   const etag = `"${createHash("sha256").update(body).digest("hex")}"`;
+  await page.route("**/api/v1/work-attachments/**", (route) => {
+    imageReads.push(new URL(route.request().url()).pathname);
+    if (image === "missing") return route.fulfill({ status: 404, json: { code: "not_found" } });
+    const bytes = image === "wrong-bytes" ? Buffer.from(OTHER_PNG, "base64") : IMAGE_BYTES;
+    return route.fulfill({ json: {
+      attachmentId: ATTACHMENT, attachmentSha256: image === "wrong-hash" ? "0".repeat(64) : IMAGE_HASH,
+      imageBase64: bytes.toString("base64"), mediaType: "image/png", byteSize: bytes.length, pixelWidth: 8, pixelHeight: 8,
+    } });
+  });
   await page.route("**/api/v1/live/**", (route) => {
     const request = route.request();
     live.push({ method: request.method(), path: new URL(request.url()).pathname });
@@ -54,7 +77,7 @@ async function server(page: Page, { noticeFirst = false, listed = ID, submittedV
       body, contentType: "application/json", headers: submittedV4 ? { etag, "ductus-live-state": "submitted" } : { etag },
     });
   });
-  return { live, editorWrites, reads: () => workReads };
+  return { live, editorWrites, imageReads, reads: () => workReads };
 }
 
 for (const width of [1440, 400]) {
@@ -78,14 +101,35 @@ for (const width of [1440, 400]) {
 }
 
 test("the student preview renders rich blocks of a verified submitted V4 work", async ({ page }) => {
-  await server(page, { submittedV4: true });
+  const read = await server(page, { image: "ready" });
   await page.goto(`${PATH}/nastavnik`);
   const sheet = page.locator('[role="document"]');
   await expect(sheet.getByRole("heading", { name: "Kućno kompostiranje" })).toBeVisible();
   await expect(sheet.getByRole("table")).toBeVisible();
-  await expect(sheet.locator("[data-image]")).toBeVisible();
+  await sheet.locator("[data-image]").scrollIntoViewIfNeeded();
+  const image = sheet.getByRole("img", { name: "Kompostište u dvorištu" });
+  await expect(image).toBeVisible();
+  await expect(image).toHaveAttribute("width", "4");
+  await expect(image).toHaveAttribute("height", "4");
+  expect(await image.evaluate((canvas: HTMLCanvasElement) =>
+    [...canvas.getContext("2d")!.getImageData(0, 0, 1, 1).data])).toEqual([225, 190, 75, 255]);
+  expect(read.imageReads).toEqual([`/api/v1/work-attachments/${ATTACHMENT}`]);
   await expect(sheet.locator('[contenteditable="true"]')).toHaveCount(0);
 });
+
+for (const image of ["unattached", "missing", "wrong-hash", "wrong-bytes"] as const) {
+  test(`the submitted preview keeps the image caption when the attachment is ${image}`, async ({ page }) => {
+    const read = await server(page, { image });
+    await page.goto(`${PATH}/nastavnik`);
+    const figure = page.locator('[role="document"] [data-image]');
+    await figure.scrollIntoViewIfNeeded();
+    await expect(figure.getByText("Slika 1. Kompostište u dvorištu")).toBeVisible();
+    await expect(figure.getByText(image === "unattached"
+      ? "Slika još nije priložena." : "Slika se trenutno ne može prikazati.")).toBeVisible();
+    await expect(figure.getByRole("img")).toHaveCount(0);
+    expect(read.imageReads).toEqual(image === "unattached" ? [] : [`/api/v1/work-attachments/${ATTACHMENT}`]);
+  });
+}
 
 test("the notice takes precedence over reading the published text", async ({ page }) => {
   const read = await server(page, { noticeFirst: true });
