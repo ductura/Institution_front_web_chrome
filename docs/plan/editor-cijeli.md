@@ -1,0 +1,72 @@
+# Cijeli editor u jednom PR-u (ED-CIJELI)
+
+Odluka vlasnika (Daniel, 1. 12. 2026.): editor se dovršava u **jednom PR-u** (grana `ed/cijeli-editor`), zajedno s vlasnikom, i spaja u `main` kad je gotov. Ovo je svjesna iznimka od pravila „jedan zadatak = jedan PR” i granice od ~400 redaka.
+
+## Mjerilo
+
+- Izvor istine: prototip `docs/prototip/editor/` i `docs/prototip/INVENTAR-editor.md`, uz `docs/prototip/ODGOVORI-DANIEL-2026-11-19.md`.
+- Popis razlika: `docs/nalazi/paritet-editor-2.md` (23. 11.). Zatvaramo retke „odstupa” i „nedostaje”.
+- „Odgođeno po planu” (shema v4, pravopis, pomoćnik …) ostaje odgođeno, osim ako vlasnik odluči drukčije (vidi Odluke).
+- Funkcije koje već rade u aplikaciji ostaju; izgled ide po prototipu.
+
+## Tok
+
+1. Osvježiti reviziju pariteta nad svježim `main` (od 23. 11. spojeno je dosta VIZ i ED posla).
+2. Proći s vlasnikom odluke iz `paritet-editor-2.md` („Stavke koje traže vlasnikovu odluku”) i upisati ih ovdje.
+3. Raditi koracima ispod; svaki korak je zaseban commit, CI mora ostati zelen.
+4. Na kraju: živa provjera u pregledniku (1440, 1250, 1050, 400 px), `ci-ok` zelen, SPREMAN na #2063, spaja orkestrator.
+
+Što traži poslužitelj (rute ili polja u ugovoru) javlja se kao BLOK Poslužitelju; dotad je ta stavka onemogućena u sučelju, ne glumljena.
+
+## Koraci
+
+Brojevi su iz „PRIJEDLOG ZADATAKA” u `paritet-editor-2.md`.
+
+- [ ] 25 Lažni poslužitelj: VIZ „puno” otvara editor (`/me` s `journalScope` i `sessionTag`)
+- [ ] 1 Alatna traka: `behaviour` u `StudentToolbar` (opisi, Više, sklapanje, prilagodba, kontekst, mobilno)
+- [ ] 2 Prečaci: vezati ili skinuti s popisa
+- [ ] 23 Tipografija lista i „Predaja rada” u zaglavlju
+- [ ] 9 Preskoči na sadržaj, Traži, poveznica na Podrijetlo
+- [ ] 6 Lijevi panel: redak poglavlja, podnožje raila, rokovi i napredak
+- [ ] 7 Desni panel: brojači, opseg, „Uz tekst”
+- [ ] 8 Dijalog „Prilagodi panel”
+- [ ] 16 Izbornici Umetni, Uredi/Oznake, Prikaz
+- [ ] 17 Popoveri oznaka u tekstu
+- [ ] 18 Naredbena paleta i `/` naredbe
+- [ ] 10 Izvori za studenta
+- [ ] 11 Navodi prema izvoru
+- [ ] 12 Sitnice i „Riješi redom”
+- [ ] 3 `MentorCard` u kartici Mentor
+- [ ] 4 Konzultacije i kriteriji ocjene
+- [ ] 5 Pomoć u pisanju (`host/editor/assist/*`) i Nit rada
+- [ ] 13 Komentari za studenta
+- [ ] 14 Nastavnik: etape, poruke, Pregled runde
+- [ ] 15 Pošalji doradu (čeka rutu `send`)
+- [ ] 19 Izjava o AI-ju kao dijalog
+- [ ] 20 „Usporedi s …” kao jedan izbornik
+- [ ] 21 Proba predaje: proslijediti podatke
+- [ ] 22 „Kako vidi nastavnik”
+- [ ] 24 Manji dodaci
+
+## Odluke vlasnika
+
+Popunjava se kako prolazimo popis (16 stavki u `paritet-editor-2.md`).
+
+| # | Pitanje | Odluka |
+|---|---|---|
+| 1 | Shema v4 u pilotu? | |
+| 2 | „Kako vidi nastavnik” prije pilota? | |
+| 3 | Prečaci: vezati ili skinuti? | |
+| 4 | Pošalji doradu: ruta `send` prije pilota? | |
+| 5 | Kriteriji ocjene: operacija na poslužitelju u ovom krugu? | |
+| 6 | Zapisnik konzultacija: privatni ili zajednički? | |
+| 7 | Privatna bilješka mentora i „Dokle sam stao” u pilotu? | |
+| 8 | Vrste komentara i runde (Q-6)? | |
+| 9 | Podrijetlo teksta: opseg za studenta | |
+| 10 | Fraze, Kostur za obranu, Sesija pisanja, Novi prazan rad | |
+| 11 | Pravopis i savjeti pisanja prema pilotu | |
+| 12 | Usporedba verzija: i trenutni nacrt? | |
+| 13 | Izjava o AI-ju: dijalog ili korak predaje? | |
+| 14 | Direktne izmjene nastavnika ostaju? | |
+| 15 | „Predaja rada” i prebacivač lista u zaglavlju | |
+| 16 | Profil pravila fakulteta, banner o prazninama, C-19 | |
