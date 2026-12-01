@@ -79,6 +79,18 @@ it("places early comments when the work arrives and clears an anchor that no lon
     expect(counter()).toBe("Otvoreni komentari: 2");
     expect(listComments).toHaveBeenCalledOnce();
 
+    // An identical quote on another node cannot take the highlight of the moved thread.
+    const [anchored, other] = work.nodes;
+    const duplicate = { ...anchored!, id: other!.id } as CanonicalDocumentV4["nodes"][number];
+    await act(async () => {
+      expect(replaceWithStoredDocumentV4(editor.view, { ...work, nodes: [duplicate, anchored!] })).toEqual({ ok: true });
+    });
+    expect(markers()).toEqual([first]);
+    expect(editorHost.querySelector(".comment-mark")?.closest("[data-node-id]")?.getAttribute("data-node-id")).toBe(ids[0]);
+    expect(editor.state.doc.lastChild?.attrs.nodeId).toBe(ids[0]);
+    expect(listComments).toHaveBeenCalledOnce();
+    await act(async () => { expect(replaceWithStoredDocumentV4(editor.view, work)).toEqual({ ok: true }); });
+
     // This edit preserves the old decoration endpoints when ProseMirror maps the transaction.
     const from = 1 + first.indexOf("tvrdnja");
     await act(async () => { editor.view.dispatch(editor.state.tr.insertText("bilješka", from, from + "tvrdnja".length)); });
