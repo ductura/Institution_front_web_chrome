@@ -94,6 +94,11 @@ for (const width of [1440, 400]) {
       await expect(refresh).toBeFocused();
       await page.keyboard.press("Tab");
       await expect(close).toBeFocused();
+      await close.press("Enter");
+      await expect(panel).toBeHidden();
+      await expect(toggle).toBeFocused();
+      await toggle.press("Enter");
+      await expect(close).toBeFocused();
       await page.keyboard.press("Escape");
       await expect(panel).toBeHidden();
       await expect(toggle).toBeFocused();

@@ -23,13 +23,13 @@ export function atMost(width: number) {
 const railQuery = atMost(BREAKPOINTS.rail);
 const panelQuery = atMost(BREAKPOINTS.panel);
 
-type CloseDrawer = (afterClose?: () => void) => void;
+type NavigateFromRail = (showDestination: () => void) => void;
 
 export type EditorShellProps = {
   header: ReactNode;
   tools?: ReactNode;
   /** Navigation in the rail can close its drawer on a narrow screen. */
-  rail?: ReactNode | ((closeDrawer: CloseDrawer) => ReactNode);
+  rail?: ReactNode | ((navigate: NavigateFromRail) => ReactNode);
   panel?: ReactNode;
   status: ReactNode;
   children: ReactNode;
@@ -79,16 +79,17 @@ export default function EditorShell({ header, tools = null, rail = null, panel =
     pending?.();
   }, [drawer]);
 
-  const closeDrawer: CloseDrawer = (next) => {
+  const closeDrawer = () => setDrawer(null);
+  const navigate: NavigateFromRail = (showDestination) => {
     if (drawer === null) {
-      next?.();
+      showDestination();
       return;
     }
     // The chosen chapter can take focus once the modal closes and the sheet is interactive again.
-    afterClose.current = next ?? null;
-    setDrawer(null);
+    afterClose.current = showDestination;
+    closeDrawer();
   };
-  const railContent = typeof rail === "function" ? rail(closeDrawer) : rail;
+  const railContent = typeof rail === "function" ? rail(navigate) : rail;
   const vars = { "--rail-w": `${RAIL_WIDTHS[settings.rail]}px`, "--panel-w": `${PANEL_WIDTHS[settings.panel]}px` } as CSSProperties;
   return (
     <EditorShellFrame style={vars} header={<>

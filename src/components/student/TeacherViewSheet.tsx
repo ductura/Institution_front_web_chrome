@@ -69,12 +69,12 @@ export default function TeacherViewSheet({ documentId, session, heading, renderV
       <EditorShell header={workspace.header} status={<div className={styles.status}><LiveTextStatus view={view} /></div>}
         railLabel={t.workspace.structureLabel} panelLabel={t.workspace.panelTabs} closeLabel={editorPanelLayoutsHr.close}
         tools={<div className={styles.tools}><SheetThemeSwitch /></div>}
-        rail={(closeDrawer) => <nav aria-label={t.outline.label}>
+        rail={(navigate) => <nav aria-label={t.outline.label}>
           <h2 className="rail-section__title">{t.workspace.structure}</h2>
           {chapters.length === 0 ? <p className="rail-empty">{t.workspace.structureEmpty}</p> :
             <ol className="outline">
               {chapters.map((chapter) => <li key={chapter.blockId} className="outline__item" data-level={chapter.level}>
-                <button type="button" className="outline__link" onClick={() => closeDrawer(() => jump(chapter.blockId))}>
+                <button type="button" className="outline__link" onClick={() => navigate(() => jump(chapter.blockId))}>
                   <span className="outline__number">{chapter.number}.</span>{" "}
                   {chapter.title || t.outline.untitledHeading}
                 </button>
