@@ -34,7 +34,7 @@ describe("changes since the last review (WEB-1704)", () => {
     expect(seen).toEqual([`GET ${BASE}/api/v1/works/${ID}/changes-since-review`]);
     if (read.kind !== "ready") throw new Error("expected ready");
     const items = changeItems(read.snapshot);
-    expect(items.map((i) => [i.change, i.text])).toEqual(SERVER_BLOCKS.map((b) => [b.change, b.text]));
+    expect(items.map((i) => i.block)).toEqual(SERVER_BLOCKS);
     expect(items.map((i) => i.label)).toEqual(["Dodano", "Bez promjene", "Uklonjeno", "Bez promjene", "Dodano"]);
     expect(new Set(items.map((i) => i.key)).size).toBe(SERVER_BLOCKS.length);
   });
@@ -46,6 +46,65 @@ describe("changes since the last review (WEB-1704)", () => {
     // A body outside the contract is not shown.
     expect(await readChanges(ID, serverCall(200, { reviewedRevision: 1, currentRevision: 2, changed: true, blocks: [{ kind: "x", text: "y", change: "added" }] })))
       .toEqual({ kind: "unavailable" });
+  });
+
+  it("uses the structured route only for the detail port and preserves the submitted round", async () => {
+    const snapshot = {
+      reviewedRevision: 3, currentRevision: 9, fromRevision: 2, toRevision: 5, changed: true,
+      blocks: [{ kind: "codeBlock", text: "prvi\ndrugi", change: "added" }],
+      moves: [{ nodeId: ID, state: "moved", from: { position: 0, heading: null }, to: { position: 2, heading: "Metoda" } }],
+    };
+    const seen: string[] = [];
+    const call = () => serverCall(200, snapshot, seen);
+    expect(await changesPortFor(call, undefined, { structured: true }).read(ID))
+      .toEqual({ kind: "ready", snapshot });
+    expect(seen).toEqual([`GET ${BASE}/api/v1/works/${ID}/changes-since-review/structured`]);
+
+    seen.length = 0;
+    await changesPortFor(call).read(ID);
+    expect(seen).toEqual([`GET ${BASE}/api/v1/works/${ID}/changes-since-review`]);
+  });
+
+  const legacy = { reviewedRevision: 3, currentRevision: 9, changed: true, blocks: SERVER_BLOCKS };
+  const structuredPath = `/api/v1/works/${ID}/changes-since-review/structured`;
+  const legacyPath = `/api/v1/works/${ID}/changes-since-review`;
+
+  function detailPort(seen: string[], structured: () => Response, fallback = () => Response.json(legacy), hasRoute?: (id: string) => boolean) {
+    const call = createApi({ baseUrl: BASE, fetchImpl: async (input) => {
+      const path = new URL(String(input)).pathname;
+      seen.push(path);
+      return path === structuredPath ? structured() : fallback();
+    } });
+    return changesPortFor(() => call, hasRoute, { structured: true });
+  }
+
+  it("falls back once on a real HTTP 404 or immediately if the local extract lacks the structured operation", async () => {
+    const seen: string[] = [];
+    const missing = () => Response.json({ error: "not_found" }, { status: 404 });
+    expect(await detailPort(seen, missing).read(ID)).toEqual({ kind: "ready", snapshot: legacy });
+    expect(seen).toEqual([structuredPath, legacyPath]);
+    seen.length = 0;
+    expect(await detailPort(seen, missing, missing).read(ID)).toEqual({ kind: "unavailable" });
+    expect(seen).toEqual([structuredPath, legacyPath]);
+    seen.length = 0;
+    expect(await detailPort(seen, missing, undefined, () => false).read(ID)).toEqual({ kind: "ready", snapshot: legacy });
+    expect(seen).toEqual([legacyPath]);
+  });
+
+  it("does not fall back on refusal, failure, malformed data or transport errors", async () => {
+    const seen: string[] = [];
+    const unauthorized = () => Response.json({ error: "unauthorized" }, { status: 401 });
+    expect(await detailPort(seen, unauthorized).read(ID)).toEqual({ kind: "signedOut" });
+    expect(seen.splice(0)).toEqual([structuredPath]);
+    for (const response of [
+      () => Response.json({ error: "unavailable" }, { status: 503 }),
+      () => Response.json({ ...legacy, fromRevision: 2, toRevision: 5, moves: [], blocks: [{ kind: "image", change: "added" }] }),
+      () => new Response("{", { status: 404, headers: { "content-type": "application/json" } }),
+      () => { throw new Error("transport failure"); },
+    ]) {
+      expect(await detailPort(seen, response).read(ID)).toEqual({ kind: "unavailable" });
+      expect(seen.splice(0)).toEqual([structuredPath]);
+    }
   });
 
   it("counts a work as reviewed only when the server confirmed it", async () => {

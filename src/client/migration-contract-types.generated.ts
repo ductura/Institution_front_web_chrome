@@ -60,6 +60,7 @@
 // Faza 3: teacher.courses.get from Institution_server 8f1384cc (API 1.210.0).
 // Faza 3: work.changes-since-review.get from Institution_server 08cd3ec3 (API 1.213.0).
 // Faza 3: work.imports.preview.post from Institution_server 5bc6ef4a (API 1.213.0).
+// Faza 3: work.changes-since-review-structured.get from Institution_server ac7de790 (API 1.214.0).
 export type MigrationOperations = {
   "institution.admin-courses.post": {
     params: undefined;
@@ -3091,5 +3092,12 @@ export type MigrationOperations = {
     body: { "fileBase64": string; "fileName": string | null };
     success: { status: 200; body: { "importId": string; "manifestSha256": string; "source": "import"; "evidenceKind": "imported"; "fileFormat": "docx"; "content": { "schemaVersion": 4; "nodes": ({ "type": "paragraph"; "id": string; "children": ({ "type": "text"; "text": string; "marks": ("bold" | "italic" | "imported")[] } | { "type": "footnote"; "text": string })[] } | { "type": "heading"; "id": string; "level": 1 | 2 | 3; "children": ({ "type": "text"; "text": string; "marks": ("bold" | "italic" | "imported")[] })[] } | { "type": "bulletItem"; "id": string; "children": ({ "type": "text"; "text": string; "marks": ("bold" | "italic" | "imported")[] } | { "type": "footnote"; "text": string })[] } | { "type": "quote"; "id": string; "children": ({ "type": "text"; "text": string; "marks": ("bold" | "italic" | "imported")[] } | { "type": "footnote"; "text": string })[] } | { "type": "table"; "id": string; "rows": ((string)[])[]; "header": boolean; "stripes": boolean; "landscape": boolean; "merges"?: ({ "column": number; "columnSpan": number; "row": number; "rowSpan": number })[] })[]; "sources": ({  })[] }; "traces": ({ "traceKind": "comment" | "deletion" | "insertion"; "count": number })[]; "omitted": ({ "omittedKind": "comment" | "endnote" | "equation" | "field" | "footnote" | "headerFooter" | "image" | "table" | "textBox"; "count": number })[]; "rawByteLength": number; "fileName": string | null }; headers: {  } };
     errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "unsupported_media_type" | "invalid_json" | "invalid_input" | "invalid_document" | "import_not_allowed" | "not_found" | "unavailable";
+  };
+  "work.changes-since-review-structured.get": {
+    params: { "documentId": string };
+    query: undefined;
+    body: undefined;
+    success: { status: 200; body: { "reviewedRevision": number | null; "currentRevision": number; "fromRevision": number | null; "toRevision": number | null; "changed": boolean; "blocks": ({ "kind": "paragraph" | "bulletItem" | "quote"; "text": string; "change": "unchanged" | "removed" | "added" } | { "kind": "heading"; "level": number; "text": string; "change": "unchanged" | "removed" | "added" } | { "kind": "table"; "rows": ((string)[])[]; "header": boolean; "stripes": boolean; "landscape": boolean; "title"?: string; "source"?: string; "headerFill"?: string; "cellFills"?: ({ "color": string; "column": number; "row": number })[]; "merges"?: ({ "column": number; "columnSpan": number; "row": number; "rowSpan": number })[]; "change": "unchanged" | "removed" | "added" } | { "kind": "codeBlock"; "text": string; "language"?: string; "caption"?: string; "change": "unchanged" | "removed" | "added" })[]; "moves": ({ "nodeId": string; "state": "moved" | "changed"; "from": { "position": number; "heading": string | null }; "to": { "position": number; "heading": string | null } })[] }; headers: {  } };
+    errorCode: "unauthorized" | "not_found" | "unavailable";
   };
 };

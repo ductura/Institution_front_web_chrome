@@ -8,6 +8,7 @@ import type { ChangesPort, ChangesRead, ReviewMark } from "./model";
 type Call = ReturnType<typeof createApi>;
 
 const READ_ROUTE = "work.changes-since-review.get";
+const STRUCTURED_ROUTE = "work.changes-since-review-structured.get";
 const REVIEW_ROUTE = "work.review.post";
 
 export async function readChanges(documentId: string, call: Call = createApi()): Promise<ChangesRead> {
@@ -32,11 +33,29 @@ export async function markChangesReviewed(documentId: string, call: Call = creat
   }
 }
 
+async function readStructuredChanges(documentId: string, call: Call): Promise<ChangesRead> {
+  try {
+    const answer = await call(STRUCTURED_ROUTE, { params: { documentId }, query: undefined, body: undefined });
+    if (answer.ok) return { kind: "ready", snapshot: answer.body };
+    if (answer.status === 404) return readChanges(documentId, call);
+    return { kind: answer.status === 401 ? "signedOut" : "unavailable" };
+  } catch {
+    return { kind: "unavailable" };
+  }
+}
+
 /** Builds the port; the review action exists only when the contract knows its route. */
-export function changesPortFor(call: () => Call = () => createApi(), hasRoute: (id: string) => boolean = (id) => RESPONSES.has(id)): ChangesPort {
-  const read = (documentId: string) => readChanges(documentId, call());
+export function changesPortFor(
+  call: () => Call = () => createApi(),
+  hasRoute: (id: string) => boolean = (id) => RESPONSES.has(id),
+  { structured = false }: { structured?: boolean } = {},
+): ChangesPort {
+  const read = structured && hasRoute(STRUCTURED_ROUTE)
+    ? (documentId: string) => readStructuredChanges(documentId, call())
+    : (documentId: string) => readChanges(documentId, call());
   if (!hasRoute(REVIEW_ROUTE)) return { read };
   return { read, markReviewed: (documentId) => markChangesReviewed(documentId, call()) };
 }
 
 export const changesPort: ChangesPort = changesPortFor();
+export const teacherDetailChangesPort: ChangesPort = changesPortFor(undefined, undefined, { structured: true });

@@ -3,8 +3,12 @@
 import { useEffect, useState } from "react";
 import { Button, Card, Tag } from "@ductura/ui";
 
-import { changeItems, markMessage, markWorkReviewed, reviewLine, type ChangesPort, type ChangesRead } from "./model";
+import { changeItems, markMessage, markWorkReviewed, reviewLine, type ChangesPort, type ChangesRead, type ReviewPosition } from "./model";
 import { changesMessages as text } from "./messages.hr";
+import { ReviewBlockContent } from "./ReviewBlockContent";
+import styles from "./changes.module.css";
+
+const position = ({ position, heading }: ReviewPosition) => `${heading || text.noHeading}, ${text.position} ${position + 1}`;
 
 /**
  * "Promjene od zadnjeg pregleda" on one work (WEB-1704; M6.7): opens on request and lists the blocks
@@ -50,14 +54,32 @@ export default function ChangesSinceReview({ documentId, port }: { documentId: s
         ) : read?.kind === "ready" ? (
           <>
             <p>{reviewLine(read.snapshot)}</p>
-            {!read.snapshot.changed && <p>{text.none}</p>}
-            <ol>
+            {read.snapshot.fromRevision !== undefined && read.snapshot.toRevision !== undefined && (
+              <p>{read.snapshot.fromRevision !== null && read.snapshot.toRevision !== null && read.snapshot.fromRevision < read.snapshot.toRevision
+                ? `${text.submittedRange} ${read.snapshot.fromRevision} – ${read.snapshot.toRevision}.`
+                : text.noSubmittedRange}</p>
+            )}
+            {!read.snapshot.changed && read.snapshot.fromRevision !== null && read.snapshot.toRevision !== null && <p>{text.none}</p>}
+            <ol className={styles.blocks}>
               {changeItems(read.snapshot).map((item) => (
-                <li key={item.key} data-change={item.change}>
-                  <Tag tone={item.change === "unchanged" ? "neutral" : "accent"}>{item.label}</Tag> {item.text}
+                <li key={item.key} data-change={item.block.change}>
+                  <Tag tone={item.block.change === "unchanged" ? "neutral" : "accent"}>{item.label}</Tag>{" "}
+                  <ReviewBlockContent block={item.block} />
                 </li>
               ))}
             </ol>
+            {read.snapshot.moves && read.snapshot.moves.length > 0 && (
+              <section aria-label={text.moves}>
+                <h4>{text.moves}</h4>
+                <ul>
+                  {read.snapshot.moves.map((move) => (
+                    <li key={move.nodeId}>
+                      {move.state === "moved" ? text.moved : text.changed}: {position(move.from)} → {position(move.to)}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
             {port.markReviewed !== undefined && read.snapshot.changed && (
               <Button busy={marking} onClick={() => void mark()}>{text.markReviewed}</Button>
             )}
