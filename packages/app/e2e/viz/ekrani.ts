@@ -30,6 +30,7 @@ const POSTAVE = "packages/app/src/host/";
 /** Code every screen is built from: a change anywhere in it can move every screen. */
 const SVI = [
   /^packages\/ui\//, /^packages\/editor-core\//, /^src\/components\//, /^locales\//,
+  /^packages\/app\/src\/i18n\//, /^src\/lib\/i18n\//,
   /^packages\/app\/app\//, /^packages\/app\/src\/(routes|text|bases|ErrorBoundary)\./,
   new RegExp(`^${POSTAVE}(Host|SignedInHost|context|ljuska-po-ekranu|pages|ProblemReportHelp|SignOut)\\.`),
   new RegExp(`^${POSTAVE}(shell|states|shared)/`),
@@ -40,7 +41,7 @@ const IZVOR = /\.(tsx?|css|json)$/;
 
 /** Area folder → the screens it draws, by a path fragment. A folder not listed draws every screen of its role. */
 const PODRUCJA: readonly { readonly prefiks: string; readonly uloga: (r: string | null) => boolean; readonly put?: readonly string[] }[] = [
-  { prefiks: `${POSTAVE}student/courses/`, uloga: (r) => r === "student", put: ["/zadaci/kolegiji", "/upis"] },
+  { prefiks: `${POSTAVE}student/courses/`, uloga: (r) => r === "student", put: ["/zadaci/kolegiji", "/zadaci/radovi", "/upis"] },
   { prefiks: `${POSTAVE}student/enrol/`, uloga: (r) => r === "student", put: ["/upis"] },
   { prefiks: `${POSTAVE}student/practice-journal/`, uloga: (r) => r === "student", put: ["dnevnik-prakse"] },
   { prefiks: `${POSTAVE}student/access-log/`, uloga: (r) => r === "student", put: ["dnevnik-pristupa"] },
@@ -90,6 +91,23 @@ export function zahvaceniEkrani(promijenjeno: readonly string[], ekrani: readonl
   }
   const izbor = ekrani.filter((e) => izabrani.has(e.name));
   return oznaci(izbor, izbor.length > 0 ? "podrucje" : "nema", uzrok);
+}
+
+/** JSON keeps names with commas intact. The original comma-separated form also works for simple names. */
+export function rucnaImenaEkrana(ulaz: string): string[] {
+  const unos = ulaz.trim();
+  if (!unos.startsWith("[")) return unos.split(",").map((ime) => ime.trim()).filter(Boolean);
+
+  let imena: unknown;
+  try {
+    imena = JSON.parse(unos);
+  } catch {
+    throw new Error("VIZ_EKRANI: neispravan JSON popis imena ekrana");
+  }
+  if (!Array.isArray(imena) || !imena.every((ime): ime is string => typeof ime === "string") || imena.some((ime) => ime.trim() === "")) {
+    throw new Error("VIZ_EKRANI: očekuje se JSON popis nepraznih imena ekrana");
+  }
+  return imena;
 }
 
 /** Reads the screens out of the text of e2e/a11y/screens.ts (not imported: it pulls in the fake server). */

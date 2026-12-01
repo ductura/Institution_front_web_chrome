@@ -17,7 +17,7 @@ on:
       vrata: { description: "Ruši provjeru kad ekran ili širina prijeđe prag", type: boolean, default: false }
       prag: { description: "Najveći dopušteni udio različitih piksela u %", type: string, default: "2" }
       nacin: { description: "usporedba (s prototipom, zadano) ili prije-poslije (ekrani koje grana dira, main naspram grane)", type: choice, options: [usporedba, prije-poslije], default: usporedba }
-      ekrani: { description: "Samo za prije-poslije: imena ekrana odvojena zarezom (e2e/a11y/screens.ts) umjesto odabira iz diffa", type: string, default: "" }
+      ekrani: { description: "Samo za prije-poslije: JSON popis imena ekrana iz e2e/a11y/screens.ts, ili imena bez zareza odvojena zarezom", type: string, default: "" }
       tema: { description: "Tema koja se uspoređuje: light, dark ili obje (isti prag i iste širine)", type: string, default: "obje" }
 permissions:
   contents: read
@@ -105,8 +105,9 @@ jobs:
         run: pnpm exec playwright test -c e2e/viz/playwright.prije-poslije.config.ts
       # The base is built in its own worktree; the tool (specs, screens) stays the branch's, so both sides
       # shoot the same screens in the same way and only the app under them differs.
+      # If every selected screen is new, the branch screenshots are enough to render the report.
       - name: Build the base (main)
-        if: ${{ inputs.nacin == 'prije-poslije' && steps.odabir.outputs.ima == 'true' }}
+        if: ${{ inputs.nacin == 'prije-poslije' && steps.odabir.outputs.ima_prije == 'true' }}
         run: |
           git worktree add --detach "$RUNNER_TEMP/main" origin/main
           cd "$RUNNER_TEMP/main"
@@ -118,7 +119,7 @@ jobs:
           for i in $(seq 1 60); do curl -fs http://127.0.0.1:5192/aplikacija/ > /dev/null && exit 0; sleep 1; done
           cat "$RUNNER_TEMP/next-main.log"; exit 1
       - name: Shoot the base ("prije")
-        if: ${{ inputs.nacin == 'prije-poslije' && steps.odabir.outputs.ima == 'true' }}
+        if: ${{ inputs.nacin == 'prije-poslije' && steps.odabir.outputs.ima_prije == 'true' }}
         working-directory: packages/app
         env: { VIZ_URL: "http://127.0.0.1:5192", STRANA: prije }
         run: pnpm exec playwright test -c e2e/viz/playwright.prije-poslije.config.ts

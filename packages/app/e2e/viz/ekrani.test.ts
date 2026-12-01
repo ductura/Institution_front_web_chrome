@@ -16,20 +16,24 @@ test("every name of a pass is unique", () => {
   assert.equal(new Set(out.map((x) => x.name)).size, out.length);
 });
 
-import { citajEkrane, zahvaceniEkrani, type Zaslon } from "./ekrani.ts";
+import { citajEkrane, rucnaImenaEkrana, zahvaceniEkrani, type Zaslon } from "./ekrani.ts";
 
 const Z = (name: string, path: string, role: string | null): Zaslon => ({ name, path, role });
 const SVE = [
   Z("prijava", "/prijava", null), Z("o aplikaciji", "/o-aplikaciji", null),
-  Z("student: moji kolegiji", "/zadaci/kolegiji", "student"), Z("student: upis kodom", "/upis", "student"), Z("student: moji zadaci", "/zadaci", "student"),
+  Z("student: moji kolegiji", "/zadaci/kolegiji", "student"), Z("student: upis kodom", "/upis", "student"),
+  Z("student: moji radovi", "/zadaci/radovi", "student"), Z("student: moji zadaci", "/zadaci", "student"),
   Z("nastavnik: Merlin", "/nastavnik/zadatak/${A}/merlin", "teacher"), Z("nastavnik: kolegiji", "/nastavnik", "teacher"),
   Z("administrator: ustanova", "/ustanova", "institution_admin"),
 ];
 const imena = (o: { ekrani: readonly { name: string }[] }) => o.ekrani.map((e) => e.name);
 const SVIM = new Set(SVE.map((e) => e.name));
 
-test("PR-snimke: shared code (ui, shell, locales) touches every screen", () => {
-  for (const f of ["packages/ui/src/Button/Button.module.css", "packages/app/src/host/shell/Nav.tsx", "locales/hr.ts"]) {
+test("PR-snimke: shared code (ui, shell, translations) touches every screen", () => {
+  for (const f of [
+    "packages/ui/src/Button/Button.module.css", "packages/app/src/host/shell/Nav.tsx", "locales/hr.ts",
+    "packages/app/src/i18n/messages.hr.ts", "src/lib/i18n/messages.hr.ts",
+  ]) {
     const o = zahvaceniEkrani([f], SVE, SVIM);
     assert.equal(o.razlog, "svi", f);
     assert.equal(o.ekrani.length, SVE.length);
@@ -38,9 +42,9 @@ test("PR-snimke: shared code (ui, shell, locales) touches every screen", () => {
 
 test("PR-snimke: an area narrows to the screens of its route, else to its role", () => {
   assert.deepEqual(imena(zahvaceniEkrani(["packages/app/src/host/teacher/merlin/Merlin.tsx"], SVE, SVIM)), ["nastavnik: Merlin"]);
-  assert.deepEqual(imena(zahvaceniEkrani(["packages/app/src/host/student/courses/List.tsx"], SVE, SVIM)), ["student: moji kolegiji", "student: upis kodom"]);
+  assert.deepEqual(imena(zahvaceniEkrani(["packages/app/src/host/student/courses/WorksPage.tsx"], SVE, SVIM)), ["student: moji kolegiji", "student: upis kodom", "student: moji radovi"]);
   // an unlisted folder: every screen of the role
-  assert.deepEqual(imena(zahvaceniEkrani(["packages/app/src/host/student/home/Home.tsx"], SVE, SVIM)), ["student: moji kolegiji", "student: upis kodom", "student: moji zadaci"]);
+  assert.deepEqual(imena(zahvaceniEkrani(["packages/app/src/host/student/home/Home.tsx"], SVE, SVIM)), ["student: moji kolegiji", "student: upis kodom", "student: moji radovi", "student: moji zadaci"]);
   assert.deepEqual(imena(zahvaceniEkrani(["packages/app/src/host/signin/SignIn.module.css"], SVE, SVIM)), ["prijava"]);
 });
 
@@ -56,6 +60,14 @@ test("PR-snimke: tests, docs, e2e and workflows touch no screen", () => {
 test("PR-snimke: a screen the base lacks is marked novo; the list keeps the order of screens.ts", () => {
   const o = zahvaceniEkrani(["packages/app/src/host/teacher/merlin/a.tsx", "packages/app/src/host/signin/b.tsx"], SVE, new Set(["prijava"]));
   assert.deepEqual(o.ekrani.map((e) => [e.name, e.novo]), [["prijava", false], ["nastavnik: Merlin", true]]);
+});
+
+test("PR-snimke: a JSON override preserves full screen names containing commas", () => {
+  assert.deepEqual(rucnaImenaEkrana('["student: predaja, pregled","prijava"]'), ["student: predaja, pregled", "prijava"]);
+  assert.deepEqual(rucnaImenaEkrana(" student: moji zadaci, prijava "), ["student: moji zadaci", "prijava"]);
+  assert.deepEqual(rucnaImenaEkrana(""), []);
+  assert.throws(() => rucnaImenaEkrana('["prijava",]'), /neispravan JSON/);
+  assert.throws(() => rucnaImenaEkrana('["prijava",null]'), /popis nepraznih imena/);
 });
 
 test("PR-snimke: screens are read from the text of screens.ts", () => {
