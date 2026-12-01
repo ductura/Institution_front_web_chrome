@@ -4,25 +4,21 @@
 // Layout only: the classes are those of the course card (assignment-card) and @ductura/ui components.
 import { PracticeBadge, Skeleton } from "@ductura/ui";
 import { useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
 
 import { createApi, goToSignIn } from "../../../../../../src/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
-import { readTeacherCourses, type TeacherCourse, type TeacherCoursesCall } from "../../../../../../src/components/teacher/teacher-courses-read";
+import type { TeacherCourse } from "../../../../../../src/components/teacher/teacher-courses-read";
 import { useHost } from "../../context";
 import cardStyles from "../assignment-card/AssignmentCards.module.css";
 import { assignmentCardMessages as card } from "../assignment-card/messages.hr";
 import { dueText } from "../assignment-card/model";
 import { TaskActions } from "../assignment-card/AssignmentCards";
 import { usePractice } from "../assignment-card/practice";
-import { TeacherToastRegion, useTeacherToasts } from "../toast";
-import { publishHr } from "../publish/messages.hr";
-import { takePublished } from "../publish/published-handoff";
 import { LateException, type LateResult } from "./LateException";
 import { offersLate } from "./late-exception";
 import { assignmentFactsMessages as text } from "./messages.hr";
 import { codeTestsText } from "../code-tests/messages.hr";
-import { factsOf, interruptedOf, publishedIn, type AssignmentReads } from "./model";
+import { factsOf, type AssignmentReads } from "./model";
 import { readCourseFacts, type CourseFactsRead } from "./read";
 import { AssignmentRhythm } from "../input-rhythm/mounts";
 import { teacherTeamText } from "../work-team/messages.hr";
@@ -116,46 +112,4 @@ export function CourseTasks({ course }: { course: TeacherCourse }) {
   );
 }
 
-/** The prototype banner `prekinuto`: the teacher checks the list before publishing again. */
-export function InterruptedPublish({ onChecked }: { onChecked: () => void }) {
-  const { base } = useHost();
-  const which = interruptedOf(useSearchParams());
-  const [done, setDone] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const { toasts, show, dismiss } = useTeacherToasts();
-
-  // NAS-19: the assignment form came back here after the server confirmed a publish.
-  useEffect(() => { if (takePublished()) show(publishHr.published); }, [show]);
-
-  async function check() {
-    if (busy || which === null) return;
-    setBusy(true);
-    setFailed(false);
-    const read = await readTeacherCourses(createApi() as unknown as TeacherCoursesCall).catch(() => ({ kind: "unavailable" }) as const);
-    setBusy(false);
-    if (read.kind === "signedOut") return goToSignIn(appHref(base, "/nastavnik"));
-    if (read.kind !== "ready") return setFailed(true);
-    const found = publishedIn(read.courses, which);
-    setDone(true);
-    window.history.replaceState(null, "", window.location.pathname);
-    onChecked();
-    // The toast only after the server's answer (decision 2164).
-    show(found === null ? text.checkedUnknown : found ? text.checkedPublished : text.checkedNotPublished);
-  }
-
-  return (
-    <>
-      {which !== null && !done ? (
-        <div className={`${cardStyles.banner}`} role="status">
-          <p><b>{text.interruptedTitle(which.title)}</b> {text.interruptedBody}</p>
-          {failed ? <p role="alert" className="err">{text.checkUnavailable}</p> : null}
-          <div className="acts">
-            <button type="button" className="btn secondary" disabled={busy} onClick={() => void check()}>{busy ? text.checking : text.check}</button>
-          </div>
-        </div>
-      ) : null}
-      <TeacherToastRegion toasts={toasts} onDismiss={dismiss} />
-    </>
-  );
-}
+export { InterruptedPublish } from "./InterruptedPublish";

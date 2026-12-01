@@ -13,6 +13,7 @@ export interface TeacherAssignment {
   dueAt: string;
   currentVersion: number;
   enrolledStudents: number;
+  requestKey?: string | null;
 }
 
 export interface TeacherCourse {

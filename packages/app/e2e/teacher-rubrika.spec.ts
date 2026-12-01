@@ -34,7 +34,7 @@ const courses = { courses: [{ ...course, assignments: [
 
 /** The fake server's rubrics: the version only counts up when a PUT carries the version that is stored. */
 async function fakeServer(page: Page, rubrics: Map<string, { version: number; criteria: Criterion[] }>, puts: { id: string; body: { expectedVersion: number; criteria: Criterion[] } }[]) {
-  await page.route("**/api/v1/me", (route) => route.fulfill({ json: { roles: ["teacher"], institutionName: "Izmišljeni fakultet" } }));
+  await page.route("**/api/v1/me", (route) => route.fulfill({ json: { ...profile, roles: ["teacher"] } }));
   await page.route("**/api/v1/teacher/courses", (route) => route.fulfill({ json: courses }));
   await page.route(`**/api/v1/institution/assignments/${EDITED}`, (route) => route.fulfill({ json: current }));
   await page.route(`**/api/v1/institution/courses/${course.id}/assignments`, (route) => route.fulfill({ status: 201, json: { id: NEW_ID } }));

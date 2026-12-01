@@ -133,17 +133,18 @@ export function factsOf(reads: AssignmentReads, now: number): AssignmentFacts {
   };
 }
 
-export type Interrupted = { readonly courseId: string | null; readonly title: string | null };
+export type Interrupted = { readonly courseId: string | null; readonly title: string | null; readonly recoveryId: string | null };
 
 /** `?objava=prekinuta&kolegij=…&zadatak=…`, as the assignment form links here after a lost reply. */
 export function interruptedOf(query: Pick<URLSearchParams, "get">): Interrupted | null {
   if (query.get("objava") !== "prekinuta") return null;
   const title = query.get("zadatak");
-  return { courseId: query.get("kolegij"), title: title === null || title.trim() === "" ? null : title.trim() };
+  return { courseId: query.get("kolegij"), title: title?.trim() || null, recoveryId: query.get("pokusaj") };
 }
 
-/** Whether the list now holds the assignment; null when the link did not name it. */
-export function publishedIn(courses: readonly TeacherCourse[], which: Interrupted): boolean | null {
-  if (which.title === null) return null;
-  return courses.some((c) => (which.courseId === null || c.id === which.courseId) && c.assignments.some((a) => a.title.trim() === which.title));
+/** Only an unambiguous match for this attempt in its course confirms creation. */
+export function publishedIn(courses: readonly TeacherCourse[], courseId: string | null, requestKey: string | null) {
+  if (!courseId || !requestKey) return null;
+  const matches = courses.find((course) => course.id === courseId)?.assignments.filter((assignment) => assignment.requestKey === requestKey);
+  return matches?.length === 1 ? matches[0]! : null;
 }

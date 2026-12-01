@@ -80,16 +80,23 @@ describe("interrupted publish banner (WEB-2145)", () => {
   it("reads the link of the form and names the assignment as the prototype", () => {
     expect(interruptedOf(new URLSearchParams(""))).toBeNull();
     const which = interruptedOf(new URLSearchParams("objava=prekinuta&kolegij=k-a&zadatak=Analiza%20izborne%20kampanje"));
-    expect(which).toEqual({ courseId: "k-a", title: "Analiza izborne kampanje" });
+    expect(which).toEqual({ courseId: "k-a", title: "Analiza izborne kampanje", recoveryId: null });
+    expect(interruptedOf(new URLSearchParams("objava=prekinuta&kolegij=k-a&pokusaj=p-1"))?.recoveryId).toBe("p-1");
     expect(m.interruptedTitle(which?.title ?? null)).toBe("Objava zadatka „Analiza izborne kampanje” prekinuta je i ishod nije poznat.");
     expect(m.interruptedTitle(null)).toBe("Objava zadatka prekinuta je i ishod nije poznat.");
   });
 
-  it("decides published only from the list the server gave", () => {
-    expect(publishedIn(courses, { courseId: "k-a", title: "Analiza izborne kampanje" })).toBe(true);
-    expect(publishedIn(courses, { courseId: "k-b", title: "Analiza izborne kampanje" })).toBe(false);
-    expect(publishedIn(courses, { courseId: "k-a", title: "Esej" })).toBe(false);
-    expect(publishedIn(courses, { courseId: "k-a", title: null })).toBeNull();
-    expect(m.checkedNotPublished).toBe("Popis zadataka učitan s poslužitelja; zadatak nije objavljen.");
+  it("confirms only a unique exact key in the selected course", () => {
+    const [course] = courses;
+    const [original] = course!.assignments;
+    const other = { ...original!, id: "t2", requestKey: "other" };
+    const exact = { ...original!, title: "Novi naslov", requestKey: "attempt" };
+    const rows = [original!, other, { ...other, id: "t3", requestKey: null }];
+    const available = [{ ...course!, assignments: [...rows, exact] }];
+    expect(publishedIn([{ ...course!, assignments: rows }], "k-a", "attempt")).toBeNull();
+    expect(publishedIn(available, "k-b", "attempt")).toBeNull();
+    expect(publishedIn(available, "k-a", null)).toBeNull();
+    expect(publishedIn(available, "k-a", "attempt")).toEqual(exact);
+    expect(publishedIn([{ ...course!, assignments: [exact, { ...exact, id: "t4" }] }], "k-a", "attempt")).toBeNull();
   });
 });

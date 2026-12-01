@@ -15,7 +15,11 @@ const course = fixtures["teacher.courses.get"].courses[0]!;
 const formPath = `/aplikacija/nastavnik/zadatak/novi?kolegij=${course.id}`;
 
 async function teacherWithCourses(page: Page) {
-  await page.route("**/api/v1/me", (route) => route.fulfill({ json: { roles: ["teacher"], institutionName: "Izmišljeni fakultet" } }));
+  await page.route("**/api/v1/me", (route) => route.fulfill({ json: {
+    roles: ["teacher"], displayName: null,
+    institution: { slug: "izmisljeni-fakultet", displayName: "Izmišljeni fakultet" },
+    journalScope: "a".repeat(64), sessionTag: "b".repeat(64),
+  } }));
   await page.route("**/api/v1/auth/login?*", (route) => route.fulfill({ body: "Lažni AAI@EduHr" }));
   await page.route("**/api/v1/teacher/courses", (route) => route.fulfill({ json: fixtures["teacher.courses.get"] }));
 }

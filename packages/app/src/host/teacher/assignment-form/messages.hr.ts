@@ -7,6 +7,8 @@ export const importAllowedHr = {
 
 // WEB-2146 (N-02/N-03): one form in sections zs-1 to zs-4 and a separate review, as in the prototype.
 export const assignmentFormHr = {
+  retryPublishSession: "Trenutačno ne možemo provjeriti Vašu prijavu. Pokušajte ponovno objaviti zadatak.",
+  retryPublishStorage: "Preglednik trenutačno ne može spremiti podatke potrebne za provjeru objave. Pokušajte ponovno.",
   heading: "Novi zadatak",
   intro: "Jedan obrazac u odjeljcima. Ništa se ne objavljuje prije koraka „Pregled i objava”.",
   course: "Kolegij",
