@@ -5,7 +5,9 @@
  */
 import type { Node as PmNode } from "@tiptap/pm/model";
 
+import { numberedHeadings } from "../../../../../editor-core/src/editor/chapter-numbers.ts";
 import { NODE_ID_ATTRIBUTE } from "../../../../../editor-core/src/editor/interop.ts";
+import { toolbarBehaviourHr as t } from "./messages.hr";
 
 export type Bookmark = { readonly id: string; readonly block: string; readonly label: string; readonly where: string };
 export type PlacedBookmark = Bookmark & { readonly pos: number };
@@ -15,13 +17,18 @@ const cut = (text: string, n: number) => { const t = text.replace(/\s+/g, " ").t
 
 /** The top-level block holding `pos`, with the heading of its chapter; null for a block without an id. */
 export function blockAt(doc: PmNode, pos: number): { block: string; pos: number; label: string; where: string } | null {
-  let chapter = "";
   for (let i = 0, offset = 0; i < doc.childCount; offset += doc.child(i).nodeSize, i += 1) {
     const node = doc.child(i);
-    if (node.type.name === "heading" && node.attrs.level <= 2) chapter = node.textContent;
-    if (pos < offset || pos > offset + node.nodeSize) continue;
+    if (pos < offset || pos >= offset + node.nodeSize) continue;
     const block = node.attrs[NODE_ID_ATTRIBUTE];
-    return typeof block === "string" && block ? { block, pos: offset, label: cut(node.textContent, LABEL), where: cut(chapter, 40) } : null;
+    if (typeof block !== "string" || !block) return null;
+    const chapter = numberedHeadings(doc).findLast((heading) => heading.level > 1 && heading.pos <= offset);
+    return {
+      block,
+      pos: offset,
+      label: cut(node.textContent, LABEL) || t.markEmptyParagraph,
+      where: chapter ? cut(`${chapter.number} ${chapter.title}`, 40) : t.markStart,
+    };
   }
   return null;
 }
