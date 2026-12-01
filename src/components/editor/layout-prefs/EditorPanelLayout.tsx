@@ -7,7 +7,7 @@ import { editorPanelLayoutsHr as t, messagesHr } from "@/lib/i18n/messages.hr";
 
 import { useSheetTheme } from "../../shell/useSheetTheme";
 import sheet from "../EditorPage.module.css";
-import { EditorShellFrame } from "../layout/EditorShell";
+import { atMost, EditorShellFrame } from "../layout/EditorShell";
 import {
   BREAKPOINTS, DEFAULT_SETTINGS, loadSettings, onSettingsChange, PANEL_WIDTHS, RAIL_WIDTHS, saveSettings,
 } from "../layout/layout-settings";
@@ -23,18 +23,6 @@ import { STRUCTURE_RAIL_EVENT, togglesRail } from "./structure-rail";
 
 const w = messagesHr.workspace;
 const serverSnapshot = () => false;
-
-function atMost(width: number) {
-  const query = `(max-width: ${width}px)`;
-  return {
-    subscribe(listener: () => void) {
-      const media = window.matchMedia(query);
-      media.addEventListener("change", listener);
-      return () => media.removeEventListener("change", listener);
-    },
-    snapshot: () => window.matchMedia(query).matches,
-  };
-}
 
 const railQuery = atMost(BREAKPOINTS.rail);
 const panelQuery = atMost(BREAKPOINTS.panel);

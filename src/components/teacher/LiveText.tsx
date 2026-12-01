@@ -47,6 +47,19 @@ export function liveStopped(view: LiveView): boolean {
   return view.connection === "signedOut" || view.connection === "notFound";
 }
 
+function showsSubmission(view: LiveView): boolean {
+  return !liveStopped(view) && view.document !== null && view.submitted;
+}
+
+/** The connection belongs to this reader, or labels the immutable submitted revision. */
+export function LiveTextStatus({ view }: { view: LiveView }) {
+  const submitted = showsSubmission(view);
+  return h("p", { className: styles.status },
+    h("span", { className: "sync-chip", "data-tone": submitted ? "ok" : TONE[view.connection], role: "status" },
+      h("span", { className: "sync-chip__dot", "aria-hidden": "true" }),
+      submitted ? t.submitted : t.connection[view.connection]));
+}
+
 /** The ranges marked over the text: every placed comment thread that is not resolved. */
 export function openMarks(placed: readonly PlacedThread[]): TextRange[] {
   return placed.flatMap((p) => (p.range && p.thread.state !== "resolved" ? [p.range] : []));
@@ -124,14 +137,16 @@ export type LiveTextProps = {
   onSelect?: () => void;
   /** The app host supplies its rich v4 renderer inside the verified live sheet. */
   renderV4?: (document: CanonicalDocumentV4, marks: readonly TextRange[]) => ReactNode;
+  /** The workspace shell already contains the status and the shared sheet theme switch. */
+  controlsInShell?: boolean;
 };
 
 /** The connection line, the sheet with the text, and the note beside a shown text. */
-export default function LiveText({ view, marks, heading, textRef, onSelect, renderV4 }: LiveTextProps) {
+export default function LiveText({ view, marks, heading, textRef, onSelect, renderV4, controlsInShell = false }: LiveTextProps) {
   const stopped = liveStopped(view);
   // DAN-332: the submitted revision is never labelled live, and once shown it
   // keeps its label through this page's own failed requests (#826 A5).
-  const submitted = !stopped && view.document !== null && view.submitted;
+  const submitted = showsSubmission(view);
   const placeholder = (line: string) => h("p", { className: "manuscript__placeholder" }, line);
   let text: ReactNode;
   if (stopped) text = placeholder(t.connection[view.connection]);
@@ -152,30 +167,21 @@ export default function LiveText({ view, marks, heading, textRef, onSelect, rend
   return h(
     Fragment,
     null,
-    h(
-      "p",
-      { className: styles.status },
-      h(
-        "span",
-        { className: "sync-chip", "data-tone": submitted ? "ok" : TONE[view.connection], role: "status" },
-        h("span", { className: "sync-chip__dot", "aria-hidden": "true" }),
-        submitted ? t.submitted : t.connection[view.connection],
-      ),
-    ),
-    h(
-      SheetFrame,
-      null,
-      heading,
-      h("div", {
-        ref: textRef,
-        className: `manuscript ${styles.text}`,
-        role: "document",
-        "aria-label": t.documentLabel,
-        "aria-busy": view.connection === "loading",
-        onMouseUp: onSelect,
-        onKeyUp: onSelect,
-      }, text),
-    ),
+    controlsInShell ? null : h(LiveTextStatus, { view }),
+    h(SheetFrame, {
+      showThemeSwitch: !controlsInShell,
+      children: h(Fragment, null,
+        heading,
+        h("div", {
+          ref: textRef,
+          className: `manuscript ${styles.text}`,
+          role: "document",
+          "aria-label": t.documentLabel,
+          "aria-busy": view.connection === "loading",
+          onMouseUp: onSelect,
+          onKeyUp: onSelect,
+        }, text)),
+    }),
     // The note speaks about a shown text, so it stands only beside one.
     !stopped && view.document ? h("p", { className: styles.note }, submitted ? t.submittedNote : t.note) : null,
   );

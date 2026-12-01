@@ -16,31 +16,37 @@ import { setSheetTheme, useSheetTheme } from "./useSheetTheme";
  * The switch is a pair of toggle buttons: the pressed one is announced with
  * `aria-pressed` and marked with a check mark, never by colour alone.
  */
-export default function SheetFrame({ children }: { children: ReactNode }) {
+export function SheetThemeSwitch() {
   const theme = useSheetTheme();
+  return (
+    <div className="sheet-theme" role="group" aria-label={t.workspace.sheetTheme}>
+      <div className="sheet-theme__options">
+        <button
+          type="button"
+          className="sheet-theme__option"
+          aria-pressed={theme === "dark"}
+          onClick={() => setSheetTheme("dark")}
+        >
+          {t.workspace.sheetThemeDark}
+        </button>
+        <button
+          type="button"
+          className="sheet-theme__option"
+          aria-pressed={theme === "light"}
+          onClick={() => setSheetTheme("light")}
+        >
+          {t.workspace.sheetThemeLight}
+        </button>
+      </div>
+    </div>
+  );
+}
 
+export default function SheetFrame({ children, showThemeSwitch = true }: { children: ReactNode; showThemeSwitch?: boolean }) {
+  const theme = useSheetTheme();
   return (
     <>
-      <div className="sheet-theme" role="group" aria-label={t.workspace.sheetTheme}>
-        <div className="sheet-theme__options">
-          <button
-            type="button"
-            className="sheet-theme__option"
-            aria-pressed={theme === "dark"}
-            onClick={() => setSheetTheme("dark")}
-          >
-            {t.workspace.sheetThemeDark}
-          </button>
-          <button
-            type="button"
-            className="sheet-theme__option"
-            aria-pressed={theme === "light"}
-            onClick={() => setSheetTheme("light")}
-          >
-            {t.workspace.sheetThemeLight}
-          </button>
-        </div>
-      </div>
+      {showThemeSwitch && <SheetThemeSwitch />}
       <article className="sheet" data-sheet-theme={theme}>
         {children}
       </article>
