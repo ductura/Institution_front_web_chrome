@@ -26,7 +26,9 @@ async function signOut(page: Page) {
   // The way home and the sign-out each wait for the shipped app's answer, which on a cold local
   // stack can take longer than the default 5 s (INT-20, SKP-5), as the work's opening does.
   // VIZ-E1: the top bar's way home is the Ductura mark, named "Ductura: Moji zadaci".
-  await page.getByRole('link', { name: 'Ductura: Moji zadaci', exact: true }).click();
+  const home = page.getByRole('link', { name: 'Ductura: Moji zadaci', exact: true });
+  await expect(home).toHaveAttribute('href', app('/zadaci'), { timeout: OPEN_MS });
+  await home.click();
   await expect(page).toHaveURL((url) => url.origin === webOrigin && url.pathname === app('/zadaci'), { timeout: OPEN_MS });
   // VIZ-TRAKA-VAL-A: on a desktop the sign-out sits in the avatar menu of the rail.
   const avatar = page.locator('aside button:has(+ [role="group"])');

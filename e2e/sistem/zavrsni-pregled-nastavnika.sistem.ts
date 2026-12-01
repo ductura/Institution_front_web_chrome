@@ -7,8 +7,8 @@ import { isNodeId } from '../../packages/editor-core/src/document/document/schem
 import { teacherCommentsMessages as commentText } from '../../packages/app/src/host/teacher/comments/messages.hr';
 import { fastPathHostText } from '../../packages/app/src/host/teacher/n05/messages.hr';
 import { messagesHr as t } from '../../src/lib/i18n/messages.hr';
-import { app, webOrigin } from './stog';
-import { UNCONFIRMED_V2, describePageOnFailure, signInDemoStudent, signInThroughPreloader } from './student';
+import { app, demoTeacherHome, webOrigin } from './stog';
+import { UNCONFIRMED_V2, describePageOnFailure, expectDemoSession, signInDemoStudent, signInThroughPreloader } from './student';
 import { INT03_COURSE_PREFIX } from './svjez-zadatak';
 
 describePageOnFailure();
@@ -44,12 +44,8 @@ async function signInTeacher(page: Page, courseTeacher: boolean) {
     await oidc.getByLabel('Korisničko ime (neobavezno)').fill('demo-int04-nastavnik');
     await oidc.getByRole('button', { name: 'Prijavi se', exact: true }).click();
   });
-  await expect(page, courseTeacher ? 'Prijava nastavnika kolegija.' : 'Za drugog nastavnika učitaj seed-int04.sql.').toHaveURL(`${webOrigin}${app('/nastavnik')}`);
-  const profile = await page.request.get('/api/v1/me');
-  await expect(profile).toBeOK();
-  expect(await profile.json()).toMatchObject({
-    institution: { slug: 'demo-fakultet' }, roles: expect.arrayContaining(['teacher']),
-  });
+  await expect(page, courseTeacher ? 'Prijava nastavnika kolegija.' : 'Za drugog nastavnika učitaj seed-int04.sql.').toHaveURL(`${webOrigin}${demoTeacherHome}`);
+  await expectDemoSession(page, 'teacher');
   const access = await page.request.get('/api/v1/teacher/access');
   await expect(access).toBeOK();
   expect(await access.json()).toMatchObject({ access: 'allowed' });

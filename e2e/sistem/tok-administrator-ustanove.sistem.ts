@@ -4,8 +4,8 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { newCourseMessages } from '../../packages/app/src/host/institution/messages.hr';
 import { messagesHr as t } from '../../src/lib/i18n/messages.hr';
-import { app, webOrigin } from './stog';
-import { describePageOnFailure, signInDemoStudent, signInThroughPreloader } from './student';
+import { app, demoTeacherHome, webOrigin } from './stog';
+import { describePageOnFailure, expectDemoSession, signInDemoStudent, signInThroughPreloader } from './student';
 
 describePageOnFailure();
 
@@ -26,15 +26,11 @@ async function signIn(
   role: 'institution_admin' | 'teacher',
 ) {
   await signInThroughPreloader(page, account);
+  const home = role === 'institution_admin' ? app('/ustanova') : demoTeacherHome;
+  await expect(page).toHaveURL(`${webOrigin}${home}`);
+  await expectDemoSession(page, role);
   await page.goto(path);
   await expect(page).toHaveURL(`${webOrigin}${path}`);
-
-  const me = await page.request.get('/api/v1/me');
-  await expect(me).toBeOK();
-  expect(await me.json()).toMatchObject({
-    institution: { slug: 'demo-fakultet' },
-    roles: expect.arrayContaining([role]),
-  });
 }
 
 async function readProfile(page: Page) {
