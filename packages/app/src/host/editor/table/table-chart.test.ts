@@ -25,6 +25,19 @@ describe("chart data from a table", () => {
     });
   });
 
+  it("counts only complete localized numbers towards a series", () => {
+    expect(chartData([
+      ["Oznaka", "Izmjereno", "Bilješka"],
+      ["A", "1\u202f250,75", "2026-03-01"],
+      ["B", "12 / 15", "12 / 15"],
+      ["C", "+2.500,25", "10 pogreška"],
+      ["D", "10 pogreška", "1.25,4"],
+    ], true)).toEqual({
+      labels: ["A", "B", "C", "D"],
+      series: [{ name: "Izmjereno", values: [1250.75, 0, 2500.25, 0] }],
+    });
+  });
+
   it("requires a row and a column with enough finite numbers", () => {
     expect(chartData([], true)).toBeNull();
     expect(chartData([["Osoba", "Broj"]], true)).toBeNull();

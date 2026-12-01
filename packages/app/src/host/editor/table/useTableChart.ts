@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import type { Editor } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
-import { NodeSelection } from "@tiptap/pm/state";
+import { NodeSelection, type Transaction } from "@tiptap/pm/state";
 
 import { createApi } from "@/client/api";
 import { tableImageMessages } from "@/components/editor/rich/table-image/messages.hr";
@@ -46,7 +46,7 @@ function findTable(doc: PmNode, nodeId: string): { node: PmNode; at: number; num
 export function useTableChart(editor: Editor, workId: string, version: number | undefined) {
   const toast = useStudentToast();
   const inFlight = useRef(new Set<string>());
-  const api = useRef<ReturnType<typeof createApi> | null>(null);
+  const attachmentClient = useRef<ReturnType<typeof createApi> | null>(null);
 
   return async (kind: ChartKind, tableId: string) => {
     if (editor.isDestroyed || inFlight.current.has(tableId) ||
@@ -57,12 +57,26 @@ export function useTableChart(editor: Editor, workId: string, version: number | 
     const data = chartData(rows, table.node.attrs.header === true);
     if (!data) return toast(t.chartNeedsNumbers, "error");
 
+    const editorDom = editor.view.dom;
+    const ownerDocument = editorDom.ownerDocument;
+    const selection = editor.state.selection;
+    let movedOn = false;
+    const stopReveal = () => { movedOn = true; };
+    const watchTransaction = ({ transaction }: { transaction: Transaction }) => {
+      if (transaction.docChanged || (transaction.selectionSet && !transaction.selection.eq(selection))) stopReveal();
+    };
+    const watchFocus = (event: FocusEvent) => {
+      if (event.target instanceof Node && !editorDom.contains(event.target)) stopReveal();
+    };
     inFlight.current.add(tableId);
+    editor.on("transaction", watchTransaction);
+    ownerDocument.addEventListener("focusin", watchFocus);
+    ownerDocument.addEventListener("scroll", stopReveal, true);
     try {
-      const png = await chartPng(editor.view.dom.ownerDocument, data, kind);
+      const png = await chartPng(ownerDocument, data, kind);
       if (!png) return toast(t.chartFailed, "error");
       if (editor.isDestroyed || !editor.isEditable) return;
-      const stored = await uploadWorkImage(api.current ??= createApi(), workId, png);
+      const stored = await uploadWorkImage(attachmentClient.current ??= createApi(), workId, png);
       if (!stored.ok) return toast(tableImageMessages.failed[stored.reason], "error");
       if (editor.isDestroyed || !editor.isEditable) return;
       const current = findTable(editor.state.doc, tableId);
@@ -78,13 +92,18 @@ export function useTableChart(editor: Editor, workId: string, version: number | 
       const at = current.at + current.node.nodeSize;
       const image = editor.schema.nodes.image!.create(blockAtomToAttrs(figure));
       const tr = editor.state.tr.insert(at, image);
-      tr.setSelection(NodeSelection.create(tr.doc, at));
-      editor.view.dispatch(tr.scrollIntoView());
-      editor.commands.focus();
+      // Otherwise let ProseMirror map the user's current selection through the insertion.
+      if (!movedOn && editor.view.hasFocus() && ownerDocument.hasFocus()) {
+        tr.setSelection(NodeSelection.create(tr.doc, at)).scrollIntoView();
+      }
+      editor.view.dispatch(tr);
       toast(t.chartDone);
     } catch {
       toast(t.chartFailed, "error");
     } finally {
+      editor.off("transaction", watchTransaction);
+      ownerDocument.removeEventListener("focusin", watchFocus);
+      ownerDocument.removeEventListener("scroll", stopReveal, true);
       inFlight.current.delete(tableId);
     }
   };

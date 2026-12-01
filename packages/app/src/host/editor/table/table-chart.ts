@@ -1,3 +1,4 @@
+import { parseDecimalText } from "../../../../../editor-core/src/sheet/formula/number";
 import { tableHr as t } from "./messages.hr";
 
 export type ChartKind = "bar" | "line";
@@ -7,8 +8,10 @@ export type ChartData = {
 };
 
 function numberOf(cell: string | undefined): number | null {
-  const value = Number.parseFloat((cell ?? "").replace(/\s/g, "").replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", "."));
-  return Number.isFinite(value) ? value : null;
+  const text = (cell ?? "").trim();
+  // Croatian decimal comma, with optional thousands groups separated by dots or spaces.
+  if (!/^[+-]?(?:(?:\d+|\d{1,3}(?:\.\d{3})+|\d{1,3}(?:[ \u00a0\u202f]\d{3})+)(?:,\d+)?|,\d+)$/u.test(text)) return null;
+  return parseDecimalText(text.replace(/[. \u00a0\u202f]/gu, "").replace(",", ".").replace(/^\+/u, ""));
 }
 
 export function chartData(rows: readonly (readonly string[])[], header: boolean): ChartData | null {
