@@ -4,6 +4,8 @@
 import { axe, setTheme } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
 
+import { messagesHr } from "../../../src/lib/i18n/messages.hr";
+
 const K1 = "6b1d0e9f-8a7b-4c6d-9e5f-4a3b2c1d0e11";
 const A1 = "6b1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c11";
 const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
@@ -92,6 +94,34 @@ test("the teacher sets three milestones and they stay after a reload; axe at 125
   await expect(section(page).getByRole("rowheader", { name: "Nacrt rada", exact: true })).toBeVisible();
   await expect(section(page).getByRole("rowheader", { name: "Prva verzija", exact: true })).toBeVisible();
   await expect(section(page).getByRole("rowheader", { name: "Konačna verzija", exact: true })).toBeVisible();
+});
+
+test("milestone dates follow the new assignment version without a reload", async ({ page }) => {
+  const fake = await teacher(page);
+  const { assignment, newVersion } = messagesHr.teacher;
+  const opensAt = "2099-12-01T08:00:00.000Z";
+  const dueAt = "2099-12-20T16:00:00.000Z";
+  await page.route(`**/api/v1/institution/assignments/${A1}/versions`, async (route) => {
+    expect(route.request().method()).toBe("POST");
+    expect(route.request().postDataJSON()).toMatchObject({ expectedVersion: 1, opensAt, dueAt });
+    await route.fulfill(json({ assignmentId: A1, versionNo: 2 }, 201));
+  });
+
+  await page.goto(`/aplikacija/nastavnik/zadatak/${A1}/uredi`);
+  await page.getByLabel(assignment.opensAt, { exact: true }).fill("2099-12-01T09:00");
+  await page.getByLabel(assignment.dueAt, { exact: true }).fill("2099-12-20T17:00");
+  await page.getByRole("button", { name: newVersion.publish.replace("{n}", "2") }).click();
+  const confirm = page.getByRole("dialog", { name: newVersion.confirm.title.replace("{n}", "2") });
+  await confirm.getByRole("button", { name: newVersion.confirm.publish.replace("{n}", "2") }).click();
+  await expect(page.getByText(newVersion.published.replace("{n}", "2"), { exact: true })).toBeVisible();
+
+  await addLine(page, "Završna verzija", "", "20. 12. 2099.");
+  await section(page).getByRole("button", { name: "Spremi međurokove" }).click();
+  await expect(section(page).getByText("Međurokovi su spremljeni na poslužitelju.")).toBeVisible();
+  expect(fake.stored()).toMatchObject([{ title: "Završna verzija", dueAt }]);
+
+  await section(page).getByRole("button", { name: "Uredi: Završna verzija" }).click();
+  await expect(page.getByRole("dialog")).toContainText("Rok mora biti između otvaranja zadatka (1. 12. 2099.) i roka zadatka (20. 12. 2099.).");
 });
 
 test("a 409 on remove says the stage was submitted and shows the stored list again", async ({ page }) => {
