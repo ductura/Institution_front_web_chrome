@@ -34,7 +34,7 @@ import { HostContext } from "../../context";
 import { appHref } from "@/components/shell/nav";
 import { InterruptedPublish } from "../assignment-facts/InterruptedPublish";
 import { assignmentFactsMessages as recoveryText } from "../assignment-facts/messages.hr";
-import { forgetPublishAttempt, markPublishCreated, readPublishAttempt, readPublishSession, rememberPublishAttempt, type PublishAttempt, type PublishSession } from "../assignment-facts/publish-recovery";
+import { forgetPublishAttempt, markPublishCreated, readPublishAttempt, readPublishSession, preparePublishAttempt, type PublishAttempt, type PublishSession } from "../assignment-facts/publish-recovery";
 import { isUncertain, publishOutcome } from "../publish/publish-outcome";
 import { handOverPublished } from "../publish/published-handoff";
 import { toastWhenConfirmed } from "../toast";
@@ -160,15 +160,21 @@ export default function AssignmentForm({ course, publish = publishAssignment, ca
     setFailure(null);
     setPhase("publishing");
     const session = await readPublishSession();
-    if (session) {
-      // A pending attempt found by this fresh read wins a race with the mount read.
-      const saved = readPublishAttempt(session, course.id);
-      if (saved && saved.id !== recovery.id) {
-        setRestored({ attempt: saved, session });
-        setPhase("form");
-        return;
-      }
-      rememberPublishAttempt(session, course.id, recovery);
+    if (!session) {
+      setFailure(f.retryPublishSession);
+      setPhase("review");
+      return;
+    }
+    const prepared = preparePublishAttempt(session, course.id, recovery);
+    if (prepared.kind === "existing") {
+      setRestored({ attempt: prepared.attempt, session });
+      setPhase("form");
+      return;
+    }
+    if (prepared.kind === "blocked") {
+      setFailure(f.retryPublishStorage);
+      setPhase("review");
+      return;
     }
     // The toast only after the server confirmed (B-6, decision 2164): `confirmed` is set by `toastWhenConfirmed` alone.
     let confirmed = false;
@@ -178,11 +184,11 @@ export default function AssignmentForm({ course, publish = publishAssignment, ca
     }, () => { confirmed = true; }, publishHr.published);
     const unclear = isUncertain(result);
     setUncertain(unclear ? recovery : null);
-    if (session && !outcome.ok && !unclear) forgetPublishAttempt(session, course.id, recovery.id);
+    if (!outcome.ok && !unclear) forgetPublishAttempt(session, course.id, recovery.id);
     if (outcome.ok) {
       // Withdrawal and the declaration are switches of the new assignment: set after the create answer, each by its route.
       const id = result.kind === "available" ? result.id : null;
-      if (session && id !== null) markPublishCreated(session, course.id, recovery.id, id);
+      if (id !== null) markPublishCreated(session, course.id, recovery.id, id);
       const rules = id === null ? [] : await (setRules ?? ((assignmentId, picked) => applyRules(createApi() as Call, assignmentId, picked)))(id, choices).catch((): RuleName[] => ["late", "withdrawal", "declaration"]);
       const rubricDone: SaveOutcome = id === null ? "none" : await (setRubricFor ?? ((assignmentId, picked) => saveRubric(createApi() as Call, assignmentId, picked)))(id, rubric).catch((): SaveOutcome => "failed");
       const templateDone: TemplateOutcome = id === null ? "none" : await (setTemplateFor ?? ((assignmentId, use) => saveTemplate(createApi() as Call, assignmentId, use)))(id, useTemplate).catch((): TemplateOutcome => "failed");
@@ -193,7 +199,7 @@ export default function AssignmentForm({ course, publish = publishAssignment, ca
       setQuestionOutcome(questionDone);
       const settled = (o: string) => o === "saved" || o === "none";
       const allSet = rules.length === 0 && settled(rubricDone) && settled(templateDone) && settled(questionDone);
-      if (session && id !== null && allSet) forgetPublishAttempt(session, course.id, recovery.id);
+      if (id !== null && allSet) forgetPublishAttempt(session, course.id, recovery.id);
       // Back to the courses, whose toast region says it; without session storage the confirmation stays here.
       if (confirmed && allSet && handOverPublished()) { navigate(doneHref); return; }
       setPhase("published");

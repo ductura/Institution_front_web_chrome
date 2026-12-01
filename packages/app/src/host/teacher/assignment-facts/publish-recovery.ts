@@ -31,33 +31,53 @@ export type PublishAttempt = {
   assignmentId?: string;
 };
 
+function parseAttempt(saved: string): PublishAttempt | null {
+  const attempt = JSON.parse(saved) as Partial<PublishAttempt> | null;
+  if (typeof attempt?.id !== "string" || typeof attempt.title !== "string"
+    || typeof attempt.requestKey !== "string" || !attempt.requestKey) return null;
+  return {
+    id: attempt.id, title: attempt.title, requestKey: attempt.requestKey,
+    ...(typeof attempt.assignmentId === "string" && attempt.assignmentId ? { assignmentId: attempt.assignmentId } : {}),
+  };
+}
+
 export function readPublishAttempt(session: PublishSession, courseId: string): PublishAttempt | null {
   try {
     const saved = window.sessionStorage.getItem(storageKey(session, courseId));
-    if (saved === null) return null;
-    const attempt = JSON.parse(saved) as Partial<PublishAttempt> | null;
-    if (typeof attempt?.id !== "string" || typeof attempt.title !== "string"
-      || typeof attempt.requestKey !== "string" || !attempt.requestKey) return null;
-    return {
-      id: attempt.id, title: attempt.title, requestKey: attempt.requestKey,
-      ...(typeof attempt.assignmentId === "string" && attempt.assignmentId ? { assignmentId: attempt.assignmentId } : {}),
-    };
+    return saved === null ? null : parseAttempt(saved);
   } catch {
     return null;
   }
 }
 
-export function rememberPublishAttempt(session: PublishSession, courseId: string, attempt: PublishAttempt): void {
+export function preparePublishAttempt(session: PublishSession, courseId: string, attempt: PublishAttempt):
+  { kind: "ready" | "blocked" } | { kind: "existing"; attempt: PublishAttempt } {
   try {
-    window.sessionStorage.setItem(storageKey(session, courseId), JSON.stringify(attempt));
+    const key = storageKey(session, courseId);
+    const saved = window.sessionStorage.getItem(key);
+    if (saved !== null) {
+      const current = parseAttempt(saved);
+      if (current === null) return { kind: "blocked" };
+      if (current.id !== attempt.id || current.requestKey !== attempt.requestKey || current.assignmentId) {
+        return { kind: "existing", attempt: current };
+      }
+    }
+    const record = JSON.stringify(attempt);
+    window.sessionStorage.setItem(key, record);
+    return { kind: window.sessionStorage.getItem(key) === record ? "ready" : "blocked" };
   } catch {
-    // Recovery stays unknown if the browser cannot keep the attempt.
+    return { kind: "blocked" };
   }
 }
 
 export function markPublishCreated(session: PublishSession, courseId: string, id: string, assignmentId: string): void {
   const attempt = readPublishAttempt(session, courseId);
-  if (attempt?.id === id) rememberPublishAttempt(session, courseId, { ...attempt, assignmentId });
+  if (attempt?.id !== id) return;
+  try {
+    window.sessionStorage.setItem(storageKey(session, courseId), JSON.stringify({ ...attempt, assignmentId }));
+  } catch {
+    // The pending key can still identify this assignment in the server's list.
+  }
 }
 
 export function forgetPublishAttempt(session: PublishSession, courseId: string, id: string): void {

@@ -302,3 +302,82 @@ test("recovery requires the same confirmed account and sign-in after switching a
     releaseProfile();
   }
 });
+
+
+test("publish waits for a verified session before sending POST", async ({ page }) => {
+  const writes = writesOf(page);
+  await page.route("**" + coursesPath, (route) => route.fulfill({ json: { courses: [course, otherCourse] } }));
+  await page.route("**" + postPath, (route) => route.fulfill({ status: 201, json: { id: savedId } }));
+  await fillForm(page);
+  await page.getByRole("button", { name: "Pregled i objava" }).click();
+  let profile: "unavailable" | "unverified" | "verified" = "unavailable";
+  await page.route("**/api/v1/me", (route) => {
+    if (profile === "unavailable") return route.fulfill({ status: 503, json: { error: "unavailable" } });
+    return route.fulfill({ json: profile === "unverified" ? { ...teacherSession, sessionTag: null } : teacherSession });
+  });
+  const button = page.getByRole("button", { name: "Objavi zadatak", exact: true });
+  const retry = page.getByRole("alert").filter({ hasText: form.retryPublishSession });
+  await button.click();
+  await expect(retry).toBeVisible();
+  expect(writes).toEqual([]);
+
+  profile = "unverified";
+  const request = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/v1/me");
+  await button.click();
+  await request;
+  await expect(retry).toBeVisible();
+  expect(writes).toEqual([]);
+
+  profile = "verified";
+  await button.click();
+  await expect(page).toHaveURL("/aplikacija/nastavnik");
+  expect(writes).toEqual([post]);
+  console.log("NAS session fail-safe: 503 and unverified session sent zero POSTs; verified retry sent one");
+});
+
+test("publish blocks on a failed recovery write and keeps the previous pending record", async ({ page }) => {
+  const writes = writesOf(page);
+  await page.addInitScript(() => {
+    const setItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (this === window.sessionStorage && key.startsWith("ductura.nastavnik.prekinuta-objava.")
+        && document.documentElement.dataset.blockRecoveryWrite === "true") {
+        throw new DOMException("Synthetic write quota failure", "QuotaExceededError");
+      }
+      return setItem.call(this, key, value);
+    };
+  });
+  await page.route("**" + coursesPath, (route) => route.fulfill({ json: { courses: [course, otherCourse] } }));
+  await page.route("**" + postPath, (route) => route.abort("connectionreset"));
+  await fillForm(page);
+  await page.getByRole("button", { name: "Pregled i objava" }).click();
+  const button = page.getByRole("button", { name: "Objavi zadatak", exact: true });
+  const retry = page.getByRole("alert").filter({ hasText: form.retryPublishStorage });
+  const storageKey = "ductura.nastavnik.prekinuta-objava." + JSON.stringify([
+    teacherSession.journalScope, teacherSession.sessionTag, course.id,
+  ]);
+  const blockWrite = (block: boolean) => page.evaluate((value) => {
+    document.documentElement.dataset.blockRecoveryWrite = String(value);
+  }, block);
+  const pending = () => page.evaluate((key) => sessionStorage.getItem(key), storageKey);
+
+  await blockWrite(true);
+  await button.click();
+  await expect(retry).toBeVisible();
+  expect(await pending()).toBeNull();
+  expect(writes).toEqual([]);
+
+  await blockWrite(false);
+  await button.click();
+  await expect(page.getByText(publishHr.uncertainTitle, { exact: true })).toBeVisible();
+  const saved = await pending();
+  expect(saved).toBeTruthy();
+  expect(writes).toEqual([post]);
+
+  await blockWrite(true);
+  await button.click();
+  await expect(retry).toBeVisible();
+  expect(await pending()).toBe(saved);
+  expect(writes).toEqual([post]);
+  console.log("NAS storage fail-safe: failed write sent zero POSTs; failed retry kept the pending record and sent no new POST");
+});
