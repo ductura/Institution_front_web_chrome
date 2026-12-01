@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type ComponentProps, type ComponentType, type ReactNode } from "react";
 import type { Editor } from "@tiptap/react";
 import type { Attrs, Node } from "@tiptap/pm/model";
 import { NodeSelection } from "@tiptap/pm/state";
@@ -13,11 +13,13 @@ import { insertAcademicAtom, supportsAcademicAtoms, type AcademicAtom } from "./
 
 type Request = { kind: AcademicAtom; document: Node } & (
   | { mode: "insert"; from: number; to: number }
-  | { mode: "read"; pos: number; node: Node }
+  | { mode: "read"; pos: number; node: Node; anchor: HTMLElement | null }
 );
 
+export type FootnotePreviewTarget = { preview?: { anchor: HTMLElement; onDismiss: () => void } };
+
 /** The footnote dialog to open; the host passes its own (PIL-K-FUSNOTA), the old one is the default. */
-export type FootnoteDialogComponent = typeof FootnoteDialog;
+export type FootnoteDialogComponent = ComponentType<ComponentProps<typeof FootnoteDialog> & FootnotePreviewTarget>;
 
 export function useV3EditorDialogs(
   editor: Editor | null,
@@ -35,7 +37,9 @@ export function useV3EditorDialogs(
       const node = view.state.doc.nodeAt(pos);
       const kind = node?.type.name;
       if (!node || (kind !== "footnote" && kind !== "crossReference")) return false;
-      setRequest({ kind, mode: "read", pos, node, document: view.state.doc });
+      const dom = view.nodeDOM(pos);
+      const anchor = kind === "footnote" && dom instanceof HTMLElement ? dom : null;
+      setRequest({ kind, mode: "read", pos, node, anchor, document: view.state.doc });
       return true;
     };
     const click = (event: MouseEvent) => {
@@ -112,9 +116,11 @@ export function useV3EditorDialogs(
       const text = request.node.attrs.text;
       if (typeof text === "string") {
         const note = { number, text };
+        const preview = request.anchor ? { anchor: request.anchor, onDismiss: close } : undefined;
         dialog = writable()
-          ? <Footnote mode="edit" note={note} onSave={(next) => change({ text: next })} onRemove={() => change()} onClose={closeToEditor} />
-          : <Footnote mode="read" note={note} onClose={closeToEditor} />;
+          ? <Footnote key={request.pos} mode="edit" note={note} preview={preview}
+              onSave={(next) => change({ text: next })} onRemove={() => change()} onClose={closeToEditor} />
+          : <Footnote key={request.pos} mode="read" note={note} preview={preview} onClose={closeToEditor} />;
       }
     }
   } else if (request.mode === "insert") {
