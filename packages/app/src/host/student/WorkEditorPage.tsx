@@ -78,6 +78,7 @@ import { workKindOf } from "../slides/editor/work-kind";
 import { SheetPage } from "../editor/sheet/SheetPage";
 import { pageKindOf } from "../editor/sheet/kind-port";
 import { RubricCard } from "./rubric/RubricCard";
+import { PublishedExerciseRubric } from "./rubric/PublishedExerciseRubric";
 import { DirectEditSettingHost } from "./direct-edit-setting/DirectEditSetting";
 import { WorkHistoryHost } from "../editor/work-history/WorkHistoryHost";
 import { readWordRange } from "./work/requirements";
@@ -182,6 +183,8 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
       // P-D1: a practice assignment says so in the header of the editor (the submission flow is not touched).
       const practice = read.kind === "ready" && isPracticeAssignment(assignments, assignmentId);
       const practiceNote = practice ? <PracticeNote /> : null;
+      const exerciseFeedback = practice ? (documentId: string) =>
+        <PublishedExerciseRubric key={documentId} documentId={documentId} here={here} /> : undefined;
       const length = { words: null, range: frame.range };
       // WEB-V13-UREDNIK: a slides work in progress opens the slides editor, anything else the text editor below.
       // Its top bar is the plain one: the shell view switches and the history buttons only work on the text editor.
@@ -189,10 +192,10 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
       // WEB-V14-SHEET-PAGE: a spreadsheet work (`workKind ?? documentKind`) opens the grid; the slides branch below is unchanged.
       const spreadsheet = pageKindOf(assignments, assignmentId) === "spreadsheet";
       if (read.kind === "ready" && frame.variant === "puno" && spreadsheet) {
-        return setShown({ kind: "page", node: <SheetPage assignmentId={assignmentId} course={read.course} title={read.title} topBar={<WorkspaceTopBar assignmentId={assignmentId} title={title} subtitle={subtitle} />} length={length} unreadable={false} onRetry={() => setAttempt((n) => n + 1)} /> });
+        return setShown({ kind: "page", node: <SheetPage assignmentId={assignmentId} course={read.course} title={read.title} topBar={<WorkspaceTopBar assignmentId={assignmentId} title={title} subtitle={subtitle} />} length={length} unreadable={false} onRetry={() => setAttempt((n) => n + 1)} exerciseFeedback={exerciseFeedback} /> });
       }
       if (read.kind === "ready" && frame.variant === "puno" && kind !== "text") {
-        return setShown({ kind: "page", node: <SlidesWork assignmentId={assignmentId} course={read.course} title={read.title} topBar={<WorkspaceTopBar assignmentId={assignmentId} base={base} title={title} subtitle={subtitle} />} length={length} unreadable={kind === "unreadable"} onRetry={() => setAttempt((n) => n + 1)} /> });
+        return setShown({ kind: "page", node: <SlidesWork assignmentId={assignmentId} course={read.course} title={read.title} topBar={<WorkspaceTopBar assignmentId={assignmentId} base={base} title={title} subtitle={subtitle} />} length={length} unreadable={kind === "unreadable"} onRetry={() => setAttempt((n) => n + 1)} exerciseFeedback={exerciseFeedback} /> });
       }
       if (read.kind === "ready" && frame.variant === "puno") {
         return setShown({
@@ -224,7 +227,11 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
                 <AssistantChat assignmentId={assignmentId} scope={scope} readOnly={submitted || signedOut} />
                 <AssistantRules assignmentId={assignmentId} base={base} />
               </>,
-              instructions: () => <><NoticeInstructions assignmentId={assignmentId} /><RubricCard assignmentId={assignmentId} here={here} /></>,
+              instructions: ({ documentId, session, signedOut }) => <>
+                <NoticeInstructions assignmentId={assignmentId} /><RubricCard assignmentId={assignmentId} here={here} />
+                {practice && !signedOut && <PublishedExerciseRubric key={`${documentId}:${session.tag}`}
+                  documentId={documentId} here={here} session={session} />}
+              </>,
               // ED-77: "Sesija pisanja" at the foot of the right panel, kept on this device under the person's scope.
               footer: ({ editor, scope, submitted, signedOut }) => submitted || signedOut ? null
                 : <WritingSessionHost editor={editor} scope={scope} workId={assignmentId} readOnly={false} />,
@@ -292,6 +299,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               <ReadOnlyMentor role="student" submitted documentId={receipt?.documentId} submittedAt={receipt?.requestedAt} />
               {receipt?.documentId === undefined ? null : <DirectEditSettingHost documentId={receipt.documentId} here={here} submitted />}
               {receipt?.documentId === undefined ? null : <CommentsHost editor={null} documentId={receipt.documentId} session={null} submitted />}
+              {receipt?.documentId === undefined ? null : exerciseFeedback?.(receipt.documentId)}
             </>}
           >
             {sheetBody(frame.variant, assignmentId, title, () => setAttempt((n) => n + 1), spreadsheet)}

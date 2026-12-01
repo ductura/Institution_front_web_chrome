@@ -37,6 +37,7 @@ type Frame = {
   topBar: ReactNode;
   length: React.ComponentProps<typeof StatusBar>["length"];
   onRetry: () => void;
+  exerciseFeedback?: ((documentId: string) => ReactNode) | undefined;
 };
 
 export function SlidesWork({ unreadable, ...frame }: Frame & { unreadable: boolean }) {
@@ -51,7 +52,7 @@ export function SlidesWork({ unreadable, ...frame }: Frame & { unreadable: boole
   return <SessionWork {...frame} />;
 }
 
-function SessionWork({ assignmentId, course, title, topBar, length, onRetry }: Frame) {
+function SessionWork({ assignmentId, course, title, topBar, length, onRetry, exerciseFeedback }: Frame) {
   const [attempt, setAttempt] = useState(0);
   const session = useSlidesSession(assignmentId, attempt);
   const retry = () => { setAttempt((n) => n + 1); onRetry(); };
@@ -59,6 +60,7 @@ function SessionWork({ assignmentId, course, title, topBar, length, onRetry }: F
   return (
     <EditorPage course={course} title={title} topBar={topBar} status={<StatusBar save={slidesStatusOf(session)} readOnly={submitted} length={length} />}>
       <Body session={session} retry={retry} title={title} here={`/rad/${assignmentId}`} assignmentId={assignmentId} />
+      {session.phase === "ready" && !session.snapshot.stopped && exerciseFeedback?.(session.documentId)}
     </EditorPage>
   );
 }
