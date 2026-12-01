@@ -15,7 +15,7 @@ import styles from "./EditorCommands.module.css";
 
 type DialogName = "palette" | "shortcuts";
 
-export default function EditorCommands({ children }: { children: ReactNode | ((trigger: ReactNode) => ReactNode) }) {
+export default function EditorCommands({ children }: { children: ReactNode | ((trigger: ReactNode, openPalette: () => void) => ReactNode) }) {
   const localEditor = useLocalEditor();
   const signedOut = useLocalSignedOut();
   const editor = signedOut ? null : localEditor;
@@ -64,12 +64,13 @@ export default function EditorCommands({ children }: { children: ReactNode | ((t
 
   const actions = editor && dialog === "palette" ? paletteActions(editor, () => setDialog(requestShortcutList() ? null : "shortcuts"), () => setFinding(true)) : [];
   const close = () => setDialog(null);
+  const openPalette = () => { if (editor) setDialog("palette"); };
   const closeFind = () => {
     setFinding(false);
     editor?.view.focus();
   };
   const commandTrigger = editor ? <Button tone="quiet" data-command-trigger="" data-tool="commands" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K"
-    title={`${t.palette} (Ctrl+K)`} onClick={() => setDialog("palette")}>{t.palette}</Button> : null;
+    title={`${t.palette} (Ctrl+K)`} onClick={openPalette}>{t.palette}</Button> : null;
 
   return (
     <>
@@ -77,12 +78,13 @@ export default function EditorCommands({ children }: { children: ReactNode | ((t
         if (event.key === "Escape" && !event.defaultPrevented) editor?.view.focus();
       }}>
         <div className={styles.tools}><OpenFindContext.Provider value={editor ? openFind : null}>
-          {typeof children === "function" ? children(commandTrigger) : children}
+          {typeof children === "function" ? children(commandTrigger, openPalette) : children}
         </OpenFindContext.Provider></div>
         {typeof children !== "function" ? commandTrigger : null}
       </div>
       {editor && finding ? <div data-find-replace=""><FindRow editor={editor} onClose={closeFind} /></div> : null}
-      <CommandPalette open={!!editor && dialog === "palette"} commands={actions} onClose={close}
+      <CommandPalette open={!!editor && dialog === "palette"} commands={actions} inputLabel={t.paletteLabel}
+        placeholder={t.palettePlaceholder} onClose={close}
         onRun={(id) => actions.find((action) => action.id === id && !action.disabled)?.run?.()} />
       <ShortcutsDialog open={!!editor && dialog === "shortcuts"} groups={shortcutGroups(snapshot?.editable ?? false)} onClose={close} />
     </>

@@ -11,7 +11,7 @@ import { stateOf } from "../../../../../../src/components/editor/EditorToolbarFo
 import { EditorToolbarHost } from "./EditorToolbarHost";
 import { toolbarBehaviourHr as t } from "./messages.hr";
 import {
-  applyZoom, cursorPlaceOf, HIDDEN_QUICK_TOOLS, hiddenContextActions, insertDictatedPhrase, quickMoreItems, runContextAction, textSizeItems,
+  applyZoom, cursorPlaceOf, hiddenContextActions, insertDictatedPhrase, quickMoreItems, runContextAction, textSizeItems,
   toolbarCommands, toolbarStateOf,
 } from "./StudentToolbar";
 import { DEFAULT_PREFS } from "./toolbar-prefs";
@@ -99,9 +99,9 @@ describe("the context button's actions", () => {
     expect(() => runContextAction(null, "heading.down")).not.toThrow();
   });
 
-  it("hides the citation action, and the cross-reference without v3", () => {
-    expect(hiddenContextActions(true)).toEqual(["quote.cite"]);
-    expect(hiddenContextActions(false)).toEqual(["quote.cite", "heading.xref"]);
+  it("offers citation in the quote menu and hides cross-reference without schema support", () => {
+    expect(hiddenContextActions(true)).toEqual([]);
+    expect(hiddenContextActions(false)).toEqual(["heading.xref"]);
   });
 
   it("draws the button only while one of its actions is left", () => {
@@ -137,16 +137,16 @@ describe("text size on the screen", () => {
 });
 
 describe("Brzi alati on a phone", () => {
-  it("leaves out Navod and Komentar, which this editor cannot do yet", () => {
-    expect(HIDDEN_QUICK_TOOLS).toEqual(["cite", "comment"]);
-  });
-
-  it("offers redo, bold and italic in Više, redo only when the editor can", () => {
+  it("offers all quick menus in Više, with redo disabled until there is an edit to restore", () => {
     const e = editorWith([p("Odlomak.")]);
     expect(quickMoreItems(stateOf(e))).toEqual([
+      { id: "insert", label: t.mobileInsert, disabled: false },
+      { id: "edit", label: t.mobileEdit, disabled: false },
+      { id: "special", label: t.mobileSpecial, disabled: false },
       { id: "redo", label: t.mobileRedo, disabled: true },
       { id: "bold", label: t.mobileBold, disabled: false },
       { id: "italic", label: t.mobileItalic, disabled: false },
+      { id: "commands", label: t.mobileCommands, disabled: false },
     ]);
     e.commands.setTextSelection({ from: 1, to: 4 });
     toolbarCommands(e).toggleBold();

@@ -146,7 +146,14 @@ test("the wide toolbar uses the prototype groups, colours and real writing comma
   const visibleTools = surface.locator('button[data-tool]:visible');
   expect(await visibleTools.evaluateAll((buttons) => buttons.map((button) => button.getAttribute("data-tool"))))
     .toEqual(["cite", "comment", "hole", "marks", "insert", "convert", "send", "find", "view", "export", "focus", "commands"]);
-  expect((await surface.locator('[data-tool="find"]').boundingBox())!.x).toBeGreaterThan(1500);
+  const extent = await surface.evaluate((element) => {
+    const visible = [...element.querySelectorAll('button[data-tool], [data-toolbar-action], select')]
+      .filter((button) => button.getClientRects().length > 0);
+    const first = visible[0]!.getBoundingClientRect();
+    const last = visible.at(-1)!.getBoundingClientRect();
+    return { center: (first.left + last.right) / 2, viewportCenter: window.innerWidth / 2 };
+  });
+  expect(Math.abs(extent.center - extent.viewportCenter)).toBeLessThan(12);
   await row.screenshot({ path: testInfo.outputPath("traka-tamna.png") });
 
   const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
@@ -176,6 +183,24 @@ test("the wide toolbar uses the prototype groups, colours and real writing comma
   await page.getByRole("menuitem", { name: /^Zadrži samo ovu inačicu/u }).click();
   await expect(editor.locator("[data-variant-group]")).toHaveCount(0);
   await expect(editor.getByText("„Primjer citata”")).toHaveCount(1);
+
+  const skipToText = page.getByRole("link", { name: "Preskoči na tekst rada", exact: true });
+  await skipToText.focus();
+  await page.keyboard.press("Enter");
+  await expect(editor).toBeFocused();
+
+  const focusMode = surface.getByRole("button", { name: "Način fokusa", exact: true });
+  await focusMode.click();
+  await expect(page.locator('[data-focus="true"]')).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(focusMode).toBeFocused();
+
+  await surface.getByRole("button", { name: "Naredbe", exact: true }).click();
+  const search = page.getByRole("combobox", { name: "Naredba, poglavlje ili izvor" });
+  await expect(search).toHaveAttribute("placeholder", "Upišite naredbu, poglavlje ili izvor");
+  await search.fill("Word");
+  await expect(page.getByRole("option", { name: /Word \(\.docx\)/u })).toBeEnabled();
+  await page.keyboard.press("Escape");
 
   await surface.getByRole("button", { name: /^Prikaz\b/u }).click();
   await page.getByRole("menuitem", { name: /Svijetla/u }).click();

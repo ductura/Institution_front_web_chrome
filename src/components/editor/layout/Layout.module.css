@@ -7,7 +7,31 @@
    instead of hanging over the sheet (axe colour-contrast at 400 px). */
 .tools { position: relative; z-index: 1; isolation: isolate; flex: none; display: flex; align-items: center; gap: 2px; min-height: 44px; padding: 0 10px; overflow: visible; background: var(--glass-fill), var(--glass-bar); border-bottom: 1px solid var(--glass-rim); }
 .tools:has([data-student-tools]) { background: var(--chrome); border-bottom-color: var(--rule-2); }
-.tools:has([data-student-tools]) > button[aria-keyshortcuts="Control+. Meta+."] { display: none; }
+.tools [data-word-export-status] {
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline-end: 12px;
+  max-inline-size: min(320px, calc(100vw - 24px));
+  margin-block-start: 6px;
+  padding: 8px 12px;
+  color: var(--ink);
+  background: var(--chrome);
+  border: 1px solid var(--rule-2);
+  border-radius: var(--radius-control);
+}
+.tools [data-word-export-status]:empty { margin: 0; padding: 0; border: 0; }
+.skipEditor {
+  position: absolute;
+  inset: 6px auto auto 6px;
+  z-index: 3;
+  clip-path: inset(50%);
+  color: var(--ink);
+  background: var(--chrome);
+  border: 2px solid var(--accent);
+  border-radius: var(--radius-control);
+  padding: 6px 12px;
+}
+.skipEditor:focus-visible { clip-path: none; }
 /* ED-60: the bar's content takes the row's width; the row, not its tools, sets how wide the icon bar may be. */
 .tools > * { flex: 1; min-width: 0; }
 .body { flex: 1; min-height: 0; display: flex; }

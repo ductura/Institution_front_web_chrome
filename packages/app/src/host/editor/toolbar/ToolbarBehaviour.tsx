@@ -313,7 +313,11 @@ export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], f
               if (!event.currentTarget.matches(":popover-open")) setMobileTop(null);
             }}
             onClick={(event) => {
-              if (event.target instanceof Element && event.target.closest('[data-find-open], [data-tool="help"] [role="menuitem"]')) closeMore();
+              if (!event.currentTarget.matches(":popover-open") || !(event.target instanceof Element)) return;
+              if (event.target.closest('[data-find-open], [data-print-open], [role="menuitem"]:not([aria-disabled="true"]), [data-tool="focus"]')) {
+                closeMore();
+                if (!event.target.closest('[data-find-open]')) moreButton.current?.focus();
+              }
             }}
             onKeyDown={(event) => {
               if (event.key !== "Escape" || event.defaultPrevented) return;

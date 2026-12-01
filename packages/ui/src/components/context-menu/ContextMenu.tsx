@@ -72,7 +72,7 @@ export function ContextMenu({ anchor, entries, label, onSelect, onClose }: Conte
       window.removeEventListener("scroll", pageScroll, true);
       window.removeEventListener("resize", resize);
       const back = previous.current;
-      if (back instanceof HTMLElement && back.isConnected) back.focus();
+      if (back instanceof HTMLElement && back.isConnected) back.focus({ preventScroll: true });
     };
   }, [open]);
 
@@ -81,7 +81,9 @@ export function ContextMenu({ anchor, entries, label, onSelect, onClose }: Conte
   useEffect(() => {
     if (!visible) return;
     const items = Array.from(ref.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []);
-    items.find((el) => el.getAttribute("aria-disabled") !== "true")?.focus();
+    // A native overflow popover can scroll when focus enters a fixed submenu.
+    // Its scroll would dismiss the submenu before the first action could be used.
+    items.find((el) => el.getAttribute("aria-disabled") !== "true")?.focus({ preventScroll: true });
   }, [visible]);
 
   if (!open) return null;
@@ -96,7 +98,14 @@ export function ContextMenu({ anchor, entries, label, onSelect, onClose }: Conte
     const target = menuFocusTarget(entries, Number(document.activeElement?.getAttribute("data-entry") ?? -1), event.key);
     if (target === null) return;
     event.preventDefault();
-    items.find((el) => el.getAttribute("data-entry") === String(target))?.focus();
+    const item = items.find((el) => el.getAttribute("data-entry") === String(target));
+    if (!item) return;
+    item.focus({ preventScroll: true });
+    const menu = event.currentTarget;
+    const itemRect = item.getBoundingClientRect();
+    const menuRect = menu.getBoundingClientRect();
+    if (itemRect.top < menuRect.top) menu.scrollTop += itemRect.top - menuRect.top;
+    else if (itemRect.bottom > menuRect.bottom) menu.scrollTop += itemRect.bottom - menuRect.bottom;
   };
 
   return (

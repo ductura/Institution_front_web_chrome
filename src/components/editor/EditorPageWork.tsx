@@ -34,6 +34,7 @@ import { LocalDocumentProvider, LocalEditor, useLocalEditor, useLocalPending, us
 import { offlineWaitingText, reconnectShown, reconnectText } from "./save-level";
 import { EditorHelpDialogs, HelpLevelRow, useEditorHelp, type EditorHelpView } from "./help/EditorHelp";
 import { EditorHelpMenu } from "./help/EditorHelpMenu";
+import editorLayoutStyles from "./layout/Layout.module.css";
 import { EditorNotices } from "./help/EditorNotices";
 import helpStyles from "./help/EditorHelp.module.css";
 import { AssistantComingSoonCard } from "./assistant/coming-soon/AssistantComingSoonCard";
@@ -57,6 +58,7 @@ export type ToolbarSlot = (ctx: {
   confirmedWorkSchemaVersion?: number;
   trailingTools: ReactNode;
   openHelp: (view: EditorHelpView) => void;
+  openCommands: () => void;
 }) => ReactNode;
 
 /** What a host section is given: the live editor, the ids of the work and the state of its session. */
@@ -297,12 +299,21 @@ function WorkSurface({ course, title, topBar, length, assignmentId, documentId, 
   const workPartsKey = `ductura.editor.work-parts:${JSON.stringify([scope, documentId])}`;
   const trailingTools = <>
     <EditorHelpMenu onSelect={setView} guideTarget={guideTarget} />
-    {!signedOut && <WorkPrintExport documentId={documentId} title={title} renderPdf={renderPdf} open={printOpen} onOpenChange={setPrintOpen} />}
+    {!signedOut && <WorkPrintExport documentId={documentId} title={title} renderPdf={renderPdf} open={printOpen} onOpenChange={setPrintOpen} overlayTarget={guideTarget} />}
   </>;
   return (
-    <EditorPanelLayout title={title} leftSections={typeof leftSections === "function" ? leftSections({ documentId }) : leftSections} header={topBar ?? <p>{course} / {title}</p>}
-      tools={toolbar ? <EditorCommands>{(commandTrigger) => <div className={helpStyles.toolbar} data-student-tools="">
-        {toolbar({ workPartsKey, assignmentId, documentId, footnoteDialog, confirmedWorkSchemaVersion: schemaVersion, openHelp: setView, trailingTools: <>{trailingTools}{commandTrigger}</> })}
+    <EditorPanelLayout title={title} focusInTools={Boolean(toolbar)} leftSections={typeof leftSections === "function" ? leftSections({ documentId }) : leftSections}
+      header={<>
+        <a className={editorLayoutStyles.skipEditor} href="#tekst-rada" onClick={(event) => {
+          if (!editor || editor.isDestroyed || !editor.isEditable) return;
+          event.preventDefault();
+          editor.commands.focus();
+        }}>Preskoči na tekst rada</a>
+        {topBar ?? <p>{course} / {title}</p>}
+      </>}
+      tools={toolbar ? <EditorCommands>{(commandTrigger, openCommands) => <div className={helpStyles.toolbar} data-student-tools="">
+        {toolbar({ workPartsKey, assignmentId, documentId, footnoteDialog, confirmedWorkSchemaVersion: schemaVersion, openHelp: setView, openCommands,
+          trailingTools: <>{trailingTools}{commandTrigger}</> })}
         <div ref={setGuideTarget} style={{ display: "contents" }} />
       </div>}</EditorCommands> : <EditorCommands><div className={helpStyles.toolbar}>
         <EditorToolbar footnoteDialog={footnoteDialog} workPartsKey={workPartsKey} confirmedWorkSchemaVersion={schemaVersion} />
@@ -330,6 +341,7 @@ function WorkSurface({ course, title, topBar, length, assignmentId, documentId, 
         ? [{ kind: "offline", savingLocally, resumesSync: true, waiting: pending ? offlineWaitingText(pending) : null }]
         : reconnected ? [{ kind: "reconnected", sending: reconnectText(pending) }] : []} />
       {hostSections?.sheetTop?.(ctx)}
+      <span id="tekst-rada" tabIndex={-1} />
       <LocalEditor lastSignedAt={lastSignedAt} />
       {triggers ? triggers({ documentId }) : <TriggerPopover editor={editor} />}
       <EditorHelpDialogs view={view} onClose={() => setView(null)} help={help} documentId={documentId} assignmentId={assignmentId}

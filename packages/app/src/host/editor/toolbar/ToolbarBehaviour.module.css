@@ -36,8 +36,15 @@
 .wrap[data-compact="true"] .counters { flex-wrap: wrap; }
 
 @media (pointer: fine) and (min-width: 1051px) {
-  :global([data-student-tools]) > :global([data-toolbar-spacer]) { flex: 1; }
+  :global([data-student-tools]):has(> .wrap) { justify-content: center; }
+  :global(:root[data-editor-look] [data-editor-chrome] [data-student-tools]) > :global(button[data-tool="find"]) { margin-inline-start: 0; }
+  :global([data-student-tools]) > :global([data-toolbar-spacer]) { flex: 0 0 20px; }
   :global([data-student-tools]) > :global([data-tool="help"]) { display: none; }
+  :global([data-student-tools]) > :global([data-tool="marks"])::after {
+    content: "▾";
+    color: var(--ink-3);
+    font-size: 9px;
+  }
   :global([data-student-tools]) > .wrap [role="toolbar"] { border-bottom: 0; padding-block: 0; }
   :global([data-student-tools]) > .wrap [data-toolbar-group] {
     gap: 2px;
@@ -61,7 +68,8 @@
     background: var(--chrome);
     border-color: var(--rule-2);
     border-radius: var(--radius-control);
-    padding-inline: 12px;
+    width: 109px;
+    padding-inline: 9px;
   }
 }
 @media (pointer: fine) and (min-width: 1440px) {
