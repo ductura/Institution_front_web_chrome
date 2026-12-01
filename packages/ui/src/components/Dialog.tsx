@@ -52,11 +52,14 @@ export function Dialog({
 
   // The browser's own Escape close is replaced by the caller's decision.
   const onCancel = (event: SyntheticEvent<HTMLDialogElement>) => {
+    if (event.target !== event.currentTarget) return;
     event.preventDefault();
     if (dismissible) onClose();
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDialogElement>) => {
+    // Keyboard events from a nested dialog also reach the outer dialog in React.
+    if (!(event.target instanceof Element) || event.target.closest("dialog") !== event.currentTarget) return;
     if (event.key === "Escape" && !modal) {
       event.preventDefault();
       if (dismissible) onClose();

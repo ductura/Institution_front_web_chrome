@@ -5,6 +5,8 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { fakeCommentBankPort, FAKE_BANK } from "../../../../../packages/app/src/host/teacher/comment-bank/fake-port";
+import { commentBankMessages as bankText } from "../../../../../packages/app/src/host/teacher/comment-bank/messages.hr";
 import { StagesCard } from "./StagesCard";
 import * as api from "./stages-api";
 import { stagesHr } from "./stages-messages.hr";
@@ -31,11 +33,11 @@ describe("StagesCard", () => {
   });
   afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; });
 
-  const mount = async (onSessionEnd = vi.fn()) => {
+  const mount = async (onSessionEnd = vi.fn(), bank = fakeCommentBankPort()) => {
     host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);
-    await act(async () => { root?.render(h(StagesCard, { mentor: true, documentId: "izmisljeni-rad-0001", current: () => true, onSessionEnd })); });
+    await act(async () => { root?.render(h(StagesCard, { mentor: true, bank, documentId: "izmisljeni-rad-0001", current: () => true, onSessionEnd })); });
     return onSessionEnd;
   };
   const answer = (milestones: unknown[]) => vi.mocked(api.readStages).mockResolvedValue({ ok: true, status: 200, body: { milestones } } as never);
@@ -97,5 +99,44 @@ describe("StagesCard", () => {
     const end = await mount();
     expect(end).toHaveBeenCalledOnce();
     expect(host.innerHTML).toBe("");
+  });
+
+  describe("Iz banke u napomeni etape", () => {
+    const click = async (label: string, index = 0) => {
+      const all = [...document.body.querySelectorAll("button")].filter((b) => b.textContent === label);
+      await act(async () => { all[index]!.click(); });
+      await act(async () => {});
+    };
+    const area = () => document.body.querySelector("dialog textarea") as HTMLTextAreaElement;
+    const type = async (value: string) => {
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(area(), value);
+        area().dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    };
+    const pick = async (entry: number) => {
+      await click(bankText.pickerOpen);
+      await click(bankText.pickerInsert, entry);
+    };
+
+    it("fills the revision note (2000) from the bank after what the mentor wrote", async () => {
+      answer([submitted]);
+      await mount();
+      await click(stagesHr.requestRevision);
+      expect(area().maxLength).toBe(2000);
+      await type("Dopunite etapu.");
+      await pick(0);
+      expect(area().value).toBe(`Dopunite etapu.\n\n${FAKE_BANK[0]!.body}`);
+    });
+
+    it("fills the approval message (1000) from the bank and keeps that limit", async () => {
+      answer([submitted]);
+      const long = { ...FAKE_BANK[2]!, id: "long", body: "x".repeat(1500) };
+      await mount(vi.fn(), fakeCommentBankPort([long]));
+      await click(stagesHr.approve);
+      expect(area().maxLength).toBe(1000);
+      await pick(0);
+      expect([...area().value].length).toBe(1000);
+    });
   });
 });
