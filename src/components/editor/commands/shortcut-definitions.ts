@@ -2,8 +2,7 @@
 // The one list (Ctrl+/, "?" and the "Prečaci" button), the toolbar's aria-keyshortcuts and the
 // palette hints all read it, so a command's shortcut cannot differ between them. A row is here only
 // while the editor answers it (e2e shortcut-list.spec.ts presses every row). ED-33 (P2-2) wired the
-// sentence and chapter moves and ED-112 the outline key; the comment key (Ctrl+Alt+M) comes back when the
-// student editor has that action. Command ids match WEB-6D.
+// sentence and chapter moves and ED-112 the outline key; the comment key (Ctrl+Alt+M) is back with ED-93. Command ids match WEB-6D.
 import type { ShortcutListGroup } from "@ductura/ui";
 
 export type ShortcutDefinition = {
@@ -29,16 +28,24 @@ export const SHORTCUTS: readonly ShortcutDefinition[] = [
   { id: "heading1", group: "writing", label: "Naslov 1", keys: "Mod+Alt+1", writes: true },
   { id: "heading2", group: "writing", label: "Naslov 2", keys: "Mod+Alt+2", writes: true },
   { id: "heading3", group: "writing", label: "Naslov 3", keys: "Mod+Alt+3", writes: true },
+  // ED-CIJELI (toolbar2.js KEYS, owner decision 3): the typed triggers the prototype lists under Pisanje.
+  { id: "citeKey", group: "writing", label: "Navod iz Vaših izvora", keys: "@", writes: true },
+  { id: "slashKey", group: "writing", label: "Naredbe u tekstu: /tablica, /slika, /fusnota, /fraza", keys: "/", writes: true },
   // Numerirani popis (Mod+Shift+7) waits for the v4 document: the student editor mounts no numbered item yet.
   { id: "palette", group: "moving", label: "Naredbe: sve na jednom mjestu", keys: "Mod+K" },
   { id: "find", group: "moving", label: "Traži i zamijeni", keys: "Mod+F" },
-  { id: "toolbar", group: "moving", label: "Na alatnu traku", keys: "Alt+F10" },
+  { id: "toolbar", group: "moving", label: "Na alatnu traku; strelice lijevo i desno, Esc natrag u tekst", keys: "Alt+F10" },
+  // ED-93 answers the comment key (toolbar/comment-key.ts); ED-CIJELI: the right-click menu from the keyboard (selection-bubble/TextMenu.tsx).
+  { id: "comment", group: "moving", label: "Komentar uz označeni tekst", keys: "Mod+Alt+M", writes: true },
+  { id: "contextMenu", group: "moving", label: "Izbornik za mjesto na kojem je pokazivač", keys: "Shift+F10", writes: true },
   { id: "moveSentence", group: "moving", label: "Rečenica gore ili dolje u odlomku", keys: "Alt+↑ ili Alt+↓", writes: true },
   { id: "moveChapter", group: "moving", label: "Poglavlje gore ili dolje", keys: "Alt+Shift+↑ ili Alt+Shift+↓", writes: true },
   { id: "focus", group: "view", label: "Način fokusa", keys: "Mod+." },
   // ED-112: the structure rail answers Ctrl+\ (EditorPanelLayout, structure-rail.ts).
   { id: "outline", group: "view", label: "Struktura rada", keys: "Mod+\\" },
   { id: "shortcuts", group: "view", label: "Ovaj popis", keys: "Mod+/ ili ?" },
+  // ED-CIJELI (text2.js t2Clean): hides or shows the quiet hints (toolbar/clean-key.ts).
+  { id: "cleanText", group: "view", label: "Čisti tekst: sakrij ili prikaži savjete", keys: "Mod+Alt+H", writes: true },
   { id: "close", group: "view", label: "Zatvara prozor ili izbornik", keys: "Esc" },
 ];
 

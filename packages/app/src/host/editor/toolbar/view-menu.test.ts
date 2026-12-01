@@ -65,6 +65,13 @@ describe("Prikaz: Struktura rada i Čisti tekst (EDI-R17)", () => {
     expect(viewItems(true)[2]?.label).toBe("✓ Čisti tekst (bez savjeta)");
   });
 
+  it("names the keys of Struktura rada and Čisti tekst beside them, as the prototype's Prikaz does (ED-CIJELI)", async () => {
+    const { viewItems } = await import("./view-menu");
+    const hints = Object.fromEntries(viewItems(false).map((i) => [i.id, i.hint]));
+    expect(hints.structure).toBe("Ctrl+\\");
+    expect(hints.cleanText).toBe("Ctrl+Alt+H");
+  });
+
   it("ticks Sadržaj na listu only while the box is on the sheet (ED-71)", async () => {
     const { viewItems, PENDING_VIEWS: pending } = await import("./view-menu");
     expect(viewItems(false, true)[0]?.label).toBe("✓ Sadržaj na listu");

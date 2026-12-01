@@ -10,7 +10,7 @@
 // phone gets "Brzi alati" above the keyboard. Only actions this editor has are offered; the rest stay hidden.
 import "./text-size.css";
 
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { Button, ContextMenu, Dialog, type MenuEntry, type MenuPoint, type ShellTheme } from "@ductura/ui";
 import type { Editor } from "@tiptap/core";
 
@@ -55,6 +55,8 @@ import { assignmentIdFromPath, downloadLatex, latexMenuItem, useLatexStyle } fro
 import { stemHr } from "../stem/messages.hr";
 import { SpeechControls } from "@/components/editor/addons/SpeechControls";
 import { ReadAloudControls } from "../read-aloud/ReadAloudControls";
+import { readingOf } from "../read-aloud/ReadAloudHost";
+import { requestSelectionAction } from "../selection-bubble/selection-action-event";
 import { readingSettingsHr } from "../reading-settings/messages.hr";
 import { ReadingSettingsDialog } from "../reading-settings/ReadingSettingsDialog";
 import { moveChapterInEditor, type TocEditor } from "../../../../../editor-core/src/outline/index.ts";
@@ -68,6 +70,7 @@ import { selectionToFootnote, selectionToFootnoteHr } from "../footnote/selectio
 import { moveSentenceFromMenu, sentenceMenuHr } from "../sentence/sentence-menu";
 import { insertPhrase } from "../phrases/phrases";
 import { PhrasesDialog } from "../phrases/PhrasesDialog";
+import { CLEAN_TOGGLE_EVENT, listenCleanKey } from "./clean-key";
 import { listenCommentKey } from "./comment-key";
 import { applyLink, linkActive, linkAvailable, removeLink } from "../link/link-commands";
 import { LinkDialog } from "../link/LinkDialog";
@@ -239,7 +242,7 @@ function useEditorFocused(editor: Editor | null): boolean {
   return focused;
 }
 
-type Item = { id: string; label: string; disabled?: boolean; /** The reason an item is off, shown beside it. */ hint?: string };
+type Item = { id: string; label: string; /** A group title in the menu, not a command. */ heading?: boolean; disabled?: boolean; /** The reason an item is off, shown beside it. */ hint?: string };
 
 /** ED-44 (P2-16): the prototype's "Umetni" items the host cannot insert yet; shown, never hidden (Val 6). */
 export const PENDING_INSERTS = ["table", "phrase", "variant"] as const;
@@ -259,7 +262,7 @@ export function withPendingInserts(items: readonly Item[]): Item[] {
 /** ED-PROTOTIP-USKLADI: `tool` names the prototype's icon (prototype-look.css); the words stay the button's name. */
 function Menu({ label, tool, items, onSelect }: { label: string; tool: string; items: readonly Item[]; onSelect: (id: string) => void }) {
   const [anchor, setAnchor] = useState<MenuPoint | null>(null);
-  const entries: MenuEntry[] = items.map((i) => ({ kind: "item", id: i.id, label: i.label, disabled: i.disabled, hint: i.hint }));
+  const entries: MenuEntry[] = items.map((i): MenuEntry => i.heading ? { kind: "heading", label: i.label } : { kind: "item", id: i.id, label: i.label, disabled: i.disabled, hint: i.hint });
   return (
     <>
       <Button tone="quiet" aria-haspopup="menu" data-tool={tool} title={label}
@@ -333,6 +336,12 @@ export function StudentToolbar({ workPartsKey, footnoteDialog, confirmedWorkSche
   // "Čisti tekst": read after mount, as the shell theme is.
   const [clean, setCleanText] = useState(false);
   useEffect(() => { const on = readClean(document.documentElement, localStore); setCleanText(on); setClean(document.documentElement, localStore, on); }, []);
+  // ED-CIJELI (text2.js t2Clean): Ctrl+Alt+H and the palette's "Čisti tekst" switch it with the toast the prototype gives.
+  const toggleClean = useCallback(() => {
+    const next = setClean(document.documentElement, localStore, !readClean(document.documentElement, localStore));
+    setCleanText(next);
+    toast(next ? toolbarBehaviourHr.cleanOn : toolbarBehaviourHr.cleanOff);
+  }, [toast]);
   // ED-71: "Sadržaj na listu", kept for this person and work (sheet-toc); off on the server's markup.
   const tocKey = sheetTocKeyOf(workPartsKey);
   const sheetToc = useSyncExternalStore(subscribeSheetToc, () => readSheetToc(tocKey), () => false);
@@ -347,6 +356,13 @@ export function StudentToolbar({ workPartsKey, footnoteDialog, confirmedWorkSche
     ...(writeOk && v3.openInsert ? { fusnota: () => v3.openInsert?.("footnote"), ref: () => v3.openInsert?.("crossReference") } : {}),
     ...(writeOk ? { fraza: () => setDialog("phrases") } : {}),
   });
+  useEffect(() => {
+    if (!writeOk) return;
+    const onEvent = (event: Event) => { event.preventDefault(); toggleClean(); };
+    document.addEventListener(CLEAN_TOGGLE_EVENT, onEvent);
+    const stop = listenCleanKey(toggleClean);
+    return () => { document.removeEventListener(CLEAN_TOGGLE_EVENT, onEvent); stop(); };
+  }, [writeOk, toggleClean]);
   // ED-93: Ctrl+Alt+M, the comment on the selection the tool tip and the right-click menu name.
   useEffect(() => {
     if (!writeOk || !editor) return;
@@ -376,13 +392,26 @@ export function StudentToolbar({ workPartsKey, footnoteDialog, confirmedWorkSche
     { id: "workParts", label: workPartsMessages.title, disabled: !writeOk },
     { id: "skeleton", label: skeletonMessages.menu, disabled: !writeOk || !skeletonState.enabled, hint: skeletonState.enabled ? undefined : skeletonState.reason },
   ]);
-  const convert: Item[] = [
+  // ED-CIJELI (toolbar2.js menu-edit): "Uredi" in three groups, as the prototype's student menu has them.
+  const speaks = typeof window !== "undefined" && "speechSynthesis" in window;
+  const edit: Item[] = [
+    { id: "h:edit", label: toolbarBehaviourHr.editGroupEdit, heading: true },
+    { id: "find", label: toolbarBehaviourHr.editFind, hint: "Ctrl+F", disabled: !openFind },
+    { id: "stash", label: toolbarBehaviourHr.editStash, hint: toolbarBehaviourHr.editStashNote, disabled: !writeOk },
+    // ED-129: the prototype's sentUp and sentDown (Alt+↑ and Alt+↓).
+    { id: "sentenceUp", label: sentenceMenuHr.up, hint: "Alt+↑", disabled: !writeOk },
+    { id: "sentenceDown", label: sentenceMenuHr.down, hint: "Alt+↓", disabled: !writeOk },
+    { id: "h:convert", label: toolbarBehaviourHr.editGroupConvert, heading: true },
     { id: "toQuote", label: t.toolbar.convertItems.toQuote, disabled: !writeOk || state.quote },
     { id: "fromQuote", label: t.toolbar.convertItems.fromQuote, disabled: !writeOk || !state.quote },
     { id: "toFootnote", label: selectionToFootnoteHr.label, disabled: !writeOk },
-    // ED-129: the prototype's sentUp and sentDown (Alt+↑ and Alt+↓).
-    { id: "sentenceUp", label: sentenceMenuHr.up, disabled: !writeOk },
-    { id: "sentenceDown", label: sentenceMenuHr.down, disabled: !writeOk },
+    { id: "h:writing", label: toolbarBehaviourHr.editGroupWriting, heading: true },
+    // Unavailable items stay listed with the reason, never faked (Val 6).
+    { id: "bars", label: toolbarBehaviourHr.editBars, disabled: true, hint: toolbarBehaviourHr.editBarsUnavailable },
+    { id: "readAloud", label: toolbarBehaviourHr.editReadAloud, hint: speaks ? toolbarBehaviourHr.editReadAloudNote : toolbarBehaviourHr.menuUnavailable, disabled: !speaks || !live(editor) },
+    { id: "noteSelf", label: toolbarBehaviourHr.editNoteSelf, hint: toolbarBehaviourHr.editNoteSelfNote, disabled: !writeOk },
+    { id: "nextChange", label: toolbarBehaviourHr.editNextChange, disabled: true, hint: toolbarBehaviourHr.editNextChangeUnavailable },
+    { id: "history", label: toolbarBehaviourHr.viewHistory },
   ];
   const chars = [...recent, ...SPECIAL_CHARS.filter((ch) => !recent.includes(ch))]
     .map((ch): Item => ({ id: `char:${ch}`, label: `${glyphOf(ch)}  ${t.toolbar.specialChars[ch] ?? ""}`, disabled: !writeOk }));
@@ -449,8 +478,16 @@ export function StudentToolbar({ workPartsKey, footnoteDialog, confirmedWorkSche
         }
         else if (id === "unlink" && writeOk && editor) { if (removeLink(editor)) toast(linkHr.removed); else toast(linkHr.noLink, "error"); }
       }} />
-      <Menu label={t.toolbar.convert} tool="convert" items={convert} onSelect={(id) => {
-        if (id === "toQuote" || id === "fromQuote") convertBlock(editor, id === "toQuote" ? "quote" : "paragraph");
+      <Menu label={toolbarBehaviourHr.editMenu} tool="convert" items={edit} onSelect={(id) => {
+        if (id === "find") openFind?.();
+        else if (id === "stash") {
+          if (!editor || editor.state.selection.empty) toast(toolbarBehaviourHr.editStashNeedsSelection);
+          else requestSelectionAction("stash");
+        }
+        else if (id === "readAloud") { if (editor && !editor.isDestroyed) readingOf(editor).read("paragraph"); }
+        else if (id === "noteSelf") requestPanel("work");
+        else if (id === "history") requestWorkHistory();
+        else if (id === "toQuote" || id === "fromQuote") convertBlock(editor, id === "toQuote" ? "quote" : "paragraph");
         // ED-95: after the menu has given the focus back, as the prototype's toFn.
         else if (id === "toFootnote" && writeOk) setTimeout(() => {
           const done = selectionToFootnote(editor, confirmedWorkSchemaVersion);
@@ -486,7 +523,7 @@ export function StudentToolbar({ workPartsKey, footnoteDialog, confirmedWorkSche
           else { keepPaged(!paged); toast(paged ? pagedHr.off : pagedHr.on); }
         }
         else if (id === "structure") setDialog("structure");
-        else if (id === "cleanText") setCleanText(setClean(document.documentElement, localStore, !clean));
+        else if (id === "cleanText") toggleClean();
         else if (id === "viewToc") setSheetToc(tocKey, !sheetToc);
         else if (id === "viewTypo") toast(setTypingTypography(!typo) ? toolbarBehaviourHr.typoOn : toolbarBehaviourHr.typoOff);
         else if (id === "viewHistory") requestWorkHistory();

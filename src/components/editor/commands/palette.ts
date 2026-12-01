@@ -15,6 +15,8 @@ import { requestPanel } from "../layout-prefs/open-panel";
 import { askPrintPreview } from "../print-export/print-event";
 import { askComment } from "../../../../packages/app/src/host/editor/comments/ask-comment";
 import { slashCommandsOf } from "../../../../packages/app/src/host/editor/slash-commands";
+import { requestSelectionAction } from "../../../../packages/app/src/host/editor/selection-bubble/selection-action-event";
+import { requestCleanToggle } from "../../../../packages/app/src/host/editor/toolbar/clean-key";
 import { insertSourceAction } from "../../../../packages/app/src/host/editor/sources-mention/new-source-request";
 
 type Action = Command & { run?: () => void };
@@ -49,6 +51,10 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
     ...BLOCK_STYLES.map((style) => action(style.key, style.label, edit(() => style.run(editor)), undefined, !state.editable)),
     action("toQuote", t.toolbar.convertItems.toQuote, edit(() => convertBlock(editor, "quote")), text.selectedText,
       !state.editable || editor.state.selection.empty),
+    // ED-CIJELI (toolbar2.js CMD: stash, toFn, t2Clean): the selection actions of the bubble, and "Čisti tekst".
+    action("stash", text.stash, later(edit(() => { requestSelectionAction("stash"); })), text.selectedText, !state.editable || !selected),
+    action("toFootnote", text.toFootnote, later(edit(() => { requestSelectionAction("toFootnote"); })), text.selectedText, !state.editable || !selected),
+    action("cleanText", text.cleanText, edit(() => { requestCleanToggle(); }), "Ctrl+Alt+H"),
     action("hole", t.toolbar.insertItems.hole, edit(() => insertHole(editor)), undefined, !state.editable),
     action("copy", text.copyWork, () => { void copyText(editor); }),
     action("cite", t.toolbar.insertItems.cite, edit(() => insertSourceAction(editor, "cite")), "@", !state.editable),

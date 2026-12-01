@@ -12,5 +12,9 @@ export const editorCommandsHr = {
   comment: "Komentar ili pitanje mentoru",
   selectedText: "označeni tekst",
   copyWork: "Tekst rada u međuspremnik",
+  // ED-CIJELI (toolbar2.js CMD): "Čisti tekst", "Odloži" and "U fusnotu", as the prototype lists them.
+  cleanText: "Čisti tekst: sakrij ili prikaži savjete",
+  stash: "Odloži",
+  toFootnote: "U fusnotu",
   history: "Povijest i usporedba",
 } as const;

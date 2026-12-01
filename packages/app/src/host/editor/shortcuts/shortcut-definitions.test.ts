@@ -29,11 +29,18 @@ describe("editor shortcut definitions (WEB-1908)", () => {
     expect(ariaKeyShortcuts("shortcuts")).toBe("Control+/");
     expect(ariaKeyShortcuts("nope")).toBeUndefined();
   });
-  it("lists no key the editor does not answer yet: comment waits for its action, the numbered list for the v4 document (ED-03)", () => {
-    // The keys of the prototype stay in toolbar-keys.ts; the list names them again once a handler is mounted.
-    const all = [...shortcutListGroups(true), ...shortcutListGroups(false)].flatMap((g) => g.items);
-    for (const id of ["comment", "numberedList"]) expect(all.find((i) => i.id === id)).toBeUndefined();
-    expect(all.map((i) => i.keys)).not.toEqual(expect.arrayContaining(["Ctrl+Alt+M"]));
+  it("lists the prototype's remaining keys, all of them bound (ED-CIJELI, owner decision 3)", () => {
+    const all = shortcutListGroups(true).flatMap((g) => g.items);
+    const keysOf = (id: string) => all.find((i) => i.id === id)?.keys;
+    expect(keysOf("comment")).toBe("Ctrl+Alt+M");
+    expect(keysOf("cleanText")).toBe("Ctrl+Alt+H");
+    expect(keysOf("contextMenu")).toBe("Shift+F10");
+    expect(keysOf("citeKey")).toBe("@");
+    expect(keysOf("slashKey")).toBe("/");
+    expect(shortcutListGroups(true, true).flatMap((g) => g.items).find((i) => i.id === "cleanText")?.keys).toBe("Cmd+Alt+H");
+    // Writing keys are not offered for a locked work; the numbered list waits for the v4 document.
+    expect(shortcutListGroups(false).flatMap((g) => g.items).map((i) => i.id)).not.toEqual(expect.arrayContaining(["cleanText", "comment"]));
+    expect(all.find((i) => i.id === "numberedList")).toBeUndefined();
   });
   it("lists the outline key once the structure rail answers it, also for a locked work (ED-112)", () => {
     const outline = (editable: boolean) => shortcutListGroups(editable).flatMap((g) => g.items).find((i) => i.id === "outline");
