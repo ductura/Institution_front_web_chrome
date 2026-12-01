@@ -3,7 +3,7 @@
 // WEB-2131 (par-e-traka): the behaviour around the @ductura/ui toolbar: the tool tip, the look of the buttons,
 // "Više" and the customise dialog, the context button, the quick bar on a phone and the text size. The shell hands
 // in the editor's state and commands; nothing here reads or writes the document.
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { Button, ContextMenu, Dialog, EditorToolbar, type EditorToolbarGroup, type MenuEntry, type MenuPoint } from "@ductura/ui";
 
 import { contextButton, type ContextAction, type CursorPlace } from "./context-button";
@@ -18,6 +18,13 @@ import { canStep, stepZoom, zoomPercent } from "./text-size";
 import styles from "./ToolbarBehaviour.module.css";
 
 const MORE_ID = "more";
+const PHONE = "(max-width: 640px)";
+const onPhone = () => window.matchMedia(PHONE).matches;
+const subscribePhone = (change: () => void) => {
+  const media = window.matchMedia(PHONE);
+  media.addEventListener("change", change);
+  return () => media.removeEventListener("change", change);
+};
 
 /** The tool tip: a mouse shows it after a pause, the keyboard on focus, a touch held down. One layer for the whole toolbar. */
 function useToolTip(wrap: RefObject<HTMLDivElement | null>, lookup: (label: string) => { id: string; name: string; shortcut?: string } | null) {
@@ -181,6 +188,8 @@ export type ToolbarBehaviourProps = {
   onContextAction?: (id: ContextAction) => void;
   /** ED-31: context actions the shell cannot run yet. */
   hideContext?: readonly ContextAction[];
+  /** The student's remaining tools move together into Više on a phone. */
+  overflowTools?: ReactNode;
 };
 
 /**
@@ -220,17 +229,30 @@ function useFold(wrap: RefObject<HTMLDivElement | null>, on: boolean, groups: re
 }
 
 /** The toolbar with its tool tips, look, Više, customising and context button. */
-export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], fit = false, label, place = { kind: "text" }, editable, intro = "write", onContextAction, hideContext }: ToolbarBehaviourProps) {
+export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], fit = false, label, place = { kind: "text" }, editable, intro = "write", onContextAction, hideContext, overflowTools }: ToolbarBehaviourProps) {
   const wrap = useRef<HTMLDivElement>(null);
+  const moreButton = useRef<HTMLButtonElement>(null);
+  const overflow = useRef<HTMLDivElement>(null);
+  const phone = useSyncExternalStore(subscribePhone, onPhone, () => false);
+  const compact = phone && overflowTools !== undefined;
   const [customising, setCustomising] = useState(false);
   const [readingOpen, setReadingOpen] = useState(false);
   const [moreAt, setMoreAt] = useState<MenuPoint | null>(null);
+  const [mobileTop, setMobileTop] = useState<number | null>(null);
   const folded = useFold(wrap, fit, groups, prefs);
   const arranged = arrangeToolbar(groups, prefs, fit ? folded : collapsed);
   const moreGroup: EditorToolbarGroup = { id: "more", label: t.more, actions: [{
     id: MORE_ID, label: t.more, icon: "chevronDown",
     onSelect: () => {
-      const b = wrap.current?.querySelector<HTMLElement>(`button[aria-label="${t.more}"]`)?.getBoundingClientRect();
+      const button = wrap.current?.querySelector<HTMLButtonElement>(`button[aria-label="${t.more}"]`);
+      moreButton.current = button ?? null;
+      button?.focus();
+      const b = button?.getBoundingClientRect();
+      if (compact && overflow.current) {
+        setMobileTop(b?.bottom ?? 0);
+        overflow.current.togglePopover();
+        return;
+      }
       setMoreAt(b ? { x: b.left, y: b.bottom } : { x: 0, y: 0 });
     },
   }] };
@@ -247,27 +269,67 @@ export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], f
   // The browser's own title would show beside the tool tip: the name stays in aria-label.
   useEffect(() => { wrap.current?.querySelectorAll("button[title]").forEach((b) => b.removeAttribute("title")); });
 
-  const moreEntries: MenuEntry[] = [
-    ...arranged.more.map((a): MenuEntry => ({ kind: "item", id: a.id, label: a.label, hint: displayShortcut(a.shortcut) ?? undefined, disabled: a.disabled })),
-    { kind: "item", id: "reading-settings", label: readingSettingsHr.menu },
-    { kind: "item", id: "customise", label: t.customise },
+  const moreItems: {id: string; label: string; hint?: string; disabled?: boolean}[] = [
+    ...arranged.more.map((a) => ({ id: a.id, label: a.label, hint: displayShortcut(a.shortcut) ?? undefined, disabled: a.disabled })),
+    { id: "reading-settings", label: readingSettingsHr.menu },
+    { id: "customise", label: t.customise },
   ];
+  const closeMore = () => {
+    setMoreAt(null);
+    if (overflow.current?.matches(":popover-open")) overflow.current.hidePopover();
+    setMobileTop(null);
+  };
+  const selectMore = (id: string) => {
+    closeMore();
+    if (compact) moreButton.current?.focus();
+    if (id === "customise") return setCustomising(true);
+    if (id === "reading-settings") return setReadingOpen(true);
+    arranged.more.find((a) => a.id === id)?.onSelect();
+  };
+  const context = <ContextButton place={place} editable={editable} hide={hideContext} onAction={onContextAction ?? (() => undefined)} />;
+
+  useEffect(() => {
+    if (!compact || mobileTop === null) return;
+    const frame = requestAnimationFrame(() => overflow.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [compact, mobileTop]);
 
   return (
-    <div ref={wrap} className={styles.wrap} data-look={prefs.look}>
+    <>
+    <div ref={wrap} className={styles.wrap} data-look={prefs.look} data-compact={compact || undefined}>
       <EditorToolbar groups={drawn} label={label} />
-      <ContextButton place={place} editable={editable} hide={hideContext} onAction={onContextAction ?? (() => undefined)} />
-      <ContextMenu anchor={moreAt} entries={moreEntries} label={t.more} onClose={() => setMoreAt(null)}
-        onSelect={(id) => {
-          setMoreAt(null);
-          if (id === "customise") return setCustomising(true);
-          if (id === "reading-settings") return setReadingOpen(true);
-          arranged.more.find((a) => a.id === id)?.onSelect();
-        }} />
+      {compact ? (
+          <div ref={overflow} className={styles.overflow} role="dialog" aria-label={t.more} popover="auto"
+            style={{ insetBlockStart: mobileTop ?? 0 }}
+            onToggle={(event) => {
+              if (!event.currentTarget.matches(":popover-open")) setMobileTop(null);
+            }}
+            onClick={(event) => {
+              if (event.target instanceof Element && event.target.closest('[data-find-open], [data-tool="help"] [role="menuitem"]')) closeMore();
+            }}
+            onKeyDown={(event) => {
+              if (event.key !== "Escape" || event.defaultPrevented) return;
+              event.preventDefault();
+              closeMore();
+              moreButton.current?.focus();
+            }}>
+            {moreItems.map((item) => <Button key={item.id} tone="quiet" disabled={item.disabled} onClick={() => selectMore(item.id)}>{item.label}</Button>)}
+            {context}
+            {overflowTools}
+          </div>
+      ) : (
+        <>
+          {context}
+          <ContextMenu anchor={moreAt} entries={moreItems.map((item): MenuEntry => ({ kind: "item", ...item }))}
+            label={t.more} onClose={closeMore} onSelect={selectMore} />
+        </>
+      )}
       {tip}
       <ReadingSettingsDialog open={readingOpen} store={readingStore()} onClose={() => setReadingOpen(false)} />
       <CustomiseToolbarDialog open={customising} groups={groups} prefs={prefs} intro={intro} onChange={onPrefs} onClose={() => setCustomising(false)} />
     </div>
+    {!compact && overflowTools}
+    </>
   );
 }
 

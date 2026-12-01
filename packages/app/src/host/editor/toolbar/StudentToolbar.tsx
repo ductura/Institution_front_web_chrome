@@ -10,7 +10,7 @@
 // phone gets "Brzi alati" above the keyboard. Only actions this editor has are offered; the rest stay hidden.
 import "./text-size.css";
 
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Button, ContextMenu, Dialog, type MenuEntry, type MenuPoint, type ShellTheme } from "@ductura/ui";
 import type { Editor } from "@tiptap/core";
 
@@ -291,10 +291,11 @@ function useEditorSnapshot(editor: Editor | null): EditorState & { numbered: boo
 }
 
 /** The student's toolbar, bound to the local document. */
-export function StudentToolbar({ workPartsKey, footnoteDialog, confirmedWorkSchemaVersion, skeletonProfile }: {
+export function StudentToolbar({ workPartsKey, footnoteDialog, confirmedWorkSchemaVersion, skeletonProfile, trailingTools }: {
   workPartsKey: string; footnoteDialog?: FootnoteDialogComponent; confirmedWorkSchemaVersion?: number;
   /** Profile whose sections the "Kostur rada" dialog offers; the general academic work when absent. */
   skeletonProfile?: RuleProfile | null;
+  trailingTools?: ReactNode;
 }) {
   const editor = useLocalEditor();
   const state = useEditorSnapshot(editor);
@@ -418,14 +419,8 @@ export function StudentToolbar({ workPartsKey, footnoteDialog, confirmedWorkSche
     { id: "viewShortcuts", label: toolbarBehaviourHr.viewShortcuts, hint: "Ctrl+/" },
     ...pendingViewItems(),
   ];
-  return (
+  const overflowTools = (
     <>
-      <EditorToolbarHost state={toolbarStateOf(state, state.numbered)} commands={toolbarCommands(editor)} label={KEPT_TOOLBAR_LABEL} labels={KEPT_LABELS} omit={omittedTools(editor)}
-        behaviour={{
-          prefs, onPrefs, fit: true, intro: state.editable ? "write" : "locked",
-          place: cursorPlaceOf(state), hideContext: hiddenContextActions(Boolean(openCrossReference)),
-          onContextAction: (id) => runContextAction(editor, id, openCrossReference),
-        }} />
       {/* ED-PROTOTIP-USKLADI (5): the prototype's #tools has Navod, Komentar, Za provjeru and Oznake right after the formatting
           tools, then the menus, then the counters; Traži, Prikaz, Izvezi, Mirni način and Naredbe are pushed to the right. */}
       <span data-tool-sep="" aria-hidden="true" />
@@ -522,6 +517,18 @@ export function StudentToolbar({ workPartsKey, footnoteDialog, confirmedWorkSche
       {/* ED-PROTOTIP-USKLADI (5): the prototype's "Mirni način" (◎) after Izvezi; Ctrl+. and the palette do the same. */}
       <Button tone="quiet" data-tool="focus" title={toolbarBehaviourHr.barFocusTip} aria-keyshortcuts="Control+Period Meta+Period"
         onClick={() => requestFocusMode()}>{toolbarBehaviourHr.barFocus}</Button>
+      {trailingTools}
+    </>
+  );
+  return (
+    <>
+      <EditorToolbarHost state={toolbarStateOf(state, state.numbered)} commands={toolbarCommands(editor)} label={KEPT_TOOLBAR_LABEL} labels={KEPT_LABELS} omit={omittedTools(editor)}
+        behaviour={{
+          prefs, onPrefs, fit: true, intro: state.editable ? "write" : "locked",
+          place: cursorPlaceOf(state), hideContext: hiddenContextActions(Boolean(openCrossReference)),
+          onContextAction: (id) => runContextAction(editor, id, openCrossReference),
+          overflowTools,
+        }} />
       <MobileQuickBar editable={writeOk} focused={focused} dialogOpen={dialog !== null} canUndo={state.canUndo} hide={HIDDEN_QUICK_TOOLS}
         onTool={(id, at) => {
           if (id === "undo") toolbarCommands(editor).undo();

@@ -55,6 +55,7 @@ export type ToolbarSlot = (ctx: {
   workPartsKey: string; footnoteDialog?: FootnoteDialogComponent;
   /** The server-confirmed schema version of the work; footnotes open only for 3. */
   confirmedWorkSchemaVersion?: number;
+  trailingTools: ReactNode;
 }) => ReactNode;
 
 /** What a host section is given: the live editor, the ids of the work and the state of its session. */
@@ -291,16 +292,20 @@ function WorkSurface({ course, title, topBar, length, assignmentId, documentId, 
   const reconnected = useReconnected(online, pending, pending === 0 || (state === "SYNCED" && receiptVerified));
   const help = useEditorHelp();
   const [view, setView] = useState<EditorHelpView | null>(null);
+  const [guideTarget, setGuideTarget] = useState<HTMLDivElement | null>(null);
+  const workPartsKey = `ductura.editor.work-parts:${JSON.stringify([scope, documentId])}`;
+  const trailingTools = <>
+    <EditorHelpMenu onSelect={setView} guideTarget={guideTarget} />
+    {!signedOut && <WorkPrintExport documentId={documentId} title={title} renderPdf={renderPdf} open={printOpen} onOpenChange={setPrintOpen} />}
+  </>;
   return (
     <EditorPanelLayout title={title} leftSections={typeof leftSections === "function" ? leftSections({ documentId }) : leftSections} header={topBar ?? <p>{course} / {title}</p>}
-      tools={<EditorCommands><div className={helpStyles.toolbar}>
-        {(() => {
-          const workPartsKey = `ductura.editor.work-parts:${JSON.stringify([scope, documentId])}`;
-          return toolbar ? toolbar({ workPartsKey, footnoteDialog, confirmedWorkSchemaVersion: schemaVersion })
-            : <EditorToolbar footnoteDialog={footnoteDialog} workPartsKey={workPartsKey} confirmedWorkSchemaVersion={schemaVersion} />;
-        })()}
-        <EditorHelpMenu onSelect={setView} />
-        {!signedOut && <WorkPrintExport documentId={documentId} title={title} renderPdf={renderPdf} open={printOpen} onOpenChange={setPrintOpen} />}
+      tools={toolbar ? <EditorCommands>{(commandTrigger) => <div className={helpStyles.toolbar}>
+        {toolbar({ workPartsKey, footnoteDialog, confirmedWorkSchemaVersion: schemaVersion, trailingTools: <>{trailingTools}{commandTrigger}</> })}
+        <div ref={setGuideTarget} style={{ display: "contents" }} />
+      </div>}</EditorCommands> : <EditorCommands><div className={helpStyles.toolbar}>
+        <EditorToolbar footnoteDialog={footnoteDialog} workPartsKey={workPartsKey} confirmedWorkSchemaVersion={schemaVersion} />
+        {trailingTools}
       </div></EditorCommands>}
       status={<StatusBarLive evidence length={length} online={saveSummary ? online : undefined} pending={pending} liveWords={Boolean(statusExtra)}
         onRecorded={() => setView("recorded")}

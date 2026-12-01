@@ -15,7 +15,7 @@ import styles from "./EditorCommands.module.css";
 
 type DialogName = "palette" | "shortcuts";
 
-export default function EditorCommands({ children }: { children: ReactNode }) {
+export default function EditorCommands({ children }: { children: ReactNode | ((trigger: ReactNode) => ReactNode) }) {
   const localEditor = useLocalEditor();
   const signedOut = useLocalSignedOut();
   const editor = signedOut ? null : localEditor;
@@ -68,17 +68,18 @@ export default function EditorCommands({ children }: { children: ReactNode }) {
     setFinding(false);
     editor?.view.focus();
   };
+  const commandTrigger = editor ? <Button tone="quiet" data-command-trigger="" data-tool="commands" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K"
+    title={`${t.palette} (Ctrl+K)`} onClick={() => setDialog("palette")}>{t.palette}</Button> : null;
 
   return (
     <>
       <div className={styles.row} ref={toolbar} onKeyDown={(event) => {
         if (event.key === "Escape" && !event.defaultPrevented) editor?.view.focus();
       }}>
-        <div className={styles.tools}><OpenFindContext.Provider value={editor ? openFind : null}>{children}</OpenFindContext.Provider></div>
-        {editor ? <Button tone="quiet" data-command-trigger="" data-tool="commands" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K"
-          title={`${t.palette} (Ctrl+K)`} onClick={() => setDialog("palette")}>
-          {t.palette}
-        </Button> : null}
+        <div className={styles.tools}><OpenFindContext.Provider value={editor ? openFind : null}>
+          {typeof children === "function" ? children(commandTrigger) : children}
+        </OpenFindContext.Provider></div>
+        {typeof children !== "function" ? commandTrigger : null}
       </div>
       {editor && finding ? <div data-find-replace=""><FindRow editor={editor} onClose={closeFind} /></div> : null}
       <CommandPalette open={!!editor && dialog === "palette"} commands={actions} onClose={close}

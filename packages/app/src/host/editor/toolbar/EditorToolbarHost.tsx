@@ -5,6 +5,7 @@
 // state and commands; nothing here reads or writes the document.
 // WEB-2131: with `behaviour` the toolbar gets tool tips, the look of the buttons, Više, customising and the
 // context button (ToolbarBehaviour.tsx); without it the plain toolbar of WEB-1601 is drawn.
+import type { ReactNode } from "react";
 import { EditorOutline, EditorProgress, EditorToolbar, type ProgressBlock, type WordRange } from "@ductura/ui";
 
 import type { ContextAction, CursorPlace } from "./context-button";
@@ -23,6 +24,7 @@ export type ToolbarBehaviourInput = {
   onContextAction?: (id: ContextAction) => void;
   /** ED-31: context actions the shell's editor cannot run yet. */
   hideContext?: readonly ContextAction[];
+  overflowTools?: ReactNode;
 };
 
 export function EditorToolbarHost({ state, commands, behaviour, label, labels, omit }: {
