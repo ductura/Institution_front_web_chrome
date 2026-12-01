@@ -57,11 +57,10 @@ export default function TeacherViewSheet({ documentId, session, heading, renderV
   </>;
 
   if (workspace) {
-    const jump = (id: string, closeDrawer: () => void) => {
+    const jump = (id: string) => {
       const chapter = Array.from(text.current?.querySelectorAll<HTMLElement>("[data-node-id]") ?? [])
         .find((element) => element.dataset.nodeId === id);
       if (!chapter) return;
-      closeDrawer();
       chapter.tabIndex = -1;
       chapter.focus({ preventScroll: true });
       chapter.scrollIntoView({ block: "start" });
@@ -75,7 +74,7 @@ export default function TeacherViewSheet({ documentId, session, heading, renderV
           {chapters.length === 0 ? <p className="rail-empty">{t.workspace.structureEmpty}</p> :
             <ol className="outline">
               {chapters.map((chapter) => <li key={chapter.blockId} className="outline__item" data-level={chapter.level}>
-                <button type="button" className="outline__link" onClick={() => jump(chapter.blockId, closeDrawer)}>
+                <button type="button" className="outline__link" onClick={() => closeDrawer(() => jump(chapter.blockId))}>
                   <span className="outline__number">{chapter.number}.</span>{" "}
                   {chapter.title || t.outline.untitledHeading}
                 </button>

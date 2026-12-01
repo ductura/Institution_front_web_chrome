@@ -47,10 +47,7 @@
   -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
 }
 .status::-webkit-scrollbar { display: none; }
-.scrim { display: none; position: fixed; inset: 0; z-index: 39; background: var(--scrim); }
 .grow { flex: 1; }
-.close { display: none; }
-@media (max-width: 1050px) { .close { display: block; align-self: flex-end; margin: 8px 8px 0; min-width: 44px; min-height: 44px; } }
 .onlyNarrow, .onlyMid { display: none; }
 .norail .rail { display: none; }
 
@@ -58,16 +55,12 @@
 
 @media (max-width: 1250px) {
   .onlyNarrow { display: grid; }
-  .rail { position: fixed; left: 0; top: 0; bottom: 0; z-index: 40; width: min(320px, 88vw); transform: translateX(-102%); visibility: hidden; transition: transform .15s, visibility .15s; box-shadow: var(--lift); }
-  .railOpen .rail { transform: none; visibility: visible; }
-  .railOpen .scrim { display: block; }
+  .rail { display: none; }
 }
 
 @media (max-width: 1050px) {
   .onlyMid { display: grid; }
-  .panel { position: fixed; right: 0; top: 0; bottom: 0; z-index: 40; width: min(380px, 100vw); transform: translateX(102%); visibility: hidden; transition: transform .15s, visibility .15s; box-shadow: var(--lift); }
-  .panelOpen .panel { transform: none; visibility: visible; }
-  .panelOpen .scrim { display: block; }
+  .panel { display: none; }
 }
 
 @media (max-width: 640px) {
@@ -77,5 +70,3 @@
   .stage { padding: 10px 0 70px; }
   .status { min-height: 34px; overflow-x: visible; white-space: normal; }
 }
-
-@media (prefers-reduced-motion: reduce) { .rail, .panel { transition: none; } }
