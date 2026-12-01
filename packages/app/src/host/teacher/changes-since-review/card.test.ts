@@ -68,7 +68,7 @@ describe("ChangesSinceReview card (WEB-1704)", () => {
     expect([...host!.querySelectorAll("[data-change]")].map((item) => item.getAttribute("data-change")))
       .toEqual(["removed", "added", "unchanged"]);
     expect(host!.querySelector("pre > code")?.textContent).toBe("prvi\n  drugi");
-    expect(host!.querySelector("figcaption")?.textContent).toBe("Primjer · js");
+    expect(host!.querySelector("figcaption")?.textContent).toBe("Primjer, js");
     const table = host!.querySelector("table")!;
     expect(table.caption?.textContent).toBe("Rezultati Izvor: Izmišljena zbirka");
     expect(table.dataset.striped).toBe("true");

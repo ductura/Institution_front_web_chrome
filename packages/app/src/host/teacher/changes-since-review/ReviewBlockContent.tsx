@@ -64,7 +64,7 @@ export function ReviewBlockContent({ block }: { block: ReviewBlock }) {
   if (block.kind !== "codeBlock") return block.text;
   return (
     <figure className={styles.code}>
-      {(block.caption || block.language) && <figcaption>{[block.caption, block.language].filter(Boolean).join(" · ")}</figcaption>}
+      {(block.caption || block.language) && <figcaption>{[block.caption, block.language].filter(Boolean).join(", ")}</figcaption>}
       <pre className={styles.scrollable} role="region" aria-label={text.code} tabIndex={0}><code>{block.text}</code></pre>
     </figure>
   );

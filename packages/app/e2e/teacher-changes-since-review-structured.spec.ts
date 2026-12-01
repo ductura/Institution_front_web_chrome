@@ -49,6 +49,9 @@ test("the teacher compares submitted revisions 2 and 5, keeping the live revisio
   const table = card.getByRole("table", { name: /Predana tablica/ });
   await expect(table.getByRole("columnheader", { name: "Skup" })).toHaveAttribute("rowspan", "2");
   await expect(table.getByRole("cell", { name: "Broj" })).toBeVisible();
+  const tableRegion = card.getByRole("region", { name: "Predana tablica" });
+  const regionWidth = await tableRegion.evaluate((region) => ({ visible: region.clientWidth, content: region.scrollWidth }));
+  expect(regionWidth.content).toBeGreaterThan(regionWidth.visible);
   expect(await card.locator("pre > code").textContent()).toBe("prvi\n  drugi");
   await expect(card.getByText("Premješteno: Uvod, mjesto 1 → Metoda, mjesto 4")).toBeVisible();
   await expect(card.locator("[data-change]")).toHaveCount(3);
