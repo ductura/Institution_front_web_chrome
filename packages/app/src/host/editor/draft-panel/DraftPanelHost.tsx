@@ -186,7 +186,20 @@ export function DraftPanelHost(props: HostProps) {
               return "idle";
             }
             next = rebased.plan;
-          } else next = mergePlan(sent.plan, newest, confirmed);
+          } else {
+            // An over-limit merge did not reach the server. Review newer typing against the original base.
+            const delayed = { ...sent, plan: newest };
+            const inspection = reviewOf(delayed, current);
+            if (inspection !== null) {
+              unsavedPlans.set(documentId, delayed, owner);
+              if (here()) {
+                dirty.current = false;
+                showReview(inspection);
+              }
+              return "idle";
+            }
+            next = mergePlan(sent.plan, newest, confirmed);
+          }
         }
         const pending = answer.kind === "over" || overSave(next) !== null || !samePlan(next, current.plan);
         if (answer.kind === "saved") writeMarker(noteStore, migratedKey(documentId));

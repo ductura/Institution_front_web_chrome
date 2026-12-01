@@ -8,7 +8,7 @@ const session = vi.hoisted(() => ({ ended: false }));
 vi.mock("@/components/editor/LocalDocument", () => ({ useLocalSignedOut: () => session.ended }));
 
 import { DraftPanelHost } from "./DraftPanelHost";
-import { EMPTY_PLAN, type DraftPlan } from "./draft-model";
+import { EMPTY_PLAN, MAX_PLAN_ITEMS, type DraftPlan } from "./draft-model";
 import type { PlanApi as VersionedTransport, PlanRead as VersionedRead, PlanWrite as VersionedWrite } from "./plan-api";
 import { dropUnsavedMemory, unsavedPlans } from "./unsaved-plans";
 import { versionedTestApi, type PlanApi, type PlanRead, type PlanWrite } from "./plan-test-fixture";
@@ -268,6 +268,51 @@ describe("DraftPanelHost over the server plan", () => {
     await click(byText(again, "Spremi odabrane izmjene"));
     expect(writes).toEqual(["1", "2", "3"]);
     expect(remote).toMatchObject({ plan: { question: "Noviji lokalni unos", terms: [{ term: "Pojam" }] }, stateVersion: "4" });
+  });
+  it("keeps both new terms and requires a question choice when a delayed read puts the plan over its limit", async () => {
+    const term = (name: string) => ({ kind: "term" as const, term: name, definition: "Izmišljeni opis" });
+    const before = { ...EMPTY_PLAN, question: "Polazište", terms: Array.from({ length: MAX_PLAN_ITEMS - 1 }, (_, index) => term(`Pojam ${index + 1}`)) };
+    let remote: VersionedRead = { kind: "ready", plan: before, stateVersion: "1", lastClearedVersion: "0" };
+    let holdRead = false;
+    let release = () => {};
+    const waiting = new Promise<void>((ready) => { release = ready; });
+    const plans: VersionedTransport = {
+      read: async () => {
+        if (holdRead) { holdRead = false; await waiting; }
+        return remote;
+      },
+      write: vi.fn(async (_id, plan, expected) => {
+        remote = { kind: "ready", plan, stateVersion: String(BigInt(expected) + 1n), lastClearedVersion: "0" };
+        return { ...remote, kind: "saved" };
+      }),
+    };
+    const el = await mountTransport(plans);
+    holdRead = true;
+    await type(field(el, "Pojam ili kratica"), "Pojam iz ove kartice");
+    await type(field(el, "Objašnjenje"), "Izmišljeni opis");
+    await click(byText(el, "Dodaj u pojmovnik"));
+    const serverTerm = term("Pojam s drugog uređaja");
+    remote = { kind: "ready", plan: { ...before, question: "Pitanje s drugog uređaja", terms: [...before.terms, serverTerm] }, stateVersion: "2", lastClearedVersion: "0" };
+    await type(field(el, "Pitanje rada"), "Novije lokalno pitanje");
+    await act(async () => { release(); });
+
+    expect(el.textContent).toContain("Plan je promijenjen na drugom uređaju");
+    expect(plans.write).not.toHaveBeenCalled();
+    await click(byText(el, "Inačica na poslužitelju: Pitanje s drugog uređaja"));
+    await click(byText(el, "Spremi odabrane izmjene"));
+    expect(plans.write).not.toHaveBeenCalled();
+    const pending = unsavedPlans.get("doc-1")!.plan;
+    expect(pending.question).toBe("Pitanje s drugog uređaja");
+    expect(pending.terms).toHaveLength(MAX_PLAN_ITEMS + 1);
+    expect(pending.terms).toEqual(expect.arrayContaining([term("Pojam iz ove kartice"), serverTerm]));
+
+    await click(el.querySelector('[aria-label="Ukloni: Pojam 1"]')!);
+    expect(plans.write).toHaveBeenCalledExactlyOnceWith("doc-1", expect.objectContaining({
+      question: "Pitanje s drugog uređaja",
+      terms: expect.arrayContaining([term("Pojam iz ove kartice"), serverTerm]),
+    }), "2", expect.any(Array), expect.any(AbortSignal));
+    expect(remote).toMatchObject({ kind: "ready", stateVersion: "3" });
+    expect(remote.kind === "ready" && remote.plan.terms).toHaveLength(MAX_PLAN_ITEMS);
   });
   it("a reopened panel waits for the write the closed one left pending, and reads after it", async () => {
     const order: string[] = [];
