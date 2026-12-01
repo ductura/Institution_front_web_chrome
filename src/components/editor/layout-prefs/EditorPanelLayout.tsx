@@ -42,6 +42,7 @@ const phoneQuery = atMost(BREAKPOINTS.phone);
 
 export type EditorPanelLayoutProps = {
   header: ReactNode;
+  headerNote?: ReactNode;
   tools: ReactNode;
   status: ReactNode;
   title: string;
@@ -51,7 +52,7 @@ export type EditorPanelLayoutProps = {
   renderWork?: (closeDrawer: () => void) => ReactNode;
 };
 
-export function EditorPanelLayout({ header, tools, status, title, children, leftSections, rightSections, renderWork }: EditorPanelLayoutProps) {
+export function EditorPanelLayout({ header, headerNote, tools, status, title, children, leftSections, rightSections, renderWork }: EditorPanelLayoutProps) {
   const theme = useSheetTheme();
   const narrowRail = useSyncExternalStore(railQuery.subscribe, railQuery.snapshot, serverSnapshot);
   const narrowPanel = useSyncExternalStore(panelQuery.subscribe, panelQuery.snapshot, serverSnapshot);
@@ -189,7 +190,7 @@ export function EditorPanelLayout({ header, tools, status, title, children, left
           <rect x="2.5" y="3.5" width="13" height="11" rx="1.5" /><path d="M11 3.5v11" />
         </svg>
       </Button>}
-    </>} tools={<>
+    </>} headerNote={headerNote} tools={<>
       {tools}
       <Button ref={enter} tone="quiet" aria-label={t.focus} aria-keyshortcuts="Control+. Meta+."
         onClick={() => { moveFocus.current = true; setFocus(true); }}>◎</Button>
