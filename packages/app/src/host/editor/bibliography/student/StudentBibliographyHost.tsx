@@ -4,7 +4,7 @@ import { Button, Details, Dialog, Select, TextArea } from "@ductura/ui";
 import { TextSelection } from "@tiptap/pm/state";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { useLocalEditor } from "@/components/editor/LocalDocument";
-import { scanBarcode, type ScanResult } from "./barcode";
+import { scanBarcode, type ScanResult } from "@/components/editor/sources/quick-source/barcode";
 import {
   bibSources, citePlaces, missingFields, overviewRows, possibleDuplicates, relianceNotes, sourcesByChapter, sourceStats,
   type BibSource, type CitePlace,
