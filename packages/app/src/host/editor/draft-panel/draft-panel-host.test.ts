@@ -281,7 +281,7 @@ describe("DraftPanelHost over the server plan", () => {
         if (holdRead) { holdRead = false; await waiting; }
         return remote;
       },
-      write: vi.fn(async (_id, plan, expected) => {
+      write: vi.fn<VersionedTransport["write"]>(async (_id, plan, expected) => {
         remote = { kind: "ready", plan, stateVersion: String(BigInt(expected) + 1n), lastClearedVersion: "0" };
         return { ...remote, kind: "saved" };
       }),
