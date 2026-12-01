@@ -5,7 +5,7 @@ Odluka vlasnika (Daniel, 1. 12. 2026.): editor se dovršava u **jednom PR-u** (g
 ## Mjerilo
 
 - Izvor istine: prototip `docs/prototip/editor/` i `docs/prototip/INVENTAR-editor.md`, uz `docs/prototip/ODGOVORI-DANIEL-2026-11-19.md`.
-- Popis razlika: `docs/nalazi/paritet-editor-2.md` (23. 11.). Zatvaramo retke „odstupa” i „nedostaje”.
+- Popis razlika: `docs/nalazi/paritet-editor-3.md` (revizija 1. 12., osvježava `paritet-editor-2.md` od 23. 11.). Zatvaramo retke „odstupa” i „nedostaje”.
 - „Odgođeno po planu” (shema v4, pravopis, pomoćnik …) ostaje odgođeno, osim ako vlasnik odluči drukčije (vidi Odluke).
 - Funkcije koje već rade u aplikaciji ostaju; izgled ide po prototipu.
 
@@ -20,32 +20,32 @@ Odluka vlasnika (Daniel, 1. 12. 2026.): editor se dovršava u **jednom PR-u** (g
 
 ## Koraci
 
-Brojevi su iz „PRIJEDLOG ZADATAKA” u `paritet-editor-2.md`.
+Brojevi su iz „PRIJEDLOG ZADATAKA” u `paritet-editor-2.md`. Kvačica znači „uglavnom gotovo” prema reviziji 1. 12.; ostatak se zatvara kroz retke u `paritet-editor-3.md`.
 
 - [ ] 25 Lažni poslužitelj: VIZ „puno” otvara editor (`/me` s `journalScope` i `sessionTag`)
-- [ ] 1 Alatna traka: `behaviour` u `StudentToolbar` (opisi, Više, sklapanje, prilagodba, kontekst, mobilno)
-- [ ] 2 Prečaci: vezati ili skinuti s popisa
+- [ ] 1 Alatna traka: `behaviour` u `StudentToolbar` (opisi, Više, sklapanje, prilagodba, kontekst, mobilno) (djelomično: ponašanje spojeno, izgled odstupa)
+- [ ] 2 Prečaci: vezati ili skinuti s popisa (djelomično: Alt+F10 nije na novoj traci)
 - [ ] 23 Tipografija lista i „Predaja rada” u zaglavlju
-- [ ] 9 Preskoči na sadržaj, Traži, poveznica na Podrijetlo
+- [ ] 9 Preskoči na sadržaj, Traži, poveznica na Podrijetlo (djelomično: Traži i Podrijetlo rade, preskok nije montiran)
 - [ ] 6 Lijevi panel: redak poglavlja, podnožje raila, rokovi i napredak
 - [ ] 7 Desni panel: brojači, opseg, „Uz tekst”
-- [ ] 8 Dijalog „Prilagodi panel”
+- [x] 8 Dijalog „Prilagodi panel”
 - [ ] 16 Izbornici Umetni, Uredi/Oznake, Prikaz
 - [ ] 17 Popoveri oznaka u tekstu
 - [ ] 18 Naredbena paleta i `/` naredbe
 - [ ] 10 Izvori za studenta
 - [ ] 11 Navodi prema izvoru
-- [ ] 12 Sitnice i „Riješi redom”
-- [ ] 3 `MentorCard` u kartici Mentor
-- [ ] 4 Konzultacije i kriteriji ocjene
-- [ ] 5 Pomoć u pisanju (`host/editor/assist/*`) i Nit rada
-- [ ] 13 Komentari za studenta
+- [x] 12 Sitnice i „Riješi redom”
+- [x] 3 `MentorCard` u kartici Mentor
+- [x] 4 Konzultacije i kriteriji ocjene
+- [x] 5 Pomoć u pisanju (`host/editor/assist/*`) i Nit rada
+- [x] 13 Komentari za studenta
 - [ ] 14 Nastavnik: etape, poruke, Pregled runde
-- [ ] 15 Pošalji doradu (čeka rutu `send`)
+- [x] 15 Pošalji doradu (čeka rutu `send`)
 - [ ] 19 Izjava o AI-ju kao dijalog
 - [ ] 20 „Usporedi s …” kao jedan izbornik
 - [ ] 21 Proba predaje: proslijediti podatke
-- [ ] 22 „Kako vidi nastavnik”
+- [x] 22 „Kako vidi nastavnik”
 - [ ] 24 Manji dodaci
 
 ## Odluke vlasnika
