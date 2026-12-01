@@ -6,7 +6,7 @@ export const abbreviationsHr = {
   automatic: "Slaže se sam",
   toggle: "Uključi ili isključi",
   displayed: "Popis kratica je na listu, ispod sadržaja.",
-  displayFailed: "Postavka popisa kratica nije spremljena.",
+  displayFailed: "Nije uspjela promjena postavke popisa kratica.",
   unknown: "puni naziv nije prepoznat",
   edit: "Uredi",
   write: "Upiši",
