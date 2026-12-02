@@ -89,3 +89,14 @@ it("Kod potvrde: first row with the server's code; none without it and none whil
   expect(out.indexOf("Kod potvrde")).toBeLessThan(out.indexOf("Vrijeme predaje"));
   expect(html(receipt(false))).not.toContain("Kod potvrde");
 });
+
+
+// B55 (prototype app.js:575): the receipt shows time, scope and the document digest; the rows carry only what the route gives and never an internal id.
+it("redovi potvrde nose samo vrijeme predaje, rok i potpis, bez internih oznaka", () => {
+  const v = receiptView(receipt(false));
+  expect(v.kind).toBe("potvrdeno");
+  const rows = v.kind === "potvrdeno" ? v.rows.map((r) => r.id) : [];
+  expect(rows).toEqual(["requested", "due", "signed"]);
+  const out = html(receipt(false));
+  expect(out).not.toContain("5b1f0c7e-3d2a-4c8e-9a41-0f6e2d7b8c13");
+});

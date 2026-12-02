@@ -74,6 +74,8 @@ describe("SubmittedWork", () => {
     const surface = host.querySelector('[data-submitted-editor] [contenteditable]');
     expect(surface?.getAttribute("contenteditable")).toBe("false");
     expect(host.querySelector("[data-submitted-editor] strong")?.textContent).toBe("podebljano");
+    // The prototype's locked sheet keeps its heading numbers (editor.css:111): ChapterNumbers, display only.
+    expect(host.querySelector("[data-submitted-editor] h1, [data-submitted-editor] h2")?.getAttribute("data-chapter-number")).toBeTruthy();
   });
   it("keeps the bar and says it waits for the server when the read fails", async () => {
     answer.value = { ok: false, status: 503, code: "unavailable" };
