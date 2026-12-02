@@ -130,13 +130,44 @@ export function applyKeptDocument(editor: Editor, doc: SheetDocument, sheet: 1 |
     : replaceWithStoredDocument(editor.view, doc as CanonicalDocument).ok;
 }
 
-/** How a choice ended: the sheet reloads on "done"; the other two leave everything as it was. */
-export type ConflictOutcome = "done" | "refused" | "unavailable";
+/**
+ * How a choice ended: the sheet reloads on "done"; the others leave everything as it was.
+ * ED-86: "signed-out" when the server says the sign-in ended, so the author is told to sign in, not that the server is down.
+ */
+export type ConflictOutcome = "done" | "refused" | "unavailable" | "signed-out";
+
+/** ED-86: the dialog's sentence for a choice that did not apply; undefined for "done". */
+export function outcomeMessage(
+  outcome: ConflictOutcome,
+  t: { refused: string; failed: string; signedOut: string },
+): string | undefined {
+  if (outcome === "done") return undefined;
+  if (outcome === "refused") return t.refused;
+  return outcome === "signed-out" ? t.signedOut : t.failed;
+}
+
+/** ED-86: what the dialog shows once the server's version was asked for. */
+export type ConflictShown =
+  | { kind: "unavailable" }
+  | { kind: "signed-out" }
+  | { kind: "ready"; parts: ConflictPart[] };
+
+/**
+ * ED-86 (review of web#1380): the dialog's view of the server's version as it was read. An ended
+ * sign-in says so (and the choices stay closed) instead of "the server's version is not available".
+ */
+export function shownFor(server: SheetDocument | "signed-out" | null, local: SheetDocument | null): ConflictShown {
+  if (server === "signed-out") return { kind: "signed-out" };
+  return server && local ? { kind: "ready", parts: conflictParts(documentText(local), documentText(server)) } : { kind: "unavailable" };
+}
 
 /** What the sheet offers the dialog while the work is in CONFLICT. */
 export type ConflictOffer = {
-  /** The server's version, read now and not written; null when there is no usable answer. */
-  serverVersion: () => Promise<SheetDocument | null>;
+  /**
+   * The server's version, read now and not written; null when there is no usable answer,
+   * "signed-out" (ED-86) when the server says the sign-in ended.
+   */
+  serverVersion: () => Promise<SheetDocument | "signed-out" | null>;
   /** The text of this device, as the sheet holds it; null when the sheet cannot be read. */
   local: () => SheetDocument | null;
   /** Takes the server's version as the base; "mine" then sends the text of this device as a new commit on it. */

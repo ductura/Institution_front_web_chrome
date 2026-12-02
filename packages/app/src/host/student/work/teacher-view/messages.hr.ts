@@ -1,7 +1,6 @@
 // F4-EDI-R14: the student's read-only view of their own work as the teacher's layout shows it.
 export const teacherViewText = {
   title: "Kako vidi nastavnik",
-  lead: "Pregled Vašeg rada samo za čitanje, složen kao u pogledu nastavnika. Prikazano je samo ono što i sami dobivate: bez ocjena u nacrtu, bez privatnih bilješki i bez tuđih radova.",
   facts: "Podaci o radu",
   task: "Zadatak",
   course: "Kolegij",
@@ -17,4 +16,5 @@ export const teacherViewText = {
   unavailable: "Pregled se trenutačno ne može učitati.",
   retry: "Pokušaj ponovno",
   invalid: "Taj rad ne postoji.",
+  textUnavailable: "Objavljeni tekst ovdje trenutačno nije dostupan.",
 } as const;

@@ -89,6 +89,8 @@ const ROW_KEYS = [
   "requested_revision", "response_explanation", "response_is_own", "response_kind", "response_revision",
   "response_window", "version",
 ].sort();
+/** SRV-8D: a row may carry the request's due date (`null` without one); a server before SRV-8D sends no key. */
+const OPTIONAL_ROW_KEYS: ReadonlySet<string> = new Set(["due_at"]);
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -150,8 +152,9 @@ export function requestsFromList(value: unknown): RevisionRequest[] | null {
   const requests: Building[] = [];
   for (const row of value.requests as unknown[]) {
     if (!isObject(row)) return null;
-    const keys = Object.keys(row).sort();
+    const keys = Object.keys(row).filter((key) => !OPTIONAL_ROW_KEYS.has(key)).sort();
     if (keys.length !== ROW_KEYS.length || keys.some((key, i) => key !== ROW_KEYS[i])) return null;
+    if ("due_at" in row && row.due_at !== null && !isTime(row.due_at)) return null;
     const { request_id: id, request_state: state, request_version: head, request_row_seq: rowSeq } = row;
     const { version, instruction, requested_revision: requestedRevision } = row;
     const { opened_is_own: openedIsOwn, opened_window: openedWindow, anchor } = row;

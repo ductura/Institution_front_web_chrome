@@ -1,12 +1,15 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button, SourceForm, TextField, type SourceDraft, type SourceFormAction } from "@ductura/ui";
 
-import { lookupSource, type LookupOutcome, type SourceLookup } from "./lookup";
+import { scanBarcode } from "./barcode";
+import { lookupSource, type SourceLookup } from "./lookup";
 import { quickSourceHr as t } from "./messages.hr";
+import styles from "./QuickSource.module.css";
 
 export type QuickSourceProps = {
+  onClose: () => void;
   onSubmit: (source: SourceDraft, action: SourceFormAction) => void;
   allowCite?: boolean;
   disabled?: boolean;
@@ -15,45 +18,91 @@ export type QuickSourceProps = {
   initialIdentifier?: string;
 };
 
-const message = { invalid: t.invalid, not_found: t.notFound, unavailable: t.unavailable, offline: t.offline, failed: t.failed } as const;
+const lookupError = { invalid: t.invalid, not_found: t.notFound, unavailable: t.unavailable, offline: t.offline, failed: t.failed };
+const scanError = { unsupported: t.scanUnsupported, none: t.scanNone, failed: t.scanFailed };
 
-/** Quick source (E§3.3): a DOI or ISBN looked up on the server, or manual entry; the form always checks the result. */
-export function QuickSource({ onSubmit, allowCite, disabled, lookup, initialIdentifier = "" }: QuickSourceProps) {
-  const manualRef = useRef<HTMLButtonElement>(null);
+/** Quick source (E§3.3): fill the same bibliography form by hand, by lookup or from a book's ISBN barcode. */
+export function QuickSource({ onClose, onSubmit, allowCite, disabled, lookup, initialIdentifier = "" }: QuickSourceProps) {
   const [identifier, setIdentifier] = useState(initialIdentifier);
-  const [busy, setBusy] = useState(false);
-  const [outcome, setOutcome] = useState<LookupOutcome | null>(null);
-  const [draft, setDraft] = useState<SourceDraft | undefined>();
-  const [open, setOpen] = useState(false);
+  const [operation, setOperation] = useState<"scan" | "lookup" | null>(null);
+  const [result, setResult] = useState<{ text: string; error: boolean } | null>(null);
+  const [draft, setDraft] = useState<{ key: number; source: SourceDraft }>();
   const run = useRef(0);
+  useEffect(() => () => { run.current += 1; }, []);
 
-  async function search(event: FormEvent) {
-    event.preventDefault();
-    if (busy || disabled) return;
-    const mine = ++run.current;
-    setBusy(true);
-    setOutcome(null);
-    const result = await lookupSource(identifier, lookup);
+  async function search(input: string, mine: number) {
+    setOperation("lookup");
+    setResult(null);
+    const outcome = await lookupSource(input, lookup);
     if (mine !== run.current) return;
-    setBusy(false);
-    setOutcome(result);
-    if (result.state === "found") { setDraft(result.draft); setOpen(true); }
+    setOperation(null);
+    if (outcome.state === "found") {
+      setDraft({ key: mine, source: outcome.draft });
+      setResult({ text: t.found, error: false });
+    } else {
+      setResult({ text: lookupError[outcome.state], error: true });
+    }
   }
 
-  const failure = outcome && outcome.state !== "found" ? message[outcome.state] : undefined;
+  async function scan(file: File, mine: number) {
+    setOperation("scan");
+    setResult(null);
+    const outcome = await scanBarcode(file);
+    if (mine !== run.current) return;
+    if (outcome.kind === "isbn") {
+      setIdentifier(outcome.isbn);
+      await search(outcome.isbn, mine);
+    } else {
+      setOperation(null);
+      setResult({ text: scanError[outcome.kind], error: true });
+    }
+  }
+
+  function choosePhoto() {
+    if (disabled || operation !== null) return;
+    if (!globalThis.BarcodeDetector) {
+      setResult({ text: t.scanUnsupported, error: true });
+      return;
+    }
+    // Keep the file picker out of the dialog's Tab order; the visible button opens it.
+    const picker = document.createElement("input");
+    picker.type = "file";
+    picker.accept = "image/*";
+    picker.setAttribute("capture", "environment");
+    const mine = ++run.current;
+    picker.addEventListener("change", () => {
+      const file = picker.files?.[0];
+      if (file && mine === run.current) void scan(file, mine);
+    }, { once: true });
+    picker.click();
+  }
+
+  const status = operation === "scan" ? t.scanning : operation === "lookup" ? t.searching : result?.text;
   return (
-    <section aria-label={t.heading}>
-      <form onSubmit={search} noValidate>
-        <TextField label={t.identifier} hint={t.hint} value={identifier} disabled={disabled}
-          error={failure} busy={busy} onChange={(event) => setIdentifier(event.currentTarget.value)} />
-        <Button type="submit" disabled={disabled || busy}>{t.lookup}</Button>
-        <Button ref={manualRef} tone="quiet" disabled={disabled}
-          onClick={() => { setDraft(undefined); setOpen(true); }}>{t.manual}</Button>
+    <div className={styles.content}>
+      <form className={styles.lookup} onSubmit={(event) => {
+        event.preventDefault();
+        if (!disabled && operation === null) void search(identifier, ++run.current);
+      }} noValidate>
+        <p className={styles.hint}>{t.hint}</p>
+        <TextField label={t.identifier} value={identifier} disabled={disabled} invalid={result?.error} onChange={(event) => {
+          run.current += 1;
+          setIdentifier(event.currentTarget.value);
+          setOperation(null);
+          setResult(null);
+        }} />
+        <div className={styles.buttons}>
+          <Button type="submit" tone="secondary" size="small" disabled={disabled} aria-disabled={operation !== null}>
+            {t.lookup}
+          </Button>
+          <Button tone="secondary" size="small" disabled={disabled} aria-disabled={operation !== null} onClick={choosePhoto}>
+            {t.scan}
+          </Button>
+        </div>
+        <p role="status" className={styles.status} data-error={result?.error || undefined}>{status}</p>
       </form>
-      <p role="status">{busy ? t.searching : outcome?.state === "found" ? t.found : ""}</p>
-      <SourceForm key={draft ? JSON.stringify(draft) : "manual"} open={open} anchor={manualRef} initial={draft}
-        allowCite={allowCite} disabled={disabled} onClose={() => setOpen(false)}
-        onSubmit={(source, action) => { setOpen(false); onSubmit(source, action); }} />
-    </section>
+      <SourceForm key={draft?.key ?? "manual"} open embedded initial={draft?.source}
+        allowCite={allowCite} disabled={disabled} onClose={onClose} onSubmit={onSubmit} />
+    </div>
   );
 }

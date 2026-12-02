@@ -1,25 +1,29 @@
 "use client";
 
-import { Button, Dialog, SearchableList, SourceForm, type SourceDraft } from "@ductura/ui";
+import { Button, Chip, Dialog, SearchableList, SourceForm, type SourceDraft } from "@ductura/ui";
 import type { Transaction } from "@tiptap/pm/state";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import { citationRange, insertCitation } from "@/components/editor/citations/citation-document";
 import { useLocalEditor, useLocalSignedOut } from "@/components/editor/LocalDocument";
 import SourceList from "@/components/editor/sources/panel/SourceList";
+import styles from "./LiteratureList.module.css";
 import { documentSources } from "@/components/editor/sources/proofs/proof-sources";
 import { QuickSource } from "@/components/editor/sources/quick-source/QuickSource";
 import { createSourceLookup } from "@/components/editor/sources/quick-source/server-lookup";
 import {
-  addSourceTransaction, citationCount, editSourceTransaction, jumpTo, linkPlaceTransaction, listedSources,
+  addSourceTransaction, citationCount, citedSourcesIn, editSourceTransaction, jumpTo, linkPlaceTransaction, listedSources,
   placeExcerpt, unsourcedCitationPlaces, removeSourceTransaction, sourceDraftOf,
 } from "./mention-model";
 import { EDIT_SOURCE_REQUEST } from "./new-source-request";
 import { sourcesMentionHr as t } from "./messages.hr";
-import { RequiredLiterature } from "./RequiredLiterature";
+import { bibSources } from "../bibliography/student/bibliography-model";
+import { ImportRefs } from "../bibliography/student/StudentBibliographyHost";
+import { useChapterScope } from "../comments/chapter-scope";
+import { listsStartWholeWork } from "@/components/editor/layout-prefs/preferences";
 
 type Doc = NonNullable<ReturnType<typeof useLocalEditor>>["state"]["doc"];
-type Open = { kind: "link" | "add"; pos: number } | { kind: "edit"; id: string; draft: SourceDraft } | null;
+type Open = { kind: "link" | "add"; pos: number } | { kind: "new" } | { kind: "import" } | { kind: "edit"; id: string; draft: SourceDraft } | null;
 type Notice = { alert: boolean; text: string } | null;
 
 /** The document, read again after every transaction. */
@@ -45,7 +49,7 @@ function useDoc(): Doc | null {
  * "Poveži s izvorom" and "Dodaj izvor", then the sources of the work, cited or not yet, with "Citiraj",
  * "Uredi" and "Ukloni". Only the author of a work that is still open edits; others only read.
  */
-export function LiteratureList({ courseId = null }: { courseId?: string | null } = {}) {
+export function LiteratureList() {
   // ED-14: "Brzi izvor" asks the server (`sources.lookup.post`); only the identifier is sent.
   const lookup = useMemo(() => createSourceLookup(), []);
   const editor = useLocalEditor();
@@ -58,7 +62,6 @@ export function LiteratureList({ courseId = null }: { courseId?: string | null }
   const json = useMemo(() => (doc ? doc.toJSON() : null), [doc]);
   const items = useMemo(() => listedSources(json), [json]);
   const choices = useMemo(() => documentSources(json), [json]);
-  const places = useMemo(() => (doc ? unsourcedCitationPlaces(doc) : []), [doc]);
   // ED-CIJELI (C-23): "Dopuni" of the student's list asks for the edit form of one source.
   const takeEdit = useRef<(id: string) => boolean>(() => false);
   useEffect(() => {
@@ -69,6 +72,16 @@ export function LiteratureList({ courseId = null }: { courseId?: string | null }
     document.addEventListener(EDIT_SOURCE_REQUEST, listen);
     return () => document.removeEventListener(EDIT_SOURCE_REQUEST, listen);
   }, []);
+  const allPlaces = useMemo(() => (doc ? unsourcedCitationPlaces(doc) : []), [doc]);
+  // ED-PROTO-IZVORI (prototype right.js scopeBar, vSrc): "Ovo poglavlje / Cijeli rad", the chapter under the cursor.
+  const chapter = useChapterScope(editor);
+  const [wholeWork, setWholeWork] = useState(listsStartWholeWork);
+  const byChapter = !wholeWork && chapter !== null;
+  const places = useMemo(() => (byChapter ? allPlaces.filter(({ pos }) => pos >= chapter.from && pos < chapter.to) : allPlaces), [allPlaces, byChapter, chapter]);
+  const citedHere = useMemo(
+    () => (doc && byChapter ? citedSourcesIn(doc, chapter.from, chapter.to) : new Set<string>()),
+    [doc, byChapter, chapter]);
+  const bib = useMemo(() => bibSources(json), [json]);
   if (signedOut || !editor || !doc) return null;
   const editable = editor.isEditable;
 
@@ -91,7 +104,19 @@ export function LiteratureList({ courseId = null }: { courseId?: string | null }
   };
 
   return <div ref={anchor}>
-    {courseId !== null && <RequiredLiterature courseId={courseId} />}
+    <SourceList items={byChapter ? items.map((i) => ({ ...i, here: citedHere.has(i.id) })) : items} editable={editable} byChapter={byChapter}
+      searchActions={editable && <>
+        <Button tone="quiet" onClick={() => setOpen({ kind: "new" })}>{t.newSource}</Button>
+        <Button tone="quiet" onClick={() => setOpen({ kind: "import" })}>{t.importSources}</Button>
+      </>}
+      lead={<>
+        <div className={styles.scope}>
+          <div role="group" aria-label={t.scope}>
+            <Chip pressed={!wholeWork} onClick={() => setWholeWork(false)}>{t.scopeChapter}</Chip>
+            <Chip pressed={wholeWork} onClick={() => setWholeWork(true)}>{t.scopeWork}</Chip>
+          </div>
+          {!wholeWork && <p data-scope-where="">{chapter ? chapter.title : t.noChapter}</p>}
+        </div>
     {places.length > 0 && <section aria-label={t.plainHeading(places.length)}>
       <h3>{t.plainHeading(places.length)}</h3>
       <ul>
@@ -105,7 +130,7 @@ export function LiteratureList({ courseId = null }: { courseId?: string | null }
         </li>)}
       </ul>
     </section>}
-    {items.length > 0 && <SourceList items={items} editable={editable}
+      </>}
       onCite={(item) => {
         if (editor.isDestroyed || !editor.isEditable) return;
         const range = citationRange(editor.state);
@@ -124,7 +149,7 @@ export function LiteratureList({ courseId = null }: { courseId?: string | null }
           setConfirm(null);
           apply(() => removeSourceTransaction(editor.state, item.id), count > 0 ? t.removedCited : t.removed);
         }}>{t.remove}</Button>
-      </>} />}
+      </>} />
     <p role={notice?.alert ? "alert" : "status"}>{notice?.text ?? ""}</p>
 
     <Dialog open={open?.kind === "link"} title={t.link} onClose={close}
@@ -134,9 +159,18 @@ export function LiteratureList({ courseId = null }: { courseId?: string | null }
         if (apply(() => linkPlaceTransaction(editor.state, open.pos, source.id), t.linked)) editor.commands.focus();
       }} />}
     </Dialog>
-    <Dialog open={open?.kind === "add"} title={t.quickTitle} onClose={close}
-      actions={<Button tone="quiet" onClick={close}>{t.cancel}</Button>}>
-      {open?.kind === "add" && <QuickSource disabled={!editable} lookup={lookup} onSubmit={(draft) => {
+    <Dialog open={open?.kind === "new"} title={t.quickTitle} onClose={close}>
+      {open?.kind === "new" && <QuickSource disabled={!editable} lookup={lookup} onClose={close} onSubmit={(draft) => {
+        close();
+        apply(() => addSourceTransaction(editor.state, draft, crypto.randomUUID()), t.added);
+      }} />}
+    </Dialog>
+    <Dialog open={open?.kind === "import"} title={t.importSources} onClose={close}
+      actions={<Button tone="quiet" onClick={close}>{t.close}</Button>}>
+      {open?.kind === "import" && <ImportRefs editor={editor} sources={bib} editable={editable} />}
+    </Dialog>
+    <Dialog open={open?.kind === "add"} title={t.quickTitle} onClose={close}>
+      {open?.kind === "add" && <QuickSource disabled={!editable} lookup={lookup} onClose={close} onSubmit={(draft) => {
         close();
         const id = crypto.randomUUID();
         // Two steps, as "Dodaj i citiraj": the source must be in the work before the place can point at it.

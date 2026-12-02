@@ -1,4 +1,7 @@
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
+import type { SearchMatch } from "@/editor";
+
+import { inSourceQuote } from "../find-replace/find-replace-model";
 
 /** The prototype's three scopes of "Traži" (`#findScope`). */
 export type FindScope = "all" | "chap" | "quote";
@@ -26,14 +29,23 @@ export function chapterRange(doc: ProseMirrorNode, pos: number): { from: number;
   return { from, to };
 }
 
-/** Keeps the matches a scope allows. `inQuote` says whether a match lies in a source quote. */
-export function inScope<M extends { from: number; to: number }>(
-  matches: readonly M[],
-  scope: FindScope,
-  range: { from: number; to: number },
-  inQuote: (match: M) => boolean,
-): M[] {
-  if (scope === "quote") return matches.filter(inQuote);
-  if (scope === "chap") return matches.filter((m) => m.from >= range.from && m.to <= range.to);
-  return [...matches];
+/** The scope is applied before the editor counts or caps the results. */
+export function matchInScope(doc: ProseMirrorNode, scope: FindScope, from: number, to: number) {
+  if (scope === "all") return undefined;
+  if (scope === "chap") return (match: SearchMatch) => match.from >= from && match.to <= to;
+
+  const quotesByBlock = new WeakMap<ProseMirrorNode, { from: number; to: number }[]>();
+  return (match: SearchMatch) => {
+    if (inSourceQuote(doc, match)) return true;
+    const position = doc.resolve(match.from);
+    const block = position.parent;
+    let quotes = quotesByBlock.get(block);
+    if (!quotes) {
+      // One placeholder per atom position keeps the offsets equal to ProseMirror's.
+      const text = block.textBetween(0, block.content.size, "", (leaf) => "￼".repeat(leaf.nodeSize));
+      quotes = Array.from(text.matchAll(/„[^„”]*/gu), (part) => ({ from: part.index + 1, to: part.index + part[0].length }));
+      quotesByBlock.set(block, quotes);
+    }
+    return quotes.some((quote) => position.parentOffset >= quote.from && position.parentOffset + match.to - match.from <= quote.to);
+  };
 }

@@ -38,6 +38,18 @@ describe("palette toolbar items (ED-CIJELI)", () => {
     expect(find(editorWith(false), "specialChar")).toBeUndefined();
   });
 
+  it("lists the comment steps, Sadržaj na listu and Diktiraj grey, each with its reason, and Pravopis grey without a checker", () => {
+    const editor = editorWith(true);
+    for (const [id, label] of [["nextComment", "Sljedeći komentar"], ["prevComment", "Prethodni komentar"], ["sheetToc", "Sadržaj na listu"], ["dictate", "Diktiraj"]]) {
+      const item = find(editor, id)!;
+      expect(item.label).toBe(label);
+      expect(item.disabled).toBe(true);
+      expect(item.hint).toBeTruthy();
+    }
+    expect(find(editor, "spellingToggle")!.disabled).toBe(true);
+    expect(find(editor, "spellingNext")!.disabled).toBe(true);
+  });
+
   it("asks the toolbar to open its customising once the palette has closed", () => {
     vi.useFakeTimers();
     const editor = editorWith(true);

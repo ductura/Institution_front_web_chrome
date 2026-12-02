@@ -2,6 +2,7 @@
 // WCAG A and AA rules, and a visible keyboard focus on every Tab stop.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, type TestInfo } from "@playwright/test";
+import axeCore from "axe-core";
 
 import { fakeServer } from "./fake-server";
 import type { Screen } from "./screens";
@@ -30,10 +31,30 @@ export async function setTheme(page: Page, theme: Theme) {
   await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
 }
 
+async function scanSingleDocument(page: Page) {
+  if (page.frames().length !== 1) return null;
+  let attachedFrame = false;
+  const onFrameAttached = () => { attachedFrame = true; };
+  page.on("frameattached", onFrameAttached);
+  try {
+    await page.evaluate(axeCore.source);
+    if (attachedFrame || page.frames().length !== 1) return null;
+    // The full adapter handles frames. Discard this result if one appears during the scan.
+    const results = await page.evaluate((tags) => {
+      const browserAxe = (window as typeof window & { axe: Pick<typeof axeCore, "run"> }).axe;
+      return browserAxe.run(document, { runOnly: { type: "tag", values: tags }, resultTypes: ["violations"], iframes: false });
+    }, WCAG_TAGS);
+    return attachedFrame || page.frames().length !== 1 ? null : results;
+  } finally {
+    page.off("frameattached", onFrameAttached);
+  }
+}
+
 /** Runs axe; every finding goes to the report, critical and serious ones fail the test. */
-export async function axe(page: Page, info: TestInfo, label: string) {
-  const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
-  const findings = results.violations.map((v) => ({
+export async function axe(page: Page, info: TestInfo, label: string, { singleDocument = false } = {}) {
+  const documentResults = singleDocument ? await scanSingleDocument(page) : null;
+  const { violations } = documentResults ?? await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+  const findings = violations.map((v) => ({
     id: v.id, impact: v.impact, help: v.help, targets: v.nodes.map((n) => n.target.join(" ")).slice(0, 5),
   }));
   await info.attach(`axe-${label}.json`, { body: JSON.stringify(findings, null, 2), contentType: "application/json" });

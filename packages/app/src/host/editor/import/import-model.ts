@@ -1,4 +1,4 @@
-import type { ConfirmResult, ImportBlock, ImportPreview, PreviewResult } from "../../../../../../src/client/import.ts";
+import type { ConfirmResult, DocxReview, ImportBlock, ImportPreview, PreviewResult } from "../../../../../../src/client/import.ts";
 
 import { importHostHr as t } from "./messages.hr";
 import { ipynbHr } from "./ipynb/messages.hr";
@@ -27,6 +27,17 @@ export function afterConfirm(state: ImportState, result: ConfirmResult): ImportS
   if (result.kind === "confirmed") return { step: "done", words: state.preview.words };
   if (result.kind === "expired" || result.kind === "changed") return { step: "choose", error: t[result.kind] };
   return { step: "preview", preview: state.preview, error: t[result.kind] };
+}
+
+export function summarizeDocxReview({ content, omitted }: DocxReview) {
+  const present = { heading: 0, footnote: 0, table: 0, paragraph: 0, bulletItem: 0, quote: 0 };
+  for (const node of content.nodes) {
+    present[node.type] += 1;
+    if (node.type !== "table") {
+      present.footnote += node.children.filter((child) => child.type === "footnote").length;
+    }
+  }
+  return { present, omitted };
 }
 
 type EditorText = { type: "text"; text: string; marks?: { type: "bold" | "italic" }[] };

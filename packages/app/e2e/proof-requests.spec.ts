@@ -134,3 +134,18 @@ test.describe("ED-15 Zatražene potvrde, stanja", () => {
     await expect(block.getByText("Zatražena potvrda: izvor koji više nije u radu")).toBeVisible();
   });
 });
+
+test.describe("EDF-2 (P2): one entry for the notebook and the proofs", () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+
+  test("under the sources only the entry shows, closed; opening it shows the notebook and the proofs", async ({ page }) => {
+    await openSources(page, { status: 200, json: { proofRequests: [] } });
+    const extras = page.locator("[data-source-extras]");
+    await expect(extras.locator("> summary")).toHaveText("Bilješke i potvrde iz izvora");
+    await expect(extras).not.toHaveAttribute("open", "");
+    await expect(page.getByRole("heading", { name: "Potvrde iz izvora" })).toBeHidden();
+    await extras.locator("> summary").click();
+    await expect(page.getByRole("heading", { name: "Potvrde iz izvora" })).toBeVisible();
+    await expect(extras.getByText("Bilježnica izvora")).toBeVisible();
+  });
+});

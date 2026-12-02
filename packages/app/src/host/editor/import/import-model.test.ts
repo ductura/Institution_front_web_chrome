@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { afterConfirm, afterNotebook, afterPreview, editorContent, notebookContent, START } from "./import-model";
+import { afterConfirm, afterNotebook, afterPreview, editorContent, notebookContent, START, summarizeDocxReview } from "./import-model";
 
 // ED-20 (NF2-P19): invented text only.
 const preview = {
@@ -23,6 +23,25 @@ describe("import flow", () => {
     expect(afterConfirm(busy, { kind: "expired" })).toEqual({ step: "choose", error: "Pregled je istekao. Odaberite datoteku ponovno." });
     expect(afterConfirm(busy, { kind: "changed" })).toEqual({ step: "choose", error: "Rad se u međuvremenu promijenio. Odaberite datoteku ponovno." });
     expect(afterConfirm(START, { kind: "confirmed", eventId: "e-1" })).toEqual(START);
+  });
+});
+
+describe("DOCX review summary", () => {
+  it("counts present structures independently of omitted elements", () => {
+    expect(summarizeDocxReview({
+      content: { schemaVersion: 4, sources: [], nodes: [
+        { type: "heading", id: "h1", level: 1, children: [{ type: "text", text: "Naslov", marks: ["imported"] }] },
+        { type: "quote", id: "q1", children: [{ type: "footnote", text: "Bilješka" }] },
+        { type: "bulletItem", id: "b1", children: [{ type: "footnote", text: "Još jedna" }] },
+        { type: "table", id: "t1", rows: [["Tekst"]], header: false, stripes: false, landscape: false },
+      ] },
+      omitted: [{ omittedKind: "table", count: 3 }, { omittedKind: "textBox", count: 1 }],
+    })).toEqual({
+      present: { heading: 1, footnote: 2, table: 1, paragraph: 0, bulletItem: 1, quote: 1 },
+      omitted: [{ omittedKind: "table", count: 3 }, { omittedKind: "textBox", count: 1 }],
+    });
+    expect(summarizeDocxReview({ content: { schemaVersion: 4, sources: [], nodes: [] }, omitted: [] }))
+      .toEqual({ present: { heading: 0, footnote: 0, table: 0, paragraph: 0, bulletItem: 0, quote: 0 }, omitted: [] });
   });
 });
 

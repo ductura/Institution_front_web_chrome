@@ -31,8 +31,9 @@ export function inSourceQuote(doc: ProseMirrorNode, match: SearchMatch): boolean
 }
 
 /** The literal matches of `text`, or null for a query that cannot be stored. */
-export function findMatches(doc: ProseMirrorNode, text: string, matchCase: boolean): SearchResult | null {
-  return searchDocument(doc, { text, matchCase });
+export function findMatches(doc: ProseMirrorNode, text: string, matchCase: boolean,
+  include?: (match: SearchMatch) => boolean): SearchResult | null {
+  return searchDocument(doc, { text, matchCase }, include);
 }
 
 /** The same result without the matches inside source quotes. */

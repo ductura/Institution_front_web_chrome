@@ -30,3 +30,13 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* EDF-2 (P3): the first visit's notice is a short card, not the guide over the panel or the text. */
+.notice {
+  max-width: 24rem;
+  padding: 0.75rem 1rem;
+}
+
+.notice .actions {
+  margin-top: 0.5rem;
+}

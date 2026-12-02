@@ -39,7 +39,7 @@ import type {
   ServerSyncErrorCode,
 } from "../serverSync/contract";
 import type {
-  EvidenceResolution, EvidenceSegmentTransaction, PendingTransaction, QueuedTransaction, SyncMeta,
+  EvidenceResolution, EvidenceSegmentTransaction, PendingTransaction, QueuedTransaction, ServerWait, SyncMeta,
 } from "./journal-types";
 import type { SyncEvent } from "./states";
 
@@ -52,6 +52,17 @@ export type QueuedRow = PendingTransaction<QueuedTransaction>;
  * `CommitStatus`: the server never says this, the caller infers it.
  */
 export type TransportError = { status: "transport_error" };
+
+/**
+ * WEB-429-SYNC: the server (or its edge) answered 429: too many requests,
+ * nothing was stored. `retryAfter` is the raw Retry-After header, or null;
+ * `retry-after.ts` reads it against the runner's clock. The same row is sent
+ * again after the wait, at most `MAX_RATE_LIMITED_ATTEMPTS` answers in a row.
+ * `wait` is set by the drain runner on this same object before the answer is
+ * recorded, so it reaches the journal through any adapter that forwards the
+ * outcome; the journal stores exactly it (`SyncMeta.serverWait`).
+ */
+export type RateLimited = { status: "rate_limited"; retryAfter: string | null; wait?: ServerWait };
 
 /** Server-side state of the receipt for a committed revision. */
 export type CommitReceiptState =
@@ -92,7 +103,8 @@ export type DrainOutcome =
   | (CommitSuccess & { receipt: CommitReceiptState })
   | CommitFailure
   | InvalidCommitOutcome
-  | TransportError;
+  | TransportError
+  | RateLimited;
 
 /**
  * What to do with the queue right now.
@@ -594,6 +606,10 @@ const RETRYABLE: SyncEvent[] = [{ type: "SYNC_FAILED", retryable: true }];
  *              → SYNC_FAILED(false)  nothing about the request improves by
  *                               being sent again: the session is gone, the
  *                               row is gone, or the payload is not sendable.
+ *   rate_limited → no event: SYNCING while the runner waits for the time
+ *                               the server asked for (WEB-429-SYNC). After
+ *                               `MAX_RATE_LIMITED_ATTEMPTS` in a row the runner
+ *                               itself fails the send (ERROR), never the queue.
  *   transport_error → SYNC_FAILED(true)  no server answer was learned;
  *                               the queue remains owed and backoff applies.
  *                               The retry is the SAME row, as below: the
@@ -781,6 +797,8 @@ export async function outcomeToEvents(
       return STALE;
     case "transport_error":
       return RETRYABLE;
+    case "rate_limited":
+      return [];
     case "txid_reused":
       return DIVERGED;
     case "too_large":
@@ -804,7 +822,7 @@ export async function outcomeToEvents(
  * retry by hand; either way `mayAttempt` still gates the next send.
  */
 export function isRetryable(outcome: DrainOutcome): boolean {
-  if (outcome?.status === "transport_error") {
+  if (outcome?.status === "transport_error" || outcome?.status === "rate_limited") {
     return true;
   }
   return (
@@ -873,7 +891,7 @@ const KEY_REFUSED: ReadonlySet<string> = new Set([
  *                               stay behind it, and the row itself is never
  *                               replayed (`planDrain`). Only the author's
  *                               recovery decision clears it.
- *   transport_error / invalid / anything else
+ *   transport_error / rate_limited / invalid / anything else
  *                               → `previous`, or `sent` when nothing was
  *                               held. The answer was lost, cut off or
  *                               unreadable (`parseCommitOutcome` turns a

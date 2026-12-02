@@ -11,6 +11,8 @@ import {
 export type CommandPaletteProps = {
   open: boolean;
   commands: readonly Command[];
+  inputLabel?: string;
+  placeholder?: string;
   /** Runs the chosen command; the palette closes first. */
   onRun: (id: string) => void;
   onClose: () => void;
@@ -20,7 +22,7 @@ export type CommandPaletteProps = {
  * Command palette (Ctrl+K), on the shared Dialog: search field, listbox moved with
  * Up/Down/Enter, groups, disabled items shown. Recent commands are kept locally.
  */
-export function CommandPalette({ open, commands, onRun, onClose }: CommandPaletteProps) {
+export function CommandPalette({ open, commands, inputLabel = "Pretraga naredbi", placeholder = "Upišite naredbu", onRun, onClose }: CommandPaletteProps) {
   const [query, setQuery] = useState("");
   const [recent, setRecent] = useState<string[]>([]);
   const [active, setActive] = useState(-1);
@@ -48,7 +50,11 @@ export function CommandPalette({ open, commands, onRun, onClose }: CommandPalett
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
-    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    if (event.key === "Escape") {
+      // Search inputs otherwise consume Escape to clear their text before the dialog handles it.
+      event.preventDefault();
+      onClose();
+    } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       setActive(moveIndex(flat, active, event.key === "ArrowDown" ? 1 : -1));
     } else if (event.key === "Enter") {
@@ -62,9 +68,9 @@ export function CommandPalette({ open, commands, onRun, onClose }: CommandPalett
       actions={<span className={styles.foot}>↑ ↓ odabir · Enter potvrda · Esc zatvori</span>}>
       <div onKeyDown={onKeyDown}>
         <input ref={field} className={styles.field} type="search" role="combobox" aria-expanded="true"
-          aria-controls={listId} aria-autocomplete="list" aria-label="Pretraga naredbi"
+          aria-controls={listId} aria-autocomplete="list" aria-label={inputLabel}
           aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
-          placeholder="Upišite naredbu" autoComplete="off" value={query}
+          placeholder={placeholder} autoComplete="off" value={query}
           onChange={(e) => setQuery(e.target.value)} />
         <div id={listId} role="listbox" aria-label="Naredbe" className={styles.list}>
           {flat.length === 0 ? <p className={styles.empty}>Nema takve naredbe.</p> : null}

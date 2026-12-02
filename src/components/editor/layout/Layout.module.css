@@ -3,9 +3,36 @@
    are glass-bar, the rail and the panel glass-panel over it; the sheet stays opaque. The layout is unchanged. */
 .app { display: flex; flex-direction: column; height: 100dvh; background: var(--ambient), var(--ground); background-attachment: fixed; color: var(--ink); }
 .top { position: relative; z-index: 2; isolation: isolate; flex: none; display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 14px; background: var(--glass-fill), var(--glass-bar); border-bottom: 1px solid var(--glass-rim); box-shadow: var(--glass-sheen); }
+.headerNote { flex: none; padding: 6px 14px; overflow-wrap: anywhere; font-size: 13px; background: var(--glass-fill), var(--glass-bar); border-bottom: 1px solid var(--glass-rim); }
 /* INT-13: min-height, not height: a toolbar that wraps on a narrow window grows the row
    instead of hanging over the sheet (axe colour-contrast at 400 px). */
 .tools { position: relative; z-index: 1; isolation: isolate; flex: none; display: flex; align-items: center; gap: 2px; min-height: 44px; padding: 0 10px; overflow: visible; background: var(--glass-fill), var(--glass-bar); border-bottom: 1px solid var(--glass-rim); }
+.tools:has([data-student-tools]) { background: var(--chrome); border-bottom-color: var(--rule-2); }
+.tools [data-word-export-status] {
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline-end: 12px;
+  max-inline-size: min(320px, calc(100vw - 24px));
+  margin-block-start: 6px;
+  padding: 8px 12px;
+  color: var(--ink);
+  background: var(--chrome);
+  border: 1px solid var(--rule-2);
+  border-radius: var(--radius-control);
+}
+.tools [data-word-export-status]:empty { margin: 0; padding: 0; border: 0; }
+.skipEditor {
+  position: absolute;
+  inset: 6px auto auto 6px;
+  z-index: 3;
+  clip-path: inset(50%);
+  color: var(--ink);
+  background: var(--chrome);
+  border: 2px solid var(--accent);
+  border-radius: var(--radius-control);
+  padding: 6px 12px;
+}
+.skipEditor:focus-visible { clip-path: none; }
 /* ED-60: the bar's content takes the row's width; the row, not its tools, sets how wide the icon bar may be. */
 .tools > * { flex: 1; min-width: 0; }
 .body { flex: 1; min-height: 0; display: flex; }
@@ -20,10 +47,7 @@
   -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
 }
 .status::-webkit-scrollbar { display: none; }
-.scrim { display: none; position: fixed; inset: 0; z-index: 39; background: var(--scrim); }
 .grow { flex: 1; }
-.close { display: none; }
-@media (max-width: 1050px) { .close { display: block; align-self: flex-end; margin: 8px 8px 0; min-width: 44px; min-height: 44px; } }
 .onlyNarrow, .onlyMid { display: none; }
 .norail .rail { display: none; }
 
@@ -31,23 +55,18 @@
 
 @media (max-width: 1250px) {
   .onlyNarrow { display: grid; }
-  .rail { position: fixed; left: 0; top: 0; bottom: 0; z-index: 40; width: min(320px, 88vw); transform: translateX(-102%); visibility: hidden; transition: transform .15s, visibility .15s; box-shadow: var(--lift); }
-  .railOpen .rail { transform: none; visibility: visible; }
-  .railOpen .scrim { display: block; }
+  .rail { display: none; }
 }
 
 @media (max-width: 1050px) {
   .onlyMid { display: grid; }
-  .panel { position: fixed; right: 0; top: 0; bottom: 0; z-index: 40; width: min(380px, 100vw); transform: translateX(102%); visibility: hidden; transition: transform .15s, visibility .15s; box-shadow: var(--lift); }
-  .panelOpen .panel { transform: none; visibility: visible; }
-  .panelOpen .scrim { display: block; }
+  .panel { display: none; }
 }
 
 @media (max-width: 640px) {
   .top { gap: 6px; padding: 0 8px; }
+  .headerNote { padding-inline: 8px; }
   .tools { min-height: 50px; padding: 0 6px; }
   .stage { padding: 10px 0 70px; }
   .status { min-height: 34px; overflow-x: visible; white-space: normal; }
 }
-
-@media (prefers-reduced-motion: reduce) { .rail, .panel { transition: none; } }

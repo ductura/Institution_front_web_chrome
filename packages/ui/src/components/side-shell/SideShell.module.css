@@ -20,6 +20,19 @@
   --pad-x: var(--space-2h);
   --word: inline;
   --rail-line: #8fb0e0;
+  /* VIZ-TRAKA-VAL-A: the gold of the open place and the blue of information, OKLCH (traka.html #c8aa6e, #8fb0e0). */
+  --rail-gold: oklch(0.78 0.08 85);
+  --rail-gold-line: oklch(0.78 0.08 85 / 0.7);
+  --rail-badge-gold: oklch(0.78 0.08 85);
+  --rail-badge-blue: oklch(0.76 0.075 255);
+  --rail-badge-ink: oklch(0.2 0.02 260);
+  --rail-hair: oklch(0.98 0.01 90 / 0.1);
+  --rail-head: oklch(0 0 0 / 0.12);
+  --spring: cubic-bezier(0.34, 1.32, 0.5, 1);
+  --lab-blur: 0px;
+  --glow-x: calc(var(--pad-x) + 10px);
+  --grp: flex;
+  --inst: block;
   display: grid;
   grid-template-columns: var(--side-w) minmax(0, 1fr);
   min-height: 100vh;
@@ -41,7 +54,22 @@
     --ta: center;
     --pad-x: 0;
     --word: none;
+    --lab-blur: 4px;
+    --glow-x: 50%;
+    --grp: none;
+    --inst: none;
   }
+}
+
+/* The light theme: the same hues, darker, so the gold and the numbers keep their contrast (>= 4.5:1). */
+:global(:root[data-theme="light"]) .shell {
+  --rail-gold: oklch(0.45 0.09 75);
+  --rail-gold-line: oklch(0.5 0.09 75 / 0.75);
+  --rail-badge-gold: oklch(0.45 0.09 75);
+  --rail-badge-blue: oklch(0.42 0.1 255);
+  --rail-badge-ink: oklch(0.99 0.005 90);
+  --rail-hair: oklch(0.2 0.02 260 / 0.12);
+  --rail-head: oklch(1 0 0 / 0.35);
 }
 
 .shell[data-wide="false"] {
@@ -52,6 +80,10 @@
   --ta: center;
   --pad-x: 0;
   --word: none;
+  --lab-blur: 4px;
+  --glow-x: 50%;
+  --grp: none;
+  --inst: none;
 }
 
 .side {
@@ -96,19 +128,65 @@
   backdrop-filter: var(--glass-blur);
 }
 
+/*
+ * Rail transition (VIZ-TRAKA-VAL-A 6): the rail widens with a spring and narrows fast; the page is not
+ * animated by the grid but by FLIP in SideShell.tsx (it snaps and glides from where it was). Transitions,
+ * not keyframes, so every motion can be interrupted halfway.
+ */
 @media (prefers-reduced-motion: no-preference) {
-  .shell[data-ready="true"] {
-    transition: grid-template-columns 0.22s ease;
-  }
-
   .shell[data-ready="true"] .side {
-    transition: width 0.22s ease;
+    transition: width 0.42s var(--spring);
   }
 
-  .shell[data-dragging="true"],
-  .shell[data-dragging="true"] .side {
+  .shell[data-ready="true"] .handle {
+    transition: left 0.42s var(--spring);
+  }
+
+  .shell[data-ready="true"][data-move="narrow"] .side {
+    transition: width 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .shell[data-ready="true"][data-move="narrow"] .handle {
+    transition: left 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  /* The labels come out of a blur, one after another (35 ms apart); they go fast and together. */
+  .shell[data-ready="true"] :is(.label, .who) {
+    transition:
+      opacity 0.24s ease calc(var(--i, 0) * 35ms),
+      filter 0.24s ease calc(var(--i, 0) * 35ms),
+      max-width 0.24s ease;
+  }
+
+  .shell[data-ready="true"][data-move="narrow"] :is(.label, .who) {
+    transition-duration: 0.1s;
+    transition-delay: 0s;
+  }
+
+  .shell[data-ready="true"][data-dragging="true"] :is(.side, .handle, .label, .who) {
     transition: none;
   }
+}
+
+.head {
+  display: grid;
+  gap: var(--space-1);
+  /* The header runs to the rail's edges (the rail's padding is taken back) and ends in a hairline. */
+  margin: calc(-1 * var(--space-3h)) calc(-1 * var(--space-1)) 0;
+  padding: var(--space-3h) var(--space-1) var(--space-2h);
+  background: var(--rail-head);
+  box-shadow: inset 0 -1px 0 var(--rail-hair);
+}
+
+/* The institution's name under the word; no name, no row. */
+.inst {
+  display: var(--inst);
+  margin: 0;
+  padding: 0 var(--pad-x);
+  color: var(--ink-2);
+  font-size: var(--fs-2xs);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
 }
 
 .brand {
@@ -169,6 +247,7 @@
 
 /* One column as wide as the rail: a long word breaks inside it instead of widening it. */
 .nav {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-1);
@@ -186,12 +265,15 @@
   max-width: var(--lab-max);
   overflow: hidden;
   opacity: var(--lab-op);
+  filter: blur(var(--lab-blur));
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .nav a,
 .fold {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: var(--jc);
@@ -215,10 +297,200 @@
   color: var(--ink);
 }
 
+/* The open place: a gold outline; the glow behind its icon is the one element that slides. */
 .nav a[aria-current="page"] {
-  background: var(--well);
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--rail-gold-line);
   color: var(--ink);
   font-weight: 600;
+}
+
+.glow {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 0;
+  height: var(--glow-h, 44px);
+  background: radial-gradient(circle 28px at var(--glow-x) 50%, color-mix(in oklch, var(--rail-gold) 45%, transparent), transparent 72%);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(var(--glow-y, 0px));
+}
+
+.nav[data-glow="on"] > .glow {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .nav[data-settled="true"] > .glow {
+    transition:
+      transform 0.42s var(--spring),
+      height 0.3s ease,
+      opacity 0.2s ease;
+  }
+}
+
+/* The icon with its badge: the badge is a cut-out of the glass (the icon is masked where it sits). */
+.ico {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+.ico:has(.badge) .icon {
+  -webkit-mask-image: radial-gradient(circle 11.5px at 20px 1px, transparent 98%, #000 100%);
+  mask-image: radial-gradient(circle 11.5px at 20px 1px, transparent 98%, #000 100%);
+}
+
+.badge {
+  position: absolute;
+  top: -8px;
+  left: 11px;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--rail-badge-gold);
+  color: var(--rail-badge-ink);
+  font: 700 11px / 1 var(--ff-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+.badge[data-tone="blue"] {
+  background: var(--rail-badge-blue);
+}
+
+.badge > span {
+  grid-area: 1 / 1;
+  opacity: 1;
+}
+
+.badge > [data-on="false"] {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .badge > span {
+    transition: opacity 0.2s ease;
+  }
+}
+
+/* Read by assistive technology only: the badge's number in words. */
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The group "Ostalo": a title with an arrow; its places open by a mask (rows and clip together). */
+.group {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.groupTitle {
+  display: var(--grp);
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--target);
+  padding: 0 var(--pad-x);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--ink-2);
+  font: 600 var(--fs-2xs) / 1.2 var(--ff-ui);
+  text-align: left;
+  cursor: pointer;
+}
+
+.groupTitle:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.chev {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.groupTitle[aria-expanded="true"] .chev {
+  transform: rotate(180deg);
+}
+
+.groupBody {
+  display: grid;
+  grid-template-rows: 0fr;
+  clip-path: inset(0 0 100% 0);
+  opacity: 0;
+  visibility: hidden;
+}
+
+.groupBody[data-open="true"] {
+  grid-template-rows: 1fr;
+  clip-path: inset(0);
+  opacity: 1;
+  visibility: visible;
+}
+
+/* Room for the focus ring, which the clipping would cut. */
+.groupInner {
+  display: grid;
+  gap: var(--space-1);
+  min-height: 0;
+  margin: -2px;
+  padding: 2px;
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .chev {
+    transition: transform 0.28s ease;
+  }
+
+  .groupBody {
+    transition:
+      grid-template-rows 0.28s ease,
+      clip-path 0.28s ease,
+      opacity 0.2s ease,
+      visibility 0s linear 0.28s;
+  }
+
+  .groupBody[data-open="true"] {
+    transition:
+      grid-template-rows 0.28s ease,
+      clip-path 0.28s ease,
+      opacity 0.2s ease,
+      visibility 0s;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .groupBody,
+  .izb,
+  .tip,
+  .marks {
+    transition:
+      opacity 0.1s linear,
+      visibility 0s linear 0.1s;
+  }
+
+  .badge > span {
+    transition: opacity 0.1s linear;
+  }
 }
 
 /* A bar of copper before the open place, so the colour is not its only mark. */
@@ -326,6 +598,151 @@
   gap: var(--space-1h);
 }
 
+/* The avatar of the foot and its menu, which comes out of the rail's edge (traka.html .izb). */
+.avatar {
+  position: relative;
+  display: grid;
+}
+
+.avatarButton {
+  display: flex;
+  align-items: center;
+  justify-content: var(--jc);
+  gap: var(--gap);
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--target);
+  padding: var(--space-1) var(--pad-x);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--ink);
+  font: 400 var(--fs-ui) / 1.2 var(--ff-ui);
+  text-align: left;
+  cursor: pointer;
+}
+
+.avatarButton:hover,
+.avatarButton[aria-expanded="true"] {
+  background: var(--hover);
+}
+
+.face {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: color-mix(in oklch, var(--rail-gold) 28%, transparent);
+  box-shadow: inset 0 0 0 1px var(--rail-gold-line);
+  color: var(--ink);
+  font: 600 12px / 1 var(--ff-ui);
+}
+
+.who {
+  display: grid;
+  min-width: 0;
+  max-width: var(--lab-max);
+  overflow: hidden;
+  opacity: var(--lab-op);
+  filter: blur(var(--lab-blur));
+}
+
+.whoName,
+.whoRole {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.whoName {
+  font-weight: 600;
+}
+
+.whoRole {
+  color: var(--ink-2);
+  font-size: var(--fs-2xs);
+}
+
+.izb {
+  position: fixed;
+  bottom: var(--space-3h);
+  left: calc(var(--rail-w) + 8px);
+  z-index: 40;
+  display: grid;
+  gap: var(--space-1);
+  box-sizing: border-box;
+  width: 248px;
+  /* A low window: the menu stays inside it and scrolls within itself, so "Odjava" at its end stays reachable. */
+  max-height: calc(100vh - var(--space-3h) - 8px);
+  max-height: calc(100dvh - var(--space-3h) - 8px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-2);
+  border: 1px solid var(--glass-rim);
+  border-radius: 16px;
+  background: var(--glass-fill), var(--glass-raised);
+  box-shadow: var(--glass-sheen), var(--glass-float);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  clip-path: inset(0 100% 0 0 round 16px);
+  opacity: 0;
+  visibility: hidden;
+}
+
+.izb[data-open="true"] {
+  clip-path: inset(0 0 0 0 round 16px);
+  opacity: 1;
+  visibility: visible;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .izb {
+    transition:
+      clip-path 0.3s var(--spring),
+      opacity 0.18s ease,
+      visibility 0s linear 0.3s;
+  }
+
+  .izb[data-open="true"] {
+    transition:
+      clip-path 0.3s var(--spring),
+      opacity 0.18s ease,
+      visibility 0s;
+  }
+}
+
+.izbItem {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--target);
+  padding: var(--space-1h) var(--space-2h);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--ink-2);
+  font: 400 var(--fs-ui) / 1.2 var(--ff-ui);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.izbItem:hover,
+.izbItem[aria-current="page"] {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.izb .account {
+  margin-top: var(--space-1);
+  padding-top: var(--space-2);
+  box-shadow: inset 0 1px 0 var(--rail-hair);
+}
+
 /* The handle: a full-height blue line on the rail's right edge, 12 px wide to grab. */
 .handle {
   position: fixed;
@@ -358,6 +775,102 @@
 .handle:focus-visible {
   outline: 2px solid var(--rail-line);
   outline-offset: -2px;
+}
+
+/* The magnet holds the rail at 232: the thread thickens and turns gold. */
+.handle[data-snap="true"]::after {
+  left: 4px;
+  width: 4px;
+  background: var(--rail-gold);
+  opacity: 1;
+}
+
+/* The hint comes after half a second of the pointer at rest. */
+.tip {
+  position: absolute;
+  top: 50%;
+  left: 18px;
+  padding: var(--space-1h) var(--space-3);
+  border: 1px solid var(--glass-rim);
+  border-radius: 999px;
+  background: var(--glass-fill), var(--glass-raised);
+  box-shadow: var(--glass-sheen), var(--glass-float);
+  color: var(--ink);
+  font: 600 var(--fs-2xs) / 1.2 var(--ff-ui);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-50%);
+  visibility: hidden;
+  white-space: nowrap;
+}
+
+.handle[data-hint="true"] .tip {
+  opacity: 1;
+  visibility: visible;
+}
+
+/* The marks of the drag: Uska 64, Široka 232, Najšira 300; a mark the rail has passed hides inside it. */
+.marks {
+  position: fixed;
+  top: 50%;
+  left: 0;
+  z-index: 24;
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.marks[data-show="true"] {
+  opacity: 1;
+  visibility: visible;
+}
+
+.markLabel {
+  position: absolute;
+  top: 0;
+  padding: var(--space-0) var(--space-2);
+  border-radius: 999px;
+  background: var(--glass-fill), var(--glass-raised);
+  color: var(--ink-2);
+  font: 600 var(--fs-2xs) / 1.4 var(--ff-ui);
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.markLabel[data-hidden="true"] {
+  opacity: 0;
+}
+
+.markLabel[data-snap="true"] {
+  box-shadow: inset 0 0 0 1px var(--rail-gold-line);
+  color: var(--ink);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .handle::after {
+    transition:
+      width 0.2s var(--spring),
+      left 0.2s var(--spring),
+      opacity 0.2s ease;
+  }
+
+  .tip,
+  .marks {
+    transition:
+      opacity 0.2s ease,
+      visibility 0s linear 0.2s;
+  }
+
+  .handle[data-hint="true"] .tip,
+  .marks[data-show="true"] {
+    transition:
+      opacity 0.2s ease,
+      visibility 0s;
+  }
+
+  .markLabel {
+    transition: opacity 0.15s ease;
+  }
 }
 
 /* The flyout (izlet) of the narrow rail: rounded 16 px, glass, beside the item it names. */
@@ -438,6 +951,15 @@
 
   .scrim {
     z-index: 4;
+  }
+
+  /* The header of the rail is only the brand on a phone. */
+  .head {
+    display: contents;
+  }
+
+  .glow {
+    display: none;
   }
 
   .word {
@@ -585,10 +1107,6 @@
     padding: var(--space-5) var(--gutter-r) var(--space-8) var(--gutter-l);
   }
 
-  [data-shell-role="teacher"] .main {
-    padding-top: var(--space-4);
-  }
-
   /*
    * VIZ-MOB-TRAKA-1 (Figma 451:975, the owner's decision of 29 Nov, Ductus#2059 c.7248314549):
    * one row of 56 px: back to the parent, the page's name in one line, the one main action
@@ -708,5 +1226,26 @@
 
   .menu {
     display: none;
+  }
+}
+
+/*
+ * VIZ-OBAVIJESTI: while the notification panel is open on a wide screen the page makes room for it (the panel is
+ * 376 px and 8 px from the edge), so it covers nothing; the bell sets data-obavijesti on the root. Narrower, the
+ * panel floats over the page. The page glides by a transition, left alone for those who asked for less motion.
+ */
+@media (min-width: 1100px) {
+  :global(:root[data-obavijesti="open"]) .shell {
+    padding-inline-end: 384px;
+  }
+}
+
+@media (min-width: 1100px) and (prefers-reduced-motion: no-preference) {
+  .shell {
+    transition: padding-inline-end 0.16s cubic-bezier(0.65, 0, 0.35, 1);
+  }
+
+  :global(:root[data-obavijesti="open"]) .shell {
+    transition-duration: 0.25s;
   }
 }

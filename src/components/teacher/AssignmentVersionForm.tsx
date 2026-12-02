@@ -68,14 +68,21 @@ function Changes({ current, body, changes }: { current: CurrentVersion; body: Ve
  * Times are read on this device's clock, so the form exists only in the
  * browser: the server renders the frame and hydration never disagrees.
  */
-type AssignmentVersionFormProps = { current: CurrentVersion; backHref?: string; onReload?: () => void };
+export type PublishedVersionDates = Pick<CurrentVersion, "assignmentId" | "versionNo" | "opensAt" | "dueAt">;
+
+type AssignmentVersionFormProps = {
+  current: CurrentVersion;
+  backHref?: string;
+  onReload?: () => void;
+  onPublished?: (dates: PublishedVersionDates) => void;
+};
 
 export default function AssignmentVersionForm(props: AssignmentVersionFormProps) {
   const inBrowser = useSyncExternalStore(never, () => true, () => false);
   return inBrowser ? <VersionEditor {...props} /> : <p className={styles.hint}>…</p>;
 }
 
-function VersionEditor({ current, backHref, onReload }: AssignmentVersionFormProps) {
+function VersionEditor({ current, backHref, onReload, onPublished }: AssignmentVersionFormProps) {
   const a = t.teacher.assignment;
   const next = current.versionNo + 1;
   const [draft, setDraft] = useState<VersionDraft>(() => draftOf(current));
@@ -122,6 +129,9 @@ function VersionEditor({ current, backHref, onReload }: AssignmentVersionFormPro
       if (!alive.current) return;
       setPending(false);
       setResult(reply);
+      if (reply.kind === "published") {
+        onPublished?.({ assignmentId: current.assignmentId, versionNo: reply.versionNo, opensAt: body.opensAt, dueAt: body.dueAt });
+      }
     });
   }
 

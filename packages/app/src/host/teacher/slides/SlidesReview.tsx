@@ -74,8 +74,8 @@ function Failure({ state, onRetry, home }: { state: { kind: "signedOut" | "notFo
   return <LoadAlert body={state.kind === "invalid" ? t.invalid : t.unavailable} retry={{ label: t.retry, onRetry }} />;
 }
 
-export function SlidesReview({ documentId, path, revisions, more }: {
-  documentId: string; path: string; revisions: readonly Revision[]; more: boolean;
+export function SlidesReview({ documentId, path, revisions, more, below }: {
+  documentId: string; path: string; revisions: readonly Revision[]; more: boolean; below?: ReactNode;
 }) {
   const { base } = useHost();
   const newest = revisions[0]!.revision;
@@ -145,13 +145,14 @@ export function SlidesReview({ documentId, path, revisions, more }: {
         )}
       </section>
       <SlidesExport documentId={documentId} title={null} confirmed versionId={String(shown)} here={path} />
+      {below}
     </div>
   );
 }
 
 /** The branch by kind: slides open here, everything else is `fallback` (the existing page of the work). */
-export function SlidesOrWork({ documentId, path, fallback, read = readSlidesRevisions }: {
-  documentId: string; path: string; fallback: ReactNode; read?: (documentId: string) => Promise<SlidesRevisions>;
+export function SlidesOrWork({ documentId, path, fallback, below, read = readSlidesRevisions }: {
+  documentId: string; path: string; fallback: ReactNode; below?: ReactNode; read?: (documentId: string) => Promise<SlidesRevisions>;
 }) {
   const [answer, setAnswer] = useState<SlidesRevisions | null>(null);
   useEffect(() => {
@@ -162,7 +163,7 @@ export function SlidesOrWork({ documentId, path, fallback, read = readSlidesRevi
   }, [documentId, read]);
   // The existing page is shown at once and stays until the kind is known to be slides: a read of the kind that
   // is slow or never answers must not hold a text work back.
-  if (answer?.kind === "slides") return <SlidesReview key={documentId} documentId={documentId} path={path} revisions={answer.revisions} more={answer.more} />;
+  if (answer?.kind === "slides") return <SlidesReview key={documentId} documentId={documentId} path={path} revisions={answer.revisions} more={answer.more} below={below} />;
   // Text works, and every failed read of the kind, keep the existing page, which shows its own 401/404/unavailable.
   return <>{fallback}</>;
 }

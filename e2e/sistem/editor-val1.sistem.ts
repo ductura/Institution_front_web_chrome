@@ -72,26 +72,42 @@ async function expectOnServer(browser: Browser, id: string, text: string) {
 /** A line unique to this run, so a repeated run never matches an earlier run's text. */
 const line = (what: string) => `${what} ${Date.now()}`;
 
-/** True when the caret is in the editor's last block. */
-const caretInLastBlock = (page: Page) => editorOf(page).evaluate((editor) => {
-  const anchor = window.getSelection()?.anchorNode;
-  return anchor != null && editor.lastElementChild != null && editor.lastElementChild.contains(anchor);
+/**
+ * True when the caret is collapsed at the very end of the editor's last block.
+ * Being somewhere in that block is not enough: an Enter mid-line splits the
+ * earlier run's line and its tail ends up after the new text.
+ */
+const caretAtEnd = (page: Page) => editorOf(page).evaluate((editor) => {
+  const selection = window.getSelection();
+  const last = editor.lastElementChild;
+  if (!selection || !selection.isCollapsed || selection.anchorNode == null || last == null || !last.contains(selection.anchorNode)) return false;
+  const rest = document.createRange();
+  rest.setStart(selection.anchorNode, selection.anchorOffset);
+  rest.setEnd(last, last.childNodes.length);
+  return rest.toString() === '';
 });
 
-/**
- * Puts the caret at the end of the text and starts a new paragraph with `text`.
- * The click goes to the last block and the caret is checked there before
- * Enter: ProseMirror settles a click's selection after mouseup, so a
- * Control+End sent at once could be overtaken by the click point.
- */
+/** Appends a paragraph without a pointer event competing for the selection. */
 async function writeParagraph(page: Page, text: string) {
   const editor = editorOf(page);
-  await editor.locator(':scope > *').last().click();
-  await page.keyboard.press('Control+End');
-  await expect.poll(() => caretInLastBlock(page), { message: 'kursor na kraju teksta' }).toBe(true);
+  const blocks = editor.locator(':scope > *');
+  const previousCount = await blocks.count();
+  const previousText = await blocks.last().textContent();
+
+  await editor.focus();
+  const documentEnd = process.platform === 'darwin' ? 'Meta+ArrowDown' : 'Control+End';
+  await expect(async () => {
+    await editor.press(documentEnd);
+    expect(await caretAtEnd(page), 'kursor na kraju teksta').toBe(true);
+  }).toPass({ timeout: 5_000 });
+
   await page.keyboard.press('Enter');
+  await expect(blocks, 'Enter dodaje točno jedan odlomak').toHaveCount(previousCount + 1);
+  await expect(blocks.last(), 'novi je odlomak prazan prije tipkanja').toHaveText('');
+  await expect(blocks.nth(previousCount - 1), 'prethodni odlomak ostaje cijeli').toHaveText(previousText ?? '');
+
   await page.keyboard.type(text);
-  await expect(editor.locator(':scope > *').last()).toHaveText(text);
+  await expect(blocks.last()).toHaveText(text);
 }
 
 /** Selects the paragraph holding `text` (the caret is in it). */

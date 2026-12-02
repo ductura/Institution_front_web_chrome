@@ -79,6 +79,11 @@ export const AHEAD_OF_PACKAGE: ReadonlySet<string> = new Set([
   "evidence.commit.post",
 ]);
 
+/** contracts 3.0.0 refuses an absent query for a GET with a query schema; its own client sends `input.query ?? {}`. */
+export function packageInput(part: "params" | "query" | "body", value: unknown): unknown {
+  return part === "query" && value === undefined ? {} : value;
+}
+
 const PARTS = ["params", "query", "body"] as const;
 type Part = (typeof PARTS)[number];
 
@@ -99,6 +104,14 @@ const NAMES: ReadonlyMap<string, Readonly<Record<Part, ReadonlySet<string> | nul
     const body = bodies.includes(null) ? null : new Set(bodies.flatMap((names) => names ?? []));
     return [op.operationId, { params: of("path"), query: of("query"), body }] as const;
   }),
+);
+
+/**
+ * Operations whose body is multipart/form-data. contracts 3.0.0 sends them (FormData); this client never does
+ * (source-proofs.ts, KR-W19): they stay refused before sending, as before the bump.
+ */
+const MULTIPART: ReadonlySet<string> = new Set(
+  OPERATIONS.filter((op) => Object.keys(op.requestBody?.content ?? {}).includes("multipart/form-data")).map((op) => op.operationId),
 );
 
 type CatalogEntry = { readonly status: number; readonly code: string; readonly messageKey: string };
@@ -257,7 +270,7 @@ export function responseMatches(id: string, status: number, body: unknown, bodyB
  * closed; protocol.test.ts checks it against the vectors' headers.
  */
 export const PROTOCOL_ROUTES: ReadonlySet<string> = new Set([
-  "evidence.open.post", "evidence.commit.post", "evidence.replay.post", "submission.submit.post", "live.document.get",
+  "evidence.open.post", "evidence.commit.post", "evidence.replay.post", "submission.submit.post", "submission.submit-second.post", "live.document.get",
 ]);
 export type ProtocolVersion = "1" | "2";
 
@@ -405,9 +418,10 @@ export function createApi(options: ApiOptions = {}) {
       const protocol = options.protocol !== undefined && MIGRATION_PROTOCOL_ROUTES.has(id) ? options.protocol : undefined;
       return callMigrationRoute(id, route, wire, baseUrl, transport, protocol);
     }
+    if (MULTIPART.has(id)) return { ok: false, status: 0, code: "client_rejected" };
     const publishedId = id as OperationId;
     const ahead = AHEAD_OF_PACKAGE.has(id) ? MIGRATION_ROUTES.get(id) : undefined;
-    if (ahead !== undefined && !PARTS.every((part) => validateInput(publishedId, part, wire[part]))
+    if (ahead !== undefined && !PARTS.every((part) => validateInput(publishedId, part, packageInput(part, wire[part])))
       && acceptedByExtract(id, wire)) {
       // KR-V4-RESOLUTION: a route of PROTOCOL_ROUTES (the commit with a resolution) sends its header here too and,
       // as on the package's path, keeps an error body only when it is exactly the one declared for its status.
@@ -417,7 +431,7 @@ export function createApi(options: ApiOptions = {}) {
       const { body, ...error } = result as unknown as { status: number; body: unknown };
       return (isDeclaredError(id, error.status, body) ? result : error) as ApiResult<Id>;
     }
-    if (!PARTS.every((part) => onlyNamed(names[part], wire[part]) && validateInput(publishedId, part, wire[part]))) {
+    if (!PARTS.every((part) => onlyNamed(names[part], wire[part]) && validateInput(publishedId, part, packageInput(part, wire[part])))) {
       return { ok: false, status: 0, code: "client_rejected" };
     }
     let bodyBytes = 0;
@@ -451,8 +465,11 @@ export function createApi(options: ApiOptions = {}) {
       const kept = errorBytes === null ? undefined : declaredError(id, result.status, errorBytes);
       return (kept === undefined ? result : { ...result, body: kept }) as ApiResult<Id>;
     }
-    const { status, body } = result as unknown as { status: number; body: unknown };
-    return responseMatches(id, status, body, bodyBytes) ? result as ApiResult<Id> : { ok: false, status, code: "unexpected" };
+    const { status, body: read } = result as unknown as { status: number; body: unknown };
+    // contracts 3.0.0 reads a declared non-JSON answer (the proof image, the exports) as a Blob; this client reads no such bytes.
+    const body = read instanceof Blob ? undefined : read;
+    if (!responseMatches(id, status, body, bodyBytes)) return { ok: false, status, code: "unexpected" };
+    return (body === read ? result : { ...result, body }) as unknown as ApiResult<Id>;
   };
 }
 
@@ -475,6 +492,7 @@ export type Session = {
   readonly displayName: string | null;
   /** The institution's display name, shown in the shell. */
   readonly institution: string | null;
+  readonly institutionSlug: string | null;
 };
 
 export type SessionRead =
@@ -509,14 +527,19 @@ export function parseSession(body: unknown): Session | null {
   }
   const roles = ROLE_ORDER.filter((role) => found.has(role));
   const institution = own(body, "institution");
-  const institutionName = typeof institution === "object" && institution !== null
-    ? text(own(institution, "displayName")) ?? text(own(institution, "name"))
+  const institutionObject = typeof institution === "object" && institution !== null && !Array.isArray(institution)
+    ? institution
+    : null;
+  const institutionName = institutionObject !== null
+    ? text(own(institutionObject, "displayName")) ?? text(own(institutionObject, "name"))
     : text(institution);
+  const slug = institutionObject === null ? null : own(institutionObject, "slug");
   return {
     role: roles[0] ?? null,
     roles,
     displayName: text(own(body, "displayName")),
     institution: institutionName ?? text(own(body, "institutionName")),
+    institutionSlug: typeof slug === "string" && /^[a-z0-9-]{2,32}$/.test(slug) ? slug : null,
   };
 }
 

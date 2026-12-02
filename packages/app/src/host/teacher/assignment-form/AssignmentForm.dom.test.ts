@@ -10,7 +10,13 @@ import { assignmentFormHr as f } from "./messages.hr";
 import { publishHr } from "../publish/messages.hr";
 import { takePublished } from "../publish/published-handoff";
 
+vi.mock("../assignment-facts/publish-recovery", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../assignment-facts/publish-recovery")>(),
+  readPublishSession: async () => ({ scope: "a".repeat(64), mark: { tag: "b".repeat(64), at: Date.now() } }),
+}));
+
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+afterEach(() => sessionStorage.clear());
 const HOST = { base: "/aplikacija", page: { path: "/nastavnik" }, role: "teacher" } as unknown as HostValue;
 const course = { id: "c1", name: "Izmišljeni kolegij", academicYear: "2026./2027.", aiPolicy: "partially_allowed" } as const;
 const groups = { kind: "ready", groups: [{ id: "g1", name: "Grupa A" }, { id: "g2", name: "Grupa B" }] } as const;
@@ -237,5 +243,63 @@ describe("AssignmentForm rubric (WEB-V17-RUBRIC-FORM)", () => {
     await click(button(f.review));
     await click(button(f.publish));
     expect(document.body.textContent).toContain("Kriteriji nisu spremljeni");
+  });
+});
+
+describe("AssignmentForm rubric take-over guards", () => {
+  let root: Root | undefined;
+  afterEach(() => { act(() => root?.unmount()); document.body.innerHTML = ""; });
+  const ok = (body: unknown) => ({ ok: true, status: 200, body });
+  const COURSES = { courses: [{ id: "c1", name: "Izmišljeni kolegij", academicYear: "2026/2027", aiPolicy: "prohibited", assignments: [{ id: "b2", title: "Drugi zadatak" }] }] };
+  const source = { version: 2, criteria: [{ id: "src", title: "Iz drugog", levels: [1, 2, 3].map((n) => ({ label: `R ${n}`, descriptor: "" })) }] };
+  const button = (label: string) => [...document.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === label)!;
+  const typeInto = async (el: HTMLInputElement, value: string) => {
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, value); el.dispatchEvent(new Event("input", { bubbles: true })); });
+  };
+
+  async function start(extra: Record<string, unknown>) {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    const rubricClient = vi.fn(async (id: string) => {
+      if (id === "teacher.courses.get") return ok(COURSES);
+      await gate;
+      return ok(source);
+    });
+    const publish = vi.fn(async () => ({ kind: "available" as const, id: "a-new" }));
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    await act(async () => { root?.render(h(HostContext.Provider, { value: HOST }, h(AssignmentForm, { course, publish, setRules: async () => [], setRubricFor: async () => "none", loadGroups: async () => ({ kind: "ready", groups: [] }), rubricClient, ...extra } as never))); });
+    await typeInto([...host.querySelectorAll("input")].find((i) => i.maxLength === 160)!, "Izmišljeni seminar");
+    const when = host.querySelectorAll<HTMLInputElement>('input[type="datetime-local"]');
+    await typeInto(when[0]!, "2027-01-10T10:00");
+    await typeInto(when[1]!, "2027-01-30T16:00");
+    await act(async () => { button("Preuzmi rubriku iz drugog zadatka").click(); });
+    const select = [...document.querySelectorAll("select")].find((el) => el.querySelector('option[value="b2"]'))!;
+    await act(async () => { select.value = "b2"; select.dispatchEvent(new Event("change", { bubbles: true })); });
+    await act(async () => { button("Preuzmi kriterije").click(); });
+    return { host, publish, release, gate };
+  }
+
+  it("holds the review back while the criteria are being taken, then lets it through with them", async () => {
+    const { host, publish, release, gate } = await start({});
+    expect(button(f.review).disabled).toBe(true);
+    await act(async () => { button(f.review).click(); });
+    expect(host.textContent).not.toContain(f.reviewHeading);
+    await act(async () => { release(); await gate; });
+    expect(host.querySelector<HTMLInputElement>('input[maxlength="120"]')!.value).toBe("Iz drugog");
+    await act(async () => { button(f.review).click(); });
+    expect(host.textContent).toContain(f.reviewHeading);
+    expect(publish).not.toHaveBeenCalled();
+  });
+
+  it("a late answer after the form is gone changes nothing", async () => {
+    const setRubricFor = vi.fn(async () => "none" as const);
+    const { release, gate } = await start({ setRubricFor });
+    act(() => root?.unmount());
+    root = undefined;
+    await act(async () => { release(); await gate; });
+    expect(setRubricFor).not.toHaveBeenCalled();
+    expect(document.body.textContent).not.toContain("Iz drugog");
   });
 });

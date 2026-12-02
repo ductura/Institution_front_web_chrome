@@ -1,7 +1,7 @@
 // ED-44 (P2-16): Prikaz gets the prototype's "Ljuska" and lists its "Prikaz" group, disabled until the host has it.
 import { describe, expect, it } from "vitest";
 
-import { currentShell, pendingViewItems, PENDING_VIEWS, setShell, shellItems } from "./view-menu";
+import { currentShell, setShell, shellItems } from "./view-menu";
 
 const rootWith = (theme: string | null) => {
   const attrs = new Map<string, string>(theme === null ? [] : [["data-theme", theme]]);
@@ -46,15 +46,6 @@ describe("Prikaz: Ljuska", () => {
   });
 });
 
-describe("Prikaz: what the host cannot show yet", () => {
-  it("lists the prototype's Prikaz group, disabled and marked, never hidden", () => {
-    const items = pendingViewItems();
-    expect(items.map((i) => i.id)).toEqual([...PENDING_VIEWS]);
-    expect(items.map((i) => i.label)).toEqual(["Promjene od predaje mentoru"]);
-    for (const item of items) expect(item).toMatchObject({ disabled: true, hint: "nedostupno" });
-  });
-});
-
 describe("Prikaz: Struktura rada i Čisti tekst (EDI-R17)", () => {
   it("lists both as live items, not pending, beside ED-71's Sadržaj na listu and Prvi redovi", async () => {
     const { viewItems } = await import("./view-menu");
@@ -73,11 +64,9 @@ describe("Prikaz: Struktura rada i Čisti tekst (EDI-R17)", () => {
   });
 
   it("ticks Sadržaj na listu only while the box is on the sheet (ED-71)", async () => {
-    const { viewItems, PENDING_VIEWS: pending } = await import("./view-menu");
+    const { viewItems } = await import("./view-menu");
     expect(viewItems(false, true)[0]?.label).toBe("✓ Sadržaj na listu");
     expect(viewItems(false, false)[0]?.label).toBe("Sadržaj na listu");
-    expect(pending).not.toContain("viewToc");
-    expect(pending).not.toContain("viewFirstLines");
   });
 
   it("ticks Tipografija dok tipkam while it is on (ED-99)", async () => {

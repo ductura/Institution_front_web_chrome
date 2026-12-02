@@ -29,6 +29,11 @@ export const shippedHost = 'packages/app';
 /** A path of the shipped app, e.g. app('/zadaci') = '/aplikacija/zadaci'. */
 export const app = (path: string) => `${appBase}${path === '/' ? '/' : path}`;
 
+// The synthetic AAI seed fixes the institution and both sign-in destinations.
+export const demoInstitutionSlug = 'demo-fakultet';
+export const demoStudentHome = app(`/fakultet/${demoInstitutionSlug}/zadaci`);
+export const demoTeacherHome = app(`/fakultet/${demoInstitutionSlug}/nastavnik`);
+
 async function checkService(url: string, service: string, checkBody?: (response: Response) => Promise<void>) {
   try {
     const response = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(10_000) });

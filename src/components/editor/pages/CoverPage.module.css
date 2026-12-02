@@ -1,1 +1,9 @@
-.cover { text-align: center; display: grid; align-content: space-between; min-height: 29.7cm; }
+/* Prototype #pgCover (editor.css): sizes follow the sheet's text size (1em of the paged sheet). */
+.cover { text-align: center; display: grid; align-content: space-between; justify-items: center; min-height: var(--cover-h, 29.7cm); }
+.cover p, .cover h1 { margin: 0; }
+.top { font-size: 1.17em; line-height: 1.5; }
+.name { font-size: 1.17em; margin-bottom: 2.2em; }
+.cover h1 { font-size: 1.5em; font-weight: 700; line-height: 1.25; margin-bottom: 0.9em; }
+.kind { font-size: 1.17em; }
+.mentor { margin-top: 2.6em; font-size: 1em; }
+.bottom { font-size: 1em; padding-bottom: 2.2em; }

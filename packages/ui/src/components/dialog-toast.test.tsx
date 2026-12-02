@@ -1,10 +1,17 @@
+// @vitest-environment jsdom
+import { act } from "react";
+import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { Dialog } from "./Dialog";
 import { returnTarget, trappedIndex } from "./dialog-focus";
 import { ToastRegion } from "./Toast";
 import { addToast, MAX_TOASTS, removeToast, toastTimeout, TOAST_TIMEOUT_MS, type ToastItem } from "./toast-queue";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+HTMLDialogElement.prototype.showModal ??= function () { this.setAttribute("open", ""); };
+HTMLDialogElement.prototype.close ??= function () { this.removeAttribute("open"); };
 
 describe("Dialog focus (WEB-04)", () => {
   it("Tab wraps from the last to the first, Shift+Tab from the first to the last", () => {
@@ -28,6 +35,37 @@ describe("Dialog focus (WEB-04)", () => {
     expect(returnTarget(previous, () => true)).toBe(previous);
     expect(returnTarget(previous, () => false)).toBeNull();
     expect(returnTarget(null, () => true)).toBeNull();
+  });
+
+  it("leaves Tab and cancel to the focused nested dialog", async () => {
+    const host = document.body.appendChild(document.createElement("div"));
+    const root = createRoot(host);
+    const closeOuter = vi.fn();
+    const closeInner = vi.fn();
+    try {
+      await act(async () => root.render(
+        <Dialog open title="Vanjski" onClose={closeOuter}>
+          <Dialog open title="Unutarnji" onClose={closeInner}>
+            <button type="button">Prvi</button>
+            <button type="button">Drugi</button>
+          </Dialog>
+        </Dialog>,
+      ));
+      const inner = host.querySelector("dialog dialog")!;
+      const [first, second] = inner.querySelectorAll("button");
+      first!.focus();
+      first!.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }));
+      expect(document.activeElement).toBe(second);
+
+      const cancel = new Event("cancel", { cancelable: true });
+      inner.dispatchEvent(cancel);
+      expect(cancel.defaultPrevented).toBe(true);
+      expect(closeInner).toHaveBeenCalledOnce();
+      expect(closeOuter).not.toHaveBeenCalled();
+    } finally {
+      await act(async () => root.unmount());
+      host.remove();
+    }
   });
 
   it("renders nothing while closed", () => {

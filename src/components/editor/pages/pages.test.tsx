@@ -55,6 +55,14 @@ it("renders the cover without an empty mentor or study line", () => {
   expect(html).not.toContain("Mentor:");
 });
 
+it("renders the cover in the prototype's order: faculty, student, title, kind, mentor, place and date", () => {
+  const html = renderToStaticMarkup(<CoverPage cover={buildCover({ mentor: "Izmišljeni Mentor" }, { title: "Izmišljeni rad", kind: "Seminarski rad" }, new Date(2026, 10, 1))} />);
+  const order = ["Sveučilište u Zagrebu", "Ime i prezime studenta", "Izmišljeni rad", "Seminarski rad", "Mentor: Izmišljeni Mentor", "Zagreb, studeni 2026."];
+  const at = order.map((text) => html.indexOf(text));
+  expect(at.every((i) => i >= 0)).toBe(true);
+  expect([...at].sort((a, b) => a - b)).toEqual(at);
+});
+
 it("shows page format values with their origin and the rules", () => {
   const html = renderToStaticMarkup(<PageFormatDialog format={derivePageFormat(profile)} onClose={() => {}} />);
   expect(html).toContain("lijevo 3 cm, desno 2 cm, gore 2 cm, dolje 2 cm");

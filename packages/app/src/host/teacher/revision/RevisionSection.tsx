@@ -8,6 +8,8 @@ import { zagrebWall } from "@/lib/i18n/zagreb";
 import { revisionDueText, type RevisionDue } from "../n06/model";
 import { readFrame } from "../n06/read";
 import { TeacherToastRegion, toastWhenConfirmed, useTeacherToasts } from "../toast";
+import BankPicker from "../comment-bank/BankPicker";
+import type { CommentBankPort } from "../comment-bank/model";
 import { revisionMessages as t } from "./messages.hr";
 import { bannerOf, buildRevision, type FormError } from "./model";
 import { revisionPort, type ActionOutcome, type RevisionPort } from "./port";
@@ -22,6 +24,9 @@ const dateLabels = {
   invalid: t.invalidDate, months: [...t.months], weekdays: [...t.weekdays],
 };
 
+/** The longest instruction the server takes (buildRevision: "tooLong"). */
+const INSTRUCTION_LIMIT = 2000;
+
 type Read = { kind: "loading" } | { kind: "unavailable" } | { kind: "ready"; requests: RevisionRequest[]; submitted: boolean; due: RevisionDue | null };
 
 /**
@@ -31,8 +36,10 @@ type Read = { kind: "loading" } | { kind: "unavailable" } | { kind: "ready"; req
  */
 export type RevisionSlots = { action: ReactNode; banner: ReactNode; dialog: ReactNode };
 
-export default function RevisionSection({ documentId, current, port = revisionPort, compareHref, onChanged, children }: {
+export default function RevisionSection({ documentId, current, port = revisionPort, bank, compareHref, onChanged, children }: {
   documentId: string; current: () => boolean; port?: RevisionPort;
+  /** The comment bank the instruction can be filled from; the real one when absent. */
+  bank?: CommentBankPort;
   /** Called after a confirmed change (new, withdrawn, accepted or reopened request), so the frame can re-read its facts. */
   onChanged?: () => void;
   /** Link of the banner to the comparison with the submitted version; none when the frame has no such page. */
@@ -119,15 +126,15 @@ export default function RevisionSection({ documentId, current, port = revisionPo
     action: read.submitted ? <Button onClick={() => setOpen(true)}>{t.ask}</Button> : null,
     banner: banners,
     dialog: <>
-      {open && <AskDialog documentId={documentId} port={port} onClose={() => setOpen(false)}
+      {open && <AskDialog documentId={documentId} port={port} bank={bank} onClose={() => setOpen(false)}
         onSent={() => { setOpen(false); toasts.show(t.sent); changed(); }} />}
       {withdrawDialog}
     </>,
   })}</>;
 }
 
-function AskDialog({ documentId, port, onClose, onSent }: {
-  documentId: string; port: RevisionPort; onClose: () => void; onSent: () => void;
+function AskDialog({ documentId, port, bank, onClose, onSent }: {
+  documentId: string; port: RevisionPort; bank?: CommentBankPort; onClose: () => void; onSent: () => void;
 }) {
   const [instruction, setInstruction] = useState("");
   const [due, setDue] = useState("");
@@ -153,6 +160,7 @@ function AskDialog({ documentId, port, onClose, onSent }: {
       </>}>
       <p>{t.explain}</p>
       <TextArea label={t.instructionLabel} value={instruction} busy={busy} onChange={(e) => setInstruction(e.target.value)} />
+      <BankPicker value={instruction} limit={INSTRUCTION_LIMIT} onChange={setInstruction} port={bank} disabled={busy} />
       <DatePicker value={due} onChange={setDue} labels={dateLabels} min={today} today={today} />
       <p>{t.dueHint}</p>
     </Dialog>

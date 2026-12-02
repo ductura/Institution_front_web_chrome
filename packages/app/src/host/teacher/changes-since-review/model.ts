@@ -12,11 +12,44 @@ export type ChangeBlock =
   | { readonly kind: "paragraph" | "bulletItem" | "quote"; readonly text: string; readonly change: BlockChange }
   | { readonly kind: "heading"; readonly level: number; readonly text: string; readonly change: BlockChange };
 
+export type TableChange = {
+  readonly kind: "table";
+  readonly change: BlockChange;
+  readonly rows: readonly (readonly string[])[];
+  readonly header: boolean;
+  readonly stripes: boolean;
+  readonly landscape: boolean;
+  readonly title?: string;
+  readonly source?: string;
+  readonly headerFill?: string;
+  readonly cellFills?: readonly { row: number; column: number; color: string }[];
+  readonly merges?: readonly { row: number; column: number; rowSpan: number; columnSpan: number }[];
+};
+
+export type ReviewBlock = ChangeBlock | TableChange | {
+  readonly kind: "codeBlock";
+  readonly change: BlockChange;
+  readonly text: string;
+  readonly language?: string;
+  readonly caption?: string;
+};
+
+export type ReviewPosition = { readonly position: number; readonly heading: string | null };
+export type ReviewMove = {
+  readonly nodeId: string;
+  readonly state: "moved" | "changed";
+  readonly from: ReviewPosition;
+  readonly to: ReviewPosition;
+};
+
 export type ChangesSnapshot = {
   readonly reviewedRevision: number | null;
   readonly currentRevision: number;
+  readonly fromRevision?: number | null;
+  readonly toRevision?: number | null;
   readonly changed: boolean;
-  readonly blocks: readonly ChangeBlock[];
+  readonly blocks: readonly ReviewBlock[];
+  readonly moves?: readonly ReviewMove[];
 };
 
 export type ChangesRead =
@@ -36,15 +69,14 @@ export interface ChangesPort {
   readonly markReviewed?: (documentId: string) => Promise<ReviewMark>;
 }
 
-export type ChangeItem = { readonly key: string; readonly label: string; readonly change: BlockChange; readonly text: string };
+export type ChangeItem = { readonly key: string; readonly label: string; readonly block: ReviewBlock };
 
 /** One item per block, in the server's order: nothing is filtered, sorted or added. */
 export function changeItems(snapshot: ChangesSnapshot): readonly ChangeItem[] {
   return snapshot.blocks.map((block, index) => ({
     key: `${index}`,
     label: changeLabel(block.change),
-    change: block.change,
-    text: block.text,
+    block,
   }));
 }
 
@@ -55,7 +87,7 @@ export function changeLabel(change: BlockChange): string {
 export function reviewLine(snapshot: ChangesSnapshot): string {
   const current = `${text.currentRevision} ${snapshot.currentRevision}`;
   return snapshot.reviewedRevision === null
-    ? `${text.noReview} ${current}.`
+    ? `${snapshot.toRevision === undefined ? text.noReview : text.noReviewedRevision} ${current}.`
     : `${text.since} ${snapshot.reviewedRevision}. ${current}.`;
 }
 

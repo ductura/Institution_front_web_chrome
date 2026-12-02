@@ -6,23 +6,33 @@ import { expect, test, type Page } from "./fixtures/test";
 const ME = (role: string) => ({ role, displayName: "Ana Izmišljena", institution: { slug: "izm", displayName: "Izmišljeni fakultet za testove" } });
 const RULES = { rules: [{ workType: "essay", versions: [{ versionNo: 1, aiPolicy: "partially_allowed", aiPurposes: ["formatting"], evidenceProfile: "basic", importAllowed: false, origin: "administrator", publishedAt: "2026-10-01T10:00:00.000Z" }] }] };
 
-async function fake(page: Page, role: string, writes: string[]) {
+async function fake(page: Page, role: string, writes: string[], puts: string[] = []) {
   await page.route("**/api/v1/me", (route) => route.fulfill({ json: ME(role) }));
   await page.route("**/api/v1/institution/faculty-rules", (route) => { if (route.request().method() !== "GET") writes.push(route.request().method()); return route.fulfill({ json: RULES }); });
   await page.route("**/api/v1/institution/origin-thresholds", (route) => route.fulfill({ json: { thresholds: [] } }));
   await page.route("**/api/v1/institution/retention", (route) => route.fulfill({ json: { classes: [{ key: "sessions", label: "retention.sessions", retentionDays: null, mode: "dry-run", candidates: null, lastRunAt: null }] } }));
   await page.route("**/api/v1/institution/assistant-setting", (route) => { if (route.request().method() !== "GET") writes.push(route.request().method()); return route.fulfill({ json: { assistant: false, transcription: false, tools: false, settingVersion: 1, changeable: false } }); });
   await page.route("**/api/v1/institution/thesis-forms", (route) => { if (route.request().method() !== "GET") writes.push(route.request().method()); return route.fulfill({ json: { forms: [{ code: "izjava-mentora", version: 2, title: "Izjava mentora", workTypes: ["bachelor_thesis", "master_thesis"], active: true, publishedAt: "2026-10-02T10:00:00.000Z" }] } }); });
-  await page.route("**/api/v1/institution/thesis-settings", (route) => { if (route.request().method() !== "GET") writes.push(route.request().method()); return route.fulfill({ json: { mentorConsentRequired: true, changedAt: "2026-10-03T10:00:00.000Z" } }); });
+  let consent = true;
+  await page.route("**/api/v1/institution/thesis-settings", async (route) => {
+    if (route.request().method() === "PUT") {
+      puts.push(route.request().postData() ?? "");
+      consent = (JSON.parse(route.request().postData() ?? "{}") as { mentorConsentRequired: boolean }).mentorConsentRequired;
+      return route.fulfill({ json: { mentorConsentRequired: consent, changedAt: "2026-11-30T10:00:00.000Z" } });
+    }
+    if (route.request().method() !== "GET") writes.push(route.request().method());
+    return route.fulfill({ json: { mentorConsentRequired: consent, changedAt: "2026-10-03T10:00:00.000Z" } });
+  });
 }
 const axe = async (page: Page) => {
   const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   expect(results.violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
 };
 
-for (const width of [390, 1280]) {
-  test(`administrator: postavke fakulteta i asistent, samo čitanje, ${width} px`, async ({ page }) => {
+for (const width of [390, 1280]) for (const colorScheme of ["light", "dark"] as const) {
+  test(`administrator: postavke fakulteta i asistent, samo čitanje, ${width} px, ${colorScheme}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ colorScheme });
     const writes: string[] = [];
     await fake(page, "institution_admin", writes);
     await page.goto("/aplikacija/ustanova/postavke");
@@ -42,6 +52,29 @@ for (const width of [390, 1280]) {
     await expect(page.locator("main input, main select, main textarea")).toHaveCount(0);
     await axe(page);
     expect(writes).toEqual([]);
+  });
+}
+
+for (const width of [390, 1280]) for (const colorScheme of ["light", "dark"] as const) {
+  test(`administrator: promjena suglasnosti mentora traži potvrdu i kaže ishod, ${width} px, ${colorScheme}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ colorScheme });
+    const writes: string[] = [];
+    const puts: string[] = [];
+    await fake(page, "institution_admin", writes, puts);
+    await page.goto("/aplikacija/ustanova/postavke");
+    await page.getByRole("button", { name: "Promijeni postavku" }).click();
+    await expect(page.getByRole("dialog", { name: "Promjena postavke završnih radova" })).toBeVisible();
+    await axe(page);
+    await page.getByRole("button", { name: "Odustani" }).click();
+    expect(puts).toEqual([]);
+    await page.getByRole("button", { name: "Promijeni postavku" }).click();
+    await page.getByRole("button", { name: "Ne zahtijevaj suglasnost" }).click();
+    await expect(page.getByText(/Promjena je spremljena na poslužitelju: suglasnost mentora više nije uvjet/)).toBeVisible();
+    await expect(page.getByText("Suglasnost mentora nije uvjet za predaju rada.")).toBeVisible();
+    expect(puts.map((b) => JSON.parse(b))).toEqual([{ mentorConsentRequired: false }]);
+    expect(writes).toEqual([]);
+    await axe(page);
   });
 }
 

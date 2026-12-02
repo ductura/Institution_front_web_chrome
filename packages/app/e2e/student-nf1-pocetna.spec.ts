@@ -23,6 +23,7 @@ async function session(page: Page, courses: unknown[], states: Array<{ assignmen
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({ json: { courses } }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({ json: { assignments: states } }));
+  await page.route("**/api/v1/notifications/questionnaires", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
   await page.route("**/api/v1/notifications", (route) => route.fulfill({ json: { notifications, nextBefore: null } }));
 }
 
@@ -52,7 +53,8 @@ for (const width of [390, 1280]) {
       await expect(tasks.getByRole("heading", { level: 3 })).toHaveText(["Uskoro", "Kasnije", "Predano"]);
       await expect(tasks.getByRole("listitem").first()).toContainText("Sažetak o bliskom roku");
       await page.getByRole("group", { name: "Poredak" }).getByRole("button", { name: "Po kolegiju" }).click();
-      await expect(tasks.getByRole("heading", { level: 3 })).toHaveCount(0);
+      // By course the headings are the courses (a heading per course group), no longer the deadline sections.
+      await expect(tasks.getByRole("heading", { level: 3 })).toHaveText(["Izmišljeni kolegij medija"]);
       await expect(tasks.getByRole("listitem").first()).toContainText("Esej o dalekom roku");
       await axe(page);
     });

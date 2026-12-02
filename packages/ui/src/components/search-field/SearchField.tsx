@@ -50,6 +50,8 @@ export type SearchFieldProps = {
   suggestionsLabel?: string;
   /** Shown in the panel when it is open and there are no options (e.g. "Nema zadatka"). */
   emptyText?: string;
+  /** A quiet action under mptyText when there is no hit (e.g. enrol the course by its code). Needs mptyText. */
+  emptyAction?: { label: string; onSelect: () => void };
   onSelectSuggestion?: (item: SearchFieldItem, group: SearchFieldGroup) => void;
   /** Panel hangs from the right edge of the field (for a field at the end of a bar). */
   panelAlign?: "start" | "end";
@@ -84,13 +86,14 @@ function Cross() {
  */
 export function SearchField({
   label, placeholder, size = "medium", value, defaultValue = "", onChange, name, maxLength, disabled = false, autoFocus,
-  className, inputRef, resultCount, countText = String, suggestions, suggestionsLabel = t.suggestions, emptyText,
+  className, inputRef, resultCount, countText = String, suggestions, suggestionsLabel = t.suggestions, emptyText, emptyAction,
   onSelectSuggestion, panelAlign = "start", fill = false, enterChoosesFirst = false, openLabel = t.open, clearLabel = t.clear,
 }: SearchFieldProps) {
   const id = useId();
   const panelId = `${id}-panel`;
   const lens = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLInputElement | null>(null);
+  const skipOpen = useRef(false);
   const [inner, setInner] = useState(defaultValue);
   const [opened, setOpened] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
@@ -194,7 +197,7 @@ export function SearchField({
           aria-autocomplete={hasPanel ? "list" : undefined}
           aria-activedescendant={showPanel && active >= 0 ? `${id}-o${active}` : undefined}
           onChange={(event) => { setText(event.currentTarget.value); setPanelOpen(true); }}
-          onFocus={() => setPanelOpen(true)}
+          onFocus={() => { if (skipOpen.current) skipOpen.current = false; else setPanelOpen(true); }}
           onKeyDown={keyDown} />
         <span className={styles.count} aria-live="polite">{hasCount ? countText(resultCount) : ""}</span>
         <button type="button" className={styles.clear} aria-label={clearLabel} tabIndex={-1} disabled={disabled || text === ""}
@@ -204,9 +207,14 @@ export function SearchField({
         </button>
       </div>
       {showPanel && (
-        <div id={panelId} className={styles.panel} role="listbox" aria-label={suggestionsLabel}
-          onMouseDown={(event) => event.preventDefault()}>
-          {flat.length === 0 ? <p className={styles.empty}>{emptyText}</p> : null}
+        <div id={panelId} className={styles.panel} role={flat.length === 0 && emptyAction ? "group" : "listbox"} aria-label={suggestionsLabel}
+          onMouseDown={(event) => event.preventDefault()}
+          onKeyDown={(event) => { if (event.key === "Escape") { setPanelOpen(false); skipOpen.current = true; input.current?.focus(); skipOpen.current = false; } }}>
+          {flat.length === 0 ? <p className={emptyAction ? `${styles.empty} ${styles.emptyWithAction}` : styles.empty}>{emptyText}</p> : null}
+          {flat.length === 0 && emptyAction ? (
+            <button type="button" className={styles.emptyAction}
+              onClick={() => { setPanelOpen(false); emptyAction.onSelect(); }}>{emptyAction.label}</button>
+          ) : null}
           {(suggestions ?? []).map((group) => (
             group.items.length === 0 ? null : (
               <div key={group.id} role="group" aria-label={group.title}>

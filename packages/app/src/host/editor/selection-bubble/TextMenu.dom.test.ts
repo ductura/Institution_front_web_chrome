@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 // ED-91: the right-click menu in the text runs the same actions as the bubble. Every text here is invented.
 import { Editor } from "@tiptap/core";
-import { TextSelection } from "@tiptap/pm/state";
+import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { createEditorExtensionsV3 } from "@/editor";
+import { createEditorExtensionsV3, createEditorExtensionsV4 } from "@/editor";
 
 import { textMenuEntries } from "../toolbar/context-menu-model";
 import { requestedAction, requestSelectionAction } from "./selection-action-event";
@@ -28,16 +28,16 @@ afterEach(() => {
   document.body.innerHTML = ""; localStorage.clear();
 });
 
-async function mount(editable = true) {
+async function mount(editable = true, version: 3 | 4 = 3) {
   const place = document.createElement("div");
   document.body.append(place);
-  editor = new Editor({ element: place, editable, extensions: createEditorExtensionsV3(), content: { type: "doc", content: [{
+  editor = new Editor({ element: place, editable, extensions: version === 4 ? createEditorExtensionsV4() : createEditorExtensionsV3(), content: { type: "doc", content: [{
     type: "paragraph", attrs: { nodeId: "00000000-0000-4000-8000-000000000001" },
     content: [{ type: "text", text: "Izmišljena rečenica o vrtu." }] }] } });
   const host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
-  await act(async () => { root?.render(createElement(TextMenu, { editor: editor!, workId: WORK, version: 3 })); });
+  await act(async () => { root?.render(createElement(TextMenu, { editor: editor!, workId: WORK, version })); });
 }
 
 /** A keyboard right click (no pointer position) over the current selection. */
@@ -70,6 +70,7 @@ describe("TextMenu", () => {
     await mount();
     select(12, 12);
     await rightClick();
+    expect(item("Grafikon iz tablice: stupci")).toBeUndefined();
     await act(async () => { item("Za provjeru")!.click(); });
     expect(editor!.state.doc.textContent).toBe("Izmišljena [?] rečenica o vrtu.");
   });
@@ -92,6 +93,22 @@ describe("TextMenu", () => {
     editor!.state.doc.descendants((n) => { if (n.type.name === "quote") quotes.push(n.textContent); });
     expect(quotes).toEqual(["rečenica"]);
     expect(requestedAction(new CustomEvent("x", { detail: "cut" }))).toBeNull();
+  });
+
+  it("offers both chart types when opening the menu with a V4 table selected", async () => {
+    await mount(true, 4);
+    const at = editor!.state.doc.content.size;
+    await act(async () => {
+      const { state, view } = editor!;
+      const table = state.schema.nodes.table!.create({
+        rows: [["Naziv", "Broj"], ["A", "1"]], header: true, stripes: false, landscape: false,
+      });
+      const tr = state.tr.insert(at, table);
+      view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, at)));
+    });
+    expect((await rightClick()).defaultPrevented).toBe(true);
+    expect(item("Grafikon iz tablice: stupci")).toBeDefined();
+    expect(item("Grafikon iz tablice: linija")).toBeDefined();
   });
 
   it("keeps the browser's menu on Shift and in a work that cannot be written in", async () => {

@@ -90,8 +90,12 @@ export function scopeLine(words: number | null, range: ScopeRange): string | nul
  */
 export function scopeParts(words: number | null, range: ScopeRange): string[] | null {
   const parts: string[] = [];
-  if (words !== null) parts.push(`${groupDot(words)} ${pluralHr(words, "riječ", "riječi", "riječi")}`);
-  if (range !== null) {
+  if (words !== null && range !== null) {
+    // S1 (prototype renderStatus): "1.234 / 6.000 do 8.000 riječi" in one part when both are known.
+    parts.push(t.workspace.scopeCount.replace("{words}", groupDot(words)).replace("{min}", groupDot(range.min)).replace("{max}", groupDot(range.max)));
+  } else if (words !== null) {
+    parts.push(`${groupDot(words)} ${pluralHr(words, "riječ", "riječi", "riječi")}`);
+  } else if (range !== null) {
     parts.push(t.workspace.scopeRange.replace("{min}", groupDot(range.min)).replace("{max}", groupDot(range.max)));
   }
   // ED-48 (P2-24): "≈ n str." after the count and the range, as in the prototype; none before the first word.
@@ -148,6 +152,8 @@ export default function StatusBar({
   readOnly = false,
   length,
   children,
+  afterSave,
+  trailing,
   online,
   waiting = null,
   said = null,
@@ -156,6 +162,10 @@ export default function StatusBar({
   readOnly?: boolean;
   length?: { readonly words: number | null; readonly range: ScopeRange };
   children?: ReactNode;
+  /** S1 (prototype): right after the save chip, "Što se bilježi". */
+  afterSave?: ReactNode;
+  /** S1 (prototype): at the right edge, after everything else, "Poruka sebi". */
+  trailing?: ReactNode;
   online?: boolean;
   /** Offline only: what waits to be sent, as `waitingText` writes it. */
   waiting?: string | null;
@@ -174,10 +184,12 @@ export default function StatusBar({
         calm ? <SaveStatus state={shownSaveState(save)} blocked={save.blocked} online={online} waiting={waitingLine} live={false} />
           : <SaveState state={shownSaveState(save)} blocked={save.blocked} />
       )}
+      {afterSave}
       {calm ? <span className={styles.said} role="status">{said ?? ""}</span> : null}
       {scope === null ? null : <ScopeParts parts={scope} className={styles.scope} />}
       {length === undefined ? null : <ScopeAnnounce words={length.words} range={length.range} />}
       {children}
+      {trailing === undefined || trailing === null ? null : <span className={styles.trailing}>{trailing}</span>}
     </footer>
   );
 }

@@ -193,6 +193,11 @@ export function browserEvidenceSessionDeps(input: BrowserEvidenceInput): Evidenc
         source.addEventListener("online", listener);
         return () => source.removeEventListener("online", listener);
       },
+      // WEB-SAVE-STATUS-OFFLINE-UZROK: a step in flight stops showing SYNCING when the network goes.
+      onOffline: (listener) => {
+        source.addEventListener("offline", listener);
+        return () => source.removeEventListener("offline", listener);
+      },
     },
   };
 }

@@ -12,7 +12,7 @@ import { WorkMentorSections } from "@/components/editor/mentor/milestones/WorkMe
 import { RoundButton } from "./RoundButton";
 import { ReadOnlyMentor } from "@/components/editor/mentor/work-state/ReadOnlyMentor";
 import { appHref } from "@/components/shell/nav";
-import { anchorForSelection, placeAnchor, placeThreads } from "@/components/teacher/comment-place";
+import { anchorForSelection, commentBlocks, placeAnchor, placeThreads } from "@/components/teacher/comment-place";
 import LiveText, { liveStopped, openMarks, useLiveView } from "@/components/teacher/LiveText";
 import { liveWorkHref } from "@/components/teacher/LiveWorkFrame";
 import RecordLimits from "@/components/teacher/RecordLimits";
@@ -24,6 +24,7 @@ import ProposalsPanel from "../proposals/ProposalsPanel";
 import { TextElementsView } from "../text-elements/TextElements";
 import { textElementsMessages } from "../text-elements/messages.hr";
 import { elementsOfLive } from "../text-elements/model";
+import V4Blocks from "../submissions/v4-view/V4Blocks";
 import { useTextElements } from "../text-elements/useTextElements";
 import ProvenanceMap from "../provenance/ProvenanceMap";
 import { proposalsPort } from "../proposals/port";
@@ -51,7 +52,7 @@ import InterviewPage from "../interview/InterviewPage";
 import { interviewMessages } from "../interview/messages.hr";
 import { interviewPort } from "../interview/port";
 import ChangesSinceReview from "../changes-since-review/ChangesSinceReview";
-import { changesPort } from "../changes-since-review/port";
+import { teacherDetailChangesPort } from "../changes-since-review/port";
 import CommentBank from "../comment-bank/CommentBank";
 import { commentBankPort, draftCommentsPort } from "../comment-bank/port";
 import TeacherDirectEdit from "../direct-edit/TeacherDirectEdit";
@@ -139,7 +140,7 @@ function OpenWork({ documentId, path, view, session }: {
       replayHref={`${workHref}${VIEWS.replay.suffix}`} />;
   }
   if (view === "summary") {
-    // N-10 (WEB-2157): the summary as its own page; the origin map (N-10 br. 18) is another task.
+    // N-10 (WEB-2157): the summary as its own page; the origin map (ProvenanceMap) sits beside the text in the live work.
     return <SummaryPage key={documentId} port={summaryPort} documentId={documentId} workHref={workHref}
       signInHref={`${workHref}${VIEWS.summary.suffix}`} />;
   }
@@ -161,9 +162,18 @@ function OpenWork({ documentId, path, view, session }: {
   }
   // WEB-V13-NASTAVNIK-PREGLED: a slides work opens the slides reading, any other work this page.
   // WEB-V14-SHEET-SUBMIT: a spreadsheet work opens the read-only grid; every other kind falls through to the line above.
-  return <SheetOrWork key={documentId} documentId={documentId} path={path} fallback={
-    <SlidesOrWork documentId={documentId} path={path}
+  // The milestone review (approve, ask for a revision) is mounted in the slides and the sheet reading too, so a
+  // teacher can answer a stage a student submitted for any kind of work (WEB#1360).
+  const milestones = <KindMilestones documentId={documentId} />;
+  return <SheetOrWork key={documentId} documentId={documentId} path={path} below={milestones} fallback={
+    <SlidesOrWork documentId={documentId} path={path} below={milestones}
       fallback={<LiveWork documentId={documentId} workHref={workHref} session={session} />} />} />;
+}
+
+/** The milestone review of a slides or a spreadsheet work; the text work mounts it inside its own page. */
+function KindMilestones({ documentId }: { documentId: string }) {
+  const call = useMemo(() => createApi(), []);
+  return <WorkMilestones key={`milestones:${documentId}`} documentId={documentId} call={call} />;
 }
 
 function LiveWork({ documentId, workHref, session }: { documentId: string; workHref: string; session: SessionMark }) {
@@ -173,7 +183,7 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
   const summary = useProcessSummary(documentId, current, !stopped);
   const comments = useComments(documentId, current, !stopped);
   const textRef = useRef<HTMLDivElement>(null);
-  // WEB-2153: the shared reader shows only document v1; a v2/v3 text is read here, with citations and footnotes.
+  // WEB-2153: use the older text-elements route only when the live reader has not shown text.
   const elementsState = useTextElements(documentId, !stopped && view.document === null && view.connection === "retrying", current);
   // NAS-R19: a v3 text with citations or footnotes is drawn as elements whenever the shared reader holds it.
   const liveElements = useMemo(() => (stopped ? null : elementsOfLive(view.document)), [stopped, view.document]);
@@ -213,7 +223,8 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
             : <>
               {view.connection === "retrying" && view.document === null && <p role="alert">{workText.liveUnavailable}</p>}
               {elementsState.unavailable && <p role="status">{textElementsMessages.unavailable}</p>}
-              <LiveText view={view} marks={openMarks(placed)} textRef={textRef} onSelect={select} />
+              <LiveText view={view} marks={openMarks(placed)} textRef={textRef} onSelect={select}
+                renderV4={(document, marks) => <V4Blocks document={document} marks={marks} />} />
             </>}
           {!stopped && <ul className={linkStyles.links}>
             <li><a href={`${workHref}${VIEWS.review.suffix}`}>{reviewMessages.entry}</a></li>
@@ -235,7 +246,7 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
             {/* PM2-R04 (M6.4): direct edits; the setting is read from the server, writing waits for a route (TODO(ugovor)). */}
             <TeacherDirectEdit key={`direct:${documentId}`} assignmentId={documentId} port={editPort} segments={[]} writable={TEACHER_EDIT_WRITABLE} />
             <TeacherComments documentId={documentId} outcome={comments.outcome} placed={placed}
-              nodeOrder={view.document?.nodes ?? []} current={current} readOnly={view.document === null}
+              nodeOrder={view.document ? commentBlocks(view.document) : []} current={current} readOnly={view.document === null}
               draft={placeAnchor(view.document, draft) ? draft : null} revision={revision} insert={insertion}
               textRoot={() => textRef.current}
               onDraftDone={() => setDraft(null)}
@@ -253,7 +264,7 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
             <WorkMilestones key={`milestones:${documentId}`} documentId={documentId} call={rubricCall} />
             <ProposalsPanel documentId={documentId} send={proposalsPort} current={current} />
             {/* WEB-1704 (M6.7): changes since the last review, read from the server; marking only with a route. */}
-            <ChangesSinceReview key={`changes:${documentId}`} documentId={documentId} port={changesPort} />
+            <ChangesSinceReview key={`changes:${documentId}`} documentId={documentId} port={teacherDetailChangesPort} />
             <TeacherBibliographyHost documentId={documentId} submitted={view.submitted} />
             <SummaryCardBody outcome={summary.outcome} onReload={() => void summary.load()} />
             <ProvenanceMap documentId={documentId} />

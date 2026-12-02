@@ -61,16 +61,16 @@ const build = (doc: PMNode, hits: readonly SpellHit[], writing: boolean): Plugin
 export type SpellingOptions = { controller: SpellingController | null };
 
 /**
- * The plugin alone, so a host can register it on a running editor (ED-CIJELI: the work editor is built before the
- * check's controller exists). `isEditable` is read on every change: the check marks only while the text is writable.
+ * The plugin itself, for an editor that already runs (ED-PRAVOPIS: the work page registers it on the
+ * live editor). `writing` says whether the editor takes typing now; a read-only view marks nothing.
  */
-export function spellingPlugin(controller: SpellingController, isEditable: () => boolean): Plugin<PluginState> {
+export function spellingPlugin(controller: SpellingController, writing: () => boolean): Plugin<PluginState> {
   return new Plugin<PluginState>({
     key: spellingKey,
     state: {
-      init: (_c, state) => build(state.doc, computeHits(state.doc, controller, isEditable()), isEditable()),
+      init: (_c, state) => build(state.doc, computeHits(state.doc, controller, writing()), writing()),
       apply: (tr, prev, _old, next) => {
-        const now = isEditable();
+        const now = writing();
         if (!tr.docChanged && !tr.getMeta(REFRESH) && now === prev.writing) return prev;
         return build(next.doc, computeHits(next.doc, controller, now), now);
       },
@@ -91,7 +91,8 @@ export const Spelling = Extension.create<SpellingOptions>({
   addOptions() { return { controller: null }; },
   addProseMirrorPlugins() {
     const controller = this.options.controller;
-    return controller ? [spellingPlugin(controller, () => this.editor.isEditable)] : [];
+    if (!controller) return [];
+    return [spellingPlugin(controller, () => this.editor.isEditable)];
   },
 });
 

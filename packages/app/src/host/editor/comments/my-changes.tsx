@@ -1,9 +1,6 @@
 "use client";
 
-// ED-42 (paritet P2-13, D51/D69): „Što sam promijenio/la” for the student, from the "Više" menu of the
-// Comments card. It reads the existing route work.changes-since-review.get (the same one the
-// teacher's card reads) and lists the blocks exactly as the server gives them, in its order: nothing
-// is guessed on the client. A refused or failed read says so and offers to try again.
+// ED-42: students compare the last two distinct submitted revisions in server order.
 import { useEffect, useState } from "react";
 import { Button, Tag } from "@ductura/ui";
 
@@ -14,8 +11,8 @@ import { commentsHr as t } from "./messages.hr";
 
 export type MyChangeBlock = { readonly kind: string; readonly text: string; readonly change: "unchanged" | "removed" | "added" };
 export type MyChangesSnapshot = {
-  readonly reviewedRevision: number | null;
-  readonly currentRevision: number;
+  readonly fromRevision: number | null;
+  readonly toRevision: number | null;
   readonly changed: boolean;
   readonly blocks: readonly MyChangeBlock[];
 };
@@ -29,17 +26,19 @@ type Call = ReturnType<typeof createApi>;
 /** The real read over the generated client; a throw or a refusal is never shown as "no changes". */
 export async function readMyChanges(workId: string, call: Call = createApi()): Promise<MyChangesRead> {
   try {
-    const answer = await call("work.changes-since-review.get", { params: { documentId: workId }, query: undefined, body: undefined });
-    if (answer.ok) return { kind: "ready", snapshot: answer.body };
+    const answer = await call("work.submitted-round.get", { params: { documentId: workId }, query: undefined, body: undefined });
+    if (answer.ok) return validRound(answer.body) ? { kind: "ready", snapshot: answer.body } : { kind: "unavailable" };
     return { kind: answer.status === 401 ? "signedOut" : "unavailable" };
   } catch {
     return { kind: "unavailable" };
   }
 }
 
-/** The line above the list: since which reviewed version, or that no review exists yet. */
-export function sinceLine(s: MyChangesSnapshot): string {
-  return s.reviewedRevision === null ? t.myChangesNoReview(s.currentRevision) : t.myChangesSince(s.reviewedRevision, s.currentRevision);
+function validRound({ fromRevision, toRevision, changed, blocks }: MyChangesSnapshot): boolean {
+  if (toRevision !== null && toRevision < 1) return false;
+  if (fromRevision === null) return !changed && blocks.length === 0;
+  return fromRevision > 0 && toRevision !== null && fromRevision < toRevision
+    && changed === blocks.some((block) => block.change !== "unchanged");
 }
 
 /** Only the blocks that changed are listed; the unchanged ones are counted, not repeated. */
@@ -69,10 +68,13 @@ export function MyChanges({ workId, read }: { workId: string; read: ReadMyChange
       </>
     );
   }
+  const { fromRevision, toRevision } = state.snapshot;
+  if (toRevision === null) return <p>{t.myChangesNoSubmission}</p>;
+  if (fromRevision === null) return <p>{t.myChangesOneSubmission(toRevision)}</p>;
   const { shown, unchanged } = changedBlocks(state.snapshot);
   return (
     <>
-      <p className={styles.muted}>{sinceLine(state.snapshot)}</p>
+      <p className={styles.muted}>{t.myChangesRange(fromRevision, toRevision)}</p>
       {!state.snapshot.changed || shown.length === 0 ? <p>{t.myChangesNone}</p> : (
         <ol className={styles.list} aria-label={t.myChanges}>
           {shown.map((b) => (

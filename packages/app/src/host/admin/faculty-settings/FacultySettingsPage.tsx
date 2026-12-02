@@ -1,7 +1,7 @@
 "use client";
 
-import { ActionRow, Button, Card } from "@ductura/ui";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { ActionRow, Button, Card, Dialog, Notice } from "@ductura/ui";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { messagesHr } from "@/lib/i18n/messages.hr";
 import { appHref } from "@/components/index";
@@ -9,7 +9,8 @@ import { goToSignIn } from "@/client/api";
 
 import { useHost } from "../../context";
 import { facultySettingsMessages as t } from "./messages.hr";
-import { readThesisFormsPart, readThesisSettingsPart, summariseThesisForms } from "./thesis-read";
+import { readThesisFormsPart, readThesisSettingsPart, summariseThesisForms, type ThesisSettings } from "./thesis-read";
+import { saveThesisSettings } from "./thesis-write";
 import {
   readRetentionPart, readRulesPart, readThresholdsPart, summariseRetention, summariseRules, summariseThresholds, type Part,
 } from "./read";
@@ -50,7 +51,70 @@ function Panel<T>({ title, read, link, children }: {
   );
 }
 
-/** NF-7 OA-2: the administrator's one place for the faculty's settings; reads only, three cards. */
+/** The one writable setting: the switch is changed only after the dialog's confirmation, and the outcome is said either way. */
+function ThesisSettingsBody({ initial }: { initial: ThesisSettings }) {
+  const { base } = useHost();
+  const [current, setCurrent] = useState(initial);
+  const [asking, setAsking] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [problem, setProblem] = useState<string | undefined>(undefined);
+  const [done, setDone] = useState<string | null>(null);
+  // Held from the click until the check-read has finished, so a second save never overlaps the first one's read-back.
+  const busy = useRef(false);
+  const target = !current.mentorConsentRequired;
+  const run = async () => {
+    if (busy.current) return;
+    busy.current = true;
+    setSaving(true);
+    setProblem(undefined);
+    try {
+      await attempt();
+    } finally {
+      busy.current = false;
+      setSaving(false);
+    }
+  };
+  const attempt = async () => {
+    const out = await saveThesisSettings(target);
+    if (out.kind === "saved") {
+      setCurrent(out.value);
+      setAsking(false);
+      setDone(out.value.mentorConsentRequired ? t.thesisSettings.savedOn : t.thesisSettings.savedOff);
+    } else if (out.kind === "signedOut") {
+      goToSignIn(appHref(base, "/ustanova/postavke"));
+    } else if (out.kind === "unavailable") {
+      // The answer may have been lost after the server applied the change: read it back before saying anything.
+      const again = await readThesisSettingsPart();
+      if (again.kind !== "ready") setProblem(t.thesisSettings.unconfirmed);
+      else {
+        setCurrent(again.value);
+        if (again.value.mentorConsentRequired === target) { setAsking(false); setDone(target ? t.thesisSettings.savedOn : t.thesisSettings.savedOff); }
+        else setProblem(t.thesisSettings.failed);
+      }
+    } else {
+      setProblem(out.kind === "denied" ? t.denied : t.thesisSettings.invalid);
+    }
+  };
+  return (
+    <>
+      <p>{current.mentorConsentRequired ? t.thesisSettings.consentOn : t.thesisSettings.consentOff}</p>
+      <p>{current.changedAt === null ? t.thesisSettings.neverChanged : t.thesisSettings.changed(date.format(new Date(current.changedAt)))}</p>
+      <p>{t.thesisSettings.note}</p>
+      {done !== null && <Notice tone="info"><span role="status">{done}</span></Notice>}
+      <ActionRow><Button tone="secondary" onClick={() => { setDone(null); setProblem(undefined); setAsking(true); }}>{t.thesisSettings.change}</Button></ActionRow>
+      <Dialog open={asking} title={t.thesisSettings.dialogTitle} dismissible={!saving} error={problem}
+        onClose={() => setAsking(false)}
+        actions={<>
+          <Button tone="secondary" onClick={() => { if (!saving) setAsking(false); }} aria-disabled={saving || undefined}>{t.thesisSettings.cancel}</Button>
+          <Button busy={saving} onClick={() => void run()}>{saving ? t.thesisSettings.saving : target ? t.thesisSettings.confirmOn : t.thesisSettings.confirmOff}</Button>
+        </>}>
+        <p>{target ? t.thesisSettings.dialogOn : t.thesisSettings.dialogOff}</p>
+      </Dialog>
+    </>
+  );
+}
+
+/** NF-7 OA-2: the administrator's one place for the faculty's settings; four cards read, only the thesis switch is saved. */
 export default function FacultySettingsPage() {
   const { base } = useHost();
   return (
@@ -106,13 +170,7 @@ export default function FacultySettingsPage() {
         }}
       </Panel>
       <Panel title={t.thesisSettings.title} read={readThesisSettingsPart}>
-        {(value) => (
-          <>
-            <p>{value.mentorConsentRequired ? t.thesisSettings.consentOn : t.thesisSettings.consentOff}</p>
-            <p>{value.changedAt === null ? t.thesisSettings.neverChanged : t.thesisSettings.changed(date.format(new Date(value.changedAt)))}</p>
-            <p>{t.thesisSettings.note}</p>
-          </>
-        )}
+        {(value) => <ThesisSettingsBody initial={value} />}
       </Panel>
       <p><a href={appHref(base, "/ustanova/postavke/asistent")}>{t.assistant.title}</a></p>
     </>

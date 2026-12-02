@@ -1,61 +1,78 @@
 "use client";
 
-import { useState } from "react";
-import { Button, Dialog, Select } from "@ductura/ui";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Button, Popover, type PopoverProps } from "@ductura/ui";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 
-import { numberedHeadings, type NumberedHeading } from "@/editor/chapter-numbers";
+import { crossReferenceTargets } from "@/editor/cross-references";
 import { crossReferenceMessages as t } from "./messages.hr";
-
-const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+import styles from "./CrossReferenceDialog.module.css";
 
 type CrossReferenceDialogProps = {
   document: ProseMirrorNode;
+  anchor: HTMLElement | null;
   onClose: () => void;
 } & (
-  | { mode: "insert"; onInsert: (targetId: string) => boolean }
+  | { mode: "insert"; getAnchorRect: NonNullable<PopoverProps["getAnchorRect"]>; onInsert: (targetId: string) => boolean }
   | { mode: "read"; targetId: string; onFollow: (targetId: string) => void; onRemove?: () => boolean }
 );
 
-function labelOf(target: NumberedHeading): string {
-  return `${t.heading} ${target.number} ${target.title}`.trimEnd();
-}
-
-/** Uses the current headings to resolve the target id and the displayed number. */
 export function CrossReferenceDialog(props: CrossReferenceDialogProps) {
-  const [selection, setSelection] = useState("");
-  const [error, setError] = useState<string>();
-  const selectedId = props.mode === "insert" ? selection : props.targetId;
-  const targets = numberedHeadings(props.document).filter(
-    (heading): heading is NumberedHeading & { id: string } => heading.id !== null && UUID_V4.test(heading.id),
-  );
-  const target = targets.find((candidate) => candidate.id === selectedId);
-  const remove = props.mode === "read" ? props.onRemove : undefined;
+  const [error, setError] = useState(false);
+  const firstOption = useRef<HTMLButtonElement>(null);
+  const anchor = useMemo(() => ({ current: props.anchor }), [props.anchor]);
+  const targets = crossReferenceTargets(props.document);
+
+  useEffect(() => {
+    if (props.mode !== "insert") return;
+    const frame = requestAnimationFrame(() => { firstOption.current?.focus({ preventScroll: true }); });
+    return () => cancelAnimationFrame(frame);
+  }, [props.mode]);
 
   function finish(applied: boolean) {
     if (applied) props.onClose();
-    else setError(t.unavailable);
+    else setError(true);
   }
 
+  if (props.mode === "read") {
+    const target = targets.find(({ id }) => id === props.targetId);
+    const remove = props.onRemove;
+    return (
+      <Popover open label={t.title} anchor={anchor} onClose={props.onClose}>
+        <h3 className={styles.title}>{t.title}</h3>
+        <p className={styles.text}>
+          {target ? (target.group === "chapters" ? `${t.heading} ${target.label}` : target.label) : t.missing}
+        </p>
+        {target && <p className={styles.hint}>{t.hint}</p>}
+        {error && <p className={styles.error} role="alert">{t.unavailable}</p>}
+        <div className={styles.actions}>
+          {target && <Button tone="quiet" className={styles.button} onClick={() => props.onFollow(target.id)}>{t.follow}</Button>}
+          {remove && <Button tone="quiet" className={styles.button} onClick={() => finish(remove())}>{t.remove}</Button>}
+        </div>
+      </Popover>
+    );
+  }
+
+  const options = targets.filter(({ inPicker }) => inPicker);
+  const sections = Object.entries(t.groups).map(([group, label]) => ({
+    label,
+    items: options.filter((target) => target.group === group),
+  })).filter(({ items }) => items.length > 0);
+  const first = sections[0]?.items[0];
   return (
-    <Dialog open title={t.title} error={error} onClose={props.onClose} actions={<>
-      <Button tone="quiet" onClick={props.onClose}>{t.close}</Button>
-      {props.mode === "insert"
-        ? <Button disabled={!target} onClick={() => {
-            if (target) finish(props.onInsert(target.id));
-          }}>{t.insert}</Button>
-        : <>
-            {remove && <Button tone="quiet" onClick={() => finish(remove())}>{t.remove}</Button>}
-            {target && <Button onClick={() => props.onFollow(target.id)}>{t.follow}</Button>}
-          </>}
-    </>}>
-      {props.mode === "read"
-        ? <p>{target ? labelOf(target) : t.missing}</p>
-        : targets.length === 0
-          ? <p>{t.empty}</p>
-          : <Select label={t.target} placeholder={t.choose} hint={t.hint} value={target ? selectedId : ""}
-              options={targets.map((candidate) => ({ value: candidate.id, label: labelOf(candidate) }))}
-              onChange={(event) => { setSelection(event.target.value); setError(undefined); }} />}
-    </Dialog>
+    <Popover open label={t.title} anchor={anchor} getAnchorRect={props.getAnchorRect} onClose={props.onClose}>
+      <h3 className={styles.title}>{t.title}</h3>
+      <p className={styles.hint}>{t.hint}</p>
+      {error && <p className={styles.error} role="alert">{t.unavailable}</p>}
+      {options.length === 0 && <p className={styles.hint}>{t.empty}</p>}
+      {sections.map(({ label, items }) => (
+        <section aria-label={label} key={label}>
+          <h4 className={styles.title}>{label}</h4>
+          {items.map((target) => <Button key={target.id} className={styles.option} tone="quiet"
+            ref={target === first ? firstOption : undefined}
+            onClick={() => finish(props.onInsert(target.id))}>{target.label}</Button>)}
+        </section>
+      ))}
+    </Popover>
   );
 }

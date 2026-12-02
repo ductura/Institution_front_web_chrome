@@ -6,6 +6,7 @@ import rough from "roughjs";
 
 import { DEFAULT_INTERFACE_LOCALE, messagesFor, type InterfaceLocale } from "../../../../../../src/lib/i18n/locale";
 
+import { EDGE_FOOTER, edgeLink } from "./edge";
 import h from "./Hero.module.css";
 import { GRAPHITE } from "./How";
 import s from "./Institutions.module.css";
@@ -163,7 +164,7 @@ export function Institutions({ locale = DEFAULT_INTERFACE_LOCALE }: { locale?: I
                   <p>{t.onboarding.body}</p>
                 </div>
                 <div className={s.actions}>
-                  <a className={`${h.button} ${h.primary}`} href="#">
+                  <a className={`${h.button} ${h.primary}`} {...edgeLink(`${EDGE_FOOTER.contact}#ustanove`)}>
                     {t.contact}
                   </a>
                   <button type="button" className={`${s.link} ${s.flip}`} aria-pressed="false" data-x="flip">

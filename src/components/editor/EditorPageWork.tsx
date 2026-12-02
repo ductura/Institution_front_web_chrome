@@ -35,8 +35,9 @@ import { LocalDocumentProvider, LocalEditor, useLocalEditor, useLocalPending, us
 import { offlineWaitingText, reconnectShown, reconnectText } from "./save-level";
 import { EditorHelpDialogs, useEditorHelp, type EditorHelpView } from "./help/EditorHelp";
 import { EditorHelpMenu } from "./help/EditorHelpMenu";
+import helpStyles from "./help/EditorHelp.module.css";
+import editorLayoutStyles from "./layout/Layout.module.css";
 import { EditorNotices } from "./help/EditorNotices";
-import { ToolbarRow } from "./ToolbarRow";
 import { AssistantComingSoonCard } from "./assistant/coming-soon/AssistantComingSoonCard";
 import { EditorSourceProofs } from "./sources/proofs/editor-source-proofs";
 import StatusBar from "./StatusBar";
@@ -53,9 +54,12 @@ import { CoverCardMount } from "./pages/cover-card-mount";
 
 /** A host's toolbar for the tools slot; it is mounted inside the document provider. */
 export type ToolbarSlot = (ctx: {
-  workPartsKey: string; footnoteDialog?: FootnoteDialogComponent;
+  workPartsKey: string; assignmentId: string; documentId: string; footnoteDialog?: FootnoteDialogComponent;
   /** The server-confirmed schema version of the work; footnotes open only for 3. */
   confirmedWorkSchemaVersion?: number;
+  trailingTools: ReactNode;
+  openHelp: (view: EditorHelpView) => void;
+  openCommands: () => void;
 }) => ReactNode;
 
 /** What a host section is given: the live editor, the ids of the work and the state of its session. */
@@ -166,10 +170,12 @@ export default function EditorPageWork({
   course,
   title,
   topBar,
+  headerNote,
   length,
   sessionControls,
   renderPdf,
   statusExtra,
+  statusTrailing,
   useSupplements,
   triggers,
   literature,
@@ -187,12 +193,15 @@ export default function EditorPageWork({
   course: string;
   title: string;
   topBar?: ReactNode;
+  headerNote?: ReactNode;
   length?: ComponentProps<typeof StatusBar>["length"];
   sessionControls?: (work: Extract<OpenRead, { kind: "ready" }>) => ReactNode;
   /** The host's PDF download in the print preview (WEB-1803). */
   renderPdf?: RenderPdf;
   /** Rendered at the end of the status bar, inside the document provider (host/editor/status). */
   statusExtra?: ReactNode;
+  /** S1 (prototype): the host's "Poruka sebi" at the right edge of the status bar; not shown to a submitted work. */
+  statusTrailing?: ReactNode;
   /** The rehearsal's extra rows; a hook of the host, constant for the page's life. */
   useSupplements?: () => SubmissionRehearsalProps["supplements"];
   /** The host's "@" and "/" menus with the sources of the work; without it the menus open without sources (WEB-2123). */
@@ -222,7 +231,7 @@ export default function EditorPageWork({
 
   if (read.kind !== "ready") {
     return (
-      <EditorPage course={course} title={title} topBar={topBar} status={<StatusBar save={null} length={length} />}>
+      <EditorPage course={course} title={title} topBar={topBar} banner={headerNote} status={<StatusBar save={null} length={length} />}>
         <Note read={read} assignmentId={assignmentId} base={base} onRetry={() => setAttempt((n) => n + 1)} />
       </EditorPage>
     );
@@ -233,9 +242,9 @@ export default function EditorPageWork({
       {/* The confirmed schema version is part of the key: another version mounts a new sheet (PIL-K-SHEMA-V3). */}
       <LocalDocumentProvider key={`${read.session.tag}:${read.scope}:${read.documentId}:${read.schemaVersion ?? ""}`} scope={read.scope} documentId={read.documentId} assignmentId={assignmentId} session={read.session} schemaVersion={read.schemaVersion}
         startContent={startContent ? () => startContent(assignmentId) : undefined}>
-        <WorkSurface course={course} title={title} topBar={topBar} length={length}
+        <WorkSurface course={course} title={title} topBar={topBar} headerNote={headerNote} length={length}
           assignmentId={assignmentId} documentId={read.documentId} scope={read.scope} session={read.session} schemaVersion={read.schemaVersion} lastSignedAt={read.lastSignedAt} saveSummary={Boolean(sessionControls)} renderPdf={renderPdf} hostSections={hostSections} leftSections={leftSections} footnoteDialog={footnoteDialog} toolbar={toolbar} triggers={triggers} literature={literature}
-          statusExtra={statusExtra} useSupplements={useSupplements} />
+          statusExtra={statusExtra} statusTrailing={statusTrailing} useSupplements={useSupplements} />
         {sessionControls?.(read)}
       </LocalDocumentProvider>
     </>
@@ -244,10 +253,11 @@ export default function EditorPageWork({
 
 const noSupplements = (): SubmissionRehearsalProps["supplements"] => undefined;
 
-function WorkSurface({ course, title, topBar, length, assignmentId, documentId, scope, session, schemaVersion, lastSignedAt, saveSummary, renderPdf, hostSections, leftSections, footnoteDialog, toolbar, triggers, literature, statusExtra, useSupplements }: {
+function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, documentId, scope, session, schemaVersion, lastSignedAt, saveSummary, renderPdf, hostSections, leftSections, footnoteDialog, toolbar, triggers, literature, statusExtra, statusTrailing, useSupplements }: {
   course: string;
   title: string;
   topBar?: ReactNode;
+  headerNote?: ReactNode;
   length?: ComponentProps<typeof StatusBar>["length"];
   assignmentId: string;
   documentId: string;
@@ -258,6 +268,8 @@ function WorkSurface({ course, title, topBar, length, assignmentId, documentId, 
   saveSummary: boolean;
   renderPdf?: RenderPdf;
   statusExtra?: ReactNode;
+  /** S1 (prototype): the host's "Poruka sebi" at the right edge of the status bar; not shown to a submitted work. */
+  statusTrailing?: ReactNode;
   useSupplements?: () => SubmissionRehearsalProps["supplements"];
   triggers?: (work: { documentId: string }) => ReactNode;
   /** The host's list of the work's sources above the proofs in the sources card (WEB-2123). */
@@ -291,21 +303,36 @@ function WorkSurface({ course, title, topBar, length, assignmentId, documentId, 
   const reconnected = useReconnected(online, pending, pending === 0 || (state === "SYNCED" && receiptVerified));
   const help = useEditorHelp();
   const [view, setView] = useState<EditorHelpView | null>(null);
-  // ED-CIJELI B42: the Upute group's "Promijeni pomoć u tekstu" opens the same dialog as the Pomoć menu.
+  // ED-CIJELI B42: the Upute group opens the Pomoc dialog (writing view) through a request.
   useHelpViewRequest(setView);
+  const [guideTarget, setGuideTarget] = useState<HTMLDivElement | null>(null);
+  const workPartsKey = `ductura.editor.work-parts:${JSON.stringify([scope, documentId])}`;
+  const trailingTools = <>
+    <EditorHelpMenu onSelect={setView} guideTarget={guideTarget} />
+    {!signedOut && <WorkPrintExport documentId={documentId} title={title} renderPdf={renderPdf} open={printOpen} onOpenChange={setPrintOpen} overlayTarget={guideTarget} />}
+  </>;
   return (
-    <EditorPanelLayout title={title} leftSections={typeof leftSections === "function" ? leftSections({ documentId }) : leftSections} header={topBar ?? <p>{course} / {title}</p>}
-      tools={<EditorCommands><ToolbarRow more={editorHelpHr.more}>
-        {(() => {
-          const workPartsKey = `ductura.editor.work-parts:${JSON.stringify([scope, documentId])}`;
-          return toolbar ? toolbar({ workPartsKey, footnoteDialog, confirmedWorkSchemaVersion: schemaVersion })
-            : <EditorToolbar footnoteDialog={footnoteDialog} workPartsKey={workPartsKey} confirmedWorkSchemaVersion={schemaVersion} />;
-        })()}
-        <EditorHelpMenu onSelect={setView} />
-        {!signedOut && <WorkPrintExport documentId={documentId} title={title} renderPdf={renderPdf} open={printOpen} onOpenChange={setPrintOpen} />}
-      </ToolbarRow></EditorCommands>}
-      status={<StatusBarLive evidence length={length} online={saveSummary ? online : undefined} pending={pending} liveWords={Boolean(statusExtra)}>{statusExtra}</StatusBarLive>}
-      rightSections={{ sources: <>{literature?.({ documentId })}<EditorSourceProofs assignmentId={assignmentId} documentId={documentId} bibliography={literature === undefined} /></>,
+    <EditorPanelLayout title={title} headerNote={headerNote} focusInTools={Boolean(toolbar)} leftSections={typeof leftSections === "function" ? leftSections({ documentId }) : leftSections}
+      header={<>
+        <a className={editorLayoutStyles.skipEditor} href="#tekst-rada" onClick={(event) => {
+          if (!editor || editor.isDestroyed || !editor.isEditable) return;
+          event.preventDefault();
+          editor.commands.focus();
+        }}>Preskoči na tekst rada</a>
+        {topBar ?? <p>{course} / {title}</p>}
+      </>}
+      tools={toolbar ? <EditorCommands>{(commandTrigger, openCommands) => <div className={helpStyles.toolbar} data-student-tools="">
+        {toolbar({ workPartsKey, assignmentId, documentId, footnoteDialog, confirmedWorkSchemaVersion: schemaVersion, openHelp: setView, openCommands,
+          trailingTools: <>{trailingTools}{commandTrigger}</> })}
+        <div ref={setGuideTarget} style={{ display: "contents" }} />
+      </div>}</EditorCommands> : <EditorCommands><div className={helpStyles.toolbar}>
+        <EditorToolbar footnoteDialog={footnoteDialog} workPartsKey={workPartsKey} confirmedWorkSchemaVersion={schemaVersion} />
+        {trailingTools}
+      </div></EditorCommands>}
+      status={<StatusBarLive evidence length={length} online={saveSummary ? online : undefined} pending={pending} liveWords={Boolean(statusExtra)}
+        onRecorded={() => setView("recorded")}
+        trailing={submitted || signedOut ? null : statusTrailing}>{statusExtra}</StatusBarLive>}
+      rightSections={{ sources: <>{literature?.({ documentId })}<EditorSourceProofs assignmentId={assignmentId} documentId={documentId} bibliography={!literature} /></>,
         comments: hostSections?.comments ? hostSections.comments(ctx) : <CommentPanel documentId={documentId} session={session} />,
         review: hostSections?.review?.(ctx),
         instructions: hostSections?.upute?.(ctx),
@@ -324,6 +351,7 @@ function WorkSurface({ course, title, topBar, length, assignmentId, documentId, 
         ? [{ kind: "offline", savingLocally, resumesSync: true, waiting: pending ? offlineWaitingText(pending) : null }]
         : reconnected ? [{ kind: "reconnected", sending: reconnectText(pending) }] : []} />
       {hostSections?.sheetTop?.(ctx)}
+      <span id="tekst-rada" tabIndex={-1} />
       <LocalEditor lastSignedAt={lastSignedAt} />
       {triggers ? triggers({ documentId }) : <TriggerPopover editor={editor} />}
       <EditorHelpDialogs view={view} onClose={() => setView(null)} help={help} documentId={documentId} assignmentId={assignmentId}

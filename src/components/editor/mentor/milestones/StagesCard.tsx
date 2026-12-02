@@ -3,6 +3,8 @@
 import { Button, DataTable, Details, Dialog, Tag, TextArea, TextField } from "@ductura/ui";
 import { useCallback, useRef, useState } from "react";
 
+import BankPicker from "../../../../../packages/app/src/host/teacher/comment-bank/BankPicker";
+import type { CommentBankPort } from "../../../../../packages/app/src/host/teacher/comment-bank/model";
 import { zagrebParts } from "@/components/summary/zagreb-time";
 import { zagrebInstant, zagrebLocalMinute } from "@/lib/i18n/zagreb";
 
@@ -12,6 +14,10 @@ import { mayDecide, mayDelete, optionalText, approvedCount, stageDot } from "./s
 import { approveStage, deleteStage, readStages, renameStage, requestStageRevision, type Stage } from "./stages-api";
 import { stagesHr as t } from "./stages-messages.hr";
 import { useMentorRead, type MentorAccess } from "./useMentorRead";
+
+/** Limits of the revision note and of the approval message (characters). */
+const REVISION_LIMIT = 2000;
+const APPROVAL_LIMIT = 1000;
 
 type Failure = { ok: false; status: number };
 type Done = { ok: true; body?: Stage } | Failure;
@@ -28,7 +34,7 @@ function DateLine({ label, iso, days = false }: { label: string; iso: string | n
 }
 
 /** The "Etape" card of the mentor work header (WEB-1520). Only the mentor (`mentor`) decides or edits. */
-export function StagesCard({ mentor, onSessionEnd, ...rest }: MentorAccess & { mentor: boolean }) {
+export function StagesCard({ mentor, bank, onSessionEnd, ...rest }: MentorAccess & { mentor: boolean; bank?: CommentBankPort }) {
   // A finished session draws no section: the shell takes the person to the AAI@EduHr sign-in.
   const [ended, setEnded] = useState(false);
   const endSession = useCallback(() => { setEnded(true); onSessionEnd(); }, [onSessionEnd]);
@@ -69,7 +75,7 @@ export function StagesCard({ mentor, onSessionEnd, ...rest }: MentorAccess & { m
       </li>)}
     </ol>}
     {mentor && status === "ready" && <Button tone="quiet" onClick={() => setEditing(true)}>{t.edit}</Button>}
-    {decide && <DecideDialog {...decide} access={access} onClose={() => setDecide(null)} onSaved={(saved) => { replace(saved); setDecide(null); }} />}
+    {decide && <DecideDialog {...decide} access={access} bank={bank} onClose={() => setDecide(null)} onSaved={(saved) => { replace(saved); setDecide(null); }} />}
     {editing && <EditStages stages={stages} access={access} onClose={() => setEditing(false)}
       onSaved={replace} onDeleted={(id) => setData((list) => list && { milestones: list.milestones.filter((item) => item.id !== id) })} />}
   </Details>;
@@ -97,13 +103,14 @@ function useAction(access: MentorAccess) {
   return { run, saving, error, setError };
 }
 
-function DecideDialog({ stage, kind, access, onClose, onSaved }: {
-  stage: Stage; kind: "revision" | "approve"; access: MentorAccess; onClose: () => void; onSaved: (saved: Stage) => void;
+function DecideDialog({ stage, kind, access, bank, onClose, onSaved }: {
+  stage: Stage; kind: "revision" | "approve"; access: MentorAccess; bank?: CommentBankPort; onClose: () => void; onSaved: (saved: Stage) => void;
 }) {
   const { run, saving, error, setError } = useAction(access);
   const [text, setText] = useState("");
   const [due, setDue] = useState("");
   const revision = kind === "revision";
+  const limit = revision ? REVISION_LIMIT : APPROVAL_LIMIT;
 
   const submit = async () => {
     if (revision) {
@@ -124,8 +131,9 @@ function DecideDialog({ stage, kind, access, onClose, onSaved }: {
       <Button disabled={saving} onClick={() => void submit()}>{saving ? t.saving : revision ? t.send : t.confirm}</Button>
     </>}>
     <p><strong>{stage.title}</strong></p>
-    <TextArea label={revision ? t.revisionComment : t.approveMessage} value={text} maxLength={revision ? 2000 : 1000} disabled={saving}
+    <TextArea label={revision ? t.revisionComment : t.approveMessage} value={text} maxLength={limit} disabled={saving}
       onChange={(event) => { setText(event.target.value); setError(undefined); }} />
+    <BankPicker value={text} limit={limit} port={bank} disabled={saving} onChange={(next) => { setText(next); setError(undefined); }} />
     {revision
       ? <TextField label={t.revisionDue} type="datetime-local" value={due} disabled={saving} hint={t.revisionDueHint}
         onChange={(event) => { setDue(event.target.value); setError(undefined); }} />

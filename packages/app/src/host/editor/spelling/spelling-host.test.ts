@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-// ED-CIJELI (spell.js): the host puts the wavy underline on a running editor, answers the Prikaz requests and
-// stays quiet when the dictionary cannot load. The dictionary load is faked; the engine itself is tested beside it.
+// ED-CIJELI (spell.js): the host puts the wavy underline on a running editor and removes it with the host. The Prikaz
+// items share the controller (active-spelling.test.ts). The dictionary load is faked; the engine itself is tested beside it.
 import { Editor, type JSONContent } from "@tiptap/core";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -9,13 +9,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
 import { createEditorExtensionsV4 } from "../../../../../editor-core/src/editor/schema";
 import { hitsOf, spellingKey } from "@/components/editor/spelling/plugin";
-import { requestSpellingNext, requestSpellingToggle, SPELLING_STATE_CHANGED } from "./spelling-request";
 
 let current: Editor | null = null;
 let loader: () => Promise<{ correct(w: string): boolean; suggest(w: string): string[] }> =
   async () => ({ correct: (w) => w !== "pogrijeska", suggest: () => ["pogreška"] });
 vi.mock("@/components/editor/LocalDocument", () => ({ useLocalEditor: () => current }));
-vi.mock("@/components/editor/spelling/engine", () => ({ loadHrSpeller: () => loader() }));
+vi.mock("@/components/editor/spelling/engine", async (importActual) => ({ ...(await importActual<object>()), loadHrSpeller: () => loader() }));
 const toasts: string[] = [];
 vi.mock("../../student/toast/StudentToasts", () => ({ useStudentToast: () => (text: string) => { toasts.push(text); } }));
 const { SpellingHost } = await import("./SpellingHost");
@@ -63,39 +62,11 @@ describe("SpellingHost", () => {
     root = null;
     expect(spellingKey.getState(current!.state)).toBeUndefined();
   });
-
-  it("switches the check off and on again from the Prikaz request, with the prototype's toasts", async () => {
-    await render();
-    const states: string[] = [];
-    document.addEventListener(SPELLING_STATE_CHANGED, (e) => states.push((e as CustomEvent<{ status: string }>).detail.status));
-    expect(requestSpellingToggle()).toBe(true);
-    await settle();
-    expect(toasts.at(-1)).toBe("Pravopis je isključen.");
-    expect(hitsOf(current!.state)).toHaveLength(0);
-    expect(states).toContain("off");
-    requestSpellingToggle();
-    await settle();
-    expect(hitsOf(current!.state)).toHaveLength(1);
-  });
-
-  it("jumps to the next marked word and says where it is", async () => {
-    await render();
-    expect(requestSpellingNext()).toBe(true);
-    expect(toasts.at(-1)).toBe("Pravopis: 1 od 1, „pogrijeska”");
-    const { from, to } = current!.state.selection;
-    expect(current!.state.doc.textBetween(from, to)).toBe("pogrijeska");
-  });
-
   it("says once that the dictionary could not be loaded and leaves the text unmarked", async () => {
     loader = async () => { throw new Error("no dictionary"); };
     await render();
     expect(toasts).toEqual(["Pravopis se nije mogao učitati u ovom prikazu."]);
     expect(hitsOf(current!.state)).toHaveLength(0);
     loader = async () => ({ correct: (w) => w !== "pogrijeska", suggest: () => ["pogreška"] });
-  });
-
-  it("takes no request when no work is open", () => {
-    expect(requestSpellingToggle()).toBe(false);
-    expect(requestSpellingNext()).toBe(false);
   });
 });

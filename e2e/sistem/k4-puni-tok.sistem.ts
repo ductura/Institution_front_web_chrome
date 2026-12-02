@@ -2,8 +2,8 @@ import { randomUUID } from 'node:crypto';
 
 import { expect, test } from '@playwright/test';
 
-import { app, webOrigin } from './stog';
-import { describePageOnFailure, signInDemoStudent, signInThroughPreloader } from './student';
+import { app, demoTeacherHome, webOrigin } from './stog';
+import { describePageOnFailure, expectDemoSession, signInDemoStudent, signInThroughPreloader } from './student';
 import { createFreshAssignment, enrolAndStartWork, postFromPage as post } from './svjez-zadatak';
 
 describePageOnFailure();
@@ -27,7 +27,8 @@ test('PM2-R10: nastavnik stvara zadatak i kod, student se upisuje i piše, oba v
 
     const { assignmentId, code } = await test.step('Nastavnik stvara kolegij, zadatak i kod za upis', async () => {
       await signInThroughPreloader(teacher, 'demo-teacher');
-      await expect(teacher).toHaveURL(`${webOrigin}${app('/nastavnik')}`);
+      await expect(teacher).toHaveURL(`${webOrigin}${demoTeacherHome}`);
+      await expectDemoSession(teacher, 'teacher');
 
       const { assignmentId, code } = await createFreshAssignment(teacher, { courseName, title: assignmentTitle });
 

@@ -1,5 +1,8 @@
 export { Button, type ButtonProps } from "./components/Button";
 export { Card, type CardProps } from "./components/Card";
+export { ListRow, ListRows, type ListRowProps, type ListRowsProps } from "./components/list-row";
+export { SectionPanel, type SectionPanelProps } from "./components/section-panel";
+export { ActionCard, type ActionCardMore, type ActionCardPrimary, type ActionCardProps } from "./components/action-card";
 export { Checkbox, type CheckboxProps } from "./components/Checkbox";
 export { CommandPalette, usePaletteShortcut, type CommandPaletteProps } from "./components/command-palette/CommandPalette";
 export { fold, visibleCommands, type Command } from "./components/command-palette/palette-logic";
@@ -87,7 +90,7 @@ export { AccessDenied, type AccessDeniedLabels, type AccessDeniedProps, type Acc
 export { EditorOnboarding, editorOnboardingMessages } from "./components/onboarding/EditorOnboarding";
 export { ShortcutList, ShortcutListDialog, useShortcutListKey, type ShortcutListDialogProps, type ShortcutListProps } from "./components/shortcut-list/ShortcutList";
 export { opensShortcutList, spokenKeys, visibleGroups, type ShortcutEntry, type ShortcutListGroup } from "./components/shortcut-list/shortcut-list-model";
-export { NotificationBell, announcement as notificationAnnouncement, badgeText as notificationBadgeText, type NotificationBellLabels, type NotificationBellProps, type NotificationEntry } from "./components/notifications";
+export { NotificationBell, announcement as notificationAnnouncement, badgeText as notificationBadgeText, type NotificationBellLabels, type NotificationBellProps, type NotificationEntry, type NotificationGroup, type NotificationKind } from "./components/notifications";
 export {
   Wizard, advance as wizardAdvance, finishCheck as wizardFinishCheck, jumpTo as wizardJumpTo, retreat as wizardRetreat,
   setValue as wizardSetValue, startState as wizardStart,

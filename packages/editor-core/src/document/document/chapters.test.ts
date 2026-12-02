@@ -52,6 +52,14 @@ describe("deriveChapters: input classes", () => {
     expect(deriveChapters(doc(h(1, 3))).chapters[0]).toMatchObject({ path: [0, 0, 1], parentId: null });
   });
 
+  it("EDF-3: a work without a level 1 heading is numbered from its highest level", () => {
+    expect(numbers(doc(h(1, 2), p(2), h(3, 2)))).toEqual(["1", "2"]);
+    expect(numbers(doc(h(1, 2), h(2, 3), h(3, 2), h(4, 3), h(5, 3)))).toEqual(["1", "1.1", "2", "2.1", "2.2"]);
+    expect(numbers(doc(h(1, 3), h(2, 3)))).toEqual(["1", "2"]);
+    // The path keeps the real levels for the form check.
+    expect(deriveChapters(doc(h(1, 2), h(2, 2))).chapters[1]).toMatchObject({ level: 2, path: [0, 2], number: "2" });
+  });
+
   it("parent is the nearest earlier heading of a lower level", () => {
     const { chapters } = deriveChapters(doc(h(1, 1), h(2, 2), h(3, 3), h(4, 2), h(5, 1)));
     expect(chapters.map((c) => c.parentId)).toEqual([null, id(1), id(2), id(1), null]);

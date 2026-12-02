@@ -8,14 +8,15 @@ import { useRef, useState } from "react";
 import { Button, Dialog } from "@ductura/ui";
 
 import { useLocalEditor } from "../../../../../../src/components/editor/LocalDocument.tsx";
-import { confirmImport, previewImport } from "../../../../../../src/client/import.ts";
+import { confirmImport, previewImport, reviewDocxImport, type ImportPreview } from "../../../../../../src/client/import.ts";
 import { useDialogRequest } from "../../../../../../src/components/editor/commands/dialog-request.ts";
 
 import { announceImportConfirmed } from "../../shared/document-history/import-confirmed-event";
-import { afterConfirm, afterNotebook, afterPreview, editorContent, notebookContent, START, type ImportState } from "./import-model";
+import { afterConfirm, afterNotebook, afterPreview, editorContent, notebookContent, START, summarizeDocxReview, type ImportState } from "./import-model";
 import { ipynbHr } from "./ipynb/messages.hr";
 import { IPYNB_MAX_BYTES } from "./ipynb/parse";
 import { importHostHr as t } from "./messages.hr";
+import { CloudVersions } from "./CloudVersions";
 
 /** The file as text; null when it cannot be read. (jsdom's File has no `text()`, so FileReader is the fallback.) */
 const readText = (file: Blob): Promise<string | null> =>
@@ -25,6 +26,26 @@ const readText = (file: Blob): Promise<string | null> =>
     reader.onerror = () => resolve(null);
     reader.readAsText(file);
   });
+
+function DocxReviewSummary({ review }: { review: ImportPreview["docxReview"] }) {
+  const labels = t.docxReview;
+  if (!review) return <p>{labels.unavailable}</p>;
+
+  const { present, omitted } = summarizeDocxReview(review);
+  const elements = (Object.keys(present) as (keyof typeof present)[]).filter((kind) => present[kind] > 0);
+  return (
+    <>
+      <h4>{labels.present}</h4>
+      {elements.length === 0 ? <p>{labels.noSpecialElements}</p> : (
+        <ul>{elements.map((kind) => <li key={kind}>{labels.count(labels.names[kind], present[kind])}</li>)}</ul>
+      )}
+      <h4>{labels.omitted}</h4>
+      {omitted.length === 0 ? <p>{labels.noOmissions}</p> : (
+        <ul>{omitted.map(({ omittedKind, count }) => <li key={omittedKind}>{labels.count(labels.omittedNames[omittedKind], count)}</li>)}</ul>
+      )}
+    </>
+  );
+}
 
 type Api = NonNullable<Parameters<typeof previewImport>[2]>;
 type Props = { documentId: string; api?: Api };
@@ -57,7 +78,15 @@ export function ImportHost({ documentId, api }: Props) {
       return setState(text === null ? { step: "choose", error: ipynbHr.refused.unreadable } : file.size > IPYNB_MAX_BYTES ? { step: "choose", error: ipynbHr.refused.tooLarge } : afterNotebook(file.name, text));
     }
     const result = await previewImport(documentId, file, api);
-    if (mine === latest.current) setState(afterPreview(result));
+    if (mine !== latest.current) return;
+    setState(afterPreview(result));
+    if (result.kind === "preview" && result.preview.format === "docx") {
+      const docxReview = await reviewDocxImport(documentId, file, api);
+      if (mine !== latest.current || !docxReview) return;
+      setState((current) => current.step === "preview" && current.preview === result.preview
+        ? { ...current, preview: { ...current.preview, docxReview } }
+        : current);
+    }
   };
   const confirm = async () => {
     if (state.step !== "preview") return;
@@ -132,6 +161,10 @@ export function ImportHost({ documentId, api }: Props) {
             <section aria-labelledby="uvoz-pregled" data-import-preview="">
               <h3 id="uvoz-pregled">{t.previewHeading}</h3>
               <p>{t.previewMeta(preview.fileName ?? preview.format.toUpperCase(), preview.words)}</p>
+              {preview.format === "docx" && <>
+                <DocxReviewSummary review={preview.docxReview} />
+                <p>{t.docxReview.confirmText}</p>
+              </>}
               <div tabIndex={0} role="region" aria-label={t.previewHeading}>
                 {preview.blocks.map((block, index) => <p key={index}>{block.children.map((child) => child.text).join("")}</p>)}
               </div>
@@ -141,6 +174,7 @@ export function ImportHost({ documentId, api }: Props) {
             <label htmlFor="uvoz-datoteka">{t.file}</label>
             <input ref={input} id="uvoz-datoteka" type="file" accept=".docx,.pdf,.ipynb" aria-describedby="uvoz-greska" />
             <p>{ipynbHr.hint}</p>
+            <CloudVersions documentId={documentId} call={api} onPreview={(next) => setState({ step: "preview", preview: next })} />
           </>}
           <p id="uvoz-greska" role="alert">{error}</p>
         </Dialog>

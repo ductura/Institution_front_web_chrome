@@ -8,7 +8,7 @@
  * by the same code (PRODUCT §5 rule 5). The text is the last state the
  * student published, read through one `startLiveReader`, which shows only
  * the exact document its ETag names. It is React text, read-only: nothing
- * here writes to the document (D-34). The connection line speaks about this
+ * here writes to the document (D-34). The host supplies the rich v4 renderer. The connection line speaks about this
  * page's own requests, never about the student (4.12 t. 8). Written with
  * `createElement` like `SummaryCard`, so the unit test renders it.
  *
@@ -27,10 +27,10 @@ import { watchSessionEnd, type SessionWatch } from "@/client/session-end";
 import type { SessionMark } from "@/client/session-marks";
 import { blockRuns } from "@/components/shell/manuscript-blocks";
 import SheetFrame from "@/components/shell/SheetFrame";
-import type { DocumentNode, DocumentSource } from "@/domain/document";
+import type { CanonicalDocumentV4, DocumentNode, DocumentSource } from "@/domain/document";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
-import { blockSegments, blockText, type LiveAtom, type LiveBlock, type LiveTextDocument, type TextRange } from "./comment-place";
+import { blockSegments, blockText, commentBlocks, type LiveAtom, type LiveBlock, type LiveTextDocument, type TextRange } from "./comment-place";
 import styles from "./LiveWorkView.module.css";
 import type { PlacedThread } from "./TeacherComments";
 
@@ -45,6 +45,19 @@ const TONE: Record<LiveView["connection"], string> = {
 /** True once nothing more is shown: the session ended here or the work is not this account's. */
 export function liveStopped(view: LiveView): boolean {
   return view.connection === "signedOut" || view.connection === "notFound";
+}
+
+function showsSubmission(view: LiveView): boolean {
+  return !liveStopped(view) && view.document !== null && view.submitted;
+}
+
+/** The connection belongs to this reader, or labels the immutable submitted revision. */
+export function LiveTextStatus({ view }: { view: LiveView }) {
+  const submitted = showsSubmission(view);
+  return h("p", { className: styles.status },
+    h("span", { className: "sync-chip", "data-tone": submitted ? "ok" : TONE[view.connection], role: "status" },
+      h("span", { className: "sync-chip__dot", "aria-hidden": "true" }),
+      submitted ? t.submitted : t.connection[view.connection]));
 }
 
 /** The ranges marked over the text: every placed comment thread that is not resolved. */
@@ -63,7 +76,7 @@ function sourceName(sources: readonly DocumentSource[], sourceId: string): strin
 /** The words an atom of a v3 text reads as, in its place (INT-26); the history's own forms. */
 export function atomLabel(atom: LiveAtom, doc: LiveTextDocument): string {
   if (atom.type === "footnote") return ` [${t.footnote}: ${atom.text}]`;
-  const sources = doc.schemaVersion === 3 ? doc.sources : [];
+  const sources = doc.schemaVersion === 1 ? [] : doc.sources;
   if (atom.type === "citation") return ` [${sourceName(sources, atom.sourceId)}${atom.locator ? `, ${atom.locator}` : ""}]`;
   const target = doc.nodes.find((n) => n.id === atom.targetId);
   const heading = target?.type === "heading" ? blockText(target).trim() : "";
@@ -72,13 +85,15 @@ export function atomLabel(atom: LiveAtom, doc: LiveTextDocument): string {
 
 function Block({ node, ranges, doc }: { node: LiveBlock; ranges: readonly TextRange[]; doc: LiveTextDocument }) {
   const children = blockSegments(node, ranges).map((segment, i) => {
-    if ("atom" in segment) return h("span", { key: i, "data-atom": segment.atom.type }, atomLabel(segment.atom, doc));
+    if ("atom" in segment) return h("span", { key: i, "data-atom": segment.atom.type },
+      segment.atom.type === "inlineFormula" ? segment.atom.tex : atomLabel(segment.atom, doc));
     let content: ReactNode = segment.text;
     if (segment.marks.includes("italic")) content = h("em", null, content);
     if (segment.marks.includes("bold")) content = h("strong", null, content);
     return segment.marked ? h("mark", { key: i, className: styles.mark }, content) : h("span", { key: i }, content);
   });
-  if (node.type === "paragraph" || node.type === "quote") return h("p", { "data-node-id": node.id }, ...children);
+  if (node.type === "codeBlock") return h("pre", { "data-node-id": node.id }, ...children);
+  if (node.type === "paragraph" || node.type === "quote" || node.type === "orderedItem") return h("p", { "data-node-id": node.id }, ...children);
   if (node.type === "bulletItem") return h("li", { "data-node-id": node.id }, ...children);
   // The page has its own h1, so the work's levels 1 to 3 are h2 to h4.
   const heading = node.level === 1 ? "h2" : node.level === 2 ? "h3" : "h4";
@@ -120,14 +135,18 @@ export type LiveTextProps = {
   textRef?: Ref<HTMLDivElement>;
   /** The teacher's selection, to comment on it (B-10). Handlers never enter the markup. */
   onSelect?: () => void;
+  /** The app host supplies its rich v4 renderer inside the verified live sheet. */
+  renderV4?: (document: CanonicalDocumentV4, marks: readonly TextRange[]) => ReactNode;
+  /** The workspace shell already contains the status and the shared sheet theme switch. */
+  controlsInShell?: boolean;
 };
 
 /** The connection line, the sheet with the text, and the note beside a shown text. */
-export default function LiveText({ view, marks, heading, textRef, onSelect }: LiveTextProps) {
+export default function LiveText({ view, marks, heading, textRef, onSelect, renderV4, controlsInShell = false }: LiveTextProps) {
   const stopped = liveStopped(view);
   // DAN-332: the submitted revision is never labelled live, and once shown it
   // keeps its label through this page's own failed requests (#826 A5).
-  const submitted = !stopped && view.document !== null && view.submitted;
+  const submitted = showsSubmission(view);
   const placeholder = (line: string) => h("p", { className: "manuscript__placeholder" }, line);
   let text: ReactNode;
   if (stopped) text = placeholder(t.connection[view.connection]);
@@ -137,39 +156,32 @@ export default function LiveText({ view, marks, heading, textRef, onSelect }: Li
       h(Block, { key: node.id, node, ranges: marks.filter((r) => r.nodeId === node.id), doc });
     // Consecutive bullet items are one list, quote paragraphs one block quote (E1).
     // A v3 block has the same four types; only its children differ, which Block reads.
-    text = blockRuns(doc.nodes as readonly LiveBlock[] as readonly DocumentNode[]).map((run) =>
-      run.kind === "list" ? h("ul", { key: run.items[0]!.id }, ...run.items.map(block))
-        : run.kind === "quote" ? h("blockquote", { key: run.items[0]!.id }, ...run.items.map(block))
-        : block(run.node));
+    text = doc.schemaVersion === 4
+      ? (renderV4 ? renderV4(doc, marks) : commentBlocks(doc).map(block))
+      : blockRuns(doc.nodes as readonly DocumentNode[]).map((run) =>
+        run.kind === "list" ? h("ul", { key: run.items[0]!.id }, ...run.items.map(block))
+          : run.kind === "quote" ? h("blockquote", { key: run.items[0]!.id }, ...run.items.map(block))
+          : block(run.node));
   } else text = placeholder(view.empty ? t.empty : t.loading);
 
   return h(
     Fragment,
     null,
-    h(
-      "p",
-      { className: styles.status },
-      h(
-        "span",
-        { className: "sync-chip", "data-tone": submitted ? "ok" : TONE[view.connection], role: "status" },
-        h("span", { className: "sync-chip__dot", "aria-hidden": "true" }),
-        submitted ? t.submitted : t.connection[view.connection],
-      ),
-    ),
-    h(
-      SheetFrame,
-      null,
-      heading,
-      h("div", {
-        ref: textRef,
-        className: `manuscript ${styles.text}`,
-        role: "document",
-        "aria-label": t.documentLabel,
-        "aria-busy": view.connection === "loading",
-        onMouseUp: onSelect,
-        onKeyUp: onSelect,
-      }, text),
-    ),
+    controlsInShell ? null : h(LiveTextStatus, { view }),
+    h(SheetFrame, {
+      showThemeSwitch: !controlsInShell,
+      children: h(Fragment, null,
+        heading,
+        h("div", {
+          ref: textRef,
+          className: `manuscript ${styles.text}`,
+          role: "document",
+          "aria-label": t.documentLabel,
+          "aria-busy": view.connection === "loading",
+          onMouseUp: onSelect,
+          onKeyUp: onSelect,
+        }, text)),
+    }),
     // The note speaks about a shown text, so it stands only beside one.
     !stopped && view.document ? h("p", { className: styles.note }, submitted ? t.submittedNote : t.note) : null,
   );

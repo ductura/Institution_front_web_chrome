@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { createEditorExtensionsV2, tiptapToCanonicalV2 } from "@/editor";
 import { triggerItems } from "@/components/editor/triggers/items";
 import {
-  addSourceAt, addSourceTransaction, citationCount, editSourceTransaction, linkPlaceTransaction, listedSources, mentionSources,
+  addSourceAt, addSourceTransaction, citationCount, citedSourcesIn, editSourceTransaction, linkPlaceTransaction, listedSources, mentionSources,
   nextPlace, placeExcerpt, plainCitationPlaces, unsourcedCitationPlaces, removeSourceTransaction, sourceDraftOf,
 } from "./mention-model";
 
@@ -167,4 +167,19 @@ it("counts typed citations with the '[izvor]' markers, as the text marks do", ()
   const places = unsourcedCitationPlaces(state.doc);
   expect(places.map((p) => p.marker)).toEqual([false, true]);
   expect(places.map((p) => p.pos)).toEqual([...places.map((p) => p.pos)].sort((a, b) => a - b));
+});
+
+describe("citedSourcesIn", () => {
+  const schema = getSchema(createEditorExtensionsV2());
+  const doc = schema.nodeFromJSON({ type: "doc", attrs: { sources: [book] }, content: [{
+    type: "paragraph", attrs: { nodeId: "00000000-0000-4000-8000-000000000001" },
+    content: [{ type: "text", text: "Izmišljeno " }, { type: "citation", attrs: { sourceId: ID, locator: "3" } }] }] });
+  it("finds the sources cited in the range", () => {
+    expect([...citedSourcesIn(doc, 0, doc.content.size)]).toEqual([ID]);
+    expect([...citedSourcesIn(doc, 0, 2)]).toEqual([]);
+  });
+  it("keeps bounds from a longer, earlier document inside this one instead of throwing", () => {
+    expect([...citedSourcesIn(doc, 0, doc.content.size + 500)]).toEqual([ID]);
+    expect([...citedSourcesIn(doc, doc.content.size + 100, doc.content.size + 500)]).toEqual([]);
+  });
 });

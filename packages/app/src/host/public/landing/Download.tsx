@@ -1,6 +1,6 @@
 import { DEFAULT_INTERFACE_LOCALE, messagesFor, type InterfaceLocale } from "../../../../../../src/lib/i18n/locale";
 
-import { EDGE_DOWNLOADS_LINK, EDGE_FOOTER, EDGE_HOME_LINK, EDGE_LINK, edgeLink } from "./edge";
+import { EDGE_FOOTER, EDGE_HOME_LINK, EDGE_LINK, EDGE_MACOS_LINK, EDGE_WINDOWS_LINK, edgeLink } from "./edge";
 import s from "./Download.module.css";
 import h from "./Hero.module.css";
 import { Mark } from "./Mark";
@@ -19,10 +19,10 @@ export function Download({ locale = DEFAULT_INTERFACE_LOCALE }: Props) {
         <h2 id="pr">{t.title}</h2>
         <p>{t.body}</p>
         <div className={`${h.buttons} ${s.buttons}`}>
-          <a className={`${h.button} ${h.primary}`} {...EDGE_DOWNLOADS_LINK}>
+          <a className={`${h.button} ${h.primary}`} {...EDGE_WINDOWS_LINK}>
             {t.windows}
           </a>
-          <a className={`${h.button} ${h.outline}`} {...EDGE_DOWNLOADS_LINK}>
+          <a className={`${h.button} ${h.outline}`} {...EDGE_MACOS_LINK}>
             {t.macos}
           </a>
         </div>

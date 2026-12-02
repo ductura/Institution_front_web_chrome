@@ -6,8 +6,9 @@ import type { HeadingLevel, NodeId, VersionedDocument } from "./schema";
  * chapters from here, never from a second projection.
  *
  * Read from the canonical document, never stored: a chapter is its heading,
- * keyed by the heading's stable block id, so an edit elsewhere never renames,
- * renumbers or reparents it. Pure, so it is tested without an editor.
+ * keyed by the heading's stable block id, so an edit elsewhere never renames
+ * or reparents it; only a heading of a new shallowest level shifts the labels
+ * (EDF-3). Pure, so it is tested without an editor.
  */
 
 /**
@@ -59,6 +60,11 @@ export function deriveChapters(
   // The latest heading seen at each level, for the parent of a deeper one.
   const latest: (NodeId | null)[] = [null, null, null];
   let own: NodeId[] = preambleBlockIds;
+  // EDF-3: a work without a level 1 heading (chapters as level 2, the template's form) is numbered from
+  // its highest level, "1", "2", not "0.1", "0.2". The path keeps the levels; only the label drops the
+  // levels no heading of the work uses.
+  let shallowest = 3;
+  for (const node of document.nodes) if (node.type === "heading") shallowest = Math.min(shallowest, node.level);
 
   for (const node of document.nodes) {
     if (node.type !== "heading") {
@@ -78,7 +84,7 @@ export function deriveChapters(
       blockId: node.id,
       level: node.level,
       path,
-      number: profile.label([...path]),
+      number: profile.label(path.slice(shallowest - 1)),
       title: node.children
         .map((child) => child.text)
         .join("")

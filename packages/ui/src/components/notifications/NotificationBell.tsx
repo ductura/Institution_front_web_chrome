@@ -1,10 +1,23 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 
-import { Popover } from "../popover";
-import { announcement, badgeText } from "./notification-logic";
+import { RailIcon, type RailIconName } from "../side-shell/rail-icons";
+import { SegmentedControl } from "../segmented/SegmentedControl";
+import { announcement, badgeText, groupEntries, type NotificationGroup } from "./notification-logic";
 import styles from "./NotificationBell.module.css";
+
+/**
+ * What a line is about, for its icon. The first five are the kinds the server's inbox has today
+ * (assignment_version, deadline_reminder, comment_posted, submission_recorded, course_handover).
+ * "questionnaire" is the place kept for questionnaire_opened (SRV #1167, not merged): nothing in the
+ * app produces it yet, so no entry of this kind is ever drawn from invented data.
+ */
+export type NotificationKind = "assignment" | "deadline" | "comment" | "submission" | "course" | "questionnaire";
+
+const KIND_ICON: Record<NotificationKind, RailIconName> = {
+  assignment: "layers", deadline: "calendar", comment: "comment", submission: "submitted", course: "courses", questionnaire: "questionnaire",
+};
 
 export type NotificationEntry = {
   id: string;
@@ -15,6 +28,10 @@ export type NotificationEntry = {
   read: boolean;
   /** Where it leads (the work); a plain link, so it works without script too. */
   href: string;
+  /** What it is about; a plain bell when the host does not say. */
+  kind?: NotificationKind | undefined;
+  /** When it came, as an ISO instant: the panel groups by it (Danas, Jučer, Ranije). */
+  at?: string | undefined;
 };
 
 export type NotificationBellLabels = {
@@ -27,6 +44,19 @@ export type NotificationBellLabels = {
   unreadMark: string;
   /** Read out when the count changes without a reload. */
   changed: (unread: number) => string;
+  /** The panel's heading and the name of its close button. */
+  title: string;
+  close: string;
+  groups: Record<NotificationGroup, string>;
+  /** The "Sve / Nepročitane" choice: its name and the two options (the second with the count). */
+  filter: string;
+  filterAll: string;
+  filterUnread: (unread: number) => string;
+  /** Shown instead of the list when the choice is "unread" and nothing is. */
+  allRead: string;
+  markAll: string;
+  /** The name of the tick on one line, from the line's text. */
+  markOne: (text: string) => string;
 };
 
 export type NotificationBellProps = {
@@ -36,23 +66,39 @@ export type NotificationBellProps = {
   labels: NotificationBellLabels;
   /** A click on an entry: the host marks it read and leads to the work. */
   onOpenEntry: (entry: NotificationEntry) => void;
-  /** Whether the list starts open (the catalogue and tests). */
+  /** The tick of one line: marked read without leaving the panel. */
+  onMarkRead?: (entry: NotificationEntry) => void;
+  /** "Označi sve pročitanim". */
+  onMarkAll?: () => void;
+  /** Whether the panel starts open (the catalogue and tests). */
   defaultOpen?: boolean;
+  /** The moment the groups are counted from (tests and the catalogue pin it). */
+  now?: Date;
 };
 
+/** The panel pushes the page aside on a wide screen (the shell reads this attribute); narrower, it floats over it. */
+const PAGE_ATTRIBUTE = "data-obavijesti";
+const FLOATS_BELOW = "(max-width: 1099.98px)";
+
 /**
- * The bell of the shell (WEB-1702): a button with the count of unread
- * notifications and a list that opens under it. The count is in the button's
- * name and a polite live region says when it changes, so a screen reader
- * learns of a new notification without a reload; an unread entry carries a
- * word, not only a colour. The live region has no status role: the bell sits
- * in the shell of every page, and the page's own status stays the only one.
+ * The bell of the glass rail (WEB-1702, VIZ-OBAVIJESTI): the last place above the avatar, with a blue
+ * cut-out badge, and a panel that comes out of the right edge by a mask. The panel holds the choice
+ * "Sve / Nepročitane", the lines grouped by day, a tick on each unread line and "Označi sve pročitanim".
+ * The count is in the button's name and a polite live region says when it changes, so a screen reader
+ * learns of a new notification without a reload; an unread line carries a word, not only a colour. The
+ * live region has no status role: the bell sits in the shell of every page, and the page's own status stays
+ * the only one. Esc closes the panel and the focus goes back to the bell.
  */
-export function NotificationBell({ entries, unread, status, labels, onOpenEntry, defaultOpen = false }: NotificationBellProps) {
+export function NotificationBell({ entries, unread, status, labels, onOpenEntry, onMarkRead, onMarkAll, defaultOpen = false, now }: NotificationBellProps) {
   const [open, setOpen] = useState(defaultOpen);
-  const anchor = useRef<HTMLButtonElement>(null);
+  const [filter, setFilter] = useState<"all" | "unread">("all");
+  const root = useRef<HTMLSpanElement>(null);
+  const bell = useRef<HTMLButtonElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const previous = useRef<number | null>(null);
+  const userOpened = useRef(false);
   const [said, setSaid] = useState("");
+  const panelId = useId();
 
   useEffect(() => {
     if (status === "ready") {
@@ -61,40 +107,129 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
     }
   }, [unread, status, labels]);
 
+  const close = (toBell: boolean) => {
+    setOpen(false);
+    if (toBell) bell.current?.focus();
+  };
+
+  // Esc closes; on a screen where the panel floats, a press outside it closes too (on a wide one the page stays in use beside it).
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented || document.querySelector("dialog[open]")) return;
+      close(true);
+    };
+    const onDown = (event: PointerEvent) => {
+      if (!window.matchMedia(FLOATS_BELOW).matches) return;
+      if (event.target instanceof Node && root.current?.contains(event.target) !== true) setOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onDown);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onDown);
+    };
+  }, [open]);
+
+  // The page makes room while the panel is open.
+  useEffect(() => {
+    const html = document.documentElement;
+    if (open) html.setAttribute(PAGE_ATTRIBUTE, "open");
+    else html.removeAttribute(PAGE_ATTRIBUTE);
+    return () => html.removeAttribute(PAGE_ATTRIBUTE);
+  }, [open]);
+
+  // Opened by the person: the focus goes in, to the heading (the first thing the panel says).
+  useEffect(() => {
+    if (open && userOpened.current) heading.current?.focus();
+  }, [open]);
+
+  const toggle = () => {
+    userOpened.current = true;
+    setOpen((was) => !was);
+  };
+
+  const keepFocus = () => {
+    // A line that leaves the "unread" view takes the focus with it: the panel's heading keeps it.
+    if (filter === "unread") heading.current?.focus();
+  };
+
   const badge = badgeText(unread);
+  const groups = groupEntries(entries, filter, now ?? new Date());
+  let order = 0;
   return (
-    <span className={styles.root}>
-      <button ref={anchor} type="button" className={styles.button} aria-haspopup="dialog" aria-expanded={open}
-        aria-label={unread > 0 ? labels.buttonWithCount(unread) : labels.button} onClick={() => setOpen((o) => !o)}>
-        <svg aria-hidden="true" focusable="false" viewBox="0 0 16 16" width="18" height="18" fill="none" stroke="currentColor"
-          strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M3.5 11.5h9l-1.2-1.6V6.5a3.3 3.3 0 0 0-6.6 0v3.4zM6.5 13.5a1.5 1.5 0 0 0 3 0" />
-        </svg>
-        {badge !== "" && <span className={styles.badge} aria-hidden="true">{badge}</span>}
+    <span ref={root} className={styles.root}>
+      <button ref={bell} type="button" className={styles.button} aria-haspopup="dialog" aria-expanded={open} aria-controls={panelId}
+        aria-label={unread > 0 ? labels.buttonWithCount(unread) : labels.button} onClick={toggle}>
+        <span className={styles.ico}>
+          <RailIcon name="bell" className={styles.icon} />
+          {badge !== "" && <span className={styles.badge} aria-hidden="true">{badge}</span>}
+        </span>
+        <span className={styles.label} aria-hidden="true">{labels.button}</span>
       </button>
       <span aria-live="polite" aria-atomic="true" className={styles.live}>{said}</span>
-      <Popover open={open} anchor={anchor} label={labels.panel} onClose={() => setOpen(false)}>
-        {status === "unavailable" ? (
-          <p className={styles.note}>{labels.unavailable}</p>
-        ) : entries.length === 0 ? (
-          <p className={styles.note}>{labels.empty}</p>
-        ) : (
-          <ul className={styles.list}>
-            {entries.map((entry) => (
-              <li key={entry.id}>
-                <a className={styles.entry} data-read={entry.read} href={entry.href}
-                  onClick={() => { setOpen(false); onOpenEntry(entry); }}>
-                  <span className={styles.text}>{entry.text}</span>
-                  <span className={styles.meta}>
-                    {!entry.read && <strong className={styles.unread}>{labels.unreadMark}</strong>}
-                    <time>{entry.when}</time>
-                  </span>
-                </a>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Popover>
+      <div id={panelId} className={styles.panel} role="dialog" aria-label={labels.panel} data-open={open ? "true" : "false"} inert={!open}>
+        <div className={styles.head}>
+          <h2 ref={heading} tabIndex={-1} className={styles.title}>{labels.title}</h2>
+          <button type="button" className={styles.iconButton} aria-label={labels.close} onClick={() => close(true)}>
+            <RailIcon name="close" className={styles.icon} />
+          </button>
+        </div>
+        {status === "ready" && entries.length > 0 ? (
+          <SegmentedControl className={styles.filter} label={labels.filter} value={filter} onChange={(v) => setFilter(v === "unread" ? "unread" : "all")}
+            options={[{ value: "all", label: labels.filterAll }, { value: "unread", label: labels.filterUnread(unread) }]} />
+        ) : null}
+        <div className={styles.body}>
+          {status === "unavailable" ? (
+            <p className={styles.note}>{labels.unavailable}</p>
+          ) : entries.length === 0 ? (
+            <div className={styles.empty}>
+              <RailIcon name="bellOff" className={styles.emptyIcon} />
+              <p>{labels.empty}</p>
+            </div>
+          ) : groups.length === 0 ? (
+            <p className={styles.note}>{labels.allRead}</p>
+          ) : (
+            groups.map((group) => (
+              <section key={group.group} aria-label={labels.groups[group.group]} className={styles.group}>
+                <h3 className={styles.groupName}>{labels.groups[group.group]}</h3>
+                <ul className={styles.list}>
+                  {group.entries.map((entry) => (
+                    <li key={entry.id} className={styles.item} data-read={entry.read} data-kind={entry.kind} style={{ "--i": order++ } as CSSProperties}>
+                      <a className={styles.entry} data-read={entry.read} href={entry.href}
+                        onClick={() => { setOpen(false); onOpenEntry(entry); }}>
+                        <span className={styles.kind} aria-hidden="true">
+                          <RailIcon name={entry.kind !== undefined ? KIND_ICON[entry.kind] : "bell"} className={styles.kindIcon} />
+                        </span>
+                        <span className={styles.text}>{entry.text}</span>
+                        <time className={styles.when} dateTime={entry.at}>{entry.when}</time>
+                        <span className={styles.meta}>
+                          {!entry.read && <strong className={styles.unread}>{labels.unreadMark}</strong>}
+                          {!entry.read && <span className={styles.dot} aria-hidden="true" />}
+                        </span>
+                      </a>
+                      {!entry.read && onMarkRead !== undefined ? (
+                        <button type="button" className={styles.tick} aria-label={labels.markOne(entry.text)}
+                          onClick={() => { onMarkRead(entry); keepFocus(); }}>
+                          <RailIcon name="check" className={styles.icon} />
+                        </button>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))
+          )}
+        </div>
+        {status === "ready" && unread > 0 && onMarkAll !== undefined ? (
+          <div className={styles.foot}>
+            <button type="button" className={styles.markAll} onClick={() => { onMarkAll(); keepFocus(); }}>
+              <RailIcon name="checks" className={styles.icon} />
+              {labels.markAll}
+            </button>
+          </div>
+        ) : null}
+      </div>
     </span>
   );
 }

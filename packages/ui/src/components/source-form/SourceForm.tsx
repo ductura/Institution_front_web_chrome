@@ -12,7 +12,6 @@ import styles from "./SourceForm.module.css";
 export type SourceFormAction = "save" | "cite";
 export type SourceFormProps = {
   open: boolean;
-  anchor: RefObject<HTMLElement | null>;
   onClose: () => void;
   onSubmit: (source: SourceDraft, action: SourceFormAction) => void;
   /** Seed for a new opening or an edit. Remount to replace the draft while open. */
@@ -22,8 +21,10 @@ export type SourceFormProps = {
   pending?: boolean;
   disabled?: boolean;
   error?: string;
-  floating?: boolean;
-};
+} & (
+  | { embedded: true; anchor?: never; floating?: never }
+  | { embedded?: false; anchor: RefObject<HTMLElement | null>; floating?: boolean }
+);
 
 type Errors = Record<string, string>;
 const typeOptions = sourceTypes.map((value) => ({ value, label: t[value] }));
@@ -67,7 +68,7 @@ function Contributors({ editor = false, initial = [], errors, clearErrors }: {
   );
 }
 
-function SourceFields({ anchor, floating, initial, editing, allowCite, pending, disabled, error, onClose, onSubmit }: SourceFormProps) {
+function SourceFields({ anchor, floating, embedded, initial, editing, allowCite, pending, disabled, error, onClose, onSubmit }: SourceFormProps) {
   const [type, setType] = useState<SourceType>(initial?.type ?? "book");
   const [errors, setErrors] = useState<Errors>({});
   const form = useRef<HTMLFormElement>(null);
@@ -89,17 +90,22 @@ function SourceFields({ anchor, floating, initial, editing, allowCite, pending, 
   }
 
   const initialFields: Partial<Record<(typeof fieldsByType)[SourceType][number], string>> = initial?.type === type ? initial : {};
+  const title = <TextField label={t.title} name="title" required defaultValue={initial?.title} error={errors.title} />;
+  const year = <TextField label={t.year} name="year" required inputMode="numeric" defaultValue={initial?.year} error={errors.year} />;
+  const authors = <Contributors initial={initial?.authors} errors={errors} clearErrors={() => setErrors({})} />;
   return (
-    <form ref={form} noValidate onSubmit={submit} className={styles.form} aria-busy={pending || undefined}>
+    <form ref={form} noValidate onSubmit={submit} className={embedded ? `${styles.form} ${styles.embedded}` : styles.form}
+      aria-busy={pending || undefined}>
       <fieldset className={styles.fields} disabled={pending || disabled}>
         <Select label={t.type} value={type} options={typeOptions} onChange={(event) => {
           setType(event.currentTarget.value as SourceType);
           setErrors({});
         }} />
-        <TextField label={t.title} name="title" required defaultValue={initial?.title} error={errors.title} />
-        <TextField label={t.year} name="year" required inputMode="numeric" defaultValue={initial?.year} error={errors.year} />
-        <Contributors initial={initial?.authors} errors={errors} clearErrors={() => setErrors({})} />
-        <div key={type} className={styles.fields}>
+        {embedded ? <>
+          {authors}
+          <div className={styles.titleFields}>{year}{title}</div>
+        </> : <>{title}{year}{authors}</>}
+        <div key={type} className={embedded && type === "book" ? `${styles.fields} ${styles.bookFields}` : styles.fields}>
           {fieldsByType[type].map((field) => (
             <TextField key={field} label={t[field]} name={field} required={isRequired(field)} defaultValue={initialFields[field]}
               inputMode={field === "url" ? "url" : undefined} hint={field === "accessed" ? t.dateHint : undefined} error={errors[field]} />
@@ -110,16 +116,20 @@ function SourceFields({ anchor, floating, initial, editing, allowCite, pending, 
       </fieldset>
       {error && <p role="alert">{error}</p>}
       <div className={styles.actions}>
-        <Button tone="quiet" onClick={() => { anchor.current?.focus(); onClose(); }}>{t.cancel}</Button>
-        <Button type="submit" disabled={disabled || pending}>{editing ? t.save : allowCite ? t.library : t.add}</Button>
+        <Button tone="quiet" onClick={() => { anchor?.current?.focus(); onClose(); }}>{t.cancel}</Button>
+        <Button type="submit" tone={embedded && allowCite ? "secondary" : "primary"} disabled={disabled || pending}>
+          {editing ? t.save : allowCite ? t.library : t.add}
+        </Button>
         {!editing && allowCite && <Button type="submit" value="cite" disabled={disabled || pending}>{t.cite}</Button>}
       </div>
     </form>
   );
 }
 
-export function SourceForm({ floating = true, ...props }: SourceFormProps) {
+export function SourceForm(props: SourceFormProps) {
   if (!props.open) return null;
+  if (props.embedded) return <SourceFields {...props} />;
+  const { floating = true } = props;
   return (
     <div className={styles.scope}>
       <Popover open={props.open} anchor={props.anchor} label={props.editing ? t.edit : t.add} onClose={props.onClose} floating={floating}>

@@ -8,6 +8,7 @@ import type ContractVectors from "../../../src/client/migration-contract-vectors
 
 import { axe, setTheme } from "./a11y/check";
 import { reviewMessages as t } from "../src/host/teacher/work/review/messages.hr";
+import { markedTextMessages as markedText } from "../src/host/teacher/provenance/text-messages.hr";
 import { pgMessages as p } from "../src/host/teacher/work/review/pg-messages.hr";
 
 const vectors = JSON.parse(readFileSync(
@@ -133,6 +134,57 @@ test("PG-9: without a seen record it says „Student još nije otvorio”", asyn
   await page.goto(`${review}`);
   await expect(page.locator('[data-nf5="PG-9"] [data-seen="no"]')).toHaveText(p.seenNot);
 });
+
+for (const width of [360, 1280]) {
+  for (const [view, path] of [
+    ["work", `/aplikacija/nastavnik/rad/${documentId}`],
+    ["review", review + "?kartica=podrijetlo"],
+    ["summary", `/aplikacija/nastavnik/rad/${documentId}/sazetak`],
+  ] as const) {
+    test(`VIZ-POLIR-3: marked provenance in ${view} fits at ${width} px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await fakeServer(page);
+      const blockId = "00000000-0000-4000-8000-0000000000b2";
+      const longText = "IzmišljenaPoveznicaBezRazmaka".repeat(12);
+      await page.route(`**/api/v1/works/${documentId}/origin-segments`, (route) => route.fulfill({
+        json: { revision: 3, segments: [{ blockId, start: 0, end: longText.length, kind: "pasted_unknown", segmentRef: null }] },
+      }));
+      await page.route(`**/api/v1/works/${documentId}/versions/3`, (route) => route.fulfill({
+        json: { revision: 3, document: JSON.stringify({ schemaVersion: 4, sources: [], nodes: [
+          { type: "paragraph", id: blockId, children: [{ type: "text", text: longText, marks: [] }] },
+        ] }) },
+      }));
+      await page.goto(path);
+      const marked = page.locator('[data-marked-text="3"]');
+      const sheet = marked.locator("[data-map-text]");
+      const text = sheet.locator('[data-kind="pasted_unknown"]');
+      const label = sheet.locator("[data-mark-label]");
+      await expect(text).toHaveText(longText);
+      await expect(label).toHaveText(markedText.markLabel("pasted_unknown", 1));
+      const table = marked.getByRole("table", { name: markedText.tableCaption });
+      await expect(table.getByRole("row")).toHaveCount(2);
+      await marked.getByRole("button", { name: markedText.next }).click();
+      await expect(text).toBeFocused();
+      const bounds = await sheet.evaluate((element) => {
+        const rect = element.getBoundingClientRect();
+        const furthestRight = (selector: string) => Math.max(
+          ...Array.from(element.querySelector(selector)!.getClientRects(), (fragment) => fragment.right),
+        );
+        return {
+          documentOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          sheetOverflow: element.scrollWidth - element.clientWidth,
+          textOverflow: Math.ceil(furthestRight("[data-kind]") - rect.right),
+          labelOverflow: Math.ceil(furthestRight("[data-mark-label]") - rect.right),
+        };
+      });
+      console.log(`VIZ-POLIR-3 ${view} ${width}: ${JSON.stringify(bounds)}`);
+      expect(bounds.documentOverflow).toBe(0);
+      expect(bounds.sheetOverflow).toBe(0);
+      expect(bounds.textOverflow).toBeLessThanOrEqual(0);
+      expect(bounds.labelOverflow).toBeLessThanOrEqual(0);
+    });
+  }
+}
 
 for (const width of [390, 1280]) {
   for (const theme of ["light", "dark"] as const) {

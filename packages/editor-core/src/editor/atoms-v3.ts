@@ -24,6 +24,7 @@ import {
   MAX_FOOTNOTE_TEXT_CODE_POINTS,
 } from "../document/document/schema";
 import { Citation, citationAttrs } from "./citation";
+import { crossReferenceTargets } from "./cross-references";
 
 export const FOOTNOTE = "footnote";
 export const CROSS_REFERENCE = "crossReference";
@@ -183,6 +184,27 @@ export const Footnote = Node.create({
   },
 });
 
+const referenceLabels = new PluginKey<DecorationSet>("crossReferenceLabels");
+const MISSING_REFERENCE = "[referenca?]";
+
+function referenceDecorations(doc: PmNode): DecorationSet {
+  const references: { node: PmNode; pos: number }[] = [];
+  doc.descendants((node, pos) => {
+    if (node.type.name === CROSS_REFERENCE) references.push({ node, pos });
+  });
+  if (references.length === 0) return DecorationSet.empty;
+  const labels = new Map(crossReferenceTargets(doc).map(({ id, text }) => [id, text]));
+  return DecorationSet.create(doc, references.map(({ node, pos }) => {
+    const text = labels.get(node.attrs.targetId);
+    return Decoration.node(pos, pos + node.nodeSize, {
+      role: "button",
+      tabindex: "0",
+      "aria-label": `Unakrsna referenca, ${text ?? MISSING_REFERENCE}`,
+      ...(text ? {} : { "data-reference-missing": "" }),
+    }, { text: text ?? MISSING_REFERENCE });
+  }));
+}
+
 export const CrossReference = Node.create({
   name: CROSS_REFERENCE,
   group: "inline",
@@ -208,5 +230,36 @@ export const CrossReference = Node.create({
   },
   renderHTML({ HTMLAttributes }) {
     return ["span", mergeAttributes({ "data-cross-reference": "" }, HTMLAttributes)];
+  },
+  addProseMirrorPlugins() {
+    return [new Plugin<DecorationSet>({
+      key: referenceLabels,
+      state: {
+        init: (_config, state) => referenceDecorations(state.doc),
+        apply: (tr, previous) => tr.docChanged ? referenceDecorations(tr.doc) : previous,
+      },
+      props: { decorations: (state) => referenceLabels.getState(state) },
+    })];
+  },
+  addNodeView() {
+    return ({ node, decorations }) => {
+      const dom = document.createElement("span");
+      dom.setAttribute("data-cross-reference", "");
+      dom.contentEditable = "false";
+      const show = (current: PmNode, marks: readonly Decoration[]) => {
+        dom.setAttribute("data-target-id", String(current.attrs.targetId));
+        dom.textContent = marks.find(({ spec }) => typeof spec.text === "string")?.spec.text ?? MISSING_REFERENCE;
+      };
+      show(node, decorations);
+      return {
+        dom,
+        update(next, marks) {
+          if (next.type.name !== CROSS_REFERENCE) return false;
+          show(next, marks);
+          return true;
+        },
+        ignoreMutation: () => true,
+      };
+    };
   },
 });

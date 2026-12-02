@@ -33,7 +33,8 @@ describe("katalog analiza (WEB-V15-KLIJENT)", () => {
       return answer("catalogue")();
     };
     await readCatalogue({ baseUrl, fetchImpl });
-    expect(calls[0]).toMatchObject({ method: "GET", body: undefined });
+    expect(calls[0]).toMatchObject({ method: "GET" });
+    expect(calls[0]).not.toHaveProperty("body");
   });
 
   it("404 je isključena funkcija, ne prazan katalog", async () => {

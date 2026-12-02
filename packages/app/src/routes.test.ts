@@ -63,6 +63,23 @@ describe("resolve", () => {
     expect(resolve("/", null)).toEqual({ kind: "noRole" });
   });
 
+  it.each(["izmisljeni-fakultet", "drugo-uciliste"])("opens the right home from the %s session", (slug) => {
+    expect(resolve("/", "student", [], slug)).toEqual({ kind: "redirect", to: `/fakultet/${slug}/zadaci` });
+    expect(resolve("/", "teacher", [], slug)).toEqual({ kind: "redirect", to: `/fakultet/${slug}/nastavnik` });
+    expect(resolve(`/fakultet/${slug}/zadaci`, "student", [], slug)).toMatchObject({ kind: "page", page: { path: "/zadaci" } });
+    expect(resolve(`/fakultet/${slug}/nastavnik`, "teacher", [], slug)).toMatchObject({ kind: "page", page: { path: "/nastavnik" } });
+    expect(resolve("/", "admin", [], slug)).toEqual({ kind: "redirect", to: "/ustanova" });
+    expect(resolve("/zadaci/kolegiji", "student", [], slug)).toMatchObject({ kind: "page" });
+  });
+
+  it("uses the session when an address names a different institution or role", () => {
+    const home = { kind: "redirect", to: "/fakultet/moje-uciliste/zadaci" };
+    expect(resolve("/fakultet/drugo-uciliste/zadaci", "student", [], "moje-uciliste")).toEqual(home);
+    expect(resolve("/fakultet/moje-uciliste/nastavnik", "student", [], "moje-uciliste")).toEqual(home);
+    expect(resolve("/fakultet/moje-uciliste/zadaci", "student")).toEqual({ kind: "redirect", to: "/zadaci" });
+    expect(resolve("/fakultet/moje-uciliste/zadaci", null, [], "moje-uciliste")).toEqual({ kind: "noRole" });
+  });
+
   it("opens every navigation item of a role for that role", () => {
     for (const page of PAGES) {
       for (const role of page.roles) expect(resolve(page.path, role)).toEqual({ kind: "page", page });

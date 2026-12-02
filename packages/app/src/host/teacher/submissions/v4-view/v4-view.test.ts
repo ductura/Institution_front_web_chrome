@@ -62,8 +62,9 @@ describe("teacher's read-only view of a v4 document", () => {
     for (const f of fonts) expect({ f, ok: existsSync(join(dir, f)) }).toEqual({ f, ok: true });
   });
 
-  it("does not run code, fetch the image or follow a link", () => {
+  it("renders a local image canvas and never embeds executable code or links", () => {
     const out = html(json(FIXTURE_V4));
+    expect(out).toContain("<canvas");
     expect(out).not.toMatch(/<img\b|<a\b|href=|<script/);
     expect(out).toContain(v4ViewMessages.codeRunNote);
   });

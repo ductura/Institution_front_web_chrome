@@ -18,7 +18,7 @@ it("finds live ranges and chapter numbers around formatting and inline citations
     heading("Sljedeće izmišljeno poglavlje"), paragraph("[stranica 17]"),
   ] });
   const places = reviewPlaces(doc);
-  expect(places.map(({ chapter }) => chapter)).toEqual([undefined, "0.1", "0.2"]);
+  expect(places.map(({ chapter }) => chapter)).toEqual([undefined, "1", "2"]);
   expect(places.map(({ from, to }) => doc.textBetween(from, to))).toEqual(["[?]", "[izvor]", "[stranica 17]"]);
   expect(places[1]?.context).toBe("[izvor] u opisu.");
 });

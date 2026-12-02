@@ -10,6 +10,8 @@ import { commentHighlightKey } from "../../../../../editor-core/src/editor/comme
 import { allPlaces, nextPlace, type Place } from "../marks/marks-model";
 import { COUNTER_KIND, counterButtons, countsOf, sendRows, waiting, type CounterId, type Counts } from "./counters";
 import { toolbarBehaviourHr as hr } from "./messages.hr";
+import { toolbarGlyph } from "./ToolbarGlyph";
+import styles from "./ToolbarBehaviour.module.css";
 
 const NONE: Counts = { cntHole: 0, cntCmt: 0, cntSrc: 0 };
 
@@ -44,7 +46,7 @@ export function jumpToNext(editor: Editor | null, id: CounterId): boolean {
   return true;
 }
 
-export function ToolbarCounters({ editor }: { editor: Editor | null }) {
+export function ToolbarCounters({ editor, assignmentId }: { editor: Editor | null; assignmentId?: string }) {
   const counts = useCounts(editor);
   const anchor = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -53,17 +55,17 @@ export function ToolbarCounters({ editor }: { editor: Editor | null }) {
   const go = (id: CounterId) => { setOpen(false); jumpToNext(editor, id); };
 
   return (
-    <span role="group" aria-label={hr.counters} data-counters="">
+    <span role="group" aria-label={hr.counters} data-counters="" className={styles.counters}>
       <span data-tool-sep="" aria-hidden="true" />
       {counterButtons(counts).map((b) => (
         <Button key={b.id} tone="quiet" data-counter={b.id} title={b.tip} aria-label={`${b.label}: ${b.count}`} onClick={() => go(b.id)}>
-          {b.label} <span aria-hidden="true">{b.count}</span>
+          {toolbarGlyph(b.id)} <span className={styles.count} aria-hidden="true">{b.count}</span>
         </Button>
       ))}
       {total > 0 && <span data-tool-sep="" aria-hidden="true" />}
       <Button ref={anchor} tone="quiet" data-tool="send" aria-haspopup="dialog" aria-expanded={open} title={hr.tbSendTip}
         aria-label={total ? `${hr.tbSend}: ${total}` : hr.tbSend} onClick={() => setOpen((o) => !o)}>
-        {hr.tbSend}{total ? <span aria-hidden="true"> {total}</span> : null}
+        {hr.tbSend}{total ? <span className={styles.count} aria-hidden="true">{total}</span> : null}
       </Button>
       <Popover open={open} anchor={anchor} label={hr.sendTitle} onClose={() => setOpen(false)}>
         <h3>{hr.sendTitle}</h3>
@@ -73,6 +75,7 @@ export function ToolbarCounters({ editor }: { editor: Editor | null }) {
           ))}</ul>
         ) : <p>{hr.sendNothing}</p>}
         {rows.length > 0 && <p>{hr.sendNotBlocking}</p>}
+        {editor?.isEditable && assignmentId && <a href={`/aplikacija/rad/${encodeURIComponent(assignmentId)}/predaja`}>{hr.tbSend}</a>}
         <Button tone="quiet" onClick={() => setOpen(false)}>{hr.sendClose}</Button>
       </Popover>
     </span>

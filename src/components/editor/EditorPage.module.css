@@ -24,6 +24,11 @@
 .retry { margin: 0 0 12px; }
 .retryLink { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .retryLink:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.workPartFooter { margin: 0 0 12px; color: var(--ink-2); font: 13px var(--ff-ui); }
+.workPartFooter p { margin: 0 0 4px; font: inherit; }
+.editWorkPart { border: 0; padding: 2px 0; background: none; color: var(--accent); font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.editWorkPart:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media print { .workPartFooter { display: none; } }
 @media (max-width: 640px) {
   .sheet { padding: 26px 20px 34px; border-radius: 0; box-shadow: none; }
 }

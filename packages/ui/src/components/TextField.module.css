@@ -2,7 +2,7 @@
 .field { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-1); min-width: 0; }
 .label { font-size: var(--fs-sm); color: var(--ink-3); }
 .input {
-  min-width: 0; min-height: var(--target); padding: var(--space-1h) var(--space-2h); font: inherit; color: var(--ink);
+  box-sizing: border-box; inline-size: 100%; min-width: 0; min-height: var(--target); padding: var(--space-1h) var(--space-2h); font: inherit; color: var(--ink);
   background: var(--field); border: 1px solid var(--field-rule); border-radius: var(--radius-control);
 }
 .input::placeholder { color: var(--field-placeholder); opacity: 1; }

@@ -13,9 +13,11 @@
 //
 //   DUCTURA_STOG=1 pnpm exec playwright test --project=chromium e2e/val21-razlika.spec.js
 //
-// Precondition (checked by the first student test, which fails with the reason rather than skipping): the demo work
-// of `demo-student` is a v4 work (revision 0 with schemaVersion 4, SRV-10E) in an area that offers the tool
-// `formula`. The regular seed makes v1 works; a v4 work needs its own seed row (see the PR, "Otvoreno").
+// Precondition: the demo work of `demo-student` is a v4 work (revision 0 with schemaVersion 4). The regular seed of
+// Institution_server (db/main/local/seed.sql, F4-V18-22-R10-SEED, SRV #1180) makes it so and fails loudly otherwise.
+// The area that offers the tools `formula` and `code` is not a server field: the student chooses it in the client
+// ("Zahtjevi rada" > "Promijeni profil"; held in memory for the page's lifetime), so the first student test does that
+// (chooseTechnicalProfile) before it opens the "Umetni" menu.
 // The submission is irreversible, so a second run needs a fresh seed (as in nastavnik-val5).
 //
 // Texts are those of packages/app (host/editor/formula, code-block, code-run, import, teacher/submissions,
@@ -69,6 +71,24 @@ async function signedInPage(browser, account) {
 async function chooseFromMenu(page, menu, item) {
   await toolbarOf(page).getByRole('button', { name: menu, exact: true }).click();
   await page.getByRole('menuitem', { name: item, exact: true }).click();
+}
+
+/**
+ * The frame header of the work: the profile of "Tehnički fakultet Primjer, Završni rad" (area teh: tools formula and
+ * code), chosen in "Raspored" > "Zahtjevi i fakultet". The general profile offers no formula; the choice lives only
+ * as long as the page, so it is made after every (re)load that inserts something.
+ */
+async function chooseTechnicalProfile(page) {
+  await page.locator('summary', { hasText: 'Raspored' }).click();
+  await page.getByRole('button', { name: 'Zahtjevi i fakultet', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Zahtjevi rada', exact: true }).getByRole('button', { name: 'Promijeni profil' }).click();
+  // The dialog's title follows its view: after "Promijeni profil" it is "Fakultet i profil".
+  const dialog = page.getByRole('dialog', { name: 'Fakultet i profil', exact: true });
+  await dialog.getByRole('button', { name: 'Tehnički fakultet Primjer', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Završni rad' }).click();
+  await expect(dialog.getByRole('button', { name: 'Završni rad', pressed: true })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Gotovo', exact: true }).click();
+  await expect(dialog).toBeHidden();
 }
 
 async function openWork(page, id) {
@@ -141,6 +161,7 @@ if (process.env.DUCTURA_STOG === '1') {
       test.setTimeout(180_000);
       await signInThroughPreloader(page, 'demo-student');
       await openWork(page, assignmentId);
+      await chooseTechnicalProfile(page);
       const editor = editorOf(page);
       await editor.click();
       await page.keyboard.press('Control+End');

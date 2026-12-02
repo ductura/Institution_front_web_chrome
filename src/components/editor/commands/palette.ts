@@ -10,7 +10,8 @@ import { documentSources } from "../sources/proofs/proof-sources";
 import { requestWorkHistory, workHistoryOffered } from "./work-history-event";
 import { dialogOffered, requestDialog } from "./dialog-request";
 import { requestToolbar } from "./toolbar-request";
-import { requestSpellingNext } from "../../../../packages/app/src/host/editor/spelling/spelling-request";
+import { activeSpelling } from "../../../../packages/app/src/host/editor/spelling/active-spelling";
+import { goToNext, toggleSpelling } from "../spelling";
 import { requestWritingSession } from "../../../../packages/app/src/host/editor/writing-session/session-request";
 import { requestImportText } from "../../../../packages/app/src/host/editor/import-text/import-text-request";
 import { requestRevisionAction } from "../review/revision-action";
@@ -28,6 +29,13 @@ import { requestCleanToggle } from "../../../../packages/app/src/host/editor/too
 import { insertSourceAction } from "../../../../packages/app/src/host/editor/sources-mention/new-source-request";
 
 type Action = Command & { run?: () => void };
+type EditorToolActions = Partial<Record<"table" | "image" | "docx", () => void>>;
+const editorToolbarActions = new WeakMap<Editor, EditorToolActions>();
+
+export function registerEditorToolbarActions(editor: Editor, actions: EditorToolActions) {
+  editorToolbarActions.set(editor, actions);
+  return () => { if (editorToolbarActions.get(editor) === actions) editorToolbarActions.delete(editor); };
+}
 
 /** Opens one of the toolbar's own menus (`data-tool`) as a click on its button would, for entries the palette shares with it. */
 function openToolbarMenu(tool: string): void {
@@ -52,6 +60,7 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
   };
   // ED-92: what Umetni offers runs from here too, through the same doors; the palette closes first (later()).
   const offered = slashCommandsOf(editor);
+  const tools = editorToolbarActions.get(editor);
   const later = (fn?: () => void) => fn && (() => { setTimeout(fn, 0); });
   const selected = !editor.state.selection.empty;
   const commands = [
@@ -80,7 +89,14 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
     action("firstSteps", text.firstSteps, later(() => openToolbarMenu("help")), text.firstStepsHint),
     action("customise", text.customise, later(() => { requestToolbar("customise"); })),
     // ED-CIJELI D78 (app.js aiText): the editor's own "Izjava o AI-ju" dialog.
-    action("spellingNext", editorSpellingHr.next, later(() => { requestSpellingNext(); })),
+    action("spellingToggle", text.spellingToggle, later(() => {
+      const checker = activeSpelling();
+      if (checker) toggleSpelling(checker);
+    }), undefined, !activeSpelling()),
+    action("spellingNext",editorSpellingHr.next, later(() => {
+      const checker = activeSpelling();
+      if (checker && !editor.isDestroyed) goToNext(editor, checker);
+    }), undefined, !activeSpelling()),
     // ED-CIJELI owner decision 10 and defence skeleton: each goes through the part that owns it.
     action("writingStart", text.writingStart, later(() => { requestWritingSession("start"); })),
     action("writingEnd", text.writingEnd, later(() => { requestWritingSession("end"); })),
@@ -90,11 +106,16 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
     action("noteSelf", text.noteSelf, later(edit(() => { requestPanel("work"); })), text.noteSelfHint, !state.editable),
     action("nextChange", text.nextChange, undefined, text.changeReason),
     action("prevChange", text.prevChange, undefined, text.changeReason),
+    // toolbar2.js CMD: these need host state the palette cannot reach (comments card, sheet store, speech control); listed disabled with the reason.
+    action("nextComment", text.nextComment, undefined, text.commentStepReason),
+    action("prevComment", text.prevComment, undefined, text.commentStepReason),
+    action("sheetToc", text.sheetToc, undefined, text.sheetTocReason),
+    action("dictate", text.dictate, undefined, text.dictateReason),
     action("hole", t.toolbar.insertItems.hole, edit(() => insertHole(editor)), undefined, !state.editable),
     action("copy", text.copyWork, () => { void copyText(editor); }),
     action("cite", t.toolbar.insertItems.cite, edit(() => insertSourceAction(editor, "cite")), "@", !state.editable),
     action("newSource", t.toolbar.insertItems.newSource, edit(() => insertSourceAction(editor, "newSource")), undefined, !state.editable),
-    ...(["table", "image"] as const).map((key) => action(key, t.toolbar.insertItems[key])),
+    ...(["table", "image"] as const).map((key) => action(key, t.toolbar.insertItems[key], later(tools?.[key]))),
     action("footnote", t.toolbar.insertItems.footnote, later(offered.fusnota), "/fusnota", !state.editable || !offered.fusnota),
     action("xref", t.toolbar.insertItems.xref, later(offered.ref), "/ref", !state.editable || !offered.ref),
     // ED-122: Fraza opens "Fraze" through "/fraza" (ED-94), whenever the toolbar offers it.
@@ -104,8 +125,7 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
       !state.editable || !selected),
     action("focus", text.focus, () => requestFocusMode(), "Ctrl+."),
     action("outline", text.outline, () => requestStructureRail(), "Ctrl+\\"),
-    // ED-CIJELI: the print dialog holds the server's .docx export.
-    action("docx", t.toolbar.exportItems.docx, later(() => { askPrintPreview(); })),
+    action("docx", t.toolbar.exportItems.docx, later(tools?.docx)),
     action("importText", "Uvoz postojećeg teksta", later(edit(() => { requestImportText(); })), undefined, !state.editable),
     // toolbar2.js CMD (tbTab): the side bar's groups, one entry each, also for a submitted work.
     ...([["sources", text.tabSources], ["comments", text.tabComments], ["review", text.tabReview], ["work", text.tabWork], ["assistant", text.tabAssistant]] as const)

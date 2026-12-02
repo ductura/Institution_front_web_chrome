@@ -29,3 +29,16 @@
 }
 
 .paged :global(.ductura-page-gap[data-align="right"]) > span { justify-content: flex-end; }
+
+/* The title page (prototype #pgCover): one page of text height above the first page, then the gap to page 1. */
+.coverFrame { font-family: var(--paged-font); font-size: var(--paged-size); line-height: var(--paged-line); color: var(--ink); }
+.coverGap {
+  height: calc(var(--paged-bottom) + var(--paged-top) + 26px);
+  margin: 0 calc(-1 * var(--paged-side));
+  background: linear-gradient(to bottom,
+    transparent var(--paged-bottom),
+    color-mix(in srgb, var(--ink) 12%, transparent) var(--paged-bottom),
+    color-mix(in srgb, var(--ink) 12%, transparent) calc(var(--paged-bottom) + 26px),
+    transparent calc(var(--paged-bottom) + 26px));
+}
+@media print { .coverGap { display: none; } }

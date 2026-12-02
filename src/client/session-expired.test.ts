@@ -1,7 +1,7 @@
 // DAN-1062 (1062-1): a 401 whose code is the catalogue's session_expired is
 // kept as session_expired; everything else is exactly what the generated
 // client gives (a differential test over the same Response). The fake server
-// of @ductura/test-fakes 3.0.1 has no session_expired vector and no route of
+// of @ductura/test-fakes (3.0.1 at the time) has no session_expired vector and no route of
 // the contract lists the code (S-1D-d), so the answer is the wire shape of the
 // fake server's own refusal: the status, application/json, {"error": code}.
 // Valid input per route comes from the fake server's vectors.
@@ -9,7 +9,7 @@ import catalog from "@ductura/contracts/errors/catalog.json" with { type: "json"
 import { createClient, validateInput, type OperationId } from "@ductura/contracts";
 import { VECTORS } from "@ductura/test-fakes/fake-server";
 import { describe, expect, it } from "vitest";
-import { createApi, RESPONSES, SESSION_EXPIRED_ENTRY, sessionExpiredEntry, type Input } from "./api";
+import { createApi, packageInput, RESPONSES, SESSION_EXPIRED_ENTRY, sessionExpiredEntry, type Input } from "./api";
 
 const BASE = "http://fake.invalid";
 type Answer = { status: number; type?: string; body?: string };
@@ -28,7 +28,9 @@ for (const v of VECTORS) {
   const id = v.route as OperationId;
   const { params, query, body } = v.request;
   const input = { params, query, body } as Input<OperationId>;
-  const sendable = v.request.rawBody === undefined && (["params", "query", "body"] as const).every((p) => validateInput(id, p, input[p]));
+  // student.source-proofs.post is multipart, which createApi never sends (api.ts MULTIPART).
+  const sendable = v.request.rawBody === undefined && id !== "student.source-proofs.post"
+    && (["params", "query", "body"] as const).every((p) => validateInput(id, p, packageInput(p, input[p])));
   if (sendable && !INPUTS.has(id)) INPUTS.set(id, input);
 }
 const covered = (id: string) => RESPONSES.get(id)?.["401"] !== undefined && !id.startsWith("auth.");

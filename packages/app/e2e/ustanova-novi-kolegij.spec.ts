@@ -2,6 +2,7 @@
 // for 2027/2028 from the course of 2026/2027 with one confirmation; a 409 and a 422 are said and nothing is shown as
 // created. Invented people and courses only.
 import AxeBuilder from "@axe-core/playwright";
+import { setTheme } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
 
 const COURSE = "11111111-1111-4111-8111-111111111111";
@@ -44,6 +45,48 @@ async function fakeServer(page: Page, role: string, fake: Fake) {
 
 const serious = async (page: Page) => (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze())
   .violations.filter((v) => v.impact === "serious" || v.impact === "critical");
+
+for (const width of [320, 390, 1280]) {
+  test(`VIZ-POLIR-3: confirmed teacher options fit at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const fake: Fake = { posts: [], made: false };
+    await fakeServer(page, "institution_admin", fake);
+    await page.goto("/aplikacija/ustanova/kolegiji");
+
+    for (const name of ["Nositelj kolegija", "Nastavnik grupe: Grupa A"]) {
+      const field = page.getByRole("combobox", { name, exact: true });
+      await expect(field).toBeVisible();
+      await expect(field).toHaveValue("");
+      await expect(field.locator("option:checked")).toHaveText("Potvrđeni nastavnik");
+      await page.evaluate(() => document.fonts.ready);
+      for (const theme of ["light", "dark"] as const) {
+        await setTheme(page, theme);
+        const metrics = await field.evaluate((control) => {
+          const element = control as HTMLSelectElement;
+          const style = getComputedStyle(element);
+          const context = document.createElement("canvas").getContext("2d")!;
+          context.font = style.font;
+          const textWidth = context.measureText(element.selectedOptions[0]!.text).width;
+          const available = element.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+          return {
+            arrowRoom: available - textWidth,
+            outside: Math.max(0, element.getBoundingClientRect().right - document.documentElement.clientWidth),
+            overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          };
+        });
+        expect(metrics.arrowRoom).toBeGreaterThanOrEqual(24);
+        expect(metrics.outside).toBe(0);
+        expect(metrics.overflow).toBe(0);
+      }
+
+      await field.focus();
+      await page.keyboard.press("ArrowDown");
+      await expect(field).toHaveValue(T1);
+    }
+    expect(fake.posts).toEqual([]);
+    expect(await serious(page)).toEqual([]);
+  });
+}
 
 test("the administrator makes the course of 2027/2028 from the course of 2026/2027 with one confirmation", async ({ page }) => {
   const fake: Fake = { posts: [], made: false };

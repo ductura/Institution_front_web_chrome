@@ -38,6 +38,16 @@ const doc = (list: DocumentNode[]): CanonicalDocument => ({ schemaVersion: DOCUM
 const fresh = (list: DocumentNode[], b: DocumentNode) => !list.some((n) => n.id === b.id);
 /** What a chapter is to a consumer that only knows its id. */
 const view = (c: Chapter) => ({ blockId: c.blockId, number: c.number, title: c.title, parentId: c.parentId });
+/**
+ * EDF-3: the label starts at the highest level any heading uses, so a heading of a new highest level
+ * relabels every chapter. The path and parent stay; the number stays while the highest level does.
+ */
+const top = (chapters: readonly Chapter[]) => Math.min(3, ...chapters.map((c) => c.level));
+const kept = (after: readonly Chapter[], before: readonly Chapter[]) => (c: Chapter) => ({
+  ...view(c),
+  number: top(after) === top(before) ? c.number : null,
+  path: c.path,
+});
 const named = (chapters: readonly Chapter[]) => new Map(chapters.map((c) => [c.blockId, c.title]));
 
 describe("deriveChapters properties", () => {
@@ -53,7 +63,8 @@ describe("deriveChapters properties", () => {
     let previous: readonly number[] = [];
     for (const c of chapters) {
       expect(c.path.length).toBe(c.level);
-      expect(c.number).toBe(c.path.join("."));
+      // EDF-3: the label starts at the highest level any heading of the work uses.
+      expect(c.number).toBe(c.path.slice(top(chapters) - 1).join("."));
       expect(c.path[c.level - 1]).toBeGreaterThan(0);
       const padded = [...c.path, 0, 0, 0].slice(0, 3);
       const before = [...previous, 0, 0, 0].slice(0, 3);
@@ -98,7 +109,8 @@ describe("deriveChapters properties", () => {
     const before = deriveChapters(doc(list)).chapters;
     const after = deriveChapters(doc([...list.slice(0, i), b, ...list.slice(i)])).chapters;
     const earlier = list.slice(0, i).filter((n) => n.type === "heading").length;
-    expect(after.slice(0, earlier).map(view)).toEqual(before.slice(0, earlier).map(view));
+    const same = kept(after, before);
+    expect(after.slice(0, earlier).map(same)).toEqual(before.slice(0, earlier).map(same));
     expect(after.filter((c) => c.blockId !== b.id).map((c) => c.blockId)).toEqual(before.map((c) => c.blockId));
     const titles = named(after);
     for (const c of before) expect(titles.get(c.blockId)).toBe(c.title);
@@ -111,7 +123,8 @@ describe("deriveChapters properties", () => {
     const before = deriveChapters(doc(list)).chapters;
     const after = deriveChapters(doc(list.filter((_, j) => j !== i))).chapters;
     const k = before.findIndex((c) => c.blockId === list[i]!.id);
-    expect(after.slice(0, k).map(view)).toEqual(before.slice(0, k).map(view));
+    const same = kept(after, before);
+    expect(after.slice(0, k).map(same)).toEqual(before.slice(0, k).map(same));
     expect(after.map((c) => c.blockId)).toEqual(before.filter((_, j) => j !== k).map((c) => c.blockId));
     const titles = named(before);
     for (const c of after) expect(c.title).toBe(titles.get(c.blockId));

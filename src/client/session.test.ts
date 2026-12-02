@@ -20,9 +20,9 @@ function answering(response: () => Response, seen: { url?: string; init?: Reques
 }
 
 describe("parseSession", () => {
-  it("reads role, name and the institution's display name", () => {
+  it("reads role, name and the institution's display name and slug", () => {
     expect(parseSession({ role: "student", displayName: "Iva Izmišljena", institution: { slug: "test", displayName: "Izmišljeni fakultet" } }))
-      .toEqual({ role: "student", roles: ["student"], displayName: "Iva Izmišljena", institution: "Izmišljeni fakultet" });
+      .toEqual({ role: "student", roles: ["student"], displayName: "Iva Izmišljena", institution: "Izmišljeni fakultet", institutionSlug: "test" });
   });
 
   it("picks institution_admin, then teacher, then student from roles", () => {
@@ -33,11 +33,18 @@ describe("parseSession", () => {
 
   it("reads admin as institution_admin and drops unknown roles", () => {
     expect(parseSession({ role: "admin" })?.role).toBe("institution_admin");
-    expect(parseSession({ role: "app_admin", roles: ["rector", 7] })).toEqual({ role: null, roles: [], displayName: null, institution: null });
+    expect(parseSession({ role: "app_admin", roles: ["rector", 7] })).toEqual({ role: null, roles: [], displayName: null, institution: null, institutionSlug: null });
   });
 
   it("accepts institutionName and ignores unknown fields", () => {
     expect(parseSession({ role: "teacher", institutionName: " Izmišljena akademija ", extra: { a: 1 } })?.institution).toBe("Izmišljena akademija");
+  });
+
+  it("only keeps an own institution slug in the server's slug format", () => {
+    for (const slug of [undefined, ".", "../ustanova", " dva", "Dva", "a".repeat(33)]) {
+      expect(parseSession({ institution: { slug } })?.institutionSlug).toBeNull();
+    }
+    expect(parseSession({ institution: Object.create({ slug: "druga" }) })?.institutionSlug).toBeNull();
   });
 
   it("refuses a body that is not an object, and reads own fields only", () => {
@@ -56,7 +63,7 @@ describe("readSession", () => {
     expect(seen.url).toBe(`${BASE}${SESSION_PATH}`);
     expect(seen.init?.method).toBe("GET");
     expect(seen.init?.credentials).toBe("include");
-    expect(read).toEqual({ kind: "signedIn", session: { role: "student", roles: ["student"], displayName: null, institution: null } });
+    expect(read).toEqual({ kind: "signedIn", session: { role: "student", roles: ["student"], displayName: null, institution: null, institutionSlug: null } });
   });
 
   it("is signed out on 401 with or without a body", async () => {

@@ -1,0 +1,4 @@
+/* Keep N17 actions outside the rail while widening; retain the synchronized collapse. */
+:global([data-mode="desktop"]:not([data-move="narrow"]) [data-page]):has(.taskActions) {
+  transform: none !important;
+}

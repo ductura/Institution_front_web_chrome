@@ -3,6 +3,7 @@ export const reviewHostHr = {
   cardTitle: "Pregled",
   configLoading: "Učitavam postavke provjera…",
   roundNotice: "Runda {n} čeka Vaš pregled.",
+  roundNoticeHint: "Pogledajte što je novo prije čitanja.",
   roundOpen: "Pregled runde",
   send: "Pošalji doradu",
   sendHint: "Mentor će vidjeti što se promijenilo od njegova pregleda.",

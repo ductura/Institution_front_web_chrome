@@ -1,5 +1,5 @@
-// ED-PROTO-JEDNAKO (P3): the "Prvi koraci" guide of a first visit is a dialog on a scrim (prototype #dlg), 700 ms after the
-// editor opens. It lies over the bar and the panels, so a spec that is not about the guide skips it as a student would.
+// EDF-2 (P3): a first visit gets a short "Prvi koraci" notice by itself (no scrim); the guide opens on request. A spec
+// that is not about the guide skips it as a student would, with the notice's "Preskoči vodič".
 import type { Page } from "@playwright/test";
 
 export async function skipGuide(page: Page): Promise<void> {

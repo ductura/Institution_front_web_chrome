@@ -1,0 +1,169 @@
+// FUN-RUBRIKA-WEB: the rubric from creation to the marks, over a fake server that keeps the rubric between
+// requests. Creating, editing with the version, taking criteria over from another assignment, what the student
+// reads (RubricCard) and the level marks in the review of a work (RubricMarks). Every name and text is invented.
+import { readFileSync } from "node:fs";
+import { expect, test, type Page } from "./fixtures/test";
+import { skipGuide } from "./fixtures/guide";
+import type * as ContractVectors from "../../../src/client/migration-contract-vectors.generated.json";
+
+import type { TeacherCourse } from "../../../src/components/teacher/teacher-courses-read";
+import { rubricLiveHr as live, rubricTakeHr as take } from "../src/host/teacher/rubric/messages.hr";
+
+const fixtures = JSON.parse(readFileSync(new URL("./fixtures/teacher.json", import.meta.url), "utf8")) as {
+  "teacher.courses.get": { courses: TeacherCourse[] };
+};
+const vectors = JSON.parse(readFileSync(new URL("../../../src/client/migration-contract-vectors.generated.json", import.meta.url), "utf8")) as typeof ContractVectors;
+const profile = vectors.find((v) => v.route === "profile.me.get" && v.name === "teacher-without-name")!.response.body;
+const course = fixtures["teacher.courses.get"].courses[0]!;
+const EDITED = "a04d5e6f-7081-4c93-9da4-e5f607182904";
+const SOURCE = "b15e6f70-8192-4da4-8ea5-f6081829a015";
+const NEW_ID = "12345678-0000-4000-8000-000000000001";
+const DOCUMENT = "izmisljeni-rad-0001";
+const current = {
+  assignmentId: EDITED, courseId: course.id, versionNo: 2, title: "Izmišljeni seminar", instructions: "Upute za izmišljeni zadatak.",
+  workType: "seminar_paper", opensAt: "2026-10-01T06:00:00.000Z", dueAt: "2027-01-31T22:59:00.000Z", aiPolicy: "partially_allowed",
+  aiPurposes: ["proofreading"], evidenceProfile: "basic", importAllowed: false, wordMin: 1500, wordMax: 2500,
+};
+const levels = (p: string) => [1, 2, 3].map((n) => ({ label: `${p} ${n}`, descriptor: `Izmišljeni opis ${n}.` }));
+type Criterion = { id: string; title: string; levels: { label: string; descriptor: string }[] };
+const criterion = (id: string, title: string): Criterion => ({ id, title, levels: levels(title) });
+const courses = { courses: [{ ...course, assignments: [
+  { id: EDITED, title: "Izmišljeni seminar", workType: "seminar_paper", opensAt: current.opensAt, dueAt: current.dueAt, currentVersion: 2, enrolledStudents: 3 },
+  { id: SOURCE, title: "Izmišljeni referat", workType: "essay", opensAt: current.opensAt, dueAt: current.dueAt, currentVersion: 1, enrolledStudents: 3 },
+] }] };
+
+/** The fake server's rubrics: the version only counts up when a PUT carries the version that is stored. */
+async function fakeServer(page: Page, rubrics: Map<string, { version: number; criteria: Criterion[] }>, puts: { id: string; body: { expectedVersion: number; criteria: Criterion[] } }[]) {
+  await page.route("**/api/v1/me", (route) => route.fulfill({ json: { ...profile, roles: ["teacher"] } }));
+  await page.route("**/api/v1/teacher/courses", (route) => route.fulfill({ json: courses }));
+  await page.route(`**/api/v1/institution/assignments/${EDITED}`, (route) => route.fulfill({ json: current }));
+  await page.route(`**/api/v1/institution/courses/${course.id}/assignments`, (route) => route.fulfill({ status: 201, json: { id: NEW_ID } }));
+  await page.route("**/api/v1/teacher/assignments/*/rubric", async (route) => {
+    const id = new URL(route.request().url()).pathname.split("/").at(-2)!;
+    const stored = rubrics.get(id) ?? { version: 0, criteria: [] };
+    if (route.request().method() === "GET") return route.fulfill({ json: stored });
+    const body = route.request().postDataJSON() as { expectedVersion: number; criteria: Criterion[] };
+    puts.push({ id, body });
+    if (body.expectedVersion !== stored.version) return route.fulfill({ status: 409, json: { code: "conflict" } });
+    const next = { version: stored.version + 1, criteria: body.criteria };
+    rubrics.set(id, next);
+    return route.fulfill({ json: next });
+  });
+}
+
+test("create: criteria taken over from another assignment are shown, can be edited, and are saved with version 0", async ({ page }) => {
+  const rubrics = new Map([[SOURCE, { version: 4, criteria: [criterion("tema", "Tema rada"), criterion("izvori", "Izvori")] }]]);
+  const puts: Parameters<typeof fakeServer>[2] = [];
+  await fakeServer(page, rubrics, puts);
+  await page.goto(`/aplikacija/nastavnik/zadatak/novi?kolegij=${course.id}`);
+  await page.getByLabel("Naslov zadatka", { exact: true }).fill("Izmišljeni novi zadatak");
+  await page.getByLabel("Otvaranje", { exact: true }).fill("2027-01-10T10:00");
+  await page.getByLabel("Rok", { exact: true }).fill("2027-01-30T16:00");
+
+  await page.getByRole("button", { name: take.action }).click();
+  await page.getByLabel(take.assignment).selectOption({ label: `${course.name}: Izmišljeni referat` });
+  await page.getByRole("button", { name: take.take }).click();
+  await expect(page.getByText(take.taken(2))).toBeVisible();
+  // Shown in the form before anything is saved, and editable.
+  await expect(page.getByLabel("Naziv kriterija", { exact: true }).first()).toHaveValue("Tema rada");
+  expect(puts).toHaveLength(0);
+  await page.getByLabel("Naziv kriterija", { exact: true }).first().fill("Tema i cilj");
+
+  await page.getByRole("button", { name: "Pregled i objava" }).click();
+  await page.getByRole("button", { name: "Objavi zadatak", exact: true }).click();
+  await expect(page).toHaveURL("/aplikacija/nastavnik");
+  expect(puts).toHaveLength(1);
+  expect(puts[0]!.id).toBe(NEW_ID);
+  expect(puts[0]!.body.expectedVersion).toBe(0);
+  expect(puts[0]!.body.criteria.map((c) => c.title)).toEqual(["Tema i cilj", "Izvori"]);
+});
+
+test("edit: the page shows the stored rubric and its version, and saves a change with that version", async ({ page }) => {
+  const rubrics = new Map([[EDITED, { version: 2, criteria: [criterion("tema", "Tema rada")] }]]);
+  const puts: Parameters<typeof fakeServer>[2] = [];
+  await fakeServer(page, rubrics, puts);
+  await page.goto(`/aplikacija/nastavnik/zadatak/${EDITED}/uredi`);
+  await expect(page.getByText(live.version(2))).toBeVisible();
+  const title = page.getByLabel("Naziv kriterija", { exact: true });
+  await expect(title).toHaveValue("Tema rada");
+  await title.fill("Tema rada, izmijenjeno");
+  await page.getByRole("button", { name: live.save }).click();
+  await expect(page.getByText(live.saved(3))).toBeVisible();
+  await expect(page.getByText(live.version(3))).toBeVisible();
+  expect(puts.map((p) => p.body.expectedVersion)).toEqual([2]);
+  expect(rubrics.get(EDITED)!.criteria[0]!.title).toBe("Tema rada, izmijenjeno");
+});
+
+test("edit: a stale version gets a message and the server's rubric, never a silent overwrite", async ({ page }) => {
+  const rubrics = new Map([[EDITED, { version: 2, criteria: [criterion("tema", "Tema rada")] }]]);
+  const puts: Parameters<typeof fakeServer>[2] = [];
+  await fakeServer(page, rubrics, puts);
+  await page.goto(`/aplikacija/nastavnik/zadatak/${EDITED}/uredi`);
+  await expect(page.getByLabel("Naziv kriterija", { exact: true })).toHaveValue("Tema rada");
+  // Someone else saves version 3 after this page read version 2.
+  rubrics.set(EDITED, { version: 3, criteria: [criterion("tuda", "Tuđa izmjena")] });
+  await page.getByLabel("Naziv kriterija", { exact: true }).fill("Moja izmjena");
+  await page.getByRole("button", { name: live.save }).click();
+  await expect(page.getByText(live.conflict)).toBeVisible();
+  await expect(page.getByLabel("Naziv kriterija", { exact: true })).toHaveValue("Tuđa izmjena");
+  await expect(page.getByText(live.version(3))).toBeVisible();
+  expect(rubrics.get(EDITED)!.criteria[0]!.title).toBe("Tuđa izmjena");
+});
+
+test("edit: criteria are taken over from another assignment into the form and saved only on request", async ({ page }) => {
+  const rubrics = new Map([
+    [EDITED, { version: 1, criteria: [criterion("tema", "Tema rada")] }],
+    [SOURCE, { version: 4, criteria: [criterion("izvori", "Izvori"), criterion("jezik", "Jezik")] }],
+  ]);
+  const puts: Parameters<typeof fakeServer>[2] = [];
+  await fakeServer(page, rubrics, puts);
+  await page.goto(`/aplikacija/nastavnik/zadatak/${EDITED}/uredi`);
+  await page.getByRole("button", { name: take.action }).click();
+  const options = await page.getByLabel(take.assignment).locator("option").allTextContents();
+  expect(options).not.toContain(`${course.name}: Izmišljeni seminar`);
+  await page.getByLabel(take.assignment).selectOption({ label: `${course.name}: Izmišljeni referat` });
+  await page.getByRole("button", { name: take.take }).click();
+  await expect(page.getByLabel("Naziv kriterija", { exact: true })).toHaveCount(2);
+  expect(puts).toHaveLength(0);
+  await page.getByRole("button", { name: live.save }).click();
+  await expect(page.getByText(live.saved(2))).toBeVisible();
+  expect(puts.map((p) => p.body.expectedVersion)).toEqual([1]);
+  expect(rubrics.get(EDITED)!.criteria.map((c) => c.id)).toEqual(["izvori", "jezik"]);
+});
+
+test("the student reads the criteria of the assignment without points, sum or grade", async ({ page }) => {
+  await page.route("**/api/v1/me", (route) => route.fulfill({ json: { role: "student", institution: { displayName: "Izmišljeni fakultet" }, journalScope: "d".repeat(64), sessionTag: "izmisljena-oznaka-prijave-0201" } }));
+  await page.route("**/api/v1/student/assignments", (route) => route.fulfill({ json: { courses: [{ id: course.id, name: "Izmišljeni kolegij", assignments: [
+    { id: EDITED, title: "Izmišljeni seminar", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
+  ] }] } }));
+  await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({ json: { assignments: [{ assignmentId: EDITED, workState: "in_progress" }] } }));
+  await page.route(`**/api/v1/student/assignments/${EDITED}/rubric`, (route) => route.fulfill({ json: { version: 3, criteria: [criterion("tema", "Tema rada")] } }));
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await page.goto(`/aplikacija/rad/${EDITED}`);
+  await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
+  await skipGuide(page);
+  await page.locator('[data-editor-chrome] button[data-tool="view"]').click();
+  await page.getByRole("menuitem", { name: "Prva rečenica" }).click();
+  const criteria = page.getByTestId("rubric-criteria");
+  await expect(criteria).toContainText("Tema rada");
+  await expect(page.getByTestId("rubric-criterion").getByRole("listitem")).toHaveCount(3);
+  await expect(criteria).not.toContainText(/bod|%|zbroj|ocjen/i);
+});
+
+test("the teacher marks levels on a work, without a number, sum or order", async ({ page }) => {
+  await page.route("**/api/v1/me", (route) => route.fulfill({ json: { ...profile, roles: ["teacher"] } }));
+  await page.route("**/api/v1/profile/interface-locale", (route) => route.fulfill({ json: { locale: null } }));
+  await page.route("**/api/v1/teacher/access", (route) => route.fulfill({ json: { access: "allowed", scope: "a".repeat(64) } }));
+  await page.route(`**/api/v1/teacher/works/${DOCUMENT}`, (route) => route.fulfill({ json: {
+    documentId: DOCUMENT, studentId: "aaaaaaaa-0000-4000-8000-000000000001", studentName: "Ivana Izmišljena", assignmentId: EDITED,
+    state: "predano", prevDocumentId: null, nextDocumentId: null } }));
+  await page.route(`**/api/v1/teacher/assignments/${EDITED}/rubric`, (route) => route.fulfill({ json: { version: 3, criteria: [criterion("tema", "Tema rada")] } }));
+  await page.route(`**/api/v1/teacher/works/${DOCUMENT}/rubric`, (route) => route.fulfill({ json: { rubricVersion: 3, marks: [{ criterionId: "tema", level: 2, note: "Izmišljena napomena." }] } }));
+  await page.goto(`/aplikacija/nastavnik/rad/${DOCUMENT}`);
+  await expect(page.getByRole("heading", { name: "Kriteriji ocjenjivanja" })).toBeVisible();
+  await expect(page.getByText("Tema rada").first()).toBeVisible();
+  // The stored mark (level 2, with its note) is shown as the server has it; no number, sum or order is named.
+  await expect(page.getByLabel("Bilješka za kriterij Tema rada")).toHaveValue("Izmišljena napomena.");
+  await expect(page.getByRole("radio", { checked: true })).toHaveCount(1);
+  await expect(page.getByText(/\d+\s*(bod|%)|zbroj:/i)).toHaveCount(0);
+});

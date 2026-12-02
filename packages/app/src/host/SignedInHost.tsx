@@ -9,7 +9,7 @@ import ErrorScreen from "../../../../src/components/shell/ErrorScreen.ts";
 import { goToSignIn, readSession, type SessionRead } from "../../../../src/client/api.ts";
 
 import type { Base } from "../bases";
-import { browserRoute, parentOf, publicPage, resolve, shellRole, type Page } from "../routes";
+import { browserRoute, parentOf, publicPage, resolve, shellRole, signedInHome, type Page } from "../routes";
 import { navLabel, useLocale } from "../i18n";
 import { isNarrow, withoutShell } from "./ljuska-po-ekranu";
 import { HostContext } from "./context";
@@ -58,8 +58,11 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
 
   const signedIn = session?.kind === "signedIn" ? session.session : null;
   const role = signedIn === null ? null : shellRole(signedIn.role);
+  const institutionSlug = signedIn?.institutionSlug ?? null;
+  const home = signedInHome(role, institutionSlug);
+  const screenRoute = route === home ? homeHref(role) : route;
   // WEB-NUZ-OPERATER: the account kinds too, so the operator (no shell role) reaches its own page.
-  const resolved = signedIn === null ? null : resolve(route, role, signedIn.roles);
+  const resolved = signedIn === null ? null : resolve(route, role, signedIn.roles, institutionSlug);
 
   // The saved interface language (D-70) is read once the person is signed in.
   useEffect(() => {
@@ -86,10 +89,10 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
   // bar carried stay, in the rail's foot.
   const shell = (current: string | undefined, body: ReactNode, ownMain = false, narrow = false, here: Page | null = null) => {
     const shellText = shellMessagesFor(t, role);
-    const link = (path: string) => appHref(base, path);
+    const link = (path: string) => appHref(base, path === homeHref(role) ? home : path);
     // VIZ-MOB-TRAKA-1: the page's name and the way back to its parent, for the one row at 640 px and below.
     const labelOf = (page: Page) => navLabel(page, role, { ...catalogues, t: shellText });
-    const parent = here === null ? null : parentOf(route, role);
+    const parent = here === null ? null : parentOf(screenRoute, role);
     return (
       <EditorSignOutSlot>
         <SideShell
@@ -99,12 +102,13 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
           homeLabel={{ student: hostText.homeLabelStudent, teacher: hostText.homeLabelTeacher, admin: hostText.homeLabelAdmin, none: ui.sideShell.home.none }[role ?? "none"]}
           sideLabel={shellText.shell.sideNav}
           navLabel={shellText.shell.workNav}
-          items={navFor(role, shellText).map((item) => ({ href: link(item.href), label: item.label }))}
+          items={navFor(role, shellText).map((item) => ({ href: link(item.href), label: item.label, ...(item.group === undefined ? {} : { group: item.group }) }))}
           current={current === undefined ? undefined : link(current)}
           menuLabel={ui.sideShell.menu}
           railText={ui.sideShell.rail}
           themeLabel={shellText.shell.theme}
           context={signedIn?.institution ?? null}
+          person={signedIn?.displayName != null && role !== null ? { name: signedIn.displayName, role: shellText.shell.role[role] } : null}
           links={[
             { href: link(HOW_IT_WORKS_HREF), label: shellText.shell.howItWorks },
             { href: link("/pristupacnost"), label: shellText.shell.accessibilityStatement },
@@ -134,7 +138,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
   // VIZ-CSS: the frame of each screen is the prototype's (ljuska-po-ekranu.ts). VIZ-S3 (S: E-7):
   // the student's workspace has `shell: 'none'`: the page is the whole window, with its own top bar and status bar.
   const frameRole = role === "student" || role === "teacher" ? role : null;
-  if (withoutShell(route, frameRole)) {
+  if (withoutShell(screenRoute, frameRole)) {
     return (
       <EditorSignOutSlot>
         <RecoveryOffer base={base} />
@@ -142,5 +146,5 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
       </EditorSignOutSlot>
     );
   }
-  return shell(page.current, <HostContext value={{ base, page, role }}>{children}</HostContext>, false, isNarrow(route, frameRole), page);
+  return shell(page.current, <HostContext value={{ base, page, role }}>{children}</HostContext>, false, isNarrow(screenRoute, frameRole), page);
 }

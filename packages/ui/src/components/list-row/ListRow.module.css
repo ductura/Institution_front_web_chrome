@@ -1,0 +1,25 @@
+/* The list row (7A, owner decision 30 Nov 2026). Height and text size come from the density of the role
+   (--dens-row, --dens-text; airy 56 px / 16 px, compact 40 px / 14 px for staff). The fallbacks are the airy values,
+   so the row works whether or not the density tokens have landed. */
+.rows { list-style: none; margin: 0; padding: 0; display: grid; }
+.row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; column-gap: var(--space-4);
+  min-height: var(--dens-row, 56px); padding-block: var(--space-2);
+  font-size: var(--dens-text, 16px); line-height: 1.5; color: var(--ink);
+}
+/* A 1 px rule between rows, not after the last. */
+.row + .row { border-top: 1px solid var(--rule-2); }
+.text { display: grid; min-width: 0; }
+.name { font-weight: 500; overflow-wrap: anywhere; }
+.meta { font-size: 0.875em; color: var(--ink-2); overflow-wrap: anywhere; }
+.status { display: flex; align-items: center; }
+/* The action is at least 44 x 44 px whatever the caller passes (DIZAJN-PRAVILA 1/7). */
+.action { display: flex; align-items: center; justify-content: flex-end; }
+.action > * { min-width: var(--target, 44px); min-height: var(--target, 44px); }
+/* Phone (<= 640 px, BREAKPOINTS.phone): the status goes under the text, the action under that, full width. */
+@media (max-width: 640px) {
+  .row { grid-template-columns: minmax(0, 1fr); row-gap: var(--space-2); padding-block: var(--space-3); }
+  .status { justify-content: flex-start; }
+  .action { justify-content: stretch; }
+  .action > * { width: 100%; }
+}

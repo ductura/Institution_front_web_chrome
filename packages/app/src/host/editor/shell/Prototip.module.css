@@ -1,0 +1,20 @@
+/* ED-PROTO-IZGLED: the look of the editor's side regions taken from the prototype
+   (docs/prototip/editor/editor.css, the only visual source: Daniel 30 Nov 2026).
+   The frame itself (Layout.module.css, SidePanels, EditorToolbar: another lane) is not touched; the editor host
+   owns the content of the rail and of the panel and the density of the toolbar. The page's CSP (`style-src 'self'`)
+   forbids an inline <style>, so this is a file: ShellView puts the class `proto` on <body> while it is mounted
+   (`:where` keeps the rules at their own specificity, so a module class such as `.mini.mini` still wins).
+   Only tokens. Desktop only (above the panel breakpoint, 1050 px): below it the targets stay 44 px (DIZAJN-PRAVILA §1/7). */
+@media (min-width: 1051px) and (pointer: fine) {
+  :where(.proto) aside[aria-label] button:where(:not([role="tab"]):not([class*="panel-tabs"]):not([class*="outline"]):not([class*="iconStrip"] button)) { min-height: 32px; height: 32px; padding-inline: 12px; font-size: 12.5px; font-weight: 500; border-radius: var(--radius-control); }
+  :where(.proto) aside[aria-label] button:where(:not([role="tab"]):not([class*="panel-tabs"]):not([class*="outline"]):not([class*="iconStrip"] button))[data-tone="quiet"]:hover:not(:disabled), :where(.proto) aside[aria-label] button:where(:not([role="tab"]):not([class*="panel-tabs"]):not([class*="outline"]):not([class*="iconStrip"] button))[data-tone="secondary"]:hover:not(:disabled) { background: var(--hover); }
+  :where(.proto) aside[aria-label] button:disabled { opacity: .45; }
+  :where(.proto) aside[aria-label] :global(.outline__link) { height: auto; min-height: 32px; padding: 6px 8px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--ink-2); font-size: 13.5px; font-weight: 400; justify-content: flex-start; text-align: start; }
+  :where(.proto) aside[aria-label] :global(.outline__link):hover { background: var(--hover); }
+  :where(.proto) aside[aria-label] :global(.outline__link)[aria-current] { background: var(--selected); color: var(--ink); }
+  :where(.proto) aside[aria-label] textarea { padding: 7px 9px; font-size: 13px; line-height: 1.45; border-radius: var(--radius-control); }
+  :where(.proto) aside[aria-label] select { height: 32px; padding-inline: 8px; font-size: 12.5px; border-radius: var(--radius-control); }
+  :where(.proto) [role="toolbar"] button { min-height: 32px; font-size: 12.5px; border-radius: var(--radius-sm); }
+  :where(.proto) [role="toolbar"] button:not(:disabled):hover { background: var(--hover); color: var(--ink); }
+  :where(.proto) [role="toolbar"] button[aria-pressed="true"] { background: var(--selected); color: var(--ink); }
+}

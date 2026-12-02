@@ -58,6 +58,16 @@ describe("form elements (WEB-05)", () => {
       .toMatch(/^<details open=""[^>]*><summary[^>]*>Pravila zadatka<\/summary>/);
   });
 
+  it("fields are 44 px high and fill their column (10A)", () => {
+    for (const file of ["./Forms.module.css", "./TextField.module.css"]) {
+      const css = readFileSync(new URL(file, import.meta.url), "utf8");
+      const rule = /\n\.input\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
+      expect(rule).toMatch(/min-height:\s*var\(--target\)/);
+      expect(rule).toMatch(/inline-size:\s*100%/);
+      expect(rule).toMatch(/box-sizing:\s*border-box/);
+    }
+  });
+
   it("Checkbox: an invalid box still shows the focus ring (WCAG 2.4.7)", () => {
     // The error mark is an outline that outranks the global :focus-visible rule,
     // so the invalid state needs its own focus rule with the shared focus tokens.

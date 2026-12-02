@@ -1,0 +1,36 @@
+.content, .lookup {
+  display: grid;
+  gap: 6px;
+  min-inline-size: 0;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.buttons button[data-tone] {
+  border-color: var(--rule);
+  background: transparent;
+  box-shadow: none;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+}
+
+.buttons button[data-tone]:hover:not(:disabled, [aria-disabled="true"]) {
+  background: var(--hover);
+}
+
+.hint, .status {
+  margin: 0;
+  color: var(--ink-3);
+  font-size: var(--fs-sm);
+}
+
+.status:empty { position: absolute; }
+.status[data-error] { color: var(--err-ink, var(--error)); }
+
+@media (min-width: 641px) {
+  .lookup { gap: 8px; }
+}

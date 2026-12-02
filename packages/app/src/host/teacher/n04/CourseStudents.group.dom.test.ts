@@ -1,0 +1,36 @@
+// @vitest-environment jsdom
+// FUN-GRUPA-WEB: with a group chosen in the filter the roster links to that group's overview.
+import { act, createElement as h } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, describe, expect, it } from "vitest";
+
+import { HostContext, type HostValue } from "../../context";
+import CourseStudents from "./CourseStudents";
+import { courseStudentsMessages as t } from "./messages.hr";
+import type { CourseStudentsPort, RosterStudent } from "./model";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+const HOST = { base: "/aplikacija", page: { path: "/nastavnik" }, role: "teacher" } as unknown as HostValue;
+const STUDENTS: RosterStudent[] = [
+  { studentId: "1", name: "Ana Šarić", group: "Grupa A/1", works: [] },
+  { studentId: "2", name: "Ivan Babić", group: "Grupa B", works: [] },
+];
+const port: CourseStudentsPort = { read: async () => ({ kind: "ready", data: { courseName: "Izmišljeni kolegij", students: STUDENTS } }) };
+
+describe("CourseStudents group link", () => {
+  let root: Root | undefined;
+  afterEach(() => { act(() => root?.unmount()); document.body.innerHTML = ""; });
+
+  it("offers the overview only once a group is chosen, with the encoded group name", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    await act(async () => { root?.render(h(HostContext.Provider, { value: HOST }, h(CourseStudents, { courseId: "c 1", port }))); });
+    expect(host.querySelector('[data-testid="n04-group-overview"]')).toBeNull();
+    const field = [...host.querySelectorAll("label")].find((l) => l.textContent === t.filter)!;
+    const select = document.getElementById(field.getAttribute("for")!) as HTMLSelectElement;
+    await act(async () => { select.value = "Grupa A/1"; select.dispatchEvent(new Event("change", { bubbles: true })); });
+    expect(host.querySelector('[data-testid="n04-group-overview"]')?.getAttribute("href"))
+      .toBe("/aplikacija/nastavnik/kolegiji/c%201/grupe/Grupa%20A%2F1");
+  });
+});

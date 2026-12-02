@@ -63,10 +63,26 @@ export type AdoptResult =
    */
   | { kind: "adopted"; meta: SyncMeta; keptOver?: number }
   | { kind: "unavailable" }
+  /** ED-86: the server says the sign-in ended (`unauthenticated`); nothing written, the author signs in again. */
+  | { kind: "signed-out" }
   | { kind: "refused"; code: string };
 
-/** Whether the browser reports a network, and a call on each `online` event. */
-export type NetworkSignal = { online(): boolean; onOnline(listener: () => void): () => void };
+/** ED-86: the server's version read for the difference, or why there is none. */
+export type ServerVersionRead =
+  | { kind: "version"; doc: SheetDocument }
+  | { kind: "signed-out" }
+  | { kind: "none" };
+
+/**
+ * Whether the browser reports a network, and a call on each `online` event.
+ * `onOffline` (WEB-SAVE-STATUS-OFFLINE-UZROK): a call on each `offline` event,
+ * so a step the network left behind stops showing SYNCING at once.
+ */
+export type NetworkSignal = {
+  online(): boolean;
+  onOnline(listener: () => void): () => void;
+  onOffline?(listener: () => void): () => void;
+};
 
 export type EvidenceSessionDeps = {
   journal: EvidenceJournal;
@@ -174,6 +190,15 @@ export class EvidenceSession {
   /** Rows owed as last read or written; SYNCING is shown only while a step runs for them (P2). */
   private owed = 0;
   private syncing = false;
+  /**
+   * WEB-SAVE-STATUS-OFFLINE-UZROK: the browser lost its network while the
+   * running step was in flight. Its request may never be answered, so the
+   * step is no longer shown as SYNCING, even once the network returns; the
+   * text is in the journal (LOCAL_DURABLE) and the row stays owed until an
+   * answer. Only what is shown changes: the step, its row and the journal
+   * are left as they are, so nothing is lost or sent twice.
+   */
+  private stepOffline = false;
   private seq = 0;
   private gen = 0;
   private cleanGen = 0;
@@ -333,10 +358,12 @@ export class EvidenceSession {
     this.recorder = this.verified ? new EvidenceRecorder(undefined, this.verified.schemaVersion === 4 ? 4 : 3) : new EvidenceRecorder();
     this.sessionId = this.newId();
     this.unwatch = this.deps.watchSubmission?.(() => this.closeBySubmission()) ?? (() => {});
-    this.unlisten = this.deps.network.onOnline(() => {
+    const unOnline = this.deps.network.onOnline(() => {
       this.retryOpen();
       this.kick();
     });
+    const unOffline = this.deps.network.onOffline?.(() => this.leftOffline()) ?? (() => {});
+    this.unlisten = () => { unOnline(); unOffline(); };
     this.emit();
     this.kick();
     return { kind: "ready", document: document.doc };
@@ -460,8 +487,9 @@ export class EvidenceSession {
     if (this.failure) return "ERROR";
     if (this.gen !== this.cleanGen || this.next) return this.saving ? "SAVING_LOCAL" : "EDITING";
     if (this.stored === null) return "EDITING";
-    // P2 (#476 c.6395903987): shown in memory only, never written to the journal.
-    if (this.syncing) return "SYNCING";
+    // P2 (#476 c.6395903987): shown in memory only, never written to the journal,
+    // and only while the step's request can still be answered (stepOffline).
+    if (this.syncing && !this.stepOffline && this.deps.network.online()) return "SYNCING";
     // G3: SYNCED only from a receipt verified in this page session; a SYNCING
     // left in meta outside a step of this session is a send that never ended.
     if (this.stored === "SYNCING") return "LOCAL_DURABLE";
@@ -619,9 +647,17 @@ export class EvidenceSession {
     });
   }
 
+  /** The network went while a step was in flight: say at once what the journal holds. */
+  private leftOffline(): void {
+    if (!this.syncing || this.stepOffline) return;
+    this.stepOffline = true;
+    this.emit();
+  }
+
   private async stepLoop(): Promise<void> {
     while (this.runner && !this.halted && !this.closedBy && !this.paused && !this.adopting && this.deps.network.online()) {
       let result;
+      this.stepOffline = false;
       this.syncing = this.owed > 0;
       if (this.syncing) this.emit();
       try {
@@ -758,6 +794,7 @@ export class EvidenceSession {
     try {
       await this.settled();
       const opened = await this.openSafely();
+      if (!this.closed && opened.status === "unauthenticated") return (result = { kind: "signed-out" });
       if (this.closed || opened.status !== "opened" || opened.work.documentId !== this.id) return result;
       let fresh: VerifiedWorkOpening | null = null;
       if (this.deps.schemaVersion !== undefined) {
@@ -825,16 +862,28 @@ export class EvidenceSession {
    * another work's, it cannot be verified, or its document is not valid.
    */
   async serverVersion(): Promise<SheetDocument | null> {
-    if (this.closed) return null;
+    const read = await this.readServerVersion();
+    return read.kind === "version" ? read.doc : null;
+  }
+
+  /**
+   * ED-86 (review of web#1380): `serverVersion` with the reason when there is
+   * none, so an ended sign-in is told apart from a server that does not answer.
+   * Read only, as `serverVersion`.
+   */
+  async readServerVersion(): Promise<ServerVersionRead> {
+    if (this.closed) return { kind: "none" };
     try {
       const opened = await this.openSafely();
-      if (this.closed || opened.status !== "opened" || opened.work.documentId !== this.id) return null;
-      if (this.deps.schemaVersion !== undefined && !(await verifiedAs(this.deps.schemaVersion, this.id, opened.work))) return null;
+      if (this.closed) return { kind: "none" };
+      if (opened.status === "unauthenticated") return { kind: "signed-out" };
+      if (opened.status !== "opened" || opened.work.documentId !== this.id) return { kind: "none" };
+      if (this.deps.schemaVersion !== undefined && !(await verifiedAs(this.deps.schemaVersion, this.id, opened.work))) return { kind: "none" };
       const parsed: unknown = JSON.parse(new TextDecoder().decode(opened.work.document));
       const valid = this.deps.schemaVersion !== undefined ? validAs(this.deps.schemaVersion, parsed) : validateDocument(parsed);
-      return valid.ok ? valid.doc : null;
+      return valid.ok ? { kind: "version", doc: valid.doc } : { kind: "none" };
     } catch {
-      return null;
+      return { kind: "none" };
     }
   }
 

@@ -1,23 +1,480 @@
-.root { position: relative; display: inline-flex; align-items: center; }
+/*
+ * The bell of the glass rail and its panel (VIZ-OBAVIJESTI; koncepti/staklo-2/stol-obavijesti.html).
+ * Inside the shell the bell reads the rail's own variables (--jc, --gap, --pad-x, --lab-max, --lab-op, --target,
+ * --rail-badge-*), so it follows the rail's width; outside it (the catalogue) the fallbacks stand in.
+ * Motion: transitions only, and only where the person has not asked for less (DIZAJN-PRAVILA §2): the panel
+ * comes in by a mask from the right in 250 ms and leaves in 160 ms, its lines follow 35 ms apart.
+ */
+.root {
+  --nb-blue: var(--rail-badge-blue, oklch(0.76 0.075 255));
+  --nb-blue-ink: var(--rail-badge-ink, oklch(0.2 0.02 260));
+  --nb-gold: var(--rail-gold, oklch(0.78 0.08 85));
+  --nb-in: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --nb-out: cubic-bezier(0.4, 0, 1, 1);
+  position: relative;
+  display: block;
+  width: 100%;
+}
+
+:global(:root[data-theme="light"]) .root {
+  --nb-blue: var(--rail-badge-blue, oklch(0.42 0.1 255));
+  --nb-blue-ink: var(--rail-badge-ink, oklch(0.99 0.005 90));
+  --nb-gold: var(--rail-gold, oklch(0.45 0.09 75));
+}
+
+/* The bell in the rail: a row like the fold button, the icon with its cut-out badge and the word that follows the rail's width. */
 .button {
-  position: relative; display: inline-flex; align-items: center; justify-content: center;
-  min-width: 36px; min-height: 36px; padding: 0 8px; border: 1px solid transparent;
-  border-radius: var(--radius); background: transparent; color: var(--ink); cursor: pointer;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: var(--jc, flex-start);
+  gap: var(--gap, 10px);
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--target, 44px);
+  padding: 6px var(--pad-x, 10px);
+  border: 0;
+  border-radius: var(--radius-control, 10px);
+  background: transparent;
+  color: var(--ink-2);
+  font: 400 var(--fs-ui, 14px) / 1.2 var(--ff-ui);
+  text-align: left;
+  cursor: pointer;
 }
-.button:hover { background: var(--raised); border-color: var(--raised-rule); }
-.button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+.button:hover,
+.button[aria-expanded="true"] {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.button:focus-visible,
+.iconButton:focus-visible,
+.tick:focus-visible,
+.entry:focus-visible,
+.markAll:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+
+.ico {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+.icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+.ico:has(.badge) .icon {
+  -webkit-mask-image: radial-gradient(circle 11.5px at 20px 1px, transparent 98%, #000 100%);
+  mask-image: radial-gradient(circle 11.5px at 20px 1px, transparent 98%, #000 100%);
+}
+
 .badge {
-  position: absolute; inset-block-start: 2px; inset-inline-end: 0; min-width: 16px; padding: 0 4px;
-  border-radius: 8px; background: var(--ink); color: var(--paper, #fff); font-size: 11px; line-height: 16px; text-align: center;
+  position: absolute;
+  top: -8px;
+  left: 11px;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--nb-blue);
+  color: var(--nb-blue-ink);
+  font: 700 11px / 1 var(--ff-ui);
+  font-variant-numeric: tabular-nums;
 }
-.live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.list { list-style: none; margin: 0; padding: 0; }
+
+.label {
+  display: block;
+  min-width: 0;
+  max-width: var(--lab-max, 100%);
+  overflow: hidden;
+  opacity: var(--lab-op, 1);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The panel: floats 8 px from the edges, glass like the rail. Hidden until open (and inert, so it is not in the tab order). */
+.panel {
+  position: fixed;
+  z-index: 40;
+  top: 8px;
+  right: 8px;
+  bottom: 8px;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(376px, calc(100vw - 16px));
+  border-radius: 20px;
+  background: var(--glass-fill), var(--glass-bar);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: inset 0 0 0 1px var(--glass-rim), var(--glass-float);
+  color: var(--ink);
+  visibility: hidden;
+  clip-path: inset(0 0 0 100% round 20px);
+}
+
+.panel[data-open="true"] {
+  visibility: visible;
+  clip-path: inset(0 round 20px);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 16px 12px 8px 20px;
+}
+
+.title {
+  flex: 1;
+  margin: 0;
+  font: 600 16px / 1.3 var(--ff-ui);
+}
+
+.title:focus {
+  outline: none;
+}
+
+.iconButton {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.iconButton:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.panel .filter {
+  margin: 0 20px 4px;
+  border-radius: 12px;
+}
+
+.panel .filter button {
+  flex: 1;
+  justify-content: center;
+  min-height: 34px;
+  padding: 0 8px;
+  border-radius: 9px;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.panel .filter button[aria-pressed="true"] {
+  color: var(--ink);
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  padding: 0 8px 12px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.groupName {
+  margin: 14px 12px 6px;
+  color: var(--ink-2);
+  font: 500 12px / 1.3 var(--ff-ui);
+  letter-spacing: 0.02em;
+}
+
+.list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  position: relative;
+}
+
+/* Every line is a tile: the kind's icon in a circle, the text, the time, a dot and the word for an unread one. */
 .entry {
-  display: flex; flex-direction: column; gap: 2px; padding: 8px; border-radius: var(--radius);
-  color: var(--ink); text-decoration: none;
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  grid-template-areas: "kind text when" "kind meta meta";
+  gap: 2px 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: color-mix(in oklch, var(--ink) 4%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--ink) 8%, transparent);
+  color: var(--ink);
+  text-decoration: none;
 }
-.entry:hover, .entry:focus-visible { background: var(--raised-rule); }
-.entry[data-read="false"] .text { font-weight: 600; }
-.meta { display: flex; gap: 8px; font-size: 12px; color: var(--ink); opacity: 0.8; }
-.unread { font-weight: 600; }
-.note { margin: 0; padding: 8px; }
+
+.entry[data-read="false"] {
+  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--nb-blue) 45%, transparent);
+}
+
+.entry:hover {
+  background: color-mix(in oklch, var(--ink) 8%, transparent);
+}
+
+.kind {
+  grid-area: kind;
+  display: grid;
+  place-items: center;
+  align-self: start;
+  width: 36px;
+  height: 36px;
+  margin-top: 2px;
+  border-radius: 50%;
+  background: color-mix(in oklch, var(--ink) 7%, transparent);
+  color: var(--ink-2);
+}
+
+.kindIcon {
+  width: 18px;
+  height: 18px;
+}
+
+.entry[data-read="false"] .kind {
+  background: color-mix(in oklch, var(--nb-blue) 14%, transparent);
+  color: var(--nb-blue);
+}
+
+.item[data-kind="deadline"] .entry[data-read="false"] .kind {
+  background: color-mix(in oklch, var(--nb-gold) 16%, transparent);
+  color: var(--nb-gold);
+}
+
+.text {
+  grid-area: text;
+  color: var(--ink-2);
+  font: 400 14px / 1.35 var(--ff-ui);
+  overflow-wrap: anywhere;
+}
+
+.entry[data-read="false"] .text {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.when {
+  grid-area: when;
+  color: var(--ink-2);
+  font: 400 12px / 1.6 var(--ff-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+.meta {
+  grid-area: meta;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  min-height: 8px;
+}
+
+.unread {
+  color: var(--nb-blue);
+  font: 600 12px / 1.3 var(--ff-ui);
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--nb-blue);
+}
+
+/* The tick of an unread line appears on hover or focus, over the time and the dot. */
+.tick {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-top: -16px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: color-mix(in oklch, var(--ink) 14%, var(--glass-solid, transparent));
+  color: var(--ink);
+  cursor: pointer;
+  opacity: 0;
+}
+
+.item:hover .tick,
+.item:focus-within .tick {
+  opacity: 1;
+}
+
+.item:hover :is(.when, .meta),
+.item:focus-within :is(.when, .meta) {
+  visibility: hidden;
+}
+
+@media (hover: none) {
+  .tick {
+    opacity: 1;
+    position: static;
+    margin: 0;
+  }
+
+  .item:has(.tick) {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .item:has(.tick) .entry {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .item:hover :is(.when, .meta),
+  .item:focus-within :is(.when, .meta) {
+    visibility: visible;
+  }
+}
+
+.note {
+  margin: 0;
+  padding: 24px 12px;
+  color: var(--ink-2);
+  font: 400 13px / 1.5 var(--ff-ui);
+  text-align: center;
+}
+
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 56px 32px;
+  color: var(--ink-2);
+  font: 400 13px / 1.5 var(--ff-ui);
+  text-align: center;
+}
+
+.empty p {
+  max-width: 30ch;
+  margin: 0;
+}
+
+.emptyIcon {
+  width: 28px;
+  height: 28px;
+  margin-bottom: 6px;
+}
+
+.foot {
+  padding: 10px 12px 14px;
+  box-shadow: inset 0 1px 0 color-mix(in oklch, var(--ink) 10%, transparent);
+}
+
+.markAll {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 40px;
+  border: 0;
+  border-radius: 12px;
+  background: color-mix(in oklch, var(--ink) 6%, transparent);
+  color: var(--ink);
+  font: 500 13px / 1 var(--ff-ui);
+  cursor: pointer;
+}
+
+.markAll:hover {
+  background: color-mix(in oklch, var(--ink) 11%, transparent);
+}
+
+/* Narrow screens: the top row holds the bell as an icon, the panel takes the width. */
+@media (max-width: 767.98px) {
+  .root {
+    width: auto;
+  }
+
+  .button {
+    width: auto;
+    min-width: var(--target, 44px);
+    justify-content: center;
+  }
+
+  .label {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .button,
+  .iconButton,
+  .entry,
+  .markAll {
+    transition: background-color 0.2s ease, color 0.2s ease;
+  }
+
+  .tick {
+    transition: opacity 0.2s ease;
+  }
+
+  .panel {
+    transition: clip-path 0.16s var(--nb-out), visibility 0s 0.16s;
+  }
+
+  .panel[data-open="true"] {
+    transition: clip-path 0.25s var(--nb-in), visibility 0s;
+  }
+
+  .item {
+    opacity: 0;
+    transform: translateX(10px);
+    transition: opacity 0.12s ease, transform 0.12s ease;
+  }
+
+  .panel[data-open="true"] .item {
+    opacity: 1;
+    transform: none;
+    transition: opacity 0.2s var(--nb-in) calc(var(--i, 0) * 35ms + 80ms), transform 0.25s var(--nb-in) calc(var(--i, 0) * 35ms + 80ms);
+  }
+}
+
+/* Less motion: the panel only fades (at most 0.1 s), nothing slides. */
+@media (prefers-reduced-motion: reduce) {
+  .panel {
+    clip-path: none;
+    opacity: 0;
+    transition: opacity 0.1s ease, visibility 0s 0.1s;
+  }
+
+  .panel[data-open="true"] {
+    opacity: 1;
+    transition: opacity 0.1s ease, visibility 0s;
+  }
+}

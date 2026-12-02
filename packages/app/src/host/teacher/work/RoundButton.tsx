@@ -10,6 +10,9 @@ import type { RoundSummary } from "@/components/editor/diff/SubmissionComparison
 import { comparisonHr as t } from "@/components/editor/diff/messages.hr";
 
 import { useMentorCompare } from "../../editor/right/MentorCompare";
+import { useRound } from "../../editor/work/review/ReviewHost";
+import { reviewHostHr } from "../../editor/work/review/messages.hr";
+import { roundNotice } from "../../editor/work/review/review-model";
 import type { Elements } from "../text-elements/model";
 
 const plural = (n: number, one: string, few: string, many: string) => {
@@ -51,8 +54,12 @@ export function RoundButton({ documentId, replayHref, threads, elements = null, 
   /** The text elements and the count of gaps the page has read; null while not read. */
   elements?: Elements | null; gaps?: number | null;
 }) {
-  const cmp = useMentorCompare({ documentId, replayHref, round: { number: 1, summary: roundSummaryOf(threads, roundFlagsOf(elements, gaps)) } });
+  // ED-CIJELI D35 (mentor3.js banner): the round number is the highest live revision request; 1 while none is read.
+  const view = useRound(documentId);
+  const notice = roundNotice(view, "teacher", reviewHostHr.roundNotice);
+  const cmp = useMentorCompare({ documentId, replayHref, round: { number: view.kind === "none" ? 1 : view.round, summary: roundSummaryOf(threads, roundFlagsOf(elements, gaps)) } });
   return <>
+    {notice && <p role="status"><strong>{notice}</strong> {reviewHostHr.roundNoticeHint}</p>}
     {cmp.compare}
     <Button size="dense" tone="secondary" onClick={cmp.onRound}>{t.round}</Button>
     {cmp.dialogs}

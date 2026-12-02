@@ -9,6 +9,8 @@ export const onboardingEn = {
   next: "Next",
   skip: "Skip guide",
   finish: "Finish guide",
+  notice: "A short guide to the editor is always in Help → Getting started.",
+  show: "Show guide",
   steps: [
     ["Writing and formatting", "Write on the page. Use the toolbar above it to choose a paragraph style or heading, format selected text, and undo your last edit."],
     ["Commands in the text", "Type / at the beginning of a line to open the command list. Use the arrow keys to move through the suggestions and press Enter to choose a command."],

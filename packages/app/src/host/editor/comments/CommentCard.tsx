@@ -6,7 +6,7 @@
 // the panel) and "Riješeno" / "Otvori ponovno" while the work can be written. Esc closes it.
 // The host reads the comments over the same port as the panel and lights their places in the text.
 import { Button, PillTag } from "@ductura/ui";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import { watchSessionEnd, type SessionWatch } from "@/client/session-end";
 import type { SessionMark } from "@/client/session-marks";
@@ -73,12 +73,17 @@ export function CommentCard({ comment, comments, submitted, busy, onClose, onSte
 /** Mounted beside the marks host, inside the work's editor: highlights and the card. */
 export function CommentCardHost({ documentId, session }: { documentId: string; session: SessionMark | null }) {
   const editor = useLocalEditor();
-  const [comments, setComments] = useState<readonly Comment[]>([]);
+  const [sourceComments, setSourceComments] = useState<readonly Comment[]>([]);
+  const subscribe = useCallback((change: () => void) => {
+    if (!editor || editor.isDestroyed) return () => {};
+    editor.on("transaction", change);
+    return () => { editor.off("transaction", change); };
+  }, [editor]);
+  const currentDocument = useCallback(() => editor && !editor.isDestroyed ? editor.state.doc : null, [editor]);
+  const doc = useSyncExternalStore(subscribe, currentDocument, () => null);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [width, setWidth] = useState(() => (typeof window === "undefined" ? 0 : window.innerWidth));
-  const editorRef = useRef(editor);
-  editorRef.current = editor;
   const watchRef = useRef<SessionWatch | null>(null);
   const tag = session?.tag ?? null;
   const at = session?.at ?? 0;
@@ -89,15 +94,23 @@ export function CommentCardHost({ documentId, session }: { documentId: string; s
   }, [tag, at]);
   const port = useMemo(() => commentsPort({
     current: () => !(watchRef.current?.ended() ?? false),
-    locate: (anchor) => { const e = editorRef.current; return e && !e.isDestroyed ? anchorRange(e.state.doc, anchor) : null; },
   }), []);
+  // The port remembers anchors by their original place object. Project new places without replacing those keys.
+  const comments = useMemo(() => {
+    if (!doc) return sourceComments;
+    return sourceComments.map((comment) => {
+      const anchor = port.anchorOf(comment.place);
+      const range = anchor && anchorRange(doc, anchor);
+      return range ? { ...comment, place: { ...comment.place, ...range, lost: false } } : comment;
+    });
+  }, [doc, port, sourceComments]);
 
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   const read = useCallback(async () => {
     let out;
     try { out = await port.read(documentId); } catch { out = null; }
-    if (alive.current && out?.kind === "ready") setComments(out.comments);
+    if (alive.current && out?.kind === "ready") setSourceComments(out.comments);
   }, [port, documentId]);
   useEffect(() => { if (editor && !editor.isDestroyed) void read(); }, [editor, read]);
 
@@ -109,10 +122,10 @@ export function CommentCardHost({ documentId, session }: { documentId: string; s
     return () => { if (own && !editor.isDestroyed) editor.unregisterPlugin(commentHighlightKey); };
   }, [editor]);
   useEffect(() => {
-    if (!editor || editor.isDestroyed || !commentHighlightKey.get(editor.state)) return;
+    if (!editor || editor.isDestroyed || editor.state.doc !== doc || !commentHighlightKey.get(editor.state)) return;
     const ranges = openInText(comments).map((c) => ({ from: c.place.from, to: c.place.to }));
     editor.view.dispatch(editor.state.tr.setMeta(commentHighlightKey, ranges).setMeta("addToHistory", false));
-  }, [editor, comments]);
+  }, [editor, doc, comments]);
 
   useEffect(() => {
     const onResize = () => setWidth(window.innerWidth);
@@ -130,7 +143,7 @@ export function CommentCardHost({ documentId, session }: { documentId: string; s
   }, [comments]);
 
   const close = useCallback(() => setActiveId(null), []);
-  const active = comments.find((c) => c.id === activeId) ?? null;
+  const active = comments.find((c) => c.id === activeId && !c.place.lost) ?? null;
   if (!editor || editor.isDestroyed || !active || !cardFits(width) || (watchRef.current?.ended() ?? false)) return null;
 
   const step = (by: 1 | -1) => {

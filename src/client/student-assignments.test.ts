@@ -40,10 +40,10 @@ const vector = (name: string) => ROUTE_VECTORS.find((v) => v.name === name) as F
 const answering = (response: () => Response): AssignmentsCall => createApi({ baseUrl: "http://127.0.0.1:1", fetchImpl: async () => response() });
 
 describe("the copy of the route's vectors", () => {
-  it("is exactly the package's vectors of the route, and there are only these four", () => {
+  it("is exactly the package's vectors of the route, and there are only these five", () => {
     const copy = JSON.parse(readFileSync(FIXTURE, "utf8")) as { vectors: unknown };
     expect(copy).toEqual({ vectors: ROUTE_VECTORS });
-    expect(ROUTE_VECTORS.map((v) => v.name)).toEqual(["ready", "ready-empty", "signed-out", "unavailable"]);
+    expect(ROUTE_VECTORS.map((v) => v.name)).toEqual(["ready", "ready-before-3", "ready-empty", "signed-out", "unavailable"]);
   });
 });
 

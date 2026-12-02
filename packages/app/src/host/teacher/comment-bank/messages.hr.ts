@@ -39,6 +39,13 @@ export const commentBankMessages = {
   cancel: "Odustani",
   entrySaved: "Unos je zabilježen u banci.",
   entryUpdated: "Izmjena unosa je zabilježena.",
+  bankFull: "Banka komentara je puna (najviše 200 unosa). Uklonite neki unos pa pokušajte ponovno.",
+  saveToBank: "Spremi u banku",
+  saveToBankKind: "Vrsta unosa u banci",
+  pickerOpen: "Iz banke",
+  pickerTitle: "Umetni iz banke komentara",
+  pickerInsert: "Umetni",
+  pickerClose: "Zatvori",
   entryGone: "Unos više ne postoji u vašoj banci. Popis je osvježen.",
   inputErrors: {
     emptyText: "Unesite tekst unosa.",

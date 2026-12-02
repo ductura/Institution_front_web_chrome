@@ -286,6 +286,7 @@
   inline-size: max(36px, var(--target)); block-size: max(36px, var(--target)); min-inline-size: 0; padding: 0; justify-content: center; color: var(--ink-2);
 }
 :root[data-editor-look] [data-editor-chrome] button[data-shell-icon="rail"]:hover { color: var(--ink); }
+:root[data-editor-look] [data-editor-chrome] button[data-shell-icon="rail"] > svg { display: none; }
 :root[data-editor-look] [data-editor-chrome] button[data-shell-icon="rail"]::before {
   content: ""; flex: none; inline-size: 18px; block-size: 18px; background: currentColor;
   -webkit-mask: url("./tool-icons/outline.svg") center / 18px 18px no-repeat; mask: url("./tool-icons/outline.svg") center / 18px 18px no-repeat;

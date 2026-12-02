@@ -1,0 +1,72 @@
+import type { Node as PmNode } from "@tiptap/pm/model";
+
+import { isCrossReferenceTarget, type NodeId } from "../document/document/schema";
+import { numberedHeadings } from "./chapter-numbers";
+import { NODE_ID_ATTRIBUTE } from "./interop";
+
+const blockTargets = {
+  table: { group: "figures", prefix: "Tablica", title: "title" },
+  image: { group: "figures", prefix: "Slika", title: "title" },
+  formula: { group: "equations", prefix: "", title: "tex" },
+  codeBlock: { group: "listings", prefix: "Ispis", title: "caption" },
+} as const;
+const boxLabels = {
+  definition: "Definicija",
+  theorem: "Teorem",
+  lemma: "Lema",
+  corollary: "Korolar",
+  example: "Primjer",
+  remark: "Napomena",
+} as const;
+
+export type CrossReferenceGroup = "chapters" | "figures" | "equations" | "listings" | "boxes";
+export type CrossReferenceTarget = {
+  id: NodeId;
+  pos: number;
+  group: CrossReferenceGroup;
+  /** Derived inline text. Only the id belongs to the saved reference. */
+  text: string;
+  label: string;
+  inPicker: boolean;
+};
+
+/** Targets under the v3/v4 document contracts, with current positions and numbers. */
+export function crossReferenceTargets(doc: PmNode): CrossReferenceTarget[] {
+  const targets: CrossReferenceTarget[] = [];
+  for (const { id, pos, number, title, level } of numberedHeadings(doc)) {
+    if (!isCrossReferenceTarget(id)) continue;
+    targets.push({
+      id, pos, group: "chapters", text: `poglavlje ${number}`,
+      label: `${number}. ${title}`.trimEnd(), inPicker: level > 1,
+    });
+  }
+
+  const counts = new Map<string, number>();
+  const numbered = (key: string) => {
+    const number = (counts.get(key) ?? 0) + 1;
+    counts.set(key, number);
+    return number;
+  };
+  doc.forEach((node, pos) => {
+    const type = node.type.name;
+    const id = node.attrs[NODE_ID_ATTRIBUTE];
+    if (type === "box") {
+      const kind = node.attrs.kind as keyof typeof boxLabels;
+      if (!Object.hasOwn(boxLabels, kind)) return;
+      const text = `${boxLabels[kind]} ${numbered(kind)}`;
+      if (isCrossReferenceTarget(id)) targets.push({ id, pos, group: "boxes", text, label: text, inPicker: true });
+      return;
+    }
+
+    if (!Object.hasOwn(blockTargets, type)) return;
+    const { group, prefix, title } = blockTargets[type as keyof typeof blockTargets];
+    const number = numbered(type);
+    if (!isCrossReferenceTarget(id)) return;
+    const text = group === "equations" ? `(${number})` : `${prefix} ${number}`;
+    const value = node.attrs[title];
+    const detail = typeof value === "string" ? (group === "equations" ? value.slice(0, 28) : value) : "";
+    const label = detail && group !== "equations" ? `${text}. ${detail}` : `${text} ${detail}`.trimEnd();
+    targets.push({ id, pos, group, text, label, inPicker: true });
+  });
+  return targets;
+}

@@ -15,7 +15,7 @@
  * unit test can render it with `renderToStaticMarkup`.
  */
 
-import { createElement as h, useCallback, useEffect, useRef, useState } from "react";
+import { createElement as h, Fragment, useCallback, useEffect, useRef, useState } from "react";
 
 import { fetchProcessSummary, type SummaryOutcome } from "@/client/process-summary";
 import { ProcessSummaryView } from "@/components/summary/ProcessSummaryView";
@@ -28,15 +28,16 @@ const t = messagesHr.summaryCard;
 /** The card for one outcome; `null` while the first read is under way. */
 export function SummaryCardBody({ outcome, onReload }: { outcome: SummaryOutcome | null; onReload: () => void }) {
   const refresh = h("button", { type: "button", className: styles.link, onClick: onReload }, t.refresh);
-  if (outcome?.kind === "ok") {
-    return h("div", { className: styles.summaryCard }, h(ProcessSummaryView, { summary: outcome.summary }), refresh);
-  }
-  const state = outcome === null ? t.loading : t[outcome.kind];
+  const ready = outcome?.kind === "ok";
+  const content = ready ? h(ProcessSummaryView, { summary: outcome.summary }) : h(Fragment, null,
+    h("h2", { id: "summary-card-title" }, messagesHr.summary.title),
+    h("p", { className: styles.muted, role: "status" }, outcome === null ? t.loading : t[outcome.kind]));
+  // Keep the refresh control mounted when the data arrives, including when it holds focus in a drawer.
   return h(
     "section",
-    { className: `${styles.summaryCard} ${styles.summaryState}`, "aria-labelledby": "summary-card-title" },
-    h("h2", { id: "summary-card-title" }, messagesHr.summary.title),
-    h("p", { className: styles.muted, role: "status" }, state),
+    { className: ready ? styles.summaryCard : `${styles.summaryCard} ${styles.summaryState}`,
+      "aria-labelledby": ready ? undefined : "summary-card-title" },
+    content,
     refresh,
   );
 }

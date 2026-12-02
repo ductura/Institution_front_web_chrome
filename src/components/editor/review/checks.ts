@@ -12,7 +12,8 @@
 
 import { CITATION_MARK, wordCount, type ReviewBlock, type ReviewDoc } from "./model";
 
-export const CHECK_IDS = ["hole", "num", "long", "colloq", "absolute", "first", "passive", "short", "fix", "ref", "str"] as const;
+// ED-CIJELI D60: claim, term, abbr and trans are the prototype's review2 kinds that were missing.
+export const CHECK_IDS = ["hole", "num", "claim", "long", "colloq", "absolute", "first", "passive", "term", "abbr", "trans", "short", "fix", "ref", "str"] as const;
 export type CheckId = (typeof CHECK_IDS)[number];
 
 export type Finding = {
@@ -58,6 +59,20 @@ const CHAPTER_REF = /poglavlj[a-zčćžšđ]*\s+(\d+(?:\.\d+)*)/giu;
 const NEXT_REF = /u\s+(?:sljedeć|idu[ćc])[a-zčćžšđ]*\s+poglavlj/iu;
 const PREV_REF = /u\s+(?:prethodn|prošl)[a-zčćžšđ]*\s+poglavlj/iu;
 
+// ED-CIJELI D60: a sentence that leans on "research shows" and the like needs a source.
+const CLAIM_CUE = word("istraživanja pokazuju|istraživanja su pokazala|prema istraživanjima|poznato je da|dokazano je da|stručnjaci|statistike pokazuju|većina ljudi|većina studenata|mnogi autori|znanstvenici");
+// A quoted term with no definition cue next to it.
+const QUOTED_TERM = /„([^”]{3,40})”/gu;
+const DEFINES = /\b(?:tj\.|to jest|odnosno|naziva se|nazivamo|definira se|označava|pod pojmom|što znači)\b/iu;
+// An abbreviation of 2 to 6 capitals; the common ones need no expansion.
+const ABBREVIATION = new RegExp(String.raw`(?<!${L})([A-ZČĆŽŠĐ]{2,6})(?!${L})`, "gu");
+const KNOWN_ABBREVIATIONS = new Set(["EU", "SAD", "RH", "HR", "UN", "TV", "PDF", "OIB", "APA", "PC", "DNK", "CV", "OK", "IT", "AI"]);
+const TRANSITION_START = /^(?:također|nadalje|osim toga|stoga|dakle|međutim|no|ali|naime|s druge strane|u tom|zatim|nakon toga|prema tome|isto tako|slično|tako|u nastavku|kao što)\b/iu;
+const SHORT_TRANSITION_WORDS = 15;
+// Tables and figures are mentioned in the text; their captions are not part of the review model.
+const FIGURE_REF = /(?<!\p{L})(tablic[a-zčćžšđ]*|slik[a-zčćžšđ]*|grafikon[a-zčćžšđ]*)\s+(\d+)(?!\d)/giu;
+const figureKind = (label: string) => (label.toLowerCase().startsWith("tablic") ? "table" : label.toLowerCase().startsWith("slik") ? "figure" : "chart");
+
 /** Sentences of a text, without trimming marks; empty ones dropped. */
 export function sentencesOf(text: string): string[] {
   return text.split(/(?<=[.!?…])\s+(?=[A-ZČĆŽŠĐ„"(\d[])/u).map((s) => s.trim()).filter((s) => s !== "");
@@ -85,6 +100,23 @@ const BLOCK_CHECKS: Readonly<Partial<Record<CheckId, (block: ReviewBlock) => Hit
     return sentences.flatMap((sentence, i) => {
       const found = NUMBER.exec(sentence);
       return found && !hasSource(sentence, sentences[i + 1]) ? [{ excerpt: shorten(sentence), note: found[0] }] : [];
+    });
+  },
+  claim: (block) => {
+    if (block.kind === "quote") return [];
+    const sentences = sentencesOf(block.text);
+    return sentences.flatMap((sentence, i) => {
+      const found = CLAIM_CUE.exec(sentence);
+      CLAIM_CUE.lastIndex = 0;
+      return found && !hasSource(sentence, sentences[i + 1]) ? [{ excerpt: shorten(sentence), note: found[0] }] : [];
+    });
+  },
+  term: (block) => {
+    if (block.kind === "quote") return [];
+    return sentencesOf(block.text).flatMap((sentence) => {
+      if (DEFINES.test(sentence)) return [];
+      const m = [...sentence.matchAll(QUOTED_TERM)][0];
+      return m ? [{ excerpt: shorten(sentence), note: m[1]! }] : [];
     });
   },
   long: (block) => sentencesOf(block.text).filter((s) => wordCount(s) > LONG_SENTENCE_WORDS)
@@ -132,6 +164,49 @@ function documentChecks(doc: ReviewDoc, enabled: ReadonlySet<CheckId>): { kind: 
       const first = block.chapter <= 0;
       if (NEXT_REF.test(block.text) && last) out.push({ kind: "ref", block: index, hit: { excerpt: shorten(block.text), note: "last" } });
       if (PREV_REF.test(block.text) && first) out.push({ kind: "ref", block: index, hit: { excerpt: shorten(block.text), note: "first" } });
+    });
+  }
+  if (enabled.has("ref")) {
+    // ED-CIJELI D65: tables and figures are mentioned in order; "Tablica 3" before "Tablica 2" is flagged once.
+    const seenNumbers = new Map<string, Set<number>>();
+    doc.blocks.forEach((block, index) => {
+      if (block.kind === "heading" || block.text === "") return;
+      for (const m of block.text.matchAll(FIGURE_REF)) {
+        const kind = figureKind(m[1]!);
+        const n = Number(m[2]);
+        const set = seenNumbers.get(kind) ?? new Set<number>();
+        seenNumbers.set(kind, set);
+        if (n > 1 && !set.has(n - 1) && !set.has(n)) out.push({ kind: "ref", block: index, hit: { excerpt: shorten(m[0]), note: `order:${kind}:${n}` } });
+        set.add(n);
+      }
+    });
+  }
+  if (enabled.has("abbr")) {
+    const expanded = new Set<string>();
+    const reported = new Set<string>();
+    doc.blocks.forEach((block, index) => {
+      if (block.kind === "heading" || block.text === "") return;
+      for (const m of block.text.matchAll(/\(([A-ZČĆŽŠĐ]{2,6})\)/gu)) expanded.add(m[1]!);
+      for (const m of block.text.matchAll(ABBREVIATION)) {
+        const abbr = m[1]!;
+        // "Naziv (ABC)" or "ABC (naziv)" counts as the expansion.
+        const after = block.text.slice(m.index + abbr.length, m.index + abbr.length + 3);
+        if (KNOWN_ABBREVIATIONS.has(abbr) || expanded.has(abbr) || reported.has(abbr) || after.startsWith(" (")) { reported.add(abbr); continue; }
+        reported.add(abbr);
+        out.push({ kind: "abbr", block: index, hit: { excerpt: shorten(block.text.slice(Math.max(0, m.index - 20), m.index + abbr.length + 20)), note: abbr } });
+      }
+    });
+  }
+  if (enabled.has("trans")) {
+    const stem = (w: string) => w.toLowerCase().slice(0, 5);
+    const stems = (text: string) => new Set(text.split(/\s+/u).map((w) => w.replace(/[^\p{L}]/gu, "")).filter((w) => w.length > 5).map(stem));
+    doc.blocks.forEach((block, index) => {
+      const prev = doc.blocks[index - 1];
+      if (block.kind !== "paragraph" || !prev || prev.kind !== "paragraph" || prev.chapter !== block.chapter) return;
+      if (wordCount(block.text) < SHORT_TRANSITION_WORDS || wordCount(prev.text) < SHORT_TRANSITION_WORDS) return;
+      if (TRANSITION_START.test(block.text.trim())) return;
+      const before = stems(prev.text);
+      if (![...stems(block.text)].some((s) => before.has(s))) out.push({ kind: "trans", block: index, hit: { excerpt: shorten(block.text) } });
     });
   }
   if (enabled.has("str")) {

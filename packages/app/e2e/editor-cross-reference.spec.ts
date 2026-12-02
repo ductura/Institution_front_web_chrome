@@ -1,0 +1,110 @@
+import { createHash } from "node:crypto";
+import { FIXTURE_V4 } from "../../editor-core/src/document/document/fixture-v4";
+import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document/revision-zero";
+import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
+import { SCREENS } from "./a11y/screens";
+import { skipGuide } from "./fixtures/guide";
+import { expect, test, type Page } from "./fixtures/test";
+import { generatedServer } from "./viz/server";
+
+const work = SCREENS.find(({ name }) => name === "student: rad")!;
+const manuscript = structuredClone(FIXTURE_V4);
+for (const node of manuscript.nodes) {
+  if (node.type === "heading") node.level = 2;
+  if (node.type === "image") {
+    delete node.attachmentId;
+    delete node.attachmentSha256;
+    delete node.crop;
+  }
+}
+const jcs = canonicalizeJcs(manuscript);
+const tableId = manuscript.nodes.find(({ type }) => type === "table")!.id;
+
+async function openWork(page: Page) {
+  const fake = generatedServer("puno");
+  await page.route("**/api/v1/**", (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (path === "/api/v1/evidence/commit") return;
+    const response = fake.answer("student", request.method(), path, request.postData());
+    if (response === "hang") return;
+    if (path !== "/api/v1/evidence/open") return route.fulfill(response);
+    const result = JSON.parse(response.body ?? "{}");
+    delete result.schemaVersion;
+    return route.fulfill({ json: {
+      ...result, workKind: "text", workSchemaVersion: 4, revisionZeroHash: REVISION_ZERO_V4_SHA256,
+      documentHash: createHash("sha256").update(jcs).digest("hex"),
+      document: Buffer.from(jcs).toString("base64"),
+    } });
+  });
+  await page.goto(`/aplikacija${work.path}`);
+  const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
+  await expect(editor).toBeVisible({ timeout: 20_000 });
+  await skipGuide(page);
+  return editor;
+}
+
+for (const width of [1440, 400]) {
+  test.describe(`Unakrsna referenca at ${width} px`, () => {
+    test.use({ viewport: { width, height: 900 } });
+    test("inserts, follows and refreshes the table reference after Undo", async ({ page }) => {
+      const editor = await openWork(page);
+      await editor.locator("p").first().click();
+      await page.keyboard.press("End");
+      await page.keyboard.insertText("Vidi ");
+      const insert = page.locator('button[data-tool="insert"]');
+      if (!(await insert.isVisible())) {
+        await page.getByRole("toolbar", { name: "Oblikovanje teksta" })
+          .getByRole("button", { name: "Više", exact: true }).click();
+      }
+      await insert.click();
+      await page.getByRole("menuitem", { name: "Unakrsna referenca", exact: true }).click({ timeout: 5000 });
+
+      const picker = page.getByRole("dialog", { name: "Unakrsna referenca", exact: true });
+      await expect(picker.getByRole("heading", { name: "Prikazi" })).toBeVisible();
+      const bounds = await picker.boundingBox();
+      expect(bounds?.width).toBeLessThanOrEqual(340);
+      expect(bounds?.x).toBeGreaterThanOrEqual(8);
+      expect((bounds?.x ?? 0) + (bounds?.width ?? 0)).toBeLessThanOrEqual(width - 8);
+      await expect(picker.getByRole("button", { name: /Slika 1.*Kompostište/ })).toBeVisible();
+      await expect(picker.getByRole("heading", { name: "Formule" })).toBeVisible();
+      await expect(picker.getByRole("button", { name: /Ispis 1.*Prosjek/ })).toBeVisible();
+      await expect(picker.getByRole("button", { name: "Teorem 1" })).toBeVisible();
+      await picker.getByRole("button", { name: /Tablica 1.*kompostiranje/ }).click();
+      await expect(picker).toHaveCount(0);
+
+      const marker = editor.locator("[data-cross-reference]");
+      await expect(marker).toHaveAttribute("data-target-id", tableId);
+      await expect(marker).toHaveText("Tablica 1");
+      await expect(editor).toBeFocused();
+      await marker.click();
+      await expect(picker).toContainText("Tablica 1. Kućno kompostiranje po gradovima");
+      await page.keyboard.press("Escape");
+      await expect(marker).toBeFocused();
+      await marker.press("Enter");
+      await expect(picker).toContainText("Tablica 1. Kućno kompostiranje po gradovima");
+      await picker.getByRole("button", { name: "Idi na cilj" }).click();
+      await expect(picker).toHaveCount(0);
+      await expect(editor.locator(`[data-node-id="${tableId}"].ProseMirror-selectednode`)).toBeVisible();
+      await expect(editor).toBeFocused();
+      await page.keyboard.press("Delete");
+      await expect(marker).toHaveText("[referenca?]");
+      await page.keyboard.press("ControlOrMeta+z");
+      await expect(marker).toHaveText("Tablica 1");
+    });
+  });
+}
+
+test("the command palette inserts a reference at the end of a rich document", async ({ page }) => {
+  const editor = await openWork(page);
+  await editor.focus();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.insertText("Vidi ");
+  await page.keyboard.press("Control+k");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.type("Unakrsna");
+  await page.keyboard.press("Enter");
+  const picker = page.getByRole("dialog", { name: "Unakrsna referenca", exact: true });
+  await picker.getByRole("button", { name: /Slika 1.*Kompostište/ }).click();
+  await expect(editor.locator("p").last().locator("[data-cross-reference]")).toHaveText("Slika 1");
+});

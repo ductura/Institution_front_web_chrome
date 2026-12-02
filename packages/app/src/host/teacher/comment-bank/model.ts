@@ -32,6 +32,8 @@ export const BANK_LABEL_MAX = 40;
 /** A bank entry is saved only when the server named it (201 with an id); anything else leaves the list as it was. */
 export type BankSave =
   | { readonly kind: "saved"; readonly entry: BankEntry }
+  /** 422 on an input that passed the local checks: the teacher's bank is full (200 entries). */
+  | { readonly kind: "full" }
   | { readonly kind: "signedOut" }
   | { readonly kind: "rejected" }
   | { readonly kind: "unknown" };
@@ -227,6 +229,7 @@ export async function updateBankEntry(port: CommentBankPort, entryId: string, in
 export function saveEntryMessage(result: BankSave): string {
   switch (result.kind) {
     case "saved": return text.entrySaved;
+    case "full": return text.bankFull;
     case "signedOut": return text.signedOut;
     case "rejected": return text.failed;
     case "unknown": return text.unknown;

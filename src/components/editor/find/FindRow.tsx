@@ -5,7 +5,8 @@ import { useEditorState, type Editor } from "@tiptap/react";
 import { findStatus, stepHit } from "@ductura/ui";
 
 import { findMatches, inSourceQuote, replaceEvery, replaceOne, type HostOutcome } from "../find-replace/find-replace-model";
-import { chapterRange, inScope, type FindScope } from "./find-scope";
+import { chapterRange, matchInScope, type FindScope } from "./find-scope";
+import { FIND_HIGHLIGHTS, findHighlightPlugin } from "./find-highlights";
 import { findRowHr as t } from "./messages.hr";
 import styles from "./FindRow.module.css";
 
@@ -31,22 +32,34 @@ export function FindRow({ editor, onClose }: { editor: Editor; onClose: () => vo
   const editable = view?.editable ?? editor.isEditable;
   const head = view?.head ?? editor.state.selection.head;
 
-  const result = useMemo(() => {
-    const found = findMatches(doc, query, matchCase);
-    if (!found) return null;
-    const matches = inScope(found.matches, scope, chapterRange(doc, head), (m) => inSourceQuote(found.doc, m));
-    return { ...found, matches };
-    // The chapter is the one the cursor was in when the search began; the cursor moving to a hit must not move it.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [doc, query, matchCase, scope]);
+  const { from, to } = scope === "chap" ? chapterRange(doc, head) : { from: 0, to: doc.content.size };
+  const result = useMemo(
+    () => findMatches(doc, query, matchCase, matchInScope(doc, scope, from, to)),
+    [doc, query, matchCase, scope, from, to],
+  );
   const total = result?.matches.length ?? 0;
-  const shown = total === 0 ? 0 : Math.min(current, total - 1);
+  const shown = current < total ? current : 0;
+
+  useEffect(() => {
+    if (editor.isDestroyed) return;
+    editor.registerPlugin(findHighlightPlugin());
+    return () => { if (!editor.isDestroyed) editor.unregisterPlugin(FIND_HIGHLIGHTS); };
+  }, [editor]);
+
+  useEffect(() => {
+    if (editor.isDestroyed || (result !== null && result.doc !== editor.state.doc)) return;
+    editor.view.dispatch(editor.state.tr
+      .setMeta(FIND_HIGHLIGHTS, { matches: result?.matches ?? [], active: shown })
+      .setMeta("addToHistory", false));
+  }, [editor, result, shown]);
 
   const show = (index: number) => {
     const match = result?.matches[index];
     setCurrent(index);
     setMessage("");
-    if (match && !editor.isDestroyed) editor.chain().setTextSelection({ from: match.from, to: match.to }).scrollIntoView().run();
+    if (match && !editor.isDestroyed && result?.doc === editor.state.doc) {
+      editor.chain().setTextSelection({ from: match.from, to: match.to }).scrollIntoView().run();
+    }
   };
   const step = (direction: 1 | -1) => {
     const index = stepHit(shown, total, direction);

@@ -38,6 +38,46 @@ test("the toolbar's Traži opens the find row and puts the caret in it", async (
   await page.getByRole("button", { name: "Traži", exact: true }).click();
   await expect(find).toBeVisible();
   await expect(find.getByRole("searchbox")).toBeFocused();
+  const chrome = page.locator("[data-editor-chrome]:has(> [data-find-replace])");
+  const formatting = (await chrome.locator(":scope > :first-child").boundingBox())!;
+  const shell = (await chrome.boundingBox())!;
+  const bar = (await find.boundingBox())!;
+  expect(bar.y).toBeGreaterThanOrEqual(formatting.y + formatting.height);
+  expect(bar.x).toBeCloseTo(shell.x, 0);
+  expect(bar.width).toBeCloseTo(shell.width, 0);
+});
+
+test("find highlights the results and limits replacement to typed quotes", async ({ page }) => {
+  const editor = await openEditor(page);
+  const text = "Veza u rečenici. U navodu „tekst veza” i za kraj veza.";
+  await page.keyboard.insertText(text);
+  await page.keyboard.press("Control+f");
+  const find = page.getByRole("search", { name: "Traži" });
+  const query = find.getByRole("searchbox");
+  const hits = editor.locator("[data-find-hit]");
+  const active = editor.locator('[data-find-hit="active"]');
+
+  await query.fill("veza");
+  await expect(hits).toHaveCount(3);
+  await expect(active).toHaveText("Veza");
+  await query.press("Enter");
+  await expect(find.getByRole("status")).toHaveText("2 od 3");
+  await expect(hits.nth(1)).toHaveAttribute("data-find-hit", "active");
+  await query.press("Shift+Enter");
+  await expect(hits.first()).toHaveAttribute("data-find-hit", "active");
+
+  await find.getByRole("combobox").selectOption("quote");
+  await expect(hits).toHaveCount(1);
+  await expect(active).toHaveText("veza");
+  await find.getByRole("textbox", { name: "Zamijeni s" }).fill("spoj");
+  await find.getByRole("button", { name: "Zamijeni sve" }).click();
+  await expect(editor).toContainText("Veza u rečenici. U navodu „tekst spoj” i za kraj veza.");
+  await expect(find.getByRole("status")).toHaveText("Zamijenjeno: 1.");
+  await query.press("Escape");
+  await expect(find).toHaveCount(0);
+  await expect(hits).toHaveCount(0);
+  await page.keyboard.press("Control+z");
+  await expect(editor).toContainText(text);
 });
 
 test("/podrijetlo is offered and opens the work's provenance page", async ({ page }) => {

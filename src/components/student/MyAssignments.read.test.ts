@@ -65,7 +65,9 @@ describe("MyAssignments over student.assignments.get (DAN-876)", () => {
         expect(html).toContain(`href="/rad?zadatak=${assignment.id}"`);
       }
     }
-    expect(html).toContain("Rok: 1. prosinca 2026. u 23:59");
+    // The first assignment of the vector carries an extended deadline (contracts 3.0.0), which replaces its deadline.
+    expect(html).toContain("Produljeni rok: 8. prosinca 2026. u 23:59");
+    expect(html).not.toContain("Rok: 1. prosinca 2026. u 23:59");
     expect(html).toContain("Rok: 15. siječnja 2027. u 23:59");
   });
 });

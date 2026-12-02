@@ -42,7 +42,7 @@ import { SHEET_REVISION_ZERO_SHA256, verifySheetSnapshot } from "../sheet/steps"
 import { validateSheetDocument } from "../sheet/validate";
 import type {
   EvidenceOpening, EvidenceSegmentInput, EvidenceSegmentTransaction, EvidenceStop, EvidenceTiming,
-  JournalContents, JournalSnapshot, PendingTransaction, QueuedTransaction, SalvageCopy, SyncMeta,
+  JournalContents, JournalSnapshot, PendingTransaction, QueuedTransaction, SalvageCopy, ServerWait, SyncMeta,
   StoredWorkOpening,
 } from "../sync/journal-types";
 import {
@@ -168,6 +168,14 @@ function sameRow(a: QueuedRow | AwaitingReceipt, sent: QueuedRow): boolean {
   const txid = "tx" in a ? a.tx?.clientTransactionId : a.clientTransactionId;
   return a.documentId === sent.documentId && a.localSeq === sent.localSeq &&
     txid === sent.tx.clientTransactionId;
+}
+
+/** WEB-429-SYNC: the drain runner's wait as a plain record, or null for anything else. */
+function storedWait(wait: ServerWait | undefined): ServerWait | null {
+  return wait !== undefined && Number.isFinite(wait.notBefore) &&
+    Number.isSafeInteger(wait.attempts) && wait.attempts >= 1
+    ? { notBefore: wait.notBefore, attempts: wait.attempts }
+    : null;
 }
 
 function sticky(state: SyncState | undefined): boolean {
@@ -991,6 +999,10 @@ export class AtomicDexieJournal {
         const meta: SyncMeta = { ...prior, state: recorded ?? prior.state };
         if (after) meta.awaitingReceipt = after;
         else delete meta.awaitingReceipt;
+        // WEB-429-SYNC: the server's wait goes with this answer; any other answer ends it.
+        const wait = outcome?.status === "rate_limited" ? storedWait(outcome.wait) : null;
+        if (wait) meta.serverWait = wait;
+        else delete meta.serverWait;
         if (prior.evidenceHead !== undefined && meta.state === "CONFLICT" && outcome?.status === "stale_base") {
           meta.conflictRevision = Math.max(prior.conflictRevision ?? 0, outcome.currentRevision);
         }

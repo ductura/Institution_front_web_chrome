@@ -100,6 +100,8 @@ export function commentBankPortFor(call: () => Call = () => createApi()): Commen
         const answer = await call()("teacher.comment-bank.post", { params: undefined, query: undefined, body: { text: input.text, kind: input.kind, label: input.label } });
         if (!answer.ok) {
           if (answer.status === 401) return { kind: "signedOut" };
+          // The input was checked before sending, so a 422 means the bank is full.
+          if (answer.status === 422) return { kind: "full" };
           return answer.status >= 400 && answer.status < 500 ? { kind: "rejected" } : { kind: "unknown" };
         }
         // The entry shown is the one the server named, with exactly what was sent.

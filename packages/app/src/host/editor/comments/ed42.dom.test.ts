@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
-// ED-42 (paritet P2-13): „Novo” from the last visit kept in this browser, and „Što sam
-// promijenio/la” in the "Više" menu read from the existing route. Invented texts only.
+// ED-42: unseen comments and the student’s submitted revisions. Invented texts only.
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -8,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { CommentsHost } from "./CommentsHost";
 import { commentsHr as t } from "./messages.hr";
 import { ORIGIN, fakeRoute } from "./fake-route.test";
-import { changedBlocks, readMyChanges, sinceLine, type MyChangesSnapshot } from "./my-changes";
+import { changedBlocks, type MyChangesSnapshot } from "./my-changes";
 import { readSeen, writeSeen, type SeenStorage } from "./seen-store";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -17,14 +16,19 @@ HTMLDialogElement.prototype.showModal = function showModal() { this.setAttribute
 HTMLDialogElement.prototype.close = function close() { this.removeAttribute("open"); };
 
 const DOC = "doc-demo-1";
+const ROUND = `/api/v1/works/${DOC}/submitted-round`;
 const KEY = `ductura.comments.seen.${DOC}`;
 const SNAPSHOT: MyChangesSnapshot = {
-  reviewedRevision: 3, currentRevision: 5, changed: true, blocks: [
+  fromRevision: 2, toRevision: 5, changed: true, blocks: [
     { kind: "paragraph", text: "Izmišljeni dodani odlomak.", change: "added" },
     { kind: "paragraph", text: "Izmišljeni uklonjeni odlomak.", change: "removed" },
     { kind: "paragraph", text: "Izmišljeni isti odlomak.", change: "unchanged" },
   ],
 };
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+}
 
 describe("seen record (ED-42)", () => {
   const memory = (): SeenStorage & { map: Map<string, string> } => {
@@ -59,33 +63,19 @@ describe("my changes (ED-42)", () => {
     const { shown, unchanged } = changedBlocks(SNAPSHOT);
     expect(shown.map((b) => b.change)).toEqual(["added", "removed"]);
     expect(unchanged).toBe(1);
-    expect(sinceLine(SNAPSHOT)).toBe(t.myChangesSince(3, 5));
-    expect(sinceLine({ ...SNAPSHOT, reviewedRevision: null })).toBe(t.myChangesNoReview(5));
-  });
-
-  it("a refusal or a throw is never 'no changes'", async () => {
-    const answer = (status: number) => (async () => ({ ok: false, status })) as unknown as Parameters<typeof readMyChanges>[1];
-    expect(await readMyChanges(DOC, answer(401))).toEqual({ kind: "signedOut" });
-    expect(await readMyChanges(DOC, answer(404))).toEqual({ kind: "unavailable" });
-    const throws = (async () => { throw new Error("mreža"); }) as unknown as Parameters<typeof readMyChanges>[1];
-    expect(await readMyChanges(DOC, throws)).toEqual({ kind: "unavailable" });
   });
 });
 
-describe("CommentsHost: Novo and Što sam promijenio/la (ED-42)", () => {
+describe("CommentsHost: Novo and Moje izmjene (ED-42)", () => {
   let root: Root | undefined;
   afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; localStorage.clear(); vi.unstubAllGlobals(); });
 
-  const mount = async (changes: "ok" | "fail" = "ok") => {
+  const mount = async (read: typeof fetch = async () => json(SNAPSHOT)) => {
     const route = fakeRoute();
-    const fetchImpl = (async (url: string | URL | Request, init?: RequestInit) => {
-      if (String(url).endsWith("/changes-since-review")) {
-        return changes === "ok"
-          ? new Response(JSON.stringify(SNAPSHOT), { status: 200, headers: { "content-type": "application/json" } })
-          : new Response(JSON.stringify({ code: "unavailable" }), { status: 503, headers: { "content-type": "application/json" } });
-      }
+    const fetchImpl: typeof fetch = (url, init) => {
+      if (String(url) === ORIGIN + ROUND) return read(url, init);
       return route.fetchImpl(url, init);
-    }) as typeof fetch;
+    };
     vi.stubGlobal("location", { origin: ORIGIN, href: `${ORIGIN}/rad/x` });
     vi.stubGlobal("fetch", fetchImpl);
     const host = document.createElement("div");
@@ -113,20 +103,78 @@ describe("CommentsHost: Novo and Što sam promijenio/la (ED-42)", () => {
     expect(Number(localStorage.getItem(KEY))).toBeGreaterThan(0);
   });
 
-  it("opens the student's changes from the Više menu", async () => {
-    const host = await mount();
-    await act(async () => { button(host, t.myChanges)!.click(); });
+  const readRound = async (result: () => Response | Promise<Response> = () => json(SNAPSHOT)) => {
+    const request = vi.fn(async (_url: string | URL | Request, _init?: RequestInit) => result());
+    const host = await mount(request);
+    await act(async () => { button(host, t.myChangesMenu)!.click(); });
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(String(request.mock.calls[0]?.[0])).toBe(ORIGIN + ROUND);
+    expect(request.mock.calls[0]?.[1]?.method).toBe("GET");
+    return { host, request };
+  };
+
+  it("opens the student's submitted revisions 2–5, excluding the draft", async () => {
+    await readRound();
     const list = document.querySelector(`ol[aria-label="${t.myChanges}"]`)!;
+    expect(list.closest("dialog")?.textContent).toContain(t.myChangesRange(2, 5));
+    expect(list.closest("dialog")?.textContent).not.toContain("verzija 9");
     expect(list.querySelector("ins")?.textContent).toBe("Izmišljeni dodani odlomak.");
     expect(list.querySelector("del")?.textContent).toBe("Izmišljeni uklonjeni odlomak.");
     expect(list.textContent).not.toContain("Izmišljeni isti odlomak.");
     expect(document.body.textContent).toContain(t.myChangesUnchanged(1));
   });
 
-  it("says so when the changes cannot be read and offers another try", async () => {
-    const host = await mount("fail");
-    await act(async () => { button(host, t.myChanges)!.click(); });
+  it.each([
+    { fromRevision: null, toRevision: null, expected: t.myChangesNoSubmission },
+    { fromRevision: null, toRevision: 5, expected: t.myChangesOneSubmission(5) },
+  ])("separates the case without two submissions ($toRevision)", async ({ expected, ...bounds }) => {
+    await readRound(() => json({ ...bounds, changed: false, blocks: [] }));
+    expect(document.body.textContent).toContain(expected);
+    expect(document.body.textContent).not.toContain(t.myChangesNone);
+    expect(document.querySelector("dialog ol")).toBeNull();
+  });
+
+  it("shows a verified comparison with no changes", async () => {
+    await readRound(() => json({ ...SNAPSHOT, changed: false, blocks: [SNAPSHOT.blocks[2]] }));
+    expect(document.body.textContent).toContain(t.myChangesRange(2, 5));
+    expect(document.body.textContent).toContain(t.myChangesNone);
+    expect(document.body.textContent).toContain(t.myChangesUnchanged(1));
+    expect(document.querySelector("dialog ins, dialog del")).toBeNull();
+  });
+
+  it.each([
+    ["old teacher body with live draft 9", { reviewedRevision: 2, currentRevision: 9, changed: true, blocks: SNAPSHOT.blocks }],
+    ["mixed body with a draft field", { ...SNAPSHOT, currentRevision: 9 }],
+    ["reversed range", { ...SNAPSHOT, fromRevision: 5, toRevision: 2 }],
+    ["equal revisions", { ...SNAPSHOT, fromRevision: 5 }],
+    ["returning blocks with only one submission", { ...SNAPSHOT, fromRevision: null }],
+    ["missing upper boundary", { ...SNAPSHOT, toRevision: null }],
+    ["inconsistent changed flag", { ...SNAPSHOT, changed: false }],
+  ])("offers retry for %s", async (_case, body) => {
+    const { host } = await readRound(() => json(body));
     expect(document.body.textContent).toContain(t.myChangesUnavailable);
+    expect(document.querySelector("dialog ins, dialog del")).toBeNull();
     expect(button(host, t.myChangesRetry)).toBeDefined();
+  });
+
+  it("asks the reader to sign in again on 401", async () => {
+    const { host } = await readRound(() => json({ code: "unauthorized" }, 401));
+    expect(document.body.textContent).toContain(t.signedOut);
+    expect(button(host, t.myChangesRetry)).toBeUndefined();
+  });
+
+  it.each([404, 503, "network"] as const)("retries the same student read after %s", async (failure) => {
+    let ready = false;
+    const { host, request } = await readRound(() => {
+      if (ready) return json(SNAPSHOT);
+      if (failure === "network") throw new Error("offline");
+      return json({ code: failure === 404 ? "not_found" : "unavailable" }, failure);
+    });
+    expect(document.body.textContent).toContain(t.myChangesUnavailable);
+    ready = true;
+    await act(async () => { button(host, t.myChangesRetry)!.click(); });
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(String(request.mock.calls[1]?.[0])).toBe(ORIGIN + ROUND);
+    expect(document.body.textContent).toContain(t.myChangesRange(2, 5));
   });
 });

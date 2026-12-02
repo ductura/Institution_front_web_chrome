@@ -1,7 +1,7 @@
 "use client";
 
 import { Button, Details, TextArea } from "@ductura/ui";
-import { useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 
 import { readWorkMessages, sendWorkMessage, type WorkMessage } from "@/client/work-messages";
 import { zagrebParts } from "@/components/summary/zagreb-time";
@@ -52,8 +52,19 @@ export function WorkMessages({ role, ...access }: MentorAccess & { role: WorkMes
     }
   };
 
+  // ED-CIJELI D12 (mentor2.js det(..., !!nNew)): the section opens by itself once when there is something new; the reader's own toggling wins after that.
+  const [open, setOpen] = useState(false);
+  const autoOpened = useRef(false);
+  useEffect(() => {
+    if (fresh.size > 0 && !autoOpened.current) { autoOpened.current = true; setOpen(true); }
+  }, [fresh]);
+
   return <Details summary={(data ? t.count.replace("{total}", String(messages.length)) : t.heading) + (fresh.size > 0 ? ` (${fresh.size} ${t.fresh})` : "")}
-    onToggle={(event) => { if (event.currentTarget.open) writeMessagesSeen(access.documentId, role, Date.now()); }}>
+    open={open}
+    onToggle={(event) => {
+      setOpen(event.currentTarget.open);
+      if (event.currentTarget.open) writeMessagesSeen(access.documentId, role, Date.now());
+    }}>
     {status === "loading" && <p role="status">{t.loading}</p>}
     {(status === "unavailable" || status === "notFound") && <p role="alert">{t.unavailable}</p>}
     {status === "unavailable" && <Button tone="quiet" onClick={retry}>{t.retry}</Button>}
@@ -63,7 +74,7 @@ export function WorkMessages({ role, ...access }: MentorAccess & { role: WorkMes
           const parts = zagrebParts(message.createdAt);
           return <li key={message.id}>
             <strong>{t.sender[message.senderRole]}</strong>{fresh.has(message.id) && <> <mark>{t.fresh}</mark></>}
-            {parts && <> · <time dateTime={message.createdAt}>{parts.date} {parts.time}</time></>}
+            {parts && <>, <time dateTime={message.createdAt}>{parts.date} {parts.time}</time></>}
             <p>{message.text}</p>
           </li>;
         })}

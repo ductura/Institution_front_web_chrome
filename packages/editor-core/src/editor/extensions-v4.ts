@@ -346,7 +346,11 @@ function drawTable(fields: Record<string, unknown>): DOMOutputSpec {
   const rows = (fields.rows ?? []) as string[][];
   const cell = (r: number) => (fields.header === true && r === 0 ? "th" : "td");
   const body = rows.map((row, r) => ["tr", {}, ...row.map((text) => [cell(r), {}, text])]);
-  return ["table", {}, ["tbody", {}, ...body]] as unknown as DOMOutputSpec;
+  // ED-84: the title stands above the table (its caption) and the source below it, as the dialog promises.
+  const caption = typeof fields.title === "string" && fields.title !== "" ? [["caption", {}, fields.title]] : [];
+  const table = ["table", {}, ...caption, ["tbody", {}, ...body]];
+  if (typeof fields.source !== "string" || fields.source === "") return table as unknown as DOMOutputSpec;
+  return ["div", {}, table, ["p", { "data-table-source": "" }, fields.source]] as unknown as DOMOutputSpec;
 }
 
 const DRAW: Readonly<Record<BlockAtomType, (fields: Record<string, unknown>) => DOMOutputSpec>> = {

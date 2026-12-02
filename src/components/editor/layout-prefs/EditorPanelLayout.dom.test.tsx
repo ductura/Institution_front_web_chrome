@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // ED-112: the layout answers Ctrl+\ and the palette's request, wide (the rail) and narrow (its drawer).
-import { act } from "react";
+import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -30,12 +30,12 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-function mount() {
+function mount(headerNote?: ReactNode) {
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
   roots.push(root);
-  act(() => root.render(<EditorPanelLayout header={<span>Izmišljeni kolegij</span>} tools={null} status={null}
+  act(() => root.render(<EditorPanelLayout header={<span>Izmišljeni kolegij</span>} headerNote={headerNote} tools={<span>Izmišljeni alati</span>} status={null}
     title="Izmišljeni seminar">
     <p>Izmišljen tekst.</p>
   </EditorPanelLayout>));
@@ -45,6 +45,19 @@ const toggle = () => document.querySelector<HTMLButtonElement>('button[aria-labe
 const rail = () => document.querySelector('aside[aria-label="Struktura rada"]');
 const press = (init: KeyboardEventInit) => act(() => {
   document.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }));
+});
+
+it("keeps a header note in its own chrome row at a narrow width", () => {
+  width = 390;
+  mount(<p data-test-note="">Izmišljena napomena.</p>);
+  const note = document.querySelector("[data-test-note]")!.parentElement!;
+  expect(note.hasAttribute("data-editor-chrome")).toBe(true);
+  expect(note.previousElementSibling?.textContent).toContain("Izmišljeni kolegij");
+  expect(note.nextElementSibling?.textContent).toContain("Izmišljeni alati");
+  press({ key: ".", ctrlKey: true });
+  expect(note.parentElement?.getAttribute("data-focus")).toBe("true");
+  press({ key: "Escape" });
+  expect(note.parentElement?.getAttribute("data-focus")).toBe("false");
 });
 
 describe("EditorPanelLayout: skip target (ED-CIJELI)", () => {

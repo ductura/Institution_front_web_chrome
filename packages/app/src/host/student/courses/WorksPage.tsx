@@ -16,6 +16,7 @@ import { effectiveDue, matchesState, rowKind, STATE_FILTERS, stateFilterOf, subm
 import { EnrollLink, Frame, State, TaskItem, useExtensions, whenHr, yearLabel } from "./CoursesPages";
 import { readCourses, type CoursesCall } from "./read";
 import MyNumbers from "../my-numbers/MyNumbers";
+import CourseStages from "../course-stages/CourseStages";
 import own from "./courses.module.css";
 import { createApi } from "../../../../../../src/client/api.ts";
 import { useSearchParams } from "next/navigation";
@@ -102,6 +103,8 @@ export function MyWorksPage({ filter }: { filter: WorksFilter }) {
       ) : null}
       {/* F4-PM2-R20 (M7.13): the student's own figures, from saved versions. */}
       {ready && items.length > 0 ? <MyNumbers here="/zadaci/radovi" /> : null}
+      {/* FUN-ETAPE-PREDAJA-WEB: the stages of the works and "Predaj etapu". */}
+      {ready && items.length > 0 ? <CourseStages here="/zadaci/radovi" /> : null}
     </Frame>
   );
 }

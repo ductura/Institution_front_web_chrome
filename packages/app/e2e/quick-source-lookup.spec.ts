@@ -3,13 +3,16 @@
 // student checks it before saving; not found, a refused identifier, an unavailable lookup and no network each
 // say what to do next.
 import { axe, hiddenFocus, setTheme } from "./a11y/check";
+import { REVISION_ZERO_V3_JCS, REVISION_ZERO_V3_SHA256 } from "../../editor-core/src/document/document/revision-zero";
 
+import { generatedDefaults } from "./fixtures/contract-api";
 import { expect, test, type Page } from "./fixtures/test";
 
 const ID = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c14";
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d14";
 const PATH = `/aplikacija/rad/${ID}`;
 const DOI = "10.1234/izmisljeno.2026.7";
+const openWork = JSON.parse(generatedDefaults().operation("POST", "/api/v1/evidence/open")!.answer!.body!);
 
 const notice = {
   assignmentId: ID, versionNo: 1, templateVersion: 1, title: "Izmišljeni esej o čitanju naglas",
@@ -24,7 +27,7 @@ const article = {
   year: 2021, journal: "Izmišljeni časopis", volume: "12", issue: "3", pages: "45-60",
 };
 
-type Reply = { status: number; json: unknown };
+type Reply = { status: number; json: unknown; wait?: Promise<void> };
 
 async function server(page: Page, replies: Reply[]) {
   const bodies: unknown[] = [];
@@ -39,12 +42,20 @@ async function server(page: Page, replies: Reply[]) {
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({
     json: { assignments: [{ assignmentId: ID, workState: "in_progress" }] },
   }));
+  await page.route("**/api/v1/evidence/open", (route) => route.fulfill({
+    json: {
+      ...openWork, schemaVersion: 3, workSchemaVersion: 3, revisionZeroHash: REVISION_ZERO_V3_SHA256,
+      documentHash: REVISION_ZERO_V3_SHA256, document: Buffer.from(REVISION_ZERO_V3_JCS, "utf8").toString("base64"),
+    },
+  }));
+  await page.route("**/api/v1/evidence/commit", (route) => route.fulfill({ status: 503, json: { code: "unavailable" } }));
   // F4-V17-R01: this spec types into an empty work, so the assignment has no template skeleton here.
   await page.route(`**/api/v1/student/assignments/${ID}/template`, (route) => route.fulfill({ status: 404, json: { code: "not_found" } }));
   await page.route(`**/api/v1/student/assignments/${ID}/notice`, (route) => route.fulfill({ json: notice }));
   await page.route("**/api/v1/sources/lookup", async (route) => {
     bodies.push(route.request().postDataJSON());
     const reply = replies.shift() ?? { status: 200, json: { source: null } };
+    await reply.wait;
     await route.fulfill({ status: reply.status, json: reply.json });
   });
   return bodies;
@@ -73,15 +84,22 @@ for (const { width, theme } of [{ width: 1280, theme: "dark" as const }, { width
     test("a DOI fills the form from the server; only the identifier is sent", async ({ page }, info) => {
       const { dialog, bodies } = await openQuick(page, [{ status: 200, json: { source: article } }]);
       await setTheme(page, theme);
-      await expect(dialog.getByText("Poslužitelju se šalje samo taj identifikator, ne tekst rada.", { exact: false })).toBeVisible();
+      await expect(dialog.getByText("Poslužitelju se šalje samo identifikator.", { exact: false })).toBeVisible();
       const field = dialog.getByLabel("DOI, ISBN ili poveznica");
+      const title = dialog.getByRole("textbox", { name: "Naslov", exact: true });
+      await expect(title).toBeVisible();
+      await expect(dialog.getByRole("dialog")).toHaveCount(0);
       await field.fill(`https://doi.org/${DOI}`);
       await field.press("Enter");
       await expect(page.getByRole("status").filter({ hasText: "Podaci su dohvaćeni. Provjerite ih prije spremanja." })).toBeAttached();
       expect(bodies).toEqual([{ kind: "doi", identifier: DOI }]);
-      await expect(dialog.getByRole("textbox", { name: "Naslov", exact: true })).toHaveValue(article.title);
+      await expect(title).toHaveValue(article.title);
+      await expect(dialog.getByLabel("Časopis")).toHaveValue(article.journal);
       await axe(page, info, `quick-source-found-${width}-${theme}`);
       expect(await hiddenFocus(page)).toEqual([]);
+      await dialog.getByRole("button", { name: "Dodaj i citiraj" }).click();
+      await expect(dialog).toHaveCount(0);
+      await expect(page.locator(".ProseMirror [data-citation]")).toHaveCount(1);
     });
 
     test("not found, refused, unavailable and offline each say what to do", async ({ page, context }, info) => {
@@ -93,7 +111,9 @@ for (const { width, theme } of [{ width: 1280, theme: "dark" as const }, { width
       await setTheme(page, theme);
       const field = dialog.getByLabel("DOI, ISBN ili poveznica");
       const look = dialog.getByRole("button", { name: "Dohvati podatke" });
+      const title = dialog.getByRole("textbox", { name: "Naslov", exact: true });
 
+      await title.fill("Izmišljeni rukopis");
       await field.fill("978-0-306-40615-7");
       await look.click();
       await expect(dialog.getByText("Izvor nije pronađen, unesite ga ručno.")).toBeVisible();
@@ -118,8 +138,9 @@ for (const { width, theme } of [{ width: 1280, theme: "dark" as const }, { width
       expect(bodies).toHaveLength(3);
       await context.setOffline(false);
 
-      await dialog.getByRole("button", { name: "Unesi ručno" }).click();
-      await expect(dialog.getByRole("textbox", { name: "Naslov", exact: true })).toBeVisible();
+      await expect(title).toHaveValue("Izmišljeni rukopis");
+      await dialog.getByRole("button", { name: "Odustani" }).click();
+      await expect(dialog).toHaveCount(0);
     });
   });
 }
@@ -134,4 +155,105 @@ test("keyboard only: Tab reaches the field and the lookup, Enter looks up", asyn
   await page.keyboard.press("Enter");
   await expect(page.getByRole("status").filter({ hasText: "Podaci su dohvaćeni." })).toBeAttached();
   expect(bodies).toEqual([{ kind: "doi", identifier: DOI }]);
+});
+
+test("editing the identifier while a lookup is pending allows a fresh lookup and ignores the earlier result", async ({ page }) => {
+  let releaseEarlier!: () => void;
+  const earlier = new Promise<void>((release) => { releaseEarlier = release; });
+  const replacement = { ...article, title: "Drugi izmišljeni članak" };
+  const { dialog, bodies } = await openQuick(page, [
+    { status: 200, json: { source: article }, wait: earlier },
+    { status: 200, json: { source: replacement } },
+  ]);
+  const field = dialog.getByLabel("DOI, ISBN ili poveznica");
+  const lookup = dialog.getByRole("button", { name: "Dohvati podatke" });
+  const title = dialog.getByRole("textbox", { name: "Naslov", exact: true });
+  const firstResponse = page.waitForResponse((response) => response.url().endsWith("/api/v1/sources/lookup") &&
+    response.request().postDataJSON().identifier === DOI);
+  try {
+    await field.fill(DOI);
+    await lookup.click();
+    await expect.poll(() => bodies.length).toBe(1);
+    await expect(lookup).toBeDisabled();
+    await expect(field).toBeEditable();
+    await field.fill(`${DOI}.drugi`);
+    await expect(lookup).toBeEnabled();
+    await lookup.click();
+    await expect(title).toHaveValue(replacement.title);
+  } finally {
+    releaseEarlier();
+  }
+  await (await firstResponse).finished();
+  await page.keyboard.press("Tab");
+  await expect(title).toHaveValue(replacement.title);
+  expect(bodies).toEqual([{ kind: "doi", identifier: DOI }, { kind: "doi", identifier: `${DOI}.drugi` }]);
+});
+
+test("at 400 px the three actions fit on one row with mobile touch targets", async ({ page }) => {
+  await page.setViewportSize({ width: 400, height: 900 });
+  const { dialog } = await openQuick(page);
+  const buttons = ["Odustani", "Samo u literaturu", "Dodaj i citiraj"];
+  const positions = await Promise.all(buttons.map(name => dialog.getByRole("button", { name, exact: true }).boundingBox()));
+  for (const position of positions) {
+    expect(position!.height).toBeGreaterThanOrEqual(44);
+    expect(position!.y).toBeCloseTo(positions[0]!.y, 0);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(400);
+});
+
+test("manual entry saves to the bibliography without inserting a citation", async ({ page }) => {
+  const { dialog, bodies } = await openQuick(page);
+  const save = dialog.getByRole("button", { name: "Samo u literaturu" });
+  await save.click();
+  await expect(dialog.getByLabel("Prezime")).toBeFocused();
+  await dialog.getByLabel("Prezime").fill("Horvat");
+  await dialog.getByLabel("Ime", { exact: true }).fill("Ivana");
+  await dialog.getByLabel("Godina izdanja").fill("2024");
+  await dialog.getByLabel("Naslov", { exact: true }).fill("Izmišljena knjiga");
+  await dialog.getByLabel("Mjesto izdanja").fill("Zagreb");
+  await dialog.getByLabel("Nakladnik").fill("Izmišljeni nakladnik");
+  await dialog.getByRole("button", { name: "Dodaj autora" }).click();
+  const secondAuthor = dialog.getByRole("group", { name: "Autor 2", exact: true });
+  await secondAuthor.getByLabel("Vrsta autora").selectOption("organization");
+  await secondAuthor.getByLabel("Naziv organizacije").fill("Izmišljena organizacija");
+  await secondAuthor.getByLabel("Kratica").fill("IZO");
+  await secondAuthor.getByRole("button", { name: "Ukloni – Autor 2" }).click();
+  await expect(secondAuthor).toHaveCount(0);
+  await save.click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator(".ProseMirror [data-citation]")).toHaveCount(0);
+  await page.keyboard.insertText("@");
+  await expect(page.getByRole("option", { name: "Horvat (2024) Izmišljena knjiga", exact: true })).toBeVisible();
+  expect(bodies).toEqual([]);
+});
+
+test("scanning a photo selects the ISBN and calls the existing lookup", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(globalThis, "BarcodeDetector", { value: class {
+      async detect(image: Blob) {
+        return image.type === "image/png" ? [{ rawValue: "9780306406157" }] : [];
+      }
+    } });
+  });
+  const { dialog, bodies } = await openQuick(page, [{
+    status: 200,
+    json: { source: { ...article, type: "book", title: "Izmišljena skenirana knjiga" } },
+  }]);
+  const chooser = page.waitForEvent("filechooser");
+  await dialog.getByRole("button", { name: "Skeniraj crtični kod" }).click();
+  await (await chooser).setFiles({ name: "isbn.png", mimeType: "image/png", buffer: Buffer.from("synthetic photo") });
+  await expect(dialog.getByLabel("DOI, ISBN ili poveznica")).toHaveValue("9780306406157");
+  await expect(dialog.getByLabel("Naslov", { exact: true })).toHaveValue("Izmišljena skenirana knjiga");
+  expect(bodies).toEqual([{ kind: "isbn", identifier: "9780306406157" }]);
+});
+
+test("a browser without barcode detection keeps the manual form available", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(globalThis, "BarcodeDetector", { value: undefined });
+  });
+  const { dialog, bodies } = await openQuick(page);
+  await dialog.getByRole("button", { name: "Skeniraj crtični kod" }).click();
+  await expect(dialog.getByRole("status")).toHaveText(/Upišite ISBN s poleđine knjige/);
+  await expect(dialog.getByLabel("Naslov", { exact: true })).toBeEditable();
+  expect(bodies).toEqual([]);
 });

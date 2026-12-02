@@ -10,7 +10,7 @@ import { offerSlashCommands } from "../../../../packages/app/src/host/editor/sla
 import { NEW_SOURCE_REQUEST } from "../../../../packages/app/src/host/editor/sources-mention/new-source-request";
 import { OPEN_PANEL_EVENT } from "../layout-prefs/open-panel";
 import { PRINT_PREVIEW_EVENT } from "../print-export/print-event";
-import { paletteActions } from "./palette";
+import { paletteActions, registerEditorToolbarActions } from "./palette";
 
 // ED-92: the palette's Umetni items, Komentar and Pregled ispisa go through the same doors as the toolbar.
 // Invented text.
@@ -109,10 +109,18 @@ describe("palette Umetni, Komentar and Pregled ispisa (ED-92)", () => {
     expect(item.disabled).toBe(false);
     item.run!();
     expect(print.got).toHaveLength(1);
-    // ED-CIJELI: Word (.docx) opens the same print dialog, so it is on.
+    // Word (.docx) is the toolbar's own download: off until the toolbar has registered it, then it runs it.
+    expect(find(editor, "docx").disabled).toBe(true);
+    const downloaded: string[] = [];
+    const withdraw = registerEditorToolbarActions(editor as never, { docx: () => downloaded.push("docx") });
     const docx = find(editor, "docx");
-    expect(docx.disabled).toBeFalsy();
+    expect(docx.disabled).toBe(false);
+    vi.useFakeTimers();
     docx.run!();
+    vi.runAllTimers();
+    expect(downloaded).toEqual(["docx"]);
+    vi.useRealTimers();
+    withdraw();
     print.stop(); editor.destroy();
     const writable = editorWith(true);
     for (const id of ["table", "image", "phrase"]) expect(find(writable, id).disabled).toBe(true);

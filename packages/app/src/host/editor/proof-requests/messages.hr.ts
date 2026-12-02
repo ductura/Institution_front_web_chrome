@@ -11,7 +11,7 @@ export const proofRequestsHr = {
   item: (label: string | null) => `Zatražena potvrda: ${label ?? "izvor koji više nije u radu"}`,
   due: (day: string) => `Rok ${day}`,
   overdue: (day: string) => `Rok je istekao ${day}`,
-  how: "Potvrdu prilažete u odjeljku „Potvrde iz izvora” niže.",
+  how: "Potvrdu prilažete u odjeljku „Bilješke i potvrde iz izvora” niže.",
   only: "Vidite samo ono što je nastavnik namijenio studentu; radne bilješke mentora ne vidite.",
 } as const;
 

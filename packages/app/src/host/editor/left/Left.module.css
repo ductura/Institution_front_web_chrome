@@ -6,6 +6,7 @@
 .bar { block-size: 6px; border-radius: 3px; background: var(--rule, rgba(0, 0, 0, 0.12)); overflow: hidden; }
 .bar > span { display: block; block-size: 100%; background: var(--accent, var(--ink)); }
 .chip { display: inline-block; padding: 1px 8px; border-radius: 10px; border: 1px solid var(--rule, currentColor); font-size: 0.8125em; }
+.menuTitle { margin: 4px 6px; font-weight: 600; overflow-wrap: anywhere; }
 .menu { display: flex; flex-direction: column; gap: 2px; border: 1px solid var(--rule, rgba(0, 0, 0, 0.2)); border-radius: 6px; padding: 4px; }
 .sheet { border-block-start: 1px solid var(--rule, rgba(0, 0, 0, 0.15)); padding-block-start: 10px; }
 .marks { display: inline-flex; align-items: center; gap: 6px; margin-inline-start: 6px; }
@@ -32,4 +33,11 @@
   cursor: pointer;
   border: 0;
   color: inherit;
+}
+
+/* The chapter popover's prototype .mini controls use compact dimensions with a fine pointer. */
+@media (min-width: 1051px) and (pointer: fine) {
+  .mini.mini { inline-size: 26px; min-inline-size: 26px; block-size: 26px; min-block-size: 26px; padding: 0; border-color: var(--rule-2); color: var(--ink-2); font-size: 14px; }
+  .stateRow { align-items: flex-end; }
+  .stateRow > span { gap: 4px; }
 }

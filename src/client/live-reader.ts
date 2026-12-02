@@ -20,13 +20,14 @@
  * thresholds P-01 to P-04, and the page never shows them.
  *
  * Document v3 (INT-26): a v3 sheet publishes its v3 document, so the reader
- * accepts exactly v1 and v3, each by its own validator and still only from
+ * accepts v1, v3 and v4, each by its own validator and still only from
  * the exact JCS bytes whose SHA-256 is the ETag. A v2 document stays
  * unavailable here, as before (the host's text elements read it).
  */
 
+import type { CanonicalDocumentV4 } from "../../packages/editor-core/src/document/document/schema";
 import type { LiveDocument } from "./live-publisher";
-import { verifyVersionedDocumentSnapshot } from "../../packages/editor-core/src/document/document/snapshot";
+import { verifyDocumentSnapshotV4, verifyVersionedDocumentSnapshot } from "../../packages/editor-core/src/document/document/snapshot";
 
 import { browserTransport, createApi, type ApiResult, type ProtocolVersion } from "./api";
 
@@ -35,8 +36,10 @@ const LIVE_PROTOCOL = "1" satisfies ProtocolVersion;
 /** The transport createApi is handed: the browser's by default, a test's own. */
 type Transport = typeof browserTransport;
 
+export type LiveReadDocument = LiveDocument | CanonicalDocumentV4;
+
 export type LiveRead =
-  | { kind: "state"; hash: string; document: LiveDocument; submitted: boolean }
+  | { kind: "state"; hash: string; document: LiveReadDocument; submitted: boolean }
   | { kind: "unchanged"; submitted: boolean }
   | { kind: "empty" }
   | { kind: "signedOut" | "notFound" | "unavailable" };
@@ -97,10 +100,13 @@ export async function readLiveState(
   switch (answer.status) {
     case 200: {
       if (etag === null || answer.bytes === null) return { kind: "unavailable" };
-      const snapshot = await verifyVersionedDocumentSnapshot(answer.bytes);
+      // The decoded body chooses the validator. Only the exact response bytes are verified and displayed.
+      const body: unknown = "body" in result ? result.body : undefined;
+      const isV4 = !!body && typeof body === "object" && "schemaVersion" in body && body.schemaVersion === 4;
+      const snapshot = await (isV4 ? verifyDocumentSnapshotV4(answer.bytes) : verifyVersionedDocumentSnapshot(answer.bytes));
       if (!snapshot.ok || snapshot.sha256 !== etag) return { kind: "unavailable" };
       const document = snapshot.document;
-      if (document.schemaVersion !== 1 && document.schemaVersion !== 3) return { kind: "unavailable" };
+      if (document.schemaVersion !== 1 && document.schemaVersion !== 3 && document.schemaVersion !== 4) return { kind: "unavailable" };
       return { kind: "state", hash: snapshot.sha256, document, submitted };
     }
     // A 304 means "the document you hold": only true when one was named and it is that one.
@@ -114,7 +120,7 @@ export type LiveConnection = "loading" | "live" | "retrying" | "paused" | "signe
 
 export type LiveView = {
   /** The last document accepted from the route; kept through failures. */
-  readonly document: LiveDocument | null;
+  readonly document: LiveReadDocument | null;
   readonly hash: string | null;
   /** True once the route said the student has published nothing yet. */
   readonly empty: boolean;

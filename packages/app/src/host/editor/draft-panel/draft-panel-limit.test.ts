@@ -5,7 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { EMPTY_PLAN } from "./draft-model";
-import type { PlanApi, PlanRead } from "./plan-api";
+import { versionedTestApi, type PlanApi, type PlanRead } from "./plan-test-fixture";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -39,7 +39,7 @@ describe("Draft panel purposes beyond 200", () => {
     host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);
-    await act(async () => { root!.render(createElement(DraftPanelHost, { editor: null, documentId: "doc-1", storage: null, plans })); });
+    await act(async () => { root!.render(createElement(DraftPanelHost, { editor: null, documentId: "doc-1", storage: null, plans: versionedTestApi(plans) })); });
     const last = host.querySelector(`[data-chapter="${id(201)}"] textarea`) as HTMLTextAreaElement;
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(last, "nova");

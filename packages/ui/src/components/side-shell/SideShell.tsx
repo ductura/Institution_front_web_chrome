@@ -1,17 +1,28 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 
 import { toggleTheme } from "../../theme/theme";
 import { sideShellHr } from "./messages.hr";
 import {
-  DRAWER_WIDTH, RAIL_DEFAULT, RAIL_MAX, RAIL_MIN, clampRail, dragWidth, drawerShouldOpen, isWide, keyWidth, modeForWidth,
-  nextLastWide, railValueText, readMemory, settleWidth, startWidth, toggledWidth, writeMemory, type RailMode,
+  DRAWER_WIDTH, HINT_DELAY, RAIL_DEFAULT, RAIL_MARKS, RAIL_MAX, RAIL_MIN, badgeText, clampRail, dragWidth, drawerShouldOpen, flipOffset,
+  groupStartsOpen, isSnapped, isWide, keyWidth, markHidden, modeForWidth, nextLastWide, railValueText, readMemory, settleWidth,
+  startWidth, toggledWidth, widthChange, writeMemory, type RailMode,
 } from "./rail";
 import { DucturaMark, RailIcon, railIconFor } from "./rail-icons";
 import styles from "./SideShell.module.css";
 
-export type SideShellItem = { href: string; label: string };
+/**
+ * A place of the rail. `group: "more"` puts it in the folded group "Ostalo"; `count` is the number on its
+ * badge (nothing for 0) and `tone` its colour (gold by default, blue for information).
+ */
+export type SideShellItem = { href: string; label: string; group?: "more"; count?: number; tone?: "gold" | "blue" };
+
+/** The person of the avatar menu: the name from the session and the role in words. */
+export type SideShellPerson = { name: string; role: string };
+
+/** The words of the rail: the handle, the fold button, the group, the avatar menu, the marks. */
+export type SideShellRailText = typeof sideShellHr.rail;
 
 export type SideShellProps = {
   /** "student", "teacher" or "admin"; the teacher's page frame and error mark differ (prototype.css). */
@@ -32,8 +43,10 @@ export type SideShellProps = {
   /** Name of the theme button (◐), e.g. "Promijeni svijetlu ili tamnu temu". */
   themeLabel: string;
   /** The words of the rail's handle and its fold button; Croatian when absent. */
-  railText?: { resize: string; collapse: string; expand: string; collapsed: string };
-  /** A quiet line at the top of the foot: the institution's name from the session (#2028 c.6993786629 §3.3). */
+  railText?: SideShellRailText;
+  /** VIZ-TRAKA-VAL-A: the avatar of the foot opens the menu of the links, help, the theme and "Odjava". */
+  person?: SideShellPerson | null;
+  /** The institution's name from the session: under the word in the rail's header, a quiet line in the phone's foot. */
   context?: string | null;
   /** Quiet links of the foot ("Kako Ductura radi", "Izjava o pristupačnosti"). */
   links?: readonly SideShellItem[];
@@ -85,6 +98,42 @@ function localStore(): Storage | null {
 
 type Flyout = { label: string; y: number; height: number };
 
+/** The badge: a number in a cut-out of the glass; a changing number fades from the old to the new. */
+function Badge({ count, tone, className }: { count: number; tone: "gold" | "blue"; className: string }) {
+  const text = badgeText(count);
+  const last = useRef(text);
+  const [prev, setPrev] = useState<string | null>(null);
+  const [on, setOn] = useState(true);
+  useEffect(() => {
+    if (last.current === text) return undefined;
+    setPrev(last.current);
+    last.current = text;
+    setOn(false);
+    const frame = window.requestAnimationFrame(() => setOn(true));
+    const done = window.setTimeout(() => setPrev(null), 260);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(done);
+    };
+  }, [text]);
+  if (text === "") return null;
+  return (
+    <span className={className} data-tone={tone} aria-hidden="true">
+      {prev !== null && prev !== "" ? <span data-num="old" data-on="false">{prev}</span> : null}
+      <span data-num="new" data-on={on ? "true" : "false"}>{text}</span>
+    </span>
+  );
+}
+
+/** The letters of the avatar: the first letters of the first and the last word of the name. */
+export function initialsOf(name: string): string {
+  const words = name.trim().split(/\s+/u).filter((word) => word !== "");
+  if (words.length === 0) return "";
+  const first = [...(words[0] ?? "")][0] ?? "";
+  const last = words.length > 1 ? [...(words[words.length - 1] ?? "")][0] ?? "" : "";
+  return (first + last).toLocaleUpperCase("hr");
+}
+
 /**
  * The left glass rail (VIZ-TRAKA-STAKLO, approved prototype koncepti/staklo-2/traka.html). From 1100 px
  * it is a rail of 64 / 232 / 300 px that the person drags by its handle (and keeps), from 768 px a narrow
@@ -94,7 +143,7 @@ type Flyout = { label: string; y: number; height: number };
  */
 export function SideShell({
   role = null, name, homeHref, homeLabel, sideLabel, navLabel, items, current, menuLabel, themeLabel, railText = sideShellHr.rail,
-  context = null, links = [], help, tools, account, title = null, back = null, narrow = false, ownMain = false, navId = "bocna-navigacija", frame = "main", children,
+  context = null, person = null, links = [], help, tools, account, title = null, back = null, narrow = false, ownMain = false, navId = "bocna-navigacija", frame = "main", children,
 }: SideShellProps) {
   const [open, setOpen] = useState(false);
   const [ready, setReady] = useState(false);
@@ -103,6 +152,21 @@ export function SideShell({
   const [lastWide, setLastWide] = useState(RAIL_DEFAULT);
   const [dragging, setDragging] = useState(false);
   const [flyout, setFlyout] = useState<Flyout | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [dark, setDark] = useState(true);
+  const [hint, setHint] = useState(false);
+  const [move, setMove] = useState<"widen" | "narrow">("widen");
+  const moreItems = items.filter((item) => item.group === "more");
+  const mainItems = items.filter((item) => item.group !== "more");
+  const [groupOpen, setGroupOpen] = useState(() => groupStartsOpen(moreItems.map((item) => item.href), current));
+  const shellRef = useRef<HTMLDivElement>(null);
+  const navRef = useRef<HTMLElement>(null);
+  const avatarRef = useRef<HTMLDivElement>(null);
+  const avatarButton = useRef<HTMLButtonElement>(null);
+  const hintTimer = useRef<number | undefined>(undefined);
+  const pageLeft = useRef<number | null>(null);
+  const groupId = useId();
+  const menuId = useId();
   const menu = useRef<HTMLButtonElement>(null);
   const modeRef = useRef<RailMode>("desktop");
   const widthRef = useRef(RAIL_DEFAULT);
@@ -118,6 +182,8 @@ export function SideShell({
   const floating = mode === "tablet" && wide;
 
   const apply = useCallback((next: number) => {
+    const direction = widthChange(widthRef.current, next);
+    if (direction !== "none") setMove(direction);
     widthRef.current = next;
     setWidth(next);
   }, []);
@@ -168,6 +234,9 @@ export function SideShell({
       if (event.key !== "Escape" || document.querySelector("dialog[open]")) return;
       if (flyoutShown.current) {
         hideFlyout();
+      } else if (menuOpen) {
+        setMenuOpen(false);
+        avatarButton.current?.focus();
       } else if (floating) {
         closeFloating();
       } else if (open) {
@@ -177,9 +246,22 @@ export function SideShell({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, floating, hideFlyout, closeFloating]);
+  }, [open, floating, menuOpen, hideFlyout, closeFloating]);
 
-  useEffect(() => () => window.clearTimeout(flyoutTimer.current), []);
+  useEffect(() => () => {
+    window.clearTimeout(flyoutTimer.current);
+    window.clearTimeout(hintTimer.current);
+  }, []);
+
+  // The avatar menu closes with a press outside it.
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    const onDown = (event: PointerEvent) => {
+      if (event.target instanceof Node && avatarRef.current?.contains(event.target) !== true) setMenuOpen(false);
+    };
+    document.addEventListener("pointerdown", onDown);
+    return () => document.removeEventListener("pointerdown", onDown);
+  }, [menuOpen]);
 
   /** A width the person chose: kept in the state, and on the desktop in the memory. */
   const commit = (next: number) => {
@@ -194,6 +276,7 @@ export function SideShell({
   const closeOnLink = (event: { target: EventTarget }) => {
     if (event.target instanceof Element && event.target.closest("a[href]") !== null) {
       setOpen(false);
+      setMenuOpen(false);
       if (floating) closeFloating();
     }
   };
@@ -203,7 +286,19 @@ export function SideShell({
     event.currentTarget.setPointerCapture(event.pointerId);
     drag.current = { x: event.clientX, start: widthRef.current };
     hideFlyout();
+    window.clearTimeout(hintTimer.current);
+    setHint(false);
     setDragging(true);
+  };
+  // The hint at the handle comes after the pointer has rested on it for HINT_DELAY.
+  const onHandleEnter = () => {
+    if (drag.current !== null) return;
+    window.clearTimeout(hintTimer.current);
+    hintTimer.current = window.setTimeout(() => setHint(true), HINT_DELAY);
+  };
+  const onHandleLeave = () => {
+    window.clearTimeout(hintTimer.current);
+    setHint(false);
   };
   const onHandleMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (drag.current === null) return;
@@ -282,21 +377,90 @@ export function SideShell({
   };
 
   const rail = ready && !mobile;
+  const sideNow = rail ? (mode === "desktop" ? clampRail(width) : RAIL_MIN) : 0;
+
+  // FLIP of the page: the grid snaps to the new width, the page starts where it was and glides to its place.
+  useLayoutEffect(() => {
+    const page = shellRef.current?.querySelector<HTMLElement>("[data-page]");
+    if (!page) return;
+    const left = page.getBoundingClientRect().left;
+    const before = pageLeft.current;
+    pageLeft.current = left;
+    if (before === null || dragging || typeof page.animate !== "function") return;
+    const dx = flipOffset(before, left);
+    if (dx === 0 || Math.abs(dx) > 400) return;
+    let reduce = false;
+    try {
+      reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    } catch {
+      // Without matchMedia the page still glides.
+    }
+    if (reduce) return;
+    page.animate([{ transform: `translateX(${dx}px)` }, { transform: "none" }], { duration: 220, easing: "cubic-bezier(.4,0,.2,1)" });
+  }, [sideNow, dragging]);
+
+  // The glow behind the open place slides from one item to the next (the first time it only appears).
+  useLayoutEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return undefined;
+    const here = nav.querySelector<HTMLElement>('a[aria-current="page"]');
+    if (!here || here.closest("[inert]") !== null) {
+      nav.removeAttribute("data-glow");
+      return undefined;
+    }
+    nav.style.setProperty("--glow-y", `${here.offsetTop}px`);
+    nav.style.setProperty("--glow-h", `${here.offsetHeight}px`);
+    nav.dataset.glow = "on";
+    const frame = window.requestAnimationFrame(() => { nav.dataset.settled = "true"; });
+    return () => window.cancelAnimationFrame(frame);
+  }, [current, items, groupOpen, ready, rail, wide]);
   const shellStyle = rail
     ? ({ "--side-w": `${mode === "desktop" ? clampRail(width) : RAIL_MIN}px`, "--rail-w": `${clampRail(width)}px` } as CSSProperties)
     : undefined;
   const wideLabel = wide ? railText.collapse : railText.expand;
+  const order = new Map(items.map((item, index) => [item.href, index]));
+  // Only the narrow desktop or tablet rail (icons, no group title) shows the places always; the phone's drawer keeps the fold.
+  const showMore = (rail && !wide) || groupOpen;
+  const hasMenu = person !== null || links.length > 0 || help !== undefined || account !== undefined;
+  const marks = [railText.markNarrow, railText.markWide, railText.markWidest];
+
+  const renderItem = (item: SideShellItem) => {
+    const count = item.count ?? 0;
+    const text = badgeText(count);
+    return (
+      <a key={item.href} href={item.href} aria-current={current === item.href ? "page" : undefined}
+        style={{ "--i": order.get(item.href) ?? 0 } as CSSProperties} {...flyoutEvents(item.label)}>
+        <span className={styles.ico}>
+          <RailIcon name={railIconFor(item.href)} className={styles.icon} />
+          {text !== "" ? <Badge count={count} tone={item.tone ?? "gold"} className={styles.badge ?? ""} /> : null}
+        </span>
+        <span className={styles.label}>{item.label}</span>
+        {text !== "" ? <span className={styles.sr}>{`, ${text} ${railText.unread}`}</span> : null}
+      </a>
+    );
+  };
+  const flipDark = () => {
+    flipTheme();
+    setDark((was) => !was);
+  };
+  const toggleMenu = () => {
+    if (!menuOpen) setDark(document.documentElement.getAttribute("data-theme") !== "light");
+    setMenuOpen((was) => !was);
+  };
 
   return (
-    <div className={styles.shell} data-shell-role={role ?? undefined}
+    <div ref={shellRef} className={styles.shell} data-shell-role={role ?? undefined}
       data-ready={ready ? "true" : undefined} data-mode={ready ? mode : undefined}
       data-wide={rail ? String(wide) : undefined} data-dragging={dragging ? "true" : undefined}
-      data-float={floating ? "true" : undefined} style={shellStyle}>
+      data-float={floating ? "true" : undefined} data-move={rail ? move : undefined} style={shellStyle}>
       <aside className={styles.side} data-open={open} data-here={title ? "true" : undefined} aria-label={sideLabel} id={navId} onClick={closeOnLink}>
-        <a className={styles.brand} href={homeHref} aria-label={homeLabel}>
-          <DucturaMark className={styles.mark} />
-          <span className={styles.word} aria-hidden="true">{name}</span>
-        </a>
+        <div className={styles.head}>
+          <a className={styles.brand} href={homeHref} aria-label={homeLabel}>
+            <DucturaMark className={styles.mark} />
+            <span className={styles.word} aria-hidden="true">{name}</span>
+          </a>
+          {rail && context ? <p className={styles.inst}>{context}</p> : null}
+        </div>
         {title ? (
           <div className={styles.here}>
             {back ? (
@@ -316,30 +480,66 @@ export function SideShell({
         {tools !== undefined ? <div className={styles.tools}>{tools}</div> : null}
         <div className={styles.panel}>
           {items.length > 0 ? (
-            <nav aria-label={navLabel} className={styles.nav}>
-              {items.map((item) => (
-                <a key={item.href} href={item.href} aria-current={current === item.href ? "page" : undefined} {...flyoutEvents(item.label)}>
-                  <RailIcon name={railIconFor(item.href)} className={styles.icon} />
-                  <span className={styles.label}>{item.label}</span>
-                </a>
-              ))}
+            <nav ref={navRef} aria-label={navLabel} className={styles.nav}>
+              <span className={styles.glow} aria-hidden="true" />
+              {mainItems.map(renderItem)}
+              {moreItems.length > 0 ? (
+                <div className={styles.group}>
+                  <button type="button" className={styles.groupTitle} aria-expanded={groupOpen} aria-controls={groupId}
+                    onClick={() => setGroupOpen((was) => !was)}>
+                    <span className={styles.groupName}>{railText.more}</span>
+                    <RailIcon name="chevron" className={styles.chev} />
+                  </button>
+                  <div id={groupId} className={styles.groupBody} data-open={showMore ? "true" : "false"} inert={!showMore}>
+                    <div className={styles.groupInner}>{moreItems.map(renderItem)}</div>
+                  </div>
+                </div>
+              ) : null}
             </nav>
           ) : null}
           <div className={styles.foot}>
-            {context ? <p className={styles.context}>{context}</p> : null}
-            {links.map((link) => (
-              <a key={link.href} className={styles.quiet} href={link.href}
-                aria-current={current === link.href ? "page" : undefined}>{link.label}</a>
-            ))}
-            {help?.(styles.quiet ?? "")}
             {rail ? (
-              <button type="button" className={styles.fold} aria-label={wideLabel} onClick={() => commit(toggledWidth(widthRef.current, lastWideRef.current))}>
-                <RailIcon name={wide ? "collapse" : "expand"} className={styles.icon} />
-                <span className={styles.label}>{wideLabel}</span>
-              </button>
-            ) : null}
-            <button type="button" className={styles.footButton} aria-label={themeLabel} onClick={flipTheme}>◐</button>
-            {account !== undefined ? <div className={styles.account}>{account}</div> : null}
+              <>
+                <button type="button" className={styles.fold} aria-label={wideLabel} onClick={() => commit(toggledWidth(widthRef.current, lastWideRef.current))}>
+                  <RailIcon name={wide ? "collapse" : "expand"} className={styles.icon} />
+                  <span className={styles.label}>{wideLabel}</span>
+                </button>
+                {hasMenu ? (
+                  <div ref={avatarRef} className={styles.avatar}>
+                    <button ref={avatarButton} type="button" className={styles.avatarButton} aria-expanded={menuOpen} aria-controls={menuId} onClick={toggleMenu}>
+                      <span className={styles.face} aria-hidden="true">{person !== null && initialsOf(person.name) !== "" ? initialsOf(person.name) : <RailIcon name="people" className={styles.icon} />}</span>
+                      <span className={styles.who}>
+                        <span className={styles.whoName}>{person?.name ?? railText.account}</span>
+                        {person !== null ? <span className={styles.whoRole}>{person.role}</span> : null}
+                      </span>
+                    </button>
+                    <div id={menuId} className={styles.izb} role="group" aria-label={railText.account} data-open={menuOpen ? "true" : "false"} inert={!menuOpen}>
+                      {links.map((link) => (
+                        <a key={link.href} className={styles.izbItem} href={link.href}
+                          aria-current={current === link.href ? "page" : undefined}>{link.label}</a>
+                      ))}
+                      {help?.(styles.izbItem ?? "")}
+                      <button type="button" className={styles.izbItem} onClick={flipDark}>
+                        <RailIcon name={dark ? "moon" : "sun"} className={styles.icon} />
+                        <span>{`${railText.theme}: ${dark ? railText.themeDark : railText.themeLight}`}</span>
+                      </button>
+                      {account !== undefined ? <div className={styles.account}>{account}</div> : null}
+                    </div>
+                  </div>
+                ) : null}
+              </>
+            ) : (
+              <>
+                {context ? <p className={styles.context}>{context}</p> : null}
+                {links.map((link) => (
+                  <a key={link.href} className={styles.quiet} href={link.href}
+                    aria-current={current === link.href ? "page" : undefined}>{link.label}</a>
+                ))}
+                {help?.(styles.quiet ?? "")}
+                <button type="button" className={styles.footButton} aria-label={themeLabel} onClick={flipTheme}>◐</button>
+                {account !== undefined ? <div className={styles.account}>{account}</div> : null}
+              </>
+            )}
           </div>
         </div>
       </aside>
@@ -347,11 +547,24 @@ export function SideShell({
         <div className={styles.scrim} aria-hidden="true" onClick={() => { if (floating) closeFloating(); setOpen(false); }} />
       ) : null}
       {rail ? (
-        <div className={styles.handle} role="separator" aria-orientation="vertical" aria-label={railText.resize} tabIndex={0}
+        <div className={styles.handle} data-snap={isSnapped(width) ? "true" : undefined} data-hint={hint ? "true" : undefined} role="separator" aria-orientation="vertical" aria-label={railText.resize} tabIndex={0}
           aria-controls={navId} aria-valuemin={RAIL_MIN} aria-valuemax={RAIL_MAX} aria-valuenow={Math.round(clampRail(width))}
           aria-valuetext={railValueText(width, railText.collapsed)}
           onPointerDown={onHandleDown} onPointerMove={onHandleMove} onPointerUp={onHandleUp} onPointerCancel={onHandleUp}
-          onKeyDown={onHandleKey} onDoubleClick={() => commit(RAIL_DEFAULT)} />
+          onKeyDown={onHandleKey} onDoubleClick={() => commit(RAIL_DEFAULT)}
+          onPointerEnter={onHandleEnter} onPointerLeave={onHandleLeave}>
+          <span className={styles.tip} aria-hidden="true">{railText.hint}</span>
+        </div>
+      ) : null}
+      {rail ? (
+        <div className={styles.marks} aria-hidden="true" data-show={dragging ? "true" : undefined}>
+          {RAIL_MARKS.map((x, index) => (
+            <span key={x} className={styles.markLabel} style={{ left: x }}
+              data-hidden={markHidden(index, width) ? "true" : undefined} data-snap={index === 1 && isSnapped(width) ? "true" : undefined}>
+              {marks[index]}
+            </span>
+          ))}
+        </div>
       ) : null}
       {ready && mobile && !open ? (
         <div className={styles.edge} aria-hidden="true" onPointerDown={onEdgeDown} onPointerMove={onEdgeMove} onPointerUp={onEdgeUp} onPointerCancel={() => { swipe.current = null; }} />
@@ -360,11 +573,11 @@ export function SideShell({
         <div className={styles.izlet} aria-hidden="true" style={{ top: flyout.y, minHeight: flyout.height }}>{flyout.label}</div>
       ) : null}
       {ownMain ? (
-        <div className={styles.own} inert={open && mobile}>{children}</div>
+        <div data-page="true" className={styles.own} inert={open && mobile}>{children}</div>
       ) : frame === "div" ? (
-        <div className={narrow ? `${styles.main} ${styles.narrow}` : styles.main} inert={open && mobile}>{children}</div>
+        <div data-page="true" className={narrow ? `${styles.main} ${styles.narrow}` : styles.main} inert={open && mobile}>{children}</div>
       ) : (
-        <main id="sadrzaj" tabIndex={-1} className={narrow ? `${styles.main} ${styles.narrow}` : styles.main} inert={open && mobile}>
+        <main id="sadrzaj" tabIndex={-1} data-page="true" className={narrow ? `${styles.main} ${styles.narrow}` : styles.main} inert={open && mobile}>
           {children}
         </main>
       )}

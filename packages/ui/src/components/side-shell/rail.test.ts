@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   RAIL_DEFAULT, RAIL_MAX, RAIL_MEMORY_KEY, RAIL_MIN, RAIL_THRESHOLD, clampRail, dragWidth, drawerShouldOpen, isWide,
   keyWidth, modeForWidth, nextLastWide, parseMemory, railValueText, readMemory, serializeMemory, settleWidth,
-  startWidth, toggledWidth, writeMemory,
+  startWidth, toggledWidth, writeMemory, HINT_DELAY, RAIL_MAGNET, RAIL_MARKS, badgeText, flipOffset, groupStartsOpen,
+  isSnapped, markHidden, widthChange,
 } from "./rail";
 
 function store(initial: string | null = null) {
@@ -125,5 +126,65 @@ describe("the memory of the width (desktop only)", () => {
     expect(readMemory(blocked)).toBeNull();
     expect(() => writeMemory(blocked, "desktop", { width: 250, wide: true })).not.toThrow();
     expect(readMemory(null)).toBeNull();
+  });
+});
+
+describe("the magnet and the rubber band of the drag (Val A, točka 5)", () => {
+  it("holds the wide mark across the whole magnet and lets go just outside it", () => {
+    for (let dx = -RAIL_MAGNET; dx <= RAIL_MAGNET; dx += 1) expect(isSnapped(dragWidth(RAIL_DEFAULT, dx))).toBe(true);
+    expect(isSnapped(dragWidth(RAIL_DEFAULT, RAIL_MAGNET + 1))).toBe(false);
+    expect(isSnapped(dragWidth(RAIL_DEFAULT, -RAIL_MAGNET - 1))).toBe(false);
+  });
+  it("pulls a drag that starts elsewhere to the wide mark when it passes near it", () => {
+    expect(dragWidth(RAIL_MIN, RAIL_DEFAULT - RAIL_MIN + 10)).toBe(RAIL_DEFAULT);
+    expect(dragWidth(RAIL_MAX, -(RAIL_MAX - RAIL_DEFAULT) - 12)).toBe(RAIL_DEFAULT);
+  });
+  it("resists past both ends and never reaches the pull itself", () => {
+    expect(dragWidth(RAIL_MAX, 100)).toBe(RAIL_MAX + 25);
+    expect(dragWidth(RAIL_MIN, -40)).toBe(RAIL_MIN - 10);
+    expect(dragWidth(RAIL_MAX, 100)).toBeLessThan(RAIL_MAX + 100);
+    expect(dragWidth(RAIL_MIN, -400)).toBeGreaterThan(RAIL_MIN - 400);
+  });
+  it("lets the rubber band back to the range on release", () => {
+    expect(settleWidth(dragWidth(RAIL_MAX, 100))).toBe(RAIL_MAX);
+    expect(settleWidth(dragWidth(RAIL_MIN, -80))).toBe(RAIL_MIN);
+  });
+});
+
+describe("the marks Uska, Široka and Najšira", () => {
+  it("stand at 64, 232 and 300", () => {
+    expect(RAIL_MARKS).toEqual([64, 232, 300]);
+  });
+  it("hide when the rail passes them, except Uska while the rail is under 120", () => {
+    expect([0, 1, 2].map((i) => markHidden(i, 64))).toEqual([false, false, false]);
+    expect([0, 1, 2].map((i) => markHidden(i, 100))).toEqual([false, false, false]);
+    expect([0, 1, 2].map((i) => markHidden(i, 150))).toEqual([true, false, false]);
+    expect([0, 1, 2].map((i) => markHidden(i, 232))).toEqual([true, false, false]);
+    expect([0, 1, 2].map((i) => markHidden(i, 300))).toEqual([true, true, false]);
+    expect(markHidden(5, 100)).toBe(true);
+  });
+});
+
+describe("the badge, the hint, the group and the slide of the page", () => {
+  it("writes nothing for zero and 99+ above 99", () => {
+    expect([0, -3, Number.NaN].map(badgeText)).toEqual(["", "", ""]);
+    expect([1, 7, 99, 100, 250].map(badgeText)).toEqual(["1", "7", "99", "99+", "99+"]);
+  });
+  it("waits half a second for the hint", () => {
+    expect(HINT_DELAY).toBe(500);
+  });
+  it("tells widening from narrowing", () => {
+    expect(widthChange(64, 232)).toBe("widen");
+    expect(widthChange(232, 64)).toBe("narrow");
+    expect(widthChange(232, 232)).toBe("none");
+  });
+  it("measures the slide of the page against where it stood", () => {
+    expect(flipOffset(64, 232)).toBe(-168);
+    expect(flipOffset(232, 64)).toBe(168);
+  });
+  it("opens a group from the start only when the page is one of its places", () => {
+    expect(groupStartsOpen(["/a", "/b"], "/b")).toBe(true);
+    expect(groupStartsOpen(["/a", "/b"], "/c")).toBe(false);
+    expect(groupStartsOpen(["/a"], undefined)).toBe(false);
   });
 });

@@ -61,7 +61,12 @@ function failed(outcome: Exclude<ReplyOutcome, "ok">): Write {
   return outcome === "unavailable" ? { kind: "unknown" } : { kind: "rejected" };
 }
 
-export function commentsPort(deps: CommentsPortDeps = {}): CommentsPort & { readonly anchorOf: (place: Place) => TextAnchor | null } {
+type PlaceLocator = NonNullable<CommentsPortDeps["locate"]>;
+
+export function commentsPort(deps: CommentsPortDeps = {}): CommentsPort & {
+  readonly anchorOf: (place: Place) => TextAnchor | null;
+  readonly projectPlace: (place: Place, locate: PlaceLocator) => Place;
+} {
   const current = deps.current ?? (() => true);
   const anchors = new WeakMap<Place, TextAnchor>();
   const list = async (documentId: string) => {
@@ -81,6 +86,17 @@ export function commentsPort(deps: CommentsPortDeps = {}): CommentsPort & { read
   };
   return {
     anchorOf: (place) => anchors.get(place) ?? null,
+    projectPlace(place, locate) {
+      const anchor = anchors.get(place);
+      if (!anchor) return place;
+      const range = locate(anchor);
+      if (range ? !place.lost && range.from === place.from && range.to === place.to : place.lost) return place;
+      const projected: Place = range
+        ? { ...place, ...range, lost: false }
+        : { ...place, from: 0, to: 0, lost: true };
+      anchors.set(projected, anchor);
+      return projected;
+    },
     async read(documentId): Promise<Read> {
       const read = await list(documentId);
       if (read.kind === "ok") return { kind: "ready", comments: read.threads.map((t) => commentOf(t, deps, anchors)), round: 1, templates: [] };

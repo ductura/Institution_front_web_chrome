@@ -22,7 +22,8 @@ const COURSE = {
 
 async function teacher(page: Page) {
   await page.route("**/api/v1/me", (route) => route.fulfill(json({
-    role: "teacher", displayName: "Iva Izmišljena", institution: { slug: "izm", displayName: "Izmišljeni fakultet" },
+    roles: ["teacher"], displayName: "Iva Izmišljena", institution: { slug: "izm", displayName: "Izmišljeni fakultet" },
+    journalScope: "a".repeat(64), sessionTag: "b".repeat(64),
   })));
   await page.route("**/api/v1/teacher/courses", (route) => route.fulfill(json({ courses: [COURSE] })));
   await page.route(`**/api/v1/institution/courses/${K1}/groups`, (route) => route.fulfill(json({ groups: [

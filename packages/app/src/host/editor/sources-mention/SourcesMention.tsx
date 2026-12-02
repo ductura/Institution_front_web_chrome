@@ -15,6 +15,7 @@ import { HolesBanner } from "../praznine/HolesBanner";
 import { ProofMarksHost } from "../proof-marks/ProofMarksHost";
 import { TriggerPopover } from "@/components/editor/triggers/TriggerPopover";
 import { dialogOffered, requestDialog } from "../../../../../../src/components/editor/commands/dialog-request";
+import { requestWorkHistory, workHistoryOffered } from "../../../../../../src/components/editor/commands/work-history-event";
 import { useSlashCommands } from "../slash-commands";
 import { loadNotebook } from "../source-notebook/notebook";
 import { CitationLabels } from "./CitationLabels";
@@ -132,7 +133,9 @@ export function SourcesMention({ documentId, openOrigin, assignmentId }: { docum
     // ED-46 (P2-18): "/fusnota" and "/ref" come from the toolbar's Umetni dialogs (slash-commands).
     // ED-CIJELI (prototype "/fakultet", "/sastavnice"): both open the work's rules dialog while a host offers it.
     commands: { ...offered, ...(openOrigin ? { podrijetlo: openOrigin } : {}),
-      ...(dialogOffered("rules") ? { fakultet: () => { requestDialog("rules"); }, sastavnice: () => { requestDialog("rules"); } } : {}) },
+      ...(dialogOffered("rules") ? { fakultet: () => { requestDialog("rules"); }, sastavnice: () => { requestDialog("rules"); } } : {}),
+      // ED-CIJELI (prototype "/predaje"): the comparison of two submissions is in "Povijest i usporedba" (#1418), so the command opens it.
+      ...(workHistoryOffered() ? { predaje: () => { requestWorkHistory(); } } : {}) },
   };
 
   return <>
@@ -148,9 +151,8 @@ export function SourcesMention({ documentId, openOrigin, assignmentId }: { docum
     {problem && <p role="alert">{t[problem]}</p>}
     {/* Under <body>, not in the sheet: the white sheet sets its own ink but no raised surface (tokens.test.ts),
         so a dialog inside it would put the sheet's dark ink on the theme's dark dialog. */}
-    {createPortal(<Dialog open={quick !== null} title={t.quickTitle} onClose={() => setQuick(null)}
-      actions={<Button tone="quiet" onClick={() => setQuick(null)}>{t.cancel}</Button>}>
-      {quick && <QuickSource allowCite disabled={!read.editable} lookup={lookup} onSubmit={write} initialIdentifier={quick.identifier} />}
+    {createPortal(<Dialog open={quick !== null} title={t.quickTitle} onClose={() => setQuick(null)}>
+      {quick && <QuickSource allowCite disabled={!read.editable} lookup={lookup} onClose={() => setQuick(null)} onSubmit={write} initialIdentifier={quick.identifier} />}
     </Dialog>, document.body)}
   </>;
 }

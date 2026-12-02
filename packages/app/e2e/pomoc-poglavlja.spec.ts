@@ -54,6 +54,8 @@ test.describe("ED-36 writing help of a chapter", () => {
     await expect(review).toBeVisible();
     await review.getByRole("button", { name: "Ipak označi gotovo" }).click();
     await expect(review).toBeHidden();
-    await expect(page.getByLabel("Stanje poglavlja")).toHaveValue("done");
+    // EDF-1: the chapter's state is in the "⋯" menu of its row (the cursor is still in the typed "Uvod").
+    await page.getByRole("button", { name: /^Radnje za poglavlje: .*Uvod/ }).last().click();
+    await expect(page.getByRole("dialog", { name: "Više radnji nad poglavljem" }).getByLabel("Stanje poglavlja")).toHaveValue("done");
   });
 });

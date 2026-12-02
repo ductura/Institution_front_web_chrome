@@ -1,13 +1,25 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Button } from "@ductura/ui";
 
 import { readTimeMachineVersions } from "../../../../client/time-machine";
 import { PrintExportDialog } from "../PrintExportDialog";
 import { printExportMessages as t } from "../messages.hr";
 import type { ReactNode } from "react";
-import type { DocxVersion } from "./DocxDownload";
+import { downloadSavedDocx, type DocxVersion } from "./DocxDownload";
+import { docxDownloadMessages as word } from "./messages.hr";
+import { DOWNLOAD_WORD_EVENT } from "../print-event";
+
+async function latestExportVersion(documentId: string, title: string): Promise<Exclude<DocxVersion, "loading">> {
+  const result = await readTimeMachineVersions(documentId);
+  if (result.kind !== "ready") return "unavailable";
+  const latest = result.versions[0];
+  if (!latest) return null;
+  if (!Number.isFinite(Date.parse(latest.savedMinute))) return "unavailable";
+  return { documentId, title, versionId: String(latest.revision), savedAt: latest.savedMinute };
+}
 
 function OpenWorkPrintExport({ documentId, title, onClose, renderPdf }: {
   documentId: string;
@@ -19,24 +31,7 @@ function OpenWorkPrintExport({ documentId, title, onClose, renderPdf }: {
 
   useEffect(() => {
     let open = true;
-    void readTimeMachineVersions(documentId).then((result) => {
-      if (!open) return;
-      if (result.kind !== "ready") {
-        setVersion("unavailable");
-        return;
-      }
-      const latest = result.versions[0];
-      if (latest && !Number.isFinite(Date.parse(latest.savedMinute))) {
-        setVersion("unavailable");
-        return;
-      }
-      setVersion(latest ? {
-        documentId,
-        title,
-        versionId: String(latest.revision),
-        savedAt: latest.savedMinute,
-      } : null);
-    });
+    void latestExportVersion(documentId, title).then((result) => { if (open) setVersion(result); });
     return () => { open = false; };
   }, [documentId, title]);
 
@@ -48,19 +43,63 @@ function OpenWorkPrintExport({ documentId, title, onClose, renderPdf }: {
 /** The host draws the PDF download for a saved version (WEB-1803). */
 export type RenderPdf = (version: { documentId: string; versionId: string; title: string }) => ReactNode;
 
-export function WorkPrintExport({ documentId, title, renderPdf, open: controlled, onOpenChange }: {
+export function WorkPrintExport({ documentId, title, renderPdf, open: controlled, onOpenChange, overlayTarget }: {
   documentId: string;
   title: string;
   renderPdf?: RenderPdf;
   /** The page may own the state, so the rehearsal's "Kako će izgledati ispis" opens this dialog. */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  overlayTarget?: HTMLElement | null;
 }) {
   const [own, setOwn] = useState(false);
+  const [notice, setNotice] = useState("");
+  const download = useRef<AbortController | null>(null);
   const open = controlled ?? own;
   const setOpen = onOpenChange ?? setOwn;
+  useEffect(() => {
+    if (!notice || notice === word.loading) return;
+    const timer = window.setTimeout(() => setNotice(""), 6000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+  useEffect(() => {
+    const request = (event: Event) => {
+      event.preventDefault();
+      if (download.current) return;
+      const controller = new AbortController();
+      download.current = controller;
+      setNotice(word.loading);
+      void (async () => {
+        try {
+          const version = await latestExportVersion(documentId, title);
+          if (controller.signal.aborted) return;
+          if (!version || version === "unavailable") {
+            setNotice(version === null ? word.noVersion : word.versionUnavailable);
+            return;
+          }
+          const result = await downloadSavedDocx(version, controller.signal);
+          if (controller.signal.aborted) return;
+          setNotice(result.ok ? word.fingerprint(result.snapshotSha256.slice(0, 12)) : word.errors[result.reason]);
+        } catch {
+          if (!controller.signal.aborted) setNotice(word.errors.downloadFailed);
+        } finally {
+          if (download.current === controller) download.current = null;
+        }
+      })();
+    };
+    document.addEventListener(DOWNLOAD_WORD_EVENT, request);
+    return () => {
+      document.removeEventListener(DOWNLOAD_WORD_EVENT, request);
+      download.current?.abort();
+      download.current = null;
+    };
+  }, [documentId, title]);
+  const overlays = <>
+    <span role="status" className={notice ? undefined : "sr-only"} data-word-export-status="">{notice}</span>
+    {open && <OpenWorkPrintExport key={documentId} documentId={documentId} title={title} onClose={() => setOpen(false)} renderPdf={renderPdf} />}
+  </>;
   return <>
     <Button tone="quiet" data-print-open="" onClick={() => setOpen(true)}>{t.title}</Button>
-    {open && <OpenWorkPrintExport key={documentId} documentId={documentId} title={title} onClose={() => setOpen(false)} renderPdf={renderPdf} />}
+    {overlayTarget ? createPortal(overlays, overlayTarget) : overlays}
   </>;
 }

@@ -1,6 +1,8 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { blockSegments, type LiveBlock, type TextRange } from "@/components/teacher/comment-place";
+import commentStyles from "@/components/teacher/LiveWorkView.module.css";
 import "./katex/katex.css";
 
 import type {
@@ -9,31 +11,50 @@ import type {
 import { orderedListNumbers } from "../../../../../../editor-core/src/lists/numbering.ts";
 import { renderTex } from "../../../editor/formula/render.ts";
 import { v4ViewMessages as text } from "./messages.hr";
+import V4Image from "./V4Image";
 
 /**
  * A submitted v4 document for the teacher, read only (WEB-V21-STEM-NASTAVNIK-PRIKAZ): formula (KaTeX,
- * local), code with line numbers (never run), box, table and the place of an image (the picture is
- * not fetched here). The KaTeX stylesheet is a local copy (`./katex/`, fonts included): a specifier through the
+ * local), code with line numbers (never run), box, table and images from the authorized attachment
+ * route. The KaTeX stylesheet is a local copy (`./katex/`, fonts included): a specifier through the
  * package `dist` folder is an unwaivable "test file import" in src/client/no-direct-api.test.ts. Nothing is editable and no link is followed: a link mark shows its text only.
  */
-export default function V4Blocks({ document }: { document: CanonicalDocumentV4 }) {
+type MarksByBlock = ReadonlyMap<string, readonly TextRange[]>;
+
+export default function V4Blocks({ document, marks = [] }: {
+  document: CanonicalDocumentV4;
+  marks?: readonly TextRange[];
+}) {
+  const byBlock = new Map<string, TextRange[]>();
+  for (const mark of marks) {
+    const ranges = byBlock.get(mark.nodeId);
+    if (ranges) ranges.push(mark);
+    else byBlock.set(mark.nodeId, [mark]);
+  }
   const numbers = orderedListNumbers(document.nodes);
-  return <article data-v4="true">{document.nodes.map((node, i) => <Block key={node.id ?? i} node={node} number={numbers[i] ?? null} />)}</article>;
+  let figureNumber = 0;
+  return <article data-v4="true">{document.nodes.map((node, i) => node.type === "image"
+    ? <V4Image key={node.id} node={node} number={++figureNumber} />
+    : <Block key={node.id} node={node} number={numbers[i] ?? null} marks={byBlock} />)}</article>;
 }
 
-function Block({ node, number }: { node: DocumentNodeV4; number: string | null }): ReactNode {
+function Block({ node, number, marks }: {
+  node: Exclude<DocumentNodeV4, { type: "image" }>;
+  number: string | null;
+  marks: MarksByBlock;
+}): ReactNode {
+  const ranges = marks.get(node.id) ?? [];
   switch (node.type) {
-    case "heading": return <h4><Texts nodes={node.children} /></h4>;
-    case "paragraph": return <p><Inlines nodes={node.children} /></p>;
-    case "bulletItem": return <p>• <Inlines nodes={node.children} /></p>;
+    case "heading": return <h4 data-node-id={node.id}><Inlines node={node} ranges={ranges} /></h4>;
+    case "paragraph": return <p data-node-id={node.id}><Inlines node={node} ranges={ranges} /></p>;
+    case "bulletItem": return <p data-node-id={node.id}><span data-atom="list-label" aria-hidden="true">• </span><Inlines node={node} ranges={ranges} /></p>;
     // The number is derived from the block order (never stored), as the editor and the export do.
-    case "orderedItem": return <p>{number} <Inlines nodes={node.children} /></p>;
-    case "quote": return <blockquote><Inlines nodes={node.children} /></blockquote>;
+    case "orderedItem": return <p data-node-id={node.id}><span data-atom="list-label">{number} </span><Inlines node={node} ranges={ranges} /></p>;
+    case "quote": return <blockquote data-node-id={node.id}><Inlines node={node} ranges={ranges} /></blockquote>;
     case "formula": return <Formula tex={node.tex} display />;
-    case "codeBlock": return <Code node={node} />;
-    case "box": return <Box kind={node.kind}>{node.children}</Box>;
+    case "codeBlock": return <Code node={node} ranges={ranges} />;
+    case "box": return <Box kind={node.kind} paragraphs={node.children} marks={marks} />;
     case "table": return <Table node={node} />;
-    case "image": return <Figure node={node} />;
     case "pageBreak": return <hr aria-label={text.pageBreak} />;
   }
 }
@@ -51,56 +72,63 @@ export function Formula({ tex, display }: { tex: string; display: boolean }) {
   );
 }
 
-function Texts({ nodes }: { nodes: readonly TextNodeV4[] }) {
-  return <>{nodes.map((n, i) => <Run key={i} node={n} />)}</>;
-}
-
-function Run({ node }: { node: TextNodeV4 }) {
+function Run({ node, marked = false }: { node: Pick<TextNodeV4, "text"> & { marks: readonly TextNodeV4["marks"][number][] }; marked?: boolean }) {
   const has = (m: string) => node.marks.some((x) => (typeof x === "string" ? x : x.type) === m);
   let out: ReactNode = node.text;
   if (has("sup")) out = <sup>{out}</sup>;
   if (has("sub")) out = <sub>{out}</sub>;
   if (has("italic")) out = <em>{out}</em>;
   if (has("bold")) out = <strong>{out}</strong>;
-  return <>{out}</>;
+  return marked ? <mark className={commentStyles.mark}>{out}</mark> : out;
 }
 
-function Inlines({ nodes }: { nodes: readonly InlineNodeV4[] }) {
-  return (
-    <>
-      {nodes.map((n, i) => {
-        switch (n.type) {
-          case "text": return <Run key={i} node={n} />;
-          case "inlineFormula": return <Formula key={i} tex={n.tex} display={false} />;
-          case "citation": return <span key={i}>{text.citation}</span>;
-          case "footnote": return <span key={i}>{text.footnote}</span>;
-          case "crossReference": return <span key={i}>{text.crossReference}</span>;
-        }
-      })}
-    </>
-  );
+function Inline({ node }: { node: InlineNodeV4 }) {
+  switch (node.type) {
+    case "text": return <Run node={node} />;
+    case "inlineFormula": return <span data-atom={node.type}><Formula tex={node.tex} display={false} /></span>;
+    case "citation": return <span data-atom={node.type}>{text.citation}</span>;
+    case "footnote": return <span data-atom={node.type}>{text.footnote}</span>;
+    case "crossReference": return <span data-atom={node.type}>{text.crossReference}</span>;
+  }
 }
 
-function Code({ node }: { node: Extract<DocumentNodeV4, { type: "codeBlock" }> }) {
+function Inlines({ node, ranges }: { node: LiveBlock; ranges: readonly TextRange[] }) {
+  if (ranges.length === 0) return <>{node.children.map((child, i) => <Inline key={i} node={child} />)}</>;
+  return <>{blockSegments(node, ranges).map((segment, i) => "atom" in segment
+    ? <Inline key={i} node={segment.atom} /> : <Run key={i} node={segment} marked={segment.marked} />)}</>;
+}
+
+function Code({ node, ranges }: { node: Extract<DocumentNodeV4, { type: "codeBlock" }>; ranges: readonly TextRange[] }) {
   const source = node.children.map((c) => c.text).join("");
   const lines = source.split("\n");
+  let offset = 0;
   return (
     <figure data-code="true">
       <figcaption>
-        {text.codeLabel} ({node.language ?? text.codeNoLanguage}){node.caption ? `: ${node.caption}` : ""}. {text.codeRunNote}
+        {text.codeLabel} ({node.language ?? text.codeNoLanguage}){node.caption ? ": " + node.caption : ""}. {text.codeRunNote}
       </figcaption>
-      <pre><code>
-        {lines.map((line, i) => <span key={i} data-line={i + 1}><span aria-hidden="true">{i + 1}  </span>{line}{"\n"}</span>)}
+      <pre data-node-id={node.id}><code>
+        {lines.map((line, i) => {
+          const start = offset;
+          const end = start + line.length;
+          offset = end + 1;
+          const marks = ranges.filter((range) => range.start < end && range.end > start)
+            .map((range) => ({ ...range, start: range.start - start, end: range.end - start }));
+          const content = marks.length === 0 ? line
+            : <Inlines node={{ ...node, children: [{ type: "text", text: line, marks: [] }] }} ranges={marks} />;
+          return <span key={i} data-line={i + 1}><span data-atom="line-number" aria-hidden="true">{i + 1}  </span>
+            {content}{i < lines.length - 1 ? "\n" : null}</span>;
+        })}
       </code></pre>
     </figure>
   );
 }
 
-function Box({ kind, children }: { kind: keyof typeof text.boxKinds; children: readonly ParagraphNodeV4[] }) {
+function Box({ kind, paragraphs, marks }: { kind: keyof typeof text.boxKinds; paragraphs: readonly ParagraphNodeV4[]; marks: MarksByBlock }) {
   return (
     <aside data-box={kind}>
       <strong>{text.boxKinds[kind]}</strong>
-      {children.map((p, i) => <p key={i}><Inlines nodes={p.children} /></p>)}
+      {paragraphs.map((node) => <Block key={node.id} node={node} number={null} marks={marks} />)}
     </aside>
   );
 }
@@ -114,14 +142,5 @@ function Table({ node }: { node: Extract<DocumentNodeV4, { type: "table" }> }) {
       {node.header && head !== undefined && <thead><tr>{head.map((c, i) => <th key={i} scope="col">{c}</th>)}</tr></thead>}
       <tbody>{body.map((row, r) => <tr key={r}>{row.map((c, i) => <td key={i}>{c}</td>)}</tr>)}</tbody>
     </table>
-  );
-}
-
-function Figure({ node }: { node: Extract<DocumentNodeV4, { type: "image" }> }) {
-  return (
-    <figure data-image="true">
-      <p role="img" aria-label={node.title ?? text.imageLabel}>{text.imageLabel}: {node.title ?? "—"}</p>
-      <figcaption>{text.imagePlaceholder}{node.source ? ` ${text.source}: ${node.source}` : ""}</figcaption>
-    </figure>
   );
 }

@@ -269,6 +269,18 @@ describe("PIL-K-V3-OPORAVAK: a v3 work leaves CONFLICT as a v1 work does", () =>
     }
   });
 
+  it("ED-86: an ended sign-in comes back as signed-out, writes nothing, and the author can still decide later", async () => {
+    const { journal, serverWork } = await inConflict(3);
+    const { session } = sessionFor(journal, 3, [opened(serverWork), { status: "unauthenticated" } as const, opened(serverWork)]);
+    expect((await session.load()).kind).toBe("recovery");
+    const before = await everything(journal);
+    expect(await session.adoptServer(true)).toEqual({ kind: "signed-out" });
+    expect(await everything(journal)).toEqual(before);
+    // Signed in again: the same session takes the server's version, keeping the local text over the conflict.
+    expect(await session.adoptServer(true)).toMatchObject({ kind: "adopted", keptOver: 0 });
+    session.close();
+  });
+
   it("the journal's own refusals come back as codes and write nothing", async () => {
     const { journal, serverWork } = await inConflict(3);
     // A server version behind the revision the refusal named.
@@ -652,6 +664,19 @@ describe.each([1, 3] as const)("F4-EDI-R05: the author's choice in a CONFLICT (s
     await session.load();
     expect(await session.serverVersion()).toBeNull();
     expect(await session.serverVersion()).toBeNull();
+  });
+
+  it("ED-86: an ended sign-in while the server's version is read says signed-out, not 'none', and writes nothing", async () => {
+    const { journal, serverWork } = await inConflict(version);
+    const { session } = sessionFor(journal, version, [opened(serverWork), { status: "unauthenticated" }, { status: "unavailable", offline: true }, opened(serverWork)]);
+    await session.load();
+    const before = await everything(journal);
+    expect(await session.readServerVersion()).toEqual({ kind: "signed-out" });
+    expect(await session.readServerVersion()).toEqual({ kind: "none" });
+    const read = await session.readServerVersion();
+    expect(read.kind).toBe("version");
+    expect(await everything(journal)).toEqual(before);
+    expect(session.snapshot().state).toBe("CONFLICT");
   });
 
   it("keep this device: the server's version becomes the base and the local text is one new commit on it", async () => {

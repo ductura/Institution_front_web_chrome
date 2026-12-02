@@ -5,12 +5,14 @@
 // state and commands; nothing here reads or writes the document.
 // WEB-2131: with `behaviour` the toolbar gets tool tips, the look of the buttons, Više, customising and the
 // context button (ToolbarBehaviour.tsx); without it the plain toolbar of WEB-1601 is drawn.
-import { EditorOutline, EditorProgress, EditorToolbar, type ProgressBlock, type WordRange } from "@ductura/ui";
+import type { ReactNode } from "react";
+import { EditorOutline, EditorProgress, EditorToolbar, type EditorToolbarAction, type ProgressBlock, type WordRange } from "@ductura/ui";
 
 import type { ContextAction, CursorPlace } from "./context-button";
 import { ToolbarWithBehaviour } from "./ToolbarBehaviour";
 import { currentHeadingId, outlineEntries, progressWords, toolbarGroups, type HeadingInput, type ToolbarCommands, type ToolbarState } from "./toolbar-model";
 import type { ToolbarPrefs } from "./toolbar-prefs";
+import { toolbarGlyph } from "./ToolbarGlyph";
 
 export type ToolbarBehaviourInput = {
   prefs: ToolbarPrefs;
@@ -23,21 +25,28 @@ export type ToolbarBehaviourInput = {
   onContextAction?: (id: ContextAction) => void;
   /** ED-31: context actions the shell's editor cannot run yet. */
   hideContext?: readonly ContextAction[];
+  overflowTools?: ReactNode;
 };
 
-export function EditorToolbarHost({ state, commands, behaviour, label, labels, omit }: {
+export function EditorToolbarHost({ state, commands, behaviour, label, labels, marker, omit }: {
   state: ToolbarState; commands: ToolbarCommands; behaviour?: ToolbarBehaviourInput;
   /** The bar's own accessible name the shell keeps from the toolbar it replaces (PIL-K-TRAKA). */
   label?: string;
   /** Accessible names the shell keeps from the toolbar it replaces (PIL-K-TRAKA), by action id. */
   labels?: Readonly<Record<string, string>>;
+  marker?: EditorToolbarAction;
   /** Action ids the shell's editor cannot do (e.g. the numbered list the V2 schema lacks). */
   omit?: readonly string[];
 }) {
   const groups = toolbarGroups(state, commands)
     .map((g) => ({
       ...g,
-      actions: g.actions.filter((a) => !omit?.includes(a.id)).map((a) => (labels?.[a.id] ? { ...a, label: labels[a.id]! } : a)),
+      actions: (g.id === "text" && marker ? [...g.actions, marker] : g.actions)
+        .filter((a) => !omit?.includes(a.id)).map((a) => ({
+          ...a,
+          label: labels?.[a.id] ?? a.label,
+          visual: marker ? toolbarGlyph(a.id) : a.visual,
+        })),
       choice: g.choice && { ...g.choice, options: g.choice.options.map((o) => (labels?.[o.value] ? { ...o, label: labels[o.value]! } : o)) },
     }))
     .filter((g) => g.actions.length > 0 || g.choice);

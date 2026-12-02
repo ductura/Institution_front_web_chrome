@@ -11,6 +11,8 @@ export type ContextMenuProps = {
   entries: readonly MenuEntry[];
   /** The menu's accessible name. */
   label: string;
+  /** Keep attached to a toolbar button while its enclosing popover scrolls. */
+  followAnchor?: boolean;
   onSelect: (id: string) => void;
   onClose: () => void;
 };
@@ -27,9 +29,10 @@ function menuStyle(at: Point, hidden: boolean): CSSProperties {
  * over the enabled items (disabled ones are shown but skipped and do nothing), Enter or Space
  * picks, Escape and Tab close it, and the focus goes back to what had it.
  */
-export function ContextMenu({ anchor, entries, label, onSelect, onClose }: ContextMenuProps) {
+export function ContextMenu({ anchor, entries, label, followAnchor = false, onSelect, onClose }: ContextMenuProps) {
   const ref = useRef<HTMLDivElement>(null);
   const previous = useRef<Element | null>(null);
+  const attached = useRef<{ anchor: Point; rect: DOMRect } | null>(null);
   const [placed, setPlaced] = useState<Point | null>(null);
   const open = anchor !== null;
   // The owner usually passes a new onClose on every render. The dismiss listeners read the latest one
@@ -44,9 +47,15 @@ export function ContextMenu({ anchor, entries, label, onSelect, onClose }: Conte
     const menu = ref.current;
     if (!open || menu === null || anchor === null) return setPlaced(null);
     previous.current = document.activeElement;
+    const origin = previous.current;
+    const rect = origin instanceof HTMLElement && origin !== document.body ? origin.getBoundingClientRect() : null;
+    attached.current = followAnchor && rect && Math.abs(rect.left - anchor.x) < 2 &&
+      Math.min(Math.abs(rect.bottom - anchor.y), Math.abs(rect.top - anchor.y)) < 2
+      ? { anchor, rect }
+      : null;
     const { width, height } = menu.getBoundingClientRect();
     setPlaced(placeMenu(anchor, { width, height }, { width: window.innerWidth, height: window.innerHeight }));
-  }, [open, anchor]);
+  }, [open, anchor, followAnchor]);
 
   useEffect(() => {
     const menu = ref.current;
@@ -55,9 +64,25 @@ export function ContextMenu({ anchor, entries, label, onSelect, onClose }: Conte
       if (!menu.contains(event.target as Node)) close.current();
     };
     document.addEventListener("pointerdown", outside, true);
-    // The menu scrolls itself when long (max-height); only the page behind it dismisses.
+    // The menu scrolls itself when long (max-height); only the page behind it dismisses. A scroll in a region
+    // that does not hold what opened the menu (the sheet under a toolbar menu) leaves the anchor where it was.
     const pageScroll = (event: Event) => {
-      if (!menu.contains(event.target as Node)) close.current();
+      const target = event.target;
+      if (target instanceof Node && menu.contains(target)) return;
+      const origin = previous.current;
+      if (target instanceof Element && origin instanceof Element && origin !== document.body && !target.contains(origin)) return;
+      const attachment = attached.current;
+      if (attachment && origin?.isConnected) {
+        const rect = origin.getBoundingClientRect();
+        const point = {
+          x: attachment.anchor.x + rect.left - attachment.rect.left,
+          y: attachment.anchor.y + rect.top - attachment.rect.top,
+        };
+        const { width, height } = menu.getBoundingClientRect();
+        setPlaced(placeMenu(point, { width, height }, { width: window.innerWidth, height: window.innerHeight }));
+        return;
+      }
+      close.current();
     };
     const resize = () => close.current();
     window.addEventListener("scroll", pageScroll, true);
@@ -67,7 +92,7 @@ export function ContextMenu({ anchor, entries, label, onSelect, onClose }: Conte
       window.removeEventListener("scroll", pageScroll, true);
       window.removeEventListener("resize", resize);
       const back = previous.current;
-      if (back instanceof HTMLElement && back.isConnected) back.focus();
+      if (back instanceof HTMLElement && back.isConnected) back.focus({ preventScroll: true });
     };
   }, [open]);
 
@@ -76,7 +101,9 @@ export function ContextMenu({ anchor, entries, label, onSelect, onClose }: Conte
   useEffect(() => {
     if (!visible) return;
     const items = Array.from(ref.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []);
-    items.find((el) => el.getAttribute("aria-disabled") !== "true")?.focus();
+    // A native overflow popover can scroll when focus enters a fixed submenu.
+    // Its scroll would dismiss the submenu before the first action could be used.
+    items.find((el) => el.getAttribute("aria-disabled") !== "true")?.focus({ preventScroll: true });
   }, [visible]);
 
   if (!open) return null;
@@ -91,7 +118,14 @@ export function ContextMenu({ anchor, entries, label, onSelect, onClose }: Conte
     const target = menuFocusTarget(entries, Number(document.activeElement?.getAttribute("data-entry") ?? -1), event.key);
     if (target === null) return;
     event.preventDefault();
-    items.find((el) => el.getAttribute("data-entry") === String(target))?.focus();
+    const item = items.find((el) => el.getAttribute("data-entry") === String(target));
+    if (!item) return;
+    item.focus({ preventScroll: true });
+    const menu = event.currentTarget;
+    const itemRect = item.getBoundingClientRect();
+    const menuRect = menu.getBoundingClientRect();
+    if (itemRect.top < menuRect.top) menu.scrollTop += itemRect.top - menuRect.top;
+    else if (itemRect.bottom > menuRect.bottom) menu.scrollTop += itemRect.bottom - menuRect.bottom;
   };
 
   return (
@@ -100,6 +134,7 @@ export function ContextMenu({ anchor, entries, label, onSelect, onClose }: Conte
       role="menu"
       aria-label={label}
       className={styles.menu}
+      data-placed={visible || undefined}
       style={menuStyle(placed ?? anchor, placed === null)}
       onKeyDown={onKeyDown}
       onContextMenu={(event) => event.preventDefault()}
@@ -107,6 +142,8 @@ export function ContextMenu({ anchor, entries, label, onSelect, onClose }: Conte
       {entries.map((entry, index) =>
         entry.kind === "heading" ? (
           <div key={`h${index}`} role="presentation" className={styles.heading}>{entry.label}</div>
+        ) : entry.kind === "separator" ? (
+          <div key={`s${index}`} role="separator" className={styles.separator} />
         ) : (
           <button
             key={entry.id}
@@ -115,6 +152,7 @@ export function ContextMenu({ anchor, entries, label, onSelect, onClose }: Conte
             data-entry={index}
             className={styles.item}
             aria-disabled={entry.disabled || undefined}
+            data-danger={entry.danger || undefined}
             tabIndex={-1}
             onClick={() => {
               if (entry.disabled) return;

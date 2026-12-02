@@ -2,8 +2,7 @@
 // prototipa; dijalozi Fusnota i Unakrsna poveznica kao u prijašnjem kodu.
 export const footnoteHr = {
   title: "Fusnota",
-  text: "Tekst fusnote",
-  hint: "Fusnota služi za objašnjenje. Izvor navedite u tekstu rada.",
+  text: "Tekst fusnote (samo objašnjenje, bez citiranja)",
   invalidText: "Unesite do 2.000 vidljivih znakova.",
   empty: "Fusnota je prazna.",
   insert: "Umetni",

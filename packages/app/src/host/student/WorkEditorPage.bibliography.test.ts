@@ -35,8 +35,8 @@ vi.mock("../../../../../src/components/editor/LocalDocument.tsx", async (importO
 }));
 vi.mock("../editor/sources-mention/LiteratureList", () => ({ LiteratureList: () => null }));
 vi.mock("../editor/bibliography/student/StudentBibliographyHost", () => ({
-  StudentBibliographyHost: (p: { documentId: string; assignmentId?: string; courseId?: string | null; editor: object }) =>
-    createElement("p", null, `POPIS ${p.documentId} ${p.assignmentId} ${p.courseId} ${p.editor === editorState.editor}`),
+  StudentBibliographyHost: (p: { documentId: string; assignmentId?: string; courseId?: string | null; editor: object; importElsewhere?: boolean }) =>
+    createElement("p", null, `POPIS ${p.documentId} ${p.assignmentId} ${p.courseId} ${p.editor === editorState.editor} ${p.importElsewhere === true}`),
 }));
 vi.mock("./work/requirements", () => ({ readWordRange: async () => null }));
 
@@ -57,7 +57,7 @@ async function open() {
 
 describe("WorkEditorPage mounts the bibliography host", { timeout: 30000 }, () => {
   it("passes the document, the assignment, its course and the live editor", async () => {
-    expect((await open()).textContent).toBe(`POPIS doc-1 ${ID} course-1 true`);
+    expect((await open()).textContent).toBe(`POPIS doc-1 ${ID} course-1 true true`);
   });
   it("mounts nothing while the editor is not there", async () => {
     editorState.editor = null;

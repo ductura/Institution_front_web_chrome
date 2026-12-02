@@ -1,12 +1,13 @@
 "use client";
 
-import { ActionRow, Button, FieldGrid, FormSection as Section, OptionGroup, Select, SummaryList, TextArea, TextField } from "@ductura/ui";
-import { useEffect, useRef, useState } from "react";
+import { ActionRow, Button, Notice, FieldGrid, FormSection as Section, OptionGroup, Select, SummaryList, TextArea, TextField } from "@ductura/ui";
+import { useContext, useEffect, useRef, useState } from "react";
 
 import {
   AI_PURPOSES, assignmentBody, type AssignmentCreation, type AssignmentDraft, type WorkType,
 } from "@/components/teacher/assignment-create";
 import { createApi, leaveFor } from "@/client/api";
+import { watchSessionEnd } from "@/client/session-end";
 import { publishAssignment } from "@/components/teacher/TeacherSetup/assignment-mutations";
 import type { TeacherCourse } from "@/components/teacher/teacher-courses-read";
 import { formatDateTimeHr } from "@/lib/i18n/hr";
@@ -28,7 +29,12 @@ import { saveRubric, type SaveOutcome } from "../rubric/port";
 import { RubricField } from "../rubric/RubricField";
 import { checkRubric, type Rubric, type RubricErrors } from "../rubric/rubric-model";
 import { publishHr } from "../publish/messages.hr";
-import { CheckListLink, PublishDone } from "../publish/PublishDone";
+import { PublishDone } from "../publish/PublishDone";
+import { HostContext } from "../../context";
+import { appHref } from "@/components/shell/nav";
+import { InterruptedPublish } from "../assignment-facts/InterruptedPublish";
+import { assignmentFactsMessages as recoveryText } from "../assignment-facts/messages.hr";
+import { forgetPublishAttempt, markPublishCreated, readPublishAttempt, readPublishSession, preparePublishAttempt, type PublishAttempt, type PublishSession } from "../assignment-facts/publish-recovery";
 import { isUncertain, publishOutcome } from "../publish/publish-outcome";
 import { handOverPublished } from "../publish/published-handoff";
 import { toastWhenConfirmed } from "../toast";
@@ -64,22 +70,28 @@ const initialDraft: FormDraft = {
  * NAS-19: after the server confirmed, and every follow-up switch was set, the teacher goes back to /nastavnik,
  * where the toast says the assignment is published (3200 ms). A follow-up that failed keeps this screen with its alert.
  */
-export default function AssignmentForm({ course, publish = publishAssignment, cancelHref = "/nastavnik", doneHref = cancelHref, navigate = goTo, loadGroups, setRules, setRubricFor, setTemplateFor, setQuestionFor, loadOutline = loadOutlineDefault }: {
+export default function AssignmentForm({ course, publish = publishAssignment, cancelHref = "/nastavnik", doneHref = cancelHref, navigate = goTo, loadGroups, setRules, setRubricFor, setTemplateFor, setQuestionFor, loadOutline = loadOutlineDefault, rubricClient }: {
   course: Course; publish?: Publish; cancelHref?: string; doneHref?: string; navigate?: Navigate; loadGroups?: LoadGroups; setRules?: ApplyRules; setRubricFor?: SaveRubric;
   setTemplateFor?: SaveTemplate; setQuestionFor?: SaveQuestion; loadOutline?: LoadOutline;
+  /** Client for the "take over a rubric" action; injectable for tests. */
+  rubricClient?: Call;
 }) {
-  const request = useRef<{ body: string; key: string } | null>(null);
+  const host = useContext(HostContext);
+  const request = useRef<{ body: string; key: string; recoveryId: string } | null>(null);
   const summary = useRef<HTMLParagraphElement>(null);
   const [draft, setDraft] = useState<FormDraft>(initialDraft);
   const [phase, setPhase] = useState<Phase>("form");
   const [errors, setErrors] = useState<FormErrors>({});
-  const [uncertain, setUncertain] = useState(false);
+  const [uncertain, setUncertain] = useState<PublishAttempt | null>(null);
+  const [restored, setRestored] = useState<{ attempt: PublishAttempt; session: PublishSession } | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [choices, setChoices] = useState<RuleChoices>(defaultChoices);
   const [groups, setGroups] = useState<GroupsRead | null>(null);
   const [ruleFailures, setRuleFailures] = useState<RuleName[]>([]);
   const [rubric, setRubric] = useState<Rubric>([]);
   const [rubricErrors, setRubricErrors] = useState<RubricErrors | undefined>(undefined);
+  // "Take over a rubric" is reading another assignment: the review and the publishing wait until the criteria are final.
+  const [rubricTaking, setRubricTaking] = useState(false);
   const [rubricOutcome, setRubricOutcome] = useState<SaveOutcome>("none");
   const [useTemplate, setUseTemplate] = useState(false);
   const [question, setQuestion] = useState("");
@@ -91,6 +103,21 @@ export default function AssignmentForm({ course, publish = publishAssignment, ca
   const summaryText = errorSummary(errors);
 
   useEffect(() => { if (summaryText) summary.current?.focus(); }, [summaryText]);
+  useEffect(() => {
+    let current = true;
+    setRestored(null);
+    void readPublishSession().then((session) => {
+      if (!current || !session) return;
+      const attempt = readPublishAttempt(session, course.id);
+      if (attempt) setRestored({ attempt, session });
+    });
+    return () => { current = false; };
+  }, [course.id]);
+
+  useEffect(() => {
+    const watch = watchSessionEnd(restored?.session.mark ?? null, () => setRestored(null));
+    return watch.close;
+  }, [restored]);
 
   // The course groups are read once per course; a failed read is shown, never taken for "no groups".
   useEffect(() => {
@@ -105,6 +132,7 @@ export default function AssignmentForm({ course, publish = publishAssignment, ca
   }, [course.id, loadGroups]);
 
   function toReview() {
+    if (rubricTaking) return;
     const found = checkForm(draft);
     if (groupsMissing(groups, choices)) found.groups = f.errors.groups;
     const rubricFound = checkRubric(rubric);
@@ -117,25 +145,50 @@ export default function AssignmentForm({ course, publish = publishAssignment, ca
   }
 
   async function confirm() {
+    if (rubricTaking) return;
     const body = assignmentBody(draft, course.aiPolicy);
     if (!body) { setPhase("form"); setFailure(a.errors.invalid); return; }
     const base = courseProhibits || body.aiPurposes.length === 0 ? body : { ...body, aiPolicy: course.aiPolicy };
     const aiBody = withDocumentKind(withPractice({ ...base, ...bodyExtras({ ...choices, summaryOnly: choices.summaryOnly && allowsHelp }, groups?.kind === "ready" ? groups.groups.length : null) }, draft), draft);
     const serialized = JSON.stringify(aiBody);
     // One retry key per body, so a repeated click after an unclear reply cannot create a second assignment.
-    if (request.current?.body !== serialized) request.current = { body: serialized, key: crypto.randomUUID() };
+    if (request.current?.body !== serialized) {
+      request.current = { body: serialized, key: crypto.randomUUID(), recoveryId: crypto.randomUUID() };
+    }
+    const attempt = request.current;
+    const recovery = { id: attempt.recoveryId, title: body.title, requestKey: attempt.key };
     setFailure(null);
     setPhase("publishing");
+    const session = await readPublishSession();
+    if (!session) {
+      setFailure(f.retryPublishSession);
+      setPhase("review");
+      return;
+    }
+    const prepared = preparePublishAttempt(session, course.id, recovery);
+    if (prepared.kind === "existing") {
+      setRestored({ attempt: prepared.attempt, session });
+      setPhase("form");
+      return;
+    }
+    if (prepared.kind === "blocked") {
+      setFailure(f.retryPublishStorage);
+      setPhase("review");
+      return;
+    }
     // The toast only after the server confirmed (B-6, decision 2164): `confirmed` is set by `toastWhenConfirmed` alone.
     let confirmed = false;
     const { result, ...outcome } = await toastWhenConfirmed(async () => {
-      const answer = await publish(course.id, aiBody, request.current!.key);
+      const answer = await publish(course.id, aiBody, attempt.key);
       return { ...publishOutcome(answer), result: answer };
     }, () => { confirmed = true; }, publishHr.published);
-    setUncertain(isUncertain(result));
+    const unclear = isUncertain(result);
+    setUncertain(unclear ? recovery : null);
+    if (!outcome.ok && !unclear) forgetPublishAttempt(session, course.id, recovery.id);
     if (outcome.ok) {
       // Withdrawal and the declaration are switches of the new assignment: set after the create answer, each by its route.
       const id = result.kind === "available" ? result.id : null;
+      if (id !== null) markPublishCreated(session, course.id, recovery.id, id);
       const rules = id === null ? [] : await (setRules ?? ((assignmentId, picked) => applyRules(createApi() as Call, assignmentId, picked)))(id, choices).catch((): RuleName[] => ["late", "withdrawal", "declaration"]);
       const rubricDone: SaveOutcome = id === null ? "none" : await (setRubricFor ?? ((assignmentId, picked) => saveRubric(createApi() as Call, assignmentId, picked)))(id, rubric).catch((): SaveOutcome => "failed");
       const templateDone: TemplateOutcome = id === null ? "none" : await (setTemplateFor ?? ((assignmentId, use) => saveTemplate(createApi() as Call, assignmentId, use)))(id, useTemplate).catch((): TemplateOutcome => "failed");
@@ -146,6 +199,7 @@ export default function AssignmentForm({ course, publish = publishAssignment, ca
       setQuestionOutcome(questionDone);
       const settled = (o: string) => o === "saved" || o === "none";
       const allSet = rules.length === 0 && settled(rubricDone) && settled(templateDone) && settled(questionDone);
+      if (id !== null && allSet) forgetPublishAttempt(session, course.id, recovery.id);
       // Back to the courses, whose toast region says it; without session storage the confirmation stays here.
       if (confirmed && allSet && handOverPublished()) { navigate(doneHref); return; }
       setPhase("published");
@@ -154,6 +208,20 @@ export default function AssignmentForm({ course, publish = publishAssignment, ca
   }
 
   const heading = <p className="lede">{f.intro}</p>;
+
+  if (restored) {
+    return (
+      <section className="card" aria-label={course.name}>
+        <InterruptedPublish key={restored.attempt.id} attempt={{ ...restored.attempt, courseId: course.id, session: restored.session }} />
+        <ActionRow>
+          <Button type="button" tone="secondary" onClick={() => {
+            forgetPublishAttempt(restored.session, course.id, restored.attempt.id);
+            setRestored(null);
+          }}>{recoveryText.startAnother}</Button>
+        </ActionRow>
+      </section>
+    );
+  }
 
   if (phase === "published") {
     return (
@@ -209,7 +277,16 @@ export default function AssignmentForm({ course, publish = publishAssignment, ca
     return (
       <>
         <p className="lede">{f.reviewIntro}</p>
-        {uncertain && <CheckListLink courseId={course.id} title={draft.title.trim()} />}
+        {uncertain && host && (
+          <Notice tone="warn">
+            <p><b>{publishHr.uncertainTitle}</b> {publishHr.uncertainBody}</p>
+            <ActionRow>
+              <a className="btn secondary" href={appHref(host.base, "/nastavnik/kolegiji?" + new URLSearchParams({
+                objava: "prekinuta", kolegij: course.id, pokusaj: uncertain.id,
+              }))}>{publishHr.checkList}</a>
+            </ActionRow>
+          </Notice>
+        )}
         <section className="card" aria-labelledby="po-h2">
           <h2 id="po-h2">{f.reviewHeading}</h2>
           <SummaryList rows={rows} />
@@ -218,7 +295,7 @@ export default function AssignmentForm({ course, publish = publishAssignment, ca
           <p className="note">{publishHr.reviewNote}</p>
           {failure && <p className="note" role="alert">{failure}</p>}
           <ActionRow>
-            <Button type="button" onClick={() => void confirm()}>{f.publish}</Button>
+            <Button type="button" onClick={() => void confirm()} disabled={rubricTaking}>{f.publish}</Button>
             <Button type="button" tone="secondary" onClick={() => setPhase("form")}>{f.backToForm}</Button>
           </ActionRow>
         </section>
@@ -308,13 +385,13 @@ export default function AssignmentForm({ course, publish = publishAssignment, ca
           <SubmissionRules value={choices} onChange={(next) => setChoices((current) => ({ ...current, ...next }))} />
         </Section>
 
-        <RubricField value={rubric} onChange={setRubric} errors={rubricErrors} />
+        <RubricField value={rubric} onChange={setRubric} errors={rubricErrors} client={rubricClient} onTakingChange={setRubricTaking} />
 
         <TemplateField value={useTemplate} onChange={setUseTemplate} workType={draft.workType} load={loadOutline} />
 
         <p className="meta">{f.submitHint}</p>
         <ActionRow>
-          <Button type="button" onClick={toReview}>{f.review}</Button>
+          <Button type="button" onClick={toReview} disabled={rubricTaking}>{f.review}</Button>
           <a className="btn secondary" href={cancelHref}>{f.cancel}</a>
         </ActionRow>
       </div>

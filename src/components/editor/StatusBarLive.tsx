@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 
+import { messagesHr as t } from "../../lib/i18n/messages.hr";
 import { useLocalSaveRead, useLocalStatus } from "./LocalDocument";
 import { levelAnnouncement, saveLevelOf, waitingText, type SaveLevel } from "./save-level";
 import StatusBar, { statusSaveOf } from "./StatusBar";
@@ -25,6 +26,8 @@ export default function StatusBarLive({
   online,
   pending = null,
   liveWords = false,
+  onRecorded,
+  trailing,
   children,
 }: {
   evidence: boolean;
@@ -33,6 +36,10 @@ export default function StatusBarLive({
   pending?: number | null;
   /** Count the words of the open text live instead of taking `length.words` (the host passes null). */
   liveWords?: boolean;
+  /** S1 (prototype): "Što se bilježi" after the save chip; the page opens its dialog. Absent: no button. */
+  onRecorded?: () => void;
+  /** S1 (prototype): at the right edge ("Poruka sebi"). */
+  trailing?: ReactNode;
   children?: ReactNode;
 }) {
   const status = useLocalStatus();
@@ -44,7 +51,8 @@ export default function StatusBarLive({
   const level = saveLevelOf(save, online);
   const said = useLevelAnnouncement(level);
   return (
-    <StatusBar save={save} length={shown} online={online} said={said}
+    <StatusBar save={save} length={shown} online={online} said={said} trailing={trailing}
+      afterSave={onRecorded && <button type="button" title={t.workspace.recordedOpen} aria-haspopup="dialog" onClick={onRecorded}>{t.workspace.recordedOpen}</button>}
       waiting={pending !== null && pending > 0 ? waitingText(pending) : null}>{children}</StatusBar>
   );
 }

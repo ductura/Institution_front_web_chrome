@@ -27,6 +27,7 @@ export const SUPPORTED_KEYWORDS: ReadonlySet<string> = new Set([
   "minProperties",
   "maxProperties",
   "patternProperties",
+  "contentMediaType",
   "default",
   "multipleOf",
   "uniqueItems",

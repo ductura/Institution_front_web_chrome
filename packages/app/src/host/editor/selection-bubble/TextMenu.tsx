@@ -11,16 +11,21 @@ import { useCallback, useEffect, useState } from "react";
 import { ContextMenu, type MenuEntry } from "@ductura/ui";
 
 import { textMenuEntries } from "../toolbar/context-menu-model";
+import { supportsImages } from "../image/image-view";
+import { tableHr } from "../table/messages.hr";
+import { tableAtMenu, useTableChart } from "../table/useTableChart";
 import { selectionBubbleHr as t } from "./messages.hr";
 import { requestedAction, SELECTION_ACTION_EVENT } from "./selection-action-event";
 import { selectionFacts, useSelectionActions } from "./selection-actions";
 
-type Open = { readonly at: { x: number; y: number }; readonly entries: readonly MenuEntry[] };
+type Open = { readonly at: { x: number; y: number }; readonly entries: readonly MenuEntry[]; readonly tableId: string | null };
 type Props = { editor: Editor; workId: string; version: number | undefined };
 
 export function TextMenu({ editor, workId, version }: Props) {
   const [open, setOpen] = useState<Open | null>(null);
   const run = useSelectionActions(editor, workId, version);
+  const makeChart = useTableChart(editor, workId, version);
+  const chartsAvailable = workId !== "" && supportsImages(editor.schema, version);
 
   useEffect(() => {
     const dom = editor.view.dom;
@@ -29,16 +34,20 @@ export function TextMenu({ editor, workId, version }: Props) {
       // ED-CIJELI: Shift+F10 reports the shift key too, but it is the menu from the keyboard (no coordinates);
       // Shift + right click has coordinates and keeps the browser's own menu.
       if ((event.shiftKey && !keyboard) || editor.isDestroyed || !editor.isEditable) return;
-      if (!keyboard) {
+      const tableId = chartsAvailable ? tableAtMenu(editor, event.target, keyboard) : null;
+      if (!keyboard && !tableId) {
         const hit = editor.view.posAtCoords({ left: event.clientX, ["top"]: event.clientY }); // ["top"]: see the API scanner
         const { empty, from, to } = editor.state.selection;
         if (hit && (empty || hit.pos < from || hit.pos > to)) editor.commands.setTextSelection(hit.pos);
       }
-      const facts = selectionFacts(editor, version);
-      const entries = textMenuEntries({
-        role: "student", editable: true, hasSelection: !editor.state.selection.empty, canComment: true,
-        footnote: facts.footnote, inQuote: facts.inQuote,
-      });
+      const entries: readonly MenuEntry[] | null = tableId
+        ? [{ kind: "heading", label: tableHr.dialogTitle },
+          { kind: "item", id: "chartBar", label: tableHr.chartBar },
+          { kind: "item", id: "chartLine", label: tableHr.chartLine }]
+        : textMenuEntries({
+          role: "student", editable: true, hasSelection: !editor.state.selection.empty, canComment: true,
+          ...selectionFacts(editor, version),
+        });
       if (entries === null) return;
       event.preventDefault();
       let at = { x: event.clientX, y: event.clientY };
@@ -51,11 +60,11 @@ export function TextMenu({ editor, workId, version }: Props) {
           at = { x: r.left, y: r.top };
         }
       }
-      setOpen({ at, entries });
+      setOpen({ at, entries, tableId });
     };
     dom.addEventListener("contextmenu", onMenu);
     return () => dom.removeEventListener("contextmenu", onMenu);
-  }, [editor, version]);
+  }, [chartsAvailable, editor, version]);
 
   // ED-CIJELI: Uredi and the palette ask for the same actions (selection-action-event.ts).
   useEffect(() => {
@@ -72,6 +81,10 @@ export function TextMenu({ editor, workId, version }: Props) {
   const close = useCallback(() => setOpen(null), []);
   return (
     <ContextMenu anchor={open?.at ?? null} entries={open?.entries ?? []} label={t.menuLabel}
-      onSelect={run} onClose={close} />
+      onSelect={(id) => {
+        if (open?.tableId && (id === "chartBar" || id === "chartLine")) {
+          void makeChart(id === "chartBar" ? "bar" : "line", open.tableId);
+        } else run(id);
+      }} onClose={close} />
   );
 }

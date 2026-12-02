@@ -8,9 +8,11 @@
 import { DRAFT_PLAN_UNSAVED_KEY } from "@/client/tab-data";
 import { browserMarkStore, currentSession, hasEnded, type MarkStore, type SessionMark } from "@/client/session-marks";
 
-import { planFromStore, type DraftPlan } from "./draft-model";
+import { planFromStore } from "./draft-model";
+import { planVersions } from "./plan-api";
+import type { PlanIntent } from "./plan-sync";
 
-export type UnsavedPlan = { readonly plan: DraftPlan; readonly base: DraftPlan };
+export type UnsavedPlan = PlanIntent;
 
 const KEY = DRAFT_PLAN_UNSAVED_KEY;
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
@@ -64,9 +66,13 @@ function all(): Map<string, UnsavedPlan> {
       if (!sameMark(kept, owner) || (kept !== null && hasEnded(store, kept))) return forget(owner);
       const plans = (parsed as { plans?: unknown }).plans;
       for (const [id, v] of Object.entries(typeof plans === "object" && plans !== null ? plans : {})) {
-        const plan = planFromStore((v as { plan?: unknown } | null)?.plan);
-        const base = planFromStore((v as { base?: unknown } | null)?.base);
-        if (plan && base) cache.set(id, { plan, base });
+        const entry = v as { plan?: unknown; base?: unknown; versions?: unknown; legacy?: unknown; comparisonBase?: unknown } | null;
+        const plan = planFromStore(entry?.plan);
+        const base = planFromStore(entry?.base);
+        const versions = typeof entry?.versions === "object" && entry.versions !== null ? planVersions(entry.versions) : null;
+        const comparisonBase = planFromStore(entry?.comparisonBase);
+        if (plan && base) cache.set(id, { plan, base, ...(versions && { versions }),
+          ...(entry?.legacy === true && { legacy: true }), ...(comparisonBase && { comparisonBase }) });
       }
     }
   } catch { /* unreadable: nothing kept */ }

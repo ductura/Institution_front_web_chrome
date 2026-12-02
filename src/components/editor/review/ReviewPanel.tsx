@@ -93,6 +93,9 @@ export function ReviewPanel({ editor, documentId, enabledCheckIds, loading = fal
           if (actionId === ACTION_GO) jumpTo(editor, finding);
           if (actionId === ACTION_IGNORE) mark(ignore(marked, finding.key));
         }} />
+      {/* ED-CIJELI D62 (review2.js "U komentar"): turning a finding into a comment needs the comments write route
+          with a place and a kind, which this panel does not have; shown disabled with the reason. */}
+      {shown.length > 0 && <p><Button tone="quiet" disabled title={t.toCommentWaiting}>{t.toComment}</Button> <span>{t.toCommentWaiting}</span></p>}
       {shownIgnored.length > 0 && (
         <details>
           <summary>{t.ignoredTitle.replace("{n}", String(shownIgnored.length))}</summary>

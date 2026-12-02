@@ -2,8 +2,8 @@
 // merges this view's changes over it and puts the result, so two of them must never overlap: the later PUT would
 // carry only its own view and undo the other's saved change. Inside one tab a queue orders them (the dialog is
 // unmounted on close, its PUT is not); across the tabs of this browser the same sequence runs under a Web Lock named
-// after the work, so a second tab reads only after the first tab's PUT ended. work.plan.put has no revision
-// precondition, so writers on another device are not coordinated here (see the PR, "Otvoreno").
+// after the work, so a second tab reads only after the first tab's PUT ended. The server version handles writers
+// outside the browser's lock.
 type Locks = { readonly request: (name: string, task: () => Promise<unknown>) => Promise<unknown> };
 
 function browserLocks(): Locks | null {

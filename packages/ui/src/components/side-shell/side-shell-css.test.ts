@@ -37,3 +37,11 @@ describe("VIZ-MOB-TRAKA-1: one row of 56 px at 640 px and below", () => {
     expect(block('.side[data-here="true"]:not([data-open="true"]) .account')).toMatch(/display:\s*none/);
   });
 });
+
+describe("VIZ-TRAKA-VAL-A: the avatar menu in a low window", () => {
+  const menu = css.match(/\n\.izb \{([^}]*)\}/)?.[1] ?? "";
+  it("stays inside the viewport and scrolls within itself, so Odjava stays reachable", () => {
+    expect(menu).toMatch(/max-height:\s*calc\(100dvh/);
+    expect(menu).toMatch(/overflow-y:\s*auto/);
+  });
+});

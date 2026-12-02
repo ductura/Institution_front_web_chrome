@@ -25,7 +25,9 @@ import { browserTransport, createApi, goToSignIn } from "../../../../../src/clie
 import { withMentoredAssignments } from "../../../../../src/components/student/mentored-assignments.ts";
 import { messagesHr as t } from "../../../../../src/lib/i18n/messages.hr.ts";
 
-import { SaveState } from "@ductura/ui";
+import { PracticeBadge, SaveState } from "@ductura/ui";
+import { studentHostHr } from "./i18n/messages.hr";
+import { practiceOf } from "./courses/model";
 import { nextPath } from "../../bases";
 import { useHost } from "../context";
 import { useLocale } from "../../i18n";
@@ -44,6 +46,7 @@ import PdfExport from "../editor/export/PdfExport";
 import { StatusExtras, beforeSubmissionFor, rehearsalSupplementsFor } from "../editor/status/StatusExtras";
 import { ChapterHints } from "../editor/right/ChapterHints";
 import { UputeGroup } from "../editor/right/UputeGroup";
+import { SelfNoteStatus } from "../editor/status/SelfNoteStatus";
 import { PregledHost } from "../editor/right/PregledHost";
 import { MentorMount } from "../editor/right/MentorMount";
 import { DeclarationHost } from "../editor/right/DeclarationEntry";
@@ -53,6 +56,7 @@ import { StudentBibliographyHost } from "../editor/bibliography/student/StudentB
 import { useLocalEditor } from "../../../../../src/components/editor/LocalDocument.tsx";
 import { courseIdOf } from "../editor/sources-mention/required-literature";
 import { MarksHost } from "../editor/marks/MarksHost";
+import { SpellingHost } from "../editor/spelling/SpellingHost";
 import { HintsHost } from "../editor/hints/HintsHost";
 import { ReadAloudHost } from "../editor/read-aloud/ReadAloudHost";
 import { CommentsHost } from "../editor/comments/CommentsHost";
@@ -116,6 +120,26 @@ function sheetBody(variant: WorkspaceVariant, assignmentId: string, title: strin
   );
 }
 
+type Rows = { readonly courses?: readonly { readonly assignments?: readonly unknown[] }[] };
+
+/** P-D1: whether the server marked this assignment as practice; a failed read, a missing row or field is not practice. */
+export function isPracticeAssignment(assignments: { readonly ok?: boolean; readonly body?: unknown }, assignmentId: string): boolean {
+  if (assignments.ok !== true) return false;
+  for (const course of (assignments.body as Rows | null | undefined)?.courses ?? []) {
+    for (const row of course.assignments ?? []) {
+      if (typeof row !== "object" || row === null) continue;
+      const id = (row as { id?: unknown }).id;
+      if (typeof id === "string" && id.toLowerCase() === assignmentId.toLowerCase()) return practiceOf(row);
+    }
+  }
+  return false;
+}
+
+/** The "Probni" mark and its sentence, under the top bar; nothing for a regular assignment. */
+function PracticeNote() {
+  return <div data-practice-note=""><PracticeBadge practice /> <span>{studentHostHr.student.practiceNote}</span></div>;
+}
+
 type Shown = { kind: "loading" } | { kind: "notFound" } | { kind: "page"; node: ReactNode };
 
 export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
@@ -158,6 +182,9 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
       // F4-EDI-R14: "Kako vidi nastavnik" leads to the student's own read-only view (no teacher data).
       // WEB-2136: view mode, "samo naslovi" and panel widths, only where the panels are (the full editor).
       const topBar = frame.variant === "puno" ? <ShellView teacherHref={appHref(base, `/rad/${assignmentId}/nastavnik`)}>{bar}</ShellView> : bar;
+      // P-D1: a practice assignment says so in the header of the editor (the submission flow is not touched).
+      const practice = read.kind === "ready" && isPracticeAssignment(assignments, assignmentId);
+      const practiceNote = practice ? <PracticeNote /> : null;
       const length = { words: null, range: frame.range };
       // WEB-V13-UREDNIK: a slides work in progress opens the slides editor, anything else the text editor below.
       // Its top bar is the plain one: the shell view switches and the history buttons only work on the text editor.
@@ -173,14 +200,14 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
       if (read.kind === "ready" && frame.variant === "puno") {
         return setShown({
           kind: "page",
-          node: <EditorPageWork assignmentId={assignmentId} base={base} course={read.course} title={read.title} topBar={topBar} length={length}
+          node: <EditorPageWork assignmentId={assignmentId} base={base} course={read.course} title={read.title} topBar={topBar} headerNote={practiceNote} length={length}
             startContent={startContentFor(readTemplate, startWorkText.titleFields)}
-            statusExtra={<StatusExtras />} footnoteDialog={FootnoteDialogHost}
+            statusExtra={<StatusExtras />} statusTrailing={<SelfNoteStatus workId={assignmentId} />} footnoteDialog={FootnoteDialogHost}
             toolbar={(ctx) => <><StudentToolbar {...ctx} /><CodeRunMount assignmentId={assignmentId} />
               <SelectionBubbleHost workId={assignmentId} confirmedWorkSchemaVersion={ctx.confirmedWorkSchemaVersion} /></>} useSupplements={rehearsalSupplementsFor(assignmentId)}
             triggers={({ documentId }) => <SourcesMention documentId={documentId} assignmentId={assignmentId}
               openOrigin={() => router.push(nextPath(base, `/rad/${encodeURIComponent(assignmentId)}/podrijetlo`))} />}
-            literature={({ documentId }) => <><LiteratureList courseId={courseIdOf(assignments, assignmentId)} /><BibliographyMount documentId={documentId} assignmentId={assignmentId} courseId={courseIdOf(assignments, assignmentId)} /></>}
+            literature={({ documentId }) => <><LiteratureList /><BibliographyMount documentId={documentId} assignmentId={assignmentId} courseId={courseIdOf(assignments, assignmentId)} /></>}
             hostSections={{
               review: ({ editor, assignmentId: id, documentId }) => <PregledHost editor={editor} assignmentId={id} documentId={documentId} wordRange={wordRange} />,
               // WEB-NUZ-MENTOR-1 (MK-1): the whole Mentor card above the round's actions in the "Mentor" tab.
@@ -233,6 +260,8 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               <ImportHost documentId={documentId} />
               <RulesHost role="student" assignmentId={assignmentId} />
               <MarksHost />
+              {/* ED-PRAVOPIS: the spelling check (Prikaz › Pravopis), its underline and its popover. */}
+              <SpellingHost workId={assignmentId} />
               {/* ED-98: the comments lit in the text and, up to 1050 px, the card of a tapped comment. */}
               <CommentCardHost documentId={documentId} session={session} />
               <HintsHost scope={scope} workId={documentId} />
@@ -257,9 +286,9 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
             title={title}
             topBar={topBar}
             heading={frame.variant === "predano"}
-            banner={frame.variant === "predano"
+            banner={<>{practiceNote}{frame.variant === "predano"
               ? <SubmittedBanner assignmentId={assignmentId} base={base} lead={submittedAt === null ? undefined : workText.submittedLead.replace("{at}", submittedAt)} />
-              : frame.variant === "greska" ? null : <OfflineBanner />}
+              : frame.variant === "greska" ? null : <OfflineBanner />}</>}
             stand={frame.variant === "greska" ? <ErrorCard failure={frameFailureOf(assignments, work)} onRetry={() => setAttempt((n) => n + 1)} /> : undefined}
             status={frame.variant === "greska"
               ? <FrameStatus chip={<SaveState state="ERROR" label={workText.errorStatus} />} />
@@ -299,5 +328,5 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
 /** V18-22-R02 (V20-11, V20-14): the list of literature in the institution's style, under the sources of the work. */
 function BibliographyMount({ documentId, assignmentId, courseId }: { documentId: string; assignmentId: string; courseId: string | null }) {
   const editor = useLocalEditor();
-  return editor ? <StudentBibliographyHost documentId={documentId} editor={editor} assignmentId={assignmentId} courseId={courseId} /> : null;
+  return editor ? <StudentBibliographyHost documentId={documentId} editor={editor} assignmentId={assignmentId} courseId={courseId} importElsewhere /> : null;
 }

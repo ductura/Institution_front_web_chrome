@@ -41,8 +41,15 @@ async function openEditor(page: Page) {
 const exportMenu = (page: Page) => page.getByRole("button", { name: "Izvezi ▾" });
 const item = (page: Page, name: string) => page.getByRole("menuitem", { name });
 
-async function choose(page: Page, name: string) {
+async function openExportMenu(page: Page) {
+  if ((page.viewportSize()?.width ?? 1280) <= 640 && !(await exportMenu(page).isVisible())) {
+    await page.getByRole("toolbar").first().getByRole("button", { name: "Više", exact: true }).click();
+  }
   await exportMenu(page).click();
+}
+
+async function choose(page: Page, name: string) {
+  await openExportMenu(page);
   await item(page, name).click();
 }
 
@@ -54,7 +61,7 @@ test.describe("ED-06 Izvezi", () => {
     await exportMenu(page).click();
     const names = await page.getByRole("menuitem").allInnerTexts();
     // WEB-V21-STEM-LATEX-IZVOZ: the LaTeX item follows; the fixture's work is not in schema v4, so it is off and says why.
-    expect(names.map((n) => n.trim().split("\n")[0])).toEqual(["Pregled ispisa", "Stavi tekst rada u međuspremnik", "LaTeX (rad.tex)"]);
+    expect(names.map((n) => n.trim().split("\n")[0])).toEqual(["Word (.docx)", "Pregled ispisa", "Stavi tekst rada u međuspremnik", "LaTeX (rad.tex)"]);
     await expect(item(page, "LaTeX (rad.tex)")).toBeDisabled();
   });
 
@@ -62,6 +69,26 @@ test.describe("ED-06 Izvezi", () => {
     await openEditor(page);
     await choose(page, "Pregled ispisa");
     await expect(page.getByRole("dialog", { name: "Pregled ispisa" })).toBeVisible();
+  });
+
+  test("Word downloads the server's saved version directly from Izvezi", async ({ page }) => {
+    const docx = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+    await page.route("**/api/v1/works/*/versions", (route) => route.fulfill({ json: {
+      versions: [{ kind: "checkpoint", revision: 42, savedMinute: "2026-11-25T10:00:00.000Z" }],
+      nextBeforeRevision: null,
+    } }));
+    await page.route("**/api/v1/works/*/export?*", (route) => {
+      const request = route.request();
+      expect(new URL(request.url()).searchParams.get("versionId")).toBe("42");
+      expect(request.headers().accept).toBe(docx);
+      return route.fulfill({ contentType: docx, body: Buffer.from("PK izmišljeni dokument"),
+        headers: { "X-Export-Snapshot-Sha256": "a".repeat(64) } });
+    });
+    await openEditor(page);
+    const download = page.waitForEvent("download");
+    await choose(page, "Word (.docx)");
+    expect((await download).suggestedFilename()).toMatch(/\.docx$/u);
+    await expect(page.locator("[data-word-export-status]")).toHaveText("Otisak izvoza: aaaaaaaaaaaa…");
   });
 
   test("the copy puts the text on the clipboard and says so", async ({ page, context }) => {
@@ -85,6 +112,8 @@ test.describe("ED-06 Izvezi", () => {
     await openEditor(page);
     await exportMenu(page).focus();
     await page.keyboard.press("Enter");
+    await expect(item(page, "Word (.docx)")).toBeFocused();
+    await page.keyboard.press("ArrowDown");
     await expect(item(page, "Pregled ispisa")).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(page.getByRole("dialog", { name: "Pregled ispisa" })).toBeVisible();
@@ -98,12 +127,10 @@ for (const width of [390, 1280]) {
       await page.setViewportSize({ width, height: 900 });
       await openEditor(page);
       await setTheme(page, theme);
-      await exportMenu(page).dispatchEvent("click");
-      await item(page, "Stavi tekst rada u međuspremnik").click();
+      await choose(page, "Stavi tekst rada u međuspremnik");
       await expect(page.getByText("Tekst je stavljen u međuspremnik.")).toBeVisible();
       await axe(page, test.info(), `ed06-toast-${width}-${theme}`);
-      await exportMenu(page).dispatchEvent("click");
-      await item(page, "Pregled ispisa").click();
+      await choose(page, "Pregled ispisa");
       const dialog = page.getByRole("dialog", { name: "Pregled ispisa" });
       await expect(dialog).toBeVisible();
       await axe(page, test.info(), `ed06-print-${width}-${theme}`);

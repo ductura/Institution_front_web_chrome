@@ -55,12 +55,35 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
   test("1440: the tools are one row, as the prototype's #tools", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await open(page);
-    const top = async (name: string) => (await page.getByRole("button", { name: new RegExp(`^${name}`) }).first().boundingBox())!.y;
-    const first = await top("Umetni");
-    for (const name of ["Izvezi", "Pomoć", "Naredbe"]) expect(Math.abs((await top(name)) - first)).toBeLessThanOrEqual(8);
+    const top = async (tool: string) => {
+      const button = page.locator(`[data-editor-chrome] button[data-tool="${tool}"]`);
+      await expect(button).toBeVisible();
+      return (await button.boundingBox())!.y;
+    };
+    const first = await top("insert");
+    for (const tool of ["export", "view", "commands"]) expect(Math.abs((await top(tool)) - first)).toBeLessThanOrEqual(8);
     // "Pregled ispisa" stays the first entry of "Izvezi ▾"; on the bar it is not repeated.
     await expect(page.locator("[data-editor-chrome] [data-print-open]")).toBeHidden();
   });
+
+  for (const width of [1051, 1280, 1440]) {
+    test(`${width}: editing tools start at the left and document actions reach the right edge`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await open(page);
+      const bar = page.locator("[data-student-tools]");
+      const undo = bar.locator('button[data-toolbar-action="undo"]');
+      const commands = bar.locator('button[data-tool="commands"]');
+      await expect(undo).toBeVisible();
+      await expect(commands).toBeVisible();
+      const row = (await bar.boundingBox())!;
+      const first = (await undo.boundingBox())!;
+      const last = (await commands.boundingBox())!;
+      expect(Math.abs(first.x - row.x)).toBeLessThanOrEqual(1);
+      expect(Math.abs(row.x + row.width - last.x - last.width)).toBeLessThanOrEqual(3);
+      expect(Math.abs(first.y + first.height / 2 - last.y - last.height / 2)).toBeLessThan(3);
+      expect(await bar.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    });
+  }
 
   test("1440: the tools are the prototype's icons, each keeps its name and tells it on hover", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -155,7 +178,19 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     const menu = page.getByRole("dialog", { name: "Više radnji nad poglavljem" });
     await expect(menu).toBeVisible();
     await expect(menu.getByRole("button", { name: "Preimenuj" })).toBeVisible();
+    // EDF-1 (L2): the chapter's state, ↑↓, purpose and note are in this menu, not in a form under the outline.
+    await expect(menu.getByLabel("Stanje poglavlja")).toBeVisible();
+    for (const [direction, key] of [["gore", "ArrowUp"], ["dolje", "ArrowDown"]]) {
+      const move = menu.getByRole("button", { name: `Pomakni poglavlje ${direction}` });
+      await expect(move).toHaveAttribute("aria-keyshortcuts", `Alt+Shift+${key}`);
+      await expect(move).toHaveCSS("width", "26px");
+      await expect(move).toHaveCSS("height", "26px");
+    }
+    await expect(menu.getByLabel("Svrha poglavlja")).toBeVisible();
+    await expect(menu.getByLabel("Bilješka uz poglavlje")).toBeVisible();
     await page.keyboard.press("Escape");
+    await expect(rail.getByLabel("Svrha poglavlja")).toHaveCount(0);
+    await expect(rail.getByLabel("Stanje poglavlja")).toHaveCount(0);
     await expect(menu).toHaveCount(0);
     await expect(more).toBeFocused();
     // From the keyboard the focus goes into the menu at once (its first action), not through the rest of the outline.
@@ -222,8 +257,15 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
       const icon = await button.evaluate((b) => { const s = getComputedStyle(b, "::before"); return (s.maskImage || s.webkitMaskImage).slice(0, 40); });
       expect(icon, `the ${id} icon`).toMatch(/^url\(/);
     }
-    const left = (id: string) => bar.locator(`button[data-tool="${id}"]`).first().evaluate((b) => b.getBoundingClientRect().left);
-    expect(await left("find")).toBeGreaterThan(await left("hole") + 300);
+    const bounds = await Promise.all(order.map((id) =>
+      bar.locator(`button[data-tool="${id}"]:visible`).first().evaluate((button) => {
+        const { left, right, y, height } = button.getBoundingClientRect();
+        return { left, right, center: y + height / 2 };
+      })));
+    const centers = bounds.map((box) => box.center);
+    expect(Math.max(...centers) - Math.min(...centers)).toBeLessThan(3);
+    expect(bounds.every((box, index) => index === 0 || box.left >= bounds[index - 1]!.right)).toBe(true);
+    await expect(bar.locator("[data-tool-sep]:visible").first()).toBeVisible();
 
     // They still do what they did: Za provjeru leaves its mark, Komentar asks for a selection, Mirni način hides the panels.
     await editor.click();
@@ -393,7 +435,8 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     expect(await visible(button)).toBe(true);
     await expect(button).toHaveAccessibleName("Struktura rada");
     await expect(button).toHaveAttribute("aria-keyshortcuts", /Control\+\\/);
-    expect(await button.locator("svg").count()).toBe(0);
+    // The /rad fallback SVG stays in the markup; the prototype look does not draw it (its icon is the mask below).
+    await expect(button.locator("svg")).toBeHidden();
     expect((await pseudo(button, "::before")).mask).toMatch(/^url\(.*outline.*\)$/);
     const box = (await button.boundingBox())!;
     expect(box.width).toBeCloseTo(36, 0);
@@ -480,6 +523,34 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
       expect(f.y + f.height).toBeCloseTo(d.y + d.height, -1);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  });
+
+  test("1280: the sources' search shows its whole placeholder and shares one row with the buttons", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await open(page);
+    const guide = page.getByRole("region", { name: "Prvi koraci" });
+    await guide.waitFor({ state: "visible", timeout: 5_000 }).catch(() => undefined);
+    if (await guide.isVisible()) {
+      await guide.getByRole("heading", { name: "Prvi koraci" }).press("Escape");
+      await expect(guide).toBeHidden();
+    }
+    await page.locator("[data-panel-scroll] [role=tablist]").getByRole("tab", { name: /^Izvori/u }).click();
+    const search = page.getByRole("searchbox", { name: /^Traži među izvorima/u });
+    await expect(search).toBeVisible();
+    // EDF-4 (P4): the placeholder's width in the field's own font fits the field's text box.
+    const fit = await search.evaluate((input: HTMLInputElement) => {
+      const s = getComputedStyle(input);
+      const ctx = document.createElement("canvas").getContext("2d")!;
+      ctx.font = `${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+      const box = input.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
+      return { text: Math.ceil(ctx.measureText(input.placeholder).width), box, placeholder: input.placeholder };
+    });
+    expect(fit.text).toBeLessThanOrEqual(fit.box);
+    expect(fit.placeholder).toBe("Traži…");
+    // P1: the buttons stay on the field's row.
+    const row = page.locator("[data-panel-scroll]").getByRole("button", { name: "+ Izvor", exact: true });
+    const [a, b] = [await search.boundingBox(), await row.boundingBox()];
+    expect(Math.abs(a!.y + a!.height / 2 - (b!.y + b!.height / 2))).toBeLessThan(8);
   });
   for (const theme of ["dark", "light"] as const) {
     test(`axe 1280 ${theme}`, async ({ page }) => {

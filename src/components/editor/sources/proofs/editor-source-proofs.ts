@@ -8,6 +8,7 @@
  */
 
 import { TextSelection } from "@tiptap/pm/state";
+import { Details } from "@ductura/ui";
 import { useEditorState } from "@tiptap/react";
 import { createElement as h, Fragment, useMemo } from "react";
 import { CITATION } from "@/editor";
@@ -18,15 +19,13 @@ import { useLocalEditor, useLocalSignedOut } from "../../LocalDocument";
 import { citationRange } from "../../citations/citation-document";
 import { documentCitations, documentSources, type CitationPlace, type ProofSource } from "./proof-sources";
 import { liveDeps } from "./proofs-deps";
+import { proofsHr } from "./messages.hr";
 import { SourceProofsPanel } from "./SourceProofsPanel";
 
 type Read = { sources: ProofSource[]; citations: CitationPlace[]; editable: boolean; canInsert: boolean; key: string };
 const EMPTY: Read = { sources: [], citations: [], editable: false, canInsert: false, key: "" };
 
-/**
- * `bibliography` (ED-CIJELI): false when the host already mounts the literature list in the same section
- * (EditorPageWork `literature`, see WorkEditorPage BibliographyMount), so the list is not shown twice.
- */
+/** `bibliography` false: the host mounts its own "Stanje literature" card (with the course), so it is not drawn twice. */
 export function EditorSourceProofs({ assignmentId, documentId, bibliography = true }: { assignmentId: string; documentId: string; bibliography?: boolean }) {
   const editor = useLocalEditor();
   const signedOut = useLocalSignedOut();
@@ -53,7 +52,8 @@ export function EditorSourceProofs({ assignmentId, documentId, bibliography = tr
     h(ProofRequests, { assignmentId, sources: read.sources }),
     bibliography && editor && !editor.isDestroyed && h(StudentBibliographyHost, { documentId, editor, assignmentId }),
     // ED-CIJELI (B90): the notebook of sources lives in the left panel (left/LeftSectionsHost NotebookMount), as in the prototype.
-    h(SourceProofsPanel, {
+    // EDF-2 (P2): the proofs wait behind one entry, every function kept. The requested proofs stay above: they open by themselves.
+    h(Details, { summary: proofsHr.entry, ...{ "data-source-extras": "" }, children: h(SourceProofsPanel, {
       sources: read.sources, citations: read.citations, editable: read.editable, deps,
       // ED-CIJELI (C-40): the first citation of the source on the proof's page, else any citation of the source.
       onShowCitation: (sourceId: string, page: string) => {
@@ -75,6 +75,6 @@ export function EditorSourceProofs({ assignmentId, documentId, bibliography = tr
         editor.commands.focus();
         return true;
       },
-    }),
+    }) }),
   );
 }

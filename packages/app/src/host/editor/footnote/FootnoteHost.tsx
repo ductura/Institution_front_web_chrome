@@ -2,20 +2,40 @@
 
 // WEB-2125: dijalozi Fusnota i Unakrsna poveznica u ljusci uređivača. Host ne
 // dira dokument: shell daje povratne pozive koji primjenjuju izmjenu.
-import { useState } from "react";
-import { Button, Dialog, Select, TextArea } from "@ductura/ui";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { Button, Dialog, Popover, Select, TextArea } from "@ductura/ui";
 import type { Node as PmNode } from "@tiptap/pm/model";
 
+import type { FootnotePreviewTarget } from "@/components/editor/footnotes/useV3EditorDialogs";
 import { crossReferenceTargets, prepareFootnoteText } from "./footnote-model";
 import { crossReferenceHr as cr, footnoteHr as t } from "./messages.hr";
+import styles from "./FootnoteHost.module.css";
 
 type Note = { readonly number: number; readonly text: string };
 
-export type FootnoteDialogHostProps = { onClose: () => void } & (
+export type FootnoteDialogHostProps = { onClose: () => void } & FootnotePreviewTarget & (
   | { mode: "insert"; onSave: (text: string) => boolean }
   | { mode: "read"; note: Note }
   | { mode: "edit"; note: Note; onSave: (text: string) => boolean; onRemove: () => boolean }
 );
+
+function FootnotePreview({ target, title, children }: {
+  target: NonNullable<FootnotePreviewTarget["preview"]>; title: string; children: ReactNode;
+}) {
+  const anchor = useMemo(() => ({ current: target.anchor }), [target.anchor]);
+  const content = useRef<HTMLDivElement>(null);
+  useEffect(() => content.current?.focus({ preventScroll: true }), [anchor]);
+  return createPortal(
+    <Popover open anchor={anchor} label={title} onClose={target.onDismiss}>
+      <div ref={content} tabIndex={-1} className={styles.preview}>
+        <p><strong>{title}</strong></p>
+        {children}
+      </div>
+    </Popover>,
+    document.body,
+  );
+}
 
 export function FootnoteDialogHost(props: FootnoteDialogHostProps) {
   const note = props.mode === "insert" ? null : props.note;
@@ -25,9 +45,22 @@ export function FootnoteDialogHost(props: FootnoteDialogHostProps) {
   const showField = props.mode !== "read" && editing;
   const prepared = showField ? prepareFootnoteText(text) : null;
   const finish = (applied: boolean) => (applied ? props.onClose() : setError(t.unavailable));
+  const title = note ? `${t.title} ${note.number}` : t.title;
+  const edit = () => { setText(note?.text ?? ""); setError(undefined); setEditing(true); };
+
+  if (!showField && note && props.preview) {
+    return <FootnotePreview target={props.preview} title={title}>
+      <p className={styles.note}>{note.text || <em>{t.empty}</em>}</p>
+      {props.mode === "edit" && <div className={styles.actions}>
+        <Button size="small" tone="secondary" onClick={edit}>{t.edit}</Button>
+        <Button size="small" tone="ghost" onClick={() => finish(props.onRemove())}>{t.remove}</Button>
+      </div>}
+      {error && <p role="alert">{error}</p>}
+    </FootnotePreview>;
+  }
 
   return (
-    <Dialog open title={note ? `${t.title} ${note.number}` : t.title} error={error} onClose={props.onClose}
+    <Dialog open title={showField ? t.title : title} error={error} onClose={props.onClose}
       actions={<>
         <Button tone="quiet" onClick={props.onClose}>{showField ? t.cancel : t.close}</Button>
         {showField &&
@@ -41,13 +74,13 @@ export function FootnoteDialogHost(props: FootnoteDialogHostProps) {
           </Button>}
         {props.mode === "edit" && !showField && <>
           <Button tone="quiet" onClick={() => finish(props.onRemove())}>{t.remove}</Button>
-          <Button onClick={() => { setText(props.note.text); setError(undefined); setEditing(true); }}>{t.edit}</Button>
+          <Button onClick={edit}>{t.edit}</Button>
         </>}
       </>}>
       {showField
-        ? <TextArea autoFocus label={t.text} hint={t.hint} error={prepared === null ? t.invalidText : undefined} value={text}
+        ? <TextArea autoFocus rows={4} label={t.text} error={prepared === null ? t.invalidText : undefined} value={text}
             onChange={(event) => { setText(event.target.value); setError(undefined); }} />
-        : <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{note?.text || t.empty}</p>}
+        : <p className={styles.note}>{note?.text || t.empty}</p>}
     </Dialog>
   );
 }

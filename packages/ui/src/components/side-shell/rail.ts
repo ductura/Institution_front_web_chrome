@@ -146,3 +146,47 @@ export function writeMemory(storage: Pick<Storage, "setItem"> | null, mode: Rail
     // Storage blocked or full: the rail still works for this page.
   }
 }
+
+/** The hint at the handle comes after this wait (ms) of the pointer resting on it. */
+export const HINT_DELAY = 500;
+
+/** Where the marks of the drag stand: "Uska", "Široka", "Najšira" are at 64, 232 and 300 px. */
+export const RAIL_MARKS: readonly number[] = [RAIL_MIN, RAIL_DEFAULT, RAIL_MAX];
+
+/** The rail is on its wide mark (the magnet holds it there). */
+export function isSnapped(width: number): boolean {
+  return width === RAIL_DEFAULT;
+}
+
+/**
+ * Whether the mark `index` (0 Uska, 1 Široka, 2 Najšira) is hidden at this width: a mark that the rail
+ * has passed lies inside it and hides; "Uska" stays while the rail is under the threshold.
+ */
+export function markHidden(index: number, width: number): boolean {
+  const at = RAIL_MARKS[index];
+  if (at === undefined) return true;
+  if (index === 0 && width < RAIL_THRESHOLD) return false;
+  return width > at + 8;
+}
+
+/** The number of a badge: nothing for zero or less, "99+" above 99. */
+export function badgeText(count: number): string {
+  if (!Number.isFinite(count) || count <= 0) return "";
+  return count > 99 ? "99+" : String(Math.floor(count));
+}
+
+/** The way a width change moves: the rail widens (spring), narrows (fast) or stays. */
+export function widthChange(from: number, to: number): "widen" | "narrow" | "none" {
+  if (to === from) return "none";
+  return to > from ? "widen" : "narrow";
+}
+
+/** The page's slide (FLIP): how far its left edge moved, so it can start there and glide to 0. */
+export function flipOffset(before: number, after: number): number {
+  return Math.round(before - after);
+}
+
+/** A group (Ostalo) is open from the start when the page belongs to one of its places. */
+export function groupStartsOpen(hrefs: readonly string[], current: string | undefined): boolean {
+  return current !== undefined && hrefs.includes(current);
+}

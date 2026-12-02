@@ -114,6 +114,7 @@ function TaskPicker({ course, pick, onClose }: { course: TeacherCourse; pick: Ta
     setTried(false);
   }, [pick]);
   const path = pick === null ? null : pickedPath(course, pick, chosen);
+  const selected = course.assignments.find((task) => task.id === chosen);
   return (
     <Dialog open={pick !== null} title={pick === null ? "" : t.pickTitle[pick]} onClose={onClose}
       actions={<>
@@ -125,6 +126,11 @@ function TaskPicker({ course, pick, onClose }: { course: TeacherCourse; pick: Ta
       <Select label={t.pickLabel} placeholder={t.pickPlaceholder} value={chosen} options={taskOptions(course, Date.now())}
         error={tried && path === null ? t.pickNone : undefined}
         onChange={(event) => { setChosen(event.target.value); setTried(false); }} />
+      {path !== null && selected && (
+        <p className={`meta ${styles.selectedTask}`} data-selected-task>
+          {selected.title}, {t.due.toLowerCase()} {dueText(selected.dueAt)}
+        </p>
+      )}
     </Dialog>
   );
 }

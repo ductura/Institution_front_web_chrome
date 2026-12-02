@@ -10,19 +10,31 @@ import {
   ANCHOR_QUOTE_MAX, createTextAnchor, isTextAnchorInput, resolveTextAnchor, type TextAnchor,
 } from "@/domain/collaboration";
 import type {
-  CanonicalDocument, CanonicalDocumentV3, DocumentNode, DocumentNodeV3, InlineNodeV3, Mark, NodeId,
+  CanonicalDocument, CanonicalDocumentV3, CanonicalDocumentV4, DocumentNode, DocumentNodeV3,
+  DocumentNodeV4, InlineNodeV3, InlineNodeV4, Mark, MarkV4, NodeId,
 } from "@/domain/document";
 
 export type TextRange = { readonly nodeId: NodeId; readonly start: number; readonly end: number };
 
-/** The document of the live view: v1, or v3 with its atoms (INT-26). */
-export type LiveTextDocument = CanonicalDocument | CanonicalDocumentV3;
-/** One block of it; v3 has the same four block types, only its inline children differ. */
-export type LiveBlock = DocumentNode | DocumentNodeV3;
+/** The verified read-only snapshots, including the rich v4 document. */
+export type LiveTextDocument = CanonicalDocument | CanonicalDocumentV3 | CanonicalDocumentV4;
+type V4TextBlock = Extract<DocumentNodeV4, { type: "paragraph" | "heading" | "quote" | "bulletItem" | "orderedItem" | "codeBlock" }>;
+export type LiveBlock = DocumentNode | DocumentNodeV3 | V4TextBlock;
 /** An inline node of v3 that is not text: a footnote, a citation or a cross reference. */
 export type LiveAtom = Exclude<InlineNodeV3, { type: "text" }>;
 
-const inlines = (node: LiveBlock): readonly InlineNodeV3[] => node.children;
+type LiveInlineAtom = Exclude<InlineNodeV4, { type: "text" }>;
+
+/** Commentable text in reading order. A box contributes its paragraphs, never its label. */
+export function commentBlocks(doc: LiveTextDocument): readonly LiveBlock[] {
+  if (doc.schemaVersion !== 4) return doc.nodes;
+  const blocks: LiveBlock[] = [];
+  for (const node of doc.nodes) {
+    if (node.type === "box") blocks.push(...node.children);
+    else if ("children" in node) blocks.push(node);
+  }
+  return blocks;
+}
 
 /**
  * The text of a block: its text nodes only (INT-26). An atom is no part of
@@ -30,7 +42,7 @@ const inlines = (node: LiveBlock): readonly InlineNodeV3[] => node.children;
  * view draws for an atom never moves one. For v1 this is every child.
  */
 export const blockText = (node: LiveBlock): string =>
-  inlines(node).map((child) => (child.type === "text" ? child.text : "")).join("");
+  node.children.map((child) => (child.type === "text" ? child.text : "")).join("");
 
 /**
  * The anchor for a selection inside one block, or null when it cannot be a
@@ -40,7 +52,7 @@ export const blockText = (node: LiveBlock): string =>
 export function anchorForSelection(
   doc: LiveTextDocument, nodeId: string, start: number, end: number,
 ): TextAnchor | null {
-  const node = doc.nodes.find((n) => n.id === nodeId);
+  const node = commentBlocks(doc).find((n) => n.id === nodeId);
   if (!node) return null;
   const text = blockText(node);
   let from = Math.min(start, end);
@@ -59,7 +71,7 @@ export function anchorForSelection(
  */
 export function placeAnchor(doc: LiveTextDocument | null, anchor: TextAnchor | null): TextRange | null {
   if (!doc || !anchor) return null;
-  const node = doc.nodes.find((n) => n.id === anchor.nodeId);
+  const node = commentBlocks(doc).find((n) => n.id === anchor.nodeId);
   if (!node) return null;
   const found = resolveTextAnchor(anchor, node.id, blockText(node));
   return found.status === "exact" || found.status === "moved" ? { nodeId: node.id, start: found.start, end: found.end } : null;
@@ -77,9 +89,9 @@ export function placeThreads<T extends { readonly anchor: TextAnchor | null }>(
   return threads.map((thread) => ({ thread, range: placeAnchor(doc, thread.anchor), pending: doc === null }));
 }
 
-export type TextSegment = { readonly text: string; readonly marks: readonly Mark[]; readonly marked: boolean };
+export type TextSegment<M extends MarkV4 = MarkV4> = { readonly text: string; readonly marks: readonly M[]; readonly marked: boolean };
 /** An atom of a v3 block in its place among the texts; it takes no offset (INT-26). */
-export type AtomSegment = { readonly atom: LiveAtom };
+export type AtomSegment = { readonly atom: LiveInlineAtom };
 export type Segment = TextSegment | AtomSegment;
 
 /**
@@ -88,14 +100,14 @@ export type Segment = TextSegment | AtomSegment;
  * text, so marking a comment never changes what is shown. A v3 atom stands
  * between them as its own segment and is never marked.
  */
-export function blockSegments(node: DocumentNode, ranges: readonly { start: number; end: number }[]): TextSegment[];
+export function blockSegments(node: DocumentNode, ranges: readonly { start: number; end: number }[]): TextSegment<Mark>[];
 export function blockSegments(node: LiveBlock, ranges: readonly { start: number; end: number }[]): Segment[];
 export function blockSegments(node: LiveBlock, ranges: readonly { start: number; end: number }[]): Segment[] {
   const inRange = (at: number) => ranges.some((r) => r.start <= at && at < r.end);
   const cuts = new Set(ranges.flatMap((r) => [r.start, r.end]));
   const out: Segment[] = [];
   let at = 0;
-  for (const child of inlines(node)) {
+  for (const child of node.children) {
     if (child.type !== "text") {
       out.push({ atom: child });
       continue;

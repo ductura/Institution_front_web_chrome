@@ -1,11 +1,15 @@
-import { Button, Dialog, TextArea, replyKeyAction } from "@ductura/ui";
+import { Button, Dialog, Select, TextArea, replyKeyAction } from "@ductura/ui";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 
 import {
   changeThreadState, createRevisionComment, replyComment,
   type CreateOutcome, type ListOutcome, type ReplyOutcome,
 } from "@/client/comments";
-import { insertIntoComment } from "../comment-bank/model";
+import { commentBankMessages as bankText } from "../comment-bank/messages.hr";
+import {
+  BANK_KINDS, insertIntoComment, saveBankEntry, saveEntryMessage, type BankKind, type CommentBankPort,
+} from "../comment-bank/model";
+import { commentBankPort } from "../comment-bank/port";
 import { limitBody, type TextAnchor } from "@/domain/collaboration";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 import type { TextRange } from "@/components/teacher/comment-place";
@@ -61,7 +65,7 @@ function ThreadCard({ placed, current, readOnly, onChanged, onShow, onToast }: {
         {revision === null ? null : <span>{revision}</span>}
         <span>{c.state[thread.state]}</span>
       </header>
-      {range || pending ? null : <p className={styles.muted}>{c.notPlaced}</p>}
+      {thread.anchor !== null && !pending && !range && <p className={styles.muted}>{c.notPlaced}</p>}
       {thread.comments.map((entry) => (
         <p key={entry.id} className={styles.reply}>
           <span className={styles.muted}>{entryWho(entry)}</span>{" "}
@@ -103,9 +107,9 @@ function ThreadCard({ placed, current, readOnly, onChanged, onShow, onToast }: {
  * and `revision` names that text (INT-15). While the revision is not known no
  * comment is sent: the server takes none from a teacher without it.
  */
-function NewComment({ documentId, anchor, revision, current, onDone, insert }: {
+function NewComment({ documentId, anchor, revision, current, onDone, insert, bank }: {
   documentId: string; anchor: TextAnchor; revision: number | null; current: () => boolean;
-  onDone: (created: boolean) => void; insert: BankInsertion | null;
+  onDone: (created: boolean) => void; insert: BankInsertion | null; bank: CommentBankPort;
 }) {
   const [body, setBody] = useState("");
   // An insertion that was already there when the form opened is not applied again.
@@ -117,7 +121,19 @@ function NewComment({ documentId, anchor, revision, current, onDone, insert }: {
   }, [insert]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Exclude<CreateOutcome, "ok"> | null>(null);
+  const [bankKind, setBankKind] = useState<BankKind>("sugg");
+  const [bankNote, setBankNote] = useState<{ text: string; saved: boolean } | null>(null);
+  const [bankBusy, setBankBusy] = useState(false);
   const titleId = useId();
+  // The written text goes into the bank as it is, with the chosen kind; the note says what the server answered.
+  const saveToBank = async () => {
+    if (bankBusy || busy || body.trim() === "") return;
+    setBankBusy(true);
+    const result = await saveBankEntry(bank, { text: body, kind: bankKind, label: null });
+    setBankBusy(false);
+    if (!current()) return;
+    setBankNote({ text: saveEntryMessage(result), saved: result.kind === "saved" });
+  };
   const publish = async (event: FormEvent) => {
     event.preventDefault();
     if (busy || body.trim() === "") return;
@@ -135,6 +151,14 @@ function NewComment({ documentId, anchor, revision, current, onDone, insert }: {
       {revision === null ? null : <p className={styles.muted}>{revisionLabel(revision)}</p>}
       <TextArea rows={3} label={t.newLabel} value={body} busy={busy}
         onChange={(event) => setBody(limitBody(event.target.value))} />
+      <div className={styles.actions}>
+        <Select label={bankText.saveToBankKind} value={bankKind} busy={bankBusy}
+          options={BANK_KINDS.map((value) => ({ value, label: bankText.kinds[value] }))}
+          onChange={(event) => setBankKind(event.target.value as BankKind)} />
+        <Button tone="quiet" busy={bankBusy} disabled={busy || body.trim() === ""} onClick={() => void saveToBank()}>{bankText.saveToBank}</Button>
+      </div>
+      {bankNote === null ? null
+        : bankNote.saved ? <p role="status">{bankNote.text}</p> : <p role="alert" className={styles.error}>{bankNote.text}</p>}
       <div className={styles.actions}>
         <Button type="submit" busy={busy} disabled={body.trim() === ""}>{busy ? t.newSubmitting : t.newSubmit}</Button>
         <Button tone="quiet" disabled={busy} onClick={() => onDone(false)}>{t.cancel}</Button>
@@ -207,7 +231,7 @@ function ConsultationPrint({ placed, nodeOrder, current }: {
  * Same data and props as the shared `TeacherComments`; the list comes from the server only.
  */
 export default function TeacherCommentsPanel({
-  documentId, outcome, placed, nodeOrder, draft, revision, current, readOnly = false, insert = null, textRoot, onReload, onDraftDone, onShow,
+  documentId, outcome, placed, nodeOrder, draft, revision, current, readOnly = false, insert = null, bank = commentBankPort, textRoot, onReload, onDraftDone, onShow,
 }: {
   documentId: string;
   outcome: ListOutcome | null;
@@ -220,6 +244,8 @@ export default function TeacherCommentsPanel({
   readOnly?: boolean;
   /** A text from the comment bank for the new comment (WEB-V17-BANK-INSERT). */
   insert?: BankInsertion | null;
+  /** The comment bank „Spremi u banku” writes to; the real one when absent. */
+  bank?: CommentBankPort;
   /** ED-131: the text on screen, for „Uz tekst”; absent, the panel has no such switch. */
   textRoot?: () => HTMLElement | null;
   onReload: () => void;
@@ -266,7 +292,7 @@ export default function TeacherCommentsPanel({
       <p className={styles.muted}>{t.note}</p>
       {!readOnly && outcome?.kind === "ok" && (draft ? (
         <NewComment key={`${documentId}:${draft.nodeId}:${draft.startHint}:${draft.endHint}:${draft.quote}`}
-          documentId={documentId} anchor={draft} revision={revision} current={current} insert={insert}
+          documentId={documentId} anchor={draft} revision={revision} current={current} insert={insert} bank={bank}
           onDone={(created) => { onDraftDone(); if (created) { setToast(t.added); onReload(); } }} />
       ) : <p className={styles.muted}>{t.hint}</p>)}
       {canAlong && (

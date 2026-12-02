@@ -1,6 +1,7 @@
 /**
  * The Croatian Hunspell dictionary, read from the local static files in
- * public/dictionaries/hr (53 711 words, LGPL-2.1 or SISSL, see LICENSE.txt).
+ * packages/app/public/dictionaries/hr (53 711 words, LGPL-2.1 or SISSL, see LICENSE.txt),
+ * served by the host under its basePath (SpellingHost passes that base).
  * Hunspell itself (hunspell-asm, WebAssembly) runs in the browser, because the
  * dictionary uses affix aliases (AF) that pure-JS checkers do not read.
  * Nothing about the work is sent anywhere: the only requests are the two

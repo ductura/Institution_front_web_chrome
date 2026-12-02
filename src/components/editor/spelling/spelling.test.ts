@@ -11,7 +11,7 @@ import { computeHits, hitAt, nextHit, replaceHit, selectHit, spellingKey } from 
 import { readSpelling, readWorkIgnored, writeSpelling, writeWorkIgnored } from "./store";
 import { scanBlock, type Speller } from "./words";
 
-const dir = new URL("../../../../public/dictionaries/hr/", import.meta.url);
+const dir = new URL("../../../../packages/app/public/dictionaries/hr/", import.meta.url);
 const aff = readFileSync(new URL("hr.aff", dir));
 const dic = readFileSync(new URL("hr.dic", dir));
 const real = await createSpeller(aff, dic);

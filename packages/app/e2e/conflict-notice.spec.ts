@@ -85,6 +85,47 @@ test.describe("ED-08 Sukob", () => {
     await expect(page.getByRole("button", { name: "Odluči o razlici" })).toHaveCount(1);
   });
 
+  test("ED-86: the decision dialog says honestly when the server's version cannot be read, and decides nothing", async ({ page }) => {
+    await openConflict(page);
+    // From here the server does not answer: neither choice can be made, and nothing is sent.
+    await page.route("**/api/v1/evidence/open", (route) => route.fulfill({ status: 503, json: { status: "unavailable" } }));
+    let commits = 0;
+    await page.route("**/api/v1/evidence/commit", (route) => { commits += 1; return route.fallback(); });
+    await page.getByRole("button", { name: "Odluči o razlici" }).click();
+    const dialog = page.getByRole("dialog", { name: "Rad na poslužitelju razlikuje se od teksta na ovom uređaju" });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole("alert")).toContainText("Verzija s poslužitelja trenutačno nije dostupna. Tekst ostaje na uređaju.");
+    await expect(dialog.getByRole("button", { name: "Zadrži tekst s ovog uređaja" })).toBeDisabled();
+    await expect(dialog.getByRole("button", { name: "Uzmi verziju s poslužitelja" })).toBeDisabled();
+    await axe(page, test.info(), "ed86-sukob-dijalog-1280-dark");
+    await dialog.getByRole("button", { name: "Zatvori" }).click();
+    await expect(dialog).toHaveCount(0);
+    // The notice stays and nothing was sent; that the device's journal is untouched is checked in
+    // evidence-session.v3-recovery.test.ts (a paged reloaded sheet does not show the typed line reliably here).
+    await expect(notice(page)).toBeVisible();
+    expect(commits).toBe(0);
+  });
+
+  test("ED-86: an ended sign-in while the server's version is read says so, and decides nothing", async ({ page }) => {
+    await openConflict(page);
+    // The first opening went through; from here the server says the sign-in ended.
+    await page.route("**/api/v1/evidence/open", (route) => route.fulfill({ status: 401, json: { status: "unauthenticated" } }));
+    let commits = 0;
+    await page.route("**/api/v1/evidence/commit", (route) => { commits += 1; return route.fallback(); });
+    await page.getByRole("button", { name: "Odluči o razlici" }).click();
+    const dialog = page.getByRole("dialog", { name: "Rad na poslužitelju razlikuje se od teksta na ovom uređaju" });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole("alert")).toContainText("Prijava je istekla, pa se verzija s poslužitelja ne može pročitati.");
+    await expect(dialog.getByRole("alert")).not.toContainText("trenutačno nije dostupna");
+    await expect(dialog.getByRole("button", { name: "Zadrži tekst s ovog uređaja" })).toBeDisabled();
+    await expect(dialog.getByRole("button", { name: "Uzmi verziju s poslužitelja" })).toBeDisabled();
+    await axe(page, test.info(), "ed86-sukob-prijava-istekla-1280");
+    await dialog.getByRole("button", { name: "Zatvori" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(notice(page)).toBeVisible();
+    expect(commits).toBe(0);
+  });
+
   for (const width of [390, 1280]) {
     for (const theme of ["dark", "light"] as const) {
       test(`axe ${width} ${theme}`, async ({ page }) => {

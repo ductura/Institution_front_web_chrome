@@ -10,6 +10,17 @@ export const sideShellHr = {
     collapse: "Sažmi traku",
     expand: "Proširi traku",
     collapsed: "sažeta",
+    /** VIZ-TRAKA-VAL-A: the group of the less used places, the avatar menu, the handle's hint and marks. */
+    more: "Ostalo",
+    account: "Račun",
+    theme: "Tema",
+    themeDark: "tamna",
+    themeLight: "svijetla",
+    unread: "nepročitano",
+    hint: "Povuci za širinu, dvaput klikni za zadanu",
+    markNarrow: "Uska",
+    markWide: "Široka",
+    markWidest: "Najšira",
   },
   /** The mark's name for assistive technology, by role. */
   home: {

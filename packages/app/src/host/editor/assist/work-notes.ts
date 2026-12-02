@@ -27,6 +27,9 @@ export const EMPTY_NOTES: WorkNotes = { thesis: "", roles: {}, targets: {}, plan
 
 export const notesKey = (workId: string) => `ductura.writing-help.${workId}`;
 
+/** The cards' own fields (stopping place, message to self, goals) live under this key, apart from `notesKey` (see LeftSectionsHost). */
+export const cardsKey = (workId: string) => `${notesKey(workId)}.cards`;
+
 // eslint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/gu;
 export const clean = (text: string, max: number) => text.replace(CONTROL, "").slice(0, max);
@@ -113,4 +116,19 @@ export function planItemInText(item: string, chapterText: string, normalize: (s:
   if (stems.length === 0) return false;
   const text = normalize(chapterText);
   return stems.filter((s) => text.includes(s)).length >= stems.length / 2;
+}
+
+/** The message to self as the cards keep it; "" when there is none. */
+export function loadSelfNote(storage: NoteStorage | null, workId: string): string {
+  try { return parseNotes(storage?.getItem(cardsKey(workId))).selfNote; } catch { return ""; }
+}
+
+/** Writes the message to self into the cards' own record, leaving its other fields as they are (the same shape LeftSectionsHost writes). */
+export function saveSelfNote(storage: NoteStorage | null, workId: string, text: string): boolean {
+  try {
+    const own = parseNotes(storage?.getItem(cardsKey(workId)));
+    const next = withSelfNote(own, text);
+    storage?.setItem(cardsKey(workId), JSON.stringify({ ...EMPTY_NOTES, lastChapterId: next.lastChapterId, selfNote: next.selfNote, targets: next.targets }));
+    return storage != null;
+  } catch { return false; }
 }

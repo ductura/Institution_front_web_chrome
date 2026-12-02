@@ -63,7 +63,9 @@ describe("numberedHeadings: input classes", () => {
     ["preamble before the first heading", [[{ kind: "p" }, "Prije."], [{ kind: "h", level: 1 }, "Uvod"]], ["1"]],
     ["nested levels", [[{ kind: "h", level: 1 }, "A"], [{ kind: "h", level: 2 }, "B"], [{ kind: "h", level: 3 }, "C"], [{ kind: "h", level: 1 }, "D"]], ["1", "1.1", "1.1.1", "2"]],
     ["skipped level keeps the gap", [[{ kind: "h", level: 1 }, "A"], [{ kind: "h", level: 3 }, "B"]], ["1", "1.0.1"]],
-    ["first heading below level 1", [[{ kind: "h", level: 2 }, "A"]], ["0.1"]],
+    // EDF-3: a work without a level 1 heading is numbered from its highest level, not "0.1".
+    ["first heading below level 1", [[{ kind: "h", level: 2 }, "A"]], ["1"]],
+    ["chapters as level 2 with level 3 sections", [[{ kind: "h", level: 2 }, "A"], [{ kind: "h", level: 3 }, "B"], [{ kind: "h", level: 2 }, "C"]], ["1", "1.1", "2"]],
     ["empty heading is numbered", [[{ kind: "h", level: 1 }, ""], [{ kind: "h", level: 1 }, "B"]], ["1", "2"]],
   ];
 

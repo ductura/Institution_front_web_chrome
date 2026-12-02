@@ -12,6 +12,8 @@ export type ListedSource = {
   readonly entry: string;
   readonly cited: boolean;
   readonly tag?: SourceTag;
+  /** Cited in the chapter under the cursor; only set while the list is scoped to the chapter. */
+  readonly here?: boolean;
 };
 
 export type LiteratureSummary = {

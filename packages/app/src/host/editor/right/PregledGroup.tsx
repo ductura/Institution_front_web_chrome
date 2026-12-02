@@ -24,6 +24,7 @@ import QuoteReviewCard from "../stem/QuoteReviewCard";
 import type { EvidenceBySource } from "../stem/quote-check";
 import { loadQuoteEvidence, quotedSources } from "./quote-evidence";
 import { onPregledView, takePregledView, type PregledView } from "./pregled-view";
+import { ChangesSinceSend, WorkDigestButton } from "./WorkDigest";
 
 import { countersHr as c, pregledHr as t, thousands } from "./messages.hr";
 import { consistency, nextUse, numbersWithoutSource, quotations, repeatedWords, seams, sentenceStarts } from "./pregled-tools";
@@ -36,7 +37,7 @@ import { blockTextAt, sentenceShape } from "./sentence-shape";
 
 type Editor = NonNullable<ReturnType<typeof useLocalEditor>>;
 // ED-73, ED-74: "oblik" and the five sub views are views of this group only; the Prikaz menu (pregled-view) asks for the first three.
-type View = PregledView | "pocetak" | "oblik" | "savovi" | "ponavljanja" | "dosljednost" | "brojke" | "navodi";
+type View = PregledView | "pocetak" | "savovi" | "ponavljanja" | "dosljednost" | "brojke" | "navodi";
 const VIEWS: readonly View[] = ["pocetak", "nacrt", "pojmovnik", "provjere", "oblik", "savovi", "ponavljanja", "dosljednost", "brojke", "navodi"];
 
 const browserStorage = (): TermStorage | null => { try { return typeof window === "undefined" ? null : window.localStorage; } catch { return null; } };
@@ -74,7 +75,7 @@ export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds
         {here < 0 && !wholeWork && <p role="status">{t.noChapter}</p>}
       </>}
       {view !== "provjere" && view !== "oblik" && <Counters doc={doc} scope={scope} wordRange={wordRange} />}
-      {view === "pocetak" && <Pocetak doc={doc} scope={scope} onOpen={setView} />}
+      {view === "pocetak" && <Pocetak doc={doc} scope={scope} onOpen={setView} wordRange={wordRange} />}
       {view === "nacrt" && <Nacrt editor={editor} doc={doc} scope={scope} />}
       {view === "pojmovnik" && <Pojmovnik editor={editor} doc={doc} scope={scope} workId={documentId} />}
       {view === "savovi" && <Savovi editor={editor} doc={doc} scope={scope} />}
@@ -427,7 +428,7 @@ function Counters({ doc, scope, wordRange }: { doc: ReviewDoc; scope: PregledSco
  * found something, with the count, "U redu" folds the ones that found nothing, "Za čitanje" lists the reading views.
  * Counts come from the same functions the sub views use; nothing is sent anywhere.
  */
-function Pocetak({ doc, scope, onOpen }: { doc: ReviewDoc; scope: PregledScope; onOpen: (view: View) => void }) {
+function Pocetak({ doc, scope, onOpen, wordRange }: { doc: ReviewDoc; scope: PregledScope; onOpen: (view: View) => void; wordRange: { readonly min: number | null; readonly max: number | null } | null }) {
   const tools = useMemo(() => {
     const q = quotations(doc, scope);
     const rows: Array<[View, number]> = [
@@ -454,6 +455,8 @@ function Pocetak({ doc, scope, onOpen }: { doc: ReviewDoc; scope: PregledScope; 
       {clear.length > 0 && <details><summary>{t.homeOk(clear.length)}</summary><ul>{clear.map(([id, n]) => item(id, n))}</ul></details>}
       <h3>{t.homeRead}</h3>
       <ul>{(["nacrt", "savovi", "pojmovnik"] as const).map((id) => item(id, null, t.homeReadNote[id]))}</ul>
+      <ChangesSinceSend />
+      <WorkDigestButton doc={doc} wordRange={wordRange} />
     </div>
   );
 }

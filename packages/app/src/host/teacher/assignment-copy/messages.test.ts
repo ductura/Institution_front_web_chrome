@@ -10,3 +10,7 @@ it("uses the P-D4 action label and keeps other copy messages within the terminol
     expect(findForbiddenTerms(text, "hr"), text).toEqual([]);
   }
 });
+
+it("names the rubric among the things a copy carries over", () => {
+  expect(assignmentCopyMessages.scope).toContain("rubrika");
+});

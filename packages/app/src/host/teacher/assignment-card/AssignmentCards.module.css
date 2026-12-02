@@ -71,6 +71,8 @@
   color: var(--ink-2);
 }
 
+.selectedTask { overflow-wrap: anywhere; }
+
 /* The banner of an interrupted publish (`.banner.warn`). */
 .banner {
   display: grid;

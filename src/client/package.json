@@ -10,10 +10,10 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@ductura/contracts": "https://github.com/ductura/Institution_server/releases/download/contracts-v2.9.1/ductura-contracts-2.9.1.tgz"
+    "@ductura/contracts": "https://github.com/ductura/Institution_server/releases/download/contracts-v3.3.0/ductura-contracts-3.3.0.tgz"
   },
   "devDependencies": {
-    "@ductura/test-fakes": "https://github.com/ductura/Institution_server/releases/download/test-fakes-v3.0.1/ductura-test-fakes-3.0.1.tgz",
+    "@ductura/test-fakes": "https://github.com/ductura/Institution_server/releases/download/test-fakes-v5.0.0/ductura-test-fakes-5.0.0.tgz",
     "@types/node": "26.6.4",
     "@tiptap/pm": "3.33.0",
     "@types/react": "19.3.0",

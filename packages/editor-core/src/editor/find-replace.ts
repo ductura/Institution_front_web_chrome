@@ -58,8 +58,8 @@ export type ReplaceOutcome =
 /** A stand-in for each inline node that is not text, so offsets stay positions. */
 const LEAF = "￼";
 
-/** Matches in `doc`, or null for a query that cannot be typed or stored. */
-export function searchDocument(doc: ProseMirrorNode, query: LiteralQuery): SearchResult | null {
+/** Matches in `doc`, capped within the requested scope, or null for an invalid query. */
+export function searchDocument(doc: ProseMirrorNode, query: LiteralQuery, include?: (match: SearchMatch) => boolean): SearchResult | null {
   if (!isSearchableText(query.text)) return null;
   const matches: SearchMatch[] = [];
   let overLimit = false;
@@ -79,11 +79,13 @@ export function searchDocument(doc: ProseMirrorNode, query: LiteralQuery): Searc
       const blockId = typeof node.attrs.nodeId === "string" ? node.attrs.nodeId : null;
       for (const { from, to } of findLiteral(text, query)) {
         if (leaves.some((leaf) => leaf >= from && leaf < to)) continue;
+        const match = { from: pos + 1 + from, to: pos + 1 + to, blockId };
+        if (include && !include(match)) continue;
         if (matches.length === MAX_REPLACE_ALL) {
           overLimit = true;
           break;
         }
-        matches.push({ from: pos + 1 + from, to: pos + 1 + to, blockId });
+        matches.push(match);
       }
       return false;
     });

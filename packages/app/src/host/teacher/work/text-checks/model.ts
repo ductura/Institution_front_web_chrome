@@ -4,7 +4,7 @@
 // publishing. Nothing is sent from here: the comment goes out only from Komentari.
 import { CITATION_MARK, reviewDocOf, type BlockInput, type ReviewDoc } from "@/components/editor/review/model";
 import { runChecks, type CheckId, type Finding } from "@/components/editor/review/checks";
-import { anchorForSelection, blockText, type LiveBlock, type LiveTextDocument } from "@/components/teacher/comment-place";
+import { anchorForSelection, blockText, commentBlocks, type LiveBlock, type LiveTextDocument } from "@/components/teacher/comment-place";
 import type { TextAnchor } from "@/domain/collaboration";
 
 import { textChecksHr as t } from "./messages.hr";
@@ -13,7 +13,7 @@ import { textChecksHr as t } from "./messages.hr";
 export const FALLBACK_CHARS = 80;
 
 const KIND_OF: Readonly<Record<string, BlockInput["kind"]>> = {
-  heading: "heading", paragraph: "paragraph", quote: "quote", bulletItem: "list",
+  heading: "heading", paragraph: "paragraph", quote: "quote", bulletItem: "list", orderedItem: "list",
 };
 
 /** The block as the checks read it: a citation stands as one mark, as in the editor (`readReviewDoc`). */
@@ -32,7 +32,7 @@ function inputOf(node: LiveBlock): BlockInput {
 
 /** The model of the text on the teacher's screen. */
 export function reviewDocOfLive(doc: LiveTextDocument): ReviewDoc {
-  return reviewDocOf(doc.nodes.map(inputOf));
+  return reviewDocOf(commentBlocks(doc).map(inputOf));
 }
 
 /** The first line of the comment a finding becomes; only the kinds the prototype turns into a comment. */
@@ -53,7 +53,7 @@ const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
  * is not found (the text changed) the comment takes the start of the block.
  */
 export function findingRange(doc: LiveTextDocument, finding: Finding): { nodeId: string; start: number; end: number } | null {
-  const node = doc.nodes.find((n) => n.id === finding.blockId);
+  const node = commentBlocks(doc).find((n) => n.id === finding.blockId);
   if (!node) return null;
   const text = blockText(node);
   const words = finding.excerpt.replace(/…$/u, "").trim().split(/\s+/u).filter((w) => w !== "");

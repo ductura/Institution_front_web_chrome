@@ -64,3 +64,24 @@ describe("StatusBarLive in the product editor", () => {
     expect(html).not.toContain('role="status"></span>');
   });
 });
+
+// S1 (prototype): "Što se bilježi" right after the chip, "Poruka sebi" last, the range as "n / min do max riječi".
+describe("StatusBarLive in the prototype's order", () => {
+  it("puts the recorded button after the chip and the trailing note button last", () => {
+    const html = renderToStaticMarkup(
+      <StatusBarLive evidence online onRecorded={() => undefined} trailing={<button>Poruka sebi</button>}
+        length={{ words: 1234, range: { min: 6000, max: 8000 } }}>
+        <span>ništa za provjeru</span>
+      </StatusBarLive>,
+    );
+    const at = (text: string) => html.indexOf(text);
+    expect(at("Što se bilježi")).toBeGreaterThan(at(SAVE_STATES.LOCAL_DURABLE.label));
+    expect(at("1.234 / 6.000 do 8.000 riječi")).toBeGreaterThan(at("Što se bilježi"));
+    expect(at("ništa za provjeru")).toBeGreaterThan(at("1.234 / 6.000 do 8.000 riječi"));
+    expect(at("Poruka sebi")).toBeGreaterThan(at("ništa za provjeru"));
+  });
+
+  it("has no recorded button unless the page can open its dialog", () => {
+    expect(renderToStaticMarkup(<StatusBarLive evidence online />)).not.toContain("Što se bilježi");
+  });
+});

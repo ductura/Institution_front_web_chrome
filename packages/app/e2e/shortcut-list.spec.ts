@@ -90,10 +90,11 @@ const PROBES: Record<string, Probe> = {
     await expect(page.locator("input[type='search']:focus")).toHaveCount(1);
   },
   toolbar: async (page) => {
+    const toolbar = page.locator('[data-student-tools] [role="toolbar"]');
+    const tabStop = toolbar.locator('[tabindex="0"]:enabled');
+    await expect(tabStop).toBeVisible();
     await page.keyboard.press("Alt+F10");
-    const inToolbar = await page.evaluate(() => !!document.activeElement?.closest("[data-roving], [data-command-trigger]")
-      || !!document.activeElement?.matches("[data-roving], [data-command-trigger]"));
-    expect(inToolbar).toBe(true);
+    await expect(tabStop).toBeFocused();
   },
   focus: async (page) => {
     await page.keyboard.press("Control+.");
@@ -262,14 +263,32 @@ test("Lab S13: moves a formatted quotation with its citation past initials and a
   await page.keyboard.insertText(first + " " + second);
   await expect(paragraph).toHaveText(first + " " + second);
   await paragraph.evaluate((element, { from, to }) => {
-    const text = element.firstChild!;
-    const selection = window.getSelection()!;
-    selection.setBaseAndExtent(text, from, text, to);
+    const point = (offset: number) => {
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const length = node.textContent!.length;
+        if (offset <= length) return { node, offset };
+        offset -= length;
+      }
+      throw new Error("The quotation's text offset is outside the paragraph");
+    };
+    const start = point(from);
+    const end = point(to);
+    window.getSelection()!.setBaseAndExtent(start.node, start.offset, end.node, end.offset);
   }, { from: first.length + 1, to: first.length + 1 + quote.length });
   await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toBe(quote);
   await page.keyboard.press("ControlOrMeta+b");
   await expect(paragraph.locator("strong")).toHaveText(quote);
   await page.keyboard.press("Control+End");
+  await expect(editor).toBeFocused();
+  await expect.poll(() => paragraph.evaluate((element) => {
+    const selection = window.getSelection();
+    if (!selection?.isCollapsed || !element.contains(selection.anchorNode)) return null;
+    const beforeCaret = document.createRange();
+    beforeCaret.selectNodeContents(element);
+    beforeCaret.setEnd(selection.anchorNode!, selection.anchorOffset);
+    return beforeCaret.toString();
+  })).toBe(first + " " + second);
   expect(await paragraph.locator("strong").textContent()).toBe(quote);
   const blockId = await paragraph.getAttribute("data-node-id");
   expect(blockId).toBeTruthy();

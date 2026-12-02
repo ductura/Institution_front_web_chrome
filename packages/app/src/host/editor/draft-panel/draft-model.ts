@@ -128,7 +128,7 @@ const BLOCK_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0
 /** Text as the server stores it: no control characters, no outer whitespace, cut to `max`; "" when nothing is left. */
 export function cleanLine(text: string, max: number): string {
   // eslint-disable-next-line no-control-regex
-  return cutCodePoints(text.replace(/[\u0000-\u001f\u007f-\u009f]/gu, " "), max).trim();
+  return cutCodePoints(text.replace(/[\u0000-\u001f\u007f-\u009f]/gu, " ").normalize("NFC"), max).trim();
 }
 
 /** The plan as the server answered; anything malformed is dropped, never guessed. */
@@ -174,7 +174,7 @@ function planItems(plan: DraftPlan): { purposes: { nodeId: string; purpose: stri
   for (const t of plan.terms) {
     const term = cleanLine(t.term, MAX_TERM_LENGTH);
     const definition = cleanLine(t.definition, MAX_DEFINITION_LENGTH);
-    const id = `${t.kind}:${term.toLocaleLowerCase("hr")}`;
+    const id = term.toLocaleLowerCase("hr");
     if (term === "" || definition === "" || seen.has(id)) continue;
     seen.add(id);
     terms.push({ term, definition, kind: t.kind });
@@ -210,12 +210,12 @@ export function withPurpose(plan: DraftPlan, key: string, text: string, liveKeys
   }
   return { ...plan, purposes: withNote(plan.purposes, key, text) };
 }
-/** Adds a term, or replaces the definition of the same term of the same kind. Blank term or definition: unchanged. */
+/** Adds a term, or updates its entry by case-insensitive spelling. Blank term or definition: unchanged. */
 export function withTerm(plan: DraftPlan, entry: PlanTerm): DraftPlan {
   const term = cleanLine(entry.term, MAX_TERM_LENGTH);
   const definition = cleanLine(entry.definition, MAX_DEFINITION_LENGTH);
   if (term === "" || definition === "") return plan;
-  const same = (t: PlanTerm) => t.kind === entry.kind && t.term.toLocaleLowerCase("hr") === term.toLocaleLowerCase("hr");
+  const same = (t: PlanTerm) => termId(t) === term.toLocaleLowerCase("hr");
   const next: PlanTerm = { term, definition, kind: entry.kind };
   return { ...plan, terms: plan.terms.some(same) ? plan.terms.map((t) => (same(t) ? next : t)) : [...plan.terms, next] };
 }
@@ -254,13 +254,13 @@ export function countCutNotes(storage: NoteStorage | null, workId: string): numb
   }
 }
 
-const termId = (t: PlanTerm) => `${t.kind}:${t.term.toLocaleLowerCase("hr")}`;
+export const termId = (t: PlanTerm) => t.term.normalize("NFC").toLocaleLowerCase("hr");
 
 /** Whether two plans are the same as the server keeps them (order of purposes and terms aside). */
 export function samePlan(a: DraftPlan, b: DraftPlan): boolean {
   const key = (p: DraftPlan) => {
     const body = planBody(p);
-    return JSON.stringify([body.question, body.purposes.map((x) => [x.nodeId, x.purpose]).sort(), body.terms.map((x) => [termId(x), x.definition]).sort()]);
+    return JSON.stringify([body.question, body.purposes.map((x) => [x.nodeId, x.purpose]).sort(), body.terms.map((x) => [x.term, x.kind, x.definition]).sort()]);
   };
   return key(a) === key(b);
 }
@@ -284,7 +284,7 @@ export function mergePlan(base: DraftPlan, local: DraftPlan, server: DraftPlan):
   for (const k of new Set([...before.keys(), ...now.keys()])) {
     const b = before.get(k);
     const l = now.get(k);
-    if (b?.term === l?.term && b?.definition === l?.definition) continue;
+    if (b?.term === l?.term && b?.definition === l?.definition && b?.kind === l?.kind) continue;
     if (l === undefined) terms.delete(k);
     else terms.set(k, l);
   }

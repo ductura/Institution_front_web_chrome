@@ -128,6 +128,7 @@
 .chapterCards button { justify-content: space-between; text-align: start; }
 .chapterCards button[aria-current] { background: var(--selected); }
 .chapterCards h2 { margin: 6px 0 0; font-size: 13px; }
+.chapterCardRow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px; align-items: stretch; }
 
 /* The foot row stands below the scrolling area, never over it (prototype editor.css .pbody / .pfoot). */
 .rightLayout { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }

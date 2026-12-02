@@ -6,14 +6,14 @@ import { pagesMessages as t } from "./messages.hr";
 export function CoverPage({ cover }: { cover: Cover }) {
   return (
     <section aria-label="Naslovnica" className={styles.cover}>
-      <p>{cover.university}<br />{cover.unit}{cover.study && <><br />{cover.study}</>}</p>
+      <p className={styles.top}>{cover.university}<br />{cover.unit}{cover.study && <><br />{cover.study}</>}</p>
       <div>
-        <p>{cover.student}</p>
+        <p className={styles.name}>{cover.student}</p>
         <h1>{cover.title}</h1>
-        <p>{cover.kind}</p>
-        {cover.mentor && <p>{t.mentorLabel} {cover.mentor}</p>}
+        <p className={styles.kind}>{cover.kind}</p>
+        {cover.mentor && <p className={styles.mentor}>{t.mentorLabel} {cover.mentor}</p>}
       </div>
-      <p>{cover.place}, {cover.date}</p>
+      <p className={styles.bottom}>{cover.place}, {cover.date}</p>
     </section>
   );
 }

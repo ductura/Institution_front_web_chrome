@@ -1,7 +1,7 @@
-// ED-05 (NF2-P20): the "Prvi koraci" guide opens by itself with the first work, focus on its
-// heading; only "Završi vodič" or "Preskoči vodič" mark it seen. A guide left open (reload) or
-// closed with Esc comes back next time; a student already writing keeps the keyboard. Invented
-// assignment, invented server.
+// ED-05 (NF2-P20), EDF-2 (P3): the first work shows a short "Prvi koraci" notice by itself that never takes
+// the keyboard; "Pokaži vodič" opens the guide, focus on its heading. Only "Završi vodič" or "Preskoči vodič"
+// mark it seen. A notice left open (reload) or closed with Esc comes back next time. Invented assignment,
+// invented server.
 import { axe, hiddenFocus, setTheme } from "./a11y/check";
 
 import { expect, test, type Page } from "./fixtures/test";
@@ -41,10 +41,18 @@ async function staysAway(page: Page) {
   await expect(guide(page)).toHaveCount(0);
 }
 
-test("the first work opens the guide by itself, focus on its heading, 'Oko 2 minute' and three steps", async ({ page }) => {
+test("the first work shows a short notice, no scrim, the keyboard stays; 'Pokaži vodič' opens the guide", async ({ page }) => {
   await server(page);
   await open(page);
   await expect(guide(page)).toBeVisible();
+  await expect(guide(page)).toContainText("Kratki vodič kroz editor možete ponovno otvoriti putem stavke „Prvi koraci”.");
+  await expect(guide(page)).not.toContainText("Korak 1 od 3");
+  await expect(guide(page).getByRole("heading", { name: "Prvi koraci" })).not.toBeFocused();
+  // EDF-2 (P3): a short card, not a dialog over the panel or the text.
+  const box = await guide(page).boundingBox();
+  expect(box!.width).toBeLessThanOrEqual(30 * 16);
+  expect(box!.height).toBeLessThan(220);
+  await guide(page).getByRole("button", { name: "Pokaži vodič" }).click();
   await expect(guide(page).getByRole("heading", { name: "Prvi koraci" })).toBeFocused();
   await expect(guide(page)).toContainText("Oko 2 minute · Korak 1 od 3");
   await expect(guide(page).getByRole("button", { name: "Natrag" })).toBeDisabled();
@@ -68,6 +76,19 @@ test("left open or closed with Esc, the guide comes back with the next visit", a
   await expect(guide(page)).toBeVisible();
 });
 
+test("Esc with nothing focused closes the notice, which never had focus, and it comes back next time", async ({ page }) => {
+  await server(page);
+  await open(page);
+  await expect(guide(page)).toBeVisible();
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await expect.poll(() => page.evaluate(() => document.activeElement === document.body)).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(guide(page)).toHaveCount(0);
+  await page.reload();
+  await expect(editor(page)).toBeVisible({ timeout: 20_000 });
+  await expect(guide(page)).toBeVisible();
+});
+
 test("'Preskoči vodič' marks it seen: it does not come back by itself", async ({ page }) => {
   await server(page);
   await open(page);
@@ -78,9 +99,10 @@ test("'Preskoči vodič' marks it seen: it does not come back by itself", async 
   await staysAway(page);
 });
 
-test("'Završi vodič' marks it seen; Pomoć → Prvi koraci still opens it, focus on its heading", async ({ page }) => {
+test("'Završi vodič' marks it seen; Prikaz → Prvi koraci still opens it, focus on its heading", async ({ page }) => {
   await server(page);
   await open(page);
+  await guide(page).getByRole("button", { name: "Pokaži vodič" }).click();
   await guide(page).getByRole("button", { name: "Dalje" }).click();
   await guide(page).getByRole("button", { name: "Dalje" }).click();
   await guide(page).getByRole("button", { name: "Završi vodič" }).click();
@@ -88,7 +110,7 @@ test("'Završi vodič' marks it seen; Pomoć → Prvi koraci still opens it, foc
   await page.reload();
   await expect(editor(page)).toBeVisible({ timeout: 20_000 });
   await staysAway(page);
-  await page.getByRole("button", { name: "Pomoć" }).click();
+  await page.locator('[data-editor-chrome] button[data-tool="view"]').click();
   await page.getByRole("menuitem", { name: "Prvi koraci" }).click();
   await expect(guide(page)).toBeVisible();
   await expect(guide(page).getByRole("heading", { name: "Prvi koraci" })).toBeFocused();
@@ -107,13 +129,16 @@ test("a student already writing keeps the keyboard when the guide comes", async 
 
 for (const width of [390, 1280]) {
   for (const theme of ["dark", "light"] as const) {
-    test(`a11y: ${width} px, ${theme}: the guide passes axe, no overflow, focus visible`, async ({ page }) => {
+    test(`a11y: ${width} px, ${theme}: the notice and the guide pass axe, no overflow, focus visible`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await setTheme(page, theme);
       await server(page);
       await open(page);
       await expect(guide(page)).toBeVisible();
       await axe(page, test.info(), `prvi koraci ${width} ${theme}`);
+      await guide(page).getByRole("button", { name: "Pokaži vodič" }).click();
+      await expect(guide(page).getByRole("heading", { name: "Prvi koraci" })).toBeFocused();
+      await axe(page, test.info(), `prvi koraci vodic ${width} ${theme}`);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(overflow).toBe(0);
       await page.keyboard.press("Tab");

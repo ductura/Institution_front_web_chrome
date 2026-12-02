@@ -8,11 +8,12 @@ import type { Editor } from "@tiptap/core";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { createApi } from "../../../../../../src/client/api.ts";
-import { postViaApi, readAttachment } from "../../../../../../src/client/work-attachments.ts";
-import { ACCEPTED_TYPES, uploadImage, type UploadFailure } from "../../../../../../src/components/editor/rich/table-image/attachment.ts";
+import { readAttachment } from "../../../../../../src/client/work-attachments.ts";
+import { ACCEPTED_TYPES, type UploadFailure } from "../../../../../../src/components/editor/rich/table-image/attachment.ts";
 import { tableImageMessages } from "../../../../../../src/components/editor/rich/table-image/messages.hr.ts";
 import { imageAvailability, imageViewKey, imageViewPlugin, supportsImages, type ImageAvailability } from "./image-view.ts";
 import { imageHostHr as t } from "./messages.hr.ts";
+import { uploadWorkImage } from "./upload-work-image";
 
 export type ImageApi = ReturnType<typeof createApi>;
 export type ImageHostApi = {
@@ -52,7 +53,7 @@ export function useImageHost(editor: Editor | null, schemaVersion: number | unde
   const onFile = async (file: File | undefined) => {
     if (!file || !editor || assignmentId === null) return;
     setMessage({ text: t.uploading, alert: false });
-    const result = await uploadImage(file, postViaApi(call(), assignmentId));
+    const result = await uploadWorkImage(call(), assignmentId, file);
     if (!result.ok) { setMessage({ text: tableImageMessages.failed[result.reason satisfies UploadFailure], alert: true }); return; }
     if (editor.isDestroyed) return;
     const inserted = editor.chain().focus().insertImage({ attachmentId: result.value.attachmentId, attachmentSha256: result.value.attachmentSha256 }).run();

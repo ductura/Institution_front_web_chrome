@@ -4,6 +4,7 @@ import { Editor, type JSONContent } from "@tiptap/core";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { createEditorExtensionsV3, NODE_ID_ATTRIBUTE } from "../../../../../editor-core/src/editor/schema";
+import { BOOKMARK_VIEW, bookmarkPlugin } from "./bookmark-decorations";
 import { addBookmark, blockAt, loadBookmarks, placeBookmarks, removeBookmark, saveBookmarks } from "./bookmarks";
 import { markHere } from "./ToolbarBookmarks";
 
@@ -23,7 +24,7 @@ const posIn = (e: Editor, index: number) => { let at = 0; e.state.doc.forEach((_
 describe("Oznake (ED-102)", () => {
   it("marks the paragraph at the cursor with its words and its chapter", () => {
     const e = editorWith([h(1, "Uvod"), p(2, "Izmišljeni odlomak o jednoj vrlo dugoj temi koja ne stane.")]);
-    expect(blockAt(e.state.doc, posIn(e, 1))).toMatchObject({ block: id(2), label: "Izmišljeni odlomak o jednoj vrlo…", where: "Uvod" });
+    expect(blockAt(e.state.doc, posIn(e, 1))).toMatchObject({ block: id(2), label: "Izmišljeni odlomak o jednoj vrlo…", where: "1 Uvod" });
   });
 
   it("marks a paragraph once and says so the second time", () => {
@@ -33,6 +34,24 @@ describe("Oznake (ED-102)", () => {
     const two = addBookmark(one.marks, e.state.doc, posIn(e, 1) + 2, "b");
     expect(two.result).toBe("already");
     expect(two.marks).toHaveLength(1);
+  });
+
+  it("decorates the saved block by id without changing the manuscript", () => {
+    const first = p(1, "Prvi odlomak.");
+    const second = p(2, "Drugi odlomak.");
+    const e = editorWith([first, second]);
+    e.registerPlugin(bookmarkPlugin());
+    const before = e.state.doc;
+    const { marks } = addBookmark([], before, posIn(e, 1), "oznaka");
+    const marker = () => e.view.dom.querySelector("[data-work-bookmark]");
+    e.view.dispatch(e.state.tr.setMeta(BOOKMARK_VIEW, { marks }));
+    expect(e.state.doc).toBe(before);
+    expect(marker()?.textContent).toBe("Drugi odlomak.");
+
+    e.commands.setContent({ type: "doc", content: [second, first] });
+    expect(marker()).toBe(e.view.dom.firstElementChild);
+    e.commands.setContent({ type: "doc", content: [first] });
+    expect(marker()).toBeNull();
   });
 
   it("follows the paragraph through edits, in the text's order, and drops a deleted one", () => {

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { app, appBase, webOrigin } from './stog';
-import { describePageOnFailure, signInThroughPreloader, type SeedAccount } from './student';
+import { app, appBase, demoStudentHome, demoTeacherHome, webOrigin } from './stog';
+import { describePageOnFailure, expectDemoSession, signInThroughPreloader, type SeedAccount } from './student';
 
 // QA-NAV-KLIK (Ductus#2063, 30. 11.): every navigation item a student, a teacher and a signed-out
 // visitor can click leads where it says, on a desktop and on a phone width. The expected
@@ -26,13 +26,14 @@ const SHELL: readonly Row[] = [
   { link: 'Postavke profila', path: app('/profil'), heading: 'Postavke profila' },
 ];
 
-const ROLES: readonly { readonly name: string; readonly account: SeedAccount; readonly home: string; readonly rows: readonly Row[] }[] = [
+const ROLES: readonly { readonly name: string; readonly sessionRole: 'student' | 'teacher'; readonly account: SeedAccount; readonly home: string; readonly rows: readonly Row[] }[] = [
   {
     name: 'student',
+    sessionRole: 'student',
     account: 'demo-student',
-    home: app('/zadaci'),
+    home: demoStudentHome,
     rows: [
-      { link: 'Moji zadaci', path: app('/zadaci'), heading: 'Vaš studentski prostor' },
+      { link: 'Moji zadaci', path: demoStudentHome, heading: 'Vaš studentski prostor' },
       { link: 'Moji kolegiji', path: app('/zadaci/kolegiji'), heading: 'Moji kolegiji' },
       { link: 'Moji radovi', path: app('/zadaci/radovi'), heading: 'Moji radovi' },
       // "Radni prostor" opens the student's current work.
@@ -47,10 +48,11 @@ const ROLES: readonly { readonly name: string; readonly account: SeedAccount; re
   },
   {
     name: 'nastavnik',
+    sessionRole: 'teacher',
     account: 'demo-teacher',
-    home: app('/nastavnik'),
+    home: demoTeacherHome,
     rows: [
-      { link: 'Moji kolegiji', path: app('/nastavnik'), heading: 'Moji kolegiji' },
+      { link: 'Moji kolegiji', path: demoTeacherHome, heading: 'Moji kolegiji' },
       { link: 'Brz put', path: app('/nastavnik/brz-put'), heading: 'Brz put' },
       { link: 'Radovi uz mentora', path: app('/nastavnik/mentorstva'), heading: 'Radovi uz mentora' },
       { link: 'Zbirni', path: app('/nastavnik/zbirni'), heading: 'Zbirni pregled' },
@@ -90,6 +92,7 @@ for (const [width, viewport] of [['računalo', DESKTOP], ['mobitel', PHONE]] as 
       test(`${role.name}: svaka stavka bočne navigacije vodi na svoju stranicu`, async ({ page }) => {
         await signInThroughPreloader(page, role.account);
         await expect(page).toHaveURL(`${webOrigin}${role.home}`, { timeout: OPEN_MS });
+        await expectDemoSession(page, role.sessionRole);
         for (const row of role.rows) {
           await test.step(row.link, async () => {
             await page.goto(role.home);
@@ -100,6 +103,11 @@ for (const [width, viewport] of [['računalo', DESKTOP], ['mobitel', PHONE]] as 
             // drawer can close again while the page settles.
             await expect(async () => {
               if (await menu.isVisible() && (await menu.getAttribute('aria-expanded')) !== 'true') await menu.click();
+              // VIZ-TRAKA-VAL-A: the group "Ostalo" is folded and the footer links sit in the avatar menu.
+              const group = page.locator('aside').getByRole('button', { name: 'Ostalo', exact: true });
+              if (await group.isVisible() && (await group.getAttribute('aria-expanded')) !== 'true') await group.click();
+              const avatar = page.locator('aside button:has(+ [role="group"])');
+              if (await avatar.isVisible() && (await avatar.getAttribute('aria-expanded')) !== 'true') await avatar.click();
               await link.click({ timeout: 2_000 });
             }).toPass({ timeout: OPEN_MS });
             await landsOn(page, row);

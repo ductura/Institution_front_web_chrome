@@ -18,17 +18,15 @@
  */
 import { Button, Dialog, DiffView } from "@ductura/ui";
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
-import { conflictParts, documentText, type ConflictChoice, type ConflictOffer, type ConflictPart } from "./conflict-resolution";
+import { outcomeMessage, shownFor, type ConflictChoice, type ConflictOffer, type ConflictShown } from "./conflict-resolution";
 
 const t = messagesHr.editor.conflictDialog;
 
-type Shown =
-  | { kind: "loading" }
-  | { kind: "unavailable" }
-  | { kind: "ready"; parts: ConflictPart[] };
+type Shown = { kind: "loading" } | ConflictShown;
 
 export function ConflictDialog({ offer }: { offer: ConflictOffer }) {
   const [open, setOpen] = useState(false);
@@ -43,10 +41,7 @@ export function ConflictDialog({ offer }: { offer: ConflictOffer }) {
     setShown({ kind: "loading" });
     void offer.serverVersion().then((server) => {
       if (!current) return;
-      const local = offer.local();
-      setShown(server && local
-        ? { kind: "ready", parts: conflictParts(documentText(local), documentText(server)) }
-        : { kind: "unavailable" });
+      setShown(shownFor(server, offer.local()));
     }).catch(() => { if (current) setShown({ kind: "unavailable" }); });
     return () => { current = false; };
   }, [open, attempt, offer]);
@@ -62,7 +57,7 @@ export function ConflictDialog({ offer }: { offer: ConflictOffer }) {
     }
     setWorking(false);
     if (outcome === "done") setOpen(false);
-    else setError(outcome === "refused" ? t.refused : t.failed);
+    else setError(outcomeMessage(outcome, t));
   };
 
   const ready = shown.kind === "ready";
@@ -71,8 +66,9 @@ export function ConflictDialog({ offer }: { offer: ConflictOffer }) {
       <button type="button" className="btn editor-conflict" onClick={() => { setError(undefined); setOpen(true); }}>
         {t.open}
       </button>
-      <Dialog
-        open={open}
+      {/* Use the workspace's ink and surface together, independent of the sheet theme. */}
+      {open && createPortal(<Dialog
+        open
         title={t.title}
         dismissible={!working}
         onClose={() => setOpen(false)}
@@ -90,6 +86,9 @@ export function ConflictDialog({ offer }: { offer: ConflictOffer }) {
         {shown.kind === "unavailable" ? (
           <p role="alert">{t.unavailable} <Button onClick={() => setAttempt((n) => n + 1)}>{t.retry}</Button></p>
         ) : null}
+        {shown.kind === "signed-out" ? (
+          <p role="alert">{t.signedOutRead} <Button onClick={() => setAttempt((n) => n + 1)}>{t.retry}</Button></p>
+        ) : null}
         {shown.kind === "ready" ? (
           <>
             <p>{t.diffHeading}</p>
@@ -99,7 +98,7 @@ export function ConflictDialog({ offer }: { offer: ConflictOffer }) {
           </>
         ) : null}
         {working ? <p role="status">{t.working}</p> : null}
-      </Dialog>
+      </Dialog>, document.body)}
     </>
   );
 }

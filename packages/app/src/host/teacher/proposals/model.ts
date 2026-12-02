@@ -22,3 +22,9 @@ export const withdrawToast = (decision: Decision, outcome: ActionOutcome, text: 
 
 /** A teacher only withdraws; accepted ones carry the permanent label. */
 export const isAccepted = (s: Pick<Suggestion, "state">): boolean => s.state === "accepted";
+
+/** N-08 variant "prijedlog prihvaćen": how many of the listed proposals the student accepted; null when none. */
+export function acceptedSummary(list: readonly Pick<Suggestion, "state">[]): string | null {
+  const accepted = list.filter(isAccepted).length;
+  return accepted === 0 ? null : t.acceptedSummary(accepted, list.length);
+}

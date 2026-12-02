@@ -3,6 +3,8 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { commentBankMessages as bankText } from "../comment-bank/messages.hr";
+import type { BankSave, CommentBankPort } from "../comment-bank/model";
 import TeacherCommentsPanel, { type BankInsertion } from "./TeacherCommentsPanel";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -11,13 +13,13 @@ let root: Root | null = null;
 let host: HTMLElement | null = null;
 const ANCHOR = { nodeId: "n1", quote: "izmišljeni navod", prefix: "", suffix: "", startHint: 0, endHint: 16 };
 
-const render = async (insert: BankInsertion | null, draft: typeof ANCHOR | null = ANCHOR) => {
+const render = async (insert: BankInsertion | null, draft: typeof ANCHOR | null = ANCHOR, bank?: CommentBankPort) => {
   host ??= document.body.appendChild(document.createElement("div"));
   root ??= createRoot(host);
   await act(async () => {
     root!.render(createElement(TeacherCommentsPanel, {
       documentId: "d1", outcome: { kind: "ok", threads: [] }, placed: [], nodeOrder: [], draft: draft as never, revision: 1,
-      current: () => true, insert, onReload: () => undefined, onDraftDone: () => undefined, onShow: () => undefined,
+      current: () => true, insert, bank, onReload: () => undefined, onDraftDone: () => undefined, onShow: () => undefined,
     }));
   });
 };
@@ -51,5 +53,66 @@ describe("bank insertion into the new comment (WEB-V17-BANK-INSERT)", () => {
     await type("");
     await render({ n: 1, text: "Jedan" });
     expect(field()!.value).toBe("");
+  });
+});
+
+describe("Spremi u banku", () => {
+  const sent: unknown[] = [];
+  const portSaying = (answer: BankSave): CommentBankPort => ({
+    read: async () => ({ kind: "ready", entries: [] }),
+    remove: async () => ({ kind: "removed" }),
+    update: async () => ({ kind: "gone" }),
+    save: async (input) => { sent.push(input); return answer; },
+  });
+  const press = async () => {
+    const button = [...host!.querySelectorAll("button")].find((b) => b.textContent === bankText.saveToBank)!;
+    await act(async () => { button.click(); });
+    await act(async () => {});
+  };
+  const chooseKind = async (value: string) => {
+    const select = host!.querySelector("select")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(select, value);
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  };
+
+  it("sends the written text with the chosen kind and says it was saved", async () => {
+    sent.length = 0;
+    await render(null, ANCHOR, portSaying({ kind: "saved", entry: { id: "n1", kind: "praise", title: "Pohvala", label: null, body: "Dobar uvod." } }));
+    await type("Dobar uvod.");
+    await chooseKind("praise");
+    await press();
+    expect(sent).toEqual([{ text: "Dobar uvod.", kind: "praise", label: null }]);
+    expect(host!.querySelector("[role=status]")?.textContent).toBe(bankText.entrySaved);
+  });
+
+  it("sends nothing while the comment is empty", async () => {
+    sent.length = 0;
+    await render(null, ANCHOR, portSaying({ kind: "unknown" }));
+    const button = [...host!.querySelectorAll("button")].find((b) => b.textContent === bankText.saveToBank)!;
+    expect(button.disabled).toBe(true);
+    expect(sent).toEqual([]);
+  });
+
+  it("tells a full bank (422) in an alert and keeps the written comment", async () => {
+    await render(null, ANCHOR, portSaying({ kind: "full" }));
+    await type("Tekst koji ostaje.");
+    await press();
+    expect(host!.querySelector("form [role=alert]")?.textContent).toBe(bankText.bankFull);
+    expect(field()!.value).toBe("Tekst koji ostaje.");
+  });
+
+  it("tells an expired sign-in and a refusal apart from success", async () => {
+    await render(null, ANCHOR, portSaying({ kind: "signedOut" }));
+    await type("Tekst.");
+    await press();
+    expect(host!.querySelector("form [role=alert]")?.textContent).toBe(bankText.signedOut);
+    act(() => root?.unmount()); host?.remove(); root = null; host = null;
+    await render(null, ANCHOR, portSaying({ kind: "unknown" }));
+    await type("Tekst.");
+    await press();
+    expect(host!.querySelector("form [role=alert]")?.textContent).toBe(bankText.unknown);
+    expect(host!.querySelector("form [role=status]")).toBeNull();
   });
 });

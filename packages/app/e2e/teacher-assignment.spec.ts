@@ -26,7 +26,11 @@ const workApi = `${assignmentApi}/works/${documentId}/work-language`;
 
 async function teacherSession(page: Page) {
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { roles: ["teacher"], institutionName: "Izmišljeni fakultet" },
+    json: {
+      roles: ["teacher"], displayName: null,
+      institution: { slug: "izmisljeni-fakultet", displayName: "Izmišljeni fakultet" },
+      journalScope: "a".repeat(64), sessionTag: "b".repeat(64),
+    },
   }));
   await page.route("**/api/v1/auth/login?*", (route) => route.fulfill({ body: "Lažni AAI@EduHr" }));
 }

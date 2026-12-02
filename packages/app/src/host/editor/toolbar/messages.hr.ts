@@ -137,6 +137,8 @@ export const toolbarBehaviourHr = {
   markAdded: "Odlomak je označen. Oznake su pod gumbom Oznake.",
   markAlready: "Taj je odlomak već označen.",
   markNone: "Stavite pokazivač u odlomak koji želite označiti.",
+  markStart: "početak rada",
+  markEmptyParagraph: "prazan odlomak",
   // ED-101 (prototype toolbar2.js cntHole, cntCmt, cntSrc, tbSend): the counters in the bar and what waits before sending.
   counters: "Što još čeka",
   cntHole: "Za provjeru",

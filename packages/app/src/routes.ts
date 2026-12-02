@@ -17,7 +17,10 @@ import { studentDataDownloadMessages } from "./host/public/student-data-download
 import { publicVerificationHr } from "../../../src/components/public-verification/messages.hr.ts";
 import { VERIFY_PATH } from "./host/public/verify/model";
 import { courseStudentsMessages } from "./host/teacher/n04/messages.hr";
+import { bankPageMessages } from "./host/teacher/comment-bank-page/messages.hr";
+import { groupOverviewMessages } from "./host/teacher/group-overview/messages.hr";
 import { courseAggregateMessages } from "./host/teacher/course-aggregate/messages.hr";
+import { courseCopyMessages } from "./host/teacher/course-copy/messages.hr";
 import { questionnaireExportText } from "./host/teacher/questionnaire-export/messages.hr";
 import { merlinMessages } from "./host/teacher/merlin/messages.hr";
 import { submissionsMessages } from "./host/teacher/submissions/messages.hr";
@@ -51,6 +54,7 @@ import { teacherTeamText } from "./host/teacher/work-team/messages.hr";
 import { teacherPeerReviewText } from "./host/teacher/peer-review/messages.hr";
 import { codeTestsText } from "./host/teacher/code-tests/messages.hr";
 import { analysisPageMessages } from "./host/analysis/messages.hr";
+import { INFO_PAGES } from "./host/public/pages/content.hr";
 
 export { BASES, type Base } from "./bases";
 
@@ -196,8 +200,13 @@ export const PAGES: readonly Page[] = [
   { path: "/nastavnik/kolegiji", label: t.teacherCourses.title, kind: "teacherCourses", roles: ["teacher"], current: "/nastavnik" },
   // WEB-2143: N-04 "Popis studenata", reached from the course card (N-01).
   { path: "/nastavnik/kolegiji/[courseId]/studenti", label: courseStudentsMessages.title, kind: "pending", roles: ["teacher"], current: "/nastavnik" },
+  // FUN-GRUPA-WEB: the teacher's page of one group, reached from the course roster (N-04).
+  { path: "/nastavnik/kolegiji/[courseId]/grupe/[grupa]", label: groupOverviewMessages.titleFallback, kind: "pending", roles: ["teacher"], current: "/nastavnik" },
+  // FUN-BANKA-WEB-STRANICA: the teacher's own comment bank, without opening a work.
+  { path: "/nastavnik/banka-komentara", label: bankPageMessages.title, kind: "pending", roles: ["teacher"], current: "/nastavnik" },
   // PIL-K-ZBIRNO: the course aggregate (N-17), reached from the course roster (N-04).
   { path: "/nastavnik/kolegiji/[courseId]/zbirno", label: courseAggregateMessages.title, kind: "pending", roles: ["teacher"], current: "/nastavnik" },
+  { path: "/nastavnik/kolegiji/[courseId]/prijenos", label: courseCopyMessages.title, kind: "pending", roles: ["teacher"], current: "/nastavnik" },
   // WEB-V18-UPITNIK-IZVOZ: the export of a questionnaire's responses (JSON and CSV); the author's list links here.
   { path: "/nastavnik/upitnici/[questionnaireId]/izvoz", label: questionnaireExportText.title, kind: "pending", roles: ["teacher"], current: "/nastavnik" },
   { path: "/nastavnik/rad/[id]", label: t.liveView.context, kind: "pending", roles: ["teacher"] },
@@ -261,6 +270,8 @@ export const PAGES: readonly Page[] = [
   { path: "/pristupacnost", label: t.shell.accessibilityStatement, kind: "pending", roles: [], public: true },
   // DEMO-1: what the app is and the way to the demo; public, it reads no session.
   { path: "/o-aplikaciji", label: t.landing.demo.pageTitle, kind: "pending", roles: [], public: true },
+  // D-318 (DAN-1574): the five public information pages of the address map; public, they read no session.
+  ...INFO_PAGES.map((page): Page => ({ path: page.path, label: page.title, kind: "pending", roles: [], public: true })),
   // WEB-1302: the student's one-time download; public, the token in the link is the only key.
   { path: "/izvoz-podataka/[token]", label: studentDataDownloadMessages.labels.title, kind: "pending", roles: [], public: true },
   // WEB-2111 (R-41, V-5, C-6): the check of a receipt; public, anyone holding the receipt checks it.
@@ -278,6 +289,14 @@ export type Resolved =
   | { readonly kind: "noRole" }
   | { readonly kind: "notFound" };
 
+/** A faculty address names a view of the existing home, using the slug from /me. */
+export function signedInHome(role: ShellRole | null, institutionSlug: string | null): string {
+  const home = homeHref(role);
+  return institutionSlug !== null && (role === "student" || role === "teacher")
+    ? `/fakultet/${institutionSlug}${home}`
+    : home;
+}
+
 /**
  * What a path shows to a role. "/" leads to the role's own home; a page of
  * another role leads there too, since the server would refuse its reads
@@ -285,8 +304,13 @@ export type Resolved =
  * and for the operator (`accounts`, the session's account kinds) its own page.
  * A page kept for some account kinds refuses every other account.
  */
-export function resolve(route: string, role: ShellRole | null, accounts: readonly SessionRole[] = []): Resolved {
-  const home = homeHref(role);
+export function resolve(
+  route: string,
+  role: ShellRole | null,
+  accounts: readonly SessionRole[] = [],
+  institutionSlug: string | null = null,
+): Resolved {
+  const home = signedInHome(role, institutionSlug);
   const operator = role === null && accounts.includes("network_engineer");
   if (route === "/") {
     if (operator) return { kind: "redirect", to: OPERATOR_HOME };
@@ -297,7 +321,13 @@ export function resolve(route: string, role: ShellRole | null, accounts: readonl
     if (accounts.includes("institution_admin")) return { kind: "redirect", to: PROBLEM_REPORTS };
     return { kind: "notFound" };
   }
-  const page = PAGES.find((p) => pathMatches(p.path, route));
+  const facultyHome = /^\/fakultet\/[a-z0-9-]{2,32}\/(?:zadaci|nastavnik)$/.test(route);
+  if (facultyHome && route !== home) {
+    if (operator) return { kind: "redirect", to: OPERATOR_HOME };
+    return role === null ? { kind: "noRole" } : { kind: "redirect", to: home };
+  }
+  const pagePath = facultyHome ? homeHref(role) : route;
+  const page = PAGES.find((p) => pathMatches(p.path, pagePath));
   if (page === undefined) return { kind: "notFound" };
   if (page.accounts !== undefined) {
     return page.accounts.some((kind) => accounts.includes(kind)) ? { kind: "page", page } : { kind: "redirect", to: NO_ACCESS };

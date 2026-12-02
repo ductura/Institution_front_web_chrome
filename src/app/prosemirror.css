@@ -72,3 +72,14 @@ img.ProseMirror-separator {
 .ProseMirror-focused .ProseMirror-gapcursor {
   display: block;
 }
+
+.ProseMirror [data-cross-reference] {
+  background: var(--well);
+  border-radius: 3px;
+  padding: 0 2px;
+  cursor: pointer;
+}
+
+.ProseMirror [data-reference-missing] {
+  color: var(--error);
+}

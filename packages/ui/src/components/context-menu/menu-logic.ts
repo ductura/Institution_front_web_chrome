@@ -2,7 +2,9 @@
 
 export type MenuEntry =
   | { kind: "heading"; label: string }
-  | { kind: "item"; id: string; label: string; /** Shortcut or note on the right ("Ctrl+C"). */ hint?: string; disabled?: boolean };
+  | { kind: "item"; id: string; label: string; /** Shortcut or note on the right ("Ctrl+C"). */ hint?: string; disabled?: boolean; /** A destructive item: error colour; the owner puts it last, after a separator. */ danger?: boolean }
+  /** A thin line between groups (DIZAJN-PRAVILA 3/10: dangerous items sit apart). Not focusable. */
+  | { kind: "separator" };
 
 export type Point = { x: number; y: number };
 

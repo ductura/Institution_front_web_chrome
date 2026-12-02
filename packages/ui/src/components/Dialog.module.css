@@ -113,3 +113,77 @@
     min-height: 44px;
   }
 }
+
+/* In the writing workspace the approved editor reference uses its own
+   .dialog and #dlg geometry. The same native dialog owns focus and Escape. */
+:global(:root[data-editor-look]) .dialog[aria-modal="true"] {
+  inset: 64px 14px auto;
+  width: min(620px, calc(100vw - 28px));
+  max-width: none;
+  max-height: calc(100dvh - 78px);
+  margin: 0 auto;
+  padding: 20px;
+  gap: 0;
+  border-color: var(--raised-rule);
+  border-radius: var(--radius-lg);
+  background: var(--raised);
+  box-shadow: var(--shadow);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+:global(:root[data-editor-look]) .dialog[aria-modal="true"]::before {
+  content: none;
+}
+
+:global(:root[data-editor-look]) .dialog[aria-modal="true"]::backdrop {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+:global(:root[data-editor-look]) .dialog[aria-modal="true"] > .body {
+  gap: var(--space-1);
+}
+
+:global(:root[data-editor-look]) .dialog[aria-modal="true"] > .body > .title {
+  font-size: 22px;
+  line-height: 1.5;
+  letter-spacing: normal;
+}
+
+:global(:root[data-editor-look]) .dialog[aria-modal="true"] > .actions {
+  flex-flow: row wrap;
+  align-items: center;
+  margin-block-start: var(--space-4);
+  padding-block-start: 0;
+}
+
+:global(:root[data-editor-look]) .dialog[aria-modal="true"] > .actions > * {
+  width: auto;
+}
+
+:global(:root[data-editor-look]) .dialog[aria-modal="true"] > .actions > button[data-tone] {
+  padding-inline: var(--space-3);
+  font-size: 12.5px;
+  font-weight: 500;
+  box-shadow: none;
+  transform: none;
+}
+
+:global(:root[data-editor-look]) .dialog[aria-modal="true"] > .actions > button:is([data-tone="quiet"], [data-tone="secondary"]):not(:disabled, [aria-disabled="true"]) {
+  border-color: var(--rule);
+  background: transparent;
+}
+
+:global(:root[data-editor-look]) .dialog[aria-modal="true"] > .actions > button:is([data-tone="quiet"], [data-tone="secondary"]):hover:not(:disabled, [aria-disabled="true"]) {
+  background: var(--hover);
+}
+
+@media (max-width: 640px) {
+  :global(:root[data-editor-look]) .dialog[aria-modal="true"] {
+    inset: 16px 8px auto;
+    width: calc(100vw - 16px);
+    max-height: calc(100dvh - 32px);
+    font-size: 14px;
+  }
+}

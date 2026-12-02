@@ -29,6 +29,11 @@ export type ProcessGap = { readonly previousEndedAt: string; readonly nextStarte
 export const heading = (facts: Pick<Facts, "studentName">): string =>
   `${facts.studentName ?? text.noName}, ${text.workKind}`;
 
+/** "Predano nakon roka": the server's state, or the signed receipt saying so (N-06 variant "nakon-roka"). */
+export const isLate = (facts: Pick<Facts, "state" | "receipt">): boolean =>
+  facts.state === "nakon_roka" || (isSubmittedState(facts.state) && facts.receipt?.afterDeadline === true);
+const isSubmittedState = (state: ServerState): boolean => state === "predano" || state === "nakon_roka";
+
 export const isSubmitted = (facts: Pick<Facts, "state">): boolean => facts.state === "predano" || facts.state === "nakon_roka";
 
 export function stateLine(facts: Facts): string {

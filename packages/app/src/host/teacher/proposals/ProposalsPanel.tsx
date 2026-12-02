@@ -11,7 +11,7 @@ import styles from "@/components/teacher/LiveWorkView.module.css";
 
 import { TeacherToastRegion, teacherToastHr, useTeacherToasts } from "../toast";
 import { teacherProposalsMessages as t } from "./messages.hr";
-import { isAccepted, orderedProposals, proposalsStatus, withdrawToast, type ProposalsRead } from "./model";
+import { acceptedSummary, isAccepted, orderedProposals, proposalsStatus, withdrawToast, type ProposalsRead } from "./model";
 
 export default function ProposalsPanel({ documentId, send, current }: {
   documentId: string; send: Transport; current: () => boolean;
@@ -42,6 +42,7 @@ export default function ProposalsPanel({ documentId, send, current }: {
       <h2 id={titleId}>{t.title}</h2>
       <p className={styles.muted}>{editorSuggestionsHr.note}</p>
       {status !== null && <p className={styles.muted} role="status">{status}</p>}
+      {acceptedSummary(list) !== null && <p role="status">{acceptedSummary(list)}</p>}
       {list.map((s) => (
         <div key={s.id}>
           <SuggestionCard suggestion={s} viewer="teacher" onDecide={(d) => decide(s, d)} />

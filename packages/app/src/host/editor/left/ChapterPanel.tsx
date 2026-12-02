@@ -1,7 +1,8 @@
 "use client";
 
-// WEB-2126: the chapter sheet under "Struktura" (prototype rail.js: state chip,
-// ↑↓, "Više radnji ⋯", purpose and note). The thesis moved up into the rail (RailThesis, ED-PROTO-JEDNAKO L6).
+// WEB-2126: the chapter sheet under "Struktura". EDF-1 (ED-PROTO-JEDNAKO L2): as in the prototype (rail.js
+// `hSheet`), the state, ↑↓, purpose, note and the chapter's actions open from the "⋯" on its row; the rail
+// keeps only the chapter's writing help. The thesis moved up into the rail (RailThesis, ED-PROTO-JEDNAKO L6).
 // The "Više radnji" menu is a Popover beside the "…" it was asked from (L2). The state, purpose, note and
 // thesis stay on this device; nothing here enters the text, the export or a
 // submission. "Pitaj mentora" (ED-48) opens Komentari with a new comment on
@@ -55,12 +56,12 @@ export function ChapterPanel({ workId }: { workId: string }) {
   const [message, setMessage] = useState("");
   const [menu, setMenu] = useState(false);
   const [confirm, setConfirm] = useState(false);
-  const moreButton = useRef<HTMLButtonElement>(null);
-  // What the menu stands beside (the Popover's anchor): the "…" it was asked from, else this sheet's own button.
+  const sheetBox = useRef<HTMLDivElement>(null);
+  // What the menu stands beside (the Popover's anchor): the "…" it was asked from, else this sheet.
   const menuAnchor = useRef<HTMLElement | null>(null);
   // The "…" on a chapter row (ED-PROTOTIP-USKLADI) has put the cursor in that chapter; its menu opens beside it.
   useEffect(() => onChapterMenuRequest((anchor) => {
-    menuAnchor.current = anchor ?? moreButton.current;
+    menuAnchor.current = anchor ?? sheetBox.current;
     setMenu(true);
     setConfirm(false);
   }), []);
@@ -165,17 +166,8 @@ export function ChapterPanel({ workId }: { workId: string }) {
   };
 
   return (
-    <div className={styles.sheet} role="group" aria-label={t.chapter.label}>
+    <div ref={sheetBox} className={styles.sheet} role="group" aria-label={t.chapter.label}>
       {onlyBanner}
-      <div className={styles.row}>
-        <Select label={t.chapter.state} value={state} disabled={!live}
-          options={CHAPTER_STATES.map((s) => ({ value: s, label: t.chapter.states[s] }))}
-          onChange={(e) => { setStates({ ...states, [entry.key]: e.currentTarget.value as ChapterState }); setMessage(t.chapter.saved); }} />
-        <span className={styles.row}>
-          <Button tone="quiet" disabled={!live} aria-keyshortcuts="Alt+Shift+ArrowUp" onClick={() => move("up")}>↑<span className="sr-only"> {t.chapter.moveUp}</span></Button>
-          <Button tone="quiet" disabled={!live} aria-keyshortcuts="Alt+Shift+ArrowDown" onClick={() => move("down")}>↓<span className="sr-only"> {t.chapter.moveDown}</span></Button>
-        </span>
-      </div>
       {/* ED-CIJELI (prototype `.rsheet`: `chOpts`, `chInfo`): words against the goal, the citations, what is still open; the goal and
           the deadline are the server's, and say "nedostupno" when it gives none. Nothing here is made up. */}
       <dl className={styles.facts} data-chapter-facts="" aria-label={t.chapter.info}>
@@ -185,9 +177,25 @@ export function ChapterPanel({ workId }: { workId: string }) {
         <div><dt>{t.chapter.goal}</dt><dd data-unavailable={targets.has(entry.key) ? undefined : ""}>{targets.has(entry.key) ? goalText(targets.get(entry.key)) : t.chapter.goalNone}</dd></div>
         <div><dt>{t.chapter.due}</dt><dd data-unavailable="">{t.chapter.dueUnavailable}</dd></div>
       </dl>
-      <Button ref={moreButton} tone="quiet" aria-expanded={menu} aria-label={t.chapter.moreLabel} onClick={() => { menuAnchor.current = moreButton.current; setMenu(!menu); setConfirm(false); }}>{t.chapter.more}</Button>
       <Popover open={menu} anchor={menuAnchor} label={t.chapter.moreLabel} onClose={closeMenu}>
         <div ref={menuBox} className={styles.menu} role="group" aria-label={t.chapter.moreLabel}>
+          <p className={styles.menuTitle}>{entry.title.trim() === "" ? t.chapter.untitled : entry.title}</p>
+          <div className={`${styles.row} ${styles.stateRow}`}>
+            <Select label={t.chapter.state} value={state} disabled={!live}
+              options={CHAPTER_STATES.map((s) => ({ value: s, label: t.chapter.states[s] }))}
+              onChange={(e) => { setStates({ ...states, [entry.key]: e.currentTarget.value as ChapterState }); setMessage(t.chapter.saved); }} />
+            <span className={styles.row}>
+              <Button tone="quiet" className={styles.mini} disabled={!live} aria-keyshortcuts="Alt+Shift+ArrowUp" onClick={() => move("up")}>↑<span className="sr-only"> {t.chapter.moveUp}</span></Button>
+              <Button tone="quiet" className={styles.mini} disabled={!live} aria-keyshortcuts="Alt+Shift+ArrowDown" onClick={() => move("down")}>↓<span className="sr-only"> {t.chapter.moveDown}</span></Button>
+            </span>
+          </div>
+          {/* Saved on each change as well: a click outside closes the menu before the field could lose its focus. */}
+          <TextArea label={t.chapter.purpose} hint={t.chapter.purposeHint} rows={2} key={`p${entry.key}`} defaultValue={purposes[entry.key] ?? ""} maxLength={2000}
+            onChange={(e) => setPurposes(withText(purposes, entry.key, e.currentTarget.value))}
+            onBlur={() => setMessage(t.chapter.saved)} />
+          <TextArea label={t.chapter.note} hint={t.chapter.noteHint} rows={3} key={`n${entry.key}`} defaultValue={notes[entry.key] ?? ""} maxLength={2000}
+            onChange={(e) => setNotes(withText(notes, entry.key, e.currentTarget.value))}
+            onBlur={() => setMessage(t.chapter.saved)} />
           <Button tone="quiet" disabled={!live || entry.level >= 3} onClick={addSub}>{t.chapter.addSub}</Button>
           <Button tone="quiet" disabled={!live} onClick={rename}>{t.chapter.rename}</Button>
           <Button tone="quiet" disabled={!live || entry.level <= 1} onClick={() => setLevel(-1)}>{t.chapter.raise}</Button>
@@ -203,10 +211,6 @@ export function ChapterPanel({ workId }: { workId: string }) {
           ) : <Button tone="quiet" disabled={!live} onClick={() => setConfirm(true)}>{t.chapter.remove}</Button>}
         </div>
       </Popover>
-      <TextArea label={t.chapter.purpose} hint={t.chapter.purposeHint} rows={2} key={`p${entry.key}`} defaultValue={purposes[entry.key] ?? ""} maxLength={2000}
-        onBlur={(e) => { setPurposes(withText(purposes, entry.key, e.currentTarget.value)); setMessage(t.chapter.saved); }} />
-      <TextArea label={t.chapter.note} hint={t.chapter.noteHint} rows={3} key={`n${entry.key}`} defaultValue={notes[entry.key] ?? ""} maxLength={2000}
-        onBlur={(e) => { setNotes(withText(notes, entry.key, e.currentTarget.value)); setMessage(t.chapter.saved); }} />
       <ChapterHelp input={{ chapters: help.chapters, thesis: thread.question, roles: workNotes.roles }} chapterId={entry.key}
         notes={workNotes} editable={live} sourceLabels={help.sourceLabels[entry.key] ?? []}
         onRole={(role) => keepNotes(withRole(workNotes, entry.key, role))}

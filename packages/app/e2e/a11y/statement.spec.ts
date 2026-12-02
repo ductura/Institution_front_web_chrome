@@ -3,6 +3,7 @@
 // model statement the Croatian law asks for and the reference to EN 301 549,
 // is reached from the shell of every role, reads in both interface languages
 // and reflows at 320 px. Invented data only.
+import { openAccountMenu } from "../rail-izbornik";
 import { expect, test } from "@playwright/test";
 
 import { messagesEn as interfaceEn } from "../../../../locales/en.ts";
@@ -57,6 +58,7 @@ for (const role of ["student", "teacher", "institution_admin"] as const) {
   test(`the shell of the ${role} links to the statement`, async ({ page }) => {
     await fakeServer(page, role);
     await page.goto("/aplikacija/");
+    await openAccountMenu(page);
     const link = page.getByRole("complementary").getByRole("link", { name: "Izjava o pristupačnosti" });
     await expect(link).toHaveAttribute("href", "/aplikacija/pristupacnost");
     await link.click();

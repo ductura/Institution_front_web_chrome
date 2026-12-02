@@ -32,12 +32,12 @@ export function selectionFacts(editor: Editor, version: number | undefined): Sel
 }
 
 /** Runs one action by its id (the bubble's and the right-click menu's ids); unknown ids do nothing. */
-export function useSelectionActions(editor: Editor, workId: string, version: number | undefined): (id: string) => void {
+export function useSelectionActions(editor: Editor | null, workId: string, version: number | undefined): (id: string) => void {
   const [stash, setStash] = useDeviceValue("stash", workId, parseStash, []);
   const toast = useStudentToast();
 
   return useCallback((id: string) => {
-    if (editor.isDestroyed || !editor.isEditable) return;
+    if (!editor || editor.isDestroyed || !editor.isEditable) return;
     const { to } = editor.state.selection;
     const { text } = selectionFacts(editor, version);
     const toClipboard = async (cut: boolean) => {

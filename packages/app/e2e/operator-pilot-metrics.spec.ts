@@ -2,6 +2,7 @@
 // server (page.route). Only an account with network_engineer opens it, and its "/" leads there;
 // every other account is refused without the measures being read. The page shows only the eight
 // aggregates of ops.pilot-metrics.get, with the prototype's states. Invented data only.
+import { openAccountMenu } from "./rail-izbornik";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
 
@@ -46,6 +47,7 @@ test("the operator lands on its own page from the app's home, inside the shell",
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mjerila pilota");
   await expect(page).toHaveTitle("Mjerila pilota, Ductura");
   await expect(page.getByRole("complementary", { name: "Bočna navigacija" })).toBeVisible();
+  await openAccountMenu(page);
   await expect(page.getByRole("button", { name: "Odjava" })).toBeVisible();
   await expect(page.getByText("Ovaj račun još nema ulogu", { exact: false })).toHaveCount(0);
 });

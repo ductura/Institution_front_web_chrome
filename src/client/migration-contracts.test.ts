@@ -41,6 +41,8 @@ function expectedCode(vector: Vector): string {
   const sent = sentCode(vector);
   if (sent === undefined) return vector.name.replaceAll("-", "_");
   if ((status === 429 && sent === "too_many_requests") || (status === 500 && sent === "internal")) return sent;
+  // contracts 3.0.0: a shared code of the package (the idle session), read as sent.
+  if (status === 401 && sent === "session_idle_expired") return sent;
   // Declared by the extract's list for the status, or by the package's schema for it (the extract's list of a
   // published operation can be a description sentence, as for the 409 of a revision request).
   const schema = RESPONSES.get(vector.route)?.[String(status)]?.content?.["application/json"]?.schema;
@@ -134,6 +136,26 @@ describe("WEB-07 temporary API contracts", () => {
     body.courses[0]!.assignments[0]!.unexpectedField = true;
     const api = createApi({ baseUrl: BASE_URL, fetchImpl: responding(vector, body) });
     expect(await api("student.assignments.get", { params: undefined, query: undefined, body: undefined }))
+      .toEqual({ ok: false, status: 200, code: "unexpected" });
+  });
+
+  it("accepts an optional assignment request key without opening teacher course assignments", async () => {
+    const id = "teacher.courses.get";
+    const vector = vectors.find((item) => item.route === id && item.name === "courses")!;
+    const body = structuredClone(vector.response.body) as { courses: { assignments: Record<string, unknown>[] }[] };
+    const assignment = body.courses[0]!.assignments[0]!;
+    for (const requestKey of [undefined, "3a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c09", null]) {
+      if (requestKey === undefined) delete assignment.requestKey;
+      else assignment.requestKey = requestKey;
+      const fetchImpl = responding(vector, body);
+      const api = createApi({ baseUrl: BASE_URL, fetchImpl });
+      expect(await api(id, { params: undefined, query: undefined, body: undefined }))
+        .toEqual({ ok: true, status: 200, body, headers: {} });
+      expect(fetchImpl).toHaveBeenCalledTimes(1);
+    }
+    assignment.unexpectedField = true;
+    const api = createApi({ baseUrl: BASE_URL, fetchImpl: responding(vector, body) });
+    expect(await api(id, { params: undefined, query: undefined, body: undefined }))
       .toEqual({ ok: false, status: 200, code: "unexpected" });
   });
 

@@ -58,8 +58,9 @@ export function pageBreaks(blocks: readonly Block[], pageHeight: number): { brea
   return { breaks, pages: page };
 }
 
+/** On unless the person turned it off (prototype: `S.pgView !== false`). */
 export function readPaged(): boolean {
-  try { return window.localStorage.getItem(KEY) === "1"; } catch { return false; }
+  try { return window.localStorage.getItem(KEY) !== "0"; } catch { return true; }
 }
 
 export function keepPaged(on: boolean): void {

@@ -13,7 +13,13 @@ import AssignmentForm from "./AssignmentForm";
 import { DocumentKindReadBack, kindOf, withDocumentKind } from "./DocumentKindField";
 import { assignmentFormHr as f, documentKindHr as k } from "./messages.hr";
 
+vi.mock("../assignment-facts/publish-recovery", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../assignment-facts/publish-recovery")>(),
+  readPublishSession: async () => ({ scope: "a".repeat(64), mark: { tag: "b".repeat(64), at: Date.now() } }),
+}));
+
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+afterEach(() => sessionStorage.clear());
 // Invented course, assignment and ids.
 const HOST = { base: "/aplikacija", page: { path: "/nastavnik" }, role: "teacher" } as unknown as HostValue;
 const course = { id: "c1", name: "Izmišljeni kolegij", academicYear: "2026./2027.", aiPolicy: "partially_allowed" } as const;

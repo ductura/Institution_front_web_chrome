@@ -1,14 +1,35 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { Drawer } from "@ductura/ui";
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 
-import { PANEL_WIDTHS, RAIL_WIDTHS, loadSettings, type LayoutSettings, DEFAULT_SETTINGS } from "./layout-settings";
+import { BREAKPOINTS, PANEL_WIDTHS, RAIL_WIDTHS, loadSettings, type LayoutSettings, DEFAULT_SETTINGS } from "./layout-settings";
 import styles from "./Layout.module.css";
+
+const wideOnServer = () => false;
+
+export function atMost(width: number) {
+  const query = `(max-width: ${width}px)`;
+  return {
+    subscribe(listener: () => void) {
+      const media = window.matchMedia(query);
+      media.addEventListener("change", listener);
+      return () => media.removeEventListener("change", listener);
+    },
+    snapshot: () => window.matchMedia(query).matches,
+  };
+}
+
+const railQuery = atMost(BREAKPOINTS.rail);
+const panelQuery = atMost(BREAKPOINTS.panel);
+
+type NavigateFromRail = (showDestination: () => void) => void;
 
 export type EditorShellProps = {
   header: ReactNode;
   tools?: ReactNode;
-  rail?: ReactNode;
+  /** Navigation in the rail can close its drawer on a narrow screen. */
+  rail?: ReactNode | ((navigate: NavigateFromRail) => ReactNode);
   panel?: ReactNode;
   status: ReactNode;
   children: ReactNode;
@@ -18,13 +39,14 @@ export type EditorShellProps = {
   closeLabel: string;
 };
 
-export function EditorShellFrame({ header, tools, rail, panel, status, children, controls, className, style, focus }: {
-  header: ReactNode; tools?: ReactNode; rail?: ReactNode; panel?: ReactNode; status: ReactNode;
+export function EditorShellFrame({ header, headerNote, tools, rail, panel, status, children, controls, className, style, focus }: {
+  header: ReactNode; headerNote?: ReactNode; tools?: ReactNode; rail?: ReactNode; panel?: ReactNode; status: ReactNode;
   children: ReactNode; controls?: ReactNode; className?: string; style?: CSSProperties; focus?: boolean;
 }) {
   return <div className={[styles.app, className].filter(Boolean).join(" ")} style={style} data-focus={focus}>
     {/* ED-CIJELI: the one skip link of the page is the root layout's (src/app/layout.tsx, first in tab order); it leads to this main. */}
     <div className={styles.top} data-editor-chrome>{header}</div>
+    {headerNote != null && <div className={styles.headerNote} data-editor-chrome>{headerNote}</div>}
     {tools != null && <div className={styles.tools} data-editor-chrome>{tools}</div>}
     <div className={styles.body}>
       {rail}
@@ -42,37 +64,58 @@ export function EditorShellFrame({ header, tools, rail, panel, status, children,
  * the scrim close them. Widths come from the writer's local choice.
  */
 export default function EditorShell({ header, tools = null, rail = null, panel = null, status, children, railLabel, panelLabel, closeLabel }: EditorShellProps) {
+  const narrowRail = useSyncExternalStore(railQuery.subscribe, railQuery.snapshot, wideOnServer);
+  const narrowPanel = useSyncExternalStore(panelQuery.subscribe, panelQuery.snapshot, wideOnServer);
   const [settings, setSettings] = useState<LayoutSettings>(DEFAULT_SETTINGS);
   const [drawer, setDrawer] = useState<"rail" | "panel" | null>(null);
+  const afterClose = useRef<(() => void) | null>(null);
   useEffect(() => setSettings(loadSettings()), []);
   useEffect(() => {
-    if (drawer === null) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setDrawer(null);
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    if ((drawer === "rail" && !narrowRail) || (drawer === "panel" && !narrowPanel)) setDrawer(null);
+  }, [drawer, narrowRail, narrowPanel]);
+  useEffect(() => {
+    if (drawer !== null) return;
+    const pending = afterClose.current;
+    afterClose.current = null;
+    pending?.();
   }, [drawer]);
 
+  const closeDrawer = () => setDrawer(null);
+  const navigate: NavigateFromRail = (showDestination) => {
+    if (drawer === null) {
+      showDestination();
+      return;
+    }
+    // The chosen chapter can take focus once the modal closes and the sheet is interactive again.
+    afterClose.current = showDestination;
+    closeDrawer();
+  };
+  const railContent = typeof rail === "function" ? rail(navigate) : rail;
   const vars = { "--rail-w": `${RAIL_WIDTHS[settings.rail]}px`, "--panel-w": `${PANEL_WIDTHS[settings.panel]}px` } as CSSProperties;
-  const cls = drawer === "rail" ? styles.railOpen : drawer === "panel" ? styles.panelOpen : undefined;
   return (
-    <EditorShellFrame className={cls} style={vars} header={<>
+    <EditorShellFrame style={vars} header={<>
         {rail !== null && (
-          <button type="button" className={styles.onlyNarrow} aria-label={railLabel} aria-expanded={drawer === "rail"} onClick={() => setDrawer(drawer === "rail" ? null : "rail")}>≡</button>
+          <button type="button" className={styles.onlyNarrow} aria-label={railLabel} aria-expanded={drawer === "rail"}
+            aria-haspopup="dialog" onClick={() => setDrawer("rail")}>≡</button>
         )}
         {header}
         <span className={styles.grow} />
         {panel !== null && (
-          <button type="button" className={styles.onlyMid} aria-label={panelLabel} aria-expanded={drawer === "panel"} onClick={() => setDrawer(drawer === "panel" ? null : "panel")}>▥</button>
+          <button type="button" className={styles.onlyMid} aria-label={panelLabel} aria-expanded={drawer === "panel"}
+            aria-haspopup="dialog" onClick={() => setDrawer("panel")}>▥</button>
         )}
       </>}
       tools={tools !== null ? <div role="toolbar">{tools}</div> : null}
-      rail={rail !== null && <aside className={styles.rail} aria-label={railLabel}>{rail}</aside>}
-      panel={<>
-        {panel !== null && <aside className={styles.panel} aria-label={panelLabel}>
-          <button type="button" className={styles.close} onClick={() => setDrawer(null)}>{closeLabel}</button>
-          {panel}
-        </aside>}
-        <div className={styles.scrim} onClick={() => setDrawer(null)} />
-      </>} status={status}>{children}</EditorShellFrame>
+      rail={rail !== null && !narrowRail && <aside className={styles.rail} aria-label={railLabel}>{railContent}</aside>}
+      panel={panel !== null && !narrowPanel && <aside className={styles.panel} aria-label={panelLabel}>{panel}</aside>}
+      controls={<>
+        {rail !== null && narrowRail && (
+          <Drawer side="left" open={drawer === "rail"} title={railLabel} closeLabel={closeLabel} onClose={closeDrawer}>{railContent}</Drawer>
+        )}
+        {panel !== null && narrowPanel && (
+          <Drawer side="right" open={drawer === "panel"} title={panelLabel} closeLabel={closeLabel} onClose={closeDrawer}>{panel}</Drawer>
+        )}
+      </>}
+      status={status}>{children}</EditorShellFrame>
   );
 }

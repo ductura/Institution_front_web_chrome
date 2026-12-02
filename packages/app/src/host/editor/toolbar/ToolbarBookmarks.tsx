@@ -2,15 +2,20 @@
 
 // ED-102 (prototype toolbar2.js menu-marks): "Oznake" on the bar lists the marked paragraphs, jumps to one, takes one
 // off, and "Označi ovaj odlomak" marks the paragraph at the cursor. Only in this browser, for this work.
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { Button, Popover } from "@ductura/ui";
 import type { Editor } from "@tiptap/core";
 
+import { jumpToBlock } from "../right/jump";
+import { BOOKMARK_VIEW, bookmarkPlugin } from "./bookmark-decorations";
 import { addBookmark, loadBookmarks, placeBookmarks, removeBookmark, saveBookmarks, type Bookmark } from "./bookmarks";
+import { CloseToolbarOverflow } from "./ToolbarBehaviour";
 import { toolbarBehaviourHr as hr } from "./messages.hr";
+import styles from "./ToolbarBookmarks.module.css";
 
 const store = (): Storage | null => { try { return typeof window === "undefined" ? null : window.localStorage; } catch { return null; } };
 const newId = () => `mk-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+const NO_MARKS: readonly Bookmark[] = [];
 
 /** Marks the paragraph at the cursor; says how it went. */
 export function markHere(editor: Editor | null, marks: readonly Bookmark[]): { marks: Bookmark[]; text: string } {
@@ -20,17 +25,40 @@ export function markHere(editor: Editor | null, marks: readonly Bookmark[]): { m
 }
 
 export function ToolbarBookmarks({ editor, work, toast }: { editor: Editor | null; work: string; toast: (text: string) => void }) {
+  const closeOverflow = useContext(CloseToolbarOverflow);
   const anchor = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
-  const [marks, setMarks] = useState<Bookmark[]>([]);
+  const [saved, setSaved] = useState<{ work: string; marks: Bookmark[] }>();
+  const [flashing, setFlashing] = useState<{ work: string; id: string } | null>(null);
+  const marks = saved?.work === work ? saved.marks : NO_MARKS;
   // Read after mount, so the server's markup and the first client render agree.
-  useEffect(() => { setMarks(loadBookmarks(work, store())); }, [work]);
-  const keep = (next: Bookmark[]) => { setMarks(next); saveBookmarks(work, next, store()); };
+  useEffect(() => { setSaved({ work, marks: loadBookmarks(work, store()) }); }, [work]);
+  useEffect(() => {
+    if (!editor || editor.isDestroyed) return;
+    editor.registerPlugin(bookmarkPlugin());
+    return () => { if (!editor.isDestroyed) editor.unregisterPlugin(BOOKMARK_VIEW); };
+  }, [editor]);
+  useEffect(() => {
+    if (!editor || editor.isDestroyed) return;
+    editor.view.dispatch(editor.state.tr.setMeta(BOOKMARK_VIEW, {
+      marks, flashing: flashing?.work === work ? flashing.id : undefined,
+    }).setMeta("addToHistory", false));
+  }, [editor, marks, flashing, work]);
+  useEffect(() => {
+    if (!flashing) return;
+    const timer = setTimeout(() => setFlashing(null), 1700);
+    return () => clearTimeout(timer);
+  }, [flashing]);
+
+  const keep = (marks: Bookmark[]) => { setSaved({ work, marks }); saveBookmarks(work, marks, store()); };
   const placed = open && editor && !editor.isDestroyed ? placeBookmarks(marks, editor.state.doc) : [];
-  const go = (pos: number) => {
+  const go = (mark: Bookmark) => {
     setOpen(false);
     if (!editor || editor.isDestroyed) return;
-    editor.chain().setTextSelection(pos + 1).scrollIntoView().focus().run();
+    const [target] = placeBookmarks([mark], editor.state.doc);
+    if (!target) return;
+    closeOverflow?.();
+    if (jumpToBlock(editor, target.pos)) setFlashing({ work, id: mark.id });
   };
 
   return (
@@ -38,21 +66,28 @@ export function ToolbarBookmarks({ editor, work, toast }: { editor: Editor | nul
       <Button ref={anchor} tone="quiet" data-tool="marks" aria-haspopup="dialog" aria-expanded={open} title={hr.marksTip}
         onClick={() => setOpen((o) => !o)}>{hr.marks}</Button>
       <Popover open={open} anchor={anchor} label={hr.marks} onClose={() => setOpen(false)}>
-        <h3>{hr.marks}</h3>
-        <Button tone="quiet" disabled={!editor?.isEditable} onClick={() => {
+        <h3 className={styles.title}>{hr.marks}</h3>
+        <Button className={styles.item} tone="quiet" disabled={!editor?.isEditable} onClick={() => {
           setOpen(false);
           const done = markHere(editor, marks);
           keep(done.marks);
           toast(done.text);
-        }}>{hr.markAdd} <small>{hr.markAddNote}</small></Button>
+          if (editor && !editor.isDestroyed) editor.view.focus();
+        }}><span>{hr.markAdd}</span><small>{hr.markAddNote}</small></Button>
         {placed.length ? (
-          <ul>{placed.map((m) => (
+          <ul className={styles.list}>{placed.map((m) => (
             <li key={m.id}>
-              <Button tone="quiet" onClick={() => go(m.pos)}>{m.label} <small>{m.where}</small></Button>
-              <Button tone="quiet" aria-label={hr.markRemove} title={hr.markRemove} onClick={() => keep(removeBookmark(marks, m.id))}>✕</Button>
+              <Button className={styles.item} tone="quiet" onClick={() => go(m)}>
+                <span>{m.label || hr.markEmptyParagraph}</span><small>{m.where || hr.markStart}</small>
+              </Button>
+              <Button className={styles.remove} tone="quiet" aria-label={hr.markRemove} title={hr.markRemove} onClick={() => {
+                keep(removeBookmark(marks, m.id));
+                setOpen(false);
+                anchor.current?.focus();
+              }}>✕</Button>
             </li>
           ))}</ul>
-        ) : <p>{hr.marksEmpty}</p>}
+        ) : <p className={styles.empty}>{hr.marksEmpty}</p>}
       </Popover>
     </>
   );

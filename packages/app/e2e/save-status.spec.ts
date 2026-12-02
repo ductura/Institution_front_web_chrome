@@ -79,6 +79,25 @@ test("offline: the chip and the notice say how many changes wait, the region say
   await expect(said(page)).toHaveText(t.saveLevel.offline);
 });
 
+// WEB-SAVE-STATUS-OFFLINE-UZROK: the race typeOffline avoids, forced. A commit leaves online and is never answered;
+// when the network goes, the text is on the device, so the chip says so at once instead of staying on "Sprema se…".
+test("a commit that left before the network went never holds the chip on Sprema se", async ({ page, context }) => {
+  // The work's first commit leaves soon after it opens; the route never answers it.
+  const left = page.waitForRequest("**/api/v1/evidence/commit", { timeout: 20_000 });
+  const editor = await openEditor(page);
+  await left;
+  await context.setOffline(true);
+  await expect(chip(page)).toContainText("Izvan mreže · Spremljeno na uređaju");
+  await expect(chip(page)).not.toContainText("Sprema se");
+  await skipGuide(page);
+  // Typing offline stays on the device; the old request still waits.
+  await editor.click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" Izmišljena rečenica nakon prekida.");
+  await expect(chip(page)).toContainText(/Izvan mreže · Spremljeno na uređaju · čeka slanje: \d+ izmjen/, { timeout: 15_000 });
+  await expect(said(page)).toHaveText(t.saveLevel.offline);
+});
+
 test("network back: Veza je vraćena stays while changes wait and never says the server", async ({ page, context }) => {
   await typeOffline(page, context);
   await context.setOffline(false);

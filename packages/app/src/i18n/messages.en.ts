@@ -65,6 +65,9 @@ export const pageLabelsEn = {
   merlinExport: "Export for Merlin",
   assignmentSubmissions: "Assignment submissions",
   courseStudents: "Student list",
+  groupOverview: "Group overview",
+  commentBankPage: "Comment bank",
+  courseCopy: "Transfer assignments",
   courseAggregate: "Course summary",
   receiptCheck: "Receipt check",
   originThresholds: "Thresholds per origin kind",
@@ -83,6 +86,11 @@ export const pageLabelsEn = {
   isvuImport: "Connection to ISVU (trial source)",
   isvuGrades: "Grade export to ISVU (trial source)",
   analysis: "Statistical analysis",
+  infoDownloads: "Ductura for your computer",
+  infoHelp: "Help",
+  infoContact: "Contact",
+  infoTerms: "Terms of use",
+  infoPrivacy: "Privacy",
   studomatEntry: "Entry from Studomat",
 };
 

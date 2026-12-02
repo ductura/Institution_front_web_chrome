@@ -107,6 +107,13 @@
 .optionLabel mark, .panel mark { background: color-mix(in srgb, var(--accent) 24%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
 .detail { margin-inline-start: auto; color: var(--ink-3); font-size: 12.5px; white-space: nowrap; }
 .empty { margin: 0; padding: 12px 10px; color: var(--ink-3); font-size: 14px; }
+.emptyWithAction { padding-block-end: 4px; }
+.emptyAction {
+  display: block; margin: 0 10px 10px; padding: 4px 0; min-block-size: 32px; border: 0; background: transparent; color: var(--ink-2);
+  font: inherit; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; border-radius: 4px;
+}
+.emptyAction:hover { color: var(--ink); }
+.emptyAction:focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: 2px; }
 
 @media (prefers-reduced-motion: reduce) {
   .root, .field, .count, .clear, .panel, .input { transition: none !important; animation: none !important; }

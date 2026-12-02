@@ -11,6 +11,7 @@
   padding: 0;
   height: 100dvh;
   max-height: none;
+  max-width: 100%;
   border: 0;
   /* Glass (25 Nov 2026, prototype.css). The blur is on a layer under the content,
      so the drawer never becomes the containing block of a fixed popover inside it. */

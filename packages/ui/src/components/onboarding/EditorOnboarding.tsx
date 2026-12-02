@@ -11,58 +11,86 @@ export const editorOnboardingMessages = { hr: onboardingHr, en: onboardingEn };
 
 type Props = {
   locale: keyof typeof editorOnboardingMessages;
+  /** "automatic": the first visit gets a short notice only (EDF-2, P3); "help": the whole guide. */
   mode: "automatic" | "help" | null;
   /** How it was closed: "finish" and "skip" mark the guide seen for the host, "dismiss" (Esc) does not. */
   onClose: (how: "finish" | "skip" | "dismiss") => void;
+  /** "Pokaži vodič" on the notice; without it the guide opens in place. */
+  onExpand?: () => void;
 };
 
-export function EditorOnboarding({ locale, mode, onClose }: Props) {
+export function EditorOnboarding({ locale, mode, onClose, onExpand }: Props) {
   const id = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   const next = useRef<HTMLButtonElement>(null);
   const [step, setStep] = useState(0);
+  const [expanded, setExpanded] = useState(false);
   const t = editorOnboardingMessages[locale];
   const [title, description] = t.steps[step] ?? t.steps[0];
   const last = step === t.steps.length - 1;
   const progress = t.progress.replace("{step}", String(step + 1)).replace("{total}", String(t.steps.length));
+  const notice = mode === "automatic" && !expanded;
 
-  // NF2-P20: focus goes to the heading when the guide opens; one opening by itself never takes it from
-  // a student who is already writing or working in a field.
+  // NF2-P20: focus goes to the heading when the guide is asked for; the notice that comes by itself
+  // never takes the keyboard from the student (EDF-2, P3).
   useEffect(() => {
-    if (mode === null) return;
-    const active = document.activeElement;
-    if (mode === "help" || active === null || active === document.body) heading.current?.focus();
-  }, [mode]);
+    if (mode === "help" || expanded) heading.current?.focus();
+  }, [mode, expanded]);
+
+  // The notice never has focus, so Esc pressed with nothing focused (on the page itself) dismisses it too.
+  // Esc inside the text, a menu or a dialog stays theirs.
+  const closeRef = useRef(close);
+  closeRef.current = close;
+  useEffect(() => {
+    if (!notice) return undefined;
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target;
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (target !== document.body && target !== document.documentElement && target !== document) return;
+      closeRef.current("dismiss");
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [notice]);
 
   function close(how: "finish" | "skip" | "dismiss") {
     setStep(0);
+    setExpanded(false);
     onClose(how);
   }
 
   return <>
     <div aria-live="polite" aria-atomic="true" className={styles.announcement} lang={locale}>
-      {mode && `${step === 0 ? `${t.title}. ${t.duration}. ` : ""}${progress}. ${title}. ${description}`}
+      {mode && (notice ? `${t.title}. ${t.notice}` : `${step === 0 ? `${t.title}. ${t.duration}. ` : ""}${progress}. ${title}. ${description}`)}
     </div>
-    {mode && <section className={styles.guide} lang={locale} aria-labelledby={id} onKeyDown={(event) => {
+    {mode && <section className={notice ? `${styles.guide} ${styles.notice}` : styles.guide} lang={locale} aria-labelledby={id} onKeyDown={(event) => {
       if (event.key === "Escape") {
         event.stopPropagation();
         close("dismiss");
       }
     }}>
       <h2 id={id} ref={heading} tabIndex={-1}>{t.title}</h2>
-      <p>{t.duration} · {progress}</p>
-      <h3>{title}</h3>
-      <p>{description}</p>
-      <div className={styles.actions}>
-        <Button tone="quiet" disabled={step === 0} onClick={() => {
-          if (step === 1) next.current?.focus();
-          setStep(step - 1);
-        }}>
-          {t.previous}
-        </Button>
-        <Button ref={next} onClick={last ? () => close("finish") : () => setStep(step + 1)}>{last ? t.finish : t.next}</Button>
-        <Button tone="quiet" onClick={() => close("skip")}>{t.skip}</Button>
-      </div>
+      {notice ? <>
+        <p>{t.notice}</p>
+        <div className={styles.actions}>
+          <Button onClick={() => (onExpand ? onExpand() : setExpanded(true))}>{t.show}</Button>
+          <Button tone="quiet" onClick={() => close("skip")}>{t.skip}</Button>
+        </div>
+      </> : <>
+        <p>{t.duration} · {progress}</p>
+        <h3>{title}</h3>
+        <p>{description}</p>
+        <div className={styles.actions}>
+          <Button tone="quiet" disabled={step === 0} onClick={() => {
+            if (step === 1) next.current?.focus();
+            setStep(step - 1);
+          }}>
+            {t.previous}
+          </Button>
+          <Button ref={next} onClick={last ? () => close("finish") : () => setStep(step + 1)}>{last ? t.finish : t.next}</Button>
+          <Button tone="quiet" onClick={() => close("skip")}>{t.skip}</Button>
+        </div>
+      </>}
     </section>}
   </>;
 }

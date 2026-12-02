@@ -11,7 +11,7 @@ vi.mock("@/components/editor/LocalDocument", () => ({ useLocalSignedOut: () => s
 import { DraftPanelHost } from "./DraftPanelHost";
 import { EMPTY_PLAN, type DraftPlan } from "./draft-model";
 import { dropUnsavedMemory, unsavedPlans } from "./unsaved-plans";
-import type { PlanApi, PlanRead, PlanWrite } from "./plan-api";
+import { versionedTestApi, type PlanApi, type PlanRead, type PlanWrite } from "./plan-test-fixture";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -30,7 +30,7 @@ async function mount(plans: PlanApi, storage: Store | null = null, documentId = 
   const el = document.createElement("div");
   document.body.append(el);
   const root = createRoot(el);
-  const render = async () => { await act(async () => { root.render(createElement(DraftPanelHost, { editor: null, documentId, storage, plans })); }); };
+  const render = async () => { await act(async () => { root.render(createElement(DraftPanelHost, { editor: null, documentId, storage, plans: versionedTestApi(plans) })); }); };
   await render();
   const m = { root, el, render };
   mounted.push(m);
@@ -214,7 +214,7 @@ describe("the panel moves on to another work while a write is pending", () => {
     document.body.append(el);
     const root = createRoot(el);
     mounted.push({ root, el, render: async () => undefined });
-    const show = async (documentId: string) => { await act(async () => { root.render(createElement(DraftPanelHost, { editor: null, documentId, storage: null, plans })); }); };
+    const show = async (documentId: string) => { await act(async () => { root.render(createElement(DraftPanelHost, { editor: null, documentId, storage: null, plans: versionedTestApi(plans) })); }); };
     await show("doc-a");
     await type(field(el, "Pitanje rada"), "prvo");
     await leaveField(field(el, "Pitanje rada"));

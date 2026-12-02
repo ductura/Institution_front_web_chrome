@@ -118,14 +118,15 @@ describe("the plan of the Draft panel", () => {
     expect(withQuestion(EMPTY_PLAN, "   ").question).toBeNull();
     expect(planBody(withQuestion(EMPTY_PLAN, " tko? ")).question).toBe("tko?");
   });
-  it("adds a term once per kind, replaces its definition, and refuses blanks", () => {
+  it("keys a term by its spelling, updates its definition and kind, and refuses blanks", () => {
     let plan = withTerm(EMPTY_PLAN, { term: "Ljeto", definition: "godišnje doba", kind: "term" });
     plan = withTerm(plan, { term: "ljeto", definition: "toplo doba", kind: "term" });
+    expect(plan.terms.map((t) => [t.kind, t.definition])).toEqual([["term", "toplo doba"]]);
     plan = withTerm(plan, { term: "Ljeto", definition: "kratica?", kind: "abbreviation" });
-    expect(plan.terms.map((t) => [t.kind, t.definition])).toEqual([["term", "toplo doba"], ["abbreviation", "kratica?"]]);
+    expect(plan.terms.map((t) => [t.kind, t.definition])).toEqual([["abbreviation", "kratica?"]]);
     expect(withTerm(plan, { term: " ", definition: "x", kind: "term" })).toBe(plan);
     expect(withTerm(plan, { term: "x", definition: "", kind: "term" })).toBe(plan);
-    expect(withoutTerm(plan, "abbreviation", "Ljeto").terms).toHaveLength(1);
+    expect(withoutTerm(plan, "abbreviation", "Ljeto").terms).toHaveLength(0);
     const long = withTerm(EMPTY_PLAN, { term: "t".repeat(200), definition: "d".repeat(900), kind: "term" });
     expect(long.terms[0]!.term).toHaveLength(MAX_TERM_LENGTH);
     expect(long.terms[0]!.definition).toHaveLength(MAX_DEFINITION_LENGTH);

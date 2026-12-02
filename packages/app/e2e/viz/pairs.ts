@@ -9,6 +9,7 @@ import { imeScenarija } from "../../test-fakes/viz-scenariji";
 import { ASSIGNMENT_ID as ASSIGNMENT, COURSE_ID } from "../a11y/fake-server";
 import { SCREENS, type Screen } from "../a11y/screens";
 import { pairScreens } from "./ekrani";
+import { slug } from "./slug";
 
 /** The prototype file under VIZ_PROTOTIPOVI and its hash route. */
 export type Proto = { readonly file: string; readonly hash?: string };
@@ -62,9 +63,8 @@ const EXTRA: readonly Screen[] = [
 
 export type Pair = { readonly screen: Screen; readonly proto: Proto | null; readonly slug: string };
 
-/** A file name of the screen: "student: predaja, pregled" → "student-predaja-pregled". */
-export const slug = (name: string) =>
-  name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+/** A file name of the screen (slug.ts; the before/after pass shares it). */
+export { slug };
 
 export const PAIRS: readonly Pair[] = pairScreens(SCREENS, EXTRA).map((screen) => ({ screen, proto: PROTO[screen.name] ?? null, slug: slug(screen.name) }));
 

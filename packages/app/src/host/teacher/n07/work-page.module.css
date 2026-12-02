@@ -60,6 +60,7 @@
 .paper .openMark { border: 1px dashed var(--rule); border-radius: 3px; padding: 0 4px; color: var(--ink-2); font-size: 14px; }
 
 /* N-10 origin map (.pv-*). */
+.paper[data-map-text] { overflow-wrap: anywhere; }
 .legend { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .legend li { display: flex; gap: 10px; align-items: center; }
 .sw { display: inline-block; width: 36px; height: 12px; flex: none; }
@@ -69,7 +70,11 @@
 .sw.teach { text-decoration: underline wavy var(--ink-2); text-underline-offset: 4px; border-bottom: 0; }
 .sw.open { border: 1px dashed var(--ink-2); border-radius: 3px; height: 16px; }
 .sw.typed { border-left: 3px solid var(--ink-3); }
-.pvLabel { font: 600 11px / 1 var(--ff-ui); color: var(--ink-2); border: 1px solid var(--rule); border-radius: 3px; padding: 1px 4px; margin-left: 4px; vertical-align: 2px; white-space: nowrap; }
+.pvLabel {
+  display: inline-block; box-sizing: border-box; max-inline-size: calc(100% - 4px);
+  font: 600 11px / 1.2 var(--ff-ui); color: var(--ink-2); border: 1px solid var(--rule); border-radius: 3px;
+  padding: 1px 4px; margin-inline-start: 4px; vertical-align: 2px; white-space: normal;
+}
 .off .pvPaste, .off .pvAi, .off .pvImp { border-bottom: 0; }
 .off .pvLabel { display: none; }
 .typedOn p.pvTyped { border-left: 3px solid var(--ink-3); padding-left: 10px; }
