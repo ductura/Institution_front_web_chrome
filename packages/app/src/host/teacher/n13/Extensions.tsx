@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button, DataTable, Select, TextField, type DataTableColumn } from "@ductura/ui";
+import { Button, DataTable, SegmentedControl, Select, TextField, type DataTableColumn } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { createApi, goToSignIn } from "../../../../../../src/client/api";
@@ -54,17 +54,27 @@ export default function N13Extensions({ assignmentId, port = unavailablePort, re
   const students = data?.students ?? null;
   const canPickOne = students !== null && students.length > 0;
   const effective = canPickOne ? scope : "all";
+  const selectedReason = effective === "one" && reasonId === "all" ? "" : reasonId;
+
+  function changeScope(value: string) {
+    if (value === effective) return;
+    if (value === "all") setScope("all");
+    if (value === "one" && canPickOne) {
+      setScope("one");
+      if (reasonId === "all") setReasonId("");
+    }
+  }
 
   async function submit() {
     if (busy) return;
     const dueAt = zagrebInstant(dueLocal);
-    if (dueAt === null || reasonId === "" || (effective === "one" && studentId === "")) {
+    if (dueAt === null || selectedReason === "" || (effective === "one" && studentId === "")) {
       setNote({ tone: "alert", bold: text.missing, rest: null });
       return;
     }
     setBusy(true);
     setNote(null);
-    const outcome = await recordN13(port, assignmentId, { scope: effective, studentId, dueAt, reasonId });
+    const outcome = await recordN13(port, assignmentId, { scope: effective, studentId, dueAt, reasonId: selectedReason });
     setBusy(false);
     if (outcome.kind === "session-expired") return goToSignIn(appHref(base, `/nastavnik/zadatak/${encodeURIComponent(assignmentId)}/produljenje`));
     setNote(noteOf(outcome, students));
@@ -125,11 +135,16 @@ export default function N13Extensions({ assignmentId, port = unavailablePort, re
           )}
           <div className="card" role="group" aria-label={text.formTitle}>
             <fieldset>
-              <legend>{text.scope}</legend>
-              {canPickOne && (
-                <label className="opt"><input type="radio" name="za" value="one" checked={effective === "one"} onChange={() => setScope("one")} /> {text.scopeOne}</label>
-              )}
-              <label className="opt"><input type="radio" name="za" value="all" checked={effective === "all"} onChange={() => { setScope("all"); if (reasonId === "all") setReasonId(""); }} /> {text.scopeAll(students === null ? null : students.length)}</label>
+              <legend aria-hidden="true">{text.scope}</legend>
+              <SegmentedControl
+                label={text.scope}
+                value={effective}
+                options={[
+                  { value: "one", label: text.scopeOne, disabled: !canPickOne },
+                  { value: "all", label: text.scopeAll(students === null ? null : students.length) },
+                ]}
+                onChange={changeScope}
+              />
             </fieldset>
             {students === null && <p className="meta">{text.studentsUnavailable}</p>}
             {effective === "all" ? <p className="note">{text.allNote}</p> : (
@@ -147,7 +162,7 @@ export default function N13Extensions({ assignmentId, port = unavailablePort, re
               label={text.reason}
               placeholder={text.reasonPlaceholder}
               hint={text.reasonHint(effective === "all")}
-              value={reasonId}
+              value={selectedReason}
               options={reasonOptions(effective)}
               onChange={(e) => setReasonId(e.target.value)}
             />

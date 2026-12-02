@@ -110,6 +110,66 @@ test("NZ-6: the filter, by keyboard, keeps one student's extensions and those fo
   await expect(rows).toHaveCount(2);
 });
 
+test("VIZ-POLIR-5: the keyboard scope is sent to the server and cancel sends nothing", async ({ page }) => {
+  await teacher(page);
+  const sent: unknown[] = [];
+  await page.route(`**/api/v1/teacher/assignments/${A1}/deadline-extensions`, (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    const body = route.request().postDataJSON() as {
+      scope: "one" | "all"; studentId?: string; dueAt: string; reasonId: string;
+    };
+    sent.push(body);
+    return route.fulfill(json({
+      extension: { ...EXTENSIONS[0], ...body, studentId: body.studentId ?? null },
+      existingSubmissionsUnchanged: false,
+    }, 201));
+  });
+
+  await page.goto(`/aplikacija/nastavnik/zadatak/${A1}/produljenje`);
+  const scope = page.getByRole("group", { name: "Za koga", exact: true });
+  const one = scope.getByRole("button", { name: "Jedan student" });
+  const all = scope.getByRole("button", { name: "Svi studenti zadatka (3)" });
+  const student = page.getByLabel("Student", { exact: true });
+  const due = page.getByLabel("Novi rok", { exact: true });
+  const reason = page.getByLabel("Razlog", { exact: true });
+  const save = page.getByRole("button", { name: "Zabilježi produljenje" });
+
+  await expect(one).toHaveAttribute("aria-pressed", "true");
+  await one.focus();
+  await page.keyboard.press("Tab");
+  await expect(all).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(all).toHaveAttribute("aria-pressed", "true");
+  await expect(student).toBeHidden();
+  await reason.selectOption("all");
+  await all.press("Shift+Tab");
+  await expect(one).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(reason).toHaveValue("");
+  await expect(reason.locator('option[value="all"]')).toHaveCount(0);
+
+  await student.selectOption(S1);
+  await due.fill("2099-12-24T23:59");
+  await reason.selectOption("technical");
+  await save.click();
+  await expect(page.getByText("Produljenje je zabilježeno.", { exact: true })).toBeVisible();
+
+  await all.press("Space");
+  await due.fill("2099-12-25T23:59");
+  await reason.selectOption("all");
+  await save.click();
+  await expect(page.getByText("Produljenje je zabilježeno.", { exact: true })).toBeVisible();
+  expect(sent).toEqual([
+    { scope: "one", studentId: S1, dueAt: "2099-12-24T22:59:00.000Z", reasonId: "technical" },
+    { scope: "all", dueAt: "2099-12-25T22:59:00.000Z", reasonId: "all" },
+  ]);
+
+  const cancel = page.getByRole("link", { name: "Odustani" });
+  await expect(cancel).toHaveAttribute("href", "/aplikacija/nastavnik");
+  await cancel.click();
+  await expect(page).toHaveURL(/\/aplikacija\/nastavnik\/?$/u);
+  expect(sent).toHaveLength(2);
+});
 for (const width of [390, 1280]) {
   for (const theme of ["dark", "light"] as const) {
     test(`axe and keyboard focus: NZ-7a preview and NZ-6 list, ${width} px, ${theme}`, async ({ page }) => {
