@@ -28,8 +28,9 @@ describe("ED-09 Pravila za ovaj zadatak", () => {
     expect(out.match(/aria-hidden="true">✓</g)).toHaveLength(4);
     expect(out.match(/aria-hidden="true">×</g)).toHaveLength(1);
     expect(out).toContain("transkripcija<span");
-    expect(out).toContain(" · nije dopušteno");
-    expect(out).toContain(" · dopušteno");
+    expect(out).toContain(", nije dopušteno");
+    expect(out).toContain(", dopušteno");
+    expect(out).not.toContain(" · ");
   });
 
   it("says that no purpose is allowed when tools are prohibited", () => {

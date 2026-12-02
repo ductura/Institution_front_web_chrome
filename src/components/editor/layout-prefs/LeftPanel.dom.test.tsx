@@ -52,6 +52,40 @@ it("names the row parts and the same-as-desktop choice in the prototype's words"
   expect(layoutPrefsHr.barTitle(120, 800)).toBe("120 od 800 riječi");
 });
 
+const twoChapters = () => {
+  const heading = (level: number, text: string) => ({ type: "heading", attrs: { level }, content: [{ type: "text", text }] });
+  local.editor = new Editor({ element: document.createElement("div"), extensions: createEditorExtensionsV2(), content: { type: "doc", content: [
+    heading(2, "Prvo izmišljeno poglavlje"), { type: "paragraph", content: [{ type: "text", text: "Dvije riječi." }] }, heading(2, "Drugo izmišljeno poglavlje"),
+  ] } });
+  const host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  return host;
+};
+
+// ED-CIJELI §2.1 (layout B, prototype `.rbdet`): the chapter's details stand once, in a row under the chapter's own row.
+it("layout b: the chapter's details are one row right under the active chapter's row", () => {
+  const host = twoChapters();
+  act(() => root!.render(<LeftPanel layout="b" settings={null} onJump={() => undefined} sections={{ chapter: <p>Izmišljene pojedinosti</p> }} />));
+  const details = host.querySelectorAll("li[data-row-details]");
+  expect(details).toHaveLength(1);
+  expect(details[0]!.textContent).toBe("Izmišljene pojedinosti");
+  expect(details[0]!.previousElementSibling?.tagName).toBe("LI");
+  expect(details[0]!.previousElementSibling?.hasAttribute("data-row-details")).toBe(false);
+  expect([...host.querySelectorAll("p")].filter((p) => p.textContent === "Izmišljene pojedinosti")).toHaveLength(1);
+});
+
+// ED-CIJELI §2.1 (layout C, prototype `.rcm` and `.rbar` in `.rcc`): a card says its words against the goal and draws a bar.
+it("layout c: a chapter card has its words line and a decorative bar", () => {
+  const host = twoChapters();
+  act(() => root!.render(<LeftPanel layout="c" settings={null} onJump={() => undefined} />));
+  const card = [...host.querySelectorAll<HTMLButtonElement>("button[data-chapter]")].find((b) => b.textContent?.includes("Prvo izmišljeno poglavlje"))!;
+  expect(card.querySelector("small")?.textContent).toMatch(/riječi/u);
+  const bar = card.querySelector("[data-row-bar]");
+  expect(bar?.getAttribute("aria-hidden")).toBe("true");
+  expect(bar?.hasAttribute("role")).toBe(false);
+});
+
 it("layout c: the open chapter and each subchapter have their \"…\", which opens the chapter's actions beside it", () => {
   const heading = (level: number, text: string) => ({ type: "heading", attrs: { level }, content: [{ type: "text", text }] });
   local.editor = new Editor({ element: document.createElement("div"), extensions: createEditorExtensionsV2(), content: { type: "doc", content: [
