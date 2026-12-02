@@ -276,8 +276,12 @@ describe("the route's vectors on the fake server", () => {
     const created = vector("created");
     const sent: string[] = [];
     const c = body(created);
-    // The vector names no revision, so it is the plain create (the teacher's, on the work as it stands).
-    expect(await createComment(String(c.documentId), String(c.body), c.anchor as TextAnchor, () => true, through(created, sent))).toBe("ok");
+    // test-fakes 5.0.0 names the revision the teacher was reading (a revision comment); older vectors name none
+    // (the plain create, on the work as it stands). Each is sent by the call that makes exactly that body.
+    const outcome = typeof c.revision === "number"
+      ? await createRevisionComment(String(c.documentId), String(c.body), c.anchor as TextAnchor, c.revision, () => true, through(created, sent))
+      : await createComment(String(c.documentId), String(c.body), c.anchor as TextAnchor, () => true, through(created, sent));
+    expect(outcome).toBe("ok");
     const replied = vector("replied");
     const r = body(replied);
     expect(await replyComment(String(r.threadId), String(r.body), () => true, through(replied, sent))).toBe("ok");
