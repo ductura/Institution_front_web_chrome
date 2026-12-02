@@ -7,6 +7,7 @@ import { createApi, goToSignIn } from "@/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { useHost } from "../../context";
 import { LoadAlert } from "../../states/States";
+import styles from "./QuestionnairePage.module.css";
 import { questionnaireText as t } from "./messages.hr";
 import { buildSheet, emptyField, MAX_TEXT, scaleValues, type Fields } from "./model";
 import { readForm, readList, sendSheet, type Form, type FormRead, type ListRead, type Row } from "./read";
@@ -71,12 +72,12 @@ export default function QuestionnairePage({ call = defaultCall }: { call?: () =>
       {note !== null && (note.tone === "alert" ? <LoadAlert body={note.text} /> : <p role="status">{note.text}</p>)}
       <Card level={2} title={t.listTitle}>
         {rows.length === 0 ? <><h3>{t.noQuestionnaires.title}</h3><p>{t.noQuestionnaires.body}</p></> : (
-          <ul>
+          <ul className={styles.list} role="list">
             {rows.map((row) => (
               <li key={row.id} data-testid="questionnaire">
-                <strong>{row.title}</strong>{" "}
+                <strong>{row.title}</strong>
                 {row.participated
-                  ? <><Tag tone="accent">{t.filled}</Tag><br /><span>{t.filledHint}</span></>
+                  ? <><Tag tone="accent">{t.filled}</Tag><span className={styles.hint}>{t.filledHint}</span></>
                   : <Button tone="quiet" disabled={sending} aria-label={t.fillAria.replace("{title}", row.title)} onClick={() => { setNote(null); setOpenId(row.id); }}>{t.fill}</Button>}
               </li>
             ))}
