@@ -23,16 +23,16 @@ Odluka vlasnika (Daniel, 1. 12. 2026.): editor se dovršava u **jednom PR-u** (g
 Brojevi su iz „PRIJEDLOG ZADATAKA” u `paritet-editor-2.md`. Kvačica znači „uglavnom gotovo” prema reviziji 1. 12.; ostatak se zatvara kroz retke u `paritet-editor-3.md`.
 
 - [x] 25 Lažni poslužitelj: VIZ „puno” otvara editor (`/me` s `journalScope` i `sessionTag`)
-- [ ] 1 Alatna traka: `behaviour` u `StudentToolbar` (opisi, Više, sklapanje, prilagodba, kontekst, mobilno) (djelomično: ponašanje spojeno, izgled odstupa)
-- [ ] 2 Prečaci: vezati ili skinuti s popisa (djelomično: Alt+F10 nije na novoj traci)
+- [x] 1 Alatna traka: `behaviour` u `StudentToolbar` (opisi, Više, sklapanje, prilagodba, kontekst, mobilno) (`toolbar/ToolbarBehaviour.tsx`, `StudentToolbar.tsx:410-411,508`; paritet r.484 do r.497, r.505, r.509: postoji; r.481, r.501 i r.508 odstupaju i ne spadaju u ovaj korak)
+- [x] 2 Prečaci: vezati ili skinuti s popisa (`toolbar/alt-f10.dom.test.ts`, `shortcuts/shortcut-parity.test.ts`, `shortcut-definitions.ts`; paritet r.486, r.512, r.551 i NOVO Popis prečaca: postoji)
 - [x] 23 Tipografija lista i „Predaja rada” u zaglavlju (`shell/prototype-look.css:211-275`; paritet §1.9 i NOVO §1.2 Predaja rada: postoji)
 - [ ] 9 Preskoči na sadržaj, Traži, poveznica na Podrijetlo (djelomično: preskok je montiran, `EditorPageWork.tsx:317-321`, i Traži radi; poveznica na Podrijetlo čeka Poslužitelja, `routes.ts:197`, paritet B98)
-- [ ] 6 Lijevi panel: redak poglavlja, podnožje raila, rokovi i napredak
-- [ ] 7 Desni panel: brojači, opseg, „Uz tekst”
+- [ ] 6 Lijevi panel: redak poglavlja, podnožje raila, rokovi i napredak (djelomično: redak poglavlja, podnožje i napredak postoje; rok poglavlja čeka Poslužitelja, paritet B103, i „Zahtjevi” čekaju pravila fakulteta)
+- [x] 7 Desni panel: brojači, opseg, „Uz tekst” (`layout-prefs/RightPanel.tsx:3,13,57-61,109-122`, `panel-counts.test.ts`, `right/PregledGroup.tsx:83-84`; paritet §1.11, §2.1 desni panel A/B/C i prune.js obavijesti: postoji)
 - [x] 8 Dijalog „Prilagodi panel”
-- [ ] 16 Izbornici Umetni, Uredi/Oznake, Prikaz
-- [ ] 17 Popoveri oznaka u tekstu
-- [ ] 18 Naredbena paleta i `/` naredbe
+- [ ] 16 Izbornici Umetni, Uredi/Oznake, Prikaz (djelomično: izbornici postoje, r.490, r.492, r.494, r.499; tablica i inačica onemogućene uz razlog dok Poslužitelj ne sprema shemu v4, r.582; pisac izbornika još radi)
+- [ ] 17 Popoveri oznaka u tekstu (djelomično: popoveri za navod i [?] postoje s tekstom prototipa, r.524 i r.525 odstupaju u pojedinostima; privatna bilješka čeka Poslužitelja, r.522)
+- [x] 18 Naredbena paleta i `/` naredbe (`commands/palette.ts`, `toolbar/palette-request.ts`; paritet r.510, r.511, r.550: postoji)
 - [x] 10 Izvori za studenta (`sources-mention/LiteratureList.tsx:76-118`, `SourcesMention.tsx` /fakultet i /sastavnice, `quick-source/server-lookup.ts`; paritet B62, B63, B71, B90, §2.1 kartica Izvori: postoji)
 - [x] 11 Navodi prema izvoru (`citations/CitationPopover.tsx:30-60,95-96` s „Otvori Literaturu”; paritet B37: postoji)
 - [x] 12 Sitnice i „Riješi redom”
@@ -40,9 +40,9 @@ Brojevi su iz „PRIJEDLOG ZADATAKA” u `paritet-editor-2.md`. Kvačica znači 
 - [x] 4 Konzultacije i kriteriji ocjene
 - [x] 5 Pomoć u pisanju (`host/editor/assist/*`) i Nit rada
 - [x] 13 Komentari za studenta
-- [ ] 14 Nastavnik: etape, poruke, Pregled runde
+- [ ] 14 Nastavnik: etape, poruke, Pregled runde (djelomično: Etape, Poruke i Pregled runde su na nastavničkoj stranici, `teacher/work/RoundButton.tsx`; traka nastavnika u editoru je odstupa, r.481; B44 i B46 čekaju Poslužitelja)
 - [x] 15 Pošalji doradu (čeka rutu `send`)
-- [ ] 19 Izjava o AI-ju kao dijalog
+- [x] 19 Izjava o AI-ju kao dijalog (`right/DeclarationEntry.tsx`, `right/declaration-entry.dom.test.ts`, `commands/palette.ts:93`; paritet D78 i odluka 13)
 - [x] 20 „Usporedi s …” kao jedan izbornik (`VersionComparison.tsx`, mode „with”; paritet D36: postoji)
 - [x] 21 Proba predaje: proslijediti podatke (`rehearsalSupplementsFor`; paritet D28: postoji; B73 „potvrdni kod nastaje pri predaji” odstupa po dizajnu)
 - [x] 22 „Kako vidi nastavnik”

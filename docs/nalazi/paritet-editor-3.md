@@ -8,16 +8,16 @@ Osvježenje `paritet-editor-2.md` (23. 11.) nad granom `ed/cijeli-editor` (HEAD 
 |---|---|---|---|---|---|---|---|---|---|
 | A | 58 | 8 | 2 | 2 | 1 | 0 | 0 | 0 | 71 |
 | B | 43 | 20 | 11 | 0 | 0 | 0 | 0 | 0 | 74 |
-| C | 46 | 3 | 8 | 1 | 6 | 1 | 0 | 0 | 65 |
+| C | 46 | 3 | 9 | 0 | 6 | 1 | 0 | 0 | 65 |
 | D | 47 | 7 | 9 | 0 | 0 | 2 | 0 | 0 | 65 |
-| E | 56 | 4 | 2 | 3 | 0 | 0 | 0 | 4 | 69 |
-| **Ukupno** | **250** | **42** | **32** | **6** | **7** | **3** | **0** | **4** | **344** |
+| E | 57 | 9 | 3 | 0 | 0 | 0 | 0 | 0 | 69 |
+| **Ukupno** | **251** | **47** | **34** | **2** | **7** | **3** | **0** | **0** | **344** |
 
 Brojeno skriptom iz stupca „danas” (treći stupac) svakog retka tablice, po dijelovima; „odstupa (po dizajnu)” i „odstupa (odluka vlasnika …)” broje se kao odstupa. Retci koje mentor-pisac još mijenja (B24, B44, B46, B58, D69, D43, D49, D53, B20, C-16, §2.1 Rokovi) uključeni su u trenutnom stanju.
 
 - Regresija: nijedan redak (D28 Proba predaje je riješen).
-- Neprovjereno (E): r.519, r.524, r.525 montirani su, ali sadržaj prema prototipu treba provjeriti uživo; r.554 dvoklik u `StartWork.tsx` nije pronađen.
-- Nedostaje: A (r.522, r.523), C (C-19), E (r.553, §1.3 / §1.12 data-t i data-l, §1.10 .t2add, .t2del, .t2new, #t2gut).
+- Neprovjereno: nijedan redak (r.519, r.524, r.525, r.554 provjereni su prema kodu i prototipu, svi su odstupa).
+- Nedostaje: A (§1.3 / §1.12 data-t i data-l, §1.10 .t2add, .t2del, .t2new, #t2gut). r.522 i C-19 su čeka Poslužitelja, r.523 je postoji, r.553 je odstupa (po dizajnu).
 - Izvan tablica: D89, nastavnik u alatnoj traci nema Etape ni Poruke.
 
 
@@ -255,7 +255,7 @@ Metoda: retci „odstupa” i „nedostaje” (i NOVO s tim ocjenama) iz dijela 
 | C-16 | odstupa | čeka Poslužitelja | left/LeftSectionsHost.tsx:242-260 | Rok dorade i fakultetski rokovi: nema polja u studentskim rutama; tekst „nije dostupno” je pošten. |
 | C-17 | odstupa | postoji | LeftSectionsHost.tsx:500 (ThreadPanel) | Isto kao C-04: tablica i zapažanja cjeline (wholeNotes) postoje u ThreadPanelu. |
 | C-18 | nedostaje | postoji | packages/app/src/host/editor/left/LeftSectionsHost.tsx:368 (StartWizard) | Čarobnjak je montiran. Uvjet „prazan rad” nije potvrđen. |
-| C-19 | nedostaje | nedostaje | assist/messages.hr.ts:245 (samo tekst) | Samo prototip (plus.js newWork). Proizvod nema rutu za dodatni ili poništeni rad (postoji samo `student-work.start.post`, jedan rad po zadatku); gumb se ne crta. Praznina poslužitelja. |
+| C-19 | nedostaje | čeka Poslužitelja | assist/messages.hr.ts:245 (samo tekst) | Čeka Poslužitelja: nema rute za dodatni ili poništeni rad (postoji samo `student-work.start.post`, jedan rad po zadatku), pa se gumb ne crta. |
 | C-23 | odstupa | postoji | bibliography/student/StudentBibliographyHost.tsx:214 | „Za dopuniti” ima gumb „Dopuni” koji otvara uređivanje izvora. |
 | C-24 | nedostaje | odstupa | packages/app/src/host/editor/comments/messages.hr.ts:33,40 („Riješi redom”, „Preskoči”); CommentsPanel.tsx:75 | Obilazak komentara postoji (CommentsHost je u WorkEditorPage). Kopiraj i prijedlog nisu provjereni. |
 | C-25 | odstupa | postoji | packages/app/src/host/editor/comments/CommentsPanel.tsx:29 („Prije i poslije”) | Usporedba prije i poslije je u komentaru. |
@@ -441,11 +441,11 @@ Obuhvaćeno je 67 redaka (ocjena 23. 11. ili NOVO je odstupa/nedostaje). Retci k
 | r.513 Prvi koraci (tbOnb) | odstupa | postoji | packages/ui/src/components/onboarding/messages.hr.ts:12-19; StudentToolbar.tsx:584 | Koraci i tekst obavijesti kao prototip (features.js:434). |
 | r.514 Veličina teksta (S.tz) | nedostaje | postoji | StudentToolbar.tsx:76 (uvoz text-size), 211 (`zoomPercent`/`stepZoom`) | Veličina teksta je u Prikazu. Ponašanje nije provjereno u pregledniku. |
 | r.516 Struktura rada Ctrl+\ | odstupa | postoji | structure-rail.ts:24 (event.key backslash ili code Backslash); live.txt:758 | Ctrl+\ je vezan preko structure-rail. Prijašnji grep je promašio. |
-| r.519 Razine oznaka u tekstu | odstupa | neprovjereno | MarksHost.tsx:40 (CLASS hole/plain/need), 252 (levelNames) | Montirano; vizualna razlika od prototipa nije odlučiva iz koda. |
-| r.522 Popover Privatna bilješka | nedostaje | nedostaje | packages/app/src/host/editor/marks/messages.hr.ts:49-52 | Ugovor nema rute. |
-| r.523 Kartica komentara #t2card | nedostaje | nedostaje | packages/app/src/host/editor/comments/CommentsPanel.tsx:1 | Kartice u dnu ekrana nema. |
-| r.524 Popoveri plain-cite | odstupa | neprovjereno | MarksHost.tsx:79,110-111 | Popover postoji; tekst vs prototip nije uspoređen. |
-| r.525 Popoveri rupe | odstupa | neprovjereno | MarksHost.tsx:78,92 (hole, izvor); marks/messages.hr.ts:40-47 | Popover postoji; tekst vs prototip nije uspoređen. |
+| r.519 Razine oznaka u tekstu | odstupa | odstupa | packages/app/src/host/editor/marks/Marks.module.css:1-3 (.hole, .plain, .need); MarksHost.tsx:40 (CLASS), 252 (levelNames) | Obvezne razine se crtaju: [?] crveno podvučeno s podlogom, navod upisan kao tekst podvučen, zatražena potvrda isprekidanim obrubom. Razine savjet i „odakle je tekst” (hint-claim, hint-long, tekst iz pomoćnika) nisu crtane, vidi B38 i B39. |
+| r.522 Popover Privatna bilješka | nedostaje | čeka Poslužitelja | packages/app/src/host/editor/marks/messages.hr.ts:85-87 (unavailable.note) | Čeka Poslužitelja: privatna bilješka uz tekst nema rute ni polja u dokumentu (Q-6), pa se ni oznaka ni popover ne crtaju. |
+| r.523 Kartica komentara #t2card | nedostaje | postoji | packages/app/src/host/editor/comments/CommentCard.tsx:31-72 (CommentCard), 74 (CommentCardHost); comment-card.ts:27 (cardFits); student/WorkEditorPage.tsx:279; marks/MarksHost.tsx:34-36; testovi comment-card.dom.test.ts, comment-card-host.dom.test.ts | Do 1050 px klik na komentar u tekstu otvara karticu (autor, vrsta, n od m, zadnja dva odgovora, ‹ ›, Odgovori, Riješi ili Ponovno otvori, Esc zatvara); šire otvara grupu Komentari. Raniji redak je bio zastario. |
+| r.524 Popoveri plain-cite | odstupa | odstupa | packages/app/src/host/editor/marks/MarksHost.tsx:111-123; marks/messages.hr.ts (actions.plain*); marks/plain-source.ts | Naslov, uvod, „Izvor iz Vašeg popisa koji odgovara”, „Drugi izvor iz popisa (n)” i poruka bez podudaranja jednaki su prototipu (text2.js plainPop). Razlika: „Dodaj novi izvor…” otvara grupu Izvori bez unaprijed upisanog autora i godine i bez pomoćnog retka. |
+| r.525 Popoveri rupe | odstupa | odstupa | packages/app/src/host/editor/marks/MarksHost.tsx:95-110, 124-135; marks/messages.hr.ts (actions.holeTitle, sourceTitle, sourceIntro) | Naslov i objašnjenja jednaki su prototipu (text2.js holePop). Razlike: u varijanti izvora „Svi izvori (n)” navodi sve izvore bez skupine „Zadnje korišteni”; varijanta „Za provjeru” nema polja „Što treba provjeriti” i „Gdje” (bilješka uz mjesto se ne crta). |
 | r.527 Rub lista (#t2gut) | odstupa | postoji | MarksHost.tsx:226,235 (gutter, data-gutter, gutterDots) | Rub lista s točkama se crta. |
 | r.528 Čisti tekst (Ctrl+Alt+H) | nedostaje | postoji | packages/app/src/host/editor/toolbar/view-menu.ts:43; StudentToolbar.tsx:333 | Stavka u Prikazu i prečac Ctrl+Alt+H (shortcut-definitions cleanText; e2e probe). |
 | r.529 Dijalog slanja mentoru | odstupa | postoji | ReviewHost.tsx:102-104 (SendRevisionDialog); review-model.ts:47-50 | Dijalog se montira jer LIVE_PORT.send postoji. |
@@ -453,8 +453,8 @@ Obuhvaćeno je 67 redaka (ocjena 23. 11. ili NOVO je odstupa/nedostaje). Retci k
 | r.541 Izbornik na desni klik | nedostaje | postoji | selection-bubble/TextMenu.tsx:53 (contextmenu); WorkEditorPage.tsx:177 | Izbornik teksta na desni klik postoji. Raniji grep je tražio samo onContextMenu. |
 | r.550 @ navod, / naredbe | odstupa | postoji | SourcesMention.tsx:14,52,113 (@ i / izbornici, useSlashCommands) | @ i / izbornici postoje. |
 | r.551 Alt+↑/↓ rečenica, Alt+Shift+↑/↓ poglavlje, Ctrl+Alt+M | nedostaje | postoji | packages/editor-core/src/outline/sentence-move.ts:184 (Alt-ArrowUp); src/components/editor/LocalDocument.tsx:429 (ChapterMove, SentenceMove); StudentToolbar.tsx:350 (ED-93, Ctrl+Alt+M) | Sva tri prečaca su vezana. Ponašanje u pregledniku nije provjereno. |
-| r.553 Unutarnje stanje U.* | nedostaje | nedostaje | grep: nema pogodaka | Funkcije su u drugom obliku. |
-| r.554 Dvoklik-potvrda | odstupa | neprovjereno | StartWork.tsx (live.txt:404) | Mjesto dvoklika nije pronađeno u pregledanim retcima; nije odlučivo. |
+| r.553 Unutarnje stanje U.* | nedostaje | odstupa (po dizajnu) | grep: nema pogodaka | U.* je unutarnje stanje prototipa, ne element sučelja; proizvod drži isto u React stanju i pohrani, a vidljive funkcije imaju svoje retke. |
+| r.554 Dvoklik-potvrda | odstupa | odstupa | packages/app/src/host/editor/assist/AssistCards.tsx:139-142; assist/messages.hr.ts:170; sources-mention/messages.hr.ts:34 | Potvrda drugim klikom postoji za „Predloži raspodjelu opsega” (4 s, isti tekst kao prototip) i za uklanjanje citiranog izvora. „Novi prazan rad” je odsutan, vidi C-19. |
 | r.556 Predano: stanja | odstupa | postoji | packages/app/src/host/student/submission/SubmittedWork.tsx; WorkEditorPage.tsx (sheetBody) | Traka „Samo za čitanje: rad je predan.” i tekst predane revizije; kad čitanje padne: „Čeka Poslužitelja: predani tekst se ne može pročitati.” |
 | r.561 Student: Marker, Numerirani popis, Umetni, Uredi | odstupa | postoji | StudentToolbar.tsx | Marker, Numerirani popis, Umetni (Navod, Novi izvor, Tablica, Slika, Fusnota, Za provjeru, Fraza, Inačica, Dijelovi rada) i Uredi su istim redom kao u prototipu. |
 | r.562 Student: Navodi i izvori | odstupa | postoji | SourcesMention.tsx:85,109-114; StudentToolbar.tsx:247 (cite, newSource) | Navodi i izvori dostupni. |
