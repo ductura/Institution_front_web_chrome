@@ -18,7 +18,7 @@ export const workText = {
   // ED-01b: the alert of `greska` is the shared sentence of the cause (src/components/editor/open-failure.ts).
   errorStatus: "Greška pri otvaranju",
   offlineLead: "Bez mreže.",
-  offlineBody: "Tekst se i dalje sprema na ovom uređaju i čeka slanje na poslužitelj kad se veza vrati.",
+  offlineBody: "Tekst se sprema na ovom uređaju. Slanje na poslužitelj nastavlja se kad se mreža vrati.",
   offlineNet: "Bez mreže",
   submittedLead: "Predano {at}.",
   submittedBody: "Rad je predan, pa se ovdje više ne može pisati.",

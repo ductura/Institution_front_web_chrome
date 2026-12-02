@@ -46,7 +46,7 @@ export const comparisonHr = {
   openComments: "Otvori komentare",
   openReview: "Otvori Pregled",
   version: (revision: number, minute: string) =>
-    `Predaja · ${formatMinute.format(new Date(minute))} · verzija ${revision}`,
+    `Predaja, ${formatMinute.format(new Date(minute))}, verzija ${revision}`,
   added: (n: number) => `Dodano ${wordCount(n)}`,
   removed: (n: number) => `Uklonjeno ${wordCount(n)}`,
 };
