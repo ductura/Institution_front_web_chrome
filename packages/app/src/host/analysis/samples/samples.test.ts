@@ -98,5 +98,8 @@ describe("invented sample sets", () => {
     }
     expect(html).toContain("izmišljeni");
     expect(html.match(/<button/g)).toHaveLength(3);
+    expect(html).toMatch(/<ul[^>]*role="list"/);
+    expect(html.match(/<li[ >]/g)).toHaveLength(3);
+    expect(html.match(/data-tone="secondary"/g)).toHaveLength(3);
   });
 });
