@@ -77,6 +77,10 @@ describe("TableSelectionBar (C-60)", () => {
     await act(async () => { cells()[1]!.dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true })); });
     await press("Spoji ćelije");
     expect(selectedTableState(editor)!.merges).toEqual([{ row: 0, column: 0, rowSpan: 1, columnSpan: 2 }]);
+    expect(cells()).toHaveLength(3);
+    await act(async () => { cells()[2]!.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
+    expect(document.querySelector("[data-table-bar-cell]")!.textContent).toBe(tableHr.barCell(2, 2));
+    await act(async () => { cells()[0]!.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
     await press("Razdvoji ćelije");
     expect(selectedTableState(editor)!.merges).toBeUndefined();
   });

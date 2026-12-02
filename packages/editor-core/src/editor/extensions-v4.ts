@@ -345,7 +345,30 @@ function attrsFromHtml(type: BlockAtomType, element: HTMLElement): Record<string
 function drawTable(fields: Record<string, unknown>): DOMOutputSpec {
   const rows = (fields.rows ?? []) as string[][];
   const cell = (r: number) => (fields.header === true && r === 0 ? "th" : "td");
-  const body = rows.map((row, r) => ["tr", {}, ...row.map((text) => [cell(r), {}, text])]);
+  // ED-CIJELI (C-60): a merge is one cell with colspan/rowspan; the cells it covers are not drawn. Cells carry their
+  // grid position so the cell bar still addresses the right one after a merge.
+  const merges = Array.isArray(fields.merges) ? (fields.merges as { row: number; column: number; rowSpan: number; columnSpan: number }[]) : [];
+  const covered = new Set<string>();
+  const spanAt = new Map<string, { rowSpan: number; columnSpan: number }>();
+  for (const m of merges) {
+    spanAt.set(`${m.row},${m.column}`, m);
+    for (let r = m.row; r < m.row + m.rowSpan; r++) for (let c = m.column; c < m.column + m.columnSpan; c++) if (r !== m.row || c !== m.column) covered.add(`${r},${c}`);
+  }
+  const fills = new Map<string, string>(
+    (Array.isArray(fields.cellFills) ? (fields.cellFills as { row: number; column: number; color: string }[]) : []).map((f) => [`${f.row},${f.column}`, f.color]),
+  );
+  const body = rows.map((row, r) => ["tr", {}, ...row.flatMap((text, c) => {
+    const key = `${r},${c}`;
+    if (covered.has(key)) return [];
+    const span = spanAt.get(key);
+    const color = fills.get(key) ?? (fields.header === true && r === 0 && typeof fields.headerFill === "string" ? fields.headerFill : undefined);
+    return [[cell(r), {
+      "data-row": String(r), "data-col": String(c),
+      ...(span && span.columnSpan > 1 ? { colspan: String(span.columnSpan) } : {}),
+      ...(span && span.rowSpan > 1 ? { rowspan: String(span.rowSpan) } : {}),
+      ...(color ? { style: `background-color:${color}` } : {}),
+    }, text]];
+  })]);
   // ED-84: the title stands above the table (its caption) and the source below it, as the dialog promises.
   const caption = typeof fields.title === "string" && fields.title !== "" ? [["caption", {}, fields.title]] : [];
   const table = ["table", {}, ...caption, ["tbody", {}, ...body]];

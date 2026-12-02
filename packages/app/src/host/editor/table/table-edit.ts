@@ -38,6 +38,9 @@ export function cellOfTarget(target: EventTarget | null): Cell | null {
   const element = target instanceof Element ? target.closest("td, th") : null;
   const row = element?.parentElement;
   if (!element || !row || row.tagName !== "TR" || !element.closest('[data-atom="table"]')) return null;
+  // Drawn cells carry their grid position (a merge hides the cells it covers, so child order is not the column).
+  const r = Number(element.getAttribute("data-row")), c = Number(element.getAttribute("data-col"));
+  if (element.hasAttribute("data-row") && Number.isInteger(r) && Number.isInteger(c)) return { row: r, column: c };
   const siblings = row.parentElement ? Array.from(row.parentElement.children) : [];
   return { row: siblings.indexOf(row), column: Array.from(row.children).indexOf(element) };
 }
