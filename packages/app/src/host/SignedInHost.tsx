@@ -142,9 +142,9 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
     return (
       <EditorSignOutSlot>
         <RecoveryOffer base={base} />
-        <StudentToasts><HostContext value={{ base, page, role }}>{children}</HostContext></StudentToasts>
+        <StudentToasts><HostContext value={{ base, page, role, institution: signedIn?.institution ?? null }}>{children}</HostContext></StudentToasts>
       </EditorSignOutSlot>
     );
   }
-  return shell(page.current, <HostContext value={{ base, page, role }}>{children}</HostContext>, false, isNarrow(screenRoute, frameRole), page);
+  return shell(page.current, <HostContext value={{ base, page, role, institution: signedIn?.institution ?? null }}>{children}</HostContext>, false, isNarrow(screenRoute, frameRole), page);
 }

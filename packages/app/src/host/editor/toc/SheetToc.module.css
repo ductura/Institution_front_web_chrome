@@ -63,3 +63,9 @@
   color: var(--ink-3);
   margin: 8px 0 0;
 }
+
+.tkind {
+  margin: 0 0 8px;
+  font-size: 12.5px;
+  color: var(--ink-3);
+}

@@ -15,11 +15,18 @@ import styles from "./SheetToc.module.css";
 
 export type SheetTocLine = { readonly key: string; readonly number: string; readonly title: string; readonly level: number };
 
+/** The caption of the box (prototype `.tkind`): "{kind}, {institution}", a part that is missing left out, null when both are. Comma, never a dot. */
+export function tocCaption(kind: string | undefined, institution: string | null): string | null {
+  const parts = [kind, institution ?? undefined].filter((part): part is string => part !== undefined && part.trim() !== "");
+  return parts.length === 0 ? null : parts.join(", ");
+}
+
 /** The box itself, from its lines; `onSelect` gets the heading's block id. */
-export function SheetTocBox({ lines, onSelect }: { lines: readonly SheetTocLine[]; onSelect: (key: string) => void }) {
+export function SheetTocBox({ lines, onSelect, caption = null }: { lines: readonly SheetTocLine[]; onSelect: (key: string) => void; caption?: string | null }) {
   return (
     <nav className={styles.box} aria-label={t.sheetLabel} data-sheet-toc="">
       <h2 className={styles.title}>{t.sheetTitle}</h2>
+      {caption === null ? null : <p className={styles.tkind}>{caption}</p>}
       {lines.length === 0 ? <p className={styles.note}>{t.sheetEmpty}</p> : (
         <ol className={styles.list}>
           {lines.map((line) => (
@@ -39,11 +46,11 @@ export function SheetTocBox({ lines, onSelect }: { lines: readonly SheetTocLine[
 }
 
 /** The box on the sheet, shown only while "Sadržaj na listu" is on for this person and work. */
-export function SheetToc({ editor, scope, documentId }: { editor: TocEditor | null; scope: string; documentId: string }) {
+export function SheetToc({ editor, scope, documentId, caption = null }: { editor: TocEditor | null; scope: string; documentId: string; caption?: string | null }) {
   const key = sheetTocKey(scope, documentId);
   const on = useSyncExternalStore(subscribeSheetToc, () => readSheetToc(key), () => false);
   const store = useMemo(() => createTocStore(on ? editor : null), [editor, on]);
   const toc = useSyncExternalStore(store.subscribe, store.getSnapshot, () => EMPTY_TOC);
   if (!on) return null;
-  return <SheetTocBox lines={toc.entries} onSelect={(heading) => { if (editor) goToHeading(editor, heading); }} />;
+  return <SheetTocBox caption={caption} lines={toc.entries} onSelect={(heading) => { if (editor) goToHeading(editor, heading); }} />;
 }

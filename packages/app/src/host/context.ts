@@ -7,8 +7,8 @@ import type { ShellRole } from "../../../../src/components/index.ts";
 import type { Base } from "../bases";
 import type { Page } from "../routes";
 
-/** What the host knows when it shows a page: the base, the page of the path and the session's role. */
-export type HostValue = { readonly base: Base; readonly page: Page; readonly role: ShellRole | null };
+/** What the host knows when it shows a page: the base, the page of the path and the session's role and institution (null without a session or a name). */
+export type HostValue = { readonly base: Base; readonly page: Page; readonly role: ShellRole | null; readonly institution: string | null };
 
 export const HostContext = createContext<HostValue | null>(null);
 

@@ -44,7 +44,7 @@ async function mount(path: string, view: "settings" | "assistant") {
   document.body.append(host);
   root = createRoot(host);
   await act(async () => {
-    root!.render(createElement(HostContext.Provider, { value: { base: "/aplikacija", page, role: "admin" } }, createElement(FacultySettingsRoute, { view })));
+    root!.render(createElement(HostContext.Provider, { value: { base: "/aplikacija", page, role: "admin", institution: null } }, createElement(FacultySettingsRoute, { view })));
   });
   await settle();
 }
