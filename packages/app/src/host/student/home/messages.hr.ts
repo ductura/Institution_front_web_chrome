@@ -2,6 +2,13 @@
 // (Ductura_student.html, `pocetna`) and INVENTAR-student §E-2.
 import { coursesText } from "../courses/messages.hr";
 
+export const homeAssignmentsHr = {
+  opensAt: "Otvaranje: {date}",
+  not_started: "Nije započeto",
+  in_progress: "U tijeku",
+  returned: "Vraćeno na doradu",
+} as const;
+
 export const homeText = {
   heading: "Vaš studentski",
   headingEm: "prostor",

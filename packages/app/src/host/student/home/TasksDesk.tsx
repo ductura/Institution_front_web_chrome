@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { appHref } from "../../../../../../src/components/index.ts";
 import type { Base } from "../../../bases";
+import { useLocale } from "../../../i18n";
 import { counts, courseSlot, groupByCourse, matchesFilter, matchesQuery, type DeskFilter } from "./desk";
 import { protoDateTime } from "./format";
 import { homeText as t } from "./messages.hr";
@@ -41,7 +42,10 @@ function Calendar() {
  * an open notice first, a submitted work its receipt, else the work.
  */
 export function Row({ row, now, base }: { row: TaskRow; now: number; base: Base }) {
+  const { homeAssignments } = useLocale().app;
   const { label, primary } = rowAction(row.kind);
+  const state = row.ownerWorkState;
+  const opens = row.opensAt === undefined ? "" : dueText(row.opensAt);
   const near = row.kind === "predano" ? null : nearTag(row.dueAt, now);
   const deadline = deadlineTag(row, now);
   const extension = extensionLine(row, dueText);
@@ -54,6 +58,8 @@ export function Row({ row, now, base }: { row: TaskRow; now: number; base: Base 
         <span className={styles.eyebrow}>{row.course}</span>
         <span className={styles.title}>{row.title}</span>
         <span className={styles.when} id={whenId}>
+          {opens === "" ? null : <time dateTime={row.opensAt}>{homeAssignments.opensAt.replace("{date}", opens)}</time>}
+          {state === undefined || state === "submitted" ? null : <Tag tone={state === "returned" ? "warn" : "neutral"}>{homeAssignments[state]}</Tag>}
           {row.kind === "predano" ? <span>{submittedText(row, dueText)}</span> : dueText(row.dueAt) === "" ? null : <span>{(row.extended ? t.extendedDue : t.due).replace("{due}", dueText(row.dueAt))}</span>}
           {near === null ? null : <Tag tone="warn">{near}</Tag>}
           {deadline === null ? null : <Tag tone={deadline.kind === "late" ? "warn" : "neutral"}>{deadline.text}</Tag>}
