@@ -182,6 +182,9 @@ function Stash({ workId }: Props) {
 function Progress({ dueAt, now = new Date(), milestonesOf }: Due & { now?: Date; milestonesOf?: string }) {
   const due = dueLine(dueAt, now);
   const snap = useWorkSnapshot();
+  const sourcesEditor = useLocalEditor();
+  // ED-CIJELI: the number of sources the work holds, read from the document; "nedostupno" only for a work that carries no source list.
+  const sourceCount = useEditorRead(sourcesEditor, (e) => (Array.isArray(e.state.doc.attrs.sources) ? documentSources({ attrs: { sources: e.state.doc.attrs.sources } }).length : null), null as number | null);
   const targets = useChapterTargets(true);
   const start = useRef<number | null>(null);
   if (start.current === null && snap.headings.length > 0) start.current = snap.total;
@@ -193,7 +196,7 @@ function Progress({ dueAt, now = new Date(), milestonesOf }: Due & { now?: Date;
     <div className={styles.stack}>
       <p>{t.progress.words(snap.total)}, {t.progress.pages(pagesOf(snap.total))}</p>
       <p className={styles.muted}>{t.progress.session(snap.total - (start.current ?? snap.total))}</p>
-      <p className={styles.muted}>{t.progress.sources}: {t.progress.sourcesUnavailable}</p>
+      <p className={styles.muted}>{t.progress.sources}: {sourceCount === null ? t.progress.sourcesUnavailable : sourceCount}</p>
       <p className={styles.muted} data-due={due === null ? undefined : ""}>{t.progress.deadline}: {due ?? t.progress.deadlineUnavailable}</p>
       {goals.length > 0 && <p>{t.progress.goals(met, goals.length)}</p>}
       {current && <p className={styles.muted}>{t.progress.footer(snap.words[snap.current] ?? 0, goal?.min ?? null, goal?.max ?? null)}</p>}
