@@ -27,9 +27,12 @@ export function openCommentsLabel(count: number): string {
  * messages and requests the other side wrote after this person last looked. Reported by the card that reads them;
  * like the comments count, it leaves with the card.
  */
-export const GroupCountReport = createContext<(group: "work", count: number) => void>(() => undefined);
+/** The groups whose tab count a card inside them reports: "work" the fresh messages, "instructions" the checks that block submission. */
+export type CountedGroup = "work" | "instructions";
 
-export function useReportGroupCount(group: "work", count: number): void {
+export const GroupCountReport = createContext<(group: CountedGroup, count: number) => void>(() => undefined);
+
+export function useReportGroupCount(group: CountedGroup, count: number): void {
   const report = useContext(GroupCountReport);
   useEffect(() => { report(group, count); }, [report, group, count]);
   useEffect(() => () => report(group, 0), [report, group]);
@@ -37,4 +40,9 @@ export function useReportGroupCount(group: "work", count: number): void {
 
 export function freshLabel(count: number): string {
   return `${count} ${count === 1 ? "novo" : "novih"}`;
+}
+
+/** Prototype `upute` badge: the number of findings that block the submission. */
+export function blockingLabel(count: number): string {
+  return `${count} ${count === 1 ? "stavka blokira" : "stavki blokira"} predaju`;
 }

@@ -43,6 +43,7 @@ import { AssistantChat } from "../editor/assistant-chat/AssistantChat";
 import PdfExport from "../editor/export/PdfExport";
 import { StatusExtras, beforeSubmissionFor, rehearsalSupplementsFor } from "../editor/status/StatusExtras";
 import { ChapterHints } from "../editor/right/ChapterHints";
+import { UputeGroup } from "../editor/right/UputeGroup";
 import { PregledHost } from "../editor/right/PregledHost";
 import { MentorMount } from "../editor/right/MentorMount";
 import { DeclarationHost } from "../editor/right/DeclarationEntry";
@@ -203,7 +204,9 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
                 <AssistantChat assignmentId={assignmentId} scope={scope} readOnly={submitted || signedOut} />
                 <AssistantRules assignmentId={assignmentId} base={base} />
               </>,
-              instructions: () => <><NoticeInstructions assignmentId={assignmentId} /><RubricCard assignmentId={assignmentId} here={here} /></>,
+              // ED-CIJELI B24/B42: the instructions and the rubric moved to the "Upute" group (prototype panelUpute).
+              upute: ({ editor, documentId }) => <UputeGroup editor={editor} assignmentId={assignmentId} documentId={documentId}
+                task={<><NoticeInstructions assignmentId={assignmentId} /><RubricCard assignmentId={assignmentId} here={here} /></>} />,
               // ED-77: "Sesija pisanja" at the foot of the right panel, kept on this device under the person's scope.
               footer: ({ editor, scope, submitted, signedOut }) => submitted || signedOut ? null
                 : <WritingSessionHost editor={editor} scope={scope} workId={assignmentId} readOnly={false} />,

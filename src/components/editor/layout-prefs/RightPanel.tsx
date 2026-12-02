@@ -10,13 +10,14 @@ import { editorPanelLayoutsHr as t, messagesHr } from "@/lib/i18n/messages.hr";
 import { useLocalEditor } from "../LocalDocument";
 import styles from "../SidePanels.module.css";
 import { useContextAlerts } from "./context-alerts";
-import { GroupCountReport, OpenCommentsReport, freshLabel, openCommentsLabel } from "./panel-counts";
+import { GroupCountReport, OpenCommentsReport, blockingLabel, freshLabel, type CountedGroup, openCommentsLabel } from "./panel-counts";
 import { RIGHT_GROUPS, type PanelGroup, type PanelLayout } from "./preferences";
 
 const icons = {
   sources: "M5 4h9a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h9",
   comments: "M4 5h16v11H10l-4 4v-4H4z",
   review: "M5 6h14M5 12h14M5 18h9",
+  instructions: "M6 3h9l3 3v15H6zM9 11h6M9 15h6M9 7h3",
   work: "M4 12l16-7-6 16-3-6z",
   assistant: "M12 4l1.8 5.2L19 11l-5.2 1.8L12 18l-1.8-5.2L5 11l5.2-1.8zM18.5 15.5v3M17 17h3",
 };
@@ -85,12 +86,15 @@ export function RightPanel({ layout, sections = {}, settings, selection: asked, 
 }) {
   // Reported by the comments card below (useReportOpenComments).
   const [openComments, setOpenComments] = useState(0);
-  const [fresh, setFresh] = useState(0);
-  const reportGroup = useCallback((_group: "work", n: number) => setFresh(n), []);
+  const [counts, setCounts] = useState<Partial<Record<CountedGroup, number>>>({});
+  const reportGroup = useCallback((group: CountedGroup, n: number) => setCounts((prev) => (prev[group] === n ? prev : { ...prev, [group]: n })), []);
+  const fresh = counts.work ?? 0;
+  const blocking = counts.instructions ?? 0;
   const selection = asked === null || groups.includes(asked) ? asked : groups[0] ?? null;
   const count = (group: PanelGroup) =>
     group === "comments" && openComments > 0 ? { value: openComments, label: openCommentsLabel(openComments) }
-      : group === "work" && fresh > 0 ? { value: fresh, label: freshLabel(fresh) } : undefined;
+      : group === "work" && fresh > 0 ? { value: fresh, label: freshLabel(fresh) }
+        : group === "instructions" && blocking > 0 ? { value: blocking, label: blockingLabel(blocking) } : undefined;
   const badge = (group: PanelGroup) => { const c = count(group); return c ? <TabCount {...c} /> : null; };
   const content = (group: PanelGroup) => sections[group] ?? <p className="rail-empty">{t.emptyGroup}</p>;
   const shown = selection ?? (drawer ? groups[0] : null);
