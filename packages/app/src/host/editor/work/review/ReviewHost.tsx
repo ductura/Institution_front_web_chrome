@@ -12,6 +12,7 @@ import { listRevisionRequests } from "../../../../../../../src/client/revision-r
 import { ReviewPanel } from "../../../../../../../src/components/editor/review/ReviewPanel.tsx";
 import SendRevisionDialog from "../../../../../../../src/components/editor/revision/SendRevisionDialog.tsx";
 import ReturnForRevisionDialog from "../../../../../../../src/components/teacher/revision/ReturnForRevisionDialog.tsx";
+import { REVISION_ACTION_EVENT, requestedRevisionAction } from "../../../../../../../src/components/editor/review/revision-action.ts";
 import { VersionComparison } from "../../../../../../../src/components/editor/diff/VersionComparison.tsx";
 import { readSubmittedVersions, type ComparisonApi } from "../../../../../../../src/components/editor/diff/comparison-read.ts";
 
@@ -86,6 +87,14 @@ export function RevisionActionsHost({ documentId, role, today, port = LIVE_PORT 
   const [dialog, setDialog] = useState<"send" | "return" | "compare" | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const notice = roundNotice(view, role, t.roundNotice);
+  // ED-CIJELI D08: the Mentor card's "Pošalji doradu" opens this same dialog; only when the port can send.
+  const canSend = role === "student" && port.send !== undefined;
+  useEffect(() => {
+    if (!canSend) return;
+    const heard = (event: Event) => { if (requestedRevisionAction(event, "send")) setDialog("send"); };
+    window.addEventListener(REVISION_ACTION_EVENT, heard);
+    return () => window.removeEventListener(REVISION_ACTION_EVENT, heard);
+  }, [canSend]);
   const close = () => setDialog(null);
   const unavailable = (text: string) => <p role="status" className={styles.status}>{text}</p>;
   return (

@@ -1,5 +1,6 @@
 "use client";
 
+import { REVISION_ACTION_EVENT, requestedRevisionAction } from "../review/revision-action";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
 import { flushSync } from "react-dom";
 import { Button, CheckActionList, Dialog } from "@ductura/ui";
@@ -125,6 +126,12 @@ function Rehearsal(props: SubmissionRehearsalProps) {
   const [open, setOpen] = useState(false);
   const editor = props.editor;
   const close = useCallback(() => setOpen(false), []);
+  // ED-CIJELI D08: the Mentor card's "Proba predaje" opens this same dialog.
+  useEffect(() => {
+    const heard = (event: Event) => { if (requestedRevisionAction(event, "rehearsal")) setOpen(true); };
+    window.addEventListener(REVISION_ACTION_EVENT, heard);
+    return () => window.removeEventListener(REVISION_ACTION_EVENT, heard);
+  }, []);
   if (!editor || editor.isDestroyed) return null;
   return <>
     <Button tone="quiet" aria-haspopup="dialog" onClick={() => setOpen(true)}>{t.title}</Button>

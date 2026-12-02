@@ -17,6 +17,8 @@ import {
   type ReadingPlace, type ReadingPort, type ReadingWrite, type ReturnNotice, type TasksRead,
 } from "../mentor";
 import { placeOf, positionOf, type PlaceEditor } from "../mentor/own-place";
+import { requestPanel } from "../../../../../../src/components/editor/layout-prefs/open-panel.ts";
+import { requestRevisionAction } from "../../../../../../src/components/editor/review/revision-action.ts";
 import { useMentorCompare } from "./MentorCompare";
 import { ThesisPanel } from "../../thesis/ThesisPanel";
 import { ConsultPanel } from "../work/consult/ConsultPanel";
@@ -191,10 +193,16 @@ export function MentorMount({ assignmentId, documentId, submitted, editor, onOri
   const prep = useMemo(() => prepPort(documentId, readTasks), [documentId]);
   const mark = useMemo(() => readingPort(documentId), [documentId]);
   const placeEditor = editor as unknown as (PlaceEditor & { commands?: { focus(pos?: number): boolean } }) | null;
+  // ED-CIJELI D08: the operations stay where they are (comments, the send dialog, the rehearsal); the card asks for them.
+  const onAction = useCallback((action: string) => {
+    if (action === "walk") requestPanel("comments");
+    else if (action === "sendRevision" || action === "sendForReview") requestRevisionAction("send");
+    else if (action === "rehearsal") requestRevisionAction("rehearsal");
+  }, []);
   const cmp = useMentorCompare({ documentId, replayHref });
   return (
     <>
-      <MentorCard role="student" onOrigin={onOrigin} compare={cmp.compare} state={state} milestones={reads.milestones} messages={reads.messages} slots={reads.slots}
+      <MentorCard role="student" onOrigin={onOrigin} compare={cmp.compare} onAction={onAction} state={state} milestones={reads.milestones} messages={reads.messages} slots={reads.slots}
         seenAt={reads.messages ? seenAtOf("student", reads.messages) : null}
         howText={null} words={words} prep={null}
         said={<SaidPanel read={said} now={new Date()} onShown={onShown} onRetry={() => setAttempt((n) => n + 1)} />}

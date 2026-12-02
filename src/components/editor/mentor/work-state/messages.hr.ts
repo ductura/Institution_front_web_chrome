@@ -15,6 +15,8 @@ export const mentorWorkHr = {
   timelineLoading: "Učitavam vremensku crtu…",
   timelineUnavailable: "Neki događaji trenutačno nisu dostupni.",
   timelineEmpty: "Još nema događaja na vremenskoj crti.",
+  today: "Danas",
+  pastDeadlines: (n: number) => (n === 0 ? "Nijedan rok etape još nije prošao." : `Rokova etapa koji su već prošli: ${n}.`),
   older: "Učitaj starije verzije",
   close: "Zatvori",
   event: {

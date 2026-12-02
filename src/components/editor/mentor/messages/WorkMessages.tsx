@@ -1,13 +1,14 @@
 "use client";
 
 import { Button, Details, TextArea } from "@ductura/ui";
-import { useRef, useState, type FormEvent } from "react";
+import { useMemo, useRef, useState, type FormEvent } from "react";
 
 import { readWorkMessages, sendWorkMessage, type WorkMessage } from "@/client/work-messages";
 import { zagrebParts } from "@/components/summary/zagreb-time";
 
 import { useMentorRead, type MentorAccess } from "../milestones/useMentorRead";
 import { workMessagesHr as t } from "./messages.hr";
+import { freshMessageIds, readMessagesSeen, writeMessagesSeen } from "./seen";
 import styles from "./WorkMessages.module.css";
 
 const VISIBLE = 6;
@@ -19,6 +20,9 @@ export function WorkMessages({ role, ...access }: MentorAccess & { role: WorkMes
   const [sending, setSending] = useState(false);
   const inFlight = useRef(false);
   const messages = data?.messages ?? [];
+  // ED-CIJELI D12: what the other side wrote after this reader last opened the list; read once per mount.
+  const [seenAt] = useState(() => readMessagesSeen(access.documentId, role));
+  const fresh = useMemo(() => freshMessageIds(messages, role, seenAt), [messages, role, seenAt]);
 
   const send = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -44,7 +48,8 @@ export function WorkMessages({ role, ...access }: MentorAccess & { role: WorkMes
     }
   };
 
-  return <Details summary={data ? t.count.replace("{total}", String(messages.length)) : t.heading}>
+  return <Details summary={(data ? t.count.replace("{total}", String(messages.length)) : t.heading) + (fresh.size > 0 ? ` (${fresh.size} ${t.fresh})` : "")}
+    onToggle={(event) => { if (event.currentTarget.open) writeMessagesSeen(access.documentId, role, Date.now()); }}>
     {status === "loading" && <p role="status">{t.loading}</p>}
     {(status === "unavailable" || status === "notFound") && <p role="alert">{t.unavailable}</p>}
     {status === "unavailable" && <Button tone="quiet" onClick={retry}>{t.retry}</Button>}
@@ -53,7 +58,7 @@ export function WorkMessages({ role, ...access }: MentorAccess & { role: WorkMes
         {messages.slice(-VISIBLE).map((message) => {
           const parts = zagrebParts(message.createdAt);
           return <li key={message.id}>
-            <strong>{t.sender[message.senderRole]}</strong>
+            <strong>{t.sender[message.senderRole]}</strong>{fresh.has(message.id) && <> <mark>{t.fresh}</mark></>}
             {parts && <> · <time dateTime={message.createdAt}>{parts.date} {parts.time}</time></>}
             <p>{message.text}</p>
           </li>;

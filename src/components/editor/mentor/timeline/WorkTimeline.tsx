@@ -1,11 +1,11 @@
 "use client";
 
 import { Button, Dialog } from "@ductura/ui";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { readConsultationVersions, type VersionsPage } from "../../../../client/consultation-records";
 import type { WorkMilestone } from "../../../../client/work-milestones";
 import { mentorWorkHr as t } from "../work-state/messages.hr";
-import { readSlots, timelineEvents, type Slot, type TimelineEvent } from "./work-timeline";
+import { pastDeadlines, readSlots, timelineEvents, todayIndex, type Slot, type TimelineEvent } from "./work-timeline";
 
 const date = new Intl.DateTimeFormat("hr-HR", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Zagreb" });
 
@@ -51,6 +51,8 @@ export function WorkTimeline({ documentId, milestones, firstPage, onClose }: {
   const cursor = (pages.at(-1) ?? firstPage)?.nextBeforeRevision;
   const versions = [ ...(firstPage?.versions ?? []), ...pages.flatMap((page) => page.versions) ];
   const events = timelineEvents(milestones ?? [], slots ?? [], versions);
+  const now = Date.now();
+  const today = todayIndex(events, now);
   const loading = milestones === undefined || slots === undefined || firstPage === undefined;
   const unavailable = [milestones, slots, firstPage].includes(null) || pageRead === "error";
   return (
@@ -58,8 +60,13 @@ export function WorkTimeline({ documentId, milestones, firstPage, onClose }: {
       {(loading || pageRead === "loading") && <p role="status">{t.timelineLoading}</p>}
       {unavailable && <p role="alert">{t.timelineUnavailable}</p>}
       {!loading && !unavailable && events.length === 0 && <p role="status">{t.timelineEmpty}</p>}
+      {events.length > 0 && !unavailable && <p>{t.pastDeadlines(pastDeadlines(events, now))}</p>}
       {events.length > 0 && <ol>
-        {events.map((event) => <li key={event.key}><MentorTime at={event.at} /> · {eventLabel(event)}</li>)}
+        {events.map((event, i) => <Fragment key={event.key}>
+          {i === today && <li data-today=""><strong>{t.today}</strong></li>}
+          <li><MentorTime at={event.at} /> · {eventLabel(event)}</li>
+        </Fragment>)}
+        {today === events.length && <li data-today=""><strong>{t.today}</strong></li>}
       </ol>}
       {cursor != null && <Button tone="quiet" disabled={pageRead === "loading"} onClick={() => {
         setPageRead("loading");
