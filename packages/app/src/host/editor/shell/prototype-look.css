@@ -32,6 +32,13 @@
   :root[data-editor-look] [data-editor-chrome] [data-print-open] { display: none; }
 }
 
+/* ED-CIJELI toolbar look: the prototype's `.tb` has a 4 px radius (the shared small radius is 5) and
+   `#tools` is exactly 44 px high, border included. */
+@media (pointer: fine) and (min-width: 1051px) {
+  :root[data-editor-look] [data-editor-chrome] button:not([role="menuitem"], [role="menu"] *, dialog *, [role="dialog"] *) { border-radius: 4px !important; }
+  :root[data-editor-look] [data-editor-chrome]:not([class*="top"]) { box-sizing: border-box; block-size: 44px; min-block-size: 0; }
+}
+
 /* ED-PROTOTIP-USKLADI (3/3): the tools are the prototype's icons (toolbar2.js `IC`, look "i"). The
    words stay in the button, only too small to draw, so every tool keeps its accessible name and its
    tests; the title shows the word on hover. A menu keeps its small ▾ as in the prototype's `.tbc`. */

@@ -47,14 +47,12 @@ const press = (init: KeyboardEventInit) => act(() => {
   document.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }));
 });
 
-describe("EditorPanelLayout: skip link (ED-CIJELI)", () => {
-  it("is the first thing in the frame and leads to the sheet area", () => {
+describe("EditorPanelLayout: skip target (ED-CIJELI)", () => {
+  it("has the sheet area the root layout's one skip link leads to, and no second link", () => {
     width = 1400;
     mount();
-    const link = document.querySelector<HTMLAnchorElement>('a[href="#sadrzaj"]');
-    expect(link?.textContent).toBe("Preskoči na sadržaj");
-    expect(link?.parentElement?.firstElementChild).toBe(link);
     expect(document.querySelector("main#sadrzaj")).not.toBeNull();
+    expect(document.querySelector('a[href="#sadrzaj"]')).toBeNull();
   });
 });
 
