@@ -88,6 +88,8 @@ export type HostSections = {
   footer?: (ctx: HostSectionContext) => ReactNode;
   /** ED-71: what the host shows on the sheet above the text (prototype `#toc`, "Sadržaj na listu"). */
   sheetTop?: (ctx: HostSectionContext) => ReactNode;
+  /** ED-CIJELI: what the host shows on the sheet under the text (prototype `#fnlist`, `#bib`: the notes and "Literatura"). */
+  sheetBottom?: (ctx: HostSectionContext) => ReactNode;
   /** ED-CIJELI D38: the notes of the chapter under the cursor, in the "Uz tekst" layout of the right panel. */
   hints?: (ctx: HostSectionContext) => ReactNode;
 };
@@ -350,6 +352,7 @@ function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, 
       {hostSections?.sheetTop?.(ctx)}
       <span id="tekst-rada" tabIndex={-1} />
       <LocalEditor lastSignedAt={lastSignedAt} />
+      {hostSections?.sheetBottom?.(ctx)}
       {triggers ? triggers({ documentId }) : <TriggerPopover editor={editor} />}
       <EditorHelpDialogs view={view} onClose={() => setView(null)} help={help} documentId={documentId} assignmentId={assignmentId}
         fresh={phase === "ready" && editor?.isEmpty}

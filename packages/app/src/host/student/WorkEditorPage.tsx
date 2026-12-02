@@ -69,6 +69,7 @@ import { StudentToolbar } from "../editor/toolbar/StudentToolbar";
 import { SelectionBubbleHost } from "../editor/selection-bubble/SelectionBubbleHost";
 import { CodeRunMount } from "../editor/code-run/CodeRunPanel";
 import { SheetToc } from "../editor/toc/SheetToc";
+import { SheetLiterature, type LiteratureEditor } from "../editor/bibliography/student/SheetLiterature";
 import { SheetAbbreviations, type AbbreviationsEditor } from "../editor/abbreviations/SheetAbbreviations";
 import type { TocEditor } from "../../../../editor-core/src/outline/index.ts";
 import { leftSectionsFor, RailFooter, StartWorkHost } from "../editor/left/LeftSectionsHost";
@@ -253,6 +254,8 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
                 <SheetToc editor={editor as unknown as TocEditor | null} scope={scope} documentId={documentId} />
                 <SheetAbbreviations editor={editor as unknown as AbbreviationsEditor | null} scope={scope} documentId={documentId} />
               </>,
+              // ED-CIJELI (prototype `#fnlist`, `#bib`): the notes and "Literatura" under the text; the rail card stays.
+              sheetBottom: ({ editor }) => <SheetLiterature editor={editor as unknown as LiteratureEditor | null} assignmentId={assignmentId} />,
             }}
             leftSections={({ documentId }) => ({ ...leftSectionsFor(assignmentId, documentId, read.dueAt, undefined, courseIdOf(assignments, assignmentId) !== null), chapter: <ChapterPanel workId={assignmentId} />,
               footer: <RailFooter range={frame.range} dueAt={read.dueAt} />,

@@ -1,0 +1,77 @@
+// ED-CIJELI: "Literatura" and the notes on the sheet (prototype #bib, #fnlist); every value is invented.
+// @vitest-environment jsdom
+import { createElement as h } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+
+import { citationStyleOf } from "../../citation-styles/catalog";
+import { citationStyleText } from "../../citation-styles/messages.hr";
+import { SheetBibliographyBox, SheetFootnotesBox, SheetLiterature, SheetLiteratureView } from "./SheetLiterature";
+import { bibliographyStudentHr as t } from "./messages.hr";
+import { defaultEffectiveStyle, effectiveStyle } from "./styled-entries";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { getSchema } from "@tiptap/core";
+import { createEditorExtensionsV3 } from "../../../../../../editor-core/src/editor/schema";
+
+const book = (family: string, title: string, year = 2020) =>
+  ({ id: `s-${title}`, type: "book", authors: [{ kind: "person", family, given: "Ana" }], year, title, place: "Zagreb", publisher: "Izmišljena naklada" });
+type Node = { type: string; attrs?: Record<string, unknown>; content?: Node[] };
+const cite = (sourceId: string): Node => ({ type: "citation", attrs: { sourceId } });
+const schema = getSchema(createEditorExtensionsV3());
+const docOf = (sources: unknown[], ...inline: Node[]) => schema.nodeFromJSON({ type: "doc", attrs: { sources },
+  content: [{ type: "paragraph", attrs: { nodeId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" }, content: inline }] }).toJSON();
+const sources = [book("Babić", "Prvi"), book("Anić", "Drugi")];
+
+describe("SheetLiteratureView", () => {
+  it("lists the cited sources under a Literatura heading, with the style note", () => {
+    const html = renderToStaticMarkup(h(SheetLiteratureView, { json: docOf(sources, cite("s-Prvi"), cite("s-Drugi")), shown: defaultEffectiveStyle() }));
+    expect(html).toContain('id="bib"');
+    expect(html).toContain("<h2>Literatura</h2>");
+    expect(html.indexOf("Anić, Ana (2020) Drugi.")).toBeLessThan(html.indexOf("Babić, Ana (2020) Prvi."));
+    expect(html).toContain("stil: FPZG.");
+    expect(html).not.toContain("Brojevi idu redom");
+    expect(html).not.toContain('id="fnlist"');
+  });
+
+  it("says the list builds itself when nothing is cited yet", () => {
+    const html = renderToStaticMarkup(h(SheetLiteratureView, { json: docOf(sources), shown: defaultEffectiveStyle() }));
+    expect(html).toContain(t.sheetEmpty);
+  });
+
+  it("numeric styles say how the numbers go", () => {
+    const shown = effectiveStyle({ kind: "style", id: "ieee", style: citationStyleOf("ieee")! });
+    const html = renderToStaticMarkup(h(SheetLiteratureView, { json: docOf(sources, cite("s-Prvi")), shown }));
+    expect(html).toContain("[1] Babić, Ana (2020) Prvi.");
+    expect(html).toContain("Brojevi idu redom kojim se izvori prvi put spominju.");
+  });
+
+  it("the footnote system adds the numbered notes above Literatura", () => {
+    const shown = effectiveStyle({ kind: "footnote", style: citationStyleOf("fpzg")! });
+    const id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    const json = docOf([{ ...book("Babić", "Prvi"), id }], cite(id), { type: "footnote", attrs: { text: "Izmišljena bilješka" } });
+    const html = renderToStaticMarkup(h(SheetLiteratureView, { json, shown }));
+    expect(html).toContain('id="fnlist"');
+    expect(html).toContain("<sup>1</sup>");
+    expect(html).toContain("<sup>2</sup> Izmišljena bilješka");
+    expect(html).toContain(`stil: ${citationStyleText.footnoteName}.`);
+    expect(html.indexOf('id="fnlist"')).toBeLessThan(html.indexOf('id="bib"'));
+  });
+});
+
+describe("boxes", () => {
+  it("the notes box is absent when there are no notes or the list is unavailable", () => {
+    expect(renderToStaticMarkup(h(SheetFootnotesBox, { list: { kind: "notes", notes: [] } }))).toBe("");
+    expect(renderToStaticMarkup(h(SheetFootnotesBox, { list: { kind: "unavailable" } }))).toBe("");
+  });
+  it("a Literatura entry hangs: the entry class carries the negative text indent", () => {
+    const html = renderToStaticMarkup(h(SheetBibliographyBox, { entries: [{ sourceId: "x", text: "Izmišljeni zapis." }], styleName: "FPZG" }));
+    expect(html).toContain("Izmišljeni zapis.");
+    const css = readFileSync(join(process.cwd(), "src/host/editor/bibliography/student/SheetLiterature.module.css"), "utf8");
+    expect(css).toMatch(/\.entry \{[^}]*padding-left: 1\.6em;[^}]*text-indent: -1\.6em;/);
+    expect(css).toMatch(/\.fnl \{[^}]*border-top: 1px solid var\(--rule\);/);
+  });
+  it("without an editor nothing is drawn", () => {
+    expect(renderToStaticMarkup(h(SheetLiterature, { editor: null }))).toBe("");
+  });
+});

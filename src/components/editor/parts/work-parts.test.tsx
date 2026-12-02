@@ -24,6 +24,7 @@ it("shows the declaration template and keeps disabled text fields out of the dia
       abbreviations: true, romanNumerals: false, endnotes: true, index: false,
     }} />);
   expect(html).toContain("Uključite dijelove koje Vaš fakultet traži.");
+  for (const hint of Object.values(t.hints)) expect(html).toContain(hint);
   expect(html).toContain('placeholder="Tekst za izmišljeni rad."');
   expect(html).toContain("Izmišljeni životopis");
   expect(html).toContain('placeholder="Kratak životopis u trećem licu"');

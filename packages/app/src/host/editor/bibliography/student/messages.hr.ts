@@ -107,4 +107,10 @@ export const bibliographyStudentHr = {
   consultedHeading: "Konzultirana literatura",
   keepDevice: "Popis konzultirane literature čuva se samo na ovom uređaju.",
   planDevice: "Plan se čuva samo na ovom uređaju.",
+  // ED-CIJELI (prototype app.js `#bib`, features.js `#fnlist`): the list and the notes on the sheet, under the text.
+  sheetTitle: "Literatura",
+  sheetEmpty: "Popis se slaže sam iz navoda u tekstu.",
+  sheetNote: (style: string, numbered: boolean) =>
+    `Popis se slaže sam iz navoda u tekstu, stil: ${style}.${numbered ? " Brojevi idu redom kojim se izvori prvi put spominju." : ""}`,
+  sheetNotesLabel: "Bilješke",
 } as const;

@@ -1,6 +1,13 @@
 export const workPartsMessages = {
   title: "Dijelovi rada",
   intro: "Uključite dijelove koje Vaš fakultet traži. Pojavljuju se na listu i u Wordu, na mjestu koje im pripada.",
+  // Prototype acad.js acparts: the short description under each switch.
+  hints: {
+    abbreviations: "Slaže se sam iz teksta.",
+    romanNumerals: "i, ii, iii do početka teksta.",
+    endnotes: "Umjesto fusnota na dnu stranice, u Wordu.",
+    index: "Iz pojmovnika, sa stranicama.",
+  },
   front: "Ispred teksta",
   frontHint: "Naslovnica i sadržaj uvijek su uključeni.",
   back: "Iza teksta",

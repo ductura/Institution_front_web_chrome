@@ -67,7 +67,7 @@ export function WorkPartsDialog({ value, declarationTemplate, initialPart, requi
   }
 
   function toggle(key: "abbreviations" | "romanNumerals" | "endnotes" | "index") {
-    return <Checkbox label={t[key]} checked={draft[key]} onChange={(event) => update(key, event.target.checked)} />;
+    return <Checkbox label={t[key]} checked={draft[key]} hint={t.hints[key]} onChange={(event) => update(key, event.target.checked)} />;
   }
 
   return (
