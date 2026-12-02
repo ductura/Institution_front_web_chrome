@@ -60,6 +60,21 @@ describe("SubmittedWork", () => {
     expect(host.querySelector("blockquote")?.textContent).toBe("Navod");
     expect(host.textContent).toContain("Riječi: ");
   });
+  it("shows a parseable document in a read-only editor with the same schema", async () => {
+    const valid = {
+      schemaVersion: 1,
+      nodes: [
+        { type: "heading", id: "11111111-1111-4111-8111-111111111111", level: 1, children: [{ type: "text", text: "Uvod", marks: [] }] },
+        { type: "paragraph", id: "22222222-2222-4222-8222-222222222222", children: [{ type: "text", text: "podebljano", marks: ["bold"] }] },
+      ],
+    };
+    answer.value = { ok: true, status: 200, body: { revision: 1, document: JSON.stringify(valid) } };
+    const host = await mount("izmisljeni-rad-0004", 1);
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    const surface = host.querySelector('[data-submitted-editor] [contenteditable]');
+    expect(surface?.getAttribute("contenteditable")).toBe("false");
+    expect(host.querySelector("[data-submitted-editor] strong")?.textContent).toBe("podebljano");
+  });
   it("keeps the bar and says it waits for the server when the read fails", async () => {
     answer.value = { ok: false, status: 503, code: "unavailable" };
     const host = await mount("izmisljeni-rad-0004", 3);
