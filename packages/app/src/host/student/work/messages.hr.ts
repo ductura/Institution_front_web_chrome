@@ -20,8 +20,8 @@ export const workText = {
   offlineLead: "Bez mreže.",
   offlineBody: "Tekst se sprema na ovom uređaju. Slanje na poslužitelj nastavlja se kad se mreža vrati.",
   offlineNet: "Bez mreže",
-  submittedLead: "Predano {at}.",
-  submittedBody: "Rad je predan, pa se ovdje više ne može pisati.",
+  submittedLead: "Rad je predan {at}.",
+  submittedBody: "Tekst je zaključan.",
   submittedStatus: "Predano {at}",
   /** E-7a (NF-3 PR-1): the banner's ways on, as in the prototype (R-70, R-55). */
   openReceipt: "Otvori potvrdu o predaji",

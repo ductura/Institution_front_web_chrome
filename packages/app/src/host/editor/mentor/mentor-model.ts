@@ -65,7 +65,7 @@ export function stateView(role: Role, state: WorkState, now: Date): StateView {
     case "revise":
       return {
         headline: t.headline.revise[mine],
-        sub: [dueText(state.due, now), mustText(state.mustOpen)].filter((p) => p !== null).join(" · "),
+        sub: [dueText(state.due, now), mustText(state.mustOpen)].filter((p) => p !== null).join(", "),
         request: state.request,
         actions: student ? (state.mustOpen > 0 ? ["walk"] : ["sendRevision"]) : [],
       };
@@ -74,7 +74,7 @@ export function stateView(role: Role, state: WorkState, now: Date): StateView {
   }
 }
 
-/** "Sljedeća etapa: <ime> · rok <due> (<inDays>)" for the first stage not yet approved. */
+/** "Sljedeća etapa: <ime>, rok <due> (<inDays>)" for the first stage not yet approved. */
 export function nextStageLine(milestones: readonly WorkMilestone[], now: Date): string | null {
   const next = milestones.find((m) => m.state !== "approved");
   if (!next) return null;
@@ -104,9 +104,9 @@ export function prepText(input: PrepInput): string {
   const p = t.prep;
   const first = [input.since === null ? null : fill(p.since, { date: dateText(input.since) }),
     input.changed === null ? null : fill(p.changed, { n: input.changed }),
-    input.resolved === null ? null : fill(p.resolved, { n: input.resolved })].filter((x) => x !== null).join(" · ");
+    input.resolved === null ? null : fill(p.resolved, { n: input.resolved })].filter((x) => x !== null).join(", ");
   const agreed = input.agreed.length === 0 ? [] : [p.agreed, ...input.agreed.map((a) => `${a.done ? "✓" : "○"} ${a.text}`)];
-  const scope = input.words === null ? null : [fill(p.scope, { words: input.words }), input.toReview === null ? null : fill(p.toReview, { n: input.toReview })].filter((x) => x !== null).join(" · ");
+  const scope = input.words === null ? null : [fill(p.scope, { words: input.words }), input.toReview === null ? null : fill(p.toReview, { n: input.toReview })].filter((x) => x !== null).join(", ");
   return [p.title, first, ...agreed, input.openComments === null ? null : fill(p.open, { n: input.openComments }), scope, p.need]
     .filter((line) => line !== null && line !== "").join("\n");
 }

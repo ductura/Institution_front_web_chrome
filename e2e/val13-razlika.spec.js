@@ -191,7 +191,7 @@ if (process.env.DUCTURA_STOG === '1') {
           // The work is locked: opening it again reads only.
           await student.goto(app(`/rad/${assignmentId}`));
           // A submitted work is shown by the read-only frame ("predano"), not by the slides editor.
-          await expect(student.getByText(/^Rad je predan, pa se ovdje više ne može pisati\./)).toBeVisible({ timeout: 30_000 });
+          await expect(student.getByText(/^Rad je predan.*Tekst je zaključan\./)).toBeVisible({ timeout: 30_000 });
           await expect(student.getByRole('textbox', { name: 'Naslov', exact: true })).toHaveCount(0);
         });
 

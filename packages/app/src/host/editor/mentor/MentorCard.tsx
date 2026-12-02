@@ -106,7 +106,7 @@ export function MentorCard(p: MentorCardProps) {
         <p>{p.howText === undefined ? t.stateLoading : p.howText === null ? t.how.unavailable : p.howText.trim() === "" ? t.how.empty : p.howText}</p>
       </Details>
       <div className={styles.abs}>
-        <span>{t.abs.title}: {absStatus(p.words)} · {t.abs.where}</span>
+        <span>{t.abs.title}: {absStatus(p.words)}, {t.abs.where}</span>
         {p.onOpenAbstract && <Button tone="secondary" size="dense" onClick={p.onOpenAbstract}>{t.abs.open}</Button>}
       </div>
     </div>

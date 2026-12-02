@@ -125,7 +125,7 @@ describe("the banner of a submitted work (E-7a, PR-1)", () => {
     const host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);
-    await act(async () => { root?.render(h(SubmittedBanner, { assignmentId: ID, base: "", lead: "Predano 20. 11. 2026., 11:00.", read })); });
+    await act(async () => { root?.render(h(SubmittedBanner, { assignmentId: ID, base: "", lead: "Rad je predan 20. 11. 2026., 11:00.", read })); });
     await act(async () => { await new Promise((done) => setTimeout(done, 0)); });
     return host;
   }
@@ -134,7 +134,7 @@ describe("the banner of a submitted work (E-7a, PR-1)", () => {
 
   it("offers the receipt, and the withdrawal only on the server's word", async () => {
     const open = await mount(async () => ({ kind: "ready", state: { withdrawable: true, receipts: [] } }));
-    expect(open.textContent).toContain(workText.submittedBody);
+    expect(open.textContent).toContain("Tekst je zaključan.");
     expect(links(open)).toEqual([[workText.openReceipt, receipt], [workText.withdraw, `${receipt}#${WITHDRAW_HASH}`]]);
     act(() => root?.unmount());
     const closed = await mount(async () => ({ kind: "ready", state: { withdrawable: false, receipts: [] } }));

@@ -228,7 +228,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               {/* ED-16 (NF2-P14): the one "Povijest i usporedba" dialog, asked by the header, Prikaz, Ctrl+K and the left panel. */}
               <WorkHistoryHost documentId={documentId} replayHref={appHref(base, `/rad/${assignmentId}/reprodukcija`)} />
               <ImportHost documentId={documentId} />
-              <RulesHost role="student" />
+              <RulesHost role="student" assignmentId={assignmentId} />
               <MarksHost />
               {/* ED-98: the comments lit in the text and, up to 1050 px, the card of a tapped comment. */}
               <CommentCardHost documentId={documentId} session={session} />
