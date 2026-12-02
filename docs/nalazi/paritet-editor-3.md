@@ -4,18 +4,23 @@ Osvježenje `paritet-editor-2.md` (23. 11.) nad granom `ed/cijeli-editor` (HEAD 
 
 ## Zbroj
 
-| Dio | postoji | odstupa | nedostaje | odgođeno | regresija | neprovjereno |
-|---|---|---|---|---|---|---|
-| A | 25 | 39 | 7 | 0 | 0 | 0 |
-| B | 15 | 56 | 3 | 0 | 0 | 0 |
-| C | 22 | 29 | 13 | 1 | 0 | 0 |
-| D | 17 | 30 | 10 | 2 | 1 | 0 |
-| E | 28 | 26 | 5 | 0 | 0 | 9 |
-| **Ukupno** | **107** | **180** | **38** | **3** | **1** | **9** |
+| Dio | postoji | odstupa | čeka Poslužitelja | nedostaje | zatvoreno (klijent) | odgođeno | regresija | neprovjereno | redaka |
+|---|---|---|---|---|---|---|---|---|---|
+| A | 58 | 8 | 2 | 2 | 1 | 0 | 0 | 0 | 71 |
+| B | 43 | 20 | 11 | 0 | 0 | 0 | 0 | 0 | 74 |
+| C | 46 | 3 | 8 | 1 | 6 | 1 | 0 | 0 | 65 |
+| D | 47 | 7 | 9 | 0 | 0 | 2 | 0 | 0 | 65 |
+| E | 56 | 4 | 2 | 3 | 0 | 0 | 0 | 4 | 69 |
+| **Ukupno** | **250** | **42** | **32** | **6** | **7** | **3** | **0** | **4** | **344** |
 
-- Regresija: D28 Proba predaje.
-- Neprovjereno (E): r.510–513, 519, 524, 525, 583 su montirani, ali sadržaj prema prototipu treba provjeriti uživo; r.554 dvoklik u `StartWork.tsx` nije pronađen.
+Brojeno skriptom iz stupca „danas” (treći stupac) svakog retka tablice, po dijelovima; „odstupa (po dizajnu)” i „odstupa (odluka vlasnika …)” broje se kao odstupa. Retci koje mentor-pisac još mijenja (B24, B44, B46, B58, D69, D43, D49, D53, B20, C-16, §2.1 Rokovi) uključeni su u trenutnom stanju.
+
+- Regresija: nijedan redak (D28 Proba predaje je riješen).
+- Neprovjereno (E): r.519, r.524, r.525 montirani su, ali sadržaj prema prototipu treba provjeriti uživo; r.554 dvoklik u `StartWork.tsx` nije pronađen.
+- Nedostaje: A (r.522, r.523), C (C-19), E (r.553, §1.3 / §1.12 data-t i data-l, §1.10 .t2add, .t2del, .t2new, #t2gut).
 - Izvan tablica: D89, nastavnik u alatnoj traci nema Etape ni Poruke.
+
+
 ## Revizija dijela A (paritet-editor-2.md, §1, §2.1, §3.1)
 
 Repo: C:\ductura\wt-editor, HEAD 2fcea7dc (ed/cijeli-editor). Samo čitanje, bez izmjena repoa, bez builda i testova.
@@ -99,6 +104,8 @@ Napomena: retci §1.5, §1.6, §1.9 (mjere), §1.7 (tokeni), §1.8, §1.9 (tipog
 | NOVO §1.2 cilj preskakanja main#sadrzaj | — | postoji | src/components/editor/layout/EditorShell.tsx:53; EditorPanelLayout.dom.test.tsx | Cilj main#sadrzaj i jedna poveznica iz korijenskog rasporeda; dvostruka poveznica ljuske uklonjena. |
 
 ## Sažetak
+
+(Brojke ovog odjeljka su iz prvog prolaza; trenutno stanje je u tablici Zbroj na vrhu, brojeno skriptom.)
 
 - postoji: 25
 - odstupa: 39
@@ -206,6 +213,8 @@ Obuhvat: svi retci dijela B čija je ocjena „Danas” bila „odstupa” ili �
 Nema regresija (ocjena „postoji” → lošije) među provjerenima.
 
 ## Brojevi (dio B, 80 redaka u obuhvatu + 5 spot-provjera)
+
+(Brojke ovog odjeljka su iz prvog prolaza; trenutno stanje je u tablici Zbroj na vrhu, brojeno skriptom.)
 
 Obuhvat: 74 retka (B02–B106 iz tablice gore).
 
@@ -382,6 +391,8 @@ Legenda: postoji / odstupa / nedostaje / odgođeno / regresija / neprovjereno. �
 
 ### Brojke
 
+(Brojke ovog odjeljka su iz prvog prolaza; trenutno stanje je u tablici Zbroj na vrhu, brojeno skriptom.)
+
 Redovi tablice (60): postoji 17, odstupa 30, nedostaje 10, odgođeno 2, regresija 1, neprovjereno 0.
 Spot provjere postoji (5): D13, D45, D46, D58, D61 su postoji, bez regresije.
 Dodatna regresija ocjene izvan tablice: D89 (staro postoji, danas odstupa; WorkMentorSections montiran samo za studenta, teacher nema Etape ni Poruke). Potvrditi čitanjem T/work/pages.tsx:182.
@@ -467,6 +478,8 @@ Obuhvaćeno je 67 redaka (ocjena 23. 11. ili NOVO je odstupa/nedostaje). Retci k
 | r.587 NOVO Komentar uz označeni tekst | odstupa | postoji | StudentToolbar.tsx:350 (ED-93, Ctrl+Alt+M), 415 (Komentar na traci); comments/CommentsPanel.tsx:96-105 | Komentar uz označeni tekst: Ctrl+Alt+M, gumb, mjehur, desni klik i paleta; balončić u marginu nije potreban (mjehur odabira ga zamjenjuje). |
 
 ## Brojke (67 redaka)
+
+(Brojke ovog odjeljka su iz prvog prolaza; trenutno stanje je u tablici Zbroj na vrhu, brojeno skriptom.)
 
 | postoji | odstupa | nedostaje | regresija | neprovjereno |
 |---|---|---|---|---|

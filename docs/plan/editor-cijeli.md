@@ -25,16 +25,16 @@ Brojevi su iz „PRIJEDLOG ZADATAKA” u `paritet-editor-2.md`. Kvačica znači 
 - [x] 25 Lažni poslužitelj: VIZ „puno” otvara editor (`/me` s `journalScope` i `sessionTag`)
 - [ ] 1 Alatna traka: `behaviour` u `StudentToolbar` (opisi, Više, sklapanje, prilagodba, kontekst, mobilno) (djelomično: ponašanje spojeno, izgled odstupa)
 - [ ] 2 Prečaci: vezati ili skinuti s popisa (djelomično: Alt+F10 nije na novoj traci)
-- [ ] 23 Tipografija lista i „Predaja rada” u zaglavlju
-- [ ] 9 Preskoči na sadržaj, Traži, poveznica na Podrijetlo (djelomično: Traži i Podrijetlo rade, preskok nije montiran)
+- [x] 23 Tipografija lista i „Predaja rada” u zaglavlju (`shell/prototype-look.css:211-275`; paritet §1.9 i NOVO §1.2 Predaja rada: postoji)
+- [ ] 9 Preskoči na sadržaj, Traži, poveznica na Podrijetlo (djelomično: preskok je montiran, `EditorPageWork.tsx:317-321`, i Traži radi; poveznica na Podrijetlo čeka Poslužitelja, `routes.ts:197`, paritet B98)
 - [ ] 6 Lijevi panel: redak poglavlja, podnožje raila, rokovi i napredak
 - [ ] 7 Desni panel: brojači, opseg, „Uz tekst”
 - [x] 8 Dijalog „Prilagodi panel”
 - [ ] 16 Izbornici Umetni, Uredi/Oznake, Prikaz
 - [ ] 17 Popoveri oznaka u tekstu
 - [ ] 18 Naredbena paleta i `/` naredbe
-- [ ] 10 Izvori za studenta
-- [ ] 11 Navodi prema izvoru
+- [x] 10 Izvori za studenta (`sources-mention/LiteratureList.tsx:76-118`, `SourcesMention.tsx` /fakultet i /sastavnice, `quick-source/server-lookup.ts`; paritet B62, B63, B71, B90, §2.1 kartica Izvori: postoji)
+- [x] 11 Navodi prema izvoru (`citations/CitationPopover.tsx:30-60,95-96` s „Otvori Literaturu”; paritet B37: postoji)
 - [x] 12 Sitnice i „Riješi redom”
 - [x] 3 `MentorCard` u kartici Mentor
 - [x] 4 Konzultacije i kriteriji ocjene
@@ -43,8 +43,8 @@ Brojevi su iz „PRIJEDLOG ZADATAKA” u `paritet-editor-2.md`. Kvačica znači 
 - [ ] 14 Nastavnik: etape, poruke, Pregled runde
 - [x] 15 Pošalji doradu (čeka rutu `send`)
 - [ ] 19 Izjava o AI-ju kao dijalog
-- [ ] 20 „Usporedi s …” kao jedan izbornik
-- [ ] 21 Proba predaje: proslijediti podatke
+- [x] 20 „Usporedi s …” kao jedan izbornik (`VersionComparison.tsx`, mode „with”; paritet D36: postoji)
+- [x] 21 Proba predaje: proslijediti podatke (`rehearsalSupplementsFor`; paritet D28: postoji; B73 „potvrdni kod nastaje pri predaji” odstupa po dizajnu)
 - [x] 22 „Kako vidi nastavnik”
 - [ ] 24 Manji dodaci
 
