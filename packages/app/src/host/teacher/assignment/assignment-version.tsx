@@ -13,9 +13,11 @@ import { DocumentKindReadBack } from "../assignment-form/DocumentKindField";
 import AssignmentMilestones from "../assignment-milestones/AssignmentMilestones";
 import RubricLive from "../rubric/RubricLive";
 import { PracticeReadBack } from "../assignment-form/PracticeField";
+import { practiceOf } from "../assignment-form/form-checks";
 import { QuestionLive } from "../assignment-form/QuestionField";
 import { AssignmentPage, useAssignmentRead } from "./page-state";
 import SubmissionRulesLive from "./SubmissionRulesLive";
+import PracticeFeedbackSetting from "./PracticeFeedbackSetting";
 
 const t = messagesHr.teacher.newVersion;
 
@@ -34,6 +36,7 @@ export default function AssignmentVersionPage({ assignmentId }: { assignmentId: 
         <AssignmentCopy current={current} href={href} startOpen={copy} />
         <NoticePreview fields={{ versionNo: current.versionNo, dueAt: current.dueAt, aiPolicy: current.aiPolicy, aiPurposes: current.aiPurposes, importAllowed: current.importAllowed, wordMin: current.wordMin ?? null, wordMax: current.wordMax ?? null }} />
         <PracticeReadBack current={current} />
+        {practiceOf(current) && <PracticeFeedbackSetting key={assignmentId} assignmentId={assignmentId} />}
         <DocumentKindReadBack current={current} />
         <AssignmentVersionForm current={current} backHref={href("/nastavnik")} onReload={retry} onPublished={setPublished} />
         <SubmissionRulesLive assignmentId={assignmentId} />
