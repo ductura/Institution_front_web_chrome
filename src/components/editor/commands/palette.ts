@@ -12,6 +12,7 @@ import { dialogOffered, requestDialog } from "./dialog-request";
 import { requestToolbar } from "./toolbar-request";
 import { requestSpellingNext } from "../../../../packages/app/src/host/editor/spelling/spelling-request";
 import { requestWritingSession } from "../../../../packages/app/src/host/editor/writing-session/session-request";
+import { requestImportText } from "../../../../packages/app/src/host/editor/import-text/import-text-request";
 import { requestRevisionAction } from "../review/revision-action";
 import { BLOCK_STYLES, stateOf, TOOLS } from "../EditorToolbarFor";
 import { convertBlock, copyText, insertHole } from "../toolbar-menu";
@@ -97,7 +98,9 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
       !state.editable || !selected),
     action("focus", text.focus, () => requestFocusMode(), "Ctrl+."),
     action("outline", text.outline, () => requestStructureRail(), "Ctrl+\\"),
-    action("docx", t.toolbar.exportItems.docx),
+    // ED-CIJELI: the print dialog holds the server's .docx export.
+    action("docx", t.toolbar.exportItems.docx, later(() => { askPrintPreview(); })),
+    action("importText", "Uvoz postojećeg teksta", later(edit(() => { requestImportText(); })), undefined, !state.editable),
     action("print", t.toolbar.exportItems.print, () => { askPrintPreview(); }),
   ];
   return [

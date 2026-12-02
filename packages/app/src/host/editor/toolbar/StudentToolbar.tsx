@@ -84,8 +84,10 @@ import { ToolbarBookmarks } from "./ToolbarBookmarks";
 import { ToolbarCounters } from "./ToolbarCounters";
 import type { BlockStyle, ToolbarCommands, ToolbarState } from "./toolbar-model";
 import { DEFAULT_PREFS, loadPrefs, savePrefs, type ToolbarPrefs } from "./toolbar-prefs";
+import { dialogOffered, requestDialog } from "../../../../../../src/components/editor/commands/dialog-request";
 import { menuState as spellingMenuState } from "../../../../../../src/components/editor/spelling/commands";
 import type { SpellingController, SpellingStatus } from "../../../../../../src/components/editor/spelling/controller";
+import { requestImportText } from "../import-text/import-text-request";
 import { requestSpellingNext, requestSpellingToggle, SPELLING_STATE_CHANGED } from "../spelling/spelling-request";
 import { currentShell, pendingViewItems, readClean, setClean, setShell, shellItems, typoItem, viewItems } from "./view-menu";
 import { setTypingTypography, subscribeTypingTypography, typingTypographyOn } from "../../../../../editor-core/src/typography/typing-switch.ts";
@@ -117,6 +119,8 @@ export const copyToastText = (ok: boolean): string => ok ? toolbarBehaviourHr.co
 export function exportMenuItems(editor: Editor | null): { id: string; label: string; disabled?: boolean }[] {
   return [
     { id: "print", label: t.toolbar.exportItems.print },
+    // ED-CIJELI: "Word (.docx)" goes through the print dialog, which holds the server's .docx export.
+    { id: "docx", label: t.toolbar.exportItems.docx },
     { id: "copy", label: t.toolbar.exportItems.copy, disabled: !editor || editor.isDestroyed },
   ];
 }
@@ -261,9 +265,12 @@ function useEditorFocused(editor: Editor | null): boolean {
 type Item = { id: string; label: string; /** A group title in the menu, not a command. */ heading?: boolean; disabled?: boolean; /** The reason an item is off, shown beside it. */ hint?: string };
 
 /** ED-44 (P2-16): the prototype's "Umetni" items the host cannot insert yet; shown, never hidden (Val 6). */
+/** ED-CIJELI (features.js "Uvoz postojećeg teksta"): the prototype's name of the import dialog. */
+const importTextLabel = "Uvoz postojećeg teksta";
+
 export const PENDING_INSERTS = ["table", "variant"] as const;
 /** The prototype's order of "Umetni"; the host's own items not in the prototype follow. */
-const INSERT_ORDER = ["cite", "newSource", "table", "image", "footnote", "xref", "formula", "inlineFormula", "chem", "codeBlock", "hole", "phrase", "variant", "pageBreak"];
+const INSERT_ORDER = ["cite", "newSource", "table", "image", "footnote", "xref", "formula", "inlineFormula", "chem", "codeBlock", "hole", "importText", "phrase", "variant", "pageBreak"];
 
 /** The host's insert items with the prototype's pending ones put in their place, disabled and marked "nedostupno". */
 export function withPendingInserts(items: readonly Item[]): Item[] {
@@ -405,6 +412,7 @@ export function StudentToolbar({ workPartsKey, footnoteDialog, confirmedWorkSche
     { id: "image", label: imageHostHr.insert, disabled: !writeOk || !image.availability.enabled, hint: image.availability.enabled ? undefined : image.availability.reason },
     ...blocks.items.map((i) => ({ ...i, disabled: i.disabled || !writeOk, label: i.id === "pageBreak" ? insertBlocksHr.pageBreak : i.label })),
     { id: "hole", label: t.toolbar.insertItems.hole, disabled: !writeOk },
+    { id: "importText", label: importTextLabel, disabled: !writeOk, ...(writeOk ? {} : { hint: "Rad se ne može uređivati." }) },
     { id: "phrase", label: t.toolbar.insertItems.phrase, disabled: !writeOk },
     // ED-127: the prototype's acLink and acLinkDel; v4 works only, as the mark is there only.
     // Whether the caret is in a link is read on the click: the snapshot does not follow the caret.
@@ -448,6 +456,7 @@ export function StudentToolbar({ workPartsKey, footnoteDialog, confirmedWorkSche
     ...textSizeItems(zoom),
     ...viewItems(clean, sheetToc),
     typoItem(typo),
+    ...(dialogOffered("rules") ? [{ id: "viewRules", label: editorCommandsHr.rules, hint: editorCommandsHr.rulesHint }] : []),
     { id: "viewSpelling", label: `${spelling.checked ? "✓ " : ""}${spelling.label}`, hint: spelling.note },
     ...(spelling.next ? [{ id: "spellingNext", label: spelling.next.label }] : []),
     // The prototype keeps "Povijest rada" in Prikaz as well as in the top bar (ED-PROTOTIP-USKLADI, gornja traka).
@@ -550,6 +559,8 @@ export function StudentToolbar({ workPartsKey, footnoteDialog, confirmedWorkSche
         else if (id === "structure") setDialog("structure");
         else if (id === "cleanText") toggleClean();
         else if (id === "viewToc") setSheetToc(tocKey, !sheetToc);
+        else if (id === "importText" && writeOk) requestImportText();
+        else if (id === "viewRules") requestDialog("rules");
         else if (id === "viewSpelling") requestSpellingToggle();
         else if (id === "spellingNext") requestSpellingNext();
         else if (id === "viewTypo") toast(setTypingTypography(!typo) ? toolbarBehaviourHr.typoOn : toolbarBehaviourHr.typoOff);
@@ -562,7 +573,7 @@ export function StudentToolbar({ workPartsKey, footnoteDialog, confirmedWorkSche
       }} />
       <Menu label={t.toolbar.export} tool="export" items={[...exportMenuItems(editor), latexMenuItem(editor, confirmedWorkSchemaVersion, latexStyle)]}
         onSelect={(id) => {
-          if (id === "print") askPrintPreview();
+          if (id === "print" || id === "docx") askPrintPreview();
           else if (id === "latex") toast(downloadLatex(editor, confirmedWorkSchemaVersion, latexStyle) ? stemHr.latex.done : stemHr.latex.failed);
           else if (id === "copy") void copyWorkText(editor).then((ok) => toast(copyToastText(ok)));
         }} />

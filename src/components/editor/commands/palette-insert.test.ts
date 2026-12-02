@@ -109,7 +109,10 @@ describe("palette Umetni, Komentar and Pregled ispisa (ED-92)", () => {
     expect(item.disabled).toBe(false);
     item.run!();
     expect(print.got).toHaveLength(1);
-    expect(find(editor, "docx").disabled).toBe(true);
+    // ED-CIJELI: Word (.docx) opens the same print dialog, so it is on.
+    const docx = find(editor, "docx");
+    expect(docx.disabled).toBeFalsy();
+    docx.run!();
     print.stop(); editor.destroy();
     const writable = editorWith(true);
     for (const id of ["table", "image", "phrase"]) expect(find(writable, id).disabled).toBe(true);
