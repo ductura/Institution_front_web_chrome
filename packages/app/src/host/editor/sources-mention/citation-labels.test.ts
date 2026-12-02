@@ -40,4 +40,22 @@ describe("citationLabels", () => {
     expect(labels[0]).toMatchObject({ missing: true, text: "(izvor nije u popisu)" });
     expect(citationLabels(doc([]), style)).toEqual([]);
   });
+  it("joins touching citations into one bracket, and leaves separated or missing ones alone (B39, jn/jp)", () => {
+    const touching = schema.nodeFromJSON({ type: "doc", attrs: { sources: [book(A, "Alfa", 2020), book(B, "Beta", 1973)] }, content: [
+      { type: "paragraph", attrs: { nodeId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" }, content: [
+        { type: "citation", attrs: { sourceId: A, locator: null } }, { type: "citation", attrs: { sourceId: B, locator: null } },
+        { type: "text", text: " x" }, { type: "citation", attrs: { sourceId: A, locator: null } },
+      ] },
+    ] });
+    const labels = citationLabels(touching, style);
+    expect(labels[0]!.text).toMatch(/^\(.*Alfa.*2020$/);
+    expect(labels[1]!.text).toMatch(/^; .*Beta.*1973\)$/);
+    expect(labels[2]!.text).toMatch(/^\(.*Alfa.*2020\)$/);
+    const missing = citationLabels(schema.nodeFromJSON({ type: "doc", attrs: { sources: [book(A, "Alfa", 2020)] }, content: [
+      { type: "paragraph", attrs: { nodeId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" }, content: [
+        { type: "citation", attrs: { sourceId: A, locator: null } }, { type: "citation", attrs: { sourceId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", locator: null } },
+      ] },
+    ] }), style);
+    expect(missing.map((l) => l.text.startsWith("(") && l.text.endsWith(")"))).toEqual([true, true]);
+  });
 });

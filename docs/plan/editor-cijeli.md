@@ -31,7 +31,7 @@ Brojevi su iz „PRIJEDLOG ZADATAKA” u `paritet-editor-2.md`. Kvačica znači 
 - [x] 7 Desni panel: brojači, opseg, „Uz tekst” (`layout-prefs/RightPanel.tsx:3,13,57-61,109-122`, `panel-counts.test.ts`, `right/PregledGroup.tsx:83-84`; paritet §1.11, §2.1 desni panel A/B/C i prune.js obavijesti: postoji)
 - [x] 8 Dijalog „Prilagodi panel”
 - [ ] 16 Izbornici Umetni, Uredi/Oznake, Prikaz (djelomično: izbornici postoje, r.490, r.492, r.494, r.499; tablica i inačica onemogućene uz razlog dok Poslužitelj ne sprema shemu v4, r.582; stavka inačice dobiva natuknicu s razlogom, pisac izbornika to radi sada)
-- [ ] 17 Popoveri oznaka u tekstu (djelomično: popoveri za navod i [?] postoje s tekstom prototipa, r.524 i r.525 odstupaju u pojedinostima; privatna bilješka čeka Poslužitelja, r.522)
+- [ ] 17 Popoveri oznaka u tekstu (klijentski dio gotov: popoveri za navod, [?] i rupu postoje s tekstom prototipa; r.524 prefill autora i godine, r.525 „Zadnje korišteni” i bilješka na uređaju, r.519 savjeti u „Na ovom mjestu”, kartica komentara r.523. Ostaje samo: r.522 privatna bilješka uz tekst, čeka Poslužitelja (nema rute ni polja u dokumentu, Q-6), i razina 4 oznaka „Zalijepljeni tekst” / „Tekst iz pomoćnika”, čeka C-13)
 - [x] 18 Naredbena paleta i `/` naredbe (`commands/palette.ts`, `toolbar/palette-request.ts`; paritet r.510, r.511, r.550: postoji)
 - [x] 10 Izvori za studenta (`sources-mention/LiteratureList.tsx:76-118`, `SourcesMention.tsx` /fakultet i /sastavnice, `quick-source/server-lookup.ts`; paritet B62, B63, B71, B90, §2.1 kartica Izvori: postoji)
 - [x] 11 Navodi prema izvoru (`citations/CitationPopover.tsx:30-60,95-96` s „Otvori Literaturu”; paritet B37: postoji)

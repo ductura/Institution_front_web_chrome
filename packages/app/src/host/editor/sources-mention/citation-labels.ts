@@ -33,10 +33,21 @@ export function citationLabels(doc: PmNode, style: CitationStyle, footnote = fal
   if (footnote) return places.map((p) => ({ pos: p.pos, size: p.size, text: String(p.number), missing: false }));
   const { citations } = styledLiterature(doc.toJSON(), style);
   const byIndex = new Map(citations.map((c) => [c.index, c.text]));
-  return places.map((place, index) => {
+  const labels = places.map((place, index) => {
     const text = byIndex.get(index);
     return { pos: place.pos, size: place.size, text: text ?? MISSING, missing: text === undefined };
   });
+  // ED-CIJELI (B39, prototype app.js jn/jp, editor.css .cite.jn/.jp): two citations that touch read as one bracket,
+  // "(Alfa, 2020; Beta, 1973)": the first loses its closing bracket, the second its opening one and gets "; ".
+  for (let i = 0; i + 1 < labels.length; i++) {
+    const a = labels[i]!;
+    const b = labels[i + 1]!;
+    if (a.pos + a.size !== b.pos || a.missing || b.missing) continue;
+    if (!a.text.startsWith("(") || !a.text.endsWith(")") || !b.text.startsWith("(") || !b.text.endsWith(")")) continue;
+    labels[i] = { ...a, text: a.text.slice(0, -1) };
+    labels[i + 1] = { ...b, text: `; ${b.text.slice(1)}` };
+  }
+  return labels;
 }
 
 export const citationLabelKey = new PluginKey("citationLabels");
