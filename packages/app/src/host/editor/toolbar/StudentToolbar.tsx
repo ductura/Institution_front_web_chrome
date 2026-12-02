@@ -39,6 +39,8 @@ import { formulaHostHr } from "../formula/messages.hr";
 import { useCodeBlockHost } from "../code-block/CodeBlockHost";
 import { codeBlockHr } from "../code-block/messages.hr";
 import { useImageHost } from "../image/ImageHost";
+import { useInsertBlocks } from "../insert-blocks/InsertBlocksHost";
+import { insertBlocksHr } from "../insert-blocks/messages.hr";
 import { imageHostHr } from "../image/messages.hr";
 import { profileById, DEFAULT_PROFILE_ID, type RuleProfile } from "../rules/profiles";
 import { SkeletonDialog } from "../areas/skeleton/SkeletonDialog";
@@ -247,7 +249,7 @@ type Item = { id: string; label: string; /** A group title in the menu, not a co
 /** ED-44 (P2-16): the prototype's "Umetni" items the host cannot insert yet; shown, never hidden (Val 6). */
 export const PENDING_INSERTS = ["table", "phrase", "variant"] as const;
 /** The prototype's order of "Umetni"; the host's own items not in the prototype follow. */
-const INSERT_ORDER = ["cite", "newSource", "table", "image", "footnote", "xref", "formula", "inlineFormula", "chem", "codeBlock", "hole", "phrase", "variant"];
+const INSERT_ORDER = ["cite", "newSource", "table", "image", "footnote", "xref", "formula", "inlineFormula", "chem", "codeBlock", "hole", "phrase", "variant", "pageBreak"];
 
 /** The host's insert items with the prototype's pending ones put in their place, disabled and marked "nedostupno". */
 export function withPendingInserts(items: readonly Item[]): Item[] {
@@ -316,6 +318,8 @@ export function StudentToolbar({ workPartsKey, footnoteDialog, confirmedWorkSche
   const pageFormat = useMemo(() => pageFormatOf(workProfile ?? profileById(DEFAULT_PROFILE_ID) ?? null), [workProfile]);
   const writeOk = live(editor) && state.editable;
   const toast = useStudentToast();
+  // ED-CIJELI: Tablica, Prijelom stranice, Inačica odlomka and Marker (v4 works; grey with the reason elsewhere).
+  const blocks = useInsertBlocks(editor, confirmedWorkSchemaVersion, toast);
   const openFind = useOpenFind();
   // ED-30: the bar's tool choice and look, kept in this browser (toolbar-prefs).
   // Read after mount, so the server's markup and the first client render agree.
@@ -383,6 +387,7 @@ export function StudentToolbar({ workPartsKey, footnoteDialog, confirmedWorkSche
       : []),
     { id: "codeBlock", label: code.inBlock ? codeBlockHr.edit : codeBlockHr.insert, disabled: !writeOk || !code.availability.enabled, hint: code.availability.enabled ? undefined : code.availability.reason },
     { id: "image", label: imageHostHr.insert, disabled: !writeOk || !image.availability.enabled, hint: image.availability.enabled ? undefined : image.availability.reason },
+    ...blocks.items.map((i) => ({ ...i, disabled: i.disabled || !writeOk, label: i.id === "pageBreak" ? insertBlocksHr.pageBreak : i.label })),
     { id: "hole", label: t.toolbar.insertItems.hole, disabled: !writeOk },
     { id: "phrase", label: t.toolbar.insertItems.phrase, disabled: !writeOk },
     // ED-127: the prototype's acLink and acLinkDel; v4 works only, as the mark is there only.
@@ -455,6 +460,7 @@ export function StudentToolbar({ workPartsKey, footnoteDialog, confirmedWorkSche
         }}>{toolbarBehaviourHr.barComment}</Button>
       <Button tone="quiet" data-tool="hole" title={toolbarBehaviourHr.barHoleTip} disabled={!writeOk}
         onClick={() => { if (writeOk) insertHole(editor); }}>{toolbarBehaviourHr.barHole}</Button>
+      {blocks.marker}
       {/* ED-102: "Oznake", paragraphs marked to come back to, only in this browser. */}
       <ToolbarBookmarks editor={editor} work={workPartsKey} toast={toast} />
       <span data-tool-sep="" aria-hidden="true" />
@@ -468,6 +474,7 @@ export function StudentToolbar({ workPartsKey, footnoteDialog, confirmedWorkSche
         else if (id === "codeBlock" && writeOk) code.open(code.inBlock);
         else if (id === "image" && writeOk) image.open();
         else if (id === "skeleton" && writeOk) setDialog("skeleton");
+        else if (blocks.run(id)) { /* table, page break, variant */ }
         else if (id === "hole") insertHole(editor);
         else if (id === "phrase" && writeOk) setDialog("phrases");
         else if (id === "link" && writeOk && editor) {
@@ -584,6 +591,7 @@ export function StudentToolbar({ workPartsKey, footnoteDialog, confirmedWorkSche
       {formula.dialog}
       {code.dialog}
       {image.ui}
+      {blocks.dialog}
     </>
   );
 }
