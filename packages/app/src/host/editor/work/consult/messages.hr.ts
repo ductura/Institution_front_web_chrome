@@ -1,7 +1,7 @@
 /** Interface text of consultations and grading criteria in the Mentor card (WEB-2122; prototype mentor2/mentor3). */
 export const consultHr = {
   slots: {
-    title: "Termini konzultacija · {count}",
+    title: "Termini konzultacija ({count})",
     loading: "Učitavanje termina…",
     unavailable: "Termini konzultacija trenutačno nisu dostupni. Pokušajte ponovno.",
     notFound: "Termini za ovaj rad nisu dostupni.",
@@ -26,7 +26,7 @@ export const consultHr = {
     attachMaking: "Slaže se priprema…",
     attachUnavailable: "Pripremu trenutačno nije moguće složiti. Zahtjev možete poslati i bez nje.",
     attachLabel: "Priprema za mentora",
-    attachCounts: "Izmijenjenih odlomaka: {changed} · riješenih komentara: {resolved}",
+    attachCounts: "Izmijenjenih odlomaka: {changed}, riješenih komentara: {resolved}",
     attachTooLong: "Priprema je preduga. Skratite je na najviše {max} znakova.",
     attachBlank: "Priprema je prazna. Upišite tekst ili maknite prilog.",
     preparationLine: "Priložena priprema",
@@ -104,10 +104,11 @@ export const consultHr = {
     confirmWaiting: "Potvrda i primjedba na zapis: čeka Poslužitelja (nema rute za potvrdu zapisnika). Do tada primjedbu upišite kao bilješku uz zapis.",
   },
   criteria: {
-    title: "Kriteriji ocjene · {done} od {total}",
+    title: "Kriteriji ocjene: {done} od {total}",
     note: "Kriteriji su primjer. U Ducturi ih zadaje fakultet ili nastavnik. Student ih vidi od početka, a ocjene kad ih mentor upiše. Ductura ne računa ocjenu.",
     loading: "Učitavanje kriterija…",
     unavailable: "Kriteriji trenutačno nisu dostupni. Pokušajte ponovno.",
+    waitingServer: "Čeka Poslužitelja: nastavnikovi kriteriji se ne mogu pročitati.",
     notFound: "Kriteriji za ovaj rad nisu dostupni.",
     byRubric: "Za ovaj rad vrijede kriteriji ocjenjivanja iz uputa zadatka.",
     retry: "Pokušaj ponovno",

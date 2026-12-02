@@ -151,6 +151,7 @@ function RehearsalDialog({
   const [showPackage, setShowPackage] = useState(false);
   const [requirements, setRequirements] = useState<Requirements>(null);
   const [loadedComments, setLoadedComments] = useState<readonly CommentThread[]>();
+  const [commentsFailed, setCommentsFailed] = useState(false);
   const [consent, setConsent] = useState<ConsentRead>();
   const [thesisForms, setThesisForms] = useState<ThesisFormsRead>();
   const doc = useEditorState({ editor, selector: ({ editor }) => editor.state.doc, equalityFn: (a, b) => a === b });
@@ -168,7 +169,8 @@ function RehearsalDialog({
       if (documentId && approval === undefined) void loadMentorConsent(documentId).then((result) => { if (current()) setConsent(result); });
       if (documentId) void loadThesisForms(documentId).then((result) => { if (current()) setThesisForms(result); });
       if (documentId) void listComments(documentId, current).then((result) => {
-        if (current() && result.kind === "ok") setLoadedComments(result.threads);
+        if (!current()) return;
+        if (result.kind === "ok") setLoadedComments(result.threads); else setCommentsFailed(true);
       });
     }
     return () => { active = false; watch.close(); };
@@ -263,7 +265,7 @@ function RehearsalDialog({
       <Row title={t.declaration}>{declarationText(gate)}</Row>
       <Row title={t.comments} open={commentRange ? () => select(commentRange.from, commentRange.to)
         : onComments && (() => leaveFor(onComments))}>
-        {openComments === undefined ? t.approvalUnavailable : t.unresolved.replace("{count}", String(openComments.length))}
+        {openComments === undefined ? (commentsFailed || !documentId ? t.commentsUnavailable : t.approvalChecking) : t.unresolved.replace("{count}", String(openComments.length))}
       </Row>
       <Row title={t.places} open={firstPlace && (() => select(firstPlace.from, firstPlace.to))}>
         {places.length ? t.placesCount.replace("{count}", String(places.length)) : t.noPlaces}

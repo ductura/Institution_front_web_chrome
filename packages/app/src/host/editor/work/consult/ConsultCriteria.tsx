@@ -62,7 +62,7 @@ export function ConsultCriteria({ documentId, role, call, onSessionEnd, byRubric
   if (byRubric) return <p className={styles.muted} data-criteria-by-rubric="">{t.byRubric}</p>;
   if (load.kind === "loading") return <p role="status" className={styles.muted}>{t.loading}</p>;
   if (load.kind !== "ready") {
-    const text = load.kind === "signedOut" ? t.errors.signedOut : load.kind === "notFound" ? t.notFound : t.unavailable;
+    const text = load.kind === "signedOut" ? t.errors.signedOut : load.kind === "notFound" ? t.notFound : !call ? t.waitingServer : t.unavailable;
     return (
       <div className={styles.card}>
         <p role="alert" className={styles.error}>{text}</p>

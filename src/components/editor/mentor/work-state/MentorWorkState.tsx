@@ -9,6 +9,7 @@ import { MentoredStudents } from "../../../teacher/mentored-students/MentoredStu
 import { MentorTime, WorkTimeline } from "../timeline/WorkTimeline";
 import { readMilestones, workStatus } from "../timeline/work-timeline";
 import { inDaysText } from "../days";
+import { afterSteps, readAfterStage, type AfterRead } from "./after-stage";
 import { mentorWorkHr as t } from "./messages.hr";
 import styles from "./MentorWorkState.module.css";
 
@@ -22,6 +23,13 @@ export function MentorWorkState({ documentId, role, submitted, submittedAt, rece
   const [versions, setVersions] = useState<VersionsPage | null>();
   const [milestones, setMilestones] = useState<WorkMilestone[] | null>();
   const [showTimeline, setShowTimeline] = useState(false);
+  const [after, setAfter] = useState<AfterRead>();
+  useEffect(() => {
+    if (!documentId || !submitted) return setAfter(undefined);
+    let live = true;
+    void readAfterStage(documentId).then((read) => { if (live) setAfter(read); });
+    return () => { live = false; };
+  }, [documentId, submitted]);
   useEffect(() => {
     if (!documentId) return;
     let live = true;
@@ -55,9 +63,21 @@ export function MentorWorkState({ documentId, role, submitted, submittedAt, rece
     <Details summary={t.after} open={status === "submitted"}>
       {status === "submitted" ? <p>{t.submitted}{submissionTime && <>, <MentorTime at={submissionTime} /></>}</p>
         : <p>{status === "inProgress" ? t.afterWaiting : t[status]}</p>}
+      {status === "submitted" && after?.kind === "ok" && <AfterStages read={after} />}
+      {status === "submitted" && after?.kind === "unavailable" && <p>{t.afterUnavailable}</p>}
       {status === "submitted" && receiptHref && <p><a href={receiptHref}>{t.receipt}</a></p>}
     </Details>
     {documentId && showTimeline && <WorkTimeline documentId={documentId} milestones={milestones}
       firstPage={versions} onClose={() => setShowTimeline(false)} />}
   </div>;
+}
+
+function AfterStages({ read }: { read: Extract<AfterRead, { kind: "ok" }> }) {
+  return <>
+    {read.stage === "none" && <p>{t.afterNone}</p>}
+    <ol aria-label={t.after}>
+      {afterSteps(read.stage).map((step) => <li key={step.id} data-on={step.on ? "" : undefined}>{t.afterSteps[step.id]}</li>)}
+    </ol>
+    <p>{read.defenseAt ? <>{t.defense}: <MentorTime at={read.defenseAt} /></> : t.defenseNone}</p>
+  </>;
 }

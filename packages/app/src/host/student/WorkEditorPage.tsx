@@ -83,6 +83,7 @@ import { pageKindOf } from "../editor/sheet/kind-port";
 import { RubricCard } from "./rubric/RubricCard";
 import { DirectEditSettingHost } from "./direct-edit-setting/DirectEditSetting";
 import { WorkHistoryHost } from "../editor/work-history/WorkHistoryHost";
+import { SubmittedWork } from "./submission/SubmittedWork";
 import { readWordRange } from "./work/requirements";
 import { workText } from "./work/messages.hr";
 import { DeniedState } from "../states/States";
@@ -92,8 +93,15 @@ const NONE = { params: undefined, query: undefined, body: undefined } as const;
 const UNREACHED = { ok: false, status: 0 } as const;
 
 /** What the sheet holds when no editor is mounted. */
-function sheetBody(variant: WorkspaceVariant, assignmentId: string, title: string | null, reread: () => void, spreadsheet = false): ReactNode {
-  if (variant === "predano") return <SheetNote>{t.editor.submittedReadOnly}</SheetNote>;
+function sheetBody(variant: WorkspaceVariant, assignmentId: string, title: string | null, reread: () => void, spreadsheet = false, submitted?: { documentId?: string; revision?: number }): ReactNode {
+  if (variant === "predano") {
+    return (
+      <>
+        <SheetNote>{t.editor.submittedReadOnly}</SheetNote>
+        <SubmittedWork documentId={submitted?.documentId} revision={submitted?.revision} />
+      </>
+    );
+  }
   // WEB-2105: E-7 `prazno`: the empty sheet with its placeholder, and the way to start (the server decides).
   if (variant === "prazno") {
     return (
@@ -305,7 +313,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               {receipt?.documentId === undefined ? null : <CommentsHost editor={null} documentId={receipt.documentId} session={null} submitted />}
             </>}
           >
-            {sheetBody(frame.variant, assignmentId, title, () => setAttempt((n) => n + 1), spreadsheet)}
+            {sheetBody(frame.variant, assignmentId, title, () => setAttempt((n) => n + 1), spreadsheet, receipt)}
           </EditorPage>
         ),
       });

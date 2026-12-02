@@ -63,7 +63,7 @@ describe("ConsultSlots: Priloži pripremu", () => {
     await click(checkbox());
     const area = host.querySelector("textarea") as HTMLTextAreaElement;
     expect(area.value).toContain("Priprema");
-    expect(host.textContent).toContain("Izmijenjenih odlomaka: 3 · riješenih komentara: 2");
+    expect(host.textContent).toContain("Izmijenjenih odlomaka: 3, riješenih komentara: 2");
     await type(area, "Moja izmijenjena priprema.");
     await click(button("Pošalji mentoru"));
     expect(calls).toHaveLength(1);

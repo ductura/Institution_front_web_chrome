@@ -14,8 +14,8 @@ export function MentorTime({ at }: { at: string }) {
 }
 
 function eventLabel(event: TimelineEvent) {
-  if ("title" in event) return `${t.event[event.kind]} · ${event.title}`;
-  if ("revision" in event) return `${t.event[event.kind]} · ${event.revision}`;
+  if ("title" in event) return `${t.event[event.kind]}: ${event.title}`;
+  if ("revision" in event) return `${t.event[event.kind]}: ${event.revision}`;
   return t.event[event.kind];
 }
 
@@ -64,7 +64,7 @@ export function WorkTimeline({ documentId, milestones, firstPage, onClose }: {
       {events.length > 0 && <ol>
         {events.map((event, i) => <Fragment key={event.key}>
           {i === today && <li data-today=""><strong>{t.today}</strong></li>}
-          <li><MentorTime at={event.at} /> · {eventLabel(event)}</li>
+          <li><MentorTime at={event.at} />: {eventLabel(event)}</li>
         </Fragment>)}
         {today === events.length && <li data-today=""><strong>{t.today}</strong></li>}
       </ol>}

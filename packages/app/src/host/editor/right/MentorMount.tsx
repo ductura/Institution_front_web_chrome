@@ -202,14 +202,14 @@ export function MentorMount({ assignmentId, documentId, submitted, editor, onOri
   const cmp = useMentorCompare({ documentId, replayHref });
   return (
     <>
-      <MentorCard role="student" onOrigin={onOrigin} compare={cmp.compare} onAction={onAction} state={state} milestones={reads.milestones} messages={reads.messages} slots={reads.slots}
+      <MentorCard role="student" onOrigin={onOrigin} compare={cmp.compare} onAction={onAction} state={state} consent={reads.requests === undefined ? undefined : reads.consent} milestones={reads.milestones} messages={reads.messages} slots={reads.slots}
         seenAt={reads.messages ? seenAtOf("student", reads.messages) : null}
         howText={null} words={words} prep={null}
         said={<SaidPanel read={said} now={new Date()} onShown={onShown} onRetry={() => setAttempt((n) => n + 1)} />}
         prepPanel={<PrepPanel port={prep} words={allWords} editable={!submitted} onCopy={copyText} />}
         defense={<DefensePanel workId={assignmentId ?? documentId} onCopy={copyText}
           doc={() => (editor ? editor.state.doc as unknown as DefenseNode : null)} />}
-        consult={<ConsultPanel documentId={documentId} role="student" revision={1} slotsCall={slotsCall} criteriaCall={null} studentCriteriaCall={studentCriteriaCall} byRubric={byRubric} />} />
+        consult={<ConsultPanel documentId={documentId} role="student" revision={1} slotsCall={slotsCall} criteriaCall={null} studentCriteriaCall={studentCriteriaCall} byRubric={byRubric} submitted={submitted} />} />
       {/* WEB-NF6-RUNDA (MK-9): only in the student's own editor, only before submission. */}
       {!submitted && <OwnPanel documentId={documentId} reading={reads.reading} mark={mark}
         currentPlace={placeEditor ? () => placeOf(placeEditor) : undefined}

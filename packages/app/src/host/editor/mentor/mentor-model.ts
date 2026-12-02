@@ -110,3 +110,12 @@ export function prepText(input: PrepInput): string {
   return [p.title, first, ...agreed, input.openComments === null ? null : fill(p.open, { n: input.openComments }), scope, p.need]
     .filter((line) => line !== null && line !== "").join("\n");
 }
+
+/** D22: the mentor's consent row of the "Predaja" group; null = the server does not give it ("čeka Poslužitelja"). */
+export type ConsentLine = { readonly state: "none" | "given" | "withdrawn"; readonly changedAt: string | null } | null;
+export function consentLine(role: Role, consent: ConsentLine): { ok: boolean; text: string } {
+  if (consent === null) return { ok: false, text: t.consent.waiting };
+  if (consent.state === "given") return { ok: true, text: consent.changedAt ? fill(t.consent.given, { date: dateText(consent.changedAt) }) : t.consent.givenNoDate };
+  if (consent.state === "withdrawn") return { ok: false, text: t.consent.withdrawn };
+  return { ok: false, text: role === "teacher" ? t.consent.noneTeacher : t.consent.noneStudent };
+}

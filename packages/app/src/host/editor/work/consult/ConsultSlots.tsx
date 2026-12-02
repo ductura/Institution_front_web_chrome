@@ -27,7 +27,9 @@ type Load = { kind: "loading" } | { kind: "ready"; slots: readonly SlotDetail[] 
 const CLOSE_LABEL: Record<CloseAction, string> = { withdraw: t.withdraw, decline: t.decline, cancel: t.cancelSlot };
 const max = (text: string, n: number) => text.replace("{max}", String(n));
 
-export function ConsultSlots({ documentId, role, call, onSessionEnd, now = Date.now, heading: Heading = "h3", composePreparation }: {
+export function ConsultSlots({ documentId, role, call, onSessionEnd, now = Date.now, heading: Heading = "h3", composePreparation, readOnly = false }: {
+  /** A submitted work: no new request is offered (mentor2 hides "Zatraži konzultacije" after the submission). */
+  readOnly?: boolean;
   documentId: string; role: Role; call: SlotsApi | null; onSessionEnd?: () => void;
   /** The heading's level where the list is mounted (h2 under a page's h1, h3 inside the Mentor card). */
   heading?: "h2" | "h3";
@@ -217,7 +219,7 @@ export function ConsultSlots({ documentId, role, call, onSessionEnd, now = Date.
           );
         })}
       </ul>
-      {role === "student" ? (
+      {role === "student" && !readOnly ? (
         request.open ? (
           <div className={styles.card}>
             <label>{t.requestLabel}
