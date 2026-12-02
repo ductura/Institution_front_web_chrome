@@ -14,4 +14,8 @@ export const tocHr = {
   sheetEmpty: "Rad još nema naslova.",
   sheetNote: "Složeno iz naslova.",
   sheetLabel: "Sadržaj na listu",
+  sheetTables: "Popis tablica",
+  sheetImages: "Popis slika",
+  sheetListings: "Popis ispisa",
+  sheetElementsNote: "Složeno iz naslova i opisa prikaza.",
 } as const;

@@ -9,8 +9,12 @@ import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { ChapterNumbers, ChapterMove } from "../../../../../editor-core/src/outline/index.ts";
-import { createEditorExtensions, NODE_ID_ATTRIBUTE } from "../../../../../editor-core/src/editor/schema";
+import { createEditorExtensions, createEditorExtensionsV4, NODE_ID_ATTRIBUTE } from "../../../../../editor-core/src/editor/schema";
 import { TableOfContentsHost } from "./TableOfContentsHost";
+import { FIXTURE_V4, nid } from "../../../../../editor-core/src/document/document/fixture-v4";
+import { canonicalToTiptapV4 } from "../../../../../editor-core/src/editor/interop-v4";
+import { SheetToc } from "./SheetToc";
+import { resetSheetTocForTest, setSheetToc, sheetTocKey } from "./sheet-toc";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -66,5 +70,58 @@ describe("the student's editor", () => {
     expect(work).not.toMatch(/TableOfContentsMount/);
     expect(work).not.toMatch(/HeadingOutline/);
     expect(read("..", "..", "..", "..", "..", "..", "src", "components", "editor", "EditorPageWork.tsx")).not.toMatch(/HeadingOutline/);
+  });
+});
+
+describe("SheetToc over a live V4 editor", () => {
+  it("lists only present element types, renumbers after moves and jumps without editing the document", async () => {
+    const table = FIXTURE_V4.nodes.find((node) => node.type === "table")!;
+    const image = FIXTURE_V4.nodes.find((node) => node.type === "image")!;
+    const listing = FIXTURE_V4.nodes.find((node) => node.type === "codeBlock")!;
+    const untitled = { ...table, id: nid(ID(100)), title: "" };
+    const first = { ...FIXTURE_V4, nodes: [table, image, listing, untitled] };
+    editor = new Editor({
+      element: document.createElement("div"),
+      extensions: createEditorExtensionsV4(),
+      content: canonicalToTiptapV4(first),
+    });
+    host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    const key = sheetTocKey("synthetic", "sheet-elements");
+    setSheetToc(key, true, () => null);
+    try {
+      await act(async () => { root.render(createElement(SheetToc, { editor, scope: "synthetic", documentId: "sheet-elements" })); });
+      const group = (title: string) => host!.querySelector(`section[aria-label="${title}"]`);
+      expect(group("Popis tablica")?.textContent).toContain("Tablica 1. Kućno kompostiranje po gradovima");
+      expect(group("Popis tablica")?.textContent).toContain("Tablica 2. Bez naslova");
+      expect(group("Popis slika")?.textContent).toContain("Slika 1. Kompostište u dvorištu");
+      expect(group("Popis ispisa")?.textContent).toContain("Ispis 1. Prosjek");
+      expect(host.textContent).toContain("Rad još nema naslova.");
+
+      await act(async () => {
+        const active = editor!;
+        const moved = active.state.doc.child(0);
+        const removedImage = active.state.doc.child(1);
+        active.view.dispatch(active.state.tr.delete(moved.nodeSize, moved.nodeSize + removedImage.nodeSize));
+        active.view.dispatch(active.state.tr.delete(0, moved.nodeSize));
+        active.view.dispatch(active.state.tr.insert(active.state.doc.content.size, moved));
+      });
+      expect(group("Popis slika")).toBeNull();
+      expect(group("Popis tablica")?.textContent).toContain("Tablica 1. Bez naslova");
+      const current = [...group("Popis tablica")!.querySelectorAll("button")].find((b) => b.textContent?.includes("Kućno"))!;
+      expect(current.textContent).toContain("Tablica 2.");
+      const before = editor.getJSON();
+      await act(async () => { current.click(); });
+      expect(editor.state.doc.nodeAt(editor.state.selection.from)?.attrs[NODE_ID_ATTRIBUTE]).toBe(table.id);
+      expect(editor.getJSON()).toEqual(before);
+
+      await act(async () => { editor!.commands.setContent(doc([[1, "Uvod"]])); });
+      expect(group("Popis tablica")).toBeNull();
+      expect(group("Popis ispisa")).toBeNull();
+    } finally {
+      await act(async () => { root.unmount(); });
+      resetSheetTocForTest();
+    }
   });
 });

@@ -108,3 +108,25 @@ test("the command palette inserts a reference at the end of a rich document", as
   await picker.getByRole("button", { name: /Slika 1.*Kompostište/ }).click();
   await expect(editor.locator("p").last().locator("[data-cross-reference]")).toHaveText("Slika 1");
 });
+
+test("sheet lists all present V4 element types and fit at 320 px", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const editor = await openWork(page);
+  await page.getByRole("button", { name: "Prikaz ▾" }).click();
+  await page.getByRole("menuitem", { name: "Sadržaj na listu" }).click();
+  const box = page.getByRole("navigation", { name: "Sadržaj na listu" });
+  await expect(box.getByRole("heading", { name: "Popis tablica" })).toBeVisible();
+  await expect(box.getByRole("button", { name: "Tablica 1. Kućno kompostiranje po gradovima" })).toBeVisible();
+  await expect(box.getByRole("button", { name: "Slika 1. Kompostište u dvorištu" })).toBeVisible();
+  await expect(box.getByRole("button", { name: "Ispis 1. Prosjek" })).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 640 });
+  await expect.poll(() => box.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  const bounds = await box.boundingBox();
+  expect(bounds?.width).toBeLessThanOrEqual(320);
+  for (const list of await box.getByRole("region").all()) {
+    expect(await list.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  }
+  await box.getByRole("button", { name: "Tablica 1. Kućno kompostiranje po gradovima" }).click();
+  await expect(editor.locator(`[data-node-id="${tableId}"].ProseMirror-selectednode`)).toBeVisible();
+  await expect(editor).toBeFocused();
+});

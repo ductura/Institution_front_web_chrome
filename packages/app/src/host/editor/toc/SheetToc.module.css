@@ -63,3 +63,7 @@
   color: var(--ink-3);
   margin: 8px 0 0;
 }
+
+.box { min-width: 0; }
+.elements { margin-top: 14px; }
+.line > span:last-child { min-width: 0; overflow-wrap: anywhere; }
