@@ -1011,7 +1011,7 @@ export const hr = {
   // server; the save chip alone tells where the text is.
   network: {
     offline: "Bez mreže",
-    offlineSaving: "Bez mreže. Tekst se i dalje sprema na ovom uređaju.",
+    offlineSaving: "Bez mreže. Tekst se i dalje sprema na ovom uređaju. Slanje na poslužitelj nastavlja se kad se mreža vrati.",
     offlineNotSaving: "Bez mreže.",
   },
   toolbar: {

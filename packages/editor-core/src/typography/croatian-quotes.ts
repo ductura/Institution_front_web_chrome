@@ -63,6 +63,11 @@ export function croatianQuote(before: string, typed: string): string | null {
 /** The typed quote at the end of the text before the caret (Tiptap appends the typed text). */
 const TYPED_QUOTE = /["']$/u;
 
+/** A hyphen between spaces, the last space just typed. */
+const SPACED_HYPHEN = /\s- $/u;
+/** Three typed dots. */
+const THREE_DOTS = /\.\.\.$/u;
+
 export const CroatianQuotes = Extension.create({
   name: "croatianQuotes",
 
@@ -78,6 +83,24 @@ export const CroatianQuotes = Extension.create({
           const mark = croatianQuote(before, match[0]);
           if (mark === null) return null;
           state.tr.insertText(mark, range.from, range.to);
+          return undefined;
+        },
+      }),
+      // ED-CIJELI (C-59), prototype X.hooks.tx: " - " becomes " – " and "..." becomes "…" while typing.
+      // The dash needs a space before it, so a "- " at the block start (a list) is left alone.
+      new InputRule({
+        find: SPACED_HYPHEN,
+        handler: ({ state, range }) => {
+          if (!typingTypographyOn()) return null;
+          state.tr.insertText(" – ", range.from, range.to);
+          return undefined;
+        },
+      }),
+      new InputRule({
+        find: THREE_DOTS,
+        handler: ({ state, range }) => {
+          if (!typingTypographyOn()) return null;
+          state.tr.insertText("…", range.from, range.to);
           return undefined;
         },
       }),

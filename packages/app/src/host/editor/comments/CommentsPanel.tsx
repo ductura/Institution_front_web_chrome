@@ -102,9 +102,9 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
       for (const card of cards) card.style.marginTop = "";
       for (const card of cards) {
         const id = card.getAttribute("data-cid");
-        const top = id === null ? null : commentTop(view, comments, id);
-        if (top === null) continue;
-        const gap = top - card.getBoundingClientRect().top;
+        const markTop = id === null ? null : commentTop(view, comments, id);
+        if (markTop === null) continue;
+        const gap = markTop - card.getBoundingClientRect().top;
         if (gap > 0) card.style.marginTop = `${Math.round(gap)}px`;
       }
     };
