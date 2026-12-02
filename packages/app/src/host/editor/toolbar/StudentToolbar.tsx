@@ -519,7 +519,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     { id: "hole", label: t.toolbar.insertItems.hole, disabled: !writeOk },
     { id: "importText", label: importTextLabel, disabled: !writeOk, ...(writeOk ? {} : { hint: "Rad se ne može uređivati." }) },
     { id: "phrase", label: t.toolbar.insertItems.phrase, disabled: !writeOk },
-    { id: "variant", label: t.toolbar.insertItems.variant, disabled: !writeOk || confirmedWorkSchemaVersion !== 4 },
+    { id: "variant", label: t.toolbar.insertItems.variant, disabled: !writeOk || confirmedWorkSchemaVersion !== 4, hint: confirmedWorkSchemaVersion === 4 ? undefined : insertBlocksHr.disabledSchema },
     // ED-127: the prototype's acLink and acLinkDel; v4 works only, as the mark is there only.
     // Whether the caret is in a link is read on the click: the snapshot does not follow the caret.
     { id: "link", label: linkHr.insert, disabled: !writeOk || !linkAvailable(editor), hint: linkAvailable(editor) ? undefined : linkHr.unavailable },
