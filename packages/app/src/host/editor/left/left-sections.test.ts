@@ -32,6 +32,11 @@ describe("left panel sections, empty", () => {
     expect(dueLine(null, now)).toBeNull();
     expect(dueLine("nije datum", now)).toBeNull();
   });
+  it("B20: Rok dorade starts as loading and never claims a round it has not read", () => {
+    const html = renderToStaticMarkup(createElement(Deadlines, { workId: "w", documentId: "d", now: new Date(2026, 10, 22) }));
+    expect(html).toContain(leftHr.deadlines.revisionLoading);
+    expect(html).not.toContain(leftHr.deadlines.revisionNone);
+  });
   it("ED-37: the rail footer sets the words against the assignment's range and counts the days to the deadline", () => {
     const now = new Date(2026, 10, 22, 10, 0);
     const dueAt = "2026-11-25T22:59:00.000Z";

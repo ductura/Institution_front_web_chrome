@@ -134,6 +134,7 @@ function SessionComments({ editor, documentId, session, submitted, signedOut = f
   const live = () => liveOf(editorRef);
   const port = useMemo(() => commentsPort({
     current,
+    withRounds: true,
     locate: (anchor) => { const e = live(); return e ? anchorRange(e.state.doc, anchor) : null; },
     anchorFor: (place) => { const e = live(); return e ? anchorAt(e.state.doc, place) : null; },
   }), [current]);

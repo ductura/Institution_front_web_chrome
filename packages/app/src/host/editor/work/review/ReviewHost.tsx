@@ -13,6 +13,7 @@ import { ReviewPanel } from "../../../../../../../src/components/editor/review/R
 import SendRevisionDialog from "../../../../../../../src/components/editor/revision/SendRevisionDialog.tsx";
 import ReturnForRevisionDialog from "../../../../../../../src/components/teacher/revision/ReturnForRevisionDialog.tsx";
 import { REVISION_ACTION_EVENT, requestedRevisionAction } from "../../../../../../../src/components/editor/review/revision-action.ts";
+import { MyChanges, readMyChanges } from "../../comments/my-changes.tsx";
 import { VersionComparison } from "../../../../../../../src/components/editor/diff/VersionComparison.tsx";
 import { readSubmittedVersions, type ComparisonApi } from "../../../../../../../src/components/editor/diff/comparison-read.ts";
 
@@ -48,10 +49,27 @@ export function useRound(documentId: string): RoundView {
   return view;
 }
 
+/** The round of the last two submissions (work.submitted-round.get), then the choice of two versions. */
 function Compare({ documentId }: { documentId: string }) {
+  return (
+    <>
+      <section aria-label={t.roundTitle}><MyChanges workId={documentId} read={readMyChanges} /></section>
+      <CompareVersions documentId={documentId} />
+    </>
+  );
+}
+
+function CompareVersions({ documentId }: { documentId: string }) {
   const [state, setState] = useState<"loading" | "none" | "one" | "error" | "ready">("loading");
   const [attempt, setAttempt] = useState(0);
-  const client = createApi() as unknown as ComparisonApi;
+  // The contract does not yet say a student may read these routes: a 403 is shown as waiting, not as an error.
+  const [forbidden, setForbidden] = useState(false);
+  const base = createApi() as unknown as (...a: unknown[]) => Promise<{ ok: boolean; status?: number }>;
+  const client = (async (...args: unknown[]) => {
+    const answer = await base(...args);
+    if (!answer.ok && answer.status === 403) setForbidden(true);
+    return answer;
+  }) as unknown as ComparisonApi;
   useEffect(() => {
     let live = true;
     setState("loading");
@@ -65,6 +83,7 @@ function Compare({ documentId }: { documentId: string }) {
     // `client` is a fresh closure each render; the attempt asks again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [documentId, attempt]);
+  if (forbidden) return <p role="status" className={styles.status}>{t.waitsForServer}</p>;
   if (state === "loading") return <p role="status" className={styles.status}>…</p>;
   if (state === "none" || state === "one") {
     return <p role="status" className={styles.status}>{state === "one" ? `${t.compareNone} ${t.compareOne}` : t.compareNone}</p>;

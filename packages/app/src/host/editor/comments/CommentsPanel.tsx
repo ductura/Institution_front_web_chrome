@@ -281,9 +281,20 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
     setForm({ text: preset?.text ?? "", kind: preset?.kind ?? "must", save: false, place });
     setDlg("new");
   };
+  const openGeneral = () => {
+    setForm({ text: "", kind: "must", save: false, place: null });
+    setDlg("new");
+  };
   const publish = async () => {
     const body = bodyText(form.text);
-    if (body === null || !form.place) return;
+    if (body === null) return;
+    if (!form.place) {
+      // D49: no place in the text, the comment is on the whole work.
+      if (!port?.createGeneral) return;
+      const general = await run(() => port!.createGeneral!(workId, body), t.published, (x) => x.text === body);
+      if (general?.kind === "ok") { setDlg(null); void read(); }
+      return;
+    }
     const answer = await run(() => port!.create(workId, { text: body, kind: role === "teacher" ? form.kind : null, place: form.place!, saveAsTemplate: form.save && role === "teacher" }), t.published, (x) => x.text === body);
     if (answer?.kind === "ok") { setDlg(null); void read(); }
   };
@@ -358,6 +369,7 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
       ))}
       <div className={styles.bar}>
         {!submitted && <Button tone="secondary" size="dense" onClick={() => openNew()}>{t.newTitle}</Button>}
+        {!submitted && port?.createGeneral && <Button tone="secondary" size="dense" onClick={openGeneral}>{t.generalTitle}</Button>}
         {walk === null && toWalk.length > 0 && (
           <Button tone="secondary" size="dense" onClick={() => setWalk({ ids: toWalk, i: 0, fixes: {} })}>{t.walk.start(toWalk.length)}</Button>
         )}
@@ -505,11 +517,15 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
         </ul>
       </Dialog>
 
-      <Dialog open={dlg === "new"} title={t.newTitle} onClose={() => setDlg(null)} error={message && message !== t.published ? message : undefined}
+      <Dialog open={dlg === "new"} title={form.place ? t.newTitle : t.generalTitle} onClose={() => setDlg(null)} error={message && message !== t.published ? message : undefined}
         actions={<><Button busy={busy} onClick={() => void publish()}>{t.publish}</Button><Button tone="quiet" onClick={() => setDlg(null)}>{t.cancel}</Button></>}>
-        <p className={styles.muted}>{t.newQuote}</p>
-        <p className={styles.quote}>„{form.place?.quote}”</p>
-        {role === "teacher" && (
+        {form.place ? (
+          <>
+            <p className={styles.muted}>{t.newQuote}</p>
+            <p className={styles.quote}>„{form.place.quote}”</p>
+          </>
+        ) : <p className={styles.muted}>{t.generalHint}</p>}
+        {role === "teacher" && form.place && (
           <div className={styles.kind} role="group" aria-label={t.newKind}>
             {KINDS.map((k) => (
               <button key={k} type="button" aria-pressed={form.kind === k} onClick={() => setForm((f) => ({ ...f, kind: k }))}>{t.kinds[k]}</button>
@@ -526,7 +542,7 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
           {dictating && <span role="status" className={styles.muted}>{t.dictateOn}</span>}
           {dictateNote && <span role="status" className={styles.muted}>{dictateNote}</span>}
         </div>
-        {role === "teacher" && <label className={styles.label}><input type="checkbox" checked={form.save} onChange={(e) => setForm((f) => ({ ...f, save: e.target.checked }))} /> {t.saveAsTemplate}</label>}
+        {role === "teacher" && form.place && <label className={styles.label}><input type="checkbox" checked={form.save} onChange={(e) => setForm((f) => ({ ...f, save: e.target.checked }))} /> {t.saveAsTemplate}</label>}
       </Dialog>
     </section>
   );

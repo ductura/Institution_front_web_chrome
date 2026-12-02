@@ -11,6 +11,7 @@ import { Button, TextField } from "@ductura/ui";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { createApi } from "../../../../../../src/client/api.ts";
+import { readRevisionDue, type RevisionDueResult } from "../../../../../../src/client/revision-due.ts";
 import { createTocStore, EMPTY_TOC, goToHeading } from "../../../../../editor-core/src/outline/index.ts";
 import { requestPanel } from "../../../../../../src/components/editor/layout-prefs/open-panel.ts";
 import { useLocalEditor } from "../../../../../../src/components/editor/LocalDocument.tsx";
@@ -255,7 +256,34 @@ function MentorDatesBlock({ workId, read = realMentorDates }: Props & { read?: (
   return <MentorDatesView dates={dates} />;
 }
 
-function Deadlines({ workId, dueAt, now = new Date() }: Props & Due & { now?: Date }) {
+type RevisionRead = (documentId: string) => Promise<RevisionDueResult>;
+const realRevisionDue: RevisionRead = (documentId) => readRevisionDue(documentId);
+
+/** B20 / C-16: the open rework round and its date from work.revision-due.get; nothing is made up. */
+function RevisionDueLine({ documentId, now, read = realRevisionDue }: { documentId?: string; now: Date; read?: RevisionRead }) {
+  type State = RevisionDueResult | { kind: "loading" };
+  const [state, setState] = useState<State>({ kind: "loading" });
+  useEffect(() => {
+    if (!documentId) { setState({ kind: "unavailable" }); return; }
+    let live = true;
+    setState({ kind: "loading" });
+    void read(documentId).then((r) => { if (live) setState(r); }, () => { if (live) setState({ kind: "unavailable" }); });
+    return () => { live = false; };
+  }, [documentId, read]);
+  const text = (s: string) => <span className={styles.muted}>{s}</span>;
+  let body: ReactNode;
+  if (state.kind === "loading") body = text(t.deadlines.revisionLoading);
+  else if (state.kind === "signedOut") body = text(t.deadlines.revisionSignedOut);
+  else if (state.kind !== "ready") body = text(t.deadlines.revisionUnavailable);
+  else if (state.returned === null) body = text(t.deadlines.revisionNone);
+  else {
+    const when = dueLine(state.returned.revisionDueAt, now);
+    body = when === null ? text(t.deadlines.revisionNoDate(state.returned.round)) : <span data-revision-due="">{t.deadlines.revisionOpen(state.returned.round, when)}</span>;
+  }
+  return <p>{t.deadlines.revision}: {body}</p>;
+}
+
+function Deadlines({ workId, documentId, dueAt, now = new Date(), readRevision }: Props & Due & { documentId?: string; now?: Date; readRevision?: RevisionRead }) {
   const due = dueLine(dueAt, now);
   const [items, setItems] = useDeviceValue<OwnDeadline[]>("deadlines", workId, parseDeadlines, []);
   const [label, setLabel] = useState("");
@@ -274,7 +302,7 @@ function Deadlines({ workId, dueAt, now = new Date() }: Props & Due & { now?: Da
   return (
     <div className={styles.stack}>
       <p data-due={due === null ? undefined : ""}>{t.deadlines.submission}: {due ?? <span className={styles.muted}>{t.deadlines.submissionUnavailable}</span>}</p>
-      <p>{t.deadlines.revision}: <span className={styles.muted}>{t.deadlines.revisionUnavailable}</span></p>
+      <RevisionDueLine documentId={documentId} now={now} read={readRevision} />
       <p>{t.deadlines.faculty}: <span className={styles.muted}>{t.deadlines.facultyUnavailable}</span></p>
       <MentorDatesBlock workId={workId} />
       <h3>{t.deadlines.own}</h3>
@@ -541,7 +569,7 @@ export function leftSectionsFor(workId: string, documentId?: string, dueAt?: str
     thesis: <RailThesis workId={workId} />,
     railTools: ({ query, onQuery }) => <RailJump workId={workId} query={query} onQuery={onQuery} />,
     requirements: <Requirements />, figures: <Figures />, stash: <><Stash workId={workId} />{documentId ? <NotebookMount documentId={documentId} /> : null}</>,
-    progress: <><WritingHelp workId={workId} range={range} nextStep={false} /><Progress dueAt={dueAt} milestonesOf={courseWork && documentId ? documentId : undefined} /></>, deadlines: <Deadlines workId={workId} dueAt={dueAt} />,
+    progress: <><WritingHelp workId={workId} range={range} nextStep={false} /><Progress dueAt={dueAt} milestonesOf={courseWork && documentId ? documentId : undefined} /></>, deadlines: <Deadlines workId={workId} documentId={documentId} dueAt={dueAt} />,
     thread: <><Thread workId={workId} /><ThreadHelp workId={workId} /></>,
     ...(documentId ? { history: <HistorySection documentId={documentId} /> } : {}),
   };
