@@ -123,7 +123,7 @@ export function AnalysisPage({ read = () => readCatalogue(), run = (request) => 
   const index = STEPS.indexOf(step);
   return (
     <PageFrame className={toastOpen ? styles.toastRoom : undefined}>
-      <ol aria-label={t.stepsLabel}>
+      <ol className={styles.steps} aria-label={t.stepsLabel}>
         {STEPS.map((entry) => (
           <li key={entry} aria-current={entry === step ? "step" : undefined}>{t.steps[entry]}</li>
         ))}
