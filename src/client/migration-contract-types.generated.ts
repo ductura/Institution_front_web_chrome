@@ -63,6 +63,7 @@
 // Faza 3: work.changes-since-review-structured.get from Institution_server ac7de790 (API 1.214.0).
 // Faza 3: work.submitted-round.get from Institution_server 6c199164 (API 1.215.0).
 // Faza 3: teacher.exercise-rubric-publication.put, student.exercise-rubric-publication.get, teacher.exercise-rubric-definition.get from Institution_server a866513c (API 1.217.0).
+// Faza 3: student.my-assignments.get from Institution_server e949beae (API 1.218.0).
 export type MigrationOperations = {
   "institution.admin-courses.post": {
     params: undefined;
@@ -3129,5 +3130,12 @@ export type MigrationOperations = {
     body: undefined;
     success: { status: 200; body: { "version": number; "criteria": ({ "id": string; "title": string; "levels": ({ "label": string; "descriptor": string })[] })[] }; headers: { "cache-control"?: string } };
     errorCode: "unauthorized" | "not_found" | "unavailable";
+  };
+  "student.my-assignments.get": {
+    params: undefined;
+    query: undefined;
+    body: undefined;
+    success: { status: 200; body: { "assignments": ({ "assignmentId": string; "title": string; "courseId": string; "courseName": string; "opensAt": string; "dueAt": string; "workState": "not_started" | "in_progress" | "submitted" | "returned" })[] }; headers: { "cache-control"?: string } };
+    errorCode: "unauthorized" | "forbidden" | "unavailable";
   };
 };

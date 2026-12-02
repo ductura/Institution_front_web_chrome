@@ -1,5 +1,5 @@
 import type { MyAssignment, MyCourse } from "../read/assignments";
-import type { WorkState } from "../read/works";
+import type { HomeWorkState, OwnerAssignment } from "./read";
 import { deadlineTagOf, extensionText, nearTag, practiceOf, submittedLine, type DeadlineTag, type ExtensionNote, type Submitted } from "../courses/model";
 import { cleanCode } from "../enrol/code";
 import { homeText as t } from "./messages.hr";
@@ -12,6 +12,8 @@ export type TaskRow = {
   readonly title: string;
   readonly course: string;
   readonly kind: RowKind;
+  readonly opensAt?: string;
+  readonly ownerWorkState?: HomeWorkState;
   /** Deadline as the assignment gives it: the extended one replaces the original. */
   readonly dueAt: string;
   readonly extended: boolean;
@@ -34,25 +36,27 @@ export type Extras = {
 } | null | undefined;
 
 /** The state of one work: the read's, and `null` where the work-state read did not answer. */
-export type States = ReadonlyMap<string, WorkState> | null | undefined;
+export type States = ReadonlyMap<string, HomeWorkState> | null | undefined;
 
 /** `predano` if submitted; `obavijest` if the notice is open; `rad` if started; else `zadatak`. */
 export function kindOf(assignment: MyAssignment, states: States): RowKind {
   const state = states?.get(assignment.id);
   if (state === "submitted") return "predano";
   if (assignment.noticeFirst) return "obavijest";
-  if (state === "in_progress") return "rad";
+  if (state === "in_progress" || state === "returned") return "rad";
   return "zadatak";
 }
 
 /** The flat list of every visible assignment, courses in the read's order, each with its course. */
-export function flatRows(courses: readonly MyCourse[], states: States, extras?: Extras): TaskRow[] {
+export function flatRows(courses: readonly MyCourse[], states: States, extras?: Extras, ownerByAssignment?: ReadonlyMap<string, OwnerAssignment>): TaskRow[] {
   return courses.flatMap((course) =>
     course.assignments.map((assignment): TaskRow => {
       const extended = typeof assignment.extendedDueAt === "string" && assignment.extendedDueAt !== "";
+      const owner = ownerByAssignment?.get(assignment.id);
       return {
         id: assignment.id, title: assignment.title, course: course.name, kind: kindOf(assignment, states),
-        dueAt: extended ? (assignment.extendedDueAt as string) : assignment.dueAt, extended, originalDueAt: assignment.dueAt,
+        ...(owner ? { opensAt: owner.opensAt, ownerWorkState: owner.workState } : {}),
+        dueAt: owner?.dueAt ?? (extended ? (assignment.extendedDueAt as string) : assignment.dueAt), extended, originalDueAt: assignment.dueAt,
         typeLabel: assignment.workType === undefined ? t.taskFallback : t.workTypes[assignment.workType],
         practice: practiceOf(assignment),
         submitted: extras?.submitted.get(assignment.id) ?? null, extension: extras?.extensions.get(assignment.id) ?? null,

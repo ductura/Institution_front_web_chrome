@@ -32,6 +32,15 @@ async function student(page: Page) {
       { id: EXTENDED, title: "Esej o izmišljenom gradu", dueAt: "2026-01-12T10:00:00.000Z", noticeFirst: false, extendedDueAt: "2099-12-31T22:59:00.000Z" },
     ] }] },
   }));
+  await page.route("**/api/v1/student/my-assignments", (route) => route.fulfill({ json: {
+    assignments: [
+      [LATE, "Sažetak izmišljenog članka", "2026-01-10T10:00:00.000Z"],
+      [EXTENDED, "Esej o izmišljenom gradu", "2099-12-31T22:59:00.000Z"],
+    ].map(([assignmentId, title, dueAt]) => ({
+      assignmentId, title, dueAt, courseId: COURSE, courseName: "Izmišljeni kolegij medija",
+      opensAt: "2026-01-01T10:00:00.000Z", workState: "not_started",
+    })),
+  } }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({ json: { assignments: [] } }));
   await page.route("**/api/v1/notifications", (route) => route.fulfill({
     json: { notifications: [

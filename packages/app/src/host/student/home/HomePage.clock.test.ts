@@ -9,9 +9,11 @@ import { homeText as t } from "./messages.hr";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("../../context", () => ({ useHost: () => ({ base: "/aplikacija" }) }));
 vi.mock("../courses/read", () => ({ readHomeExtras: async () => null, serverHistory: undefined }));
-vi.mock("../read/works", () => ({
-  readMyWorks: async () => ({
+vi.mock("./read", () => ({
+  readHomeAssignments: async () => ({
     kind: "ready",
+    states: new Map(),
+    ownerByAssignment: new Map(),
     courses: [{
       id: "c1", name: "Kolegij",
       assignments: [

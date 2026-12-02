@@ -18,7 +18,9 @@ const read = (path: string) => JSON.parse(readFileSync(new URL(path, import.meta
 const assignmentVectors = read("../../../../src/components/student/fixtures/student.assignments.get.json") as {
   vectors: { name: string; response: { body: unknown } }[];
 };
-const assignments = assignmentVectors.vectors.find((v) => v.name === "ready")!.response.body;
+const assignments = assignmentVectors.vectors.find((v) => v.name === "ready")!.response.body as {
+  courses: { id: string; name: string; assignments: { id: string; title: string; dueAt: string }[] }[];
+};
 const teacher = read("../fixtures/teacher.json") as Record<string, unknown>;
 
 const STATUS = {
@@ -42,6 +44,13 @@ export async function fakeServer(page: Page, role: Role) {
   await page.route("**/api/v1/profile/interface-locale", (route) => route.fulfill(json({ locale: null })));
   await page.route("**/api/v1/status", (route) => route.fulfill(json(STATUS)));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill(json(assignments)));
+  await page.route("**/api/v1/student/my-assignments", (route) => route.fulfill(json({
+    assignments: assignments.courses.flatMap((course) => course.assignments.map((task) => ({
+      assignmentId: task.id, title: task.title, courseId: course.id, courseName: course.name,
+      opensAt: "2026-01-01T10:00:00.000Z", dueAt: task.dueAt,
+      workState: task.id === ASSIGNMENT_ID ? "in_progress" : "not_started",
+    }))),
+  })));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill(json({ assignments: [{ assignmentId: ASSIGNMENT_ID, workState: "in_progress" }] })));
   await page.route("**/api/v1/teacher/courses", (route) => route.fulfill(json(teacher["teacher.courses.get"])));
   // PIL-P1-PRAGOVI-ADMIN: two invented thresholds, so the form shows both a kind with one and kinds without.

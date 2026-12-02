@@ -1,4 +1,5 @@
 import type { ExerciseRubricDefaults } from "../host/exercise-rubric/publication";
+import type { homeAssignmentsHr } from "../host/student/home/messages.hr";
 import type { publishedExerciseRubricHr } from "../host/student/rubric/messages.hr";
 import type { exercisePublicationHr } from "../host/teacher/work/rubric/messages.hr";
 import type { ProfileMessages } from "./messages.hr";
@@ -214,6 +215,13 @@ export const exercisePublicationEn = {
   signedOut: "Your sign-in has expired. Sign in again.",
   notFound: "Feedback publication is no longer available for this work.",
 } satisfies Record<keyof typeof exercisePublicationHr, string>;
+
+export const homeAssignmentsEn = {
+  opensAt: "Opens: {date}",
+  not_started: "Not started",
+  in_progress: "In progress",
+  returned: "Returned for revision",
+} satisfies Record<keyof typeof homeAssignmentsHr, string>;
 
 export const publishedExerciseRubricEn = {
   heading: "Practice feedback",

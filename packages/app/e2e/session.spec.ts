@@ -15,7 +15,9 @@ const INSTITUTION = "Izmišljeni fakultet za testove";
 const assignments = JSON.parse(readFileSync(new URL("../../../src/components/student/fixtures/student.assignments.get.json", import.meta.url), "utf8")) as {
   vectors: { name: string; response: { body: unknown } }[];
 };
-const ready = assignments.vectors.find((v) => v.name === "ready")!.response.body;
+const ready = assignments.vectors.find((v) => v.name === "ready")!.response.body as {
+  courses: { id: string; name: string; assignments: { id: string; title: string; dueAt: string }[] }[];
+};
 // Bodies of the teacher.courses.get "courses" and teacher.mentorships.get "works" vectors of @ductura/test-fakes 3.0.1.
 const teacher = JSON.parse(readFileSync(new URL("./fixtures/teacher.json", import.meta.url), "utf8")) as Record<string, unknown>;
 
@@ -42,6 +44,12 @@ async function fakeServer(page: Page, me: Me) {
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ locale: null }) }));
   await page.route("**/api/v1/student/assignments", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(ready) }));
+  await page.route("**/api/v1/student/my-assignments", (route) => route.fulfill({ json: {
+    assignments: ready.courses.flatMap((course) => course.assignments.map((task) => ({
+      assignmentId: task.id, title: task.title, courseId: course.id, courseName: course.name,
+      opensAt: "2026-01-01T10:00:00.000Z", dueAt: task.dueAt, workState: "not_started",
+    }))),
+  } }));
   // WEB-2102/WEB-2103/WEB-2105: the student's pages also read the state of each work; none is started here.
   await page.route("**/api/v1/student/assignment-work", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ assignments: [] }) }));
@@ -142,7 +150,8 @@ test("the session's faculty and role take precedence over a faculty address", as
   await expect(page.getByText(INSTITUTION)).toBeVisible();
   let studentReads = 0;
   page.on("request", (request) => {
-    if (new URL(request.url()).pathname === "/api/v1/student/assignments") studentReads += 1;
+    const path = new URL(request.url()).pathname;
+    if (path === "/api/v1/student/assignments" || path === "/api/v1/student/my-assignments") studentReads += 1;
   });
   await page.goto("/aplikacija/fakultet/izm/zadaci");
   await expect(page).toHaveURL(home);
