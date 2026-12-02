@@ -84,6 +84,9 @@ import { ToolbarBookmarks } from "./ToolbarBookmarks";
 import { ToolbarCounters } from "./ToolbarCounters";
 import type { BlockStyle, ToolbarCommands, ToolbarState } from "./toolbar-model";
 import { DEFAULT_PREFS, loadPrefs, savePrefs, type ToolbarPrefs } from "./toolbar-prefs";
+import { menuState as spellingMenuState } from "../../../../../../src/components/editor/spelling/commands";
+import type { SpellingController, SpellingStatus } from "../../../../../../src/components/editor/spelling/controller";
+import { requestSpellingNext, requestSpellingToggle, SPELLING_STATE_CHANGED } from "../spelling/spelling-request";
 import { currentShell, pendingViewItems, readClean, setClean, setShell, shellItems, typoItem, viewItems } from "./view-menu";
 import { setTypingTypography, subscribeTypingTypography, typingTypographyOn } from "../../../../../editor-core/src/typography/typing-switch.ts";
 import { DraftPanelHost } from "../draft-panel/DraftPanelHost";
@@ -229,6 +232,17 @@ export function applyZoom(zoom: number, root: HTMLElement = document.documentEle
   root.style.setProperty("--tz", String(z));
 }
 
+/** ED-CIJELI (text2.js "pravopis"): the spelling check's state, announced by SpellingHost on the document. */
+function useSpellingStatus(): SpellingStatus {
+  const [status, setStatus] = useState<SpellingStatus>("off");
+  useEffect(() => {
+    const on = (e: Event) => setStatus((e as CustomEvent<{ status: SpellingStatus }>).detail.status);
+    document.addEventListener(SPELLING_STATE_CHANGED, on);
+    return () => document.removeEventListener(SPELLING_STATE_CHANGED, on);
+  }, []);
+  return status;
+}
+
 /** Whether the editor has the focus, read again on its focus and blur (the quick bar shows only then). */
 function useEditorFocused(editor: Editor | null): boolean {
   const [focused, setFocused] = useState(false);
@@ -247,7 +261,7 @@ function useEditorFocused(editor: Editor | null): boolean {
 type Item = { id: string; label: string; /** A group title in the menu, not a command. */ heading?: boolean; disabled?: boolean; /** The reason an item is off, shown beside it. */ hint?: string };
 
 /** ED-44 (P2-16): the prototype's "Umetni" items the host cannot insert yet; shown, never hidden (Val 6). */
-export const PENDING_INSERTS = ["table", "phrase", "variant"] as const;
+export const PENDING_INSERTS = ["table", "variant"] as const;
 /** The prototype's order of "Umetni"; the host's own items not in the prototype follow. */
 const INSERT_ORDER = ["cite", "newSource", "table", "image", "footnote", "xref", "formula", "inlineFormula", "chem", "codeBlock", "hole", "phrase", "variant", "pageBreak"];
 
@@ -350,6 +364,8 @@ export function StudentToolbar({ workPartsKey, footnoteDialog, confirmedWorkSche
   const tocKey = sheetTocKeyOf(workPartsKey);
   const sheetToc = useSyncExternalStore(subscribeSheetToc, () => readSheetToc(tocKey), () => false);
   // ED-99: "Tipografija dok tipkam", on until switched off; the server's markup shows it on.
+  const spellingStatus = useSpellingStatus();
+  const spelling = spellingMenuState({ status: spellingStatus } as unknown as SpellingController, editor);
   const typo = useSyncExternalStore(subscribeTypingTypography, () => typingTypographyOn(), () => true);
   const focused = useEditorFocused(editor);
   const [quickMore, setQuickMore] = useState<MenuPoint | null>(null);
@@ -432,6 +448,8 @@ export function StudentToolbar({ workPartsKey, footnoteDialog, confirmedWorkSche
     ...textSizeItems(zoom),
     ...viewItems(clean, sheetToc),
     typoItem(typo),
+    { id: "viewSpelling", label: `${spelling.checked ? "✓ " : ""}${spelling.label}`, hint: spelling.note },
+    ...(spelling.next ? [{ id: "spellingNext", label: spelling.next.label }] : []),
     // The prototype keeps "Povijest rada" in Prikaz as well as in the top bar (ED-PROTOTIP-USKLADI, gornja traka).
     { id: "viewHistory", label: toolbarBehaviourHr.viewHistory },
     // ED-PROTO-JEDNAKO (H1): the prototype's "Prečaci" (tbKeys, Ctrl+/) is in Prikaz, no longer a button of the top bar.
@@ -532,6 +550,8 @@ export function StudentToolbar({ workPartsKey, footnoteDialog, confirmedWorkSche
         else if (id === "structure") setDialog("structure");
         else if (id === "cleanText") toggleClean();
         else if (id === "viewToc") setSheetToc(tocKey, !sheetToc);
+        else if (id === "viewSpelling") requestSpellingToggle();
+        else if (id === "spellingNext") requestSpellingNext();
         else if (id === "viewTypo") toast(setTypingTypography(!typo) ? toolbarBehaviourHr.typoOn : toolbarBehaviourHr.typoOff);
         else if (id === "viewHistory") requestWorkHistory();
         else if (id === "viewShortcuts") requestShortcutList();

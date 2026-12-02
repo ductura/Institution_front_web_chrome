@@ -20,7 +20,7 @@ afterEach(() => { vi.useRealTimers(); });
 describe("palette toolbar items (ED-CIJELI)", () => {
   it("lists the four items, and Pomoć u tekstu is grey with its reason", () => {
     const editor = editorWith(true);
-    for (const id of ["specialChar", "textHelp", "firstSteps", "customise"]) expect(find(editor, id), id).toBeDefined();
+    for (const id of ["specialChar", "textHelp", "firstSteps", "customise", "aiDeclaration"]) expect(find(editor, id), id).toBeDefined();
     const help = find(editor, "textHelp")!;
     expect(help.disabled).toBe(true);
     expect(help.run).toBeUndefined();

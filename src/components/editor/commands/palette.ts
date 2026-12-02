@@ -10,8 +10,12 @@ import { documentSources } from "../sources/proofs/proof-sources";
 import { requestWorkHistory, workHistoryOffered } from "./work-history-event";
 import { dialogOffered, requestDialog } from "./dialog-request";
 import { requestToolbar } from "./toolbar-request";
+import { requestSpellingNext } from "../../../../packages/app/src/host/editor/spelling/spelling-request";
+import { requestWritingSession } from "../../../../packages/app/src/host/editor/writing-session/session-request";
+import { requestRevisionAction } from "../review/revision-action";
 import { BLOCK_STYLES, stateOf, TOOLS } from "../EditorToolbarFor";
 import { convertBlock, copyText, insertHole } from "../toolbar-menu";
+import { editorSpellingHr } from "../spelling/messages.hr";
 import { editorCommandsHr as text } from "./messages.hr";
 import { requestPanel } from "../layout-prefs/open-panel";
 import { askPrintPreview } from "../print-export/print-event";
@@ -72,6 +76,13 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
     ...(workHistoryOffered() ? [action("compare", text.compare, later(() => { requestWorkHistory(); }), text.compareHint)] : []),
     action("firstSteps", text.firstSteps, later(() => openToolbarMenu("help")), text.firstStepsHint),
     action("customise", text.customise, later(() => { requestToolbar("customise"); })),
+    // ED-CIJELI D78 (app.js aiText): the editor's own "Izjava o AI-ju" dialog.
+    action("spellingNext", editorSpellingHr.next, later(() => { requestSpellingNext(); })),
+    // ED-CIJELI owner decision 10 and defence skeleton: each goes through the part that owns it.
+    action("writingStart", text.writingStart, later(() => { requestWritingSession("start"); })),
+    action("writingEnd", text.writingEnd, later(() => { requestWritingSession("end"); })),
+    action("defenceSkeleton", text.defenceSkeleton, later(() => { requestPanel("work"); })),
+    action("aiDeclaration", text.aiDeclaration, later(() => { requestRevisionAction("declaration"); })),
     action("hole", t.toolbar.insertItems.hole, edit(() => insertHole(editor)), undefined, !state.editable),
     action("copy", text.copyWork, () => { void copyText(editor); }),
     action("cite", t.toolbar.insertItems.cite, edit(() => insertSourceAction(editor, "cite")), "@", !state.editable),

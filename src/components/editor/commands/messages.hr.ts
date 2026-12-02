@@ -28,4 +28,8 @@ export const editorCommandsHr = {
   firstSteps: "Prvi koraci",
   firstStepsHint: "kratak uvod",
   customise: "Prilagodi alatnu traku",
+  aiDeclaration: "Izjava o AI-ju",
+  writingStart: "Sesija pisanja: započni",
+  writingEnd: "Sesija pisanja: završi",
+  defenceSkeleton: "Kostur za obranu",
 } as const;

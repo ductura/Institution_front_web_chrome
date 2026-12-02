@@ -127,7 +127,7 @@ describe("student toolbar over the editor", () => {
       { id: "workParts", label: "Dijelovi rada", disabled: true },
     ]);
     expect(items.map((i) => i.label)).toEqual([
-      "Navod", "Novi izvor", "Tablica", "Slika", "Fusnota", "Za provjeru", "Fraza", "Inačica odlomka", "Dijelovi rada",
+      "Navod", "Novi izvor", "Tablica", "Slika", "Fusnota", "Za provjeru", "Inačica odlomka", "Dijelovi rada",
     ]);
     for (const id of PENDING_INSERTS) {
       expect(items.find((i) => i.id === id)).toMatchObject({ disabled: true, hint: "nedostupno" });
