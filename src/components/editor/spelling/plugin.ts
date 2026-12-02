@@ -60,32 +60,38 @@ const build = (doc: PMNode, hits: readonly SpellHit[], writing: boolean): Plugin
 
 export type SpellingOptions = { controller: SpellingController | null };
 
+/**
+ * The plugin alone, so a host can register it on a running editor (ED-CIJELI: the work editor is built before the
+ * check's controller exists). `isEditable` is read on every change: the check marks only while the text is writable.
+ */
+export function spellingPlugin(controller: SpellingController, isEditable: () => boolean): Plugin<PluginState> {
+  return new Plugin<PluginState>({
+    key: spellingKey,
+    state: {
+      init: (_c, state) => build(state.doc, computeHits(state.doc, controller, isEditable()), isEditable()),
+      apply: (tr, prev, _old, next) => {
+        const now = isEditable();
+        if (!tr.docChanged && !tr.getMeta(REFRESH) && now === prev.writing) return prev;
+        return build(next.doc, computeHits(next.doc, controller, now), now);
+      },
+    },
+    props: { decorations: (state) => spellingKey.getState(state)?.set ?? null },
+    view: (view: EditorView) => {
+      const off = controller.subscribe(() => {
+        if (!view.isDestroyed) view.dispatch(view.state.tr.setMeta(REFRESH, true).setMeta("addToHistory", false));
+      });
+      void controller.ensureLoaded();
+      return { destroy: off };
+    },
+  });
+}
+
 export const Spelling = Extension.create<SpellingOptions>({
   name: "spelling",
   addOptions() { return { controller: null }; },
   addProseMirrorPlugins() {
     const controller = this.options.controller;
-    if (!controller) return [];
-    const writing = (editable: boolean) => editable;
-    return [new Plugin<PluginState>({
-      key: spellingKey,
-      state: {
-        init: (_c, state) => build(state.doc, computeHits(state.doc, controller, writing(this.editor.isEditable)), writing(this.editor.isEditable)),
-        apply: (tr, prev, _old, next) => {
-          const now = writing(this.editor.isEditable);
-          if (!tr.docChanged && !tr.getMeta(REFRESH) && now === prev.writing) return prev;
-          return build(next.doc, computeHits(next.doc, controller, now), now);
-        },
-      },
-      props: { decorations: (state) => spellingKey.getState(state)?.set ?? null },
-      view: (view: EditorView) => {
-        const off = controller.subscribe(() => {
-          if (!view.isDestroyed) view.dispatch(view.state.tr.setMeta(REFRESH, true).setMeta("addToHistory", false));
-        });
-        void controller.ensureLoaded();
-        return { destroy: off };
-      },
-    })];
+    return controller ? [spellingPlugin(controller, () => this.editor.isEditable)] : [];
   },
 });
 

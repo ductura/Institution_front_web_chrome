@@ -47,8 +47,8 @@ Napomena: retci §1.5, §1.6, §1.9 (mjere), §1.7 (tokeni), §1.8, §1.9 (tipog
 | §1.10 točka spremanja .dot | odstupa | odstupa | packages/ui/src/components/save-state.ts:9-18 | 8 stanja umjesto 3 točke. |
 | §1.10 stanje poglavlja .sd i trake | nedostaje | odstupa | packages/app/src/host/editor/left/ChapterPanel.tsx:106; LeftSectionsHost.tsx:113 | Stanje i traka postoje, ali u drugim dijelovima, ne u retku raila. |
 | §1.10 oznake .cite, .hole, .cmt, .mnote | odstupa | odstupa | packages/app/src/host/editor/marks/MarksHost.tsx; marks/messages.hr.ts:4-10 | Mnote (bilješka mentora) nema. |
-| §1.10 savjeti i pravopis | odstupa | odstupa | src/components/editor/find-replace/; src/components/editor/spelling/SpellingPopover.tsx | Savjeti pisanja nisu montirani. |
-| §1.10 isticanje .hl i paleta boja | odstupa | nedostaje | src/components/editor/addons/MarkerPalette.tsx:19 | Komponenta definirana, nijedan ekran je ne montira. |
+| §1.10 savjeti i pravopis | odstupa | odstupa | packages/app/src/host/editor/hints/HintsHost.tsx; packages/app/src/host/editor/spelling/SpellingHost.tsx (mount: sources-mention/SourcesMention.tsx); src/components/editor/spelling/ | Savjeti pisanja su montirani (HintsHost, WorkEditorPage). ED-CIJELI: pravopis je sad montiran (valovita podvlaka, klik na riječ, rječnik public/dictionaries/hr lokalno, bez mreže); preostaje stavka „Pravopis” i „Sljedeća pravopisna pogreška” u Prikazu i paleti (toolbar, tuđi prostor). |
+| §1.10 isticanje .hl i paleta boja | postoji | postoji | packages/app/src/host/editor/insert-blocks/InsertBlocksHost.tsx:79; selection-bubble/SelectionBubbleHost.tsx:124 | ZASTARJELO: MarkerPalette je montiran u traci (Marker) i u mjehuru odabira. |
 | §1.10 .t2add, .t2del, .t2new, #t2gut | nedostaje | nedostaje | src/components/editor/diff | Nema ruba lista ni točaka komentara. |
 | §1.10 plutajuće (#selBub, #mbar, #tbTip, #cmdk) | odstupa | odstupa | packages/ui/src/components/command-palette; src/components/editor/commands/EditorCommands.tsx:72 | Ctrl+K radi; #selBub, #mbar, #tbTip nisu montirani. |
 | §1.11 .rvar i Prilagodi panel | postoji | postoji | src/components/editor/layout-prefs/LeftPanel.tsx:115 | Naslov rasporeda i Prilagodi panel. |
@@ -410,7 +410,7 @@ Obuhvaćeno je 67 redaka (ocjena 23. 11. ili NOVO je odstupa/nedostaje). Retci k
 | r.489 Kontekstni gumb #tbCtx | nedostaje | postoji | ToolbarBehaviour.tsx:9,222 (context button u ToolbarWithBehaviour) | Gumb se crta u montiranoj traci. |
 | r.490 Umetni ▾ | odstupa | odstupa | StudentToolbar.tsx:244-260 | Stavke koje host ne može umetnuti prikazuju se, ali ih je i dalje manje od prototipa. |
 | r.492 Uredi ▾ | odstupa | odstupa | StudentToolbar.tsx:118-121,382 (Pretvori/toFootnote) | Izbornik postoji, ali sadržaj odstupa od prototipa po staroj reviziji; nije uspoređen redak po redak. |
-| r.494 Prikaz ▾ | odstupa | odstupa | packages/app/src/host/editor/toolbar/view-menu.ts:25-76 | Sadržaj na listu i Čisti tekst su sad u izborniku. Veličina, Ruba, Pravopis i Stranice su onemogućene (PENDING_VIEWS). |
+| r.494 Prikaz ▾ | odstupa | odstupa | packages/app/src/host/editor/toolbar/view-menu.ts:25-76; StudentToolbar.tsx:431 | ZASTARJELO za Stranice: „Stranice” (viewPages, PagedSheet) su žive; PENDING_VIEWS je samo viewDiff. Otvoreno: „Pravopis” i „Sljedeća pravopisna pogreška” još nisu u izborniku (događaji u spelling-request.ts). |
 | r.495 Izvezi ▾ | odstupa | odstupa | StudentToolbar.tsx:152; palette.ts:66-67 (docx, print) | Izvoz postoji, odstupanje stare revizije nije opovrgnuto. |
 | r.496 Više ▾ | nedostaje | postoji | ToolbarBehaviour.tsx:100,194,222 (Više i onBar); EditorToolbarHost.tsx:45 | Izbornik Više postoji. |
 | r.497 Prilagodi alatnu traku | nedostaje | postoji | ToolbarBehaviour.tsx:100-125 (dijalog: izgled, redoslijed, traka/Više); StudentToolbar.tsx:410-411 | Dijalog Prilagodi postoji. |
