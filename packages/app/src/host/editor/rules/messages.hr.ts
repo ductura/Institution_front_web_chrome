@@ -64,7 +64,7 @@ export const rulesHr = {
     abbrOn: "uključen",
     abbrOff: "isključen",
     workType: "Vrsta rada",
-    profileLine: "{status} · {scope}",
+    profileLine: "{status}, {scope}",
     all: "Sve sastavnice",
     done: "Gotovo",
     close: "Zatvori",

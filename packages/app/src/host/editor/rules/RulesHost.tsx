@@ -115,7 +115,7 @@ function RulesList({ real, profile, items, ticked, locked, role, readOnly, onTic
         <Tag tone={profile.status === "verified" ? "accent" : "neutral"}>{t.list.status[profile.status]}</Tag>{" "}
         {profile.verifiedAt ? fill(t.list.verifiedOn, { date: profile.verifiedAt }) : null}
       </p>
-      <p><strong>{profile.label}</strong> · {kindText(profile)}</p>
+      <p><strong>{profile.label}</strong>, {kindText(profile)}</p>
       <p>{cardLine(items, ticked)}</p>
       <p data-lekta="">
         {t.lekta.title}: {real?.lektaProfileId ? `${t.lekta.assigned} ${real.lektaProfileId}` : real ? t.lekta.none : t.lekta.unavailable}.
@@ -165,7 +165,7 @@ function RuleRow({ item, ticked, locked, onTick }: { item: RuleItem; ticked: boo
       </li>
     );
   }
-  return <li><span>{item.title}</span>{item.detail ? <span> · {item.detail}</span> : null}</li>;
+  return <li><span>{item.title}</span>{item.detail ? <span>, {item.detail}</span> : null}</li>;
 }
 
 function FacultyPicker({ chosen, unitId, query, locked, role, readOnly, onQuery, onUnit, onPick, onTable }: {
