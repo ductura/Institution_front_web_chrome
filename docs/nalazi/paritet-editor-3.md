@@ -157,21 +157,21 @@ Obuhvat: svi retci dijela B čija je ocjena „Danas” bila „odstupa” ili �
 | B56 §2.2 | odstupa | odstupa | packages/app/src/host/student/WorkEditorPage.tsx:89,252; host/student/submission/withdraw/WithdrawSubmission.tsx | Banner isti; „Vrati u uređivanje” zamijenjeno povlačenjem. |
 | B57 §2.2 | odstupa | odstupa | src/components/editor/help/notices.hr.ts:19 | Pogled nastavnika nije u studentskom editoru. |
 | B58 §2.2 | odstupa | odstupa | packages/app/src/host/editor/work/review/ReviewHost.tsx:50 | Samo „Usporedi” i „Pregled runde”. |
-| B60 §2.2 | nedostaje | odstupa | packages/app/src/host/editor/rules/RulesHost.tsx; WorkEditorPage.tsx:200-ish (rules slot) | Dijalog montiran, profili izmišljeni. |
+| B60 §2.2 | odstupa | odstupa | rules/RulesHost.tsx; rules-real/assignment-rules-read.ts | Dijalog prima `assignmentId` i čita stvarni raspon riječi i Lekta profil zadatka; profil fakulteta ostaje izmišljen (nema studentske rute). WorkEditorPage treba proslijediti `assignmentId`. |
 | B61 §2.2 | odstupa | odstupa | packages/app/src/host/editor/rules/RulesHost.tsx:19,59 | Profil se bira u sučelju. |
 | B62 §2.2 | nedostaje | nedostaje | grep: nema `fakultet` u StudentToolbar.tsx ni triggers/items.ts | /fakultet nije u izborniku. |
 | B63 §2.2 | nedostaje | odstupa | packages/app/src/host/editor/rules/profiles.ts:46; RulesHost.tsx | Tablica sastavnica postoji u RulesHost; /sastavnice nije u izborniku. |
-| B64 §2.2 | nedostaje | odstupa | packages/app/src/host/editor/rules/messages.hr.ts:71 | Poruka postoji; formula/kod/kem nisu izgrađeni. |
+| B64 §2.2 | nedostaje | odstupa | packages/app/src/host/editor/rules/messages.hr.ts:71 | Poruka postoji; formula/kod/kem nisu izgrađeni. Poslužitelj ne šalje alate profila studentu. |
 | B70 §3.3 | odgođeno | odstupa | src/components/editor/footnotes/useV3EditorDialogs.tsx:21; StudentToolbar.tsx:344-347 | Montirano, ali samo za radove shema v3. |
 | B71 §3.3 | odstupa | odstupa | src/components/editor/sources/quick-source/lookup.ts:21 | `unavailableLookup` i dalje postoji. |
-| B72 §3.3 | odstupa | odstupa | packages/app/src/host/editor/import/ImportHost.tsx; WorkEditorPage.tsx | ImportHost montiran; ImportTextDialog nije. |
+| B72 §3.3 | postoji | odstupa | packages/app/src/host/editor/import-text/ImportTextHost.tsx; sources-mention/SourcesMention.tsx | Zalijepljeni tekst s obaveznom izjavom ide na kraj rada s oznakom uvezeno; zahtjev `requestImportText()`. Ulaz u izborniku (id `importText`) treba dodati u StudentToolbar. |
 | B73 §3.3 | odstupa | odstupa | src/components/editor/submission-rehearsal/SubmissionRehearsal.tsx (montiran u EditorPageWork) | Predajni paket i „potvrdni kod” nisu provjereni dalje. |
 | B74 §3.3 | odstupa | odstupa | packages/app/src/host/editor/left/HistorySection.tsx:16; left/LeftSectionsHost.tsx | Povijest montirana; „Spremi točku” nema. |
 | B75 §3.3 | nedostaje | postoji | packages/app/src/host/editor/work/review/ReviewHost.tsx:102-104 | SendRevisionDialog se otvara jer `send` ima rutu. |
 | B77 §3.3 | odstupa | odstupa | src/components/editor/EditorPageWork.tsx:324; WorkEditorPage.tsx:200 | `instructions` sada je prosljeđen, ali čl. 8 nije provjeren. |
 | B78 §3.3 | odstupa | odstupa | src/components/editor/help/EditorHelpMenu.tsx | Još tri koraka. |
-| B79 §3.3 | odstupa | odstupa | src/components/editor/EditorPageWork.tsx (WorkPrintExport) | Poslužiteljski PDF/.docx, ne HTML A4. |
-| B80 §3.3 | odstupa | odstupa | packages/app/src/host/editor/toolbar/StudentToolbar.tsx:108-115 (`exportMenuItems`) | Izbornik ima Pregled ispisa i Kopiraj; Word nije u izborniku. |
+| B79 §3.3 | odstupa | odstupa | src/components/editor/EditorPageWork.tsx (WorkPrintExport) | Poslužiteljski PDF/.docx, ne HTML A4. Word dodatno traži stavku u izborniku Izvezi (vidi B80). |
+| B80 §3.3 | odstupa | odstupa | packages/app/src/host/editor/toolbar/StudentToolbar.tsx:108-115 (`exportMenuItems`); palette.ts:92 | Word (.docx) postoji samo u dijalogu ispisa (`askPrintPreview()`); stavka `docx` u izborniku i paleti nema handler, nije moje (toolbar). |
 | B81 §3.3 | odstupa | odstupa | packages/app/src/host/editor/toolbar/StudentToolbar.tsx:124-125,415-420 | „Više” sada ima behaviour; Pretvori i Oznake nisu provjereni. |
 | B82 §3.3 | odstupa | postoji | packages/app/src/host/editor/toolbar/StudentToolbar.tsx:476-477 (SpeechControls, ReadAloudControls) | Diktiraj i Čitaj naglas su u traci. |
 | B84 §3.2 | odstupa | postoji | src/components/editor/commands/palette.ts:65 (requestStructureRail, „Ctrl+\”); layout-prefs/structure-rail.ts; EditorPanelLayout.tsx | Ctrl+\ sada otvara Strukturu (nije više onemogućen); Ctrl+K i Ctrl+/ rade. |
@@ -246,7 +246,7 @@ Metoda: retci „odstupa” i „nedostaje” (i NOVO s tim ocjenama) iz dijela 
 | C-16 | odstupa | odstupa | packages/app/src/host/editor/left/LeftSectionsHost.tsx:242-260; left/messages.hr.ts:92-106 | Rok predaje (iz dueAt zadatka) i vlastiti rokovi rade; rok dorade i „Fakultet” su tekstualno „nije dostupno / nema dorade”, bez izvora podataka. |
 | C-17 | odstupa | odstupa | LeftSectionsHost.tsx:500 (ThreadPanel) | Pitanje i hipoteze postoje. Tablica i zapažanja cjeline nisu potvrđeni. |
 | C-18 | nedostaje | postoji | packages/app/src/host/editor/left/LeftSectionsHost.tsx:368 (StartWizard) | Čarobnjak je montiran. Uvjet „prazan rad” nije potvrđen. |
-| C-19 | nedostaje | nedostaje | assist/messages.hr.ts:245 (samo tekst) | Gumb „Novi prazan rad” nije pronađen. |
+| C-19 | nedostaje | nedostaje | assist/messages.hr.ts:245 (samo tekst) | Samo prototip (plus.js newWork). Proizvod nema rutu za dodatni ili poništeni rad (postoji samo `student-work.start.post`, jedan rad po zadatku); gumb se ne crta. Praznina poslužitelja. |
 | C-23 | odstupa | odstupa | bibliography/student/StudentBibliographyHost.tsx:129 | Popis „Za dopuniti” postoji, bez gumba „Dopuni”. |
 | C-24 | nedostaje | odstupa | packages/app/src/host/editor/comments/messages.hr.ts:33,40 („Riješi redom”, „Preskoči”); CommentsPanel.tsx:75 | Obilazak komentara postoji (CommentsHost je u WorkEditorPage). Kopiraj i prijedlog nisu provjereni. |
 | C-25 | odstupa | postoji | packages/app/src/host/editor/comments/CommentsPanel.tsx:29 („Prije i poslije”) | Usporedba prije i poslije je u komentaru. |

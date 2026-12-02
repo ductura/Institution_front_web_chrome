@@ -10,6 +10,7 @@ import { QuickSource } from "@/components/editor/sources/quick-source/QuickSourc
 import { createSourceLookup } from "@/components/editor/sources/quick-source/server-lookup";
 import { documentSources } from "@/components/editor/sources/proofs/proof-sources";
 import { SpellingHost } from "../spelling/SpellingHost";
+import { ImportTextHost } from "../import-text/ImportTextHost";
 import { TriggerPopover } from "@/components/editor/triggers/TriggerPopover";
 import { useSlashCommands } from "../slash-commands";
 import { loadNotebook } from "../source-notebook/notebook";
@@ -122,6 +123,7 @@ export function SourcesMention({ documentId, openOrigin, assignmentId }: { docum
     <CitationLabels editor={editor} assignmentId={assignmentId} />
     {/* ED-CIJELI: the spelling check (Prikaz > Pravopis) lives with the open work, like the "@" menu. */}
     <SpellingHost workId={documentId} />
+    <ImportTextHost workId={documentId} />
     <TriggerPopover editor={editor} sources={items} actions={actions} />
     {/* ED-CIJELI: no "Navod" button and no counter inside the sheet (the prototype has none there): Navod is in Umetni and
         "@", the count and "Pokaži" are in the Literatura card (LiteratureList). Only a failed write is said here. */}
