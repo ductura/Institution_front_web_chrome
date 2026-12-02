@@ -17,6 +17,7 @@ import { TextFixesPanel } from "../../../../../../src/components/editor/text-fix
 import { createReadAloud, READ_ALOUD_MAX_RATE, READ_ALOUD_MIN_RATE, type ReadAloudController, type ReadAloudState } from "../read-aloud/controller";
 import { readAloudSupported } from "../read-aloud/support";
 import { readAloudRate } from "../reading-settings/rate-store";
+import { wordRangeHr } from "../../../../../../src/lib/i18n/length-line";
 import { listProofs } from "../../../../../../src/client/source-proofs";
 import { tiptapToCanonicalV4 } from "../../../../../editor-core/src/editor/interop-v4.ts";
 import QuoteReviewCard from "../stem/QuoteReviewCard";
@@ -24,11 +25,11 @@ import type { EvidenceBySource } from "../stem/quote-check";
 import { loadQuoteEvidence, quotedSources } from "./quote-evidence";
 import { onPregledView, takePregledView, type PregledView } from "./pregled-view";
 
-import { pregledHr as t, thousands } from "./messages.hr";
+import { countersHr as c, pregledHr as t, thousands } from "./messages.hr";
 import { consistency, nextUse, numbersWithoutSource, quotations, repeatedWords, seams, sentenceStarts } from "./pregled-tools";
 import nacrt from "./Nacrt.module.css";
 import {
-  abbreviations, addTerm, chapterAt, frequentWords, listenText, loadTerms, nextTermPlace, outlineRows, removeTerm, saveTerms, termCounts,
+  abbreviations, addTerm, chapterAt, rangeStanding, scopeCounts, frequentWords, listenText, loadTerms, nextTermPlace, outlineRows, removeTerm, saveTerms, termCounts,
   WHOLE, MAX_DEFINITION_LENGTH, MAX_TERM_LENGTH, type PregledScope, type Term, type TermStorage,
 } from "./pregled-model";
 import { blockTextAt, sentenceShape } from "./sentence-shape";
@@ -40,7 +41,9 @@ const VIEWS: readonly View[] = ["nacrt", "pojmovnik", "provjere", "oblik", "savo
 
 const browserStorage = (): TermStorage | null => { try { return typeof window === "undefined" ? null : window.localStorage; } catch { return null; } };
 
-export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds = null }: {
+export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds = null, wordRange = null }: {
+  /** The assignment's word range (student.assignment-requirements.get); null when it was not read. */
+  wordRange?: { readonly min: number | null; readonly max: number | null } | null;
   editor: Editor | null | undefined;
   documentId: string;
   /** The work's assignment; without it the quote check (ED-40) is not shown. */
@@ -70,6 +73,7 @@ export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds
         </div>
         {here < 0 && !wholeWork && <p role="status">{t.noChapter}</p>}
       </>}
+      {view !== "provjere" && view !== "oblik" && <Counters doc={doc} scope={scope} wordRange={wordRange} />}
       {view === "nacrt" && <Nacrt editor={editor} doc={doc} scope={scope} />}
       {view === "pojmovnik" && <Pojmovnik editor={editor} doc={doc} scope={scope} workId={documentId} />}
       {view === "savovi" && <Savovi editor={editor} doc={doc} scope={scope} />}
@@ -391,6 +395,28 @@ function Navodi({ editor, doc, scope }: ToolProps) {
       {q.long.length > 0 && <><h3>{t.quoLong(q.long.length)}</h3><ul>{q.long.map(row)}</ul></>}
       <h3>{t.quoLongest}</h3>
       {q.longest.length === 0 ? <p>{t.quoNone}</p> : <ul>{q.longest.map(row)}</ul>}
+    </div>
+  );
+}
+
+/** ED-CIJELI plan step 7: words, characters and citations of the scope, and the whole work against the assignment's range. */
+function Counters({ doc, scope, wordRange }: { doc: ReviewDoc; scope: PregledScope; wordRange: { readonly min: number | null; readonly max: number | null } | null }) {
+  const counts = scopeCounts(doc, scope);
+  const whole = scope.kind === "work" ? counts : scopeCounts(doc, WHOLE);
+  const standing = rangeStanding(whole.words, wordRange);
+  const limit = standing === "under" ? (wordRange?.min ?? 0) - whole.words : standing === "over" ? whole.words - (wordRange?.max ?? 0) : 0;
+  const target = wordRange === null ? null : wordRangeHr(wordRange);
+  return (
+    <div data-pregled-counters="" role="group" aria-label={c.title}>
+      <dl>
+        <dt>{c.words}</dt><dd>{thousands(counts.words)}</dd>
+        <dt>{c.characters}</dt><dd>{thousands(counts.characters)}</dd>
+        <dt>{c.citations}</dt><dd>{thousands(counts.citations)}</dd>
+      </dl>
+      <p className="meta" data-range-standing={standing ?? "unknown"}>
+        {target === null ? c.noRange : `${c.range(target)} ${standing === "under" ? c.under(limit) : standing === "over" ? c.over(limit) : c.within}`}
+      </p>
+      {scope.kind !== "work" && target !== null && <p className="meta">{c.rangeScope}</p>}
     </div>
   );
 }

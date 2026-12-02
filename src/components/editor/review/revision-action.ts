@@ -2,11 +2,12 @@
  * ED-CIJELI D08 (mentor3.js card actions): the Mentor card's action buttons ask the parts that own the
  * operation, so no dialog is built twice. "send" opens the existing "Pošalji doradu" dialog of the round's
  * actions, "rehearsal" opens "Proba predaje". "Riješi redom" only needs the comments group in front
- * (requestPanel("comments")). Whoever owns the operation listens on `window`.
+ * (requestPanel("comments")). ED-CIJELI D78 (owner decision 13, app.js aiText): "declaration" opens the
+ * "Izjava o AI-ju" dialog of the editor (palette and Predaja call requestRevisionAction("declaration")). Whoever owns the operation listens on `window`.
  */
 export const REVISION_ACTION_EVENT = "ductura:revision-action";
 
-export type RevisionActionKind = "send" | "rehearsal";
+export type RevisionActionKind = "send" | "rehearsal" | "declaration";
 
 export function requestRevisionAction(kind: RevisionActionKind, target: EventTarget = window): void {
   target.dispatchEvent(new CustomEvent(REVISION_ACTION_EVENT, { detail: kind }));

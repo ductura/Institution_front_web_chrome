@@ -101,3 +101,25 @@ export function plural(n: number, one: string, few: string, many: string): strin
 
 /** A number with a space between thousands, as the prototype writes it. */
 export const thousands = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+
+// ED-CIJELI D78: the entry of the "Izjava o AI-ju" dialog in the Mentor tab (prototype app.js "Izjava o alatima").
+export const declarationEntryHr = {
+  title: "Izjava o AI-ju",
+  hint: "Navedi koje si alate koristio/la i za što. Izjava se sprema na poslužitelju i ide uz predaju.",
+  submitted: "Rad je predan; izjava se više ne mijenja.",
+  open: "Otvori izjavu",
+};
+
+// ED-CIJELI plan step 7: counters of the scope and its standing against the assignment's range.
+export const countersHr = {
+  title: "Brojači",
+  words: "Riječi",
+  characters: "Znakovi",
+  citations: "Navodi",
+  range: (range: string) => `Zadani opseg: ${range}.`,
+  noRange: "Opseg zadatka nije poznat.",
+  under: (n: number) => `Do donje granice nedostaje ${n} riječi.`,
+  within: "Rad je unutar zadanog opsega.",
+  over: (n: number) => `Gornja granica je prekoračena za ${n} riječi.`,
+  rangeScope: "Opseg se mjeri na cijelom radu.",
+};

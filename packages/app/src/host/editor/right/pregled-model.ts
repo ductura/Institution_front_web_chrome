@@ -183,3 +183,30 @@ export function addTerm(terms: readonly Term[], term: string, definition: string
 }
 
 export const removeTerm = (terms: readonly Term[], term: string): Term[] => terms.filter((x) => x.term !== term);
+
+// ED-CIJELI plan step 7 (prototype right.js rpscope + review counters): what the scope holds, and where the whole
+// work stands against the assignment's word range. Nothing is guessed: no range read, no verdict.
+export type ScopeCounts = { readonly words: number; readonly characters: number; readonly citations: number };
+
+export function scopeCounts(doc: ReviewDoc, scope: PregledScope): ScopeCounts {
+  const { first, end } = scopeRange(doc, scope);
+  let words = 0, characters = 0, citations = 0;
+  for (const block of doc.blocks.slice(first, end)) {
+    if (block.kind !== "paragraph") continue;
+    const text = clean(block.text);
+    words += wordCount(text);
+    characters += text.length;
+    citations += block.citations;
+  }
+  return { words, characters, citations };
+}
+
+export type RangeStanding = "under" | "within" | "over";
+
+/** Words against the range; null while neither limit is known. */
+export function rangeStanding(words: number, range: { readonly min: number | null; readonly max: number | null } | null): RangeStanding | null {
+  if (range === null || (range.min === null && range.max === null)) return null;
+  if (range.min !== null && words < range.min) return "under";
+  if (range.max !== null && words > range.max) return "over";
+  return "within";
+}

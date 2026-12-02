@@ -9,7 +9,7 @@ import { PregledGroup } from "./PregledGroup";
 
 type Props = Parameters<typeof PregledGroup>[0];
 
-export function PregledHost({ editor, assignmentId, documentId }: Pick<Props, "editor" | "documentId"> & { assignmentId: string }) {
+export function PregledHost({ editor, assignmentId, documentId, wordRange }: Pick<Props, "editor" | "documentId" | "wordRange"> & { assignmentId: string }) {
   const [ids, setIds] = useState<readonly string[] | null>(null);
   useEffect(() => {
     let live = true;
@@ -18,5 +18,5 @@ export function PregledHost({ editor, assignmentId, documentId }: Pick<Props, "e
     }).catch(() => { if (live) setIds(null); });
     return () => { live = false; };
   }, [assignmentId]);
-  return <PregledGroup editor={editor} documentId={documentId} assignmentId={assignmentId} enabledCheckIds={ids} />;
+  return <PregledGroup editor={editor} documentId={documentId} assignmentId={assignmentId} enabledCheckIds={ids} wordRange={wordRange} />;
 }
