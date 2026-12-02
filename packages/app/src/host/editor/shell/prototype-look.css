@@ -22,7 +22,7 @@
 
 /* ED-PROTOTIP-USKLADI (2/2): the tools are one row of 44 px, as the prototype's `#tools`: the word
    buttons have the prototype's `.tb` padding (0 7px) and the menus sit 2 px apart. */
-@media (pointer: fine) and (min-width: 1051px) {
+@media (pointer: fine) and (min-width: 641px) {
   :root[data-editor-look] [data-editor-chrome] button[data-tone="quiet"]:not([role="toolbar"] *, [role="menu"] *, dialog *) {
     padding-inline: 7px;
   }
@@ -33,9 +33,12 @@
 }
 
 /* ED-CIJELI toolbar look: the prototype's `.tb` has a 4 px radius (the shared small radius is 5) and
-   `#tools` is exactly 44 px high, border included. */
-@media (pointer: fine) and (min-width: 1051px) {
+   `#tools` is exactly 44 px high, border included. Where the bar does not fit one row (641 to 1050 px, the panels
+   are drawers) it keeps wrapping, as the accessible reflow, and only the radius changes. */
+@media (pointer: fine) and (min-width: 641px) {
   :root[data-editor-look] [data-editor-chrome] button:not([role="menuitem"], [role="menu"] *, dialog *, [role="dialog"] *) { border-radius: 4px !important; }
+}
+@media (pointer: fine) and (min-width: 1051px) {
   :root[data-editor-look] [data-editor-chrome]:not([class*="top"]) { box-sizing: border-box; block-size: 44px; min-block-size: 0; }
 }
 

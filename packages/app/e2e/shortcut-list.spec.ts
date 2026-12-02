@@ -151,17 +151,26 @@ const PROBES: Record<string, Probe> = {
     await page.keyboard.press("Control+Alt+h");
     await expect.poll(state).toBe(before ?? "off");
   },
-  // ED-93: Ctrl+Alt+M on a selection opens the comment's field.
+  // ED-93: Ctrl+Alt+M on a selection opens the Komentari panel's "Novi komentar" dialog (toolbar/comment-key.ts,
+  // comments/CommentsPanel.tsx: title t.newTitle, field t.newText).
   comment: async (page) => {
     await page.keyboard.type("Izmišljeni komentirani tekst");
     await page.keyboard.press("Shift+Home");
     await page.keyboard.press("Control+Alt+m");
-    await expect(page.getByRole("textbox", { name: /komentar/i }).first()).toBeVisible();
+    const dialog = page.getByRole("dialog", { name: "Novi komentar" });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole("textbox", { name: "Tekst komentara" })).toBeVisible();
   },
   // "@" offers the student's sources, "/" the commands of the text (the grey ones say why).
   citeKey: async (page) => {
     await page.keyboard.type("@");
-    await expect(page.getByRole("group").or(page.getByRole("listbox")).or(page.getByRole("status")).first()).toBeVisible();
+    // TriggerPopover marks the text while its menu is open (aria-autocomplete, aria-controls) and shows either the
+    // sources' listbox or, with none, the "no sources" status.
+    await expect(page.locator('.ProseMirror[aria-autocomplete="list"]')).toHaveCount(1);
+    const list = await page.locator('.ProseMirror[aria-autocomplete="list"]').getAttribute("aria-controls");
+    expect(list).toBeTruthy();
+    // With sources the id is the listbox; with none the menu shows the status line instead.
+    await expect(page.locator(`[id="${list}"]`).or(page.locator("p[role='status']").filter({ hasText: /\S/ })).first()).toBeVisible();
   },
   slashKey: async (page) => {
     await page.keyboard.type("/");
