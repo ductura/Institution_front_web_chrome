@@ -1,0 +1,193 @@
+.root {
+  min-block-size: 100dvh;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  padding: var(--space-5);
+  background: var(--ground);
+  color: var(--ink);
+}
+
+.frame {
+  width: min(100%, 940px);
+  min-block-size: min(500px, 86dvh);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-6);
+  border: 1px solid var(--rule-2);
+  border-radius: var(--radius-lg);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.wordmark {
+  margin: 0 0 var(--space-5);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: .32em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.stage {
+  display: grid;
+  place-items: center;
+  inline-size: 100%;
+  block-size: 144px;
+}
+
+.symbol {
+  position: relative;
+  display: grid;
+  place-items: center;
+  inline-size: 128px;
+  block-size: 128px;
+  transform: translateY(30px);
+}
+
+.ducturaMark {
+  inline-size: 120px;
+  block-size: 120px;
+  overflow: visible;
+}
+
+/* The SVG paths are the existing DucturaMark, unchanged; each is traced once. */
+.ducturaMark path {
+  --trace-length: 76;
+  stroke-dasharray: var(--trace-length);
+  stroke-dashoffset: var(--trace-length);
+  animation: trace .44s ease-in-out forwards;
+}
+.ducturaMark path:nth-child(2),
+.ducturaMark path:nth-child(3) { --trace-length: 140; }
+.ducturaMark path:nth-child(2) { animation-delay: .13s; }
+.ducturaMark path:nth-child(3) { animation-delay: .27s; }
+.ducturaMark path:nth-child(4) { animation-delay: .20s; }
+.ducturaMark path:nth-child(5) { --trace-length: 26; animation-delay: .20s; }
+.ducturaMark path:nth-child(6) { --trace-length: 53; animation-delay: .32s; }
+
+.orbit {
+  position: absolute;
+  inline-size: 190px;
+  block-size: 190px;
+  fill: var(--accent);
+  opacity: 0;
+  animation: orbit .95s ease-in-out both;
+}
+.orbit circle:nth-child(3n + 1) { fill: var(--p-internal); }
+
+.identity {
+  display: grid;
+  place-items: center;
+  inline-size: 100%;
+  min-block-size: 220px;
+}
+.preparing, .faculty { grid-area: 1 / 1; inline-size: 100%; }
+.preparingTitle, .faculty h1 {
+  margin: var(--space-3) 0;
+  color: var(--ink);
+  font-family: var(--ff-display);
+  font-size: var(--fs-h3);
+  font-weight: 400;
+  line-height: var(--heading-leading);
+}
+.label, .footer {
+  margin: var(--space-2) 0;
+  color: var(--ink-3);
+}
+.role {
+  margin: var(--space-4) 0 0;
+  color: var(--accent);
+  font-size: 15px;
+}
+.footer { font-size: 12px; }
+
+.dots {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-2);
+  margin: var(--space-4) 0;
+}
+.dots span {
+  inline-size: 5px;
+  block-size: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: breathe 1s ease-in-out 3;
+}
+.dots span:nth-child(2) { animation-delay: .15s; }
+.dots span:nth-child(3) { animation-delay: .3s; }
+
+.frame[data-confirmed="true"] .symbol {
+  animation: lift .62s .8s ease-in-out both;
+}
+.frame[data-confirmed="true"] .preparing {
+  animation: leave .2s .75s ease-in both;
+}
+.faculty {
+  animation: reveal .48s .94s ease-out both;
+}
+
+/* Preserve the original faculty image; a cream surface also works in the graphite theme. */
+.mark {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: 88px;
+  min-block-size: 80px;
+  max-inline-size: 100%;
+  padding: var(--space-3);
+  border: 1px solid var(--rule-2);
+  border-radius: var(--radius-lg);
+  background: var(--ink);
+  color: var(--ground);
+  font-family: var(--ff-display);
+  font-size: var(--fs-h4);
+}
+
+:global([data-theme="light"]) .mark {
+  background: var(--card);
+  color: var(--ink);
+}
+
+.mark img {
+  display: block;
+  max-inline-size: min(280px, 100%);
+  max-block-size: 84px;
+  inline-size: auto;
+  block-size: auto;
+  object-fit: contain;
+}
+
+@keyframes trace { to { stroke-dashoffset: 0; } }
+@keyframes orbit {
+  0%, 100% { opacity: 0; transform: rotate(0deg) scale(.94); }
+  45% { opacity: .65; transform: rotate(28deg) scale(1); }
+}
+@keyframes breathe { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+@keyframes lift {
+  from { transform: translateY(30px) scale(1); }
+  to { transform: translateY(-54px) scale(.43); }
+}
+@keyframes leave { to { opacity: 0; } }
+@keyframes reveal {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 640px) {
+  .root { padding: var(--space-3); }
+  .frame { padding: var(--space-4); min-block-size: min(500px, 90dvh); }
+  .preparingTitle, .faculty h1 { font-size: var(--fs-h4); }
+  .orbit { display: none; }
+  .mark img { max-inline-size: min(230px, 100%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ducturaMark path, .orbit, .dots span, .faculty, .frame[data-confirmed="true"] .symbol,
+  .frame[data-confirmed="true"] .preparing { animation: none; }
+  .ducturaMark path { stroke-dasharray: none; stroke-dashoffset: 0; }
+  .frame[data-confirmed="true"] .symbol { transform: translateY(-54px) scale(.43); }
+  .frame[data-confirmed="true"] .preparing { opacity: 0; }
+}
