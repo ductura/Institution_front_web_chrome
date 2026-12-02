@@ -15,6 +15,7 @@ import { ASK_COMMENT_EVENT, askedComment, takeAskedComment } from "./ask-comment
 import { COMMENT_STEP_EVENT, stepOf, takeCommentStep } from "./comment-step";
 import { COMMENT_FOCUS_EVENT, cardPosition, commentAt, takeCommentFocus } from "./comment-card";
 import styles from "./comments.module.css";
+import { commentTop, type AnchorView } from "../marks/comment-anchors";
 import { MyChanges, type ReadMyChanges } from "./my-changes";
 import { commentsHr as t } from "./messages.hr";
 import { CommentsWalk, type WalkState } from "./walk";
@@ -49,7 +50,9 @@ export function BeforeAfter({ quote, now }: { quote: string; now: string | null 
 /** ED-97: the chapter the cursor is in (level 2 heading up to the next one); null outside every chapter. */
 export type ChapterScope = { readonly title: string; readonly from: number; readonly to: number } | null;
 
-export function CommentsPanel({ workId, role, submitted = false, port, selection, docSize, currentText, activeId, seen = 0, onJump, onSessionEnd, onSeen, now = Date.now, changes, chapter, projectPlace }: {
+export function CommentsPanel({ workId, role, submitted = false, port, selection, docSize, currentText, activeId, seen = 0, onJump, onSessionEnd, onSeen, now = Date.now, changes, chapter, projectPlace, anchorView }: {
+  /** D38: the editor view, to find each comment's line; absent, "Uz tekst" is off. */
+  anchorView?: () => AnchorView | null;
   workId: string; role: Role; submitted?: boolean; port: CommentsPort | null;
   /** The text at a comment's place in the document as it is now; null when it cannot be read. */
   currentText?: (place: Place) => string | null;
@@ -86,6 +89,33 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
   const [busy, setBusy] = useState(false);
   // WEB-F4-EDI-R20: "Prethodni / Sljedeći" walks the comments now shown, in their order.
   const [cursor, setCursor] = useState<string | null>(null);
+  // ED-CIJELI D38 ("Uz tekst"): each card is pushed down to the line of its mark in the text.
+  const [alongside, setAlongside] = useState(false);
+  const listRef = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    const list = listRef.current;
+    const cards = list ? [...list.querySelectorAll<HTMLElement>("[data-cid]")] : [];
+    const view = alongside ? anchorView?.() ?? null : null;
+    for (const card of cards) card.style.marginTop = "";
+    if (!list || !view) return;
+    const align = () => {
+      for (const card of cards) card.style.marginTop = "";
+      for (const card of cards) {
+        const id = card.getAttribute("data-cid");
+        const top = id === null ? null : commentTop(view, comments, id);
+        if (top === null) continue;
+        const gap = top - card.getBoundingClientRect().top;
+        if (gap > 0) card.style.marginTop = `${Math.round(gap)}px`;
+      }
+    };
+    align();
+    const again = () => { align(); };
+    document.addEventListener("scroll", again, true);
+    return () => {
+      document.removeEventListener("scroll", again, true);
+      for (const card of cards) card.style.marginTop = "";
+    };
+  });
   // ED-78: "Riješi redom", the open comments one at a time; null while the card shows its list.
   const [walk, setWalk] = useState<WalkState | null>(null);
   const alive = useRef(true);
@@ -338,8 +368,8 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
             <button type="button" onClick={() => setDlg("rounds")}>{t.rounds}</button>
             <button type="button" onClick={() => setDlg("print")}>{t.print}</button>
             {role === "student" && changes && <button type="button" onClick={() => setDlg("changes")}>{t.myChangesMenu}</button>}
-            {/* ED-CIJELI D38: "Uz tekst" needs each card tied to its mark in the text; this card has no such link. */}
-            <button type="button" disabled title={t.alongsideOff}>{t.alongside}</button>
+            <button type="button" disabled={!anchorView} aria-pressed={alongside} title={anchorView ? undefined : t.alongsideOff}
+              onClick={() => setAlongside((on) => !on)}>{t.alongside}</button>
             {role === "teacher" && <button type="button" onClick={() => setDlg("templates")}>{t.templatesTitle}</button>}
             {/* ED-CIJELI D51: "Dnevnik" of the rework has no route yet, so it is shown disabled with the reason. */}
             {role === "student" && <button type="button" disabled title={t.journalWaiting}>{t.journal}</button>}
@@ -360,7 +390,7 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
           <Button tone="ghost" size="dense" onClick={() => step(1)}>{t.nextComment}</Button>
         </div>
       )}
-      <ul className={styles.list} hidden={walk !== null}>
+      <ul ref={listRef} className={styles.list} hidden={walk !== null}>
         {walk === null && shown.map((c) => {
           const can = abilities(c, role, submitted);
           const tn = turnOf(c);

@@ -190,6 +190,7 @@ function SessionComments({ editor, documentId, session, submitted, signedOut = f
       {submitted && <p className={styles.muted}>{t.submittedNote}</p>}
       <CommentsPanel workId={documentId} role="student" submitted={submitted} port={port} selection={selection} docSize={docSize} currentText={currentText}
         seen={seen} onJump={onJump} onSessionEnd={onSessionEnd} onSeen={onSeen} changes={readMyChanges} projectPlace={projectPlace}
+        anchorView={() => liveOf(editorRef)?.view ?? null}
         chapter={editor ? chapter : undefined} />
       <Proposals editorRef={editorRef} documentId={documentId} submitted={submitted} current={current} />
     </>
