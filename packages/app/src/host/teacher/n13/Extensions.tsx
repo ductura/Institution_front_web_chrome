@@ -14,6 +14,7 @@ import { momentHr } from "../n12/model";
 import type { DeadlineExtension } from "../../../../../../src/client/deadline-extensions";
 import { deadlinePassed, detailText, filterByStudent, studentSeesText, leadText, loadN13, noteOf, reasonOptions, recordN13, submissionWarning, unavailablePort, whoText, type N13Port, type N13Read, type Note } from "./model";
 import { n13Messages as text } from "./messages.hr";
+import styles from "./Extensions.module.css";
 
 /**
  * N-13 "Produljenje roka" (WEB-2162): the form (one student or all, the new deadline in Zagreb time, a reason from
@@ -137,6 +138,7 @@ export default function N13Extensions({ assignmentId, port = unavailablePort, re
             <fieldset>
               <legend aria-hidden="true">{text.scope}</legend>
               <SegmentedControl
+                className={styles.scopeControl}
                 label={text.scope}
                 value={effective}
                 options={[
