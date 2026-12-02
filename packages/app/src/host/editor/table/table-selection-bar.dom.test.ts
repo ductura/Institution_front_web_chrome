@@ -1,0 +1,118 @@
+// @vitest-environment jsdom
+// ED-CIJELI (C-60): the cell bar of a selected table block. Invented cells.
+import { Editor, type JSONContent } from "@tiptap/core";
+import { NodeSelection } from "@tiptap/pm/state";
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, describe, expect, it } from "vitest";
+
+import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
+import { createEditorExtensionsV3, createEditorExtensionsV4 } from "../../../../../editor-core/src/editor/schema";
+import { TableSelectionBar } from "./TableSelectionBar";
+import { tableHr } from "./messages.hr";
+import { cellOfTarget, rectOf, selectedTableState, tableAfter } from "./table-edit";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+const rects = () => ({ length: 0, item: () => null, [Symbol.iterator]: function* () {} });
+Range.prototype.getClientRects = rects as never;
+Range.prototype.getBoundingClientRect = (() => ({ top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0 })) as never;
+Element.prototype.getClientRects = rects as never;
+
+const content = (rows: string[][]): JSONContent => ({ type: "doc", content: [
+  { type: "table", attrs: { rows, header: true, stripes: false, landscape: false } }, { type: "paragraph" }] });
+
+let editor: Editor | null = null;
+let root: Root | null = null;
+let mount: HTMLDivElement | null = null;
+afterEach(() => { act(() => root?.unmount()); mount?.remove(); editor?.destroy(); editor = null; root = null; mount = null; document.body.innerHTML = ""; });
+
+async function render(version: 3 | 4, rows = [["a", "b"], ["c", "d"]], editable = true) {
+  const element = document.createElement("div");
+  document.body.append(element);
+  editor = new Editor(version === 4
+    ? { element, enableCoreExtensions: V4_CORE_EXTENSIONS, extensions: createEditorExtensionsV4(), content: content(rows), editable }
+    : { element, extensions: createEditorExtensionsV3(), content: { type: "doc", content: [{ type: "paragraph" }] }, editable });
+  mount = document.createElement("div");
+  document.body.append(mount);
+  root = createRoot(mount);
+  await act(async () => { root!.render(createElement(TableSelectionBar, { editor, schemaVersion: version })); });
+}
+const select = async () => { await act(async () => { editor!.view.dispatch(editor!.state.tr.setSelection(NodeSelection.create(editor!.state.doc, 0))); }); };
+const rowsNow = () => (editor!.getJSON().content![0]!.attrs as { rows: string[][] }).rows;
+const press = async (label: string) => {
+  const b = [...document.querySelectorAll("button")].find((x) => x.textContent === label)!;
+  await act(async () => { b.click(); });
+};
+
+describe("TableSelectionBar (C-60)", () => {
+  it("is absent until a table block is selected", async () => {
+    await render(4);
+    await act(async () => { editor!.commands.setTextSelection(editor!.state.doc.content.size - 1); });
+    expect(document.querySelector("[data-table-bar]")).toBeNull();
+    await select();
+    expect(document.querySelector("[data-table-bar]")).not.toBeNull();
+  });
+
+  it("adds and removes rows and columns at the chosen cell", async () => {
+    await render(4);
+    await select();
+    await press("Dodaj redak");
+    expect(rowsNow()).toEqual([["a", "b"], ["", ""], ["c", "d"]]);
+    await press("Dodaj stupac");
+    expect(rowsNow()[0]).toEqual(["a", "", "b"]);
+    await press("Ukloni stupac");
+    await press("Ukloni redak");
+    expect(rowsNow()).toEqual([["", "b"], ["", ""], ["", "d"]].slice(1));
+  });
+
+  it("chooses the clicked cell, toggles the header and merges a shift-selected rectangle", async () => {
+    await render(4, [["a", "b"], ["", "d"]]);
+    await select();
+    const cells = () => [...editor!.view.dom.querySelectorAll("td, th")];
+    await act(async () => { cells()[3]!.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
+    expect(document.querySelector("[data-table-bar-cell]")!.textContent).toBe(tableHr.barCell(2, 2));
+    await press("Zaglavlje");
+    expect((editor!.getJSON().content![0]!.attrs as { header: boolean }).header).toBe(false);
+    await act(async () => { cells()[0]!.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
+    await act(async () => { cells()[1]!.dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true })); });
+    await press("Spoji ćelije");
+    expect(selectedTableState(editor)!.merges).toEqual([{ row: 0, column: 0, rowSpan: 1, columnSpan: 2 }]);
+    await press("Razdvoji ćelije");
+    expect(selectedTableState(editor)!.merges).toBeUndefined();
+  });
+
+  it("refuses an edit the document would not accept and leaves the table alone", async () => {
+    await render(4, [["a"]]);
+    await select();
+    await press("Ukloni redak");
+    expect(rowsNow()).toEqual([["a"]]);
+  });
+
+  it("says why it is off in a work that cannot be written in", async () => {
+    await render(4, [["a"]], false);
+    await select();
+    expect(document.querySelector("[data-table-bar-off]")!.textContent).toBe(tableHr.disabledReadOnly);
+    expect(document.querySelector("[data-table-bar]")).toBeNull();
+  });
+
+  it("offers nothing in a v3 work, which has no table block", async () => {
+    await render(3);
+    expect(document.querySelector("[data-table-bar]")).toBeNull();
+    expect(selectedTableState(editor)).toBeNull();
+  });
+});
+
+describe("table-edit helpers", () => {
+  it("finds the cell of a drawn table and ignores other elements", () => {
+    document.body.innerHTML = '<div data-atom="table"><table><tbody><tr><td id="a">x</td><td id="b">y</td></tr><tr><td id="c">z</td></tr></tbody></table></div><p id="p">t</p>';
+    expect(cellOfTarget(document.getElementById("b"))).toEqual({ row: 0, column: 1 });
+    expect(cellOfTarget(document.getElementById("c"))).toEqual({ row: 1, column: 0 });
+    expect(cellOfTarget(document.getElementById("p"))).toBeNull();
+  });
+
+  it("computes a rectangle and applies actions through the shared ops", () => {
+    expect(rectOf({ row: 1, column: 1 }, { row: 0, column: 0 })).toEqual({ row: 0, column: 0, rowSpan: 2, columnSpan: 2 });
+    const table = { rows: [["a"], ["b"]], header: true, stripes: false, landscape: false };
+    expect(tableAfter(table, "stripes", { row: 0, column: 0 }, rectOf({ row: 0, column: 0 }, { row: 0, column: 0 })).stripes).toBe(true);
+  });
+});

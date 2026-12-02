@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 
 import { validBlockAtom, type TableInput } from "../../../../../editor-core/src/editor/extensions-v4.ts";
 import { TableDialog } from "./TableDialog.tsx";
+import { TableSelectionBar } from "./TableSelectionBar.tsx";
 import { parsePastedTable, pastedTableNotice } from "./paste-table.ts";
 import { insertTable, tableAvailability, type TableAvailability } from "./table-commands.ts";
 
@@ -55,6 +56,7 @@ export function useTableHost(editor: Editor | null, schemaVersion: number | unde
     return applied;
   };
   const dialog = <>
+    <TableSelectionBar editor={editor} schemaVersion={schemaVersion} />
     {opened ? <TableDialog open onConfirm={confirm} onClose={close} /> : null}
     {notice !== "" && <p role="status" style={{ position: "absolute", inlineSize: 1, blockSize: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>{notice}</p>}
   </>;
