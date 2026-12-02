@@ -111,6 +111,8 @@ for (const width of [390, 1280]) {
       await expect(main(page).getByText(stale, { exact: true })).toHaveCount(1);
       await expect(next(page)).toHaveAttribute("aria-disabled", "true");
       const open = main(page).getByRole("button", { name: "Potvrdi izjavu ponovno" });
+      await expect(open).toHaveAttribute("data-tone", "ghost");
+      expect((await open.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       await open.focus();
       await page.keyboard.press("Enter");
       const dialog = page.getByRole("dialog", { name: "Izjava o korištenju generativne umjetne inteligencije" });
@@ -143,7 +145,10 @@ test("PR-5: step 4 opens the declaration as a dialog and Zatvori returns the foc
   await page.goto(`/aplikacija/rad/${T1}/predaja/slanje`);
   await expect(main(page).getByRole("button", { name: "Predaj rad", exact: true })).toHaveAttribute("aria-disabled", "true");
   const open = main(page).getByRole("button", { name: "Potvrdi izjavu ponovno" });
-  await open.click();
+  await expect(open).toHaveAttribute("data-tone", "ghost");
+  expect((await open.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await open.focus();
+  await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog", { name: "Izjava o korištenju generativne umjetne inteligencije" });
   await dialog.getByRole("button", { name: "Zatvori" }).click();
   await expect(dialog).toHaveCount(0);

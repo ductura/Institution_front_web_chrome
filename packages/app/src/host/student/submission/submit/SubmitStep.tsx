@@ -310,11 +310,11 @@ function Step({ assignmentId, title, stage, dueAt, timing: given, declarationGat
           ))}
           {!offline && !confirmed && ready !== null && next?.offer !== "declaration" && (
             <p className="note" id={WHY_ID}>{declarationWhy}{" "}
-              {declareLabel !== null && <Button tone="secondary" size="small" onClick={() => setDeclaring(true)}>{declareLabel}</Button>}
+              {declareLabel !== null && <Button tone="ghost" size="small" onClick={() => setDeclaring(true)}>{declareLabel}</Button>}
             </p>
           )}
           {!offline && gate.kind === "unavailable" && ready !== null && <StepActions><Button tone="secondary" onClick={readGate}>{t.declarationRetry}</Button></StepActions>}
-          {next?.retry && next.offer === "declaration" && <Button tone="secondary" onClick={() => setDeclaring(true)}>{declareLabel ?? t.openDeclaration}</Button>}
+          {next?.retry && next.offer === "declaration" && <Button tone="ghost" onClick={() => setDeclaring(true)}>{declareLabel ?? t.openDeclaration}</Button>}
           {sending && <p className="note" role="status" id={WHY_ID}><StepSpinner /> {retry.seconds === null ? t.inProgress : <RetryWaitText seconds={retry.seconds} />}</p>}
           <StepActions>
             <Button ref={mainSubmit} aria-disabled={!canSend || undefined} aria-describedby={describedBy}
