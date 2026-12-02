@@ -45,6 +45,7 @@ import { useStudentToast } from "../../student/toast/StudentToasts";
 import { formulaToolsOf, useFormulaHost } from "../formula/FormulaHost";
 import { formulaHostHr } from "../formula/messages.hr";
 import { useCodeBlockHost } from "../code-block/CodeBlockHost";
+import { useRichBlocks } from "../rich-blocks/RichBlocksHost";
 import { codeBlockHr } from "../code-block/messages.hr";
 import { useTableHost } from "../table/TableHost";
 import { tableHr } from "../table/messages.hr";
@@ -278,7 +279,7 @@ const importTextLabel = "Uvoz postojećeg teksta";
 /** ED-44 (P2-16): the prototype's "Umetni" items the host cannot insert yet; shown, never hidden (Val 6). */
 export const PENDING_INSERTS = ["phrase", "variant"] as const;
 /** The prototype's order of "Umetni"; the host's own items not in the prototype follow. */
-const INSERT_ORDER = ["cite", "newSource", "table", "image", "footnote", "xref", "formula", "inlineFormula", "chem", "codeBlock", "hole", "importText", "phrase", "variant", "pageBreak"];
+const INSERT_ORDER = ["cite", "newSource", "table", "image", "footnote", "xref", "formula", "inlineFormula", "chem", "codeBlock", "box", "language", "hole", "importText", "phrase", "variant", "pageBreak"];
 
 /** The host's insert items with the prototype's pending ones put in their place, disabled and marked "nedostupno". */
 export function withPendingInserts(items: readonly Item[]): Item[] {
@@ -356,6 +357,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   const workTools = formulaToolsOf(workProfile);
   const formula = useFormulaHost(editor, confirmedWorkSchemaVersion, workTools);
   const code = useCodeBlockHost(editor, confirmedWorkSchemaVersion);
+  const richBlocks = useRichBlocks(editor, confirmedWorkSchemaVersion);
   // ED-84: Tablica, v4 radovi samo.
   const table = useTableHost(editor, confirmedWorkSchemaVersion);
   // F4-PM2-R05: Slika, v4 radovi samo; the work is the one in the address.
@@ -509,6 +511,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
       ? [{ id: "chem", label: formulaHostHr.insertChem, disabled: !writeOk || !formula.chem.enabled, hint: formula.chem.enabled ? undefined : formula.chem.reason }]
       : []),
     { id: "codeBlock", label: code.inBlock ? codeBlockHr.edit : codeBlockHr.insert, disabled: !writeOk || !code.availability.enabled, hint: code.availability.enabled ? undefined : code.availability.reason },
+    // ED-CIJELI (C-56, C-67): Okvir and Strani jezik, disabled with the reason on a work that is not v4.
+    ...richBlocks.items.map((i) => ({ ...i, disabled: i.disabled || !writeOk })),
     { id: "image", label: imageHostHr.insert, disabled: !writeOk || !image.availability.enabled, hint: image.availability.enabled ? undefined : image.availability.reason },
     // Tablica and Inačica odlomka are main's own items above and below (TableHost, paragraph-tools); only Prijelom stranice is added here.
     ...blocks.items.filter((i) => i.id === "pageBreak").map((i) => ({ ...i, disabled: i.disabled || !writeOk, label: insertBlocksHr.pageBreak })),
@@ -602,6 +606,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         else if (id === "formula" || id === "inlineFormula") formula.open(id === "formula" ? "block" : "inline");
         else if (id === "chem") formula.openChem();
         else if (id === "codeBlock" && writeOk) code.open(code.inBlock);
+        else if ((id === "box" || id === "language") && writeOk) richBlocks.open(id);
         else if (id === "image" && writeOk) image.open();
         else if (id === "table" && writeOk) table.open();
         else if (id === "skeleton" && writeOk) setDialog("skeleton");
@@ -812,6 +817,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
       {v3.dialog}
       {formula.dialog}
       {code.dialog}
+      {richBlocks.dialog}
       {table.dialog}
       {image.ui}
       {blocks.dialog}

@@ -124,7 +124,7 @@ export const commentsHr = {
   printTitle: "Otvoreni komentari za konzultacije",
   printCount: (n: number) => `${n} otvorenih komentara, redom kroz rad.`,
   printEmpty: "Nema otvorenih komentara.",
-  printCopy: "Stavi u međuspremnik",
+  printCopy: "Stavi u međuspremnik", // "Kopiraj" is a forbidden term (PRODUCT §5), so the prototype's label is kept in meaning only
   printDo: "Ispiši",
   copied: "Komentari su u međuspremniku.",
   copyFailed: "Stavljanje u međuspremnik nije uspjelo.",
