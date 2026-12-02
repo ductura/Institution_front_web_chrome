@@ -88,6 +88,7 @@ export const commentsHr = {
   readOnly: "Kao suradnik možete čitati i komentirati.",
   repeated: (n: number) => `Ista primjedba ponavlja se ${n} puta`,
   more: "Više",
+  kindsNote: "Vrsta komentara (obavezno, prijedlog, pitanje, pohvala) zasad se ne bilježi na poslužitelju, pa filtar po vrsti ne daje rezultate.",
   rounds: "Povijest rundi",
   roundsNote: "Što je u kojoj rundi pregleda traženo i što je s tim napravljeno.",
   round: (n: number, current: boolean) => `Runda ${n}${current ? " (sadašnja)" : ""}`,

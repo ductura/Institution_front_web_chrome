@@ -71,7 +71,7 @@ function Compare({ documentId }: { documentId: string }) {
   if (state === "error") {
     return <div><p role="alert" className={styles.alert}>{t.compareUnavailable}</p><Button tone="secondary" size="dense" onClick={() => setAttempt((n) => n + 1)}>{t.retry}</Button></div>;
   }
-  return <VersionComparison client={client} documentId={documentId} replayHref="" />;
+  return <VersionComparison client={client} documentId={documentId} replayHref="" mode="with" />;
 }
 
 /**

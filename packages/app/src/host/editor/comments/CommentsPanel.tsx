@@ -267,6 +267,8 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
           {KINDS.map((k) => chip(t.kinds[k], kindFilter === k, () => setKindFilter(kindFilter === k ? null : k)))}
         </div>
       )}
+      {/* ED-CIJELI D43 (comments2.js kinds): the comments route has no kind field yet, so the kind filter is honest about it. */}
+      {kindFilter !== null && live.length > 0 && live.every((c) => c.kind === null) && <p role="status" className={styles.muted}>{t.kindsNote}</p>}
       {groups.map((g) => (
         <div key={g.key} className={`${styles.card} ${styles.note}`}>
           <b>{t.repeated(g.total)}: {g.text}</b>

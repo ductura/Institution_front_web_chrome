@@ -8,6 +8,7 @@ import { routerPath } from "../../../bases";
 import { watchSessionEnd } from "@/client/session-end";
 import type { SessionMark } from "@/client/session-marks";
 import { readTeacherWorkAccess } from "@/client/teacher-work";
+import { WorkMentorSections } from "@/components/editor/mentor/milestones/WorkMentorSections";
 import { ReadOnlyMentor } from "@/components/editor/mentor/work-state/ReadOnlyMentor";
 import { appHref } from "@/components/shell/nav";
 import { anchorForSelection, placeAnchor, placeThreads } from "@/components/teacher/comment-place";
@@ -224,6 +225,9 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
         aside={<>
           {!stopped && <>
             <ReadOnlyMentor documentId={documentId} role="teacher" receiptHref={receiptHref} />
+            {/* ED-CIJELI D10/D89/D27 (mentor3.js): the teacher's Etape and Poruke, with the deadline edit while the work is open. */}
+            <WorkMentorSections documentId={documentId} role="teacher" current={current}
+              mayEditDue={!view.submitted && (view.document !== null || view.empty)} />
             {/* PM2-R04 (M6.4): direct edits; the setting is read from the server, writing waits for a route (TODO(ugovor)). */}
             <TeacherDirectEdit key={`direct:${documentId}`} assignmentId={documentId} port={editPort} segments={[]} writable={TEACHER_EDIT_WRITABLE} />
             <TeacherComments documentId={documentId} outcome={comments.outcome} placed={placed}

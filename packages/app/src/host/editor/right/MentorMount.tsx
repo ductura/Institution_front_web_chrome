@@ -17,6 +17,7 @@ import {
   type ReadingPlace, type ReadingPort, type ReadingWrite, type ReturnNotice, type TasksRead,
 } from "../mentor";
 import { placeOf, positionOf, type PlaceEditor } from "../mentor/own-place";
+import { useMentorCompare } from "./MentorCompare";
 import { ThesisPanel } from "../../thesis/ThesisPanel";
 import { ConsultPanel } from "../work/consult/ConsultPanel";
 import type { DefenseNode } from "../mentor/defense-model";
@@ -122,10 +123,14 @@ async function readAll(documentId: string): Promise<Reads> {
   };
 }
 
-export function MentorMount({ assignmentId, documentId, submitted, editor }: {
+export function MentorMount({ assignmentId, documentId, submitted, editor, onOrigin, replayHref = "" }: {
   /** The assignment of the work; its rubric, when there is one, replaces the working criteria. */
   assignmentId?: string;
   documentId: string; submitted: boolean;
+  /** ED-CIJELI D01: opens the origin page ("Podrijetlo"); absent = the toolbar has no such button. */
+  onOrigin?: () => void;
+  /** The replay page, for "Usporedi s …" when fewer than two versions were sent. */
+  replayHref?: string;
   /** The open editor; the abstract's length is counted from its text. */
   editor: { readonly state: { readonly doc: Doc }; on(event: "update", fn: () => void): unknown; off(event: "update", fn: () => void): unknown } | null;
 }) {
@@ -186,9 +191,10 @@ export function MentorMount({ assignmentId, documentId, submitted, editor }: {
   const prep = useMemo(() => prepPort(documentId, readTasks), [documentId]);
   const mark = useMemo(() => readingPort(documentId), [documentId]);
   const placeEditor = editor as unknown as (PlaceEditor & { commands?: { focus(pos?: number): boolean } }) | null;
+  const cmp = useMentorCompare({ documentId, replayHref });
   return (
     <>
-      <MentorCard role="student" state={state} milestones={reads.milestones} messages={reads.messages} slots={reads.slots}
+      <MentorCard role="student" onOrigin={onOrigin} compare={cmp.compare} state={state} milestones={reads.milestones} messages={reads.messages} slots={reads.slots}
         seenAt={reads.messages ? seenAtOf("student", reads.messages) : null}
         howText={null} words={words} prep={null}
         said={<SaidPanel read={said} now={new Date()} onShown={onShown} onRetry={() => setAttempt((n) => n + 1)} />}
@@ -206,6 +212,7 @@ export function MentorMount({ assignmentId, documentId, submitted, editor }: {
         } : undefined} />}
       {/* WEB-V16-KOSTUR: "Završni rad", only for a mentored work (DEMO-POP-3); the server's 404 still hides it. */}
       {thesis && <ThesisPanel documentId={documentId} role="student" />}
+      {cmp.dialogs}
     </>
   );
 }
