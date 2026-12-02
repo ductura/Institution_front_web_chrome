@@ -223,8 +223,8 @@ function documentChecks(doc: ReviewDoc, enabled: ReadonlySet<CheckId>): { kind: 
     // ED-CIJELI B41 (prototype runChecks): the top chapters should include an introduction and a conclusion, and a
     // chapter with text but no citation is named once (the introduction and the conclusion are exempt).
     if (doc.chapters.length > 0) {
-      const top = Math.min(...doc.chapters.map((c) => c.level));
-      const tops = doc.chapters.filter((c) => c.level === top);
+      const topLevel = Math.min(...doc.chapters.map((c) => c.level));
+      const tops = doc.chapters.filter((c) => c.level === topLevel);
       const first = doc.chapters[0]!;
       if (!tops.some((c) => /uvod/iu.test(c.title))) out.push({ kind: "str", block: first.block, hit: { excerpt: shorten(first.title), note: "noIntro" } });
       if (!tops.some((c) => /zaklju/iu.test(c.title))) out.push({ kind: "str", block: first.block, hit: { excerpt: shorten(first.title), note: "noConclusion" } });

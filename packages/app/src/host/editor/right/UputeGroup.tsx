@@ -24,10 +24,12 @@ type Editor = NonNullable<ReturnType<typeof useLocalEditor>>;
 
 const storage = (): Storage | null => { try { return typeof localStorage === "undefined" ? null : localStorage; } catch { return null; } };
 
-export function UputeGroup({ editor, assignmentId, documentId, task }: {
+export function UputeGroup({ editor, assignmentId, documentId, task, wordRange = null }: {
   editor: Editor | null | undefined;
   assignmentId: string;
   documentId: string;
+  /** ED-CIJELI B41: the task's word range, so the count here matches the Pregled list. */
+  wordRange?: { readonly min: number | null; readonly max: number | null } | null;
   /** The task card: the instructions and the rubric. */
   task: ReactNode;
 }) {
@@ -49,9 +51,9 @@ export function UputeGroup({ editor, assignmentId, documentId, task }: {
   }, [editor]);
   const summary = useMemo(() => {
     if (!doc) return null;
-    const { open } = splitIgnored(runChecks(readReviewDoc(doc), ids), readIgnored(storage(), documentId));
+    const { open } = splitIgnored(runChecks(readReviewDoc(doc), ids, { wordRange }), readIgnored(storage(), documentId));
     return uputeSummary(open);
-  }, [doc, ids, documentId]);
+  }, [doc, ids, documentId, wordRange]);
   // The level in words, kept in step with the dialog that changes it.
   const [help, setHelp] = useState<HelpSettings>(() => readHelp(() => storage()?.getItem(settingsKey) ?? null));
   useEffect(() => {
