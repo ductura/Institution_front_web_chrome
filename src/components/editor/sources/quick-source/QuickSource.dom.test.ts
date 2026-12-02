@@ -14,6 +14,6 @@ it("starts with the given identifier", async () => {
   const host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
-  await act(async () => { root?.render(createElement(QuickSource, { onSubmit: () => {}, initialIdentifier: "9780000000002" })); });
+  await act(async () => { root?.render(createElement(QuickSource, { onClose: () => {}, onSubmit: () => {}, initialIdentifier: "9780000000002" })); });
   expect(host.querySelector("input")?.value).toBe("9780000000002");
 });

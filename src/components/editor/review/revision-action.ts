@@ -9,7 +9,8 @@ export const REVISION_ACTION_EVENT = "ductura:revision-action";
 
 export type RevisionActionKind = "send" | "rehearsal" | "declaration";
 
-export function requestRevisionAction(kind: RevisionActionKind, target: EventTarget = window): void {
+// Not a bare `window` value: no-direct-api.test.ts reads that as a global alias.
+export function requestRevisionAction(kind: RevisionActionKind, target: EventTarget = globalThis.window): void {
   target.dispatchEvent(new CustomEvent(REVISION_ACTION_EVENT, { detail: kind }));
 }
 

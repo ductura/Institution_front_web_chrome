@@ -82,6 +82,7 @@ import { moveSentenceFromMenu, sentenceMenuHr } from "../sentence/sentence-menu"
 import { insertPhrase } from "../phrases/phrases";
 import { PhrasesDialog } from "../phrases/PhrasesDialog";
 import { CLEAN_TOGGLE_EVENT, listenCleanKey } from "./clean-key";
+import { useToolbarActionRequest } from "./palette-request";
 import { listenCommentKey } from "./comment-key";
 import { applyLink, linkActive, linkAvailable, removeLink } from "../link/link-commands";
 import { LinkDialog } from "../link/LinkDialog";
@@ -136,7 +137,7 @@ export function exportMenuItems(editor: Editor | null): { id: string; label: str
   return [
     { id: "docx", label: t.toolbar.exportItems.docx },
     { id: "print", label: t.toolbar.exportItems.print },
-    { id: "copy", label: t.toolbar.exportItems.copy, disabled: !editor || editor.isDestroyed },
+    { id: "copy", label: editorCommandsHr.exportCopy, disabled: !editor || editor.isDestroyed },
   ];
 }
 
@@ -330,6 +331,12 @@ function useEditorSnapshot(editor: Editor | null) {
   return state;
 }
 
+/** Answers the palette's "Diktiraj" while the speech control offers dictation. */
+function DictationRequest({ toggle }: { toggle?: () => void }) {
+  useToolbarActionRequest("dictate", () => toggle?.(), !!toggle);
+  return null;
+}
+
 /** The student's toolbar, bound to the local document. */
 export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnoteDialog, confirmedWorkSchemaVersion, skeletonProfile, trailingTools, openHelp, openCommands }: {
   workPartsKey: string; assignmentId?: string; documentId?: string; footnoteDialog?: FootnoteDialogComponent; confirmedWorkSchemaVersion?: number;
@@ -442,6 +449,17 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   // ED-71: "Sadržaj na listu", kept for this person and work (sheet-toc); off on the server's markup.
   const tocKey = sheetTocKeyOf(workPartsKey);
   const sheetToc = useSyncExternalStore(subscribeSheetToc, () => readSheetToc(tocKey), () => false);
+  useToolbarActionRequest("sheetToc", () => setSheetToc(tocKey, !sheetToc));
+  // toolbar2.js CMD: the next and the previous change since the last send, from Uredi and from the palette.
+  const stepChange = useCallback((direction: 1 | -1) => {
+    if (!documentId || !editor || editor.isDestroyed || changePending.current) return;
+    changePending.current = true;
+    void goToNextSubmittedChange(editor, documentId, direction)
+      .then((message) => { if (message) toast(message); })
+      .finally(() => { changePending.current = false; });
+  }, [documentId, editor, toast]);
+  useToolbarActionRequest("nextChange", () => stepChange(1), !!editor && !!documentId);
+  useToolbarActionRequest("prevChange", () => stepChange(-1), !!editor && !!documentId);
   // ED-99: "Tipografija dok tipkam", on until switched off; the server's markup shows it on.
   const typo = useSyncExternalStore(subscribeTypingTypography, () => typingTypographyOn(), () => true);
   // ED-PRAVOPIS: read on every switch, load or dictionary change; the count is read with the editor's state.
@@ -603,13 +621,14 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         else if (id === "unlink" && writeOk && editor) { if (removeLink(editor)) toast(linkHr.removed); else toast(linkHr.noLink, "error"); }
       }} />
       <SpeechControls reading={false} editable={writeOk} getText={() => ""} onPhrase={(phrase) => { insertDictatedPhrase(editor, phrase); }}
-        renderDictation={(dictation) => <Menu label="Uredi" tool="convert"
+        renderDictation={(dictation) => <><DictationRequest toggle={dictation?.toggle} /><Menu label="Uredi" tool="convert"
           quick={quickSubmenu?.id === "edit" ? { anchor: quickSubmenu.anchor, close: () => setQuickSubmenu(null) } : undefined}
           items={[
           ...edit,
           ...(dictation ? [{ id: "dictate", label: dictation.label, hint: "pišite govorom" }] : []),
           { id: "self-note", label: statusHostHr.selfNote.open, hint: "za sljedeći put", disabled: !assignmentId },
           { id: "next-change", label: "Sljedeća promjena", hint: "od zadnjeg slanja", disabled: !editor || !documentId },
+          { id: "prev-change", label: "Prethodna promjena", hint: "od zadnjeg slanja", disabled: !editor || !documentId },
           { id: "history", label: toolbarBehaviourHr.viewHistory },
         ]} onSelect={(id) => {
         if (id === "find") openFind?.();
@@ -628,12 +647,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         }
         else if (id === "dictate") dictation?.toggle();
         else if (id === "self-note" && assignmentId) requestSelfNote(assignmentId);
-        else if (id === "next-change" && documentId && editor && !editor.isDestroyed && !changePending.current) {
-          changePending.current = true;
-          void goToNextSubmittedChange(editor, documentId)
-            .then((message) => { if (message) toast(message); })
-            .finally(() => { changePending.current = false; });
-        }
+        else if (id === "next-change") stepChange(1);
+        else if (id === "prev-change") stepChange(-1);
         else if (id === "keep-variant" || id === "ask-variant") editVariant(id === "keep-variant");
         else if (id === "toQuote" && live(editor) && !selectionToQuote(editor)) toast("Označite citat unutar jednog odlomka.");
         else if (id === "fromQuote" && live(editor) && !quoteToParagraph(editor)) toast("Postavite kursor u blok-citat.");
@@ -647,7 +662,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
           const moved = moveSentenceFromMenu(editor, id === "sentenceUp" ? "up" : "down");
           if (moved !== "done") toast(sentenceMenuHr[moved]);
         }, 0);
-      }} />} />
+      }} /></>} />
       {/* ED-101: what still waits in the text, and "Pošalji mentoru" with the list before sending. */}
       <ToolbarCounters editor={editor} assignmentId={assignmentId} />
       {/* ED-34 (P2-9): "Traži" as in the prototype's bar, also on a submitted work; it opens the row Ctrl+F opens. */}

@@ -9,7 +9,7 @@ import { LiteratureView, TeacherBibliographyHost, type LiteratureViewProps } fro
 const noop = () => {};
 const GUIDANCE = { canWrite: true, seenAt: null,
   sources: [{ id: "s1", label: "Izmišljeni priručnik", requirement: "recommended" as const, proofCount: 2, createdAt: "2026-11-01T10:00:00.000Z" }],
-  requests: [{ id: "r1", sourceId: "s1", instruction: "Potvrdite stranicu.", dueAt: "2026-11-30T23:59:59.000Z", closedAt: null }] };
+  requests: [{ id: "r1", sourceId: "s1", instruction: "Potvrdite stranicu.", dueAt: "2026-11-30T12:00:00.000Z", closedAt: null }] };
 const READY = { kind: "ready", revision: 9, savedMinute: "2026-11-22T10:00:00.000Z", literature: literatureOf(DOC) } as const;
 const draw = (over: Partial<LiteratureViewProps>) => renderToStaticMarkup(createElement(LiteratureView, {
   state: READY, role: "teacher", submitted: false, seen: null, overview: false, message: "",

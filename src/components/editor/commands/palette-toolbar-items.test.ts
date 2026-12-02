@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createEditorExtensionsV2 } from "@/editor";
 
+import { offerToolbarAction } from "../../../../packages/app/src/host/editor/toolbar/palette-request";
 import { TOOLBAR_REQUEST_EVENT } from "./toolbar-request";
 import { paletteActions } from "./palette";
 
@@ -38,16 +39,68 @@ describe("palette toolbar items (ED-CIJELI)", () => {
     expect(find(editorWith(false), "specialChar")).toBeUndefined();
   });
 
-  it("lists the comment steps, Sadržaj na listu and Diktiraj grey, each with its reason, and Pravopis grey without a checker", () => {
-    const editor = editorWith(true);
-    for (const [id, label] of [["nextComment", "Sljedeći komentar"], ["prevComment", "Prethodni komentar"], ["sheetToc", "Sadržaj na listu"], ["dictate", "Diktiraj"]]) {
+  it.each([["nextComment", "Sljedeći komentar", 1], ["prevComment", "Prethodni komentar", -1]] as const)(
+    "%s opens the comments group and asks the card to step once the palette has closed", (id, label, by) => {
+      vi.useFakeTimers();
+      const editor = editorWith(true);
       const item = find(editor, id)!;
       expect(item.label).toBe(label);
-      expect(item.disabled).toBe(true);
-      expect(item.hint).toBeTruthy();
-    }
+      expect(item.disabled).toBeFalsy();
+      const got: unknown[] = [];
+      const onPanel = (event: Event) => { got.push(["panel", (event as CustomEvent<unknown>).detail]); };
+      const onStep = (event: Event) => { got.push(["step", (event as CustomEvent<unknown>).detail]); };
+      document.addEventListener("ductura:open-panel", onPanel);
+      document.addEventListener("ductura:comment-step", onStep);
+      item.run!();
+      vi.runAllTimers();
+      document.removeEventListener("ductura:open-panel", onPanel);
+      document.removeEventListener("ductura:comment-step", onStep);
+      expect(got.at(-1)).toEqual(["step", by]);
+      expect(got.findIndex((g) => (g as unknown[])[0] === "panel")).toBeLessThan(got.findIndex((g) => (g as unknown[])[0] === "step"));
+    });
+
+  it("lists Pravopis grey while no checker is active", () => {
+    const editor = editorWith(true);
     expect(find(editor, "spellingToggle")!.disabled).toBe(true);
     expect(find(editor, "spellingNext")!.disabled).toBe(true);
+  });
+
+  it("lists Sadržaj na listu and Diktiraj grey until the toolbar offers them, then asks it once the palette has closed", () => {
+    vi.useFakeTimers();
+    const editor = editorWith(true);
+    expect(find(editor, "sheetToc")!.label).toBe("Sadržaj na listu");
+    expect(find(editor, "dictate")!.label).toBe("Diktiraj");
+    expect(find(editor, "sheetToc")!.disabled).toBe(true);
+    expect(find(editor, "dictate")!.disabled).toBe(true);
+    const got: unknown[] = [];
+    const on = (event: Event) => { got.push((event as CustomEvent<unknown>).detail); event.preventDefault(); };
+    document.addEventListener("ductura:toolbar-palette-request", on);
+    const stops = [offerToolbarAction("sheetToc"), offerToolbarAction("dictate")];
+    expect(find(editor, "sheetToc")!.disabled).toBe(false);
+    expect(find(editor, "dictate")!.disabled).toBe(false);
+    find(editor, "sheetToc")!.run!();
+    find(editor, "dictate")!.run!();
+    vi.runAllTimers();
+    document.removeEventListener("ductura:toolbar-palette-request", on);
+    stops.forEach((stop) => stop());
+    expect(got).toEqual(["sheetToc", "dictate"]);
+  });
+
+  it("lists the change steps grey until the toolbar offers them, then asks it", () => {
+    vi.useFakeTimers();
+    const editor = editorWith(true);
+    expect(find(editor, "nextChange")!.disabled).toBe(true);
+    expect(find(editor, "prevChange")!.disabled).toBe(true);
+    const got: unknown[] = [];
+    const on = (event: Event) => { got.push((event as CustomEvent<unknown>).detail); event.preventDefault(); };
+    document.addEventListener("ductura:toolbar-palette-request", on);
+    const stops = [offerToolbarAction("nextChange"), offerToolbarAction("prevChange")];
+    find(editor, "nextChange")!.run!();
+    find(editor, "prevChange")!.run!();
+    vi.runAllTimers();
+    document.removeEventListener("ductura:toolbar-palette-request", on);
+    stops.forEach((stop) => stop());
+    expect(got).toEqual(["nextChange", "prevChange"]);
   });
 
   it("asks the toolbar to open its customising once the palette has closed", () => {

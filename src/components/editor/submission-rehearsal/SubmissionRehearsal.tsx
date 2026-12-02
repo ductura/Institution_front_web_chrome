@@ -113,7 +113,7 @@ function Row({ title, children, open }: { title: string; children: ReactNode; op
     <dt>{title}</dt>
     <dd>
       {children}
-      {open && <Button tone="quiet" aria-label={`${t.open} · ${title}`} onClick={open}>{t.open}</Button>}
+      {open && <Button tone="quiet" aria-label={`${t.open}, ${title}`} onClick={open}>{t.open}</Button>}
     </dd>
   </div>;
 }
@@ -249,7 +249,7 @@ function RehearsalDialog({
     <h3>{t.parts}</h3>
     <dl className={styles.rows}>
       <Row title={t.scope}>
-        <span role="status">{wordsLabel(model.words)} · {rangeDetail(model.words, requirements)}</span>
+        <span role="status">{wordsLabel(model.words)}, {rangeDetail(model.words, requirements)}</span>
       </Row>
       <Row title={t.abstract} open={abstract && (() => select(abstract.pos))}>
         {abstract?.text ? `${wordsLabel(countTextWords(abstract.text))}. ${t.abstractHint}` : t.unwritten}

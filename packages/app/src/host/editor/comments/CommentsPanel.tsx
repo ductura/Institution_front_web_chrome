@@ -12,6 +12,7 @@ import { speechSupport, startDictation } from "@/components/editor/addons/speech
 import { listsStartWholeWork } from "@/components/editor/layout-prefs/preferences";
 
 import { ASK_COMMENT_EVENT, askedComment, takeAskedComment } from "./ask-comment";
+import { COMMENT_STEP_EVENT, stepOf, takeCommentStep } from "./comment-step";
 import { COMMENT_FOCUS_EVENT, cardPosition, commentAt, takeCommentFocus } from "./comment-card";
 import styles from "./comments.module.css";
 import { MyChanges, type ReadMyChanges } from "./my-changes";
@@ -22,6 +23,8 @@ import {
   repeated, safely, showFilters, statusOf, turnLabel, turnOf, usableSelection, walkList, withComment,
   type Comment, type CommentsPort, type Kind, type Place, type Role, type Selection, type Template, type TurnFilter,
 } from "./model";
+
+export { requestCommentStep } from "./comment-step";
 
 type Load = { kind: "loading" } | { kind: "ready"; comments: readonly Comment[]; round: number; templates: readonly Template[] } | { kind: "unavailable" | "signedOut" };
 type Dlg = "rounds" | "print" | "templates" | "new" | "changes" | null;
@@ -161,6 +164,22 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
     const card = [...document.querySelectorAll("[data-cid]")].find((el) => el.getAttribute("data-cid") === pinned);
     if (card && typeof card.scrollIntoView === "function") card.scrollIntoView({ block: "nearest" });
   }, [pinned]);
+  // ED-CIJELI: the palette's "Sljedeći / Prethodni komentar" ask this card to step; a request made before
+  // the card is ready waits for the list.
+  const [stepAsk, setStepAsk] = useState<1 | -1 | null>(null);
+  const stepRef = useRef<((by: 1 | -1) => void) | null>(null);
+  useEffect(() => {
+    const early = takeCommentStep();
+    if (early !== null) setStepAsk(early);
+    const onStep = (event: Event) => { if (stepOf(event) === null) return; const by = takeCommentStep(); if (by !== null) setStepAsk(by); };
+    document.addEventListener(COMMENT_STEP_EVENT, onStep);
+    return () => document.removeEventListener(COMMENT_STEP_EVENT, onStep);
+  }, []);
+  useEffect(() => {
+    if (stepAsk === null || load.kind !== "ready") return;
+    setStepAsk(null);
+    stepRef.current?.(stepAsk);
+  }, [stepAsk, load.kind]);
   useEffect(() => () => { onSeen?.(); }, [onSeen]);
   // ED-38 (P2-7): the count beside the card's tab, the same open comments the print lists.
   useReportOpenComments(openForPrint(comments).length);
@@ -195,6 +214,7 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
     const card = [...document.querySelectorAll("[data-cid]")].find((el) => el.getAttribute("data-cid") === next.id);
     if (card && typeof card.scrollIntoView === "function") card.scrollIntoView({ block: "nearest" });
   };
+  stepRef.current = step;
   const focusId = activeId ?? (at >= 0 ? cursor : null);
   const mentorWord = role === "teacher" ? "studenta" : "mentora";
 
@@ -277,6 +297,7 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
   return (
     <section className={styles.root} aria-label={t.title}>
       <h3 className={styles.ptitle}>{t.title} ({live.length})</h3>
+      <p className={styles.muted} data-work-line="">{t.workLine(submitted, round, live.filter((c) => !c.resolved).length)}</p>
       {chapter !== undefined && (
         <div className={styles.scope}>
           <div role="group" aria-label={t.scope}>

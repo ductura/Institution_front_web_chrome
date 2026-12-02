@@ -86,6 +86,9 @@ export const commentsHr = {
   failed: "Radnja nije zabilježena. Pokušajte ponovno.",
   unknown: "Nije poznato je li radnja zabilježena. Osvježite komentare pa provjerite.",
   readOnly: "Kao suradnik možete čitati i komentirati.",
+  /** N03: one-line work state above the comments (the round card has the details). */
+  workLine: (submitted: boolean, round: number, open: number) =>
+    `${submitted ? "Rad je kod mentora" : "Rad još nije poslan mentoru"}, runda ${round}, ${open === 0 ? "nema otvorenih komentara" : `otvorenih komentara: ${open}`}`,
   repeated: (n: number) => `Ista primjedba ponavlja se ${n} puta`,
   more: "Više",
   // ED-CIJELI D51 / D55 / D38 (comments2.js): journal, dictation and the alongside-text view.

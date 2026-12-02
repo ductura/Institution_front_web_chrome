@@ -112,7 +112,7 @@ test("reopens with a fresh read and jumps to the summary, while Escape restores 
   await expect(opener).toBeFocused();
   await opener.click();
   await expect(dialog.getByRole("status")).toContainText("Zadatak nema zadan raspon.");
-  await dialog.getByRole("button", { name: "Otvori · Sažetak", exact: true }).click();
+  await dialog.getByRole("button", { name: "Otvori, Sažetak", exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect(page.locator(".tiptap")).toBeFocused();
   expect(await page.evaluate(() => window.getSelection()?.anchorNode?.parentElement?.textContent)).toBe("Sažetak");
@@ -133,7 +133,7 @@ test("keeps the drawer on Escape and leaves it when jumping to the work", async 
   await expect(rehearsal).toBeHidden();
   await expect(opener).toBeFocused();
   await opener.click();
-  await rehearsal.getByRole("button", { name: "Otvori · Summary" }).click();
+  await rehearsal.getByRole("button", { name: "Otvori, Summary" }).click();
   await expect(drawer).toBeHidden();
   await expect(page.locator(".tiptap")).toBeFocused();
   expect(await page.evaluate(() => window.getSelection()?.anchorNode?.parentElement?.textContent)).toBe("Summary");

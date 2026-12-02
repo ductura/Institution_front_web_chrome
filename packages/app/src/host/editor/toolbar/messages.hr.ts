@@ -125,7 +125,7 @@ export const toolbarBehaviourHr = {
   // Honest reasons, never faked data: the host has no sentence-length bars and no change list yet.
   editBarsUnavailable: "još nije dostupno",
   editNextChangeUnavailable: "dostupno uz pregled mentora",
-  cleanOn: "Savjeti su skriveni. Obvezno i komentari mentora ostaju. Ctrl+Alt+H ih vraća.",
+  cleanOn: "Savjeti se sada ne prikazuju. Obvezno i komentari mentora ostaju. Ctrl+Alt+H ih vraća.",
   cleanOff: "Savjeti su opet vidljivi.",
   // ED-102 (prototype toolbar2.js menu-marks): a paragraph marked to come back to.
   marks: "Oznake",

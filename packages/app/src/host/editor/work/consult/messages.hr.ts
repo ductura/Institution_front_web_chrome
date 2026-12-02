@@ -98,6 +98,10 @@ export const consultHr = {
     failed: "Nije poznato je li zapis spremljen na poslužitelju. Ono što ste upisali je sačuvano.",
     needAll: "Upišite datum, temu i dogovoreno.",
     confirmUnavailable: "Potvrda zapisnika druge strane nije dostupna.",
+    /** D17: the other side confirms a record or objects to it; no server route yet. */
+    confirm: "Potvrđujem",
+    object: "Imam primjedbu",
+    confirmWaiting: "Potvrda i primjedba na zapis: čeka Poslužitelja (nema rute za potvrdu zapisnika). Do tada primjedbu upišite kao bilješku uz zapis.",
   },
   criteria: {
     title: "Kriteriji ocjene · {done} od {total}",

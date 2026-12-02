@@ -41,8 +41,8 @@ it.each(["a", "c"] as const)("layout %s draws the rail tools, ≡ and the conten
 // ED-CIJELI: the row's progress bar fills against the goal when there is one, else against the longest chapter.
 it("barPercent follows the goal, falls back to the longest chapter and stays within 0 to 100", () => {
   expect(barPercent(400, { min: 800, max: null }, 1000)).toBe(50);
-  expect(barPercent(300, null, 600)).toBe(50);
-  expect(barPercent(0, null, 0)).toBe(0);
+  expect(barPercent(300, undefined, 600)).toBe(50);
+  expect(barPercent(0, undefined, 0)).toBe(0);
   expect(barPercent(5000, { min: 800, max: null }, 1000)).toBeLessThanOrEqual(100);
 });
 

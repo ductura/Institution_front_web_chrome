@@ -10,6 +10,7 @@ import { documentSources } from "../sources/proofs/proof-sources";
 import { requestWorkHistory, workHistoryOffered } from "./work-history-event";
 import { dialogOffered, requestDialog } from "./dialog-request";
 import { requestToolbar } from "./toolbar-request";
+import { requestToolbarAction, toolbarActionOffered } from "../../../../packages/app/src/host/editor/toolbar/palette-request";
 import { activeSpelling } from "../../../../packages/app/src/host/editor/spelling/active-spelling";
 import { goToNext, toggleSpelling } from "../spelling";
 import { requestWritingSession } from "../../../../packages/app/src/host/editor/writing-session/session-request";
@@ -22,6 +23,7 @@ import { editorCommandsHr as text } from "./messages.hr";
 import { requestHelpView } from "../help/help-request";
 import { requestPanel } from "../layout-prefs/open-panel";
 import { askPrintPreview } from "../print-export/print-event";
+import { requestCommentStep } from "../../../../packages/app/src/host/editor/comments/comment-step";
 import { askComment } from "../../../../packages/app/src/host/editor/comments/ask-comment";
 import { slashCommandsOf } from "../../../../packages/app/src/host/editor/slash-commands";
 import { requestSelectionAction } from "../../../../packages/app/src/host/editor/selection-bubble/selection-action-event";
@@ -104,13 +106,15 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
     action("aiDeclaration", text.aiDeclaration, later(() => { requestRevisionAction("declaration"); })),
     // toolbar2.js CMD: "Poruka sebi" opens the work group (where the sealed note lives); the change steps wait for the mentor's review.
     action("noteSelf", text.noteSelf, later(edit(() => { requestPanel("work"); })), text.noteSelfHint, !state.editable),
-    action("nextChange", text.nextChange, undefined, text.changeReason),
-    action("prevChange", text.prevChange, undefined, text.changeReason),
+    action("nextChange", text.nextChange, later(() => { requestToolbarAction("nextChange"); }), text.changeHint, !toolbarActionOffered("nextChange")),
+    action("prevChange", text.prevChange, later(() => { requestToolbarAction("prevChange"); }), text.changeHint, !toolbarActionOffered("prevChange")),
     // toolbar2.js CMD: these need host state the palette cannot reach (comments card, sheet store, speech control); listed disabled with the reason.
-    action("nextComment", text.nextComment, undefined, text.commentStepReason),
-    action("prevComment", text.prevComment, undefined, text.commentStepReason),
-    action("sheetToc", text.sheetToc, undefined, text.sheetTocReason),
-    action("dictate", text.dictate, undefined, text.dictateReason),
+    // ED-CIJELI: the comments card steps; it takes the request even if its group is only now opening.
+    action("nextComment", text.nextComment, later(() => { requestPanel("comments"); requestCommentStep(1); })),
+    action("prevComment", text.prevComment, later(() => { requestPanel("comments"); requestCommentStep(-1); })),
+    action("sheetToc", text.sheetToc, later(() => { requestToolbarAction("sheetToc"); }), undefined, !toolbarActionOffered("sheetToc")),
+    action("dictate", text.dictate, later(edit(() => { requestToolbarAction("dictate"); })), text.dictateHint,
+      !state.editable || !toolbarActionOffered("dictate")),
     action("hole", t.toolbar.insertItems.hole, edit(() => insertHole(editor)), undefined, !state.editable),
     action("copy", text.copyWork, () => { void copyText(editor); }),
     action("cite", t.toolbar.insertItems.cite, edit(() => insertSourceAction(editor, "cite")), "@", !state.editable),

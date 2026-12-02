@@ -9,13 +9,11 @@ import { useLocalEditor, useLocalSignedOut } from "@/components/editor/LocalDocu
 import { QuickSource } from "@/components/editor/sources/quick-source/QuickSource";
 import { createSourceLookup } from "@/components/editor/sources/quick-source/server-lookup";
 import { documentSources } from "@/components/editor/sources/proofs/proof-sources";
-import { SpellingHost } from "../spelling/SpellingHost";
 import { ImportTextHost } from "../import-text/ImportTextHost";
 import { HolesBanner } from "../praznine/HolesBanner";
 import { ProofMarksHost } from "../proof-marks/ProofMarksHost";
 import { TriggerPopover } from "@/components/editor/triggers/TriggerPopover";
-import { dialogOffered, requestDialog } from "../../../../../../src/components/editor/commands/dialog-request";
-import { requestWorkHistory, workHistoryOffered } from "../../../../../../src/components/editor/commands/work-history-event";
+import { mentionCommands } from "./mention-commands";
 import { useSlashCommands } from "../slash-commands";
 import { loadNotebook } from "../source-notebook/notebook";
 import { CitationLabels } from "./CitationLabels";
@@ -130,18 +128,11 @@ export function SourcesMention({ documentId, openOrigin, assignmentId }: { docum
       setProblem(null);
     },
     addSource: (author: string) => setQuick({ author }),
-    // ED-46 (P2-18): "/fusnota" and "/ref" come from the toolbar's Umetni dialogs (slash-commands).
-    // ED-CIJELI (prototype "/fakultet", "/sastavnice"): both open the work's rules dialog while a host offers it.
-    commands: { ...offered, ...(openOrigin ? { podrijetlo: openOrigin } : {}),
-      ...(dialogOffered("rules") ? { fakultet: () => { requestDialog("rules"); }, sastavnice: () => { requestDialog("rules"); } } : {}),
-      // ED-CIJELI (prototype "/predaje"): the comparison of two submissions is in "Povijest i usporedba" (#1418), so the command opens it.
-      ...(workHistoryOffered() ? { predaje: () => { requestWorkHistory(); } } : {}) },
+    commands: mentionCommands(offered, openOrigin),
   };
 
   return <>
     <CitationLabels editor={editor} assignmentId={assignmentId} />
-    {/* ED-CIJELI: the spelling check (Prikaz > Pravopis) lives with the open work, like the "@" menu. */}
-    <SpellingHost workId={documentId} />
     <ImportTextHost workId={documentId} />
     <HolesBanner />
     {assignmentId ? <ProofMarksHost assignmentId={assignmentId} /> : null}
