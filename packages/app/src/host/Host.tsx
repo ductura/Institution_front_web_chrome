@@ -11,6 +11,7 @@ import { useLocale } from "../i18n";
 import { HostContext } from "./context";
 import { useDocumentTitle } from "./document-title";
 import { PageTitleContext } from "./page-title";
+import { schedulePublicWarmup } from "./idle-preload";
 
 // DAN-1571: the shell, the session and the editor's parts load only off the public pages.
 const SignedInHost = lazy(() => import("./SignedInHost"));
@@ -53,6 +54,15 @@ function HostInner({ base, detail, children }: { base: Base; detail: string | nu
     document.addEventListener("click", onClick);
     return () => document.removeEventListener("click", onClick);
   }, [base, navigate]);
+
+  // Only the public sign-in screen, never the OIDC endpoint or a protected route.
+  useEffect(() => {
+    if (route !== "/naslovnica" && route !== "/") return;
+    if (open === null || open.shellWhenSignedIn === true) return;
+    return schedulePublicWarmup(window, () => {
+      router.prefetch(nextPath(base, "/prijava"));
+    });
+  }, [base, route, open, router]);
 
   const bare = open === null ? null : <PublicPage base={base} page={open} detail={detail}>{children}</PublicPage>;
   if (bare !== null && open?.shellWhenSignedIn !== true) return bare;
