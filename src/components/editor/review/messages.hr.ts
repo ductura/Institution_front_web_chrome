@@ -76,6 +76,9 @@ export const reviewMessagesHr = {
     strSingle: "Ima samo jedno potpoglavlje; podijelite ga na dva ili više, ili ga ne dijelite.",
     strLong: "Naslov je predug; teško stane u sadržaj.",
     strPunct: "Naslov završava točkom ili dvotočkom.",
+    strNoIntro: "Nedostaje poglavlje Uvod: rad počinje uvodom s ciljem i pitanjem.",
+    strNoConclusion: "Nedostaje poglavlje Zaključak: rad završava odgovorom na pitanje iz uvoda.",
+    strNoCite: "Poglavlje nema nijedan navod; tvrdnje traže izvor.",
   },
   digest: {
     title: "Sažetak rada",

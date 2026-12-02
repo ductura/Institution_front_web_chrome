@@ -220,6 +220,22 @@ function documentChecks(doc: ReviewDoc, enabled: ReadonlySet<CheckId>): { kind: 
       if (chapter.title.length > 90) out.push({ kind: "str", block: chapter.block, hit: { excerpt: shorten(chapter.title), note: "long" } });
       if (/[.:]$/u.test(chapter.title)) out.push({ kind: "str", block: chapter.block, hit: { excerpt: shorten(chapter.title), note: "punct" } });
     });
+    // ED-CIJELI B41 (prototype runChecks): the top chapters should include an introduction and a conclusion, and a
+    // chapter with text but no citation is named once (the introduction and the conclusion are exempt).
+    if (doc.chapters.length > 0) {
+      const top = Math.min(...doc.chapters.map((c) => c.level));
+      const tops = doc.chapters.filter((c) => c.level === top);
+      const first = doc.chapters[0]!;
+      if (!tops.some((c) => /uvod/iu.test(c.title))) out.push({ kind: "str", block: first.block, hit: { excerpt: shorten(first.title), note: "noIntro" } });
+      if (!tops.some((c) => /zaklju/iu.test(c.title))) out.push({ kind: "str", block: first.block, hit: { excerpt: shorten(first.title), note: "noConclusion" } });
+      for (const chapter of tops) {
+        if (/uvod|zaklju/iu.test(chapter.title)) continue;
+        const own = doc.blocks.slice(chapter.block + 1, chapter.end);
+        if (own.some((b) => wordCount(b.text) > 0) && !own.some((b) => b.citations > 0)) {
+          out.push({ kind: "str", block: chapter.block, hit: { excerpt: shorten(chapter.title), note: "noCite" } });
+        }
+      }
+    }
   }
   return out;
 }

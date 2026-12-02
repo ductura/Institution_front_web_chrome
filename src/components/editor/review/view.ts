@@ -30,7 +30,8 @@ export function detailOf(finding: Finding): string {
       }
       return fill(t.detail.refMissing, { n: note.replace("missing:", "") });
     case "str":
-      return note === "empty" ? t.detail.strEmpty : note === "single" ? t.detail.strSingle : note === "long" ? t.detail.strLong : t.detail.strPunct;
+      return note === "empty" ? t.detail.strEmpty : note === "single" ? t.detail.strSingle : note === "long" ? t.detail.strLong
+        : note === "noIntro" ? t.detail.strNoIntro : note === "noConclusion" ? t.detail.strNoConclusion : note === "noCite" ? t.detail.strNoCite : t.detail.strPunct;
     default: return fill(t.detail[finding.kind], { note });
   }
 }

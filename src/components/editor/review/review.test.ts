@@ -85,6 +85,13 @@ describe("the checks", () => {
     expect(notes).toEqual(expect.arrayContaining(["ref:missing:7.2", "ref:first", "str:single", "str:empty"]));
   });
 
+  it("ED-CIJELI B41: names a missing introduction and conclusion and a chapter with text and no citation", () => {
+    const notes = (inputs: BlockInput[]) => runChecks(reviewDocOf(inputs), ["str"]).map((f) => f.note);
+    expect(notes([h("Analiza"), p("Tekst bez navoda u poglavlju.", "a")])).toEqual(expect.arrayContaining(["noIntro", "noConclusion", "noCite"]));
+    expect(notes([h("Uvod"), p("Tekst.", "u"), h("Analiza"), p("Tekst s navodom.", "a", 1), h("Zaključak"), p("Kraj.", "z")])).toEqual([]);
+    expect(notes([])).toEqual([]);
+  });
+
   it("ED-CIJELI D60: finds a claim without a source, an undefined term, a bare abbreviation and a missing transition", () => {
     expect(only("claim", [p("Istraživanja pokazuju da je tako.", "a")])).toHaveLength(1);
     expect(only("claim", [p("Istraživanja pokazuju da je tako (Autor 2020).", "a")])).toHaveLength(0);

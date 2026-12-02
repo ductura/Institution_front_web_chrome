@@ -122,7 +122,7 @@ function QuoteCheck({ editor, pmDoc, assignmentId }: { editor: Editor; pmDoc: Ed
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [assignmentId, key]);
-  if (doc === null) return null;
+  if (doc === null) return <p data-quote-check-v4="">{t.quoteCheckNeedsV4}</p>;
   return <QuoteReviewCard doc={doc} evidence={evidence !== null && evidence.for === key ? evidence.read : null} />;
 }
 

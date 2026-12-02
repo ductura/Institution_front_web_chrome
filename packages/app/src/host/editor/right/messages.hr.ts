@@ -19,6 +19,8 @@ export const pregledHr = {
   scopeWork: "Cijeli rad",
   noChapter: "Kursor nije u poglavlju; prikazuje se cijeli rad.",
   unavailable: "Pregled trenutačno nije dostupan. Tekst rada nije otvoren.",
+  // ED-CIJELI (C-70): the quote check reads schema v4 only; an older work says so instead of hiding the card.
+  quoteCheckNeedsV4: "Navodi prema izvoru: traži rad u novom obliku dokumenta.",
   // ED-72: tekstovi „Obrnutog nacrta” doslovno iz prototipa (right.js firstLines, features.js).
   nacrtIntro: "Prva rečenica svakog odlomka. Ako se ovako čita kao argument, odlomci su dobro složeni.",
   nacrtEmpty: "Ovdje još nema odlomaka.",
