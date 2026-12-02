@@ -1,0 +1,61 @@
+// ED-CIJELI: the foot of the left rail ("... od ... riječi", prototype `.rfoot`) is the last row of the rail column
+// and never lies over the sections: the scrolling part ends where the foot begins, also when it is scrolled to its end
+// on a short window. Invented assignment, invented server.
+import { skipGuide } from "./fixtures/guide";
+import { expect, test, type Page } from "./fixtures/test";
+
+const ID = "4d5e6f7a-8b9c-4dad-9e1f-2a3b4c5d6e82";
+const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d82";
+const PATH = `/aplikacija/rad/${ID}`;
+
+async function open(page: Page) {
+  await page.route("**/api/v1/me", (route) => route.fulfill({
+    json: { role: "student", institution: { displayName: "Izmišljeni fakultet" }, journalScope: "e".repeat(64), sessionTag: "izmisljena-oznaka-prijave-ed82" },
+  }));
+  await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
+    json: { courses: [{ id: COURSE, name: "Izmišljeni kolegij", assignments: [
+      { id: ID, title: "Izmišljeni seminar o starim mlinovima", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
+    ] }] },
+  }));
+  await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({
+    json: { assignments: [{ assignmentId: ID, workState: "in_progress" }] },
+  }));
+  await page.goto(PATH);
+  await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
+  await skipGuide(page);
+}
+
+for (const height of [900, 560]) {
+  test(`the rail foot does not cover the sections at 1440 x ${height}`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height });
+    await open(page);
+    const rail = page.locator('aside[aria-label="Struktura rada"]');
+    const foot = rail.locator("[data-rail-foot]");
+    const scroll = rail.locator("[data-rail-scroll]");
+    await expect(foot).toBeVisible();
+    await expect(scroll).toBeVisible();
+    await expect(foot).toContainText("riječi");
+
+    // Open every section so that the scrolling part has something to scroll.
+    for (const summary of await rail.locator("[data-rail-sections] > details:not([open]) > summary").all()) await summary.click();
+    await scroll.evaluate((element) => { element.scrollTop = element.scrollHeight; });
+
+    const boxes = await page.evaluate(() => {
+      const rect = (element: Element | null) => { const r = element?.getBoundingClientRect(); return r ? { top: r.top, bottom: r.bottom } : null; };
+      const root = document.querySelector('aside[aria-label="Struktura rada"]')!;
+      const scrollEl = root.querySelector("[data-rail-scroll]")!;
+      return {
+        foot: rect(root.querySelector("[data-rail-foot]")),
+        scroll: rect(scrollEl),
+        last: rect(scrollEl.lastElementChild),
+        aside: rect(root),
+      };
+    });
+    // The scrolling part ends at the foot (a pixel for the border), the last section ends there too, and the
+    // foot is inside the rail.
+    expect(boxes.scroll!.bottom).toBeLessThanOrEqual(boxes.foot!.top + 1);
+    expect(boxes.last!.bottom).toBeLessThanOrEqual(boxes.foot!.top + 1);
+    expect(boxes.foot!.bottom).toBeLessThanOrEqual(boxes.aside!.bottom + 1);
+    expect(boxes.foot!.top).toBeGreaterThanOrEqual(boxes.aside!.top);
+  });
+}
