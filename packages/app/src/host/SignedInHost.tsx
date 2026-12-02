@@ -13,6 +13,8 @@ import { browserRoute, parentOf, publicPage, resolve, shellRole, signedInHome, t
 import { navLabel, useLocale } from "../i18n";
 import { isNarrow, withoutShell } from "./ljuska-po-ekranu";
 import { HostContext } from "./context";
+import { InstitutionLoading } from "./InstitutionLoading";
+import { institutionLoadingContext } from "./institution-loading";
 import { useDocumentTitle } from "./document-title";
 import { EditorSignOutSlot } from "./editor/save-status/SignOutSlot";
 import { RecoveryOffer } from "./editor/save-status/RecoveryOffer";
@@ -81,6 +83,10 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
   if (session.kind === "unavailable" && session.noRole === true) return <NoRoleScreen />;
   if (session.kind === "unavailable") {
     return <ErrorScreen title={hostText.sessionUnavailableTitle} body={hostText.sessionUnavailable} onRetry={load} />;
+  }
+  if (resolved?.kind === "redirect") {
+    const context = institutionLoadingContext(signedIn, resolved.to, home);
+    if (context !== null) return <InstitutionLoading context={context} locale={catalogues.locale} />;
   }
   if (resolved === null || resolved.kind === "redirect") return <RouteLoading label={hostText.loading} />;
 
