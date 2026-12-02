@@ -3,11 +3,11 @@
 // The group is opened with requestPanel("review"); this event then picks the view inside it. The group
 // may not be mounted yet when the panel opens, so the last request also waits here until it is read.
 
-export type PregledView = "nacrt" | "pojmovnik" | "provjere" | "oblik";
+export type PregledView = "nacrt" | "upute" | "pojmovnik" | "provjere" | "oblik";
 
 export const PREGLED_VIEW_EVENT = "ductura:pregled-view";
 
-const VIEWS: readonly PregledView[] = ["nacrt", "pojmovnik", "provjere", "oblik"];
+const VIEWS: readonly PregledView[] = ["nacrt", "upute", "pojmovnik", "provjere", "oblik"];
 let pending: PregledView | null = null;
 
 /** Asks the Pregled group of this page to show `view`, now or when it is next shown. */

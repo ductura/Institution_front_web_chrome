@@ -10,7 +10,7 @@ import type { PanelGroup } from "./RightPanel";
 
 export const OPEN_PANEL_EVENT = "ductura:open-panel";
 
-const GROUPS: readonly PanelGroup[] = ["sources", "comments", "review", "instructions", "work", "assistant"];
+const GROUPS: readonly PanelGroup[] = ["sources", "comments", "review", "work", "assistant"];
 
 /** Asks the panel layout of this page to open `group`. */
 export function requestPanel(group: PanelGroup, target: EventTarget = document): void {

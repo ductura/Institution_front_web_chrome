@@ -84,8 +84,6 @@ export type HostSections = {
   assistant?: (ctx: HostSectionContext) => ReactNode;
   /** ED-09 (NF2-P9): the assignment's instructions in "Prvi redak"; none without it. */
   instructions?: (ctx: HostSectionContext) => ReactNode;
-  /** ED-CIJELI B24/B42 (prototype `panelUpute`): the "Upute" group of the right panel; the group stays empty without it. */
-  upute?: (ctx: HostSectionContext) => ReactNode;
   /** ED-77: the row at the foot of the right panel (the writing session); none without it. */
   footer?: (ctx: HostSectionContext) => ReactNode;
   /** ED-71: what the host shows on the sheet above the text (prototype `#toc`, "Sadržaj na listu"). */
@@ -335,7 +333,6 @@ function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, 
       rightSections={{ sources: <>{literature?.({ documentId })}<EditorSourceProofs assignmentId={assignmentId} documentId={documentId} bibliography={!literature} /></>,
         comments: hostSections?.comments ? hostSections.comments(ctx) : <CommentPanel documentId={documentId} session={session} />,
         review: hostSections?.review?.(ctx),
-        instructions: hostSections?.upute?.(ctx),
         assistant: hostSections?.assistant ? hostSections.assistant(ctx) : <AssistantComingSoonCard />,
         footer: hostSections?.footer?.(ctx), hints: hostSections?.hints?.(ctx) }}
       renderWork={(closeDrawer) => <>

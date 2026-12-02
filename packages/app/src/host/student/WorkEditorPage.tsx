@@ -209,7 +209,10 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               openOrigin={() => router.push(nextPath(base, `/rad/${encodeURIComponent(assignmentId)}/podrijetlo`))} />}
             literature={({ documentId }) => <><LiteratureList /><BibliographyMount documentId={documentId} assignmentId={assignmentId} courseId={courseIdOf(assignments, assignmentId)} /></>}
             hostSections={{
-              review: ({ editor, assignmentId: id, documentId }) => <PregledHost editor={editor} assignmentId={id} documentId={documentId} wordRange={wordRange} />,
+              // ED-CIJELI B24/B42 (prototype right.js `pre [nacrt, upute]`): the instructions and the rubric are the "Upute" view of Pregled.
+              review: ({ editor, assignmentId: id, documentId }) => <PregledHost editor={editor} assignmentId={id} documentId={documentId} wordRange={wordRange}
+                upute={<UputeGroup editor={editor} assignmentId={assignmentId} documentId={documentId}
+                  task={<><NoticeInstructions assignmentId={assignmentId} /><RubricCard assignmentId={assignmentId} here={here} /></>} />} />,
               // WEB-NUZ-MENTOR-1 (MK-1): the whole Mentor card above the round's actions in the "Mentor" tab.
               work: ({ editor, assignmentId: id, documentId, submitted }) => <>
                 <MentorMount editor={editor} assignmentId={id} documentId={documentId} submitted={submitted}
@@ -226,14 +229,13 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               comments: ({ editor, documentId, session, submitted, signedOut }) =>
                 <CommentsHost editor={editor} documentId={documentId} session={session} submitted={submitted} signedOut={signedOut} />,
               hints: ({ editor, scope }) => <ChapterHints editor={editor} scope={scope} workId={assignmentId} />,
-              // ED-09 (NF2-P9): the assignment's rules under the Asistent card, its instructions in "Prvi redak".
+              // The dialog "Prije prve rečenice" shows the assignment's instructions (the Upute view of Pregled holds them too).
+              instructions: () => <NoticeInstructions assignmentId={assignmentId} />,
+              // ED-09 (NF2-P9): the assignment's rules under the Asistent card.
               assistant: ({ submitted, signedOut, scope }) => <>
                 <AssistantChat assignmentId={assignmentId} scope={scope} readOnly={submitted || signedOut} />
                 <AssistantRules assignmentId={assignmentId} base={base} />
               </>,
-              // ED-CIJELI B24/B42: the instructions and the rubric moved to the "Upute" group (prototype panelUpute).
-              upute: ({ editor, documentId }) => <UputeGroup editor={editor} assignmentId={assignmentId} documentId={documentId}
-                task={<><NoticeInstructions assignmentId={assignmentId} /><RubricCard assignmentId={assignmentId} here={here} /></>} />,
               // ED-77: "Sesija pisanja" at the foot of the right panel, kept on this device under the person's scope.
               footer: ({ editor, scope, submitted, signedOut }) => submitted || signedOut ? null
                 : <WritingSessionHost editor={editor} scope={scope} workId={assignmentId} readOnly={false} />,

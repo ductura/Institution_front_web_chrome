@@ -5,7 +5,7 @@
 // scope "Ovo poglavlje" / "Cijeli rad" (prototype right.js, INVENTAR §3.1).
 // Provjere is the existing ReviewPanel (it keeps its own chapter picker and
 // "nije greška" marks). Nothing here edits the work or sends text anywhere.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button, TextField } from "@ductura/ui";
 import type { useLocalEditor } from "@/components/editor/LocalDocument";
 import { listsStartWholeWork } from "@/components/editor/layout-prefs/preferences";
@@ -38,11 +38,16 @@ import { blockTextAt, sentenceShape } from "./sentence-shape";
 type Editor = NonNullable<ReturnType<typeof useLocalEditor>>;
 // ED-73, ED-74: "oblik" and the five sub views are views of this group only; the Prikaz menu (pregled-view) asks for the first three.
 type View = PregledView | "pocetak" | "savovi" | "ponavljanja" | "dosljednost" | "brojke" | "navodi";
-const VIEWS: readonly View[] = ["pocetak", "nacrt", "pojmovnik", "provjere", "oblik", "savovi", "ponavljanja", "dosljednost", "brojke", "navodi"];
+const VIEWS: readonly View[] = ["pocetak", "nacrt", "upute", "pojmovnik", "provjere", "oblik", "savovi", "ponavljanja", "dosljednost", "brojke", "navodi"];
 
 const browserStorage = (): TermStorage | null => { try { return typeof window === "undefined" ? null : window.localStorage; } catch { return null; } };
 
-export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds = null, wordRange = null }: {
+export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds = null, wordRange = null, upute }: {
+  /**
+   * ED-CIJELI B24/B42 (prototype right.js `pre [nacrt, upute]`): the "Upute" card, a view of this group, not a tab of its own.
+   * It stays mounted while another view shows, so the number of findings that block the submission stays on the tab.
+   */
+  upute?: ReactNode;
   /** The assignment's word range (student.assignment-requirements.get); null when it was not read. */
   wordRange?: { readonly min: number | null; readonly max: number | null } | null;
   editor: Editor | null | undefined;
@@ -58,23 +63,27 @@ export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds
   const [wholeWork, setWholeWork] = useState(listsStartWholeWork);
   const snapshot = useEditorSnapshot(editor);
   const doc = useMemo(() => (snapshot ? readReviewDoc(snapshot.doc) : null), [snapshot?.doc]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!editor || !snapshot || !doc) return <p role="status">{t.unavailable}</p>;
+  const uputeCard = upute === undefined ? null : <div data-upute-view="" hidden={view !== "upute"}>{upute}</div>;
+  if (!editor || !snapshot || !doc) return <><p role="status">{t.unavailable}</p>{uputeCard}</>;
 
   const here = chapterAt(doc, snapshot.from);
   const scope: PregledScope = wholeWork || here < 0 ? WHOLE : { kind: "chapter", index: here };
+  const own = view === "provjere" || view === "oblik" || view === "upute";
   return (
     <section aria-label={t.title} data-pregled="">
       <div role="group" aria-label={t.views}>
-        {VIEWS.map((id) => <Button key={id} tone={view === id ? "primary" : "quiet"} aria-pressed={view === id} onClick={() => setView(id)}>{t[id]}</Button>)}
+        {VIEWS.filter((id) => id !== "upute" || upute !== undefined)
+          .map((id) => <Button key={id} tone={view === id ? "primary" : "quiet"} aria-pressed={view === id} onClick={() => setView(id)}>{t[id]}</Button>)}
       </div>
-      {view !== "provjere" && view !== "oblik" && <>
+      {!own && <>
         <div role="group" aria-label={t.scope}>
           <Button tone="quiet" aria-pressed={!wholeWork} onClick={() => setWholeWork(false)}>{t.scopeChapter}</Button>
           <Button tone="quiet" aria-pressed={wholeWork} onClick={() => setWholeWork(true)}>{t.scopeWork}</Button>
         </div>
         {here < 0 && !wholeWork && <p role="status">{t.noChapter}</p>}
       </>}
-      {view !== "provjere" && view !== "oblik" && <Counters doc={doc} scope={scope} wordRange={wordRange} />}
+      {!own && <Counters doc={doc} scope={scope} wordRange={wordRange} />}
+      {uputeCard}
       {view === "pocetak" && <Pocetak doc={doc} scope={scope} onOpen={setView} wordRange={wordRange} />}
       {view === "nacrt" && <Nacrt editor={editor} doc={doc} scope={scope} />}
       {view === "pojmovnik" && <Pojmovnik editor={editor} doc={doc} scope={scope} workId={documentId} />}

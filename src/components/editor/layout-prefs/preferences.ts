@@ -15,7 +15,7 @@ export type LeftPart = (typeof LEFT_PARTS)[number];
 export const SUB_MODES = ["open", "closed", "active"] as const;
 export type SubMode = (typeof SUB_MODES)[number];
 /** ED-118 (prototype right.js "Dijelovi panela i redoslijed"): the right panel's groups, in default order. */
-export const RIGHT_GROUPS = ["sources", "comments", "review", "instructions", "work", "assistant"] as const;
+export const RIGHT_GROUPS = ["sources", "comments", "review", "work", "assistant"] as const;
 export type PanelGroup = (typeof RIGHT_GROUPS)[number];
 /** ED-PROTO-JEDNAKO (H1): "Predaja rada" lives in the Mentor group, so that group is always shown (it cannot be switched off). */
 export const ALWAYS_SHOWN_GROUP: PanelGroup = "work";

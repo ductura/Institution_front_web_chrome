@@ -119,7 +119,7 @@ for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     await student(page, { withdrawable: true });
     await page.goto(`/aplikacija/rad/${T3}`);
-    const banner = page.getByRole("status").filter({ hasText: "Rad je predan, pa se ovdje više ne može pisati." });
+    const banner = page.getByRole("status").filter({ hasText: "Tekst je zaključan." });
     await expect(banner.getByRole("link", { name: "Otvori potvrdu o predaji" })).toHaveAttribute("href", `/aplikacija/rad/${T3}/predaja/potvrda`);
     const withdraw = banner.getByRole("link", { name: "Povuci predaju" });
     await expect(withdraw).toHaveAttribute("href", `/aplikacija/rad/${T3}/predaja/potvrda#povuci`);
@@ -134,7 +134,7 @@ for (const width of [390, 1280]) {
 test("PR-1 (E-7a): no withdrawal from the banner when the server says it is closed", async ({ page }) => {
   await student(page, { withdrawable: false });
   await page.goto(`/aplikacija/rad/${T3}`);
-  const banner = page.getByRole("status").filter({ hasText: "Rad je predan, pa se ovdje više ne može pisati." });
+  const banner = page.getByRole("status").filter({ hasText: "Tekst je zaključan." });
   await expect(banner.getByRole("link", { name: "Otvori potvrdu o predaji" })).toBeVisible();
   await expect(banner.getByRole("link", { name: "Povuci predaju" })).toHaveCount(0);
 });

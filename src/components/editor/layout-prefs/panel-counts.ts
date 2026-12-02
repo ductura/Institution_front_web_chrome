@@ -27,8 +27,8 @@ export function openCommentsLabel(count: number): string {
  * messages and requests the other side wrote after this person last looked. Reported by the card that reads them;
  * like the comments count, it leaves with the card.
  */
-/** The groups whose tab count a card inside them reports: "work" the fresh messages, "instructions" the checks that block submission. */
-export type CountedGroup = "work" | "instructions";
+/** The groups whose tab count a card inside them reports: "work" the fresh messages, "review" the checks that block submission (the Upute view of Pregled). */
+export type CountedGroup = "work" | "review";
 
 export const GroupCountReport = createContext<(group: CountedGroup, count: number) => void>(() => undefined);
 

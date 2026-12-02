@@ -74,7 +74,7 @@ export const editorPanelLayoutsHr = {
   foldChapter: (title: string) => `Sklopi ili rasklopi potpoglavlja: ${title}`,
   /** The "…" on a chapter row (prototype rail.js `rmore`): opens the chapter's "Više radnji" menu in the sheet below the list. */
   chapterActions: (title: string) => `Radnje za poglavlje: ${title}`,
-  groups: { sources: "Izvori", comments: "Komentari", review: "Pregled", instructions: "Upute", work: "Mentor", assistant: "Asistent" },
+  groups: { sources: "Izvori", comments: "Komentari", review: "Pregled", work: "Mentor", assistant: "Asistent" },
   workFull: "Mentor i predaja",
   emptyGroup: "Ovdje još nema sadržaja.",
   wholeWork: "Cijeli rad",

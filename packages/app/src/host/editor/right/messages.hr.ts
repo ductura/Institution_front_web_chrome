@@ -5,6 +5,7 @@ export const pregledHr = {
   views: "Podprikazi Pregleda",
   pocetak: "Ima posla",
   nacrt: "Nacrt",
+  upute: "Upute",
   pojmovnik: "Pojmovnik",
   provjere: "Provjere",
   homeWork: "Ima posla",
