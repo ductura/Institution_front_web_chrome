@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { findForbiddenTerms } from "../../../../scripts/forbidden-terms/terms.ts";
 import type { Session } from "../../../../src/client/api.ts";
 import { institutionLoadingContext, institutionLoadingText } from "./institution-loading";
+import { institutionBrand } from "./institution-branding";
 import { InstitutionLoading } from "./InstitutionLoading";
 
 const HOME = "/fakultet/demo/zadaci";
@@ -11,7 +12,7 @@ const student: Session = { role: "student", roles: ["student"], displayName: "Iz
 
 describe("institution loading", () => {
   it("uses only the session institution and resolved role", () => {
-    expect(institutionLoadingContext(student, HOME, HOME)).toEqual({ institution: "Izmišljeni fakultet", role: "student" });
+    expect(institutionLoadingContext(student, HOME, HOME)).toEqual({ institution: "Izmišljeni fakultet", slug: "demo", role: "student" });
     expect(institutionLoadingContext({ ...student, role: "teacher", roles: ["teacher"] }, HOME, HOME)?.role).toBe("teacher");
   });
 
@@ -22,6 +23,20 @@ describe("institution loading", () => {
     expect(institutionLoadingContext({ ...student, role: "institution_admin" }, HOME, HOME)).toBeNull();
     expect(institutionLoadingContext(student, "/fakultet/other/zadaci", HOME)).toBeNull();
     expect(institutionLoadingContext(student, null, HOME)).toBeNull();
+  });
+
+  it("uses pilot display profiles and neutral fallback, with local logos only", () => {
+    expect(institutionBrand("erf").mark).toBe("ERF");
+    expect(institutionBrand("fpz").mark).toBe("FPZ");
+    for (const slug of ["uniri", "unknown", "__proto__", "constructor"]) {
+      expect(institutionBrand(slug)).toEqual({ mark: "D", university: null, officialLogo: null });
+    }
+    expect(institutionBrand("erf").officialLogo?.src).toBe("/aplikacija/institution-branding/erf.png");
+    expect(institutionBrand("fpz").officialLogo?.src).toBe("/aplikacija/institution-branding/fpz.png");
+    const context = institutionLoadingContext({ ...student, institutionSlug: "fpz" }, HOME, HOME)!;
+    const html = renderToStaticMarkup(createElement(InstitutionLoading, { context, locale: "hr" }));
+    expect(html).toContain("/aplikacija/institution-branding/fpz.png");
+    expect(html).not.toContain("https://www.fpz");
   });
 
   it("shows localized role and institution without personal name", () => {

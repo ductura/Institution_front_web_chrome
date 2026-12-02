@@ -25,3 +25,28 @@
     padding: var(--space-5) var(--gutter-r) 0 var(--gutter-l);
   }
 }
+
+/* Official locally bundled image or a neutral typographic fallback. */
+.mark {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: 64px;
+  min-block-size: 64px;
+  padding: var(--space-3);
+  margin-block-end: var(--space-3);
+  border: 1px solid var(--rule-2);
+  border-radius: var(--radius-lg);
+  background: var(--chrome);
+  color: var(--ink);
+  font-family: var(--ff-display);
+  font-size: var(--fs-h4);
+}
+
+.mark img {
+  display: block;
+  max-inline-size: min(230px, 100%);
+  max-block-size: 64px;
+  inline-size: auto;
+  block-size: auto;
+  object-fit: contain;
+}
