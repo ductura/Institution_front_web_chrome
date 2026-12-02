@@ -17,4 +17,15 @@ export const editorCommandsHr = {
   stash: "Odloži",
   toFootnote: "U fusnotu",
   history: "Povijest i usporedba",
+  // ED-CIJELI (toolbar2.js CMD): entries beside the toolbar's own menus.
+  specialChar: "Posebni znak",
+  textHelp: "Pomoć u tekstu: koliko upozorenja",
+  notAvailable: "još nije dostupno",
+  rules: "Zahtjevi rada",
+  rulesHint: "pravila fakulteta i stil citiranja",
+  compare: "Usporedba teksta",
+  compareHint: "promjene od zadnjeg slanja",
+  firstSteps: "Prvi koraci",
+  firstStepsHint: "kratak uvod",
+  customise: "Prilagodi alatnu traku",
 } as const;

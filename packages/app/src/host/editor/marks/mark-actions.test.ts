@@ -15,7 +15,7 @@ const html = (place: Place, more: boolean, editable: boolean) =>
 describe("popover of one mark", () => {
   it("says what a hole asks and offers to remove it and go to the next one", () => {
     const out = html(hole, true, true);
-    expect(out).toContain("Zamijenite oznaku tekstom ili navodom. Dok stoji, rad se ne može predati.");
+    expect(out).toContain("Ostavili ste ovo mjesto za poslije. Dok oznaka stoji, rad se ne može predati.");
     expect(out).toContain("Provjereno, ukloni");
     expect(out).toContain("Sljedeće mjesto ›");
   });

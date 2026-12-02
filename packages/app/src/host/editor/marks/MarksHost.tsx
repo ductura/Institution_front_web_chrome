@@ -23,6 +23,7 @@ import { pageStarts, readPageEstimate, watchPageEstimate } from "./page-estimate
 import { cardFits, requestCommentCard, requestCommentFocus } from "../comments/comment-card";
 import { askSourceInstead, holeNeedsSource, linkHoleToSource, sourcesOf } from "./hole-source";
 import { linkedCiteAt, showInLiterature, type CitePick } from "./cite-source";
+import { plainSources, type PlainSources } from "./plain-source";
 
 const NEED_ALERT = "marks-need-proof";
 
@@ -64,7 +65,7 @@ function marksPlugin() {
  * when there is another mark of the kind, and for "Za provjeru" "Provjereno, ukloni" (only when the
  * text can be written; a submitted work only explains).
  */
-export function MarkActions({ place, more, editable, onNext, onRemove, onLink, sources, onSource, onAskSource, entry, onShowSource, onGoOn }: {
+export function MarkActions({ place, more, editable, onNext, onRemove, onLink, sources, onSource, onAskSource, entry, onShowSource, onGoOn, plainOffer }: {
   place: Place; more: boolean; editable: boolean; onNext: () => void; onRemove: () => void; onLink: () => void;
   /** ED-104: set when the hole asks for a source; the work's sources to choose from. */
   sources?: readonly { id: string; label: string }[];
@@ -74,6 +75,8 @@ export function MarkActions({ place, more, editable, onNext, onRemove, onLink, s
   entry?: string;
   onShowSource?: () => void;
   onGoOn?: () => void;
+  /** ED-CIJELI (prototype text2.js plainPop): for a citation typed as text, the sources that fit it. */
+  plainOffer?: PlainSources;
 }) {
   const hole = place.kind === "hole";
   const plain = place.kind === "plain";
@@ -105,8 +108,24 @@ export function MarkActions({ place, more, editable, onNext, onRemove, onLink, s
       </>
     );
   }
+  if (plain && plainOffer && editable && onSource) {
+    const pick = (s: { id: string; label: string }) => <li key={s.id}><Button tone="quiet" onClick={() => onSource(s.id)}>{s.label}</Button></li>;
+    return (
+      <>
+        <p><b>{t.actions.plainTitle}</b></p>
+        <p>{t.actions.plainIntro(plainOffer.text)}</p>
+        {plainOffer.match.length > 0 ? <><p>{t.actions.plainMatch}</p><ul>{plainOffer.match.map(pick)}</ul></> : <p>{t.actions.plainNoMatch}</p>}
+        {plainOffer.rest.length > 0 && <details><summary>{t.actions.plainOthers(plainOffer.rest.length)}</summary><ul>{plainOffer.rest.map(pick)}</ul></details>}
+        <div className={styles.actions}>
+          <Button tone="quiet" onClick={onLink}>{t.actions.newSource}</Button>
+          {more && <Button tone="quiet" onClick={onNext}>{t.actions.next}</Button>}
+        </div>
+      </>
+    );
+  }
   return (
     <>
+      {hole && <p><b>{t.actions.holeTitle}</b></p>}
       <p>{t.explain[place.kind]}</p>
       {(more || ((hole || plain) && editable)) && (
         <div className={styles.actions}>
@@ -255,6 +274,7 @@ export function MarksHost() {
           ) : <MarkActions place={pick.at[0]!} more={hasNext(places, pick.at[0]!.kind)}
                 editable={editor.isEditable} onNext={() => jump(pick.at[0]!.kind)} onRemove={() => remove(pick.at[0]!)}
                 onLink={() => { setPick(null); requestPanel("sources"); }}
+                plainOffer={pick.at[0]!.kind === "plain" && editor.isEditable ? plainSources(editor.state.doc, pick.at[0]!) : undefined}
                 sources={holeNeedsSource(editor.state.doc, pick.at[0]!) ? sourcesOf(editor.state.doc) : undefined}
                 onSource={(id) => { const p = pick.at[0]!; setPick(null); linkHoleToSource(editor, p, id); }}
                 onAskSource={() => { const p = pick.at[0]!; setPick(null); askSourceInstead(editor, p); }}

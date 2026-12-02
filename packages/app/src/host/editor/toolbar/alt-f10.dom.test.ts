@@ -30,4 +30,21 @@ describe("Alt+F10 (ED-CIJELI)", () => {
     expect(document.activeElement).toBe(stop);
     expect(event.defaultPrevented).toBe(true);
   });
+
+  it("sends Esc from the bar back to the text", () => {
+    const text = document.createElement("div");
+    text.className = "ProseMirror";
+    text.tabIndex = 0;
+    document.body.append(text);
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    act(() => root!.render(createElement(ToolbarWithBehaviour, { groups, prefs: DEFAULT_PREFS, onPrefs: () => undefined, label: "Alati", editable: true })));
+    const stop = host.querySelector<HTMLElement>('[role="toolbar"] [tabindex="0"]')!;
+    stop.focus();
+    const esc = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    act(() => { stop.dispatchEvent(esc); });
+    expect(document.activeElement).toBe(text);
+    expect(esc.defaultPrevented).toBe(true);
+  });
 });

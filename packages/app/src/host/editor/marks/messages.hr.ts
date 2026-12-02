@@ -47,7 +47,8 @@ export const marksHr = {
     who: "Tko vidi",
   },
   explain: {
-    hole: "Zamijenite oznaku tekstom ili navodom. Dok stoji, rad se ne može predati.",
+    // ED-CIJELI: text2.js holePop (v0.20 overrides app.js:720).
+    hole: "Ostavili ste ovo mjesto za poslije. Dok oznaka stoji, rad se ne može predati.",
     plain: "Navod je upisan kao tekst i nije povezan s izvorom u Vašem popisu.",
     cmt: "Primjedba ili pitanje uz ovaj dio teksta. Odgovorite u kartici Komentari.",
     need: "Mentor traži da uz navod priložite potvrdu iz izvora.",
@@ -56,7 +57,7 @@ export const marksHr = {
   // ED-45 (P2-17): what the popover of one mark offers (INVENTAR §2.6: holeNext, "Provjereno, ukloni").
   actions: {
     next: "Sljedeće mjesto ›",
-    checked: "Provjereno, ukloni",
+    checked: "Provjereno, ukloni oznaku",
     link: "Poveži u Literaturi",
     // ED-104 (prototype text2.js holePop): a mark that asks for a source ([izvor], [citat], [stranica]).
     sourceTitle: "Ovdje nedostaje izvor",
@@ -66,9 +67,18 @@ export const marksHr = {
     askSource: "Zapravo treba izvor",
     // ED-132 (prototype text2.js t2Bib, t2Cont): a citation linked to a source.
     citeTitle: "Navod je povezan s izvorom",
-    citeEntry: "Ovako će izvor stajati u popisu literature na kraju rada.",
+    citeEntry: "Ovako će izvor stajati u popisu literature na kraju rada. Stranicu dodajete upisom :31 odmah iza navoda.",
     showSource: "Pokaži u literaturi",
     goOn: "Nastavi pisati",
+    // ED-CIJELI (prototype text2.js plainPop): a citation typed as text offers the matching source of the list.
+    holeTitle: "Za provjeru",
+    plainTitle: "Navod nije povezan s izvorom",
+    plainIntro: (text: string) => `${text} je upisan kao običan tekst, pa ga nema u popisu literature i ne mijenja se sa stilom citiranja.`,
+    plainMatch: "Izvor iz Vašeg popisa koji odgovara",
+    plainNoMatch: "U Vašem popisu nema izvora s tim autorom i godinom.",
+    plainOthers: (n: number) => `Drugi izvor iz popisa (${n})`,
+    // ED-CIJELI: the note beside a mark ("Što treba provjeriti", "Gdje") has no place to be kept on the server yet.
+    holeNoteUnavailable: "Bilješka uz mjesto još nije dostupna.",
   },
   // INVENTAR §2.6 text2 "Privatna bilješka" and level 3/4 marks are not drawn here:
   // no API for private notes (Q-6), advice and origin marks wait on other tasks (B-1, C-13).

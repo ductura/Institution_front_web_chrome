@@ -60,7 +60,7 @@
 :root[data-editor-look] [data-editor-chrome] button[data-tool] > span { font-size: 12px; font-weight: 600; }
 
 :root[data-editor-look] [data-editor-chrome] :is([data-tool="insert"], [data-tool="insert"] button[aria-haspopup])::before { -webkit-mask-image: url("./tool-icons/insert.svg"); mask-image: url("./tool-icons/insert.svg"); }
-:root[data-editor-look] [data-editor-chrome] :is([data-tool="convert"], [data-tool="convert"] button[aria-haspopup])::before { -webkit-mask-image: url("./tool-icons/convert.svg"); mask-image: url("./tool-icons/convert.svg"); }
+:root[data-editor-look] [data-editor-chrome] :is([data-tool="edit"], [data-tool="edit"] button[aria-haspopup])::before { -webkit-mask-image: url("./tool-icons/convert.svg"); mask-image: url("./tool-icons/convert.svg"); }
 :root[data-editor-look] [data-editor-chrome] :is([data-tool="char"], [data-tool="char"] button[aria-haspopup])::before { -webkit-mask-image: url("./tool-icons/char.svg"); mask-image: url("./tool-icons/char.svg"); }
 :root[data-editor-look] [data-editor-chrome] :is([data-tool="find"], [data-tool="find"] button[aria-haspopup])::before { -webkit-mask-image: url("./tool-icons/find.svg"); mask-image: url("./tool-icons/find.svg"); }
 :root[data-editor-look] [data-editor-chrome] :is([data-tool="view"], [data-tool="view"] button[aria-haspopup])::before { -webkit-mask-image: url("./tool-icons/view.svg"); mask-image: url("./tool-icons/view.svg"); }

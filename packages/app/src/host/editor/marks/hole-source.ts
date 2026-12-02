@@ -20,9 +20,9 @@ export function sourcesOf(doc: PmNode): { id: string; label: string }[] {
   return documentSources({ attrs: { sources: doc.attrs.sources } } as never).map((s) => ({ id: s.id, label: s.label }));
 }
 
-/** Replaces the hole with a citation of `sourceId`; false when the text cannot be written or the source is gone. */
+/** Replaces the hole (or a citation typed as text, prototype text2.js t2Link) with a citation of `sourceId`; false when the text cannot be written or the source is gone. */
 export function linkHoleToSource(editor: Editor | null, place: Place, sourceId: string): boolean {
-  if (!editor || editor.isDestroyed || !editor.isEditable || place.kind !== "hole") return false;
+  if (!editor || editor.isDestroyed || !editor.isEditable || (place.kind !== "hole" && place.kind !== "plain")) return false;
   editor.commands.setTextSelection({ from: place.from, to: place.to });
   const range = citationRange(editor.state);
   const tr = range && insertCitation(editor.state, range, sourceId, "");

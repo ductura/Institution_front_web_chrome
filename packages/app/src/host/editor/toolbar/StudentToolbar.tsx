@@ -478,7 +478,7 @@ export function StudentToolbar({ workPartsKey, footnoteDialog, confirmedWorkSche
         }
         else if (id === "unlink" && writeOk && editor) { if (removeLink(editor)) toast(linkHr.removed); else toast(linkHr.noLink, "error"); }
       }} />
-      <Menu label={toolbarBehaviourHr.editMenu} tool="convert" items={edit} onSelect={(id) => {
+      <Menu label={toolbarBehaviourHr.editMenu} tool="edit" items={edit} onSelect={(id) => {
         if (id === "find") openFind?.();
         else if (id === "stash") {
           if (!editor || editor.state.selection.empty) toast(toolbarBehaviourHr.editStashNeedsSelection);

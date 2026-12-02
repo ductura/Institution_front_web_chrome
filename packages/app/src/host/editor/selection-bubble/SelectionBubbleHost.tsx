@@ -10,6 +10,7 @@ import type { Editor } from "@tiptap/core";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
+import { MarkerPalette } from "@/components/editor/addons/MarkerPalette";
 import { useLocalEditor } from "@/components/editor/LocalDocument";
 
 import { bubbleActions, bubblePlace, DELAY_MS, type BubbleAction, type Box } from "./bubble-model";
@@ -50,6 +51,10 @@ export function SelectionBubble({ editor, workId, version, delay = DELAY_MS }: P
   const [shown, setShown] = useState<Shown | null>(null);
   const box = useRef<HTMLDivElement | null>(null);
   const run = useSelectionActions(editor, workId, version);
+  // ED-CIJELI (prototype toolbar2.js showBub `menu-hl`): "Marker ▾" opens the colour grid under the bubble. The highlight mark
+  // exists from document v4 on, so the button is there only when this editor's schema has it.
+  const [markerOpen, setMarkerOpen] = useState(false);
+  const canMark = !editor.isDestroyed && editor.schema.marks["highlight"] !== undefined;
 
   const update = useCallback(() => {
     if (editor.isDestroyed) return setShown(null);
@@ -66,6 +71,7 @@ export function SelectionBubble({ editor, workId, version, delay = DELAY_MS }: P
       if (event?.type === "scroll" && event.target instanceof Node && box.current?.contains(event.target)) return;
       clearTimeout(timer);
       setShown(null);
+      setMarkerOpen(false);
     };
     const key = (event: KeyboardEvent) => { if (event.key === "Escape") hide(); };
     document.addEventListener("selectionchange", later);
@@ -96,6 +102,13 @@ export function SelectionBubble({ editor, workId, version, delay = DELAY_MS }: P
     el.style.top = `${at.top}px`;
   }, [shown]);
 
+  const mark = (value: string | null) => {
+    setMarkerOpen(false);
+    setShown(null);
+    const chain = editor.chain().focus() as unknown as { setHighlight: (c: string) => { run: () => boolean }; unsetHighlight: () => { run: () => boolean } };
+    if (value === null) chain.unsetHighlight().run(); else chain.setHighlight(value).run();
+  };
+
   if (!shown) return null;
   return createPortal(
     <div ref={box} className={styles.bubble} role="toolbar" aria-label={t.label} data-selection-bubble=""
@@ -103,6 +116,15 @@ export function SelectionBubble({ editor, workId, version, delay = DELAY_MS }: P
       {shown.actions.map((a) => (
         <button key={a} type="button" data-act={a} onClick={() => { setShown(null); run(a); }}>{t.actions[a]}</button>
       ))}
+      {canMark && (
+        <button type="button" data-act="menu-hl" aria-haspopup="true" aria-expanded={markerOpen} onClick={() => setMarkerOpen((o) => !o)}>{t.marker}</button>
+      )}
+      {canMark && markerOpen && (
+        <div className={styles.markerPop} data-marker-pop="">
+          <MarkerPalette current={(editor.getAttributes("highlight")["color"] as string | undefined) ?? null}
+            onPick={(value) => mark(value)} onRemove={() => mark(null)} />
+        </div>
+      )}
     </div>,
     document.body,
   );

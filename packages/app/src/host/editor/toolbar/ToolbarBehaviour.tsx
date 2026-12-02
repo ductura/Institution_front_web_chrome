@@ -14,6 +14,7 @@ import { arrangeToolbar, arrangedIds, customisableIds, moveTool, resetPrefs, set
 import { nextToFold, wrapsToSecondRow } from "./toolbar-fit";
 import { ReadingSettingsDialog, readingStore } from "../reading-settings/ReadingSettingsDialog";
 import { readingSettingsHr } from "../reading-settings/messages.hr";
+import { TOOLBAR_REQUEST_EVENT } from "../../../../../../src/components/editor/commands/toolbar-request";
 import { canStep, stepZoom, zoomPercent } from "./text-size";
 import styles from "./ToolbarBehaviour.module.css";
 
@@ -257,6 +258,33 @@ export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], f
     };
     document.addEventListener("keydown", onKey, true);
     return () => document.removeEventListener("keydown", onKey, true);
+  }, []);
+
+  // ED-CIJELI: the palette's "Prilagodi alatnu traku" (toolbar2.js CMD tbCfg) opens this bar's customise dialog.
+  useEffect(() => {
+    const asked = (e: Event) => {
+      if ((e as CustomEvent<string>).detail !== "customise") return;
+      e.preventDefault();
+      setCustomising(true);
+    };
+    document.addEventListener(TOOLBAR_REQUEST_EVENT, asked);
+    return () => document.removeEventListener(TOOLBAR_REQUEST_EVENT, asked);
+  }, []);
+
+  // ED-CIJELI: Esc inside the bar goes back to the text (prototype INVENTAR 1414 "Alt+F10, strelice, Esc natrag u tekst").
+  // A select that is open keeps its own Esc; a menu opened from the bar closes first and its Esc never reaches here.
+  useEffect(() => {
+    const bar = wrap.current;
+    if (!bar) return;
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || !(e.target instanceof HTMLElement) || !e.target.closest('[role="toolbar"]')) return;
+      const text = document.querySelector<HTMLElement>(".ProseMirror");
+      if (!text) return;
+      e.preventDefault();
+      text.focus();
+    };
+    bar.addEventListener("keydown", onEsc);
+    return () => bar.removeEventListener("keydown", onEsc);
   }, []);
 
   // The browser's own title would show beside the tool tip: the name stays in aria-label.

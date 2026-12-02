@@ -134,6 +134,39 @@ const PROBES: Record<string, Probe> = {
     await page.keyboard.press("Alt+Shift+ArrowUp");
     await expect.poll(async () => (await order()).map((t) => t.replace(/^[\d.\s]+/, ""))).toEqual(["Izmišljeno drugo poglavlje", "Izmišljeno prvo poglavlje"]);
   },
+  // ED-CIJELI (more2.js ctxMenu): Shift+F10 opens the right-click menu at the caret, from the keyboard.
+  contextMenu: async (page) => {
+    await page.keyboard.type("Izmišljeni izbornik");
+    await page.keyboard.press("Shift+F10");
+    await expect(page.getByRole("menu")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+  },
+  // ED-CIJELI (text2.js t2Clean): Ctrl+Alt+H switches "Čisti tekst" on and off, read from the page's attribute.
+  cleanText: async (page) => {
+    const state = () => page.evaluate(() => document.documentElement.getAttribute("data-clean-text"));
+    const before = await state();
+    await page.keyboard.press("Control+Alt+h");
+    await expect.poll(state).not.toBe(before);
+    await page.keyboard.press("Control+Alt+h");
+    await expect.poll(state).toBe(before ?? "off");
+  },
+  // ED-93: Ctrl+Alt+M on a selection opens the comment's field.
+  comment: async (page) => {
+    await page.keyboard.type("Izmišljeni komentirani tekst");
+    await page.keyboard.press("Shift+Home");
+    await page.keyboard.press("Control+Alt+m");
+    await expect(page.getByRole("textbox", { name: /komentar/i }).first()).toBeVisible();
+  },
+  // "@" offers the student's sources, "/" the commands of the text (the grey ones say why).
+  citeKey: async (page) => {
+    await page.keyboard.type("@");
+    await expect(page.getByRole("group").or(page.getByRole("listbox")).or(page.getByRole("status")).first()).toBeVisible();
+  },
+  slashKey: async (page) => {
+    await page.keyboard.type("/");
+    await expect(page.getByRole("option").first()).toBeVisible();
+  },
   shortcuts: async (page) => {
     await page.keyboard.press("Control+/");
     await expect(list(page)).toBeVisible();

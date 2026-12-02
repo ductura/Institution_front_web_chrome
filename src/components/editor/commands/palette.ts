@@ -8,6 +8,8 @@ import { requestFocusMode } from "../layout-prefs/focus-mode";
 import { requestStructureRail } from "../layout-prefs/structure-rail";
 import { documentSources } from "../sources/proofs/proof-sources";
 import { requestWorkHistory, workHistoryOffered } from "./work-history-event";
+import { dialogOffered, requestDialog } from "./dialog-request";
+import { requestToolbar } from "./toolbar-request";
 import { BLOCK_STYLES, stateOf, TOOLS } from "../EditorToolbarFor";
 import { convertBlock, copyText, insertHole } from "../toolbar-menu";
 import { editorCommandsHr as text } from "./messages.hr";
@@ -21,11 +23,18 @@ import { insertSourceAction } from "../../../../packages/app/src/host/editor/sou
 
 type Action = Command & { run?: () => void };
 
+/** Opens one of the toolbar's own menus (`data-tool`) as a click on its button would, for entries the palette shares with it. */
+function openToolbarMenu(tool: string): void {
+  const button = document.querySelector<HTMLElement>(`[data-tool="${tool}"] button[aria-haspopup], button[data-tool="${tool}"][aria-haspopup]`);
+  button?.focus();
+  button?.click();
+}
+
 /**
  * What a submitted (read-only) work still offers: reading, finding, viewing and exporting, as the prototype's
  * palette in its read mode (toolbar2.js, flag "smije i kad je rad predan"). Focus mode stays (WEB-1605).
  */
-const READABLE = new Set(["shortcuts", "find", "history", "focus", "copy", "outline", "docx", "print"]);
+const READABLE = new Set(["shortcuts", "find", "history", "rules", "compare", "customise", "focus", "copy", "outline", "docx", "print"]);
 
 export function paletteActions(editor: Editor, showShortcuts: () => void, openFind?: () => void): Action[] {
   const state = stateOf(editor);
@@ -55,6 +64,14 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
     action("stash", text.stash, later(edit(() => { requestSelectionAction("stash"); })), text.selectedText, !state.editable || !selected),
     action("toFootnote", text.toFootnote, later(edit(() => { requestSelectionAction("toFootnote"); })), text.selectedText, !state.editable || !selected),
     action("cleanText", text.cleanText, edit(() => { requestCleanToggle(); }), "Ctrl+Alt+H"),
+    // ED-CIJELI (toolbar2.js CMD): the rest of the prototype's list. Each goes through a door the page already has; the ones
+    // with none are shown disabled with the reason, never faked.
+    action("specialChar", text.specialChar, later(() => openToolbarMenu("char")), "„ ” … ° ×", !state.editable),
+    action("textHelp", text.textHelp, undefined, text.notAvailable),
+    ...(dialogOffered("rules") ? [action("rules", text.rules, later(() => { requestDialog("rules"); }), text.rulesHint)] : []),
+    ...(workHistoryOffered() ? [action("compare", text.compare, later(() => { requestWorkHistory(); }), text.compareHint)] : []),
+    action("firstSteps", text.firstSteps, later(() => openToolbarMenu("help")), text.firstStepsHint),
+    action("customise", text.customise, later(() => { requestToolbar("customise"); })),
     action("hole", t.toolbar.insertItems.hole, edit(() => insertHole(editor)), undefined, !state.editable),
     action("copy", text.copyWork, () => { void copyText(editor); }),
     action("cite", t.toolbar.insertItems.cite, edit(() => insertSourceAction(editor, "cite")), "@", !state.editable),
