@@ -13,10 +13,10 @@ Osvježenje `paritet-editor-2.md` (23. 11.) nad granom `ed/cijeli-editor` (HEAD 
 | E | 59 | 7 | 3 | 0 | 0 | 0 | 0 | 0 | 69 |
 | **Ukupno** | **267** | **39** | **26** | **2** | **7** | **3** | **0** | **0** | **344** |
 
-Brojeno skriptom iz stupca „danas” (treći stupac) svakog retka tablice, po dijelovima; „odstupa (po dizajnu)” i „odstupa (odluka vlasnika …)” broje se kao odstupa. Retci koje mentor-pisac još mijenja (B24, B44, B46, B58, D69, D43, D49, D53, B20, C-16, §2.1 Rokovi) uključeni su u trenutnom stanju.
+Brojeno skriptom iz stupca „danas” (treći stupac) svakog retka tablice, po dijelovima; „odstupa (po dizajnu)” i „odstupa (odluka vlasnika …)” broje se kao odstupa. Brojke su prebrojene skriptom nakon 12. kruga (B39, B50, C-24, C-68 i retci mentor-pisca B20, B44, B46, B58, C-16, D43, D49, D53, D69 postoje; testovi tih redaka su zeleni, 13. krug). U „postoji” su i retci kojima ostaje samo potvrda Poslužitelja da student smije zvati rute (B44, B46, B58, D69) ili fakultetski rok (B20, C-16).
 
 - Regresija: nijedan redak (D28 Proba predaje je riješen).
-- Neprovjereno: nijedan redak (r.519, r.524, r.525, r.554 provjereni su prema kodu i prototipu; u 11. krugu r.524 i r.525 su zatvoreni i postoje, B38 postoji, r.519 ostaje odstupa samo zbog razine 4).
+- Neprovjereno: nijedan redak (r.519, r.524, r.525, r.554 provjereni su prema kodu i prototipu; u 11. krugu r.524 i r.525 su zatvoreni i postoje, B38 postoji, r.519 ostaje odstupa samo zbog razine 4, C-13; B39 postoji).
 - Nedostaje: A (§1.3 / §1.12 data-t i data-l, §1.10 .t2add, .t2del, .t2new, #t2gut). r.522 i C-19 su čeka Poslužitelja, r.523 je postoji, r.553 je odstupa (po dizajnu).
 - Izvan tablica: D89, nastavnik u alatnoj traci nema Etape ni Poruke.
 
@@ -191,7 +191,7 @@ Obuhvat: svi retci dijela B čija je ocjena „Danas” bila „odstupa” ili �
 | B94 §3.3 | odstupa | postoji | src/components/editor/EditorPageWork.tsx:51,317 (CoverCardMount); pages/CoverDialog.tsx; toolbar/StudentToolbar.tsx (PageFormatDialog) | Oblik stranice i naslovnica su montirani: naslovnica kroz CoverCardMount, dijalog CoverDialog se otvara iz kartice. |
 | B95 §3.3 | odstupa | postoji | src/components/editor/addons/MarkerPalette.tsx (nije montiran) | MarkerPalette je montiran u traci (Marker) i u mjehuru odabira. |
 | B96 §3.3 | odstupa | odstupa | packages/app/src/host/SignedInHost.tsx:120,140 (RecoveryOffer) | Ponuda je u ljusci SignedInHost, ne u Host.tsx. |
-| B98 §3.3 | odstupa | čeka Poslužitelja | packages/app/src/routes.ts:193; packages/app/app/(host)/rad/[assignmentId]/podrijetlo; WorkEditorPage.tsx:~173 (openOrigin) | Stranica /podrijetlo postoji i vodi se iz „@” okidača (openOrigin), ali je kind „pending” u routes.ts:197 jer ruta podrijetla čeka Poslužitelja; OriginPage nije u živom lancu; Usporedi predaje / Pregled runde nisu povezani. |
+| B98 §3.3 | odstupa | čeka Poslužitelja | packages/app/src/routes.ts; packages/app/app/(host)/rad/[assignmentId]/podrijetlo; WorkEditorPage.tsx:~173 (openOrigin) | Stranica /podrijetlo postoji i vodi se iz „@” okidača (openOrigin), ali je „pending” jer ruta podrijetla čeka Poslužitelja (klijent ide kroz `client/provenance-fake`); OriginPage nije u živom lancu; Usporedi predaje / Pregled runde nisu povezani. |
 | B100 §2.3 | odstupa | odstupa | packages/app/src/host/editor/chapter-length/use-chapter-targets.ts:11 | Ciljevi se samo čitaju iz zadatka. |
 | B101 §2.3 | postoji | postoji | packages/app/src/host/editor/toolbar/StudentToolbar.tsx (Uredi, id stash, messages.hr.ts menuStash) | „Odloži” je u izborniku Uredi (i u Više kad se traka preklopi), isključena bez označenog teksta; handler je stash radnja (useSelectionActions). |
 | B102 §2.3 | nedostaje | postoji | packages/app/src/host/editor/toolbar/StudentToolbar.tsx; view-menu.ts | Sadržaj na listu je u Prikazu; Promjene od predaje je onemogućen s razlogom (PENDING_VIEWS), nije provjereno protiv prototipa. |

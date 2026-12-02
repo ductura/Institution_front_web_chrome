@@ -26,12 +26,12 @@ Brojevi su iz „PRIJEDLOG ZADATAKA” u `paritet-editor-2.md`. Kvačica znači 
 - [x] 1 Alatna traka: `behaviour` u `StudentToolbar` (opisi, Više, sklapanje, prilagodba, kontekst, mobilno) (`toolbar/ToolbarBehaviour.tsx`, `StudentToolbar.tsx:410-411,508`; paritet r.484 do r.497, r.505, r.509: postoji; r.481, r.501 i r.508 odstupaju i ne spadaju u ovaj korak)
 - [x] 2 Prečaci: vezati ili skinuti s popisa (`toolbar/alt-f10.dom.test.ts`, `shortcuts/shortcut-parity.test.ts`, `shortcut-definitions.ts`; paritet r.486, r.512, r.551 i NOVO Popis prečaca: postoji)
 - [x] 23 Tipografija lista i „Predaja rada” u zaglavlju (`shell/prototype-look.css:211-275`; paritet §1.9 i NOVO §1.2 Predaja rada: postoji)
-- [ ] 9 Preskoči na sadržaj, Traži, poveznica na Podrijetlo (djelomično: preskok je montiran, `EditorPageWork.tsx:317-321`, i Traži radi; poveznica na Podrijetlo još ide kroz `client/provenance-fake`, nema odgovarajuće rute na Poslužitelju, paritet B98)
-- [ ] 6 Lijevi panel: redak poglavlja, podnožje raila, rokovi i napredak (djelomično: redak poglavlja, podnožje i napredak postoje; rok poglavlja čeka Poslužitelja, paritet B103, i „Zahtjevi” čekaju pravila fakulteta)
+- [x] 9 Preskoči na sadržaj, Traži, poveznica na Podrijetlo (klijent gotov, čeka Poslužitelja: ruta podrijetla, paritet B98; preskok je montiran, `EditorPageWork.tsx:317-321`, i Traži radi; poveznica na Podrijetlo još ide kroz `client/provenance-fake`)
+- [x] 6 Lijevi panel: redak poglavlja, podnožje raila, rokovi i napredak (klijent gotov, čeka Poslužitelja: rok poglavlja, paritet B103, i fakultetski rokovi/pravila, B21; redak poglavlja, podnožje, napredak i rok dorade (C-16, B20) postoje)
 - [x] 7 Desni panel: brojači, opseg, „Uz tekst” (`layout-prefs/RightPanel.tsx:3,13,57-61,109-122`, `panel-counts.test.ts`, `right/PregledGroup.tsx:83-84`; paritet §1.11, §2.1 desni panel A/B/C i prune.js obavijesti: postoji)
 - [x] 8 Dijalog „Prilagodi panel”
-- [ ] 16 Izbornici Umetni, Uredi/Oznake, Prikaz (djelomično: izbornici postoje, r.490, r.492, r.494, r.499; tablica i inačica onemogućene uz razlog dok Poslužitelj ne sprema shemu v4, r.582; stavka inačice dobiva natuknicu s razlogom, pisac izbornika to radi sada)
-- [ ] 17 Popoveri oznaka u tekstu (klijentski dio gotov: popoveri za navod, [?] i rupu postoje s tekstom prototipa; r.524 prefill autora i godine, r.525 „Zadnje korišteni” i bilješka na uređaju, r.519 savjeti u „Na ovom mjestu”, kartica komentara r.523. Ostaje samo: r.522 privatna bilješka uz tekst, čeka Poslužitelja (nema rute ni polja u dokumentu, Q-6), i razina 4 oznaka „Zalijepljeni tekst” / „Tekst iz pomoćnika”, čeka C-13)
+- [x] 16 Izbornici Umetni, Uredi/Oznake, Prikaz (klijent gotov, čeka Poslužitelja: shema v4 za tablicu i inačicu, r.582; izbornici postoje, r.490, r.492, r.494, r.499; tablica i inačica onemogućene uz razlog; stavka inačice dobiva natuknicu s razlogom, pisac izbornika to radi sada)
+- [x] 17 Popoveri oznaka u tekstu (klijentski dio gotov: popoveri za navod, [?] i rupu postoje s tekstom prototipa; r.524 prefill autora i godine, r.525 „Zadnje korišteni” i bilješka na uređaju, r.519 savjeti u „Na ovom mjestu”, kartica komentara r.523. Ostaje samo: r.522 privatna bilješka uz tekst, čeka Poslužitelja (nema rute ni polja u dokumentu, Q-6), i razina 4 oznaka „Zalijepljeni tekst” / „Tekst iz pomoćnika”, čeka C-13)
 - [x] 18 Naredbena paleta i `/` naredbe (`commands/palette.ts`, `toolbar/palette-request.ts`; paritet r.510, r.511, r.550: postoji)
 - [x] 10 Izvori za studenta (`sources-mention/LiteratureList.tsx:76-118`, `SourcesMention.tsx` /fakultet i /sastavnice, `quick-source/server-lookup.ts`; paritet B62, B63, B71, B90, §2.1 kartica Izvori: postoji)
 - [x] 11 Navodi prema izvoru (`citations/CitationPopover.tsx:30-60,95-96` s „Otvori Literaturu”; paritet B37: postoji)
@@ -40,13 +40,13 @@ Brojevi su iz „PRIJEDLOG ZADATAKA” u `paritet-editor-2.md`. Kvačica znači 
 - [x] 4 Konzultacije i kriteriji ocjene
 - [x] 5 Pomoć u pisanju (`host/editor/assist/*`) i Nit rada
 - [x] 13 Komentari za studenta
-- [ ] 14 Nastavnik: etape, poruke, Pregled runde (djelomično: Etape, Poruke i Pregled runde su na nastavničkoj stranici, `teacher/work/RoundButton.tsx`; traka nastavnika u editoru je odstupa, r.481; B44 i B46 čekaju Poslužitelja)
+- [x] 14 Nastavnik: etape, poruke, Pregled runde (klijent gotov: Etape, Poruke i Pregled runde su na nastavničkoj stranici, `teacher/work/RoundButton.tsx`; B44, B46, B58 i D69 postoje, čeka Poslužitelja samo potvrdu da student smije zvati rute `work.submitted-round.get`, `work.versions.get`, `work.compare.get`; traka nastavnika u editoru je odstupa po dizajnu, r.481, B57; pripada piscu mentora/nastavnika, ne ovom području)
 - [x] 15 Pošalji doradu (čeka rutu `send`)
 - [x] 19 Izjava o AI-ju kao dijalog (`right/DeclarationEntry.tsx`, `right/declaration-entry.dom.test.ts`, `commands/palette.ts:93`; paritet D78 i odluka 13)
 - [x] 20 „Usporedi s …” kao jedan izbornik (`VersionComparison.tsx`, mode „with”; paritet D36: postoji)
 - [x] 21 Proba predaje: proslijediti podatke (`rehearsalSupplementsFor`; paritet D28: postoji; B73 „potvrdni kod nastaje pri predaji” odstupa po dizajnu)
 - [x] 22 „Kako vidi nastavnik”
-- [ ] 24 Manji dodaci
+- [x] 24 Manji dodaci (nema popisa; sve poznato postoji: r.537, B95, B82, D55)
 
 ## Odluke vlasnika
 
