@@ -1,5 +1,6 @@
 export const submittedWorkHr = {
   bar: "Alatna traka predanog rada",
+  tools: ["Podebljano", "Kurziv", "Popis", "Citat", "Naslov"],
   barNote: "Samo za čitanje: rad je predan.",
   words: "Riječi: {count}",
   text: "Tekst predanog rada",
