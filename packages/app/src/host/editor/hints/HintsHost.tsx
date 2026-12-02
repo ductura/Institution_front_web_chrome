@@ -25,6 +25,15 @@ const KEY = new PluginKey<{ hints: Hint[]; set: DecorationSet }>("ductusHints");
 const REFRESH = "ductusHintsRefresh";
 
 type Editor = NonNullable<ReturnType<typeof useLocalEditor>>;
+
+/**
+ * ED-CIJELI (r.519, prototype text2.js KINDS level 3): the sentences marked "Tvrdnja traži izvor" and "Duga rečenica",
+ * for the list "Na ovom mjestu" of MarksHost. Empty while the work cannot be written or before the hints plugin is on.
+ */
+export function adviceRanges(state: EditorState): { kind: "claim" | "long"; from: number; to: number }[] {
+  const hints = KEY.getState(state)?.hints ?? [];
+  return hints.flatMap((h) => (h.kind === "claim" || h.kind === "long" ? [{ kind: h.kind, from: h.from, to: h.to }] : []));
+}
 type Read = { enabled: ReadonlySet<HintKind>; glossary: ReturnType<typeof loadTerms>; transOk: ReadonlySet<string> };
 
 const storage = (): Storage | null => { try { return typeof window === "undefined" ? null : window.localStorage; } catch { return null; } };

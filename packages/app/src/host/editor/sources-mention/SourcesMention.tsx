@@ -17,7 +17,7 @@ import { mentionCommands } from "./mention-commands";
 import { useSlashCommands } from "../slash-commands";
 import { loadNotebook } from "../source-notebook/notebook";
 import { CitationLabels } from "./CitationLabels";
-import { NEW_SOURCE_REQUEST } from "./new-source-request";
+import { NEW_SOURCE_REQUEST, type NewSourcePrefill } from "./new-source-request";
 import { readRecent, recentFirst, rememberRecent } from "./recent-sources";
 import { addSourceAt,mentionSources, unsourcedCitationPlaces, type MentionNote } from "./mention-model";
 import { sourcesMentionHr as t } from "./messages.hr";
@@ -72,7 +72,7 @@ export function SourcesMention({ documentId, openOrigin, assignmentId }: { docum
   const editor = useLocalEditor();
   const signedOut = useLocalSignedOut();
   const [notes, setNotes] = useState<readonly MentionNote[]>([]);
-  const [quick, setQuick] = useState<{ author: string; identifier?: string } | null>(null);
+  const [quick, setQuick] = useState<{ author: string; identifier?: string; prefill?: NewSourcePrefill } | null>(null);
   const [problem, setProblem] = useState<"addFailed" | "limit" | null>(null);
 
   const offered = useSlashCommands(editor);
@@ -100,8 +100,9 @@ export function SourcesMention({ documentId, openOrigin, assignmentId }: { docum
     if (!writable) return;
     const take = (event: Event) => {
       event.preventDefault();
-      const identifier = (event as CustomEvent<{ identifier?: string } | null>).detail?.identifier;
-      setQuick(identifier ? { author: "", identifier } : { author: "" });
+      const detail = (event as CustomEvent<{ identifier?: string; prefill?: NewSourcePrefill } | null>).detail;
+      const identifier = detail?.identifier;
+      setQuick({ author: "", ...(identifier ? { identifier } : {}), ...(detail?.prefill?.author ? { prefill: detail.prefill } : {}) });
     };
     document.addEventListener(NEW_SOURCE_REQUEST, take);
     return () => document.removeEventListener(NEW_SOURCE_REQUEST, take);
@@ -143,7 +144,7 @@ export function SourcesMention({ documentId, openOrigin, assignmentId }: { docum
     {/* Under <body>, not in the sheet: the white sheet sets its own ink but no raised surface (tokens.test.ts),
         so a dialog inside it would put the sheet's dark ink on the theme's dark dialog. */}
     {createPortal(<Dialog open={quick !== null} title={t.quickTitle} onClose={() => setQuick(null)}>
-      {quick && <QuickSource allowCite disabled={!read.editable} lookup={lookup} onClose={() => setQuick(null)} onSubmit={write} initialIdentifier={quick.identifier} />}
+      {quick && <QuickSource allowCite disabled={!read.editable} lookup={lookup} onClose={() => setQuick(null)} onSubmit={write} initialIdentifier={quick.identifier} prefill={quick.prefill} />}
     </Dialog>, document.body)}
   </>;
 }

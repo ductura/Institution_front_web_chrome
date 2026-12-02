@@ -44,3 +44,17 @@ describe("plainSources", () => {
     expect(out).toContain("Dodaj novi izvor");
   });
 });
+
+describe("ED-CIJELI (r.524): the typed author and year for the new source", () => {
+  it("reads them from the citation typed as text", () => {
+    const hit = plainSources(doc, plain[0]!);
+    expect(hit.author).toBe("Izmišljenić");
+    expect(hit.year).toBe(2020);
+  });
+  it("shows them beside Dodaj novi izvor… and sends them with the request", () => {
+    const out = renderToStaticMarkup(createElement(MarkActions, { place: plain[0]!, more: false, editable: true, onNext: () => {}, onRemove: () => {},
+      onLink: () => {}, onSource: () => {}, onNewSource: () => {}, plainOffer: plainSources(doc, plain[0]!) }));
+    expect(out).toContain("Dodaj novi izvor…");
+    expect(out).toContain("Izmišljenić, 2020");
+  });
+});

@@ -10,6 +10,8 @@ export const marksHr = {
     cmt: "Komentar",
     cite: "Navod",
     need: "Zatražena potvrda",
+    claim: "Tvrdnja traži izvor",
+    long: "Duga rečenica",
   },
   here: "Na ovom mjestu",
   // ED-38: the line in the "Uz tekst" alert row (prune.js `ctxAlerts`, the student's wording).
@@ -43,6 +45,9 @@ export const marksHr = {
         { sample: "komentar", kind: "Komentar", text: "Primjedba ili pitanje uz ovaj dio teksta.", who: "Vi i mentor" },
         { sample: "navod", kind: "Zatražena potvrda", text: "Mentor traži da uz navod priložite potvrdu iz izvora.", who: "Vi i mentor" },
       ] },
+      { name: "Savjet", rows: [
+        { sample: "tvrdnja", kind: "Tvrdnja traži izvor", text: "Pojam, kratica, duga rečenica, tvrdnja bez izvora i slično. Ne priječe predaju i možete ih isključiti.", who: "Samo Vi" },
+      ] },
     ],
     who: "Tko vidi",
   },
@@ -53,6 +58,8 @@ export const marksHr = {
     cmt: "Primjedba ili pitanje uz ovaj dio teksta. Odgovorite u kartici Komentari.",
     need: "Mentor traži da uz navod priložite potvrdu iz izvora.",
     cite: "Navod povezan s izvorom.",
+    claim: "Svaka tvrdnja koja nije opće poznata ima navod izvora iz kojeg je preuzeta.",
+    long: "Rečenica dulja od 40 riječi dijeli se na dvije kako bi tvrdnja ostala jasna.",
   },
   // ED-45 (P2-17): what the popover of one mark offers (INVENTAR §2.6: holeNext, "Provjereno, ukloni").
   actions: {
@@ -79,9 +86,18 @@ export const marksHr = {
     plainOthers: (n: number) => `Drugi izvor iz popisa (${n})`,
     // ED-CIJELI: the note beside a mark ("Što treba provjeriti", "Gdje") has no place to be kept on the server yet.
     holeNoteUnavailable: "Bilješka uz mjesto još nije dostupna.",
+    // ED-CIJELI (r.525, prototype text2.js holePop): the note beside a "Za provjeru" mark, kept on this device.
+    recentSources: "Zadnje korišteni",
+    noteWhat: "Što treba provjeriti",
+    noteWhatHint: "npr. broj sati iz kurikuluma za 2. razred",
+    noteWhere: "Gdje (poveznica ili naziv dokumenta)",
+    noteWhereHint: "npr. https://… ili Kurikulum, str. 12",
+    noteSave: "Spremi bilješku",
+    noteSaved: "Bilješka je spremljena na ovom uređaju, uz ovo mjesto.",
+    noteOpen: "Otvori poveznicu",
   },
-  // INVENTAR §2.6 text2 "Privatna bilješka" and level 3/4 marks are not drawn here:
-  // no API for private notes (Q-6), advice and origin marks wait on other tasks (B-1, C-13).
+  // INVENTAR §2.6 text2 "Privatna bilješka" and level 4 marks are not drawn here: no API for private notes (Q-6),
+  // origin marks wait on C-13. Level 3 (advice) is drawn by HintsHost and listed in "Na ovom mjestu".
   unavailable: {
     note: "Privatne bilješke nisu dostupne dok poslužitelj ne podrži bilješke uz tekst.",
   },

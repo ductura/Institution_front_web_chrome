@@ -14,9 +14,12 @@ export const NEW_SOURCE_REQUEST = "ductura:source-new";
  * Asks the open work's quick source dialog to open; false when nothing on the page took it.
  * ED-CIJELI (prototype sources2.js scan): `identifier` (a scanned ISBN) fills the quick source's identifier field.
  */
-export function requestNewSource(target: EventTarget = document, identifier?: string): boolean {
-  return !target.dispatchEvent(new CustomEvent<{ identifier?: string }>(NEW_SOURCE_REQUEST, { cancelable: true, detail: { identifier } }));
+export function requestNewSource(target: EventTarget = document, identifier?: string, prefill?: NewSourcePrefill): boolean {
+  return !target.dispatchEvent(new CustomEvent<{ identifier?: string; prefill?: NewSourcePrefill }>(NEW_SOURCE_REQUEST, { cancelable: true, detail: { identifier, prefill } }));
 }
+
+/** ED-CIJELI (r.524, prototype text2.js t2NewSrc): the author and year of a citation typed as text, filled into the new source. */
+export type NewSourcePrefill = { author: string; year?: number };
 
 /**
  * Runs Navod or Novi izvor for `editor`. It waits until the menu that asked has closed and given the focus back,

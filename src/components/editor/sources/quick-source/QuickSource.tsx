@@ -16,17 +16,21 @@ export type QuickSourceProps = {
   lookup?: SourceLookup;
   /** ED-CIJELI (prototype sources2.js scan): a scanned ISBN that is already in the identifier field. */
   initialIdentifier?: string;
+  /** ED-CIJELI (r.524, prototype text2.js t2NewSrc): the author and year of a citation typed as text, already in the form. */
+  prefill?: { author: string; year?: number };
 };
 
 const lookupError = { invalid: t.invalid, not_found: t.notFound, unavailable: t.unavailable, offline: t.offline, failed: t.failed };
 const scanError = { unsupported: t.scanUnsupported, none: t.scanNone, failed: t.scanFailed };
 
 /** Quick source (E§3.3): fill the same bibliography form by hand, by lookup or from a book's ISBN barcode. */
-export function QuickSource({ onClose, onSubmit, allowCite, disabled, lookup, initialIdentifier = "" }: QuickSourceProps) {
+export function QuickSource({ onClose, onSubmit, allowCite, disabled, lookup, initialIdentifier = "", prefill }: QuickSourceProps) {
   const [identifier, setIdentifier] = useState(initialIdentifier);
   const [operation, setOperation] = useState<"scan" | "lookup" | null>(null);
   const [result, setResult] = useState<{ text: string; error: boolean } | null>(null);
-  const [draft, setDraft] = useState<{ key: number; source: SourceDraft }>();
+  const [draft, setDraft] = useState<{ key: number; source: SourceDraft } | undefined>(() => prefill?.author
+    ? { key: -1, source: { type: "book", authors: [{ kind: "person", family: prefill.author, given: "" }], title: "", year: prefill.year as number, place: "", publisher: "" } }
+    : undefined);
   const run = useRef(0);
   useEffect(() => () => { run.current += 1; }, []);
 

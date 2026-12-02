@@ -272,7 +272,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               <WorkHistoryHost documentId={documentId} replayHref={appHref(base, `/rad/${assignmentId}/reprodukcija`)} />
               <ImportHost documentId={documentId} />
               <RulesHost role="student" assignmentId={assignmentId} />
-              <MarksHost />
+              <MarksHost workId={documentId} />
               {/* ED-PRAVOPIS: the spelling check (Prikaz › Pravopis), its underline and its popover. */}
               <SpellingHost workId={assignmentId} />
               {/* ED-98: the comments lit in the text and, up to 1050 px, the card of a tapped comment. */}

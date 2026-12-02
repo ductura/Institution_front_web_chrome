@@ -25,3 +25,13 @@ describe("requestEditSource (C-23)", () => {
     expect(seen).toEqual({ sourceId: "s1" });
   });
 });
+
+describe("requestNewSource (r.524)", () => {
+  it("carries the author and year of a citation typed as text", () => {
+    const target = new EventTarget();
+    let seen: unknown;
+    target.addEventListener(NEW_SOURCE_REQUEST, (event) => { event.preventDefault(); seen = (event as CustomEvent).detail; });
+    expect(requestNewSource(target, undefined, { author: "Izmišljenić", year: 2020 })).toBe(true);
+    expect(seen).toEqual({ prefill: { author: "Izmišljenić", year: 2020 } });
+  });
+});

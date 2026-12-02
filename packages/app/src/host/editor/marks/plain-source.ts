@@ -8,6 +8,9 @@ import type { Place } from "./marks-model";
 export type PlainSources = {
   /** The typed text, "(Autor, 2020)". */
   readonly text: string;
+  /** The author and the year of it ("Autor", 2020), for the new source; empty author when the text does not read so. */
+  readonly author: string;
+  readonly year?: number;
   readonly match: readonly { id: string; label: string }[];
   readonly rest: readonly { id: string; label: string }[];
 };
@@ -23,5 +26,6 @@ export function plainSources(doc: PmNode, place: Place): PlainSources {
   const year = inner?.[2] ?? "";
   const all = sourcesOf(doc);
   const fits = (label: string) => year !== "" && label.includes(year) && names.some((w) => fold(label).includes(w));
-  return { text, match: all.filter((s) => fits(s.label)), rest: all.filter((s) => !fits(s.label)) };
+  const author = (inner?.[1] ?? "").trim();
+  return { text, author, ...(year ? { year: Number(year) } : {}), match: all.filter((s) => fits(s.label)), rest: all.filter((s) => !fits(s.label)) };
 }

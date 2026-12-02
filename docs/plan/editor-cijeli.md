@@ -26,11 +26,11 @@ Brojevi su iz „PRIJEDLOG ZADATAKA” u `paritet-editor-2.md`. Kvačica znači 
 - [x] 1 Alatna traka: `behaviour` u `StudentToolbar` (opisi, Više, sklapanje, prilagodba, kontekst, mobilno) (`toolbar/ToolbarBehaviour.tsx`, `StudentToolbar.tsx:410-411,508`; paritet r.484 do r.497, r.505, r.509: postoji; r.481, r.501 i r.508 odstupaju i ne spadaju u ovaj korak)
 - [x] 2 Prečaci: vezati ili skinuti s popisa (`toolbar/alt-f10.dom.test.ts`, `shortcuts/shortcut-parity.test.ts`, `shortcut-definitions.ts`; paritet r.486, r.512, r.551 i NOVO Popis prečaca: postoji)
 - [x] 23 Tipografija lista i „Predaja rada” u zaglavlju (`shell/prototype-look.css:211-275`; paritet §1.9 i NOVO §1.2 Predaja rada: postoji)
-- [ ] 9 Preskoči na sadržaj, Traži, poveznica na Podrijetlo (djelomično: preskok je montiran, `EditorPageWork.tsx:317-321`, i Traži radi; poveznica na Podrijetlo čeka Poslužitelja, `routes.ts:197`, paritet B98)
+- [ ] 9 Preskoči na sadržaj, Traži, poveznica na Podrijetlo (djelomično: preskok je montiran, `EditorPageWork.tsx:317-321`, i Traži radi; poveznica na Podrijetlo još ide kroz `client/provenance-fake`, nema odgovarajuće rute na Poslužitelju, paritet B98)
 - [ ] 6 Lijevi panel: redak poglavlja, podnožje raila, rokovi i napredak (djelomično: redak poglavlja, podnožje i napredak postoje; rok poglavlja čeka Poslužitelja, paritet B103, i „Zahtjevi” čekaju pravila fakulteta)
 - [x] 7 Desni panel: brojači, opseg, „Uz tekst” (`layout-prefs/RightPanel.tsx:3,13,57-61,109-122`, `panel-counts.test.ts`, `right/PregledGroup.tsx:83-84`; paritet §1.11, §2.1 desni panel A/B/C i prune.js obavijesti: postoji)
 - [x] 8 Dijalog „Prilagodi panel”
-- [ ] 16 Izbornici Umetni, Uredi/Oznake, Prikaz (djelomično: izbornici postoje, r.490, r.492, r.494, r.499; tablica i inačica onemogućene uz razlog dok Poslužitelj ne sprema shemu v4, r.582; pisac izbornika još radi)
+- [ ] 16 Izbornici Umetni, Uredi/Oznake, Prikaz (djelomično: izbornici postoje, r.490, r.492, r.494, r.499; tablica i inačica onemogućene uz razlog dok Poslužitelj ne sprema shemu v4, r.582; stavka inačice dobiva natuknicu s razlogom, pisac izbornika to radi sada)
 - [ ] 17 Popoveri oznaka u tekstu (djelomično: popoveri za navod i [?] postoje s tekstom prototipa, r.524 i r.525 odstupaju u pojedinostima; privatna bilješka čeka Poslužitelja, r.522)
 - [x] 18 Naredbena paleta i `/` naredbe (`commands/palette.ts`, `toolbar/palette-request.ts`; paritet r.510, r.511, r.550: postoji)
 - [x] 10 Izvori za studenta (`sources-mention/LiteratureList.tsx:76-118`, `SourcesMention.tsx` /fakultet i /sastavnice, `quick-source/server-lookup.ts`; paritet B62, B63, B71, B90, §2.1 kartica Izvori: postoji)
