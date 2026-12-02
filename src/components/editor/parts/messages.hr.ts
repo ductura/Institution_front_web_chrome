@@ -1,5 +1,6 @@
 export const workPartsMessages = {
   title: "Dijelovi rada",
+  intro: "Uključite dijelove koje Vaš fakultet traži. Pojavljuju se na listu i u Wordu, na mjestu koje im pripada.",
   front: "Ispred teksta",
   frontHint: "Naslovnica i sadržaj uvijek su uključeni.",
   back: "Iza teksta",

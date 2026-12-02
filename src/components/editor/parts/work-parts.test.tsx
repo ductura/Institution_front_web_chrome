@@ -23,6 +23,7 @@ it("shows the declaration template and keeps disabled text fields out of the dia
       biography: { enabled: true, text: "Izmišljeni životopis" },
       abbreviations: true, romanNumerals: false, endnotes: true, index: false,
     }} />);
+  expect(html).toContain("Uključite dijelove koje Vaš fakultet traži.");
   expect(html).toContain('placeholder="Tekst za izmišljeni rad."');
   expect(html).toContain("Izmišljeni životopis");
   expect(html).toContain('placeholder="Kratak životopis u trećem licu"');

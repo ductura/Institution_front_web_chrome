@@ -76,6 +76,7 @@ export function WorkPartsDialog({ value, declarationTemplate, initialPart, requi
       <Button onClick={apply}>{confirming ? t.confirmOverwrite : t.done}</Button>
     </>}>
       {confirming && <p role="alert">{t.overwriteWarning}</p>}
+      <p>{t.intro}</p>
       <h3>{t.front}</h3>
       <p>{t.frontHint}</p>
       {textPart("declaration", t.declaration, t.declarationText, declarationTemplate)}
