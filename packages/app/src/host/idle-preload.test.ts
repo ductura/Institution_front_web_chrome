@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { mayWarmPublicRoute, schedulePublicWarmup, type IdleBrowser } from "./idle-preload.ts";
+import { mayWarmEditor, mayWarmStudentHome, mayWarmPublicRoute, schedulePublicWarmup, type IdleBrowser } from "./idle-preload.ts";
 
 describe("public route warmup", () => {
   it("requires a visible, online, fast connection without data saving", () => {
@@ -10,6 +10,23 @@ describe("public route warmup", () => {
     }
     expect(mayWarmPublicRoute(fast, false, true)).toBe(false);
     expect(mayWarmPublicRoute(fast, true, false)).toBe(false);
+  });
+
+  it("warms heavy editor modules only on a sufficiently wide, non-low-memory device", () => {
+    expect(mayWarmEditor({ innerWidth: 1200, navigator: { onLine: true, deviceMemory: 8 } })).toBe(true);
+    expect(mayWarmEditor({ innerWidth: 400, navigator: { onLine: true, deviceMemory: 8 } })).toBe(false);
+    expect(mayWarmEditor({ innerWidth: 1200, navigator: { onLine: true, deviceMemory: 2 } })).toBe(false);
+    expect(mayWarmEditor({ innerWidth: 1200, navigator: { onLine: true } })).toBe(true);
+    expect(mayWarmEditor({ navigator: { onLine: true } })).toBe(false);
+  });
+
+  it("does not schedule from a teacher, unresolved institution, or another route", () => {
+    const home = "/fakultet/demo/zadaci";
+    expect(mayWarmStudentHome("student", "demo", home, home)).toBe(true);
+    expect(mayWarmStudentHome("teacher", "demo", home, home)).toBe(false);
+    expect(mayWarmStudentHome(null, "demo", home, home)).toBe(false);
+    expect(mayWarmStudentHome("student", null, home, home)).toBe(false);
+    expect(mayWarmStudentHome("student", "demo", "/rad/demo", home)).toBe(false);
   });
 
   function fixture() {
@@ -46,6 +63,17 @@ describe("public route warmup", () => {
     schedulePublicWarmup(f.browser, warm);
     f.load();
     f.navigator.connection.saveData = true;
+    f.idle();
+    expect(warm).not.toHaveBeenCalled();
+  });
+
+  it("rechecks device eligibility before doing expensive work", () => {
+    const f = fixture();
+    const warm = vi.fn();
+    let eligible = true;
+    schedulePublicWarmup(f.browser, warm, () => eligible);
+    f.load();
+    eligible = false;
     f.idle();
     expect(warm).not.toHaveBeenCalled();
   });

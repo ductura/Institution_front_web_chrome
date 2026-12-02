@@ -22,6 +22,7 @@ import { StudentToasts } from "./student/toast/StudentToasts";
 import { NoRoleScreen } from "./signin/SignInScreen";
 import ShellNotifications from "./shell/notifications/ShellNotifications";
 import { shellMessagesFor } from "./teacher/shell/messages";
+import { mayWarmEditor, mayWarmStudentHome, schedulePublicWarmup } from "./idle-preload";
 
 /**
  * The pages of the shell (#2028 c.6993786629 §3.3), loaded by the host only off
@@ -63,6 +64,15 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
   const screenRoute = route === home ? homeHref(role) : route;
   // WEB-NUZ-OPERATER: the account kinds too, so the operator (no shell role) reaches its own page.
   const resolved = signedIn === null ? null : resolve(route, role, signedIn.roles, institutionSlug);
+
+  // Warm only static editor code from the confirmed student's home. No page mount,
+  // assignment ID, journal, work read, or login request is made by this import.
+  useEffect(() => {
+    if (!mayWarmStudentHome(role, institutionSlug, route, home)) return;
+    return schedulePublicWarmup(window, () => {
+      void import("../../../../src/components/editor/EditorPageWork.tsx").catch(() => undefined);
+    }, () => mayWarmEditor(window));
+  }, [role, institutionSlug, route, home]);
 
   // The saved interface language (D-70) is read once the person is signed in.
   useEffect(() => {
