@@ -4,6 +4,6 @@ export const WRITING_SESSION_EVENT = "ductura:writing-session";
 
 export type WritingSessionRequest = "start" | "end";
 
-export function requestWritingSession(kind: WritingSessionRequest, target: EventTarget = window): void {
+export function requestWritingSession(kind: WritingSessionRequest, target: EventTarget = globalThis.window): void {
   target.dispatchEvent(new CustomEvent(WRITING_SESSION_EVENT, { detail: kind }));
 }

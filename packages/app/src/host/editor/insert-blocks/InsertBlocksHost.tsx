@@ -75,7 +75,7 @@ export function useInsertBlocks(editor: Editor | null, schemaVersion: number | u
       <Button tone="quiet" data-tool="marker" aria-haspopup="true" aria-expanded={markerOpen} title={can ? t.markerTip : t.markerUnavailable} disabled={!can}
         onMouseDown={(e) => e.preventDefault()} onClick={() => setMarkerOpen((v) => !v)}>{t.marker}</Button>
       {markerOpen && can && (
-        <div data-marker-pop="" style={{ position: "absolute", top: "calc(100% + 6px)", left: 0, width: 260, zIndex: 20, padding: 8, background: "var(--surface-raised, #fff)", border: "1px solid var(--border, #999)", borderRadius: 6 }}>
+        <div data-marker-pop="" style={{ top: "calc(100% + 6px)", position: "absolute", left: 0, width: 260, zIndex: 20, padding: 8, background: "var(--surface-raised, #fff)", border: "1px solid var(--border, #999)", borderRadius: 6 }}>
           <MarkerPalette current={current} onPick={pick} onRemove={() => pick(null)} />
         </div>
       )}

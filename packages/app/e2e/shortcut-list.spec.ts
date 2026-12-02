@@ -220,8 +220,8 @@ test("every row of the list has a probe, and no probe is for a row that is gone"
   expect(Object.keys(PROBES).sort()).toEqual(SHORTCUTS.map(({ id }) => id).sort());
 });
 
-for (const { id, label } of SHORTCUTS) {
-  test(`the row "${label}" does what the list says`, async ({ page }) => {
+for (const { id, label, keys } of SHORTCUTS) {
+  test(`the row "${label}" (${keys}) does what the list says`, async ({ page }) => {
     await openEditor(page);
     await PROBES[id]!(page);
   });
