@@ -25,6 +25,7 @@ import {
   SheetThemeIcon,
   UndoIcon,
 } from "./icons";
+import { Mark } from "./Mark";
 import styles from "./Preview.module.css";
 
 const t = messagesHr.landing.preview;
@@ -255,6 +256,9 @@ export const Preview = memo(function Preview() {
           <div className={`${styles.view} ${styles.teacher}`} data-x="teacher" hidden>
             <div className={styles.bar}>
               <nav className={styles.path} aria-label={t.path}>
+                <span className={styles.receipt} data-x="receipt" hidden>
+                  <Mark flock width={24} height={24} />
+                </span>
                 <DocumentIcon className={styles.icon} />
                 <span className={styles.course}>{t.submitted}</span>
                 <span className={styles.slash}>/</span>
@@ -576,12 +580,15 @@ function start(root: HTMLElement): () => void {
     thumb.style.setProperty("--w", `${el.offsetWidth}px`);
     options.forEach((o) => o.classList.toggle(styles.active!, o === el));
   }
-  function show(p: string) {
+  function show(p: string, fromSubmit = false) {
     current = p;
+    $("receipt").hidden = !fromSubmit;
     options.forEach((o) => o.setAttribute("aria-pressed", String(o.dataset.p === p)));
-    place(options.find((o) => o.dataset.p === p)!);
+    const selected = options.find((o) => o.dataset.p === p)!;
+    place(selected);
     $("student").hidden = p !== "student";
     $("teacher").hidden = p !== "teacher";
+    if (fromSubmit) selected.focus({ preventScroll: true });
     if (p === "teacher") void teacher(true);
   }
   options.forEach((o) =>
@@ -917,7 +924,7 @@ function start(root: HTMLElement): () => void {
     "click",
     () => {
       stop();
-      show("teacher");
+      show("teacher", true);
     },
     on,
   );

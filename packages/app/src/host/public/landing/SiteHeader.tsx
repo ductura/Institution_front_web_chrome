@@ -18,7 +18,7 @@ export function SiteHeader() {
   return (
     <header className={styles.header}>
       <a className={styles.home} {...EDGE_HOME_LINK} aria-label={t.home}>
-        <Mark width={32} height={32} />
+        <Mark flock width={38} height={38} />
         {messagesHr.app.name}
       </a>
       <nav className={styles.nav} aria-label={t.nav}>

@@ -140,6 +140,15 @@
   white-space: nowrap;
 }
 
+.receipt:not([hidden]) + .icon {
+  display: none;
+}
+
+.receipt svg {
+  display: block;
+  overflow: visible;
+}
+
 .path b {
   font-weight: 400;
   color: var(--ink);

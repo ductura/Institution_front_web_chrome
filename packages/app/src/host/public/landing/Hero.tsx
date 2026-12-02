@@ -39,6 +39,9 @@ export function Hero() {
         <div className={styles.buttons}>
           <a className={`${styles.button} ${styles.primary}`} {...EDGE_LINK}>
             {t.signIn}
+            <svg className={styles.arrow} width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+              <path d="M2 8h11m-5-5 5 5-5 5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
           </a>
           <a className={`${styles.button} ${styles.outline}`} href="#kako">
             {t.howItWorks}
