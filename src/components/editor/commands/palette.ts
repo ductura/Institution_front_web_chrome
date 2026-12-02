@@ -18,6 +18,7 @@ import { BLOCK_STYLES, stateOf, TOOLS } from "../EditorToolbarFor";
 import { convertBlock, copyText, insertHole } from "../toolbar-menu";
 import { editorSpellingHr } from "../spelling/messages.hr";
 import { editorCommandsHr as text } from "./messages.hr";
+import { requestHelpView } from "../help/help-request";
 import { requestPanel } from "../layout-prefs/open-panel";
 import { askPrintPreview } from "../print-export/print-event";
 import { askComment } from "../../../../packages/app/src/host/editor/comments/ask-comment";
@@ -39,7 +40,7 @@ function openToolbarMenu(tool: string): void {
  * What a submitted (read-only) work still offers: reading, finding, viewing and exporting, as the prototype's
  * palette in its read mode (toolbar2.js, flag "smije i kad je rad predan"). Focus mode stays (WEB-1605).
  */
-const READABLE = new Set(["shortcuts", "find", "history", "rules", "compare", "customise", "focus", "copy", "outline", "docx", "print"]);
+const READABLE = new Set(["tab:sources", "tab:comments", "tab:review", "tab:work", "tab:assistant", "shortcuts", "find", "history", "rules", "compare", "customise", "focus", "copy", "outline", "docx", "print"]);
 
 export function paletteActions(editor: Editor, showShortcuts: () => void, openFind?: () => void): Action[] {
   const state = stateOf(editor);
@@ -72,7 +73,8 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
     // ED-CIJELI (toolbar2.js CMD): the rest of the prototype's list. Each goes through a door the page already has; the ones
     // with none are shown disabled with the reason, never faked.
     action("specialChar", text.specialChar, later(() => openToolbarMenu("char")), "„ ” … ° ×", !state.editable),
-    action("textHelp", text.textHelp, undefined, text.notAvailable),
+    // B42 (features.js help): opens "Što Ductura podcrtava dok pišete" through the help request the page listens to.
+    action("textHelp", text.textHelp, later(() => { requestHelpView("writing"); }), text.textHelpHint),
     ...(dialogOffered("rules") ? [action("rules", text.rules, later(() => { requestDialog("rules"); }), text.rulesHint)] : []),
     ...(workHistoryOffered() ? [action("compare", text.compare, later(() => { requestWorkHistory(); }), text.compareHint)] : []),
     action("firstSteps", text.firstSteps, later(() => openToolbarMenu("help")), text.firstStepsHint),
@@ -84,6 +86,10 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
     action("writingEnd", text.writingEnd, later(() => { requestWritingSession("end"); })),
     action("defenceSkeleton", text.defenceSkeleton, later(() => { requestPanel("work"); })),
     action("aiDeclaration", text.aiDeclaration, later(() => { requestRevisionAction("declaration"); })),
+    // toolbar2.js CMD: "Poruka sebi" opens the work group (where the sealed note lives); the change steps wait for the mentor's review.
+    action("noteSelf", text.noteSelf, later(edit(() => { requestPanel("work"); })), text.noteSelfHint, !state.editable),
+    action("nextChange", text.nextChange, undefined, text.changeReason),
+    action("prevChange", text.prevChange, undefined, text.changeReason),
     action("hole", t.toolbar.insertItems.hole, edit(() => insertHole(editor)), undefined, !state.editable),
     action("copy", text.copyWork, () => { void copyText(editor); }),
     action("cite", t.toolbar.insertItems.cite, edit(() => insertSourceAction(editor, "cite")), "@", !state.editable),
@@ -101,6 +107,9 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
     // ED-CIJELI: the print dialog holds the server's .docx export.
     action("docx", t.toolbar.exportItems.docx, later(() => { askPrintPreview(); })),
     action("importText", "Uvoz postojećeg teksta", later(edit(() => { requestImportText(); })), undefined, !state.editable),
+    // toolbar2.js CMD (tbTab): the side bar's groups, one entry each, also for a submitted work.
+    ...([["sources", text.tabSources], ["comments", text.tabComments], ["review", text.tabReview], ["work", text.tabWork], ["assistant", text.tabAssistant]] as const)
+      .map(([group, label]) => action(`tab:${group}`, label, later(() => { requestPanel(group); }), text.sidebar)),
     action("print", t.toolbar.exportItems.print, () => { askPrintPreview(); }),
   ];
   return [

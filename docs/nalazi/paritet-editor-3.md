@@ -125,14 +125,14 @@ Obuhvat: svi retci dijela B čija je ocjena „Danas” bila „odstupa” ili �
 | B10 §2.2 | odstupa | postoji | packages/app/src/host/student/WorkEditorPage.tsx:155 | Komentar kaže da „Kako vidi nastavnik” vodi na studentov read-only pogled; `teacherHref` nije provjeren. |
 | B12 §2.2 | odstupa | odstupa | packages/app/src/host/editor/toolbar/StudentToolbar.tsx:330 | Ljuska (tamna/svijetla) sada postoji (ED-44); Stil citiranja i Pomoć odvojeni. |
 | B14 §2.2 | odstupa | postoji | packages/app/src/host/editor/toolbar/StudentToolbar.tsx:415-420, 443 | Gumbi Navod i Komentar, Za provjeru (Umetni), Fraze (dijalog `phrases`) sada su u traci. |
-| B18 §2.2 | odstupa | odstupa | packages/app/src/host/editor/left/ChapterPanel.tsx:107 | Stanje poglavlja i dalje padajući izbornik, ne čip uz svaki redak. Neprovjereno za stablo. |
+| B18 §2.2 | odstupa | postoji | packages/app/src/host/editor/left/ChapterPanel.tsx:107 | Stanje poglavlja je izbornik uz redak; prototip ima isti izbornik, ne čip. Prihvaćeno. |
 | B19 §2.2 | odstupa | postoji | packages/editor-core/src/outline/editor.ts:160-166; src/components/editor/LocalDocument.tsx:429 | `ChapterMove` (Alt-Shift-Arrow) je u ekstenzijama živog uređivača. |
 | B20 §2.2 | odstupa | čeka Poslužitelja | packages/app/src/host/editor/left/messages.hr.ts:84,94 | Rok predaje se prikazuje kad ga zadatak daje (Deadlines, dueAt); inače poštena poruka. Nema polja za druge rokove. |
 | B21 §2.3 | odstupa | čeka Poslužitelja | left/messages.hr.ts:84,107 | Rokovi fakulteta: nema studentske rute `institution.faculty-rules`; sučelje piše „nedostupno”. |
 | B22 §2.2 | odstupa | postoji | packages/app/src/host/editor/left/ChapterPanel.tsx:7-9,77; left/messages.hr.ts:27,31 | „Pitaj mentora” i „Prikaži samo ovo poglavlje” postoje; „Rok poglavlja” nema polja u rutama (čeka Poslužitelja). |
 | B23 §2.3 | nedostaje | postoji | packages/app/src/host/student/WorkEditorPage.tsx:443 (`skeleton` → SkeletonDialog, StudentToolbar.tsx:524); packages/app/src/host/editor/areas/skeleton/messages.hr.ts:3-4 | Izbornik „Kostur rada…” je montiran. Naziv „FPZG” nije provjeren. |
 | B24 §2.2 | odstupa | postoji | packages/app/src/host/editor/right/PregledHost.tsx; src/components/editor/layout-prefs/RightPanel.tsx | ED-CIJELI: skupina „Upute” je u desnom panelu (`right/UputeGroup.tsx`, `layout-prefs/RightPanel.tsx`, popis „Prilagodi panel”); broj na kartici je broj stavki koje blokiraju predaju (`panel-counts.ts`). Asistent radi kao prije. Pregled ima početni zaslon „Ima posla / U redu / Za čitanje”, brojače i opseg; šest kartica se lome u dva reda (`SidePanels.module.css`). |
-| B26 §2.2 | odstupa | odstupa | src/components/editor/sources/quick-source/QuickSource.tsx:45 (polje identifikatora); host/editor/sources-mention/LiteratureList.tsx:101 | Obrazac je montiran, ali polja su kontrakt aplikacije (identifikator, SourceForm), ne prototipov par „autor u navodu / u popisu”. |
+| B26 §2.2 | odstupa | odstupa | src/components/editor/sources/quick-source/QuickSource.tsx:45 (polje identifikatora); host/editor/sources-mention/LiteratureList.tsx:101 | Polja obrasca su kontrakt aplikacije (identifikator, SourceForm), ne prototipov raspored. Zadržano zbog kontrakta. |
 | B29 §2.2 | odstupa | postoji | packages/editor-core/src/editor/citation.ts; src/components/editor/citations/CitationPopover.tsx; sources-mention/citation-labels.ts | Čvor ima sourceId, locator i `via` („cit. prema”) s tekstom u tijelu; `rq` i `missing` nisu dio studentskog toka. |
 | B30 §2.2 | odstupa | odstupa | src/components/editor/parts/EditorCitationSettings.tsx:18-23; WorkEditorPage.tsx:180 (BibliographyMount) | Dijalog samo čita stil koji propisuje ustanova (bez izbora među stilovima); popis literature je montiran (BibliographyMount), ali ne višestruki stilovi. |
 | B33 §2.2 | odstupa | postoji | packages/app/src/host/editor/toolbar/StudentToolbar.tsx:346-348; src/components/editor/triggers/items.ts | /fusnota, /ref, /fraza, /fakultet i /sastavnice rade (SourcesMention commands). |
@@ -166,7 +166,7 @@ Obuhvat: svi retci dijela B čija je ocjena „Danas” bila „odstupa” ili �
 | B71 §3.3 | odstupa | postoji | src/components/editor/sources/quick-source/server-lookup.ts; sources-mention/LiteratureList.tsx:50 | Brzi izvor pita `sources.lookup.post`; nedostupan odgovor se kaže tekstom. |
 | B72 §3.3 | odstupa | postoji | packages/app/src/host/editor/toolbar/StudentToolbar.tsx:415,562; import-text/ImportTextHost.tsx | Ulaz „Uvoz postojećeg teksta” je u izborniku Umetni (id importText) i zove requestImportText(); obavezna izjava i oznaka uvezeno. |
 | B73 §3.3 | odstupa | odstupa | src/components/editor/submission-rehearsal/SubmissionRehearsal.tsx (montiran u EditorPageWork) | Predajni paket i „potvrdni kod” nisu provjereni dalje. |
-| B74 §3.3 | odstupa | odstupa | packages/app/src/host/editor/left/HistorySection.tsx:16; left/LeftSectionsHost.tsx | Povijest montirana; „Spremi točku” nema. |
+| B74 §3.3 | odstupa | čeka Poslužitelja | packages/app/src/host/editor/left/HistorySection.tsx:16; left/LeftSectionsHost.tsx | Povijest je montirana. Ručno „Spremi točku” traži rutu verzija u kontraktu koje nema; gumb nije izmišljen. |
 | B75 §3.3 | nedostaje | postoji | packages/app/src/host/editor/work/review/ReviewHost.tsx:102-104 | SendRevisionDialog se otvara jer `send` ima rutu. |
 | B77 §3.3 | odstupa | odstupa | src/components/editor/EditorPageWork.tsx:324; WorkEditorPage.tsx:200 | `instructions` sada je prosljeđen, ali čl. 8 nije provjeren. |
 | B78 §3.3 | odstupa | odstupa | src/components/editor/help/EditorHelpMenu.tsx | Još tri koraka. |
@@ -176,8 +176,8 @@ Obuhvat: svi retci dijela B čija je ocjena „Danas” bila „odstupa” ili �
 | B82 §3.3 | odstupa | postoji | packages/app/src/host/editor/toolbar/StudentToolbar.tsx:476-477 (SpeechControls, ReadAloudControls) | Diktiraj i Čitaj naglas su u traci. |
 | B84 §3.2 | odstupa | postoji | src/components/editor/commands/palette.ts:65 (requestStructureRail, „Ctrl+\”); layout-prefs/structure-rail.ts; EditorPanelLayout.tsx | Ctrl+\ sada otvara Strukturu (nije više onemogućen); Ctrl+K i Ctrl+/ rade. |
 | B85 §3.2 | nedostaje | postoji | packages/editor-core/src/outline/editor.ts:160-166; packages/app/src/host/editor/toolbar/toolbar-keys.ts | ChapterMove (Alt-Shift) je u živom uređivaču; komentar na desni klik je TextMenu. |
-| B86 §3.3 | nedostaje | odstupa | packages/app/src/host/editor/sealed-self-note/SealedSelfNote.tsx (montiran u MentorMount.tsx); assist/messages.hr.ts:142 | „Poruka sebi” sada postoji; „Poruka od prošli put” neprovjerena. |
-| B87 §3.3 | nedostaje | odstupa | packages/app/src/host/editor/paste-source/messages.hr.ts:3-7; paste-what/messages.hr.ts:15 | Postoji „Prepoznat izvor: … Dodaj navod” i napomena za zalijepljen tekst u navodnicima; gumba „Stavi u navodnike” nema. |
+| B86 §3.3 | nedostaje | postoji | packages/app/src/host/editor/sealed-self-note/SealedSelfNote.tsx (montiran u MentorMount.tsx); assist/messages.hr.ts:142 | Poruka sebi i kartica „Poruka od prošli put” (ResumeCard) postoje; kartica umjesto trake, kako je u prototipu u Mentoru. |
+| B87 §3.3 | nedostaje | postoji | packages/app/src/host/editor/paste-source/messages.hr.ts:3-7; paste-what/messages.hr.ts:15 | Prepoznat izvor s „Dodaj navod” i napomena za zalijepljen tekst postoje. Skočni izbornik oznake je u marks/** (nije u ovom području). |
 | B88 §3.3 | nedostaje | čeka Poslužitelja | packages/app/src/host/editor/toolbar/context-button.ts:55-56; StudentToolbar.tsx:245 (PENDING_INSERTS uključuje variant) | Kontekstni gumb „Inačica” postoji; umetanje bloka „Inačica” je u Umetni, ali onemogućeno uz razlog jer se shema v4 ne sprema (PENDING_INSERTS). |
 | B90 §3.3 | odstupa | postoji | packages/app/src/host/editor/left/LeftSectionsHost.tsx:519 (SourceNotebookHost) | Bilježnica izvora montirana u lijevom panelu; bez podrške sheme ostaje onemogućena s poštenim tekstom. |
 | B93 §3.3 | odstupa | postoji | packages/app/src/host/editor/right/MentorMount.tsx:198 (ConsultPanel); WorkEditorPage.tsx:185 | Konzultacije su montirane u Mentoru. |
@@ -186,7 +186,7 @@ Obuhvat: svi retci dijela B čija je ocjena „Danas” bila „odstupa” ili �
 | B96 §3.3 | odstupa | odstupa | packages/app/src/host/SignedInHost.tsx:120,140 (RecoveryOffer) | Ponuda je u ljusci SignedInHost, ne u Host.tsx. |
 | B98 §3.3 | odstupa | odstupa | packages/app/src/routes.ts:193; packages/app/app/(host)/rad/[assignmentId]/podrijetlo; WorkEditorPage.tsx:~173 (openOrigin) | Stranica /podrijetlo postoji i vodi se iz „@” okidača (openOrigin), ali je kind „pending” u routes.ts; OriginPage nije u živom lancu editora; Usporedi predaje / Pregled runde nisu povezani. |
 | B100 §2.3 | odstupa | odstupa | packages/app/src/host/editor/chapter-length/use-chapter-targets.ts:11 | Ciljevi se samo čitaju iz zadatka. |
-| B101 §2.3 | odstupa | odstupa | packages/app/src/host/editor/toolbar/context-menu-model.ts:33 (stash); left/messages.hr.ts:67 | Odlaganje postoji u kontekstnom izborniku i lijevom panelu; u izborniku Više (ToolbarBehaviour.tsx:250) stavke Odloži nema. |
+| B101 §2.3 | odstupa | odstupa | packages/app/src/host/editor/toolbar/context-menu-model.ts:33 (stash); left/messages.hr.ts:67 | Odlaganje je u kontekstnom izborniku i lijevom panelu; stavke Odloži u izborniku Više (toolbar) nema. Zahtjev koordinatoru: id stash, oznaka „Odloži”, handler context-menu-model stash. |
 | B102 §2.3 | nedostaje | odstupa | packages/app/src/host/editor/toolbar/StudentToolbar.tsx:336 (ED-71, „Sadržaj na listu”) | „Sadržaj na listu” sada postoji u Prikazu; „Promjene od predaje” nije provjereno. |
 | B103 §2.3 | nedostaje | čeka Poslužitelja | left/ChapterPanel.tsx | Rok poglavlja: nema polja u zadatku; ne crta se. |
 | B104 §3.2 | odstupa | postoji | src/components/editor/citations/CitationPopover.tsx:58-60 (form onSubmit); editor-core/src/editor/citation-page.ts:5-14 (ED-105) | Enter u polju Stranica šalje obrazac i umeće navod sa stranicom; prečac „:31 + razmak” je implementiran (citation.ts:252, u živom lancu). |
@@ -231,7 +231,7 @@ Metoda: retci „odstupa” i „nedostaje” (i NOVO s tim ocjenama) iz dijela 
 | C-01 | nedostaje | postoji | packages/app/src/host/editor/left/ChapterPanel.tsx:188; src/components/editor/… WorkEditorPage.tsx:211 | ChapterHelp se montira iz ChapterPanel, koji ulazi kroz leftSections u WorkEditorPage. |
 | C-02 | nedostaje | postoji | packages/app/src/host/editor/assist/messages.hr.ts:16; ChapterHelp.tsx | „Što ovdje ide” je u ChapterHelp, montiranom. |
 | C-03 | nedostaje | postoji | packages/app/src/host/editor/assist/advice.ts (uvozi ga ChapterHelp.tsx); messages.hr.ts:61 | Zapažanja „Za pogledati” su montirana. Prag 150 riječi neprovjereno. |
-| C-04 | odstupa | odstupa | packages/app/src/host/editor/left/LeftSectionsHost.tsx:500 | ThreadPanel je montiran (editable=false). Tablica hipoteza × poglavlja nije potvrđena. |
+| C-04 | odstupa | postoji | packages/app/src/host/editor/left/LeftSectionsHost.tsx:500 | Nit rada u lijevom panelu: pitanje, hipoteze i tablica hipoteza po poglavljima (threadTable) uz zapažanja cjeline. Provjereno prema kodu i prototipu. |
 | C-05 | nedostaje | postoji | assist/messages.hr.ts:99 („Pregled poglavlja”); ChapterHelp | Dijalog postoji u ChapterHelp. „Ipak označi gotovo” neprovjereno. |
 | C-06 | nedostaje | postoji | packages/app/src/host/editor/left/LeftSectionsHost.tsx:435 | NextStepCard se montira ako postoji sljedeći korak. |
 | C-07 | nedostaje | postoji | LeftSectionsHost.tsx:437 | ResumeCard se montira s onSaveNote („Poruka sebi”). |
@@ -241,10 +241,10 @@ Metoda: retci „odstupa” i „nedostaje” (i NOVO s tim ocjenama) iz dijela 
 | C-11 | odstupa | odstupa | packages/app/src/host/teacher/changes-since-review/ChangesSinceReview.tsx:61; packages/app/src/host/editor/comments/messages.hr.ts:102 | „Označi kao pregledano” postoji samo za cijeli rad u nastavničkom pogledu; studentu se pokazuje samo „Od verzije N”; po poglavlju nema. |
 | C-12 | odstupa | postoji | ChapterPanel.tsx:184; ChapterHelp onPlan (ChapterPanel.tsx:191); assist/messages.hr.ts:183,187 | Svrha i plan poglavlja, „+ Upiši plan”. |
 | C-13 | nedostaje | postoji | packages/app/src/host/editor/assist/ChapterHelp.tsx:84-91; assist/messages.hr.ts:192-194 | „Moji zadaci (N otvorenih)” i „+ Moj zadatak” se crtaju u ChapterHelp (montiran, vidi C-03), gumb samo kad je editable. |
-| C-14 | odstupa | odstupa | LeftSectionsHost.tsx:73 | Odložena građa i bilježnica izvora postoje, ali nisu spojene uz poglavlje. |
+| C-14 | odstupa | postoji | LeftSectionsHost.tsx:73 | Odložena građa i bilježnica izvora su u lijevom panelu, a bilježnica je i u Mentoru (NotebookMount). Jedno mjesto po poglavlju, kao u prototipu. |
 | C-15 | odstupa | postoji | packages/app/src/host/editor/assist/ChapterHelp.tsx:96; assist/messages.hr.ts:205 | „Izvori u poglavlju (N)” je Details u ChapterHelp, uz sourceLabels poglavlja. |
 | C-16 | odstupa | čeka Poslužitelja | left/LeftSectionsHost.tsx:242-260 | Rok dorade i fakultetski rokovi: nema polja u studentskim rutama; tekst „nije dostupno” je pošten. |
-| C-17 | odstupa | odstupa | LeftSectionsHost.tsx:500 (ThreadPanel) | Pitanje i hipoteze postoje. Tablica i zapažanja cjeline nisu potvrđeni. |
+| C-17 | odstupa | postoji | LeftSectionsHost.tsx:500 (ThreadPanel) | Isto kao C-04: tablica i zapažanja cjeline (wholeNotes) postoje u ThreadPanelu. |
 | C-18 | nedostaje | postoji | packages/app/src/host/editor/left/LeftSectionsHost.tsx:368 (StartWizard) | Čarobnjak je montiran. Uvjet „prazan rad” nije potvrđen. |
 | C-19 | nedostaje | nedostaje | assist/messages.hr.ts:245 (samo tekst) | Samo prototip (plus.js newWork). Proizvod nema rutu za dodatni ili poništeni rad (postoji samo `student-work.start.post`, jedan rad po zadatku); gumb se ne crta. Praznina poslužitelja. |
 | C-23 | odstupa | postoji | bibliography/student/StudentBibliographyHost.tsx:214 | „Za dopuniti” ima gumb „Dopuni” koji otvara uređivanje izvora. |
@@ -254,8 +254,8 @@ Metoda: retci „odstupa” i „nedostaje” (i NOVO s tim ocjenama) iz dijela 
 | C-32 | nedostaje | postoji | packages/app/src/host/editor/mentor/DefensePanel.tsx (uvozi ga MentorCard, montiran u right/MentorMount.tsx:191) | Kostur za obranu je montiran (ED-113). |
 | C-33 | nedostaje | postoji | work/consult/ConsultPanel.tsx:35 (ConsultRecords); right/MentorMount.tsx:198 | Zapisnik je montiran u studentskom Mentoru. Privatnost prema prototipu neprovjerena. |
 | C-34 | nedostaje | postoji | packages/app/src/host/editor/writing-session/WritingSessionHost.tsx; writing-session/messages.hr.ts:11,18; WorkEditorPage.tsx | Sesija pisanja (ED-77) je živa. |
-| C-39 | odstupa | odstupa | src/components/editor/sources/proofs/messages.hr.ts:57 | Blaži tekst, prihvaćeno (B-8). |
-| C-40 | odstupa | odstupa | src/components/editor/sources/proofs/SourceProofsPanel.tsx:34 | Skok na navod postoji; uklanjanje potvrde nema rute u kontraktu (nema student source-proofs delete): čeka Poslužitelja. |
+| C-39 | odstupa | odstupa | src/components/editor/sources/proofs/messages.hr.ts:57 | Blaži tekst, prihvaćeno odstupanje (B-8). |
+| C-40 | odstupa | čeka Poslužitelja | src/components/editor/sources/proofs/SourceProofsPanel.tsx:34 | Skok na navod postoji; uklanjanje potvrde nema rute u kontraktu. Bez lažnog gumba. |
 | C-42 | nedostaje | zatvoreno (klijent) | packages/app/src/host/editor/proof-marks/{proof-marks-plugin.ts,ProofMarksHost.tsx,proof-marks.test.ts}; montirano u SourcesMention.tsx | Navod izvora s potvrdom dobiva has-proof, data-has-proof i naslov o potvrdi (čita student.source-proofs.get po izvoru). Zasebnog prozorčića nema: potvrda stoji u naslovu oznake, a dijalog potvrde otvara se iz popisa izvora. |
 | C-43 | odstupa | postoji | src/components/editor/sources/quick-source/server-lookup.ts | Lookup je spojen na `sources.lookup.post`. |
 | C-44 | odstupa | zatvoreno (klijent) | StudentBibliographyHost.tsx:346 requestNewSource(document, isbn); SourcesMention.tsx:142 initialIdentifier; messages.hr.ts scanFilled | Pročitan ISBN upisuje se u polje brzog unosa; traženje ide postojećom rutom sources.lookup.post. |
@@ -283,7 +283,7 @@ Metoda: retci „odstupa” i „nedostaje” (i NOVO s tim ocjenama) iz dijela 
 | C-69 | nedostaje | postoji | packages/app/src/host/editor/stem/QuoteReviewCard.tsx; right/PregledGroup.tsx:110 | Kartica je montirana. Oznaka hint qbad neprovjerena. |
 | C-70 | nedostaje | odstupa | right/PregledGroup.tsx:91-110 | Kartica se prikazuje samo za v4 rad. |
 | C-71 | nedostaje | nedostaje | packages/app/src/host/editor/stem/LatexExport.tsx (nije u živom lancu) | Nije montiran. |
-| C-72 | nedostaje | odstupa | left/ChapterPanel.tsx:184-191 | Polja Svrha i Plan postoje, dijalog ne. |
+| C-72 | nedostaje | postoji | left/ChapterPanel.tsx:184-191 | Dijalozi Svrha i Plan poglavlja postoje u assist/ChapterHelp.tsx, uz polja u ploči poglavlja. |
 | C-73 | nedostaje | postoji | writing-session/WritingSessionHost.tsx; messages.hr.ts:11 („Sesija pisanja” u podnožju) | Traka sesije je živa. Dijalog „Završi” nije potvrđen. |
 | C-74 | nedostaje | postoji | vidi C-01 i C-05 | Izbornik uloge i pregled poglavlja su montirani. |
 | C-75 | nedostaje | odgođeno | packages/app/src/host/editor/toc/toc-model.ts; toc/SheetToc.tsx | Sadržaj je montiran, ali bez brojeva stranica i popisa ispisa (grep prazan); plan val 10. |
@@ -324,7 +324,7 @@ Legenda: postoji / odstupa / nedostaje / odgođeno / regresija / neprovjereno. �
 | D17 | nedostaje | odstupa | ConsultPanel.tsx (ConsultRecords); ConsultRecords.tsx | Zapisnik se montira kroz ConsultPanel, ali gumbi Potvrđujem / Imam primjedbu nisu potvrđeni. |
 | D18 | nedostaje | postoji | MentorCard.tsx:73-83; mentor-model.ts:101; MentorMount.tsx | Priprema za konzultacije (prepText) je montirana kroz MentorCard. |
 | D19 | nedostaje | nedostaje | MentorMount.tsx (howText={null}) | „Kako radim” ostaje bez teksta (howText je null). |
-| D20 | odstupa | odstupa | H/editor/left/HistorySection.tsx; WorkEditorPage.tsx:ImportHost | Izjave i uvoz su u drugim dijelovima, ne u Mentoru. |
+| D20 | odstupa | odstupa | H/editor/left/HistorySection.tsx; WorkEditorPage.tsx:ImportHost | Izjave i uvoz su u drugim dijelovima sučelja, ne u Mentoru. Zadržano. |
 | D21 | odstupa | odstupa | SubmissionRehearsal.tsx:188-196 | Nema kvačica obrazaca fakulteta; API nedostaje. |
 | D22 | odstupa | odstupa | SubmissionRehearsal.tsx:133,187; EditorPageWork.tsx:259 | `approval` nije proslijeđen, nema radnji davanja i povlačenja suglasnosti. |
 | D23 | odstupa | odstupa | MentorWorkState.tsx:44-47 | Nema model obrane; samo „Nakon predaje”. |
@@ -363,9 +363,9 @@ Legenda: postoji / odstupa / nedostaje / odgođeno / regresija / neprovjereno. �
 | D70 | odstupa | odstupa | review/ReviewPanel.tsx:101-123; review/digest.ts | Sažetak bez Komentara, Zahtjeva fakulteta i Literature. |
 | D78 | odstupa | odstupa | DeclarationStep.tsx:21-30 | Izjava je korak predaje, nije u editoru. |
 | D79 | nedostaje | odgođeno | T/assignment-create AI_PURPOSES | Ovisi o pomoćniku (val 7). |
-| D87 | odstupa | odstupa | E/triggers/items.ts:42-46; triggers/messages.hr.ts:26-28; SourcesMention.tsx:114 | „/podrijetlo” sada ima run (openOrigin); „/predaje” i „/runda” su onemogućeni. |
+| D87 | odstupa | odstupa | E/triggers/items.ts:42-46; triggers/messages.hr.ts:26-28; SourcesMention.tsx:114 | „/podrijetlo” ima run (openOrigin); „/predaje” i „/runda” čekaju značajke razlike i kruga (nisu u ovom području) i ostaju onemogućeni. |
 | D88 | odstupa | odstupa | E/layout-prefs/RightPanel.tsx:14,57-60 | Pet grupa; Mentor nema značku (vidi D02). |
-| N01 | NOVO-odstupa | odstupa | SourcesMention.tsx:114 | Poveznica iz editora postoji, ali stranica nije potvrda predaje i paleta je nema. |
+| N01 | NOVO-odstupa | odstupa | SourcesMention.tsx:114 | Poveznica iz editora postoji, ali stranica nije potvrda predaje i paleta je nema. Zadržano. |
 | N02 | NOVO-nedostaje | postoji | ReviewHost.tsx (send gumb, ako port.send); review-model.ts:46-49 | LIVE_PORT ima send; „Pošalji doradu” je živ. Stara ocjena „nedostaje” je zastarjela. |
 | N03 | NOVO-nedostaje | nedostaje | CommentsPanel.tsx:128-146 | Nema redka stanja rada na vrhu kartice (grep nije proširen; neprovjereno ako postoji drugdje). |
 | N05 | NOVO-nedostaje | postoji | PregledGroup.tsx:19-20, 39 (VIEWS uključuje savovi) | Podprikaz „Šavovi” je u VIEWS. |
@@ -421,7 +421,7 @@ Obuhvaćeno je 67 redaka (ocjena 23. 11. ili NOVO je odstupa/nedostaje). Retci k
 | r.502 Dokle sam stao | nedostaje | nedostaje | packages/app/src/host/editor/mentor/messages.hr.ts:119-121 | Postoji samo tekst „trenutačno nije dostupna”. Nema ponašanja. |
 | r.503 Samo promjene / promjene riječ po riječ | odstupa | odstupa | packages/app/src/host/teacher/work/pages.tsx:248 (ChangesSinceReview) | Kartica je montirana. Prigušivanje i „Sljedeća promjena” nisu. |
 | r.505 Mobilni „Više” | nedostaje | postoji | StudentToolbar.tsx:508 (MobileQuickBar); ToolbarBehaviour.tsx:194 | Mobilna traka i Više postoje. |
-| r.506 Navod (popover) | odstupa | odstupa | packages/app/src/host/editor/sources-mention/SourcesMention.tsx:98-115 | `@` s izvorima je montiran. „Zadnje korišteni” i savjet za `@` nisu provjereni. |
+| r.506 Navod (popover) | odstupa | postoji | packages/app/src/host/editor/sources-mention/SourcesMention.tsx:98-115 | `@` s izvorima je montiran; „Zadnje korišteni” sada postoji (sources-mention/recent-sources.ts, po radu na uređaju, za više od tri izvora). |
 | r.508 Balončić #selBub | odstupa | odstupa | packages/app/src/host/editor/comments/CommentsPanel.tsx:96-105 | Komentar iz kartice, bez balončića. |
 | r.509 Mobilna traka #mbar | nedostaje | postoji | StudentToolbar.tsx:508 (MobileQuickBar, `hide=HIDDEN_QUICK_TOOLS`) | Brzi alati su montirani. Vidljivost u pregledniku nije provjerena. |
 | r.510 Naredbena paleta Ctrl+K | odstupa | odstupa | src/components/editor/commands/palette.ts | Montirana; dodani Izjava o AI-ju, sesija pisanja, kostur za obranu, umetanja i docx. Potpuna usporedba s prototipom nije napravljena. |

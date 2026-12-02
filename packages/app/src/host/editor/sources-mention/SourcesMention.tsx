@@ -19,13 +19,22 @@ import { useSlashCommands } from "../slash-commands";
 import { loadNotebook } from "../source-notebook/notebook";
 import { CitationLabels } from "./CitationLabels";
 import { NEW_SOURCE_REQUEST } from "./new-source-request";
-import { addSourceAt, mentionSources, unsourcedCitationPlaces, type MentionNote } from "./mention-model";
+import { readRecent, recentFirst, rememberRecent } from "./recent-sources";
+import { addSourceAt,mentionSources, unsourcedCitationPlaces, type MentionNote } from "./mention-model";
 import { sourcesMentionHr as t } from "./messages.hr";
 
 /** Notes are read for the first sources only: a long bibliography must not start hundreds of requests (as the notebook). */
 const MAX_NOTE_SOURCES = 30;
 
-type LocalEditor = ReturnType<typeof useLocalEditor>;
+function deviceStore(): Storage | null {
+  try {
+    return typeof window === "undefined" ? null : window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+type LocalEditor =ReturnType<typeof useLocalEditor>;
 type Read = { key: string; sources: unknown[]; places: number[]; editable: boolean };
 const NONE: Read = { key: "none", sources: [], places: [], editable: false };
 
@@ -99,7 +108,8 @@ export function SourcesMention({ documentId, openOrigin, assignmentId }: { docum
     return () => document.removeEventListener(NEW_SOURCE_REQUEST, take);
   }, [writable]);
 
-  const items = useMemo(() => mentionSources(sources, notes), [sources, notes]);
+  const [recent, setRecent] = useState<readonly string[]>(() => readRecent(deviceStore(), documentId));
+  const items = useMemo(() => recentFirst(mentionSources(sources, notes), recent), [sources, notes, recent]);
   if (signedOut || !editor) return null;
 
   const write = (draft: SourceDraft, action: SourceFormAction) => {
@@ -115,6 +125,7 @@ export function SourcesMention({ documentId, openOrigin, assignmentId }: { docum
       const tr = range && insertCitation(editor.state, range, sourceId, page);
       if (!tr) return setProblem("addFailed");
       editor.view.dispatch(tr);
+      setRecent(rememberRecent(deviceStore(), documentId, sourceId));
       setProblem(null);
     },
     addSource: (author: string) => setQuick({ author }),

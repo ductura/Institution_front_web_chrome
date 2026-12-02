@@ -172,6 +172,25 @@ const PROBES: Record<string, Probe> = {
     // With sources the id is the listbox; with none the menu shows the status line instead.
     await expect(page.locator(`[id="${list}"]`).or(page.locator("p[role='status']").filter({ hasText: /\S/ })).first()).toBeVisible();
   },
+  // ED-105: ":14" and a space right after a citation put the page into the citation and take the typed ":14" out.
+  citePage: async (page) => {
+    await page.keyboard.type("@");
+    const source = page.getByRole("option").first();
+    test.skip(!(await source.isVisible().catch(() => false)), "the fake work has no source to cite, so there is no citation to put a page into");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type(":14 ");
+    await expect(page.locator(".ProseMirror [data-citation]").first()).toHaveAttribute("data-locator", "14");
+    await expect(page.locator(".ProseMirror")).not.toContainText(":14");
+  },
+  // ED-CIJELI (TextMenu): a right click on selected text opens the same menu as Shift+F10, with the comment item.
+  rightClick: async (page) => {
+    await page.keyboard.type("Izmišljeni označeni tekst");
+    await page.keyboard.press("Shift+Home");
+    await page.locator(".ProseMirror p").last().click({ button: "right" });
+    await expect(page.getByRole("menu")).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: /Komentar/ }).first()).toBeVisible();
+    await page.keyboard.press("Escape");
+  },
   slashKey: async (page) => {
     await page.keyboard.type("/");
     await expect(page.getByRole("option").first()).toBeVisible();

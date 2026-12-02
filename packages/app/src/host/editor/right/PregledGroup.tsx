@@ -36,8 +36,8 @@ import { blockTextAt, sentenceShape } from "./sentence-shape";
 
 type Editor = NonNullable<ReturnType<typeof useLocalEditor>>;
 // ED-73, ED-74: "oblik" and the five sub views are views of this group only; the Prikaz menu (pregled-view) asks for the first three.
-type View = PregledView | "oblik" | "savovi" | "ponavljanja" | "dosljednost" | "brojke" | "navodi";
-const VIEWS: readonly View[] = ["nacrt", "pojmovnik", "provjere", "oblik", "savovi", "ponavljanja", "dosljednost", "brojke", "navodi"];
+type View = PregledView | "pocetak" | "oblik" | "savovi" | "ponavljanja" | "dosljednost" | "brojke" | "navodi";
+const VIEWS: readonly View[] = ["pocetak", "nacrt", "pojmovnik", "provjere", "oblik", "savovi", "ponavljanja", "dosljednost", "brojke", "navodi"];
 
 const browserStorage = (): TermStorage | null => { try { return typeof window === "undefined" ? null : window.localStorage; } catch { return null; } };
 
@@ -51,7 +51,7 @@ export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds
   /** Check ids the institution enabled; null when none were read (every check of this build runs). */
   enabledCheckIds?: readonly string[] | null;
 }) {
-  const [view, setView] = useState<View>(() => takePregledView() ?? "nacrt");
+  const [view, setView] = useState<View>(() => takePregledView() ?? "pocetak");
   useEffect(() => onPregledView(setView), []);
   // ED-116: "Popisi prvo pokazuju" in the right panel's settings chooses where the lists open.
   const [wholeWork, setWholeWork] = useState(listsStartWholeWork);
@@ -74,6 +74,7 @@ export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds
         {here < 0 && !wholeWork && <p role="status">{t.noChapter}</p>}
       </>}
       {view !== "provjere" && view !== "oblik" && <Counters doc={doc} scope={scope} wordRange={wordRange} />}
+      {view === "pocetak" && <Pocetak doc={doc} scope={scope} onOpen={setView} />}
       {view === "nacrt" && <Nacrt editor={editor} doc={doc} scope={scope} />}
       {view === "pojmovnik" && <Pojmovnik editor={editor} doc={doc} scope={scope} workId={documentId} />}
       {view === "savovi" && <Savovi editor={editor} doc={doc} scope={scope} />}
@@ -417,6 +418,42 @@ function Counters({ doc, scope, wordRange }: { doc: ReviewDoc; scope: PregledSco
         {target === null ? c.noRange : `${c.range(target)} ${standing === "under" ? c.under(limit) : standing === "over" ? c.over(limit) : c.within}`}
       </p>
       {scope.kind !== "work" && target !== null && <p className="meta">{c.rangeScope}</p>}
+    </div>
+  );
+}
+
+/**
+ * ED-CIJELI plan step 7 (prototype review2.js RP.preHome): the first screen of Pregled. "Ima posla" lists the tools that
+ * found something, with the count, "U redu" folds the ones that found nothing, "Za čitanje" lists the reading views.
+ * Counts come from the same functions the sub views use; nothing is sent anywhere.
+ */
+function Pocetak({ doc, scope, onOpen }: { doc: ReviewDoc; scope: PregledScope; onOpen: (view: View) => void }) {
+  const tools = useMemo(() => {
+    const q = quotations(doc, scope);
+    const rows: Array<[View, number]> = [
+      ["ponavljanja", sentenceStarts(doc, scope).length + repeatedWords(doc, scope).length],
+      ["dosljednost", consistency(doc, scope).mixed.length],
+      ["brojke", numbersWithoutSource(doc, scope).length],
+      ["navodi", q.long.length],
+    ];
+    return rows.sort((x, y) => y[1] - x[1]);
+  }, [doc, scope]);
+  const found = tools.filter(([, n]) => n > 0);
+  const clear = tools.filter(([, n]) => n === 0);
+  const item = (id: View, n: number | null, note?: string) => (
+    <li key={id}>
+      <button type="button" data-home-tool={id} onClick={() => onOpen(id)}>
+        <strong>{t[id as "nacrt"]}</strong>{note ? <small> {note}</small> : null} <span>{n ? n : n === 0 ? t.homeOkState : ""}</span>
+      </button>
+    </li>
+  );
+  return (
+    <div data-pregled-home="">
+      <h3>{t.homeWork}</h3>
+      {found.length === 0 ? <p>{t.homeNone}</p> : <ul>{found.map(([id, n]) => item(id, n))}</ul>}
+      {clear.length > 0 && <details><summary>{t.homeOk(clear.length)}</summary><ul>{clear.map(([id, n]) => item(id, n))}</ul></details>}
+      <h3>{t.homeRead}</h3>
+      <ul>{(["nacrt", "savovi", "pojmovnik"] as const).map((id) => item(id, null, t.homeReadNote[id]))}</ul>
     </div>
   );
 }

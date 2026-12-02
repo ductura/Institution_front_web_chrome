@@ -18,12 +18,20 @@ const find = (editor: Editor, id: string) => paletteActions(editor as never, () 
 afterEach(() => { vi.useRealTimers(); });
 
 describe("palette toolbar items (ED-CIJELI)", () => {
-  it("lists the four items, and Pomoć u tekstu is grey with its reason", () => {
+  it("lists the items, and Promijeni pomoć u tekstu asks for the writing help view once the palette has closed", () => {
+    vi.useFakeTimers();
     const editor = editorWith(true);
     for (const id of ["specialChar", "textHelp", "firstSteps", "customise", "aiDeclaration"]) expect(find(editor, id), id).toBeDefined();
     const help = find(editor, "textHelp")!;
-    expect(help.disabled).toBe(true);
-    expect(help.run).toBeUndefined();
+    expect(help.label).toBe("Promijeni pomoć u tekstu");
+    expect(help.disabled).toBe(false);
+    const got: unknown[] = [];
+    const on = (event: Event) => { got.push((event as CustomEvent<unknown>).detail); event.preventDefault(); };
+    document.addEventListener("ductura:editor-help", on);
+    help.run!();
+    vi.runAllTimers();
+    document.removeEventListener("ductura:editor-help", on);
+    expect(got).toEqual(["writing"]);
   });
 
   it("leaves Posebni znak out for a work that cannot be written in", () => {

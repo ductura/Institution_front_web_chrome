@@ -14,6 +14,7 @@
  * Nothing here sends text by itself.
  */
 
+import { useHelpViewRequest } from "./help/help-request";
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import type { Editor } from "@tiptap/react";
 
@@ -22,7 +23,7 @@ import { useOnline } from "@/client/online-status";
 import type { SessionMark } from "@/client/session-marks";
 import loadAlert from "@/components/shell/LoadAlert.module.css";
 import SessionObserver from "@/components/shell/SessionObserver";
-import { messagesHr as t } from "@/lib/i18n/messages.hr";
+import { editorHelpHr, messagesHr as t } from "@/lib/i18n/messages.hr";
 
 import EditorPage, { SheetNote } from "./EditorPage";
 import { openFailureExit, openFailureText, type OpenFailure } from "./open-failure";
@@ -32,10 +33,10 @@ import type { FootnoteDialogComponent } from "./footnotes/useV3EditorDialogs";
 import EditorCommands from "./commands/EditorCommands";
 import { LocalDocumentProvider, LocalEditor, useLocalEditor, useLocalPending, useLocalSaveRead, useLocalSavingOnDevice, useLocalSignedOut, useLocalSubmitted } from "./LocalDocument";
 import { offlineWaitingText, reconnectShown, reconnectText } from "./save-level";
-import { EditorHelpDialogs, HelpLevelRow, useEditorHelp, type EditorHelpView } from "./help/EditorHelp";
+import { EditorHelpDialogs, useEditorHelp, type EditorHelpView } from "./help/EditorHelp";
 import { EditorHelpMenu } from "./help/EditorHelpMenu";
 import { EditorNotices } from "./help/EditorNotices";
-import helpStyles from "./help/EditorHelp.module.css";
+import { ToolbarRow } from "./ToolbarRow";
 import { AssistantComingSoonCard } from "./assistant/coming-soon/AssistantComingSoonCard";
 import { EditorSourceProofs } from "./sources/proofs/editor-source-proofs";
 import StatusBar from "./StatusBar";
@@ -290,9 +291,11 @@ function WorkSurface({ course, title, topBar, length, assignmentId, documentId, 
   const reconnected = useReconnected(online, pending, pending === 0 || (state === "SYNCED" && receiptVerified));
   const help = useEditorHelp();
   const [view, setView] = useState<EditorHelpView | null>(null);
+  // ED-CIJELI B42: the Upute group's "Promijeni pomoć u tekstu" opens the same dialog as the Pomoć menu.
+  useHelpViewRequest(setView);
   return (
     <EditorPanelLayout title={title} leftSections={typeof leftSections === "function" ? leftSections({ documentId }) : leftSections} header={topBar ?? <p>{course} / {title}</p>}
-      tools={<EditorCommands><div className={helpStyles.toolbar}>
+      tools={<EditorCommands><ToolbarRow more={editorHelpHr.more}>
         {(() => {
           const workPartsKey = `ductura.editor.work-parts:${JSON.stringify([scope, documentId])}`;
           return toolbar ? toolbar({ workPartsKey, footnoteDialog, confirmedWorkSchemaVersion: schemaVersion })
@@ -300,7 +303,7 @@ function WorkSurface({ course, title, topBar, length, assignmentId, documentId, 
         })()}
         <EditorHelpMenu onSelect={setView} />
         {!signedOut && <WorkPrintExport documentId={documentId} title={title} renderPdf={renderPdf} open={printOpen} onOpenChange={setPrintOpen} />}
-      </div></EditorCommands>}
+      </ToolbarRow></EditorCommands>}
       status={<StatusBarLive evidence length={length} online={saveSummary ? online : undefined} pending={pending} liveWords={Boolean(statusExtra)}>{statusExtra}</StatusBarLive>}
       rightSections={{ sources: <>{literature?.({ documentId })}<EditorSourceProofs assignmentId={assignmentId} documentId={documentId} bibliography={literature === undefined} /></>,
         comments: hostSections?.comments ? hostSections.comments(ctx) : <CommentPanel documentId={documentId} session={session} />,
@@ -315,7 +318,6 @@ function WorkSurface({ course, title, topBar, length, assignmentId, documentId, 
         <RevisionPanel documentId={documentId} assignmentId={assignmentId} session={session} />
         {/* F4-PM1-R12B: the cover's data, kept on a v4 work as a coverSet step (contract v4 §9, point 7). */}
         <CoverCardMount editor={editor} schemaVersion={schemaVersion} readOnly={submitted || signedOut} />
-        <HelpLevelRow level={help.level} onChange={() => { closeDrawer(); setView("writing"); }} />
         {hostSections?.work?.(ctx)}
       </>}>
       <EditorNotices notices={!online

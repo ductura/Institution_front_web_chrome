@@ -16,6 +16,8 @@ export const uputeHr = {
   blocks: (n: number) => (n === 0 ? "Ništa ne blokira predaju" : n === 1 ? "1 stavka blokira predaju" : `${n} stavki blokira predaju`),
   warnings: (n: number) => (n === 1 ? "1 upozorenje" : `${n} upozorenja`),
   openChecks: "Otvori provjere",
+  underline: "Što se podcrtava u tekstu",
+  changeHelp: "Promijeni pomoć u tekstu",
   rules: "Pravila",
   rulesNote: "Pravila rada i objašnjenja uz primjere.",
   openRules: "Otvori pravila rada",

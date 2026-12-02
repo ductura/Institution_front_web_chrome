@@ -3044,6 +3044,7 @@ export const courseStudentsHr = {
 } as const;
 
 export const editorHelpHr = {
+  more: "Više",
   view: "Prikaz",
   writing: "Pomoć u tekstu",
   settingsTitle: "Što Ductura podcrtava dok pišete",

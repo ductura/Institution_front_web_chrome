@@ -9,6 +9,9 @@ import type { useLocalEditor } from "@/components/editor/LocalDocument";
 
 import { fetchTextCheckConfig } from "../../../../../../src/client/text-check-config.ts";
 import { requestDialog } from "../../../../../../src/components/editor/commands/dialog-request";
+import { helpLevelLine } from "../../../../../../src/components/editor/help/EditorHelp";
+import { HELP_CHANGED, readHelp, settingsKey, type HelpSettings } from "../../../../../../src/components/editor/help/preferences";
+import { requestHelpView } from "../../../../../../src/components/editor/help/help-request";
 import { requestPanel } from "../../../../../../src/components/editor/layout-prefs/open-panel";
 import { useReportGroupCount } from "../../../../../../src/components/editor/layout-prefs/panel-counts";
 import { runChecks } from "../../../../../../src/components/editor/review/checks";
@@ -49,6 +52,13 @@ export function UputeGroup({ editor, assignmentId, documentId, task }: {
     const { open } = splitIgnored(runChecks(readReviewDoc(doc), ids), readIgnored(storage(), documentId));
     return uputeSummary(open);
   }, [doc, ids, documentId]);
+  // The level in words, kept in step with the dialog that changes it.
+  const [help, setHelp] = useState<HelpSettings>(() => readHelp(() => storage()?.getItem(settingsKey) ?? null));
+  useEffect(() => {
+    const heard = (event: Event) => setHelp((event as CustomEvent<HelpSettings>).detail);
+    window.addEventListener(HELP_CHANGED, heard);
+    return () => window.removeEventListener(HELP_CHANGED, heard);
+  }, []);
   useReportGroupCount("instructions", summary?.blocking ?? 0);
 
   return <div data-upute="">
@@ -57,6 +67,9 @@ export function UputeGroup({ editor, assignmentId, documentId, task }: {
     <h3>{t.checks}</h3>
     {summary === null ? <p role="status">{t.unavailable}</p> : <p>{summaryLine(summary)}</p>}
     <Button tone="quiet" onClick={() => { requestPanel("review"); requestPregledView("provjere"); }}>{t.openChecks}</Button>
+    <h3>{t.underline}</h3>
+    <p>{helpLevelLine(help.level)}</p>
+    <Button tone="quiet" onClick={() => requestHelpView("writing")}>{t.changeHelp}</Button>
     <h3>{t.rules}</h3>
     <p>{t.rulesNote}</p>
     <Button tone="quiet" onClick={() => requestDialog("rules")}>{t.openRules}</Button>

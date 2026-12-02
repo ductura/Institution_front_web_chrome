@@ -157,7 +157,7 @@ function ContextButton({ place, editable, hide = [], onAction }: {
   if (model === null || items.length === 0) return null;
   const entries: MenuEntry[] = items.map((i) => ({ kind: "item", id: i.id, label: i.checked ? `✓ ${i.label}` : i.label, hint: i.hint }));
   return (
-    <span className={styles.ctx}>
+    <span className={styles.ctx} data-ctx="">
       <Button tone="quiet" aria-haspopup="menu" title={model.description}
         onClick={(e) => { const b = e.currentTarget.getBoundingClientRect(); setAnchor({ x: b.left, y: b.bottom }); }}>{model.label} ▾</Button>
       <ContextMenu anchor={anchor} entries={entries} label={model.label} onClose={() => setAnchor(null)}
