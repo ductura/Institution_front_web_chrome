@@ -17,6 +17,7 @@ import type { SourceProof } from "../../../../client/source-proofs";
 
 import { pictureFromFile, type ProofPicture } from "./crop";
 import { proofsHr as t } from "./messages.hr";
+import { requestNoteFromProof } from "./note-from-proof";
 import type { PdfPages } from "./pdf-pages";
 import { captureReducer, quoteNotice, saveCapture, startCapture, type Capture, type CaptureAction } from "./proof-draft";
 import { ProofDialog } from "./ProofDialog";
@@ -319,7 +320,7 @@ function ProofView({ proof, picture: shown, label, deps, onClose, onShow }: {
     return () => { live = false; };
   }, [deps, proof, shown]);
   return (
-    <Dialog open title={t.viewTitle} onClose={onClose} actions={<>{onShow && <Button tone="quiet" onClick={onShow}>{t.showCitation}</Button>}<Button onClick={onClose}>{t.close}</Button></>}>
+    <Dialog open title={t.viewTitle} onClose={onClose} actions={<><Button tone="quiet" onClick={() => { requestNoteFromProof({ sourceId: proof.sourceId, page: proof.page, note: proof.note ?? "" }); onClose(); }}>{t.makeNote}</Button>{onShow &&<Button tone="quiet" onClick={onShow}>{t.showCitation}</Button>}<Button onClick={onClose}>{t.close}</Button></>}>
       <p>{label}</p>
       <p className={styles.muted}>{t.viewMeta.replace("{page}", proof.page)}</p>
       {proof.note && <p>{t.viewNote.replace("{note}", proof.note)}</p>}

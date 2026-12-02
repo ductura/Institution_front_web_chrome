@@ -57,20 +57,20 @@ function dueDaysCount(dueAt: string | null | undefined, now: Date): number | nul
   return day === null ? null : daysUntil(day, now);
 }
 
-/** "15. 12. 2099., 23:59 · za 3 dana", or null when there is no readable deadline. */
+/** "15. 12. 2099., 23:59, za 3 dana", or null when there is no readable deadline. */
 function dueLine(dueAt: string | null | undefined, now: Date): string | null {
   if (!dueAt) return null;
   const moment = momentHr(dueAt);
   if (moment === null || zagrebDay(dueAt) === null) return null;
   const days = dueDays(dueAt, now);
-  return days === null ? moment : `${moment} · ${days}`;
+  return days === null ? moment : `${moment}, ${days}`;
 }
 
 /** The rail footer (prototype rail.js `foot`): words against the assignment's range, then the days to the deadline. */
 function railFootLine(words: number, range: { min: number; max: number } | null, dueAt: string | null | undefined, now: Date): string {
   const days = dueDays(dueAt, now);
   const scope = t.progress.footer(words, range?.min ?? null, range?.max ?? null);
-  return days === null ? scope : `${scope} · ${days}`;
+  return days === null ? scope : `${scope}, ${days}`;
 }
 
 /** ED-37 (dio 3): the footer under the left panel's sections, read from the text as it is. */
@@ -120,7 +120,7 @@ function Figures() {
     <ol className={styles.list}>
       {figures.map((f, i) => (
         <li key={`${f.kind}-${f.pos}`} className={styles.item}>
-          <span>{t.figures[f.kind]} {i + 1}{f.text ? ` · ${preview(f.text, 40)}` : ""}</span>
+          <span>{t.figures[f.kind]} {i + 1}{f.text ? `, ${preview(f.text, 40)}` : ""}</span>
           <Button tone="quiet" onClick={() => go(f.pos)}>{t.figures.go}</Button>
         </li>
       ))}
@@ -181,7 +181,7 @@ function Progress({ dueAt, now = new Date(), milestonesOf }: Due & { now?: Date;
   const goal = current?.id ? targets.get(current.id) : undefined;
   return (
     <div className={styles.stack}>
-      <p>{t.progress.words(snap.total)} · {t.progress.pages(pagesOf(snap.total))}</p>
+      <p>{t.progress.words(snap.total)}, {t.progress.pages(pagesOf(snap.total))}</p>
       <p className={styles.muted}>{t.progress.session(snap.total - (start.current ?? snap.total))}</p>
       <p className={styles.muted}>{t.progress.sources}: {t.progress.sourcesUnavailable}</p>
       <p className={styles.muted} data-due={due === null ? undefined : ""}>{t.progress.deadline}: {due ?? t.progress.deadlineUnavailable}</p>
@@ -194,7 +194,7 @@ function Progress({ dueAt, now = new Date(), milestonesOf }: Due & { now?: Date;
           const ratio = progressRatio(snap.words[i] ?? 0, g);
           return (
             <li key={h.id ?? h.pos}>
-              <span>{h.number}. {h.title} · {snap.words[i] ?? 0}</span>
+              <span>{h.number}. {h.title}, {snap.words[i] ?? 0}</span>
               {ratio !== null && <div className={styles.bar} role="progressbar" aria-label={`${h.number}. ${h.title}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(ratio * 100)}><span style={{ inlineSize: `${ratio * 100}%` }} /></div>}
             </li>
           );
@@ -221,7 +221,7 @@ function MentorDatesView({ dates }: { dates: MentorDates }) {
       <p>{t.deadlines.mentorship}:{dates.ahead.length === 0 && <> <span className={styles.muted}>{t.deadlines.mentorshipEmpty}</span></>}</p>
       {dates.ahead.length > 0 && (
         <ul className={styles.list}>
-          {dates.ahead.map((r) => <li key={`${r.kind}:${r.id}`}>{r.label} · {r.when} · {r.relative}</li>)}
+          {dates.ahead.map((r) => <li key={`${r.kind}:${r.id}`}>{r.label}, {r.when}, {r.relative}</li>)}
         </ul>
       )}
       {dates.past > 0 && <p className={styles.muted}>{t.deadlines.mentorshipPast(dates.past)}</p>}
@@ -269,7 +269,7 @@ function Deadlines({ workId, dueAt, now = new Date() }: Props & Due & { now?: Da
         <ul className={styles.list}>
           {items.map((d) => (
             <li key={d.id} className={styles.item}>
-              <span>{d.label} · {d.date} · {when(d.date)}</span>
+              <span>{d.label}, {d.date}, {when(d.date)}</span>
               <Button tone="quiet" aria-label={`${t.deadlines.remove}: ${d.label}`} onClick={() => setItems(items.filter((x) => x.id !== d.id))}>×</Button>
             </li>
           ))}

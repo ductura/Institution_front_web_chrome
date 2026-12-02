@@ -12,6 +12,7 @@ import { documentSources } from "@/components/editor/sources/proofs/proof-source
 import { SpellingHost } from "../spelling/SpellingHost";
 import { ImportTextHost } from "../import-text/ImportTextHost";
 import { HolesBanner } from "../praznine/HolesBanner";
+import { ProofMarksHost } from "../proof-marks/ProofMarksHost";
 import { TriggerPopover } from "@/components/editor/triggers/TriggerPopover";
 import { dialogOffered, requestDialog } from "../../../../../../src/components/editor/commands/dialog-request";
 import { useSlashCommands } from "../slash-commands";
@@ -129,6 +130,7 @@ export function SourcesMention({ documentId, openOrigin, assignmentId }: { docum
     <SpellingHost workId={documentId} />
     <ImportTextHost workId={documentId} />
     <HolesBanner />
+    {assignmentId ? <ProofMarksHost assignmentId={assignmentId} /> : null}
     <TriggerPopover editor={editor} sources={items} actions={actions} />
     {/* ED-CIJELI: no "Navod" button and no counter inside the sheet (the prototype has none there): Navod is in Umetni and
         "@", the count and "Pokaži" are in the Literatura card (LiteratureList). Only a failed write is said here. */}

@@ -34,9 +34,9 @@ describe("ED-37: the mentorship's dates in Rokovi", () => {
     expect(asked).toEqual([{ id: "mentorship.student-mentorships.get", mentorshipId: undefined }, { id: "mentorship.key-dates.get", mentorshipId: MENTORSHIP }]);
     expect(dates).toMatchObject({ kind: "ready", past: 1 });
     if (dates.kind !== "ready") throw new Error("not ready");
-    expect(dates.ahead.map((r) => `${r.label} · ${r.when} · ${r.relative}`)).toEqual(["Konzultacije (potvrđene) · 20. 1. 2027. u 11:00 · za 50 dana"]);
+    expect(dates.ahead.map((r) => `${r.label}, ${r.when}, ${r.relative}`)).toEqual(["Konzultacije (potvrđene), 20. 1. 2027. u 11:00, za 50 dana"]);
     const html = renderToStaticMarkup(createElement(MentorDatesView, { dates }));
-    expect(html).toContain("Konzultacije (potvrđene) · 20. 1. 2027. u 11:00 · za 50 dana");
+    expect(html).toContain("Konzultacije (potvrđene), 20. 1. 2027. u 11:00, za 50 dana");
     expect(html).toContain(leftHr.deadlines.mentorshipPast(1));
     expect(html).not.toContain("Rok predaje");
   });

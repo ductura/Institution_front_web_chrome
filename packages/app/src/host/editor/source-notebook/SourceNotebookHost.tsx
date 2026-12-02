@@ -6,6 +6,7 @@ import { createSourceNote, deleteSourceNote, updateSourceNote } from "@/client/s
 import type { useLocalEditor } from "@/components/editor/LocalDocument";
 import type { ProofSource } from "@/components/editor/sources/proofs/proof-sources";
 import { sourceNotebookHr as t } from "./messages.hr";
+import { onNoteFromProof, type NoteFromProof } from "@/components/editor/sources/proofs/note-from-proof";
 import { citationFromNote, findNotes, insertNotebookCitation, loadNotebook, type NotebookEntry } from "./notebook";
 import styles from "./SourceNotebook.module.css";
 
@@ -21,15 +22,20 @@ type Props = {
 
 export function SourceNotebookHost({ supported, ...props }: Props & { supported: boolean }) {
   const [open, setOpen] = useState(false);
+  const [seed, setSeed] = useState<(NoteFromProof & { n: number }) | null>(null);
+  useEffect(() => onNoteFromProof((detail) => {
+    setOpen(true);
+    setSeed((prev) => ({ ...detail, n: (prev?.n ?? 0) + 1 }));
+  }), []);
 
-  return <Details summary={t.title} onToggle={(event) => setOpen(event.currentTarget.open)}>
+  return <Details summary={t.title} open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
     {open && (!supported ? <p>{t.unsupported}</p>
       : props.sources.length === 0 ? <p>{t.noSources}</p>
-      : <NotebookNotes key={JSON.stringify([props.documentId, props.sources])} {...props} />)}
+      : <NotebookNotes key={JSON.stringify([props.documentId, props.sources])} {...props} seed={seed} />)}
   </Details>;
 }
 
-function NotebookNotes({ documentId, editor, sources, canInsert }: Props) {
+function NotebookNotes({ documentId, editor, sources, canInsert, seed }: Props & { seed: (NoteFromProof & { n: number }) | null }) {
   // The parent remounts this view whenever the work or the sources change.
   const [workSources] = useState(sources);
   const [attempt, setAttempt] = useState(0);
@@ -42,6 +48,14 @@ function NotebookNotes({ documentId, editor, sources, canInsert }: Props) {
   const [notice, setNotice] = useState<Notice>(null);
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState<string | null>(null);
+
+  // C-52: a proof asked for a note; open the form with its source, page and note filled in.
+  useEffect(() => {
+    if (!seed || !workSources.some((s) => s.id === seed.sourceId)) return;
+    setNotice(null);
+    setFormError(null);
+    setForm({ sourceId: seed.sourceId, noteId: null, draft: { quote: "", page: seed.page, note: seed.note } });
+  }, [seed, workSources]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -134,7 +148,7 @@ function NotebookNotes({ documentId, editor, sources, canInsert }: Props) {
         {results.map((entry) => {
           const citation = citationFromNote(entry);
           return <li className={styles.note} key={`${entry.source.id}:${entry.id}`}>
-            <strong>{entry.source.label}{entry.page && ` · ${t.page(entry.page)}`}</strong>
+            <strong>{entry.source.label}{entry.page && `, ${t.page(entry.page)}`}</strong>
             {entry.quote && <blockquote>{entry.quote}</blockquote>}
             {entry.note && <p>{entry.note}</p>}
             {citation.kind === "ready"

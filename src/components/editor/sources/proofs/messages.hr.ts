@@ -64,6 +64,7 @@ export const proofsHr = {
   viewAlt: "Isječak izvora, str. {page}",
   viewDisclaimer: "Potvrdu je priložio student. Ductura ne provjerava odgovara li isječak navodu; to prosuđuje čitatelj.",
   showCitation: "Pokaži navod",
-  noCitation: "Za ovu potvrdu nema navoda u tekstu.",
+  makeNote: "Napravi bilješku",
+  noCitation:"Za ovu potvrdu nema navoda u tekstu.",
   close: "Zatvori",
 } as const;
