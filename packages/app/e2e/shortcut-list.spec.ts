@@ -26,6 +26,8 @@ async function server(page: Page) {
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({
     json: { assignments: [{ assignmentId: ID, workState: "in_progress" }] },
   }));
+  // The Komentari card asks for its list before it opens a new comment (Mod+Alt+M); an empty list is a ready card.
+  await page.route("**/api/v1/comments/list", (route) => route.fulfill({ json: { comments: [] } }));
   // evidence/open: the shared fake answers with the contract's own opened work (fixtures/test).
 }
 
@@ -104,7 +106,7 @@ const PROBES: Record<string, Probe> = {
   },
   // ED-112: Ctrl+\ hides the structure and shows it again, read from its button's state.
   outline: async (page) => {
-    const toggle = page.getByRole("button", { name: "Struktura rada", exact: true });
+    const toggle = page.locator('[data-editor-chrome] button[data-shell-icon="rail"]'); // hidden above 1250 px, but still carries the state
     const before = await toggle.getAttribute("aria-expanded");
     await page.keyboard.press("Control+\\");
     await expect(toggle).not.toHaveAttribute("aria-expanded", before!);
@@ -171,7 +173,7 @@ const PROBES: Record<string, Probe> = {
     const list = await page.locator('.ProseMirror[aria-autocomplete="list"]').getAttribute("aria-controls");
     expect(list).toBeTruthy();
     // With sources the id is the listbox; with none the menu shows the status line instead.
-    await expect(page.locator(`[id="${list}"]`).or(page.locator("p[role='status']").filter({ hasText: /\S/ })).first()).toBeVisible();
+    await expect(page.locator(`[id="${list}"]:visible, p[role='status']:visible`).filter({ hasText: /\S/ }).first()).toBeVisible();
   },
   // ED-105: ":14" and a space right after a citation put the page into the citation and take the typed ":14" out.
   citePage: async (page) => {
@@ -194,7 +196,7 @@ const PROBES: Record<string, Probe> = {
   },
   slashKey: async (page) => {
     await page.keyboard.type("/");
-    await expect(page.getByRole("option").first()).toBeVisible();
+    await expect(page.locator('div[role="option"]').first()).toBeVisible(); // not the hidden <option> of the block-style select
   },
   shortcuts: async (page) => {
     await page.keyboard.press("Control+/");
@@ -328,7 +330,7 @@ test("Ctrl+/, ? and the Prikaz Prečaci item open the same one list, with the ro
   await expect(list(page)).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(1);
   expect(await list(page).locator("li").allInnerTexts()).toEqual(fromKeys);
-  for (const label of rows) await expect(list(page).getByText(label, { exact: true })).toBeVisible();
+  for (const label of rows) await expect(list(page).getByText(label, { exact: true }).first()).toBeVisible(); // the prototype lists "Komentar uz označeni tekst" twice (Ctrl+Alt+M and right click)
   await page.keyboard.press("Escape");
   await expect(list(page)).toHaveCount(0);
 });

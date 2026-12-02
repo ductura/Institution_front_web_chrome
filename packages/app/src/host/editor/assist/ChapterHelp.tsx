@@ -49,7 +49,7 @@ export function ChapterHelp(props: ChapterHelpProps) {
   const subs = input.chapters.filter((c) => c.parentId === chapterId);
   const close = () => { setDialog(null); setDraft(""); };
   return (
-    <section data-chapter-help={chapterId}>
+    <section data-chapter-help={chapterId} className={styles.help}>
       {top && editable && (
         <Select label={t.roleLabel} value={role} options={ROLE_KEYS.map((k) => ({ value: k, label: t.roles[k] }))}
           onChange={(e) => { if (isRole(e.target.value)) props.onRole(e.target.value); }} />

@@ -702,8 +702,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         else if (id === "dark" || id === "light") setSheetTheme(id);
       }} />
       <Menu label={t.toolbar.export} tool="export" items={[
-        { id: "docx", label: t.toolbar.exportItems.docx, disabled: !documentId },
-        ...exportMenuItems(editor), latexMenuItem(editor, confirmedWorkSchemaVersion, latexStyle),
+        ...exportMenuItems(editor).map((item) => (item.id === "docx" ? { ...item, disabled: !documentId } : item)), latexMenuItem(editor, confirmedWorkSchemaVersion, latexStyle),
       ]}
         onSelect={(id) => {
           if (id === "docx") askWordDownload();

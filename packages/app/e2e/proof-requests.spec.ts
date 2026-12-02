@@ -146,6 +146,7 @@ test.describe("EDF-2 (P2): one entry for the notebook and the proofs", () => {
     await expect(page.getByRole("heading", { name: "Potvrde iz izvora" })).toBeHidden();
     await extras.locator("> summary").click();
     await expect(page.getByRole("heading", { name: "Potvrde iz izvora" })).toBeVisible();
-    await expect(extras.getByText("Bilježnica izvora")).toBeVisible();
+    // ED-CIJELI: the notebook of sources moved to the left panel (Odloženo); the entry holds the proofs only.
+    await expect(extras.getByText("Bilježnica izvora")).toHaveCount(0);
   });
 });
