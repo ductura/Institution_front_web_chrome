@@ -2,7 +2,7 @@
 
 import { Button, Details, PanelTabs } from "@ductura/ui";
 import { useEditorState } from "@tiptap/react";
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { blockPosition, currentHeading, numberedHeadings, type NumberedHeading } from "@/editor";
 import { editorPanelLayoutsHr as t, messagesHr } from "@/lib/i18n/messages.hr";
@@ -84,12 +84,14 @@ export function foldedBySubs<H>(subs: LeftParts["subs"], chapter: H, active: H |
 
 type Outline = { headings: NumberedHeading[]; current: NumberedHeading | undefined; words?: readonly number[] };
 
-function ChapterCards({ outline, go, label, more }: {
+function ChapterCards({ outline, go, label, more, meta }: {
   outline: Outline;
   go: (heading: NumberedHeading) => void;
   label: (heading: NumberedHeading) => ReactNode;
   /** EDF-1: the row's "…" (the chapter's actions), beside the open chapter and each of its subchapters. */
   more: (heading: NumberedHeading) => ReactNode;
+  /** ED-CIJELI §2.1 (prototype `.rcm`, `.rbar`): the words against the goal and the bar, under a chapter card's title. */
+  meta?: (heading: NumberedHeading) => ReactNode;
 }) {
   const [open, setOpen] = useState<string | null>(null);
   const returnTo = useRef<string | null>(null);
@@ -134,16 +136,18 @@ function ChapterCards({ outline, go, label, more }: {
       .map((heading) => <Button key={headingKey(heading)} tone="quiet" data-chapter={headingKey(heading)}
         aria-current={heading === active ? "location" : undefined}
         onClick={() => { returnTo.current = headingKey(heading); setOpen(headingKey(heading)); }}>
-        {label(heading)} <span aria-hidden="true">›</span>
+        <span className={styles.cardBody}><span>{label(heading)}</span>{meta?.(heading)}</span> <span aria-hidden="true">›</span>
       </Button>)}
     {headings.length === 0 && <p className="rail-empty">{w.structureEmpty}</p>}
   </div>;
 }
 
 /** ED-CIJELI: `.rbar` under a chapter row; read out as a progress bar with the words (and the goal) as its title. */
-function RowBar({ heading, words, goal, longest }: { heading: NumberedHeading; words: number; goal: { min: number | null; max: number | null } | undefined; longest: number }) {
+function RowBar({ heading, words, goal, longest, inCard = false }: { heading: NumberedHeading; words: number; goal: { min: number | null; max: number | null } | undefined; longest: number; inCard?: boolean }) {
   const percent = barPercent(words, goal, longest);
   const title = prefsHr.barTitle(words, goal?.min ?? goal?.max ?? null);
+  // In a card the bar is decoration: the card's text already says the words and the goal.
+  if (inCard) return <span className={`${leftStyles.rbar} ${styles.cardBar}`} aria-hidden="true" data-row-bar=""><i style={{ inlineSize: `${percent}%` }} /></span>;
   return <span className={leftStyles.rbar} role="progressbar" aria-label={headingLabel(heading)} aria-valuetext={title} aria-valuemin={0} aria-valuemax={100}
     aria-valuenow={percent} title={title} data-row-bar=""><i style={{ inlineSize: `${percent}%` }} /></span>;
 }
@@ -222,6 +226,16 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
     aria-label={t.chapterActions(heading.title || messagesHr.outline.untitledHeading)} onClick={(event) => openActions(heading, event.currentTarget)}>
     <span aria-hidden="true">…</span>
   </Button>;
+  // ED-CIJELI §2.1 (layout C, prototype `.rcm` and `.rbar` in `.rcc`): a chapter card says its words against the goal, and draws the bar.
+  const cardMeta = (heading: NumberedHeading) => {
+    if (heading.level !== 2) return null;
+    const words = wordsByPosition.get(heading.pos) ?? 0;
+    const goal = heading.id ? targets.get(heading.id) : undefined;
+    return <span className={styles.cardMeta}>
+      <small>{prefsHr.barTitle(words, goal?.min ?? goal?.max ?? null)}</small>
+      {row.bar && <RowBar heading={heading} words={words} goal={goal} longest={longest} inCard />}
+    </span>;
+  };
   // ED-PROTO-JEDNAKO (L6): the prototype's order (rail.js `railA`): the head, "Traži naslov", the thesis, the work's title
   // (level 1, no number, `.rtitle`), then the chapters and subchapters; level 1 is not repeated among the rows.
   const titles = data.headings.filter(({ level }) => level === 1);
@@ -232,6 +246,8 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
     return { id: headingKey(heading), title: heading.title, parentId: parentHeading ? headingKey(parentHeading) : null };
   }), query).map(({ id }) => id));
   const shownRows = matching === null ? rows : rows.filter((heading) => matching.has(headingKey(heading)));
+  // ED-CIJELI §2.1 (layout B, prototype `.rbdet`): the chapter's details stand under its own row, not under the whole list.
+  const detailsRow = layout === "b" && sections.chapter !== undefined ? shownRows.find((heading) => heading === activeChapter) : undefined;
   // The prototype's `.rhead`: the word "Struktura", "Sklopi sve" as a word, then ≡ (only the headings) and ⧉ (copy the contents).
   const railHead = <>
     <div className="outline__head"><h2>{t.structureHeading}</h2>
@@ -251,7 +267,7 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
     {data.headings.length === 0 ? <p className="rail-empty">{w.structureEmpty}</p>
       : searching && shownRows.length === 0 ? <p className="rail-empty">{assistHr.jump.none}</p>
       : <ol className="outline">
-        {shownRows.map((heading) => <li key={headingKey(heading)} data-level={heading.level} className={`outline__item${row.bar && heading.level === 2 ? ` ${leftStyles.hasBar}` : ""}`}>
+        {shownRows.map((heading) => <Fragment key={headingKey(heading)}><li data-level={heading.level} className={`outline__item${row.bar && heading.level === 2 ? ` ${leftStyles.hasBar}` : ""}`}>
           {withKids.has(heading) && !searching && <Button tone="quiet" aria-expanded={!isFolded(heading)}
             aria-label={t.foldChapter(heading.title || messagesHr.outline.untitledHeading)} onClick={() => fold(heading)}>
             <span aria-hidden="true">{isFolded(heading) ? "▸" : "▾"}</span>
@@ -261,26 +277,32 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
           {more(heading)}
           {row.bar && heading.level === 2 && <RowBar heading={heading} words={wordsByPosition.get(heading.pos) ?? 0}
             goal={heading.id ? targets.get(heading.id) : undefined} longest={longest} />}
-        </li>)}
+        </li>
+          {heading === detailsRow && <li className={styles.rowDetails} data-row-details="">{sections.chapter}</li>}
+        </Fragment>)}
       </ol>}
   </>;
   // Layout c draws chapter cards in place of the list, under the same head (search, ≡, ⧉); a search shows the matching rows.
   const outline = <nav aria-label={messagesHr.outline.label}>
     {railHead}
     {sections.thesis}
-    {layout === "c" && !searching ? <ChapterCards outline={data} go={go} label={label} more={more} /> : list}
+    {layout === "c" && !searching ? <ChapterCards outline={data} go={go} label={label} more={more} meta={cardMeta} /> : list}
   </nav>;
 
+  // The foot stays outside the scrolling part (`data-rail-scroll`): the shell's CSS makes it a sibling under the scroll, so it
+  // never lies over the lowest controls (axe target-size: a button foot would obscure them at the top of the scroll).
   return <>
-    <div className={styles.panelHeading} data-rail-variant=""><span>{t.variants.left[layout]}</span>{settings}</div>
-    {layout === "b" ? <PanelTabs label={w.structureLabel} tabs={[{ id: "structure", label: w.structure, content: <>{sections.top}{outline}{sections.chapter}</> }, ...content]} /> : <>
-      {sections.top}
-      {outline}
-      {sections.chapter}
-      <div data-rail-sections="">
-        {content.map(({ id, label, content: section }) => <Details key={id} summary={label}>{section}</Details>)}
-      </div>
-    </>}
+    <div data-rail-scroll="">
+      <div className={styles.panelHeading} data-rail-variant=""><span>{t.variants.left[layout]}</span>{settings}</div>
+      {layout === "b" ? <PanelTabs label={w.structureLabel} tabs={[{ id: "structure", label: w.structure, content: <>{sections.top}{outline}{detailsRow === undefined && sections.chapter}</> }, ...content]} /> : <>
+        {sections.top}
+        {outline}
+        {sections.chapter}
+        <div data-rail-sections="">
+          {content.map(({ id, label, content: section }) => <Details key={id} summary={label}>{section}</Details>)}
+        </div>
+      </>}
+    </div>
     {sections.footer}
   </>;
 }

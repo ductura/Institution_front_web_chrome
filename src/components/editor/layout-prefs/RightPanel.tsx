@@ -10,7 +10,7 @@ import { editorPanelLayoutsHr as t, messagesHr } from "@/lib/i18n/messages.hr";
 import { useLocalEditor } from "../LocalDocument";
 import styles from "../SidePanels.module.css";
 import { useContextAlerts } from "./context-alerts";
-import { GroupCountReport, OpenCommentsReport, blockingLabel, freshLabel, type CountedGroup, openCommentsLabel } from "./panel-counts";
+import { GroupCountReport, OpenCommentsReport, blockingLabel, freshAlertLabel, freshLabel, type CountedGroup, openCommentsLabel } from "./panel-counts";
 import { RIGHT_GROUPS, type PanelGroup, type PanelLayout } from "./preferences";
 
 const icons = {
@@ -28,7 +28,7 @@ export type RightSections = Partial<Record<PanelGroup, ReactNode>> & {
   hints?: ReactNode;
 };
 
-function ChapterContext({ openGroup, comments, hints }: { openGroup: (group: PanelGroup) => void; comments?: ReactNode; hints?: ReactNode }) {
+function ChapterContext({ openGroup, comments, hints, fresh = 0 }: { openGroup: (group: PanelGroup) => void; comments?: ReactNode; hints?: ReactNode; fresh?: number }) {
   const editor = useLocalEditor();
   const chapter = useEditorState({ editor, selector: ({ editor: instance }) => {
     if (!instance || instance.isDestroyed) return null;
@@ -45,7 +45,9 @@ function ChapterContext({ openGroup, comments, hints }: { openGroup: (group: Pan
     });
     return { title: `${heading.number}. ${heading.title || messagesHr.outline.untitledHeading}`, lines };
   } });
-  const alerts = useContextAlerts();
+  const reported = useContextAlerts();
+  // prune.js `ctxAlerts`: what the mentor wrote since the last look is counted by the panel itself, and shown first.
+  const alerts = fresh > 0 ? [{ key: "fresh", group: "work" as const, text: freshAlertLabel(fresh) }, ...reported] : reported;
 
   return <>
     <div className={styles.chapterContext}>
@@ -113,7 +115,7 @@ export function RightPanel({ layout, sections = {}, settings, selection: asked, 
         </> : <span>{t.variants.right.b}</span>}
       </div>
       {selection ? view(selection) : <div className={styles.rightContent} data-panel-content="">
-        <ChapterContext openGroup={onSelect} comments={sections.comments} hints={sections.hints} />
+        <ChapterContext openGroup={onSelect} comments={sections.comments} hints={sections.hints} fresh={fresh} />
         <h2>{t.wholeWork}</h2>
         <div className={styles.workGroups}>
           {groups.map((group) => <Button key={group} tone="quiet" onClick={() => onSelect(group)}>{label(group)}{badge(group)}</Button>)}

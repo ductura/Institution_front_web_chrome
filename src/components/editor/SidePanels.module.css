@@ -214,3 +214,11 @@
 @media (max-width: 640px) {
   .density[data-density="dense"] :global(.outline__link) { min-height: 40px; }
 }
+
+/* ED-CIJELI §2.1 layout C (prototype `.rcc`, `.rcm`, `.rbar`): a chapter card's words against the goal, and its bar, under the title. */
+.cardBody { display: grid; gap: 2px; min-inline-size: 0; }
+.cardMeta { display: grid; gap: 4px; }
+.cardMeta small { font-size: 11.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.cardMeta .cardBar { position: static; display: block; inset: auto; margin: 2px 0 0; }
+/* Layout B (prototype `.rbdet`): the active chapter's details stand under its own row. */
+.rowDetails { list-style: none; margin: 0 0 6px; padding: 4px 8px 6px 26px; }

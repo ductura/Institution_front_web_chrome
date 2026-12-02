@@ -46,3 +46,8 @@ export function freshLabel(count: number): string {
 export function blockingLabel(count: number): string {
   return `${count} ${count === 1 ? "stavka blokira" : "stavki blokira"} predaju`;
 }
+
+/** ED-CIJELI §2.1 (prototype prune.js `ctxAlerts`): the alert row's line for what the mentor wrote after this person last looked. */
+export function freshAlertLabel(count: number): string {
+  return `${count} ${pluralHr(count, "nova poruka ili zahtjev", "nove poruke ili zahtjeva", "novih poruka ili zahtjeva")} od mentora`;
+}

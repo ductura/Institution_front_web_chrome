@@ -80,7 +80,8 @@ export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds
           <Button tone="quiet" aria-pressed={!wholeWork} onClick={() => setWholeWork(false)}>{t.scopeChapter}</Button>
           <Button tone="quiet" aria-pressed={wholeWork} onClick={() => setWholeWork(true)}>{t.scopeWork}</Button>
         </div>
-        {here < 0 && !wholeWork && <p role="status">{t.noChapter}</p>}
+        {here < 0 && !wholeWork && <p role="status" className="rpwhere">{t.noChapter}</p>}
+        {here >= 0 && !wholeWork && <p className="rpwhere" data-scope-where="">{doc.chapters[here]!.number} {doc.chapters[here]!.title}</p>}
       </>}
       {!own && <Counters doc={doc} scope={scope} wordRange={wordRange} />}
       {uputeCard}
