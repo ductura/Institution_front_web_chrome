@@ -161,7 +161,7 @@ for (const [name, declaration, words, missing] of [
     // P-16: the mentor's proofs and the faculty's form from the server, the rules said honestly.
     await expect(dialog.getByText("Još 1 od 2 čeka potvrdu.", { exact: true })).toBeVisible();
     await expect(dialog.getByText("Obrazac izjave: test-izjava, verzija 1.", { exact: true })).toBeVisible();
-    await expect(dialog.getByText("Provjera pravila fakulteta još nije dostupna.", { exact: true })).toBeVisible();
+    await expect(dialog.getByText("Čeka Poslužitelja: pravila fakulteta student ne može pročitati.", { exact: true })).toBeVisible();
     await axe(page, info, `proba-${name}`);
   });
 }
