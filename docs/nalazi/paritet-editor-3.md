@@ -261,8 +261,8 @@ Metoda: retci „odstupa” i „nedostaje” (i NOVO s tim ocjenama) iz dijela 
 | C-44 | nedostaje | odstupa | packages/app/src/host/editor/bibliography/student/StudentBibliographyHost.tsx:325-328 | Skeniranje je odabir slike (input capture), ISBN se samo ispiše (scanFound); brzi unos se ne popunjava. |
 | C-45 | odstupa | odstupa | packages/app/src/host/editor/sources-mention/SourcesMention.tsx (nema „via”) | Polje „cit. prema” nije spojeno u popover. |
 | C-46 | odstupa | odstupa | src/…/marks/MarksHost.tsx:27,167 („marks-need-proof”); teacher/guidance.ts:65 | Mentorska strana postoji. Student ne vidi zahtjev. |
-| C-47 | nedostaje | odstupa | bibliography/student/StudentBibliographyHost.tsx:174 | Odjeljak i dalje kaže „zasad nisu dostupne”. |
-| C-48 | odstupa | odstupa | sources-mention/LiteratureList.tsx:1 | Obvezna literatura i mrežni izvori nedostaju. |
+| C-47 | postoji | postoji | bibliography/student/StudentBibliographyHost.tsx:308-318 (Unavailable); proof-requests/ProofRequests.tsx:79 (RecommendedSources) | Preporuke mentora čitaju se uživo (zadatak) uz poštenu poruku o grešci, ponovni pokušaj i stanje „odjavljen”. Tekst „zasad nisu dostupne” ostaje samo kad nema zadatka (assignmentId). |
+| C-48 | postoji | odstupa | sources-mention/LiteratureList.tsx:94; sources-mention/RequiredLiterature.tsx | Obvezna literatura predmeta čita se uživo (courseId) i prikazuje u kartici Literatura i u odjeljku preporuka. Mrežni izvori (pretraga weba) nemaju rutu u ugovoru, pa ostaju nedostupni. |
 | C-49 | nedostaje | nedostaje | git grep „srcPlan”/„srcKeep” bez pogotka | Nije nađen. |
 | C-51 | nedostaje | odstupa | bibliography/student/messages.hr.ts:43 („Pregled literature”); StudentBibliographyHost.tsx:160 | Tablica postoji, popis konzultirane literature nije nađen. |
 | C-52 | odstupa | odstupa | source-notebook/SourceNotebookHost.tsx:18 | Stvaranje bilješke iz potvrde nije nađeno. |

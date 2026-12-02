@@ -4,7 +4,6 @@ import { Button, Dialog, type SourceDraft, type SourceFormAction } from "@ductur
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 
-import { CitationPopover } from "@/components/editor/citations/CitationPopover";
 import { citationRange, insertCitation } from "@/components/editor/citations/citation-document";
 import { useLocalEditor, useLocalSignedOut } from "@/components/editor/LocalDocument";
 import { QuickSource } from "@/components/editor/sources/quick-source/QuickSource";
@@ -15,7 +14,7 @@ import { useSlashCommands } from "../slash-commands";
 import { loadNotebook } from "../source-notebook/notebook";
 import { CitationLabels } from "./CitationLabels";
 import { NEW_SOURCE_REQUEST } from "./new-source-request";
-import { addSourceAt, jumpTo, mentionSources, nextPlace, unsourcedCitationPlaces, type MentionNote } from "./mention-model";
+import { addSourceAt, mentionSources, unsourcedCitationPlaces, type MentionNote } from "./mention-model";
 import { sourcesMentionHr as t } from "./messages.hr";
 
 /** Notes are read for the first sources only: a long bibliography must not start hundreds of requests (as the notebook). */
@@ -51,8 +50,7 @@ function useRead(editor: LocalEditor): Read {
 
 /**
  * The "@" and "/" menus of the editor with the sources of the work (E§2.2, PARITET E 2): "@" lists up to 8 sources
- * and their notes, "Dodaj novi izvor…" opens the quick source dialog, the "Navod" button inserts a citation from the
- * list, and the line under the sheet counts citations left as "[izvor]" and jumps to the next one.
+ * and their notes, "Dodaj novi izvor…" opens the quick source dialog, Umetni (toolbar) opens the same list.
  * ED-34 (P2-9): `/podrijetlo` (group Rad) opens the work's provenance page through `openOrigin`.
  */
 export function SourcesMention({ documentId, openOrigin, assignmentId }: { documentId: string; openOrigin?: () => void; assignmentId?: string }) {
@@ -118,21 +116,13 @@ export function SourcesMention({ documentId, openOrigin, assignmentId }: { docum
     // ED-46 (P2-18): "/fusnota" and "/ref" come from the toolbar's Umetni dialogs (slash-commands).
     commands: { ...offered, ...(openOrigin ? { podrijetlo: openOrigin } : {}) },
   };
-  const places = read.places;
-  const next = nextPlace(places, editor.state.selection.from);
 
   return <>
     <CitationLabels editor={editor} assignmentId={assignmentId} />
     <TriggerPopover editor={editor} sources={items} actions={actions} />
-    <div role="group" aria-label={t.plainCount(places.length)}>
-      <CitationPopover editor={editor} sources={ids.map((s) => ({ id: s.id, label: s.label }))}
-        onNewSource={editor?.isEditable ? () => setQuick({ author: "" }) : undefined} />
-      <span role="status">{t.plainCount(places.length)}</span>
-      {next !== null && <Button tone="quiet" onClick={() => { editor.view.dispatch(jumpTo(editor.state, next)); editor.commands.focus(); }}>
-        {t.plainNext}
-      </Button>}
-      {problem && <p role="alert">{t[problem]}</p>}
-    </div>
+    {/* ED-CIJELI: no "Navod" button and no counter inside the sheet (the prototype has none there): Navod is in Umetni and
+        "@", the count and "Pokaži" are in the Literatura card (LiteratureList). Only a failed write is said here. */}
+    {problem && <p role="alert">{t[problem]}</p>}
     {/* Under <body>, not in the sheet: the white sheet sets its own ink but no raised surface (tokens.test.ts),
         so a dialog inside it would put the sheet's dark ink on the theme's dark dialog. */}
     {createPortal(<Dialog open={quick !== null} title={t.quickTitle} onClose={() => setQuick(null)}
