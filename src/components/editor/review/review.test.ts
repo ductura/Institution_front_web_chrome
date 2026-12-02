@@ -92,6 +92,24 @@ describe("the checks", () => {
     expect(notes([])).toEqual([]);
   });
 
+  it("ED-CIJELI B41: scope against the task range, abstract and keyword counts", () => {
+    const base = [h("Uvod"), p(words(10), "u", 1), h("Zaključak"), p(words(10), "z", 1)];
+    const run = (inputs: BlockInput[], range: { min: number | null; max: number | null } | null) => {
+      const found = runChecks(reviewDocOf(inputs), ["str"], { wordRange: range });
+      return found.map((f) => detailOf(f));
+    };
+    expect(run(base, { min: 100, max: null })).toEqual([expect.stringContaining("Rad ima 78 riječi manje")]);
+    expect(run(base, { min: null, max: 15 })).toEqual([expect.stringContaining("više od zadanog")]);
+    expect(run(base, { min: 10, max: 500 })).toEqual([]);
+    expect(run(base, null)).toEqual([]);
+    expect(run([h("Sažetak"), p(words(20), "s", 1), ...base], null)).toEqual([expect.stringContaining("Sažetak ima 20 riječi")]);
+    expect(run([...base, p("Ključne riječi: a, b", "k")], null)).toEqual([expect.stringContaining("Ključnih riječi je 2")]);
+    expect(run([...base, p("Ključne riječi: a, b, c", "k")], null)).toEqual([]);
+    const fig = (titled: boolean): BlockInput => ({ kind: "other", text: "", id: "t1", figure: { kind: "table", titled, sourced: false } });
+    expect(run([...base, fig(false)], null)).toEqual([expect.stringContaining("Tablica nema naslov")]);
+    expect(run([...base, fig(true)], null)).toEqual([]);
+  });
+
   it("ED-CIJELI D60: finds a claim without a source, an undefined term, a bare abbreviation and a missing transition", () => {
     expect(only("claim", [p("Istraživanja pokazuju da je tako.", "a")])).toHaveLength(1);
     expect(only("claim", [p("Istraživanja pokazuju da je tako (Autor 2020).", "a")])).toHaveLength(0);

@@ -100,6 +100,8 @@ export function FormulaDialog({ open, kind, initialTex = "", onConfirm, onClose 
           ? <span dangerouslySetInnerHTML={{ __html: preview.html }} />
           : <span>{t.previewEmpty}</span>}
       </div>
+      {/* ED-CIJELI N-08: the Word (OMML) form of a formula is made by the server from the saved version. */}
+      <p data-formula-word-waiting="">{t.wordWaiting}</p>
     </Dialog>
   );
 }

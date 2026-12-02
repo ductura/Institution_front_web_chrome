@@ -79,7 +79,16 @@ export const reviewMessagesHr = {
     strNoIntro: "Nedostaje poglavlje Uvod: rad počinje uvodom s ciljem i pitanjem.",
     strNoConclusion: "Nedostaje poglavlje Zaključak: rad završava odgovorom na pitanje iz uvoda.",
     strNoCite: "Poglavlje nema nijedan navod; tvrdnje traže izvor.",
+    scopeUnder: "Rad ima {n} riječi manje od zadanog opsega.",
+    scopeOver: "Rad ima {n} riječi više od zadanog opsega.",
+    abstractShort: "Sažetak ima {n} riječi; očekuje se 150 do 300.",
+    abstractLong: "Sažetak ima {n} riječi; očekuje se 150 do 300.",
+    noCaptionTable: "Tablica nema naslov; upišite ga da se može numerirati i spomenuti u tekstu.",
+    noCaptionImage: "Slika nema naslov; upišite ga da se može numerirati i spomenuti u tekstu.",
+    keywords: "Ključnih riječi je {n}; očekuje se 3 do 5.",
   },
+  /** Not known on the client; shown once in the Pregled list instead of a finding. */
+  waiting: "Čeka Poslužitelja: opseg po poglavljima i izvore koje rad ne navodi provjerava poslužitelj; ovdje se ne mogu provjeriti.",
   digest: {
     title: "Sažetak rada",
     untitled: "Rad bez naslova",

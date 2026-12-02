@@ -240,12 +240,49 @@ function documentChecks(doc: ReviewDoc, enabled: ReadonlySet<CheckId>): { kind: 
   return out;
 }
 
+/** ED-CIJELI B41: the task's word range, as the client reads it from the work's task. */
+export type CheckOptions = { readonly wordRange?: { readonly min: number | null; readonly max: number | null } | null };
+
+const ABSTRACT_RANGE = { min: 150, max: 300 } as const;
+const KEYWORD_RANGE = { min: 3, max: 5 } as const;
+
+/**
+ * ED-CIJELI B41 (prototype runChecks): scope against the task, the abstract (150 to 300 words, the chapter
+ * "Sažetak") and the keywords (3 to 5, a paragraph "Ključne riječi: a, b, c"), all read from the document itself.
+ * A missing abstract or keywords line says nothing: the client cannot tell whether the work needs one.
+ */
+function structureChecks(doc: ReviewDoc, options: CheckOptions): { kind: CheckId; block: number; hit: Hit }[] {
+  const out: { kind: CheckId; block: number; hit: Hit }[] = [];
+  const first = doc.chapters[0]?.block ?? 0;
+  const range = options.wordRange ?? null;
+  if (range !== null && doc.blocks.length > 0) {
+    const words = doc.blocks.reduce((sum, b) => sum + wordCount(b.text), 0);
+    if (range.min !== null && words < range.min) out.push({ kind: "str", block: first, hit: { excerpt: String(words), note: `scopeUnder:${range.min - words}` } });
+    if (range.max !== null && words > range.max) out.push({ kind: "str", block: first, hit: { excerpt: String(words), note: `scopeOver:${words - range.max}` } });
+  }
+  const abstract = doc.chapters.find((c) => /^(sažetak|abstract)$/iu.test(c.title.trim()));
+  if (abstract) {
+    const words = doc.blocks.slice(abstract.block + 1, abstract.end).reduce((sum, b) => sum + wordCount(b.text), 0);
+    if (words > 0 && words < ABSTRACT_RANGE.min) out.push({ kind: "str", block: abstract.block, hit: { excerpt: shorten(abstract.title), note: `abstractShort:${words}` } });
+    if (words > ABSTRACT_RANGE.max) out.push({ kind: "str", block: abstract.block, hit: { excerpt: shorten(abstract.title), note: `abstractLong:${words}` } });
+  }
+  doc.blocks.forEach((block, index) => {
+    // ED-CIJELI D65: a table or an image needs a title, the caption its number and the references come from.
+    if (block.figure && !block.figure.titled) out.push({ kind: "str", block: index, hit: { excerpt: block.figure.kind === "table" ? "Tablica" : "Slika", note: `noCaption:${block.figure.kind}` } });
+    const m = /^\s*(?:ključne riječi|keywords)\s*:\s*(.+)$/iu.exec(block.text);
+    if (!m) return;
+    const count = m[1]!.split(/[,;]/u).map((s) => s.trim()).filter((s) => s !== "").length;
+    if (count < KEYWORD_RANGE.min || count > KEYWORD_RANGE.max) out.push({ kind: "str", block: index, hit: { excerpt: shorten(block.text), note: `keywords:${count}` } });
+  });
+  return out;
+}
+
 /**
  * Every finding of the document for the enabled checks, in document order.
  * `enabled` is the list the server sent; unknown ids are dropped, and `null`
  * (no list yet or none readable) runs every check this build has.
  */
-export function runChecks(doc: ReviewDoc, enabled: readonly string[] | null): Finding[] {
+export function runChecks(doc: ReviewDoc, enabled: readonly string[] | null, options: CheckOptions = {}): Finding[] {
   const kinds = new Set<CheckId>(enabled === null ? CHECK_IDS : knownCheckIds(enabled));
   const raw: { kind: CheckId; block: number; hit: Hit }[] = [];
   doc.blocks.forEach((block, index) => {
@@ -259,6 +296,7 @@ export function runChecks(doc: ReviewDoc, enabled: readonly string[] | null): Fi
     }
   });
   raw.push(...documentChecks(doc, kinds));
+  if (kinds.has("str")) raw.push(...structureChecks(doc, options));
   raw.sort((a, b) => a.block - b.block || CHECK_IDS.indexOf(a.kind) - CHECK_IDS.indexOf(b.kind));
 
   const seen = new Map<string, number>();

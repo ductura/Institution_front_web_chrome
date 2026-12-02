@@ -29,9 +29,13 @@ export function detailOf(finding: Finding): string {
         return fill(kind === "table" ? t.detail.refOrderTable : kind === "figure" ? t.detail.refOrderFigure : t.detail.refOrderChart, { n: n ?? "" });
       }
       return fill(t.detail.refMissing, { n: note.replace("missing:", "") });
-    case "str":
+    case "str": {
+      const [tag, n = ""] = note.split(":");
+      if (tag === "noCaption") return n === "table" ? t.detail.noCaptionTable : t.detail.noCaptionImage;
+      if (tag === "scopeUnder" || tag === "scopeOver" || tag === "abstractShort" || tag === "abstractLong" || tag === "keywords") return fill(t.detail[tag], { n });
       return note === "empty" ? t.detail.strEmpty : note === "single" ? t.detail.strSingle : note === "long" ? t.detail.strLong
         : note === "noIntro" ? t.detail.strNoIntro : note === "noConclusion" ? t.detail.strNoConclusion : note === "noCite" ? t.detail.strNoCite : t.detail.strPunct;
+    }
     default: return fill(t.detail[finding.kind], { note });
   }
 }
