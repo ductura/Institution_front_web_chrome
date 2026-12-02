@@ -42,6 +42,7 @@ import { AssistantRules, NoticeInstructions } from "../editor/assistant-rules/As
 import { AssistantChat } from "../editor/assistant-chat/AssistantChat";
 import PdfExport from "../editor/export/PdfExport";
 import { StatusExtras, beforeSubmissionFor, rehearsalSupplementsFor } from "../editor/status/StatusExtras";
+import { ChapterHints } from "../editor/right/ChapterHints";
 import { PregledHost } from "../editor/right/PregledHost";
 import { MentorMount } from "../editor/right/MentorMount";
 import { DeclarationHost } from "../editor/right/DeclarationEntry";
@@ -196,6 +197,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               // PIL-K-KOMENTARI-EDITOR: the Comments card over the real port, in place of the old CommentPanel.
               comments: ({ editor, documentId, session, submitted, signedOut }) =>
                 <CommentsHost editor={editor} documentId={documentId} session={session} submitted={submitted} signedOut={signedOut} />,
+              hints: ({ editor, scope }) => <ChapterHints editor={editor} scope={scope} workId={assignmentId} />,
               // ED-09 (NF2-P9): the assignment's rules under the Asistent card, its instructions in "Prvi redak".
               assistant: ({ submitted, signedOut, scope }) => <>
                 <AssistantChat assignmentId={assignmentId} scope={scope} readOnly={submitted || signedOut} />

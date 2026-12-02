@@ -21,3 +21,20 @@ export function openCommentsLabel(count: number): string {
   const { one, few, many } = t.openComments;
   return pluralHr(count, one, few, many).replace("{count}", String(count));
 }
+
+/**
+ * ED-CIJELI plan step 7 (prototype right.js `badge`, `RP.radBadge`): the count beside the "Mentor i predaja" tab, the
+ * messages and requests the other side wrote after this person last looked. Reported by the card that reads them;
+ * like the comments count, it leaves with the card.
+ */
+export const GroupCountReport = createContext<(group: "work", count: number) => void>(() => undefined);
+
+export function useReportGroupCount(group: "work", count: number): void {
+  const report = useContext(GroupCountReport);
+  useEffect(() => { report(group, count); }, [report, group, count]);
+  useEffect(() => () => report(group, 0), [report, group]);
+}
+
+export function freshLabel(count: number): string {
+  return `${count} ${count === 1 ? "novo" : "novih"}`;
+}

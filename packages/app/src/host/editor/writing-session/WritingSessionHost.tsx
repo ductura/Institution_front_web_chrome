@@ -3,12 +3,13 @@
 // ED-77 (paritet, prototip tools.js „DANAŠNJA SESIJA”): the footer of the right panel. Without a session it offers
 // "Započni sesiju pisanja"; the dialog sets a small goal; while it runs the footer shows words and minutes against
 // the goal, and "Završi" opens the summary by chapter with the last sessions. Kept on this device, per person.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button, Dialog, SegmentedControl } from "@ductura/ui";
 import type { useLocalEditor } from "@/components/editor/LocalDocument";
 
 import { readReviewDoc } from "../../../../../../src/components/editor/review/model";
 import { momentHr } from "../../student/work/frame";
+import { WRITING_SESSION_EVENT } from "./session-request";
 import { writingSessionHr as t } from "./messages.hr";
 import {
   appendLog, DEFAULT_GOAL, loadLog, loadSession, MINUTE_GOALS, minutesOf, recentSessions, saveSession, startSession,
@@ -65,6 +66,13 @@ export function WritingSessionHost({ editor, scope, workId, readOnly }: {
     setSession(loadSession(storage, scope, workId));
     setLog(loadLog(storage, scope, workId));
   }, [scope, workId]);
+  // The palette's request: with no session it opens the goal dialog, with one running it ends it.
+  const act = useRef<(kind: unknown) => void>(() => undefined);
+  useEffect(() => {
+    const on = (event: Event) => act.current((event as CustomEvent<unknown>).detail);
+    window.addEventListener(WRITING_SESSION_EVENT, on);
+    return () => window.removeEventListener(WRITING_SESSION_EVENT, on);
+  }, []);
   const words = useWords(editor, session !== null);
   const now = useNow(session !== null);
   if (readOnly) return null;
@@ -85,6 +93,11 @@ export function WritingSessionHost({ editor, scope, workId, readOnly }: {
     saveSession(storage, scope, workId, null);
     setSession(null);
     setSummary(done);
+  };
+
+  act.current = (kind) => {
+    if (kind === "start" && !session && editor) setAsking(true);
+    if (kind === "end" && session) finish();
   };
 
   return (

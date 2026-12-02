@@ -8,6 +8,7 @@ import { zagrebParts } from "@/components/summary/zagreb-time";
 
 import { useMentorRead, type MentorAccess } from "../milestones/useMentorRead";
 import { workMessagesHr as t } from "./messages.hr";
+import { useReportGroupCount } from "../../layout-prefs/panel-counts";
 import { freshMessageIds, readMessagesSeen, writeMessagesSeen } from "./seen";
 import styles from "./WorkMessages.module.css";
 
@@ -23,6 +24,9 @@ export function WorkMessages({ role, ...access }: MentorAccess & { role: WorkMes
   // ED-CIJELI D12: what the other side wrote after this reader last opened the list; read once per mount.
   const [seenAt] = useState(() => readMessagesSeen(access.documentId, role));
   const fresh = useMemo(() => freshMessageIds(messages, role, seenAt), [messages, role, seenAt]);
+
+  // ED-CIJELI D12: the count beside the Mentor tab (prototype radBadge); leaves with the list.
+  useReportGroupCount("work", fresh.size);
 
   const send = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
