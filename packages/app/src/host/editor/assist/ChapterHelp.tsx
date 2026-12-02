@@ -73,7 +73,7 @@ export function ChapterHelp(props: ChapterHelpProps) {
         <Details summary={t.chapter.plan(plan.length)}>
           {plan.length === 0 ? <p>{t.chapter.planIntro}</p> : (
             <ul>{plan.map((item) => (
-              <li key={item}>{item}{agg.words >= 150 && <small> · {planItemInText(item, agg.text, norm) ? t.chapter.planIn : t.chapter.planNot}</small>}</li>
+              <li key={item}>{item}{agg.words >= 150 && <small>, {planItemInText(item, agg.text, norm) ? t.chapter.planIn : t.chapter.planNot}</small>}</li>
             ))}</ul>
           )}
           {editable && <Button tone="quiet" onClick={() => { setDraft(plan.join("\n")); setDialog("plan"); }}>{plan.length === 0 ? t.chapter.planWrite : t.chapter.planEdit}</Button>}

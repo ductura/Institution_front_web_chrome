@@ -70,7 +70,7 @@ function CitationForm({ sources, recent, pending, error, onCancel, onInsert, onN
     if (selected && !pageError && !viaError && !onInsert(selected, page, via)) setFailed(true);
   }}>
     {selected ? <>
-      <p>{selected.label}{selected.description && ` · ${selected.description}`}</p>
+      <p>{selected.label}{selected.description && `, ${selected.description}`}</p>
       <TextField label={t.page} placeholder={t.pageHint} value={page} error={pageError}
         onChange={(event) => setPage(event.currentTarget.value)} />
       {viaSupported && <>

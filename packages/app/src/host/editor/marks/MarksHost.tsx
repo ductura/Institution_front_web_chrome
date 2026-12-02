@@ -268,7 +268,7 @@ export function MarksHost() {
           {pick.at.length > 1 ? (
             <ul>{pick.at.map((p) => (
               <li key={`${p.kind}:${p.from}`}>
-                <Button tone="quiet" onClick={() => go(p)}>{p.name} <span className={styles.level}>· {t.levelNames[p.level]} · {t.open}</span></Button>
+                <Button tone="quiet" onClick={() => go(p)}>{p.name} <span className={styles.level}>, {t.levelNames[p.level]}, {t.open}</span></Button>
               </li>))}
             </ul>
           ) : <MarkActions place={pick.at[0]!} more={hasNext(places, pick.at[0]!.kind)}

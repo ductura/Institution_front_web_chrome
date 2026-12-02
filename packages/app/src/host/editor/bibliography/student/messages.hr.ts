@@ -2,8 +2,8 @@
 export const bibliographyStudentHr = {
   heading: "Stanje literature",
   empty: "U radu još nema izvora.",
-  summary: (total: number, cited: number, proofs: number) => `${total} izvora · citirano ${cited} · s potvrdom ${proofs}`,
-  summaryNoProofs: (total: number, cited: number) => `${total} izvora · citirano ${cited}`,
+  summary: (total: number, cited: number, proofs: number) => `${total} izvora, citirano ${cited}, s potvrdom ${proofs}`,
+  summaryNoProofs: (total: number, cited: number) => `${total} izvora, citirano ${cited}`,
   // State of a source (tools.js srcState).
   stateLabel: "Stanje izvora",
   stateGet: "Treba nabaviti",
