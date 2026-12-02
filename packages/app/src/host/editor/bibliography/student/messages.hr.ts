@@ -99,5 +99,8 @@ export const bibliographyStudentHr = {
   planRemove: (number: string, label: string) => `Makni ${number}. poglavlje iz plana za ${label}`,
   planChapter: (number: string, title: string) => `${number}. ${title}`,
   planGaps: (n: number) => `Planirano za poglavlja, još nije citirano (${n})`,
+  keepConsulted: "Nije citiran: ostavi u popisu kao konzultiranu literaturu",
+  consultedHeading: "Konzultirana literatura",
+  keepDevice: "Popis konzultirane literature čuva se samo na ovom uređaju.",
   planDevice: "Plan se čuva samo na ovom uređaju.",
 } as const;

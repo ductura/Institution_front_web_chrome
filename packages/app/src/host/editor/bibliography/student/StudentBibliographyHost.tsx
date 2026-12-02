@@ -18,6 +18,7 @@ import { RequiredLiterature } from "../../sources-mention/RequiredLiterature";
 import { useInstitutionStyle } from "../../citation-styles/use-institution-style";
 import { bibliographyStudentHr as t } from "./messages.hr";
 import { readStates, stateCounts, toggleState, writeStates, type SourceState, type SourceStates } from "./source-state";
+import { consulted, readKeep, toggleKeep, writeKeep, type SourceKeep } from "./source-keep";
 import { planChapters, planGaps, plannedChapters, readPlan, togglePlan, writePlan, type PlanChapter, type SourcePlan } from "./source-plan";
 
 type Editor = NonNullable<ReturnType<typeof useLocalEditor>>;
@@ -96,6 +97,12 @@ function Bibliography({ documentId, editor, proofCounts, assignmentId, courseId,
     writePlan(documentId, result);
   };
 
+  // ED-CIJELI (C-49, prototype srcKeep): uncited sources kept as consulted literature, on this device.
+  const [keep, setKeep] = useState<SourceKeep>(() => readKeep(documentId));
+  useEffect(() => setKeep(readKeep(documentId)), [documentId]);
+  const flipKeep = (id: string) => { const result = toggleKeep(keep, id); setKeep(result); writeKeep(documentId, result); };
+  const consultedList = useMemo(() => consulted(stats, keep), [stats, keep]);
+
   const counts = stateCounts(sources.map((s) => s.id), states);
   const shown = stats.filter((s) => filter === "all" || (filter === "get" ? states[s.id] === "get"
     : states[s.id] !== undefined && states[s.id] !== "read"));
@@ -173,10 +180,21 @@ function Bibliography({ documentId, editor, proofCounts, assignmentId, courseId,
           <Button tone="quiet" onClick={() => void copyCite(citationToCopy(json, style.style, s.id), setMessage)}>{t.copyCite}</Button>
         </div>
         {s.places.length > 0 && <Where places={s.places} onJump={jump} onNext={() => next(s.id, s.places)} />}
+        {s.places.length === 0 && <label className={styles.row}>
+          <input type="checkbox" checked={keep[s.id] === true} disabled={!editable} onChange={() => flipKeep(s.id)} />
+          <span>{t.keepConsulted}</span>
+        </label>}
         {planHeads.length > 0 && <PlanRow source={s} plan={plan} chapters={planHeads} editable={editable} onFlip={flipPlan} />}
       </li>)}
     </ul>
     {planHeads.length > 0 && <p><small>{t.planDevice}</small></p>}
+    {consultedList.length > 0 && <section aria-label={t.consultedHeading}>
+      <h3>{t.consultedHeading}</h3>
+      <ul className={styles.list} data-consulted="">
+        {consultedList.map((s) => <li key={s.id} className={styles.item}><strong>{s.label}</strong><span>{s.title}</span></li>)}
+      </ul>
+      <p><small>{t.keepDevice}</small></p>
+    </section>}
 
     {chapters.length > 0 && <Details summary={t.byChapter}>
       <ul className={styles.list} data-sources-by-chapter>

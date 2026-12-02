@@ -31,6 +31,8 @@ export type SourceProofsPanelProps = {
   /** The student may attach (not submitted, not the teacher's view). */
   editable: boolean;
   deps: ProofsDeps;
+  /** ED-CIJELI (C-40): jumps to a citation of the source (and page) in the text; false when there is none. Absent: no button. */
+  onShowCitation?: (sourceId: string, page: string) => boolean;
 };
 
 type Load =
@@ -41,7 +43,7 @@ type Load =
 
 type Choice = { sourceId: string; label: string; kind: "camera" | "image" | "pdf" };
 
-export function SourceProofsPanel({ sources, citations, editable, deps }: SourceProofsPanelProps) {
+export function SourceProofsPanel({ sources, citations, editable, deps, onShowCitation }: SourceProofsPanelProps) {
   const headingId = useId();
   const [loads, setLoads] = useState<Readonly<Record<string, Load>>>({});
   const [capture, setCapture] = useState<Capture | null>(null);
@@ -227,7 +229,8 @@ export function SourceProofsPanel({ sources, citations, editable, deps }: Source
         onChange={(event) => { picked(event.target.files?.[0]); event.target.value = ""; }} />
       <ProofDialog state={capture} dispatch={dispatch} onSave={() => void save()} onCancel={cancel}
         onPdfPage={(n) => void showPdfPage(n)} onFind={() => void find()} />
-      {view && <ProofView {...view} deps={deps} onClose={() => setView(null)} />}
+      {view && <ProofView {...view} deps={deps} onClose={() => setView(null)}
+        onShow={onShowCitation ? () => { if (onShowCitation(view.proof.sourceId, view.proof.page)) setView(null); else setPanelError(t.noCitation); } : undefined} />}
     </section>
   );
 }
@@ -304,8 +307,8 @@ function ProofThumb({ proof, deps, onOpen }: { proof: SourceProof; deps: ProofsD
   );
 }
 
-function ProofView({ proof, picture: shown, label, deps, onClose }: {
-  proof: SourceProof; picture: ProofPicture | null; label: string; deps: ProofsDeps; onClose: () => void;
+function ProofView({ proof, picture: shown, label, deps, onClose, onShow }: {
+  proof: SourceProof; picture: ProofPicture | null; label: string; deps: ProofsDeps; onClose: () => void; onShow?: () => void;
 }) {
   // Opened before its thumbnail finished: the viewer reads the image itself (undefined while loading).
   const [picture, setPicture] = useState<ProofPicture | null | undefined>(shown ?? undefined);
@@ -316,7 +319,7 @@ function ProofView({ proof, picture: shown, label, deps, onClose }: {
     return () => { live = false; };
   }, [deps, proof, shown]);
   return (
-    <Dialog open title={t.viewTitle} onClose={onClose} actions={<Button onClick={onClose}>{t.close}</Button>}>
+    <Dialog open title={t.viewTitle} onClose={onClose} actions={<>{onShow && <Button tone="quiet" onClick={onShow}>{t.showCitation}</Button>}<Button onClick={onClose}>{t.close}</Button></>}>
       <p>{label}</p>
       <p className={styles.muted}>{t.viewMeta.replace("{page}", proof.page)}</p>
       {proof.note && <p>{t.viewNote.replace("{note}", proof.note)}</p>}

@@ -508,7 +508,7 @@ function ThreadHelp({ workId }: Props) {
 }
 
 /** ED-CIJELI (B90, prototype tools.js Bilježnica izvora): the notebook of the work's sources, under "Odloženo" in the left panel. */
-function NotebookMount({ documentId }: { documentId: string }) {
+export function NotebookMount({ documentId }: { documentId: string }) {
   const editor = useLocalEditor();
   const read = useEditorRead(editor, (e) => ({
     sources: documentSources({ attrs: { sources: e.state.doc.attrs.sources } }),

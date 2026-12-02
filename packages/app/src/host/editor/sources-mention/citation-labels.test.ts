@@ -1,0 +1,31 @@
+// ED-CIJELI (C-45): the in-text label of a citation, with and without "cit. prema"; every value is invented.
+import { getSchema } from "@tiptap/core";
+import { describe, expect, it } from "vitest";
+
+import { createEditorExtensionsV3 } from "../../../../../editor-core/src/editor/schema";
+import { citationStyleOf, DEFAULT_STYLE_ID } from "../citation-styles/catalog";
+import { citationLabels } from "./citation-labels";
+
+const schema = getSchema(createEditorExtensionsV3());
+const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const book = (id: string, name: string, year: number) => ({ id, type: "book", authors: [{ kind: "organization", name }], year, title: `Izmišljeni naslov ${name}`, place: "Izmišljeni grad", publisher: "Izmišljeni nakladnik" });
+const doc = (cites: Record<string, unknown>[]) => schema.nodeFromJSON({ type: "doc", attrs: { sources: [book(A, "Alfa", 2020), book(B, "Beta", 1973)] }, content: [
+  { type: "paragraph", attrs: { nodeId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" }, content: cites.flatMap((c) => [{ type: "citation", attrs: c }, { type: "text", text: " x" }]) },
+] });
+const style = citationStyleOf(DEFAULT_STYLE_ID)!;
+
+describe("citationLabels", () => {
+  it("draws the plain citation and puts 'cit. prema' inside the brackets", () => {
+    const labels = citationLabels(doc([{ sourceId: A, locator: null }, { sourceId: A, locator: null, via: "Beta, 1973" }]), style);
+    expect(labels).toHaveLength(2);
+    expect(labels[0]!.text).toMatch(/^\(.*Alfa.*2020.*\)$/);
+    expect(labels[1]!.text).toContain("cit. prema");
+    expect(labels[1]!.text.startsWith("(Beta, 1973, cit. prema")).toBe(true);
+  });
+  it("marks a citation of an unknown source as missing and a document without citations has no labels", () => {
+    const labels = citationLabels(doc([{ sourceId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", locator: null }]), style);
+    expect(labels[0]).toMatchObject({ missing: true, text: "(izvor nije u popisu)" });
+    expect(citationLabels(doc([]), style)).toEqual([]);
+  });
+});

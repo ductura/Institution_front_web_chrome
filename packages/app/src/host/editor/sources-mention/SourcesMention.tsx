@@ -13,6 +13,7 @@ import { documentSources } from "@/components/editor/sources/proofs/proof-source
 import { TriggerPopover } from "@/components/editor/triggers/TriggerPopover";
 import { useSlashCommands } from "../slash-commands";
 import { loadNotebook } from "../source-notebook/notebook";
+import { CitationLabels } from "./CitationLabels";
 import { NEW_SOURCE_REQUEST } from "./new-source-request";
 import { addSourceAt, jumpTo, mentionSources, nextPlace, unsourcedCitationPlaces, type MentionNote } from "./mention-model";
 import { sourcesMentionHr as t } from "./messages.hr";
@@ -54,7 +55,7 @@ function useRead(editor: LocalEditor): Read {
  * list, and the line under the sheet counts citations left as "[izvor]" and jumps to the next one.
  * ED-34 (P2-9): `/podrijetlo` (group Rad) opens the work's provenance page through `openOrigin`.
  */
-export function SourcesMention({ documentId, openOrigin }: { documentId: string; openOrigin?: () => void }) {
+export function SourcesMention({ documentId, openOrigin, assignmentId }: { documentId: string; openOrigin?: () => void; assignmentId?: string }) {
   // ED-14: "Brzi izvor" asks the server (`sources.lookup.post`); only the identifier is sent.
   const lookup = useMemo(() => createSourceLookup(), []);
   const editor = useLocalEditor();
@@ -121,6 +122,7 @@ export function SourcesMention({ documentId, openOrigin }: { documentId: string;
   const next = nextPlace(places, editor.state.selection.from);
 
   return <>
+    <CitationLabels editor={editor} assignmentId={assignmentId} />
     <TriggerPopover editor={editor} sources={items} actions={actions} />
     <div role="group" aria-label={t.plainCount(places.length)}>
       <CitationPopover editor={editor} sources={ids.map((s) => ({ id: s.id, label: s.label }))}

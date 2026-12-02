@@ -7,13 +7,13 @@
  * SidePanels, since it only passes props on.
  */
 
+import { TextSelection } from "@tiptap/pm/state";
 import { useEditorState } from "@tiptap/react";
 import { createElement as h, Fragment, useMemo } from "react";
 import { CITATION } from "@/editor";
 
 import { StudentBibliographyHost } from "../../../../../packages/app/src/host/editor/bibliography/student/StudentBibliographyHost";
 import { ProofRequests } from "../../../../../packages/app/src/host/editor/proof-requests/ProofRequests";
-import { SourceNotebookHost } from "../../../../../packages/app/src/host/editor/source-notebook/SourceNotebookHost";
 import { useLocalEditor, useLocalSignedOut } from "../../LocalDocument";
 import { citationRange } from "../../citations/citation-document";
 import { documentCitations, documentSources, type CitationPlace, type ProofSource } from "./proof-sources";
@@ -48,9 +48,29 @@ export function EditorSourceProofs({ assignmentId, documentId }: { assignmentId:
   return h(Fragment, null,
     h(ProofRequests, { assignmentId, sources: read.sources }),
     editor && !editor.isDestroyed && h(StudentBibliographyHost, { documentId, editor, assignmentId }),
-    editor && !editor.isDestroyed && h(SourceNotebookHost, {
-      documentId, editor, sources: read.sources, canInsert: read.canInsert, supported: Boolean(editor.schema.nodes[CITATION]),
+    // ED-CIJELI (B90): the notebook of sources lives in the left panel (left/LeftSectionsHost NotebookMount), as in the prototype.
+    h(SourceProofsPanel, {
+      sources: read.sources, citations: read.citations, editable: read.editable, deps,
+      // ED-CIJELI (C-40): the first citation of the source on the proof's page, else any citation of the source.
+      onShowCitation: (sourceId: string, page: string) => {
+        if (!editor || editor.isDestroyed) return false;
+        let found = -1;
+        let any = -1;
+        editor.state.doc.descendants((node, pos) => {
+          if (node.type.name !== CITATION) return found < 0;
+          if (node.attrs.sourceId === sourceId) {
+            if (any < 0) any = pos;
+            const locator = typeof node.attrs.locator === "string" ? node.attrs.locator : "";
+            if (found < 0 && locator !== "" && locator.split(/[-–,\s]/)[0] === page.split(/[-–,\s]/)[0]) found = pos;
+          }
+          return false;
+        });
+        const at = found >= 0 ? found : any;
+        if (at < 0) return false;
+        editor.view.dispatch(editor.state.tr.setSelection(TextSelection.near(editor.state.doc.resolve(at))).scrollIntoView());
+        editor.commands.focus();
+        return true;
+      },
     }),
-    h(SourceProofsPanel, { sources: read.sources, citations: read.citations, editable: read.editable, deps }),
   );
 }
