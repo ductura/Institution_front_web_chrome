@@ -93,7 +93,7 @@ export const marksHr = {
     noteWhere: "Gdje (poveznica ili naziv dokumenta)",
     noteWhereHint: "npr. https://… ili Kurikulum, str. 12",
     noteSave: "Spremi bilješku",
-    noteSaved: "Bilješka je spremljena na ovom uređaju, uz ovo mjesto.",
+    noteSaved: "Bilješka je zapisana na ovom uređaju, uz ovo mjesto.",
     noteOpen: "Otvori poveznicu",
   },
   // INVENTAR §2.6 text2 "Privatna bilješka" and level 4 marks are not drawn here: no API for private notes (Q-6),
