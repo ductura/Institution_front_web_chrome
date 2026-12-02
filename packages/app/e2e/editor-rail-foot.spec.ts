@@ -37,7 +37,11 @@ for (const height of [900, 560]) {
     await expect(foot).toContainText("riječi");
 
     // Open every section so that the scrolling part has something to scroll.
-    for (const summary of await rail.locator("[data-rail-sections] > details:not([open]) > summary").all()) await summary.click();
+    const closed = rail.locator("[data-rail-sections] > details:not([open]) > summary");
+    for (let left = await closed.count(); left > 0; left = await closed.count()) {
+      await closed.first().click();
+      await expect(closed).toHaveCount(left - 1);
+    }
     await scroll.evaluate((element) => { element.scrollTop = element.scrollHeight; });
 
     const boxes = await page.evaluate(() => {
