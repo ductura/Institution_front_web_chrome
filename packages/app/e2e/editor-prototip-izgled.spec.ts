@@ -427,8 +427,8 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     return { content: s.content, mask: s.maskImage || s.webkitMaskImage };
   }, which);
 
-  test("1440: the structure button is a masked icon and keeps its name and key", async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
+  test("1200: the structure button is a masked icon and keeps its name and key (hidden above 1250 px, as in the prototype)", async ({ page }) => {
+    await page.setViewportSize({ width: 1200, height: 900 });
     await open(page);
     await closeGuide(page);
     const button = page.locator('[data-editor-chrome] button[data-shell-icon="rail"]');
