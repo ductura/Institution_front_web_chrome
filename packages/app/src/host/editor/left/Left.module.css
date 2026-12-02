@@ -24,3 +24,12 @@
 .facts dt { font-size: 0.8125em; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-3, var(--ink-soft, inherit)); }
 .facts dd { margin: 0; }
 .facts dd[data-unavailable] { color: var(--ink-soft, inherit); }
+
+/* ED-CIJELI: the rail footer is a button like the prototype's `.rfoot`; the shell's data-rail-foot rule paints it. */
+.footButton {
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  border: 0;
+  color: inherit;
+}

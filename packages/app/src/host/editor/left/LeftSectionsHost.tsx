@@ -29,6 +29,7 @@ import {
   progressRatio, stashAdd, stashRemove, zagrebDay, type OwnDeadline,
 } from "./left-model";
 import { readMentorDates, type MentorDates, type MentorDatesCall } from "./mentor-dates";
+import { editorPanelLayoutsHr } from "@/lib/i18n/messages.hr";
 import { leftHr as t } from "./messages.hr";
 import { announceDeviceChange, useDeviceChange, useDeviceValue, useEditorRead, useWorkSnapshot } from "./use-left";
 import { HistorySection } from "./HistorySection";
@@ -76,7 +77,16 @@ function railFootLine(words: number, range: { min: number; max: number } | null,
 /** ED-37 (dio 3): the footer under the left panel's sections, read from the text as it is. */
 function RailFooter({ range, dueAt, now = new Date() }: Due & { range: { min: number; max: number } | null; now?: Date }) {
   const { total } = useWorkSnapshot();
-  return <p className={styles.muted} data-rail-foot="">{railFootLine(total, range, dueAt, now)}</p>;
+  // Prototype `.rfoot` is a button: it opens the "Napredak" section above it.
+  const openProgress = (event: { currentTarget: HTMLElement }) => {
+    const body = event.currentTarget.closest("[data-panel-scroll]") ?? event.currentTarget.ownerDocument;
+    const section = Array.from(body.querySelectorAll<HTMLDetailsElement>("[data-rail-sections] > details"))
+      .find((d) => d.querySelector("summary")?.textContent === editorPanelLayoutsHr.leftSections.progress);
+    if (!section) return;
+    section.open = true;
+    section.scrollIntoView?.({ block: "nearest" });
+  };
+  return <button type="button" className={styles.footButton} data-rail-foot="" onClick={openProgress}>{railFootLine(total, range, dueAt, now)}</button>;
 }
 const newId = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`);
 
