@@ -77,7 +77,9 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
 
   useDocumentTitle(resolved?.kind === "page" ? resolved.page : keepsSignIn && signedIn === null ? publicPage(route) : null, role, resolved?.kind === "notFound", detail);
 
-  if (session === null) return <RouteLoading label={hostText.loading} />;
+  if (session === null) return route === "/" && !keepsSignIn
+    ? <InstitutionLoading context={null} locale={catalogues.locale} />
+    : <RouteLoading label={hostText.loading} />;
   if (signedOutPage !== null && session.kind !== "signedIn") return <>{signedOutPage}</>;
   if (session.kind === "signedOut") return <RouteLoading label={hostText.signingIn} />;
   if (session.kind === "unavailable" && session.noRole === true) return <NoRoleScreen />;

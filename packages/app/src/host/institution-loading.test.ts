@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { findForbiddenTerms } from "../../../../scripts/forbidden-terms/terms.ts";
 import type { Session } from "../../../../src/client/api.ts";
-import { institutionLoadingContext, institutionLoadingText } from "./institution-loading";
+import { institutionLoadingContext, institutionLoadingText, entryLoadingText } from "./institution-loading";
 import { institutionBrand } from "./institution-branding";
 import { InstitutionLoading } from "./InstitutionLoading";
 
@@ -25,6 +25,20 @@ describe("institution loading", () => {
     expect(institutionLoadingContext(student, null, HOME)).toBeNull();
   });
 
+  it("starts with the actual Ductura mark and never renders a faculty asset before confirmation", () => {
+    for (const locale of ["hr", "en"] as const) {
+      const html = renderToStaticMarkup(createElement(InstitutionLoading, { context: null, locale }));
+      expect(html).toContain('data-confirmed="false"');
+      // Exact mark geometry is reused from the rail, rather than replaced with a spinner.
+      expect(html).toContain('M38 22 C104 22 104 98 38 98');
+      expect(html).toContain('role="status"');
+      expect(html).toContain(entryLoadingText(locale).preparing);
+      expect(html).not.toContain("<img");
+      expect(html).not.toContain("institution-branding/");
+      for (const value of Object.values(entryLoadingText(locale))) expect(findForbiddenTerms(value, locale)).toEqual([]);
+    }
+  });
+
   it("uses pilot display profiles and neutral fallback, with local logos only", () => {
     expect(institutionBrand("erf").mark).toBe("ERF");
     expect(institutionBrand("fpz").mark).toBe("FPZ");
@@ -36,6 +50,7 @@ describe("institution loading", () => {
     const context = institutionLoadingContext({ ...student, institutionSlug: "fpz" }, HOME, HOME)!;
     const html = renderToStaticMarkup(createElement(InstitutionLoading, { context, locale: "hr" }));
     expect(html).toContain("/aplikacija/institution-branding/fpz.png");
+    expect(html).toContain('data-confirmed="true"');
     expect(html).not.toContain("https://www.fpz");
   });
 
