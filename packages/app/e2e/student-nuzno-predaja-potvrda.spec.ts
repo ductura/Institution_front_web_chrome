@@ -142,14 +142,26 @@ test("PR-12: a failed download is one alert in the prototype's words", async ({ 
   await axe(page, info, "potvrda-preuzimanje-greska");
 });
 
-for (const width of [390, 1280]) {
-  test(`PR-18: steps 2 to 4 pass axe and the dialog „Predati rad?” is modal to assistive technology (${width} px)`, async ({ page }, info) => {
+for (const width of [320, 390, 1280]) {
+  test(`PR-18: submission steps remain a non-interactive ordered list and pass axe (${width} px)`, async ({ page }, info) => {
+    test.setTimeout(60_000); // Six axe scans across three steps and both themes.
     await page.setViewportSize({ width, height: 900 });
     await student(page, { declaration: DRAFT });
-    for (const step of ["izjava", "pregled", "slanje"] as const) {
+    const labels = ["1 Tekst", "2 Izjava", "3 Prije predaje", "4 Predaja", "5 Potvrda"] as const;
+    for (const [step, active] of [["izjava", 1], ["pregled", 2], ["slanje", 3]] as const) {
       await page.goto(`/aplikacija/rad/${T1}/predaja/${step}`);
-      await expect(main(page).getByRole("list", { name: "Koraci predaje" })).toBeVisible();
-      await axe(page, info, `korak-${step}-${width}`);
+      const nav = main(page).getByRole("list", { name: "Koraci predaje" });
+      await expect(nav).toBeVisible();
+      await expect(nav.getByRole("listitem")).toHaveText([...labels]);
+      await expect(nav.locator('li[aria-current="step"]')).toHaveText(labels[active]);
+      await expect(nav.getByRole("button")).toHaveCount(0);
+      await expect(nav.getByRole("link")).toHaveCount(0);
+      for (const theme of ["dark", "light"] as const) {
+        await setTheme(page, theme);
+        await expect.poll(() => nav.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+        expect((await nav.boundingBox())!.width).toBeLessThanOrEqual(width);
+        await axe(page, info, `korak-${step}-${width}-${theme}`);
+      }
     }
   });
 }
