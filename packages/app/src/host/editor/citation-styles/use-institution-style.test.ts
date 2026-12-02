@@ -22,8 +22,13 @@ describe("readInstitutionStyle", () => {
     }
   });
 
-  it("falls back to FPZG, marked as not available, for fusnote, an unknown id and a missing field", async () => {
-    for (const value of ["fusnote", "mla", 7, null, undefined]) {
+  it("returns the footnote system for fusnote (ED-CIJELI C-63), formatted with the FPZG style", async () => {
+    const out = await readInstitutionStyle(reply(200, config("fusnote")), ID);
+    expect(out).toEqual({ kind: "footnote", style: citationStyleOf("fpzg") });
+  });
+
+  it("falls back to FPZG, marked as not available, for an unknown id and a missing field", async () => {
+    for (const value of ["mla", 7, null, undefined]) {
       const out = await readInstitutionStyle(reply(200, config(value)), ID);
       expect(out, String(value)).toEqual({ kind: "fallback", id: "fpzg", style: citationStyleOf("fpzg") });
     }

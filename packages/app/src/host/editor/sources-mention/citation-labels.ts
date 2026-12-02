@@ -16,38 +16,49 @@ export type CitationLabel = { readonly pos: number; readonly size: number; reado
 const MISSING = "(izvor nije u popisu)";
 
 /** Labels of every citation of `doc`, in text order. A source the style cannot format is shown as missing, never invented. */
-export function citationLabels(doc: PmNode, style: CitationStyle): CitationLabel[] {
-  const places: { pos: number; size: number }[] = [];
+export function citationLabels(doc: PmNode, style: CitationStyle, footnote = false): CitationLabel[] {
+  const places: { pos: number; size: number; number: number }[] = [];
+  let number = 0;
   doc.descendants((node, pos) => {
-    if (node.type.name === "citation" && typeof node.attrs.sourceId === "string") places.push({ pos, size: node.nodeSize });
+    if (node.type.name === "footnote") number += 1;
+    if (node.type.name === "citation") {
+      number += 1;
+      if (typeof node.attrs.sourceId === "string") places.push({ pos, size: node.nodeSize, number });
+    }
     return node.type.name !== "citation";
   });
   if (places.length === 0) return [];
+  // ED-CIJELI (C-63, prototype acad.js .cfn / data-n): in the footnote system a citation is its note number, counted over
+  // citations and plain footnotes together. A source that is not in the list still gets its number (its note says so).
+  if (footnote) return places.map((p) => ({ pos: p.pos, size: p.size, text: String(p.number), missing: false }));
   const { citations } = styledLiterature(doc.toJSON(), style);
   const byIndex = new Map(citations.map((c) => [c.index, c.text]));
   return places.map((place, index) => {
     const text = byIndex.get(index);
-    return { ...place, text: text ?? MISSING, missing: text === undefined };
+    return { pos: place.pos, size: place.size, text: text ?? MISSING, missing: text === undefined };
   });
 }
 
 export const citationLabelKey = new PluginKey("citationLabels");
 
 /** The decorations, recomputed only when the document changes. `getStyle` is read on every recompute. */
-export function citationLabelPlugin(getStyle: () => CitationStyle): Plugin {
+export function citationLabelPlugin(getStyle: () => CitationStyle, getFootnote: () => boolean = () => false): Plugin {
   let lastDoc: PmNode | null = null;
   let lastStyle: CitationStyle | null = null;
+  let lastFootnote = false;
   let last = DecorationSet.empty;
   return new Plugin({
     key: citationLabelKey,
     props: {
       decorations(state) {
         const style = getStyle();
-        if (state.doc === lastDoc && style === lastStyle) return last;
+        const footnote = getFootnote();
+        if (state.doc === lastDoc && style === lastStyle && footnote === lastFootnote) return last;
         lastDoc = state.doc;
         lastStyle = style;
-        last = DecorationSet.create(state.doc, citationLabels(state.doc, style).map((l) =>
-          Decoration.node(l.pos, l.pos + l.size, { class: l.missing ? "cite cite-missing" : "cite", "data-cite-label": l.text })));
+        lastFootnote = footnote;
+        last = DecorationSet.create(state.doc, citationLabels(state.doc, style, footnote).map((l) =>
+          Decoration.node(l.pos, l.pos + l.size, { class: footnote ? "cite cite-fn" : l.missing ? "cite cite-missing" : "cite", "data-cite-label": l.text })));
         return last;
       },
     },

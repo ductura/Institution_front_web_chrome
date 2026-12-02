@@ -2,6 +2,7 @@
 import { Editor } from "@tiptap/core";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { footnoteKey, footnoteSystemKey } from "./atoms-v3";
 import { canonicalToTiptapV3, tiptapToCanonicalV3 } from "./interop-v3";
 import { createEditorExtensionsV3 } from "./schema";
 import { validateVersionedDocument } from "../document/document/validate";
@@ -90,5 +91,16 @@ describe("v3 atoms and interop", () => {
     const json = canonicalToTiptapV3(DOC) as { content: { content?: unknown[] }[] };
     json.content[1]!.content![2] = { type: "toString", attrs: { text: "x" } };
     expect(tiptapToCanonicalV3(json)).toMatchObject({ ok: false });
+  });
+
+  it("numbers footnotes alone, and over citations too in the footnote system (display only)", () => {
+    const e = setUp(canonicalToTiptapV3(DOC));
+    const numbers = () => (footnoteKey.getState(e.state)?.find() ?? []).map((d) => d.spec.number as number);
+    expect(numbers()).toEqual([1]);
+    e.view.dispatch(e.state.tr.setMeta(footnoteSystemKey, true));
+    expect(numbers()).toEqual([2]);
+    e.view.dispatch(e.state.tr.setMeta(footnoteSystemKey, false));
+    expect(numbers()).toEqual([1]);
+    expect(tiptapToCanonicalV3(e.getJSON())).toEqual({ ok: true, doc: DOC });
   });
 });

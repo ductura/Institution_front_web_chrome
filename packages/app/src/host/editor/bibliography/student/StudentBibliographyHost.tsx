@@ -11,6 +11,7 @@ import {
   type BibSource, type CitePlace,
 } from "./bibliography-model";
 import styles from "./StudentBibliography.module.css";
+import { footnoteList } from "./footnote-list";
 import { planImport } from "./import-refs";
 import { citationToCopy, defaultEffectiveStyle, effectiveStyle, styledLiterature, type EffectiveStyle } from "./styled-entries";
 import { RecommendedSources } from "../../proof-requests/ProofRequests";
@@ -276,6 +277,7 @@ type StyledProps = { json: Parameters<typeof styledLiterature>[0]; sources: read
 function StyledView({ json, sources, shown }: StyledProps & { shown: EffectiveStyle }) {
   const out = useMemo(() => styledLiterature(json, shown.style), [json, shown.style]);
   const label = (id: string) => sources.find((s) => s.id === id)?.label ?? id;
+  const notes = useMemo(() => (shown.footnote ? footnoteList(json, shown.style) : null), [json, shown.footnote, shown.style]);
   return <Details summary={t.styledTitle}>
     <div className={styles.content}>
       {shown.label && <p><strong>{shown.label}</strong></p>}
@@ -284,6 +286,14 @@ function StyledView({ json, sources, shown }: StyledProps & { shown: EffectiveSt
       {out.entries.length === 0 ? <p>{t.styledNone}</p> : <ol className={styles.list}>
         {out.entries.map((e) => <li key={e.sourceId} className={styles.item}>{e.text}</li>)}
       </ol>}
+      {notes && <Details summary={t.notesTitle}>
+        {notes.kind === "unavailable" ? <p role="status"><small>{t.notesUnavailable}</small></p> : <>
+          <p><small>{t.notesReadOnly}</small></p>
+          {notes.notes.length === 0 ? <p>{t.notesNone}</p> : <ol className={styles.list}>
+            {notes.notes.map((n) => <li key={n.number} value={n.number} className={styles.item}>{n.text}</li>)}
+          </ol>}
+        </>}
+      </Details>}
       {out.unformatted.length > 0 && <p><small>{t.styledUnformatted(out.unformatted.map(label).join("; "))}</small></p>}
       {out.orphanCitations > 0 && <p><small>{t.styledOrphans(out.orphanCitations)}</small></p>}
       {out.citations.length > 0 && <Details summary={`${t.styledInText} (${out.citations.length})`}>

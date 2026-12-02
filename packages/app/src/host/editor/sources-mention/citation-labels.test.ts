@@ -23,6 +23,18 @@ describe("citationLabels", () => {
     expect(labels[1]!.text).toContain("cit. prema");
     expect(labels[1]!.text.startsWith("(Beta, 1973, cit. prema")).toBe(true);
   });
+  it("in the footnote system numbers citations and plain footnotes together, missing sources included (C-63)", () => {
+    const d = schema.nodeFromJSON({ type: "doc", attrs: { sources: [book(A, "Alfa", 2020)] }, content: [
+      { type: "paragraph", attrs: { nodeId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" }, content: [
+        { type: "citation", attrs: { sourceId: A, locator: null } }, { type: "text", text: " x" },
+        { type: "footnote", attrs: { text: "Izmišljena bilješka" } },
+        { type: "citation", attrs: { sourceId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", locator: null } },
+      ] },
+    ] });
+    const labels = citationLabels(d, style, true);
+    expect(labels.map((l) => l.text)).toEqual(["1", "3"]);
+    expect(labels.every((l) => !l.missing)).toBe(true);
+  });
   it("marks a citation of an unknown source as missing and a document without citations has no labels", () => {
     const labels = citationLabels(doc([{ sourceId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", locator: null }]), style);
     expect(labels[0]).toMatchObject({ missing: true, text: "(izvor nije u popisu)" });

@@ -44,25 +44,29 @@ export type EffectiveStyle = {
   label: string | null;
   /** Why the default FPZG style is shown instead, or null. */
   note: string | null;
+  /** ED-CIJELI (C-63): the footnote system: citations are numbered notes, listed under "Bilješke". */
+  footnote: boolean;
 };
 
 const defaultStyle = (): CitationStyle => citationStyleOf(DEFAULT_STYLE_ID)!;
 
 /** FPZG without a note: shown when there is no assignment to read an institution style for. */
-export const defaultEffectiveStyle = (): EffectiveStyle => ({ style: defaultStyle(), id: DEFAULT_STYLE_ID, label: null, note: null });
+export const defaultEffectiveStyle = (): EffectiveStyle => ({ style: defaultStyle(), id: DEFAULT_STYLE_ID, label: null, note: null, footnote: false });
 
 /** Maps the three outcomes of the style read to what is shown; a failed read never changes the list to "no data". */
 export function effectiveStyle(read: InstitutionStyleRead): EffectiveStyle {
   const fpzg = { style: defaultStyle(), id: DEFAULT_STYLE_ID };
   switch (read.kind) {
     case "style":
-      return { style: read.style, id: read.id, label: `${citationStyleText.label}: ${styleNameOf(read.id)} (${citationStyleText.setting})`, note: null };
+      return { style: read.style, id: read.id, label: `${citationStyleText.label}: ${styleNameOf(read.id)} (${citationStyleText.setting})`, note: null, footnote: false };
+    case "footnote":
+      return { style: read.style, id: DEFAULT_STYLE_ID, label: `${citationStyleText.label}: ${citationStyleText.footnoteName} (${citationStyleText.setting})`, note: citationStyleText.footnoteBasis, footnote: true };
     case "fallback":
-      return { ...fpzg, label: null, note: citationStyleText.unavailableStyle };
+      return { ...fpzg, label: null, note: citationStyleText.unavailableStyle, footnote: false };
     case "error":
-      return { ...fpzg, label: null, note: citationStyleText.readFailed };
+      return { ...fpzg, label: null, note: citationStyleText.readFailed, footnote: false };
     case "loading":
-      return { ...fpzg, label: null, note: citationStyleText.loading };
+      return { ...fpzg, label: null, note: citationStyleText.loading, footnote: false };
   }
 }
 

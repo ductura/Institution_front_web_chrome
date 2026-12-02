@@ -81,6 +81,10 @@ export const bibliographyStudentHr = {
   // WEB-V20-STIL-POPIS: the list and in-text citations in the style of the institution (read only).
   styledTitle: "Popis literature u stilu ustanove",
   styledNone: "Nijedan izvor još nije citiran, pa popis literature ostaje prazan.",
+  notesTitle: "Bilješke",
+  notesNone: "U radu još nema navoda ni bilješki.",
+  notesUnavailable: "Bilješke trenutačno nije moguće izvesti iz rada.",
+  notesReadOnly: "Samo prikaz: brojevi prate navode i bilješke u tekstu redom.",
   styledReadOnly: "Samo prikaz: rad se ne mijenja, a stil određuje ustanova.",
   styledInText: "Navodi u tekstu",
   styledOrphans: (n: number) => (n === 1 ? "1 navod upućuje na izvor kojeg nema među izvorima rada." : `${n} navoda upućuje na izvore kojih nema među izvorima rada.`),

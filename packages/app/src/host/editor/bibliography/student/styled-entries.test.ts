@@ -151,6 +151,15 @@ describe("effectiveStyle", () => {
     expect(e.style).toBe(style("ieee"));
   });
 
+  it("the footnote system is flagged, labelled and keeps FPZG for formatting (C-63)", () => {
+    const e = effectiveStyle({ kind: "footnote", style: style("fpzg") });
+    expect(e.footnote).toBe(true);
+    expect(e.label).toBe("Stil: Fusnote (postavka ustanove)");
+    expect(e.note).toBe(citationStyleText.footnoteBasis);
+    expect(effectiveStyle(read("style")).footnote).toBe(false);
+    expect(effectiveStyle(read("error")).footnote).toBe(false);
+  });
+
   it("a failed read keeps FPZG with a note, and is not a style label", () => {
     const e = effectiveStyle(read("error"));
     expect(e.id).toBe("fpzg");
