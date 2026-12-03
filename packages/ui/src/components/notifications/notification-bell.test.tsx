@@ -172,6 +172,12 @@ describe("NotificationBell additions (Daniel 3. 12.)", () => {
     expect(html({ settingsHref: "/profil#postavke-obavijesti" })).toContain('href="/profil#postavke-obavijesti"');
     expect(html({})).not.toContain("Postavke obavijesti");
   });
+  it("opens the settings in a window over the panel when they are given, instead of leading away", () => {
+    const out = html({ settingsHref: "/profil#postavke-obavijesti", settings: <p>Obrazac</p> });
+    expect(out).not.toContain('href="/profil#postavke-obavijesti"');
+    expect(out).toMatch(/<button[^>]*aria-label="Postavke obavijesti"[^>]*aria-haspopup="dialog" aria-expanded="false"/);
+    expect(out).not.toContain("Obrazac");
+  });
   it("draws one card for lines about the same work, with the number and the rest folded", () => {
     const out = html({ entries: [line("a", false, "comment", "/rad/1"), line("b", false, "comment", "/rad/1"), line("c", false, "comment", "/rad/1")], unread: 3 });
     expect(out).toContain("3 obavijesti");

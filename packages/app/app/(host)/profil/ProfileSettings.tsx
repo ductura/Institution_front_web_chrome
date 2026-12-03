@@ -2,14 +2,12 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 
-import { Button, Card, Checkbox, formatDateTime, formatNumber, isUiLocale, KeyValueList, Select, UI_LOCALES, type UiLocale } from "@ductura/ui";
+import { Button, Card, formatDateTime, formatNumber, isUiLocale, KeyValueList, Select, UI_LOCALES, type UiLocale } from "@ductura/ui";
 
 import { readSession } from "../../../../../src/client/api.ts";
 
-import {
-  NOTIFICATION_KINDS, unavailableNotificationSettings, useLocale,
-  type NotificationSettings, type NotificationSettingsPort,
-} from "../../../src/i18n";
+import { unavailableNotificationSettings, useLocale, type NotificationSettingsPort } from "../../../src/i18n";
+import { NotificationSettingsForm } from "../../../src/host/shell/notifications/NotificationSettingsForm";
 
 /** A fixed instant and number for the preview: the same on every device (21. 11. 2026., 14:05 in Zagreb). */
 const SAMPLE_INSTANT = "2026-11-21T13:05:00Z";
@@ -30,9 +28,6 @@ export function ProfileSettings({ notifications = unavailableNotificationSetting
   const [saving, setSaving] = useState(false);
   const [languageStatus, setLanguageStatus] = useState<Status>(null);
   const [name, setName] = useState<string | null | undefined>(undefined);
-  const [settings, setSettings] = useState<NotificationSettings | "loading" | "unavailable">("loading");
-  const [savingSettings, setSavingSettings] = useState(false);
-  const [settingsStatus, setSettingsStatus] = useState<Status>(null);
 
   // The saved language may arrive after the page: the choice follows it until the person picks one.
   const [touched, setTouched] = useState(false);
@@ -45,13 +40,10 @@ export function ProfileSettings({ notifications = unavailableNotificationSetting
     void readSession().then((read) => {
       if (live) setName(read.kind === "signedIn" ? read.session.displayName : null);
     });
-    void notifications.read().then((read) => {
-      if (live) setSettings(read.kind === "ready" ? read.settings : "unavailable");
-    });
     return () => {
       live = false;
     };
-  }, [notifications]);
+  }, []);
 
   const saveLanguage = async (event: FormEvent) => {
     event.preventDefault();
@@ -65,19 +57,6 @@ export function ProfileSettings({ notifications = unavailableNotificationSetting
     else if (saved.kind === "failed") setLanguageStatus({ tone: "alert", text: p.language.failed });
     // The confirmation is read in the new language, from the catalogue it now shows.
     else setLanguageStatus({ tone: "status", text: "saved" });
-  };
-
-  const saveSettings = async (event: FormEvent) => {
-    event.preventDefault();
-    if (typeof settings === "string") return;
-    setSavingSettings(true);
-    setSettingsStatus(null);
-    const saved = await notifications.save(settings);
-    setSavingSettings(false);
-    if (saved.kind === "saved") {
-      setSettings(saved.settings);
-      setSettingsStatus({ tone: "status", text: p.notifications.saved });
-    } else setSettingsStatus({ tone: "alert", text: p.notifications.failed });
   };
 
   const statusLine = (status: Status, savedText: string) => status === null ? null : (
@@ -122,26 +101,9 @@ export function ProfileSettings({ notifications = unavailableNotificationSetting
         <p>{p.name.hint}</p>
       </Card>
 
-      {/* The bell's gear leads here. */}
       <div id="postavke-obavijesti">
         <Card level={2} title={p.notifications.heading}>
-          <p>{p.notifications.hint}</p>
-          {settings === "loading" ? <p role="status">{p.notifications.loading}</p>
-            : settings === "unavailable" ? <p role="status">{p.notifications.unavailable}</p>
-            : (
-              <form onSubmit={(event) => void saveSettings(event)}>
-                {NOTIFICATION_KINDS.map((kind) => (
-                  <Checkbox
-                    key={kind}
-                    label={p.notifications.kinds[kind]}
-                    checked={settings[kind]}
-                    onChange={(event) => setSettings({ ...settings, [kind]: event.target.checked })}
-                  />
-                ))}
-                <Button type="submit" busy={savingSettings}>{savingSettings ? p.notifications.saving : p.notifications.save}</Button>
-                {statusLine(settingsStatus, p.notifications.saved)}
-              </form>
-            )}
+          <NotificationSettingsForm notifications={notifications} />
         </Card>
       </div>
     </section>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type CSSProperties, type UIEvent } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode, type UIEvent } from "react";
 import { createPortal } from "react-dom";
 
 import { RailArt } from "../side-shell/rail-art";
@@ -109,6 +109,8 @@ export type NotificationBellProps = {
   onMarkAll?: () => void;
   /** Where the gear in the panel's head leads (the notification settings); no gear without it. */
   settingsHref?: string;
+  /** The notification settings themselves: with them the gear opens them in a window over the panel instead of leading away (Daniel 3. 12.). */
+  settings?: ReactNode;
   /** Whether the panel starts open (the catalogue and tests). */
   defaultOpen?: boolean;
   /** The moment the groups are counted from (tests and the catalogue pin it). */
@@ -164,8 +166,11 @@ function keepHidden(hidden: Hidden) {
  * the only one. Esc closes the panel and the focus goes back to the bell. A new line that comes while the
  * panel is closed shows for a moment in a short card in the corner, and the bell sways once.
  */
-export function NotificationBell({ entries, unread, status, labels, onOpenEntry, onMarkRead, onMarkAll, settingsHref, defaultOpen = false, now }: NotificationBellProps) {
+export function NotificationBell({ entries, unread, status, labels, onOpenEntry, onMarkRead, onMarkAll, settingsHref, settings, defaultOpen = false, now }: NotificationBellProps) {
   const [open, setOpen] = useState(defaultOpen);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const gear = useRef<HTMLButtonElement>(null);
+  const settingsTitle = useId();
   const [filter, setFilter] = useState<"all" | "unread">("all");
   const [kind, setKind] = useState<NotificationKind | null>(null);
   const [leaving, setLeaving] = useState<ReadonlySet<string>>(new Set());
@@ -233,7 +238,13 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
     setOpen(false);
     setBig(false);
     setMenu(null);
+    setSettingsOpen(false);
     if (toBell) bell.current?.focus();
+  };
+
+  const closeSettings = () => {
+    setSettingsOpen(false);
+    gear.current?.focus();
   };
 
   // Esc closes an open "…" first, then the panel; a press outside closes the window, and the panel where it floats (on a wide screen the page stays in use beside it).
@@ -242,6 +253,7 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented || document.querySelector("dialog[open]")) return;
       if (menu !== null) setMenu(null);
+      else if (settingsOpen) closeSettings();
       else close(true);
     };
     const onDown = (event: PointerEvent) => {
@@ -256,7 +268,7 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
       window.removeEventListener("keydown", onKey);
       document.removeEventListener("pointerdown", onDown);
     };
-  }, [open, big, menu]);
+  }, [open, big, menu, settingsOpen]);
 
   // The page makes room while the panel is open at the side; over the whole page the side bar folds instead ("prozor").
   useEffect(() => {
@@ -396,7 +408,12 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
           <button type="button" className={styles.iconButton} aria-label={big ? labels.popIn : labels.popOut} title={big ? labels.popIn : labels.popOut} onClick={toggleBig}>
             <RailIcon name={big ? "collapse" : "popOut"} className={styles.icon} />
           </button>
-          {settingsHref !== undefined ? (
+          {settings !== undefined ? (
+            <button ref={gear} type="button" className={styles.iconButton} aria-label={labels.settings} title={labels.settings}
+              aria-haspopup="dialog" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(!settingsOpen)}>
+              <RailIcon name="settings" className={styles.icon} />
+            </button>
+          ) : settingsHref !== undefined ? (
             <a className={styles.iconButton} href={settingsHref} aria-label={labels.settings} title={labels.settings} onClick={() => close(false)}>
               <RailIcon name="settings" className={styles.icon} />
             </a>
@@ -542,6 +559,19 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
                 {labels.markAll}
               </button>
             ) : null}
+          </div>
+        ) : null}
+        {settings !== undefined && settingsOpen ? (
+          <div className={styles.settingsLayer} onPointerDown={(event) => { if (event.target === event.currentTarget) closeSettings(); }}>
+            <div className={styles.settingsBox} role="dialog" aria-modal="true" aria-labelledby={settingsTitle}>
+              <div className={styles.settingsHead}>
+                <h3 id={settingsTitle} className={styles.settingsTitle}>{labels.settings}</h3>
+                <button type="button" className={styles.iconButton} aria-label={labels.close} title={labels.close} autoFocus onClick={closeSettings}>
+                  <RailIcon name="close" className={styles.icon} />
+                </button>
+              </div>
+              <div className={styles.settingsBody}>{settings}</div>
+            </div>
           </div>
         ) : null}
       </div>
