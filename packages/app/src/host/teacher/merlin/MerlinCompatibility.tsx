@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Button, Card, Select } from "@ductura/ui";
 import { buildFeedbackZip, CompatError, MAX_ENTRIES, MAX_ZIP_BYTES, readDestinations, type Destination } from "./compat";
+import { downloadBlob } from "../../../../../../src/components/editor/EarlierDraft";
 import { compatMessages as text } from "./compat.messages.hr";
 
 type Selection = { participantId: string; file: File };
@@ -53,21 +54,15 @@ export function MerlinCompatibility() {
   async function download() {
     if (!template || !confirmed || !files.length || busy || running.current) return;
     running.current = true; setBusy(true); setError(""); setReady(false);
-    let url: string | null = null;
     try {
       const mapped = [];
       for (const { participantId, file } of files) mapped.push({ participantId, name: file.name, data: new Uint8Array(await file.arrayBuffer()) });
       if (!active.current) return;
       const zip = buildFeedbackZip(template, mapped);
-      const blob = new Blob([new Uint8Array(zip)], { type: "application/zip" });
-      url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url; link.download = "merlin-povratne-datoteke.zip";
-      document.body.append(link); link.click(); link.remove();
+      downloadBlob(new Blob([new Uint8Array(zip)], { type: "application/zip" }), "merlin-povratne-datoteke.zip");
       setReady(true); setConfirmed(false);
     } catch (e) { if (active.current) setError(messageFor(e)); }
     finally {
-      if (url !== null) { const owned = url; window.setTimeout(() => URL.revokeObjectURL(owned), 1000); }
       running.current = false; if (active.current) setBusy(false);
     }
   }
