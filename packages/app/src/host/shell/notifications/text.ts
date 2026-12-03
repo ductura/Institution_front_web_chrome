@@ -58,6 +58,8 @@ export const bellLabels: NotificationBellLabels = {
   },
   restore: "Vrati iz arhive",
   hiddenCount: (n) => `Arhivirano: ${n}`,
+  archived: "Premješteno u arhivu.",
+  undo: "Poništi",
 };
 
 /** P-2: with the assignment known, the line names it and its deadline; no pressure, no claim about behaviour. */

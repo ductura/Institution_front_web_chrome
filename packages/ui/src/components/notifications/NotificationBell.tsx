@@ -95,6 +95,9 @@ export type NotificationBellLabels = {
   snooze?: string;
   /** Shown when everything left is archived. */
   hiddenCount: (n: number) => string;
+  /** The foot's word after a line goes to the archive, and the button that takes it back, when given. */
+  archived?: string;
+  undo?: string;
 };
 
 /** Daniel 3. 12.: the archive is a view of its own beside the unread and the read lines. */
@@ -139,6 +142,8 @@ const SNOOZED_KEY = "ductura.obavijesti.odgodeno";
 /** Alt+N opens and closes the panel from anywhere in the shell. */
 const SHORTCUT = "Alt+N";
 const ARRIVE_MS = 600;
+/** How long "Poništi" stays after a line goes to the archive. */
+const UNDO_MS = 6000;
 
 const calm = () => typeof window !== "undefined" && window.matchMedia(CALM).matches;
 
@@ -251,13 +256,37 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
     keepSnoozed(next);
     setMenu(null);
   };
+  // Daniel 3. 12.: what goes to the archive can come straight back; the foot offers "Poništi" for a few seconds.
+  const [undo, setUndo] = useState<{ hidden: Hidden; snoozed: Snoozed } | null>(null);
+  const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (undoTimer.current !== null) clearTimeout(undoTimer.current); }, []);
+  const offerUndo = () => {
+    if (labels.undo === undefined) return;
+    setUndo({ hidden, snoozed });
+    if (labels.archived !== undefined) setSaid(labels.archived);
+    if (undoTimer.current !== null) clearTimeout(undoTimer.current);
+    undoTimer.current = setTimeout(() => setUndo(null), UNDO_MS);
+  };
+  const takeBack = () => {
+    if (undo === null) return;
+    changeHidden(undo.hidden);
+    changeSnoozed(undo.snoozed);
+    setUndo(null);
+    heading.current?.focus();
+  };
   const snoozeBundle = (bundle: Bundle<NotificationEntry>) => {
+    offerUndo();
     const until = nextMorning(new Date());
     changeSnoozed(new Map([...snoozed, [bundle.head.id, until], ...bundle.rest.map((e) => [e.id, until] as const)]));
   };
-  const hideBundle = (bundle: Bundle<NotificationEntry>) =>
+  const hideBundle = (bundle: Bundle<NotificationEntry>) => {
+    offerUndo();
     changeHidden({ ids: new Set([...hidden.ids, bundle.head.id, ...bundle.rest.map((e) => e.id)]), kinds: hidden.kinds });
-  const muteKind = (k: NotificationKind) => changeHidden({ ids: hidden.ids, kinds: new Set([...hidden.kinds, k]) });
+  };
+  const muteKind = (k: NotificationKind) => {
+    offerUndo();
+    changeHidden({ ids: hidden.ids, kinds: new Set([...hidden.kinds, k]) });
+  };
   const restore = (bundle: Bundle<NotificationEntry>) => {
     const lines = new Set([bundle.head.id, ...bundle.rest.map((e) => e.id)]);
     if ([...lines].some((id) => snoozed.has(id))) changeSnoozed(new Map([...snoozed].filter(([id]) => !lines.has(id))));
@@ -639,7 +668,15 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
             ))
           )}
         </div>
-        {status === "ready" && calling > 0 && onMarkAll !== undefined && filter !== "archived" && filter !== "read" ? (
+        {undo !== null ? (
+          <div className={styles.foot}>
+            <span className={styles.undoNote} aria-hidden="true">{labels.archived}</span>
+            <button type="button" className={styles.markAll} onClick={takeBack}>
+              <RailIcon name="back" className={styles.icon} />
+              {labels.undo}
+            </button>
+          </div>
+        ) : status === "ready" && calling > 0 && onMarkAll !== undefined && filter !== "archived" && filter !== "read" ? (
           <div className={styles.foot}>
             <button type="button" className={styles.markAll} onClick={() => { onMarkAll(); keepFocus(); }}>
               <RailIcon name="checks" className={styles.icon} />

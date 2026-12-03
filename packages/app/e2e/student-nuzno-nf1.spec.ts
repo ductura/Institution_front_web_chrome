@@ -168,7 +168,7 @@ test("P-1: the bell works from the keyboard: Enter opens the list, Tab reaches a
   await page.keyboard.press("Enter");
   await expect(list).toBeVisible();
   let reached = false;
-  // The focus enters at the heading: close, "Sve", "Nepročitane" and the first line with its tick come before this link.
+  // The focus enters at the heading: the head's buttons, the views "Sve" to "Arhivirano" and the kinds come before this link.
   for (let i = 0; i < 12 && !reached; i += 1) {
     await page.keyboard.press("Tab");
     reached = await list.getByRole("link", { name: /Rok za zadatak Esej o izmišljenom gradu: / }).evaluate((el) => el === document.activeElement);

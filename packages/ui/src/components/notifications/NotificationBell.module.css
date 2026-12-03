@@ -616,6 +616,12 @@
   font-weight: 600;
 }
 
+/* Right after a line goes to the archive the foot says so, with "Poništi" on the right. */
+.undoNote {
+  color: var(--ink-2);
+  font: 400 12px / 1 var(--ff-ui);
+}
+
 /* The foot: "Označi sve pročitanim" on the right. */
 .foot {
   display: flex;
