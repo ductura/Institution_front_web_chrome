@@ -5,6 +5,7 @@ import { useEffect, useMemo } from "react";
 
 import { useLocalEditor } from "../../../../../../src/components/editor/LocalDocument.tsx";
 import { documentSources } from "../../../../../../src/components/editor/sources/proofs/proof-sources.ts";
+import { onProofSaved } from "../../../../../../src/components/editor/sources/proofs/proof-saved.ts";
 import { liveDeps, type ProofsDeps } from "../../../../../../src/components/editor/sources/proofs/proofs-deps.ts";
 
 import { proofMarksKey, proofMarksPlugin } from "./proof-marks-plugin";
@@ -30,13 +31,18 @@ export function ProofMarksHost({ assignmentId, deps }: { assignmentId: string; d
         asked.set(id, false);
         void source.list(id).then((read) => {
           if (read.kind === "ok" && read.proofs.length > 0) { asked.set(id, true); publish(); }
-        }, () => undefined);
+          // A failed read is asked again at the next change (Codex review of 1724e833), not remembered as "none".
+          else if (read.kind !== "ok") asked.delete(id);
+        }, () => { asked.delete(id); });
       }
     };
     sync();
     editor.on("update", sync);
+    // A proof saved while writing marks its source's citations at once.
+    const stop = onProofSaved((id) => { if (asked.get(id) !== true) { asked.set(id, true); publish(); } });
     return () => {
       live = false;
+      stop();
       editor.off("update", sync);
       if (!editor.isDestroyed) editor.unregisterPlugin(proofMarksKey);
     };

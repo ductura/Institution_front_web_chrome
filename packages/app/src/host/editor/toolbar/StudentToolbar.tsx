@@ -613,6 +613,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         else if (id === "pageBreak") blocks.run(id);
         else if (id === "hole") insertHole(editor);
         else if (id === "phrase" && writeOk) setDialog("phrases");
+        // Codex review of 1724e833: "Uvoz postojećeg teksta" is an item of Umetni, so Umetni opens it.
+        else if (id === "importText" && writeOk) requestImportText();
         else if (id === "variant" && live(editor)) {
           toast(addParagraphVariant(editor) ? "Nova inačica je ispod. Pišite je drukčije pa odaberite bolju." : "Postavite kursor u odlomak s tekstom.");
         }
@@ -694,7 +696,6 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         else if (id === "viewPrint") askPrintPreview();
         else if (id === "cleanText") toggleClean();
         else if (id === "viewToc") setSheetToc(tocKey, !sheetToc);
-        else if (id === "importText" && writeOk) requestImportText();
         else if (id === "viewRules") requestDialog("rules");
         else if (id === "viewTypo") toast(setTypingTypography(!typo) ? toolbarBehaviourHr.typoOn : toolbarBehaviourHr.typoOff);
         else if (id === "spellToggle") { const c = activeSpelling(); if (c) toast(toggleSpelling(c)); }

@@ -37,6 +37,23 @@ describe("footnoteList", () => {
     if (out.kind !== "notes") return;
     expect(out.notes.map((n) => [n.number, n.kind])).toEqual([[1, "full"], [2, "plain"]]);
   });
+
+  // Codex review of 1724e833: a note inside a box ("Okvir") is listed in its place, so the numbers stay in step.
+  it("lists the notes inside a box of a v4 work, in order", () => {
+    const schemaV4 = getSchema(createEditorExtensionsV4());
+    const v4 = schemaV4.nodeFromJSON({ type: "doc", attrs: { sources: [book(A, "Alfa", 2020), book(B, "Beta", 1973)], cover: null }, content: [
+      { type: "paragraph", attrs: { nodeId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" }, content: [cite(A, "3")] },
+      { type: "box", attrs: { nodeId: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee", kind: "remark" }, content: [
+        { type: "paragraph", attrs: { nodeId: "ffffffff-ffff-4fff-8fff-ffffffffffff" }, content: [cite(B), { type: "footnote", attrs: { text: "Izmišljena bilješka u okviru" } }] },
+      ] },
+      { type: "paragraph", attrs: { nodeId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd" }, content: [cite(A, "4")] },
+    ] }).toJSON();
+    const out = footnoteList(v4, style);
+    expect(out.kind).toBe("notes");
+    if (out.kind !== "notes") return;
+    expect(out.notes.map((n) => n.number)).toEqual([1, 2, 3, 4]);
+    expect(out.notes[2]?.kind).toBe("plain");
+  });
   it("puts the secondary source before cit. prema and says unavailable for no document", () => {
     const out = footnoteList(json([cite(A, null, "Beta, 1973")]), style);
     expect(out.kind === "notes" && out.notes[0]!.text.startsWith("Beta, 1973, cit. prema:")).toBe(true);

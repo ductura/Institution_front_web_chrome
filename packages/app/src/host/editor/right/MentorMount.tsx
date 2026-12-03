@@ -26,7 +26,7 @@ import type { DefenseNode } from "../mentor/defense-model";
 import { docWords } from "../mentor/prep-model";
 import { latestReturn } from "../mentor/round-feedback";
 import { readRubric } from "../../student/rubric/read";
-import { abstractWords, consentOf, reportSeen, seenAtOf, thesisShownOf, unreportedSeen, workStateOf, type ConsentRead, type MentoredRead } from "./mentor-mount";
+import { abstractWords, consentOf, mentorIdOf, reportSeen, seenAtOf, thesisShownOf, unreportedSeen, workingStyleOf, workStateOf, type ConsentRead, type MentoredRead } from "./mentor-mount";
 
 /** The clipboard, when the browser gives it. */
 const copyText = (text: string): Promise<boolean> =>
@@ -143,12 +143,23 @@ export function MentorMount({ assignmentId, documentId, submitted, editor, onOri
   const [byRubric, setByRubric] = useState(false);
   // DEMO-POP-3: null while the student's mentored works are read; the thesis panel waits for them.
   const [thesis, setThesis] = useState<boolean | null>(null);
+  // ED-CIJELI D19: "Kako mentor radi" is the mentor's working style; undefined while read, null when unavailable.
+  const [howText, setHowText] = useState<string | null | undefined>(undefined);
   useEffect(() => {
     let live = true;
     setThesis(null);
+    setHowText(undefined);
     void createApi()("student.mentored-assignments.get", { params: undefined, query: undefined, body: undefined })
       .catch(() => ({ ok: false }) as const)
-      .then((answer) => { if (live) setThesis(thesisShownOf(answer as MentoredRead, assignmentId)); });
+      .then((answer) => {
+        if (!live) return;
+        setThesis(thesisShownOf(answer as MentoredRead, assignmentId));
+        const teacherId = mentorIdOf(answer as MentoredRead, assignmentId);
+        if (teacherId === null) { setHowText(null); return; }
+        void createApi()("mentorship.working-style.get", { params: { teacherId }, query: undefined, body: undefined })
+          .catch(() => ({ ok: false }) as const)
+          .then((style) => { if (live) setHowText(workingStyleOf(style as Parameters<typeof workingStyleOf>[0])); });
+      });
     return () => { live = false; };
   }, [assignmentId]);
   useEffect(() => {
@@ -204,7 +215,7 @@ export function MentorMount({ assignmentId, documentId, submitted, editor, onOri
     <>
       <MentorCard role="student" onOrigin={onOrigin} compare={cmp.compare} onAction={onAction} state={state} consent={reads.requests === undefined ? undefined : reads.consent} milestones={reads.milestones} messages={reads.messages} slots={reads.slots}
         seenAt={reads.messages ? seenAtOf("student", reads.messages) : null}
-        howText={null} words={words} prep={null}
+        howText={howText} words={words} prep={null}
         said={<SaidPanel read={said} now={new Date()} onShown={onShown} onRetry={() => setAttempt((n) => n + 1)} />}
         prepPanel={<PrepPanel port={prep} words={allWords} editable={!submitted} onCopy={copyText} />}
         defense={<DefensePanel workId={assignmentId ?? documentId} onCopy={copyText}

@@ -16,10 +16,12 @@ export function footnoteList(json: unknown, style: CitationStyle): FootnoteList 
     const candidate = tiptapToCanonicalV3(json);
     if (candidate.ok) return { kind: "notes", notes: deriveFootnoteNotes(candidate.doc, style) };
     // A v4 work holds blocks that v3 does not know (table, image, formula ...): project it as v4. Notes read only
-    // `sources` and the inline children of each block, which v4 keeps unchanged.
+    // `sources` and the inline children of each block, which v4 keeps unchanged. A box ("Okvir") holds paragraphs,
+    // so its paragraphs are read in its place (Codex review of 1724e833): the numbers in the text count them too.
     const v4 = tiptapToCanonicalV4(json);
     if (!v4.ok) return { kind: "unavailable" };
-    return { kind: "notes", notes: deriveFootnoteNotes(v4.doc as unknown as Parameters<typeof deriveFootnoteNotes>[0], style) };
+    const doc = { ...v4.doc, nodes: v4.doc.nodes.flatMap((node) => node.type === "box" ? node.children : [node]) };
+    return { kind: "notes", notes: deriveFootnoteNotes(doc as unknown as Parameters<typeof deriveFootnoteNotes>[0], style) };
   } catch {
     return { kind: "unavailable" };
   }

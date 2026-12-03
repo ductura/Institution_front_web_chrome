@@ -21,6 +21,7 @@ import { requestNoteFromProof } from "./note-from-proof";
 import type { PdfPages } from "./pdf-pages";
 import { captureReducer, quoteNotice, saveCapture, startCapture, type Capture, type CaptureAction } from "./proof-draft";
 import { ProofDialog } from "./ProofDialog";
+import { announceProofSaved } from "./proof-saved";
 import { citedWithProof, type CitationPlace, type ProofSource } from "./proof-sources";
 import type { ProofsDeps } from "./proofs-deps";
 import styles from "./Proofs.module.css";
@@ -171,6 +172,7 @@ export function SourceProofsPanel({ sources, citations, editable, deps, onShowCi
         return { ...all, [draft.sourceId]: { kind: "ready", proofs: [...proofs, result.proof] } };
       });
       setSaid(t.saved);
+      announceProofSaved(draft.sourceId);
       return;
     }
     // Every other outcome keeps the draft as it is.

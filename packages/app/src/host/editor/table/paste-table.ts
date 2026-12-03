@@ -16,13 +16,27 @@ export function parsePastedTable(html: string, text: string, parse: (html: strin
   if (/<table[\s>]/i.test(html)) {
     const table = parse(html)?.querySelector("table");
     if (table) {
-      rows = [...table.rows].map((tr) => {
+      // A cell spanning rows keeps its columns taken in the rows below (Codex review of 1724e833), so the values
+      // after it stay in their own columns; the spanned places are left empty, as for colSpan.
+      const taken: boolean[][] = [];
+      rows = [...table.rows].map((tr, r) => {
         const out: string[] = [];
+        const busy = taken[r] ?? [];
+        let col = 0;
+        const skipTaken = () => { while (busy[col]) { out[col] = out[col] ?? ""; col += 1; } };
         for (const cell of [...tr.cells]) {
-          out.push((cell.textContent ?? "").replace(/\s+/g, " ").trim());
-          for (let i = 1; i < (cell.colSpan || 1); i++) out.push("");
+          skipTaken();
+          const across = Math.max(1, cell.colSpan || 1);
+          const down = Math.max(1, cell.rowSpan || 1);
+          for (let i = 0; i < across; i++) out[col + i] = i === 0 ? (cell.textContent ?? "").replace(/\s+/g, " ").trim() : "";
+          for (let below = 1; below < down; below++) {
+            const row = (taken[r + below] ??= []);
+            for (let i = 0; i < across; i++) row[col + i] = true;
+          }
+          col += across;
         }
-        return out;
+        skipTaken();
+        return Array.from(out, (cell) => cell ?? "");
       });
     }
   } else {

@@ -82,6 +82,8 @@ export function commentsPort(deps: CommentsPortDeps = {}): CommentsPort & {
 } {
   const current = deps.current ?? (() => true);
   const anchors = new WeakMap<Place, TextAnchor>();
+  // The submissions of the last read with rounds, so a card written to keeps its round (Codex review of 1724e833).
+  let submissions: readonly number[] | null = null;
   const list = async (documentId: string) => {
     try { return await listComments(documentId, current, deps.options); } catch { return { kind: "unavailable" as const }; }
   };
@@ -90,7 +92,7 @@ export function commentsPort(deps: CommentsPortDeps = {}): CommentsPort & {
     const read = await list(documentId);
     if (read.kind === "signedOut") return { kind: "signedOut" };
     const thread = read.kind === "ok" ? pick(read.threads) : undefined;
-    return thread ? { kind: "ok", comment: commentOf(thread, deps, anchors) } : { kind: "unknown" };
+    return thread ? { kind: "ok", comment: commentOf(thread, deps, anchors, submissions) } : { kind: "unknown" };
   };
   const write = async (documentId: string, call: () => Promise<ReplyOutcome>, pick: (threads: readonly CommentThread[]) => CommentThread | undefined): Promise<Write> => {
     let outcome: ReplyOutcome;
@@ -118,7 +120,7 @@ export function commentsPort(deps: CommentsPortDeps = {}): CommentsPort & {
         // when a read fails the card falls back to round 1 instead of inventing one.
         const api = createApi(deps.options);
         const [versions, due] = await Promise.all([readTimeMachineVersions(documentId, api), readRevisionDue(documentId, api)]);
-        const submissions = versions.kind === "ready" && !versions.more ? versions.versions.filter((v) => v.kind === "submission").map((v) => v.revision) : null;
+        submissions = versions.kind === "ready" && !versions.more ? versions.versions.filter((v) => v.kind === "submission").map((v) => v.revision) : null;
         const comments = read.threads.map((t) => commentOf(t, deps, anchors, submissions));
         const open = due.kind === "ready" && due.returned ? due.returned.round : 1;
         return { kind: "ready", comments, round: Math.max(open, ...comments.map((c) => c.round)), templates: [] };
