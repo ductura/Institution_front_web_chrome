@@ -7,6 +7,7 @@ import { downloadBlob } from "../../../../../../src/components/editor/EarlierDra
 import { compatMessages as text } from "./compat.messages.hr";
 
 type Selection = { participantId: string; file: File };
+const fit = { display: "block", maxWidth: "100%", minWidth: 0, overflowWrap: "anywhere" } as const;
 const messageFor = (error: unknown) => text.error[error instanceof CompatError ? error.code : "unknown"];
 
 /** Local preparation only: no Ductura grade record, uploads, new API or inferred identity mapping. */
@@ -69,19 +70,20 @@ export function MerlinCompatibility() {
 
   return (
     <Card level={2} title={text.title}>
+    <div style={{ minWidth: 0, maxWidth: "100%", overflowWrap: "anywhere" }}>
       <p className="note">{text.intro}</p>
       <p className="meta">{text.scope}</p>
       <p className="meta">{text.grade}</p>
-      <label>{text.template}<input type="file" accept=".zip,application/zip" disabled={busy}
+      <label style={fit}>{text.template}<input style={fit} type="file" accept=".zip,application/zip" disabled={busy}
         onChange={event => { const selected = event.currentTarget.files?.[0]; event.currentTarget.value = ""; void loadTemplate(selected); }} /></label>
       {destinations.length > 0 && <>
         <p className="meta" role="status">{text.count} {destinations.length}</p>
         <Select label={text.participant} options={[{ value: "", label: text.choose }, ...destinations.map(d => ({ value: d.id, label: `${d.label} (${d.id})` }))]}
           value={participant} onChange={event => { setParticipant(event.target.value); resetConfirmation(); }} />
-        <label>{text.feedback}<input type="file" accept=".pdf,.docx" multiple disabled={busy || !participant}
+        <label style={fit}>{text.feedback}<input style={fit} type="file" accept=".pdf,.docx" multiple disabled={busy || !participant}
           onChange={event => { const selected = Array.from(event.currentTarget.files ?? []); event.currentTarget.value = ""; addFiles(selected); }} /></label>
         {files.length > 0 && <>
-          <ul>{files.map(({ participantId, file }, index) => <li key={`${participantId}:${index}`}>
+          <ul style={{ paddingInlineStart: "1.25rem" }}>{files.map(({ participantId, file }, index) => <li key={`${participantId}:${index}`} style={{ overflowWrap: "anywhere", minWidth: 0 }}>
             {destinations.find(d => d.id === participantId)?.label} ({participantId}) — {file.name}{" "}
             <Button tone="secondary" disabled={busy} onClick={() => { setFiles(items => items.filter((_, i) => i !== index)); resetConfirmation(); }}>{text.remove}</Button>
           </li>)}</ul>
@@ -91,6 +93,7 @@ export function MerlinCompatibility() {
       </>}
       {error && <p role="alert" className="banner">{error}</p>}
       {ready && <p role="status" className="note">{text.ready}</p>}
+    </div>
     </Card>
   );
 }
