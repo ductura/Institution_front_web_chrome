@@ -134,6 +134,22 @@ test("VIZ-POLIR-5: the keyboard scope is sent to the server and cancel sends not
   const reason = page.getByLabel("Razlog", { exact: true });
   const save = page.getByRole("button", { name: "Zabilježi produljenje" });
 
+  for (const width of [320, 390, 768, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const theme of ["light", "dark"]) {
+      await page.locator("html").evaluate((html, value) => html.setAttribute("data-theme", value), theme);
+      for (const button of [one, all]) {
+        await expect(button).toBeVisible();
+        const rect = await button.boundingBox();
+        expect(rect!.height, `${width}px ${theme}`).toBeGreaterThanOrEqual(44);
+        expect(rect!.width).toBeGreaterThanOrEqual(44);
+        expect(rect!.x).toBeGreaterThanOrEqual(0);
+        expect(rect!.x + rect!.width).toBeLessThanOrEqual(width);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    }
+  }
+
   await expect(one).toHaveAttribute("aria-pressed", "true");
   await one.focus();
   await page.keyboard.press("Tab");

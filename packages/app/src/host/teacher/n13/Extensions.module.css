@@ -1,10 +1,11 @@
 .scopeControl { min-inline-size: 0; }
 
+.scopeControl button[type="button"] { min-height: var(--target); }
+
 @media (max-width: 400px) {
   .scopeControl button {
     flex: 1 1 0;
     min-inline-size: 0;
-    min-height: var(--target);
     padding-block: 4px;
     white-space: normal;
     overflow-wrap: anywhere;
