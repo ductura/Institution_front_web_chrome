@@ -71656,5 +71656,495 @@
         "unavailable"
       ]
     }
+  },
+  "teacher.exercise-rubric-publication.put": {
+    "path": "/api/v1/teacher/works/{documentId}/rubric-publication",
+    "method": "PUT",
+    "params": {
+      "type": "object",
+      "required": [
+        "documentId"
+      ],
+      "properties": {
+        "documentId": {
+          "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,256}(?<!\\s)(?![\\s\\S])",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "body": {
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "rubricVersion",
+        "selectedLevels",
+        "feedback"
+      ],
+      "properties": {
+        "rubricVersion": {
+          "minimum": 0,
+          "maximum": 2147483647,
+          "type": "integer"
+        },
+        "selectedLevels": {
+          "maxItems": 12,
+          "type": "array",
+          "items": {
+            "additionalProperties": false,
+            "type": "object",
+            "required": [
+              "criterionId",
+              "level"
+            ],
+            "properties": {
+              "criterionId": {
+                "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$",
+                "type": "string"
+              },
+              "level": {
+                "anyOf": [
+                  {
+                    "const": 0,
+                    "type": "number"
+                  },
+                  {
+                    "const": 1,
+                    "type": "number"
+                  },
+                  {
+                    "const": 2,
+                    "type": "number"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "feedback": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "maxLength": 2000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "responses": {
+      "200": {
+        "description": "the explicit publication on the named rubric version",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "rubricVersion",
+                "selectedLevels",
+                "feedback",
+                "publishedAt"
+              ],
+              "properties": {
+                "rubricVersion": {
+                  "minimum": 0,
+                  "maximum": 2147483647,
+                  "type": "integer"
+                },
+                "selectedLevels": {
+                  "maxItems": 12,
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "criterionId",
+                      "level"
+                    ],
+                    "properties": {
+                      "criterionId": {
+                        "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$",
+                        "type": "string"
+                      },
+                      "level": {
+                        "anyOf": [
+                          {
+                            "const": 0,
+                            "type": "number"
+                          },
+                          {
+                            "const": 1,
+                            "type": "number"
+                          },
+                          {
+                            "const": 2,
+                            "type": "number"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                },
+                "feedback": {
+                  "anyOf": [
+                    {
+                      "minLength": 1,
+                      "maxLength": 2000,
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "publishedAt": {
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "400": [
+        "content_length_invalid",
+        "content_length_mismatch",
+        "body_stream_error",
+        "invalid_json"
+      ],
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "origin_missing",
+        "origin_mismatch",
+        "cross_site"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "408": [
+        "body_timeout"
+      ],
+      "409": [
+        "conflict"
+      ],
+      "413": [
+        "body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
+      ],
+      "422": [
+        "invalid_input"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "student.exercise-rubric-publication.get": {
+    "path": "/api/v1/works/{documentId}/rubric-publication",
+    "method": "GET",
+    "params": {
+      "type": "object",
+      "required": [
+        "documentId"
+      ],
+      "properties": {
+        "documentId": {
+          "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,256}(?<!\\s)(?![\\s\\S])",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "responses": {
+      "200": {
+        "description": "the latest public rubric feedback, if any",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "publication"
+              ],
+              "properties": {
+                "publication": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "rubricVersion",
+                        "selectedLevels",
+                        "feedback",
+                        "publishedAt",
+                        "criteria"
+                      ],
+                      "properties": {
+                        "rubricVersion": {
+                          "minimum": 0,
+                          "maximum": 2147483647,
+                          "type": "integer"
+                        },
+                        "selectedLevels": {
+                          "maxItems": 12,
+                          "type": "array",
+                          "items": {
+                            "additionalProperties": false,
+                            "type": "object",
+                            "required": [
+                              "criterionId",
+                              "level"
+                            ],
+                            "properties": {
+                              "criterionId": {
+                                "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$",
+                                "type": "string"
+                              },
+                              "level": {
+                                "anyOf": [
+                                  {
+                                    "const": 0,
+                                    "type": "number"
+                                  },
+                                  {
+                                    "const": 1,
+                                    "type": "number"
+                                  },
+                                  {
+                                    "const": 2,
+                                    "type": "number"
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        },
+                        "feedback": {
+                          "anyOf": [
+                            {
+                              "minLength": 1,
+                              "maxLength": 2000,
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "publishedAt": {
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                          "type": "string"
+                        },
+                        "criteria": {
+                          "anyOf": [
+                            {
+                              "minItems": 1,
+                              "maxItems": 12,
+                              "type": "array",
+                              "items": {
+                                "additionalProperties": false,
+                                "type": "object",
+                                "required": [
+                                  "id",
+                                  "title",
+                                  "levels"
+                                ],
+                                "properties": {
+                                  "id": {
+                                    "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$",
+                                    "type": "string"
+                                  },
+                                  "title": {
+                                    "minLength": 1,
+                                    "maxLength": 120,
+                                    "type": "string"
+                                  },
+                                  "levels": {
+                                    "minItems": 3,
+                                    "maxItems": 3,
+                                    "type": "array",
+                                    "items": {
+                                      "additionalProperties": false,
+                                      "type": "object",
+                                      "required": [
+                                        "label",
+                                        "descriptor"
+                                      ],
+                                      "properties": {
+                                        "label": {
+                                          "minLength": 1,
+                                          "maxLength": 80,
+                                          "type": "string"
+                                        },
+                                        "descriptor": {
+                                          "maxLength": 400,
+                                          "type": "string"
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "401": [
+        "unauthorized"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "teacher.exercise-rubric-definition.get": {
+    "path": "/api/v1/teacher/works/{documentId}/rubric-publication/definition",
+    "method": "GET",
+    "params": {
+      "type": "object",
+      "required": [
+        "documentId"
+      ],
+      "properties": {
+        "documentId": {
+          "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,256}(?<!\\s)(?![\\s\\S])",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "responses": {
+      "200": {
+        "description": "the current exercise rubric definition",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "version",
+                "criteria"
+              ],
+              "properties": {
+                "version": {
+                  "minimum": 0,
+                  "maximum": 2147483647,
+                  "type": "integer"
+                },
+                "criteria": {
+                  "maxItems": 12,
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "id",
+                      "title",
+                      "levels"
+                    ],
+                    "properties": {
+                      "id": {
+                        "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$",
+                        "type": "string"
+                      },
+                      "title": {
+                        "minLength": 1,
+                        "maxLength": 120,
+                        "type": "string"
+                      },
+                      "levels": {
+                        "minItems": 3,
+                        "maxItems": 3,
+                        "type": "array",
+                        "items": {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "label",
+                            "descriptor"
+                          ],
+                          "properties": {
+                            "label": {
+                              "minLength": 1,
+                              "maxLength": 80,
+                              "type": "string"
+                            },
+                            "descriptor": {
+                              "maxLength": 400,
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "401": [
+        "unauthorized"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
   }
 }

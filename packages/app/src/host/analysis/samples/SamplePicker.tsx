@@ -7,6 +7,7 @@ import type { Dataset } from "../dataset/infer-kinds";
 import { parseDataset } from "../dataset/parse-csv";
 import { sampleMessages as t } from "./messages.hr";
 import { SAMPLES } from "./samples";
+import styles from "./SamplePicker.module.css";
 
 /**
  * "Učitaj primjer": loads one of the invented sets without a file. The text goes through the same reader as a chosen
@@ -18,7 +19,7 @@ export function SamplePicker({ onLoaded }: { onLoaded: (dataset: Dataset, sample
     <section aria-labelledby="primjeri-naslov">
       <h2 id="primjeri-naslov">{t.title}</h2>
       <p>{t.lead}</p>
-      <ul>
+      <ul className={styles.list} role="list">
         {SAMPLES.map((sample) => {
           const parsed = parseDataset(sample.csv);
           return (
@@ -29,6 +30,7 @@ export function SamplePicker({ onLoaded }: { onLoaded: (dataset: Dataset, sample
                   <p>{t.rowsColumns.replace("{rows}", String(parsed.dataset.rows.length)).replace("{columns}", String(parsed.dataset.columns.length))}</p>
                 )}
                 <Button
+                  tone="secondary"
                   aria-label={`${t.load}: ${sample.title}`}
                   onClick={() => {
                     const again = parseDataset(sample.csv);

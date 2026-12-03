@@ -4,13 +4,17 @@ import { messagesFor as workMessagesFor } from "../../../../src/lib/i18n/locale.
 import type { Messages as WorkMessages } from "../../../../src/lib/i18n/messages.hr.ts";
 import { uiMessagesFor, type UiLocale, type UiMessages } from "@ductura/ui";
 
+import { consultHr } from "../host/editor/work/consult/messages.hr";
+import { publishedExerciseRubricHr } from "../host/student/rubric/messages.hr";
+import { exercisePublicationHr } from "../host/teacher/work/rubric/messages.hr";
 import { messagesHr as institutionHr } from "../host/institution/messages.hr";
 import { noticeReadText } from "../host/student/notice/messages.hr";
 import { teacherAiLabels } from "../host/teacher/work/ai-attachments/messages.hr";
 import { teacherWorkMessages } from "../host/teacher/work/messages.hr";
 import { hostText } from "../text";
 import {
-  accessDeniedEn, hostTextEn, institutionEn, noticeReadEn, pageLabelsEn, profileEn, teacherAiLabelsEn, teacherWorkEn,
+  accessDeniedEn, exercisePublicationEn, exerciseRubricDefaultsEn, hostTextEn, institutionEn, noticeReadEn,
+  pageLabelsEn, profileEn, publishedExerciseRubricEn, teacherAiLabelsEn, teacherWorkEn,
 } from "./messages.en";
 import { accessDeniedHr, pageLabelsHr, profileHr } from "./messages.hr";
 
@@ -28,6 +32,9 @@ export const appMessagesHr = {
   noticeRead: noticeReadText,
   teacherAi: teacherAiLabels,
   teacherWork: teacherWorkMessages,
+  exercisePublication: exercisePublicationHr,
+  publishedExerciseRubric: publishedExerciseRubricHr,
+  exerciseRubricDefaults: { names: consultHr.criteria.names, assessments: consultHr.criteria.assessments },
 };
 
 export const appMessagesEn = {
@@ -39,6 +46,9 @@ export const appMessagesEn = {
   noticeRead: noticeReadEn,
   teacherAi: teacherAiLabelsEn,
   teacherWork: teacherWorkEn,
+  exercisePublication: exercisePublicationEn,
+  publishedExerciseRubric: publishedExerciseRubricEn,
+  exerciseRubricDefaults: exerciseRubricDefaultsEn,
 };
 
 export type AppMessages = typeof appMessagesHr;

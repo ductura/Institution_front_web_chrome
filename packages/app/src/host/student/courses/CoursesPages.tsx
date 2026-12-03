@@ -132,7 +132,7 @@ export function TaskItem({ a, course, kind, now, line, extension, submitted, sho
           {line ?? (kind === "submitted" ? <span>{submittedLine(submitted, whenHr)}</span> : whenHr(due) === "" ? null : <span>{t.dueLabel.replace("{time}", whenHr(due))}</span>)}
           {line === undefined && near !== null ? <Tag tone="warn">{near}</Tag> : null}
           {deadline === null ? null : <Tag tone={deadline.kind === "late" ? "warn" : "neutral"}>{deadline.text}</Tag>}
-          {line === undefined && kind === "notice" ? <Tag tone="open">{t.noticeFirst}</Tag> : null}
+          {line === undefined && kind === "notice" ? <span className={own.noticePill}>{t.noticeFirst}</span> : null}
           {extended ? <Tag tone="open">{t.extended}</Tag> : null}
           <PracticeBadge practice={practiceOf(a)} />
         </span>

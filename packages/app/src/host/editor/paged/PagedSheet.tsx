@@ -43,7 +43,8 @@ const sheetTitleOf = (sheet: HTMLElement) => sheet.querySelector(":scope > h1")?
 export function pagedCover(editor: Pick<Editor, "schema" | "state">, work: CoverWork, now: Date): Cover {
   const kept = readCover(editor) ?? {};
   // The prototype's cover reads "Student A" and "Seminarski rad" until the person and the work say otherwise.
-  return buildCover({ ...kept, student: kept.student?.trim() ? kept.student : "Student A" }, { ...work, kind: work.kind?.trim() ? work.kind : "Seminarski rad" }, now);
+  // The document keeps no student name (CoverV4 is study, place and date), so the prototype's name stands.
+  return buildCover({ ...kept, student: "Student A" },{ ...work, kind: work.kind?.trim() ? work.kind : "Seminarski rad" }, now);
 }
 
 /** "Podaci za naslovnicu": the work panel owns the dialog, so the note presses that card's own button. */

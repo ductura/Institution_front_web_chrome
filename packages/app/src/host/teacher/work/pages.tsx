@@ -59,6 +59,7 @@ import TeacherDirectEdit from "../direct-edit/TeacherDirectEdit";
 import { TEACHER_EDIT_WRITABLE, teacherEditPort } from "../direct-edit/port";
 import { WorkMilestones } from "../work-milestones/WorkMilestones";
 import { RubricMarks } from "./rubric/RubricMarks";
+import { ExerciseRubricPublication } from "./rubric/ExerciseRubricPublication";
 import TextChecksCard from "./text-checks/TextChecksCard";
 import { teacherWorkMessages as workText } from "./messages.hr";
 import { useShownRevision } from "./shown-revision";
@@ -164,16 +165,19 @@ function OpenWork({ documentId, path, view, session }: {
   // WEB-V14-SHEET-SUBMIT: a spreadsheet work opens the read-only grid; every other kind falls through to the line above.
   // The milestone review (approve, ask for a revision) is mounted in the slides and the sheet reading too, so a
   // teacher can answer a stage a student submitted for any kind of work (WEB#1360).
-  const milestones = <KindMilestones documentId={documentId} />;
+  const milestones = <KindWorkReview documentId={documentId} current={current} />;
   return <SheetOrWork key={documentId} documentId={documentId} path={path} below={milestones} fallback={
     <SlidesOrWork documentId={documentId} path={path} below={milestones}
       fallback={<LiveWork documentId={documentId} workHref={workHref} session={session} />} />} />;
 }
 
 /** The milestone review of a slides or a spreadsheet work; the text work mounts it inside its own page. */
-function KindMilestones({ documentId }: { documentId: string }) {
+function KindWorkReview({ documentId, current }: { documentId: string; current: () => boolean }) {
   const call = useMemo(() => createApi(), []);
-  return <WorkMilestones key={`milestones:${documentId}`} documentId={documentId} call={call} />;
+  return <>
+    <WorkMilestones key={`milestones:${documentId}`} documentId={documentId} call={call} />
+    <ExerciseRubricPublication key={`publication:${documentId}`} documentId={documentId} call={call} current={current} />
+  </>;
 }
 
 function LiveWork({ documentId, workHref, session }: { documentId: string; workHref: string; session: SessionMark }) {
@@ -261,6 +265,8 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
               anchor={placeAnchor(view.document, draft) ? draft : null}
               onInsert={(inserted) => setInsertion((now) => ({ n: (now?.n ?? 0) + 1, text: inserted }))} />
             <RubricMarks key={`rubric:${documentId}`} documentId={documentId} call={rubricCall} />
+            <ExerciseRubricPublication key={`publication:${documentId}:${session.tag}`}
+              documentId={documentId} call={rubricCall} current={current} />
             <WorkMilestones key={`milestones:${documentId}`} documentId={documentId} call={rubricCall} />
             <ProposalsPanel documentId={documentId} send={proposalsPort} current={current} />
             {/* WEB-1704 (M6.7): changes since the last review, read from the server; marking only with a route. */}

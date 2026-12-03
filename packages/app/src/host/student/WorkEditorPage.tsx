@@ -82,6 +82,7 @@ import { workKindOf } from "../slides/editor/work-kind";
 import { SheetPage } from "../editor/sheet/SheetPage";
 import { pageKindOf } from "../editor/sheet/kind-port";
 import { RubricCard } from "./rubric/RubricCard";
+import { PublishedExerciseRubric } from "./rubric/PublishedExerciseRubric";
 import { DirectEditSettingHost } from "./direct-edit-setting/DirectEditSetting";
 import { WorkHistoryHost } from "../editor/work-history/WorkHistoryHost";
 import { SubmittedWork } from "./submission/SubmittedWork";
@@ -99,7 +100,7 @@ function sheetBody(variant: WorkspaceVariant, assignmentId: string, title: strin
     return (
       <>
         <SheetNote>{t.editor.submittedReadOnly}</SheetNote>
-        <SubmittedWork documentId={submitted?.documentId} revision={submitted?.revision} />
+        <SubmittedWork documentId={submitted?.documentId} revision={submitted?.revision} assignmentId={assignmentId} />
       </>
     );
   }
@@ -194,6 +195,8 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
       // P-D1: a practice assignment says so in the header of the editor (the submission flow is not touched).
       const practice = read.kind === "ready" && isPracticeAssignment(assignments, assignmentId);
       const practiceNote = practice ? <PracticeNote /> : null;
+      const exerciseFeedback = (documentId: string) =>
+        <PublishedExerciseRubric key={documentId} documentId={documentId} here={here} />;
       const length = { words: null, range: frame.range };
       // WEB-V13-UREDNIK: a slides work in progress opens the slides editor, anything else the text editor below.
       // Its top bar is the plain one: the shell view switches and the history buttons only work on the text editor.
@@ -201,10 +204,10 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
       // WEB-V14-SHEET-PAGE: a spreadsheet work (`workKind ?? documentKind`) opens the grid; the slides branch below is unchanged.
       const spreadsheet = pageKindOf(assignments, assignmentId) === "spreadsheet";
       if (read.kind === "ready" && frame.variant === "puno" && spreadsheet) {
-        return setShown({ kind: "page", node: <SheetPage assignmentId={assignmentId} course={read.course} title={read.title} topBar={<WorkspaceTopBar assignmentId={assignmentId} title={title} subtitle={subtitle} />} length={length} unreadable={false} onRetry={() => setAttempt((n) => n + 1)} /> });
+        return setShown({ kind: "page", node: <SheetPage assignmentId={assignmentId} course={read.course} title={read.title} topBar={<WorkspaceTopBar assignmentId={assignmentId} title={title} subtitle={subtitle} />} length={length} unreadable={false} onRetry={() => setAttempt((n) => n + 1)} exerciseFeedback={exerciseFeedback} /> });
       }
       if (read.kind === "ready" && frame.variant === "puno" && kind !== "text") {
-        return setShown({ kind: "page", node: <SlidesWork assignmentId={assignmentId} course={read.course} title={read.title} topBar={<WorkspaceTopBar assignmentId={assignmentId} base={base} title={title} subtitle={subtitle} />} length={length} unreadable={kind === "unreadable"} onRetry={() => setAttempt((n) => n + 1)} /> });
+        return setShown({ kind: "page", node: <SlidesWork assignmentId={assignmentId} course={read.course} title={read.title} topBar={<WorkspaceTopBar assignmentId={assignmentId} base={base} title={title} subtitle={subtitle} />} length={length} unreadable={kind === "unreadable"} onRetry={() => setAttempt((n) => n + 1)} exerciseFeedback={exerciseFeedback} /> });
       }
       if (read.kind === "ready" && frame.variant === "puno") {
         return setShown({
@@ -239,7 +242,12 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
                 <CommentsHost editor={editor} documentId={documentId} session={session} submitted={submitted} signedOut={signedOut} />,
               hints: ({ editor, scope }) => <ChapterHints editor={editor} scope={scope} workId={assignmentId} />,
               // The dialog "Prije prve rečenice" shows the assignment's instructions (the Upute view of Pregled holds them too).
-              instructions: () => <NoticeInstructions assignmentId={assignmentId} />,
+              // main (#1426): the published practice rubric goes with them; the rubric card itself is in Upute (ED-CIJELI B24/B42).
+              instructions: ({ documentId, session, signedOut }) => <>
+                <NoticeInstructions assignmentId={assignmentId} />
+                {!signedOut && <PublishedExerciseRubric key={`${documentId}:${session.tag}`}
+                  documentId={documentId} here={here} session={session} />}
+              </>,
               // ED-09 (NF2-P9): the assignment's rules under the Asistent card.
               assistant: ({ submitted, signedOut, scope }) => <>
                 <AssistantChat assignmentId={assignmentId} scope={scope} readOnly={submitted || signedOut} />
@@ -314,6 +322,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               <ReadOnlyMentor role="student" submitted documentId={receipt?.documentId} submittedAt={receipt?.requestedAt} />
               {receipt?.documentId === undefined ? null : <DirectEditSettingHost documentId={receipt.documentId} here={here} submitted />}
               {receipt?.documentId === undefined ? null : <CommentsHost editor={null} documentId={receipt.documentId} session={null} submitted />}
+              {receipt?.documentId === undefined ? null : exerciseFeedback(receipt.documentId)}
             </>}
           >
             {sheetBody(frame.variant, assignmentId, title, () => setAttempt((n) => n + 1), spreadsheet, receipt)}

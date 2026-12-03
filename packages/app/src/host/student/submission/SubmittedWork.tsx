@@ -11,6 +11,8 @@ import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { createApi } from "@/client/api";
 
+import { CitationLabels } from "../../editor/sources-mention/CitationLabels";
+
 import { submittedEditorContent, type SubmittedEditorContent } from "./submitted-editor";
 import { submittedBlocksOf, wordsOf, type SubmittedBlock, type SubmittedRun } from "./submitted-text";
 import { submittedWorkHr as t } from "./submitted-work.messages.hr";
@@ -72,8 +74,9 @@ function Blocks({ blocks }: { blocks: readonly SubmittedBlock[] }): ReactNode {
 }
 
 /** The real editor with editable false; the same `manuscript` class and ProseMirror styles as the student sheet. */
-function ReadOnlyEditor({ source }: { source: SubmittedEditorContent }) {
+function ReadOnlyEditor({ source, assignmentId }: { source: SubmittedEditorContent; assignmentId?: string }) {
   const host = useRef<HTMLDivElement>(null);
+  const [editor, setEditor] = useState<Editor | null>(null);
   useEffect(() => {
     const element = host.current;
     if (!element) return;
@@ -94,12 +97,15 @@ function ReadOnlyEditor({ source }: { source: SubmittedEditorContent }) {
         },
       },
     });
-    return () => { editor.destroy(); };
+    setEditor(editor);
+    return () => { setEditor(null); editor.destroy(); };
   }, [source]);
-  return <div ref={host} data-submitted-text="" data-submitted-editor="" />;
+  // Codex review of 1724e833: the citations show their author, year and locator in the institution's style, as while
+  // writing; the node itself renders an empty span.
+  return <><div ref={host} data-submitted-text="" data-submitted-editor="" />{editor && <CitationLabels editor={editor} assignmentId={assignmentId} />}</>;
 }
 
-export function SubmittedWork({ documentId, revision }: { documentId: string | undefined; revision: number | undefined }) {
+export function SubmittedWork({ documentId, revision, assignmentId }: { documentId: string | undefined; revision: number | undefined; assignmentId?: string }) {
   const [shown, setShown] = useState<Shown>(documentId === undefined || revision === undefined ? { kind: "unavailable" } : { kind: "loading" });
   useEffect(() => {
     if (documentId === undefined || revision === undefined) { setShown({ kind: "unavailable" }); return; }
@@ -121,7 +127,7 @@ export function SubmittedWork({ documentId, revision }: { documentId: string | u
       {shown.kind === "loading" && <p role="status">{t.loading}</p>}
       {shown.kind === "unavailable" && <p role="status">{t.unavailable}</p>}
       {shown.kind === "text" && (shown.editor
-        ? <ReadOnlyEditor source={shown.editor} />
+        ? <ReadOnlyEditor source={shown.editor} assignmentId={assignmentId} />
         : (
           <article aria-label={t.text} data-submitted-text="">
             <Blocks blocks={shown.blocks} />

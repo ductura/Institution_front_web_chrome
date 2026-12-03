@@ -115,6 +115,8 @@ describe("step 4 declaration gate (PIL-K-IZJAVA-VRATA)", () => {
     expect(server.paths).toHaveLength(2);
     const open = [...host.querySelectorAll("button")].find((b) => b.textContent === d.open);
     expect(open).toBeDefined();
+    expect(open?.getAttribute("data-tone")).toBe("ghost");
+    expect(open?.type).toBe("button");
     await act(async () => { open?.click(); });
     expect(document.querySelector("dialog h2")?.textContent).toBe(d.title);
     expect(submitButton(host)?.getAttribute("aria-disabled")).toBe("true");

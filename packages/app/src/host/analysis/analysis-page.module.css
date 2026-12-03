@@ -7,3 +7,40 @@
     padding-bottom: 6rem;
   }
 }
+
+/* A non-interactive ordered status list, with the Design Studio pill treatment. */
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  width: fit-content;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 3px;
+  list-style: decimal inside;
+  color: var(--ink-2);
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+  border-radius: 999px;
+}
+.steps li {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 5px 10px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.steps li[aria-current="step"] {
+  color: var(--ink);
+  font-weight: 600;
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+@media (max-width: 640px) {
+  .steps { border-radius: var(--radius); }
+}

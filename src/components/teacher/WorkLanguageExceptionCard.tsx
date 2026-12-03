@@ -8,6 +8,7 @@ import { messagesHr as t } from "@/lib/i18n/messages.hr";
 
 import { saveWorkLanguageException, workLanguageExceptionHref, type WorkLanguageExceptionSave } from "./work-language";
 import styles from "./TeacherSetup.module.css";
+import pills from "./WorkLanguageExceptionCard.module.css";
 
 const w = t.teacher.workLanguageException;
 const names = t.workspace.upute.workLanguages;
@@ -85,10 +86,10 @@ export default function WorkLanguageExceptionCard({
       <p className={styles.hint}>{w.lead}</p>
       <p className={styles.hint}>{w.assignmentLanguage.replace("{language}", names[assignmentNow])}</p>
       <p className={styles.hint}>{w.current.replace("{language}", names[effective])}</p>
-      <fieldset className={styles.tools} disabled={locked}>
+      <fieldset className={pills.group} disabled={locked}>
         <legend className="visually-hidden">{w.link}</legend>
         {choices.map((language) => (
-          <label key={language ?? "zadatak"} className={styles.check}>
+          <label key={language ?? "zadatak"} className={pills.option}>
             <input type="radio" name="jezik-rada-studenta" value={language ?? ""} checked={chosen === language}
               onChange={() => { setChosen(language); setResult(null); }} />
             <span>{language === null ? w.asAssignment.replace("{language}", names[assignmentNow]) : names[language]}</span>
