@@ -346,8 +346,8 @@
 @media (prefers-reduced-motion: no-preference) {
   .nav[data-settled="true"] > .glow {
     transition:
-      transform 0.42s var(--spring),
-      height 0.3s ease,
+      transform 0.3s cubic-bezier(0.65, 0, 0.35, 1),
+      height 0.3s cubic-bezier(0.65, 0, 0.35, 1),
       opacity 0.2s ease;
   }
 }
@@ -567,15 +567,16 @@
   margin-top: auto;
 }
 
-.tools ~ .panel .foot,
-.top ~ .panel .foot {
+.tools ~ .panel .foot {
   margin-top: 0;
 }
 
-/* On the rail the fold button opens the column of the places, and the bell sits in the foot (Daniel 3. 12.). */
+/*
+ * On the rail the fold button opens the column of the places right under the header, and the bell and
+ * the avatar keep to the foot (Daniel 3. 12.).
+ */
 .top {
   display: grid;
-  margin-top: auto;
 }
 
 .footTools {
