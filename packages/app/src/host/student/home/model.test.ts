@@ -42,6 +42,24 @@ describe("E-2 rows", () => {
     expect(rows[0]!.typeLabel).toBe("Esej");
     expect(rows[3]!.typeLabel).toBe("Zadatak");
   });
+  it("uses the returned state for a resumable row but keeps a new notice first", () => {
+    const assignment = { ...A };
+    const withNotice = { ...A, id: "a2", noticeFirst: true };
+    const details = {
+      assignmentId: assignment.id, title: assignment.title, courseId: "c1", courseName: "Kolegij",
+      opensAt: "2026-11-01T08:00:00.000Z", dueAt: "2026-11-30T08:00:00.000Z", workState: "returned" as const,
+    };
+    const rows = flatRows(
+      [{ id: "c1", name: "Kolegij", assignments: [assignment, withNotice] }],
+      new Map([["a1", "returned"], ["a2", "returned"]]), undefined,
+      new Map([["a1", details], ["a2", { ...details, assignmentId: "a2" }]]),
+    );
+    expect(rows[0]).toMatchObject({ kind: "rad", opensAt: details.opensAt, dueAt: details.dueAt, ownerWorkState: "returned" });
+    expect(rows[1]).toMatchObject({ kind: "obavijest", ownerWorkState: "returned" });
+    expect(rows.map(rowRoute)).toEqual(["/rad/a1", "/zadatak/a2"]);
+    expect(continueRow(rows)?.id).toBe("a1");
+  });
+
   it("continues the started work with an acknowledged notice only", () => {
     const rows = flatRows(COURSES, new Map([["a2", "in_progress" as const], ["a4", "in_progress" as const]]));
     expect(continueRow(rows)?.id).toBe("a4");

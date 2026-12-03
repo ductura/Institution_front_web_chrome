@@ -62,6 +62,7 @@
 // Faza 3: work.imports.preview.post from Institution_server 5bc6ef4a (API 1.213.0).
 // Faza 3: work.changes-since-review-structured.get from Institution_server ac7de790 (API 1.214.0).
 // Faza 3: work.submitted-round.get from Institution_server 6c199164 (API 1.215.0).
+// Faza 3: student.my-assignments.get from Institution_server e949beae (API 1.218.0).
 export type MigrationOperations = {
   "institution.admin-courses.post": {
     params: undefined;
@@ -3107,5 +3108,12 @@ export type MigrationOperations = {
     body: undefined;
     success: { status: 200; body: { "fromRevision": number | null; "toRevision": number | null; "changed": boolean; "blocks": ({ "kind": "paragraph" | "bulletItem" | "quote"; "text": string; "change": "unchanged" | "removed" | "added" } | { "kind": "heading"; "level": number; "text": string; "change": "unchanged" | "removed" | "added" })[] }; headers: {  } };
     errorCode: "unauthorized" | "not_found" | "unavailable";
+  };
+  "student.my-assignments.get": {
+    params: undefined;
+    query: undefined;
+    body: undefined;
+    success: { status: 200; body: { "assignments": ({ "assignmentId": string; "title": string; "courseId": string; "courseName": string; "opensAt": string; "dueAt": string; "workState": "not_started" | "in_progress" | "submitted" | "returned" })[] }; headers: { "cache-control"?: string } };
+    errorCode: "unauthorized" | "forbidden" | "unavailable";
   };
 };
