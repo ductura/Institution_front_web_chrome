@@ -50,6 +50,15 @@ async function student(page: Page, answers: Answers = {}) {
 
 const main = (page: Page) => page.locator("main");
 
+async function expectSingleStepRow(page: Page) {
+  const items = main(page).getByRole("list", { name: "Koraci predaje" }).getByRole("listitem");
+  await expect(items).toHaveCount(5);
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  const rects = await items.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON()));
+  expect(new Set(rects.map((rect) => Math.round(rect.top))).size).toBe(1);
+  for (const rect of rects) expect(rect.height).toBeGreaterThanOrEqual(44);
+}
+
 for (const width of [390, 1280]) {
   for (const theme of ["light", "dark"] as const) {
     test(`PR-4: the declaration says honestly what Ductura recorded and shows no dead element (${width} px, ${theme})`, async ({ page }, info) => {
@@ -80,6 +89,7 @@ for (const width of [390, 1280]) {
       await student(page);
       await page.goto(`/aplikacija/rad/${T3}/predaja/potvrda`);
       await setTheme(page, theme);
+      await expectSingleStepRow(page);
       const given = main(page).locator("#sb-given");
       await expect(given.getByRole("heading", { name: "Što je predano" })).toBeVisible();
       await expect(given.getByRole("listitem")).toHaveCount(4);
@@ -158,6 +168,7 @@ for (const width of [320, 390, 1280]) {
       await expect(nav.getByRole("link")).toHaveCount(0);
       for (const theme of ["dark", "light"] as const) {
         await setTheme(page, theme);
+        if (width >= 390 && (step !== "pregled" || width === 1280)) await expectSingleStepRow(page);
         await expect.poll(() => nav.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
         expect((await nav.boundingBox())!.width).toBeLessThanOrEqual(width);
         await axe(page, info, `korak-${step}-${width}-${theme}`);
