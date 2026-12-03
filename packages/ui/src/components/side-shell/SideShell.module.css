@@ -1347,6 +1347,7 @@ button.brand {
 
   .side[data-open="true"] .foot > .context {
     display: block;
+    padding: 0 var(--space-2h);
     text-align: left;
     font-size: var(--fs-sm);
   }
