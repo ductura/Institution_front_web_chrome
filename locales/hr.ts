@@ -69,6 +69,8 @@ export const hr = {
     role: { teacher: "Nastavnik", student: "Student", admin: "Administrator" },
     demoNote: "Nijedan stvarni osobni podatak.",
     signOut: "Odjava",
+    // Daniel 3. 12.: pinning a work or a course to the side bar; {n} is the most that can be pinned.
+    pin: { pin: "Prikvači", unpin: "Otkvači", full: "Prikvačeno je najviše {n} mjesta. Otkvači jedno pa prikvači ovo." },
     openNav: "Otvori navigaciju",
     closeNav: "Zatvori navigaciju",
     theme: "Promijeni svijetlu ili tamnu temu",

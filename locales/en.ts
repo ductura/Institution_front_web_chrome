@@ -67,6 +67,7 @@ const en = {
     role: { teacher: "Teacher", student: "Student", admin: "Administrator" },
     demoNote: "No real personal data.",
     signOut: "Sign out",
+    pin: { pin: "Pin", unpin: "Unpin", full: "At most {n} places can be pinned. Unpin one to pin this." },
     openNav: "Open navigation",
     closeNav: "Close navigation",
     theme: "Switch between light and dark theme",

@@ -1,26 +1,60 @@
 // Daniel 3. 12.: a person's own pinned places in the side bar, at most five. Kept in this browser for
-// now (localStorage "ductura.pins.v1.<person>"); the server keeps them once its me/pins route exists (SRV-ME-PINS).
+// now (localStorage "ductura.pins.v1.<role>.<opaque id>"); the server keeps them once its me/pins route exists (SRV-ME-PINS).
 // Blocked or throwing storage does not break the shell: the pins then hold for this visit only.
+
+import { browserPinsStore, forgetPins, PINS_PREFIX } from "../../../../../../src/client/device-pins";
 
 /** One pinned place: the route inside the app (no base) and the name it shows in the side bar. */
 export type Pin = { readonly href: string; readonly label: string };
 
 export const MAX_PINS = 5;
-const PREFIX = "ductura.pins.v1.";
+const PREFIX = PINS_PREFIX;
+const SALT_KEY = `${PREFIX}salt`;
 
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem" | "key" | "length">;
 
-const storage = (): Store | null => {
-  try {
-    return typeof localStorage === "undefined" ? null : localStorage;
-  } catch {
-    return null;
-  }
-};
+const storage = (): Store | null => browserPinsStore();
 
-/** The session has no stable id yet: role, institution and name tell one person's pins on a shared computer. */
-export function pinsKey(person: { role: string; institutionSlug: string | null; displayName: string | null }): string {
-  return `${PREFIX}${person.role}.${person.institutionSlug ?? ""}.${person.displayName ?? ""}`;
+/** A random value made once in this browser, so the person's id below cannot be read back from a name. */
+function browserSalt(store: Store | null): string {
+  try {
+    const kept = store?.getItem(SALT_KEY);
+    if (kept) return kept;
+    const bytes = new Uint8Array(16);
+    globalThis.crypto.getRandomValues(bytes);
+    const made = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+    store?.setItem(SALT_KEY, made);
+    return made;
+  } catch {
+    return "";
+  }
+}
+
+/** cyrb53: a short non-cryptographic digest, enough to tell people apart without keeping their name. */
+function digest(text: string): string {
+  let h1 = 0xdeadbeef;
+  let h2 = 0x41c6ce57;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 2654435761);
+    h2 = Math.imul(h2 ^ c, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+}
+
+/**
+ * The session has no stable id yet: the key is the role and an opaque id of the person (institution and
+ * name with this browser's random value), so one person's pins are told from another's on a shared
+ * computer and no name is kept.
+ */
+export function pinsKey(
+  person: { role: string; institutionSlug: string | null; displayName: string | null },
+  store: Store | null = storage(),
+): string {
+  const id = digest(`${browserSalt(store)}\n${person.institutionSlug ?? ""}\n${person.displayName ?? ""}`);
+  return `${PREFIX}${person.role}.${id}`;
 }
 
 const isPin = (value: unknown): value is Pin => {
@@ -65,17 +99,7 @@ export function movePin(pins: readonly Pin[], from: number, to: number): Pin[] {
   return next;
 }
 
-/** On sign-out the pins of every person leave this browser (shared lab computers). */
+/** On sign-out and when the session ends the pins of every person leave this browser (shared lab computers). */
 export function forgetAllPins(store: Store | null = storage()): void {
-  try {
-    if (store === null) return;
-    const keys: string[] = [];
-    for (let i = 0; i < store.length; i++) {
-      const key = store.key(i);
-      if (key?.startsWith(PREFIX)) keys.push(key);
-    }
-    for (const key of keys) store.removeItem(key);
-  } catch {
-    // Nothing more to do.
-  }
+  forgetPins(store);
 }
