@@ -990,25 +990,63 @@
   }
 }
 
-/* The flyout (izlet) of the narrow rail: rounded 16 px, glass, beside the item it names. */
+/*
+ * The flyout (izlet) of the narrow rail, variant 6 (Daniel 3. 12.): the deep tone of the place with a small
+ * light copy of its icon. Moving from place to place it stays and its tone and place slide; it opens by
+ * a mask from the rail edge. The shape (a flag pointing at the rail) waits for Daniel's choice.
+ */
 .izlet {
   position: fixed;
-  left: calc(var(--rail-w) + 12px);
+  left: calc(var(--rail-w) + 6px);
   z-index: 40;
   display: flex;
   align-items: center;
+  gap: var(--space-2);
   box-sizing: border-box;
-  padding: 0 var(--space-3);
-  border: 1px solid var(--glass-rim);
-  border-radius: 16px;
-  background: var(--glass-fill), var(--glass-raised);
-  box-shadow: var(--glass-sheen), var(--glass-float);
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
-  color: var(--ink);
+  padding: 0 var(--space-3) 0 calc(var(--space-3) + 6px);
+  background: var(--izlet-c);
+  color: #fff;
   font: 600 var(--fs-ui) / 1.2 var(--ff-ui);
   white-space: nowrap;
   pointer-events: none;
+  clip-path: polygon(10px 0, 100% 0, 100% 100%, 10px 100%, 0 50%);
+}
+
+.izletArt {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .izlet {
+    transition:
+      top 0.2s cubic-bezier(0.65, 0, 0.35, 1),
+      background-color 0.2s cubic-bezier(0.65, 0, 0.35, 1),
+      clip-path 0.2s cubic-bezier(0.2, 0.8, 0.2, 1),
+      opacity 0.1s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  @starting-style {
+    .izlet {
+      opacity: 0;
+      clip-path: polygon(10px 0, 10px 0, 10px 100%, 10px 100%, 0 50%);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .izlet {
+    transition:
+      background-color 0.1s linear,
+      opacity 0.1s linear;
+  }
+
+  @starting-style {
+    .izlet {
+      opacity: 0;
+    }
+  }
 }
 
 .scrim {

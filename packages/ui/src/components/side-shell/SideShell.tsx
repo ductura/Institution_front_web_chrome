@@ -9,8 +9,8 @@ import {
   groupStartsOpen, isSnapped, isWide, keyWidth, markHidden, modeForWidth, nextLastWide, railValueText, readMemory, settleWidth,
   startWidth, toggledWidth, widthChange, writeMemory, type RailMode,
 } from "./rail";
-import { RailArt } from "./rail-art";
-import { DucturaMark, RailIcon, railIconFor } from "./rail-icons";
+import { RailArt, railTone } from "./rail-art";
+import { DucturaMark, RailIcon, railIconFor, type RailIconName } from "./rail-icons";
 import styles from "./SideShell.module.css";
 
 /**
@@ -97,7 +97,10 @@ function localStore(): Storage | null {
   }
 }
 
-type Flyout = { label: string; y: number; height: number };
+type Flyout = { label: string; art: RailIconName; y: number; height: number };
+
+// The small icon in the flyout, light on the deep tone of the place (izlet 6, Daniel 3. 12.).
+const IZLET_ART = ["rgba(255, 255, 255, 0.55)", "#fff"] as const;
 
 /** The badge: a number in a cut-out of the glass; a changing number fades from the old to the new. */
 function Badge({ count, tone, className }: { count: number; tone: "gold" | "blue"; className: string }) {
@@ -319,13 +322,13 @@ export function SideShell({
   };
 
   // The flyout of the narrow rail: the label of the item, after a short wait (shorter if one is open).
-  const showFlyout = (label: string, element: HTMLElement, immediate = false) => {
+  const showFlyout = (label: string, art: RailIconName, element: HTMLElement, immediate = false) => {
     if (wide || mobile || dragging) return;
     window.clearTimeout(flyoutTimer.current);
     const show = () => {
       const box = element.getBoundingClientRect();
       flyoutShown.current = true;
-      setFlyout({ label, y: box.top, height: box.height });
+      setFlyout({ label, art, y: box.top, height: box.height });
     };
     if (immediate) show();
     else flyoutTimer.current = window.setTimeout(show, flyoutShown.current ? 60 : 150);
@@ -334,9 +337,9 @@ export function SideShell({
     window.clearTimeout(flyoutTimer.current);
     flyoutTimer.current = window.setTimeout(hideFlyout, 200);
   };
-  const flyoutEvents = (label: string) => ({
+  const flyoutEvents = (label: string, art: RailIconName) => ({
     onPointerEnter: (event: ReactPointerEvent<HTMLElement>) => {
-      if (event.pointerType !== "touch") showFlyout(label, event.currentTarget);
+      if (event.pointerType !== "touch") showFlyout(label, art, event.currentTarget);
     },
     onPointerLeave: leaveFlyout,
     onFocus: (event: { currentTarget: HTMLElement }) => {
@@ -346,7 +349,7 @@ export function SideShell({
       } catch {
         // An engine without :focus-visible shows no flyout on focus.
       }
-      if (visible) showFlyout(label, event.currentTarget, true);
+      if (visible) showFlyout(label, art, event.currentTarget, true);
     },
     onBlur: hideFlyout,
   });
@@ -450,7 +453,7 @@ export function SideShell({
     const text = badgeText(count);
     return (
       <a key={item.href} href={item.href} aria-current={current === item.href ? "page" : undefined}
-        style={{ "--i": order.get(item.href) ?? 0 } as CSSProperties} {...flyoutEvents(item.label)}>
+        style={{ "--i": order.get(item.href) ?? 0 } as CSSProperties} {...flyoutEvents(item.label, railIconFor(item.href))}>
         <span className={styles.ico}>
           <RailArt name={railIconFor(item.href)} className={styles.art} />
           {text !== "" ? <Badge count={count} tone={item.tone ?? "gold"} className={styles.badge ?? ""} /> : null}
@@ -516,7 +519,7 @@ export function SideShell({
               {moreItems.length > 0 ? (
                 <div className={styles.group}>
                   <button type="button" className={styles.groupTitle} aria-expanded={groupOpen} aria-controls={groupId} aria-label={railText.more}
-                    onClick={() => setGroupOpen((was) => !was)} {...flyoutEvents(railText.more)}>
+                    onClick={() => setGroupOpen((was) => !was)} {...flyoutEvents(railText.more, "more")}>
                     <RailArt name="more" className={styles.moreArt} />
                     <span className={styles.groupName}>{railText.more}</span>
                     <RailIcon name="chevron" className={styles.chev} />
@@ -598,7 +601,11 @@ export function SideShell({
         <div className={styles.edge} aria-hidden="true" onPointerDown={onEdgeDown} onPointerMove={onEdgeMove} onPointerUp={onEdgeUp} onPointerCancel={() => { swipe.current = null; }} />
       ) : null}
       {flyout !== null && !wide && !mobile && !dragging ? (
-        <div className={styles.izlet} aria-hidden="true" style={{ top: flyout.y, minHeight: flyout.height }}>{flyout.label}</div>
+        <div className={styles.izlet} aria-hidden="true"
+          style={{ top: flyout.y, minHeight: flyout.height, "--izlet-c": railTone(flyout.art) } as CSSProperties}>
+          <RailArt name={flyout.art} colors={IZLET_ART} className={styles.izletArt} />
+          {flyout.label}
+        </div>
       ) : null}
       {ownMain ? (
         <div data-page="true" className={styles.own} inert={open && mobile}>{children}</div>

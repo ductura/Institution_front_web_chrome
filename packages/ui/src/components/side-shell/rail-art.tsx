@@ -111,11 +111,21 @@ const ART: Partial<Record<RailIconName, Art>> = {
   </> },
 };
 
+/** The deep tone of a place (white text on it keeps >= 4.5:1); a name without a drawing takes indigo. */
+export function railTone(name: RailIconName): string {
+  return TONES[ART[name]?.tone ?? "indigo"][1];
+}
+
 /** A place of the rail in two tones; a name without a drawing falls back to the stroke icon. */
-export function RailArt({ name, className }: { name: RailIconName; className?: string | undefined }) {
+export function RailArt({ name, className, colors }: {
+  name: RailIconName;
+  className?: string | undefined;
+  /** Other back and front colours, e.g. light ones on the tone of the flyout. */
+  colors?: readonly [string, string] | undefined;
+}) {
   const art = ART[name];
   if (art === undefined) return <RailIcon name={name} className={className} />;
-  const [back, front] = TONES[art.tone];
+  const [back, front] = colors ?? TONES[art.tone];
   return (
     <svg className={className} viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false" data-art={name}>
       {art.draw(back, front)}
