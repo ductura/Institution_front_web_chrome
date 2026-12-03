@@ -36,7 +36,7 @@ export function PinsProvider({ storeKey, children }: { storeKey: string | null; 
   const remove = useCallback((index: number) => change((now) => now.filter((_, at) => at !== index)), [change]);
   const value = useMemo<PinsValue>(() => ({
     pins,
-    isPinned: (href) => pins.some((p) => p.href === href),
+    isPinned: (href) => pins.some((p) => href === p.href),
     full: pins.length >= MAX_PINS,
     toggle,
     move,
