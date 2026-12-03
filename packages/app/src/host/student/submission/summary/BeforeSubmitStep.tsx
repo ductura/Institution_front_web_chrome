@@ -179,7 +179,7 @@ export default function BeforeSubmitStep({
         </StepSection>
         <StepSection label={c.declaration}>
           <span id={declarationId}>{declarationText}</span>
-          {declareLabel !== null && <Button tone="secondary" size="small" onClick={() => setDeclaring(true)}>{declareLabel}</Button>}
+          {declareLabel !== null && <Button tone="ghost" size="small" onClick={() => setDeclaring(true)}>{declareLabel}</Button>}
           {gate.kind === "unavailable" && <Button tone="secondary" onClick={readGate}>{c.declarationRetry}</Button>}
         </StepSection>
         {choosing && (

@@ -88,6 +88,8 @@ describe("step 3: the declaration as a dialog (PR-5)", () => {
     const host = await mount({ ...CONFIRMED, currentRevision: 3 }, async () => false);
     const open = [...host.querySelectorAll("button")].find((b) => b.textContent === d.reconfirm);
     expect(open).toBeDefined();
+    expect(open?.getAttribute("data-tone")).toBe("ghost");
+    expect(open?.type).toBe("button");
     await act(async () => open?.click());
     expect(document.querySelector("dialog h2")?.textContent).toBe(d.title);
     expect(document.querySelector("dialog")?.textContent).toContain(d.stale);
@@ -96,7 +98,7 @@ describe("step 3: the declaration as a dialog (PR-5)", () => {
 
   it("a draft offers Otvori izjavu; a confirmed declaration offers nothing", async () => {
     const draft = await mount(DRAFT, async () => false);
-    expect([...draft.querySelectorAll("button")].some((b) => b.textContent === d.open)).toBe(true);
+    expect([...draft.querySelectorAll("button")].find((b) => b.textContent === d.open)?.getAttribute("data-tone")).toBe("ghost");
     act(() => root?.unmount());
     root = null;
     const confirmed = await mount(CONFIRMED, async () => false);
