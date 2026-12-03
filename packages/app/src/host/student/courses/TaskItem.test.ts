@@ -13,12 +13,12 @@ const draw = (props: object) => renderToStaticMarkup(createElement(HostContext.P
 
 describe("TaskItem deadline tag (P-3, E-3 and E-4)", () => {
   it("says the deadline has passed on a work not submitted, also on the E-4 line variant", () => {
-    expect(draw({ a: a({}) })).toContain("Rok je prošao 18. 11. 2026.");
-    expect(draw({ a: a({}), line: createElement("span", null, "Rok 18. 11. 2026.") })).toContain("Rok je prošao 18. 11. 2026.");
+    expect(draw({ a: a({}) })).toContain("Rok je prošao 18. studenoga 2026.");
+    expect(draw({ a: a({}), line: createElement("span", null, "Rok 18. 11. 2026.") })).toContain("Rok je prošao 18. studenoga 2026.");
   });
   it("says the original deadline has passed while the extension runs", () => {
     const html = draw({ a: a({ extendedDueAt: "2026-11-30T22:59:00.000Z" }) });
-    expect(html).toContain("Izvorni rok je prošao 18. 11. 2026.");
+    expect(html).toContain("Izvorni rok je prošao 18. studenoga 2026.");
     expect(html).not.toContain("Rok je prošao");
   });
   it("has no tag for a submitted work or a future deadline", () => {

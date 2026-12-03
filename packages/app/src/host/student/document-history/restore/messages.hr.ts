@@ -1,4 +1,4 @@
-const formatMinute = new Intl.DateTimeFormat("hr-HR", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Zagreb" });
+import { formatDateTime } from "@ductura/ui";
 
 export const restoreMessages = {
   title: "Vrati raniju verziju",
@@ -30,7 +30,7 @@ export const restoreMessages = {
   confirmedLater: (from: number): string => `Poslužitelj je potvrdio spremanje. Verzija ${from} vraćena je kao nova verzija rada.`,
   restoredList: "Vraćene verzije",
   retry: "Pokušaj ponovno",
-  version: (revision: number, minute: string): string => `Verzija ${revision} · ${formatMinute.format(new Date(minute))}`,
+  version: (revision: number, minute: string): string => `Verzija ${revision} · ${formatDateTime(minute, "hr")}`,
   replayStep: (from: number): string => `Vraćena verzija ${from}`,
   replayNote: "Vraćanje je zaseban korak u reprodukciji, ne izmjena slovo po slovo.",
 } as const;

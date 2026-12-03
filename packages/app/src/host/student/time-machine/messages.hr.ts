@@ -1,4 +1,4 @@
-const formatMinute = new Intl.DateTimeFormat("hr-HR", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Zagreb" });
+import { formatDateTime } from "@ductura/ui";
 
 export const timeMachineMessages = {
   open: "Povijest verzija",
@@ -34,5 +34,5 @@ export const timeMachineMessages = {
   citationUnknown: "navod",
   historyShown: (label: string) => `Prikazana: ${label}`,
   version: (kind: "checkpoint" | "submission", revision: number, minute: string) =>
-    `${kind === "submission" ? "Predaja" : "Verzija"} ${revision} · ${formatMinute.format(new Date(minute))}`,
+    `${kind === "submission" ? "Predaja" : "Verzija"} ${revision} · ${formatDateTime(minute, "hr")}`,
 } as const;
