@@ -706,9 +706,14 @@ button.brand {
   cursor: pointer;
 }
 
-.avatarButton:hover,
-.avatarButton[aria-expanded="true"] {
+.avatarButton:hover {
   background: var(--hover);
+}
+
+/* Open, the avatar wears the open place's tint, like the bell. */
+.avatarButton[aria-expanded="true"] {
+  background: var(--rail-here);
+  box-shadow: inset 0 0 0 1px var(--rail-here-line);
 }
 
 .face {
@@ -1112,6 +1117,17 @@ button.brand {
   flex: none;
   width: 18px;
   height: 18px;
+}
+
+/* A place's number in its flyout: the badge's own text, light on the place's deep tone. */
+.izletNum {
+  min-width: 18px;
+  padding: 1px 5px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.22);
+  font: 700 11px / 16px var(--ff-ui);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
 }
 
 @media (prefers-reduced-motion: no-preference) {

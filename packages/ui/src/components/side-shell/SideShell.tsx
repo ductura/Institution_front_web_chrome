@@ -115,7 +115,7 @@ function localStore(): Storage | null {
   }
 }
 
-type Flyout = { label: string; art: RailIconName; y: number; height: number };
+type Flyout = { label: string; art: RailIconName; y: number; height: number; num: string };
 
 // The small icon in the flyout, light on the deep tone of the place (izlet 6, Daniel 3. 12.).
 const IZLET_ART = ["rgba(255, 255, 255, 0.55)", "#fff"] as const;
@@ -363,13 +363,13 @@ export function SideShell({
   };
 
   // The flyout of the narrow rail: the label of the item, after a short wait (shorter if one is open).
-  const showFlyout = (label: string, art: RailIconName, element: HTMLElement, immediate = false) => {
+  const showFlyout = (label: string, art: RailIconName, element: HTMLElement, immediate = false, num = "") => {
     if (wide || mobile || dragging) return;
     window.clearTimeout(flyoutTimer.current);
     const show = () => {
       const box = element.getBoundingClientRect();
       flyoutShown.current = true;
-      setFlyout({ label, art, y: box.top, height: box.height });
+      setFlyout({ label, art, y: box.top, height: box.height, num });
     };
     if (immediate) show();
     else flyoutTimer.current = window.setTimeout(show, flyoutShown.current ? 60 : 150);
@@ -378,9 +378,9 @@ export function SideShell({
     window.clearTimeout(flyoutTimer.current);
     flyoutTimer.current = window.setTimeout(hideFlyout, 200);
   };
-  const flyoutEvents = (label: string, art: RailIconName) => ({
+  const flyoutEvents = (label: string, art: RailIconName, num = "") => ({
     onPointerEnter: (event: ReactPointerEvent<HTMLElement>) => {
-      if (event.pointerType !== "touch") showFlyout(label, art, event.currentTarget);
+      if (event.pointerType !== "touch") showFlyout(label, art, event.currentTarget, false, num);
     },
     onPointerLeave: leaveFlyout,
     onFocus: (event: { currentTarget: HTMLElement }) => {
@@ -390,7 +390,7 @@ export function SideShell({
       } catch {
         // An engine without :focus-visible shows no flyout on focus.
       }
-      if (visible) showFlyout(label, art, event.currentTarget, true);
+      if (visible) showFlyout(label, art, event.currentTarget, true, num);
     },
     onBlur: hideFlyout,
   });
@@ -551,7 +551,7 @@ export function SideShell({
     const text = badgeText(count);
     return (
       <a key={item.href} href={item.href} aria-current={current === item.href ? "page" : undefined}
-        style={{ "--i": order.get(item.href) ?? 0 } as CSSProperties} {...flyoutEvents(item.label, railIconFor(item.href))}>
+        style={{ "--i": order.get(item.href) ?? 0 } as CSSProperties} {...flyoutEvents(item.label, railIconFor(item.href), text)}>
         <span className={styles.ico}>
           <RailArt name={railIconFor(item.href)} className={styles.art} />
           {text !== "" ? <Badge count={count} tone={item.tone ?? "gold"} className={styles.badge ?? ""} /> : null}
@@ -741,6 +741,7 @@ export function SideShell({
           style={{ top: flyout.y, minHeight: flyout.height, "--izlet-c": railTone(flyout.art) } as CSSProperties}>
           <RailArt name={flyout.art} colors={IZLET_ART} className={styles.izletArt} />
           {flyout.label}
+          {flyout.num !== "" ? <span className={styles.izletNum}>{flyout.num}</span> : null}
         </div>
       ) : null}
       {ownMain ? (
