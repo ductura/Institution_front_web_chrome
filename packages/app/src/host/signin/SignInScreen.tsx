@@ -1,18 +1,22 @@
 "use client";
 
-import AppHeader from "../../../../../src/components/shell/AppHeader";
+import type { ReactNode } from "react";
 
 import { appHref } from "../../../../../src/components/shell/nav";
 import { messagesFor } from "../../../../../src/lib/i18n/locale";
 import { useLocale } from "../../i18n";
+import { Mark } from "../public/landing/Mark";
 import { SignOutDialogButton } from "../SignOut";
-import screen from "../../../../../src/components/auth/SignInScreen.module.css";
-import own from "./SignIn.module.css";
+import s from "./SignIn.module.css";
 import { FOOTER_LINKS, type SignInView } from "./sign-in-view";
 import { signInTextFor } from "./text";
 
 /** Official AAI@EduHr help: identity problems belong to the home institution (R-8). */
 const AAI_HELP_URL = "https://www.aaiedu.hr/kontakt";
+
+/** The official AAI@EduHr logo (Srce; owner approved 26 Nov 2026): negative on dark, in colour on light. */
+const AAI_LOGO_DARK = "/aplikacija/aai/aai-eduhr-vodoravno-negativ.svg";
+const AAI_LOGO_LIGHT = "/aplikacija/aai/aai-eduhr-vodoravno.svg";
 
 export type SignInScreenProps = {
   view: SignInView;
@@ -24,11 +28,43 @@ export type SignInScreenProps = {
   base?: string;
 };
 
+function Arrow() {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+      <path d="M3 8h10M9 4l4 4-4 4" />
+    </svg>
+  );
+}
+
+function Chevron() {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+      <path d="M4 6l4 4 4-4" />
+    </svg>
+  );
+}
+
+/** The layered graphite waves at the foot of the page (concept symbol "slojevi"). */
+function Layers() {
+  return (
+    <svg className={s.layers} viewBox="0 0 1440 558" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+      <path className={s.layerSheet} d="M0 120C240 60 480 40 720 90S1200 150 1440 70V558H0Z" />
+      <path className={s.layerCard} d="M0 230C260 170 520 200 760 230S1180 190 1440 150V558H0Z" />
+      <path className={s.layerHover} d="M0 330C300 290 560 300 800 330S1200 300 1440 260V558H0Z" />
+      <path className={s.layerLine} vectorEffect="non-scaling-stroke" d="M0 318C280 296 520 344 820 332S1220 290 1440 306" />
+      <path className={s.layerRule1} d="M0 400C300 370 600 390 880 410S1240 370 1440 380V558H0Z" />
+      <path className={s.layerRule2} d="M0 470C320 440 620 470 900 480S1260 450 1440 460V558H0Z" />
+      <path className={s.layerRule3} d="M0 520C360 500 700 530 1000 520S1300 505 1440 515V558H0Z" />
+    </svg>
+  );
+}
+
 /**
- * E-1 Prijava in the host (paritet 2101), after the prototype's six variants:
- * zadano, pomoc (help open, first details closed), preusmjeravanje (role=status,
- * bar, disabled button), greska (role=alert, "Pokušaj ponovno" and "Na
- * početnu"), nedostupno and bezuloge (role=status, "Odjava" with its dialog).
+ * E-1 Prijava in the host (paritet 2101), drawn after the concept
+ * koncepti/prijava: a centred column on the line background, no boxed card.
+ * The states: zadano, pomoc (help open, first details closed), preusmjeravanje
+ * (role=status, bar, disabled button), greska (role=alert, "Pokušaj ponovno" and
+ * "Na početnu"), nedostupno and bezuloge (role=status, "Odjava" with its dialog).
  * AAI@EduHr is the only way in (D-09): no role picker, e-mail or password
  * field; the button is a link to the login route, so it works without script.
  */
@@ -36,7 +72,8 @@ export default function SignInScreen({ view, href, onStart, base = "" }: SignInS
   const { work, app, locale } = useLocale();
   const p = work.prijava;
   const extra = signInTextFor(locale);
-  const footer = messagesFor(locale === "en" ? "en" : "hr").landing.footer;
+  const messages = messagesFor(locale === "en" ? "en" : "hr");
+  const footer = messages.landing.footer;
   const start = (event: { preventDefault(): void }) => {
     event.preventDefault();
     onStart();
@@ -45,150 +82,171 @@ export default function SignInScreen({ view, href, onStart, base = "" }: SignInS
     ? { title: work.signInState.signedOutTitle, body: work.signInState.signedOutBody }
     : view === "expired" ? { title: work.access.expiredTitle, body: work.access.expiredBody } : null;
 
-  const home = <a className={own.homeLink} href="/" data-edge>{work.auth.home}</a>;
-  const retry = <a className={screen.button} href={href} onClick={start}>{work.auth.retry}</a>;
+  const brand = (size: number, year: boolean) => (
+    <a className={s.brand} href="/" data-edge>
+      <Mark width={size} height={size} />
+      {messages.app.name}
+      {year ? <small>{footer.year}</small> : null}
+    </a>
+  );
 
-  // PAR2-A1 (E-1): the help sits inside the default card, open for `pomoc`.
+  const home = <a className={s.quiet} href="/" data-edge>{work.auth.home}</a>;
+  const retry = <a className={`${s.button} ${s.primary}`} href={href} onClick={start}>{work.auth.retry}</a>;
+
+  const logo = (
+    <span className={s.logo}>
+      {/* eslint-disable-next-line @next/next/no-img-element -- a static SVG of the public folder; next/image gives an SVG nothing. */}
+      <img className={s.logoDark} src={AAI_LOGO_DARK} alt="AAI@EduHr" width={134} height={32} />
+      {/* eslint-disable-next-line @next/next/no-img-element -- as above. */}
+      <img className={s.logoLight} src={AAI_LOGO_LIGHT} alt="AAI@EduHr" width={134} height={32} />
+    </span>
+  );
+  const aaiNote = <p className={s.aai}>{logo}{p.passwordNote}</p>;
+
+  // PAR2-A1 (E-1): the help sits below the role text, open for `pomoc`.
   const help = (
-    <details className={screen.help} open={view === "help"}>
-      <summary>{p.helpSummary}</summary>
-      <div className={screen.helpBody}>
-        <h3 className={screen.roleTitle}>{p.helpAaiTitle}</h3>
-        <p className={screen.small}>{p.helpAaiBody}</p>
-        <a className={screen.link} href={AAI_HELP_URL} rel="noopener noreferrer">{p.helpAaiLink}</a>
-        <h3 className={screen.roleTitle}>{p.helpAccessTitle}</h3>
-        <p className={screen.small}>{extra.helpAccessBody}</p>
+    <details open={view === "help"}>
+      <summary>{p.helpSummary}<Chevron /></summary>
+      <div>
+        <h3>{p.helpAaiTitle}</h3>
+        <p>
+          {p.helpAaiBody}{" "}
+          <a href={AAI_HELP_URL} rel="noopener noreferrer">{p.helpAaiLink}</a>
+        </p>
+        <h3>{p.helpAccessTitle}</h3>
+        <p>{extra.helpAccessBody}</p>
       </div>
     </details>
   );
 
-  let card;
+  // The paragraph names the account in the ink colour, not in a heavier weight.
+  const bodyParts = p.cardBody.split("AAI@EduHr");
+  const body: ReactNode = bodyParts.length === 2
+    ? <>{bodyParts[0]}<b>AAI@EduHr</b>{bodyParts[1]}</>
+    : p.cardBody;
+
+  const heading = (id: string) => (
+    <h1 id={id} className={s.title}>
+      <span className={s.line}>{p.heading}</span>
+      <span className={`${s.line} ${s.second}`}>{p.headingMore} {p.headingAccent}</span>
+    </h1>
+  );
+
+  let content;
   if (view === "redirecting") {
-    card = (
-      <section className={screen.panel} role="status" aria-labelledby="prijava-kartica">
-        <h2 id="prijava-kartica" className={screen.panelTitle}>{app.host.signInRedirecting}</h2>
-        <div className={own.bar} aria-hidden="true"><span /></div>
-        <button type="button" className={`${screen.button} ${own.disabled}`} disabled>
-          <span className={screen.aai} aria-hidden="true">aai</span> <span className={screen.buttonLabel}>{p.button}</span>
-        </button>
-        <p className={screen.note}>{p.passwordNote}</p>
-      </section>
+    content = (
+      <>
+        {heading("prijava-naslov")}
+        <div className={s.state} role="status" aria-labelledby="prijava-kartica">
+          <h2 id="prijava-kartica" className={s.stateTitle}>{app.host.signInRedirecting}</h2>
+          <div className={s.bar} aria-hidden="true"><span /></div>
+          <div className={s.actions}>
+            <button type="button" className={`${s.button} ${s.primary}`} disabled>
+              {p.button}
+              <Arrow />
+            </button>
+          </div>
+          {aaiNote}
+        </div>
+      </>
     );
   } else if (view === "refused") {
     // P-15: a refusal is not a fault of the sign-in, so there is no "Pokušaj ponovno".
-    card = (
-      <section className={screen.panel} role="alert" aria-labelledby="prijava-kartica">
-        <h2 id="prijava-kartica" className={screen.panelTitle}>{extra.refusedTitle}</h2>
-        <p className={screen.body}>{extra.refusedBody}</p>
-        <p className={screen.body}>{extra.refusedContact}</p>
-        <div className={own.actions}>{home}</div>
-      </section>
+    content = (
+      <>
+        {heading("prijava-naslov")}
+        <div className={s.state} role="alert" aria-labelledby="prijava-kartica">
+          <h2 id="prijava-kartica" className={s.stateTitle}>{extra.refusedTitle}</h2>
+          <p className={s.text}>{extra.refusedBody}</p>
+          <p className={s.text}>{extra.refusedContact}</p>
+          <div className={s.actions}>{home}</div>
+        </div>
+      </>
     );
   } else if (view === "failed" || view === "unavailable") {
-    card = (
-      <section className={screen.panel} role="alert" aria-labelledby="prijava-kartica">
-        <h2 id="prijava-kartica" className={screen.panelTitle}>{view === "failed" ? work.auth.failedTitle : extra.unavailableTitle}</h2>
-        <p className={screen.body}>{view === "failed" ? work.auth.failedBody : work.auth.unavailableBody}</p>
-        <div className={own.actions}>
-          {retry}
-          {view === "failed" ? home : null}
+    content = (
+      <>
+        {heading("prijava-naslov")}
+        <div className={s.state} role="alert" aria-labelledby="prijava-kartica">
+          <h2 id="prijava-kartica" className={s.stateTitle}>{view === "failed" ? work.auth.failedTitle : extra.unavailableTitle}</h2>
+          <p className={s.text}>{view === "failed" ? work.auth.failedBody : work.auth.unavailableBody}</p>
+          <div className={s.actions}>
+            {retry}
+            {view === "failed" ? home : null}
+          </div>
         </div>
-      </section>
+      </>
     );
   } else if (view === "noRole") {
-    card = (
-      <section className={screen.panel} role="status" aria-labelledby="prijava-kartica">
-        <h2 id="prijava-kartica" className={screen.panelTitle}>{app.host.signInNoRoleTitle}</h2>
-        <p className={screen.body}>{app.host.signInNoRoleBody} {extra.noRoleWho}</p>
-        <p className={screen.body}>{extra.noRoleContact}</p>
-        <div className={own.actions}>
-          <SignOutDialogButton className={own.plain} />
+    content = (
+      <>
+        {heading("prijava-naslov")}
+        <div className={s.state} role="status" aria-labelledby="prijava-kartica">
+          <h2 id="prijava-kartica" className={s.stateTitle}>{app.host.signInNoRoleTitle}</h2>
+          <p className={s.text}>{app.host.signInNoRoleBody} {extra.noRoleWho}</p>
+          <p className={s.text}>{extra.noRoleContact}</p>
+          <div className={s.actions}>
+            <SignOutDialogButton className={s.plain} />
+          </div>
         </div>
-      </section>
+      </>
     );
   } else {
-    card = (
-      <section className={screen.panel} aria-labelledby="prijava-kartica">
-        <p className={screen.eyebrow}>{p.cardEyebrow}</p>
-        <h2 id="prijava-kartica" className={screen.panelTitle}>
-          {p.cardTitle} <br />
-          <em className={screen.accent}>{p.cardTitleAccent}</em>
-        </h2>
-        <p className={screen.body}>{p.cardBody}</p>
+    content = (
+      <>
+        {heading("prijava-kartica")}
+        <p className={s.text}>{body}</p>
         {notice ? (
-          <div className={screen.notice} role="status">
+          <div className={s.notice} role="status">
             <strong>{notice.title}</strong> {notice.body}
           </div>
         ) : null}
-        <a className={screen.button} href={href} onClick={start}>
-          <span className={screen.aai} aria-hidden="true">aai</span> <span className={screen.buttonLabel}>{p.button}</span>{" "}
-          <span aria-hidden="true">→</span>
-        </a>
-        <p className={screen.note}>{p.passwordNote}</p>
-        {/* Place for the AAI@EduHr mark; the official logo is not downloaded without approval (Design Studio). */}
-        <div className={own.logoSlot} data-testid="aai-logo-slot" aria-hidden="true">AAI@EduHr</div>
-        <div className={screen.role}>
-          <h3 className={screen.roleTitle}>{p.roleTitle}</h3>
-          <p className={screen.small}>{p.roleBody}</p>
+        <div className={s.actions}>
+          <a className={`${s.button} ${s.primary}`} href={href} onClick={start}>
+            {p.button}
+            <Arrow />
+          </a>
         </div>
-        <details className={screen.details} open={view !== "help"}>
-          <summary>{p.codeSummary}</summary>
-          <p className={screen.small}>{p.codeNote}</p>
-        </details>
-        {help}
-      </section>
+        {aaiNote}
+        <div className={s.more}>
+          <div className={s.role}>
+            <h2>{p.roleTitle}</h2>
+            <p>{p.roleBody}</p>
+          </div>
+          <details>
+            <summary>{p.codeSummary}<Chevron /></summary>
+            <div><p>{p.codeNote}</p></div>
+          </details>
+          {help}
+        </div>
+      </>
     );
   }
 
   return (
-    <div className={screen.screen}>
-      <AppHeader
-        end={
-          <a className={screen.back} href="/" data-edge>
-            <span aria-hidden="true">←</span> {p.back}
-          </a>
-        }
-      />
-      <main id="sadrzaj" tabIndex={-1} className={screen.main}>
-        <section className={screen.intro} aria-labelledby="prijava-naslov">
-          <p className={screen.eyebrow}>{p.eyebrow}</p>
-          <h1 id="prijava-naslov" className={screen.title}>
-            {p.heading} <br />
-            {p.headingMore} <em className={screen.accent}>{p.headingAccent}</em>
-          </h1>
-          <p className={screen.lead}>
-            {p.lead} <br />
-            {p.leadMore}
-          </p>
-          <div className={screen.book} aria-hidden="true">
-            <div className={screen.stack}>
-              <div className={screen.bookBack} />
-              <div className={`sheet ${screen.paper}`} data-sheet-theme="light">
-                <div className={screen.paperMeta}>
-                  <span>{p.paperMeta}</span> <span>01</span>
-                </div>
-                <p className={screen.paperTitle}>
-                  {p.paperTitle} <br />
-                  <em className={screen.accent}>{p.paperTitleAccent}</em>
-                </p>
-                <div className={screen.inkLines}><i /><i /><i /></div>
-                <p className={screen.paperNote}>{p.paperNote}</p>
-              </div>
-            </div>
-            <div className={screen.bookCaption}>
-              <span>{p.paperStudent}</span> <span>{p.paperTeacher}</span>
-            </div>
-          </div>
-        </section>
-        {card}
-      </main>
-      <footer className={screen.footer}>
-        <p className={screen.footerNote}>{p.footer}</p>
-        <nav className={own.footerLinks} aria-label={footer.nav}>
-          {FOOTER_LINKS.map((link) => (
-            <a key={link.key} href={appHref(base, link.path)}>{footer[link.key]}</a>
-          ))}
+    <div className={s.screen}>
+      <header className={s.top}>
+        {brand(32, false)}
+        <nav aria-label={messages.landing.header.nav}>
+          <a className={s.back} href="/" data-edge>{p.back}</a>
         </nav>
+      </header>
+      <div className={s.backdrop} aria-hidden="true" />
+      <main id="sadrzaj" tabIndex={-1} className={s.main}>
+        <Layers />
+        <section className={s.entry} aria-labelledby={view === "signIn" || view === "help" || view === "signedOut" || view === "expired" ? "prijava-kartica" : "prijava-naslov"}>
+          {content}
+        </section>
+      </main>
+      <footer className={s.foot}>
+        <div className={s.footInner}>
+          <span className={s.footBrand}>{brand(26, true)}</span>
+          <nav className={s.footLinks} aria-label={footer.nav}>
+            {FOOTER_LINKS.map((link) => (
+              <a key={link.key} href={appHref(base, link.path)}>{footer[link.key]}</a>
+            ))}
+          </nav>
+        </div>
       </footer>
     </div>
   );
