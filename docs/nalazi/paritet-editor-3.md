@@ -86,9 +86,9 @@ Napomena: retci §1.5, §1.6, §1.9 (mjere), §1.7 (tokeni), §1.8, §1.9 (tipog
 | §2.1 desni panel B „Uz tekst” | odstupa | postoji | src/components/editor/layout-prefs/RightPanel.tsx:109-122; panel-counts.ts (freshAlertLabel); panel-counts.test.ts | Redak obavijesti ima i „novo” (množine 1, 3, 5, 21). |
 | §2.1 desni panel C „Ikone uz rub” | postoji | postoji | src/components/editor/layout-prefs/RightPanel.tsx:88-100; src/components/editor/SidePanels.module.css:144-166 | Ikone 66 px, sklapanje, donja ploča 76dvh. |
 | §2.1 kartica Izvori | odstupa | postoji | packages/app/src/host/editor/sources-mention/LiteratureList.tsx:76-118 | Opseg Ovo poglavlje / Cijeli rad je spojen (useChapterScope). |
-| §2.1 kartica Komentari | odstupa | odstupa | packages/app/src/host/editor/comments/CommentsHost.tsx:21,166 | Filtar po poglavlju sad postoji (useChapterScope); „Još N komentara” i obilazak nisu provjereni. |
+| §2.1 kartica Komentari | odstupa | postoji | packages/app/src/host/editor/comments/CommentsHost.tsx:21,166; chapter-scope.dom.test.ts; walk.dom.test.ts | Filtar po poglavlju, „Još N komentara u drugim poglavljima” (množina kao u prototipu) i obilazak „Riješi redom”. |
 | §2.1 kartica Pregled | odgođeno | postoji | packages/app/src/host/editor/right/PregledGroup.tsx:23-60 | Podprikazi Nacrt, Pojmovnik, Provjere i opseg. |
-| §2.1 kartica Mentor i predaja | odstupa | odstupa | src/components/editor/EditorPageWork.tsx:180-185; packages/app/src/host/editor/mentor/MentorCard.tsx:21 | MentorMount.tsx monta ConsultPanel (koordinator), MentorCard nije; konzultacije djelomično. |
+| §2.1 kartica Mentor i predaja | odstupa | postoji | packages/app/src/host/editor/right/MentorMount.tsx; packages/app/src/host/editor/mentor/MentorCard.tsx:21; mentor-mount.test.ts | MentorMount monta MentorCard (student) s ConsultPanel kao dijelom za konzultacije. |
 | §2.1 obavijesti stanja panela | postoji | postoji | src/components/editor/SidePanels.tsx:49-52 | Učitavanje, greška, prazno. |
 | §2.1 dijalog Prilagodi desni panel | odstupa | postoji | src/components/editor/layout-prefs/PanelSettings.tsx:64-109; preferences.ts:18, 119-129 | Skupine, gustoća, opsezi. |
 | §2.1 desni zadano (sakrivanje, gustoća, redoslijed) | nedostaje | postoji | src/components/editor/layout-prefs/PanelSettings.tsx:74-90; preferences.ts:119-129 | Redoslijed i vidljivost skupina se pamte. |

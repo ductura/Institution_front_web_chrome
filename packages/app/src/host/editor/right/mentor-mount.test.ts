@@ -112,6 +112,15 @@ describe("MentorMount", () => {
     expect(html).toContain("data-consult-panel");
     expect(html).toContain("Kako mentor radi");
   });
+  // Prototype right.js `vRad` (radTop + the Mentor i predaja sections): the Mentor tab is the MentorCard, and the
+  // consultations are one of its parts, not the tab's whole content.
+  it("mounts the MentorCard, with the consultations as its consult part", () => {
+    const mount = readFileSync(join(import.meta.dirname, "MentorMount.tsx"), "utf8");
+    expect(mount).toMatch(/<MentorCard role="student"[^]*?consult=\{<ConsultPanel /);
+    const html = renderToStaticMarkup(createElement(MentorMount, { documentId: "izmisljeni-dokument-1", submitted: false, editor: null }));
+    expect(html.indexOf("data-mentor-card")).toBeGreaterThanOrEqual(0);
+    expect(html.indexOf("data-mentor-card")).toBeLessThan(html.indexOf("data-consult-panel"));
+  });
   // ED-35 (Daniel, Ductus#2058): the student must see the working criteria; without the call the card only says "nedostupno".
   it("gives the student's consultations the read of the working criteria", () => {
     const mount = readFileSync(join(import.meta.dirname, "MentorMount.tsx"), "utf8");

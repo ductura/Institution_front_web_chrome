@@ -73,6 +73,13 @@ describe("comments in this chapter (ED-97)", () => {
     expect(ids(plain)).toEqual(["c1", "c2", "c3"]);
   });
 
+  // Prototype app.js `plural(n, 'komentar', 'komentara', 'komentara')`: only 1, 21, 31 ... (not 11) take the singular.
+  it("says \"Još N komentara u drugim poglavljima\" with the prototype's plural", () => {
+    expect(t.moreElsewhere(1)).toBe("Još 1 komentar u drugim poglavljima");
+    expect(t.moreElsewhere(21)).toBe("Još 21 komentar u drugim poglavljima");
+    for (const n of [2, 4, 5, 11, 12, 14, 20]) expect(t.moreElsewhere(n)).toBe(`Još ${n} komentara u drugim poglavljima`);
+  });
+
   it("finds the chapter under the cursor from the level 2 headings", () => {
     const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
     const node = (type: string, n: number, text: string, level?: number) => ({ type, attrs: { [NODE_ID_ATTRIBUTE]: id(n), ...(level ? { level } : {}) }, content: [{ type: "text", text }] });

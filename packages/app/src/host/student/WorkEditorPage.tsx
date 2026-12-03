@@ -324,7 +324,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
     return () => {
       live = false;
     };
-  }, [assignmentId, base, attempt]);
+  }, [assignmentId, base, attempt, institution]);
   if (shown.kind === "notFound") notFound();
   if (shown.kind === "loading") {
     // E-7 `ucitavanje`: the frame with a disabled "Predaja rada" and the card of grey bars.
