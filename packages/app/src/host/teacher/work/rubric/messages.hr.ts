@@ -19,3 +19,19 @@ export const rubricMarksHr = {
   unmarked: "Nije označeno",
   unknownCriterion: "Kriterij više ne postoji.",
 } as const;
+
+export const exercisePublicationHr = {
+  heading: "Objava povratne informacije za vježbu",
+  help: "Student vidi samo razine koje ovdje odaberete i povratnu informaciju koju ovdje upišete.",
+  feedback: "Povratna informacija za studenta",
+  skip: "Bez objave razine",
+  publish: "Objavi povratnu informaciju",
+  retry: "Ponovno učitaj kriterije",
+  working: "Objava je u tijeku.",
+  published: "Objava je potvrđena.",
+  conflict: "Kriteriji su izmijenjeni. Ponovno ih učitajte prije objave.",
+  unavailable: "Objava trenutačno nije dostupna. Pokušajte ponovno.",
+  invalid: "Provjerite odabrane razine i tekst povratne informacije.",
+  signedOut: "Prijava je istekla. Prijavite se ponovno.",
+  notFound: "Objava više nije dostupna za ovaj rad.",
+} as const;

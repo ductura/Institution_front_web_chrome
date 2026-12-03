@@ -428,6 +428,7 @@ type Frame = {
   topBar: ReactNode;
   length: React.ComponentProps<typeof StatusBar>["length"];
   onRetry: () => void;
+  exerciseFeedback?: ((documentId: string) => ReactNode) | undefined;
 };
 
 /** An unreadable kind opens no session: nothing is read or written for a work that is not known to be a spreadsheet. */
@@ -445,7 +446,7 @@ export function SheetPage({ unreadable, ...frame }: Frame & { unreadable: boolea
   return <SessionPage {...frame} />;
 }
 
-function SessionPage({ assignmentId, course, title, topBar, length, onRetry }: Frame) {
+function SessionPage({ assignmentId, course, title, topBar, length, onRetry, exerciseFeedback }: Frame) {
   const [attempt, setAttempt] = useState(0);
   const session = useSheetSession(assignmentId, attempt);
   const retry = useCallback(() => { setAttempt((n) => n + 1); onRetry(); }, [onRetry]);
@@ -453,6 +454,7 @@ function SessionPage({ assignmentId, course, title, topBar, length, onRetry }: F
   return (
     <EditorPage course={course} title={title} topBar={topBar} status={<StatusBar save={sheetStatusOf(session)} readOnly={submitted} length={length} />}>
       <Body session={session} retry={retry} assignmentId={assignmentId} title={title} />
+      {session.phase === "ready" && !session.stopped && exerciseFeedback?.(session.documentId)}
     </EditorPage>
   );
 }

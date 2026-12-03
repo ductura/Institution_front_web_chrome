@@ -159,7 +159,14 @@ test("the teacher marks levels on a work, without a number, sum or order", async
     state: "predano", prevDocumentId: null, nextDocumentId: null } }));
   await page.route(`**/api/v1/teacher/assignments/${EDITED}/rubric`, (route) => route.fulfill({ json: { version: 3, criteria: [criterion("tema", "Tema rada")] } }));
   await page.route(`**/api/v1/teacher/works/${DOCUMENT}/rubric`, (route) => route.fulfill({ json: { rubricVersion: 3, marks: [{ criterionId: "tema", level: 2, note: "Izmišljena napomena." }] } }));
+  const definitionPath = `/api/v1/teacher/works/${DOCUMENT}/rubric-publication/definition`;
+  await page.route("**" + definitionPath, (route) =>
+    route.fulfill({ status: 404, json: { code: "not_found" } }));
+  const ordinaryWork = page.waitForResponse((response) =>
+    response.request().method() === "GET" && new URL(response.url()).pathname === definitionPath && response.status() === 404);
   await page.goto(`/aplikacija/nastavnik/rad/${DOCUMENT}`);
+  await ordinaryWork;
+  await expect(page.getByRole("region", { name: "Objava povratne informacije za vježbu" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Kriteriji ocjenjivanja" })).toBeVisible();
   await expect(page.getByText("Tema rada").first()).toBeVisible();
   // The stored mark (level 2, with its note) is shown as the server has it; no number, sum or order is named.

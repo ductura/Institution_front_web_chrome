@@ -12,3 +12,10 @@ export const rubricText = {
   level: "Razina {n} od 3",
   noDescriptor: "Bez opisa.",
 } as const;
+
+export const publishedExerciseRubricHr = {
+  heading: "Povratna informacija za vježbu",
+  empty: "Nastavnik još nije objavio povratnu informaciju.",
+  unavailable: "Povratna informacija trenutačno nije dostupna.",
+  retry: "Pokušaj ponovno",
+} as const;
