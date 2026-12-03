@@ -993,7 +993,7 @@
 /*
  * The flyout (izlet) of the narrow rail, variant 6 (Daniel 3. 12.): the deep tone of the place with a small
  * light copy of its icon. Moving from place to place it stays and its tone and place slide; it opens by
- * a mask from the rail edge. The shape (a flag pointing at the rail) waits for Daniel's choice.
+ * a mask from the rail edge. The shape is a flag pointing at the rail (6A, Daniel 3. 12.).
  */
 .izlet {
   position: fixed;
