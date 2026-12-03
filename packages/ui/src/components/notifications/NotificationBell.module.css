@@ -210,7 +210,13 @@
   min-height: 0;
   padding: 0 8px 12px;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.body[data-moving="true"] {
   scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklch, var(--ink) 28%, transparent) transparent;
 }
 
 .groupName {
@@ -232,12 +238,12 @@
   position: relative;
 }
 
-/* Every line is a tile: the kind's icon in a circle, the text, the time, a dot and the word for an unread one. */
+/* Every line is a tile (layout A, Daniel 3. 12.): the kind in two tones, the text the whole width, and under it the time, a dot and the word for an unread one. */
 .entry {
   display: grid;
-  grid-template-columns: 36px minmax(0, 1fr) auto;
-  grid-template-areas: "kind text when" "kind meta meta";
-  gap: 2px 12px;
+  grid-template-columns: 36px minmax(0, 1fr);
+  grid-template-areas: "kind text" "kind meta";
+  gap: 4px 12px;
   padding: 10px 12px;
   border-radius: 14px;
   background: color-mix(in oklch, var(--ink) 4%, transparent);
@@ -261,25 +267,18 @@
   align-self: start;
   width: 36px;
   height: 36px;
-  margin-top: 2px;
-  border-radius: 50%;
-  background: color-mix(in oklch, var(--ink) 7%, transparent);
+  margin-top: -2px;
   color: var(--ink-2);
 }
 
 .kindIcon {
-  width: 18px;
-  height: 18px;
+  width: 28px;
+  height: 28px;
 }
 
-.entry[data-read="false"] .kind {
-  background: color-mix(in oklch, var(--nb-blue) 14%, transparent);
-  color: var(--nb-blue);
-}
-
-.item[data-kind="deadline"] .entry[data-read="false"] .kind {
-  background: color-mix(in oklch, var(--nb-gold) 16%, transparent);
-  color: var(--nb-gold);
+/* A read line keeps its kind, quieter. */
+.entry[data-read="true"] .kindIcon {
+  opacity: 0.6;
 }
 
 .text {
@@ -295,7 +294,6 @@
 }
 
 .when {
-  grid-area: when;
   color: var(--ink-2);
   font: 400 12px / 1.6 var(--ff-ui);
   font-variant-numeric: tabular-nums;
@@ -305,9 +303,15 @@
   grid-area: meta;
   display: flex;
   align-items: center;
-  justify-content: flex-end;
   gap: 6px;
-  min-height: 8px;
+  min-height: 20px;
+}
+
+.fresh {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
 }
 
 .unread {
@@ -322,16 +326,15 @@
   background: var(--nb-blue);
 }
 
-/* The tick of an unread line appears on hover or focus, over the time and the dot. */
+/* The tick of an unread line appears on hover or focus, over the word and the dot; the time stays. */
 .tick {
   position: absolute;
-  top: 50%;
-  right: 8px;
+  right: 6px;
+  bottom: 5px;
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
-  margin-top: -16px;
+  width: 28px;
+  height: 28px;
   padding: 0;
   border: 0;
   border-radius: 10px;
@@ -346,8 +349,8 @@
   opacity: 1;
 }
 
-.item:hover :is(.when, .meta),
-.item:focus-within :is(.when, .meta) {
+.item:hover .fresh,
+.item:focus-within .fresh {
   visibility: hidden;
 }
 
@@ -369,8 +372,8 @@
     min-width: 0;
   }
 
-  .item:hover :is(.when, .meta),
-  .item:focus-within :is(.when, .meta) {
+  .item:hover .fresh,
+  .item:focus-within .fresh {
     visibility: visible;
   }
 }

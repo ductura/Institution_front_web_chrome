@@ -191,6 +191,26 @@ const ART: Partial<Record<RailIconName, Art>> = {
     <rect x="2.5" y="3" width="12" height="18" rx="3.5" fill={b} />
     <path d="M9.5 12h11.5M17.5 8.5 21 12l-3.5 3.5" fill="none" stroke={f} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
   </> },
+  // The kinds of a notification (Daniel 3. 12., layout A): the panel draws them like the rail.
+  layers: { tone: "indigo", draw: (b, f) => <>
+    <path d="M12 3 21.5 8 12 13 2.5 8z" fill={f} />
+    <path d="M4.6 11.6 12 15.5l7.4-3.9 2.1 1.1L12 17.7 2.5 12.7zM4.6 15.9 12 19.8l7.4-3.9 2.1 1.1L12 22 2.5 17z" fill={b} />
+  </> },
+  calendar: { tone: "amber", draw: (b, f) => <>
+    <rect x="3" y="4.5" width="18" height="16.5" rx="4" fill={b} />
+    <path d="M3 8.5a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4V10H3z" fill={f} />
+    <rect x="7" y="2" width="2.4" height="5" rx="1.2" fill={f} />
+    <rect x="14.6" y="2" width="2.4" height="5" rx="1.2" fill={f} />
+    <circle cx="12" cy="15.5" r="2.4" fill={f} />
+  </> },
+  comment: { tone: "indigo", draw: (b, f) => <>
+    <path d="M3 6.5A3.5 3.5 0 0 1 6.5 3h11A3.5 3.5 0 0 1 21 6.5v8a3.5 3.5 0 0 1-3.5 3.5H12l-5 4v-4h-.5A3.5 3.5 0 0 1 3 14.5z" fill={b} />
+    <path d="M7.5 8.5h9M7.5 12.5h6" stroke={f} strokeWidth="2" strokeLinecap="round" />
+  </> },
+  submitted: { tone: "teal", draw: (b, f) => <>
+    <path d="M6 2h8l6 6v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z" fill={b} />
+    <path d="m8 14 2.8 2.8L16.5 11" fill="none" stroke={f} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+  </> },
   bell: { tone: "indigo", draw: (b, f) => <>
     <path d="M12 2.5a6.5 6.5 0 0 0-6.5 6.5c0 4.5-1.4 6-2.6 7.2-.6.6-.2 1.8.7 1.8h16.8c.9 0 1.3-1.2.7-1.8-1.2-1.2-2.6-2.7-2.6-7.2A6.5 6.5 0 0 0 12 2.5z" fill={b} />
     <path d="M9.5 19.5a2.5 2.5 0 0 0 5 0z" fill={TONES.amber[0]} />

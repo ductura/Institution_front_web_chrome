@@ -97,6 +97,14 @@ describe("NotificationBell panel", () => {
     // One tick per unread line, named from its text.
     expect(out.match(/Označi pročitanom: /g)).toHaveLength(2);
   });
+  it("draws each kind in two tones like the rail, with the time in the row under the text", () => {
+    const out = html({ defaultOpen: true, unread: 1, entries: [dated("a", false, "2026-11-30T09:00:00.000Z", "comment"), dated("b", true, "2026-11-01T12:00:00.000Z")] });
+    expect(out).toContain('data-art="comment"');
+    expect(out).toContain('data-art="bell"');
+    // The time comes after the text, in the same row as the word for an unread line.
+    expect(out.indexOf("Novi komentar na radu")).toBeLessThan(out.indexOf("<time"));
+    expect(out.indexOf("<time")).toBeLessThan(out.indexOf("Novo<"));
+  });
   it("has no mark-all and no choice when there is nothing", () => {
     const out = html({ defaultOpen: true, onMarkAll: () => {} });
     expect(out).not.toContain("Označi sve pročitanim");

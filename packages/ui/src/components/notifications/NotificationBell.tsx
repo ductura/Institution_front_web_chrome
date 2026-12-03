@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type UIEvent } from "react";
 
 import { RailArt } from "../side-shell/rail-art";
 import { RailIcon, type RailIconName } from "../side-shell/rail-icons";
@@ -155,6 +155,18 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
     if (filter === "unread") heading.current?.focus();
   };
 
+  // Daniel 3. 12.: like the rail, the scrollbar takes no room while the list stands and shows while it moves.
+  const scrollQuiet = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (scrollQuiet.current !== null) clearTimeout(scrollQuiet.current);
+  }, []);
+  const onBodyScroll = (event: UIEvent<HTMLDivElement>) => {
+    const body = event.currentTarget;
+    body.dataset.moving = "true";
+    if (scrollQuiet.current !== null) clearTimeout(scrollQuiet.current);
+    scrollQuiet.current = setTimeout(() => { delete body.dataset.moving; }, 700);
+  };
+
   const badge = badgeText(unread);
   const groups = groupEntries(entries, filter, now ?? new Date());
   let order = 0;
@@ -181,7 +193,7 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
           <SegmentedControl className={styles.filter} label={labels.filter} value={filter} onChange={(v) => setFilter(v === "unread" ? "unread" : "all")}
             options={[{ value: "all", label: labels.filterAll }, { value: "unread", label: labels.filterUnread(unread) }]} />
         ) : null}
-        <div className={styles.body}>
+        <div className={styles.body} onScroll={onBodyScroll}>
           {status === "unavailable" ? (
             <p className={styles.note}>{labels.unavailable}</p>
           ) : entries.length === 0 ? (
@@ -201,13 +213,17 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
                       <a className={styles.entry} data-read={entry.read} href={entry.href}
                         onClick={() => { setOpen(false); onOpenEntry(entry); }}>
                         <span className={styles.kind} aria-hidden="true">
-                          <RailIcon name={entry.kind !== undefined ? KIND_ICON[entry.kind] : "bell"} className={styles.kindIcon} />
+                          <RailArt name={entry.kind !== undefined ? KIND_ICON[entry.kind] : "bell"} className={styles.kindIcon} />
                         </span>
                         <span className={styles.text}>{entry.text}</span>
-                        <time className={styles.when} dateTime={entry.at}>{entry.when}</time>
                         <span className={styles.meta}>
-                          {!entry.read && <strong className={styles.unread}>{labels.unreadMark}</strong>}
-                          {!entry.read && <span className={styles.dot} aria-hidden="true" />}
+                          <time className={styles.when} dateTime={entry.at}>{entry.when}</time>
+                          {!entry.read && (
+                            <span className={styles.fresh}>
+                              <strong className={styles.unread}>{labels.unreadMark}</strong>
+                              <span className={styles.dot} aria-hidden="true" />
+                            </span>
+                          )}
                         </span>
                       </a>
                       {!entry.read && onMarkRead !== undefined ? (
