@@ -122,25 +122,28 @@ export function ProfileSettings({ notifications = unavailableNotificationSetting
         <p>{p.name.hint}</p>
       </Card>
 
-      <Card level={2} title={p.notifications.heading}>
-        <p>{p.notifications.hint}</p>
-        {settings === "loading" ? <p role="status">{p.notifications.loading}</p>
-          : settings === "unavailable" ? <p role="status">{p.notifications.unavailable}</p>
-          : (
-            <form onSubmit={(event) => void saveSettings(event)}>
-              {NOTIFICATION_KINDS.map((kind) => (
-                <Checkbox
-                  key={kind}
-                  label={p.notifications.kinds[kind]}
-                  checked={settings[kind]}
-                  onChange={(event) => setSettings({ ...settings, [kind]: event.target.checked })}
-                />
-              ))}
-              <Button type="submit" busy={savingSettings}>{savingSettings ? p.notifications.saving : p.notifications.save}</Button>
-              {statusLine(settingsStatus, p.notifications.saved)}
-            </form>
-          )}
-      </Card>
+      {/* The bell's gear leads here. */}
+      <div id="postavke-obavijesti">
+        <Card level={2} title={p.notifications.heading}>
+          <p>{p.notifications.hint}</p>
+          {settings === "loading" ? <p role="status">{p.notifications.loading}</p>
+            : settings === "unavailable" ? <p role="status">{p.notifications.unavailable}</p>
+            : (
+              <form onSubmit={(event) => void saveSettings(event)}>
+                {NOTIFICATION_KINDS.map((kind) => (
+                  <Checkbox
+                    key={kind}
+                    label={p.notifications.kinds[kind]}
+                    checked={settings[kind]}
+                    onChange={(event) => setSettings({ ...settings, [kind]: event.target.checked })}
+                  />
+                ))}
+                <Button type="submit" busy={savingSettings}>{savingSettings ? p.notifications.saving : p.notifications.save}</Button>
+                {statusLine(settingsStatus, p.notifications.saved)}
+              </form>
+            )}
+        </Card>
+      </div>
     </section>
   );
 }

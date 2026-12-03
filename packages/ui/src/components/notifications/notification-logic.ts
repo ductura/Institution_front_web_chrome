@@ -41,3 +41,33 @@ export function groupEntries<T extends { read: boolean; at?: string | undefined 
   const kept = filter === "unread" ? entries.filter((e) => !e.read) : entries;
   return GROUP_ORDER.map((group) => ({ group, entries: kept.filter((e) => groupOf(e.at, now) === group) })).filter((g) => g.entries.length > 0);
 }
+
+/** Lines about the same thing (one place, one kind) in one card (Daniel 3. 12.): the newest leads, the rest open under it. */
+export type Bundle<T> = { head: T; rest: T[]; read: boolean };
+
+export function bundleEntries<T extends { read: boolean; href: string; kind?: string | undefined }>(entries: readonly T[]): Bundle<T>[] {
+  const out: Bundle<T>[] = [];
+  const byKey = new Map<string, Bundle<T>>();
+  for (const entry of entries) {
+    const key = `${entry.kind ?? ""} ${entry.href}`;
+    const found = byKey.get(key);
+    if (found === undefined) {
+      const bundle = { head: entry, rest: [], read: entry.read };
+      byKey.set(key, bundle);
+      out.push(bundle);
+    } else {
+      found.rest.push(entry);
+      found.read = found.read && entry.read;
+    }
+  }
+  return out;
+}
+
+/** Whole Zagreb days from today to the day of a deadline: 0 on the day itself, negative once it is past, null when it cannot be read. */
+export function daysUntil(due: string | undefined, now: Date): number | null {
+  if (due === undefined) return null;
+  const then = new Date(due);
+  if (Number.isNaN(then.getTime())) return null;
+  const day = (instant: Date) => Date.parse(`${zagrebDay(instant)}T12:00:00Z`);
+  return Math.round((day(then) - day(now)) / 86_400_000);
+}

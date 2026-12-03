@@ -58,6 +58,10 @@
 .iconButton:focus-visible,
 .tick:focus-visible,
 .entry:focus-visible,
+.chip:focus-visible,
+.rest:focus-visible,
+.subEntry:focus-visible,
+.toastEntry:focus-visible,
 .markAll:focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: -2px;
@@ -178,6 +182,7 @@
   border-radius: 10px;
   background: transparent;
   color: var(--ink-2);
+  text-decoration: none;
   cursor: pointer;
 }
 
@@ -267,6 +272,7 @@
   align-self: start;
   width: 36px;
   height: 36px;
+  position: relative;
   margin-top: -2px;
   color: var(--ink-2);
 }
@@ -402,9 +408,9 @@
 }
 
 .emptyIcon {
-  width: 28px;
-  height: 28px;
-  margin-bottom: 6px;
+  width: 56px;
+  height: 56px;
+  margin-bottom: 10px;
 }
 
 .foot {
@@ -429,6 +435,193 @@
 
 .markAll:hover {
   background: color-mix(in oklch, var(--ink) 11%, transparent);
+}
+
+/* Chips by kind (Daniel 3. 12.): only the kinds the list has, each with its two-tone sign. */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 20px 2px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 15px;
+  background: color-mix(in oklch, var(--ink) 6%, transparent);
+  color: var(--ink-2);
+  font: 500 12px / 1 var(--ff-ui);
+  cursor: pointer;
+}
+
+.chip:has(.chipIcon) {
+  padding-left: 7px;
+}
+
+.chip:hover {
+  background: color-mix(in oklch, var(--ink) 11%, transparent);
+  color: var(--ink);
+}
+
+.chip[aria-pressed="true"] {
+  background: color-mix(in oklch, var(--nb-blue) 18%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--nb-blue) 50%, transparent);
+  color: var(--ink);
+}
+
+.chipIcon {
+  width: 18px;
+  height: 18px;
+}
+
+/* A card that holds several lines about the same thing: the number on the sign, the rest under it. */
+.count {
+  position: absolute;
+  right: -4px;
+  bottom: -2px;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: var(--nb-blue);
+  color: var(--nb-blue-ink);
+  font: 700 11px / 1 var(--ff-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+.rest {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  margin: 2px 0 0 52px;
+  padding: 0 8px 0 4px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-2);
+  font: 500 12px / 1 var(--ff-ui);
+  cursor: pointer;
+}
+
+.rest:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.restIcon {
+  width: 16px;
+  height: 16px;
+}
+
+.rest[aria-expanded="true"] .restIcon {
+  transform: rotate(90deg);
+}
+
+.sub {
+  display: grid;
+  gap: 4px;
+  margin: 4px 0 0 48px;
+  padding: 0 0 0 10px;
+  box-shadow: inset 2px 0 0 color-mix(in oklch, var(--ink) 10%, transparent);
+  list-style: none;
+}
+
+.subEntry {
+  display: grid;
+  gap: 2px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.subEntry:hover {
+  background: color-mix(in oklch, var(--ink) 6%, transparent);
+}
+
+.subEntry[data-read="false"] .text {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* The days to a reminder's deadline; on the last day it takes the colour of an error. */
+.due {
+  padding: 2px 7px;
+  border-radius: 8px;
+  background: color-mix(in oklch, var(--nb-gold) 16%, transparent);
+  color: var(--ink);
+  font: 600 11px / 1.3 var(--ff-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+.due[data-last="true"] {
+  background: color-mix(in oklch, var(--error) 18%, transparent);
+  color: var(--error);
+}
+
+/* Until the first read is in: three grey cards, not "no notifications". */
+.loading {
+  display: grid;
+  gap: 6px;
+  padding-top: 14px;
+}
+
+.ghost {
+  display: block;
+  height: 64px;
+  border-radius: 14px;
+  background: color-mix(in oklch, var(--ink) 6%, transparent);
+}
+
+/* The short card in the corner when a new line comes while the panel is closed. */
+.toast {
+  --nb-blue: var(--rail-badge-blue, oklch(0.76 0.075 255));
+  position: fixed;
+  z-index: 45;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  box-sizing: border-box;
+  width: min(340px, calc(100vw - 32px));
+  padding: 6px 6px 6px 12px;
+  border-radius: 16px;
+  background: var(--glass-fill), var(--glass-bar);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--nb-blue) 45%, transparent), var(--glass-float);
+  color: var(--ink);
+}
+
+:global(:root[data-theme="light"]) .toast {
+  --nb-blue: var(--rail-badge-blue, oklch(0.42 0.1 255));
+}
+
+.toastEntry {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 44px;
+  border-radius: 10px;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.toastText {
+  font: 600 13px / 1.35 var(--ff-ui);
+  overflow-wrap: anywhere;
 }
 
 /* Narrow screens: the top row holds the bell as an icon, the panel takes the width. */
@@ -458,6 +651,37 @@
 
   .tick {
     transition: opacity 0.2s ease;
+  }
+
+  .chip,
+  .rest {
+    transition: background-color 0.2s ease, color 0.2s ease;
+  }
+
+  .restIcon {
+    transition: transform 0.2s var(--nb-in);
+  }
+
+  /* The bell sways once when the count grows. */
+  .button[data-ring="true"] .art {
+    transform-origin: 50% 2px;
+    animation: nb-ring 0.9s var(--nb-in);
+  }
+
+  /* A line marked in the "unread" view slides out and closes its gap. */
+  .panel[data-open="true"] .item[data-leaving="true"] {
+    overflow: hidden;
+    pointer-events: none;
+    animation: nb-leave 0.32s var(--nb-out) forwards;
+  }
+
+  .ghost {
+    background: linear-gradient(90deg, color-mix(in oklch, var(--ink) 5%, transparent) 30%, color-mix(in oklch, var(--ink) 10%, transparent) 50%, color-mix(in oklch, var(--ink) 5%, transparent) 70%) 0 0 / 300% 100%;
+    animation: nb-shine 1.4s linear infinite;
+  }
+
+  .toast {
+    animation: nb-toast 0.25s var(--nb-in);
   }
 
   .panel {
@@ -493,4 +717,28 @@
     opacity: 1;
     transition: opacity 0.1s ease, visibility 0s;
   }
+}
+
+@keyframes nb-ring {
+  0%, 100% { transform: rotate(0); }
+  15% { transform: rotate(14deg); }
+  35% { transform: rotate(-11deg); }
+  55% { transform: rotate(7deg); }
+  75% { transform: rotate(-4deg); }
+}
+
+@keyframes nb-leave {
+  0% { max-height: 200px; opacity: 1; transform: none; }
+  60% { max-height: 200px; opacity: 0; transform: translateX(48px); }
+  100% { max-height: 0; margin-bottom: -6px; opacity: 0; transform: translateX(48px); }
+}
+
+@keyframes nb-shine {
+  from { background-position: 100% 0; }
+  to { background-position: 0 0; }
+}
+
+@keyframes nb-toast {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
 }

@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { announcement, badgeText, groupEntries, groupOf, NotificationBell, type NotificationBellLabels } from "./index";
+import { announcement, badgeText, bundleEntries, daysUntil, groupEntries, groupOf, NotificationBell, type NotificationBellLabels } from "./index";
 
 const labels: NotificationBellLabels = {
   button: "Obavijesti", buttonWithCount: (n) => `Obavijesti, nepročitanih: ${n}`, panel: "Popis obavijesti",
@@ -9,6 +9,10 @@ const labels: NotificationBellLabels = {
   title: "Obavijesti", close: "Zatvori ploču", groups: { today: "Danas", yesterday: "Jučer", earlier: "Ranije" },
   filter: "Prikaz obavijesti", filterAll: "Sve", filterUnread: (n) => `Nepročitane (${n})`, allRead: "Sve je pročitano.",
   markAll: "Označi sve pročitanim", markOne: (text) => `Označi pročitanom: ${text}`,
+  loading: "Učitavanje obavijesti", settings: "Postavke obavijesti", kindFilter: "Vrsta obavijesti", kindAll: "Sve",
+  kinds: { assignment: "Verzije", deadline: "Rokovi", comment: "Komentari", submission: "Predaje", course: "Kolegiji", questionnaire: "Upitnici" },
+  count: (n) => `${n} obavijesti`, showRest: (n) => `Prikaži još ${n}`, hideRest: "Sakrij",
+  dueIn: (days) => (days === 0 ? "Rok je danas" : `Još ${days} dana`), toastClose: "Zatvori",
 };
 const entry = (id: string, read: boolean) => ({ id, text: "Novi komentar na radu", when: "3. 11. 2026.", read, href: `/rad/${id}` });
 
@@ -109,5 +113,66 @@ describe("NotificationBell panel", () => {
     const out = html({ defaultOpen: true, onMarkAll: () => {} });
     expect(out).not.toContain("Označi sve pročitanim");
     expect(out).not.toContain("Prikaz obavijesti");
+  });
+});
+describe("bundleEntries (one card per thing)", () => {
+  it("puts the lines of the same kind and link together in order, read only when all are", () => {
+    const list = [
+      { id: "a", read: false, href: "/rad/1", kind: "comment" },
+      { id: "b", read: true, href: "/rad/2", kind: "comment" },
+      { id: "c", read: true, href: "/rad/1", kind: "comment" },
+      { id: "d", read: true, href: "/rad/1", kind: "submission" },
+    ];
+    const out = bundleEntries(list);
+    expect(out.map((b) => [b.head.id, b.rest.map((e) => e.id), b.read])).toEqual([["a", ["c"], false], ["b", [], true], ["d", [], true]]);
+  });
+});
+
+describe("daysUntil (days to a deadline in Zagreb)", () => {
+  const now = new Date("2026-11-30T22:30:00.000Z"); // 23:30 on the 30th in Zagreb
+  it.each([
+    ["2026-11-30T22:50:00.000Z", 0],
+    ["2026-11-30T23:30:00.000Z", 1], // 00:30 on 1 December
+    ["2026-12-05T10:00:00.000Z", 5],
+    ["2026-11-29T10:00:00.000Z", -1],
+  ])("%s -> %s", (due, days) => expect(daysUntil(due, now)).toBe(days));
+  it("has no number without a readable deadline", () => {
+    expect(daysUntil(undefined, now)).toBeNull();
+    expect(daysUntil("not a date", now)).toBeNull();
+  });
+});
+
+describe("NotificationBell additions (Daniel 3. 12.)", () => {
+  const now = new Date("2026-11-30T10:00:00.000Z");
+  const line = (id: string, read: boolean, kind: "comment" | "deadline" | "submission", href = `/rad/${id}`, extra = {}) =>
+    ({ id, text: `Obavijest ${id}`, when: "30. 11. 2026.", read, href, kind, at: "2026-11-30T09:00:00.000Z", ...extra });
+  const html = (props: Partial<Parameters<typeof NotificationBell>[0]>) =>
+    renderToStaticMarkup(<NotificationBell entries={[]} unread={0} status="ready" labels={labels} onOpenEntry={() => {}} now={now} defaultOpen {...props} />);
+
+  it("shows grey cards and says it is loading, not that there is nothing", () => {
+    const out = html({ status: "loading" });
+    expect(out).toContain("Učitavanje obavijesti");
+    expect(out).not.toContain("Nema obavijesti.");
+  });
+  it("offers kind chips only when the list has two kinds or more", () => {
+    expect(html({ entries: [line("a", false, "comment"), line("b", false, "comment")], unread: 2 })).not.toContain("Vrsta obavijesti");
+    const out = html({ entries: [line("a", false, "comment"), line("b", true, "submission")], unread: 1 });
+    expect(out).toContain('aria-label="Vrsta obavijesti"');
+    for (const word of ["Komentari", "Predaje"]) expect(out).toContain(word);
+    expect(out).not.toContain("Rokovi");
+  });
+  it("links the gear to the settings when given", () => {
+    expect(html({ settingsHref: "/profil#postavke-obavijesti" })).toContain('href="/profil#postavke-obavijesti"');
+    expect(html({})).not.toContain("Postavke obavijesti");
+  });
+  it("draws one card for lines about the same work, with the number and the rest folded", () => {
+    const out = html({ entries: [line("a", false, "comment", "/rad/1"), line("b", false, "comment", "/rad/1"), line("c", false, "comment", "/rad/1")], unread: 3 });
+    expect(out).toContain("3 obavijesti");
+    expect(out).toContain("Prikaži još 2");
+    expect(out).toContain('aria-expanded="false"');
+  });
+  it("counts the days to an unread reminder's deadline", () => {
+    const out = html({ entries: [line("a", false, "deadline", "/z/1", { due: "2026-12-03T10:00:00.000Z" })], unread: 1 });
+    expect(out).toContain("Još 3 dana");
   });
 });

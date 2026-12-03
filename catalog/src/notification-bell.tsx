@@ -21,6 +21,16 @@ const LABELS: NotificationBellLabels = {
   allRead: "Sve je pročitano.",
   markAll: "Označi sve pročitanim",
   markOne: (text) => `Označi pročitanom: ${text}`,
+  loading: "Učitavanje obavijesti",
+  settings: "Postavke obavijesti",
+  kindFilter: "Vrsta obavijesti",
+  kindAll: "Sve",
+  kinds: { assignment: "Verzije", deadline: "Rokovi", comment: "Komentari", submission: "Predaje", course: "Kolegiji", questionnaire: "Upitnici" },
+  count: (n) => (n % 10 === 1 && n % 100 !== 11 ? `${n} obavijest` : `${n} obavijesti`),
+  showRest: (n) => `Prikaži još ${n}`,
+  hideRest: "Sakrij",
+  dueIn: (days) => (days === 0 ? "Rok je danas" : days === 1 ? "Još 1 dan" : `Još ${days} dana`),
+  toastClose: "Zatvori",
 };
 
 // Invented entries only; the links lead nowhere outside the catalogue.

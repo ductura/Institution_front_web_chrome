@@ -89,6 +89,7 @@ export default function ShellNotifications({ base, transport }: { base: Base; tr
       unread={unreadOf(state)}
       status={state.status}
       labels={bellLabels}
+      settingsHref={`${appHref(base, "/profil")}#postavke-obavijesti`}
       onOpenEntry={onOpenEntry}
       onMarkRead={onMarkRead}
       onMarkAll={onMarkAll}
