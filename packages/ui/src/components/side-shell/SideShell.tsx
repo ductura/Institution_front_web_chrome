@@ -778,7 +778,7 @@ export function SideShell({
           {items.length > 0 ? (
             <nav ref={navRef} aria-label={navLabel} className={styles.nav} onPointerOver={movePad} onPointerLeave={leavePad} onKeyDown={onNavKey} onScroll={onNavScroll}>
               <span className={styles.glow} aria-hidden="true" />
-              <span className={styles.sr} role="status">{pinSay}</span>
+              <span className={styles.sr} aria-live="polite" aria-atomic="true">{pinSay}</span>
               <span className={styles.pad} aria-hidden="true" />
               {moreItems.length > 0 ? (
                 <>

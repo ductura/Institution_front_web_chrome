@@ -1,5 +1,5 @@
 // Daniel 3. 12.: a person's own pinned places in the side bar, at most five. Kept in this browser for
-// now (localStorage "ductura.pins.v1.<person>"); the server keeps them once /api/v1/me/pins exists.
+// now (localStorage "ductura.pins.v1.<person>"); the server keeps them once its me/pins route exists (SRV-ME-PINS).
 // Blocked or throwing storage does not break the shell: the pins then hold for this visit only.
 
 /** One pinned place: the route inside the app (no base) and the name it shows in the side bar. */
@@ -23,10 +23,13 @@ export function pinsKey(person: { role: string; institutionSlug: string | null; 
   return `${PREFIX}${person.role}.${person.institutionSlug ?? ""}.${person.displayName ?? ""}`;
 }
 
-const isPin = (value: unknown): value is Pin =>
-  typeof value === "object" && value !== null
-  && typeof (value as Pin).href === "string" && (value as Pin).href.startsWith("/")
-  && typeof (value as Pin).label === "string" && (value as Pin).label.length > 0;
+const isPin = (value: unknown): value is Pin => {
+  if (typeof value !== "object" || value === null) return false;
+  const { href, label } = value as Partial<Record<keyof Pin, unknown>>;
+  return typeof href === "string" && href.startsWith("/") && typeof label === "string" && label.length > 0;
+};
+
+const samePlace = (href: string) => (pin: Pin) => href === pin.href;
 
 export function readPins(key: string, store: Store | null = storage()): Pin[] {
   try {
@@ -49,7 +52,7 @@ export function writePins(key: string, pins: readonly Pin[], store: Store | null
 
 /** Pins the place, or unpins it if pinned; a sixth place is not pinned. */
 export function togglePin(pins: readonly Pin[], pin: Pin): Pin[] {
-  if (pins.some((p) => p.href === pin.href)) return pins.filter((p) => p.href !== pin.href);
+  if (pins.some(samePlace(pin.href))) return pins.filter((p) => !samePlace(pin.href)(p));
   return pins.length >= MAX_PINS ? [...pins] : [...pins, pin];
 }
 
