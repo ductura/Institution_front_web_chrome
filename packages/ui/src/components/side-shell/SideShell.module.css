@@ -219,6 +219,14 @@
   color: var(--ink);
 }
 
+/* The mark as a button (it asks to sign out): no button frame of its own. */
+button.brand {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
 .mark {
   flex: none;
   width: 28px;

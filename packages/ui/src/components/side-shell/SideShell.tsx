@@ -33,6 +33,11 @@ export type SideShellProps = {
   /** Where the mark leads and its name for assistive technology ("Ductura, studentska početna"). */
   homeHref: string;
   homeLabel: string;
+  /**
+   * The mark as another control (Daniel 3. 12.: in the app it asks to sign out and then leads to the public home).
+   * Gets the class of the mark and its content; without it the mark is a link to `homeHref`.
+   */
+  brand?: (className: string, content: ReactNode) => ReactNode;
   /** Name of the side bar (aside) and of the navigation inside it. */
   sideLabel: string;
   navLabel: string;
@@ -146,7 +151,7 @@ export function initialsOf(name: string): string {
  * from CSS until the page has mounted, then from the state below.
  */
 export function SideShell({
-  role = null, name, homeHref, homeLabel, sideLabel, navLabel, items, current, menuLabel, themeLabel, railText = sideShellHr.rail,
+  role = null, name, homeHref, homeLabel, brand, sideLabel, navLabel, items, current, menuLabel, themeLabel, railText = sideShellHr.rail,
   context = null, person = null, links = [], help, tools, account, title = null, back = null, narrow = false, ownMain = false, navId = "bocna-navigacija", frame = "main", children,
 }: SideShellProps) {
   const [open, setOpen] = useState(false);
@@ -447,6 +452,12 @@ export function SideShell({
   const showMore = groupOpen;
   const hasMenu = person !== null || links.length > 0 || help !== undefined || account !== undefined;
   const marks = [railText.markNarrow, railText.markWide, railText.markWidest];
+  const brandContent = (
+    <>
+      <DucturaMark className={styles.mark} />
+      <span className={styles.word} aria-hidden="true">{name}</span>
+    </>
+  );
 
   const renderItem = (item: SideShellItem) => {
     const count = item.count ?? 0;
@@ -479,10 +490,9 @@ export function SideShell({
       data-float={floating ? "true" : undefined} data-move={rail ? move : undefined} style={shellStyle}>
       <aside className={styles.side} data-open={open} data-here={title ? "true" : undefined} aria-label={sideLabel} id={navId} onClick={closeOnLink}>
         <div className={styles.head}>
-          <a className={styles.brand} href={homeHref} aria-label={homeLabel}>
-            <DucturaMark className={styles.mark} />
-            <span className={styles.word} aria-hidden="true">{name}</span>
-          </a>
+          {brand !== undefined ? brand(styles.brand ?? "", brandContent) : (
+            <a className={styles.brand} href={homeHref} aria-label={homeLabel}>{brandContent}</a>
+          )}
           {rail && context ? <p className={styles.inst}>{context}</p> : null}
         </div>
         {title ? (

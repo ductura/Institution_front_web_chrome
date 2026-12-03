@@ -74,6 +74,21 @@ describe("SideShell (the prototypes' shell, VIZ-0)", () => {
     expect(host.querySelector("[data-shell-role]")?.getAttribute("data-shell-role")).toBe("student");
   });
 
+  it("lets the app make the mark another control (it asks to sign out), with the mark's class and content", () => {
+    const asked = vi.fn();
+    const { side } = mount({
+      brand: (className, content) => <button type="button" className={className} aria-label="Ductura, Odjava" onClick={asked}>{content}</button>,
+    });
+    const head = side.firstElementChild!;
+    expect(head.querySelector("a")).toBeNull();
+    const brand = head.querySelector("button")!;
+    expect(brand.getAttribute("aria-label")).toBe("Ductura, Odjava");
+    expect(brand.textContent).toBe("Ductura");
+    expect(brand.querySelector("svg")?.getAttribute("width")).toBe("28");
+    act(() => brand.click());
+    expect(asked).toHaveBeenCalledOnce();
+  });
+
   it("shows the institution's name in the foot when there is one", () => {
     mount({ context: "Izmišljeni fakultet" });
     expect(host.querySelector("aside p")?.textContent).toBe("Izmišljeni fakultet");
