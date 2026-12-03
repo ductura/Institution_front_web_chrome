@@ -1023,6 +1023,53 @@
   100% { max-height: 0; margin-bottom: -6px; opacity: 0; transform: translateX(48px); }
 }
 
+/* A line that comes while the panel is open slides in at its place. */
+.item[data-new="true"] {
+  animation: nb-arrive 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .item[data-new="true"] {
+    animation: none;
+  }
+}
+
+@keyframes nb-arrive {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Trial (Daniel 3. 12.): two marks of an unread line to choose from; <html data-proba-neprocitano="tocka|svjetlije">. */
+:global(:root[data-proba-neprocitano="tocka"]) .fresh {
+  position: static;
+  display: inline-flex;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
+}
+
+:global(:root[data-proba-neprocitano="tocka"]) .unread {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+:global(:root[data-proba-neprocitano="tocka"]) .dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--nb-blue);
+}
+
+:global(:root[data-proba-neprocitano="svjetlije"]) .entry[data-read="false"] {
+  background: color-mix(in oklch, var(--ink) 6%, transparent);
+}
+
 @keyframes nb-shine {
   from { background-position: 100% 0; }
   to { background-position: 0 0; }

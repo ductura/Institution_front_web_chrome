@@ -87,6 +87,8 @@ export type NotificationBellLabels = {
   hideOne: string;
   muteKind: Record<NotificationKind, string>;
   restore: string;
+  /** "…" also puts a line away until the next morning, when it is given. */
+  snooze?: string;
   /** The word on a hidden line while the hidden ones are shown. */
   hiddenMark: string;
   /** The foot's note on what is hidden, and its button. */
@@ -128,7 +130,41 @@ const TOAST_MS = 5000;
 /** What the person hid stays in this browser (no route keeps it on the server yet). */
 const HIDDEN_KEY = "ductura.obavijesti.skriveno";
 
+/** Lines put away until a moment: their id and that moment in ms, in this browser. */
+const SNOOZED_KEY = "ductura.obavijesti.odgodeno";
+/** Alt+N opens and closes the panel from anywhere in the shell. */
+const SHORTCUT = "Alt+N";
+const ARRIVE_MS = 600;
+
 const calm = () => typeof window !== "undefined" && window.matchMedia(CALM).matches;
+
+type Snoozed = ReadonlyMap<string, number>;
+
+function readSnoozed(): Snoozed {
+  try {
+    const raw: unknown = JSON.parse(window.localStorage.getItem(SNOOZED_KEY) ?? "null");
+    if (typeof raw !== "object" || raw === null) return new Map();
+    return new Map(Object.entries(raw).filter((pair): pair is [string, number] => typeof pair[1] === "number" && pair[1] > Date.now()));
+  } catch {
+    return new Map();
+  }
+}
+
+function keepSnoozed(snoozed: Snoozed) {
+  try {
+    window.localStorage.setItem(SNOOZED_KEY, JSON.stringify(Object.fromEntries(snoozed)));
+  } catch {
+    // A browser that keeps nothing still puts the line away for this visit.
+  }
+}
+
+/** The next morning at eight, local time. */
+function nextMorning(from: Date) {
+  const at = new Date(from);
+  at.setDate(at.getDate() + 1);
+  at.setHours(8, 0, 0, 0);
+  return at.getTime();
+}
 
 type Hidden = { ids: ReadonlySet<string>; kinds: ReadonlySet<NotificationKind> };
 const NOTHING_HIDDEN: Hidden = { ids: new Set(), kinds: new Set() };
@@ -191,20 +227,37 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
   const [said, setSaid] = useState("");
   const panelId = useId();
 
-  useEffect(() => setHidden(readHidden()), []);
+  const [snoozed, setSnoozed] = useState<Snoozed>(new Map());
+  const [arrived, setArrived] = useState<ReadonlySet<string>>(new Set());
+
+  useEffect(() => {
+    setHidden(readHidden());
+    setSnoozed(readSnoozed());
+  }, []);
   const hiddenNow = useRef(hidden);
   hiddenNow.current = hidden;
-  const isHidden = (e: NotificationEntry) => hiddenIn(hidden, e);
+  const snoozedNow = (e: NotificationEntry, at = Date.now()) => (snoozed.get(e.id) ?? 0) > at;
+  const isHidden = (e: NotificationEntry) => hiddenIn(hidden, e) || snoozedNow(e);
   const changeHidden = (next: Hidden) => {
     setHidden(next);
     keepHidden(next);
     setMenu(null);
+  };
+  const changeSnoozed = (next: Snoozed) => {
+    setSnoozed(next);
+    keepSnoozed(next);
+    setMenu(null);
+  };
+  const snoozeBundle = (bundle: Bundle<NotificationEntry>) => {
+    const until = nextMorning(new Date());
+    changeSnoozed(new Map([...snoozed, [bundle.head.id, until], ...bundle.rest.map((e) => [e.id, until] as const)]));
   };
   const hideBundle = (bundle: Bundle<NotificationEntry>) =>
     changeHidden({ ids: new Set([...hidden.ids, bundle.head.id, ...bundle.rest.map((e) => e.id)]), kinds: hidden.kinds });
   const muteKind = (k: NotificationKind) => changeHidden({ ids: hidden.ids, kinds: new Set([...hidden.kinds, k]) });
   const restore = (bundle: Bundle<NotificationEntry>) => {
     const lines = new Set([bundle.head.id, ...bundle.rest.map((e) => e.id)]);
+    if ([...lines].some((id) => snoozed.has(id))) changeSnoozed(new Map([...snoozed].filter(([id]) => !lines.has(id))));
     changeHidden({ ids: new Set([...hidden.ids].filter((id) => !lines.has(id))), kinds: new Set([...hidden.kinds].filter((k) => k !== bundle.head.kind)) });
   };
 
@@ -226,7 +279,26 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
     const fresh = entries.filter((e) => !e.read && !seen.current?.has(e.id) && !hiddenIn(hiddenNow.current, e));
     for (const e of entries) seen.current.add(e.id);
     if (fresh.length > 0 && !open) setToast(fresh[0] ?? null);
+    // While the panel is open a new line slides in at its place instead.
+    if (fresh.length > 0 && open && !calm()) setArrived(new Set(fresh.map((e) => e.id)));
   }, [entries, status, open]);
+
+  useEffect(() => {
+    if (arrived.size === 0) return undefined;
+    const timer = setTimeout(() => setArrived(new Set()), ARRIVE_MS);
+    return () => clearTimeout(timer);
+  }, [arrived]);
+
+  // Alt+N opens and closes the panel from anywhere in the shell.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.code !== "KeyN" || event.defaultPrevented) return;
+      event.preventDefault();
+      bell.current?.click();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   useEffect(() => {
     if (toast === null) return undefined;
@@ -384,7 +456,7 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
   return (
     <span ref={root} className={styles.root}>
       <button ref={bell} type="button" className={styles.button} aria-haspopup="dialog" aria-expanded={open} aria-controls={panelId}
-        aria-label={calling > 0 ? labels.buttonWithCount(calling) : labels.button} onClick={toggle}
+        aria-label={calling > 0 ? labels.buttonWithCount(calling) : labels.button} aria-keyshortcuts={SHORTCUT} onClick={toggle}
         data-rail-label={labels.button} data-rail-art="bell" data-ring={ring ? "true" : undefined} onAnimationEnd={() => setRing(false)}>
         <span className={styles.ico}>
           <RailArt name="bell" className={styles.art} />
@@ -454,7 +526,10 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
           ) : shown.length === 0 ? (
             <p className={styles.note}>{labels.hiddenCount(hiddenOnes.length)}</p>
           ) : groups.length === 0 ? (
-            <p className={styles.note}>{labels.allRead}</p>
+            <div className={styles.empty}>
+              <RailIcon name="checks" className={styles.emptyIcon} />
+              <p>{labels.allRead}</p>
+            </div>
           ) : (
             groups.map((group) => (
               <section key={group.group} aria-label={labels.groups[group.group]} className={styles.group}>
@@ -468,7 +543,7 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
                     const menuOpen = menu === entry.id;
                     return (
                       <li key={entry.id} className={styles.item} data-read={bundle.read} data-kind={entry.kind} data-hidden={lineHidden ? "true" : undefined}
-                        data-leaving={leaving.has(entry.id) ? "true" : undefined} style={{ "--i": order++ } as CSSProperties}>
+                        data-leaving={leaving.has(entry.id) ? "true" : undefined} data-new={arrived.has(entry.id) ? "true" : undefined} style={{ "--i": order++ } as CSSProperties}>
                         <a className={styles.entry} data-read={bundle.read} href={entry.href} onClick={() => openBundle(bundle)}>
                           <span className={styles.kind} aria-hidden="true">
                             <RailArt name={entry.kind !== undefined ? KIND_ICON[entry.kind] : "bell"} className={styles.kindIcon} />
@@ -505,6 +580,12 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
                                   <RailIcon name="eyeOff" className={styles.icon} />
                                   {labels.hideOne}
                                 </button>
+                                {labels.snooze !== undefined ? (
+                                  <button type="button" className={styles.menuItem} onClick={() => snoozeBundle(bundle)}>
+                                    <RailIcon name="sun" className={styles.icon} />
+                                    {labels.snooze}
+                                  </button>
+                                ) : null}
                                 {entry.kind !== undefined ? (
                                   <button type="button" className={styles.menuItem} onClick={() => { if (entry.kind !== undefined) muteKind(entry.kind); }}>
                                     <RailIcon name="bellOff" className={styles.icon} />

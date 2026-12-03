@@ -178,6 +178,9 @@ describe("NotificationBell additions (Daniel 3. 12.)", () => {
     expect(out).toMatch(/<button[^>]*aria-label="Postavke obavijesti"[^>]*aria-haspopup="dialog" aria-expanded="false"/);
     expect(out).not.toContain("Obrazac");
   });
+  it("names its keyboard shortcut on the bell", () => {
+    expect(html({})).toMatch(/<button[^>]*aria-keyshortcuts="Alt\+N"/);
+  });
   it("draws one card for lines about the same work, with the number and the rest folded", () => {
     const out = html({ entries: [line("a", false, "comment", "/rad/1"), line("b", false, "comment", "/rad/1"), line("c", false, "comment", "/rad/1")], unread: 3 });
     expect(out).toContain("3 obavijesti");

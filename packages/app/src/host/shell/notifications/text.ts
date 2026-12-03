@@ -47,6 +47,7 @@ export const bellLabels: NotificationBellLabels = {
   popIn: "Vrati u bočnu ploču",
   more: (text) => `Mogućnosti: ${text}`,
   hideOne: "Sakrij ovu obavijest",
+  snooze: "Podsjeti me sutra ujutro",
   muteKind: {
     assignment: "Ne prikazuj verzije", deadline: "Ne prikazuj rokove", comment: "Ne prikazuj komentare",
     submission: "Ne prikazuj predaje", course: "Ne prikazuj kolegije", questionnaire: "Ne prikazuj upitnike",
