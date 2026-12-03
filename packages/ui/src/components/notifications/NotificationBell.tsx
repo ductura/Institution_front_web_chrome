@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 
 import { RailIcon, type RailIconName } from "../side-shell/rail-icons";
 import { SegmentedControl } from "../segmented/SegmentedControl";
-import { announcement, badgeText, groupEntries, type NotificationGroup } from "./notification-logic";
+import { announcement, badgeText, groupEntries, shortWhen, type NotificationGroup } from "./notification-logic";
 import styles from "./NotificationBell.module.css";
 
 /**
@@ -83,7 +83,8 @@ const FLOATS_BELOW = "(max-width: 1099.98px)";
 /**
  * The bell of the glass rail (WEB-1702, VIZ-OBAVIJESTI): the last place above the avatar, with a blue
  * cut-out badge, and a panel that comes out of the right edge by a mask. The panel holds the choice
- * "Sve / Nepročitane", the lines grouped by day, a tick on each unread line and "Označi sve pročitanim".
+ * "Sve / Nepročitane", the lines grouped by day, a tick on each unread line and "Označi sve pročitanim" as
+ * an icon in its head (R1, Daniel 3 Dec 2026: 340 px, one low row per line, the time on the right).
  * The count is in the button's name and a polite live region says when it changes, so a screen reader
  * learns of a new notification without a reload; an unread line carries a word, not only a colour. The
  * live region has no status role: the bell sits in the shell of every page, and the page's own status stays
@@ -155,7 +156,8 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
   };
 
   const badge = badgeText(unread);
-  const groups = groupEntries(entries, filter, now ?? new Date());
+  const moment = now ?? new Date();
+  const groups = groupEntries(entries, filter, moment);
   let order = 0;
   return (
     <span ref={root} className={styles.root}>
@@ -171,6 +173,12 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
       <div id={panelId} className={styles.panel} role="dialog" aria-label={labels.panel} data-open={open ? "true" : "false"} inert={!open}>
         <div className={styles.head}>
           <h2 ref={heading} tabIndex={-1} className={styles.title}>{labels.title}</h2>
+          {status === "ready" && unread > 0 && onMarkAll !== undefined ? (
+            <button type="button" className={styles.iconButton} aria-label={labels.markAll} title={labels.markAll}
+              onClick={() => { onMarkAll(); keepFocus(); }}>
+              <RailIcon name="checks" className={styles.icon} />
+            </button>
+          ) : null}
           <button type="button" className={styles.iconButton} aria-label={labels.close} onClick={() => close(true)}>
             <RailIcon name="close" className={styles.icon} />
           </button>
@@ -202,11 +210,9 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
                           <RailIcon name={entry.kind !== undefined ? KIND_ICON[entry.kind] : "bell"} className={styles.kindIcon} />
                         </span>
                         <span className={styles.text}>{entry.text}</span>
-                        <time className={styles.when} dateTime={entry.at}>{entry.when}</time>
-                        <span className={styles.meta}>
-                          {!entry.read && <strong className={styles.unread}>{labels.unreadMark}</strong>}
-                          {!entry.read && <span className={styles.dot} aria-hidden="true" />}
-                        </span>
+                        <time className={styles.when} dateTime={entry.at} title={entry.when}>{shortWhen(entry.at, entry.when, moment)}</time>
+                        {!entry.read && <strong className={styles.unread}>{labels.unreadMark}</strong>}
+                        {!entry.read && <span className={styles.dot} aria-hidden="true" />}
                       </a>
                       {!entry.read && onMarkRead !== undefined ? (
                         <button type="button" className={styles.tick} aria-label={labels.markOne(entry.text)}
@@ -221,14 +227,6 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
             ))
           )}
         </div>
-        {status === "ready" && unread > 0 && onMarkAll !== undefined ? (
-          <div className={styles.foot}>
-            <button type="button" className={styles.markAll} onClick={() => { onMarkAll(); keepFocus(); }}>
-              <RailIcon name="checks" className={styles.icon} />
-              {labels.markAll}
-            </button>
-          </div>
-        ) : null}
       </div>
     </span>
   );

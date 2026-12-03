@@ -1,7 +1,10 @@
+import { readFileSync } from "node:fs";
+
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { announcement, badgeText, groupEntries, groupOf, NotificationBell, type NotificationBellLabels } from "./index";
+import { shortWhen } from "./notification-logic";
 
 const labels: NotificationBellLabels = {
   button: "Obavijesti", buttonWithCount: (n) => `Obavijesti, nepročitanih: ${n}`, panel: "Popis obavijesti",
@@ -101,5 +104,31 @@ describe("NotificationBell panel", () => {
     const out = html({ defaultOpen: true, onMarkAll: () => {} });
     expect(out).not.toContain("Označi sve pročitanim");
     expect(out).not.toContain("Prikaz obavijesti");
+  });
+  it("puts mark-all in the head as a named icon, before the close button, and keeps the word for an unread line (R1)", () => {
+    const out = html({ defaultOpen: true, unread: 1, onMarkAll: () => {}, entries: [entry("a", false)] });
+    const markAll = out.indexOf('aria-label="Označi sve pročitanim"');
+    expect(markAll).toBeGreaterThan(-1);
+    expect(markAll).toBeLessThan(out.indexOf('aria-label="Zatvori'));
+    expect(markAll).toBeLessThan(out.indexOf("Novi komentar na radu"));
+    expect(out).toContain("Novo");
+  });
+  it("shortens the time because the group names the day, and keeps the full one as its title (R1)", () => {
+    const now = new Date("2026-11-30T12:00:00.000Z");
+    expect(shortWhen("2026-11-30T08:00:00.000Z", "puni", now)).toBe("09:00");
+    expect(shortWhen("2026-11-29T08:05:00.000Z", "puni", now)).toBe("09:05");
+    expect(shortWhen("2026-11-21T08:00:00.000Z", "puni", now)).toBe("21. 11.");
+    expect(shortWhen("2025-11-21T08:00:00.000Z", "puni", now)).toBe("21. 11. 2025.");
+    expect(shortWhen(undefined, "puni", now)).toBe("puni");
+    expect(shortWhen("nije datum", "puni", now)).toBe("puni");
+    const out = html({ defaultOpen: true, now, entries: [{ ...entry("a", true), at: "2026-11-30T08:00:00.000Z" }] });
+    expect(out).toContain('title="3. 11. 2026."');
+    expect(out).toContain(">09:00</time>");
+  });
+  it("is 340 px wide and the page makes exactly that room plus the 8 px edge (R1)", () => {
+    const css = readFileSync(new URL("./NotificationBell.module.css", import.meta.url), "utf8");
+    const shell = readFileSync(new URL("../side-shell/SideShell.module.css", import.meta.url), "utf8");
+    expect(css).toContain("width: min(340px, calc(100vw - 16px));");
+    expect(shell).toContain("padding-inline-end: 348px;");
   });
 });
