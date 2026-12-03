@@ -58,6 +58,11 @@ describe("navFor", () => {
     expect(student).toContain("/upis");
   });
 
+  // Daniel 3. 12.: enrolment mostly comes from ISVU, so the code form is folded into "Ostalo".
+  it("keeps the student's enrolment by code in Ostalo", () => {
+    expect(navFor("student")).toContainEqual({ href: "/upis", label: "Upis u kolegij", group: "more" });
+  });
+
   // F4-V18-22-R01: screens that had no entry and were reached only by typing the path.
   it("gives a student the questionnaires, the coding material and export, and the practice journal", () => {
     const student = navFor("student").map((item) => item.href);

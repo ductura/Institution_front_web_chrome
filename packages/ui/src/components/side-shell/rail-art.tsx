@@ -78,6 +78,49 @@ const ART: Partial<Record<RailIconName, Art>> = {
     <path d="M3 12c0 1.7 4 3 9 3s9-1.3 9-3" fill="none" stroke={f} strokeWidth="1.5" />
     <ellipse cx="12" cy="5" rx="9" ry="3" fill={f} />
   </> },
+  // The places of "Ostalo" (Daniel 3. 12.): each drawn after what it offers, not a shared shape.
+  questionnaire: { tone: "teal", draw: (b, f) => <>
+    <rect x="4" y="4" width="16" height="18" rx="3" fill={b} />
+    <rect x="8" y="2" width="8" height="4.5" rx="1.5" fill={f} />
+    <circle cx="8.5" cy="11.5" r="1.4" fill={f} />
+    <circle cx="8.5" cy="16.5" r="1.4" fill={f} />
+    <path d="M11.5 11.5h5M11.5 16.5h5" stroke="#fff" strokeOpacity=".9" strokeWidth="2" strokeLinecap="round" />
+  </> },
+  highlight: { tone: "amber", draw: (b, f) => <>
+    <rect x="4" y="2" width="16" height="20" rx="3" fill={b} />
+    <rect x="7" y="12.5" width="10" height="4" rx="1" fill={f} />
+    <path d="M8 7h8M8 19h5" stroke="#fff" strokeOpacity=".9" strokeWidth="2" strokeLinecap="round" />
+  </> },
+  download: { tone: "indigo", draw: (b, f) => <>
+    <path d="M3 13.5h4.5l1.5 2.5h6l1.5-2.5H21V18a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3z" fill={b} />
+    <path d="M12 3v9.5M8 8.5l4 4 4-4" fill="none" stroke={f} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+  </> },
+  journal: { tone: "teal", draw: (b, f) => <>
+    <rect x="5" y="2" width="15" height="20" rx="3" fill={b} />
+    <path d="M8 2h2v20H8a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3z" fill={f} />
+    <path d="M3 7h4M3 12h4M3 17h4" stroke={f} strokeWidth="2" strokeLinecap="round" />
+    <path d="M13 8h4M13 12h2.5" stroke="#fff" strokeOpacity=".9" strokeWidth="2" strokeLinecap="round" />
+  </> },
+  key: { tone: "amber", draw: (b, f) => <>
+    <circle cx="15" cy="9" r="6.5" fill={b} />
+    <circle cx="16.5" cy="7.5" r="1.8" fill={f} />
+    <path d="M10.4 13.6 3 21M5.5 18.5 8 21M8 16l2 2" fill="none" stroke={f} strokeWidth="2.4" strokeLinecap="round" />
+  </> },
+  hourglass: { tone: "teal", draw: (b, f) => <>
+    <path d="M7 4.5h10c0 4-5 5.5-5 7.5 0 2 5 3.5 5 7.5H7c0-4 5-5.5 5-7.5 0-2-5-3.5-5-7.5z" fill={b} />
+    <path d="M9 7.5h6c-.8 1.3-3 2.2-3 3.3 0-1.1-2.2-2-3-3.3zM8.8 19.5c.6-1.8 3.2-2.8 3.2-3.8 0 1 2.6 2 3.2 3.8z" fill={f} />
+    <rect x="5" y="2" width="14" height="2.5" rx="1.2" fill={f} />
+    <rect x="5" y="19.5" width="14" height="2.5" rx="1.2" fill={f} />
+  </> },
+  personExport: { tone: "indigo", draw: (b, f) => <>
+    <circle cx="9.5" cy="7.5" r="4" fill={f} />
+    <path d="M2.5 21v-1.5A5.5 5.5 0 0 1 8 14h3a5.5 5.5 0 0 1 3.5 1.3V21z" fill={b} />
+    <path d="M19 12.5v8M16 17.5l3 3 3-3" fill="none" stroke={f} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+  </> },
+  link: { tone: "amber", draw: (b, f) => <>
+    <rect x="2.5" y="8" width="11" height="8" rx="4" fill="none" stroke={b} strokeWidth="3" />
+    <rect x="10.5" y="8" width="11" height="8" rx="4" fill="none" stroke={f} strokeWidth="3" />
+  </> },
   place: { tone: "indigo", draw: (b, f) => <>
     <circle cx="12" cy="12" r="6" fill={b} />
     <circle cx="12" cy="12" r="2.5" fill={f} />

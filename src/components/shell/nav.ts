@@ -35,12 +35,13 @@ const nav = (t: Messages): Record<ShellRole, readonly NavItem[]> => ({
     // DAN-309 (B2): the student's own works across courses, from app.student_workspace().
     { href: "/zadaci/radovi", label: t.shell.nav.works },
     { href: "/rad", label: t.shell.nav.workspace },
-    { href: "/upis", label: t.shell.nav.enroll },
     // F4-V18-22-R01: screens that were reached only by typing the path.
     { href: "/zadaci/upitnici", label: t.shell.nav.questionnaires, group: "more" },
     { href: "/zadaci/gradivo-kodiranja", label: t.shell.nav.codingMaterials, group: "more" },
     { href: "/zadaci/kodiranje-izvoz", label: t.shell.nav.codingExport, group: "more" },
     { href: "/zadaci/dnevnik-prakse", label: t.shell.nav.practiceJournal, group: "more" },
+    // Daniel 3. 12.: enrolment mostly comes from ISVU, so the code form waits in "Ostalo".
+    { href: "/upis", label: t.shell.nav.enroll, group: "more" },
   ],
   // DAN-313 (A-01): the administrator's overview of their own institution.
   admin: [
