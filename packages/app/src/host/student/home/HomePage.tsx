@@ -6,11 +6,10 @@ import { useEffect, useState } from "react";
 
 import { appHref } from "../../../../../../src/components/index.ts";
 import type { MyCourse } from "../read/assignments.ts";
-import { readMyWorks, type WorksRead } from "../read/works.ts";
 import { createApi, signInHref } from "../../../../../../src/client/api.ts";
-import { withMentoredAssignments } from "../../../../../../src/components/student/mentored-assignments.ts";
 
 import { nextPath, type Base } from "../../../bases";
+import { useLocale } from "../../../i18n";
 import { LoadAlert } from "../../states/States";
 import { StudentDenied } from "../read/denied";
 import { useHost } from "../../context";
@@ -18,6 +17,7 @@ import { CodeCard, CodeForm } from "./CodeForm";
 import { DeadlinesExport } from "./DeadlinesExport";
 import { TasksDesk } from "./TasksDesk";
 import { protoDateTime, protoToday } from "./format";
+import { readHomeAssignments, type HomeAssignmentsRead } from "./read";
 import styles from "./Home.module.css";
 import { homeText as t } from "./messages.hr";
 import { readHomeExtras, serverHistory } from "../courses/read";
@@ -96,21 +96,22 @@ function CoursesWithoutTask({ courses }: { courses: readonly MyCourse[] }) {
 
 /**
  * E-2 "Početna" (WEB-2102, S-02): "nastavak rada", the flat "Moji zadaci" and the
- * code card, over student.assignments.get and student.assignment-work.get. A state
- * the work-state read did not give is not guessed: those rows are "zadatak" or
- * "obavijest". The error state asks again with a real re-read.
+ * code card, over the owner list and the separate mentoring source. A mentor's
+ * work without a proven state still has its ordinary task or notice link.
+ * The error state asks again with a real re-read.
  */
 export function HomePage() {
   const { base } = useHost();
   const router = useRouter();
+  const { homeAssignments } = useLocale().app;
   const now = useHomeClock();
-  const [read, setRead] = useState<WorksRead | null>(null);
+  const [read, setRead] = useState<HomeAssignmentsRead | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [order, setOrder] = useState<Order>("rok");
   useEffect(() => {
     let live = true;
     setRead(null);
-    void readMyWorks(withMentoredAssignments(createApi()) as unknown as Parameters<typeof readMyWorks>[0]).then((result) => {
+    void readHomeAssignments(createApi()).then((result) => {
       if (live) setRead(result);
     });
     return () => {
@@ -153,7 +154,7 @@ export function HomePage() {
     body = <LoadAlert title={t.errorHeading} body={t.errorBody} retry={{ label: t.retry, onRetry: () => setAttempt((n) => n + 1) }} />;
   } else if (read.courses.length === 0) body = <Empty />;
   else {
-    const rows = flatRows(read.courses, read.states, extras);
+    const rows = flatRows(read.courses, read.states, extras, read.ownerByAssignment);
     const current = continueRow(rows);
     body = rows.length === 0 ? <CoursesWithoutTask courses={coursesWithoutTask(read.courses)} /> : (
       <>
@@ -161,7 +162,7 @@ export function HomePage() {
           <section className={styles.continue} aria-labelledby="po-n">
             <span className={styles.eyebrow}><span>{current.typeLabel}</span><span>{current.course}</span></span>
             <b id="po-n">{current.title}</b>
-            <span className={`${styles.meta} ${styles.parts}`}><span>{t.continueMeta}</span>{dueText(current.dueAt) === "" ? null : <span>{t.due.replace("{due}", dueText(current.dueAt))}</span>}</span>
+            <span className={`${styles.meta} ${styles.parts}`}><span>{current.ownerWorkState === "returned" ? homeAssignments.returned : t.continueMeta}</span>{dueText(current.dueAt) === "" ? null : <span>{t.due.replace("{due}", dueText(current.dueAt))}</span>}</span>
             <Button aria-label={t.openFor.replace("{action}", t.openWork).replace("{title}", current.title)}
               onClick={() => go(rowRoute(current))}>{t.openWork}</Button>
           </section>

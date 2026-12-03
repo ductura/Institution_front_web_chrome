@@ -24,6 +24,13 @@ async function server(page: Page, options: { startDelayMs?: number } = {}) {
       { id: ID, title: TITLE, dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
     ] }] },
   }));
+  await page.route("**/api/v1/student/my-assignments", (route) => route.fulfill({ json: {
+    assignments: [{
+      assignmentId: ID, title: TITLE, courseId: COURSE, courseName: "Izmišljeni kolegij",
+      opensAt: "2026-01-01T10:00:00.000Z", dueAt: "2099-12-15T22:59:00.000Z",
+      workState: started ? "in_progress" : "not_started",
+    }],
+  } }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({
     json: { assignments: [{ assignmentId: ID, workState: started ? "in_progress" : "not_started" }] },
   }));

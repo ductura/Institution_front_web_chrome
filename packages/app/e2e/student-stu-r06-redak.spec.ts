@@ -22,6 +22,13 @@ async function student(page: Page, assignments: { status: number; json?: unknown
   }));
   await page.route("**/api/v1/student/assignments", (route) =>
     route.fulfill(assignments.json === undefined ? { status: assignments.status } : { status: assignments.status, json: assignments.json }));
+  await page.route("**/api/v1/student/my-assignments", (route) => {
+    if (assignments.status !== 200) return route.fulfill({ status: assignments.status, json: assignments.json });
+    return route.fulfill({ json: { assignments: COURSES.courses.flatMap((course) => course.assignments.map((task) => ({
+      assignmentId: task.id, title: task.title, courseId: course.id, courseName: course.name,
+      opensAt: "2026-11-03T08:00:00.000Z", dueAt: task.dueAt, workState: "not_started",
+    }))) } });
+  });
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({ json: { assignments: [
     { assignmentId: TODAY, workState: "not_started" },
     { assignmentId: TOMORROW, workState: "not_started" },
@@ -41,12 +48,15 @@ for (const path of ["/aplikacija/zadaci", "/aplikacija/zadaci/kolegiji"]) {
   test(`one deadline tag for the same rows on ${path} (PAR2-A3)`, async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await student(page, { status: 200, json: COURSES });
+    let ownerReads = 0;
+    page.on("request", (request) => { if (new URL(request.url()).pathname === "/api/v1/student/my-assignments") ownerReads += 1; });
     await page.goto(path);
     const today = page.getByRole("listitem").filter({ hasText: "Esej o izmišljenom gradu" }).last();
     const tomorrow = page.getByRole("listitem").filter({ hasText: "Sažetak izmišljenog članka" }).last();
     await expect(today.getByText("Rok je danas", { exact: true })).toBeVisible();
     await expect(tomorrow.getByText("Rok za 1 dan", { exact: true })).toBeVisible();
     await expect(tomorrow.getByText("Rok je danas", { exact: true })).toHaveCount(0);
+    expect(ownerReads).toBe(path.endsWith("/kolegiji") ? 0 : 1);
     // The nav is not named like its fifth item.
     await expect(page.getByRole("navigation", { name: "Glavna navigacija" })).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Radni prostor", exact: true })).toHaveCount(0);

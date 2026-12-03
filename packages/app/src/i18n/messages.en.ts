@@ -1,3 +1,4 @@
+import type { homeAssignmentsHr } from "../host/student/home/messages.hr";
 import type { ProfileMessages } from "./messages.hr";
 
 /**
@@ -195,3 +196,10 @@ export const teacherAiLabelsEn = {
   back: "Back to the use of AI",
   sameView: "The student sees this same view in their submission.",
 };
+
+export const homeAssignmentsEn = {
+  opensAt: "Opens: {date}",
+  not_started: "Not started",
+  in_progress: "In progress",
+  returned: "Returned for revision",
+} satisfies Record<keyof typeof homeAssignmentsHr, string>;

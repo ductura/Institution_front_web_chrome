@@ -16,13 +16,20 @@ async function axe(page: Page) {
   expect(results.violations).toEqual([]);
 }
 
-async function session(page: Page, assignments: unknown[], states: Array<{ assignmentId: string; workState: string }>) {
+async function session(page: Page, assignments: Array<{ id: string; title: string; dueAt: string }>, states: Array<{ assignmentId: string; workState: string }>) {
   const seen: string[] = [];
   page.on("request", (request) => { if (request.url().includes("/api/")) seen.push(new URL(request.url()).pathname); });
   await page.route("**/api/v1/me", (route) => route.fulfill({
     json: { role: "student", displayName: "Iva Izmišljena", institution: { slug: "izm", displayName: "Izmišljeni fakultet" } },
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({ json: { courses: [{ id: COURSE, name: "Izmišljeni kolegij, medija", assignments }] } }));
+  await page.route("**/api/v1/student/my-assignments", (route) => route.fulfill({ json: {
+    assignments: assignments.map(({ id, title, dueAt }) => ({
+      assignmentId: id, title, dueAt, courseId: COURSE, courseName: "Izmišljeni kolegij, medija",
+      opensAt: "2026-01-01T10:00:00.000Z",
+      workState: states.find((state) => state.assignmentId === id)?.workState ?? "not_started",
+    })),
+  } }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({ json: { assignments: states } }));
   await page.route("**/api/v1/notifications/questionnaires", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
   await page.route("**/api/v1/notifications", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
