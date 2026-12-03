@@ -1,32 +1,52 @@
 // ED-CIJELI: screenshots of the student's editor next to the prototype (docs/prototip/editor/index.html) at the
 // widths of the SPREMAN evidence (1440, 1250, 1050, 400). A tool, not a check: it runs only with SNIMKE set and
-// writes the pairs to test-results/snimke. Invented assignment, invented server.
-import { pathToFileURL } from "node:url";
-import { join } from "node:path";
+// writes the pairs to test-results/snimke. The app opens the shared v4 fixture through the invented server, as in
+// editor-table-bar.spec.ts. Every value is invented.
+import { createHash } from "node:crypto";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { dirname, join } from "node:path";
 
-import { expect, test, type Page } from "./fixtures/test";
+import { FIXTURE_V4 } from "../../editor-core/src/document/document/fixture-v4";
+import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document/revision-zero";
+import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
+import { SCREENS } from "./a11y/screens";
 import { skipGuide } from "./fixtures/guide";
+import { expect, test, type Page } from "./fixtures/test";
+import { generatedServer } from "./viz/server";
 
-const ID = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c53";
-const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d43";
-const PROTOTYPE = pathToFileURL(join(__dirname, "..", "..", "..", "docs", "prototip", "editor", "index.html")).href;
-const OUT = join(__dirname, "..", "test-results", "snimke");
+const HERE = dirname(fileURLToPath(import.meta.url));
+const PROTOTYPE = pathToFileURL(join(HERE, "..", "..", "..", "docs", "prototip", "editor", "index.html")).href;
+const OUT = join(HERE, "..", "test-results", "snimke");
+const work = SCREENS.find(({ name }) => name === "student: rad")!;
+const manuscript = structuredClone(FIXTURE_V4);
+for (const node of manuscript.nodes) {
+  if (node.type === "image") {
+    delete node.attachmentId;
+    delete node.attachmentSha256;
+    delete node.crop;
+  }
+}
+const jcs = canonicalizeJcs(manuscript);
 
 test.skip(!process.env.SNIMKE, "a screenshot tool, run with SNIMKE=1");
 
 async function openApp(page: Page) {
-  await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Izmišljeni fakultet" }, journalScope: "d".repeat(64), sessionTag: "izmisljena-oznaka-prijave-0301" },
-  }));
-  await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
-    json: { courses: [{ id: COURSE, name: "Izmišljeni kolegij", assignments: [
-      { id: ID, title: "Izmišljeni seminar o gradskim vrtovima", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
-    ] }] },
-  }));
-  await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({
-    json: { assignments: [{ assignmentId: ID, workState: "in_progress" }] },
-  }));
-  await page.goto(`/aplikacija/rad/${ID}`);
+  const fake = generatedServer("puno");
+  await page.route("**/api/v1/**", (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (path === "/api/v1/evidence/commit") return;
+    const response = fake.answer("student", request.method(), path, request.postData());
+    if (response === "hang") return;
+    if (path !== "/api/v1/evidence/open") return route.fulfill(response);
+    const result = JSON.parse(response.body ?? "{}");
+    delete result.schemaVersion;
+    return route.fulfill({ json: {
+      ...result, workKind: "text", workSchemaVersion: 4, revisionZeroHash: REVISION_ZERO_V4_SHA256,
+      documentHash: createHash("sha256").update(jcs).digest("hex"), document: Buffer.from(jcs).toString("base64"),
+    } });
+  });
+  await page.goto(`/aplikacija${work.path}`);
   await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
   await skipGuide(page);
 }
