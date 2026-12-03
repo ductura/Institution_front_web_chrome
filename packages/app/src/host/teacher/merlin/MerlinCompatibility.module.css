@@ -1,0 +1,5 @@
+/* Layout only: keeps native file inputs and long file names inside the card at 320 px (WCAG 1.4.10). */
+.field { display: block; max-width: 100%; }
+.file { display: block; width: 100%; max-width: 100%; box-sizing: border-box; }
+.list { padding-inline-start: 1.25rem; overflow-wrap: anywhere; }
+.confirm { overflow-wrap: anywhere; }
