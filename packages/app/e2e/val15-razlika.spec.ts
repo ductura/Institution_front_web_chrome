@@ -259,3 +259,39 @@ test("axe at 1250 and 400 px on the set, the choice and the result", async ({ pa
   expect(await serious(page)).toEqual([]);
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 });
+
+for (const width of [320, 390, 1280]) {
+  test(`VIZ-POLIR-5: the three analysis steps reflow without interactive controls (${width} px)`, async ({ page }) => {
+    test.setTimeout(60_000);
+    await fakeServer(page);
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(PAGE);
+    const nav = page.getByRole("list", { name: "Koraci analize" });
+    const labels = ["Skup podataka", "Analiza", "Rezultat"] as const;
+    const check = async (active: 0 | 1 | 2) => {
+      await expect(nav.getByRole("listitem")).toHaveText([...labels]);
+      await expect(nav.locator('li[aria-current="step"]')).toHaveText(labels[active]);
+      await expect(nav.getByRole("button")).toHaveCount(0);
+      await expect(nav.getByRole("link")).toHaveCount(0);
+      await expect(nav).toHaveCSS("list-style-type", "decimal");
+      for (const theme of ["light", "dark"]) {
+        await page.locator("html").evaluate((html, value) => html.setAttribute("data-theme", value), theme);
+        await expect.poll(() => nav.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+        expect((await nav.boundingBox())!.width).toBeLessThanOrEqual(width);
+        const { violations } = await new AxeBuilder({ page }).include('ol[aria-label="Koraci analize"]')
+          .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+        expect(violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
+      }
+    };
+    await check(0);
+    await loadSample(page);
+    await page.getByRole("button", { name: "Dalje" }).click();
+    await check(1);
+    await page.getByLabel("Analiza", { exact: true }).selectOption({ label: "Korelacija" });
+    await page.getByRole("checkbox", { name: /^Biootpad kg tjedno \(/ }).check();
+    await page.getByRole("checkbox", { name: /^Kompost kg tjedno \(/ }).check();
+    await page.getByRole("button", { name: "Izračunaj" }).click();
+    await expect(page.getByRole("table", { name: "Matrica korelacije" })).toBeVisible();
+    await check(2);
+  });
+}
