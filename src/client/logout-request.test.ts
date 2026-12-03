@@ -103,11 +103,14 @@ describe("signOutHere: only the route's confirmation ends the session of the cli
     const store = storeOf(kind);
     const jar = cookieJar();
     const announce = vi.fn();
+    const forget = vi.fn();
     const fetchImpl = fetchOf();
-    const deps: SignOutDeps = { post: () => postLogout(fetchImpl), store, jar, announce };
+    const deps: SignOutDeps = { post: () => postLogout(fetchImpl), store, jar, announce, forget };
 
     await expect(signOutHere(A, deps)).resolves.toBe(reached);
     expect(fetchImpl).toHaveBeenCalledTimes(1);
+    // The pins kept in this browser leave only with a confirmed sign-out.
+    expect(forget).toHaveBeenCalledTimes(reached ? 1 : 0);
     if (!reached) {
       expectUntouched(store, jar, announce);
       return;

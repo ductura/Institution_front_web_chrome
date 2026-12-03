@@ -93,7 +93,7 @@ describe("navFor", () => {
       { href: "/ustanova", label: "Pregled ustanove" },
       { href: "/ustanova/korisnici", label: "Korisnici" },
       { href: "/ustanova/kolegiji", label: "Kolegiji" },
-      { href: "/ustanova/pravila", label: "Pravila fakulteta" },
+      { href: "/ustanova/pravila", label: "Pravila fakulteta", group: "more" },
       { href: "/ustanova/cuvanje", label: "Čuvanje podataka", group: "more" },
       { href: "/ustanova/izvoz-podataka", label: "Izvoz podataka studenta", group: "more" },
       { href: "/ustanova/isvu", label: "Povezivanje s ISVU-om (probni izvor)", group: "more" },

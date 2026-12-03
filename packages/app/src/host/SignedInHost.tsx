@@ -24,7 +24,7 @@ import { StudentToasts } from "./student/toast/StudentToasts";
 import { NoRoleScreen } from "./signin/SignInScreen";
 import ShellNotifications from "./shell/notifications/ShellNotifications";
 import { shellMessagesFor } from "./teacher/shell/messages";
-import { pinsKey } from "./shell/pins/pins";
+import { forgetAllPins, pinsKey } from "./shell/pins/pins";
 import { PinsProvider, WithPins } from "./shell/pins/PinsContext";
 
 /**
@@ -57,17 +57,16 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
   }, [load]);
   // Moving between a shelled public page and a signed-in route keeps the session already read; only a route that needs it sends to sign-in.
   useEffect(() => {
+    // An ended session takes the pins kept in this browser with it, as a sign-out does.
+    if (session?.kind === "signedOut") forgetAllPins();
     if (session?.kind === "signedOut" && !keepsSignIn) goToSignIn(appHref(base, browserRoute(window.location.pathname, base)));
   }, [session, keepsSignIn, base]);
 
   const signedIn = session?.kind === "signedIn" ? session.session : null;
   const role = signedIn === null ? null : shellRole(signedIn.role);
   const institutionSlug = signedIn?.institutionSlug ?? null;
-  // Daniel 3. 12.: "Zahtjev za mentorstvo" is for final-year students only. The session does not say the
-  // year or level of study yet, so the place stays hidden until the server reports it.
-  const mentorshipOpen = false;
   // Daniel 3. 12.: the person's own pins, in this browser until the server keeps them.
-  const pinsStore = signedIn === null ? null : pinsKey({ role: signedIn.role ?? "",institutionSlug, displayName: signedIn.displayName ?? null });
+  const pinsStore = signedIn === null ? null : pinsKey({ role: signedIn.role ?? "", institutionSlug, displayName: signedIn.displayName ?? null });
   const home = signedInHome(role, institutionSlug);
   const screenRoute = route === home ? homeHref(role) : route;
   // WEB-NUZ-OPERATER: the account kinds too, so the operator (no shell role) reaches its own page.
@@ -119,7 +118,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
           brand={(className, content) => <SignOutHome className={className} label={`${t.app.name}, ${t.shell.signOut}`}>{content}</SignOutHome>}
           sideLabel={shellText.shell.sideNav}
           navLabel={shellText.shell.workNav}
-          items={navFor(role, shellText, { mentorship: mentorshipOpen }).map((item) => ({ href: link(item.href), label: item.label, ...(item.group === undefined ? {} : { group: item.group }) }))}
+          items={navFor(role, shellText).map((item) => ({ href: link(item.href), label: item.label, ...(item.group === undefined ? {} : { group: item.group }) }))}
           pins={pins.pins.map((pin) => ({ href: appHref(base, pin.href), label: pin.label }))}
           onPinMove={pins.move}
           onPinRemove={pins.remove}

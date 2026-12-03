@@ -27,11 +27,22 @@ describe("pins", () => {
 
   it("keeps each person's pins apart and reads back what was written", () => {
     const store = memory();
-    const a = pinsKey({ role: "student", institutionSlug: "ffzg", displayName: "Ana" });
-    const b = pinsKey({ role: "student", institutionSlug: "ffzg", displayName: "Iva" });
+    const a = pinsKey({ role: "student", institutionSlug: "ffzg", displayName: "Ana" }, store);
+    const b = pinsKey({ role: "student", institutionSlug: "ffzg", displayName: "Iva" }, store);
     writePins(a, [pin(1)], store);
     expect(readPins(a, store)).toEqual([pin(1)]);
     expect(readPins(b, store)).toEqual([]);
+  });
+
+  it("keys the pins by role and an opaque id", () => {
+    const store = memory();
+    const ana = { role: "student", institutionSlug: "ffzg", displayName: "Ana Izmišljena" };
+    const key = pinsKey(ana, store);
+    expect(key.startsWith("ductura.pins.v1.student.")).toBe(true);
+    expect(key).not.toMatch(/Ana|Izmi|ffzg/);
+    expect(pinsKey(ana, store)).toBe(key);
+    expect(pinsKey({ ...ana, role: "teacher" }, store)).not.toBe(key);
+    expect(pinsKey(ana, memory())).not.toBe(key);
   });
 
   it("ignores what is not a pin and never reads more than five", () => {
@@ -44,12 +55,13 @@ describe("pins", () => {
 
   it("forgets every person's pins on sign-out and nothing else", () => {
     const store = memory();
-    writePins(pinsKey({ role: "teacher", institutionSlug: null, displayName: "Marko" }), [pin(1)], store);
-    writePins(pinsKey({ role: "student", institutionSlug: "x", displayName: "Ana" }), [pin(2)], store);
+    writePins(pinsKey({ role: "teacher", institutionSlug: null, displayName: "Marko" }, store), [pin(1)], store);
+    writePins(pinsKey({ role: "student", institutionSlug: "x", displayName: "Ana" }, store), [pin(2)], store);
     store.setItem("ductura.reading.v1", "{}");
     forgetAllPins(store);
     expect([...store.data.keys()]).toEqual(["ductura.reading.v1"]);
   });
+
   it("moves a pin to a new place and keeps the order when the place is out of range", () => {
     const three = [pin(1), pin(2), pin(3)];
     expect(movePin(three, 2, 0).map((p) => p.href)).toEqual(["/rad/3", "/rad/1", "/rad/2"]);
