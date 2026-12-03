@@ -118,13 +118,14 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
           themeLabel={shellText.shell.theme}
           context={signedIn?.institution ?? null}
           person={signedIn?.displayName != null && role !== null ? { name: signedIn.displayName, role: shellText.shell.role[role] } : null}
+          profile={{ href: appHref(base, "/profil"), label: catalogues.app.profile.open }}
           links={[
             { href: link(HOW_IT_WORKS_HREF), label: shellText.shell.howItWorks },
             { href: link("/pristupacnost"), label: shellText.shell.accessibilityStatement },
           ]}
-          help={(linkClass) => <ProblemReportHelp triggerClass={linkClass} />}
+          help={(linkClass, art) => <ProblemReportHelp triggerClass={linkClass} art={art} />}
           tools={<ShellNotifications base={base} />}
-          account={<SignOut base={base} />}
+          account={(className, art) => <SignOut className={className} art={art} />}
           title={here === null ? null : labelOf(here)}
           back={parent === null ? null : { href: link(parent.path), label: `${ui.sideShell.back}: ${labelOf(parent.page)}` }}
           ownMain={ownMain}

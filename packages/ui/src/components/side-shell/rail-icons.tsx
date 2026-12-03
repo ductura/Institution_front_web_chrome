@@ -38,6 +38,13 @@ const SHAPES = {
   submitted: <><circle cx="12" cy="12" r="10" /><path d="m9 12 2 2 4-4" /></>,
   back: <><path d="m12 19-7-7 7-7" /><path d="M19 12H5" /></>,
   questionnaire: <><rect width="8" height="4" x="8" y="2" rx="1" ry="1" /><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" /><path d="M12 11h4" /><path d="M12 16h4" /><path d="M8 11h.01" /><path d="M8 16h.01" /></>,
+  // The account menu (M3 C, Daniel 3. 12.): the profile card, help, accessibility, a report and the way out.
+  profile: <><rect width="20" height="16" x="2" y="4" rx="2" /><circle cx="9" cy="10" r="2" /><path d="M15 9h3" /><path d="M15 13h2" /><path d="M6 17a3 3 0 0 1 6 0" /></>,
+  help: <><path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z" /><path d="M9.5 8.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5" /><path d="M12 15h.01" /></>,
+  a11y: <><circle cx="12" cy="12" r="10" /><circle cx="12" cy="7" r="1" /><path d="M7.5 10h9" /><path d="M12 10v4l-2.5 4.5" /><path d="m12 14 2.5 4.5" /></>,
+  flag: <><path d="M4 22V4a1 1 0 0 1 1-1h13l-3 5 3 5H5" /></>,
+  signOut: <><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="m16 17 5-5-5-5" /><path d="M21 12H9" /></>,
+  theme: <><circle cx="12" cy="12" r="10" /><path d="M12 2a10 10 0 0 0 0 20z" fill="currentColor" /></>,
 } satisfies Record<string, ReactNode>;
 
 export type RailIconName = keyof typeof SHAPES;
@@ -64,6 +71,9 @@ const BY_PATH: readonly (readonly [string, RailIconName])[] = [
   ["/ustanova/izvoz-podataka", "works"],
   ["/ustanova/isvu", "database"],
   ["/ustanova", "institution"],
+  ["/profil", "profile"],
+  ["/kako-radi", "help"],
+  ["/pristupacnost", "a11y"],
 ];
 
 /** The icon of a navigation item by its path; a plain dot for a place that has none yet. */

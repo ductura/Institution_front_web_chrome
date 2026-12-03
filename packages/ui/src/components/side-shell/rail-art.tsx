@@ -108,6 +108,37 @@ const ART: Partial<Record<RailIconName, Art>> = {
     <path d="M7 3h2v18H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4z" fill={f} />
     <path d="m13.5 9 3 3-3 3" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
   </> },
+  // The account menu (M3 C, Daniel 3. 12.), each row in its own tone like the places.
+  profile: { tone: "teal", draw: (b, f) => <>
+    <rect x="2.5" y="4" width="19" height="16" rx="4" fill={b} />
+    <circle cx="9" cy="10.5" r="2.6" fill={f} />
+    <path d="M4.8 17.2c.6-2.1 2.3-3.3 4.2-3.3s3.6 1.2 4.2 3.3z" fill={f} />
+    <path d="M15 10h3.5M15 14h2.5" stroke={f} strokeWidth="2" strokeLinecap="round" />
+  </> },
+  theme: { tone: "amber", draw: (b, f) => <>
+    <circle cx="12" cy="12" r="9.5" fill={b} />
+    <path d="M12 2.5a9.5 9.5 0 0 0 0 19z" fill={f} />
+    <path d="M12 8a4 4 0 0 1 0 8z" fill={f} />
+    <path d="M12 8a4 4 0 0 0 0 8z" fill={b} />
+  </> },
+  help: { tone: "indigo", draw: (b, f) => <>
+    <path d="M3 7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v7a4 4 0 0 1-4 4h-5l-5 3.5V18a4 4 0 0 1-4-4z" fill={b} />
+    <path d="M9.7 8.4a2.3 2.3 0 1 1 3.3 2.1c-.6.3-1 .8-1 1.5" fill="none" stroke={f} strokeWidth="2.1" strokeLinecap="round" />
+    <circle cx="12" cy="14.6" r="1.2" fill={f} />
+  </> },
+  a11y: { tone: "teal", draw: (b, f) => <>
+    <circle cx="12" cy="12" r="10" fill={b} />
+    <circle cx="12" cy="6.8" r="1.8" fill={f} />
+    <path d="M7.2 9.8h9.6M12 9.8v4l-2.6 4.6M12 13.8l2.6 4.6" fill="none" stroke={f} strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
+  </> },
+  flag: { tone: "coral", draw: (b, f) => <>
+    <path d="M6.5 3.5h12l-2.8 4.5 2.8 4.5h-12z" fill={b} />
+    <rect x="4" y="2" width="2.6" height="20" rx="1.3" fill={f} />
+  </> },
+  signOut: { tone: "coral", draw: (b, f) => <>
+    <rect x="2.5" y="3" width="12" height="18" rx="3.5" fill={b} />
+    <path d="M9.5 12h11.5M17.5 8.5 21 12l-3.5 3.5" fill="none" stroke={f} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+  </> },
   bell: { tone: "indigo", draw: (b, f) => <>
     <path d="M12 2.5a6.5 6.5 0 0 0-6.5 6.5c0 4.5-1.4 6-2.6 7.2-.6.6-.2 1.8.7 1.8h16.8c.9 0 1.3-1.2.7-1.8-1.2-1.2-2.6-2.7-2.6-7.2A6.5 6.5 0 0 0 12 2.5z" fill={b} />
     <path d="M9.5 19.5a2.5 2.5 0 0 0 5 0z" fill={TONES.amber[0]} />

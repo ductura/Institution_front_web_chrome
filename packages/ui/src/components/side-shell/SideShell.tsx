@@ -62,14 +62,19 @@ export type SideShellProps = {
   person?: SideShellPerson | null;
   /** The institution's name from the session: under the word in the rail's header, a quiet line in the phone's foot. */
   context?: string | null;
+  /** The profile settings ("Postavke profila"): the first row of the account menu, a quiet link in the phone's foot. */
+  profile?: SideShellItem | null;
   /** Quiet links of the foot ("Kako Ductura radi", "Izjava o pristupačnosti"). */
   links?: readonly SideShellItem[];
-  /** A help control in the foot; gets the class of the foot's quiet links. */
-  help?: (linkClass: string) => ReactNode;
+  /** A help control in the foot; gets the class of the foot's quiet links and, in the account menu, its icon. */
+  help?: (linkClass: string, art?: ReactNode) => ReactNode;
   /** Controls that keep their own look, above the foot (e.g. the notification bell). */
   tools?: ReactNode;
-  /** The account place at the end of the foot: "Odjava" (and the profile link), as outlined buttons. */
-  account?: ReactNode;
+  /**
+   * The account place at the end of the foot ("Odjava"). A function gets, in the account menu, the class of
+   * its last row and its icon; on the phone (undefined, null), so it keeps its own outlined look.
+   */
+  account?: ReactNode | ((className: string | undefined, art: ReactNode | null) => ReactNode);
   /**
    * VIZ-MOB-TRAKA-1 (Figma 451:975): the page's name, shown at 640 px and below in place of the app's
    * name, in one row of 56 px with the back link, the tools and "⋯" (the menu).
@@ -152,12 +157,12 @@ export function initialsOf(name: string): string {
 }
 
 /** The avatar's face: the own photo, else the initials on the teal pair, else the two-tone person; the status in its corner. */
-function Face({ person }: { person: SideShellPerson | null }) {
+function Face({ person, large = false }: { person: SideShellPerson | null; large?: boolean }) {
   const [broken, setBroken] = useState(false);
   const photo = person?.photo && !broken ? person.photo : null;
   const letters = person !== null ? initialsOf(person.name) : "";
   return (
-    <span className={styles.face} data-kind={photo !== null ? "photo" : letters !== "" ? "mono" : undefined} aria-hidden="true">
+    <span className={styles.face} data-size={large ? "large" : undefined} data-kind={photo !== null ? "photo" : letters !== "" ? "mono" : undefined} aria-hidden="true">
       {photo !== null ? <img src={photo} alt="" onError={() => setBroken(true)} /> : letters !== "" ? letters : <RailArt name="person" />}
       {person?.status ? <span className={styles.status} data-tone={person.status.tone} /> : null}
     </span>
@@ -173,7 +178,7 @@ function Face({ person }: { person: SideShellPerson | null }) {
  */
 export function SideShell({
   role = null, name, homeHref, homeLabel, brand, sideLabel, navLabel, items, current, menuLabel, themeLabel, railText = sideShellHr.rail,
-  context = null, person = null, links = [], help, tools, account, title = null, back = null, narrow = false, ownMain = false, navId = "bocna-navigacija", frame = "main", children,
+  context = null, person = null, profile = null, links = [], help, tools, account, title = null, back = null, narrow = false, ownMain = false, navId = "bocna-navigacija", frame = "main", children,
 }: SideShellProps) {
   const [open, setOpen] = useState(false);
   const [ready, setReady] = useState(false);
@@ -474,7 +479,9 @@ export function SideShell({
   const order = new Map(items.map((item, index) => [item.href, index]));
   // Every rail keeps the fold of "Ostalo"; the narrow rail shows it as an icon (Daniel 3. 12.).
   const showMore = groupOpen;
-  const hasMenu = person !== null || links.length > 0 || help !== undefined || account !== undefined;
+  const hasMenu = person !== null || profile !== null || links.length > 0 || help !== undefined || account !== undefined;
+  const accountIn = (className: string | undefined, art: ReactNode | null) =>
+    typeof account === "function" ? account(className, art) : account;
   const marks = [railText.markNarrow, railText.markWide, railText.markWidest];
   const brandContent = (
     <>
@@ -581,17 +588,41 @@ export function SideShell({
                         {person?.status ? <span className={styles.sr}>{`, ${person.status.label}`}</span> : null}
                       </span>
                     </button>
+                    {/* M3 C (Daniel 3. 12.): the person on top, the rows with their icons, "Odjava" at the bottom. */}
                     <div id={menuId} className={styles.izb} role="group" aria-label={railText.account} data-open={menuOpen ? "true" : "false"} inert={!menuOpen}>
+                      {person !== null ? (
+                        <div className={styles.izbFace}>
+                          <Face person={person} large />
+                          <span className={styles.izbName}>{person.name}</span>
+                          <span className={styles.izbRole}>
+                            {person.role}
+                            {context ? <><br />{context}</> : null}
+                          </span>
+                          <span className={styles.izbLine} aria-hidden="true" />
+                        </div>
+                      ) : null}
+                      {profile !== null ? (
+                        <a className={styles.izbItem} href={profile.href} aria-current={current === profile.href ? "page" : undefined}>
+                          <RailArt name={railIconFor(profile.href)} className={styles.izbArt} />
+                          <span>{profile.label}</span>
+                        </a>
+                      ) : null}
+                      <button type="button" className={styles.izbItem} onClick={flipDark}>
+                        <RailArt name="theme" className={styles.izbArt} />
+                        <span>{railText.theme}</span>
+                        <span className={styles.izbValue}><span className={styles.sr}>: </span>{dark ? railText.themeDark : railText.themeLight}</span>
+                      </button>
                       {links.map((link) => (
                         <a key={link.href} className={styles.izbItem} href={link.href}
-                          aria-current={current === link.href ? "page" : undefined}>{link.label}</a>
+                          aria-current={current === link.href ? "page" : undefined}>
+                          <RailArt name={railIconFor(link.href)} className={styles.izbArt} />
+                          <span>{link.label}</span>
+                        </a>
                       ))}
-                      {help?.(styles.izbItem ?? "")}
-                      <button type="button" className={styles.izbItem} onClick={flipDark}>
-                        <RailIcon name={dark ? "moon" : "sun"} className={styles.icon} />
-                        <span>{`${railText.theme}: ${dark ? railText.themeDark : railText.themeLight}`}</span>
-                      </button>
-                      {account !== undefined ? <div className={styles.account}>{account}</div> : null}
+                      {help?.(styles.izbItem ?? "", <RailArt name="flag" className={styles.izbArt} />)}
+                      {account !== undefined ? (
+                        <div className={styles.izbOut}>{accountIn(styles.izbItem, <RailArt name="signOut" className={styles.izbArt} />)}</div>
+                      ) : null}
                     </div>
                   </div>
                 ) : null}
@@ -599,13 +630,16 @@ export function SideShell({
             ) : (
               <>
                 {context ? <p className={styles.context}>{context}</p> : null}
+                {profile !== null ? (
+                  <a className={styles.quiet} href={profile.href} aria-current={current === profile.href ? "page" : undefined}>{profile.label}</a>
+                ) : null}
                 {links.map((link) => (
                   <a key={link.href} className={styles.quiet} href={link.href}
                     aria-current={current === link.href ? "page" : undefined}>{link.label}</a>
                 ))}
                 {help?.(styles.quiet ?? "")}
                 <button type="button" className={styles.footButton} aria-label={themeLabel} onClick={flipTheme}>◐</button>
-                {account !== undefined ? <div className={styles.account}>{account}</div> : null}
+                {account !== undefined ? <div className={styles.account}>{accountIn(undefined, null)}</div> : null}
               </>
             )}
           </div>

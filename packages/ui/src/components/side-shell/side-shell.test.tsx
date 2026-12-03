@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import axe from "axe-core";
-import { act } from "react";
+import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -390,6 +390,37 @@ describe("VIZ-TRAKA-VAL-A: header, group, badge, avatar menu, hint and marks", (
     expect(avatar().getAttribute("aria-expanded")).toBe("false");
     expect(menu.hasAttribute("inert")).toBe(true);
     expect(document.activeElement).toBe(avatar());
+  });
+
+  it("lays the account menu out as M3 C: the person on top, the profile and the theme first, the icons, Odjava at the end", () => {
+    const account = vi.fn((className: string | undefined, art: ReactNode | null) => <button type="button" className={className}>{art}<span>Odjava</span></button>);
+    mount({
+      person: { name: "Ana Ivić", role: "Student", status: { tone: "online", label: "Na mreži" } }, context: "Izmišljeni fakultet",
+      profile: { href: "/profil", label: "Postavke profila" },
+      help: (linkClass, art) => <button type="button" className={linkClass}>{art}<span>Prijavi problem</span></button>,
+      account,
+    });
+    document.documentElement.setAttribute("data-theme", "dark");
+    act(() => avatar().click());
+    const menu = host.querySelector<HTMLElement>(`#${CSS.escape(avatar().getAttribute("aria-controls")!)}`)!;
+    const top = menu.firstElementChild as HTMLElement;
+    expect(top.textContent).toContain("Ana Ivić");
+    expect(top.textContent).toContain("Izmišljeni fakultet");
+    expect(top.querySelector("[data-size='large'] [data-tone='online']")).not.toBeNull();
+    const rows = [...menu.querySelectorAll<HTMLElement>("a, button")].map((row) => row.textContent);
+    expect(rows).toEqual(["Postavke profila", "Tema: tamna", "Kako Ductura radi", "Prijavi problem", "Odjava"]);
+    expect(menu.querySelectorAll("a svg, button svg")).toHaveLength(5);
+    expect(account).toHaveBeenCalledWith(expect.any(String), expect.anything());
+    expect(menu.lastElementChild?.textContent).toBe("Odjava");
+  });
+
+  it("puts the profile first among the phone's quiet links and gives Odjava no menu class there", () => {
+    wide = false;
+    const account = vi.fn((className: string | undefined) => <button type="button" className={className}>Odjava</button>);
+    mount({ profile: { href: "/profil", label: "Postavke profila" }, account });
+    const quiet = [...host.querySelectorAll<HTMLAnchorElement>("aside a")].filter((a) => a.textContent === "Postavke profila" || a.textContent === "Kako Ductura radi");
+    expect(quiet.map((a) => a.textContent)).toEqual(["Postavke profila", "Kako Ductura radi"]);
+    expect(account).toHaveBeenLastCalledWith(undefined, null);
   });
 
   it("takes the institution, the links and Odjava out of the foot on the rail; the phone keeps them", () => {
