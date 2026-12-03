@@ -18,8 +18,8 @@ const labels: NotificationBellLabels = {
     assignment: "Ne prikazuj verzije", deadline: "Ne prikazuj rokove", comment: "Ne prikazuj komentare",
     submission: "Ne prikazuj predaje", course: "Ne prikazuj kolegije", questionnaire: "Ne prikazuj upitnike",
   },
-  restore: "Ponovno prikaži", hiddenMark: "Skriveno", hiddenCount: (n) => `Skriveno: ${n}`,
-  showHidden: "Prikaži skrivene", concealHidden: "Sakrij skrivene",
+  restore: "Ponovno prikaži", hiddenCount: (n) => `Skriveno: ${n}`,
+  filterRead: "Pročitane", filterArchived: (n) => `Arhivirano (${n})`, noneRead: "Nema pročitanih obavijesti.", noneArchived: "Nema arhiviranih obavijesti.",
 };
 const entry = (id: string, read: boolean) => ({ id, text: "Novi komentar na radu", when: "3. 11. 2026.", read, href: `/rad/${id}` });
 
@@ -81,6 +81,7 @@ describe("groupOf (the person's day in Zagreb)", () => {
     ];
     expect(groupEntries(list, "all", now).map((g) => [g.group, g.entries.map((e) => e.id)])).toEqual([["today", ["a"]], ["yesterday", ["b"]], ["earlier", ["c"]]]);
     expect(groupEntries(list, "unread", now).map((g) => g.group)).toEqual(["yesterday", "earlier"]);
+    expect(groupEntries(list, "read", now).map((g) => g.group)).toEqual(["today"]);
   });
 });
 
@@ -103,7 +104,8 @@ describe("NotificationBell panel", () => {
       entries: [dated("a", false, "2026-11-30T09:00:00.000Z", "comment"), dated("b", false, "2026-11-29T12:00:00.000Z", "submission"), dated("c", true, "2026-11-01T12:00:00.000Z")],
     });
     expect(out).toContain('data-open="true"');
-    for (const word of ["Danas", "Jučer", "Ranije", "Sve", "Nepročitane (2)", "Označi sve pročitanim"]) expect(out).toContain(word);
+    for (const word of ["Danas", "Jučer", "Ranije", "Sve", "Nepročitane (2)", "Pročitane", "Arhivirano (0)", "Označi sve pročitanim"]) expect(out).toContain(word);
+    expect(out).toContain('aria-label="Prikaz obavijesti"');
     expect(out).toContain('aria-pressed="true"');
     // One tick per unread line, named from its text.
     expect(out.match(/aria-label="Označi pročitanom: /g)).toHaveLength(2);

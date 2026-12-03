@@ -34,11 +34,11 @@ export function groupOf(at: string | undefined, now: Date): NotificationGroup {
 
 export const GROUP_ORDER: readonly NotificationGroup[] = ["today", "yesterday", "earlier"];
 
-/** The entries kept by the choice ("all" or "unread"), grouped by day in the order of the panel; empty groups are left out. */
+/** The entries kept by the choice ("all", "unread" or "read"), grouped by day in the order of the panel; empty groups are left out. */
 export function groupEntries<T extends { read: boolean; at?: string | undefined }>(
-  entries: readonly T[], filter: "all" | "unread", now: Date,
+  entries: readonly T[], filter: "all" | "unread" | "read", now: Date,
 ): { group: NotificationGroup; entries: T[] }[] {
-  const kept = filter === "unread" ? entries.filter((e) => !e.read) : entries;
+  const kept = filter === "all" ? entries : entries.filter((e) => e.read === (filter === "read"));
   return GROUP_ORDER.map((group) => ({ group, entries: kept.filter((e) => groupOf(e.at, now) === group) })).filter((g) => g.entries.length > 0);
 }
 

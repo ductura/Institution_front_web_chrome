@@ -58,10 +58,14 @@ export type NotificationBellLabels = {
   /** The way to the notification settings in the profile. */
   settings: string;
   groups: Record<NotificationGroup, string>;
-  /** The "Sve / Nepročitane" choice: its name and the two options (the second with the count). */
+  /** The views "Sve / Nepročitane / Pročitane / Arhivirano": their name, the words (with counts) and what each shows when empty. */
   filter: string;
   filterAll: string;
   filterUnread: (unread: number) => string;
+  filterRead: string;
+  filterArchived: (archived: number) => string;
+  noneRead: string;
+  noneArchived: string;
   /** The chips by kind: their name, the one for every kind and a word for each kind. */
   kindFilter: string;
   kindAll: string;
@@ -89,13 +93,13 @@ export type NotificationBellLabels = {
   restore: string;
   /** "…" also puts a line away until the next morning, when it is given. */
   snooze?: string;
-  /** The word on a hidden line while the hidden ones are shown. */
-  hiddenMark: string;
-  /** The foot's note on what is hidden, and its button. */
+  /** Shown when everything left is archived. */
   hiddenCount: (n: number) => string;
-  showHidden: string;
-  concealHidden: string;
 };
+
+/** Daniel 3. 12.: the archive is a view of its own beside the unread and the read lines. */
+type View = "all" | "unread" | "read" | "archived";
+const VIEWS: readonly View[] = ["all", "unread", "read", "archived"];
 
 export type NotificationBellProps = {
   entries: readonly NotificationEntry[];
@@ -207,7 +211,7 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
   const [settingsOpen, setSettingsOpen] = useState(false);
   const gear = useRef<HTMLButtonElement>(null);
   const settingsTitle = useId();
-  const [filter, setFilter] = useState<"all" | "unread">("all");
+  const [filter, setFilter] = useState<View>("all");
   const [kind, setKind] = useState<NotificationKind | null>(null);
   const [leaving, setLeaving] = useState<ReadonlySet<string>>(new Set());
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
@@ -215,7 +219,6 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
   const [toast, setToast] = useState<NotificationEntry | null>(null);
   const [big, setBig] = useState(false);
   const [hidden, setHidden] = useState<Hidden>(NOTHING_HIDDEN);
-  const [showHidden, setShowHidden] = useState(false);
   const [menu, setMenu] = useState<string | null>(null);
   const root = useRef<HTMLSpanElement>(null);
   const bell = useRef<HTMLButtonElement>(null);
@@ -426,7 +429,8 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
 
   const today = now ?? new Date();
   const hiddenOnes = entries.filter(isHidden);
-  const shown = showHidden ? entries : entries.filter((e) => !isHidden(e));
+  const visible = entries.filter((e) => !isHidden(e));
+  const shown = filter === "archived" ? hiddenOnes : visible;
   const kindsHere = KIND_ORDER.filter((k) => shown.some((e) => e.kind === k));
   const chosenKind = kind !== null && kindsHere.includes(kind) ? kind : null;
   const kept = chosenKind === null ? shown : shown.filter((e) => e.kind === chosenKind);
@@ -434,7 +438,10 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
   const calling = Math.max(0, unread - hiddenOnes.filter((e) => !e.read).length);
   const badge = badgeText(calling);
   const unreadIn = (k: NotificationKind | null) => shown.filter((e) => !e.read && (k === null || e.kind === k)).length;
-  const groups = groupEntries(kept, filter, today);
+  const groups = groupEntries(kept, filter === "archived" ? "all" : filter, today);
+  const viewWord = (v: View) => v === "all" ? labels.filterAll
+    : v === "unread" ? labels.filterUnread(visible.filter((e) => !e.read).length)
+    : v === "read" ? labels.filterRead : labels.filterArchived(hiddenOnes.length);
   let order = 0;
 
   const meta = (entry: NotificationEntry, group: NotificationGroup, read: boolean) => {
@@ -470,13 +477,6 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
         data-open={open ? "true" : "false"} data-big={big ? "true" : undefined} inert={!open}>
         <div className={styles.head}>
           <h2 ref={heading} tabIndex={-1} className={styles.title}>{labels.title}</h2>
-          {status === "ready" && entries.length > 0 ? (
-            <button type="button" className={styles.unreadOnly} aria-pressed={filter === "unread"} title={labels.filter}
-              onClick={() => setFilter(filter === "unread" ? "all" : "unread")}>
-              {labels.filterUnread(unreadIn(null))}
-              <span className={styles.switch} aria-hidden="true" />
-            </button>
-          ) : null}
           <button type="button" className={styles.iconButton} aria-label={big ? labels.popIn : labels.popOut} title={big ? labels.popIn : labels.popOut} onClick={toggleBig}>
             <RailIcon name={big ? "collapse" : "popOut"} className={styles.icon} />
           </button>
@@ -494,6 +494,15 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
             <RailIcon name="close" className={styles.icon} />
           </button>
         </div>
+        {status === "ready" && entries.length > 0 ? (
+          <div className={styles.views} role="group" aria-label={labels.filter}>
+            {VIEWS.map((v) => (
+              <button key={v} type="button" className={styles.view} aria-pressed={filter === v} onClick={() => setFilter(v)}>
+                {viewWord(v)}
+              </button>
+            ))}
+          </div>
+        ) : null}
         {/* Layout A (Daniel 3. 12.): underlined tabs by kind, neither pills nor boxes; in the window they stand in a column on the left. */}
         {status === "ready" && kindsHere.length > 1 ? (
           <div className={styles.tabs} role="group" aria-label={labels.kindFilter}>
@@ -523,11 +532,18 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
               <RailArt name="bell" className={styles.emptyIcon} />
               <p>{labels.empty}</p>
             </div>
-          ) : shown.length === 0 ? (
+          ) : filter === "archived" && shown.length === 0 ? (
+            <div className={styles.empty}>
+              <RailIcon name="archive" className={styles.emptyIcon} />
+              <p>{labels.noneArchived}</p>
+            </div>
+          ) : filter === "all" && shown.length === 0 ? (
             <p className={styles.note}>{labels.hiddenCount(hiddenOnes.length)}</p>
+          ) : groups.length === 0 && filter === "read" ? (
+            <p className={styles.note}>{labels.noneRead}</p>
           ) : groups.length === 0 ? (
             <div className={styles.empty}>
-              <RailIcon name="checks" className={styles.emptyIcon} />
+              <RailIcon name="checks" className={`${styles.emptyIcon} ${styles.readTicks}`} />
               <p>{labels.allRead}</p>
             </div>
           ) : (
@@ -554,7 +570,6 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
                             {many ? <span className={styles.live}>{` (${labels.count(bundle.rest.length + 1)})`}</span> : null}
                           </span>
                           {meta(entry, group.group, bundle.read)}
-                          {lineHidden ? <span className={styles.hiddenMark}>{labels.hiddenMark}</span> : null}
                         </a>
                         <span className={styles.actions}>
                           {!bundle.read && onMarkRead !== undefined ? (
@@ -624,22 +639,12 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
             ))
           )}
         </div>
-        {status === "ready" && ((unread > 0 && onMarkAll !== undefined) || hiddenOnes.length > 0) ? (
+        {status === "ready" && calling > 0 && onMarkAll !== undefined && filter !== "archived" && filter !== "read" ? (
           <div className={styles.foot}>
-            {hiddenOnes.length > 0 ? (
-              <span className={styles.hiddenNote}>
-                {labels.hiddenCount(hiddenOnes.length)}
-                <button type="button" className={styles.footLink} aria-pressed={showHidden} onClick={() => setShowHidden(!showHidden)}>
-                  {showHidden ? labels.concealHidden : labels.showHidden}
-                </button>
-              </span>
-            ) : null}
-            {unread > 0 && onMarkAll !== undefined ? (
-              <button type="button" className={styles.markAll} onClick={() => { onMarkAll(); keepFocus(); }}>
-                <RailIcon name="checks" className={styles.icon} />
-                {labels.markAll}
-              </button>
-            ) : null}
+            <button type="button" className={styles.markAll} onClick={() => { onMarkAll(); keepFocus(); }}>
+              <RailIcon name="checks" className={styles.icon} />
+              {labels.markAll}
+            </button>
           </div>
         ) : null}
         {settings !== undefined && settingsOpen ? (

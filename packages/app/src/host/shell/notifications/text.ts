@@ -30,6 +30,10 @@ export const bellLabels: NotificationBellLabels = {
   filter: "Prikaz obavijesti",
   filterAll: "Sve",
   filterUnread: (n) => (n === 0 ? "Nepročitane" : `Nepročitane (${n})`),
+  filterRead: "Pročitane",
+  filterArchived: (n) => (n === 0 ? "Arhivirano" : `Arhivirano (${n})`),
+  noneRead: "Nema pročitanih obavijesti.",
+  noneArchived: "Nema arhiviranih obavijesti.",
   allRead: "Sve je pročitano.",
   markAll: "Označi sve pročitanim",
   markOne: (text) => `Označi pročitanom: ${text}`,
@@ -53,10 +57,7 @@ export const bellLabels: NotificationBellLabels = {
     submission: "Ne prikazuj predaje", course: "Ne prikazuj kolegije", questionnaire: "Ne prikazuj upitnike",
   },
   restore: "Vrati iz arhive",
-  hiddenMark: "Arhivirano",
   hiddenCount: (n) => `Arhivirano: ${n}`,
-  showHidden: "Prikaži arhivirane",
-  concealHidden: "Sakrij arhivirane",
 };
 
 /** P-2: with the assignment known, the line names it and its deadline; no pressure, no claim about behaviour. */
