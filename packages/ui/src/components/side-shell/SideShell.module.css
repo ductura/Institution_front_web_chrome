@@ -1383,9 +1383,18 @@ button.brand {
   /* Daniel 3. 12.: not one more frame, the background itself: edge to edge, no corners and no rim. */
   inset: 0 0 0 var(--rail-w);
   pointer-events: none;
-  background: var(--glass-fill), color-mix(in srgb, var(--glass-panel) 30%, transparent);
+  background: var(--glass-fill), linear-gradient(var(--sheet-shade), var(--sheet-shade)), color-mix(in srgb, var(--glass-panel) 30%, transparent);
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
+}
+
+/* Daniel 3. 12.: a little darker in the dark theme; the light one keeps the clear sheet. */
+.shell {
+  --sheet-shade: rgb(0 0 0 / 0.22);
+}
+
+:global(:root[data-theme="light"]) .shell {
+  --sheet-shade: transparent;
 }
 
 .narrow {
