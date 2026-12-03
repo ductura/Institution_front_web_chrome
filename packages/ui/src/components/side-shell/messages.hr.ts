@@ -14,6 +14,8 @@ export const sideShellHr = {
     more: "Ostalo",
     /** Daniel 3. 12. (O3): in the place of "Ostalo" while its places are shown, it brings the main places back. */
     back: "Natrag",
+    /** Daniel 3. 12.: the group of the person's own pinned places. */
+    pinned: "Prikvačeno",
     account: "Račun",
     theme: "Tema",
     themeDark: "tamna",

@@ -528,6 +528,44 @@ button.brand {
   pointer-events: none;
 }
 
+/* Daniel 3. 12.: the person's own pinned places, a group of their own under the main places. */
+.pins {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Daniel 3. 12.: the group says what it is; the narrow rail keeps only the line above it. */
+.pinsTitle {
+  display: var(--inst, block);
+  margin: 0 0 var(--space-1);
+  padding: 0 var(--space-2h);
+  color: var(--ink-3);
+  font: 600 var(--fs-2xs) / 1.2 var(--ff-ui);
+}
+
+/*
+ * With many places the places alone scroll; the head and the foot stay. The edge the places scroll
+ * past fades out, so the rail stays compact and quiet.
+ */
+.shell:not([data-mode="mobile"]) .nav {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--rail-hair) transparent;
+}
+.shell:not([data-mode="mobile"]) .nav[data-fade="top"] {
+  mask-image: linear-gradient(to bottom, transparent, #000 var(--space-4));
+}
+.shell:not([data-mode="mobile"]) .nav[data-fade="bottom"] {
+  mask-image: linear-gradient(to top, transparent, #000 var(--space-4));
+}
+.shell:not([data-mode="mobile"]) .nav[data-fade="top bottom"] {
+  mask-image: linear-gradient(to bottom, transparent, #000 var(--space-4), #000 calc(100% - var(--space-4)), transparent);
+}
+
 /* A thin line sets "Ostalo" (and "Natrag") apart from the places. */
 .sep {
   display: block;

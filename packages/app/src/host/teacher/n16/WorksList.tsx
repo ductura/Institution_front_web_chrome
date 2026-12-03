@@ -6,6 +6,7 @@ import { messagesHr } from "../../../../../../locales/hr";
 import type { MentoredWork } from "../../../../../../src/components/teacher/mentored-works-read";
 import { byFamilyName, liveHref, stateText, studentName, workTypeText } from "../../../../../../src/components/teacher/mentored-works-view";
 import { appHref } from "../../../../../../src/components/shell/nav";
+import { PinButton } from "../../shell/pins/PinButton";
 
 const mw = messagesHr.mentoredWorks;
 
@@ -33,7 +34,12 @@ export function WorksList({ works, base }: { works: readonly MentoredWork[]; bas
           <li key={work.mentorshipId} className="item" data-testid="mentored-work">
             <span className="title">{studentName(work)}</span>
             <span className="note">{workLine(work)}</span>
-            {href === null ? null : <a className="rowlink" href={appHref(base, href)}>{mw.open}</a>}
+            {href === null ? null : (
+              <span className="acts">
+                <PinButton href={href} label={work.title} />
+                <a className="rowlink" href={appHref(base, href)}>{mw.open}</a>
+              </span>
+            )}
           </li>
         );
       })}

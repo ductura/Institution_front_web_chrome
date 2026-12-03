@@ -91,6 +91,8 @@ const BY_PATH: readonly (readonly [string, RailIconName])[] = [
 /** The icon of a navigation item by its path; a plain dot for a place that has none yet. */
 export function railIconFor(href: string): RailIconName {
   const path = href.split(/[?#]/)[0] ?? href;
+  // Daniel 3. 12.: a pinned work (/rad/<id>, /nastavnik/rad/<id>) wears the icon of "Moji radovi".
+  if (/\/rad\/[^/]+$/.test(path)) return "works";
   return BY_PATH.find(([end]) => path.endsWith(end))?.[1] ?? "place";
 }
 

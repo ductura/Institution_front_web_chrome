@@ -357,6 +357,24 @@ describe("VIZ-TRAKA-VAL-A: header, group, badge, avatar menu, hint and marks", (
     expect(title().getAttribute("aria-expanded")).toBe("true");
   });
 
+  it("shows the person's pins as a named group between the places and Ostalo, and nothing while none is pinned", () => {
+    mount({ items: OSTALO });
+    expect(host.querySelector('nav [role="group"]')).toBeNull();
+    act(() => root!.unmount());
+    host.remove();
+    mount({ items: OSTALO, pins: [{ href: "/rad/1", label: "Moj seminar" }], current: "/rad/1" });
+    const group = host.querySelector<HTMLElement>('nav [role="group"]')!;
+    expect(group.getAttribute("aria-label")).toBe("Prikvačeno");
+    expect(group.querySelector("a")?.getAttribute("href")).toBe("/rad/1");
+    expect(group.querySelector("a")?.getAttribute("aria-current")).toBe("page");
+    expect(group.compareDocumentPosition(title()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Without Ostalo the pins still close the places.
+    act(() => root!.unmount());
+    host.remove();
+    mount({ pins: [{ href: "/rad/1", label: "Moj seminar" }] });
+    expect(host.querySelector('nav [role="group"] a')?.textContent).toContain("Moj seminar");
+  });
+
   it("keeps the group folded in the phone's drawer (only the narrow rail shows its places always)", () => {
     wide = false; // no min-width query matches: the phone
     mount({ items: OSTALO });

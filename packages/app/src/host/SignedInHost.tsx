@@ -24,6 +24,8 @@ import { StudentToasts } from "./student/toast/StudentToasts";
 import { NoRoleScreen } from "./signin/SignInScreen";
 import ShellNotifications from "./shell/notifications/ShellNotifications";
 import { shellMessagesFor } from "./teacher/shell/messages";
+import { pinsKey } from "./shell/pins/pins";
+import { PinsProvider, WithPins } from "./shell/pins/PinsContext";
 
 /**
  * The pages of the shell (#2028 c.6993786629 §3.3), loaded by the host only off
@@ -64,6 +66,8 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
   // Daniel 3. 12.: "Zahtjev za mentorstvo" is for final-year students only. The session does not say the
   // year or level of study yet, so the place stays hidden until the server reports it.
   const mentorshipOpen = false;
+  // Daniel 3. 12.: the person's own pins, in this browser until the server keeps them.
+  const pinsStore = signedIn === null ? null : pinsKey({ role: signedIn.role ?? "",institutionSlug, displayName: signedIn.displayName ?? null });
   const home = signedInHome(role, institutionSlug);
   const screenRoute = route === home ? homeHref(role) : route;
   // WEB-NUZ-OPERATER: the account kinds too, so the operator (no shell role) reaches its own page.
@@ -106,6 +110,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
     const parent = here === null ? null : parentOf(screenRoute, role);
     return (
       <EditorSignOutSlot>
+        <WithPins>{(pins) => (
         <SideShell
           role={role}
           name={t.app.name}
@@ -115,6 +120,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
           sideLabel={shellText.shell.sideNav}
           navLabel={shellText.shell.workNav}
           items={navFor(role, shellText, { mentorship: mentorshipOpen }).map((item) => ({ href: link(item.href), label: item.label, ...(item.group === undefined ? {} : { group: item.group }) }))}
+          pins={pins.map((pin) => ({ href: appHref(base, pin.href), label: pin.label }))}
           current={current === undefined ? undefined : link(current)}
           menuLabel={ui.sideShell.menu}
           railText={ui.sideShell.rail}
@@ -139,6 +145,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
           {role === "student" && <RecoveryOffer base={base} />}
           {role === "student" ? <StudentToasts>{body}</StudentToasts> : body}
         </SideShell>
+        )}</WithPins>
       </EditorSignOutSlot>
     );
   };
@@ -161,5 +168,9 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
       </EditorSignOutSlot>
     );
   }
-  return shell(page.current, <HostContext value={{ base, page, role }}>{children}</HostContext>, false, isNarrow(screenRoute, frameRole), page);
+  return (
+    <PinsProvider storeKey={pinsStore}>
+      {shell(page.current, <HostContext value={{ base, page, role }}>{children}</HostContext>, false, isNarrow(screenRoute, frameRole), page)}
+    </PinsProvider>
+  );
 }

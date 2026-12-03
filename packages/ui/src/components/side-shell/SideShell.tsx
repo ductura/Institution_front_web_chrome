@@ -50,6 +50,11 @@ export type SideShellProps = {
   sideLabel: string;
   navLabel: string;
   items: readonly SideShellItem[];
+  /**
+   * Daniel 3. 12.: the person's own pinned places (at most five), in a group of their own between the
+   * main places and "Ostalo". The app pins and unpins them where the work or the course is listed.
+   */
+  pins?: readonly SideShellItem[];
   /** The href of the item this page belongs to, if any. */
   current?: string;
   /** The visible word of the button that opens the navigation below 768 px ("Izbornik"). */
@@ -178,7 +183,7 @@ function Face({ person, large = false }: { person: SideShellPerson | null; large
  */
 export function SideShell({
   role = null, name, homeHref, homeLabel, brand, sideLabel, navLabel, items, current, menuLabel, themeLabel, railText = sideShellHr.rail,
-  context = null, person = null, profile = null, links = [], help, tools, account, title = null, back = null, narrow = false, ownMain = false, navId = "bocna-navigacija", frame = "main", children,
+  pins = [], context = null, person = null, profile = null, links = [], help, tools, account, title = null, back = null, narrow = false, ownMain = false, navId = "bocna-navigacija", frame = "main", children,
 }: SideShellProps) {
   const [open, setOpen] = useState(false);
   const [ready, setReady] = useState(false);
@@ -529,14 +534,27 @@ export function SideShell({
     nav.dataset.glow = "on";
     const frame = window.requestAnimationFrame(() => { nav.dataset.settled = "true"; });
     return () => window.cancelAnimationFrame(frame);
-  }, [current, items, groupOpen, ready, rail, wide]);
+  }, [current, items, pins, groupOpen, ready, rail, wide]);
+  // Daniel 3. 12.: when the places scroll, the edge they scroll past fades, so the rail stays quiet.
+  const fadeEdges = () => {
+    const nav = navRef.current;
+    if (!nav) return;
+    const edges = [nav.scrollTop > 1 ? "top" : "", nav.scrollTop + nav.clientHeight < nav.scrollHeight - 1 ? "bottom" : ""].filter(Boolean);
+    if (edges.length > 0) nav.dataset.fade = edges.join(" ");
+    else delete nav.dataset.fade;
+  };
+  useLayoutEffect(() => {
+    fadeEdges();
+    window.addEventListener("resize", fadeEdges);
+    return () => window.removeEventListener("resize", fadeEdges);
+  });
   // The sliding backing (DIZAJN-PRAVILA, klizna podloga): one backing follows the pointer from place to place.
   const movePad = (event: ReactPointerEvent<HTMLElement>) => {
     const nav = navRef.current;
     if (!nav || event.pointerType === "touch") return;
     const target = (event.target as HTMLElement).closest<HTMLElement>("a, button");
     if (!target || !nav.contains(target) || target.closest("[inert]") !== null) return;
-    const top = target.getBoundingClientRect().top - nav.getBoundingClientRect().top;
+    const top = target.getBoundingClientRect().top - nav.getBoundingClientRect().top + nav.scrollTop;
     nav.style.setProperty("--pad-y", `${top}px`);
     nav.style.setProperty("--pad-h", `${target.offsetHeight}px`);
     if (nav.dataset.pad === "on") return;
@@ -583,6 +601,16 @@ export function SideShell({
       </a>
     );
   };
+  // No group, and no line, while nothing is pinned.
+  const pinRows = pins.length > 0 ? (
+    <>
+      <span className={styles.sep} aria-hidden="true" />
+      <div className={styles.pins} role="group" aria-label={railText.pinned}>
+        <span className={styles.pinsTitle} aria-hidden="true">{railText.pinned}</span>
+        {pins.map(renderItem)}
+      </div>
+    </>
+  ) : null;
   const flipDark = () => {
     flipTheme();
     setDark((was) => !was);
@@ -639,7 +667,7 @@ export function SideShell({
         ) : tools !== undefined ? <div className={styles.tools}>{tools}</div> : null}
         <div className={styles.panel}>
           {items.length > 0 ? (
-            <nav ref={navRef} aria-label={navLabel} className={styles.nav} onPointerOver={movePad} onPointerLeave={leavePad} onKeyDown={onNavKey}>
+            <nav ref={navRef} aria-label={navLabel} className={styles.nav} onPointerOver={movePad} onPointerLeave={leavePad} onKeyDown={onNavKey} onScroll={fadeEdges}>
               <span className={styles.glow} aria-hidden="true" />
               <span className={styles.pad} aria-hidden="true" />
               {moreItems.length > 0 ? (
@@ -649,6 +677,7 @@ export function SideShell({
                     <div className={styles.view} data-view="main" data-shown={showMore ? "false" : "true"} inert={showMore}>{mainItems.map(renderItem)}</div>
                     <div id={groupId} className={styles.view} data-view="more" data-shown={showMore ? "true" : "false"} inert={!showMore}>{moreItems.map(renderItem)}</div>
                   </div>
+                  {pinRows}
                   <span className={styles.sep} aria-hidden="true" />
                   <button type="button" className={styles.groupTitle} aria-expanded={groupOpen} aria-controls={groupId} aria-label={groupOpen ? railText.back : railText.more}
                     onClick={() => { hideFlyout(); setGroupOpen((was) => !was); }} {...flyoutEvents(groupOpen ? railText.back : railText.more, groupOpen ? "back" : "more")}>
@@ -657,7 +686,7 @@ export function SideShell({
                     {groupOpen ? null : <RailIcon name="chevron" className={styles.chev} />}
                   </button>
                 </>
-              ) : mainItems.map(renderItem)}
+              ) : <>{mainItems.map(renderItem)}{pinRows}</>}
             </nav>
           ) : null}
           <div className={styles.foot}>

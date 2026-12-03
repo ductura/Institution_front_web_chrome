@@ -32,6 +32,7 @@ export const uiMessagesEn = {
       collapsed: "collapsed",
       more: "More",
       back: "Back",
+      pinned: "Pinned",
       account: "Account",
       theme: "Theme",
       themeDark: "dark",

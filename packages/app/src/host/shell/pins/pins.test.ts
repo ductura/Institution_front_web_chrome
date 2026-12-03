@@ -1,0 +1,53 @@
+import { describe, expect, it } from "vitest";
+
+import { forgetAllPins, MAX_PINS, pinsKey, readPins, togglePin, writePins, type Pin } from "./pins";
+
+function memory() {
+  const data = new Map<string, string>();
+  return {
+    getItem: (k: string) => data.get(k) ?? null,
+    setItem: (k: string, v: string) => { data.set(k, v); },
+    removeItem: (k: string) => { data.delete(k); },
+    key: (i: number) => [...data.keys()][i] ?? null,
+    get length() { return data.size; },
+    data,
+  };
+}
+
+const pin = (n: number): Pin => ({ href: `/rad/${n}`, label: `Rad ${n}` });
+
+describe("pins", () => {
+  it("pins up to five places and unpins one that is pinned", () => {
+    let pins: Pin[] = [];
+    for (let n = 1; n <= 6; n++) pins = togglePin(pins, pin(n));
+    expect(pins.map((p) => p.href)).toEqual(["/rad/1", "/rad/2", "/rad/3", "/rad/4", "/rad/5"]);
+    expect(pins).toHaveLength(MAX_PINS);
+    expect(togglePin(pins, pin(3)).map((p) => p.href)).toEqual(["/rad/1", "/rad/2", "/rad/4", "/rad/5"]);
+  });
+
+  it("keeps each person's pins apart and reads back what was written", () => {
+    const store = memory();
+    const a = pinsKey({ role: "student", institutionSlug: "ffzg", displayName: "Ana" });
+    const b = pinsKey({ role: "student", institutionSlug: "ffzg", displayName: "Iva" });
+    writePins(a, [pin(1)], store);
+    expect(readPins(a, store)).toEqual([pin(1)]);
+    expect(readPins(b, store)).toEqual([]);
+  });
+
+  it("ignores what is not a pin and never reads more than five", () => {
+    const store = memory();
+    store.setItem("k", JSON.stringify([{ href: "https://zlo.example", label: "x" }, { href: "/rad/1" }, ...[1, 2, 3, 4, 5, 6].map(pin)]));
+    expect(readPins("k", store).map((p) => p.href)).toEqual(["/rad/1", "/rad/2", "/rad/3", "/rad/4", "/rad/5"]);
+    store.setItem("k", "{not json");
+    expect(readPins("k", store)).toEqual([]);
+  });
+
+  it("forgets every person's pins on sign-out and nothing else", () => {
+    const store = memory();
+    writePins(pinsKey({ role: "teacher", institutionSlug: null, displayName: "Marko" }), [pin(1)], store);
+    writePins(pinsKey({ role: "student", institutionSlug: "x", displayName: "Ana" }), [pin(2)], store);
+    store.setItem("ductura.reading.v1", "{}");
+    forgetAllPins(store);
+    expect([...store.data.keys()]).toEqual(["ductura.reading.v1"]);
+  });
+});

@@ -8,6 +8,7 @@ import { browserSignOutDeps, followLogoutNatively, signOutHere } from "../../../
 
 import { useLocale } from "../i18n";
 import { EditorSignOutOutlet, SignOutSlot } from "./editor/save-status/SignOutSlot";
+import { forgetAllPins } from "./shell/pins/pins";
 import styles from "./SignOut.module.css";
 
 /**
@@ -70,6 +71,8 @@ function SignOutDialog({ open, onClose }: { open: boolean; onClose: () => void }
     setBusy(true);
     setFailed(false);
     if (await signOutHere(null, browserSignOutDeps(everywhere))) {
+      // Daniel 3. 12.: the pins leave a shared computer with the person.
+      forgetAllPins();
       // The provider logout is followed through the plain logout route in both
       // cases: it works without the cookie the route above just cleared.
       followLogoutNatively();
