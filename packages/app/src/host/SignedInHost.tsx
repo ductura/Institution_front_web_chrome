@@ -61,6 +61,9 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
   const signedIn = session?.kind === "signedIn" ? session.session : null;
   const role = signedIn === null ? null : shellRole(signedIn.role);
   const institutionSlug = signedIn?.institutionSlug ?? null;
+  // Daniel 3. 12.: "Zahtjev za mentorstvo" is for final-year students only. The session does not say the
+  // year or level of study yet, so the place stays hidden until the server reports it.
+  const mentorshipOpen = false;
   const home = signedInHome(role, institutionSlug);
   const screenRoute = route === home ? homeHref(role) : route;
   // WEB-NUZ-OPERATER: the account kinds too, so the operator (no shell role) reaches its own page.
@@ -111,7 +114,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
           brand={(className, content) => <SignOutHome className={className} label={`${t.app.name}, ${t.shell.signOut}`}>{content}</SignOutHome>}
           sideLabel={shellText.shell.sideNav}
           navLabel={shellText.shell.workNav}
-          items={navFor(role, shellText).map((item) => ({ href: link(item.href), label: item.label, ...(item.group === undefined ? {} : { group: item.group }) }))}
+          items={navFor(role, shellText, { mentorship: mentorshipOpen }).map((item) => ({ href: link(item.href), label: item.label, ...(item.group === undefined ? {} : { group: item.group }) }))}
           current={current === undefined ? undefined : link(current)}
           menuLabel={ui.sideShell.menu}
           railText={ui.sideShell.rail}
@@ -122,6 +125,8 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
           links={[
             { href: link(HOW_IT_WORKS_HREF), label: shellText.shell.howItWorks },
             { href: link("/pristupacnost"), label: shellText.shell.accessibilityStatement },
+            // Daniel 3. 12.: "Moja prava" had no way in for any role.
+            { href: link("/moja-prava"), label: catalogues.app.pages.myRights },
           ]}
           help={(linkClass, art) => <ProblemReportHelp triggerClass={linkClass} art={art} />}
           tools={<ShellNotifications base={base} />}

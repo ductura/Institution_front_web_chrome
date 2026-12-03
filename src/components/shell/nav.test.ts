@@ -58,6 +58,16 @@ describe("navFor", () => {
     expect(student).toContain("/upis");
   });
 
+  // Daniel 3. 12.: only final-year students (undergraduate or graduate) ask for a mentor.
+  it("shows the mentorship request as a main place only when the student may ask for a mentor", () => {
+    expect(navFor("student").some((item) => item.href === "/zadaci/mentorstvo")).toBe(false);
+    const open = navFor("student", undefined, { mentorship: true });
+    expect(open.map((item) => item.href).slice(0, 5)).toEqual(["/zadaci", "/zadaci/kolegiji", "/zadaci/radovi", "/rad", "/zadaci/mentorstvo"]);
+    expect(open.find((item) => item.href === "/zadaci/mentorstvo")).toMatchObject({ label: "Zahtjev za mentorstvo" });
+    expect(open.find((item) => item.href === "/zadaci/mentorstvo")?.group).toBeUndefined();
+    expect(navFor("teacher", undefined, { mentorship: true }).some((item) => item.href === "/zadaci/mentorstvo")).toBe(false);
+  });
+
   // Daniel 3. 12.: enrolment mostly comes from ISVU, so the code form is folded into "Ostalo".
   it("keeps the student's enrolment by code in Ostalo", () => {
     expect(navFor("student")).toContainEqual({ href: "/upis", label: "Upis u kolegij", group: "more" });

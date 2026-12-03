@@ -117,6 +117,15 @@ const ART: Partial<Record<RailIconName, Art>> = {
     <path d="M2.5 21v-1.5A5.5 5.5 0 0 1 8 14h3a5.5 5.5 0 0 1 3.5 1.3V21z" fill={b} />
     <path d="M19 12.5v8M16 17.5l3 3 3-3" fill="none" stroke={f} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
   </> },
+  mentor: { tone: "indigo", draw: (b, f) => <>
+    <path d="M6 12.5V16c0 1.7 2.7 3 6 3s6-1.3 6-3v-3.5z" fill={b} />
+    <path d="M21.4 10.9 12.8 14.8a2 2 0 0 1-1.6 0L2.6 10.9a1 1 0 0 1 0-1.8l8.6-3.9a2 2 0 0 1 1.6 0l8.6 3.9a1 1 0 0 1 0 1.8z" fill={f} />
+    <path d="M21.5 10v6" stroke={f} strokeWidth="2" strokeLinecap="round" />
+  </> },
+  rights: { tone: "amber", draw: (b, f) => <>
+    <path d="M20 13c0 5-3.5 7.5-7.7 9a1 1 0 0 1-.6 0C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.2-2.7a1.2 1.2 0 0 1 1.6 0C14.5 3.8 17 5 19 5a1 1 0 0 1 1 1z" fill={b} />
+    <path d="m8.5 12.5 2.5 2.5 4.5-5" fill="none" stroke={f} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+  </> },
   link: { tone: "amber", draw: (b, f) => <>
     <rect x="2.5" y="8" width="11" height="8" rx="4" fill="none" stroke={b} strokeWidth="3" />
     <rect x="10.5" y="8" width="11" height="8" rx="4" fill="none" stroke={f} strokeWidth="3" />

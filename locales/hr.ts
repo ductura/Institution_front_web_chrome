@@ -62,6 +62,8 @@ export const hr = {
       codingMaterials: "Gradivo za kodiranje",
       codingExport: "Izvoz kodiranja",
       practiceJournal: "Dnevnik prakse",
+      // WEB-1404: the student's request for a mentor, until 3. 12. reached only by its path.
+      mentorshipRequest: "Zahtjev za mentorstvo",
       isvu: "Povezivanje s ISVU-om (probni izvor)",
     },
     role: { teacher: "Nastavnik", student: "Student", admin: "Administrator" },

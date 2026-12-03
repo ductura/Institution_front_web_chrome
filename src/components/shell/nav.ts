@@ -13,6 +13,17 @@ export type NavItem = {
   label: string;
   /** VIZ-TRAKA-VAL-A: "more" places sit in the rail's group "Ostalo", folded until opened. */
   group?: "more";
+  /** Daniel 3. 12.: a place only some people of the role have (see `NavOptions`). */
+  only?: "mentorship";
+};
+
+export type NavOptions = {
+  /**
+   * Daniel 3. 12.: "Zahtjev za mentorstvo" is for students in the final year of the
+   * undergraduate or the graduate study. Only the server knows the year and level, so the
+   * place stays hidden until it says the student may ask for a mentor.
+   */
+  mentorship?: boolean;
 };
 
 // The labels come from the catalogue of the interface language (D-70, WEB-1804); Croatian by default.
@@ -35,6 +46,8 @@ const nav = (t: Messages): Record<ShellRole, readonly NavItem[]> => ({
     // DAN-309 (B2): the student's own works across courses, from app.student_workspace().
     { href: "/zadaci/radovi", label: t.shell.nav.works },
     { href: "/rad", label: t.shell.nav.workspace },
+    // WEB-1404: the request for a mentor, for final-year students only (Daniel 3. 12.).
+    { href: "/zadaci/mentorstvo", label: t.shell.nav.mentorshipRequest, only: "mentorship" },
     // F4-V18-22-R01: screens that were reached only by typing the path.
     { href: "/zadaci/upitnici", label: t.shell.nav.questionnaires, group: "more" },
     { href: "/zadaci/gradivo-kodiranja", label: t.shell.nav.codingMaterials, group: "more" },
@@ -61,9 +74,13 @@ const nav = (t: Messages): Record<ShellRole, readonly NavItem[]> => ({
   ],
 });
 
-/** The items of `role`; none without a role (signed out, or neither role). Labels in the language of `t`. */
-export function navFor(role: ShellRole | null, t: Messages = messagesHr): readonly NavItem[] {
-  return role === null ? [] : nav(t)[role];
+/**
+ * The items of `role`; none without a role (signed out, or neither role). Labels in the language
+ * of `t`. A place marked `only` shows when `options` allow it.
+ */
+export function navFor(role: ShellRole | null, t: Messages = messagesHr, options: NavOptions = {}): readonly NavItem[] {
+  if (role === null) return [];
+  return nav(t)[role].filter((item) => item.only === undefined || options[item.only] === true);
 }
 
 export type AccountPlace = "own" | "signOut" | "none";

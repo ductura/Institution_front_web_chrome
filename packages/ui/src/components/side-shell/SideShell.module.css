@@ -480,10 +480,12 @@ button.brand {
 }
 
 /*
- * "Ostalo" (Daniel 3. 12., O3): the two views of the places share one cell, so the row under them stays
- * put; the main places slide out to the left and those of "Ostalo" in from the right (300 ms, move curve).
+ * "Ostalo" (Daniel 3. 12., O3): the two views of the places share one cell; the main places slide out to
+ * the left and those of "Ostalo" in from the right (300 ms, move curve). Only the shown view gives the
+ * cell its height, so the row under it follows the last place with no empty gap (Daniel 3. 12.).
  */
 .views {
+  position: relative;
   display: grid;
 }
 
@@ -496,6 +498,8 @@ button.brand {
 }
 
 .view[data-shown="false"] {
+  position: absolute;
+  inset: 0 0 auto;
   opacity: 0;
   visibility: hidden;
   pointer-events: none;

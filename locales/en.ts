@@ -61,6 +61,7 @@ const en = {
       codingMaterials: "Coding material",
       codingExport: "Coding export",
       practiceJournal: "Practice journal",
+      mentorshipRequest: "Mentorship request",
       isvu: "Connection to ISVU (trial source)",
     },
     role: { teacher: "Teacher", student: "Student", admin: "Administrator" },
