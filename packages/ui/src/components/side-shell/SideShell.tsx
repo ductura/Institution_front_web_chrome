@@ -417,7 +417,10 @@ export function SideShell({
       nav.removeAttribute("data-glow");
       return undefined;
     }
-    nav.style.setProperty("--glow-y", `${here.offsetTop}px`);
+    // The place's top within the nav, through the views it sits in (offsets ignore their slide).
+    let y = 0;
+    for (let at: HTMLElement | null = here; at !== null && at !== nav; at = at.offsetParent as HTMLElement | null) y += at.offsetTop;
+    nav.style.setProperty("--glow-y", `${y}px`);
     nav.style.setProperty("--glow-h", `${here.offsetHeight}px`);
     nav.dataset.glow = "on";
     const frame = window.requestAnimationFrame(() => { nav.dataset.settled = "true"; });
@@ -525,20 +528,22 @@ export function SideShell({
             <nav ref={navRef} aria-label={navLabel} className={styles.nav} onPointerOver={movePad} onPointerLeave={leavePad}>
               <span className={styles.glow} aria-hidden="true" />
               <span className={styles.pad} aria-hidden="true" />
-              {mainItems.map(renderItem)}
               {moreItems.length > 0 ? (
-                <div className={styles.group}>
-                  <button type="button" className={styles.groupTitle} aria-expanded={groupOpen} aria-controls={groupId} aria-label={railText.more}
-                    onClick={() => setGroupOpen((was) => !was)} {...flyoutEvents(railText.more, "more")}>
-                    <RailArt name="more" className={styles.moreArt} />
-                    <span className={styles.groupName}>{railText.more}</span>
-                    <RailIcon name="chevron" className={styles.chev} />
-                  </button>
-                  <div id={groupId} className={styles.groupBody} data-open={showMore ? "true" : "false"} inert={!showMore}>
-                    <div className={styles.groupInner}>{moreItems.map(renderItem)}</div>
+                <>
+                  {/* Daniel 3. 12. (O3): "Ostalo" swaps the places; "Natrag" stays where "Ostalo" was, under a thin line. */}
+                  <div className={styles.views}>
+                    <div className={styles.view} data-view="main" data-shown={showMore ? "false" : "true"} inert={showMore}>{mainItems.map(renderItem)}</div>
+                    <div id={groupId} className={styles.view} data-view="more" data-shown={showMore ? "true" : "false"} inert={!showMore}>{moreItems.map(renderItem)}</div>
                   </div>
-                </div>
-              ) : null}
+                  <span className={styles.sep} aria-hidden="true" />
+                  <button type="button" className={styles.groupTitle} aria-expanded={groupOpen} aria-controls={groupId} aria-label={groupOpen ? railText.back : railText.more}
+                    onClick={() => { hideFlyout(); setGroupOpen((was) => !was); }} {...flyoutEvents(groupOpen ? railText.back : railText.more, groupOpen ? "back" : "more")}>
+                    <RailArt name={groupOpen ? "back" : "more"} className={styles.art} />
+                    <span className={styles.label}>{groupOpen ? railText.back : railText.more}</span>
+                    {groupOpen ? null : <RailIcon name="chevron" className={styles.chev} />}
+                  </button>
+                </>
+              ) : mainItems.map(renderItem)}
             </nav>
           ) : null}
           <div className={styles.foot}>

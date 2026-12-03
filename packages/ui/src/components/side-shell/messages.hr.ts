@@ -12,6 +12,8 @@ export const sideShellHr = {
     collapsed: "sažeta",
     /** VIZ-TRAKA-VAL-A: the group of the less used places, the avatar menu, the handle's hint and marks. */
     more: "Ostalo",
+    /** Daniel 3. 12. (O3): in the place of "Ostalo" while its places are shown, it brings the main places back. */
+    back: "Natrag",
     account: "Račun",
     theme: "Tema",
     themeDark: "tamna",

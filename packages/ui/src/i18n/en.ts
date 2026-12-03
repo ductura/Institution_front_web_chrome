@@ -31,6 +31,7 @@ export const uiMessagesEn = {
       expand: "Expand the side bar",
       collapsed: "collapsed",
       more: "More",
+      back: "Back",
       account: "Account",
       theme: "Theme",
       themeDark: "dark",

@@ -88,6 +88,11 @@ const ART: Partial<Record<RailIconName, Art>> = {
     <rect x="3" y="13" width="8" height="8" rx="2.5" fill={b} />
     <rect x="13" y="13" width="8" height="8" rx="2.5" fill={f} />
   </> },
+  // "Natrag" in the place of "Ostalo" (Daniel 3. 12., O3): the same tone, a light square and a deep arrow.
+  back: { tone: "amber", draw: (b, f) => <>
+    <rect x="3" y="3" width="18" height="18" rx="4" fill={b} />
+    <path d="M16.5 12h-8.5M11.5 8l-4 4 4 4" fill="none" stroke={f} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+  </> },
   person: { tone: "teal", draw: (b, f) => <>
     <circle cx="12" cy="12" r="11" fill={b} />
     <circle cx="12" cy="9.5" r="4" fill={f} />

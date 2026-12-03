@@ -31,14 +31,12 @@
   /* The open place: the indigo of the rail's icons (rail-art.tsx), as a tint and a line. */
   --rail-here: oklch(0.62 0.15 285 / 0.2);
   --rail-here-line: oklch(0.7 0.13 285 / 0.45);
-  --grp-art: none;
   --grp-txt: block;
-  --grp-jc: space-between;
   --spring: cubic-bezier(0.34, 1.32, 0.5, 1);
   --lab-blur: 0px;
   --glow-x: calc(var(--pad-x) + 10px);
-  --grp: flex;
   --inst: block;
+  --row: 36px;
   display: grid;
   grid-template-columns: var(--side-w) minmax(0, 1fr);
   min-height: 100vh;
@@ -62,10 +60,7 @@
     --word: none;
     --lab-blur: 4px;
     --glow-x: 50%;
-    --grp: flex;
-    --grp-art: block;
     --grp-txt: none;
-    --grp-jc: center;
     --inst: none;
   }
 }
@@ -93,10 +88,7 @@
   --word: none;
   --lab-blur: 4px;
   --glow-x: 50%;
-  --grp: flex;
-  --grp-art: block;
   --grp-txt: none;
-  --grp-jc: center;
   --inst: none;
 }
 
@@ -107,7 +99,7 @@
   align-self: start;
   display: flex;
   flex-direction: column;
-  gap: var(--space-3h);
+  gap: var(--space-2);
   box-sizing: border-box;
   height: 100vh;
   height: 100dvh;
@@ -187,7 +179,7 @@
   gap: var(--space-1);
   /* The header runs to the rail's edges (the rail's padding is taken back) and ends in a hairline. */
   margin: calc(-1 * var(--space-3h)) calc(-1 * var(--space-1)) 0;
-  padding: var(--space-3h) var(--space-1) var(--space-2h);
+  padding: var(--space-2h) var(--space-1) var(--space-2);
   background: var(--rail-head);
   box-shadow: inset 0 -1px 0 var(--rail-hair);
 }
@@ -208,7 +200,7 @@
   align-items: center;
   justify-content: var(--jc);
   gap: var(--space-2);
-  min-height: var(--target);
+  min-height: var(--row);
   padding: 0 var(--pad-x);
   color: var(--ink);
   font: 500 24px / 1 var(--ff-display);
@@ -272,7 +264,7 @@ button.brand {
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-1);
+  gap: 0;
 }
 
 .icon {
@@ -292,8 +284,10 @@ button.brand {
   white-space: nowrap;
 }
 
+/* Daniel 3. 12. (zbijenije): rows of 36 px with no gap between the places. */
 .nav a,
-.fold {
+.fold,
+.groupTitle {
   position: relative;
   z-index: 1;
   display: flex;
@@ -302,8 +296,8 @@ button.brand {
   gap: var(--gap);
   box-sizing: border-box;
   width: 100%;
-  min-height: var(--target);
-  padding: var(--space-1h) var(--pad-x);
+  min-height: var(--row);
+  padding: var(--space-1) var(--pad-x);
   border: 0;
   border-radius: var(--radius-control);
   background: transparent;
@@ -314,7 +308,8 @@ button.brand {
 }
 
 .nav a:hover,
-.fold:hover {
+.fold:hover,
+.groupTitle:hover {
   background: var(--hover);
   color: var(--ink);
 }
@@ -400,13 +395,11 @@ button.brand {
       opacity 0.15s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 
-  .nav .art,
-  .groupTitle .moreArt {
+  .nav .art {
     transition: transform 0.1s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 
-  .nav a:active .art,
-  .groupTitle:active .moreArt {
+  .nav :is(a, button):active .art {
     transform: scale(0.94);
   }
 }
@@ -486,111 +479,78 @@ button.brand {
   white-space: nowrap;
 }
 
-/* The group "Ostalo": a title with an arrow; its places open by a mask (rows and clip together). */
-.group {
+/*
+ * "Ostalo" (Daniel 3. 12., O3): the two views of the places share one cell, so the row under them stays
+ * put; the main places slide out to the left and those of "Ostalo" in from the right (300 ms, move curve).
+ */
+.views {
   display: grid;
-  gap: var(--space-1);
+}
+
+.view {
+  position: relative;
+  grid-area: 1 / 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+}
+
+.view[data-shown="false"] {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* A thin line sets "Ostalo" (and "Natrag") apart from the places. */
+.sep {
+  display: block;
+  height: 1px;
+  margin: var(--space-1h) var(--space-2h);
+  background: var(--rail-hair);
 }
 
 .groupTitle {
-  display: var(--grp);
-  align-items: center;
-  justify-content: var(--grp-jc);
-  gap: var(--space-2);
-  box-sizing: border-box;
-  width: 100%;
-  min-height: var(--target);
-  padding: 0 var(--pad-x);
-  border: 0;
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--ink-2);
-  font: 600 var(--fs-2xs) / 1.2 var(--ff-ui);
+  font: 400 var(--fs-ui) / 1.2 var(--ff-ui);
   text-align: left;
-  cursor: pointer;
 }
 
-.groupTitle:hover {
-  background: var(--hover);
-  color: var(--ink);
-}
-
+/* The arrow of "Ostalo" points to where its places come from. */
 .chev {
   display: var(--grp-txt);
   flex: none;
   width: 16px;
   height: 16px;
-}
-
-.groupName {
-  display: var(--grp-txt);
-}
-
-/* The narrow rail's "Ostalo": one icon that opens and folds its places (Daniel 3. 12.). */
-.moreArt {
-  display: var(--grp-art);
-  flex: none;
-  width: 24px;
-  height: 24px;
-}
-
-.shell[data-wide="false"] .groupTitle[aria-expanded="true"] {
-  background: var(--hover);
-}
-
-.groupTitle[aria-expanded="true"] .chev {
-  transform: rotate(180deg);
-}
-
-.groupBody {
-  display: grid;
-  grid-template-rows: 0fr;
-  clip-path: inset(0 0 100% 0);
-  opacity: 0;
-  visibility: hidden;
-}
-
-.groupBody[data-open="true"] {
-  grid-template-rows: 1fr;
-  clip-path: inset(0);
-  opacity: 1;
-  visibility: visible;
-}
-
-/* Room for the focus ring, which the clipping would cut. */
-.groupInner {
-  display: grid;
-  gap: var(--space-1);
-  min-height: 0;
-  margin: -2px;
-  padding: 2px;
-  overflow: hidden;
+  margin-left: auto;
+  opacity: 0.6;
+  transform: rotate(-90deg);
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .chev {
-    transition: transform 0.28s ease;
-  }
-
-  .groupBody {
+  .view {
     transition:
-      grid-template-rows 0.28s ease,
-      clip-path 0.28s ease,
-      opacity 0.2s ease,
-      visibility 0s linear 0.28s;
-  }
-
-  .groupBody[data-open="true"] {
-    transition:
-      grid-template-rows 0.28s ease,
-      clip-path 0.28s ease,
-      opacity 0.2s ease,
+      transform 0.3s cubic-bezier(0.65, 0, 0.35, 1),
+      opacity 0.2s cubic-bezier(0.2, 0.8, 0.2, 1),
       visibility 0s;
+  }
+
+  .view[data-shown="false"] {
+    transition:
+      transform 0.3s cubic-bezier(0.65, 0, 0.35, 1),
+      opacity 0.15s cubic-bezier(0.4, 0, 1, 1),
+      visibility 0s linear 0.3s;
+  }
+
+  .view[data-view="main"][data-shown="false"] {
+    transform: translateX(-24px);
+  }
+
+  .view[data-view="more"][data-shown="false"] {
+    transform: translateX(24px);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .groupBody,
+  .view,
   .izb,
   .tip,
   .marks {

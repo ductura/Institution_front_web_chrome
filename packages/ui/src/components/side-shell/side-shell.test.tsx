@@ -313,9 +313,18 @@ describe("VIZ-TRAKA-VAL-A: header, group, badge, avatar menu, hint and marks", (
     expect(title().getAttribute("aria-expanded")).toBe("false");
     const body = host.querySelector<HTMLElement>(`#${CSS.escape(title().getAttribute("aria-controls")!)}`)!;
     expect(body.hasAttribute("inert")).toBe(true);
+    const main = body.previousElementSibling!;
+    expect(main.hasAttribute("inert")).toBe(false);
     act(() => title().click());
     expect(title().getAttribute("aria-expanded")).toBe("true");
     expect(body.hasAttribute("inert")).toBe(false);
+    // O3 (Daniel 3. 12.): the main places step aside and the same button, now "Natrag", brings them back.
+    expect(main.hasAttribute("inert")).toBe(true);
+    expect(title().textContent).toBe("Natrag");
+    expect(title().getAttribute("aria-label")).toBe("Natrag");
+    act(() => title().click());
+    expect(main.hasAttribute("inert")).toBe(false);
+    expect(title().textContent).toBe("Ostalo");
     act(() => root!.unmount());
     host.remove();
     mount({ items: OSTALO, current: "/zadaci/upitnici" });
