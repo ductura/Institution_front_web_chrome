@@ -1390,7 +1390,7 @@ button.brand {
 
 /* Daniel 3. 12.: a little darker in the dark theme; the light one keeps the clear sheet. */
 .shell {
-  --sheet-shade: rgb(12 12 13 / 0.62);
+  --sheet-shade: rgb(12 12 13 / 0.74);
 }
 
 :global(:root[data-theme="light"]) .shell {

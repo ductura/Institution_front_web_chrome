@@ -484,8 +484,12 @@
   min-height: 17px;
 }
 
-/* An unread line: the bold text shows it, the word says it to a screen reader. */
+/* An unread line: bold text and a small blue dot by the time (Daniel 3. 12.); the word says it to a screen reader. */
 .fresh {
+  display: inline-flex;
+}
+
+.unread {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -494,12 +498,12 @@
   white-space: nowrap;
 }
 
-.unread {
-  font-weight: 600;
-}
-
 .dot {
-  display: none;
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--nb-blue);
 }
 
 /* The tick and the "…" of a line, on its right; they show on hover or focus (always on a touch screen). */
@@ -1037,37 +1041,6 @@
 @keyframes nb-arrive {
   from { opacity: 0; transform: translateY(-8px); }
   to { opacity: 1; transform: none; }
-}
-
-/* Trial (Daniel 3. 12.): two marks of an unread line to choose from; <html data-proba-neprocitano="tocka|svjetlije">. */
-:global(:root[data-proba-neprocitano="tocka"]) .fresh {
-  position: static;
-  display: inline-flex;
-  width: auto;
-  height: auto;
-  overflow: visible;
-  clip-path: none;
-}
-
-:global(:root[data-proba-neprocitano="tocka"]) .unread {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-:global(:root[data-proba-neprocitano="tocka"]) .dot {
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--nb-blue);
-}
-
-:global(:root[data-proba-neprocitano="svjetlije"]) .entry[data-read="false"] {
-  background: color-mix(in oklch, var(--ink) 6%, transparent);
 }
 
 @keyframes nb-shine {

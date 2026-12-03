@@ -577,7 +577,7 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
                             ) : (
                               <>
                                 <button type="button" className={styles.menuItem} onClick={() => hideBundle(bundle)}>
-                                  <RailIcon name="eyeOff" className={styles.icon} />
+                                  <RailIcon name="archive" className={styles.icon} />
                                   {labels.hideOne}
                                 </button>
                                 {labels.snooze !== undefined ? (

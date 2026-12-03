@@ -46,17 +46,17 @@ export const bellLabels: NotificationBellLabels = {
   popOut: "Proširi na cijelu stranicu",
   popIn: "Vrati u bočnu ploču",
   more: (text) => `Mogućnosti: ${text}`,
-  hideOne: "Sakrij ovu obavijest",
+  hideOne: "Arhiviraj obavijest",
   snooze: "Podsjeti me sutra ujutro",
   muteKind: {
     assignment: "Ne prikazuj verzije", deadline: "Ne prikazuj rokove", comment: "Ne prikazuj komentare",
     submission: "Ne prikazuj predaje", course: "Ne prikazuj kolegije", questionnaire: "Ne prikazuj upitnike",
   },
-  restore: "Ponovno prikaži",
-  hiddenMark: "Skriveno",
-  hiddenCount: (n) => `Skriveno: ${n}`,
-  showHidden: "Prikaži skrivene",
-  concealHidden: "Sakrij skrivene",
+  restore: "Vrati iz arhive",
+  hiddenMark: "Arhivirano",
+  hiddenCount: (n) => `Arhivirano: ${n}`,
+  showHidden: "Prikaži arhivirane",
+  concealHidden: "Sakrij arhivirane",
 };
 
 /** P-2: with the assignment known, the line names it and its deadline; no pressure, no claim about behaviour. */
