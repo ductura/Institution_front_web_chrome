@@ -415,6 +415,26 @@ export function SideShell({
     const frame = window.requestAnimationFrame(() => { nav.dataset.settled = "true"; });
     return () => window.cancelAnimationFrame(frame);
   }, [current, items, groupOpen, ready, rail, wide]);
+  // The sliding backing (DIZAJN-PRAVILA, klizna podloga): one backing follows the pointer from place to place.
+  const movePad = (event: ReactPointerEvent<HTMLElement>) => {
+    const nav = navRef.current;
+    if (!nav || event.pointerType === "touch") return;
+    const target = (event.target as HTMLElement).closest<HTMLElement>("a, button");
+    if (!target || !nav.contains(target) || target.closest("[inert]") !== null) return;
+    const top = target.getBoundingClientRect().top - nav.getBoundingClientRect().top;
+    nav.style.setProperty("--pad-y", `${top}px`);
+    nav.style.setProperty("--pad-h", `${target.offsetHeight}px`);
+    if (nav.dataset.pad === "on") return;
+    nav.dataset.pad = "on";
+    // The first backing only appears; from then on it slides.
+    window.requestAnimationFrame(() => { if (nav.dataset.pad === "on") nav.dataset.padMoving = "true"; });
+  };
+  const leavePad = () => {
+    const nav = navRef.current;
+    if (!nav) return;
+    delete nav.dataset.pad;
+    delete nav.dataset.padMoving;
+  };
   const shellStyle = rail
     ? ({ "--side-w": `${mode === "desktop" ? clampRail(width) : RAIL_MIN}px`, "--rail-w": `${clampRail(width)}px` } as CSSProperties)
     : undefined;
@@ -489,8 +509,9 @@ export function SideShell({
         ) : tools !== undefined ? <div className={styles.tools}>{tools}</div> : null}
         <div className={styles.panel}>
           {items.length > 0 ? (
-            <nav ref={navRef} aria-label={navLabel} className={styles.nav}>
+            <nav ref={navRef} aria-label={navLabel} className={styles.nav} onPointerOver={movePad} onPointerLeave={leavePad}>
               <span className={styles.glow} aria-hidden="true" />
+              <span className={styles.pad} aria-hidden="true" />
               {mainItems.map(renderItem)}
               {moreItems.length > 0 ? (
                 <div className={styles.group}>

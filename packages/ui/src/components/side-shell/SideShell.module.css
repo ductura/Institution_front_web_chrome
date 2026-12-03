@@ -352,6 +352,62 @@
   }
 }
 
+/*
+ * The sliding backing (DIZAJN-PRAVILA, klizna podloga; Daniel 3. 12.): under a pointer one backing slides
+ * from place to place in 300 ms on the move curve and takes over the hover of each place.
+ */
+.pad {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 0;
+  height: var(--pad-h, 44px);
+  border-radius: var(--radius-control);
+  background: rgba(250, 249, 245, 0.1);
+  box-shadow:
+    inset 0 1px rgba(255, 255, 255, 0.08),
+    0 4px 14px -6px rgba(0, 0, 0, 0.5);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(var(--pad-y, 0px));
+  transition: opacity 0.1s cubic-bezier(0.4, 0, 1, 1);
+}
+
+:global(:root[data-theme="light"]) .pad {
+  background: rgba(31, 30, 28, 0.06);
+  box-shadow:
+    inset 0 1px rgba(255, 255, 255, 0.6),
+    0 4px 14px -8px rgba(0, 0, 0, 0.25);
+}
+
+.nav[data-pad="on"] > .pad {
+  opacity: 1;
+  transition: opacity 0.15s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .nav[data-pad-moving="true"] > .pad {
+    transition:
+      transform 0.3s cubic-bezier(0.65, 0, 0.35, 1),
+      height 0.3s cubic-bezier(0.65, 0, 0.35, 1),
+      opacity 0.15s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .nav .art,
+  .groupTitle .moreArt {
+    transition: transform 0.1s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .nav a:active .art,
+  .groupTitle:active .moreArt {
+    transform: scale(0.94);
+  }
+}
+
+.nav[data-pad="on"] a:hover,
+.nav[data-pad="on"] .groupTitle:hover {
+  background: transparent;
+}
+
 /* The icon with its badge: the badge is a cut-out of the glass (the icon is masked where it sits). */
 .ico {
   position: relative;
@@ -1020,6 +1076,7 @@
   }
 
   .glow,
+  .pad,
   .top {
     display: none;
   }

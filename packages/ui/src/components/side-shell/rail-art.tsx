@@ -1,18 +1,18 @@
-import { useId, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { RailIcon, type RailIconName } from "./rail-icons";
 
-// The rail's places in two tones (DIZ-IKONE-TRAKA, Daniel 3. 12.): filled shapes on a 24 px grid, a light
+// The rail's places in two flat tones (DIZ-IKONE-TRAKA, Daniel 3. 12.): filled shapes on a 24 px grid, a light
 // back and a deep front, after the sample ikone-prijedlog-3011. Only the rail uses them; the editor keeps
 // its own set (icons/) and the small controls (chevron, close, theme) keep the stroke icons.
 
 type Tone = "indigo" | "teal" | "coral" | "amber";
 
-// Each tone: the light back (from, to) and the deep front.
-const TONES: Record<Tone, readonly [string, string, string]> = {
-  indigo: ["#a99cf6", "#7d6ee8", "#4a3fb5"],
-  teal: ["#7fd9c2", "#3fb39a", "#1d7466"],
-  coral: ["#f8a49a", "#ec7070", "#b23a4c"],
-  amber: ["#f5cf7c", "#e0a043", "#9a5b22"],
+// Each tone: the light back and the deep front, both flat (set B, Daniel 3. 12.).
+const TONES: Record<Tone, readonly [string, string]> = {
+  indigo: ["#7d6ee8", "#4a3fb5"],
+  teal: ["#3fb39a", "#1d7466"],
+  coral: ["#ec7070", "#b23a4c"],
+  amber: ["#e0a043", "#9a5b22"],
 };
 
 type Art = { tone: Tone; draw: (back: string, front: string) => ReactNode };
@@ -105,7 +105,7 @@ const ART: Partial<Record<RailIconName, Art>> = {
   </> },
   bell: { tone: "indigo", draw: (b, f) => <>
     <path d="M12 2.5a6.5 6.5 0 0 0-6.5 6.5c0 4.5-1.4 6-2.6 7.2-.6.6-.2 1.8.7 1.8h16.8c.9 0 1.3-1.2.7-1.8-1.2-1.2-2.6-2.7-2.6-7.2A6.5 6.5 0 0 0 12 2.5z" fill={b} />
-    <path d="M9.5 19.5a2.5 2.5 0 0 0 5 0z" fill={TONES.amber[1]} />
+    <path d="M9.5 19.5a2.5 2.5 0 0 0 5 0z" fill={TONES.amber[0]} />
     <path d="M8.5 8.5a3.5 3.5 0 0 1 3.5-3.5" fill="none" stroke="#fff" strokeOpacity=".7" strokeWidth="1.5" strokeLinecap="round" />
     <circle cx="12" cy="2.5" r="1.5" fill={f} />
   </> },
@@ -113,20 +113,12 @@ const ART: Partial<Record<RailIconName, Art>> = {
 
 /** A place of the rail in two tones; a name without a drawing falls back to the stroke icon. */
 export function RailArt({ name, className }: { name: RailIconName; className?: string | undefined }) {
-  const id = useId();
   const art = ART[name];
   if (art === undefined) return <RailIcon name={name} className={className} />;
-  const [from, to, front] = TONES[art.tone];
-  const back = `rail-art${id.replace(/:/g, "")}`;
+  const [back, front] = TONES[art.tone];
   return (
     <svg className={className} viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false" data-art={name}>
-      <defs>
-        <linearGradient id={back} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor={from} />
-          <stop offset="1" stopColor={to} />
-        </linearGradient>
-      </defs>
-      {art.draw(`url(#${back})`, front)}
+      {art.draw(back, front)}
     </svg>
   );
 }
