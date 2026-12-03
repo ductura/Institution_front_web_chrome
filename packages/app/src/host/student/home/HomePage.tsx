@@ -91,7 +91,7 @@ function CoursesWithoutTask({ courses }: { courses: readonly MyCourse[] }) {
 
 /**
  * E-2 "Početna" (WEB-2102, S-02): the flat "Moji zadaci" with the work to continue on top, and
- * beside it the overview with the code card, over student.assignments.get and student.assignment-work.get. A state
+ * under it the code card, over student.assignments.get and student.assignment-work.get. A state
  * the work-state read did not give is not guessed: those rows are "zadatak" or
  * "obavijest". The error state asks again with a real re-read.
  */
@@ -147,10 +147,14 @@ export function HomePage() {
   } else if (read.courses.length === 0) body = <Empty />;
   else {
     const rows = flatRows(read.courses, read.states, extras);
+    // NF-1 P-11: the code card stays on the home, below the tasks and outside their list.
     body = rows.length === 0 ? <CoursesWithoutTask courses={coursesWithoutTask(read.courses)} /> : (
-      <TasksDesk rows={rows} now={now} base={base} order={order} onOrder={setOrder} footer={<CodeCard />}>
-        <DeadlinesExport rows={rows} />
-      </TasksDesk>
+      <>
+        <TasksDesk rows={rows} now={now} base={base} order={order} onOrder={setOrder}>
+          <DeadlinesExport rows={rows} />
+        </TasksDesk>
+        <CodeCard />
+      </>
     );
   }
   return (

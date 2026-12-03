@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { COURSE_SLOTS, counts, courseSlot, courseStats, deadlineDays, groupByCourse, inWeek, matchesFilter, matchesQuery, monthGrid, urgency } from "./desk";
+import { COURSE_SLOTS, counts, courseSlot, courseStats, groupByCourse, inWeek, matchesFilter, matchesQuery, urgency } from "./desk";
 import { rowRoute, type TaskRow } from "./model";
 
 const NOW = Date.parse("2026-11-20T10:00:00Z");
@@ -79,27 +79,5 @@ describe("home desk: urgency, courses and the month", () => {
       { course: "Metode", total: 1, submitted: 0 },
     ]);
     expect(stats[0]!.slot).toBe(courseSlot("Ekologija grada"));
-  });
-
-  it("lays a month out from Monday, whole weeks", () => {
-    const december = monthGrid(2026, 12);
-    expect(december.weeks[0]).toEqual([null, 1, 2, 3, 4, 5, 6]);
-    expect(december.weeks.at(-1)).toEqual([28, 29, 30, 31, null, null, null]);
-    expect(monthGrid(2027, 2).weeks).toHaveLength(4);
-    expect(monthGrid(2026, 11).weeks[0]).toEqual([null, null, null, null, null, null, 1]);
-  });
-
-  it("marks the days of the month with an open deadline, in Zagreb time, the nearest urgency winning", () => {
-    const days = deadlineDays([
-      row({ id: "a", dueAt: "2026-11-22T09:00:00Z" }),
-      row({ id: "b", dueAt: "2026-11-22T22:00:00Z" }),
-      row({ id: "c", dueAt: "2026-11-30T23:30:00Z" }),
-      row({ id: "d", dueAt: "2026-11-25T10:00:00Z", kind: "predano" }),
-      row({ id: "e", dueAt: "2026-11-19T10:00:00Z" }),
-      row({ id: "f", dueAt: "2026-12-10T10:00:00Z" }),
-      row({ id: "g", dueAt: "2026-11-26T10:00:00Z" }),
-      row({ id: "h", dueAt: "2026-11-29T10:00:00Z" }),
-    ], 2026, 11, NOW);
-    expect([...days].sort((x, y) => x[0] - y[0])).toEqual([[19, "late"], [22, "near"], [26, "week"], [29, "open"]]);
   });
 });

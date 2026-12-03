@@ -1,5 +1,5 @@
 /* E-2 (VIZ-S1): the prototype's po-* blocks (Ductura_student.html, pocetna) on the shared tokens. */
-.wrap { width: 100%; max-width: 920px; margin: 0 auto; display: grid; gap: 20px; min-width: 0; container-type: inline-size; }
+.wrap { width: 100%; max-width: 920px; margin: 0 auto; display: grid; gap: 20px; min-width: 0; }
 /* The hero is one line: today's date, then the greeting beside it. */
 .hero { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; }
 .hero h1 { margin: 0; font-size: var(--fs-page); font-weight: 400; font-family: var(--ff-display); letter-spacing: -0.015em; line-height: 1.15; color: var(--ink); }

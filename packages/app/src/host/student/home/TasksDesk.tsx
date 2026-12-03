@@ -5,7 +5,6 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { appHref } from "../../../../../../src/components/index.ts";
 import type { Base } from "../../../bases";
-import { CourseList, MonthDeadlines } from "./DeskAside";
 import { counts, courseSlot, courseStats, groupByCourse, matchesFilter, matchesQuery, urgency, type DeskFilter } from "./desk";
 import { protoDateTime } from "./format";
 import { homeText as t } from "./messages.hr";
@@ -46,9 +45,10 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
   const near = row.kind === "predano" ? null : nearTag(row.dueAt, now);
   const deadline = deadlineTag(row, now);
   const extension = extensionLine(row, dueText);
+  const state = row.kind === "rad" ? t.continueMeta : row.kind === "zadatak" ? t.notStarted : null;
   // E-2h: the row's link names the task and is described by the line with the deadline and its tags.
   const whenId = lead ? `po-rok-n-${row.id}` : `po-rok-${row.id}`;
-  // The work to continue stands above the list as its own region named by the task; the list keeps the row too.
+  // The work to continue stands above the list as its own region named by the task; the list does not repeat it.
   const Item = lead ? "section" : "li";
   return (
     <Item className={styles.item} aria-labelledby={lead ? "po-n" : undefined} data-slot={courseSlot(row.course)} data-kind={row.kind} data-u={urgency(row, now) ?? undefined} data-lead={lead || undefined}>
@@ -57,8 +57,9 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
         <span className={styles.eyebrow}>{lead ? <><b>{t.continueHeading}</b><span>{row.course}</span></> : row.course}</span>
         <span className={styles.title} id={lead ? "po-n" : undefined}>{row.title}</span>
         <span className={styles.when} id={whenId}>
-          {lead ? <span>{t.continueMeta}</span> : null}
-          {row.kind === "predano" ? <span>{submittedText(row, dueText)}</span> : dueText(row.dueAt) === "" ? null : <span>{(row.extended ? t.extendedDue : t.due).replace("{due}", dueText(row.dueAt))}</span>}
+          {state === null ? null : <span>{state}</span>}
+          {/* A passed deadline is said once, by its tag with the date; the plain "Rok: …" would repeat it. */}
+          {row.kind === "predano" ? <span>{submittedText(row, dueText)}</span> : dueText(row.dueAt) === "" || deadline?.kind === "late" ? null : <span>{(row.extended ? t.extendedDue : t.due).replace("{due}", dueText(row.dueAt))}</span>}
           {near === null ? null : <Tag tone="warn">{near}</Tag>}
           {deadline === null ? null : <Tag tone={deadline.kind === "late" ? "warn" : "neutral"}>{deadline.text}</Tag>}
           {extension === null ? null : <span className={styles.meta}>{extension}</span>}
@@ -74,101 +75,91 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
   );
 }
 
-type Group = { readonly key: string; readonly heading: string; readonly slot: number | null; readonly rows: readonly TaskRow[] };
+type Group = { readonly key: string; readonly heading: string; readonly slot: number | null; readonly share: string | null; readonly rows: readonly TaskRow[] };
 
 /**
- * E-2 "Moji zadaci" in glass, laid out as B: the list with one bar (search, the three views, the order), the
- * work to continue as the first row, then the rows; beside it the overview (the month of deadlines, `children`
- * such as the deadlines export, the courses with what is submitted, `footer` such as the code card).
+ * E-2 "Moji zadaci" in glass, one column of the current tasks: one bar (search, the three views, the order),
+ * the work to continue leading once, then the other rows; by course each course says what is submitted.
+ * `children` (the deadlines export) closes the list.
  */
-export function TasksDesk({ rows, now, base, order, onOrder, children, footer }: {
+export function TasksDesk({ rows, now, base, order, onOrder, children }: {
   rows: readonly TaskRow[];
   now: number;
   base: Base;
   order: Order;
   onOrder: (order: Order) => void;
   children?: ReactNode;
-  footer?: ReactNode;
 }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<DeskFilter>("all");
-  const [course, setCourse] = useState<string | null>(null);
-  const stats = useMemo(() => courseStats(rows), [rows]);
-  const searched = useMemo(() => rows.filter((row) => matchesQuery(row, query) && (course === null || row.course === course)), [rows, query, course]);
+  const shares = useMemo(() => new Map(courseStats(rows).map((stat) => [stat.course,
+    t.submittedOf.replace("{n}", String(stat.submitted)).replace("{total}", String(stat.total))])), [rows]);
+  const searched = useMemo(() => rows.filter((row) => matchesQuery(row, query)), [rows, query]);
   const count = useMemo(() => counts(searched, now), [searched, now]);
   const shown = useMemo(() => searched.filter((row) => matchesFilter(row, filter, now)), [searched, filter, now]);
   const current = continueRow(shown);
+  // The work to continue leads the list once; the groups below hold the rest.
+  const listed = current === null ? shown : shown.filter((row) => row !== current);
   const groups: Group[] = order === "rok"
-    ? sections(shown, now, "rok").map((section) => ({ key: section.key, heading: t.sections[section.key], slot: null, rows: section.rows }))
-    : groupByCourse(shown).map((group) => ({ key: group.course, heading: group.course, slot: group.slot, rows: group.rows }));
-  const narrowed = query.trim() !== "" || filter !== "all" || course !== null;
-  const showAll = () => { setQuery(""); setFilter("all"); setCourse(null); };
+    ? sections(listed, now, "rok").map((section) => ({ key: section.key, heading: t.sections[section.key], slot: null, share: null, rows: section.rows }))
+    : groupByCourse(listed).map((group) => ({ key: group.course, heading: group.course, slot: group.slot, share: shares.get(group.course) ?? null, rows: group.rows }));
+  const narrowed = query.trim() !== "" || filter !== "all";
+  const showAll = () => { setQuery(""); setFilter("all"); };
   return (
-    <div className={styles.layout}>
-      <section className={styles.desk} aria-labelledby="po-h">
-        <h2 id="po-h">{t.tasksHeading}</h2>
-        <div className={styles.bar}>
-          <SearchField
-            className={styles.search}
-            label={t.desk.search}
-            size="medium"
-            value={query}
-            onChange={setQuery}
-            clearLabel={t.desk.searchClear}
-            resultCount={shown.length}
-            countText={(n) => hrCount(n, t.desk.taskForms)}
-          />
-          <SegmentedControl
-            label={t.desk.filterLabel}
-            value={filter}
-            onChange={(value) => setFilter(value as DeskFilter)}
-            options={[
-              { value: "all", label: <>{t.desk.filterAll}<Num n={count.all} /></> },
-              { value: "week", label: <>{t.desk.filterWeek}<Num n={count.week} /></> },
-              { value: "submitted", label: <>{t.desk.filterSubmitted}<Num n={count.submitted} /></>, disabled: rows.every((row) => row.kind !== "predano") },
-            ]}
-          />
-          <SegmentedControl label={t.orderLabel} value={order} onChange={(value) => onOrder(value as Order)}
-            options={ORDERS.map((value) => ({ value, label: t.orders[value] }))} />
+    <section className={styles.desk} aria-labelledby="po-h">
+      <h2 id="po-h">{t.tasksHeading}</h2>
+      <div className={styles.bar}>
+        <SearchField
+          className={styles.search}
+          label={t.desk.search}
+          size="medium"
+          value={query}
+          onChange={setQuery}
+          clearLabel={t.desk.searchClear}
+          resultCount={shown.length}
+          countText={(n) => hrCount(n, t.desk.taskForms)}
+        />
+        <SegmentedControl
+          slide
+          label={t.desk.filterLabel}
+          value={filter}
+          onChange={(value) => setFilter(value as DeskFilter)}
+          options={[
+            { value: "all", label: <>{t.desk.filterAll}<Num n={count.all} /></> },
+            { value: "week", label: <>{t.desk.filterWeek}<Num n={count.week} /></> },
+            { value: "submitted", label: <>{t.desk.filterSubmitted}<Num n={count.submitted} /></>, disabled: rows.every((row) => row.kind !== "predano") },
+          ]}
+        />
+        <SegmentedControl slide label={t.orderLabel} value={order} onChange={(value) => onOrder(value as Order)}
+          options={ORDERS.map((value) => ({ value, label: t.orders[value] }))} />
+      </div>
+      {shown.length === 0 ? (
+        <div className={styles.empty}>
+          <p>{t.desk.empty}</p>
+          {narrowed ? <Button tone="secondary" onClick={showAll}>{t.desk.showAll}</Button> : null}
         </div>
-        {course === null ? null : (
-          <p className={styles.only} data-slot={courseSlot(course)}>
-            <span className={styles.dot} aria-hidden="true" />{t.desk.courseOnly.replace("{course}", course)}
-            <button type="button" className={styles.linkBtn} onClick={() => setCourse(null)}>{t.desk.showAll}</button>
-          </p>
-        )}
-        {shown.length === 0 ? (
-          <div className={styles.empty}>
-            <p>{t.desk.empty}</p>
-            {narrowed ? <Button tone="secondary" onClick={showAll}>{t.desk.showAll}</Button> : null}
-          </div>
-        ) : (
-          <>
-            {current === null ? null : (
-              <Row row={current} now={now} base={base} lead />
-            )}
-            {groups.map((group) => (
-              <div className={styles.group} key={group.key}>
-                <h3 className={styles.ghead} data-slot={group.slot ?? undefined}>
+      ) : (
+        <>
+          {current === null ? null : (
+            <Row row={current} now={now} base={base} lead />
+          )}
+          {groups.map((group) => (
+            <div className={styles.group} key={group.key} data-slot={group.slot ?? undefined}>
+              <div className={styles.gtop}>
+                <h3 className={styles.ghead}>
                   {group.slot === null ? null : <span className={styles.dot} aria-hidden="true" />}
                   {group.heading}
                 </h3>
-                <ul className={styles.list}>
-                  {group.rows.map((row) => <Row key={row.id} row={row} now={now} base={base} />)}
-                </ul>
+                {group.share === null ? null : <span className={styles.gshare}>{group.share}</span>}
               </div>
-            ))}
-          </>
-        )}
-      </section>
-      <aside className={styles.aside} aria-label={t.overview.label}>
-        <section className={styles.panel}>
-          <MonthDeadlines rows={rows} now={now} />
-          {children}
-        </section>
-        <CourseList stats={stats} course={course} onCourse={setCourse} />
-        {footer}
-      </aside>
-    </div>
+              <ul className={styles.list}>
+                {group.rows.map((row) => <Row key={row.id} row={row} now={now} base={base} />)}
+              </ul>
+            </div>
+          ))}
+        </>
+      )}
+      {children}
+    </section>
   );
 }

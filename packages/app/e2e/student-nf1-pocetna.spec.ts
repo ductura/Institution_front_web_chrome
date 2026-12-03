@@ -48,10 +48,12 @@ for (const width of [390, 1280]) {
       const next = page.getByRole("region", { name: "Sažetak o bliskom roku" });
       await expect(next).toBeVisible();
       await expect(page.getByRole("region", { name: "Esej o dalekom roku" })).toHaveCount(0);
-      // Sections: Uskoro (nearest first), Kasnije, and the submitted work at the bottom.
+      // The work to continue leads once and is not repeated in the list; the rest by deadline: Kasnije
+      // (nearest first), and the submitted work at the bottom. Uskoro held only the work to continue.
       const tasks = page.getByRole("region", { name: "Moji zadaci" });
-      await expect(tasks.getByRole("heading", { level: 3 })).toHaveText(["Uskoro", "Kasnije", "Predano"]);
-      await expect(tasks.getByRole("listitem").first()).toContainText("Sažetak o bliskom roku");
+      await expect(tasks.getByRole("listitem").filter({ hasText: "Sažetak o bliskom roku" })).toHaveCount(0);
+      await expect(tasks.getByRole("heading", { level: 3 })).toHaveText(["Kasnije", "Predano"]);
+      await expect(tasks.getByRole("listitem").first()).toContainText("Esej o dalekom roku");
       await page.getByRole("group", { name: "Poredak" }).getByRole("button", { name: "Po kolegiju" }).click();
       // By course the headings are the courses (a heading per course group), no longer the deadline sections.
       await expect(tasks.getByRole("heading", { level: 3 })).toHaveText(["Izmišljeni kolegij medija"]);
