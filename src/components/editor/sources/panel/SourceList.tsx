@@ -3,7 +3,7 @@
 /**
  * The list under the form of the "Literatura" tab (WEB-7C): search, "Citirano"
  * and "Nije citirano" groups, a tag for mandatory and recommended sources and
- * the "Pregled literature" summary. It writes nothing itself; `onCite` does.
+ * the "Stanje literature" summary (left out where the host draws its own). It writes nothing itself; `onCite` does.
  */
 
 import { useId, useState, type ReactNode } from "react";
@@ -29,9 +29,11 @@ type Props<T extends ListedSource> = {
   lead?: ReactNode;
   /** The sources are listed by chapter ("U ovom poglavlju", "Ostali izvori") when set; otherwise cited and not cited. */
   byChapter?: boolean;
+  /** The host draws its own "Stanje literature" under the list (the prototype's one `srcMore`), so this summary is left out. */
+  summaryElsewhere?: boolean;
 };
 
-export default function SourceList<T extends ListedSource>({ items, editable, onCite, rowActions, searchActions, lead, byChapter = false }: Props<T>) {
+export default function SourceList<T extends ListedSource>({ items, editable, onCite, rowActions, searchActions, lead, byChapter = false, summaryElsewhere = false }: Props<T>) {
   const id = useId();
   const [query, setQuery] = useState("");
   const shown = filterSources(items, query);
@@ -112,7 +114,7 @@ export default function SourceList<T extends ListedSource>({ items, editable, on
           {group("uncited", t.uncited, uncited, t.uncitedNone)}
         </>
       )}
-      {items.length > 0 ? (
+      {items.length > 0 && !summaryElsewhere ? (
         <details className={styles.review}>
           <summary>{t.review}</summary>
           <p>{t.summary.replace("{total}", String(total.total)).replace("{cited}", String(total.cited)).replace("{uncited}", String(total.uncited))}</p>

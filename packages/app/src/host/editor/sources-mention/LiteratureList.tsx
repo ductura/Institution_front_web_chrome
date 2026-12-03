@@ -105,6 +105,8 @@ export function LiteratureList() {
 
   return <div ref={anchor}>
     <SourceList items={items.map((i) => ({ ...i, uses: citationCount(doc, i.id), ...(byChapter ? { here: citedHere.has(i.id) } : {}) }))} editable={editable} byChapter={byChapter}
+      // The work page puts StudentBibliographyHost ("Stanje literature") right under this list (WorkEditorPage literature).
+      summaryElsewhere
       searchActions={editable && <>
         <Button tone="quiet" onClick={() => setOpen({ kind: "new" })}>{t.newSource}</Button>
         <Button tone="quiet" onClick={() => setOpen({ kind: "import" })}>{t.importSources}</Button>

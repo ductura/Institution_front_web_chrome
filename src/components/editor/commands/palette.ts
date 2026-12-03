@@ -131,7 +131,7 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
     action("outline", text.outline, () => requestStructureRail(), "Ctrl+\\"),
     action("docx", t.toolbar.exportItems.docx, later(tools?.docx)),
     action("importText", "Uvoz postojećeg teksta", later(edit(() => { requestImportText(); })), undefined, !state.editable),
-    // ED-60: the file import (the same item of Umetni), also where the toolbar is folded on a phone.
+    // ED-60: the file import, the same item as in Umetni, also where the toolbar is folded on a phone.
     ...(dialogOffered("import") ? [action("importFile", "Uvezi tekst iz datoteke", later(() => { requestDialog("import"); }), undefined, !state.editable)] : []),
     // toolbar2.js CMD (tbTab): the side bar's groups, one entry each, also for a submitted work.
     ...([["sources", text.tabSources], ["comments", text.tabComments], ["review", text.tabReview], ["work", text.tabWork], ["assistant", text.tabAssistant]] as const)
