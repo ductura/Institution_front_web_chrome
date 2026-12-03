@@ -1,4 +1,4 @@
-import type { NotificationEntry, NotificationKind } from "@ductura/ui";
+import { formatDateTime, type NotificationEntry, type NotificationKind } from "@ductura/ui";
 
 import type { AnyInboxKind, InboxItem, InboxRead } from "./inbox";
 import { deadlineReminderLine, notificationKindText } from "./text";
@@ -34,7 +34,7 @@ export const unreadOf = (state: NotificationsState): number => state.items.filte
 /** What a reminder needs of its assignment: the title and the deadline that applies (the extended one when given). */
 export type Deadlines = ReadonlyMap<string, { readonly title: string; readonly dueAt: string }>;
 
-const zagreb = (iso: string) => new Date(iso).toLocaleString("hr-HR", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Zagreb" });
+const zagreb = (iso: string) => formatDateTime(iso, "hr");
 
 /** P-2: "Rok za zadatak {naslov}: {rok}" when the assignment is known, else the plain line by kind. */
 export function textOf(item: InboxItem, deadlines?: Deadlines): string {
@@ -54,7 +54,7 @@ export function entriesOf(state: NotificationsState, hrefOf: (item: InboxItem) =
   return state.items.map((n) => ({
     id: n.id,
     text: textOf(n, deadlines),
-    when: new Date(n.createdAt).toLocaleString("hr-HR", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Zagreb" }),
+    when: formatDateTime(n.createdAt, "hr"),
     read: n.readAt !== null,
     href: hrefOf(n),
     kind: kindOf[n.kind],

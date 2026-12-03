@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Checkbox, DataTable, Select, TextArea, TextField, type DataTableColumn } from "@ductura/ui";
+import { Button, Checkbox, DataTable, Select, TextArea, TextField, formatDate, type DataTableColumn } from "@ductura/ui";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { createApi, goToSignIn } from "../../../../../../src/client/api";
@@ -20,7 +20,7 @@ export function longDay(iso: string): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
   if (m === null) return iso;
   const date = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
-  return date.getUTCMonth() !== Number(m[2]) - 1 || date.getUTCDate() !== Number(m[3]) ? iso : date.toLocaleDateString("hr-HR", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" });
+  return date.getUTCMonth() !== Number(m[2]) - 1 || date.getUTCDate() !== Number(m[3]) ? iso : formatDate(date, "hr");
 }
 
 type Mode =

@@ -35,8 +35,7 @@ describe("P-2 deadline reminder", () => {
   const reminder = n("1", null, "deadline_reminder");
   const known = new Map([["t1", { title: "Esej o izmišljenom gradu", dueAt: "2026-12-15T22:59:00.000Z" }]]);
   it("names the assignment and its deadline in Zagreb time when the assignment is known", () => {
-    expect(textOf(reminder, known)).toBe("Rok za zadatak Esej o izmišljenom gradu: " + new Date("2026-12-15T22:59:00.000Z")
-      .toLocaleString("hr-HR", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Zagreb" }));
+    expect(textOf(reminder, known)).toBe("Rok za zadatak Esej o izmišljenom gradu: " + "15. prosinca 2026. u 23:59");
     expect(textOf(reminder, known)).toContain("23:59");
   });
   it("falls back to the plain line when the assignment or its date is not known, and for other kinds", () => {
