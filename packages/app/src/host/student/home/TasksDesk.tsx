@@ -9,6 +9,7 @@ import { counts, courseSlot, courseStats, groupByCourse, matchesFilter, matchesQ
 import { protoDateTime } from "./format";
 import { homeText as t } from "./messages.hr";
 import { continueRow, deadlineTag, extensionLine, nearTag, ORDERS, rowAction, rowRoute, sections, submittedText, type Order, type TaskRow } from "./model";
+import { TaskArt } from "./TaskArt";
 import styles from "./TasksDesk.module.css";
 
 const dueText = protoDateTime;
@@ -23,15 +24,6 @@ function Num({ n }: { n: number }) {
       <span ref={ref} className={styles.num} aria-hidden="true" />
       <span className={styles.sr}>{n}</span>
     </>
-  );
-}
-
-function Calendar() {
-  return (
-    <svg className={styles.glyph} viewBox="0 0 256 256" aria-hidden="true" focusable="false">
-      <rect x="40" y="48" width="176" height="168" rx="12" />
-      <path d="M176 28v40M80 28v40M40 108h176" />
-    </svg>
   );
 }
 
@@ -52,7 +44,7 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
   const Item = lead ? "section" : "li";
   return (
     <Item className={styles.item} aria-labelledby={lead ? "po-n" : undefined} data-slot={courseSlot(row.course)} data-kind={row.kind} data-u={urgency(row, now) ?? undefined} data-lead={lead || undefined}>
-      <span className={styles.disc} aria-hidden="true"><Calendar /></span>
+      <span className={styles.disc} aria-hidden="true"><TaskArt kind={row.kind} late={deadline?.kind === "late"} className={styles.glyph} /></span>
       <span className={styles.body}>
         <span className={styles.eyebrow}>{lead ? <><b>{t.continueHeading}</b><span>{row.course}</span></> : row.course}</span>
         <span className={styles.title} id={lead ? "po-n" : undefined}>{row.title}</span>

@@ -77,7 +77,6 @@
   gap: 6px 14px;
   align-items: center;
   min-width: 0;
-  position: relative;
   padding: 8px 14px;
   background: var(--glass-fill), var(--glass-card);
   border: 1px solid var(--glass-rim);
@@ -87,11 +86,9 @@
 }
 .item:hover { border-color: var(--rule); }
 
-/* How near the deadline is: a stripe on the card's edge, stronger under two days, the strongest once passed. */
-.item[data-u]::before { content: ""; position: absolute; inset-block: 8px; inset-inline-start: -1px; inline-size: 3px; border-radius: 2px; background: var(--uc); }
-.item[data-u="week"] { --uc: color-mix(in oklch, var(--warn) 55%, transparent); }
-.item[data-u="near"] { --uc: var(--warn); border-color: color-mix(in oklch, var(--warn) 45%, var(--glass-rim)); }
-.item[data-u="late"] { --uc: var(--error); border-color: color-mix(in oklch, var(--error) 45%, var(--glass-rim)); }
+/* How near the deadline is: the card's rim, warmer under two days, the strongest once passed. */
+.item[data-u="near"] { border-color: color-mix(in oklch, var(--warn) 45%, var(--glass-rim)); }
+.item[data-u="late"] { border-color: color-mix(in oklch, var(--error) 45%, var(--glass-rim)); }
 .item[data-u="near"] .title, .item[data-u="late"] .title { font-weight: 700; }
 
 /* The work to continue: the first row, a little larger, on the accent's soft ground. */
@@ -100,26 +97,10 @@
 .item[data-lead] .eyebrow b { color: var(--accent); font-weight: 600; }
 .item[data-lead] .title { font: 600 var(--fs-title)/1.25 var(--ff-display); }
 
-.disc {
-  position: relative;
-  inline-size: 36px;
-  block-size: 36px;
-  border-radius: 50%;
-  color: var(--kc, var(--ink-2));
-  background: color-mix(in oklch, var(--kc, var(--ink-2)) 14%, transparent);
-}
-.item[data-kind="predano"] .disc { --kc: var(--st-submitted); }
-.glyph {
-  position: absolute;
-  inset: 9px;
-  inline-size: 18px;
-  block-size: 18px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 14;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
+/* The task's sign in two tones, like the rail and the notifications: no tile, the drawing carries it. */
+.disc { display: grid; place-items: center; inline-size: 36px; block-size: 36px; }
+.glyph { inline-size: 30px; block-size: 30px; }
+.item[data-lead] .glyph { inline-size: 34px; block-size: 34px; }
 
 .body { display: grid; gap: 2px; min-width: 0; }
 .eyebrow { display: block; margin: 0; font-size: var(--fs-sm); color: var(--kc, var(--ink-3)); }
