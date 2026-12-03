@@ -2,11 +2,11 @@ import { createElement, useContext } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { TopBarSlot } from "../../../../../../src/components/editor/WorkspaceTopBar.tsx";
+import { TopBarEndSlot, TopBarSlot, TopBarToolsSlot } from "../../../../../../src/components/editor/WorkspaceTopBar.tsx";
 import { ShellView } from "./ShellView";
 
-/** What the top bar does with the shell: it draws the slot between the title and the actions. */
-const Bar = () => createElement("header", null, useContext(TopBarSlot));
+/** What the top bar does with the shell: the view switch, then Povijest and Prečaci, then (after the actions) the layout menu. */
+const Bar = () => createElement("header", null, useContext(TopBarSlot), useContext(TopBarToolsSlot), useContext(TopBarEndSlot));
 const draw = (props: { teacherHref?: string } = {}) => renderToStaticMarkup(createElement(ShellView, props, createElement(Bar)));
 
 // Server rendering runs no effects: the first draw is the default view.
@@ -30,8 +30,12 @@ describe("ShellView (first draw)", () => {
     expect(live).not.toContain("Pogled nastavnika još nije spojen");
     expect(live).toMatch(/<a[^>]*href="\/x"[^>]*>/);
   });
-  it("has no Povijest or Prečaci button in the bar; the list is opened from Prikaz, Ctrl+/ and ? (ED-PROTO-JEDNAKO H1)", () => {
-    expect(html).not.toMatch(/<button[^>]*>Prečaci<\/button>/);
-    expect(html).not.toMatch(/<button[^>]*>Povijest<\/button>/);
+  it("has the prototype's Povijest and Prečaci buttons in the bar (nf2.js header()), before the sheet colour", () => {
+    expect(html).toMatch(/<button[^>]*>Povijest<\/button>/);
+    expect(html).toMatch(/<button[^>]*>Prečaci<\/button>/);
+    expect(html.indexOf(">Povijest<")).toBeLessThan(html.indexOf(">Prečaci<"));
+  });
+  it("keeps the layout menu after them, as the end of the bar", () => {
+    expect(html.indexOf(">Prečaci<")).toBeLessThan(html.indexOf("Raspored"));
   });
 });

@@ -7,7 +7,8 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Button, SegmentedControl } from "@ductura/ui";
 
-import { TopBarSlot } from "../../../../../../src/components/editor/WorkspaceTopBar.tsx";
+import { TopBarButton, TopBarEndSlot, TopBarSlot, TopBarToolsSlot } from "../../../../../../src/components/editor/WorkspaceTopBar.tsx";
+import { requestShortcutList } from "../../../../../../src/components/editor/commands/shortcut-definitions.ts";
 import { requestWorkHistory } from "../../../../../../src/components/editor/commands/work-history-event.ts";
 import { dialogOffered, EDITOR_DIALOGS, requestDialog, type EditorDialog } from "../../../../../../src/components/editor/commands/dialog-request.ts";
 import { workHistoryHr } from "../work-history/messages.hr";
@@ -20,6 +21,7 @@ import { outlineOnly, setOutlineOnly, watchOutlineOnly } from "./outline-only";
 import { shellHr as t } from "./messages.hr";
 import styles from "./ShellView.module.css";
 import prototype from "./Prototip.module.css";
+import "@ductura/ui/editor-fonts.css";
 import "./prototype-look.css";
 import {
   DEFAULT_VIEW, keepWidths, markEditorLook, readWidths, shellCss, watchWidths, WIDTH_KEYS, withWidth, type ShellMode, type ShellView as View, type Side,
@@ -95,11 +97,26 @@ export function ShellView({ children, teacherHref, writeHref, mode = "write", ed
               { value: "teacher", label: teacherLabel, ariaLabel: t.teacher, href: mode === "write" ? teacherHref : undefined },
             ]} />
         )}
-        {/* ED-PROTO-JEDNAKO (H1): the prototype's bar has no Povijest, Prečaci, sheet colour or Predaja rada. Povijest rada and
-            Prečaci are in Prikaz (and Povijest in the layout menu below), the sheet's colour in Prikaz, Predaja rada in the work tab. */}
-        {/* PIL-D8-PRECACI (P-D8): the shortcut list (no button here), from Prikaz, Ctrl+/ or "?" outside a text field. */}
+        {/* PIL-D8-PRECACI (P-D8): the shortcut list; the bar's "Prečaci" button (below), Prikaz, Ctrl+/ or "?" outside a text field open it. */}
         {mode === "write" && <EditorShortcutListHost editable={editable} />}
       </div>
+      {view.outlineOnly ? (
+        <p role="status" className={styles.banner}>{t.outlineBanner}{" "}
+          <button type="button" onClick={() => setOutlineOnly(false)}>{t.outlineResume}</button></p>
+      ) : null}
+    </>
+  );
+  // The prototype's header has "Povijest" and "Prečaci" (nf2.js header(), `.nf2h`), right after the view switch: the same actions
+  // as Prikaz and the layout menu ("Povijest i usporedba", the one shortcut list).
+  const tools = mode === "write" ? (
+    <>
+      <TopBarButton title="Povijest i usporedba" onClick={() => requestWorkHistory()}>Povijest</TopBarButton>
+      <TopBarButton title="Prečaci (Ctrl+/)" onClick={() => requestShortcutList()}>Prečaci</TopBarButton>
+    </>
+  ) : null;
+  // The app's own layout menu has no counterpart in the prototype; it sits after "Predaja rada", before the panel's button.
+  const end = (
+    <>
       {/* Read again on every opening: a dialog is offered only while its host can open it. */}
       {mode === "write" && <details className={styles.view} data-shell-layout="" onToggle={(event) => setMenuOpen(event.currentTarget.open)}>
         <summary>{t.viewMenu} ▾</summary>
@@ -129,16 +146,16 @@ export function ShellView({ children, teacherHref, writeHref, mode = "write", ed
           ))}
         </div>
       </details>}
-      {view.outlineOnly ? (
-        <p role="status" className={styles.banner}>{t.outlineBanner}{" "}
-          <button type="button" onClick={() => setOutlineOnly(false)}>{t.outlineResume}</button></p>
-      ) : null}
     </>
   );
   return (
     <>
       <style>{shellCss(view)}</style>
-      <TopBarSlot.Provider value={slot}>{children}</TopBarSlot.Provider>
+      <TopBarSlot.Provider value={slot}>
+        <TopBarToolsSlot.Provider value={tools}>
+          <TopBarEndSlot.Provider value={end}>{children}</TopBarEndSlot.Provider>
+        </TopBarToolsSlot.Provider>
+      </TopBarSlot.Provider>
     </>
   );
 }

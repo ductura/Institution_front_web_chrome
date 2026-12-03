@@ -5,11 +5,13 @@
 // Invented people, courses and texts only. The "puno" data is the state "puno"
 // of the prototype (docs/prototip/Ductura_student.html and Ductura_nastavnik.html:
 // Student A, Kolegij A, B and C, the tasks t1 to t3, today 5. 11. 2026.).
-export const SCENARIJI = ["puno", "prazno", "ucitavanje", "greska", "dugi-tekst"] as const;
+// "prototip" is "puno" with T1 as the work of the editor prototype (viz-prototip.ts).
+export const SCENARIJI = ["puno", "prazno", "ucitavanje", "greska", "dugi-tekst", "prototip"] as const;
 export type Scenarij = (typeof SCENARIJI)[number];
 import { mentorstvo } from "./viz-mentorstvo";
 import { nastavnik } from "./viz-nastavnik";
 import { DOKUMENT_T1, predaja, type IshodPredaje } from "./viz-predaja";
+import { FAKULTET, prototip, prototipPodaci } from "./viz-prototip";
 
 export type VizRole = "student" | "teacher" | "institution_admin" | "network_engineer" | null;
 
@@ -108,8 +110,14 @@ const STATUS = { checkedAt: "2026-11-05T08:00:00Z", components: { writing: "radi
 /** Overrides of a scenario by contract operation: what its data is made of. */
 export function podaci(scenarij: Scenarij): Record<string, unknown> {
   if (scenarij === "prazno") return EMPTY;
-  const n = scenarij === "dugi-tekst" ? LONGER : SHORT;
-  return { ...studentData(n), ...teacherData(n) };
+  const n = imena(scenarij);
+  const own = { ...studentData(n), ...teacherData(n) };
+  return scenarij === "prototip" ? prototipPodaci(own, T1) : own;
+}
+
+/** The names of a scenario; the prototype's cover names the faculty. */
+function imena(scenarij: Scenarij): Names {
+  return scenarij === "dugi-tekst" ? LONGER : scenarij === "prototip" ? { ...SHORT, institution: FAKULTET } : SHORT;
 }
 
 /**
@@ -178,6 +186,8 @@ export function vizServer(contract: Contract, vectors: readonly Vector[], scenar
   const teacher = scenarij === "prazno" ? undefined : nastavnik(vectors, { t1: T1, t2: T2 });
   // MK-16: the mentorship of T1 and T3, and the answers that say back what was sent.
   const mentor = scenarij === "prazno" ? undefined : mentorstvo(vectors, { t1: T1, t1Rok: T1_ROK, t3: T3 }, FIKSNI_DATUM);
+  // The work of the editor prototype: its document, comments and deadline come before the other dynamic answers.
+  const proto = scenarij === "prototip" ? prototip(vectors, T1) : undefined;
   const json = (body: unknown, status = 200, headers?: Readonly<Record<string, string>>): Answer =>
     ({ status, contentType: "application/json", body: JSON.stringify(body), ...(headers === undefined ? {} : { headers }) });
 
@@ -187,7 +197,7 @@ export function vizServer(contract: Contract, vectors: readonly Vector[], scenar
       const route = routes.find((r) => r.method === method.toUpperCase() && r.pattern.test(pathname));
       if (route === undefined) return json({ code: "not_found" }, 404);
       if (route.operation === "profile.me.get") {
-        const n = scenarij === "dugi-tekst" ? LONGER : SHORT;
+        const n = imena(scenarij);
         return role === null ? json({ code: "unauthenticated" }, 401)
           : json({
             // The contract's shape (profile.me.get): the teacher's work views read roles and sessionTag
@@ -206,6 +216,8 @@ export function vizServer(contract: Contract, vectors: readonly Vector[], scenar
       if (scenarij === "greska") return json({ code: "unavailable" }, 503);
       const ids = Object.fromEntries(route.names.map((name, i) => [name, decodeURIComponent(route.capture.exec(pathname)?.[i + 1] ?? "")]));
       const sent = parse(requestBody);
+      const prototyped = proto?.(route.operation, ids, sent);
+      if (prototyped !== undefined) return json(prototyped.body, prototyped.status);
       const dynamic = t1?.(route.operation, ids.assignmentId, sent);
       if (dynamic !== undefined) return json(dynamic.body, dynamic.status);
       const mentored = mentor?.(route.operation, ids, sent);

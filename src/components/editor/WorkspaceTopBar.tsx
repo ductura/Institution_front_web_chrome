@@ -1,7 +1,6 @@
 "use client";
 
 import { createContext, useContext, type ReactNode } from "react";
-import { Button } from "@ductura/ui";
 
 import { useOnline } from "../../client/online-status";
 import { messagesHr as t } from "../../lib/i18n/messages.hr";
@@ -30,16 +29,30 @@ export type WorkspaceTopBarProps = {
    * (the rehearsal's "Što još fali"); null while it cannot say. Constant for the bar's life.
    */
   readonly useBeforeCount?: () => number | null;
-  /** ED-PROTO-JEDNAKO (H1): the prototype's bar, without the sheet switch and "Predaja rada" (they live in Prikaz and the panel). */
+  /**
+   * No longer changes anything: the prototype's bar (index.html `.top` + nf2.js `.nf2h`) always has the sheet colour and
+   * "Predaja rada" (3 Dec 2026, piksel po piksel); the prop stays so the callers keep compiling.
+   */
   readonly compact?: boolean;
 };
 
 /**
  * What the shell puts between the title and the actions (the view switch
- * "Pisanje / Kako vidi nastavnik" and the layout menu, prototype `.seg`). The
- * host provides it; without a provider the bar has nothing there.
+ * "Pisanje / Kako vidi nastavnik", prototype `.seg`). The host provides it; without a
+ * provider the bar has nothing there.
  */
 export const TopBarSlot = createContext<ReactNode>(null);
+
+/** The shell's buttons at the start of the prototype's `.nf2h` group: "Povijest" and "Prečaci" (before the sheet colour). */
+export const TopBarToolsSlot = createContext<ReactNode>(null);
+
+/** What the shell puts after "Predaja rada": the app's own layout menu (the prototype has no such control). */
+export const TopBarEndSlot = createContext<ReactNode>(null);
+
+/** The prototype's `.btn.sm.nf2-opt` for the shell's buttons in the bar (hidden up to 1050 px, like the prototype's). */
+export function TopBarButton({ onClick, title, children }: { onClick: () => void; title: string; children: ReactNode }) {
+  return <button type="button" className={`${styles.btn} ${styles.opt}`} title={title} onClick={onClick}>{children}</button>;
+}
 
 const OFFLINE_NOTE = "radni-prostor-bez-mreze";
 
@@ -60,7 +73,6 @@ export function WorkspaceTopBarView({
   subtitle = null,
   readOnly = false,
   inert = false,
-  compact = false,
   online,
   theme,
   onTheme,
@@ -68,6 +80,8 @@ export function WorkspaceTopBarView({
 }: Omit<WorkspaceTopBarProps, "useBeforeCount"> & { online: boolean; theme: SheetTheme; onTheme: (theme: SheetTheme) => void; before?: number | null }) {
   const light = theme === "light";
   const slot = useContext(TopBarSlot);
+  const tools = useContext(TopBarToolsSlot);
+  const end = useContext(TopBarEndSlot);
   return (
     <header className={styles.bar} aria-label={t.workspace.barLabel}>
       <a className={styles.mark} href={appHref(base, "/zadaci")} title={t.workspace.backToAssignments} aria-label={`Ductura: ${t.workspace.backToAssignments.replace("← ", "")}`}>
@@ -80,16 +94,17 @@ export function WorkspaceTopBarView({
       <span className={styles.grow} />
       {/* PR-1 (G-1): the shell's switches give way (they scroll) before "Predaja rada" is cut. */}
       {slot === null ? null : <span className={styles.slot}>{slot}</span>}
-      {/* ED-PROTO-JEDNAKO (H1): the text editor's bar is the prototype's (mark, title, view switch, layout); the sheet's
-          colour is in Prikaz and "Predaja rada" in the panel's work tab (WorkSubmitEntry). Other pages keep both here. */}
-      {compact ? null : (
-        <div className={styles.actions} role="group" aria-label={t.workspace.sheetTheme}>
-          <button type="button" className={styles.theme} aria-pressed={light} onClick={() => onTheme(light ? "dark" : "light")}>
-            {light ? t.workspace.sheetThemeDark : t.workspace.sheetThemeLight}
-          </button>
-          <WorkSubmitEntryView assignmentId={assignmentId} base={base} readOnly={readOnly} inert={inert} online={online} before={before} />
-        </div>
-      )}
+      {/* Prototype nf2.js header(): Povijest, Prečaci, the sheet's colour and "Predaja rada" in one group, 8 px apart. The sheet
+          switch names the sheet that is shown ("Bijeli list" on the white one), as headerPaint() does; pressed is the dark one. */}
+      <div className={styles.group}>
+        {tools}
+        <button type="button" className={`${styles.btn} ${styles.opt}`} aria-pressed={!light} title="Prebaci boju lista"
+          onClick={() => onTheme(light ? "dark" : "light")}>
+          {light ? t.workspace.sheetThemeLight : t.workspace.sheetThemeDark}
+        </button>
+        <WorkSubmitEntryView assignmentId={assignmentId} base={base} readOnly={readOnly} inert={inert} online={online} before={before} />
+      </div>
+      {end}
     </header>
   );
 }
@@ -106,11 +121,11 @@ export function WorkSubmitEntryView({
   // PR-1 (G-1): the whole name on wide screens, "Predaja" up to 640 px; the name read aloud is always the whole one.
   const label = <><span className={styles.wide}>{t.workspace.submitWork}</span><span className={styles.narrow} aria-hidden="true">{rehearsal.submitShort}</span></>;
   if (readOnly) return null;
-  if (inert) return <Button size="small" className={styles.primary} aria-disabled="true" aria-label={t.workspace.submitWork}>{label}</Button>;
+  if (inert) return <button type="button" className={`${styles.btn} ${styles.pri}`} aria-disabled="true" aria-label={t.workspace.submitWork}>{label}</button>;
   if (!online) {
     return (
       <span className={styles.submit}>
-        <Button size="small" className={styles.primary} disabled aria-label={t.workspace.submitWork} aria-describedby={OFFLINE_NOTE}>{label}</Button>
+        <button type="button" className={`${styles.btn} ${styles.pri}`} disabled aria-label={t.workspace.submitWork} aria-describedby={OFFLINE_NOTE}>{label}</button>
         <span id={OFFLINE_NOTE} className={styles.note}>{t.workspace.submitOffline}</span>
       </span>
     );
@@ -118,7 +133,7 @@ export function WorkSubmitEntryView({
   return (
     <span className={styles.submit}>
       {/* ED-81 (NF2-P23): like the mark, under the base the app is served under. */}
-      <a className={styles.link} href={appHref(base, `/rad/${encodeURIComponent(assignmentId)}/predaja`)}
+      <a className={`${styles.btn} ${styles.pri}`} href={appHref(base, `/rad/${encodeURIComponent(assignmentId)}/predaja`)}
         aria-label={things === null ? t.workspace.submitWork : `${t.workspace.submitWork}: ${things}`}>
         {label}
         {count === null ? null : <b className={styles.count} aria-hidden="true">{count}</b>}
