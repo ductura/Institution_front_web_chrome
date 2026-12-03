@@ -23,11 +23,11 @@ describePageOnFailure();
 
 const ASSIGNMENT_TITLE = 'Seminarski rad: kućno kompostiranje';
 
-// The texts the page shows (packages/ui save-state.ts, packages/editor-core sync/labels.ts).
-const SYNCING = 'Sinkroniziram';
+// The texts the status chip shows (src/components/editor/StatusBar.tsx, worded as the prototype's status bar).
+const SYNCING = 'Sprema se';
 const SYNCED = 'Spremljeno na poslužitelju';
-const LOCAL = 'Spremljeno na uređaju';
-const BLOCKED = 'Dokument je otvoren u drugoj kartici.';
+const LOCAL = 'Spremljeno na ovom uređaju';
+const BLOCKED = 'Otvoreno u drugoj kartici · samo čitanje';
 
 /** The seed assignment's id, read from student.assignments.get, never hard-coded. */
 async function seedAssignmentId(page: Page) {
