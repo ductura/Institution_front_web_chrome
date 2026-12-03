@@ -73,23 +73,29 @@ export function browserSignOutDeps(all = false): SignOutDeps {
   return { post: () => (all ? postLogoutAll() : postLogout()), store: browserMarkStore(), jar: browserCookieJar(), announce: announceEnded, forget: () => forgetPins() };
 }
 
+/** After a confirmed sign-out: clears what this browser keeps for the person; a failure here never undoes the sign-out. */
+export function forgetAfterLogout(forget: () => void = () => forgetPins()): void {
+  try {
+    forget();
+  } catch {
+    // The sign-out itself already happened.
+  }
+}
+
 /**
  * Sign-out from a page rendered under `session` (null: the session the
  * browser records at the click). The tag is taken before the POST, so a
  * session that becomes current meanwhile stays (#1444). Ended here only when
  * the route confirmed it, and then true; without that nothing changes and
- * the result is false (F-285). Every caller (shell, editor, every session)
- * comes through here, so the pins leave with the person on each of them.
+ * the result is false (F-285). The shell's sign-outs come through here; the
+ * editor's own sign-out calls `forgetAfterLogout` the same way, so the pins
+ * leave with the person on each of them.
  */
 export async function signOutHere(session: SessionMark | null, deps: SignOutDeps): Promise<boolean> {
   const own = (session ?? currentSession(deps.store))?.tag ?? null;
   const reached = await deps.post().catch(() => false);
   if (!reached) return false;
-  try {
-    deps.forget?.();
-  } catch {
-    // The sign-out itself already happened.
-  }
+  if (deps.forget) forgetAfterLogout(deps.forget);
   for (const tag of endAfterLogout(deps.store, own, deps.jar)) {
     try {
       deps.announce(tag);
