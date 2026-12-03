@@ -492,6 +492,8 @@ export function SideShell({
     moveRow(event, `a[href], .${styles.groupTitle}`);
   };
   const onMenuKey = (event: ReactKeyboardEvent<HTMLElement>) => {
+    // A dialog opened from the menu (sign-out, problem report) keeps its own keys: Esc closes the dialog, arrows move in its fields.
+    if (event.defaultPrevented || (event.target instanceof Element && event.target.closest("dialog") !== null)) return;
     if (event.key === "Escape") {
       event.preventDefault();
       setMenuOpen(false);

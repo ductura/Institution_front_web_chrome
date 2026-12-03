@@ -490,6 +490,25 @@ describe("VIZ-TRAKA-VAL-A: header, group, badge, avatar menu, hint and marks", (
     expect(document.activeElement).toBe(avatar());
   });
 
+  it("leaves the keys of a dialog opened from the account menu to the dialog", () => {
+    mount({
+      person: { name: "Ana Ivić", role: "Student" },
+      account: <><button type="button">Odjava</button><dialog open><input aria-label="Opis" /><button type="button">Zatvori</button></dialog></>,
+    });
+    const press = (target: Element, name: string) => {
+      const event = new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true });
+      act(() => { target.dispatchEvent(event); });
+      return event;
+    };
+    act(() => avatar().click());
+    const field = host.querySelector<HTMLInputElement>("dialog input")!;
+    field.focus();
+    expect(press(field, "ArrowDown").defaultPrevented).toBe(false);
+    expect(document.activeElement).toBe(field);
+    expect(press(field, "Escape").defaultPrevented).toBe(false);
+    expect(avatar().getAttribute("aria-expanded")).toBe("true");
+  });
+
   it("walks the places with the arrow keys, and Esc in Ostalo brings the main places back", () => {
     mount({ items: OSTALO });
     const key = (target: Element, name: string) => act(() => { target.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true })); });
