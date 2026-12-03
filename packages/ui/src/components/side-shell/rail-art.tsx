@@ -82,6 +82,17 @@ const ART: Partial<Record<RailIconName, Art>> = {
     <circle cx="12" cy="12" r="6" fill={b} />
     <circle cx="12" cy="12" r="2.5" fill={f} />
   </> },
+  more: { tone: "amber", draw: (b, f) => <>
+    <rect x="3" y="3" width="8" height="8" rx="2.5" fill={f} />
+    <rect x="13" y="3" width="8" height="8" rx="2.5" fill={b} />
+    <rect x="3" y="13" width="8" height="8" rx="2.5" fill={b} />
+    <rect x="13" y="13" width="8" height="8" rx="2.5" fill={f} />
+  </> },
+  person: { tone: "teal", draw: (b, f) => <>
+    <circle cx="12" cy="12" r="11" fill={b} />
+    <circle cx="12" cy="9.5" r="4" fill={f} />
+    <path d="M4.6 19.8a8 8 0 0 1 14.8 0A11 11 0 0 1 12 23a11 11 0 0 1-7.4-3.2z" fill={f} />
+  </> },
   collapse: { tone: "indigo", draw: (b, f) => <>
     <rect x="3" y="3" width="18" height="18" rx="4" fill={b} />
     <path d="M7 3h2v18H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4z" fill={f} />

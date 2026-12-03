@@ -420,8 +420,8 @@ export function SideShell({
     : undefined;
   const wideLabel = wide ? railText.collapse : railText.expand;
   const order = new Map(items.map((item, index) => [item.href, index]));
-  // Only the narrow desktop or tablet rail (icons, no group title) shows the places always; the phone's drawer keeps the fold.
-  const showMore = (rail && !wide) || groupOpen;
+  // Every rail keeps the fold of "Ostalo"; the narrow rail shows it as an icon (Daniel 3. 12.).
+  const showMore = groupOpen;
   const hasMenu = person !== null || links.length > 0 || help !== undefined || account !== undefined;
   const marks = [railText.markNarrow, railText.markWide, railText.markWidest];
 
@@ -478,7 +478,15 @@ export function SideShell({
           onClick={() => setOpen((was) => !was)}>
           {menuLabel}
         </button>
-        {tools !== undefined ? <div className={styles.tools}>{tools}</div> : null}
+        {/* Daniel 3. 12.: on the rail the fold button sits above the places and the bell in the foot; a phone keeps the bell in its top row. */}
+        {!mobile ? (
+          <div className={styles.top}>
+            <button type="button" className={styles.fold} aria-label={wideLabel} onClick={() => commit(toggledWidth(widthRef.current, lastWideRef.current))}>
+              <RailArt name={wide ? "collapse" : "expand"} className={styles.art} />
+              <span className={styles.label}>{wideLabel}</span>
+            </button>
+          </div>
+        ) : tools !== undefined ? <div className={styles.tools}>{tools}</div> : null}
         <div className={styles.panel}>
           {items.length > 0 ? (
             <nav ref={navRef} aria-label={navLabel} className={styles.nav}>
@@ -486,8 +494,9 @@ export function SideShell({
               {mainItems.map(renderItem)}
               {moreItems.length > 0 ? (
                 <div className={styles.group}>
-                  <button type="button" className={styles.groupTitle} aria-expanded={groupOpen} aria-controls={groupId}
-                    onClick={() => setGroupOpen((was) => !was)}>
+                  <button type="button" className={styles.groupTitle} aria-expanded={groupOpen} aria-controls={groupId} aria-label={railText.more}
+                    onClick={() => setGroupOpen((was) => !was)} {...flyoutEvents(railText.more)}>
+                    <RailArt name="more" className={styles.moreArt} />
                     <span className={styles.groupName}>{railText.more}</span>
                     <RailIcon name="chevron" className={styles.chev} />
                   </button>
@@ -499,16 +508,13 @@ export function SideShell({
             </nav>
           ) : null}
           <div className={styles.foot}>
+            {!mobile && tools !== undefined ? <div className={styles.footTools}>{tools}</div> : null}
             {rail ? (
               <>
-                <button type="button" className={styles.fold} aria-label={wideLabel} onClick={() => commit(toggledWidth(widthRef.current, lastWideRef.current))}>
-                  <RailArt name={wide ? "collapse" : "expand"} className={styles.art} />
-                  <span className={styles.label}>{wideLabel}</span>
-                </button>
                 {hasMenu ? (
                   <div ref={avatarRef} className={styles.avatar}>
                     <button ref={avatarButton} type="button" className={styles.avatarButton} aria-expanded={menuOpen} aria-controls={menuId} onClick={toggleMenu}>
-                      <span className={styles.face} aria-hidden="true">{person !== null && initialsOf(person.name) !== "" ? initialsOf(person.name) : <RailIcon name="people" className={styles.icon} />}</span>
+                      <span className={styles.face} aria-hidden="true"><RailArt name="person" /></span>
                       <span className={styles.who}>
                         <span className={styles.whoName}>{person?.name ?? railText.account}</span>
                         {person !== null ? <span className={styles.whoRole}>{person.role}</span> : null}

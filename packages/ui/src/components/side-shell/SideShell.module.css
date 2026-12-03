@@ -28,6 +28,12 @@
   --rail-badge-ink: oklch(0.2 0.02 260);
   --rail-hair: oklch(0.98 0.01 90 / 0.1);
   --rail-head: oklch(0 0 0 / 0.12);
+  /* The open place: the indigo of the rail's icons (rail-art.tsx), as a tint and a line. */
+  --rail-here: oklch(0.62 0.15 285 / 0.2);
+  --rail-here-line: oklch(0.7 0.13 285 / 0.45);
+  --grp-art: none;
+  --grp-txt: block;
+  --grp-jc: space-between;
   --spring: cubic-bezier(0.34, 1.32, 0.5, 1);
   --lab-blur: 0px;
   --glow-x: calc(var(--pad-x) + 10px);
@@ -56,7 +62,10 @@
     --word: none;
     --lab-blur: 4px;
     --glow-x: 50%;
-    --grp: none;
+    --grp: flex;
+    --grp-art: block;
+    --grp-txt: none;
+    --grp-jc: center;
     --inst: none;
   }
 }
@@ -70,6 +79,8 @@
   --rail-badge-ink: oklch(0.99 0.005 90);
   --rail-hair: oklch(0.2 0.02 260 / 0.12);
   --rail-head: oklch(1 0 0 / 0.35);
+  --rail-here: oklch(0.55 0.15 285 / 0.12);
+  --rail-here-line: oklch(0.5 0.15 285 / 0.4);
 }
 
 .shell[data-wide="false"] {
@@ -82,7 +93,10 @@
   --word: none;
   --lab-blur: 4px;
   --glow-x: 50%;
-  --grp: none;
+  --grp: flex;
+  --grp-art: block;
+  --grp-txt: none;
+  --grp-jc: center;
   --inst: none;
 }
 
@@ -297,12 +311,19 @@
   color: var(--ink);
 }
 
-/* The open place: a gold outline; the glow behind its icon is the one element that slides. */
+/*
+ * The open place (Daniel 3. 12.): a quiet tint in the hue of the two-tone icons instead of the gold light;
+ * the tint is the one element that slides. Before it has its place, the link carries the same tint itself.
+ */
 .nav a[aria-current="page"] {
   background: transparent;
-  box-shadow: inset 0 0 0 1px var(--rail-gold-line);
   color: var(--ink);
   font-weight: 600;
+}
+
+.nav:not([data-glow="on"]) a[aria-current="page"] {
+  background: var(--rail-here);
+  box-shadow: inset 0 0 0 1px var(--rail-here-line);
 }
 
 .glow {
@@ -310,7 +331,9 @@
   inset: 0 0 auto;
   z-index: 0;
   height: var(--glow-h, 44px);
-  background: radial-gradient(circle 28px at var(--glow-x) 50%, color-mix(in oklch, var(--rail-gold) 45%, transparent), transparent 72%);
+  border-radius: var(--radius-control);
+  background: var(--rail-here);
+  box-shadow: inset 0 0 0 1px var(--rail-here-line);
   opacity: 0;
   pointer-events: none;
   transform: translateY(var(--glow-y, 0px));
@@ -408,7 +431,7 @@
 .groupTitle {
   display: var(--grp);
   align-items: center;
-  justify-content: space-between;
+  justify-content: var(--grp-jc);
   gap: var(--space-2);
   box-sizing: border-box;
   width: 100%;
@@ -429,9 +452,26 @@
 }
 
 .chev {
+  display: var(--grp-txt);
   flex: none;
   width: 16px;
   height: 16px;
+}
+
+.groupName {
+  display: var(--grp-txt);
+}
+
+/* The narrow rail's "Ostalo": one icon that opens and folds its places (Daniel 3. 12.). */
+.moreArt {
+  display: var(--grp-art);
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+
+.shell[data-wide="false"] .groupTitle[aria-expanded="true"] {
+  background: var(--hover);
 }
 
 .groupTitle[aria-expanded="true"] .chev {
@@ -527,8 +567,20 @@
   margin-top: auto;
 }
 
-.tools ~ .panel .foot {
+.tools ~ .panel .foot,
+.top ~ .panel .foot {
   margin-top: 0;
+}
+
+/* On the rail the fold button opens the column of the places, and the bell sits in the foot (Daniel 3. 12.). */
+.top {
+  display: grid;
+  margin-top: auto;
+}
+
+.footTools {
+  display: grid;
+  place-items: center;
 }
 
 /* Not in the prototypes: the institution's name, kept from the old top bar, as quiet 11 px text. */
@@ -640,11 +692,12 @@
   place-items: center;
   width: 32px;
   height: 32px;
-  border-radius: 50%;
-  background: color-mix(in oklch, var(--rail-gold) 28%, transparent);
-  box-shadow: inset 0 0 0 1px var(--rail-gold-line);
-  color: var(--ink);
-  font: 600 12px / 1 var(--ff-ui);
+}
+
+/* The person in two tones (rail-art.tsx), as large as the face. */
+.face > svg {
+  width: 32px;
+  height: 32px;
 }
 
 .who {
@@ -965,8 +1018,15 @@
     display: contents;
   }
 
-  .glow {
+  .glow,
+  .top {
     display: none;
+  }
+
+  /* No sliding tint in the drawer: the open place carries it itself. */
+  .nav a[aria-current="page"] {
+    background: var(--rail-here);
+    box-shadow: inset 0 0 0 1px var(--rail-here-line);
   }
 
   .word {
