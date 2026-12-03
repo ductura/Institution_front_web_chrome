@@ -55,6 +55,10 @@ export type SideShellProps = {
    * main places and "Ostalo". The app pins and unpins them where the work or the course is listed.
    */
   pins?: readonly SideShellItem[];
+  /** Daniel 3. 12.: the person moves a pin (dragged, or Alt and an arrow); without it the pins keep their order. */
+  onPinMove?: (from: number, to: number) => void;
+  /** Daniel 3. 12.: the person unpins a pin from the rail (its close button, or Delete); without it the rail only shows them. */
+  onPinRemove?: (index: number) => void;
   /** The href of the item this page belongs to, if any. */
   current?: string;
   /** The visible word of the button that opens the navigation below 768 px ("Izbornik"). */
@@ -186,7 +190,7 @@ function Face({ person, large = false }: { person: SideShellPerson | null; large
  */
 export function SideShell({
   role = null, name, homeHref, homeLabel, brand, sideLabel, navLabel, items, current, menuLabel, themeLabel, railText = sideShellHr.rail,
-  pins = [], context = null, person = null, profile = null, links = [], help, tools, account, title = null, back = null, narrow = false, ownMain = false, navId = "bocna-navigacija", frame = "main", children,
+  pins = [], onPinMove, onPinRemove, context = null, person = null, profile = null, links = [], help, tools, account, title = null, back = null, narrow = false, ownMain = false, navId = "bocna-navigacija", frame = "main", children,
 }: SideShellProps) {
   const [open, setOpen] = useState(false);
   const [ready, setReady] = useState(false);
@@ -451,7 +455,40 @@ export function SideShell({
     rows[next]?.focus();
     return true;
   };
+  // Daniel 3. 12.: a pin moves with Alt and an arrow and leaves with Delete; the rail says where it went.
+  const pinOf = (target: EventTarget) => {
+    const at = target instanceof HTMLElement ? target.closest<HTMLElement>("[data-pin]") : null;
+    return at === null ? null : Number(at.dataset.pin);
+  };
+  const onPinKey = (event: ReactKeyboardEvent<HTMLElement>) => {
+    const index = pinOf(event.target);
+    if (index === null || pins[index] === undefined) return false;
+    const href = pins[index].href;
+    if (event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown") && onPinMove) {
+      event.preventDefault();
+      const to = index + (event.key === "ArrowUp" ? -1 : 1);
+      if (to < 0 || to >= pins.length) return true;
+      focusPin.current = href;
+      onPinMove(index, to);
+      setPinSay(`${pins[index].label}, ${railText.pinPlace} ${to + 1} ${railText.pinOf} ${pins.length}`);
+      return true;
+    }
+    if ((event.key === "Delete" || event.key === "Backspace") && onPinRemove) {
+      event.preventDefault();
+      unpinAt(index);
+      return true;
+    }
+    return false;
+  };
+  const unpinAt = (index: number) => {
+    const pin = pins[index];
+    if (!pin || !onPinRemove) return;
+    focusPin.current = pins[index + 1]?.href ?? pins[index - 1]?.href ?? "";
+    onPinRemove(index);
+    setPinSay(`${railText.unpinned}: ${pin.label}`);
+  };
   const onNavKey = (event: ReactKeyboardEvent<HTMLElement>) => {
+    if (onPinKey(event)) return;
     if (event.key === "Escape" && groupOpen) {
       event.preventDefault();
       hideFlyout();
@@ -551,6 +588,23 @@ export function SideShell({
     window.addEventListener("resize", fadeEdges);
     return () => window.removeEventListener("resize", fadeEdges);
   });
+  // A moved or removed pin keeps the focus in the group (moving a focused node in the page drops its focus).
+  const focusPin = useRef<string | null>(null);
+  const [pinSay, setPinSay] = useState("");
+  const [dragPin, setDragPin] = useState<number | null>(null);
+  const [dropPin, setDropPin] = useState<number | null>(null);
+  useEffect(() => {
+    const href = focusPin.current;
+    const nav = navRef.current;
+    if (href === null || !nav) return;
+    focusPin.current = null;
+    const next = href === "" ? null : nav.querySelector<HTMLElement>(`a[data-pin][href="${CSS.escape(href)}"]`);
+    (next ?? nav.querySelector<HTMLElement>('a[aria-current="page"], a[href]'))?.focus();
+  }, [pins]);
+  const endDrag = () => {
+    setDragPin(null);
+    setDropPin(null);
+  };
   // The scrollbar shows while the places move (variant 2, Daniel 3. 12.) and fades a moment after.
   const scrollQuiet = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(scrollQuiet.current), []);
@@ -605,7 +659,8 @@ export function SideShell({
     const count = item.count ?? 0;
     const text = badgeText(count);
     return (
-      <a key={item.href} href={item.href} aria-current={current === item.href ? "page" : undefined}
+      <a key={item.href} href={item.href} aria-current={current === item.href ? "page" : undefined} data-pin={pin}
+        aria-describedby={pin !== undefined && (onPinMove || onPinRemove) ? pinHintId : undefined}
         style={{ "--i": order.get(item.href) ?? 0 } as CSSProperties} {...flyoutEvents(item.label, railIconFor(item.href), text)}>
         <span className={styles.ico}>
           {pin === undefined ? <RailArt name={railIconFor(item.href)} className={styles.art} /> : (
@@ -620,13 +675,48 @@ export function SideShell({
       </a>
     );
   };
+  const pinHintId = `${navId}-pins`;
   // No group, and no line, while nothing is pinned.
   const pinRows = pins.length > 0 ? (
     <>
       <span className={styles.sep} aria-hidden="true" />
       <div className={styles.pins} role="group" aria-label={railText.pinned}>
         <span className={styles.pinsTitle} aria-hidden="true">{railText.pinned}</span>
-        {pins.map((pin, index) => renderItem(pin, index))}
+        {pins.map((pin, index) => (
+          <div key={pin.href} className={styles.pinRow} draggable={onPinMove !== undefined}
+            data-dragging={dragPin === index ? "true" : undefined}
+            data-drop={dropPin === index && dragPin !== null && dragPin !== index ? (dragPin > index ? "before" : "after") : undefined}
+            onDragStart={(event) => {
+              event.dataTransfer.effectAllowed = "move";
+              event.dataTransfer.setData("text/plain", pin.label);
+              hideFlyout();
+              setDragPin(index);
+            }}
+            onDragOver={(event) => {
+              if (dragPin === null) return;
+              event.preventDefault();
+              event.dataTransfer.dropEffect = "move";
+              if (dropPin !== index) setDropPin(index);
+            }}
+            onDrop={(event) => {
+              event.preventDefault();
+              if (dragPin !== null && dragPin !== index && onPinMove) {
+                onPinMove(dragPin, index);
+                setPinSay(`${pins[dragPin]?.label ?? ""}, ${railText.pinPlace} ${index + 1} ${railText.pinOf} ${pins.length}`);
+              }
+              endDrag();
+            }}
+            onDragEnd={endDrag}>
+            {renderItem(pin, index)}
+            {onPinRemove ? (
+              <button type="button" className={styles.unpin} aria-label={`${railText.unpin}: ${pin.label}`} tabIndex={-1}
+                onClick={() => unpinAt(index)}>
+                <RailIcon name="close" />
+              </button>
+            ) : null}
+          </div>
+        ))}
+        {onPinMove || onPinRemove ? <span id={pinHintId} className={styles.sr}>{onPinMove ? railText.pinMoveHint : railText.pinRemoveHint}</span> : null}
       </div>
     </>
   ) : null;
@@ -688,6 +778,7 @@ export function SideShell({
           {items.length > 0 ? (
             <nav ref={navRef} aria-label={navLabel} className={styles.nav} onPointerOver={movePad} onPointerLeave={leavePad} onKeyDown={onNavKey} onScroll={onNavScroll}>
               <span className={styles.glow} aria-hidden="true" />
+              <span className={styles.sr} role="status">{pinSay}</span>
               <span className={styles.pad} aria-hidden="true" />
               {moreItems.length > 0 ? (
                 <>

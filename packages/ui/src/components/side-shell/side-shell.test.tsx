@@ -383,6 +383,26 @@ describe("VIZ-TRAKA-VAL-A: header, group, badge, avatar menu, hint and marks", (
     expect(marks.every((mark) => mark.getAttribute("aria-hidden") === "true")).toBe(true);
   });
 
+  it("moves a pin with Alt and an arrow, unpins it with Delete or its button, and says what happened", () => {
+    const moves: Array<[number, number]> = [];
+    const removed: number[] = [];
+    const pins = [{ href: "/rad/1", label: "Moj seminar" }, { href: "/rad/2", label: "Moj esej" }];
+    mount({ pins, onPinMove: (from, to) => moves.push([from, to]), onPinRemove: (index) => removed.push(index) });
+    const links = [...host.querySelectorAll<HTMLElement>('nav [role="group"] a')];
+    const press = (el: Element, key: string, altKey = false) => act(() => { el.dispatchEvent(new KeyboardEvent("keydown", { key, altKey, bubbles: true, cancelable: true })); });
+    expect(document.getElementById(links[0]!.getAttribute("aria-describedby")!)?.textContent).toContain("Alt");
+    press(links[1]!, "ArrowUp", true);
+    expect(moves).toEqual([[1, 0]]);
+    expect(host.querySelector('[role="status"]')?.textContent).toBe("Moj esej, mjesto 1 od 2");
+    press(links[0]!, "ArrowUp", true); // the first goes no higher
+    expect(moves).toEqual([[1, 0]]);
+    press(links[0]!, "Delete");
+    expect(removed).toEqual([0]);
+    expect(host.querySelector('[role="status"]')?.textContent).toBe("Otkvačeno: Moj seminar");
+    act(() => host.querySelector<HTMLButtonElement>('button[aria-label="Otkvači: Moj esej"]')!.click());
+    expect(removed).toEqual([0, 1]);
+  });
+
   it("keeps the group folded in the phone's drawer (only the narrow rail shows its places always)", () => {
     wide = false; // no min-width query matches: the phone
     mount({ items: OSTALO });

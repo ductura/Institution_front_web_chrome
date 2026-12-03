@@ -53,6 +53,15 @@ export function togglePin(pins: readonly Pin[], pin: Pin): Pin[] {
   return pins.length >= MAX_PINS ? [...pins] : [...pins, pin];
 }
 
+/** The pin at `from` moved to `to` (dragged in the side bar, or Alt and an arrow); out of range keeps the order. */
+export function movePin(pins: readonly Pin[], from: number, to: number): Pin[] {
+  const next = [...pins];
+  if (from < 0 || from >= next.length || to < 0 || to >= next.length || from === to) return next;
+  const [pin] = next.splice(from, 1);
+  if (pin !== undefined) next.splice(to, 0, pin);
+  return next;
+}
+
 /** On sign-out the pins of every person leave this browser (shared lab computers). */
 export function forgetAllPins(store: Store | null = storage()): void {
   try {

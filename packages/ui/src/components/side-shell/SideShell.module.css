@@ -534,6 +534,67 @@ button.brand {
   grid-template-columns: minmax(0, 1fr);
 }
 
+/* Daniel 3. 12.: a pin row holds the link and its close button; it is dragged to a new place. */
+.pinRow {
+  position: relative;
+}
+.pinRow[data-dragging="true"] {
+  opacity: 0.45;
+}
+.pinRow[data-drop]::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  right: var(--space-2);
+  left: var(--space-2);
+  height: 2px;
+  border-radius: 1px;
+  background: var(--rail-here-line);
+}
+.pinRow[data-drop="before"]::after {
+  top: -1px;
+}
+.pinRow[data-drop="after"]::after {
+  bottom: -1px;
+}
+.unpin {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  right: var(--space-1);
+  display: var(--inst, grid);
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--ink-3);
+  opacity: 0;
+  transform: translateY(-50%);
+  cursor: pointer;
+}
+.unpin > svg {
+  width: 16px;
+  height: 16px;
+}
+.pinRow:is(:hover, :focus-within) .unpin {
+  opacity: 1;
+}
+.unpin:hover {
+  background: var(--rail-hair);
+  color: var(--ink);
+}
+.pinRow:is(:hover, :focus-within) a .label {
+  padding-right: var(--space-6);
+}
+@media (hover: none) {
+  .unpin {
+    opacity: 1;
+  }
+}
+
 /* A pin's letters on its tone (variant C, Daniel 3. 12.): the deep fronts of the rail's tones, white letters. */
 .pinMark {
   display: grid;
@@ -571,12 +632,23 @@ button.brand {
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: transparent transparent;
-  transition: scrollbar-color 0.3s;
+  /* The nav reaches the rail's edges, so its lines run edge to edge (Daniel 3. 12.); the rows keep their inset. */
+  margin-inline: calc(-1 * var(--space-1));
+  padding-inline: var(--space-1);
+  scrollbar-width: none;
 }
-/* Variant 2 in the colour of the current place (Daniel 3. 12.): the bar shows under the pointer, with focus inside, or while the places move. */
-.shell:not([data-mode="mobile"]) .nav:is(:hover, :focus-within, [data-moving="true"]) {
+.shell:not([data-mode="mobile"]) .nav .sep {
+  margin-inline: calc(-1 * var(--space-1));
+}
+.shell:not([data-mode="mobile"]) .nav :is(.glow, .pad) {
+  inset-inline: var(--space-1);
+}
+/*
+ * Variant 2 in the colour of the current place (Daniel 3. 12.): the bar takes no room while the places rest,
+ * so nothing shifts; it shows, thin, only while they move.
+ */
+.shell:not([data-mode="mobile"]) .nav[data-moving="true"] {
+  scrollbar-width: thin;
   scrollbar-color: var(--rail-here-line) transparent;
 }
 .shell:not([data-mode="mobile"]) .nav[data-fade="top"] {

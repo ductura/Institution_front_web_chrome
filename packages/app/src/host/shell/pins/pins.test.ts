@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { forgetAllPins, MAX_PINS, pinsKey, readPins, togglePin, writePins, type Pin } from "./pins";
+import { forgetAllPins, MAX_PINS, movePin, pinsKey, readPins, togglePin, writePins, type Pin } from "./pins";
 
 function memory() {
   const data = new Map<string, string>();
@@ -49,5 +49,11 @@ describe("pins", () => {
     store.setItem("ductura.reading.v1", "{}");
     forgetAllPins(store);
     expect([...store.data.keys()]).toEqual(["ductura.reading.v1"]);
+  });
+  it("moves a pin to a new place and keeps the order when the place is out of range", () => {
+    const three = [pin(1), pin(2), pin(3)];
+    expect(movePin(three, 2, 0).map((p) => p.href)).toEqual(["/rad/3", "/rad/1", "/rad/2"]);
+    expect(movePin(three, 0, 1).map((p) => p.href)).toEqual(["/rad/2", "/rad/1", "/rad/3"]);
+    expect(movePin(three, 0, 5)).toEqual(three);
   });
 });

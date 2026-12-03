@@ -120,7 +120,9 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
           sideLabel={shellText.shell.sideNav}
           navLabel={shellText.shell.workNav}
           items={navFor(role, shellText, { mentorship: mentorshipOpen }).map((item) => ({ href: link(item.href), label: item.label, ...(item.group === undefined ? {} : { group: item.group }) }))}
-          pins={pins.map((pin) => ({ href: appHref(base, pin.href), label: pin.label }))}
+          pins={pins.pins.map((pin) => ({ href: appHref(base, pin.href), label: pin.label }))}
+          onPinMove={pins.move}
+          onPinRemove={pins.remove}
           current={current === undefined ? undefined : link(current)}
           menuLabel={ui.sideShell.menu}
           railText={ui.sideShell.rail}

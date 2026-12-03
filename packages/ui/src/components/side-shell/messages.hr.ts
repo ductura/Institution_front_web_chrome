@@ -16,6 +16,13 @@ export const sideShellHr = {
     back: "Natrag",
     /** Daniel 3. 12.: the group of the person's own pinned places. */
     pinned: "Prikvačeno",
+    /** Daniel 3. 12.: moving and unpinning a pin in the rail, and what the rail says after. */
+    unpin: "Otkvači",
+    unpinned: "Otkvačeno",
+    pinPlace: "mjesto",
+    pinOf: "od",
+    pinMoveHint: "Alt i strelica gore ili dolje premještaju, Delete otkvačuje.",
+    pinRemoveHint: "Delete otkvačuje.",
     account: "Račun",
     theme: "Tema",
     themeDark: "tamna",
