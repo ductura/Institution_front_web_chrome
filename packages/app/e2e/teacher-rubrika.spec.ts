@@ -144,6 +144,8 @@ test("the student reads the criteria of the assignment without points, sum or gr
   await skipGuide(page);
   // The criteria are the "Upute" view of the Pregled group (prototype right.js `pre [nacrt, upute]`).
   await page.getByRole("tab", { name: "Pregled" }).click();
+  // The group opens on its first screen, where the row of views is folded under "Svi alati pregleda".
+  await page.getByText("Svi alati pregleda", { exact: true }).click();
   await page.getByRole("button", { name: "Upute", exact: true }).click();
   const criteria = page.getByTestId("rubric-criteria");
   await expect(criteria).toContainText("Tema rada");
