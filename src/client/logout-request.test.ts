@@ -1,8 +1,10 @@
+import { readFileSync } from "node:fs";
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { LOGOUT_ALL_PATH, LOGOUT_PATH, logoutAllPath, logoutPath } from "./api";
 import { LOGOUT_TIMEOUT_MS } from "./logout-hold";
-import { browserSignOutDeps, followLogoutNatively, postLogout, postLogoutAll, signOutHere, type SignOutDeps } from "./logout-request";
+import { browserSignOutDeps, followLogoutNatively, forgetAfterLogout, postLogout, postLogoutAll, signOutHere, type SignOutDeps } from "./logout-request";
 import { CURRENT_KEY, ENDED_KEY, hasEnded, type CookieJar, type MarkStore } from "./session-marks";
 
 // DAN-99: the shell's sign-out is the editor's request. F-285: it ends the
@@ -317,5 +319,19 @@ describe("logoutAllPath (OPE-30)", () => {
     expect(() => logoutAllPath({ "/x/logout": post("auth.logout.post") })).toThrow("auth.logout-all.post");
     expect(() => logoutAllPath({ "/a": post("auth.logout-all.post"), "/b": post("auth.logout-all.post") })).toThrow("auth.logout-all.post");
     expect(() => logoutAllPath({ "//evil.example/x": post("auth.logout-all.post") })).toThrow("auth.logout-all.post");
+  });
+});
+
+describe("forgetAfterLogout: the pins leave on every confirmed sign-out", () => {
+  it("clears through the given function and never throws", () => {
+    const forget = vi.fn();
+    forgetAfterLogout(forget);
+    expect(forget).toHaveBeenCalledTimes(1);
+    expect(() => forgetAfterLogout(() => { throw new Error("storage"); })).not.toThrow();
+  });
+
+  it("is called by the editor's own sign-out, only once the route confirmed it", () => {
+    const code = readFileSync(new URL("../components/editor/LocalDocument.tsx", import.meta.url), "utf8");
+    expect(code).toMatch(/const reached = await postLogout\(\)[^\n]*\n[^\n]*\n\s*if \(reached\) forgetAfterLogout\(\);/);
   });
 });
