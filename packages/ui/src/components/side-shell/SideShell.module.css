@@ -534,6 +534,24 @@ button.brand {
   grid-template-columns: minmax(0, 1fr);
 }
 
+/* A pin's letters on its tone (variant C, Daniel 3. 12.): the deep fronts of the rail's tones, white letters. */
+.pinMark {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: var(--pin-tone);
+  color: #fff;
+  font: 700 10px / 1 var(--ff-ui);
+  letter-spacing: 0.02em;
+}
+.pinMark[data-tone="indigo"] { --pin-tone: #4a3fb5; }
+.pinMark[data-tone="teal"] { --pin-tone: #1d7466; }
+.pinMark[data-tone="coral"] { --pin-tone: #b23a4c; }
+.pinMark[data-tone="amber"] { --pin-tone: #9a5b22; }
+.pinMark[data-tone="blue"] { --pin-tone: #3a5f9e; }
+
 /* Daniel 3. 12.: the group says what it is; the narrow rail keeps only the line above it. */
 .pinsTitle {
   display: var(--inst, block);
@@ -554,7 +572,12 @@ button.brand {
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: var(--rail-hair) transparent;
+  scrollbar-color: transparent transparent;
+  transition: scrollbar-color 0.3s;
+}
+/* Variant 2 in the colour of the current place (Daniel 3. 12.): the bar shows under the pointer, with focus inside, or while the places move. */
+.shell:not([data-mode="mobile"]) .nav:is(:hover, :focus-within, [data-moving="true"]) {
+  scrollbar-color: var(--rail-here-line) transparent;
 }
 .shell:not([data-mode="mobile"]) .nav[data-fade="top"] {
   mask-image: linear-gradient(to bottom, transparent, #000 var(--space-4));

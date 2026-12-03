@@ -375,6 +375,14 @@ describe("VIZ-TRAKA-VAL-A: header, group, badge, avatar menu, hint and marks", (
     expect(host.querySelector('nav [role="group"] a')?.textContent).toContain("Moj seminar");
   });
 
+  it("marks each pin with the letters of its title on its own tone, hidden from the screen reader", () => {
+    mount({ pins: [{ href: "/rad/1", label: "Moj seminar" }, { href: "/rad/2", label: "Završni rad: mreže" }] });
+    const marks = [...host.querySelectorAll<HTMLElement>('nav [role="group"] a [data-tone]')];
+    expect(marks.map((mark) => mark.textContent)).toEqual(["MS", "ZM"]);
+    expect(new Set(marks.map((mark) => mark.dataset.tone)).size).toBe(2);
+    expect(marks.every((mark) => mark.getAttribute("aria-hidden") === "true")).toBe(true);
+  });
+
   it("keeps the group folded in the phone's drawer (only the narrow rail shows its places always)", () => {
     wide = false; // no min-width query matches: the phone
     mount({ items: OSTALO });

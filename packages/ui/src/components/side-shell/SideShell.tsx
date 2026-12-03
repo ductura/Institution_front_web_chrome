@@ -152,6 +152,9 @@ function Badge({ count, tone, className }: { count: number; tone: "gold" | "blue
   );
 }
 
+/** The tones of the pins, in order: the rail's four and the blue of its badges. */
+const PIN_TONES = ["indigo", "teal", "coral", "amber", "blue"] as const;
+
 /** The letters of the avatar: the first letters of the first and the last word of the name. */
 export function initialsOf(name: string): string {
   const words = name.trim().split(/\s+/u).filter((word) => word !== "");
@@ -548,6 +551,17 @@ export function SideShell({
     window.addEventListener("resize", fadeEdges);
     return () => window.removeEventListener("resize", fadeEdges);
   });
+  // The scrollbar shows while the places move (variant 2, Daniel 3. 12.) and fades a moment after.
+  const scrollQuiet = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(scrollQuiet.current), []);
+  const onNavScroll = () => {
+    fadeEdges();
+    const nav = navRef.current;
+    if (!nav) return;
+    nav.dataset.moving = "true";
+    clearTimeout(scrollQuiet.current);
+    scrollQuiet.current = setTimeout(() => { delete nav.dataset.moving; }, 700);
+  };
   // The sliding backing (DIZAJN-PRAVILA, klizna podloga): one backing follows the pointer from place to place.
   const movePad = (event: ReactPointerEvent<HTMLElement>) => {
     const nav = navRef.current;
@@ -586,14 +600,19 @@ export function SideShell({
     </>
   );
 
-  const renderItem = (item: SideShellItem) => {
+  // A pin wears its own letters on its own tone (variant C, Daniel 3. 12.), so five works tell apart at a glance.
+  const renderItem = (item: SideShellItem, pin?: number) => {
     const count = item.count ?? 0;
     const text = badgeText(count);
     return (
       <a key={item.href} href={item.href} aria-current={current === item.href ? "page" : undefined}
         style={{ "--i": order.get(item.href) ?? 0 } as CSSProperties} {...flyoutEvents(item.label, railIconFor(item.href), text)}>
         <span className={styles.ico}>
-          <RailArt name={railIconFor(item.href)} className={styles.art} />
+          {pin === undefined ? <RailArt name={railIconFor(item.href)} className={styles.art} /> : (
+            <span className={styles.pinMark} data-tone={PIN_TONES[pin % PIN_TONES.length]} aria-hidden="true">
+              {initialsOf(item.label.replace(/[^\p{L}\p{N}\s]/gu, " "))}
+            </span>
+          )}
           {text !== "" ? <Badge count={count} tone={item.tone ?? "gold"} className={styles.badge ?? ""} /> : null}
         </span>
         <span className={styles.label}>{item.label}</span>
@@ -607,7 +626,7 @@ export function SideShell({
       <span className={styles.sep} aria-hidden="true" />
       <div className={styles.pins} role="group" aria-label={railText.pinned}>
         <span className={styles.pinsTitle} aria-hidden="true">{railText.pinned}</span>
-        {pins.map(renderItem)}
+        {pins.map((pin, index) => renderItem(pin, index))}
       </div>
     </>
   ) : null;
@@ -667,15 +686,15 @@ export function SideShell({
         ) : tools !== undefined ? <div className={styles.tools}>{tools}</div> : null}
         <div className={styles.panel}>
           {items.length > 0 ? (
-            <nav ref={navRef} aria-label={navLabel} className={styles.nav} onPointerOver={movePad} onPointerLeave={leavePad} onKeyDown={onNavKey} onScroll={fadeEdges}>
+            <nav ref={navRef} aria-label={navLabel} className={styles.nav} onPointerOver={movePad} onPointerLeave={leavePad} onKeyDown={onNavKey} onScroll={onNavScroll}>
               <span className={styles.glow} aria-hidden="true" />
               <span className={styles.pad} aria-hidden="true" />
               {moreItems.length > 0 ? (
                 <>
                   {/* Daniel 3. 12. (O3): "Ostalo" swaps the places; "Natrag" stays where "Ostalo" was, under a thin line. */}
                   <div className={styles.views}>
-                    <div className={styles.view} data-view="main" data-shown={showMore ? "false" : "true"} inert={showMore}>{mainItems.map(renderItem)}</div>
-                    <div id={groupId} className={styles.view} data-view="more" data-shown={showMore ? "true" : "false"} inert={!showMore}>{moreItems.map(renderItem)}</div>
+                    <div className={styles.view} data-view="main" data-shown={showMore ? "false" : "true"} inert={showMore}>{mainItems.map((item) => renderItem(item))}</div>
+                    <div id={groupId} className={styles.view} data-view="more" data-shown={showMore ? "true" : "false"} inert={!showMore}>{moreItems.map((item) => renderItem(item))}</div>
                   </div>
                   {pinRows}
                   <span className={styles.sep} aria-hidden="true" />
@@ -686,7 +705,7 @@ export function SideShell({
                     {groupOpen ? null : <RailIcon name="chevron" className={styles.chev} />}
                   </button>
                 </>
-              ) : <>{mainItems.map(renderItem)}{pinRows}</>}
+              ) : <>{mainItems.map((item) => renderItem(item))}{pinRows}</>}
             </nav>
           ) : null}
           <div className={styles.foot}>
