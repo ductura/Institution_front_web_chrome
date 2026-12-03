@@ -395,12 +395,49 @@ button.brand {
       opacity 0.15s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 
-  .nav .art {
-    transition: transform 0.1s cubic-bezier(0.2, 0.8, 0.2, 1);
+  /*
+   * Daniel 3. 12.: every icon of the rail answers. Under the pointer the two tones of the icon part a
+   * little, as if it were made of sheets; pressed it sinks; a place that becomes current springs in
+   * from the left.
+   */
+  :is(.nav, .tools, .foot) .art,
+  .izbArt {
+    overflow: visible;
+    transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
   }
 
-  .nav :is(a, button):active .art {
-    transform: scale(0.94);
+  :is(.nav, .tools, .foot) .art > *,
+  .izbArt > * {
+    transform-box: fill-box;
+    transform-origin: center;
+    transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  :is(.nav, .tools, .foot) :is(a, button):is(:hover, :focus-visible) .art > :first-child,
+  .izbItem:is(:hover, :focus-visible) .izbArt > :first-child {
+    transform: translate(-1.5px, 1.5px);
+  }
+
+  :is(.nav, .tools, .foot) :is(a, button):is(:hover, :focus-visible) .art > :not(:first-child),
+  .izbItem:is(:hover, :focus-visible) .izbArt > :not(:first-child) {
+    transform: translate(1.5px, -1.5px);
+  }
+
+  :is(.nav, .tools, .foot) :is(a, button):active .art,
+  .izbItem:active .izbArt {
+    transform: scale(0.9);
+    transition-duration: 0.08s;
+  }
+
+  .nav a[aria-current="page"] .art {
+    animation: rail-spring-in 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  @keyframes rail-spring-in {
+    from {
+      opacity: 0;
+      transform: translateX(-8px) scale(0.8);
+    }
   }
 }
 
