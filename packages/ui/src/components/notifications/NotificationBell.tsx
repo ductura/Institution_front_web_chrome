@@ -381,7 +381,8 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
         <span className={styles.label} aria-hidden="true">{labels.button}</span>
       </button>
       <span aria-live="polite" aria-atomic="true" className={styles.live}>{said}</span>
-      <div ref={panel} id={panelId} className={styles.panel} role="dialog" aria-label={labels.panel}
+      {open && big ? <div className={styles.scrim} aria-hidden="true" /> : null}
+      <div ref={panel} id={panelId} className={styles.panel} role="dialog" aria-label={labels.panel} aria-modal={open && big ? true : undefined}
         data-open={open ? "true" : "false"} data-big={big ? "true" : undefined} inert={!open}>
         <div className={styles.head}>
           <h2 ref={heading} tabIndex={-1} className={styles.title}>{labels.title}</h2>
