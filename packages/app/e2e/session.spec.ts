@@ -233,14 +233,14 @@ test("/prijava shows the six variants of E-1 and goes to AAI@EduHr only from the
   const errors = errorsOf(page);
   await page.goto("/aplikacija/prijava");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Dobro došli");
-  await expect(page.getByRole("heading", { level: 2 })).toContainText("Vaš akademski identitet.");
+  await expect(page.getByRole("heading", { level: 2 })).toContainText("Jedan ulaz. Vaš prostor.");
   await expect(page.getByText("Lozinku upisujete samo kod AAI@EduHr.")).toBeVisible();
   await expect(page.getByText("Ne možete se prijaviti računom AAI@EduHr?")).toBeHidden();
   // PAR2-A1: "Vaš prostor" in the role note, and the help lives in the card, not in the footer.
   await expect(page.getByText("otvara se Vaš prostor prema dodijeljenoj ulozi")).toBeVisible();
   await expect(page.getByRole("main").locator("details", { hasText: "Trebate pomoć?" })).toHaveCount(1);
   await expect(page.getByRole("contentinfo").locator("details")).toHaveCount(0);
-  await expect(page.locator("details", { hasText: "Prvi dolazak ili imate kod zadatka?" })).toHaveAttribute("open", "");
+  await expect(page.locator("details", { hasText: "Prvi dolazak ili imate kod zadatka?" })).not.toHaveAttribute("open", "");
   await axe(page);
   expect(seen.login).toEqual([]);
   expect(seen.me).toBe(1); // KA-05-WEB: one read per visit, to skip the screen when signed in.
