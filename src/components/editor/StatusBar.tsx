@@ -137,12 +137,15 @@ export function chipOf(state: SaveStateName, blocked: boolean, online: boolean, 
   if (own !== null) return { text: own, dot: "err" };
   if (!online) return { text: ["Izvan mreže · Spremljeno na uređaju", ...(waiting ? [waiting] : [])].join(" · "), dot: "local" };
   if (state === "SYNCED") return { text: "Spremljeno na poslužitelju", dot: "ok" };
-  if (state === "LOCAL_DURABLE") return { text: "Spremljeno na ovom uređaju · poslužitelj nije spojen", dot: "local" };
+  // The prototype adds "· poslužitelj nije spojen" because it has no server; here the server is there and the
+  // changes only wait to be sent, so the chip claims nothing about it (save-status.spec "never says the server").
+  if (state === "LOCAL_DURABLE") return { text: "Spremljeno na ovom uređaju", dot: "local" };
   return { text: "Sprema se…", dot: "saving" };
 }
 
 function Chip({ text, dot, live }: { text: string; dot: Dot; live: boolean }) {
-  return <span className={styles.chip} role={live ? "status" : undefined}><span className={`${styles.dot} ${styles[dot]}`} aria-hidden="true" />{text}</span>;
+  // data-tone: the level of the chip, as SaveState marks it (the bar's tests and the sistem find the chip by it).
+  return <span className={styles.chip} data-tone={dot} role={live ? "status" : undefined}><span className={`${styles.dot} ${styles[dot]}`} aria-hidden="true" />{text}</span>;
 }
 /** The length line of the bar: one element per part (S-07), the parts 12 px apart. */
 export function ScopeParts({ parts, className }: { parts: readonly string[]; className?: string }) {

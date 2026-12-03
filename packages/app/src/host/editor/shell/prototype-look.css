@@ -272,9 +272,9 @@
 :root[data-editor-look] [data-panel-scroll] .panel-tabs__panel details[open] > summary::before { content: "▾"; }
 :root[data-editor-look] [data-panel-scroll] .panel-tabs__panel details { border-inline: 0; border-block-end: 0; border-radius: 0; background: transparent; box-shadow: none; padding-inline: 0; }
 :root[data-editor-look] [data-panel-scroll] .panel-tabs__panel [class*="search"] { background: transparent; border: 0; box-shadow: none; padding: 0; backdrop-filter: none; }
-:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel [class*="field"] { background: var(--field); border: 1px solid var(--field-rule); border-radius: var(--radius-control, var(--radius)); box-shadow: none; min-block-size: 36px; block-size: 36px; padding: 0 4px 0 0; }
-:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel [class*="field"] input:not([type="checkbox"]):not([type="radio"]) { background: transparent; border: 0; box-shadow: none; padding: 7px 9px; min-block-size: 0; block-size: 34px; }
-:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel [class*="field"] > [class*="icon"] { display: none; }
+:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel [class*="field"]:has(> input[type="search"]) { background: var(--field); border: 1px solid var(--field-rule); border-radius: var(--radius-control, var(--radius)); box-shadow: none; min-block-size: 36px; block-size: 36px; padding: 0 4px 0 0; }
+:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel [class*="field"]:has(> input[type="search"]) input:not([type="checkbox"]):not([type="radio"]) { background: transparent; border: 0; box-shadow: none; padding: 7px 9px; min-block-size: 0; block-size: 34px; }
+:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel [class*="field"]:has(> input[type="search"]) > [class*="icon"] { display: none; }
 :root[data-editor-look] aside[aria-label="Bočni panel"] { background: var(--chrome); backdrop-filter: none; }
 :root[data-editor-look] [data-panel-footer] button {
   border: 0; background: transparent; padding: 0; block-size: auto; min-block-size: 0; font-size: 12.5px; font-weight: 400; color: var(--accent);
@@ -329,15 +329,14 @@
 [data-editor-look] .editor-surface .ProseMirror { min-height: 40vh; }
 [data-editor-look] .editor-surface .ProseMirror ::selection { background: color-mix(in srgb, var(--accent) 30%, transparent); }
 [data-editor-look] .editor-surface .ProseMirror p:not([data-block="bullet-item"], [data-block="quote"]) { margin: 0 0 0.9em; }
-/* ED-PIKSEL (`#ed h1`, `#ed h2`, `#ed h3`, editor.css 108-110): the real Newsreader 400-600 is served now, so the weights are the prototype's. */
+/* ED-PIKSEL (editor.css 108-110). The prototype's title is `#ed h1`; the app's title is the sheet's own `.sheet > h1`
+   (above), so the text's levels are one lower: the app's chapter (h1) is the prototype's `#ed h2`, its subchapters (h2, h3)
+   the prototype's `#ed h3`. Weight 500, not 600: Newsreader is served at 400-500 only (src/app/fonts), 600 would be synthesised. */
 :root[data-editor-look] body .editor-surface .ProseMirror h1 {
-  margin: 0 0 1em; font-size: calc(29px * var(--tz, 1)); font-weight: 500; font-style: normal; line-height: 1.15; letter-spacing: -0.02em;
+  margin: 1.7em 0 0.6em; font-size: calc(21px * var(--tz, 1)); font-weight: 500; font-style: normal; line-height: 1.25;
 }
-:root[data-editor-look] body .editor-surface .ProseMirror h2 {
-  margin: 1.7em 0 0.6em; font-size: calc(21px * var(--tz, 1)); font-weight: 600; font-style: normal; line-height: 1.25;
-}
-:root[data-editor-look] body .editor-surface .ProseMirror h3 {
-  margin: 1.3em 0 0.5em; font-size: calc(17.5px * var(--tz, 1)); font-weight: 600; font-style: italic; line-height: 1.7;
+:root[data-editor-look] body .editor-surface .ProseMirror :is(h2, h3) {
+  margin: 1.3em 0 0.5em; font-size: calc(17.5px * var(--tz, 1)); font-weight: 500; font-style: italic; line-height: 1.7;
 }
 /* The chapter's number is a quiet prefix, upright and regular (`#ed h2::before`). */
 :root[data-editor-look] body .editor-surface .ProseMirror [data-chapter-number]::before {
@@ -377,6 +376,8 @@
   order: 1; margin: 0; font-family: var(--pg-font); font-size: calc(var(--pg-fs) * 1.5); font-weight: 700; line-height: 1.15; letter-spacing: 0; text-align: center;
 }
 [data-editor-look] .sheet[data-paged] > .editor-surface { order: 2; }
+/* The notes (#fnlist) stand under the text and above Literatura, as the prototype's tail (pages.js 88-93). */
+[data-editor-look] .sheet[data-paged] > #fnlist { order: 3; }
 [data-editor-look] .sheet[data-paged] > #bib { order: 3; }
 :root[data-editor-look] body .sheet[data-paged] .editor-surface .ProseMirror {
   font-family: var(--pg-font); font-size: var(--pg-fs); line-height: var(--pg-lh); min-height: 0;
@@ -554,4 +555,9 @@
 :root[data-editor-look] :is(.rpwhere, [data-scope-where]) {
   margin: 8px 2px 0; font-size: 12.5px; color: var(--ink-2);
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+
+/* The phone's "Više" sheet (the toolbar's popover) keeps the product's 44 px targets (NF2-P4); the icon rule above would make them 34. */
+@media (max-width: 640px) {
+  :root[data-editor-look] [data-editor-chrome] [popover] :is(button[data-tool], [data-tool] button[aria-haspopup]) { min-inline-size: 44px; }
 }

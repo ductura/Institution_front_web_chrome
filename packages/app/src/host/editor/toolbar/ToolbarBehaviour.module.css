@@ -95,13 +95,15 @@
   :global([data-student-tools]) > .wrap [role="toolbar"] [data-toolbar-action="marker"]::after { margin-inline-start: 2px; }
   :global([data-student-tools]) > .wrap [role="toolbar"] [data-toolbar-action="marker"] { gap: 0; }
 }
-/* Prototype phone bar (editor.css:306-307): `.tb` and `.sel` 40 px, the bar 50. */
+/* Prototype phone bar (editor.css:306-307) has `.tb` and `.sel` at 40 px; the product's touch targets are 44 × 44
+   (NF2-P4, toolbar-targets.spec), so the phone bar keeps 44 here. A difference from the prototype for Daniel to judge. */
 @media (max-width: 640px) {
-  /* The empty items after the bar wrap onto a row of their own; the row gap would add 2 px to the 50 px bar. */
+  /* The empty items after the bar wrap onto a row of their own; the row gap would add 2 px to the bar. */
   :global([data-student-tools]) { row-gap: 0; }
   :global([data-student-tools]) > :global(button[data-tool]),
-  :global([data-student-tools]) > .wrap [role="toolbar"] button { min-width: 40px; min-height: 40px; height: 40px; }
-  :global([data-student-tools]) > .wrap [role="toolbar"] select { min-height: 40px; height: 40px; }
+  :global([data-student-tools]) > .wrap [role="toolbar"] button { min-width: 44px; min-height: 44px; height: 44px; }
+  :global([data-student-tools]) > .wrap [role="toolbar"] select { min-height: 44px; height: 44px; }
+  .overflow button { min-width: 44px; min-height: 44px; }
 }
 @media (pointer: fine) and (min-width: 1440px) {
   :global([data-student-tools]) > .wrap[data-show-more="false"] [data-toolbar-group="more"] { display: none; }
@@ -117,6 +119,9 @@
 .kbd { margin-inline-start: 8px; padding: 0 4px; font-size: 11px; color: var(--ink-3); border: 1px solid var(--rule-2); border-radius: 3px; }
 .tipText { margin: 4px 0 0; color: var(--ink-2, var(--ink)); }
 .ctx { margin-inline-start: 6px; }
+/* The prototype's context button (#tbCtx, toolbar2.js) sits in the bar's row after the tools, not under them:
+   under them it made the row two lines tall, and the fit folded every tool into Više. */
+.wrap:not([data-compact="true"]) { display: flex; align-items: center; }
 .quick {
   position: fixed; inset-inline: 0; z-index: 36; display: flex; justify-content: space-around; gap: 4px; padding: 4px 6px;
   background: var(--glass-fill), var(--glass-bar); border-top: 1px solid var(--glass-rim); box-shadow: var(--glass-sheen);

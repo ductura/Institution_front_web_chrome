@@ -26,8 +26,7 @@ async function showToc(page: Page) {
   await page.goto(PATH);
   await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
   await skipGuide(page);
-  await page.getByRole("button", { name: "Prikaz ▾" }).click();
-  await page.getByRole("menuitem", { name: "Sadržaj na listu" }).click();
+  // On from the start, as the prototype's `S.toc: true` (app.js).
   const box = page.getByRole("navigation", { name: "Sadržaj na listu" });
   await expect(box).toBeVisible();
   return box;

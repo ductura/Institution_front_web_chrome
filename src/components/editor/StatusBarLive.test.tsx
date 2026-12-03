@@ -16,7 +16,7 @@ vi.mock("./LocalDocument", () => ({
 
 import StatusBarLive from "./StatusBarLive";
 
-const LOCAL_TEXT = "Spremljeno na ovom uređaju · poslužitelj nije spojen";
+const LOCAL_TEXT = "Spremljeno na ovom uređaju";
 
 // INT-11: "na poslužitelju" follows the saver's own receipt check, not the state alone.
 describe("StatusBarLive and the receipt check", () => {

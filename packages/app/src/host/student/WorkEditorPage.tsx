@@ -188,7 +188,9 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
       const subtitle = read.kind === "ready" ? workspaceSubtitle(read) : null;
       // WEB-NUZ-PREDAJA-1 (P-17): only the full editor has the text the count reads, so only it counts.
       const bar = <WorkspaceTopBar assignmentId={assignmentId} base={base} title={title} subtitle={subtitle}
-        readOnly={frame.variant === "predano"} inert={frame.variant === "greska"} compact={frame.variant === "puno"} />;
+        readOnly={frame.variant === "predano"} inert={frame.variant === "greska"} compact={frame.variant === "puno"}
+        // The prototype's header carries the count (nf2.js header(): "Predaja rada" with its number and note).
+        useBeforeCount={frame.variant === "puno" ? useBeforeCount : undefined} />;
       // F4-EDI-R14: "Kako vidi nastavnik" leads to the student's own read-only view (no teacher data).
       // WEB-2136: view mode, "samo naslovi" and panel widths, only where the panels are (the full editor).
       const topBar = frame.variant === "puno" ? <ShellView teacherHref={appHref(base, `/rad/${assignmentId}/nastavnik`)}>{bar}</ShellView> : bar;

@@ -33,7 +33,11 @@ test("ED-71: Sadržaj na listu shows and hides the contents on the sheet, Prvi r
   await skipGuide(page);
   page.on("request", (request) => { if (request.method() !== "GET" && request.url().includes("/api/")) sent.push(new URL(request.url()).pathname); });
 
+  // On until the person turns it off (the prototype's `S.toc: true`, app.js).
   const box = page.getByRole("navigation", { name: "Sadržaj na listu" });
+  await expect(box).toBeVisible();
+  await page.getByRole("button", { name: "Prikaz ▾" }).click();
+  await page.getByRole("menuitem", { name: "✓ Sadržaj na listu" }).click();
   await expect(box).toHaveCount(0);
   await page.getByRole("button", { name: "Prikaz ▾" }).click();
   await page.getByRole("menuitem", { name: "Sadržaj na listu" }).click();

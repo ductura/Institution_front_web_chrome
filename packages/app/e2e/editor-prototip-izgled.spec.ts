@@ -348,6 +348,9 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
 
   test("1920: the sheet is the prototype's paper, title, headings, paragraphs and status bar", async ({ page }) => {
     await page.setViewportSize({ width: 1920, height: 1000 });
+    // The prototype opens paged (pages.js pgView true); its unpaged `.sheet` is what this measures, as "List podijeljen
+    // na stranice" switched off (paged.ts KEY).
+    await page.addInitScript(() => localStorage.setItem("ductura:editor:paged", "0"));
     const editor = await open(page);
     await closeGuide(page);
     const sheet = page.locator("main > .sheet");
@@ -396,9 +399,9 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     expect(probe.bullet).toMatchObject({ left: "21.45px", bottom: "14.85px" });
     expect(probe.quote).toMatchObject({ size: "15.5px", left: "24.8px", bottom: "13.95px" });
 
-    // The status bar: `.status`, 30 px at least, 12 px, 14 px of side padding, a hairline above.
-    const bar = await page.locator("footer").first().evaluate((f) => { const row = f.parentElement!; const c = getComputedStyle(row); const own = getComputedStyle(f); return { min: c.minHeight, height: row.getBoundingClientRect().height, side: [c.paddingLeft, c.paddingRight], top: c.borderTopWidth, size: own.fontSize, gap: own.columnGap }; });
-    expect(bar).toMatchObject({ min: "30px", side: ["14px", "14px"], top: "1px", size: "12px", gap: "14px" });
+    // The status bar: `.status`, 30 px at least, 12 px, a hairline above, edge to edge; its content carries the 14 px of side padding.
+    const bar = await page.locator("footer").first().evaluate((f) => { const row = f.parentElement!; const c = getComputedStyle(row); const own = getComputedStyle(f); return { min: c.minHeight, height: row.getBoundingClientRect().height, side: [own.paddingLeft, own.paddingRight], rowSide: [c.paddingLeft, c.paddingRight], top: c.borderTopWidth, size: own.fontSize, gap: own.columnGap }; });
+    expect(bar).toMatchObject({ min: "30px", side: ["14px", "14px"], rowSide: ["0px", "0px"], top: "1px", size: "12px", gap: "14px" });
     expect(bar.height).toBeGreaterThanOrEqual(30);
 
     // The text keeps a visible focus (the one deviation from the prototype, WCAG 2.4.7).

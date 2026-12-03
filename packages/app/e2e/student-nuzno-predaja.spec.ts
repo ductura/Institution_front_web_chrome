@@ -67,7 +67,8 @@ async function skipGuide(page: Page) {
 }
 
 /** "Predaja rada" in the panel's work tab (ED-PROTO-JEDNAKO H1: the prototype's top bar has none), by its name read aloud (with or without the count). */
-const submitLink = (page: Page) => page.getByRole("link", { name: /^Predaja rada/ });
+// The block in the work tab (the header has the same link with the same count, as the prototype's nf2.js header()).
+const submitLink = (page: Page) => page.getByRole("region", { name: "Predaja rada" }).getByRole("link", { name: /^Predaja rada/ });
 
 /** Opens the work tab ("Mentor"); on a phone first the panel's drawer. */
 async function openWorkTab(page: Page, width: number) {
@@ -75,7 +76,7 @@ async function openWorkTab(page: Page, width: number) {
   if (width <= 640) await page.getByRole("button", { name: "Bočni panel" }).click();
   await page.getByRole("tab", { name: "Mentor" }).click();
   // The block comes after the tab's other parts in the scrolling panel: scroll to it as a student does, then it must be whole.
-  await page.getByRole("link", { name: /^Predaja rada/ }).scrollIntoViewIfNeeded();
+  await submitLink(page).scrollIntoViewIfNeeded();
 }
 
 for (const width of [390, 1280]) {

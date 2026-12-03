@@ -11,7 +11,7 @@ import StatusBar, { scopeLine, scopeText, scopeSaid, scopeStanding, shownSaveSta
 // shows the other tab's block instead of any state (A-12), and claims nothing
 // while no journal is open.
 // The prototype's own texts (app.js renderStatus, features.js).
-const LOCAL_TEXT = "Spremljeno na ovom uređaju · poslužitelj nije spojen";
+const LOCAL_TEXT = "Spremljeno na ovom uređaju";
 const BLOCKED_PROTO = "Otvoreno u drugoj kartici · samo čitanje";
 const STATES = Object.keys(SAVE_STATES) as SaveStateName[];
 const render = (save: StatusSave | null) => renderToStaticMarkup(createElement(StatusBar, { save }));

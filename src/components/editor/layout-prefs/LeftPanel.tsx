@@ -233,6 +233,9 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
     const pos = heading.id ? blockPosition(editor.state.doc, heading.id) : heading.pos;
     if (pos === null) return;
     editor.chain().setTextSelection(pos + 1).scrollIntoView().run();
+    // The chapter sheet is a folded section under the list: open it, or its menu would open out of sight.
+    const sheet = anchor.closest("[data-rail-scroll]")?.querySelector<HTMLDetailsElement>("details[data-rail-section=\"chapter\"]");
+    if (sheet) sheet.open = true;
     requestChapterMenu(undefined, anchor);
   };
   const more = (heading: NumberedHeading) => <Button tone="quiet" className="outline__more rmore" aria-haspopup="dialog"
@@ -323,7 +326,7 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
         {sections.requirementsCard}
         {outline}
         <div data-rail-sections="">
-          {accordion.map(({ id, label, content: section }) => <Details key={id} summary={label}>{section}</Details>)}
+          {accordion.map(({ id, label, content: section }) => <Details key={id} summary={label} data-rail-section={id}>{section}</Details>)}
         </div>
       </>}
     </div>

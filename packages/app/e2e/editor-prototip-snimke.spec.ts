@@ -32,9 +32,20 @@ async function openApp(page: Page) {
     if (response === "hang") return;
     return route.fulfill(response);
   });
+  // The thesis lives on the device (left-model.ts storageKey "thread"); the prototype's sample has its own (app.js).
+  await page.addInitScript(({ key, question }) => localStorage.setItem(key, JSON.stringify({ question, hypotheses: [] })), {
+    key: `ductura.editor.left.thread:${T1}`,
+    question: "Redovito čitanje naglas u prvim razredima povezano je s većim rječnikom djece, ali izvori se razlikuju u tome koliko i zašto.",
+  });
   await page.goto(`/aplikacija/rad/${T1}`);
   await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
   await skipGuide(page);
+  // The same caret as the prototype's freshly made editor: at the start, on the title page, outside every chapter
+  // (its panels then say "Kursor nije u poglavlju"); the app's load leaves it at the end of the loaded text.
+  await page.evaluate(() => {
+    const view = document.querySelector(".ProseMirror") as unknown as { editor?: { commands: { setTextSelection: (at: number) => boolean } } };
+    view.editor?.commands.setTextSelection(1);
+  });
 }
 const TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".txt": "text/plain", ".wasm": "application/wasm" };
 

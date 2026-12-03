@@ -37,6 +37,8 @@ test("ED-41: Sitnice lists a slip with Prije i poslije, fixes it and Vrati takes
   await expect(sheet).toContainText("Probni odlomak , za");
 
   await page.getByRole("tab", { name: /Pregled/ }).click();
+  // The group opens on its first screen, where the row of views is folded under "Svi alati pregleda" (the prototype's).
+  await page.getByText("Svi alati pregleda", { exact: true }).click();
   await page.getByRole("button", { name: "Provjere", exact: true }).click();
   const fixes = page.getByRole("region", { name: "Sitnice" });
   const item = fixes.getByRole("list", { name: "Sitnice u tekstu" }).getByRole("listitem").filter({ hasText: "Probni" });

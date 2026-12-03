@@ -135,7 +135,8 @@
 .rightScroll { position: relative; flex: 1 1 auto; min-height: 0; overflow-y: auto; }
 /* ED-CIJELI step 7: with six groups (Upute added) the tabs wrap instead of hiding behind a sideways scrollbar. */
 .rightScroll :global(.panel-tabs__list) { flex-wrap: wrap; overflow-x: visible; }
-.rightSettings { position: absolute; top: 0; right: 0; z-index: 1; }
+/* Above the sticky tab list (globals.css .panel-tabs__list, z-index 2), as the prototype's gear after the last tab. */
+.rightSettings { position: absolute; top: 0; right: 0; z-index: 3; }
 .rightSettings > button { width: 40px; height: 42px; padding: 0; }
 .rightLayout :global(.panel-tabs__list) { margin-right: 40px; }
 .contextHeading { min-height: 42px; padding-inline: 12px 42px; border-bottom: 1px solid var(--rule-2); }

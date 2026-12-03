@@ -222,7 +222,9 @@ function useFold(wrap: RefObject<HTMLDivElement | null>, on: boolean, groups: re
     // The prototype's fit() looks at the whole row: the menus and buttons after the formatting tools also wrap to a second row.
     const row = wrap.current?.closest<HTMLElement>("[data-student-tools]");
     const rowTops = row
-      ? [...row.children].filter((c): c is HTMLElement => c instanceof HTMLElement && c.offsetHeight > 0).map((c) => c.getBoundingClientRect().top)
+      // The separators are shorter than the tools and centred, so their top sits lower in the same row: not a tool.
+      ? [...row.children].filter((c): c is HTMLElement => c instanceof HTMLElement && c.offsetHeight > 0 && !c.hasAttribute("data-tool-sep"))
+        .map((c) => c.getBoundingClientRect().top)
       : [];
     if (!wrapsToSecondRow(tops) && !wrapsToSecondRow(rowTops)) return;
     const next = nextToFold(onBar, folded);
