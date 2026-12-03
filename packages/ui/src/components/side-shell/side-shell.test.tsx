@@ -69,7 +69,7 @@ describe("SideShell (the prototypes' shell, VIZ-0)", () => {
     expect(nav.getAttribute("aria-label")).toBe("Radni prostor");
     expect([...nav.querySelectorAll("a")].map((a) => a.textContent)).toEqual(["Moji zadaci", "Moji kolegiji", "Upis u kolegij"]);
     expect(nav.querySelector('[aria-current="page"]')?.textContent).toBe("Moji zadaci");
-    expect(side.querySelector('button[aria-label="Promijeni svijetlu ili tamnu temu"]')?.textContent).toBe("◐");
+    expect(side.querySelector('button[title="Promijeni svijetlu ili tamnu temu"]')?.textContent).toBe("Tema: tamna");
     expect(host.querySelector("main#sadrzaj")?.getAttribute("tabindex")).toBe("-1");
     expect(host.querySelector("[data-shell-role]")?.getAttribute("data-shell-role")).toBe("student");
   });
@@ -111,6 +111,15 @@ describe("SideShell (the prototypes' shell, VIZ-0)", () => {
     expect(document.activeElement).toBe(menu);
   });
 
+  it("names the person in the drawer and reads the page's theme when it opens", () => {
+    document.documentElement.setAttribute("data-theme", "light");
+    const { side, menu } = mount({ person: { name: "Ana Ivić", role: "Student" } });
+    act(() => menu.click());
+    expect(side.textContent).toContain("Ana IvićStudent");
+    expect(side.querySelector('button[title="Promijeni svijetlu ili tamnu temu"]')?.textContent).toBe("Tema: svijetla");
+    document.documentElement.removeAttribute("data-theme");
+  });
+
   it("following a link closes it, and so does a window that grows to 768 px", () => {
     const { side, menu } = mount();
     act(() => menu.click());
@@ -125,7 +134,7 @@ describe("SideShell (the prototypes' shell, VIZ-0)", () => {
   it("the theme button flips the theme on <html>", () => {
     const { side } = mount();
     document.documentElement.setAttribute("data-theme", "dark");
-    act(() => side.querySelector<HTMLButtonElement>('button[aria-label^="Promijeni"]')!.click());
+    act(() => side.querySelector<HTMLButtonElement>('button[title^="Promijeni"]')!.click());
     expect(document.documentElement.getAttribute("data-theme")).toBe("light");
   });
 
@@ -478,13 +487,13 @@ describe("VIZ-TRAKA-VAL-A: header, group, badge, avatar menu, hint and marks", (
 
   it("takes the institution, the links and Odjava out of the foot on the rail; the phone keeps them", () => {
     mount({ context: "Izmišljeni fakultet" });
-    expect(host.querySelector('button[aria-label^="Promijeni"]')).toBeNull();
+    expect(host.querySelector('button[title^="Promijeni"]')).toBeNull();
     expect(side().querySelector(".izb, [role='group'] a")?.textContent).toBe("Kako Ductura radi");
     wide = false;
     act(() => root!.unmount());
     host.remove();
     mount({ context: "Izmišljeni fakultet" });
-    expect(host.querySelector('button[aria-label^="Promijeni"]')).not.toBeNull();
+    expect(host.querySelector('button[title^="Promijeni"]')).not.toBeNull();
   });
 
   it("shows the handle's hint after half a second at rest, not before, and the marks while dragging", () => {

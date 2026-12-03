@@ -682,6 +682,19 @@ button.brand {
   gap: var(--space-1h);
 }
 
+/* The person at the top of the phone's drawer (Daniel 3. 12.), like the account menu on the rail. */
+.person {
+  display: none;
+  align-items: center;
+  gap: var(--space-2h);
+  padding: 0 var(--space-2h);
+  color: var(--ink);
+  font: 400 var(--fs-ui) / 1.2 var(--ff-ui);
+  --lab-max: 100%;
+  --lab-op: 1;
+  --lab-blur: 0px;
+}
+
 /* The avatar of the foot and its menu, which comes out of the rail's edge (traka.html .izb). */
 .avatar {
   position: relative;
@@ -1268,7 +1281,7 @@ button.brand {
     margin: 0;
   }
 
-  .foot > :is(.context, .quiet, .footButton) {
+  .foot > :is(.context, .quiet, .footButton, .person) {
     display: none;
   }
 
@@ -1291,7 +1304,7 @@ button.brand {
     box-shadow: var(--glass-sheen), var(--glass-float);
   }
 
-  .side[data-open="true"] .panel :is(.nav, .context, .quiet, .account, .footButton) {
+  .side[data-open="true"] .panel :is(.nav, .context, .quiet, .account, .footButton, .person) {
     flex-basis: auto;
     order: 0;
   }
@@ -1302,6 +1315,22 @@ button.brand {
     flex-wrap: nowrap;
     align-items: stretch;
     margin-top: auto;
+    padding-top: var(--space-3h);
+    border-top: 1px solid var(--rail-hair);
+  }
+
+  /* Daniel 3. 12.: the drawer's places are touch rows of 44 px, like the account's rows under them. */
+  .side[data-open="true"] :is(.nav a, .groupTitle) {
+    min-height: var(--target);
+  }
+
+  /* The hidden view leaves no empty space in the drawer (the views are stacked in one grid cell). */
+  .side[data-open="true"] .view[data-shown="false"] {
+    display: none;
+  }
+
+  .side[data-open="true"] .foot > .person {
+    display: flex;
   }
 
   .side[data-open="true"] .nav {
@@ -1332,6 +1361,29 @@ button.brand {
 
   .side[data-open="true"] .foot > .footButton {
     display: inline-flex;
+  }
+
+  /* The theme and "Odjava" are rows like "Postavke profila", not bordered buttons (Daniel 3. 12.). */
+  .side[data-open="true"] :is(.foot > .footButton, .account button:not(dialog *, [role="dialog"] *), .account a:not(dialog *, [role="dialog"] *)) {
+    justify-content: flex-start;
+    gap: var(--space-2h);
+    width: 100%;
+    padding: 0 var(--space-2h);
+    border: 0;
+    color: var(--ink-2);
+    font: 400 var(--fs-ui) / 1.2 var(--ff-ui);
+    text-align: left;
+  }
+
+  .side[data-open="true"] :is(.foot > .footButton, .account button:not(dialog *, [role="dialog"] *)):hover {
+    background: var(--hover);
+    color: var(--ink);
+  }
+
+  .side[data-open="true"] .account,
+  .side[data-open="true"] .account > *,
+  .side[data-open="true"] .account > * > * {
+    display: grid;
   }
 
   /* The edge of the page that a swipe to the right opens the drawer from. */
@@ -1500,6 +1552,10 @@ button.brand {
 
   .foot > .footButton {
     display: inline-flex;
+  }
+
+  .foot > .person {
+    display: flex;
   }
 
   .menu {

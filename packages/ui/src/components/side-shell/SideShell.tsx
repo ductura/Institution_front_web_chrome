@@ -54,7 +54,7 @@ export type SideShellProps = {
   current?: string;
   /** The visible word of the button that opens the navigation below 768 px ("Izbornik"). */
   menuLabel: string;
-  /** Name of the theme button (◐), e.g. "Promijeni svijetlu ili tamnu temu". */
+  /** Hint on the drawer's theme row, e.g. "Promijeni svijetlu ili tamnu temu". */
   themeLabel: string;
   /** The words of the rail's handle and its fold button; Croatian when absent. */
   railText?: SideShellRailText;
@@ -189,6 +189,10 @@ export function SideShell({
   const [flyout, setFlyout] = useState<Flyout | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [dark, setDark] = useState(true);
+  // The drawer's theme row reads the page's theme each time the drawer opens.
+  useEffect(() => {
+    if (open) setDark(document.documentElement.getAttribute("data-theme") !== "light");
+  }, [open]);
   const [hint, setHint] = useState(false);
   const [move, setMove] = useState<"widen" | "narrow">("widen");
   const moreItems = items.filter((item) => item.group === "more");
@@ -712,6 +716,17 @@ export function SideShell({
               </>
             ) : (
               <>
+                {/* Daniel 3. 12.: the drawer names the person like the account menu on the rail. */}
+                {person !== null ? (
+                  <div className={styles.person}>
+                    <Face person={person} />
+                    <span className={styles.who}>
+                      <span className={styles.whoName}>{person.name}</span>
+                      <span className={styles.whoRole}>{person.role}</span>
+                      {person.status ? <span className={styles.sr}>{`, ${person.status.label}`}</span> : null}
+                    </span>
+                  </div>
+                ) : null}
                 {context ? <p className={styles.context}>{context}</p> : null}
                 {profile !== null ? (
                   <a className={styles.quiet} href={profile.href} aria-current={current === profile.href ? "page" : undefined}>{profile.label}</a>
@@ -721,7 +736,11 @@ export function SideShell({
                     aria-current={current === link.href ? "page" : undefined}>{link.label}</a>
                 ))}
                 {help?.(styles.quiet ?? "")}
-                <button type="button" className={styles.footButton} aria-label={themeLabel} onClick={flipTheme}>◐</button>
+                {/* Daniel 3. 12.: a row like the links above it, named as in the account menu ("Tema: tamna"). */}
+                <button type="button" className={styles.footButton} title={themeLabel} onClick={flipDark}>
+                  <span>{railText.theme}</span>
+                  <span className={styles.izbValue}><span className={styles.sr}>: </span>{dark ? railText.themeDark : railText.themeLight}</span>
+                </button>
                 {account !== undefined ? <div className={styles.account}>{accountIn(undefined, null)}</div> : null}
               </>
             )}
