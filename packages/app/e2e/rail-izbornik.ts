@@ -7,4 +7,7 @@ import type { Page } from "@playwright/test";
 export async function openAccountMenu(page: Page): Promise<void> {
   const avatar = page.locator('aside button:has(+ [role="group"])');
   if ((await avatar.getAttribute("aria-expanded")) === "false") await avatar.click();
+  // The menu fades in; a contrast check in the middle of the fade would read blended colours.
+  await page.locator('aside button[aria-expanded="true"] + [role="group"]').evaluate((menu) =>
+    Promise.all(menu.getAnimations({ subtree: true }).map((animation) => animation.finished.catch(() => undefined))));
 }

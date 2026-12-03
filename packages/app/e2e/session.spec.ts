@@ -396,6 +396,8 @@ test("the administrator's Ductus pages open at their addresses, and only for the
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pravila fakulteta");
   await expect(page.getByText("Za ovu vrstu rada pravilo još nije objavljeno.")).toBeVisible();
   await axe(page);
+  // "Pravila fakulteta" sit in "Ostalo", so the rail opens on those places; "Natrag" brings the main ones back.
+  await page.getByRole("navigation", { name: "Glavna navigacija" }).getByRole("button", { name: "Natrag" }).click();
   await page.getByRole("navigation", { name: "Glavna navigacija" }).getByRole("link", { name: "Korisnici" }).click();
   await expect(page).toHaveURL(/\/aplikacija\/ustanova\/korisnici$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Korisnici");
