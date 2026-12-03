@@ -18,6 +18,10 @@ const LABELS: NotificationBellLabels = {
   filter: "Prikaz obavijesti",
   filterAll: "Sve",
   filterUnread: (n) => (n === 0 ? "Nepročitane" : `Nepročitane (${n})`),
+  filterRead: "Pročitane",
+  filterArchived: (n) => (n === 0 ? "Arhivirano" : `Arhivirano (${n})`),
+  noneRead: "Nema pročitanih obavijesti.",
+  noneArchived: "Nema arhiviranih obavijesti.",
   allRead: "Sve je pročitano.",
   markAll: "Označi sve pročitanim",
   markOne: (text) => `Označi pročitanom: ${text}`,
@@ -34,16 +38,15 @@ const LABELS: NotificationBellLabels = {
   popOut: "Proširi na cijelu stranicu",
   popIn: "Vrati u bočnu ploču",
   more: (text) => `Mogućnosti: ${text}`,
-  hideOne: "Sakrij ovu obavijest",
+  hideOne: "Arhiviraj obavijest",
   muteKind: {
     assignment: "Ne prikazuj verzije", deadline: "Ne prikazuj rokove", comment: "Ne prikazuj komentare",
     submission: "Ne prikazuj predaje", course: "Ne prikazuj kolegije", questionnaire: "Ne prikazuj upitnike",
   },
-  restore: "Ponovno prikaži",
-  hiddenMark: "Skriveno",
-  hiddenCount: (n) => `Skriveno: ${n}`,
-  showHidden: "Prikaži skrivene",
-  concealHidden: "Sakrij skrivene",
+  restore: "Vrati iz arhive",
+  hiddenCount: (n) => `Arhivirano: ${n}`,
+  archived: "Premješteno u arhivu.",
+  undo: "Poništi",
 };
 
 // Invented entries only; the links lead nowhere outside the catalogue.
