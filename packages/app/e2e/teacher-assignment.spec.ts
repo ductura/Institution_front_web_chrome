@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
 
 import type { TeacherCourse } from "../../../src/components/teacher/teacher-courses-read";
@@ -205,3 +206,59 @@ test("form (WEB-2146): errors are listed in one box, nothing is published before
   await expect(page.getByLabel("Naslov zadatka", { exact: true })).toHaveValue("Izmišljeni zadatak za povratak");
   await expect(page.getByLabel("Otvaranje", { exact: true })).toHaveValue("2027-01-10T10:00");
 });
+
+for (const width of [320, 390, 1280]) {
+  test(`VIZ-POLIR-5: work language pills retain native radio keyboard and explicit save (${width} px)`, async ({ page }) => {
+    test.setTimeout(60_000);
+    await teacherSession(page);
+    let posts = 0;
+    await page.route(workApi, async (route) => {
+      if (route.request().method() === "GET") {
+        await route.fulfill({ json: { title: current.title, assignmentLanguage: "hr", exception: null } });
+        return;
+      }
+      expect(route.request().method()).toBe("POST");
+      posts += 1;
+      expect(route.request().postDataJSON()).toEqual({ language: "en" });
+      await route.fulfill({ json: { language: "en" } });
+    });
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`${teacherPath}/rad/${documentId}/jezik`);
+    const group = page.getByRole("group", { name: workLanguageException.link, exact: true });
+    const names = messagesHr.workspace.upute.workLanguages;
+    const asAssignment = group.getByRole("radio", { name: workLanguageException.asAssignment.replace("{language}", names.hr), exact: true });
+    const hr = group.getByRole("radio", { name: names.hr, exact: true });
+    const en = group.getByRole("radio", { name: names.en, exact: true });
+    await expect(asAssignment).toBeChecked();
+    await expect(group.getByRole("radio")).toHaveCount(3);
+    await expect(page.getByRole("button", { name: workLanguageException.save })).toBeDisabled();
+    for (const theme of ["light", "dark"]) {
+      await page.locator("html").evaluate((html, value) => html.setAttribute("data-theme", value), theme);
+      await asAssignment.focus();
+      await page.keyboard.press("Space");
+      await page.keyboard.press("ArrowRight");
+      await expect(hr).toBeChecked();
+      await page.keyboard.press("ArrowRight");
+      await expect(en).toBeChecked();
+      await expect(en).toBeFocused();
+      expect(await en.evaluate((el) => {
+        const style = getComputedStyle(el);
+        return style.outlineStyle !== "none" && parseFloat(style.outlineWidth) >= 2;
+      })).toBe(true);
+      for (const radio of [asAssignment, hr, en]) {
+        const bounds = (await radio.boundingBox())!;
+        expect(bounds.width).toBeGreaterThanOrEqual(44);
+        expect(bounds.height).toBeGreaterThanOrEqual(44);
+      }
+      await expect.poll(() => group.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+      expect((await group.boundingBox())!.width).toBeLessThanOrEqual(width);
+      const { violations } = await new AxeBuilder({ page }).include('form[aria-labelledby="jezik-rada-studenta"]')
+        .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+      expect(violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
+      expect(posts).toBe(0);
+    }
+    await page.getByRole("button", { name: workLanguageException.save }).click();
+    await expect(page.getByRole("status").filter({ hasText: workLanguageException.saved.replace("{language}", names.en) })).toBeVisible();
+    expect(posts).toBe(1);
+  });
+}
