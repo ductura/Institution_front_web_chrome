@@ -618,7 +618,7 @@ export const ENTRIES = {
     prazno: () => <SegmentedControl label="Prikaz" value={null} options={[{ value: "write", label: "Pisanje" }, { value: "teacher", label: "Kako vidi nastavnik" }]} />,
     učitavanje: () => <SegmentedControl label="Prikaz" value="write" options={[{ value: "write", label: "Pisanje", disabled: true }, { value: "teacher", label: "Kako vidi nastavnik", disabled: true }]} />,
     greška: () => <SegmentedControl label="Prikaz" value="write" options={[{ value: "write", label: "Pisanje" }, { value: "teacher", label: "Kako vidi nastavnik", disabled: true }]} />,
-    puno: () => <SegmentedControl label="Prikaz" value="teacher" options={[{ value: "write", label: "Pisanje" }, { value: "teacher", label: "Kako vidi nastavnik", ariaLabel: "Kako vidi nastavnik" }]} />,
+    puno: () => <SegmentedControl slide label="Prikaz" value="teacher" options={[{ value: "write", label: "Pisanje" }, { value: "teacher", label: "Kako vidi nastavnik", ariaLabel: "Kako vidi nastavnik" }]} />,
     onemogućeno: () => <SegmentedControl label="Prikaz" value="write" options={[{ value: "write", label: "Pisanje", disabled: true }, { value: "teacher", label: "Kako vidi nastavnik", disabled: true }]} />,
   },
   PanelTabs: {

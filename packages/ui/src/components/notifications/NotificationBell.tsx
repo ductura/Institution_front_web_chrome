@@ -176,7 +176,7 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
           </button>
         </div>
         {status === "ready" && entries.length > 0 ? (
-          <SegmentedControl className={styles.filter} label={labels.filter} value={filter} onChange={(v) => setFilter(v === "unread" ? "unread" : "all")}
+          <SegmentedControl slide className={styles.filter} label={labels.filter} value={filter} onChange={(v) => setFilter(v === "unread" ? "unread" : "all")}
             options={[{ value: "all", label: labels.filterAll }, { value: "unread", label: labels.filterUnread(unread) }]} />
         ) : null}
         <div className={styles.body}>
