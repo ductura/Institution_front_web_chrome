@@ -1361,26 +1361,15 @@ button.brand {
 }
 
 /*
- * Trial (Daniel 3. 12.): soft light behind everything, so the glass has something to blur, and the page
- * as one sheet of the same glass as the rail and the notifications. Plain ground where transparency is reduced.
+ * Trial (Daniel 3. 12.): the page stands on one smooth, almost clear sheet of the rail's glass, edge to edge;
+ * no gold light fields behind it. Plain ground where transparency is reduced.
  */
 .shell:not([data-mode="mobile"]) {
+  --ambient: linear-gradient(transparent, transparent);
   isolation: isolate;
 }
 
-.shell:not([data-mode="mobile"])::before {
-  content: "";
-  position: fixed;
-  z-index: -2;
-  inset: 0;
-  pointer-events: none;
-  background:
-    radial-gradient(40vw 34vw at 80% 10%, color-mix(in oklch, var(--rail-gold) 34%, transparent), transparent 70%),
-    radial-gradient(36vw 32vw at 28% 90%, color-mix(in oklch, var(--rail-line) 22%, transparent), transparent 70%),
-    radial-gradient(30vw 28vw at 98% 94%, color-mix(in oklch, var(--rail-gold) 20%, transparent), transparent 70%);
-}
-
-/* Cards on the sheet are a thinner glass, so the light still shows through them. */
+/* Cards on the sheet are a thinner glass too. */
 @media (prefers-reduced-transparency: no-preference) {
   .shell:not([data-mode="mobile"]) .main {
     --glass-card: color-mix(in srgb, var(--card) 56%, transparent);
@@ -1394,15 +1383,9 @@ button.brand {
   /* Daniel 3. 12.: not one more frame, the background itself: edge to edge, no corners and no rim. */
   inset: 0 0 0 var(--rail-w);
   pointer-events: none;
-  background: var(--glass-fill), color-mix(in srgb, var(--glass-panel) 55%, transparent);
+  background: var(--glass-fill), color-mix(in srgb, var(--glass-panel) 30%, transparent);
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  .shell:not([data-mode="mobile"])::before {
-    display: none;
-  }
 }
 
 .narrow {
