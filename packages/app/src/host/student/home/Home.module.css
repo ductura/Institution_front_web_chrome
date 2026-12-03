@@ -1,7 +1,8 @@
 /* E-2 (VIZ-S1): the prototype's po-* blocks (Ductura_student.html, pocetna) on the shared tokens. */
-.wrap { width: 100%; max-width: 920px; margin: 0 auto; display: grid; gap: 24px; min-width: 0; }
-.hero { display: grid; gap: 6px; text-align: center; }
-.hero h1 { margin: 0; font-size: var(--fs-hero); font-weight: 400; font-family: var(--ff-display); letter-spacing: -0.015em; line-height: 1.15; color: var(--ink); }
+.wrap { width: 100%; max-width: 920px; margin: 0 auto; display: grid; gap: 20px; min-width: 0; container-type: inline-size; }
+/* The hero is one line: today's date, then the greeting beside it. */
+.hero { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; }
+.hero h1 { margin: 0; font-size: var(--fs-page); font-weight: 400; font-family: var(--ff-display); letter-spacing: -0.015em; line-height: 1.15; color: var(--ink); }
 .hero em { font-style: italic; color: var(--accent); }
 .lede { margin: 0; color: var(--ink-2); }
 .eyebrow, .meta { display: block; margin: 0; color: var(--ink-3); font-size: var(--fs-sm); }
@@ -47,7 +48,6 @@
 @keyframes skel { from { opacity: 0.55; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .skel { animation: none; } }
 @media (max-width: 640px) {
-  .hero h1 { font-size: var(--fs-page); }
   .card { padding: 16px; }
   .item { grid-template-columns: minmax(0, 1fr); }
   .itemActions { justify-content: stretch; } .itemActions > * { flex: 1; }

@@ -25,6 +25,8 @@ export const homeText = {
     filterWeek: "Ovaj tjedan",
     filterSubmitted: "Predano",
     empty: "Nema zadataka za ovaj prikaz.",
+    showAll: "Prikaži sve",
+    courseOnly: "Samo kolegij {course}",
     listLabel: "Popis zadataka",
   },
   coursesWithoutTask: "Kolegiji bez zadatka",
@@ -65,4 +67,14 @@ export const homeText = {
   icsNone: "Nema rokova za izvoz.",
   icsFailed: "Datoteku rokova nije moguće napraviti u ovom pregledniku.",
   openFor: "{action}: {title}",
+  // Raspored B: the overview beside the list (the month of deadlines, the courses, the code).
+  overview: {
+    label: "Pregled",
+    months: ["siječanj", "veljača", "ožujak", "travanj", "svibanj", "lipanj", "srpanj", "kolovoz", "rujan", "listopad", "studeni", "prosinac"],
+    weekdays: ["pon", "uto", "sri", "čet", "pet", "sub", "ned"],
+    deadline: "rok",
+    deadlinePassed: "rok je prošao",
+    courses: "Kolegiji",
+    submittedOf: "{n} od {total} predano",
+  },
 } as const;

@@ -1,3 +1,4 @@
+import { zagrebWall } from "../../../../../../src/lib/i18n/zagreb.ts";
 import type { TaskRow } from "./model";
 
 // VIZ-MOJI-ZADACI: the logic of the glass list of the home, over the rows the home already builds.
@@ -48,7 +49,68 @@ export function counts(rows: readonly Pick<TaskRow, "kind" | "dueAt">[], now: nu
   };
 }
 
-export type CourseGroup = { readonly course: string; readonly slot: number; readonly rows: readonly TaskRow[] };
+/**
+ * How near an open deadline is, for the row's colour: passed, within two days, within the week. The words
+ * stay those of `nearTag` and `deadlineTag`; a submitted row, a far or unreadable deadline has none.
+ */
+export type Urgency = "late" | "near" | "week";
+
+const NEAR_MS = 2 * 86_400_000;
+
+export function urgency(row: Pick<TaskRow, "kind" | "dueAt">, now: number): Urgency | null {
+  if (row.kind === "predano") return null;
+  const due = Date.parse(row.dueAt);
+  if (Number.isNaN(due)) return null;
+  if (due < now) return "late";
+  if (due <= now + NEAR_MS) return "near";
+  return due <= now + WEEK_MS ? "week" : null;
+}
+
+/** A course in the overview: its hue, how many tasks it has and how many of them are submitted. */
+export type CourseStat = { readonly course: string; readonly slot: number; readonly total: number; readonly submitted: number };
+
+export function courseStats(rows: readonly Pick<TaskRow, "course" | "kind">[]): CourseStat[] {
+  const stats = new Map<string, { total: number; submitted: number }>();
+  for (const row of rows) {
+    const stat = stats.get(row.course) ?? { total: 0, submitted: 0 };
+    stat.total += 1;
+    if (row.kind === "predano") stat.submitted += 1;
+    stats.set(row.course, stat);
+  }
+  return [...stats].map(([course, stat]) => ({ course, slot: courseSlot(course), ...stat }));
+}
+
+/** A month to draw, Monday first: `weeks` holds the day numbers, `null` outside the month. `month` is 1-based. */
+export type MonthGrid = { readonly year: number; readonly month: number; readonly weeks: readonly (readonly (number | null)[])[] };
+
+export function monthGrid(year: number, month: number): MonthGrid {
+  const days = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const lead = (new Date(Date.UTC(year, month - 1, 1)).getUTCDay() + 6) % 7;
+  const cells: (number | null)[] = [...Array<null>(lead).fill(null), ...Array.from({ length: days }, (_, i) => i + 1)];
+  while (cells.length % 7 !== 0) cells.push(null);
+  const weeks: (number | null)[][] = [];
+  for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
+  return { year, month, weeks };
+}
+
+/** The days of a month (Zagreb wall time) with an open deadline, each with its nearest urgency. */
+export function deadlineDays(rows: readonly Pick<TaskRow, "kind" | "dueAt">[], year: number, month: number, now: number): Map<number, Urgency | "open"> {
+  const order: readonly (Urgency | "open")[] = ["late", "near", "week", "open"];
+  const days = new Map<number, Urgency | "open">();
+  for (const row of rows) {
+    if (row.kind === "predano") continue;
+    const due = Date.parse(row.dueAt);
+    if (Number.isNaN(due)) continue;
+    const wall = zagrebWall(due);
+    if (wall.year !== year || wall.month !== month) continue;
+    const level = urgency(row, now) ?? "open";
+    const was = days.get(wall.day);
+    if (was === undefined || order.indexOf(level) < order.indexOf(was)) days.set(wall.day, level);
+  }
+  return days;
+}
+
+export type CourseGroup ={ readonly course: string; readonly slot: number; readonly rows: readonly TaskRow[] };
 
 /** The rows by course, courses in the order the read gives them (first appearance), rows in their own order. */
 export function groupByCourse(rows: readonly TaskRow[]): CourseGroup[] {

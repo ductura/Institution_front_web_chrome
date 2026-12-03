@@ -1,7 +1,5 @@
 "use client";
 
-import { Button } from "@ductura/ui";
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { appHref } from "../../../../../../src/components/index.ts";
@@ -10,20 +8,18 @@ import { readMyWorks, type WorksRead } from "../read/works.ts";
 import { createApi, signInHref } from "../../../../../../src/client/api.ts";
 import { withMentoredAssignments } from "../../../../../../src/components/student/mentored-assignments.ts";
 
-import { nextPath, type Base } from "../../../bases";
 import { LoadAlert } from "../../states/States";
 import { StudentDenied } from "../read/denied";
 import { useHost } from "../../context";
 import { CodeCard, CodeForm } from "./CodeForm";
 import { DeadlinesExport } from "./DeadlinesExport";
 import { TasksDesk } from "./TasksDesk";
-import { protoDateTime, protoToday } from "./format";
+import { protoToday } from "./format";
 import styles from "./Home.module.css";
 import { homeText as t } from "./messages.hr";
 import { readHomeExtras, serverHistory } from "../courses/read";
-import { continueRow, coursesWithoutTask, flatRows, rowRoute, type Extras, type Order, type RowKind } from "./model";
+import { coursesWithoutTask, flatRows, type Extras, type Order, type RowKind } from "./model";
 
-const dueText = protoDateTime;
 const CLOCK_REFRESH_MS = 30_000;
 
 function useHomeClock(): number | null {
@@ -55,7 +51,6 @@ function Hero({ now }: { now: number | null }) {
     <div className={styles.hero}>
       <span className={styles.meta}>{today}</span>
       <h1>{t.heading} <em>{t.headingEm}</em></h1>
-      <p className={styles.lede}>{t.lede}</p>
     </div>
   );
 }
@@ -95,14 +90,13 @@ function CoursesWithoutTask({ courses }: { courses: readonly MyCourse[] }) {
 }
 
 /**
- * E-2 "Početna" (WEB-2102, S-02): "nastavak rada", the flat "Moji zadaci" and the
- * code card, over student.assignments.get and student.assignment-work.get. A state
+ * E-2 "Početna" (WEB-2102, S-02): the flat "Moji zadaci" with the work to continue on top, and
+ * beside it the overview with the code card, over student.assignments.get and student.assignment-work.get. A state
  * the work-state read did not give is not guessed: those rows are "zadatak" or
  * "obavijest". The error state asks again with a real re-read.
  */
 export function HomePage() {
   const { base } = useHost();
-  const router = useRouter();
   const now = useHomeClock();
   const [read, setRead] = useState<WorksRead | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -127,7 +121,6 @@ export function HomePage() {
       .then((result) => { if (live) setExtras(result); }).catch(() => undefined);
     return () => { live = false; };
   }, [read]);
-  const go = (route: string) => router.push(nextPath(base, route));
 
   let body;
   if (read === null || now === null) {
@@ -154,23 +147,10 @@ export function HomePage() {
   } else if (read.courses.length === 0) body = <Empty />;
   else {
     const rows = flatRows(read.courses, read.states, extras);
-    const current = continueRow(rows);
     body = rows.length === 0 ? <CoursesWithoutTask courses={coursesWithoutTask(read.courses)} /> : (
-      <>
-        {current === null ? null : (
-          <section className={styles.continue} aria-labelledby="po-n">
-            <span className={styles.eyebrow}><span>{current.typeLabel}</span><span>{current.course}</span></span>
-            <b id="po-n">{current.title}</b>
-            <span className={`${styles.meta} ${styles.parts}`}><span>{t.continueMeta}</span>{dueText(current.dueAt) === "" ? null : <span>{t.due.replace("{due}", dueText(current.dueAt))}</span>}</span>
-            <Button aria-label={t.openFor.replace("{action}", t.openWork).replace("{title}", current.title)}
-              onClick={() => go(rowRoute(current))}>{t.openWork}</Button>
-          </section>
-        )}
-        <TasksDesk rows={rows} now={now} base={base} order={order} onOrder={setOrder}>
-          <DeadlinesExport rows={rows} />
-        </TasksDesk>
-        <CodeCard />
-      </>
+      <TasksDesk rows={rows} now={now} base={base} order={order} onOrder={setOrder} footer={<CodeCard />}>
+        <DeadlinesExport rows={rows} />
+      </TasksDesk>
     );
   }
   return (
