@@ -9,6 +9,7 @@ import {
   groupStartsOpen, isSnapped, isWide, keyWidth, markHidden, modeForWidth, nextLastWide, railValueText, readMemory, settleWidth,
   startWidth, toggledWidth, widthChange, writeMemory, type RailMode,
 } from "./rail";
+import { RailArt } from "./rail-art";
 import { DucturaMark, RailIcon, railIconFor } from "./rail-icons";
 import styles from "./SideShell.module.css";
 
@@ -431,7 +432,7 @@ export function SideShell({
       <a key={item.href} href={item.href} aria-current={current === item.href ? "page" : undefined}
         style={{ "--i": order.get(item.href) ?? 0 } as CSSProperties} {...flyoutEvents(item.label)}>
         <span className={styles.ico}>
-          <RailIcon name={railIconFor(item.href)} className={styles.icon} />
+          <RailArt name={railIconFor(item.href)} className={styles.art} />
           {text !== "" ? <Badge count={count} tone={item.tone ?? "gold"} className={styles.badge ?? ""} /> : null}
         </span>
         <span className={styles.label}>{item.label}</span>
@@ -501,7 +502,7 @@ export function SideShell({
             {rail ? (
               <>
                 <button type="button" className={styles.fold} aria-label={wideLabel} onClick={() => commit(toggledWidth(widthRef.current, lastWideRef.current))}>
-                  <RailIcon name={wide ? "collapse" : "expand"} className={styles.icon} />
+                  <RailArt name={wide ? "collapse" : "expand"} className={styles.art} />
                   <span className={styles.label}>{wideLabel}</span>
                 </button>
                 {hasMenu ? (

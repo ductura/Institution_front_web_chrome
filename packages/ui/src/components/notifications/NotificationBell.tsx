@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 
+import { RailArt } from "../side-shell/rail-art";
 import { RailIcon, type RailIconName } from "../side-shell/rail-icons";
 import { SegmentedControl } from "../segmented/SegmentedControl";
 import { announcement, badgeText, groupEntries, type NotificationGroup } from "./notification-logic";
@@ -162,7 +163,7 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
       <button ref={bell} type="button" className={styles.button} aria-haspopup="dialog" aria-expanded={open} aria-controls={panelId}
         aria-label={unread > 0 ? labels.buttonWithCount(unread) : labels.button} onClick={toggle}>
         <span className={styles.ico}>
-          <RailIcon name="bell" className={styles.icon} />
+          <RailArt name="bell" className={styles.art} />
           {badge !== "" && <span className={styles.badge} aria-hidden="true">{badge}</span>}
         </span>
         <span className={styles.label} aria-hidden="true">{labels.button}</span>

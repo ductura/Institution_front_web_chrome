@@ -334,19 +334,26 @@
   position: relative;
   display: inline-flex;
   flex: none;
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
 }
 
-.ico:has(.badge) .icon {
-  -webkit-mask-image: radial-gradient(circle 11.5px at 20px 1px, transparent 98%, #000 100%);
-  mask-image: radial-gradient(circle 11.5px at 20px 1px, transparent 98%, #000 100%);
+/* A place in two tones (rail-art.tsx): 24 px, its own colours. */
+.art {
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+
+.ico:has(.badge) .art {
+  -webkit-mask-image: radial-gradient(circle 11.5px at 24px 1px, transparent 98%, #000 100%);
+  mask-image: radial-gradient(circle 11.5px at 24px 1px, transparent 98%, #000 100%);
 }
 
 .badge {
   position: absolute;
   top: -8px;
-  left: 11px;
+  left: 15px;
   display: grid;
   place-items: center;
   box-sizing: border-box;

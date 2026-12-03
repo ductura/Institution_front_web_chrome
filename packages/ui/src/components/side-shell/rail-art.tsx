@@ -1,0 +1,121 @@
+import { useId, type ReactNode } from "react";
+import { RailIcon, type RailIconName } from "./rail-icons";
+
+// The rail's places in two tones (DIZ-IKONE-TRAKA, Daniel 3. 12.): filled shapes on a 24 px grid, a light
+// back and a deep front, after the sample ikone-prijedlog-3011. Only the rail uses them; the editor keeps
+// its own set (icons/) and the small controls (chevron, close, theme) keep the stroke icons.
+
+type Tone = "indigo" | "teal" | "coral" | "amber";
+
+// Each tone: the light back (from, to) and the deep front.
+const TONES: Record<Tone, readonly [string, string, string]> = {
+  indigo: ["#a99cf6", "#7d6ee8", "#4a3fb5"],
+  teal: ["#7fd9c2", "#3fb39a", "#1d7466"],
+  coral: ["#f8a49a", "#ec7070", "#b23a4c"],
+  amber: ["#f5cf7c", "#e0a043", "#9a5b22"],
+};
+
+type Art = { tone: Tone; draw: (back: string, front: string) => ReactNode };
+
+const ART: Partial<Record<RailIconName, Art>> = {
+  tasks: { tone: "indigo", draw: (b, f) => <>
+    <rect x="3" y="3" width="18" height="18" rx="4" fill={b} />
+    <path d="m6.5 8.5 1.6 1.6 3-3M6.5 15.5l1.6 1.6 3-3" fill="none" stroke={f} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M13.5 9h4M13.5 16h4" stroke="#fff" strokeOpacity=".9" strokeWidth="2" strokeLinecap="round" />
+  </> },
+  courses: { tone: "teal", draw: (b, f) => <>
+    <path d="M2 5.5C2 4.7 2.7 4 3.5 4H8a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H3.5C2.7 18 2 17.3 2 16.5z" fill={f} />
+    <path d="M22 5.5c0-.8-.7-1.5-1.5-1.5H16a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h5.5c.8 0 1.5-.7 1.5-1.5z" fill={b} />
+    <path d="M15 9h4M15 12.5h4M5 9h4M5 12.5h4" stroke="#fff" strokeOpacity=".85" strokeWidth="1.5" strokeLinecap="round" />
+  </> },
+  works: { tone: "indigo", draw: (b, f) => <>
+    <path d="M6 2h8l6 6v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z" fill={b} />
+    <path d="M14 2v4.5c0 .8.7 1.5 1.5 1.5H20z" fill={f} />
+    <path d="M8 12.5h8M8 16.5h5" stroke={f} strokeWidth="2" strokeLinecap="round" />
+  </> },
+  workspace: { tone: "amber", draw: (b, f) => <>
+    <path d="M8.5 7V5a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v2" fill="none" stroke={f} strokeWidth="2" />
+    <rect x="2" y="6.5" width="20" height="14" rx="3" fill={b} />
+    <path d="M2 12.5h20" stroke={f} strokeWidth="1.5" />
+    <rect x="10" y="10.5" width="4" height="4" rx="1" fill={f} />
+  </> },
+  enroll: { tone: "indigo", draw: (b, f) => <>
+    <rect x="9" y="2.5" width="6" height="19" rx="2" fill={b} />
+    <rect x="2.5" y="9" width="19" height="6" rx="2" fill={f} />
+  </> },
+  fast: { tone: "amber", draw: (b, f) => <>
+    <path d="M13.5 2 4 13.5h7L9.5 22 20 9.5h-7z" fill={b} />
+    <path d="M13.5 2 11 13.5H4zM9.5 22 13 9.5h7z" fill={f} fillOpacity=".55" />
+  </> },
+  people: { tone: "teal", draw: (b, f) => <>
+    <circle cx="16.5" cy="7.5" r="3" fill={b} />
+    <path d="M12.5 20v-1.5a4.5 4.5 0 0 1 4-4.5 4.5 4.5 0 0 1 5 4.5V20z" fill={b} />
+    <circle cx="9" cy="7" r="4" fill={f} />
+    <path d="M2 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2z" fill={f} />
+  </> },
+  summary: { tone: "teal", draw: (b, f) => <>
+    <rect x="3" y="3" width="18" height="18" rx="4" fill={b} />
+    <path d="M8 16.5v-3M12 16.5v-9M16 16.5v-6" stroke={f} strokeWidth="2.5" strokeLinecap="round" />
+  </> },
+  institution: { tone: "indigo", draw: (b, f) => <>
+    <path d="M12 2.5 2.5 8h19z" fill={f} />
+    <rect x="4" y="9.5" width="16" height="9" fill={b} />
+    <path d="M7.5 10v8M12 10v8M16.5 10v8" stroke={f} strokeWidth="2" />
+    <rect x="2.5" y="19" width="19" height="2.5" rx="1" fill={f} />
+  </> },
+  rules: { tone: "amber", draw: (b, f) => <>
+    <path d="M2 15.5 5 8l3 7.5a3.5 3.5 0 0 1-6 0zM16 15.5 19 8l3 7.5a3.5 3.5 0 0 1-6 0z" fill={b} />
+    <path d="M12 3v17M4 7h16M8 21h8" stroke={f} strokeWidth="2" strokeLinecap="round" />
+    <circle cx="12" cy="4" r="2" fill={f} />
+  </> },
+  archive: { tone: "teal", draw: (b, f) => <>
+    <path d="M4 9h16v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" fill={b} />
+    <rect x="2" y="3" width="20" height="6" rx="1.5" fill={f} />
+    <path d="M10 13h4" stroke={f} strokeWidth="2" strokeLinecap="round" />
+  </> },
+  database: { tone: "indigo", draw: (b, f) => <>
+    <path d="M3 5v14c0 1.7 4 3 9 3s9-1.3 9-3V5z" fill={b} />
+    <path d="M3 12c0 1.7 4 3 9 3s9-1.3 9-3" fill="none" stroke={f} strokeWidth="1.5" />
+    <ellipse cx="12" cy="5" rx="9" ry="3" fill={f} />
+  </> },
+  place: { tone: "indigo", draw: (b, f) => <>
+    <circle cx="12" cy="12" r="6" fill={b} />
+    <circle cx="12" cy="12" r="2.5" fill={f} />
+  </> },
+  collapse: { tone: "indigo", draw: (b, f) => <>
+    <rect x="3" y="3" width="18" height="18" rx="4" fill={b} />
+    <path d="M7 3h2v18H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4z" fill={f} />
+    <path d="m16 15-3-3 3-3" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+  </> },
+  expand: { tone: "indigo", draw: (b, f) => <>
+    <rect x="3" y="3" width="18" height="18" rx="4" fill={b} />
+    <path d="M7 3h2v18H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4z" fill={f} />
+    <path d="m13.5 9 3 3-3 3" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+  </> },
+  bell: { tone: "indigo", draw: (b, f) => <>
+    <path d="M12 2.5a6.5 6.5 0 0 0-6.5 6.5c0 4.5-1.4 6-2.6 7.2-.6.6-.2 1.8.7 1.8h16.8c.9 0 1.3-1.2.7-1.8-1.2-1.2-2.6-2.7-2.6-7.2A6.5 6.5 0 0 0 12 2.5z" fill={b} />
+    <path d="M9.5 19.5a2.5 2.5 0 0 0 5 0z" fill={TONES.amber[1]} />
+    <path d="M8.5 8.5a3.5 3.5 0 0 1 3.5-3.5" fill="none" stroke="#fff" strokeOpacity=".7" strokeWidth="1.5" strokeLinecap="round" />
+    <circle cx="12" cy="2.5" r="1.5" fill={f} />
+  </> },
+};
+
+/** A place of the rail in two tones; a name without a drawing falls back to the stroke icon. */
+export function RailArt({ name, className }: { name: RailIconName; className?: string | undefined }) {
+  const id = useId();
+  const art = ART[name];
+  if (art === undefined) return <RailIcon name={name} className={className} />;
+  const [from, to, front] = TONES[art.tone];
+  const back = `rail-art${id.replace(/:/g, "")}`;
+  return (
+    <svg className={className} viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false" data-art={name}>
+      <defs>
+        <linearGradient id={back} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor={from} />
+          <stop offset="1" stopColor={to} />
+        </linearGradient>
+      </defs>
+      {art.draw(`url(#${back})`, front)}
+    </svg>
+  );
+}
