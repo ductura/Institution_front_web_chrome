@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button, Card, Select } from "@ductura/ui";
 import { buildFeedbackZip, CompatError, MAX_ENTRIES, MAX_ZIP_BYTES, readDestinations, type Destination } from "./compat";
 import { downloadBlob } from "../../../../../../src/components/editor/EarlierDraft";
+import styles from "./MerlinCompatibility.module.css";
 import { compatMessages as text } from "./compat.messages.hr";
 
 type Selection = { participantId: string; file: File };
@@ -72,20 +73,20 @@ export function MerlinCompatibility() {
       <p className="note">{text.intro}</p>
       <p className="meta">{text.scope}</p>
       <p className="meta">{text.grade}</p>
-      <label>{text.template}<input type="file" accept=".zip,application/zip" disabled={busy}
+      <label className={styles.field}>{text.template}<input className={styles.file} type="file" accept=".zip,application/zip" disabled={busy}
         onChange={event => { const selected = event.currentTarget.files?.[0]; event.currentTarget.value = ""; void loadTemplate(selected); }} /></label>
       {destinations.length > 0 && <>
         <p className="meta" role="status">{text.count} {destinations.length}</p>
         <Select label={text.participant} options={[{ value: "", label: text.choose }, ...destinations.map(d => ({ value: d.id, label: `${d.label} (${d.id})` }))]}
           value={participant} onChange={event => { setParticipant(event.target.value); resetConfirmation(); }} />
-        <label>{text.feedback}<input type="file" accept=".pdf,.docx" multiple disabled={busy || !participant}
+        <label className={styles.field}>{text.feedback}<input className={styles.file} type="file" accept=".pdf,.docx" multiple disabled={busy || !participant}
           onChange={event => { const selected = Array.from(event.currentTarget.files ?? []); event.currentTarget.value = ""; addFiles(selected); }} /></label>
         {files.length > 0 && <>
-          <ul>{files.map(({ participantId, file }, index) => <li key={`${participantId}:${index}`}>
+          <ul className={styles.list}>{files.map(({ participantId, file }, index) => <li key={`${participantId}:${index}`}>
             {destinations.find(d => d.id === participantId)?.label} ({participantId}) — {file.name}{" "}
             <Button tone="secondary" disabled={busy} onClick={() => { setFiles(items => items.filter((_, i) => i !== index)); resetConfirmation(); }}>{text.remove}</Button>
           </li>)}</ul>
-          <label><input type="checkbox" checked={confirmed} disabled={busy} onChange={event => setConfirmed(event.target.checked)} /> {text.confirm}</label>
+          <label className={styles.confirm}><input type="checkbox" checked={confirmed} disabled={busy} onChange={event => setConfirmed(event.target.checked)} /> {text.confirm}</label>
           <div className="acts"><Button disabled={!confirmed || busy} busy={busy} onClick={() => void download()}>{text.download}</Button></div>
         </>}
       </>}
