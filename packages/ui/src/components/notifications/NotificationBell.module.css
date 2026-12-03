@@ -58,7 +58,11 @@
 .iconButton:focus-visible,
 .tick:focus-visible,
 .entry:focus-visible,
-.chip:focus-visible,
+.tab:focus-visible,
+.unreadOnly:focus-visible,
+.more:focus-visible,
+.menuItem:focus-visible,
+.footLink:focus-visible,
 .rest:focus-visible,
 .subEntry:focus-visible,
 .toastEntry:focus-visible,
@@ -158,8 +162,50 @@
 .head {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 16px 12px 8px 20px;
+  gap: 2px;
+  padding: 12px 8px 6px 20px;
+}
+
+/* Notifications widened (Daniel 3. 12.): the same glass, a moderate window in the middle of the page right of the folded rail, touching nothing else. */
+.panel[data-big="true"] {
+  --nb-side: 24px;
+  top: 50%;
+  right: auto;
+  bottom: auto;
+  left: calc(64px + (100vw - 64px) / 2);
+  width: min(720px, calc(100vw - 64px - 48px));
+  height: min(620px, calc(100dvh - 48px));
+  transform: translate(-50%, -50%);
+}
+
+.panel[data-big="true"] .head {
+  padding: 18px calc(var(--nb-side) - 8px) 10px var(--nb-side);
+}
+
+.panel[data-big="true"] .title {
+  font-size: 18px;
+}
+
+.panel[data-big="true"] .tabs {
+  justify-content: flex-start;
+  gap: 20px;
+  padding: 0 var(--nb-side);
+}
+
+.panel[data-big="true"] .body {
+  padding: 0 calc(var(--nb-side) - 12px) 16px;
+}
+
+.panel[data-big="true"] .foot {
+  padding-inline: var(--nb-side);
+}
+
+@media (max-width: 767.98px) {
+  .panel[data-big="true"] {
+    left: 50%;
+    width: calc(100vw - 16px);
+    height: calc(100dvh - 16px);
+  }
 }
 
 .title {
@@ -191,23 +237,136 @@
   color: var(--ink);
 }
 
-.panel .filter {
-  margin: 0 20px 4px;
-  border-radius: 12px;
-}
-
-.panel .filter button {
-  flex: 1;
-  justify-content: center;
-  min-height: 34px;
+/* "Nepročitane" in the head: a word and a small switch, not a second row. */
+.unreadOnly {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  margin-right: 2px;
   padding: 0 8px;
-  border-radius: 9px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
   color: var(--ink-2);
+  font: 400 12px / 1 var(--ff-ui);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
 }
 
-.panel .filter button[aria-pressed="true"] {
+.unreadOnly:hover {
+  background: var(--hover);
   color: var(--ink);
+}
+
+.switch {
+  position: relative;
+  flex: none;
+  width: 26px;
+  height: 15px;
+  border-radius: 8px;
+  background: color-mix(in oklch, var(--ink) 22%, transparent);
+}
+
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--glass-solid, #fff);
+}
+
+.unreadOnly[aria-pressed="true"] {
+  color: var(--ink);
+}
+
+.unreadOnly[aria-pressed="true"] .switch {
+  background: var(--nb-blue);
+}
+
+.unreadOnly[aria-pressed="true"] .switch::after {
+  transform: translateX(11px);
+}
+
+/* Layout A (Daniel 3. 12.): the kinds as words with their sign, the chosen one underlined in graphite; the row scrolls sideways when it does not fit. */
+.tabs {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  margin: 0;
+  padding: 0 14px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  box-shadow: inset 0 -1px 0 color-mix(in oklch, var(--ink) 10%, transparent);
+}
+
+.tab {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  justify-content: center;
+  min-width: 34px;
+  min-height: 36px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--ink-2);
+  font: 400 12.5px / 1 var(--ff-ui);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tab:hover {
+  color: var(--ink);
+}
+
+.tab[aria-pressed="true"] {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.tab[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--ink);
+}
+
+.tabIcon {
+  width: 18px;
+  height: 18px;
+}
+
+/* In the side panel every kind fits in one row: the sign and the count, the word in the tip and for a screen reader; over the whole page the words show. */
+.panel:not([data-big="true"]) .tabIcon + .tabWord {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.tab:not([aria-pressed="true"]) .tabIcon {
+  opacity: 0.75;
+}
+
+.tabCount {
+  align-self: flex-start;
+  margin-top: 8px;
+  color: var(--ink-2);
+  font: 600 10px / 1 var(--ff-ui);
+  font-variant-numeric: tabular-nums;
 }
 
 .body {
@@ -225,15 +384,15 @@
 }
 
 .groupName {
-  margin: 14px 12px 6px;
+  margin: 12px 12px 2px;
   color: var(--ink-2);
-  font: 500 12px / 1.3 var(--ff-ui);
-  letter-spacing: 0.02em;
+  font: 600 11px / 1.3 var(--ff-ui);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
 }
 
 .list {
   display: grid;
-  gap: 6px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -243,43 +402,52 @@
   position: relative;
 }
 
-/* Every line is a tile (layout A, Daniel 3. 12.): the kind in two tones, the text the whole width, and under it the time, a dot and the word for an unread one. */
+.item + .item {
+  box-shadow: 0 -1px 0 color-mix(in oklch, var(--ink) 7%, transparent);
+}
+
+/* A compact line (Daniel 3. 12.): no tile, the kind small on the left, the text and under it the time; an unread line has a blue bar on its left edge. */
 .entry {
+  position: relative;
   display: grid;
-  grid-template-columns: 36px minmax(0, 1fr);
+  grid-template-columns: 24px minmax(0, 1fr);
   grid-template-areas: "kind text" "kind meta";
-  gap: 4px 12px;
-  padding: 10px 12px;
-  border-radius: 14px;
-  background: color-mix(in oklch, var(--ink) 4%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--ink) 8%, transparent);
+  gap: 1px 10px;
+  padding: 8px 64px 8px 12px;
+  border-radius: 10px;
   color: var(--ink);
   text-decoration: none;
 }
 
-.entry[data-read="false"] {
-  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--nb-blue) 45%, transparent);
+.entry[data-read="false"]::before {
+  content: "";
+  position: absolute;
+  top: 9px;
+  bottom: 9px;
+  left: 0;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--nb-blue);
 }
 
 .entry:hover {
-  background: color-mix(in oklch, var(--ink) 8%, transparent);
+  background: color-mix(in oklch, var(--ink) 5%, transparent);
 }
 
 .kind {
   grid-area: kind;
   display: grid;
   place-items: center;
-  align-self: start;
-  width: 36px;
-  height: 36px;
+  align-self: center;
+  width: 24px;
+  height: 24px;
   position: relative;
-  margin-top: -2px;
   color: var(--ink-2);
 }
 
 .kindIcon {
-  width: 28px;
-  height: 28px;
+  width: 22px;
+  height: 22px;
 }
 
 /* A read line keeps its kind, quieter. */
@@ -289,8 +457,12 @@
 
 .text {
   grid-area: text;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   color: var(--ink-2);
-  font: 400 14px / 1.35 var(--ff-ui);
+  font: 400 13px / 1.35 var(--ff-ui);
   overflow-wrap: anywhere;
 }
 
@@ -301,7 +473,7 @@
 
 .when {
   color: var(--ink-2);
-  font: 400 12px / 1.6 var(--ff-ui);
+  font: 400 11.5px / 1.5 var(--ff-ui);
   font-variant-numeric: tabular-nums;
 }
 
@@ -309,79 +481,136 @@
   grid-area: meta;
   display: flex;
   align-items: center;
-  gap: 6px;
-  min-height: 20px;
+  gap: 8px;
+  min-height: 17px;
 }
 
+/* An unread line: the bar shows it, the word says it to a screen reader. */
 .fresh {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-left: auto;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .unread {
-  color: var(--nb-blue);
-  font: 600 12px / 1.3 var(--ff-ui);
+  font-weight: 600;
 }
 
 .dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--nb-blue);
+  display: none;
 }
 
-/* The tick of an unread line appears on hover or focus, over the word and the dot; the time stays. */
-.tick {
+/* The tick and the "…" of a line, on its right; they show on hover or focus (always on a touch screen). */
+.actions {
   position: absolute;
+  top: 50%;
   right: 6px;
-  bottom: 5px;
+  display: flex;
+  gap: 2px;
+  transform: translateY(-50%);
+}
+
+.item:has(.rest) .actions {
+  top: 22px;
+}
+
+.tick,
+.more {
   display: grid;
   place-items: center;
   width: 28px;
   height: 28px;
   padding: 0;
   border: 0;
-  border-radius: 10px;
-  background: color-mix(in oklch, var(--ink) 14%, var(--glass-solid, transparent));
-  color: var(--ink);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-2);
   cursor: pointer;
   opacity: 0;
 }
 
+.tick .icon,
+.more .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.tick:hover,
+.more:hover,
+.more[aria-expanded="true"] {
+  background: color-mix(in oklch, var(--ink) 9%, transparent);
+  color: var(--ink);
+}
+
 .item:hover .tick,
-.item:focus-within .tick {
+.item:focus-within .tick,
+.item:hover .more,
+.item:focus-within .more,
+.more[aria-expanded="true"] {
   opacity: 1;
 }
 
-.item:hover .fresh,
-.item:focus-within .fresh {
-  visibility: hidden;
+@media (hover: none) {
+  .tick,
+  .more {
+    opacity: 1;
+  }
 }
 
-@media (hover: none) {
-  .tick {
-    opacity: 1;
-    position: static;
-    margin: 0;
-  }
+/* What the "…" offers: hide this line, stop showing its kind, or show it again. */
+.menu {
+  position: absolute;
+  z-index: 2;
+  top: calc(50% + 16px);
+  right: 6px;
+  display: grid;
+  min-width: 200px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--glass-fill), var(--glass-bar);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: inset 0 0 0 1px var(--glass-rim), var(--glass-float);
+}
 
-  .item:has(.tick) {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-  }
+.menuItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  font: 400 13px / 1.2 var(--ff-ui);
+  text-align: left;
+  cursor: pointer;
+}
 
-  .item:has(.tick) .entry {
-    flex: 1;
-    min-width: 0;
-  }
+.menuItem:hover {
+  background: color-mix(in oklch, var(--ink) 7%, transparent);
+}
 
-  .item:hover .fresh,
-  .item:focus-within .fresh {
-    visibility: visible;
-  }
+.menuItem .icon {
+  width: 16px;
+  height: 16px;
+  color: var(--ink-2);
+}
+
+/* A hidden line, while the hidden ones are shown: quieter, with a word. */
+.item[data-hidden="true"] .entry {
+  opacity: 0.55;
+}
+
+.hiddenMark {
+  grid-area: meta;
+  justify-self: end;
+  color: var(--ink-2);
+  font: 600 11px / 1.5 var(--ff-ui);
 }
 
 .note {
@@ -413,70 +642,64 @@
   margin-bottom: 10px;
 }
 
+/* The foot in one row: what is hidden on the left, "Označi sve pročitanim" on the right. */
 .foot {
-  padding: 10px 12px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px 8px 20px;
   box-shadow: inset 0 1px 0 color-mix(in oklch, var(--ink) 10%, transparent);
 }
 
-.markAll {
-  display: flex;
+.hiddenNote {
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 8px;
-  width: 100%;
-  height: 40px;
+  gap: 4px;
+  color: var(--ink-2);
+  font: 400 12px / 1 var(--ff-ui);
+}
+
+.footLink {
+  min-height: 28px;
+  padding: 0 6px;
   border: 0;
-  border-radius: 12px;
-  background: color-mix(in oklch, var(--ink) 6%, transparent);
+  border-radius: 6px;
+  background: transparent;
   color: var(--ink);
-  font: 500 13px / 1 var(--ff-ui);
+  font: 600 12px / 1 var(--ff-ui);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklch, var(--ink) 30%, transparent);
+  text-underline-offset: 3px;
   cursor: pointer;
 }
 
-.markAll:hover {
-  background: color-mix(in oklch, var(--ink) 11%, transparent);
+.footLink:hover {
+  background: var(--hover);
 }
 
-/* Chips by kind (Daniel 3. 12.): only the kinds the list has, each with its two-tone sign. */
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 4px 20px 2px;
-}
-
-.chip {
+.markAll {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 30px;
-  padding: 0 12px;
+  min-height: 32px;
+  margin-left: auto;
+  padding: 0 10px;
   border: 0;
-  border-radius: 15px;
-  background: color-mix(in oklch, var(--ink) 6%, transparent);
-  color: var(--ink-2);
-  font: 500 12px / 1 var(--ff-ui);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  font: 500 12.5px / 1 var(--ff-ui);
   cursor: pointer;
 }
 
-.chip:has(.chipIcon) {
-  padding-left: 7px;
+.markAll .icon {
+  width: 16px;
+  height: 16px;
 }
 
-.chip:hover {
-  background: color-mix(in oklch, var(--ink) 11%, transparent);
-  color: var(--ink);
-}
-
-.chip[aria-pressed="true"] {
-  background: color-mix(in oklch, var(--nb-blue) 18%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--nb-blue) 50%, transparent);
-  color: var(--ink);
-}
-
-.chipIcon {
-  width: 18px;
-  height: 18px;
+.markAll:hover {
+  background: color-mix(in oklch, var(--ink) 7%, transparent);
 }
 
 /* A card that holds several lines about the same thing: the number on the sign, the rest under it. */
@@ -502,7 +725,7 @@
   align-items: center;
   gap: 4px;
   min-height: 28px;
-  margin: 2px 0 0 52px;
+  margin: -4px 0 4px 40px;
   padding: 0 8px 0 4px;
   border: 0;
   border-radius: 8px;
@@ -529,7 +752,7 @@
 .sub {
   display: grid;
   gap: 4px;
-  margin: 4px 0 0 48px;
+  margin: 0 0 6px 40px;
   padding: 0 0 0 10px;
   box-shadow: inset 2px 0 0 color-mix(in oklch, var(--ink) 10%, transparent);
   list-style: none;
@@ -577,8 +800,8 @@
 
 .ghost {
   display: block;
-  height: 64px;
-  border-radius: 14px;
+  height: 48px;
+  border-radius: 10px;
   background: color-mix(in oklch, var(--ink) 6%, transparent);
 }
 
@@ -649,13 +872,20 @@
     transition: background-color 0.2s ease, color 0.2s ease;
   }
 
-  .tick {
-    transition: opacity 0.2s ease;
+  .tick,
+  .more {
+    transition: opacity 0.2s ease, background-color 0.2s ease;
   }
 
-  .chip,
+  .tab,
+  .menuItem,
+  .footLink,
   .rest {
     transition: background-color 0.2s ease, color 0.2s ease;
+  }
+
+  .switch::after {
+    transition: transform 0.2s var(--nb-in), background-color 0.2s ease;
   }
 
   .restIcon {

@@ -13,6 +13,13 @@ const labels: NotificationBellLabels = {
   kinds: { assignment: "Verzije", deadline: "Rokovi", comment: "Komentari", submission: "Predaje", course: "Kolegiji", questionnaire: "Upitnici" },
   count: (n) => `${n} obavijesti`, showRest: (n) => `Prikaži još ${n}`, hideRest: "Sakrij",
   dueIn: (days) => (days === 0 ? "Rok je danas" : `Još ${days} dana`), toastClose: "Zatvori",
+  popOut: "Proširi na cijelu stranicu", popIn: "Vrati u bočnu ploču", more: (text) => `Mogućnosti: ${text}`, hideOne: "Sakrij ovu obavijest",
+  muteKind: {
+    assignment: "Ne prikazuj verzije", deadline: "Ne prikazuj rokove", comment: "Ne prikazuj komentare",
+    submission: "Ne prikazuj predaje", course: "Ne prikazuj kolegije", questionnaire: "Ne prikazuj upitnike",
+  },
+  restore: "Ponovno prikaži", hiddenMark: "Skriveno", hiddenCount: (n) => `Skriveno: ${n}`,
+  showHidden: "Prikaži skrivene", concealHidden: "Sakrij skrivene",
 };
 const entry = (id: string, read: boolean) => ({ id, text: "Novi komentar na radu", when: "3. 11. 2026.", read, href: `/rad/${id}` });
 
@@ -79,7 +86,7 @@ describe("groupOf (the person's day in Zagreb)", () => {
 
 describe("NotificationBell panel", () => {
   const now = new Date("2026-11-30T10:00:00.000Z");
-  const dated = (id: string, read: boolean, at: string, kind?: "comment") => ({ ...entry(id, read), at, kind });
+  const dated = (id: string, read: boolean, at: string, kind?: "comment" | "submission") => ({ ...entry(id, read), at, kind });
   const html = (props: Partial<Parameters<typeof NotificationBell>[0]>) =>
     renderToStaticMarkup(<NotificationBell entries={[]} unread={0} status="ready" labels={labels} onOpenEntry={() => {}} now={now} {...props} />);
 
@@ -93,13 +100,13 @@ describe("NotificationBell panel", () => {
   it("groups the lines by day under headings and offers the choice and mark-all", () => {
     const out = html({
       defaultOpen: true, unread: 2, onMarkAll: () => {}, onMarkRead: () => {},
-      entries: [dated("a", false, "2026-11-30T09:00:00.000Z", "comment"), dated("b", false, "2026-11-29T12:00:00.000Z"), dated("c", true, "2026-11-01T12:00:00.000Z")],
+      entries: [dated("a", false, "2026-11-30T09:00:00.000Z", "comment"), dated("b", false, "2026-11-29T12:00:00.000Z", "submission"), dated("c", true, "2026-11-01T12:00:00.000Z")],
     });
     expect(out).toContain('data-open="true"');
     for (const word of ["Danas", "Jučer", "Ranije", "Sve", "Nepročitane (2)", "Označi sve pročitanim"]) expect(out).toContain(word);
     expect(out).toContain('aria-pressed="true"');
     // One tick per unread line, named from its text.
-    expect(out.match(/Označi pročitanom: /g)).toHaveLength(2);
+    expect(out.match(/aria-label="Označi pročitanom: /g)).toHaveLength(2);
   });
   it("draws each kind in two tones like the rail, with the time in the row under the text", () => {
     const out = html({ defaultOpen: true, unread: 1, entries: [dated("a", false, "2026-11-30T09:00:00.000Z", "comment"), dated("b", true, "2026-11-01T12:00:00.000Z")] });
@@ -170,6 +177,19 @@ describe("NotificationBell additions (Daniel 3. 12.)", () => {
     expect(out).toContain("3 obavijesti");
     expect(out).toContain("Prikaži još 2");
     expect(out).toContain('aria-expanded="false"');
+  });
+  it("offers the window and, for each line, a menu named from its text", () => {
+    const out = html({ entries: [line("a", false, "comment"), line("b", true, "submission")], unread: 1 });
+    expect(out).toContain('aria-label="Proširi na cijelu stranicu"');
+    expect(out).toContain('aria-label="Mogućnosti: Obavijest a"');
+    expect(out).toContain('aria-label="Mogućnosti: Obavijest b"');
+    // In the side panel a kind tab names itself in its tip too.
+    expect(out).toContain('title="Komentari"');
+  });
+  it("shows the kinds as tabs with the unread count above the word", () => {
+    const out = html({ entries: [line("a", false, "comment"), line("b", false, "comment"), line("c", true, "submission")], unread: 2 });
+    expect(out).toMatch(/Komentari<\/span><sup[^>]*>2<\/sup>/);
+    expect(out).not.toMatch(/Predaje<\/span><sup/);
   });
   it("counts the days to an unread reminder's deadline", () => {
     const out = html({ entries: [line("a", false, "deadline", "/z/1", { due: "2026-12-03T10:00:00.000Z" })], unread: 1 });

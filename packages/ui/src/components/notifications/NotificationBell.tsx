@@ -5,7 +5,6 @@ import { createPortal } from "react-dom";
 
 import { RailArt } from "../side-shell/rail-art";
 import { RailIcon, type RailIconName } from "../side-shell/rail-icons";
-import { SegmentedControl } from "../segmented/SegmentedControl";
 import { announcement, badgeText, bundleEntries, daysUntil, groupEntries, type Bundle, type NotificationGroup } from "./notification-logic";
 import styles from "./NotificationBell.module.css";
 
@@ -80,6 +79,20 @@ export type NotificationBellLabels = {
   dueIn: (days: number) => string;
   /** The close button of the short card in the corner. */
   toastClose: string;
+  /** The button that opens the list in a larger window on the middle of the screen, and the one that puts it back. */
+  popOut: string;
+  popIn: string;
+  /** The "…" of one line, from the line's text, and what it offers: hide this line, stop showing its kind, show it again. */
+  more: (text: string) => string;
+  hideOne: string;
+  muteKind: Record<NotificationKind, string>;
+  restore: string;
+  /** The word on a hidden line while the hidden ones are shown. */
+  hiddenMark: string;
+  /** The foot's note on what is hidden, and its button. */
+  hiddenCount: (n: number) => string;
+  showHidden: string;
+  concealHidden: string;
 };
 
 export type NotificationBellProps = {
@@ -110,7 +123,35 @@ const CALM = "(prefers-reduced-motion: reduce)";
 const LEAVE_MS = 320;
 const TOAST_MS = 5000;
 
+/** What the person hid stays in this browser (no route keeps it on the server yet). */
+const HIDDEN_KEY = "ductura.obavijesti.skriveno";
+
 const calm = () => typeof window !== "undefined" && window.matchMedia(CALM).matches;
+
+type Hidden = { ids: ReadonlySet<string>; kinds: ReadonlySet<NotificationKind> };
+const NOTHING_HIDDEN: Hidden = { ids: new Set(), kinds: new Set() };
+
+function readHidden(): Hidden {
+  try {
+    const raw: unknown = JSON.parse(window.localStorage.getItem(HIDDEN_KEY) ?? "null");
+    if (typeof raw !== "object" || raw === null) return NOTHING_HIDDEN;
+    const { ids, kinds } = raw as { ids?: unknown; kinds?: unknown };
+    const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+    return { ids: new Set(strings(ids)), kinds: new Set(strings(kinds).filter((k): k is NotificationKind => k in KIND_ICON)) };
+  } catch {
+    return NOTHING_HIDDEN;
+  }
+}
+
+const hiddenIn = (hidden: Hidden, e: NotificationEntry) => hidden.ids.has(e.id) || (e.kind !== undefined && hidden.kinds.has(e.kind));
+
+function keepHidden(hidden: Hidden) {
+  try {
+    window.localStorage.setItem(HIDDEN_KEY, JSON.stringify({ ids: [...hidden.ids], kinds: [...hidden.kinds] }));
+  } catch {
+    // A browser that keeps nothing still hides for this visit.
+  }
+}
 
 /**
  * The bell of the glass rail (WEB-1702, VIZ-OBAVIJESTI): the last place above the avatar, with a blue
@@ -131,14 +172,36 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const [ring, setRing] = useState(false);
   const [toast, setToast] = useState<NotificationEntry | null>(null);
+  const [big, setBig] = useState(false);
+  const [hidden, setHidden] = useState<Hidden>(NOTHING_HIDDEN);
+  const [showHidden, setShowHidden] = useState(false);
+  const [menu, setMenu] = useState<string | null>(null);
   const root = useRef<HTMLSpanElement>(null);
   const bell = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
   const previous = useRef<number | null>(null);
   const seen = useRef<Set<string> | null>(null);
   const userOpened = useRef(false);
   const [said, setSaid] = useState("");
   const panelId = useId();
+
+  useEffect(() => setHidden(readHidden()), []);
+  const hiddenNow = useRef(hidden);
+  hiddenNow.current = hidden;
+  const isHidden = (e: NotificationEntry) => hiddenIn(hidden, e);
+  const changeHidden = (next: Hidden) => {
+    setHidden(next);
+    keepHidden(next);
+    setMenu(null);
+  };
+  const hideBundle = (bundle: Bundle<NotificationEntry>) =>
+    changeHidden({ ids: new Set([...hidden.ids, bundle.head.id, ...bundle.rest.map((e) => e.id)]), kinds: hidden.kinds });
+  const muteKind = (k: NotificationKind) => changeHidden({ ids: hidden.ids, kinds: new Set([...hidden.kinds, k]) });
+  const restore = (bundle: Bundle<NotificationEntry>) => {
+    const lines = new Set([bundle.head.id, ...bundle.rest.map((e) => e.id)]);
+    changeHidden({ ids: new Set([...hidden.ids].filter((id) => !lines.has(id))), kinds: new Set([...hidden.kinds].filter((k) => k !== bundle.head.kind)) });
+  };
 
   useEffect(() => {
     if (status === "ready") {
@@ -155,7 +218,7 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
       seen.current = new Set(entries.map((e) => e.id));
       return;
     }
-    const fresh = entries.filter((e) => !e.read && !seen.current?.has(e.id));
+    const fresh = entries.filter((e) => !e.read && !seen.current?.has(e.id) && !hiddenIn(hiddenNow.current, e));
     for (const e of entries) seen.current.add(e.id);
     if (fresh.length > 0 && !open) setToast(fresh[0] ?? null);
   }, [entries, status, open]);
@@ -168,19 +231,24 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
 
   const close = (toBell: boolean) => {
     setOpen(false);
+    setBig(false);
+    setMenu(null);
     if (toBell) bell.current?.focus();
   };
 
-  // Esc closes; on a screen where the panel floats, a press outside it closes too (on a wide one the page stays in use beside it).
+  // Esc closes an open "…" first, then the panel; a press outside closes the window, and the panel where it floats (on a wide screen the page stays in use beside it).
   useEffect(() => {
     if (!open) return undefined;
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented || document.querySelector("dialog[open]")) return;
-      close(true);
+      if (menu !== null) setMenu(null);
+      else close(true);
     };
     const onDown = (event: PointerEvent) => {
-      if (!window.matchMedia(FLOATS_BELOW).matches) return;
-      if (event.target instanceof Node && root.current?.contains(event.target) !== true) setOpen(false);
+      if (!(event.target instanceof Node)) return;
+      if (menu !== null && !(event.target instanceof Element && event.target.closest(`.${styles.menu}, .${styles.more}`))) setMenu(null);
+      if (!big && !window.matchMedia(FLOATS_BELOW).matches) return;
+      if (panel.current?.contains(event.target) !== true && bell.current?.contains(event.target) !== true) close(false);
     };
     window.addEventListener("keydown", onKey);
     document.addEventListener("pointerdown", onDown);
@@ -188,15 +256,20 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
       window.removeEventListener("keydown", onKey);
       document.removeEventListener("pointerdown", onDown);
     };
-  }, [open]);
+  }, [open, big, menu]);
 
-  // The page makes room while the panel is open.
+  // The page makes room while the panel is open at the side; over the whole page the side bar folds instead ("prozor").
   useEffect(() => {
     const html = document.documentElement;
-    if (open) html.setAttribute(PAGE_ATTRIBUTE, "open");
+    if (open) html.setAttribute(PAGE_ATTRIBUTE, big ? "prozor" : "open");
     else html.removeAttribute(PAGE_ATTRIBUTE);
     return () => html.removeAttribute(PAGE_ATTRIBUTE);
-  }, [open]);
+  }, [open, big]);
+
+  const toggleBig = () => {
+    setBig((was) => !was);
+    heading.current?.focus();
+  };
 
   // Opened by the person: the focus goes in, to the heading (the first thing the panel says).
   useEffect(() => {
@@ -206,7 +279,8 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
   const toggle = () => {
     userOpened.current = true;
     setToast(null);
-    setOpen((was) => !was);
+    if (open) close(false);
+    else setOpen(true);
   };
 
   const keepFocus = () => {
@@ -267,10 +341,15 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
   });
 
   const today = now ?? new Date();
-  const kindsHere = KIND_ORDER.filter((k) => entries.some((e) => e.kind === k));
+  const hiddenOnes = entries.filter(isHidden);
+  const shown = showHidden ? entries : entries.filter((e) => !isHidden(e));
+  const kindsHere = KIND_ORDER.filter((k) => shown.some((e) => e.kind === k));
   const chosenKind = kind !== null && kindsHere.includes(kind) ? kind : null;
-  const kept = chosenKind === null ? entries : entries.filter((e) => e.kind === chosenKind);
-  const badge = badgeText(unread);
+  const kept = chosenKind === null ? shown : shown.filter((e) => e.kind === chosenKind);
+  // What is hidden does not call: the bell counts only the unread lines still shown.
+  const calling = Math.max(0, unread - hiddenOnes.filter((e) => !e.read).length);
+  const badge = badgeText(calling);
+  const unreadIn = (k: NotificationKind | null) => shown.filter((e) => !e.read && (k === null || e.kind === k)).length;
   const groups = groupEntries(kept, filter, today);
   let order = 0;
 
@@ -293,7 +372,7 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
   return (
     <span ref={root} className={styles.root}>
       <button ref={bell} type="button" className={styles.button} aria-haspopup="dialog" aria-expanded={open} aria-controls={panelId}
-        aria-label={unread > 0 ? labels.buttonWithCount(unread) : labels.button} onClick={toggle}
+        aria-label={calling > 0 ? labels.buttonWithCount(calling) : labels.button} onClick={toggle}
         data-rail-label={labels.button} data-rail-art="bell" data-ring={ring ? "true" : undefined} onAnimationEnd={() => setRing(false)}>
         <span className={styles.ico}>
           <RailArt name="bell" className={styles.art} />
@@ -302,11 +381,22 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
         <span className={styles.label} aria-hidden="true">{labels.button}</span>
       </button>
       <span aria-live="polite" aria-atomic="true" className={styles.live}>{said}</span>
-      <div id={panelId} className={styles.panel} role="dialog" aria-label={labels.panel} data-open={open ? "true" : "false"} inert={!open}>
+      <div ref={panel} id={panelId} className={styles.panel} role="dialog" aria-label={labels.panel}
+        data-open={open ? "true" : "false"} data-big={big ? "true" : undefined} inert={!open}>
         <div className={styles.head}>
           <h2 ref={heading} tabIndex={-1} className={styles.title}>{labels.title}</h2>
+          {status === "ready" && entries.length > 0 ? (
+            <button type="button" className={styles.unreadOnly} aria-pressed={filter === "unread"} title={labels.filter}
+              onClick={() => setFilter(filter === "unread" ? "all" : "unread")}>
+              {labels.filterUnread(unreadIn(null))}
+              <span className={styles.switch} aria-hidden="true" />
+            </button>
+          ) : null}
+          <button type="button" className={styles.iconButton} aria-label={big ? labels.popIn : labels.popOut} title={big ? labels.popIn : labels.popOut} onClick={toggleBig}>
+            <RailIcon name={big ? "collapse" : "popOut"} className={styles.icon} />
+          </button>
           {settingsHref !== undefined ? (
-            <a className={styles.iconButton} href={settingsHref} aria-label={labels.settings} title={labels.settings} onClick={() => setOpen(false)}>
+            <a className={styles.iconButton} href={settingsHref} aria-label={labels.settings} title={labels.settings} onClick={() => close(false)}>
               <RailIcon name="settings" className={styles.icon} />
             </a>
           ) : null}
@@ -314,17 +404,18 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
             <RailIcon name="close" className={styles.icon} />
           </button>
         </div>
-        {status === "ready" && entries.length > 0 ? (
-          <SegmentedControl className={styles.filter} label={labels.filter} value={filter} onChange={(v) => setFilter(v === "unread" ? "unread" : "all")}
-            options={[{ value: "all", label: labels.filterAll }, { value: "unread", label: labels.filterUnread(unread) }]} />
-        ) : null}
+        {/* Layout A (Daniel 3. 12.): underlined tabs by kind, neither pills nor boxes; in the window they stand in a column on the left. */}
         {status === "ready" && kindsHere.length > 1 ? (
-          <div className={styles.chips} role="group" aria-label={labels.kindFilter}>
-            <button type="button" className={styles.chip} aria-pressed={chosenKind === null} onClick={() => setKind(null)}>{labels.kindAll}</button>
+          <div className={styles.tabs} role="group" aria-label={labels.kindFilter}>
+            <button type="button" className={styles.tab} aria-pressed={chosenKind === null} onClick={() => setKind(null)}>
+              <span className={styles.tabWord}>{labels.kindAll}</span>
+              {unreadIn(null) > 0 ? <sup className={styles.tabCount}>{unreadIn(null)}</sup> : null}
+            </button>
             {kindsHere.map((k) => (
-              <button key={k} type="button" className={styles.chip} aria-pressed={chosenKind === k} onClick={() => setKind(chosenKind === k ? null : k)}>
-                <RailArt name={KIND_ICON[k]} className={styles.chipIcon} />
-                {labels.kinds[k]}
+              <button key={k} type="button" className={styles.tab} aria-pressed={chosenKind === k} title={big ? undefined : labels.kinds[k]} onClick={() => setKind(chosenKind === k ? null : k)}>
+                <RailArt name={KIND_ICON[k]} className={styles.tabIcon} />
+                <span className={styles.tabWord}>{labels.kinds[k]}</span>
+                {unreadIn(k) > 0 ? <sup className={styles.tabCount}>{unreadIn(k)}</sup> : null}
               </button>
             ))}
           </div>
@@ -342,6 +433,8 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
               <RailArt name="bell" className={styles.emptyIcon} />
               <p>{labels.empty}</p>
             </div>
+          ) : shown.length === 0 ? (
+            <p className={styles.note}>{labels.hiddenCount(hiddenOnes.length)}</p>
           ) : groups.length === 0 ? (
             <p className={styles.note}>{labels.allRead}</p>
           ) : (
@@ -353,8 +446,10 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
                     const entry = bundle.head;
                     const many = bundle.rest.length > 0;
                     const isOpen = expanded.has(entry.id);
+                    const lineHidden = isHidden(entry);
+                    const menuOpen = menu === entry.id;
                     return (
-                      <li key={entry.id} className={styles.item} data-read={bundle.read} data-kind={entry.kind}
+                      <li key={entry.id} className={styles.item} data-read={bundle.read} data-kind={entry.kind} data-hidden={lineHidden ? "true" : undefined}
                         data-leaving={leaving.has(entry.id) ? "true" : undefined} style={{ "--i": order++ } as CSSProperties}>
                         <a className={styles.entry} data-read={bundle.read} href={entry.href} onClick={() => openBundle(bundle)}>
                           <span className={styles.kind} aria-hidden="true">
@@ -366,11 +461,41 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
                             {many ? <span className={styles.live}>{` (${labels.count(bundle.rest.length + 1)})`}</span> : null}
                           </span>
                           {meta(entry, group.group, bundle.read)}
+                          {lineHidden ? <span className={styles.hiddenMark}>{labels.hiddenMark}</span> : null}
                         </a>
-                        {!bundle.read && onMarkRead !== undefined ? (
-                          <button type="button" className={styles.tick} aria-label={labels.markOne(entry.text)} onClick={() => markBundle(bundle)}>
-                            <RailIcon name="check" className={styles.icon} />
+                        <span className={styles.actions}>
+                          {!bundle.read && onMarkRead !== undefined ? (
+                            <button type="button" className={styles.tick} aria-label={labels.markOne(entry.text)} title={labels.markOne(entry.text)} onClick={() => markBundle(bundle)}>
+                              <RailIcon name="check" className={styles.icon} />
+                            </button>
+                          ) : null}
+                          <button type="button" className={styles.more} aria-label={labels.more(entry.text)} aria-expanded={menuOpen}
+                            onClick={() => setMenu(menuOpen ? null : entry.id)}>
+                            <RailIcon name="dots" className={styles.icon} />
                           </button>
+                        </span>
+                        {menuOpen ? (
+                          <div className={styles.menu}>
+                            {lineHidden ? (
+                              <button type="button" className={styles.menuItem} onClick={() => restore(bundle)}>
+                                <RailIcon name="back" className={styles.icon} />
+                                {labels.restore}
+                              </button>
+                            ) : (
+                              <>
+                                <button type="button" className={styles.menuItem} onClick={() => hideBundle(bundle)}>
+                                  <RailIcon name="eyeOff" className={styles.icon} />
+                                  {labels.hideOne}
+                                </button>
+                                {entry.kind !== undefined ? (
+                                  <button type="button" className={styles.menuItem} onClick={() => { if (entry.kind !== undefined) muteKind(entry.kind); }}>
+                                    <RailIcon name="bellOff" className={styles.icon} />
+                                    {labels.muteKind[entry.kind]}
+                                  </button>
+                                ) : null}
+                              </>
+                            )}
+                          </div>
                         ) : null}
                         {many ? (
                           <>
@@ -400,12 +525,22 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
             ))
           )}
         </div>
-        {status === "ready" && unread > 0 && onMarkAll !== undefined ? (
+        {status === "ready" && ((unread > 0 && onMarkAll !== undefined) || hiddenOnes.length > 0) ? (
           <div className={styles.foot}>
-            <button type="button" className={styles.markAll} onClick={() => { onMarkAll(); keepFocus(); }}>
-              <RailIcon name="checks" className={styles.icon} />
-              {labels.markAll}
-            </button>
+            {hiddenOnes.length > 0 ? (
+              <span className={styles.hiddenNote}>
+                {labels.hiddenCount(hiddenOnes.length)}
+                <button type="button" className={styles.footLink} aria-pressed={showHidden} onClick={() => setShowHidden(!showHidden)}>
+                  {showHidden ? labels.concealHidden : labels.showHidden}
+                </button>
+              </span>
+            ) : null}
+            {unread > 0 && onMarkAll !== undefined ? (
+              <button type="button" className={styles.markAll} onClick={() => { onMarkAll(); keepFocus(); }}>
+                <RailIcon name="checks" className={styles.icon} />
+                {labels.markAll}
+              </button>
+            ) : null}
           </div>
         ) : null}
       </div>
