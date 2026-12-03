@@ -341,6 +341,21 @@ describe("VIZ-TRAKA-VAL-A: header, group, badge, avatar menu, hint and marks", (
     expect(body.hasAttribute("inert")).toBe(false);
   });
 
+  it("draws the avatar as the initials, or the own photo, with the status in its corner and in words (avatar B)", () => {
+    mount({ person: { name: "Ana Ivić", role: "Student" } });
+    const face = () => avatar().firstElementChild as HTMLElement;
+    expect(face().textContent).toBe("AI");
+    expect(face().querySelector("[data-tone]")).toBeNull();
+    act(() => root!.unmount());
+    host.remove();
+    mount({ person: { name: "Ana Ivić", role: "Student", photo: "/slika.png", status: { tone: "busy", label: "Zauzeta" } } });
+    expect(face().querySelector("img")?.getAttribute("alt")).toBe("");
+    expect(face().querySelector("[data-tone]")?.getAttribute("data-tone")).toBe("busy");
+    expect(avatar().textContent).toContain(", Zauzeta");
+    act(() => face().querySelector("img")!.dispatchEvent(new Event("error")));
+    expect(face().textContent).toBe("AI");
+  });
+
   it("shows no group title when no place is grouped", () => {
     mount();
     expect(host.querySelector("nav button")).toBeNull();

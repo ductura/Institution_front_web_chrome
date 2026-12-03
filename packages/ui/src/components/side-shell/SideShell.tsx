@@ -19,8 +19,16 @@ import styles from "./SideShell.module.css";
  */
 export type SideShellItem = { href: string; label: string; group?: "more"; count?: number; tone?: "gold" | "blue" };
 
-/** The person of the avatar menu: the name from the session and the role in words. */
-export type SideShellPerson = { name: string; role: string };
+/**
+ * The person of the avatar menu: the name from the session and the role in words. Daniel 3. 12. (avatar B):
+ * the face is a two-tone monogram, or the person's own `photo`; `status` lights its corner (the app words it).
+ */
+export type SideShellPerson = {
+  name: string;
+  role: string;
+  photo?: string | null;
+  status?: { tone: "online" | "busy" | "away"; label: string } | null;
+};
 
 /** The words of the rail: the handle, the fold button, the group, the avatar menu, the marks. */
 export type SideShellRailText = typeof sideShellHr.rail;
@@ -141,6 +149,19 @@ export function initialsOf(name: string): string {
   const first = [...(words[0] ?? "")][0] ?? "";
   const last = words.length > 1 ? [...(words[words.length - 1] ?? "")][0] ?? "" : "";
   return (first + last).toLocaleUpperCase("hr");
+}
+
+/** The avatar's face: the own photo, else the initials on the teal pair, else the two-tone person; the status in its corner. */
+function Face({ person }: { person: SideShellPerson | null }) {
+  const [broken, setBroken] = useState(false);
+  const photo = person?.photo && !broken ? person.photo : null;
+  const letters = person !== null ? initialsOf(person.name) : "";
+  return (
+    <span className={styles.face} data-kind={photo !== null ? "photo" : letters !== "" ? "mono" : undefined} aria-hidden="true">
+      {photo !== null ? <img src={photo} alt="" onError={() => setBroken(true)} /> : letters !== "" ? letters : <RailArt name="person" />}
+      {person?.status ? <span className={styles.status} data-tone={person.status.tone} /> : null}
+    </span>
+  );
 }
 
 /**
@@ -553,10 +574,11 @@ export function SideShell({
                 {hasMenu ? (
                   <div ref={avatarRef} className={styles.avatar}>
                     <button ref={avatarButton} type="button" className={styles.avatarButton} aria-expanded={menuOpen} aria-controls={menuId} onClick={toggleMenu}>
-                      <span className={styles.face} aria-hidden="true"><RailArt name="person" /></span>
+                      <Face person={person} />
                       <span className={styles.who}>
                         <span className={styles.whoName}>{person?.name ?? railText.account}</span>
                         {person !== null ? <span className={styles.whoRole}>{person.role}</span> : null}
+                        {person?.status ? <span className={styles.sr}>{`, ${person.status.label}`}</span> : null}
                       </span>
                     </button>
                     <div id={menuId} className={styles.izb} role="group" aria-label={railText.account} data-open={menuOpen ? "true" : "false"} inert={!menuOpen}>

@@ -725,6 +725,54 @@ button.brand {
   height: 32px;
 }
 
+/* Avatar B (Daniel 3. 12.): the initials on the teal pair of the rail's icons, or the person's own photo. */
+.face[data-kind] {
+  position: relative;
+  border-radius: 10px;
+}
+
+.face[data-kind="mono"] {
+  background: #3fb39a;
+  color: #0f3d36;
+  font: 700 13px / 1 var(--ff-ui);
+  letter-spacing: 0.02em;
+}
+
+.face[data-kind="photo"] > img {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+
+/* The status in the face's lower right corner, ringed in the rail's glass so it reads on any face. */
+.status {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  border: 2px solid oklch(0.22 0.01 260);
+  border-radius: 50%;
+}
+
+:global(:root[data-theme="light"]) .status {
+  border-color: oklch(0.97 0.005 90);
+}
+
+.status[data-tone="online"] {
+  background: #3fb39a;
+}
+
+.status[data-tone="busy"] {
+  background: #ec7070;
+}
+
+.status[data-tone="away"] {
+  background: #e0a043;
+}
+
 .who {
   display: grid;
   min-width: 0;
