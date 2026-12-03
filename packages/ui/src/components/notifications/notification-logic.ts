@@ -1,3 +1,5 @@
+import { formatTime, zagrebWall } from "../../i18n/format";
+
 /** The count shown on the bell: nothing for none, "99+" beyond two digits. */
 export function badgeText(unread: number): string {
   if (!Number.isFinite(unread) || unread <= 0) return "";
@@ -33,6 +35,19 @@ export function groupOf(at: string | undefined, now: Date): NotificationGroup {
 }
 
 export const GROUP_ORDER: readonly NotificationGroup[] = ["today", "yesterday", "earlier"];
+
+/**
+ * The time on the right of a line (R1, Daniel 3 Dec 2026), short because the group above already names the day:
+ * "09:00" under Danas and Jučer, "21. 11." under Ranije ("21. 11. 2025." from another year). Without a readable
+ * instant it is the host's full text.
+ */
+export function shortWhen(at: string | undefined, full: string, now: Date): string {
+  const wall = at === undefined ? null : zagrebWall(at);
+  if (wall === null) return full;
+  if (groupOf(at, now) !== "earlier") return formatTime(at!);
+  const year = zagrebWall(now)?.year;
+  return `${wall.day}. ${wall.month}.${wall.year === year ? "" : ` ${wall.year}.`}`;
+}
 
 /** The entries kept by the choice ("all" or "unread"), grouped by day in the order of the panel; empty groups are left out. */
 export function groupEntries<T extends { read: boolean; at?: string | undefined }>(
