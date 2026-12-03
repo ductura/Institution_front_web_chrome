@@ -317,6 +317,24 @@ export function SideShell({
     writeMemory(localStore(), modeRef.current, { width: last, wide: isWide(next) });
   };
 
+  // "[" folds or widens the rail, like the fold button (Daniel 3. 12.); never while the person is typing.
+  const foldKey = useRef<() => void>(() => undefined);
+  foldKey.current = () => {
+    if (rail && !mobile) commit(toggledWidth(widthRef.current, lastWideRef.current));
+  };
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "[" || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
+      const target = event.target;
+      if (target instanceof Element && target.closest("input, textarea, select, [contenteditable]:not([contenteditable='false']), [role='textbox']") !== null) return;
+      if (document.querySelector("dialog[open]")) return;
+      event.preventDefault();
+      foldKey.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   // Following a link of the side bar closes it (the page changes in place); a floating rail folds again.
   const closeOnLink = (event: { target: EventTarget }) => {
     if (event.target instanceof Element && event.target.closest("a[href]") !== null) {
@@ -609,7 +627,7 @@ export function SideShell({
         {/* Daniel 3. 12.: on the rail the fold button sits above the places and the bell in the foot; a phone keeps the bell in its top row. */}
         {!mobile ? (
           <div className={styles.top}>
-            <button type="button" className={styles.fold} aria-label={wideLabel} {...flyoutEvents(wideLabel, wide ? "collapse" : "expand")} onClick={() => commit(toggledWidth(widthRef.current, lastWideRef.current))}>
+            <button type="button" className={styles.fold} aria-label={wideLabel} aria-keyshortcuts="[" {...flyoutEvents(wideLabel, wide ? "collapse" : "expand")} onClick={() => commit(toggledWidth(widthRef.current, lastWideRef.current))}>
               <RailArt name={wide ? "collapse" : "expand"} className={styles.art} />
               <span className={styles.label}>{wideLabel}</span>
             </button>

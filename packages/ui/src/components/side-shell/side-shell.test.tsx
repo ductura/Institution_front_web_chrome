@@ -191,6 +191,23 @@ describe("VIZ-TRAKA-STAKLO: the left glass rail", () => {
     expect(handle().getAttribute("aria-valuenow")).toBe("232");
   });
 
+  it("[ folds and widens the rail, but not while typing or with a modifier", () => {
+    wide = true;
+    mount();
+    key(document.body, "[");
+    expect(handle().getAttribute("aria-valuenow")).toBe("64");
+    key(document.body, "[");
+    expect(handle().getAttribute("aria-valuenow")).toBe("232");
+    const field = document.createElement("input");
+    document.body.append(field);
+    key(field, "[");
+    expect(handle().getAttribute("aria-valuenow")).toBe("232");
+    field.remove();
+    act(() => { document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "[", ctrlKey: true, bubbles: true, cancelable: true })); });
+    expect(handle().getAttribute("aria-valuenow")).toBe("232");
+    expect(host.querySelector('[aria-keyshortcuts="["]')).not.toBeNull();
+  });
+
   it("a drag below the threshold snaps to 64, near 232 it magnets to 232", () => {
     wide = true;
     mount();
