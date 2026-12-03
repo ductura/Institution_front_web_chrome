@@ -144,10 +144,9 @@ test.describe("ED-16 Povijest i usporedba, stanja i ulazi", () => {
     await expect(dialog.getByRole("combobox")).toHaveCount(0);
   });
 
-  test("the Raspored menu and Ctrl+K open the same dialog", async ({ page }) => {
+  test("the top bar's Povijest and Ctrl+K open the same dialog", async ({ page }) => {
     const { dialog } = await openEditor(page, versions(FULL));
-    await page.locator("summary", { hasText: "Raspored" }).click();
-    await press(page, "Povijest i usporedba");
+    await page.locator("[data-editor-chrome] header").getByRole("button", { name: "Povijest", exact: true }).click();
     await expect(dialog.getByRole("heading", { name: "Verzije rada (3)" })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);

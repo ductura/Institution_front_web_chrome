@@ -200,17 +200,17 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await page.keyboard.press("Escape");
     await expect(more).toBeFocused();
   });
-  test("1440: the top bar is the prototype's, in its order; Raspored is a quiet icon and Povijest rada is in Prikaz", async ({ page }) => {
+  test("1440: the top bar is the prototype's, in its order; no layout menu and Povijest rada is in Prikaz", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await open(page);
     // docs/prototip/editor nf2.js header(): mark, title, Pisanje / Kako vidi nastavnik, then Povijest, Prečaci, the sheet's colour
-    // toggle and Predaja rada (+ the layout icon of the app, which the prototype does not have, last).
+    // toggle and Predaja rada.
     const header = page.locator("[data-editor-chrome] header");
     const names = await header.locator("a, button, summary").evaluateAll((all) => all
-      // Drawn controls only: the closed "Raspored" menu keeps its entries in the DOM, not on the screen.
+      // Drawn controls only.
       .filter((e) => e.checkVisibility({ visibilityProperty: true }))
       .map((e) => (e.textContent ?? "").replace(/\s+/g, " ").trim()));
-    const order = [/^Ductura/, /^Pisanje/, /^Kako vidi nastavnik/, /^Povijest$/, /^Prečaci$/, /^(Bijeli|Tamni) list$/, /^Predaja rada/, /^Raspored/];
+    const order = [/^Ductura/, /^Pisanje/, /^Kako vidi nastavnik/, /^Povijest$/, /^Prečaci$/, /^(Bijeli|Tamni) list$/, /^Predaja rada/];
     expect(names).toHaveLength(order.length);
     order.forEach((pattern, i) => expect(names[i]).toMatch(pattern));
     await expect(header.getByRole("button", { name: "Povijest", exact: true })).toHaveAttribute("title", "Povijest i usporedba");
@@ -218,13 +218,10 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await expect(header.getByRole("button", { name: /^(Bijeli|Tamni) list$/ })).toHaveAttribute("title", "Prebaci boju lista");
     await expect(header.getByRole("link", { name: "Predaja rada" })).toBeVisible();
 
-    // "Raspored" has no word on the bar: the prototype's quiet icon, still named and still opening its menu.
-    const layout = header.locator("summary", { hasText: "Raspored" });
-    expect(await layout.evaluate((s) => ({ text: getComputedStyle(s).fontSize, icon: getComputedStyle(s, "::before").maskImage.startsWith("url(") }))).toEqual({ text: "0px", icon: true });
-    expect((await layout.boundingBox())!.height).toBeLessThanOrEqual(36);
-    await layout.click();
-    await expect(page.getByRole("button", { name: "Povijest i usporedba" })).toBeVisible();
-    await layout.click();
+    // The prototype's header has no layout menu: its entries are in Prikaz (toolbar2.js 124), as "Procjena stranica u rubu".
+    await page.locator('[data-editor-chrome] button[data-tool="view"]').click();
+    await expect(page.getByRole("menuitem", { name: /Procjena stranica u rubu/ })).toBeVisible();
+    await page.keyboard.press("Escape");
 
     // The prototype's Prikaz menu has "Povijest rada": it opens the same dialog as the bar's "Povijest".
     await page.locator('[data-editor-chrome] button[data-tool="view"]').click();
@@ -390,10 +387,10 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     expect(probe.body).toBe("16.5px/28.05px");
     expect(probe.min).toBe("400px");
     expect(probe.p).toMatchObject({ size: "16.5px", bottom: "14.85px", align: "justify", drawn: true });
-    // `#ed h2` (the app's chapter): 21 px, 1.7em above and .6em below. Weight 500, not 600: Newsreader is served at 400-500 only.
-    expect(probe.h1).toMatchObject({ size: "21px", weight: "500", line: "26.25px", top: "35.7px", bottom: "12.6px", drawn: true });
-    // `#ed h3` (the app's subchapter): 17.5 px italic, 1.3em above and .5em below.
-    for (const h of [probe.h2, probe.h3]) expect(h).toMatchObject({ size: "17.5px", style: "italic", top: "22.75px", bottom: "8.75px", drawn: true });
+    // `#ed h2` (the app's chapter): 21 px, weight 600, 1.7em above and .6em below.
+    expect(probe.h1).toMatchObject({ size: "21px", weight: "600", line: "26.25px", top: "35.7px", bottom: "12.6px", drawn: true });
+    // `#ed h3` (the app's subchapter): 17.5 px, weight 600, italic, 1.3em above and .5em below.
+    for (const h of [probe.h2, probe.h3]) expect(h).toMatchObject({ size: "17.5px", weight: "600", style: "italic", top: "22.75px", bottom: "8.75px", drawn: true });
     expect(probe.number).toBe("normal");
     // The probe's item is the last of its list here, so it has the list's 0.9em below it.
     expect(probe.bullet).toMatchObject({ left: "21.45px", bottom: "14.85px" });
@@ -553,7 +550,8 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
       return { text: Math.ceil(ctx.measureText(input.placeholder).width), box, placeholder: input.placeholder };
     });
     expect(fit.text).toBeLessThanOrEqual(fit.box);
-    expect(fit.placeholder).toBe("Traži…");
+    // The prototype's placeholder (right.js vSrc): "Traži među N izvora".
+    expect(fit.placeholder).toMatch(/^Traži među \d+ izvora$/u);
     // P1: the buttons stay on the field's row.
     const row = page.locator("[data-panel-scroll]").getByRole("button", { name: "+ Izvor", exact: true });
     const [a, b] = [await search.boundingBox(), await row.boundingBox()];

@@ -4,8 +4,9 @@ import { describe, expect, it } from "vitest";
 
 import { TopBarEndSlot, TopBarSlot, TopBarToolsSlot } from "../../../../../../src/components/editor/WorkspaceTopBar.tsx";
 import { ShellView } from "./ShellView";
+import { widthPx } from "./shell-model";
 
-/** What the top bar does with the shell: the view switch, then Povijest and Prečaci, then (after the actions) the layout menu. */
+/** What the top bar does with the shell: the view switch, then Povijest and Prečaci; the end slot stays empty. */
 const Bar = () => createElement("header", null, useContext(TopBarSlot), useContext(TopBarToolsSlot), useContext(TopBarEndSlot));
 const draw = (props: { teacherHref?: string } = {}) => renderToStaticMarkup(createElement(ShellView, props, createElement(Bar)));
 
@@ -17,13 +18,15 @@ describe("ShellView (first draw)", () => {
     expect(html).toMatch(/<button[^>]*aria-label="Kako vidi nastavnik"[^>]*disabled[^>]*>|<button[^>]*disabled[^>]*aria-label="Kako vidi nastavnik"/);
     expect(html).toContain("Pogled nastavnika još nije spojen na poslužitelj ustanove.");
   });
+  // "Samo naslovi" is the ≡ in the rail's head (LeftPanel.dom.test) and the widths are chosen in "Prilagodi panel"
+  // (prilagodi-panel.spec); the shell only draws their effect.
   it("draws the outline view off, without its banner", () => {
-    expect(html).toContain("Samo naslovi");
     expect(html).not.toContain("Prikaz samo naslova. Pisanje je isključeno");
   });
-  it("offers the three widths for both panels, medium pressed", () => {
-    expect(html.match(/>Uska</g)).toHaveLength(2);
-    expect(html.match(/aria-pressed="true"[^>]*>Srednja</g)).toHaveLength(2);
+  it("sets both panels to the medium width at first", () => {
+    expect(html).toContain(`--rail-w: ${widthPx("rail", "medium")}px`);
+    expect(html).toContain(`--panel-w: ${widthPx("panel", "medium")}px`);
+    expect(html).not.toContain(">Uska<");
   });
   it("offers the teacher's view when it has a route", () => {
     const live = draw({ teacherHref: "/x" });
@@ -35,7 +38,8 @@ describe("ShellView (first draw)", () => {
     expect(html).toMatch(/<button[^>]*>Prečaci<\/button>/);
     expect(html.indexOf(">Povijest<")).toBeLessThan(html.indexOf(">Prečaci<"));
   });
-  it("keeps the layout menu after them, as the end of the bar", () => {
-    expect(html.indexOf(">Prečaci<")).toBeLessThan(html.indexOf("Raspored"));
+  it("has no layout menu of its own: its entries are in Prikaz, Umetni and the rail (toolbar2.js 124)", () => {
+    expect(html).not.toContain("data-shell-layout");
+    expect(html).not.toContain("Raspored");
   });
 });

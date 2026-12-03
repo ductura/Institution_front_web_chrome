@@ -3,10 +3,11 @@
 .cover { position: relative; text-align: center; display: flex; flex-direction: column; justify-content: space-between; align-items: center; min-height: var(--pg-h, 29.7cm); }
 .cover p, .cover h1 { margin: 0; }
 .top { font-size: 1.17em; line-height: 1.5; }
-.name { font-size: 1.17em; margin-bottom: 2.2em; }
-.cover h1 { font-size: 1.5em; font-weight: 700; line-height: 1.25; margin-bottom: 0.9em; letter-spacing: 0; text-align: center; }
+/* Under `.cover`, so the reset above does not take the space below the name. */
+.cover .name { font-size: 1.17em; margin-bottom: 2.2em; }
+.cover h1 { font-family: inherit; font-size: 1.5em; font-weight: 700; line-height: 1.25; margin-bottom: 0.9em; letter-spacing: 0; text-align: center; }
 .kind { font-size: 1.17em; }
-.mentor { margin-top: 2.6em; font-size: 1em; }
+.cover .mentor { margin-top: 2.6em; font-size: 1em; }
 .bottom { font-size: 1em; padding-bottom: 2.2em; }
 /* `#pgCover .cv-note`: over the foot of the page, 11.5 px in the interface face, never printed. */
 .note { position: absolute; left: 0; right: 0; bottom: 0; display: flex; gap: 12px; align-items: baseline; justify-content: center; flex-wrap: wrap; font: 11.5px var(--ff-ui); color: var(--ink-3); }

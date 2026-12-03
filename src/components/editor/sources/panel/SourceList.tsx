@@ -81,17 +81,17 @@ export default function SourceList<T extends ListedSource>({ items, editable, on
       })}
     </div>
   );
-  const group = (key: string, title: string, rows: readonly T[]) => (
+  const group = (key: string, title: string, rows: readonly T[], empty?: string) => (
     <section aria-labelledby={`${id}-${key}`}>
       <h3 id={`${id}-${key}`} className={styles.group}>{title.replace("{n}", String(rows.length))}</h3>
-      {rowsOf(rows)}
+      {rows.length === 0 && empty ? <p className="rail-empty">{empty}</p> : rowsOf(rows)}
     </section>
   );
 
   return (
     <div className={styles.root}>
       <div className={styles.toolbar}>
-        <SearchField fill className={styles.search} label={t.search.replace("{n}", String(items.length))} placeholder={t.searchHint} value={query} onChange={setQuery} />
+        <SearchField fill className={styles.search} label={t.search.replace("{n}", String(items.length))} placeholder={t.searchHint.replace("{n}", String(items.length))} value={query} onChange={setQuery} />
         {searchActions ? <div className={styles.actions}>{searchActions}</div> : null}
       </div>
       {lead}
@@ -107,8 +107,9 @@ export default function SourceList<T extends ListedSource>({ items, editable, on
         </>
       ) : (
         <>
-          {cited.length > 0 ? group("cited", t.cited, cited) : null}
-          {uncited.length > 0 ? group("uncited", t.uncited, uncited) : null}
+          {/* Both groups always show, with the prototype's note when empty (right.js vSrc). */}
+          {group("cited", t.cited, cited, t.citedNone)}
+          {group("uncited", t.uncited, uncited, t.uncitedNone)}
         </>
       )}
       {items.length > 0 ? (

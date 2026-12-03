@@ -1481,7 +1481,7 @@ export const hr = {
       // WEB-7C (E§3.4): the list of sources, its search and the summary.
       list: {
         search: "Traži među izvorima ({n})",
-        searchHint: "Traži…",
+        searchHint: "Traži među {n} izvora",
         noMatch: "Nijedan izvor ne odgovara pretrazi.",
         none: "U radu još nema izvora. Dodajte ga gumbom + Izvor ili ga uvezite.",
         here: "U ovom poglavlju ({n})",
@@ -1489,7 +1489,9 @@ export const hr = {
         hereNone: "U ovom poglavlju još nema navoda. Upišite @ u tekstu ili odaberite Citiraj uz izvor.",
         cited: "Citirano ({n})",
         uncited: "Nije citirano ({n})",
-        review: "Pregled literature",
+        citedNone: "Još nema navoda u tekstu.",
+        uncitedNone: "Svi izvori su citirani.",
+        review: "Stanje literature",
         summary: "{total} u popisu · citirano {cited} · nije citirano {uncited}",
         origin: "Obvezna literatura kolegija: {mandatory} · preporučeno: {recommended}",
         tags: { mandatory: "obvezna literatura", recommended: "preporučeno" },

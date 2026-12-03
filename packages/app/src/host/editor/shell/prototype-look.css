@@ -83,7 +83,7 @@
 :root[data-editor-look] [data-editor-chrome] button[data-tool] > span { font-size: 12px; font-weight: 600; }
 
 :root[data-editor-look] [data-editor-chrome] :is([data-tool="insert"], [data-tool="insert"] button[aria-haspopup])::before { -webkit-mask-image: url("./tool-icons/insert.svg"); mask-image: url("./tool-icons/insert.svg"); }
-:root[data-editor-look] [data-editor-chrome] :is([data-tool="edit"], [data-tool="edit"] button[aria-haspopup])::before { -webkit-mask-image: url("./tool-icons/convert.svg"); mask-image: url("./tool-icons/convert.svg"); }
+:root[data-editor-look] [data-editor-chrome] :is([data-tool="edit"], [data-tool="edit"] button[aria-haspopup], [data-tool="convert"], [data-tool="convert"] button[aria-haspopup])::before { -webkit-mask-image: url("./tool-icons/convert.svg"); mask-image: url("./tool-icons/convert.svg"); }
 :root[data-editor-look] [data-editor-chrome] :is([data-tool="char"], [data-tool="char"] button[aria-haspopup])::before { -webkit-mask-image: url("./tool-icons/char.svg"); mask-image: url("./tool-icons/char.svg"); }
 :root[data-editor-look] [data-editor-chrome] :is([data-tool="find"], [data-tool="find"] button[aria-haspopup])::before { -webkit-mask-image: url("./tool-icons/find.svg"); mask-image: url("./tool-icons/find.svg"); }
 :root[data-editor-look] [data-editor-chrome] :is([data-tool="view"], [data-tool="view"] button[aria-haspopup])::before { -webkit-mask-image: url("./tool-icons/view.svg"); mask-image: url("./tool-icons/view.svg"); }
@@ -178,17 +178,7 @@
 
 /* ED-PROTOTIP-USKLADI (gornja traka): the prototype's header (index.html `.top`, nf2.js `.nf2h`) is the
    mark, the title, "Pisanje / Kako vidi nastavnik", "Povijest", "Prečaci", the sheet's colour, "Predaja
-   rada" and the panel's button; the order is set in ShellView. "Raspored" has no place in it; its entries
-   (widths, "Samo naslovi", the dialogs) stay, as the quiet icon the prototype uses for its panel button
-   (`.ib`). The word stays in the summary for assistive technology and for tests. */
-:root[data-editor-look] [data-editor-chrome] [data-shell-layout] > summary {
-  font-size: 0; gap: 2px; justify-content: center; min-inline-size: 36px; padding-inline: 7px; color: var(--ink-2);
-}
-:root[data-editor-look] [data-editor-chrome] [data-shell-layout] > summary::before {
-  content: ""; flex: none; inline-size: 18px; block-size: 18px; background: currentColor;
-  -webkit-mask: url("./tool-icons/layout.svg") center / 18px 18px no-repeat; mask: url("./tool-icons/layout.svg") center / 18px 18px no-repeat;
-}
-:root[data-editor-look] [data-editor-chrome] [data-shell-layout] > summary::after { content: "▾"; font-size: 9px; opacity: 0.7; }
+   rada" and the panel's button; the order is set in ShellView. */
 
 /* ED-PROTOTIP-USKLADI (5): the right side of the bar. Navod, Komentar, Za provjeru and Mirni nacin are the
    prototype's icon buttons (toolbar2.js IC); the separators are its .sep; Trazi, Prikaz, Izvezi and Mirni
@@ -331,12 +321,12 @@
 [data-editor-look] .editor-surface .ProseMirror p:not([data-block="bullet-item"], [data-block="quote"]) { margin: 0 0 0.9em; }
 /* ED-PIKSEL (editor.css 108-110). The prototype's title is `#ed h1`; the app's title is the sheet's own `.sheet > h1`
    (above), so the text's levels are one lower: the app's chapter (h1) is the prototype's `#ed h2`, its subchapters (h2, h3)
-   the prototype's `#ed h3`. Weight 500, not 600: Newsreader is served at 400-500 only (src/app/fonts), 600 would be synthesised. */
+   the prototype's `#ed h3`, at the prototype's weight 600 (the editor's serif is served at 400-600, packages/ui editor-faces.css). */
 :root[data-editor-look] body .editor-surface .ProseMirror h1 {
-  margin: 1.7em 0 0.6em; font-size: calc(21px * var(--tz, 1)); font-weight: 500; font-style: normal; line-height: 1.25;
+  margin: 1.7em 0 0.6em; font-size: calc(21px * var(--tz, 1)); font-weight: 600; font-style: normal; line-height: 1.25;
 }
 :root[data-editor-look] body .editor-surface .ProseMirror :is(h2, h3) {
-  margin: 1.3em 0 0.5em; font-size: calc(17.5px * var(--tz, 1)); font-weight: 500; font-style: italic; line-height: 1.7;
+  margin: 1.3em 0 0.5em; font-size: calc(17.5px * var(--tz, 1)); font-weight: 600; font-style: italic; line-height: 1.7;
 }
 /* The chapter's number is a quiet prefix, upright and regular (`#ed h2::before`). */
 :root[data-editor-look] body .editor-surface .ProseMirror [data-chapter-number]::before {

@@ -97,6 +97,9 @@ import type { BlockStyle, ToolbarCommands, ToolbarState } from "./toolbar-model"
 import { DEFAULT_PREFS, loadPrefs, savePrefs, type ToolbarPrefs } from "./toolbar-prefs";
 import { dialogOffered, requestDialog } from "../../../../../../src/components/editor/commands/dialog-request";
 import { requestImportText } from "../import-text/import-text-request";
+import { importHostHr } from "../import/messages.hr";
+import { marksHr } from "../marks/messages.hr";
+import { keepPageEstimate, readPageEstimate, watchPageEstimate } from "../marks/page-estimate";
 import { currentShell, readClean, setClean, setShell, shellItems, spellingItems, typoItem, viewItems } from "./view-menu";
 import { goToNext, menuState, toggleSpelling } from "@/components/editor/spelling";
 import { editorSpellingHr } from "@/components/editor/spelling/messages.hr";
@@ -394,6 +397,9 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   // ED-133: "List podijeljen na stranice", in the faculty's page format.
   const [paged, setPaged] = useState(false);
   useEffect(() => { setPaged(readPaged()); return watchPaged(setPaged); }, []);
+  // "Procjena stranica u rubu" is an item of Prikaz in the prototype (toolbar2.js 124), not a menu of its own.
+  const [pageEstimate, setPageEstimate] = useState(false);
+  useEffect(() => { setPageEstimate(readPageEstimate()); return watchPageEstimate(setPageEstimate); }, []);
   const pageFormat = useMemo(() => pageFormatOf(workProfile ?? profileById(DEFAULT_PROFILE_ID) ?? null), [workProfile]);
   const writeOk = live(editor) && state.editable;
   useWorkPartLinks(editor, writeOk, openWorkParts);
@@ -518,6 +524,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     ...blocks.items.filter((i) => i.id === "pageBreak").map((i) => ({ ...i, disabled: i.disabled || !writeOk, label: insertBlocksHr.pageBreak })),
     { id: "hole", label: t.toolbar.insertItems.hole, disabled: !writeOk },
     { id: "importText", label: importTextLabel, disabled: !writeOk, ...(writeOk ? {} : { hint: "Rad se ne može uređivati." }) },
+    ...(dialogOffered("import") ? [{ id: "importFile", label: importHostHr.open, disabled: !writeOk }] : []),
     { id: "phrase", label: t.toolbar.insertItems.phrase, disabled: !writeOk },
     { id: "variant", label: t.toolbar.insertItems.variant, disabled: !writeOk || confirmedWorkSchemaVersion !== 4, hint: confirmedWorkSchemaVersion === 4 ? undefined : insertBlocksHr.disabledSchema },
     // ED-127: the prototype's acLink and acLinkDel; v4 works only, as the mark is there only.
@@ -566,6 +573,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     { id: "readingSettings", label: readingSettingsHr.menu },
     { kind: "heading", label: "Na zaslonu" },
     ...viewItems(clean, sheetToc),
+    ...(dialogOffered("marks") ? [{ id: "viewMarks", label: marksHr.legend.open }] : []),
+    { id: "viewPageEstimate", label: `${pageEstimate ? "✓ " : ""}${marksHr.pages.toggle}` },
     { id: "viewFocus", label: toolbarBehaviourHr.barFocus, hint: "Ctrl+." },
     { id: "viewDiff", label: toolbarBehaviourHr.viewDiff, disabled: !editor || !documentId },
     { id: "viewHistory", label: toolbarBehaviourHr.viewHistory },
@@ -615,6 +624,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         else if (id === "phrase" && writeOk) setDialog("phrases");
         // Codex review of 1724e833: "Uvoz postojećeg teksta" is an item of Umetni, so Umetni opens it.
         else if (id === "importText" && writeOk) requestImportText();
+        else if (id === "importFile" && writeOk) requestDialog("import");
         else if (id === "variant" && live(editor)) {
           toast(addParagraphVariant(editor) ? "Nova inačica je ispod. Pišite je drukčije pa odaberite bolju." : "Postavite kursor u odlomak s tekstom.");
         }
@@ -697,6 +707,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         else if (id === "cleanText") toggleClean();
         else if (id === "viewToc") setSheetToc(tocKey, !sheetToc);
         else if (id === "viewRules") requestDialog("rules");
+        else if (id === "viewMarks") requestDialog("marks");
+        else if (id === "viewPageEstimate") keepPageEstimate(!pageEstimate);
         else if (id === "viewTypo") toast(setTypingTypography(!typo) ? toolbarBehaviourHr.typoOn : toolbarBehaviourHr.typoOff);
         else if (id === "spellToggle") { const c = activeSpelling(); if (c) toast(toggleSpelling(c)); }
         else if (id === "spellNext") { const c = activeSpelling(); if (c && editor && !editor.isDestroyed) toast(goToNext(editor, c)); }
