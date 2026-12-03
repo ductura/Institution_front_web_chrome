@@ -9,6 +9,7 @@ import { useMemo, useSyncExternalStore } from "react";
 
 import { createTocStore, EMPTY_TOC, goToHeading, type TocEditor } from "../../../../../editor-core/src/outline/index.ts";
 
+import { PageBand } from "../paged/PageBand";
 import { tocHr as t } from "./messages.hr";
 import { readSheetToc, sheetTocKey, subscribeSheetToc } from "./sheet-toc";
 import styles from "./SheetToc.module.css";
@@ -24,6 +25,7 @@ export function tocCaption(kind: string | undefined, institution: string | null)
 /** The box itself, from its lines; `onSelect` gets the heading's block id. */
 export function SheetTocBox({ lines, onSelect, caption = null }: { lines: readonly SheetTocLine[]; onSelect: (key: string) => void; caption?: string | null }) {
   return (
+    <>
     <nav className={styles.box} aria-label={t.sheetLabel} data-sheet-toc="">
       <h2 className={styles.title}>{t.sheetTitle}</h2>
       {caption === null ? null : <p className={styles.tkind}>{caption}</p>}
@@ -34,7 +36,7 @@ export function SheetTocBox({ lines, onSelect, caption = null }: { lines: readon
               <button type="button" className={`${styles.line} ${line.level >= 3 ? styles.l3 : line.level === 2 ? styles.l2 : ""}`}
                 onClick={() => onSelect(line.key)}>
                 <span className={styles.number}>{line.number}.</span>
-                <span>{line.title === "" ? t.untitled : line.title}</span>
+                <span className={styles.text}>{line.title === "" ? t.untitled : line.title}</span>
               </button>
             </li>
           ))}
@@ -42,6 +44,9 @@ export function SheetTocBox({ lines, onSelect, caption = null }: { lines: readon
       )}
       <p className={styles.note}>{t.sheetNote}</p>
     </nav>
+    {/* The contents is a page of its own on the paged sheet; the gap after it is drawn only there. */}
+    <PageBand />
+    </>
   );
 }
 

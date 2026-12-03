@@ -13,7 +13,7 @@ import { CopyTocButton } from "../../../../packages/app/src/host/editor/toc/Copy
 import { outlineOnly, setOutlineOnly, watchOutlineOnly } from "../../../../packages/app/src/host/editor/shell/outline-only";
 import { requestChapterMenu } from "../../../../packages/app/src/host/editor/left/chapter-menu-event";
 import { ChapterLength } from "../../../../packages/app/src/host/editor/chapter-length/ChapterLength";
-import { editorChapterWordCounts } from "../../../../packages/app/src/host/editor/chapter-length/chapter-length";
+import { chapterWords } from "../../../../packages/app/src/host/editor/left/word-counts";
 import { useChapterTargets } from "../../../../packages/app/src/host/editor/chapter-length/use-chapter-targets";
 import { progressRatio } from "../../../../packages/app/src/host/editor/left/left-model";
 import leftStyles from "../../../../packages/app/src/host/editor/left/Left.module.css";
@@ -24,6 +24,8 @@ import { layoutPrefsHr as prefsHr } from "./messages.hr";
 import { partOrder, type LayoutPreferences, type LeftPart, type PanelLayout, type RowPart } from "./preferences";
 
 const w = messagesHr.workspace;
+/** The chapter's sheet (facts, role, goal, tasks) stands among the lower parts; the prototype opens it from "⋯" instead. */
+const chapterSheetLabel = "Ovo poglavlje";
 const headingKey = (heading: NumberedHeading) => heading.id ?? `pos-${heading.pos}`;
 const headingLabel = (heading: NumberedHeading) => `${heading.number}. ${heading.title || messagesHr.outline.untitledHeading}`;
 
@@ -34,6 +36,8 @@ export type LeftSections = Partial<Record<"requirements" | "figures" | "stash" |
   // list's, which shows the matching headings. `thesis` is the dashed thesis button under it, over the work's title.
   railTools?: (search: { query: string; onQuery: (query: string) => void }) => ReactNode;
   thesis?: ReactNode;
+  /** ED-PIKSEL: the prototype's `.rq-card` "Zahtjevi rada" under "Sljedeći korak"; it opens the Zahtjevi section below. */
+  requirementsCard?: ReactNode;
   /** ED-37 (P2-6): what a chapter row shows after its title and words (the state dot, "za popraviti"); in every layout. */
   chapterMarks?: (headingId: string, words: number, show: { status: boolean; flags: boolean }) => ReactNode;
 };
@@ -148,7 +152,8 @@ function RowBar({ heading, words, goal, longest, inCard = false }: { heading: Nu
   const title = prefsHr.barTitle(words, goal?.min ?? goal?.max ?? null);
   // In a card the bar is decoration: the card's text already says the words and the goal.
   if (inCard) return <span className={`${leftStyles.rbar} ${styles.cardBar}`} aria-hidden="true" data-row-bar=""><i style={{ inlineSize: `${percent}%` }} /></span>;
-  return <span className={leftStyles.rbar} role="progressbar" aria-label={headingLabel(heading)} aria-valuetext={title} aria-valuemin={0} aria-valuemax={100}
+  // ED-PIKSEL: as the prototype's `.rbar`, a line of its own under the chapter's row (not laid over it).
+  return <span className={leftStyles.rbarRow} role="progressbar" aria-label={headingLabel(heading)} aria-valuetext={title} aria-valuemin={0} aria-valuemax={100}
     aria-valuenow={percent} title={title} data-row-bar=""><i style={{ inlineSize: `${percent}%` }} /></span>;
 }
 
@@ -167,7 +172,7 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
     if (!instance || instance.isDestroyed) return { headings: [], current: undefined };
     const { doc, selection } = instance.state;
     const headings = numberedHeadings(doc);
-    return { headings, current: headings[currentHeading(headings, selection.from)], words: editorChapterWordCounts(doc) };
+    return { headings, current: headings[currentHeading(headings, selection.from)], words: chapterWords(doc) };
   } }) ?? { headings: [], current: undefined };
   const targets = useChapterTargets(editor !== null);
   const longest = Math.max(1, ...data.headings.flatMap((heading, index) => (heading.level === 2 ? [data.words?.[index] ?? 0] : [])));
@@ -213,6 +218,14 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
   const content = keys.map((key) => ({
     id: key, label: key === "figures" ? `${t.leftSections[key]} (${figureCount})` : t.leftSections[key], content: sections[key] ?? <p className="rail-empty">{t.emptyGroup}</p>,
   }));
+  // ED-PIKSEL: the prototype's accordion (`.raccs`) is only the parts under the list; what the app has besides (Zahtjevi, the
+  // chapter's sheet, Povijest dokumenta) follows them, as sections of the same kind. In layout b the tabs keep the old order.
+  const accordion = layout === "b" ? content : [
+    ...content.filter(({ id }) => id !== "requirements" && id !== "history"),
+    ...content.filter(({ id }) => id === "requirements"),
+    ...(sections.chapter !== undefined ? [{ id: "chapter" as const, label: chapterSheetLabel, content: sections.chapter }] : []),
+    ...content.filter(({ id }) => id === "history"),
+  ];
   // ED-PROTOTIP-USKLADI: the prototype's "…" on a chapter row. The cursor goes to the chapter (the editor keeps its
   // focus where it is) and the chapter sheet below the list opens its "Više radnji" menu for it.
   const openActions = (heading: NumberedHeading, anchor: HTMLElement) => {
@@ -222,9 +235,9 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
     editor.chain().setTextSelection(pos + 1).scrollIntoView().run();
     requestChapterMenu(undefined, anchor);
   };
-  const more = (heading: NumberedHeading) => <Button tone="quiet" className="outline__more" aria-haspopup="dialog"
+  const more = (heading: NumberedHeading) => <Button tone="quiet" className="outline__more rmore" aria-haspopup="dialog"
     aria-label={t.chapterActions(heading.title || messagesHr.outline.untitledHeading)} onClick={(event) => openActions(heading, event.currentTarget)}>
-    <span aria-hidden="true">…</span>
+    <span aria-hidden="true">⋯</span>
   </Button>;
   // ED-CIJELI §2.1 (layout C, prototype `.rcm` and `.rbar` in `.rcc`): a chapter card says its words against the goal, and draws the bar.
   const cardMeta = (heading: NumberedHeading) => {
@@ -267,19 +280,30 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
     {data.headings.length === 0 ? <p className="rail-empty">{w.structureEmpty}</p>
       : searching && shownRows.length === 0 ? <p className="rail-empty">{assistHr.jump.none}</p>
       : <ol className="outline">
-        {shownRows.map((heading) => <Fragment key={headingKey(heading)}><li data-level={heading.level} className={`outline__item${row.bar && heading.level === 2 ? ` ${leftStyles.hasBar}` : ""}`}>
-          {withKids.has(heading) && !searching && <Button tone="quiet" aria-expanded={!isFolded(heading)}
+        {shownRows.map((heading) => {
+          const words = wordsByPosition.get(heading.pos);
+          const target = heading.id ? targets.get(heading.id) : undefined;
+          // ED-PIKSEL (prototype rail.js `railA`): `.car`, `.ram` with `.rnum` and `.rt` (title, "za popraviti"), `.rst` (the state dot), `.rmore`.
+          return <Fragment key={headingKey(heading)}><li data-level={heading.level} className={`outline__item ra l${heading.level}`}>
+          {withKids.has(heading) && !searching ? <Button tone="quiet" className="car" aria-expanded={!isFolded(heading)}
             aria-label={t.foldChapter(heading.title || messagesHr.outline.untitledHeading)} onClick={() => fold(heading)}>
             <span aria-hidden="true">{isFolded(heading) ? "▸" : "▾"}</span>
-          </Button>}
-          <Button tone="quiet" className="outline__link" aria-current={heading === data.current ? "location" : undefined}
-            onClick={() => go(heading)}>{label(heading)}</Button>
+          </Button> : <span className="car" aria-hidden="true" />}
+          <Button tone="quiet" className="outline__link ram" aria-current={heading === data.current ? "location" : undefined}
+            onClick={() => go(heading)}>
+            <span className="rnum">{heading.number}.</span>
+            <span className="rt">{heading.title || messagesHr.outline.untitledHeading}
+              {row.words && words !== undefined && <ChapterLength words={words} target={target} />}
+              {heading.id && row.flags && sections.chapterMarks?.(heading.id, words ?? 0, { status: false, flags: true })}</span>
+          </Button>
+          {heading.id && row.status && <span className="rst">{sections.chapterMarks?.(heading.id, words ?? 0, { status: true, flags: false })}</span>}
           {more(heading)}
           {row.bar && heading.level === 2 && <RowBar heading={heading} words={wordsByPosition.get(heading.pos) ?? 0}
             goal={heading.id ? targets.get(heading.id) : undefined} longest={longest} />}
         </li>
           {heading === detailsRow && <li className={styles.rowDetails} data-row-details="">{sections.chapter}</li>}
-        </Fragment>)}
+        </Fragment>;
+        })}
       </ol>}
   </>;
   // Layout c draws chapter cards in place of the list, under the same head (search, ≡, ⧉); a search shows the matching rows.
@@ -296,10 +320,10 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
       <div className={styles.panelHeading} data-rail-variant=""><span>{t.variants.left[layout]}</span>{settings}</div>
       {layout === "b" ? <PanelTabs label={w.structureLabel} tabs={[{ id: "structure", label: w.structure, content: <>{sections.top}{outline}{detailsRow === undefined && sections.chapter}</> }, ...content]} /> : <>
         {sections.top}
+        {sections.requirementsCard}
         {outline}
-        {sections.chapter}
         <div data-rail-sections="">
-          {content.map(({ id, label, content: section }) => <Details key={id} summary={label}>{section}</Details>)}
+          {accordion.map(({ id, label, content: section }) => <Details key={id} summary={label}>{section}</Details>)}
         </div>
       </>}
     </div>

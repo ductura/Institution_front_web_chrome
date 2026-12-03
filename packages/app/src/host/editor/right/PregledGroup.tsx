@@ -6,7 +6,7 @@
 // Provjere is the existing ReviewPanel (it keeps its own chapter picker and
 // "nije greška" marks). Nothing here edits the work or sends text anywhere.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Button, TextField } from "@ductura/ui";
+import { Button, Chip, TextField } from "@ductura/ui";
 import type { useLocalEditor } from "@/components/editor/LocalDocument";
 import { listsStartWholeWork } from "@/components/editor/layout-prefs/preferences";
 
@@ -69,21 +69,24 @@ export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds
   const here = chapterAt(doc, snapshot.from);
   const scope: PregledScope = wholeWork || here < 0 ? WHOLE : { kind: "chapter", index: here };
   const own = view === "provjere" || view === "oblik" || view === "upute";
+  const chooser = (
+    <div role="group" aria-label={t.views}>
+      {VIEWS.filter((id) => id !== "upute" || upute !== undefined)
+        .map((id) => <Button key={id} tone={view === id ? "primary" : "quiet"} aria-pressed={view === id} onClick={() => setView(id)}>{t[id]}</Button>)}
+    </div>
+  );
   return (
     <section aria-label={t.title} data-pregled="">
-      <div role="group" aria-label={t.views}>
-        {VIEWS.filter((id) => id !== "upute" || upute !== undefined)
-          .map((id) => <Button key={id} tone={view === id ? "primary" : "quiet"} aria-pressed={view === id} onClick={() => setView(id)}>{t[id]}</Button>)}
-      </div>
+      {/* The prototype has no row of tools; on its first screen the row is folded away, in a view it is the way to another one. */}
+      {view !== "pocetak" && chooser}
       {!own && <>
         <div role="group" aria-label={t.scope}>
-          <Button tone="quiet" aria-pressed={!wholeWork} onClick={() => setWholeWork(false)}>{t.scopeChapter}</Button>
-          <Button tone="quiet" aria-pressed={wholeWork} onClick={() => setWholeWork(true)}>{t.scopeWork}</Button>
+          <Chip pressed={!wholeWork} onClick={() => setWholeWork(false)}>{t.scopeChapter}</Chip>
+          <Chip pressed={wholeWork} onClick={() => setWholeWork(true)}>{t.scopeWork}</Chip>
         </div>
         {here < 0 && !wholeWork && <p role="status" className="rpwhere">{t.noChapter}</p>}
         {here >= 0 && !wholeWork && <p className="rpwhere" data-scope-where="">{doc.chapters[here]!.number} {doc.chapters[here]!.title}</p>}
       </>}
-      {!own && <Counters doc={doc} scope={scope} wordRange={wordRange} />}
       {uputeCard}
       {view === "pocetak" && <Pocetak doc={doc} scope={scope} onOpen={setView} wordRange={wordRange} />}
       {view === "nacrt" && <Nacrt editor={editor} doc={doc} scope={scope} />}
@@ -99,6 +102,8 @@ export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds
         <TextFixesPanel editor={editor} documentId={documentId} enabledCheckIds={enabledCheckIds} />
         {assignmentId !== undefined && <QuoteCheck editor={editor} pmDoc={snapshot.doc} assignmentId={assignmentId} />}
       </>}
+      {view === "pocetak" && <details><summary>{t.allTools}</summary>{chooser}</details>}
+      {!own && <details data-pregled-counters-fold=""><summary>{c.title}</summary><Counters doc={doc} scope={scope} wordRange={wordRange} /></details>}
     </section>
   );
 }
@@ -453,8 +458,11 @@ function Pocetak({ doc, scope, onOpen, wordRange }: { doc: ReviewDoc; scope: Pre
   const clear = tools.filter(([, n]) => n === 0);
   const item = (id: View, n: number | null, note?: string) => (
     <li key={id}>
-      <button type="button" data-home-tool={id} onClick={() => onOpen(id)}>
-        <strong>{t[id as "nacrt"]}</strong>{note ? <small> {note}</small> : null} <span>{n ? n : n === 0 ? t.homeOkState : ""}</span>
+      {/* The prototype's `.r2tool` row: the state circle, the title with its note, the count at the right. */}
+      <button type="button" data-home-tool={id} data-bare="" className="r2tool" onClick={() => onOpen(id)}>
+        <span className={`s ${n ? "warn" : n === 0 ? "ok" : "dot"}`} aria-hidden="true">{n ? "!" : n === 0 ? "✓" : ""}</span>
+        <span className="r2tl"><b>{t[id as "nacrt"]}</b>{note ? <small>{note}</small> : null}</span>
+        <i>{n ? n : n === 0 ? t.homeOkState : ""}</i>
       </button>
     </li>
   );

@@ -3,6 +3,7 @@
 export const pregledHr = {
   title: "Pregled",
   views: "Podprikazi Pregleda",
+  allTools: "Svi alati pregleda",
   pocetak: "Ima posla",
   nacrt: "Nacrt",
   upute: "Upute",

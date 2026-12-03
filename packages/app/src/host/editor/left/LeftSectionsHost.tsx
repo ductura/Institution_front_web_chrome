@@ -70,9 +70,10 @@ function dueLine(dueAt: string | null | undefined, now: Date): string | null {
 
 /** The rail footer (prototype rail.js `foot`): words against the assignment's range, then the days to the deadline. */
 function railFootLine(words: number, range: { min: number; max: number } | null, dueAt: string | null | undefined, now: Date): string {
-  const days = dueDays(dueAt, now);
+  // ED-PIKSEL (prototype rail.js `foot`): "140 / 2 000 riječi", and " · još N dana" only while the deadline has not passed.
+  const days = dueDaysCount(dueAt, now);
   const scope = t.progress.footer(words, range?.min ?? null, range?.max ?? null);
-  return days === null ? scope : `${scope}, ${days}`;
+  return days === null || days < 0 ? scope : `${scope} · ${t.progress.daysLeft(days)}`;
 }
 
 /** ED-37 (dio 3): the footer under the left panel's sections, read from the text as it is. */
@@ -116,6 +117,41 @@ function Requirements() {
       )}
       <p className={styles.muted}>{t.requirements.rulesUnavailable}</p>
     </div>
+  );
+}
+
+/**
+ * ED-PIKSEL (prototype rules.js `R.card`): the card "Zahtjevi rada" under "Sljedeći korak": what the rules are, how many are open
+ * and how many are met. The faculty's profile does not reach the app yet, so the middle line is what the work itself holds (the
+ * chapters' ranges); it opens the section "Zahtjevi" below.
+ */
+function RequirementsCard() {
+  const snap = useWorkSnapshot();
+  const targets = useChapterTargets(true);
+  const states = snap.headings.flatMap((h, i) => {
+    const goal = h.id ? targets.get(h.id) : undefined;
+    return goal ? [goalStatus(snap.words[i] ?? 0, goal)] : [];
+  });
+  const todo = states.filter((s) => s !== "met").length;
+  const ok = states.length - todo;
+  const open = (event: { currentTarget: HTMLElement }) => {
+    const body = event.currentTarget.closest("[data-rail-scroll]") ?? event.currentTarget.ownerDocument;
+    const section = Array.from(body.querySelectorAll<HTMLDetailsElement>("[data-rail-sections] > details"))
+      .find((d) => d.querySelector("summary")?.textContent === editorPanelLayoutsHr.leftSections.requirements);
+    if (!section) return;
+    section.open = !section.open;
+    event.currentTarget.setAttribute("aria-expanded", String(section.open));
+    if (section.open) section.scrollIntoView?.({ block: "nearest" });
+  };
+  return (
+    <button type="button" className="rq-card" data-requirements-card="" aria-expanded="false" onClick={open}>
+      <span className="rq-l">{t.requirements.card}</span>
+      <span className="rq-p">{t.requirements.cardRules}</span>
+      <span className="rq-n">
+        {todo > 0 ? <b className="todo">{t.requirements.cardTodo(todo)}</b> : <b className="ok">{t.requirements.cardAllOk}</b>}
+        {` · ${t.requirements.cardOk(ok)}`}
+      </span>
+    </button>
   );
 }
 
@@ -563,10 +599,11 @@ export function NotebookMount({ documentId }: { documentId: string }) {
 type SectionKey = "requirements" | "figures" | "stash" | "progress" | "deadlines" | "thread" | "history";
 
 /** The sections, keyed as the left panel expects them; "Povijest dokumenta" once the work's document is known. */
-export function leftSectionsFor(workId: string, documentId?: string, dueAt?: string | null, range?: WorkRange | null, courseWork = false): Partial<Record<SectionKey | "top" | "thesis", ReactNode>> & Pick<LeftSections, "railTools"> {
+export function leftSectionsFor(workId: string, documentId?: string, dueAt?: string | null, range?: WorkRange | null, courseWork = false): Partial<Record<SectionKey | "top" | "thesis" | "requirementsCard", ReactNode>> & Pick<LeftSections, "railTools"> {
   return {
     top: <NextStepTop workId={workId} range={range} />,
     thesis: <RailThesis workId={workId} />,
+    requirementsCard: <RequirementsCard />,
     railTools: ({ query, onQuery }) => <RailJump workId={workId} query={query} onQuery={onQuery} />,
     requirements: <Requirements />, figures: <Figures />, stash: <><Stash workId={workId} />{documentId ? <NotebookMount documentId={documentId} /> : null}</>,
     progress: <><WritingHelp workId={workId} range={range} nextStep={false} /><Progress dueAt={dueAt} milestonesOf={courseWork && documentId ? documentId : undefined} /></>, deadlines: <Deadlines workId={workId} documentId={documentId} dueAt={dueAt} />,

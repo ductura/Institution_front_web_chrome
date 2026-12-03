@@ -41,7 +41,9 @@
 }
 .wrap[data-compact="true"] .counters { flex-wrap: wrap; }
 
-@media (pointer: fine) and (min-width: 1051px) {
+/* An empty status span at the end of the row (a live region) would add one flex gap: the right group sat 2 px left of the prototype's. */
+:global([data-student-tools]) > :global(span:empty:not([data-toolbar-spacer]):not([data-tool-sep])) { position: absolute; }
+@media (min-width: 641px) {
   :global(:root[data-editor-look] [data-editor-chrome] [data-student-tools]) > :global(button[data-tool="find"]) { margin-inline-start: 0; }
   /* The prototype's spacer takes the room between the writing tools and the document actions. */
   :global([data-student-tools]) > :global([data-toolbar-spacer]) { flex: 1 1 0; }
@@ -79,9 +81,27 @@
     background: var(--chrome);
     border-color: var(--rule-2);
     border-radius: var(--radius-control);
-    width: 109px;
-    padding-inline: 9px;
+    width: 110px;
+    padding-inline: 8px;
+    font-size: 12.5px;
+    margin-inline-end: 4px;
   }
+  /* Prototype `.tb`: no border, 34 px minimum, an icon and its small arrow 4 px apart less the arrow's -2 px. */
+  :global([data-student-tools]) > .wrap [role="toolbar"] button,
+  :global([data-student-tools]) > :global(button[data-tool]) { border-width: 0; }
+  :global([data-student-tools]) > :global(button[data-tool]) { gap: 0; min-inline-size: 34px; }
+  :global([data-student-tools]) > :global(button[data-tool][aria-haspopup="menu"])::after,
+  :global([data-student-tools]) > :global([data-tool="marks"])::after,
+  :global([data-student-tools]) > .wrap [role="toolbar"] [data-toolbar-action="marker"]::after { margin-inline-start: 2px; }
+  :global([data-student-tools]) > .wrap [role="toolbar"] [data-toolbar-action="marker"] { gap: 0; }
+}
+/* Prototype phone bar (editor.css:306-307): `.tb` and `.sel` 40 px, the bar 50. */
+@media (max-width: 640px) {
+  /* The empty items after the bar wrap onto a row of their own; the row gap would add 2 px to the 50 px bar. */
+  :global([data-student-tools]) { row-gap: 0; }
+  :global([data-student-tools]) > :global(button[data-tool]),
+  :global([data-student-tools]) > .wrap [role="toolbar"] button { min-width: 40px; min-height: 40px; height: 40px; }
+  :global([data-student-tools]) > .wrap [role="toolbar"] select { min-height: 40px; height: 40px; }
 }
 @media (pointer: fine) and (min-width: 1440px) {
   :global([data-student-tools]) > .wrap[data-show-more="false"] [data-toolbar-group="more"] { display: none; }

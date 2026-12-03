@@ -104,6 +104,7 @@ export const commentsHr = {
   dictateFailed: "Diktiranje je prekinuto. Pokušajte ponovno.",
   dictateDenied: "Pristup mikrofonu nije dopušten. Dopustite ga u postavkama preglednika.",
   alongside: "Uz tekst",
+  alongsideHint: "Poravnaj komentare s mjestom u tekstu.",
   alongsideOff: "Uz tekst: nedostupno, čeka vezu kartica s mjestima u tekstu (oznake komentara nisu dio ove kartice).",
   kindsNote: "Vrsta komentara (obavezno, prijedlog, pitanje, pohvala) zasad se ne bilježi na poslužitelju, pa filtar po vrsti ne daje rezultate.",
   rounds: "Povijest rundi",

@@ -40,27 +40,46 @@ export default function SourceList<T extends ListedSource>({ items, editable, on
   const elsewhere = shown.filter((item) => item.here !== true);
   const total = summarize(items);
 
+  const [openRow, setOpenRow] = useState<string | null>(null);
+  // The prototype's `.rps` (right.js vSrc): the label in bold, the title under it, "n×" and "Citiraj" in one row; the row's
+  // own actions ("Uredi", "Ukloni", the tag) are in what opens under it, as the prototype's `.rps-x`.
   const rowsOf = (rows: readonly T[]) => (
-      <ul className={styles.list}>
-        {rows.map((item) => (
+    <div className={styles.rows}>
+      {rows.map((item) => {
+        const cut = item.entry.indexOf(". ");
+        const head = cut > 0 ? item.entry.slice(0, cut) : item.entry;
+        const rest = cut > 0 ? item.entry.slice(cut + 2) : "";
+        const on = openRow === item.entry;
+        return (
           // ED-132: "Pokaži u literaturi" finds the row of a citation's source by its entry.
-          <li key={item.entry} data-literature-entry={item.entry}>
-            <p>{item.entry}</p>
-            {item.tag ? <span className={styles.tag}>{t.tags[item.tag]}</span> : null}
-            <button
-              type="button"
-              className={styles.cite}
-              aria-label={`${messagesHr.workspace.sources.cite}: ${item.entry}`}
-              aria-disabled={editable ? undefined : "true"}
-              // A script's click writes nothing (contract on #866).
-              onClick={(event) => { if (event.isTrusted) onCite(item); }}
-            >
-              {messagesHr.workspace.sources.cite}
-            </button>
-            {rowActions?.(item)}
-          </li>
-        ))}
-      </ul>
+          <div key={item.entry} className={styles.rps} data-literature-entry={item.entry} data-open={on ? "" : undefined}>
+            <div className={styles.rpsRow}>
+              <button type="button" data-bare="" className={styles.rpsMain} aria-expanded={on} onClick={() => setOpenRow(on ? null : item.entry)}>
+                <b>{head}</b>
+                {rest ? <span>{rest}</span> : null}
+              </button>
+              {item.uses ? <span className={styles.rpsN}>{item.uses}×</span> : null}
+              <button
+                type="button"
+                className={styles.cite}
+                aria-label={`${messagesHr.workspace.sources.cite}: ${item.entry}`}
+                aria-disabled={editable ? undefined : "true"}
+                // A script's click writes nothing (contract on #866).
+                onClick={(event) => { if (event.isTrusted) onCite(item); }}
+              >
+                {messagesHr.workspace.sources.cite}
+              </button>
+            </div>
+            {on ? (
+              <div className={styles.rpsX}>
+                {item.tag ? <span className={styles.tag}>{t.tags[item.tag]}</span> : null}
+                {rowActions?.(item)}
+              </div>
+            ) : null}
+          </div>
+        );
+      })}
+    </div>
   );
   const group = (key: string, title: string, rows: readonly T[]) => (
     <section aria-labelledby={`${id}-${key}`}>

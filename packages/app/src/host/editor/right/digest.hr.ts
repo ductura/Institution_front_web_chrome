@@ -25,5 +25,6 @@ export const digestHr = {
   // "Promjene od zadnjeg slanja" (PRE.chg): needs the text of the last sent version against the draft.
   changes: "Promjene od zadnjeg slanja",
   changesNote: "Usporedba nacrta sa zadnjim poslanim tekstom nedostupna je, čeka Poslužitelja (ruta za usporedbu nacrta).",
+  changesMore: "Usporedba poslanih verzija",
   changesHint: "Dvije poslane verzije mogu se usporediti u kartici Mentor, „Usporedi s …”.",
 } as const;

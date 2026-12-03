@@ -203,16 +203,20 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
   test("1440: the top bar is the prototype's, in its order; Raspored is a quiet icon and Povijest rada is in Prikaz", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await open(page);
-    // _prototipovi/editor header.top: mark, title, Pisanje / Kako vidi nastavnik (+ the layout icon of the app). Povijest, Prečaci,
-    // the sheet's colour and Predaja rada are not on the bar: Prikaz and the panel's work tab have them.
+    // docs/prototip/editor nf2.js header(): mark, title, Pisanje / Kako vidi nastavnik, then Povijest, Prečaci, the sheet's colour
+    // toggle and Predaja rada (+ the layout icon of the app, which the prototype does not have, last).
     const header = page.locator("[data-editor-chrome] header");
     const names = await header.locator("a, button, summary").evaluateAll((all) => all
       // Drawn controls only: the closed "Raspored" menu keeps its entries in the DOM, not on the screen.
       .filter((e) => e.checkVisibility({ visibilityProperty: true }))
       .map((e) => (e.textContent ?? "").replace(/\s+/g, " ").trim()));
-    const order = [/^Ductura/, /^Pisanje/, /^Kako vidi nastavnik/, /^Raspored/];
+    const order = [/^Ductura/, /^Pisanje/, /^Kako vidi nastavnik/, /^Povijest$/, /^Prečaci$/, /^(Bijeli|Tamni) list$/, /^Predaja rada/, /^Raspored/];
     expect(names).toHaveLength(order.length);
     order.forEach((pattern, i) => expect(names[i]).toMatch(pattern));
+    await expect(header.getByRole("button", { name: "Povijest", exact: true })).toHaveAttribute("title", "Povijest i usporedba");
+    await expect(header.getByRole("button", { name: "Prečaci", exact: true })).toHaveAttribute("title", "Prečaci (Ctrl+/)");
+    await expect(header.getByRole("button", { name: /^(Bijeli|Tamni) list$/ })).toHaveAttribute("title", "Prebaci boju lista");
+    await expect(header.getByRole("link", { name: "Predaja rada" })).toBeVisible();
 
     // "Raspored" has no word on the bar: the prototype's quiet icon, still named and still opening its menu.
     const layout = header.locator("summary", { hasText: "Raspored" });

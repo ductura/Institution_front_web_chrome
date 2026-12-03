@@ -78,9 +78,12 @@ export function WorkDigestButton({ doc, wordRange }: { doc: ReviewDoc; wordRange
 export function ChangesSinceSend() {
   return (
     <div data-changes-since-send="">
-      <Button size="dense" tone="secondary" disabled aria-describedby="changes-since-send-note">{t.changes}</Button>
-      <p id="changes-since-send-note">{t.changesNote}</p>
-      <p>{t.changesHint}</p>
+      {/* The prototype's `.r2tool` row: a dot, the title with its note, nothing to open while the compare is missing. */}
+      <div className="r2tool" aria-disabled="true">
+        <span className="s dot" aria-hidden="true" />
+        <span className="r2tl"><b>{t.changes}</b><small id="changes-since-send-note">{t.changesNote}</small></span>
+      </div>
+      <details><summary>{t.changesMore}</summary><p>{t.changesHint}</p></details>
     </div>
   );
 }

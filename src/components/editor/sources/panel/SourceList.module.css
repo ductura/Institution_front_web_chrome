@@ -1,17 +1,28 @@
-.root { display: grid; gap: 10px; }
-.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
-/* EDF-4 (P4): a short placeholder, "Traži…", as in the prototype; the full "Traži među izvorima (n)" stays the
-   field's accessible name, so the field and the buttons keep one row and nothing is cut off. */
+/* The prototype's sources card (editor.css `.row`, `.rps*`, `.ptitle`, `.rpd`; right.js vSrc). Block flow, so the margins of the
+   headings and the scope collapse as they do there. */
+.root { display: block; }
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* EDF-4 (P4): a short placeholder, "Traži…"; the full "Traži među izvorima (n)" stays the field's accessible name. */
 .toolbar .search { flex: 1 1 7rem; min-width: 7rem; }
-.actions { display: flex; gap: 6px; }
-.group { margin: 6px 0 4px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
-.list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.list li { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; align-items: start; }
-.list p { margin: 0; font-size: 14px; line-height: 1.4; }
+.actions { display: flex; gap: 8px; }
+.group { margin: 16px 6px 8px; }
+.rows { display: block; }
+.rps { border-bottom: 1px solid var(--rule-2); }
+.rps:last-child { border-bottom: 0; }
+.rpsRow { display: flex; align-items: center; gap: 8px; padding: 7px 0; }
+.rpsMain { flex: 1; min-width: 0; text-align: left; display: block; padding: 2px 4px; border: 0; border-radius: var(--radius-sm); background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.rpsMain:hover { background: var(--hover); }
+.rpsMain b { display: block; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rpsMain span { display: block; font-size: 12.5px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rps[data-open] .rpsMain span { white-space: normal; }
+.rpsN { font-size: 12px; color: var(--ink-3); flex: none; min-width: 20px; text-align: right; font-variant-numeric: tabular-nums; }
+.rpsX { padding: 0 4px 10px; display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; }
 /* ED-132: the row "Pokaži u literaturi" brought into view, marked for a moment. */
-.list li[data-flash] { outline: 2px solid var(--accent, currentColor); outline-offset: 3px; border-radius: 6px; }
-.tag { grid-column: 1; justify-self: start; font-size: 11.5px; padding: 1px 6px; border: 1px solid var(--rule-2, currentColor); border-radius: 999px; }
-.cite { grid-column: 2; grid-row: 1; font: inherit; font-size: 12.5px; padding: 4px 10px; border: 1px solid var(--rule-2, currentColor); border-radius: 6px; background: transparent; color: inherit; cursor: pointer; }
+.rps[data-flash] { outline: 2px solid var(--accent, currentColor); outline-offset: 3px; border-radius: 6px; }
+.tag { font-size: 11.5px; border-radius: 999px; padding: 1px 8px; background: var(--well); color: var(--ink-2); white-space: nowrap; }
+.cite { flex: none; font: inherit; font-size: 12px; font-weight: 500; padding: 0 9px; height: 28px; border: 1px solid var(--rule); border-radius: var(--radius-control, 6px); background: transparent; color: inherit; cursor: pointer; }
 .cite[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
-.review summary { cursor: pointer; font-size: 12.5px; font-weight: 600; }
-.review p { margin: 6px 0 0; font-size: 13px; }
+.review { border-top: 1px solid var(--rule-2); margin-top: 10px; }
+.review summary { cursor: pointer; }
+.review[open] { padding-bottom: 6px; }
+.review p { margin: 0 0 6px; font-size: 12.5px; color: var(--ink-2); }

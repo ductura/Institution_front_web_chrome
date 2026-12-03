@@ -336,9 +336,37 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
   const kindTone = (k: Kind) => (k === "must" ? "warn" : k === "praise" ? "ok" : "neutral") as "warn" | "ok" | "neutral";
 
   return (
-    <section className={styles.root} aria-label={t.title}>
-      <h3 className={styles.ptitle}>{t.title} ({live.length})</h3>
+    <section className={styles.root} aria-label={t.title} data-comments-root="">
+      {/* The prototype's order (right.js, comments2.js): the state of the work, "Riješi redom", "Više", "Uz tekst", the scope, the cards.
+          What the prototype has no place for (new and general comment, the explanation of the card) is in the closed "Više". */}
+      <h3 className="visually-hidden">{t.title} ({live.length})</h3>
       <p className={styles.muted} data-work-line="">{t.workLine(submitted, round, live.filter((c) => !c.resolved).length)}</p>
+      {walk === null && toWalk.length > 0 && (
+        <Button tone="secondary" size="dense" onClick={() => setWalk({ ids: toWalk, i: 0, fixes: {} })}>{t.walk.start(toWalk.length)}</Button>
+      )}
+      <div className={styles.bar}>
+        <details className={styles.more}>
+          <summary>{t.more}</summary>
+          <div className={styles.menu}>
+            {!submitted && <button type="button" onClick={() => openNew()}>{t.newTitle}</button>}
+            {!submitted && port?.createGeneral && <button type="button" onClick={openGeneral}>{t.generalTitle}</button>}
+            <button type="button" onClick={() => void read()}>{t.refresh}</button>
+            <button type="button" onClick={() => setDlg("rounds")}>{t.rounds}</button>
+            <button type="button" onClick={() => setDlg("print")}>{t.print}</button>
+            {role === "student" && changes && <button type="button" onClick={() => setDlg("changes")}>{t.myChangesMenu}</button>}
+            {role === "teacher" && <button type="button" onClick={() => setDlg("templates")}>{t.templatesTitle}</button>}
+            {/* ED-CIJELI D51: "Dnevnik" of the rework has no route yet, so it is shown disabled with the reason. */}
+            {role === "student" && <button type="button" disabled title={t.journalWaiting}>{t.journal}</button>}
+            {role === "student" && <p className={styles.muted}>{t.journalWaiting}</p>}
+            <p className={styles.muted}>{t.noteScope}</p>
+          </div>
+        </details>
+      </div>
+      <div className={styles.row} data-alongside-row="">
+        <Button tone="secondary" size="dense" disabled={!anchorView} aria-pressed={alongside} title={anchorView ? undefined : t.alongsideOff}
+          onClick={() => setAlongside((on) => !on)}>{t.alongside}</Button>
+        <span className={styles.muted}>{t.alongsideHint}</span>
+      </div>
       {chapter !== undefined && (
         <div className={styles.scope}>
           <div role="group" aria-label={t.scope}>
@@ -349,7 +377,6 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
         </div>
       )}
       {role === "collaborator" && <p className={styles.muted}>{t.readOnly}</p>}
-      <p className={styles.muted}>{t.noteScope}</p>
       {message && <p role="status" className={styles.muted}>{message}</p>}
       {showFilters(live.length, turn, kindFilter, counts.fresh) && (
         <div className={styles.tools} role="group" aria-label={t.title}>
@@ -367,28 +394,6 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
           <p>({g.open})</p>
         </div>
       ))}
-      <div className={styles.bar}>
-        {!submitted && <Button tone="secondary" size="dense" onClick={() => openNew()}>{t.newTitle}</Button>}
-        {!submitted && port?.createGeneral && <Button tone="secondary" size="dense" onClick={openGeneral}>{t.generalTitle}</Button>}
-        {walk === null && toWalk.length > 0 && (
-          <Button tone="secondary" size="dense" onClick={() => setWalk({ ids: toWalk, i: 0, fixes: {} })}>{t.walk.start(toWalk.length)}</Button>
-        )}
-        <details className={styles.more}>
-          <summary>{t.more}</summary>
-          <div className={styles.menu}>
-            <button type="button" onClick={() => void read()}>{t.refresh}</button>
-            <button type="button" onClick={() => setDlg("rounds")}>{t.rounds}</button>
-            <button type="button" onClick={() => setDlg("print")}>{t.print}</button>
-            {role === "student" && changes && <button type="button" onClick={() => setDlg("changes")}>{t.myChangesMenu}</button>}
-            <button type="button" disabled={!anchorView} aria-pressed={alongside} title={anchorView ? undefined : t.alongsideOff}
-              onClick={() => setAlongside((on) => !on)}>{t.alongside}</button>
-            {role === "teacher" && <button type="button" onClick={() => setDlg("templates")}>{t.templatesTitle}</button>}
-            {/* ED-CIJELI D51: "Dnevnik" of the rework has no route yet, so it is shown disabled with the reason. */}
-            {role === "student" && <button type="button" disabled title={t.journalWaiting}>{t.journal}</button>}
-            {role === "student" && <p className={styles.muted}>{t.journalWaiting}</p>}
-          </div>
-        </details>
-      </div>
       {walk !== null && (
         <CommentsWalk comments={comments} walk={walk} busy={busy} onJump={onJump} onResolve={resolveInWalk}
           onSkip={() => setWalk((w) => (w === null ? w : { ...w, i: w.i + 1 }))}

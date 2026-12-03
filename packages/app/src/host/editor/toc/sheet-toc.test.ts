@@ -26,35 +26,36 @@ describe("sheet-toc key", () => {
 });
 
 describe("sheet-toc store", () => {
-  it("is off until turned on, keeps the choice and tells its listeners", () => {
+  it("is on until turned off, keeps the choice and tells its listeners", () => {
     const store = memory();
     const key = sheetTocKey(SCOPE_A, "doc-1");
     let told = 0;
     const stop = subscribeSheetToc(() => { told += 1; });
-    expect(readSheetToc(key, () => store)).toBe(false);
-    expect(setSheetToc(key, true, () => store)).toBe(true);
-    expect(store.kept.get(key)).toBe("on");
     expect(readSheetToc(key, () => store)).toBe(true);
-    expect(told).toBe(1);
+    expect(setSheetToc(key, false, () => store)).toBe(false);
+    expect(store.kept.get(key)).toBe("off");
+    expect(readSheetToc(key, () => store)).toBe(false);
+    setSheetToc(key, true, () => store);
+    expect(told).toBe(2);
     stop();
     setSheetToc(key, false, () => store);
-    expect(told).toBe(1);
+    expect(told).toBe(2);
     expect(store.kept.get(key)).toBe("off");
   });
 
   it("reads a kept choice after a reload, and another person's never", () => {
     const store = memory();
-    store.setItem(sheetTocKey(SCOPE_A, "doc-1"), "on");
-    expect(readSheetToc(sheetTocKey(SCOPE_A, "doc-1"), () => store)).toBe(true);
-    expect(readSheetToc(sheetTocKey(SCOPE_B, "doc-1"), () => store)).toBe(false);
+    store.setItem(sheetTocKey(SCOPE_A, "doc-1"), "off");
+    expect(readSheetToc(sheetTocKey(SCOPE_A, "doc-1"), () => store)).toBe(false);
+    expect(readSheetToc(sheetTocKey(SCOPE_B, "doc-1"), () => store)).toBe(true);
   });
 
   it("still switches on this page when storage is blocked, and does nothing without a key", () => {
     const blocked = () => { throw new Error("blocked"); };
     const key = sheetTocKey(SCOPE_A, "doc-1");
-    expect(readSheetToc(key, blocked)).toBe(false);
-    expect(setSheetToc(key, true, blocked)).toBe(true);
     expect(readSheetToc(key, blocked)).toBe(true);
+    expect(setSheetToc(key, false, blocked)).toBe(false);
+    expect(readSheetToc(key, blocked)).toBe(false);
     expect(readSheetToc(null)).toBe(false);
     expect(setSheetToc(null, true)).toBe(false);
   });
@@ -70,8 +71,8 @@ describe("SheetTocBox", () => {
     expect(html).toContain('aria-label="Sadržaj na listu"');
     expect(html).toContain(">Sadržaj</h2>");
     expect(html.match(/<button type="button"/g)).toHaveLength(3);
-    expect(html).toContain(">1.1.</span><span>Izmišljeno potpoglavlje</span>");
-    expect(html).toContain(">2.</span><span>Bez naslova</span>");
+    expect(html).toMatch(/>1\.1\.<\/span><span class="[^"]*">Izmišljeno potpoglavlje<\/span>/);
+    expect(html).toMatch(/>2\.<\/span><span class="[^"]*">Bez naslova<\/span>/);
     expect(html).toContain("Složeno iz naslova.");
     expect(html).not.toContain("·");
   });

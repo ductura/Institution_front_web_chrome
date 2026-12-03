@@ -1,6 +1,9 @@
 // WEB-2126 (par-e-lijevi-panel): the sections of the editor's left panel, the
 // chapter state chip and the chapter sheet. Text as in the prototype
 // (INVENTAR-editor §2.1, rail.js) and the parity audit (paritet-editor.md).
+/** Thousands set apart by a plain space, as the prototype's `fmt` ("2 000"). */
+const spaced = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+
 export const leftHr = {
   chapter: {
     label: "Poglavlje",
@@ -64,6 +67,11 @@ export const leftHr = {
     above: (max: number) => `iznad ${max}`,
     none: "Nastavnik nije zadao opseg poglavlja.",
     rulesUnavailable: "Pravila fakulteta za ovaj rad nisu dostupna.",
+    card: "Zahtjevi rada",
+    cardRules: "Opseg poglavlja",
+    cardTodo: (n: number) => `${n} za riješiti`,
+    cardAllOk: "sve provjereno u redu",
+    cardOk: (n: number) => `${n} u redu`,
   },
   figures: {
     none: "Nema prikaza ni fusnota.",
@@ -94,9 +102,9 @@ export const leftHr = {
     goals: (met: number, total: number) => `Ciljevi poglavlja: ${met} od ${total}`,
     byChapter: "Po poglavljima",
     footer: (words: number, min: number | null, max: number | null) =>
-      min !== null && max !== null ? `${words} od ${min} do ${max} riječi`
-        : min !== null ? `${words} od najmanje ${min} riječi`
-          : max !== null ? `${words} od najviše ${max} riječi` : `${words} riječi`,
+      min !== null ? `${spaced(words)} / ${spaced(min)} riječi`
+        : max !== null ? `${spaced(words)} / ${spaced(max)} riječi` : `${spaced(words)} riječi`,
+    daysLeft: (n: number) => `još ${n} ${n % 10 === 1 && n % 100 !== 11 ? "dan" : "dana"}`,
   },
   deadlines: {
     submission: "Rok predaje",

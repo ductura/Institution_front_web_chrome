@@ -104,7 +104,7 @@ export function LiteratureList() {
   };
 
   return <div ref={anchor}>
-    <SourceList items={byChapter ? items.map((i) => ({ ...i, here: citedHere.has(i.id) })) : items} editable={editable} byChapter={byChapter}
+    <SourceList items={items.map((i) => ({ ...i, uses: citationCount(doc, i.id), ...(byChapter ? { here: citedHere.has(i.id) } : {}) }))} editable={editable} byChapter={byChapter}
       searchActions={editable && <>
         <Button tone="quiet" onClick={() => setOpen({ kind: "new" })}>{t.newSource}</Button>
         <Button tone="quiet" onClick={() => setOpen({ kind: "import" })}>{t.importSources}</Button>
@@ -119,16 +119,16 @@ export function LiteratureList() {
         </div>
     {places.length > 0 && <section aria-label={t.plainHeading(places.length)}>
       <h3>{t.plainHeading(places.length)}</h3>
-      <ul>
-        {places.map(({ pos, marker }) => <li key={pos}>
-          <p>{placeExcerpt(doc, pos)}</p>
-          <Button tone="quiet" onClick={() => { editor.view.dispatch(jumpTo(editor.state, pos)); editor.commands.focus(); }}>{t.show}</Button>
-          {editable && marker && <>
-            <Button tone="quiet" disabled={choices.length === 0} onClick={() => setOpen({ kind: "link", pos })}>{t.link}</Button>
-            <Button tone="quiet" onClick={() => setOpen({ kind: "add", pos })}>{t.add}</Button>
-          </>}
-        </li>)}
-      </ul>
+      {places.map(({ pos, marker }) => <div key={pos} className={styles.card}>
+          <div className={styles.q}>{placeExcerpt(doc, pos)}</div>
+          <div className={styles.row}>
+            <button type="button" data-bare="" className={styles.lnk} onClick={() => { editor.view.dispatch(jumpTo(editor.state, pos)); editor.commands.focus(); }}>{t.show}</button>
+            {editable && marker && <>
+              <Button tone="quiet" disabled={choices.length === 0} onClick={() => setOpen({ kind: "link", pos })}>{t.link}</Button>
+              <Button tone="quiet" onClick={() => setOpen({ kind: "add", pos })}>{t.add}</Button>
+            </>}
+          </div>
+        </div>)}
     </section>}
       </>}
       onCite={(item) => {

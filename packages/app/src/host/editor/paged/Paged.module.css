@@ -1,44 +1,40 @@
-/* ED-133: the sheet in the faculty's font, size and spacing, cut into pages by gaps between blocks. */
-.paged { font-family: var(--paged-font); font-size: var(--paged-size); line-height: var(--paged-line); }
+/* ED-133 / ED-PIKSEL: the paged sheet as the prototype's `#sheet.pg` (editor.css 762-790). PagedSheet sets `--pg-*` on the sheet
+   (`article[data-paged]`): the page width (`--pg-w`), the margins (`--pg-mt/mb/ml/mr`, the sheet's padding), the faculty's
+   type (`--pg-font`, `--pg-fs`, `--pg-lh`), the text height of one page (`--pg-h`), the band between sheets (`--pg-gap`) and the
+   space after a paragraph (`--pg-after`). The gap is three rows: foot (the number), band (the ground), head. */
+/* The title page (prototype #pgCover): one page of text height, then the gap to the next page. */
+.coverFrame { font-family: var(--pg-font); font-size: var(--pg-fs); line-height: 1.5; color: var(--ink); }
 
-.paged :global(.ductura-page-gap) {
-  display: block;
-  height: calc(var(--paged-bottom) + var(--paged-top) + 26px);
-  margin: 0 calc(-1 * var(--paged-side));
+/* The gaps inside the text (widgets of the plugin, plain class names) and the same rows for the title page and the contents. */
+:global(.ductura-page-gap) {
+  display: none;
+  position: relative;
+  width: calc(100% + var(--pg-ml) + var(--pg-mr));
+  margin: 0 0 0 calc(-1 * var(--pg-ml));
+  height: calc(var(--pg-mt) + var(--pg-mb) + var(--pg-gap));
   user-select: none;
   cursor: default;
+  text-indent: 0;
   font-style: normal;
   font-weight: 400;
-  text-indent: 0;
-  background: linear-gradient(to bottom,
-    transparent var(--paged-bottom),
-    color-mix(in srgb, var(--ink) 12%, transparent) var(--paged-bottom),
-    color-mix(in srgb, var(--ink) 12%, transparent) calc(var(--paged-bottom) + 26px),
-    transparent calc(var(--paged-bottom) + 26px));
 }
-
-.paged :global(.ductura-page-gap) > span {
+:global(article[data-paged]) :global(.ductura-page-gap) { display: block; }
+:global(.ductura-page-gap__f), :global(.ductura-page-gap__g), :global(.ductura-page-gap__h) { display: block; }
+:global(.ductura-page-gap__f) {
   display: flex;
   align-items: center;
   justify-content: center;
-  height: var(--paged-bottom);
-  padding: 0 var(--paged-side);
-  font-size: calc(var(--paged-size) * 0.92);
+  height: var(--pg-mb);
+  padding: 0 var(--pg-mr) 0 var(--pg-ml);
+  font: 12px var(--pg-font, serif);
   color: var(--ink-3);
-  font-variant-numeric: tabular-nums;
 }
-
-.paged :global(.ductura-page-gap[data-align="right"]) > span { justify-content: flex-end; }
-
-/* The title page (prototype #pgCover): one page of text height above the first page, then the gap to page 1. */
-.coverFrame { font-family: var(--paged-font); font-size: var(--paged-size); line-height: var(--paged-line); color: var(--ink); }
-.coverGap {
-  height: calc(var(--paged-bottom) + var(--paged-top) + 26px);
-  margin: 0 calc(-1 * var(--paged-side));
-  background: linear-gradient(to bottom,
-    transparent var(--paged-bottom),
-    color-mix(in srgb, var(--ink) 12%, transparent) var(--paged-bottom),
-    color-mix(in srgb, var(--ink) 12%, transparent) calc(var(--paged-bottom) + 26px),
-    transparent calc(var(--paged-bottom) + 26px));
-}
-@media print { .coverGap { display: none; } }
+:global(.ductura-page-gap[data-align="right"]) > :global(.ductura-page-gap__f) { justify-content: flex-end; }
+:global(.ductura-page-gap__f) > b { font-weight: 400; font-size: calc(var(--pg-fs) * 0.92); color: var(--ink-2); }
+:global(.ductura-page-gap__g) { height: var(--pg-gap); background: var(--ground); box-shadow: inset 0 7px 6px -6px #0006, inset 0 -7px 6px -6px #0006; }
+:global(:root[data-theme="light"]) :global(.ductura-page-gap__g) { box-shadow: inset 0 7px 6px -6px #0002, inset 0 -7px 6px -6px #0002; }
+:global(.ductura-page-gap__h) { height: var(--pg-mt); }
+/* The last foot only, the sheet's own bottom margin carrying on under it (`#pgEnd`). */
+:global(.ductura-page-gap[data-end]) { height: var(--pg-mb); margin-bottom: calc(-1 * var(--pg-mb)); }
+:global(.ductura-page-gap[data-end]) > :global(.ductura-page-gap__g), :global(.ductura-page-gap[data-end]) > :global(.ductura-page-gap__h) { display: none; }
+@media print { :global(.ductura-page-gap) { display: none !important; } }
