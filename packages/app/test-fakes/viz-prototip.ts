@@ -7,8 +7,7 @@
 // the proof is the sha256 of the exact JCS bytes. Pure, no network. Invented people and texts only.
 //
 // What the contract cannot carry is listed in NIJE_PRENOSIVO, and the test keeps that list.
-import { createHash } from "node:crypto";
-
+import { snapshotHash } from "../../editor-core/src/document/collaboration/snapshot-hash";
 import { MENTORSTVO_T1 } from "./viz-mentorstvo";
 import { DOKUMENT_T1 } from "./viz-predaja";
 
@@ -107,7 +106,8 @@ export function jcs(value: unknown): string {
   return JSON.stringify(value);
 }
 
-const sha256 = (value: string) => createHash("sha256").update(value, "utf8").digest("hex");
+// SHA-256 of the UTF-8 bytes, pure (no node:crypto in app code, src/client/no-direct-api.test.ts).
+const sha256 = snapshotHash;
 
 /** The snapshot as evidence.open.post carries it: base64 of the JCS bytes and their sha256. */
 export function prototipSnapshot() {
@@ -181,7 +181,7 @@ export function prototip(vectors: readonly Vector[], t1: string) {
         return { status: 200, body: { ...rest, workSchemaVersion: 4, revisionZeroHash: REVISION_ZERO_V4, workKind: "text", submitted: false, ...prototipSnapshot() } };
       }
       case "collaboration.comments.post":
-        return ids.action === "list" && sent.documentId === DOKUMENT_T1 ? { status: 200, body: { comments: KOMENTARI } } : undefined;
+        return ids["action"] === "list" && sent.documentId === DOKUMENT_T1 ? { status: 200, body: { comments: KOMENTARI } } : undefined;
       case "collaboration.suggestions-list.post":
         return sent.documentId === DOKUMENT_T1 ? { status: 200, body: { suggestions: PRIJEDLOZI } } : undefined;
       // The mentor's request for a revision (the prototype's review.req): its text and its date.
