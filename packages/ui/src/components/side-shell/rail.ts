@@ -190,3 +190,20 @@ export function flipOffset(before: number, after: number): number {
 export function groupStartsOpen(hrefs: readonly string[], current: string | undefined): boolean {
   return current !== undefined && hrefs.includes(current);
 }
+
+/** The row an arrow key moves to in a list of `count` rows (wrapping), or null for any other key. */
+export function rowFor(key: string, index: number, count: number): number | null {
+  if (count === 0) return null;
+  switch (key) {
+    case "ArrowDown":
+      return index < 0 ? 0 : (index + 1) % count;
+    case "ArrowUp":
+      return index < 0 ? count - 1 : (index - 1 + count) % count;
+    case "Home":
+      return 0;
+    case "End":
+      return count - 1;
+    default:
+      return null;
+  }
+}

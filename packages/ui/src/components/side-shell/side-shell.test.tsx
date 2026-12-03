@@ -392,6 +392,42 @@ describe("VIZ-TRAKA-VAL-A: header, group, badge, avatar menu, hint and marks", (
     expect(document.activeElement).toBe(avatar());
   });
 
+  it("walks the account menu with the arrow keys, Home and End; Esc closes it and gives the focus back", () => {
+    mount({ person: { name: "Ana Ivić", role: "Student" }, profile: { href: "/profil", label: "Postavke profila" } });
+    const key = (target: Element, name: string) => act(() => { target.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true })); });
+    key(avatar(), "ArrowDown");
+    expect(avatar().getAttribute("aria-expanded")).toBe("true");
+    const menu = host.querySelector<HTMLElement>(`#${CSS.escape(avatar().getAttribute("aria-controls")!)}`)!;
+    const rows = [...menu.querySelectorAll<HTMLElement>("a, button")];
+    expect(document.activeElement).toBe(rows[0]);
+    key(rows[0]!, "ArrowDown");
+    expect(document.activeElement).toBe(rows[1]);
+    key(rows[1]!, "End");
+    expect(document.activeElement).toBe(rows.at(-1));
+    key(rows.at(-1)!, "ArrowDown");
+    expect(document.activeElement).toBe(rows[0]);
+    key(rows[0]!, "Escape");
+    expect(avatar().getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(avatar());
+  });
+
+  it("walks the places with the arrow keys, and Esc in Ostalo brings the main places back", () => {
+    mount({ items: OSTALO });
+    const key = (target: Element, name: string) => act(() => { target.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true })); });
+    const links = () => [...host.querySelectorAll<HTMLElement>("nav a")].filter((a) => a.closest("[inert]") === null);
+    links()[0]!.focus();
+    key(links()[0]!, "ArrowDown");
+    expect(document.activeElement).toBe(links()[1]);
+    key(links()[1]!, "ArrowUp");
+    key(links()[0]!, "ArrowUp");
+    expect(document.activeElement).toBe(title());
+    act(() => title().click());
+    expect(title().getAttribute("aria-expanded")).toBe("true");
+    key(links()[0]!, "Escape");
+    expect(title().getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(title());
+  });
+
   it("lays the account menu out as M3 C: the person on top, the profile and the theme first, the icons, Odjava at the end", () => {
     const account = vi.fn((className: string | undefined, art: ReactNode | null) => <button type="button" className={className}>{art}<span>Odjava</span></button>);
     mount({

@@ -161,7 +161,8 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
   return (
     <span ref={root} className={styles.root}>
       <button ref={bell} type="button" className={styles.button} aria-haspopup="dialog" aria-expanded={open} aria-controls={panelId}
-        aria-label={unread > 0 ? labels.buttonWithCount(unread) : labels.button} onClick={toggle}>
+        aria-label={unread > 0 ? labels.buttonWithCount(unread) : labels.button} onClick={toggle}
+        data-rail-label={labels.button} data-rail-art="bell">
         <span className={styles.ico}>
           <RailArt name="bell" className={styles.art} />
           {badge !== "" && <span className={styles.badge} aria-hidden="true">{badge}</span>}

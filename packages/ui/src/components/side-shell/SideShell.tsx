@@ -6,7 +6,7 @@ import { toggleTheme } from "../../theme/theme";
 import { sideShellHr } from "./messages.hr";
 import {
   DRAWER_WIDTH, HINT_DELAY, RAIL_DEFAULT, RAIL_MARKS, RAIL_MAX, RAIL_MIN, badgeText, clampRail, dragWidth, drawerShouldOpen, flipOffset,
-  groupStartsOpen, isSnapped, isWide, keyWidth, markHidden, modeForWidth, nextLastWide, railValueText, readMemory, settleWidth,
+  groupStartsOpen, isSnapped, isWide, keyWidth, markHidden, modeForWidth, nextLastWide, railValueText, readMemory, rowFor, settleWidth,
   startWidth, toggledWidth, widthChange, writeMemory, type RailMode,
 } from "./rail";
 import { RailArt, railTone } from "./rail-art";
@@ -198,6 +198,7 @@ export function SideShell({
   const navRef = useRef<HTMLElement>(null);
   const avatarRef = useRef<HTMLDivElement>(null);
   const avatarButton = useRef<HTMLButtonElement>(null);
+  const menuFocus = useRef<"first" | "last" | null>(null);
   const hintTimer = useRef<number | undefined>(undefined);
   const pageLeft = useRef<number | null>(null);
   const groupId = useId();
@@ -266,7 +267,7 @@ export function SideShell({
   // Esc, in the prototype's order: the flyout, the wide rail floating on a tablet, the drawer.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || document.querySelector("dialog[open]")) return;
+      if (event.key !== "Escape" || event.defaultPrevented || document.querySelector("dialog[open]")) return;
       if (flyoutShown.current) {
         hideFlyout();
       } else if (menuOpen) {
@@ -287,6 +288,15 @@ export function SideShell({
     window.clearTimeout(flyoutTimer.current);
     window.clearTimeout(hintTimer.current);
   }, []);
+
+  // A menu opened from the keyboard puts the focus on its first or last row once it is no longer inert.
+  useEffect(() => {
+    if (!menuOpen || menuFocus.current === null) return;
+    const rows = avatarRef.current?.querySelector(`#${CSS.escape(menuId)}`)?.querySelectorAll<HTMLElement>("a[href], button:not([disabled])");
+    const row = menuFocus.current === "first" ? rows?.item(0) : rows?.item(rows.length - 1);
+    menuFocus.current = null;
+    row?.focus();
+  }, [menuOpen]);
 
   // The avatar menu closes with a press outside it.
   useEffect(() => {
@@ -384,6 +394,52 @@ export function SideShell({
     },
     onBlur: hideFlyout,
   });
+  // The tools in the foot (the bell) name themselves with data-rail-label and data-rail-art.
+  const toolOf = (target: EventTarget | null) =>
+    target instanceof Element ? target.closest<HTMLElement>("[data-rail-label]") : null;
+  const toolEvents = {
+    onPointerOver: (event: ReactPointerEvent<HTMLElement>) => {
+      const tool = toolOf(event.target);
+      if (tool === null || event.pointerType === "touch" || tool.getAttribute("aria-expanded") === "true") return;
+      if (event.relatedTarget instanceof Node && tool.contains(event.relatedTarget)) return;
+      showFlyout(tool.dataset.railLabel ?? "", (tool.dataset.railArt ?? "bell") as RailIconName, tool);
+    },
+    onPointerLeave: leaveFlyout,
+    onFocus: (event: { target: EventTarget }) => {
+      const tool = toolOf(event.target);
+      if (tool !== null && tool === event.target) flyoutEvents(tool.dataset.railLabel ?? "", (tool.dataset.railArt ?? "bell") as RailIconName).onFocus({ currentTarget: tool });
+    },
+    onBlur: hideFlyout,
+    onClickCapture: hideFlyout,
+  };
+  // Arrow keys, Home and End move between the rows of a list; the rows are the focusable ones not inside an inert part.
+  const moveRow = (event: ReactKeyboardEvent<HTMLElement>, selector: string) => {
+    const rows = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(selector)).filter((row) => row.closest("[inert]") === null);
+    const next = rowFor(event.key, rows.indexOf(document.activeElement as HTMLElement), rows.length);
+    if (next === null) return false;
+    event.preventDefault();
+    rows[next]?.focus();
+    return true;
+  };
+  const onNavKey = (event: ReactKeyboardEvent<HTMLElement>) => {
+    if (event.key === "Escape" && groupOpen) {
+      event.preventDefault();
+      hideFlyout();
+      setGroupOpen(false);
+      event.currentTarget.querySelector<HTMLElement>(`.${styles.groupTitle}`)?.focus();
+      return;
+    }
+    moveRow(event, `a[href], .${styles.groupTitle}`);
+  };
+  const onMenuKey = (event: ReactKeyboardEvent<HTMLElement>) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      setMenuOpen(false);
+      avatarButton.current?.focus();
+      return;
+    }
+    moveRow(event, "a[href], button:not([disabled])");
+  };
 
   // The phone's edge swipe: from the left edge, mostly sideways, opens the drawer on a fast flick or past the half.
   const onEdgeDown = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -510,8 +566,16 @@ export function SideShell({
     setDark((was) => !was);
   };
   const toggleMenu = () => {
+    hideFlyout();
     if (!menuOpen) setDark(document.documentElement.getAttribute("data-theme") !== "light");
     setMenuOpen((was) => !was);
+  };
+  // ArrowDown or ArrowUp on the closed avatar opens the menu on its first or last row.
+  const onAvatarKey = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
+    if (menuOpen || (event.key !== "ArrowDown" && event.key !== "ArrowUp")) return;
+    event.preventDefault();
+    menuFocus.current = event.key === "ArrowDown" ? "first" : "last";
+    toggleMenu();
   };
 
   return (
@@ -545,7 +609,7 @@ export function SideShell({
         {/* Daniel 3. 12.: on the rail the fold button sits above the places and the bell in the foot; a phone keeps the bell in its top row. */}
         {!mobile ? (
           <div className={styles.top}>
-            <button type="button" className={styles.fold} aria-label={wideLabel} onClick={() => commit(toggledWidth(widthRef.current, lastWideRef.current))}>
+            <button type="button" className={styles.fold} aria-label={wideLabel} {...flyoutEvents(wideLabel, wide ? "collapse" : "expand")} onClick={() => commit(toggledWidth(widthRef.current, lastWideRef.current))}>
               <RailArt name={wide ? "collapse" : "expand"} className={styles.art} />
               <span className={styles.label}>{wideLabel}</span>
             </button>
@@ -553,7 +617,7 @@ export function SideShell({
         ) : tools !== undefined ? <div className={styles.tools}>{tools}</div> : null}
         <div className={styles.panel}>
           {items.length > 0 ? (
-            <nav ref={navRef} aria-label={navLabel} className={styles.nav} onPointerOver={movePad} onPointerLeave={leavePad}>
+            <nav ref={navRef} aria-label={navLabel} className={styles.nav} onPointerOver={movePad} onPointerLeave={leavePad} onKeyDown={onNavKey}>
               <span className={styles.glow} aria-hidden="true" />
               <span className={styles.pad} aria-hidden="true" />
               {moreItems.length > 0 ? (
@@ -575,12 +639,13 @@ export function SideShell({
             </nav>
           ) : null}
           <div className={styles.foot}>
-            {!mobile && tools !== undefined ? <div className={styles.footTools}>{tools}</div> : null}
+            {!mobile && tools !== undefined ? <div className={styles.footTools} {...toolEvents}>{tools}</div> : null}
             {rail ? (
               <>
                 {hasMenu ? (
                   <div ref={avatarRef} className={styles.avatar}>
-                    <button ref={avatarButton} type="button" className={styles.avatarButton} aria-expanded={menuOpen} aria-controls={menuId} onClick={toggleMenu}>
+                    <button ref={avatarButton} type="button" className={styles.avatarButton} aria-expanded={menuOpen} aria-controls={menuId} onClick={toggleMenu} onKeyDown={onAvatarKey}
+                      {...(menuOpen ? {} : flyoutEvents(person?.name ?? railText.account, "person"))}>
                       <Face person={person} />
                       <span className={styles.who}>
                         <span className={styles.whoName}>{person?.name ?? railText.account}</span>
@@ -589,7 +654,7 @@ export function SideShell({
                       </span>
                     </button>
                     {/* M3 C (Daniel 3. 12.): the person on top, the rows with their icons, "Odjava" at the bottom. */}
-                    <div id={menuId} className={styles.izb} role="group" aria-label={railText.account} data-open={menuOpen ? "true" : "false"} inert={!menuOpen}>
+                    <div id={menuId} className={styles.izb} role="group" aria-label={railText.account} data-open={menuOpen ? "true" : "false"} inert={!menuOpen} onKeyDown={onMenuKey}>
                       {person !== null ? (
                         <div className={styles.izbFace}>
                           <Face person={person} large />

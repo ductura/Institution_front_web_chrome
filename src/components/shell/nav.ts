@@ -50,7 +50,7 @@ const nav = (t: Messages): Record<ShellRole, readonly NavItem[]> => ({
     // DAN-591 (A-03): the courses, teams and groups by academic year, read only.
     { href: "/ustanova/kolegiji", label: t.shell.nav.institutionCourses },
     // DAN-590 (A-04): the faculty rule versions, read only.
-    { href: "/ustanova/pravila", label: t.shell.nav.facultyRules, group: "more" },
+    { href: "/ustanova/pravila", label: t.shell.nav.facultyRules },
     // WEB-1301 (A-05): the data classes and the legal holds.
     { href: "/ustanova/cuvanje", label: t.shell.nav.dataRetention, group: "more" },
     // WEB-1302 (SRV-1308): the registry office's requests, started by the administrator.
