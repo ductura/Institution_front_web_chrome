@@ -1,6 +1,6 @@
 # Izvori prikaznih logotipa
 
-Kandidati za pilot demonstraciju, bez tvrdnje o službenom partnerstvu ili dopuštenju za produkcijsku uporabu. Prije produkcije potvrditi uporabu s ustanovom. Izvorni PNG-ovi, ne mijenjaju se; nema poziva vanjskim stranicama iz preglednika.
+Daniel 3. 12. 2026: logotipi ERF i FPZ odobreni i za produkciju. Izvorni PNG-ovi, ne mijenjaju se; nema poziva vanjskim stranicama iz preglednika.
 
 | Ustanova | Izvor | SHA-256 |
 |---|---|---|
