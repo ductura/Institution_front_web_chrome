@@ -6,6 +6,7 @@
  */
 
 import { cookieTransport, signOut, signOutAll, type ApiOptions } from "./api";
+import { forgetPins } from "./device-pins";
 import { LOGOUT_TIMEOUT_MS } from "./logout-hold";
 import {
   browserCookieJar, browserMarkStore, currentSession, endAfterLogout, SESSION_END_CHANNEL,
@@ -56,6 +57,8 @@ export type SignOutDeps = {
   jar: CookieJar | null;
   /** Tells the other tabs that `tag` ended. */
   announce: (tag: string) => void;
+  /** Clears what this browser keeps for the person (the side bar's pins); called only once the route confirmed. */
+  forget?: () => void;
 };
 
 /** Tells the other pages of this browser that `tag` ended. */
@@ -67,7 +70,7 @@ export function announceEnded(tag: string): void {
 }
 
 export function browserSignOutDeps(all = false): SignOutDeps {
-  return { post: () => (all ? postLogoutAll() : postLogout()), store: browserMarkStore(), jar: browserCookieJar(), announce: announceEnded };
+  return { post: () => (all ? postLogoutAll() : postLogout()), store: browserMarkStore(), jar: browserCookieJar(), announce: announceEnded, forget: () => forgetPins() };
 }
 
 /**
@@ -75,12 +78,18 @@ export function browserSignOutDeps(all = false): SignOutDeps {
  * browser records at the click). The tag is taken before the POST, so a
  * session that becomes current meanwhile stays (#1444). Ended here only when
  * the route confirmed it, and then true; without that nothing changes and
- * the result is false (F-285).
+ * the result is false (F-285). Every caller (shell, editor, every session)
+ * comes through here, so the pins leave with the person on each of them.
  */
 export async function signOutHere(session: SessionMark | null, deps: SignOutDeps): Promise<boolean> {
   const own = (session ?? currentSession(deps.store))?.tag ?? null;
   const reached = await deps.post().catch(() => false);
   if (!reached) return false;
+  try {
+    deps.forget?.();
+  } catch {
+    // The sign-out itself already happened.
+  }
   for (const tag of endAfterLogout(deps.store, own, deps.jar)) {
     try {
       deps.announce(tag);

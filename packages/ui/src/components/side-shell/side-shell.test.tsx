@@ -200,21 +200,24 @@ describe("VIZ-TRAKA-STAKLO: the left glass rail", () => {
     expect(handle().getAttribute("aria-valuenow")).toBe("232");
   });
 
-  it("[ folds and widens the rail, but not while typing or with a modifier", () => {
+  it("[ folds and widens the rail from the side bar only, not from the page, while typing or with a modifier", () => {
     wide = true;
     mount();
+    const fold = host.querySelector<HTMLElement>('[aria-keyshortcuts="["]')!;
+    expect(fold).not.toBeNull();
     key(document.body, "[");
+    expect(handle().getAttribute("aria-valuenow")).toBe("232");
+    key(fold, "[");
     expect(handle().getAttribute("aria-valuenow")).toBe("64");
-    key(document.body, "[");
+    key(fold, "[");
     expect(handle().getAttribute("aria-valuenow")).toBe("232");
     const field = document.createElement("input");
     document.body.append(field);
     key(field, "[");
     expect(handle().getAttribute("aria-valuenow")).toBe("232");
     field.remove();
-    act(() => { document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "[", ctrlKey: true, bubbles: true, cancelable: true })); });
+    act(() => { fold.dispatchEvent(new KeyboardEvent("keydown", { key: "[", ctrlKey: true, bubbles: true, cancelable: true })); });
     expect(handle().getAttribute("aria-valuenow")).toBe("232");
-    expect(host.querySelector('[aria-keyshortcuts="["]')).not.toBeNull();
   });
 
   it("a drag below the threshold snaps to 64, near 232 it magnets to 232", () => {
@@ -401,6 +404,10 @@ describe("VIZ-TRAKA-VAL-A: header, group, badge, avatar menu, hint and marks", (
     expect(host.querySelector('[aria-live="polite"]')?.textContent).toBe("Otkvačeno: Moj seminar");
     act(() => host.querySelector<HTMLButtonElement>('button[aria-label="Otkvači: Moj esej"]')!.click());
     expect(removed).toEqual([0, 1]);
+    // Only Delete unpins, as the hint says; Backspace does nothing.
+    press(links[1]!, "Backspace");
+    expect(removed).toEqual([0, 1]);
+    expect(document.getElementById(links[0]!.getAttribute("aria-describedby")!)?.textContent).not.toContain("Backspace");
   });
 
   it("keeps the group folded in the phone's drawer (only the narrow rail shows its places always)", () => {

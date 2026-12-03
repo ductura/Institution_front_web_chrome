@@ -5,6 +5,7 @@ import { Button, Card, Fingerprint, Select } from "@ductura/ui";
 
 import { newRequestKey, packageView } from "../../../../../../src/client/merlin-export.ts";
 import { messagesHr } from "../../../../../../src/lib/i18n/messages.hr.ts";
+import { MerlinCompatibility } from "./MerlinCompatibility";
 import { merlinMessages as text } from "./messages.hr";
 import {
   COLUMN_HEADERS, POLL_MS, canDownload, choiceLabel, hasSubmitted, reasonLines, rowCells, statusLines,
@@ -161,6 +162,7 @@ export default function Merlin({ assignmentId, data, port, onChoose, focusChoose
         <Button onClick={prepare} busy={preparing}>{ended ? text.prepareAgain : text.prepare}</Button>
         <Button tone="secondary" onClick={() => port.leaveFor(port.csvPath(assignmentId))}>{text.csv}</Button>
       </div>
+      <MerlinCompatibility key={assignmentId} />
     </>
   );
 }
