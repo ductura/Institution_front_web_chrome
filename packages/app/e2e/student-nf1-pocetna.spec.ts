@@ -82,7 +82,7 @@ test("P-2: a reminder in the bell names the assignment and its deadline; an unkn
   await page.goto("/aplikacija/zadaci");
   await page.getByRole("button", { name: "Obavijesti, nepročitanih: 2" }).click();
   const list = page.getByRole("dialog", { name: "Popis obavijesti" });
-  await expect(list.getByRole("link", { name: /Rok za zadatak Sažetak o bliskom roku: 15\. 12\. 2099\./ })).toHaveAttribute("href", `/aplikacija/zadatak/${NEAR}`);
+  await expect(list.getByRole("link", { name: /Rok za zadatak Sažetak o bliskom roku: 15\. prosinca 2099\./ })).toHaveAttribute("href", `/aplikacija/zadatak/${NEAR}`);
   await expect(list.getByRole("link", { name: /Podsjetnik na rok zadatka/ })).toBeVisible();
   await axe(page);
 });

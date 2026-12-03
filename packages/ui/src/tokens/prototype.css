@@ -1057,3 +1057,5 @@ body:not(:has(#prijava-kartica, #pocetna-naslov)) {
 }
 [data-shell-role] .page ul:not([class]) > li { padding-left: 1.1em; text-indent: -1.1em; }
 [data-shell-role] .page ul:not([class]) > li::before { content: "– " / ""; }
+/* At 13.5 px a list of links needs its own spacing to keep the 24 px target (WCAG 2.5.8). */
+[data-shell-role] .page ul:not([class]) > li:has(> a) { padding-block: 0.25em; }

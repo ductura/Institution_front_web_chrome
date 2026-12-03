@@ -3,7 +3,7 @@
 // VIZ-S3 (S: E-7): the pieces of the workspace frame that are not the editor:
 // the notes of the prototype's `.ed-banner`, the loading card `.ed-load` and the
 // footer for the variants without an editor. Texts are in messages.hr.ts.
-import { Button, Skeleton, formatDateTime } from "@ductura/ui";
+import { Button, Skeleton } from "@ductura/ui";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { useOnline } from "../../../../../../src/client/online-status.ts";
@@ -20,10 +20,18 @@ import { WITHDRAW_HASH } from "../submission/withdraw/model";
 import { workText } from "./messages.hr";
 import styles from "./frame.module.css";
 
-/** "8. studenoga 2026. u 23:59" in the faculty's time zone (shared format). */
+/** "8. 11. 2026., 23:59" in the faculty's time zone, as the prototype writes a moment. */
 export function momentHr(iso: string): string | null {
-  const text = formatDateTime(iso, "hr");
-  return text === "" ? null : text;
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return null;
+  const part = (type: string, options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat("hr-HR", { timeZone: "Europe/Zagreb", ...options }).formatToParts(at).find((p) => p.type === type)?.value ?? "";
+  const day = part("day", { day: "numeric" });
+  const month = part("month", { month: "numeric" });
+  const year = part("year", { year: "numeric" });
+  const hour = part("hour", { hour: "2-digit", hourCycle: "h23" });
+  const minute = part("minute", { minute: "2-digit" });
+  return `${day}. ${month}. ${year}., ${hour}:${minute}`;
 }
 
 /**

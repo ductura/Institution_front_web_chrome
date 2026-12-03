@@ -45,7 +45,7 @@ async function open() {
 describe("WorkEditorPage, a submitted work", { timeout: 30000 }, () => {
   it("the footer says when it was submitted", async () => {
     const el = await open();
-    expect(el.querySelector("footer")?.textContent).toContain("Predano 8. studenoga 2026. u 22:30");
+    expect(el.querySelector("footer")?.textContent).toContain("Predano 8. 11. 2026., 22:30");
     expect(el.querySelector("footer")?.textContent).toContain("Samo za čitanje");
     expect(el.querySelectorAll('[contenteditable="true"], [contenteditable="plaintext-only"]').length).toBe(0);
   });

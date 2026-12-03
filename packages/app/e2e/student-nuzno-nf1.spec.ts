@@ -63,10 +63,10 @@ for (const width of [390, 1280]) {
       await student(page);
       await page.goto("/aplikacija/zadaci");
       const late = page.getByRole("listitem").filter({ hasText: "Sažetak izmišljenog članka" });
-      await expect(late.getByText("Rok je prošao 10. 1. 2026.")).toBeVisible();
+      await expect(late.getByText("Rok je prošao 10. siječnja 2026.")).toBeVisible();
       const extended = page.getByRole("listitem").filter({ hasText: "Esej o izmišljenom gradu" });
-      await expect(extended.getByText("Produljeni rok: 31. 12. 2099., 23:59")).toBeVisible();
-      await expect(extended.getByText("Izvorni rok je prošao 12. 1. 2026.")).toBeVisible();
+      await expect(extended.getByText("Produljeni rok: 31. prosinca 2099. u 23:59")).toBeVisible();
+      await expect(extended.getByText("Izvorni rok je prošao 12. siječnja 2026.")).toBeVisible();
       await expect(extended.getByText(/^Rok je prošao/)).toHaveCount(0);
       // E-2h: the row's link is described by its deadline line, so the tag is read with it.
       const open = late.getByRole("link", { name: "Otvori zadatak: Sažetak izmišljenog članka" });
