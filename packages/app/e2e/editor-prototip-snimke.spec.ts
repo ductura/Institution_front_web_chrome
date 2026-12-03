@@ -2,15 +2,11 @@
 // widths of the SPREMAN evidence (1440, 1250, 1050, 400). A tool, not a check: it runs only with SNIMKE set and
 // writes the pairs to test-results/snimke. The app opens the shared v4 fixture through the invented server, as in
 // editor-table-bar.spec.ts. Every value is invented.
-import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { dirname, extname, join } from "node:path";
 
-import { FIXTURE_V4 } from "../../editor-core/src/document/document/fixture-v4";
-import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document/revision-zero";
-import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
-import { SCREENS } from "./a11y/screens";
+import { T1 } from "../test-fakes/viz-scenariji";
 import { skipGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
 import { generatedServer } from "./viz/server";
@@ -22,40 +18,24 @@ const PROTOTYPE_DIR = join(HERE, "..", "..", "..", "docs", "prototip", "editor")
 const VENDOR_DIR = process.env.PROTOTIP_VENDOR ?? "";
 const PROTOTYPE_ORIGIN = "http://prototip.test";
 const OUT = join(HERE, "..", "test-results", "snimke");
-const work = SCREENS.find(({ name }) => name === "student: rad")!;
-const manuscript = structuredClone(FIXTURE_V4);
-for (const node of manuscript.nodes) {
-  if (node.type === "image") {
-    delete node.attachmentId;
-    delete node.attachmentSha256;
-    delete node.crop;
-  }
-}
-const jcs = canonicalizeJcs(manuscript);
 
 test.skip(!process.env.SNIMKE, "a screenshot tool, run with SNIMKE=1");
 
+/** The app on the VIZ scenario "prototip": the work T1 carries the prototype's own text, sources and comments. */
 async function openApp(page: Page) {
-  const fake = generatedServer("puno");
+  const fake = generatedServer("prototip");
   await page.route("**/api/v1/**", (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
     if (path === "/api/v1/evidence/commit") return;
     const response = fake.answer("student", request.method(), path, request.postData());
     if (response === "hang") return;
-    if (path !== "/api/v1/evidence/open") return route.fulfill(response);
-    const result = JSON.parse(response.body ?? "{}");
-    delete result.schemaVersion;
-    return route.fulfill({ json: {
-      ...result, workKind: "text", workSchemaVersion: 4, revisionZeroHash: REVISION_ZERO_V4_SHA256,
-      documentHash: createHash("sha256").update(jcs).digest("hex"), document: Buffer.from(jcs).toString("base64"),
-    } });
+    return route.fulfill(response);
   });
-  await page.goto(`/aplikacija${work.path}`);
+  await page.goto(`/aplikacija/rad/${T1}`);
   await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
   await skipGuide(page);
 }
-
 const TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".txt": "text/plain", ".wasm": "application/wasm" };
 
 /** Serves the prototype over http (its samples and rules are fetched, which file:// refuses) and waits for its boot. */
@@ -74,6 +54,9 @@ async function openPrototype(page: Page) {
   });
   await page.goto(`${PROTOTYPE_ORIGIN}/index.html`);
   await page.waitForFunction(() => Boolean((window as unknown as { DU?: { editor?: unknown } }).DU?.editor), undefined, { timeout: 20_000 });
+  // The prototype opens its own first-steps guide; the app skips its guide too (skipGuide).
+  const skip = page.getByRole("button", { name: "Preskoči vodič" });
+  if (await skip.isVisible()) await skip.click();
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(500);
   expect(errors, "the prototype boots without errors").toEqual([]);
