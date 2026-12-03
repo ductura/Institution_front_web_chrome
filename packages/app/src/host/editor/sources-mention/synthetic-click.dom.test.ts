@@ -31,6 +31,8 @@ async function mount() {
   document.body.append(host);
   root = createRoot(host);
   await act(async () => { root?.render(createElement(LiteratureList)); });
+  // The row's own actions open under it, as the prototype's `.rps-x`.
+  await act(async () => { host.querySelector<HTMLButtonElement>("[data-literature-entry] button[aria-expanded]")!.click(); });
   return host;
 }
 const button = (host: HTMLElement, name: string) =>

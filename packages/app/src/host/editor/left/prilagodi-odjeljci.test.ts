@@ -31,7 +31,7 @@ const byLabel = (el: HTMLElement, label: string) => el.querySelector<HTMLButtonE
 const byText = (el: HTMLElement, text: string) => [...el.querySelectorAll("button")].find((b) => b.textContent === text)!;
 
 describe("ED-70: Donji dijelovi", () => {
-  it("the left panel keeps Zahtjevi first and Povijest last, the parts between in the person's order", async () => {
+  it("the left panel shows the parts in the person's order, then Zahtjevi, then Povijest last (the prototype's accordion)", async () => {
     expect(visibleParts({})).toEqual(["figures", "stash", "progress", "deadlines", "thread"]);
     const parts = { order: ["thread", "figures", "stash", "progress", "deadlines"] as const, hideParts: ["stash" as const] };
     expect(visibleParts({ ...parts, order: [...parts.order] })).toEqual(["thread", "figures", "progress", "deadlines"]);
@@ -40,7 +40,7 @@ describe("ED-70: Donji dijelovi", () => {
       sections: { history: createElement("p", null, "povijest") },
     }));
     const s = t.leftSections;
-    expect(groups(el)).toEqual([s.requirements, s.thread, `${s.figures} (0)`, s.progress, s.deadlines, s.history]);
+    expect(groups(el)).toEqual([s.thread, `${s.figures} (0)`, s.progress, s.deadlines, s.requirements, s.history]);
   });
 
   it("Prilagodi panel moves a part with its arrows, disabled at the ends, and hides it with its box", async () => {

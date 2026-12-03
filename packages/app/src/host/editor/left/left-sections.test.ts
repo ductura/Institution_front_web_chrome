@@ -40,11 +40,12 @@ describe("left panel sections, empty", () => {
   it("ED-37: the rail footer sets the words against the assignment's range and counts the days to the deadline", () => {
     const now = new Date(2026, 10, 22, 10, 0);
     const dueAt = "2026-11-25T22:59:00.000Z";
-    expect(railFootLine(1200, { min: 3000, max: 5000 }, dueAt, now)).toBe("1200 od 3000 do 5000 riječi, za 3 dana");
-    expect(railFootLine(1200, null, "2026-11-20T22:59:00.000Z", now)).toBe("1200 riječi, prošlo je 2 dana");
+    expect(railFootLine(1200, { min: 3000, max: 5000 }, dueAt, now)).toBe("1 200 / 3 000 riječi · još 3 dana");
+    // A deadline that has passed is not counted in the footer (prototype: " · još N dana" only while it is ahead).
+    expect(railFootLine(1200, null, "2026-11-20T22:59:00.000Z", now)).toBe("1 200 riječi");
     // Without a range or a readable deadline only what is known is said.
     expect(railFootLine(0, null, null, now)).toBe("0 riječi");
-    expect(railFootLine(10, { min: 100, max: 200 }, "nije datum", now)).toBe("10 od 100 do 200 riječi");
+    expect(railFootLine(10, { min: 100, max: 200 }, "nije datum", now)).toBe("10 / 100 riječi");
   });
   it("Nit rada says the question is not written and lists no hypotheses", () => {
     const html = renderToStaticMarkup(createElement(Thread, { workId: "w" }));

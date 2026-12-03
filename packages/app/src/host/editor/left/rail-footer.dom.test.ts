@@ -25,7 +25,7 @@ describe("rail footer", () => {
     const root = createRoot(mount);
     await act(async () => { root.render(createElement(RailFooter, { range: null, dueAt: null })); });
     const button = mount.querySelector<HTMLButtonElement>("button[data-rail-foot]")!;
-    expect(button.textContent).toBe("1200 riječi");
+    expect(button.textContent).toBe("1 200 riječi");
     const [other, progress] = Array.from(host.querySelectorAll("details"));
     await act(async () => { button.click(); });
     expect(progress!.open).toBe(true);
