@@ -43,8 +43,10 @@ describe("ED-126: Procjena stranica u rubu", () => {
   it("says it is an estimate and is offered in the view menu", () => {
     expect(marksHr.pages.mark(4)).toBe("≈ str. 4");
     expect(marksHr.pages.title).toContain("procjena");
-    const shell = readFileSync(join(__dirname, "..", "shell", "ShellView.tsx"), "utf8");
-    expect(shell).toContain("onClick={() => keepPageEstimate(!pagesOn)}>{marksHr.pages.toggle}");
+    // The toolbar's Prikaz menu (prototype toolbar2.js), with a tick while it is on.
+    const toolbar = readFileSync(join(__dirname, "..", "toolbar", "StudentToolbar.tsx"), "utf8");
+    expect(toolbar).toContain('{ id: "viewPageEstimate", label: `${pageEstimate ? "✓ " : ""}${marksHr.pages.toggle}` }');
+    expect(toolbar).toContain('else if (id === "viewPageEstimate") keepPageEstimate(!pageEstimate);');
     const host = readFileSync(join(__dirname, "MarksHost.tsx"), "utf8");
     expect(host).toContain("pageStarts(editor.state.doc)");
   });
