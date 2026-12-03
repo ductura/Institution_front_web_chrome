@@ -70,7 +70,7 @@ for (const width of [390, 1280]) {
       await expect(extended.getByText(/^Rok je prošao/)).toHaveCount(0);
       // E-2h: the row's link is described by its deadline line, so the tag is read with it.
       const open = late.getByRole("link", { name: "Otvori zadatak: Sažetak izmišljenog članka" });
-      await expect(open).toHaveAccessibleDescription(/Rok je prošao 10\. 1\. 2026\./);
+      await expect(open).toHaveAccessibleDescription(/Rok je prošao 10\. siječnja 2026\./);
       await axe(page);
     });
   }
