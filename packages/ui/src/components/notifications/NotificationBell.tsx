@@ -124,6 +124,12 @@ export type NotificationBellProps = {
   defaultOpen?: boolean;
   /** The moment the groups are counted from (tests and the catalogue pin it). */
   now?: Date;
+  /**
+   * An opaque id of the signed-in account (never a name, an e-mail or a national id). What the person hides, mutes
+   * or puts away is kept in this browser under it, so a second person on the same browser does not inherit it.
+   * Without it the keys are the plain ones, shared by everyone on the browser.
+   */
+  owner?: string | undefined;
 };
 
 /** The panel pushes the page aside on a wide screen (the shell reads this attribute); narrower, it floats over it. */
@@ -139,6 +145,10 @@ const HIDDEN_KEY = "ductura.obavijesti.skriveno";
 
 /** Lines put away until a moment: their id and that moment in ms, in this browser. */
 const SNOOZED_KEY = "ductura.obavijesti.odgodeno";
+/** The key of one account's copy (the plain key when the host names no account). */
+const keyFor = (key: string, owner: string | undefined) => (owner === undefined || owner === "" ? key : `${key}:${owner}`);
+/** What Tab can reach inside a modal window. */
+const TABBABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 /** Alt+N opens and closes the panel from anywhere in the shell. */
 const SHORTCUT = "Alt+N";
 const ARRIVE_MS = 600;
@@ -149,9 +159,9 @@ const calm = () => typeof window !== "undefined" && window.matchMedia(CALM).matc
 
 type Snoozed = ReadonlyMap<string, number>;
 
-function readSnoozed(): Snoozed {
+function readSnoozed(owner?: string): Snoozed {
   try {
-    const raw: unknown = JSON.parse(window.localStorage.getItem(SNOOZED_KEY) ?? "null");
+    const raw: unknown = JSON.parse(window.localStorage.getItem(keyFor(SNOOZED_KEY, owner)) ?? "null");
     if (typeof raw !== "object" || raw === null) return new Map();
     return new Map(Object.entries(raw).filter((pair): pair is [string, number] => typeof pair[1] === "number" && pair[1] > Date.now()));
   } catch {
@@ -159,9 +169,9 @@ function readSnoozed(): Snoozed {
   }
 }
 
-function keepSnoozed(snoozed: Snoozed) {
+function keepSnoozed(snoozed: Snoozed, owner?: string) {
   try {
-    window.localStorage.setItem(SNOOZED_KEY, JSON.stringify(Object.fromEntries(snoozed)));
+    window.localStorage.setItem(keyFor(SNOOZED_KEY, owner), JSON.stringify(Object.fromEntries(snoozed)));
   } catch {
     // A browser that keeps nothing still puts the line away for this visit.
   }
@@ -178,9 +188,9 @@ function nextMorning(from: Date) {
 type Hidden = { ids: ReadonlySet<string>; kinds: ReadonlySet<NotificationKind> };
 const NOTHING_HIDDEN: Hidden = { ids: new Set(), kinds: new Set() };
 
-function readHidden(): Hidden {
+function readHidden(owner?: string): Hidden {
   try {
-    const raw: unknown = JSON.parse(window.localStorage.getItem(HIDDEN_KEY) ?? "null");
+    const raw: unknown = JSON.parse(window.localStorage.getItem(keyFor(HIDDEN_KEY, owner)) ?? "null");
     if (typeof raw !== "object" || raw === null) return NOTHING_HIDDEN;
     const { ids, kinds } = raw as { ids?: unknown; kinds?: unknown };
     const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
@@ -192,9 +202,9 @@ function readHidden(): Hidden {
 
 const hiddenIn = (hidden: Hidden, e: NotificationEntry) => hidden.ids.has(e.id) || (e.kind !== undefined && hidden.kinds.has(e.kind));
 
-function keepHidden(hidden: Hidden) {
+function keepHidden(hidden: Hidden, owner?: string) {
   try {
-    window.localStorage.setItem(HIDDEN_KEY, JSON.stringify({ ids: [...hidden.ids], kinds: [...hidden.kinds] }));
+    window.localStorage.setItem(keyFor(HIDDEN_KEY, owner), JSON.stringify({ ids: [...hidden.ids], kinds: [...hidden.kinds] }));
   } catch {
     // A browser that keeps nothing still hides for this visit.
   }
@@ -211,7 +221,7 @@ function keepHidden(hidden: Hidden) {
  * the only one. Esc closes the panel and the focus goes back to the bell. A new line that comes while the
  * panel is closed shows for a moment in a short card in the corner, and the bell sways once.
  */
-export function NotificationBell({ entries, unread, status, labels, onOpenEntry, onMarkRead, onMarkAll, settingsHref, settings, defaultOpen = false, now }: NotificationBellProps) {
+export function NotificationBell({ entries, unread, status, labels, onOpenEntry, onMarkRead, onMarkAll, settingsHref, settings, defaultOpen = false, now, owner }: NotificationBellProps) {
   const [open, setOpen] = useState(defaultOpen);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const gear = useRef<HTMLButtonElement>(null);
@@ -229,6 +239,8 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
   const bell = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const panel = useRef<HTMLDivElement>(null);
+  const settingsBox = useRef<HTMLDivElement>(null);
+  const toggleNow = useRef<() => void>(() => {});
   const previous = useRef<number | null>(null);
   const seen = useRef<Set<string> | null>(null);
   const userOpened = useRef(false);
@@ -239,52 +251,60 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
   const [arrived, setArrived] = useState<ReadonlySet<string>>(new Set());
 
   useEffect(() => {
-    setHidden(readHidden());
-    setSnoozed(readSnoozed());
-  }, []);
+    setHidden(readHidden(owner));
+    setSnoozed(readSnoozed(owner));
+    setUndo(null);
+  }, [owner]);
   const hiddenNow = useRef(hidden);
   hiddenNow.current = hidden;
   const snoozedNow = (e: NotificationEntry, at = Date.now()) => (snoozed.get(e.id) ?? 0) > at;
   const isHidden = (e: NotificationEntry) => hiddenIn(hidden, e) || snoozedNow(e);
   const changeHidden = (next: Hidden) => {
     setHidden(next);
-    keepHidden(next);
+    keepHidden(next, owner);
     setMenu(null);
   };
   const changeSnoozed = (next: Snoozed) => {
     setSnoozed(next);
-    keepSnoozed(next);
+    keepSnoozed(next, owner);
     setMenu(null);
   };
   // Daniel 3. 12.: what goes to the archive can come straight back; the foot offers "Poništi" for a few seconds.
-  const [undo, setUndo] = useState<{ hidden: Hidden; snoozed: Snoozed } | null>(null);
+  // It remembers only what the action itself put away, so taking it back leaves any later change alone.
+  const [undo, setUndo] = useState<{ ids: ReadonlySet<string>; snoozedIds: ReadonlySet<string>; kind: NotificationKind | null } | null>(null);
   const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (undoTimer.current !== null) clearTimeout(undoTimer.current); }, []);
-  const offerUndo = () => {
+  const offerUndo = (put: { ids?: readonly string[]; snoozedIds?: readonly string[]; kind?: NotificationKind }) => {
     if (labels.undo === undefined) return;
-    setUndo({ hidden, snoozed });
+    setUndo({
+      ids: new Set((put.ids ?? []).filter((id) => !hidden.ids.has(id))),
+      snoozedIds: new Set((put.snoozedIds ?? []).filter((id) => !snoozed.has(id))),
+      kind: put.kind !== undefined && !hidden.kinds.has(put.kind) ? put.kind : null,
+    });
     if (labels.archived !== undefined) setSaid(labels.archived);
     if (undoTimer.current !== null) clearTimeout(undoTimer.current);
     undoTimer.current = setTimeout(() => setUndo(null), UNDO_MS);
   };
   const takeBack = () => {
     if (undo === null) return;
-    changeHidden(undo.hidden);
-    changeSnoozed(undo.snoozed);
+    if (undo.ids.size > 0 || undo.kind !== null) {
+      changeHidden({ ids: new Set([...hidden.ids].filter((id) => !undo.ids.has(id))), kinds: new Set([...hidden.kinds].filter((k) => k !== undo.kind)) });
+    }
+    if (undo.snoozedIds.size > 0) changeSnoozed(new Map([...snoozed].filter(([id]) => !undo.snoozedIds.has(id))));
     setUndo(null);
     heading.current?.focus();
   };
   const snoozeBundle = (bundle: Bundle<NotificationEntry>) => {
-    offerUndo();
+    offerUndo({ snoozedIds: [bundle.head.id, ...bundle.rest.map((e) => e.id)] });
     const until = nextMorning(new Date());
     changeSnoozed(new Map([...snoozed, [bundle.head.id, until], ...bundle.rest.map((e) => [e.id, until] as const)]));
   };
   const hideBundle = (bundle: Bundle<NotificationEntry>) => {
-    offerUndo();
+    offerUndo({ ids: [bundle.head.id, ...bundle.rest.map((e) => e.id)] });
     changeHidden({ ids: new Set([...hidden.ids, bundle.head.id, ...bundle.rest.map((e) => e.id)]), kinds: hidden.kinds });
   };
   const muteKind = (k: NotificationKind) => {
-    offerUndo();
+    offerUndo({ kind: k });
     changeHidden({ ids: hidden.ids, kinds: new Set([...hidden.kinds, k]) });
   };
   const restore = (bundle: Bundle<NotificationEntry>) => {
@@ -326,7 +346,7 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
     const onKey = (event: KeyboardEvent) => {
       if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.code !== "KeyN" || event.defaultPrevented) return;
       event.preventDefault();
-      bell.current?.click();
+      toggleNow.current();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -374,6 +394,45 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
     };
   }, [open, big, menu, settingsOpen]);
 
+  // While the panel is a window over the page, and while the settings window stands over it, the window is modal:
+  // the rest of the page is inert and Tab wraps inside it, so the focus cannot slip behind.
+  const modal = settings !== undefined && settingsOpen ? "settings" : open && big ? "panel" : null;
+  useEffect(() => {
+    const box = modal === "settings" ? settingsBox.current : modal === "panel" ? panel.current : null;
+    if (box === null) return undefined;
+    const made: Element[] = [];
+    for (let node: Element = box; node.parentElement !== null; node = node.parentElement) {
+      for (const sibling of node.parentElement.children) {
+        if (sibling === node || sibling.hasAttribute("inert") || sibling.classList.contains(styles.scrim ?? "") || sibling.tagName === "SCRIPT") continue;
+        sibling.setAttribute("inert", "");
+        made.push(sibling);
+      }
+    }
+    const onTab = (event: KeyboardEvent) => {
+      if (event.key !== "Tab" || event.altKey || event.ctrlKey || event.metaKey) return;
+      const stops = Array.from(box.querySelectorAll<HTMLElement>(TABBABLE)).filter((el) => el.closest("[inert]") === null);
+      const first = stops[0];
+      const last = stops[stops.length - 1];
+      if (first === undefined || last === undefined) {
+        event.preventDefault();
+        return;
+      }
+      const at = stops.indexOf(document.activeElement as HTMLElement);
+      if (event.shiftKey && at <= 0) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (at === -1 || at === stops.length - 1)) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    window.addEventListener("keydown", onTab);
+    return () => {
+      window.removeEventListener("keydown", onTab);
+      for (const el of made) el.removeAttribute("inert");
+    };
+  }, [modal]);
+
   // The page makes room while the panel is open at the side; over the whole page the side bar folds instead ("prozor").
   useEffect(() => {
     const html = document.documentElement;
@@ -398,6 +457,8 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
     if (open) close(false);
     else setOpen(true);
   };
+
+  toggleNow.current = toggle;
 
   const keepFocus = () => {
     // A line that leaves the "unread" view takes the focus with it: the panel's heading keeps it.
@@ -686,7 +747,7 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
         ) : null}
         {settings !== undefined && settingsOpen ? (
           <div className={styles.settingsLayer} onPointerDown={(event) => { if (event.target === event.currentTarget) closeSettings(); }}>
-            <div className={styles.settingsBox} role="dialog" aria-modal="true" aria-labelledby={settingsTitle}>
+            <div ref={settingsBox} className={styles.settingsBox} role="dialog" aria-modal="true" aria-labelledby={settingsTitle}>
               <div className={styles.settingsHead}>
                 <h3 id={settingsTitle} className={styles.settingsTitle}>{labels.settings}</h3>
                 <button type="button" className={styles.iconButton} aria-label={labels.close} title={labels.close} autoFocus onClick={closeSettings}>
