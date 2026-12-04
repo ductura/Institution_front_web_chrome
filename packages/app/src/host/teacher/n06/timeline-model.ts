@@ -3,6 +3,7 @@
 // Daniel's request; D-317 allows them as a fact, not a verdict. No network call here.
 import type { ProcessSummaryV1 } from "../../../../../../src/client/process-summary";
 import { zagrebEpochMs, zagrebWall } from "../../../../../../src/lib/i18n/zagreb";
+import { ORIGIN_KINDS, type OriginComposition, type OriginKind } from "../provenance/origin";
 
 type Items = ProcessSummaryV1["sessions"]["items"];
 type Listed = ProcessSummaryV1["pastes"]["listed"];
@@ -25,7 +26,17 @@ export type SessionRow = {
   readonly pastes: Listed;
   /** 1..10 of the largest session: by words when every session has them, otherwise by minutes. */
   readonly level: number;
+  /** 1..10 of the longest session by minutes: the bar's width on the time axis. */
+  readonly dur: number;
+  /** 0..6, the room before the session on the time axis: none under an hour, then growing slowly up to weeks. */
+  readonly gap: number;
 };
+
+/** The room a pause takes on the time axis; slow growth so one long pause does not empty the chart. */
+export function gapOf(minutes: number | null): number {
+  if (minutes === null || minutes < 60) return 0;
+  return minutes < 180 ? 1 : minutes < 720 ? 2 : minutes < 1440 ? 3 : minutes < 2880 ? 4 : minutes < 7200 ? 5 : 6;
+}
 
 export type Totals = {
   /** Calendar days from the first to the last session, both included. */
@@ -49,19 +60,41 @@ export function sessionRows(items: Items, listed: Listed, words: readonly (numbe
   const byWords = read.length > 0 && read.every((r) => r.words !== null);
   const size = (r: (typeof read)[number]) => (byWords ? r.words! : Math.max(1, Math.round((r.to - r.from) / 60_000)));
   const top = Math.max(1, ...read.map(size));
+  const mins = (r: (typeof read)[number]) => Math.max(1, Math.round((r.to - r.from) / 60_000));
+  const longest = Math.max(1, ...read.map(mins));
   return read.map((r, index, all) => {
     const prev = index === 0 ? null : all[index - 1]!;
     const w = zagrebWall(r.from);
-    const minutes = Math.max(1, Math.round((r.to - r.from) / 60_000));
+    const minutes = mins(r);
+    const pauseBefore = prev === null ? null : Math.max(0, Math.round((r.from - prev.to) / 60_000));
     const pastes = listed.filter((p) => {
       const at = zagrebEpochMs(p.at.from);
       return at !== null && at >= r.from && at <= r.to;
     });
     return {
       index, from: r.s.from, to: r.s.to, day: `${w.day}. ${w.month}.`, time: `${clock(r.from)} – ${clock(r.to)}`,
-      minutes, pauseBefore: prev === null ? null : Math.max(0, Math.round((r.from - prev.to) / 60_000)), words: r.words, perMinute: rate(r.words, minutes), pastes,
+      minutes, pauseBefore, words: r.words, perMinute: rate(r.words, minutes), pastes,
       level: Math.max(1, Math.round((size(r) / top) * 10)),
+      dur: Math.max(1, Math.round((minutes / longest) * 10)), gap: gapOf(pauseBefore),
     };
+  });
+}
+
+export type ShareSegment = { readonly kind: OriginKind; readonly from: number; readonly width: number };
+
+/** The shares of the work as one bar: each kind's start and width in percent, in the screen's order, summing to 100. */
+export function shareSegments(c: OriginComposition): readonly ShareSegment[] {
+  const parts = ORIGIN_KINDS.flatMap((kind) => {
+    const s = c.shares.find((x) => x.kind === kind);
+    return s === undefined || s.codePoints <= 0 ? [] : [{ kind, points: s.codePoints }];
+  });
+  const all = parts.reduce((n, p) => n + p.points, 0);
+  let from = 0;
+  return parts.map((p) => {
+    const width = Math.round((p.points / all) * 1000) / 10;
+    const segment = { kind: p.kind, from, width };
+    from = Math.round((from + width) * 10) / 10;
+    return segment;
   });
 }
 

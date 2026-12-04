@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { pauseText, rhythmOf, sessionRows, totals } from "./timeline-model";
+import { gapOf, pauseText, rhythmOf, sessionRows, shareSegments, totals } from "./timeline-model";
 
 const s = (from: string, to: string) => ({ from, to });
 
@@ -52,5 +52,22 @@ describe("Kako je rad nastao (PRIKAZ-RADA-GRAF)", () => {
       { gapsMs: [90], recordedAt: "2026-11-05T10:00:00Z" },
     ];
     expect(rhythmOf(rows, bursts)).toEqual([{ bursts: 2, keys: 4, medianGapMs: 250 }, { bursts: 0, keys: 0, medianGapMs: null }]);
+  });
+
+  it("sizes each session on the time axis by its minutes and the room before it by the pause", () => {
+    const rows = sessionRows([s("2026-11-02T13:00:00Z", "2026-11-02T15:00:00Z"), s("2026-11-02T15:30:00Z", "2026-11-02T16:00:00Z"),
+      s("2026-11-05T16:00:00Z", "2026-11-05T17:00:00Z")], []);
+    expect(rows.map((r) => [r.dur, r.gap])).toEqual([[10, 0], [3, 0], [5, 5]]);
+    expect([null, 59, 60, 179, 720, 1440, 2880, 7200, 30_000].map(gapOf)).toEqual([0, 0, 1, 1, 3, 4, 5, 6, 6]);
+  });
+
+  it("lays the shares out as one bar in the screen's order, leaving out empty kinds", () => {
+    const share = (kind: "typed" | "pasted_known" | "assistant_inserted", codePoints: number) => ({ kind, codePoints, percent: 0 });
+    const c = { totalCodePoints: 0, segments: [], rhythmRecorded: false,
+      shares: [share("pasted_known", 200), share("typed", 1700), share("assistant_inserted", 100)] };
+    expect(shareSegments(c)).toEqual([
+      { kind: "typed", from: 0, width: 85 }, { kind: "assistant_inserted", from: 85, width: 5 }, { kind: "pasted_known", from: 90, width: 10 },
+    ]);
+    expect(shareSegments({ ...c, shares: [share("typed", 0)] })).toEqual([]);
   });
 });

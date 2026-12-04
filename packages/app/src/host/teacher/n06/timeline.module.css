@@ -1,35 +1,141 @@
-/* PRIKAZ-RADA-GRAF: "Kako je rad nastao", in the facts column's type and rules (facts.module.css). */
-.timeline { padding: 18px 20px; margin-bottom: 18px; min-width: 0; }
-.head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
-.head h2 { margin: 0 0 12px; }
+/* PRIKAZ-RADA-GRAF: "Kako je rad nastao" in "papir i grafit": display figures, a time axis of sessions, the chosen
+   session as a card and the share of the work as one bar. Colours are the theme's tokens only; no warning tones (D-317). */
+.timeline { padding: 24px 26px 26px; margin-bottom: 18px; min-width: 0; }
+.head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+.head h2 { margin: 0; font: 400 var(--fs-h4)/1.15 var(--ff-display); color: var(--ink); }
 .sample { margin: 0; font: 500 var(--fs-sm)/1.3 var(--ff-mono); color: var(--ink-3); }
 .muted { margin: 0 0 8px; font-size: 13px; line-height: 1.5; color: var(--ink-3); }
-.totals { margin: 0 0 14px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 10px 18px; }
-.totals dt { font: 500 var(--fs-sm)/1.3 var(--ff-mono); letter-spacing: 1px; color: var(--ink-3); }
-.totals dd { margin: 2px 0 0; color: var(--ink-2); font-variant-numeric: tabular-nums; }
-.bars { display: flex; align-items: flex-end; gap: 8px; height: 110px; margin: 0; padding: 0; list-style: none; }
-.bars li { flex: 1; min-width: 0; height: 100%; }
-.bars button {
-  width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 5px;
-  padding: 0; border: 0; background: none; cursor: pointer; font-size: 11px; color: var(--ink-3); font-variant-numeric: tabular-nums;
+
+/* Display figures: a small mono label above a large number, ruled like a newspaper's index. */
+.hero {
+  margin: 0 0 20px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  border-top: 1px solid var(--rule); border-left: 1px solid var(--rule-2);
 }
-.bars i { width: 100%; border-radius: 5px 5px 2px 2px; background: var(--ink-muted); opacity: 0.55; }
-.bars i[data-paste] { box-shadow: inset 0 3px 0 var(--accent); }
+.hero > div { padding: 12px 14px 14px; border-right: 1px solid var(--rule-2); border-bottom: 1px solid var(--rule-2); min-width: 0; }
+.hero dt { font: 500 var(--fs-sm)/1.3 var(--ff-mono); letter-spacing: 1px; color: var(--ink-3); }
+.hero dd {
+  margin: 6px 0 0; font: 400 var(--fs-h4)/1.1 var(--ff-display); color: var(--ink);
+  font-variant-numeric: tabular-nums lining-nums; overflow-wrap: anywhere;
+}
+
+.note { margin: 0 0 14px; padding: 10px 14px; border-left: 2px solid var(--accent); background: var(--well); border-radius: 0 var(--radius) var(--radius) 0; font-size: 13px; line-height: 1.5; color: var(--ink-2); }
+
+/* The axis: sessions stand on one baseline; on the time axis a session is as wide as it was long and the room before
+   it grows with the pause. Day labels sit under the baseline. */
+.bars {
+  position: relative; display: flex; align-items: stretch; gap: 4px; height: 172px; margin: 18px 0 0; padding: 0 0 26px; list-style: none;
+}
+.bars::after { content: ""; position: absolute; left: 0; right: 0; bottom: 26px; border-top: 1px solid var(--rule); pointer-events: none; }
+.bars > li { position: relative; flex: 1 1 0; min-width: 14px; }
+.timeline[data-axis="time"] .bars > li[data-dur="1"] { flex-grow: 1; }
+.timeline[data-axis="time"] .bars > li[data-dur="2"] { flex-grow: 2; }
+.timeline[data-axis="time"] .bars > li[data-dur="3"] { flex-grow: 3; }
+.timeline[data-axis="time"] .bars > li[data-dur="4"] { flex-grow: 4; }
+.timeline[data-axis="time"] .bars > li[data-dur="5"] { flex-grow: 5; }
+.timeline[data-axis="time"] .bars > li[data-dur="6"] { flex-grow: 6; }
+.timeline[data-axis="time"] .bars > li[data-dur="7"] { flex-grow: 7; }
+.timeline[data-axis="time"] .bars > li[data-dur="8"] { flex-grow: 8; }
+.timeline[data-axis="time"] .bars > li[data-dur="9"] { flex-grow: 9; }
+.timeline[data-axis="time"] .bars > li[data-dur="10"] { flex-grow: 10; }
+
+/* A pause: empty room on the axis, its length written under the baseline when there is space for it. */
+.bars > li.pause { min-width: 8px; display: flex; align-items: flex-end; justify-content: center; container-type: inline-size; }
+.bars > li.pause[data-gap="1"] { flex-grow: 1.5; }
+.bars > li.pause[data-gap="2"] { flex-grow: 3; }
+.bars > li.pause[data-gap="3"] { flex-grow: 4.5; }
+.bars > li.pause[data-gap="4"] { flex-grow: 6; }
+.bars > li.pause[data-gap="5"] { flex-grow: 7.5; }
+.bars > li.pause[data-gap="6"] { flex-grow: 9; }
+.pause::before { content: ""; position: absolute; left: 2px; right: 2px; bottom: 40px; border-top: 1px dashed var(--rule); }
+.pause span {
+  position: absolute; bottom: 46px; left: 0; right: 0; text-align: center; text-wrap: balance;
+  font: 500 11px/1.3 var(--ff-mono); color: var(--ink-3);
+}
+/* Written only where the room holds it; the card gives every pause in full. */
+@container (max-width: 40px) { .pause span { display: none; } }
+
+.bars button {
+  position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch;
+  padding: 0; border: 0; background: none; cursor: pointer; color: var(--ink-3); font-variant-numeric: tabular-nums;
+}
+.bars button span {
+  position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%); white-space: nowrap;
+  font: 500 11px/1 var(--ff-mono); letter-spacing: 0.5px;
+}
+.bars li[data-same-day] button span { visibility: hidden; }
+.bars i { position: relative; display: block; width: 100%; border-radius: 4px 4px 0 0; background: var(--ink-muted); opacity: 0.5; transition: opacity 0.15s, background-color 0.15s; }
+/* A listed paste in the session: a small accent mark above its bar. */
+.bars i[data-paste]::before {
+  content: ""; position: absolute; left: 50%; top: -10px; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: var(--accent);
+}
 .bars button:hover i { opacity: 0.8; }
-.bars button[aria-pressed="true"] { color: var(--accent); }
+.bars button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+.bars button[aria-pressed="true"] { color: var(--ink); }
 .bars button[aria-pressed="true"] i { background: var(--accent); opacity: 1; }
-.bars [data-level="1"] i { height: 7px; }
-.bars [data-level="2"] i { height: 14px; }
-.bars [data-level="3"] i { height: 21px; }
-.bars [data-level="4"] i { height: 28px; }
-.bars [data-level="5"] i { height: 35px; }
-.bars [data-level="6"] i { height: 42px; }
-.bars [data-level="7"] i { height: 49px; }
-.bars [data-level="8"] i { height: 56px; }
-.bars [data-level="9"] i { height: 63px; }
-.bars [data-level="10"] i { height: 70px; }
-.detail, .share { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--rule-2); }
-.detail h3, .share h3 { margin: 0 0 10px; font-size: var(--fs-md, 16px); }
-.detail h4 { margin: 0 0 6px; font: 500 var(--fs-sm)/1.3 var(--ff-mono); letter-spacing: 1px; color: var(--ink-3); }
+.bars li[data-level="1"] i { height: 12px; }
+.bars li[data-level="2"] i { height: 24px; }
+.bars li[data-level="3"] i { height: 36px; }
+.bars li[data-level="4"] i { height: 48px; }
+.bars li[data-level="5"] i { height: 60px; }
+.bars li[data-level="6"] i { height: 72px; }
+.bars li[data-level="7"] i { height: 84px; }
+.bars li[data-level="8"] i { height: 96px; }
+.bars li[data-level="9"] i { height: 108px; }
+.bars li[data-level="10"] i { height: 120px; }
+/* The chosen session points down to its card. */
+.bars li:has(> button[aria-pressed="true"])::after {
+  content: ""; position: absolute; left: 50%; bottom: -62px; width: 12px; height: 12px; margin-left: -6px;
+  background: var(--well); transform: rotate(45deg); border-radius: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .bars i { transform-origin: bottom; animation: grow 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+  .bars > li:nth-child(2) i { animation-delay: 40ms; }
+  .bars > li:nth-child(3) i { animation-delay: 80ms; }
+  .bars > li:nth-child(4) i { animation-delay: 120ms; }
+  .bars > li:nth-child(5) i { animation-delay: 160ms; }
+  .bars > li:nth-child(6) i { animation-delay: 200ms; }
+  .bars > li:nth-child(7) i { animation-delay: 240ms; }
+  .bars > li:nth-child(n + 8) i { animation-delay: 280ms; }
+  .detail { animation: rise 0.25s ease-out both; }
+}
+@keyframes grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes rise { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+
+/* The chosen session as a card under the axis. */
+.detail { margin-top: 30px; padding: 18px 20px; border-radius: var(--radius-lg); background: var(--well); }
+.detailHead { display: flex; align-items: baseline; justify-content: space-between; gap: 6px 16px; flex-wrap: wrap; margin-bottom: 14px; }
+.detailHead h3 { margin: 0; font: 400 var(--fs-h4)/1.15 var(--ff-display); color: var(--ink); }
+.detailHead p { margin: 0; font: 500 var(--fs-sm)/1.3 var(--ff-mono); color: var(--ink-3); }
+.facts { margin: 0 0 14px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr)); gap: 12px 18px; }
+.facts dt { font: 500 var(--fs-sm)/1.3 var(--ff-mono); letter-spacing: 1px; color: var(--ink-3); }
+.facts dd { margin: 4px 0 0; font: 400 20px/1.2 var(--ff-display); color: var(--ink); font-variant-numeric: tabular-nums lining-nums; }
+.detail h4 { margin: 14px 0 6px; font: 500 var(--fs-sm)/1.3 var(--ff-mono); letter-spacing: 1px; color: var(--ink-3); }
 .pastes { margin: 0 0 8px; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 13px; color: var(--ink-2); }
-.note { margin: 0 0 12px; padding: 8px 12px; border-left: 2px solid var(--rule-2); font-size: 13px; line-height: 1.5; color: var(--ink-2); }
+.replay { margin: 16px 0 0; }
+
+/* The share of the work: one bar of exact shares, the kinds named beneath it. */
+.share { margin-top: 26px; padding-top: 18px; border-top: 1px solid var(--rule-2); }
+.share h3 { margin: 0 0 12px; font: 400 20px/1.2 var(--ff-display); color: var(--ink); }
+.shareBar { display: block; width: 100%; height: 14px; border-radius: 7px; overflow: hidden; }
+.shareBar rect, .legend i { fill: var(--ink-muted); background: var(--ink-muted); opacity: 0.45; }
+.shareBar rect[data-kind="typed"], .legend i[data-kind="typed"] { fill: var(--ink); background: var(--ink); opacity: 1; }
+.shareBar rect[data-kind="assistant_inserted"], .legend i[data-kind="assistant_inserted"] { fill: var(--accent); background: var(--accent); opacity: 1; }
+.shareBar rect[data-kind="assistant_match"], .legend i[data-kind="assistant_match"] { fill: var(--accent-hover); background: var(--accent-hover); opacity: 1; }
+.shareBar rect[data-kind="pasted_known"], .legend i[data-kind="pasted_known"] { fill: var(--rule); background: var(--rule); opacity: 1; }
+.legend { margin: 12px 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 13px; color: var(--ink-2); }
+.legend li { display: inline-flex; align-items: center; gap: 8px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
+
+@media (max-width: 640px) {
+  .timeline { padding: 18px 16px 20px; }
+  .hero { grid-template-columns: 1fr 1fr; }
+  .hero > div { padding: 10px 10px 12px; }
+  .hero dt { letter-spacing: 0; }
+  .hero dd { font-size: 22px; }
+  .bars { gap: 2px; }
+  /* No room for every day: the first, the last and the chosen one are named. */
+  .bars > li:not(:first-child):not(:last-child) button span { visibility: hidden; }
+  .bars > li button[aria-pressed="true"] span { visibility: visible; }
+  .pause span { display: none; }
+}
