@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { Button, Dialog, ProblemReportForm } from "@ductura/ui";
 
@@ -27,7 +27,7 @@ const call: ProblemReportCall = async (id, input) => {
 };
 
 /** "Prijavi problem" in the help place of the shell: a button and a modal dialog (WEB-1806, M11.10). */
-export default function ProblemReportHelp({ triggerClass }: { triggerClass?: string }) {
+export default function ProblemReportHelp({ triggerClass, art }: { triggerClass?: string; art?: ReactNode }) {
   const { t } = useLocale();
   const s = t.support;
   const pathname = usePathname();
@@ -60,7 +60,8 @@ export default function ProblemReportHelp({ triggerClass }: { triggerClass?: str
   return (
     <>
       <button type="button" className={triggerClass} onClick={() => setOpen(true)}>
-        {s.open}
+        {art}
+        {art ? <span>{s.open}</span> : s.open}
       </button>
       <Dialog open={open} title={s.title} onClose={close} actions={<Button type="button" onClick={close}>{s.close}</Button>}>
         <ProblemReportForm

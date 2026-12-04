@@ -4,7 +4,7 @@ import {
   RAIL_DEFAULT, RAIL_MAX, RAIL_MEMORY_KEY, RAIL_MIN, RAIL_THRESHOLD, clampRail, dragWidth, drawerShouldOpen, isWide,
   keyWidth, modeForWidth, nextLastWide, parseMemory, railValueText, readMemory, serializeMemory, settleWidth,
   startWidth, toggledWidth, writeMemory, HINT_DELAY, RAIL_MAGNET, RAIL_MARKS, badgeText, flipOffset, groupStartsOpen,
-  isSnapped, markHidden, widthChange,
+  isSnapped, markHidden, rowFor, widthChange,
 } from "./rail";
 
 function store(initial: string | null = null) {
@@ -186,5 +186,19 @@ describe("the badge, the hint, the group and the slide of the page", () => {
     expect(groupStartsOpen(["/a", "/b"], "/b")).toBe(true);
     expect(groupStartsOpen(["/a", "/b"], "/c")).toBe(false);
     expect(groupStartsOpen(["/a"], undefined)).toBe(false);
+  });
+});
+
+describe("rowFor", () => {
+  it("moves down and up with wrapping, to the ends with Home and End, and ignores other keys", () => {
+    expect(rowFor("ArrowDown", 0, 3)).toBe(1);
+    expect(rowFor("ArrowDown", 2, 3)).toBe(0);
+    expect(rowFor("ArrowUp", 0, 3)).toBe(2);
+    expect(rowFor("ArrowDown", -1, 3)).toBe(0);
+    expect(rowFor("ArrowUp", -1, 3)).toBe(2);
+    expect(rowFor("Home", 2, 3)).toBe(0);
+    expect(rowFor("End", 0, 3)).toBe(2);
+    expect(rowFor("Enter", 0, 3)).toBeNull();
+    expect(rowFor("ArrowDown", 0, 0)).toBeNull();
   });
 });

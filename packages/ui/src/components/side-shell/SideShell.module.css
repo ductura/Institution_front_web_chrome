@@ -28,11 +28,15 @@
   --rail-badge-ink: oklch(0.2 0.02 260);
   --rail-hair: oklch(0.98 0.01 90 / 0.1);
   --rail-head: oklch(0 0 0 / 0.12);
+  /* The open place: the indigo of the rail's icons (rail-art.tsx), as a tint and a line. */
+  --rail-here: oklch(0.62 0.15 285 / 0.2);
+  --rail-here-line: oklch(0.7 0.13 285 / 0.45);
+  --grp-txt: block;
   --spring: cubic-bezier(0.34, 1.32, 0.5, 1);
   --lab-blur: 0px;
   --glow-x: calc(var(--pad-x) + 10px);
-  --grp: flex;
   --inst: block;
+  --row: 36px;
   display: grid;
   grid-template-columns: var(--side-w) minmax(0, 1fr);
   min-height: 100vh;
@@ -56,7 +60,7 @@
     --word: none;
     --lab-blur: 4px;
     --glow-x: 50%;
-    --grp: none;
+    --grp-txt: none;
     --inst: none;
   }
 }
@@ -70,6 +74,8 @@
   --rail-badge-ink: oklch(0.99 0.005 90);
   --rail-hair: oklch(0.2 0.02 260 / 0.12);
   --rail-head: oklch(1 0 0 / 0.35);
+  --rail-here: oklch(0.55 0.15 285 / 0.12);
+  --rail-here-line: oklch(0.5 0.15 285 / 0.4);
 }
 
 .shell[data-wide="false"] {
@@ -82,7 +88,7 @@
   --word: none;
   --lab-blur: 4px;
   --glow-x: 50%;
-  --grp: none;
+  --grp-txt: none;
   --inst: none;
 }
 
@@ -93,7 +99,7 @@
   align-self: start;
   display: flex;
   flex-direction: column;
-  gap: var(--space-3h);
+  gap: var(--space-2);
   box-sizing: border-box;
   height: 100vh;
   height: 100dvh;
@@ -173,7 +179,7 @@
   gap: var(--space-1);
   /* The header runs to the rail's edges (the rail's padding is taken back) and ends in a hairline. */
   margin: calc(-1 * var(--space-3h)) calc(-1 * var(--space-1)) 0;
-  padding: var(--space-3h) var(--space-1) var(--space-2h);
+  padding: var(--space-2h) var(--space-1) var(--space-2);
   background: var(--rail-head);
   box-shadow: inset 0 -1px 0 var(--rail-hair);
 }
@@ -194,7 +200,7 @@
   align-items: center;
   justify-content: var(--jc);
   gap: var(--space-2);
-  min-height: var(--target);
+  min-height: var(--row);
   padding: 0 var(--pad-x);
   color: var(--ink);
   font: 500 24px / 1 var(--ff-display);
@@ -203,6 +209,14 @@
 
 .brand:hover {
   color: var(--ink);
+}
+
+/* The mark as a button (it asks to sign out): no button frame of its own. */
+button.brand {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
 }
 
 .mark {
@@ -250,7 +264,7 @@
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-1);
+  gap: 0;
 }
 
 .icon {
@@ -270,8 +284,10 @@
   white-space: nowrap;
 }
 
+/* Daniel 3. 12. (zbijenije): rows of 36 px with no gap between the places. */
 .nav a,
-.fold {
+.fold,
+.groupTitle {
   position: relative;
   z-index: 1;
   display: flex;
@@ -280,8 +296,8 @@
   gap: var(--gap);
   box-sizing: border-box;
   width: 100%;
-  min-height: var(--target);
-  padding: var(--space-1h) var(--pad-x);
+  min-height: var(--row);
+  padding: var(--space-1) var(--pad-x);
   border: 0;
   border-radius: var(--radius-control);
   background: transparent;
@@ -292,17 +308,25 @@
 }
 
 .nav a:hover,
-.fold:hover {
+.fold:hover,
+.groupTitle:hover {
   background: var(--hover);
   color: var(--ink);
 }
 
-/* The open place: a gold outline; the glow behind its icon is the one element that slides. */
+/*
+ * The open place (Daniel 3. 12.): a quiet tint in the hue of the two-tone icons instead of the gold light;
+ * the tint is the one element that slides. Before it has its place, the link carries the same tint itself.
+ */
 .nav a[aria-current="page"] {
   background: transparent;
-  box-shadow: inset 0 0 0 1px var(--rail-gold-line);
   color: var(--ink);
   font-weight: 600;
+}
+
+.nav:not([data-glow="on"]) a[aria-current="page"] {
+  background: var(--rail-here);
+  box-shadow: inset 0 0 0 1px var(--rail-here-line);
 }
 
 .glow {
@@ -310,7 +334,9 @@
   inset: 0 0 auto;
   z-index: 0;
   height: var(--glow-h, 44px);
-  background: radial-gradient(circle 28px at var(--glow-x) 50%, color-mix(in oklch, var(--rail-gold) 45%, transparent), transparent 72%);
+  border-radius: var(--radius-control);
+  background: var(--rail-here);
+  box-shadow: inset 0 0 0 1px var(--rail-here-line);
   opacity: 0;
   pointer-events: none;
   transform: translateY(var(--glow-y, 0px));
@@ -323,10 +349,87 @@
 @media (prefers-reduced-motion: no-preference) {
   .nav[data-settled="true"] > .glow {
     transition:
-      transform 0.42s var(--spring),
-      height 0.3s ease,
+      transform 0.3s cubic-bezier(0.65, 0, 0.35, 1),
+      height 0.3s cubic-bezier(0.65, 0, 0.35, 1),
       opacity 0.2s ease;
   }
+}
+
+/*
+ * The sliding backing (DIZAJN-PRAVILA, klizna podloga; Daniel 3. 12.): under a pointer one backing slides
+ * from place to place in 300 ms on the move curve and takes over the hover of each place.
+ */
+.pad {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 0;
+  height: var(--pad-h, 44px);
+  border-radius: var(--radius-control);
+  background: rgba(250, 249, 245, 0.1);
+  box-shadow:
+    inset 0 1px rgba(255, 255, 255, 0.08),
+    0 4px 14px -6px rgba(0, 0, 0, 0.5);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(var(--pad-y, 0px));
+  transition: opacity 0.1s cubic-bezier(0.4, 0, 1, 1);
+}
+
+:global(:root[data-theme="light"]) .pad {
+  background: rgba(31, 30, 28, 0.06);
+  box-shadow:
+    inset 0 1px rgba(255, 255, 255, 0.6),
+    0 4px 14px -8px rgba(0, 0, 0, 0.25);
+}
+
+.nav[data-pad="on"] > .pad {
+  opacity: 1;
+  transition: opacity 0.15s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .nav[data-pad-moving="true"] > .pad {
+    transition:
+      transform 0.3s cubic-bezier(0.65, 0, 0.35, 1),
+      height 0.3s cubic-bezier(0.65, 0, 0.35, 1),
+      opacity 0.15s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  /*
+   * Daniel 3. 12. (the spring): under the pointer every icon of the rail springs a little towards its
+   * name; pressed it sinks; a place that becomes current springs in from the left.
+   */
+  :is(.nav, .tools, .foot) .art,
+  .izbArt {
+    transition: transform 0.45s cubic-bezier(0.34, 1.8, 0.5, 1);
+  }
+
+  :is(.nav, .tools, .foot) :is(a, button):is(:hover, :focus-visible) .art,
+  .izbItem:is(:hover, :focus-visible) .izbArt {
+    transform: translateX(3px) scale(1.06);
+  }
+
+  :is(.nav, .tools, .foot) :is(a, button):active .art,
+  .izbItem:active .izbArt {
+    transform: scale(0.85);
+    transition-duration: 0.08s;
+  }
+
+  .nav a[aria-current="page"] .art {
+    animation: rail-spring-in 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  @keyframes rail-spring-in {
+    from {
+      opacity: 0;
+      transform: translateX(-8px) scale(0.8);
+    }
+  }
+}
+
+.nav[data-pad="on"] a:hover,
+.nav[data-pad="on"] .groupTitle:hover {
+  background: transparent;
 }
 
 /* The icon with its badge: the badge is a cut-out of the glass (the icon is masked where it sits). */
@@ -334,19 +437,26 @@
   position: relative;
   display: inline-flex;
   flex: none;
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
 }
 
-.ico:has(.badge) .icon {
-  -webkit-mask-image: radial-gradient(circle 11.5px at 20px 1px, transparent 98%, #000 100%);
-  mask-image: radial-gradient(circle 11.5px at 20px 1px, transparent 98%, #000 100%);
+/* A place in two tones (rail-art.tsx): 24 px, its own colours. */
+.art {
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+
+.ico:has(.badge) .art {
+  -webkit-mask-image: radial-gradient(circle 11.5px at 24px 1px, transparent 98%, #000 100%);
+  mask-image: radial-gradient(circle 11.5px at 24px 1px, transparent 98%, #000 100%);
 }
 
 .badge {
   position: absolute;
   top: -8px;
-  left: 11px;
+  left: 15px;
   display: grid;
   place-items: center;
   box-sizing: border-box;
@@ -392,94 +502,215 @@
   white-space: nowrap;
 }
 
-/* The group "Ostalo": a title with an arrow; its places open by a mask (rows and clip together). */
-.group {
+/*
+ * "Ostalo" (Daniel 3. 12., O3): the two views of the places share one cell; the main places slide out to
+ * the left and those of "Ostalo" in from the right (300 ms, move curve). Only the shown view gives the
+ * cell its height, so the row under it follows the last place with no empty gap (Daniel 3. 12.).
+ */
+.views {
+  position: relative;
   display: grid;
-  gap: var(--space-1);
 }
 
-.groupTitle {
-  display: var(--grp);
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  box-sizing: border-box;
-  width: 100%;
-  min-height: var(--target);
-  padding: 0 var(--pad-x);
+.view {
+  position: relative;
+  grid-area: 1 / 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+}
+
+.view[data-shown="false"] {
+  position: absolute;
+  inset: 0 0 auto;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* Daniel 3. 12.: the person's own pinned places, a group of their own under the main places. */
+.pins {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Daniel 3. 12.: a pin row holds the link and its close button; it is dragged to a new place. */
+.pinRow {
+  position: relative;
+}
+.pinRow[data-dragging="true"] {
+  opacity: 0.45;
+}
+.pinRow[data-drop]::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  right: var(--space-2);
+  left: var(--space-2);
+  height: 2px;
+  border-radius: 1px;
+  background: var(--rail-here-line);
+}
+.pinRow[data-drop="before"]::after {
+  top: -1px;
+}
+.pinRow[data-drop="after"]::after {
+  bottom: -1px;
+}
+.unpin {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  right: var(--space-1);
+  display: var(--inst, grid);
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
   border: 0;
   border-radius: var(--radius-control);
   background: transparent;
-  color: var(--ink-2);
-  font: 600 var(--fs-2xs) / 1.2 var(--ff-ui);
-  text-align: left;
+  color: var(--ink-3);
+  opacity: 0;
+  transform: translateY(-50%);
   cursor: pointer;
 }
-
-.groupTitle:hover {
-  background: var(--hover);
-  color: var(--ink);
-}
-
-.chev {
-  flex: none;
+.unpin > svg {
   width: 16px;
   height: 16px;
 }
-
-.groupTitle[aria-expanded="true"] .chev {
-  transform: rotate(180deg);
-}
-
-.groupBody {
-  display: grid;
-  grid-template-rows: 0fr;
-  clip-path: inset(0 0 100% 0);
-  opacity: 0;
-  visibility: hidden;
-}
-
-.groupBody[data-open="true"] {
-  grid-template-rows: 1fr;
-  clip-path: inset(0);
+.pinRow:is(:hover, :focus-within) .unpin {
   opacity: 1;
-  visibility: visible;
+}
+.unpin:hover {
+  background: var(--rail-hair);
+  color: var(--ink);
+}
+.pinRow:is(:hover, :focus-within) a .label {
+  padding-right: var(--space-6);
+}
+@media (hover: none) {
+  .unpin {
+    opacity: 1;
+  }
 }
 
-/* Room for the focus ring, which the clipping would cut. */
-.groupInner {
+/* A pin's letters on its tone (variant C, Daniel 3. 12.): the deep fronts of the rail's tones, white letters. */
+.pinMark {
   display: grid;
-  gap: var(--space-1);
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: var(--pin-tone);
+  color: #fff;
+  font: 700 10px / 1 var(--ff-ui);
+  letter-spacing: 0.02em;
+}
+.pinMark[data-tone="indigo"] { --pin-tone: #4a3fb5; }
+.pinMark[data-tone="teal"] { --pin-tone: #1d7466; }
+.pinMark[data-tone="coral"] { --pin-tone: #b23a4c; }
+.pinMark[data-tone="amber"] { --pin-tone: #9a5b22; }
+.pinMark[data-tone="blue"] { --pin-tone: #3a5f9e; }
+
+/* Daniel 3. 12.: the group says what it is; the narrow rail keeps only the line above it. */
+.pinsTitle {
+  display: var(--inst, block);
+  margin: 0 0 var(--space-1);
+  padding: 0 var(--space-2h);
+  color: var(--ink-3);
+  font: 600 var(--fs-2xs) / 1.2 var(--ff-ui);
+}
+
+/*
+ * With many places the places alone scroll; the head and the foot stay. The edge the places scroll
+ * past fades out, so the rail stays compact and quiet.
+ */
+.shell:not([data-mode="mobile"]) .nav {
+  flex: 0 1 auto;
   min-height: 0;
-  margin: -2px;
-  padding: 2px;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* The nav reaches the rail's edges, so its lines run edge to edge (Daniel 3. 12.); the rows keep their inset. */
+  margin-inline: calc(-1 * var(--space-1));
+  padding-inline: var(--space-1);
+  scrollbar-width: none;
+}
+.shell:not([data-mode="mobile"]) .nav .sep {
+  margin-inline: calc(-1 * var(--space-1));
+}
+.shell:not([data-mode="mobile"]) .nav :is(.glow, .pad) {
+  inset-inline: var(--space-1);
+}
+/*
+ * Variant 2 in the colour of the current place (Daniel 3. 12.): the bar takes no room while the places rest,
+ * so nothing shifts; it shows, thin, only while they move.
+ */
+.shell:not([data-mode="mobile"]) .nav[data-moving="true"] {
+  scrollbar-width: thin;
+  scrollbar-color: var(--rail-here-line) transparent;
+}
+.shell:not([data-mode="mobile"]) .nav[data-fade="top"] {
+  mask-image: linear-gradient(to bottom, transparent, #000 var(--space-4));
+}
+.shell:not([data-mode="mobile"]) .nav[data-fade="bottom"] {
+  mask-image: linear-gradient(to top, transparent, #000 var(--space-4));
+}
+.shell:not([data-mode="mobile"]) .nav[data-fade="top bottom"] {
+  mask-image: linear-gradient(to bottom, transparent, #000 var(--space-4), #000 calc(100% - var(--space-4)), transparent);
+}
+
+/* A thin line sets "Ostalo" (and "Natrag") apart from the places. */
+.sep {
+  display: block;
+  height: 1px;
+  margin: var(--space-1h) var(--space-2h);
+  background: var(--rail-hair);
+}
+
+.groupTitle {
+  font: 400 var(--fs-ui) / 1.2 var(--ff-ui);
+  text-align: left;
+}
+
+/* The arrow of "Ostalo" points to where its places come from. */
+.chev {
+  display: var(--grp-txt);
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-left: auto;
+  opacity: 0.6;
+  transform: rotate(-90deg);
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .chev {
-    transition: transform 0.28s ease;
-  }
-
-  .groupBody {
+  .view {
     transition:
-      grid-template-rows 0.28s ease,
-      clip-path 0.28s ease,
-      opacity 0.2s ease,
-      visibility 0s linear 0.28s;
-  }
-
-  .groupBody[data-open="true"] {
-    transition:
-      grid-template-rows 0.28s ease,
-      clip-path 0.28s ease,
-      opacity 0.2s ease,
+      transform 0.3s cubic-bezier(0.65, 0, 0.35, 1),
+      opacity 0.2s cubic-bezier(0.2, 0.8, 0.2, 1),
       visibility 0s;
+  }
+
+  .view[data-shown="false"] {
+    transition:
+      transform 0.3s cubic-bezier(0.65, 0, 0.35, 1),
+      opacity 0.15s cubic-bezier(0.4, 0, 1, 1),
+      visibility 0s linear 0.3s;
+  }
+
+  .view[data-view="main"][data-shown="false"] {
+    transform: translateX(-24px);
+  }
+
+  .view[data-view="more"][data-shown="false"] {
+    transform: translateX(24px);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .groupBody,
+  .view,
   .izb,
   .tip,
   .marks {
@@ -522,6 +753,19 @@
 
 .tools ~ .panel .foot {
   margin-top: 0;
+}
+
+/*
+ * On the rail the fold button opens the column of the places right under the header, and the bell and
+ * the avatar keep to the foot (Daniel 3. 12.).
+ */
+.top {
+  display: grid;
+}
+
+.footTools {
+  display: grid;
+  place-items: center;
 }
 
 /* Not in the prototypes: the institution's name, kept from the old top bar, as quiet 11 px text. */
@@ -598,6 +842,19 @@
   gap: var(--space-1h);
 }
 
+/* The person at the top of the phone's drawer (Daniel 3. 12.), like the account menu on the rail. */
+.person {
+  display: none;
+  align-items: center;
+  gap: var(--space-2h);
+  padding: 0 var(--space-2h);
+  color: var(--ink);
+  font: 400 var(--fs-ui) / 1.2 var(--ff-ui);
+  --lab-max: 100%;
+  --lab-op: 1;
+  --lab-blur: 0px;
+}
+
 /* The avatar of the foot and its menu, which comes out of the rail's edge (traka.html .izb). */
 .avatar {
   position: relative;
@@ -622,9 +879,14 @@
   cursor: pointer;
 }
 
-.avatarButton:hover,
-.avatarButton[aria-expanded="true"] {
+.avatarButton:hover {
   background: var(--hover);
+}
+
+/* Open, the avatar wears the open place's tint, like the bell. */
+.avatarButton[aria-expanded="true"] {
+  background: var(--rail-here);
+  box-shadow: inset 0 0 0 1px var(--rail-here-line);
 }
 
 .face {
@@ -633,11 +895,60 @@
   place-items: center;
   width: 32px;
   height: 32px;
+}
+
+/* The person in two tones (rail-art.tsx), as large as the face. */
+.face > svg {
+  width: 32px;
+  height: 32px;
+}
+
+/* Avatar B (Daniel 3. 12.): the initials on the teal pair of the rail's icons, or the person's own photo. */
+.face[data-kind] {
+  position: relative;
+  border-radius: 10px;
+}
+
+.face[data-kind="mono"] {
+  background: #3fb39a;
+  color: #0f3d36;
+  font: 700 13px / 1 var(--ff-ui);
+  letter-spacing: 0.02em;
+}
+
+.face[data-kind="photo"] > img {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+
+/* The status in the face's lower right corner, ringed in the rail's glass so it reads on any face. */
+.status {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  border: 2px solid oklch(0.22 0.01 260);
   border-radius: 50%;
-  background: color-mix(in oklch, var(--rail-gold) 28%, transparent);
-  box-shadow: inset 0 0 0 1px var(--rail-gold-line);
-  color: var(--ink);
-  font: 600 12px / 1 var(--ff-ui);
+}
+
+:global(:root[data-theme="light"]) .status {
+  border-color: oklch(0.97 0.005 90);
+}
+
+.status[data-tone="online"] {
+  background: #3fb39a;
+}
+
+.status[data-tone="busy"] {
+  background: #ec7070;
+}
+
+.status[data-tone="away"] {
+  background: #e0a043;
 }
 
 .who {
@@ -670,10 +981,13 @@
   bottom: var(--space-3h);
   left: calc(var(--rail-w) + 8px);
   z-index: 40;
-  display: grid;
-  gap: var(--space-1);
+  /* M3 C (Daniel 3. 12.): a tall panel beside the rail, the person on top and "Odjava" at its foot. */
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   box-sizing: border-box;
-  width: 248px;
+  width: 288px;
+  min-height: min(520px, calc(100dvh - 2 * var(--space-3h)));
   /* A low window: the menu stays inside it and scrolls within itself, so "Odjava" at its end stays reachable. */
   max-height: calc(100vh - var(--space-3h) - 8px);
   max-height: calc(100dvh - var(--space-3h) - 8px);
@@ -713,10 +1027,64 @@
   }
 }
 
+/* The large face: 72 px, the status corner 20 px in a ring of 3 px. */
+.face[data-size="large"] {
+  width: 72px;
+  height: 72px;
+  border-radius: 20px;
+  font-size: 26px;
+}
+
+.face[data-size="large"] > svg {
+  width: 72px;
+  height: 72px;
+}
+
+.face[data-size="large"] .status {
+  right: -4px;
+  bottom: -4px;
+  width: 20px;
+  height: 20px;
+  border-width: 3px;
+}
+
+.izbFace {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1h);
+  padding: var(--space-3h) var(--space-2) 0;
+  text-align: center;
+}
+
+.izbFace > .face {
+  margin-bottom: var(--space-1h);
+}
+
+.izbName {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  font: 600 18px / 1.25 var(--ff-display);
+}
+
+.izbRole {
+  color: var(--ink-2);
+  font-size: var(--fs-2xs);
+  line-height: 1.45;
+}
+
+.izbLine {
+  align-self: stretch;
+  height: 1px;
+  margin: var(--space-2h) var(--space-2) var(--space-1h);
+  background: var(--rail-hair);
+}
+
 .izbItem {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-3);
   box-sizing: border-box;
   width: 100%;
   min-height: var(--target);
@@ -737,10 +1105,33 @@
   color: var(--ink);
 }
 
-.izb .account {
-  margin-top: var(--space-1);
-  padding-top: var(--space-2);
+.izbArt {
+  flex: none;
+  width: 22px;
+  height: 22px;
+}
+
+/* The theme's value on the right of its row ("tamna"). */
+.izbValue {
+  margin-left: auto;
+  color: var(--ink-2);
+  font-size: var(--fs-2xs);
+}
+
+/* "Odjava" at the foot of the panel, under a thin line, in coral. */
+.izbOut {
+  display: grid;
+  margin-top: auto;
+  padding-top: var(--space-1h);
   box-shadow: inset 0 1px 0 var(--rail-hair);
+}
+
+.izbOut .izbItem {
+  color: #f08a8a;
+}
+
+:global(:root[data-theme="light"]) .izbOut .izbItem {
+  color: #b23a4c;
 }
 
 /* The handle: a full-height blue line on the rail's right edge, 12 px wide to grab. */
@@ -873,25 +1264,74 @@
   }
 }
 
-/* The flyout (izlet) of the narrow rail: rounded 16 px, glass, beside the item it names. */
+/*
+ * The flyout (izlet) of the narrow rail, variant 6 (Daniel 3. 12.): the deep tone of the place with a small
+ * light copy of its icon. Moving from place to place it stays and its tone and place slide; it opens by
+ * a mask from the rail edge. The shape is a flag pointing at the rail (6A, Daniel 3. 12.).
+ */
 .izlet {
   position: fixed;
-  left: calc(var(--rail-w) + 12px);
+  left: calc(var(--rail-w) + 6px);
   z-index: 40;
   display: flex;
   align-items: center;
+  gap: var(--space-2);
   box-sizing: border-box;
-  padding: 0 var(--space-3);
-  border: 1px solid var(--glass-rim);
-  border-radius: 16px;
-  background: var(--glass-fill), var(--glass-raised);
-  box-shadow: var(--glass-sheen), var(--glass-float);
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
-  color: var(--ink);
+  padding: 0 var(--space-3) 0 calc(var(--space-3) + 6px);
+  background: var(--izlet-c);
+  color: #fff;
   font: 600 var(--fs-ui) / 1.2 var(--ff-ui);
   white-space: nowrap;
   pointer-events: none;
+  clip-path: polygon(10px 0, 100% 0, 100% 100%, 10px 100%, 0 50%);
+}
+
+.izletArt {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+/* A place's number in its flyout: the badge's own text, light on the place's deep tone. */
+.izletNum {
+  min-width: 18px;
+  padding: 1px 5px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.22);
+  font: 700 11px / 16px var(--ff-ui);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .izlet {
+    transition:
+      top 0.2s cubic-bezier(0.65, 0, 0.35, 1),
+      background-color 0.2s cubic-bezier(0.65, 0, 0.35, 1),
+      clip-path 0.2s cubic-bezier(0.2, 0.8, 0.2, 1),
+      opacity 0.1s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  @starting-style {
+    .izlet {
+      opacity: 0;
+      clip-path: polygon(10px 0, 10px 0, 10px 100%, 10px 100%, 0 50%);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .izlet {
+    transition:
+      background-color 0.1s linear,
+      opacity 0.1s linear;
+  }
+
+  @starting-style {
+    .izlet {
+      opacity: 0;
+    }
+  }
 }
 
 .scrim {
@@ -958,8 +1398,16 @@
     display: contents;
   }
 
-  .glow {
+  .glow,
+  .pad,
+  .top {
     display: none;
+  }
+
+  /* No sliding tint in the drawer: the open place carries it itself. */
+  .nav a[aria-current="page"] {
+    background: var(--rail-here);
+    box-shadow: inset 0 0 0 1px var(--rail-here-line);
   }
 
   .word {
@@ -993,7 +1441,7 @@
     margin: 0;
   }
 
-  .foot > :is(.context, .quiet, .footButton) {
+  .foot > :is(.context, .quiet, .footButton, .person) {
     display: none;
   }
 
@@ -1016,7 +1464,7 @@
     box-shadow: var(--glass-sheen), var(--glass-float);
   }
 
-  .side[data-open="true"] .panel :is(.nav, .context, .quiet, .account, .footButton) {
+  .side[data-open="true"] .panel :is(.nav, .context, .quiet, .account, .footButton, .person) {
     flex-basis: auto;
     order: 0;
   }
@@ -1027,6 +1475,22 @@
     flex-wrap: nowrap;
     align-items: stretch;
     margin-top: auto;
+    padding-top: var(--space-3h);
+    border-top: 1px solid var(--rail-hair);
+  }
+
+  /* Daniel 3. 12.: the drawer's places are touch rows of 44 px, like the account's rows under them. */
+  .side[data-open="true"] :is(.nav a, .groupTitle) {
+    min-height: var(--target);
+  }
+
+  /* The hidden view leaves no empty space in the drawer (the views are stacked in one grid cell). */
+  .side[data-open="true"] .view[data-shown="false"] {
+    display: none;
+  }
+
+  .side[data-open="true"] .foot > .person {
+    display: flex;
   }
 
   .side[data-open="true"] .nav {
@@ -1043,6 +1507,7 @@
 
   .side[data-open="true"] .foot > .context {
     display: block;
+    padding: 0 var(--space-2h);
     text-align: left;
     font-size: var(--fs-sm);
   }
@@ -1057,6 +1522,29 @@
 
   .side[data-open="true"] .foot > .footButton {
     display: inline-flex;
+  }
+
+  /* The theme and "Odjava" are rows like "Postavke profila", not bordered buttons (Daniel 3. 12.). */
+  .side[data-open="true"] :is(.foot > .footButton, .account button:not(dialog *, [role="dialog"] *), .account a:not(dialog *, [role="dialog"] *)) {
+    justify-content: flex-start;
+    gap: var(--space-2h);
+    width: 100%;
+    padding: 0 var(--space-2h);
+    border: 0;
+    color: var(--ink-2);
+    font: 400 var(--fs-ui) / 1.2 var(--ff-ui);
+    text-align: left;
+  }
+
+  .side[data-open="true"] :is(.foot > .footButton, .account button:not(dialog *, [role="dialog"] *)):hover {
+    background: var(--hover);
+    color: var(--ink);
+  }
+
+  .side[data-open="true"] .account,
+  .side[data-open="true"] .account > *,
+  .side[data-open="true"] .account > * > * {
+    display: grid;
   }
 
   /* The edge of the page that a swipe to the right opens the drawer from. */
@@ -1225,6 +1713,10 @@
 
   .foot > .footButton {
     display: inline-flex;
+  }
+
+  .foot > .person {
+    display: flex;
   }
 
   .menu {

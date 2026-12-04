@@ -26,6 +26,8 @@
 .list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .item { background: var(--card); border: 1px solid var(--rule-2); border-radius: 6px; padding: 10px 12px; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 16px; align-items: center; }
 .item > span:first-child { display: block; }
+/* Daniel 3. 12.: "Prikvači" beside the row's open link. */
+.acts { display: flex; align-items: center; gap: 8px; }
 .title { display: block; font-weight: 600; overflow-wrap: anywhere; }
 .when { display: flex; gap: 6px 12px; flex-wrap: wrap; align-items: center; color: var(--ink-2); font-size: var(--fs-sm); margin-top: 2px; }
 .skel { height: 12px; border-radius: 4px; background: var(--well); animation: skel 1.4s ease-in-out infinite alternate; }
@@ -41,6 +43,8 @@
   .card { padding: 16px; }
   .item { grid-template-columns: minmax(0, 1fr); }
   .item > button, .item > a { justify-self: stretch; }
+  .acts { justify-self: stretch; }
+  .acts > a { flex: 1; }
 }
 
 /* The row's open link: the prototype's .btn.small (secondary: .btn.secondary), a link so that it opens under the same base. */
