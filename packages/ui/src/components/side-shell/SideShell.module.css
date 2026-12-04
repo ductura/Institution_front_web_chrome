@@ -1360,6 +1360,43 @@ button.brand {
   min-width: 0;
 }
 
+/*
+ * Trial (Daniel 3. 12.): the page stands on one smooth, almost clear sheet of the rail's glass, edge to edge;
+ * no gold light fields behind it. Plain ground where transparency is reduced.
+ */
+.shell:not([data-mode="mobile"]) {
+  --ambient: linear-gradient(transparent, transparent);
+  isolation: isolate;
+}
+
+/* Cards on the sheet are a thinner glass too. */
+@media (prefers-reduced-transparency: no-preference) {
+  .shell:not([data-mode="mobile"]) .main {
+    --glass-card: color-mix(in srgb, var(--card) 56%, transparent);
+  }
+}
+
+.shell:not([data-mode="mobile"]) .main::before {
+  content: "";
+  position: fixed;
+  z-index: -1;
+  /* Daniel 3. 12.: not one more frame, the background itself: edge to edge, no corners and no rim. */
+  inset: 0 0 0 var(--rail-w);
+  pointer-events: none;
+  background: var(--glass-fill), linear-gradient(var(--sheet-shade), var(--sheet-shade)), color-mix(in srgb, var(--glass-panel) 30%, transparent);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+
+/* Daniel 3. 12.: a little darker in the dark theme; the light one keeps the clear sheet. */
+.shell {
+  --sheet-shade: rgb(12 12 13 / 0.74);
+}
+
+:global(:root[data-theme="light"]) .shell {
+  --sheet-shade: transparent;
+}
+
 .narrow {
   max-width: var(--main-narrow-w);
 }
