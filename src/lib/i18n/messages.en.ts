@@ -1558,6 +1558,7 @@ const en = {
     failureStale: "The document has since been changed elsewhere, so this tab no longer stores changes. Export the text, then reload the page.",
     failureUnknown: "Storing did not succeed. Export the text so you do not lose it.",
     failureInvalid: "This text cannot be stored. Export it so you do not lose it.",
+    liveRejected: "This version of the work cannot be sent with the others. The text is kept on this device.",
     recovery: "The local record cannot be read reliably. It stays untouched, and this tab stores nothing.",
     // F4-EDI-R05: the way out of a CONFLICT.
     conflictDialog: {

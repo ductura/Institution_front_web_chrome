@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// ED-CIJELI D43: the comments route records no kind, so choosing a kind filter says so instead of showing an empty list.
+// ED-CIJELI D43: the route names the kind of a comment; for records without one, choosing a kind filter says so instead of showing an empty list.
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";

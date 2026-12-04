@@ -97,11 +97,17 @@ export const consultHr = {
     saved: "Zapis je spremljen na poslužitelju.",
     failed: "Nije poznato je li zapis spremljen na poslužitelju. Ono što ste upisali je sačuvano.",
     needAll: "Upišite datum, temu i dogovoreno.",
-    confirmUnavailable: "Potvrda zapisnika druge strane nije dostupna.",
-    /** D17: the other side confirms a record or objects to it; no server route yet. */
+    /** The student answers a record once: confirms it or objects to it (4. 12. 2026.). */
     confirm: "Potvrđujem",
     object: "Imam primjedbu",
-    confirmWaiting: "Potvrda i primjedba na zapis trenutačno nisu dostupne. Primjedbu upišite kao bilješku uz zapis.",
+    objectionLabel: "Vaša primjedba na zapis",
+    objectionSend: "Pošalji primjedbu",
+    objectionNeeded: "Upišite primjedbu (najviše 2000 znakova).",
+    answerFailed: "Odgovor na zapis trenutačno nije dostupan. Pokušajte ponovno.",
+    confirmedLine: "Student je potvrdio zapis, {date}.",
+    objectedLine: "Student ima primjedbu na zapis ({date}): {text}",
+    confirmedMine: "Potvrdili ste zapis, {date}.",
+    objectedMine: "Imate primjedbu na zapis ({date}): {text}",
   },
   criteria: {
     title: "Kriteriji ocjene: {done} od {total}",

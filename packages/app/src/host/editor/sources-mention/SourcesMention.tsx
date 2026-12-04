@@ -7,7 +7,7 @@ import { createPortal } from "react-dom";
 import { citationRange, insertCitation } from "@/components/editor/citations/citation-document";
 import { useLocalEditor, useLocalSignedOut } from "@/components/editor/LocalDocument";
 import { QuickSource } from "@/components/editor/sources/quick-source/QuickSource";
-import { createSourceLookup } from "@/components/editor/sources/quick-source/server-lookup";
+import { createSourceLookup, createSourceSearch } from "@/components/editor/sources/quick-source/server-lookup";
 import { documentSources } from "@/components/editor/sources/proofs/proof-sources";
 import { ImportTextHost } from "../import-text/ImportTextHost";
 import { HolesBanner } from "../praznine/HolesBanner";
@@ -69,6 +69,7 @@ function useRead(editor: LocalEditor): Read {
 export function SourcesMention({ documentId, openOrigin, assignmentId }: { documentId: string; openOrigin?: () => void; assignmentId?: string }) {
   // ED-14: "Brzi izvor" asks the server (`sources.lookup.post`); only the identifier is sent.
   const lookup = useMemo(() => createSourceLookup(), []);
+  const search = useMemo(() => createSourceSearch(), []);
   const editor = useLocalEditor();
   const signedOut = useLocalSignedOut();
   const [notes, setNotes] = useState<readonly MentionNote[]>([]);
@@ -144,7 +145,7 @@ export function SourcesMention({ documentId, openOrigin, assignmentId }: { docum
     {/* Under <body>, not in the sheet: the white sheet sets its own ink but no raised surface (tokens.test.ts),
         so a dialog inside it would put the sheet's dark ink on the theme's dark dialog. */}
     {createPortal(<Dialog open={quick !== null} title={t.quickTitle} onClose={() => setQuick(null)}>
-      {quick && <QuickSource allowCite disabled={!read.editable} lookup={lookup} onClose={() => setQuick(null)} onSubmit={write} initialIdentifier={quick.identifier} prefill={quick.prefill} />}
+      {quick && <QuickSource allowCite disabled={!read.editable} lookup={lookup} search={search} onClose={() => setQuick(null)} onSubmit={write} initialIdentifier={quick.identifier} prefill={quick.prefill} />}
     </Dialog>, document.body)}
   </>;
 }

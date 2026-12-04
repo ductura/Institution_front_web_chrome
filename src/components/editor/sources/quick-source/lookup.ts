@@ -7,9 +7,22 @@ export type LookupAnswer = { status: "found"; draft: SourceDraft } | { status: "
 /** The client call of the lookup (the server source lookup); it rejects when the call fails. */
 export type SourceLookup = (identifier: Identifier) => Promise<LookupAnswer>;
 
+/** One result of the free-text search: a draft of the source form and its DOI when the catalogue has one. */
+export type SearchHit = { draft: SourceDraft; doi?: string };
+/** The client call of the free-text search (`sources.search.post`); it rejects with the errors below. */
+export type SourceSearch = (query: string) => Promise<SearchHit[]>;
+
 export type LookupOutcome =
   | { state: "found"; draft: SourceDraft }
-  | { state: "invalid" | "not_found" | "unavailable" | "offline" | "failed" };
+  /** Several results of a title search: the student picks one (prototype sources2.js `s2Hits`). */
+  | { state: "results"; hits: SearchHit[] }
+  | { state: "invalid" | "not_found" | "unavailable" | "offline" | "failed" | "limited" };
+
+export const SEARCH_MIN = 3;
+export const SEARCH_MAX = 300;
+
+/** Thrown by a search the server limits (429): ask to try again shortly. */
+export class LookupLimited extends Error {}
 
 /** Thrown by a lookup whose route is missing or whose server cannot answer now (503, timeout). */
 export class LookupUnavailable extends Error {}
@@ -26,14 +39,22 @@ function knownOffline(): boolean {
   return typeof navigator !== "undefined" && navigator.onLine === false;
 }
 
-export async function lookupSource(input: string, lookup: SourceLookup = unavailableLookup): Promise<LookupOutcome> {
+export async function lookupSource(input: string, lookup: SourceLookup = unavailableLookup, search?: SourceSearch): Promise<LookupOutcome> {
   const identifier = parseIdentifier(input);
-  if (!identifier) return { state: "invalid" };
+  const query = input.trim().replace(/\s+/g, " ");
+  const byTitle = !identifier && search !== undefined && query.length >= SEARCH_MIN && query.length <= SEARCH_MAX;
+  if (!identifier && !byTitle) return { state: "invalid" };
   if (knownOffline()) return { state: "offline" };
   try {
-    const answer = await lookup(identifier);
+    if (byTitle) {
+      const hits = await search(query);
+      if (hits.length === 0) return { state: "not_found" };
+      return hits.length === 1 ? { state: "found", draft: (hits[0] as SearchHit).draft } : { state: "results", hits };
+    }
+    const answer = await lookup(identifier as Identifier);
     return answer.status === "found" ? { state: "found", draft: answer.draft } : { state: "not_found" };
   } catch (error) {
+    if (error instanceof LookupLimited) return { state: "limited" };
     if (error instanceof LookupUnavailable) return { state: "unavailable" };
     if (error instanceof LookupInvalid) return { state: "invalid" };
     if (error instanceof LookupOffline) return { state: "offline" };

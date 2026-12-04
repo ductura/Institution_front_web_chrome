@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { createApi } from "./api";
-import { readTimeMachineComparison, readTimeMachineVersion, readTimeMachineVersions } from "./time-machine";
+import { postTimeMachineCheckpoint, readTimeMachineComparison, readTimeMachineVersion, readTimeMachineVersions } from "./time-machine";
 
 const baseUrl = "https://ductura.example.invalid";
 const versionsBody = { versions: [
@@ -20,6 +20,31 @@ describe("time machine client", () => {
     const [url, init] = fetchImpl.mock.calls[0]!;
     expect(String(url)).toBe(`${baseUrl}/api/v1/works/${encodeURIComponent("izmišljeni rad/1")}/versions`);
     expect(init?.method).toBe("GET");
+  });
+  it("keeps the name of a saved point", async () => {
+    const body = { versions: [{ kind: "checkpoint", revision: 4, savedMinute: "2026-11-20T08:30:00.000Z", name: "Prije preslagivanja" }], nextBeforeRevision: null };
+    const read = await readTimeMachineVersions("d", createApi({ baseUrl, fetchImpl: async () => Response.json(body) }));
+    expect(read).toEqual({ kind: "ready", versions: [{ kind: "checkpoint", revision: 4, savedMinute: "2026-11-20T08:30:00.000Z", name: "Prije preslagivanja" }] });
+  });
+  it("names the newest saved text as a point, and tells nothing-saved and failures apart", async () => {
+    const post = (body: unknown, status = 200) => {
+      const fetchImpl = vi.fn<typeof fetch>(async () => Response.json(body, { status }));
+      return { fetchImpl, api: createApi({ baseUrl, fetchImpl }) };
+    };
+    const saved = post({ outcome: "saved", revision: 6 });
+    await expect(postTimeMachineCheckpoint("d/1", " Moja ", saved.api)).resolves.toEqual({ kind: "saved", revision: 6 });
+    const [url, init] = saved.fetchImpl.mock.calls[0]!;
+    expect(String(url)).toBe(`${baseUrl}/api/v1/works/${encodeURIComponent("d/1")}/checkpoints`);
+    expect(init?.method).toBe("POST");
+    expect(JSON.parse(String(init?.body))).toEqual({ name: "Moja" });
+    await expect(postTimeMachineCheckpoint("d", "x", post({ outcome: "already_saved", revision: 6 }).api)).resolves.toEqual({ kind: "alreadySaved", revision: 6 });
+    await expect(postTimeMachineCheckpoint("d", "x", post({ outcome: "no_saved_revision" }).api)).resolves.toEqual({ kind: "noSavedRevision" });
+    await expect(postTimeMachineCheckpoint("d", "x", post({ code: "unauthorized" }, 401).api)).resolves.toEqual({ kind: "signedOut" });
+    await expect(postTimeMachineCheckpoint("d", "x", post({ code: "unavailable" }, 503).api)).resolves.toEqual({ kind: "unavailable" });
+    const none = post({ outcome: "saved", revision: 1 });
+    await expect(postTimeMachineCheckpoint("d", "   ", none.api)).resolves.toEqual({ kind: "unavailable" });
+    await expect(postTimeMachineCheckpoint("d", "x".repeat(81), none.api)).resolves.toEqual({ kind: "unavailable" });
+    expect(none.fetchImpl).not.toHaveBeenCalled();
   });
   it("maps 401 to signedOut and other failures to unavailable", async () => {
     for (const [status, code, kind] of [[401, "unauthorized", "signedOut"], [503, "unavailable", "unavailable"]] as const) {

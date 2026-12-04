@@ -12,7 +12,8 @@ import { readRealRules, type RealRules } from "../rules-real/assignment-rules-re
 import { readFormatRules, type RulesRead } from "../format-check/format-rules-port";
 import { facultyViewOf, valueText, type FacultyView } from "./faculty-rules-model";
 import { setActiveProfile } from "../areas/skeleton/active-profile";
-import { AREA_ORDER, DEFAULT_PROFILE_ID, UNITS, profileById, profilesOf, unitById, type RuleProfile } from "./profiles";
+import { readStudentProfileTools } from "../../../../../../src/client/profile-tools.ts";
+import { AREA_ORDER, DEFAULT_PROFILE_ID, UNITS, profileById, profilesOf, unitById, type RuleProfile, type ToolKey } from "./profiles";
 import {
   GROUP_ORDER, cardLine, itemsOf, kindText, scopeText, setupOf, tableRow, toggleTick, toolsText, unitsByArea,
   type RuleItem, type Ticks, type WorkStats,
@@ -36,11 +37,14 @@ type Props = {
   readReal?: typeof readRealRules;
   /** Test seam for the faculty rules (extended format-rules route). */
   readFormat?: typeof readFormatRules;
+  /** Test seam for the read of the assignment's tools. */
+  readTools?: typeof readStudentProfileTools;
 };
 
-export function RulesHost({ role = "student", readOnly = false, stats = null, profileId = null, assignmentId = null, readReal = readRealRules, readFormat = readFormatRules }: Props) {
+export function RulesHost({ role = "student", readOnly = false, stats = null, profileId = null, assignmentId = null, readReal = readRealRules, readFormat = readFormatRules, readTools = readStudentProfileTools }: Props) {
   const [real, setReal] = useState<RealRules | null>(null);
   const [format, setFormat] = useState<RulesRead | null>(null);
+  const [realTools, setRealTools] = useState<readonly ToolKey[] | null>(null);
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<View>("rules");
   const [chosen, setChosen] = useState<string>(profileById(profileId)?.id ?? DEFAULT_PROFILE_ID);
@@ -74,6 +78,13 @@ export function RulesHost({ role = "student", readOnly = false, stats = null, pr
   }, [open, assignmentId, readFormat]);
 
   useEffect(() => {
+    if (!open || !assignmentId || role !== "student") return;
+    let live = true;
+    void readTools(assignmentId).then((res) => { if (live) setRealTools(res.ok ? res.tools : null); }, () => { if (live) setRealTools(null); });
+    return () => { live = false; };
+  }, [open, assignmentId, role, readTools]);
+
+  useEffect(() => {
     if (!toast) return;
     const timer = setTimeout(() => setToast(""), TOAST_MS);
     return () => clearTimeout(timer);
@@ -98,7 +109,7 @@ export function RulesHost({ role = "student", readOnly = false, stats = null, pr
         actions={<Button tone="quiet" onClick={close}>{view === "rules" ? t.faculty.close : t.faculty.done}</Button>}
       >
         {view === "rules" && profile ? (
-          <RulesList real={real} format={format} asked={!!assignmentId} profile={profile} items={items} ticked={ticked} locked={locked} role={role} readOnly={readOnly}
+          <RulesList real={real} format={format} asked={!!assignmentId} realTools={realTools} profile={profile} items={items} ticked={ticked} locked={locked} role={role} readOnly={readOnly}
             onTick={(key) => setTicks((current) => toggleTick(current, chosen, key))}
             onChange={() => { setUnitId(profile.unitId); setView("faculty"); }} />
         ) : null}
@@ -115,8 +126,8 @@ export function RulesHost({ role = "student", readOnly = false, stats = null, pr
   );
 }
 
-function RulesList({ real, format, asked, profile, items, ticked, locked, role, readOnly, onTick, onChange }: {
-  real: RealRules | null; format: RulesRead | null; asked: boolean; profile: RuleProfile; items: readonly RuleItem[]; ticked: Readonly<Record<string, boolean>>;
+function RulesList({ real, format, asked, realTools, profile, items, ticked, locked, role, readOnly, onTick, onChange }: {
+  real: RealRules | null; format: RulesRead | null; asked: boolean; realTools: readonly ToolKey[] | null; profile: RuleProfile; items: readonly RuleItem[]; ticked: Readonly<Record<string, boolean>>;
   locked: boolean; role: RulesRole; readOnly: boolean; onTick: (key: string) => void; onChange: () => void;
 }) {
   const facultyView = facultyViewOf(format);
@@ -140,6 +151,7 @@ function RulesList({ real, format, asked, profile, items, ticked, locked, role, 
           <h3>{t.real.title}</h3>
           <p>{real.wordRange ? t.real.words(real.wordRange.min, real.wordRange.max) : t.real.wordsNone}</p>
           <p>{real.enabledChecks === null ? t.real.checksNone : t.real.checks(real.enabledChecks)}</p>
+          <p>{realTools ? `${t.real.tools}: ${toolsText(realTools)}.` : t.real.toolsNone}</p>
         </section>
       ) : null}
       {role === "collaborator" ? <p>{t.role.collaborator}</p> : readOnly ? <p>{t.list.readOnly}</p> : null}

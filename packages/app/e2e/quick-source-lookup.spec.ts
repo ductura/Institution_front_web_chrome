@@ -84,8 +84,8 @@ for (const { width, theme } of [{ width: 1280, theme: "dark" as const }, { width
     test("a DOI fills the form from the server; only the identifier is sent", async ({ page }, info) => {
       const { dialog, bodies } = await openQuick(page, [{ status: 200, json: { source: article } }]);
       await setTheme(page, theme);
-      await expect(dialog.getByText("Poslužitelju se šalje samo identifikator.", { exact: false })).toBeVisible();
-      const field = dialog.getByLabel("DOI, ISBN ili poveznica");
+      await expect(dialog.getByText("Ako katalog ne odgovori, podatke upišite ručno.", { exact: false })).toBeVisible();
+      const field = dialog.getByLabel("DOI, ISBN ili naslov");
       const title = dialog.getByRole("textbox", { name: "Naslov", exact: true });
       await expect(title).toBeVisible();
       await expect(dialog.getByRole("dialog")).toHaveCount(0);
@@ -109,7 +109,7 @@ for (const { width, theme } of [{ width: 1280, theme: "dark" as const }, { width
         { status: 503, json: { error: "unavailable" } },
       ]);
       await setTheme(page, theme);
-      const field = dialog.getByLabel("DOI, ISBN ili poveznica");
+      const field = dialog.getByLabel("DOI, ISBN ili naslov");
       const look = dialog.getByRole("button", { name: "Dohvati podatke" });
       const title = dialog.getByRole("textbox", { name: "Naslov", exact: true });
 
@@ -126,7 +126,8 @@ for (const { width, theme } of [{ width: 1280, theme: "dark" as const }, { width
       await expect(dialog.getByText("Dohvat podataka trenutačno nije dostupan. Izvor možete unijeti ručno.")).toBeVisible();
       await axe(page, info, `quick-source-unavailable-${width}-${theme}`);
 
-      await field.fill("nešto drugo");
+      // Two characters are neither an identifier nor a title long enough to search for.
+      await field.fill("ab");
       await look.click();
       await expect(dialog.getByText("Upišite DOI (npr. 10.1234/…) ili ISBN.")).toBeVisible();
       expect(bodies).toHaveLength(3);
@@ -147,7 +148,7 @@ for (const { width, theme } of [{ width: 1280, theme: "dark" as const }, { width
 
 test("keyboard only: Tab reaches the field and the lookup, Enter looks up", async ({ page }) => {
   const { dialog, bodies } = await openQuick(page, [{ status: 200, json: { source: article } }]);
-  const field = dialog.getByLabel("DOI, ISBN ili poveznica");
+  const field = dialog.getByLabel("DOI, ISBN ili naslov");
   await field.focus();
   await page.keyboard.insertText(DOI);
   await page.keyboard.press("Tab");
@@ -165,7 +166,7 @@ test("editing the identifier while a lookup is pending allows a fresh lookup and
     { status: 200, json: { source: article }, wait: earlier },
     { status: 200, json: { source: replacement } },
   ]);
-  const field = dialog.getByLabel("DOI, ISBN ili poveznica");
+  const field = dialog.getByLabel("DOI, ISBN ili naslov");
   const lookup = dialog.getByRole("button", { name: "Dohvati podatke" });
   const title = dialog.getByRole("textbox", { name: "Naslov", exact: true });
   const firstResponse = page.waitForResponse((response) => response.url().endsWith("/api/v1/sources/lookup") &&
@@ -242,7 +243,7 @@ test("scanning a photo selects the ISBN and calls the existing lookup", async ({
   const chooser = page.waitForEvent("filechooser");
   await dialog.getByRole("button", { name: "Skeniraj crtični kod" }).click();
   await (await chooser).setFiles({ name: "isbn.png", mimeType: "image/png", buffer: Buffer.from("synthetic photo") });
-  await expect(dialog.getByLabel("DOI, ISBN ili poveznica")).toHaveValue("9780306406157");
+  await expect(dialog.getByLabel("DOI, ISBN ili naslov")).toHaveValue("9780306406157");
   await expect(dialog.getByLabel("Naslov", { exact: true })).toHaveValue("Izmišljena skenirana knjiga");
   expect(bodies).toEqual([{ kind: "isbn", identifier: "9780306406157" }]);
 });

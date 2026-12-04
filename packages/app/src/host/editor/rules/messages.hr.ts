@@ -94,8 +94,10 @@ export const rulesHr = {
     wordsNone: "Raspon riječi: nedostupno.",
     checks: (count: number) => `Uključenih provjera teksta: ${count}.`,
     checksNone: "Uključene provjere: nedostupno.",
-    profileNote: "Profil fakulteta (stil citiranja, alati, odjeljci) poslužitelj još ne šalje studentu; prikazani profil je izmišljen.",
+    profileNote: "Stil citiranja i odjeljci prikazanog profila još nisu povezani sa zadatkom, pa je taj dio izmišljen. Alate određuje zadatak.",
     profileNoteGiven: "Pravila fakulteta za ovaj zadatak dolaze s poslužitelja i prikazana su niže.",
+    tools: "Alati zadatka",
+    toolsNone: "Alati zadatka: nedostupno.",
   },
   facultyRules: {
     title: "Pravila fakulteta",

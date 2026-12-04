@@ -22,7 +22,7 @@ import { requestNoteFromProof } from "./note-from-proof";
 import type { PdfPages } from "./pdf-pages";
 import { captureReducer, quoteNotice, saveCapture, startCapture, type Capture, type CaptureAction } from "./proof-draft";
 import { ProofDialog } from "./ProofDialog";
-import { announceProofSaved } from "./proof-saved";
+import { announceProofRemoved, announceProofSaved } from "./proof-saved";
 import { citedWithProof, type CitationPlace, type ProofSource } from "./proof-sources";
 import type { ProofsDeps } from "./proofs-deps";
 import styles from "./Proofs.module.css";
@@ -184,6 +184,21 @@ export function SourceProofsPanel({ sources, citations, editable, deps, onShowCi
     dispatch({ type: "status", status: result.status === "invalid" ? "idle" : result.status });
   };
 
+  // A 404 counts as removed (already gone); either way the list is read again from the server.
+  const removeViewed = async (proof: SourceProof) => {
+    if (!deps.remove) return;
+    setPanelError("");
+    const result = await deps.remove(proof.sourceId, proof.id).catch(() => ({ kind: "nepoznato" }) as const);
+    if (result.kind === "ok") {
+      setView(null);
+      load(proof.sourceId);
+      announceProofRemoved(proof.sourceId);
+      setSaid(t.removed);
+    } else {
+      setPanelError(result.kind === "session-expired" ? t.sessionExpired : t.removeFailed);
+    }
+  };
+
   const cancel = () => {
     if (captureRef.current?.status === "sending") return;
     closePdf();
@@ -227,6 +242,7 @@ export function SourceProofsPanel({ sources, citations, editable, deps, onShowCi
       <ProofDialog state={capture} dispatch={dispatch} onSave={() => void save()} onCancel={cancel}
         onPdfPage={(n) => void showPdfPage(n)} onFind={() => void find()} />
       {view && <ProofView {...view} deps={deps} onClose={() => setView(null)}
+        onRemove={editable && deps.remove ? () => void removeViewed(view.proof) : undefined}
         onShow={onShowCitation ? () => { if (onShowCitation(view.proof.sourceId, view.proof.page)) setView(null); else setPanelError(t.noCitation); } : undefined} />}
     </>
   );
@@ -365,8 +381,10 @@ function ProofThumb({ proof, deps, onOpen }: { proof: SourceProof; deps: ProofsD
   );
 }
 
-function ProofView({ proof, picture: shown, label, deps, onClose, onShow }: {
+function ProofView({ proof, picture: shown, label, deps, onClose, onShow, onRemove }: {
   proof: SourceProof; picture: ProofPicture | null; label: string; deps: ProofsDeps; onClose: () => void; onShow?: () => void;
+  /** Prototype proofs.js: "Ukloni potvrdu" at the start of the footer, only while the student may write. */
+  onRemove?: () => void;
 }) {
   // Opened before its thumbnail finished: the viewer reads the image itself (undefined while loading).
   const [picture, setPicture] = useState<ProofPicture | null | undefined>(shown ?? undefined);
@@ -377,7 +395,7 @@ function ProofView({ proof, picture: shown, label, deps, onClose, onShow }: {
     return () => { live = false; };
   }, [deps, proof, shown]);
   return (
-    <Dialog open title={t.viewTitle} onClose={onClose} actions={<><Button tone="quiet" onClick={() => { requestNoteFromProof({ sourceId: proof.sourceId, page: proof.page, note: proof.note ?? "" }); onClose(); }}>{t.makeNote}</Button>{onShow &&<Button tone="quiet" onClick={onShow}>{t.showCitation}</Button>}<Button onClick={onClose}>{t.close}</Button></>}>
+    <Dialog open title={t.viewTitle} onClose={onClose} actions={<>{onRemove && <span className={styles.removeSlot}><Button tone="quiet" onClick={onRemove}>{t.removeProof}</Button></span>}<Button tone="quiet" onClick={() => { requestNoteFromProof({ sourceId: proof.sourceId, page: proof.page, note: proof.note ?? "" }); onClose(); }}>{t.makeNote}</Button>{onShow &&<Button tone="quiet" onClick={onShow}>{t.showCitation}</Button>}<Button onClick={onClose}>{t.close}</Button></>}>
       <p>{label}</p>
       <p className={styles.muted}>{t.viewMeta.replace("{page}", proof.page)}</p>
       {proof.note && <p>{t.viewNote.replace("{note}", proof.note)}</p>}

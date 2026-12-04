@@ -4,8 +4,9 @@
 // the text of one of them only for reading, and one comparison of the sent versions only (decision
 // 2160, through the shared VersionComparison). Restoring a version is a separate step (P-15).
 import { useEffect, useState } from "react";
-import { Button, Dialog, Notice } from "@ductura/ui";
+import { Button, Dialog, Notice, TextField } from "@ductura/ui";
 
+import { postTimeMachineCheckpoint, type CheckpointResult } from "../../../../../../src/client/time-machine.ts";
 import { VersionComparison } from "../../../../../../src/components/editor/diff/VersionComparison.tsx";
 import type { ComparisonApi } from "../../../../../../src/components/editor/diff/comparison-read.ts";
 import { versionText, type TimeMachinePort, type VersionText } from "../../student/time-machine/model";
@@ -24,18 +25,26 @@ export type WorkHistoryDialogProps = {
   readonly port: TimeMachinePort;
   readonly client: ComparisonApi;
   readonly replayHref: string;
+  /** Whether the work is still being written (the prototype offers "Spremi točku" only then). */
+  readonly canSave?: boolean;
+  readonly saveCheckpoint?: (documentId: string, name: string) => Promise<CheckpointResult>;
 };
 
-export function WorkHistoryDialog({ open, onClose, documentId, port, client, replayHref }: WorkHistoryDialogProps) {
+export function WorkHistoryDialog({ open, onClose, documentId, port, client, replayHref, canSave = false, saveCheckpoint = postTimeMachineCheckpoint }: WorkHistoryDialogProps) {
   const [list, setList] = useState<List>(null);
   const [attempt, setAttempt] = useState(0);
   const [shown, setShown] = useState<Shown | null>(null);
+  const [naming, setNaming] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [saveNote, setSaveNote] = useState<{ readonly text: string; readonly ok: boolean } | null>(null);
 
   useEffect(() => {
     if (!open) return;
     let live = true;
     setList(null);
     setShown(null);
+    setNaming(null);
+    setSaveNote(null);
     void port.versions(documentId)
       .then((read) => {
         if (!live) return;
@@ -45,6 +54,36 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, client, rep
       .catch(() => { if (live) setList("failed"); });
     return () => { live = false; };
   }, [open, documentId, port, attempt]);
+
+  const savePoint = async () => {
+    const name = (naming ?? "").trim();
+    if (name.length < 1 || saving) return;
+    setSaving(true);
+    setSaveNote(null);
+    let note: { text: string; ok: boolean } = { text: t.saveFailed, ok: false };
+    try {
+      const done = await saveCheckpoint(documentId, name.slice(0, 80));
+      if (done.kind === "saved" || done.kind === "alreadySaved") {
+        // The list is read again: a point made after the submission is not listed, so "saved" is said only
+        // when the point is there under its name.
+        const read = await port.versions(documentId).catch(() => null);
+        let listed = false;
+        if (read !== null && read.kind === "ready") {
+          const rows = historyRows(read.versions, read.more === true);
+          setList({ rows, more: read.more === true });
+          listed = rows.some((r) => r.revision === done.revision && r.name === name.slice(0, 80));
+        }
+        note = done.kind === "alreadySaved" ? { text: t.alreadySaved, ok: true }
+          : listed ? { text: t.saved(name.slice(0, 80)), ok: true } : { text: t.savedHidden, ok: true };
+        setNaming(null);
+      } else if (done.kind === "noSavedRevision") note = { text: t.nothingSaved, ok: false };
+      else if (done.kind === "signedOut") note = { text: t.signedOut, ok: false };
+    } catch {
+      // The note stays "not saved".
+    }
+    setSaving(false);
+    setSaveNote(note);
+  };
 
   const show = async (row: HistoryRow) => {
     setShown({ row, text: "loading" });
@@ -70,25 +109,42 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, client, rep
           : list === "failed" ? <p role="alert">{t.failed}</p>
           : list === "signedOut" ? <p role="alert">{t.signedOut}</p>
           : shown !== null ? <VersionTextView shown={shown} />
-          : list.rows.length === 0 ? <p role="status">{t.empty}</p> : (
+          : (
             <>
-              <section className={styles.section} aria-labelledby="work-history-list">
-                <h3 id="work-history-list">{t.listTitle(list.rows.length)}</h3>
-                {list.more ? <p data-older-versions>{t.more}</p> : null}
-                <ul className={styles.list}>
-                  {list.rows.map((row) => (
-                    <li key={row.revision}>
-                      <Button tone="quiet" onClick={() => void show(row)}>
-                        <span className={styles.row}><span>{row.name}</span><span>{row.day}</span></span>
-                      </Button>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-              <section className={styles.section} aria-labelledby="work-history-compare">
-                <h3 id="work-history-compare">{t.compareTitle}</h3>
-                <VersionComparison mode="with" client={client} documentId={documentId} replayHref={replayHref} />
-              </section>
+              {canSave ? (
+                <div data-save-point>
+                  {naming === null ? <Button tone="secondary" onClick={() => { setNaming(""); setSaveNote(null); }}>{t.saveOpen}</Button> : (
+                    <form onSubmit={(e) => { e.preventDefault(); void savePoint(); }}>
+                      <TextField label={t.saveLabel} placeholder={t.savePlaceholder} value={naming} maxLength={80}
+                        onChange={(e) => setNaming(e.target.value)} />
+                      <Button type="submit" disabled={saving || naming.trim().length < 1}>{saving ? t.saving : t.saveOk}</Button>
+                      <Button tone="secondary" disabled={saving} onClick={() => setNaming(null)}>{t.saveCancel}</Button>
+                    </form>
+                  )}
+                  {saveNote !== null ? <p role={saveNote.ok ? "status" : "alert"}>{saveNote.text}</p> : null}
+                </div>
+              ) : null}
+              {list.rows.length === 0 ? <p role="status">{t.empty}</p> : (
+                <>
+                  <section className={styles.section} aria-labelledby="work-history-list">
+                    <h3 id="work-history-list">{t.listTitle(list.rows.length)}</h3>
+                    {list.more ? <p data-older-versions>{t.more}</p> : null}
+                    <ul className={styles.list}>
+                      {list.rows.map((row) => (
+                        <li key={row.revision}>
+                          <Button tone="quiet" onClick={() => void show(row)}>
+                            <span className={styles.row}><span>{row.name}</span><span>{row.day}</span></span>
+                          </Button>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                  <section className={styles.section} aria-labelledby="work-history-compare">
+                    <h3 id="work-history-compare">{t.compareTitle}</h3>
+                    <VersionComparison mode="with" client={client} documentId={documentId} replayHref={replayHref} />
+                  </section>
+                </>
+              )}
             </>
           )}
       </div>

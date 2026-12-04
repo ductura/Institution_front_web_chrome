@@ -1669,6 +1669,8 @@ export const hr = {
     failureStale: "Dokument je u međuvremenu promijenjen na drugom mjestu, pa ova kartica više ne sprema. Izvezite tekst, zatim ponovno učitajte stranicu.",
     failureUnknown: "Spremanje nije uspjelo. Izvezite tekst da ga ne izgubite.",
     failureInvalid: "Ovaj tekst nije moguće spremiti. Izvezite ga da ga ne izgubite.",
+    // The live view refused this version of the work (422); the text itself stays in the device journal.
+    liveRejected: "Ova inačica rada ne može se poslati uz ostale. Tekst je spremljen na uređaju.",
     recovery: "Lokalni zapis nije moguće pouzdano pročitati. Ostaje netaknut, a ova kartica ništa ne sprema.",
     // F4-EDI-R05: the way out of a CONFLICT. The dialog says what each choice does to the text of
     // this device; the notice above stays for a sheet that cannot offer it.

@@ -11,7 +11,7 @@ import { SourceExtrasContext } from "@/components/editor/sources/panel/source-ex
 import styles from "./LiteratureList.module.css";
 import { documentSources } from "@/components/editor/sources/proofs/proof-sources";
 import { QuickSource } from "@/components/editor/sources/quick-source/QuickSource";
-import { createSourceLookup } from "@/components/editor/sources/quick-source/server-lookup";
+import { createSourceLookup, createSourceSearch } from "@/components/editor/sources/quick-source/server-lookup";
 import {
   addSourceTransaction, citationCount, citedSourcesIn, editSourceTransaction, jumpTo, linkPlaceTransaction, listedSources,
   placeExcerpt, unsourcedCitationPlaces, removeSourceTransaction, sourceDraftOf,
@@ -53,6 +53,7 @@ function useDoc(): Doc | null {
 export function LiteratureList() {
   // ED-14: "Brzi izvor" asks the server (`sources.lookup.post`); only the identifier is sent.
   const lookup = useMemo(() => createSourceLookup(), []);
+  const search = useMemo(() => createSourceSearch(), []);
   const editor = useLocalEditor();
   const signedOut = useLocalSignedOut();
   const doc = useDoc();
@@ -166,7 +167,7 @@ export function LiteratureList() {
       }} />}
     </Dialog>
     <Dialog open={open?.kind === "new"} title={t.quickTitle} onClose={close}>
-      {open?.kind === "new" && <QuickSource disabled={!editable} lookup={lookup} onClose={close} onSubmit={(draft) => {
+      {open?.kind === "new" && <QuickSource disabled={!editable} lookup={lookup} search={search} onClose={close} onSubmit={(draft) => {
         close();
         apply(() => addSourceTransaction(editor.state, draft, crypto.randomUUID()), t.added);
       }} />}
@@ -176,7 +177,7 @@ export function LiteratureList() {
       {open?.kind === "import" && <ImportRefs editor={editor} sources={bib} editable={editable} />}
     </Dialog>
     <Dialog open={open?.kind === "add"} title={t.quickTitle} onClose={close}>
-      {open?.kind === "add" && <QuickSource disabled={!editable} lookup={lookup} onClose={close} onSubmit={(draft) => {
+      {open?.kind === "add" && <QuickSource disabled={!editable} lookup={lookup} search={search} onClose={close} onSubmit={(draft) => {
         close();
         const id = crypto.randomUUID();
         // Two steps, as "Dodaj i citiraj": the source must be in the work before the place can point at it.

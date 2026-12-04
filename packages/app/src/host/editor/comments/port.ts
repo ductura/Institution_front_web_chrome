@@ -3,15 +3,15 @@
 // thread of the route is one Comment of the card: its first comment is the text, the rest are the
 // replies. The route answers a write without the thread, so a write is reported only from a fresh
 // list that holds it (B-6); a write that went out but cannot be seen again is "unknown". The route
-// has no kinds, rounds, mentor confirmation, extra places or saved comments: those operations are
-// refused here and the card keeps them hidden from the student. fake-port.ts stays for the tests.
+// carries the kind, round, mentor confirmation and extra places of a thread, and takes the
+// confirmation and an extra place as writes (teacher only). Saved comments have no route: those
+// operations are refused here. fake-port.ts stays for the tests.
 import {
-  changeThreadState, createComment, createGeneralComment, listComments, replyComment,
+  addCommentPlace, changeThreadState, confirmThread, createComment, createGeneralComment, listComments, replyComment,
   type CommentThread, type ReplyOutcome, type ThreadComment,
 } from "@/client/comments";
 import { createApi, type ApiOptions } from "@/client/api";
 import { readRevisionDue } from "@/client/revision-due";
-import { readTimeMachineVersions } from "@/client/time-machine";
 import type { TextAnchor } from "../../../../../editor-core/src/document/collaboration/index.ts";
 
 import { commentsHr as text } from "./messages.hr";
@@ -29,26 +29,21 @@ export type CommentsPortDeps = {
   readonly withRounds?: boolean;
 };
 
-/**
- * The round a revision belongs to (D53): one plus the submissions made before it. A thread written
- * before revisions were kept (null), or a failed read of the versions, has no known round: round 1.
- */
-export function roundOfRevision(revision: number | null, submissions: readonly number[] | null): number {
-  if (revision === null || submissions === null) return 1;
-  return 1 + submissions.filter((s) => s < revision).length;
-}
-
 const bodyOf = (c: ThreadComment): string => c.body ?? text.deleted;
 const timeOf = (c: ThreadComment): number => Date.parse(c.createdWindow);
 
 /** One thread of the route as a card comment; `anchors` remembers each place's anchor. */
-export function commentOf(thread: CommentThread, deps: CommentsPortDeps, anchors?: WeakMap<Place, TextAnchor>, submissions: readonly number[] | null = null): Comment {
+export function commentOf(thread: CommentThread, deps: CommentsPortDeps, anchors?: WeakMap<Place, TextAnchor>): Comment {
   const [first, ...rest] = thread.comments;
-  const range = thread.anchor && deps.locate ? deps.locate(thread.anchor) : null;
-  const place: Place = range
-    ? { from: range.from, to: range.to, quote: thread.anchor!.quote, lost: false }
-    : { from: 0, to: 0, quote: thread.anchor?.quote ?? "", lost: true };
-  if (thread.anchor) anchors?.set(place, thread.anchor);
+  const placeOf = (anchor: TextAnchor): Place => {
+    const at = deps.locate ? deps.locate(anchor) : null;
+    const found: Place = at
+      ? { from: at.from, to: at.to, quote: anchor.quote, lost: false }
+      : { from: 0, to: 0, quote: anchor.quote, lost: true };
+    anchors?.set(found, anchor);
+    return found;
+  };
+  const place: Place = thread.anchor ? placeOf(thread.anchor) : { from: 0, to: 0, quote: "", lost: true };
   const replies: Reply[] = rest.map((r) => ({ id: r.id, role: r.role, text: bodyOf(r), ts: timeOf(r) }));
   return {
     id: thread.id,
@@ -57,10 +52,12 @@ export function commentOf(thread: CommentThread, deps: CommentsPortDeps, anchors
     text: first ? bodyOf(first) : "",
     place,
     general: thread.anchor === null,
-    also: [],
+    also: (thread.also ?? []).map(placeOf),
     resolved: thread.state === "resolved",
-    confirmed: null,
-    round: roundOfRevision(thread.revision, submissions),
+    // The server says only whether the mentor confirmed; "not yet" is null, as the card expects.
+    confirmed: thread.confirmed ? true : null,
+    // The round as the server derives it; a thread with none (no revision) counts as round 1.
+    round: thread.round ?? 1,
     ts: first ? timeOf(first) : 0,
     replies,
     template: null,
@@ -83,8 +80,6 @@ export function commentsPort(deps: CommentsPortDeps = {}): CommentsPort & {
 } {
   const current = deps.current ?? (() => true);
   const anchors = new WeakMap<Place, TextAnchor>();
-  // The submissions of the last read with rounds, so a card written to keeps its round (Codex review of 1724e833).
-  let submissions: readonly number[] | null = null;
   const list = async (documentId: string) => {
     try { return await listComments(documentId, current, deps.options); } catch { return { kind: "unavailable" as const }; }
   };
@@ -93,7 +88,7 @@ export function commentsPort(deps: CommentsPortDeps = {}): CommentsPort & {
     const read = await list(documentId);
     if (read.kind === "signedOut") return { kind: "signedOut" };
     const thread = read.kind === "ok" ? pick(read.threads) : undefined;
-    return thread ? { kind: "ok", comment: commentOf(thread, deps, anchors, submissions) } : { kind: "unknown" };
+    return thread ? { kind: "ok", comment: commentOf(thread, deps, anchors) } : { kind: "unknown" };
   };
   const write = async (documentId: string, call: () => Promise<ReplyOutcome>, pick: (threads: readonly CommentThread[]) => CommentThread | undefined): Promise<Write> => {
     let outcome: ReplyOutcome;
@@ -117,12 +112,10 @@ export function commentsPort(deps: CommentsPortDeps = {}): CommentsPort & {
       const read = await list(documentId);
       if (read.kind === "ok" && !deps.withRounds) return { kind: "ready", comments: read.threads.map((t) => commentOf(t, deps, anchors)), round: 1, templates: [] };
       if (read.kind === "ok") {
-        // Rounds come from the submissions among the versions, the open round from revision-due;
-        // when a read fails the card falls back to round 1 instead of inventing one.
-        const api = createApi(deps.options);
-        const [versions, due] = await Promise.all([readTimeMachineVersions(documentId, api), readRevisionDue(documentId, api)]);
-        submissions = versions.kind === "ready" && !versions.more ? versions.versions.filter((v) => v.kind === "submission").map((v) => v.revision) : null;
-        const comments = read.threads.map((t) => commentOf(t, deps, anchors, submissions));
+        // The round of each card comes from the list itself; only the open round is read (revision-due),
+        // and when that read fails the card falls back to the highest round of its comments.
+        const due = await readRevisionDue(documentId, createApi(deps.options));
+        const comments = read.threads.map((t) => commentOf(t, deps, anchors));
         const open = due.kind === "ready" && due.returned ? due.returned.round : 1;
         return { kind: "ready", comments, round: Math.max(open, ...comments.map((c) => c.round)), templates: [] };
       }
@@ -146,10 +139,17 @@ export function commentsPort(deps: CommentsPortDeps = {}): CommentsPort & {
       return write(documentId, () => createGeneralComment(documentId, body, undefined, current, deps.options),
         (ts) => ts.filter((t) => t.anchor === null && t.comments[0]?.isOwn && t.comments[0].body === body).at(-1));
     },
-    // No route for these: the student never sees them (abilities), and nothing is sent.
-    confirm: async () => refused,
-    sendBack: async () => refused,
-    addPlace: async () => refused,
+    // D47: the teacher of the work confirms the resolution or sends the thread back (409 unless resolved, "must" and unconfirmed).
+    confirm: (documentId, threadId) =>
+      write(documentId, () => confirmThread(threadId, "confirm", undefined, current, deps.options), (ts) => ts.find((t) => t.id === threadId)),
+    sendBack: (documentId, threadId, note) =>
+      write(documentId, () => confirmThread(threadId, "send-back", note, current, deps.options), (ts) => ts.find((t) => t.id === threadId)),
+    // D56: a further place of the thread; with no anchor for the place nothing is sent.
+    async addPlace(documentId, threadId, place) {
+      const anchor = anchors.get(place) ?? deps.anchorFor?.(place) ?? null;
+      if (!anchor) return refused;
+      return write(documentId, () => addCommentPlace(documentId, threadId, anchor, current, deps.options), (ts) => ts.find((t) => t.id === threadId));
+    },
     saveTemplate: async () => ({ kind: "rejected" }),
     deleteTemplate: async () => ({ kind: "rejected" }),
   };

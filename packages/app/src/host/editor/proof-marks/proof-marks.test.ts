@@ -5,7 +5,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { announceProofSaved } from "../../../../../../src/components/editor/sources/proofs/proof-saved.ts";
+import { announceProofRemoved, announceProofSaved } from "../../../../../../src/components/editor/sources/proofs/proof-saved.ts";
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
 import { createEditorExtensionsV4 } from "../../../../../editor-core/src/editor/schema";
 
@@ -76,4 +76,18 @@ describe("ProofMarksHost", () => {
     await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
     expect(calls).toBe(2);
     expect(element.querySelectorAll("[data-has-proof]").length).toBe(1);
-  });});
+  });
+
+  // Review thread on WEB#1482: removing the last proof of a source drops its mark; a proof left keeps it.
+  it("a removed proof is asked again: the mark goes with the last proof and stays while one is left", async () => {
+    let left = 1;
+    const element = await mountWith(async () => ({ kind: "ok" as const,
+      proofs: left > 0 ? [{ id: "p", page: "1", note: "", imagePath: "x", sourceId: A }] : [] }));
+    expect(element.querySelectorAll("[data-has-proof]").length).toBe(1);
+    await act(async () => { announceProofRemoved(A); await new Promise((r) => setTimeout(r, 0)); });
+    expect(element.querySelectorAll("[data-has-proof]").length).toBe(1);
+    left = 0;
+    await act(async () => { announceProofRemoved(A); await new Promise((r) => setTimeout(r, 0)); });
+    expect(element.querySelectorAll("[data-has-proof]").length).toBe(0);
+  });
+});

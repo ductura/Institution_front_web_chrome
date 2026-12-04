@@ -109,7 +109,7 @@ function ReadOnlyEditor({ source, assignmentId }: { source: SubmittedEditorConte
     <>
       <div ref={host} data-submitted-text="" data-submitted-editor="" />
       {editor && <CitationLabels editor={editor} assignmentId={assignmentId} />}
-      {editor && <SheetLiterature editor={editor as unknown as LiteratureEditor} assignmentId={assignmentId} />}
+      {editor && <SheetLiterature editor={editor as unknown as LiteratureEditor} assignmentId={assignmentId} readOnly />}
     </>
   );
 }
