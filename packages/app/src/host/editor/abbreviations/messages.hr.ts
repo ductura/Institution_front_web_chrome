@@ -3,6 +3,10 @@
 export const abbreviationsHr = {
   title: "Popis kratica",
   label: "Popis kratica na listu",
+  automatic: "Slaže se sam",
+  toggle: "Uključi ili isključi",
+  displayed: "Popis kratica je na listu, ispod sadržaja.",
+  displayFailed: "Nije uspjela promjena postavke popisa kratica.",
   unknown: "puni naziv nije prepoznat",
   edit: "Uredi",
   write: "Upiši",

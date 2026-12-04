@@ -30,6 +30,7 @@ import { useV3EditorDialogs, type FootnoteDialogComponent } from "@/components/e
 import { EditorCitationSettings } from "@/components/editor/parts/EditorCitationSettings";
 import { EditorWorkParts } from "@/components/editor/parts/EditorWorkParts";
 import { workPartsMessages } from "@/components/editor/parts/messages.hr";
+import { readWorkPartsDisplay, subscribeWorkPartsDisplay, writeWorkPartsDisplay } from "@/components/editor/parts/work-parts-document";
 import type { ContextualWorkPart } from "@/components/editor/parts/WorkPartsDialog";
 import { useWorkPartLinks } from "@/components/editor/parts/useWorkPartLinks";
 import { setSheetTheme, useSheetTheme } from "@/components/shell/useSheetTheme";
@@ -38,6 +39,7 @@ import {
 } from "@/components/editor/toolbar-menu";
 import { askPrintPreview, askWordDownload } from "@/components/editor/print-export/print-event";
 import { insertSourceAction } from "../sources-mention/new-source-request";
+import { abbreviationsHr } from "../abbreviations/messages.hr";
 import { textWithFootnotes } from "@/lib/document/text-with-footnotes";
 import { messagesHr as t } from "@/lib/i18n/messages.hr";
 
@@ -268,7 +270,10 @@ type MenuRow = Item | Extract<MenuEntry, { kind: "heading" | "separator" }>;
 /** ED-44 (P2-16): the prototype's "Umetni" items the host cannot insert yet; shown, never hidden (Val 6). */
 export const PENDING_INSERTS = ["phrase", "variant"] as const;
 /** The prototype's order of "Umetni"; the host's own items not in the prototype follow. */
-const INSERT_ORDER = ["cite", "newSource", "table", "image", "footnote", "xref", "formula", "inlineFormula", "chem", "codeBlock", "hole", "phrase", "variant"];
+const INSERT_ORDER = [
+  "cite", "newSource", "table", "image", "footnote", "xref", "formula", "inlineFormula", "chem", "codeBlock",
+  "hole", "phrase", "variant", "characters", "abbreviations", "link", "unlink", "workParts",
+];
 
 /** The host's insert items with the prototype's pending ones put in their place, disabled and marked "nedostupno". */
 export function withPendingInserts(items: readonly Item[]): Item[] {
@@ -289,7 +294,8 @@ function Menu({ label, tool, items, onSelect, quick }: {
   const layer = useContext(ToolbarMenuLayer);
   const entries: MenuEntry[] = items.map((item) => "kind" in item ? item : { kind: "item", ...item });
   const close = () => { setAnchor(null); quick?.close(); };
-  const menu = <ContextMenu anchor={quick?.anchor ?? anchor} entries={entries} label={label} followAnchor={Boolean(layer && !quick)} onClose={close} onSelect={onSelect} />;
+  // A scroll queued by typing can arrive just after the toolbar button opens the menu.
+  const menu = <ContextMenu anchor={quick?.anchor ?? anchor} entries={entries} label={label} followAnchor={!quick} onClose={close} onSelect={onSelect} />;
   return (
     <>
       <Button tone="quiet" aria-haspopup="menu" aria-expanded={anchor !== null} aria-label={`${label} ▾`} data-tool={tool} title={label}
@@ -425,6 +431,21 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   // ED-71: "Sadržaj na listu", kept for this person and work (sheet-toc); off on the server's markup.
   const tocKey = sheetTocKeyOf(workPartsKey);
   const sheetToc = useSyncExternalStore(subscribeSheetToc, () => readSheetToc(tocKey), () => false);
+  const abbreviationsOn = useSyncExternalStore(subscribeWorkPartsDisplay, () => readWorkPartsDisplay(workPartsKey).abbreviations, () => false);
+  const toggleAbbreviations = useCallback(() => {
+    if (!live(editor)) return;
+    const current = readWorkPartsDisplay(workPartsKey);
+    const next = { ...current, abbreviations: !current.abbreviations };
+    if (!writeWorkPartsDisplay(workPartsKey, current, next)) {
+      toast(abbreviationsHr.displayFailed, "error");
+      return;
+    }
+    if (next.abbreviations) {
+      const sheet = editor.view.dom.closest("article");
+      requestAnimationFrame(() => sheet?.querySelector("[data-sheet-abbreviations]")?.scrollIntoView({ block: "center" }));
+      toast(abbreviationsHr.displayed);
+    }
+  }, [editor, toast, workPartsKey]);
   // ED-99: "Tipografija dok tipkam", on until switched off; the server's markup shows it on.
   const typo = useSyncExternalStore(subscribeTypingTypography, () => typingTypographyOn(), () => true);
   // ED-PRAVOPIS: read on every switch, load or dictionary change; the count is read with the editor's state.
@@ -444,9 +465,10 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     return registerEditorToolbarActions(editor, {
       table: writeOk && table.availability.enabled ? () => table.open() : undefined,
       image: writeOk && image.availability.enabled ? () => image.open() : undefined,
+      abbreviations: writeOk ? toggleAbbreviations : undefined,
       docx: documentId ? () => { askWordDownload(); } : undefined,
     });
-  }, [editor, writeOk, table, image, documentId]);
+  }, [editor, writeOk, table, image, documentId, toggleAbbreviations]);
   // ED-93: Ctrl+Alt+M, the comment on the selection the tool tip and the right-click menu name.
   useEffect(() => {
     if (!writeOk || !editor) return;
@@ -471,6 +493,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     { id: "hole", label: t.toolbar.insertItems.hole, disabled: !writeOk },
     { id: "phrase", label: t.toolbar.insertItems.phrase, disabled: !writeOk },
     { id: "variant", label: t.toolbar.insertItems.variant, disabled: !writeOk || confirmedWorkSchemaVersion !== 4 },
+    { id: "characters", label: t.toolbar.specialChar, disabled: !writeOk },
+    { id: "abbreviations", label: abbreviationsHr.title, hint: abbreviationsOn ? "✓" : abbreviationsHr.automatic, disabled: !writeOk },
     // ED-127: the prototype's acLink and acLinkDel; v4 works only, as the mark is there only.
     // Whether the caret is in a link is read on the click: the snapshot does not follow the caret.
     { id: "link", label: linkHr.insert, disabled: !writeOk || !linkAvailable(editor), hint: linkAvailable(editor) ? undefined : linkHr.unavailable },
@@ -548,7 +572,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
       <ToolbarBookmarks editor={editor} work={workPartsKey} toast={toast} />
       <span data-tool-sep="" aria-hidden="true" />
       <Menu label={t.toolbar.insert} tool="insert" quick={quickSubmenu?.id === "insert" ? { anchor: quickSubmenu.anchor, close: () => setQuickSubmenu(null) } : undefined}
-        items={[...insert, { id: "characters", label: t.toolbar.specialChar, disabled: !writeOk }]} onSelect={(id) => {
+        items={insert} onSelect={(id) => {
         if (id === "cite" || id === "newSource") { if (writeOk) insertSourceAction(editor, id); }
         else if (id === "footnote") v3.openInsert?.("footnote");
         else if (id === "xref") v3.openInsert?.("crossReference");
@@ -565,6 +589,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
           toast(addParagraphVariant(editor) ? "Nova inačica je ispod. Pišite je drukčije pa odaberite bolju." : "Postavite kursor u odlomak s tekstom.");
         }
         else if (id === "characters" && writeOk) setDialog("characters");
+        else if (id === "abbreviations") toggleAbbreviations();
         else if (id === "link" && writeOk && editor) {
           if (linkActive(editor)) editor.commands.extendMarkRange("link");
           const { from, to } = editor.state.selection;

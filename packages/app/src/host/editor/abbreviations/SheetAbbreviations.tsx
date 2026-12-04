@@ -58,7 +58,7 @@ export function AbbreviationDialog({ abbreviation, onSave, onClose }: { abbrevia
         <Button type="button" tone="quiet" onClick={onClose}>{t.cancel}</Button>
         <Button type="button" onClick={() => onSave(value)}>{t.save}</Button>
       </>}>
-      <TextField label={t.fullName} value={value} placeholder={t.placeholder} hint={t.hint}
+      <TextField className={styles.dialogField} label={t.fullName} value={value} placeholder={t.placeholder} hint={t.hint} title={t.hint}
         onChange={(event) => setValue(event.target.value)}
         onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); onSave(value); } }} />
     </Dialog>
