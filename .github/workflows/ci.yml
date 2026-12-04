@@ -439,7 +439,7 @@ jobs:
             3) set -- --grep-invert "$BASELINES|$AXE_ANY|$STATES_1|$STATES_2" ;;
             *) echo "::error::unknown behaviour leg"; exit 1 ;;
           esac
-          pnpm --filter @ductura/catalog run test:visual "$@"
+          pnpm --filter @ductura/catalog run test:visual --reporter=list "$@"
       # One job for both shells (CI-BRZINA, 25. 11.): each took about a minute
       # of tests after a minute of setup, and a pull request run is at the
       # organisation's limit of concurrent runners. The light shell also runs
