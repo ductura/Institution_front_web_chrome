@@ -1,0 +1,77 @@
+"use client";
+
+// WEB-ROK-V2: the faculty's exam periods under „Rokovi”: range, state, kind, a link to the source and the written
+// windows under the period. Set apart from the submission deadline by its own heading and a line that says so.
+import { useEffect, useState } from "react";
+
+import { createApi } from "../../../../../../src/client/api.ts";
+import { MESSAGES, readExamTerms, termLine, type ExamTerm, type ExamTerms, type ExamTermsCall, type Lang } from "./faculty-exam-terms";
+import styles from "./Left.module.css";
+
+function Term({ term, lang }: { term: ExamTerm; lang: Lang }) {
+  const t = MESSAGES[lang];
+  return (
+    <li data-exam-term={term.state}>
+      <p>
+        <strong>{termLine(term, lang)}</strong>
+        {" · "}{term.state === "current" ? t.current : t.upcoming}
+        {term.kind !== null && <> · {t.kind[term.kind]}</>}
+        {" · "}<a href={term.sourceUrl} target="_blank" rel="noopener noreferrer" aria-label={t.sourceOf(term.name)}>{t.source}</a>
+      </p>
+      {term.scopeNote !== null && <p className={styles.muted}>{term.scopeNote}</p>}
+      {term.writtenWindows.length > 0 && (
+        <>
+          <p className={styles.muted}>{t.written}</p>
+          <ul className={styles.list}>
+            {term.writtenWindows.map((w) => (
+              <li key={`${w.startsOn}:${w.name}`} data-written-window={w.state}>
+                {termLine(w, lang)} · {w.state === "current" ? t.current : t.upcoming} · <a href={w.sourceUrl} target="_blank" rel="noopener noreferrer" aria-label={t.sourceOf(w.name)}>{t.source}</a>
+                {w.scopeNote !== null && <span className={styles.muted}> · {w.scopeNote}</span>}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </li>
+  );
+}
+
+export function FacultyExamTermsView({ terms, lang = "hr" }: { terms: ExamTerms; lang?: Lang }) {
+  const t = MESSAGES[lang];
+  const body = (() => {
+    if (terms.kind === "loading") return <p className={styles.muted}>{t.loading}</p>;
+    if (terms.kind === "none") return <p className={styles.muted}>{t.none}</p>;
+    if (terms.kind === "signedOut") return <p className={styles.muted}>{t.signedOut}</p>;
+    if (terms.kind === "unavailable") return <p className={styles.muted}>{t.unavailable}</p>;
+    return (
+      <>
+        <ul className={styles.list}><Term term={terms.primary} lang={lang} /></ul>
+        {terms.alsoCurrent.length > 0 && (
+          <>
+            <p className={styles.muted}>{t.alsoCurrent}</p>
+            <ul className={styles.list}>{terms.alsoCurrent.map((x) => <Term key={`${x.startsOn}:${x.name}`} term={x} lang={lang} />)}</ul>
+          </>
+        )}
+      </>
+    );
+  })();
+  return (
+    <div data-faculty-exam-terms="" lang={lang}>
+      <h3>{t.heading}</h3>
+      <p className={styles.muted}>{t.notSubmission}</p>
+      {body}
+    </div>
+  );
+}
+
+const realCall = () => createApi() as unknown as ExamTermsCall;
+
+export function FacultyExamTerms({ read = () => readExamTerms(realCall()), lang = "hr" }: { read?: () => Promise<ExamTerms>; lang?: Lang }) {
+  const [terms, setTerms] = useState<ExamTerms>({ kind: "loading" });
+  useEffect(() => {
+    let live = true;
+    void read().then((x) => { if (live) setTerms(x); }, () => { if (live) setTerms({ kind: "unavailable" }); });
+    return () => { live = false; };
+  }, [read]);
+  return <FacultyExamTermsView terms={terms} lang={lang} />;
+}
