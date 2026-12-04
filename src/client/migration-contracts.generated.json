@@ -43627,6 +43627,28 @@
                             "type": "null"
                           }
                         ]
+                      },
+                      "archivedAt": {
+                        "anyOf": [
+                          {
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "snoozedUntil": {
+                        "anyOf": [
+                          {
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
                       }
                     }
                   }
@@ -50223,6 +50245,87 @@
                       "type": "null"
                     }
                   ]
+                },
+                "facultyRules": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "profileId",
+                    "packageVersion",
+                    "citationStyle",
+                    "rules"
+                  ],
+                  "properties": {
+                    "profileId": {
+                      "minLength": 1,
+                      "maxLength": 120,
+                      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                      "type": "string"
+                    },
+                    "packageVersion": {
+                      "pattern": "^\\d+\\.\\d+\\.\\d+$",
+                      "maxLength": 40,
+                      "type": "string"
+                    },
+                    "citationStyle": {
+                      "anyOf": [
+                        {
+                          "minLength": 1,
+                          "maxLength": 40,
+                          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "rules": {
+                      "maxItems": 200,
+                      "type": "array",
+                      "items": {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "ruleId",
+                          "label",
+                          "category",
+                          "value",
+                          "status"
+                        ],
+                        "properties": {
+                          "ruleId": {
+                            "minLength": 1,
+                            "maxLength": 120,
+                            "type": "string"
+                          },
+                          "label": {
+                            "minLength": 1,
+                            "maxLength": 200,
+                            "type": "string"
+                          },
+                          "category": {
+                            "minLength": 1,
+                            "maxLength": 40,
+                            "type": "string"
+                          },
+                          "value": {},
+                          "status": {
+                            "anyOf": [
+                              {
+                                "const": "verified",
+                                "type": "string"
+                              },
+                              {
+                                "const": "unverified",
+                                "type": "string"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -76655,6 +76758,907 @@
       ],
       "422": [
         "invalid_input"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "institution.faculty-exam-term-proposals.confirm.post": {
+    "path": "/api/v1/institution/faculty-exam-term-proposals/{proposalId}/confirm",
+    "method": "POST",
+    "params": {
+      "type": "object",
+      "required": [
+        "proposalId"
+      ],
+      "properties": {
+        "proposalId": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "responses": {
+      "200": {
+        "description": "the proposal is confirmed as this term",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "termId"
+              ],
+              "properties": {
+                "termId": {
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "400": [
+        "content_length_invalid",
+        "content_length_mismatch",
+        "body_stream_error"
+      ],
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "origin_missing",
+        "origin_mismatch",
+        "cross_site",
+        "forbidden"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "408": [
+        "body_timeout"
+      ],
+      "409": [
+        "conflict"
+      ],
+      "413": [
+        "body_too_large"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "institution.faculty-exam-term-proposals.get": {
+    "path": "/api/v1/institution/faculty-exam-term-proposals",
+    "method": "GET",
+    "responses": {
+      "200": {
+        "description": "the pending proposals",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "proposals"
+              ],
+              "properties": {
+                "proposals": {
+                  "maxItems": 1000,
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "proposalId",
+                      "name",
+                      "startsOn",
+                      "endsOn",
+                      "kind",
+                      "granularity",
+                      "parent",
+                      "scopeNote",
+                      "sourceUrl",
+                      "sourceSha256",
+                      "fetchedAt",
+                      "tool",
+                      "loadedAt"
+                    ],
+                    "properties": {
+                      "proposalId": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                        "type": "string"
+                      },
+                      "name": {
+                        "minLength": 1,
+                        "maxLength": 120,
+                        "type": "string"
+                      },
+                      "startsOn": {
+                        "pattern": "^20\\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$",
+                        "type": "string"
+                      },
+                      "endsOn": {
+                        "pattern": "^20\\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$",
+                        "type": "string"
+                      },
+                      "kind": {
+                        "anyOf": [
+                          {
+                            "const": "regular",
+                            "type": "string"
+                          },
+                          {
+                            "const": "preterm",
+                            "type": "string"
+                          },
+                          {
+                            "const": "extraordinary",
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "granularity": {
+                        "anyOf": [
+                          {
+                            "const": "period",
+                            "type": "string"
+                          },
+                          {
+                            "const": "written_window",
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "parent": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": false,
+                            "type": "object",
+                            "required": [
+                              "name",
+                              "startsOn"
+                            ],
+                            "properties": {
+                              "name": {
+                                "minLength": 1,
+                                "maxLength": 120,
+                                "type": "string"
+                              },
+                              "startsOn": {
+                                "pattern": "^20\\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$",
+                                "type": "string"
+                              }
+                            }
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "scopeNote": {
+                        "anyOf": [
+                          {
+                            "minLength": 1,
+                            "maxLength": 500,
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "sourceUrl": {
+                        "minLength": 9,
+                        "maxLength": 2048,
+                        "pattern": "^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?([/?#][!-~]*)?$",
+                        "type": "string"
+                      },
+                      "sourceSha256": {
+                        "pattern": "^[0-9a-f]{64}$",
+                        "type": "string"
+                      },
+                      "fetchedAt": {
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                        "type": "string"
+                      },
+                      "tool": {
+                        "pattern": "^[A-Za-z0-9][A-Za-z0-9._/@+-]{0,63}$",
+                        "type": "string"
+                      },
+                      "loadedAt": {
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "forbidden"
+      ],
+      "422": [
+        "invalid_input"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "institution.faculty-exam-term-proposals.post": {
+    "path": "/api/v1/institution/faculty-exam-term-proposals",
+    "method": "POST",
+    "body": {
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "schema",
+        "timezone",
+        "faculties",
+        "terms",
+        "facultyKey",
+        "tool",
+        "sources"
+      ],
+      "properties": {
+        "schema": {
+          "const": "ductura-local-calendar-proposal/1",
+          "type": "string"
+        },
+        "academicYear": {
+          "pattern": "^20\\d{2}/20\\d{2}$",
+          "type": "string"
+        },
+        "verifiedOn": {
+          "pattern": "^20\\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$",
+          "type": "string"
+        },
+        "timezone": {
+          "const": "Europe/Zagreb",
+          "type": "string"
+        },
+        "dateSemantics": {
+          "minLength": 1,
+          "maxLength": 500,
+          "type": "string"
+        },
+        "demoOnly": {
+          "type": "boolean"
+        },
+        "notApiPayload": {
+          "type": "boolean"
+        },
+        "faculties": {
+          "minItems": 1,
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "additionalProperties": false,
+            "type": "object",
+            "required": [
+              "key",
+              "name",
+              "sourceUrl"
+            ],
+            "properties": {
+              "key": {
+                "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+                "type": "string"
+              },
+              "name": {
+                "minLength": 1,
+                "maxLength": 200,
+                "type": "string"
+              },
+              "sourceUrl": {
+                "minLength": 9,
+                "maxLength": 2048,
+                "pattern": "^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?([/?#][!-~]*)?$",
+                "type": "string"
+              },
+              "academicCalendarUrl": {
+                "minLength": 9,
+                "maxLength": 2048,
+                "pattern": "^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?([/?#][!-~]*)?$",
+                "type": "string"
+              },
+              "calendarAnnouncementUrl": {
+                "minLength": 9,
+                "maxLength": 2048,
+                "pattern": "^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?([/?#][!-~]*)?$",
+                "type": "string"
+              }
+            }
+          }
+        },
+        "terms": {
+          "minItems": 1,
+          "maxItems": 200,
+          "type": "array",
+          "items": {
+            "additionalProperties": false,
+            "type": "object",
+            "required": [
+              "faculty",
+              "id",
+              "name",
+              "startsOn",
+              "endsOn",
+              "kind",
+              "granularity",
+              "sourceUrl"
+            ],
+            "properties": {
+              "faculty": {
+                "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+                "type": "string"
+              },
+              "id": {
+                "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+                "type": "string"
+              },
+              "name": {
+                "minLength": 1,
+                "maxLength": 120,
+                "type": "string"
+              },
+              "startsOn": {
+                "pattern": "^20\\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$",
+                "type": "string"
+              },
+              "endsOn": {
+                "pattern": "^20\\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$",
+                "type": "string"
+              },
+              "kind": {
+                "anyOf": [
+                  {
+                    "const": "regular",
+                    "type": "string"
+                  },
+                  {
+                    "const": "preterm",
+                    "type": "string"
+                  },
+                  {
+                    "const": "extraordinary",
+                    "type": "string"
+                  }
+                ]
+              },
+              "granularity": {
+                "anyOf": [
+                  {
+                    "const": "period",
+                    "type": "string"
+                  },
+                  {
+                    "const": "written_window",
+                    "type": "string"
+                  }
+                ]
+              },
+              "parentId": {
+                "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+                "type": "string"
+              },
+              "sourceUrl": {
+                "minLength": 9,
+                "maxLength": 2048,
+                "pattern": "^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?([/?#][!-~]*)?$",
+                "type": "string"
+              },
+              "scopeNote": {
+                "minLength": 1,
+                "maxLength": 500,
+                "type": "string"
+              },
+              "localTimeNote": {
+                "minLength": 1,
+                "maxLength": 200,
+                "type": "string"
+              },
+              "additionalSourceUrl": {
+                "minLength": 9,
+                "maxLength": 2048,
+                "pattern": "^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?([/?#][!-~]*)?$",
+                "type": "string"
+              }
+            }
+          }
+        },
+        "registrationNotes": {
+          "maxItems": 50,
+          "type": "array",
+          "items": {
+            "additionalProperties": false,
+            "type": "object",
+            "required": [
+              "faculty",
+              "sourceUrl",
+              "note"
+            ],
+            "properties": {
+              "faculty": {
+                "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+                "type": "string"
+              },
+              "sourceUrl": {
+                "minLength": 9,
+                "maxLength": 2048,
+                "pattern": "^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?([/?#][!-~]*)?$",
+                "type": "string"
+              },
+              "note": {
+                "minLength": 1,
+                "maxLength": 1000,
+                "type": "string"
+              }
+            }
+          }
+        },
+        "limitations": {
+          "maxItems": 50,
+          "type": "array",
+          "items": {
+            "minLength": 1,
+            "maxLength": 1000,
+            "type": "string"
+          }
+        },
+        "facultyKey": {
+          "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+          "type": "string"
+        },
+        "tool": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._/@+-]{0,63}$",
+          "type": "string"
+        },
+        "sources": {
+          "minItems": 1,
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "additionalProperties": false,
+            "type": "object",
+            "required": [
+              "url",
+              "sha256",
+              "fetchedAt"
+            ],
+            "properties": {
+              "url": {
+                "minLength": 9,
+                "maxLength": 2048,
+                "pattern": "^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?([/?#][!-~]*)?$",
+                "type": "string"
+              },
+              "sha256": {
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              "fetchedAt": {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "200": {
+        "description": "the counts of the load",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "added",
+                "unchanged",
+                "superseded"
+              ],
+              "properties": {
+                "added": {
+                  "minimum": 0,
+                  "maximum": 200,
+                  "type": "integer"
+                },
+                "unchanged": {
+                  "minimum": 0,
+                  "maximum": 200,
+                  "type": "integer"
+                },
+                "superseded": {
+                  "minimum": 0,
+                  "maximum": 200,
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "400": [
+        "content_length_invalid",
+        "content_length_mismatch",
+        "body_stream_error",
+        "invalid_json"
+      ],
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "origin_missing",
+        "origin_mismatch",
+        "cross_site",
+        "forbidden"
+      ],
+      "408": [
+        "body_timeout"
+      ],
+      "409": [
+        "conflict"
+      ],
+      "413": [
+        "body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
+      ],
+      "422": [
+        "invalid_input"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "institution.faculty-exam-term-proposals.reject.post": {
+    "path": "/api/v1/institution/faculty-exam-term-proposals/{proposalId}/reject",
+    "method": "POST",
+    "params": {
+      "type": "object",
+      "required": [
+        "proposalId"
+      ],
+      "properties": {
+        "proposalId": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "responses": {
+      "204": {
+        "description": "the proposal is rejected"
+      }
+    },
+    "errors": {
+      "400": [
+        "content_length_invalid",
+        "content_length_mismatch",
+        "body_stream_error"
+      ],
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "origin_missing",
+        "origin_mismatch",
+        "cross_site",
+        "forbidden"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "408": [
+        "body_timeout"
+      ],
+      "409": [
+        "conflict"
+      ],
+      "413": [
+        "body_too_large"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "me.pins.get": {
+    "path": "/api/v1/me/pins",
+    "method": "GET",
+    "responses": {
+      "200": {
+        "description": "the pinned places",
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "pins"
+              ],
+              "properties": {
+                "pins": {
+                  "maxItems": 5,
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "href",
+                      "label"
+                    ],
+                    "properties": {
+                      "href": {
+                        "minLength": 1,
+                        "maxLength": 256,
+                        "pattern": "^/([A-Za-z0-9._~!$&'()*+,;=:@/?#-]|%[0-9A-Fa-f]{2})*$",
+                        "type": "string"
+                      },
+                      "label": {
+                        "pattern": "^(?:(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\uD800-\\uDFFF])){1,60}(?![\\s\\S])",
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "401": [
+        "unauthorized"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "me.pins.put": {
+    "path": "/api/v1/me/pins",
+    "method": "PUT",
+    "body": {
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "pins"
+      ],
+      "properties": {
+        "pins": {
+          "maxItems": 5,
+          "type": "array",
+          "items": {
+            "additionalProperties": false,
+            "type": "object",
+            "required": [
+              "href",
+              "label"
+            ],
+            "properties": {
+              "href": {
+                "minLength": 1,
+                "maxLength": 256,
+                "pattern": "^/([A-Za-z0-9._~!$&'()*+,;=:@/?#-]|%[0-9A-Fa-f]{2})*$",
+                "type": "string"
+              },
+              "label": {
+                "pattern": "^(?:(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\uD800-\\uDFFF])){1,60}(?![\\s\\S])",
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "200": {
+        "description": "the pinned places as kept",
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "pins"
+              ],
+              "properties": {
+                "pins": {
+                  "maxItems": 5,
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "href",
+                      "label"
+                    ],
+                    "properties": {
+                      "href": {
+                        "minLength": 1,
+                        "maxLength": 256,
+                        "pattern": "^/([A-Za-z0-9._~!$&'()*+,;=:@/?#-]|%[0-9A-Fa-f]{2})*$",
+                        "type": "string"
+                      },
+                      "label": {
+                        "pattern": "^(?:(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\uD800-\\uDFFF])){1,60}(?![\\s\\S])",
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "400": [
+        "content_length_invalid",
+        "content_length_mismatch",
+        "body_stream_error",
+        "invalid_json"
+      ],
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "origin_missing",
+        "origin_mismatch",
+        "cross_site"
+      ],
+      "408": [
+        "body_timeout"
+      ],
+      "413": [
+        "body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
+      ],
+      "422": [
+        "invalid_input",
+        "too_many_pins",
+        "invalid_pin_href",
+        "invalid_pin_label"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "student.assignment-progress.get": {
+    "path": "/api/v1/student/assignment-progress",
+    "method": "GET",
+    "responses": {
+      "200": {
+        "description": "the caller's assignments, possibly empty",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "assignments"
+              ],
+              "properties": {
+                "assignments": {
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "assignmentId",
+                      "wordCount",
+                      "lastEditedAt",
+                      "hasFeedback",
+                      "feedbackUnread"
+                    ],
+                    "properties": {
+                      "assignmentId": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?![\\s\\S])",
+                        "type": "string"
+                      },
+                      "wordCount": {
+                        "description": "Words of the latest saved version of the caller's own text work, counted on the server as the editor counts them (a reading aid, never evidence). Null when there is no work yet, the assignment is not a text (slides, spreadsheet), or the saved version cannot be read (for example after a submission).",
+                        "anyOf": [
+                          {
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "lastEditedAt": {
+                        "description": "When the latest saved revision of the caller's own work was written (the work's opening for a work with no edit yet); null when there is no work.",
+                        "anyOf": [
+                          {
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "hasFeedback": {
+                        "description": "A teacher's feedback on the caller's own work exists: a published comment of a teacher, a revision request that is not withdrawn, or a milestone revision request. False when there is no work.",
+                        "type": "boolean"
+                      },
+                      "feedbackUnread": {
+                        "description": "At least one of those items has not been opened by the caller (collaboration seen marks). Never true when hasFeedback is false.",
+                        "type": "boolean"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "503": [
         "unavailable"
