@@ -89,7 +89,23 @@ export async function hiddenFocus(page: Page, limit = 40): Promise<string[]> {
       const rect = el.getBoundingClientRect();
       // A focused element must also take up room on the screen (WCAG 2.4.7, 2.4.11).
       const onScreen = rect.width > 0 && rect.height > 0;
-      return { element: name, visible: onScreen && (outline || shadow) };
+      if (outline || shadow) return { element: name, visible: onScreen };
+      // A control may draw its focus on its own frame instead (SearchField: ring and halo on the field through
+      // :focus-within). That counts only if a close ancestor gains an outline or shadow because of this focus:
+      // the ancestors are read focused, then with the control blurred, and focus is put back.
+      const ring = (a: HTMLElement) => { const s = getComputedStyle(a); return `${s.outlineStyle} ${s.outlineWidth} | ${s.boxShadow}`; };
+      const ancestors: HTMLElement[] = [];
+      for (let a = el.parentElement; a !== null && ancestors.length < 3; a = a.parentElement) ancestors.push(a);
+      const withFocus = ancestors.map(ring);
+      el.blur();
+      const withoutFocus = ancestors.map(ring);
+      el.focus({ preventScroll: true });
+      const framed = ancestors.some((a, i) => {
+        if (withFocus[i] === withoutFocus[i]) return false;
+        const s = getComputedStyle(a);
+        return (s.outlineStyle !== "none" && parseFloat(s.outlineWidth) >= 2) || (s.boxShadow !== "none" && s.boxShadow !== "");
+      });
+      return { element: name, visible: onScreen && framed };
     });
     if (stop === null) break;
     if (stop.element === first) break;
