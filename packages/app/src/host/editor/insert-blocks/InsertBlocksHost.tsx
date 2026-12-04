@@ -57,7 +57,7 @@ export function useInsertBlocks(editor: Editor | null, schemaVersion: number | u
 
   const apply = (value: TableValue): boolean => {
     if (!editor || editor.isDestroyed || !table) return false;
-    const done = table.editing ? editor.chain().focus().updateBlockAtom({ ...value }).run() : insertTable(editor, value);
+    const done = table.editing ? editor.chain().focus().updateBlockAtom({ ...value, headerFill: value.headerFill ?? null, cellFills: value.cellFills ?? null, merges: value.merges ?? null }).run() : insertTable(editor, value);
     if (done) setTable(null);
     return done;
   };

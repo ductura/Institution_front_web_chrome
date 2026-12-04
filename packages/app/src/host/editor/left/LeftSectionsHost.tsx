@@ -14,7 +14,7 @@ import { createApi } from "../../../../../../src/client/api.ts";
 import { readRevisionDue, type RevisionDueResult } from "../../../../../../src/client/revision-due.ts";
 import { createTocStore, EMPTY_TOC, goToHeading } from "../../../../../editor-core/src/outline/index.ts";
 import { requestPanel } from "../../../../../../src/components/editor/layout-prefs/open-panel.ts";
-import { useLocalEditor } from "../../../../../../src/components/editor/LocalDocument.tsx";
+import { useLocalEditor, useLocalSignedOut } from "../../../../../../src/components/editor/LocalDocument.tsx";
 import {
   allObservations, assistHr, BalancePanel, distribute, holesOf, EMPTY_NOTES, loadNotes, nextSteps, NextStepCard, notesKey, parseNotes, QuickJump, ResumeCard, loadSeen, saveSeen, whatsNew, WhatsNewCard, type Change, type Seen,
   StartWizard, ThreadPanel, withLast, withSelfNote, withTargets, workStatus, type AssistChapter, type JumpKind, type JumpPlace, type NextStepInput,
@@ -588,12 +588,13 @@ function ThreadHelp({ workId }: Props) {
 /** ED-CIJELI (B90, prototype tools.js Bilježnica izvora): the notebook of the work's sources, under "Odloženo" in the left panel. */
 export function NotebookMount({ documentId }: { documentId: string }) {
   const editor = useLocalEditor();
+  const signedOut = useLocalSignedOut();
   const read = useEditorRead(editor, (e) => ({
     sources: documentSources({ attrs: { sources: e.state.doc.attrs.sources } }),
     supported: Array.isArray(e.state.doc.attrs.sources),
     canInsert: Boolean(e.isEditable && citationRange(e.state)),
   }), { sources: [], supported: false, canInsert: false });
-  if (!editor) return null;
+  if (!editor || signedOut) return null;
   return <SourceNotebookHost documentId={documentId} editor={editor} sources={read.sources} canInsert={read.canInsert} supported={read.supported} />;
 }
 

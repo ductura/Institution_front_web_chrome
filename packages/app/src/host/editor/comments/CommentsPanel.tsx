@@ -139,6 +139,7 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
     if (stop) { stopDictation.current = stop; setDictating(true); }
   };
   useEffect(() => { if (dlg !== "new") stopDictation.current?.(); }, [dlg]);
+  useEffect(() => () => { stopDictation.current?.(); }, []);
 
   const read = useCallback(async () => {
     setLoad({ kind: "loading" });
