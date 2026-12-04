@@ -49,7 +49,7 @@ function Hero({ now }: { now: number | null }) {
   const today = now === null ? "" : protoToday(new Date(now));
   return (
     <div className={styles.hero}>
-      <span className={styles.meta}>{today}</span>
+      <span className={styles.today}>{today}</span>
       <h1>{t.heading} <em>{t.headingEm}</em></h1>
     </div>
   );

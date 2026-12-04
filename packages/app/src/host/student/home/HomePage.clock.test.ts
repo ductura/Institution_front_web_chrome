@@ -69,7 +69,7 @@ describe("the student home clock", () => {
     expect(nearMidnight()).not.toContain("Rok je prošao");
 
     await act(async () => vi.advanceTimersByTimeAsync(30_000));
-    expect(nearMidnight()).toContain("Rok je prošao 21. studenoga 2026.");
+    expect(nearMidnight()).toContain("Rok je prošao (21. 11.)");
     expect(weekButton()?.textContent).toBe(t.desk.filterWeek + "1");
   });
 

@@ -69,4 +69,14 @@ export const homeText = {
   openFor: "{action}: {title}",
   // By course, what of the course is submitted, beside its heading.
   submittedOf: "{n} od {total} predano",
+  // The week strip under the heading: seven days from today, a dot where an open deadline falls.
+  weekLabel: "Rokovi ovaj tjedan",
+  weekdays: ["ned", "pon", "uto", "sri", "čet", "pet", "sub"] as readonly string[],
+  weekToday: "danas",
+  weekNone: "bez rokova",
+  weekHint: "Odaberite dan s rokom da vidite samo zadatke s tim rokom.",
+  deadlineForms: ["rok", "roka", "rokova"] as readonly [string, string, string],
+  // One deadline badge: the near-ness once, with the short Zagreb date and time in brackets.
+  deadlineBadge: "{when} ({date})",
+  deadlinePassedShort: "Rok je prošao ({date})",
 } as const;
