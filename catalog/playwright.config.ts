@@ -12,7 +12,6 @@ export default defineConfig({
   // i 4 workera (ubuntu-latest ima 4 jezgre); nijedna provjera se ne preskace.
   fullyParallel: true,
   workers: process.env.CI ? 4 : undefined,
-  reporter: process.env.CI ? "list" : undefined,
   use: { baseURL: "http://127.0.0.1:4174", trace: "retain-on-failure" },
   expect: { toHaveScreenshot: { animations: "disabled" } },
   webServer: {
