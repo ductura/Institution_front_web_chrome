@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import type { SummaryOutcome } from "@/client/process-summary";
 import { LockIcon } from "../../public/landing/icons";
 import { WorkPage } from "../n07/WorkPage";
+import ProcessTimeline from "./ProcessTimeline";
 import StatusBar from "./StatusBar";
 import WorkFacts from "./WorkFacts";
 import { RevisionSection } from "../revision";
@@ -110,6 +111,7 @@ export default function WorkFrame({ documentId, current = ALWAYS, gaps, deadline
             <div className="banner" role="status"><p>{text.notSubmittedBanner}</p><a href={appHref(base, extensionPath(facts.assignmentId))}>{text.extensionLink}</a></div>
           )}
           {!started ? <p className="note">{text.notStarted}</p> : <>
+            <ProcessTimeline documentId={documentId} summary={summary} replayHref={workPath === "" ? null : appHref(base, `${workPath}/reprodukcija`)} />
             {layout(<>
               <div className={styles.main}>{sheet}</div>
               <aside className={styles.aside} id="sazetak-procesa">

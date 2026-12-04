@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { createApi } from "../../../../../../../src/client/api.ts";
 import { fetchProcessSummary, type SummaryOutcome } from "../../../../../../../src/client/process-summary.ts";
 
+import ProcessTimeline from "../../../teacher/n06/ProcessTimeline";
 import StatusBar from "../../../teacher/n06/StatusBar";
 import WorkFacts from "../../../teacher/n06/WorkFacts";
 import styles from "./facts.module.css";
@@ -41,6 +42,7 @@ export default function StudentFacts({ assignmentId, documentId, replayHref }: {
   const sessions = summary?.kind === "ok" ? summary.summary.sessions.count : null;
   return (
     <div className={styles.facts}>
+      <ProcessTimeline documentId={documentId} summary={summary} replayHref={replayHref} />
       <section className={styles.card} aria-label={t.factsColumn}>
         {/* The student has no page that compares versions; the teacher's link to it is left out. */}
         <WorkFacts documentId={documentId} current={ALWAYS} summary={summary} submittedAt={receipt?.submittedAt ?? null}
