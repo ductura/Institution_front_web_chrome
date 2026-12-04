@@ -53,6 +53,10 @@
   position: relative; isolation: isolate; border-color: var(--glass-rim); border-radius: var(--radius-card);
   background: var(--glass-fill), var(--glass-card); box-shadow: var(--glass-sheen);
 }
+/* The glass card keeps the review step's checks in view while the summary scrolls (`.two > .stick`, StepPanel sticky). */
+@media (min-width: 1050px) {
+  .wrap .page.two > .panel.stick { position: sticky; }
+}
 .wrap .page .panel::before {
   content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
   -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
