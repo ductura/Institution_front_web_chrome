@@ -53,8 +53,16 @@ export function pinsKey(
   person: { role: string; institutionSlug: string | null; displayName: string | null },
   store: Store | null = storage(),
 ): string {
+  return `${PREFIX}${personKey(person, store)}`;
+}
+
+/** The role and the opaque id alone: what else this browser keeps per person (the bell's archive) is told apart by it. */
+export function personKey(
+  person: { role: string; institutionSlug: string | null; displayName: string | null },
+  store: Store | null = storage(),
+): string {
   const id = digest(`${browserSalt(store)}\n${person.institutionSlug ?? ""}\n${person.displayName ?? ""}`);
-  return `${PREFIX}${person.role}.${id}`;
+  return `${person.role}.${id}`;
 }
 
 const isPin = (value: unknown): value is Pin => {

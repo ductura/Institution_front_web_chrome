@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { forgetPins, PINS_PREFIX } from "./device-pins";
+import { forgetPins, NOTICES_PREFIX, PINS_PREFIX } from "./device-pins";
 
 function memory(keys: string[]) {
   const data = new Map(keys.map((k) => [k, "x"]));
@@ -17,6 +17,12 @@ describe("forgetPins", () => {
     const store = memory([`${PINS_PREFIX}salt`, `${PINS_PREFIX}student.abc`, `${PINS_PREFIX}teacher.def`, "ductus-session-current"]);
     forgetPins(store);
     expect([...store.data.keys()]).toEqual(["ductus-session-current"]);
+  });
+
+  it("removes the notification bell's stored choices too, of every person", () => {
+    const store = memory([`${NOTICES_PREFIX}skriveno`, `${NOTICES_PREFIX}odgodeno:p1`, "ductura.tema"]);
+    forgetPins(store);
+    expect([...store.data.keys()]).toEqual(["ductura.tema"]);
   });
 
   it("does nothing without storage, or when storage throws", () => {
