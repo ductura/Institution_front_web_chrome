@@ -13,7 +13,7 @@ describe("STU-R07 / P-13: below 800 px the bell and Odjava need no menu", () => 
   });
   it("hides only the context, quiet links and theme button until the menu opens", () => {
     const hidden = narrow.match(/\.foot > :is\(([^)]*)\)\s*\{\s*display:\s*none/);
-    expect(hidden?.[1]).toBe(".context, .quiet, .footButton");
+    expect(hidden?.[1]).toBe(".context, .quiet, .footButton, .person");
     expect(hidden?.[1]).not.toMatch(/tools|account/);
   });
 });

@@ -59,7 +59,7 @@ import {
 } from "@/editor";
 import { messagesHr as t } from "@/lib/i18n/messages.hr";
 import { createLivePublisher, livePublishAllowed, type LiveDocument, type LivePublisher } from "@/client/live-publisher";
-import { followLogoutNatively, postLogout } from "@/client/logout-request";
+import { followLogoutNatively, forgetAfterLogout, postLogout } from "@/client/logout-request";
 import { signInHref } from "@/client/api";
 import { createOriginSegmentsPort } from "@/client/origin-segments";
 import {
@@ -844,6 +844,8 @@ export function LocalDocumentProvider({
     const own = markTag ?? currentSession(store)?.tag ?? null;
     if (session && hasEnded(store, session)) return false;
     const reached = await postLogout().catch(() => false);
+    // Confirmed: the side bar's pins leave with the person, as on the shell's sign-out.
+    if (reached) forgetAfterLogout();
     // Ended here either way; without an answer nothing calls the route again.
     const ended = endAfterLogout(store, own);
     for (const tag of ended) channelRef.current?.postMessage(tag);

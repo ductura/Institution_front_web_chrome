@@ -118,7 +118,7 @@ test("a student lands on Vaš studentski prostor with the institution's name, wi
   await expect(page).toHaveURL("/aplikacija/fakultet/izm/zadaci");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Vaš studentski prostor");
   await expect(page.getByText("Izmišljeni zadatak 1")).toBeVisible();
-  await expect(page.getByText(INSTITUTION)).toBeVisible();
+  await expect(page.getByText(INSTITUTION).filter({ visible: true })).toBeVisible();
   expect(seen.me).toBe(1);
   await axe(page);
 
@@ -139,7 +139,7 @@ test("the session's faculty and role take precedence over a faculty address", as
   await page.goto("/aplikacija/");
   await expect(page).toHaveURL(home);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Moji kolegiji");
-  await expect(page.getByText(INSTITUTION)).toBeVisible();
+  await expect(page.getByText(INSTITUTION).filter({ visible: true })).toBeVisible();
   let studentReads = 0;
   page.on("request", (request) => {
     if (new URL(request.url()).pathname === "/api/v1/student/assignments") studentReads += 1;
@@ -172,7 +172,7 @@ test("a teacher lands on /nastavnik and an administrator on /ustanova", async ({
   await expect(page).toHaveURL(/\/aplikacija\/nastavnik$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Moji kolegiji");
   await expect(page.getByText("Izmišljeni kolegij nastavnika")).toBeVisible();
-  await expect(page.getByText(INSTITUTION)).toBeVisible();
+  await expect(page.getByText(INSTITUTION).filter({ visible: true })).toBeVisible();
   await axe(page);
 
   await page.getByRole("navigation", { name: "Glavna navigacija" }).getByRole("link", { name: "Radovi uz mentora" }).click();
@@ -188,7 +188,7 @@ test("a teacher lands on /nastavnik and an administrator on /ustanova", async ({
   await page.goto("/aplikacija/zadaci");
   await expect(page).toHaveURL(/\/aplikacija\/ustanova$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pregled ustanove");
-  await expect(page.getByText(INSTITUTION)).toBeVisible();
+  await expect(page.getByText(INSTITUTION).filter({ visible: true })).toBeVisible();
   await axe(page);
   expect(errors).toEqual([]);
 });
@@ -197,7 +197,7 @@ test("Odjava posts auth.logout.post and leaves for the preloader", async ({ page
   const seen = await fakeServer(page, { status: 200, body: { role: "student", institution: { displayName: INSTITUTION } } });
   await page.goto("/aplikacija/zadaci");
   await openAccountMenu(page);
-  await page.getByRole("button", { name: "Odjava" }).click();
+  await page.getByRole("button", { name: "Odjava", exact: true }).click();
   // A-6: the dialog asks first; "Ostani" ends nothing.
   const dialog = page.getByRole("dialog", { name: "Odjava" });
   await expect(dialog).toBeVisible();
@@ -206,7 +206,7 @@ test("Odjava posts auth.logout.post and leaves for the preloader", async ({ page
   await expect(dialog).toBeHidden();
   expect(seen.logout).toBe(0);
   await openAccountMenu(page);
-  await page.getByRole("button", { name: "Odjava" }).click();
+  await page.getByRole("button", { name: "Odjava", exact: true }).click();
   await dialog.getByRole("button", { name: "Odjavi se" }).click();
   await expect(page).toHaveURL((url) => url.pathname === "/");
   // INT-20c: the confirmed request, then the same route natively, so the browser follows its redirect.
@@ -221,7 +221,7 @@ test("a 403 from /me shows the no-role card with Odjava, not the retry screen (E
   await expect(card).toContainText("Ovaj račun još nema dodijeljenu ulogu, pa se Vaš prostor ne može otvoriti.");
   await expect(card).toContainText("Javite se koordinatoru (administratoru fakulteta) na svojoj ustanovi.");
   await axe(page);
-  await card.getByRole("button", { name: "Odjava" }).click();
+  await card.getByRole("button", { name: "Odjava", exact: true }).click();
   await page.getByRole("dialog", { name: "Odjava" }).getByRole("button", { name: "Odjavi se" }).click();
   await expect(page).toHaveURL((url) => url.pathname === "/");
   // INT-20c: the confirmed request, then the same route natively, so the browser follows its redirect.
@@ -270,7 +270,7 @@ test("/prijava shows the six variants of E-1 and goes to AAI@EduHr only from the
 
   await page.goto("/aplikacija/prijava?stanje=bezuloge");
   await expect(page.getByRole("status").filter({ hasText: "Prijava je uspjela" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Odjava" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Odjava", exact: true })).toBeVisible();
 
   await page.goto("/aplikacija/prijava?stanje=greska&returnTo=%2Fzadaci%2Fkolegiji");
   await page.getByRole("link", { name: "Pokušaj ponovno" }).click();
@@ -396,6 +396,8 @@ test("the administrator's Ductus pages open at their addresses, and only for the
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pravila fakulteta");
   await expect(page.getByText("Za ovu vrstu rada pravilo još nije objavljeno.")).toBeVisible();
   await axe(page);
+  // "Pravila fakulteta" sit in "Ostalo", so the rail opens on those places; "Natrag" brings the main ones back.
+  await page.getByRole("navigation", { name: "Glavna navigacija" }).getByRole("button", { name: "Natrag" }).click();
   await page.getByRole("navigation", { name: "Glavna navigacija" }).getByRole("link", { name: "Korisnici" }).click();
   await expect(page).toHaveURL(/\/aplikacija\/ustanova\/korisnici$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Korisnici");
