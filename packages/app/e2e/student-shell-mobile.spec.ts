@@ -23,7 +23,7 @@ test("at 700 px the bell and Odjava are visible with the menu closed", async ({ 
   await open(page, 700);
   await expect(page.getByRole("button", { name: "Izbornik" })).toHaveAttribute("aria-expanded", "false");
   await expect(page.getByRole("button", { name: /^Obavijesti/ })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Odjava" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Odjava", exact: true })).toBeVisible();
 });
 
 test("at 390 px one row: the bell, the page's name and ⋯; Odjava under ⋯; a row has one button", async ({ page }) => {
@@ -32,7 +32,7 @@ test("at 390 px one row: the bell, the page's name and ⋯; Odjava under ⋯; a 
   await expect(menu).toHaveAttribute("aria-expanded", "false");
   await expect(page.getByRole("button", { name: /^Obavijesti/ })).toBeVisible();
   await expect(page.locator('aside [aria-current="page"]:not(a)')).toBeVisible();
-  await expect(page.getByRole("button", { name: "Odjava" })).toBeHidden();
+  await expect(page.getByRole("button", { name: "Odjava", exact: true })).toBeHidden();
   await expect(page.getByRole("link", { name: "Kako Ductura radi" })).toBeHidden();
   const bar = await page.locator("aside").boundingBox();
   expect(bar?.height).toBeLessThanOrEqual(57);
@@ -40,5 +40,5 @@ test("at 390 px one row: the bell, the page's name and ⋯; Odjava under ⋯; a 
   await expect(row.getByRole("link")).toHaveCount(1);
   await expect(row.getByRole("button")).toHaveCount(0);
   await menu.click();
-  await expect(page.getByRole("button", { name: "Odjava" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Odjava", exact: true })).toBeVisible();
 });

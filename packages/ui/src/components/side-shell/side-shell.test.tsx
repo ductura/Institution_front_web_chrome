@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import axe from "axe-core";
-import { act } from "react";
+import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -69,9 +69,24 @@ describe("SideShell (the prototypes' shell, VIZ-0)", () => {
     expect(nav.getAttribute("aria-label")).toBe("Radni prostor");
     expect([...nav.querySelectorAll("a")].map((a) => a.textContent)).toEqual(["Moji zadaci", "Moji kolegiji", "Upis u kolegij"]);
     expect(nav.querySelector('[aria-current="page"]')?.textContent).toBe("Moji zadaci");
-    expect(side.querySelector('button[aria-label="Promijeni svijetlu ili tamnu temu"]')?.textContent).toBe("◐");
+    expect(side.querySelector('button[title="Promijeni svijetlu ili tamnu temu"]')?.textContent).toBe("Tema: tamna");
     expect(host.querySelector("main#sadrzaj")?.getAttribute("tabindex")).toBe("-1");
     expect(host.querySelector("[data-shell-role]")?.getAttribute("data-shell-role")).toBe("student");
+  });
+
+  it("lets the app make the mark another control (it asks to sign out), with the mark's class and content", () => {
+    const asked = vi.fn();
+    const { side } = mount({
+      brand: (className, content) => <button type="button" className={className} aria-label="Ductura, Odjava" onClick={asked}>{content}</button>,
+    });
+    const head = side.firstElementChild!;
+    expect(head.querySelector("a")).toBeNull();
+    const brand = head.querySelector("button")!;
+    expect(brand.getAttribute("aria-label")).toBe("Ductura, Odjava");
+    expect(brand.textContent).toBe("Ductura");
+    expect(brand.querySelector("svg")?.getAttribute("width")).toBe("28");
+    act(() => brand.click());
+    expect(asked).toHaveBeenCalledOnce();
   });
 
   it("shows the institution's name in the foot when there is one", () => {
@@ -96,6 +111,15 @@ describe("SideShell (the prototypes' shell, VIZ-0)", () => {
     expect(document.activeElement).toBe(menu);
   });
 
+  it("names the person in the drawer and reads the page's theme when it opens", () => {
+    document.documentElement.setAttribute("data-theme", "light");
+    const { side, menu } = mount({ person: { name: "Ana Ivić", role: "Student" } });
+    act(() => menu.click());
+    expect(side.textContent).toContain("Ana IvićStudent");
+    expect(side.querySelector('button[title="Promijeni svijetlu ili tamnu temu"]')?.textContent).toBe("Tema: svijetla");
+    document.documentElement.removeAttribute("data-theme");
+  });
+
   it("following a link closes it, and so does a window that grows to 768 px", () => {
     const { side, menu } = mount();
     act(() => menu.click());
@@ -110,7 +134,7 @@ describe("SideShell (the prototypes' shell, VIZ-0)", () => {
   it("the theme button flips the theme on <html>", () => {
     const { side } = mount();
     document.documentElement.setAttribute("data-theme", "dark");
-    act(() => side.querySelector<HTMLButtonElement>('button[aria-label^="Promijeni"]')!.click());
+    act(() => side.querySelector<HTMLButtonElement>('button[title^="Promijeni"]')!.click());
     expect(document.documentElement.getAttribute("data-theme")).toBe("light");
   });
 
@@ -173,6 +197,26 @@ describe("VIZ-TRAKA-STAKLO: the left glass rail", () => {
     key(handle(), "Enter");
     expect(handle().getAttribute("aria-valuenow")).toBe("300");
     act(() => { handle().dispatchEvent(new MouseEvent("dblclick", { bubbles: true })); });
+    expect(handle().getAttribute("aria-valuenow")).toBe("232");
+  });
+
+  it("[ folds and widens the rail from the side bar only, not from the page, while typing or with a modifier", () => {
+    wide = true;
+    mount();
+    const fold = host.querySelector<HTMLElement>('[aria-keyshortcuts="["]')!;
+    expect(fold).not.toBeNull();
+    key(document.body, "[");
+    expect(handle().getAttribute("aria-valuenow")).toBe("232");
+    key(fold, "[");
+    expect(handle().getAttribute("aria-valuenow")).toBe("64");
+    key(fold, "[");
+    expect(handle().getAttribute("aria-valuenow")).toBe("232");
+    const field = document.createElement("input");
+    document.body.append(field);
+    key(field, "[");
+    expect(handle().getAttribute("aria-valuenow")).toBe("232");
+    field.remove();
+    act(() => { fold.dispatchEvent(new KeyboardEvent("keydown", { key: "[", ctrlKey: true, bubbles: true, cancelable: true })); });
     expect(handle().getAttribute("aria-valuenow")).toBe("232");
   });
 
@@ -298,13 +342,72 @@ describe("VIZ-TRAKA-VAL-A: header, group, badge, avatar menu, hint and marks", (
     expect(title().getAttribute("aria-expanded")).toBe("false");
     const body = host.querySelector<HTMLElement>(`#${CSS.escape(title().getAttribute("aria-controls")!)}`)!;
     expect(body.hasAttribute("inert")).toBe(true);
+    const main = body.previousElementSibling!;
+    expect(main.hasAttribute("inert")).toBe(false);
     act(() => title().click());
     expect(title().getAttribute("aria-expanded")).toBe("true");
     expect(body.hasAttribute("inert")).toBe(false);
+    // O3 (Daniel 3. 12.): the main places step aside and the same button, now "Natrag", brings them back.
+    expect(main.hasAttribute("inert")).toBe(true);
+    expect(title().textContent).toBe("Natrag");
+    expect(title().getAttribute("aria-label")).toBe("Natrag");
+    act(() => title().click());
+    expect(main.hasAttribute("inert")).toBe(false);
+    expect(title().textContent).toBe("Ostalo");
     act(() => root!.unmount());
     host.remove();
     mount({ items: OSTALO, current: "/zadaci/upitnici" });
     expect(title().getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("shows the person's pins as a named group between the places and Ostalo, and nothing while none is pinned", () => {
+    mount({ items: OSTALO });
+    expect(host.querySelector('nav [role="group"]')).toBeNull();
+    act(() => root!.unmount());
+    host.remove();
+    mount({ items: OSTALO, pins: [{ href: "/rad/1", label: "Moj seminar" }], current: "/rad/1" });
+    const group = host.querySelector<HTMLElement>('nav [role="group"]')!;
+    expect(group.getAttribute("aria-label")).toBe("Prikvačeno");
+    expect(group.querySelector("a")?.getAttribute("href")).toBe("/rad/1");
+    expect(group.querySelector("a")?.getAttribute("aria-current")).toBe("page");
+    expect(group.compareDocumentPosition(title()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Without Ostalo the pins still close the places.
+    act(() => root!.unmount());
+    host.remove();
+    mount({ pins: [{ href: "/rad/1", label: "Moj seminar" }] });
+    expect(host.querySelector('nav [role="group"] a')?.textContent).toContain("Moj seminar");
+  });
+
+  it("marks each pin with the letters of its title on its own tone, hidden from the screen reader", () => {
+    mount({ pins: [{ href: "/rad/1", label: "Moj seminar" }, { href: "/rad/2", label: "Završni rad: mreže" }] });
+    const marks = [...host.querySelectorAll<HTMLElement>('nav [role="group"] a [data-tone]')];
+    expect(marks.map((mark) => mark.textContent)).toEqual(["MS", "ZM"]);
+    expect(new Set(marks.map((mark) => mark.dataset.tone)).size).toBe(2);
+    expect(marks.every((mark) => mark.getAttribute("aria-hidden") === "true")).toBe(true);
+  });
+
+  it("moves a pin with Alt and an arrow, unpins it with Delete or its button, and says what happened", () => {
+    const moves: Array<[number, number]> = [];
+    const removed: number[] = [];
+    const pins = [{ href: "/rad/1", label: "Moj seminar" }, { href: "/rad/2", label: "Moj esej" }];
+    mount({ pins, onPinMove: (from, to) => moves.push([from, to]), onPinRemove: (index) => removed.push(index) });
+    const links = [...host.querySelectorAll<HTMLElement>('nav [role="group"] a')];
+    const press = (el: Element, key: string, altKey = false) => act(() => { el.dispatchEvent(new KeyboardEvent("keydown", { key, altKey, bubbles: true, cancelable: true })); });
+    expect(document.getElementById(links[0]!.getAttribute("aria-describedby")!)?.textContent).toContain("Alt");
+    press(links[1]!, "ArrowUp", true);
+    expect(moves).toEqual([[1, 0]]);
+    expect(host.querySelector('[aria-live="polite"]')?.textContent).toBe("Moj esej, mjesto 1 od 2");
+    press(links[0]!, "ArrowUp", true); // the first goes no higher
+    expect(moves).toEqual([[1, 0]]);
+    press(links[0]!, "Delete");
+    expect(removed).toEqual([0]);
+    expect(host.querySelector('[aria-live="polite"]')?.textContent).toBe("Otkvačeno: Moj seminar");
+    act(() => host.querySelector<HTMLButtonElement>('button[aria-label="Otkvači: Moj esej"]')!.click());
+    expect(removed).toEqual([0, 1]);
+    // Only Delete unpins, as the hint says; Backspace does nothing.
+    press(links[1]!, "Backspace");
+    expect(removed).toEqual([0, 1]);
+    expect(document.getElementById(links[0]!.getAttribute("aria-describedby")!)?.textContent).not.toContain("Backspace");
   });
 
   it("keeps the group folded in the phone's drawer (only the narrow rail shows its places always)", () => {
@@ -315,6 +418,21 @@ describe("VIZ-TRAKA-VAL-A: header, group, badge, avatar menu, hint and marks", (
     expect(body.hasAttribute("inert")).toBe(true);
     act(() => title().click());
     expect(body.hasAttribute("inert")).toBe(false);
+  });
+
+  it("draws the avatar as the initials, or the own photo, with the status in its corner and in words (avatar B)", () => {
+    mount({ person: { name: "Ana Ivić", role: "Student" } });
+    const face = () => avatar().firstElementChild as HTMLElement;
+    expect(face().textContent).toBe("AI");
+    expect(face().querySelector("[data-tone]")).toBeNull();
+    act(() => root!.unmount());
+    host.remove();
+    mount({ person: { name: "Ana Ivić", role: "Student", photo: "/slika.png", status: { tone: "busy", label: "Zauzeta" } } });
+    expect(face().querySelector("img")?.getAttribute("alt")).toBe("");
+    expect(face().querySelector("[data-tone]")?.getAttribute("data-tone")).toBe("busy");
+    expect(avatar().textContent).toContain(", Zauzeta");
+    act(() => face().querySelector("img")!.dispatchEvent(new Event("error")));
+    expect(face().textContent).toBe("AI");
   });
 
   it("shows no group title when no place is grouped", () => {
@@ -353,15 +471,101 @@ describe("VIZ-TRAKA-VAL-A: header, group, badge, avatar menu, hint and marks", (
     expect(document.activeElement).toBe(avatar());
   });
 
+  it("walks the account menu with the arrow keys, Home and End; Esc closes it and gives the focus back", () => {
+    mount({ person: { name: "Ana Ivić", role: "Student" }, profile: { href: "/profil", label: "Postavke profila" } });
+    const key = (target: Element, name: string) => act(() => { target.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true })); });
+    key(avatar(), "ArrowDown");
+    expect(avatar().getAttribute("aria-expanded")).toBe("true");
+    const menu = host.querySelector<HTMLElement>(`#${CSS.escape(avatar().getAttribute("aria-controls")!)}`)!;
+    const rows = [...menu.querySelectorAll<HTMLElement>("a, button")];
+    expect(document.activeElement).toBe(rows[0]);
+    key(rows[0]!, "ArrowDown");
+    expect(document.activeElement).toBe(rows[1]);
+    key(rows[1]!, "End");
+    expect(document.activeElement).toBe(rows.at(-1));
+    key(rows.at(-1)!, "ArrowDown");
+    expect(document.activeElement).toBe(rows[0]);
+    key(rows[0]!, "Escape");
+    expect(avatar().getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(avatar());
+  });
+
+  it("leaves the keys of a dialog opened from the account menu to the dialog", () => {
+    mount({
+      person: { name: "Ana Ivić", role: "Student" },
+      account: <><button type="button">Odjava</button><dialog open><input aria-label="Opis" /><button type="button">Zatvori</button></dialog></>,
+    });
+    const press = (target: Element, name: string) => {
+      const event = new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true });
+      act(() => { target.dispatchEvent(event); });
+      return event;
+    };
+    act(() => avatar().click());
+    const field = host.querySelector<HTMLInputElement>("dialog input")!;
+    field.focus();
+    expect(press(field, "ArrowDown").defaultPrevented).toBe(false);
+    expect(document.activeElement).toBe(field);
+    expect(press(field, "Escape").defaultPrevented).toBe(false);
+    expect(avatar().getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("walks the places with the arrow keys, and Esc in Ostalo brings the main places back", () => {
+    mount({ items: OSTALO });
+    const key = (target: Element, name: string) => act(() => { target.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true })); });
+    const links = () => [...host.querySelectorAll<HTMLElement>("nav a")].filter((a) => a.closest("[inert]") === null);
+    links()[0]!.focus();
+    key(links()[0]!, "ArrowDown");
+    expect(document.activeElement).toBe(links()[1]);
+    key(links()[1]!, "ArrowUp");
+    key(links()[0]!, "ArrowUp");
+    expect(document.activeElement).toBe(title());
+    act(() => title().click());
+    expect(title().getAttribute("aria-expanded")).toBe("true");
+    key(links()[0]!, "Escape");
+    expect(title().getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(title());
+  });
+
+  it("lays the account menu out as M3 C: the person on top, the profile and the theme first, the icons, Odjava at the end", () => {
+    const account = vi.fn((className: string | undefined, art: ReactNode | null) => <button type="button" className={className}>{art}<span>Odjava</span></button>);
+    mount({
+      person: { name: "Ana Ivić", role: "Student", status: { tone: "online", label: "Na mreži" } }, context: "Izmišljeni fakultet",
+      profile: { href: "/profil", label: "Postavke profila" },
+      help: (linkClass, art) => <button type="button" className={linkClass}>{art}<span>Prijavi problem</span></button>,
+      account,
+    });
+    document.documentElement.setAttribute("data-theme", "dark");
+    act(() => avatar().click());
+    const menu = host.querySelector<HTMLElement>(`#${CSS.escape(avatar().getAttribute("aria-controls")!)}`)!;
+    const top = menu.firstElementChild as HTMLElement;
+    expect(top.textContent).toContain("Ana Ivić");
+    expect(top.textContent).toContain("Izmišljeni fakultet");
+    expect(top.querySelector("[data-size='large'] [data-tone='online']")).not.toBeNull();
+    const rows = [...menu.querySelectorAll<HTMLElement>("a, button")].map((row) => row.textContent);
+    expect(rows).toEqual(["Postavke profila", "Tema: tamna", "Kako Ductura radi", "Prijavi problem", "Odjava"]);
+    expect(menu.querySelectorAll("a svg, button svg")).toHaveLength(5);
+    expect(account).toHaveBeenCalledWith(expect.any(String), expect.anything());
+    expect(menu.lastElementChild?.textContent).toBe("Odjava");
+  });
+
+  it("puts the profile first among the phone's quiet links and gives Odjava no menu class there", () => {
+    wide = false;
+    const account = vi.fn((className: string | undefined) => <button type="button" className={className}>Odjava</button>);
+    mount({ profile: { href: "/profil", label: "Postavke profila" }, account });
+    const quiet = [...host.querySelectorAll<HTMLAnchorElement>("aside a")].filter((a) => a.textContent === "Postavke profila" || a.textContent === "Kako Ductura radi");
+    expect(quiet.map((a) => a.textContent)).toEqual(["Postavke profila", "Kako Ductura radi"]);
+    expect(account).toHaveBeenLastCalledWith(undefined, null);
+  });
+
   it("takes the institution, the links and Odjava out of the foot on the rail; the phone keeps them", () => {
     mount({ context: "Izmišljeni fakultet" });
-    expect(host.querySelector('button[aria-label^="Promijeni"]')).toBeNull();
+    expect(host.querySelector('button[title^="Promijeni"]')).toBeNull();
     expect(side().querySelector(".izb, [role='group'] a")?.textContent).toBe("Kako Ductura radi");
     wide = false;
     act(() => root!.unmount());
     host.remove();
     mount({ context: "Izmišljeni fakultet" });
-    expect(host.querySelector('button[aria-label^="Promijeni"]')).not.toBeNull();
+    expect(host.querySelector('button[title^="Promijeni"]')).not.toBeNull();
   });
 
   it("shows the handle's hint after half a second at rest, not before, and the marks while dragging", () => {

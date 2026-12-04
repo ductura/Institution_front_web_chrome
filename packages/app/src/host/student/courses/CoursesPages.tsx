@@ -18,6 +18,7 @@ import { nextPath, type Base } from "../../../bases";
 import { LoadAlert } from "../../states/States";
 import { StudentDenied } from "../read/denied";
 import { useHost } from "../../context";
+import { PinButton } from "../../shell/pins/PinButton";
 import { protoDateTime } from "../home/format";
 import { CourseSearch } from "./CourseSearch";
 import { CourseCards, CourseCardsSkeleton } from "./CourseCard";
@@ -138,10 +139,13 @@ export function TaskItem({ a, course, kind, now, line, extension, submitted, sho
         </span>
         {extended && extension ? <span className={own.meta} id={extId}>{extensionText(extension, whenHr)}</span> : null}
       </span>
-      <a className={own.open} data-tone={action.primary ? "primary" : "secondary"}
-        aria-label={t.openNamed.replace("{action}", action.label).replace("{title}", a.title)}
-        aria-describedby={extended && extension ? `${whenId} ${extId}` : whenId}
-        href={appHref(base, route)}>{action.label}</a>
+      <span className={own.acts}>
+        {kind === "notice" ? null : <PinButton href={`/rad/${encodeURIComponent(a.id)}`} label={a.title} />}
+        <a className={own.open} data-tone={action.primary ? "primary" : "secondary"}
+          aria-label={t.openNamed.replace("{action}", action.label).replace("{title}", a.title)}
+          aria-describedby={extended && extension ? `${whenId} ${extId}` : whenId}
+          href={appHref(base, route)}>{action.label}</a>
+      </span>
     </li>
   );
 }
