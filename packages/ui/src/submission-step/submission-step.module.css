@@ -34,7 +34,8 @@
   border: 1px solid transparent; border-radius: 999px; line-height: 1.3; overflow-wrap: anywhere;
 }
 /* The current step is drawn as the pressed choice of the glass switch of Moji zadaci (Daniel 4. 12.). */
-.steps li { padding: 5px 12px; }
+/* 8 px sides: the five steps stay on one row in the 440 px column of the review step at 1280 px (e2e PR-18). */
+.steps li { padding: 5px 8px; }
 .steps li[aria-current="step"] {
   color: var(--ink); font-weight: 600;
   background: color-mix(in srgb, var(--ink) 8%, transparent);
