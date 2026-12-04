@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "@/client/work-messages";
 
 import { WorkMessages } from "./WorkMessages";
-import { writeMessagesSeen } from "./seen";
+import { readMessagesSeen, writeMessagesSeen } from "./seen";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 vi.mock("@/client/work-messages", async (original) => ({ ...(await original<typeof import("@/client/work-messages")>()), readWorkMessages: vi.fn(), sendWorkMessage: vi.fn() }));
@@ -37,6 +37,22 @@ describe("WorkMessages", () => {
     expect(host.querySelector("details")?.open).toBe(true);
     expect(host.querySelector("summary")?.textContent).toContain("1 novo");
     expect(host.textContent).not.toContain("·");
+  });
+
+  it("does not count the messages as read while its tab panel is hidden, only once the panel is shown", async () => {
+    const before = Date.parse("2026-10-01T10:00:00Z");
+    writeMessagesSeen(DOC, "teacher", before);
+    vi.mocked(api.readWorkMessages).mockResolvedValue({ ok: true, status: 200, body: { messages: [message("a1", "student", "2026-10-02T10:00:00Z")] } } as never);
+    const panel = document.createElement("div");
+    panel.setAttribute("role", "tabpanel");
+    panel.hidden = true;
+    document.body.append(panel);
+    root = createRoot(panel);
+    await act(async () => { root?.render(h(WorkMessages, { role: "teacher", documentId: DOC, current: () => true, onSessionEnd: vi.fn() })); });
+    expect(panel.querySelector("details")?.open).toBe(true);
+    expect(readMessagesSeen(DOC, "teacher")).toBe(before);
+    await act(async () => { panel.hidden = false; await Promise.resolve(); });
+    expect(readMessagesSeen(DOC, "teacher")).toBeGreaterThan(before);
   });
 
   it("stays closed when nothing is new", async () => {

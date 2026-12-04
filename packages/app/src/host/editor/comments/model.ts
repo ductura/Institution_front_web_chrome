@@ -17,6 +17,8 @@ export type Comment = {
   readonly kind: Kind | null; // null: the server gave no kind (older record)
   readonly text: string;
   readonly place: Place;
+  /** A comment on the whole work (D49): it has no place in the text, which is not the same as a place whose text is gone. */
+  readonly general?: boolean;
   readonly also: readonly Place[];
   readonly resolved: boolean;
   /** Mentor confirmation of a resolved "must" comment; null while none was given. */

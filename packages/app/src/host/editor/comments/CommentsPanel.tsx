@@ -232,7 +232,7 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
   // except the one in focus and the one being answered; a link brings the whole work back.
   const byChapter = chapter !== undefined && chapter !== null && !wholeWork;
   const shown = byChapter
-    ? filtered.filter((c) => c.id === activeId || c.id === replyFor || c.id === pinned || (!c.place.lost && c.place.from >= chapter.from && c.place.from < chapter.to))
+    ? filtered.filter((c) => c.id === activeId || c.id === replyFor || c.id === pinned || c.general || (!c.place.lost && c.place.from >= chapter.from && c.place.from < chapter.to))
     : filtered;
   const elsewhere = filtered.length - shown.length;
   const at = shown.findIndex((c) => c.id === cursor);
@@ -419,12 +419,12 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
                 <PillTag tone={c.resolved ? "ok" : "neutral"}>{statusOf(c)}</PillTag>
                 {label && <PillTag tone={isMine(tn, role) ? "me" : "neutral"}>{label}</PillTag>}
               </div>
-              <p className={styles.quote}>„{c.place.quote}”</p>
-              <BeforeAfter quote={c.place.quote} now={c.place.lost || !currentText ? null : currentText(c.place)} />
+              {c.general ? <p className={styles.muted}>{t.generalNote}</p> : <p className={styles.quote}>„{c.place.quote}”</p>}
+              {!c.general && <BeforeAfter quote={c.place.quote} now={c.place.lost || !currentText ? null : currentText(c.place)} />}
               <p className={styles.body}>{c.text}</p>
               {c.replies.map((r) => <p key={r.id} className={styles.reply}>{r.text}</p>)}
               <div className={styles.actions}>
-                {c.place.lost ? <span className={styles.muted}>{t.textGone}</span> : <Button tone="ghost" size="dense" onClick={() => onJump(c.place)}>{t.show}</Button>}
+                {c.general ? null : c.place.lost ? <span className={styles.muted}>{t.textGone}</span> : <Button tone="ghost" size="dense" onClick={() => onJump(c.place)}>{t.show}</Button>}
               </div>
               {c.also.length > 0 && (
                 <div className={styles.also}>

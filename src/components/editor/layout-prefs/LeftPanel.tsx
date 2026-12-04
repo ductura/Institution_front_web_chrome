@@ -216,7 +216,12 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
   };
   // ED-70 "Donji dijelovi": Zahtjevi stay first and Povijest dokumenta last; the parts between follow
   // the person's order, hidden ones left out. "Povijest dokumenta" is a group only for a caller that gives it.
-  const keys: (keyof typeof t.leftSections)[] = ["requirements", ...visibleParts(parts), ...(sections.history !== undefined ? ["history" as const] : [])];
+  // A part the person hid is drawn anyway once something asks to reveal it (the proof's "make a note" opens the notebook in "stash").
+  const [forced, setForced] = useState<readonly string[]>([]);
+  const hiddenKey = parts.hideParts?.join(",") ?? "";
+  useEffect(() => { setForced([]); }, [hiddenKey]);
+  const shownParts = partOrder(parts).filter((part) => !(parts.hideParts?.includes(part) ?? false) || forced.includes(part));
+  const keys: (keyof typeof t.leftSections)[] = ["requirements", ...shownParts, ...(sections.history !== undefined ? ["history" as const] : [])];
   // ED-CIJELI: "Prikazi i fusnote (n)" carries the number of tables, figures and footnotes, as the prototype's accordion does.
   const figureCount = useWorkSnapshot().figures.length;
   const content = keys.map((key) => ({
@@ -291,11 +296,18 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
   // A request to reveal a section (the notebook form asks for "stash"): layout b selects its tab, the others open its Details.
   const scroll = useRef<HTMLDivElement>(null);
   const [tab, setTab] = useState<string>();
+  const [revealed, setRevealed] = useState<{ id: string; n: number } | null>(null);
   useEffect(() => onRevealSection((id) => {
     setTab(id);
-    const section = scroll.current?.querySelector<HTMLDetailsElement>(`details[data-rail-section="${id}"]`);
-    if (section) section.open = true;
+    setForced((old) => (old.includes(id) ? old : [...old, id]));
+    setRevealed((old) => ({ id, n: (old?.n ?? 0) + 1 }));
   }), []);
+  // After the render, so a section hidden until now already has its Details.
+  useEffect(() => {
+    if (!revealed) return;
+    const section = scroll.current?.querySelector<HTMLDetailsElement>(`details[data-rail-section="${revealed.id}"]`);
+    if (section) section.open = true;
+  }, [revealed]);
   const workTitle = sections.workTitle?.trim() ?? "";
   const list = <>
     {titles.length === 0 && workTitle !== "" && <Button tone="quiet" className="outline__title" onClick={goTop}>{workTitle}</Button>}

@@ -41,6 +41,14 @@ export function openComment(pos: number, width = typeof window === "undefined" ?
   requestCommentFocus(pos);
 }
 
+/**
+ * ED-CIJELI (r.519): advice sentences alone (one or several, e.g. an uncited claim that is also long) keep their
+ * own popover (HintsHost), so MarksHost opens nothing for them; they are listed only beside other marks.
+ */
+export function marksForClick(at: Place[]): Place[] {
+  return at.length > 0 && at.every((p) => p.level === 3) ? [] : at;
+}
+
 const KEY = new PluginKey("ductusMarks");
 const CLASS: Partial<Record<MarkKind, string>> = { hole: styles.hole, plain: styles.plain, need: styles.need };
 
@@ -165,7 +173,7 @@ export function MarkActions({ place, more, editable, onNext, onRemove, onLink, s
     <>
       {hole && <p><b>{t.actions.holeTitle}</b></p>}
       <p>{t.explain[place.kind]}</p>
-      {hole && editable && holeNote && <HoleNoteFields initial={holeNote.initial} keepable={holeNote.keepable} onSave={holeNote.onSave} />}
+      {hole && editable && holeNote && <HoleNoteFields key={`${place.from}:${place.to}`} initial={holeNote.initial} keepable={holeNote.keepable} onSave={holeNote.onSave} />}
       {(more || ((hole || plain) && editable)) && (
         <div className={styles.actions}>
           {hole && editable && <Button onClick={onRemove}>{t.actions.checked}</Button>}
@@ -236,9 +244,7 @@ export function MarksHost({ workId = "" }: { workId?: string } = {}) {
     const dom = editor.view.dom;
     const onClick = (event: MouseEvent) => {
       const hit = editor.view.posAtCoords({ left: event.clientX, "top": event.clientY });
-      let at = hit ? placesAt(places, hit.pos) : [];
-      // ED-CIJELI (r.519): an advice sentence alone keeps its own popover (HintsHost); it is listed only beside other marks.
-      if (at.length === 1 && at[0]!.level === 3) at = [];
+      const at = hit ? marksForClick(placesAt(places, hit.pos)) : [];
       // ED-98: on a phone a comment alone opens its card, not a popover (prototype text2.js).
       // ED-119: wider, it opens Komentari with that comment in focus (prototype app.js `.cmt`).
       if (hit && at.length > 0 && at.every((p) => p.kind === "cmt")) {

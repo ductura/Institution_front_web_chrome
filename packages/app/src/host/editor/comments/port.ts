@@ -51,6 +51,7 @@ export function commentOf(thread: CommentThread, deps: CommentsPortDeps, anchors
     kind: thread.kind ?? null,
     text: first ? bodyOf(first) : "",
     place,
+    general: thread.anchor === null,
     also: (thread.also ?? []).map(placeOf),
     resolved: thread.state === "resolved",
     // The server says only whether the mentor confirmed; "not yet" is null, as the card expects.

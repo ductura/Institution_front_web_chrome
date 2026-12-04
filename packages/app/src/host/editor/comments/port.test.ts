@@ -21,6 +21,8 @@ describe("commentsPort over src/client/comments", () => {
     ]);
     expect(read.comments[0]!.place).toEqual({ from: 3, to: 9, quote: "kućno kompostiranje", lost: false });
     expect(read.comments[1]!.place.lost).toBe(true);
+    // T2 has no anchor: it is a general comment, not a comment whose passage was deleted.
+    expect(read.comments.map((c) => c.general)).toEqual([false, true]);
     expect(route.calls).toEqual([{ action: "list", body: { documentId: "doc-demo-1" } }]);
   });
 

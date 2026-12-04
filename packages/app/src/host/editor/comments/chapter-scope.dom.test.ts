@@ -11,6 +11,7 @@ import { createEditorExtensionsV3, NODE_ID_ATTRIBUTE } from "../../../../../edit
 import { chapterAt } from "./chapter-scope";
 import { CommentsPanel, type ChapterScope } from "./CommentsPanel";
 import { fakeCommentsPort } from "./fake-port";
+import type { Comment } from "./model";
 import { commentsHr as t } from "./messages.hr";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -71,6 +72,28 @@ describe("comments in this chapter (ED-97)", () => {
     const plain = await mount(undefined);
     expect(plain.textContent).not.toContain(t.scopeChapter);
     expect(ids(plain)).toEqual(["c1", "c2", "c3"]);
+  });
+
+  it("a general comment shows in the chapter scope without the text-gone message; a deleted passage still says so", async () => {
+    const base = { role: "student", kind: "must", also: [], resolved: false, confirmed: null, round: 1, ts: 1, replies: [], template: null } as const;
+    const seed: Comment[] = [
+      { ...base, id: "g1", text: "Cjelina je dobra.", general: true, place: { from: 0, to: 0, quote: "", lost: true } },
+      { ...base, id: "x1", text: "Ovdje je nešto falilo.", place: { from: 0, to: 0, quote: "Obrisani odlomak.", lost: true } },
+      { ...base, id: "a1", text: "Pogledaj ovo.", place: { from: 60, to: 90, quote: "Izvor kaže drugačije.", lost: false } },
+    ];
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    await act(async () => {
+      root?.render(h(CommentsPanel, { workId: "w", role: "student", port: fakeCommentsPort(seed), selection: () => null, docSize: () => 100, onJump: () => {}, chapter: { title: "2. Metoda", from: 50, to: 100 } }));
+    });
+    expect(ids(host)).toEqual(["g1", "a1"]);
+    expect(host.textContent).toContain(t.generalNote);
+    expect(host.textContent).not.toContain(t.textGone);
+    await press(t.moreElsewhere(1));
+    expect(ids(host)).toEqual(["g1", "x1", "a1"]);
+    expect(host.querySelectorAll("li[data-cid='g1']")[0]!.textContent).not.toContain(t.textGone);
+    expect(host.querySelectorAll("li[data-cid='x1']")[0]!.textContent).toContain(t.textGone);
   });
 
   // Prototype app.js `plural(n, 'komentar', 'komentara', 'komentara')`: only 1, 21, 31 ... (not 11) take the singular.
