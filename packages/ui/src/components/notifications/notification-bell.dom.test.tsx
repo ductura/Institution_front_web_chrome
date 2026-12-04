@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { NotificationBell, type NotificationArchive } from "./index";
 import { labels } from "./notification-labels.fixture";
@@ -172,6 +172,44 @@ describe("NotificationBell archive", () => {
 });
 
 const tab = (shiftKey = false) => act(() => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", shiftKey, bubbles: true, cancelable: true })); });
+
+describe("NotificationBell arrival card", () => {
+  const entry = (id: string, text: string) => ({ id, text, when: "3. 11. 2026.", read: false, href: `/rad/${id}`, kind: "comment" as const });
+  const archiveOf = (snoozed: ReadonlyMap<string, number>): NotificationArchive => ({
+    archived: new Set(), snoozed, muted: new Set(), archive: () => {}, snooze: () => {}, restore: () => {}, mute: () => {},
+  });
+  const render = (entries: ReturnType<typeof entry>[], archive: NotificationArchive) => act(() => root!.render(
+    <NotificationBell entries={entries} unread={entries.length} status="ready" labels={labels} onOpenEntry={() => {}} archive={archive} />,
+  ));
+  beforeEach(() => {
+    window.matchMedia = ((query: string) => ({ matches: false, media: query, addEventListener: () => {}, removeEventListener: () => {} })) as unknown as typeof window.matchMedia;
+  });
+  const toastShown = (text: string) => [...document.querySelectorAll("a")].some((a) => a.textContent === text);
+
+  it("says nothing about a line another device snoozed before it was ever seen here, and announces it once the snooze is over", () => {
+    host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    const a = entry("a", "Prvi komentar");
+    const b = entry("b", "Odgođeni komentar");
+    render([a], archiveOf(new Map()));
+    render([a, b], archiveOf(new Map([["b", Date.now() + 3_600_000]])));
+    expect(toastShown(b.text)).toBe(false);
+    // The snooze ran out (the server no longer reports it): the line counts as new.
+    render([a, b], archiveOf(new Map([["b", Date.now() - 1]])));
+    expect(toastShown(b.text)).toBe(true);
+  });
+
+  it("still announces a plain new line", () => {
+    host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    const a = entry("a", "Prvi komentar");
+    render([a], archiveOf(new Map()));
+    render([a, entry("c", "Novi komentar")], archiveOf(new Map()));
+    expect(toastShown("Novi komentar")).toBe(true);
+  });
+});
 
 describe("NotificationBell modal windows", () => {
   it("makes the page inert and wraps Tab inside the panel while it is a window, and gives the page back after", () => {

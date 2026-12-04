@@ -236,6 +236,8 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
   const snoozed: Snoozed = archive === undefined ? localSnoozed : archive.snoozed;
   const hiddenNow = useRef(hidden);
   hiddenNow.current = hidden;
+  const snoozedRef = useRef(snoozed);
+  snoozedRef.current = snoozed;
   const snoozedNow = (e: NotificationEntry, at = Date.now()) => (snoozed.get(e.id) ?? 0) > at;
   const isHidden = (e: NotificationEntry) => hiddenIn(hidden, e) || snoozedNow(e);
   const changeHidden = (next: Hidden) => {
@@ -329,8 +331,10 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
       seen.current = new Set(entries.map((e) => e.id));
       return;
     }
-    const fresh = entries.filter((e) => !e.read && !seen.current?.has(e.id) && !hiddenIn(hiddenNow.current, e));
-    for (const e of entries) seen.current.add(e.id);
+    // A line snoozed (here or on another device) says nothing before its time: it is not marked seen, so once the snooze ends it counts as new.
+    const asleep = (e: NotificationEntry) => (snoozedRef.current.get(e.id) ?? 0) > Date.now();
+    const fresh = entries.filter((e) => !e.read && !seen.current?.has(e.id) && !hiddenIn(hiddenNow.current, e) && !asleep(e));
+    for (const e of entries) if (!asleep(e)) seen.current.add(e.id);
     if (fresh.length > 0 && !open) setToast(fresh[0] ?? null);
     // While the panel is open a new line slides in at its place instead.
     if (fresh.length > 0 && open && !calm()) setArrived(new Set(fresh.map((e) => e.id)));
