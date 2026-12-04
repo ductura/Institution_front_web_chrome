@@ -46,6 +46,7 @@ const PODRUCJA: readonly { readonly prefiks: string; readonly uloga: (r: string 
   { prefiks: `${POSTAVE}student/practice-journal/`, uloga: (r) => r === "student", put: ["dnevnik-prakse"] },
   { prefiks: `${POSTAVE}student/access-log/`, uloga: (r) => r === "student", put: ["dnevnik-pristupa"] },
   { prefiks: `${POSTAVE}student/questionnaire/`, uloga: (r) => r === "student", put: ["upitnici"] },
+  { prefiks: `${POSTAVE}student/deadlines-calendar/`, uloga: (r) => r === "student", put: ["rokovi-kalendar"] },
   { prefiks: `${POSTAVE}student/submission`, uloga: (r) => r === "student", put: ["/predaja"] },
   { prefiks: `${POSTAVE}student/work-team/`, uloga: (r) => r === "student", put: ["/tim"] },
   { prefiks: `${POSTAVE}student/mentorship-request/`, uloga: (r) => r === "student", put: ["/mentorstvo"] },

@@ -217,6 +217,13 @@ const ART: Partial<Record<RailIconName, Art>> = {
     <path d="M8.5 8.5a3.5 3.5 0 0 1 3.5-3.5" fill="none" stroke="#fff" strokeOpacity=".7" strokeWidth="1.5" strokeLinecap="round" />
     <circle cx="12" cy="2.5" r="1.5" fill={f} />
   </> },
+  // A work pinned to the rail (Daniel 4. 12.): a push pin, the head light, the cap and the needle deep.
+  pin: { tone: "coral", draw: (b, f) => <>
+    <path d="M12 15.5V22" stroke={f} strokeWidth="2" strokeLinecap="round" />
+    <path d="M8.6 5h6.8l.9 6.2c2 .9 3.2 2.2 3.2 3.8a.9.9 0 0 1-.9.9H5.4a.9.9 0 0 1-.9-.9c0-1.6 1.2-2.9 3.2-3.8z" fill={b} />
+    <rect x="7" y="2" width="10" height="3.6" rx="1.8" fill={f} />
+    <path d="M10.6 7.5v3.5" stroke="#fff" strokeOpacity=".7" strokeWidth="1.5" strokeLinecap="round" />
+  </> },
 };
 
 /** The deep tone of a place (white text on it keeps >= 4.5:1); a name without a drawing takes indigo. */
