@@ -4,7 +4,7 @@
 // ("Predano" without a time, the contract has none), "Rok" only for what is not
 // submitted, the same filter as before (search and year, A-10), skeleton, a real
 // "Pokušaj ponovno" and the empty state with the enrol link.
-import { Button, SearchField, Select } from "@ductura/ui";
+import { Button, PageState, SearchField, Select } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/index.ts";
 import { studentHostHr as messagesHr } from "../i18n/messages.hr.ts";
@@ -56,11 +56,8 @@ export function MyWorksPage({ filter }: { filter: WorksFilter }) {
     <Frame title={w.title} lede={w.lede}>
       <State read={read} retry={retry} here="/zadaci/radovi" base={base} signedOut={t.signedOutWorks} />
       {ready && items.length === 0 ? (
-        <section className={`${own.card} ${own.center}`} aria-labelledby="radovi-prazno">
-          <h2 id="radovi-prazno">{w.emptyHeading}</h2>
-          <p className={own.note}>{w.emptyBody}</p>
-          <EnrollLink base={base} />
-        </section>
+        <PageState kind="empty" text={`${w.emptyHeading} ${w.emptyBody}`} action={<EnrollLink base={base} />} />
+
       ) : null}
       {ready && items.length > 0 ? (
         <>
