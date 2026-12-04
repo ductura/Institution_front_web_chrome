@@ -1,7 +1,4 @@
 /* E-3 and E-4 (VIZ-S1): the prototype's po-* blocks (Ductura_student.html, kolegiji and radovi) on the shared tokens. */
-.wrap { width: 100%; max-width: 640px; margin: 0 auto; display: grid; gap: 24px; min-width: 0; }
-.head h1 { margin: 0; font: 400 var(--fs-page)/1.15 var(--ff-display); letter-spacing: -0.015em; color: var(--ink); }
-.lede { margin: 0; color: var(--ink-2); }
 .eyebrow, .meta { display: block; margin: 0; color: var(--ink-3); font-size: var(--fs-sm); }
 /* DIZ S-02/S-04: the parts of the line are separate elements 12 px apart, no "·". */
 .eyebrow { display: flex; flex-wrap: wrap; gap: 0 12px; }
@@ -24,16 +21,13 @@
 .center { text-align: center; justify-items: center; }
 .tags { display: flex; gap: 6px; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; }
 .list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.item { background: var(--card); border: 1px solid var(--rule-2); border-radius: 6px; padding: 10px 12px; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 16px; align-items: center; }
+/* Wave 2: a task is the home's card row (ListRows look="card"): glass on the rim, the control radius, the sheen. */
+.item { background: var(--glass-fill), var(--glass-card); border: 1px solid var(--glass-rim); border-radius: var(--radius-control); box-shadow: var(--glass-sheen); padding: 8px 12px 8px 14px; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 16px; align-items: center; }
 .item > span:first-child { display: block; }
 /* Daniel 3. 12.: "Prikvači" beside the row's open link. */
 .acts { display: flex; align-items: center; gap: 8px; }
 .title { display: block; font-weight: 600; overflow-wrap: anywhere; }
 .when { display: flex; gap: 6px 12px; flex-wrap: wrap; align-items: center; color: var(--ink-2); font-size: var(--fs-sm); margin-top: 2px; }
-.skel { height: 12px; border-radius: 4px; background: var(--well); animation: skel 1.4s ease-in-out infinite alternate; }
-.skel[data-w="40"] { width: 40%; } .skel[data-w="60"] { width: 60%; } .skel[data-w="80"] { width: 80%; }
-@keyframes skel { from { opacity: 0.55; } to { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .skel { animation: none; } }
 .start { justify-self: start; }
 .filter { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; }
 .noMatch { margin: 0; color: var(--ink-2); }
@@ -54,7 +48,7 @@
 .open[data-tone="secondary"]:hover { background: var(--hover); border-color: var(--rule); }
 
 /* VIZ-UPIS-KODOM: enrolling by code is a quiet fallback (stol-upis-kodom.html, places 2, 4, 5 and 8). Ink and rule tokens only, no gold. */
-.titleRow { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.tools { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .more { display: inline-grid; place-items: center; flex: none; min-width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 10px; background: transparent; color: var(--ink-2); cursor: pointer; }
 .more:hover, .more[aria-expanded="true"] { background: var(--hover); color: var(--ink); }
 .sync { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; margin: 8px 0; color: var(--ink-3); font-size: var(--fs-sm); }
