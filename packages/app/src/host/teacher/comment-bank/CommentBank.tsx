@@ -11,6 +11,7 @@ import {
   type BankEntry, type BankKind, type CommentBankPort, type DraftAnchor, type DraftCommentsPort, type WorkComment,
 } from "./model";
 import { commentBankMessages as text } from "./messages.hr";
+import row from "./bank.module.css";
 
 /** Outcomes that went through; any other note is a refusal or an unknown outcome and is shown in the error frame. */
 const SUCCESS: ReadonlySet<string> = new Set([text.draftSaved, text.published, text.entrySaved, text.entryUpdated, text.removed]);
@@ -157,19 +158,24 @@ export default function CommentBank(
           <Select label={text.kindFilter} value={kindFilter ?? ""} placeholder={text.allKinds}
             options={BANK_KINDS.map((value) => ({ value, label: text.kinds[value] }))}
             onChange={(event) => setKindFilter(event.target.value === "" ? null : (event.target.value as BankKind))} />
-          {entries.length === 0 ? <p>{text.emptyBank}</p> : shown.length === 0 ? <p>{text.noMatch}</p> : (
-            <ul>
+          {entries.length === 0 ? <p className="note">{text.emptyBank}</p> : shown.length === 0 ? <p className="note">{text.noMatch}</p> : (
+            <ul className="list" role="list">
               {shown.map((entry) => (
-                <li key={entry.id}>
+                <li key={entry.id} className={`item ${row.row}`}>
                   {editing === entry.id ? (
                     <EntryForm initial={entry} busy={busy} onSubmit={(input) => void changeEntry(entry.id, input)} onCancel={() => setEditing(null)} />
                   ) : (
                     <>
-                      <strong>{entry.title}</strong>{entry.label === null ? null : <> ({entry.label})</>}: {entry.body}{" "}
-                      {onInsert && <><Button disabled={!anchor} onClick={() => onInsert(entry.body)}>{text.insert}</Button>{" "}</>}
-                      <Button onClick={() => setBody(entry.body)}>{text.pick}</Button>{" "}
-                      <Button disabled={busy} onClick={() => setEditing(entry.id)}>{text.edit}</Button>{" "}
-                      <Button tone="danger" disabled={busy} onClick={() => void remove(entry.id)}>{text.remove}</Button>
+                      <span className={row.text}>
+                        <strong className={row.title}>{entry.title}{entry.label === null ? null : <> ({entry.label})</>}</strong>
+                        <span className={row.body}>{entry.body}</span>
+                      </span>
+                      <span className={row.acts}>
+                        {onInsert && <Button size="small" disabled={!anchor} onClick={() => onInsert(entry.body)}>{text.insert}</Button>}
+                        <Button size="small" tone="secondary" onClick={() => setBody(entry.body)}>{text.pick}</Button>
+                        <Button size="small" tone="secondary" disabled={busy} onClick={() => setEditing(entry.id)}>{text.edit}</Button>
+                        <Button size="small" tone="danger" disabled={busy} onClick={() => void remove(entry.id)}>{text.remove}</Button>
+                      </span>
                     </>
                   )}
                 </li>

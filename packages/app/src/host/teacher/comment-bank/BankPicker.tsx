@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button, Dialog, Select } from "@ductura/ui";
+import { Button, Dialog, SearchField, Select } from "@ductura/ui";
 
 import { LoadAlert } from "../../states/States";
 
+import row from "./bank.module.css";
 import { commentBankMessages as text } from "./messages.hr";
 import { BANK_KINDS, insertIntoComment, searchBank, type BankEntry, type BankKind, type CommentBankPort } from "./model";
 import { commentBankPort } from "./port";
@@ -55,16 +56,19 @@ export default function BankPicker({ value, limit, onChange, port = commentBankP
             : <p role="status">{text.bankLoading}</p>
         ) : (
           <>
-            <label>{text.search}<input type="search" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
+            <SearchField fill label={text.search} value={query} onChange={setQuery} />
             <Select label={text.kindFilter} value={kind ?? ""} placeholder={text.allKinds}
               options={BANK_KINDS.map((item) => ({ value: item, label: text.kinds[item] }))}
               onChange={(event) => setKind(event.target.value === "" ? null : (event.target.value as BankKind))} />
-            {entries.length === 0 ? <p>{text.emptyBank}</p> : shown.length === 0 ? <p>{text.noMatch}</p> : (
-              <ul>
+            {entries.length === 0 ? <p className="note">{text.emptyBank}</p> : shown.length === 0 ? <p className="note">{text.noMatch}</p> : (
+              <ul className="list" role="list">
                 {shown.map((entry) => (
-                  <li key={entry.id}>
-                    <strong>{entry.title}</strong>{entry.label === null ? null : <> ({entry.label})</>}: {entry.body}{" "}
-                    <Button onClick={() => insert(entry)}>{text.pickerInsert}</Button>
+                  <li key={entry.id} className={`item ${row.row}`}>
+                    <span className={row.text}>
+                      <strong className={row.title}>{entry.title}{entry.label === null ? null : <> ({entry.label})</>}</strong>
+                      <span className={row.body}>{entry.body}</span>
+                    </span>
+                    <span className={row.acts}><Button size="small" onClick={() => insert(entry)}>{text.pickerInsert}</Button></span>
                   </li>
                 ))}
               </ul>
