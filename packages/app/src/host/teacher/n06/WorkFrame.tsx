@@ -3,7 +3,11 @@
 import { Skeleton, StateTag } from "@ductura/ui";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
+import type { SummaryOutcome } from "@/client/process-summary";
+import { countHr } from "../../../../../../src/lib/i18n/hr";
+import { LockIcon } from "../../public/landing/icons";
 import { WorkPage } from "../n07/WorkPage";
+import WorkFacts from "./WorkFacts";
 import { RevisionSection } from "../revision";
 import styles from "./frame.module.css";
 import { appHref } from "@/components/shell/nav";
@@ -14,13 +18,17 @@ import { readFrame, type FrameRead } from "./read";
 import { taskHeading, useTaskContext } from "./task-context";
 import { workFrameMessages as text } from "./messages.hr";
 
+const ALWAYS = (): boolean => true;
+
 /**
  * N-06 frame around the work (WEB-2150): back link, heading, state line, "Slijed rada", links, previous/next work
  * and the banners. The text and the aside stay the page's (LiveText, comments, summary); nothing here writes.
  */
-export default function WorkFrame({ documentId, current = () => true, gaps, deadlinePassed: given = null, started = true, text: body, aside }: {
+export default function WorkFrame({ documentId, current = ALWAYS, gaps, deadlinePassed: given = null, started = true, text: body, aside, summary = null, words = null }: {
   documentId: string; current?: () => boolean; gaps: readonly ProcessGap[]; deadlinePassed?: boolean | null; started?: boolean;
   text: ReactNode; aside: ReactNode;
+  /** PRIKAZ-RADA-WEB: the process summary the page already reads, for the facts column and the bottom bar. */
+  summary?: SummaryOutcome | null; words?: number | null;
 }) {
   const { base } = useHost();
   const [read, setRead] = useState<FrameRead | null>(null);
@@ -48,7 +56,10 @@ export default function WorkFrame({ documentId, current = () => true, gaps, dead
   const backHref = appHref(base, "/nastavnik/kolegiji");
   const layout = (inner: ReactNode) => <div className={styles.two}>{inner}</div>;
   const sheet = (
-    <><div role="region" aria-label={text.sheetLabel}>{body}</div></>
+    <div className={styles.sheet}>
+      <p className={styles.seal}><LockIcon className={styles.sealIcon} />{text.readOnly}</p>
+      <div role="region" aria-label={text.sheetLabel}>{body}</div>
+    </div>
   );
   if (read === null) return <WorkPage back={backHref} backLabel={text.backToCourses}><Skeleton label={text.loading} /></WorkPage>;
   if (read.kind !== "ready") {
@@ -63,6 +74,9 @@ export default function WorkFrame({ documentId, current = () => true, gaps, dead
   const facts: Facts = read.facts;
   const title = taskHeading(facts.studentName, context);
   const items = sequence(facts);
+  const submitted = isSubmitted(facts) && facts.receipt !== null ? facts.receipt : null;
+  const stamp = submitted === null ? text.stampLive : text.stampSubmitted(submitted.version);
+  const sessions = summary?.kind === "ok" ? summary.summary.sessions.count : null;
   const gapText = isSubmitted(facts) ? gapsBanner(gaps) : null;
   const step = (id: string | null, label: string, rel: "prev" | "next") => {
     const href = liveWorkHref(id);
@@ -74,7 +88,10 @@ export default function WorkFrame({ documentId, current = () => true, gaps, dead
       {(rev) => (
         <WorkPage back={backHref} backLabel={text.backToCourses} crumb={title} wide>
           <section className={`panel ${styles.head}`}>
-            <h1>{title}</h1>
+            <div className={styles.titleRow}>
+              <h1>{title}</h1>
+              <p className={styles.stamp} data-s={submitted === null ? "live" : "ok"}>{stamp}</p>
+            </div>
             {isLate(facts) && <p><StateTag state="late" /></p>}
             <p>{stateLine(facts)}</p>
             {items.length === 0 ? <p className="meta">{text.seqEmpty}</p>
@@ -92,10 +109,26 @@ export default function WorkFrame({ documentId, current = () => true, gaps, dead
           {showNotSubmittedBanner(facts, deadlinePassed) && (
             <div className="banner" role="status"><p>{text.notSubmittedBanner}</p><a href={appHref(base, extensionPath(facts.assignmentId))}>{text.extensionLink}</a></div>
           )}
-          {!started ? <p className="note">{text.notStarted}</p> : layout(<>
-            <div className={styles.main}>{sheet}</div>
-            <aside className={styles.aside} id="sazetak-procesa">{aside}</aside>
-          </>)}
+          {!started ? <p className="note">{text.notStarted}</p> : <>
+            {layout(<>
+              <div className={styles.main}>{sheet}</div>
+              <aside className={styles.aside} id="sazetak-procesa">
+                <section className={styles.factsCard} aria-label={text.factsLabel}>
+                  <WorkFacts documentId={documentId} current={current} summary={summary} submittedAt={submitted?.submittedAt ?? null}
+                    replayHref={appHref(base, `${workPath}/reprodukcija`)}
+                    compareHref={isSubmitted(facts) ? appHref(base, `${workPath}/usporedba`) : null} />
+                </section>
+                {aside}
+              </aside>
+            </>)}
+            <p className={styles.status}>
+              <span>{submitted === null ? text.stampLive : text.submittedAt}</span>
+              {submitted !== null && <span>{text.statusVersion(submitted.version)}</span>}
+              {words !== null && <span>{countHr(words, "riječ", "riječi", "riječi")}</span>}
+              {sessions !== null && <span>{countHr(sessions, "sesija", "sesije", "sesija")}</span>}
+              <span className={styles.right}>{text.readOnly}</span>
+            </p>
+          </>}
           {rev.dialog}
         </WorkPage>
       )}
