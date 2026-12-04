@@ -45,7 +45,7 @@ async function mount(transport: InboxTransport) {
   const host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
-  act(() => root!.render(<ShellNotifications base="" transport={transport} owner="p1" />));
+  act(() => root!.render(<ShellNotifications base="/aplikacija" transport={transport} owner="p1" />));
   await flush();
   act(() => button("Obavijesti, nepročitanih: 1").click());
 }
