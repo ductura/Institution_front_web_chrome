@@ -1008,7 +1008,7 @@ export const hr = {
       "Dokument je u međuvremenu promijenjen na drugom mjestu, pa ova kartica više ne sprema. Izvezite tekst, zatim ponovno učitajte stranicu.",
     failureUnknown: "Spremanje nije uspjelo. Izvezite tekst da ga ne izgubite.",
     failureInvalid: "Ovaj tekst nije moguće spremiti. Izvezite ga da ga ne izgubite.",
-    liveRejected: "Ova inačica rada ne može se spremiti uz ostale. Spremljeno je na uređaju.",
+    liveRejected: "Ova inačica rada ne može se poslati uz ostale. Tekst je spremljen na uređaju.",
     recovery:
       "Lokalni zapis nije moguće pouzdano pročitati. Ostaje netaknut, a ova kartica ništa ne sprema.",
     exportText: "Izvezi tekst",

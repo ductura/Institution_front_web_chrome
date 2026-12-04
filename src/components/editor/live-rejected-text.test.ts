@@ -11,7 +11,7 @@ describe("the note for a version the live view refuses", () => {
     expect(liveRejectedText("ready", false)).toBeNull();
     expect(liveRejectedText("blocked", true)).toBeNull();
     expect(liveRejectedText("loading", true)).toBeNull();
-    expect(messagesHr.editor.liveRejected).toMatch(/spremljeno je na uređaju/i);
+    expect(messagesHr.editor.liveRejected).toMatch(/spremljen na uređaju/i);
     expect(messagesHr.editor.liveRejected).not.toMatch(/poslužitelj|ruta|422/i);
   });
 });
