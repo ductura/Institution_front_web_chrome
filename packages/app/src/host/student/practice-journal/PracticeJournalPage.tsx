@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { Button, Card, RouteLoading, Select, Tag, TextArea, TextField } from "@ductura/ui";
+import { Button, Card, PageFrame, PageState, RouteLoading, Select, Tag, TextArea, TextField } from "@ductura/ui";
 
 import { createApi, goToSignIn } from "@/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
@@ -55,30 +55,28 @@ export default function PracticeJournalPage({ call = defaultCall, now = () => ne
   }, [attempt]);
 
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
-  const back = <p><a href={appHref(base, "/zadaci")}><span aria-hidden="true">← </span>{t.back}</a></p>;
-  const head = <header><h1>{t.title}</h1><p>{t.lead}</p></header>;
+  const backLink = { href: appHref(base, "/zadaci"), label: t.back };
 
   if (placements === null || placements.kind === "signedOut") {
-    return <div className="page">{back}{head}<RouteLoading label={t.loading} /></div>;
+    return <PageFrame title={t.title} lede={t.lead} back={backLink}><PageState kind="loading" label={t.loading} /></PageFrame>;
   }
   if (placements.kind === "unavailable") {
     return (
-      <div className="page">{back}{head}
+      <PageFrame title={t.title} lede={t.lead} back={backLink}>
         <Card level={2} title={t.title}>
           <LoadAlert body={t.unavailable} retry={{ label: t.retry, onRetry: reload }} />
         </Card>
-      </div>
+      </PageFrame>
     );
   }
   if (placements.placements.length === 0) {
-    return <div className="page">{back}{head}<Card level={2} title={t.noPlacements.title}><p>{t.noPlacements.body}</p></Card></div>;
+    return <PageFrame title={t.title} lede={t.lead} back={backLink}><PageState kind="empty" text={`${t.noPlacements.title} ${t.noPlacements.body}`} /></PageFrame>;
   }
   const list = placements.placements;
   const current = list.find((p) => p.placementId === selected) ?? list[0]!;
   const hasActive = activePlacements(list, today).length > 0;
   return (
-    <div className="page">
-      {back}{head}
+    <PageFrame title={t.title} lede={t.lead} back={backLink}>
       {!hasActive && <p role="status" data-testid="no-active-placement">{t.noActive}</p>}
       <Card level={2} title={t.placementsTitle}>
         <ul>
@@ -100,7 +98,7 @@ export default function PracticeJournalPage({ call = defaultCall, now = () => ne
         </ul>
       </Card>
       <Journal key={current.placementId} placement={current} today={today} call={call} here={here} onChanged={reload} />
-    </div>
+    </PageFrame>
   );
 }
 

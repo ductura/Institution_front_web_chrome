@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { PageFrame, PageState } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/index.ts";
 import { createApi, signInHref } from "../../../../../../src/client/api.ts";
@@ -37,7 +38,7 @@ export default function DeadlinesCalendarPage() {
 
   let body;
   if (read === null) {
-    body = <div aria-busy="true" role="status">{homeText.loading}</div>;
+    body = <PageState kind="loading" label={homeText.loading} />;
   } else if (read.kind === "signedOut") {
     body = (
       <div>
@@ -51,9 +52,8 @@ export default function DeadlinesCalendarPage() {
   } else body = <DeadlinesExport rows={flatRows(read.courses, read.states, null)} />;
 
   return (
-    <div className="page">
-      <header><h1>{t.title}</h1><p>{t.lead}</p></header>
+    <PageFrame title={t.title} lede={t.lead} back={{ href: appHref(base, "/zadaci"), label: t.back }}>
       {body}
-    </div>
+    </PageFrame>
   );
 }
