@@ -1,16 +1,16 @@
-/* E-5 on the prototype's `.main.narrow` (640 px) and `.card.up-center` (VIZ-S2); the field is CodeField of @ductura/ui. */
-.screen { width: 100%; max-width: 640px; margin: 0 auto; padding: 32px 24px 56px; }
-@media (max-width: 640px) { .screen { padding: 20px 16px 40px; } .card { padding: 16px; } }
+/* E-5 on the prototype's `.card.up-center` (VIZ-S2) at its 640 px, under the shared page frame (wave 4); the field is CodeField of @ductura/ui. */
+@media (max-width: 640px) { .card { padding: 16px; } }
 
 .card {
-  display: grid; justify-items: center; gap: 12px; width: 100%; padding: 24px; text-align: center;
-  background: var(--card); border: 1px solid var(--rule-2); border-radius: 10px;
+  display: grid; justify-items: center; gap: 12px; width: 100%; max-width: 640px; justify-self: center; padding: 24px; text-align: center;
+  position: relative; isolation: isolate;
+  background: var(--glass-fill), var(--glass-card); border: 1px solid var(--glass-rim); border-radius: var(--radius-card); box-shadow: var(--glass-sheen);
 }
+/* Glass as the Card of @ductura/ui (Moji zadaci, Daniel 4. 12.): the blur on a layer under the card. */
+.card::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
 
-.card h1 { margin: 0; font-size: var(--fs-display-sm); }
 .form { display: grid; justify-items: center; gap: 12px; width: 100%; }
 .meta { margin: 0; color: var(--ink-3); font-size: var(--fs-sm); }
 .error { margin: 0; color: var(--color-error); }
 .note { margin: 0; color: var(--ink-2); }
-.hidden { position: absolute; left: -9999px; }
 .link { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }
