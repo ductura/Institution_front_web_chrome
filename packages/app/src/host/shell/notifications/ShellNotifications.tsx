@@ -25,7 +25,7 @@ const reduce = (state: NotificationsState, action: Action): NotificationsState =
  * becomes visible, so the count changes without a reload. A click on an entry
  * marks it read (notifications.read.post) and the link leads by kind (PD-9).
  */
-export default function ShellNotifications({ base, transport }: { base: Base; transport?: InboxTransport }) {
+export default function ShellNotifications({ base, transport, owner }: { base: Base; transport?: InboxTransport; owner?: string }) {
   const inbox = useMemo(() => transport ?? contractInbox(), [transport]);
   const [state, dispatch] = useReducer(reduce, INITIAL);
   const alive = useRef(true);
@@ -90,6 +90,8 @@ export default function ShellNotifications({ base, transport }: { base: Base; tr
       unread={unreadOf(state)}
       status={state.status}
       labels={bellLabels}
+      // What one person archives or puts off stays theirs on a shared computer.
+      owner={owner}
       settingsHref={`${appHref(base, "/profil")}#postavke-obavijesti`}
       settings={<NotificationSettingsForm />}
       onOpenEntry={onOpenEntry}

@@ -93,6 +93,23 @@ describe("NotificationBell archive", () => {
     mount({ owner: "p1" });
     expect(views()).toEqual(["Sve", "Nepročitane (0)", "Pročitane", "Arhivirano (1)"]);
   });
+
+  const frame = () => act(async () => { await new Promise((done) => requestAnimationFrame(() => done(undefined))); });
+
+  it("moves the focus to the next line still shown, and to the heading once none is left", async () => {
+    mount({ two: true });
+    act(() => button("Mogućnosti: Novi komentar na radu").click());
+    act(() => button(labels.hideOne).focus());
+    act(() => button(labels.hideOne).click());
+    await frame();
+    expect(document.activeElement?.textContent).toContain("Drugi komentar");
+
+    act(() => button("Mogućnosti: Drugi komentar").click());
+    act(() => button(labels.snooze ?? labels.hideOne).click());
+    await frame();
+    expect(document.activeElement?.tagName).toBe("H2");
+    expect(document.activeElement?.closest("[role=dialog]")).not.toBeNull();
+  });
 });
 
 const tab = (shiftKey = false) => act(() => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", shiftKey, bubbles: true, cancelable: true })); });
@@ -115,6 +132,16 @@ describe("NotificationBell modal windows", () => {
 
     act(() => button(labels.popIn).click());
     expect(bell.closest("[inert]")).toBeNull();
+  });
+
+  it("keeps the live region out of the inert page, so archiving in the window is still said", () => {
+    mount();
+    act(() => button(labels.popOut).click());
+    const live = document.querySelector('[aria-live="polite"]');
+    expect(live?.closest("[inert]")).toBeNull();
+    act(() => button("Mogućnosti: Novi komentar na radu").click());
+    act(() => button(labels.hideOne).click());
+    expect(live?.textContent).toBe("Premješteno u arhivu.");
   });
 
   it("holds the focus in the settings window and makes the panel behind it inert", () => {
