@@ -1,6 +1,7 @@
 /* VIZ-MOJI-ZADACI: the glass list of the home's "Moji zadaci" (approved desk stol-zadaci-spoj).
    Host tokens for ink, rules, glass and type; only the six course hues are its own (OKLCH, dark and light).
-   No frame around the group headings, one column, faint glass cards. No inline style (CSP style-src 'self'). */
+   No frame around the group headings, one column, faint glass cards. No inline style (CSP style-src 'self').
+   Daniel 4. 12.: weights 400 and 600 like the rail, the cards on the rail's corners; the course hues stay on the cards. */
 
 @property --n {
   syntax: "<integer>";
@@ -43,30 +44,13 @@
 .desk [data-slot="5"] { --kc: var(--k6); }
 
 /* Daniel 4. 12.: the short headings and the bar are centred; the cards' text stays left for reading. */
-.desk h2 { margin: 0 0 -4px; font: 500 var(--fs-title)/1.15 var(--ff-display); letter-spacing: -0.015em; text-align: center; }
+.desk h2 { margin: 0 0 4px; font: 500 var(--fs-title)/1.15 var(--ff-display); letter-spacing: -0.015em; text-align: center; }
 
-/* One centred bar: the three views, the order, and the search as a magnifier that opens in place. */
-.bar { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 12px; }
+/* One centred bar: the three views, the search, the order, with air between them (Daniel 4. 12.). */
+.bar { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px 32px; margin-block-end: 8px; }
 .search { flex: none; }
 /* Open (or holding a query), the search takes its own row below; the two switches stay together above it. */
 .desk .bar:has(.search[data-open]) .search { order: 1; flex-basis: 100%; inline-size: 100%; max-inline-size: 640px; }
-
-/* The week: seven days from today, a dot under a day with an open deadline; today in a faint ring. */
-.week { list-style: none; margin: 0; padding: 0; display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 6px; }
-.weekWrap { display: grid; justify-items: center; }
-.wday { display: block; }
-.wcell { display: grid; justify-items: center; gap: 2px; min-inline-size: 44px; min-block-size: 44px; padding: 6px 4px; border: 0; border-radius: var(--radius-control); background: none; font: inherit; color: var(--ink-3); opacity: 0.7; font-variant-numeric: tabular-nums; }
-.wday[data-has] .wcell { opacity: 1; color: var(--ink-2); cursor: pointer; }
-button.wcell:hover { background: var(--hover); color: var(--ink); }
-button.wcell:focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: 2px; }
-button.wcell[aria-pressed="true"] { background: var(--glass-card); box-shadow: inset 0 0 0 1px var(--ink-2); color: var(--ink); }
-.wday[data-today] .wcell { box-shadow: inset 0 0 0 1px var(--rule); color: var(--ink); }
-.wday[data-today] button.wcell[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--ink-2); }
-.wname { font-size: var(--fs-sm); line-height: 1.1; text-transform: uppercase; letter-spacing: 0.06em; }
-.wnum { font: 600 var(--fs-ui)/1.2 var(--ff-ui); }
-.wday[data-has] .wnum { color: var(--ink); font-weight: 800; }
-.wdot { inline-size: 8px; block-size: 8px; border-radius: 50%; background: transparent; }
-.wday[data-has] .wdot { background: var(--accent); }
 
 /* The course progress: a small ring in the course hue beside the "n od m predano" text. */
 .ring { inline-size: 18px; block-size: 18px; flex: none; align-self: center; transform: rotate(-90deg); }
@@ -86,16 +70,44 @@ button.wcell[aria-pressed="true"] { background: var(--glass-card); box-shadow: i
 
 .sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 
-.empty { display: grid; justify-items: start; gap: 10px; padding: 16px; color: var(--ink-2); border: 1px dashed var(--rule); border-radius: var(--radius-card); }
-.empty p { margin: 0; }
+/* Daniel 4. 12. (10): an empty view is a calm drawing in the rail's two tones, its tick drawn in once. */
+.empty { display: grid; justify-items: center; gap: 10px; padding: 28px 16px; text-align: center; color: var(--ink-2); }
+.empty p { margin: 0; font: 400 var(--fs-title-sm)/1.25 var(--ff-display); color: var(--ink); }
+.emptyArt { inline-size: 120px; block-size: 96px; }
+.emptyTick { stroke-dasharray: 30; stroke-dashoffset: 30; animation: draw 0.8s 0.3s var(--ease) forwards; }
+@keyframes draw { to { stroke-dashoffset: 0; } }
 
+/* Daniel 4. 12. (1): the week in one centred sentence under the heading. */
+.summary { margin: -4px 0 4px; text-align: center; color: var(--ink-2); font-size: var(--fs-ui); }
+/* Daniel 4. 12. (5): everything handed in, the empty view's drawing with its tick drawn once. */
+.done { display: grid; justify-items: center; gap: 6px; margin-block-end: 4px; }
+.done p { margin: 0; font: 400 var(--fs-title-sm)/1.25 var(--ff-display); color: var(--ink); }
+
+/* Daniel 4. 12. (10): the first-visit steps, a quiet glass card closed once. */
+.intro { display: grid; gap: 10px; justify-items: start; padding: 14px 16px; background: var(--glass-fill), var(--glass-card); border: 1px solid var(--glass-rim); border-radius: var(--radius-control); box-shadow: var(--glass-sheen); animation: rise 0.5s var(--ease) both; }
+.introHead { margin: 0; font: 600 var(--fs-ui)/1.4 var(--ff-ui); color: var(--ink); }
+.introSteps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 20px; }
+.introSteps li { display: flex; gap: 10px; align-items: start; font-size: var(--fs-sm); color: var(--ink-2); }
+.introSteps b { display: block; font-weight: 600; color: var(--ink); }
+.introNum { display: inline-grid; place-items: center; flex: none; inline-size: 24px; block-size: 24px; border-radius: 50%; border: 1px solid var(--rule); font-weight: 600; color: var(--accent); font-variant-numeric: tabular-nums; }
+
+/* Daniel 4. 12. (3): while loading, three cards' shapes on the list's own grid. */
+.skel { display: grid; gap: 6px; }
+.skelItem { display: grid; grid-template-columns: 24px minmax(0, 1fr) 8.5rem; gap: 14px; align-items: center; padding: 12px 14px; background: var(--glass-card); border: 1px solid var(--glass-rim); border-radius: var(--radius-control); }
+.skelBar { block-size: 12px; border-radius: 6px; background: var(--rule); animation: pulse 1.4s ease-in-out infinite alternate; }
+.skelLines { display: grid; gap: 8px; }
+.skelLines > :first-child { inline-size: 60%; block-size: 16px; }
+.skelLines > :last-child { inline-size: 35%; }
+.skelDot { inline-size: 24px; block-size: 24px; border-radius: 6px; }
+.skelAct { block-size: 36px; }
+@keyframes pulse { from { opacity: 0.45; } to { opacity: 0.9; } }
 
 .group { display: grid; gap: 6px; }
 .gtop { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 4px 12px; margin: 20px 0 0; }
 .ghead { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0; font: 600 var(--fs-ui)/1.4 var(--ff-ui); color: var(--ink-2); }
-.group[data-slot] .ghead { color: var(--kc); }
 .gshare { font-size: var(--fs-sm); color: var(--ink-2); }
-.gcount { font-weight: 500; font-variant-numeric: tabular-nums; color: var(--ink-3); }
+.group[data-slot] .ghead { color: var(--kc); }
+.gcount { font-weight: 400; font-variant-numeric: tabular-nums; color: var(--ink-3); }
 .dot { inline-size: 9px; block-size: 9px; border-radius: 50%; background: var(--kc); flex: none; }
 
 .list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
@@ -103,51 +115,82 @@ button.wcell[aria-pressed="true"] { background: var(--glass-card); box-shadow: i
 /* A task: a faint glass card, the course's quiet disc, the title and its line, the one link. */
 .item {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 6px 14px;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  gap: 4px 14px;
   align-items: center;
   min-width: 0;
-  padding: 6px 14px;
+  padding: 8px 12px 8px 14px;
   background: var(--glass-fill), var(--glass-card);
   border: 1px solid var(--glass-rim);
-  border-radius: var(--radius-card);
+  border-radius: var(--radius-control);
   box-shadow: var(--glass-sheen);
-  transition: border-color 0.2s var(--ease);
+  transition: border-color 0.2s var(--ease), transform 0.25s var(--ease), background 0.25s var(--ease), box-shadow 0.25s var(--ease);
+  /* Daniel 4. 12. (1): the cards rise in one after another as the list appears. */
+  animation: rise 0.5s var(--ease) both;
 }
-.item:hover { border-color: var(--rule); }
+/* Daniel 4. 12. (5): under the pointer the card lifts a little and its glass brightens. */
+.item:hover { border-color: var(--rule); transform: translateY(-1px); background: var(--glass-fill), var(--glass-panel); box-shadow: var(--glass-sheen), 0 10px 24px -14px rgb(0 0 0 / 0.55); }
+
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+.list > .item:nth-child(2) { animation-delay: 60ms; }
+.list > .item:nth-child(3) { animation-delay: 120ms; }
+.list > .item:nth-child(4) { animation-delay: 180ms; }
+.list > .item:nth-child(5) { animation-delay: 240ms; }
+.list > .item:nth-child(n + 6) { animation-delay: 300ms; }
 
 /* Submitted: the quietest rows, a softer title in the muted ink (still AA); the link stays the quiet secondary one. */
-.item[data-kind="predano"] .title { font-weight: 500; color: var(--ink-2); }
+.item[data-kind="predano"] .title { font-weight: 400; color: var(--ink-2); }
 
 /* How near the deadline is: the card's rim, warmer under two days, the strongest once passed. */
 .item[data-u="near"] { border-color: color-mix(in oklch, var(--warn) 45%, var(--glass-rim)); }
 .item[data-u="late"] { border-color: color-mix(in oklch, var(--error) 45%, var(--glass-rim)); }
-.item[data-u="near"] .title, .item[data-u="late"] .title { font-weight: 700; }
 
-/* The work to continue: the first row, a little larger and weightier on the same neutral card; red stays on the overdue badge. */
-.item[data-lead] { padding: 16px 20px; border-color: var(--rule); }
-.item[data-lead] .eyebrow { display: flex; flex-wrap: wrap; gap: 0 12px; }
-.item[data-lead] .eyebrow b { color: var(--ink); font-weight: 600; }
-.item[data-lead] .title { font: 600 var(--fs-title)/1.25 var(--ff-display); }
+/* The work to continue: the first row, a little more air and its title a step larger on the same neutral card. */
+.item[data-lead] { padding: 12px 14px 12px 16px; border-color: var(--rule); }
+.item[data-lead] .title { font-size: var(--fs-title-sm); }
+.lead { font-weight: 600; color: var(--ink); }
 
-/* The task's sign in two tones, like the rail and the notifications: no tile, the drawing carries it. */
-.disc { display: grid; place-items: center; inline-size: 36px; block-size: 36px; }
-.glyph { inline-size: 30px; block-size: 30px; }
-.item[data-lead] .glyph { inline-size: 34px; block-size: 34px; }
+/* Daniel 4. 12.: the task's sign in the rail's two tones, at the rail's 24 px; a handed-in work a little quieter. */
+.disc { display: grid; place-items: center; inline-size: 24px; }
+.glyph { inline-size: 24px; block-size: 24px; }
+.item[data-kind="predano"] .glyph { opacity: 0.75; }
 
-/* Compact card: the course on its own line, the title and the state, deadline and tags side by side; they wrap below at narrow width. */
-.body { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; min-width: 0; }
-.body .eyebrow { flex-basis: 100%; }
-.body .when { flex: 1 1 auto; margin-top: 0; }
-.item[data-lead] .body { display: grid; gap: 2px; }
-.item[data-lead] .when { margin-top: 2px; }
-.eyebrow { display: block; margin: 0; font-size: var(--fs-sm); color: var(--kc, var(--ink-3)); }
-.title { display: block; font-weight: 600; overflow-wrap: anywhere; }
-.when { display: flex; gap: 6px 12px; flex-wrap: wrap; align-items: center; color: var(--ink-2); font-size: var(--fs-sm); margin-top: 2px; }
+/* Compact card: the title in the reading serif, then one line of the course, the state and the deadline. */
+.body { display: grid; gap: 1px; min-width: 0; }
+.eyebrow { color: var(--kc, var(--ink-3)); }
+.title { display: block; font: 500 var(--fs-md)/1.3 var(--ff-display); letter-spacing: -0.005em; overflow-wrap: anywhere; }
+.when { display: flex; gap: 0 14px; flex-wrap: wrap; align-items: center; color: var(--ink-3); font-size: var(--fs-sm); }
+.due { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.when [data-tone="near"] { color: var(--warn); }
+.when [data-tone="late"] { color: var(--error); font-weight: 600; }
+.when [data-tone="first"] { color: var(--accent); }
 .meta { display: block; margin: 0; color: var(--ink-3); font-size: var(--fs-sm); }
 
-.actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; }
-.open { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-inline-size: 9.5rem; padding: 0 14px; border-radius: var(--radius-control); border: 1px solid var(--accent); background: var(--accent); color: var(--accent-ink); font: 600 var(--fs-ui)/1.1 var(--ff-ui); text-decoration: none; text-align: center; }
+/* Daniel 4. 12. (7): the time left under the link, a thin bar in the course hue, warm when near, its text centred under it. */
+.time { display: grid; gap: 3px; inline-size: 100%; justify-items: center; }
+.track { inline-size: 100%; block-size: 3px; border-radius: 3px; background: var(--rule); overflow: hidden; }
+.fill { display: block; block-size: 100%; inline-size: calc(var(--left, 0) * 100%); min-inline-size: 5px; border-radius: inherit; background: var(--kc, var(--accent)); transition: inline-size 1s var(--ease); }
+.time[data-near] .fill { background: var(--warn); }
+.left { font-size: var(--fs-sm); line-height: 1.2; font-variant-numeric: tabular-nums; color: var(--ink-2); text-align: center; }
+.time[data-near] .left { color: var(--warn); font-weight: 600; }
+
+/* Daniel 4. 12. (9): the card opens in place on its instructions; the chevron turns, the text unfolds in the reading serif. */
+.tools { display: flex; gap: 2px; align-items: center; }
+/* The pin keeps its own look, at the card's smaller 36 px step. */
+.tools > :not(.more) { inline-size: 36px; min-inline-size: 36px; block-size: 36px; }
+.tools > :not(.more) svg { inline-size: 20px; block-size: 20px; }
+.more { display: inline-grid; place-items: center; inline-size: 36px; block-size: 36px; flex: none; padding: 0; border: 0; border-radius: var(--radius-control); background: none; color: var(--ink-3); cursor: pointer; }
+.more:hover { color: var(--ink); background: var(--hover); }
+.more:focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: 2px; }
+.chev { inline-size: 18px; block-size: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.3s var(--ease); }
+.more[aria-expanded="true"] .chev { transform: rotate(180deg); }
+.details { grid-column: 1 / -1; display: grid; gap: 8px; padding: 10px 4px 6px 38px; border-block-start: 1px solid var(--rule); animation: unfold 0.35s var(--ease) both; }
+@keyframes unfold { from { opacity: 0; transform: translateY(-6px); } }
+.instructions { margin: 0; max-inline-size: 68ch; font: 400 var(--fs-md)/1.6 var(--ff-display); color: var(--ink); white-space: pre-line; overflow-wrap: anywhere; }
+.dnote { margin: 0; font-size: var(--fs-sm); color: var(--ink-2); }
+
+.actions { display: grid; gap: 5px; inline-size: 8.5rem; }
+.open { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 0 12px; border-radius: var(--radius-control); border: 1px solid var(--accent); background: var(--accent); color: var(--accent-ink); font: 600 var(--fs-ui)/1.1 var(--ff-ui); text-decoration: none; text-align: center; }
 .open:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
 .open[data-tone="secondary"] { background: transparent; color: var(--ink); border-color: var(--rule); }
 .open[data-tone="secondary"]:hover { background: var(--hover); }
@@ -155,11 +198,18 @@ button.wcell[aria-pressed="true"] { background: var(--glass-card); box-shadow: i
 
 @media (prefers-reduced-motion: reduce) {
   .num, .item { transition: none; }
+  .item { animation: none; }
+  .item:hover { transform: none; }
+  .emptyTick { animation: none; stroke-dashoffset: 0; }
+  .details, .intro, .skelBar { animation: none; }
+  .chev, .fill { transition: none; }
 }
 
 @media (max-width: 640px) {
-  .item { grid-template-columns: auto minmax(0, 1fr); padding: 10px 12px; }
-  .body { display: grid; gap: 2px; }
-  .actions { grid-column: 1 / -1; justify-content: stretch; }
-  .actions > * { flex: 1; min-inline-size: 0; }
+  .item { grid-template-columns: auto minmax(0, 1fr) auto; padding: 10px 12px; }
+  .actions { grid-column: 1 / -1; inline-size: auto; }
+  .details { padding-inline-start: 4px; }
+  .introSteps { grid-template-columns: minmax(0, 1fr); }
+  .skelItem { grid-template-columns: 24px minmax(0, 1fr); }
+  .skelAct { display: none; }
 }

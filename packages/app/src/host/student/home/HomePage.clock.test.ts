@@ -58,13 +58,13 @@ describe("the student home clock", () => {
 
   it("updates the Zagreb date at midnight and changes the deadline only after it passes", async () => {
     await open();
-    expect(host.querySelector("h1")?.previousElementSibling?.textContent).toBe("20. studenoga 2026.");
+    // Daniel 4. 12.: the hero is the greeting alone, with no date; the clock still moves the deadlines.
+    expect(host.querySelector("h1")?.previousElementSibling).toBeNull();
     expect(nearMidnight()).not.toContain("Rok je danas");
     expect(nearMidnight()).not.toContain("Rok je prošao");
     expect(weekButton()?.textContent).toBe(t.desk.filterWeek + "1");
 
     await act(async () => vi.advanceTimersByTimeAsync(30_000));
-    expect(host.querySelector("h1")?.previousElementSibling?.textContent).toBe("21. studenoga 2026.");
     expect(nearMidnight()).toContain("Rok je danas");
     expect(nearMidnight()).not.toContain("Rok je prošao");
 

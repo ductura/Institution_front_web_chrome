@@ -28,6 +28,22 @@ export const homeText = {
     empty: "Nema zadataka za ovaj prikaz.",
     showAll: "Prikaži sve",
     listLabel: "Popis zadataka",
+    // Daniel 4. 12. (1): one sentence above the cards on what the week holds.
+    deadlineForms: ["rok", "roka", "rokova"] as readonly [string, string, string],
+    summaryWeek: "Ovaj tjedan imate {n}. Najbliži je {when}.",
+    summaryNone: "Ovaj tjedan nemate rokova.",
+    summaryNext: "Sljedeći rok je {when}.",
+    summaryLate: "Za {n} rok je već prošao.",
+    // Daniel 4. 12. (5): everything handed in, the tick drawn once.
+    allDone: "Sve je predano.",
+    // Daniel 4. 12. (10): shown once, on the first visit.
+    introLabel: "Kako se snaći",
+    introSteps: [
+      { title: "Ovdje su Vaši zadaci", body: "Svi zadaci svih kolegija, poredani po roku." },
+      { title: "Rad otvarate gumbom", body: "Gumb desno na kartici otvara rad ili ga nastavlja." },
+      { title: "Obavijesti su u traci", body: "Zvono u bočnoj traci javlja novosti i podsjeća dan prije roka." },
+    ],
+    introDone: "U redu",
   },
   coursesWithoutTask: "Kolegiji bez zadatka",
   due: "Rok: {due}",
@@ -69,14 +85,20 @@ export const homeText = {
   openFor: "{action}: {title}",
   // By course, what of the course is submitted, beside its heading.
   submittedOf: "{n} od {total} predano",
-  // The week strip under the heading: seven days from today, a dot where an open deadline falls.
-  weekLabel: "Rokovi ovaj tjedan",
-  weekdays: ["ned", "pon", "uto", "sri", "čet", "pet", "sub"] as readonly string[],
-  weekToday: "danas",
-  weekNone: "bez rokova",
-  weekHint: "Odaberite dan s rokom da vidite samo zadatke s tim rokom.",
-  deadlineForms: ["rok", "roka", "rokova"] as readonly [string, string, string],
   // One deadline badge: the near-ness once, with the short Zagreb date and time in brackets.
   deadlineBadge: "{when} ({date})",
   deadlinePassedShort: "Rok je prošao ({date})",
+  // Daniel 4. 12. (7): the time left under the bar; under a day it counts the hours and minutes.
+  timeLeft: "Još {n}",
+  timeLeftHours: "Još {h} h {m} min",
+  dayForms: ["dan", "dana", "dana"] as readonly [string, string, string],
+  // Daniel 4. 12. (9): the card opens in place on the task's instructions, read once when first opened.
+  details: "Upute",
+  detailsFor: "Upute zadatka: {title}",
+  detailsLoading: "Učitavanje uputa",
+  detailsNone: "Nastavnik nije upisao upute.",
+  detailsUnavailable: "Upute trenutačno nisu dostupne.",
+  wordsRange: "Opseg: {min} do {max} riječi",
+  wordsMin: "Opseg: najmanje {min} riječi",
+  wordsMax: "Opseg: najviše {max} riječi",
 } as const;

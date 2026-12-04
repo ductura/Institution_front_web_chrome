@@ -12,13 +12,12 @@ import { LoadAlert } from "../../states/States";
 import { StudentDenied } from "../read/denied";
 import { useHost } from "../../context";
 import { CodeCard, CodeForm } from "./CodeForm";
-import { DeadlinesExport } from "./DeadlinesExport";
-import { TasksDesk } from "./TasksDesk";
-import { protoToday } from "./format";
+import { useStoredChoice } from "./stored";
+import { TasksDesk, TasksSkeleton } from "./TasksDesk";
 import styles from "./Home.module.css";
 import { homeText as t } from "./messages.hr";
 import { readHomeExtras, serverHistory } from "../courses/read";
-import { coursesWithoutTask, flatRows, type Extras, type Order, type RowKind } from "./model";
+import { coursesWithoutTask, flatRows, ORDERS, type Extras, type Order, type RowKind } from "./model";
 
 const CLOCK_REFRESH_MS = 30_000;
 
@@ -45,11 +44,9 @@ function useHomeClock(): number | null {
   return now;
 }
 
-function Hero({ now }: { now: number | null }) {
-  const today = now === null ? "" : protoToday(new Date(now));
+function Hero() {
   return (
     <div className={styles.hero}>
-      <span className={styles.today}>{today}</span>
       <h1>{t.heading} <em>{t.headingEm}</em></h1>
     </div>
   );
@@ -100,7 +97,8 @@ export function HomePage() {
   const now = useHomeClock();
   const [read, setRead] = useState<WorksRead | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const [order, setOrder] = useState<Order>("rok");
+  // Daniel 4. 12. (4): the chosen order is remembered in this browser.
+  const [order, setOrder] = useStoredChoice<Order>("order", "rok", ORDERS);
   useEffect(() => {
     let live = true;
     setRead(null);
@@ -125,12 +123,7 @@ export function HomePage() {
   let body;
   if (read === null || now === null) {
     body = (
-      <div className={styles.course} aria-busy="true" role="status">
-        <span className={styles.hidden}>{t.loading}</span>
-        <div className={styles.skel} data-w="40" />
-        <div className={styles.item}><div className={styles.skel} data-w="80" /><div className={styles.skel} data-w="60" /></div>
-        <div className={styles.item}><div className={styles.skel} data-w="80" /><div className={styles.skel} data-w="40" /></div>
-      </div>
+      <TasksSkeleton label={t.loading} />
     );
   }
   else if (read.kind === "signedOut") {
@@ -150,16 +143,14 @@ export function HomePage() {
     // NF-1 P-11: the code card stays on the home, below the tasks and outside their list.
     body = rows.length === 0 ? <CoursesWithoutTask courses={coursesWithoutTask(read.courses)} /> : (
       <>
-        <TasksDesk rows={rows} now={now} base={base} order={order} onOrder={setOrder}>
-          <DeadlinesExport rows={rows} />
-        </TasksDesk>
+        <TasksDesk rows={rows} now={now} base={base} order={order} onOrder={setOrder} />
         <CodeCard />
       </>
     );
   }
   return (
     <div className={styles.wrap}>
-      <Hero now={now} />
+      <Hero />
       {body}
     </div>
   );
