@@ -111,13 +111,13 @@ async function flush() {
   for (let i = 0; i < 3; i += 1) await new Promise<void>((resolve) => setImmediate(resolve));
 }
 
-function setup(options: { current?: () => boolean; held?: () => boolean; online?: boolean } = {}) {
+function setup(options: { current?: () => boolean; held?: () => boolean; online?: boolean; onRejectedChange?: (rejected: boolean) => void } = {}) {
   const f = fakeFetch();
   const time = fakeTime();
   const net = fakeNetwork(options.online ?? true);
   const publisher = createLivePublisher({
     documentId: TOKEN_A, fetcher: f.fetcher, now: time.now, timers: time.timers, network: net.source,
-    current: options.current, held: options.held,
+    current: options.current, held: options.held, onRejectedChange: options.onRejectedChange,
   });
   return { ...f, time, net, publisher };
 }
@@ -490,6 +490,58 @@ describe("live publisher (BACKEND 4.12 t. 7 and 8)", () => {
     s.publisher.offer(doc("RC"));
     await s.time.advance(0);
     expect(s.calls).toHaveLength(3);
+  });
+
+  it("reports a 422 as rejected, does not retry the same bytes, and clears it once a state is accepted", async () => {
+    const s = setup();
+    s.publisher.start();
+    expect(s.publisher.rejected()).toBe(false);
+    s.publisher.offer(doc("R"));
+    await s.time.advance(0);
+    s.calls[0]!.resolve(new Response("{}", { status: 422 }));
+    await s.time.advance(60_000);
+    expect(s.publisher.rejected()).toBe(true);
+    expect(s.publisher.halted()).toBeNull();
+    expect(s.calls).toHaveLength(1);
+    s.publisher.offer(doc("R"));
+    await s.time.advance(60_000);
+    expect(s.calls).toHaveLength(1);
+    s.publisher.offer(doc("RS"));
+    await s.time.advance(0);
+    s.calls[1]!.resolve(answer(200, TOKEN_A));
+    await s.time.advance(0);
+    expect(s.publisher.rejected()).toBe(false);
+  });
+
+  it("tells the page when rejected() changes, once per change", async () => {
+    const changes: boolean[] = [];
+    const s = setup({ onRejectedChange: (r) => changes.push(r) });
+    s.publisher.start();
+    s.publisher.offer(doc("R"));
+    await s.time.advance(0);
+    s.calls[0]!.resolve(new Response("{}", { status: 422 }));
+    await s.time.advance(60_000);
+    expect(changes).toEqual([true]);
+    s.publisher.offer(doc("RS"));
+    await s.time.advance(0);
+    s.calls[1]!.resolve(new Response("{}", { status: 422 }));
+    await s.time.advance(60_000);
+    expect(changes).toEqual([true]);
+    s.publisher.offer(doc("RST"));
+    await s.time.advance(0);
+    s.calls[2]!.resolve(answer(200, TOKEN_A));
+    await s.time.advance(0);
+    expect(changes).toEqual([true, false]);
+  });
+
+  it("publishes a v4 document as its own JCS text", async () => {
+    const s = setup();
+    s.publisher.start();
+    const v4 = { schemaVersion: 4, nodes: [] } as unknown as LiveDocument;
+    s.publisher.offer(v4);
+    await s.time.advance(0);
+    expect(s.calls).toHaveLength(1);
+    expect(s.calls[0]!.init.body).toBe(canonicalizeJcs(v4));
   });
 
   it.each([401, 404])("stops for good on %i", async (status) => {

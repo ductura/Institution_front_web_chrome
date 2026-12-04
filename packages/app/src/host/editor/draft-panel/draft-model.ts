@@ -123,6 +123,44 @@ export type DraftPlan = {
 };
 export const EMPTY_PLAN: DraftPlan = { question: null, purposes: {}, terms: [] };
 
+/** The student's own deadlines of chapters (ED-CIJELI B103): block id to a calendar day "YYYY-MM-DD" (a Zagreb day, never converted). */
+export type ChapterDues = Readonly<Record<string, string>>;
+export const DUE_DAY_MIN = "2000-01-01";
+export const DUE_DAY_MAX = "2099-12-31";
+
+/** Whether `day` is a real calendar day "YYYY-MM-DD" from 2000-01-01 to 2099-12-31 (pure arithmetic, no time zone involved). */
+export function validDueDay(day: unknown): day is string {
+  if (typeof day !== "string") return false;
+  const m = /^(\d{4})-(\d{2})-(\d{2})(?![\s\S])/u.exec(day);
+  if (m === null) return false;
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  if (y < 2000 || y > 2099 || mo < 1 || mo > 12 || d < 1) return false;
+  const leap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+  return d <= [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][mo - 1]!;
+}
+
+/** The deadlines as the server answered; a malformed entry is dropped, never guessed. */
+export function duesFromServer(value: unknown): ChapterDues {
+  const out: Record<string, string> = {};
+  if (Array.isArray(value)) {
+    for (const x of value as { nodeId?: unknown; dueOn?: unknown }[]) {
+      if (typeof x?.nodeId === "string" && validDueDay(x.dueOn)) out[x.nodeId] = x.dueOn;
+    }
+  }
+  return out;
+}
+
+/** The body's `dues`: valid block ids and days only, at most the server's 200. */
+export function duesBody(dues: ChapterDues): { nodeId: string; dueOn: string }[] {
+  return Object.entries(dues).filter(([k, v]) => BLOCK_ID.test(k) && validDueDay(v)).slice(0, MAX_PLAN_ITEMS).map(([nodeId, dueOn]) => ({ nodeId, dueOn }));
+}
+
+/** A day as the interface writes it: "4. 12. 2026." */
+export function dueDayHr(day: string): string {
+  const [y, m, d] = day.split("-");
+  return `${Number(d)}. ${Number(m)}. ${y}.`;
+}
+
 const BLOCK_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 
 /** Text as the server stores it: no control characters, no outer whitespace, cut to `max`; "" when nothing is left. */

@@ -45,6 +45,11 @@ describe("historyRows", () => {
     expect(rows[0]!.day).toBe(t.day("2026-11-20T09:15:00.000Z"));
   });
 
+  it("shows the name of a saved point instead of its revision", () => {
+    const rows = historyRows([{ ...version("checkpoint", 5), name: "Prije preslagivanja Analize" }, version("checkpoint", 3)]);
+    expect(rows.map((r) => r.name)).toEqual(["Prije preslagivanja Analize", "Verzija 3"]);
+  });
+
   it("names a submission by revision when older versions are not listed", () => {
     expect(historyRows([version("submission", 9)], true).map((r) => r.name)).toEqual(["Verzija 9"]);
   });
@@ -117,6 +122,58 @@ describe("WorkHistoryHost", () => {
     await mount(createElement(WorkHistoryHost, { documentId: "dok-1", replayHref: "/r", port: fakeTimeMachinePort(), client: noComparison }));
     expect(workHistoryOffered()).toBe(true);
     expect(el.querySelector("dialog")).toBeNull();
+  });
+
+  describe("Spremi točku", () => {
+    const named = (revision: number, name: string): Version => ({ ...version("checkpoint", revision), name }) as Version;
+    const typeName = async (el: HTMLElement, value: string) => {
+      await act(async () => { [...el.querySelectorAll("button")].find((b) => b.textContent === t.saveOpen)!.click(); });
+      const input = el.querySelector<HTMLInputElement>("[data-save-point] input")!;
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      await act(async () => { el.querySelector<HTMLButtonElement>("[data-save-point] button[type=submit]")!.click(); });
+      await settle();
+    };
+
+    it("is not offered unless the work may be written", async () => {
+      const el = await mount(createElement(WorkHistoryHost, { documentId: "dok-1", replayHref: "/r", port: fakeTimeMachinePort(), client: noComparison }));
+      await ask();
+      expect(el.querySelector("[data-save-point]")).toBeNull();
+    });
+
+    it("saves a named point and says so only when the list shows it", async () => {
+      const versions = vi.fn<TimeMachinePort["versions"]>()
+        .mockResolvedValueOnce({ kind: "ready", versions: [version("checkpoint", 2)] })
+        .mockResolvedValue({ kind: "ready", versions: [named(3, "Moja točka"), version("checkpoint", 2)] });
+      const save = vi.fn(async () => ({ kind: "saved", revision: 3 }) as const);
+      const port = { ...fakeTimeMachinePort(), versions };
+      const el = await mount(createElement(WorkHistoryHost, { documentId: "dok-1", replayHref: "/r", port, client: noComparison, canSave: true, saveCheckpoint: save }));
+      await ask();
+      await typeName(el, " Moja točka ");
+      expect(save).toHaveBeenCalledWith("dok-1", "Moja točka");
+      expect(el.querySelector("[data-save-point] p")?.textContent).toBe(t.saved("Moja točka"));
+      expect([...el.querySelectorAll("[data-work-history] li button")].map((b) => b.textContent?.startsWith("Moja točka"))).toEqual([true, false]);
+    });
+
+    it("does not claim a point that the list does not show (made after the submission)", async () => {
+      const save = vi.fn(async () => ({ kind: "saved", revision: 9 }) as const);
+      const el = await mount(createElement(WorkHistoryHost, { documentId: "dok-1", replayHref: "/r", port: fakeTimeMachinePort(), client: noComparison, canSave: true, saveCheckpoint: save }));
+      await ask();
+      await typeName(el, "Nova");
+      expect(el.querySelector("[data-save-point] p")?.textContent).toBe(t.savedHidden);
+    });
+
+    it("says nothing was saved when the server holds no saved revision", async () => {
+      const save = vi.fn(async () => ({ kind: "noSavedRevision" }) as const);
+      const el = await mount(createElement(WorkHistoryHost, { documentId: "dok-1", replayHref: "/r", port: fakeTimeMachinePort(), client: noComparison, canSave: true, saveCheckpoint: save }));
+      await ask();
+      await typeName(el, "Nova");
+      const note = el.querySelector("[data-save-point] p");
+      expect(note?.textContent).toBe(t.nothingSaved);
+      expect(note?.getAttribute("role")).toBe("alert");
+    });
   });
 
   it("offers one menu \"Usporedi s …\" of the sent versions and compares it with the newest sent one", async () => {

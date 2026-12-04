@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  draftFits, imagePathFits, listProofs, looksLikeJpeg, normalPage, PROOF_IMAGE_MAX_BYTES, proofsPath, readProofImage, uploadProof,
+  draftFits, imagePathFits, listProofs, looksLikeJpeg, normalPage, PROOF_IMAGE_MAX_BYTES, proofsPath, readProofImage, removeProof, uploadProof,
   type SourceProof,
 } from "./source-proofs";
 
@@ -147,6 +147,31 @@ describe("readProofImage", () => {
     expect(await readProofImage({ imagePath: "https://drugi.invalid/x" }, A, S, { baseUrl: BASE, transport: foreign.transport }))
       .toEqual({ kind: "greska", code: "not_found" });
     expect(foreign.calls).toHaveLength(0);
+  });
+});
+
+describe("removeProof", () => {
+  it("DELETEs the proof's own route with no body; 204 is ok", async () => {
+    const { calls, transport } = recorder(() => new Response(null, { status: 204 }));
+    expect(await removeProof(A, S, P, { baseUrl: BASE, transport })).toEqual({ kind: "ok" });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.url).toBe(`${BASE}${ROUTE}/${P}`);
+    expect(calls[0]?.init?.method).toBe("DELETE");
+    expect(calls[0]?.init?.body).toBeUndefined();
+  });
+  it("treats 404 (already removed) as gone, and maps the other refusals", async () => {
+    const run = (status: number) => removeProof(A, S, P, { baseUrl: BASE, transport: recorder(() => json(status, { error: { code: "x" } })).transport });
+    expect(await run(404)).toEqual({ kind: "ok" });
+    expect(await run(401)).toEqual({ kind: "session-expired" });
+    expect(await run(503)).toEqual({ kind: "nepoznato" });
+    const broken = (async () => { throw new TypeError("mreža"); }) as typeof fetch;
+    expect(await removeProof(A, S, P, { baseUrl: BASE, transport: broken })).toEqual({ kind: "nepoznato" });
+  });
+  it("sends nothing for an id that is not a path segment", async () => {
+    const { calls, transport } = recorder(() => new Response(null, { status: 204 }));
+    expect(await removeProof(A, S, "../x", { baseUrl: BASE, transport })).toEqual({ kind: "greska", code: "not_found" });
+    expect(await removeProof("x", S, P, { baseUrl: BASE, transport })).toEqual({ kind: "greska", code: "not_found" });
+    expect(calls).toHaveLength(0);
   });
 });
 

@@ -14,7 +14,10 @@ import { createApi } from "../../../../../../src/client/api.ts";
 import { readRevisionDue, type RevisionDueResult } from "../../../../../../src/client/revision-due.ts";
 import { createTocStore, EMPTY_TOC, goToHeading } from "../../../../../editor-core/src/outline/index.ts";
 import { requestPanel } from "../../../../../../src/components/editor/layout-prefs/open-panel.ts";
-import { useLocalEditor } from "../../../../../../src/components/editor/LocalDocument.tsx";
+import { useLocalDocumentId, useLocalEditor, useLocalEditorIfAny } from "../../../../../../src/components/editor/LocalDocument.tsx";
+import { useChapterDues } from "./use-chapter-dues";
+import type { DuesApi } from "../draft-panel/chapter-dues";
+import { dueDayHr } from "../draft-panel/draft-model";
 import {
   allObservations, assistHr, BalancePanel, distribute, holesOf, EMPTY_NOTES, loadNotes, nextSteps, NextStepCard, notesKey, parseNotes, QuickJump, ResumeCard, loadSeen, saveSeen, whatsNew, WhatsNewCard, type Change, type Seen,
   StartWizard, ThreadPanel, withLast, withSelfNote, withTargets, workStatus, type AssistChapter, type JumpKind, type JumpPlace, type NextStepInput,
@@ -320,7 +323,32 @@ function RevisionDueLine({ documentId, now, read = realRevisionDue }: { document
   return <p>{t.deadlines.revision}: {body}</p>;
 }
 
-function Deadlines({ workId, documentId, dueAt, now = new Date(), readRevision }: Props & Due & { documentId?: string; now?: Date; readRevision?: RevisionRead }) {
+/**
+ * Prototype plus.js `rok`: the student's own chapter deadlines stand among the deadlines, soonest first, as
+ * "Vaš rok za 2 Metode, 15. 12. 2026., za 3 dana, postavili ste sami". Chapters come from the editor, days from the work's plan.
+ */
+function ChapterDueLines({ now, duesApi }: { now: Date; duesApi?: DuesApi }) {
+  const editor = useLocalEditorIfAny();
+  const store = useMemo(() => createTocStore(editor), [editor]);
+  const toc = useSyncExternalStore(store.subscribe, store.getSnapshot, () => EMPTY_TOC);
+  const { dues } = useChapterDues(useLocalDocumentId(), duesApi);
+  const rows = toc.entries
+    .filter((e) => dues[e.key] !== undefined)
+    .map((e) => ({ key: e.key, day: dues[e.key]!, chapter: `${e.number} ${e.title.trim()}`.trim() }))
+    .sort((a, b) => a.day.localeCompare(b.day));
+  if (rows.length === 0) return null;
+  return (
+    <ul className={styles.list} data-chapter-dues="">
+      {rows.map((r) => {
+        const days = daysUntil(r.day, now);
+        const when = days === null ? "" : `, ${days < 0 ? t.deadlines.late(-days) : t.deadlines.in(days)}`;
+        return <li key={r.key} className={styles.item}>{t.deadlines.chapterDue(r.chapter)}, {dueDayHr(r.day)}{when}, {t.deadlines.chapterDueSub}</li>;
+      })}
+    </ul>
+  );
+}
+
+function Deadlines({ workId, documentId, dueAt, now = new Date(), readRevision, duesApi }: Props & Due & { documentId?: string; now?: Date; readRevision?: RevisionRead; duesApi?: DuesApi }) {
   const due = dueLine(dueAt, now);
   const [items, setItems] = useDeviceValue<OwnDeadline[]>("deadlines", workId, parseDeadlines, []);
   const [label, setLabel] = useState("");
@@ -342,6 +370,7 @@ function Deadlines({ workId, documentId, dueAt, now = new Date(), readRevision }
       <RevisionDueLine documentId={documentId} now={now} read={readRevision} />
       <FacultyExamTerms />
       <MentorDatesBlock workId={workId} />
+      <ChapterDueLines now={now} duesApi={duesApi} />
       <h3>{t.deadlines.own}</h3>
       {items.length === 0 ? <p className={styles.muted}>{t.deadlines.ownEmpty}</p> : (
         <ul className={styles.list}>

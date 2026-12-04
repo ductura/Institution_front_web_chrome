@@ -106,7 +106,7 @@ export const commentsHr = {
   alongside: "Uz tekst",
   alongsideHint: "Poravnaj komentare s mjestom u tekstu.",
   alongsideOff: "Uz tekst: nedostupno, čeka vezu kartica s mjestima u tekstu (oznake komentara nisu dio ove kartice).",
-  kindsNote: "Vrsta komentara (obavezno, prijedlog, pitanje, pohvala) zasad se ne bilježi na poslužitelju, pa filtar po vrsti ne daje rezultate.",
+  kindsNote: "Ovi komentari nemaju zabilježenu vrstu (obavezno, prijedlog, pitanje, pohvala), pa filtar po vrsti ne daje rezultate.",
   rounds: "Povijest rundi",
   roundsNote: "Što je u kojoj rundi pregleda traženo i što je s tim napravljeno.",
   round: (n: number, current: boolean) => `Runda ${n}${current ? " (sadašnja)" : ""}`,

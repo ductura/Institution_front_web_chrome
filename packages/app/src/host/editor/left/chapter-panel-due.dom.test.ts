@@ -1,0 +1,124 @@
+// @vitest-environment jsdom
+// ED-CIJELI B103: the chapter sheet shows the chapter's deadline (or "nije postavljen") and sets and clears it from
+// the "⋯" menu. The editor, the outline and the deadlines hook are faked; chapter and days are invented.
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { requestChapterMenu } from "./chapter-menu-event";
+import { ChapterPanel } from "./ChapterPanel";
+import { leftHr as t } from "./messages.hr";
+
+const KEY = "k-metode";
+const fake = vi.hoisted(() => ({
+  hook: { state: "ready" as string, dues: {} as Record<string, string>, set: null as unknown as (n: string, d: string | null) => Promise<string>, busy: false },
+  set: null as unknown as (nodeId: string, day: string | null) => Promise<string>,
+}));
+const setSpy = () => vi.fn(async (_nodeId: string, _day: string | null) => "saved");
+
+vi.mock("./use-chapter-dues", async () => {
+  const { useState } = await import("react");
+  return {
+    useChapterDues: () => {
+      const [dues, setDues] = useState<Record<string, string>>(fake.hook.dues);
+      return {
+        state: fake.hook.state, dues, busy: false,
+        set: async (nodeId: string, day: string | null) => {
+          const done = await fake.set(nodeId, day);
+          if (done === "saved") setDues(day === null ? {} : { [nodeId]: day });
+          return done;
+        },
+      };
+    },
+  };
+});
+vi.mock("@/components/editor/LocalDocument", async (original) => ({
+  ...(await original<Record<string, unknown>>()),
+  useLocalEditor: () => ({ isDestroyed: false, registerPlugin() {}, unregisterPlugin() {}, state: { doc: {} }, isEditable: false }),
+  useLocalDocumentId: () => "dok-1",
+}));
+vi.mock("../../../../../editor-core/src/outline/index.ts", async (original) => ({
+  ...(await original<Record<string, unknown>>()),
+  createTocStore: () => {
+    const snapshot = { entries: [{ key: KEY, id: KEY, level: 1, number: "2", title: "Metode" }], currentKey: KEY, canMoveUp: false, canMoveDown: false, editable: false };
+    return { subscribe: () => () => {}, getSnapshot: () => snapshot };
+  },
+  headingPosition: () => 1,
+}));
+vi.mock("./use-left", async (original) => ({
+  ...(await original<Record<string, unknown>>()),
+  useWorkSnapshot: () => ({ headings: [{}], words: [120] }),
+  useEditorRead: (_editor: unknown, _select: unknown, fallback: unknown) => fallback,
+}));
+vi.mock("./only-chapter", () => ({ ONLY_CHAPTER_KEY: {}, onlyChapterKey: () => null, onlyChapterPlugin: () => ({}), showOnlyChapter: () => {} }));
+vi.mock("../assist/ChapterHelp", () => ({ ChapterHelp: () => null }));
+vi.mock("../chapter-length/ChapterLength", () => ({ ChapterLength: () => null }));
+vi.mock("../chapter-length/use-chapter-targets", () => ({ useChapterTargets: () => new Map() }));
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+describe("ChapterPanel deadline", () => {
+  let root: Root | undefined;
+  let host: HTMLElement;
+  beforeEach(() => { fake.hook.state = "ready"; fake.hook.dues = {}; fake.set = setSpy(); localStorage.clear(); });
+  afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; });
+
+  const mount = async () => {
+    host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    await act(async () => { root?.render(createElement(ChapterPanel, { workId: "rad-1" })); });
+  };
+  const facts = () => host.querySelector("[data-chapter-facts]")?.textContent ?? "";
+  const openMenu = async () => { await act(async () => { requestChapterMenu(); }); };
+  const button = (text: string) => [...document.body.querySelectorAll("button")].find((b) => b.textContent === text) as HTMLButtonElement;
+  const click = async (el: Element | undefined) => { await act(async () => { el?.dispatchEvent(new MouseEvent("click", { bubbles: true })); }); };
+  const typeDay = async (value: string) => {
+    const input = document.body.querySelector<HTMLInputElement>("[data-chapter-due] input")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, value);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  };
+
+  it("says the chapter has no deadline yet", async () => {
+    await mount();
+    expect(facts()).toContain(`${t.chapter.due}${t.chapter.dueNone}`);
+  });
+
+  it("shows the set day as a Croatian date", async () => {
+    fake.hook.dues = { [KEY]: "2026-12-07" };
+    await mount();
+    expect(facts()).toContain("7. 12. 2026.");
+    expect(facts()).not.toContain(t.chapter.dueNone);
+  });
+
+  it("sets a day from the menu and shows it", async () => {
+    await mount();
+    await openMenu();
+    await typeDay("2026-12-09");
+    await click(button(t.chapter.dueSave));
+    expect(fake.set).toHaveBeenCalledWith(KEY, "2026-12-09");
+    expect(facts()).toContain("9. 12. 2026.");
+    expect(host.querySelector("[role=status]")?.textContent).toBe(t.chapter.dueSaved);
+  });
+
+  it("clears the day from the menu and says there is none", async () => {
+    fake.hook.dues = { [KEY]: "2026-12-07" };
+    await mount();
+    await openMenu();
+    await click(button(t.chapter.dueClear));
+    expect(fake.set).toHaveBeenCalledWith(KEY, null);
+    expect(facts()).toContain(t.chapter.dueNone);
+    expect(host.querySelector("[role=status]")?.textContent).toBe(t.chapter.dueCleared);
+  });
+
+  it("offers no deadline field while the plan cannot be read", async () => {
+    fake.hook.state = "unavailable";
+    await mount();
+    expect(facts()).toContain(t.chapter.dueUnavailable);
+    await openMenu();
+    expect(document.body.querySelector("[data-chapter-due]")).toBeNull();
+  });
+});

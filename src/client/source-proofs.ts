@@ -169,6 +169,27 @@ export async function uploadProof(
   }
 }
 
+export type ProofRemoval =
+  /** Removed, or already gone (404): either way the proof is not there any more. */
+  | { readonly kind: "ok" }
+  | ProofFailure;
+
+/**
+ * Removes one proof (student.source-proof.delete, 204). A 404 (already removed, or not this student's)
+ * is "gone", not a failure: the caller reads the list again.
+ */
+export async function removeProof(assignmentId: string, sourceId: string, proofId: string, options: ProofsOptions = {}): Promise<ProofRemoval> {
+  if (proofsPath(assignmentId, sourceId) === null || !SEGMENT.test(proofId)) return { kind: "greska", code: "not_found" };
+  const api = createApi({ baseUrl: options.baseUrl, fetchImpl: options.transport });
+  try {
+    const res = await api("student.source-proof.delete", { params: { assignmentId, sourceId, proofId }, query: undefined, body: undefined });
+    if (res.ok || res.status === 404) return { kind: "ok" };
+    return res.status === 0 ? UNKNOWN : failure(res.status);
+  } catch {
+    return UNKNOWN;
+  }
+}
+
 /** Whether bytes start as a JPEG does (SOI and a marker). */
 export function looksLikeJpeg(bytes: Uint8Array): boolean {
   return bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;

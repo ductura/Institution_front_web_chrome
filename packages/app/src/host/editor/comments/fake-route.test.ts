@@ -8,13 +8,15 @@ export const ANCHOR = {
   startHint: 8, endHint: 27,
 };
 
-type Row = { kind?: string | null; revision?: number | null; threadId: string; commentId: string; position: number; authorRole: "teacher" | "student"; isOwn: boolean; body: string | null; anchor: unknown; state: string; createdWindow: string; deletedWindow: string | null };
+type Row = { kind?: string | null; revision?: number | null; threadId: string; commentId: string; position: number; authorRole: "teacher" | "student"; isOwn: boolean; body: string | null; anchor: unknown; state: string; createdWindow: string; deletedWindow: string | null; confirmed?: boolean; also?: unknown[] };
 
 /** The route of the server, in memory: the student may reply; `status` forces an answer. */
 export function fakeRoute(opts: {
   status?: number; teacherOnly?: boolean;
   /** Rows without a kind, as the route answers for records older than D43. */
   noKinds?: boolean;
+  /** The first thread ("must") starts resolved, so it waits for the mentor's confirmation. */
+  resolvedMust?: boolean;
   /** The work's versions (work.versions.get); without it that route answers 404. */
   versions?: { kind: "submission" | "checkpoint"; revision: number }[];
   /** The open round (work.revision-due.get); `null` is "nothing sent back"; without it 404. */
@@ -27,6 +29,7 @@ export function fakeRoute(opts: {
     { kind: null, revision: 1, threadId: T1, commentId: id(), position: 2, authorRole: "student", isOwn: true, body: "Dodat ću izvor.", anchor: null, state: "open", createdWindow: "2026-11-20T11:00:00.000Z", deletedWindow: null },
     { kind: null, revision: 3, threadId: T2, commentId: id(), position: 1, authorRole: "teacher", isOwn: false, body: "Jasan uvod.", anchor: null, state: "resolved", createdWindow: "2026-11-20T10:10:00.000Z", deletedWindow: null },
   ];
+  if (opts.resolvedMust) for (const r of rows) if (r.threadId === T1) r.state = "resolved";
   const calls: { action: string; body: Record<string, unknown> }[] = [];
   const json = (status: number, body?: unknown) => new Response(body === undefined ? null : JSON.stringify(body), {
     status, headers: body === undefined ? {} : { "content-type": "application/json" },
@@ -44,7 +47,19 @@ export function fakeRoute(opts: {
     }
     if (action === "revision-due") return opts.due === undefined ? json(404) : json(200, { returned: opts.due });
     calls.push({ action, body });
-    if (action === "list") return json(200, { comments: opts.noKinds ? rows.map((r) => ({ ...r, kind: null })) : rows });
+    if (action === "list") {
+      // The derived fields of the server: the round counts the submissions before the thread's revision.
+      const submissions = (opts.versions ?? []).filter((v) => v.kind === "submission").map((v) => v.revision);
+      const listed = rows.map(({ also, confirmed, ...r }) => ({
+        ...r,
+        kind: opts.noKinds ? null : r.kind,
+        round: opts.versions && r.revision != null ? 1 + submissions.filter((s) => s < r.revision!).length : null,
+        mandatory: !opts.noKinds && r.kind === "must",
+        confirmed: confirmed === true,
+        also: r.position === 1 ? (also ?? []) : [],
+      }));
+      return json(200, { comments: listed });
+    }
     if (opts.status) return json(opts.status);
     if (action === "reply") {
       const thread = rows.filter((r) => r.threadId === body.threadId);
@@ -60,7 +75,29 @@ export function fakeRoute(opts: {
       return json(200, { id: rows.at(-1)!.commentId });
     }
     if (action === "resolve" || action === "reopen") {
-      for (const r of rows) if (r.threadId === body.threadId) r.state = action === "resolve" ? "resolved" : "open";
+      for (const r of rows) {
+        if (r.threadId !== body.threadId) continue;
+        r.state = action === "resolve" ? "resolved" : "open";
+        r.confirmed = false; // any change of the state clears the confirmation
+      }
+      return json(204);
+    }
+    // SRV-ED-KOM-POTVRDA: 409 unless the thread is resolved, "must" and not yet confirmed.
+    if (action === "confirm" || action === "send-back") {
+      const head = rows.find((r) => r.threadId === body.threadId && r.position === 1);
+      if (!head) return json(404);
+      if (head.state !== "resolved" || head.kind !== "must" || head.confirmed) return json(409);
+      for (const r of rows) if (r.threadId === head.threadId) { r.confirmed = action === "confirm"; if (action === "send-back") { r.state = "open"; r.confirmed = false; } }
+      return json(204);
+    }
+    // SRV-ED-KOM-VISE-MJESTA: 409 for a resolved or general thread or a place the thread already has.
+    if (action === "comment-places") {
+      const head = rows.find((r) => r.threadId === body.threadId && r.position === 1);
+      if (!head) return json(404);
+      const anchor = body.anchor as { nodeId: string; startHint: number };
+      const same = (a: unknown) => (a as { nodeId?: string; startHint?: number } | null)?.nodeId === anchor.nodeId && (a as { startHint?: number }).startHint === anchor.startHint;
+      if (head.state === "resolved" || head.anchor === null || same(head.anchor) || (head.also ?? []).some(same)) return json(409);
+      head.also = [...(head.also ?? []), body.anchor];
       return json(204);
     }
     return json(404);

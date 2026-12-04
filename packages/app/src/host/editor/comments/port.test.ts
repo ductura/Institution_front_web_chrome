@@ -2,8 +2,9 @@
 // collaboration.comments.post (/api/v1/comments/<action>). Invented texts and ids only.
 import { describe, expect, it } from "vitest";
 
-import { commentsPort, roundOfRevision } from "./port";
-import { fakeRoute } from "./fake-route.test";
+import type { TextAnchor } from "../../../../../editor-core/src/document/collaboration/index.ts";
+import { commentsPort } from "./port";
+import { ANCHOR, fakeRoute } from "./fake-route.test";
 
 const T1 = "aaaaaaaa-0000-4000-8000-000000000001";
 const T2 = "aaaaaaaa-0000-4000-8000-000000000002";
@@ -55,11 +56,70 @@ describe("commentsPort over src/client/comments", () => {
     expect(read.round).toBe(1);
   });
 
-  it("D53: roundOfRevision knows no round without a revision or without the submissions", () => {
-    expect(roundOfRevision(null, [2])).toBe(1);
-    expect(roundOfRevision(5, null)).toBe(1);
-    expect(roundOfRevision(2, [2, 4])).toBe(1);
-    expect(roundOfRevision(5, [2, 4])).toBe(3);
+  it("D53: the round is the server's own and the versions are not read for it", async () => {
+    const route = fakeRoute({ versions: [{ kind: "submission", revision: 2 }, { kind: "submission", revision: 4 }] });
+    const requested: string[] = [];
+    const options = { ...route.options, fetchImpl: (async (url: string | URL | Request, init?: RequestInit) => {
+      requested.push(String(url)); return route.fetchImpl(url, init);
+    }) as typeof fetch };
+    const read = await commentsPort({ options }).read("doc-demo-1");
+    if (read.kind !== "ready") throw new Error("not ready");
+    expect(read.comments.map((c) => c.round)).toEqual([1, 2]);
+    expect(requested.some((u) => u.includes("versions"))).toBe(false);
+  });
+
+  it("D43: a card carries kind and, for a student's view, no confirmation until the mentor gave one", async () => {
+    const read = await commentsPort({ options: fakeRoute({ resolvedMust: true }).options }).read("doc-demo-1");
+    if (read.kind !== "ready") throw new Error("not ready");
+    expect(read.comments[0]).toMatchObject({ kind: "must", resolved: true, confirmed: null });
+  });
+
+  it("D47: confirm and send back go to the confirmation route and come back from a fresh list", async () => {
+    const route = fakeRoute({ resolvedMust: true });
+    const port = commentsPort({ options: route.options });
+    const confirmed = await port.confirm("doc-demo-1", T1);
+    if (confirmed.kind !== "ok") throw new Error("not ok");
+    expect(confirmed.comment.confirmed).toBe(true);
+    expect(route.calls.map((c) => c.action)).toEqual(["confirm", "list"]);
+    expect(route.calls[0]!.body).toEqual({ threadId: T1 });
+    // Already confirmed: the route answers 409, which is a refusal and not a success.
+    expect((await port.confirm("doc-demo-1", T1)).kind).toBe("rejected");
+
+    const again = fakeRoute({ resolvedMust: true });
+    const back = await commentsPort({ options: again.options }).sendBack("doc-demo-1", T1, "Dodajte stranicu.");
+    if (back.kind !== "ok") throw new Error("not ok");
+    expect(back.comment).toMatchObject({ resolved: false, confirmed: null });
+    expect(again.calls[0]).toEqual({ action: "send-back", body: { threadId: T1, note: "Dodajte stranicu." } });
+    const bare = fakeRoute({ resolvedMust: true });
+    await commentsPort({ options: bare.options }).sendBack("doc-demo-1", T1, "  ");
+    expect(bare.calls[0]!.body).toEqual({ threadId: T1 });
+  });
+
+  it("D47: a student is refused, an unresolved thread conflicts, an ended session sends nothing", async () => {
+    expect((await commentsPort({ options: fakeRoute({ teacherOnly: true, resolvedMust: true }).options }).confirm("d", T1)).kind).toBe("rejected");
+    expect((await commentsPort({ options: fakeRoute().options }).confirm("d", T1)).kind).toBe("rejected");
+    expect((await commentsPort({ options: fakeRoute({ status: 401 }).options }).confirm("d", T1)).kind).toBe("signedOut");
+    const route = fakeRoute({ resolvedMust: true });
+    expect((await commentsPort({ options: route.options, current: () => false }).sendBack("d", T1, "x")).kind).toBe("signedOut");
+    expect(route.calls).toEqual([]);
+  });
+
+  it("D56: an added place goes out as an anchor and returns in also, located again", async () => {
+    const route = fakeRoute();
+    const second = { ...ANCHOR, quote: "drugo mjesto", startHint: 40, endHint: 52 };
+    const place = { from: 40, to: 52, quote: "drugo mjesto", lost: false };
+    const port = commentsPort({ options: route.options, locate: (a) => ({ from: a.startHint, to: a.endHint }), anchorFor: () => second as unknown as TextAnchor });
+    const answer = await port.addPlace("doc-demo-1", T1, place);
+    if (answer.kind !== "ok") throw new Error("not ok");
+    expect(route.calls[0]).toEqual({ action: "comment-places", body: { anchor: second, documentId: "doc-demo-1", threadId: T1 } });
+    expect(answer.comment.also).toEqual([place]);
+    // The same place again is a duplicate: 409, refused.
+    expect((await port.addPlace("doc-demo-1", T1, place)).kind).toBe("rejected");
+    // A thread without a place (general) conflicts too; no anchor for the place sends nothing.
+    expect((await port.addPlace("doc-demo-1", T2, place)).kind).toBe("rejected");
+    const none = fakeRoute();
+    expect((await commentsPort({ options: none.options }).addPlace("d", T1, place)).kind).toBe("rejected");
+    expect(none.calls).toEqual([]);
   });
 
   it("D49: a general comment goes out with anchor null and counts once listed again", async () => {
@@ -98,13 +158,12 @@ describe("commentsPort over src/client/comments", () => {
     expect(route.calls).toEqual([]);
   });
 
-  it("operations without a student route send nothing", async () => {
+  it("operations without a route send nothing", async () => {
     const route = fakeRoute();
     const port = commentsPort({ options: route.options });
     const place = { from: 1, to: 2, quote: "x", lost: false };
-    expect((await port.sendBack("d", T1, "")).kind).toBe("rejected");
+    // A place without an anchor never leaves (no anchorFor here).
     expect((await port.addPlace("d", T1, place)).kind).toBe("rejected");
-    expect((await port.confirm("d", T1)).kind).toBe("rejected");
     expect((await port.saveTemplate({ text: "x", kind: "must" })).kind).toBe("rejected");
     expect((await port.deleteTemplate("t")).kind).toBe("rejected");
     // A new comment without an anchor for the place never leaves.

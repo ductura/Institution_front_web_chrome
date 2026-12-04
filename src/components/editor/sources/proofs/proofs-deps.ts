@@ -6,7 +6,7 @@
  */
 
 import {
-  listProofs, readProofImage, uploadProof, type ProofDraft, type ProofUpload, type ProofsRead, type SourceProof,
+  listProofs, readProofImage, removeProof, uploadProof, type ProofDraft, type ProofRemoval, type ProofUpload, type ProofsRead, type SourceProof,
 } from "../../../../client/source-proofs";
 
 import { pictureOf, type ProofPicture } from "./crop";
@@ -16,6 +16,8 @@ export type ProofsDeps = {
   readonly assignmentId: string;
   readonly list: (sourceId: string) => Promise<ProofsRead>;
   readonly upload: (sourceId: string, draft: ProofDraft) => Promise<ProofUpload>;
+  /** Removes a proof; "ok" also when it was already gone. */
+  readonly remove?: (sourceId: string, proofId: string) => Promise<ProofRemoval>;
   /** The decoded JPEG of a proof; null when it cannot be read. */
   readonly picture: (proof: SourceProof) => Promise<ProofPicture | null>;
   readonly openPdf: (bytes: ArrayBuffer) => Promise<PdfPages>;
@@ -26,6 +28,7 @@ export function liveDeps(assignmentId: string): ProofsDeps {
     assignmentId,
     list: (sourceId) => listProofs(assignmentId, sourceId),
     upload: (sourceId, draft) => uploadProof(assignmentId, sourceId, draft),
+    remove: (sourceId, proofId) => removeProof(assignmentId, sourceId, proofId),
     picture: async (proof) => {
       const read = await readProofImage(proof, assignmentId, proof.sourceId);
       if (read.kind !== "ok") return null;

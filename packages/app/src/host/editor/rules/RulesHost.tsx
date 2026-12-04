@@ -10,7 +10,8 @@ import { useDialogRequest } from "../../../../../../src/components/editor/comman
 import { fill, rulesHr as t } from "./messages.hr";
 import { readRealRules, type RealRules } from "../rules-real/assignment-rules-read";
 import { setActiveProfile } from "../areas/skeleton/active-profile";
-import { AREA_ORDER, DEFAULT_PROFILE_ID, UNITS, profileById, profilesOf, unitById, type RuleProfile } from "./profiles";
+import { readStudentProfileTools } from "../../../../../../src/client/profile-tools.ts";
+import { AREA_ORDER, DEFAULT_PROFILE_ID, UNITS, profileById, profilesOf, unitById, type RuleProfile, type ToolKey } from "./profiles";
 import {
   GROUP_ORDER, cardLine, itemsOf, kindText, scopeText, setupOf, tableRow, toggleTick, toolsText, unitsByArea,
   type RuleItem, type Ticks, type WorkStats,
@@ -32,10 +33,13 @@ type Props = {
   assignmentId?: string | null;
   /** Test seam for the real-rules read. */
   readReal?: typeof readRealRules;
+  /** Test seam for the read of the assignment's tools. */
+  readTools?: typeof readStudentProfileTools;
 };
 
-export function RulesHost({ role = "student", readOnly = false, stats = null, profileId = null, assignmentId = null, readReal = readRealRules }: Props) {
+export function RulesHost({ role = "student", readOnly = false, stats = null, profileId = null, assignmentId = null, readReal = readRealRules, readTools = readStudentProfileTools }: Props) {
   const [real, setReal] = useState<RealRules | null>(null);
+  const [realTools, setRealTools] = useState<readonly ToolKey[] | null>(null);
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<View>("rules");
   const [chosen, setChosen] = useState<string>(profileById(profileId)?.id ?? DEFAULT_PROFILE_ID);
@@ -62,6 +66,13 @@ export function RulesHost({ role = "student", readOnly = false, stats = null, pr
   }, [open, assignmentId, readReal]);
 
   useEffect(() => {
+    if (!open || !assignmentId || role !== "student") return;
+    let live = true;
+    void readTools(assignmentId).then((res) => { if (live) setRealTools(res.ok ? res.tools : null); }, () => { if (live) setRealTools(null); });
+    return () => { live = false; };
+  }, [open, assignmentId, role, readTools]);
+
+  useEffect(() => {
     if (!toast) return;
     const timer = setTimeout(() => setToast(""), TOAST_MS);
     return () => clearTimeout(timer);
@@ -86,7 +97,7 @@ export function RulesHost({ role = "student", readOnly = false, stats = null, pr
         actions={<Button tone="quiet" onClick={close}>{view === "rules" ? t.faculty.close : t.faculty.done}</Button>}
       >
         {view === "rules" && profile ? (
-          <RulesList real={real} profile={profile} items={items} ticked={ticked} locked={locked} role={role} readOnly={readOnly}
+          <RulesList real={real} realTools={realTools} profile={profile} items={items} ticked={ticked} locked={locked} role={role} readOnly={readOnly}
             onTick={(key) => setTicks((current) => toggleTick(current, chosen, key))}
             onChange={() => { setUnitId(profile.unitId); setView("faculty"); }} />
         ) : null}
@@ -103,8 +114,8 @@ export function RulesHost({ role = "student", readOnly = false, stats = null, pr
   );
 }
 
-function RulesList({ real, profile, items, ticked, locked, role, readOnly, onTick, onChange }: {
-  real: RealRules | null; profile: RuleProfile; items: readonly RuleItem[]; ticked: Readonly<Record<string, boolean>>;
+function RulesList({ real, realTools, profile, items, ticked, locked, role, readOnly, onTick, onChange }: {
+  real: RealRules | null; realTools: readonly ToolKey[] | null; profile: RuleProfile; items: readonly RuleItem[]; ticked: Readonly<Record<string, boolean>>;
   locked: boolean; role: RulesRole; readOnly: boolean; onTick: (key: string) => void; onChange: () => void;
 }) {
   const done = items.filter((i) => i.state === "ok" || (i.state === "tick" && ticked[i.key]));
@@ -126,6 +137,7 @@ function RulesList({ real, profile, items, ticked, locked, role, readOnly, onTic
           <h3>{t.real.title}</h3>
           <p>{real.wordRange ? t.real.words(real.wordRange.min, real.wordRange.max) : t.real.wordsNone}</p>
           <p>{real.enabledChecks === null ? t.real.checksNone : t.real.checks(real.enabledChecks)}</p>
+          <p>{realTools ? `${t.real.tools}: ${toolsText(realTools)}.` : t.real.toolsNone}</p>
         </section>
       ) : null}
       {role === "collaborator" ? <p>{t.role.collaborator}</p> : readOnly ? <p>{t.list.readOnly}</p> : null}

@@ -13,7 +13,8 @@
  */
 import { createApi } from "./api";
 
-export type TimeMachineVersion = { kind: "checkpoint" | "submission"; revision: number; savedMinute: string };
+/** `name`: the student's own name of a saved point (a checkpoint only), 1 to 80 characters. */
+export type TimeMachineVersion = { kind: "checkpoint" | "submission"; revision: number; savedMinute: string; name?: string };
 export type TimeMachineBlock = { kind: "paragraph" | "bulletItem" | "quote" | "heading"; level?: number; change: "unchanged" | "removed" | "added"; text: string };
 export type VersionsResult = { kind: "ready"; versions: TimeMachineVersion[]; more?: true } | { kind: "signedOut" | "unavailable" };
 export type VersionResult = { kind: "ready"; revision: number; document: string } | { kind: "signedOut" | "notFound" | "unavailable" };
@@ -25,10 +26,41 @@ export async function readTimeMachineVersions(documentId: string, api = createAp
     if (!result.ok) return { kind: result.status === 401 ? "signedOut" : "unavailable" };
     return {
       kind: "ready",
-      versions: result.body.versions.map(({ kind, revision, savedMinute }) => ({ kind, revision, savedMinute })),
+      versions: result.body.versions.map((v) => {
+        const { kind, revision, savedMinute } = v;
+        const name = "name" in v ? (v as { name?: unknown }).name : undefined;
+        return { kind, revision, savedMinute, ...(typeof name === "string" && name.length > 0 && name.length <= 80 ? { name } : {}) };
+      }),
       // One page only: older versions exist when the server names where the next page starts.
       ...(result.body.nextBeforeRevision !== null ? { more: true as const } : {}),
     };
+  } catch {
+    return { kind: "unavailable" };
+  }
+}
+
+/**
+ * Names the newest saved text of the work as a point of its history (work.checkpoints.post). "saved" and
+ * "alreadySaved" carry the revision the point is; "noSavedRevision" means nothing is saved on the server yet,
+ * so no point was made. A point made after the work was submitted is not listed by the versions read, which is
+ * why the caller reads the list again before it says the point is there.
+ */
+export type CheckpointResult =
+  | { kind: "saved" | "alreadySaved"; revision: number }
+  | { kind: "noSavedRevision" | "signedOut" | "unavailable" };
+
+export async function postTimeMachineCheckpoint(documentId: string, name: string, api = createApi()): Promise<CheckpointResult> {
+  const trimmed = name.trim();
+  if (trimmed.length < 1 || trimmed.length > 80) return { kind: "unavailable" };
+  try {
+    const result = await api("work.checkpoints.post", { params: { documentId }, query: undefined, body: { name: trimmed } });
+    if (!result.ok) return { kind: result.status === 401 ? "signedOut" : "unavailable" };
+    const body = result.body as { outcome?: unknown; revision?: unknown };
+    if (body.outcome === "no_saved_revision") return { kind: "noSavedRevision" };
+    if ((body.outcome === "saved" || body.outcome === "already_saved") && Number.isSafeInteger(body.revision) && (body.revision as number) >= 1) {
+      return { kind: body.outcome === "saved" ? "saved" : "alreadySaved", revision: body.revision as number };
+    }
+    return { kind: "unavailable" };
   } catch {
     return { kind: "unavailable" };
   }
