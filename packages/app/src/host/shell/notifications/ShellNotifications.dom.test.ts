@@ -111,6 +111,60 @@ describe("ShellNotifications over the server's archive", () => {
     expect(order).toEqual(["archive start", "archive end", "restore"]);
   });
 
+  it("runs two quick changes of the muted kinds one after the other, so Poništi leaves the kind unmuted", async () => {
+    const order: string[] = [];
+    let release: () => void = () => {};
+    const gate = new Promise<void>((done) => { release = done; });
+    let kept: string[] = [];
+    const { transport } = server(204);
+    await mount({
+      ...transport,
+      mutedKinds: async () => { order.push("read"); return { ok: true, body: { kinds: [...kept] } }; },
+      setMutedKinds: async (kinds) => {
+        order.push(`put ${kinds.join(",") || "-"}`);
+        if (order.filter((o) => o.startsWith("put")).length === 1) await gate;
+        kept = [...kinds];
+        return { ok: true, body: { kinds: kept } };
+      },
+    });
+    order.length = 0;
+    act(() => button("Mogućnosti: Novi komentar uz rad").click());
+    act(() => button("Ne prikazuj komentare").click());
+    act(() => button("Poništi").click());
+    await flush();
+    expect(order).toEqual(["read", "put comment_posted"]);
+    release();
+    await flush();
+    expect(order).toEqual(["read", "put comment_posted", "read", "put -"]);
+    expect(kept).toEqual([]);
+  });
+
+  it("keeps an archive that waits for the server when a refresh lands meanwhile, so Poništi still restores it", async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((done) => { release = done; });
+    const calls: string[] = [];
+    let archivedAt: string | null = null;
+    const { transport } = server(204);
+    await mount({
+      ...transport,
+      list: async () => ({ ok: true, body: { notifications: [{ ...row, archivedAt }], nextBefore: null } }),
+      archive: async () => { calls.push("archive"); await gate; archivedAt = "2026-12-04T08:00:00.000Z"; return { ok: true, body: undefined }; },
+      restore: async () => { calls.push("restore"); archivedAt = null; return { ok: true, body: undefined }; },
+    });
+    act(() => button("Mogućnosti: Novi komentar uz rad").click());
+    act(() => button("Arhiviraj obavijest").click());
+    expect(views()[3]).toBe("Arhivirano (1)");
+    // The tab becomes visible again: the list is read while the server still shows the line as not archived.
+    act(() => { document.dispatchEvent(new Event("visibilitychange")); });
+    await flush();
+    expect(views()[3]).toBe("Arhivirano (1)");
+    act(() => button("Poništi").click());
+    release();
+    await flush();
+    expect(calls).toEqual(["archive", "restore"]);
+    expect(views()[3]).toBe("Arhivirano");
+  });
+
   it("removes the old notification keys from the browser and leaves the others", () => {
     localStorage.setItem("ductura.obavijesti.skriveno:p1", "{}");
     localStorage.setItem("ductura.obavijesti.odgodeno", "{}");

@@ -61,6 +61,12 @@ export default function ShellNotifications({ base, transport, owner }: { base: B
   const chains = useRef(new Map<string, Promise<unknown>>());
   const stateRef = useRef(state);
   stateRef.current = state;
+  // Changes of archive fields still waiting for the server, by id: a refresh that lands meanwhile must not overwrite them.
+  const pending = useRef(new Map<string, { change: Archived; count: number }>());
+  // Reading and replacing the muted kinds is one chain, so two quick changes (or an undo) never cross each other.
+  const muteChain = useRef<Promise<unknown>>(Promise.resolve());
+  const mutePending = useRef(0);
+  const confirmedMuted = useRef<readonly string[]>([]);
 
   const refresh = useCallback(async () => {
     const [read, questionnaires, mentorship, muted] = await Promise.all([
@@ -68,8 +74,10 @@ export default function ShellNotifications({ base, transport, owner }: { base: B
     ]);
     if (!alive.current) return;
     dispatch({ read, questionnaires, mentorship });
-    // A failed read of the muted kinds keeps the last confirmed set.
-    if (muted !== null) dispatch({ muted });
+    // The changes still waiting for the server stay on top of what this read brought.
+    pending.current.forEach(({ change }, id) => dispatch({ archive: { ids: [id], change } }));
+    // A failed read of the muted kinds keeps the last confirmed set; so does a read that lands while a change of it is on its way.
+    if (muted !== null && mutePending.current === 0) { confirmedMuted.current = muted; dispatch({ muted }); }
   }, [inbox]);
 
   useEffect(() => {
@@ -130,16 +138,22 @@ export default function ShellNotifications({ base, transport, owner }: { base: B
     const known = ids.filter((id) => before.has(id) && stateRef.current.items.find((n) => n.id === id)?.archivable === true);
     if (known.length === 0) return;
     dispatch({ archive: { ids: known, change } });
+    known.forEach((id) => pending.current.set(id, { change, count: (pending.current.get(id)?.count ?? 0) + 1 }));
     void Promise.all(known.map((id) => {
       const after = (chains.current.get(id) ?? Promise.resolve()).then(() => archiveStep(inbox, step, id, change.snoozedUntil ?? undefined));
       chains.current.set(id, after.catch(() => undefined));
       return after;
     })).then((results) => {
+      known.forEach((id) => {
+        const left = (pending.current.get(id)?.count ?? 1) - 1;
+        if (left <= 0) pending.current.delete(id);
+        else pending.current.set(id, { change: pending.current.get(id)!.change, count: left });
+      });
       if (!alive.current) return;
       results.forEach((result, at) => {
         const id = known[at];
         const prior = id === undefined ? undefined : before.get(id);
-        if (result.kind !== "done" && id !== undefined && prior !== undefined) dispatch({ archive: { ids: [id], change: prior } });
+        if (result.kind !== "done" && id !== undefined && prior !== undefined && !pending.current.has(id)) dispatch({ archive: { ids: [id], change: prior } });
       });
       void refresh();
     });
@@ -163,13 +177,22 @@ export default function ShellNotifications({ base, transport, owner }: { base: B
         const server = serverKindOf[kind];
         const shown = stateRef.current.muted;
         dispatch({ muted: muted ? [...new Set([...shown, server])] : shown.filter((k) => k !== server) });
-        // The PUT replaces the whole set, so the set the server keeps is read first; if that fails nothing is replaced.
-        void readMutedKinds(inbox).then((kept) => {
+        mutePending.current += 1;
+        // The PUT replaces the whole set, so the set the server keeps is read first, inside the chain; if that fails nothing is replaced.
+        const run = async () => {
+          const kept = await readMutedKinds(inbox);
           if (kept === null) return undefined;
           const next = muted ? [...new Set([...kept, server])] : kept.filter((k) => k !== server);
           return writeMutedKinds(inbox, next);
-        }).then((confirmed) => {
-          if (alive.current) dispatch({ muted: confirmed ?? shown });
+        };
+        muteChain.current = muteChain.current.then(run, run).then((confirmed) => {
+          mutePending.current -= 1;
+          if (confirmed !== null && confirmed !== undefined) confirmedMuted.current = confirmed;
+          // Only the last change of the chain shows its answer; the earlier ones leave the screen to it.
+          if (alive.current && mutePending.current === 0) dispatch({ muted: confirmedMuted.current });
+        }, () => {
+          mutePending.current -= 1;
+          if (alive.current && mutePending.current === 0) dispatch({ muted: confirmedMuted.current });
         });
       },
     };
