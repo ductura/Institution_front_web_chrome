@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Button, Dialog, Select, TextArea, TextField } from "@ductura/ui";
+import { Button, Dialog, SearchField, Select, TextArea, TextField } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { goToSignIn } from "../../../../../../src/client/api";
@@ -13,6 +13,7 @@ import {
   type BankEntry, type BankInput, type BankKind, type CommentBankPort,
 } from "../comment-bank/model";
 import { commentBankMessages as kinds } from "../comment-bank/messages.hr";
+import row from "../comment-bank/bank.module.css";
 import { bankPageMessages as text } from "./messages.hr";
 import { BANK_MAX, BANK_PATH, bankHasRoom, withEntry, withoutEntry } from "./model";
 
@@ -128,7 +129,7 @@ export default function BankPage({ port = unavailablePort, leave }: { port?: Com
         return (
           <section className="card" aria-label={text.title} data-testid="banka-stranica">
             <p className="note" data-testid="banka-broj">{text.countLabel}: {text.count(all.length, BANK_MAX)}</p>
-            <TextField type="search" label={text.search} value={query} onChange={(e) => setQuery(e.target.value)} />
+            <SearchField fill label={text.search} value={query} onChange={setQuery} />
             <Select label={text.kindFilter} value={kindFilter ?? ""} placeholder={text.allKinds}
               options={BANK_KINDS.map((value) => ({ value, label: kinds.kinds[value] }))}
               onChange={(e) => setKindFilter(e.target.value === "" ? null : (e.target.value as BankKind))} />
@@ -136,14 +137,16 @@ export default function BankPage({ port = unavailablePort, leave }: { port?: Com
               : shown.length === 0 ? <p className="note" data-testid="banka-nema">{text.noMatch}</p> : (
                 <ul className="list" role="list">
                   {shown.map((entry) => (
-                    <li key={entry.id} className="item" data-testid="banka-unos">
+                    <li key={entry.id} className={`item ${row.row}`} data-testid="banka-unos">
                       {editing === entry.id ? (
                         <EntryForm initial={entry} busy={busy} onSubmit={(input) => void change(entry.id, input)} onCancel={() => setEditing(null)} />
                       ) : (
                         <>
-                          <span className="title">{entry.title}{entry.label === null ? "" : ` (${entry.label})`}</span>
-                          <span className="note">{entry.body}</span>
-                          <div className="acts">
+                          <span className={row.text}>
+                            <span className={`title ${row.title}`}>{entry.title}{entry.label === null ? "" : ` (${entry.label})`}</span>
+                            <span className={`note ${row.body}`}>{entry.body}</span>
+                          </span>
+                          <div className={`acts ${row.acts}`}>
                             <Button tone="secondary" size="small" busy={busy} onClick={() => setEditing(entry.id)}>{text.edit}</Button>
                             <Button tone="secondary" size="small" busy={busy} onClick={() => setConfirming(entry)}>{text.remove}</Button>
                           </div>

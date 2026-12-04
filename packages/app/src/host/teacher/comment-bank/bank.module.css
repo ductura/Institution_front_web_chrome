@@ -1,0 +1,17 @@
+/* The comment bank's entries as the card rows of Moji zadaci (Daniel 4. 12.): the global `.list > .item` is the glass,
+   here only the row: the text on the left, the actions on the right. The actions wrap under the text wherever the
+   row is narrow (a phone, the work page's side column), so the text never gets squeezed. */
+li.row {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px;
+  padding: 8px 12px 8px 14px; border-radius: var(--radius-control);
+}
+.text { flex: 1 1 16rem; display: grid; gap: 2px; min-width: 0; }
+.title { font-weight: 600; overflow-wrap: anywhere; }
+.body { margin: 0; color: var(--ink-2); overflow-wrap: anywhere; }
+.acts { flex: 0 1 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* An entry being edited takes the whole row. */
+li.row > [role="group"] { flex: 1 1 100%; display: grid; gap: 12px; }
+@media (max-width: 640px) {
+  .acts { flex: 1 1 100%; }
+  .acts > * { flex: 1 1 auto; }
+}
