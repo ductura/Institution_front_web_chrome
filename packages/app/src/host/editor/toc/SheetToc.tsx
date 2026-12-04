@@ -16,10 +16,20 @@ import styles from "./SheetToc.module.css";
 
 export type SheetTocLine = { readonly key: string; readonly number: string; readonly title: string; readonly level: number };
 
-/** The caption of the box (prototype `.tkind`): "{kind}, {institution}", a part that is missing left out, null when both are. Comma, never a dot. */
+/** The caption of the box (prototype `.tkind`): "{kind} · {institution}" as the prototype writes it (the editor follows the
+ *  prototype, not DIZAJN-PRAVILA; Daniel 3. 12.), a part that is missing left out, null when both are. */
 export function tocCaption(kind: string | undefined, institution: string | null): string | null {
   const parts = [kind, institution ?? undefined].filter((part): part is string => part !== undefined && part.trim() !== "");
-  return parts.length === 0 ? null : parts.join(", ");
+  return parts.length === 0 ? null : parts.join(" · ");
+}
+
+/** "Literatura" (prototype `jumpBib`): the list of sources under the text, when the sheet shows it. */
+function jumpToLiterature() {
+  const bib = document.getElementById("bib");
+  if (!bib) return;
+  bib.scrollIntoView({ block: "start" });
+  if (!bib.hasAttribute("tabindex")) bib.setAttribute("tabindex", "-1");
+  bib.focus({ preventScroll: true });
 }
 
 /** The box itself, from its lines; `onSelect` gets the heading's block id. */
@@ -27,8 +37,8 @@ export function SheetTocBox({ lines, onSelect, caption = null }: { lines: readon
   return (
     <>
     <nav className={styles.box} aria-label={t.sheetLabel} data-sheet-toc="">
-      <h2 className={styles.title}>{t.sheetTitle}</h2>
       {caption === null ? null : <p className={styles.tkind}>{caption}</p>}
+      <h2 className={styles.title}>{t.sheetTitle}</h2>
       {lines.length === 0 ? <p className={styles.note}>{t.sheetEmpty}</p> : (
         <ol className={styles.list}>
           {lines.map((line) => (
@@ -42,6 +52,7 @@ export function SheetTocBox({ lines, onSelect, caption = null }: { lines: readon
           ))}
         </ol>
       )}
+      <button type="button" className={styles.line} onClick={jumpToLiterature}><span className={styles.text}>{t.sheetLiterature}</span></button>
       <p className={styles.note}>{t.sheetNote}</p>
     </nav>
     {/* The contents is a page of its own on the paged sheet; the gap after it is drawn only there. */}

@@ -419,7 +419,8 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     expect(paper.radius).toBe("0px");
     expect(paper.shadow).toBe("none");
     expect(paper.width).toBeGreaterThanOrEqual(380);
-    expect(await sheet.locator(":scope > h1").evaluate((h) => getComputedStyle(h).fontSize)).toBe("25px");
+    // The prototype's phone rule (editor.css 312, 25 px) is overridden by the later `#ed h1` (676, 29 px × tz), so it draws 29 px.
+    expect(await sheet.locator(":scope > h1").evaluate((h) => getComputedStyle(h).fontSize)).toBe("29px");
     const para = await editor.evaluate((pm) => { const p = document.createElement("p"); p.textContent = "Izmišljen tekst"; pm.appendChild(p); const c = getComputedStyle(p); const r = { align: c.textAlign, hyphens: c.hyphens }; p.remove(); return r; });
     expect(para).toEqual({ align: "left", hyphens: "manual" });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

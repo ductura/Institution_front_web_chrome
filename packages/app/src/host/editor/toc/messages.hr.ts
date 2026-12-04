@@ -12,6 +12,7 @@ export const tocHr = {
   // ED-71: "Sadržaj na listu" (prototype features.js `#toc .tocbox`).
   sheetTitle: "Sadržaj",
   sheetEmpty: "Rad još nema naslova.",
-  sheetNote: "Složeno iz naslova.",
+  sheetNote: "Složeno iz naslova i opisa prikaza.",
+  sheetLiterature: "Literatura",
   sheetLabel: "Sadržaj na listu",
 } as const;

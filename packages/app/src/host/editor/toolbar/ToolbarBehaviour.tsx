@@ -3,7 +3,7 @@
 // WEB-2131 (par-e-traka): the behaviour around the @ductura/ui toolbar: the tool tip, the look of the buttons,
 // "Više" and the customise dialog, the context button, the quick bar on a phone and the text size. The shell hands
 // in the editor's state and commands; nothing here reads or writes the document.
-import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { Button, ContextMenu, Dialog, EditorToolbar, type EditorToolbarGroup, type MenuEntry, type MenuPoint } from "@ductura/ui";
 
@@ -23,15 +23,6 @@ import styles from "./ToolbarBehaviour.module.css";
 const MORE_ID = "more";
 export const ToolbarMenuLayer = createContext<HTMLElement | null>(null);
 export const CloseToolbarOverflow = createContext<(() => void) | null>(null);
-const PHONE = "(max-width: 640px)";
-const phoneMedia = () => typeof window.matchMedia === "function" ? window.matchMedia(PHONE) : null;
-const onPhone = () => phoneMedia()?.matches ?? false;
-const subscribePhone = (change: () => void) => {
-  const media = phoneMedia();
-  if (!media) return () => {};
-  media.addEventListener("change", change);
-  return () => media.removeEventListener("change", change);
-};
 
 /** The tool tip: a mouse shows it after a pause, the keyboard on focus, a touch held down. One layer for the whole toolbar. */
 function useToolTip(wrap: RefObject<HTMLDivElement | null>, lookup: (label: string) => { id: string; name: string; shortcut?: string } | null) {
@@ -197,7 +188,10 @@ export type ToolbarBehaviourProps = {
   onContextAction?: (id: ContextAction) => void;
   /** ED-31: context actions the shell cannot run yet. */
   hideContext?: readonly ContextAction[];
-  /** The student's remaining tools move together into Više on a phone. */
+  /**
+   * The student's remaining tools, in the row after the formatting tools. On a phone too they fold one by one into
+   * Više by weight, as the prototype's fit() at every width (ED-CIJELI), with the phone's 44 px targets.
+   */
   overflowTools?: ReactNode;
 };
 
@@ -287,36 +281,19 @@ function useFold(wrap: RefObject<HTMLDivElement | null>, on: boolean, groups: re
 /** The toolbar with its tool tips, look, Više, customising and context button. */
 export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], fit = false, label, place = { kind: "text" }, editable, intro = "write", onContextAction, hideContext, overflowTools }: ToolbarBehaviourProps) {
   const wrap = useRef<HTMLDivElement>(null);
-  const moreButton = useRef<HTMLButtonElement>(null);
-  const overflow = useRef<HTMLDivElement>(null);
-  const overflowId = useId();
-  const phone = useSyncExternalStore(subscribePhone, onPhone, () => false);
-  const compact = phone && overflowTools !== undefined;
   const [customising, setCustomising] = useState(false);
   const [readingOpen, setReadingOpen] = useState(false);
   const [moreAt, setMoreAt] = useState<MenuPoint | null>(null);
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const [mobileTop, setMobileTop] = useState<number | null>(null);
-  const [menuLayer, setMenuLayer] = useState<HTMLDivElement | null>(null);
-  const folded = useFold(wrap, fit, groups, prefs, !compact);
+  const folded = useFold(wrap, fit, groups, prefs, true);
   const arranged = arrangeToolbar(groups, prefs, fit ? folded.filter((id) => !id.startsWith("row:")) : collapsed);
-  const rowFolded = fit && !compact ? folded.filter((id) => id.startsWith("row:")) : [];
+  const rowFolded = fit ? folded.filter((id) => id.startsWith("row:")) : [];
   const moreGroup: EditorToolbarGroup = { id: "more", label: t.more, actions: [{
     // ED-CIJELI: the prototype's `#tbMore` is three dots with its small ▾ (toolbar2.js 79).
-    id: MORE_ID, label: t.more, icon: "chevronDown", visual: toolbarGlyph("more"),
-    popup: compact ? "dialog" : undefined,
-    expanded: compact ? mobileOpen : undefined,
-    controls: compact ? overflowId : undefined,
+    id: MORE_ID, label: t.more, icon: "chevronDown", visual: toolbarGlyph("more"), popup: "menu",
     onSelect: () => {
       const button = wrap.current?.querySelector<HTMLButtonElement>(`button[aria-label="${t.more}"]`);
-      moreButton.current = button ?? null;
       button?.focus();
       const b = button?.getBoundingClientRect();
-      if (compact && overflow.current) {
-        setMobileTop(b?.bottom ?? 0);
-        overflow.current.togglePopover();
-        return;
-      }
       setMoreAt(b ? { x: b.left, y: b.bottom } : { x: 0, y: 0 });
     },
   }] };
@@ -385,14 +362,9 @@ export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], f
     { id: "reading-settings", label: readingSettingsHr.menu },
     { id: "customise", label: t.customise },
   ];
-  const closeMore = () => {
-    setMoreAt(null);
-    if (overflow.current?.matches(":popover-open")) overflow.current.hidePopover();
-    setMobileTop(null);
-  };
+  const closeMore = () => setMoreAt(null);
   const selectMore = (id: string) => {
     closeMore();
-    if (compact) moreButton.current?.focus();
     if (id === "customise") return setCustomising(true);
     if (id === "reading-settings") return setReadingOpen(true);
     const rowTool = foldedRowTools(wrap.current, rowFolded).find((tool) => rowToolKey(tool) === id);
@@ -409,66 +381,18 @@ export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], f
     return () => toolbar.removeEventListener("ductura:customise-toolbar", openCustomise);
   }, []);
 
-  useEffect(() => {
-    if (compact) return;
-    setMobileOpen(false);
-    setMobileTop(null);
-  }, [compact]);
-
-  useEffect(() => {
-    if (!compact || mobileTop === null) return;
-    const frame = requestAnimationFrame(() => overflow.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus());
-    return () => cancelAnimationFrame(frame);
-  }, [compact, mobileTop]);
-
   return (
     <>
-    <div ref={wrap} className={styles.wrap} data-look={prefs.look} data-compact={compact || undefined} data-show-more={arranged.more.length + rowFolded.length > 0}>
+    <div ref={wrap} className={styles.wrap} data-look={prefs.look} data-show-more={arranged.more.length + rowFolded.length > 0}>
       <EditorToolbar groups={drawn} label={label} />
-      {compact ? (
-          <div ref={overflow} id={overflowId} className={styles.overflow} role="dialog" aria-label={t.more} popover="auto"
-            style={{ insetBlockStart: mobileTop ?? 0 }}
-            onToggle={(event) => {
-              const open = event.currentTarget.matches(":popover-open");
-              setMobileOpen(open);
-              if (!open) setMobileTop(null);
-            }}
-            onClick={(event) => {
-              if (!event.currentTarget.matches(":popover-open") || !(event.target instanceof Element)) return;
-              if (event.target.closest('[data-find-open], [data-print-open], [role="menuitem"]:not([aria-disabled="true"]), [data-tool="focus"]')) {
-                closeMore();
-                if (!event.target.closest('[data-find-open]')) moreButton.current?.focus();
-              }
-            }}
-            onKeyDown={(event) => {
-              if (event.key !== "Escape" || event.defaultPrevented) return;
-              event.preventDefault();
-              closeMore();
-              moreButton.current?.focus();
-            }}>
-            <div className={styles.overflowContent}>
-              {moreItems.map((item) => <Button key={item.id} tone="quiet" disabled={item.disabled} onClick={() => selectMore(item.id)}>{item.label}</Button>)}
-              <CloseToolbarOverflow.Provider value={closeMore}>
-                <ToolbarMenuLayer.Provider value={menuLayer}>
-                  {context}
-                  {overflowTools}
-                </ToolbarMenuLayer.Provider>
-              </CloseToolbarOverflow.Provider>
-            </div>
-            <div ref={setMenuLayer} />
-          </div>
-      ) : (
-        <>
-          {context}
-          <ContextMenu anchor={moreAt} entries={moreItems.map((item): MenuEntry => ({ kind: "item", ...item }))}
-            label={t.more} onClose={closeMore} onSelect={selectMore} />
-        </>
-      )}
+      {context}
+      <ContextMenu anchor={moreAt} entries={moreItems.map((item): MenuEntry => ({ kind: "item", ...item }))}
+        label={t.more} onClose={closeMore} onSelect={selectMore} />
       {tip}
       <ReadingSettingsDialog open={readingOpen} store={readingStore()} onClose={() => setReadingOpen(false)} />
       <CustomiseToolbarDialog open={customising} groups={groups} prefs={prefs} intro={intro} onChange={onPrefs} onClose={() => setCustomising(false)} />
     </div>
-    {!compact && overflowTools}
+    {overflowTools}
     </>
   );
 }

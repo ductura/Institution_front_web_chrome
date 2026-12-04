@@ -43,7 +43,7 @@ test("ED-71: Sadržaj na listu shows and hides the contents on the sheet, Prvi r
   await page.getByRole("menuitem", { name: "Sadržaj na listu" }).click();
   await expect(box).toBeVisible();
   await expect(box.getByRole("heading", { name: "Sadržaj" })).toBeVisible();
-  await expect(box).toContainText("Složeno iz naslova.");
+  await expect(box).toContainText("Složeno iz naslova i opisa prikaza.");
 
   const results = await new AxeBuilder({ page }).include('[data-sheet-toc]').withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   expect(results.violations).toEqual([]);

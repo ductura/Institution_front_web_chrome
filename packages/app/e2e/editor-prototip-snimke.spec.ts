@@ -2,7 +2,7 @@
 // widths of the SPREMAN evidence (1440, 1250, 1050, 400). A tool, not a check: it runs only with SNIMKE set and
 // writes the pairs to test-results/snimke. The app opens the shared v4 fixture through the invented server, as in
 // editor-table-bar.spec.ts. Every value is invented.
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { dirname, extname, join } from "node:path";
 
@@ -40,12 +40,27 @@ async function openApp(page: Page) {
   await page.goto(`/aplikacija/rad/${T1}`);
   await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
   await skipGuide(page);
-  // The same caret as the prototype's freshly made editor: at the start, on the title page, outside every chapter
-  // (its panels then say "Kursor nije u poglavlju"); the app's load leaves it at the end of the loaded text.
-  await page.evaluate(() => {
-    const view = document.querySelector(".ProseMirror") as unknown as { editor?: { commands: { setTextSelection: (at: number) => boolean } } };
-    view.editor?.commands.setTextSelection(1);
-  });
+  await caretInFirstParagraph(page, "app");
+}
+
+/**
+ * The same caret in both: in the first plain paragraph, without scrolling. The two documents begin differently (the
+ * prototype's with its "Naslov rada" heading, the app's with a chapter, its title being the work's), so a caret at the
+ * start would show the chapter's context button (toolbar2.js ctx: a heading above level 1) in the app alone.
+ */
+async function caretInFirstParagraph(page: Page, which: "app" | "prototype") {
+  await page.evaluate((w) => {
+    type Ed = { state: { doc: { descendants: (f: (n: { type: { name: string } }, pos: number) => boolean | void) => void } }; commands: { setTextSelection: (at: number) => boolean } };
+    const ed = w === "prototype"
+      ? (window as unknown as { DU: { editor: Ed } }).DU.editor
+      : (document.querySelector(".ProseMirror") as unknown as { editor: Ed }).editor;
+    let at = -1;
+    ed.state.doc.descendants((node, pos) => {
+      if (at < 0 && node.type.name === "paragraph") at = pos + 1;
+      return at < 0;
+    });
+    if (at > 0) ed.commands.setTextSelection(at);
+  }, which);
 }
 const TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".txt": "text/plain", ".wasm": "application/wasm" };
 
@@ -66,11 +81,29 @@ async function openPrototype(page: Page) {
   await page.goto(`${PROTOTYPE_ORIGIN}/index.html`);
   await page.waitForFunction(() => Boolean((window as unknown as { DU?: { editor?: unknown } }).DU?.editor), undefined, { timeout: 20_000 });
   // The prototype opens its own first-steps guide; the app skips its guide too (skipGuide).
+  // It opens a moment after the boot, so wait for it rather than look once.
   const skip = page.getByRole("button", { name: "Preskoči vodič" });
-  if (await skip.isVisible()) await skip.click();
+  if (await skip.waitFor({ timeout: 3_000 }).then(() => true, () => false)) await skip.click();
+  await expect(skip).toBeHidden();
+  await caretInFirstParagraph(page, "prototype");
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(500);
   expect(errors, "the prototype boots without errors").toEqual([]);
+}
+
+/** The tool row's controls as `name x+width`, left to right, to diff the two rows by number (written next to the shots). */
+async function rowControls(page: Page): Promise<string> {
+  return page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>("button, select")]
+      .map((el) => ({ el, box: el.getBoundingClientRect() }))
+      .filter(({ box }) => box.width > 0 && box.top >= 46 && box.bottom <= 96)
+      .sort((a, b) => a.box.left - b.box.left)
+      .map(({ el, box }) => {
+        const name = (el.getAttribute("aria-label") ?? el.getAttribute("title") ?? el.textContent ?? "").trim().slice(0, 18);
+        return `${name} ${Math.round(box.left)}+${Math.round(box.width)}`;
+      })
+      .join("\n"),
+  );
 }
 
 test.setTimeout(90_000);
@@ -80,9 +113,11 @@ for (const width of [1440, 1250, 1050, 400]) {
     await page.setViewportSize({ width, height: 900 });
     await openPrototype(page);
     await page.screenshot({ path: join(OUT, `${width}-prototip.png`) });
+    const prototypeRow = await rowControls(page);
     await openApp(page);
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(800);
     await page.screenshot({ path: join(OUT, `${width}-aplikacija.png`) });
+    await writeFile(join(OUT, `${width}-red.txt`), `PROTOTIP\n${prototypeRow}\n\nAPLIKACIJA\n${await rowControls(page)}\n`);
   });
 }

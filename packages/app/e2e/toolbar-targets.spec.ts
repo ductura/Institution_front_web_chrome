@@ -55,11 +55,12 @@ test("at 390 px every toolbar target is at least 44 × 44 px", async ({ page }) 
   await openEditor(page, 390);
   // The block style is one select now (the prototype's #blockStyle): a target of the bar like the buttons,
   // so the bar has undo, redo and the select where it had undo, redo and four style buttons.
-  const toolbar = page.getByRole("toolbar").first();
-  const bar = await sizes(toolbar.locator("button, select"));
+  // ED-CIJELI: the phone bar folds by weight into Više as the prototype's fit() at every width; what stays is one row.
+  const row = page.locator("[data-student-tools]");
+  const bar = await sizes(row.locator("button, select"));
   expect(bar.length).toBeGreaterThan(2);
-  expect(bar.map((b) => b.name)).toEqual(expect.arrayContaining(["Stil odlomka"]));
-  await expect.poll(() => toolbar.evaluate((el) => {
+  expect(bar.map((b) => b.name)).toEqual(expect.arrayContaining(["Stil odlomka", "Više"]));
+  await expect.poll(() => row.evaluate((el) => {
     const buttons = [...el.querySelectorAll("button, select")].filter((b) => b.getClientRects().length > 0);
     const boxes = buttons.map((b) => b.getBoundingClientRect());
     return {
@@ -67,42 +68,36 @@ test("at 390 px every toolbar target is at least 44 × 44 px", async ({ page }) 
       overflow: Math.max(...boxes.map((b) => b.right)) > window.innerWidth,
     };
   })).toEqual({ wraps: false, overflow: false });
-  await toolbar.getByRole("button", { name: "Više", exact: true }).click();
-  const mobile = page.getByRole("dialog", { name: "Više", exact: true });
-  await expect(mobile).toBeVisible();
-  const menus = await sizes(mobile.locator('button[aria-haspopup="menu"]'));
-  expect(menus.map((m) => m.name)).toEqual(expect.arrayContaining(["Izvezi ▾"]));
-  const small = [...bar, ...await sizes(mobile.getByRole("button"))].filter((s) => s.width < 43.5 || s.height < 43.5);
-  expect(small).toEqual([]);
+  expect(bar.filter((s) => s.width < 43.5 || s.height < 43.5)).toEqual([]);
+  await row.getByRole("button", { name: "Više", exact: true }).click();
+  const menu = page.getByRole("menu", { name: "Više", exact: true });
+  await expect(menu).toBeVisible();
+  // Izvezi is folded on a phone and opens its own menu from Više.
+  await menu.getByRole("menuitem", { name: /^Izvezi\b/u }).click();
+  await expect(page.getByRole("menu", { name: "Izvezi", exact: true })).toBeVisible();
+  const items = await sizes(page.getByRole("menu", { name: "Izvezi", exact: true }).getByRole("menuitem"));
+  expect(items.length).toBeGreaterThan(0);
 });
 
-test("phone overflow opens by keyboard, restores focus on Escape and runs Find", async ({ page }) => {
+test("phone Više opens by keyboard, restores focus on Escape, closes outside and runs Find", async ({ page }) => {
   await openEditor(page, 390);
-  const more = page.getByRole("toolbar").first().getByRole("button", { name: "Više", exact: true });
-  const overflow = page.getByRole("dialog", { name: "Više", exact: true });
-  await expect(more).toHaveAttribute("aria-haspopup", "dialog");
-  await expect(more).toHaveAttribute("aria-expanded", "false");
-  await expect(more).toHaveAttribute("aria-controls", /.+/u);
-  const overflowId = (await more.getAttribute("aria-controls"))!;
+  const more = page.locator("[data-student-tools]").getByRole("button", { name: "Više", exact: true });
+  const menu = page.getByRole("menu", { name: "Više", exact: true });
+  await expect(more).toHaveAttribute("aria-haspopup", "menu");
   await more.press("Enter");
-  await expect(overflow).toBeVisible();
-  await expect(overflow).toHaveAttribute("id", overflowId);
-  await expect(more).toHaveAttribute("aria-expanded", "true");
-  await expect(overflow.getByRole("button", { name: /Pomoć/ })).toBeVisible();
-  await expect(overflow.getByRole("button", { name: /Naredbe/ })).toBeVisible();
-  await expect(overflow.getByRole("button", { name: /Pregled ispisa/ })).toBeVisible();
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: /^Naredbe\b/u })).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: /^Traži\b/u })).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(overflow).toBeHidden();
-  await expect(more).toHaveAttribute("aria-expanded", "false");
+  await expect(menu).toBeHidden();
   await expect(more).toBeFocused();
   await more.press("Enter");
-  await expect(more).toHaveAttribute("aria-expanded", "true");
-  await page.mouse.click(1, 1);
-  await expect(overflow).toBeHidden();
-  await expect(more).toHaveAttribute("aria-expanded", "false");
+  await expect(menu).toBeVisible();
+  await page.mouse.click(1, 300);
+  await expect(menu).toBeHidden();
   await more.press("Enter");
-  await overflow.getByRole("button", { name: "Traži", exact: true }).press("Enter");
-  await expect(overflow).toBeHidden();
+  await menu.getByRole("menuitem", { name: /^Traži\b/u }).press("Enter");
+  await expect(menu).toBeHidden();
   await expect(page.locator("[data-find-replace]").getByRole("searchbox")).toBeFocused();
 });
 

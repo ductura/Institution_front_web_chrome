@@ -73,6 +73,11 @@
 /* The editor look sizes its buttons by --target (44 px below 1051 px); the prototype's `.ib` is 36 px, 44 px from 640 down. */
 :global(:root[data-editor-look]) .top.top.top > :is(button[data-shell-icon="rail"], .onlyNarrow, button:last-of-type:not([data-shell-icon])) {
   inline-size: 36px; block-size: 36px; min-inline-size: 0; min-block-size: 0; padding: 0; justify-content: center; border-radius: var(--radius-control);
+  /* `.ib` has no fill or frame at rest (editor.css 57); the shared quiet button's 6 % fill is not the prototype's. */
+  border-color: transparent; background: transparent; box-shadow: none;
+}
+:global(:root[data-editor-look]) .top.top.top > :is(button[data-shell-icon="rail"], .onlyNarrow, button:last-of-type:not([data-shell-icon])):hover {
+  background: var(--hover); border-color: transparent; color: var(--ink);
 }
 .top > :is(.onlyMid, button:last-of-type:not([data-shell-icon])) { inset-inline-end: 14px; }
 
