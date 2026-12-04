@@ -1,7 +1,5 @@
 "use client";
 
-import { Button } from "@ductura/ui";
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { appHref } from "../../../../../../src/components/index.ts";
@@ -10,20 +8,17 @@ import { readMyWorks, type WorksRead } from "../read/works.ts";
 import { createApi, signInHref } from "../../../../../../src/client/api.ts";
 import { withMentoredAssignments } from "../../../../../../src/components/student/mentored-assignments.ts";
 
-import { nextPath, type Base } from "../../../bases";
 import { LoadAlert } from "../../states/States";
 import { StudentDenied } from "../read/denied";
 import { useHost } from "../../context";
 import { CodeCard, CodeForm } from "./CodeForm";
-import { DeadlinesExport } from "./DeadlinesExport";
-import { TasksDesk } from "./TasksDesk";
-import { protoDateTime, protoToday } from "./format";
+import { useStoredChoice } from "./stored";
+import { TasksDesk, TasksSkeleton } from "./TasksDesk";
 import styles from "./Home.module.css";
 import { homeText as t } from "./messages.hr";
 import { readHomeExtras, serverHistory } from "../courses/read";
-import { continueRow, coursesWithoutTask, flatRows, rowRoute, type Extras, type Order, type RowKind } from "./model";
+import { coursesWithoutTask, flatRows, ORDERS, type Extras, type Order, type RowKind } from "./model";
 
-const dueText = protoDateTime;
 const CLOCK_REFRESH_MS = 30_000;
 
 function useHomeClock(): number | null {
@@ -49,13 +44,10 @@ function useHomeClock(): number | null {
   return now;
 }
 
-function Hero({ now }: { now: number | null }) {
-  const today = now === null ? "" : protoToday(new Date(now));
+function Hero() {
   return (
     <div className={styles.hero}>
-      <span className={styles.meta}>{today}</span>
       <h1>{t.heading} <em>{t.headingEm}</em></h1>
-      <p className={styles.lede}>{t.lede}</p>
     </div>
   );
 }
@@ -95,18 +87,18 @@ function CoursesWithoutTask({ courses }: { courses: readonly MyCourse[] }) {
 }
 
 /**
- * E-2 "Početna" (WEB-2102, S-02): "nastavak rada", the flat "Moji zadaci" and the
- * code card, over student.assignments.get and student.assignment-work.get. A state
+ * E-2 "Početna" (WEB-2102, S-02): the flat "Moji zadaci" with the work to continue on top, and
+ * under it the code card, over student.assignments.get and student.assignment-work.get. A state
  * the work-state read did not give is not guessed: those rows are "zadatak" or
  * "obavijest". The error state asks again with a real re-read.
  */
 export function HomePage() {
   const { base } = useHost();
-  const router = useRouter();
   const now = useHomeClock();
   const [read, setRead] = useState<WorksRead | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const [order, setOrder] = useState<Order>("rok");
+  // Daniel 4. 12. (4): the chosen order is remembered in this browser.
+  const [order, setOrder] = useStoredChoice<Order>("order", "rok", ORDERS);
   useEffect(() => {
     let live = true;
     setRead(null);
@@ -127,17 +119,11 @@ export function HomePage() {
       .then((result) => { if (live) setExtras(result); }).catch(() => undefined);
     return () => { live = false; };
   }, [read]);
-  const go = (route: string) => router.push(nextPath(base, route));
 
   let body;
   if (read === null || now === null) {
     body = (
-      <div className={styles.course} aria-busy="true" role="status">
-        <span className={styles.hidden}>{t.loading}</span>
-        <div className={styles.skel} data-w="40" />
-        <div className={styles.item}><div className={styles.skel} data-w="80" /><div className={styles.skel} data-w="60" /></div>
-        <div className={styles.item}><div className={styles.skel} data-w="80" /><div className={styles.skel} data-w="40" /></div>
-      </div>
+      <TasksSkeleton label={t.loading} />
     );
   }
   else if (read.kind === "signedOut") {
@@ -154,28 +140,17 @@ export function HomePage() {
   } else if (read.courses.length === 0) body = <Empty />;
   else {
     const rows = flatRows(read.courses, read.states, extras);
-    const current = continueRow(rows);
+    // NF-1 P-11: the code card stays on the home, below the tasks and outside their list.
     body = rows.length === 0 ? <CoursesWithoutTask courses={coursesWithoutTask(read.courses)} /> : (
       <>
-        {current === null ? null : (
-          <section className={styles.continue} aria-labelledby="po-n">
-            <span className={styles.eyebrow}><span>{current.typeLabel}</span><span>{current.course}</span></span>
-            <b id="po-n">{current.title}</b>
-            <span className={`${styles.meta} ${styles.parts}`}><span>{t.continueMeta}</span>{dueText(current.dueAt) === "" ? null : <span>{t.due.replace("{due}", dueText(current.dueAt))}</span>}</span>
-            <Button aria-label={t.openFor.replace("{action}", t.openWork).replace("{title}", current.title)}
-              onClick={() => go(rowRoute(current))}>{t.openWork}</Button>
-          </section>
-        )}
-        <TasksDesk rows={rows} now={now} base={base} order={order} onOrder={setOrder}>
-          <DeadlinesExport rows={rows} />
-        </TasksDesk>
+        <TasksDesk rows={rows} now={now} base={base} order={order} onOrder={setOrder} />
         <CodeCard />
       </>
     );
   }
   return (
     <div className={styles.wrap}>
-      <Hero now={now} />
+      <Hero />
       {body}
     </div>
   );

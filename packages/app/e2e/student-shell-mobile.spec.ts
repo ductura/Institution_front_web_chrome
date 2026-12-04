@@ -38,7 +38,9 @@ test("at 390 px one row: the bell, the page's name and ⋯; Odjava under ⋯; a 
   expect(bar?.height).toBeLessThanOrEqual(57);
   const row = page.getByRole("listitem").filter({ hasText: "Izmišljeni seminar" });
   await expect(row.getByRole("link")).toHaveCount(1);
-  await expect(row.getByRole("button")).toHaveCount(0);
+  // Besides the one link a row has only its instructions toggle and the pin (Daniel 4. 12.).
+  await expect(row.getByRole("button")).toHaveCount(2);
+  await expect(row.getByRole("button", { name: /^Upute zadatka/ })).toHaveCount(1);
   await menu.click();
   await expect(page.getByRole("button", { name: "Odjava", exact: true })).toBeVisible();
 });

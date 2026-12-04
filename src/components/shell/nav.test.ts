@@ -79,6 +79,12 @@ describe("navFor", () => {
     for (const href of ["/zadaci/upitnici", "/zadaci/gradivo-kodiranja", "/zadaci/kodiranje-izvoz", "/zadaci/dnevnik-prakse"]) expect(student).toContain(href);
   });
 
+  // Daniel 4. 12.: the deadlines export of the home is also a place of its own in "Ostalo".
+  it("gives a student the deadlines export in Ostalo and nobody else", () => {
+    expect(navFor("student")).toContainEqual({ href: "/zadaci/rokovi-kalendar", label: "Rokovi u kalendar", group: "more" });
+    expect(navFor("teacher").concat(navFor("admin")).some((item) => item.href === "/zadaci/rokovi-kalendar")).toBe(false);
+  });
+
   it("gives the administrator the ISVU connection and nobody else", () => {
     expect(navFor("admin")).toContainEqual({ href: "/ustanova/isvu", label: "Povezivanje s ISVU-om (probni izvor)", group: "more" });
     expect(navFor("student").concat(navFor("teacher")).some((item) => item.href === "/ustanova/isvu")).toBe(false);
