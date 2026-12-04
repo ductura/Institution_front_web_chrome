@@ -15,4 +15,10 @@ export const tocHr = {
   sheetNote: "Složeno iz naslova i opisa prikaza.",
   sheetLiterature: "Literatura",
   sheetLabel: "Sadržaj na listu",
+  // Prototype features.js 229: "Popis tablica" and "Popis slika", a line "Tablica 1. Naslov" each.
+  sheetTables: "Popis tablica",
+  sheetFigures: "Popis slika",
+  sheetTable: "Tablica",
+  sheetFigure: "Slika",
+  sheetPrikazUntitled: "bez naslova",
 } as const;

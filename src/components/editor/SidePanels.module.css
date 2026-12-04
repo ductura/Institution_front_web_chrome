@@ -138,11 +138,11 @@
 /* Above the sticky tab list (globals.css .panel-tabs__list, z-index 2), as the prototype's gear after the last tab. */
 .rightSettings { position: absolute; top: 0; right: 0; z-index: 3; }
 /* ED-CIJELI: the prototype's `.rpcfg` (editor.css 438): 34 px, no frame, a fill only under the pointer. */
-.rightSettings { top: 4px; right: 3px; }
+.rightSettings { top: 4px; right: 6px; } /* centred in the 43 px tab row inside its 6 px side padding (.panel .tabs, editor.css 436) */
 /* Doubled class: above the shared quiet button's 6 % fill (`.button:is([data-tone="quiet"])`, 0,2,0). */
 .rightSettings.rightSettings > button { width: 34px; height: 34px; min-height: 0; padding: 0; display: grid; place-items: center; border: 0; background: transparent; box-shadow: none; color: var(--ink-3); border-radius: var(--radius-control); }
 .rightSettings.rightSettings.rightSettings > button:hover { background: var(--hover); color: var(--ink); }
-@media (max-width: 640px) { .rightSettings { top: 0; right: 0; } .rightSettings.rightSettings > button { width: 42px; height: 42px; } }
+@media (max-width: 640px) { .rightSettings.rightSettings > button { width: 42px; height: 42px; } }
 .rightLayout :global(.panel-tabs__list) { margin-right: 40px; }
 .contextHeading { min-height: 42px; padding-inline: 12px 42px; border-bottom: 1px solid var(--rule-2); }
 .rightContent { flex: 1; min-width: 0; padding: 12px; }

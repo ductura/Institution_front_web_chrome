@@ -5,7 +5,7 @@
 // the text. It is drawn from the one chapter projection (createTocStore), so
 // its numbers are those of the left panel and the export; a line jumps to its
 // heading. It is not part of the text: nothing here edits the work.
-import { useMemo, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
 import { createTocStore, EMPTY_TOC, goToHeading, type TocEditor } from "../../../../../editor-core/src/outline/index.ts";
 
@@ -15,6 +15,67 @@ import { readSheetToc, sheetTocKey, subscribeSheetToc } from "./sheet-toc";
 import styles from "./SheetToc.module.css";
 
 export type SheetTocLine = { readonly key: string; readonly number: string; readonly title: string; readonly level: number };
+/** A table or figure on the sheet (prototype `d.prikazi`): its place in the text, its number of its kind and its title. */
+export type SheetTocPrikaz = { readonly pos: number; readonly n: number; readonly title: string };
+export type SheetTocPrikazi = { readonly tables: readonly SheetTocPrikaz[]; readonly figures: readonly SheetTocPrikaz[] };
+const NO_PRIKAZI: SheetTocPrikazi = { tables: [], figures: [] };
+
+type PrikazDoc = { descendants: (visit: (node: { type: { name: string }; attrs: Record<string, unknown> }, pos: number) => boolean | void) => void };
+
+/** The tables and figures of the text in their order, each numbered within its kind, as the prototype's
+ *  "Popis tablica" and "Popis slika" (features.js 229) list them. */
+export function sheetPrikazi(doc: PrikazDoc): SheetTocPrikazi {
+  const tables: SheetTocPrikaz[] = [];
+  const figures: SheetTocPrikaz[] = [];
+  doc.descendants((node, pos) => {
+    const name = node.type.name;
+    if (name !== "table" && name !== "image") return;
+    const list = name === "table" ? tables : figures;
+    const title = typeof node.attrs.title === "string" ? node.attrs.title.trim() : "";
+    list.push({ pos, n: list.length + 1, title });
+    return false;
+  });
+  return tables.length === 0 && figures.length === 0 ? NO_PRIKAZI : { tables, figures };
+}
+
+function samePrikazi(a: SheetTocPrikazi, b: SheetTocPrikazi): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+/** The tables and figures of the editor's text, read again after every change. */
+function usePrikazi(editor: TocEditor | null): SheetTocPrikazi {
+  const [prikazi, setPrikazi] = useState<SheetTocPrikazi>(NO_PRIKAZI);
+  useEffect(() => {
+    if (!editor || editor.isDestroyed) { setPrikazi(NO_PRIKAZI); return; }
+    const read = () => {
+      if (editor.isDestroyed) return;
+      const next = sheetPrikazi(editor.state.doc as unknown as PrikazDoc);
+      setPrikazi((old) => (samePrikazi(old, next) ? old : next));
+    };
+    read();
+    editor.on("transaction", read);
+    return () => { editor.off("transaction", read); };
+  }, [editor]);
+  return prikazi;
+}
+
+function PrikazList({ title, label, items, onJump }: { title: string; label: string; items: readonly SheetTocPrikaz[]; onJump: (pos: number) => void }) {
+  if (items.length === 0) return null;
+  return (
+    <>
+      <h2 className={styles.title}>{title}</h2>
+      <ol className={styles.list}>
+        {items.map((item) => (
+          <li key={item.pos}>
+            <button type="button" className={styles.line} onClick={() => onJump(item.pos)}>
+              <span className={styles.text}>{label} {item.n}. {item.title === "" ? t.sheetPrikazUntitled : item.title}</span>
+            </button>
+          </li>
+        ))}
+      </ol>
+    </>
+  );
+}
 
 /** The caption of the box (prototype `.tkind`): "{kind} · {institution}" as the prototype writes it (the editor follows the
  *  prototype, not DIZAJN-PRAVILA; Daniel 3. 12.), a part that is missing left out, null when both are. */
@@ -33,7 +94,9 @@ function jumpToLiterature() {
 }
 
 /** The box itself, from its lines; `onSelect` gets the heading's block id. */
-export function SheetTocBox({ lines, onSelect, caption = null }: { lines: readonly SheetTocLine[]; onSelect: (key: string) => void; caption?: string | null }) {
+export function SheetTocBox({ lines, onSelect, caption = null, prikazi = NO_PRIKAZI, onJump = () => {} }: {
+  lines: readonly SheetTocLine[]; onSelect: (key: string) => void; caption?: string | null; prikazi?: SheetTocPrikazi; onJump?: (pos: number) => void;
+}) {
   return (
     <>
     <nav className={styles.box} aria-label={t.sheetLabel} data-sheet-toc="">
@@ -53,6 +116,8 @@ export function SheetTocBox({ lines, onSelect, caption = null }: { lines: readon
         </ol>
       )}
       <button type="button" className={styles.line} onClick={jumpToLiterature}><span className={styles.text}>{t.sheetLiterature}</span></button>
+      <PrikazList title={t.sheetTables} label={t.sheetTable} items={prikazi.tables} onJump={onJump} />
+      <PrikazList title={t.sheetFigures} label={t.sheetFigure} items={prikazi.figures} onJump={onJump} />
       <p className={styles.note}>{t.sheetNote}</p>
     </nav>
     {/* The contents is a page of its own on the paged sheet; the gap after it is drawn only there. */}
@@ -67,6 +132,11 @@ export function SheetToc({ editor, scope, documentId, caption = null }: { editor
   const on = useSyncExternalStore(subscribeSheetToc, () => readSheetToc(key), () => false);
   const store = useMemo(() => createTocStore(on ? editor : null), [editor, on]);
   const toc = useSyncExternalStore(store.subscribe, store.getSnapshot, () => EMPTY_TOC);
+  const prikazi = usePrikazi(on ? editor : null);
   if (!on) return null;
-  return <SheetTocBox caption={caption} lines={toc.entries} onSelect={(heading) => { if (editor) goToHeading(editor, heading); }} />;
+  const jump = (pos: number) => {
+    if (!editor || editor.isDestroyed) return;
+    editor.chain().setNodeSelection(Math.min(pos, editor.state.doc.content.size)).scrollIntoView().focus().run();
+  };
+  return <SheetTocBox caption={caption} lines={toc.entries} prikazi={prikazi} onJump={jump} onSelect={(heading) => { if (editor) goToHeading(editor, heading); }} />;
 }
