@@ -84,7 +84,7 @@ for (const { width, theme } of [{ width: 1280, theme: "dark" as const }, { width
     test("a DOI fills the form from the server; only the identifier is sent", async ({ page }, info) => {
       const { dialog, bodies } = await openQuick(page, [{ status: 200, json: { source: article } }]);
       await setTheme(page, theme);
-      await expect(dialog.getByText("Poslužitelju se šalje samo identifikator.", { exact: false })).toBeVisible();
+      await expect(dialog.getByText("Ako katalog ne odgovori, podatke upišite ručno.", { exact: false })).toBeVisible();
       const field = dialog.getByLabel("DOI, ISBN ili naslov");
       const title = dialog.getByRole("textbox", { name: "Naslov", exact: true });
       await expect(title).toBeVisible();
@@ -126,7 +126,8 @@ for (const { width, theme } of [{ width: 1280, theme: "dark" as const }, { width
       await expect(dialog.getByText("Dohvat podataka trenutačno nije dostupan. Izvor možete unijeti ručno.")).toBeVisible();
       await axe(page, info, `quick-source-unavailable-${width}-${theme}`);
 
-      await field.fill("nešto drugo");
+      // Two characters are neither an identifier nor a title long enough to search for.
+      await field.fill("ab");
       await look.click();
       await expect(dialog.getByText("Upišite DOI (npr. 10.1234/…) ili ISBN.")).toBeVisible();
       expect(bodies).toHaveLength(3);

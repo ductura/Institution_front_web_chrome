@@ -123,7 +123,7 @@ for (const { width, theme } of [{ width: 1280, theme: "dark" as const }, { width
       const before = asked.length;
       answer.now = versions([]);
       await press(page, "Pokušaj ponovno");
-      await expect(dialog.getByText("Još nema verzija. Prva se pojavi nakon prvog spremanja na poslužitelju.")).toBeVisible();
+      await expect(dialog.getByText("Još nema verzija. Prva se pojavi nakon prvog spremanja rada.")).toBeVisible();
       expect(asked.length).toBe(before + 1);
     });
   });
