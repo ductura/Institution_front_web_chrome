@@ -71,6 +71,7 @@ const BY_PATH: readonly (readonly [string, RailIconName])[] = [
   ["/zadaci/gradivo-kodiranja", "highlight"],
   ["/zadaci/kodiranje-izvoz", "download"],
   ["/zadaci/dnevnik-prakse", "journal"],
+  ["/zadaci/rokovi-kalendar", "calendar"],
   ["/zadaci/mentorstvo", "mentor"],
   ["/zadaci", "tasks"],
   ["/rad", "workspace"],

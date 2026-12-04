@@ -61,6 +61,7 @@ const en = {
       codingMaterials: "Coding material",
       codingExport: "Coding export",
       practiceJournal: "Practice journal",
+      deadlinesCalendar: "Deadlines to calendar",
       mentorshipRequest: "Mentorship request",
       isvu: "Connection to ISVU (trial source)",
     },
