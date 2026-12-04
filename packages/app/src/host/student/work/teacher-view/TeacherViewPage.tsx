@@ -22,6 +22,7 @@ import V4Blocks from "../../../teacher/submissions/v4-view/V4Blocks";
 import { momentHr } from "../frame";
 import { teacherViewText as t } from "./messages.hr";
 import { publishedDocumentIdOf, rowsOf } from "./model";
+import StudentFacts from "./StudentFacts";
 
 const NONE = { params: undefined, query: undefined, body: undefined } as const;
 const UNREACHED = { ok: false, status: 0 } as const;
@@ -97,6 +98,7 @@ export default function TeacherViewPage({ assignmentId: raw }: { assignmentId: s
   const reader = current?.reader;
   const facts = rows === null ? null : (
     <div className="page">
+      {reader !== undefined && <StudentFacts assignmentId={id} documentId={reader.documentId} replayHref={appHref(base, `/rad/${id}/reprodukcija`)} />}
       <section aria-labelledby="tv-facts">
         <h2 id="tv-facts">{t.facts}</h2>
         <dl>

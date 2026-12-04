@@ -4,9 +4,9 @@ import { Skeleton, StateTag } from "@ductura/ui";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import type { SummaryOutcome } from "@/client/process-summary";
-import { countHr } from "../../../../../../src/lib/i18n/hr";
 import { LockIcon } from "../../public/landing/icons";
 import { WorkPage } from "../n07/WorkPage";
+import StatusBar from "./StatusBar";
 import WorkFacts from "./WorkFacts";
 import { RevisionSection } from "../revision";
 import styles from "./frame.module.css";
@@ -121,13 +121,7 @@ export default function WorkFrame({ documentId, current = ALWAYS, gaps, deadline
                 {aside}
               </aside>
             </>)}
-            <p className={styles.status}>
-              <span>{submitted === null ? text.stampLive : text.submittedAt}</span>
-              {submitted !== null && <span>{text.statusVersion(submitted.version)}</span>}
-              {words !== null && <span>{countHr(words, "riječ", "riječi", "riječi")}</span>}
-              {sessions !== null && <span>{countHr(sessions, "sesija", "sesije", "sesija")}</span>}
-              <span className={styles.right}>{text.readOnly}</span>
-            </p>
+            <StatusBar version={submitted?.version ?? null} words={words} sessions={sessions} />
           </>}
           {rev.dialog}
         </WorkPage>

@@ -1,0 +1,3 @@
+/* PRIKAZ-RADA-WEB-STUDENT: the teacher's facts card (n06 .aside > .factsCard) in the student's panel. */
+.facts { display: grid; gap: 0; min-width: 0; }
+.card { background: var(--card); border: 1px solid var(--rule-2); border-radius: var(--radius); min-width: 0; overflow-wrap: anywhere; }

@@ -2,6 +2,7 @@
 export const teacherViewText = {
   title: "Kako vidi nastavnik",
   facts: "Podaci o radu",
+  factsColumn: "Činjenice o radu",
   task: "Zadatak",
   course: "Kolegij",
   due: "Rok",
