@@ -6,7 +6,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { requestChapterMenu } from "./chapter-menu-event";
-import { ChapterPanel } from "./ChapterPanel";
+import { ChapterPanel, dueDraftFor } from "./ChapterPanel";
 import { leftHr as t } from "./messages.hr";
 
 const KEY = "k-metode";
@@ -120,5 +120,14 @@ describe("ChapterPanel deadline", () => {
     expect(facts()).toContain(t.chapter.dueUnavailable);
     await openMenu();
     expect(document.body.querySelector("[data-chapter-due]")).toBeNull();
+  });
+});
+
+describe("the unsaved deadline (review thread)", () => {
+  it("belongs to the chapter it was typed for", () => {
+    const draft = { key: "k-uvod", day: "2027-03-01" };
+    expect(dueDraftFor(draft, "k-uvod")).toBe("2027-03-01");
+    expect(dueDraftFor(draft, KEY)).toBeNull();
+    expect(dueDraftFor(null, KEY)).toBeNull();
   });
 });

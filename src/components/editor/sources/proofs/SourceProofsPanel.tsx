@@ -22,7 +22,7 @@ import { requestNoteFromProof } from "./note-from-proof";
 import type { PdfPages } from "./pdf-pages";
 import { captureReducer, quoteNotice, saveCapture, startCapture, type Capture, type CaptureAction } from "./proof-draft";
 import { ProofDialog } from "./ProofDialog";
-import { announceProofSaved } from "./proof-saved";
+import { announceProofRemoved, announceProofSaved } from "./proof-saved";
 import { citedWithProof, type CitationPlace, type ProofSource } from "./proof-sources";
 import type { ProofsDeps } from "./proofs-deps";
 import styles from "./Proofs.module.css";
@@ -192,6 +192,7 @@ export function SourceProofsPanel({ sources, citations, editable, deps, onShowCi
     if (result.kind === "ok") {
       setView(null);
       load(proof.sourceId);
+      announceProofRemoved(proof.sourceId);
       setSaid(t.removed);
     } else {
       setPanelError(result.kind === "session-expired" ? t.sessionExpired : t.removeFailed);

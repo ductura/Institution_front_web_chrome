@@ -57,7 +57,9 @@ export function ChapterPanel({ workId }: { workId: string }) {
   // B103: chapter deadlines live with the work's plan on the server; the work's id there is the document's.
   const documentId = useLocalDocumentId();
   const duesApi = useChapterDues(documentId);
-  const dueDraft = useRef<string | null>(null);
+  // The deadline typed but not yet saved, with the chapter it was typed for (review thread: a draft of chapter A is never
+  // saved on chapter B when the menu of B is opened before saving).
+  const dueDraft = useRef<{ key: string; day: string } | null>(null);
   const targets = useChapterTargets(editor !== null);
   const [message, setMessage] = useState("");
   const [menu, setMenu] = useState(false);
@@ -216,8 +218,8 @@ export function ChapterPanel({ workId }: { workId: string }) {
           {documentId !== "" && duesApi.state === "ready" ? (
             <div data-chapter-due="">
               <TextField label={t.chapter.dueSet} hint={t.chapter.dueHint} type="date" key={`d${entry.key}${due ?? ""}`} defaultValue={due ?? ""}
-                min={DUE_DAY_MIN} max={DUE_DAY_MAX} onChange={(e) => { dueDraft.current = e.currentTarget.value; }} />
-              <Button tone="quiet" disabled={duesApi.busy} onClick={() => void saveDue(dueDraft.current ?? due ?? "")}>{t.chapter.dueSave}</Button>
+                min={DUE_DAY_MIN} max={DUE_DAY_MAX} onChange={(e) => { dueDraft.current = { key: entry.key, day: e.currentTarget.value }; }} />
+              <Button tone="quiet" disabled={duesApi.busy} onClick={() => void saveDue(dueDraftFor(dueDraft.current, entry.key) ?? due ?? "")}>{t.chapter.dueSave}</Button>
               <Button tone="quiet" disabled={duesApi.busy || due === null} onClick={() => void saveDue("")}>{t.chapter.dueClear}</Button>
             </div>
           ) : null}
@@ -249,3 +251,6 @@ export function ChapterPanel({ workId }: { workId: string }) {
     </div>
   );
 }
+
+/** The unsaved deadline typed for `key`; null when none was typed for it (a draft of another chapter does not count). */
+export const dueDraftFor = (draft: { key: string; day: string } | null, key: string): string | null => (draft?.key === key ? draft.day : null);

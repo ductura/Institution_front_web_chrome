@@ -116,6 +116,14 @@ describe("SubmittedWork", () => {
     expect(host.querySelector("[data-submitted-editor]")?.textContent).toMatch(/\d/);
     answer.style = { ok: false, status: 503 };
   });
+  it("lists the plain notes under the locked text also in an author-year style (APA)", async () => {
+    answer.value = { ok: true, status: 200, body: { revision: 2, document: noted() } };
+    answer.style = { ok: true, status: 200, body: { citationStyle: "apa" } };
+    const host = await mount("izmisljeni-rad-0004", 2, "izmisljeni-zadatak-0001");
+    await act(async () => { await new Promise((r) => setTimeout(r, 100)); });
+    expect(host.querySelector("[data-sheet-footnotes]")?.textContent).toContain("Izmišljena bilješka koja se mora moći pročitati");
+    answer.style = { ok: false, status: 503 };
+  });
   it("shows the literature list under the locked text without an assignment", async () => {
     answer.value = { ok: true, status: 200, body: { revision: 2, document: noted() } };
     const host = await mount("izmisljeni-rad-0004", 2);
