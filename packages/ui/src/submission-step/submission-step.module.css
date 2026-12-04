@@ -41,6 +41,33 @@
   .steps { border-radius: var(--radius); }
 }
 
+/* The glass card of Moji zadaci (Card): glass-card on the glass rim with the sheen, the blur on a layer.
+   Scoped to the frame so it outranks the global .panel. */
+.wrap .page .panel {
+  position: relative; isolation: isolate; border-color: var(--glass-rim); border-radius: var(--radius-card);
+  background: var(--glass-fill), var(--glass-card); box-shadow: var(--glass-sheen);
+}
+.wrap .page .panel::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+}
+
+/* Outside the shell the steps stand on the dark glass sheet of the app's pages, without the light fields,
+   as the accessibility statement does. */
+.wrap { --sheet-shade: rgb(12 12 13 / 0.74); isolation: isolate; }
+:global(:root[data-theme="light"]) .wrap { --sheet-shade: transparent; }
+@media (min-width: 768px) {
+  :global(body):has(.wrap) { --ambient: linear-gradient(transparent, transparent); }
+}
+@media (min-width: 768px) and (prefers-reduced-transparency: no-preference) {
+  .wrap { --glass-card: color-mix(in srgb, var(--card) 56%, transparent); }
+  .wrap::before {
+    content: ""; position: fixed; z-index: -1; inset: 0; pointer-events: none;
+    background: var(--glass-fill), linear-gradient(var(--sheet-shade), var(--sheet-shade)), color-mix(in srgb, var(--glass-panel) 30%, transparent);
+    -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  }
+}
+
 .top {
   display: flex; justify-content: space-between; align-items: center; gap: 8px 12px; flex-wrap: wrap;
   padding: 12px 16px; border-bottom: 1px solid var(--rule-2);
