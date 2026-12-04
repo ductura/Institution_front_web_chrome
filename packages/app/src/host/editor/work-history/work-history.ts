@@ -1,19 +1,27 @@
 // ED-16 (NF2-P14): the pure rules of "Povijest i usporedba". A submission is named by its place
-// among the submissions ("Predaja 2"), any other saved version by its revision ("Verzija 14").
+// among the submissions ("Predaja 2"), any other saved version by the student's own name of the point
+// when it has one ("Prije preslagivanja Analize"), otherwise by its revision ("Verzija 14").
 // When the server holds older versions than the page lists, the place is unknown, so a submission
 // is named by its revision too.
 import { orderVersions, type Version } from "../../student/time-machine/model";
 import { workHistoryHr as t } from "./messages.hr";
 
 export type HistoryRow = { readonly revision: number; readonly name: string; readonly day: string };
+/** A listed version; `name` is the point's own name, which the shared model does not carry. */
+export type NamedVersion = Version & { readonly name?: string };
 
 /** The rows of the list, newest first. */
-export function historyRows(versions: readonly Version[], more = false): readonly HistoryRow[] {
+export function historyRows(versions: readonly NamedVersion[], more = false): readonly HistoryRow[] {
   const ordered = orderVersions(versions);
+  const own = new Map(versions.map((v) => [v.revision, v.name] as const));
   const submissions = ordered.filter((v) => v.kind === "submission").map((v) => v.revision).reverse();
-  return ordered.map((v) => ({
-    revision: v.revision,
-    name: v.kind === "submission" && !more ? t.submission(submissions.indexOf(v.revision) + 1) : t.checkpoint(v.revision),
-    day: t.day(v.savedMinute),
-  }));
+  return ordered.map((v) => {
+    const given = v.kind === "checkpoint" ? own.get(v.revision) : undefined;
+    return {
+      revision: v.revision,
+      name: given !== undefined && given.length > 0 ? given
+        : v.kind === "submission" && !more ? t.submission(submissions.indexOf(v.revision) + 1) : t.checkpoint(v.revision),
+      day: t.day(v.savedMinute),
+    };
+  });
 }

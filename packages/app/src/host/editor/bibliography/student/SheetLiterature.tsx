@@ -9,6 +9,7 @@ import { useEffect, useMemo, useState } from "react";
 import { citationStyleText } from "../../citation-styles/messages.hr";
 import { styleNameOf } from "../../citation-styles/catalog";
 import { useInstitutionStyle } from "../../citation-styles/use-institution-style";
+import type { FootnoteNote } from "../../../../../../editor-core/src/document/citation/index.ts";
 import { footnoteList, type FootnoteList } from "./footnote-list";
 import { bibliographyStudentHr as t } from "./messages.hr";
 import styles from "./SheetLiterature.module.css";
@@ -58,10 +59,28 @@ function useDocumentJson(editor: LiteratureEditor | null): unknown {
   return json;
 }
 
-/** The pure part: the style in use and the document in, the two boxes out. */
-export function SheetLiteratureView({ json, shown }: { json: unknown; shown: EffectiveStyle }) {
+/** The plain notes ("footnote" nodes with their own text) in document order, numbered from 1. */
+export function plainFootnoteList(json: unknown): FootnoteList {
+  const notes: FootnoteNote[] = [];
+  const walk = (node: unknown): void => {
+    if (node === null || typeof node !== "object") return;
+    const n = node as { type?: unknown; attrs?: { text?: unknown }; content?: unknown };
+    if (n.type === "footnote" && typeof n.attrs?.text === "string" && n.attrs.text.trim() !== "") {
+      notes.push({ number: notes.length + 1, kind: "plain", text: n.attrs.text });
+    }
+    if (Array.isArray(n.content)) n.content.forEach(walk);
+  };
+  walk(json);
+  return { kind: "notes", notes };
+}
+
+/** The pure part: the style in use and the document in, the two boxes out. `readOnly` (a submitted work, where the notes cannot be opened by click) also lists the plain notes when the style is not the footnote system. */
+export function SheetLiteratureView({ json, shown, readOnly = false }: { json: unknown; shown: EffectiveStyle; readOnly?: boolean }) {
   const out = useMemo(() => styledLiterature(json as Parameters<typeof styledLiterature>[0], shown.style), [json, shown.style]);
-  const notes = useMemo(() => (shown.footnote ? footnoteList(json, shown.style) : null), [json, shown.footnote, shown.style]);
+  const notes = useMemo(
+    () => (shown.footnote ? footnoteList(json, shown.style) : readOnly ? plainFootnoteList(json) : null),
+    [json, shown.footnote, shown.style, readOnly],
+  );
   const styleName = shown.footnote ? citationStyleText.footnoteName : styleNameOf(shown.id);
   return <>
     {notes ? <SheetFootnotesBox list={notes} /> : null}
@@ -69,18 +88,18 @@ export function SheetLiteratureView({ json, shown }: { json: unknown; shown: Eff
   </>;
 }
 
-function Live({ editor, assignmentId }: { editor: LiteratureEditor; assignmentId: string }) {
+function Live({ editor, assignmentId, readOnly }: { editor: LiteratureEditor; assignmentId: string; readOnly: boolean }) {
   const json = useDocumentJson(editor);
   const read = useInstitutionStyle(assignmentId);
-  return <SheetLiteratureView json={json} shown={effectiveStyle(read)} />;
+  return <SheetLiteratureView json={json} shown={effectiveStyle(read)} readOnly={readOnly} />;
 }
 
-function Plain({ editor }: { editor: LiteratureEditor }) {
-  return <SheetLiteratureView json={useDocumentJson(editor)} shown={defaultEffectiveStyle()} />;
+function Plain({ editor, readOnly }: { editor: LiteratureEditor; readOnly: boolean }) {
+  return <SheetLiteratureView json={useDocumentJson(editor)} shown={defaultEffectiveStyle()} readOnly={readOnly} />;
 }
 
 /** The list and the notes on the sheet; without an assignment the default FPZG style is used and nothing is read. */
-export function SheetLiterature({ editor, assignmentId }: { editor: LiteratureEditor | null; assignmentId?: string }) {
+export function SheetLiterature({ editor, assignmentId, readOnly = false }: { editor: LiteratureEditor | null; assignmentId?: string; readOnly?: boolean }) {
   if (editor === null) return null;
-  return assignmentId === undefined ? <Plain editor={editor} /> : <Live editor={editor} assignmentId={assignmentId} />;
+  return assignmentId === undefined ? <Plain editor={editor} readOnly={readOnly} /> : <Live editor={editor} assignmentId={assignmentId} readOnly={readOnly} />;
 }

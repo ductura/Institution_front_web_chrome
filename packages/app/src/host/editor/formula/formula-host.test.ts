@@ -83,6 +83,11 @@ describe("useFormulaHost", () => {
     expect(formulaToolsOf(profileById("ef-zavrsni"))).toEqual(["formula"]);
     expect(formulaToolsOf(profileById("df-opci"))).toEqual([]);
   });
+  it("the tools the assignment really allows win over the profile's", () => {
+    expect(formulaToolsOf(profileById("ef-zavrsni"), [])).toEqual([]);
+    expect(formulaToolsOf(profileById("df-opci"), ["chem", "code"])).toEqual(["chem", "code"]);
+    expect(formulaToolsOf(profileById("ef-zavrsni"), null)).toEqual(["formula"]);
+  });
   it("offers nothing in a field without the formula tool (the default profile has none)", async () => {
     expect(defaultFormulaTools()).toEqual([]);
     const { api } = await render(4, defaultFormulaTools());

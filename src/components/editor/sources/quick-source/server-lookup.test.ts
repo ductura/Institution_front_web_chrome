@@ -6,7 +6,7 @@ import type { createApi } from "@/client/api";
 
 import { LookupInvalid, LookupOffline, lookupSource } from "./lookup";
 import { quickSourceHr as t } from "./messages.hr";
-import { createSourceLookup, draftOf } from "./server-lookup";
+import { createSourceLookup, createSourceSearch, draftOf } from "./server-lookup";
 
 type Call = ReturnType<typeof createApi>;
 
@@ -50,6 +50,42 @@ describe("createSourceLookup", () => {
     expect(draftOf({ type: null, title: "Izmišljena knjiga", authors: [{ name: "Petar Novak" }, { name: "Platon" }], publisher: "Izmišljeni nakladnik" }))
       .toEqual({ type: "book", title: "Izmišljena knjiga", year: undefined, place: "", publisher: "Izmišljeni nakladnik",
         authors: [{ kind: "person", family: "Novak", given: "Petar" }, { kind: "person", family: "Platon", given: "" }] });
+  });
+});
+
+describe("createSourceSearch (title search)", () => {
+  const run = (input: string, reply: () => unknown) => {
+    const { call, sent } = fakeCall(reply);
+    return lookupSource(input, createSourceLookup(call), createSourceSearch(call)).then((outcome) => ({ outcome, sent }));
+  };
+  const hit = (title: string, doi?: string) => ({ source: { ...article, title }, ...(doi ? { doi } : {}) });
+
+  it("sends only the typed query; one result fills the form, several are offered", async () => {
+    const one = await run("  izmišljeni   članak ", () => ({ ok: true, status: 200, body: { results: [hit("Prvi")] } }));
+    expect(one.sent).toEqual([{ id: "sources.search.post", input: { params: undefined, query: undefined, body: { query: "izmišljeni članak" } } }]);
+    expect(one.outcome).toMatchObject({ state: "found", draft: { title: "Prvi" } });
+    const many = await run("izmišljeni članak", () => ({ ok: true, status: 200, body: { results: [hit("Prvi", "10.1234/a"), hit("Drugi")] } }));
+    expect(many.outcome).toMatchObject({ state: "results", hits: [{ doi: "10.1234/a", draft: { title: "Prvi" } }, { draft: { title: "Drugi" } }] });
+    expect((await run("izmišljeni članak", () => ({ ok: true, status: 200, body: { results: [] } }))).outcome).toEqual({ state: "not_found" });
+  });
+
+  it("maps 429 to limited, 503 to unavailable, a rejected request to offline", async () => {
+    expect((await run("izmišljeni članak", () => ({ ok: false, status: 429, code: "too_many_requests" }))).outcome).toEqual({ state: "limited" });
+    expect((await run("izmišljeni članak", () => ({ ok: false, status: 503, code: "unavailable" }))).outcome).toEqual({ state: "unavailable" });
+    expect((await run("izmišljeni članak", () => { throw new TypeError("Failed to fetch"); })).outcome).toEqual({ state: "offline" });
+  });
+
+  it("does not search for too short or too long text, and an identifier still uses the lookup", async () => {
+    const short = await run("ab", () => ({ ok: true, status: 200, body: { results: [] } }));
+    expect(short).toEqual({ outcome: { state: "invalid" }, sent: [] });
+    expect((await run("x".repeat(301), () => ({ ok: true, status: 200, body: { results: [] } }))).outcome).toEqual({ state: "invalid" });
+    const doi = await run("10.1234/izmisljeno.2026.7", () => ({ ok: true, status: 200, body: { source: article } }));
+    expect(doi.sent.map((s) => (s as { id: string }).id)).toEqual(["sources.lookup.post"]);
+  });
+
+  it("without a search a title stays invalid", async () => {
+    expect(await lookupSource("izmišljeni članak", async () => ({ status: "not_found" }))).toEqual({ state: "invalid" });
+    expect(t.limited).toBe("Previše pretraga zaredom. Pokušajte ponovno za nekoliko trenutaka.");
   });
 });
 

@@ -7,6 +7,7 @@
 import type { Editor } from "@tiptap/core";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
+import { readStudentProfileTools } from "../../../../../../src/client/profile-tools.ts";
 import { setupOf } from "../rules/rules-model.ts";
 import { DEFAULT_PROFILE_ID, profileById, type RuleProfile, type ToolKey } from "../rules/profiles.ts";
 import { FormulaDialog, type FormulaDialogResult } from "./FormulaDialog.tsx";
@@ -23,9 +24,31 @@ export function defaultFormulaTools(): readonly ToolKey[] {
   return profile ? setupOf(profile).tools : [];
 }
 
-/** Tools of the work's profile (the one the toolbar already gets for "Kostur rada"); the general profile, with none, when absent. */
-export function formulaToolsOf(profile: RuleProfile | null | undefined): readonly ToolKey[] {
+/**
+ * Tools of the work: the ones the assignment really allows (`real`, from student.assignment-profile-tools.get) when
+ * they are known; otherwise those of the work's profile (the one the toolbar already gets for "Kostur rada"), and
+ * the general profile, with none, when that is absent too.
+ */
+export function formulaToolsOf(profile: RuleProfile | null | undefined, real?: readonly ToolKey[] | null): readonly ToolKey[] {
+  if (real) return real;
   return profile ? setupOf(profile).tools : defaultFormulaTools();
+}
+
+/**
+ * The tools the assignment allows, read once from the server; null while loading or when they cannot be read
+ * (then the profile's tools stay in force, see `formulaToolsOf`).
+ */
+export function useAssignmentTools(
+  assignmentId: string | null | undefined, read: typeof readStudentProfileTools = readStudentProfileTools,
+): readonly ToolKey[] | null {
+  const [tools, setTools] = useState<readonly ToolKey[] | null>(null);
+  useEffect(() => {
+    if (!assignmentId) { setTools(null); return; }
+    let live = true;
+    void read(assignmentId).then((res) => { if (live) setTools(res.ok ? res.tools : null); }, () => { if (live) setTools(null); });
+    return () => { live = false; };
+  }, [assignmentId, read]);
+  return tools;
 }
 
 type Session = { kind: FormulaKind; pos: number | null; tex: string };

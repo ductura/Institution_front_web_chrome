@@ -42,7 +42,7 @@ import { textWithFootnotes } from "@/lib/document/text-with-footnotes";
 import { messagesHr as t } from "@/lib/i18n/messages.hr";
 
 import { useStudentToast } from "../../student/toast/StudentToasts";
-import { formulaToolsOf, useFormulaHost } from "../formula/FormulaHost";
+import { formulaToolsOf, useAssignmentTools, useFormulaHost } from "../formula/FormulaHost";
 import { formulaHostHr } from "../formula/messages.hr";
 import { useCodeBlockHost } from "../code-block/CodeBlockHost";
 import { useRichBlocks } from "../rich-blocks/RichBlocksHost";
@@ -359,7 +359,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   // The profile the student chose in "Zahtjevi rada" (WEB-DIZ-B-V21); a profile given by the caller wins.
   const chosenProfile = useActiveProfile();
   const workProfile = skeletonProfile ?? chosenProfile;
-  const workTools = formulaToolsOf(workProfile);
+  const assignmentTools = useAssignmentTools(assignmentId);
+  const workTools = formulaToolsOf(workProfile, assignmentTools);
   const formula = useFormulaHost(editor, confirmedWorkSchemaVersion, workTools);
   const code = useCodeBlockHost(editor, confirmedWorkSchemaVersion);
   const richBlocks = useRichBlocks(editor, confirmedWorkSchemaVersion);

@@ -79,6 +79,7 @@ export const AHEAD_OF_PACKAGE: ReadonlySet<string> = new Set([
   "evidence.commit.post",
   // WEB-ROK-V2 (izvadak): the package's plan-state body names no `dues` (ED-CIJELI B103), and its checkpoint
   // answer is not the extract's union of saved / already_saved / no_saved_revision; the extract's routes take both.
+  // Checked 4. 12.: the installed package's v1.json still has neither `dues` nor `no_saved_revision`, so these stay.
   "work.plan.state.put", "work.checkpoints.post",
 ]);
 

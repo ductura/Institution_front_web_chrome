@@ -19,6 +19,7 @@ import { FOCUS_MODE_EVENT, togglesFocus } from "./focus-mode";
 import { OPEN_PANEL_EVENT, requestedPanel } from "./open-panel";
 import { DEFAULT_PREFERENCES, effectiveLayout, readPreferences, rowShows, visibleGroups, writePreferences, type LayoutPreferences, type Side } from "./preferences";
 import { RightPanel, type PanelGroup, type RightSections } from "./RightPanel";
+import { REVEAL_SECTION_EVENT, requestRevealSection } from "./reveal-section";
 import { STRUCTURE_RAIL_EVENT, togglesRail } from "./structure-rail";
 
 const w = messagesHr.workspace;
@@ -151,6 +152,28 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
     document.addEventListener(OPEN_PANEL_EVENT, onRequest);
     return () => document.removeEventListener(OPEN_PANEL_EVENT, onRequest);
   }, []);
+
+  // A request to reveal a section of the structure panel (e.g. "make a note from a proof") has no receiver while the panel is not
+  // mounted (hidden rail, closed drawer, focus mode). Show the panel first, then repeat the request once it is there.
+  const leftShown = useRef(true);
+  leftShown.current = !focus && (narrowRail ? drawer === "left" : railVisible);
+  const [revealAfterShow, setRevealAfterShow] = useState<{ id: string; n: number } | null>(null);
+  useEffect(() => {
+    const onReveal = (event: Event) => {
+      const id = (event as CustomEvent<{ id?: string }>).detail?.id;
+      if (typeof id !== "string" || leftShown.current) return;
+      setFocus(false);
+      if (railQuery.snapshot()) setDrawer("left"); else setRailVisible(true);
+      setRevealAfterShow((old) => ({ id, n: (old?.n ?? 0) + 1 }));
+    };
+    document.addEventListener(REVEAL_SECTION_EVENT, onReveal);
+    return () => document.removeEventListener(REVEAL_SECTION_EVENT, onReveal);
+  }, []);
+  useEffect(() => {
+    if (!revealAfterShow) return;
+    const timer = setTimeout(() => requestRevealSection(revealAfterShow.id), 0);
+    return () => clearTimeout(timer);
+  }, [revealAfterShow]);
 
   const setSide = (side: Side, value: LayoutPreferences[Side]) => {
     const next = { ...prefs, [side]: value };
