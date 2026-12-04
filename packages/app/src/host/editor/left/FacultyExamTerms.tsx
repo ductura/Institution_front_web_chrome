@@ -65,8 +65,10 @@ export function FacultyExamTermsView({ terms, lang = "hr" }: { terms: ExamTerms;
 }
 
 const realCall = () => createApi() as unknown as ExamTermsCall;
+/** One stable function: a default made inside the component would be new at every render and the effect would read again without end. */
+const realRead = () => readExamTerms(realCall());
 
-export function FacultyExamTerms({ read = () => readExamTerms(realCall()), lang = "hr" }: { read?: () => Promise<ExamTerms>; lang?: Lang }) {
+export function FacultyExamTerms({ read = realRead, lang = "hr" }: { read?: () => Promise<ExamTerms>; lang?: Lang }) {
   const [terms, setTerms] = useState<ExamTerms>({ kind: "loading" });
   useEffect(() => {
     let live = true;

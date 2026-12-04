@@ -82,3 +82,11 @@ describe("WEB-ROK-V2: the view", () => {
     expect(text("none")).not.toContain("nisu dostupni");
   });
 });
+
+describe("WEB-ROK-V2: the component reads once", () => {
+  it("the default read is a stable function, so the effect does not loop", async () => {
+    const source = (await import("node:fs")).readFileSync(new URL("./FacultyExamTerms.tsx", import.meta.url), "utf8");
+    expect(source).toContain("read = realRead");
+    expect(source).not.toMatch(/read = \(\) =>/);
+  });
+});
