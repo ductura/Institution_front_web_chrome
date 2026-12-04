@@ -1,7 +1,7 @@
 import {
   AssistantComingSoon, CheckActionList, AppointmentCalendar, Button, Card, Checkbox, Chip, CodeField, CommandPalette, CommentThread, DatePicker, ContextMenu, DataTable, Details, Dialog, Drawer, ErrorScreen, FindBar, Fingerprint,
   EditorOnboarding, EditorOutline, ActionRow, EntryList, FieldGrid, FormSection, Notice, OptionGroup, SummaryList, EditorProgress, EditorToolbar, Icon, ICON_NAMES, KeyValueList, ObjectToolbar, PanelTabs, TabCount, Popover, PreviewDialog, RouteLoading, SaveState, SegmentedControl, SearchableList, SearchField, hrCount, highlightMatch, matchesIgnoringDiacritics, Select, ShortcutList, ShortcutListDialog, ShortcutsDialog,
-  PillTag, SideShell, Skeleton, SourceForm, StateTag, Steps, STATE_TAG_STATES, Tag, TextArea, TextField, ToastRegion,
+  PillTag, RailArt, SideShell, Skeleton, SourceForm, StateTag, Steps, STATE_TAG_STATES, Tag, TextArea, TextField, ToastRegion,
   type Appointment, type AppointmentCalendarLabels, type CommentThreadData, type CommentThreadLabels, type DatePickerLabels, type Command, type DataTableColumn, type FindBarLabels, type IconName, type MenuEntry, type ShortcutGroup, type ShortcutListGroup,
 } from "@ductura/ui";
 import { useRef, useState } from "react";
@@ -436,6 +436,14 @@ export const ENTRIES = {
     ]} />,
     onemogućeno: () => <p>Podaci o potvrdi trenutačno nisu dostupni.</p>,
   },
+  // The rail's two-tone place icons, also the sign of a task on the student home (Daniel 4. 12.); decoration only.
+  RailArt: {
+    prazno: () => <p><RailArt name="tasks" /> Moji zadaci</p>,
+    učitavanje: () => <p><RailArt name="hourglass" /> Učitavanje</p>,
+    greška: () => <p><RailArt name="bell" /> Obavijest se nije učitala</p>,
+    puno: () => <p>{(["tasks", "courses", "works", "questionnaire", "journal", "download", "person"] as const).map((name) => <RailArt key={name} name={name} />)} Sva mjesta trake</p>,
+    onemogućeno: () => <p><RailArt name="key" colors={["var(--well)", "var(--ink-3)"]} /> Zaključano</p>,
+  },
   StateTag: {
     prazno: () => <StateTag state="not_submitted" />,
     učitavanje: () => <StateTag state="pending" />,
@@ -618,7 +626,7 @@ export const ENTRIES = {
     prazno: () => <SegmentedControl label="Prikaz" value={null} options={[{ value: "write", label: "Pisanje" }, { value: "teacher", label: "Kako vidi nastavnik" }]} />,
     učitavanje: () => <SegmentedControl label="Prikaz" value="write" options={[{ value: "write", label: "Pisanje", disabled: true }, { value: "teacher", label: "Kako vidi nastavnik", disabled: true }]} />,
     greška: () => <SegmentedControl label="Prikaz" value="write" options={[{ value: "write", label: "Pisanje" }, { value: "teacher", label: "Kako vidi nastavnik", disabled: true }]} />,
-    puno: () => <SegmentedControl label="Prikaz" value="teacher" options={[{ value: "write", label: "Pisanje" }, { value: "teacher", label: "Kako vidi nastavnik", ariaLabel: "Kako vidi nastavnik" }]} />,
+    puno: () => <SegmentedControl slide label="Prikaz" value="teacher" options={[{ value: "write", label: "Pisanje" }, { value: "teacher", label: "Kako vidi nastavnik", ariaLabel: "Kako vidi nastavnik" }]} />,
     onemogućeno: () => <SegmentedControl label="Prikaz" value="write" options={[{ value: "write", label: "Pisanje", disabled: true }, { value: "teacher", label: "Kako vidi nastavnik", disabled: true }]} />,
   },
   PanelTabs: {
