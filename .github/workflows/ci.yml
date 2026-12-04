@@ -250,9 +250,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # CI-BRZINA (29. 11.): the two legs below are now two steps of the one job
-          # `unit`, not two jobs; `checks` stays apart, merged with them it would be
-          # the longest job of the run (about 6 minutes).
+          # CI-BRZINA (29. 11.) made the two unit legs two steps of one job
+          # `unit`, because a run was at the organisation's limit of concurrent
+          # runners. CI-WEB-UNIT-NOGE (4. 12.) reverses that: a job now waits
+          # about 3 s for a runner, and `ui (unit)` was the longest job of a
+          # pull request run (up to 8:26 of a 6:41 to 9:29 run), so the legs
+          # are two parallel jobs again, `unit 1/2` and `unit 2/2`. `checks`
+          # stays apart, merged with them it would be the longest job of the run.
           # CI-WEB-NOGE: the unit tests are two legs of their own and `checks`
           # keeps only the typecheck. Measured per package (4 cores, seconds):
           # app 123, editor-core 45, components 31, client 19, forbidden-terms
@@ -263,7 +267,8 @@ jobs:
           # filters are each other's complement, so every package still runs
           # in exactly one leg.
           - { part: checks }
-          - { part: unit }
+          - { part: unit, leg: 1, of: 2 }
+          - { part: unit, leg: 2, of: 2 }
           - { part: behaviour, leg: 1, of: 3, browser: true }
           - { part: behaviour, leg: 2, of: 3, browser: true }
           - { part: behaviour, leg: 3, of: 3, browser: true }
@@ -337,16 +342,17 @@ jobs:
         if: matrix.part == 'checks' && needs.changes.outputs.client == 'true'
         working-directory: src/client
         run: pnpm run test
-      # The two legs of the unit tests are two steps of one job (CI-BRZINA,
-      # 29. 11.): one runner setup less per run. Same commands, same filters;
-      # leg 2 also runs when leg 1 failed, so a run reports both.
+      # The two legs of the unit tests are two parallel jobs of the matrix
+      # (CI-WEB-UNIT-NOGE, 4. 12.; from 29. 11. they were two steps of one
+      # job). Same commands, same filters: each other's complement, so every
+      # package runs in exactly one leg, and each leg fails on its own.
       - name: Unit tests, leg 1 of 2 (tokens, provenance, save state, catalogue coverage)
-        if: matrix.part == 'unit'
+        if: matrix.part == 'unit' && matrix.leg == 1
         env:
           PACKAGES: "./packages/app"
         run: pnpm -r --filter "$PACKAGES" --filter "!{.}" run test
       - name: Unit tests, leg 2 of 2 (tokens, provenance, save state, catalogue coverage)
-        if: always() && matrix.part == 'unit'
+        if: matrix.part == 'unit' && matrix.leg == 2
         env:
           PACKAGES: "!./packages/app"
         run: pnpm -r --filter "$PACKAGES" --filter "!{.}" run test
