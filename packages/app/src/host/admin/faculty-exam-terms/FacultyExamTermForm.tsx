@@ -22,7 +22,8 @@ export function FacultyExamTermForm({ call = realCall }: { call?: () => TermsCal
   const [busy, setBusy] = useState(false);
   const reload = useCallback(() => readAdminTerms(call()).then(setList), [call]);
   useEffect(() => { void reload(); }, [reload]);
-  const set = (key: keyof TermDraft) => (e: { currentTarget: { value: string } }) => setDraft((d) => ({ ...d, [key]: e.currentTarget.value }));
+  // The value is read at once: a React event's currentTarget is gone when the updater runs.
+  const set = (key: keyof TermDraft) => (e: { currentTarget: { value: string } }) => { const value = e.currentTarget.value; setDraft((d) => ({ ...d, [key]: value })); };
   const err = (p: Problem) => (problems.includes(p) ? t.problems[p] : undefined);
 
   const submit = async () => {
