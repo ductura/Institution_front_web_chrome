@@ -44,7 +44,8 @@ describe("BulkDownload in the browser (PIL-D2-ZIP-DORADA)", () => {
     await render(assignmentId);
     return { host, render };
   };
-  const button = (host: HTMLElement) => host.querySelector("button") as HTMLButtonElement | null;
+  // The request button, not the buttons of the format switch.
+  const button = (host: HTMLElement) => host.querySelector('button:not([role="group"] button)') as HTMLButtonElement | null;
   const anchor = (host: HTMLElement) => host.querySelector("a") as HTMLAnchorElement | null;
   const status = (host: HTMLElement) => host.querySelector('[role="status"]')!;
   const alert = (host: HTMLElement) => host.querySelector('[role="alert"]')!.textContent;
@@ -110,7 +111,7 @@ describe("BulkDownload in the browser (PIL-D2-ZIP-DORADA)", () => {
     const { host } = await mount(server.call);
     await click(button(host));
     expect(anchor(host)!.getAttribute("href")).toContain("/pdf?token=");
-    await click(host.querySelector('input[value="docx"]') as HTMLInputElement);
+    await click([...host.querySelectorAll<HTMLButtonElement>('[role="group"] button')].find((b) => b.textContent === t.formatDocx)!);
     expect(anchor(host)).toBeNull();
     expect(status(host).textContent).toBe("");
     await click(button(host));
