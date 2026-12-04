@@ -300,7 +300,7 @@ export function TasksDesk({ rows, now, base, order, onOrder }: {
       ) : (
         <>
           {current === null ? null : (
-            <Row row={current} now={now} base={base} lead />
+            <Row key={current.id} row={current} now={now} base={base} lead />
           )}
           {groups.map((group) => (
             <div className={styles.group} key={group.key} data-slot={group.slot ?? undefined}>
