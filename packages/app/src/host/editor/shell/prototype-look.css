@@ -267,6 +267,9 @@
 :root[data-editor-look] [data-panel-scroll] .panel-tabs__panel [class*="search"] { background: transparent; border: 0; box-shadow: none; padding: 0; backdrop-filter: none; }
 :root[data-editor-look] [data-panel-scroll] .panel-tabs__panel [class*="field"]:has(> input[type="search"]) { background: var(--field); border: 1px solid var(--field-rule); border-radius: var(--radius-control, var(--radius)); box-shadow: none; min-block-size: 36px; block-size: 36px; padding: 0 4px 0 0; }
 :root[data-editor-look] [data-panel-scroll] .panel-tabs__panel [class*="field"]:has(> input[type="search"]) input:not([type="checkbox"]):not([type="radio"]) { background: transparent; border: 0; box-shadow: none; padding: 7px 9px; min-block-size: 0; block-size: 34px; }
+/* The field above draws no ring, so the input keeps the prototype's own focus (editor.css 41 `:focus-visible`), which the
+   search field of @ductura/ui leaves to its frame. */
+:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel [class*="field"]:has(> input[type="search"]) input[type="search"]:focus-visible { outline: var(--focus-width, 3px) solid var(--accent); outline-offset: var(--focus-offset, 2px); border-radius: var(--radius-sm); }
 :root[data-editor-look] [data-panel-scroll] .panel-tabs__panel [class*="field"]:has(> input[type="search"]) > [class*="icon"] { display: none; }
 /* The prototype's field (right.js vSrc `.in`) has no clear button; ours is disabled while the field is empty, so it takes
    no room then and the whole "Traži među N izvora" fits beside "+ Izvor" and "Uvezi". */
