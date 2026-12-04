@@ -24,6 +24,8 @@ async function session(page: Page, courses: unknown[], states: Array<{ assignmen
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({ json: { courses } }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({ json: { assignments: states } }));
   await page.route("**/api/v1/notifications/questionnaires", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
+  await page.route("**/api/v1/notifications/mentorship-opened", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
+  await page.route("**/api/v1/notifications/muted-kinds", (route) => route.fulfill({ json: { kinds: [] } }));
   await page.route("**/api/v1/notifications", (route) => route.fulfill({ json: { notifications, nextBefore: null } }));
 }
 
