@@ -440,7 +440,11 @@ const SCREEN_SEMANTICS: Record<Screen, Record<CatalogState, (c: Locator) => Prom
 
 for (const theme of THEMES) {
   for (const width of WIDTHS) {
-    test(`${theme} shell at ${width} px: every state of every component fits and keeps its semantics`, async ({ page }) => {
+    // ZEL-WEB-STATES-TIMEOUT: one test per width walked every component and every screen
+    // and ran into its 180 s limit on slow CI runners. The walk is split in two tests with
+    // the same checks: the components on both surfaces, and the screens on the shell.
+    // Both titles keep the "every state of every component" prefix the CI legs filter on.
+    test(`${theme} shell at ${width} px: every state of every component fits and keeps its semantics (components)`, async ({ page }) => {
       // Every component x surface x state is walked; the catalogue has outgrown the 30 s default on the CI runner.
       test.setTimeout(180_000);
       await open(page, theme, width);
@@ -469,6 +473,14 @@ for (const theme of THEMES) {
           }
         }
       }
+    });
+
+    test(`${theme} shell at ${width} px: every state of every component fits and keeps its semantics (screens)`, async ({ page }) => {
+      // Every screen x state is walked on the shell, under the same limit as the components.
+      test.setTimeout(180_000);
+      await open(page, theme, width);
+      // No sideways scrolling of the page at any plan width.
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
 
       for (const name of SCREENS) {
         for (const state of CATALOG_STATES) {
