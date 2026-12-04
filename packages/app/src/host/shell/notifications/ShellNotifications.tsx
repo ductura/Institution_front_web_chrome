@@ -20,8 +20,10 @@ export const POLL_MS = 60_000;
 
 /** The browser copies of the archive (hidden lines, muted kinds, snoozed lines) of the time before the server kept it; removed, never read. */
 const LEGACY_PREFIX = "ductura.obavijesti.";
-export function removeLegacyKeys(storage: Pick<Storage, "length" | "key" | "removeItem">): void {
+export function removeLegacyKeys(open: () => Pick<Storage, "length" | "key" | "removeItem">): void {
   try {
+    // Even reading window.localStorage can throw (storage blocked), so it is opened inside the guard.
+    const storage = open();
     const keys = Array.from({ length: storage.length }, (_, i) => storage.key(i)).filter((k): k is string => k !== null && k.startsWith(LEGACY_PREFIX));
     for (const key of keys) storage.removeItem(key);
   } catch {
@@ -69,7 +71,7 @@ export default function ShellNotifications({ base, transport, owner }: { base: B
   }, [inbox]);
 
   useEffect(() => {
-    if (typeof window !== "undefined") removeLegacyKeys(window.localStorage);
+    if (typeof window !== "undefined") removeLegacyKeys(() => window.localStorage);
   }, []);
 
   useEffect(() => {

@@ -85,7 +85,11 @@ describe("ShellNotifications over the server's archive", () => {
     localStorage.setItem("ductura.obavijesti.skriveno:p1", "{}");
     localStorage.setItem("ductura.obavijesti.odgodeno", "{}");
     localStorage.setItem("ductura.tema", "tamna");
-    removeLegacyKeys(localStorage);
+    removeLegacyKeys(() => localStorage);
     expect(Object.keys(localStorage)).toEqual(["ductura.tema"]);
+  });
+
+  it("skips the cleanup when the browser refuses access to its storage", () => {
+    expect(() => removeLegacyKeys(() => { throw new DOMException("blocked", "SecurityError"); })).not.toThrow();
   });
 });
