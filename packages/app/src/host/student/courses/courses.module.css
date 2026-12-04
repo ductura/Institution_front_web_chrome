@@ -46,6 +46,9 @@
 .open:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
 .open[data-tone="secondary"] { background: transparent; color: var(--ink); border-color: var(--rule); }
 .open[data-tone="secondary"]:hover { background: var(--hover); border-color: var(--rule); }
+/* Daniel 4. 12.: the open link of Moji zadaci (TasksDesk .open): the control radius, the secondary one on glass. */
+.open { border-radius: var(--radius-control); }
+.open[data-tone="secondary"] { background: var(--glass-card); }
 
 /* VIZ-UPIS-KODOM: enrolling by code is a quiet fallback (stol-upis-kodom.html, places 2, 4, 5 and 8). Ink and rule tokens only, no gold. */
 .tools { display: flex; align-items: center; justify-content: space-between; gap: 12px; }

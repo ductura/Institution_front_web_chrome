@@ -10,6 +10,7 @@ import { Marks, Denied, notAnswer } from "./Frame";
 import { peerReviewText as t } from "./messages.hr";
 import { dueLabel, mayWrite, taskStatus, workNumber } from "./model";
 import { readTasks, type Read, type TasksView } from "./read";
+import styles from "./PeerReview.module.css";
 
 type Api = ReturnType<typeof createApi>;
 const defaultCall = (): Api => createApi();
@@ -56,12 +57,14 @@ export default function TasksPage({ assignmentId, call = defaultCall }: { assign
         {view.state === "none" && <p data-testid="peer-review-none">{t.list.none}</p>}
         {view.state === "closed" && <p role="status" data-testid="peer-review-closed">{t.list.closed}</p>}
         {view.tasks.length > 0 && (
-          <ul>
+          <ul className={styles.list}>
             {view.tasks.map((task, i) => (
-              <li key={task.taskId} data-testid="peer-review-task" data-state={task.state}>
-                <strong>{t.list.workLabel.replace("{n}", String(workNumber(i)))}</strong>{", "}
-                {taskStatus(view, task)}{", "}
-                {t.list.due.replace("{date}", dueLabel(task.dueAt))}{" "}
+              <li key={task.taskId} className={styles.item} data-testid="peer-review-task" data-state={task.state}>
+                <span>
+                  <strong>{t.list.workLabel.replace("{n}", String(workNumber(i)))}</strong>{", "}
+                  {taskStatus(view, task)}{", "}
+                  {t.list.due.replace("{date}", dueLabel(task.dueAt))}{" "}
+                </span>
                 {mayWrite(view, task) && (
                   <a className="btn" href={appHref(base, `/zadatak/${encodeURIComponent(assignmentId)}/recenzija/rad/${encodeURIComponent(task.taskId)}`)}
                     aria-label={t.list.writeAria.replace("{n}", String(workNumber(i)))}>{t.list.write}</a>
