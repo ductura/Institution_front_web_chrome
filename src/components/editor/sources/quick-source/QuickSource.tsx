@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button, SourceForm, TextField, type SourceDraft, type SourceFormAction } from "@ductura/ui";
 
 import { scanBarcode } from "./barcode";
-import { lookupSource, type SourceLookup } from "./lookup";
+import { lookupSource, type SearchHit, type SourceLookup, type SourceSearch } from "./lookup";
 import { quickSourceHr as t } from "./messages.hr";
 import styles from "./QuickSource.module.css";
 
@@ -14,33 +14,45 @@ export type QuickSourceProps = {
   allowCite?: boolean;
   disabled?: boolean;
   lookup?: SourceLookup;
+  /** Prototype sources2.js: the same field takes a title; absent, only a DOI or an ISBN is accepted. */
+  search?: SourceSearch;
   /** ED-CIJELI (prototype sources2.js scan): a scanned ISBN that is already in the identifier field. */
   initialIdentifier?: string;
   /** ED-CIJELI (r.524, prototype text2.js t2NewSrc): the author and year of a citation typed as text, already in the form. */
   prefill?: { author: string; year?: number };
 };
 
-const lookupError = { invalid: t.invalid, not_found: t.notFound, unavailable: t.unavailable, offline: t.offline, failed: t.failed };
+/** A source author as the hit list shows it: the family name, or the organisation. */
+function authorName(author: SourceDraft["authors"][number]): string {
+  return author.kind === "person" ? author.family : author.name;
+}
+
+const lookupError = { limited: t.limited, invalid: t.invalid, not_found: t.notFound, unavailable: t.unavailable, offline: t.offline, failed: t.failed };
 const scanError = { unsupported: t.scanUnsupported, none: t.scanNone, failed: t.scanFailed };
 
 /** Quick source (E§3.3): fill the same bibliography form by hand, by lookup or from a book's ISBN barcode. */
-export function QuickSource({ onClose, onSubmit, allowCite, disabled, lookup, initialIdentifier = "", prefill }: QuickSourceProps) {
+export function QuickSource({ onClose, onSubmit, allowCite, disabled, lookup, search, initialIdentifier = "", prefill }: QuickSourceProps) {
   const [identifier, setIdentifier] = useState(initialIdentifier);
   const [operation, setOperation] = useState<"scan" | "lookup" | null>(null);
   const [result, setResult] = useState<{ text: string; error: boolean } | null>(null);
   const [draft, setDraft] = useState<{ key: number; source: SourceDraft } | undefined>(() => prefill?.author
     ? { key: -1, source: { type: "book", authors: [{ kind: "person", family: prefill.author, given: "" }], title: "", year: prefill.year as number, place: "", publisher: "" } }
     : undefined);
+  const [hits, setHits] = useState<SearchHit[] | null>(null);
   const run = useRef(0);
   useEffect(() => () => { run.current += 1; }, []);
 
-  async function search(input: string, mine: number) {
+  async function find(input: string, mine: number) {
     setOperation("lookup");
     setResult(null);
-    const outcome = await lookupSource(input, lookup);
+    setHits(null);
+    const outcome = await lookupSource(input, lookup, search);
     if (mine !== run.current) return;
     setOperation(null);
-    if (outcome.state === "found") {
+    if (outcome.state === "results") {
+      setHits(outcome.hits);
+      setResult({ text: t.results.replace("{n}", String(outcome.hits.length)), error: false });
+    } else if (outcome.state === "found") {
       setDraft({ key: mine, source: outcome.draft });
       setResult({ text: t.found, error: false });
     } else {
@@ -55,7 +67,7 @@ export function QuickSource({ onClose, onSubmit, allowCite, disabled, lookup, in
     if (mine !== run.current) return;
     if (outcome.kind === "isbn") {
       setIdentifier(outcome.isbn);
-      await search(outcome.isbn, mine);
+      await find(outcome.isbn, mine);
     } else {
       setOperation(null);
       setResult({ text: scanError[outcome.kind], error: true });
@@ -86,7 +98,7 @@ export function QuickSource({ onClose, onSubmit, allowCite, disabled, lookup, in
     <div className={styles.content}>
       <form className={styles.lookup} onSubmit={(event) => {
         event.preventDefault();
-        if (!disabled && operation === null) void search(identifier, ++run.current);
+        if (!disabled && operation === null) void find(identifier, ++run.current);
       }} noValidate>
         <p className={styles.hint}>{t.hint}</p>
         <TextField label={t.identifier} value={identifier} disabled={disabled} invalid={result?.error} onChange={(event) => {
@@ -94,6 +106,7 @@ export function QuickSource({ onClose, onSubmit, allowCite, disabled, lookup, in
           setIdentifier(event.currentTarget.value);
           setOperation(null);
           setResult(null);
+          setHits(null);
         }} />
         <div className={styles.buttons}>
           <Button type="submit" tone="secondary" size="small" disabled={disabled} aria-disabled={operation !== null}>
@@ -104,6 +117,22 @@ export function QuickSource({ onClose, onSubmit, allowCite, disabled, lookup, in
           </Button>
         </div>
         <p role="status" className={styles.status} data-error={result?.error || undefined}>{status}</p>
+        {hits !== null && (
+          <ul className={styles.hits} aria-label={t.pick}>
+            {hits.map((hit, i) => (
+              <li key={`${hit.doi ?? ""}-${i}`}>
+                <button type="button" className={styles.hit} disabled={disabled} onClick={() => {
+                  setDraft({ key: ++run.current, source: hit.draft });
+                  setHits(null);
+                  setResult({ text: t.picked, error: false });
+                }}>
+                  <b>{hit.draft.title}</b>
+                  <span>{[hit.draft.authors.map(authorName).join(", "), hit.draft.year].filter((x) => x !== undefined && x !== "").join(" · ")}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
       </form>
       <SourceForm key={draft?.key ?? "manual"} open embedded initial={draft?.source}
         allowCite={allowCite} disabled={disabled} onClose={onClose} onSubmit={onSubmit} />

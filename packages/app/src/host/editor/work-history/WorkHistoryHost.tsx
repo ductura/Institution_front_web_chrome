@@ -8,19 +8,25 @@ import { useEffect, useMemo, useState } from "react";
 import { createApi } from "../../../../../../src/client/api.ts";
 import { offerWorkHistory, WORK_HISTORY_EVENT } from "../../../../../../src/components/editor/commands/work-history-event.ts";
 import type { ComparisonApi } from "../../../../../../src/components/editor/diff/comparison-read.ts";
+import { useLocalSubmittedIfAny } from "@/components/editor/LocalDocument";
 import { clientTimeMachinePort } from "../../student/time-machine/client-port";
 import type { TimeMachinePort } from "../../student/time-machine/model";
-import { WorkHistoryDialog } from "./WorkHistoryDialog";
+import { WorkHistoryDialog, type WorkHistoryDialogProps } from "./WorkHistoryDialog";
 
 export type WorkHistoryHostProps = {
   readonly documentId: string;
   readonly replayHref: string;
   readonly port?: TimeMachinePort;
   readonly client?: ComparisonApi;
+  /** Overrides whether "Spremi točku" is offered; by default it is, while the work in this tab is not submitted. */
+  readonly canSave?: boolean;
+  readonly saveCheckpoint?: WorkHistoryDialogProps["saveCheckpoint"];
 };
 
-export function WorkHistoryHost({ documentId, replayHref, port, client }: WorkHistoryHostProps) {
+export function WorkHistoryHost({ documentId, replayHref, port, client, canSave, saveCheckpoint }: WorkHistoryHostProps) {
   const [open, setOpen] = useState(false);
+  const submitted = useLocalSubmittedIfAny();
+  const mayPoint = canSave ?? submitted === false;
   const realPort = useMemo(() => port ?? clientTimeMachinePort(), [port]);
   const realClient = useMemo(() => client ?? (createApi() as unknown as ComparisonApi), [client]);
   // Only once the document is known: before that a request is not taken, so it is not kept for later.
@@ -37,5 +43,6 @@ export function WorkHistoryHost({ documentId, replayHref, port, client }: WorkHi
   }, [known]);
   if (!known) return null;
   return <WorkHistoryDialog open={open} onClose={() => setOpen(false)} documentId={documentId}
-    port={realPort} client={realClient} replayHref={replayHref} />;
+    port={realPort} client={realClient} replayHref={replayHref} canSave={mayPoint}
+    {...(saveCheckpoint === undefined ? {} : { saveCheckpoint })} />;
 }

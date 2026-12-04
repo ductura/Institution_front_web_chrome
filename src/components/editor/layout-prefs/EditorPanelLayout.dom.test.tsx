@@ -9,6 +9,7 @@ import { EditorPanelLayout } from "./EditorPanelLayout";
 // The sides' contents read the local document; this test is about the frame around them.
 vi.mock("./LeftPanel", () => ({ LeftPanel: () => <nav>Izmišljena struktura</nav> }));
 vi.mock("./RightPanel", () => ({ RightPanel: () => <div>Izmišljena ploča</div> }));
+import { onRevealSection, requestRevealSection } from "./reveal-section";
 import { requestStructureRail } from "./structure-rail";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -80,6 +81,28 @@ describe("EditorPanelLayout: Struktura rada (ED-112)", () => {
     expect(toggle().getAttribute("aria-expanded")).toBe("false");
     press({ key: "\\", code: "Backslash", ctrlKey: true });
     expect(rail()).not.toBeNull();
+    expect(toggle().getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("a request to reveal a section shows the hidden rail, then repeats the request for the panel that mounts", async () => {
+    width = 1400;
+    mount();
+    press({ key: "\\", code: "Backslash", ctrlKey: true });
+    expect(rail()).toBeNull();
+    const ids: string[] = [];
+    await act(async () => { requestRevealSection("stash"); });
+    const stop = onRevealSection((id) => ids.push(id));
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 10)); });
+    stop();
+    expect(rail()).not.toBeNull();
+    expect(ids).toEqual(["stash"]);
+  });
+
+  it("a request to reveal a section opens the closed drawer on a narrow screen", async () => {
+    width = 1000;
+    mount();
+    expect(toggle().getAttribute("aria-expanded")).toBe("false");
+    await act(async () => { requestRevealSection("stash"); });
     expect(toggle().getAttribute("aria-expanded")).toBe("true");
   });
 

@@ -2,16 +2,18 @@
 // failure is never shown as an empty plan: the panel says it could not read or save.
 import { browserTransport, createApi } from "../../../../../../src/client/api.ts";
 
-import { planBody, planFromServer, type DraftPlan } from "./draft-model";
+import { duesBody, duesFromServer, planBody, planFromServer, type ChapterDues, type DraftPlan } from "./draft-model";
 
 export type PlanVersions = { readonly stateVersion: string; readonly lastClearedVersion: string };
-export type PlanSnapshot = PlanVersions & { readonly plan: DraftPlan };
+/** `dues`: the chapter deadlines the server answered (absent when the answer carried none). */
+export type PlanSnapshot = PlanVersions & { readonly plan: DraftPlan; readonly dues?: ChapterDues };
 export type PlanRead = ({ readonly kind: "ready" } & PlanSnapshot) | { readonly kind: "signedOut" | "unavailable" };
 export type PlanWrite = ({ readonly kind: "saved" } & PlanSnapshot) | { readonly kind: "conflict" | "uncertain" | "signedOut" | "unavailable" };
 /** `stop` ends the call at once (the session ended): it then answers "unavailable" and nothing more is sent. */
 export type PlanApi = {
   readonly read: (documentId: string, stop?: AbortSignal) => Promise<PlanRead>;
-  readonly write: (documentId: string, plan: DraftPlan, expectedStateVersion: string, liveKeys?: readonly string[], stop?: AbortSignal) => Promise<PlanWrite>;
+  /** `dues` is sent only when given (a changed deadline); a write without it leaves the saved deadlines as they are. */
+  readonly write: (documentId: string, plan: DraftPlan, expectedStateVersion: string, liveKeys?: readonly string[], stop?: AbortSignal, dues?: ChapterDues) => Promise<PlanWrite>;
 };
 
 type Call = ReturnType<typeof createApi>;
@@ -37,9 +39,10 @@ export function planVersions(value: { stateVersion?: unknown; lastClearedVersion
     ? { stateVersion, lastClearedVersion } : null;
 }
 
-function snapshot(body: PlanVersions): PlanSnapshot | null {
+function snapshot(body: PlanVersions & { dues?: unknown }): PlanSnapshot | null {
   const versions = planVersions(body);
-  return versions === null ? null : { ...versions, plan: planFromServer(body) };
+  if (versions === null) return null;
+  return { ...versions, plan: planFromServer(body), ...(Array.isArray(body.dues) ? { dues: duesFromServer(body.dues) } : {}) };
 }
 
 function inTime<T>(connect: Connect, start: (call: Call) => Promise<T>, stop: AbortSignal | undefined): Promise<T> {
@@ -69,11 +72,12 @@ export function createPlanApi(connect: Connect = browserConnect): PlanApi {
         return { kind: "unavailable" };
       }
     },
-    async write(documentId, plan, expectedStateVersion, liveKeys, stop) {
+    async write(documentId, plan, expectedStateVersion, liveKeys, stop, dues) {
       if (!version(expectedStateVersion)) return { kind: "unavailable" };
       try {
         const answer = await inTime(connect, (call) => call("work.plan.state.put", {
-          params: { documentId }, query: undefined, body: { ...planBody(plan, liveKeys), expectedStateVersion },
+          params: { documentId }, query: undefined,
+          body: { ...planBody(plan, liveKeys), expectedStateVersion, ...(dues === undefined ? {} : { dues: duesBody(dues) }) },
         }), stop);
         if (answer.ok) {
           const current = snapshot(answer.body);

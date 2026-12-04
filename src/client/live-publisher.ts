@@ -26,7 +26,7 @@
  * as for v1, so a v1 document goes out byte for byte as before.
  */
 
-import type { CanonicalDocument, CanonicalDocumentV3 } from "../../packages/editor-core/src/document/document";
+import type { CanonicalDocument, CanonicalDocumentV3, CanonicalDocumentV4 } from "../../packages/editor-core/src/document/document";
 import { canonicalizeJcs } from "../../packages/editor-core/src/document/forensics/jcs";
 
 import { cookieTransport, createApi, type ApiOptions, type Input } from "./api";
@@ -35,8 +35,12 @@ export const LIVE_PUBLISH_GAP_MS = 1000;
 export const LIVE_PUBLISH_RETRY_FIRST_MS = 2000;
 export const LIVE_PUBLISH_RETRY_MAX_MS = 30_000;
 
-/** What a sheet publishes: the v1 document, or the v3 one of a confirmed v3 work (INT-26). */
-export type LiveDocument = CanonicalDocument | CanonicalDocumentV3;
+/**
+ * What a sheet publishes: the document of its own version, v1, v3 (INT-26) or v4 (KR-V4-WEB). The route takes JCS v1
+ * to v4 and refuses (422 invalid_document) one whose version differs from the work's revision 0; the sheet's version
+ * is that version, so what is offered is always the same version.
+ */
+export type LiveDocument = CanonicalDocument | CanonicalDocumentV3 | CanonicalDocumentV4;
 
 /**
  * Whether a tab may publish at all (O2, #756): only a signed-in person who
@@ -75,6 +79,8 @@ export type LivePublisherOptions = {
    * stopped the publisher is held here, not by the order of React effects.
    */
   readonly held?: () => boolean;
+  /** Called when `rejected()` changes (a 422 sets it, an accepted state clears it), so the page can say it. */
+  readonly onRejectedChange?: (rejected: boolean) => void;
   readonly fetcher?: ApiOptions["fetchImpl"];
   readonly network?: NetworkSource;
   readonly now?: () => number;
@@ -93,6 +99,11 @@ export type LivePublisher = {
   stop(): void;
   /** Why publishing has ended for this page, if it has. */
   halted(): "signedOut" | "notFound" | null;
+  /**
+   * True while the last answer was 422 (the route refuses this document, e.g. a version other than the work's
+   * revision 0). The same bytes are never sent again; a different state is tried afresh and an accepted one clears it.
+   */
+  rejected(): boolean;
 };
 
 const browserNetwork: NetworkSource = {
@@ -122,6 +133,7 @@ export function createLivePublisher(options: LivePublisherOptions): LivePublishe
   let pending: string | null = null;
   let accepted: string | null = null;
   let refused: string | null = null;
+  let invalid = false;
   let token: string | null = null;
   let inFlight: AbortController | null = null;
   let timer: unknown = null;
@@ -130,6 +142,12 @@ export function createLivePublisher(options: LivePublisherOptions): LivePublishe
   let conflicted: string | null = null;
   let exhausted: string | null = null;
   let unsubscribe: (() => void) | null = null;
+
+  const setInvalid = (value: boolean) => {
+    if (invalid === value) return;
+    invalid = value;
+    options.onRejectedChange?.(value);
+  };
 
   const clearTimer = () => {
     if (timer !== null) timers.clear(timer);
@@ -195,6 +213,7 @@ export function createLivePublisher(options: LivePublisherOptions): LivePublishe
     if (status === 200 && typeof returnedToken === "string") {
       token = returnedToken;
       accepted = text;
+      setInvalid(false);
       if (pending === text) pending = null;
       retryMs = 0;
       conflicted = null;
@@ -223,7 +242,9 @@ export function createLivePublisher(options: LivePublisherOptions): LivePublishe
       return;
     }
     if (status === 413 || status === 422) {
-      // The same bytes would be refused again; a later change is tried afresh.
+      // The same bytes would be refused again; a later change is tried afresh. A 422 is the route saying the
+      // document is not valid for this work (e.g. its version differs from revision 0): `rejected()` tells the page.
+      if (status === 422) setInvalid(true);
       refused = text;
       if (pending === text) pending = null;
       settle();
@@ -284,5 +305,6 @@ export function createLivePublisher(options: LivePublisherOptions): LivePublishe
       flight?.abort();
     },
     halted: () => halt,
+    rejected: () => invalid,
   };
 }

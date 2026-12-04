@@ -120,11 +120,15 @@ type LockedLogout = {
 };
 
 type LocalDocumentValue = {
+  /** The document this provider holds (the work's id on the server). */
+  documentId: string;
   editor: Editor | null;
   phase: Phase;
   snapshot: DocumentSnapshot | null;
   words: number;
   invalid: boolean;
+  /** The live view's publisher was told 422: this version of the work is not sent there; the device still holds it. */
+  liveRejected: boolean;
   /**
    * The evidence session loaded the text in a sticky state (CONFLICT or
    * RECOVERY_REQUIRED): the local record was read, and the server's work
@@ -186,6 +190,16 @@ export function useLocalEditor(): Editor | null {
   return useLocalDocument().editor;
 }
 
+/** The editor of the provider, or null outside one (for a list that only adds to what the page already shows). */
+export function useLocalEditorIfAny(): Editor | null {
+  return useContext(LocalDocumentContext)?.editor ?? null;
+}
+
+/** The id of the document of this provider, for what the work keeps beside its text (chapter deadlines); "" outside one. */
+export function useLocalDocumentId(): string {
+  return useContext(LocalDocumentContext)?.documentId ?? "";
+}
+
 /**
  * True once this tab has stopped for good because the session ended, here or
  * elsewhere (D-118). Anything else that shows this person's work, such as the
@@ -202,6 +216,12 @@ export function useLocalSignedOut(): boolean {
  */
 export function useLocalSubmitted(): boolean {
   return submittedOf(useLocalDocument().snapshot);
+}
+
+/** As `useLocalSubmitted`, but null outside a provider (for parts that also render without a document). */
+export function useLocalSubmittedIfAny(): boolean | null {
+  const value = useContext(LocalDocumentContext);
+  return value === null ? null : submittedOf(value.snapshot);
 }
 
 /**
@@ -270,12 +290,12 @@ export function loadStored(editor: Editor, doc: SheetDocument, sheet: SheetSchem
 }
 
 /**
- * KR-V4-WEB: the document the live view takes, or null. The teacher's live
- * view reads v1 and v3 only, so a v4 work is not published live yet; its
- * evidence and journal are not touched by this.
+ * The document the live view takes. The route accepts JCS v1 to v4 and wants the
+ * same version as the work's revision 0, which is the sheet's own version, so a
+ * v4 work publishes its v4 document like a v1 or v3 one.
  */
-function liveOf(doc: SheetDocument): LiveDocument | null {
-  return doc.schemaVersion === 4 ? null : doc;
+function liveOf(doc: SheetDocument): LiveDocument {
+  return doc;
 }
 
 function wordsOf(doc: SheetDocument, sheet: SheetSchemaVersion): number {
@@ -354,6 +374,7 @@ export function LocalDocumentProvider({
   const [snapshot, setSnapshot] = useState<DocumentSnapshot | null>(null);
   const [words, setWords] = useState(0);
   const [invalid, setInvalid] = useState(false);
+  const [liveRejected, setLiveRejected] = useState(false);
   const [stickyLoad, setStickyLoad] = useState(false);
   // F4-EDI-R05: bumped after a decision, so the lock run reads the journal again; the kept text waits in the ref.
   const [reloadKey, setReloadKey] = useState(0);
@@ -412,7 +433,7 @@ export function LocalDocumentProvider({
     setInvalid(false);
     setWords(candidate.words);
     void saver.propose(candidate.doc);
-    // The same candidate the journal takes, v1 or v3 (INT-26); a v4 one is not published live yet.
+    // The same candidate the journal takes, v1, v3 or v4 (INT-26, KR-V4-WEB).
     const live = liveOf(candidate.doc);
     if (live) publisherRef.current?.offer(live);
   });
@@ -683,7 +704,10 @@ export function LocalDocumentProvider({
         // read the version.
         const submitted = saver.snapshot().closedBy === "submission";
         publisher = livePublishAllowed({ signedIn: markTag !== null, noticeAcknowledged: livePublish, submitted })
-          ? createLivePublisher({ documentId, current: () => !ended(), held: () => heldRef.current }) : null;
+          ? createLivePublisher({
+            documentId, current: () => !ended(), held: () => heldRef.current,
+            onRejectedChange: (rejected) => { if (!disposed) setLiveRejected(rejected); },
+          }) : null;
         publisherRef.current = publisher;
         const own = publisher;
         const shown = result.document ? liveOf(result.document) : null;
@@ -888,7 +912,7 @@ export function LocalDocumentProvider({
     },
   } : null;
   const value: LocalDocumentValue = {
-    editor, phase, snapshot, words, invalid, stickyLoad, conflict, prepareSignOut, staySignedIn, signOut, discardAfterSubmission,
+    documentId, editor, phase, snapshot, words, invalid, liveRejected, stickyLoad, conflict, prepareSignOut, staySignedIn, signOut, discardAfterSubmission,
     unconfirmedNow, editsNow, pendingNow,
   };
   return <LocalDocumentContext.Provider value={value}>{children}</LocalDocumentContext.Provider>;
@@ -991,6 +1015,7 @@ export function LocalEditor({ lang = null, lastSignedAt }: {
         {phase === "blocked" ? <p>{t.editor.blockedHint}{lastSignedAt
           ? ` ${blockedLastSavedText(lastSignedAt)}` : null}</p>
           : phase === "ready" && value.snapshot?.closedBy === "submission" ? <p>{t.editor.submittedReadOnly}</p>
+          : liveRejectedText(phase, value.liveRejected) ? <p>{liveRejectedText(phase, value.liveRejected)}</p>
           : null}
       </div>
       {/* F4-EDI-R05: the decision between the server's version and the text of this device. */}
@@ -1020,6 +1045,11 @@ function SignInAgain() {
       <a className="btn" href={signInHref("/")} onClick={onClick}>{t.auth.signInAgain}</a>
     </p>
   );
+}
+
+/** The short note when the live view refused this version of the work; only while the sheet is writable. */
+export function liveRejectedText(phase: Phase, rejected: boolean): string | null {
+  return phase === "ready" && rejected ? t.editor.liveRejected : null;
 }
 
 /** What the save chip says, or null while the journal is still being read. */

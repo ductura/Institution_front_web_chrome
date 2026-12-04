@@ -1,7 +1,11 @@
 // "Brzi izvor" (NF2-P7, sources2.js).
 export const quickSourceHr = {
-  identifier: "DOI, ISBN ili poveznica",
-  hint: "Upišite DOI ili ISBN pa odaberite Dohvati podatke. Poslužitelju se šalje samo identifikator.",
+  identifier: "DOI, ISBN ili naslov",
+  hint: "Upišite DOI, ISBN ili naslov i odaberite Dohvati podatke. Ako katalog ne odgovori, podatke upišite ručno.",
+  limited: "Previše pretraga zaredom. Pokušajte ponovno za nekoliko trenutaka.",
+  pick: "Odaberite izvor",
+  picked: "Podaci su upisani. Provjerite ih prije spremanja.",
+  results: "Pronađeno izvora: {n}. Odaberite jedan.",
   lookup: "Dohvati podatke",
   scan: "Skeniraj crtični kod",
   scanning: "Čitam crtični kod…",

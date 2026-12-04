@@ -70,6 +70,9 @@ export const proofsHr = {
   viewDisclaimer: "Potvrdu je priložio student. Ductura ne provjerava odgovara li isječak navodu; to prosuđuje čitatelj.",
   showCitation: "Pokaži navod",
   makeNote: "Napravi bilješku",
+  removeProof: "Ukloni potvrdu",
+  removed: "Potvrda je uklonjena.",
+  removeFailed: "Potvrda nije uklonjena. Pokušajte ponovno.",
   noCitation:"Za ovu potvrdu nema navoda u tekstu.",
   close: "Zatvori",
 } as const;

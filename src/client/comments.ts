@@ -44,6 +44,14 @@ export type CommentThread = {
   readonly revision: number | null;
   /** The kind of the thread's first comment, or null when the server names none (D43). */
   readonly kind?: CommentKind | null;
+  /** The round of the thread as the server derives it (D53); null when it knows none. */
+  readonly round?: number | null;
+  /** True when the first comment's kind is "must" (D43, D62). */
+  readonly mandatory?: boolean;
+  /** True when the teacher of the work confirmed the resolution (D47). */
+  readonly confirmed?: boolean;
+  /** The further places of the thread, in the order they were added (D56). */
+  readonly also?: readonly TextAnchor[];
   readonly comments: readonly ThreadComment[];
 };
 
@@ -73,13 +81,19 @@ export const isRevision = (value: unknown): value is number =>
 export function threadsFromList(value: unknown): CommentThread[] | null {
   if (!isObject(value) || !Array.isArray(value.comments)) return null;
   const threads: {
-    id: string; state: ThreadState; anchor: TextAnchor | null; revision: number | null; kind: CommentKind | null; comments: ThreadComment[];
+    id: string; state: ThreadState; anchor: TextAnchor | null; revision: number | null; kind: CommentKind | null;
+    round: number | null; mandatory: boolean; confirmed: boolean; also: TextAnchor[]; comments: ThreadComment[];
   }[] = [];
   for (const row of value.comments as unknown[]) {
     if (!isObject(row)) return null;
     const { threadId, commentId, position, authorRole, isOwn, body, anchor, state, createdWindow, deletedWindow } = row;
     const revision = row.revision === undefined ? null : row.revision;
     const kind = row.kind === undefined ? null : row.kind;
+    // Fields of later server versions: absent means "not known", a wrong type is out of shape.
+    const round = row.round === undefined ? null : row.round;
+    const mandatory = row.mandatory === undefined ? false : row.mandatory;
+    const confirmed = row.confirmed === undefined ? false : row.confirmed;
+    const alsoRaw = row.also === undefined ? [] : row.also;
     const standing = deletedWindow === null && typeof body === "string";
     const deleted = body === null && typeof deletedWindow === "string" && !Number.isNaN(Date.parse(deletedWindow));
     if (typeof threadId !== "string" || !UUID.test(threadId) || typeof commentId !== "string" || !UUID.test(commentId)
@@ -88,7 +102,9 @@ export function threadsFromList(value: unknown): CommentThread[] | null {
       || !(standing || deleted) || typeof state !== "string" || !STATES.has(state)
       || typeof createdWindow !== "string" || Number.isNaN(Date.parse(createdWindow))
       || !(revision === null || isRevision(revision))
-      || !(kind === null || (typeof kind === "string" && KINDS.has(kind)))) {
+      || !(kind === null || (typeof kind === "string" && KINDS.has(kind)))
+      || !(round === null || isRevision(round)) || typeof mandatory !== "boolean" || typeof confirmed !== "boolean"
+      || !Array.isArray(alsoRaw) || alsoRaw.length > 20) {
       return null;
     }
     const comment: ThreadComment = {
@@ -100,7 +116,10 @@ export function threadsFromList(value: unknown): CommentThread[] | null {
       if (threads.some((t) => t.id === threadId)) return null;
       threads.push({
         id: threadId, state: state as ThreadState, anchor: isTextAnchorInput(anchor) ? anchor : null,
-        revision: revision as number | null, kind: kind as CommentKind | null, comments: [comment],
+        revision: revision as number | null, kind: kind as CommentKind | null,
+        round: round as number | null, mandatory, confirmed,
+        // An entry that is not a valid anchor is left out, like a thread anchor that cannot be placed.
+        also: (alsoRaw as unknown[]).filter(isTextAnchorInput), comments: [comment],
       });
     } else if (last?.id === threadId && anchor === null && position === last.comments.length + 1
       && revision === last.revision) {
@@ -213,6 +232,44 @@ export async function createGeneralComment(
   const input = { documentId, body: body.normalize("NFC"), anchor: null, ...(revision === undefined ? {} : { revision }) };
   const outcome = writeOutcome(await post("create", input, options), 200);
   return outcome === "conflict" ? "unavailable" : outcome;
+}
+
+/**
+ * The teacher of the work confirms a resolved "must" thread, or sends it back to the student with an
+ * optional note (D47; collaboration.comment-confirmation.post, 204). 409 when the thread is not
+ * resolved, not "must" or already confirmed.
+ */
+export async function confirmThread(
+  threadId: string, action: "confirm" | "send-back", note?: string | null,
+  current: () => boolean = () => true, options: ApiOptions = {},
+): Promise<ReplyOutcome> {
+  if (!current()) return "signedOut";
+  const body = action === "send-back" && note !== undefined && note !== null && note.trim() !== ""
+    ? { threadId, note: note.trim().normalize("NFC") }
+    : { threadId };
+  try {
+    const call = { params: { action }, query: undefined, body } as unknown as Input<"collaboration.comment-confirmation.post">;
+    return writeOutcome(await createApi(options)("collaboration.comment-confirmation.post", call) as unknown as CommentResult, 204);
+  } catch {
+    return "unavailable";
+  }
+}
+
+/**
+ * Adds a further place to a thread (teacher only; D56; collaboration.comment-place.post, 204).
+ * 409 for a resolved, general or student-opened thread or a duplicate place; 422 for a bad anchor.
+ */
+export async function addCommentPlace(
+  documentId: string, threadId: string, anchor: TextAnchor,
+  current: () => boolean = () => true, options: ApiOptions = {},
+): Promise<ReplyOutcome> {
+  if (!current()) return "signedOut";
+  try {
+    const call = { params: undefined, query: undefined, body: { anchor, documentId, threadId } } as unknown as Input<"collaboration.comment-place.post">;
+    return writeOutcome(await createApi(options)("collaboration.comment-place.post", call) as unknown as CommentResult, 204);
+  } catch {
+    return "unavailable";
+  }
 }
 
 /** Marks a thread resolved or opens it again (teacher only); the route answers 204. */

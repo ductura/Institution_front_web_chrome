@@ -13,10 +13,11 @@
 // note: its role, "Što ovdje ide", what the text shows, the review that marks
 // it "gotovo", the plan, own tasks and the sources it cites.
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { Button, Popover, Select, TextArea } from "@ductura/ui";
+import { Button, Popover, Select, TextArea, TextField } from "@ductura/ui";
 
 import { createTocStore, EMPTY_TOC, goToHeading, headingPosition, moveChapterInEditor } from "../../../../../editor-core/src/outline/index.ts";
-import { useLocalEditor } from "../../../../../../src/components/editor/LocalDocument.tsx";
+import { useLocalDocumentId, useLocalEditor } from "../../../../../../src/components/editor/LocalDocument.tsx";
+import { DUE_DAY_MAX, DUE_DAY_MIN, dueDayHr, validDueDay } from "../draft-panel/draft-model";
 import { requestPanel } from "../../../../../../src/components/editor/layout-prefs/open-panel.ts";
 import { ChapterHelp } from "../assist/ChapterHelp";
 import { ChapterLength } from "../chapter-length/ChapterLength";
@@ -29,6 +30,7 @@ import { onChapterMenuRequest } from "./chapter-menu-event";
 import { CHAPTER_STATES, defaultState, parseStates, parseTextMap, parseThread, EMPTY_THREAD, withText, type ChapterState } from "./left-model";
 import { leftHr as t } from "./messages.hr";
 import { ONLY_CHAPTER_KEY, onlyChapterKey, onlyChapterPlugin, showOnlyChapter } from "./only-chapter";
+import { useChapterDues } from "./use-chapter-dues";
 import { announceDeviceChange, useDeviceValue, useEditorRead, useWorkSnapshot } from "./use-left";
 import styles from "./Left.module.css";
 
@@ -52,6 +54,12 @@ export function ChapterPanel({ workId }: { workId: string }) {
   const [purposes, setPurposes] = useDeviceValue("purpose", workId, parseTextMap, {});
   const [notes, setNotes] = useDeviceValue("note", workId, parseTextMap, {});
   const [thread] = useDeviceValue("thread", workId, parseThread, EMPTY_THREAD);
+  // B103: chapter deadlines live with the work's plan on the server; the work's id there is the document's.
+  const documentId = useLocalDocumentId();
+  const duesApi = useChapterDues(documentId);
+  // The deadline typed but not yet saved, with the chapter it was typed for (review thread: a draft of chapter A is never
+  // saved on chapter B when the menu of B is opened before saving).
+  const dueDraft = useRef<{ key: string; day: string } | null>(null);
   const targets = useChapterTargets(editor !== null);
   const [message, setMessage] = useState("");
   const [menu, setMenu] = useState(false);
@@ -111,6 +119,16 @@ export function ChapterPanel({ workId }: { workId: string }) {
   const pos = headingPosition(editor.state, entry.key);
   const citeCount = help.chapters.find((c) => c.id === entry.key)?.cites ?? null;
   const openCount = openTodos(workNotes, entry.key).length;
+  const due = duesApi.dues[entry.key] ?? null;
+  const dueText = due === null ? null : dueDayHr(due);
+  const saveDue = async (day: string) => {
+    if (day !== "" && !validDueDay(day)) { setMessage(t.chapter.dueInvalid); return; }
+    const done = await duesApi.set(entry.key, day === "" ? null : day);
+    dueDraft.current = null;
+    setMessage(done === "saved" ? (day === "" ? t.chapter.dueCleared : t.chapter.dueSaved)
+      : done === "conflict" ? t.chapter.dueConflict : done === "uncertain" ? t.chapter.dueUncertain
+      : done === "signedOut" ? t.chapter.dueSignedOut : t.chapter.dueFailed);
+  };
 
   const move = (direction: "up" | "down") => {
     const canMove = direction === "up" ? toc.canMoveUp : toc.canMoveDown;
@@ -175,7 +193,7 @@ export function ChapterPanel({ workId }: { workId: string }) {
           {citeCount !== null && `, ${t.chapter.cites(citeCount)}`}
           {`, ${openCount > 0 ? t.chapter.open(openCount) : t.chapter.nothingOpen}`}</dd></div>
         <div><dt>{t.chapter.goal}</dt><dd data-unavailable={targets.has(entry.key) ? undefined : ""}>{targets.has(entry.key) ? goalText(targets.get(entry.key)) : t.chapter.goalNone}</dd></div>
-        <div><dt>{t.chapter.due}</dt><dd data-unavailable="">{t.chapter.dueUnavailable}</dd></div>
+        <div><dt>{t.chapter.due}</dt><dd data-unavailable={dueText === null ? "" : undefined}>{dueText ?? (duesApi.state === "loading" ? t.chapter.dueLoading : duesApi.state === "ready" ? t.chapter.dueNone : t.chapter.dueUnavailable)}</dd></div>
       </dl>
       <Popover open={menu} anchor={menuAnchor} label={t.chapter.moreLabel} onClose={closeMenu}>
         <div ref={menuBox} className={styles.menu} role="group" aria-label={t.chapter.moreLabel}>
@@ -196,6 +214,15 @@ export function ChapterPanel({ workId }: { workId: string }) {
           <TextArea label={t.chapter.note} hint={t.chapter.noteHint} rows={3} key={`n${entry.key}`} defaultValue={notes[entry.key] ?? ""} maxLength={2000}
             onChange={(e) => setNotes(withText(notes, entry.key, e.currentTarget.value))}
             onBlur={() => setMessage(t.chapter.saved)} />
+          {/* B103: the student's own deadline of this chapter, kept with the work's plan; empty removes it. */}
+          {documentId !== "" && duesApi.state === "ready" ? (
+            <div data-chapter-due="">
+              <TextField label={t.chapter.dueSet} hint={t.chapter.dueHint} type="date" key={`d${entry.key}${due ?? ""}`} defaultValue={due ?? ""}
+                min={DUE_DAY_MIN} max={DUE_DAY_MAX} onChange={(e) => { dueDraft.current = { key: entry.key, day: e.currentTarget.value }; }} />
+              <Button tone="quiet" disabled={duesApi.busy} onClick={() => void saveDue(dueDraftFor(dueDraft.current, entry.key) ?? due ?? "")}>{t.chapter.dueSave}</Button>
+              <Button tone="quiet" disabled={duesApi.busy || due === null} onClick={() => void saveDue("")}>{t.chapter.dueClear}</Button>
+            </div>
+          ) : null}
           <Button tone="quiet" disabled={!live || entry.level >= 3} onClick={addSub}>{t.chapter.addSub}</Button>
           <Button tone="quiet" disabled={!live} onClick={rename}>{t.chapter.rename}</Button>
           <Button tone="quiet" disabled={!live || entry.level <= 1} onClick={() => setLevel(-1)}>{t.chapter.raise}</Button>
@@ -224,3 +251,6 @@ export function ChapterPanel({ workId }: { workId: string }) {
     </div>
   );
 }
+
+/** The unsaved deadline typed for `key`; null when none was typed for it (a draft of another chapter does not count). */
+export const dueDraftFor = (draft: { key: string; day: string } | null, key: string): string | null => (draft?.key === key ? draft.day : null);

@@ -5,7 +5,7 @@ import { useEffect, useMemo } from "react";
 
 import { useLocalEditor } from "../../../../../../src/components/editor/LocalDocument.tsx";
 import { documentSources } from "../../../../../../src/components/editor/sources/proofs/proof-sources.ts";
-import { onProofSaved } from "../../../../../../src/components/editor/sources/proofs/proof-saved.ts";
+import { onProofRemoved, onProofSaved } from "../../../../../../src/components/editor/sources/proofs/proof-saved.ts";
 import { liveDeps, type ProofsDeps } from "../../../../../../src/components/editor/sources/proofs/proofs-deps.ts";
 
 import { proofMarksKey, proofMarksPlugin } from "./proof-marks-plugin";
@@ -40,9 +40,12 @@ export function ProofMarksHost({ assignmentId, deps }: { assignmentId: string; d
     editor.on("update", sync);
     // A proof saved while writing marks its source's citations at once.
     const stop = onProofSaved((id) => { if (asked.get(id) !== true) { asked.set(id, true); publish(); } });
+    // A proof removed: the source loses its marks until it is read again, and keeps them only if a proof is left.
+    const stopRemoved = onProofRemoved((id) => { asked.delete(id); publish(); sync(); });
     return () => {
       live = false;
       stop();
+      stopRemoved();
       editor.off("update", sync);
       if (!editor.isDestroyed) editor.unregisterPlugin(proofMarksKey);
     };

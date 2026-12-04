@@ -46,7 +46,8 @@ describe("WEB-1109 consultation client", () => {
 
     expect(await saveConsultation(work, input, options)).toEqual(record);
     expect(await addConsultationNote(work, recordId, addition.text, options)).toEqual(addition);
-    expect(await readConsultations(work, options)).toEqual([updated]);
+    // The list read reports the record's confirmation, null when the record has none.
+    expect(await readConsultations(work, options)).toEqual([{ ...updated, confirmation: null }]);
     expect(fetchImpl.mock.calls.slice(0, 2).map(([url, init]) => [String(url), init?.method, JSON.parse(String(init?.body))]))
       .toEqual([
         [`${baseUrl}/api/v1/works/${work}/consultation-records`, "POST", input],
