@@ -267,7 +267,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               // ED-CIJELI (prototype `#fnlist`, `#bib`): the notes and "Literatura" under the text; the rail card stays.
               sheetBottom: ({ editor }) => <SheetLiterature editor={editor as unknown as LiteratureEditor | null} assignmentId={assignmentId} />,
             }}
-            leftSections={({ documentId }) => ({ ...leftSectionsFor(assignmentId, documentId, read.dueAt, undefined, courseIdOf(assignments, assignmentId) !== null), chapter: <ChapterPanel workId={assignmentId} />,
+            leftSections={({ documentId }) => ({ ...leftSectionsFor(assignmentId, documentId, read.dueAt, undefined, courseIdOf(assignments, assignmentId) !== null), workTitle: title, chapter: <ChapterPanel workId={assignmentId} />,
               footer: <RailFooter range={frame.range} dueAt={read.dueAt} />,
               chapterMarks: (headingId, words, show) => <ChapterMarks workId={assignmentId} headingId={headingId} words={words} show={show} /> })}
             renderPdf={(version) => <PdfExport assignmentId={assignmentId} version={version} here={`/rad/${assignmentId}`} />}

@@ -36,6 +36,9 @@ export type LeftSections = Partial<Record<"requirements" | "figures" | "stash" |
   // list's, which shows the matching headings. `thesis` is the dashed thesis button under it, over the work's title.
   railTools?: (search: { query: string; onQuery: (query: string) => void }) => ReactNode;
   thesis?: ReactNode;
+  /** ED-CIJELI (prototype rail.js `titleRow`, `.rtitle`): the work's name over the chapters when the text has no level 1
+   *  heading of its own (the chapters are level 2 and the title is the assignment's, EDF-3); it goes to the top of the sheet. */
+  workTitle?: string | null;
   /** ED-PIKSEL: the prototype's `.rq-card` "Zahtjevi rada" under "Sljedeći korak"; it opens the Zahtjevi section below. */
   requirementsCard?: ReactNode;
   /** ED-37 (P2-6): what a chapter row shows after its title and words (the state dot, "za popraviti"); in every layout. */
@@ -276,7 +279,17 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
     </div>
     {sections.railTools?.({ query, onQuery: setQuery })}
   </>;
+  const goTop = () => {
+    if (!editor || editor.isDestroyed) return;
+    editor.chain().setTextSelection(1).run();
+    const sheet = editor.view.dom.closest("article") ?? editor.view.dom;
+    sheet.scrollIntoView({ block: "start" });
+    onJump();
+    requestAnimationFrame(() => { if (!editor.isDestroyed) editor.view.focus(); });
+  };
+  const workTitle = sections.workTitle?.trim() ?? "";
   const list = <>
+    {titles.length === 0 && workTitle !== "" && <Button tone="quiet" className="outline__title" onClick={goTop}>{workTitle}</Button>}
     {titles.map((heading) => <Button key={headingKey(heading)} tone="quiet" className="outline__title" onClick={() => go(heading)}>
       {heading.title || messagesHr.outline.untitledHeading}
     </Button>)}

@@ -106,3 +106,14 @@ it("layout c: the open chapter and each subchapter have their \"…\", which ope
   expect(anchors).toEqual([more("Izmišljeno potpoglavlje")]);
   stop();
 });
+
+// ED-CIJELI (prototype rail.js `titleRow`, `.rtitle`): the work's name stands over the chapters when the text has no level 1 heading.
+it("draws the work's name over the chapters when the text has no level 1 heading, and none without a name", () => {
+  const host = twoChapters();
+  act(() => root!.render(<LeftPanel layout="a" settings={null} onJump={() => undefined} sections={{ workTitle: "Izmišljeni naslov rada" }} />));
+  const title = host.querySelector("button.outline__title");
+  expect(title?.textContent).toBe("Izmišljeni naslov rada");
+  expect(title!.compareDocumentPosition(host.querySelector("ol.outline")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  act(() => root!.render(<LeftPanel layout="a" settings={null} onJump={() => undefined} sections={{ workTitle: "  " }} />));
+  expect(host.querySelector("button.outline__title")).toBeNull();
+});
