@@ -4,7 +4,7 @@
 // the state of each stage, the teacher's note after a return, and "Predaj etapu" for a stage not sent yet or returned.
 // The teacher's side (approve, return for revision) is the section "Međurokovi" of the teacher's work view.
 import { useEffect, useRef, useState } from "react";
-import { Button, Card } from "@ductura/ui";
+import { Button, Card, PageState } from "@ductura/ui";
 
 import { createApi, goToSignIn } from "@/client/api";
 import { maySubmit, submitMilestone, type StudentMilestone } from "../../../../../../src/client/milestone-submit";
@@ -13,6 +13,7 @@ import { dueText } from "../../teacher/work-milestones/model";
 import { useHost } from "../../context";
 import { courseStagesText as t } from "./messages.hr";
 import { readCourseStages, type StagesView } from "./read";
+import css from "../works-blocks.module.css";
 
 type Notice = keyof typeof t.notices;
 type Submit = (workId: string, milestoneId: string) => ReturnType<typeof submitMilestone>;
@@ -23,9 +24,9 @@ function Stage({ item, busy, onSubmit }: { item: StudentMilestone; busy: boolean
   const submitted = dueText(item.submittedAt);
   const approved = dueText(item.approvedAt);
   return (
-    <li data-testid={`course-stage-${item.id}`}>
+    <li data-testid={`course-stage-${item.id}`} className={css.stage}>
       <h4>{item.title}</h4>
-      <p>{t.states[item.state]}</p>
+      <p className={css.state}>{t.states[item.state]}</p>
       {item.description !== "" ? <p>{item.description}</p> : null}
       <p>{t.due}: {due ?? t.noDue}</p>
       {item.state === "submitted" && submitted !== null ? <p>{t.submittedAt}: {submitted}</p> : null}
@@ -79,21 +80,21 @@ export default function CourseStages({ here, read = readCourseStages, submit }: 
   };
 
   return (
-    <section aria-labelledby="course-stages-title">
+    <section aria-labelledby="course-stages-title" className={css.section}>
       <h2 id="course-stages-title">{t.title}</h2>
-      <p>{t.lead}</p>
-      {view === null ? <p role="status">{t.loading}</p> : null}
-      {view?.kind === "empty" ? <p>{t.empty}</p> : null}
-      {view?.kind === "signedOut" ? <p role="alert">{t.signedOut}</p> : null}
-      {view?.kind === "unavailable" ? <><p role="alert">{t.unavailable}</p><Button onClick={() => setAttempt((x) => x + 1)}>{t.retry}</Button></> : null}
-      {notice !== null ? <p role={notice === "saved" ? "status" : "alert"}>{t.notices[notice]}</p> : null}
+      <p className={css.lede}>{t.lead}</p>
+      {view === null ? <PageState kind="loading" label={t.loading} lines={2} /> : null}
+      {view?.kind === "empty" ? <PageState kind="empty" text={t.empty} /> : null}
+      {view?.kind === "signedOut" ? <p role="alert" className={css.notice}>{t.signedOut}</p> : null}
+      {view?.kind === "unavailable" ? <PageState kind="error" text={t.unavailable} retryLabel={t.retry} onRetry={() => setAttempt((x) => x + 1)} /> : null}
+      {notice !== null ? <p role={notice === "saved" ? "status" : "alert"} className={css.notice}>{t.notices[notice]}</p> : null}
       {view?.kind === "ready" ? (
-        <ul>
+        <ul className={css.list}>
           {view.works.map((work) => (
             <li key={work.workId}>
               <Card title={work.title}>
-                <p>{work.courseName}</p>
-                <ul aria-label={t.workLabel(work.title)}>
+                <p className={css.course}>{work.courseName}</p>
+                <ul aria-label={t.workLabel(work.title)} className={css.stages}>
                   {work.milestones.map((item) => <Stage key={item.id} item={item} busy={busyId === item.id} onSubmit={(id) => send(work.workId, id)} />)}
                 </ul>
               </Card>

@@ -1,12 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Button, Card, Dialog, RouteLoading, Select, Tag, TextArea, TextField } from "@ductura/ui";
+import { Button, Card, Dialog, PageFrame, PageState, RouteLoading, Select, Tag, TextArea, TextField } from "@ductura/ui";
 
 import { createApi, goToSignIn } from "@/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { formatDateHr } from "../../../../../../src/lib/i18n/hr";
 import { useHost } from "../../context";
+import { LoadAlert } from "../../states/States";
 import { qualMaterialsText as t } from "./messages.hr";
 import { checkDraft, countText, KINDS, linesOf, type Draft, type FieldError } from "./model";
 import {
@@ -59,18 +60,17 @@ export default function QualMaterialsPage({ call = defaultCall }: { call?: () =>
     if (result.kind === "signedOut") { goToSignIn(here); return; }
     setList(result);
   }
-  const back = <p><a href={appHref(base, "/zadaci")}><span aria-hidden="true">← </span>{t.back}</a></p>;
-  const head = <header><h1>{t.title}</h1><p>{t.lead}</p></header>;
+  const backLink = { href: appHref(base, "/zadaci"), label: t.back };
 
-  if (list === null || list.kind === "signedOut") return <div className="page">{back}{head}<RouteLoading label={t.loading} /></div>;
+  if (list === null || list.kind === "signedOut") return <PageFrame title={t.title} lede={t.lead} back={backLink}><PageState kind="loading" label={t.loading} /></PageFrame>;
   if (list.kind === "unavailable") {
     return (
-      <div className="page">{back}{head}
+      <PageFrame title={t.title} lede={t.lead} back={backLink}>
         <Card level={2} title={t.listTitle}>
-          <p role="alert">{t.unavailable}</p>
+          <LoadAlert body={t.unavailable} />
           <p><Button tone="quiet" onClick={reload}>{t.retry}</Button></p>
         </Card>
-      </div>
+      </PageFrame>
     );
   }
   const materials = list.materials;
@@ -112,8 +112,7 @@ export default function QualMaterialsPage({ call = defaultCall }: { call?: () =>
   }
 
   return (
-    <div className="page">
-      {back}{head}
+    <PageFrame title={t.title} lede={t.lead} back={backLink}>
       {note !== null && (note.tone === "alert" ? <p role="alert">{note.text}</p> : <p role="status">{note.text}</p>)}
       <Card level={2} title={t.formTitle}>
         <form onSubmit={(event) => void send(event)} noValidate>
@@ -166,7 +165,7 @@ export default function QualMaterialsPage({ call = defaultCall }: { call?: () =>
           </p>
         )}
       </Dialog>
-    </div>
+    </PageFrame>
   );
 }
 
@@ -191,7 +190,7 @@ function Viewer({ id, call, here, onClose, onGone }: { id: string; call: () => A
   if (read.kind === "unavailable") {
     return (
       <Card level={2} title={t.viewTitle}>
-        <p role="alert">{t.oneUnavailable}</p>
+        <LoadAlert body={t.oneUnavailable} />
         <p><Button tone="quiet" onClick={() => setAttempt((n) => n + 1)}>{t.retry}</Button>{" "}<Button tone="quiet" onClick={onClose}>{t.viewClose}</Button></p>
       </Card>
     );
