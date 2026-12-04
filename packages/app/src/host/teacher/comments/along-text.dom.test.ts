@@ -57,7 +57,10 @@ const render = async ({
     }));
   });
 };
-const toggle = () => [...host!.querySelectorAll("button")].find((b) => b.textContent === t.along.button) ?? null;
+// The „Uz tekst” choice of the sliding switch, and „Svi”, which turns it off again (Daniel 4. 12.).
+const pick = (text: string) =>
+  ([...host!.querySelectorAll("[role=group] button")].find((b) => b.textContent === text) as HTMLButtonElement | undefined) ?? null;
+const toggle = () => pick(t.along.button);
 const titles = () => [...host!.querySelectorAll("article header b")].map((b) => b.textContent);
 
 beforeEach(() => {
@@ -86,7 +89,8 @@ describe("„Uz tekst” in the mentor's comments (ED-131)", () => {
     expect(titles().join(" ")).toMatch(/gore.*sredini/);
     expect(host!.textContent).toContain(t.along.rest.replace("{n}", "1"));
 
-    await act(async () => { toggle()!.click(); });
+    await act(async () => { pick(t.along.all)!.click(); });
+    expect(toggle()?.getAttribute("aria-pressed")).toBe("false");
     expect(titles()).toHaveLength(3);
   });
 

@@ -26,6 +26,9 @@ export const teacherCommentsMessages = {
   /** ED-131: „Uz tekst” (prototype mentor3.js `m3Align`). */
   along: {
     button: "Uz tekst",
+    /** The other choice of the switch (Daniel 4. 12.): every comment, the whole list. */
+    all: "Svi",
+    label: "Prikaz komentara",
     off: "Poravnaj komentare s mjestom u tekstu.",
     on: "Vide se komentari uz dio teksta koji je na zaslonu.",
     none: "Uz dio teksta na zaslonu nema komentara.",
