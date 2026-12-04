@@ -3,8 +3,23 @@ import { createApi } from "../../../../../../src/client/api.ts";
 
 import type { FormatRules } from "./format-check";
 
+/** SRV-LEKTA-VEZA: one rule of the faculty's Lekta package; `unverified` is a recommendation, not a confirmed rule. */
+export type FacultyRule = {
+  readonly ruleId: string;
+  readonly label: string;
+  readonly category: string;
+  readonly value: unknown;
+  readonly status: "verified" | "unverified";
+};
+export type FacultyRules = {
+  readonly profileId: string;
+  readonly packageVersion: string;
+  readonly citationStyle: string | null;
+  readonly rules: readonly FacultyRule[];
+};
+
 export type RulesRead =
-  | { readonly kind: "ready"; readonly rules: FormatRules }
+  | { readonly kind: "ready"; readonly rules: FormatRules; readonly faculty: FacultyRules | null }
   | { readonly kind: "signIn" | "notFound" | "unavailable" };
 
 type Answer = { ok: true; body: unknown } | { ok: false; status?: number; code?: string };
@@ -29,12 +44,31 @@ export function rulesOf(body: unknown): FormatRules | null {
   return { wordMin, wordMax, minSources, requiredSections, citationStyle, font, size, spacing } as FormatRules;
 }
 
+const slug = /^[a-z0-9]+(-[a-z0-9]+)*$/u;
+const str = (value: unknown, max: number): value is string => typeof value === "string" && value !== "" && value.length <= max;
+
+/** The extended part of the answer. Absent or not the contract's shape is `null` ("nedostupno"), never an empty list of rules. */
+export function facultyRulesOf(body: unknown): FacultyRules | null {
+  if (!isRecord(body) || !isRecord(body.facultyRules)) return null;
+  const { profileId, packageVersion, citationStyle, rules } = body.facultyRules;
+  if (!str(profileId, 120) || !slug.test(profileId) || typeof packageVersion !== "string" || !/^\d+\.\d+\.\d+$/u.test(packageVersion)) return null;
+  if (citationStyle !== null && !(str(citationStyle, 40) && slug.test(citationStyle))) return null;
+  if (!Array.isArray(rules) || rules.length > 200) return null;
+  const list: FacultyRule[] = [];
+  for (const rule of rules) {
+    if (!isRecord(rule) || !str(rule.ruleId, 120) || !str(rule.label, 200) || !str(rule.category, 40)) return null;
+    if (rule.status !== "verified" && rule.status !== "unverified") return null;
+    list.push({ ruleId: rule.ruleId, label: rule.label, category: rule.category, value: rule.value, status: rule.status });
+  }
+  return { profileId, packageVersion, citationStyle, rules: list };
+}
+
 /** Someone else's assignment answers 404 like a missing one (`notFound`). */
 export async function readFormatRules(assignmentId: string, read: ReadRules = readRules): Promise<RulesRead> {
   const result: Answer = await read(assignmentId).catch((): Answer => ({ ok: false }));
   if (result.ok) {
     const rules = rulesOf(result.body);
-    return rules === null ? { kind: "unavailable" } : { kind: "ready", rules };
+    return rules === null ? { kind: "unavailable" } : { kind: "ready", rules, faculty: facultyRulesOf(result.body) };
   }
   if (result.status === 401) return { kind: "signIn" };
   if (result.status === 404) return { kind: "notFound" };
