@@ -106,6 +106,19 @@ async function rowControls(page: Page): Promise<string> {
   );
 }
 
+/** The right panel's text blocks as `tag text x`, top to bottom, to diff the two panels by number (written next to the shots). */
+async function panelBlocks(page: Page): Promise<string> {
+  return page.evaluate(() => {
+    const edge = window.innerWidth - 340;
+    return [...document.querySelectorAll<HTMLElement>("h2, h3, h4, b, summary, button, input, p")]
+      .map((el) => ({ el, box: el.getBoundingClientRect() }))
+      .filter(({ box }) => box.width > 0 && box.left >= edge && box.top >= 96 && box.bottom <= window.innerHeight - 30)
+      .sort((a, b) => a.box.top - b.box.top || a.box.left - b.box.left)
+      .map(({ el, box }) => `${el.tagName.toLowerCase()} ${(el.textContent ?? el.getAttribute("placeholder") ?? "").trim().slice(0, 22)} ${Math.round(box.left)},${Math.round(box.top)} h${Math.round(box.height)} p${getComputedStyle(el).padding} lh${getComputedStyle(el).lineHeight}`)
+      .join("\n");
+  });
+}
+
 test.setTimeout(90_000);
 
 for (const width of [1440, 1250, 1050, 400]) {
@@ -114,10 +127,12 @@ for (const width of [1440, 1250, 1050, 400]) {
     await openPrototype(page);
     await page.screenshot({ path: join(OUT, `${width}-prototip.png`) });
     const prototypeRow = await rowControls(page);
+    const prototypePanel = await panelBlocks(page);
     await openApp(page);
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(800);
     await page.screenshot({ path: join(OUT, `${width}-aplikacija.png`) });
     await writeFile(join(OUT, `${width}-red.txt`), `PROTOTIP\n${prototypeRow}\n\nAPLIKACIJA\n${await rowControls(page)}\n`);
+    await writeFile(join(OUT, `${width}-panel.txt`), `PROTOTIP\n${prototypePanel}\n\nAPLIKACIJA\n${await panelBlocks(page)}\n`);
   });
 }

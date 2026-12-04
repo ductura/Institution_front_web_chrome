@@ -5,7 +5,7 @@
 /* EDF-4 (P4): a short placeholder, "Traži…"; the full "Traži među izvorima (n)" stays the field's accessible name. */
 .toolbar .search { flex: 1 1 7rem; min-width: 7rem; }
 .actions { display: flex; gap: 8px; }
-.group { margin: 16px 6px 8px; }
+.group { margin: 16px 0 8px; } /* `.ptitle` in the panel (editor.css 147): no side margin */
 .rows { display: block; }
 .rps { border-bottom: 1px solid var(--rule-2); }
 .rps:last-child { border-bottom: 0; }

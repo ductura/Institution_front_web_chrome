@@ -226,7 +226,7 @@
    `.seg` for the pair of scope chips, `.in` for the search field, `.rpd` for the folding sections, `.rps` rows. The markup is
    other writers' (SourceList, LiteratureList, CommentsPanel); only its looks are set here. */
 :root[data-editor-look] [data-panel-scroll] .panel-tabs__panel :is(h2, h3, h4):not([data-panel-title]) {
-  font: 600 12px var(--ff-ui); letter-spacing: .04em; text-transform: uppercase; color: var(--ink-3); margin: 16px 6px 8px;
+  font: 600 12px/1.5 var(--ff-ui); letter-spacing: .04em; text-transform: uppercase; color: var(--ink-3); margin: 16px 0 8px; /* .ptitle (editor.css 147) drops 85's side margin of 6 px */
 }
 :root[data-editor-look] [data-panel-scroll] .panel-tabs__panel :is(h2, h3, h4):not([data-panel-title]):first-child { margin-top: 0; }
 :root[data-editor-look] [data-panel-scroll] .panel-tabs__panel button:not([class*="chip"]):not([class*="tab"]):not([class*="cite"]):not([class*="clear"]):not([data-bare]) {
@@ -256,7 +256,7 @@
   padding: 7px 9px; font-size: 13px; color: var(--ink); min-block-size: 36px;
 }
 :root[data-editor-look] [data-panel-scroll] .panel-tabs__panel details > summary {
-  cursor: pointer; list-style: none; padding: 11px 2px; font: 600 12px var(--ff-ui); letter-spacing: .04em;
+  cursor: pointer; list-style: none; padding: 11px 2px; font: 600 12px/1.5 var(--ff-ui); letter-spacing: .04em;
   text-transform: uppercase; color: var(--ink-3); display: flex; align-items: center; gap: 6px;
 }
 :root[data-editor-look] [data-panel-scroll] .panel-tabs__panel details { border-top: 1px solid var(--rule-2); margin-top: 10px; }
