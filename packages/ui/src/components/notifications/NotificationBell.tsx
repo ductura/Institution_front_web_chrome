@@ -14,12 +14,12 @@ import styles from "./NotificationBell.module.css";
  * "questionnaire" is the place kept for questionnaire_opened (SRV #1167, not merged): nothing in the
  * app produces it yet, so no entry of this kind is ever drawn from invented data.
  */
-export type NotificationKind = "assignment" | "deadline" | "comment" | "submission" | "course" | "questionnaire";
+export type NotificationKind = "assignment" | "deadline" | "comment" | "submission" | "course" | "questionnaire" | "mentorship";
 
 const KIND_ICON: Record<NotificationKind, RailIconName> = {
-  assignment: "layers", deadline: "calendar", comment: "comment", submission: "submitted", course: "courses", questionnaire: "questionnaire",
+  assignment: "layers", deadline: "calendar", comment: "comment", submission: "submitted", course: "courses", questionnaire: "questionnaire", mentorship: "mentor",
 };
-const KIND_ORDER: readonly NotificationKind[] = ["deadline", "comment", "submission", "assignment", "course", "questionnaire"];
+const KIND_ORDER: readonly NotificationKind[] = ["deadline", "comment", "submission", "assignment", "course", "questionnaire", "mentorship"];
 
 export type NotificationEntry = {
   id: string;
@@ -38,6 +38,25 @@ export type NotificationEntry = {
   at?: string | undefined;
   /** The deadline a reminder is about, as an ISO instant, when the host knows it: the line counts the days to it. */
   due?: string | undefined;
+  /** False when the server does not keep the archive of this line (an older contract): "…" then offers neither archive, snooze nor restore for it. */
+  archivable?: boolean | undefined;
+};
+
+/**
+ * The archive of the signed-in person as the server keeps it (notifications.archive/restore/snooze/muted-kinds).
+ * The host holds the confirmed state and asks the server; the bell only shows it and asks the host to change it.
+ * Without it the bell keeps what the person puts away for this visit only: nothing is written to the browser.
+ */
+export type NotificationArchive = {
+  archived: ReadonlySet<string>;
+  /** Line id to the moment (ms) it comes back. */
+  snoozed: ReadonlyMap<string, number>;
+  muted: ReadonlySet<NotificationKind>;
+  archive: (ids: readonly string[]) => void;
+  snooze: (ids: readonly string[], until: number) => void;
+  restore: (ids: readonly string[]) => void;
+  /** Mutes (true) or shows again (false) a whole kind. */
+  mute: (kind: NotificationKind, muted: boolean) => void;
 };
 
 export type NotificationBellLabels = {
@@ -124,10 +143,11 @@ export type NotificationBellProps = {
   defaultOpen?: boolean;
   /** The moment the groups are counted from (tests and the catalogue pin it). */
   now?: Date;
+  /** The server's archive (see NotificationArchive); nothing of it is kept in the browser. */
+  archive?: NotificationArchive | undefined;
   /**
-   * An opaque id of the signed-in account (never a name, an e-mail or a national id). What the person hides, mutes
-   * or puts away is kept in this browser under it, so a second person on the same browser does not inherit it.
-   * Without it the keys are the plain ones, shared by everyone on the browser.
+   * An opaque id of the signed-in account (never a name, an e-mail or a national id). When it changes, what this visit
+   * put away is dropped, so a second person on the same browser does not inherit it.
    */
   owner?: string | undefined;
 };
@@ -140,13 +160,6 @@ const CALM = "(prefers-reduced-motion: reduce)";
 const LEAVE_MS = 320;
 const TOAST_MS = 5000;
 
-/** What the person hid stays in this browser (no route keeps it on the server yet). */
-const HIDDEN_KEY = "ductura.obavijesti.skriveno";
-
-/** Lines put away until a moment: their id and that moment in ms, in this browser. */
-const SNOOZED_KEY = "ductura.obavijesti.odgodeno";
-/** The key of one account's copy (the plain key when the host names no account). */
-const keyFor = (key: string, owner: string | undefined) => (owner === undefined || owner === "" ? key : `${key}:${owner}`);
 /** What Tab can reach inside a modal window. */
 const TABBABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 /** Alt+N opens and closes the panel from anywhere in the shell. */
@@ -159,24 +172,6 @@ const calm = () => typeof window !== "undefined" && window.matchMedia(CALM).matc
 
 type Snoozed = ReadonlyMap<string, number>;
 
-function readSnoozed(owner?: string): Snoozed {
-  try {
-    const raw: unknown = JSON.parse(window.localStorage.getItem(keyFor(SNOOZED_KEY, owner)) ?? "null");
-    if (typeof raw !== "object" || raw === null) return new Map();
-    return new Map(Object.entries(raw).filter((pair): pair is [string, number] => typeof pair[1] === "number" && pair[1] > Date.now()));
-  } catch {
-    return new Map();
-  }
-}
-
-function keepSnoozed(snoozed: Snoozed, owner?: string) {
-  try {
-    window.localStorage.setItem(keyFor(SNOOZED_KEY, owner), JSON.stringify(Object.fromEntries(snoozed)));
-  } catch {
-    // A browser that keeps nothing still puts the line away for this visit.
-  }
-}
-
 /** The next morning at eight, local time. */
 function nextMorning(from: Date) {
   const at = new Date(from);
@@ -188,27 +183,7 @@ function nextMorning(from: Date) {
 type Hidden = { ids: ReadonlySet<string>; kinds: ReadonlySet<NotificationKind> };
 const NOTHING_HIDDEN: Hidden = { ids: new Set(), kinds: new Set() };
 
-function readHidden(owner?: string): Hidden {
-  try {
-    const raw: unknown = JSON.parse(window.localStorage.getItem(keyFor(HIDDEN_KEY, owner)) ?? "null");
-    if (typeof raw !== "object" || raw === null) return NOTHING_HIDDEN;
-    const { ids, kinds } = raw as { ids?: unknown; kinds?: unknown };
-    const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
-    return { ids: new Set(strings(ids)), kinds: new Set(strings(kinds).filter((k): k is NotificationKind => k in KIND_ICON)) };
-  } catch {
-    return NOTHING_HIDDEN;
-  }
-}
-
 const hiddenIn = (hidden: Hidden, e: NotificationEntry) => hidden.ids.has(e.id) || (e.kind !== undefined && hidden.kinds.has(e.kind));
-
-function keepHidden(hidden: Hidden, owner?: string) {
-  try {
-    window.localStorage.setItem(keyFor(HIDDEN_KEY, owner), JSON.stringify({ ids: [...hidden.ids], kinds: [...hidden.kinds] }));
-  } catch {
-    // A browser that keeps nothing still hides for this visit.
-  }
-}
 
 /**
  * The bell of the glass rail (WEB-1702, VIZ-OBAVIJESTI): the last place above the avatar, with a blue
@@ -221,7 +196,7 @@ function keepHidden(hidden: Hidden, owner?: string) {
  * the only one. Esc closes the panel and the focus goes back to the bell. A new line that comes while the
  * panel is closed shows for a moment in a short card in the corner, and the bell sways once.
  */
-export function NotificationBell({ entries, unread, status, labels, onOpenEntry, onMarkRead, onMarkAll, settingsHref, settings, defaultOpen = false, now, owner }: NotificationBellProps) {
+export function NotificationBell({ entries, unread, status, labels, onOpenEntry, onMarkRead, onMarkAll, settingsHref, settings, defaultOpen = false, now, owner, archive }: NotificationBellProps) {
   const [open, setOpen] = useState(defaultOpen);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const gear = useRef<HTMLButtonElement>(null);
@@ -233,7 +208,7 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
   const [ring, setRing] = useState(false);
   const [toast, setToast] = useState<NotificationEntry | null>(null);
   const [big, setBig] = useState(false);
-  const [hidden, setHidden] = useState<Hidden>(NOTHING_HIDDEN);
+  const [localHidden, setLocalHidden] = useState<Hidden>(NOTHING_HIDDEN);
   const [menu, setMenu] = useState<string | null>(null);
   const root = useRef<HTMLSpanElement>(null);
   const bell = useRef<HTMLButtonElement>(null);
@@ -248,26 +223,42 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
   const [said, setSaid] = useState("");
   const panelId = useId();
 
-  const [snoozed, setSnoozed] = useState<Snoozed>(new Map());
+  const [localSnoozed, setLocalSnoozed] = useState<Snoozed>(new Map());
   const [arrived, setArrived] = useState<ReadonlySet<string>>(new Set());
 
   useEffect(() => {
-    setHidden(readHidden(owner));
-    setSnoozed(readSnoozed(owner));
+    setLocalHidden(NOTHING_HIDDEN);
+    setLocalSnoozed(new Map());
     setUndo(null);
   }, [owner]);
+  // The server's archive when the host gives it, else this visit's own memory (nothing is written to the browser).
+  const hidden: Hidden = archive === undefined ? localHidden : { ids: archive.archived, kinds: archive.muted };
+  const snoozed: Snoozed = archive === undefined ? localSnoozed : archive.snoozed;
   const hiddenNow = useRef(hidden);
   hiddenNow.current = hidden;
   const snoozedNow = (e: NotificationEntry, at = Date.now()) => (snoozed.get(e.id) ?? 0) > at;
   const isHidden = (e: NotificationEntry) => hiddenIn(hidden, e) || snoozedNow(e);
   const changeHidden = (next: Hidden) => {
-    setHidden(next);
-    keepHidden(next, owner);
+    if (archive === undefined) setLocalHidden(next);
+    else {
+      const added = [...next.ids].filter((id) => !hidden.ids.has(id));
+      const removed = [...hidden.ids].filter((id) => !next.ids.has(id));
+      if (added.length > 0) archive.archive(added);
+      if (removed.length > 0) archive.restore(removed);
+      for (const k of next.kinds) if (!hidden.kinds.has(k)) archive.mute(k, true);
+      for (const k of hidden.kinds) if (!next.kinds.has(k)) archive.mute(k, false);
+    }
     setMenu(null);
   };
   const changeSnoozed = (next: Snoozed) => {
-    setSnoozed(next);
-    keepSnoozed(next, owner);
+    if (archive === undefined) setLocalSnoozed(next);
+    else {
+      const removed = [...snoozed.keys()].filter((id) => !next.has(id));
+      if (removed.length > 0) archive.restore(removed);
+      const byUntil = new Map<number, string[]>();
+      for (const [id, until] of next) if (snoozed.get(id) !== until) byUntil.set(until, [...(byUntil.get(until) ?? []), id]);
+      for (const [until, ids] of byUntil) archive.snooze(ids, until);
+    }
     setMenu(null);
   };
   // Daniel 3. 12.: what goes to the archive can come straight back; the foot offers "Poništi" for a few seconds.
@@ -694,7 +685,7 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
                         </span>
                         {menuOpen ? (
                           <div className={styles.menu}>
-                            {lineHidden ? (
+                            {entry.archivable === false && !lineHidden ? null : lineHidden ? (
                               <button type="button" className={styles.menuItem} onClick={(event) => { focusNearLine(event.currentTarget); restore(bundle); }}>
                                 <RailIcon name="back" className={styles.icon} />
                                 {labels.restore}
@@ -711,14 +702,14 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
                                     {labels.snooze}
                                   </button>
                                 ) : null}
-                                {entry.kind !== undefined ? (
-                                  <button type="button" className={styles.menuItem} onClick={(event) => { focusNearLine(event.currentTarget); if (entry.kind !== undefined) muteKind(entry.kind); }}>
-                                    <RailIcon name="bellOff" className={styles.icon} />
-                                    {labels.muteKind[entry.kind]}
-                                  </button>
-                                ) : null}
                               </>
                             )}
+                            {!lineHidden && entry.kind !== undefined ? (
+                              <button type="button" className={styles.menuItem} onClick={(event) => { focusNearLine(event.currentTarget); if (entry.kind !== undefined) muteKind(entry.kind); }}>
+                                <RailIcon name="bellOff" className={styles.icon} />
+                                {labels.muteKind[entry.kind]}
+                              </button>
+                            ) : null}
                           </div>
                         ) : null}
                         {many ? (

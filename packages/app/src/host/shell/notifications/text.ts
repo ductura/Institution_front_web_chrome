@@ -14,6 +14,7 @@ export const notificationKindText: Record<AnyInboxKind, string> = {
   submission_recorded: "Predaja je zabilježena",
   course_handover: "Promjena na kolegiju",
   questionnaire_opened: "Otvoren je novi upitnik",
+  mentorship_opened: "Nastavnik je otvorio mentorstvo",
 };
 
 export const bellLabels: NotificationBellLabels = {
@@ -41,7 +42,7 @@ export const bellLabels: NotificationBellLabels = {
   settings: "Postavke obavijesti",
   kindFilter: "Vrsta obavijesti",
   kindAll: "Sve",
-  kinds: { assignment: "Verzije", deadline: "Rokovi", comment: "Komentari", submission: "Predaje", course: "Kolegiji", questionnaire: "Upitnici" },
+  kinds: { assignment: "Verzije", deadline: "Rokovi", comment: "Komentari", submission: "Predaje", course: "Kolegiji", questionnaire: "Upitnici", mentorship: "Mentorstvo" },
   count: (n) => (n % 10 === 1 && n % 100 !== 11 ? `${n} obavijest` : `${n} obavijesti`),
   showRest: (n) => `Prikaži još ${n}`,
   hideRest: "Sakrij",
@@ -54,7 +55,7 @@ export const bellLabels: NotificationBellLabels = {
   snooze: "Podsjeti me sutra ujutro",
   muteKind: {
     assignment: "Ne prikazuj verzije", deadline: "Ne prikazuj rokove", comment: "Ne prikazuj komentare",
-    submission: "Ne prikazuj predaje", course: "Ne prikazuj kolegije", questionnaire: "Ne prikazuj upitnike",
+    submission: "Ne prikazuj predaje", course: "Ne prikazuj kolegije", questionnaire: "Ne prikazuj upitnike", mentorship: "Ne prikazuj mentorstvo",
   },
   restore: "Vrati iz arhive",
   hiddenCount: (n) => `Arhivirano: ${n}`,

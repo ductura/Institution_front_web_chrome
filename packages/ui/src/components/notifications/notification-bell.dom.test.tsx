@@ -3,7 +3,7 @@ import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { NotificationBell } from "./index";
+import { NotificationBell, type NotificationArchive } from "./index";
 import { labels } from "./notification-labels.fixture";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -27,15 +27,15 @@ function unmount() {
   host = null;
 }
 
-function mount(extra: { owner?: string; settings?: ReactNode; two?: boolean } = {}) {
+function mount(extra: { owner?: string; settings?: ReactNode; two?: boolean; archive?: NotificationArchive; archivable?: boolean } = {}) {
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
-  const first = { id: "a", text: "Novi komentar na radu", when: "3. 11. 2026.", read: false, href: "/rad/a", kind: "comment" as const };
+  const first = { id: "a", text: "Novi komentar na radu", when: "3. 11. 2026.", read: false, href: "/rad/a", kind: "comment" as const, ...(extra.archivable === undefined ? {} : { archivable: extra.archivable }) };
   const entries = extra.two === true ? [first, { ...first, id: "b", text: "Drugi komentar", href: "/rad/b" }] : [first];
   act(() => root!.render(
     <NotificationBell entries={entries} unread={entries.length} status="ready" labels={labels} onOpenEntry={() => {}} defaultOpen
-      owner={extra.owner} settings={extra.settings} />,
+      owner={extra.owner} settings={extra.settings} archive={extra.archive} />,
   ));
 }
 
@@ -64,8 +64,9 @@ describe("NotificationBell archive", () => {
   });
 
   it("takes back only what that action archived, not a restore done after it", () => {
-    localStorage.setItem("ductura.obavijesti.skriveno", JSON.stringify({ ids: ["b"], kinds: [] }));
     mount({ two: true });
+    act(() => button("Mogućnosti: Drugi komentar").click());
+    act(() => button(labels.hideOne).click());
     act(() => button("Mogućnosti: Novi komentar na radu").click());
     act(() => button(labels.hideOne).click());
     act(() => button(/^Arhivirano/).click());
@@ -77,21 +78,79 @@ describe("NotificationBell archive", () => {
     expect(views()).toEqual(["Sve", "Nepročitane (2)", "Pročitane", "Arhivirano (0)"]);
   });
 
-  it("keeps hidden lines and muted kinds apart for each account on the same browser", () => {
+  it("writes nothing to the browser and drops this visit's memory when the account changes", () => {
     mount({ owner: "p1" });
     act(() => button("Mogućnosti: Novi komentar na radu").click());
     act(() => button(labels.muteKind.comment).click());
     expect(views()).toEqual(["Sve", "Nepročitane (0)", "Pročitane", "Arhivirano (1)"]);
-    expect(localStorage.getItem("ductura.obavijesti.skriveno:p1")).toContain("comment");
-    expect(localStorage.getItem("ductura.obavijesti.skriveno")).toBeNull();
+    expect(localStorage.length).toBe(0);
     unmount();
 
     mount({ owner: "p2" });
     expect(views()).toEqual(["Sve", "Nepročitane (1)", "Pročitane", "Arhivirano (0)"]);
-    unmount();
+  });
 
-    mount({ owner: "p1" });
-    expect(views()).toEqual(["Sve", "Nepročitane (0)", "Pročitane", "Arhivirano (1)"]);
+  describe("with the server's archive", () => {
+    const store = (over: Partial<NotificationArchive> = {}) => {
+      const calls: string[] = [];
+      const archive: NotificationArchive = {
+        archived: new Set(), snoozed: new Map(), muted: new Set(),
+        archive: (ids) => calls.push(`archive ${ids.join(",")}`),
+        snooze: (ids, until) => calls.push(`snooze ${ids.join(",")} ${until > Date.now()}`),
+        restore: (ids) => calls.push(`restore ${ids.join(",")}`),
+        mute: (kind, muted) => calls.push(`mute ${kind} ${muted}`),
+        ...over,
+      };
+      return { calls, archive };
+    };
+
+    it("asks the host to archive, snooze and mute, and keeps the line until the host confirms", () => {
+      const { calls, archive } = store();
+      mount({ archive });
+      act(() => button("Mogućnosti: Novi komentar na radu").click());
+      act(() => button(labels.hideOne).click());
+      act(() => button("Mogućnosti: Novi komentar na radu").click());
+      act(() => button(labels.snooze ?? "").click());
+      act(() => button("Mogućnosti: Novi komentar na radu").click());
+      act(() => button(labels.muteKind.comment).click());
+      expect(calls).toEqual(["archive a", "snooze a true", "mute comment true"]);
+      // Nothing is confirmed by the host: the bell shows the server's state, not its own guess.
+      expect(views()).toEqual(["Sve", "Nepročitane (1)", "Pročitane", "Arhivirano (0)"]);
+      expect(localStorage.length).toBe(0);
+    });
+
+    it("shows what the server archived, snoozed or muted, and asks to restore it", () => {
+      const { calls, archive } = store({ archived: new Set(["a"]) });
+      mount({ archive });
+      expect(views()).toEqual(["Sve", "Nepročitane (0)", "Pročitane", "Arhivirano (1)"]);
+      act(() => button(/^Arhivirano/).click());
+      act(() => button("Mogućnosti: Novi komentar na radu").click());
+      act(() => button(labels.restore).click());
+      expect(calls).toEqual(["restore a"]);
+    });
+
+    it("hides a line whose snooze is still running and a muted kind", () => {
+      mount({ archive: store({ snoozed: new Map([["a", Date.now() + 3_600_000]]) }).archive });
+      expect(views()[3]).toBe("Arhivirano (1)");
+      unmount();
+      mount({ archive: store({ muted: new Set(["comment"]) }).archive });
+      expect(views()[3]).toBe("Arhivirano (1)");
+    });
+
+    it("offers neither archive nor snooze for a line the server does not keep the archive of", () => {
+      mount({ archive: store().archive, archivable: false });
+      act(() => button("Mogućnosti: Novi komentar na radu").click());
+      expect([...document.querySelectorAll("button")].some((b) => b.textContent === labels.hideOne)).toBe(false);
+      expect([...document.querySelectorAll("button")].some((b) => b.textContent === labels.snooze)).toBe(false);
+    });
+    it("still lets a muted kind come back for a line without archive support", () => {
+      const { calls, archive } = store({ muted: new Set(["comment"]) });
+      mount({ archive, archivable: false });
+      act(() => button(/^Arhivirano/).click());
+      act(() => button("Mogućnosti: Novi komentar na radu").click());
+      act(() => button(labels.restore).click());
+      expect(calls).toEqual(["mute comment false"]);
+    });
   });
 
   const frame = () => act(async () => { await new Promise((done) => requestAnimationFrame(() => done(undefined))); });
