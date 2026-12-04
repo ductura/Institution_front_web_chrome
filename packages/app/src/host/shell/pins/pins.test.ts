@@ -53,6 +53,13 @@ describe("pins", () => {
     expect(owner).not.toMatch(/Ana|Izmi|ffzg/);
   });
 
+  it("keeps the same key through the visit when the browser has no storage", () => {
+    const ana = { role: "student", institutionSlug: "ffzg", displayName: "Ana Izmišljena" };
+    const key = pinsKey(ana, null);
+    expect(pinsKey(ana, null)).toBe(key);
+    expect(key).not.toMatch(/Ana|Izmi|ffzg/);
+  });
+
   it("ignores what is not a pin and never reads more than five", () => {
     const store = memory();
     store.setItem("k", JSON.stringify([{ href: "https://zlo.example", label: "x" }, { href: "/rad/1" }, ...[1, 2, 3, 4, 5, 6].map(pin)]));

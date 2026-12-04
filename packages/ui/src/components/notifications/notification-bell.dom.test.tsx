@@ -159,5 +159,15 @@ describe("NotificationBell modal windows", () => {
 
     act(() => close[0]?.click());
     expect(button(labels.popOut).closest("[inert]")).toBeNull();
+    expect(document.activeElement).toBe(button(labels.settings));
+  });
+
+  it("gives the focus back to the bell once Escape has closed the window and lifted its inert", () => {
+    mount();
+    const bell = button("Obavijesti, nepročitanih: 1");
+    act(() => button(labels.popOut).click());
+    act(() => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); });
+    expect(bell.closest("[inert]")).toBeNull();
+    expect(document.activeElement).toBe(bell);
   });
 });

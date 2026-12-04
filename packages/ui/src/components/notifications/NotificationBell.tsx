@@ -237,6 +237,7 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
   const [menu, setMenu] = useState<string | null>(null);
   const root = useRef<HTMLSpanElement>(null);
   const bell = useRef<HTMLButtonElement>(null);
+  const refocus = useRef<HTMLElement | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const settingsBox = useRef<HTMLDivElement>(null);
@@ -372,12 +373,12 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
     setBig(false);
     setMenu(null);
     setSettingsOpen(false);
-    if (toBell) bell.current?.focus();
+    if (toBell) refocus.current = bell.current;
   };
 
   const closeSettings = () => {
     setSettingsOpen(false);
-    gear.current?.focus();
+    refocus.current = gear.current;
   };
 
   // Esc closes an open "…" first, then the panel; a press outside closes the window, and the panel where it floats (on a wide screen the page stays in use beside it).
@@ -442,6 +443,15 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
       for (const el of made) el.removeAttribute("inert");
     };
   }, [modal]);
+
+  // Closing a window gives the focus back to the bell or the gear only once the commit has lifted the
+  // window's inert from them (the effect above cleans up first); an inert control ignores focus().
+  useEffect(() => {
+    const target = refocus.current;
+    if (target === null) return;
+    refocus.current = null;
+    target.focus();
+  });
 
   // The page makes room while the panel is open at the side; over the whole page the side bar folds instead ("prozor").
   useEffect(() => {
