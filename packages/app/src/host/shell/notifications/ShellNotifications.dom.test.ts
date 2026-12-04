@@ -41,14 +41,22 @@ function server(status: number) {
   return { transport, calls };
 }
 
-async function mount(transport: InboxTransport) {
+async function mount(transport: InboxTransport, unread = 1) {
   const host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
   act(() => root!.render(createElement(ShellNotifications, { base: "/aplikacija", transport, owner: "p1" })));
   await flush();
-  act(() => button("Obavijesti, nepročitanih: 1").click());
+  act(() => button(`Obavijesti, nepročitanih: ${unread}`).click());
 }
+
+/** A promise the test releases by hand. */
+function gate() {
+  let release: () => void = () => {};
+  const held = new Promise<void>((done) => { release = done; });
+  return { held, release };
+}
+const VERSION_ROW = { ...row, id: "00000000-0000-4000-8000-000000002002", kind: "assignment_version" };
 
 describe("ShellNotifications over the server's archive", () => {
   it("archives through the server, reads again on 204 and shows the line under Arhivirano", async () => {
@@ -162,6 +170,111 @@ describe("ShellNotifications over the server's archive", () => {
     release();
     await flush();
     expect(calls).toEqual(["archive", "restore"]);
+    expect(views()[3]).toBe("Arhivirano");
+  });
+
+  it("does not bring an archived line back when a refresh started before the archive lands after it", async () => {
+    let archivedAt: string | null = null;
+    let hold: Promise<void> | null = null;
+    const { transport } = server(204);
+    await mount({
+      ...transport,
+      list: async () => {
+        const seen = { ...row, archivedAt };
+        const wait = hold;
+        hold = null;
+        if (wait !== null) await wait;
+        return { ok: true, body: { notifications: [seen], nextBefore: null } };
+      },
+      archive: async () => { archivedAt = "2026-12-04T08:00:00.000Z"; return { ok: true, body: undefined }; },
+    });
+    const stale = gate();
+    hold = stale.held;
+    // The tab becomes visible: this read sees the line before the archive and is held back.
+    act(() => { document.dispatchEvent(new Event("visibilitychange")); });
+    act(() => button("Mogućnosti: Novi komentar uz rad").click());
+    act(() => button("Arhiviraj obavijest").click());
+    await flush();
+    expect(views()[3]).toBe("Arhivirano (1)");
+    stale.release();
+    await flush();
+    expect(views()[3]).toBe("Arhivirano (1)");
+  });
+
+  it("shows the line again when both the archive and its Poništi fail, before any new read of the lists answers", async () => {
+    const archiving = gate();
+    let down = false;
+    const { transport } = server(204);
+    await mount({
+      ...transport,
+      // After the first read the lists do not answer, so only the model can bring the line back.
+      list: () => (down ? new Promise<InboxAnswer>(() => {}) : Promise.resolve({ ok: true, body: { notifications: [row], nextBefore: null } })),
+      archive: async () => { await archiving.held; return { ok: false, status: 503 }; },
+      restore: async () => ({ ok: false, status: 503 }),
+    });
+    down = true;
+    act(() => button("Mogućnosti: Novi komentar uz rad").click());
+    act(() => button("Arhiviraj obavijest").click());
+    act(() => button("Poništi").click());
+    archiving.release();
+    await flush();
+    expect(views()[3]).toBe("Arhivirano");
+    expect(() => button("Mogućnosti: Novi komentar uz rad")).not.toThrow();
+  });
+
+  it("keeps two quick mutes of different kinds, also over a read that lands while the first PUT waits", async () => {
+    const first = gate();
+    let kept: string[] = [];
+    let puts = 0;
+    const { transport } = server(204);
+    await mount({
+      ...transport,
+      list: async () => ({ ok: true, body: { notifications: [row, VERSION_ROW], nextBefore: null } }),
+      mutedKinds: async () => ({ ok: true, body: { kinds: [...kept] } }),
+      setMutedKinds: async (kinds) => {
+        puts += 1;
+        if (puts === 1) await first.held;
+        kept = [...kinds];
+        return { ok: true, body: { kinds: kept } };
+      },
+    }, 2);
+    act(() => button("Mogućnosti: Novi komentar uz rad").click());
+    act(() => button("Ne prikazuj komentare").click());
+    act(() => button("Mogućnosti: Nova verzija zadatka").click());
+    act(() => button("Ne prikazuj verzije").click());
+    act(() => { document.dispatchEvent(new Event("visibilitychange")); });
+    await flush();
+    expect(views()[3]).toBe("Arhivirano (2)");
+    first.release();
+    await flush();
+    expect(kept).toEqual(["comment_posted", "assignment_version"]);
+    expect(views()[3]).toBe("Arhivirano (2)");
+  });
+
+  it("shows Poništi at once while the mute's PUT waits, and a failed PUT does not mute the kind afterwards", async () => {
+    const first = gate();
+    const puts: string[] = [];
+    let kept: string[] = [];
+    const { transport } = server(204);
+    await mount({
+      ...transport,
+      mutedKinds: async () => ({ ok: true, body: { kinds: [...kept] } }),
+      setMutedKinds: async (kinds): Promise<InboxAnswer> => {
+        puts.push(kinds.join(",") || "-");
+        if (puts.length === 1) { await first.held; return { ok: false, status: 503 }; }
+        kept = [...kinds];
+        return { ok: true, body: { kinds: kept } };
+      },
+    });
+    act(() => button("Mogućnosti: Novi komentar uz rad").click());
+    act(() => button("Ne prikazuj komentare").click());
+    expect(views()[3]).toBe("Arhivirano (1)");
+    act(() => button("Poništi").click());
+    expect(views()[3]).toBe("Arhivirano");
+    first.release();
+    await flush();
+    expect(puts).toEqual(["comment_posted", "-"]);
+    expect(kept).toEqual([]);
     expect(views()[3]).toBe("Arhivirano");
   });
 

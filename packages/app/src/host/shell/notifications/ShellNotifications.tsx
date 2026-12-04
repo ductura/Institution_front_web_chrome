@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { NotificationBell, type NotificationArchive, type NotificationEntry, type NotificationKind } from "@ductura/ui";
 
@@ -8,9 +8,10 @@ import { appHref } from "../../../../../../src/components/index.ts";
 import type { Base } from "../../../bases";
 import {
   archiveStep, contractInbox, inboxRoute, markInboxRead, readInbox, readMentorshipInbox, readMutedKinds, readQuestionnaireInbox, readUnreadIds, writeMutedKinds,
-  type InboxRead, type InboxTransport,
+  type InboxTransport,
 } from "./inbox";
-import { applyArchive, applyMarked, applyMuted, applyReads, entriesOf, INITIAL, serverKindOf, unreadOf, type Deadlines, type NotificationsState } from "./notifications-state";
+import { applyServerRead, begin, confirmRead, settleArchive, settleMute, START, viewOf, type ArchiveFields, type ArchiveModel } from "./archive-model";
+import { entriesOf, serverKindOf, unreadOf, type Deadlines } from "./notifications-state";
 import { readMyAssignments } from "../../../../../../src/components/student/my-assignments-read.ts";
 import { createApi } from "../../../../../../src/client/api";
 import { NotificationSettingsForm } from "./NotificationSettingsForm";
@@ -31,19 +32,6 @@ export function removeLegacyKeys(open: () => Pick<Storage, "length" | "key" | "r
   }
 }
 
-type Archived = { archivedAt: string | null; snoozedUntil: string | null };
-type Action =
-  | { read: InboxRead; questionnaires: InboxRead; mentorship: InboxRead }
-  | { marked: { id: string; readAt: string } }
-  | { archive: { ids: readonly string[]; change: Archived } }
-  | { muted: readonly string[] };
-const reduce = (state: NotificationsState, action: Action): NotificationsState => {
-  if ("read" in action) return applyReads(state, action.read, action.questionnaires, action.mentorship);
-  if ("marked" in action) return applyMarked(state, action.marked.id, action.marked.readAt);
-  if ("archive" in action) return applyArchive(state, action.archive.ids, action.archive.change);
-  return applyMuted(state, action.muted);
-};
-
 /**
  * The bell in the shell's account place (WEB-1702, plan M6.6; P-1 of NF-1). It reads
  * the first page of notifications.list.get and of notifications.questionnaires.list.get, again every minute and when the tab
@@ -52,33 +40,33 @@ const reduce = (state: NotificationsState, action: Action): NotificationsState =
  */
 export default function ShellNotifications({ base, transport, owner }: { base: Base; transport?: InboxTransport; owner?: string }) {
   const inbox = useMemo(() => transport ?? contractInbox(), [transport]);
-  const [state, dispatch] = useReducer(reduce, INITIAL);
   const alive = useRef(true);
   const [deadlines, setDeadlines] = useState<Deadlines | undefined>(undefined);
   const asked = useRef(false);
 
+  // One model (archive-model.ts): confirmed by the server + changes on their way, ordered by a version.
+  // It lives outside React so every answer reads the model as it is now, never as of the last render.
+  const model = useRef<ArchiveModel>(START);
+  const [state, setState] = useState(() => viewOf(START));
+  const update = useCallback((step: (m: ArchiveModel) => ArchiveModel) => {
+    model.current = step(model.current);
+    if (alive.current) setState(viewOf(model.current));
+  }, []);
+  const tickets = useRef(0);
+
   // Changes to one line go to the server one after the other, so the last action of the person is the last the server sees.
   const chains = useRef(new Map<string, Promise<unknown>>());
-  const stateRef = useRef(state);
-  stateRef.current = state;
-  // Changes of archive fields still waiting for the server, by id: a refresh that lands meanwhile must not overwrite them.
-  const pending = useRef(new Map<string, { change: Archived; count: number }>());
   // Reading and replacing the muted kinds is one chain, so two quick changes (or an undo) never cross each other.
   const muteChain = useRef<Promise<unknown>>(Promise.resolve());
-  const mutePending = useRef(0);
-  const confirmedMuted = useRef<readonly string[]>([]);
 
   const refresh = useCallback(async () => {
+    const start = { since: model.current.version, ticket: (tickets.current += 1) };
     const [read, questionnaires, mentorship, muted] = await Promise.all([
       readInbox(inbox), readQuestionnaireInbox(inbox), readMentorshipInbox(inbox), readMutedKinds(inbox),
     ]);
     if (!alive.current) return;
-    dispatch({ read, questionnaires, mentorship });
-    // The changes still waiting for the server stay on top of what this read brought.
-    pending.current.forEach(({ change }, id) => dispatch({ archive: { ids: [id], change } }));
-    // A failed read of the muted kinds keeps the last confirmed set; so does a read that lands while a change of it is on its way.
-    if (muted !== null && mutePending.current === 0) { confirmedMuted.current = muted; dispatch({ muted }); }
-  }, [inbox]);
+    update((m) => applyServerRead(m, start, read, questionnaires, mentorship, muted));
+  }, [inbox, update]);
 
   useEffect(() => {
     if (typeof window !== "undefined") removeLegacyKeys(() => window.localStorage);
@@ -113,10 +101,10 @@ export default function ShellNotifications({ base, transport, owner }: { base: B
   const onOpenEntry = useCallback((entry: NotificationEntry) => {
     void markInboxRead(inbox, entry.id).then((mark) => {
       // The contract answers 204: the moment of reading is the browser's until the next read.
-      if (mark.kind === "marked" && alive.current) dispatch({ marked: { id: entry.id, readAt: new Date().toISOString() } });
+      if (mark.kind === "marked") update((m) => confirmRead(m, entry.id, new Date().toISOString()));
       else void refresh();
     });
-  }, [inbox, refresh]);
+  }, [inbox, refresh, update]);
 
   const onMarkRead = useCallback((entry: NotificationEntry) => onOpenEntry(entry), [onOpenEntry]);
 
@@ -126,38 +114,30 @@ export default function ShellNotifications({ base, transport, owner }: { base: B
     void readUnreadIds(inbox).then((found) => {
       const ids = [...new Set([...shown, ...found])];
       return Promise.all(ids.map((id) => markInboxRead(inbox, id).then((mark) => {
-        if (mark.kind === "marked" && alive.current) dispatch({ marked: { id, readAt: new Date().toISOString() } });
+        if (mark.kind === "marked") update((m) => confirmRead(m, id, new Date().toISOString()));
       })));
     }).then(() => refresh());
-  }, [inbox, refresh, state.items]);
+  }, [inbox, refresh, update, state.items]);
 
   // The archive lives on the server (notifications.archive/restore/snooze/muted-kinds); nothing is kept in the browser.
   // A change shows at once; on 204 the lists are read again, on 401/404/422/503 the last confirmed state comes back.
-  const change = useCallback((ids: readonly string[], change: Archived, step: "archive" | "restore" | "snooze") => {
-    const before = new Map(stateRef.current.items.filter((n) => ids.includes(n.id)).map((n) => [n.id, { archivedAt: n.archivedAt, snoozedUntil: n.snoozedUntil }] as const));
-    const known = ids.filter((id) => before.has(id) && stateRef.current.items.find((n) => n.id === id)?.archivable === true);
+  const change = useCallback((ids: readonly string[], fields: ArchiveFields, step: "archive" | "restore" | "snooze") => {
+    const lines = viewOf(model.current).items;
+    const known = [...new Set(ids)].filter((id) => lines.find((n) => n.id === id)?.archivable === true);
     if (known.length === 0) return;
-    dispatch({ archive: { ids: known, change } });
-    known.forEach((id) => pending.current.set(id, { change, count: (pending.current.get(id)?.count ?? 0) + 1 }));
-    void Promise.all(known.map((id) => {
-      const after = (chains.current.get(id) ?? Promise.resolve()).then(() => archiveStep(inbox, step, id, change.snoozedUntil ?? undefined));
-      chains.current.set(id, after.catch(() => undefined));
+    const answered = known.map((id) => {
+      const ticket = (tickets.current += 1);
+      update((m) => begin(m, ticket, { kind: "archive", id, fields }));
+      const after = (chains.current.get(id) ?? Promise.resolve())
+        .then(() => archiveStep(inbox, step, id, fields.snoozedUntil ?? undefined))
+        .then((result) => result.kind === "done", () => false)
+        .then((done) => update((m) => settleArchive(m, ticket, done)));
+      chains.current.set(id, after);
       return after;
-    })).then((results) => {
-      known.forEach((id) => {
-        const left = (pending.current.get(id)?.count ?? 1) - 1;
-        if (left <= 0) pending.current.delete(id);
-        else pending.current.set(id, { change: pending.current.get(id)!.change, count: left });
-      });
-      if (!alive.current) return;
-      results.forEach((result, at) => {
-        const id = known[at];
-        const prior = id === undefined ? undefined : before.get(id);
-        if (result.kind !== "done" && id !== undefined && prior !== undefined && !pending.current.has(id)) dispatch({ archive: { ids: [id], change: prior } });
-      });
-      void refresh();
     });
-  }, [inbox, refresh]);
+    // On 204 the lists are read again; a failed step has already left the screen to the last confirmed state.
+    void Promise.all(answered).then(() => { if (alive.current) void refresh(); });
+  }, [inbox, refresh, update]);
 
   const archive = useMemo<NotificationArchive>(() => {
     const now = Date.now();
@@ -175,28 +155,21 @@ export default function ShellNotifications({ base, transport, owner }: { base: B
       restore: (ids) => change(ids, { archivedAt: null, snoozedUntil: null }, "restore"),
       mute: (kind, muted) => {
         const server = serverKindOf[kind];
-        const shown = stateRef.current.muted;
-        dispatch({ muted: muted ? [...new Set([...shown, server])] : shown.filter((k) => k !== server) });
-        mutePending.current += 1;
+        const ticket = (tickets.current += 1);
+        update((m) => begin(m, ticket, { kind: "mute", server, muted }));
         // The PUT replaces the whole set, so the set the server keeps is read first, inside the chain; if that fails nothing is replaced.
         const run = async () => {
           const kept = await readMutedKinds(inbox);
-          if (kept === null) return undefined;
-          const next = muted ? [...new Set([...kept, server])] : kept.filter((k) => k !== server);
-          return writeMutedKinds(inbox, next);
+          if (kept === null) return null;
+          return writeMutedKinds(inbox, muted ? [...new Set([...kept, server])] : kept.filter((k) => k !== server));
         };
-        muteChain.current = muteChain.current.then(run, run).then((confirmed) => {
-          mutePending.current -= 1;
-          if (confirmed !== null && confirmed !== undefined) confirmedMuted.current = confirmed;
-          // Only the last change of the chain shows its answer; the earlier ones leave the screen to it.
-          if (alive.current && mutePending.current === 0) dispatch({ muted: confirmedMuted.current });
-        }, () => {
-          mutePending.current -= 1;
-          if (alive.current && mutePending.current === 0) dispatch({ muted: confirmedMuted.current });
-        });
+        muteChain.current = muteChain.current.then(run, run).then(
+          (kept) => update((m) => settleMute(m, ticket, kept)),
+          () => update((m) => settleMute(m, ticket, null)),
+        );
       },
     };
-  }, [state.items, state.muted, change, inbox]);
+  }, [state.items, state.muted, change, inbox, update]);
 
   return (
     <NotificationBell
