@@ -530,6 +530,27 @@ export function SideShell({
   };
 
   const rail = ready && !mobile;
+
+  // Notifications over the whole page fold a wide rail to the left and give it back after (Daniel 3. 12.); the memory is not touched.
+  const foldedFor = useRef<number | null>(null);
+  useEffect(() => {
+    if (!rail) return undefined;
+    const html = document.documentElement;
+    const check = () => {
+      const whole = html.getAttribute("data-obavijesti") === "prozor";
+      if (whole && foldedFor.current === null && isWide(widthRef.current)) {
+        foldedFor.current = widthRef.current;
+        apply(RAIL_MIN);
+      } else if (!whole && foldedFor.current !== null) {
+        if (!isWide(widthRef.current)) apply(foldedFor.current);
+        foldedFor.current = null;
+      }
+    };
+    const watch = new MutationObserver(check);
+    watch.observe(html, { attributes: true, attributeFilter: ["data-obavijesti"] });
+    return () => watch.disconnect();
+  }, [rail, apply]);
+
   const sideNow = rail ? (mode === "desktop" ? clampRail(width) : RAIL_MIN) : 0;
 
   // FLIP of the page: the grid snaps to the new width, the page starts where it was and glides to its place.

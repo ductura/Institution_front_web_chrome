@@ -3,9 +3,10 @@ import { formatDateTime, type NotificationEntry, type NotificationKind } from "@
 import type { AnyInboxKind, InboxItem, InboxRead } from "./inbox";
 import { deadlineReminderLine, notificationKindText } from "./text";
 
-export type NotificationsState = { status: "ready" | "unavailable"; items: readonly InboxItem[] };
+/** "loading" until the first read is in, so the panel does not say "no notifications" before it knows. */
+export type NotificationsState = { status: "ready" | "unavailable" | "loading"; items: readonly InboxItem[] };
 
-export const INITIAL: NotificationsState = { status: "ready", items: [] };
+export const INITIAL: NotificationsState = { status: "loading", items: [] };
 
 /** A read replaces the list; an unavailable read keeps the last list but says so. */
 export function applyRead(state: NotificationsState, read: InboxRead): NotificationsState {
@@ -36,6 +37,11 @@ export type Deadlines = ReadonlyMap<string, { readonly title: string; readonly d
 
 const zagreb = (iso: string) => formatDateTime(iso, "hr");
 
+const clock = new Intl.DateTimeFormat("hr", { timeZone: "Europe/Zagreb", hour: "2-digit", minute: "2-digit" });
+
+/** The short time under a line of today or yesterday: "u 14:05". */
+export const timeOf = (iso: string): string | undefined => (Number.isNaN(Date.parse(iso)) ? undefined : `u ${clock.format(new Date(iso))}`);
+
 /** P-2: "Rok za zadatak {naslov}: {rok}" when the assignment is known, else the plain line by kind. */
 export function textOf(item: InboxItem, deadlines?: Deadlines): string {
   const known = item.kind === "deadline_reminder" ? deadlines?.get(item.targetId) : undefined;
@@ -59,5 +65,7 @@ export function entriesOf(state: NotificationsState, hrefOf: (item: InboxItem) =
     href: hrefOf(n),
     kind: kindOf[n.kind],
     at: n.createdAt,
+    time: timeOf(n.createdAt),
+    due: n.kind === "deadline_reminder" ? deadlines?.get(n.targetId)?.dueAt : undefined,
   }));
 }

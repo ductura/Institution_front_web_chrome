@@ -10,6 +10,7 @@ import { contractInbox, inboxRoute, markInboxRead, readInbox, readQuestionnaireI
 import { applyMarked, applyReads, entriesOf, INITIAL, unreadOf, type Deadlines, type NotificationsState } from "./notifications-state";
 import { readMyAssignments } from "../../../../../../src/components/student/my-assignments-read.ts";
 import { createApi } from "../../../../../../src/client/api";
+import { NotificationSettingsForm } from "./NotificationSettingsForm";
 import { bellLabels } from "./text";
 
 export const POLL_MS = 60_000;
@@ -89,6 +90,8 @@ export default function ShellNotifications({ base, transport }: { base: Base; tr
       unread={unreadOf(state)}
       status={state.status}
       labels={bellLabels}
+      settingsHref={`${appHref(base, "/profil")}#postavke-obavijesti`}
+      settings={<NotificationSettingsForm />}
       onOpenEntry={onOpenEntry}
       onMarkRead={onMarkRead}
       onMarkAll={onMarkAll}

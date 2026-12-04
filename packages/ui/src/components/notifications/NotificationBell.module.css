@@ -58,6 +58,13 @@
 .iconButton:focus-visible,
 .tick:focus-visible,
 .entry:focus-visible,
+.tab:focus-visible,
+.view:focus-visible,
+.more:focus-visible,
+.menuItem:focus-visible,
+.rest:focus-visible,
+.subEntry:focus-visible,
+.toastEntry:focus-visible,
 .markAll:focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: -2px;
@@ -154,8 +161,60 @@
 .head {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 16px 12px 8px 20px;
+  gap: 2px;
+  padding: 12px 8px 6px 20px;
+}
+
+/* Behind the widened notifications the rest of the app goes soft (Daniel 3. 12.). */
+.scrim {
+  position: fixed;
+  z-index: 39;
+  inset: 0;
+  background: color-mix(in oklch, var(--ink) 6%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(1.1);
+  backdrop-filter: blur(14px) saturate(1.1);
+}
+
+/* Notifications widened (Daniel 3. 12.): the same glass, a moderate window in the middle of the page right of the folded rail, touching nothing else. */
+.panel[data-big="true"] {
+  --nb-side: 24px;
+  top: 50%;
+  right: auto;
+  bottom: auto;
+  left: calc(64px + (100vw - 64px) / 2);
+  width: min(720px, calc(100vw - 64px - 48px));
+  height: min(620px, calc(100dvh - 48px));
+  transform: translate(-50%, -50%);
+}
+
+.panel[data-big="true"] .head {
+  padding: 18px calc(var(--nb-side) - 8px) 10px var(--nb-side);
+}
+
+.panel[data-big="true"] .title {
+  font-size: 18px;
+}
+
+.panel[data-big="true"] .tabs {
+  justify-content: flex-start;
+  gap: 20px;
+  padding: 0 var(--nb-side);
+}
+
+.panel[data-big="true"] .body {
+  padding: 0 calc(var(--nb-side) - 12px) 16px;
+}
+
+.panel[data-big="true"] .foot {
+  padding-inline: var(--nb-side);
+}
+
+@media (max-width: 767.98px) {
+  .panel[data-big="true"] {
+    left: 50%;
+    width: calc(100vw - 16px);
+    height: calc(100dvh - 16px);
+  }
 }
 
 .title {
@@ -178,6 +237,7 @@
   border-radius: 10px;
   background: transparent;
   color: var(--ink-2);
+  text-decoration: none;
   cursor: pointer;
 }
 
@@ -186,23 +246,81 @@
   color: var(--ink);
 }
 
-.panel .filter {
-  margin: 0 20px 4px;
-  border-radius: 12px;
+/* Layout A (Daniel 3. 12.): the kinds as words with their sign, the chosen one underlined in graphite; the row scrolls sideways when it does not fit. */
+.tabs {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  margin: 0;
+  padding: 0 14px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  box-shadow: inset 0 -1px 0 color-mix(in oklch, var(--ink) 10%, transparent);
 }
 
-.panel .filter button {
-  flex: 1;
+.tab {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
   justify-content: center;
-  min-height: 34px;
-  padding: 0 8px;
-  border-radius: 9px;
+  min-width: 34px;
+  min-height: 36px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
   color: var(--ink-2);
-  font-variant-numeric: tabular-nums;
+  font: 400 12.5px / 1 var(--ff-ui);
+  white-space: nowrap;
+  cursor: pointer;
 }
 
-.panel .filter button[aria-pressed="true"] {
+.tab:hover {
   color: var(--ink);
+}
+
+.tab[aria-pressed="true"] {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.tab[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--ink);
+}
+
+.tabIcon {
+  width: 18px;
+  height: 18px;
+}
+
+/* In the side panel every kind fits in one row: the sign and the count, the word in the tip and for a screen reader; over the whole page the words show. */
+.panel:not([data-big="true"]) .tabIcon + .tabWord {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.tab:not([aria-pressed="true"]) .tabIcon {
+  opacity: 0.75;
+}
+
+.tabCount {
+  align-self: flex-start;
+  margin-top: 8px;
+  color: var(--ink-2);
+  font: 600 10px / 1 var(--ff-ui);
+  font-variant-numeric: tabular-nums;
 }
 
 .body {
@@ -210,19 +328,25 @@
   min-height: 0;
   padding: 0 8px 12px;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.body[data-moving="true"] {
   scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklch, var(--ink) 28%, transparent) transparent;
 }
 
 .groupName {
-  margin: 14px 12px 6px;
+  margin: 12px 12px 2px;
   color: var(--ink-2);
-  font: 500 12px / 1.3 var(--ff-ui);
-  letter-spacing: 0.02em;
+  font: 600 11px / 1.3 var(--ff-ui);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
 }
 
 .list {
   display: grid;
-  gap: 6px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -232,60 +356,56 @@
   position: relative;
 }
 
-/* Every line is a tile: the kind's icon in a circle, the text, the time, a dot and the word for an unread one. */
+.item + .item {
+  box-shadow: 0 -1px 0 color-mix(in oklch, var(--ink) 7%, transparent);
+}
+
+/* A compact line (Daniel 3. 12.): no tile, the kind small on the left, the text and under it the time; an unread line is set in bold, without a bar (Daniel 3. 12.). */
 .entry {
+  position: relative;
   display: grid;
-  grid-template-columns: 36px minmax(0, 1fr) auto;
-  grid-template-areas: "kind text when" "kind meta meta";
-  gap: 2px 12px;
-  padding: 10px 12px;
-  border-radius: 14px;
-  background: color-mix(in oklch, var(--ink) 4%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--ink) 8%, transparent);
+  grid-template-columns: 24px minmax(0, 1fr);
+  grid-template-areas: "kind text" "kind meta";
+  gap: 1px 10px;
+  padding: 8px 64px 8px 12px;
+  border-radius: 10px;
   color: var(--ink);
   text-decoration: none;
 }
 
-.entry[data-read="false"] {
-  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--nb-blue) 45%, transparent);
-}
-
 .entry:hover {
-  background: color-mix(in oklch, var(--ink) 8%, transparent);
+  background: color-mix(in oklch, var(--ink) 5%, transparent);
 }
 
 .kind {
   grid-area: kind;
   display: grid;
   place-items: center;
-  align-self: start;
-  width: 36px;
-  height: 36px;
-  margin-top: 2px;
-  border-radius: 50%;
-  background: color-mix(in oklch, var(--ink) 7%, transparent);
+  align-self: center;
+  width: 24px;
+  height: 24px;
+  position: relative;
   color: var(--ink-2);
 }
 
 .kindIcon {
-  width: 18px;
-  height: 18px;
+  width: 22px;
+  height: 22px;
 }
 
-.entry[data-read="false"] .kind {
-  background: color-mix(in oklch, var(--nb-blue) 14%, transparent);
-  color: var(--nb-blue);
-}
-
-.item[data-kind="deadline"] .entry[data-read="false"] .kind {
-  background: color-mix(in oklch, var(--nb-gold) 16%, transparent);
-  color: var(--nb-gold);
+/* A read line keeps its kind, quieter. */
+.entry[data-read="true"] .kindIcon {
+  opacity: 0.6;
 }
 
 .text {
   grid-area: text;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   color: var(--ink-2);
-  font: 400 14px / 1.35 var(--ff-ui);
+  font: 400 13px / 1.35 var(--ff-ui);
   overflow-wrap: anywhere;
 }
 
@@ -295,9 +415,8 @@
 }
 
 .when {
-  grid-area: when;
   color: var(--ink-2);
-  font: 400 12px / 1.6 var(--ff-ui);
+  font: 400 11.5px / 1.5 var(--ff-ui);
   font-variant-numeric: tabular-nums;
 }
 
@@ -305,74 +424,128 @@
   grid-area: meta;
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: 6px;
-  min-height: 8px;
+  gap: 8px;
+  min-height: 17px;
+}
+
+/* An unread line: bold text and a small blue dot by the time (Daniel 3. 12.); the word says it to a screen reader. */
+.fresh {
+  display: inline-flex;
 }
 
 .unread {
-  color: var(--nb-blue);
-  font: 600 12px / 1.3 var(--ff-ui);
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .dot {
-  width: 8px;
-  height: 8px;
+  display: inline-block;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background: var(--nb-blue);
 }
 
-/* The tick of an unread line appears on hover or focus, over the time and the dot. */
-.tick {
+/* The tick and the "…" of a line, on its right; they show on hover or focus (always on a touch screen). */
+.actions {
   position: absolute;
   top: 50%;
-  right: 8px;
+  right: 6px;
+  display: flex;
+  gap: 2px;
+  transform: translateY(-50%);
+}
+
+.item:has(.rest) .actions {
+  top: 22px;
+}
+
+.tick,
+.more {
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
-  margin-top: -16px;
+  width: 28px;
+  height: 28px;
   padding: 0;
   border: 0;
-  border-radius: 10px;
-  background: color-mix(in oklch, var(--ink) 14%, var(--glass-solid, transparent));
-  color: var(--ink);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-2);
   cursor: pointer;
   opacity: 0;
 }
 
+.tick .icon,
+.more .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.tick:hover,
+.more:hover,
+.more[aria-expanded="true"] {
+  background: color-mix(in oklch, var(--ink) 9%, transparent);
+  color: var(--ink);
+}
+
 .item:hover .tick,
-.item:focus-within .tick {
+.item:focus-within .tick,
+.item:hover .more,
+.item:focus-within .more,
+.more[aria-expanded="true"] {
   opacity: 1;
 }
 
-.item:hover :is(.when, .meta),
-.item:focus-within :is(.when, .meta) {
-  visibility: hidden;
+@media (hover: none) {
+  .tick,
+  .more {
+    opacity: 1;
+  }
 }
 
-@media (hover: none) {
-  .tick {
-    opacity: 1;
-    position: static;
-    margin: 0;
-  }
+/* What the "…" offers: hide this line, stop showing its kind, or show it again. */
+.menu {
+  position: absolute;
+  z-index: 2;
+  top: calc(50% + 16px);
+  right: 6px;
+  display: grid;
+  min-width: 200px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--glass-fill), var(--glass-bar);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: inset 0 0 0 1px var(--glass-rim), var(--glass-float);
+}
 
-  .item:has(.tick) {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-  }
+.menuItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  font: 400 13px / 1.2 var(--ff-ui);
+  text-align: left;
+  cursor: pointer;
+}
 
-  .item:has(.tick) .entry {
-    flex: 1;
-    min-width: 0;
-  }
+.menuItem:hover {
+  background: color-mix(in oklch, var(--ink) 7%, transparent);
+}
 
-  .item:hover :is(.when, .meta),
-  .item:focus-within :is(.when, .meta) {
-    visibility: visible;
-  }
+.menuItem .icon {
+  width: 16px;
+  height: 16px;
+  color: var(--ink-2);
 }
 
 .note {
@@ -399,33 +572,296 @@
 }
 
 .emptyIcon {
-  width: 28px;
-  height: 28px;
-  margin-bottom: 6px;
+  width: 56px;
+  height: 56px;
+  margin-bottom: 10px;
 }
 
+/* Daniel 3. 12.: everything read shows the two ticks in blue, like a read message. */
+.readTicks {
+  color: var(--nb-blue);
+}
+
+/* Daniel 3. 12.: the views beside the kinds, "Sve, Nepročitane, Pročitane, Arhivirano", as quiet words; the chosen one stands on a soft field. */
+.views {
+  display: flex;
+  gap: 2px;
+  padding: 0 12px 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.view {
+  flex: none;
+  min-height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-2);
+  font: 400 12px / 1 var(--ff-ui);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.view:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.view[aria-pressed="true"] {
+  background: color-mix(in oklch, var(--ink) 12%, transparent);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* Right after a line goes to the archive the foot says so, with "Poništi" on the right. */
+.undoNote {
+  color: var(--ink-2);
+  font: 400 12px / 1 var(--ff-ui);
+}
+
+/* The foot: "Označi sve pročitanim" on the right. */
 .foot {
-  padding: 10px 12px 14px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 8px;
+  padding: 6px 12px 8px 20px;
+  white-space: nowrap;
   box-shadow: inset 0 1px 0 color-mix(in oklch, var(--ink) 10%, transparent);
 }
 
 .markAll {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 8px;
-  width: 100%;
-  height: 40px;
+  gap: 6px;
+  min-height: 32px;
+  margin-left: auto;
+  padding: 0 10px;
   border: 0;
-  border-radius: 12px;
-  background: color-mix(in oklch, var(--ink) 6%, transparent);
+  border-radius: 8px;
+  background: transparent;
   color: var(--ink);
-  font: 500 13px / 1 var(--ff-ui);
+  font: 500 12.5px / 1 var(--ff-ui);
   cursor: pointer;
 }
 
+.markAll .icon {
+  width: 16px;
+  height: 16px;
+}
+
 .markAll:hover {
-  background: color-mix(in oklch, var(--ink) 11%, transparent);
+  background: color-mix(in oklch, var(--ink) 7%, transparent);
+}
+
+/* A card that holds several lines about the same thing: the number on the sign, the rest under it. */
+.count {
+  position: absolute;
+  right: -4px;
+  bottom: -2px;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: var(--nb-blue);
+  color: var(--nb-blue-ink);
+  font: 700 11px / 1 var(--ff-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+.rest {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  margin: -4px 0 4px 40px;
+  padding: 0 8px 0 4px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-2);
+  font: 500 12px / 1 var(--ff-ui);
+  cursor: pointer;
+}
+
+.rest:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.restIcon {
+  width: 16px;
+  height: 16px;
+}
+
+.rest[aria-expanded="true"] .restIcon {
+  transform: rotate(90deg);
+}
+
+.sub {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 6px 40px;
+  padding: 0 0 0 10px;
+  box-shadow: inset 2px 0 0 color-mix(in oklch, var(--ink) 10%, transparent);
+  list-style: none;
+}
+
+/* The settings open over the panel in a small glass window; the list behind goes soft (Daniel 3. 12.). */
+.settingsLayer {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  border-radius: inherit;
+  background: color-mix(in oklch, var(--ink) 6%, transparent);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+.settingsBox {
+  display: grid;
+  gap: 4px;
+  width: min(360px, 100%);
+  max-height: 100%;
+  overflow: auto;
+  padding: 10px 8px 16px 20px;
+  border-radius: 14px;
+  background: var(--glass-fill), var(--glass-bar);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: inset 0 0 0 1px var(--glass-rim), var(--glass-float);
+  color: var(--ink);
+}
+
+.settingsHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.settingsTitle {
+  margin: 0;
+  font: 600 15px / 1.3 var(--ff-ui);
+}
+
+.settingsBody {
+  display: grid;
+  gap: 10px;
+  padding-right: 12px;
+  font: 400 13px / 1.45 var(--ff-ui);
+}
+
+.settingsBody p {
+  margin: 0;
+  color: var(--ink-2);
+}
+
+.settingsBody form {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+
+.subEntry {
+  display: grid;
+  grid-template-areas: "text" "meta";
+  justify-items: start;
+  gap: 2px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.subEntry:hover {
+  background: color-mix(in oklch, var(--ink) 6%, transparent);
+}
+
+.subEntry[data-read="false"] .text {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* The days to a reminder's deadline; on the last day it takes the colour of an error. */
+.due {
+  padding: 2px 7px;
+  border-radius: 8px;
+  background: color-mix(in oklch, var(--nb-gold) 16%, transparent);
+  color: var(--ink);
+  font: 600 11px / 1.3 var(--ff-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+.due[data-last="true"] {
+  background: color-mix(in oklch, var(--error) 18%, transparent);
+  color: var(--error);
+}
+
+/* Until the first read is in: three grey cards, not "no notifications". */
+.loading {
+  display: grid;
+  gap: 6px;
+  padding-top: 14px;
+}
+
+.ghost {
+  display: block;
+  height: 48px;
+  border-radius: 10px;
+  background: color-mix(in oklch, var(--ink) 6%, transparent);
+}
+
+/* The short card in the corner when a new line comes while the panel is closed. */
+.toast {
+  --nb-blue: var(--rail-badge-blue, oklch(0.76 0.075 255));
+  position: fixed;
+  z-index: 45;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  box-sizing: border-box;
+  width: min(340px, calc(100vw - 32px));
+  padding: 6px 6px 6px 12px;
+  border-radius: 16px;
+  background: var(--glass-fill), var(--glass-bar);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--nb-blue) 45%, transparent), var(--glass-float);
+  color: var(--ink);
+}
+
+:global(:root[data-theme="light"]) .toast {
+  --nb-blue: var(--rail-badge-blue, oklch(0.42 0.1 255));
+}
+
+.toastEntry {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 44px;
+  border-radius: 10px;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.toastText {
+  font: 600 13px / 1.35 var(--ff-ui);
+  overflow-wrap: anywhere;
 }
 
 /* Narrow screens: the top row holds the bell as an icon, the panel takes the width. */
@@ -453,8 +889,42 @@
     transition: background-color 0.2s ease, color 0.2s ease;
   }
 
-  .tick {
-    transition: opacity 0.2s ease;
+  .tick,
+  .more {
+    transition: opacity 0.2s ease, background-color 0.2s ease;
+  }
+
+  .tab,
+  .menuItem,
+  .view,
+  .rest {
+    transition: background-color 0.2s ease, color 0.2s ease;
+  }
+
+  .restIcon {
+    transition: transform 0.2s var(--nb-in);
+  }
+
+  /* The bell sways once when the count grows. */
+  .button[data-ring="true"] .art {
+    transform-origin: 50% 2px;
+    animation: nb-ring 0.9s var(--nb-in);
+  }
+
+  /* A line marked in the "unread" view slides out and closes its gap. */
+  .panel[data-open="true"] .item[data-leaving="true"] {
+    overflow: hidden;
+    pointer-events: none;
+    animation: nb-leave 0.32s var(--nb-out) forwards;
+  }
+
+  .ghost {
+    background: linear-gradient(90deg, color-mix(in oklch, var(--ink) 5%, transparent) 30%, color-mix(in oklch, var(--ink) 10%, transparent) 50%, color-mix(in oklch, var(--ink) 5%, transparent) 70%) 0 0 / 300% 100%;
+    animation: nb-shine 1.4s linear infinite;
+  }
+
+  .toast {
+    animation: nb-toast 0.25s var(--nb-in);
   }
 
   .panel {
@@ -490,4 +960,44 @@
     opacity: 1;
     transition: opacity 0.1s ease, visibility 0s;
   }
+}
+
+@keyframes nb-ring {
+  0%, 100% { transform: rotate(0); }
+  15% { transform: rotate(14deg); }
+  35% { transform: rotate(-11deg); }
+  55% { transform: rotate(7deg); }
+  75% { transform: rotate(-4deg); }
+}
+
+@keyframes nb-leave {
+  0% { max-height: 200px; opacity: 1; transform: none; }
+  60% { max-height: 200px; opacity: 0; transform: translateX(48px); }
+  100% { max-height: 0; margin-bottom: -6px; opacity: 0; transform: translateX(48px); }
+}
+
+/* A line that comes while the panel is open slides in at its place. */
+.item[data-new="true"] {
+  animation: nb-arrive 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .item[data-new="true"] {
+    animation: none;
+  }
+}
+
+@keyframes nb-arrive {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes nb-shine {
+  from { background-position: 100% 0; }
+  to { background-position: 0 0; }
+}
+
+@keyframes nb-toast {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
 }
