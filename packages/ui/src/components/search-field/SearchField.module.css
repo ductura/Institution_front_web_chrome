@@ -38,7 +38,8 @@
   flex: 1; min-inline-size: 0; block-size: 100%; padding: 0; border: 0; outline: none; background: none;
   color: var(--ink); font: inherit; font-size: var(--sf-fs); -webkit-appearance: none; appearance: none;
 }
-.input:focus-visible { outline: none; } /* focus shows on the field: the ink edge and halo of .root:focus-within .field */
+/* no gold inner ring (Daniel 4. 12.): the field's ink edge and halo, and an ink line along the field's bottom under the text */
+.input:focus-visible { outline: none; box-shadow: inset 0 -2px 0 var(--sf-edge-focus); }
 .input::placeholder { color: var(--ink-3); opacity: 1; }
 .input::-webkit-search-cancel-button, .input::-webkit-search-decoration { display: none; -webkit-appearance: none; }
 .input:disabled { cursor: not-allowed; }
