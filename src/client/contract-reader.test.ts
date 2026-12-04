@@ -82,6 +82,11 @@ const NO_MUTABLE_FIELDS = new Set<string>([
   "work.restore.post already-recorded",
   "work.restore.post no-matching-revision",
   "work.restore.post recorded",
+  // work.checkpoints.post (ED-CIJELI): saved/already_saved with a revision, or no_saved_revision alone; the first
+  // branch's `outcome` is itself a union of two consts, so the vector has no unique discriminator to mutate.
+  "work.checkpoints.post already-saved",
+  "work.checkpoints.post no-saved-revision",
+  "work.checkpoints.post saved",
   "work.version.get diff",
   "work.version.get slides-snapshot",
   "work.version.get snapshot",
