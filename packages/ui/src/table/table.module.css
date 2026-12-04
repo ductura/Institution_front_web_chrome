@@ -25,6 +25,25 @@
 .empty { color: var(--ink-2); }
 .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
+/* The rows in the Moji zadaci look (Daniel 4. 12.): outside a sheet each row is a glass row with a gap, the header
+   sits bare above them. The cells carry the glass, as a table row takes no border or corners of its own; no blur and
+   no sheen, which would show the seams between the cells. Inside a sheet nothing is glass, as in prototype.css. */
+@media (min-width: 641px) {
+  .wrap:not(:global(.sheet) *, :global(.ed-sheet) *) .scroll { border: 0; border-radius: 0; }
+  .wrap:not(:global(.sheet) *, :global(.ed-sheet) *) .table { border-collapse: separate; border-spacing: 0 6px; }
+  .wrap:not(:global(.sheet) *, :global(.ed-sheet) *) .caption { padding-inline: 0; border-bottom: 0; }
+  .wrap:not(:global(.sheet) *, :global(.ed-sheet) *) .table thead th { padding-block: 0; background: none; border-bottom: 0; }
+  .wrap:not(:global(.sheet) *, :global(.ed-sheet) *) .table tbody tr > * {
+    background: var(--glass-fill), var(--glass-card); border-block: 1px solid var(--glass-rim);
+  }
+  .wrap:not(:global(.sheet) *, :global(.ed-sheet) *) .table tbody tr > :first-child {
+    border-inline-start: 1px solid var(--glass-rim); border-start-start-radius: var(--radius-control); border-end-start-radius: var(--radius-control);
+  }
+  .wrap:not(:global(.sheet) *, :global(.ed-sheet) *) .table tbody tr > :last-child {
+    border-inline-end: 1px solid var(--glass-rim); border-start-end-radius: var(--radius-control); border-end-end-radius: var(--radius-control);
+  }
+}
+
 /* VIZ-POLIR-2 (VIZ-PREGLED-MAIN, P1): up to 640 px a row is a glass card. The naming cell is its
    title and every other value stands under its column name, so nothing is cut or one word a line.
    The column names stay in the table for a screen reader; only the sort buttons stay visible. */
