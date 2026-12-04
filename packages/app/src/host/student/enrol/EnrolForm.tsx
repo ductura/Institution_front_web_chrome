@@ -52,16 +52,14 @@ export default function EnrolForm({ signInHref, navigate }: {
     setSending(false);
   }
 
-  const heading = <h1 id="up-h">{e.heading}</h1>;
   if (result?.kind === "enrolled") {
-    return <section className={styles.card}>{heading}<p className={styles.meta} role="status">{e.opening}</p></section>;
+    return <section className={styles.card}><p className={styles.meta} role="status">{e.opening}</p></section>;
   }
   const courseId = result && "courseId" in result ? result.courseId : null;
-  // PD-5: the card is only the sentence and the button; the heading stays for assistive technology.
+  // PD-5: the card is only the sentence and the button; the page frame holds the heading (wave 4).
   if (result?.kind === "alreadyEnrolled" && courseId) {
     return (
       <section className={styles.card}>
-        <h1 className={styles.hidden}>{e.heading}</h1>
         <p className={styles.note} role="status">{enrolText.alreadyEnrolled}</p>
         <Button onClick={() => navigate(courseHref(courseId))}>{enrolText.openAssignment}</Button>
       </section>
@@ -71,7 +69,6 @@ export default function EnrolForm({ signInHref, navigate }: {
   if (result?.kind === "noAssignment") {
     return (
       <section className={styles.card}>
-        <h1 className={styles.hidden}>{e.heading}</h1>
         <p className={styles.note} role="status">{enrolText.noAssignment}</p>
         <a className={styles.link} href="#" onClick={(event) => { event.preventDefault(); setResult(null); setCode(""); }}>{enrolText.another}</a>
       </section>
@@ -79,8 +76,7 @@ export default function EnrolForm({ signInHref, navigate }: {
   }
   const error = enrolErrorPlace(result);
   return (
-    <section className={styles.card} aria-labelledby="up-h" aria-busy={sending || undefined}>
-      {heading}
+    <section className={styles.card} aria-busy={sending || undefined}>
       <form ref={form} className={styles.form} onSubmit={submit} noValidate>
         <CodeField
           label={e.label}

@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 
-import { Button, Card, formatDateTime, formatNumber, isUiLocale, KeyValueList, Select, UI_LOCALES, type UiLocale } from "@ductura/ui";
+import { Button, Card, formatDateTime, formatNumber, isUiLocale, KeyValueList, PageFrame, Select, UI_LOCALES, type UiLocale } from "@ductura/ui";
 
 import { readSession } from "../../../../../src/client/api.ts";
 
@@ -65,47 +65,47 @@ export function ProfileSettings({ notifications = unavailableNotificationSetting
 
   return (
     <section className="page">
-      <h1>{p.title}</h1>
-      <p>{p.intro}</p>
+      <PageFrame title={p.title} lede={p.intro}>
 
-      <Card level={2} title={p.language.heading}>
-        <form onSubmit={(event) => void saveLanguage(event)}>
-          <Select
-            label={p.language.label}
-            hint={p.language.hint}
-            value={chosen}
-            options={UI_LOCALES.map((value) => ({ value, label: p.language.options[value] }))}
-            onChange={(event) => {
-              if (isUiLocale(event.target.value)) {
-                setChosen(event.target.value);
-                setTouched(true);
-              }
-            }}
-          />
-          <Button type="submit" busy={saving}>{saving ? p.language.saving : p.language.save}</Button>
-          {statusLine(languageStatus, p.language.saved)}
-          {server === "failed" && languageStatus === null ? <p role="status">{p.language.loadFailed}</p> : null}
-        </form>
-      </Card>
-
-      <Card level={2} title={p.format.heading}>
-        <p>{p.format.hint}</p>
-        <KeyValueList items={[
-          { id: "date", label: p.format.date, value: formatDateTime(SAMPLE_INSTANT, locale) },
-          { id: "number", label: p.format.number, value: formatNumber(SAMPLE_NUMBER, locale) },
-        ]} />
-      </Card>
-
-      <Card level={2} title={p.name.heading}>
-        <KeyValueList items={[{ id: "name", label: p.name.label, value: name === undefined ? app.host.loading : name ?? p.name.none }]} />
-        <p>{p.name.hint}</p>
-      </Card>
-
-      <div id="postavke-obavijesti">
-        <Card level={2} title={p.notifications.heading}>
-          <NotificationSettingsForm notifications={notifications} />
+        <Card level={2} title={p.language.heading}>
+          <form onSubmit={(event) => void saveLanguage(event)}>
+            <Select
+              label={p.language.label}
+              hint={p.language.hint}
+              value={chosen}
+              options={UI_LOCALES.map((value) => ({ value, label: p.language.options[value] }))}
+              onChange={(event) => {
+                if (isUiLocale(event.target.value)) {
+                  setChosen(event.target.value);
+                  setTouched(true);
+                }
+              }}
+            />
+            <Button type="submit" busy={saving}>{saving ? p.language.saving : p.language.save}</Button>
+            {statusLine(languageStatus, p.language.saved)}
+            {server === "failed" && languageStatus === null ? <p role="status">{p.language.loadFailed}</p> : null}
+          </form>
         </Card>
-      </div>
+
+        <Card level={2} title={p.format.heading}>
+          <p>{p.format.hint}</p>
+          <KeyValueList items={[
+            { id: "date", label: p.format.date, value: formatDateTime(SAMPLE_INSTANT, locale) },
+            { id: "number", label: p.format.number, value: formatNumber(SAMPLE_NUMBER, locale) },
+          ]} />
+        </Card>
+
+        <Card level={2} title={p.name.heading}>
+          <KeyValueList items={[{ id: "name", label: p.name.label, value: name === undefined ? app.host.loading : name ?? p.name.none }]} />
+          <p>{p.name.hint}</p>
+        </Card>
+
+        <div id="postavke-obavijesti">
+          <Card level={2} title={p.notifications.heading}>
+            <NotificationSettingsForm notifications={notifications} />
+          </Card>
+        </div>
+      </PageFrame>
     </section>
   );
 }
