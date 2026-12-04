@@ -15,15 +15,20 @@ type Store = Pick<Storage, "getItem" | "setItem" | "removeItem" | "key" | "lengt
 
 const storage = (): Store | null => browserPinsStore();
 
+// Without storage the value is made once per visit and kept here, so the key stays the same across renders.
+let visitSalt: string | null = null;
+
 /** A random value made once in this browser, so the person's id below cannot be read back from a name. */
 function browserSalt(store: Store | null): string {
   try {
     const kept = store?.getItem(SALT_KEY);
     if (kept) return kept;
+    if (store === null && visitSalt !== null) return visitSalt;
     const bytes = new Uint8Array(16);
     globalThis.crypto.getRandomValues(bytes);
     const made = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
-    store?.setItem(SALT_KEY, made);
+    if (store === null) visitSalt = made;
+    else store.setItem(SALT_KEY, made);
     return made;
   } catch {
     return "";
