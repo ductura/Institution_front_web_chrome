@@ -438,9 +438,20 @@ const SCREEN_SEMANTICS: Record<Screen, Record<CatalogState, (c: Locator) => Prom
   },
 };
 
+// The two halves of SCREENS, together every screen exactly once.
+const SCREEN_HALVES = [
+  ["1/2", SCREENS.slice(0, Math.ceil(SCREENS.length / 2))],
+  ["2/2", SCREENS.slice(Math.ceil(SCREENS.length / 2))],
+] as const;
+
 for (const theme of THEMES) {
   for (const width of WIDTHS) {
-    test(`${theme} shell at ${width} px: every state of every component fits and keeps its semantics`, async ({ page }) => {
+    // ZEL-WEB-STATES-TIMEOUT: one test per width walked every component and every screen
+    // (about 2.5 min on a CI runner) and ran into its 180 s limit on slow runners. The walk
+    // is split in three tests with the same checks: the components on both surfaces, and
+    // the screens on the shell in two halves. Each title keeps the "every state of every
+    // component" prefix the CI legs filter on.
+    test(`${theme} shell at ${width} px: every state of every component fits and keeps its semantics (components)`, async ({ page }) => {
       // Every component x surface x state is walked; the catalogue has outgrown the 30 s default on the CI runner.
       test.setTimeout(180_000);
       await open(page, theme, width);
@@ -469,24 +480,34 @@ for (const theme of THEMES) {
           }
         }
       }
-
-      for (const name of SCREENS) {
-        for (const state of CATALOG_STATES) {
-          const where = `${name} · Ljuska · ${state}`;
-          const c = cell(page, name, "Ljuska", state);
-          await expect(c, where).toHaveCount(1);
-          await expect(c, where).toBeVisible();
-          const box = await c.evaluate((dd) => {
-            const r = dd.getBoundingClientRect();
-            return { left: r.left, right: r.right, width: r.width, height: r.height };
-          });
-          expect.soft(box.width * box.height, `${where}: rendered`).toBeGreaterThan(0);
-          expect.soft(box.left, `${where}: left edge`).toBeGreaterThanOrEqual(0);
-          expect.soft(box.right, `${where}: right edge`).toBeLessThanOrEqual(width);
-          await SCREEN_SEMANTICS[name][state](c);
-        }
-      }
     });
+
+    for (const [part, screens] of SCREEN_HALVES) {
+      test(`${theme} shell at ${width} px: every state of every component fits and keeps its semantics (screens ${part})`, async ({ page }) => {
+        // Every screen x state of this half is walked on the shell, under the same limit as the components.
+        test.setTimeout(180_000);
+        await open(page, theme, width);
+        // No sideways scrolling of the page at any plan width.
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+
+        for (const name of screens) {
+          for (const state of CATALOG_STATES) {
+            const where = `${name} · Ljuska · ${state}`;
+            const c = cell(page, name, "Ljuska", state);
+            await expect(c, where).toHaveCount(1);
+            await expect(c, where).toBeVisible();
+            const box = await c.evaluate((dd) => {
+              const r = dd.getBoundingClientRect();
+              return { left: r.left, right: r.right, width: r.width, height: r.height };
+            });
+            expect.soft(box.width * box.height, `${where}: rendered`).toBeGreaterThan(0);
+            expect.soft(box.left, `${where}: left edge`).toBeGreaterThanOrEqual(0);
+            expect.soft(box.right, `${where}: right edge`).toBeLessThanOrEqual(width);
+            await SCREEN_SEMANTICS[name][state](c);
+          }
+        }
+      });
+    }
   }
 }
 
