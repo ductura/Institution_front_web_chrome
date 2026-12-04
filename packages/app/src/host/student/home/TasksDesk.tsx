@@ -123,7 +123,8 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
                 {/* Daniel 4. 12. (2): said as a person says it; the full date follows for assistive technology. */}
                 <span aria-hidden="true">{(row.extended ? t.extendedDue : t.due).replace("{due}", relativeDateTime(row.dueAt, now))}</span>
                 <span className={styles.sr}>{(row.extended ? t.extendedDue : t.due).replace("{due}", dueText(row.dueAt))}</span>
-                {nearText === null ? null : <span className={styles.sr}>{`, ${near}`}</span>}
+                {/* The near tag reads the same as on Moji kolegiji (PAR2-A3), apart from its comma. */}
+                {nearText === null ? null : <><span className={styles.sr}>, </span><span className={styles.sr}>{near}</span></>}
               </span>}
           {deadline === null || deadline.kind === "late" ? null : <span>{deadline.text}</span>}
           {extension === null ? null : <span className={styles.meta}>{extension}</span>}

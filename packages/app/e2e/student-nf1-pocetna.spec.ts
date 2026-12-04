@@ -52,11 +52,16 @@ for (const width of [390, 1280]) {
       // (nearest first), and the submitted work at the bottom. Uskoro held only the work to continue.
       const tasks = page.getByRole("region", { name: "Moji zadaci" });
       await expect(tasks.getByRole("listitem").filter({ hasText: "Sažetak o bliskom roku" })).toHaveCount(0);
-      await expect(tasks.getByRole("heading", { level: 3 })).toHaveText(["Kasnije", "Predano"]);
+      // The first visit opens with the intro; once closed it stays closed (Daniel 4. 12. (10)).
+      await expect(tasks.getByRole("heading", { level: 3, name: "Kako se snaći" })).toBeVisible();
+      await tasks.getByRole("button", { name: "U redu" }).click();
+      await expect(tasks.getByRole("heading", { level: 3, name: "Kako se snaći" })).toHaveCount(0);
+      // A section heading carries its count after the name.
+      await expect(tasks.getByRole("heading", { level: 3 })).toHaveText([/^Kasnije\d/, /^Predano\d/]);
       await expect(tasks.getByRole("listitem").first()).toContainText("Esej o dalekom roku");
       await page.getByRole("group", { name: "Poredak" }).getByRole("button", { name: "Po kolegiju" }).click();
       // By course the headings are the courses (a heading per course group), no longer the deadline sections.
-      await expect(tasks.getByRole("heading", { level: 3 })).toHaveText(["Izmišljeni kolegij medija"]);
+      await expect(tasks.getByRole("heading", { level: 3 })).toHaveText([/^Izmišljeni kolegij medija/]);
       await expect(tasks.getByRole("listitem").first()).toContainText("Esej o dalekom roku");
       await axe(page);
     });
