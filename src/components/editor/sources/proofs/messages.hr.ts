@@ -16,6 +16,9 @@ export const proofsHr = {
   image: "Slika",
   pdf: "PDF",
   pasteHint: "Sliku možete i zalijepiti (Ctrl+V) dok je otvoren dijalog.",
+  /** In the source's opened row, as the prototype (proofs.js srcOpen). */
+  pasteHintRow: "Sliku možete i zalijepiti (Ctrl+V). Sprema se samo isječak.",
+  noProofsRead: "Student nije priložio potvrdu.",
   page: "str. {page}",
   open: "Otvori potvrdu sa str. {page}",
   imageMissing: "Slika se ne može učitati.",

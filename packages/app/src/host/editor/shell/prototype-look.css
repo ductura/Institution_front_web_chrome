@@ -189,8 +189,9 @@
 @media (pointer: fine) and (min-width: 1051px) {
   :root[data-editor-look] [data-editor-chrome] button[data-tool="find"] { margin-inline-start: auto; }
 }
-@media (max-width: 1050px), (pointer: coarse) {
-  /* A narrow bar wraps; a separator at a line's end would hang there alone. */
+@media (max-width: 640px), (pointer: coarse) {
+  /* The phone bar wraps; a separator at a line's end would hang there alone. Wider, the bar folds into Više
+     and keeps one row, so its separators stay as the prototype's (ED-CIJELI; a lone one goes, see useFold). */
   :root[data-editor-look] [data-editor-chrome] [data-tool-sep] { display: none; }
 }
 /* ED-PROTOTIP-USKLADI (6, desni panel): the prototype's tab strip (editor.css `.tabs`, right.js) is plain words,
@@ -322,13 +323,16 @@
 [data-editor-look] .editor-surface .ProseMirror { min-height: 40vh; }
 [data-editor-look] .editor-surface .ProseMirror ::selection { background: color-mix(in srgb, var(--accent) 30%, transparent); }
 [data-editor-look] .editor-surface .ProseMirror p:not([data-block="bullet-item"], [data-block="quote"]) { margin: 0 0 0.9em; }
-/* ED-PIKSEL (editor.css 108-110). The prototype's title is `#ed h1`; the app's title is the sheet's own `.sheet > h1`
-   (above), so the text's levels are one lower: the app's chapter (h1) is the prototype's `#ed h2`, its subchapters (h2, h3)
-   the prototype's `#ed h3`, at the prototype's weight 600 (the editor's serif is served at 400-600, packages/ui editor-faces.css). */
+/* ED-PIKSEL (editor.css 107-110). The levels are the prototype's: "Naslov rada" h1, "Poglavlje" h2, "Potpoglavlje" h3
+   (left/chapter-help.ts), each with the prototype's own size, weight and style. The work's name above the text is the
+   sheet's `.sheet > h1` (above). The editor's serif is served at 400-600 (packages/ui editor-faces.css). */
 :root[data-editor-look] body .editor-surface .ProseMirror h1 {
+  margin: 0 0 1em; font-size: calc(29px * var(--tz, 1)); font-weight: 500; font-style: normal; line-height: 1.15; letter-spacing: -0.02em;
+}
+:root[data-editor-look] body .editor-surface .ProseMirror h2 {
   margin: 1.7em 0 0.6em; font-size: calc(21px * var(--tz, 1)); font-weight: 600; font-style: normal; line-height: 1.25;
 }
-:root[data-editor-look] body .editor-surface .ProseMirror :is(h2, h3) {
+:root[data-editor-look] body .editor-surface .ProseMirror h3 {
   margin: 1.3em 0 0.5em; font-size: calc(17.5px * var(--tz, 1)); font-weight: 600; font-style: italic; line-height: 1.7;
 }
 /* The chapter's number is a quiet prefix, upright and regular (`#ed h2::before`). */

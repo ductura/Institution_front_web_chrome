@@ -63,31 +63,31 @@ async function openSources(page: Page, now: Reply) {
   const tab = page.getByRole("tab", { name: "Izvori" });
   await tab.focus();
   await page.keyboard.press("Enter");
+  // The Izvori list is drawn and the requests were asked for; the card itself shows only while something waits.
+  await expect(page.getByRole("group", { name: "Opseg izvora" })).toBeVisible({ timeout: 15_000 });
+  await expect.poll(() => asked.length, { timeout: 15_000 }).toBeGreaterThan(0);
   const block = page.locator("[data-proof-requests]");
-  await expect(block).toBeVisible({ timeout: 15_000 });
   return { block, asked, answer };
 }
 
 for (const { width, theme } of [{ width: 1280, theme: "dark" as const }, { width: 390, theme: "light" as const }]) {
-  test.describe(`ED-15 Zatražene potvrde ${width} px, ${theme}`, () => {
+  test.describe(`ED-15 Mentor traži potvrdu ${width} px, ${theme}`, () => {
     test.use({ viewport: { width, height: 900 } });
 
-    test("open requests are shown first, earliest deadline first, with what to attach", async ({ page }, info) => {
+    test("the card under the scope switch: what waits, earliest deadline first, with what to attach", async ({ page }, info) => {
       const { block } = await openSources(page, { status: 200, json: { proofRequests: [
         request(1, null, "2099-12-01T10:00:00.000Z"),
         request(2, "2026-11-21T10:00:00.000Z", "2099-11-01T10:00:00.000Z"),
         request(3, null, "2099-11-28T10:00:00.000Z"),
       ] } });
       await setTheme(page, theme);
-      await expect(block.locator("summary")).toHaveText("Zatražene potvrde (2 otvorene)");
-      await expect(block).toHaveAttribute("open", "");
-      await expect(block.getByText("Još 2 od 3 čeka potvrdu.")).toBeVisible();
-      const items = block.getByRole("listitem");
-      await expect(items).toHaveCount(2);
-      await expect(items.nth(0)).toContainText("Izmišljena uputa 3");
-      await expect(items.nth(0)).toContainText("Rok 28. 11. 2099.");
-      await expect(items.nth(1)).toContainText("Izmišljena uputa 1");
-      await expect(block.getByText("radne bilješke mentora ne vidite", { exact: false })).toBeVisible();
+      await expect(block).toBeVisible();
+      await expect(block.locator("> b")).toHaveText("Mentor traži potvrdu");
+      await expect(block.getByText("2 navoda čekaju potvrdu · priloženo 1.")).toBeVisible();
+      const text = await block.innerText();
+      expect(text.indexOf("Izmišljena uputa 3")).toBeGreaterThan(-1);
+      expect(text.indexOf("Izmišljena uputa 3")).toBeLessThan(text.indexOf("Izmišljena uputa 1"));
+      await expect(block.getByText("rok 28. 11. 2099.")).toBeVisible();
       await axe(page, info, `proof-requests-open-${width}-${theme}`);
       expect(await hiddenFocus(page)).toEqual([]);
     });
@@ -95,58 +95,49 @@ for (const { width, theme } of [{ width: 1280, theme: "dark" as const }, { width
     test("an unavailable read says so and Pokušaj ponovno asks again", async ({ page }, info) => {
       const { block, asked, answer } = await openSources(page, { status: 503, json: { error: "unavailable" } });
       await setTheme(page, theme);
-      await block.locator("summary").click();
-      await expect(block.getByRole("alert")).toContainText("Zahtjeve nastavnika trenutačno nije moguće dohvatiti.");
+      await expect(block).toHaveAttribute("role", "alert");
+      await expect(block).toContainText("Zahtjeve nastavnika trenutačno nije moguće dohvatiti.");
       await axe(page, info, `proof-requests-error-${width}-${theme}`);
       const before = asked.length;
       answer.now = { status: 200, json: { proofRequests: [] } };
       const retry = block.getByRole("button", { name: "Pokušaj ponovno" });
       await retry.focus();
       await page.keyboard.press("Enter");
-      await expect(block.getByText("Nastavnik za sada nije zatražio potvrde.")).toBeVisible();
+      await expect(block).toHaveCount(0);
       expect(asked.length).toBe(before + 1);
       expect(new Set(asked)).toEqual(new Set(["GET"]));
     });
   });
 }
 
-test.describe("ED-15 Zatražene potvrde, stanja", () => {
+test.describe("ED-15 Mentor traži potvrdu, stanja", () => {
   test.use({ viewport: { width: 1280, height: 900 } });
 
-  test("while the read runs the block says it is loading", async ({ page }) => {
+  test("while the read runs and when nothing was asked there is no card", async ({ page }) => {
     const { block } = await openSources(page, "hang");
-    await block.locator("summary").click();
-    await expect(block.getByRole("status")).toHaveText("Učitavam zahtjeve nastavnika…");
+    await expect(block).toHaveCount(0);
   });
 
-  test("all requests closed: nothing waits, the block stays closed", async ({ page }) => {
+  test("all requests closed: nothing waits, no card", async ({ page }) => {
     const { block } = await openSources(page, { status: 200, json: { proofRequests: [request(1, "2026-11-21T10:00:00.000Z", "2099-11-01T10:00:00.000Z")] } });
-    await expect(block.locator("summary")).toHaveText("Zatražene potvrde");
-    await expect(block).not.toHaveAttribute("open", "");
-    await block.locator("summary").click();
-    await expect(block.getByText("Sve zatražene potvrde su priložene.")).toBeVisible();
-    await expect(block.getByRole("listitem")).toHaveCount(0);
+    await expect(block).toHaveCount(0);
   });
 
   test("a deadline that has passed says so", async ({ page }) => {
     const { block } = await openSources(page, { status: 200, json: { proofRequests: [request(1, null, "2020-11-01T10:00:00.000Z")] } });
-    await expect(block.getByText("Rok je istekao 1. 11. 2020.")).toBeVisible();
-    await expect(block.getByText("Zatražena potvrda: izvor koji više nije u radu")).toBeVisible();
+    await expect(block.getByText("rok je istekao 1. 11. 2020.")).toBeVisible();
+    await expect(block.getByText("izvor koji više nije u radu")).toBeVisible();
   });
 });
 
-test.describe("EDF-2 (P2): one entry for the notebook and the proofs", () => {
+test.describe("ED-CIJELI: the proofs in the source's own row, as the prototype", () => {
   test.use({ viewport: { width: 1280, height: 900 } });
 
-  test("under the sources only the entry shows, closed; opening it shows the notebook and the proofs", async ({ page }) => {
+  test("no separate entry or list of proofs under the sources", async ({ page }) => {
     await openSources(page, { status: 200, json: { proofRequests: [] } });
-    const extras = page.locator("[data-source-extras]");
-    await expect(extras.locator("> summary")).toHaveText("Bilješke i potvrde iz izvora");
-    await expect(extras).not.toHaveAttribute("open", "");
-    await expect(page.getByRole("heading", { name: "Potvrde iz izvora" })).toBeHidden();
-    await extras.locator("> summary").click();
-    await expect(page.getByRole("heading", { name: "Potvrde iz izvora" })).toBeVisible();
-    // ED-CIJELI: the notebook of sources moved to the left panel (Odloženo); the entry holds the proofs only.
-    await expect(extras.getByText("Bilježnica izvora")).toHaveCount(0);
+    await expect(page.locator("[data-source-extras]")).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Potvrde iz izvora" })).toHaveCount(0);
+    // The notebook stays in the left panel (prototype tools.js); the sources tab has none.
+    await expect(page.locator("[data-panel-scroll]").getByText("Bilježnica izvora")).toHaveCount(0);
   });
 });

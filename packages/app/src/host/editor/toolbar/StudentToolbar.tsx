@@ -92,6 +92,7 @@ import { MOBILE_MORE } from "./quick-tools";
 import { canStep, DEFAULT_ZOOM, loadZoom, saveZoom, snapZoom, stepZoom, zoomPercent, zoomToast } from "./text-size";
 import { MobileQuickBar, ToolbarMenuLayer } from "./ToolbarBehaviour";
 import { ToolbarBookmarks } from "./ToolbarBookmarks";
+import { anchorBox } from "./toolbar-fit";
 import { ToolbarCounters } from "./ToolbarCounters";
 import type { BlockStyle, ToolbarCommands, ToolbarState } from "./toolbar-model";
 import { DEFAULT_PREFS, loadPrefs, savePrefs, type ToolbarPrefs } from "./toolbar-prefs";
@@ -309,7 +310,8 @@ function Menu({ label, tool, items, onSelect, quick }: {
       <Button tone="quiet" aria-haspopup="menu" aria-expanded={anchor !== null} aria-label={`${label} ▾`} data-tool={tool} title={label}
         // The button takes the focus (Safari leaves it on the text): the menu hands it back there, and a scroll of
         // the sheet, which does not hold the button, leaves the menu open.
-        onClick={(e) => { const b = e.currentTarget.getBoundingClientRect(); e.currentTarget.focus({ preventScroll: true }); setAnchor({ x: b.left, y: b.bottom }); }}>{label} ▾</Button>
+        // Folded into Više, the menu opens under Više (anchorBox).
+        onClick={(e) => { const b = anchorBox(e.currentTarget); e.currentTarget.focus({ preventScroll: true }); setAnchor({ x: b.left, y: b.bottom }); }}>{label} ▾</Button>
       {quick ? createPortal(menu, document.body) : layer ? createPortal(menu, layer) : menu}
     </>
   );

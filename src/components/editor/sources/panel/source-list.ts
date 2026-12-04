@@ -8,6 +8,8 @@
 export type SourceTag = "mandatory" | "recommended";
 
 export type ListedSource = {
+  /** The source's id in the work, when the host lists the work's own sources (its proofs are drawn by it). */
+  readonly id?: string;
   /** The entry as written into the bibliography; one source, one entry. */
   readonly entry: string;
   readonly cited: boolean;

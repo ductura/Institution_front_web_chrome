@@ -6,12 +6,13 @@
  * the "Stanje literature" summary (left out where the host draws its own). It writes nothing itself; `onCite` does.
  */
 
-import { useId, useState, type ReactNode } from "react";
+import { useContext, useId, useState, type ReactNode } from "react";
 
 import { SearchField } from "@ductura/ui";
 
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
+import { SourceExtrasContext } from "./source-extras";
 import styles from "./SourceList.module.css";
 import { filterSources, splitByCitation, summarize, type ListedSource } from "./source-list";
 
@@ -42,6 +43,7 @@ export default function SourceList<T extends ListedSource>({ items, editable, on
   const elsewhere = shown.filter((item) => item.here !== true);
   const total = summarize(items);
 
+  const extras = useContext(SourceExtrasContext);
   const [openRow, setOpenRow] = useState<string | null>(null);
   // The prototype's `.rps` (right.js vSrc): the label in bold, the title under it, "n×" and "Citiraj" in one row; the row's
   // own actions ("Uredi", "Ukloni", the tag) are in what opens under it, as the prototype's `.rps-x`.
@@ -76,6 +78,7 @@ export default function SourceList<T extends ListedSource>({ items, editable, on
               <div className={styles.rpsX}>
                 {item.tag ? <span className={styles.tag}>{t.tags[item.tag]}</span> : null}
                 {rowActions?.(item)}
+                {item.id !== undefined ? extras.row?.(item.id) : null}
               </div>
             ) : null}
           </div>

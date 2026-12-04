@@ -12,7 +12,8 @@ import { toolbarBehaviourHr as t } from "./messages.hr";
 import { quickBarVisible, QUICK_TOOLS, QUICK_MAX_WIDTH, keyboardInset, type QuickTool } from "./quick-tools";
 import { displayShortcut, showDelay, TIP_HIDE_MS, TIP_TOUCH_HIDE_MS, tipPlace, toolTip, type ToolTip } from "./tool-tip";
 import { arrangeToolbar, arrangedIds, customisableIds, moveTool, resetPrefs, setLook, toggleTool, type ToolbarLook, type ToolbarPrefs } from "./toolbar-prefs";
-import { nextToFold, wrapsToSecondRow } from "./toolbar-fit";
+import { nextToFold, ROW_TOOLS, rowToolKey, spansRows } from "./toolbar-fit";
+import { toolbarGlyph } from "./ToolbarGlyph";
 import { ReadingSettingsDialog, readingStore } from "../reading-settings/ReadingSettingsDialog";
 import { readingSettingsHr } from "../reading-settings/messages.hr";
 import { TOOLBAR_REQUEST_EVENT } from "../../../../../../src/components/editor/commands/toolbar-request";
@@ -200,38 +201,78 @@ export type ToolbarBehaviourProps = {
   overflowTools?: ReactNode;
 };
 
+/** The row's tools folded into Više, in the row's order. */
+function foldedRowTools(wrap: HTMLElement | null, keys: readonly string[]): HTMLElement[] {
+  const row = wrap?.closest<HTMLElement>("[data-student-tools]");
+  if (!row || keys.length === 0) return [];
+  return [...row.querySelectorAll<HTMLElement>(ROW_TOOLS)].filter((tool) => keys.includes(rowToolKey(tool)));
+}
+
 /**
  * ED-30: the tools folded into Više so the bar keeps one row. Measured before paint: a width change or a new
  * arrangement starts again from none folded, then one tool at a time goes until the bar fits.
  */
-function useFold(wrap: RefObject<HTMLDivElement | null>, on: boolean, groups: readonly EditorToolbarGroup[], prefs: ToolbarPrefs): string[] {
+/**
+ * The prototype's fit() (toolbar2.js:89): a separator with no tool shown since the one before goes, and so does the
+ * last one before the spacer when nothing follows it. The writing tools of the wrap count as one tool.
+ */
+function hideLoneSeparators(row: HTMLElement, wrap: HTMLElement): void {
+  const shown = (el: HTMLElement) => !el.hasAttribute("data-folded") && el.getClientRects().length > 0;
+  let seen = false;
+  let lastSep: HTMLElement | null = null;
+  for (const el of row.querySelectorAll<HTMLElement>(":scope > *, :scope > [data-counters] > *")) {
+    if (el.hasAttribute("data-tool-sep")) {
+      el.toggleAttribute("data-orphan", !seen);
+      if (seen) lastSep = el;
+      seen = false;
+    } else if (el.hasAttribute("data-toolbar-spacer")) {
+      if (!seen) lastSep?.setAttribute("data-orphan", "");
+      return;
+    } else if (el === wrap) {
+      seen = [...(el.querySelector('[role="toolbar"]')?.children ?? [])].some((g) => g instanceof HTMLElement && shown(g));
+    } else if (!el.hasAttribute("data-counters") && shown(el)) {
+      seen = true;
+    }
+  }
+}
+
+function useFold(wrap: RefObject<HTMLDivElement | null>, on: boolean, groups: readonly EditorToolbarGroup[], prefs: ToolbarPrefs, foldRow: boolean): string[] {
   const [folded, setFolded] = useState<string[]>([]);
   const [width, setWidth] = useState(0);
   const onBar = customisableIds(groups).filter((id) => !prefs.off.includes(id));
-  const key = `${onBar.join(",")}|${prefs.look}|${prefs.order.join(",")}|${width}`;
+  const key = `${onBar.join(",")}|${prefs.look}|${prefs.order.join(",")}|${width}|${foldRow}`;
   const last = useRef(key);
   useLayoutEffect(() => {
     if (!on) return;
+    const row = wrap.current?.closest<HTMLElement>("[data-student-tools]");
+    // ED-CIJELI: the row's own tools fold as well (the prototype's fit() takes every `.tb[data-tid]` of #tools).
+    // A folded one stays in the page, out of sight, so Više can still open it.
+    const rowTools = row ? [...row.querySelectorAll<HTMLElement>(ROW_TOOLS)] : [];
+    for (const tool of rowTools) tool.toggleAttribute("data-folded", foldRow && folded.includes(rowToolKey(tool)));
+    if (row && wrap.current) hideLoneSeparators(row, wrap.current);
     if (last.current !== key) {
       last.current = key;
       if (folded.length > 0) { setFolded([]); return; }
     }
     const bar = wrap.current?.querySelector<HTMLElement>('[role="toolbar"]');
     if (!bar) return;
-    const tops = [...bar.children].filter((c): c is HTMLElement => c instanceof HTMLElement).map((c) => c.offsetTop);
-    // The prototype's fit() looks at the whole row: the menus and buttons after the formatting tools also wrap to a second row.
-    const row = wrap.current?.closest<HTMLElement>("[data-student-tools]");
-    const rowTops = row
-      // The separators are shorter than the tools and centred, so their top sits lower in the same row: not a tool.
-      ? [...row.children].filter((c): c is HTMLElement => c instanceof HTMLElement && c.offsetHeight > 0 && !c.hasAttribute("data-tool-sep"))
-        .map((c) => c.getBoundingClientRect().top)
-      : [];
-    if (!wrapsToSecondRow(tops) && !wrapsToSecondRow(rowTops)) return;
-    const next = nextToFold(onBar, folded);
+    // The prototype's fit() looks at the whole row: the menus and buttons after the formatting tools also wrap to a
+    // second row, and on a wide screen the formatting groups sit in the row itself (the wrap is `display: contents`).
+    // The separators are shorter than the tools and centred, so their top sits lower in the same row: not a tool.
+    // An open menu or popover drawn in the row floats over the page: not a tool on a second row either.
+    const tops = [...bar.children, ...(row?.children ?? [])]
+      .filter((c): c is HTMLElement => c instanceof HTMLElement && c !== wrap.current && c.offsetHeight > 0 && !c.hasAttribute("data-tool-sep")
+        && !["fixed", "absolute"].includes(getComputedStyle(c).position))
+      .map((c) => c.getBoundingClientRect().top);
+    if (!spansRows(tops)) return;
+    // A tool the page hides by itself (the help button on a wide screen) is not on the bar to fold.
+    const rowIds = foldRow ? rowTools.filter((tool) => tool.hasAttribute("data-folded") || tool.offsetHeight > 0).map(rowToolKey) : [];
+    const next = nextToFold([...onBar, ...rowIds], folded);
     if (next !== null) setFolded([...folded, next]);
   });
   useEffect(() => {
-    const el = wrap.current;
+    // The row, not only the formatting tools: the bar's own width does not change while the row's tools wrap.
+    const el = wrap.current?.closest<HTMLElement>("[data-student-tools]") ?? wrap.current;
     if (!on || !el || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(([entry]) => {
       const w = Math.round(entry?.contentRect.width ?? 0);
@@ -257,10 +298,12 @@ export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], f
   const [mobileOpen, setMobileOpen] = useState(false);
   const [mobileTop, setMobileTop] = useState<number | null>(null);
   const [menuLayer, setMenuLayer] = useState<HTMLDivElement | null>(null);
-  const folded = useFold(wrap, fit, groups, prefs);
-  const arranged = arrangeToolbar(groups, prefs, fit ? folded : collapsed);
+  const folded = useFold(wrap, fit, groups, prefs, !compact);
+  const arranged = arrangeToolbar(groups, prefs, fit ? folded.filter((id) => !id.startsWith("row:")) : collapsed);
+  const rowFolded = fit && !compact ? folded.filter((id) => id.startsWith("row:")) : [];
   const moreGroup: EditorToolbarGroup = { id: "more", label: t.more, actions: [{
-    id: MORE_ID, label: t.more, icon: "chevronDown",
+    // ED-CIJELI: the prototype's `#tbMore` is three dots with its small ▾ (toolbar2.js 79).
+    id: MORE_ID, label: t.more, icon: "chevronDown", visual: toolbarGlyph("more"),
     popup: compact ? "dialog" : undefined,
     expanded: compact ? mobileOpen : undefined,
     controls: compact ? overflowId : undefined,
@@ -334,6 +377,11 @@ export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], f
 
   const moreItems: {id: string; label: string; hint?: string; disabled?: boolean}[] = [
     ...arranged.more.map((a) => ({ id: a.id, label: a.label, hint: displayShortcut(a.shortcut) ?? undefined, disabled: a.disabled })),
+    // The row's folded tools, in the row's order, under their own names (a menu keeps its "›", as the prototype's Više).
+    ...foldedRowTools(wrap.current, rowFolded).map((tool) => ({
+      id: rowToolKey(tool), label: (tool.getAttribute("aria-label") ?? tool.textContent ?? "").replace(/ ▾$/, ""),
+      hint: tool.getAttribute("aria-haspopup") === "menu" ? "›" : undefined, disabled: (tool as HTMLButtonElement).disabled,
+    })),
     { id: "reading-settings", label: readingSettingsHr.menu },
     { id: "customise", label: t.customise },
   ];
@@ -347,6 +395,8 @@ export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], f
     if (compact) moreButton.current?.focus();
     if (id === "customise") return setCustomising(true);
     if (id === "reading-settings") return setReadingOpen(true);
+    const rowTool = foldedRowTools(wrap.current, rowFolded).find((tool) => rowToolKey(tool) === id);
+    if (rowTool) return rowTool.click();
     arranged.more.find((a) => a.id === id)?.onSelect();
   };
   const context = <ContextButton place={place} editable={editable} hide={hideContext} onAction={onContextAction ?? (() => undefined)} />;
@@ -373,7 +423,7 @@ export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], f
 
   return (
     <>
-    <div ref={wrap} className={styles.wrap} data-look={prefs.look} data-compact={compact || undefined} data-show-more={arranged.more.length > 0}>
+    <div ref={wrap} className={styles.wrap} data-look={prefs.look} data-compact={compact || undefined} data-show-more={arranged.more.length + rowFolded.length > 0}>
       <EditorToolbar groups={drawn} label={label} />
       {compact ? (
           <div ref={overflow} id={overflowId} className={styles.overflow} role="dialog" aria-label={t.more} popover="auto"

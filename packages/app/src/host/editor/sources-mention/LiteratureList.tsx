@@ -2,11 +2,12 @@
 
 import { Button, Chip, Dialog, SearchableList, SourceForm, type SourceDraft } from "@ductura/ui";
 import type { Transaction } from "@tiptap/pm/state";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import { citationRange, insertCitation } from "@/components/editor/citations/citation-document";
 import { useLocalEditor, useLocalSignedOut } from "@/components/editor/LocalDocument";
 import SourceList from "@/components/editor/sources/panel/SourceList";
+import { SourceExtrasContext } from "@/components/editor/sources/panel/source-extras";
 import styles from "./LiteratureList.module.css";
 import { documentSources } from "@/components/editor/sources/proofs/proof-sources";
 import { QuickSource } from "@/components/editor/sources/quick-source/QuickSource";
@@ -82,6 +83,7 @@ export function LiteratureList() {
     () => (doc && byChapter ? citedSourcesIn(doc, chapter.from, chapter.to) : new Set<string>()),
     [doc, byChapter, chapter]);
   const bib = useMemo(() => bibSources(json), [json]);
+  const extras = useContext(SourceExtrasContext);
   if (signedOut || !editor || !doc) return null;
   const editable = editor.isEditable;
 
@@ -119,6 +121,8 @@ export function LiteratureList() {
           </div>
           {!wholeWork && <p data-scope-where="">{chapter ? chapter.title : t.noChapter}</p>}
         </div>
+        {/* The mentor's requests, where the prototype puts them (right.js vSrc: scopeBar, then srcTop). */}
+        {extras.requests}
     {places.length > 0 && <section aria-label={t.plainHeading(places.length)}>
       <h3>{t.plainHeading(places.length)}</h3>
       {places.map(({ pos, marker }) => <div key={pos} className={styles.card}>

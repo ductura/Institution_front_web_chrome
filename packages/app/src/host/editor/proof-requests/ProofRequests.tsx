@@ -1,10 +1,11 @@
 "use client";
 
-// ED-15 (NF2-P8): the requested proofs at the top of the Izvori card. Open while any request is open,
-// so the student sees what the mentor waits for without looking for it.
-import { Button, Details } from "@ductura/ui";
-import { useCallback, useEffect, useState } from "react";
+// ED-15 (NF2-P8): the mentor's requested proofs. ED-CIJELI: drawn as the prototype's card (sources2.js 69, srcTop)
+// under the scope switch of Izvori, only while a request waits; "Pokaži" goes to the citation, "Priloži" opens the capture.
+import { Button } from "@ductura/ui";
+import { useCallback, useContext, useEffect, useState } from "react";
 
+import { SourceExtrasContext } from "@/components/editor/sources/panel/source-extras";
 import { liveRequests, openRows, type RequestsRead } from "./proof-requests";
 import { liveRecommended, type RecommendedRead } from "./recommended-sources";
 import { proofRequestsHr as t, recommendedSourcesHr as r12 } from "./messages.hr";
@@ -13,27 +14,29 @@ import styles from "./ProofRequests.module.css";
 type Source = { readonly id: string; readonly label: string };
 
 export function ProofRequestsView({ read, sources, now, onRetry }: { read: RequestsRead; sources: readonly Source[]; now: number; onRetry: () => void }) {
-  const rows = read.kind === "ready" ? openRows(read.requests, sources, now) : [];
-  const total = read.kind === "ready" ? read.requests.length : 0;
-  return <Details summary={rows.length > 0 ? t.titleOpen(rows.length) : t.title} open={rows.length > 0 || undefined} data-proof-requests>
-    {read.kind === "loading" ? <p role="status">{t.loading}</p>
-      : read.kind === "unavailable" ? <div role="alert">
-        <p><b>{t.error}</b></p>
-        <Button tone="quiet" onClick={onRetry}>{t.retry}</Button>
-      </div>
-      : <>
-        <p>{total === 0 ? t.none : rows.length === 0 ? t.allDone : t.open(rows.length, total)}</p>
-        {rows.length > 0 && <ul className={styles.list}>
-          {rows.map((r) => <li key={r.id} className={styles.item}>
-            <b>{t.item(r.label)}</b>
-            {r.instruction !== "" && <span>{r.instruction}</span>}
-            {r.due !== "" && <small>{r.overdue ? t.overdue(r.due) : t.due(r.due)}</small>}
-          </li>)}
-        </ul>}
-        {rows.length > 0 && <p><small>{t.how}</small></p>}
-        <p><small>{t.only}</small></p>
-      </>}
-  </Details>;
+  const extras = useContext(SourceExtrasContext);
+  if (read.kind === "loading") return null;
+  if (read.kind === "unavailable") return <div className={styles.card} role="alert" data-proof-requests>
+    <b>{t.title}</b>
+    <p>{t.error}</p>
+    <Button tone="quiet" onClick={onRetry}>{t.retry}</Button>
+  </div>;
+  const rows = openRows(read.requests, sources, now);
+  // As the prototype: nothing to show for the student while nothing waits.
+  if (rows.length === 0) return null;
+  return <div className={styles.card} data-proof-requests>
+    <b>{t.title}</b>
+    <p>{t.open(rows.length, read.requests.length - rows.length)}</p>
+    {rows.map((r) => <div key={r.id} className={styles.rph}>
+      <span className={styles.what}>
+        <b>{t.label(r.label)}</b>
+        {r.instruction !== "" && <span>{r.instruction}</span>}
+        {r.due !== "" && <span>{r.overdue ? t.overdue(r.due) : t.due(r.due)}</span>}
+      </span>
+      {extras.show && r.label !== null && <Button tone="quiet" aria-label={`${t.show}: ${r.label}`} onClick={() => { extras.show?.(r.sourceId, ""); }}>{t.show}</Button>}
+      {extras.attach && r.label !== null && <Button tone="quiet" aria-label={`${t.attach}: ${r.label}`} onClick={() => extras.attach?.(r.sourceId)}>{t.attach}</Button>}
+    </div>)}
+  </div>;
 }
 
 export function ProofRequests({ assignmentId, sources, read = liveRequests }: {

@@ -332,7 +332,7 @@ function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, 
       status={<StatusBarLive evidence length={length} online={saveSummary ? online : undefined} pending={pending} liveWords={Boolean(statusExtra)}
         onRecorded={() => setView("recorded")}
         trailing={submitted || signedOut ? null : statusTrailing}>{statusExtra}</StatusBarLive>}
-      rightSections={{ sources: <>{literature?.({ documentId })}<EditorSourceProofs assignmentId={assignmentId} documentId={documentId} bibliography={!literature} /></>,
+      rightSections={{ sources: literature ? <EditorSourceProofs assignmentId={assignmentId} documentId={documentId} bibliography={false}>{literature({ documentId })}</EditorSourceProofs> : <EditorSourceProofs assignmentId={assignmentId} documentId={documentId} />,
         comments: hostSections?.comments ? hostSections.comments(ctx) : <CommentPanel documentId={documentId} session={session} />,
         review: hostSections?.review?.(ctx),
         assistant: hostSections?.assistant ? hostSections.assistant(ctx) : <AssistantComingSoonCard />,

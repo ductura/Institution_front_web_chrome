@@ -377,9 +377,9 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
         return e;
       };
       const read = (e: HTMLElement) => { const c = getComputedStyle(e); return { size: c.fontSize, weight: c.fontWeight, style: c.fontStyle, line: c.lineHeight, top: c.marginTop, bottom: c.marginBottom, left: c.marginLeft, align: c.textAlign, drawn: e.checkVisibility({ visibilityProperty: true }) }; };
-      const nodes = [make("p"), make("h1", { "data-chapter-number": "1" }), make("h2", { "data-chapter-number": "1.1" }), make("h3"),
+      const nodes = [make("p"), make("h2", { "data-chapter-number": "1" }), make("h3", { "data-chapter-number": "1.1" }), make("h1"),
         make("p", { "data-block": "bullet-item" }), make("p", { "data-block": "quote" })];
-      const out = { body: getComputedStyle(pm).fontSize + "/" + getComputedStyle(pm).lineHeight, min: getComputedStyle(pm).minHeight, p: read(nodes[0]!), h1: read(nodes[1]!), h2: read(nodes[2]!), h3: read(nodes[3]!), bullet: read(nodes[4]!), quote: read(nodes[5]!),
+      const out = { body: getComputedStyle(pm).fontSize + "/" + getComputedStyle(pm).lineHeight, min: getComputedStyle(pm).minHeight, p: read(nodes[0]!), h2: read(nodes[1]!), h3: read(nodes[2]!), h1: read(nodes[3]!), bullet: read(nodes[4]!), quote: read(nodes[5]!),
         number: getComputedStyle(nodes[1]!, "::before").fontStyle };
       for (const n of nodes) n.remove();
       return out;
@@ -387,10 +387,12 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     expect(probe.body).toBe("16.5px/28.05px");
     expect(probe.min).toBe("400px");
     expect(probe.p).toMatchObject({ size: "16.5px", bottom: "14.85px", align: "justify", drawn: true });
-    // `#ed h2` (the app's chapter): 21 px, weight 600, 1.7em above and .6em below.
-    expect(probe.h1).toMatchObject({ size: "21px", weight: "600", line: "26.25px", top: "35.7px", bottom: "12.6px", drawn: true });
-    // `#ed h3` (the app's subchapter): 17.5 px, weight 600, italic, 1.3em above and .5em below.
-    for (const h of [probe.h2, probe.h3]) expect(h).toMatchObject({ size: "17.5px", weight: "600", style: "italic", top: "22.75px", bottom: "8.75px", drawn: true });
+    // `#ed h1` ("Naslov rada" in the text): 29 px, weight 500, upright, nothing above and 1em below.
+    expect(probe.h1).toMatchObject({ size: "29px", weight: "500", style: "normal", line: "33.35px", top: "0px", bottom: "29px", drawn: true });
+    // `#ed h2` ("Poglavlje"): 21 px, weight 600, upright, 1.7em above and .6em below.
+    expect(probe.h2).toMatchObject({ size: "21px", weight: "600", style: "normal", line: "26.25px", top: "35.7px", bottom: "12.6px", drawn: true });
+    // `#ed h3` ("Potpoglavlje"): 17.5 px, weight 600, italic, 1.3em above and .5em below.
+    expect(probe.h3).toMatchObject({ size: "17.5px", weight: "600", style: "italic", top: "22.75px", bottom: "8.75px", drawn: true });
     expect(probe.number).toBe("normal");
     // The probe's item is the last of its list here, so it has the list's 0.9em below it.
     expect(probe.bullet).toMatchObject({ left: "21.45px", bottom: "14.85px" });

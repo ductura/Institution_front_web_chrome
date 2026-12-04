@@ -10,6 +10,7 @@ import { jumpToBlock } from "../right/jump";
 import { BOOKMARK_VIEW, bookmarkPlugin } from "./bookmark-decorations";
 import { addBookmark, loadBookmarks, placeBookmarks, removeBookmark, saveBookmarks, type Bookmark } from "./bookmarks";
 import { CloseToolbarOverflow } from "./ToolbarBehaviour";
+import { anchorBox } from "./toolbar-fit";
 import { toolbarBehaviourHr as hr } from "./messages.hr";
 import styles from "./ToolbarBookmarks.module.css";
 
@@ -28,6 +29,7 @@ export function ToolbarBookmarks({ editor, work, toast }: { editor: Editor | nul
   const closeOverflow = useContext(CloseToolbarOverflow);
   const anchor = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
+  const [viaMore, setViaMore] = useState(false);
   const [saved, setSaved] = useState<{ work: string; marks: Bookmark[] }>();
   const [flashing, setFlashing] = useState<{ work: string; id: string } | null>(null);
   const marks = saved?.work === work ? saved.marks : NO_MARKS;
@@ -64,8 +66,10 @@ export function ToolbarBookmarks({ editor, work, toast }: { editor: Editor | nul
   return (
     <>
       <Button ref={anchor} tone="quiet" data-tool="marks" aria-haspopup="dialog" aria-expanded={open} title={hr.marksTip}
-        onClick={() => setOpen((o) => !o)}>{hr.marks}</Button>
-      <Popover open={open} anchor={anchor} label={hr.marks} onClose={() => setOpen(false)}>
+        onClick={(e) => { setViaMore(e.currentTarget.hasAttribute("data-folded")); setOpen((o) => !o); }}>{hr.marks}</Button>
+      {/* Opened from Više while the button is folded into it: the list opens under Više. */}
+      <Popover open={open} anchor={anchor} getAnchorRect={viaMore ? () => anchorBox(anchor.current ?? document.body) : undefined}
+        label={hr.marks} onClose={() => setOpen(false)}>
         <h3 className={styles.title}>{hr.marks}</h3>
         <Button className={styles.item} tone="quiet" disabled={!editor?.isEditable} onClick={() => {
           setOpen(false);

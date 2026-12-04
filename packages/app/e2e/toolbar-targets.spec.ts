@@ -113,14 +113,43 @@ test("the wider toolbar keeps the user's tools at 768, 1100 and 1280 px", async 
   for (const width of [768, 1100, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     await expect(toolbar.getByRole("button", { name: "Kurziv", exact: true })).toHaveCount(0);
-    await expect(page.locator("button[data-tool=export]")).toBeVisible();
-    await expect(page.locator("button[data-command-trigger]")).toBeVisible();
     const more = toolbar.getByRole("button", { name: "Više", exact: true });
     await more.click();
-    await expect(page.getByRole("menu", { name: "Više", exact: true }).getByRole("menuitem", { name: /^Kurziv\b/u })).toBeVisible();
+    const menu = page.getByRole("menu", { name: "Više", exact: true });
+    await expect(menu.getByRole("menuitem", { name: /^Kurziv\b/u })).toBeVisible();
+    // ED-CIJELI: as the prototype's fit(), Izvezi and Naredbe fold into Više before a writing tool: each is on the bar or in Više.
+    for (const [tool, name] of [["export", /^Izvezi\b/u], ["commands", /^Naredbe\b/u]] as const) {
+      if (!(await page.locator(`button[data-tool=${tool}]`).isVisible())) await expect(menu.getByRole("menuitem", { name })).toBeVisible();
+    }
     await page.keyboard.press("Escape");
     await expect(more).toBeFocused();
   }
+});
+
+test("a row tool folded into Više still opens from there, under Više", async ({ page }) => {
+  await openEditor(page, 660);
+  const toolbar = page.getByRole("toolbar").first();
+  const more = toolbar.getByRole("button", { name: "Više", exact: true });
+  // ED-CIJELI: Fokus is the least needed tool of the prototype's row (TL weight 15): the first to fold.
+  await expect(page.locator("[data-student-tools] button[data-tool=focus]")).toBeHidden();
+  const folded = await page.locator("[data-student-tools] [data-folded]").evaluateAll((tools) => tools.map((t) => t.getAttribute("data-tool")));
+  // Izvezi (28) folds right after the lists and before any writing tool, so at this width it is in Više too.
+  expect(folded).toEqual(expect.arrayContaining(["focus", "export"]));
+  await more.click();
+  await page.getByRole("menu", { name: "Više", exact: true }).getByRole("menuitem", { name: /^Izvezi\b/u }).click();
+  const view = page.getByRole("menu", { name: "Izvezi", exact: true });
+  await expect(view).toBeVisible();
+  // It opens under Više (kept inside the window), not at the corner of the page where the folded button has no box.
+  const [moreBox, viewBox] = [await more.boundingBox(), await view.boundingBox()];
+  expect(viewBox!.y).toBeGreaterThanOrEqual(moreBox!.y + moreBox!.height - 2);
+  expect(viewBox!.x).toBeLessThanOrEqual(moreBox!.x + moreBox!.width);
+  expect(viewBox!.x + viewBox!.width).toBeGreaterThanOrEqual(moreBox!.x);
+  await page.keyboard.press("Escape");
+  await expect(view).toBeHidden();
+  // A plain button folded into Više does what it does on the bar.
+  await more.click();
+  await page.getByRole("menu", { name: "Više", exact: true }).getByRole("menuitem", { name: /^Način fokusa\b/u }).click();
+  await expect(page.locator('[data-focus="true"]')).toBeVisible();
 });
 
 test("at 1280 px the bar stays dense", async ({ page }) => {
