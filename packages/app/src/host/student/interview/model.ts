@@ -1,4 +1,5 @@
 // Rules of the student's interview page (WEB-1531), kept apart from React so they are tested directly.
+import { formatDate, formatDateTime } from "@ductura/ui";
 import { interviewMessages as text } from "./messages.hr";
 import { EXPLANATION_MAX_CHARS, NOTE_FORMATS, NOTE_MAX_BYTES, NOTE_NAME_MAX, type InterviewPort, type InterviewQuestion, type InterviewRead, type InterviewWrite } from "./port";
 
@@ -22,7 +23,7 @@ export function shownDate(value: string): string {
   const day = /^\d{4}-\d{2}-\d{2}$/.test(value);
   const date = new Date(day ? `${value}T12:00:00Z` : value);
   if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleString("hr-HR", day ? { dateStyle: "long", timeZone: "Europe/Zagreb" } : { dateStyle: "long", timeStyle: "short", timeZone: "Europe/Zagreb" });
+  return day ? formatDate(date, "hr") : formatDateTime(date, "hr");
 }
 
 /** Error line for a refused note, or null when it may be sent. */

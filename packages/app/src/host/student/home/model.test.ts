@@ -87,7 +87,7 @@ describe("P-3 deadline tag (E-2a)", () => {
     originalDueAt: "2026-11-18T22:59:00.000Z", typeLabel: "Esej", practice: false, ...over,
   });
   it("says the deadline has passed, with its date in Zagreb, for a row not submitted", () => {
-    expect(deadlineTag(row({}), NOW)).toEqual({ kind: "late", text: "Rok je prošao 18. 11. 2026." });
+    expect(deadlineTag(row({}), NOW)).toEqual({ kind: "late", text: "Rok je prošao 18. studenoga 2026." });
     expect(deadlineTag(row({ kind: "rad" }), NOW)?.kind).toBe("late");
     expect(deadlineTag(row({ kind: "obavijest" }), NOW)?.kind).toBe("late");
   });
@@ -98,9 +98,9 @@ describe("P-3 deadline tag (E-2a)", () => {
   });
   it("tells an extension still running apart from a passed deadline", () => {
     const extended = row({ dueAt: "2026-11-30T22:59:00.000Z", extended: true });
-    expect(deadlineTag(extended, NOW)).toEqual({ kind: "extension", text: "Izvorni rok je prošao 18. 11. 2026." });
+    expect(deadlineTag(extended, NOW)).toEqual({ kind: "extension", text: "Izvorni rok je prošao 18. studenoga 2026." });
     const passedToo = row({ dueAt: "2026-11-19T22:59:00.000Z", extended: true });
-    expect(deadlineTag(passedToo, NOW)).toEqual({ kind: "late", text: "Rok je prošao 19. 11. 2026." });
+    expect(deadlineTag(passedToo, NOW)).toEqual({ kind: "late", text: "Rok je prošao 19. studenoga 2026." });
   });
   it("keeps the original deadline beside the extended one", () => {
     const rows = flatRows(COURSES, null);

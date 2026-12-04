@@ -63,6 +63,7 @@
 // Faza 3: work.changes-since-review-structured.get from Institution_server ac7de790 (API 1.214.0).
 // Faza 3: work.submitted-round.get from Institution_server 6c199164 (API 1.215.0).
 // Faza 3: teacher.exercise-rubric-publication.put, student.exercise-rubric-publication.get, teacher.exercise-rubric-definition.get from Institution_server a866513c (API 1.217.0).
+// Faza 3: analysis.catalogue.get, analysis.runs.post, auth.backchannel-logout.post, auth.callback.get, auth.login.get, auth.logout-all.post, auth.logout.post, auth.webauthn-assertion.post, auth.webauthn-challenge.post, auth.webauthn-registration.post, client.context.post, client.error.post, cloud-imports.callback.get, cloud-imports.disconnect.post, cloud-imports.providers.get, collaboration.comment-confirmation.post, collaboration.comment-place.post, collaboration.comments.post, collaboration.revision-requests.post, collaboration.revision-send.post, collaboration.suggestion-accept.post, collaboration.suggestion-reject.post, collaboration.suggestions-list.post, collaboration.suggestions.post, course.aggregate.get, downloads.manifest.get, evidence.commit.post, evidence.open.post, evidence.replay.post, institution.academic-years.get, institution.acknowledgment.post, institution.admin-actions.get, institution.admin-course-opening-resolution.post, institution.admin-course-openings.get, institution.admin-courses.get, institution.admin-courses.post, institution.assignment-late-submission.put, institution.assignment-team-setting.get, institution.assignment-team-setting.put, institution.assignment-versions.post, institution.assignment.get, institution.assistant-request-limit.get, institution.assistant-request-limit.put, institution.assistant-setting.get, institution.branding-logo.get, institution.branding.get, institution.branding.put, institution.config-versions.post, institution.config.get, institution.course-assignments.post, institution.course-group-teachers.post, institution.course-groups.get, institution.course-groups.post, institution.courses.post, institution.enrollment-code-revocation.post, institution.enrollment-code-state.get, institution.enrollment-code.post, institution.enrollments.post, institution.faculty-exam-terms.delete, institution.faculty-exam-terms.get, institution.faculty-exam-terms.post, institution.faculty-exam-terms.second.get, institution.faculty-exam-terms.second.post, institution.faculty-exam-terms.second.student.get, institution.faculty-rules.get, institution.faculty-rules.post, institution.faculty-rules.student.get, institution.isvu-courses.get, institution.isvu-roster-imports.post, institution.legal-hold-release.post, institution.legal-holds.get, institution.legal-holds.post, institution.milestone-template.get, institution.milestone-template.put, institution.origin-threshold.delete, institution.origin-threshold.put, institution.origin-thresholds.get, institution.retention.get, institution.role-confirmation.post, institution.role-revocation.post, institution.roster-import-confirm.post, institution.roster-imports.post, institution.sessions-live.get, institution.student-data-export-students.get, institution.student-data-exports-approve.post, institution.student-data-exports.get, institution.student-data-exports.post, institution.student-removal.post, institution.student-return.post, institution.student-work-language.post, institution.teacher-roles.get, institution.teaching-group-members.put, institution.teaching-team-candidates.get, institution.teaching-team-view.get, institution.teaching-team.get, institution.teaching-team.post, institution.thesis-forms.get, institution.thesis-forms.post, institution.thesis-overview.get, institution.thesis-settings.get, institution.thesis-settings.put, institution.work-language.post, institution.work-template.get, institution.work-template.put, institution.work-work-language.get, institution.work-work-language.post, live.document.get, live.document.put, mentorship.key-dates.get, mentorship.notes.get, mentorship.notes.post, mentorship.open.post, mentorship.overview.get, mentorship.request-approve.post, mentorship.request-decline.post, mentorship.request-withdraw.post, mentorship.requests.post, mentorship.student-mentor-candidates.get, mentorship.student-mentorships.get, mentorship.student-requests.get, mentorship.working-style.get, mentorship.working-style.put, notifications.archive.post, notifications.list.get, notifications.mentorship-opened.list.get, notifications.messages-and-slots.list.get, notifications.muted-kinds.get, notifications.muted-kinds.put, notifications.questionnaires.list.get, notifications.read.post, notifications.restore.post, notifications.returned-for-revision.list.get, notifications.snooze.post, ops.events.get, ops.pilot-metrics.get, ops.sessions-live.get, peer-review.allocate.post, peer-review.review-withdrawal.post, peer-review.round.get, peer-review.round.put, peer-review.teacher-overview.get, platform.health.get, platform.ready.get, platform.status.get, practice.entries.get, practice.entries.post, practice.placements.get, practice.placements.post, practice.signoffs.get, practice.signoffs.post, profile.interface-locale.get, profile.interface-locale.post, profile.isvu-sync.get, profile.me.get, profile.self-note-key-checked.delete, profile.self-note-key.delete, profile.self-note-key.get, profile.self-note-key.put, profile.staff-affiliation.get, profile.upcoming-deadlines.get, projection.process-summary-details.post, projection.process-summary.post, public.verification-code.post, public.verification.post, settings.catalogue.get, settings.values.get, settings.values.put, sources.lookup.post, sources.search.post, student-work.start.post, student-work.works.get, student.access-log.get, student.accommodation.get, student.accommodation.put, student.assignment-assistant-requests.get, student.assignment-assistant.get, student.assignment-code-tests.get, student.assignment-format-rules.get, student.assignment-late-submission.get, student.assignment-profile-tools.get, student.assignment-requirements.get, student.assignment-rubric.get, student.assignment-submission-reconstruction.get, student.assignment-submissions.get, student.assignment-template.get, student.assignment-work.get, student.assignments.get, student.assistant-conversation.get, student.assistant-conversations.get, student.assistant-request.post, student.course-literature.get, student.data-export.get, student.deadline-history.get, student.declaration-attachments.post, student.declaration-conversations.get, student.declaration-second.get, student.declaration-second.put, student.declaration-third.get, student.declaration-third.put, student.declaration.get, student.declaration.put, student.enrollments.get, student.enrollments.post, student.exercise-rubric-publication.get, student.late-exceptions.get, student.mentored-assignments.get, student.my-assignments.get, student.notice-read.post, student.notice.get, student.peer-review-tasks.get, student.peer-review-work.get, student.peer-review.post, student.peer-reviews-received.get, student.portable-record.get, student.practice-feedback.post, student.qual-code.delete, student.qual-code.patch, student.qual-codes.get, student.qual-codes.post, student.qual-export.get, student.qual-material.delete, student.qual-material.get, student.qual-materials.get, student.qual-materials.post, student.qual-segment.delete, student.qual-segments.get, student.qual-segments.post, student.questionnaire-responses.post, student.questionnaire.get, student.questionnaires.get, student.receipt-pdf.get, student.source-proof-image.get, student.source-proof-requests.get, student.source-proof.delete, student.source-proofs.get, student.source-proofs.post, student.submission-confirmation-code.get, student.submission-history.get, student.submission-notes.get, student.submission-notes.post, student.submission-package-link.post, student.submission-package.get, student.submission-withdrawal.get, student.submission-withdrawal.post, student.submission.get, student.text-check-config.get, student.work-sources.delete, student.work-sources.put, student.work-sources.get, student.work-team-contribution.get, student.work-team.get, student.work-team.post, student.working-criteria.get, submission.submit-second.post, submission.submit.post, support.problem-report-status.post, support.problem-report.post, support.problem-reports.get, support.problem-reports.post, teacher.access.get, teacher.assignment-code-tests.get, teacher.assignment-code-tests.put, teacher.assignment-copy.post, teacher.assignment-follow-up.get, teacher.assignment-grade.get, teacher.assignment-late-submission.get, teacher.assignment-milestones.get, teacher.assignment-milestones.put, teacher.assignment-overview.get, teacher.assignment-profile-tools.get, teacher.assignment-profile-tools.put, teacher.assignment-rubric.get, teacher.assignment-rubric.put, teacher.assignment-submissions.post, teacher.assignment-template.put, teacher.comment-bank-entry.put, teacher.comment-bank.delete, teacher.comment-bank.get, teacher.comment-bank.post, teacher.course-assignments-copy.post, teacher.course-assistant.get, teacher.course-assistant.put, teacher.course-input-rhythm.get, teacher.course-input-rhythm.put, teacher.course-literature.delete, teacher.course-literature.put, teacher.course-literature.get, teacher.course-openings.post, teacher.course-students.get, teacher.courses.get, teacher.deadline-extension.post, teacher.deadline-extensions.get, teacher.declaration-conversation.get, teacher.declaration-question.get, teacher.declaration-question.put, teacher.declaration-required.get, teacher.declaration-required.put, teacher.declaration-second.get, teacher.declaration-third.get, teacher.declaration.get, teacher.exercise-rubric-definition.get, teacher.exercise-rubric-publication.put, teacher.fast-path.post, teacher.input-rhythm.delete, teacher.input-rhythm.get, teacher.input-rhythm.put, teacher.late-exception.post, teacher.late-exceptions.get, teacher.literature-seen.put, teacher.mentorship-request-decision.post, teacher.mentorship-requests.get, teacher.mentorship.get, teacher.mentorships.get, teacher.merlin-package-download.get, teacher.merlin-package.get, teacher.merlin-packages.post, teacher.merlin-roster-csv.get, teacher.merlin-roster.get, teacher.practice-feedback.get, teacher.practice-feedback.put, teacher.questionnaire-export.get, teacher.questionnaire-manual-responses.post, teacher.questionnaire-state.post, teacher.questionnaire.get, teacher.questionnaire.patch, teacher.questionnaires.get, teacher.questionnaires.post, teacher.receipt-pdf.get, teacher.source-guidance.get, teacher.source-proof-image.get, teacher.source-proof-request.delete, teacher.source-proof-request.put, teacher.source-proofs.get, teacher.source-recommendation.delete, teacher.source-recommendation.put, teacher.student-accommodation.get, teacher.submission-confirmation-code.get, teacher.submission-detail.get, teacher.submission-history.get, teacher.submission-notes.get, teacher.submission-receipt.get, teacher.submission-withdrawal.get, teacher.submission-withdrawal.post, teacher.submissions-bulk-link.post, teacher.submissions-bulk.get, teacher.submissions.get, teacher.work-rubric-mark.put, teacher.work-rubric.get, teacher.work-team-contribution.get, teacher.work-team-member.post, teacher.work-teams.get, teacher.work-teams.post, teacher.work.get, teacher.work.submitted-version.get, teacher.working-criteria.get, teacher.working-criterion.put, work.access.get, work.ai-transfer.post, work.assistant-match-explanation.post, work.assistant-match.get, work.assistant-match.post, work.attachments.get, work.attachments.post, work.autotyper-flag.get, work.changes-since-review-structured.get, work.changes-since-review.get, work.checkpoints.post, work.cloud-imports.connect.post, work.cloud-imports.versions.get, work.cloud-imports.versions.post, work.comment-draft.delete, work.comment-drafts-second.post, work.comment-drafts.get, work.comment-drafts.post, work.comments.publish-selected.post, work.comments.publish.post, work.compare.get, work.consultation-additions.post, work.consultation-confirmation.post, work.consultation-records.get, work.consultation-records.post, work.consultation-slot-close.post, work.consultation-slot-details.get, work.consultation-slot-requests.post, work.consultation-slots.get, work.consultation-slots.post, work.consultation-slots.patch, work.consultation-task-mark.post, work.consultation-tasks.get, work.consultation-tasks.post, work.direct-edit.get, work.direct-edit.put, work.event-disputes.get, work.event-disputes.post, work.export-pdf.get, work.export-sheet-csv.get, work.export-sheet-xlsx.get, work.export-slides.get, work.export.get, work.imports.confirm.post, work.imports.get, work.imports.post, work.imports.preview.post, work.input-rhythm-setting.get, work.input-rhythm.delete, work.input-rhythm.get, work.input-rhythm.post, work.interview-appointment.put, work.interview-explanations.post, work.interview-held.post, work.interview-invite.post, work.interview-notes.post, work.interview-pdf.get, work.interview-questions.delete, work.interview-questions.post, work.interview.get, work.mentor-consent.get, work.mentor-consent.put, work.messages.get, work.messages.post, work.milestone-plan.add.post, work.milestone-plan.apply-template.post, work.milestone-plan.get, work.milestone-states.get, work.milestones.approve.post, work.milestones.delete, work.milestones.patch, work.milestones.details.patch, work.milestones.get, work.milestones.request-revision.post, work.milestones.submit.post, work.origin-composition.get, work.origin-segments.get, work.origin-segments.post, work.origin-thresholds.get, work.plan.get, work.plan.put, work.plan.state.get, work.plan.state.put, work.reading-place.delete, work.reading-place.put, work.restore.post, work.return-for-revision.post, work.review.post, work.revision-due.get, work.sealed-self-note.delete, work.sealed-self-note.get, work.sealed-self-note.put, work.seen-by-student.get, work.seen.post, work.self-note.delete, work.self-note.get, work.self-note.put, work.source-notes.delete, work.source-notes.get, work.source-notes.patch, work.source-notes.post, work.submitted-round.get, work.thesis-committee.get, work.thesis-committee.put, work.thesis-form.put, work.thesis-forms.get, work.thesis-stage.get, work.thesis-stage.put, work.thesis-topic-decision.post, work.thesis-topic.get, work.thesis-topic.put, work.version.get, work.versions.get from Institution_server 96a67d07 (API 1.234.0).
 export type MigrationOperations = {
   "institution.admin-courses.post": {
     params: undefined;
@@ -166,21 +167,21 @@ export type MigrationOperations = {
     params: { "documentId": string };
     query: undefined;
     body: undefined;
-    success: { status: 200; body: { "records": ({ "id": string; "heldOn": string; "revision": number; "topic": string; "agreement": string; "additions": ({ "id": string; "text": string; "createdAt": string })[]; "heldAt"?: string | null })[] }; headers: {  } };
+    success: { status: 200; body: { "records": ({ "id": string; "heldOn": string; "revision": number; "topic": string; "agreement": string; "additions": ({ "id": string; "text": string; "createdAt": string })[]; "heldAt"?: string | null; "confirmation"?: { "state": "confirmed" | "objected"; "objection": string | null; "answeredAt": string } | null })[] }; headers: {  } };
     errorCode: "unauthorized" | "not_found" | "unavailable";
   };
   "work.consultation-records.post": {
     params: { "documentId": string };
     query: undefined;
     body: { "heldOn": string; "revision": number; "topic": string; "agreement": string; "heldAt"?: string | null };
-    success: { status: 201; body: { "id": string; "heldOn": string; "revision": number; "topic": string; "agreement": string; "additions": ({ "id": string; "text": string; "createdAt": string })[]; "heldAt"?: string | null }; headers: {  } };
+    success: { status: 201; body: { "id": string; "heldOn": string; "revision": number; "topic": string; "agreement": string; "additions": ({ "id": string; "text": string; "createdAt": string })[]; "heldAt"?: string | null; "confirmation"?: { "state": "confirmed" | "objected"; "objection": string | null; "answeredAt": string } | null }; headers: {  } };
     errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "unsupported_media_type" | "invalid_json" | "invalid_input" | "not_found" | "unavailable";
   };
   "work.versions.get": {
     params: { "documentId": string };
     query: { "beforeRevision"?: string };
     body: undefined;
-    success: { status: 200; body: { "versions": ({ "kind": "submission"; "revision": number; "savedMinute": string; "afterDeadline": boolean } | { "kind": "checkpoint"; "revision": number; "savedMinute": string; "restoredFromRevision"?: number })[]; "nextBeforeRevision": number | null }; headers: {  } };
+    success: { status: 200; body: { "versions": ({ "kind": "submission"; "revision": number; "savedMinute": string; "afterDeadline": boolean } | { "kind": "checkpoint"; "revision": number; "savedMinute": string; "restoredFromRevision"?: number; "name"?: string })[]; "nextBeforeRevision": number | null }; headers: {  } };
     errorCode: "unauthorized" | "not_found" | "invalid_input" | "unavailable";
   };
   "student.notice.get": {
@@ -642,7 +643,7 @@ export type MigrationOperations = {
     params: { "action": "create" | "reply" | "resolve" | "reopen" | "delete" | "list" };
     query: undefined;
     body: { "anchor": { "nodeId": string; "quote": string; "prefix": string; "suffix": string; "startHint": number; "endHint": number }; "body": string; "documentId": string; "revision"?: number } | { "body": string; "threadId": string } | { "threadId": string } | { "commentId": string } | { "documentId": string } | { "anchor": null; "body": string; "documentId": string; "revision"?: number };
-    success: { status: 200; body: { "id": string } | { "comments": ({ "threadId": string; "commentId": string; "position": number; "authorRole": "teacher" | "student"; "isOwn": boolean; "body": string; "anchor": { [key: string]: unknown } | null; "state": "open" | "answered" | "resolved"; "createdWindow": string; "deletedWindow": null; "kind"?: "must" | "sugg" | "q" | "praise" | null; "revision"?: number | null } | { "threadId": string; "commentId": string; "position": number; "authorRole": "teacher" | "student"; "isOwn": boolean; "body": null; "anchor": { [key: string]: unknown } | null; "state": "open" | "answered" | "resolved"; "createdWindow": string; "deletedWindow": string; "kind"?: "must" | "sugg" | "q" | "praise" | null; "revision"?: number | null })[] }; headers: {  } } | { status: 204; body: undefined; headers: {  } };
+    success: { status: 200; body: { "id": string } | { "comments": ({ "threadId": string; "commentId": string; "position": number; "authorRole": "teacher" | "student"; "isOwn": boolean; "body": string; "anchor": { [key: string]: unknown } | null; "state": "open" | "answered" | "resolved"; "createdWindow": string; "deletedWindow": null; "kind"?: "must" | "sugg" | "q" | "praise" | null; "revision"?: number | null; "round"?: number | null; "mandatory"?: boolean; "confirmed"?: boolean; "also"?: ({ [key: string]: unknown })[] } | { "threadId": string; "commentId": string; "position": number; "authorRole": "teacher" | "student"; "isOwn": boolean; "body": null; "anchor": { [key: string]: unknown } | null; "state": "open" | "answered" | "resolved"; "createdWindow": string; "deletedWindow": string; "kind"?: "must" | "sugg" | "q" | "praise" | null; "revision"?: number | null; "round"?: number | null; "mandatory"?: boolean; "confirmed"?: boolean; "also"?: ({ [key: string]: unknown })[] })[] }; headers: {  } } | { status: 204; body: undefined; headers: {  } };
     errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "unsupported_media_type" | "invalid_json" | "invalid_input" | "forbidden" | "conflict" | "not_found" | "unavailable";
   };
   "collaboration.revision-requests.post": {
@@ -894,7 +895,7 @@ export type MigrationOperations = {
     params: undefined;
     query: { "before"?: string };
     body: undefined;
-    success: { status: 200; body: { "notifications": ({ "id": string; "kind": "assignment_version" | "course_handover" | "comment_posted" | "submission_recorded" | "deadline_reminder"; "targetId": string; "createdAt": string; "readAt": string | null })[]; "nextBefore": string | null }; headers: { "cache-control"?: string } };
+    success: { status: 200; body: { "notifications": ({ "id": string; "kind": "assignment_version" | "course_handover" | "comment_posted" | "submission_recorded" | "deadline_reminder"; "targetId": string; "createdAt": string; "readAt": string | null; "archivedAt"?: string | null; "snoozedUntil"?: string | null })[]; "nextBefore": string | null }; headers: { "cache-control"?: string } };
     errorCode: "unauthorized" | "not_found" | "invalid_input" | "unavailable";
   };
   "notifications.read.post": {
@@ -992,7 +993,7 @@ export type MigrationOperations = {
     params: undefined;
     query: undefined;
     body: undefined;
-    success: { status: 200; body: { "works": ({ "workId": string; "assignmentId": string; "assignmentTitle": string; "courseId": string; "courseName": string; "academicYear": string; "dueAt": string; "state": "in_progress" | "submitted"; "revision": number; "submittedAt": string | null; "language": "hr" | "en"; "documentKind"?: "text" | "slides"; "workKind"?: "text" | "slides" | "spreadsheet"; "noticeChangedSinceSeen"?: boolean; "afterDeadline"?: boolean })[] }; headers: { "cache-control"?: string } };
+    success: { status: 200; body: { "works": ({ "workId": string; "assignmentId": string; "assignmentTitle": string; "courseId": string; "courseName": string; "academicYear": string; "dueAt": string; "state": "in_progress" | "submitted"; "revision": number; "submittedAt": string | null; "language": "hr" | "en"; "documentKind"?: "text" | "slides"; "workKind"?: "text" | "slides" | "spreadsheet"; "noticeChangedSinceSeen"?: boolean; "afterDeadline"?: boolean; "facultyExamTerm"?: { "name": string; "startsOn": string; "sourceUrl": string } | null })[] }; headers: { "cache-control"?: string } };
     errorCode: "unauthorized" | "forbidden" | "unavailable";
   };
   "student.access-log.get": {
@@ -1629,7 +1630,7 @@ export type MigrationOperations = {
     params: undefined;
     query: { "before"?: string };
     body: undefined;
-    success: { status: 200; body: { "notifications": ({ "id": string; "targetId": string; "documentId": string; "comment": string; "revisionDueAt": string | null; "createdAt": string; "readAt": string | null })[]; "nextBefore": string | null }; headers: { "cache-control"?: string } };
+    success: { status: 200; body: { "notifications": ({ "id": string; "targetId": string; "documentId": string; "comment": string; "revisionDueAt": string | null; "createdAt": string; "readAt": string | null; "archivedAt"?: string | null; "snoozedUntil"?: string | null })[]; "nextBefore": string | null }; headers: { "cache-control"?: string } };
     errorCode: "unauthorized" | "not_found" | "invalid_input" | "unavailable";
   };
   "teacher.input-rhythm.get": {
@@ -2847,7 +2848,7 @@ export type MigrationOperations = {
     params: undefined;
     query: { "before"?: string };
     body: undefined;
-    success: { status: 200; body: { "notifications": ({ "id": string; "kind": "message_posted" | "slot_requested" | "slot_proposed"; "targetId": string; "documentId": string; "slotId": string | null; "createdAt": string; "readAt": string | null })[]; "nextBefore": string | null }; headers: { "cache-control"?: string } };
+    success: { status: 200; body: { "notifications": ({ "id": string; "kind": "message_posted" | "slot_requested" | "slot_proposed"; "targetId": string; "documentId": string; "slotId": string | null; "createdAt": string; "readAt": string | null; "archivedAt"?: string | null; "snoozedUntil"?: string | null })[]; "nextBefore": string | null }; headers: { "cache-control"?: string } };
     errorCode: "unauthorized" | "not_found" | "invalid_input" | "unavailable";
   };
   "mentorship.working-style.get": {
@@ -3015,7 +3016,7 @@ export type MigrationOperations = {
     params: undefined;
     query: { "before"?: string };
     body: undefined;
-    success: { status: 200; body: { "notifications": ({ "id": string; "kind": "questionnaire_opened"; "targetId": string; "courseId": string; "createdAt": string; "readAt": string | null })[]; "nextBefore": string | null }; headers: { "cache-control"?: string } };
+    success: { status: 200; body: { "notifications": ({ "id": string; "kind": "questionnaire_opened"; "targetId": string; "courseId": string; "createdAt": string; "readAt": string | null; "archivedAt"?: string | null; "snoozedUntil"?: string | null })[]; "nextBefore": string | null }; headers: { "cache-control"?: string } };
     errorCode: "unauthorized" | "not_found" | "invalid_input" | "unavailable";
   };
   "profile.isvu-sync.get": {
@@ -3078,14 +3079,14 @@ export type MigrationOperations = {
     params: { "documentId": string };
     query: undefined;
     body: undefined;
-    success: { status: 200; body: { "question": string | null; "purposes": ({ "nodeId": string; "purpose": string })[]; "terms": ({ "term": string; "definition": string; "kind": "term" | "abbreviation" })[]; "updatedAt": string | null; "stateVersion": string; "lastClearedVersion": string }; headers: {  } };
+    success: { status: 200; body: { "question": string | null; "purposes": ({ "nodeId": string; "purpose": string })[]; "terms": ({ "term": string; "definition": string; "kind": "term" | "abbreviation" })[]; "updatedAt": string | null; "stateVersion": string; "lastClearedVersion": string; "dues"?: ({ "nodeId": string; "dueOn": string })[] }; headers: {  } };
     errorCode: "unauthorized" | "not_found" | "unavailable";
   };
   "work.plan.state.put": {
     params: { "documentId": string };
     query: undefined;
-    body: { "question": string | null; "purposes": ({ "nodeId": string; "purpose": string })[]; "terms": ({ "term": string; "definition": string; "kind": "term" | "abbreviation" })[]; "expectedStateVersion": string };
-    success: { status: 200; body: { "question": string | null; "purposes": ({ "nodeId": string; "purpose": string })[]; "terms": ({ "term": string; "definition": string; "kind": "term" | "abbreviation" })[]; "updatedAt": string | null; "stateVersion": string; "lastClearedVersion": string }; headers: {  } };
+    body: { "question": string | null; "purposes": ({ "nodeId": string; "purpose": string })[]; "terms": ({ "term": string; "definition": string; "kind": "term" | "abbreviation" })[]; "expectedStateVersion": string; "dues"?: ({ "nodeId": string; "dueOn": string })[] };
+    success: { status: 200; body: { "question": string | null; "purposes": ({ "nodeId": string; "purpose": string })[]; "terms": ({ "term": string; "definition": string; "kind": "term" | "abbreviation" })[]; "updatedAt": string | null; "stateVersion": string; "lastClearedVersion": string; "dues"?: ({ "nodeId": string; "dueOn": string })[] }; headers: {  } };
     errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "unsupported_media_type" | "invalid_json" | "invalid_input" | "not_found" | "conflict" | "unavailable";
   };
   "work.imports.preview.post": {
@@ -3129,5 +3130,222 @@ export type MigrationOperations = {
     body: undefined;
     success: { status: 200; body: { "version": number; "criteria": ({ "id": string; "title": string; "levels": ({ "label": string; "descriptor": string })[] })[] }; headers: { "cache-control"?: string } };
     errorCode: "unauthorized" | "not_found" | "unavailable";
+  };
+  "collaboration.comment-confirmation.post": {
+    params: { "action": "confirm" | "send-back" };
+    query: undefined;
+    body: { "threadId": string } | { "note": string | null; "threadId": string };
+    success: { status: 204; body: undefined; headers: {  } };
+    errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "unsupported_media_type" | "invalid_json" | "invalid_input" | "forbidden" | "not_found" | "conflict" | "unavailable";
+  };
+  "collaboration.comment-place.post": {
+    params: undefined;
+    query: undefined;
+    body: { "anchor": { "nodeId": string; "quote": string; "prefix": string; "suffix": string; "startHint": number; "endHint": number }; "documentId": string; "threadId": string };
+    success: { status: 204; body: undefined; headers: {  } };
+    errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "unsupported_media_type" | "invalid_json" | "invalid_input" | "forbidden" | "not_found" | "conflict" | "unavailable";
+  };
+  "institution.admin-course-opening-resolution.post": {
+    params: { "courseId": string };
+    query: undefined;
+    body: { "resolution": "kept" | "merged"; "targetCourseId": string | null };
+    success: { status: 200; body: { "courseId": string; "resolution": "kept" | "merged" }; headers: { "cache-control"?: string } };
+    errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "unsupported_media_type" | "invalid_json" | "invalid_input" | "forbidden" | "not_found" | "conflict" | "unavailable";
+  };
+  "institution.admin-course-openings.get": {
+    params: undefined;
+    query: { [key: string]: unknown };
+    body: undefined;
+    success: { status: 200; body: { "courses": ({ "courseId": string; "name": string; "academicYear": string; "aiPolicy": "prohibited" | "partially_allowed" | "encouraged"; "openedBy": string; "openedAt": string; "state": "pending" | "kept" | "merged"; "resolvedAt": string | null; "mergedInto": string | null; "similarCourseId": string | null })[]; "truncated": boolean }; headers: { "cache-control"?: string } };
+    errorCode: "unauthorized" | "forbidden" | "invalid_input" | "unavailable";
+  };
+  "institution.branding-logo.get": {
+    params: { "hash": string };
+    query: undefined;
+    body: undefined;
+    success: { status: 200; body: Blob; headers: { "cache-control"?: string; "etag"?: string; "x-content-type-options"?: string } };
+    errorCode: "unauthorized" | "not_found" | "unavailable";
+  };
+  "institution.branding.get": {
+    params: undefined;
+    query: { [key: string]: unknown };
+    body: undefined;
+    success: { status: 200; body: { "shortLabel": string | null; "universityNameHr": string | null; "universityNameEn": string | null; "logo": { "url": string; "mediaType": "image/png" | "image/webp"; "width": number; "height": number; "sha256": string; "bytes": number } | null; "sourceUrl": string | null; "permissionNote": string | null; "updatedAt": string | null }; headers: { "cache-control"?: string } };
+    errorCode: "unauthorized" | "invalid_input" | "unavailable";
+  };
+  "institution.branding.put": {
+    params: undefined;
+    query: undefined;
+    body: { "shortLabel": string; "universityNameHr": string | null; "universityNameEn": string | null; "sourceUrl": string | null; "permissionNote": string | null; "logoMediaType": "image/png" | "image/webp" | null; "logoBase64": string | null };
+    success: { status: 200; body: { "shortLabel": string | null; "universityNameHr": string | null; "universityNameEn": string | null; "logo": { "url": string; "mediaType": "image/png" | "image/webp"; "width": number; "height": number; "sha256": string; "bytes": number } | null; "sourceUrl": string | null; "permissionNote": string | null; "updatedAt": string | null }; headers: { "cache-control"?: string } };
+    errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "unsupported_media_type" | "invalid_json" | "forbidden" | "invalid_input" | "unavailable";
+  };
+  "institution.faculty-exam-terms.delete": {
+    params: { "termId": string };
+    query: undefined;
+    body: undefined;
+    success: { status: 204; body: undefined; headers: {  } };
+    errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "forbidden" | "not_found" | "unavailable";
+  };
+  "institution.faculty-exam-terms.get": {
+    params: undefined;
+    query: { [key: string]: unknown };
+    body: undefined;
+    success: { status: 200; body: { "terms": ({ "termId": string; "name": string; "startsOn": string; "sourceUrl": string; "addedAt": string })[] }; headers: { "cache-control"?: string } };
+    errorCode: "unauthorized" | "forbidden" | "invalid_input" | "unavailable";
+  };
+  "institution.faculty-exam-terms.post": {
+    params: undefined;
+    query: undefined;
+    body: { "name": string; "startsOn": string; "sourceUrl": string };
+    success: { status: 201; body: { "termId": string }; headers: { "cache-control"?: string } };
+    errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "unsupported_media_type" | "invalid_json" | "forbidden" | "invalid_input" | "conflict" | "unavailable";
+  };
+  "institution.faculty-exam-terms.second.get": {
+    params: undefined;
+    query: { [key: string]: unknown };
+    body: undefined;
+    success: { status: 200; body: { "terms": ({ "termId": string; "parentTermId": string | null; "name": string; "startsOn": string; "endsOn": string | null; "kind": "regular" | "preterm" | "extraordinary" | null; "granularity": "period" | "written_window"; "sourceUrl": string; "scopeNote": string | null; "addedAt": string })[] }; headers: { "cache-control"?: string } };
+    errorCode: "unauthorized" | "forbidden" | "invalid_input" | "unavailable";
+  };
+  "institution.faculty-exam-terms.second.post": {
+    params: undefined;
+    query: undefined;
+    body: { "name": string; "startsOn": string; "endsOn": string; "kind": "regular" | "preterm" | "extraordinary"; "granularity"?: "period" | "written_window"; "parentTermId"?: string; "scopeNote"?: string; "sourceUrl": string };
+    success: { status: 201; body: { "termId": string }; headers: { "cache-control"?: string } };
+    errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "unsupported_media_type" | "invalid_json" | "forbidden" | "not_found" | "invalid_input" | "conflict" | "unavailable";
+  };
+  "institution.faculty-exam-terms.second.student.get": {
+    params: undefined;
+    query: { [key: string]: unknown };
+    body: undefined;
+    success: { status: 200; body: { "primary": { "name": string; "startsOn": string; "endsOn": string | null; "kind": "regular" | "preterm" | "extraordinary" | null; "state": "current" | "upcoming"; "sourceUrl": string; "scopeNote": string | null; "writtenWindows": ({ "name": string; "startsOn": string; "endsOn": string; "state": "current" | "upcoming"; "sourceUrl": string; "scopeNote": string | null })[] } | null; "alsoCurrent": ({ "name": string; "startsOn": string; "endsOn": string | null; "kind": "regular" | "preterm" | "extraordinary" | null; "state": "current" | "upcoming"; "sourceUrl": string; "scopeNote": string | null; "writtenWindows": ({ "name": string; "startsOn": string; "endsOn": string; "state": "current" | "upcoming"; "sourceUrl": string; "scopeNote": string | null })[] })[] }; headers: { "cache-control"?: string } };
+    errorCode: "unauthorized" | "not_found" | "invalid_input" | "unavailable";
+  };
+  "institution.faculty-rules.student.get": {
+    params: undefined;
+    query: { [key: string]: unknown };
+    body: undefined;
+    success: { status: 200; body: { "rules": ({ "workType": "short_paper" | "essay" | "seminar_paper" | "bachelor_thesis" | "master_thesis" | "specialist_thesis" | "doctoral_thesis"; "versions": ({ "versionNo": number; "aiPolicy": "prohibited" | "partially_allowed" | "encouraged"; "aiPurposes": ("formatting" | "proofreading" | "literature_search" | "transcription" | "translation")[]; "evidenceProfile": "basic" | "extended"; "importAllowed": boolean; "origin": "operator" | "administrator"; "publishedAt": string })[] })[] }; headers: { "cache-control"?: string } };
+    errorCode: "unauthorized" | "not_found" | "invalid_input" | "unavailable";
+  };
+  "institution.sessions-live.get": {
+    params: undefined;
+    query: { "afterIssuedAt"?: string; "afterSessionId"?: string };
+    body: undefined;
+    success: { status: 200; body: { "asOf": string; "total": number; "byRole": ({ "role": "institution_admin" | "network_engineer" | "mentor" | "teacher" | "student" | "none"; "sessions": number })[]; "byInstitution": ({ "institutionId": string; "sessions": number })[]; "sessions": ({ "sessionId": string; "issuedAt": string; "lastSeenAt": string; "userId": string; "role": "institution_admin" | "network_engineer" | "mentor" | "teacher" | "student" | "none"; "institutionId": string })[]; "next": { "afterIssuedAt": string; "afterSessionId": string } | null }; headers: { "cache-control"?: string } };
+    errorCode: "unauthorized" | "forbidden" | "invalid_input" | "unavailable";
+  };
+  "notifications.archive.post": {
+    params: { "id": string };
+    query: undefined;
+    body: undefined;
+    success: { status: 204; body: undefined; headers: {  } };
+    errorCode: "unauthorized" | "not_found" | "unavailable" | "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error";
+  };
+  "notifications.muted-kinds.get": {
+    params: undefined;
+    query: undefined;
+    body: undefined;
+    success: { status: 200; body: { "kinds": ("comment_posted" | "assignment_version" | "submission_recorded" | "course_handover" | "deadline_reminder" | "returned_for_revision" | "mentorship_opened" | "message_posted" | "slot_requested" | "slot_proposed" | "questionnaire_opened")[] }; headers: { "cache-control"?: string } };
+    errorCode: "unauthorized" | "forbidden" | "unavailable";
+  };
+  "notifications.muted-kinds.put": {
+    params: undefined;
+    query: undefined;
+    body: { "kinds": ("comment_posted" | "assignment_version" | "submission_recorded" | "course_handover" | "deadline_reminder" | "returned_for_revision" | "mentorship_opened" | "message_posted" | "slot_requested" | "slot_proposed" | "questionnaire_opened")[] };
+    success: { status: 200; body: { "kinds": ("comment_posted" | "assignment_version" | "submission_recorded" | "course_handover" | "deadline_reminder" | "returned_for_revision" | "mentorship_opened" | "message_posted" | "slot_requested" | "slot_proposed" | "questionnaire_opened")[] }; headers: { "cache-control"?: string } };
+    errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "unsupported_media_type" | "invalid_json" | "invalid_input" | "unavailable";
+  };
+  "notifications.restore.post": {
+    params: { "id": string };
+    query: undefined;
+    body: undefined;
+    success: { status: 204; body: undefined; headers: {  } };
+    errorCode: "unauthorized" | "not_found" | "unavailable" | "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error";
+  };
+  "notifications.snooze.post": {
+    params: { "id": string };
+    query: undefined;
+    body: { "until": string };
+    success: { status: 204; body: undefined; headers: {  } };
+    errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "not_found" | "unsupported_media_type" | "invalid_json" | "invalid_input" | "unavailable";
+  };
+  "ops.sessions-live.get": {
+    params: undefined;
+    query: { "afterIssuedAt"?: string; "afterSessionId"?: string };
+    body: undefined;
+    success: { status: 200; body: { "asOf": string; "total": number; "byRole": ({ "role": "institution_admin" | "network_engineer" | "mentor" | "teacher" | "student" | "none"; "sessions": number })[]; "byInstitution": ({ "institutionId": string; "sessions": number })[]; "sessions": ({ "sessionId": string; "issuedAt": string; "lastSeenAt": string; "userId": string; "role": "institution_admin" | "network_engineer" | "mentor" | "teacher" | "student" | "none"; "institutionId": string })[]; "next": { "afterIssuedAt": string; "afterSessionId": string } | null }; headers: { "cache-control"?: string } };
+    errorCode: "unauthenticated" | "forbidden" | "invalid_input" | "unavailable";
+  };
+  "sources.search.post": {
+    params: undefined;
+    query: undefined;
+    body: { "query": string };
+    success: { status: 200; body: { "results": ({ "source": { "type": "book" | "chapter" | "article" | null; "title": string; "authors": ({ "name": string; "family"?: string; "given"?: string })[]; "year"?: number; "journal"?: string; "bookTitle"?: string; "publisher"?: string; "place"?: string; "volume"?: string; "issue"?: string; "pages"?: string }; "doi"?: string })[] }; headers: {  } };
+    errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "invalid_json" | "unauthorized" | "forbidden" | "unsupported_media_type" | "invalid_input" | "unavailable" | "timeout";
+  };
+  "student.assignment-profile-tools.get": {
+    params: { "assignmentId": string };
+    query: undefined;
+    body: undefined;
+    success: { status: 200; body: { "tools": ("formula" | "code" | "chem")[] }; headers: { "cache-control"?: string } };
+    errorCode: "unauthorized" | "not_found" | "unavailable";
+  };
+  "student.enrollments.get": {
+    params: undefined;
+    query: undefined;
+    body: undefined;
+    success: { status: 200; body: { "enrollments": ({ "courseId": string; "courseName": string; "academicYear": string; "group": { "id": string; "name": string } | null; "enrolledAt": string })[] }; headers: { "cache-control"?: string } };
+    errorCode: "unauthorized" | "forbidden" | "unavailable";
+  };
+  "student.my-assignments.get": {
+    params: undefined;
+    query: undefined;
+    body: undefined;
+    success: { status: 200; body: { "assignments": ({ "assignmentId": string; "title": string; "courseId": string; "courseName": string; "opensAt": string; "dueAt": string; "workState": "not_started" | "in_progress" | "submitted" | "returned" })[] }; headers: { "cache-control"?: string } };
+    errorCode: "unauthorized" | "forbidden" | "unavailable";
+  };
+  "student.source-proof.delete": {
+    params: { "assignmentId": string; "sourceId": string; "proofId": string };
+    query: undefined;
+    body: undefined;
+    success: { status: 204; body: undefined; headers: {  } };
+    errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "not_found" | "unavailable";
+  };
+  "teacher.assignment-profile-tools.get": {
+    params: { "assignmentId": string };
+    query: undefined;
+    body: undefined;
+    success: { status: 200; body: { "tools": ("formula" | "code" | "chem")[]; "changedAt": string | null }; headers: { "cache-control"?: string } };
+    errorCode: "unauthorized" | "not_found" | "unavailable";
+  };
+  "teacher.assignment-profile-tools.put": {
+    params: { "assignmentId": string };
+    query: undefined;
+    body: { "tools": ("formula" | "code" | "chem")[] };
+    success: { status: 200; body: { "tools": ("formula" | "code" | "chem")[]; "changedAt": string | null }; headers: { "cache-control"?: string } };
+    errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "unsupported_media_type" | "invalid_json" | "invalid_input" | "not_found" | "unavailable";
+  };
+  "teacher.course-openings.post": {
+    params: undefined;
+    query: undefined;
+    body: { "name": string; "academicYear": string; "aiPolicy": "prohibited" | "partially_allowed" | "encouraged" };
+    success: { status: 201; body: { "outcome": "created"; "courseId": string; "name": string; "academicYear": string; "enrollmentCode": string; "enrollmentCodeValidUntil": string }; headers: { "cache-control"?: string } } | { status: 200; body: { "outcome": "existing"; "courseId": string; "name": string; "academicYear": string; "isMember": boolean }; headers: { "cache-control"?: string } };
+    errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "unsupported_media_type" | "invalid_json" | "invalid_input" | "forbidden" | "unavailable";
+  };
+  "work.checkpoints.post": {
+    params: { "documentId": string };
+    query: undefined;
+    body: { "name": string };
+    success: { status: 200; body: { "outcome": "saved" | "already_saved"; "revision": number } | { "outcome": "no_saved_revision" }; headers: {  } };
+    errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "not_found" | "unsupported_media_type" | "invalid_json" | "invalid_input" | "unavailable";
+  };
+  "work.consultation-confirmation.post": {
+    params: { "documentId": string; "recordId": string };
+    query: undefined;
+    body: { "state": "confirmed" | "objected"; "objection"?: string };
+    success: { status: 201; body: { "state": "confirmed" | "objected"; "objection": string | null; "answeredAt": string }; headers: {  } };
+    errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "unsupported_media_type" | "invalid_json" | "invalid_input" | "not_found" | "unavailable" | "conflict";
   };
 };

@@ -33,6 +33,7 @@ import { readMentorDates, type MentorDates, type MentorDatesCall } from "./mento
 import { editorPanelLayoutsHr } from "@/lib/i18n/messages.hr";
 import { leftHr as t } from "./messages.hr";
 import { announceDeviceChange, useDeviceChange, useDeviceValue, useEditorRead, useWorkSnapshot } from "./use-left";
+import { FacultyExamTerms } from "./FacultyExamTerms";
 import { HistorySection } from "./HistorySection";
 import { RailThesis } from "./RailThesis";
 import type { LeftSections } from "../../../../../../src/components/editor/layout-prefs/LeftPanel.tsx";
@@ -339,7 +340,7 @@ function Deadlines({ workId, documentId, dueAt, now = new Date(), readRevision }
     <div className={styles.stack}>
       <p data-due={due === null ? undefined : ""}>{t.deadlines.submission}: {due ?? <span className={styles.muted}>{t.deadlines.submissionUnavailable}</span>}</p>
       <RevisionDueLine documentId={documentId} now={now} read={readRevision} />
-      <p>{t.deadlines.faculty}: <span className={styles.muted}>{t.deadlines.facultyUnavailable}</span></p>
+      <FacultyExamTerms />
       <MentorDatesBlock workId={workId} />
       <h3>{t.deadlines.own}</h3>
       {items.length === 0 ? <p className={styles.muted}>{t.deadlines.ownEmpty}</p> : (

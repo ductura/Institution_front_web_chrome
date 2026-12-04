@@ -11,7 +11,7 @@ import styles from "./InstitutionLoading.module.css";
 export function InstitutionLoading({ context, locale }: { context: InstitutionLoadingContext | null; locale: UiLocale }) {
   const entry = entryLoadingText(locale);
   const t = context === null ? null : institutionLoadingText(context, locale);
-  const brand = context === null ? null : institutionBrand(context.slug);
+  const brand = context === null ? null : institutionBrand(context.slug, locale);
   return (
     <main id="sadrzaj" tabIndex={-1} className={styles.root} aria-busy="true">
       <p role="status" className="visually-hidden">{t?.status ?? entry.preparing}</p>

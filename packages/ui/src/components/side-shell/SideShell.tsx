@@ -6,10 +6,11 @@ import { toggleTheme } from "../../theme/theme";
 import { sideShellHr } from "./messages.hr";
 import {
   DRAWER_WIDTH, HINT_DELAY, RAIL_DEFAULT, RAIL_MARKS, RAIL_MAX, RAIL_MIN, badgeText, clampRail, dragWidth, drawerShouldOpen, flipOffset,
-  groupStartsOpen, isSnapped, isWide, keyWidth, markHidden, modeForWidth, nextLastWide, railValueText, readMemory, settleWidth,
+  groupStartsOpen, isSnapped, isWide, keyWidth, markHidden, modeForWidth, nextLastWide, railValueText, readMemory, rowFor, settleWidth,
   startWidth, toggledWidth, widthChange, writeMemory, type RailMode,
 } from "./rail";
-import { DucturaMark, RailIcon, railIconFor } from "./rail-icons";
+import { RailArt, railTone } from "./rail-art";
+import { DucturaMark, RailIcon, railIconFor, type RailIconName } from "./rail-icons";
 import styles from "./SideShell.module.css";
 
 /**
@@ -18,8 +19,16 @@ import styles from "./SideShell.module.css";
  */
 export type SideShellItem = { href: string; label: string; group?: "more"; count?: number; tone?: "gold" | "blue" };
 
-/** The person of the avatar menu: the name from the session and the role in words. */
-export type SideShellPerson = { name: string; role: string };
+/**
+ * The person of the avatar menu: the name from the session and the role in words. Daniel 3. 12. (avatar B):
+ * the face is a two-tone monogram, or the person's own `photo`; `status` lights its corner (the app words it).
+ */
+export type SideShellPerson = {
+  name: string;
+  role: string;
+  photo?: string | null;
+  status?: { tone: "online" | "busy" | "away"; label: string } | null;
+};
 
 /** The words of the rail: the handle, the fold button, the group, the avatar menu, the marks. */
 export type SideShellRailText = typeof sideShellHr.rail;
@@ -32,15 +41,29 @@ export type SideShellProps = {
   /** Where the mark leads and its name for assistive technology ("Ductura, studentska početna"). */
   homeHref: string;
   homeLabel: string;
+  /**
+   * The mark as another control (Daniel 3. 12.: in the app it asks to sign out and then leads to the public home).
+   * Gets the class of the mark and its content; without it the mark is a link to `homeHref`.
+   */
+  brand?: (className: string, content: ReactNode) => ReactNode;
   /** Name of the side bar (aside) and of the navigation inside it. */
   sideLabel: string;
   navLabel: string;
   items: readonly SideShellItem[];
+  /**
+   * Daniel 3. 12.: the person's own pinned places (at most five), in a group of their own between the
+   * main places and "Ostalo". The app pins and unpins them where the work or the course is listed.
+   */
+  pins?: readonly SideShellItem[];
+  /** Daniel 3. 12.: the person moves a pin (dragged, or Alt and an arrow); without it the pins keep their order. */
+  onPinMove?: (from: number, to: number) => void;
+  /** Daniel 3. 12.: the person unpins a pin from the rail (its close button, or Delete); without it the rail only shows them. */
+  onPinRemove?: (index: number) => void;
   /** The href of the item this page belongs to, if any. */
   current?: string;
   /** The visible word of the button that opens the navigation below 768 px ("Izbornik"). */
   menuLabel: string;
-  /** Name of the theme button (◐), e.g. "Promijeni svijetlu ili tamnu temu". */
+  /** Hint on the drawer's theme row, e.g. "Promijeni svijetlu ili tamnu temu". */
   themeLabel: string;
   /** The words of the rail's handle and its fold button; Croatian when absent. */
   railText?: SideShellRailText;
@@ -48,14 +71,19 @@ export type SideShellProps = {
   person?: SideShellPerson | null;
   /** The institution's name from the session: under the word in the rail's header, a quiet line in the phone's foot. */
   context?: string | null;
+  /** The profile settings ("Postavke profila"): the first row of the account menu, a quiet link in the phone's foot. */
+  profile?: SideShellItem | null;
   /** Quiet links of the foot ("Kako Ductura radi", "Izjava o pristupačnosti"). */
   links?: readonly SideShellItem[];
-  /** A help control in the foot; gets the class of the foot's quiet links. */
-  help?: (linkClass: string) => ReactNode;
+  /** A help control in the foot; gets the class of the foot's quiet links and, in the account menu, its icon. */
+  help?: (linkClass: string, art?: ReactNode) => ReactNode;
   /** Controls that keep their own look, above the foot (e.g. the notification bell). */
   tools?: ReactNode;
-  /** The account place at the end of the foot: "Odjava" (and the profile link), as outlined buttons. */
-  account?: ReactNode;
+  /**
+   * The account place at the end of the foot ("Odjava"). A function gets, in the account menu, the class of
+   * its last row and its icon; on the phone (undefined, null), so it keeps its own outlined look.
+   */
+  account?: ReactNode | ((className: string | undefined, art: ReactNode | null) => ReactNode);
   /**
    * VIZ-MOB-TRAKA-1 (Figma 451:975): the page's name, shown at 640 px and below in place of the app's
    * name, in one row of 56 px with the back link, the tools and "⋯" (the menu).
@@ -96,7 +124,10 @@ function localStore(): Storage | null {
   }
 }
 
-type Flyout = { label: string; y: number; height: number };
+type Flyout = { label: string; art: RailIconName; y: number; height: number; num: string };
+
+// The small icon in the flyout, light on the deep tone of the place (izlet 6, Daniel 3. 12.).
+const IZLET_ART = ["rgba(255, 255, 255, 0.55)", "#fff"] as const;
 
 /** The badge: a number in a cut-out of the glass; a changing number fades from the old to the new. */
 function Badge({ count, tone, className }: { count: number; tone: "gold" | "blue"; className: string }) {
@@ -125,6 +156,9 @@ function Badge({ count, tone, className }: { count: number; tone: "gold" | "blue
   );
 }
 
+/** The tones of the pins, in order: the rail's four and the blue of its badges. */
+const PIN_TONES = ["indigo", "teal", "coral", "amber", "blue"] as const;
+
 /** The letters of the avatar: the first letters of the first and the last word of the name. */
 export function initialsOf(name: string): string {
   const words = name.trim().split(/\s+/u).filter((word) => word !== "");
@@ -132,6 +166,19 @@ export function initialsOf(name: string): string {
   const first = [...(words[0] ?? "")][0] ?? "";
   const last = words.length > 1 ? [...(words[words.length - 1] ?? "")][0] ?? "" : "";
   return (first + last).toLocaleUpperCase("hr");
+}
+
+/** The avatar's face: the own photo, else the initials on the teal pair, else the two-tone person; the status in its corner. */
+function Face({ person, large = false }: { person: SideShellPerson | null; large?: boolean }) {
+  const [broken, setBroken] = useState(false);
+  const photo = person?.photo && !broken ? person.photo : null;
+  const letters = person !== null ? initialsOf(person.name) : "";
+  return (
+    <span className={styles.face} data-size={large ? "large" : undefined} data-kind={photo !== null ? "photo" : letters !== "" ? "mono" : undefined} aria-hidden="true">
+      {photo !== null ? <img src={photo} alt="" onError={() => setBroken(true)} /> : letters !== "" ? letters : <RailArt name="person" />}
+      {person?.status ? <span className={styles.status} data-tone={person.status.tone} /> : null}
+    </span>
+  );
 }
 
 /**
@@ -142,8 +189,8 @@ export function initialsOf(name: string): string {
  * from CSS until the page has mounted, then from the state below.
  */
 export function SideShell({
-  role = null, name, homeHref, homeLabel, sideLabel, navLabel, items, current, menuLabel, themeLabel, railText = sideShellHr.rail,
-  context = null, person = null, links = [], help, tools, account, title = null, back = null, narrow = false, ownMain = false, navId = "bocna-navigacija", frame = "main", children,
+  role = null, name, homeHref, homeLabel, brand, sideLabel, navLabel, items, current, menuLabel, themeLabel, railText = sideShellHr.rail,
+  pins = [], onPinMove, onPinRemove, context = null, person = null, profile = null, links = [], help, tools, account, title = null, back = null, narrow = false, ownMain = false, navId = "bocna-navigacija", frame = "main", children,
 }: SideShellProps) {
   const [open, setOpen] = useState(false);
   const [ready, setReady] = useState(false);
@@ -154,6 +201,10 @@ export function SideShell({
   const [flyout, setFlyout] = useState<Flyout | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [dark, setDark] = useState(true);
+  // The drawer's theme row reads the page's theme each time the drawer opens.
+  useEffect(() => {
+    if (open) setDark(document.documentElement.getAttribute("data-theme") !== "light");
+  }, [open]);
   const [hint, setHint] = useState(false);
   const [move, setMove] = useState<"widen" | "narrow">("widen");
   const moreItems = items.filter((item) => item.group === "more");
@@ -163,6 +214,7 @@ export function SideShell({
   const navRef = useRef<HTMLElement>(null);
   const avatarRef = useRef<HTMLDivElement>(null);
   const avatarButton = useRef<HTMLButtonElement>(null);
+  const menuFocus = useRef<"first" | "last" | null>(null);
   const hintTimer = useRef<number | undefined>(undefined);
   const pageLeft = useRef<number | null>(null);
   const groupId = useId();
@@ -231,7 +283,7 @@ export function SideShell({
   // Esc, in the prototype's order: the flyout, the wide rail floating on a tablet, the drawer.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || document.querySelector("dialog[open]")) return;
+      if (event.key !== "Escape" || event.defaultPrevented || document.querySelector("dialog[open]")) return;
       if (flyoutShown.current) {
         hideFlyout();
       } else if (menuOpen) {
@@ -253,6 +305,15 @@ export function SideShell({
     window.clearTimeout(hintTimer.current);
   }, []);
 
+  // A menu opened from the keyboard puts the focus on its first or last row once it is no longer inert.
+  useEffect(() => {
+    if (!menuOpen || menuFocus.current === null) return;
+    const rows = avatarRef.current?.querySelector(`#${CSS.escape(menuId)}`)?.querySelectorAll<HTMLElement>("a[href], button:not([disabled])");
+    const row = menuFocus.current === "first" ? rows?.item(0) : rows?.item(rows.length - 1);
+    menuFocus.current = null;
+    row?.focus();
+  }, [menuOpen]);
+
   // The avatar menu closes with a press outside it.
   useEffect(() => {
     if (!menuOpen) return undefined;
@@ -270,6 +331,17 @@ export function SideShell({
     setLastWide(last);
     apply(next);
     writeMemory(localStore(), modeRef.current, { width: last, wide: isWide(next) });
+  };
+
+  // "[" folds or widens the rail, like the fold button (Daniel 3. 12.). Only while the focus is in the side
+  // bar (WCAG 2.1.4: a one-key shortcut must not fire from the page), and never while the person is typing.
+  const onSideKey = (event: ReactKeyboardEvent<HTMLElement>) => {
+    if (event.key !== "[" || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
+    const target = event.target;
+    if (target instanceof Element && target.closest("input, textarea, select, [contenteditable]:not([contenteditable='false']), [role='textbox']") !== null) return;
+    if (!rail || mobile) return;
+    event.preventDefault();
+    commit(toggledWidth(widthRef.current, lastWideRef.current));
   };
 
   // Following a link of the side bar closes it (the page changes in place); a floating rail folds again.
@@ -318,13 +390,13 @@ export function SideShell({
   };
 
   // The flyout of the narrow rail: the label of the item, after a short wait (shorter if one is open).
-  const showFlyout = (label: string, element: HTMLElement, immediate = false) => {
+  const showFlyout = (label: string, art: RailIconName, element: HTMLElement, immediate = false, num = "") => {
     if (wide || mobile || dragging) return;
     window.clearTimeout(flyoutTimer.current);
     const show = () => {
       const box = element.getBoundingClientRect();
       flyoutShown.current = true;
-      setFlyout({ label, y: box.top, height: box.height });
+      setFlyout({ label, art, y: box.top, height: box.height, num });
     };
     if (immediate) show();
     else flyoutTimer.current = window.setTimeout(show, flyoutShown.current ? 60 : 150);
@@ -333,9 +405,9 @@ export function SideShell({
     window.clearTimeout(flyoutTimer.current);
     flyoutTimer.current = window.setTimeout(hideFlyout, 200);
   };
-  const flyoutEvents = (label: string) => ({
+  const flyoutEvents = (label: string, art: RailIconName, num = "") => ({
     onPointerEnter: (event: ReactPointerEvent<HTMLElement>) => {
-      if (event.pointerType !== "touch") showFlyout(label, event.currentTarget);
+      if (event.pointerType !== "touch") showFlyout(label, art, event.currentTarget, false, num);
     },
     onPointerLeave: leaveFlyout,
     onFocus: (event: { currentTarget: HTMLElement }) => {
@@ -345,10 +417,91 @@ export function SideShell({
       } catch {
         // An engine without :focus-visible shows no flyout on focus.
       }
-      if (visible) showFlyout(label, event.currentTarget, true);
+      if (visible) showFlyout(label, art, event.currentTarget, true, num);
     },
     onBlur: hideFlyout,
   });
+  // The tools in the foot (the bell) name themselves with data-rail-label and data-rail-art.
+  const toolOf = (target: EventTarget | null) =>
+    target instanceof Element ? target.closest<HTMLElement>("[data-rail-label]") : null;
+  const toolEvents = {
+    onPointerOver: (event: ReactPointerEvent<HTMLElement>) => {
+      const tool = toolOf(event.target);
+      if (tool === null || event.pointerType === "touch" || tool.getAttribute("aria-expanded") === "true") return;
+      if (event.relatedTarget instanceof Node && tool.contains(event.relatedTarget)) return;
+      showFlyout(tool.dataset.railLabel ?? "", (tool.dataset.railArt ?? "bell") as RailIconName, tool);
+    },
+    onPointerLeave: leaveFlyout,
+    onFocus: (event: { target: EventTarget }) => {
+      const tool = toolOf(event.target);
+      if (tool !== null && tool === event.target) flyoutEvents(tool.dataset.railLabel ?? "", (tool.dataset.railArt ?? "bell") as RailIconName).onFocus({ currentTarget: tool });
+    },
+    onBlur: hideFlyout,
+    onClickCapture: hideFlyout,
+  };
+  // Arrow keys, Home and End move between the rows of a list; the rows are the focusable ones not inside an inert part.
+  const moveRow = (event: ReactKeyboardEvent<HTMLElement>, selector: string) => {
+    const rows = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(selector)).filter((row) => row.closest("[inert]") === null);
+    const next = rowFor(event.key, rows.indexOf(document.activeElement as HTMLElement), rows.length);
+    if (next === null) return false;
+    event.preventDefault();
+    rows[next]?.focus();
+    return true;
+  };
+  // Daniel 3. 12.: a pin moves with Alt and an arrow and leaves with Delete; the rail says where it went.
+  const pinOf = (target: EventTarget) => {
+    const at = target instanceof HTMLElement ? target.closest<HTMLElement>("[data-pin]") : null;
+    return at === null ? null : Number(at.dataset.pin);
+  };
+  const onPinKey = (event: ReactKeyboardEvent<HTMLElement>) => {
+    const index = pinOf(event.target);
+    if (index === null || pins[index] === undefined) return false;
+    const href = pins[index].href;
+    if (event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown") && onPinMove) {
+      event.preventDefault();
+      const to = index + (event.key === "ArrowUp" ? -1 : 1);
+      if (to < 0 || to >= pins.length) return true;
+      focusPin.current = href;
+      onPinMove(index, to);
+      setPinSay(`${pins[index].label}, ${railText.pinPlace} ${to + 1} ${railText.pinOf} ${pins.length}`);
+      return true;
+    }
+    if (event.key === "Delete" && onPinRemove) {
+      event.preventDefault();
+      unpinAt(index);
+      return true;
+    }
+    return false;
+  };
+  const unpinAt = (index: number) => {
+    const pin = pins[index];
+    if (!pin || !onPinRemove) return;
+    focusPin.current = pins[index + 1]?.href ?? pins[index - 1]?.href ?? "";
+    onPinRemove(index);
+    setPinSay(`${railText.unpinned}: ${pin.label}`);
+  };
+  const onNavKey = (event: ReactKeyboardEvent<HTMLElement>) => {
+    if (onPinKey(event)) return;
+    if (event.key === "Escape" && groupOpen) {
+      event.preventDefault();
+      hideFlyout();
+      setGroupOpen(false);
+      event.currentTarget.querySelector<HTMLElement>(`.${styles.groupTitle}`)?.focus();
+      return;
+    }
+    moveRow(event, `a[href], .${styles.groupTitle}`);
+  };
+  const onMenuKey = (event: ReactKeyboardEvent<HTMLElement>) => {
+    // A dialog opened from the menu (sign-out, problem report) keeps its own keys: Esc closes the dialog, arrows move in its fields.
+    if (event.defaultPrevented || (event.target instanceof Element && event.target.closest("dialog") !== null)) return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      setMenuOpen(false);
+      avatarButton.current?.focus();
+      return;
+    }
+    moveRow(event, "a[href], button:not([disabled])");
+  };
 
   // The phone's edge swipe: from the left edge, mostly sideways, opens the drawer on a fast flick or past the half.
   const onEdgeDown = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -377,6 +530,27 @@ export function SideShell({
   };
 
   const rail = ready && !mobile;
+
+  // Notifications over the whole page fold a wide rail to the left and give it back after (Daniel 3. 12.); the memory is not touched.
+  const foldedFor = useRef<number | null>(null);
+  useEffect(() => {
+    if (!rail) return undefined;
+    const html = document.documentElement;
+    const check = () => {
+      const whole = html.getAttribute("data-obavijesti") === "prozor";
+      if (whole && foldedFor.current === null && isWide(widthRef.current)) {
+        foldedFor.current = widthRef.current;
+        apply(RAIL_MIN);
+      } else if (!whole && foldedFor.current !== null) {
+        if (!isWide(widthRef.current)) apply(foldedFor.current);
+        foldedFor.current = null;
+      }
+    };
+    const watch = new MutationObserver(check);
+    watch.observe(html, { attributes: true, attributeFilter: ["data-obavijesti"] });
+    return () => watch.disconnect();
+  }, [rail, apply]);
+
   const sideNow = rail ? (mode === "desktop" ? clampRail(width) : RAIL_MIN) : 0;
 
   // FLIP of the page: the grid snaps to the new width, the page starts where it was and glides to its place.
@@ -408,30 +582,108 @@ export function SideShell({
       nav.removeAttribute("data-glow");
       return undefined;
     }
-    nav.style.setProperty("--glow-y", `${here.offsetTop}px`);
+    // The place's top within the nav, through the views it sits in (offsets ignore their slide).
+    let y = 0;
+    for (let at: HTMLElement | null = here; at !== null && at !== nav; at = at.offsetParent as HTMLElement | null) y += at.offsetTop;
+    nav.style.setProperty("--glow-y", `${y}px`);
     nav.style.setProperty("--glow-h", `${here.offsetHeight}px`);
     nav.dataset.glow = "on";
     const frame = window.requestAnimationFrame(() => { nav.dataset.settled = "true"; });
     return () => window.cancelAnimationFrame(frame);
-  }, [current, items, groupOpen, ready, rail, wide]);
+  }, [current, items, pins, groupOpen, ready, rail, wide]);
+  // Daniel 3. 12.: when the places scroll, the edge they scroll past fades, so the rail stays quiet.
+  const fadeEdges = () => {
+    const nav = navRef.current;
+    if (!nav) return;
+    const edges = [nav.scrollTop > 1 ? "top" : "", nav.scrollTop + nav.clientHeight < nav.scrollHeight - 1 ? "bottom" : ""].filter(Boolean);
+    if (edges.length > 0) nav.dataset.fade = edges.join(" ");
+    else delete nav.dataset.fade;
+  };
+  useLayoutEffect(() => {
+    fadeEdges();
+    window.addEventListener("resize", fadeEdges);
+    return () => window.removeEventListener("resize", fadeEdges);
+  });
+  // A moved or removed pin keeps the focus in the group (moving a focused node in the page drops its focus).
+  const focusPin = useRef<string | null>(null);
+  const [pinSay, setPinSay] = useState("");
+  const [dragPin, setDragPin] = useState<number | null>(null);
+  const [dropPin, setDropPin] = useState<number | null>(null);
+  useEffect(() => {
+    const href = focusPin.current;
+    const nav = navRef.current;
+    if (href === null || !nav) return;
+    focusPin.current = null;
+    const next = href === "" ? null : nav.querySelector<HTMLElement>(`a[data-pin][href="${CSS.escape(href)}"]`);
+    (next ?? nav.querySelector<HTMLElement>('a[aria-current="page"], a[href]'))?.focus();
+  }, [pins]);
+  const endDrag = () => {
+    setDragPin(null);
+    setDropPin(null);
+  };
+  // The scrollbar shows while the places move (variant 2, Daniel 3. 12.) and fades a moment after.
+  const scrollQuiet = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(scrollQuiet.current), []);
+  const onNavScroll = () => {
+    fadeEdges();
+    const nav = navRef.current;
+    if (!nav) return;
+    nav.dataset.moving = "true";
+    clearTimeout(scrollQuiet.current);
+    scrollQuiet.current = setTimeout(() => { delete nav.dataset.moving; }, 700);
+  };
+  // The sliding backing (DIZAJN-PRAVILA, klizna podloga): one backing follows the pointer from place to place.
+  const movePad = (event: ReactPointerEvent<HTMLElement>) => {
+    const nav = navRef.current;
+    if (!nav || event.pointerType === "touch") return;
+    const target = (event.target as HTMLElement).closest<HTMLElement>("a, button");
+    if (!target || !nav.contains(target) || target.closest("[inert]") !== null) return;
+    const top = target.getBoundingClientRect().top - nav.getBoundingClientRect().top + nav.scrollTop;
+    nav.style.setProperty("--pad-y", `${top}px`);
+    nav.style.setProperty("--pad-h", `${target.offsetHeight}px`);
+    if (nav.dataset.pad === "on") return;
+    nav.dataset.pad = "on";
+    // The first backing only appears; from then on it slides.
+    window.requestAnimationFrame(() => { if (nav.dataset.pad === "on") nav.dataset.padMoving = "true"; });
+  };
+  const leavePad = () => {
+    const nav = navRef.current;
+    if (!nav) return;
+    delete nav.dataset.pad;
+    delete nav.dataset.padMoving;
+  };
   const shellStyle = rail
     ? ({ "--side-w": `${mode === "desktop" ? clampRail(width) : RAIL_MIN}px`, "--rail-w": `${clampRail(width)}px` } as CSSProperties)
     : undefined;
   const wideLabel = wide ? railText.collapse : railText.expand;
   const order = new Map(items.map((item, index) => [item.href, index]));
-  // Only the narrow desktop or tablet rail (icons, no group title) shows the places always; the phone's drawer keeps the fold.
-  const showMore = (rail && !wide) || groupOpen;
-  const hasMenu = person !== null || links.length > 0 || help !== undefined || account !== undefined;
+  // Every rail keeps the fold of "Ostalo"; the narrow rail shows it as an icon (Daniel 3. 12.).
+  const showMore = groupOpen;
+  const hasMenu = person !== null || profile !== null || links.length > 0 || help !== undefined || account !== undefined;
+  const accountIn = (className: string | undefined, art: ReactNode | null) =>
+    typeof account === "function" ? account(className, art) : account;
   const marks = [railText.markNarrow, railText.markWide, railText.markWidest];
+  const brandContent = (
+    <>
+      <DucturaMark className={styles.mark} />
+      <span className={styles.word} aria-hidden="true">{name}</span>
+    </>
+  );
 
-  const renderItem = (item: SideShellItem) => {
+  // A pin wears its own letters on its own tone (variant C, Daniel 3. 12.), so five works tell apart at a glance.
+  const renderItem = (item: SideShellItem, pin?: number) => {
     const count = item.count ?? 0;
     const text = badgeText(count);
     return (
-      <a key={item.href} href={item.href} aria-current={current === item.href ? "page" : undefined}
-        style={{ "--i": order.get(item.href) ?? 0 } as CSSProperties} {...flyoutEvents(item.label)}>
+      <a key={item.href} href={item.href} aria-current={current === item.href ? "page" : undefined} data-pin={pin}
+        aria-describedby={pin !== undefined && (onPinMove || onPinRemove) ? pinHintId : undefined}
+        style={{ "--i": order.get(item.href) ?? 0 } as CSSProperties} {...flyoutEvents(item.label, railIconFor(item.href), text)}>
         <span className={styles.ico}>
-          <RailIcon name={railIconFor(item.href)} className={styles.icon} />
+          {pin === undefined ? <RailArt name={railIconFor(item.href)} className={styles.art} /> : (
+            <span className={styles.pinMark} data-tone={PIN_TONES[pin % PIN_TONES.length]} aria-hidden="true">
+              {initialsOf(item.label.replace(/[^\p{L}\p{N}\s]/gu, " "))}
+            </span>
+          )}
           {text !== "" ? <Badge count={count} tone={item.tone ?? "gold"} className={styles.badge ?? ""} /> : null}
         </span>
         <span className={styles.label}>{item.label}</span>
@@ -439,13 +691,66 @@ export function SideShell({
       </a>
     );
   };
+  const pinHintId = `${navId}-pins`;
+  // No group, and no line, while nothing is pinned.
+  const pinRows = pins.length > 0 ? (
+    <>
+      <span className={styles.sep} aria-hidden="true" />
+      <div className={styles.pins} role="group" aria-label={railText.pinned}>
+        <span className={styles.pinsTitle} aria-hidden="true">{railText.pinned}</span>
+        {pins.map((pin, index) => (
+          <div key={pin.href} className={styles.pinRow} draggable={onPinMove !== undefined}
+            data-dragging={dragPin === index ? "true" : undefined}
+            data-drop={dropPin === index && dragPin !== null && dragPin !== index ? (dragPin > index ? "before" : "after") : undefined}
+            onDragStart={(event) => {
+              event.dataTransfer.effectAllowed = "move";
+              event.dataTransfer.setData("text/plain", pin.label);
+              hideFlyout();
+              setDragPin(index);
+            }}
+            onDragOver={(event) => {
+              if (dragPin === null) return;
+              event.preventDefault();
+              event.dataTransfer.dropEffect = "move";
+              if (dropPin !== index) setDropPin(index);
+            }}
+            onDrop={(event) => {
+              event.preventDefault();
+              if (dragPin !== null && dragPin !== index && onPinMove) {
+                onPinMove(dragPin, index);
+                setPinSay(`${pins[dragPin]?.label ?? ""}, ${railText.pinPlace} ${index + 1} ${railText.pinOf} ${pins.length}`);
+              }
+              endDrag();
+            }}
+            onDragEnd={endDrag}>
+            {renderItem(pin, index)}
+            {onPinRemove ? (
+              <button type="button" className={styles.unpin} aria-label={`${railText.unpin}: ${pin.label}`} tabIndex={-1}
+                onClick={() => unpinAt(index)}>
+                <RailIcon name="close" />
+              </button>
+            ) : null}
+          </div>
+        ))}
+        {onPinMove || onPinRemove ? <span id={pinHintId} className={styles.sr}>{onPinMove ? railText.pinMoveHint : railText.pinRemoveHint}</span> : null}
+      </div>
+    </>
+  ) : null;
   const flipDark = () => {
     flipTheme();
     setDark((was) => !was);
   };
   const toggleMenu = () => {
+    hideFlyout();
     if (!menuOpen) setDark(document.documentElement.getAttribute("data-theme") !== "light");
     setMenuOpen((was) => !was);
+  };
+  // ArrowDown or ArrowUp on the closed avatar opens the menu on its first or last row.
+  const onAvatarKey = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
+    if (menuOpen || (event.key !== "ArrowDown" && event.key !== "ArrowUp")) return;
+    event.preventDefault();
+    menuFocus.current = event.key === "ArrowDown" ? "first" : "last";
+    toggleMenu();
   };
 
   return (
@@ -453,12 +758,11 @@ export function SideShell({
       data-ready={ready ? "true" : undefined} data-mode={ready ? mode : undefined}
       data-wide={rail ? String(wide) : undefined} data-dragging={dragging ? "true" : undefined}
       data-float={floating ? "true" : undefined} data-move={rail ? move : undefined} style={shellStyle}>
-      <aside className={styles.side} data-open={open} data-here={title ? "true" : undefined} aria-label={sideLabel} id={navId} onClick={closeOnLink}>
+      <aside className={styles.side} data-open={open} data-here={title ? "true" : undefined} aria-label={sideLabel} id={navId} onClick={closeOnLink} onKeyDown={onSideKey}>
         <div className={styles.head}>
-          <a className={styles.brand} href={homeHref} aria-label={homeLabel}>
-            <DucturaMark className={styles.mark} />
-            <span className={styles.word} aria-hidden="true">{name}</span>
-          </a>
+          {brand !== undefined ? brand(styles.brand ?? "", brandContent) : (
+            <a className={styles.brand} href={homeHref} aria-label={homeLabel}>{brandContent}</a>
+          )}
           {rail && context ? <p className={styles.inst}>{context}</p> : null}
         </div>
         {title ? (
@@ -477,67 +781,122 @@ export function SideShell({
           onClick={() => setOpen((was) => !was)}>
           {menuLabel}
         </button>
-        {tools !== undefined ? <div className={styles.tools}>{tools}</div> : null}
+        {/* Daniel 3. 12.: on the rail the fold button sits above the places and the bell in the foot; a phone keeps the bell in its top row. */}
+        {!mobile ? (
+          <div className={styles.top}>
+            <button type="button" className={styles.fold} aria-label={wideLabel} aria-keyshortcuts="[" {...flyoutEvents(wideLabel, wide ? "collapse" : "expand")} onClick={() => commit(toggledWidth(widthRef.current, lastWideRef.current))}>
+              <RailArt name={wide ? "collapse" : "expand"} className={styles.art} />
+              <span className={styles.label}>{wideLabel}</span>
+            </button>
+          </div>
+        ) : tools !== undefined ? <div className={styles.tools}>{tools}</div> : null}
         <div className={styles.panel}>
           {items.length > 0 ? (
-            <nav ref={navRef} aria-label={navLabel} className={styles.nav}>
+            <nav ref={navRef} aria-label={navLabel} className={styles.nav} onPointerOver={movePad} onPointerLeave={leavePad} onKeyDown={onNavKey} onScroll={onNavScroll}>
               <span className={styles.glow} aria-hidden="true" />
-              {mainItems.map(renderItem)}
+              <span className={styles.sr} aria-live="polite" aria-atomic="true">{pinSay}</span>
+              <span className={styles.pad} aria-hidden="true" />
               {moreItems.length > 0 ? (
-                <div className={styles.group}>
-                  <button type="button" className={styles.groupTitle} aria-expanded={groupOpen} aria-controls={groupId}
-                    onClick={() => setGroupOpen((was) => !was)}>
-                    <span className={styles.groupName}>{railText.more}</span>
-                    <RailIcon name="chevron" className={styles.chev} />
-                  </button>
-                  <div id={groupId} className={styles.groupBody} data-open={showMore ? "true" : "false"} inert={!showMore}>
-                    <div className={styles.groupInner}>{moreItems.map(renderItem)}</div>
+                <>
+                  {/* Daniel 3. 12. (O3): "Ostalo" swaps the places; "Natrag" stays where "Ostalo" was, under a thin line. */}
+                  <div className={styles.views}>
+                    <div className={styles.view} data-view="main" data-shown={showMore ? "false" : "true"} inert={showMore}>{mainItems.map((item) => renderItem(item))}</div>
+                    <div id={groupId} className={styles.view} data-view="more" data-shown={showMore ? "true" : "false"} inert={!showMore}>{moreItems.map((item) => renderItem(item))}</div>
                   </div>
-                </div>
-              ) : null}
+                  {pinRows}
+                  <span className={styles.sep} aria-hidden="true" />
+                  <button type="button" className={styles.groupTitle} aria-expanded={groupOpen} aria-controls={groupId} aria-label={groupOpen ? railText.back : railText.more}
+                    onClick={() => { hideFlyout(); setGroupOpen((was) => !was); }} {...flyoutEvents(groupOpen ? railText.back : railText.more, groupOpen ? "back" : "more")}>
+                    <RailArt name={groupOpen ? "back" : "more"} className={styles.art} />
+                    <span className={styles.label}>{groupOpen ? railText.back : railText.more}</span>
+                    {groupOpen ? null : <RailIcon name="chevron" className={styles.chev} />}
+                  </button>
+                </>
+              ) : <>{mainItems.map((item) => renderItem(item))}{pinRows}</>}
             </nav>
           ) : null}
           <div className={styles.foot}>
+            {!mobile && tools !== undefined ? <div className={styles.footTools} {...toolEvents}>{tools}</div> : null}
             {rail ? (
               <>
-                <button type="button" className={styles.fold} aria-label={wideLabel} onClick={() => commit(toggledWidth(widthRef.current, lastWideRef.current))}>
-                  <RailIcon name={wide ? "collapse" : "expand"} className={styles.icon} />
-                  <span className={styles.label}>{wideLabel}</span>
-                </button>
                 {hasMenu ? (
                   <div ref={avatarRef} className={styles.avatar}>
-                    <button ref={avatarButton} type="button" className={styles.avatarButton} aria-expanded={menuOpen} aria-controls={menuId} onClick={toggleMenu}>
-                      <span className={styles.face} aria-hidden="true">{person !== null && initialsOf(person.name) !== "" ? initialsOf(person.name) : <RailIcon name="people" className={styles.icon} />}</span>
+                    <button ref={avatarButton} type="button" className={styles.avatarButton} aria-expanded={menuOpen} aria-controls={menuId} onClick={toggleMenu} onKeyDown={onAvatarKey}
+                      {...(menuOpen ? {} : flyoutEvents(person?.name ?? railText.account, "person"))}>
+                      <Face person={person} />
                       <span className={styles.who}>
                         <span className={styles.whoName}>{person?.name ?? railText.account}</span>
                         {person !== null ? <span className={styles.whoRole}>{person.role}</span> : null}
+                        {person?.status ? <span className={styles.sr}>{`, ${person.status.label}`}</span> : null}
                       </span>
                     </button>
-                    <div id={menuId} className={styles.izb} role="group" aria-label={railText.account} data-open={menuOpen ? "true" : "false"} inert={!menuOpen}>
+                    {/* M3 C (Daniel 3. 12.): the person on top, the rows with their icons, "Odjava" at the bottom. */}
+                    <div id={menuId} className={styles.izb} role="group" aria-label={railText.account} data-open={menuOpen ? "true" : "false"} inert={!menuOpen} onKeyDown={onMenuKey}>
+                      {person !== null ? (
+                        <div className={styles.izbFace}>
+                          <Face person={person} large />
+                          <span className={styles.izbName}>{person.name}</span>
+                          <span className={styles.izbRole}>
+                            {person.role}
+                            {context ? <><br />{context}</> : null}
+                          </span>
+                          <span className={styles.izbLine} aria-hidden="true" />
+                        </div>
+                      ) : null}
+                      {profile !== null ? (
+                        <a className={styles.izbItem} href={profile.href} aria-current={current === profile.href ? "page" : undefined}>
+                          <RailArt name={railIconFor(profile.href)} className={styles.izbArt} />
+                          <span>{profile.label}</span>
+                        </a>
+                      ) : null}
+                      <button type="button" className={styles.izbItem} onClick={flipDark}>
+                        <RailArt name="theme" className={styles.izbArt} />
+                        <span>{railText.theme}</span>
+                        <span className={styles.izbValue}><span className={styles.sr}>: </span>{dark ? railText.themeDark : railText.themeLight}</span>
+                      </button>
                       {links.map((link) => (
                         <a key={link.href} className={styles.izbItem} href={link.href}
-                          aria-current={current === link.href ? "page" : undefined}>{link.label}</a>
+                          aria-current={current === link.href ? "page" : undefined}>
+                          <RailArt name={railIconFor(link.href)} className={styles.izbArt} />
+                          <span>{link.label}</span>
+                        </a>
                       ))}
-                      {help?.(styles.izbItem ?? "")}
-                      <button type="button" className={styles.izbItem} onClick={flipDark}>
-                        <RailIcon name={dark ? "moon" : "sun"} className={styles.icon} />
-                        <span>{`${railText.theme}: ${dark ? railText.themeDark : railText.themeLight}`}</span>
-                      </button>
-                      {account !== undefined ? <div className={styles.account}>{account}</div> : null}
+                      {help?.(styles.izbItem ?? "", <RailArt name="flag" className={styles.izbArt} />)}
+                      {account !== undefined ? (
+                        <div className={styles.izbOut}>{accountIn(styles.izbItem, <RailArt name="signOut" className={styles.izbArt} />)}</div>
+                      ) : null}
                     </div>
                   </div>
                 ) : null}
               </>
             ) : (
               <>
+                {/* Daniel 3. 12.: the drawer names the person like the account menu on the rail. */}
+                {person !== null ? (
+                  <div className={styles.person}>
+                    <Face person={person} />
+                    <span className={styles.who}>
+                      <span className={styles.whoName}>{person.name}</span>
+                      <span className={styles.whoRole}>{person.role}</span>
+                      {person.status ? <span className={styles.sr}>{`, ${person.status.label}`}</span> : null}
+                    </span>
+                  </div>
+                ) : null}
                 {context ? <p className={styles.context}>{context}</p> : null}
+                {profile !== null ? (
+                  <a className={styles.quiet} href={profile.href} aria-current={current === profile.href ? "page" : undefined}>{profile.label}</a>
+                ) : null}
                 {links.map((link) => (
                   <a key={link.href} className={styles.quiet} href={link.href}
                     aria-current={current === link.href ? "page" : undefined}>{link.label}</a>
                 ))}
                 {help?.(styles.quiet ?? "")}
-                <button type="button" className={styles.footButton} aria-label={themeLabel} onClick={flipTheme}>◐</button>
-                {account !== undefined ? <div className={styles.account}>{account}</div> : null}
+                {/* Daniel 3. 12.: a row like the links above it, named as in the account menu ("Tema: tamna"). */}
+                <button type="button" className={styles.footButton} title={themeLabel} onClick={flipDark}>
+                  <span>{railText.theme}</span>
+                  <span className={styles.izbValue}><span className={styles.sr}>: </span>{dark ? railText.themeDark : railText.themeLight}</span>
+                </button>
+                {account !== undefined ? <div className={styles.account}>{accountIn(undefined, null)}</div> : null}
               </>
             )}
           </div>
@@ -570,7 +929,12 @@ export function SideShell({
         <div className={styles.edge} aria-hidden="true" onPointerDown={onEdgeDown} onPointerMove={onEdgeMove} onPointerUp={onEdgeUp} onPointerCancel={() => { swipe.current = null; }} />
       ) : null}
       {flyout !== null && !wide && !mobile && !dragging ? (
-        <div className={styles.izlet} aria-hidden="true" style={{ top: flyout.y, minHeight: flyout.height }}>{flyout.label}</div>
+        <div className={styles.izlet} aria-hidden="true"
+          style={{ top: flyout.y, minHeight: flyout.height, "--izlet-c": railTone(flyout.art) } as CSSProperties}>
+          <RailArt name={flyout.art} colors={IZLET_ART} className={styles.izletArt} />
+          {flyout.label}
+          {flyout.num !== "" ? <span className={styles.izletNum}>{flyout.num}</span> : null}
+        </div>
       ) : null}
       {ownMain ? (
         <div data-page="true" className={styles.own} inert={open && mobile}>{children}</div>

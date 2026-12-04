@@ -12,6 +12,17 @@ export const sideShellHr = {
     collapsed: "sažeta",
     /** VIZ-TRAKA-VAL-A: the group of the less used places, the avatar menu, the handle's hint and marks. */
     more: "Ostalo",
+    /** Daniel 3. 12. (O3): in the place of "Ostalo" while its places are shown, it brings the main places back. */
+    back: "Natrag",
+    /** Daniel 3. 12.: the group of the person's own pinned places. */
+    pinned: "Prikvačeno",
+    /** Daniel 3. 12.: moving and unpinning a pin in the rail, and what the rail says after. */
+    unpin: "Otkvači",
+    unpinned: "Otkvačeno",
+    pinPlace: "mjesto",
+    pinOf: "od",
+    pinMoveHint: "Alt i strelica gore ili dolje premještaju, tipka Del otkvačuje.",
+    pinRemoveHint: "Tipka Del otkvačuje.",
     account: "Račun",
     theme: "Tema",
     themeDark: "tamna",

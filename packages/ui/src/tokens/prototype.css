@@ -1037,3 +1037,25 @@ body:not(:has(#prijava-kartica, #pocetna-naslov)) {
   --dens-text: 14px;
   --dens-row: 40px;
 }
+
+/*
+ * VIZ-LJUSKA (Figma comparison, points 3, 5 and 7): inside the shell the main column (880) is the page's frame,
+ * as in Figma (U-03: cards 880). The older .page frame does not add its own 640 column, side padding and 16 px
+ * text; the page title is the serif regular, and a plain list is marked with a dash.
+ */
+[data-shell-role] .page {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  font-size: inherit;
+}
+[data-shell-role] .page > * { max-width: none; }
+[data-shell-role] .page h1 { font-weight: 400; }
+[data-shell-role] .page ul:not([class]) {
+  padding-left: 0;
+  list-style: none;
+}
+[data-shell-role] .page ul:not([class]) > li { padding-left: 1.1em; text-indent: -1.1em; }
+[data-shell-role] .page ul:not([class]) > li::before { content: "– " / ""; }
+/* At 13.5 px a list of links needs its own spacing to keep the 24 px target (WCAG 2.5.8). */
+[data-shell-role] .page ul:not([class]) > li:has(> a) { padding-block: 0.25em; }

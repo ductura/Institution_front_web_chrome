@@ -65,6 +65,8 @@ describe("Postavke fakulteta (OA-2)", () => {
       "/institution/retention": () => Response.json(retention),
       "/institution/thesis-forms": () => Response.json(thesisForms),
       "/institution/thesis-settings": () => Response.json(thesisSettings),
+      // WEB-ROK-V2: the exam periods card reads its list (GET), outside the path of this task's own test lane.
+      "/institution/faculty-exam-terms-v2": () => Response.json({ terms: [] }),
     });
     await mount("/ustanova/postavke", "settings");
     expect(host!.querySelector("h1")?.textContent).toBe(t.title);
@@ -77,7 +79,7 @@ describe("Postavke fakulteta (OA-2)", () => {
     expect(text()).toContain(t.thesisSettings.consentOn);
     const links = [...host!.querySelectorAll("a")].map((a) => a.getAttribute("href"));
     expect(links).toEqual(expect.arrayContaining(["/aplikacija/ustanova/pravila", "/aplikacija/ustanova/pragovi", "/aplikacija/ustanova/cuvanje"]));
-    expect(urls.length).toBe(5);
+    expect(urls.length).toBe(6);
   });
   it("U-04: kartica „Čuvanje podataka” ne ponavlja naslov ispod sebe", async () => {
     stub({

@@ -65,12 +65,12 @@ for (const width of [390, 1280]) {
       // P-7: only the extended assignment is asked for; the row tells the previous deadline, reason and scope.
       const ext = rows.filter({ hasText: "Osvrt na izmišljeni film" });
       await expect(ext.getByText("Produljeni rok", { exact: true })).toBeVisible();
-      await expect(ext.getByText("Prethodni rok: 2. 11. 2026., 11:00. Razlog: tehnički razlog. Vrijedi za samo Vas.")).toBeVisible();
+      await expect(ext.getByText("Prethodni rok: 2. studenoga 2026. u 11:00. Razlog: tehnički razlog. Vrijedi za samo Vas.")).toBeVisible();
       expect(asked).toEqual([`/api/v1/student/assignments/${A_EXT}/deadline-extensions`]);
 
       // P-6: the time comes from student.assignment-submissions.get (one call for the list), not guessed.
       const sent = rows.filter({ hasText: "Sažetak izmišljenog članka" });
-      await expect(sent.getByText("Predano 30. 10. 2026., 10:15")).toBeVisible();
+      await expect(sent.getByText("Predano 30. listopada 2026. u 10:15")).toBeVisible();
       await expect(sent.getByText("nakon roka")).toHaveCount(0);
       expect(submissionCalls).toBe(1);
 
@@ -123,7 +123,7 @@ test("P-6: a submission after the deadline says so, and an unreadable answer lea
   await student(page, STATES, undefined, [{ assignmentId: A_SENT, submittedAt: "2026-11-02T09:15:00.000000Z", afterDeadline: true }]);
   await page.goto("/aplikacija/zadaci/radovi");
   const sent = page.getByRole("list", { name: "Popis radova" }).getByRole("listitem").filter({ hasText: "Sažetak izmišljenog članka" });
-  await expect(sent.getByText("Predano 2. 11. 2026., 10:15, nakon roka")).toBeVisible();
+  await expect(sent.getByText("Predano 2. studenoga 2026. u 10:15, nakon roka")).toBeVisible();
   await axe(page);
 
   await student(page, STATES, undefined, null);

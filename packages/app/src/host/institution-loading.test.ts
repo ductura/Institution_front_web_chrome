@@ -40,18 +40,29 @@ describe("institution loading", () => {
   });
 
   it("uses pilot display profiles and neutral fallback, with local logos only", () => {
-    expect(institutionBrand("erf").mark).toBe("ERF");
-    expect(institutionBrand("fpz").mark).toBe("FPZ");
+    expect(institutionBrand("erf", "hr").mark).toBe("ERF");
+    expect(institutionBrand("fpz", "hr").mark).toBe("FPZ");
     for (const slug of ["uniri", "unknown", "__proto__", "constructor"]) {
-      expect(institutionBrand(slug)).toEqual({ mark: "D", university: null, officialLogo: null });
+      expect(institutionBrand(slug, "hr")).toEqual({ mark: "D", university: null, officialLogo: null });
     }
-    expect(institutionBrand("erf").officialLogo?.src).toBe("/aplikacija/institution-branding/erf.png");
-    expect(institutionBrand("fpz").officialLogo?.src).toBe("/aplikacija/institution-branding/fpz.png");
+    expect(institutionBrand("erf", "hr").officialLogo?.src).toBe("/aplikacija/institution-branding/erf.png");
+    expect(institutionBrand("fpz", "hr").officialLogo?.src).toBe("/aplikacija/institution-branding/fpz.png");
     const context = institutionLoadingContext({ ...student, institutionSlug: "fpz" }, HOME, HOME)!;
     const html = renderToStaticMarkup(createElement(InstitutionLoading, { context, locale: "hr" }));
     expect(html).toContain("/aplikacija/institution-branding/fpz.png");
     expect(html).toContain('data-confirmed="true"');
     expect(html).not.toContain("https://www.fpz");
+  });
+
+  it("names the university per language and never shows Croatian text in English", () => {
+    expect(institutionBrand("fpz", "hr").university).toBe("Sveučilište u Zagrebu");
+    expect(institutionBrand("erf", "en").university).toBe("University of Zagreb");
+    const context = institutionLoadingContext({ ...student, institutionSlug: "erf" }, HOME, HOME)!;
+    const en = renderToStaticMarkup(createElement(InstitutionLoading, { context, locale: "en" }));
+    expect(en).toContain("University of Zagreb");
+    expect(en).not.toContain("Sveučilište u Zagrebu");
+    const hr = renderToStaticMarkup(createElement(InstitutionLoading, { context, locale: "hr" }));
+    expect(hr).toContain("Sveučilište u Zagrebu");
   });
 
   it("shows localized role and institution without personal name", () => {
