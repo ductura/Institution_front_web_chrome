@@ -34,4 +34,10 @@ describe("declaration dialog entry (ED-CIJELI D78)", () => {
     await mount(true);
     expect(document.querySelector("[data-declaration-entry] button")).toBeNull();
   });
+  it("ignores the palette's request once the work is submitted", async () => {
+    await mount(true);
+    await act(async () => { requestRevisionAction("declaration"); });
+    for (let n = 0; n < 10; n += 1) await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    expect(opened()).toBe(0);
+  });
 });

@@ -101,14 +101,14 @@ export const consultHr = {
     /** D17: the other side confirms a record or objects to it; no server route yet. */
     confirm: "Potvrđujem",
     object: "Imam primjedbu",
-    confirmWaiting: "Potvrda i primjedba na zapis: čeka Poslužitelja (nema rute za potvrdu zapisnika). Do tada primjedbu upišite kao bilješku uz zapis.",
+    confirmWaiting: "Potvrda i primjedba na zapis trenutačno nisu dostupne. Primjedbu upišite kao bilješku uz zapis.",
   },
   criteria: {
     title: "Kriteriji ocjene: {done} od {total}",
     note: "Kriteriji su primjer. U Ducturi ih zadaje fakultet ili nastavnik. Student ih vidi od početka, a ocjene kad ih mentor upiše. Ductura ne računa ocjenu.",
     loading: "Učitavanje kriterija…",
     unavailable: "Kriteriji trenutačno nisu dostupni. Pokušajte ponovno.",
-    waitingServer: "Čeka Poslužitelja: nastavnikovi kriteriji se ne mogu pročitati.",
+    waitingServer: "Nastavnikovi kriteriji se trenutačno ne mogu pročitati.",
     notFound: "Kriteriji za ovaj rad nisu dostupni.",
     byRubric: "Za ovaj rad vrijede kriteriji ocjenjivanja iz uputa zadatka.",
     retry: "Pokušaj ponovno",

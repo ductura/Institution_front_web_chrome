@@ -8,7 +8,7 @@ import { Button, Dialog } from "@ductura/ui";
 
 import type { ReviewDoc } from "../../../../../../src/components/editor/review/model";
 import { wordRangeHr } from "../../../../../../src/lib/i18n/length-line";
-import { digestHr as t } from "./digest.hr";
+import { digestHr as t } from "./digest/messages.hr";
 import { workDigest } from "./digest-model";
 import { thousands } from "./messages.hr";
 

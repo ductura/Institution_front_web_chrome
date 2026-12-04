@@ -96,7 +96,7 @@ export const commentsHr = {
   // ED-CIJELI D51 / D55 / D38 (comments2.js): journal, dictation and the alongside-text view.
   myChangesMenu: "Što sam promijenio/la",
   journal: "Dnevnik",
-  journalWaiting: "Dnevnik dorade: nedostupno, čeka Poslužitelja (nema rute za zapis dorade po rundama).",
+  journalWaiting: "Dnevnik dorade trenutačno nije dostupan.",
   dictate: "Diktiraj",
   dictateStop: "Stani",
   dictateOn: "Diktiranje je uključeno. Govorite, tekst se dodaje na kraj komentara.",
@@ -115,7 +115,7 @@ export const commentsHr = {
   myChangesNote: "Usporedba teksta u posljednje dvije različite predane verzije.",
   myChangesLoading: "Učitavanje promjena…",
   myChangesUnavailable: "Promjene trenutačno nije moguće dohvatiti.",
-  waitsForServer: "Čeka Poslužitelja.",
+  waitsForServer: "Trenutačno nije dostupno.",
   myChangesRetry: "Pokušaj ponovno",
   myChangesNone: "Tekst je isti u obje predane verzije.",
   myChangesNoSubmission: "Još nema predanih verzija za usporedbu.",

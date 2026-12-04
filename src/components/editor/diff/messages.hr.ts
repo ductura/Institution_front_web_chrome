@@ -42,7 +42,7 @@ export const comparisonHr = {
   openOrigin: "Otvori izvještaj",
   oUnknown: "nepoznato podrijetlo",
   oAi: "umetnuto iz pomoćnika",
-  draftHint: "Usporedba s trenutnim nacrtom čeka poslužitelj: usporedba za sada prima samo poslane verzije.",
+  draftHint: "Usporedba s trenutnim nacrtom trenutačno nije dostupna; usporediti se mogu samo poslane verzije.",
   openComments: "Otvori komentare",
   openReview: "Otvori Pregled",
   version: (revision: number, minute: string) =>

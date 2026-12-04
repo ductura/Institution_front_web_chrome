@@ -35,6 +35,9 @@ for (const theme of ["dark", "light"] as const) {
       await page.keyboard.insertText(" Izmišljena tvrdnja [izvor] i izmišljeni navod (Horvat, 2021).");
       const places = page.getByRole("region", { name: "Navodi bez izvora (2)" });
       await expect(places).toBeVisible();
+      // The "Navodi bez izvora: 2" status line of the sources row is gone (SourcesMention no longer draws it, the list
+      // heading above carries the count); the same count is still announced by the bar's counter button.
+      await expect(page.getByRole("button", { name: "Navodi bez izvora: 2" })).toHaveCount(1);
       await axe(page, info, `izvori-navodi-${theme}`);
       expect(await hiddenFocus(page)).toEqual([]);
 

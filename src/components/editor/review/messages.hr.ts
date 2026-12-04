@@ -26,7 +26,7 @@ export const reviewMessagesHr = {
   kindOffDone: "Ova vrsta se više ne javlja. Vratiti je možete na dnu popisa.",
   kindOnDone: "Vrsta je ponovno uključena u popis.",
   toComment: "U komentar",
-  toCommentWaiting: "Nalaz u komentar: nedostupno, čeka Poslužitelja (komentari još ne primaju vrstu i mjesto iz provjere).",
+  toCommentWaiting: "Nalaz u komentar: trenutačno nije dostupno.",
   digestOpen: "Sažetak rada na jednoj stranici",
   loading: "Učitavam postavke provjera…",
   configUnavailable: "Postavke provjera nisu dostupne; prikazane su sve provjere.",
@@ -88,7 +88,7 @@ export const reviewMessagesHr = {
     keywords: "Ključnih riječi je {n}; očekuje se 3 do 5.",
   },
   /** Not known on the client; shown once in the Pregled list instead of a finding. */
-  waiting: "Čeka Poslužitelja: opseg po poglavljima i izvore koje rad ne navodi provjerava poslužitelj; ovdje se ne mogu provjeriti.",
+  waiting: "Opseg po poglavljima i izvori koje rad ne navodi trenutačno se ovdje ne mogu provjeriti.",
   digest: {
     title: "Sažetak rada",
     untitled: "Rad bez naslova",

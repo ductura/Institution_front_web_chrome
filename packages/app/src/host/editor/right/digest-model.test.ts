@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { reviewDocOf } from "../../../../../../src/components/editor/review/model";
-import { digestHr } from "./digest.hr";
+import { digestHr } from "./digest/messages.hr";
 import { workDigest } from "./digest-model";
 
 // Invented text only.
@@ -27,8 +27,8 @@ describe("workDigest", () => {
     expect(d).toEqual({ title: "", words: 0, rows: [], hypotheses: [], conclusionStart: "" });
   });
   it("says honestly what it does not read", () => {
-    expect(digestHr.unread).toContain("čeka Poslužitelja");
-    expect(digestHr.changesNote).toContain("čeka Poslužitelja");
+    expect(digestHr.unread).toContain("trenutačno nisu dostupni");
+    expect(digestHr.changesNote).toContain("trenutačno nije dostupna");
     expect(JSON.stringify(digestHr)).not.toContain("·");
   });
 });

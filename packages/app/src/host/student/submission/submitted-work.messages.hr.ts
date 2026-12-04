@@ -5,5 +5,5 @@ export const submittedWorkHr = {
   words: "Riječi: {count}",
   text: "Tekst predanog rada",
   loading: "Učitavam predani tekst…",
-  unavailable: "Čeka Poslužitelja: predani tekst se ne može pročitati.",
+  unavailable: "Predani tekst se trenutačno ne može pročitati.",
 } as const;

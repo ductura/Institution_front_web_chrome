@@ -37,7 +37,7 @@ export const mentorCardHr = {
     noneStudent: "mentor je još nije dao",
     noneTeacher: "još je niste dali",
     withdrawn: "mentor ju je povukao",
-    waiting: "čeka Poslužitelja: suglasnost se ne može pročitati",
+    waiting: "suglasnost se trenutačno ne može pročitati",
     loading: "provjera…",
   },
   toolbar: "Alati mentora",

@@ -18,10 +18,12 @@ const DeclarationDialog = lazy(() => import("../../student/submission/declaratio
 export function DeclarationHost({ assignmentId, base, readOnly = false }: { assignmentId: string; base: string; readOnly?: boolean }) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
+    // Submitted work is read-only: the palette's request does not open the declaration there.
+    if (readOnly) return undefined;
     const listen = (event: Event) => { if (requestedRevisionAction(event, "declaration") !== null) setOpen(true); };
     window.addEventListener(REVISION_ACTION_EVENT, listen);
     return () => window.removeEventListener(REVISION_ACTION_EVENT, listen);
-  }, []);
+  }, [readOnly]);
   return <>
     <section aria-label={t.title} data-declaration-entry="">
       <h3>{t.title}</h3>

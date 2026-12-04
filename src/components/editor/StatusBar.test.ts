@@ -11,7 +11,6 @@ import StatusBar, { scopeLine, scopeText, scopeSaid, scopeStanding, shownSaveSta
 // shows the other tab's block instead of any state (A-12), and claims nothing
 // while no journal is open.
 // The prototype's own texts (app.js renderStatus, features.js).
-const LOCAL_TEXT = "Spremljeno na ovom uređaju";
 const BLOCKED_PROTO = "Otvoreno u drugoj kartici · samo čitanje";
 const STATES = Object.keys(SAVE_STATES) as SaveStateName[];
 const render = (save: StatusSave | null) => renderToStaticMarkup(createElement(StatusBar, { save }));
@@ -44,12 +43,12 @@ describe("StatusBar", () => {
     expect(render({ state: "SYNCED", receiptSigned: true, blocked: false })).toContain(SAVE_STATES.SYNCED.label);
     const unsigned = render({ state: "SYNCED", receiptSigned: false, blocked: false });
     expect(unsigned).not.toContain(SAVE_STATES.SYNCED.label);
-    expect(unsigned).toContain(LOCAL_TEXT);
+    expect(unsigned).toContain(SAVE_STATES.LOCAL_DURABLE.label);
   });
 
   it("shows the syncing and on-device states of the acceptance steps", () => {
-    expect(render({ state: "SYNCING", receiptSigned: false, blocked: false })).toContain("Sprema se…");
-    expect(render({ state: "LOCAL_DURABLE", receiptSigned: false, blocked: false })).toContain(LOCAL_TEXT);
+    expect(render({ state: "SYNCING", receiptSigned: false, blocked: false })).toContain(SAVE_STATES.SYNCING.label);
+    expect(render({ state: "LOCAL_DURABLE", receiptSigned: false, blocked: false })).toContain(SAVE_STATES.LOCAL_DURABLE.label);
   });
 
   it("shows the block of another tab and no save state", () => {
@@ -85,7 +84,7 @@ describe("statusSaveOf", () => {
     expect(shownSaveState(reopened!)).toBe("LOCAL_DURABLE");
     const html = render(reopened);
     expect(html).not.toContain(SAVE_STATES.SYNCED.label);
-    expect(html).toContain(LOCAL_TEXT);
+    expect(html).toContain(SAVE_STATES.LOCAL_DURABLE.label);
   });
 
   it("never signs a state other than SYNCED", () => {

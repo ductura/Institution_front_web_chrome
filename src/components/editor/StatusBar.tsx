@@ -133,19 +133,19 @@ type Dot = "ok" | "err" | "saving" | "local" | "plain";
  */
 export function chipOf(state: SaveStateName, blocked: boolean, online: boolean, waiting?: string): { text: string; dot: Dot } {
   if (blocked) return { text: "Otvoreno u drugoj kartici · samo čitanje", dot: "plain" };
-  const own = state === "CONFLICT" ? "Sukob" : state === "ERROR" ? "Greška" : state === "RECOVERY_REQUIRED" ? saveStateContent(state).text : null;
-  if (own !== null) return { text: own, dot: "err" };
+  // The labels are SAVE_STATES' (packages/ui save-state.ts), the ones the forbidden-terms scanner reads.
+  const label = saveStateContent(state).text;
+  if (state === "CONFLICT" || state === "ERROR" || state === "RECOVERY_REQUIRED") return { text: label, dot: "err" };
   if (!online) {
     // Offline claims local durability only once the saver confirms the local save (LOCAL_DURABLE, or SYNCED which
-    // the caller has not downgraded); EDITING, SAVING_LOCAL, SYNCING and the like keep the saver's saving label.
+    // the caller has not downgraded); EDITING, SAVING_LOCAL, SYNCING and the like keep their own label.
     const saved = state === "SYNCED" || state === "LOCAL_DURABLE";
-    return { text: ["Izvan mreže", saved ? "Spremljeno na uređaju" : "Sprema se…", ...(waiting ? [waiting] : [])].join(" · "), dot: saved ? "local" : "saving" };
+    const shown = saved ? saveStateContent("LOCAL_DURABLE").text : label;
+    return { text: ["Izvan mreže", shown, ...(waiting ? [waiting] : [])].join(" · "), dot: saved ? "local" : "saving" };
   }
-  if (state === "SYNCED") return { text: "Spremljeno na poslužitelju", dot: "ok" };
-  // The prototype adds "· poslužitelj nije spojen" because it has no server; here the server is there and the
-  // changes only wait to be sent, so the chip claims nothing about it (save-status.spec "never says the server").
-  if (state === "LOCAL_DURABLE") return { text: "Spremljeno na ovom uređaju", dot: "local" };
-  return { text: "Sprema se…", dot: "saving" };
+  if (state === "SYNCED") return { text: label, dot: "ok" };
+  if (state === "LOCAL_DURABLE") return { text: label, dot: "local" };
+  return { text: label, dot: "saving" };
 }
 
 function Chip({ text, dot, live }: { text: string; dot: Dot; live: boolean }) {

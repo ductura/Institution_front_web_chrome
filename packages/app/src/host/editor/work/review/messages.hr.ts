@@ -16,7 +16,7 @@ export const reviewHostHr = {
   compareOne: "Za sada postoji jedna verzija, pa se usporedba ne nudi.",
   compareUnavailable: "Usporedba trenutačno nije dostupna.",
   roundTitle: "Zadnja runda",
-  waitsForServer: "Čeka Poslužitelja.",
+  waitsForServer: "Trenutačno nije dostupno.",
   retry: "Pokušaj ponovno",
   close: "Zatvori",
   sent: "Dorada je poslana nastavniku.",

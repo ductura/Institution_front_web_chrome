@@ -16,7 +16,6 @@ vi.mock("./LocalDocument", () => ({
 
 import StatusBarLive from "./StatusBarLive";
 
-const LOCAL_TEXT = "Spremljeno na ovom uređaju";
 
 // INT-11: "na poslužitelju" follows the saver's own receipt check, not the state alone.
 describe("StatusBarLive and the receipt check", () => {
@@ -25,7 +24,7 @@ describe("StatusBarLive and the receipt check", () => {
   it("shows saved on the device for SYNCED without a verified receipt", () => {
     const html = renderToStaticMarkup(<StatusBarLive evidence />);
     expect(html).not.toContain(SAVE_STATES.SYNCED.label);
-    expect(html).toContain(LOCAL_TEXT);
+    expect(html).toContain(SAVE_STATES.LOCAL_DURABLE.label);
   });
 
   it("shows saved on the server once the receipt was verified here", () => {
@@ -67,11 +66,11 @@ describe("StatusBarLive in the product editor", () => {
       for (const state of ["EDITING", "SAVING_LOCAL"] as const) {
         (read as { state: string }).state = state;
         const html = renderToStaticMarkup(<StatusBarLive evidence online={false} pending={2} />);
-        expect(html).toContain("Izvan mreže · Sprema se… · čeka slanje: 2 izmjene");
-        expect(html).not.toContain("Spremljeno na uređaju");
+        expect(html).toContain(`Izvan mreže · ${SAVE_STATES[state].label} · čeka slanje: 2 izmjene`);
+        expect(html).not.toContain(SAVE_STATES.LOCAL_DURABLE.label);
       }
       (read as { state: string }).state = "LOCAL_DURABLE";
-      expect(renderToStaticMarkup(<StatusBarLive evidence online={false} />)).toContain("Izvan mreže · Spremljeno na uređaju");
+      expect(renderToStaticMarkup(<StatusBarLive evidence online={false} />)).toContain(`Izvan mreže · ${SAVE_STATES.LOCAL_DURABLE.label}`);
     } finally {
       (read as { state: string }).state = original;
     }
@@ -94,7 +93,7 @@ describe("StatusBarLive in the prototype's order", () => {
       </StatusBarLive>,
     );
     const at = (text: string) => html.indexOf(text);
-    expect(at("Što se bilježi")).toBeGreaterThan(at(LOCAL_TEXT));
+    expect(at("Što se bilježi")).toBeGreaterThan(at(SAVE_STATES.LOCAL_DURABLE.label));
     expect(at("1234 / 6000 do 8000 riječi")).toBeGreaterThan(at("Što se bilježi"));
     expect(at("ništa za provjeru")).toBeGreaterThan(at("1234 / 6000 do 8000 riječi"));
     expect(at("Poruka sebi")).toBeGreaterThan(at("ništa za provjeru"));

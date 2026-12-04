@@ -12,7 +12,7 @@ export const mentorWorkHr = {
   afterNone: "Rad još nije predan referadi.",
   defense: "Obrana",
   defenseNone: "Termin obrane još nije određen.",
-  afterUnavailable: "Čeka Poslužitelja: stanje nakon predaje se ne može pročitati.",
+  afterUnavailable: "Stanje nakon predaje se trenutačno ne može pročitati.",
   next: "Sljedeća etapa",
   due: "Rok",
   timeline: "Vremenska crta",

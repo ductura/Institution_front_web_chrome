@@ -82,12 +82,12 @@ describe("SubmittedWork", () => {
     answer.value = { ok: false, status: 503, code: "unavailable" };
     const host = await mount("izmisljeni-rad-0004", 3);
     expect(host.querySelector('[role="toolbar"]')).not.toBeNull();
-    expect(host.textContent).toContain("Čeka Poslužitelja: predani tekst se ne može pročitati.");
+    expect(host.textContent).toContain("Predani tekst se trenutačno ne može pročitati.");
     expect(host.querySelector("article")).toBeNull();
   });
   it("does not read without a receipt", async () => {
     const host = await mount(undefined, undefined);
-    expect(host.textContent).toContain("Čeka Poslužitelja");
+    expect(host.textContent).toContain("trenutačno ne može pročitati");
   });
 
   // Review: the locked editor must show the citation text and the notes, which the nodes alone render as empty spans.

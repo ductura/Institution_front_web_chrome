@@ -23,7 +23,7 @@ export const formulaDialogHr = {
   refused: "Formulu nije moguće spremiti. Unos je zadržan, provjerite zapis.",
   confirm: "Spremi",
   cancel: "Odustani",
-  wordWaiting: "Čeka Poslužitelja: zapis formule za Word slaže poslužitelj iz zadnje poslane verzije; ovdje se ne može provjeriti.",
+  wordWaiting: "Zapis formule u Word datoteci slaže se iz zadnje poslane verzije pa se ovdje trenutačno ne može provjeriti.",
 } as const;
 
 // WEB-V21-STEM-FORMULA-UREDNIK: stavka „Formula…” u izborniku Umetni i prikaz formule u tekstu.

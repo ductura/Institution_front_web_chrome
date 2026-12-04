@@ -9,7 +9,7 @@ const base = { now: new Date("2026-11-22T10:00:00"), seenAt: null, words: null, 
 
 describe("consentLine", () => {
   it("waits for the server when the consent is unreadable", () => {
-    expect(consentLine("student", null)).toEqual({ ok: false, text: "čeka Poslužitelja: suglasnost se ne može pročitati" });
+    expect(consentLine("student", null)).toEqual({ ok: false, text: "suglasnost se trenutačno ne može pročitati" });
   });
   it("says who has not given it yet, per role", () => {
     expect(consentLine("student", { state: "none", changedAt: null })).toEqual({ ok: false, text: "mentor je još nije dao" });
@@ -34,6 +34,6 @@ describe("MentorCard consent row", () => {
     const none = renderToStaticMarkup(createElement(MentorCard, { ...base, role: "student", consent: { state: "none", changedAt: null } }));
     expect(none).toContain("! Suglasnost mentora: mentor je još nije dao");
     const unreadable = renderToStaticMarkup(createElement(MentorCard, { ...base, role: "student", consent: null }));
-    expect(unreadable).toContain("čeka Poslužitelja");
+    expect(unreadable).toContain("trenutačno ne može");
   });
 });
