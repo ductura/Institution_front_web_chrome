@@ -17,8 +17,13 @@ import styles from "./SheetToc.module.css";
 export type SheetTocLine = { readonly key: string; readonly number: string; readonly title: string; readonly level: number };
 /** A table or figure on the sheet (prototype `d.prikazi`): its place in the text, its number of its kind and its title. */
 export type SheetTocPrikaz = { readonly pos: number; readonly n: number; readonly title: string };
-export type SheetTocPrikazi = { readonly tables: readonly SheetTocPrikaz[]; readonly figures: readonly SheetTocPrikaz[] };
-const NO_PRIKAZI: SheetTocPrikazi = { tables: [], figures: [] };
+export type SheetTocPrikazi = {
+  readonly tables: readonly SheetTocPrikaz[];
+  readonly figures: readonly SheetTocPrikaz[];
+  /** Code listings (prototype stem.js 137, "Popis ispisa" under the other lists): every code block, numbered. */
+  readonly listings: readonly SheetTocPrikaz[];
+};
+const NO_PRIKAZI: SheetTocPrikazi = { tables: [], figures: [], listings: [] };
 
 type PrikazDoc = { descendants: (visit: (node: { type: { name: string }; attrs: Record<string, unknown> }, pos: number) => boolean | void) => void };
 
@@ -27,15 +32,21 @@ type PrikazDoc = { descendants: (visit: (node: { type: { name: string }; attrs: 
 export function sheetPrikazi(doc: PrikazDoc): SheetTocPrikazi {
   const tables: SheetTocPrikaz[] = [];
   const figures: SheetTocPrikaz[] = [];
+  const listings: SheetTocPrikaz[] = [];
   doc.descendants((node, pos) => {
     const name = node.type.name;
+    if (name === "codeBlock") {
+      const caption = typeof node.attrs.caption === "string" ? node.attrs.caption.trim() : "";
+      listings.push({ pos, n: listings.length + 1, title: caption });
+      return false;
+    }
     if (name !== "table" && name !== "image") return;
     const list = name === "table" ? tables : figures;
     const title = typeof node.attrs.title === "string" ? node.attrs.title.trim() : "";
     list.push({ pos, n: list.length + 1, title });
     return false;
   });
-  return tables.length === 0 && figures.length === 0 ? NO_PRIKAZI : { tables, figures };
+  return tables.length === 0 && figures.length === 0 && listings.length === 0 ? NO_PRIKAZI : { tables, figures, listings };
 }
 
 function samePrikazi(a: SheetTocPrikazi, b: SheetTocPrikazi): boolean {
@@ -118,6 +129,7 @@ export function SheetTocBox({ lines, onSelect, caption = null, prikazi = NO_PRIK
       <button type="button" className={styles.line} onClick={jumpToLiterature}><span className={styles.text}>{t.sheetLiterature}</span></button>
       <PrikazList title={t.sheetTables} label={t.sheetTable} items={prikazi.tables} onJump={onJump} />
       <PrikazList title={t.sheetFigures} label={t.sheetFigure} items={prikazi.figures} onJump={onJump} />
+      <PrikazList title={t.sheetListings} label={t.sheetListing} items={prikazi.listings} onJump={onJump} />
       <p className={styles.note}>{t.sheetNote}</p>
     </nav>
     {/* The contents is a page of its own on the paged sheet; the gap after it is drawn only there. */}

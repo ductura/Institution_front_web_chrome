@@ -74,7 +74,7 @@ describe("the student's editor", () => {
 });
 
 describe("SheetToc over a live V4 editor", () => {
-  // Prototype features.js 229: the sheet lists only "Popis tablica" and "Popis slika" (a listing is not listed there).
+  // Prototype features.js 229 lists the tables and figures; stem.js 137 adds the code listings under them.
   it("lists only present element types, renumbers after moves and jumps without editing the document", async () => {
     const table = FIXTURE_V4.nodes.find((node) => node.type === "table")!;
     const image = FIXTURE_V4.nodes.find((node) => node.type === "image")!;
@@ -100,7 +100,7 @@ describe("SheetToc over a live V4 editor", () => {
       expect(group("Popis tablica")?.textContent).toContain("Tablica 1. Kućno kompostiranje po gradovima");
       expect(group("Popis tablica")?.textContent).toContain("Tablica 2. bez naslova");
       expect(group("Popis slika")?.textContent).toContain("Slika 1. Kompostište u dvorištu");
-      expect(host.textContent).not.toContain("Popis ispisa");
+      expect(group("Popis ispisa")?.textContent).toMatch(/^Ispis 1\. /);
       expect(host.textContent).toContain("Rad još nema naslova.");
 
       await act(async () => {
@@ -123,6 +123,7 @@ describe("SheetToc over a live V4 editor", () => {
       await act(async () => { editor!.commands.setContent(doc([[1, "Uvod"]])); });
       expect(group("Popis tablica")).toBeNull();
       expect(group("Popis slika")).toBeNull();
+      expect(group("Popis ispisa")).toBeNull();
     } finally {
       await act(async () => { root.unmount(); });
       resetSheetTocForTest();

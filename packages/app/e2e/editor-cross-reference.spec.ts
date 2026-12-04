@@ -120,8 +120,9 @@ test("sheet lists all present V4 element types and fit at 320 px", async ({ page
   await expect(box.getByRole("heading", { name: "Popis tablica" })).toBeVisible();
   await expect(box.getByRole("button", { name: "Tablica 1. Kućno kompostiranje po gradovima" })).toBeVisible();
   await expect(box.getByRole("button", { name: "Slika 1. Kompostište u dvorištu" })).toBeVisible();
-  // Prototype features.js 229: a listing is not listed on the sheet.
-  await expect(box.getByRole("heading", { name: "Popis ispisa" })).toHaveCount(0);
+  // Prototype stem.js 137: the code listings follow under "Popis ispisa".
+  await expect(box.getByRole("heading", { name: "Popis ispisa" })).toBeVisible();
+  await expect(box.getByRole("button", { name: "Ispis 1. Prosjek" })).toBeVisible();
   await page.setViewportSize({ width: 320, height: 640 });
   await expect.poll(() => box.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
   const bounds = await box.boundingBox();

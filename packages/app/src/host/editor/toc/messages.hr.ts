@@ -20,5 +20,7 @@ export const tocHr = {
   sheetFigures: "Popis slika",
   sheetTable: "Tablica",
   sheetFigure: "Slika",
+  sheetListings: "Popis ispisa",
+  sheetListing: "Ispis",
   sheetPrikazUntitled: "bez naslova",
 } as const;
