@@ -493,14 +493,16 @@ test('ui runs typecheck and unit tests in two blocking parts of its matrix', () 
   assert.equal(ui.strategy['fail-fast'], false);
   const [typecheck] = uiStep(/^pnpm -r run typecheck --incremental --tsBuildInfoFile \.tsbuildinfo$/);
   const units = uiStep(/^pnpm -r --filter "\$PACKAGES" --filter "!\{\.\}" run test$/);
-  // CI-BRZINA: the unit tests are one part of two steps, packages/app and its
-  // complement, so every package still runs in exactly one leg.
+  // CI-WEB-UNIT-NOGE: the unit tests are two parallel legs of the part
+  // `unit`, packages/app and its complement, so every package still runs in
+  // exactly one leg.
   assert.deepEqual(units.map((s) => s.env?.PACKAGES), ['./packages/app', '!./packages/app'], 'leg 1 runs packages/app, leg 2 its complement');
   assert.ok(ui.strategy.matrix.include.every((p) => p.packages === undefined), 'no matrix entry carries a package filter any more');
-  assert.equal(ui.strategy.matrix.include.filter((p) => p.part === 'unit').length, 1, 'one unit job');
+  assert.deepEqual(ui.strategy.matrix.include.filter((p) => p.part === 'unit').map((p) => [p.leg, p.of]), [[1, 2], [2, 2]], 'two unit legs');
   assert.equal(typecheck?.if, "matrix.part == 'checks'");
-  assert.equal(units[0].if, "matrix.part == 'unit'");
-  assert.equal(units[1].if, "always() && matrix.part == 'unit'", 'leg 2 runs also when leg 1 failed');  // CI-BRZINA: both axe shells run in one part; the light shell runs also
+  assert.equal(units[0].if, "matrix.part == 'unit' && matrix.leg == 1");
+  assert.equal(units[1].if, "matrix.part == 'unit' && matrix.leg == 2");
+  // CI-BRZINA: both axe shells run in one part; the light shell runs also
   // when the dark one failed, and nothing else may skip them.
   assert.deepEqual(ui.strategy.matrix.include.filter((p) => p.part.startsWith('axe')).map((p) => p.part), ['axe']);
   const [dark] = uiStep(/--grep "\$AXE_DARK"$/);
