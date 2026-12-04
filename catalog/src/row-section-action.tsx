@@ -1,4 +1,4 @@
-import { ActionCard, Button, ListRow, ListRows, SectionPanel, StateTag } from "@ductura/ui";
+import { ActionCard, Button, ListRow, ListRows, PageFrame, PageState, SectionPanel, StateTag } from "@ductura/ui";
 import type { ReactNode } from "react";
 
 import type { CatalogState } from "./coverage";
@@ -93,5 +93,40 @@ export const rowSectionActionEntries = {
       </ListRows>
     ),
     onemogućeno: () => <ListRows label="Popis (samo za čitanje)"><ListRow name="Kolegij A" meta="Zaključano" /></ListRows>,
+  } satisfies Entry,
+
+  // Wave 1 of the student pages: the frame with the centred title, the card rows and the three states.
+  PageFrame: {
+    prazno: () => <PageFrame title="Moji radovi" lede="Ovdje će se pojaviti radovi koje započneš." />,
+    učitavanje: () => (
+      <PageFrame title="Moji radovi" lede="Svi tvoji radovi na jednom mjestu.">
+        <PageState kind="loading" label="Učitavam radove…" />
+      </PageFrame>
+    ),
+    greška: () => (
+      <PageFrame title="Upitnici" back={{ href: "#zadaci", label: "Natrag na zadatke" }}>
+        <PageState kind="error" text="Upitnici se nisu učitali." retryLabel="Pokušaj ponovno" onRetry={none} />
+      </PageFrame>
+    ),
+    puno: () => (
+      <PageFrame title="Moji radovi" lede="Svi tvoji radovi na jednom mjestu.">
+        <ListRows label="Radovi" look="card">
+          <ListRow name="Esej o Marulu" meta="Izmišljeni kolegij, rok 20. 12." status={<StateTag state="not_submitted" />} />
+          <ListRow name="Seminar o ekologiji" meta="Izmišljeni kolegij, predano 12. 12." status={<StateTag state="submitted" />} />
+        </ListRows>
+      </PageFrame>
+    ),
+    onemogućeno: () => (
+      <PageFrame title="Dnevnik prakse" back={{ href: "#zadaci", label: "Natrag na zadatke" }}>
+        <PageState kind="empty" text="Dnevnik je zaključan do početka prakse." />
+      </PageFrame>
+    ),
+  } satisfies Entry,
+  PageState: {
+    prazno: () => <PageState kind="empty" text="Još nemaš nijedan rad." action={<Button tone="secondary" onClick={none}>Upiši kolegij</Button>} />,
+    učitavanje: () => <PageState kind="loading" label="Učitavam…" />,
+    greška: () => <PageState kind="error" text="Popis se nije učitao." retryLabel="Pokušaj ponovno" onRetry={none} />,
+    puno: () => <PageState kind="loading" label="Učitavam…" lines={5} />,
+    onemogućeno: () => <PageState kind="empty" text="Ovaj dio se otvara kad nastavnik objavi zadatak." />,
   } satisfies Entry,
 };

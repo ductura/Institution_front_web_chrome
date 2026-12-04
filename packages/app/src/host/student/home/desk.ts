@@ -48,7 +48,38 @@ export function counts(rows: readonly Pick<TaskRow, "kind" | "dueAt">[], now: nu
   };
 }
 
-export type CourseGroup = { readonly course: string; readonly slot: number; readonly rows: readonly TaskRow[] };
+/**
+ * How near an open deadline is, for the row's colour: passed, within two days, within the week. The words
+ * stay those of `nearTag` and `deadlineTag`; a submitted row, a far or unreadable deadline has none.
+ */
+export type Urgency = "late" | "near" | "week";
+
+const NEAR_MS = 2 * 86_400_000;
+
+export function urgency(row: Pick<TaskRow, "kind" | "dueAt">, now: number): Urgency | null {
+  if (row.kind === "predano") return null;
+  const due = Date.parse(row.dueAt);
+  if (Number.isNaN(due)) return null;
+  if (due < now) return "late";
+  if (due <= now + NEAR_MS) return "near";
+  return due <= now + WEEK_MS ? "week" : null;
+}
+
+/** A course in the overview: its hue, how many tasks it has and how many of them are submitted. */
+export type CourseStat = { readonly course: string; readonly slot: number; readonly total: number; readonly submitted: number };
+
+export function courseStats(rows: readonly Pick<TaskRow, "course" | "kind">[]): CourseStat[] {
+  const stats = new Map<string, { total: number; submitted: number }>();
+  for (const row of rows) {
+    const stat = stats.get(row.course) ?? { total: 0, submitted: 0 };
+    stat.total += 1;
+    if (row.kind === "predano") stat.submitted += 1;
+    stats.set(row.course, stat);
+  }
+  return [...stats].map(([course, stat]) => ({ course, slot: courseSlot(course), ...stat }));
+}
+
+export type CourseGroup ={ readonly course: string; readonly slot: number; readonly rows: readonly TaskRow[] };
 
 /** The rows by course, courses in the order the read gives them (first appearance), rows in their own order. */
 export function groupByCourse(rows: readonly TaskRow[]): CourseGroup[] {

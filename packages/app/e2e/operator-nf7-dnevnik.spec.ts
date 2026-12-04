@@ -18,7 +18,7 @@ const EXPORTS = {
   ],
 };
 
-const SHELL = ["/api/v1/notifications", "/api/v1/notifications/questionnaires", "/api/v1/profile/interface-locale"];
+const SHELL = ["/api/v1/notifications", "/api/v1/notifications/questionnaires", "/api/v1/notifications/mentorship-opened", "/api/v1/notifications/muted-kinds", "/api/v1/profile/interface-locale"];
 
 /** The session of `roles`; every other /api/v1 call is counted, so a page that must read nothing can be checked. */
 async function fakeServer(page: Page, roles: string[]) {

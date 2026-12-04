@@ -66,8 +66,8 @@ type Stop = { readonly element: string; readonly visible: boolean };
 /**
  * Presses Tab through the screen (at most `limit` stops, until focus comes
  * back to the first one) and returns every stop whose focus is not visible:
- * neither an outline of 2 px or more, nor a box shadow, nor a border that
- * differs from the element's unfocused one.
+ * neither an outline of 2 px or more, nor a box shadow on the element, nor a
+ * changed ring on the component's frame right around it.
  */
 export async function hiddenFocus(page: Page, limit = 40): Promise<string[]> {
   await page.locator("body").evaluate((body) => {
@@ -83,29 +83,38 @@ export async function hiddenFocus(page: Page, limit = 40): Promise<string[]> {
       if (el === null || el === document.body) return null;
       const name = `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ""}` +
         `[${(el.getAttribute("aria-label") ?? el.textContent ?? "").trim().slice(0, 40)}]`;
-      const focused = getComputedStyle(el);
-      const outline = focused.outlineStyle !== "none" && parseFloat(focused.outlineWidth) >= 2;
-      const shadow = focused.boxShadow !== "none" && focused.boxShadow !== "";
+      const ring = (s: CSSStyleDeclaration) => ({
+        shown: (s.outlineStyle !== "none" && parseFloat(s.outlineWidth) >= 2) || (s.boxShadow !== "none" && s.boxShadow !== ""),
+        key: `${s.outlineStyle} ${s.outlineWidth} ${s.outlineColor} ${s.boxShadow} ${s.borderColor}`,
+      });
+      const own = ring(getComputedStyle(el)).shown;
+      // The indicator may be drawn by the component's own frame right around the element (a search field's edge
+      // around its input): one of the two nearest ancestors must show a ring that differs from the same ancestor
+      // in an unfocused copy of the component, inserted for the measurement and removed at once.
+      let framed = false;
+      const chain = [el.parentElement, el.parentElement?.parentElement].filter((a): a is HTMLElement => a != null);
+      const outer = chain.at(-1);
+      if (!own && outer !== undefined && outer.parentElement !== null) {
+        const copy = outer.cloneNode(true) as HTMLElement;
+        copy.setAttribute("inert", "");
+        copy.setAttribute("aria-hidden", "true");
+        outer.after(copy);
+        framed = chain.some((a) => {
+          const twin = a === outer ? copy : copy.children[Array.prototype.indexOf.call(outer.children, a)];
+          if (twin === undefined) return false;
+          // A transition that has only just started would still show the unfocused ring.
+          for (const anim of a.getAnimations()) anim.finish();
+          const now = ring(getComputedStyle(a));
+          const rest = ring(getComputedStyle(twin));
+          const box = a.getBoundingClientRect();
+          return now.shown && now.key !== rest.key && box.width > 0 && box.height > 0;
+        });
+        copy.remove();
+      }
       const rect = el.getBoundingClientRect();
       // A focused element must also take up room on the screen (WCAG 2.4.7, 2.4.11).
       const onScreen = rect.width > 0 && rect.height > 0;
-      if (outline || shadow) return { element: name, visible: onScreen };
-      // A control may draw its focus on its own frame instead (SearchField: ring and halo on the field through
-      // :focus-within). That counts only if a close ancestor gains an outline or shadow because of this focus:
-      // the ancestors are read focused, then with the control blurred, and focus is put back.
-      const ring = (a: HTMLElement) => { const s = getComputedStyle(a); return `${s.outlineStyle} ${s.outlineWidth} | ${s.boxShadow}`; };
-      const ancestors: HTMLElement[] = [];
-      for (let a = el.parentElement; a !== null && ancestors.length < 3; a = a.parentElement) ancestors.push(a);
-      const withFocus = ancestors.map(ring);
-      el.blur();
-      const withoutFocus = ancestors.map(ring);
-      el.focus({ preventScroll: true });
-      const framed = ancestors.some((a, i) => {
-        if (withFocus[i] === withoutFocus[i]) return false;
-        const s = getComputedStyle(a);
-        return (s.outlineStyle !== "none" && parseFloat(s.outlineWidth) >= 2) || (s.boxShadow !== "none" && s.boxShadow !== "");
-      });
-      return { element: name, visible: onScreen && framed };
+      return { element: name, visible: onScreen && (own || framed) };
     });
     if (stop === null) break;
     if (stop.element === first) break;

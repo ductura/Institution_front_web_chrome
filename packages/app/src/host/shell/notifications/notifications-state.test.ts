@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import type { InboxItem } from "./inbox";
-import { applyMarked, applyRead, applyReads, entriesOf, INITIAL, textOf, unreadOf } from "./notifications-state";
+import { applyArchive, applyMuted, applyMarked, applyRead, applyReads, entriesOf, INITIAL, textOf, unreadOf } from "./notifications-state";
 
 const n = (id: string, readAt: string | null, kind: InboxItem["kind"] = "comment_posted"): InboxItem =>
-  ({ id, kind, targetId: "t" + id, createdAt: "2026-11-03T09:14:00.000Z", readAt });
+  ({ id, kind, targetId: "t" + id, createdAt: "2026-11-03T09:14:00.000Z", readAt, archivedAt: null, snoozedUntil: null, archivable: true });
 const page = (items: InboxItem[]) => ({ kind: "available" as const, items, nextBefore: null });
 
 describe("notifications state", () => {
@@ -16,7 +16,7 @@ describe("notifications state", () => {
   });
   it("an unavailable read keeps the list and flags it", () => {
     const a = applyRead(INITIAL, page([n("1", null)]));
-    expect(applyRead(a, { kind: "unavailable" })).toEqual({ status: "unavailable", items: a.items });
+    expect(applyRead(a, { kind: "unavailable" })).toEqual({ status: "unavailable", items: a.items, muted: [] });
   });
   it("marking reads one item and lowers the count; an already read item is untouched", () => {
     const a = applyRead(INITIAL, page([n("1", null), n("2", "2026-11-03T10:00:00.000Z")]));
@@ -51,7 +51,7 @@ describe("P-2 deadline reminder", () => {
 });
 
 describe("VIZ-OBAVIJESTI the two routes together", () => {
-  const q = (id: string, createdAt: string): InboxItem => ({ id, kind: "questionnaire_opened", targetId: "q" + id, createdAt, readAt: null });
+  const q = (id: string, createdAt: string): InboxItem => ({ id, kind: "questionnaire_opened", targetId: "q" + id, createdAt, readAt: null, archivedAt: null, snoozedUntil: null, archivable: true });
   it("merges newest first and gives the questionnaire its own icon and route", () => {
     const state = applyReads(INITIAL, page([n("1", null)]), page([q("2", "2026-11-04T09:00:00.000Z")]));
     expect(state.items.map((i) => i.id)).toEqual(["2", "1"]);
@@ -64,5 +64,26 @@ describe("VIZ-OBAVIJESTI the two routes together", () => {
     expect(b.status).toBe("ready");
     expect(b.items.map((i) => i.id)).toEqual(["2", "1"]);
     expect(applyReads(a, { kind: "unavailable" }, page([])).status).toBe("unavailable");
+  });
+});
+
+describe("the server's archive in the state", () => {
+  const read = (items: InboxItem[]) => applyRead(INITIAL, page(items));
+  it("archives, snoozes and restores the lines named, nothing else", () => {
+    const a = read([n("1", null), n("2", null)]);
+    const b = applyArchive(a, ["1"], { archivedAt: "2026-12-04T08:00:00.000Z", snoozedUntil: null });
+    expect(b.items.map((i) => i.archivedAt)).toEqual(["2026-12-04T08:00:00.000Z", null]);
+    const c = applyArchive(b, ["1"], { archivedAt: null, snoozedUntil: "2026-12-05T07:00:00.000Z" });
+    expect(c.items[0]).toMatchObject({ archivedAt: null, snoozedUntil: "2026-12-05T07:00:00.000Z" });
+    expect(applyArchive(c, ["1"], { archivedAt: null, snoozedUntil: null }).items).toEqual(a.items);
+  });
+  it("keeps the muted kinds across a read, and a failed mentorship read keeps its lines", () => {
+    const m = { ...n("m", null, "mentorship_opened"), archivable: false };
+    const a = applyMuted(applyReads(INITIAL, page([n("1", null)]), page([]), page([m])), ["comment_posted"]);
+    expect(a.muted).toEqual(["comment_posted"]);
+    const b = applyReads(a, page([n("1", null)]), page([]), { kind: "unavailable" });
+    expect(b.items.map((i) => i.id)).toEqual(["1", "m"]);
+    expect(b.muted).toEqual(["comment_posted"]);
+    expect(entriesOf(b, () => "/x").find((e) => e.id === "m")).toMatchObject({ kind: "mentorship", archivable: false });
   });
 });

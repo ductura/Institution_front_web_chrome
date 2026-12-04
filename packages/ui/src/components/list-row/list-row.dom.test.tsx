@@ -46,5 +46,12 @@ describe("ListRow (7A)", () => {
     // A row without meta, status or action renders only the name.
     expect(rows[1]!.querySelectorAll("span")).toHaveLength(1);
     expect(rows[1]!.querySelector("button")).toBeNull();
+    // The default look keeps the rule between rows.
+    expect(list.hasAttribute("data-look")).toBe(false);
+  });
+
+  it("marks the card look on the list (wave 1)", () => {
+    mount(<ListRows label="Radovi" look="card"><ListRow name="Esej" /></ListRows>);
+    expect(document.querySelector("ul")!.getAttribute("data-look")).toBe("card");
   });
 });

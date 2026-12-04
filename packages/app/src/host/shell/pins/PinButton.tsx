@@ -2,11 +2,12 @@
 
 import { useId } from "react";
 
-import { Button } from "@ductura/ui";
+import { RailArt } from "@ductura/ui";
 
 import { useLocale } from "../../../i18n";
 import { MAX_PINS } from "./pins";
 import { usePins } from "./PinsContext";
+import styles from "./PinButton.module.css";
 
 /**
  * Daniel 3. 12.: pins a work or a course to the side bar, or unpins it. `href` is the route inside the
@@ -22,19 +23,19 @@ export function PinButton({ href, label, className }: { href: string; label: str
   const blocked = !pinned && pins.full;
   return (
     <>
-      <Button
-        tone="secondary"
-        size="small"
-        className={className}
+      {/* A plain button, not the shared Button: the pin is the art alone, with no square in any state (Daniel 4. 12.). */}
+      <button
+        type="button"
+        className={[styles.pin, className].filter(Boolean).join(" ")}
         aria-pressed={pinned}
         aria-label={`${pinned ? text.unpin : text.pin}: ${label}`}
         aria-disabled={blocked || undefined}
         aria-describedby={blocked ? note : undefined}
-        title={blocked ? text.full : undefined}
+        title={blocked ? text.full : pinned ? text.unpin : text.pin}
         onClick={() => { if (!blocked) pins.toggle({ href, label }); }}
       >
-        {pinned ? text.unpin : text.pin}
-      </Button>
+        <RailArt name="pin" className={styles.icon} />
+      </button>
       {blocked ? <span id={note} hidden>{text.full}</span> : null}
     </>
   );

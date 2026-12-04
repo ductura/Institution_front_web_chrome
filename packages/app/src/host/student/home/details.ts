@@ -1,0 +1,58 @@
+// Daniel 4. 12. (9): the instructions a task card opens on, from one read of `student.notice.get` per
+// assignment, made only when the student first opens the card. Nothing is read for the list itself.
+import { useEffect, useState } from "react";
+
+import { readStudentNotice, type StudentNoticeRead } from "../../../../../../src/client/student-notice.ts";
+import { homeText as t } from "./messages.hr";
+
+export type Details =
+  | { kind: "loading" }
+  | { kind: "unavailable" }
+  | { kind: "ready"; instructions: string | null; words: string | null };
+
+/** The word range as one line, or null when the teacher set none. */
+export function wordsLine(min: number | null, max: number | null): string | null {
+  if (min !== null && max !== null) return t.wordsRange.replace("{min}", String(min)).replace("{max}", String(max));
+  if (min !== null) return t.wordsMin.replace("{min}", String(min));
+  if (max !== null) return t.wordsMax.replace("{max}", String(max));
+  return null;
+}
+
+export function detailsOf(read: StudentNoticeRead | null): Details {
+  if (read === null) return { kind: "loading" };
+  if (read.kind !== "available") return { kind: "unavailable" };
+  const text = read.view.instructions.trim();
+  return { kind: "ready", instructions: text === "" ? null : text, words: wordsLine(read.view.wordMin, read.view.wordMax) };
+}
+
+type Reader = (assignmentId: string) => Promise<StudentNoticeRead>;
+const cache = new Map<string, Promise<StudentNoticeRead>>();
+
+/** One read per assignment while the page lives; a failed read is asked again the next time the card opens. */
+export function detailsOnce(assignmentId: string, read: Reader = readStudentNotice): Promise<StudentNoticeRead> {
+  const known = cache.get(assignmentId);
+  if (known) return known;
+  const pending = read(assignmentId).then((result) => {
+    if (result.kind !== "available") cache.delete(assignmentId);
+    return result;
+  });
+  cache.set(assignmentId, pending);
+  return pending;
+}
+
+/** Test seam: forget every read. */
+export function forgetDetails(): void {
+  cache.clear();
+}
+
+/** The card's instructions once it is open; nothing is read while it stays closed. */
+export function useDetails(assignmentId: string, open: boolean): Details {
+  const [read, setRead] = useState<StudentNoticeRead | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    let live = true;
+    void detailsOnce(assignmentId).then((result) => { if (live) setRead(result); });
+    return () => { live = false; };
+  }, [assignmentId, open]);
+  return detailsOf(read);
+}

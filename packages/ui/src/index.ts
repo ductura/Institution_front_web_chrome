@@ -2,6 +2,8 @@ export { Button, type ButtonProps } from "./components/Button";
 export { Card, type CardProps } from "./components/Card";
 export { ListRow, ListRows, type ListRowProps, type ListRowsProps } from "./components/list-row";
 export { SectionPanel, type SectionPanelProps } from "./components/section-panel";
+export { PageFrame, type PageFrameProps } from "./components/page-frame";
+export { PageState, type PageStateProps } from "./components/page-state";
 export { ActionCard, type ActionCardMore, type ActionCardPrimary, type ActionCardProps } from "./components/action-card";
 export { Checkbox, type CheckboxProps } from "./components/Checkbox";
 export { CommandPalette, usePaletteShortcut, type CommandPaletteProps } from "./components/command-palette/CommandPalette";
@@ -19,7 +21,7 @@ export { Popover, type PopoverProps } from "./components/popover";
 export { SourceForm, type SourceFormAction, type SourceFormProps } from "./components/source-form/SourceForm";
 export { type SourceAuthor, type SourceDraft, type SourcePerson, type SourceType } from "./components/source-form/source-fields";
 export { RouteLoading } from "./components/RouteLoading";
-export { SideShell, type SideShellItem, type SideShellProps } from "./components/side-shell";
+export { RailArt, SideShell, type RailIconName, type SideShellItem, type SideShellProps } from "./components/side-shell";
 export { SaveState, type SaveStateProps } from "./components/SaveState";
 export { BLOCKED_TEXT, SAVE_STATES, saveStateContent, type SaveStateName, type SaveTone } from "./components/save-state";
 export { Select, type SelectOption, type SelectProps } from "./components/Select";
@@ -90,7 +92,7 @@ export { AccessDenied, type AccessDeniedLabels, type AccessDeniedProps, type Acc
 export { EditorOnboarding, editorOnboardingMessages } from "./components/onboarding/EditorOnboarding";
 export { ShortcutList, ShortcutListDialog, useShortcutListKey, type ShortcutListDialogProps, type ShortcutListProps } from "./components/shortcut-list/ShortcutList";
 export { opensShortcutList, spokenKeys, visibleGroups, type ShortcutEntry, type ShortcutListGroup } from "./components/shortcut-list/shortcut-list-model";
-export { NotificationBell, announcement as notificationAnnouncement, badgeText as notificationBadgeText, type NotificationBellLabels, type NotificationBellProps, type NotificationEntry, type NotificationGroup, type NotificationKind } from "./components/notifications";
+export { NotificationBell, announcement as notificationAnnouncement, badgeText as notificationBadgeText, type NotificationBellLabels, type NotificationBellProps, type NotificationEntry, type NotificationGroup, type NotificationKind, type NotificationArchive } from "./components/notifications";
 export {
   Wizard, advance as wizardAdvance, finishCheck as wizardFinishCheck, jumpTo as wizardJumpTo, retreat as wizardRetreat,
   setValue as wizardSetValue, startState as wizardStart,

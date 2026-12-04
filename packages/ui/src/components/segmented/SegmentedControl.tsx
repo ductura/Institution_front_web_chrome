@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 
 import styles from "./SegmentedControl.module.css";
 
@@ -24,6 +24,11 @@ export type SegmentedControlProps = {
   readonly value: string | null;
   readonly onChange?: (value: string) => void;
   readonly className?: string;
+  /**
+   * The pressed pill slides to the new choice instead of jumping (Daniel 3 Dec 2026, K1).
+   * Off by default, so the editor, drawn as its prototype, keeps the plain switch.
+   */
+  readonly slide?: boolean;
 };
 
 /**
@@ -31,10 +36,35 @@ export type SegmentedControlProps = {
  * "Pisanje / Kako vidi nastavnik"): a faint pill holding buttons, the pressed
  * one a brighter pill in full ink, so the choice shows in lightness. Each button
  * carries `aria-pressed`; none is a tab, because the choice does not swap panels.
+ * With `slide`, one pad under the buttons moves to the pressed one.
  */
-export function SegmentedControl({ label, options, value, onChange, className }: SegmentedControlProps) {
+export function SegmentedControl({ label, options, value, onChange, className, slide = false }: SegmentedControlProps) {
+  const group = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const root = group.current;
+    if (!slide || root === null) return;
+    const place = () => {
+      const on = root.querySelector<HTMLElement>('button[aria-pressed="true"]');
+      if (on === null) {
+        root.removeAttribute("data-slide");
+        return;
+      }
+      // The first placing is not animated: the pad appears where the choice already is; every later one slides.
+      root.setAttribute("data-slide", root.hasAttribute("data-slide") ? "on" : "set");
+      root.style.setProperty("--pad-x", `${on.offsetLeft}px`);
+      root.style.setProperty("--pad-w", `${on.offsetWidth}px`);
+    };
+    place();
+    if (typeof ResizeObserver === "undefined") return;
+    const watch = new ResizeObserver(place);
+    watch.observe(root);
+    return () => watch.disconnect();
+  }, [slide, value]);
+
   return (
-    <div role="group" aria-label={label} className={[styles.seg, className].filter(Boolean).join(" ")}>
+    <div ref={group} role="group" aria-label={label} className={[styles.seg, className].filter(Boolean).join(" ")}>
+      {slide ? <span className={styles.pad} aria-hidden="true" /> : null}
       {options.map((option) => option.href !== undefined && !option.disabled ? (
         <a key={option.value} href={option.href} aria-label={option.ariaLabel} title={option.title}>{option.label}</a>
       ) : (

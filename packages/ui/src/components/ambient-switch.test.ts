@@ -103,6 +103,12 @@ describe("every choice of a few is the glass switch (VIZ-STAKLO 5/5)", () => {
     ]) expect(block).not.toMatch(/transition/);
   });
 
+  it("slides the pressed pill on the move curve in 300 ms and makes it jump under reduced motion (K1, Daniel 3 Dec 2026)", () => {
+    expect(SEG).toContain("transition: transform 300ms cubic-bezier(.65, 0, .35, 1)");
+    expect(SEG).toMatch(/prefers-reduced-motion: reduce\) \{ \.seg\[data-slide="on"\] > \.pad \{ transition: none; \} \}/);
+    expect(value(decls(SEG, ".pad"), "background")).toBe(value(decls(SEG, '.seg :is(button, a)[aria-pressed="true"]'), "background"));
+  });
+
   it("keeps the switch readable on dark glass-card over the ground (Dizajner: 5.13 and 6.73)", () => {
     const root = decls(GLOBALS, ":root");
     const layer = decls(LAYER, ":root");

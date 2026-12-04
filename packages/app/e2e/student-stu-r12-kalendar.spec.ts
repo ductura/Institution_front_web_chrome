@@ -1,6 +1,7 @@
-// F4-STU-R12 (NF-1 P-14, INVENTAR E-2f, R-49): "Dodaj rokove u kalendar" on the home saves ductura-rokovi.ics
+// F4-STU-R12 (NF-1 P-14, INVENTAR E-2f, R-49): "Dodaj rokove u kalendar" saves ductura-rokovi.ics
 // made in the browser, with the open deadlines only; with every task submitted the button says there is nothing
-// to export. No request leaves for the file. Invented people, courses and ids.
+// to export. No request leaves for the file. Since Daniel 4. 12. it is its own page in the rail's "Ostalo"
+// (/zadaci/rokovi-kalendar), no longer under the home's list. Invented people, courses and ids.
 import { readFile } from "node:fs/promises";
 
 import AxeBuilder from "@axe-core/playwright";
@@ -25,6 +26,8 @@ async function session(page: Page, assignments: unknown[], states: Array<{ assig
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({ json: { courses: [{ id: COURSE, name: "Izmišljeni kolegij, medija", assignments }] } }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({ json: { assignments: states } }));
   await page.route("**/api/v1/notifications/questionnaires", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
+  await page.route("**/api/v1/notifications/mentorship-opened", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
+  await page.route("**/api/v1/notifications/muted-kinds", (route) => route.fulfill({ json: { kinds: [] } }));
   await page.route("**/api/v1/notifications", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
   return seen;
 }
@@ -37,7 +40,8 @@ test("P-14: the open deadlines go to a calendar file made in the browser", async
     task(STARTED, "Sažetak; drugi dio", "2099-12-20T10:00:00.000Z"),
     task(DONE, "Predani izmišljeni rad", "2099-12-01T22:59:00.000Z"),
   ], [{ assignmentId: STARTED, workState: "in_progress" }, { assignmentId: DONE, workState: "submitted" }]);
-  await page.goto("/aplikacija/zadaci");
+  await page.goto("/aplikacija/zadaci/rokovi-kalendar");
+  await expect(page.getByRole("heading", { level: 1, name: "Rokovi u kalendar" })).toBeVisible();
   const button = page.getByRole("button", { name: "Dodaj rokove u kalendar" });
   await expect(button).toBeVisible();
   await expect(button).toHaveAccessibleDescription(/nastaje u Vašem pregledniku i ne šalje se poslužitelju/);
@@ -59,7 +63,7 @@ test("P-14: the open deadlines go to a calendar file made in the browser", async
 
 test("P-14: with every task submitted the button says there is nothing to export", async ({ page }) => {
   await session(page, [task(DONE, "Predani izmišljeni rad", "2099-12-01T22:59:00.000Z")], [{ assignmentId: DONE, workState: "submitted" }]);
-  await page.goto("/aplikacija/zadaci");
+  await page.goto("/aplikacija/zadaci/rokovi-kalendar");
   const button = page.getByRole("button", { name: "Dodaj rokove u kalendar" });
   await expect(button).toHaveAttribute("aria-disabled", "true");
   await expect(button).toHaveAccessibleDescription("Nema rokova za izvoz: svi zadaci su predani.");

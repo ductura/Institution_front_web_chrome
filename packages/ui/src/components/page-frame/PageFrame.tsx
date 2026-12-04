@@ -1,0 +1,34 @@
+import type { ReactNode } from "react";
+
+import styles from "./PageFrame.module.css";
+
+export type PageFrameProps = {
+  /** The page's one h1, centred like the home's hero (Daniel 4. 12.: "Naslov u sredini svugdje"). */
+  title: ReactNode;
+  /** One muted line under the title. */
+  lede?: ReactNode;
+  /** The way back, above the title on the left ("Natrag na zadatke"). */
+  back?: { href: string; label: string };
+  children?: ReactNode;
+};
+
+/**
+ * The student page frame (wave 1 of the unification): one 832 px column, the title in the home's
+ * 30 px display face centred, an optional lede and back link, then the page's own content.
+ */
+export function PageFrame({ title, lede, back, children }: PageFrameProps) {
+  return (
+    <div className={styles.frame}>
+      {back ? (
+        <p className={styles.back}>
+          <a href={back.href}><span aria-hidden="true">← </span>{back.label}</a>
+        </p>
+      ) : null}
+      <header className={styles.head}>
+        <h1 className={styles.title}>{title}</h1>
+        {lede ? <p className={styles.lede}>{lede}</p> : null}
+      </header>
+      {children}
+    </div>
+  );
+}
