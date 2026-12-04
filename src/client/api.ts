@@ -77,6 +77,9 @@ export const AHEAD_OF_PACKAGE: ReadonlySet<string> = new Set([
   // KR-V4-RESOLUTION: the package's commit body names no `resolution` (a revision committed over a conflict,
   // F4-EDI-R05-SRV); the extract's route takes it. A commit without one still goes by the package.
   "evidence.commit.post",
+  // WEB-ROK-V2 (izvadak): the package's plan-state body names no `dues` (ED-CIJELI B103), and its checkpoint
+  // answer is not the extract's union of saved / already_saved / no_saved_revision; the extract's routes take both.
+  "work.plan.state.put", "work.checkpoints.post",
 ]);
 
 /** contracts 3.0.0 refuses an absent query for a GET with a query schema; its own client sends `input.query ?? {}`. */
