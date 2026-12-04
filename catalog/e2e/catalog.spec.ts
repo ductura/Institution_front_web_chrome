@@ -68,19 +68,33 @@ test("a busy text field takes no input, a normal one does", async ({ page }) => 
 
 for (const theme of THEMES) {
   test.describe(`${theme} shell`, () => {
-    test("shows every component in all five states, on the shell and on the white sheet", async ({ page }) => {
-      const foreign = await open(page, theme, 1440);
-      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-      for (const name of [...COMPONENTS, ...ADDITIONAL_COMPONENTS]) {
+    // One test per region (main red on cc552fe5: the single walk over every region ran out of its
+    // 30 s on the glass dark shell); the checks are the same, each region has its own time.
+    for (const name of [...COMPONENTS, ...ADDITIONAL_COMPONENTS]) {
+      test(`shows ${name} in all five states, on the shell and on the white sheet`, async ({ page }) => {
+        await open(page, theme, 1440);
+        await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
         const section = page.getByRole("region", { name, exact: true });
         await expect(section.locator(".sheet[data-sheet-theme=light]")).toHaveCount(1);
         await expect(section.locator(":scope > div > dl > div > dt")).toHaveText([...CATALOG_STATES, ...CATALOG_STATES]);
-      }
-      for (const name of SCREENS) {
+      });
+    }
+
+    for (const name of SCREENS) {
+      test(`shows the ${name} screen in all five states, on the shell only`, async ({ page }) => {
+        await open(page, theme, 1440);
+        await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
         const section = page.getByRole("region", { name, exact: true });
         await expect(section.locator(".sheet")).toHaveCount(0);
         await expect(section.locator(":scope > div > dl > div > dt")).toHaveText([...CATALOG_STATES]);
-      }
+      });
+    }
+
+    test("shows no saved state and asks nothing of another host", async ({ page }) => {
+      const foreign = await open(page, theme, 1440);
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      // Every region is drawn before the requests are counted, as in the walk over all of them.
+      for (const name of [...COMPONENTS, ...ADDITIONAL_COMPONENTS, ...SCREENS]) await expect(page.getByRole("region", { name, exact: true })).toHaveCount(1);
       await expect(page.getByText(/^Spremljeno$/)).toHaveCount(0);
       expect(foreign).toEqual([]);
     });
