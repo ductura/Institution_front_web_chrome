@@ -1,6 +1,6 @@
-// ED-CIJELI: the box "Sadržaj na listu" carries the caption "{vrsta rada}, {ustanova}" under its heading (prototype
-// `.tkind`). The kind is the assignment's work type, the institution is the one of the session. A part that is
-// missing is left out; the parts are joined by a comma, never a dot. Invented assignment, invented server.
+// ED-CIJELI: the box "Sadržaj na listu" opens with the caption "{vrsta rada} · {ustanova}" above its heading, as the
+// prototype's `.tkind` (features.js; the editor follows the prototype, Daniel 3. 12.). The kind is the assignment's
+// work type, the institution is the one of the session; a part that is missing is left out. Invented assignment, invented server.
 import { skipGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
 
@@ -38,18 +38,17 @@ test("the contents on the sheet is captioned with the kind of work and the insti
   await server(page, { workType: "seminar_paper" });
   const box = await showToc(page);
   const caption = box.locator("p").first();
-  await expect(caption).toHaveText("Seminarski rad, Izmišljeni fakultet");
-  // It stands under the heading "Sadržaj" and above the lines.
+  await expect(caption).toHaveText("Seminarski rad · Izmišljeni fakultet");
+  // It stands above the heading "Sadržaj", as the prototype's `.tkind` does.
   const heading = await box.getByRole("heading", { name: "Sadržaj" }).boundingBox();
   const line = await caption.boundingBox();
-  expect(line!.y).toBeGreaterThanOrEqual(heading!.y + heading!.height - 1);
-  await expect(box).not.toContainText("·");
+  expect(line!.y + line!.height).toBeLessThanOrEqual(heading!.y + 1);
 });
 
 test("another kind gives its own name; the faculty is not a separate line", async ({ page }) => {
   await server(page, { workType: "bachelor_thesis" });
   const box = await showToc(page);
-  await expect(box.getByText("Završni rad, Izmišljeni fakultet", { exact: true })).toBeVisible();
+  await expect(box.getByText("Završni rad · Izmišljeni fakultet", { exact: true })).toBeVisible();
   await expect(box.getByText("Izmišljeni fakultet", { exact: true })).toHaveCount(0);
 });
 

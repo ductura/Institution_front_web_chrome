@@ -72,11 +72,13 @@ async function press(page: Page, name: string) {
 /** ED-PROTO-JEDNAKO (H1): the top bar has no "Povijest" button; the history opens from "Povijest rada" in the toolbar's Prikaz menu. */
 async function openHistory(page: Page) {
   const view = page.locator('[data-editor-chrome] button[data-tool="view"]');
-  if (!(await view.isVisible())) {
-    await page.locator('[data-student-tools] [data-toolbar-action="more"]').press("Enter");
-    await expect(view).toBeVisible();
+  if (await view.isVisible()) {
+    await view.press("Enter");
+  } else {
+    // Folded by the prototype's fit() (ED-CIJELI): Više is a menu, Prikaz one of its items.
+    await page.getByRole("toolbar").first().getByRole("button", { name: "Više", exact: true }).press("Enter");
+    await page.getByRole("menu", { name: "Više", exact: true }).getByRole("menuitem", { name: /^Prikaz ›/u }).press("Enter");
   }
-  await view.press("Enter");
   await page.getByRole("menuitem", { name: "Povijest rada" }).click();
 }
 
