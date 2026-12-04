@@ -112,6 +112,15 @@ describe("MentorMount", () => {
     expect(html).toContain("data-consult-panel");
     expect(html).toContain("Kako mentor radi");
   });
+  // Prototype right.js `vRad` (radTop + the Mentor i predaja sections): the Mentor tab is the MentorCard, and the
+  // consultations are one of its parts, not the tab's whole content.
+  it("mounts the MentorCard, with the consultations as its consult part", () => {
+    const mount = readFileSync(join(import.meta.dirname, "MentorMount.tsx"), "utf8");
+    expect(mount).toMatch(/<MentorCard role="student"[^]*?consult=\{<ConsultPanel /);
+    const html = renderToStaticMarkup(createElement(MentorMount, { documentId: "izmisljeni-dokument-1", submitted: false, editor: null }));
+    expect(html.indexOf("data-mentor-card")).toBeGreaterThanOrEqual(0);
+    expect(html.indexOf("data-mentor-card")).toBeLessThan(html.indexOf("data-consult-panel"));
+  });
   // ED-35 (Daniel, Ductus#2058): the student must see the working criteria; without the call the card only says "nedostupno".
   it("gives the student's consultations the read of the working criteria", () => {
     const mount = readFileSync(join(import.meta.dirname, "MentorMount.tsx"), "utf8");
@@ -122,7 +131,7 @@ describe("MentorMount", () => {
     const work = readFileSync(join(import.meta.dirname, "..", "..", "student", "WorkEditorPage.tsx"), "utf8");
     expect(work).toMatch(/import \{ MentorMount \} from "\.\.\/editor\/right\/MentorMount"/);
     // ED-60 (Ductus#2058 c.7185479035): the teacher's direct-edit setting sits between the card and the round's actions.
-    expect(work).toMatch(/work: \(\{ editor, assignmentId: id, documentId, submitted \}\) => <>\s*<MentorMount editor=\{editor\} assignmentId=\{id\} documentId=\{documentId\} submitted=\{submitted\} \/>\s*(?:\{\/\*[^]*?\*\/\}\s*)?<DirectEditSettingHost [^>]*\/>\s*<RevisionActionsHost /);
+    expect(work).toMatch(/work: \(\{ editor, assignmentId: id, documentId, submitted \}\) => <>\s*<MentorMount editor=\{editor\} assignmentId=\{id\} documentId=\{documentId\} submitted=\{submitted\}[^]*?\/>\s*(?:\{\/\*[^]*?\*\/\}\s*)?<DirectEditSettingHost [^>]*\/>\s*<RevisionActionsHost /);
   });
 });
 

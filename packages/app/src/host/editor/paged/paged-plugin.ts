@@ -11,19 +11,29 @@ export type Drawn = { readonly breaks: readonly Break[]; readonly pages: number;
 
 const NONE: Drawn = { breaks: [], pages: 0, align: "center" };
 
-/** One gap: the foot of the page that ends, with its number, then the space before the next page. */
-export function gapElement(page: number | null, align: Drawn["align"], doc: Document = document): HTMLElement {
+/**
+ * One gap (prototype pages.js `gapEl`): the foot of the page that ends (`.pgb-f`, with its number), the band of the
+ * ground between two sheets (`.pgb-g`), and the head of the next page (`.pgb-h`). `end` is the last foot only.
+ */
+export function gapElement(page: number | null, align: Drawn["align"], doc: Document = document, end = false): HTMLElement {
   const gap = doc.createElement("div");
   gap.className = GAP_CLASS;
   gap.contentEditable = "false";
   gap.setAttribute("aria-hidden", "true");
   gap.dataset.align = align;
+  if (end) gap.dataset.end = "";
   const foot = doc.createElement("span");
-  foot.textContent = page === null ? "" : String(page);
-  gap.append(foot);
+  foot.className = `${GAP_CLASS}__f`;
+  const number = doc.createElement("b");
+  number.textContent = page === null ? "" : String(page);
+  foot.append(number);
+  const band = doc.createElement("span");
+  band.className = `${GAP_CLASS}__g`;
+  const head = doc.createElement("span");
+  head.className = `${GAP_CLASS}__h`;
+  gap.append(foot, band, head);
   return gap;
 }
-
 export function pagedPlugin(): Plugin<Drawn> {
   return new Plugin<Drawn>({
     key: PAGED_KEY,
@@ -43,7 +53,7 @@ export function pagedPlugin(): Plugin<Drawn> {
         const size = state.doc.content.size;
         const widgets = drawn.breaks.map((b) => Decoration.widget(Math.max(0, Math.min(b.pos, size)),
           () => gapElement(b.page - 1, drawn.align), { side: -1, key: `page-${b.page}`, ignoreSelection: true }));
-        widgets.push(Decoration.widget(size, () => gapElement(drawn.pages, drawn.align), { side: 1, key: "page-end", ignoreSelection: true }));
+        widgets.push(Decoration.widget(size, () => gapElement(drawn.pages, drawn.align, document, true), { side: 1, key: "page-end", ignoreSelection: true }));
         return DecorationSet.create(state.doc, widgets);
       },
     },

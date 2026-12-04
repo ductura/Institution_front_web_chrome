@@ -1,6 +1,9 @@
-/* ED-71: "Sadržaj na listu" (prototype editor.css .tocbox, .tocl). */
+/* ED-71: "Sadržaj na listu" (prototype editor.css .tocbox 244-247, #toc .tocl / .tpn 806). Line 1.5 as the prototype's body,
+   not the sheet's 1.7 (the prototype's `#toc` is not inside the text). */
 .box {
   font-family: var(--ff-ui);
+  font-size: 13.5px;
+  line-height: 1.5;
   border: 1px solid var(--rule-2);
   border-radius: var(--radius);
   padding: 14px 16px;
@@ -11,7 +14,8 @@
   font-family: var(--ff-display);
   font-size: 17px;
   font-weight: 600;
-  margin: 0 0 4px;
+  line-height: 1.5;
+  margin: 10px 0 4px;
 }
 
 .list {
@@ -22,7 +26,7 @@
 
 .line {
   display: flex;
-  gap: 8px;
+  gap: 0.26em;
   width: 100%;
   text-align: left;
   padding: 3px 4px;
@@ -44,22 +48,53 @@
   outline-offset: 1px;
 }
 
+/* The chapter is flush (`.tocl`), the subchapter 22 px in (`.tocl.l3`). */
 .l2 {
-  padding-left: 22px;
+  padding-left: 4px;
 }
 
 .l3 {
-  padding-left: 40px;
+  padding-left: 22px;
 }
 
 .number {
   flex: none;
-  min-width: 2.5em;
   font-variant-numeric: tabular-nums;
+}
+
+/* The words take the line and the page number stays at its end (`#toc .tocl span`, `.tpn`). */
+.text {
+  flex: 1;
+  text-align: left;
+}
+
+.page {
+  font-style: normal;
+  color: var(--ink-2);
+  padding-left: 12px;
 }
 
 .note {
   font-size: 12px;
+  line-height: 1.5;
   color: var(--ink-3);
   margin: 8px 0 0;
+}
+
+.tkind {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-3);
+}
+
+/* `#sheet.pg #toc`: on the paged sheet the contents is a page of its own, with no frame (editor.css 788). */
+:global(article[data-paged]) .box {
+  min-height: var(--pg-h);
+  box-sizing: border-box;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  background: none;
+  border-radius: 0;
 }

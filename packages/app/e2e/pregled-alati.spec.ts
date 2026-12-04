@@ -37,6 +37,8 @@ test("ED-74: Pregled lists numbers without a source and mixed notation, and a ro
   await page.keyboard.press("Control+Home");
 
   await page.getByRole("tab", { name: /Pregled/ }).click();
+  // The group opens on its first screen, where the row of views is folded under "Svi alati pregleda" (the prototype's).
+  await page.getByText("Svi alati pregleda", { exact: true }).click();
   const pregled = page.locator("[data-pregled]");
   await pregled.getByRole("button", { name: "Cijeli rad", exact: true }).click();
 

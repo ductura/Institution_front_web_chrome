@@ -3,10 +3,12 @@
 // ED-84: umetanje tablice u studentskom editoru (samo v4). `useTableHost` otvara dijalog za „Tablica…” i umeće
 // tablicu kroz `insertTable`; v3 rad i rad koji se ne može uređivati dobivaju isključenu stavku s razlogom.
 import type { Editor } from "@tiptap/core";
-import { useCallback, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
-import type { TableInput } from "../../../../../editor-core/src/editor/extensions-v4.ts";
+import { validBlockAtom, type TableInput } from "../../../../../editor-core/src/editor/extensions-v4.ts";
 import { TableDialog } from "./TableDialog.tsx";
+import { TableSelectionBar } from "./TableSelectionBar.tsx";
+import { parsePastedTable, pastedTableNotice } from "./paste-table.ts";
 import { insertTable, tableAvailability, type TableAvailability } from "./table-commands.ts";
 
 export type TableHostApi = {
@@ -22,6 +24,24 @@ export function useTableHost(editor: Editor | null, schemaVersion: number | unde
   const available = useRef(availability.enabled);
   available.current = availability.enabled;
   const [opened, setOpened] = useState(false);
+  const [notice, setNotice] = useState("");
+
+  // ED-CIJELI (C-60): a table pasted from Excel or Word becomes a table block (v4 only), as in the prototype.
+  useEffect(() => {
+    if (!editor || editor.isDestroyed || !availability.enabled) return undefined;
+    const dom = editor.view.dom;
+    const onPaste = (event: Event) => {
+      const data = (event as ClipboardEvent).clipboardData;
+      if (!data || !available.current || editor.isDestroyed) return;
+      const rows = parsePastedTable(data.getData("text/html") || "", data.getData("text/plain") || "");
+      if (!rows || !validBlockAtom("table", { stripes: false, landscape: false, rows, header: false })) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (insertTable(editor, { rows, header: false })) setNotice(pastedTableNotice(rows));
+    };
+    dom.addEventListener("paste", onPaste, true);
+    return () => dom.removeEventListener("paste", onPaste, true);
+  }, [editor, availability.enabled]);
 
   const open = useCallback(() => {
     if (!available.current) return false;
@@ -35,6 +55,10 @@ export function useTableHost(editor: Editor | null, schemaVersion: number | unde
     if (applied) setOpened(false);
     return applied;
   };
-  const dialog = opened ? <TableDialog open onConfirm={confirm} onClose={close} /> : null;
+  const dialog = <>
+    <TableSelectionBar editor={editor} schemaVersion={schemaVersion} />
+    {opened ? <TableDialog open onConfirm={confirm} onClose={close} /> : null}
+    {notice !== "" && <p role="status" style={{ position: "absolute", inlineSize: 1, blockSize: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>{notice}</p>}
+  </>;
   return { availability, open, dialog };
 }

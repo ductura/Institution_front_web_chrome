@@ -19,6 +19,8 @@ export const tableHr = {
   cancel: "Odustani",
   disabledSchema: "Tablica traži rad u novom obliku dokumenta.",
   disabledReadOnly: "Rad se ne može uređivati.",
+  barCell: (row: number, column: number) => `Odabrana ćelija: ${row}. redak, ${column}. stupac. Kliknite drugu ćeliju za odabir.`,
+  barRefused: "Dokument ne prihvaća ovu izmjenu tablice. Ništa nije promijenjeno.",
   chartBar: "Grafikon iz tablice: stupci",
   chartLine: "Grafikon iz tablice: linija",
   chartColumn: (column: number) => `Stupac ${column}`,

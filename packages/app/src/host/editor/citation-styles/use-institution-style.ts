@@ -4,16 +4,18 @@
 // student.text-check-config.get (field citationStyle). Display only: the student does not choose, and the
 // style comes from the session, so there is no institution to pass. Three outcomes, kept apart:
 //  - style: the institution's style;
-//  - fallback: the id is not available here (e.g. fusnote), the default FPZG style is used;
+//  - footnote (ED-CIJELI C-63): the footnote system (fusnote); notes are numbered over citations and formatted with the FPZG style;
+//  - fallback: the id is not available here, the default FPZG style is used;
 //  - error: the read failed (not "no data"); the consumer shows its own note and keeps FPZG.
 import { useEffect, useState } from "react";
 
 import { createApi } from "../../../../../../src/client/api.ts";
 import type { CitationStyle } from "../../../../../editor-core/src/document/citation/index.ts";
-import { citationStyleOf, DEFAULT_STYLE_ID, isStyleId, type StyleId } from "./catalog";
+import { citationStyleOf, DEFAULT_STYLE_ID, FOOTNOTE_STYLE_ID, isStyleId, type StyleId } from "./catalog";
 
 export type InstitutionStyle =
   | { readonly kind: "style"; readonly id: StyleId; readonly style: CitationStyle }
+  | { readonly kind: "footnote"; readonly style: CitationStyle }
   | { readonly kind: "fallback"; readonly id: StyleId; readonly style: CitationStyle }
   | { readonly kind: "error" };
 
@@ -38,6 +40,7 @@ export async function readInstitutionStyle(call: StyleCall, assignmentId: string
   if (typeof answer.body !== "object" || answer.body === null) return { kind: "error" };
   const id = (answer.body as { citationStyle?: unknown }).citationStyle;
   if (isStyleId(id)) return { kind: "style", id, style: citationStyleOf(id)! };
+  if (id === FOOTNOTE_STYLE_ID) return { kind: "footnote", style: citationStyleOf(DEFAULT_STYLE_ID)! };
   return fallback();
 }
 

@@ -14,6 +14,7 @@
  * Nothing here sends text by itself.
  */
 
+import { useHelpViewRequest } from "./help/help-request";
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import type { Editor } from "@tiptap/react";
 
@@ -22,7 +23,7 @@ import { useOnline } from "@/client/online-status";
 import type { SessionMark } from "@/client/session-marks";
 import loadAlert from "@/components/shell/LoadAlert.module.css";
 import SessionObserver from "@/components/shell/SessionObserver";
-import { messagesHr as t } from "@/lib/i18n/messages.hr";
+import { editorHelpHr, messagesHr as t } from "@/lib/i18n/messages.hr";
 
 import EditorPage, { SheetNote } from "./EditorPage";
 import { openFailureExit, openFailureText, type OpenFailure } from "./open-failure";
@@ -32,11 +33,11 @@ import type { FootnoteDialogComponent } from "./footnotes/useV3EditorDialogs";
 import EditorCommands from "./commands/EditorCommands";
 import { LocalDocumentProvider, LocalEditor, useLocalEditor, useLocalPending, useLocalSaveRead, useLocalSavingOnDevice, useLocalSignedOut, useLocalSubmitted } from "./LocalDocument";
 import { offlineWaitingText, reconnectShown, reconnectText } from "./save-level";
-import { EditorHelpDialogs, HelpLevelRow, useEditorHelp, type EditorHelpView } from "./help/EditorHelp";
+import { EditorHelpDialogs, useEditorHelp, type EditorHelpView } from "./help/EditorHelp";
 import { EditorHelpMenu } from "./help/EditorHelpMenu";
+import helpStyles from "./help/EditorHelp.module.css";
 import editorLayoutStyles from "./layout/Layout.module.css";
 import { EditorNotices } from "./help/EditorNotices";
-import helpStyles from "./help/EditorHelp.module.css";
 import { AssistantComingSoonCard } from "./assistant/coming-soon/AssistantComingSoonCard";
 import { EditorSourceProofs } from "./sources/proofs/editor-source-proofs";
 import StatusBar from "./StatusBar";
@@ -87,6 +88,10 @@ export type HostSections = {
   footer?: (ctx: HostSectionContext) => ReactNode;
   /** ED-71: what the host shows on the sheet above the text (prototype `#toc`, "Sadržaj na listu"). */
   sheetTop?: (ctx: HostSectionContext) => ReactNode;
+  /** ED-CIJELI: what the host shows on the sheet under the text (prototype `#fnlist`, `#bib`: the notes and "Literatura"). */
+  sheetBottom?: (ctx: HostSectionContext) => ReactNode;
+  /** ED-CIJELI D38: the notes of the chapter under the cursor, in the "Uz tekst" layout of the right panel. */
+  hints?: (ctx: HostSectionContext) => ReactNode;
 };
 
 export type OpenRead =
@@ -298,6 +303,8 @@ function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, 
   const reconnected = useReconnected(online, pending, pending === 0 || (state === "SYNCED" && receiptVerified));
   const help = useEditorHelp();
   const [view, setView] = useState<EditorHelpView | null>(null);
+  // ED-CIJELI B42: the Upute group opens the Pomoc dialog (writing view) through a request.
+  useHelpViewRequest(setView);
   const [guideTarget, setGuideTarget] = useState<HTMLDivElement | null>(null);
   const workPartsKey = `ductura.editor.work-parts:${JSON.stringify([scope, documentId])}`;
   const trailingTools = <>
@@ -305,7 +312,7 @@ function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, 
     {!signedOut && <WorkPrintExport documentId={documentId} title={title} renderPdf={renderPdf} open={printOpen} onOpenChange={setPrintOpen} overlayTarget={guideTarget} />}
   </>;
   return (
-    <EditorPanelLayout title={title} headerNote={headerNote} focusInTools={Boolean(toolbar)} leftSections={typeof leftSections === "function" ? leftSections({ documentId }) : leftSections}
+    <EditorPanelLayout title={title} aboveTitle={hostSections?.sheetTop?.(ctx)} headerNote={headerNote} focusInTools={Boolean(toolbar)} leftSections={typeof leftSections === "function" ? leftSections({ documentId }) : leftSections}
       header={<>
         <a className={editorLayoutStyles.skipEditor} href="#tekst-rada" onClick={(event) => {
           if (!editor || editor.isDestroyed || !editor.isEditable) return;
@@ -325,11 +332,11 @@ function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, 
       status={<StatusBarLive evidence length={length} online={saveSummary ? online : undefined} pending={pending} liveWords={Boolean(statusExtra)}
         onRecorded={() => setView("recorded")}
         trailing={submitted || signedOut ? null : statusTrailing}>{statusExtra}</StatusBarLive>}
-      rightSections={{ sources: <>{literature?.({ documentId })}<EditorSourceProofs assignmentId={assignmentId} documentId={documentId} bibliography={!literature} /></>,
+      rightSections={{ sources: literature ? <EditorSourceProofs assignmentId={assignmentId} documentId={documentId} bibliography={false}>{literature({ documentId })}</EditorSourceProofs> : <EditorSourceProofs assignmentId={assignmentId} documentId={documentId} />,
         comments: hostSections?.comments ? hostSections.comments(ctx) : <CommentPanel documentId={documentId} session={session} />,
         review: hostSections?.review?.(ctx),
         assistant: hostSections?.assistant ? hostSections.assistant(ctx) : <AssistantComingSoonCard />,
-        footer: hostSections?.footer?.(ctx) }}
+        footer: hostSections?.footer?.(ctx), hints: hostSections?.hints?.(ctx) }}
       renderWork={(closeDrawer) => <>
         {!signedOut && <SubmissionRehearsal editor={editor} assignmentId={assignmentId} documentId={documentId}
           sessionTag={session.tag} session={session} onJumpToDocument={closeDrawer}
@@ -337,15 +344,14 @@ function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, 
         <RevisionPanel documentId={documentId} assignmentId={assignmentId} session={session} />
         {/* F4-PM1-R12B: the cover's data, kept on a v4 work as a coverSet step (contract v4 §9, point 7). */}
         <CoverCardMount editor={editor} schemaVersion={schemaVersion} readOnly={submitted || signedOut} />
-        <HelpLevelRow level={help.level} onChange={() => { closeDrawer(); setView("writing"); }} />
         {hostSections?.work?.(ctx)}
       </>}>
       <EditorNotices notices={!online
         ? [{ kind: "offline", savingLocally, resumesSync: true, waiting: pending ? offlineWaitingText(pending) : null }]
         : reconnected ? [{ kind: "reconnected", sending: reconnectText(pending) }] : []} />
-      {hostSections?.sheetTop?.(ctx)}
       <span id="tekst-rada" tabIndex={-1} />
       <LocalEditor lastSignedAt={lastSignedAt} />
+      {hostSections?.sheetBottom?.(ctx)}
       {triggers ? triggers({ documentId }) : <TriggerPopover editor={editor} />}
       <EditorHelpDialogs view={view} onClose={() => setView(null)} help={help} documentId={documentId} assignmentId={assignmentId}
         fresh={phase === "ready" && editor?.isEmpty}

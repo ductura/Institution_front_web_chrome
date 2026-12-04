@@ -44,25 +44,29 @@ export type EffectiveStyle = {
   label: string | null;
   /** Why the default FPZG style is shown instead, or null. */
   note: string | null;
+  /** ED-CIJELI (C-63): the footnote system: citations are numbered notes, listed under "Bilješke". */
+  footnote: boolean;
 };
 
 const defaultStyle = (): CitationStyle => citationStyleOf(DEFAULT_STYLE_ID)!;
 
 /** FPZG without a note: shown when there is no assignment to read an institution style for. */
-export const defaultEffectiveStyle = (): EffectiveStyle => ({ style: defaultStyle(), id: DEFAULT_STYLE_ID, label: null, note: null });
+export const defaultEffectiveStyle = (): EffectiveStyle => ({ style: defaultStyle(), id: DEFAULT_STYLE_ID, label: null, note: null, footnote: false });
 
 /** Maps the three outcomes of the style read to what is shown; a failed read never changes the list to "no data". */
 export function effectiveStyle(read: InstitutionStyleRead): EffectiveStyle {
   const fpzg = { style: defaultStyle(), id: DEFAULT_STYLE_ID };
   switch (read.kind) {
     case "style":
-      return { style: read.style, id: read.id, label: `${citationStyleText.label}: ${styleNameOf(read.id)} (${citationStyleText.setting})`, note: null };
+      return { style: read.style, id: read.id, label: `${citationStyleText.label}: ${styleNameOf(read.id)} (${citationStyleText.setting})`, note: null, footnote: false };
+    case "footnote":
+      return { style: read.style, id: DEFAULT_STYLE_ID, label: `${citationStyleText.label}: ${citationStyleText.footnoteName} (${citationStyleText.setting})`, note: citationStyleText.footnoteBasis, footnote: true };
     case "fallback":
-      return { ...fpzg, label: null, note: citationStyleText.unavailableStyle };
+      return { ...fpzg, label: null, note: citationStyleText.unavailableStyle, footnote: false };
     case "error":
-      return { ...fpzg, label: null, note: citationStyleText.readFailed };
+      return { ...fpzg, label: null, note: citationStyleText.readFailed, footnote: false };
     case "loading":
-      return { ...fpzg, label: null, note: citationStyleText.loading };
+      return { ...fpzg, label: null, note: citationStyleText.loading, footnote: false };
   }
 }
 
@@ -101,7 +105,14 @@ export function toSource(raw: Record<string, unknown>): Source | null {
   }
 }
 
-type Cited = { sourceId: string; locator: string | undefined };
+type Cited = { sourceId: string; locator: string | undefined; via: string | undefined };
+
+/** ED-CIJELI (prototype app.js citeInner): "(Bell, 1973, cit. prema Autor, 2020)"; the brackets of the style stay outside. */
+export function withVia(line: string, via: string | undefined): string {
+  if (via === undefined || via.trim() === "") return line;
+  const wrapped = /^([([])(.*)([)\]])$/s.exec(line);
+  return wrapped ? `${wrapped[1]}${via}, cit. prema ${wrapped[2]}${wrapped[3]}` : `${via}, cit. prema ${line}`;
+}
 
 function citationsOf(doc: Json | null | undefined): Cited[] {
   const out: Cited[] = [];
@@ -109,7 +120,8 @@ function citationsOf(doc: Json | null | undefined): Cited[] {
     if (node.type === "citation") {
       if (typeof node.attrs?.sourceId === "string") {
         const locator = node.attrs.locator;
-        out.push({ sourceId: node.attrs.sourceId, locator: typeof locator === "string" ? locator : undefined });
+        const via = node.attrs.via;
+        out.push({ sourceId: node.attrs.sourceId, locator: typeof locator === "string" ? locator : undefined, via: typeof via === "string" ? via : undefined });
       }
       return;
     }
@@ -188,10 +200,10 @@ export function styledLiterature(doc: Json | null | undefined, style: CitationSt
       entries.push({ sourceId, number, text: line });
     }
     const citations: StyledCitation[] = [];
-    cites.forEach(({ sourceId, locator }, index) => {
+    cites.forEach(({ sourceId, locator, via }, index) => {
       const number = numbers.get(sourceId);
       const line = number === undefined ? null : safely(() => formatNumericCitation(number, style, locator));
-      if (line !== null) citations.push({ index, sourceId, text: line });
+      if (line !== null) citations.push({ index, sourceId, text: withVia(line, via) });
     });
     return { entries, citations, unformatted, orphanCitations };
   }
@@ -202,10 +214,10 @@ export function styledLiterature(doc: Json | null | undefined, style: CitationSt
   const withSuffix = new Map(ordered.map(({ sourceId, ...rest }) => [sourceId, rest as Source]));
   const entries: StyledEntry[] = ordered.map(({ sourceId, ...rest }) => ({ sourceId, text: formatBibliographyEntry(rest as Source, style) }));
   const citations: StyledCitation[] = [];
-  cites.forEach(({ sourceId, locator }, index) => {
+  cites.forEach(({ sourceId, locator, via }, index) => {
     const source = withSuffix.get(sourceId);
     const line = source === undefined ? null : safely(() => formatCitationInText(source, style, locator));
-    if (line !== null) citations.push({ index, sourceId, text: line });
+    if (line !== null) citations.push({ index, sourceId, text: withVia(line, via) });
   });
   return { entries, citations, unformatted, orphanCitations };
 }

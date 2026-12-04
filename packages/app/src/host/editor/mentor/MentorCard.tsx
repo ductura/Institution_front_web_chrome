@@ -12,7 +12,7 @@ import type { WorkMessage } from "../../../../../../src/client/work-messages";
 import type { WorkMilestone } from "../../../../../../src/client/work-milestones";
 
 import styles from "./Mentor.module.css";
-import { absStatus, badgeCount, badgeText, nextStageLine, prepText, stateView, type ActionId, type PrepInput, type Role, type WorkState } from "./mentor-model";
+import { absStatus, badgeCount, consentLine, type ConsentLine, badgeText, nextStageLine, prepText, stateView, type ActionId, type PrepInput, type Role, type WorkState } from "./mentor-model";
 import { mentorCardHr as t } from "./messages.hr";
 
 /** `undefined` = still reading; `null` = the server does not give it. */
@@ -38,6 +38,14 @@ export type MentorCardProps = {
   prepPanel?: ReactNode;
   /** ED-113: "Kostur za obranu" (DefensePanel), mounted by the caller beside the preparation. */
   defense?: ReactNode;
+  /** D22: the mentor's consent as the server holds it; `undefined` = still reading, `null` = unreadable. */
+  consent?: Read<ConsentLine>;
+  /** ED-CIJELI (mentor3.js:176 m2bar): "Podrijetlo teksta", drawn only when the caller wires it. */
+  onOrigin?: () => void;
+  /** ED-CIJELI (D36): the single "Usporedi s …" menu, mounted by the caller. */
+  compare?: ReactNode;
+  /** ED-CIJELI (D34, mentor3.js:176): "Pregled runde", the teacher's, drawn only when wired. */
+  onRound?: () => void;
   onAction?: (action: ActionId) => void;
   onOpenAbstract?: () => void;
   onCopyPrep?: (text: string) => Promise<boolean>;
@@ -74,6 +82,13 @@ export function MentorCard(p: MentorCardProps) {
         )}
         {next !== null && <p className={styles.line}>{next}</p>}
       </section>
+      {(p.onOrigin !== undefined || p.compare !== undefined || (p.role === "teacher" && p.onRound !== undefined)) && (
+        <div className={styles.row} role="toolbar" aria-label={t.toolbar}>
+          {p.onOrigin && <Button size="dense" tone="secondary" onClick={p.onOrigin}>{t.origin}</Button>}
+          {p.compare}
+          {p.role === "teacher" && p.onRound && <Button size="dense" tone="secondary" onClick={p.onRound}>{t.round}</Button>}
+        </div>
+      )}
       {p.said}
       {p.consult}
       <Details className={styles.rpd} summary={t.prep.title}>
@@ -92,10 +107,16 @@ export function MentorCard(p: MentorCardProps) {
       <Details className={styles.rpd} summary={t.how.title}>
         <p>{p.howText === undefined ? t.stateLoading : p.howText === null ? t.how.unavailable : p.howText.trim() === "" ? t.how.empty : p.howText}</p>
       </Details>
+      {p.consent !== undefined && <ConsentRow role={p.role} consent={p.consent} />}
       <div className={styles.abs}>
-        <span>{t.abs.title}: {absStatus(p.words)} · {t.abs.where}</span>
+        <span>{t.abs.title}: {absStatus(p.words)}, {t.abs.where}</span>
         {p.onOpenAbstract && <Button tone="secondary" size="dense" onClick={p.onOpenAbstract}>{t.abs.open}</Button>}
       </div>
     </div>
   );
+}
+
+function ConsentRow({ role, consent }: { role: Role; consent: ConsentLine }) {
+  const line = consentLine(role, consent);
+  return <p className={styles.line} data-consent-row="">{line.ok ? "\u2713 " : "! "}{t.consent.title}: {line.text}</p>;
 }

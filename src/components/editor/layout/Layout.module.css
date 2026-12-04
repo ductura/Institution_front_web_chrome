@@ -1,8 +1,15 @@
 /* WEB-6A (E§1, INVENTAR 1.5 and 1.6): the editor's regions and their breakpoints. */
 /* Glass, VIZ-STAKLO 4/5 and 5/5: the frame paints the ground with the light fields (prototype.css); the bars
    are glass-bar, the rail and the panel glass-panel over it; the sheet stays opaque. The layout is unchanged. */
-.app { display: flex; flex-direction: column; height: 100dvh; background: var(--ambient), var(--ground); background-attachment: fixed; color: var(--ink); }
-.top { position: relative; z-index: 2; isolation: isolate; flex: none; display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 14px; background: var(--glass-fill), var(--glass-bar); border-bottom: 1px solid var(--glass-rim); box-shadow: var(--glass-sheen); }
+/* ED-CIJELI: the prototype's ground is flat (editor.css body: background var(--ground)), with no light fields. */
+.app { display: flex; flex-direction: column; height: 100dvh; background: var(--ground); color: var(--ink); }
+/* Piksel po piksel kao prototip (editor.css .top): 48 px od ruba do ruba, ground --chrome, rub --rule-2. Uvlaku od 14 px i razmake
+   nosi sama traka (WorkspaceTopBar), a gumbi ≡ i ▥ imaju vlastite margine, pa traka ide do ruba. Rub je ::after da traka ostane
+   visoka punih 48 px, kao prototipski header.top. */
+.top { position: relative; z-index: 2; isolation: isolate; flex: none; display: flex; align-items: center; gap: 0; height: 48px; padding: 0; background: var(--chrome); }
+.top::after { content: ""; position: absolute; inset: auto 0 0 0; height: 1px; background: var(--rule-2); pointer-events: none; }
+.top > .grow { display: none; }
+.top > header { padding-inline: 14px; }
 .headerNote { flex: none; padding: 6px 14px; overflow-wrap: anywhere; font-size: 13px; background: var(--glass-fill), var(--glass-bar); border-bottom: 1px solid var(--glass-rim); }
 /* INT-13: min-height, not height: a toolbar that wraps on a narrow window grows the row
    instead of hanging over the sheet (axe colour-contrast at 400 px). */
@@ -39,7 +46,9 @@
 .rail { position: relative; isolation: isolate; flex: none; width: var(--rail-w, 288px); overflow-y: auto; padding: 14px 10px; background: var(--glass-fill), var(--glass-panel); border-right: 1px solid var(--glass-rim); }
 .stage { flex: 1; min-width: 0; overflow-y: auto; padding: 28px 24px 80px; scroll-behavior: smooth; }
 .panel { position: relative; isolation: isolate; flex: none; width: 340px; display: flex; flex-direction: column; min-height: 0; overflow-y: auto; background: var(--glass-fill), var(--glass-panel); border-left: 1px solid var(--glass-rim); }
-.status { position: relative; isolation: isolate; flex: none; min-height: 30px; display: flex; align-items: center; gap: 14px; padding: 0 14px; overflow-x: auto; white-space: nowrap; background: var(--glass-fill), var(--glass-bar); border-top: 1px solid var(--glass-rim); font-size: 12px; color: var(--ink-2); scrollbar-width: none; }
+/* Prototip .status: --chrome, rub --rule-2, od ruba do ruba; uvlaku od 14 px nosi sadržaj (StatusBar .bar), ne okvir. */
+.status { position: relative; isolation: isolate; flex: none; min-height: 30px; display: flex; align-items: center; gap: 14px; padding: 0; overflow-x: auto; white-space: nowrap; background: var(--chrome); border-top: 1px solid var(--rule-2); font-size: 12px; color: var(--ink-2); scrollbar-width: none; }
+.status > * { padding-inline: 14px; }
 /* The blur sits on a layer under the content, not on the bar itself: backdrop-filter
    would make the bar the containing block of the fixed menus and tooltips inside it. */
 .top::before, .tools::before, .rail::before, .panel::before, .status::before {
@@ -53,20 +62,55 @@
 
 @media (min-width: 1051px) { .panel { width: var(--panel-w, 340px); } }
 
+/* Prototip .ib (36 px, 44 px up to 640) u `header.top` (padding 0 14px, razmak 12): the ≡ and ▥ buttons are the first and last child of the
+   row, but they are laid over the row's padding (absolute, centred), and the bar (`header`) carries the room for them as its own padding, so the
+   bar spans from edge to edge like the prototype's `header.top`. ≡ is the shell's `.onlyNarrow` or the workspace's `data-shell-icon="rail"`
+   button; ▥ is `.onlyMid` or the workspace's last button. */
+.onlyNarrow, .onlyMid { flex: none; width: 36px; height: 36px; place-items: center; border-radius: var(--radius-control); color: var(--ink-2); }
+.onlyNarrow:hover, .onlyMid:hover { background: var(--hover); color: var(--ink); }
+.top > :is(button[data-shell-icon="rail"], .onlyNarrow, button:last-of-type:not([data-shell-icon])) { position: absolute; inset-block-start: 50%; translate: 0 -50%; margin: 0; }
+.top > :is(button[data-shell-icon="rail"], .onlyNarrow) { inset-inline-start: 14px; }
+/* The editor look sizes its buttons by --target (44 px below 1051 px); the prototype's `.ib` is 36 px, 44 px from 640 down. */
+:global(:root[data-editor-look]) .top.top.top > :is(button[data-shell-icon="rail"], .onlyNarrow, button:last-of-type:not([data-shell-icon])) {
+  inline-size: 36px; block-size: 36px; min-inline-size: 0; min-block-size: 0; padding: 0; justify-content: center; border-radius: var(--radius-control);
+  /* `.ib` has no fill or frame at rest (editor.css 57); the shared quiet button's 6 % fill is not the prototype's. */
+  border-color: transparent; background: transparent; box-shadow: none;
+}
+:global(:root[data-editor-look]) .top.top.top > :is(button[data-shell-icon="rail"], .onlyNarrow, button:last-of-type:not([data-shell-icon])):hover {
+  background: var(--hover); border-color: transparent; color: var(--ink);
+}
+.top > :is(.onlyMid, button:last-of-type:not([data-shell-icon])) { inset-inline-end: 14px; }
+
 @media (max-width: 1250px) {
   .onlyNarrow { display: grid; }
+  .top:has(> :is(button[data-shell-icon="rail"], .onlyNarrow)) > header { padding-inline-start: 62px; }
   .rail { display: none; }
 }
 
 @media (max-width: 1050px) {
   .onlyMid { display: grid; }
+  .top:has(> :is(.onlyMid, button:last-of-type:not([data-shell-icon]))) > header { padding-inline-end: 62px; }
   .panel { display: none; }
 }
 
 @media (max-width: 640px) {
-  .top { gap: 6px; padding: 0 8px; }
+  .onlyNarrow, .onlyMid { width: 44px; height: 44px; }
+  :global(:root[data-editor-look]) .top.top.top > :is(button[data-shell-icon="rail"], .onlyNarrow, button:last-of-type:not([data-shell-icon])) { inline-size: 44px; block-size: 44px; }
+  .top > :is(button[data-shell-icon="rail"], .onlyNarrow) { inset-inline-start: 8px; }
+  .top > :is(.onlyMid, button:last-of-type:not([data-shell-icon])) { inset-inline-end: 8px; }
+  .top > header { padding-inline: 8px; }
+  .top:has(> :is(button[data-shell-icon="rail"], .onlyNarrow)) > header { padding-inline-start: 58px; }
+  .top:has(> :is(.onlyMid, button:last-of-type:not([data-shell-icon]))) > header { padding-inline-end: 58px; }
   .headerNote { padding-inline: 8px; }
   .tools { min-height: 50px; padding: 0 6px; }
   .stage { padding: 10px 0 70px; }
-  .status { min-height: 34px; overflow-x: visible; white-space: normal; }
+  .status { min-height: 34px; }
+}
+
+@media (max-width: 480px) {
+  .top > :is(button[data-shell-icon="rail"], .onlyNarrow) { inset-inline-start: 6px; }
+  .top > :is(.onlyMid, button:last-of-type:not([data-shell-icon])) { inset-inline-end: 6px; }
+  .top > header { padding-inline: 6px; }
+  .top:has(> :is(button[data-shell-icon="rail"], .onlyNarrow)) > header { padding-inline-start: 54px; }
+  .top:has(> :is(.onlyMid, button:last-of-type:not([data-shell-icon]))) > header { padding-inline-end: 54px; }
 }

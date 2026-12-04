@@ -8,9 +8,9 @@ export const CHAPTER_STATES: readonly ChapterState[] = ["draft", "working", "don
 
 export type WordGoal = { readonly min?: number | null; readonly max?: number | null };
 
-/** The state a chapter has until the student sets one: empty is a draft, anything else in progress. */
-export function defaultState(words: number): ChapterState {
-  return words > 0 ? "working" : "draft";
+/** The state a chapter has until the student sets one: a draft, as in the prototype (`S.statuses[id] || 0`), whatever the words. */
+export function defaultState(_words: number): ChapterState {
+  return "draft";
 }
 
 /** Whether `words` meets the goal; a goal without limits is met. */

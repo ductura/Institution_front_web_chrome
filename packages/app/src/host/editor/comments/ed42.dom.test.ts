@@ -106,7 +106,7 @@ describe("CommentsHost: Novo and Moje izmjene (ED-42)", () => {
   const readRound = async (result: () => Response | Promise<Response> = () => json(SNAPSHOT)) => {
     const request = vi.fn(async (_url: string | URL | Request, _init?: RequestInit) => result());
     const host = await mount(request);
-    await act(async () => { button(host, t.myChanges)!.click(); });
+    await act(async () => { button(host, t.myChangesMenu)!.click(); });
     expect(request).toHaveBeenCalledTimes(1);
     expect(String(request.mock.calls[0]?.[0])).toBe(ORIGIN + ROUND);
     expect(request.mock.calls[0]?.[1]?.method).toBe("GET");

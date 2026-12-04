@@ -15,6 +15,7 @@ import { supportsImages } from "../image/image-view";
 import { tableHr } from "../table/messages.hr";
 import { tableAtMenu, useTableChart } from "../table/useTableChart";
 import { selectionBubbleHr as t } from "./messages.hr";
+import { requestedAction, SELECTION_ACTION_EVENT } from "./selection-action-event";
 import { selectionFacts, useSelectionActions } from "./selection-actions";
 
 type Open = { readonly at: { x: number; y: number }; readonly entries: readonly MenuEntry[]; readonly tableId: string | null };
@@ -29,8 +30,10 @@ export function TextMenu({ editor, workId, version }: Props) {
   useEffect(() => {
     const dom = editor.view.dom;
     const onMenu = (event: MouseEvent) => {
-      if (event.shiftKey || editor.isDestroyed || !editor.isEditable) return;
       const keyboard = event.clientX === 0 && event.clientY === 0;
+      // ED-CIJELI: Shift+F10 reports the shift key too, but it is the menu from the keyboard (no coordinates);
+      // Shift + right click has coordinates and keeps the browser's own menu.
+      if ((event.shiftKey && !keyboard) || editor.isDestroyed || !editor.isEditable) return;
       const tableId = chartsAvailable ? tableAtMenu(editor, event.target, keyboard) : null;
       if (!keyboard && !tableId) {
         const hit = editor.view.posAtCoords({ left: event.clientX, ["top"]: event.clientY }); // ["top"]: see the API scanner
@@ -62,6 +65,18 @@ export function TextMenu({ editor, workId, version }: Props) {
     dom.addEventListener("contextmenu", onMenu);
     return () => dom.removeEventListener("contextmenu", onMenu);
   }, [chartsAvailable, editor, version]);
+
+  // ED-CIJELI: Uredi and the palette ask for the same actions (selection-action-event.ts).
+  useEffect(() => {
+    const onRequest = (event: Event) => {
+      const id = requestedAction(event);
+      if (id === null || editor.isDestroyed || !editor.isEditable) return;
+      event.preventDefault();
+      run(id);
+    };
+    document.addEventListener(SELECTION_ACTION_EVENT, onRequest);
+    return () => document.removeEventListener(SELECTION_ACTION_EVENT, onRequest);
+  }, [editor, run]);
 
   const close = useCallback(() => setOpen(null), []);
   return (

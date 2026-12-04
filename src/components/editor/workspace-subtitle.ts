@@ -5,6 +5,11 @@ import type { EditorWorkRead } from "./EditorPage.read";
 
 const KINDS: Readonly<Record<string, string>> = t.teacher.assignment.workTypes;
 
+/** The Croatian name of the work kind, or undefined when the read gives none or the kind has no name. */
+export function workKindLabel(workType: string | undefined): string | undefined {
+  return workType === undefined ? undefined : KINDS[workType];
+}
+
 /**
  * Design alignment 27. 11. 2026. (S-07, text 2): the line under the workspace's title,
  * "{kolegij}, {vrsta}, rok {rok}", e.g. "Uvod u znanstveno pisanje, Esej, rok
@@ -13,7 +18,7 @@ const KINDS: Readonly<Record<string, string>> = t.teacher.assignment.workTypes;
  * the raw value is never shown. The extended deadline, when there is one, is the one shown.
  */
 export function workspaceSubtitle(read: Extract<EditorWorkRead, { kind: "ready" }>): string {
-  const kind = read.workType === undefined ? undefined : KINDS[read.workType];
+  const kind = workKindLabel(read.workType);
   const iso = read.extendedDueAt ?? read.dueAt;
   const due = formatDateTimeHr(iso);
   return [read.course, kind, due === iso ? undefined : t.workspace.subtitleDue.replace("{time}", due)]

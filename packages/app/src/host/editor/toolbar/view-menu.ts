@@ -32,8 +32,8 @@ export const CLEAN_ATTR = "data-clean-text";
 export function viewItems(clean: boolean, toc = false): Item[] {
   return [
     { id: "viewToc", label: mark(toc, hr.viewToc) },
-    { id: "structure", label: hr.viewStructure },
-    { id: "cleanText", label: mark(clean, hr.viewCleanText) },
+    { id: "structure", label: hr.viewStructure, hint: "Ctrl+\\" },
+    { id: "cleanText", label: mark(clean, hr.viewCleanText), hint: "Ctrl+Alt+H" },
     { id: "viewFirstLines", label: hr.viewFirstLines },
   ];
 }

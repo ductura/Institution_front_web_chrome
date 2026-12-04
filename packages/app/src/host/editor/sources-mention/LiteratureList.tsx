@@ -2,11 +2,12 @@
 
 import { Button, Chip, Dialog, SearchableList, SourceForm, type SourceDraft } from "@ductura/ui";
 import type { Transaction } from "@tiptap/pm/state";
-import { useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import { citationRange, insertCitation } from "@/components/editor/citations/citation-document";
 import { useLocalEditor, useLocalSignedOut } from "@/components/editor/LocalDocument";
 import SourceList from "@/components/editor/sources/panel/SourceList";
+import { SourceExtrasContext } from "@/components/editor/sources/panel/source-extras";
 import styles from "./LiteratureList.module.css";
 import { documentSources } from "@/components/editor/sources/proofs/proof-sources";
 import { QuickSource } from "@/components/editor/sources/quick-source/QuickSource";
@@ -15,6 +16,7 @@ import {
   addSourceTransaction, citationCount, citedSourcesIn, editSourceTransaction, jumpTo, linkPlaceTransaction, listedSources,
   placeExcerpt, unsourcedCitationPlaces, removeSourceTransaction, sourceDraftOf,
 } from "./mention-model";
+import { EDIT_SOURCE_REQUEST } from "./new-source-request";
 import { sourcesMentionHr as t } from "./messages.hr";
 import { bibSources } from "../bibliography/student/bibliography-model";
 import { ImportRefs } from "../bibliography/student/StudentBibliographyHost";
@@ -61,6 +63,16 @@ export function LiteratureList() {
   const json = useMemo(() => (doc ? doc.toJSON() : null), [doc]);
   const items = useMemo(() => listedSources(json), [json]);
   const choices = useMemo(() => documentSources(json), [json]);
+  // ED-CIJELI (C-23): "Dopuni" of the student's list asks for the edit form of one source.
+  const takeEdit = useRef<(id: string) => boolean>(() => false);
+  useEffect(() => {
+    const listen = (event: Event) => {
+      const id = (event as CustomEvent<{ sourceId?: string } | null>).detail?.sourceId;
+      if (typeof id === "string" && takeEdit.current(id)) event.preventDefault();
+    };
+    document.addEventListener(EDIT_SOURCE_REQUEST, listen);
+    return () => document.removeEventListener(EDIT_SOURCE_REQUEST, listen);
+  }, []);
   const allPlaces = useMemo(() => (doc ? unsourcedCitationPlaces(doc) : []), [doc]);
   // ED-PROTO-IZVORI (prototype right.js scopeBar, vSrc): "Ovo poglavlje / Cijeli rad", the chapter under the cursor.
   const chapter = useChapterScope(editor);
@@ -71,6 +83,7 @@ export function LiteratureList() {
     () => (doc && byChapter ? citedSourcesIn(doc, chapter.from, chapter.to) : new Set<string>()),
     [doc, byChapter, chapter]);
   const bib = useMemo(() => bibSources(json), [json]);
+  const extras = useContext(SourceExtrasContext);
   if (signedOut || !editor || !doc) return null;
   const editable = editor.isEditable;
 
@@ -84,9 +97,18 @@ export function LiteratureList() {
     return true;
   };
   const close = () => setOpen(null);
+  takeEdit.current = (id) => {
+    if (!editor.isEditable) return false;
+    const draft = sourceDraftOf(editor.state.doc.attrs.sources, id);
+    if (!draft) { setNotice({ alert: true, text: t.editUnavailable }); return true; }
+    setOpen({ kind: "edit", id, draft });
+    return true;
+  };
 
   return <div ref={anchor}>
-    <SourceList items={byChapter ? items.map((i) => ({ ...i, here: citedHere.has(i.id) })) : items} editable={editable} byChapter={byChapter}
+    <SourceList items={items.map((i) => ({ ...i, uses: citationCount(doc, i.id), ...(byChapter ? { here: citedHere.has(i.id) } : {}) }))} editable={editable} byChapter={byChapter}
+      // The work page puts StudentBibliographyHost ("Stanje literature") right under this list (WorkEditorPage literature).
+      summaryElsewhere
       searchActions={editable && <>
         <Button tone="quiet" onClick={() => setOpen({ kind: "new" })}>{t.newSource}</Button>
         <Button tone="quiet" onClick={() => setOpen({ kind: "import" })}>{t.importSources}</Button>
@@ -99,18 +121,20 @@ export function LiteratureList() {
           </div>
           {!wholeWork && <p data-scope-where="">{chapter ? chapter.title : t.noChapter}</p>}
         </div>
+        {/* The mentor's requests, where the prototype puts them (right.js vSrc: scopeBar, then srcTop). */}
+        {extras.requests}
     {places.length > 0 && <section aria-label={t.plainHeading(places.length)}>
       <h3>{t.plainHeading(places.length)}</h3>
-      <ul>
-        {places.map(({ pos, marker }) => <li key={pos}>
-          <p>{placeExcerpt(doc, pos)}</p>
-          <Button tone="quiet" onClick={() => { editor.view.dispatch(jumpTo(editor.state, pos)); editor.commands.focus(); }}>{t.show}</Button>
-          {editable && marker && <>
-            <Button tone="quiet" disabled={choices.length === 0} onClick={() => setOpen({ kind: "link", pos })}>{t.link}</Button>
-            <Button tone="quiet" onClick={() => setOpen({ kind: "add", pos })}>{t.add}</Button>
-          </>}
-        </li>)}
-      </ul>
+      {places.map(({ pos, marker }) => <div key={pos} className={styles.card}>
+          <div className={styles.q}>{placeExcerpt(doc, pos)}</div>
+          <div className={styles.row}>
+            <button type="button" data-bare="" className={styles.lnk} onClick={() => { editor.view.dispatch(jumpTo(editor.state, pos)); editor.commands.focus(); }}>{t.show}</button>
+            {editable && marker && <>
+              <Button tone="quiet" disabled={choices.length === 0} onClick={() => setOpen({ kind: "link", pos })}>{t.link}</Button>
+              <Button tone="quiet" onClick={() => setOpen({ kind: "add", pos })}>{t.add}</Button>
+            </>}
+          </div>
+        </div>)}
     </section>}
       </>}
       onCite={(item) => {

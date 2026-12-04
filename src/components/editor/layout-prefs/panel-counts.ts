@@ -21,3 +21,33 @@ export function openCommentsLabel(count: number): string {
   const { one, few, many } = t.openComments;
   return pluralHr(count, one, few, many).replace("{count}", String(count));
 }
+
+/**
+ * ED-CIJELI plan step 7 (prototype right.js `badge`, `RP.radBadge`): the count beside the "Mentor i predaja" tab, the
+ * messages and requests the other side wrote after this person last looked. Reported by the card that reads them;
+ * like the comments count, it leaves with the card.
+ */
+/** The groups whose tab count a card inside them reports: "work" the fresh messages, "review" the checks that block submission (the Upute view of Pregled). */
+export type CountedGroup = "work" | "review";
+
+export const GroupCountReport = createContext<(group: CountedGroup, count: number) => void>(() => undefined);
+
+export function useReportGroupCount(group: CountedGroup, count: number): void {
+  const report = useContext(GroupCountReport);
+  useEffect(() => { report(group, count); }, [report, group, count]);
+  useEffect(() => () => report(group, 0), [report, group]);
+}
+
+export function freshLabel(count: number): string {
+  return `${count} ${count === 1 ? "novo" : "novih"}`;
+}
+
+/** Prototype `upute` badge: the number of findings that block the submission. */
+export function blockingLabel(count: number): string {
+  return `${count} ${count === 1 ? "stavka blokira" : "stavki blokira"} predaju`;
+}
+
+/** ED-CIJELI §2.1 (prototype prune.js `ctxAlerts`): the alert row's line for what the mentor wrote after this person last looked. */
+export function freshAlertLabel(count: number): string {
+  return `${count} ${pluralHr(count, "nova poruka ili zahtjev", "nove poruke ili zahtjeva", "novih poruka ili zahtjeva")} od mentora`;
+}

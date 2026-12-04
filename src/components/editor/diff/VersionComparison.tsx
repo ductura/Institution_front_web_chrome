@@ -52,7 +52,7 @@ function VersionPicker({ client, documentId, versions, mode }: Pick<VersionCompa
         {options.map(({ value, label }) => <Button key={value} tone="quiet" aria-pressed={Number(value) === from}
           onClick={() => setFrom(Number(value))}>{label}</Button>)}
       </div>}
-      {mode === "with" && <Select label={t.compareWith} options={options} value={from}
+      {mode === "with" && <Select label={t.compareWith} options={options} value={from} hint={t.draftHint}
         onChange={(event) => setFrom(Number(event.currentTarget.value))} />}
       {mode !== "round" && mode !== "with" && <>
         <Select label={t.from} options={options} value={from} onChange={(event) => setFrom(Number(event.currentTarget.value))} />

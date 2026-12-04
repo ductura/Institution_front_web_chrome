@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { Schema } from "@tiptap/pm/model";
 
-import { holeNeedsSource, sourcesOf } from "./hole-source";
+import { holeNeedsSource, holeSourceGroups, sourcesOf } from "./hole-source";
 import { MarkActions } from "./MarksHost";
 import { allPlaces, type Place } from "./marks-model";
 
@@ -58,5 +58,52 @@ describe("a hole that asks for a source", () => {
     const out = render(holes[1]!, true);
     expect(out).toContain("Provjereno, ukloni");
     expect(out).toContain("Zapravo treba izvor");
+  });
+});
+
+describe("ED-CIJELI (r.525): the group Zadnje korišteni and the note beside a mark", () => {
+  const noop = () => {};
+  const out = (recent: { id: string; label: string }[], rest: { id: string; label: string }[]) =>
+    renderToStaticMarkup(createElement(MarkActions, { place: holes[0]!, more: false, editable: true, onNext: noop, onRemove: noop,
+      onLink: noop, sources: rest, recent, onSource: noop }));
+
+  it("lists the recent sources first and the others behind Svi izvori", () => {
+    const html = out([{ id: S2, label: "Primjerić, 2018" }], [{ id: S1, label: "Izmišljenić, 2020" }]);
+    expect(html).toContain("Zadnje korišteni");
+    expect(html.indexOf("Primjerić, 2018")).toBeLessThan(html.indexOf("Svi izvori (1)"));
+    expect(html).toContain("<details>");
+  });
+
+  it("keeps the plain list when nothing was used lately", () => {
+    const html = out([], [{ id: S1, label: "Izmišljenić, 2020" }]);
+    expect(html).not.toContain("Zadnje korišteni");
+    expect(html).toContain("Svi izvori (1)");
+    expect(html).not.toContain("<details>");
+  });
+
+  it("takes the sources used on this device first, then those cited before the hole, three at most", () => {
+    const withCites = new Schema({ nodes: { doc: { content: "paragraph+", attrs: { sources: { default: [] } } }, paragraph: { content: "inline*", group: "block" }, text: { group: "inline" },
+      citation: { inline: true, atom: true, group: "inline", attrs: { sourceId: { default: "" } } } } });
+    const d = withCites.node("doc", { sources: doc.attrs.sources }, [withCites.node("paragraph", null, [
+      withCites.node("citation", { sourceId: S1 }), withCites.text(" i [izvor]")])]);
+    const hole = allPlaces(d, []).find((p) => p.kind === "hole")!;
+    expect(holeSourceGroups(d, hole, []).recent.map((s) => s.id)).toEqual([S1]);
+    expect(holeSourceGroups(d, hole, [S2]).recent.map((s) => s.id)).toEqual([S2, S1]);
+    expect(holeSourceGroups(d, hole, [S2]).rest).toEqual([]);
+    expect(holeSourceGroups(d, hole, ["gone"]).recent.map((s) => s.id)).toEqual([S1]);
+  });
+
+  it("draws the note fields of a mark to check and says so when they cannot be kept", () => {
+    const kept = renderToStaticMarkup(createElement(MarkActions, { place: holes[1]!, more: false, editable: true, onNext: noop, onRemove: noop, onLink: noop,
+      holeNote: { initial: { note: "provjeriti sate", link: "https://example.test/a" }, keepable: true, onSave: () => true } }));
+    expect(kept).toContain("Što treba provjeriti");
+    expect(kept).toContain("Gdje (poveznica ili naziv dokumenta)");
+    expect(kept).toContain("provjeriti sate");
+    expect(kept).toContain("Spremi bilješku");
+    expect(kept).toContain("Otvori poveznicu");
+    const lost = renderToStaticMarkup(createElement(MarkActions, { place: holes[1]!, more: false, editable: true, onNext: noop, onRemove: noop, onLink: noop,
+      holeNote: { initial: { note: "", link: "" }, keepable: false, onSave: () => false } }));
+    expect(lost).toContain("Bilješka uz mjesto još nije dostupna.");
+    expect(lost).not.toContain("Spremi bilješku");
   });
 });

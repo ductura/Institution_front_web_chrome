@@ -14,6 +14,9 @@ export type StyleId = (typeof STYLE_IDS)[number];
 /** Every id the server may send, including the one without a style here. */
 export const SERVER_STYLE_IDS = [...STYLE_IDS, "fusnote"] as const;
 
+/** The server id of the footnote system: no style file of its own, notes are derived (deriveFootnoteNotes). */
+export const FOOTNOTE_STYLE_ID = "fusnote";
+
 export const DEFAULT_STYLE_ID: StyleId = "fpzg";
 
 const STYLES: Readonly<Record<StyleId, CitationStyle>> = Object.freeze({

@@ -19,7 +19,7 @@ import { ReadOnlyMentor } from "../../../../../src/components/editor/mentor/work
 import { readSubmittedWork } from "../../../../../src/components/editor/mentor/work-state/submitted-work-read.ts";
 import StatusBar from "../../../../../src/components/editor/StatusBar.tsx";
 import WorkspaceTopBar, { WorkSubmitEntry } from "../../../../../src/components/editor/WorkspaceTopBar.tsx";
-import { workspaceSubtitle } from "../../../../../src/components/editor/workspace-subtitle.ts";
+import { workKindLabel, workspaceSubtitle } from "../../../../../src/components/editor/workspace-subtitle.ts";
 import { workspaceFrame, type WorkspaceVariant } from "../../../../../src/components/editor/workspace-variant.ts";
 import { browserTransport, createApi, goToSignIn } from "../../../../../src/client/api.ts";
 import { withMentoredAssignments } from "../../../../../src/components/student/mentored-assignments.ts";
@@ -44,9 +44,12 @@ import { AssistantRules, NoticeInstructions } from "../editor/assistant-rules/As
 import { AssistantChat } from "../editor/assistant-chat/AssistantChat";
 import PdfExport from "../editor/export/PdfExport";
 import { StatusExtras, beforeSubmissionFor, rehearsalSupplementsFor } from "../editor/status/StatusExtras";
+import { ChapterHints } from "../editor/right/ChapterHints";
+import { UputeGroup } from "../editor/right/UputeGroup";
 import { SelfNoteStatus } from "../editor/status/SelfNoteStatus";
 import { PregledHost } from "../editor/right/PregledHost";
 import { MentorMount } from "../editor/right/MentorMount";
+import { DeclarationHost } from "../editor/right/DeclarationEntry";
 import { SourcesMention } from "../editor/sources-mention/SourcesMention";
 import { LiteratureList } from "../editor/sources-mention/LiteratureList";
 import { StudentBibliographyHost } from "../editor/bibliography/student/StudentBibliographyHost";
@@ -65,7 +68,8 @@ import { FootnoteDialogHost } from "../editor/footnote/FootnoteHost";
 import { StudentToolbar } from "../editor/toolbar/StudentToolbar";
 import { SelectionBubbleHost } from "../editor/selection-bubble/SelectionBubbleHost";
 import { CodeRunMount } from "../editor/code-run/CodeRunPanel";
-import { SheetToc } from "../editor/toc/SheetToc";
+import { SheetToc, tocCaption } from "../editor/toc/SheetToc";
+import { SheetLiterature, type LiteratureEditor } from "../editor/bibliography/student/SheetLiterature";
 import { SheetAbbreviations, type AbbreviationsEditor } from "../editor/abbreviations/SheetAbbreviations";
 import type { TocEditor } from "../../../../editor-core/src/outline/index.ts";
 import { leftSectionsFor, RailFooter, StartWorkHost } from "../editor/left/LeftSectionsHost";
@@ -81,6 +85,7 @@ import { RubricCard } from "./rubric/RubricCard";
 import { PublishedExerciseRubric } from "./rubric/PublishedExerciseRubric";
 import { DirectEditSettingHost } from "./direct-edit-setting/DirectEditSetting";
 import { WorkHistoryHost } from "../editor/work-history/WorkHistoryHost";
+import { SubmittedWork } from "./submission/SubmittedWork";
 import { readWordRange } from "./work/requirements";
 import { workText } from "./work/messages.hr";
 import { DeniedState } from "../states/States";
@@ -90,8 +95,15 @@ const NONE = { params: undefined, query: undefined, body: undefined } as const;
 const UNREACHED = { ok: false, status: 0 } as const;
 
 /** What the sheet holds when no editor is mounted. */
-function sheetBody(variant: WorkspaceVariant, assignmentId: string, title: string | null, reread: () => void, spreadsheet = false): ReactNode {
-  if (variant === "predano") return <SheetNote>{t.editor.submittedReadOnly}</SheetNote>;
+function sheetBody(variant: WorkspaceVariant, assignmentId: string, title: string | null, reread: () => void, spreadsheet = false, submitted?: { documentId?: string; revision?: number }): ReactNode {
+  if (variant === "predano") {
+    return (
+      <>
+        <SheetNote>{t.editor.submittedReadOnly}</SheetNote>
+        <SubmittedWork documentId={submitted?.documentId} revision={submitted?.revision} assignmentId={assignmentId} />
+      </>
+    );
+  }
   // WEB-2105: E-7 `prazno`: the empty sheet with its placeholder, and the way to start (the server decides).
   if (variant === "prazno") {
     return (
@@ -141,7 +153,7 @@ function PracticeNote() {
 type Shown = { kind: "loading" } | { kind: "notFound" } | { kind: "page"; node: ReactNode };
 
 export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
-  const { base } = useHost();
+  const { base, institution } = useHost();
   const router = useRouter();
   const [shown, setShown] = useState<Shown>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -176,7 +188,9 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
       const subtitle = read.kind === "ready" ? workspaceSubtitle(read) : null;
       // WEB-NUZ-PREDAJA-1 (P-17): only the full editor has the text the count reads, so only it counts.
       const bar = <WorkspaceTopBar assignmentId={assignmentId} base={base} title={title} subtitle={subtitle}
-        readOnly={frame.variant === "predano"} inert={frame.variant === "greska"} compact={frame.variant === "puno"} />;
+        readOnly={frame.variant === "predano"} inert={frame.variant === "greska"} compact={frame.variant === "puno"}
+        // The prototype's header carries the count (nf2.js header(): "Predaja rada" with its number and note).
+        useBeforeCount={frame.variant === "puno" ? useBeforeCount : undefined} />;
       // F4-EDI-R14: "Kako vidi nastavnik" leads to the student's own read-only view (no teacher data).
       // WEB-2136: view mode, "samo naslovi" and panel widths, only where the panels are (the full editor).
       const topBar = frame.variant === "puno" ? <ShellView teacherHref={appHref(base, `/rad/${assignmentId}/nastavnik`)}>{bar}</ShellView> : bar;
@@ -205,32 +219,41 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
             statusExtra={<StatusExtras />} statusTrailing={<SelfNoteStatus workId={assignmentId} />} footnoteDialog={FootnoteDialogHost}
             toolbar={(ctx) => <><StudentToolbar {...ctx} /><CodeRunMount assignmentId={assignmentId} />
               <SelectionBubbleHost workId={assignmentId} confirmedWorkSchemaVersion={ctx.confirmedWorkSchemaVersion} /></>} useSupplements={rehearsalSupplementsFor(assignmentId)}
-            triggers={({ documentId }) => <SourcesMention documentId={documentId}
+            triggers={({ documentId }) => <SourcesMention documentId={documentId} assignmentId={assignmentId}
               openOrigin={() => router.push(nextPath(base, `/rad/${encodeURIComponent(assignmentId)}/podrijetlo`))} />}
             literature={({ documentId }) => <><LiteratureList /><BibliographyMount documentId={documentId} assignmentId={assignmentId} courseId={courseIdOf(assignments, assignmentId)} /></>}
             hostSections={{
-              review: ({ editor, assignmentId: id, documentId }) => <PregledHost editor={editor} assignmentId={id} documentId={documentId} />,
+              // ED-CIJELI B24/B42 (prototype right.js `pre [nacrt, upute]`): the instructions and the rubric are the "Upute" view of Pregled.
+              review: ({ editor, assignmentId: id, documentId }) => <PregledHost editor={editor} assignmentId={id} documentId={documentId} wordRange={wordRange}
+                upute={<UputeGroup editor={editor} assignmentId={assignmentId} documentId={documentId} wordRange={wordRange}
+                  task={<><NoticeInstructions assignmentId={assignmentId} /><RubricCard assignmentId={assignmentId} here={here} /></>} />} />,
               // WEB-NUZ-MENTOR-1 (MK-1): the whole Mentor card above the round's actions in the "Mentor" tab.
               work: ({ editor, assignmentId: id, documentId, submitted }) => <>
-                <MentorMount editor={editor} assignmentId={id} documentId={documentId} submitted={submitted} />
+                <MentorMount editor={editor} assignmentId={id} documentId={documentId} submitted={submitted}
+                  replayHref={appHref(base, `/rad/${assignmentId}/reprodukcija`)}
+                  onOrigin={() => router.push(nextPath(base, `/rad/${encodeURIComponent(id)}/podrijetlo`))} />
                 {/* ED-60 (Daniel, Ductus#2058 c.7185479035): the teacher's direct edits are set here, above the round's actions. */}
                 <DirectEditSettingHost documentId={documentId} here={here} submitted={submitted} />
                 <RevisionActionsHost documentId={documentId} role="student" today={new Date().toISOString().slice(0, 10)} />
                 {/* ED-PROTO-JEDNAKO (H1): "Predaja rada" is a block of the work tab, as in the prototype, not a button of the top bar. */}
+                <DeclarationHost assignmentId={assignmentId} base={base} readOnly={submitted} />
                 <WorkSubmitEntry assignmentId={assignmentId} base={base} readOnly={submitted} useBeforeCount={useBeforeCount} />
               </>,
               // PIL-K-KOMENTARI-EDITOR: the Comments card over the real port, in place of the old CommentPanel.
               comments: ({ editor, documentId, session, submitted, signedOut }) =>
                 <CommentsHost editor={editor} documentId={documentId} session={session} submitted={submitted} signedOut={signedOut} />,
-              // ED-09 (NF2-P9): the assignment's rules under the Asistent card, its instructions in "Prvi redak".
+              hints: ({ editor, scope }) => <ChapterHints editor={editor} scope={scope} workId={assignmentId} />,
+              // The dialog "Prije prve rečenice" shows the assignment's instructions (the Upute view of Pregled holds them too).
+              // main (#1426): the published practice rubric goes with them; the rubric card itself is in Upute (ED-CIJELI B24/B42).
+              instructions: ({ documentId, session, signedOut }) => <>
+                <NoticeInstructions assignmentId={assignmentId} />
+                {!signedOut && <PublishedExerciseRubric key={`${documentId}:${session.tag}`}
+                  documentId={documentId} here={here} session={session} />}
+              </>,
+              // ED-09 (NF2-P9): the assignment's rules under the Asistent card.
               assistant: ({ submitted, signedOut, scope }) => <>
                 <AssistantChat assignmentId={assignmentId} scope={scope} readOnly={submitted || signedOut} />
                 <AssistantRules assignmentId={assignmentId} base={base} />
-              </>,
-              instructions: ({ documentId, session, signedOut }) => <>
-                <NoticeInstructions assignmentId={assignmentId} /><RubricCard assignmentId={assignmentId} here={here} />
-                {!signedOut && <PublishedExerciseRubric key={`${documentId}:${session.tag}`}
-                  documentId={documentId} here={here} session={session} />}
               </>,
               // ED-77: "Sesija pisanja" at the foot of the right panel, kept on this device under the person's scope.
               footer: ({ editor, scope, submitted, signedOut }) => submitted || signedOut ? null
@@ -238,11 +261,13 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               // ED-71: "Prikaz › Sadržaj na listu" puts the table of contents on the sheet above the text.
               // ED-79: "Dijelovi rada › Popis kratica" puts the list of abbreviations under it.
               sheetTop: ({ editor, scope, documentId }) => <>
-                <SheetToc editor={editor as unknown as TocEditor | null} scope={scope} documentId={documentId} />
+                <SheetToc editor={editor as unknown as TocEditor | null} scope={scope} documentId={documentId} caption={tocCaption(workKindLabel(read.kind === "ready" ? read.workType : undefined), institution)} />
                 <SheetAbbreviations editor={editor as unknown as AbbreviationsEditor | null} scope={scope} documentId={documentId} />
               </>,
+              // ED-CIJELI (prototype `#fnlist`, `#bib`): the notes and "Literatura" under the text; the rail card stays.
+              sheetBottom: ({ editor }) => <SheetLiterature editor={editor as unknown as LiteratureEditor | null} assignmentId={assignmentId} />,
             }}
-            leftSections={({ documentId }) => ({ ...leftSectionsFor(assignmentId, documentId, read.dueAt, undefined, courseIdOf(assignments, assignmentId) !== null), chapter: <ChapterPanel workId={assignmentId} />,
+            leftSections={({ documentId }) => ({ ...leftSectionsFor(assignmentId, documentId, read.dueAt, undefined, courseIdOf(assignments, assignmentId) !== null), workTitle: title, chapter: <ChapterPanel workId={assignmentId} />,
               footer: <RailFooter range={frame.range} dueAt={read.dueAt} />,
               chapterMarks: (headingId, words, show) => <ChapterMarks workId={assignmentId} headingId={headingId} words={words} show={show} /> })}
             renderPdf={(version) => <PdfExport assignmentId={assignmentId} version={version} here={`/rad/${assignmentId}`} />}
@@ -256,8 +281,8 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               {/* ED-16 (NF2-P14): the one "Povijest i usporedba" dialog, asked by the header, Prikaz, Ctrl+K and the left panel. */}
               <WorkHistoryHost documentId={documentId} replayHref={appHref(base, `/rad/${assignmentId}/reprodukcija`)} />
               <ImportHost documentId={documentId} />
-              <RulesHost role="student" />
-              <MarksHost />
+              <RulesHost role="student" assignmentId={assignmentId} />
+              <MarksHost workId={documentId} />
               {/* ED-PRAVOPIS: the spelling check (Prikaz › Pravopis), its underline and its popover. */}
               <SpellingHost workId={assignmentId} />
               {/* ED-98: the comments lit in the text and, up to 1050 px, the card of a tapped comment. */}
@@ -302,7 +327,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               {receipt?.documentId === undefined ? null : exerciseFeedback(receipt.documentId)}
             </>}
           >
-            {sheetBody(frame.variant, assignmentId, title, () => setAttempt((n) => n + 1), spreadsheet)}
+            {sheetBody(frame.variant, assignmentId, title, () => setAttempt((n) => n + 1), spreadsheet, receipt)}
           </EditorPage>
         ),
       });
@@ -310,7 +335,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
     return () => {
       live = false;
     };
-  }, [assignmentId, base, attempt]);
+  }, [assignmentId, base, attempt, institution]);
   if (shown.kind === "notFound") notFound();
   if (shown.kind === "loading") {
     // E-7 `ucitavanje`: the frame with a disabled "Predaja rada" and the card of grey bars.

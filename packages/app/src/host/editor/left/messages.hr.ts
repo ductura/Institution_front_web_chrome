@@ -1,6 +1,9 @@
 // WEB-2126 (par-e-lijevi-panel): the sections of the editor's left panel, the
 // chapter state chip and the chapter sheet. Text as in the prototype
 // (INVENTAR-editor §2.1, rail.js) and the parity audit (paritet-editor.md).
+/** Thousands set apart by a plain space, as the prototype's `fmt` ("2 000"). */
+const spaced = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+
 export const leftHr = {
   chapter: {
     label: "Poglavlje",
@@ -36,6 +39,15 @@ export const leftHr = {
     removeYes: "Da, obriši",
     removeNo: "Odustani",
     saved: "Spremljeno na uređaju.",
+    /** ED-CIJELI (prototype `chInfo`, `chOpts`): the chapter sheet's goal, deadline and information. What the server does not give says so. */
+    info: "Podaci o poglavlju",
+    goal: "Cilj riječi",
+    goalNone: "nedostupno: nastavnik nije zadao opseg poglavlja",
+    due: "Rok poglavlja",
+    dueUnavailable: "nedostupno: poslužitelj ne vodi rokove poglavlja",
+    cites: (n: number) => `${n} ${n === 1 ? "navod" : "navoda"}`,
+    open: (n: number) => `${n} za popraviti`,
+    nothingOpen: "nema otvorenih napomena",
   },
   thesis: {
     label: "Teza ili istraživačko pitanje",
@@ -55,6 +67,11 @@ export const leftHr = {
     above: (max: number) => `iznad ${max}`,
     none: "Nastavnik nije zadao opseg poglavlja.",
     rulesUnavailable: "Pravila fakulteta za ovaj rad nisu dostupna.",
+    card: "Zahtjevi rada",
+    cardRules: "Opseg poglavlja",
+    cardTodo: (n: number) => `${n} za riješiti`,
+    cardAllOk: "sve provjereno u redu",
+    cardOk: (n: number) => `${n} u redu`,
   },
   figures: {
     none: "Nema prikaza ni fusnota.",
@@ -85,15 +102,20 @@ export const leftHr = {
     goals: (met: number, total: number) => `Ciljevi poglavlja: ${met} od ${total}`,
     byChapter: "Po poglavljima",
     footer: (words: number, min: number | null, max: number | null) =>
-      min !== null && max !== null ? `${words} od ${min} do ${max} riječi`
-        : min !== null ? `${words} od najmanje ${min} riječi`
-          : max !== null ? `${words} od najviše ${max} riječi` : `${words} riječi`,
+      min !== null ? `${spaced(words)} / ${spaced(min)} riječi`
+        : max !== null ? `${spaced(words)} / ${spaced(max)} riječi` : `${spaced(words)} riječi`,
+    daysLeft: (n: number) => `još ${n} ${n % 10 === 1 && n % 100 !== 11 ? "dan" : "dana"}`,
   },
   deadlines: {
     submission: "Rok predaje",
     submissionUnavailable: "Rok predaje nije dostupan.",
     revision: "Rok dorade",
-    revisionUnavailable: "Nema dorade.",
+    revisionLoading: "Učitavam rok dorade.",
+    revisionNone: "Nema otvorene dorade.",
+    revisionNoDate: (round: number) => `Dorada ${round}. kruga je otvorena, rok nije određen.`,
+    revisionOpen: (round: number, when: string) => `Dorada ${round}. kruga, ${when}`,
+    revisionSignedOut: "Prijavite se ponovno da vidite rok dorade.",
+    revisionUnavailable: "Rok dorade nije dostupan.",
     own: "Vlastiti rokovi",
     ownEmpty: "Nemate vlastitih rokova.",
     label: "Naziv roka",

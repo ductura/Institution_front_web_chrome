@@ -16,9 +16,10 @@ export function ReviewPlaces({ editor }: { editor: Editor | null }) {
   if (!editor || editor.isDestroyed) return null;
 
   return <>
-    <Button tone="quiet" onClick={() => setOpen(true)} aria-haspopup="dialog">
+    {/* ED-CIJELI: the prototype's status link (app.js 439, editor.css .status .err): the status bar draws it red and underlined (StatusBar.module.css). */}
+    <button type="button" data-bare="" {...(places.length ? { "data-err": "" } : {})} onClick={() => setOpen(true)} aria-haspopup="dialog">
       {places.length ? t.reviewCount.replace("{count}", String(places.length)) : t.review}
-    </Button>
+    </button>
     <Dialog open={open} title={t.review} onClose={close}
       actions={<Button onClick={close}>{t.close}</Button>}>
       {places.length ? <>

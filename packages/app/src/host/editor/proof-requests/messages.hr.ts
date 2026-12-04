@@ -1,18 +1,15 @@
 // Texts of the requested proofs (prototype nf2.js reqBlock; the rehearsal row for the counts).
 export const proofRequestsHr = {
-  title: "Zatražene potvrde",
-  titleOpen: (n: number) => `Zatražene potvrde (${n} ${n % 10 === 1 && n % 100 !== 11 ? "otvorena" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "otvorene" : "otvorenih"})`,
-  loading: "Učitavam zahtjeve nastavnika…",
+  /** The prototype's card (sources2.js 69, student). */
+  title: "Mentor traži potvrdu",
   error: "Zahtjeve nastavnika trenutačno nije moguće dohvatiti.",
   retry: "Pokušaj ponovno",
-  none: "Nastavnik za sada nije zatražio potvrde.",
-  allDone: "Sve zatražene potvrde su priložene.",
-  open: (n: number, m: number) => `Još ${n} od ${m} čeka potvrdu.`,
-  item: (label: string | null) => `Zatražena potvrda: ${label ?? "izvor koji više nije u radu"}`,
-  due: (day: string) => `Rok ${day}`,
-  overdue: (day: string) => `Rok je istekao ${day}`,
-  how: "Potvrdu prilažete u odjeljku „Bilješke i potvrde iz izvora” niže.",
-  only: "Vidite samo ono što je nastavnik namijenio studentu; radne bilješke mentora ne vidite.",
+  open: (n: number, done: number) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? "navod čeka" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "navoda čekaju" : "navoda čeka"} potvrdu${done > 0 ? ` · priloženo ${done}` : ""}.`,
+  label: (label: string | null) => label ?? "izvor koji više nije u radu",
+  due: (day: string) => `rok ${day}`,
+  overdue: (day: string) => `rok je istekao ${day}`,
+  show: "Pokaži",
+  attach: "Priloži",
 } as const;
 
 // Texts of the sources the mentor recommended or required (EDI-R12).

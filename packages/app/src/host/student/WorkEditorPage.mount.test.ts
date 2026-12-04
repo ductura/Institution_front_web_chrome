@@ -94,7 +94,7 @@ describe("WorkEditorPage by kind of work", { timeout: 30000 }, () => {
     session.phase = "blocked";
     try {
       const el = await open();
-      expect(el.textContent).toContain("Rad je otvoren u drugoj kartici");
+      expect(el.textContent).toContain("Dokument je otvoren u drugoj kartici");
       expect(el.querySelector("[aria-label='Uređivač slajdova']")).toBeNull();
     } finally {
       session.phase = "ready";

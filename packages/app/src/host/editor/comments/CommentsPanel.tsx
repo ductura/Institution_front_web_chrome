@@ -8,11 +8,14 @@ import { Button, Chip, Dialog, PillTag } from "@ductura/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useReportOpenComments } from "@/components/editor/layout-prefs/panel-counts";
+import { speechSupport, startDictation } from "@/components/editor/addons/speech";
 import { listsStartWholeWork } from "@/components/editor/layout-prefs/preferences";
 
 import { ASK_COMMENT_EVENT, askedComment, takeAskedComment } from "./ask-comment";
+import { COMMENT_STEP_EVENT, stepOf, takeCommentStep } from "./comment-step";
 import { COMMENT_FOCUS_EVENT, cardPosition, commentAt, takeCommentFocus } from "./comment-card";
 import styles from "./comments.module.css";
+import { commentTop, type AnchorView } from "../marks/comment-anchors";
 import { MyChanges, type ReadMyChanges } from "./my-changes";
 import { commentsHr as t } from "./messages.hr";
 import { CommentsWalk, type WalkState } from "./walk";
@@ -21,6 +24,8 @@ import {
   repeated, safely, showFilters, statusOf, turnLabel, turnOf, usableSelection, walkList, withComment,
   type Comment, type CommentsPort, type Kind, type Place, type Role, type Selection, type Template, type TurnFilter,
 } from "./model";
+
+export { requestCommentStep } from "./comment-step";
 
 type Load = { kind: "loading" } | { kind: "ready"; comments: readonly Comment[]; round: number; templates: readonly Template[] } | { kind: "unavailable" | "signedOut" };
 type Dlg = "rounds" | "print" | "templates" | "new" | "changes" | null;
@@ -45,7 +50,9 @@ export function BeforeAfter({ quote, now }: { quote: string; now: string | null 
 /** ED-97: the chapter the cursor is in (level 2 heading up to the next one); null outside every chapter. */
 export type ChapterScope = { readonly title: string; readonly from: number; readonly to: number } | null;
 
-export function CommentsPanel({ workId, role, submitted = false, port, selection, docSize, currentText, activeId, seen = 0, onJump, onSessionEnd, onSeen, now = Date.now, changes, chapter, projectPlace }: {
+export function CommentsPanel({ workId, role, submitted = false, port, selection, docSize, currentText, activeId, seen = 0, onJump, onSessionEnd, onSeen, now = Date.now, changes, chapter, projectPlace, anchorView }: {
+  /** D38: the editor view, to find each comment's line; absent, "Uz tekst" is off. */
+  anchorView?: () => AnchorView | null;
   workId: string; role: Role; submitted?: boolean; port: CommentsPort | null;
   /** The text at a comment's place in the document as it is now; null when it cannot be read. */
   currentText?: (place: Place) => string | null;
@@ -82,10 +89,56 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
   const [busy, setBusy] = useState(false);
   // WEB-F4-EDI-R20: "Prethodni / Sljedeći" walks the comments now shown, in their order.
   const [cursor, setCursor] = useState<string | null>(null);
+  // ED-CIJELI D38 ("Uz tekst"): each card is pushed down to the line of its mark in the text.
+  const [alongside, setAlongside] = useState(false);
+  const listRef = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    const list = listRef.current;
+    const cards = list ? [...list.querySelectorAll<HTMLElement>("[data-cid]")] : [];
+    const view = alongside ? anchorView?.() ?? null : null;
+    for (const card of cards) card.style.marginTop = "";
+    if (!list || !view) return;
+    const align = () => {
+      for (const card of cards) card.style.marginTop = "";
+      for (const card of cards) {
+        const id = card.getAttribute("data-cid");
+        const markTop = id === null ? null : commentTop(view, comments, id);
+        if (markTop === null) continue;
+        const gap = markTop - card.getBoundingClientRect().top;
+        if (gap > 0) card.style.marginTop = `${Math.round(gap)}px`;
+      }
+    };
+    align();
+    const again = () => { align(); };
+    document.addEventListener("scroll", again, true);
+    return () => {
+      document.removeEventListener("scroll", again, true);
+      for (const card of cards) card.style.marginTop = "";
+    };
+  });
   // ED-78: "Riješi redom", the open comments one at a time; null while the card shows its list.
   const [walk, setWalk] = useState<WalkState | null>(null);
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  // ED-CIJELI D55: dictation into the new-comment text; stops when the dialog closes.
+  const [dictating, setDictating] = useState(false);
+  const [dictateNote, setDictateNote] = useState<string | null>(null);
+  const stopDictation = useRef<(() => void) | null>(null);
+  const toggleDictation = () => {
+    if (stopDictation.current) { stopDictation.current(); return; }
+    setDictateNote(null);
+    const stop = startDictation(
+      (phrase) => setForm((f) => ({ ...f, text: f.text ? `${f.text} ${phrase}` : phrase })),
+      (reason) => {
+        stopDictation.current = null;
+        if (!alive.current) return;
+        setDictating(false);
+        setDictateNote(reason === "denied" ? t.dictateDenied : reason === "failed" ? t.dictateFailed : null);
+      },
+    );
+    if (stop) { stopDictation.current = stop; setDictating(true); }
+  };
+  useEffect(() => { if (dlg !== "new") stopDictation.current?.(); }, [dlg]);
 
   const read = useCallback(async () => {
     setLoad({ kind: "loading" });
@@ -141,6 +194,22 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
     const card = [...document.querySelectorAll("[data-cid]")].find((el) => el.getAttribute("data-cid") === pinned);
     if (card && typeof card.scrollIntoView === "function") card.scrollIntoView({ block: "nearest" });
   }, [pinned]);
+  // ED-CIJELI: the palette's "Sljedeći / Prethodni komentar" ask this card to step; a request made before
+  // the card is ready waits for the list.
+  const [stepAsk, setStepAsk] = useState<1 | -1 | null>(null);
+  const stepRef = useRef<((by: 1 | -1) => void) | null>(null);
+  useEffect(() => {
+    const early = takeCommentStep();
+    if (early !== null) setStepAsk(early);
+    const onStep = (event: Event) => { if (stepOf(event) === null) return; const by = takeCommentStep(); if (by !== null) setStepAsk(by); };
+    document.addEventListener(COMMENT_STEP_EVENT, onStep);
+    return () => document.removeEventListener(COMMENT_STEP_EVENT, onStep);
+  }, []);
+  useEffect(() => {
+    if (stepAsk === null || load.kind !== "ready") return;
+    setStepAsk(null);
+    stepRef.current?.(stepAsk);
+  }, [stepAsk, load.kind]);
   useEffect(() => () => { onSeen?.(); }, [onSeen]);
   // ED-38 (P2-7): the count beside the card's tab, the same open comments the print lists.
   useReportOpenComments(openForPrint(comments).length);
@@ -163,7 +232,7 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
   // except the one in focus and the one being answered; a link brings the whole work back.
   const byChapter = chapter !== undefined && chapter !== null && !wholeWork;
   const shown = byChapter
-    ? filtered.filter((c) => c.id === activeId || c.id === replyFor || c.id === pinned || (!c.place.lost && c.place.from >= chapter.from && c.place.from < chapter.to))
+    ? filtered.filter((c) => c.id === activeId || c.id === replyFor || c.id === pinned || c.general || (!c.place.lost && c.place.from >= chapter.from && c.place.from < chapter.to))
     : filtered;
   const elsewhere = filtered.length - shown.length;
   const at = shown.findIndex((c) => c.id === cursor);
@@ -175,6 +244,7 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
     const card = [...document.querySelectorAll("[data-cid]")].find((el) => el.getAttribute("data-cid") === next.id);
     if (card && typeof card.scrollIntoView === "function") card.scrollIntoView({ block: "nearest" });
   };
+  stepRef.current = step;
   const focusId = activeId ?? (at >= 0 ? cursor : null);
   const mentorWord = role === "teacher" ? "studenta" : "mentora";
 
@@ -211,9 +281,20 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
     setForm({ text: preset?.text ?? "", kind: preset?.kind ?? "must", save: false, place });
     setDlg("new");
   };
+  const openGeneral = () => {
+    setForm({ text: "", kind: "must", save: false, place: null });
+    setDlg("new");
+  };
   const publish = async () => {
     const body = bodyText(form.text);
-    if (body === null || !form.place) return;
+    if (body === null) return;
+    if (!form.place) {
+      // D49: no place in the text, the comment is on the whole work.
+      if (!port?.createGeneral) return;
+      const general = await run(() => port!.createGeneral!(workId, body), t.published, (x) => x.text === body);
+      if (general?.kind === "ok") { setDlg(null); void read(); }
+      return;
+    }
     const answer = await run(() => port!.create(workId, { text: body, kind: role === "teacher" ? form.kind : null, place: form.place!, saveAsTemplate: form.save && role === "teacher" }), t.published, (x) => x.text === body);
     if (answer?.kind === "ok") { setDlg(null); void read(); }
   };
@@ -255,8 +336,37 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
   const kindTone = (k: Kind) => (k === "must" ? "warn" : k === "praise" ? "ok" : "neutral") as "warn" | "ok" | "neutral";
 
   return (
-    <section className={styles.root} aria-label={t.title}>
-      <h3 className={styles.ptitle}>{t.title} ({live.length})</h3>
+    <section className={styles.root} aria-label={t.title} data-comments-root="">
+      {/* The prototype's order (right.js, comments2.js): the state of the work, "Riješi redom", "Više", "Uz tekst", the scope, the cards.
+          What the prototype has no place for (new and general comment, the explanation of the card) is in the closed "Više". */}
+      <h3 className="visually-hidden">{t.title} ({live.length})</h3>
+      <p className={styles.muted} data-work-line="">{t.workLine(submitted, round, live.filter((c) => !c.resolved).length)}</p>
+      {walk === null && toWalk.length > 0 && (
+        <Button tone="secondary" size="dense" onClick={() => setWalk({ ids: toWalk, i: 0, fixes: {} })}>{t.walk.start(toWalk.length)}</Button>
+      )}
+      <div className={styles.bar}>
+        <details className={styles.more}>
+          <summary>{t.more}</summary>
+          <div className={styles.menu}>
+            {!submitted && <button type="button" onClick={() => openNew()}>{t.newTitle}</button>}
+            {!submitted && port?.createGeneral && <button type="button" onClick={openGeneral}>{t.generalTitle}</button>}
+            <button type="button" onClick={() => void read()}>{t.refresh}</button>
+            <button type="button" onClick={() => setDlg("rounds")}>{t.rounds}</button>
+            <button type="button" onClick={() => setDlg("print")}>{t.print}</button>
+            {role === "student" && changes && <button type="button" onClick={() => setDlg("changes")}>{t.myChangesMenu}</button>}
+            {role === "teacher" && <button type="button" onClick={() => setDlg("templates")}>{t.templatesTitle}</button>}
+            {/* ED-CIJELI D51: "Dnevnik" of the rework has no route yet, so it is shown disabled with the reason. */}
+            {role === "student" && <button type="button" disabled title={t.journalWaiting}>{t.journal}</button>}
+            {role === "student" && <p className={styles.muted}>{t.journalWaiting}</p>}
+            <p className={styles.muted}>{t.noteScope}</p>
+          </div>
+        </details>
+      </div>
+      <div className={styles.row} data-alongside-row="">
+        <Button tone="secondary" size="dense" disabled={!anchorView} aria-pressed={alongside} title={anchorView ? undefined : t.alongsideOff}
+          onClick={() => setAlongside((on) => !on)}>{t.alongside}</Button>
+        <span className={styles.muted}>{t.alongsideHint}</span>
+      </div>
       {chapter !== undefined && (
         <div className={styles.scope}>
           <div role="group" aria-label={t.scope}>
@@ -267,7 +377,6 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
         </div>
       )}
       {role === "collaborator" && <p className={styles.muted}>{t.readOnly}</p>}
-      <p className={styles.muted}>{t.noteScope}</p>
       {message && <p role="status" className={styles.muted}>{message}</p>}
       {showFilters(live.length, turn, kindFilter, counts.fresh) && (
         <div className={styles.tools} role="group" aria-label={t.title}>
@@ -277,28 +386,14 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
           {KINDS.map((k) => chip(t.kinds[k], kindFilter === k, () => setKindFilter(kindFilter === k ? null : k)))}
         </div>
       )}
+      {/* ED-CIJELI D43 (comments2.js kinds): the comments route has no kind field yet, so the kind filter is honest about it. */}
+      {kindFilter !== null && live.length > 0 && live.every((c) => c.kind === null) && <p role="status" className={styles.muted}>{t.kindsNote}</p>}
       {groups.map((g) => (
         <div key={g.key} className={`${styles.card} ${styles.note}`}>
           <b>{t.repeated(g.total)}: {g.text}</b>
           <p>({g.open})</p>
         </div>
       ))}
-      <div className={styles.bar}>
-        {!submitted && <Button tone="secondary" size="dense" onClick={() => openNew()}>{t.newTitle}</Button>}
-        {walk === null && toWalk.length > 0 && (
-          <Button tone="secondary" size="dense" onClick={() => setWalk({ ids: toWalk, i: 0, fixes: {} })}>{t.walk.start(toWalk.length)}</Button>
-        )}
-        <details className={styles.more}>
-          <summary>{t.more}</summary>
-          <div className={styles.menu}>
-            <button type="button" onClick={() => void read()}>{t.refresh}</button>
-            <button type="button" onClick={() => setDlg("rounds")}>{t.rounds}</button>
-            <button type="button" onClick={() => setDlg("print")}>{t.print}</button>
-            {role === "student" && changes && <button type="button" onClick={() => setDlg("changes")}>{t.myChanges}</button>}
-            {role === "teacher" && <button type="button" onClick={() => setDlg("templates")}>{t.templatesTitle}</button>}
-          </div>
-        </details>
-      </div>
       {walk !== null && (
         <CommentsWalk comments={comments} walk={walk} busy={busy} onJump={onJump} onResolve={resolveInWalk}
           onSkip={() => setWalk((w) => (w === null ? w : { ...w, i: w.i + 1 }))}
@@ -312,7 +407,7 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
           <Button tone="ghost" size="dense" onClick={() => step(1)}>{t.nextComment}</Button>
         </div>
       )}
-      <ul className={styles.list} hidden={walk !== null}>
+      <ul ref={listRef} className={styles.list} hidden={walk !== null}>
         {walk === null && shown.map((c) => {
           const can = abilities(c, role, submitted);
           const tn = turnOf(c);
@@ -324,12 +419,12 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
                 <PillTag tone={c.resolved ? "ok" : "neutral"}>{statusOf(c)}</PillTag>
                 {label && <PillTag tone={isMine(tn, role) ? "me" : "neutral"}>{label}</PillTag>}
               </div>
-              <p className={styles.quote}>„{c.place.quote}”</p>
-              <BeforeAfter quote={c.place.quote} now={c.place.lost || !currentText ? null : currentText(c.place)} />
+              {c.general ? <p className={styles.muted}>{t.generalNote}</p> : <p className={styles.quote}>„{c.place.quote}”</p>}
+              {!c.general && <BeforeAfter quote={c.place.quote} now={c.place.lost || !currentText ? null : currentText(c.place)} />}
               <p className={styles.body}>{c.text}</p>
               {c.replies.map((r) => <p key={r.id} className={styles.reply}>{r.text}</p>)}
               <div className={styles.actions}>
-                {c.place.lost ? <span className={styles.muted}>{t.textGone}</span> : <Button tone="ghost" size="dense" onClick={() => onJump(c.place)}>{t.show}</Button>}
+                {c.general ? null : c.place.lost ? <span className={styles.muted}>{t.textGone}</span> : <Button tone="ghost" size="dense" onClick={() => onJump(c.place)}>{t.show}</Button>}
               </div>
               {c.also.length > 0 && (
                 <div className={styles.also}>
@@ -427,11 +522,15 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
         </ul>
       </Dialog>
 
-      <Dialog open={dlg === "new"} title={t.newTitle} onClose={() => setDlg(null)} error={message && message !== t.published ? message : undefined}
+      <Dialog open={dlg === "new"} title={form.place ? t.newTitle : t.generalTitle} onClose={() => setDlg(null)} error={message && message !== t.published ? message : undefined}
         actions={<><Button busy={busy} onClick={() => void publish()}>{t.publish}</Button><Button tone="quiet" onClick={() => setDlg(null)}>{t.cancel}</Button></>}>
-        <p className={styles.muted}>{t.newQuote}</p>
-        <p className={styles.quote}>„{form.place?.quote}”</p>
-        {role === "teacher" && (
+        {form.place ? (
+          <>
+            <p className={styles.muted}>{t.newQuote}</p>
+            <p className={styles.quote}>„{form.place.quote}”</p>
+          </>
+        ) : <p className={styles.muted}>{t.generalHint}</p>}
+        {role === "teacher" && form.place && (
           <div className={styles.kind} role="group" aria-label={t.newKind}>
             {KINDS.map((k) => (
               <button key={k} type="button" aria-pressed={form.kind === k} onClick={() => setForm((f) => ({ ...f, kind: k }))}>{t.kinds[k]}</button>
@@ -441,7 +540,14 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
         <label className={styles.label}>{t.newText}
           <textarea className={styles.field} value={form.text} onChange={(e) => setForm((f) => ({ ...f, text: e.target.value }))} />
         </label>
-        {role === "teacher" && <label className={styles.label}><input type="checkbox" checked={form.save} onChange={(e) => setForm((f) => ({ ...f, save: e.target.checked }))} /> {t.saveAsTemplate}</label>}
+        {/* ED-CIJELI D55 (comments2.js): "Diktiraj" fills the comment; the browser does the recognition. */}
+        <div className={styles.actions}>
+          <Button tone="ghost" size="dense" aria-pressed={dictating} disabled={!speechSupport().dictation} onClick={toggleDictation}>{dictating ? t.dictateStop : t.dictate}</Button>
+          {!speechSupport().dictation && <span className={styles.muted}>{t.dictateOff}</span>}
+          {dictating && <span role="status" className={styles.muted}>{t.dictateOn}</span>}
+          {dictateNote && <span role="status" className={styles.muted}>{dictateNote}</span>}
+        </div>
+        {role === "teacher" && form.place && <label className={styles.label}><input type="checkbox" checked={form.save} onChange={(e) => setForm((f) => ({ ...f, save: e.target.checked }))} /> {t.saveAsTemplate}</label>}
       </Dialog>
     </section>
   );

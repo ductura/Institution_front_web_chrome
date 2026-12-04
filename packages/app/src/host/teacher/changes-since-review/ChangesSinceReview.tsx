@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button, Card, Tag } from "@ductura/ui";
 
 import { changeItems, markMessage, markWorkReviewed, reviewLine, type ChangesPort, type ChangesRead, type ReviewPosition } from "./model";
@@ -22,9 +22,21 @@ export default function ChangesSinceReview({ documentId, port }: { documentId: s
   const [note, setNote] = useState<string | null>(null);
   const [marking, setMarking] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [onlyChanges, setOnlyChanges] = useState(false);
+  const list = useRef<HTMLOListElement>(null);
 
   useEffect(() => {
-    if (!shown) return;
+    // r.503: "Sljedeća promjena" moves focus through the changed blocks of the list, wrapping at the end.
+  const nextChange = () => {
+    const changed = [...(list.current?.querySelectorAll<HTMLElement>(`li:not([data-change="unchanged"])`) ?? [])];
+    if (changed.length === 0) { setNote(text.noChangeLeft); return; }
+    const at = changed.indexOf(document.activeElement as HTMLElement);
+    const target = changed[(at + 1) % changed.length]!;
+    target.focus();
+    target.scrollIntoView?.({ block: "center" });
+  };
+
+  if (!shown) return;
     let active = true;
     void port.read(documentId)
       .then((answer) => { if (active) setRead(answer); })
@@ -39,6 +51,16 @@ export default function ChangesSinceReview({ documentId, port }: { documentId: s
     setMarking(false);
     setNote(markMessage(result));
     if (result.kind === "marked") setAttempt((n) => n + 1);
+  };
+
+  // r.503: "Sljedeća promjena" moves focus through the changed blocks of the list, wrapping at the end.
+  const nextChange = () => {
+    const changed = [...(list.current?.querySelectorAll<HTMLElement>(`li:not([data-change="unchanged"])`) ?? [])];
+    if (changed.length === 0) { setNote(text.noChangeLeft); return; }
+    const at = changed.indexOf(document.activeElement as HTMLElement);
+    const target = changed[(at + 1) % changed.length]!;
+    target.focus();
+    target.scrollIntoView?.({ block: "center" });
   };
 
   if (!shown) return <Button onClick={() => setShown(true)}>{text.open}</Button>;
@@ -60,9 +82,13 @@ export default function ChangesSinceReview({ documentId, port }: { documentId: s
                 : text.noSubmittedRange}</p>
             )}
             {!read.snapshot.changed && read.snapshot.fromRevision !== null && read.snapshot.toRevision !== null && <p>{text.none}</p>}
-            <ol className={styles.blocks}>
-              {changeItems(read.snapshot).map((item) => (
-                <li key={item.key} data-change={item.block.change}>
+            <div role="toolbar" aria-label={text.title}>
+              <label><input type="checkbox" checked={onlyChanges} onChange={(e) => setOnlyChanges(e.target.checked)} /> {text.onlyChanges}</label>{" "}
+              <Button onClick={nextChange}>{text.nextChange}</Button>
+            </div>
+            <ol ref={list} className={styles.blocks}>
+              {changeItems(read.snapshot).filter((item) => !onlyChanges || item.block.change !== "unchanged").map((item) => (
+                <li key={item.key} data-change={item.block.change} tabIndex={-1}>
                   <Tag tone={item.block.change === "unchanged" ? "neutral" : "accent"}>{item.label}</Tag>{" "}
                   <ReviewBlockContent block={item.block} />
                 </li>

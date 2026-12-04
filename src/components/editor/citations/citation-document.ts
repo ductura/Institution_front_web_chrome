@@ -8,6 +8,11 @@ export function validCitationPage(page: string) {
   return page === "" || isAllowedText(page, MAX_CITATION_LOCATOR_CODE_POINTS);
 }
 
+/** ED-CIJELI (prototype sources2.js "Citirano prema"): empty, or 1 to MAX_CITATION_VIA_CODE_POINTS allowed code points, trimmed. */
+export function validCitationVia(via: string) {
+  return via === "" || (via === via.trim() && isAllowedText(via, 200));
+}
+
 export function citationRange(state: EditorState) {
   const { selection } = state;
   const { $from, $to } = selection;
@@ -18,15 +23,17 @@ export function citationRange(state: EditorState) {
 }
 
 export function insertCitation(state: EditorState, saved: NonNullable<ReturnType<typeof citationRange>>,
-  sourceId: string, page: string) {
+  sourceId: string, page: string, via = "") {
   const range = citationRange(state);
   const type = state.schema.nodes[CITATION];
   const sources: unknown = state.doc.attrs.sources;
   if (!range || !type || range.doc !== saved.doc || range.from !== saved.from || range.to !== saved.to ||
-      !isSourceId(sourceId) || !validCitationPage(page) ||
+      !isSourceId(sourceId) || !validCitationPage(page) || !validCitationVia(via.trim()) ||
       !Array.isArray(sources) || !sources.some((source) => source?.id === sourceId)) return null;
 
-  const citation = type.create({ sourceId, locator: page === "" ? null : page });
+  const secondary = via.trim();
+  // `via` exists from document schema v3; an older schema has no such attribute, and the field is not offered there.
+  const citation = type.create({ sourceId, locator: page === "" ? null : page, ...(secondary !== "" && "via" in type.spec.attrs! ? { via: secondary } : {}) });
   const tr = state.tr.replaceWith(range.from, range.to, Fragment.fromArray([citation, state.schema.text(" ")]));
   return tr.setSelection(TextSelection.create(tr.doc, range.from + citation.nodeSize + 1)).scrollIntoView();
 }

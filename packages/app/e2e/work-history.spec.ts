@@ -72,11 +72,13 @@ async function press(page: Page, name: string) {
 /** ED-PROTO-JEDNAKO (H1): the top bar has no "Povijest" button; the history opens from "Povijest rada" in the toolbar's Prikaz menu. */
 async function openHistory(page: Page) {
   const view = page.locator('[data-editor-chrome] button[data-tool="view"]');
-  if (!(await view.isVisible())) {
-    await page.locator('[data-student-tools] [data-toolbar-action="more"]').press("Enter");
-    await expect(view).toBeVisible();
+  if (await view.isVisible()) {
+    await view.press("Enter");
+  } else {
+    // Folded by the prototype's fit() (ED-CIJELI): Više is a menu, Prikaz one of its items.
+    await page.getByRole("toolbar").first().getByRole("button", { name: "Više", exact: true }).press("Enter");
+    await page.getByRole("menu", { name: "Više", exact: true }).getByRole("menuitem", { name: /^Prikaz ›/u }).press("Enter");
   }
-  await view.press("Enter");
   await page.getByRole("menuitem", { name: "Povijest rada" }).click();
 }
 
@@ -144,10 +146,9 @@ test.describe("ED-16 Povijest i usporedba, stanja i ulazi", () => {
     await expect(dialog.getByRole("combobox")).toHaveCount(0);
   });
 
-  test("the Raspored menu and Ctrl+K open the same dialog", async ({ page }) => {
+  test("the top bar's Povijest and Ctrl+K open the same dialog", async ({ page }) => {
     const { dialog } = await openEditor(page, versions(FULL));
-    await page.locator("summary", { hasText: "Raspored" }).click();
-    await press(page, "Povijest i usporedba");
+    await page.locator("[data-editor-chrome] header").getByRole("button", { name: "Povijest", exact: true }).click();
     await expect(dialog.getByRole("heading", { name: "Verzije rada (3)" })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);

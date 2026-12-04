@@ -8,6 +8,8 @@ export const selectionBubbleHr = {
     toFootnote: "U fusnotu",
     stash: "Odloži",
   },
+  // ED-CIJELI: prototype toolbar2.js showBub `menu-hl`.
+  marker: "Marker ▾",
   footnoteDone: "Označeni tekst je premješten u fusnotu.",
   stashed: "Tekst je odložen. Vraćate ga iz lijevog stupca, iz odjeljka Odloženo.",
   stashFailed: "Tekst nije odložen jer ga ovaj preglednik ne može spremiti.",

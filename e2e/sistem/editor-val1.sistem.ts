@@ -23,11 +23,12 @@ describePageOnFailure();
 
 const ASSIGNMENT_TITLE = 'Seminarski rad: kućno kompostiranje';
 
-// The texts the page shows (packages/ui save-state.ts, packages/editor-core sync/labels.ts).
-const SYNCING = 'Sinkroniziram';
+// The texts the status chip shows (src/components/editor/StatusBar.tsx, worded as the prototype's status bar).
+const SYNCING = 'Sprema se';
 const SYNCED = 'Spremljeno na poslužitelju';
 const LOCAL = 'Spremljeno na uređaju';
-const BLOCKED = 'Dokument je otvoren u drugoj kartici.';
+const OFFLINE = 'Izvan mreže · Spremljeno na uređaju';
+const BLOCKED = 'Otvoreno u drugoj kartici · samo čitanje';
 
 /** The seed assignment's id, read from student.assignments.get, never hard-coded. */
 async function seedAssignmentId(page: Page) {
@@ -154,8 +155,8 @@ test.describe('editor, val 1 (WEB-14, WEB-15) u isporučenom packages/app', () =
     await context.setOffline(true);
     const text = line('Izmišljeni odlomak bez mreže');
     await writeParagraph(page, text);
-    // Offline the chip says so first („Izvan mreže · …”); the claim is the saved state.
-    await expect(saveChipOf(page)).toContainText(LOCAL, { timeout: 20_000 });
+    // Offline the chip says so first, then the saved state, as the prototype's offline level (nf2.js 122).
+    await expect(saveChipOf(page)).toContainText(OFFLINE, { timeout: 20_000 });
     await expect(saveChipOf(page)).not.toContainText(SYNCED);
 
     await context.setOffline(false);

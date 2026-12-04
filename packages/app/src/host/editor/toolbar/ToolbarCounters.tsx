@@ -10,6 +10,7 @@ import { commentHighlightKey } from "../../../../../editor-core/src/editor/comme
 import { allPlaces, nextPlace, type Place } from "../marks/marks-model";
 import { COUNTER_KIND, counterButtons, countsOf, sendRows, waiting, type CounterId, type Counts } from "./counters";
 import { toolbarBehaviourHr as hr } from "./messages.hr";
+import { anchorBox } from "./toolbar-fit";
 import { toolbarGlyph } from "./ToolbarGlyph";
 import styles from "./ToolbarBehaviour.module.css";
 
@@ -50,6 +51,7 @@ export function ToolbarCounters({ editor, assignmentId }: { editor: Editor | nul
   const counts = useCounts(editor);
   const anchor = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
+  const [viaMore, setViaMore] = useState(false);
   const total = waiting(counts);
   const rows = sendRows(counts);
   const go = (id: CounterId) => { setOpen(false); jumpToNext(editor, id); };
@@ -64,10 +66,13 @@ export function ToolbarCounters({ editor, assignmentId }: { editor: Editor | nul
       ))}
       {total > 0 && <span data-tool-sep="" aria-hidden="true" />}
       <Button ref={anchor} tone="quiet" data-tool="send" aria-haspopup="dialog" aria-expanded={open} title={hr.tbSendTip}
-        aria-label={total ? `${hr.tbSend}: ${total}` : hr.tbSend} onClick={() => setOpen((o) => !o)}>
+        aria-label={total ? `${hr.tbSend}: ${total}` : hr.tbSend}
+        onClick={(e) => { setViaMore(e.currentTarget.hasAttribute("data-folded")); setOpen((o) => !o); }}>
         {hr.tbSend}{total ? <span className={styles.count} aria-hidden="true">{total}</span> : null}
       </Button>
-      <Popover open={open} anchor={anchor} label={hr.sendTitle} onClose={() => setOpen(false)}>
+      {/* Opened from Više while the button is folded into it: the list opens under Više. */}
+      <Popover open={open} anchor={anchor} getAnchorRect={viaMore ? () => anchorBox(anchor.current ?? document.body) : undefined}
+        label={hr.sendTitle} onClose={() => setOpen(false)}>
         <h3>{hr.sendTitle}</h3>
         {rows.length ? (
           <ul>{rows.map((r) => (

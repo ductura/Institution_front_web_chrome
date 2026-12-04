@@ -26,15 +26,17 @@ describe("writing help preferences", () => {
     expect(readHelp(() => '{"enabled":["cmt","cmt"]}')).toEqual({ enabled: ["cmt"], level: "calm" });
   });
 
-  it("ED-125: says the level in the Rad group and offers the settings dialog", () => {
+  it("ED-125: says the level in the Upute group and offers the settings dialog", () => {
     const line = (level: keyof typeof editorHelpHr.levels) => editorHelpHr.panelLine.replace("{level}", editorHelpHr.levels[level]);
     expect(line("basic")).toBe("Što se podcrtava u tekstu: Osnovno");
     expect(line("custom")).toBe("Što se podcrtava u tekstu: Vlastito");
     expect(editorHelpHr.panelChange).toBe("Promijeni pomoć u tekstu");
     const help = readFileSync(join(__dirname, "EditorHelp.tsx"), "utf8");
     expect(help).toContain('t.panelLine.replace("{level}", t.levels[level])');
-    const page = readFileSync(join(__dirname, "..", "EditorPageWork.tsx"), "utf8");
-    expect(page).toMatch(/<HelpLevelRow level=\{help\.level\} onChange=\{\(\) => \{ closeDrawer\(\); setView\("writing"\); \}\} \/>/);
+    // ED-CIJELI B42: the row moved to the Upute group; its button asks the page for the dialog.
+    const upute = readFileSync(join(__dirname, "..", "..", "..", "..", "packages", "app", "src", "host", "editor", "right", "UputeGroup.tsx"), "utf8");
+    expect(upute).toContain("helpLevelLine(help.level)");
+    expect(upute).toContain('requestHelpView("writing")');
   });
 
   it("uses the basic preset with corrupt or blocked storage", () => {

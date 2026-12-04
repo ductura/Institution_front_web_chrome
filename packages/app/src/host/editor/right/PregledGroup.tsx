@@ -5,8 +5,8 @@
 // scope "Ovo poglavlje" / "Cijeli rad" (prototype right.js, INVENTAR §3.1).
 // Provjere is the existing ReviewPanel (it keeps its own chapter picker and
 // "nije greška" marks). Nothing here edits the work or sends text anywhere.
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Button, TextField } from "@ductura/ui";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Button, Chip, TextField } from "@ductura/ui";
 import type { useLocalEditor } from "@/components/editor/LocalDocument";
 import { listsStartWholeWork } from "@/components/editor/layout-prefs/preferences";
 
@@ -17,30 +17,39 @@ import { TextFixesPanel } from "../../../../../../src/components/editor/text-fix
 import { createReadAloud, READ_ALOUD_MAX_RATE, READ_ALOUD_MIN_RATE, type ReadAloudController, type ReadAloudState } from "../read-aloud/controller";
 import { readAloudSupported } from "../read-aloud/support";
 import { readAloudRate } from "../reading-settings/rate-store";
+import { wordRangeHr } from "../../../../../../src/lib/i18n/length-line";
 import { listProofs } from "../../../../../../src/client/source-proofs";
 import { tiptapToCanonicalV4 } from "../../../../../editor-core/src/editor/interop-v4.ts";
 import QuoteReviewCard from "../stem/QuoteReviewCard";
 import type { EvidenceBySource } from "../stem/quote-check";
 import { loadQuoteEvidence, quotedSources } from "./quote-evidence";
 import { onPregledView, takePregledView, type PregledView } from "./pregled-view";
+import { ChangesSinceSend, WorkDigestButton } from "./WorkDigest";
 
-import { pregledHr as t, thousands } from "./messages.hr";
+import { countersHr as c, pregledHr as t, thousands } from "./messages.hr";
 import { consistency, nextUse, numbersWithoutSource, quotations, repeatedWords, seams, sentenceStarts } from "./pregled-tools";
 import nacrt from "./Nacrt.module.css";
 import {
-  abbreviations, addTerm, chapterAt, frequentWords, listenText, loadTerms, nextTermPlace, outlineRows, removeTerm, saveTerms, termCounts,
+  abbreviations, addTerm, chapterAt, rangeStanding, scopeCounts, frequentWords, listenText, loadTerms, nextTermPlace, outlineRows, removeTerm, saveTerms, termCounts,
   WHOLE, MAX_DEFINITION_LENGTH, MAX_TERM_LENGTH, type PregledScope, type Term, type TermStorage,
 } from "./pregled-model";
 import { blockTextAt, sentenceShape } from "./sentence-shape";
 
 type Editor = NonNullable<ReturnType<typeof useLocalEditor>>;
 // ED-73, ED-74: "oblik" and the five sub views are views of this group only; the Prikaz menu (pregled-view) asks for the first three.
-type View = PregledView | "savovi" | "ponavljanja" | "dosljednost" | "brojke" | "navodi";
-const VIEWS: readonly View[] = ["nacrt", "pojmovnik", "provjere", "oblik", "savovi", "ponavljanja", "dosljednost", "brojke", "navodi"];
+type View = PregledView | "pocetak" | "savovi" | "ponavljanja" | "dosljednost" | "brojke" | "navodi";
+const VIEWS: readonly View[] = ["pocetak", "nacrt", "upute", "pojmovnik", "provjere", "oblik", "savovi", "ponavljanja", "dosljednost", "brojke", "navodi"];
 
 const browserStorage = (): TermStorage | null => { try { return typeof window === "undefined" ? null : window.localStorage; } catch { return null; } };
 
-export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds = null }: {
+export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds = null, wordRange = null, upute }: {
+  /**
+   * ED-CIJELI B24/B42 (prototype right.js `pre [nacrt, upute]`): the "Upute" card, a view of this group, not a tab of its own.
+   * It stays mounted while another view shows, so the number of findings that block the submission stays on the tab.
+   */
+  upute?: ReactNode;
+  /** The assignment's word range (student.assignment-requirements.get); null when it was not read. */
+  wordRange?: { readonly min: number | null; readonly max: number | null } | null;
   editor: Editor | null | undefined;
   documentId: string;
   /** The work's assignment; without it the quote check (ED-40) is not shown. */
@@ -48,28 +57,38 @@ export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds
   /** Check ids the institution enabled; null when none were read (every check of this build runs). */
   enabledCheckIds?: readonly string[] | null;
 }) {
-  const [view, setView] = useState<View>(() => takePregledView() ?? "nacrt");
+  const [view, setView] = useState<View>(() => takePregledView() ?? "pocetak");
   useEffect(() => onPregledView(setView), []);
   // ED-116: "Popisi prvo pokazuju" in the right panel's settings chooses where the lists open.
   const [wholeWork, setWholeWork] = useState(listsStartWholeWork);
   const snapshot = useEditorSnapshot(editor);
   const doc = useMemo(() => (snapshot ? readReviewDoc(snapshot.doc) : null), [snapshot?.doc]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!editor || !snapshot || !doc) return <p role="status">{t.unavailable}</p>;
+  const uputeCard = upute === undefined ? null : <div data-upute-view="" hidden={view !== "upute"}>{upute}</div>;
+  if (!editor || !snapshot || !doc) return <><p role="status">{t.unavailable}</p>{uputeCard}</>;
 
   const here = chapterAt(doc, snapshot.from);
   const scope: PregledScope = wholeWork || here < 0 ? WHOLE : { kind: "chapter", index: here };
+  const own = view === "provjere" || view === "oblik" || view === "upute";
+  const chooser = (
+    <div role="group" aria-label={t.views}>
+      {VIEWS.filter((id) => id !== "upute" || upute !== undefined)
+        .map((id) => <Button key={id} tone={view === id ? "primary" : "quiet"} aria-pressed={view === id} onClick={() => setView(id)}>{t[id]}</Button>)}
+    </div>
+  );
   return (
     <section aria-label={t.title} data-pregled="">
-      <div role="group" aria-label={t.views}>
-        {VIEWS.map((id) => <Button key={id} tone={view === id ? "primary" : "quiet"} aria-pressed={view === id} onClick={() => setView(id)}>{t[id]}</Button>)}
-      </div>
-      {view !== "provjere" && view !== "oblik" && <>
+      {/* The prototype has no row of tools; on its first screen the row is folded away, in a view it is the way to another one. */}
+      {view !== "pocetak" && chooser}
+      {!own && <>
         <div role="group" aria-label={t.scope}>
-          <Button tone="quiet" aria-pressed={!wholeWork} onClick={() => setWholeWork(false)}>{t.scopeChapter}</Button>
-          <Button tone="quiet" aria-pressed={wholeWork} onClick={() => setWholeWork(true)}>{t.scopeWork}</Button>
+          <Chip pressed={!wholeWork} onClick={() => setWholeWork(false)}>{t.scopeChapter}</Chip>
+          <Chip pressed={wholeWork} onClick={() => setWholeWork(true)}>{t.scopeWork}</Chip>
         </div>
-        {here < 0 && !wholeWork && <p role="status">{t.noChapter}</p>}
+        {here < 0 && !wholeWork && <p role="status" className="rpwhere">{t.noChapter}</p>}
+        {here >= 0 && !wholeWork && <p className="rpwhere" data-scope-where="">{doc.chapters[here]!.number} {doc.chapters[here]!.title}</p>}
       </>}
+      {uputeCard}
+      {view === "pocetak" && <Pocetak doc={doc} scope={scope} onOpen={setView} wordRange={wordRange} />}
       {view === "nacrt" && <Nacrt editor={editor} doc={doc} scope={scope} />}
       {view === "pojmovnik" && <Pojmovnik editor={editor} doc={doc} scope={scope} workId={documentId} />}
       {view === "savovi" && <Savovi editor={editor} doc={doc} scope={scope} />}
@@ -83,6 +102,8 @@ export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds
         <TextFixesPanel editor={editor} documentId={documentId} enabledCheckIds={enabledCheckIds} />
         {assignmentId !== undefined && <QuoteCheck editor={editor} pmDoc={snapshot.doc} assignmentId={assignmentId} />}
       </>}
+      {view === "pocetak" && <details><summary>{t.allTools}</summary>{chooser}</details>}
+      {!own && <details data-pregled-counters-fold=""><summary>{c.title}</summary><Counters doc={doc} scope={scope} wordRange={wordRange} /></details>}
     </section>
   );
 }
@@ -106,7 +127,7 @@ function QuoteCheck({ editor, pmDoc, assignmentId }: { editor: Editor; pmDoc: Ed
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [assignmentId, key]);
-  if (doc === null) return null;
+  if (doc === null) return <p data-quote-check-v4="">{t.quoteCheckNeedsV4}</p>;
   return <QuoteReviewCard doc={doc} evidence={evidence !== null && evidence.for === key ? evidence.read : null} />;
 }
 
@@ -391,6 +412,69 @@ function Navodi({ editor, doc, scope }: ToolProps) {
       {q.long.length > 0 && <><h3>{t.quoLong(q.long.length)}</h3><ul>{q.long.map(row)}</ul></>}
       <h3>{t.quoLongest}</h3>
       {q.longest.length === 0 ? <p>{t.quoNone}</p> : <ul>{q.longest.map(row)}</ul>}
+    </div>
+  );
+}
+
+/** ED-CIJELI plan step 7: words, characters and citations of the scope, and the whole work against the assignment's range. */
+function Counters({ doc, scope, wordRange }: { doc: ReviewDoc; scope: PregledScope; wordRange: { readonly min: number | null; readonly max: number | null } | null }) {
+  const counts = scopeCounts(doc, scope);
+  const whole = scope.kind === "work" ? counts : scopeCounts(doc, WHOLE);
+  const standing = rangeStanding(whole.words, wordRange);
+  const limit = standing === "under" ? (wordRange?.min ?? 0) - whole.words : standing === "over" ? whole.words - (wordRange?.max ?? 0) : 0;
+  const target = wordRange === null ? null : wordRangeHr(wordRange);
+  return (
+    <div data-pregled-counters="" role="group" aria-label={c.title}>
+      <dl>
+        <dt>{c.words}</dt><dd>{thousands(counts.words)}</dd>
+        <dt>{c.characters}</dt><dd>{thousands(counts.characters)}</dd>
+        <dt>{c.citations}</dt><dd>{thousands(counts.citations)}</dd>
+      </dl>
+      <p className="meta" data-range-standing={standing ?? "unknown"}>
+        {target === null ? c.noRange : `${c.range(target)} ${standing === "under" ? c.under(limit) : standing === "over" ? c.over(limit) : c.within}`}
+      </p>
+      {scope.kind !== "work" && target !== null && <p className="meta">{c.rangeScope}</p>}
+    </div>
+  );
+}
+
+/**
+ * ED-CIJELI plan step 7 (prototype review2.js RP.preHome): the first screen of Pregled. "Ima posla" lists the tools that
+ * found something, with the count, "U redu" folds the ones that found nothing, "Za čitanje" lists the reading views.
+ * Counts come from the same functions the sub views use; nothing is sent anywhere.
+ */
+function Pocetak({ doc, scope, onOpen, wordRange }: { doc: ReviewDoc; scope: PregledScope; onOpen: (view: View) => void; wordRange: { readonly min: number | null; readonly max: number | null } | null }) {
+  const tools = useMemo(() => {
+    const q = quotations(doc, scope);
+    const rows: Array<[View, number]> = [
+      ["ponavljanja", sentenceStarts(doc, scope).length + repeatedWords(doc, scope).length],
+      ["dosljednost", consistency(doc, scope).mixed.length],
+      ["brojke", numbersWithoutSource(doc, scope).length],
+      ["navodi", q.long.length],
+    ];
+    return rows.sort((x, y) => y[1] - x[1]);
+  }, [doc, scope]);
+  const found = tools.filter(([, n]) => n > 0);
+  const clear = tools.filter(([, n]) => n === 0);
+  const item = (id: View, n: number | null, note?: string) => (
+    <li key={id}>
+      {/* The prototype's `.r2tool` row: the state circle, the title with its note, the count at the right. */}
+      <button type="button" data-home-tool={id} data-bare="" className="r2tool" onClick={() => onOpen(id)}>
+        <span className={`s ${n ? "warn" : n === 0 ? "ok" : "dot"}`} aria-hidden="true">{n ? "!" : n === 0 ? "✓" : ""}</span>
+        <span className="r2tl"><b>{t[id as "nacrt"]}</b>{note ? <small>{note}</small> : null}</span>
+        <i>{n ? n : n === 0 ? t.homeOkState : ""}</i>
+      </button>
+    </li>
+  );
+  return (
+    <div data-pregled-home="">
+      <h3>{t.homeWork}</h3>
+      {found.length === 0 ? <p>{t.homeNone}</p> : <ul>{found.map(([id, n]) => item(id, n))}</ul>}
+      {clear.length > 0 && <details><summary>{t.homeOk(clear.length)}</summary><ul>{clear.map(([id, n]) => item(id, n))}</ul></details>}
+      <h3>{t.homeRead}</h3>
+      <ul>{(["nacrt", "savovi", "pojmovnik"] as const).map((id) => item(id, null, t.homeReadNote[id]))}</ul>
+      <ChangesSinceSend />
+      <WorkDigestButton doc={doc} wordRange={wordRange} />
     </div>
   );
 }

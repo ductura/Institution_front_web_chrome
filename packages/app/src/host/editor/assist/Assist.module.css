@@ -14,3 +14,6 @@
 .table { border-collapse: collapse; font-size: 0.875rem; }
 .table th, .table td { border: 1px solid var(--rule, currentColor); padding: 0.25rem 0.5rem; text-align: center; }
 .done { text-decoration: line-through; }
+
+/* ED-CIJELI: axe target-size, every Details summary of a chapter card is at least 32 px tall. */
+.help > details > summary { min-block-size: 32px; box-sizing: border-box; }
