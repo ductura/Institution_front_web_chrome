@@ -1,13 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { NotificationBell, type NotificationEntry } from "@ductura/ui";
+import { NotificationBell, type NotificationArchive, type NotificationEntry, type NotificationKind } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/index.ts";
 import type { Base } from "../../../bases";
-import { contractInbox, inboxRoute, markInboxRead, readInbox, readQuestionnaireInbox, readUnreadIds, type InboxRead, type InboxTransport } from "./inbox";
-import { applyMarked, applyReads, entriesOf, INITIAL, unreadOf, type Deadlines, type NotificationsState } from "./notifications-state";
+import {
+  archiveStep, contractInbox, inboxRoute, markInboxRead, readInbox, readMentorshipInbox, readMutedKinds, readQuestionnaireInbox, readUnreadIds, writeMutedKinds,
+  type InboxTransport,
+} from "./inbox";
+import { applyServerRead, begin, confirmRead, settleArchive, settleMute, START, viewOf, type ArchiveFields, type ArchiveModel } from "./archive-model";
+import { entriesOf, serverKindOf, unreadOf, type Deadlines } from "./notifications-state";
 import { readMyAssignments } from "../../../../../../src/components/student/my-assignments-read.ts";
 import { createApi } from "../../../../../../src/client/api";
 import { NotificationSettingsForm } from "./NotificationSettingsForm";
@@ -15,9 +19,18 @@ import { bellLabels } from "./text";
 
 export const POLL_MS = 60_000;
 
-type Action = { read: InboxRead; questionnaires: InboxRead } | { marked: { id: string; readAt: string } };
-const reduce = (state: NotificationsState, action: Action): NotificationsState =>
-  "read" in action ? applyReads(state, action.read, action.questionnaires) : applyMarked(state, action.marked.id, action.marked.readAt);
+/** The browser copies of the archive (hidden lines, muted kinds, snoozed lines) of the time before the server kept it; removed, never read. */
+const LEGACY_PREFIX = "ductura.obavijesti.";
+export function removeLegacyKeys(open: () => Pick<Storage, "length" | "key" | "removeItem">): void {
+  try {
+    // Even reading window.localStorage can throw (storage blocked), so it is opened inside the guard.
+    const storage = open();
+    const keys = Array.from({ length: storage.length }, (_, i) => storage.key(i)).filter((k): k is string => k !== null && k.startsWith(LEGACY_PREFIX));
+    for (const key of keys) storage.removeItem(key);
+  } catch {
+    // A browser without storage has nothing to remove.
+  }
+}
 
 /**
  * The bell in the shell's account place (WEB-1702, plan M6.6; P-1 of NF-1). It reads
@@ -27,15 +40,37 @@ const reduce = (state: NotificationsState, action: Action): NotificationsState =
  */
 export default function ShellNotifications({ base, transport, owner }: { base: Base; transport?: InboxTransport; owner?: string }) {
   const inbox = useMemo(() => transport ?? contractInbox(), [transport]);
-  const [state, dispatch] = useReducer(reduce, INITIAL);
   const alive = useRef(true);
   const [deadlines, setDeadlines] = useState<Deadlines | undefined>(undefined);
   const asked = useRef(false);
 
+  // One model (archive-model.ts): confirmed by the server + changes on their way, ordered by a version.
+  // It lives outside React so every answer reads the model as it is now, never as of the last render.
+  const model = useRef<ArchiveModel>(START);
+  const [state, setState] = useState(() => viewOf(START));
+  const update = useCallback((step: (m: ArchiveModel) => ArchiveModel) => {
+    model.current = step(model.current);
+    if (alive.current) setState(viewOf(model.current));
+  }, []);
+  const tickets = useRef(0);
+
+  // Changes to one line go to the server one after the other, so the last action of the person is the last the server sees.
+  const chains = useRef(new Map<string, Promise<unknown>>());
+  // Reading and replacing the muted kinds is one chain, so two quick changes (or an undo) never cross each other.
+  const muteChain = useRef<Promise<unknown>>(Promise.resolve());
+
   const refresh = useCallback(async () => {
-    const [read, questionnaires] = await Promise.all([readInbox(inbox), readQuestionnaireInbox(inbox)]);
-    if (alive.current) dispatch({ read, questionnaires });
-  }, [inbox]);
+    const start = { since: model.current.version, ticket: (tickets.current += 1) };
+    const [read, questionnaires, mentorship, muted] = await Promise.all([
+      readInbox(inbox), readQuestionnaireInbox(inbox), readMentorshipInbox(inbox), readMutedKinds(inbox),
+    ]);
+    if (!alive.current) return;
+    update((m) => applyServerRead(m, start, read, questionnaires, mentorship, muted));
+  }, [inbox, update]);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") removeLegacyKeys(() => window.localStorage);
+  }, []);
 
   useEffect(() => {
     alive.current = true;
@@ -66,23 +101,75 @@ export default function ShellNotifications({ base, transport, owner }: { base: B
   const onOpenEntry = useCallback((entry: NotificationEntry) => {
     void markInboxRead(inbox, entry.id).then((mark) => {
       // The contract answers 204: the moment of reading is the browser's until the next read.
-      if (mark.kind === "marked" && alive.current) dispatch({ marked: { id: entry.id, readAt: new Date().toISOString() } });
+      if (mark.kind === "marked") update((m) => confirmRead(m, entry.id, new Date().toISOString()));
       else void refresh();
     });
-  }, [inbox, refresh]);
+  }, [inbox, refresh, update]);
 
   const onMarkRead = useCallback((entry: NotificationEntry) => onOpenEntry(entry), [onOpenEntry]);
 
   // The contract marks one notification at a time (no "all" route): every unread id of both inboxes, on every page, is marked together, and the list is read again.
   const onMarkAll = useCallback(() => {
-    const shown = state.items.filter((item) => item.readAt === null).map((item) => item.id);
+    const shown = state.items.filter((item) => item.readAt === null && item.archivedAt === null).map((item) => item.id);
     void readUnreadIds(inbox).then((found) => {
       const ids = [...new Set([...shown, ...found])];
       return Promise.all(ids.map((id) => markInboxRead(inbox, id).then((mark) => {
-        if (mark.kind === "marked" && alive.current) dispatch({ marked: { id, readAt: new Date().toISOString() } });
+        if (mark.kind === "marked") update((m) => confirmRead(m, id, new Date().toISOString()));
       })));
     }).then(() => refresh());
-  }, [inbox, refresh, state.items]);
+  }, [inbox, refresh, update, state.items]);
+
+  // The archive lives on the server (notifications.archive/restore/snooze/muted-kinds); nothing is kept in the browser.
+  // A change shows at once; on 204 the lists are read again, on 401/404/422/503 the last confirmed state comes back.
+  const change = useCallback((ids: readonly string[], fields: ArchiveFields, step: "archive" | "restore" | "snooze") => {
+    const lines = viewOf(model.current).items;
+    const known = [...new Set(ids)].filter((id) => lines.find((n) => n.id === id)?.archivable === true);
+    if (known.length === 0) return;
+    const answered = known.map((id) => {
+      const ticket = (tickets.current += 1);
+      update((m) => begin(m, ticket, { kind: "archive", id, fields }));
+      const after = (chains.current.get(id) ?? Promise.resolve())
+        .then(() => archiveStep(inbox, step, id, fields.snoozedUntil ?? undefined))
+        .then((result) => result.kind === "done", () => false)
+        .then((done) => update((m) => settleArchive(m, ticket, done)));
+      chains.current.set(id, after);
+      return after;
+    });
+    // On 204 the lists are read again; a failed step has already left the screen to the last confirmed state.
+    void Promise.all(answered).then(() => { if (alive.current) void refresh(); });
+  }, [inbox, refresh, update]);
+
+  const archive = useMemo<NotificationArchive>(() => {
+    const now = Date.now();
+    const snoozed = new Map(state.items.flatMap((n) => {
+      const until = n.snoozedUntil === null ? 0 : Date.parse(n.snoozedUntil);
+      return until > now ? [[n.id, until] as const] : [];
+    }));
+    const kinds = Object.entries(serverKindOf) as [NotificationKind, string][];
+    return {
+      archived: new Set(state.items.filter((n) => n.archivedAt !== null).map((n) => n.id)),
+      snoozed,
+      muted: new Set(kinds.filter(([, server]) => state.muted.includes(server)).map(([k]) => k)),
+      archive: (ids) => change(ids, { archivedAt: new Date().toISOString(), snoozedUntil: null }, "archive"),
+      snooze: (ids, until) => change(ids, { archivedAt: null, snoozedUntil: new Date(until).toISOString() }, "snooze"),
+      restore: (ids) => change(ids, { archivedAt: null, snoozedUntil: null }, "restore"),
+      mute: (kind, muted) => {
+        const server = serverKindOf[kind];
+        const ticket = (tickets.current += 1);
+        update((m) => begin(m, ticket, { kind: "mute", server, muted }));
+        // The PUT replaces the whole set, so the set the server keeps is read first, inside the chain; if that fails nothing is replaced.
+        const run = async () => {
+          const kept = await readMutedKinds(inbox);
+          if (kept === null) return null;
+          return writeMutedKinds(inbox, muted ? [...new Set([...kept, server])] : kept.filter((k) => k !== server));
+        };
+        muteChain.current = muteChain.current.then(run, run).then(
+          (kept) => update((m) => settleMute(m, ticket, kept)),
+          () => update((m) => settleMute(m, ticket, null)),
+        );
+      },
+    };
+  }, [state.items, state.muted, change, inbox, update]);
 
   return (
     <NotificationBell
@@ -90,7 +177,8 @@ export default function ShellNotifications({ base, transport, owner }: { base: B
       unread={unreadOf(state)}
       status={state.status}
       labels={bellLabels}
-      // What one person archives or puts off stays theirs on a shared computer.
+      archive={archive}
+      // A second person on the same browser inherits nothing of this visit.
       owner={owner}
       settingsHref={`${appHref(base, "/profil")}#postavke-obavijesti`}
       settings={<NotificationSettingsForm />}

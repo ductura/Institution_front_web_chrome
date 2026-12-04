@@ -5,13 +5,15 @@
 // skipped, so one new kind never empties the bell (PD-9: "nepoznata vrsta se
 // preskače"). The count is derived from the kept items, never trusted on its own.
 
-import { browserTransport, createApi, type ApiOptions } from "../../../../../../src/client/api";
+import { browserTransport, createApi, type ApiOptions, type Input } from "../../../../../../src/client/api";
 
 export const INBOX_KINDS = ["assignment_version", "deadline_reminder", "comment_posted", "submission_recorded", "course_handover"] as const;
 export type InboxKind = (typeof INBOX_KINDS)[number];
 /** The kind of notifications.questionnaires.list.get (SRV #1167): its own route and page, so notifications.list.get leaves it out. */
 export const QUESTIONNAIRE_KIND = "questionnaire_opened" as const;
-export type AnyInboxKind = InboxKind | typeof QUESTIONNAIRE_KIND;
+/** The kind of notifications.mentorship-opened.list.get (F4-MEN-R01): its items carry no kind, so the read stamps it. */
+export const MENTORSHIP_KIND = "mentorship_opened" as const;
+export type AnyInboxKind = InboxKind | typeof QUESTIONNAIRE_KIND | typeof MENTORSHIP_KIND;
 
 export type InboxItem = {
   readonly id: string;
@@ -20,6 +22,12 @@ export type InboxItem = {
   readonly targetId: string;
   readonly createdAt: string;
   readonly readAt: string | null;
+  /** The server's archive (notifications.archive.post): when the person archived the line, else null. */
+  readonly archivedAt: string | null;
+  /** When a snoozed line comes back, else null. */
+  readonly snoozedUntil: string | null;
+  /** False when the server's page does not carry the archive fields (an older contract): the bell then offers no archive, snooze or restore for it. */
+  readonly archivable: boolean;
 };
 
 export type InboxRead =
@@ -35,7 +43,15 @@ export type InboxTransport = {
   list: (before?: string) => Promise<InboxAnswer>;
   /** The questionnaires page (notifications.questionnaires.list.get); a stand-in may leave it out. */
   listQuestionnaires?: (before?: string) => Promise<InboxAnswer>;
+  /** The mentorship-opened page (notifications.mentorship-opened.list.get); a stand-in may leave it out. */
+  listMentorship?: (before?: string) => Promise<InboxAnswer>;
   markRead: (id: string) => Promise<InboxAnswer>;
+  /** The server's archive: notifications.archive.post, restore.post, snooze.post (204 each) and muted-kinds.get/put. A stand-in may leave them out. */
+  archive?: (id: string) => Promise<InboxAnswer>;
+  restore?: (id: string) => Promise<InboxAnswer>;
+  snooze?: (id: string, until: string) => Promise<InboxAnswer>;
+  mutedKinds?: () => Promise<InboxAnswer>;
+  setMutedKinds?: (kinds: readonly string[]) => Promise<InboxAnswer>;
 };
 
 export const MAX_PAGE = 50;
@@ -51,7 +67,14 @@ export function inboxItem(raw: unknown, kinds: readonly string[] = INBOX_KINDS):
   if (typeof r.kind !== "string" || !kinds.includes(r.kind)) return null;
   if (typeof r.id !== "string" || !UUID.test(r.id) || typeof r.targetId !== "string" || !UUID.test(r.targetId)) return null;
   if (!isInstant(r.createdAt) || !(r.readAt === null || isInstant(r.readAt))) return null;
-  return { id: r.id.toLowerCase(), kind: r.kind as AnyInboxKind, targetId: r.targetId.toLowerCase(), createdAt: r.createdAt, readAt: r.readAt };
+  const optional = (v: unknown) => v === undefined || v === null || isInstant(v);
+  if (!optional(r.archivedAt) || !optional(r.snoozedUntil)) return null;
+  // Present (even null) means the server keeps the archive of this line; the mentorship page of an older SRV has neither field.
+  const archivable = r.kind !== MENTORSHIP_KIND || "archivedAt" in r || "snoozedUntil" in r;
+  return {
+    id: r.id.toLowerCase(), kind: r.kind as AnyInboxKind, targetId: r.targetId.toLowerCase(), createdAt: r.createdAt, readAt: r.readAt,
+    archivedAt: typeof r.archivedAt === "string" ? r.archivedAt : null, snoozedUntil: typeof r.snoozedUntil === "string" ? r.snoozedUntil : null, archivable,
+  };
 }
 
 /** One page of the inbox; never throws. A page that is not the contract's envelope is "unavailable". */
@@ -66,6 +89,13 @@ export async function readQuestionnaireInbox(transport: InboxTransport, before?:
   return readPage(await settle(() => list(before)), [QUESTIONNAIRE_KIND]);
 }
 
+/** One page of the mentorship notifications; a transport without that route reads as an empty page. Never throws. */
+export async function readMentorshipInbox(transport: InboxTransport, before?: string): Promise<InboxRead> {
+  const list = transport.listMentorship;
+  if (list === undefined) return { kind: "available", items: [], nextBefore: null };
+  return readPage(await settle(() => list(before)), [MENTORSHIP_KIND], MENTORSHIP_KIND);
+}
+
 async function settle(ask: () => Promise<InboxAnswer>): Promise<InboxAnswer | null> {
   try {
     return await ask();
@@ -74,7 +104,7 @@ async function settle(ask: () => Promise<InboxAnswer>): Promise<InboxAnswer | nu
   }
 }
 
-function readPage(answer: InboxAnswer | null, kinds: readonly string[]): InboxRead {
+function readPage(answer: InboxAnswer | null, kinds: readonly string[], stamp?: string): InboxRead {
   try {
     if (answer === null) return { kind: "unavailable" };
     if (!answer.ok) return { kind: answer.status === 401 ? "signedOut" : "unavailable" };
@@ -84,7 +114,7 @@ function readPage(answer: InboxAnswer | null, kinds: readonly string[]): InboxRe
     }
     const next = body.nextBefore;
     if (!(next === null || next === undefined || (typeof next === "string" && UUID.test(next)))) return { kind: "unavailable" };
-    const items = body.notifications.map((raw) => inboxItem(raw, kinds)).filter((item): item is InboxItem => item !== null);
+    const items = body.notifications.map((raw) => inboxItem(stamp !== undefined && typeof raw === "object" && raw !== null && !Array.isArray(raw) ? { ...raw, kind: stamp } : raw, kinds)).filter((item): item is InboxItem => item !== null);
     return { kind: "available", items, nextBefore: typeof next === "string" ? next.toLowerCase() : null };
   } catch {
     return { kind: "unavailable" };
@@ -106,13 +136,15 @@ export async function readUnreadIds(transport: InboxTransport): Promise<string[]
     for (let i = 0; i < MAX_PAGES; i += 1) {
       const read = await page(before);
       if (read.kind !== "available") return;
-      for (const item of read.items) if (item.readAt === null) ids.add(item.id);
+      for (const item of read.items) if (item.readAt === null && item.archivedAt === null) ids.add(item.id);
       if (read.nextBefore === null || seen.has(read.nextBefore)) return;
       seen.add(read.nextBefore);
       before = read.nextBefore;
     }
   };
-  await Promise.all([walk((before) => readInbox(transport, before)), walk((before) => readQuestionnaireInbox(transport, before))]);
+  await Promise.all([
+    walk((before) => readInbox(transport, before)), walk((before) => readQuestionnaireInbox(transport, before)), walk((before) => readMentorshipInbox(transport, before)),
+  ]);
   return [...ids];
 }
 
@@ -129,6 +161,48 @@ export async function markInboxRead(transport: InboxTransport, id: string): Prom
   }
 }
 
+export type ArchiveResult = { readonly kind: "done" } | { readonly kind: "signedOut" | "notFound" | "invalid" | "unavailable" };
+
+const resultOf = (answer: InboxAnswer): ArchiveResult => {
+  if (answer.ok) return { kind: "done" };
+  if (answer.status === 401) return { kind: "signedOut" };
+  if (answer.status === 404) return { kind: "notFound" };
+  return answer.status === 422 ? { kind: "invalid" } : { kind: "unavailable" };
+};
+
+/** One archive step (archive, restore, snooze). 204 is "done"; 401, 404, 422 and anything else are told apart, and nothing throws, so the caller can go back to the last confirmed state. */
+export async function archiveStep(
+  transport: InboxTransport, step: "archive" | "restore" | "snooze", id: string, until?: string,
+): Promise<ArchiveResult> {
+  if (!UUID.test(id)) return { kind: "notFound" };
+  try {
+    const ask = step === "snooze" ? (until === undefined ? undefined : transport.snooze?.bind(transport, id.toLowerCase(), until)) : transport[step]?.bind(transport, id.toLowerCase());
+    if (ask === undefined) return { kind: "unavailable" };
+    return resultOf(await ask());
+  } catch {
+    return { kind: "unavailable" };
+  }
+}
+
+/** The kinds the person muted, as the server keeps them; null when the read failed (the last confirmed set then stays). */
+export async function readMutedKinds(transport: InboxTransport): Promise<string[] | null> {
+  return mutedOf(await settle(async () => (transport.mutedKinds === undefined ? { ok: false, status: 503 } : transport.mutedKinds())));
+}
+
+/** Replaces the muted kinds; the server answers with the set it kept (null: not done, keep the last confirmed set). */
+export async function writeMutedKinds(transport: InboxTransport, kinds: readonly string[]): Promise<string[] | null> {
+  return mutedOf(await settle(async () => (transport.setMutedKinds === undefined ? { ok: false, status: 503 } : transport.setMutedKinds(kinds))));
+}
+
+function mutedOf(answer: InboxAnswer | null): string[] | null {
+  if (answer === null || !answer.ok) return null;
+  const body = answer.body as { kinds?: unknown } | null;
+  if (typeof body !== "object" || body === null || !Array.isArray(body.kinds)) return null;
+  return body.kinds.filter((k): k is string => typeof k === "string");
+}
+
+type MutedKinds = Input<"notifications.muted-kinds.put">["body"]["kinds"];
+
 /** The transport createApi takes (named through ApiOptions: no network primitive is named here). */
 type Fetch = NonNullable<ApiOptions["fetchImpl"]>;
 
@@ -141,6 +215,21 @@ export function contractInbox(fetchImpl: Fetch = browserTransport): InboxTranspo
   return {
     list: (before) => readOp("notifications.list.get", before),
     listQuestionnaires: (before) => readOp("notifications.questionnaires.list.get", before),
+    listMentorship: (before) => readOp("notifications.mentorship-opened.list.get", before),
+    archive: (id) => step("notifications.archive.post", id),
+    restore: (id) => step("notifications.restore.post", id),
+    snooze: async (id, until) => {
+      const result = await createApi({ fetchImpl })("notifications.snooze.post", { params: { id }, query: undefined, body: { until } });
+      return result.ok ? { ok: true, body: undefined } : { ok: false, status: result.status };
+    },
+    mutedKinds: async () => {
+      const result = await createApi({ fetchImpl })("notifications.muted-kinds.get", { params: undefined, query: undefined, body: undefined });
+      return result.ok ? { ok: true, body: result.body } : { ok: false, status: result.status };
+    },
+    setMutedKinds: async (kinds) => {
+      const result = await createApi({ fetchImpl })("notifications.muted-kinds.put", { params: undefined, query: undefined, body: { kinds: kinds as MutedKinds } });
+      return result.ok ? { ok: true, body: result.body } : { ok: false, status: result.status };
+    },
     async markRead(id) {
       // The entry is a plain link: the page leaves at once, so the mark is sent with keepalive and outlives it.
       const lasting: Fetch = (input, init) => fetchImpl(input, { ...init, keepalive: true });
@@ -149,7 +238,12 @@ export function contractInbox(fetchImpl: Fetch = browserTransport): InboxTranspo
     },
   };
 
-  async function readOp(op: "notifications.list.get" | "notifications.questionnaires.list.get", before: string | undefined): Promise<InboxAnswer> {
+  async function step(op: "notifications.archive.post" | "notifications.restore.post", id: string): Promise<InboxAnswer> {
+    const result = await createApi({ fetchImpl })(op, { params: { id }, query: undefined, body: undefined });
+    return result.ok ? { ok: true, body: undefined } : { ok: false, status: result.status };
+  }
+
+  async function readOp(op: "notifications.list.get" | "notifications.questionnaires.list.get" | "notifications.mentorship-opened.list.get", before: string | undefined): Promise<InboxAnswer> {
     let raw: unknown;
     const keep: Fetch = async (input, init) => {
       const response = await fetchImpl(input, init);
@@ -182,5 +276,7 @@ export function inboxRoute(item: Pick<InboxItem, "kind" | "targetId">): string {
       return "/zadaci/kolegiji";
     case "questionnaire_opened":
       return "/zadaci/upitnici";
+    case "mentorship_opened":
+      return "/zadaci/mentorstvo";
   }
 }

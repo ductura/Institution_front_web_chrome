@@ -43,6 +43,8 @@ async function student(page: Page) {
   }));
   // The questionnaires page of the inbox (SRV #1167): empty here; one test below brings a line.
   await page.route("**/api/v1/notifications/questionnaires", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
+  await page.route("**/api/v1/notifications/mentorship-opened", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
+  await page.route("**/api/v1/notifications/muted-kinds", (route) => route.fulfill({ json: { kinds: [] } }));
   await page.route("**/api/v1/notifications/*/read", (route) => {
     seen.reads.push(new URL(route.request().url()).pathname);
     expect(route.request().method()).toBe("POST");
