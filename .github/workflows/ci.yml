@@ -244,15 +244,24 @@ jobs:
     # minutes of a PR's ci-ok. Ten "every state" tests of states.spec.ts take
     # about 2.5 minutes each and sit next to each other, so a Playwright shard
     # would get nine of them; the legs split them by width instead (4, 4 and
-    # the 360 px pair with every other behaviour test). The coverage check below
-    # proves each behaviour test runs in exactly one leg.
+    # the 360 px pair with every other behaviour test). CI-WEB-BEHAV-RAVNOTEZA:
+    # leg 3 then ran 103 tests, about 1500 worker-seconds (list reporter,
+    # web#1487) against about 600 for legs 1 and 2, and took 3.5 to 6.8 minutes
+    # against their 2 to 3. The light shell block of catalog.spec.ts (31 tests,
+    # about 300 s) now runs in leg 1 and the dark shell block (31 tests, about
+    # 300 s) in leg 2, so each leg holds about 900 worker-seconds. The coverage
+    # check below proves each behaviour test runs in exactly one leg.
     strategy:
       fail-fast: false
       matrix:
         include:
-          # CI-BRZINA (29. 11.): the two legs below are now two steps of the one job
-          # `unit`, not two jobs; `checks` stays apart, merged with them it would be
-          # the longest job of the run (about 6 minutes).
+          # CI-BRZINA (29. 11.) made the two unit legs two steps of one job
+          # `unit`, because a run was at the organisation's limit of concurrent
+          # runners. CI-WEB-UNIT-NOGE (4. 12.) reverses that: a job now waits
+          # about 3 s for a runner, and `ui (unit)` was the longest job of a
+          # pull request run (up to 8:26 of a 6:41 to 9:29 run), so the legs
+          # are two parallel jobs again, `unit 1/2` and `unit 2/2`. `checks`
+          # stays apart, merged with them it would be the longest job of the run.
           # CI-WEB-NOGE: the unit tests are two legs of their own and `checks`
           # keeps only the typecheck. Measured per package (4 cores, seconds):
           # app 123, editor-core 45, components 31, client 19, forbidden-terms
@@ -263,7 +272,8 @@ jobs:
           # filters are each other's complement, so every package still runs
           # in exactly one leg.
           - { part: checks }
-          - { part: unit }
+          - { part: unit, leg: 1, of: 2 }
+          - { part: unit, leg: 2, of: 2 }
           - { part: behaviour, leg: 1, of: 3, browser: true }
           - { part: behaviour, leg: 2, of: 3, browser: true }
           - { part: behaviour, leg: 3, of: 3, browser: true }
@@ -276,6 +286,8 @@ jobs:
       AXE_LIGHT: "light shell has no WCAG 2.2 AA violations"
       STATES_1: "shell at (1440|1024) px: every state of every component"
       STATES_2: "shell at (768|390) px: every state of every component"
+      CATALOG_1: 'light shell\W+(shows |appointment calendars fit)'
+      CATALOG_2: 'dark shell\W+(shows |appointment calendars fit)'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
@@ -337,16 +349,17 @@ jobs:
         if: matrix.part == 'checks' && needs.changes.outputs.client == 'true'
         working-directory: src/client
         run: pnpm run test
-      # The two legs of the unit tests are two steps of one job (CI-BRZINA,
-      # 29. 11.): one runner setup less per run. Same commands, same filters;
-      # leg 2 also runs when leg 1 failed, so a run reports both.
+      # The two legs of the unit tests are two parallel jobs of the matrix
+      # (CI-WEB-UNIT-NOGE, 4. 12.; from 29. 11. they were two steps of one
+      # job). Same commands, same filters: each other's complement, so every
+      # package runs in exactly one leg, and each leg fails on its own.
       - name: Unit tests, leg 1 of 2 (tokens, provenance, save state, catalogue coverage)
-        if: matrix.part == 'unit'
+        if: matrix.part == 'unit' && matrix.leg == 1
         env:
           PACKAGES: "./packages/app"
         run: pnpm -r --filter "$PACKAGES" --filter "!{.}" run test
       - name: Unit tests, leg 2 of 2 (tokens, provenance, save state, catalogue coverage)
-        if: always() && matrix.part == 'unit'
+        if: matrix.part == 'unit' && matrix.leg == 2
         env:
           PACKAGES: "!./packages/app"
         run: pnpm -r --filter "$PACKAGES" --filter "!{.}" run test
@@ -366,9 +379,9 @@ jobs:
             echo "::error::the ui parts do not cover every catalogue test exactly once"
             exit 1
           fi
-          leg1=$(count --grep-invert "$BASELINES|$AXE_ANY" --grep "$STATES_1")
-          leg2=$(count --grep-invert "$BASELINES|$AXE_ANY" --grep "$STATES_2")
-          leg3=$(count --grep-invert "$BASELINES|$AXE_ANY|$STATES_1|$STATES_2")
+          leg1=$(count --grep-invert "$BASELINES|$AXE_ANY" --grep "$STATES_1|$CATALOG_1")
+          leg2=$(count --grep-invert "$BASELINES|$AXE_ANY" --grep "$STATES_2|$CATALOG_2")
+          leg3=$(count --grep-invert "$BASELINES|$AXE_ANY|$STATES_1|$STATES_2|$CATALOG_1|$CATALOG_2")
           echo "behaviour $behaviour = leg 1 $leg1 + leg 2 $leg2 + leg 3 $leg3"
           if [ "$leg1" -eq 0 ] || [ "$leg2" -eq 0 ] || [ $((leg1 + leg2 + leg3)) -ne "$behaviour" ]; then
             echo "::error::the behaviour legs do not cover every behaviour test exactly once"
@@ -434,12 +447,12 @@ jobs:
         run: |
           set -euo pipefail
           case "${{ matrix.leg }}" in
-            1) set -- --grep-invert "$BASELINES|$AXE_ANY" --grep "$STATES_1" ;;
-            2) set -- --grep-invert "$BASELINES|$AXE_ANY" --grep "$STATES_2" ;;
-            3) set -- --grep-invert "$BASELINES|$AXE_ANY|$STATES_1|$STATES_2" ;;
+            1) set -- --grep-invert "$BASELINES|$AXE_ANY" --grep "$STATES_1|$CATALOG_1" ;;
+            2) set -- --grep-invert "$BASELINES|$AXE_ANY" --grep "$STATES_2|$CATALOG_2" ;;
+            3) set -- --grep-invert "$BASELINES|$AXE_ANY|$STATES_1|$STATES_2|$CATALOG_1|$CATALOG_2" ;;
             *) echo "::error::unknown behaviour leg"; exit 1 ;;
           esac
-          pnpm --filter @ductura/catalog run test:visual "$@"
+          pnpm --filter @ductura/catalog run test:visual --reporter=list "$@"
       # One job for both shells (CI-BRZINA, 25. 11.): each took about a minute
       # of tests after a minute of setup, and a pull request run is at the
       # organisation's limit of concurrent runners. The light shell also runs

@@ -17,12 +17,16 @@ for (const width of [320, 390]) {
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBe(0);
 
-    const options = page.locator("fieldset label");
+    // The choice is the sliding switch of Moji zadaci (Daniel 4. 12.): its buttons touch, so each one is itself
+    // at least 24 x 24 px (2.5.8 needs no spacing then) and the two never overlap.
+    const options = page.getByRole("group", { name: "Oblik predanog rada" }).getByRole("button");
     await expect(options).toHaveCount(2);
     const [pdf, docx] = [await options.nth(0).boundingBox(), await options.nth(1).boundingBox()];
-    expect(pdf!.height).toBeGreaterThanOrEqual(24);
-    expect(docx!.height).toBeGreaterThanOrEqual(24);
-    const apart = docx!.y >= pdf!.y + pdf!.height || docx!.x >= pdf!.x + pdf!.width + 8;
+    for (const box of [pdf!, docx!]) {
+      expect(box.height).toBeGreaterThanOrEqual(24);
+      expect(box.width).toBeGreaterThanOrEqual(24);
+    }
+    const apart = docx!.y >= pdf!.y + pdf!.height || docx!.x >= pdf!.x + pdf!.width;
     expect(apart).toBe(true);
   });
 }

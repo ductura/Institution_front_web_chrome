@@ -33,12 +33,56 @@
   min-width: 0; max-width: 100%; box-sizing: border-box; min-height: 44px; display: flex; align-items: center; padding: 5px 2px;
   border: 1px solid transparent; border-radius: 999px; line-height: 1.3; overflow-wrap: anywhere;
 }
+/* The current step is drawn as the pressed choice of the glass switch of Moji zadaci (Daniel 4. 12.). */
+/* 8 px sides: the five steps stay on one row in the 440 px column of the review step at 1280 px (e2e PR-18). */
+.steps li { padding: 5px 8px; }
 .steps li[aria-current="step"] {
-  color: var(--ink); font-weight: 600; border-color: var(--accent);
+  color: var(--ink); font-weight: 600;
   background: color-mix(in srgb, var(--ink) 8%, transparent);
 }
 @media (max-width: 640px) {
   .steps { border-radius: var(--radius); }
+  /* On a phone the five steps stay on one row (e2e PR-11 at 390 px): the old 2 px sides, a little more on the current one. */
+  .steps li { padding: 5px 2px; }
+  .steps li[aria-current="step"] { padding: 5px 4px; }
+}
+
+/* The glass card of Moji zadaci (Card): glass-card on the glass rim with the sheen, the blur on a layer.
+   Scoped to the frame so it outranks the global .panel. */
+.wrap .page .panel {
+  position: relative; isolation: isolate; border-color: var(--glass-rim); border-radius: var(--radius-card);
+  background: var(--glass-fill), var(--glass-card); box-shadow: var(--glass-sheen);
+}
+/* The glass card keeps the review step's checks in view while the summary scrolls (`.two > .stick`, StepPanel sticky). */
+@media (min-width: 1050px) {
+  .wrap .page.two > .panel.stick { position: sticky; }
+}
+.wrap .page .panel::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+}
+
+/* The global `.btn secondary` takes the secondary tone of the Moji zadaci button here too, as inside the shell. */
+.wrap :global(.btn.secondary) {
+  background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink);
+  border-color: color-mix(in srgb, var(--ink) 18%, transparent); box-shadow: none;
+}
+.wrap :global(.btn.secondary):hover:not(:disabled, [aria-disabled="true"]) { background: color-mix(in srgb, var(--ink) 10%, transparent); }
+
+/* Outside the shell the steps stand on the dark glass sheet of the app's pages, without the light fields,
+   as the accessibility statement does. */
+.wrap { --sheet-shade: rgb(12 12 13 / 0.74); isolation: isolate; }
+:global(:root[data-theme="light"]) .wrap { --sheet-shade: transparent; }
+@media (min-width: 768px) {
+  :global(body):has(.wrap) { --ambient: linear-gradient(transparent, transparent); }
+}
+@media (min-width: 768px) and (prefers-reduced-transparency: no-preference) {
+  .wrap { --glass-card: color-mix(in srgb, var(--card) 56%, transparent); }
+  .wrap::before {
+    content: ""; position: fixed; z-index: -1; inset: 0; pointer-events: none;
+    background: var(--glass-fill), linear-gradient(var(--sheet-shade), var(--sheet-shade)), color-mix(in srgb, var(--glass-panel) 30%, transparent);
+    -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  }
 }
 
 .top {

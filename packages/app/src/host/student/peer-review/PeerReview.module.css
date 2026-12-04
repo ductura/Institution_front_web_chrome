@@ -1,0 +1,13 @@
+/* Daniel 4. 12.: a work to review is the card row of Moji zadaci, as the course's tasks (courses.module.css .item):
+   glass on the rim, the control radius, the sheen; the write link at the row's end. */
+.list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.item {
+  background: var(--glass-fill), var(--glass-card); border: 1px solid var(--glass-rim); border-radius: var(--radius-control);
+  box-shadow: var(--glass-sheen); padding: 8px 12px 8px 14px; min-width: 0;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 16px; align-items: center;
+}
+.item > span { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .item { grid-template-columns: minmax(0, 1fr); }
+  .item > a { justify-self: stretch; }
+}

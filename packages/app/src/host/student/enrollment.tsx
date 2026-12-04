@@ -3,12 +3,12 @@
 // HOST-S3 (graditelj, 20. 11. 2026.): enrolment by the teacher's code in the
 // host (E-5, WEB-11, F-7), read only through src/client. The screens are the
 // ones of the copied pages (src/app/upis/), with the host's base on every link.
+import { PageFrame, PageState } from "@ductura/ui";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { appHref } from "../../../../../src/components/index.ts";
 import EnrolForm from "./enrol/EnrolForm";
-import enrolStyles from "./enrol/Enrol.module.css";
 import styles from "./enrol/EnrolledCourse.module.css";
 import { courseHref, noticeHref, readCourse, type CourseRead } from "./enrol/course-read.ts";
 import { createApi, leaveFor, signInHref } from "../../../../../src/client/api.ts";
@@ -45,13 +45,20 @@ export function EnrollPage() {
     go(href, replace);
   };
   return (
-    <div className={enrolStyles.screen}>
-      <EnrolForm signInHref={signInHref(appHref(base, "/upis"))} navigate={navigate} />
-    </div>
+    <section className="page">
+      <PageFrame title={t.student.enroll.heading}>
+        <EnrolForm signInHref={signInHref(appHref(base, "/upis"))} navigate={navigate} />
+      </PageFrame>
+    </section>
   );
 }
 
 const c = t.student.enroll.course;
+
+/** Wave 4: the enrolled-course step in the shared page frame, its title the step's own. */
+function Frame({ children }: { children: ReactNode }) {
+  return <section className="page"><PageFrame title={t.student.enroll.title}>{children}</PageFrame></section>;
+}
 
 /**
  * The step between the enrolment and the notice: straight to the notice of the
@@ -84,13 +91,12 @@ export function EnrolledCoursePage({ courseId }: { courseId: string }) {
     if (read?.kind === "signedOut") leaveFor(signInHref(appHref(base, courseHref(courseId))));
     // go and base are stable for this page; the read is what moves on.
   }, [read]);
-  if (read === null || read.kind === "assignment" || read.kind === "signedOut") return <p role="status">{hostText.loading}</p>;
+  if (read === null || read.kind === "assignment" || read.kind === "signedOut") return <Frame><PageState kind="loading" label={hostText.loading} /></Frame>;
   // DIZ S-05 (KU4): 403 is not a read error; the heading and the way back, no further text.
   if (read.kind === "denied") return <div className={`page ${styles.screen}`}><StudentDenied base={base} /></div>;
   return (
-    <div className={`page ${styles.screen}`}>
+    <Frame>
       <section className={styles.card}>
-        <h1>{t.student.enroll.title}</h1>
         {/* KU3: "unavailable" is a read error, so an alert frame in the error colour; the others are plain statuses. */}
         {read.kind === "unavailable"
           ? <LoadAlert body={c.unavailable} />
@@ -100,6 +106,6 @@ export function EnrolledCoursePage({ courseId }: { courseId: string }) {
           <a href={appHref(base, "/upis")}>{c.another}</a>
         </div>
       </section>
-    </div>
+    </Frame>
   );
 }

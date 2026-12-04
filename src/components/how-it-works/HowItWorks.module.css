@@ -2,32 +2,13 @@
    on the shared tokens of app/globals.css. */
 :global(.page).page {
   max-width: 1000px;
-  margin: 0;
+  margin: 0 auto;
   padding: 32px 40px 56px;
   gap: 20px;
 }
 
 :global(.page).page > * {
   max-width: none;
-}
-
-.heading {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin-bottom: 8px;
-}
-
-:global(.page) .heading h1 {
-  font-size: var(--fs-h2);
-  letter-spacing: -0.025em;
-  line-height: 1.08;
-  font-weight: 500;
-}
-
-:global(.page) .lead {
-  max-width: 72ch;
-  color: var(--ink-2);
 }
 
 .pair {
@@ -41,10 +22,24 @@
   align-content: start;
   gap: 12px;
   min-width: 0;
+  position: relative;
+  isolation: isolate;
   padding: 14px 16px;
-  border: 1px solid var(--rule-2);
-  border-radius: 10px;
-  background: var(--chrome);
+  border: 1px solid var(--glass-rim, var(--rule-2));
+  border-radius: var(--radius-card, 10px);
+  background: var(--glass-fill, none), var(--glass-card, var(--chrome));
+  box-shadow: var(--glass-sheen, none);
+}
+
+/* Glass as the Card of @ductura/ui (Moji zadaci, Daniel 4. 12.); the old app has no glass tokens, so it keeps its panel. */
+.panel::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
 }
 
 :global(.page) .panel h2 {
@@ -131,10 +126,6 @@
 @media (max-width: 640px) {
   :global(.page).page {
     padding: 20px 16px 40px;
-  }
-
-  :global(.page) .heading h1 {
-    font-size: var(--fs-h3);
   }
 
   .openMark,

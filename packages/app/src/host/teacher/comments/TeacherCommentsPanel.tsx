@@ -1,4 +1,4 @@
-import { Button, Dialog, Select, TextArea, replyKeyAction } from "@ductura/ui";
+import { Button, Dialog, SegmentedControl, Select, TextArea, replyKeyAction } from "@ductura/ui";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 
 import {
@@ -297,8 +297,10 @@ export default function TeacherCommentsPanel({
       ) : <p className={styles.muted}>{t.hint}</p>)}
       {canAlong && (
         <div className={styles.actions} data-along>
-          <button type="button" className={along ? "btn" : "btn secondary"} aria-pressed={along}
-            onClick={() => setAlong((on) => !on)}>{t.along.button}</button>
+          {/* The sliding switch of Moji zadaci (Daniel 4. 12.): every comment or only those along the text. */}
+          <SegmentedControl slide label={t.along.label} value={along ? "along" : "all"}
+            options={[{ value: "all", label: t.along.all }, { value: "along", label: t.along.button }]}
+            onChange={(value) => setAlong(value === "along")} />
           <span className={styles.muted}>{along ? t.along.on : t.along.off}</span>
         </div>
       )}

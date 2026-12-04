@@ -1786,3 +1786,13 @@ button.brand {
     transition-duration: 0.25s;
   }
 }
+
+/* Daniel 4. 12.: the pages keep the global `.btn secondary`, but inside the shell it takes the secondary tone of the
+   Moji zadaci button (Button tone="secondary"): a faint ink glass on a pale rim. The editor has no shell, so it keeps its own. */
+.main :global(.btn.secondary) {
+  background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink);
+  border-color: color-mix(in srgb, var(--ink) 18%, transparent); box-shadow: none;
+}
+.main :global(.btn.secondary):hover:not(:disabled, [aria-disabled="true"]) {
+  background: color-mix(in srgb, var(--ink) 10%, transparent); box-shadow: none;
+}

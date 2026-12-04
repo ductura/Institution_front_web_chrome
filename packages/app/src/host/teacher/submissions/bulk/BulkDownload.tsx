@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
-import { Button } from "@ductura/ui";
+import { Button, SegmentedControl } from "@ductura/ui";
 
 import { BULK_FORMATS, type BulkCall, type BulkFormat, type BulkLink } from "./contract";
 import { bulkText as t } from "./messages.hr";
@@ -106,14 +106,11 @@ export default function BulkDownload(
     <section aria-labelledby="bulk-download-h" className="sec-panel">
       <h2 id="bulk-download-h" className={styles.title}>{t.title}</h2>
       <p>{t.idle}</p>
-      <fieldset disabled={busy} className={styles.formats}>
-        <legend>{t.formatLegend}</legend>
-        {BULK_FORMATS.map((value) => (
-          <label key={value} className={styles.format}>
-            <input type="radio" name="bulk-format" value={value} checked={format === value} onChange={() => choose(value)} /> {FORMAT_LABEL[value]}
-          </label>
-        ))}
-      </fieldset>
+      <div className={styles.formats}>
+        <span>{t.formatLegend}</span>
+        <SegmentedControl slide label={t.formatLegend} value={format} onChange={(value) => choose(value as BulkFormat)}
+          options={BULK_FORMATS.map((value) => ({ value, label: FORMAT_LABEL[value], disabled: busy }))} />
+      </div>
       <p role="status">{status}</p>
       {view?.kind === "ready" && (
         <>

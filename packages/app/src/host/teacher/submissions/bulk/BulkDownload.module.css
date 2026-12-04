@@ -1,15 +1,9 @@
-/* VIZ-WCAG-MOB (2.5.8): each format option is a target of at least 24 px, with space between the two. */
+/* The format is chosen on the sliding glass switch of Moji zadaci (Daniel 4. 12.), its name beside it. */
 .formats {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2) var(--space-4);
-}
-
-.format {
-  display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
-  min-height: 44px;
+  gap: var(--space-2) var(--space-4);
 }
 
 /* An h2 since VIZ-WCAG N3 (no level skipped under the page's h1); it keeps the h3 size it had. */

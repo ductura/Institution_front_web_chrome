@@ -59,7 +59,6 @@
 .tick:focus-visible,
 .entry:focus-visible,
 .tab:focus-visible,
-.view:focus-visible,
 .more:focus-visible,
 .menuItem:focus-visible,
 .rest:focus-visible,
@@ -587,38 +586,14 @@
   color: var(--nb-blue);
 }
 
-/* Daniel 3. 12.: the views beside the kinds, "Sve, Nepročitane, Pročitane, Arhivirano", as quiet words; the chosen one stands on a soft field. */
+/* Daniel 3. 12.: the views beside the kinds, "Sve, Nepročitane, Pročitane, Arhivirano". Daniel 4. 12.: they take the
+   sliding glass switch of Moji zadaci (SegmentedControl); here only its place in the panel. */
 .views {
-  display: flex;
-  gap: 2px;
-  padding: 0 12px 6px;
+  margin: 0 12px 6px;
+  max-width: calc(100% - 24px);
   overflow-x: auto;
   scrollbar-width: none;
-}
-
-.view {
-  flex: none;
-  min-height: 28px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--ink-2);
-  font: 400 12px / 1 var(--ff-ui);
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.view:hover {
-  background: var(--hover);
-  color: var(--ink);
-}
-
-.view[aria-pressed="true"] {
-  background: color-mix(in oklch, var(--ink) 12%, transparent);
-  color: var(--ink);
-  font-weight: 600;
 }
 
 /* Right after a line goes to the archive the foot says so, with "Poništi" on the right. */
@@ -901,7 +876,6 @@
 
   .tab,
   .menuItem,
-  .view,
   .rest {
     transition: background-color 0.2s ease, color 0.2s ease;
   }

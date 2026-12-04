@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode, type UIEvent } from "react";
 import { createPortal } from "react-dom";
 
+import { SegmentedControl } from "../segmented/SegmentedControl";
 import { RailArt } from "../side-shell/rail-art";
 import { RailIcon, type RailIconName } from "../side-shell/rail-icons";
 import { announcement, badgeText, bundleEntries, daysUntil, groupEntries, type Bundle, type NotificationGroup } from "./notification-logic";
@@ -600,13 +601,8 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
           </button>
         </div>
         {status === "ready" && entries.length > 0 ? (
-          <div className={styles.views} role="group" aria-label={labels.filter}>
-            {VIEWS.map((v) => (
-              <button key={v} type="button" className={styles.view} aria-pressed={filter === v} onClick={() => setFilter(v)}>
-                {viewWord(v)}
-              </button>
-            ))}
-          </div>
+          <SegmentedControl slide className={styles.views} label={labels.filter} value={filter}
+            options={VIEWS.map((v) => ({ value: v, label: viewWord(v) }))} onChange={(v) => setFilter(v as View)} />
         ) : null}
         {/* Layout A (Daniel 3. 12.): underlined tabs by kind, neither pills nor boxes; in the window they stand in a column on the left. */}
         {status === "ready" && kindsHere.length > 1 ? (
