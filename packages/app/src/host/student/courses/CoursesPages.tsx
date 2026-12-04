@@ -8,7 +8,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 
-import { Button, PracticeBadge, Tag } from "@ductura/ui";
+import { Button, PageFrame, PageState, PracticeBadge, Tag } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/index.ts";
 import { createApi, goToSignIn } from "../../../../../../src/client/api.ts";
@@ -21,7 +21,7 @@ import { useHost } from "../../context";
 import { PinButton } from "../../shell/pins/PinButton";
 import { protoDateTime } from "../home/format";
 import { CourseSearch } from "./CourseSearch";
-import { CourseCards, CourseCardsSkeleton } from "./CourseCard";
+import { CourseCards } from "./CourseCard";
 import { AddCourseSlot, MoreMenu, SyncLine, UnrecognisedNotice } from "./EnrolFallback";
 import { coursesText as t } from "./messages.hr";
 import { deadlineTagOf, effectiveDue, extensionText, groupLabels, nearTag, practiceOf, ROW_ACTION, rowKind, submittedLine, workMeta, yearLabel, type ExtensionNote, type RowKind, type Submitted } from "./model";
@@ -59,31 +59,24 @@ export function useExtensions(read: CoursesRead | null): ReadonlyMap<string, Ext
   return notes;
 }
 
-/** `actions` sit beside the title (the "Više" menu), `meta` right under it (the sync line); both optional. */
+/**
+ * Wave 2 (Daniel 4. 12.): the shared student page frame, the title centred like the home's. `meta` (the sync line)
+ * and `actions` (the "Više" menu) sit on one line under the title; both optional.
+ */
 export function Frame({ title, lede, actions, meta, children }: { title: string; lede: string | null; actions?: ReactNode; meta?: ReactNode; children: ReactNode }) {
   return (
-    <div className={own.wrap}>
-      <div className={own.head}>
-        {actions === undefined ? <h1>{title}</h1> : <div className={own.titleRow}><h1>{title}</h1>{actions}</div>}
-        {meta}
-        {lede === null ? null : <p className={own.lede}>{lede}</p>}
-      </div>
+    <PageFrame title={title} lede={lede ?? undefined}>
+      {actions === undefined && meta === undefined ? null : <div className={own.tools}>{meta ?? <span />}{actions}</div>}
       {children}
-    </div>
+    </PageFrame>
   );
 }
 
 /** The states shared by both pages; null when the read is ready. */
 export function State({ read, retry, here, base, signedOut = t.signedOut }: { read: CoursesRead | null; retry: () => void; here: string; base: string; signedOut?: string }) {
   if (read === null) {
-    return (
-      <div className={own.course} aria-busy="true" role="status">
-        <span className={own.hidden}>{t.loading}</span>
-        <div className={own.skel} data-w="40" />
-        <div className={own.item}><div className={own.skel} data-w="80" /><div className={own.skel} data-w="60" /></div>
-        <div className={own.item}><div className={own.skel} data-w="80" /><div className={own.skel} data-w="40" /></div>
-      </div>
-    );
+    return <PageState kind="loading" label={t.loading} />;
+
   }
   if (read.kind === "signedOut") {
     return (
@@ -169,15 +162,13 @@ export function MyCoursesPage({ unrecognised }: { unrecognised?: number | null }
   const shown = read !== null && read.kind === "ready";
   return (
     <Frame title={home.courses} lede={home.coursesLede} actions={shown ? <MoreMenu base={base} /> : undefined} meta={shown ? <SyncLine base={base} /> : undefined}>
-      {read === null ? <CourseCardsSkeleton /> : <State read={read} retry={retry} here="/zadaci/kolegiji" base={base} />}
+      <State read={read} retry={retry} here="/zadaci/kolegiji" base={base} />
       {shown && read.courses.length > 0 ? <CourseSearch base={base} courses={read.courses} /> : null}
       {shown && read.courses.length > 0 ? <CourseCards courses={read.courses} states={read.states} now={now} /> : null}
       {shown ? <UnrecognisedNotice base={base} count={unrecognised} /> : null}
       {shown && read.courses.length === 0 ? (
-        <section className={`${own.card} ${own.center}`} aria-labelledby="kolegiji-prazno">
-          <p id="kolegiji-prazno" className={own.note}>{t.coursesEmpty}</p>
-          <EnrollLink base={base} />
-        </section>
+        <PageState kind="empty" text={t.coursesEmpty} action={<EnrollLink base={base} />} />
+
       ) : null}
       {shown ? read.courses.map((c: Course) => (
         <section key={c.id} className={own.course} aria-labelledby={`kolegij-${c.id}`}>
