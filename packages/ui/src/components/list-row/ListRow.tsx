@@ -6,15 +6,17 @@ export type ListRowsProps = {
   children: ReactNode;
   /** The list's accessible name ("Predaje ovog tjedna"). */
   label?: string;
+  /** "rule" (default): rows split by a 1 px rule. "card": each row its own glass card, like the home's task card (wave 1). */
+  look?: "rule" | "card";
 };
 
 /**
  * The list the rows sit in (7A): a `<ul>` with an explicit role, so a screen reader keeps the
  * list when the markers are removed. Rows are separated by a 1 px rule, none after the last.
  */
-export function ListRows({ children, label }: ListRowsProps) {
+export function ListRows({ children, label, look = "rule" }: ListRowsProps) {
   return (
-    <ul role="list" aria-label={label} className={styles.rows}>
+    <ul role="list" aria-label={label} className={styles.rows} data-look={look === "card" ? "card" : undefined}>
       {children}
     </ul>
   );

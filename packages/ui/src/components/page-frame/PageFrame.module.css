@@ -1,0 +1,9 @@
+/* The student page frame (wave 1): the home's 832 px column and its centred 30 px hero title.
+   div.frame outranks the global `.page > *` 640 px cap and `.page h1` 40 px, so the frame works inside `.page`. */
+div.frame { display: grid; gap: var(--space-6); inline-size: 100%; max-inline-size: 832px; margin-inline: auto; min-width: 0; }
+.back { margin: 0; justify-self: start; font-size: var(--fs-sm); }
+.back a { display: inline-block; padding-block: 6px; color: var(--ink-2); text-underline-offset: 3px; }
+.back a:hover { color: var(--ink); }
+.head { display: grid; justify-items: center; gap: 6px; text-align: center; }
+h1.title { margin: 0; font-family: var(--ff-display); font-size: var(--fs-page); font-weight: 400; line-height: 1.15; letter-spacing: -0.015em; color: var(--ink); text-wrap: balance; }
+p.lede { margin: 0; max-inline-size: 60ch; color: var(--ink-2); }
