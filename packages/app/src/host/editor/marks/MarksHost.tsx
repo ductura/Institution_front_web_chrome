@@ -8,7 +8,7 @@ import { useEffect, useId, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button, Dialog } from "@ductura/ui";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
-import { Plugin, PluginKey } from "@tiptap/pm/state";
+import { Plugin, PluginKey, type Transaction } from "@tiptap/pm/state";
 
 import { commentHighlightKey } from "../../../../../editor-core/src/editor/comment-anchor.ts";
 import { useLocalEditor } from "../../../../../../src/components/editor/LocalDocument.tsx";
@@ -23,10 +23,10 @@ import { GHOST_KEY, ghostPlugin } from "./ghost";
 import { pageStarts, readPageEstimate, watchPageEstimate } from "./page-estimate";
 import { cardFits, requestCommentCard, requestCommentFocus } from "../comments/comment-card";
 import { askSourceInstead, holeNeedsSource, holeSourceGroups, linkHoleToSource, sourcesOf } from "./hole-source";
-import { canKeepHoleNote, clearHoleNote, holeContext, isOpenableLink, readHoleNote, saveHoleNote, type HoleNote } from "./hole-note";
+import { canKeepHoleNote, clearHoleNote, hasHoleNotes, holeContext, holeMoves, isOpenableLink, moveHoleNotes, readHoleNote, saveHoleNote, type HoleNote } from "./hole-note";
 import { readRecent } from "../sources-mention/recent-sources";
 import { requestNewSource } from "../sources-mention/new-source-request";
-import { linkedCiteAt, showInLiterature, type CitePick } from "./cite-source";
+import { citeInner, linkedCiteAt, setCitationVia, showInLiterature, type CitePick } from "./cite-source";
 import { plainSources, type PlainSources } from "./plain-source";
 
 const NEED_ALERT = "marks-need-proof";
@@ -101,7 +101,29 @@ function HoleNoteFields({ initial, keepable, onSave }: { initial: HoleNote; keep
   );
 }
 
-export function MarkActions({ place, more, editable, onNext, onRemove, onLink, sources, onSource, onAskSource, entry, onShowSource, onGoOn, plainOffer, recent, onNewSource, holeNote }: {
+/**
+ * ED-CIJELI (prototype sources2.js "Citirano prema", s2Via): the secondary source of a linked citation, below the
+ * popover's buttons as in the prototype: the label, the field and "Spremi" in one row, then how it will read in the text.
+ */
+function CiteViaField({ initial, inner, onSave }: { initial: string; inner: string; onSave: (via: string) => boolean }) {
+  const id = useId();
+  const [via, setVia] = useState(initial);
+  const [failed, setFailed] = useState(false);
+  return (
+    <div className={styles.note}>
+      <label htmlFor={`${id}-via`}>{t.actions.via}</label>
+      <div className={styles.viaRow}>
+        <input id={`${id}-via`} value={via} placeholder={t.actions.viaHint} maxLength={200}
+          aria-invalid={failed || undefined} aria-describedby={`${id}-via-note`}
+          onChange={(e) => { setVia(e.currentTarget.value); setFailed(false); }} />
+        <Button tone="secondary" size="small" onClick={() => setFailed(!onSave(via))}>{t.actions.viaSave}</Button>
+      </div>
+      <p id={`${id}-via-note`} className={styles.caption}>{failed ? t.actions.viaInvalid : t.actions.viaNote(inner)}</p>
+    </div>
+  );
+}
+
+export function MarkActions({ place, more, editable, onNext, onRemove, onLink, sources, onSource, onAskSource, entry, onShowSource, onGoOn, plainOffer, recent, onNewSource, holeNote, via }: {
   place: Place; more: boolean; editable: boolean; onNext: () => void; onRemove: () => void; onLink: () => void;
   /** ED-104: set when the hole asks for a source; the work's sources to choose from. */
   sources?: readonly { id: string; label: string }[];
@@ -119,6 +141,8 @@ export function MarkActions({ place, more, editable, onNext, onRemove, onLink, s
   onNewSource?: () => void;
   /** ED-CIJELI (r.525): the note fields of a "Za provjeru" mark. */
   holeNote?: { initial: HoleNote; keepable: boolean; onSave: (note: HoleNote) => boolean };
+  /** ED-CIJELI (prototype sources2.js): "Citirano prema" of a linked citation; `onSave` is absent where the text cannot be written. */
+  via?: { initial: string; inner: string; onSave?: (via: string) => boolean };
 }) {
   const hole = place.kind === "hole";
   const plain = place.kind === "plain";
@@ -131,6 +155,8 @@ export function MarkActions({ place, more, editable, onNext, onRemove, onLink, s
           <Button tone="quiet" onClick={onShowSource}>{t.actions.showSource}</Button>
           {editable && onGoOn && <Button onClick={onGoOn}>{t.actions.goOn}</Button>}
         </div>
+        {via && (editable && via.onSave ? <CiteViaField key={`${place.from}:${via.initial}`} initial={via.initial} inner={via.inner} onSave={via.onSave} />
+          : via.initial !== "" && <p className={styles.caption}>{t.actions.viaRead(via.initial)}</p>)}
       </>
     );
   }
@@ -219,6 +245,18 @@ export function MarksHost({ workId = "" }: { workId?: string } = {}) {
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, []);
+
+  // A note beside a hole is kept under the hole's context (the words before it); an edit that changes those words
+  // follows each hole through the change and moves its note, so revising the sentence does not lose the note.
+  useEffect(() => {
+    if (!editor || editor.isDestroyed || !workId) return;
+    const follow = ({ transaction: tr }: { transaction: Transaction }) => {
+      if (!tr.docChanged || !hasHoleNotes(deviceStore(), workId)) return;
+      moveHoleNotes(deviceStore(), workId, holeMoves(tr.before, tr.doc, tr.mapping));
+    };
+    editor.on("transaction", follow);
+    return () => { editor.off("transaction", follow); };
+  }, [editor, workId]);
 
   // Recomputed on every change of the text and of the comment highlight; a cursor move changes neither.
   const [places, setPlaces] = useState<Place[]>([]);
@@ -343,6 +381,7 @@ export function MarksHost({ workId = "" }: { workId?: string } = {}) {
                 onSource={(id) => { const p = pick.at[0]!; setPick(null); linkHoleToSource(editor, p, id); }}
                 onAskSource={() => { const p = pick.at[0]!; setPick(null); askSourceInstead(editor, p); }}
                 entry={pick.cite?.entry}
+            via={pick.cite?.canVia ? { initial: pick.cite.via, inner: citeInner((editor.view.nodeDOM(pick.cite.place.from) as Element | null)?.getAttribute?.("data-cite-label") ?? "", pick.cite.via), onSave: (v) => { const tr = setCitationVia(editor.state, pick.cite!.place.from, v); if (!tr) return false; editor.view.dispatch(tr); setPick(null); return true; } } : undefined}
                 onShowSource={pick.cite ? () => { const c = pick.cite!; setPick(null); showInLiterature(c.entry); } : undefined}
                 onGoOn={pick.cite ? () => { const c = pick.cite!; setPick(null); editor.chain().setTextSelection(c.place.to).focus().run(); } : undefined} />}
           <Button tone="quiet" onClick={() => setPick(null)}>{t.close}</Button>

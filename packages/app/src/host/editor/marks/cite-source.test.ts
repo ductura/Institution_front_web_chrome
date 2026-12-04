@@ -4,8 +4,9 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { Schema } from "@tiptap/pm/model";
+import { EditorState } from "@tiptap/pm/state";
 
-import { linkedCiteAt } from "./cite-source";
+import { citeInner, linkedCiteAt, setCitationVia } from "./cite-source";
 import { MarkActions } from "./MarksHost";
 
 const S1 = "11111111-1111-4111-8111-111111111111";
@@ -66,5 +67,62 @@ describe("popover of a linked citation", () => {
     const out = html(false);
     expect(out).toContain("Pokaži u literaturi");
     expect(out).not.toContain("Nastavi pisati");
+  });
+});
+
+describe("Citirano prema of a linked citation (review thread)", () => {
+  const viaSchema = new Schema({
+    nodes: {
+      doc: { content: "paragraph+", attrs: { sources: { default: [] } } },
+      paragraph: { content: "inline*", group: "block" },
+      text: { group: "inline" },
+      citation: { inline: true, group: "inline", atom: true, attrs: { sourceId: { default: null }, locator: { default: null }, via: { default: null } } },
+    },
+  });
+  const viaDoc = viaSchema.node("doc", { sources }, [viaSchema.node("paragraph", null, [viaSchema.text("Tvrdnja "), viaSchema.node("citation", { sourceId: S1 })])]);
+  const noop = () => {};
+
+  it("is offered where the schema keeps it, and not in an older one", () => {
+    expect(linkedCiteAt(viaDoc, { pos: AT, inside: AT })).toMatchObject({ via: "", canVia: true });
+    expect(linkedCiteAt(doc, { pos: AT, inside: AT })).toMatchObject({ via: "", canVia: false });
+    expect(setCitationVia(EditorState.create({ doc }), AT, "Bell, 1973")).toBeNull();
+  });
+
+  it("sets, reads back and clears the secondary source; a text with control characters is refused", () => {
+    const tr = setCitationVia(EditorState.create({ doc: viaDoc }), AT, "  Bell, 1973 ")!;
+    expect(tr.doc.nodeAt(AT)?.attrs.via).toBe("Bell, 1973");
+    expect(linkedCiteAt(tr.doc, { pos: AT, inside: AT })?.via).toBe("Bell, 1973");
+    expect(setCitationVia(EditorState.create({ doc: tr.doc }), AT, "")!.doc.nodeAt(AT)?.attrs.via).toBeNull();
+    expect(setCitationVia(EditorState.create({ doc: viaDoc }), AT, "Bell\u0007")).toBeNull();
+    expect(setCitationVia(EditorState.create({ doc: viaDoc }), 2, "Bell, 1973")).toBeNull();
+  });
+
+  it("the popover has the field while the text can be written, and only says it in a work that cannot be written", () => {
+    const pick = linkedCiteAt(viaDoc, { pos: AT, inside: AT })!;
+    const html = (editable: boolean, via: string) => renderToStaticMarkup(createElement(MarkActions, {
+      place: pick.place, more: false, editable, onNext: noop, onRemove: noop, onLink: noop,
+      entry: pick.entry, onShowSource: noop, onGoOn: noop, via: { initial: via, inner: "Izmišljenić, 2020", onSave: () => true },
+    }));
+    expect(html(true, "")).toContain("Citirano prema (ako izvornik niste čitali)");
+    expect(html(true, "")).toContain("Spremi");
+    expect(html(true, "")).toContain("U tekstu: (Bell, 1973, cit. prema Izmišljenić, 2020). U popis literature ide samo izvor koji ste čitali.");
+    expect(html(true, "").indexOf("Nastavi pisati")).toBeLessThan(html(true, "").indexOf("Citirano prema"));
+    expect(html(false, "Bell, 1973")).toContain("Sekundarni navod: izvornik je Bell, 1973.");
+    expect(html(false, "Bell, 1973")).not.toContain("<input");
+    expect(html(false, "")).not.toContain("Sekundarni navod");
+  });
+});
+
+describe("citeInner", () => {
+  it.each([
+    ["(Alfa, 2020)", "", "Alfa, 2020"],
+    ["(Alfa, 2020", "", "Alfa, 2020"],
+    ["; Beta, 1973)", "", "Beta, 1973"],
+    ["(Bell, 1973, cit. prema Alfa, 2020)", "Bell, 1973", "Alfa, 2020"],
+  ])("reads %s as the citation's own label", (label, via, inner) => {
+    expect(citeInner(label, via)).toBe(inner);
+  });
+  it("says izvor when no label is drawn", () => {
+    expect(citeInner("", "")).toBe("izvor");
   });
 });

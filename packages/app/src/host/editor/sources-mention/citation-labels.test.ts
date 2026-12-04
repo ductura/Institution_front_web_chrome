@@ -58,4 +58,18 @@ describe("citationLabels", () => {
     ] }), style);
     expect(missing.map((l) => l.text.startsWith("(") && l.text.endsWith(")"))).toEqual([true, true]);
   });
-});
+  it("joins a run of three touching citations into one bracket", () => {
+    const d = schema.nodeFromJSON({ type: "doc", attrs: { sources: [book(A, "Alfa", 2020), book(B, "Beta", 1973)] }, content: [
+      { type: "paragraph", attrs: { nodeId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" }, content: [
+        { type: "citation", attrs: { sourceId: A, locator: null } },
+        { type: "citation", attrs: { sourceId: B, locator: null } },
+        { type: "citation", attrs: { sourceId: A, locator: "12" } },
+        { type: "text", text: " x" },
+      ] },
+    ] });
+    const text = citationLabels(d, style).map((l) => l.text).join("");
+    expect(text.startsWith("(")).toBe(true);
+    expect(text.endsWith(")")).toBe(true);
+    expect(text.match(/[()]/g)).toEqual(["(", ")"]);
+    expect(text.split("; ")).toHaveLength(3);
+  });});

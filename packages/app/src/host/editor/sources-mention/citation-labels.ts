@@ -39,15 +39,18 @@ export function citationLabels(doc: PmNode, style: CitationStyle, footnote = fal
   });
   // ED-CIJELI (B39, prototype app.js jn/jp, editor.css .cite.jn/.jp): two citations that touch read as one bracket,
   // "(Alfa, 2020; Beta, 1973)": the first loses its closing bracket, the second its opening one and gets "; ".
-  for (let i = 0; i + 1 < labels.length; i++) {
-    const a = labels[i]!;
-    const b = labels[i + 1]!;
-    if (a.pos + a.size !== b.pos || a.missing || b.missing) continue;
-    if (!a.text.startsWith("(") || !a.text.endsWith(")") || !b.text.startsWith("(") || !b.text.endsWith(")")) continue;
-    labels[i] = { ...a, text: a.text.slice(0, -1) };
-    labels[i + 1] = { ...b, text: `; ${b.text.slice(1)}` };
-  }
-  return labels;
+  // A run of three or more reads as one bracket too, so the joins are found on the unchanged labels first.
+  const bracketed = (l: CitationLabel) => !l.missing && l.text.startsWith("(") && l.text.endsWith(")");
+  const joinsNext = labels.map((a, i) => {
+    const b = labels[i + 1];
+    return b !== undefined && a.pos + a.size === b.pos && bracketed(a) && bracketed(b);
+  });
+  return labels.map((l, i) => {
+    let text = l.text;
+    if (joinsNext[i]) text = text.slice(0, -1);
+    if (i > 0 && joinsNext[i - 1]) text = `; ${text.slice(1)}`;
+    return text === l.text ? l : { ...l, text };
+  });
 }
 
 export const citationLabelKey = new PluginKey("citationLabels");

@@ -77,6 +77,13 @@ export const marksHr = {
     citeEntry: "Ovako će izvor stajati u popisu literature na kraju rada. Stranicu dodajete upisom :31 odmah iza navoda.",
     showSource: "Pokaži u literaturi",
     goOn: "Nastavi pisati",
+    // ED-CIJELI (prototype sources2.js "Citirano prema"): the secondary source of a citation.
+    via: "Citirano prema (ako izvornik niste čitali)",
+    viaHint: "npr. Bell, 1973",
+    viaSave: "Spremi",
+    viaNote: (inner: string) => `U tekstu: (Bell, 1973, cit. prema ${inner}). U popis literature ide samo izvor koji ste čitali.`,
+    viaInvalid: "Upišite do 200 znakova bez kontrolnih znakova.",
+    viaRead: (via: string) => `Sekundarni navod: izvornik je ${via}.`,
     // ED-CIJELI (prototype text2.js plainPop): a citation typed as text offers the matching source of the list.
     holeTitle: "Za provjeru",
     plainTitle: "Navod nije povezan s izvorom",
