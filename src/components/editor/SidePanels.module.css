@@ -133,8 +133,16 @@
 /* The foot row stands below the scrolling area, never over it (prototype editor.css .pbody / .pfoot). */
 .rightLayout { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
 .rightScroll { position: relative; flex: 1 1 auto; min-height: 0; overflow-y: auto; }
-.rightSettings { position: absolute; top: 0; right: 0; z-index: 1; }
-.rightSettings > button { width: 40px; height: 42px; padding: 0; }
+/* ED-CIJELI step 7: with six groups (Upute added) the tabs wrap instead of hiding behind a sideways scrollbar. */
+.rightScroll :global(.panel-tabs__list) { flex-wrap: wrap; overflow-x: visible; }
+/* Above the sticky tab list (globals.css .panel-tabs__list, z-index 2), as the prototype's gear after the last tab. */
+.rightSettings { position: absolute; top: 0; right: 0; z-index: 3; }
+/* ED-CIJELI: the prototype's `.rpcfg` (editor.css 438): 34 px, no frame, a fill only under the pointer. */
+.rightSettings { top: 4px; right: 6px; } /* centred in the 43 px tab row inside its 6 px side padding (.panel .tabs, editor.css 436) */
+/* Doubled class: above the shared quiet button's 6 % fill (`.button:is([data-tone="quiet"])`, 0,2,0). */
+.rightSettings.rightSettings > button { width: 34px; height: 34px; min-height: 0; padding: 0; display: grid; place-items: center; border: 0; background: transparent; box-shadow: none; color: var(--ink-3); border-radius: var(--radius-control); }
+.rightSettings.rightSettings.rightSettings > button:hover { background: var(--hover); color: var(--ink); }
+@media (max-width: 640px) { .rightSettings.rightSettings > button { width: 42px; height: 42px; } }
 .rightLayout :global(.panel-tabs__list) { margin-right: 40px; }
 .contextHeading { min-height: 42px; padding-inline: 12px 42px; border-bottom: 1px solid var(--rule-2); }
 .rightContent { flex: 1; min-width: 0; padding: 12px; }
@@ -212,3 +220,11 @@
 @media (max-width: 640px) {
   .density[data-density="dense"] :global(.outline__link) { min-height: 40px; }
 }
+
+/* ED-CIJELI §2.1 layout C (prototype `.rcc`, `.rcm`, `.rbar`): a chapter card's words against the goal, and its bar, under the title. */
+.cardBody { display: grid; gap: 2px; min-inline-size: 0; }
+.cardMeta { display: grid; gap: 4px; }
+.cardMeta small { font-size: 11.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.cardMeta .cardBar { position: static; display: block; inset: auto; margin: 2px 0 0; }
+/* Layout B (prototype `.rbdet`): the active chapter's details stand under its own row. */
+.rowDetails { list-style: none; margin: 0 0 6px; padding: 4px 8px 6px 26px; }

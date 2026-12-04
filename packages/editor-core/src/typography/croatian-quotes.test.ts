@@ -138,6 +138,29 @@ describe("CroatianQuotes in the editor", () => {
     }
   });
 
+  it("a spaced hyphen becomes an en dash and three dots one ellipsis (C-59)", () => {
+    const t = setup(paragraph(""));
+    t.select(1);
+    t.type("Raspon 1990 - 1995 i jos...");
+    expect(t.text()).toBe("Raspon 1990 – 1995 i jos…");
+  });
+
+  it("a hyphen inside a word stays, and so do the dashes with the switch off (C-59)", () => {
+    const t = setup(paragraph(""));
+    t.select(1);
+    t.type("crno-bijelo a - ");
+    expect(t.text()).toBe("crno-bijelo a – ");
+    setTypingTypography(false, () => undefined);
+    try {
+      const off = setup(paragraph(""));
+      off.select(1);
+      off.type("a - b...");
+      expect(off.text()).toBe("a - b...");
+    } finally {
+      resetTypingTypographyForTest();
+    }
+  });
+
   it("an apostrophe and the inch sign after a letter or digit stay straight", () => {
     const t = setup(paragraph(""));
     t.select(1);

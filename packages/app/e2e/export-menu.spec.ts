@@ -42,10 +42,10 @@ const exportMenu = (page: Page) => page.getByRole("button", { name: "Izvezi ▾"
 const item = (page: Page, name: string) => page.getByRole("menuitem", { name });
 
 async function openExportMenu(page: Page) {
-  if ((page.viewportSize()?.width ?? 1280) <= 640 && !(await exportMenu(page).isVisible())) {
-    await page.getByRole("toolbar").first().getByRole("button", { name: "Više", exact: true }).click();
-  }
-  await exportMenu(page).click();
+  if (await exportMenu(page).isVisible()) return exportMenu(page).click();
+  // Folded by the prototype's fit(): Više is a menu, Izvezi one of its items.
+  await page.getByRole("toolbar").first().getByRole("button", { name: "Više", exact: true }).click();
+  await page.getByRole("menu", { name: "Više", exact: true }).getByRole("menuitem", { name: /^Izvezi\b/u }).click();
 }
 
 async function choose(page: Page, name: string) {

@@ -35,11 +35,11 @@ describe("uncited sources", () => {
     expect(all.uncited?.detail).toBe("Svi izvori su citirani.");
     expect(rehearsalSupplements(docOf([source(A, "Kovač"), source(B, "Horvat")], [A])).uncited?.detail).toBe("Necitirano: 1.");
     expect(rehearsalSupplements(docOf([], [])).uncited?.detail).toBe("Još nema izvora u radu.");
-    expect(rehearsalSupplements(null).uncited?.detail).toBe("Podatak trenutačno nije dostupan.");
+    expect(rehearsalSupplements(null).uncited?.detail).toBe("Podatak se trenutačno ne može pročitati.");
     // WEB-NUZ-PREDAJA-1 (P-16): without a read the rows say why they cannot say, never a count.
-    expect(all.facultyRequirements?.detail).toBe("Provjera pravila fakulteta još nije dostupna.");
-    expect(all.proofs?.detail).toBe("Zatražene potvrde trenutačno nije moguće učitati.");
-    expect(all.forms?.detail).toBe("Podatak trenutačno nije dostupan.");
+    expect(all.facultyRequirements?.detail).toBe("Pravila fakulteta trenutačno nisu dostupna.");
+    expect(all.proofs?.detail).toBe("Zatražene potvrde se trenutačno ne mogu pročitati.");
+    expect(all.forms?.detail).toBe("Podatak se trenutačno ne može pročitati.");
   });
 });
 
@@ -54,7 +54,7 @@ describe("rehearsal rows from the server", () => {
     expect(forms({ kind: "missing", detail: "none", form: null })).toBe("Obrazac izjave još nije objavljen.");
     expect(forms({ kind: "not_required" })).toBe("Zadatak ne traži obrazac izjave.");
     expect(forms({ kind: "loading" })).toBe("Provjeravam izjavu na poslužitelju…");
-    expect(forms({ kind: "unavailable" })).toBe("Podatak trenutačno nije dostupan.");
+    expect(forms({ kind: "unavailable" })).toBe("Podatak se trenutačno ne može pročitati.");
   });
   it("counts the mentor's open requests for proofs", () => {
     const proofs = (read: ProofsRead) => rehearsalSupplements(doc, { proofs: read }).proofs?.detail;

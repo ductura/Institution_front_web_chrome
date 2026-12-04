@@ -9,7 +9,7 @@ import { useState } from "react";
 import { loadNotes, notesKey, openTodos, type NoteStorage } from "../assist/work-notes";
 import { defaultState, parseStates, type ChapterState } from "./left-model";
 import { leftHr as t } from "./messages.hr";
-import { useDeviceChange, useDeviceValue } from "./use-left";
+import { useDeviceChange, useDeviceValue, useWorkSnapshot } from "./use-left";
 import styles from "./Left.module.css";
 
 function noteStorage(): NoteStorage | null {
@@ -28,7 +28,10 @@ export function ChapterMarks({ workId, headingId, words, show = { status: true, 
   const [states] = useDeviceValue("states", workId, parseStates, {});
   const [notes, setNotes] = useState(() => loadNotes(noteStorage(), workId));
   useDeviceChange(notesKey(workId), () => setNotes(loadNotes(noteStorage(), workId)));
-  const marks = chapterMarks(states[headingId], words, openTodos(notes, headingId).length);
+  // Prototype `flagsOf`: the marks left in the text count as "za popraviti" next to the student's own tasks.
+  const snap = useWorkSnapshot();
+  const holes = snap.holes[snap.headings.findIndex((h) => h.id === headingId)] ?? 0;
+  const marks = chapterMarks(states[headingId], words, openTodos(notes, headingId).length + holes);
   return (
     <span className={styles.marks} data-chapter-marks="">
       {show.flags && marks.fix > 0 && <small className={styles.fix}>{t.chapter.toFix(marks.fix)}</small>}

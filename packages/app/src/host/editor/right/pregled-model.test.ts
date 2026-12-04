@@ -126,3 +126,14 @@ describe("Pojmovnik", () => {
     expect(loadTerms(null, "w1")).toEqual([]);
   });
 });
+
+describe("ED-CIJELI scope counters", () => {
+  it("says where the words stand against the range, and nothing without one", async () => {
+    const { rangeStanding } = await import("./pregled-model");
+    expect(rangeStanding(100, { min: 200, max: 300 })).toBe("under");
+    expect(rangeStanding(250, { min: 200, max: 300 })).toBe("within");
+    expect(rangeStanding(301, { min: 200, max: 300 })).toBe("over");
+    expect(rangeStanding(10, { min: null, max: null })).toBeNull();
+    expect(rangeStanding(10, null)).toBeNull();
+  });
+});

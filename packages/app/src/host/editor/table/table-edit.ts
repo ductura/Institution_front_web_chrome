@@ -1,0 +1,92 @@
+// ED-CIJELI (C-60): edits of the table selected in the sheet, as the prototype's cell bar does them. The table is one
+// atom block, so a "cell" is the one clicked in its drawn table; every edit goes through the shared table-ops and is
+// written back with `updateBlockAtom`, which the document validator judges (a refused edit changes nothing).
+import type { Editor } from "@tiptap/core";
+import { NodeSelection } from "@tiptap/pm/state";
+
+import { blockAtomFromAttrs } from "../../../../../editor-core/src/editor/interop-v4.ts";
+import type { TableAction } from "../../../../../../src/components/editor/rich/table-image/TableBar.tsx";
+import {
+  addColumnAfter, addRowAfter, canMergeText, deleteColumn, deleteRow, mergeCells, setCellFill, setHeader, setHeaderFill,
+  setLandscape, setStripes, unmergeCell, type Cell, type Rect, type TableState,
+} from "../../../../../../src/components/editor/rich/table-image/table-ops.ts";
+
+/** The fills the sheet offers, as #rrggbb (same as the insert dialog). */
+export const TABLE_FILLS = ["#fff3a3", "#ffe9a8", "#d9f2d0", "#d6e8fb", "#f6d9e6", "#e6e6e6"] as const;
+
+/** The table the selection holds, as the bar edits it; null when the selection is not a table. */
+export function selectedTableState(editor: Editor | null): TableState | null {
+  if (!editor || editor.isDestroyed) return null;
+  const { selection } = editor.state;
+  if (!(selection instanceof NodeSelection) || selection.node.type.name !== "table") return null;
+  const fields = blockAtomFromAttrs("table", selection.node.attrs);
+  const rows = fields.rows;
+  if (!Array.isArray(rows) || rows.length === 0) return null;
+  return {
+    rows: rows as string[][],
+    header: fields.header === true,
+    stripes: fields.stripes === true,
+    landscape: fields.landscape === true,
+    ...(typeof fields.headerFill === "string" ? { headerFill: fields.headerFill } : {}),
+    ...(Array.isArray(fields.cellFills) ? { cellFills: fields.cellFills as never } : {}),
+    ...(Array.isArray(fields.merges) ? { merges: fields.merges as never } : {}),
+  };
+}
+
+/** The cell of the drawn table under an event target, or null when the target is not a cell of a table block. */
+export function cellOfTarget(target: EventTarget | null): Cell | null {
+  const element = target instanceof Element ? target.closest("td, th") : null;
+  const row = element?.parentElement;
+  if (!element || !row || row.tagName !== "TR" || !element.closest('[data-atom="table"]')) return null;
+  // Drawn cells carry their grid position (a merge hides the cells it covers, so child order is not the column).
+  const r = Number(element.getAttribute("data-row")), c = Number(element.getAttribute("data-col"));
+  if (element.hasAttribute("data-row") && Number.isInteger(r) && Number.isInteger(c)) return { row: r, column: c };
+  const siblings = row.parentElement ? Array.from(row.parentElement.children) : [];
+  return { row: siblings.indexOf(row), column: Array.from(row.children).indexOf(element) };
+}
+
+export function clampCell(table: TableState, cell: Cell): Cell {
+  return {
+    row: Math.min(Math.max(cell.row, 0), table.rows.length - 1),
+    column: Math.min(Math.max(cell.column, 0), (table.rows[0]?.length ?? 1) - 1),
+  };
+}
+
+export function rectOf(anchor: Cell, cell: Cell): Rect {
+  return {
+    row: Math.min(anchor.row, cell.row), column: Math.min(anchor.column, cell.column),
+    rowSpan: Math.abs(anchor.row - cell.row) + 1, columnSpan: Math.abs(anchor.column - cell.column) + 1,
+  };
+}
+
+export function canMergeRect(table: TableState, rect: Rect): boolean {
+  return rect.rowSpan * rect.columnSpan >= 2 && canMergeText(table, rect);
+}
+
+/** The table after a bar action; the caret cell and the selected rectangle are the caller's. */
+export function tableAfter(table: TableState, action: TableAction, cell: Cell, rect: Rect): TableState {
+  switch (action) {
+    case "rowAdd": return addRowAfter(table, cell.row);
+    case "rowDelete": return deleteRow(table, cell.row);
+    case "columnAdd": return addColumnAfter(table, cell.column);
+    case "columnDelete": return deleteColumn(table, cell.column);
+    case "header": return setHeader(table, !table.header);
+    case "stripes": return setStripes(table, !table.stripes);
+    case "landscape": return setLandscape(table, !table.landscape);
+    case "merge": return mergeCells(table, rect);
+    case "unmerge": return unmergeCell(table, cell);
+  }
+}
+
+export const withHeaderFill = setHeaderFill;
+export const withCellFill = setCellFill;
+
+/** Writes the edited table into the selected table block; false when the document refuses it (nothing changes). */
+export function writeTable(editor: Editor | null, table: TableState): boolean {
+  if (!editor || editor.isDestroyed || selectedTableState(editor) === null) return false;
+  // `null` clears an optional field: the command drops empty values before the validator sees them.
+  return editor.commands.updateBlockAtom({
+    rows: table.rows, header: table.header, stripes: table.stripes, landscape: table.landscape,
+    headerFill: table.headerFill ?? null, cellFills: table.cellFills ?? null, merges: table.merges ?? null,
+  });
+}

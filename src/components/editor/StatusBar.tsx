@@ -1,5 +1,4 @@
-import { SaveState, type SaveStateName } from "@ductura/ui";
-import { SaveStatus } from "@ductura/ui/save-status";
+import { saveStateContent, type SaveStateName } from "@ductura/ui";
 import type { ReactNode } from "react";
 
 import { pluralHr } from "../../lib/i18n/hr";
@@ -108,6 +107,51 @@ export function scopeParts(words: number | null, range: ScopeRange): string[] | 
   return parts;
 }
 
+/**
+ * The length of the bar as the prototype writes it (nf2.js X.render.status over app.js renderStatus): ONE element,
+ * "340 / 1200 do 1600 riječi · ≈ 1 str. · još 860 do donje granice". Count and range are not grouped (the prototype
+ * prints D.words, TASK.min, TASK.max as they are); only the difference in the last part is (fmtN). At least
+ * "≈ 1 str." even for an empty text, as the prototype's Math.max(1, ...).
+ */
+export function scopeText(words: number | null, range: ScopeRange): string | null {
+  const pages = words === null ? null : t.workspace.pagesApprox.replace("{pages}", String(Math.max(1, Math.ceil(words / WORDS_PER_PAGE))));
+  const standing = scopeStanding(words, range);
+  if (words !== null && range !== null && standing !== null) {
+    return [t.workspace.scopeCount.replace("{words}", String(words)).replace("{min}", String(range.min)).replace("{max}", String(range.max)), pages, scopeFact(standing, words, range)].join(" · ");
+  }
+  if (words !== null) return [`${words} ${pluralHr(words, "riječ", "riječi", "riječi")}`, pages].join(" · ");
+  if (range !== null) return t.workspace.scopeRange.replace("{min}", String(range.min)).replace("{max}", String(range.max));
+  return null;
+}
+
+type Dot = "ok" | "err" | "saving" | "local" | "plain";
+
+/**
+ * The save chip as the prototype writes it (app.js renderStatus, features.js, nf2.js): an 8 px dot with 6 px
+ * margin and the text in the bar's own 12 px ink-2, no bold. The texts are the prototype's; the levels follow
+ * `shownSaveState`, `blocked` and `online`.
+ */
+export function chipOf(state: SaveStateName, blocked: boolean, online: boolean, waiting?: string): { text: string; dot: Dot } {
+  if (blocked) return { text: "Otvoreno u drugoj kartici · samo čitanje", dot: "plain" };
+  // The labels are SAVE_STATES' (packages/ui save-state.ts), the ones the forbidden-terms scanner reads.
+  const label = saveStateContent(state).text;
+  if (state === "CONFLICT" || state === "ERROR" || state === "RECOVERY_REQUIRED") return { text: label, dot: "err" };
+  if (!online) {
+    // Offline claims local durability only once the saver confirms the local save (LOCAL_DURABLE, or SYNCED which
+    // the caller has not downgraded); EDITING, SAVING_LOCAL, SYNCING and the like keep their own label.
+    const saved = state === "SYNCED" || state === "LOCAL_DURABLE";
+    const shown = saved ? saveStateContent("LOCAL_DURABLE").text : label;
+    return { text: ["Izvan mreže", shown, ...(waiting ? [waiting] : [])].join(" · "), dot: saved ? "local" : "saving" };
+  }
+  if (state === "SYNCED") return { text: label, dot: "ok" };
+  if (state === "LOCAL_DURABLE") return { text: label, dot: "local" };
+  return { text: label, dot: "saving" };
+}
+
+function Chip({ text, dot, live }: { text: string; dot: Dot; live: boolean }) {
+  // data-tone: the level of the chip, as SaveState marks it (the bar's tests and the sistem find the chip by it).
+  return <span className={styles.chip} data-tone={dot} role={live ? "status" : undefined}><span className={`${styles.dot} ${styles[dot]}`} aria-hidden="true" />{text}</span>;
+}
 /** The length line of the bar: one element per part (S-07), the parts 12 px apart. */
 export function ScopeParts({ parts, className }: { parts: readonly string[]; className?: string }) {
   return <span className={`${styles.scopeParts} ${className ?? ""}`.trim()}>{parts.map((part) => <span key={part}>{part}</span>)}</span>;
@@ -171,22 +215,21 @@ export default function StatusBar({
   waiting?: string | null;
   said?: string | null;
 }) {
-  const scope = length === undefined ? null : scopeParts(length.words, length.range);
+  const scope = length === undefined ? null : scopeText(length.words, length.range);
   const calm = online !== undefined;
   const waitingLine = online === false && waiting ? waiting : undefined;
   return (
     <footer className={styles.bar} aria-label={t.workspace.status}>
       {readOnly ? (
-        <SaveState state="SYNCED" label={t.workspace.readOnly} />
+        <Chip text={t.workspace.readOnly} dot="ok" live={!calm} />
       ) : save === null ? (
-        <SaveState state="LOCAL_DURABLE" label={t.workspace.statusNoJournal} />
+        <Chip text={t.workspace.statusNoJournal} dot="local" live={!calm} />
       ) : (
-        calm ? <SaveStatus state={shownSaveState(save)} blocked={save.blocked} online={online} waiting={waitingLine} live={false} />
-          : <SaveState state={shownSaveState(save)} blocked={save.blocked} />
+        <Chip {...chipOf(shownSaveState(save), save.blocked, online !== false, waitingLine)} live={!calm} />
       )}
       {afterSave}
       {calm ? <span className={styles.said} role="status">{said ?? ""}</span> : null}
-      {scope === null ? null : <ScopeParts parts={scope} className={styles.scope} />}
+      {scope === null ? null : <span>{scope}</span>}
       {length === undefined ? null : <ScopeAnnounce words={length.words} range={length.range} />}
       {children}
       {trailing === undefined || trailing === null ? null : <span className={styles.trailing}>{trailing}</span>}

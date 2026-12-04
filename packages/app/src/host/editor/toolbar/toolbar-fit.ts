@@ -3,8 +3,29 @@
 
 /** How much a tool is needed on the bar: the lower, the sooner it goes to "Više". */
 export const FIT_WEIGHT: Readonly<Record<string, number>> = {
-  redo: 20, quote: 24, bulletList: 25, numberedList: 25, italic: 44, bold: 45, undo: 60,
+  redo: 20, numberedList: 23, quote: 24, bulletList: 25, marker: 43, italic: 44, bold: 45, undo: 60,
+  // ED-CIJELI: the rest of the row folds too, as every `.tb[data-tid]` of the prototype's #tools (toolbar2.js TL,
+  // more2.js olist, rich.js menu-hl). The row's tools are keyed `row:<data-tool>` and `row:counter:<id>`.
+  "row:cite": 90, "row:comment": 85, "row:insert": 70, "row:send": 68, "row:convert": 65,
+  "row:counter:cntHole": 58, "row:counter:cntCmt": 57, "row:counter:cntSrc": 56, "row:find": 55, "row:hole": 50,
+  "row:commands": 40, "row:marks": 35, "row:view": 30, "row:export": 28, "row:focus": 15,
 };
+
+/** The row's own tools that can fold: the buttons and menus after the formatting tools, and the counters. */
+export const ROW_TOOLS = ":scope > [data-tool], :scope > [data-counters] > [data-counter], :scope > [data-counters] > [data-tool]";
+
+/** The fold key of one of the row's tools. */
+export function rowToolKey(tool: HTMLElement): string {
+  return tool.dataset.counter !== undefined ? `row:counter:${tool.dataset.counter}` : `row:${tool.dataset.tool ?? ""}`;
+}
+
+/** The box a tool's menu opens under: the tool's own, or "Više"'s while the tool is folded into it (no box of its own). */
+export function anchorBox(tool: Element): DOMRect {
+  const box = tool.getBoundingClientRect();
+  if (box.width > 0 || box.height > 0) return box;
+  return document.querySelector('[data-student-tools] [data-toolbar-action="more"]')?.getBoundingClientRect() ?? box;
+}
+
 const DEFAULT_WEIGHT = 50;
 
 /** The next tool to fold, among those on the bar and not yet folded; null when none is left. */
@@ -13,6 +34,11 @@ export function nextToFold(onBar: readonly string[], folded: readonly string[]):
   if (left.length === 0) return null;
   const weight = (id: string) => FIT_WEIGHT[id] ?? DEFAULT_WEIGHT;
   return left.reduce((least, id) => (weight(id) < weight(least) ? id : least));
+}
+
+/** Whether boxes of a wrapping row, in any order (the row reorders them), take more than one row. */
+export function spansRows(tops: readonly number[]): boolean {
+  return tops.length > 0 && Math.max(...tops) > Math.min(...tops) + 2;
 }
 
 /** Whether boxes laid out in a wrapping row went onto a second row (their tops, in order). */

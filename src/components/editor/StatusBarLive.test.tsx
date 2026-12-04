@@ -16,6 +16,7 @@ vi.mock("./LocalDocument", () => ({
 
 import StatusBarLive from "./StatusBarLive";
 
+
 // INT-11: "na poslužitelju" follows the saver's own receipt check, not the state alone.
 describe("StatusBarLive and the receipt check", () => {
   beforeEach(() => { read.receiptVerified = false; });
@@ -58,6 +59,23 @@ describe("StatusBarLive in the product editor", () => {
     expect(none).not.toContain("čeka slanje");
   });
 
+  it("offline, claims the device only once the saver confirmed the local save", () => {
+    read.receiptVerified = false;
+    const original = read.state;
+    try {
+      for (const state of ["EDITING", "SAVING_LOCAL"] as const) {
+        (read as { state: string }).state = state;
+        const html = renderToStaticMarkup(<StatusBarLive evidence online={false} pending={2} />);
+        expect(html).toContain(`Izvan mreže · ${SAVE_STATES[state].label} · čeka slanje: 2 izmjene`);
+        expect(html).not.toContain(SAVE_STATES.LOCAL_DURABLE.label);
+      }
+      (read as { state: string }).state = "LOCAL_DURABLE";
+      expect(renderToStaticMarkup(<StatusBarLive evidence online={false} />)).toContain(`Izvan mreže · ${SAVE_STATES.LOCAL_DURABLE.label}`);
+    } finally {
+      (read as { state: string }).state = original;
+    }
+  });
+
   it("keeps the older bar a live chip when no network state is given", () => {
     const html = renderToStaticMarkup(<StatusBarLive evidence />);
     expect(html.match(/role="status"/g)).toHaveLength(1);
@@ -76,8 +94,8 @@ describe("StatusBarLive in the prototype's order", () => {
     );
     const at = (text: string) => html.indexOf(text);
     expect(at("Što se bilježi")).toBeGreaterThan(at(SAVE_STATES.LOCAL_DURABLE.label));
-    expect(at("1.234 / 6.000 do 8.000 riječi")).toBeGreaterThan(at("Što se bilježi"));
-    expect(at("ništa za provjeru")).toBeGreaterThan(at("1.234 / 6.000 do 8.000 riječi"));
+    expect(at("1234 / 6000 do 8000 riječi")).toBeGreaterThan(at("Što se bilježi"));
+    expect(at("ništa za provjeru")).toBeGreaterThan(at("1234 / 6000 do 8000 riječi"));
     expect(at("Poruka sebi")).toBeGreaterThan(at("ništa za provjeru"));
   });
 

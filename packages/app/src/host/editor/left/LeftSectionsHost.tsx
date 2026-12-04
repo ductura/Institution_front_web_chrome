@@ -11,9 +11,10 @@ import { Button, TextField } from "@ductura/ui";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { createApi } from "../../../../../../src/client/api.ts";
+import { readRevisionDue, type RevisionDueResult } from "../../../../../../src/client/revision-due.ts";
 import { createTocStore, EMPTY_TOC, goToHeading } from "../../../../../editor-core/src/outline/index.ts";
 import { requestPanel } from "../../../../../../src/components/editor/layout-prefs/open-panel.ts";
-import { useLocalEditor } from "../../../../../../src/components/editor/LocalDocument.tsx";
+import { useLocalEditor, useLocalSignedOut } from "../../../../../../src/components/editor/LocalDocument.tsx";
 import {
   allObservations, assistHr, BalancePanel, distribute, holesOf, EMPTY_NOTES, loadNotes, nextSteps, NextStepCard, notesKey, parseNotes, QuickJump, ResumeCard, loadSeen, saveSeen, whatsNew, WhatsNewCard, type Change, type Seen,
   StartWizard, ThreadPanel, withLast, withSelfNote, withTargets, workStatus, type AssistChapter, type JumpKind, type JumpPlace, type NextStepInput,
@@ -29,6 +30,7 @@ import {
   progressRatio, stashAdd, stashRemove, zagrebDay, type OwnDeadline,
 } from "./left-model";
 import { readMentorDates, type MentorDates, type MentorDatesCall } from "./mentor-dates";
+import { editorPanelLayoutsHr } from "@/lib/i18n/messages.hr";
 import { leftHr as t } from "./messages.hr";
 import { announceDeviceChange, useDeviceChange, useDeviceValue, useEditorRead, useWorkSnapshot } from "./use-left";
 import { FacultyExamTerms } from "./FacultyExamTerms";
@@ -36,6 +38,9 @@ import { HistorySection } from "./HistorySection";
 import { RailThesis } from "./RailThesis";
 import type { LeftSections } from "../../../../../../src/components/editor/layout-prefs/LeftPanel.tsx";
 import { momentHr } from "../../student/work/frame";
+import { SourceNotebookHost } from "../source-notebook/SourceNotebookHost";
+import { citationRange } from "../../../../../../src/components/editor/citations/citation-document.ts";
+import { documentSources } from "../../../../../../src/components/editor/sources/proofs/proof-sources.ts";
 import styles from "./Left.module.css";
 
 type Props = { workId: string };
@@ -55,26 +60,36 @@ function dueDaysCount(dueAt: string | null | undefined, now: Date): number | nul
   return day === null ? null : daysUntil(day, now);
 }
 
-/** "15. 12. 2099., 23:59 · za 3 dana", or null when there is no readable deadline. */
+/** "15. 12. 2099., 23:59, za 3 dana", or null when there is no readable deadline. */
 function dueLine(dueAt: string | null | undefined, now: Date): string | null {
   if (!dueAt) return null;
   const moment = momentHr(dueAt);
   if (moment === null || zagrebDay(dueAt) === null) return null;
   const days = dueDays(dueAt, now);
-  return days === null ? moment : `${moment} · ${days}`;
+  return days === null ? moment : `${moment}, ${days}`;
 }
 
 /** The rail footer (prototype rail.js `foot`): words against the assignment's range, then the days to the deadline. */
 function railFootLine(words: number, range: { min: number; max: number } | null, dueAt: string | null | undefined, now: Date): string {
-  const days = dueDays(dueAt, now);
+  // ED-PIKSEL (prototype rail.js `foot`): "140 / 2 000 riječi", and " · još N dana" only while the deadline has not passed.
+  const days = dueDaysCount(dueAt, now);
   const scope = t.progress.footer(words, range?.min ?? null, range?.max ?? null);
-  return days === null ? scope : `${scope} · ${days}`;
+  return days === null || days < 0 ? scope : `${scope} · ${t.progress.daysLeft(days)}`;
 }
 
 /** ED-37 (dio 3): the footer under the left panel's sections, read from the text as it is. */
 function RailFooter({ range, dueAt, now = new Date() }: Due & { range: { min: number; max: number } | null; now?: Date }) {
   const { total } = useWorkSnapshot();
-  return <p className={styles.muted} data-rail-foot="">{railFootLine(total, range, dueAt, now)}</p>;
+  // Prototype `.rfoot` is a button: it opens the "Napredak" section above it.
+  const openProgress = (event: { currentTarget: HTMLElement }) => {
+    const body = event.currentTarget.closest("[data-panel-scroll]") ?? event.currentTarget.ownerDocument;
+    const section = Array.from(body.querySelectorAll<HTMLDetailsElement>("[data-rail-sections] > details"))
+      .find((d) => d.querySelector("summary")?.textContent === editorPanelLayoutsHr.leftSections.progress);
+    if (!section) return;
+    section.open = true;
+    section.scrollIntoView?.({ block: "nearest" });
+  };
+  return <button type="button" className={styles.footButton} data-rail-foot="" onClick={openProgress}>{railFootLine(total, range, dueAt, now)}</button>;
 }
 const newId = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`);
 
@@ -106,6 +121,41 @@ function Requirements() {
   );
 }
 
+/**
+ * ED-PIKSEL (prototype rules.js `R.card`): the card "Zahtjevi rada" under "Sljedeći korak": what the rules are, how many are open
+ * and how many are met. The faculty's profile does not reach the app yet, so the middle line is what the work itself holds (the
+ * chapters' ranges); it opens the section "Zahtjevi" below.
+ */
+function RequirementsCard() {
+  const snap = useWorkSnapshot();
+  const targets = useChapterTargets(true);
+  const states = snap.headings.flatMap((h, i) => {
+    const goal = h.id ? targets.get(h.id) : undefined;
+    return goal ? [goalStatus(snap.words[i] ?? 0, goal)] : [];
+  });
+  const todo = states.filter((s) => s !== "met").length;
+  const ok = states.length - todo;
+  const open = (event: { currentTarget: HTMLElement }) => {
+    const body = event.currentTarget.closest("[data-rail-scroll]") ?? event.currentTarget.ownerDocument;
+    const section = Array.from(body.querySelectorAll<HTMLDetailsElement>("[data-rail-sections] > details"))
+      .find((d) => d.querySelector("summary")?.textContent === editorPanelLayoutsHr.leftSections.requirements);
+    if (!section) return;
+    section.open = !section.open;
+    event.currentTarget.setAttribute("aria-expanded", String(section.open));
+    if (section.open) section.scrollIntoView?.({ block: "nearest" });
+  };
+  return (
+    <button type="button" className="rq-card" data-requirements-card="" aria-expanded="false" onClick={open}>
+      <span className="rq-l">{t.requirements.card}</span>
+      <span className="rq-p">{t.requirements.cardRules}</span>
+      <span className="rq-n">
+        {todo > 0 ? <b className="todo">{t.requirements.cardTodo(todo)}</b> : <b className="ok">{t.requirements.cardAllOk}</b>}
+        {` · ${t.requirements.cardOk(ok)}`}
+      </span>
+    </button>
+  );
+}
+
 function Figures() {
   const editor = useLocalEditor();
   const { figures } = useWorkSnapshot();
@@ -118,7 +168,7 @@ function Figures() {
     <ol className={styles.list}>
       {figures.map((f, i) => (
         <li key={`${f.kind}-${f.pos}`} className={styles.item}>
-          <span>{t.figures[f.kind]} {i + 1}{f.text ? ` · ${preview(f.text, 40)}` : ""}</span>
+          <span>{t.figures[f.kind]} {i + 1}{f.text ? `, ${preview(f.text, 40)}` : ""}</span>
           <Button tone="quiet" onClick={() => go(f.pos)}>{t.figures.go}</Button>
         </li>
       ))}
@@ -170,6 +220,9 @@ function Stash({ workId }: Props) {
 function Progress({ dueAt, now = new Date(), milestonesOf }: Due & { now?: Date; milestonesOf?: string }) {
   const due = dueLine(dueAt, now);
   const snap = useWorkSnapshot();
+  const sourcesEditor = useLocalEditor();
+  // ED-CIJELI: the number of sources the work holds, read from the document; "nedostupno" only for a work that carries no source list.
+  const sourceCount = useEditorRead(sourcesEditor, (e) => (Array.isArray(e.state.doc.attrs.sources) ? documentSources({ attrs: { sources: e.state.doc.attrs.sources } }).length : null), null as number | null);
   const targets = useChapterTargets(true);
   const start = useRef<number | null>(null);
   if (start.current === null && snap.headings.length > 0) start.current = snap.total;
@@ -179,9 +232,9 @@ function Progress({ dueAt, now = new Date(), milestonesOf }: Due & { now?: Date;
   const goal = current?.id ? targets.get(current.id) : undefined;
   return (
     <div className={styles.stack}>
-      <p>{t.progress.words(snap.total)} · {t.progress.pages(pagesOf(snap.total))}</p>
+      <p>{t.progress.words(snap.total)}, {t.progress.pages(pagesOf(snap.total))}</p>
       <p className={styles.muted}>{t.progress.session(snap.total - (start.current ?? snap.total))}</p>
-      <p className={styles.muted}>{t.progress.sources}: {t.progress.sourcesUnavailable}</p>
+      <p className={styles.muted}>{t.progress.sources}: {sourceCount === null ? t.progress.sourcesUnavailable : sourceCount}</p>
       <p className={styles.muted} data-due={due === null ? undefined : ""}>{t.progress.deadline}: {due ?? t.progress.deadlineUnavailable}</p>
       {goals.length > 0 && <p>{t.progress.goals(met, goals.length)}</p>}
       {current && <p className={styles.muted}>{t.progress.footer(snap.words[snap.current] ?? 0, goal?.min ?? null, goal?.max ?? null)}</p>}
@@ -192,7 +245,7 @@ function Progress({ dueAt, now = new Date(), milestonesOf }: Due & { now?: Date;
           const ratio = progressRatio(snap.words[i] ?? 0, g);
           return (
             <li key={h.id ?? h.pos}>
-              <span>{h.number}. {h.title} · {snap.words[i] ?? 0}</span>
+              <span>{h.number}. {h.title}, {snap.words[i] ?? 0}</span>
               {ratio !== null && <div className={styles.bar} role="progressbar" aria-label={`${h.number}. ${h.title}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(ratio * 100)}><span style={{ inlineSize: `${ratio * 100}%` }} /></div>}
             </li>
           );
@@ -219,7 +272,7 @@ function MentorDatesView({ dates }: { dates: MentorDates }) {
       <p>{t.deadlines.mentorship}:{dates.ahead.length === 0 && <> <span className={styles.muted}>{t.deadlines.mentorshipEmpty}</span></>}</p>
       {dates.ahead.length > 0 && (
         <ul className={styles.list}>
-          {dates.ahead.map((r) => <li key={`${r.kind}:${r.id}`}>{r.label} · {r.when} · {r.relative}</li>)}
+          {dates.ahead.map((r) => <li key={`${r.kind}:${r.id}`}>{r.label}, {r.when}, {r.relative}</li>)}
         </ul>
       )}
       {dates.past > 0 && <p className={styles.muted}>{t.deadlines.mentorshipPast(dates.past)}</p>}
@@ -240,7 +293,34 @@ function MentorDatesBlock({ workId, read = realMentorDates }: Props & { read?: (
   return <MentorDatesView dates={dates} />;
 }
 
-function Deadlines({ workId, dueAt, now = new Date() }: Props & Due & { now?: Date }) {
+type RevisionRead = (documentId: string) => Promise<RevisionDueResult>;
+const realRevisionDue: RevisionRead = (documentId) => readRevisionDue(documentId);
+
+/** B20 / C-16: the open rework round and its date from work.revision-due.get; nothing is made up. */
+function RevisionDueLine({ documentId, now, read = realRevisionDue }: { documentId?: string; now: Date; read?: RevisionRead }) {
+  type State = RevisionDueResult | { kind: "loading" };
+  const [state, setState] = useState<State>({ kind: "loading" });
+  useEffect(() => {
+    if (!documentId) { setState({ kind: "unavailable" }); return; }
+    let live = true;
+    setState({ kind: "loading" });
+    void read(documentId).then((r) => { if (live) setState(r); }, () => { if (live) setState({ kind: "unavailable" }); });
+    return () => { live = false; };
+  }, [documentId, read]);
+  const text = (s: string) => <span className={styles.muted}>{s}</span>;
+  let body: ReactNode;
+  if (state.kind === "loading") body = text(t.deadlines.revisionLoading);
+  else if (state.kind === "signedOut") body = text(t.deadlines.revisionSignedOut);
+  else if (state.kind !== "ready") body = text(t.deadlines.revisionUnavailable);
+  else if (state.returned === null) body = text(t.deadlines.revisionNone);
+  else {
+    const when = dueLine(state.returned.revisionDueAt, now);
+    body = when === null ? text(t.deadlines.revisionNoDate(state.returned.round)) : <span data-revision-due="">{t.deadlines.revisionOpen(state.returned.round, when)}</span>;
+  }
+  return <p>{t.deadlines.revision}: {body}</p>;
+}
+
+function Deadlines({ workId, documentId, dueAt, now = new Date(), readRevision }: Props & Due & { documentId?: string; now?: Date; readRevision?: RevisionRead }) {
   const due = dueLine(dueAt, now);
   const [items, setItems] = useDeviceValue<OwnDeadline[]>("deadlines", workId, parseDeadlines, []);
   const [label, setLabel] = useState("");
@@ -259,7 +339,7 @@ function Deadlines({ workId, dueAt, now = new Date() }: Props & Due & { now?: Da
   return (
     <div className={styles.stack}>
       <p data-due={due === null ? undefined : ""}>{t.deadlines.submission}: {due ?? <span className={styles.muted}>{t.deadlines.submissionUnavailable}</span>}</p>
-      <p>{t.deadlines.revision}: <span className={styles.muted}>{t.deadlines.revisionUnavailable}</span></p>
+      <RevisionDueLine documentId={documentId} now={now} read={readRevision} />
       <FacultyExamTerms />
       <MentorDatesBlock workId={workId} />
       <h3>{t.deadlines.own}</h3>
@@ -267,7 +347,7 @@ function Deadlines({ workId, dueAt, now = new Date() }: Props & Due & { now?: Da
         <ul className={styles.list}>
           {items.map((d) => (
             <li key={d.id} className={styles.item}>
-              <span>{d.label} · {d.date} · {when(d.date)}</span>
+              <span>{d.label}, {d.date}, {when(d.date)}</span>
               <Button tone="quiet" aria-label={`${t.deadlines.remove}: ${d.label}`} onClick={() => setItems(items.filter((x) => x.id !== d.id))}>×</Button>
             </li>
           ))}
@@ -505,16 +585,30 @@ function ThreadHelp({ workId }: Props) {
   );
 }
 
+/** ED-CIJELI (B90, prototype tools.js Bilježnica izvora): the notebook of the work's sources, under "Odloženo" in the left panel. */
+export function NotebookMount({ documentId }: { documentId: string }) {
+  const editor = useLocalEditor();
+  const signedOut = useLocalSignedOut();
+  const read = useEditorRead(editor, (e) => ({
+    sources: documentSources({ attrs: { sources: e.state.doc.attrs.sources } }),
+    supported: Array.isArray(e.state.doc.attrs.sources),
+    canInsert: Boolean(e.isEditable && citationRange(e.state)),
+  }), { sources: [], supported: false, canInsert: false });
+  if (!editor || signedOut) return null;
+  return <SourceNotebookHost documentId={documentId} editor={editor} sources={read.sources} canInsert={read.canInsert} supported={read.supported} />;
+}
+
 type SectionKey = "requirements" | "figures" | "stash" | "progress" | "deadlines" | "thread" | "history";
 
 /** The sections, keyed as the left panel expects them; "Povijest dokumenta" once the work's document is known. */
-export function leftSectionsFor(workId: string, documentId?: string, dueAt?: string | null, range?: WorkRange | null, courseWork = false): Partial<Record<SectionKey | "top" | "thesis", ReactNode>> & Pick<LeftSections, "railTools"> {
+export function leftSectionsFor(workId: string, documentId?: string, dueAt?: string | null, range?: WorkRange | null, courseWork = false): Partial<Record<SectionKey | "top" | "thesis" | "requirementsCard", ReactNode>> & Pick<LeftSections, "railTools"> {
   return {
     top: <NextStepTop workId={workId} range={range} />,
     thesis: <RailThesis workId={workId} />,
+    requirementsCard: <RequirementsCard />,
     railTools: ({ query, onQuery }) => <RailJump workId={workId} query={query} onQuery={onQuery} />,
-    requirements: <Requirements />, figures: <Figures />, stash: <Stash workId={workId} />,
-    progress: <><WritingHelp workId={workId} range={range} nextStep={false} /><Progress dueAt={dueAt} milestonesOf={courseWork && documentId ? documentId : undefined} /></>, deadlines: <Deadlines workId={workId} dueAt={dueAt} />,
+    requirements: <Requirements />, figures: <Figures />, stash: <><Stash workId={workId} />{documentId ? <NotebookMount documentId={documentId} /> : null}</>,
+    progress: <><WritingHelp workId={workId} range={range} nextStep={false} /><Progress dueAt={dueAt} milestonesOf={courseWork && documentId ? documentId : undefined} /></>, deadlines: <Deadlines workId={workId} documentId={documentId} dueAt={dueAt} />,
     thread: <><Thread workId={workId} /><ThreadHelp workId={workId} /></>,
     ...(documentId ? { history: <HistorySection documentId={documentId} /> } : {}),
   };

@@ -69,6 +69,7 @@ function PrintExportContent({ onClose, loadPreview, docxVersion, pdfExport }: Om
           <iframe className={styles.pdf} src={preview.url} title={t.pdfTitle} tabIndex={-1} />
         </>}
         <DocxDownload version={docxVersion} />
+        <p>{t.docxPartsWaiting}</p>
       </div>
     </Dialog>
   );

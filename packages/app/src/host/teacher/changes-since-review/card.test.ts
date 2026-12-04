@@ -121,4 +121,19 @@ describe("ChangesSinceReview card (WEB-1704)", () => {
     expect(reads).toBe(1);
     expect(host!.querySelectorAll("li")).toHaveLength(FAKE_BLOCKS.length);
   });
-});
+
+  it("r.503: 'Samo promjene' hides unchanged blocks and 'Sljedeća promjena' walks the changed ones", async () => {
+    await show({ read: async () => ready(3) });
+    const changedCount = FAKE_BLOCKS.filter((b) => b.change !== "unchanged").length;
+    const lis = () => [...host!.querySelectorAll("ol li")] as HTMLElement[];
+    expect(lis()).toHaveLength(FAKE_BLOCKS.length);
+    await act(async () => { (host!.querySelector('input[type="checkbox"]') as HTMLInputElement).click(); });
+    expect(lis()).toHaveLength(changedCount);
+    expect(lis().every((li) => li.dataset.change !== "unchanged")).toBe(true);
+    await click(text.nextChange);
+    expect(document.activeElement).toBe(lis()[0]);
+    if (changedCount > 1) {
+      await click(text.nextChange);
+      expect(document.activeElement).toBe(lis()[1]);
+    }
+  });});

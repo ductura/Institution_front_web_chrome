@@ -8,6 +8,7 @@ import type { CommentBankPort } from "../../../../../packages/app/src/host/teach
 import { zagrebParts } from "@/components/summary/zagreb-time";
 import { zagrebInstant, zagrebLocalMinute } from "@/lib/i18n/zagreb";
 
+import { inDaysText } from "../days";
 import styles from "./Stages.module.css";
 import { mayDecide, mayDelete, optionalText, approvedCount, stageDot } from "./stage-model";
 import { approveStage, deleteStage, readStages, renameStage, requestStageRevision, type Stage } from "./stages-api";
@@ -26,9 +27,10 @@ const when = (iso: string | null) => {
   return parts && iso ? <time dateTime={iso}>{parts.date} u {parts.time}</time> : null;
 };
 
-function DateLine({ label, iso }: { label: string; iso: string | null }) {
+/** ED-CIJELI (mentor2.js inDays): deadlines say "(za N dana)"; `days` is drawn only for a deadline. */
+function DateLine({ label, iso, days = false }: { label: string; iso: string | null; days?: boolean }) {
   const value = when(iso);
-  return value ? <p>{label}: {value}</p> : null;
+  return value && iso ? <p>{label}: {value}{days && <> ({inDaysText(iso)})</>}</p> : null;
 }
 
 /** The "Etape" card of the mentor work header (WEB-1520). Only the mentor (`mentor`) decides or edits. */
@@ -59,10 +61,10 @@ export function StagesCard({ mentor, bank, onSessionEnd, ...rest }: MentorAccess
       {stages.map((stage) => <li key={stage.id} data-stage-dot={stageDot(stage)}>
         <span className={styles.parts}><strong>{stage.title}</strong> <Tag tone={stage.state === "revision_requested" ? "warn" : stage.state === "approved" ? "accent" : "neutral"}>{t.state[stageDot(stage)]}</Tag></span>
         {stage.description && <p>{stage.description}</p>}
-        {stage.dueAt === null ? <p>{t.noDue}</p> : <DateLine label={t.dates.due} iso={stage.dueAt} />}
+        {stage.dueAt === null ? <p>{t.noDue}</p> : <DateLine label={t.dates.due} iso={stage.dueAt} days />}
         <DateLine label={t.dates.submitted} iso={stage.submittedAt} />
         <DateLine label={t.dates.revisionRequested} iso={stage.revisionRequestedAt} />
-        <DateLine label={t.dates.revisionDue} iso={stage.revisionDueAt} />
+        <DateLine label={t.dates.revisionDue} iso={stage.revisionDueAt} days />
         {stage.revisionComment && <p>{stage.revisionComment}</p>}
         <DateLine label={t.dates.approved} iso={stage.approvedAt} />
         {stage.approvalMessage && <p>{stage.approvalMessage}</p>}

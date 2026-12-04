@@ -6,4 +6,6 @@ export const printExportMessages = {
   retry: "Pokušaj ponovno",
   openPdf: "Otvori PDF u novoj kartici",
   pdfTitle: "Pregled rada u PDF-u",
+  // ED-CIJELI (C-64): the Word file is made on the server from the saved version; the client cannot vouch for its parts.
+  docxPartsWaiting: "Naslovnica, izjava, sadržaj, popisi, kazalo i završne bilješke u Word datoteci slažu se iz zadnje poslane verzije pa se ovdje trenutačno ne mogu provjeriti.",
 } as const;

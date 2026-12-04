@@ -17,13 +17,16 @@ import {
   type ReadingPlace, type ReadingPort, type ReadingWrite, type ReturnNotice, type TasksRead,
 } from "../mentor";
 import { placeOf, positionOf, type PlaceEditor } from "../mentor/own-place";
+import { requestPanel } from "../../../../../../src/components/editor/layout-prefs/open-panel.ts";
+import { requestRevisionAction } from "../../../../../../src/components/editor/review/revision-action.ts";
+import { useMentorCompare } from "./MentorCompare";
 import { ThesisPanel } from "../../thesis/ThesisPanel";
 import { ConsultPanel } from "../work/consult/ConsultPanel";
 import type { DefenseNode } from "../mentor/defense-model";
 import { docWords } from "../mentor/prep-model";
 import { latestReturn } from "../mentor/round-feedback";
 import { readRubric } from "../../student/rubric/read";
-import { abstractWords, consentOf, reportSeen, seenAtOf, thesisShownOf, unreportedSeen, workStateOf, type ConsentRead, type MentoredRead } from "./mentor-mount";
+import { abstractWords, consentOf, mentorIdOf, reportSeen, seenAtOf, thesisShownOf, unreportedSeen, workingStyleOf, workStateOf, type ConsentRead, type MentoredRead } from "./mentor-mount";
 
 /** The clipboard, when the browser gives it. */
 const copyText = (text: string): Promise<boolean> =>
@@ -122,10 +125,14 @@ async function readAll(documentId: string): Promise<Reads> {
   };
 }
 
-export function MentorMount({ assignmentId, documentId, submitted, editor }: {
+export function MentorMount({ assignmentId, documentId, submitted, editor, onOrigin, replayHref = "" }: {
   /** The assignment of the work; its rubric, when there is one, replaces the working criteria. */
   assignmentId?: string;
   documentId: string; submitted: boolean;
+  /** ED-CIJELI D01: opens the origin page ("Podrijetlo"); absent = the toolbar has no such button. */
+  onOrigin?: () => void;
+  /** The replay page, for "Usporedi s …" when fewer than two versions were sent. */
+  replayHref?: string;
   /** The open editor; the abstract's length is counted from its text. */
   editor: { readonly state: { readonly doc: Doc }; on(event: "update", fn: () => void): unknown; off(event: "update", fn: () => void): unknown } | null;
 }) {
@@ -136,12 +143,23 @@ export function MentorMount({ assignmentId, documentId, submitted, editor }: {
   const [byRubric, setByRubric] = useState(false);
   // DEMO-POP-3: null while the student's mentored works are read; the thesis panel waits for them.
   const [thesis, setThesis] = useState<boolean | null>(null);
+  // ED-CIJELI D19: "Kako mentor radi" is the mentor's working style; undefined while read, null when unavailable.
+  const [howText, setHowText] = useState<string | null | undefined>(undefined);
   useEffect(() => {
     let live = true;
     setThesis(null);
+    setHowText(undefined);
     void createApi()("student.mentored-assignments.get", { params: undefined, query: undefined, body: undefined })
       .catch(() => ({ ok: false }) as const)
-      .then((answer) => { if (live) setThesis(thesisShownOf(answer as MentoredRead, assignmentId)); });
+      .then((answer) => {
+        if (!live) return;
+        setThesis(thesisShownOf(answer as MentoredRead, assignmentId));
+        const teacherId = mentorIdOf(answer as MentoredRead, assignmentId);
+        if (teacherId === null) { setHowText(null); return; }
+        void createApi()("mentorship.working-style.get", { params: { teacherId }, query: undefined, body: undefined })
+          .catch(() => ({ ok: false }) as const)
+          .then((style) => { if (live) setHowText(workingStyleOf(style as Parameters<typeof workingStyleOf>[0])); });
+      });
     return () => { live = false; };
   }, [assignmentId]);
   useEffect(() => {
@@ -186,16 +204,23 @@ export function MentorMount({ assignmentId, documentId, submitted, editor }: {
   const prep = useMemo(() => prepPort(documentId, readTasks), [documentId]);
   const mark = useMemo(() => readingPort(documentId), [documentId]);
   const placeEditor = editor as unknown as (PlaceEditor & { commands?: { focus(pos?: number): boolean } }) | null;
+  // ED-CIJELI D08: the operations stay where they are (comments, the send dialog, the rehearsal); the card asks for them.
+  const onAction = useCallback((action: string) => {
+    if (action === "walk") requestPanel("comments");
+    else if (action === "sendRevision" || action === "sendForReview") requestRevisionAction("send");
+    else if (action === "rehearsal") requestRevisionAction("rehearsal");
+  }, []);
+  const cmp = useMentorCompare({ documentId, replayHref });
   return (
     <>
-      <MentorCard role="student" state={state} milestones={reads.milestones} messages={reads.messages} slots={reads.slots}
+      <MentorCard role="student" onOrigin={onOrigin} compare={cmp.compare} onAction={onAction} state={state} consent={reads.requests === undefined ? undefined : reads.consent} milestones={reads.milestones} messages={reads.messages} slots={reads.slots}
         seenAt={reads.messages ? seenAtOf("student", reads.messages) : null}
-        howText={null} words={words} prep={null}
+        howText={howText} words={words} prep={null}
         said={<SaidPanel read={said} now={new Date()} onShown={onShown} onRetry={() => setAttempt((n) => n + 1)} />}
         prepPanel={<PrepPanel port={prep} words={allWords} editable={!submitted} onCopy={copyText} />}
         defense={<DefensePanel workId={assignmentId ?? documentId} onCopy={copyText}
           doc={() => (editor ? editor.state.doc as unknown as DefenseNode : null)} />}
-        consult={<ConsultPanel documentId={documentId} role="student" revision={1} slotsCall={slotsCall} criteriaCall={null} studentCriteriaCall={studentCriteriaCall} byRubric={byRubric} />} />
+        consult={<ConsultPanel documentId={documentId} role="student" revision={1} slotsCall={slotsCall} criteriaCall={null} studentCriteriaCall={studentCriteriaCall} byRubric={byRubric} submitted={submitted} />} />
       {/* WEB-NF6-RUNDA (MK-9): only in the student's own editor, only before submission. */}
       {!submitted && <OwnPanel documentId={documentId} reading={reads.reading} mark={mark}
         currentPlace={placeEditor ? () => placeOf(placeEditor) : undefined}
@@ -206,6 +231,7 @@ export function MentorMount({ assignmentId, documentId, submitted, editor }: {
         } : undefined} />}
       {/* WEB-V16-KOSTUR: "Završni rad", only for a mentored work (DEMO-POP-3); the server's 404 still hides it. */}
       {thesis && <ThesisPanel documentId={documentId} role="student" />}
+      {cmp.dialogs}
     </>
   );
 }

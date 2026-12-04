@@ -7,7 +7,7 @@ import { useCallback, useEffect, useState } from "react";
 import { numberedHeadings, type NumberedHeading } from "../../../../../editor-core/src/outline/index.ts";
 import { currentHeading } from "../../../../../editor-core/src/editor/outline";
 import { useLocalEditor } from "../../../../../../src/components/editor/LocalDocument.tsx";
-import { editorChapterWordCounts } from "../chapter-length/chapter-length";
+import { chapterHoles, chapterWords } from "./word-counts";
 import { readJson, storageKey, writeJson } from "./left-model";
 
 export type Figure = { readonly kind: "table" | "figure" | "footnote"; readonly pos: number; readonly text: string };
@@ -15,13 +15,15 @@ export type Figure = { readonly kind: "table" | "figure" | "footnote"; readonly 
 export type WorkSnapshot = {
   readonly headings: readonly NumberedHeading[];
   readonly words: readonly number[];
+  /** "Za provjeru" marks ([?], [izvor]) standing in each chapter's own blocks, in heading order. */
+  readonly holes: readonly number[];
   readonly total: number;
   readonly current: number;
   readonly figures: readonly Figure[];
   readonly selected: string;
 };
 
-const EMPTY: WorkSnapshot = { headings: [], words: [], total: 0, current: -1, figures: [], selected: "" };
+const EMPTY: WorkSnapshot = { headings: [], words: [], holes: [], total: 0, current: -1, figures: [], selected: "" };
 const KINDS: Readonly<Record<string, Figure["kind"]>> = { table: "table", image: "figure", footnote: "footnote" };
 
 /** What `select` reads from the editor, read again after every transaction and whenever writing is opened or closed, and kept while it is equal. */
@@ -68,9 +70,9 @@ function snapshotOf(instance: Editor): WorkSnapshot {
       const kind = KINDS[node.type.name];
       if (kind) figures.push({ kind, pos, text: node.textContent.slice(0, 80) });
     });
-    const words = editorChapterWordCounts(doc);
+    const words = chapterWords(doc);
     return {
-      headings, words, total: words.reduce((sum, n) => sum + n, 0), figures,
+      headings, words, holes: chapterHoles(doc), total: words.reduce((sum, n) => sum + n, 0), figures,
       current: currentHeading(headings, selection.from),
       selected: selection.empty ? "" : doc.textBetween(selection.from, selection.to, "\n"),
     };

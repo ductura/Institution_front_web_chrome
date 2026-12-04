@@ -34,7 +34,7 @@ describe("consultation actions", () => {
 
 describe("criteria", () => {
   it("counts the assessed ones in the heading", () => {
-    expect(criteriaHeading([crit(1), crit(null)])).toBe("Kriteriji ocjene · 1 od 2");
+    expect(criteriaHeading([crit(1), crit(null)])).toBe("Kriteriji ocjene: 1 od 2");
   });
   it("clears the pressed assessment and keeps the note", () => {
     expect(assessmentChange(crit(1, "x"), 1)).toEqual({ assessment: null, note: "x" });

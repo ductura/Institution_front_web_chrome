@@ -16,6 +16,9 @@ export const proofsHr = {
   image: "Slika",
   pdf: "PDF",
   pasteHint: "Sliku možete i zalijepiti (Ctrl+V) dok je otvoren dijalog.",
+  /** In the source's opened row, as the prototype (proofs.js srcOpen). */
+  pasteHintRow: "Sliku možete i zalijepiti (Ctrl+V). Sprema se samo isječak.",
+  noProofsRead: "Student nije priložio potvrdu.",
   page: "str. {page}",
   open: "Otvori potvrdu sa str. {page}",
   imageMissing: "Slika se ne može učitati.",
@@ -65,5 +68,8 @@ export const proofsHr = {
   viewNote: "Bilješka: {note}",
   viewAlt: "Isječak izvora, str. {page}",
   viewDisclaimer: "Potvrdu je priložio student. Ductura ne provjerava odgovara li isječak navodu; to prosuđuje čitatelj.",
+  showCitation: "Pokaži navod",
+  makeNote: "Napravi bilješku",
+  noCitation:"Za ovu potvrdu nema navoda u tekstu.",
   close: "Zatvori",
 } as const;

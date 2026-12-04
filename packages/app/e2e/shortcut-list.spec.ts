@@ -26,6 +26,8 @@ async function server(page: Page) {
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({
     json: { assignments: [{ assignmentId: ID, workState: "in_progress" }] },
   }));
+  // The Komentari card asks for its list before it opens a new comment (Mod+Alt+M); an empty list is a ready card.
+  await page.route("**/api/v1/comments/list", (route) => route.fulfill({ json: { comments: [] } }));
   // evidence/open: the shared fake answers with the contract's own opened work (fixtures/test).
 }
 
@@ -104,7 +106,7 @@ const PROBES: Record<string, Probe> = {
   },
   // ED-112: Ctrl+\ hides the structure and shows it again, read from its button's state.
   outline: async (page) => {
-    const toggle = page.getByRole("button", { name: "Struktura rada", exact: true });
+    const toggle = page.locator('[data-editor-chrome] button[data-shell-icon="rail"]'); // hidden above 1250 px, but still carries the state
     const before = await toggle.getAttribute("aria-expanded");
     await page.keyboard.press("Control+\\");
     await expect(toggle).not.toHaveAttribute("aria-expanded", before!);
@@ -135,6 +137,68 @@ const PROBES: Record<string, Probe> = {
     await page.keyboard.press("Alt+Shift+ArrowUp");
     await expect.poll(async () => (await order()).map((t) => t.replace(/^[\d.\s]+/, ""))).toEqual(["Izmišljeno drugo poglavlje", "Izmišljeno prvo poglavlje"]);
   },
+  // ED-CIJELI (more2.js ctxMenu): Shift+F10 opens the right-click menu at the caret, from the keyboard.
+  contextMenu: async (page) => {
+    await page.keyboard.type("Izmišljeni izbornik");
+    await page.keyboard.press("Shift+F10");
+    await expect(page.getByRole("menu")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+  },
+  // ED-CIJELI (text2.js t2Clean): Ctrl+Alt+H switches "Čisti tekst" on and off, read from the page's attribute.
+  cleanText: async (page) => {
+    const state = () => page.evaluate(() => document.documentElement.getAttribute("data-clean-text"));
+    const before = await state();
+    await page.keyboard.press("Control+Alt+h");
+    await expect.poll(state).not.toBe(before);
+    await page.keyboard.press("Control+Alt+h");
+    await expect.poll(state).toBe(before ?? "off");
+  },
+  // ED-93: Ctrl+Alt+M on a selection opens the Komentari panel's "Novi komentar" dialog (toolbar/comment-key.ts,
+  // comments/CommentsPanel.tsx: title t.newTitle, field t.newText).
+  comment: async (page) => {
+    await page.keyboard.type("Izmišljeni komentirani tekst");
+    await page.keyboard.press("Shift+Home");
+    await page.keyboard.press("Control+Alt+m");
+    const dialog = page.getByRole("dialog", { name: "Novi komentar" });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole("textbox", { name: "Tekst komentara" })).toBeVisible();
+  },
+  // "@" offers the student's sources, "/" the commands of the text (the grey ones say why).
+  citeKey: async (page) => {
+    await page.keyboard.type("@");
+    // TriggerPopover marks the text while its menu is open (aria-autocomplete, aria-controls) and shows either the
+    // sources' listbox or, with none, the "no sources" status.
+    await expect(page.locator('.ProseMirror[aria-autocomplete="list"]')).toHaveCount(1);
+    const list = await page.locator('.ProseMirror[aria-autocomplete="list"]').getAttribute("aria-controls");
+    expect(list).toBeTruthy();
+    // With sources the id is the listbox; with none the menu shows the status line instead.
+    await expect(page.locator(`[id="${list}"]:visible, p[role='status']:visible`).filter({ hasText: /\S/ }).first()).toBeVisible();
+  },
+  // ED-105: ":14" and a space right after a citation put the page into the citation. This server's work has no source,
+  // so there is no citation to type after; the behaviour itself (the page into `locator`, ":14" out of the text, the
+  // en dash, the characters that end it) is pressed through the real extension set in
+  // packages/editor-core/src/editor/citation-page.test.ts. Here the row is checked to stand in the list, as the others.
+  citePage: async (page) => {
+    await page.keyboard.press("Control+/");
+    await expect(list(page).getByText("Stranica u navodu, odmah iza navoda")).toBeVisible();
+    await expect(list(page)).toContainText(":14 pa razmak");
+    await page.keyboard.press("Escape");
+    await expect(list(page)).toHaveCount(0);
+  },
+  // ED-CIJELI (TextMenu): a right click on selected text opens the same menu as Shift+F10, with the comment item.
+  rightClick: async (page) => {
+    await page.keyboard.type("Izmišljeni označeni tekst");
+    await page.keyboard.press("Shift+Home");
+    await page.locator(".ProseMirror p").last().click({ button: "right" });
+    await expect(page.getByRole("menu")).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: /Komentar/ }).first()).toBeVisible();
+    await page.keyboard.press("Escape");
+  },
+  slashKey: async (page) => {
+    await page.keyboard.type("/");
+    await expect(page.locator('div[role="option"]').first()).toBeVisible(); // not the hidden <option> of the block-style select
+  },
   shortcuts: async (page) => {
     await page.keyboard.press("Control+/");
     await expect(list(page)).toBeVisible();
@@ -159,8 +223,8 @@ test("every row of the list has a probe, and no probe is for a row that is gone"
   expect(Object.keys(PROBES).sort()).toEqual(SHORTCUTS.map(({ id }) => id).sort());
 });
 
-for (const { id, label } of SHORTCUTS) {
-  test(`the row "${label}" does what the list says`, async ({ page }) => {
+for (const { id, label, keys } of SHORTCUTS) {
+  test(`the row "${label}" (${keys}) does what the list says`, async ({ page }) => {
     await openEditor(page);
     await PROBES[id]!(page);
   });
@@ -267,7 +331,7 @@ test("Ctrl+/, ? and the Prikaz Prečaci item open the same one list, with the ro
   await expect(list(page)).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(1);
   expect(await list(page).locator("li").allInnerTexts()).toEqual(fromKeys);
-  for (const label of rows) await expect(list(page).getByText(label, { exact: true })).toBeVisible();
+  for (const label of rows) await expect(list(page).getByText(label, { exact: true }).first()).toBeVisible(); // the prototype lists "Komentar uz označeni tekst" twice (Ctrl+Alt+M and right click)
   await page.keyboard.press("Escape");
   await expect(list(page)).toHaveCount(0);
 });

@@ -1,13 +1,15 @@
 "use client";
 
 import { Button, Details, TextArea } from "@ductura/ui";
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 
 import { readWorkMessages, sendWorkMessage, type WorkMessage } from "@/client/work-messages";
 import { zagrebParts } from "@/components/summary/zagreb-time";
 
 import { useMentorRead, type MentorAccess } from "../milestones/useMentorRead";
 import { workMessagesHr as t } from "./messages.hr";
+import { useReportGroupCount } from "../../layout-prefs/panel-counts";
+import { freshMessageIds, readMessagesSeen, writeMessagesSeen } from "./seen";
 import styles from "./WorkMessages.module.css";
 
 const VISIBLE = 6;
@@ -19,6 +21,12 @@ export function WorkMessages({ role, ...access }: MentorAccess & { role: WorkMes
   const [sending, setSending] = useState(false);
   const inFlight = useRef(false);
   const messages = data?.messages ?? [];
+  // ED-CIJELI D12: what the other side wrote after this reader last opened the list; read once per mount.
+  const [seenAt] = useState(() => readMessagesSeen(access.documentId, role));
+  const fresh = useMemo(() => freshMessageIds(messages, role, seenAt), [messages, role, seenAt]);
+
+  // ED-CIJELI D12: the count beside the Mentor tab (prototype radBadge); leaves with the list.
+  useReportGroupCount("work", fresh.size);
 
   const send = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -44,7 +52,34 @@ export function WorkMessages({ role, ...access }: MentorAccess & { role: WorkMes
     }
   };
 
-  return <Details summary={data ? t.count.replace("{total}", String(messages.length)) : t.heading}>
+  // ED-CIJELI D12 (mentor2.js det(..., !!nNew)): the section opens by itself once when there is something new; the reader's own toggling wins after that.
+  const [open, setOpen] = useState(false);
+  const autoOpened = useRef(false);
+  useEffect(() => {
+    if (fresh.size > 0 && !autoOpened.current) { autoOpened.current = true; setOpen(true); }
+  }, [fresh]);
+
+  // The right panel keeps a closed tab mounted under a `hidden` panel: the section may be open there without anyone seeing it.
+  // Only when the section is open and its panel is shown, the messages count as read (also when the tab is opened later).
+  // The <details> element itself, taken from its toggle event (Details of @ductura/ui does not pass a ref).
+  const [element, setElement] = useState<HTMLDetailsElement | null>(null);
+  const [panelShown, setPanelShown] = useState(true);
+  useEffect(() => {
+    const panel = element?.closest('[role="tabpanel"]');
+    if (!open || !element || !panel) return undefined;
+    const update = () => setPanelShown(element.closest("[hidden]") === null);
+    update();
+    const watcher = new MutationObserver(update);
+    watcher.observe(panel, { attributes: true, attributeFilter: ["hidden"] });
+    return () => watcher.disconnect();
+  }, [open, element]);
+  useEffect(() => {
+    if (open && panelShown && element !== null && element.closest("[hidden]") === null) writeMessagesSeen(access.documentId, role, Date.now());
+  }, [open, panelShown, element, access.documentId, role]);
+
+  return <Details summary={(data ? t.count.replace("{total}", String(messages.length)) : t.heading) + (fresh.size > 0 ? ` (${fresh.size} ${t.fresh})` : "")}
+    open={open}
+    onToggle={(event) => { setElement(event.currentTarget); setOpen(event.currentTarget.open); }}>
     {status === "loading" && <p role="status">{t.loading}</p>}
     {(status === "unavailable" || status === "notFound") && <p role="alert">{t.unavailable}</p>}
     {status === "unavailable" && <Button tone="quiet" onClick={retry}>{t.retry}</Button>}
@@ -53,8 +88,8 @@ export function WorkMessages({ role, ...access }: MentorAccess & { role: WorkMes
         {messages.slice(-VISIBLE).map((message) => {
           const parts = zagrebParts(message.createdAt);
           return <li key={message.id}>
-            <strong>{t.sender[message.senderRole]}</strong>
-            {parts && <> · <time dateTime={message.createdAt}>{parts.date} {parts.time}</time></>}
+            <strong>{t.sender[message.senderRole]}</strong>{fresh.has(message.id) && <> <mark>{t.fresh}</mark></>}
+            {parts && <>, <time dateTime={message.createdAt}>{parts.date} {parts.time}</time></>}
             <p>{message.text}</p>
           </li>;
         })}

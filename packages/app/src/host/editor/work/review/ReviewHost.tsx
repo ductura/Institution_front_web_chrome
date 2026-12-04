@@ -12,6 +12,8 @@ import { listRevisionRequests } from "../../../../../../../src/client/revision-r
 import { ReviewPanel } from "../../../../../../../src/components/editor/review/ReviewPanel.tsx";
 import SendRevisionDialog from "../../../../../../../src/components/editor/revision/SendRevisionDialog.tsx";
 import ReturnForRevisionDialog from "../../../../../../../src/components/teacher/revision/ReturnForRevisionDialog.tsx";
+import { REVISION_ACTION_EVENT, requestedRevisionAction } from "../../../../../../../src/components/editor/review/revision-action.ts";
+import { MyChanges, readMyChanges } from "../../comments/my-changes.tsx";
 import { VersionComparison } from "../../../../../../../src/components/editor/diff/VersionComparison.tsx";
 import { readSubmittedVersions, type ComparisonApi } from "../../../../../../../src/components/editor/diff/comparison-read.ts";
 
@@ -47,10 +49,27 @@ export function useRound(documentId: string): RoundView {
   return view;
 }
 
+/** The round of the last two submissions (work.submitted-round.get), then the choice of two versions. */
 function Compare({ documentId }: { documentId: string }) {
+  return (
+    <>
+      <section aria-label={t.roundTitle}><MyChanges workId={documentId} read={readMyChanges} /></section>
+      <CompareVersions documentId={documentId} />
+    </>
+  );
+}
+
+function CompareVersions({ documentId }: { documentId: string }) {
   const [state, setState] = useState<"loading" | "none" | "one" | "error" | "ready">("loading");
   const [attempt, setAttempt] = useState(0);
-  const client = createApi() as unknown as ComparisonApi;
+  // The contract does not yet say a student may read these routes: a 403 is shown as waiting, not as an error.
+  const [forbidden, setForbidden] = useState(false);
+  const base = createApi() as unknown as (...a: unknown[]) => Promise<{ ok: boolean; status?: number }>;
+  const client = (async (...args: unknown[]) => {
+    const answer = await base(...args);
+    if (!answer.ok && answer.status === 403) setForbidden(true);
+    return answer;
+  }) as unknown as ComparisonApi;
   useEffect(() => {
     let live = true;
     setState("loading");
@@ -64,6 +83,7 @@ function Compare({ documentId }: { documentId: string }) {
     // `client` is a fresh closure each render; the attempt asks again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [documentId, attempt]);
+  if (forbidden) return <p role="status" className={styles.status}>{t.waitsForServer}</p>;
   if (state === "loading") return <p role="status" className={styles.status}>…</p>;
   if (state === "none" || state === "one") {
     return <p role="status" className={styles.status}>{state === "one" ? `${t.compareNone} ${t.compareOne}` : t.compareNone}</p>;
@@ -71,7 +91,7 @@ function Compare({ documentId }: { documentId: string }) {
   if (state === "error") {
     return <div><p role="alert" className={styles.alert}>{t.compareUnavailable}</p><Button tone="secondary" size="dense" onClick={() => setAttempt((n) => n + 1)}>{t.retry}</Button></div>;
   }
-  return <VersionComparison client={client} documentId={documentId} replayHref="" />;
+  return <VersionComparison client={client} documentId={documentId} replayHref="" mode="with" />;
 }
 
 /**
@@ -86,6 +106,14 @@ export function RevisionActionsHost({ documentId, role, today, port = LIVE_PORT 
   const [dialog, setDialog] = useState<"send" | "return" | "compare" | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const notice = roundNotice(view, role, t.roundNotice);
+  // ED-CIJELI D08: the Mentor card's "Pošalji doradu" opens this same dialog; only when the port can send.
+  const canSend = role === "student" && port.send !== undefined;
+  useEffect(() => {
+    if (!canSend) return;
+    const heard = (event: Event) => { if (requestedRevisionAction(event, "send")) setDialog("send"); };
+    window.addEventListener(REVISION_ACTION_EVENT, heard);
+    return () => window.removeEventListener(REVISION_ACTION_EVENT, heard);
+  }, [canSend]);
   const close = () => setDialog(null);
   const unavailable = (text: string) => <p role="status" className={styles.status}>{text}</p>;
   return (

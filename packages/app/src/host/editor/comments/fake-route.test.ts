@@ -8,16 +8,24 @@ export const ANCHOR = {
   startHint: 8, endHint: 27,
 };
 
-type Row = { threadId: string; commentId: string; position: number; authorRole: "teacher" | "student"; isOwn: boolean; body: string | null; anchor: unknown; state: string; createdWindow: string; deletedWindow: string | null };
+type Row = { kind?: string | null; revision?: number | null; threadId: string; commentId: string; position: number; authorRole: "teacher" | "student"; isOwn: boolean; body: string | null; anchor: unknown; state: string; createdWindow: string; deletedWindow: string | null };
 
 /** The route of the server, in memory: the student may reply; `status` forces an answer. */
-export function fakeRoute(opts: { status?: number; teacherOnly?: boolean } = {}, suggestions?: (url: string, body: Record<string, unknown>) => Response) {
+export function fakeRoute(opts: {
+  status?: number; teacherOnly?: boolean;
+  /** Rows without a kind, as the route answers for records older than D43. */
+  noKinds?: boolean;
+  /** The work's versions (work.versions.get); without it that route answers 404. */
+  versions?: { kind: "submission" | "checkpoint"; revision: number }[];
+  /** The open round (work.revision-due.get); `null` is "nothing sent back"; without it 404. */
+  due?: { round: number; revisionDueAt: string | null; returnedAt: string } | null;
+} = {}, suggestions?: (url: string, body: Record<string, unknown>) => Response) {
   let n = 0;
   const id = () => `bbbbbbbb-0000-4000-8000-${String(++n).padStart(12, "0")}`;
   const rows: Row[] = [
-    { threadId: T1, commentId: id(), position: 1, authorRole: "teacher", isOwn: false, body: "Tvrdnja traži izvor.", anchor: ANCHOR, state: "open", createdWindow: "2026-11-20T10:05:00.000Z", deletedWindow: null },
-    { threadId: T1, commentId: id(), position: 2, authorRole: "student", isOwn: true, body: "Dodat ću izvor.", anchor: null, state: "open", createdWindow: "2026-11-20T11:00:00.000Z", deletedWindow: null },
-    { threadId: T2, commentId: id(), position: 1, authorRole: "teacher", isOwn: false, body: "Jasan uvod.", anchor: null, state: "resolved", createdWindow: "2026-11-20T10:10:00.000Z", deletedWindow: null },
+    { kind: "must", revision: 1, threadId: T1, commentId: id(), position: 1, authorRole: "teacher", isOwn: false, body: "Tvrdnja traži izvor.", anchor: ANCHOR, state: "open", createdWindow: "2026-11-20T10:05:00.000Z", deletedWindow: null },
+    { kind: null, revision: 1, threadId: T1, commentId: id(), position: 2, authorRole: "student", isOwn: true, body: "Dodat ću izvor.", anchor: null, state: "open", createdWindow: "2026-11-20T11:00:00.000Z", deletedWindow: null },
+    { kind: null, revision: 3, threadId: T2, commentId: id(), position: 1, authorRole: "teacher", isOwn: false, body: "Jasan uvod.", anchor: null, state: "resolved", createdWindow: "2026-11-20T10:10:00.000Z", deletedWindow: null },
   ];
   const calls: { action: string; body: Record<string, unknown> }[] = [];
   const json = (status: number, body?: unknown) => new Response(body === undefined ? null : JSON.stringify(body), {
@@ -28,8 +36,15 @@ export function fakeRoute(opts: { status?: number; teacherOnly?: boolean } = {},
     const body = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
     // EDI-R10: the proposals route is another route; it has its own stand-in (suggestions-route.test.ts).
     if (String(url).includes("/suggestions/")) return suggestions?.(String(url), body) ?? json(404);
+    // The reads next to the comments (D53): the versions of the work and its open round.
+    if (action === "versions") {
+      return opts.versions
+        ? json(200, { versions: opts.versions.map((v) => ({ ...v, savedMinute: "2026-11-19T10:00:00.000Z", ...(v.kind === "submission" ? { afterDeadline: false } : {}) })), nextBeforeRevision: null })
+        : json(404);
+    }
+    if (action === "revision-due") return opts.due === undefined ? json(404) : json(200, { returned: opts.due });
     calls.push({ action, body });
-    if (action === "list") return json(200, { comments: rows });
+    if (action === "list") return json(200, { comments: opts.noKinds ? rows.map((r) => ({ ...r, kind: null })) : rows });
     if (opts.status) return json(opts.status);
     if (action === "reply") {
       const thread = rows.filter((r) => r.threadId === body.threadId);
@@ -38,6 +53,12 @@ export function fakeRoute(opts: { status?: number; teacherOnly?: boolean } = {},
       return json(200, { id: rows.at(-1)!.commentId });
     }
     if (opts.teacherOnly) return json(403);
+    if (action === "create") {
+      // D49: a comment with anchor null is a thread on the whole work.
+      const thread = `aaaaaaaa-0000-4000-8000-${String(rows.length + 100).padStart(12, "0")}`;
+      rows.push({ kind: null, revision: null, threadId: thread, commentId: id(), position: 1, authorRole: "teacher", isOwn: true, body: String(body.body), anchor: body.anchor ?? null, state: "open", createdWindow: "2026-11-23T10:00:00.000Z", deletedWindow: null });
+      return json(200, { id: rows.at(-1)!.commentId });
+    }
     if (action === "resolve" || action === "reopen") {
       for (const r of rows) if (r.threadId === body.threadId) r.state = action === "resolve" ? "resolved" : "open";
       return json(204);

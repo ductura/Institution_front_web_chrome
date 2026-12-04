@@ -9,6 +9,6 @@ export const pdfExportText = {
   mismatch: "Primljena datoteka ne odgovara otisku koji je dao poslužitelj, pa nije preuzeta.",
   plain: "Ovo je obični PDF, nije u formatu PDF/A.",
   pdfA: "PDF/A",
-  pdfAExplain: "Poslužitelj je potvrdio da je ova datoteka u formatu PDF/A.",
+  pdfAExplain: "Datoteka je provjerena i u formatu je PDF/A.",
   fingerprint: (prefix: string) => `Otisak PDF-a: ${prefix}…`,
 } as const;

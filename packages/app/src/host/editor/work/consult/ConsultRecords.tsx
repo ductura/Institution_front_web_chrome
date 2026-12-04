@@ -73,6 +73,13 @@ export function ConsultRecords({ documentId, role, revision }: { documentId: str
                 <textarea className={styles.field} value={note.draft} disabled={note.busy} onChange={(e) => setNotes((all) => ({ ...all, [r.id]: { ...note, draft: e.target.value } }))} />
               </label>
               <Button size="dense" disabled={note.busy || note.draft.trim() === ""} onClick={() => void saveNote(r)}>{t.noteAdd}</Button>
+              {!writer ? (
+                <div className={styles.row}>
+                  <Button size="dense" tone="secondary" disabled title={t.confirmWaiting}>{t.confirm}</Button>
+                  <Button size="dense" tone="secondary" disabled title={t.confirmWaiting}>{t.object}</Button>
+                  <p className={styles.muted}>{t.confirmWaiting}</p>
+                </div>
+              ) : null}
               {note.error ? <p role="alert" className={styles.error}>{note.error}</p> : null}
             </li>
           );

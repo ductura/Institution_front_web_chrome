@@ -2,7 +2,7 @@
 
 import { Button, Details, PanelTabs, TabCount } from "@ductura/ui";
 import { useEditorState } from "@tiptap/react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useCallback, useState } from "react";
 
 import { currentHeading, numberedHeadings } from "@/editor";
 import { editorPanelLayoutsHr as t, messagesHr } from "@/lib/i18n/messages.hr";
@@ -10,7 +10,7 @@ import { editorPanelLayoutsHr as t, messagesHr } from "@/lib/i18n/messages.hr";
 import { useLocalEditor } from "../LocalDocument";
 import styles from "../SidePanels.module.css";
 import { useContextAlerts } from "./context-alerts";
-import { OpenCommentsReport, openCommentsLabel } from "./panel-counts";
+import { GroupCountReport, OpenCommentsReport, blockingLabel, freshAlertLabel, freshLabel, type CountedGroup, openCommentsLabel } from "./panel-counts";
 import { RIGHT_GROUPS, type PanelGroup, type PanelLayout } from "./preferences";
 
 const icons = {
@@ -22,9 +22,13 @@ const icons = {
 };
 export type { PanelGroup };
 /** `footer` (ED-77): the host's row at the foot of the panel, as the prototype's `#pfoot`; not in the icon strip (c). */
-export type RightSections = Partial<Record<PanelGroup, ReactNode>> & { footer?: ReactNode };
+export type RightSections = Partial<Record<PanelGroup, ReactNode>> & {
+  footer?: ReactNode;
+  /** ED-CIJELI D38 (prototype right.js vContext): the host's notes of the chapter under the cursor, "Za pogledati u tekstu". */
+  hints?: ReactNode;
+};
 
-function ChapterContext({ openGroup }: { openGroup: (group: PanelGroup) => void }) {
+function ChapterContext({ openGroup, comments, hints, fresh = 0 }: { openGroup: (group: PanelGroup) => void; comments?: ReactNode; hints?: ReactNode; fresh?: number }) {
   const editor = useLocalEditor();
   const chapter = useEditorState({ editor, selector: ({ editor: instance }) => {
     if (!instance || instance.isDestroyed) return null;
@@ -41,7 +45,9 @@ function ChapterContext({ openGroup }: { openGroup: (group: PanelGroup) => void 
     });
     return { title: `${heading.number}. ${heading.title || messagesHr.outline.untitledHeading}`, lines };
   } });
-  const alerts = useContextAlerts();
+  const reported = useContextAlerts();
+  // prune.js `ctxAlerts`: what the mentor wrote since the last look is counted by the panel itself, and shown first.
+  const alerts = fresh > 0 ? [{ key: "fresh", group: "work" as const, text: freshAlertLabel(fresh) }, ...reported] : reported;
 
   return <>
     <div className={styles.chapterContext}>
@@ -54,7 +60,11 @@ function ChapterContext({ openGroup }: { openGroup: (group: PanelGroup) => void 
       </button>)}
     </div>}
     <h2>{t.commentsHere}</h2>
-    <Button tone="quiet" onClick={() => openGroup("comments")}>{t.groups.comments}</Button>
+    {/* ED-CIJELI D38: the Comments card itself, which already follows the chapter under the cursor. */}
+    {comments}
+    <Button tone="quiet" onClick={() => openGroup("comments")}>{t.allComments}</Button>
+    <h2>{t.hintsHere}</h2>
+    {hints ?? <p className="rail-empty">{t.noHints}</p>}
     <h2>{t.sourcesHere}</h2>
     <Button tone="quiet" onClick={() => openGroup("sources")}>{t.allSources}</Button>
     <h2>{t.notesHere}</h2>
@@ -77,15 +87,21 @@ export function RightPanel({ layout, sections = {}, settings, selection: asked, 
 }) {
   // Reported by the comments card below (useReportOpenComments).
   const [openComments, setOpenComments] = useState(0);
+  const [counts, setCounts] = useState<Partial<Record<CountedGroup, number>>>({});
+  const reportGroup = useCallback((group: CountedGroup, n: number) => setCounts((prev) => (prev[group] === n ? prev : { ...prev, [group]: n })), []);
+  const fresh = counts.work ?? 0;
+  const blocking = counts.review ?? 0;
   const selection = asked === null || groups.includes(asked) ? asked : groups[0] ?? null;
   const count = (group: PanelGroup) =>
-    group === "comments" && openComments > 0 ? { value: openComments, label: openCommentsLabel(openComments) } : undefined;
+    group === "comments" && openComments > 0 ? { value: openComments, label: openCommentsLabel(openComments) }
+      : group === "work" && fresh > 0 ? { value: fresh, label: freshLabel(fresh) }
+        : group === "review" && blocking > 0 ? { value: blocking, label: blockingLabel(blocking) } : undefined;
   const badge = (group: PanelGroup) => { const c = count(group); return c ? <TabCount {...c} /> : null; };
   const content = (group: PanelGroup) => sections[group] ?? <p className="rail-empty">{t.emptyGroup}</p>;
   const shown = selection ?? (drawer ? groups[0] : null);
   const label = (group: PanelGroup) => group === "work" ? t.workFull : t.groups[group];
   const view = (group: PanelGroup) => <div className={styles.rightContent} data-panel-content=""><h2 data-panel-title="">{label(group)}</h2>{content(group)}</div>;
-  return <OpenCommentsReport.Provider value={setOpenComments}><div className={styles.rightLayout} data-layout={layout}>
+  return <OpenCommentsReport.Provider value={setOpenComments}><GroupCountReport.Provider value={reportGroup}><div className={styles.rightLayout} data-layout={layout}>
     <div className={styles.rightScroll} data-panel-scroll="">
     <div className={styles.rightSettings}>{settings}</div>
     {layout === "a" && <PanelTabs label={messagesHr.workspace.panelTabs} selected={selection ?? undefined} onChange={(id) => onSelect(id as PanelGroup)}
@@ -99,7 +115,7 @@ export function RightPanel({ layout, sections = {}, settings, selection: asked, 
         </> : <span>{t.variants.right.b}</span>}
       </div>
       {selection ? view(selection) : <div className={styles.rightContent} data-panel-content="">
-        <ChapterContext openGroup={onSelect} />
+        <ChapterContext openGroup={onSelect} comments={sections.comments} hints={sections.hints} fresh={fresh} />
         <h2>{t.wholeWork}</h2>
         <div className={styles.workGroups}>
           {groups.map((group) => <Button key={group} tone="quiet" onClick={() => onSelect(group)}>{label(group)}{badge(group)}</Button>)}
@@ -119,5 +135,5 @@ export function RightPanel({ layout, sections = {}, settings, selection: asked, 
     </>}
     </div>
     {layout !== "c" && sections.footer ? <div className={styles.rightFooter} data-panel-footer="">{sections.footer}</div> : null}
-  </div></OpenCommentsReport.Provider>;
+  </div></GroupCountReport.Provider></OpenCommentsReport.Provider>;
 }

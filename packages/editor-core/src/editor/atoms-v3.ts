@@ -64,17 +64,25 @@ export const CitationV3 = Citation.extend({
 /** The label of a footnote mark for assistive technology; the number is display only. */
 const footnoteLabel = (number: number) => `Fusnota ${number}`;
 
-const footnoteKey = new PluginKey<DecorationSet>("footnoteNumbers");
+export const footnoteKey = new PluginKey<DecorationSet>("footnoteNumbers");
+
+/**
+ * ED-CIJELI (C-63, prototype acad.js fnPaint): in the footnote system a citation is a note too, so the notes are
+ * numbered over citations and plain footnotes together. The flag is display only (a transaction meta, never stored);
+ * off, footnotes are numbered alone as before.
+ */
+export const footnoteSystemKey = new PluginKey<boolean>("footnoteSystem");
 
 /**
  * Footnote marks numbered in document order. Decorations only: the number is
  * never an attribute, so the canonical document and the revision bytes do not
  * change (it is a display of the order, nothing stored).
  */
-function footnoteNumbers(doc: PmNode): DecorationSet {
+function footnoteNumbers(doc: PmNode, joint = false): DecorationSet {
   const marks: Decoration[] = [];
   let number = 0;
   doc.descendants((node, pos) => {
+    if (joint && node.type.name === "citation") number += 1;
     if (node.type.name !== FOOTNOTE) return;
     number += 1;
     marks.push(
@@ -119,10 +127,24 @@ export const Footnote = Node.create({
   addProseMirrorPlugins() {
     return [
       new Plugin({
+        key: footnoteSystemKey,
+        state: {
+          init: () => false,
+          apply: (tr, previous) => {
+            const meta: unknown = tr.getMeta(footnoteSystemKey);
+            return typeof meta === "boolean" ? meta : previous;
+          },
+        },
+      }),
+      new Plugin({
         key: footnoteKey,
         state: {
           init: (_config, state) => footnoteNumbers(state.doc),
-          apply: (tr, previous, _old, state) => (tr.docChanged ? footnoteNumbers(state.doc) : previous),
+          apply: (tr, previous, old, state) => {
+            const joint = footnoteSystemKey.getState(state) === true;
+            const changed = joint !== (footnoteSystemKey.getState(old) === true);
+            return tr.docChanged || changed ? footnoteNumbers(state.doc, joint) : previous;
+          },
         },
         props: { decorations: (state) => footnoteKey.getState(state) },
       }),

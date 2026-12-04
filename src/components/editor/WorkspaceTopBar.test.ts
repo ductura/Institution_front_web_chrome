@@ -49,12 +49,12 @@ describe("WorkspaceTopBarView", () => {
     expect(html).toContain(t.workspace.submitOffline);
   });
 
-  it("has one sheet switch that names the other sheet and is pressed while the sheet is white", () => {
-    // Prototype `.ed-top`: "Bijeli list" on the dark sheet, "Tamni list" on the white one.
+  it("has one sheet switch that names the sheet shown and is pressed while it is dark (nf2.js headerPaint)", () => {
+    // Prototype: "Tamni list" while the sheet is dark (pressed), "Bijeli list" while it is white.
     const light = bar(true, "light");
-    expect(light).toMatch(new RegExp(`aria-pressed="true"[^>]*>${t.workspace.sheetThemeDark}<`));
+    expect(light).toMatch(new RegExp(`aria-pressed="false"[^>]*>${t.workspace.sheetThemeLight}<`));
     const dark = bar(true, "dark");
-    expect(dark).toMatch(new RegExp(`aria-pressed="false"[^>]*>${t.workspace.sheetThemeLight}<`));
+    expect(dark).toMatch(new RegExp(`aria-pressed="true"[^>]*>${t.workspace.sheetThemeDark}<`));
     expect(dark.match(/aria-pressed/g)).toHaveLength(1);
   });
 
@@ -71,12 +71,16 @@ describe("WorkspaceTopBarView", () => {
   });
 });
 
-describe("the compact bar (ED-PROTO-JEDNAKO H1)", () => {
-  it("has the prototype's mark and title only: no sheet switch, no Predaja rada", () => {
+describe("the bar's order (nf2.js header())", () => {
+  it("keeps the sheet switch and Predaja rada also when `compact` is passed: the prototype's bar has both", () => {
     const html = renderToStaticMarkup(createElement(WorkspaceTopBarView, { assignmentId: ID, title: "Izmišljeni rad", compact: true, online: true, theme: "light", onTheme: () => {} }));
     expect(html).toContain("Izmišljeni rad");
-    expect(html).not.toContain(t.workspace.submitWork);
-    expect(html).not.toContain("aria-pressed");
+    expect(html).toContain(t.workspace.submitWork);
+    expect(html.indexOf(t.workspace.sheetThemeLight)).toBeLessThan(html.indexOf(`>${t.workspace.submitWork}<`));
+  });
+  it("shows the count and the note beside Predaja rada", () => {
+    const html = renderToStaticMarkup(createElement(WorkspaceTopBarView, { assignmentId: ID, title: "x", online: true, theme: "light", onTheme: () => {}, before: 1 }));
+    expect(html).toContain("1 stvar prije predaje");
   });
   it("gives Predaja rada to the panel, with the base and the offline reason", () => {
     const entry = (p: Record<string, unknown>) => renderToStaticMarkup(createElement(WorkSubmitEntryView, { assignmentId: ID, online: true, ...p }));

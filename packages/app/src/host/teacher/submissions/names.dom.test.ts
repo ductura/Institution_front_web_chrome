@@ -49,7 +49,7 @@ async function mount(): Promise<string> {
   await act(async () => {
     createRoot(host).render(createElement(
       HostContext.Provider,
-      { value: { base: "" as never, page: "teacher-submissions" as never, role: null } },
+      { value: { base: "" as never, page: "teacher-submissions" as never, role: null, institution: null } },
       createElement(TeacherSubmissionsPage, { assignmentId: ASSIGNMENT }),
     ));
   });

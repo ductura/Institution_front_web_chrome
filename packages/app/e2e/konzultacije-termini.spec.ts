@@ -80,14 +80,14 @@ async function studentSlots(page: Page, width: number) {
   await tab.focus();
   await page.keyboard.press("Enter");
   const slots = page.locator("section[aria-labelledby='konzultacije-termini']");
-  await expect(slots.getByRole("heading", { name: "Termini konzultacija · 3" })).toBeVisible();
+  await expect(slots.getByRole("heading", { name: "Termini konzultacija (3)" })).toBeVisible();
   return slots;
 }
 
 async function teacherSlots(page: Page) {
   await page.goto(`/aplikacija/nastavnik/rad/${ASSIGNMENT_ID}/konzultacije`);
   const slots = page.locator("section[aria-labelledby='konzultacije-termini']");
-  await expect(slots.getByRole("heading", { level: 2, name: "Termini konzultacija · 3" })).toBeVisible();
+  await expect(slots.getByRole("heading", { level: 2, name: "Termini konzultacija (3)" })).toBeVisible();
   return slots;
 }
 
@@ -137,7 +137,7 @@ test("MK-2, MK-3: the student asks for a slot with a topic; a too long topic is 
   expect(sent.filter((s) => s.method === "POST")).toEqual([]);
   await topic.fill("  Izmišljena tema: struktura poglavlja  ");
   await slots.getByRole("button", { name: "Pošalji mentoru" }).click();
-  await expect(slots.getByRole("heading", { name: "Termini konzultacija · 4" })).toBeVisible();
+  await expect(slots.getByRole("heading", { name: "Termini konzultacija (4)" })).toBeVisible();
   await expect(slots.getByText("Tema: Izmišljena tema: struktura poglavlja", { exact: true })).toBeVisible();
   const post = sent.find((s) => s.method === "POST");
   expect(post?.path).toMatch(/^\/api\/v1\/works\/[^/]+\/consultation-slots$/);

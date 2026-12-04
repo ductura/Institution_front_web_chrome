@@ -11,15 +11,18 @@
  */
 
 import { Button, Dialog } from "@ductura/ui";
-import { useCallback, useEffect, useId, useRef, useState, type ClipboardEvent } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ClipboardEvent, type ReactNode } from "react";
 
 import type { SourceProof } from "../../../../client/source-proofs";
 
+import { SourceExtrasContext, type SourceExtras } from "../panel/source-extras";
 import { pictureFromFile, type ProofPicture } from "./crop";
 import { proofsHr as t } from "./messages.hr";
+import { requestNoteFromProof } from "./note-from-proof";
 import type { PdfPages } from "./pdf-pages";
 import { captureReducer, quoteNotice, saveCapture, startCapture, type Capture, type CaptureAction } from "./proof-draft";
 import { ProofDialog } from "./ProofDialog";
+import { announceProofSaved } from "./proof-saved";
 import { citedWithProof, type CitationPlace, type ProofSource } from "./proof-sources";
 import type { ProofsDeps } from "./proofs-deps";
 import styles from "./Proofs.module.css";
@@ -31,6 +34,12 @@ export type SourceProofsPanelProps = {
   /** The student may attach (not submitted, not the teacher's view). */
   editable: boolean;
   deps: ProofsDeps;
+  /** ED-CIJELI (C-40): jumps to a citation of the source (and page) in the text; false when there is none. Absent: no button. */
+  onShowCitation?: (sourceId: string, page: string) => boolean;
+  /** ED-CIJELI: the Izvori list; when given, the proofs are drawn inside it (`SourceExtrasContext`), not as a list of their own. */
+  children?: ReactNode;
+  /** The mentor's requests, drawn by the list under its scope switch. */
+  requests?: ReactNode;
 };
 
 type Load =
@@ -41,7 +50,7 @@ type Load =
 
 type Choice = { sourceId: string; label: string; kind: "camera" | "image" | "pdf" };
 
-export function SourceProofsPanel({ sources, citations, editable, deps }: SourceProofsPanelProps) {
+export function SourceProofsPanel({ sources, citations, editable, deps, onShowCitation, children, requests }: SourceProofsPanelProps) {
   const headingId = useId();
   const [loads, setLoads] = useState<Readonly<Record<string, Load>>>({});
   const [capture, setCapture] = useState<Capture | null>(null);
@@ -168,6 +177,7 @@ export function SourceProofsPanel({ sources, citations, editable, deps }: Source
         return { ...all, [draft.sourceId]: { kind: "ready", proofs: [...proofs, result.proof] } };
       });
       setSaid(t.saved);
+      announceProofSaved(draft.sourceId);
       return;
     }
     // Every other outcome keeps the draft as it is.
@@ -194,6 +204,52 @@ export function SourceProofsPanel({ sources, citations, editable, deps }: Source
 
   const allProofs = Object.values(loads).flatMap((l) => (l.kind === "ready" ? l.proofs : []));
 
+  const boxOf = (source: ProofSource, inRow: boolean) => (
+    <SourceBox key={source.id} source={source} inRow={inRow} load={loads[source.id] ?? { kind: "loading" }} editable={editable} deps={deps}
+      onRetry={() => load(source.id)}
+      onPick={(kind) => choose({ sourceId: source.id, label: source.label, kind })}
+      onPaste={(event) => {
+        const file = editable ? pastedImage(event) : undefined;
+        if (!file) return;
+        event.preventDefault();
+        void openFile({ sourceId: source.id, label: source.label, kind: "image" }, file);
+      }}
+      onOpen={(proof, picture) => setView({ proof, picture, label: source.label })} />
+  );
+  const tail = (
+    <>
+      <input ref={inputs.camera} aria-label={t.camera} className={styles.hidden} type="file" accept="image/*" capture="environment" tabIndex={-1} aria-hidden="true"
+        onChange={(event) => { picked(event.target.files?.[0]); event.target.value = ""; }} />
+      <input ref={inputs.image} aria-label={t.image} className={styles.hidden} type="file" accept="image/*" tabIndex={-1} aria-hidden="true"
+        onChange={(event) => { picked(event.target.files?.[0]); event.target.value = ""; }} />
+      <input ref={inputs.pdf} aria-label={t.pdf} className={styles.hidden} type="file" accept="application/pdf,.pdf" tabIndex={-1} aria-hidden="true"
+        onChange={(event) => { picked(event.target.files?.[0]); event.target.value = ""; }} />
+      <ProofDialog state={capture} dispatch={dispatch} onSave={() => void save()} onCancel={cancel}
+        onPdfPage={(n) => void showPdfPage(n)} onFind={() => void find()} />
+      {view && <ProofView {...view} deps={deps} onClose={() => setView(null)}
+        onShow={onShowCitation ? () => { if (onShowCitation(view.proof.sourceId, view.proof.page)) setView(null); else setPanelError(t.noCitation); } : undefined} />}
+    </>
+  );
+
+  // ED-CIJELI: inside the Izvori list, as the prototype (proofs.js srcOpen): a source's proofs in its opened row,
+  // the requests under the scope switch; the count of cited places with a proof is in "Stanje literature".
+  if (children !== undefined) {
+    const extras: SourceExtras = {
+      requests,
+      row: (sourceId) => { const source = sources.find((s) => s.id === sourceId); return source ? boxOf(source, true) : null; },
+      ...(editable ? { attach: (sourceId: string) => { const source = sources.find((s) => s.id === sourceId); if (source) choose({ sourceId, label: source.label, kind: "image" }); } } : {}),
+      ...(onShowCitation ? { show: onShowCitation } : {}),
+    };
+    return (
+      <SourceExtrasContext.Provider value={extras}>
+        {children}
+        {panelError && <p className={styles.error} role="alert">{panelError}</p>}
+        <p className={styles.hidden} role="status">{said}</p>
+        {tail}
+      </SourceExtrasContext.Provider>
+    );
+  }
+
   return (
     <section className={styles.panel} aria-labelledby={headingId}>
       <h2 id={headingId} className={styles.count}>{t.heading}</h2>
@@ -205,35 +261,18 @@ export function SourceProofsPanel({ sources, citations, editable, deps }: Source
       <p className={styles.hidden} role="status">{said}</p>
       {sources.length === 0 ? <p className="rail-empty">{t.noSources}</p> : (
         <ul className={styles.sources}>
-          {sources.map((source) => (
-            <SourceBox key={source.id} source={source} load={loads[source.id] ?? { kind: "loading" }} editable={editable} deps={deps}
-              onRetry={() => load(source.id)}
-              onPick={(kind) => choose({ sourceId: source.id, label: source.label, kind })}
-              onPaste={(event) => {
-                const file = editable ? pastedImage(event) : undefined;
-                if (!file) return;
-                event.preventDefault();
-                void openFile({ sourceId: source.id, label: source.label, kind: "image" }, file);
-              }}
-              onOpen={(proof, picture) => setView({ proof, picture, label: source.label })} />
-          ))}
+          {sources.map((source) => boxOf(source, false))}
         </ul>
       )}
-      <input ref={inputs.camera} aria-label={t.camera} className={styles.hidden} type="file" accept="image/*" capture="environment" tabIndex={-1} aria-hidden="true"
-        onChange={(event) => { picked(event.target.files?.[0]); event.target.value = ""; }} />
-      <input ref={inputs.image} aria-label={t.image} className={styles.hidden} type="file" accept="image/*" tabIndex={-1} aria-hidden="true"
-        onChange={(event) => { picked(event.target.files?.[0]); event.target.value = ""; }} />
-      <input ref={inputs.pdf} aria-label={t.pdf} className={styles.hidden} type="file" accept="application/pdf,.pdf" tabIndex={-1} aria-hidden="true"
-        onChange={(event) => { picked(event.target.files?.[0]); event.target.value = ""; }} />
-      <ProofDialog state={capture} dispatch={dispatch} onSave={() => void save()} onCancel={cancel}
-        onPdfPage={(n) => void showPdfPage(n)} onFind={() => void find()} />
-      {view && <ProofView {...view} deps={deps} onClose={() => setView(null)} />}
+      {tail}
     </section>
   );
 }
 
-function SourceBox({ source, load, editable, deps, onRetry, onPick, onPaste, onOpen }: {
+function SourceBox({ source, inRow, load, editable, deps, onRetry, onPick, onPaste, onOpen }: {
   source: ProofSource;
+  /** In the source's own opened row (prototype `.pfbox`): the row names the source, so the box does not. */
+  inRow: boolean;
   load: Load;
   editable: boolean;
   deps: ProofsDeps;
@@ -242,15 +281,37 @@ function SourceBox({ source, load, editable, deps, onRetry, onPick, onPaste, onO
   onPaste: (event: ClipboardEvent<HTMLElement>) => void;
   onOpen: (proof: SourceProof, picture: ProofPicture | null) => void;
 }) {
+  const Box = inRow ? "div" : "li";
   return (
-    <li className={styles.source} onPaste={onPaste}>
-      <h3>{source.label}</h3>
+    <Box className={inRow ? styles.inRow : styles.source} onPaste={onPaste} {...(inRow ? { "data-source-proofs": source.id } : {})}>
+      {!inRow && <h3>{source.label}</h3>}
       {load.kind === "loading" && <p className={styles.muted} role="status">{t.loading}</p>}
       {load.kind === "unavailable" && (
         <div><p className={styles.error} role="alert">{t.unavailable}</p><Button tone="quiet" onClick={onRetry}>{t.retry}</Button></div>
       )}
       {load.kind === "expired" && <p className={styles.error} role="alert">{t.sessionExpired}</p>}
-      {load.kind === "ready" && (
+      {load.kind === "ready" && inRow && (
+        <>
+          <p className={styles.sub}>{`${t.heading} (${load.proofs.length})`}</p>
+          {load.proofs.length > 0 && (
+            <ul className={styles.thumbs}>
+              {load.proofs.map((proof) => <li key={proof.id}><ProofThumb proof={proof} deps={deps} onOpen={onOpen} /></li>)}
+            </ul>
+          )}
+          {!editable && load.proofs.length === 0 && <p className={styles.muted}>{t.noProofsRead}</p>}
+        </>
+      )}
+      {inRow && editable && (
+        <>
+          <div className={styles.add}>
+            <Button tone="quiet" onClick={() => onPick("camera")}>{t.camera}</Button>
+            <Button tone="quiet" onClick={() => onPick("image")}>{t.image}</Button>
+            <Button tone="quiet" onClick={() => onPick("pdf")}>{t.pdf}</Button>
+          </div>
+          {load.kind === "ready" && load.proofs.length === 0 && <p className={styles.muted}>{t.pasteHintRow}</p>}
+        </>
+      )}
+      {load.kind === "ready" && !inRow && (
         <>
           <p className={styles.count}>{t.sourceProofs.replace("{n}", String(load.proofs.length))}</p>
           {load.proofs.length === 0 ? <p className={styles.muted}>{t.noProofs}</p> : (
@@ -260,7 +321,7 @@ function SourceBox({ source, load, editable, deps, onRetry, onPick, onPaste, onO
           )}
         </>
       )}
-      {editable && (
+      {editable && !inRow && (
         <>
           <div className={styles.add}>
             <Button tone="quiet" onClick={() => onPick("camera")}>{t.camera}</Button>
@@ -270,7 +331,7 @@ function SourceBox({ source, load, editable, deps, onRetry, onPick, onPaste, onO
           <p className={styles.muted}>{t.pasteHint}</p>
         </>
       )}
-    </li>
+    </Box>
   );
 }
 
@@ -304,8 +365,8 @@ function ProofThumb({ proof, deps, onOpen }: { proof: SourceProof; deps: ProofsD
   );
 }
 
-function ProofView({ proof, picture: shown, label, deps, onClose }: {
-  proof: SourceProof; picture: ProofPicture | null; label: string; deps: ProofsDeps; onClose: () => void;
+function ProofView({ proof, picture: shown, label, deps, onClose, onShow }: {
+  proof: SourceProof; picture: ProofPicture | null; label: string; deps: ProofsDeps; onClose: () => void; onShow?: () => void;
 }) {
   // Opened before its thumbnail finished: the viewer reads the image itself (undefined while loading).
   const [picture, setPicture] = useState<ProofPicture | null | undefined>(shown ?? undefined);
@@ -316,7 +377,7 @@ function ProofView({ proof, picture: shown, label, deps, onClose }: {
     return () => { live = false; };
   }, [deps, proof, shown]);
   return (
-    <Dialog open title={t.viewTitle} onClose={onClose} actions={<Button onClick={onClose}>{t.close}</Button>}>
+    <Dialog open title={t.viewTitle} onClose={onClose} actions={<><Button tone="quiet" onClick={() => { requestNoteFromProof({ sourceId: proof.sourceId, page: proof.page, note: proof.note ?? "" }); onClose(); }}>{t.makeNote}</Button>{onShow &&<Button tone="quiet" onClick={onShow}>{t.showCitation}</Button>}<Button onClick={onClose}>{t.close}</Button></>}>
       <p>{label}</p>
       <p className={styles.muted}>{t.viewMeta.replace("{page}", proof.page)}</p>
       {proof.note && <p>{t.viewNote.replace("{note}", proof.note)}</p>}

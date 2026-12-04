@@ -5,13 +5,13 @@ import type { Node as PmNode } from "@tiptap/pm/model";
 import { reviewPlaces } from "../../../../../../src/components/editor/citations/review-places.ts";
 import { marksHr as t } from "./messages.hr";
 
-export type MarkKind = "hole" | "plain" | "cmt" | "need" | "cite";
+export type MarkKind = "hole" | "plain" | "cmt" | "need" | "cite" | "claim" | "long";
 export type Level = 0 | 1 | 2 | 3 | 4;
 
 export type Place = { readonly kind: MarkKind; readonly level: Level; readonly name: string; readonly from: number; readonly to: number };
 
 /** Level per kind (prototype KINDS): 1 obvezno, 2 od mentora, 0 navod. */
-export const LEVEL: Record<MarkKind, Level> = { hole: 1, plain: 1, cmt: 2, need: 2, cite: 0 };
+export const LEVEL: Record<MarkKind, Level> = { hole: 1, plain: 1, cmt: 2, need: 2, cite: 0, claim: 3, long: 3 };
 
 /** A citation typed as text: "(Autor, 2020)", "(Izmišljeni i Drugi, 2019a)". */
 const PLAIN_CITE = /\(\p{Lu}[^()\d￼]{1,40},\s*\d{4}[a-z]?\)/gu;
@@ -49,8 +49,15 @@ export function commentPlaces(ranges: readonly { from: number; to: number }[], d
   });
 }
 
-export function allPlaces(doc: PmNode, comments: readonly { from: number; to: number }[]): Place[] {
-  return [...holePlaces(doc), ...plainCitePlaces(doc), ...needProofPlaces(doc), ...commentPlaces(comments, doc)]
+export type Advice = { readonly kind: "claim" | "long"; readonly from: number; readonly to: number };
+
+/** ED-CIJELI (r.519): the advice sentences (level 3) the hints plugin found, "Tvrdnja traži izvor" and "Duga rečenica". */
+export function advicePlaces(advice: readonly Advice[]): Place[] {
+  return advice.map((a) => place(a.kind, a.from, a.to));
+}
+
+export function allPlaces(doc: PmNode, comments: readonly { from: number; to: number }[], advice: readonly Advice[] = []): Place[] {
+  return [...holePlaces(doc), ...plainCitePlaces(doc), ...needProofPlaces(doc), ...commentPlaces(comments, doc), ...advicePlaces(advice)]
     .sort((a, b) => a.from - b.from || a.level - b.level);
 }
 

@@ -1,9 +1,12 @@
 /* ED-79: "Popis kratica" on the sheet (prototype editor.css #abbrBox .tocbox, .abr), under the table of contents. */
 .box {
   font-family: var(--ff-ui);
+  font-size: 13.5px;
+  line-height: 1.5;
   border: 1px solid var(--rule-2);
   border-radius: var(--radius);
   padding: 14px 16px;
+  margin-top: 10px;
   margin-bottom: 28px;
 }
 
@@ -11,7 +14,8 @@
   font-family: var(--ff-display);
   font-size: 17px;
   font-weight: 600;
-  margin: 0 0 6px;
+  line-height: 1.5;
+  margin: 10px 0 4px;
 }
 
 .list {
@@ -20,8 +24,8 @@
 
 .row {
   display: grid;
-  grid-template-columns: 5.5em minmax(0, 1fr) auto;
-  gap: 10px;
+  grid-template-columns: 76px minmax(0, 1fr) auto;
+  gap: 14px;
   align-items: baseline;
   padding: 3px 0;
   font-size: 13.5px;
@@ -68,3 +72,6 @@
   color: var(--ink-3);
   margin: 8px 0 0;
 }
+
+/* `#sheet.pg #abbrBox .tocbox` (editor.css 789): no frame on the paged sheet. */
+:global(article[data-paged]) .box { border: 0; padding: 0; background: none; border-radius: 0; }

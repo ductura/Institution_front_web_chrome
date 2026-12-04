@@ -27,6 +27,17 @@ describe("MentorCard", () => {
     expect(renderToStaticMarkup(createElement(MentorCard, { ...props, role: "collaborator", onAction: () => undefined }))).not.toContain("<button");
   });
 
+  it("draws the toolbar only for what is wired; the round review is the teacher's", () => {
+    const props = { ...base, ...NOT_GIVEN, state: { kind: "draft" } as const, messages: [], slots: [] };
+    const none = renderToStaticMarkup(createElement(MentorCard, { ...props, role: "student" }));
+    expect(none).not.toContain("Podrijetlo teksta</button>");
+    const wired = { onOrigin: () => undefined, onRound: () => undefined };
+    const student = renderToStaticMarkup(createElement(MentorCard, { ...props, role: "student", ...wired }));
+    expect(student).toContain("Podrijetlo teksta");
+    expect(student).not.toContain("Pregled runde");
+    expect(renderToStaticMarkup(createElement(MentorCard, { ...props, role: "teacher", ...wired }))).toContain("Pregled runde");
+  });
+
   it("leaves requests to the shared client", () => {
     const files = readdirSync(import.meta.dirname).filter((n) => /\.tsx?$/.test(n) && !/\.test\./.test(n));
     for (const file of files) {
