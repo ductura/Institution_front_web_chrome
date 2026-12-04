@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { sessionRows, totals } from "./timeline-model";
+import { pauseText, rhythmOf, sessionRows, totals } from "./timeline-model";
 
 const s = (from: string, to: string) => ({ from, to });
 
@@ -35,5 +35,22 @@ describe("Kako je rad nastao (PRIKAZ-RADA-GRAF)", () => {
     expect(totals(rows)).toEqual({ days: 12, minutes: 90, words: 900, perMinute: 10 });
     expect(totals(sessionRows([s("2026-11-02T13:00:00Z", "2026-11-02T14:00:00Z")], []))).toEqual({ days: 1, minutes: 60, words: null, perMinute: null });
     expect(totals([])).toBeNull();
+  });
+
+  it("gives the pause since the previous session in words a reader reads", () => {
+    const rows = sessionRows([s("2026-11-02T13:00:00Z", "2026-11-02T14:00:00Z"), s("2026-11-02T14:45:00Z", "2026-11-02T15:00:00Z"), s("2026-11-04T19:00:00Z", "2026-11-04T19:30:00Z")], []);
+    expect(rows.map((r) => r.pauseBefore)).toEqual([null, 45, 2880 + 240]);
+    expect([45, 185, 1440, 3120, 21 * 1440].map(pauseText)).toEqual(["45 min", "3 h 05 min", "1 dan", "2 dana 4 h", "21 dan"]);
+  });
+
+
+  it("gives each session the typing bursts recorded inside it, with the median gap", () => {
+    const rows = sessionRows([s("2026-11-02T13:00:00Z", "2026-11-02T14:00:00Z"), s("2026-11-03T13:00:00Z", "2026-11-03T14:00:00Z")], []);
+    const bursts = [
+      { gapsMs: [100, 300, 200], recordedAt: "2026-11-02T13:10:00Z" },
+      { gapsMs: [400], recordedAt: "2026-11-02T14:00:30Z" },
+      { gapsMs: [90], recordedAt: "2026-11-05T10:00:00Z" },
+    ];
+    expect(rhythmOf(rows, bursts)).toEqual([{ bursts: 2, keys: 4, medianGapMs: 250 }, { bursts: 0, keys: 0, medianGapMs: null }]);
   });
 });

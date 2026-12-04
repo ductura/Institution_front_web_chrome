@@ -8,6 +8,8 @@ import { LockIcon } from "../../public/landing/icons";
 import { WorkPage } from "../n07/WorkPage";
 import ProcessTimeline from "./ProcessTimeline";
 import StatusBar from "./StatusBar";
+import type { OutlineEntry } from "./outline-model";
+import WorkOutline from "./WorkOutline";
 import WorkFacts from "./WorkFacts";
 import { RevisionSection } from "../revision";
 import styles from "./frame.module.css";
@@ -25,11 +27,13 @@ const ALWAYS = (): boolean => true;
  * N-06 frame around the work (WEB-2150): back link, heading, state line, "Slijed rada", links, previous/next work
  * and the banners. The text and the aside stay the page's (LiveText, comments, summary); nothing here writes.
  */
-export default function WorkFrame({ documentId, current = ALWAYS, gaps, deadlinePassed: given = null, started = true, text: body, aside, summary = null, words = null }: {
+export default function WorkFrame({ documentId, current = ALWAYS, gaps, deadlinePassed: given = null, started = true, text: body, aside, summary = null, words = null, outline = [] }: {
   documentId: string; current?: () => boolean; gaps: readonly ProcessGap[]; deadlinePassed?: boolean | null; started?: boolean;
   text: ReactNode; aside: ReactNode;
   /** PRIKAZ-RADA-WEB: the process summary the page already reads, for the facts column and the bottom bar. */
   summary?: SummaryOutcome | null; words?: number | null;
+  /** PRIKAZ-RADA-GRAF: the headings of the text on screen, for "Struktura rada". */
+  outline?: readonly OutlineEntry[];
 }) {
   const { base } = useHost();
   const [read, setRead] = useState<FrameRead | null>(null);
@@ -59,6 +63,7 @@ export default function WorkFrame({ documentId, current = ALWAYS, gaps, deadline
   const sheet = (
     <div className={styles.sheet}>
       <p className={styles.seal}><LockIcon className={styles.sealIcon} />{text.readOnly}</p>
+      <WorkOutline entries={outline} />
       <div role="region" aria-label={text.sheetLabel}>{body}</div>
     </div>
   );

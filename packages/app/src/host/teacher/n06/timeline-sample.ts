@@ -30,3 +30,10 @@ export const sampleComposition: OriginComposition = {
   segments: [],
   rhythmRecorded: false,
 };
+
+/** A few synthetic typing bursts in each sample session (gaps in ms), so the rhythm line has something to show. */
+export const sampleBursts: readonly { readonly gapsMs: readonly number[]; readonly recordedAt: string }[] = sampleSessions.flatMap((s, i) =>
+  [0, 1, 2].map((k) => ({
+    gapsMs: Array.from({ length: 12 }, (_, j) => 140 + ((i * 37 + k * 23 + j * 17) % 160)),
+    recordedAt: new Date(Date.parse(s.from) + (k + 1) * 600_000).toISOString(),
+  })));

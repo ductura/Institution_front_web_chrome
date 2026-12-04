@@ -10,8 +10,10 @@ import type { OriginComposition } from "../provenance/origin";
 import { shareRows } from "../provenance/origin-model";
 import { at, characters, duration } from "../n10/model";
 import { workFrameMessages as text } from "./messages.hr";
-import { sessionRows, totals } from "./timeline-model";
-import { SAMPLE_ON, sampleComposition, samplePastes, sampleSessions, sampleWords } from "./timeline-sample";
+import { countHr } from "../../../../../../src/lib/i18n/hr";
+import { pauseText, rhythmOf, sessionRows, totals } from "./timeline-model";
+import { readTimelineRhythm } from "./timeline-read";
+import { SAMPLE_ON, sampleBursts, sampleComposition, samplePastes, sampleSessions, sampleWords } from "./timeline-sample";
 import styles from "./timeline.module.css";
 
 export default function ProcessTimeline({ documentId, summary, replayHref }: {
@@ -19,10 +21,13 @@ export default function ProcessTimeline({ documentId, summary, replayHref }: {
 }) {
   const [composition, setComposition] = useState<OriginComposition | null>(SAMPLE_ON ? sampleComposition : null);
   const [chosen, setChosen] = useState<number | null>(null);
+  // Null while the rhythm is off for the work or cannot be read: then neither pauses nor rhythm are shown.
+  const [bursts, setBursts] = useState<readonly { gapsMs: readonly number[]; recordedAt: string }[] | null>(SAMPLE_ON ? sampleBursts : null);
   useEffect(() => {
     if (SAMPLE_ON) return;
     let live = true;
     void readOrigin(documentId).then((r) => { if (live && r.kind === "ready") setComposition(r.composition); });
+    void readTimelineRhythm(documentId).then((b) => { if (live) setBursts(b); });
     return () => { live = false; };
   }, [documentId]);
 
@@ -32,6 +37,7 @@ export default function ProcessTimeline({ documentId, summary, replayHref }: {
   const sum = totals(rows);
   const typed = composition?.shares.find((s) => s.kind === "typed");
   const open = chosen === null ? null : rows[chosen] ?? null;
+  const rhythm = open === null || bursts === null ? null : rhythmOf(rows, bursts)[open.index] ?? null;
   const dash = (n: number | null, show: (n: number) => string) => (n === null ? text.notGiven : show(n));
 
   return (
@@ -69,9 +75,15 @@ export default function ProcessTimeline({ documentId, summary, replayHref }: {
               <div><dt>{text.sDay}</dt><dd>{open.day}</dd></div>
               <div><dt>{text.sTime}</dt><dd>{open.time}</dd></div>
               <div><dt>{text.sLength}</dt><dd>{duration(open.minutes)}</dd></div>
+              {bursts !== null && <div><dt>{text.sPause}</dt><dd>{open.pauseBefore === null ? text.sFirst : pauseText(open.pauseBefore)}</dd></div>}
               <div><dt>{text.sWords}</dt><dd>{dash(open.words, String)}</dd></div>
               <div><dt>{text.sSpeed}</dt><dd>{dash(open.perMinute, text.perMinute)}</dd></div>
             </dl>
+            {rhythm !== null && <>
+              <h4>{text.sRhythm}</h4>
+              <p className={styles.muted}>{rhythm.bursts === 0 ? text.sNoRhythm
+                : text.rhythmLine(countHr(rhythm.bursts, "niz", "niza", "nizova"), rhythm.medianGapMs)}</p>
+            </>}
             <h4>{text.sPastes}</h4>
             {open.pastes.length === 0 ? <p className={styles.muted}>{text.sNoPastes}</p>
               : <ul className={styles.pastes}>{open.pastes.map((p) => <li key={p.at.from}>{at(p.at.from)}, {characters(p.characters)}</li>)}</ul>}

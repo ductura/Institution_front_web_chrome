@@ -16,6 +16,8 @@ export type SessionRow = {
   /** "14:05 – 15:10" in Zagreb time. */
   readonly time: string;
   readonly minutes: number;
+  /** Minutes since the end of the previous session; null for the first. */
+  readonly pauseBefore: number | null;
   /** Words written in the session; null while the server does not give them. */
   readonly words: number | null;
   readonly perMinute: number | null;
@@ -47,7 +49,8 @@ export function sessionRows(items: Items, listed: Listed, words: readonly (numbe
   const byWords = read.length > 0 && read.every((r) => r.words !== null);
   const size = (r: (typeof read)[number]) => (byWords ? r.words! : Math.max(1, Math.round((r.to - r.from) / 60_000)));
   const top = Math.max(1, ...read.map(size));
-  return read.map((r, index) => {
+  return read.map((r, index, all) => {
+    const prev = index === 0 ? null : all[index - 1]!;
     const w = zagrebWall(r.from);
     const minutes = Math.max(1, Math.round((r.to - r.from) / 60_000));
     const pastes = listed.filter((p) => {
@@ -56,7 +59,7 @@ export function sessionRows(items: Items, listed: Listed, words: readonly (numbe
     });
     return {
       index, from: r.s.from, to: r.s.to, day: `${w.day}. ${w.month}.`, time: `${clock(r.from)} – ${clock(r.to)}`,
-      minutes, words: r.words, perMinute: rate(r.words, minutes), pastes,
+      minutes, pauseBefore: prev === null ? null : Math.max(0, Math.round((r.from - prev.to) / 60_000)), words: r.words, perMinute: rate(r.words, minutes), pastes,
       level: Math.max(1, Math.round((size(r) / top) * 10)),
     };
   });
@@ -68,4 +71,26 @@ export function totals(rows: readonly SessionRow[]): Totals | null {
   const minutes = rows.reduce((n, r) => n + r.minutes, 0);
   const words = rows.every((r) => r.words !== null) ? rows.reduce((n, r) => n + r.words!, 0) : null;
   return { days: Math.round((dayKey(last) - dayKey(first)) / 86_400_000) + 1, minutes, words, perMinute: rate(words, minutes) };
+}
+
+/** A pause as "45 min", "3 h 05 min" or "2 dana 4 h"; days and hours only once it is a day or longer. */
+export function pauseText(minutes: number): string {
+  const d = Math.floor(minutes / 1440), h = Math.floor((minutes % 1440) / 60), m = minutes % 60;
+  if (d === 0) return h === 0 ? `${m} min` : `${h} h ${String(m).padStart(2, "0")} min`;
+  const days = d % 10 === 1 && d % 100 !== 11 ? `${d} dan` : `${d} dana`;
+  return h === 0 ? days : `${days} ${h} h`;
+}
+
+export type SessionRhythm = { readonly bursts: number; readonly keys: number; readonly medianGapMs: number | null };
+type Burst = { readonly gapsMs: readonly number[]; readonly recordedAt: string };
+
+/** The typing bursts whose time falls inside each session, as the number of bursts and keys and the median gap. */
+export function rhythmOf(rows: readonly SessionRow[], bursts: readonly Burst[]): readonly SessionRhythm[] {
+  return rows.map((r) => {
+    const from = zagrebEpochMs(r.from)!, to = zagrebEpochMs(r.to)! + 60_000;
+    const inside = bursts.filter((b) => { const t = zagrebEpochMs(b.recordedAt); return t !== null && t >= from && t < to; });
+    const gaps = inside.flatMap((b) => b.gapsMs).filter((g) => Number.isFinite(g) && g >= 0).sort((a, b) => a - b);
+    const mid = gaps.length === 0 ? null : gaps.length % 2 === 1 ? gaps[(gaps.length - 1) / 2]! : (gaps[gaps.length / 2 - 1]! + gaps[gaps.length / 2]!) / 2;
+    return { bursts: inside.length, keys: gaps.length, medianGapMs: mid === null ? null : Math.round(mid) };
+  });
 }
