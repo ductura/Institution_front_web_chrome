@@ -1,3 +1,7 @@
 /* PRIKAZ-RADA-WEB-STUDENT: the teacher's facts card (n06 .aside > .factsCard) in the student's panel. */
 .facts { display: grid; gap: 0; min-width: 0; }
+/* PRIKAZ-RADA-GRAF: the timeline under the heading, across the sheet, apart from the text that follows. */
+.timeline { margin: 16px 0 32px; font-family: var(--ff-ui); }
+/* On the sheet the app's panel surface would sit dark on a light sheet; the timeline takes the sheet's own colours. */
+.timeline > :global(.panel) { margin: 0; background: none; box-shadow: none; backdrop-filter: none; border: 1px solid var(--rule-2); }
 .card { background: var(--card); border: 1px solid var(--rule-2); border-radius: var(--radius); min-width: 0; overflow-wrap: anywhere; }

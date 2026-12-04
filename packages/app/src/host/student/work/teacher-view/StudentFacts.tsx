@@ -30,19 +30,35 @@ async function readReceipt(assignmentId: string): Promise<Receipt | null> {
   }
 }
 
-export default function StudentFacts({ assignmentId, documentId, replayHref }: { assignmentId: string; documentId: string; replayHref: string }) {
-  const [summary, setSummary] = useState<SummaryOutcome | null>(null);
+/** The process summary of the student's document, read once for the timeline above the text and the facts beside it. */
+export function useStudentSummary(documentId: string | null): SummaryOutcome | null {
+  const [summary, setSummary] = useState<{ id: string; outcome: SummaryOutcome } | null>(null);
+  useEffect(() => {
+    if (documentId === null) return;
+    let live = true;
+    void fetchProcessSummary(documentId).then((outcome) => { if (live) setSummary({ id: documentId, outcome }); });
+    return () => { live = false; };
+  }, [documentId]);
+  return summary !== null && summary.id === documentId ? summary.outcome : null;
+}
+
+/** PRIKAZ-RADA-GRAF: "Kako je rad nastao" across the student's sheet, under the heading, as wide as the text. */
+export function StudentTimeline({ documentId, summary, replayHref }: { documentId: string; summary: SummaryOutcome | null; replayHref: string }) {
+  return <div className={styles.timeline}><ProcessTimeline documentId={documentId} summary={summary} replayHref={replayHref} /></div>;
+}
+
+export default function StudentFacts({ assignmentId, documentId, summary, replayHref }: {
+  assignmentId: string; documentId: string; summary: SummaryOutcome | null; replayHref: string;
+}) {
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   useEffect(() => {
     let live = true;
-    void fetchProcessSummary(documentId).then((next) => { if (live) setSummary(next); });
     void readReceipt(assignmentId).then((next) => { if (live) setReceipt(next); });
     return () => { live = false; };
-  }, [assignmentId, documentId]);
+  }, [assignmentId]);
   const sessions = summary?.kind === "ok" ? summary.summary.sessions.count : null;
   return (
     <div className={styles.facts}>
-      <ProcessTimeline documentId={documentId} summary={summary} replayHref={replayHref} />
       <section className={styles.card} aria-label={t.factsColumn}>
         {/* The student has no page that compares versions; the teacher's link to it is left out. */}
         <WorkFacts documentId={documentId} current={ALWAYS} summary={summary} submittedAt={receipt?.submittedAt ?? null}
