@@ -1,0 +1,109 @@
+// ED-CIJELI (C-60): tables in the student editor (a work in the new document form, v4). "Umetni, Tablica…" inserts a table
+// from the dialog; while a table is selected the cell bar ("Uređivanje tablice") adds a row and merges cells; a click on
+// a cell chooses it, shift plus click extends the rectangle. Every value is invented; evidence/open is answered with
+// the shared v4 fixture as in editor-cross-reference.spec.ts.
+import { createHash } from "node:crypto";
+import { FIXTURE_V4 } from "../../editor-core/src/document/document/fixture-v4";
+import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document/revision-zero";
+import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
+import { SCREENS } from "./a11y/screens";
+import { skipGuide } from "./fixtures/guide";
+import { expect, test, type Page } from "./fixtures/test";
+import { generatedServer } from "./viz/server";
+
+const work = SCREENS.find(({ name }) => name === "student: rad")!;
+const manuscript = structuredClone(FIXTURE_V4);
+for (const node of manuscript.nodes) {
+  if (node.type === "heading") node.level = 2;
+  if (node.type === "image") {
+    delete node.attachmentId;
+    delete node.attachmentSha256;
+    delete node.crop;
+  }
+}
+const jcs = canonicalizeJcs(manuscript);
+
+async function openWork(page: Page) {
+  const fake = generatedServer("puno");
+  await page.route("**/api/v1/**", (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (path === "/api/v1/evidence/commit") return;
+    const response = fake.answer("student", request.method(), path, request.postData());
+    if (response === "hang") return;
+    if (path !== "/api/v1/evidence/open") return route.fulfill(response);
+    const result = JSON.parse(response.body ?? "{}");
+    delete result.schemaVersion;
+    return route.fulfill({ json: {
+      ...result, workKind: "text", workSchemaVersion: 4, revisionZeroHash: REVISION_ZERO_V4_SHA256,
+      documentHash: createHash("sha256").update(jcs).digest("hex"),
+      document: Buffer.from(jcs).toString("base64"),
+    } });
+  });
+  await page.goto(`/aplikacija${work.path}`);
+  const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
+  await expect(editor).toBeVisible({ timeout: 20_000 });
+  await skipGuide(page);
+  return editor;
+}
+
+const bar = (page: Page) => page.locator("[data-table-bar]");
+const cellOf = (page: Page, tableIndex: number, row: number, column: number) =>
+  page.locator('[data-atom="table"]').nth(tableIndex).locator(`[data-row="${row}"][data-col="${column}"]`);
+const rowsOf = (page: Page, tableIndex: number) => page.locator('[data-atom="table"]').nth(tableIndex).locator("tr");
+
+test.use({ viewport: { width: 1440, height: 900 } });
+
+test("Umetni, Tablica… inserts a table, and the cell bar adds a row to it", async ({ page }) => {
+  const editor = await openWork(page);
+  const tables = editor.locator('[data-atom="table"]');
+  await expect(tables).toHaveCount(1);
+
+  await editor.locator("p").first().click();
+  await page.locator('[data-editor-chrome] button[data-tool="insert"]').click();
+  await page.getByRole("menuitem", { name: "Tablica…", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Tablica", exact: true });
+  await dialog.getByLabel("Naslov (ide iznad tablice)").fill("Izmišljena tablica mlinova");
+  await dialog.locator("[data-table-cells]").fill("Mlin | Godina\nIzmišljeni mlin | 1901");
+  await dialog.getByRole("button", { name: "Umetni" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(tables).toHaveCount(2);
+
+  // The new table is the first one in the text (inserted at the caret in the first paragraph) or the last: find it by its words.
+  const index = (await tables.nth(0).textContent())?.includes("Izmišljeni mlin") ? 0 : 1;
+  await expect(tables.nth(index)).toContainText("1901");
+  const before = await rowsOf(page, index).count();
+  expect(before).toBe(2);
+
+  await cellOf(page, index, 1, 0).click();
+  await expect(bar(page)).toBeVisible();
+  await expect(bar(page).getByRole("toolbar", { name: "Uređivanje tablice" })).toBeVisible();
+  await expect(bar(page).locator("[data-table-bar-cell]")).toContainText("Odabrana ćelija: 2. redak, 1. stupac.");
+  await bar(page).getByRole("button", { name: "Dodaj redak" }).click();
+  await expect(rowsOf(page, index)).toHaveCount(before + 1);
+});
+
+test("the cell bar merges a chosen rectangle and splits it again", async ({ page }) => {
+  await openWork(page);
+  // The fixture table: rows 0 to 2, three columns; row 1 columns 0 and 1 are already merged, row 2 is free.
+  await expect(cellOf(page, 0, 2, 0)).toContainText("Drugi Grad");
+  await cellOf(page, 0, 2, 0).click();
+  await expect(bar(page)).toBeVisible();
+  // One cell chosen: nothing to merge yet.
+  await expect(bar(page).getByRole("button", { name: "Spoji ćelije" })).toBeVisible();
+  await expect(bar(page).getByRole("button", { name: "Spoji ćelije" })).toBeDisabled();
+
+  await cellOf(page, 0, 2, 1).click({ modifiers: ["Shift"] });
+  await expect(bar(page).locator("[data-table-bar-cell]")).toContainText("Odabrana ćelija: 3. redak, 2. stupac.");
+  const merge = bar(page).getByRole("button", { name: "Spoji ćelije" });
+  await expect(merge).toBeEnabled();
+  await merge.click();
+
+  // The merged cell spans two columns now, so the bar offers to split it.
+  await expect(cellOf(page, 0, 2, 0)).toHaveAttribute("colspan", "2");
+  const split = bar(page).getByRole("button", { name: "Razdvoji ćelije" });
+  await expect(split).toBeVisible();
+  await split.click();
+  await expect(cellOf(page, 0, 2, 0)).not.toHaveAttribute("colspan", "2");
+  await expect(bar(page).getByRole("button", { name: "Spoji ćelije" })).toBeVisible();
+});

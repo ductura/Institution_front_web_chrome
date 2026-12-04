@@ -53,6 +53,8 @@ export function dayOf(iso: string): string {
 
 export type RequestRow = {
   readonly id: string;
+  /** The requested source, for the row's "Pokaži" and "Priloži". */
+  readonly sourceId: string;
   /** The source as the work names it, or null when the source is no longer in the work. */
   readonly label: string | null;
   readonly instruction: string;
@@ -68,6 +70,7 @@ export function openRows(requests: readonly ProofRequest[], sources: readonly { 
     .sort((a, b) => Date.parse(a.dueAt) - Date.parse(b.dueAt))
     .map((r) => ({
       id: r.id,
+      sourceId: r.sourceId,
       label: names.get(r.sourceId) ?? null,
       instruction: r.instruction.trim(),
       due: dayOf(r.dueAt),

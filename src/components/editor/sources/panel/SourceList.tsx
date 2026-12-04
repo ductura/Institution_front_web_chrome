@@ -3,15 +3,16 @@
 /**
  * The list under the form of the "Literatura" tab (WEB-7C): search, "Citirano"
  * and "Nije citirano" groups, a tag for mandatory and recommended sources and
- * the "Pregled literature" summary. It writes nothing itself; `onCite` does.
+ * the "Stanje literature" summary (left out where the host draws its own). It writes nothing itself; `onCite` does.
  */
 
-import { useId, useState, type ReactNode } from "react";
+import { useContext, useId, useState, type ReactNode } from "react";
 
 import { SearchField } from "@ductura/ui";
 
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
+import { SourceExtrasContext } from "./source-extras";
 import styles from "./SourceList.module.css";
 import { filterSources, splitByCitation, summarize, type ListedSource } from "./source-list";
 
@@ -29,9 +30,11 @@ type Props<T extends ListedSource> = {
   lead?: ReactNode;
   /** The sources are listed by chapter ("U ovom poglavlju", "Ostali izvori") when set; otherwise cited and not cited. */
   byChapter?: boolean;
+  /** The host draws its own "Stanje literature" under the list (the prototype's one `srcMore`), so this summary is left out. */
+  summaryElsewhere?: boolean;
 };
 
-export default function SourceList<T extends ListedSource>({ items, editable, onCite, rowActions, searchActions, lead, byChapter = false }: Props<T>) {
+export default function SourceList<T extends ListedSource>({ items, editable, onCite, rowActions, searchActions, lead, byChapter = false, summaryElsewhere = false }: Props<T>) {
   const id = useId();
   const [query, setQuery] = useState("");
   const shown = filterSources(items, query);
@@ -40,39 +43,60 @@ export default function SourceList<T extends ListedSource>({ items, editable, on
   const elsewhere = shown.filter((item) => item.here !== true);
   const total = summarize(items);
 
+  const extras = useContext(SourceExtrasContext);
+  const [openRow, setOpenRow] = useState<string | null>(null);
+  // The prototype's `.rps` (right.js vSrc): the label in bold, the title under it, "n×" and "Citiraj" in one row; the row's
+  // own actions ("Uredi", "Ukloni", the tag) are in what opens under it, as the prototype's `.rps-x`.
   const rowsOf = (rows: readonly T[]) => (
-      <ul className={styles.list}>
-        {rows.map((item) => (
+    <div className={styles.rows}>
+      {rows.map((item) => {
+        const cut = item.entry.indexOf(". ");
+        const head = cut > 0 ? item.entry.slice(0, cut) : item.entry;
+        const rest = cut > 0 ? item.entry.slice(cut + 2) : "";
+        const on = openRow === item.entry;
+        return (
           // ED-132: "Pokaži u literaturi" finds the row of a citation's source by its entry.
-          <li key={item.entry} data-literature-entry={item.entry}>
-            <p>{item.entry}</p>
-            {item.tag ? <span className={styles.tag}>{t.tags[item.tag]}</span> : null}
-            <button
-              type="button"
-              className={styles.cite}
-              aria-label={`${messagesHr.workspace.sources.cite}: ${item.entry}`}
-              aria-disabled={editable ? undefined : "true"}
-              // A script's click writes nothing (contract on #866).
-              onClick={(event) => { if (event.isTrusted) onCite(item); }}
-            >
-              {messagesHr.workspace.sources.cite}
-            </button>
-            {rowActions?.(item)}
-          </li>
-        ))}
-      </ul>
+          <div key={item.entry} className={styles.rps} data-literature-entry={item.entry} data-open={on ? "" : undefined}>
+            <div className={styles.rpsRow}>
+              <button type="button" data-bare="" className={styles.rpsMain} aria-expanded={on} onClick={() => setOpenRow(on ? null : item.entry)}>
+                <b>{head}</b>
+                {rest ? <span>{rest}</span> : null}
+              </button>
+              {item.uses ? <span className={styles.rpsN}>{item.uses}×</span> : null}
+              <button
+                type="button"
+                className={styles.cite}
+                aria-label={`${messagesHr.workspace.sources.cite}: ${item.entry}`}
+                aria-disabled={editable ? undefined : "true"}
+                // A script's click writes nothing (contract on #866).
+                onClick={(event) => { if (event.isTrusted) onCite(item); }}
+              >
+                {messagesHr.workspace.sources.cite}
+              </button>
+            </div>
+            {on ? (
+              <div className={styles.rpsX}>
+                {item.tag ? <span className={styles.tag}>{t.tags[item.tag]}</span> : null}
+                {rowActions?.(item)}
+                {item.id !== undefined ? extras.row?.(item.id) : null}
+              </div>
+            ) : null}
+          </div>
+        );
+      })}
+    </div>
   );
-  const group = (key: string, title: string, rows: readonly T[]) => (
+  const group = (key: string, title: string, rows: readonly T[], empty?: string) => (
     <section aria-labelledby={`${id}-${key}`}>
       <h3 id={`${id}-${key}`} className={styles.group}>{title.replace("{n}", String(rows.length))}</h3>
-      {rowsOf(rows)}
+      {rows.length === 0 && empty ? <p className="rail-empty">{empty}</p> : rowsOf(rows)}
     </section>
   );
 
   return (
     <div className={styles.root}>
       <div className={styles.toolbar}>
-        <SearchField fill className={styles.search} label={t.search.replace("{n}", String(items.length))} placeholder={t.searchHint} value={query} onChange={setQuery} />
+        <SearchField fill className={styles.search} label={t.search.replace("{n}", String(items.length))} placeholder={t.searchHint.replace("{n}", String(items.length))} value={query} onChange={setQuery} />
         {searchActions ? <div className={styles.actions}>{searchActions}</div> : null}
       </div>
       {lead}
@@ -88,11 +112,12 @@ export default function SourceList<T extends ListedSource>({ items, editable, on
         </>
       ) : (
         <>
-          {cited.length > 0 ? group("cited", t.cited, cited) : null}
-          {uncited.length > 0 ? group("uncited", t.uncited, uncited) : null}
+          {/* Both groups always show, with the prototype's note when empty (right.js vSrc). */}
+          {group("cited", t.cited, cited, t.citedNone)}
+          {group("uncited", t.uncited, uncited, t.uncitedNone)}
         </>
       )}
-      {items.length > 0 ? (
+      {items.length > 0 && !summaryElsewhere ? (
         <details className={styles.review}>
           <summary>{t.review}</summary>
           <p>{t.summary.replace("{total}", String(total.total)).replace("{cited}", String(total.cited)).replace("{uncited}", String(total.uncited))}</p>

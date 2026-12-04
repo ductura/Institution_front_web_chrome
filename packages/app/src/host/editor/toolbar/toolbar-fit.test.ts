@@ -1,7 +1,8 @@
 // ED-30 (P2-1a): which tool folds into "Više" next, and when the bar counts as wrapped.
 import { describe, expect, it } from "vitest";
 
-import { nextToFold, wrapsToSecondRow } from "./toolbar-fit";
+import type { CounterId } from "./counters";
+import { FIT_WEIGHT, nextToFold, rowToolKey, spansRows, wrapsToSecondRow } from "./toolbar-fit";
 
 describe("nextToFold", () => {
   const bar = ["undo", "redo", "bold", "italic", "bulletList", "quote"];
@@ -25,6 +26,50 @@ describe("nextToFold", () => {
   it("gives a tool it does not know a middle weight", () => {
     expect(nextToFold(["undo", "newTool"], [])).toBe("newTool");
     expect(nextToFold(["redo", "newTool"], [])).toBe("redo");
+  });
+});
+
+describe("the row's tools (ED-CIJELI, prototype TL weights)", () => {
+  const row = ["undo", "bold", "italic", "row:cite", "row:comment", "row:hole", "row:insert", "row:find", "row:view", "row:export", "row:focus", "row:commands"];
+
+  it("folds Fokus, Izvezi and Prikaz before any writing tool", () => {
+    expect(nextToFold(row, [])).toBe("row:focus");
+    expect(nextToFold(row, ["row:focus"])).toBe("row:export");
+    expect(nextToFold(row, ["row:focus", "row:export"])).toBe("row:view");
+    expect(nextToFold(row, ["row:focus", "row:export", "row:view"])).toBe("row:commands");
+    expect(nextToFold(row, ["row:focus", "row:export", "row:view", "row:commands"])).toBe("italic");
+  });
+
+  it("keeps Navod, Komentar and Umetni to the last", () => {
+    const left = ["row:focus", "row:export", "row:view", "row:commands", "italic", "bold", "row:hole", "row:find", "undo"];
+    expect(nextToFold(row, left)).toBe("row:insert");
+    expect(nextToFold(row, [...left, "row:insert"])).toBe("row:comment");
+    expect(nextToFold(row, [...left, "row:insert", "row:comment"])).toBe("row:cite");
+  });
+});
+
+describe("rowToolKey", () => {
+  it("names a row tool by its data-tool and a counter by its id", () => {
+    const el = (dataset: Record<string, string>) => ({ dataset }) as unknown as HTMLElement;
+    expect(rowToolKey(el({ tool: "view" }))).toBe("row:view");
+    expect(rowToolKey(el({ counter: "cntHole" }))).toBe("row:counter:cntHole");
+  });
+
+  it("gives every counter the prototype's weight, not the middle one", () => {
+    const ids: CounterId[] = ["cntHole", "cntCmt", "cntSrc"];
+    expect(ids.map((id) => FIT_WEIGHT[`row:counter:${id}`])).toEqual([58, 57, 56]);
+  });
+});
+
+describe("spansRows", () => {
+  it("is one row while every top agrees within a rounding, in any order", () => {
+    expect(spansRows([7, 6, 6, 7])).toBe(false);
+    expect(spansRows([])).toBe(false);
+  });
+
+  it("is two rows when any box sits lower, even the first one (Više is reordered to the end)", () => {
+    expect(spansRows([40, 6, 6])).toBe(true);
+    expect(spansRows([6, 6, 40])).toBe(true);
   });
 });
 

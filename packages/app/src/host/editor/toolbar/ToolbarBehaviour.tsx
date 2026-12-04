@@ -3,7 +3,7 @@
 // WEB-2131 (par-e-traka): the behaviour around the @ductura/ui toolbar: the tool tip, the look of the buttons,
 // "Više" and the customise dialog, the context button, the quick bar on a phone and the text size. The shell hands
 // in the editor's state and commands; nothing here reads or writes the document.
-import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { Button, ContextMenu, Dialog, EditorToolbar, type EditorToolbarGroup, type MenuEntry, type MenuPoint } from "@ductura/ui";
 
@@ -12,24 +12,17 @@ import { toolbarBehaviourHr as t } from "./messages.hr";
 import { quickBarVisible, QUICK_TOOLS, QUICK_MAX_WIDTH, keyboardInset, type QuickTool } from "./quick-tools";
 import { displayShortcut, showDelay, TIP_HIDE_MS, TIP_TOUCH_HIDE_MS, tipPlace, toolTip, type ToolTip } from "./tool-tip";
 import { arrangeToolbar, arrangedIds, customisableIds, moveTool, resetPrefs, setLook, toggleTool, type ToolbarLook, type ToolbarPrefs } from "./toolbar-prefs";
-import { nextToFold, wrapsToSecondRow } from "./toolbar-fit";
+import { nextToFold, ROW_TOOLS, rowToolKey, spansRows } from "./toolbar-fit";
+import { toolbarGlyph } from "./ToolbarGlyph";
 import { ReadingSettingsDialog, readingStore } from "../reading-settings/ReadingSettingsDialog";
 import { readingSettingsHr } from "../reading-settings/messages.hr";
+import { TOOLBAR_REQUEST_EVENT } from "../../../../../../src/components/editor/commands/toolbar-request";
 import { canStep, stepZoom, zoomPercent } from "./text-size";
 import styles from "./ToolbarBehaviour.module.css";
 
 const MORE_ID = "more";
 export const ToolbarMenuLayer = createContext<HTMLElement | null>(null);
 export const CloseToolbarOverflow = createContext<(() => void) | null>(null);
-const PHONE = "(max-width: 640px)";
-const phoneMedia = () => typeof window.matchMedia === "function" ? window.matchMedia(PHONE) : null;
-const onPhone = () => phoneMedia()?.matches ?? false;
-const subscribePhone = (change: () => void) => {
-  const media = phoneMedia();
-  if (!media) return () => {};
-  media.addEventListener("change", change);
-  return () => media.removeEventListener("change", change);
-};
 
 /** The tool tip: a mouse shows it after a pause, the keyboard on focus, a touch held down. One layer for the whole toolbar. */
 function useToolTip(wrap: RefObject<HTMLDivElement | null>, lookup: (label: string) => { id: string; name: string; shortcut?: string } | null) {
@@ -195,35 +188,85 @@ export type ToolbarBehaviourProps = {
   onContextAction?: (id: ContextAction) => void;
   /** ED-31: context actions the shell cannot run yet. */
   hideContext?: readonly ContextAction[];
-  /** The student's remaining tools move together into Više on a phone. */
+  /**
+   * The student's remaining tools, in the row after the formatting tools. On a phone too they fold one by one into
+   * Više by weight, as the prototype's fit() at every width (ED-CIJELI), with the phone's 44 px targets.
+   */
   overflowTools?: ReactNode;
 };
+
+/** The row's tools folded into Više, in the row's order. */
+function foldedRowTools(wrap: HTMLElement | null, keys: readonly string[]): HTMLElement[] {
+  const row = wrap?.closest<HTMLElement>("[data-student-tools]");
+  if (!row || keys.length === 0) return [];
+  return [...row.querySelectorAll<HTMLElement>(ROW_TOOLS)].filter((tool) => keys.includes(rowToolKey(tool)));
+}
 
 /**
  * ED-30: the tools folded into Više so the bar keeps one row. Measured before paint: a width change or a new
  * arrangement starts again from none folded, then one tool at a time goes until the bar fits.
  */
-function useFold(wrap: RefObject<HTMLDivElement | null>, on: boolean, groups: readonly EditorToolbarGroup[], prefs: ToolbarPrefs): string[] {
+/**
+ * The prototype's fit() (toolbar2.js:89): a separator with no tool shown since the one before goes, and so does the
+ * last one before the spacer when nothing follows it. The writing tools of the wrap count as one tool.
+ */
+function hideLoneSeparators(row: HTMLElement, wrap: HTMLElement): void {
+  const shown = (el: HTMLElement) => !el.hasAttribute("data-folded") && el.getClientRects().length > 0;
+  let seen = false;
+  let lastSep: HTMLElement | null = null;
+  for (const el of row.querySelectorAll<HTMLElement>(":scope > *, :scope > [data-counters] > *")) {
+    if (el.hasAttribute("data-tool-sep")) {
+      el.toggleAttribute("data-orphan", !seen);
+      if (seen) lastSep = el;
+      seen = false;
+    } else if (el.hasAttribute("data-toolbar-spacer")) {
+      if (!seen) lastSep?.setAttribute("data-orphan", "");
+      return;
+    } else if (el === wrap) {
+      seen = [...(el.querySelector('[role="toolbar"]')?.children ?? [])].some((g) => g instanceof HTMLElement && shown(g));
+    } else if (!el.hasAttribute("data-counters") && shown(el)) {
+      seen = true;
+    }
+  }
+}
+
+function useFold(wrap: RefObject<HTMLDivElement | null>, on: boolean, groups: readonly EditorToolbarGroup[], prefs: ToolbarPrefs, foldRow: boolean): string[] {
   const [folded, setFolded] = useState<string[]>([]);
   const [width, setWidth] = useState(0);
   const onBar = customisableIds(groups).filter((id) => !prefs.off.includes(id));
-  const key = `${onBar.join(",")}|${prefs.look}|${prefs.order.join(",")}|${width}`;
+  const key = `${onBar.join(",")}|${prefs.look}|${prefs.order.join(",")}|${width}|${foldRow}`;
   const last = useRef(key);
   useLayoutEffect(() => {
     if (!on) return;
+    const row = wrap.current?.closest<HTMLElement>("[data-student-tools]");
+    // ED-CIJELI: the row's own tools fold as well (the prototype's fit() takes every `.tb[data-tid]` of #tools).
+    // A folded one stays in the page, out of sight, so Više can still open it.
+    const rowTools = row ? [...row.querySelectorAll<HTMLElement>(ROW_TOOLS)] : [];
+    for (const tool of rowTools) tool.toggleAttribute("data-folded", foldRow && folded.includes(rowToolKey(tool)));
+    if (row && wrap.current) hideLoneSeparators(row, wrap.current);
     if (last.current !== key) {
       last.current = key;
       if (folded.length > 0) { setFolded([]); return; }
     }
     const bar = wrap.current?.querySelector<HTMLElement>('[role="toolbar"]');
     if (!bar) return;
-    const tops = [...bar.children].filter((c): c is HTMLElement => c instanceof HTMLElement).map((c) => c.offsetTop);
-    if (!wrapsToSecondRow(tops)) return;
-    const next = nextToFold(onBar, folded);
+    // The prototype's fit() looks at the whole row: the menus and buttons after the formatting tools also wrap to a
+    // second row, and on a wide screen the formatting groups sit in the row itself (the wrap is `display: contents`).
+    // The separators are shorter than the tools and centred, so their top sits lower in the same row: not a tool.
+    // An open menu or popover drawn in the row floats over the page: not a tool on a second row either.
+    const tops = [...bar.children, ...(row?.children ?? [])]
+      .filter((c): c is HTMLElement => c instanceof HTMLElement && c !== wrap.current && c.offsetHeight > 0 && !c.hasAttribute("data-tool-sep")
+        && !["fixed", "absolute"].includes(getComputedStyle(c).position))
+      .map((c) => c.getBoundingClientRect().top);
+    if (!spansRows(tops)) return;
+    // A tool the page hides by itself (the help button on a wide screen) is not on the bar to fold.
+    const rowIds = foldRow ? rowTools.filter((tool) => tool.hasAttribute("data-folded") || tool.offsetHeight > 0).map(rowToolKey) : [];
+    const next = nextToFold([...onBar, ...rowIds], folded);
     if (next !== null) setFolded([...folded, next]);
   });
   useEffect(() => {
-    const el = wrap.current;
+    // The row, not only the formatting tools: the bar's own width does not change while the row's tools wrap.
+    const el = wrap.current?.closest<HTMLElement>("[data-student-tools]") ?? wrap.current;
     if (!on || !el || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(([entry]) => {
       const w = Math.round(entry?.contentRect.width ?? 0);
@@ -238,34 +281,19 @@ function useFold(wrap: RefObject<HTMLDivElement | null>, on: boolean, groups: re
 /** The toolbar with its tool tips, look, Više, customising and context button. */
 export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], fit = false, label, place = { kind: "text" }, editable, intro = "write", onContextAction, hideContext, overflowTools }: ToolbarBehaviourProps) {
   const wrap = useRef<HTMLDivElement>(null);
-  const moreButton = useRef<HTMLButtonElement>(null);
-  const overflow = useRef<HTMLDivElement>(null);
-  const overflowId = useId();
-  const phone = useSyncExternalStore(subscribePhone, onPhone, () => false);
-  const compact = phone && overflowTools !== undefined;
   const [customising, setCustomising] = useState(false);
   const [readingOpen, setReadingOpen] = useState(false);
   const [moreAt, setMoreAt] = useState<MenuPoint | null>(null);
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const [mobileTop, setMobileTop] = useState<number | null>(null);
-  const [menuLayer, setMenuLayer] = useState<HTMLDivElement | null>(null);
-  const folded = useFold(wrap, fit, groups, prefs);
-  const arranged = arrangeToolbar(groups, prefs, fit ? folded : collapsed);
+  const folded = useFold(wrap, fit, groups, prefs, true);
+  const arranged = arrangeToolbar(groups, prefs, fit ? folded.filter((id) => !id.startsWith("row:")) : collapsed);
+  const rowFolded = fit ? folded.filter((id) => id.startsWith("row:")) : [];
   const moreGroup: EditorToolbarGroup = { id: "more", label: t.more, actions: [{
-    id: MORE_ID, label: t.more, icon: "chevronDown",
-    popup: compact ? "dialog" : undefined,
-    expanded: compact ? mobileOpen : undefined,
-    controls: compact ? overflowId : undefined,
+    // ED-CIJELI: the prototype's `#tbMore` is three dots with its small ▾ (toolbar2.js 79).
+    id: MORE_ID, label: t.more, icon: "chevronDown", visual: toolbarGlyph("more"), popup: "menu",
     onSelect: () => {
       const button = wrap.current?.querySelector<HTMLButtonElement>(`button[aria-label="${t.more}"]`);
-      moreButton.current = button ?? null;
       button?.focus();
       const b = button?.getBoundingClientRect();
-      if (compact && overflow.current) {
-        setMobileTop(b?.bottom ?? 0);
-        overflow.current.togglePopover();
-        return;
-      }
       setMoreAt(b ? { x: b.left, y: b.bottom } : { x: 0, y: 0 });
     },
   }] };
@@ -279,24 +307,68 @@ export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], f
   }, [groups]);
   const tip = useToolTip(wrap, lookup);
 
+  // ED-CIJELI: Alt+F10 moves focus to this bar's roving stop (prototype toolbar2 `X.hooks.key`). Captured first, so the
+  // page's shortcut handler (which can only reach the command button) finds the key already taken. Esc returns to the text.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.key !== "F10" || e.defaultPrevented) return;
+      if (document.querySelector("dialog:modal") !== null) return;
+      const stop = wrap.current?.querySelector<HTMLElement>('[role="toolbar"] [tabindex="0"]:not(:disabled)');
+      if (!stop) return;
+      e.preventDefault();
+      stop.focus();
+    };
+    document.addEventListener("keydown", onKey, true);
+    return () => document.removeEventListener("keydown", onKey, true);
+  }, []);
+
+  // ED-CIJELI: the palette's "Prilagodi alatnu traku" (toolbar2.js CMD tbCfg) opens this bar's customise dialog.
+  useEffect(() => {
+    const asked = (e: Event) => {
+      if ((e as CustomEvent<string>).detail !== "customise") return;
+      e.preventDefault();
+      setCustomising(true);
+    };
+    document.addEventListener(TOOLBAR_REQUEST_EVENT, asked);
+    return () => document.removeEventListener(TOOLBAR_REQUEST_EVENT, asked);
+  }, []);
+
+  // ED-CIJELI: Esc inside the bar goes back to the text (prototype INVENTAR 1414 "Alt+F10, strelice, Esc natrag u tekst").
+  // A select that is open keeps its own Esc; a menu opened from the bar closes first and its Esc never reaches here.
+  useEffect(() => {
+    const bar = wrap.current;
+    if (!bar) return;
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || !(e.target instanceof HTMLElement) || !e.target.closest('[role="toolbar"]')) return;
+      const text = document.querySelector<HTMLElement>(".ProseMirror");
+      if (!text) return;
+      e.preventDefault();
+      text.focus();
+    };
+    bar.addEventListener("keydown", onEsc);
+    return () => bar.removeEventListener("keydown", onEsc);
+  }, []);
+
   // The browser's own title would show beside the tool tip: the name stays in aria-label.
   useEffect(() => { wrap.current?.querySelectorAll("button[title]").forEach((b) => b.removeAttribute("title")); });
 
   const moreItems: {id: string; label: string; hint?: string; disabled?: boolean}[] = [
     ...arranged.more.map((a) => ({ id: a.id, label: a.label, hint: displayShortcut(a.shortcut) ?? undefined, disabled: a.disabled })),
+    // The row's folded tools, in the row's order, under their own names (a menu keeps its "›", as the prototype's Više).
+    ...foldedRowTools(wrap.current, rowFolded).map((tool) => ({
+      id: rowToolKey(tool), label: (tool.getAttribute("aria-label") ?? tool.textContent ?? "").replace(/ ▾$/, ""),
+      hint: tool.getAttribute("aria-haspopup") === "menu" ? "›" : undefined, disabled: (tool as HTMLButtonElement).disabled,
+    })),
     { id: "reading-settings", label: readingSettingsHr.menu },
     { id: "customise", label: t.customise },
   ];
-  const closeMore = () => {
-    setMoreAt(null);
-    if (overflow.current?.matches(":popover-open")) overflow.current.hidePopover();
-    setMobileTop(null);
-  };
+  const closeMore = () => setMoreAt(null);
   const selectMore = (id: string) => {
     closeMore();
-    if (compact) moreButton.current?.focus();
     if (id === "customise") return setCustomising(true);
     if (id === "reading-settings") return setReadingOpen(true);
+    const rowTool = foldedRowTools(wrap.current, rowFolded).find((tool) => rowToolKey(tool) === id);
+    if (rowTool) return rowTool.click();
     arranged.more.find((a) => a.id === id)?.onSelect();
   };
   const context = <ContextButton place={place} editable={editable} hide={hideContext} onAction={onContextAction ?? (() => undefined)} />;
@@ -309,66 +381,18 @@ export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], f
     return () => toolbar.removeEventListener("ductura:customise-toolbar", openCustomise);
   }, []);
 
-  useEffect(() => {
-    if (compact) return;
-    setMobileOpen(false);
-    setMobileTop(null);
-  }, [compact]);
-
-  useEffect(() => {
-    if (!compact || mobileTop === null) return;
-    const frame = requestAnimationFrame(() => overflow.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus());
-    return () => cancelAnimationFrame(frame);
-  }, [compact, mobileTop]);
-
   return (
     <>
-    <div ref={wrap} className={styles.wrap} data-look={prefs.look} data-compact={compact || undefined} data-show-more={arranged.more.length > 0}>
+    <div ref={wrap} className={styles.wrap} data-look={prefs.look} data-show-more={arranged.more.length + rowFolded.length > 0}>
       <EditorToolbar groups={drawn} label={label} />
-      {compact ? (
-          <div ref={overflow} id={overflowId} className={styles.overflow} role="dialog" aria-label={t.more} popover="auto"
-            style={{ insetBlockStart: mobileTop ?? 0 }}
-            onToggle={(event) => {
-              const open = event.currentTarget.matches(":popover-open");
-              setMobileOpen(open);
-              if (!open) setMobileTop(null);
-            }}
-            onClick={(event) => {
-              if (!event.currentTarget.matches(":popover-open") || !(event.target instanceof Element)) return;
-              if (event.target.closest('[data-find-open], [data-print-open], [role="menuitem"]:not([aria-disabled="true"]), [data-tool="focus"]')) {
-                closeMore();
-                if (!event.target.closest('[data-find-open]')) moreButton.current?.focus();
-              }
-            }}
-            onKeyDown={(event) => {
-              if (event.key !== "Escape" || event.defaultPrevented) return;
-              event.preventDefault();
-              closeMore();
-              moreButton.current?.focus();
-            }}>
-            <div className={styles.overflowContent}>
-              {moreItems.map((item) => <Button key={item.id} tone="quiet" disabled={item.disabled} onClick={() => selectMore(item.id)}>{item.label}</Button>)}
-              <CloseToolbarOverflow.Provider value={closeMore}>
-                <ToolbarMenuLayer.Provider value={menuLayer}>
-                  {context}
-                  {overflowTools}
-                </ToolbarMenuLayer.Provider>
-              </CloseToolbarOverflow.Provider>
-            </div>
-            <div ref={setMenuLayer} />
-          </div>
-      ) : (
-        <>
-          {context}
-          <ContextMenu anchor={moreAt} entries={moreItems.map((item): MenuEntry => ({ kind: "item", ...item }))}
-            label={t.more} onClose={closeMore} onSelect={selectMore} />
-        </>
-      )}
+      {context}
+      <ContextMenu anchor={moreAt} entries={moreItems.map((item): MenuEntry => ({ kind: "item", ...item }))}
+        label={t.more} onClose={closeMore} onSelect={selectMore} />
       {tip}
       <ReadingSettingsDialog open={readingOpen} store={readingStore()} onClose={() => setReadingOpen(false)} />
       <CustomiseToolbarDialog open={customising} groups={groups} prefs={prefs} intro={intro} onChange={onPrefs} onClose={() => setCustomising(false)} />
     </div>
-    {!compact && overflowTools}
+    {overflowTools}
     </>
   );
 }

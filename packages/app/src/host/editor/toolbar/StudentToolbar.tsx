@@ -45,10 +45,13 @@ import { useStudentToast } from "../../student/toast/StudentToasts";
 import { formulaToolsOf, useFormulaHost } from "../formula/FormulaHost";
 import { formulaHostHr } from "../formula/messages.hr";
 import { useCodeBlockHost } from "../code-block/CodeBlockHost";
+import { useRichBlocks } from "../rich-blocks/RichBlocksHost";
 import { codeBlockHr } from "../code-block/messages.hr";
 import { useTableHost } from "../table/TableHost";
 import { tableHr } from "../table/messages.hr";
 import { useImageHost } from "../image/ImageHost";
+import { useInsertBlocks } from "../insert-blocks/InsertBlocksHost";
+import { insertBlocksHr } from "../insert-blocks/messages.hr";
 import { imageHostHr } from "../image/messages.hr";
 import { profileById, DEFAULT_PROFILE_ID, type RuleProfile } from "../rules/profiles";
 import { SkeletonDialog } from "../areas/skeleton/SkeletonDialog";
@@ -79,6 +82,8 @@ import { selectionToFootnote, selectionToFootnoteHr } from "../footnote/selectio
 import { moveSentenceFromMenu, sentenceMenuHr } from "../sentence/sentence-menu";
 import { insertPhrase } from "../phrases/phrases";
 import { PhrasesDialog } from "../phrases/PhrasesDialog";
+import { CLEAN_TOGGLE_EVENT, listenCleanKey } from "./clean-key";
+import { useToolbarActionRequest } from "./palette-request";
 import { listenCommentKey } from "./comment-key";
 import { applyLink, linkActive, linkAvailable, removeLink } from "../link/link-commands";
 import { LinkDialog } from "../link/LinkDialog";
@@ -87,9 +92,15 @@ import { MOBILE_MORE } from "./quick-tools";
 import { canStep, DEFAULT_ZOOM, loadZoom, saveZoom, snapZoom, stepZoom, zoomPercent, zoomToast } from "./text-size";
 import { MobileQuickBar, ToolbarMenuLayer } from "./ToolbarBehaviour";
 import { ToolbarBookmarks } from "./ToolbarBookmarks";
+import { anchorBox } from "./toolbar-fit";
 import { ToolbarCounters } from "./ToolbarCounters";
 import type { BlockStyle, ToolbarCommands, ToolbarState } from "./toolbar-model";
 import { DEFAULT_PREFS, loadPrefs, savePrefs, type ToolbarPrefs } from "./toolbar-prefs";
+import { dialogOffered, requestDialog } from "../../../../../../src/components/editor/commands/dialog-request";
+import { requestImportText } from "../import-text/import-text-request";
+import { importHostHr } from "../import/messages.hr";
+import { marksHr } from "../marks/messages.hr";
+import { keepPageEstimate, readPageEstimate, watchPageEstimate } from "../marks/page-estimate";
 import { currentShell, readClean, setClean, setShell, shellItems, spellingItems, typoItem, viewItems } from "./view-menu";
 import { goToNext, menuState, toggleSpelling } from "@/components/editor/spelling";
 import { editorSpellingHr } from "@/components/editor/spelling/messages.hr";
@@ -126,11 +137,12 @@ async function copyWorkText(editor: Editor | null): Promise<boolean> {
 /** What the toast says after "Stavi tekst rada u međuspremnik" (prototype ACT.copy). */
 export const copyToastText = (ok: boolean): string => ok ? toolbarBehaviourHr.copyDone : toolbarBehaviourHr.copyFailed;
 
-/** The "Izvezi" menu: the print preview, then the copy (prototype toolbar2: Pregled ispisa before Kopiraj). */
+/** The "Izvezi" menu in the prototype's order (features.js menu-export): Word, the print preview, then the copy. */
 export function exportMenuItems(editor: Editor | null): { id: string; label: string; disabled?: boolean }[] {
   return [
+    { id: "docx", label: t.toolbar.exportItems.docx },
     { id: "print", label: t.toolbar.exportItems.print },
-    { id: "copy", label: t.toolbar.exportItems.copy, disabled: !editor || editor.isDestroyed },
+    { id: "copy", label: editorCommandsHr.exportCopy, disabled: !editor || editor.isDestroyed },
   ];
 }
 
@@ -265,10 +277,13 @@ function useEditorFocused(editor: Editor | null): boolean {
 type Item = { id: string; label: string; disabled?: boolean; /** The reason an item is off, shown beside it. */ hint?: string };
 type MenuRow = Item | Extract<MenuEntry, { kind: "heading" | "separator" }>;
 
+/** ED-CIJELI (features.js "Uvoz postojećeg teksta"): the prototype's name of the import dialog. */
+const importTextLabel = "Uvoz postojećeg teksta";
+
 /** ED-44 (P2-16): the prototype's "Umetni" items the host cannot insert yet; shown, never hidden (Val 6). */
 export const PENDING_INSERTS = ["phrase", "variant"] as const;
 /** The prototype's order of "Umetni"; the host's own items not in the prototype follow. */
-const INSERT_ORDER = ["cite", "newSource", "table", "image", "footnote", "xref", "formula", "inlineFormula", "chem", "codeBlock", "hole", "phrase", "variant"];
+const INSERT_ORDER = ["cite", "newSource", "table", "image", "footnote", "xref", "formula", "inlineFormula", "chem", "codeBlock", "box", "language", "hole", "importText", "phrase", "variant", "pageBreak"];
 
 /** The host's insert items with the prototype's pending ones put in their place, disabled and marked "nedostupno". */
 export function withPendingInserts(items: readonly Item[]): Item[] {
@@ -295,7 +310,8 @@ function Menu({ label, tool, items, onSelect, quick }: {
       <Button tone="quiet" aria-haspopup="menu" aria-expanded={anchor !== null} aria-label={`${label} ▾`} data-tool={tool} title={label}
         // The button takes the focus (Safari leaves it on the text): the menu hands it back there, and a scroll of
         // the sheet, which does not hold the button, leaves the menu open.
-        onClick={(e) => { const b = e.currentTarget.getBoundingClientRect(); e.currentTarget.focus({ preventScroll: true }); setAnchor({ x: b.left, y: b.bottom }); }}>{label} ▾</Button>
+        // Folded into Više, the menu opens under Više (anchorBox).
+        onClick={(e) => { const b = anchorBox(e.currentTarget); e.currentTarget.focus({ preventScroll: true }); setAnchor({ x: b.left, y: b.bottom }); }}>{label} ▾</Button>
       {quick ? createPortal(menu, document.body) : layer ? createPortal(menu, layer) : menu}
     </>
   );
@@ -321,6 +337,12 @@ function useEditorSnapshot(editor: Editor | null) {
   return state;
 }
 
+/** Answers the palette's "Diktiraj" while the speech control offers dictation. */
+function DictationRequest({ toggle }: { toggle?: () => void }) {
+  useToolbarActionRequest("dictate", () => toggle?.(), !!toggle);
+  return null;
+}
+
 /** The student's toolbar, bound to the local document. */
 export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnoteDialog, confirmedWorkSchemaVersion, skeletonProfile, trailingTools, openHelp, openCommands }: {
   workPartsKey: string; assignmentId?: string; documentId?: string; footnoteDialog?: FootnoteDialogComponent; confirmedWorkSchemaVersion?: number;
@@ -340,6 +362,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   const workTools = formulaToolsOf(workProfile);
   const formula = useFormulaHost(editor, confirmedWorkSchemaVersion, workTools);
   const code = useCodeBlockHost(editor, confirmedWorkSchemaVersion);
+  const richBlocks = useRichBlocks(editor, confirmedWorkSchemaVersion);
   // ED-84: Tablica, v4 radovi samo.
   const table = useTableHost(editor, confirmedWorkSchemaVersion);
   // F4-PM2-R05: Slika, v4 radovi samo; the work is the one in the address.
@@ -376,10 +399,15 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   // ED-133: "List podijeljen na stranice", in the faculty's page format.
   const [paged, setPaged] = useState(false);
   useEffect(() => { setPaged(readPaged()); return watchPaged(setPaged); }, []);
+  // "Procjena stranica u rubu" is an item of Prikaz in the prototype (toolbar2.js 124), not a menu of its own.
+  const [pageEstimate, setPageEstimate] = useState(false);
+  useEffect(() => { setPageEstimate(readPageEstimate()); return watchPageEstimate(setPageEstimate); }, []);
   const pageFormat = useMemo(() => pageFormatOf(workProfile ?? profileById(DEFAULT_PROFILE_ID) ?? null), [workProfile]);
   const writeOk = live(editor) && state.editable;
   useWorkPartLinks(editor, writeOk, openWorkParts);
   const toast = useStudentToast();
+  // ED-CIJELI: Tablica, Prijelom stranice, Inačica odlomka and Marker (v4 works; grey with the reason elsewhere).
+  const blocks = useInsertBlocks(editor, confirmedWorkSchemaVersion, toast);
   const startComment = () => {
     if (!live(editor)) return;
     if (editor.state.selection.empty) { toast(toolbarBehaviourHr.commentNeedsSelection); return; }
@@ -422,9 +450,28 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   // "Čisti tekst": read after mount, as the shell theme is.
   const [clean, setCleanText] = useState(false);
   useEffect(() => { const on = readClean(document.documentElement, localStore); setCleanText(on); setClean(document.documentElement, localStore, on); }, []);
+  // ED-CIJELI (text2.js t2Clean): Ctrl+Alt+H and the palette's "Čisti tekst" switch it with the toast the prototype gives.
+  const toggleClean = useCallback(() => {
+    const next = setClean(document.documentElement, localStore, !readClean(document.documentElement, localStore));
+    setCleanText(next);
+    toast(next ? toolbarBehaviourHr.cleanOn : toolbarBehaviourHr.cleanOff);
+  }, [toast]);
   // ED-71: "Sadržaj na listu", kept for this person and work (sheet-toc); off on the server's markup.
   const tocKey = sheetTocKeyOf(workPartsKey);
   const sheetToc = useSyncExternalStore(subscribeSheetToc, () => readSheetToc(tocKey), () => false);
+  useToolbarActionRequest("sheetToc", () => setSheetToc(tocKey, !sheetToc));
+  // toolbar2.js CMD: the next and the previous change since the last send, from Uredi and from the palette.
+  const stepChange = useCallback((direction: 1 | -1) => {
+    if (!documentId || !editor || editor.isDestroyed || changePending.current) return;
+    changePending.current = true;
+    void goToNextSubmittedChange(editor, documentId, direction)
+      .then((message) => { if (message) toast(message); })
+      .finally(() => { changePending.current = false; });
+  }, [documentId, editor, toast]);
+  useToolbarActionRequest("nextChange", () => stepChange(1), !!editor && !!documentId);
+  useToolbarActionRequest("prevChange", () => stepChange(-1), !!editor && !!documentId);
+  // The palette's "Posebni znak" opens the same dialog as the Umetni menu's item.
+  useToolbarActionRequest("characters", () => setDialog("characters"), writeOk);
   // ED-99: "Tipografija dok tipkam", on until switched off; the server's markup shows it on.
   const typo = useSyncExternalStore(subscribeTypingTypography, () => typingTypographyOn(), () => true);
   // ED-PRAVOPIS: read on every switch, load or dictionary change; the count is read with the editor's state.
@@ -439,6 +486,13 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     ...(writeOk && v3.openInsert ? { fusnota: () => v3.openInsert?.("footnote"), ref: () => v3.openInsert?.("crossReference") } : {}),
     ...(writeOk ? { fraza: () => setDialog("phrases") } : {}),
   });
+  useEffect(() => {
+    if (!writeOk) return;
+    const onEvent = (event: Event) => { event.preventDefault(); toggleClean(); };
+    document.addEventListener(CLEAN_TOGGLE_EVENT, onEvent);
+    const stop = listenCleanKey(toggleClean);
+    return () => { document.removeEventListener(CLEAN_TOGGLE_EVENT, onEvent); stop(); };
+  }, [writeOk, toggleClean]);
   useEffect(() => {
     if (!editor || editor.isDestroyed) return;
     return registerEditorToolbarActions(editor, {
@@ -467,10 +521,16 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
       ? [{ id: "chem", label: formulaHostHr.insertChem, disabled: !writeOk || !formula.chem.enabled, hint: formula.chem.enabled ? undefined : formula.chem.reason }]
       : []),
     { id: "codeBlock", label: code.inBlock ? codeBlockHr.edit : codeBlockHr.insert, disabled: !writeOk || !code.availability.enabled, hint: code.availability.enabled ? undefined : code.availability.reason },
+    // ED-CIJELI (C-56, C-67): Okvir and Strani jezik, disabled with the reason on a work that is not v4.
+    ...richBlocks.items.map((i) => ({ ...i, disabled: i.disabled || !writeOk })),
     { id: "image", label: imageHostHr.insert, disabled: !writeOk || !image.availability.enabled, hint: image.availability.enabled ? undefined : image.availability.reason },
+    // Tablica and Inačica odlomka are main's own items above and below (TableHost, paragraph-tools); only Prijelom stranice is added here.
+    ...blocks.items.filter((i) => i.id === "pageBreak").map((i) => ({ ...i, disabled: i.disabled || !writeOk, label: insertBlocksHr.pageBreak })),
     { id: "hole", label: t.toolbar.insertItems.hole, disabled: !writeOk },
+    { id: "importText", label: importTextLabel, disabled: !writeOk, ...(writeOk ? {} : { hint: "Rad se ne može uređivati." }) },
+    ...(dialogOffered("import") ? [{ id: "importFile", label: importHostHr.open, disabled: !writeOk }] : []),
     { id: "phrase", label: t.toolbar.insertItems.phrase, disabled: !writeOk },
-    { id: "variant", label: t.toolbar.insertItems.variant, disabled: !writeOk || confirmedWorkSchemaVersion !== 4 },
+    { id: "variant", label: t.toolbar.insertItems.variant, disabled: !writeOk || confirmedWorkSchemaVersion !== 4, hint: confirmedWorkSchemaVersion === 4 ? undefined : insertBlocksHr.disabledSchema },
     // ED-127: the prototype's acLink and acLinkDel; v4 works only, as the mark is there only.
     // Whether the caret is in a link is read on the click: the snapshot does not follow the caret.
     { id: "link", label: linkHr.insert, disabled: !writeOk || !linkAvailable(editor), hint: linkAvailable(editor) ? undefined : linkHr.unavailable },
@@ -517,6 +577,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     { id: "readingSettings", label: readingSettingsHr.menu },
     { kind: "heading", label: "Na zaslonu" },
     ...viewItems(clean, sheetToc),
+    ...(dialogOffered("marks") ? [{ id: "viewMarks", label: marksHr.legend.open }] : []),
+    { id: "viewPageEstimate", label: `${pageEstimate ? "✓ " : ""}${marksHr.pages.toggle}` },
     { id: "viewFocus", label: toolbarBehaviourHr.barFocus, hint: "Ctrl+." },
     { id: "viewDiff", label: toolbarBehaviourHr.viewDiff, disabled: !editor || !documentId },
     { id: "viewHistory", label: toolbarBehaviourHr.viewHistory },
@@ -527,6 +589,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     { kind: "heading", label: "Pisanje" },
     { id: "citationSettings", label: workPartsMessages.citationTitle },
     typoItem(typo),
+    ...(dialogOffered("rules") ? [{ id: "viewRules", label: editorCommandsHr.rules, hint: editorCommandsHr.rulesHint }] : []),
     ...spellingItems(spelling ? menuState(spelling, editor) : null, editorSpellingHr.next),
     { kind: "heading", label: "Traka" },
     { id: "customise", label: toolbarBehaviourHr.customise },
@@ -556,11 +619,16 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         else if (id === "formula" || id === "inlineFormula") formula.open(id === "formula" ? "block" : "inline");
         else if (id === "chem") formula.openChem();
         else if (id === "codeBlock" && writeOk) code.open(code.inBlock);
+        else if ((id === "box" || id === "language") && writeOk) richBlocks.open(id);
         else if (id === "image" && writeOk) image.open();
         else if (id === "table" && writeOk) table.open();
         else if (id === "skeleton" && writeOk) setDialog("skeleton");
+        else if (id === "pageBreak") blocks.run(id);
         else if (id === "hole") insertHole(editor);
         else if (id === "phrase" && writeOk) setDialog("phrases");
+        // Codex review of 1724e833: "Uvoz postojećeg teksta" is an item of Umetni, so Umetni opens it.
+        else if (id === "importText" && writeOk) requestImportText();
+        else if (id === "importFile" && writeOk) requestDialog("import");
         else if (id === "variant" && live(editor)) {
           toast(addParagraphVariant(editor) ? "Nova inačica je ispod. Pišite je drukčije pa odaberite bolju." : "Postavite kursor u odlomak s tekstom.");
         }
@@ -574,13 +642,14 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         else if (id === "unlink" && writeOk && editor) { if (removeLink(editor)) toast(linkHr.removed); else toast(linkHr.noLink, "error"); }
       }} />
       <SpeechControls reading={false} editable={writeOk} getText={() => ""} onPhrase={(phrase) => { insertDictatedPhrase(editor, phrase); }}
-        renderDictation={(dictation) => <Menu label="Uredi" tool="convert"
+        renderDictation={(dictation) => <><DictationRequest toggle={dictation?.toggle} /><Menu label="Uredi" tool="convert"
           quick={quickSubmenu?.id === "edit" ? { anchor: quickSubmenu.anchor, close: () => setQuickSubmenu(null) } : undefined}
           items={[
           ...edit,
           ...(dictation ? [{ id: "dictate", label: dictation.label, hint: "pišite govorom" }] : []),
           { id: "self-note", label: statusHostHr.selfNote.open, hint: "za sljedeći put", disabled: !assignmentId },
           { id: "next-change", label: "Sljedeća promjena", hint: "od zadnjeg slanja", disabled: !editor || !documentId },
+          { id: "prev-change", label: "Prethodna promjena", hint: "od zadnjeg slanja", disabled: !editor || !documentId },
           { id: "history", label: toolbarBehaviourHr.viewHistory },
         ]} onSelect={(id) => {
         if (id === "find") openFind?.();
@@ -599,12 +668,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         }
         else if (id === "dictate") dictation?.toggle();
         else if (id === "self-note" && assignmentId) requestSelfNote(assignmentId);
-        else if (id === "next-change" && documentId && editor && !editor.isDestroyed && !changePending.current) {
-          changePending.current = true;
-          void goToNextSubmittedChange(editor, documentId)
-            .then((message) => { if (message) toast(message); })
-            .finally(() => { changePending.current = false; });
-        }
+        else if (id === "next-change") stepChange(1);
+        else if (id === "prev-change") stepChange(-1);
         else if (id === "keep-variant" || id === "ask-variant") editVariant(id === "keep-variant");
         else if (id === "toQuote" && live(editor) && !selectionToQuote(editor)) toast("Označite citat unutar jednog odlomka.");
         else if (id === "fromQuote" && live(editor) && !quoteToParagraph(editor)) toast("Postavite kursor u blok-citat.");
@@ -618,7 +683,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
           const moved = moveSentenceFromMenu(editor, id === "sentenceUp" ? "up" : "down");
           if (moved !== "done") toast(sentenceMenuHr[moved]);
         }, 0);
-      }} />} />
+      }} /></>} />
       {/* ED-101: what still waits in the text, and "Pošalji mentoru" with the list before sending. */}
       <ToolbarCounters editor={editor} assignmentId={assignmentId} />
       {/* ED-34 (P2-9): "Traži" as in the prototype's bar, also on a submitted work; it opens the row Ctrl+F opens. */}
@@ -643,8 +708,11 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         else if (id === "draftStructure") setDialog("structure");
         else if (id === "viewDiff") setDialog("diff");
         else if (id === "viewPrint") askPrintPreview();
-        else if (id === "cleanText") setCleanText(setClean(document.documentElement, localStore, !clean));
+        else if (id === "cleanText") toggleClean();
         else if (id === "viewToc") setSheetToc(tocKey, !sheetToc);
+        else if (id === "viewRules") requestDialog("rules");
+        else if (id === "viewMarks") requestDialog("marks");
+        else if (id === "viewPageEstimate") keepPageEstimate(!pageEstimate);
         else if (id === "viewTypo") toast(setTypingTypography(!typo) ? toolbarBehaviourHr.typoOn : toolbarBehaviourHr.typoOff);
         else if (id === "spellToggle") { const c = activeSpelling(); if (c) toast(toggleSpelling(c)); }
         else if (id === "spellNext") { const c = activeSpelling(); if (c && editor && !editor.isDestroyed) toast(goToNext(editor, c)); }
@@ -656,8 +724,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         else if (id === "dark" || id === "light") setSheetTheme(id);
       }} />
       <Menu label={t.toolbar.export} tool="export" items={[
-        { id: "docx", label: t.toolbar.exportItems.docx, disabled: !documentId },
-        ...exportMenuItems(editor), latexMenuItem(editor, confirmedWorkSchemaVersion, latexStyle),
+        ...exportMenuItems(editor).map((item) => (item.id === "docx" ? { ...item, disabled: !documentId } : item)), latexMenuItem(editor, confirmedWorkSchemaVersion, latexStyle),
       ]}
         onSelect={(id) => {
           if (id === "docx") askWordDownload();
@@ -767,8 +834,10 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
       {v3.dialog}
       {formula.dialog}
       {code.dialog}
+      {richBlocks.dialog}
       {table.dialog}
       {image.ui}
+      {blocks.dialog}
     </>
   );
 }

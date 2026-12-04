@@ -8,12 +8,16 @@
 export type SourceTag = "mandatory" | "recommended";
 
 export type ListedSource = {
+  /** The source's id in the work, when the host lists the work's own sources (its proofs are drawn by it). */
+  readonly id?: string;
   /** The entry as written into the bibliography; one source, one entry. */
   readonly entry: string;
   readonly cited: boolean;
   readonly tag?: SourceTag;
   /** Cited in the chapter under the cursor; only set while the list is scoped to the chapter. */
   readonly here?: boolean;
+  /** How many times the source is cited in the work ("1×" in the prototype's row); none when not set. */
+  readonly uses?: number;
 };
 
 export type LiteratureSummary = {

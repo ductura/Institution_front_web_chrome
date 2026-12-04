@@ -85,6 +85,52 @@ describe("the checks", () => {
     expect(notes).toEqual(expect.arrayContaining(["ref:missing:7.2", "ref:first", "str:single", "str:empty"]));
   });
 
+  it("ED-CIJELI B41: names a missing introduction and conclusion and a chapter with text and no citation", () => {
+    const notes = (inputs: BlockInput[]) => runChecks(reviewDocOf(inputs), ["str"]).map((f) => f.note);
+    expect(notes([h("Analiza"), p("Tekst bez navoda u poglavlju.", "a")])).toEqual(expect.arrayContaining(["noIntro", "noConclusion", "noCite"]));
+    expect(notes([h("Uvod"), p("Tekst.", "u"), h("Analiza"), p("Tekst s navodom.", "a", 1), h("Zaključak"), p("Kraj.", "z")])).toEqual([]);
+    expect(notes([])).toEqual([]);
+  });
+
+  it("ED-CIJELI B41: scope against the task range, abstract and keyword counts", () => {
+    const base = [h("Uvod"), p(words(10), "u", 1), h("Zaključak"), p(words(10), "z", 1)];
+    const run = (inputs: BlockInput[], range: { min: number | null; max: number | null } | null) => {
+      const found = runChecks(reviewDocOf(inputs), ["str"], { wordRange: range });
+      return found.map((f) => detailOf(f));
+    };
+    expect(run(base, { min: 100, max: null })).toEqual([expect.stringContaining("Rad ima 78 riječi manje")]);
+    expect(run(base, { min: null, max: 15 })).toEqual([expect.stringContaining("više od zadanog")]);
+    expect(run(base, { min: 10, max: 500 })).toEqual([]);
+    expect(run(base, null)).toEqual([]);
+    expect(run([h("Sažetak"), p(words(20), "s", 1), ...base], null)).toEqual([expect.stringContaining("Sažetak ima 20 riječi")]);
+    expect(run([...base, p("Ključne riječi: a, b", "k")], null)).toEqual([expect.stringContaining("Ključnih riječi je 2")]);
+    expect(run([...base, p("Ključne riječi: a, b, c", "k")], null)).toEqual([]);
+    const fig = (titled: boolean): BlockInput => ({ kind: "other", text: "", id: "t1", figure: { kind: "table", titled, sourced: false } });
+    expect(run([...base, fig(false)], null)).toEqual([expect.stringContaining("Tablica nema naslov")]);
+    expect(run([...base, fig(true)], null)).toEqual([]);
+  });
+
+  it("ED-CIJELI D60: finds a claim without a source, an undefined term, a bare abbreviation and a missing transition", () => {
+    expect(only("claim", [p("Istraživanja pokazuju da je tako.", "a")])).toHaveLength(1);
+    expect(only("claim", [p("Istraživanja pokazuju da je tako (Autor 2020).", "a")])).toHaveLength(0);
+    expect(only("term", [p("To je tzv. „kružna ekonomija” u praksi.", "a")])).toHaveLength(1);
+    expect(only("term", [p("„Kružna ekonomija”, odnosno ponovna uporaba, je cilj.", "a")])).toHaveLength(0);
+    expect(only("abbr", [p("Zakon ZGO vrijedi.", "a")])).toHaveLength(1);
+    expect(only("abbr", [p("Zakon o gradnji (ZGO) vrijedi. ZGO se primjenjuje.", "a")])).toHaveLength(0);
+    expect(only("abbr", [p("Članice EU slažu se.", "a")])).toHaveLength(0);
+    const away = reviewDocOf([h("Uvod"), p("Kompostiranje donosi koristi kućanstvima jer smanjuje količinu otpada koji svakodnevno završava na odlagalištu izvan grada.", "a"), p("Turistička ponuda obalnih mjesta zadnjih godina raste zahvaljujući novim hotelima, restoranima i brojnim sportskim sadržajima.", "b")]);
+    expect(runChecks(away, ["trans"])).toHaveLength(1);
+    const linked = reviewDocOf([h("Uvod"), p("Kompostiranje donosi koristi kućanstvima jer smanjuje količinu otpada koji svakodnevno završava na odlagalištu izvan grada.", "a"), p("Također, kompostiranje postupno mijenja navike stanovnika, a ujedno i njihov odnos prema svakodnevnom otpadu.", "b")]);
+    expect(runChecks(linked, ["trans"])).toHaveLength(0);
+  });
+
+  it("ED-CIJELI D65: flags a table or figure mentioned before the one before it", () => {
+    const doc = reviewDocOf([h("Uvod"), p("Vidi Tablicu 1. Zatim Tablica 3 i Slika 1.", "a")]);
+    const notes = runChecks(doc, ["ref"]).map((f) => f.note);
+    expect(notes).toEqual(["order:table:3"]);
+    expect(detailOf(runChecks(doc, ["ref"])[0]!)).toBe("Tablica 3 spomenuta je prije prethodne tablice.");
+  });
+
   it("gives every finding a stable id that does not depend on an index of the list", () => {
     const first = runChecks(work, null);
     expect(new Set(first.map((f) => f.id)).size).toBe(first.length);

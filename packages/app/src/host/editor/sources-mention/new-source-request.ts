@@ -10,10 +10,16 @@ import { requestCiteAtCaret } from "@/components/editor/triggers/TriggerPopover"
 
 export const NEW_SOURCE_REQUEST = "ductura:source-new";
 
-/** Asks the open work's quick source dialog to open; false when nothing on the page took it. */
-export function requestNewSource(target: EventTarget = document): boolean {
-  return !target.dispatchEvent(new CustomEvent(NEW_SOURCE_REQUEST, { cancelable: true }));
+/**
+ * Asks the open work's quick source dialog to open; false when nothing on the page took it.
+ * ED-CIJELI (prototype sources2.js scan): `identifier` (a scanned ISBN) fills the quick source's identifier field.
+ */
+export function requestNewSource(target: EventTarget = document, identifier?: string, prefill?: NewSourcePrefill): boolean {
+  return !target.dispatchEvent(new CustomEvent<{ identifier?: string; prefill?: NewSourcePrefill }>(NEW_SOURCE_REQUEST, { cancelable: true, detail: { identifier, prefill } }));
 }
+
+/** ED-CIJELI (r.524, prototype text2.js t2NewSrc): the author and year of a citation typed as text, filled into the new source. */
+export type NewSourcePrefill = { author: string; year?: number };
 
 /**
  * Runs Navod or Novi izvor for `editor`. It waits until the menu that asked has closed and given the focus back,
@@ -30,4 +36,21 @@ export function insertSourceAction(editor: Editor, id: "cite" | "newSource", tar
     } else taken = requestNewSource(target);
     if (!taken) requestPanel("sources", target);
   }, 0);
+}
+
+export const EDIT_SOURCE_REQUEST = "ductura:source-edit";
+
+/** Asks the open Literatura list to open the edit form of a source; false when no list is listening. */
+export function requestEditSource(sourceId: string, target: EventTarget = document): boolean {
+  return !target.dispatchEvent(new CustomEvent<{ sourceId: string }>(EDIT_SOURCE_REQUEST, { cancelable: true, detail: { sourceId } }));
+}
+
+/**
+ * ED-CIJELI (C-23, prototype srcEdit "Dopuni"): opens the edit form of a source. The Literatura panel is opened
+ * first when its list is not on the page yet, and the request is repeated once it is there.
+ */
+export function openSourceEdit(sourceId: string, target: EventTarget = document): void {
+  if (requestEditSource(sourceId, target)) return;
+  requestPanel("sources", target);
+  setTimeout(() => { requestEditSource(sourceId, target); }, 150);
 }

@@ -1,5 +1,6 @@
 export const workMessagesHr = {
   heading: "Poruke",
+  fresh: "novo",
   count: "Poruke ({total})",
   shown: "Prikazano zadnjih {shown} od {total} poruka.",
   loading: "Učitavam poruke…",

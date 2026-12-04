@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { createEditorExtensionsV3, createEditorExtensionsV4 } from "@/editor";
 
 import { textMenuEntries } from "../toolbar/context-menu-model";
+import { requestedAction, requestSelectionAction } from "./selection-action-event";
 import { TextMenu } from "./TextMenu";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -74,6 +75,26 @@ describe("TextMenu", () => {
     expect(editor!.state.doc.textContent).toBe("Izmišljena [?] rečenica o vrtu.");
   });
 
+  it("opens at the caret for Shift+F10, which reports the shift key but no pointer position (ED-CIJELI)", async () => {
+    await mount();
+    select(12, 12);
+    const event = await rightClick({ shiftKey: true });
+    expect(event.defaultPrevented).toBe(true);
+    expect(item("Za provjeru")).toBeDefined();
+  });
+
+  it("runs an action asked for by Uredi or the palette on the selection (ED-CIJELI)", async () => {
+    await mount();
+    select(12, 20);
+    let taken = false;
+    await act(async () => { taken = requestSelectionAction("toQuote"); });
+    expect(taken).toBe(true);
+    const quotes: string[] = [];
+    editor!.state.doc.descendants((n) => { if (n.type.name === "quote") quotes.push(n.textContent); });
+    expect(quotes).toEqual(["rečenica"]);
+    expect(requestedAction(new CustomEvent("x", { detail: "cut" }))).toBeNull();
+  });
+
   it("offers both chart types when opening the menu with a V4 table selected", async () => {
     await mount(true, 4);
     const at = editor!.state.doc.content.size;
@@ -92,7 +113,7 @@ describe("TextMenu", () => {
 
   it("keeps the browser's menu on Shift and in a work that cannot be written in", async () => {
     await mount();
-    expect((await rightClick({ shiftKey: true })).defaultPrevented).toBe(false);
+    expect((await rightClick({ shiftKey: true, clientX: 30, clientY: 40 })).defaultPrevented).toBe(false);
     expect(menu()).toBeNull();
     act(() => root?.unmount()); root = null; editor?.destroy();
     await mount(false);

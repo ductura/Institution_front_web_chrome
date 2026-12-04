@@ -55,11 +55,12 @@ test("at 390 px every toolbar target is at least 44 × 44 px", async ({ page }) 
   await openEditor(page, 390);
   // The block style is one select now (the prototype's #blockStyle): a target of the bar like the buttons,
   // so the bar has undo, redo and the select where it had undo, redo and four style buttons.
-  const toolbar = page.getByRole("toolbar").first();
-  const bar = await sizes(toolbar.locator("button, select"));
+  // ED-CIJELI: the phone bar folds by weight into Više as the prototype's fit() at every width; what stays is one row.
+  const row = page.locator("[data-student-tools]");
+  const bar = await sizes(row.locator("button, select"));
   expect(bar.length).toBeGreaterThan(2);
-  expect(bar.map((b) => b.name)).toEqual(expect.arrayContaining(["Stil odlomka"]));
-  await expect.poll(() => toolbar.evaluate((el) => {
+  expect(bar.map((b) => b.name)).toEqual(expect.arrayContaining(["Stil odlomka", "Više"]));
+  await expect.poll(() => row.evaluate((el) => {
     const buttons = [...el.querySelectorAll("button, select")].filter((b) => b.getClientRects().length > 0);
     const boxes = buttons.map((b) => b.getBoundingClientRect());
     return {
@@ -67,42 +68,36 @@ test("at 390 px every toolbar target is at least 44 × 44 px", async ({ page }) 
       overflow: Math.max(...boxes.map((b) => b.right)) > window.innerWidth,
     };
   })).toEqual({ wraps: false, overflow: false });
-  await toolbar.getByRole("button", { name: "Više", exact: true }).click();
-  const mobile = page.getByRole("dialog", { name: "Više", exact: true });
-  await expect(mobile).toBeVisible();
-  const menus = await sizes(mobile.locator('button[aria-haspopup="menu"]'));
-  expect(menus.map((m) => m.name)).toEqual(expect.arrayContaining(["Izvezi ▾"]));
-  const small = [...bar, ...await sizes(mobile.getByRole("button"))].filter((s) => s.width < 43.5 || s.height < 43.5);
-  expect(small).toEqual([]);
+  expect(bar.filter((s) => s.width < 43.5 || s.height < 43.5)).toEqual([]);
+  await row.getByRole("button", { name: "Više", exact: true }).click();
+  const menu = page.getByRole("menu", { name: "Više", exact: true });
+  await expect(menu).toBeVisible();
+  // Izvezi is folded on a phone and opens its own menu from Više.
+  await menu.getByRole("menuitem", { name: /^Izvezi\b/u }).click();
+  await expect(page.getByRole("menu", { name: "Izvezi", exact: true })).toBeVisible();
+  const items = await sizes(page.getByRole("menu", { name: "Izvezi", exact: true }).getByRole("menuitem"));
+  expect(items.length).toBeGreaterThan(0);
 });
 
-test("phone overflow opens by keyboard, restores focus on Escape and runs Find", async ({ page }) => {
+test("phone Više opens by keyboard, restores focus on Escape, closes outside and runs Find", async ({ page }) => {
   await openEditor(page, 390);
-  const more = page.getByRole("toolbar").first().getByRole("button", { name: "Više", exact: true });
-  const overflow = page.getByRole("dialog", { name: "Više", exact: true });
-  await expect(more).toHaveAttribute("aria-haspopup", "dialog");
-  await expect(more).toHaveAttribute("aria-expanded", "false");
-  await expect(more).toHaveAttribute("aria-controls", /.+/u);
-  const overflowId = (await more.getAttribute("aria-controls"))!;
+  const more = page.locator("[data-student-tools]").getByRole("button", { name: "Više", exact: true });
+  const menu = page.getByRole("menu", { name: "Više", exact: true });
+  await expect(more).toHaveAttribute("aria-haspopup", "menu");
   await more.press("Enter");
-  await expect(overflow).toBeVisible();
-  await expect(overflow).toHaveAttribute("id", overflowId);
-  await expect(more).toHaveAttribute("aria-expanded", "true");
-  await expect(overflow.getByRole("button", { name: /Pomoć/ })).toBeVisible();
-  await expect(overflow.getByRole("button", { name: /Naredbe/ })).toBeVisible();
-  await expect(overflow.getByRole("button", { name: /Pregled ispisa/ })).toBeVisible();
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: /^Naredbe\b/u })).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: /^Traži\b/u })).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(overflow).toBeHidden();
-  await expect(more).toHaveAttribute("aria-expanded", "false");
+  await expect(menu).toBeHidden();
   await expect(more).toBeFocused();
   await more.press("Enter");
-  await expect(more).toHaveAttribute("aria-expanded", "true");
-  await page.mouse.click(1, 1);
-  await expect(overflow).toBeHidden();
-  await expect(more).toHaveAttribute("aria-expanded", "false");
+  await expect(menu).toBeVisible();
+  await page.mouse.click(1, 300);
+  await expect(menu).toBeHidden();
   await more.press("Enter");
-  await overflow.getByRole("button", { name: "Traži", exact: true }).press("Enter");
-  await expect(overflow).toBeHidden();
+  await menu.getByRole("menuitem", { name: /^Traži\b/u }).press("Enter");
+  await expect(menu).toBeHidden();
   await expect(page.locator("[data-find-replace]").getByRole("searchbox")).toBeFocused();
 });
 
@@ -113,14 +108,43 @@ test("the wider toolbar keeps the user's tools at 768, 1100 and 1280 px", async 
   for (const width of [768, 1100, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     await expect(toolbar.getByRole("button", { name: "Kurziv", exact: true })).toHaveCount(0);
-    await expect(page.locator("button[data-tool=export]")).toBeVisible();
-    await expect(page.locator("button[data-command-trigger]")).toBeVisible();
     const more = toolbar.getByRole("button", { name: "Više", exact: true });
     await more.click();
-    await expect(page.getByRole("menu", { name: "Više", exact: true }).getByRole("menuitem", { name: /^Kurziv\b/u })).toBeVisible();
+    const menu = page.getByRole("menu", { name: "Više", exact: true });
+    await expect(menu.getByRole("menuitem", { name: /^Kurziv\b/u })).toBeVisible();
+    // ED-CIJELI: as the prototype's fit(), Izvezi and Naredbe fold into Više before a writing tool: each is on the bar or in Više.
+    for (const [tool, name] of [["export", /^Izvezi\b/u], ["commands", /^Naredbe\b/u]] as const) {
+      if (!(await page.locator(`button[data-tool=${tool}]`).isVisible())) await expect(menu.getByRole("menuitem", { name })).toBeVisible();
+    }
     await page.keyboard.press("Escape");
     await expect(more).toBeFocused();
   }
+});
+
+test("a row tool folded into Više still opens from there, under Više", async ({ page }) => {
+  await openEditor(page, 660);
+  const toolbar = page.getByRole("toolbar").first();
+  const more = toolbar.getByRole("button", { name: "Više", exact: true });
+  // ED-CIJELI: Fokus is the least needed tool of the prototype's row (TL weight 15): the first to fold.
+  await expect(page.locator("[data-student-tools] button[data-tool=focus]")).toBeHidden();
+  const folded = await page.locator("[data-student-tools] [data-folded]").evaluateAll((tools) => tools.map((t) => t.getAttribute("data-tool")));
+  // Izvezi (28) folds right after the lists and before any writing tool, so at this width it is in Više too.
+  expect(folded).toEqual(expect.arrayContaining(["focus", "export"]));
+  await more.click();
+  await page.getByRole("menu", { name: "Više", exact: true }).getByRole("menuitem", { name: /^Izvezi\b/u }).click();
+  const view = page.getByRole("menu", { name: "Izvezi", exact: true });
+  await expect(view).toBeVisible();
+  // It opens under Više (kept inside the window), not at the corner of the page where the folded button has no box.
+  const [moreBox, viewBox] = [await more.boundingBox(), await view.boundingBox()];
+  expect(viewBox!.y).toBeGreaterThanOrEqual(moreBox!.y + moreBox!.height - 2);
+  expect(viewBox!.x).toBeLessThanOrEqual(moreBox!.x + moreBox!.width);
+  expect(viewBox!.x + viewBox!.width).toBeGreaterThanOrEqual(moreBox!.x);
+  await page.keyboard.press("Escape");
+  await expect(view).toBeHidden();
+  // A plain button folded into Više does what it does on the bar.
+  await more.click();
+  await page.getByRole("menu", { name: "Više", exact: true }).getByRole("menuitem", { name: /^Način fokusa\b/u }).click();
+  await expect(page.locator('[data-focus="true"]')).toBeVisible();
 });
 
 test("at 1280 px the bar stays dense", async ({ page }) => {

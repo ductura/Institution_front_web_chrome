@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { Button, Tag } from "@ductura/ui";
 
 import { createApi } from "../../../../../../src/client/api.ts";
+import { readSubmittedRound } from "../../../../../../src/client/submitted-round.ts";
 
 import styles from "./comments.module.css";
 import { commentsHr as t } from "./messages.hr";
@@ -18,29 +19,17 @@ export type MyChangesSnapshot = {
 };
 export type MyChangesRead =
   | { readonly kind: "ready"; readonly snapshot: MyChangesSnapshot }
-  | { readonly kind: "signedOut" | "unavailable" };
+  | { readonly kind: "signedOut" | "forbidden" | "unavailable" };
 export type ReadMyChanges = (workId: string) => Promise<MyChangesRead>;
 
 type Call = ReturnType<typeof createApi>;
 
 /** The real read over the generated client; a throw or a refusal is never shown as "no changes". */
 export async function readMyChanges(workId: string, call: Call = createApi()): Promise<MyChangesRead> {
-  try {
-    const answer = await call("work.submitted-round.get", { params: { documentId: workId }, query: undefined, body: undefined });
-    if (answer.ok) return validRound(answer.body) ? { kind: "ready", snapshot: answer.body } : { kind: "unavailable" };
-    return { kind: answer.status === 401 ? "signedOut" : "unavailable" };
-  } catch {
-    return { kind: "unavailable" };
-  }
+  const answer = await readSubmittedRound(workId, call);
+  if (answer.kind === "ready") return { kind: "ready", snapshot: answer.snapshot };
+  return { kind: answer.kind === "signedOut" || answer.kind === "forbidden" ? answer.kind : "unavailable" };
 }
-
-function validRound({ fromRevision, toRevision, changed, blocks }: MyChangesSnapshot): boolean {
-  if (toRevision !== null && toRevision < 1) return false;
-  if (fromRevision === null) return !changed && blocks.length === 0;
-  return fromRevision > 0 && toRevision !== null && fromRevision < toRevision
-    && changed === blocks.some((block) => block.change !== "unchanged");
-}
-
 /** Only the blocks that changed are listed; the unchanged ones are counted, not repeated. */
 export function changedBlocks(s: MyChangesSnapshot): { readonly shown: readonly (MyChangeBlock & { key: string })[]; readonly unchanged: number } {
   const shown = s.blocks.map((b, i) => ({ ...b, key: String(i) })).filter((b) => b.change !== "unchanged");
@@ -63,7 +52,7 @@ export function MyChanges({ workId, read }: { workId: string; read: ReadMyChange
   if (state.kind !== "ready") {
     return (
       <>
-        <p role="alert" className={styles.error}>{state.kind === "signedOut" ? t.signedOut : t.myChangesUnavailable}</p>
+        <p role="alert" className={styles.error}>{state.kind === "signedOut" ? t.signedOut : state.kind === "forbidden" ? t.waitsForServer : t.myChangesUnavailable}</p>
         {state.kind === "unavailable" && <Button tone="quiet" onClick={() => setAttempt((n) => n + 1)}>{t.myChangesRetry}</Button>}
       </>
     );

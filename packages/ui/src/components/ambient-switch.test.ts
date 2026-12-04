@@ -45,7 +45,12 @@ function contrast(a: number[], b: number[]): number {
 }
 
 describe("the light fields lie on the ground (VIZ-STAKLO 5/5)", () => {
-  it("paints the body, the side shell and the editor frame with the ambient over the ground, fixed", () => {
+  it("keeps the editor's frame on the prototype's flat ground (ED-CIJELI: editor.css body)", () => {
+    const editor = decls(read("../../../../src/components/editor/layout/Layout.module.css"), ".app");
+    expect(value(editor, "background")).toBe("var(--ground)");
+  });
+
+  it("paints the body and the side shell with the ambient over the ground, fixed", () => {
     const body = decls(LAYER, "body:not(:has(#prijava-kartica, #pocetna-naslov))");
     expect(value(body, "background")).toBe("var(--ambient), var(--ground)");
     expect(value(body, "background-attachment")).toBe("fixed");

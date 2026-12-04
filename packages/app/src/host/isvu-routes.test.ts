@@ -28,7 +28,7 @@ function show(path: string, role: "admin" | "teacher" | null, child: ReturnType<
   el = document.createElement("div");
   document.body.append(el);
   root = createRoot(el);
-  act(() => root!.render(createElement(HostContext, { value: { base: "/aplikacija", page: page(path), role } }, child)));
+  act(() => root!.render(createElement(HostContext, { value: { base: "/aplikacija", page: page(path), role, institution: null } }, child)));
   return el;
 }
 afterEach(() => {

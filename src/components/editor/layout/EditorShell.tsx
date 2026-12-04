@@ -44,6 +44,7 @@ export function EditorShellFrame({ header, headerNote, tools, rail, panel, statu
   children: ReactNode; controls?: ReactNode; className?: string; style?: CSSProperties; focus?: boolean;
 }) {
   return <div className={[styles.app, className].filter(Boolean).join(" ")} style={style} data-focus={focus}>
+    {/* ED-CIJELI: the one skip link of the page is the root layout's (src/app/layout.tsx, first in tab order); it leads to this main. */}
     <div className={styles.top} data-editor-chrome>{header}</div>
     {headerNote != null && <div className={styles.headerNote} data-editor-chrome>{headerNote}</div>}
     {tools != null && <div className={styles.tools} data-editor-chrome>{tools}</div>}

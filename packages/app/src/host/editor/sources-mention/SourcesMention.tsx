@@ -4,23 +4,36 @@ import { Button, Dialog, type SourceDraft, type SourceFormAction } from "@ductur
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 
-import { CitationPopover } from "@/components/editor/citations/CitationPopover";
 import { citationRange, insertCitation } from "@/components/editor/citations/citation-document";
 import { useLocalEditor, useLocalSignedOut } from "@/components/editor/LocalDocument";
 import { QuickSource } from "@/components/editor/sources/quick-source/QuickSource";
 import { createSourceLookup } from "@/components/editor/sources/quick-source/server-lookup";
 import { documentSources } from "@/components/editor/sources/proofs/proof-sources";
+import { ImportTextHost } from "../import-text/ImportTextHost";
+import { HolesBanner } from "../praznine/HolesBanner";
+import { ProofMarksHost } from "../proof-marks/ProofMarksHost";
 import { TriggerPopover } from "@/components/editor/triggers/TriggerPopover";
+import { mentionCommands } from "./mention-commands";
 import { useSlashCommands } from "../slash-commands";
 import { loadNotebook } from "../source-notebook/notebook";
-import { NEW_SOURCE_REQUEST } from "./new-source-request";
-import { addSourceAt, jumpTo, mentionSources, nextPlace, unsourcedCitationPlaces, type MentionNote } from "./mention-model";
+import { CitationLabels } from "./CitationLabels";
+import { NEW_SOURCE_REQUEST, type NewSourcePrefill } from "./new-source-request";
+import { readRecent, recentFirst, rememberRecent } from "./recent-sources";
+import { addSourceAt,mentionSources, unsourcedCitationPlaces, type MentionNote } from "./mention-model";
 import { sourcesMentionHr as t } from "./messages.hr";
 
 /** Notes are read for the first sources only: a long bibliography must not start hundreds of requests (as the notebook). */
 const MAX_NOTE_SOURCES = 30;
 
-type LocalEditor = ReturnType<typeof useLocalEditor>;
+function deviceStore(): Storage | null {
+  try {
+    return typeof window === "undefined" ? null : window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+type LocalEditor =ReturnType<typeof useLocalEditor>;
 type Read = { key: string; sources: unknown[]; places: number[]; editable: boolean };
 const NONE: Read = { key: "none", sources: [], places: [], editable: false };
 
@@ -50,17 +63,16 @@ function useRead(editor: LocalEditor): Read {
 
 /**
  * The "@" and "/" menus of the editor with the sources of the work (E§2.2, PARITET E 2): "@" lists up to 8 sources
- * and their notes, "Dodaj novi izvor…" opens the quick source dialog, the "Navod" button inserts a citation from the
- * list, and the line under the sheet counts citations left as "[izvor]" and jumps to the next one.
+ * and their notes, "Dodaj novi izvor…" opens the quick source dialog, Umetni (toolbar) opens the same list.
  * ED-34 (P2-9): `/podrijetlo` (group Rad) opens the work's provenance page through `openOrigin`.
  */
-export function SourcesMention({ documentId, openOrigin }: { documentId: string; openOrigin?: () => void }) {
+export function SourcesMention({ documentId, openOrigin, assignmentId }: { documentId: string; openOrigin?: () => void; assignmentId?: string }) {
   // ED-14: "Brzi izvor" asks the server (`sources.lookup.post`); only the identifier is sent.
   const lookup = useMemo(() => createSourceLookup(), []);
   const editor = useLocalEditor();
   const signedOut = useLocalSignedOut();
   const [notes, setNotes] = useState<readonly MentionNote[]>([]);
-  const [quick, setQuick] = useState<{ author: string } | null>(null);
+  const [quick, setQuick] = useState<{ author: string; identifier?: string; prefill?: NewSourcePrefill } | null>(null);
   const [problem, setProblem] = useState<"addFailed" | "limit" | null>(null);
 
   const offered = useSlashCommands(editor);
@@ -86,12 +98,18 @@ export function SourcesMention({ documentId, openOrigin }: { documentId: string;
   const writable = !signedOut && !!editor && read.editable;
   useEffect(() => {
     if (!writable) return;
-    const take = (event: Event) => { event.preventDefault(); setQuick({ author: "" }); };
+    const take = (event: Event) => {
+      event.preventDefault();
+      const detail = (event as CustomEvent<{ identifier?: string; prefill?: NewSourcePrefill } | null>).detail;
+      const identifier = detail?.identifier;
+      setQuick({ author: "", ...(identifier ? { identifier } : {}), ...(detail?.prefill?.author ? { prefill: detail.prefill } : {}) });
+    };
     document.addEventListener(NEW_SOURCE_REQUEST, take);
     return () => document.removeEventListener(NEW_SOURCE_REQUEST, take);
   }, [writable]);
 
-  const items = useMemo(() => mentionSources(sources, notes), [sources, notes]);
+  const [recent, setRecent] = useState<readonly string[]>(() => readRecent(deviceStore(), documentId));
+  const items = useMemo(() => recentFirst(mentionSources(sources, notes), recent), [sources, notes, recent]);
   if (signedOut || !editor) return null;
 
   const write = (draft: SourceDraft, action: SourceFormAction) => {
@@ -107,30 +125,26 @@ export function SourcesMention({ documentId, openOrigin }: { documentId: string;
       const tr = range && insertCitation(editor.state, range, sourceId, page);
       if (!tr) return setProblem("addFailed");
       editor.view.dispatch(tr);
+      setRecent(rememberRecent(deviceStore(), documentId, sourceId));
       setProblem(null);
     },
     addSource: (author: string) => setQuick({ author }),
-    // ED-46 (P2-18): "/fusnota" and "/ref" come from the toolbar's Umetni dialogs (slash-commands).
-    commands: { ...offered, ...(openOrigin ? { podrijetlo: openOrigin } : {}) },
+    commands: mentionCommands(offered, openOrigin),
   };
-  const places = read.places;
-  const next = nextPlace(places, editor.state.selection.from);
 
   return <>
+    <CitationLabels editor={editor} assignmentId={assignmentId} />
+    <ImportTextHost workId={documentId} />
+    <HolesBanner />
+    {assignmentId ? <ProofMarksHost assignmentId={assignmentId} /> : null}
     <TriggerPopover editor={editor} sources={items} actions={actions} />
-    <div role="group" aria-label={t.plainCount(places.length)}>
-      <CitationPopover editor={editor} sources={ids.map((s) => ({ id: s.id, label: s.label }))}
-        onNewSource={editor?.isEditable ? () => setQuick({ author: "" }) : undefined} />
-      <span role="status">{t.plainCount(places.length)}</span>
-      {next !== null && <Button tone="quiet" onClick={() => { editor.view.dispatch(jumpTo(editor.state, next)); editor.commands.focus(); }}>
-        {t.plainNext}
-      </Button>}
-      {problem && <p role="alert">{t[problem]}</p>}
-    </div>
+    {/* ED-CIJELI: no "Navod" button and no counter inside the sheet (the prototype has none there): Navod is in Umetni and
+        "@", the count and "Pokaži" are in the Literatura card (LiteratureList). Only a failed write is said here. */}
+    {problem && <p role="alert">{t[problem]}</p>}
     {/* Under <body>, not in the sheet: the white sheet sets its own ink but no raised surface (tokens.test.ts),
         so a dialog inside it would put the sheet's dark ink on the theme's dark dialog. */}
     {createPortal(<Dialog open={quick !== null} title={t.quickTitle} onClose={() => setQuick(null)}>
-      {quick && <QuickSource allowCite disabled={!read.editable} lookup={lookup} onClose={() => setQuick(null)} onSubmit={write} />}
+      {quick && <QuickSource allowCite disabled={!read.editable} lookup={lookup} onClose={() => setQuick(null)} onSubmit={write} initialIdentifier={quick.identifier} prefill={quick.prefill} />}
     </Dialog>, document.body)}
   </>;
 }

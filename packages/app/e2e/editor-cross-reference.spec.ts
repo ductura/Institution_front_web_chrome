@@ -53,11 +53,13 @@ for (const width of [1440, 400]) {
       await page.keyboard.press("End");
       await page.keyboard.insertText("Vidi ");
       const insert = page.locator('button[data-tool="insert"]');
-      if (!(await insert.isVisible())) {
+      if (await insert.isVisible()) await insert.click();
+      else {
+        // Folded by the prototype's fit(): Više is a menu, the folded tool one of its items.
         await page.getByRole("toolbar", { name: "Oblikovanje teksta" })
           .getByRole("button", { name: "Više", exact: true }).click();
+        await page.getByRole("menu", { name: "Više", exact: true }).getByRole("menuitem", { name: /^Umetni\b/u }).click();
       }
-      await insert.click();
       await page.getByRole("menuitem", { name: "Unakrsna referenca", exact: true }).click({ timeout: 5000 });
 
       const picker = page.getByRole("dialog", { name: "Unakrsna referenca", exact: true });

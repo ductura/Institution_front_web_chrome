@@ -23,7 +23,8 @@ async function answerStyle(page, citationStyle) {
 async function openList(page, assignmentId) {
   await page.goto(app(`/rad/${assignmentId}`));
   await dismissGuide(page);
-  await page.getByText('Literatura', { exact: true }).click();
+  // The sheet has its own "Literatura" heading under the text, so the card is found by its summary.
+  await page.locator('summary').filter({ hasText: /^Literatura$/ }).click();
   await page.getByText(STYLE_SUMMARY, { exact: true }).click();
 }
 

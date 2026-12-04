@@ -14,6 +14,8 @@ import { createApi, type ApiOptions, type ApiResult, type Input } from "./api";
 
 export type CommentRole = "teacher" | "student";
 export type ThreadState = "open" | "answered" | "resolved";
+/** The kind a teacher gave a comment (D43); absent or null for older records. */
+export type CommentKind = "must" | "sugg" | "q" | "praise";
 
 export type ThreadComment = {
   readonly id: string;
@@ -40,6 +42,8 @@ export type CommentThread = {
    * recorded, a draft, or a server that does not send it.
    */
   readonly revision: number | null;
+  /** The kind of the thread's first comment, or null when the server names none (D43). */
+  readonly kind?: CommentKind | null;
   readonly comments: readonly ThreadComment[];
 };
 
@@ -53,6 +57,7 @@ export type CreateOutcome = "ok" | "signedOut" | "forbidden" | "invalid" | "unav
 const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const ROLES: ReadonlySet<string> = new Set(["teacher", "student"]);
 const STATES: ReadonlySet<string> = new Set(["open", "answered", "resolved"]);
+const KINDS: ReadonlySet<string> = new Set(["must", "sugg", "q", "praise"]);
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -68,12 +73,13 @@ export const isRevision = (value: unknown): value is number =>
 export function threadsFromList(value: unknown): CommentThread[] | null {
   if (!isObject(value) || !Array.isArray(value.comments)) return null;
   const threads: {
-    id: string; state: ThreadState; anchor: TextAnchor | null; revision: number | null; comments: ThreadComment[];
+    id: string; state: ThreadState; anchor: TextAnchor | null; revision: number | null; kind: CommentKind | null; comments: ThreadComment[];
   }[] = [];
   for (const row of value.comments as unknown[]) {
     if (!isObject(row)) return null;
     const { threadId, commentId, position, authorRole, isOwn, body, anchor, state, createdWindow, deletedWindow } = row;
     const revision = row.revision === undefined ? null : row.revision;
+    const kind = row.kind === undefined ? null : row.kind;
     const standing = deletedWindow === null && typeof body === "string";
     const deleted = body === null && typeof deletedWindow === "string" && !Number.isNaN(Date.parse(deletedWindow));
     if (typeof threadId !== "string" || !UUID.test(threadId) || typeof commentId !== "string" || !UUID.test(commentId)
@@ -81,7 +87,8 @@ export function threadsFromList(value: unknown): CommentThread[] | null {
       || typeof authorRole !== "string" || !ROLES.has(authorRole) || typeof isOwn !== "boolean"
       || !(standing || deleted) || typeof state !== "string" || !STATES.has(state)
       || typeof createdWindow !== "string" || Number.isNaN(Date.parse(createdWindow))
-      || !(revision === null || isRevision(revision))) {
+      || !(revision === null || isRevision(revision))
+      || !(kind === null || (typeof kind === "string" && KINDS.has(kind)))) {
       return null;
     }
     const comment: ThreadComment = {
@@ -93,7 +100,7 @@ export function threadsFromList(value: unknown): CommentThread[] | null {
       if (threads.some((t) => t.id === threadId)) return null;
       threads.push({
         id: threadId, state: state as ThreadState, anchor: isTextAnchorInput(anchor) ? anchor : null,
-        revision: revision as number | null, comments: [comment],
+        revision: revision as number | null, kind: kind as CommentKind | null, comments: [comment],
       });
     } else if (last?.id === threadId && anchor === null && position === last.comments.length + 1
       && revision === last.revision) {
@@ -191,6 +198,20 @@ export async function createRevisionComment(
   const outcome = writeOutcome(
     await post("create", { documentId, body: body.normalize("NFC"), anchor, revision }, options), 200,
   );
+  return outcome === "conflict" ? "unavailable" : outcome;
+}
+
+/**
+ * Opens a general comment, one that belongs to no passage (D49): the route takes `anchor: null`.
+ * `revision` is optional; without it the server places the comment on the work as it stands.
+ */
+export async function createGeneralComment(
+  documentId: string, body: string, revision?: number, current: () => boolean = () => true, options: ApiOptions = {},
+): Promise<CreateOutcome> {
+  if (!current()) return "signedOut";
+  if (revision !== undefined && !isRevision(revision)) return "invalid";
+  const input = { documentId, body: body.normalize("NFC"), anchor: null, ...(revision === undefined ? {} : { revision }) };
+  const outcome = writeOutcome(await post("create", input, options), 200);
   return outcome === "conflict" ? "unavailable" : outcome;
 }
 

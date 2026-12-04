@@ -7,9 +7,9 @@ import {
 
 // WEB-2126: invented chapters, texts and dates only.
 describe("chapter state and goal", () => {
-  it("an empty chapter is a draft, a written one is in progress", () => {
+  it("a chapter is a draft until the student sets its state, as in the prototype", () => {
     expect(defaultState(0)).toBe("draft");
-    expect(defaultState(12)).toBe("working");
+    expect(defaultState(12)).toBe("draft");
   });
   it("judges the words against the limits", () => {
     expect(goalStatus(10, undefined)).toBe("none");

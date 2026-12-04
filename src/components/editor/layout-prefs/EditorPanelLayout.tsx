@@ -35,13 +35,15 @@ export type EditorPanelLayoutProps = {
   focusInTools?: boolean;
   status: ReactNode;
   title: string;
+  /** ED-CIJELI (prototype `#toc` before the document's level-1 title): what stands on the sheet above the work's title. */
+  aboveTitle?: ReactNode;
   children: ReactNode;
   leftSections?: LeftSections;
   rightSections?: RightSections;
   renderWork?: (closeDrawer: () => void) => ReactNode;
 };
 
-export function EditorPanelLayout({ header, headerNote, tools, focusInTools = false, status, title, children, leftSections, rightSections, renderWork }: EditorPanelLayoutProps) {
+export function EditorPanelLayout({ header, headerNote, tools, focusInTools = false, status, title, aboveTitle, children, leftSections, rightSections, renderWork }: EditorPanelLayoutProps) {
   const theme = useSheetTheme();
   const narrowRail = useSyncExternalStore(railQuery.subscribe, railQuery.snapshot, serverSnapshot);
   const narrowPanel = useSyncExternalStore(panelQuery.subscribe, panelQuery.snapshot, serverSnapshot);
@@ -211,6 +213,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
     </div>}
     </>}>
     <article className={`sheet ${sheet.sheet}`} data-sheet-theme={theme} aria-label={w.documentLabel}>
+      {aboveTitle}
       <h1 className={sheet.title}>{title}</h1>
       {children}
     </article>

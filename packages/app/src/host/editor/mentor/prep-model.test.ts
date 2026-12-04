@@ -40,7 +40,7 @@ describe("prep model", () => {
       requests: [answered("responded", "2026-11-10T08:00:00.000Z"), answered("open", null)], words: null,
     });
     const lines = prepText(input).split("\n");
-    expect(lines[1]).toMatch(/^Od konzultacija .* · izmijenjeno odlomaka: 1 · riješeni komentari: 1$/);
+    expect(lines[1]).toMatch(/^Od konzultacija .*, izmijenjeno odlomaka: 1, riješeni komentari: 1$/);
     expect(lines).toContain("Otvoreni komentari: 1");
   });
   it("takes the agreed tasks of the last record only, in the mentor's order (#631 review 2, point 2)", () => {

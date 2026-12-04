@@ -52,13 +52,16 @@ export function jumpToChangedBlock(editor: Editor, block: Block): void {
   if (found) editor.chain().focus().setTextSelection(found.pos + 1).scrollIntoView().run();
 }
 
-export async function goToNextSubmittedChange(editor: Editor, documentId: string): Promise<string | null> {
+export async function goToNextSubmittedChange(editor: Editor, documentId: string, direction: 1 | -1 = 1): Promise<string | null> {
   const changes = await readSubmittedChanges(editor, documentId);
   if (!changes) return null;
   if (changes.kind === "notice") return changes.message;
   if (!changes.added.length) return "Od zadnjeg slanja nema novih ili izmijenjenih odlomaka.";
-  const next = changes.added.findIndex((block) => block.pos + 1 > editor.state.selection.from);
-  const index = next === -1 ? 0 : next;
+  const from = editor.state.selection.from;
+  // Forward: the first changed block after the caret; backward: the last one before it. Both wrap round.
+  const before = changes.added.map((block) => block.pos + 1 < from);
+  const next = direction === 1 ? changes.added.findIndex((block) => block.pos + 1 > from) : before.lastIndexOf(true);
+  const index = next === -1 ? (direction === 1 ? 0 : changes.added.length - 1) : next;
   jumpToChangedBlock(editor, changes.added[index]!);
   return `Promjena ${index + 1} od ${changes.added.length}`;
 }

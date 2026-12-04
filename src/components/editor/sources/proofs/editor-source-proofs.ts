@@ -7,14 +7,14 @@
  * SidePanels, since it only passes props on.
  */
 
+import { TextSelection } from "@tiptap/pm/state";
 import { Details } from "@ductura/ui";
 import { useEditorState } from "@tiptap/react";
-import { createElement as h, Fragment, useMemo } from "react";
+import { createElement as h, Fragment, useMemo, type ReactNode } from "react";
 import { CITATION } from "@/editor";
 
 import { StudentBibliographyHost } from "../../../../../packages/app/src/host/editor/bibliography/student/StudentBibliographyHost";
 import { ProofRequests } from "../../../../../packages/app/src/host/editor/proof-requests/ProofRequests";
-import { SourceNotebookHost } from "../../../../../packages/app/src/host/editor/source-notebook/SourceNotebookHost";
 import { useLocalEditor, useLocalSignedOut } from "../../LocalDocument";
 import { citationRange } from "../../citations/citation-document";
 import { documentCitations, documentSources, type CitationPlace, type ProofSource } from "./proof-sources";
@@ -26,7 +26,8 @@ type Read = { sources: ProofSource[]; citations: CitationPlace[]; editable: bool
 const EMPTY: Read = { sources: [], citations: [], editable: false, canInsert: false, key: "" };
 
 /** `bibliography` false: the host mounts its own "Stanje literature" card (with the course), so it is not drawn twice. */
-export function EditorSourceProofs({ assignmentId, documentId, bibliography = true }: { assignmentId: string; documentId: string; bibliography?: boolean }) {
+/** `children`: the Izvori list of the page; the requests and each source's proofs are then drawn inside it, as the prototype. */
+export function EditorSourceProofs({ assignmentId, documentId, bibliography = true, children }: { assignmentId: string; documentId: string; bibliography?: boolean; children?: ReactNode }) {
   const editor = useLocalEditor();
   const signedOut = useLocalSignedOut();
   const read = useEditorState({
@@ -47,17 +48,37 @@ export function EditorSourceProofs({ assignmentId, documentId, bibliography = tr
   }) ?? EMPTY;
   const deps = useMemo(() => liveDeps(assignmentId), [assignmentId]);
   // The proofs and private notes belong to this session only.
-  if (signedOut) return null;
+  // ED-CIJELI (C-40): the first citation of the source on the proof's page, else any citation of the source.
+  const onShowCitation = (sourceId: string, page: string) => {
+        if (!editor || editor.isDestroyed) return false;
+        let found = -1;
+        let any = -1;
+        editor.state.doc.descendants((node, pos) => {
+          if (node.type.name !== CITATION) return found < 0;
+          if (node.attrs.sourceId === sourceId) {
+            if (any < 0) any = pos;
+            const locator = typeof node.attrs.locator === "string" ? node.attrs.locator : "";
+            if (found < 0 && locator !== "" && locator.split(/[-–,\s]/)[0] === page.split(/[-–,\s]/)[0]) found = pos;
+          }
+          return false;
+        });
+        const at = found >= 0 ? found : any;
+        if (at < 0) return false;
+        editor.view.dispatch(editor.state.tr.setSelection(TextSelection.near(editor.state.doc.resolve(at))).scrollIntoView());
+        editor.commands.focus();
+        return true;
+  };
+  // The page has no signed-in session: nothing of the proofs, only the list itself.
+  if (signedOut) return children === undefined ? null : h(Fragment, null, children);
+  const panel = { sources: read.sources, citations: read.citations, editable: read.editable, deps, onShowCitation };
+  const requests = h(ProofRequests, { assignmentId, sources: read.sources });
+  // ED-CIJELI: inside the list, where the prototype puts them (right.js vSrc srcTop, proofs.js srcOpen).
+  if (children !== undefined) return h(SourceProofsPanel, { ...panel, requests, children });
   return h(Fragment, null,
-    h(ProofRequests, { assignmentId, sources: read.sources }),
+    requests,
     bibliography && editor && !editor.isDestroyed && h(StudentBibliographyHost, { documentId, editor, assignmentId }),
-    // EDF-2 (P2): as in the prototype, only the sources and "Stanje literature" are open under the list; the notebook and
-    // the proofs wait behind one entry, every function kept. The requested proofs stay above: they open by themselves.
-    h(Details, { summary: proofsHr.entry, ...{ "data-source-extras": "" }, children: h(Fragment, null,
-      editor && !editor.isDestroyed && h(SourceNotebookHost, {
-        documentId, editor, sources: read.sources, canInsert: read.canInsert, supported: Boolean(editor.schema.nodes[CITATION]),
-      }),
-      h(SourceProofsPanel, { sources: read.sources, citations: read.citations, editable: read.editable, deps }),
-    ) }),
+    // ED-CIJELI (B90): the notebook of sources lives in the left panel (left/LeftSectionsHost NotebookMount), as in the prototype.
+    // EDF-2 (P2): without a list of its own the proofs wait behind one entry, every function kept.
+    h(Details, { summary: proofsHr.entry, ...{ "data-source-extras": "" }, children: h(SourceProofsPanel, panel) }),
   );
 }

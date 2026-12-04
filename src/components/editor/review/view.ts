@@ -24,9 +24,18 @@ export function detailOf(finding: Finding): string {
     case "ref":
       if (note === "last") return t.detail.refLast;
       if (note === "first") return t.detail.refFirst;
+      if (note.startsWith("order:")) {
+        const [, kind, n] = note.split(":");
+        return fill(kind === "table" ? t.detail.refOrderTable : kind === "figure" ? t.detail.refOrderFigure : t.detail.refOrderChart, { n: n ?? "" });
+      }
       return fill(t.detail.refMissing, { n: note.replace("missing:", "") });
-    case "str":
-      return note === "empty" ? t.detail.strEmpty : note === "single" ? t.detail.strSingle : note === "long" ? t.detail.strLong : t.detail.strPunct;
+    case "str": {
+      const [tag, n = ""] = note.split(":");
+      if (tag === "noCaption") return n === "table" ? t.detail.noCaptionTable : t.detail.noCaptionImage;
+      if (tag === "scopeUnder" || tag === "scopeOver" || tag === "abstractShort" || tag === "abstractLong" || tag === "keywords") return fill(t.detail[tag], { n });
+      return note === "empty" ? t.detail.strEmpty : note === "single" ? t.detail.strSingle : note === "long" ? t.detail.strLong
+        : note === "noIntro" ? t.detail.strNoIntro : note === "noConclusion" ? t.detail.strNoConclusion : note === "noCite" ? t.detail.strNoCite : t.detail.strPunct;
+    }
     default: return fill(t.detail[finding.kind], { note });
   }
 }
@@ -62,7 +71,7 @@ export function digestText(digest: Digest, extras: DigestExtras = {}): string {
     `${d.scope}: ${scopeLine(digest.words, extras.wordRange)}`,
     `${d.structure}:`,
     ...(digest.rows.length === 0 ? [`  ${d.structureNone}`]
-      : digest.rows.map((row) => `  ${row.number} ${row.title} · ${row.words} ${d.words.toLowerCase()} · ${row.citations} ${d.citations.toLowerCase()}`)),
+      : digest.rows.map((row) => `  ${row.number} ${row.title}, ${row.words} ${d.words.toLowerCase()}, ${row.citations} ${d.citations.toLowerCase()}`)),
     `${d.hypotheses}: ${digest.hypotheses.length === 0 ? d.hypothesesNone : digest.hypotheses.join(", ")}`,
     `${d.conclusion}: ${digest.conclusion ?? d.conclusionNone}`,
     `${d.findings}: ${digest.open === 0 ? d.findingsNone : fill(d.findingsLine, { n: digest.open, required: digest.openRequired })}`,

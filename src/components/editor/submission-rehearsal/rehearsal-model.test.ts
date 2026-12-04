@@ -15,7 +15,8 @@ describe("requirements of the opened assignment", () => {
       const [url, request] = fetchImpl.mock.calls[0]!;
       expect(String(url)).toBe(`${baseUrl}/api/v1/student/assignments/${assignmentId}/requirements`);
       expect(request).toMatchObject({ method: "GET" });
-      expect(request).not.toHaveProperty("body");
+      // The client (src/client/api.ts:365-370) always sets the key; a GET carries no payload, so the value is undefined.
+      expect(request?.body).toBeUndefined();
     },
   );
 

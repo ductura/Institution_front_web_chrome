@@ -24,13 +24,13 @@ const browserStorage = (): TocStorage | null => {
   try { return typeof window === "undefined" ? null : window.localStorage; } catch { return null; }
 };
 
-/** Whether the box is shown for `key`; off until the person turns it on. */
+/** Whether the box is shown for `key`; on (as the prototype's `S.toc`) until the person turns it off. */
 export function readSheetToc(key: string | null, storage: () => TocStorage | null = browserStorage): boolean {
   if (key === null) return false;
   const known = shown.get(key);
   if (known !== undefined) return known;
-  let on = false;
-  try { on = storage()?.getItem(key) === "on"; } catch { on = false; }
+  let on = true;
+  try { on = storage()?.getItem(key) !== "off"; } catch { on = true; }
   shown.set(key, on);
   return on;
 }

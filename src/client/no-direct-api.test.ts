@@ -95,7 +95,9 @@ export function isPackagesDir(dir: string, separator: string = sep): boolean {
 }
 
 const BARE_IMPORTS = new Set(["react", "react-dom/client", "react/jsx-runtime", "@ductura/ui", "@ductura/ui/fonts.css",
-  "@ductura/ui/tokens.css", "@ductura/ui/reading-font.css", "@ductura/ui/assistant-thread", "@ductura/ui/save-status",
+  "@ductura/ui/tokens.css", "@ductura/ui/reading-font.css",
+  // ED-CIJELI: the editor's own serif (Newsreader, as the prototype loads it); @font-face rules only, no network primitive.
+  "@ductura/ui/editor-fonts.css", "@ductura/ui/assistant-thread", "@ductura/ui/save-status",
   "@ductura/contracts/openapi/v1.json", "katex/dist/katex.min.css",
   // ED-128: KaTeX's own mhchem macros (\ce, \pu); the file only requires "katex", no network primitive.
   "katex/contrib/mhchem"]);

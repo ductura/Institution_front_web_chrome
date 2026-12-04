@@ -11,6 +11,8 @@ const glyphs: Record<string, ReactNode> = {
   bulletList: <><circle cx="3.5" cy="5" r=".9" fill="currentColor" /><circle cx="3.5" cy="9" r=".9" fill="currentColor" /><circle cx="3.5" cy="13" r=".9" fill="currentColor" /><path d="M7 5h8M7 9h8M7 13h8" /></>,
   numberedList: <path d="M3 3.5l1-.5v4M3 9.5c2-1.6 3.3.8 1.4 2.4L3 13h2.3M8 5h7M8 9h7M8 13h7" />,
   quote: <path d="M4 6.5c0-1.5 1-2.5 2.5-2.5M4 6.5V9h2.5V6.5zM10 6.5C10 5 11 4 12.5 4M10 6.5V9h2.5V6.5zM4 12.5h10M4 15h6" />,
+  // The prototype's "Više" (toolbar2.js IC.more): three dots.
+  more: <><circle cx="4" cy="9" r="1.1" fill="currentColor" /><circle cx="9" cy="9" r="1.1" fill="currentColor" /><circle cx="14" cy="9" r="1.1" fill="currentColor" /></>,
   cntHole: hole,
   cntCmt: <path d="M3 4h12v8.5H8.5L5.5 15v-2.5H3z" />,
   cntSrc: <path d="M6 3C3.8 5.5 3.8 12.5 6 15M12 3c2.2 2.5 2.2 9.5 0 12M7 11.5l4-5" />,

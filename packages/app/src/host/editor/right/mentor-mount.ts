@@ -74,7 +74,25 @@ export function abstractWords(doc: Doc): number {
 }
 
 /** The answer of student.mentored-assignments.get, as much of it as the rule reads. */
-export type MentoredRead = { readonly ok: true; readonly body: { readonly assignments: readonly { readonly id: string }[] } } | { readonly ok: false };
+export type MentoredRead = { readonly ok: true; readonly body: { readonly assignments: readonly { readonly id: string; readonly mentor?: { readonly id: string } | null }[] } } | { readonly ok: false };
+
+/** ED-CIJELI D19: the mentor of this assignment, from the student's mentored works; null when unread or none. */
+export function mentorIdOf(mentored: MentoredRead, assignmentId: string | undefined): string | null {
+  if (!assignmentId || !mentored.ok) return null;
+  const id = assignmentId.toLowerCase();
+  return mentored.body.assignments.find((a) => a.id.toLowerCase() === id)?.mentor?.id ?? null;
+}
+
+type WorkingStyleAnswer = { readonly ok: true; readonly body: { readonly text: string | null } } | { readonly ok: false };
+
+/**
+ * ED-CIJELI D19 (MEN-R09): "Kako mentor radi" is the mentor's working style (mentorship.working-style.get). Text not
+ * written yet is "" (the card says the mentor has not written it); a failed read is null ("nedostupno").
+ */
+export function workingStyleOf(answer: WorkingStyleAnswer): string | null {
+  if (!answer.ok) return null;
+  return answer.body.text ?? "";
+}
 
 /**
  * DEMO-POP-3: "Završni rad" belongs to a mentored work only. Only a list of the student's mentored works

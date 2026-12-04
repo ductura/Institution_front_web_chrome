@@ -11,7 +11,7 @@ import type { TextAnchor } from "../../packages/editor-core/src/document/collabo
 
 import type { ApiOptions } from "./api";
 import {
-  changeThreadState, createComment, createRevisionComment, listComments, replyComment, threadsFromList,
+  changeThreadState, createComment, createGeneralComment, createRevisionComment, listComments, replyComment, threadsFromList,
 } from "./comments";
 
 const ORIGIN = "https://ductura.example.invalid";
@@ -87,6 +87,39 @@ describe("threadsFromList", () => {
     ["reply on another revision than its thread", { comments: [row(T1, 1, { revision: 1 }), row(T1, 2, { revision: 2 })] }],
   ])("refuses the whole list: %s", (_name, value) => {
     expect(threadsFromList(value)).toBeNull();
+  });
+});
+
+describe("kind of a thread (D43)", () => {
+  it("keeps the kind of each thread and null where the server names none", () => {
+    const threads = threadsFromList({ comments: [
+      row(T1, 1, { kind: "must" }), row(T1, 2, { kind: "must" }), row(T2, 1),
+    ] })!;
+    expect(threads.map((t) => t.kind)).toEqual(["must", null]);
+  });
+  it.each(["urgent", 3, ""])("refuses the whole list for the kind %s", (kind) => {
+    expect(threadsFromList({ comments: [row(T1, 1, { kind })] })).toBeNull();
+  });
+});
+
+describe("createGeneralComment (D49)", () => {
+  it("sends anchor null, with the revision only when given", async () => {
+    const sent: Record<string, unknown>[] = [];
+    const fetchImpl = (async (_u: unknown, init?: RequestInit) => {
+      sent.push(JSON.parse(String(init?.body)));
+      return new Response(JSON.stringify({ id: "bbbbbbbb-0000-4000-8000-0000000000aa" }), { status: 200, headers: { "content-type": "application/json" } });
+    }) as typeof fetch;
+    const options = { baseUrl: ORIGIN, fetchImpl };
+    expect(await createGeneralComment("doc-1", "Opća primjedba.", undefined, () => true, options)).toBe("ok");
+    expect(await createGeneralComment("doc-1", "Opća primjedba.", 2, () => true, options)).toBe("ok");
+    expect(sent).toEqual([
+      { documentId: "doc-1", body: "Opća primjedba.", anchor: null },
+      { documentId: "doc-1", body: "Opća primjedba.", anchor: null, revision: 2 },
+    ]);
+  });
+  it("sends nothing for a bad revision or an ended session", async () => {
+    expect(await createGeneralComment("d", "x", 0)).toBe("invalid");
+    expect(await createGeneralComment("d", "x", undefined, () => false)).toBe("signedOut");
   });
 });
 
@@ -243,8 +276,12 @@ describe("the route's vectors on the fake server", () => {
     const created = vector("created");
     const sent: string[] = [];
     const c = body(created);
-    // The vector of contracts 3.0.0 is the teacher's: it names the revision the comment is on.
-    expect(await createRevisionComment(String(c.documentId), String(c.body), c.anchor as TextAnchor, Number(c.revision), () => true, through(created, sent))).toBe("ok");
+    // test-fakes 5.0.0 names the revision the teacher was reading (a revision comment); older vectors name none
+    // (the plain create, on the work as it stands). Each is sent by the call that makes exactly that body.
+    const outcome = typeof c.revision === "number"
+      ? await createRevisionComment(String(c.documentId), String(c.body), c.anchor as TextAnchor, c.revision, () => true, through(created, sent))
+      : await createComment(String(c.documentId), String(c.body), c.anchor as TextAnchor, () => true, through(created, sent));
+    expect(outcome).toBe("ok");
     const replied = vector("replied");
     const r = body(replied);
     expect(await replyComment(String(r.threadId), String(r.body), () => true, through(replied, sent))).toBe("ok");

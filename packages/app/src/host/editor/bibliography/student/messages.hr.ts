@@ -2,8 +2,8 @@
 export const bibliographyStudentHr = {
   heading: "Stanje literature",
   empty: "U radu još nema izvora.",
-  summary: (total: number, cited: number, proofs: number) => `${total} izvora · citirano ${cited} · s potvrdom ${proofs}`,
-  summaryNoProofs: (total: number, cited: number) => `${total} izvora · citirano ${cited}`,
+  summary: (total: number, cited: number, proofs: number) => `${total} izvora, citirano ${cited}, s potvrdom ${proofs}`,
+  summaryNoProofs: (total: number, cited: number) => `${total} izvora, citirano ${cited}`,
   // State of a source (tools.js srcState).
   stateLabel: "Stanje izvora",
   stateGet: "Treba nabaviti",
@@ -34,6 +34,7 @@ export const bibliographyStudentHr = {
   byChapterNote: "Popis literature slaže se iz citiranih izvora.",
   // To complete.
   incomplete: (n: number) => `Za dopuniti (${n})`,
+  complete: "Dopuni",
   missing: (fields: string) => `nedostaje: ${fields}`,
   duplicate: "Mogući dvostruki unos",
   duplicateOf: (label: string) => `Isti naslov kao ${label}.`,
@@ -74,11 +75,16 @@ export const bibliographyStudentHr = {
   scanNone: "Na slici nije pronađen crtični kod. Slikajte poleđinu knjige izbliza.",
   scanFailed: "Crtični kod se ne može pročitati. Upišite ISBN ručno.",
   scanFound: (isbn: string) => `Pročitan ISBN ${isbn}. Upišite ga u brzi unos izvora.`,
+  scanFilled: (isbn: string) => `Pročitan ISBN ${isbn}. Upisan je u brzi unos izvora; pritisnite Traži.`,
   scanCopy: "Stavi ISBN u međuspremnik",
   scanCopied: "ISBN: kopirano u međuspremnik.",
   // WEB-V20-STIL-POPIS: the list and in-text citations in the style of the institution (read only).
   styledTitle: "Popis literature u stilu ustanove",
   styledNone: "Nijedan izvor još nije citiran, pa popis literature ostaje prazan.",
+  notesTitle: "Bilješke",
+  notesNone: "U radu još nema navoda ni bilješki.",
+  notesUnavailable: "Bilješke trenutačno nije moguće izvesti iz rada.",
+  notesReadOnly: "Samo prikaz: brojevi prate navode i bilješke u tekstu redom.",
   styledReadOnly: "Samo prikaz: rad se ne mijenja, a stil određuje ustanova.",
   styledInText: "Navodi u tekstu",
   styledOrphans: (n: number) => (n === 1 ? "1 navod upućuje na izvor kojeg nema među izvorima rada." : `${n} navoda upućuje na izvore kojih nema među izvorima rada.`),
@@ -97,5 +103,14 @@ export const bibliographyStudentHr = {
   planRemove: (number: string, label: string) => `Makni ${number}. poglavlje iz plana za ${label}`,
   planChapter: (number: string, title: string) => `${number}. ${title}`,
   planGaps: (n: number) => `Planirano za poglavlja, još nije citirano (${n})`,
+  keepConsulted: "Nije citiran: ostavi u popisu kao konzultiranu literaturu",
+  consultedHeading: "Konzultirana literatura",
+  keepDevice: "Popis konzultirane literature čuva se samo na ovom uređaju.",
   planDevice: "Plan se čuva samo na ovom uređaju.",
+  // ED-CIJELI (prototype app.js `#bib`, features.js `#fnlist`): the list and the notes on the sheet, under the text.
+  sheetTitle: "Literatura",
+  sheetEmpty: "Popis se slaže sam iz navoda u tekstu.",
+  sheetNote: (style: string, numbered: boolean) =>
+    `Popis se slaže sam iz navoda u tekstu, stil: ${style}.${numbered ? " Brojevi idu redom kojim se izvori prvi put spominju." : ""}`,
+  sheetNotesLabel: "Bilješke",
 } as const;

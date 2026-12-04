@@ -49,7 +49,7 @@ describe("badge and next stage", () => {
   });
   it("names the first stage that is not approved", () => {
     const stages = [{ id: "a", title: "Prijava teme", description: "", dueAt: null, state: "approved" }, { id: "b", title: "Nacrt", description: "", dueAt: "2026-11-25T10:00:00", state: "open" }] as const;
-    expect(nextStageLine(stages, NOW)).toBe(`Sljedeća etapa: Nacrt · rok ${new Intl.DateTimeFormat("hr-HR", { dateStyle: "long" }).format(new Date("2026-11-25T10:00:00"))} (za 3 dana)`);
+    expect(nextStageLine(stages, NOW)).toBe(`Sljedeća etapa: Nacrt, rok ${new Intl.DateTimeFormat("hr-HR", { dateStyle: "long" }).format(new Date("2026-11-25T10:00:00"))} (za 3 dana)`);
     expect(nextStageLine([stages[0]], NOW)).toBeNull();
   });
 });

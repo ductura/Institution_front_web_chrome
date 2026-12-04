@@ -1,28 +1,36 @@
-/* VIZ-E1: the prototype's `.status` (editor.css, INVENTAR-editor §1.5). The 30 px row, its ground and its top rule are Layout's `.status`; this is its content. */
+/* Prototype `.status` (editor.css 76-79, mobile 319; nf2.js X.render.status). The ground, the top rule and the 14 px inset are Layout's `.status`; this is its content: gap 14, 12 px ink-2. */
 .bar {
   flex: 1; min-width: 0; min-height: 30px; display: flex; align-items: center; gap: 14px;
   font-family: var(--ff-ui); font-size: 12px; color: var(--ink-2); white-space: nowrap;
+  overflow-x: auto; scrollbar-width: none;
+  /* The prototype's 30 px row includes its 1 px top rule, so its content centres 0.5 px lower than Layout's rule-less slot. */
+  box-sizing: border-box; padding-top: 1px;
 }
-.bar [data-tone] { gap: 8px; color: var(--ink); }
+.bar::-webkit-scrollbar { display: none; }
+/* The chip: 8 px dot, 6 px to the text (prototype .dot). */
+.chip { display: inline-block; }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: var(--ink-muted); vertical-align: 1px; }
+.dot.saving { background: var(--accent); animation: pulse 1s infinite; }
+.dot.local { background: var(--ink-3); }
+.dot.err { background: var(--error); }
+.dot.ok { background: var(--synced); }
+@keyframes pulse { 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .dot.saving { animation: none; } }
 /* ED-01c: the level announcement, heard and not seen. */
 .said { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-/* The bar's text buttons keep a 24 px target (WCAG 2.5.8), inside the 30 px row. */
+/* The bar's text buttons (prototype .status button): inherit colour, 12 px, underlined; a 24 px target (WCAG 2.5.8). */
 .bar button:not(dialog button) { display: inline-flex; align-items: center; min-block-size: 24px; color: inherit; background: none; border: 0; padding: 0; font-size: 12px; text-decoration: underline; text-decoration-color: var(--link-rule); text-underline-offset: 3px; }
+/* Prototype `.status .err`: "n za provjeru" in the error colour. */
+.bar button[data-err]:not(dialog button) { color: var(--error); }
 /* The self-note dialog renders inline inside the bar (no portal): it wraps its text and keeps its own buttons. */
 .bar dialog { white-space: normal; }
-/* The length goes to the right edge. */
-/* Design alignment 27. 11. 2026. (S-07): the parts of the length line 12 px apart, no dot. */
-.scope { display: inline-flex; flex-wrap: wrap; column-gap: 12px; }
-/* S1 (prototype): "Poruka sebi" alone at the right edge, after the grow. */
+/* Prototype `.grow`: "Poruka sebi" alone at the right edge. */
 .trailing { margin-left: auto; }
-/* S-07: the parts of the length line are separate elements 12 px apart, with no "·". */
+/* Kept for the static frames (frame.tsx, ScopeParts): the parts 12 px apart. */
+.scope { display: inline-flex; flex-wrap: wrap; column-gap: 12px; }
 .scopeParts { display: inline-flex; flex-wrap: wrap; column-gap: 12px; }
 .net { color: var(--ink); font-weight: 600; }
-/* ED-04: the crossing of a limit is heard, not seen (the fact is already in the line). */
-.said { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-/* On a narrow screen the row wraps instead of scrolling sideways: a scrolling row with nothing
-   focusable in it cannot be reached by keyboard (axe scrollable-region-focusable at 400 px). */
+/* Prototype @media (max-width:640px) .status { min-height:34px }: one scrolling row, no wrapping. */
 @media (max-width: 640px) {
-  .bar { flex-wrap: wrap; gap: 2px 14px; padding: 4px 0; white-space: normal; }
-  .trailing { margin-left: 0; }
+  .bar { min-height: 34px; }
 }

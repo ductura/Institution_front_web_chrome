@@ -1,0 +1,86 @@
+"use client";
+
+// ED-CIJELI (prototype app.js `#bib`, features.js `#fnlist`, index.html:73-77): the list of literature and, in the
+// footnote system, the notes stand on the sheet under the text. Display only: both are derived from the document
+// each time (styledLiterature, footnoteList), never stored, and nothing here edits the work. The rail card
+// (StudentBibliographyHost) keeps its own copy for the sources work.
+import { useEffect, useMemo, useState } from "react";
+
+import { citationStyleText } from "../../citation-styles/messages.hr";
+import { styleNameOf } from "../../citation-styles/catalog";
+import { useInstitutionStyle } from "../../citation-styles/use-institution-style";
+import { footnoteList, type FootnoteList } from "./footnote-list";
+import { bibliographyStudentHr as t } from "./messages.hr";
+import styles from "./SheetLiterature.module.css";
+import { defaultEffectiveStyle, effectiveStyle, styledLiterature, type EffectiveStyle, type StyledEntry } from "./styled-entries";
+
+/** What the sheet needs of the editor: its document as JSON and its changes. */
+export type LiteratureEditor = {
+  readonly isDestroyed?: boolean;
+  readonly state: { readonly doc: { toJSON(): unknown } };
+  on(event: "update", listener: () => void): unknown;
+  off(event: "update", listener: () => void): unknown;
+};
+
+/** "Literatura": one hanging-indent line per cited source, or the sentence that the list builds itself. */
+export function SheetBibliographyBox({ entries, styleName }: { entries: readonly StyledEntry[]; styleName: string }) {
+  const numbered = entries.some((entry) => entry.number !== undefined);
+  return (
+    <section id="bib" className={styles.bib} aria-label={t.sheetTitle} data-sheet-bibliography="">
+      <h2>{t.sheetTitle}</h2>
+      {entries.length === 0
+        ? <p className={styles.note}>{t.sheetEmpty}</p>
+        : entries.map((entry) => <p key={entry.sourceId} className={styles.entry}>{entry.text}</p>)}
+      <p className={styles.note}>{t.sheetNote(styleName, numbered)}</p>
+    </section>
+  );
+}
+
+/** The notes of the footnote system, "1 Autor, Naslov, str. 3."; nothing when there are none. */
+export function SheetFootnotesBox({ list }: { list: FootnoteList }) {
+  if (list.kind !== "notes" || list.notes.length === 0) return null;
+  return (
+    <div id="fnlist" className={styles.fnl} role="group" aria-label={t.sheetNotesLabel} data-sheet-footnotes="">
+      {list.notes.map((note) => <p key={note.number}><sup>{note.number}</sup> {note.text}</p>)}
+    </div>
+  );
+}
+
+function useDocumentJson(editor: LiteratureEditor | null): unknown {
+  const [json, setJson] = useState<unknown>(() => (editor && !editor.isDestroyed ? editor.state.doc.toJSON() : null));
+  useEffect(() => {
+    if (editor === null) return;
+    const sync = () => setJson(editor.isDestroyed ? null : editor.state.doc.toJSON());
+    sync();
+    editor.on("update", sync);
+    return () => { editor.off("update", sync); };
+  }, [editor]);
+  return json;
+}
+
+/** The pure part: the style in use and the document in, the two boxes out. */
+export function SheetLiteratureView({ json, shown }: { json: unknown; shown: EffectiveStyle }) {
+  const out = useMemo(() => styledLiterature(json as Parameters<typeof styledLiterature>[0], shown.style), [json, shown.style]);
+  const notes = useMemo(() => (shown.footnote ? footnoteList(json, shown.style) : null), [json, shown.footnote, shown.style]);
+  const styleName = shown.footnote ? citationStyleText.footnoteName : styleNameOf(shown.id);
+  return <>
+    {notes ? <SheetFootnotesBox list={notes} /> : null}
+    <SheetBibliographyBox entries={out.entries} styleName={styleName} />
+  </>;
+}
+
+function Live({ editor, assignmentId }: { editor: LiteratureEditor; assignmentId: string }) {
+  const json = useDocumentJson(editor);
+  const read = useInstitutionStyle(assignmentId);
+  return <SheetLiteratureView json={json} shown={effectiveStyle(read)} />;
+}
+
+function Plain({ editor }: { editor: LiteratureEditor }) {
+  return <SheetLiteratureView json={useDocumentJson(editor)} shown={defaultEffectiveStyle()} />;
+}
+
+/** The list and the notes on the sheet; without an assignment the default FPZG style is used and nothing is read. */
+export function SheetLiterature({ editor, assignmentId }: { editor: LiteratureEditor | null; assignmentId?: string }) {
+  if (editor === null) return null;
+  return assignmentId === undefined ? <Plain editor={editor} /> : <Live editor={editor} assignmentId={assignmentId} />;
+}

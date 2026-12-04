@@ -67,3 +67,15 @@ describe("marks model (WEB-2129)", () => {
     expect(showGutter(1051)).toBe(true);
   });
 });
+
+describe("ED-CIJELI (r.519): advice sentences at level 3", () => {
+  it("lists them beside the other marks of the place, after the obligatory ones", () => {
+    const hole = allPlaces(doc, []).find((x) => x.kind === "hole");
+    const from = hole ? hole.from - 1 : 1;
+    const places = allPlaces(doc, [], [{ kind: "claim", from, to: from + 10 }, { kind: "long", from: 0, to: 2 }]);
+    const claim = places.find((x) => x.kind === "claim")!;
+    expect(claim).toMatchObject({ level: 3, name: "Tvrdnja traži izvor" });
+    expect(places.find((x) => x.kind === "long")).toMatchObject({ level: 3, name: "Duga rečenica" });
+    if (hole) expect(placesAt(places, hole.from).map((x) => x.kind)).toEqual(["hole", "claim"]);
+  });
+});

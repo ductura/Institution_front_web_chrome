@@ -200,27 +200,28 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await page.keyboard.press("Escape");
     await expect(more).toBeFocused();
   });
-  test("1440: the top bar is the prototype's, in its order; Raspored is a quiet icon and Povijest rada is in Prikaz", async ({ page }) => {
+  test("1440: the top bar is the prototype's, in its order; no layout menu and Povijest rada is in Prikaz", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await open(page);
-    // _prototipovi/editor header.top: mark, title, Pisanje / Kako vidi nastavnik (+ the layout icon of the app). Povijest, Prečaci,
-    // the sheet's colour and Predaja rada are not on the bar: Prikaz and the panel's work tab have them.
+    // docs/prototip/editor nf2.js header(): mark, title, Pisanje / Kako vidi nastavnik, then Povijest, Prečaci, the sheet's colour
+    // toggle and Predaja rada.
     const header = page.locator("[data-editor-chrome] header");
     const names = await header.locator("a, button, summary").evaluateAll((all) => all
-      // Drawn controls only: the closed "Raspored" menu keeps its entries in the DOM, not on the screen.
+      // Drawn controls only.
       .filter((e) => e.checkVisibility({ visibilityProperty: true }))
       .map((e) => (e.textContent ?? "").replace(/\s+/g, " ").trim()));
-    const order = [/^Ductura/, /^Pisanje/, /^Kako vidi nastavnik/, /^Raspored/];
+    const order = [/^Ductura/, /^Pisanje/, /^Kako vidi nastavnik/, /^Povijest$/, /^Prečaci$/, /^(Bijeli|Tamni) list$/, /^Predaja rada/];
     expect(names).toHaveLength(order.length);
     order.forEach((pattern, i) => expect(names[i]).toMatch(pattern));
+    await expect(header.getByRole("button", { name: "Povijest", exact: true })).toHaveAttribute("title", "Povijest i usporedba");
+    await expect(header.getByRole("button", { name: "Prečaci", exact: true })).toHaveAttribute("title", "Prečaci (Ctrl+/)");
+    await expect(header.getByRole("button", { name: /^(Bijeli|Tamni) list$/ })).toHaveAttribute("title", "Prebaci boju lista");
+    await expect(header.getByRole("link", { name: "Predaja rada" })).toBeVisible();
 
-    // "Raspored" has no word on the bar: the prototype's quiet icon, still named and still opening its menu.
-    const layout = header.locator("summary", { hasText: "Raspored" });
-    expect(await layout.evaluate((s) => ({ text: getComputedStyle(s).fontSize, icon: getComputedStyle(s, "::before").maskImage.startsWith("url(") }))).toEqual({ text: "0px", icon: true });
-    expect((await layout.boundingBox())!.height).toBeLessThanOrEqual(36);
-    await layout.click();
-    await expect(page.getByRole("button", { name: "Povijest i usporedba" })).toBeVisible();
-    await layout.click();
+    // The prototype's header has no layout menu: its entries are in Prikaz (toolbar2.js 124), as "Procjena stranica u rubu".
+    await page.locator('[data-editor-chrome] button[data-tool="view"]').click();
+    await expect(page.getByRole("menuitem", { name: /Procjena stranica u rubu/ })).toBeVisible();
+    await page.keyboard.press("Escape");
 
     // The prototype's Prikaz menu has "Povijest rada": it opens the same dialog as the bar's "Povijest".
     await page.locator('[data-editor-chrome] button[data-tool="view"]').click();
@@ -344,6 +345,9 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
 
   test("1920: the sheet is the prototype's paper, title, headings, paragraphs and status bar", async ({ page }) => {
     await page.setViewportSize({ width: 1920, height: 1000 });
+    // The prototype opens paged (pages.js pgView true); its unpaged `.sheet` is what this measures, as "List podijeljen
+    // na stranice" switched off (paged.ts KEY).
+    await page.addInitScript(() => localStorage.setItem("ductura:editor:paged", "0"));
     const editor = await open(page);
     await closeGuide(page);
     const sheet = page.locator("main > .sheet");
@@ -373,9 +377,9 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
         return e;
       };
       const read = (e: HTMLElement) => { const c = getComputedStyle(e); return { size: c.fontSize, weight: c.fontWeight, style: c.fontStyle, line: c.lineHeight, top: c.marginTop, bottom: c.marginBottom, left: c.marginLeft, align: c.textAlign, drawn: e.checkVisibility({ visibilityProperty: true }) }; };
-      const nodes = [make("p"), make("h1", { "data-chapter-number": "1" }), make("h2", { "data-chapter-number": "1.1" }), make("h3"),
+      const nodes = [make("p"), make("h2", { "data-chapter-number": "1" }), make("h3", { "data-chapter-number": "1.1" }), make("h1"),
         make("p", { "data-block": "bullet-item" }), make("p", { "data-block": "quote" })];
-      const out = { body: getComputedStyle(pm).fontSize + "/" + getComputedStyle(pm).lineHeight, min: getComputedStyle(pm).minHeight, p: read(nodes[0]!), h1: read(nodes[1]!), h2: read(nodes[2]!), h3: read(nodes[3]!), bullet: read(nodes[4]!), quote: read(nodes[5]!),
+      const out = { body: getComputedStyle(pm).fontSize + "/" + getComputedStyle(pm).lineHeight, min: getComputedStyle(pm).minHeight, p: read(nodes[0]!), h2: read(nodes[1]!), h3: read(nodes[2]!), h1: read(nodes[3]!), bullet: read(nodes[4]!), quote: read(nodes[5]!),
         number: getComputedStyle(nodes[1]!, "::before").fontStyle };
       for (const n of nodes) n.remove();
       return out;
@@ -383,18 +387,20 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     expect(probe.body).toBe("16.5px/28.05px");
     expect(probe.min).toBe("400px");
     expect(probe.p).toMatchObject({ size: "16.5px", bottom: "14.85px", align: "justify", drawn: true });
-    // `#ed h2` (the app's chapter): 21 px, 1.7em above and .6em below. Weight 500, not 600: Newsreader is served at 400-500 only.
-    expect(probe.h1).toMatchObject({ size: "21px", weight: "500", line: "26.25px", top: "35.7px", bottom: "12.6px", drawn: true });
-    // `#ed h3` (the app's subchapter): 17.5 px italic, 1.3em above and .5em below.
-    for (const h of [probe.h2, probe.h3]) expect(h).toMatchObject({ size: "17.5px", style: "italic", top: "22.75px", bottom: "8.75px", drawn: true });
+    // `#ed h1` ("Naslov rada" in the text): 29 px, weight 500, upright, nothing above and 1em below.
+    expect(probe.h1).toMatchObject({ size: "29px", weight: "500", style: "normal", line: "33.35px", top: "0px", bottom: "29px", drawn: true });
+    // `#ed h2` ("Poglavlje"): 21 px, weight 600, upright, 1.7em above and .6em below.
+    expect(probe.h2).toMatchObject({ size: "21px", weight: "600", style: "normal", line: "26.25px", top: "35.7px", bottom: "12.6px", drawn: true });
+    // `#ed h3` ("Potpoglavlje"): 17.5 px, weight 600, italic, 1.3em above and .5em below.
+    expect(probe.h3).toMatchObject({ size: "17.5px", weight: "600", style: "italic", top: "22.75px", bottom: "8.75px", drawn: true });
     expect(probe.number).toBe("normal");
     // The probe's item is the last of its list here, so it has the list's 0.9em below it.
     expect(probe.bullet).toMatchObject({ left: "21.45px", bottom: "14.85px" });
     expect(probe.quote).toMatchObject({ size: "15.5px", left: "24.8px", bottom: "13.95px" });
 
-    // The status bar: `.status`, 30 px at least, 12 px, 14 px of side padding, a hairline above.
-    const bar = await page.locator("footer").first().evaluate((f) => { const row = f.parentElement!; const c = getComputedStyle(row); const own = getComputedStyle(f); return { min: c.minHeight, height: row.getBoundingClientRect().height, side: [c.paddingLeft, c.paddingRight], top: c.borderTopWidth, size: own.fontSize, gap: own.columnGap }; });
-    expect(bar).toMatchObject({ min: "30px", side: ["14px", "14px"], top: "1px", size: "12px", gap: "14px" });
+    // The status bar: `.status`, 30 px at least, 12 px, a hairline above, edge to edge; its content carries the 14 px of side padding.
+    const bar = await page.locator("footer").first().evaluate((f) => { const row = f.parentElement!; const c = getComputedStyle(row); const own = getComputedStyle(f); return { min: c.minHeight, height: row.getBoundingClientRect().height, side: [own.paddingLeft, own.paddingRight], rowSide: [c.paddingLeft, c.paddingRight], top: c.borderTopWidth, size: own.fontSize, gap: own.columnGap }; });
+    expect(bar).toMatchObject({ min: "30px", side: ["14px", "14px"], rowSide: ["0px", "0px"], top: "1px", size: "12px", gap: "14px" });
     expect(bar.height).toBeGreaterThanOrEqual(30);
 
     // The text keeps a visible focus (the one deviation from the prototype, WCAG 2.4.7).
@@ -413,7 +419,8 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     expect(paper.radius).toBe("0px");
     expect(paper.shadow).toBe("none");
     expect(paper.width).toBeGreaterThanOrEqual(380);
-    expect(await sheet.locator(":scope > h1").evaluate((h) => getComputedStyle(h).fontSize)).toBe("25px");
+    // The prototype's phone rule (editor.css 312, 25 px) is overridden by the later `#ed h1` (676, 29 px × tz), so it draws 29 px.
+    expect(await sheet.locator(":scope > h1").evaluate((h) => getComputedStyle(h).fontSize)).toBe("29px");
     const para = await editor.evaluate((pm) => { const p = document.createElement("p"); p.textContent = "Izmišljen tekst"; pm.appendChild(p); const c = getComputedStyle(p); const r = { align: c.textAlign, hyphens: c.hyphens }; p.remove(); return r; });
     expect(para).toEqual({ align: "left", hyphens: "manual" });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -427,8 +434,8 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     return { content: s.content, mask: s.maskImage || s.webkitMaskImage };
   }, which);
 
-  test("1440: the structure button is a masked icon and keeps its name and key", async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
+  test("1200: the structure button is a masked icon and keeps its name and key (hidden above 1250 px, as in the prototype)", async ({ page }) => {
+    await page.setViewportSize({ width: 1200, height: 900 });
     await open(page);
     await closeGuide(page);
     const button = page.locator('[data-editor-chrome] button[data-shell-icon="rail"]');
@@ -546,7 +553,8 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
       return { text: Math.ceil(ctx.measureText(input.placeholder).width), box, placeholder: input.placeholder };
     });
     expect(fit.text).toBeLessThanOrEqual(fit.box);
-    expect(fit.placeholder).toBe("Traži…");
+    // The prototype's placeholder (right.js vSrc): "Traži među N izvora".
+    expect(fit.placeholder).toMatch(/^Traži među \d+ izvora$/u);
     // P1: the buttons stay on the field's row.
     const row = page.locator("[data-panel-scroll]").getByRole("button", { name: "+ Izvor", exact: true });
     const [a, b] = [await search.boundingBox(), await row.boundingBox()];

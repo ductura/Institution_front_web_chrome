@@ -8,13 +8,26 @@ import { requestFocusMode } from "../layout-prefs/focus-mode";
 import { requestStructureRail } from "../layout-prefs/structure-rail";
 import { documentSources } from "../sources/proofs/proof-sources";
 import { requestWorkHistory, workHistoryOffered } from "./work-history-event";
+import { dialogOffered, requestDialog } from "./dialog-request";
+import { requestToolbar } from "./toolbar-request";
+import { requestToolbarAction, toolbarActionOffered } from "../../../../packages/app/src/host/editor/toolbar/palette-request";
+import { activeSpelling } from "../../../../packages/app/src/host/editor/spelling/active-spelling";
+import { goToNext, toggleSpelling } from "../spelling";
+import { requestWritingSession } from "../../../../packages/app/src/host/editor/writing-session/session-request";
+import { requestImportText } from "../../../../packages/app/src/host/editor/import-text/import-text-request";
+import { requestRevisionAction } from "../review/revision-action";
 import { BLOCK_STYLES, stateOf, TOOLS } from "../EditorToolbarFor";
 import { convertBlock, copyText, insertHole } from "../toolbar-menu";
+import { editorSpellingHr } from "../spelling/messages.hr";
 import { editorCommandsHr as text } from "./messages.hr";
+import { requestHelpView } from "../help/help-request";
 import { requestPanel } from "../layout-prefs/open-panel";
 import { askPrintPreview } from "../print-export/print-event";
+import { requestCommentStep } from "../../../../packages/app/src/host/editor/comments/comment-step";
 import { askComment } from "../../../../packages/app/src/host/editor/comments/ask-comment";
 import { slashCommandsOf } from "../../../../packages/app/src/host/editor/slash-commands";
+import { requestSelectionAction } from "../../../../packages/app/src/host/editor/selection-bubble/selection-action-event";
+import { requestCleanToggle } from "../../../../packages/app/src/host/editor/toolbar/clean-key";
 import { insertSourceAction } from "../../../../packages/app/src/host/editor/sources-mention/new-source-request";
 
 type Action = Command & { run?: () => void };
@@ -26,11 +39,18 @@ export function registerEditorToolbarActions(editor: Editor, actions: EditorTool
   return () => { if (editorToolbarActions.get(editor) === actions) editorToolbarActions.delete(editor); };
 }
 
+/** Opens one of the toolbar's own menus (`data-tool`) as a click on its button would, for entries the palette shares with it. */
+function openToolbarMenu(tool: string): void {
+  const button = document.querySelector<HTMLElement>(`[data-tool="${tool}"] button[aria-haspopup], button[data-tool="${tool}"][aria-haspopup]`);
+  button?.focus();
+  button?.click();
+}
+
 /**
  * What a submitted (read-only) work still offers: reading, finding, viewing and exporting, as the prototype's
  * palette in its read mode (toolbar2.js, flag "smije i kad je rad predan"). Focus mode stays (WEB-1605).
  */
-const READABLE = new Set(["shortcuts", "find", "history", "focus", "copy", "outline", "docx", "print"]);
+const READABLE = new Set(["tab:sources", "tab:comments", "tab:review", "tab:work", "tab:assistant", "shortcuts", "find", "history", "rules", "compare", "customise", "focus", "copy", "outline", "docx", "print"]);
 
 export function paletteActions(editor: Editor, showShortcuts: () => void, openFind?: () => void): Action[] {
   const state = stateOf(editor);
@@ -57,6 +77,44 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
     ...BLOCK_STYLES.map((style) => action(style.key, style.label, edit(() => style.run(editor)), undefined, !state.editable)),
     action("toQuote", t.toolbar.convertItems.toQuote, edit(() => convertBlock(editor, "quote")), text.selectedText,
       !state.editable || editor.state.selection.empty),
+    // ED-CIJELI (toolbar2.js CMD: stash, toFn, t2Clean): the selection actions of the bubble, and "Čisti tekst".
+    action("stash", text.stash, later(edit(() => { requestSelectionAction("stash"); })), text.selectedText, !state.editable || !selected),
+    action("toFootnote", text.toFootnote, later(edit(() => { requestSelectionAction("toFootnote"); })), text.selectedText, !state.editable || !selected),
+    action("cleanText", text.cleanText, edit(() => { requestCleanToggle(); }), "Ctrl+Alt+H"),
+    // ED-CIJELI (toolbar2.js CMD): the rest of the prototype's list. Each goes through a door the page already has; the ones
+    // with none are shown disabled with the reason, never faked.
+    action("specialChar", text.specialChar, later(() => { requestToolbarAction("characters"); }), "„ ” … ° ×", !state.editable || !toolbarActionOffered("characters")),
+    // B42 (features.js help): opens "Što Ductura podcrtava dok pišete" through the help request the page listens to.
+    action("textHelp", text.textHelp, later(() => { requestHelpView("writing"); }), text.textHelpHint),
+    ...(dialogOffered("rules") ? [action("rules", text.rules, later(() => { requestDialog("rules"); }), text.rulesHint)] : []),
+    ...(workHistoryOffered() ? [action("compare", text.compare, later(() => { requestWorkHistory(); }), text.compareHint)] : []),
+    action("firstSteps", text.firstSteps, later(() => openToolbarMenu("help")), text.firstStepsHint),
+    action("customise", text.customise, later(() => { requestToolbar("customise"); })),
+    // ED-CIJELI D78 (app.js aiText): the editor's own "Izjava o AI-ju" dialog.
+    action("spellingToggle", text.spellingToggle, later(() => {
+      const checker = activeSpelling();
+      if (checker) toggleSpelling(checker);
+    }), undefined, !activeSpelling()),
+    action("spellingNext",editorSpellingHr.next, later(() => {
+      const checker = activeSpelling();
+      if (checker && !editor.isDestroyed) goToNext(editor, checker);
+    }), undefined, !activeSpelling()),
+    // ED-CIJELI owner decision 10 and defence skeleton: each goes through the part that owns it.
+    action("writingStart", text.writingStart, later(() => { requestWritingSession("start"); })),
+    action("writingEnd", text.writingEnd, later(() => { requestWritingSession("end"); })),
+    action("defenceSkeleton", text.defenceSkeleton, later(() => { requestPanel("work"); })),
+    action("aiDeclaration", text.aiDeclaration, later(() => { requestRevisionAction("declaration"); })),
+    // toolbar2.js CMD: "Poruka sebi" opens the work group (where the sealed note lives); the change steps wait for the mentor's review.
+    action("noteSelf", text.noteSelf, later(edit(() => { requestPanel("work"); })), text.noteSelfHint, !state.editable),
+    action("nextChange", text.nextChange, later(() => { requestToolbarAction("nextChange"); }), text.changeHint, !toolbarActionOffered("nextChange")),
+    action("prevChange", text.prevChange, later(() => { requestToolbarAction("prevChange"); }), text.changeHint, !toolbarActionOffered("prevChange")),
+    // toolbar2.js CMD: these need host state the palette cannot reach (comments card, sheet store, speech control); listed disabled with the reason.
+    // ED-CIJELI: the comments card steps; it takes the request even if its group is only now opening.
+    action("nextComment", text.nextComment, later(() => { requestPanel("comments"); requestCommentStep(1); })),
+    action("prevComment", text.prevComment, later(() => { requestPanel("comments"); requestCommentStep(-1); })),
+    action("sheetToc", text.sheetToc, later(() => { requestToolbarAction("sheetToc"); }), undefined, !toolbarActionOffered("sheetToc")),
+    action("dictate", text.dictate, later(edit(() => { requestToolbarAction("dictate"); })), text.dictateHint,
+      !state.editable || !toolbarActionOffered("dictate")),
     action("hole", t.toolbar.insertItems.hole, edit(() => insertHole(editor)), undefined, !state.editable),
     action("copy", text.copyWork, () => { void copyText(editor); }),
     action("cite", t.toolbar.insertItems.cite, edit(() => insertSourceAction(editor, "cite")), "@", !state.editable),
@@ -72,6 +130,12 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
     action("focus", text.focus, () => requestFocusMode(), "Ctrl+."),
     action("outline", text.outline, () => requestStructureRail(), "Ctrl+\\"),
     action("docx", t.toolbar.exportItems.docx, later(tools?.docx)),
+    action("importText", "Uvoz postojećeg teksta", later(edit(() => { requestImportText(); })), undefined, !state.editable),
+    // ED-60: the file import, the same item as in Umetni, also where the toolbar is folded on a phone.
+    ...(dialogOffered("import") ? [action("importFile", "Uvezi tekst iz datoteke", later(() => { requestDialog("import"); }), undefined, !state.editable)] : []),
+    // toolbar2.js CMD (tbTab): the side bar's groups, one entry each, also for a submitted work.
+    ...([["sources", text.tabSources], ["comments", text.tabComments], ["review", text.tabReview], ["work", text.tabWork], ["assistant", text.tabAssistant]] as const)
+      .map(([group, label]) => action(`tab:${group}`, label, later(() => { requestPanel(group); }), text.sidebar)),
     action("print", t.toolbar.exportItems.print, () => { askPrintPreview(); }),
   ];
   return [

@@ -17,6 +17,13 @@
 .pick h3 { margin: 0; padding: 6px 9px 2px; font-size: 11.5px; font-weight: 400; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-3); }
 .pick ul { margin: 0; padding: 0; list-style: none; }
 .pick p { margin: 0 0 6px; padding: 8px 9px 0; font-size: 13px; }
+.pick .note { display: grid; gap: 4px; padding: 6px 9px 0; font-size: 13px; }
+.pick .note textarea, .pick .note input { font: inherit; color: var(--ink); background: transparent; border: 1px solid var(--rule); border-radius: var(--radius-card); padding: 4px 6px; }
+.pick .note p { padding: 0; margin: 0; }
+/* ED-CIJELI (prototype sources2.js .row): the "Citirano prema" field and its button in one row. */
+.viaRow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.viaRow input { flex: 1; min-width: 0; }
+.caption { font-size: 12px; color: var(--ink-3); align-self: center; }
 .actions { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 9px 6px; }
 .level { color: var(--ink-muted); font-size: 12px; }
 /* ED-132: the source's entry, as it will stand in the bibliography. */

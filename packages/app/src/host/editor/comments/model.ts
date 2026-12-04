@@ -17,6 +17,8 @@ export type Comment = {
   readonly kind: Kind | null; // null: the server gave no kind (older record)
   readonly text: string;
   readonly place: Place;
+  /** A comment on the whole work (D49): it has no place in the text, which is not the same as a place whose text is gone. */
+  readonly general?: boolean;
   readonly also: readonly Place[];
   readonly resolved: boolean;
   /** Mentor confirmation of a resolved "must" comment; null while none was given. */
@@ -45,6 +47,8 @@ export type NewComment = { readonly text: string; readonly kind: Kind | null; re
 export interface CommentsPort {
   read(workId: string): Promise<Read>;
   create(workId: string, input: NewComment): Promise<Write>;
+  /** A comment on the whole work, with no place in the text (D49); absent where the route cannot take one. */
+  createGeneral?(workId: string, text: string): Promise<Write>;
   reply(workId: string, commentId: string, body: string): Promise<Write>;
   setResolved(workId: string, commentId: string, resolved: boolean): Promise<Write>;
   confirm(workId: string, commentId: string): Promise<Write>;
