@@ -12,7 +12,7 @@ export type DueSet = "saved" | "conflict" | "uncertain" | "signedOut" | "unavail
 
 const CHANGED = "ductura:chapter-dues-changed";
 
-/** `api` is for tests. A chapter without an entry has no deadline. */
+/** The dues port may be replaced in tests. A chapter without an entry has no deadline. */
 export function useChapterDues(documentId: string, api?: DuesApi): {
   readonly state: DuesState;
   readonly dues: ChapterDues;
