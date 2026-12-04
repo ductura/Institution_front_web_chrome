@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@ductura/ui";
+import { Button, SegmentedControl } from "@ductura/ui";
 import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import type { ReplayPlayer } from "@/client/replay-record/replay-player";
@@ -115,8 +115,6 @@ export function N09Player({ player }: { player: Player }) {
     if (next === null && steps[0] !== undefined) setN(steps[0]);
     setPlaying(true);
   };
-  const scopeButton = (label: string, on: boolean, act: () => void) =>
-    <button type="button" className={on ? "btn" : "btn secondary"} aria-pressed={on} onClick={act}>{label}</button>;
   const prev = precedingStep(steps, n);
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const act = keyAction(e.key, e.target as Element, { ctrl: e.ctrlKey, alt: e.altKey, meta: e.metaKey, shift: e.shiftKey });
@@ -186,8 +184,9 @@ export function N09Player({ player }: { player: Player }) {
       <section className={replayStyles.card} aria-labelledby="replay-scope">
         <h2 id="replay-scope" className={replayStyles.cardTitle}>{t.scopeTitle}</h2>
         <div className={replayStyles.row}>
-          {scopeButton(t.scopeWhole, scoped === null, () => choose(null))}
-          {scopeButton(t.scopeOne, scoped !== null, () => choose(listed(change?.blockIds[0]) ?? finalNodes[0]?.id ?? null))}
+          <SegmentedControl slide label={t.scopeTitle} value={scoped === null ? "whole" : "one"}
+            options={[{ value: "whole", label: t.scopeWhole }, { value: "one", label: t.scopeOne }]}
+            onChange={(v) => { if (v === "whole") choose(null); else choose(listed(change?.blockIds[0]) ?? finalNodes[0]?.id ?? null); }} />
           <label className={replayStyles.meta} htmlFor="replay-paragraph">{t.paragraph}</label>
           <select id="replay-paragraph" className={replayStyles.select} value={scoped ?? ""} disabled={scoped === null} onChange={(e) => choose(e.currentTarget.value)}>
             {finalNodes.map((node, i) => <option key={node.id} value={node.id}>{paragraphOption(i + 1, node)}</option>)}
