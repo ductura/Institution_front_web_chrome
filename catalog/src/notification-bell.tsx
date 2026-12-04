@@ -29,7 +29,7 @@ const LABELS: NotificationBellLabels = {
   settings: "Postavke obavijesti",
   kindFilter: "Vrsta obavijesti",
   kindAll: "Sve",
-  kinds: { assignment: "Verzije", deadline: "Rokovi", comment: "Komentari", submission: "Predaje", course: "Kolegiji", questionnaire: "Upitnici" },
+  kinds: { assignment: "Verzije", deadline: "Rokovi", comment: "Komentari", submission: "Predaje", course: "Kolegiji", questionnaire: "Upitnici", mentorship: "Mentorstvo" },
   count: (n) => (n % 10 === 1 && n % 100 !== 11 ? `${n} obavijest` : `${n} obavijesti`),
   showRest: (n) => `Prikaži još ${n}`,
   hideRest: "Sakrij",
@@ -41,7 +41,7 @@ const LABELS: NotificationBellLabels = {
   hideOne: "Arhiviraj obavijest",
   muteKind: {
     assignment: "Ne prikazuj verzije", deadline: "Ne prikazuj rokove", comment: "Ne prikazuj komentare",
-    submission: "Ne prikazuj predaje", course: "Ne prikazuj kolegije", questionnaire: "Ne prikazuj upitnike",
+    submission: "Ne prikazuj predaje", course: "Ne prikazuj kolegije", questionnaire: "Ne prikazuj upitnike", mentorship: "Ne prikazuj mentorstvo",
   },
   restore: "Vrati iz arhive",
   hiddenCount: (n) => `Arhivirano: ${n}`,
