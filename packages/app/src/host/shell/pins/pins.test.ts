@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { forgetAllPins, MAX_PINS, movePin, pinsKey, readPins, togglePin, writePins, type Pin } from "./pins";
+import { forgetAllPins, MAX_PINS, movePin, personKey, pinsKey, readPins, togglePin, writePins, type Pin } from "./pins";
 
 function memory() {
   const data = new Map<string, string>();
@@ -43,6 +43,14 @@ describe("pins", () => {
     expect(pinsKey(ana, store)).toBe(key);
     expect(pinsKey({ ...ana, role: "teacher" }, store)).not.toBe(key);
     expect(pinsKey(ana, memory())).not.toBe(key);
+  });
+
+  it("gives the bell the same opaque person, without the pins' prefix and without the name", () => {
+    const store = memory();
+    const ana = { role: "student", institutionSlug: "ffzg", displayName: "Ana Izmišljena" };
+    const owner = personKey(ana, store);
+    expect(pinsKey(ana, store)).toBe(`ductura.pins.v1.${owner}`);
+    expect(owner).not.toMatch(/Ana|Izmi|ffzg/);
   });
 
   it("ignores what is not a pin and never reads more than five", () => {

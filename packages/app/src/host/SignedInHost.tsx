@@ -24,7 +24,7 @@ import { StudentToasts } from "./student/toast/StudentToasts";
 import { NoRoleScreen } from "./signin/SignInScreen";
 import ShellNotifications from "./shell/notifications/ShellNotifications";
 import { shellMessagesFor } from "./teacher/shell/messages";
-import { forgetAllPins, pinsKey } from "./shell/pins/pins";
+import { forgetAllPins, personKey, pinsKey } from "./shell/pins/pins";
 import { PinsProvider, WithPins } from "./shell/pins/PinsContext";
 
 /**
@@ -66,7 +66,10 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
   const role = signedIn === null ? null : shellRole(signedIn.role);
   const institutionSlug = signedIn?.institutionSlug ?? null;
   // Daniel 3. 12.: the person's own pins, in this browser until the server keeps them.
-  const pinsStore = signedIn === null ? null : pinsKey({ role: signedIn.role ?? "", institutionSlug, displayName: signedIn.displayName ?? null });
+  const person = signedIn === null ? null : { role: signedIn.role ?? "", institutionSlug, displayName: signedIn.displayName ?? null };
+  const pinsStore = person === null ? null : pinsKey(person);
+  // The same opaque person keeps the bell's archive apart on a shared computer.
+  const owner = person === null ? undefined : personKey(person);
   const home = signedInHome(role, institutionSlug);
   const screenRoute = route === home ? homeHref(role) : route;
   // WEB-NUZ-OPERATER: the account kinds too, so the operator (no shell role) reaches its own page.
@@ -136,7 +139,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
             { href: link("/moja-prava"), label: catalogues.app.pages.myRights },
           ]}
           help={(linkClass, art) => <ProblemReportHelp triggerClass={linkClass} art={art} />}
-          tools={<ShellNotifications base={base} />}
+          tools={<ShellNotifications base={base} owner={owner} />}
           account={(className, art) => <SignOut className={className} art={art} />}
           title={here === null ? null : labelOf(here)}
           back={parent === null ? null : { href: link(parent.path), label: `${ui.sideShell.back}: ${labelOf(parent.page)}` }}

@@ -312,6 +312,15 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
     if ([...lines].some((id) => snoozed.has(id))) changeSnoozed(new Map([...snoozed].filter(([id]) => !lines.has(id))));
     changeHidden({ ids: new Set([...hidden.ids].filter((id) => !lines.has(id))), kinds: new Set([...hidden.kinds].filter((k) => k !== bundle.head.kind)) });
   };
+  // A menu action takes its row (and the menu) out of the list: the focus goes to the nearest line still there,
+  // the next ones first, else to the panel's heading, so it never falls to the page behind.
+  const focusNearLine = (from: Element) => {
+    const row = from.closest("li");
+    const links = Array.from(panel.current?.querySelectorAll<HTMLAnchorElement>(`.${styles.entry ?? ""}`) ?? []);
+    const at = links.findIndex((a) => row?.contains(a) === true);
+    const near = at < 0 ? links : [...links.slice(at + 1), ...links.slice(0, at).reverse()];
+    requestAnimationFrame(() => (near.find((a) => a.isConnected) ?? heading.current)?.focus());
+  };
 
   useEffect(() => {
     if (status === "ready") {
@@ -403,7 +412,8 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
     const made: Element[] = [];
     for (let node: Element = box; node.parentElement !== null; node = node.parentElement) {
       for (const sibling of node.parentElement.children) {
-        if (sibling === node || sibling.hasAttribute("inert") || sibling.classList.contains(styles.scrim ?? "") || sibling.tagName === "SCRIPT") continue;
+        // A live region stays out of it: inert would silence "Premješteno u arhivu" while the window is open.
+        if (sibling === node || sibling.hasAttribute("inert") || sibling.hasAttribute("aria-live") || sibling.classList.contains(styles.scrim ?? "") || sibling.tagName === "SCRIPT") continue;
         sibling.setAttribute("inert", "");
         made.push(sibling);
       }
@@ -505,7 +515,7 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
   };
 
   const openBundle = (bundle: Bundle<NotificationEntry>) => {
-    setOpen(false);
+    close(false);
     onOpenEntry(bundle.head);
     if (onMarkRead !== undefined) for (const e of bundle.rest) if (!e.read) onMarkRead(e);
   };
@@ -675,24 +685,24 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
                         {menuOpen ? (
                           <div className={styles.menu}>
                             {lineHidden ? (
-                              <button type="button" className={styles.menuItem} onClick={() => restore(bundle)}>
+                              <button type="button" className={styles.menuItem} onClick={(event) => { focusNearLine(event.currentTarget); restore(bundle); }}>
                                 <RailIcon name="back" className={styles.icon} />
                                 {labels.restore}
                               </button>
                             ) : (
                               <>
-                                <button type="button" className={styles.menuItem} onClick={() => hideBundle(bundle)}>
+                                <button type="button" className={styles.menuItem} onClick={(event) => { focusNearLine(event.currentTarget); hideBundle(bundle); }}>
                                   <RailIcon name="archive" className={styles.icon} />
                                   {labels.hideOne}
                                 </button>
                                 {labels.snooze !== undefined ? (
-                                  <button type="button" className={styles.menuItem} onClick={() => snoozeBundle(bundle)}>
+                                  <button type="button" className={styles.menuItem} onClick={(event) => { focusNearLine(event.currentTarget); snoozeBundle(bundle); }}>
                                     <RailIcon name="sun" className={styles.icon} />
                                     {labels.snooze}
                                   </button>
                                 ) : null}
                                 {entry.kind !== undefined ? (
-                                  <button type="button" className={styles.menuItem} onClick={() => { if (entry.kind !== undefined) muteKind(entry.kind); }}>
+                                  <button type="button" className={styles.menuItem} onClick={(event) => { focusNearLine(event.currentTarget); if (entry.kind !== undefined) muteKind(entry.kind); }}>
                                     <RailIcon name="bellOff" className={styles.icon} />
                                     {labels.muteKind[entry.kind]}
                                   </button>
@@ -711,7 +721,7 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
                               <ul className={styles.sub}>
                                 {bundle.rest.map((e) => (
                                   <li key={e.id}>
-                                    <a className={styles.subEntry} data-read={e.read} href={e.href} onClick={() => { setOpen(false); onOpenEntry(e); }}>
+                                    <a className={styles.subEntry} data-read={e.read} href={e.href} onClick={() => { close(false); onOpenEntry(e); }}>
                                       <span className={styles.text}>{e.text}</span>
                                       {meta(e, group.group, e.read)}
                                     </a>
