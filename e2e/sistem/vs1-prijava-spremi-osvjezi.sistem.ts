@@ -23,7 +23,7 @@ import { assignmentOf, describePageOnFailure, journalHolds, openDemoWork, signIn
 describePageOnFailure();
 
 const SHA256_HEX = /^[0-9a-f]{64}$/;
-const ON_DEVICE = 'Spremljeno na ovom uređaju';
+const ON_DEVICE = 'Spremljeno na uređaju';
 const ON_SERVER = 'Spremljeno na poslužitelju';
 const sha256 = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
 

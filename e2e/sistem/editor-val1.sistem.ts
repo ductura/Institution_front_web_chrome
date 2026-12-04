@@ -26,7 +26,7 @@ const ASSIGNMENT_TITLE = 'Seminarski rad: kućno kompostiranje';
 // The texts the status chip shows (src/components/editor/StatusBar.tsx, worded as the prototype's status bar).
 const SYNCING = 'Sprema se';
 const SYNCED = 'Spremljeno na poslužitelju';
-const LOCAL = 'Spremljeno na ovom uređaju';
+const LOCAL = 'Spremljeno na uređaju';
 const OFFLINE = 'Izvan mreže · Spremljeno na uređaju';
 const BLOCKED = 'Otvoreno u drugoj kartici · samo čitanje';
 
