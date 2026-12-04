@@ -4,12 +4,13 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const answer: { value: unknown } = { value: null };
+const answer: { value: unknown; style: unknown } = { value: null, style: { ok: false, status: 503 } };
 vi.mock("../../../../../../src/client/api.ts", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  createApi: () => async () => answer.value,
+  createApi: () => async (route: string) => (route === "student.text-check-config.get" ? answer.style : answer.value),
 }));
 
+import { tiptapToCanonicalV4 } from "../../../../../editor-core/src/editor/interop-v4";
 import { SubmittedWork } from "./SubmittedWork";
 import { submittedBlocksOf } from "./submitted-text";
 
@@ -39,11 +40,11 @@ describe("submittedBlocksOf", () => {
 describe("SubmittedWork", () => {
   let root: Root | undefined;
   afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; });
-  const mount = async (documentId: string | undefined, revision: number | undefined) => {
+  const mount = async (documentId: string | undefined, revision: number | undefined, assignmentId?: string) => {
     const host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);
-    await act(async () => { root?.render(h(SubmittedWork, { documentId, revision })); });
+    await act(async () => { root?.render(h(SubmittedWork, { documentId, revision, assignmentId })); });
     return host;
   };
 
@@ -87,5 +88,39 @@ describe("SubmittedWork", () => {
   it("does not read without a receipt", async () => {
     const host = await mount(undefined, undefined);
     expect(host.textContent).toContain("Čeka Poslužitelja");
+  });
+
+  // Review: the locked editor must show the citation text and the notes, which the nodes alone render as empty spans.
+  const SOURCE = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const noted = () => {
+    const tiptap = { type: "doc", attrs: { sources: [{ id: SOURCE, type: "book", authors: [{ kind: "person", family: "Alfa", given: "A." }], year: 2020, title: "Izmišljeni naslov", place: "Izmišljeni grad", publisher: "Izmišljeni nakladnik" }], cover: null }, content: [
+      { type: "paragraph", attrs: { nodeId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" }, content: [
+        { type: "text", text: "Tekst " },
+        { type: "citation", attrs: { sourceId: SOURCE, locator: "3" } },
+        { type: "footnote", attrs: { text: "Izmišljena bilješka koja se mora moći pročitati" } },
+      ] },
+    ] };
+    const out = tiptapToCanonicalV4(tiptap);
+    if (!out.ok) throw new Error("fixture does not project");
+    return JSON.stringify(out.doc);
+  };
+  it("draws the citation text and the readable note list in the locked editor (footnote system)", async () => {
+    answer.value = { ok: true, status: 200, body: { revision: 2, document: noted() } };
+    answer.style = { ok: true, status: 200, body: { citationStyle: "fusnote" } };
+    const host = await mount("izmisljeni-rad-0004", 2, "izmisljeni-zadatak-0001");
+    await act(async () => { await new Promise((r) => setTimeout(r, 100)); });
+    const notes = host.querySelector("[data-sheet-footnotes]");
+    expect(notes?.textContent).toContain("Izmišljena bilješka koja se mora moći pročitati");
+    expect(notes?.textContent).toContain("Alfa");
+    // The citation label plugin is registered: the citation is no longer an empty span.
+    expect(host.querySelector("[data-submitted-editor]")?.textContent).toMatch(/\d/);
+    answer.style = { ok: false, status: 503 };
+  });
+  it("shows the literature list under the locked text without an assignment", async () => {
+    answer.value = { ok: true, status: 200, body: { revision: 2, document: noted() } };
+    const host = await mount("izmisljeni-rad-0004", 2);
+    await act(async () => { await new Promise((r) => setTimeout(r, 100)); });
+    expect(host.querySelector("[data-sheet-bibliography]")).not.toBeNull();
+    expect(host.querySelector("[data-sheet-bibliography]")?.textContent).toContain("Alfa");
   });
 });

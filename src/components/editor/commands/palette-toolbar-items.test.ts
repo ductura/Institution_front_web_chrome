@@ -59,6 +59,22 @@ describe("palette toolbar items (ED-CIJELI)", () => {
       expect(got.findIndex((g) => (g as unknown[])[0] === "panel")).toBeLessThan(got.findIndex((g) => (g as unknown[])[0] === "step"));
     });
 
+  it("lists Posebni znak grey until the toolbar offers it, then asks the toolbar for its dialog once the palette has closed", () => {
+    vi.useFakeTimers();
+    const editor = editorWith(true);
+    expect(find(editor, "specialChar")!.disabled).toBe(true);
+    const got: unknown[] = [];
+    const on = (event: Event) => { got.push((event as CustomEvent<unknown>).detail); event.preventDefault(); };
+    document.addEventListener("ductura:toolbar-palette-request", on);
+    const stop = offerToolbarAction("characters");
+    expect(find(editor, "specialChar")!.disabled).toBe(false);
+    find(editor, "specialChar")!.run!();
+    vi.runAllTimers();
+    document.removeEventListener("ductura:toolbar-palette-request", on);
+    stop();
+    expect(got).toEqual(["characters"]);
+  });
+
   it("lists Pravopis grey while no checker is active", () => {
     const editor = editorWith(true);
     expect(find(editor, "spellingToggle")!.disabled).toBe(true);

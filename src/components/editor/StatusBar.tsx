@@ -135,7 +135,12 @@ export function chipOf(state: SaveStateName, blocked: boolean, online: boolean, 
   if (blocked) return { text: "Otvoreno u drugoj kartici · samo čitanje", dot: "plain" };
   const own = state === "CONFLICT" ? "Sukob" : state === "ERROR" ? "Greška" : state === "RECOVERY_REQUIRED" ? saveStateContent(state).text : null;
   if (own !== null) return { text: own, dot: "err" };
-  if (!online) return { text: ["Izvan mreže · Spremljeno na uređaju", ...(waiting ? [waiting] : [])].join(" · "), dot: "local" };
+  if (!online) {
+    // Offline claims local durability only once the saver confirms the local save (LOCAL_DURABLE, or SYNCED which
+    // the caller has not downgraded); EDITING, SAVING_LOCAL, SYNCING and the like keep the saver's saving label.
+    const saved = state === "SYNCED" || state === "LOCAL_DURABLE";
+    return { text: ["Izvan mreže", saved ? "Spremljeno na uređaju" : "Sprema se…", ...(waiting ? [waiting] : [])].join(" · "), dot: saved ? "local" : "saving" };
+  }
   if (state === "SYNCED") return { text: "Spremljeno na poslužitelju", dot: "ok" };
   // The prototype adds "· poslužitelj nije spojen" because it has no server; here the server is there and the
   // changes only wait to be sent, so the chip claims nothing about it (save-status.spec "never says the server").

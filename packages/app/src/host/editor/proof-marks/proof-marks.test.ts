@@ -5,6 +5,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { announceProofSaved } from "../../../../../../src/components/editor/sources/proofs/proof-saved.ts";
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
 import { createEditorExtensionsV4 } from "../../../../../editor-core/src/editor/schema";
 
@@ -40,4 +41,39 @@ describe("ProofMarksHost", () => {
     expect(marked.length).toBe(1);
     expect(marked[0]!.getAttribute("title")).toContain("potvrda");
   });
-});
+
+  async function mountWith(list: (id: string) => Promise<unknown>) {
+    const element = document.createElement("div");
+    document.body.append(element);
+    current = new Editor({
+      element, enableCoreExtensions: V4_CORE_EXTENSIONS, extensions: createEditorExtensionsV4(),
+      content: { type: "doc", attrs: { sources: [{ id: A, kind: "book", author: "Autor", title: "Naslov", year: "2020" }] }, content: [{ type: "paragraph", content: [
+        { type: "citation", attrs: { sourceId: A } },
+      ] }] },
+    });
+    mount = document.createElement("div");
+    document.body.append(mount);
+    root = createRoot(mount);
+    await act(async () => { root!.render(createElement(ProofMarksHost, { assignmentId: "a-1", deps: { list: list as never } })); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+    return element;
+  }
+
+  it("a proof saved for a source without proofs marks its citation at once", async () => {
+    const element = await mountWith(async () => ({ kind: "ok" as const, proofs: [] }));
+    expect(element.querySelectorAll("[data-has-proof]").length).toBe(0);
+    await act(async () => { announceProofSaved(A); });
+    expect(element.querySelectorAll("[data-has-proof]").length).toBe(1);
+  });
+
+  it("a failed read is not remembered: it is asked again at the next change", async () => {
+    let calls = 0;
+    const element = await mountWith(async () => (++calls === 1
+      ? { kind: "unavailable" as const }
+      : { kind: "ok" as const, proofs: [{ id: "p", page: "1", note: "", imagePath: "x", sourceId: A }] }));
+    expect(element.querySelectorAll("[data-has-proof]").length).toBe(0);
+    await act(async () => { current!.commands.insertContentAt(1, "x"); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+    expect(calls).toBe(2);
+    expect(element.querySelectorAll("[data-has-proof]").length).toBe(1);
+  });});

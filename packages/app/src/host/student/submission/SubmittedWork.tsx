@@ -11,6 +11,7 @@ import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { createApi } from "@/client/api";
 
+import { SheetLiterature, type LiteratureEditor } from "../../editor/bibliography/student/SheetLiterature";
 import { CitationLabels } from "../../editor/sources-mention/CitationLabels";
 
 import { submittedEditorContent, type SubmittedEditorContent } from "./submitted-editor";
@@ -102,7 +103,15 @@ function ReadOnlyEditor({ source, assignmentId }: { source: SubmittedEditorConte
   }, [source]);
   // Codex review of 1724e833: the citations show their author, year and locator in the institution's style, as while
   // writing; the node itself renders an empty span.
-  return <><div ref={host} data-submitted-text="" data-submitted-editor="" />{editor && <CitationLabels editor={editor} assignmentId={assignmentId} />}</>;
+  // The notes and the list of literature stand under the text, read-only, as on the writing sheet (sheetBottom): in
+  // the footnote system the citations are bare numbers and ordinary notes are atoms with an empty span.
+  return (
+    <>
+      <div ref={host} data-submitted-text="" data-submitted-editor="" />
+      {editor && <CitationLabels editor={editor} assignmentId={assignmentId} />}
+      {editor && <SheetLiterature editor={editor as unknown as LiteratureEditor} assignmentId={assignmentId} />}
+    </>
+  );
 }
 
 export function SubmittedWork({ documentId, revision, assignmentId }: { documentId: string | undefined; revision: number | undefined; assignmentId?: string }) {

@@ -21,6 +21,8 @@ export function ImportTextHost({ workId }: { workId: string }) {
   useEffect(() => {
     const asked = (event: Event) => {
       if (workId === "" || !editor || editor.isDestroyed || !editor.isEditable) return;
+      // `importTextContent()` emits the `imported` mark, which only schema v4 registers (v1-v3 works cannot take it).
+      if (!editor.schema.marks.imported) return;
       event.preventDefault();
       setOpen(true);
     };
@@ -29,9 +31,12 @@ export function ImportTextHost({ workId }: { workId: string }) {
   }, [editor, workId]);
 
   if (!open || !editor) return null;
-  const onImport = (result: TextImport) => {
-    if (editor.isDestroyed || !editor.isEditable) return;
-    if (editor.chain().focus("end").insertContent(importTextContent(result)).run()) toast(importMessages.done(result.words));
+  const onImport = (result: TextImport): boolean => {
+    if (editor.isDestroyed || !editor.isEditable || !editor.schema.marks.imported) return false;
+    let inserted = false;
+    try { inserted = editor.chain().focus("end").insertContent(importTextContent(result)).run(); } catch { inserted = false; }
+    if (inserted) toast(importMessages.done(result.words));
+    return inserted;
   };
   return <ImportTextDialog onImport={onImport} onClose={() => setOpen(false)} />;
 }

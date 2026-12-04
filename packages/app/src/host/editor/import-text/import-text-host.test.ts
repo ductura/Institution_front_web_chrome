@@ -7,7 +7,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
-import { createEditorExtensionsV4 } from "../../../../../editor-core/src/editor/schema";
+import { createEditorExtensionsV3, createEditorExtensionsV4 } from "../../../../../editor-core/src/editor/schema";
 import { requestImportText } from "./import-text-request";
 
 let current: Editor | null = null;
@@ -27,11 +27,11 @@ afterEach(() => {
   current = null; root = null; mount = null; toasts.length = 0;
 });
 
-async function render(editable: boolean) {
+async function render(editable: boolean, withImported = true) {
   const element = document.createElement("div");
   document.body.append(element);
   current = new Editor({
-    element, editable, enableCoreExtensions: V4_CORE_EXTENSIONS, extensions: createEditorExtensionsV4(),
+    element, editable, enableCoreExtensions: V4_CORE_EXTENSIONS, extensions: withImported ? createEditorExtensionsV4() : createEditorExtensionsV3(),
     content: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Moj tekst." }] }] },
   });
   mount = document.createElement("div");
@@ -65,4 +65,31 @@ describe("ImportTextHost", () => {
     await act(async () => {});
     expect(document.querySelector("textarea")).toBeNull();
   });
-});
+
+  it("does not open for a work whose schema has no imported mark (v1-v3)", async () => {
+    await render(true, false);
+    expect(current!.schema.marks.imported).toBeUndefined();
+    expect(requestImportText()).toBe(false);
+    await act(async () => {});
+    expect(document.querySelector("textarea")).toBeNull();
+  });
+
+  it("keeps the dialog open with an error when the insertion fails", async () => {
+    await render(true);
+    expect(requestImportText()).toBe(true);
+    await act(async () => {});
+    vi.spyOn(current!, "chain").mockImplementation((() => {
+      const chain: Record<string, unknown> = {};
+      chain.focus = () => chain; chain.insertContent = () => chain; chain.run = () => false;
+      return chain;
+    }) as never);
+    const area = document.querySelector("textarea")!;
+    const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
+    await act(async () => { setter.call(area, "Prvi odlomak."); area.dispatchEvent(new Event("input", { bubbles: true })); });
+    await act(async () => { document.querySelector<HTMLInputElement>("input[type=checkbox]")!.click(); });
+    const submit = [...document.querySelectorAll("button")].find((b) => b.textContent?.includes("Uvezi na kraj rada"))!;
+    await act(async () => { submit.click(); });
+    expect(document.querySelector("textarea")).not.toBeNull();
+    expect(document.querySelector("[role=alert]")!.textContent).toContain("nije umetnut");
+    expect(toasts).toEqual([]);
+  });});

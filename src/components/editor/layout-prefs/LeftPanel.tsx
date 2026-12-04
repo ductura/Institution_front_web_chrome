@@ -21,6 +21,7 @@ import { useWorkSnapshot } from "../../../../packages/app/src/host/editor/left/u
 import { useLocalEditor } from "../LocalDocument";
 import styles from "../SidePanels.module.css";
 import { layoutPrefsHr as prefsHr } from "./messages.hr";
+import { onRevealSection } from "./reveal-section";
 import { partOrder, type LayoutPreferences, type LeftPart, type PanelLayout, type RowPart } from "./preferences";
 
 const w = messagesHr.workspace;
@@ -287,6 +288,14 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
     onJump();
     requestAnimationFrame(() => { if (!editor.isDestroyed) editor.view.focus(); });
   };
+  // A request to reveal a section (the notebook form asks for "stash"): layout b selects its tab, the others open its Details.
+  const scroll = useRef<HTMLDivElement>(null);
+  const [tab, setTab] = useState<string>();
+  useEffect(() => onRevealSection((id) => {
+    setTab(id);
+    const section = scroll.current?.querySelector<HTMLDetailsElement>(`details[data-rail-section="${id}"]`);
+    if (section) section.open = true;
+  }), []);
   const workTitle = sections.workTitle?.trim() ?? "";
   const list = <>
     {titles.length === 0 && workTitle !== "" && <Button tone="quiet" className="outline__title" onClick={goTop}>{workTitle}</Button>}
@@ -332,9 +341,9 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
   // The foot stays outside the scrolling part (`data-rail-scroll`): the shell's CSS makes it a sibling under the scroll, so it
   // never lies over the lowest controls (axe target-size: a button foot would obscure them at the top of the scroll).
   return <>
-    <div data-rail-scroll="">
+    <div data-rail-scroll="" ref={scroll}>
       <div className={styles.panelHeading} data-rail-variant=""><span>{t.variants.left[layout]}</span>{settings}</div>
-      {layout === "b" ? <PanelTabs label={w.structureLabel} tabs={[{ id: "structure", label: w.structure, content: <>{sections.top}{outline}{detailsRow === undefined && sections.chapter}</> }, ...content]} /> : <>
+      {layout === "b" ? <PanelTabs label={w.structureLabel} selected={tab} onChange={setTab} tabs={[{ id: "structure", label: w.structure, content: <>{sections.top}{outline}{detailsRow === undefined && sections.chapter}</> }, ...content]} /> : <>
         {sections.top}
         {sections.requirementsCard}
         {outline}

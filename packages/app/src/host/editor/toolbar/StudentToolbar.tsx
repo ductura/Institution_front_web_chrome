@@ -470,6 +470,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   }, [documentId, editor, toast]);
   useToolbarActionRequest("nextChange", () => stepChange(1), !!editor && !!documentId);
   useToolbarActionRequest("prevChange", () => stepChange(-1), !!editor && !!documentId);
+  // The palette's "Posebni znak" opens the same dialog as the Umetni menu's item.
+  useToolbarActionRequest("characters", () => setDialog("characters"), writeOk);
   // ED-99: "Tipografija dok tipkam", on until switched off; the server's markup shows it on.
   const typo = useSyncExternalStore(subscribeTypingTypography, () => typingTypographyOn(), () => true);
   // ED-PRAVOPIS: read on every switch, load or dictionary change; the count is read with the editor's state.

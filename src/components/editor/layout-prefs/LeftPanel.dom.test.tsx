@@ -15,6 +15,7 @@ vi.mock("../LocalDocument", () => ({ useLocalEditor: () => local.editor }));
 import { onChapterMenuRequest } from "../../../../packages/app/src/host/editor/left/chapter-menu-event";
 import { barPercent, LeftPanel } from "./LeftPanel";
 import { layoutPrefsHr } from "./messages.hr";
+import { requestRevealSection } from "./reveal-section";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root | null = null;
@@ -116,4 +117,28 @@ it("draws the work's name over the chapters when the text has no level 1 heading
   expect(title!.compareDocumentPosition(host.querySelector("ol.outline")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   act(() => root!.render(<LeftPanel layout="a" settings={null} onJump={() => undefined} sections={{ workTitle: "  " }} />));
   expect(host.querySelector("button.outline__title")).toBeNull();
+});
+
+// A request to reveal a section (the source notebook asks for "stash") opens its Details in layouts a and c, selects its tab in b.
+it.each(["a", "c"] as const)("layout %s: a reveal request opens the stash section's Details", (layout) => {
+  const host = twoChapters();
+  act(() => root!.render(<LeftPanel layout={layout} settings={null} onJump={() => undefined} sections={{ stash: <p>Izmišljena ostava</p> }} />));
+  const section = host.querySelector<HTMLDetailsElement>('details[data-rail-section="stash"]')!;
+  expect(section.open).toBe(false);
+  act(() => { requestRevealSection("stash"); });
+  expect(section.open).toBe(true);
+});
+
+it("layout b: a reveal request selects the stash tab again after the person went elsewhere", () => {
+  const host = twoChapters();
+  act(() => root!.render(<LeftPanel layout="b" settings={null} onJump={() => undefined} sections={{ stash: <p>Izmišljena ostava</p> }} />));
+  const tabs = () => [...host.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+  const stash = () => tabs().find((tab) => tab.textContent === t.leftSections.stash)!;
+  expect(stash().getAttribute("aria-selected")).toBe("false");
+  act(() => { requestRevealSection("stash"); });
+  expect(stash().getAttribute("aria-selected")).toBe("true");
+  act(() => tabs()[0]!.click());
+  expect(stash().getAttribute("aria-selected")).toBe("false");
+  act(() => { requestRevealSection("stash"); });
+  expect(stash().getAttribute("aria-selected")).toBe("true");
 });

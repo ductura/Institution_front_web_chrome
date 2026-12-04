@@ -8,7 +8,8 @@ import { IMPORT_MAX_CHARS, isRefusal, isTextFile, prepareImport, type TextImport
 
 type Props = {
   /** Called once with the validated import; the editor marks the inserted text as imported. */
-  onImport: (result: TextImport) => void;
+  /** Return false when nothing was inserted: the dialog then stays open with an error instead of closing. */
+  onImport: (result: TextImport) => boolean | void;
   onClose: () => void;
   now?: () => Date;
 };
@@ -42,7 +43,7 @@ export function ImportTextDialog({ onImport, onClose, now = () => new Date() }: 
     if (reading) return;
     const result = prepareImport(text, declared, now());
     if (isRefusal(result)) return setError(t[result]);
-    onImport(result);
+    if (onImport(result) === false) return setError(t.failed);
     onClose();
   };
 

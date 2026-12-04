@@ -60,6 +60,23 @@ describe("StatusBarLive in the product editor", () => {
     expect(none).not.toContain("čeka slanje");
   });
 
+  it("offline, claims the device only once the saver confirmed the local save", () => {
+    read.receiptVerified = false;
+    const original = read.state;
+    try {
+      for (const state of ["EDITING", "SAVING_LOCAL"] as const) {
+        (read as { state: string }).state = state;
+        const html = renderToStaticMarkup(<StatusBarLive evidence online={false} pending={2} />);
+        expect(html).toContain("Izvan mreže · Sprema se… · čeka slanje: 2 izmjene");
+        expect(html).not.toContain("Spremljeno na uređaju");
+      }
+      (read as { state: string }).state = "LOCAL_DURABLE";
+      expect(renderToStaticMarkup(<StatusBarLive evidence online={false} />)).toContain("Izvan mreže · Spremljeno na uređaju");
+    } finally {
+      (read as { state: string }).state = original;
+    }
+  });
+
   it("keeps the older bar a live chip when no network state is given", () => {
     const html = renderToStaticMarkup(<StatusBarLive evidence />);
     expect(html.match(/role="status"/g)).toHaveLength(1);

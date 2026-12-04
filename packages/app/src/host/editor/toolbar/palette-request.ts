@@ -2,7 +2,7 @@
 // sheet-toc key, the speech control), so the palette asks through this event and the toolbar answers while it can.
 import { useEffect, useRef } from "react";
 
-export type ToolbarPaletteRequest = "sheetToc" | "dictate" | "nextChange" | "prevChange";
+export type ToolbarPaletteRequest = "sheetToc" | "dictate" | "nextChange" | "prevChange" | "characters";
 
 const EVENT = "ductura:toolbar-palette-request";
 const offers = new Map<ToolbarPaletteRequest, number>();

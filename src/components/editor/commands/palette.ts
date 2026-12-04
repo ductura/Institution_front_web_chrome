@@ -83,7 +83,7 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
     action("cleanText", text.cleanText, edit(() => { requestCleanToggle(); }), "Ctrl+Alt+H"),
     // ED-CIJELI (toolbar2.js CMD): the rest of the prototype's list. Each goes through a door the page already has; the ones
     // with none are shown disabled with the reason, never faked.
-    action("specialChar", text.specialChar, later(() => openToolbarMenu("char")), "„ ” … ° ×", !state.editable),
+    action("specialChar", text.specialChar, later(() => { requestToolbarAction("characters"); }), "„ ” … ° ×", !state.editable || !toolbarActionOffered("characters")),
     // B42 (features.js help): opens "Što Ductura podcrtava dok pišete" through the help request the page listens to.
     action("textHelp", text.textHelp, later(() => { requestHelpView("writing"); }), text.textHelpHint),
     ...(dialogOffered("rules") ? [action("rules", text.rules, later(() => { requestDialog("rules"); }), text.rulesHint)] : []),

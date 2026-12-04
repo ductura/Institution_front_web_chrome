@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { createSourceNote, deleteSourceNote, updateSourceNote } from "@/client/source-notebook";
 import type { useLocalEditor } from "@/components/editor/LocalDocument";
 import type { ProofSource } from "@/components/editor/sources/proofs/proof-sources";
+import { requestRevealSection } from "@/components/editor/layout-prefs/reveal-section";
 import { sourceNotebookHr as t } from "./messages.hr";
 import { onNoteFromProof, type NoteFromProof } from "@/components/editor/sources/proofs/note-from-proof";
 import { citationFromNote, findNotes, insertNotebookCitation, loadNotebook, type NotebookEntry } from "./notebook";
@@ -24,6 +25,8 @@ export function SourceNotebookHost({ supported, ...props }: Props & { supported:
   const [open, setOpen] = useState(false);
   const [seed, setSeed] = useState<(NoteFromProof & { n: number }) | null>(null);
   useEffect(() => onNoteFromProof((detail) => {
+    // The notebook lives in the left panel's "stash" section: reveal it first, or the form would open out of sight.
+    requestRevealSection("stash");
     setOpen(true);
     setSeed((prev) => ({ ...detail, n: (prev?.n ?? 0) + 1 }));
   }), []);
