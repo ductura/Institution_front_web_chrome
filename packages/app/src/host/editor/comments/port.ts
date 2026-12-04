@@ -56,6 +56,7 @@ export function commentOf(thread: CommentThread, deps: CommentsPortDeps, anchors
     kind: thread.kind ?? null,
     text: first ? bodyOf(first) : "",
     place,
+    general: thread.anchor === null,
     also: [],
     resolved: thread.state === "resolved",
     confirmed: null,

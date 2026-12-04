@@ -129,6 +129,25 @@ it.each(["a", "c"] as const)("layout %s: a reveal request opens the stash sectio
   expect(section.open).toBe(true);
 });
 
+it.each(["a", "c"] as const)("layout %s: a reveal request draws a section the person hid, and opens it", (layout) => {
+  const host = twoChapters();
+  act(() => root!.render(<LeftPanel layout={layout} settings={null} onJump={() => undefined} parts={{ hideParts: ["stash"] }}
+    sections={{ stash: <p>Izmišljena ostava</p> }} />));
+  expect(host.querySelector('details[data-rail-section="stash"]')).toBeNull();
+  act(() => { requestRevealSection("stash"); });
+  expect(host.querySelector<HTMLDetailsElement>('details[data-rail-section="stash"]')?.open).toBe(true);
+});
+
+it("layout b: a reveal request for a hidden section adds its tab and selects it", () => {
+  const host = twoChapters();
+  act(() => root!.render(<LeftPanel layout="b" settings={null} onJump={() => undefined} parts={{ hideParts: ["stash"] }}
+    sections={{ stash: <p>Izmišljena ostava</p> }} />));
+  const stash = () => [...host.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((tab) => tab.textContent === t.leftSections.stash);
+  expect(stash()).toBeUndefined();
+  act(() => { requestRevealSection("stash"); });
+  expect(stash()?.getAttribute("aria-selected")).toBe("true");
+});
+
 it("layout b: a reveal request selects the stash tab again after the person went elsewhere", () => {
   const host = twoChapters();
   act(() => root!.render(<LeftPanel layout="b" settings={null} onJump={() => undefined} sections={{ stash: <p>Izmišljena ostava</p> }} />));
