@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import styles from "./PanelTabs.module.css";
 
 export type PanelTab = {
@@ -66,6 +66,30 @@ export function PanelTabs({ label, tabs, initial, onChange, selected }: PanelTab
   }
   const setOpen = (id: string) => { setShown(id); onChange?.(id); };
   const buttons = useRef(new Map<string, HTMLButtonElement>());
+  const list = useRef<HTMLDivElement>(null);
+
+  // The open tab's pill slides to the new tab, as the SegmentedControl's pad (Daniel 4 Dec 2026); the first placing is not animated.
+  useLayoutEffect(() => {
+    const root = list.current;
+    if (root === null) return;
+    const place = () => {
+      const on = open === undefined ? undefined : buttons.current.get(open);
+      if (on === undefined) {
+        root.removeAttribute("data-slide");
+        return;
+      }
+      root.setAttribute("data-slide", root.hasAttribute("data-slide") ? "on" : "set");
+      root.style.setProperty("--pad-x", `${on.offsetLeft}px`);
+      root.style.setProperty("--pad-y", `${on.offsetTop}px`);
+      root.style.setProperty("--pad-w", `${on.offsetWidth}px`);
+      root.style.setProperty("--pad-h", `${on.offsetHeight}px`);
+    };
+    place();
+    if (typeof ResizeObserver === "undefined") return;
+    const watch = new ResizeObserver(place);
+    watch.observe(root);
+    return () => watch.disconnect();
+  }, [open]);
 
   const move = (event: KeyboardEvent<HTMLDivElement>) => {
     const index = tabs.findIndex((tab) => tab.id === open);
@@ -85,7 +109,8 @@ export function PanelTabs({ label, tabs, initial, onChange, selected }: PanelTab
 
   return (
     <div className="panel-tabs">
-      <div role="tablist" aria-label={label} className="panel-tabs__list" onKeyDown={move}>
+      <div ref={list} role="tablist" aria-label={label} className={`panel-tabs__list ${styles.list}`} onKeyDown={move}>
+        <span className={styles.pad} aria-hidden="true" />
         {tabs.map((tab) => (
           <button
             key={tab.id}

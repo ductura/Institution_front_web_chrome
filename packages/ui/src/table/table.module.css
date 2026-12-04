@@ -50,7 +50,8 @@
 @media (max-width: 640px) {
   .scroll { border: 0; border-radius: 0; }
   .table, .table thead, .table tbody, .table tbody tr, .table tbody th, .table tbody td { display: block; min-width: 0; }
-  .caption { padding-inline: 0; }
+  /* A caption left as table-caption shrinks to its longest word once the table is a block (Daniel 4. 12.). */
+  .caption { display: block; padding-inline: 0; }
   .table thead tr { display: flex; flex-wrap: wrap; gap: var(--space-2); }
   .table thead th { padding: 0; background: none; border: 0; }
   .table thead th:not([data-sortable]) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

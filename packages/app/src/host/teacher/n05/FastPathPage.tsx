@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Select } from "@ductura/ui";
+import { Button, PanelTabs, Select } from "@ductura/ui";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
@@ -158,26 +158,22 @@ function Work({ student, record, summaryHref }: { student: FastPathStudent; reco
       })}
     </article>
   );
-  const [tab, setTab] = useState<"text" | "summary">("text");
+  // The shared tabs (Daniel 4 Dec 2026): the open tab's pill slides, as everywhere else in the app.
+  const summary = (
+    <div style={{ display: "grid", gap: 12 }}>
+      <ProcessSummaryView summary={record.summary} />
+      {summaryHref && <a href={summaryHref}>{c.openSummary}</a>}
+    </div>
+  );
   return (
     <>
       {detailLines(student, record).map((line) => (
         <div key={line.key} className="sb-kv"><span>{line.label}</span><b data-line={line.key}>{line.value}</b></div>
       ))}
-      <div className="tabs" role="tablist" aria-label={fp.viewLabel}>
-        {(["text", "summary"] as const).map((id) => (
-          <button key={id} type="button" role="tab" id={`fp-tab-${id}`} aria-selected={tab === id} aria-controls={`fp-panel-${id}`}
-            onClick={() => setTab(id)}>{fp.views[id]}</button>
-        ))}
-      </div>
-      <div role="tabpanel" id={`fp-panel-${tab}`} aria-labelledby={`fp-tab-${tab}`}>
-        {tab === "text" ? text : (
-          <div style={{ display: "grid", gap: 12 }}>
-            <ProcessSummaryView summary={record.summary} />
-            {summaryHref && <a href={summaryHref}>{c.openSummary}</a>}
-          </div>
-        )}
-      </div>
+      <PanelTabs label={fp.viewLabel} tabs={[
+        { id: "text", label: fp.views.text, content: text },
+        { id: "summary", label: fp.views.summary, content: summary },
+      ]} />
     </>
   );
 }

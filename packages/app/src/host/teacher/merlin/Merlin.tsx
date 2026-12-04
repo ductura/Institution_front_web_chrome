@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Button, Card, Fingerprint, Select } from "@ductura/ui";
+import { Button, Card, DataTable, Fingerprint, Select } from "@ductura/ui";
 
 import { newRequestKey, packageView } from "../../../../../../src/client/merlin-export.ts";
 import { messagesHr } from "../../../../../../src/lib/i18n/messages.hr.ts";
@@ -135,14 +135,14 @@ export default function Merlin({ assignmentId, data, port, onChoose, focusChoose
       )}
       <Card level={2} title={text.rosterTitle}>
         {rows.length === 0 ? <p className="note">{text.rosterEmpty}</p> : (
-          <div className="tbl" tabIndex={0} role="region" aria-label={text.rosterCaption}>
-            <table>
-              <thead><tr>{IDS.map((id, i) => <th key={id} scope="col">{COLUMN_HEADERS[i] ?? id}</th>)}</tr></thead>
-              <tbody>{rows.map((r) => (
-                <tr key={r.key}>{IDS.map((id, i) => <td key={id} className={i >= 5 ? "mono" : undefined}>{r.cells[i] ?? text.none}</td>)}</tr>
-              ))}</tbody>
-            </table>
-          </div>
+          <DataTable caption={text.rosterCaption} rows={rows} rowKey={(r) => r.key} empty={text.rosterEmpty}
+            columns={IDS.map((id, i) => ({
+              id, header: COLUMN_HEADERS[i] ?? id, rowHeader: i === 0,
+              cell: (r: (typeof rows)[number]) => {
+                const value = r.cells[i] ?? text.none;
+                return i >= 5 ? <span className="mono">{value}</span> : value;
+              },
+            }))} />
         )}
         <p className="meta">{text.rosterNote}</p>
       </Card>

@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Select, TextField } from "@ductura/ui";
+import { Button, DataTable, Select, TextField, type DataTableColumn } from "@ductura/ui";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { signInHref } from "@/client/api";
@@ -85,6 +85,18 @@ function CopyForm({ source, targets, session, port, href, showSignedOut }: {
     return () => { mounted.current = false; };
   }, []);
   const shift = parseShiftDays(days);
+  type Task = TeacherCourse["assignments"][number];
+  const previewColumns: DataTableColumn<Task>[] = [
+    { id: "assignment", header: t.assignment, rowHeader: true, cell: (task) => task.title },
+    { id: "oldDue", header: t.oldDue, cell: (task) => formatDateTimeHr(task.dueAt) },
+    {
+      id: "newDue", header: t.newDue,
+      cell: (task) => {
+        const next = shift === null ? null : shiftDeadline(task.dueAt, shift);
+        return next === null ? t.noDate : formatDateTimeHr(next);
+      },
+    },
+  ];
   const locked = pending !== null || storageBlocked;
   const canSubmit = !busy && !storageBlocked && shift !== null && targets.some((course) => course.id === targetId)
     && result?.kind !== "conflict" && result?.kind !== "signedOut" && result?.kind !== "copied";
@@ -155,20 +167,7 @@ function CopyForm({ source, targets, session, port, href, showSignedOut }: {
           disabled={busy || locked} hint={t.shiftHint} error={shift === null ? t.invalidShift : undefined}
           onChange={(event) => { setDays(event.target.value); changed(); }} />
         <p>{t.excluded}</p>
-        <div className="tbl" tabIndex={0} role="region" aria-label={t.preview}>
-          <table>
-            <caption>{t.preview}</caption>
-            <thead><tr><th scope="col">{t.assignment}</th><th scope="col">{t.oldDue}</th><th scope="col">{t.newDue}</th></tr></thead>
-            <tbody>{source.assignments.map((task) => {
-              const next = shift === null ? null : shiftDeadline(task.dueAt, shift);
-              return <tr key={task.id}>
-                <th scope="row">{task.title}</th>
-                <td>{formatDateTimeHr(task.dueAt)}</td>
-                <td>{next === null ? t.noDate : formatDateTimeHr(next)}</td>
-              </tr>;
-            })}</tbody>
-          </table>
-        </div>
+        <DataTable caption={t.preview} columns={previewColumns} rows={source.assignments} rowKey={(task) => task.id} empty={t.noAssignments} />
         {!busy && sessionUnavailable && <p role="alert">{t.sessionUnavailable}</p>}
         {result !== null && !busy && !sessionUnavailable && <p role="alert">{t.errors[result.kind]}</p>}
         <div className="acts">

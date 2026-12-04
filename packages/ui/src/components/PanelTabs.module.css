@@ -5,3 +5,16 @@
   font-variant-numeric: tabular-nums;
   color: var(--ink-3);
 }
+
+/* The sliding pill (Daniel 4 Dec 2026), as the SegmentedControl's pad: once placed it draws the open tab's pill
+   and moves to the next on the move curve; reduced motion makes it jump. */
+.list { position: relative; isolation: isolate; }
+.pad {
+  position: absolute; z-index: -1; top: 0; left: 0; width: var(--pad-w, 0); height: var(--pad-h, 0);
+  transform: translate(var(--pad-x, 0), var(--pad-y, 0)); border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 8%, transparent); opacity: 0; pointer-events: none;
+}
+.list[data-slide] > .pad { opacity: 1; }
+.list[data-slide="on"] > .pad { transition: transform 300ms cubic-bezier(.65, 0, .35, 1), width 300ms cubic-bezier(.65, 0, .35, 1); }
+.list[data-slide] > [aria-selected="true"] { background: transparent; }
+@media (prefers-reduced-motion: reduce) { .list[data-slide="on"] > .pad { transition: none; } }
