@@ -30,6 +30,7 @@ describe("frame per screen (prototype shell: side | none, narrow)", () => {
     expect(frameOf("/zadaci/dnevnik-prakse", "student")).toMatchObject({ shell: "side", narrow: false });
     expect(frameOf("/zadaci/gradivo-kodiranja", "student")).toMatchObject({ shell: "side", narrow: false });
     expect(frameOf("/zadaci/upitnici", "student")).toMatchObject({ shell: "side", narrow: false });
+    expect(frameOf("/zadaci/rokovi-kalendar", "student")).toMatchObject({ shell: "side", narrow: false });
     expect(frameOf("/zadaci/kodiranje-izvoz", "student")).toMatchObject({ shell: "side", narrow: false });
     expect(frameOf("/nastavnik/upitnici/[questionnaireId]/izvoz", "teacher")).toMatchObject({ shell: "side", narrow: false });
     expect(frameOf("/zadaci/kodiranje", "student")).toMatchObject({ shell: "side", narrow: false });

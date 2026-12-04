@@ -53,6 +53,8 @@ const nav = (t: Messages): Record<ShellRole, readonly NavItem[]> => ({
     { href: "/zadaci/gradivo-kodiranja", label: t.shell.nav.codingMaterials, group: "more" },
     { href: "/zadaci/kodiranje-izvoz", label: t.shell.nav.codingExport, group: "more" },
     { href: "/zadaci/dnevnik-prakse", label: t.shell.nav.practiceJournal, group: "more" },
+    // Daniel 4. 12.: the deadlines export of the home, also as a place of its own.
+    { href: "/zadaci/rokovi-kalendar", label: t.shell.nav.deadlinesCalendar, group: "more" },
     // Daniel 3. 12.: enrolment mostly comes from ISVU, so the code form waits in "Ostalo".
     { href: "/upis", label: t.shell.nav.enroll, group: "more" },
   ],
