@@ -44,11 +44,11 @@ describe("StudentCriteria", () => {
     expect(call).toHaveBeenCalledWith("student.working-criteria.get", { params: { documentId: DOC }, query: undefined });
     const sections = host.querySelectorAll("section");
     expect(sections).toHaveLength(2);
-    expect(sections[0]?.textContent).toContain("Kriteriji ocjene · 2 od 6");
+    expect(sections[0]?.textContent).toContain("Kriteriji ocjene: 2 od 6");
     expect(sections[0]?.textContent).toContain("Nastavnik: Izmišljena Nastavnica");
     expect(sections[0]?.textContent).toContain("vrlo dobro");
     expect(sections[0]?.textContent).toContain("Jasno postavljeno pitanje.");
-    expect(sections[1]?.textContent).toContain("Kriteriji ocjene · 1 od 6");
+    expect(sections[1]?.textContent).toContain("Kriteriji ocjene: 1 od 6");
     expect(sections[1]?.textContent).toContain("Nastavnik (ime nije upisano)");
     expect(sections[1]?.textContent).toContain("treba doraditi");
     expect(sections[1]?.textContent).not.toContain("Jasno postavljeno pitanje.");

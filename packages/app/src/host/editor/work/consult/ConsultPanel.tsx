@@ -26,12 +26,14 @@ export type ConsultPanelProps = {
   onSessionEnd?: () => void;
   /** The assignment has a rubric: it replaces the working criteria (WEB-V17-DORADE). */
   byRubric?: boolean;
+  /** D16 (mentor2: hidden after the submission): a submitted work asks for no new consultation. */
+  submitted?: boolean;
 };
 
-export function ConsultPanel({ documentId, role, revision, slotsCall, criteriaCall, studentCriteriaCall, onSessionEnd, byRubric }: ConsultPanelProps) {
+export function ConsultPanel({ documentId, role, revision, slotsCall, criteriaCall, studentCriteriaCall, onSessionEnd, byRubric, submitted }: ConsultPanelProps) {
   return (
     <div data-consult-panel="">
-      <ConsultSlots documentId={documentId} role={role} call={slotsCall} onSessionEnd={onSessionEnd} />
+      <ConsultSlots documentId={documentId} role={role} call={slotsCall} onSessionEnd={onSessionEnd} readOnly={submitted} />
       <ConsultRecords documentId={documentId} role={role} revision={revision} />
       {role === "student" && !byRubric
         ? <StudentCriteria documentId={documentId} call={studentCriteriaCall ?? null} onSessionEnd={onSessionEnd} />

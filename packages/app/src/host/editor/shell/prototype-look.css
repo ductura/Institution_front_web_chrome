@@ -6,6 +6,17 @@
  * Only the look changes; every control keeps its name, place in the tab order and behaviour.
  */
 
+/* ED-CIJELI §1.7: the prototype's focus ring sits 2 px off the control (editor.css `--focus-offset`); the global 4 px
+   (globals.css:97) stays for the rest of the app, so the change is scoped to the editor's <html>. Width and colour are untouched. */
+:root[data-editor-look] { --focus-offset: 2px; }
+
+/* The prototype's serif: Newsreader with its optical sizes, the 600 weight and a true italic
+   (@ductura/ui editor-fonts.css). Only the editor; the rest of the app keeps 400 to 500. */
+:root[data-editor-look] {
+  --ff-display: "Ductura Editor Serif", Georgia, serif;
+  --ff-manuscript: "Ductura Editor Serif", Georgia, serif;
+}
+
 /* The prototype's controls are 32 px (--target-dense) where the pointer is fine and the panels are
    beside the sheet; touch screens and drawers keep the 44 px targets. */
 @media (pointer: fine) and (min-width: 1051px) {
@@ -22,14 +33,24 @@
 
 /* ED-PROTOTIP-USKLADI (2/2): the tools are one row of 44 px, as the prototype's `#tools`: the word
    buttons have the prototype's `.tb` padding (0 7px) and the menus sit 2 px apart. */
-@media (pointer: fine) and (min-width: 1051px) {
+@media (pointer: fine) and (min-width: 641px) {
   :root[data-editor-look] [data-editor-chrome] button[data-tone="quiet"]:not([role="toolbar"] *, [role="menu"] *, dialog *) {
     padding-inline: 7px;
   }
   /* The formatting tools are part of the same row, not a box inside it. */
   :root[data-editor-look] [data-editor-chrome] [role="toolbar"] { padding-inline: 0; gap: 2px; }
-  /* "Pregled ispisa" is also the first entry of "Izvezi ▾" (the prototype keeps it only there). */
-  :root[data-editor-look] [data-editor-chrome] [data-print-open] { display: none; }
+}
+/* "Pregled ispisa" is also an entry of "Izvezi ▾"; the prototype keeps it only there, at every width. */
+:root[data-editor-look] [data-editor-chrome] [data-print-open] { display: none; }
+
+/* ED-CIJELI toolbar look: the prototype's `.tb` has a 4 px radius (the shared small radius is 5) and
+   `#tools` is exactly 44 px high, border included. Where the bar does not fit one row (641 to 1050 px, the panels
+   are drawers) it keeps wrapping, as the accessible reflow, and only the radius changes. */
+@media (pointer: fine) and (min-width: 641px) {
+  :root[data-editor-look] [data-editor-chrome] button:not([role="menuitem"], [role="menu"] *, dialog *, [role="dialog"] *) { border-radius: 4px !important; }
+}
+@media (pointer: fine) and (min-width: 1051px) {
+  :root[data-editor-look] [data-editor-chrome]:not([class*="top"]) { box-sizing: border-box; block-size: 44px; min-block-size: 0; }
 }
 
 /* ED-PROTOTIP-USKLADI (3/3): the tools are the prototype's icons (toolbar2.js `IC`, look "i"). The
@@ -37,10 +58,11 @@
    tests; the title shows the word on hover. A menu keeps its small ▾ as in the prototype's `.tbc`. */
 :root[data-editor-look] [data-editor-chrome] :is(button[data-tool], [data-tool] button[aria-haspopup]) {
   font-size: 0;
-  gap: 2px;
-  min-inline-size: var(--target);
+  gap: 0;
+  min-inline-size: 34px;
   justify-content: center;
   padding-inline: 7px;
+  border-width: 0;
 }
 :root[data-editor-look] [data-editor-chrome] :is(button[data-tool], [data-tool] button[aria-haspopup])::before {
   content: "";
@@ -55,12 +77,18 @@
   content: "▾";
   font-size: 9px;
   opacity: 0.7;
+  margin-inline-start: 2px;
 }
-/* The count beside an icon stays readable ("Pošalji mentoru 5"). */
+/* The count beside an icon stays readable ("Pošalji mentoru 5"); as the counters, the prototype's `.tb.ic` puts it 4 px from the icon. */
 :root[data-editor-look] [data-editor-chrome] button[data-tool] > span { font-size: 12px; font-weight: 600; }
+:root[data-editor-look] [data-editor-chrome] [data-counters] > button[data-tool="send"] > span:last-child { margin-inline-start: 4px; }
+/* The phone's touch targets stay 44 × 44 (NF2-P4); the prototype's phone `.tb` is 40. */
+@media (max-width: 640px) {
+  :root[data-editor-look] [data-editor-chrome] :is(button[data-tool], [data-tool] button[aria-haspopup]) { min-inline-size: 44px; min-block-size: 44px; }
+}
 
 :root[data-editor-look] [data-editor-chrome] :is([data-tool="insert"], [data-tool="insert"] button[aria-haspopup])::before { -webkit-mask-image: url("./tool-icons/insert.svg"); mask-image: url("./tool-icons/insert.svg"); }
-:root[data-editor-look] [data-editor-chrome] :is([data-tool="convert"], [data-tool="convert"] button[aria-haspopup])::before { -webkit-mask-image: url("./tool-icons/convert.svg"); mask-image: url("./tool-icons/convert.svg"); }
+:root[data-editor-look] [data-editor-chrome] :is([data-tool="edit"], [data-tool="edit"] button[aria-haspopup], [data-tool="convert"], [data-tool="convert"] button[aria-haspopup])::before { -webkit-mask-image: url("./tool-icons/convert.svg"); mask-image: url("./tool-icons/convert.svg"); }
 :root[data-editor-look] [data-editor-chrome] :is([data-tool="char"], [data-tool="char"] button[aria-haspopup])::before { -webkit-mask-image: url("./tool-icons/char.svg"); mask-image: url("./tool-icons/char.svg"); }
 :root[data-editor-look] [data-editor-chrome] :is([data-tool="find"], [data-tool="find"] button[aria-haspopup])::before { -webkit-mask-image: url("./tool-icons/find.svg"); mask-image: url("./tool-icons/find.svg"); }
 :root[data-editor-look] [data-editor-chrome] :is([data-tool="view"], [data-tool="view"] button[aria-haspopup])::before { -webkit-mask-image: url("./tool-icons/view.svg"); mask-image: url("./tool-icons/view.svg"); }
@@ -80,18 +108,24 @@
    (editor.css `.ra`, `.ram`, `.rmore`, `.nx`, `.nx-t`, `.nx-o`, `.rtxt`). Rows are links, not boxes:
    no frame, a soft ground on hover and on the chapter the cursor is in; the "…" is the prototype's
    `.rmore` at the row's end. The rows keep 44 px where the pointer is coarse (--target). */
-:root[data-editor-look] .outline__item { display: flex; align-items: stretch; border-radius: var(--radius-sm); }
+:root[data-editor-look] .outline__item { display: flex; flex-wrap: wrap; align-items: stretch; border-radius: var(--radius-sm); }
+:root[data-editor-look] .outline__item.l3 { padding-inline-start: 14px; }
 :root[data-editor-look] .outline__item:hover { background: var(--hover); }
 :root[data-editor-look] .outline__item:has(> [aria-current="location"]) { background: var(--selected); }
 :root[data-editor-look] .outline__item > button { border-color: transparent; background: transparent; box-shadow: none; }
+/* ED-PIKSEL (editor.css 336-344): `.ram` holds `.rnum` and `.rt`; a title takes two lines (a chapter four), "za popraviti" under it. */
 :root[data-editor-look] .outline__item > .outline__link {
-  flex: 1; min-inline-size: 0; inline-size: auto; min-block-size: max(34px, var(--target));
-  padding-block: 7px; color: var(--ink-2); font-weight: 400; line-height: 1.3; justify-content: flex-start;
+  flex: 1 1 0; min-inline-size: 0; inline-size: auto; min-block-size: max(34px, var(--target)); display: flex; gap: 6px; align-items: baseline;
+  padding: 7px 4px; color: var(--ink-2); font: inherit; font-weight: 400; line-height: inherit; justify-content: flex-start; text-align: start; border-radius: 0;
 }
-/* One line per chapter, a long title ends in "…" (the prototype's `.oi .t`); the name keeps the whole title. */
-:root[data-editor-look] .outline__item > .outline__link > span {
-  flex: 1; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: start;
+:root[data-editor-look] .outline__item.l3 > .outline__link { font-size: 13px; padding-block: 5px; }
+:root[data-editor-look] .outline__link > .rnum { flex: none; min-inline-size: 20px; font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+:root[data-editor-look] .outline__link > .rt {
+  flex: 1; min-inline-size: 0; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-align: start;
 }
+:root[data-editor-look] .outline__item.l2 > .outline__link > .rt { font-weight: 500; -webkit-line-clamp: 4; }
+:root[data-editor-look] .outline__item > .car { flex: none; inline-size: 20px; block-size: 28px; align-self: center; color: var(--ink-3); }
+:root[data-editor-look] .outline__item > .rst { flex: none; align-self: center; inline-size: 18px; block-size: 18px; display: flex; align-items: center; justify-content: center; font-size: 12px; color: var(--ink-3); }
 /* The chapter's words sit at the row's end, small and quiet (the prototype's `.oi .w`), not on a line of their own. */
 :root[data-editor-look] .outline__item > .outline__link [data-chapter-length] {
   display: inline; float: inline-end; margin-inline-start: 6px; font-size: 12px; color: var(--ink-3);
@@ -99,13 +133,26 @@
 }
 :root[data-editor-look] .outline__item > .outline__link[aria-current="location"] { color: var(--ink); font-weight: 400; box-shadow: none; }
 :root[data-editor-look] .outline__item > .outline__more {
-  flex: none; inline-size: max(30px, var(--target)); min-inline-size: 0; padding: 0; justify-content: center;
-  color: var(--ink-3); font-size: 15px; border-radius: var(--radius-sm);
+  flex: none; inline-size: max(30px, var(--target, 0px)); min-inline-size: 0; padding: 0; display: block; align-self: stretch; block-size: auto;
+  color: var(--ink-3); font-size: 15px; font-weight: 400; line-height: inherit; border-width: 0; border-radius: var(--radius-sm);
 }
 :root[data-editor-look] .outline__item > .outline__more:hover { background: var(--well); color: var(--ink); }
 :root[data-editor-look] .outline__item > button:not(.outline__link, .outline__more) {
-  flex: none; inline-size: 20px; min-inline-size: 0; padding: 0; align-self: center; justify-content: center; min-block-size: 0;
+  flex: none; inline-size: 20px; min-inline-size: 0; padding: 0; align-self: center; justify-content: center; min-block-size: 0; block-size: 28px;
 }
+/* The rail's cards and the lower words are the prototype's `.rq-card` (editor.css 393-397). */
+:root[data-editor-look] button.rq-card {
+  display: block; inline-size: 100%; min-block-size: 0; block-size: auto; text-align: start; padding: 9px 10px; margin-bottom: 10px; box-sizing: border-box;
+  background: var(--card); border: 1px solid var(--rule-2); border-radius: var(--radius); box-shadow: none; font: inherit; font-weight: 400; color: inherit; line-height: inherit;
+}
+:root[data-editor-look] button.rq-card:hover { border-color: var(--rule); }
+:root[data-editor-look] button.rq-card[aria-expanded="true"] { border-color: var(--accent); }
+:root[data-editor-look] .rq-card .rq-l { display: block; font-size: 11.5px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-3); }
+:root[data-editor-look] .rq-card .rq-p { display: block; font-weight: 500; color: var(--ink); margin: 2px 0; line-height: 1.3; }
+:root[data-editor-look] .rq-card .rq-n { display: block; font-size: 12px; color: var(--ink-3); }
+:root[data-editor-look] .rq-card .rq-n b { font-weight: 600; }
+:root[data-editor-look] .rq-card .rq-n b.todo { color: var(--warn); }
+:root[data-editor-look] .rq-card .rq-n b.ok { color: var(--synced); }
 
 :root[data-editor-look] [data-next-step] {
   display: block; margin-bottom: 10px; padding: 9px 10px; background: var(--card);
@@ -136,57 +183,116 @@
 
 /* ED-PROTOTIP-USKLADI (gornja traka): the prototype's header (index.html `.top`, nf2.js `.nf2h`) is the
    mark, the title, "Pisanje / Kako vidi nastavnik", "Povijest", "Prečaci", the sheet's colour, "Predaja
-   rada" and the panel's button; the order is set in ShellView. "Raspored" has no place in it; its entries
-   (widths, "Samo naslovi", the dialogs) stay, as the quiet icon the prototype uses for its panel button
-   (`.ib`). The word stays in the summary for assistive technology and for tests. */
-:root[data-editor-look] [data-editor-chrome] [data-shell-layout] > summary {
-  font-size: 0; gap: 2px; justify-content: center; min-inline-size: 36px; padding-inline: 7px; color: var(--ink-2);
-}
-:root[data-editor-look] [data-editor-chrome] [data-shell-layout] > summary::before {
-  content: ""; flex: none; inline-size: 18px; block-size: 18px; background: currentColor;
-  -webkit-mask: url("./tool-icons/layout.svg") center / 18px 18px no-repeat; mask: url("./tool-icons/layout.svg") center / 18px 18px no-repeat;
-}
-:root[data-editor-look] [data-editor-chrome] [data-shell-layout] > summary::after { content: "▾"; font-size: 9px; opacity: 0.7; }
+   rada" and the panel's button; the order is set in ShellView. */
 
 /* ED-PROTOTIP-USKLADI (5): the right side of the bar. Navod, Komentar, Za provjeru and Mirni nacin are the
    prototype's icon buttons (toolbar2.js IC); the separators are its .sep; Trazi, Prikaz, Izvezi and Mirni
    nacin sit at the row's end after a flexible gap, as the prototype's <span class="grow">. */
 [data-editor-look] [data-editor-chrome] [data-tool-sep] {
-  flex: none; inline-size: 1px; block-size: 20px; margin-inline: 4px; background: var(--rule-2, currentColor); opacity: 0.8;
+  flex: none; inline-size: 1px; block-size: 20px; margin-inline: 6px; background: var(--rule-2, currentColor); opacity: 0.8;
 }
 @media (pointer: fine) and (min-width: 1051px) {
   :root[data-editor-look] [data-editor-chrome] button[data-tool="find"] { margin-inline-start: auto; }
 }
-@media (max-width: 1050px), (pointer: coarse) {
-  /* A narrow bar wraps; a separator at a line's end would hang there alone. */
-  :root[data-editor-look] [data-editor-chrome] [data-tool-sep] { display: none; }
-}
+/* No width hides the separators: the bar folds into Više and keeps one row, and a lone one goes as in the
+   prototype's fit() (ED-CIJELI, useFold). */
 /* ED-PROTOTIP-USKLADI (6, desni panel): the prototype's tab strip (editor.css `.tabs`, right.js) is plain words,
    the open one in ink at weight 500 with a 2 px accent line under it, not a pill; 42 px tall, 12.5 px, 7 px of
    padding, on the chrome ground with a hairline below. The panel's button is its 34 px `.rpcfg` (ink-3, no frame).
    Text of the body starts 14 px from the edge (`.pbody`); the name of a view is `.rpc-h`, 17 px display. The
    tabs keep their roles, names, keys and counts; the guide stays in the help menu, as the prototype's dialog. */
 :root[data-editor-look] [data-panel-scroll] .panel-tabs__list {
-  gap: 0; padding: 0 6px; background: var(--chrome); border-block-end: 1px solid var(--rule-2);
+  gap: 0; padding: 0 36px 0 6px; margin-inline-end: 0; flex-wrap: nowrap; overflow-x: visible; background: var(--chrome); border-block-end: 1px solid var(--rule-2);
 }
 :root[data-editor-look] [data-panel-scroll] .panel-tabs__tab {
-  min-block-size: 42px; padding: 0 7px; border-radius: 0; background: transparent; box-shadow: none;
-  font-size: 12.5px; font-weight: 400; color: var(--ink-2);
+  min-block-size: 42px; padding: 0 5px; border-radius: 0; background: transparent; box-shadow: none;
+  font-size: 12px; font-weight: 400; color: var(--ink-2); flex: 0 1 auto; min-inline-size: 0; white-space: nowrap;
 }
 :root[data-editor-look] [data-panel-scroll] .panel-tabs__tab:hover { background: transparent; color: var(--ink); }
 :root[data-editor-look] [data-panel-scroll] .panel-tabs__tab[aria-selected="true"] {
   background: transparent; color: var(--ink); font-weight: 500; box-shadow: inset 0 -2px 0 var(--accent);
 }
-:root[data-editor-look] [data-panel-scroll] .panel-tabs__count { margin-inline-start: 3px; }
+:root[data-editor-look] [data-panel-scroll] .panel-tabs__count { margin-inline-start: 3px; font-size: 11.5px; color: var(--ink-3); }
 :root[data-editor-look] [data-panel-scroll] .panel-tabs__panel,
 :root[data-editor-look] [data-panel-scroll] [data-panel-content] { padding: 14px; }
 :root[data-editor-look] [data-panel-scroll] [data-panel-title] {
   margin: 0 0 12px; font: 500 17px var(--ff-display); text-transform: none; letter-spacing: normal; color: var(--ink);
 }
 :root[data-editor-look] [data-panel-scroll] > div:first-child > button {
-  inline-size: 34px; block-size: 34px; margin: 4px 3px 0 0; color: var(--ink-3); border-radius: var(--radius-control, var(--radius));
+  inline-size: 30px; block-size: 34px; margin: 0; padding: 0; color: var(--ink-3); border-radius: var(--radius-control, var(--radius));
 }
 :root[data-editor-look] [data-panel-scroll] > div:first-child > button:hover { background: var(--hover, var(--well)); color: var(--ink); }
+/* Body of the cards (editor.css 84-183, 441-460): `.btn.sm` 28 px / 12 px / 500 with a hairline, `.ptitle` for the headings,
+   `.seg` for the pair of scope chips, `.in` for the search field, `.rpd` for the folding sections, `.rps` rows. The markup is
+   other writers' (SourceList, LiteratureList, CommentsPanel); only its looks are set here. */
+:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel :is(h2, h3, h4):not([data-panel-title]) {
+  font: 600 12px/1.5 var(--ff-ui); letter-spacing: .04em; text-transform: uppercase; color: var(--ink-3); margin: 16px 0 8px; /* .ptitle (editor.css 147) drops 85's side margin of 6 px */
+}
+:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel :is(h2, h3, h4):not([data-panel-title]):first-child { margin-top: 0; }
+:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel button:not([class*="chip"]):not([class*="tab"]):not([class*="cite"]):not([class*="clear"]):not([data-bare]) {
+  min-block-size: 28px; block-size: 28px; padding: 0 9px; font-size: 12px; font-weight: 500; white-space: nowrap;
+  border: 1px solid var(--rule); border-radius: var(--radius-control, var(--radius)); background: transparent; color: var(--ink);
+}
+:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel button:not([class*="chip"]):not([class*="tab"]):not([class*="cite"]):not([class*="clear"]):not([data-bare]):hover { background: var(--hover, var(--well)); }
+:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel button[class*="cite"] {
+  min-block-size: 28px; block-size: 28px; padding: 0 9px; font-size: 12px; font-weight: 500;
+  border: 1px solid var(--rule); border-radius: var(--radius-control, var(--radius)); background: transparent; color: var(--ink);
+}
+:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel div:has(> button[class*="chip"]) {
+  display: flex; background: var(--well); border-radius: var(--radius); padding: 2px; gap: 0; margin: 0;
+}
+:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel button[class*="chip"] {
+  flex: 1; block-size: 30px; min-block-size: 30px; padding: 0 12px; border: 0; border-radius: var(--radius-sm);
+  background: transparent; font-size: 12.5px; font-weight: 400; color: var(--ink-2); white-space: nowrap;
+}
+:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel button[class*="chip"][aria-pressed="true"],
+:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel button[class*="chip"][aria-checked="true"],
+:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel button[class*="chip"][data-active="true"] {
+  background: var(--chrome); color: var(--ink); font-weight: 500;
+}
+:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel input:not([type="checkbox"]):not([type="radio"]),
+:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel textarea {
+  background: var(--field); border: 1px solid var(--field-rule); border-radius: var(--radius-control, var(--radius));
+  padding: 7px 9px; font-size: 13px; color: var(--ink); min-block-size: 36px;
+}
+:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel details > summary {
+  cursor: pointer; list-style: none; padding: 11px 2px; font: 600 12px/1.5 var(--ff-ui); letter-spacing: .04em;
+  text-transform: uppercase; color: var(--ink-3); display: flex; align-items: center; gap: 6px;
+}
+:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel details { border-top: 1px solid var(--rule-2); margin-top: 10px; }
+:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel details > summary::-webkit-details-marker { display: none; }
+:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel details > summary::before { content: "▸"; font-size: 10px; inline-size: 10px; }
+:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel details[open] > summary::before { content: "▾"; }
+:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel details { border-inline: 0; border-block-end: 0; border-radius: 0; background: transparent; box-shadow: none; padding-inline: 0; }
+:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel [class*="search"] { background: transparent; border: 0; box-shadow: none; padding: 0; backdrop-filter: none; }
+:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel [class*="field"]:has(> input[type="search"]) { background: var(--field); border: 1px solid var(--field-rule); border-radius: var(--radius-control, var(--radius)); box-shadow: none; min-block-size: 36px; block-size: 36px; padding: 0 4px 0 0; }
+:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel [class*="field"]:has(> input[type="search"]) input:not([type="checkbox"]):not([type="radio"]) { background: transparent; border: 0; box-shadow: none; padding: 7px 9px; min-block-size: 0; block-size: 34px; }
+/* The field above draws no ring, so the input keeps the prototype's own focus (editor.css 41 `:focus-visible`), which the
+   search field of @ductura/ui leaves to its frame. */
+:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel [class*="field"]:has(> input[type="search"]) input[type="search"]:focus-visible { outline: var(--focus-width, 3px) solid var(--accent); outline-offset: var(--focus-offset, 2px); border-radius: var(--radius-sm); }
+:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel [class*="field"]:has(> input[type="search"]) > [class*="icon"] { display: none; }
+/* The prototype's field (right.js vSrc `.in`) has no clear button; ours is disabled while the field is empty, so it takes
+   no room then and the whole "Traži među N izvora" fits beside "+ Izvor" and "Uvezi". */
+:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel [class*="field"]:has(> input[type="search"]) > button[class*="clear"]:disabled { display: none; }
+:root[data-editor-look] aside[aria-label="Bočni panel"] { background: var(--chrome); backdrop-filter: none; }
+:root[data-editor-look] [data-panel-footer] button {
+  border: 0; background: transparent; padding: 0; block-size: auto; min-block-size: 0; font-size: 12.5px; font-weight: 400; color: var(--accent);
+  text-decoration: underline; text-decoration-color: var(--link-rule); text-underline-offset: 3px;
+}
+/* The prototype's `.r2tool` rows (editor.css 577-581) on the first screen of Pregled. */
+:root[data-editor-look] [data-pregled-home] ul { list-style: none; margin: 0; padding: 0; }
+:root[data-editor-look] [data-pregled-home] .r2tool,
+:root[data-editor-look] [data-changes-since-send] .r2tool { display: flex; align-items: center; gap: 10px; inline-size: 100%; text-align: start; padding: 9px 4px; border: 0; border-bottom: 1px solid var(--rule-2); border-radius: 0; background: transparent; color: inherit; font: inherit; min-block-size: 44px; cursor: pointer; }
+:root[data-editor-look] [data-changes-since-send] .r2tool { cursor: default; }
+:root[data-editor-look] [data-pregled-home] .r2tool:hover { background: var(--hover); }
+:root[data-editor-look] .r2tool .s { flex: none; inline-size: 20px; block-size: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 600; }
+:root[data-editor-look] .r2tool .s.warn { background: var(--warn-soft); color: var(--warn); }
+:root[data-editor-look] .r2tool .s.ok { background: var(--synced-soft); color: var(--synced); }
+:root[data-editor-look] .r2tool .s.dot::after { content: ""; inline-size: 5px; block-size: 5px; border-radius: 50%; background: var(--ink-muted); }
+:root[data-editor-look] .r2tl { flex: 1; min-inline-size: 0; }
+:root[data-editor-look] .r2tl b { display: block; font-weight: 600; font-size: 13px; }
+:root[data-editor-look] .r2tl small { display: block; font-size: 12px; color: var(--ink-2); }
+:root[data-editor-look] .r2tool i { font-style: normal; font-size: 12.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; flex: none; }
 @media (max-width: 640px) {
   :root[data-editor-look] [data-panel-scroll] .panel-tabs__tab { padding-inline: 6px; font-size: 13px; }
 }
@@ -200,8 +306,8 @@
    already sets these: the module `.sheet` and the global `.sheet` (0,1,0), `.editor-surface .ProseMirror ...` (up to 0,4,2),
    `:root[data-text-size]` (0,4,1) and the reading preferences (`html[data-reading-*]`, up to 0,5,3). The preferences keep
    winning where they set the same property (width "wide", paragraph gap); line-height, letter-spacing and the text font are
-   not set on the text at all. Newsreader is served at 400-500 only (src/app/fonts), so the headings stay at 500, not the
-   prototype's 600 (a 600 would be a synthetic bold). The visible focus of the text is kept (WCAG 2.4.7). */
+   not set on the text at all. Newsreader is served at 400-600 with italic now, so the headings carry the prototype's own
+   weights (h2 600, h3 600 italic). The visible focus of the text is kept (WCAG 2.4.7). */
 [data-editor-look] main > .sheet {
   max-width: 820px;
   min-height: 0;
@@ -222,11 +328,17 @@
 [data-editor-look] .editor-surface .ProseMirror { min-height: 40vh; }
 [data-editor-look] .editor-surface .ProseMirror ::selection { background: color-mix(in srgb, var(--accent) 30%, transparent); }
 [data-editor-look] .editor-surface .ProseMirror p:not([data-block="bullet-item"], [data-block="quote"]) { margin: 0 0 0.9em; }
+/* ED-PIKSEL (editor.css 107-110). The levels are the prototype's: "Naslov rada" h1, "Poglavlje" h2, "Potpoglavlje" h3
+   (left/chapter-help.ts), each with the prototype's own size, weight and style. The work's name above the text is the
+   sheet's `.sheet > h1` (above). The editor's serif is served at 400-600 (packages/ui editor-faces.css). */
 :root[data-editor-look] body .editor-surface .ProseMirror h1 {
-  margin: 1.7em 0 0.6em; font-size: calc(21px * var(--tz, 1)); font-weight: 500; line-height: 1.25;
+  margin: 0 0 1em; font-size: calc(29px * var(--tz, 1)); font-weight: 500; font-style: normal; line-height: 1.15; letter-spacing: -0.02em;
 }
-:root[data-editor-look] body .editor-surface .ProseMirror :is(h2, h3) {
-  margin: 1.3em 0 0.5em; font-size: calc(17.5px * var(--tz, 1)); font-weight: 500; font-style: italic; line-height: 1.7;
+:root[data-editor-look] body .editor-surface .ProseMirror h2 {
+  margin: 1.7em 0 0.6em; font-size: calc(21px * var(--tz, 1)); font-weight: 600; font-style: normal; line-height: 1.25;
+}
+:root[data-editor-look] body .editor-surface .ProseMirror h3 {
+  margin: 1.3em 0 0.5em; font-size: calc(17.5px * var(--tz, 1)); font-weight: 600; font-style: italic; line-height: 1.7;
 }
 /* The chapter's number is a quiet prefix, upright and regular (`#ed h2::before`). */
 :root[data-editor-look] body .editor-surface .ProseMirror [data-chapter-number]::before {
@@ -240,14 +352,51 @@
   margin: 0 0 0.9em 1.6em; padding: 0; border-inline-start: 0; font-size: calc(15.5px * var(--tz, 1));
 }
 [data-editor-look] .editor-surface .ProseMirror p[data-block="quote"]:not(:has(+ p[data-block="quote"])) { margin-bottom: 0.9em; padding-bottom: 0; }
-/* The empty sheet's invitation is the prototype's `p.ghost`: italic. */
-[data-editor-look] .editor-surface .ProseMirror p.is-editor-empty:first-child::before { font-style: italic; }
+/* Paragraphs are justified and hyphenated on a wide sheet (`#ed p`); the phone block below and the reading preferences override. */
+[data-editor-look] .editor-surface .ProseMirror p:not([data-block="bullet-item"], [data-block="quote"]) { text-align: justify; hyphens: auto; }
+/* The empty sheet's invitation is the prototype's `p.ghost`: italic, quiet, never justified (`#ed p.ghost::before`). */
+[data-editor-look] .editor-surface .ProseMirror p.is-editor-empty:first-child::before { font-style: italic; text-align: left; white-space: pre-wrap; }
+/* ED-CIJELI: `p.ghost` and `p.variant` as the prototype draws them (editor.css 130, 259-260), for blocks that carry them. */
+[data-editor-look] .editor-surface .ProseMirror p.ghost::before {
+  content: attr(data-ghost); float: left; block-size: 0; pointer-events: none; color: var(--ink-3); font-style: italic; white-space: pre-wrap; text-align: left;
+}
+[data-editor-look] .editor-surface .ProseMirror p.variant { position: relative; padding: 8px 10px; border: 1px dashed var(--rule); border-radius: var(--radius-sm); }
+[data-editor-look] .editor-surface .ProseMirror p.variant::after {
+  content: attr(data-var); position: absolute; inset-inline-end: 8px; inset-block-start: -9px; padding: 0 5px;
+  background: var(--sheet); color: var(--ink-3); font: 11.5px var(--ff-ui);
+}
 
-/* The phone: the sheet fills the stage, square and flat, 26 / 20 / 34 px; paragraphs flush left, no hyphens; the title 25 px. */
+/* ED-PIKSEL: the paged sheet (`#sheet.pg`, editor.css 762-790). PagedSheet puts `data-paged` and the `--pg-*` geometry on the sheet:
+   the padding is the page's margins, the type is the faculty's. The sheet is a column so that the parts come in the prototype's
+   order whatever the order of the markup: title page and contents (order 0), the work's title, the text, the notes and "Literatura".
+   The title is the first line of the text (`#ed h1`): 1.5 x the text, bold, centred. */
+[data-editor-look] main > .sheet[data-paged] {
+  display: flex; flex-direction: column; width: 100%; max-width: 820px; box-sizing: border-box;
+  padding: var(--pg-mt) var(--pg-mr) var(--pg-mb) var(--pg-ml); border-radius: 2px;
+}
+:root[data-editor-look] .sheet[data-paged] > h1 {
+  order: 1; margin: 0; font-family: var(--pg-font); font-size: calc(var(--pg-fs) * 1.5); font-weight: 700; line-height: 1.15; letter-spacing: 0; text-align: center;
+}
+[data-editor-look] .sheet[data-paged] > .editor-surface { order: 2; }
+/* The notes (#fnlist) stand under the text and above Literatura, as the prototype's tail (pages.js 88-93). */
+[data-editor-look] .sheet[data-paged] > #fnlist { order: 3; }
+[data-editor-look] .sheet[data-paged] > #bib { order: 3; }
+:root[data-editor-look] body .sheet[data-paged] .editor-surface .ProseMirror {
+  font-family: var(--pg-font); font-size: var(--pg-fs); line-height: var(--pg-lh); min-height: 0;
+}
+:root[data-editor-look] body .sheet[data-paged] .editor-surface .ProseMirror p:not([data-block="bullet-item"], [data-block="quote"]) { margin: 0 0 var(--pg-after); }
+:root[data-editor-look] body .sheet[data-paged] .editor-surface .ProseMirror h1 {
+  font-family: var(--pg-font); font-size: calc(var(--pg-fs) * 1.5); font-weight: 700; text-align: center; letter-spacing: 0;
+}
+:root[data-editor-look] body .sheet[data-paged] .editor-surface .ProseMirror h2 { font-family: var(--pg-font); font-size: calc(var(--pg-fs) * 1.17); font-weight: 700; }
+:root[data-editor-look] body .sheet[data-paged] .editor-surface .ProseMirror h3 { font-family: var(--pg-font); font-size: var(--pg-fs); font-weight: 700; line-height: inherit; }
+[data-editor-look] .sheet[data-paged] #bib, [data-editor-look] .sheet[data-paged] #fnlist { font-family: var(--pg-font); }
+
+/* The phone: the sheet fills the stage, square and flat, 26 / 20 / 34 px; paragraphs flush left, no hyphens. The title stays
+   29 px: the prototype's phone 25 px (editor.css 312) is overridden by its later `#ed h1` (676), so it draws 29 px. */
 @media (max-width: 640px) {
   [data-editor-look] main > .sheet { padding: 26px 20px 34px; border-radius: 0; }
   [data-editor-look] main > .sheet:not(:focus-visible) { box-shadow: none; }
-  :root[data-editor-look] .sheet > h1 { font-size: calc(25px * var(--tz, 1)); }
   [data-editor-look] .editor-surface .ProseMirror p:not([data-block="bullet-item"], [data-block="quote"]) { text-align: left; hyphens: manual; }
 }
 
@@ -257,7 +406,10 @@
 
 /* The structure button of the bar is the prototype's `.ib` with its "≡" drawn as a mask like the tools (the SVG
    file is the prototype's own path); it keeps its name, its shortcut and its behaviour. The prototype shows it
-   only below 1250 px; here it also hides and shows the column on a wide window, so it stays (a recorded deviation). */
+   only below 1250 px, and so does this one (ED-CIJELI): on a wide window Ctrl+\ and the palette still hide and show the column. */
+@media (min-width: 1251px) {
+  :root[data-editor-look] [data-editor-chrome] button[data-shell-icon="rail"] { display: none; }
+}
 :root[data-editor-look] [data-editor-chrome] button[data-shell-icon="rail"] {
   inline-size: max(36px, var(--target)); block-size: max(36px, var(--target)); min-inline-size: 0; padding: 0; justify-content: center; color: var(--ink-2);
 }
@@ -274,7 +426,7 @@
 }
 :root[data-editor-look] [data-rail-variant] > span { font-weight: 500; color: var(--ink-2); }
 :root[data-editor-look] :is([data-rail-variant], .outline__head) > button {
-  inline-size: auto; min-inline-size: 0; padding: 4px 6px; border-color: transparent; background: transparent; box-shadow: none;
+  inline-size: auto; min-inline-size: 0; block-size: auto; padding: 4px 6px; border: 0; display: block; background: transparent; box-shadow: none; line-height: inherit;
   border-radius: var(--radius-sm); font-size: 12px; font-weight: 400; color: var(--ink-2);
   text-decoration: underline; text-decoration-color: var(--link-rule, currentColor); text-underline-offset: 3px;
 }
@@ -286,7 +438,7 @@
 /* "Struktura" and the fold control (`.rhead`, `.rail h2`). */
 :root[data-editor-look] .outline__head { display: flex; align-items: center; gap: 6px; margin: 0 4px 8px; }
 :root[data-editor-look] .outline__head > h2 {
-  flex: 1; margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-3);
+  flex: 1; margin: 0; font-family: inherit; font-size: 12px; font-weight: 600; line-height: inherit; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-3);
 }
 
 /* ED-PROTO-JEDNAKO (L3): the ≡ and ⧉ at the head's end are the prototype's `.mini` (26 px square, a hairline frame, `.mini.on` a soft
@@ -294,7 +446,7 @@
    `.mini` grows (touch). */
 :root[data-editor-look] .outline__head > button.outline__mini {
   inline-size: 26px; block-size: 26px; padding: 0; justify-content: center; text-decoration: none; font-size: 14px; line-height: 1;
-  color: var(--ink-2); border: 1px solid var(--rule-2); border-radius: 0;
+  color: var(--ink-2); border: 1px solid var(--rule-2); border-radius: var(--radius-sm);
 }
 :root[data-editor-look] .outline__head > button.outline__mini:hover { background: var(--hover); color: var(--ink); }
 :root[data-editor-look] .outline__head > button.outline__mini[aria-pressed="true"] { background: var(--selected); color: var(--ink); }
@@ -305,13 +457,13 @@
 /* ED-PROTO-JEDNAKO (L4): "Traži naslov" and its chips (`.rtools`, `.rtools .in`, `.rchips .chip`). */
 :root[data-editor-look] [data-rail-tools] { margin: 0 4px 8px; }
 :root[data-editor-look] [data-rail-tools] > input {
-  display: block; inline-size: 100%; block-size: 30px; padding: 0 8px; font-size: 12.5px; color: var(--ink);
-  background: var(--card); border: 1px solid var(--rule-2); border-radius: 0;
+  display: inline-block; inline-size: 100%; block-size: 30px; min-block-size: 0; box-sizing: border-box; padding: 0 8px; font-size: 12.5px; color: var(--ink);
+  background: var(--field, var(--card)); border: 1px solid var(--field-rule, var(--rule-2)); border-radius: var(--radius-control, var(--radius-sm));
 }
 :root[data-editor-look] [data-rail-tools] > div { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
 :root[data-editor-look] [data-rail-tools] [data-chip] {
-  inline-size: auto; min-inline-size: 0; min-block-size: 0; padding: 1px 8px; font-size: 11.5px; color: var(--ink-2);
-  background: transparent; border: 1px solid var(--rule-2); border-radius: 0; box-shadow: none; cursor: pointer;
+  inline-size: auto; min-inline-size: 0; min-block-size: 0; block-size: auto; padding: 1px 8px; font-size: 11.5px; font-weight: 400; line-height: inherit; color: var(--ink-2);
+  background: transparent; border: 1px solid var(--rule-2); border-radius: 999px; box-shadow: none; cursor: pointer; min-block-size: 24px;
 }
 :root[data-editor-look] [data-rail-tools] [data-chip]:hover { background: var(--hover); color: var(--ink); }
 @media (pointer: coarse) {
@@ -322,9 +474,9 @@
 /* ED-PROTO-JEDNAKO (L6): the thesis (`.thesis`, `.clamp2`) is a dashed button, two lines at most; the work's title (`.rtitle`) is a line
    in the display face with no number, above the chapters. */
 :root[data-editor-look] .rail-thesis {
-  display: block; inline-size: 100%; min-block-size: 0; padding: 8px; margin-bottom: 8px; text-align: start;
-  font-family: var(--ff-display, inherit); font-size: 14px; line-height: 1.4; color: var(--ink-2);
-  background: transparent; border: 1px dashed var(--rule-2); border-radius: 0; box-shadow: none; cursor: pointer;
+  display: block; inline-size: 100%; min-block-size: 0; block-size: auto; box-sizing: border-box; padding: 8px; margin-bottom: 8px; text-align: start;
+  font-family: var(--ff-display, inherit); font-size: 14px; font-weight: 400; line-height: 1.4; color: var(--ink-2);
+  background: transparent; border: 1px dashed var(--rule-2); border-radius: var(--radius-sm); box-shadow: none; cursor: pointer;
 }
 :root[data-editor-look] .rail-thesis:hover:not(:disabled) { background: var(--hover); }
 :root[data-editor-look] .rail-thesis > span {
@@ -333,7 +485,7 @@
 :root[data-editor-look] button.outline__title {
   display: block; inline-size: 100%; min-inline-size: 0; min-block-size: 0; padding: 6px 8px; margin-bottom: 4px; text-align: start;
   font-family: var(--ff-display, inherit); font-size: 15px; font-weight: 400; line-height: 1.3; color: var(--ink);
-  background: transparent; border-color: transparent; border-radius: 0; box-shadow: none;
+  background: transparent; border-color: transparent; border-radius: var(--radius-sm); box-shadow: none;
 }
 :root[data-editor-look] button.outline__title:hover { background: var(--hover); }
 
@@ -349,10 +501,18 @@
 :root[data-editor-look] [data-rail-sections] > details[open] > summary::after { content: "▾"; }
 :root[data-editor-look] [data-rail-sections] > details > summary:hover { background: var(--hover); }
 :root[data-editor-look] [data-rail-sections] > details > div { padding: 8px 0 10px; }
-/* The words against the range stay in view at the column's foot (`.rfoot`): the rail pads 14 / 10 px, the foot reaches its edges. */
+/* The words against the range stay in view at the column's foot (`.rfoot`). The rail (and the left drawer) is a column: what
+   scrolls is `[data-rail-scroll]` (padded 14 / 10 px), the foot is the column's last row and reaches its edges. It does not lie
+   over the scrolling controls, so a button foot never obscures the lowest of them (axe target-size at 1280 x 720). */
+:root[data-editor-look] :is(aside, dialog[data-drawer-side="left"] > :last-child):has(> div > [data-rail-scroll]) {
+  display: flex; flex-direction: column; overflow: hidden; padding: 0;
+}
+:root[data-editor-look] dialog[data-drawer-side="left"] > :last-child:has(> div > [data-rail-scroll]) { padding: 0; overflow: hidden; }
+:root[data-editor-look] [data-rail-scroll] { flex: 1 1 auto; min-block-size: 0; overflow-y: auto; padding: 14px 10px 8px; }
 :root[data-editor-look] [data-rail-foot] {
-  position: sticky; bottom: -14px; z-index: 1; display: block; inline-size: calc(100% + 20px); margin: 0 -10px -14px; padding: 9px 14px;
-  background: var(--chrome); border-top: 1px solid var(--rule-2); font-size: 12px; color: var(--ink-2); font-variant-numeric: tabular-nums;
+  position: sticky; bottom: 0; z-index: 1; display: block; flex: none; inline-size: 100%; margin: 0; padding: 9px 14px; box-sizing: border-box;
+  background: var(--chrome); border-top: 1px solid var(--rule-2); border-radius: 0; font-size: 12px; font-weight: 400; line-height: inherit; color: var(--ink-2); font-variant-numeric: tabular-nums;
+  text-align: start;
 }
 
 /* "Uz tekst" of the panel's second way of listing: the prototype's `.rptt` and `.rpback` in a row of the tabs' height. The view's
@@ -389,7 +549,17 @@
 :root[data-editor-look] dialog[data-drawer-side="right"] [data-panel-scroll] [data-context-heading],
 :root[data-editor-look] dialog[data-drawer-side="right"] [data-panel-scroll] > [role="group"] { padding-inline-start: 44px; }
 
-/* Daniel 30. 11.: the left rail has no rounded corners, on any side (the prototype's radius is not carried over). The floating
-   "Više radnji" popover keeps its own radius. */
-:root[data-editor-look] :is([data-rail-variant], .outline__item, .outline__item > button, .outline__head button, [data-next-step],
-  [data-next-step] button, [data-rail-tools] *, [data-rail-thesis] *, button.outline__title, .rail-thesis) { border-radius: 0; }
+/* Daniel 3. 12.: the rail is the prototype's, radii included (the 30. 11. rule of square corners is withdrawn). Controls inside
+   the cards that the prototype draws without a frame keep no radius of their own. */
+:root[data-editor-look] :is([data-next-step] button) { border-radius: 0; }
+
+/* ED-CIJELI §1.11: the scope line under "Ovo poglavlje / Cijeli rad" (`.rpwhere`, editor.css 442): the chapter the lists follow, two lines at most. */
+:root[data-editor-look] :is(.rpwhere, [data-scope-where]) {
+  margin: 8px 2px 0; font-size: 12.5px; color: var(--ink-2);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+
+/* The phone's "Više" sheet (the toolbar's popover) keeps the product's 44 px targets (NF2-P4); the icon rule above would make them 34. */
+@media (max-width: 640px) {
+  :root[data-editor-look] [data-editor-chrome] [popover] :is(button[data-tool], [data-tool] button[aria-haspopup]) { min-inline-size: 44px; }
+}

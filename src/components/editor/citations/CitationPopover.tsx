@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { Button, Popover, SearchableList, TextField } from "@ductura/ui";
 import { useEditorState, type Editor } from "@tiptap/react";
 
-import { citationRange, insertCitation, validCitationPage } from "./citation-document";
+import { requestPanel } from "@/components/editor/layout-prefs/open-panel";
+import { citationRange, insertCitation, validCitationPage, validCitationVia } from "./citation-document";
 import { citedBefore, citedThisSession, recentSources, rememberCited } from "./citation-recent";
 import { citationMessagesHr as t } from "./messages.hr";
 
@@ -27,12 +28,12 @@ export function CitationPopover({ editor, sources, pending, error, onNewSource }
       {t.cite}
     </Button>
     <Popover open={range !== null} anchor={anchor} label={t.insert} onClose={() => setRange(null)}>
-      {range && editor && <CitationForm sources={sources} pending={pending} error={error}
+      {range && editor && <CitationForm viaSupported={Boolean(editor.schema.nodes.citation?.spec.attrs && "via" in editor.schema.nodes.citation.spec.attrs)} sources={sources} pending={pending} error={error}
         recent={recentSources(sources, citedThisSession(), citedBefore(editor.state.doc, range.from))}
         onNewSource={onNewSource && (() => { setRange(null); onNewSource(); })}
-        onCancel={() => { setRange(null); anchor.current?.focus(); }} onInsert={(source, page) => {
+        onCancel={() => { setRange(null); anchor.current?.focus(); }} onInsert={(source, page, via) => {
           if (editor.isDestroyed || !editor.isEditable) return false;
-          const tr = insertCitation(editor.state, range, source.id, page);
+          const tr = insertCitation(editor.state, range, source.id, page, via);
           if (!tr) return false;
           editor.view.dispatch(tr);
           rememberCited(source.id);
@@ -44,16 +45,20 @@ export function CitationPopover({ editor, sources, pending, error, onNewSource }
   </>;
 }
 
-function CitationForm({ sources, recent, pending, error, onCancel, onInsert, onNewSource }: {
+function CitationForm({ sources, recent, pending, error, onCancel, onInsert, onNewSource, viaSupported }: {
   sources: readonly CitationSource[]; recent: readonly CitationSource[]; pending?: boolean; error?: string;
-  onCancel: () => void; onInsert: (source: CitationSource, page: string) => boolean; onNewSource?: () => void;
+  onCancel: () => void; onInsert: (source: CitationSource, page: string, via: string) => boolean; onNewSource?: () => void;
+  /** Whether the work's schema keeps `via` (v3 on); without it the field is not offered. */
+  viaSupported?: boolean;
 }) {
   const form = useRef<HTMLFormElement>(null);
   const [chosen, setChosen] = useState<string | null>(null);
   const [page, setPage] = useState("");
+  const [via, setVia] = useState("");
   const [failed, setFailed] = useState(false);
   const selected = !pending && !error ? sources.find((source) => source.id === chosen) : undefined;
   const pageError = validCitationPage(page) ? undefined : t.pageInvalid;
+  const viaError = validCitationVia(via.trim()) ? undefined : t.viaInvalid;
 
   useEffect(() => {
     const frame = requestAnimationFrame(() => form.current?.querySelector("input")?.focus());
@@ -62,14 +67,19 @@ function CitationForm({ sources, recent, pending, error, onCancel, onInsert, onN
 
   return <form ref={form} onSubmit={(event) => {
     event.preventDefault();
-    if (selected && !pageError && !onInsert(selected, page)) setFailed(true);
+    if (selected && !pageError && !viaError && !onInsert(selected, page, via)) setFailed(true);
   }}>
     {selected ? <>
-      <p>{selected.label}{selected.description && ` · ${selected.description}`}</p>
+      <p>{selected.label}{selected.description && `, ${selected.description}`}</p>
       <TextField label={t.page} placeholder={t.pageHint} value={page} error={pageError}
         onChange={(event) => setPage(event.currentTarget.value)} />
+      {viaSupported && <>
+        <TextField label={t.via} placeholder={t.viaHint} value={via} error={viaError}
+          onChange={(event) => setVia(event.currentTarget.value)} />
+        {via.trim() !== "" && <p>{t.viaNote}</p>}
+      </>}
       <Button tone="quiet" onClick={() => setChosen(null)}>{t.chooseAgain}</Button>
-      <Button type="submit" disabled={Boolean(pageError) || failed}>{t.insert}</Button>
+      <Button type="submit" disabled={Boolean(pageError) || Boolean(viaError) || failed}>{t.insert}</Button>
     </> : <>
       {!pending && !error && recent.length > 0 && <section aria-label={t.recent}>
         <h3>{t.recent}</h3>
@@ -82,6 +92,8 @@ function CitationForm({ sources, recent, pending, error, onCancel, onInsert, onN
         resultsLabel={t.sources} emptyMessage={t.noSources} pending={pending} error={error} />
       <p>{t.fasterHint}</p>
       {onNewSource && <Button tone="quiet" onClick={onNewSource}>{t.newSource}</Button>}
+      {/* ED-CIJELI (B37, prototype app.js cite popover): "Otvori Literaturu" opens the Literatura panel. */}
+      <Button tone="quiet" onClick={() => { onCancel(); requestPanel("sources"); }}>{t.openLiterature}</Button>
     </>}
     {failed && <p role="alert">{t.selectionChanged}</p>}
     <Button tone="quiet" onClick={onCancel}>{t.cancel}</Button>

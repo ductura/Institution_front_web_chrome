@@ -1,5 +1,6 @@
 "use client";
 
+import { REVISION_ACTION_EVENT, requestedRevisionAction } from "../review/revision-action";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
 import { flushSync } from "react-dom";
 import { Button, CheckActionList, Dialog } from "@ductura/ui";
@@ -112,7 +113,7 @@ function Row({ title, children, open }: { title: string; children: ReactNode; op
     <dt>{title}</dt>
     <dd>
       {children}
-      {open && <Button tone="quiet" aria-label={`${t.open} · ${title}`} onClick={open}>{t.open}</Button>}
+      {open && <Button tone="quiet" aria-label={`${t.open}, ${title}`} onClick={open}>{t.open}</Button>}
     </dd>
   </div>;
 }
@@ -125,6 +126,12 @@ function Rehearsal(props: SubmissionRehearsalProps) {
   const [open, setOpen] = useState(false);
   const editor = props.editor;
   const close = useCallback(() => setOpen(false), []);
+  // ED-CIJELI D08: the Mentor card's "Proba predaje" opens this same dialog.
+  useEffect(() => {
+    const heard = (event: Event) => { if (requestedRevisionAction(event, "rehearsal")) setOpen(true); };
+    window.addEventListener(REVISION_ACTION_EVENT, heard);
+    return () => window.removeEventListener(REVISION_ACTION_EVENT, heard);
+  }, []);
   if (!editor || editor.isDestroyed) return null;
   return <>
     <Button tone="quiet" aria-haspopup="dialog" onClick={() => setOpen(true)}>{t.title}</Button>
@@ -144,6 +151,7 @@ function RehearsalDialog({
   const [showPackage, setShowPackage] = useState(false);
   const [requirements, setRequirements] = useState<Requirements>(null);
   const [loadedComments, setLoadedComments] = useState<readonly CommentThread[]>();
+  const [commentsFailed, setCommentsFailed] = useState(false);
   const [consent, setConsent] = useState<ConsentRead>();
   const [thesisForms, setThesisForms] = useState<ThesisFormsRead>();
   const doc = useEditorState({ editor, selector: ({ editor }) => editor.state.doc, equalityFn: (a, b) => a === b });
@@ -161,7 +169,8 @@ function RehearsalDialog({
       if (documentId && approval === undefined) void loadMentorConsent(documentId).then((result) => { if (current()) setConsent(result); });
       if (documentId) void loadThesisForms(documentId).then((result) => { if (current()) setThesisForms(result); });
       if (documentId) void listComments(documentId, current).then((result) => {
-        if (current() && result.kind === "ok") setLoadedComments(result.threads);
+        if (!current()) return;
+        if (result.kind === "ok") setLoadedComments(result.threads); else setCommentsFailed(true);
       });
     }
     return () => { active = false; watch.close(); };
@@ -242,7 +251,7 @@ function RehearsalDialog({
     <h3>{t.parts}</h3>
     <dl className={styles.rows}>
       <Row title={t.scope}>
-        <span role="status">{wordsLabel(model.words)} · {rangeDetail(model.words, requirements)}</span>
+        <span role="status">{wordsLabel(model.words)}, {rangeDetail(model.words, requirements)}</span>
       </Row>
       <Row title={t.abstract} open={abstract && (() => select(abstract.pos))}>
         {abstract?.text ? `${wordsLabel(countTextWords(abstract.text))}. ${t.abstractHint}` : t.unwritten}
@@ -256,7 +265,7 @@ function RehearsalDialog({
       <Row title={t.declaration}>{declarationText(gate)}</Row>
       <Row title={t.comments} open={commentRange ? () => select(commentRange.from, commentRange.to)
         : onComments && (() => leaveFor(onComments))}>
-        {openComments === undefined ? t.approvalUnavailable : t.unresolved.replace("{count}", String(openComments.length))}
+        {openComments === undefined ? (commentsFailed || !documentId ? t.commentsUnavailable : t.approvalChecking) : t.unresolved.replace("{count}", String(openComments.length))}
       </Row>
       <Row title={t.places} open={firstPlace && (() => select(firstPlace.from, firstPlace.to))}>
         {places.length ? t.placesCount.replace("{count}", String(places.length)) : t.noPlaces}

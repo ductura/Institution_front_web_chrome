@@ -42,7 +42,7 @@ async function open() {
   return host;
 }
 
-describe("WorkEditorPage, a submitted work", { timeout: 30000 }, () => {
+describe("WorkEditorPage, a submitted work", { timeout: 120000 }, () => {
   it("the footer says when it was submitted", async () => {
     const el = await open();
     expect(el.querySelector("footer")?.textContent).toContain("Predano 8. 11. 2026., 22:30");

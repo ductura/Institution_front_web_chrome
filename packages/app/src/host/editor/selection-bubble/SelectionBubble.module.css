@@ -6,10 +6,17 @@
   max-width: calc(100vw - 16px); overflow-x: auto; scrollbar-width: none;
 }
 .bubble::-webkit-scrollbar { display: none; }
-.bubble button {
+.bubble > button {
   flex: none; height: 30px; padding: 0 9px; border: 0; border-radius: var(--radius-sm);
   background: transparent; color: var(--ink); font: inherit; white-space: nowrap; cursor: pointer;
 }
-.bubble button:hover { background: var(--hover); }
-.bubble button:focus-visible { outline: 2px solid var(--focus, var(--ink)); outline-offset: 1px; }
-@media (max-width: 640px) { .bubble button { height: 38px; padding: 0 11px; } }
+.bubble > button:hover { background: var(--hover); }
+.bubble > button:focus-visible { outline: 2px solid var(--focus, var(--ink)); outline-offset: 1px; }
+@media (max-width: 640px) { .bubble > button { height: 38px; padding: 0 11px; } }
+/* ED-CIJELI: the colour grid of "Marker ▾" hangs under the bubble (prototype showBub `menu-hl`). */
+.bubble:has([data-marker-pop]) { overflow: visible; }
+.markerPop {
+  position: absolute; left: 0; top: calc(100% + 6px); width: 260px; padding: 8px;
+  background: var(--raised); border: 1px solid var(--raised-rule, var(--rule)); border-radius: var(--radius);
+  box-shadow: var(--lift); color: var(--ink);
+}

@@ -1,6 +1,6 @@
 /** Interface text of consultation slots in the Mentor card (WEB-1108, E 3.5 mentor2). */
 export const consultationSlotsHr = {
-  title: "Konzultacije · {count}",
+  title: "Konzultacije ({count})",
   loading: "Učitavanje termina…",
   unavailable: "Termini konzultacija trenutačno nisu dostupni. Pokušajte ponovno.",
   notFound: "Termini za ovaj rad nisu dostupni.",

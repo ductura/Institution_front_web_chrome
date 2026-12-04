@@ -49,7 +49,7 @@ export function ChapterHelp(props: ChapterHelpProps) {
   const subs = input.chapters.filter((c) => c.parentId === chapterId);
   const close = () => { setDialog(null); setDraft(""); };
   return (
-    <section data-chapter-help={chapterId}>
+    <section data-chapter-help={chapterId} className={styles.help}>
       {top && editable && (
         <Select label={t.roleLabel} value={role} options={ROLE_KEYS.map((k) => ({ value: k, label: t.roles[k] }))}
           onChange={(e) => { if (isRole(e.target.value)) props.onRole(e.target.value); }} />
@@ -73,7 +73,7 @@ export function ChapterHelp(props: ChapterHelpProps) {
         <Details summary={t.chapter.plan(plan.length)}>
           {plan.length === 0 ? <p>{t.chapter.planIntro}</p> : (
             <ul>{plan.map((item) => (
-              <li key={item}>{item}{agg.words >= 150 && <small> · {planItemInText(item, agg.text, norm) ? t.chapter.planIn : t.chapter.planNot}</small>}</li>
+              <li key={item}>{item}{agg.words >= 150 && <small>, {planItemInText(item, agg.text, norm) ? t.chapter.planIn : t.chapter.planNot}</small>}</li>
             ))}</ul>
           )}
           {editable && <Button tone="quiet" onClick={() => { setDraft(plan.join("\n")); setDialog("plan"); }}>{plan.length === 0 ? t.chapter.planWrite : t.chapter.planEdit}</Button>}

@@ -24,11 +24,11 @@ for (const width of [1440, 400]) {
       if (width === 1440) await expect(tool).toBeVisible();
       const menu = page.getByRole("dialog", { name: "Oznake", exact: true });
       const openMenu = async () => {
-        if (!(await tool.isVisible())) {
-          await page.getByRole("toolbar", { name: "Oblikovanje teksta" })
-            .getByRole("button", { name: "Više", exact: true }).click();
-        }
-        await tool.click();
+        if (await tool.isVisible()) return tool.click();
+        // Folded by the prototype's fit(): Više is a menu, the folded tool one of its items.
+        await page.getByRole("toolbar", { name: "Oblikovanje teksta" })
+          .getByRole("button", { name: "Više", exact: true }).click();
+        await page.getByRole("menu", { name: "Više", exact: true }).getByRole("menuitem", { name: /^Oznake\b/u }).click();
       };
 
       await openMenu();
@@ -69,19 +69,20 @@ test.describe("DAN-1513: mobile bookmarks hand focus to Quick Source", () => {
       const paragraph = editor.locator("p").filter({ hasText: title });
       const toolbar = page.getByRole("toolbar", { name: "Oblikovanje teksta" });
       const more = toolbar.getByRole("button", { name: "Više", exact: true });
-      const nativeMore = page.locator('[popover="auto"][role="dialog"][aria-label="Više"]');
+      const moreMenu = page.getByRole("menu", { name: "Više", exact: true });
       const marks = page.getByRole("dialog", { name: "Oznake", exact: true });
       const openMarks = async () => {
         await more.click();
-        await expect(nativeMore).toBeVisible();
-        await nativeMore.getByRole("button", { name: "Oznake", exact: true }).click();
+        await expect(moreMenu).toBeVisible();
+        await moreMenu.getByRole("menuitem", { name: /^Oznake\b/u }).click();
       };
 
       await openMarks();
+      await expect(moreMenu).toBeHidden();
       await marks.getByRole("button", { name: /Označi ovaj odlomak/ }).click();
       await expect(paragraph).toHaveAttribute("data-work-bookmark", "saved");
-      await nativeMore.getByRole("button", { name: "Oznake", exact: true }).press("Escape");
-      await expect(nativeMore).toBeHidden();
+      await page.keyboard.press("Escape");
+      await expect(marks).toBeHidden();
 
       await openMarks();
       const jump = marks.getByRole("listitem").filter({ hasText: title })
@@ -90,7 +91,7 @@ test.describe("DAN-1513: mobile bookmarks hand focus to Quick Source", () => {
       else await jump.press("Enter");
       await expect(paragraph).toHaveAttribute("data-work-bookmark", "jump");
       await expect(editor).toBeFocused();
-      const moreOpen = await nativeMore.evaluate((element) => element.matches(":popover-open"));
+      const moreOpen = await moreMenu.isVisible();
       expect.soft(moreOpen, "Više closes before the jump hands focus to the editor").toBe(false);
 
       await page.keyboard.insertText("@");
@@ -99,7 +100,7 @@ test.describe("DAN-1513: mobile bookmarks hand focus to Quick Source", () => {
       const pointer = await action.evaluate((element) => {
         const rect = element.getBoundingClientRect();
         const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
-        return { reachesOption: element.contains(hit), moreCovers: Boolean(hit?.closest('[popover="auto"]:popover-open')),
+        return { reachesOption: element.contains(hit), moreCovers: Boolean(hit?.closest('[role="menu"]')),
           element: hit?.tagName, label: hit?.closest("[aria-label]")?.getAttribute("aria-label") };
       });
       console.log("DAN-1513 " + JSON.stringify({ method, viewport: 400, moreOpen, pointer }));

@@ -134,6 +134,7 @@ function SessionComments({ editor, documentId, session, submitted, signedOut = f
   const live = () => liveOf(editorRef);
   const port = useMemo(() => commentsPort({
     current,
+    withRounds: true,
     locate: (anchor) => { const e = live(); return e ? anchorRange(e.state.doc, anchor) : null; },
     anchorFor: (place) => { const e = live(); return e ? anchorAt(e.state.doc, place) : null; },
   }), [current]);
@@ -190,6 +191,7 @@ function SessionComments({ editor, documentId, session, submitted, signedOut = f
       {submitted && <p className={styles.muted}>{t.submittedNote}</p>}
       <CommentsPanel workId={documentId} role="student" submitted={submitted} port={port} selection={selection} docSize={docSize} currentText={currentText}
         seen={seen} onJump={onJump} onSessionEnd={onSessionEnd} onSeen={onSeen} changes={readMyChanges} projectPlace={projectPlace}
+        anchorView={() => liveOf(editorRef)?.view ?? null}
         chapter={editor ? chapter : undefined} />
       <Proposals editorRef={editorRef} documentId={documentId} submitted={submitted} current={current} />
     </>

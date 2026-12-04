@@ -47,10 +47,13 @@ async function press(page: Page, name: string) {
   await page.keyboard.press("Enter");
 }
 
-// ED-60: as in the prototype, the dialog opens from the shell's "Raspored" menu, not from a button under it.
+// ED-60: the dialog opens from a list of commands (Umetni, and Naredbe / Ctrl+K, which a phone has too), not from a button under it.
 async function fromMenu(page: Page, name: string) {
-  await page.locator("summary", { hasText: "Raspored" }).first().click();
-  await press(page, name);
+  await page.locator(".ProseMirror").first().click();
+  await page.keyboard.press("Control+k");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.type(name);
+  await page.keyboard.press("Enter");
 }
 
 const file = (name: string, size = 12) => ({ name, mimeType: "application/octet-stream", buffer: Buffer.alloc(size, 1) });

@@ -65,5 +65,5 @@ function HostInner({ base, detail, children }: { base: Base; detail: string | nu
 
 function PublicPage({ base, page, detail, children }: { base: Base; page: Page; detail: string | null; children: ReactNode }) {
   useDocumentTitle(page, null, false, detail);
-  return <HostContext value={{ base, page, role: null }}>{children}</HostContext>;
+  return <HostContext value={{ base, page, role: null, institution: null }}>{children}</HostContext>;
 }

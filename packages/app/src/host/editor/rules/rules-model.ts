@@ -136,7 +136,7 @@ export function cardLine(items: readonly RuleItem[], ticked: Readonly<Record<str
   const parts = [todo > 0 ? fill(t.card.todo, { n: todo }) : t.card.allDone];
   if (manualOpen > 0) parts.push(fill(t.card.manual, { n: manualOpen }));
   if (ok > 0) parts.push(fill(t.card.ok, { n: ok }));
-  return parts.join(" · ");
+  return parts.join(", ");
 }
 
 export function toggleTick(ticks: Ticks, profileId: string, key: string): Ticks {

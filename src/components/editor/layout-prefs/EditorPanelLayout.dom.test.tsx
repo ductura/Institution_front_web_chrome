@@ -60,6 +60,15 @@ it("keeps a header note in its own chrome row at a narrow width", () => {
   expect(note.parentElement?.getAttribute("data-focus")).toBe("false");
 });
 
+describe("EditorPanelLayout: skip target (ED-CIJELI)", () => {
+  it("has the sheet area the root layout's one skip link leads to, and no second link", () => {
+    width = 1400;
+    mount();
+    expect(document.querySelector("main#sadrzaj")).not.toBeNull();
+    expect(document.querySelector('a[href="#sadrzaj"]')).toBeNull();
+  });
+});
+
 describe("EditorPanelLayout: Struktura rada (ED-112)", () => {
   it("Ctrl+\\ hides the rail and shows it again; the button says so and names its keys", () => {
     width = 1400;

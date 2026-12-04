@@ -17,6 +17,7 @@ let root: Root | null = null;
 let host: HTMLElement | null = null;
 
 afterEach(() => {
+  vi.restoreAllMocks();
   act(() => root?.unmount());
   root = null;
   host?.remove();
@@ -38,6 +39,12 @@ function mount() {
   const render = (onClose: () => void) =>
     act(() => r.render(<ContextMenu anchor={anchor} entries={entries} label="Izvezi" onSelect={() => undefined} onClose={onClose} />));
   return { opener, render };
+}
+
+/** Moves the clock past the moment after opening in which a page scroll is still the tail of one under way. */
+function settle() {
+  const later = Date.now() + 1000;
+  vi.spyOn(Date, "now").mockReturnValue(later);
 }
 
 describe("ContextMenu while open (ED-06)", () => {
@@ -64,6 +71,7 @@ describe("ContextMenu while open (ED-06)", () => {
     render(first);
     const second = vi.fn();
     render(second);
+    settle();
 
     act(() => document.body.dispatchEvent(new Event("scroll")));
 
@@ -77,10 +85,24 @@ describe("ContextMenu while open (ED-06)", () => {
     document.body.append(sheet);
     const onClose = vi.fn();
     render(onClose);
+    settle();
 
     act(() => sheet.dispatchEvent(new Event("scroll")));
     expect(onClose).not.toHaveBeenCalled();
 
+    act(() => document.dispatchEvent(new Event("scroll")));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("stays open for a page scroll right after opening (a smooth scroll still settling)", () => {
+    const { render } = mount();
+    const onClose = vi.fn();
+    render(onClose);
+
+    act(() => document.dispatchEvent(new Event("scroll")));
+    expect(onClose).not.toHaveBeenCalled();
+
+    settle();
     act(() => document.dispatchEvent(new Event("scroll")));
     expect(onClose).toHaveBeenCalledTimes(1);
   });

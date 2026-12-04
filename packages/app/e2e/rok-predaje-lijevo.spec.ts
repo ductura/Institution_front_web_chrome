@@ -34,7 +34,7 @@ test.describe("ED-37 submission deadline in the left panel", () => {
     await page.getByText("Rokovi", { exact: true }).first().click();
     const due = page.locator("p[data-due]").filter({ hasText: "Rok predaje" });
     await expect(due).toBeVisible();
-    await expect(due).toContainText("15. 12. 2099., 23:59 · za ");
+    await expect(due).toContainText("15. 12. 2099., 23:59, za ");
     await expect(page.getByText("Rok predaje nije dostupan.")).toHaveCount(0);
   });
 });

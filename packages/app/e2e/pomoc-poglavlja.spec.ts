@@ -41,11 +41,15 @@ test.describe("ED-36 writing help of a chapter", () => {
     // The template (L7) already opens with an "Uvod" chapter; the one typed here is the last.
     await expect(editor.locator("h2", { hasText: "Uvod" }).last()).toBeVisible();
 
+    // The chapter's sheet is the folded section "Ovo poglavlje" under the structure list (as the prototype's accordion).
+    await page.locator('aside[aria-label="Struktura rada"] details[data-rail-section="chapter"] > summary').click();
     const help = page.locator("[data-chapter-help]");
     await expect(help).toBeVisible();
     await expect(help.getByLabel("Uloga poglavlja")).toHaveValue("uvod");
     await expect(help.getByText("Što ovdje ide")).toBeVisible();
 
+    // Opening the section moved the focus to its summary; back into the typed chapter's heading.
+    await editor.locator("h2", { hasText: "Uvod" }).last().click();
     await page.keyboard.press("End");
     await page.keyboard.press("Enter");
     await page.keyboard.type("Izmišljeni gradski vrtovi rastu u svakom kvartu.");

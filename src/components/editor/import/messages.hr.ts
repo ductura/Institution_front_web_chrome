@@ -11,5 +11,6 @@ export const importMessages = {
   empty: "Nema teksta za uvoz.",
   needDeclaration: "Potvrdite izjavu da biste uvezli tekst.",
   badFile: "Datoteka mora biti običan tekst (.txt ili .md).",
+  failed: "Tekst nije umetnut. Pokušajte ponovno.",
   tooLarge: "Datoteka je prevelika. Uvoz je ograničen na 200 000 znakova.",
 } as const;

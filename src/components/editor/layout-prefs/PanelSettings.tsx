@@ -12,6 +12,7 @@ import {
   type LayoutPreferences, type Side,
 } from "./preferences";
 import styles from "../SidePanels.module.css";
+import { layoutPrefsHr as words } from "./messages.hr";
 
 const WIDTHS = ["narrow", "medium", "wide"] as const satisfies readonly PanelSize[];
 type Width = (typeof WIDTHS)[number];
@@ -56,7 +57,7 @@ export function PanelSettings({ side, value, onChange, width, onWidth }: {
           <legend>{t.mobile}</legend>
           {(["same", ...LAYOUTS] as const).map((mobile) => <Button key={mobile} tone="quiet"
             aria-pressed={mobile === value.mobile} onClick={() => onChange({ ...value, mobile })}>
-            {mobile === "same" ? t.same : labels[mobile]}
+            {mobile === "same" ? words.same : labels[mobile]}
           </Button>)}
         </fieldset>
         {side === "right" && <fieldset className={styles.mobileChoices}>
@@ -83,19 +84,27 @@ export function PanelSettings({ side, value, onChange, width, onWidth }: {
             </div>;
           })}
         </fieldset>}
-        <fieldset className={styles.mobileChoices}>
-          <legend>{t.density}</legend>
-          {([false, true] as const).map((dense) => <Button key={String(dense)} tone="quiet"
-            aria-pressed={dense === (value.dense === true)}
-            onClick={() => { const next = { ...value }; if (dense) next.dense = true; else delete next.dense; onChange(next); }}>
-            {dense ? t.densities.dense : t.densities.airy}
-          </Button>)}
-        </fieldset>
+        {side === "right" && <fieldset className={styles.mobileChoices}>
+            <legend>{t.density}</legend>
+            {([false, true] as const).map((dense) => <Button key={String(dense)} tone="quiet"
+              aria-pressed={dense === (value.dense === true)}
+              onClick={() => { const next = { ...value }; if (dense) next.dense = true; else delete next.dense; onChange(next); }}>
+              {dense ? t.densities.dense : t.densities.airy}
+            </Button>)}
+          </fieldset>}
         {side === "left" && <fieldset className={styles.mobileChoices}>
           <legend>{t.row}</legend>
-          {ROW_PARTS.map((part) => <Checkbox key={part} label={t.rowParts[part]} checked={rowShows(value)[part]}
+          {ROW_PARTS.map((part) => <Checkbox key={part} label={words.rowParts[part]} checked={rowShows(value)[part]}
             onChange={(event) => onChange(withRowPart(value, part, event.currentTarget.checked))} />)}
         </fieldset>}
+        {side === "left" && <fieldset className={styles.mobileChoices}>
+            <legend>{t.density}</legend>
+            {([false, true] as const).map((dense) => <Button key={String(dense)} tone="quiet"
+              aria-pressed={dense === (value.dense === true)}
+              onClick={() => { const next = { ...value }; if (dense) next.dense = true; else delete next.dense; onChange(next); }}>
+              {dense ? t.densities.dense : t.densities.airy}
+            </Button>)}
+          </fieldset>}
         {side === "left" && <fieldset className={styles.mobileChoices}>
           <legend>{t.subchapters}</legend>
           {SUB_MODES.map((subs) => <Button key={subs} tone="quiet" aria-pressed={subs === (value.subs ?? "open")}

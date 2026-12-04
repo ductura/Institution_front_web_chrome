@@ -1,6 +1,5 @@
 // ED-39 (P2-8): the dialog "Prilagodi panel" chooses the side's width on a computer and its density. The
-// width is the same choice as the shell's "Raspored" menu: a pick in one shows in the other at once and is
-// kept after a reload. The server is the VIZ "puno" scenario; every person and text is invented.
+// width shows at once and is kept after a reload. The server is the VIZ "puno" scenario; every person and text is invented.
 import { expect, test, type Page } from "./fixtures/test";
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
 import { generatedServer } from "./viz/server";
@@ -20,7 +19,7 @@ async function skipGuide(page: Page) {
   await skip.waitFor({ state: "visible", timeout: 5000 }).then(() => skip.click(), () => undefined);
 }
 
-test("ED-39: Prilagodi panel chooses the width (shared with Raspored) and the density, and keeps them", async ({ page }) => {
+test("ED-39: Prilagodi panel chooses the width and the density, and keeps them", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await student(page);
   await page.goto(`/aplikacija/rad/${T1}`);
@@ -46,10 +45,11 @@ test("ED-39: Prilagodi panel chooses the width (shared with Raspored) and the de
   await expect(density.getByRole("button", { name: "Zbijeno" })).toHaveAttribute("aria-pressed", "true");
   await dialog.getByRole("button", { name: "Gotovo" }).click();
 
-  // The shell's menu shows the same choice without a reload.
-  await page.getByText("Raspored ▾").click();
-  await expect(page.getByRole("group", { name: "Širina na računalu: Struktura" }).getByRole("button", { name: "Široka" }))
+  // Opened again, the dialog shows the same choice without a reload.
+  await page.getByRole("button", { name: "Prilagodi panel", exact: true }).click();
+  await expect(dialog.getByRole("group", { name: "Širina na računalu" }).getByRole("button", { name: "Široka" }))
     .toHaveAttribute("aria-pressed", "true");
+  await dialog.getByRole("button", { name: "Gotovo" }).click();
 
   await page.reload();
   await skipGuide(page);

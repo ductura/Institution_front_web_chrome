@@ -25,6 +25,8 @@ export type ReviewBlock = {
   readonly level: number;
   /** Index into `chapters` of the nearest heading above, -1 before the first. */
   readonly chapter: number;
+  /** ED-CIJELI D65: a table or an image block, with whether it has a title (caption) and a source line. */
+  readonly figure?: { readonly kind: "table" | "image"; readonly titled: boolean; readonly sourced: boolean };
 };
 
 export type ReviewChapter = {
@@ -50,6 +52,7 @@ export type BlockInput = {
   readonly text: string;
   readonly level?: number;
   readonly citations?: number;
+  readonly figure?: ReviewBlock["figure"];
 };
 
 /** The words of a text: runs of letters and digits. */
@@ -75,6 +78,7 @@ export function reviewDocOf(inputs: readonly BlockInput[]): ReviewDoc {
     blocks.push({
       id: input.id ?? null, pos: index, kind: input.kind, text: input.text, citations: input.citations ?? 0,
       level, chapter: chapters.length - 1,
+      ...(input.figure ? { figure: input.figure } : {}),
     });
   });
   // A chapter runs to the next heading of the same or a higher level.
@@ -110,7 +114,10 @@ export function readReviewDoc(doc: PmNode): ReviewDoc {
     const { text, citations } = kind === "other" ? { text: "", citations: 0 } : textOf(node);
     const heading = byPos.get(pos);
     const id = heading?.id ?? (typeof node.attrs["nodeId"] === "string" && node.attrs["nodeId"] !== "" ? (node.attrs["nodeId"] as string) : null);
-    inputs.push({ id, kind, text, citations, level: heading?.level ?? 0, pos });
+    const atom: "table" | "image" | null = node.type.name === "table" ? "table" : node.type.name === "image" ? "image" : null;
+    const filled = (key: string) => typeof node.attrs[key] === "string" && (node.attrs[key] as string).trim() !== "";
+    const figure = atom ? { kind: atom, titled: filled("title"), sourced: filled("source") } : undefined;
+    inputs.push({ id, kind, text, citations, level: heading?.level ?? 0, pos, ...(figure ? { figure } : {}) });
   });
   const model = reviewDocOf(inputs);
   // Positions of the document, not indices; the numbers come from the editor's own projection.

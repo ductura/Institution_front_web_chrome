@@ -1,0 +1,77 @@
+/**
+ * ED-CIJELI (C-45, prototype app.js paintCite/citeInner): the visible text of a citation in the body, "(Autor, 2020)" or,
+ * with a secondary source, "(Bell, 1973, cit. prema Autor, 2020)". Display only: a decoration reads the text from the
+ * sources of the document and the style; nothing is written to the document, and old documents (no `via`) look as before.
+ * The editor-core atom stays an empty span, so copy, export and the canonical document do not change.
+ */
+import type { Node as PmNode } from "@tiptap/pm/model";
+import { Plugin, PluginKey } from "@tiptap/pm/state";
+import { Decoration, DecorationSet } from "@tiptap/pm/view";
+
+import type { CitationStyle } from "../../../../../editor-core/src/document/citation/index.ts";
+import { styledLiterature } from "../bibliography/student/styled-entries";
+
+export type CitationLabel = { readonly pos: number; readonly size: number; readonly text: string; readonly missing: boolean };
+
+const MISSING = "(izvor nije u popisu)";
+
+/** Labels of every citation of `doc`, in text order. A source the style cannot format is shown as missing, never invented. */
+export function citationLabels(doc: PmNode, style: CitationStyle, footnote = false): CitationLabel[] {
+  const places: { pos: number; size: number; number: number }[] = [];
+  let number = 0;
+  doc.descendants((node, pos) => {
+    if (node.type.name === "footnote") number += 1;
+    if (node.type.name === "citation") {
+      number += 1;
+      if (typeof node.attrs.sourceId === "string") places.push({ pos, size: node.nodeSize, number });
+    }
+    return node.type.name !== "citation";
+  });
+  if (places.length === 0) return [];
+  // ED-CIJELI (C-63, prototype acad.js .cfn / data-n): in the footnote system a citation is its note number, counted over
+  // citations and plain footnotes together. A source that is not in the list still gets its number (its note says so).
+  if (footnote) return places.map((p) => ({ pos: p.pos, size: p.size, text: String(p.number), missing: false }));
+  const { citations } = styledLiterature(doc.toJSON(), style);
+  const byIndex = new Map(citations.map((c) => [c.index, c.text]));
+  const labels = places.map((place, index) => {
+    const text = byIndex.get(index);
+    return { pos: place.pos, size: place.size, text: text ?? MISSING, missing: text === undefined };
+  });
+  // ED-CIJELI (B39, prototype app.js jn/jp, editor.css .cite.jn/.jp): two citations that touch read as one bracket,
+  // "(Alfa, 2020; Beta, 1973)": the first loses its closing bracket, the second its opening one and gets "; ".
+  for (let i = 0; i + 1 < labels.length; i++) {
+    const a = labels[i]!;
+    const b = labels[i + 1]!;
+    if (a.pos + a.size !== b.pos || a.missing || b.missing) continue;
+    if (!a.text.startsWith("(") || !a.text.endsWith(")") || !b.text.startsWith("(") || !b.text.endsWith(")")) continue;
+    labels[i] = { ...a, text: a.text.slice(0, -1) };
+    labels[i + 1] = { ...b, text: `; ${b.text.slice(1)}` };
+  }
+  return labels;
+}
+
+export const citationLabelKey = new PluginKey("citationLabels");
+
+/** The decorations, recomputed only when the document changes. `getStyle` is read on every recompute. */
+export function citationLabelPlugin(getStyle: () => CitationStyle, getFootnote: () => boolean = () => false): Plugin {
+  let lastDoc: PmNode | null = null;
+  let lastStyle: CitationStyle | null = null;
+  let lastFootnote = false;
+  let last = DecorationSet.empty;
+  return new Plugin({
+    key: citationLabelKey,
+    props: {
+      decorations(state) {
+        const style = getStyle();
+        const footnote = getFootnote();
+        if (state.doc === lastDoc && style === lastStyle && footnote === lastFootnote) return last;
+        lastDoc = state.doc;
+        lastStyle = style;
+        lastFootnote = footnote;
+        last = DecorationSet.create(state.doc, citationLabels(state.doc, style, footnote).map((l) =>
+          Decoration.node(l.pos, l.pos + l.size, { class: footnote ? "cite cite-fn" : l.missing ? "cite cite-missing" : "cite", "data-cite-label": l.text })));
+        return last;
+      },
+    },
+  });
+}

@@ -101,6 +101,17 @@ export function timelineEvents(
   return events.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
 }
 
+/** ED-CIJELI D26 (mentor3.js timeline): how many stage deadlines are already behind `now`. */
+export const pastDeadlines = (events: readonly TimelineEvent[], now: number): number =>
+  events.filter((e) => e.kind === "milestone" && Date.parse(e.at) < now).length;
+
+/** ED-CIJELI D26: where the "danas" line goes: before the first event that is not in the past; null without events. */
+export function todayIndex(events: readonly TimelineEvent[], now: number): number | null {
+  if (events.length === 0) return null;
+  const at = events.findIndex((e) => Date.parse(e.at) >= now);
+  return at === -1 ? events.length : at;
+}
+
 export function workStatus(submitted: boolean | undefined, versions: VersionsPage | null | undefined) {
   if (submitted || versions?.versions.some((version) => version.kind === "submission")) return "submitted";
   if (submitted === false || versions) return "inProgress";

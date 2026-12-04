@@ -39,15 +39,15 @@ function useDocument(): Node | null {
   return doc;
 }
 
-/** "označeno: n riječi" and "n za provjeru" / "ništa za provjeru" at the end of the status bar (prototype app.js). */
+/** "n za provjeru" / "ništa za provjeru" and then "označeno: n riječi" (the prototype's order) at the end of the status bar (prototype app.js). */
 export function StatusExtras() {
   const editor = useLocalEditor();
   const doc = useDocument();
   const selected = selectedLabel(useSelectedWords());
   if (doc === null) return null;
   return <>
-    {selected && <span>{selected}</span>}
     {reviewPlaces(doc).length === 0 ? <span>{t.noHoles}</span> : <ReviewPlaces editor={editor} />}
+    {selected && <span>{selected}</span>}
   </>;
 }
 

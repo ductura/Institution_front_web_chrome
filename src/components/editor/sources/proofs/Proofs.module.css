@@ -6,6 +6,9 @@
 .sources { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .source { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--rule-2); border-radius: var(--radius); background: var(--card); }
 .source h3 { margin: 0; font-size: 14px; font-weight: 600; line-height: 1.35; }
+/* In the source's opened row: the prototype's `.pfbox`, `.rpsub` and `.pfadd` (editor.css 498, 533, 538). */
+.inRow { flex-basis: 100%; display: grid; gap: 6px; margin: 8px 0 4px; }
+.sub { margin: 0; font-size: 11.5px; color: var(--ink-3); }
 .count { margin: 0; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-2); }
 .thumbs { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
 .thumb {

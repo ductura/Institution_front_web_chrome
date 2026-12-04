@@ -143,10 +143,9 @@ test('INT-03: student sinkronizira odlomke, potvrdi Izjavu i preda rad', async (
 
   const work = await test.step('Potvrda Izjave i pregled spremljenih odlomaka prije predaje', async () => {
     await dismissGuide(page);
-    // "Predaja rada" is a block of the panel's work tab (ED-PROTO-JEDNAKO H1; the top bar no longer has it).
+    // "Predaja rada" is in the top bar with its count, as in the prototype's header (nf2.js header()).
     // The link is opened from the keyboard, as a keyboard user does.
-    await page.getByRole('tab', { name: 'Mentor' }).click();
-    await page.getByRole('link', { name: 'Predaja rada', exact: true }).focus();
+    await page.getByRole('banner', { name: 'Zadatak i prikaz' }).getByRole('link', { name: 'Predaja rada', exact: true }).focus();
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(`${submissionPath}/izjava`);
     await expect(page.getByRole('heading', { name: 'Izjava o korištenju generativne umjetne inteligencije', level: 1 })).toBeVisible();

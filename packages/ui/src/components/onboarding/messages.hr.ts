@@ -9,11 +9,12 @@ export const onboardingHr = {
   next: "Dalje",
   skip: "Preskoči vodič",
   finish: "Završi vodič",
-  notice: "Kratki vodič kroz editor možete ponovno otvoriti putem stavke „Prvi koraci”.",
+  notice: "Prvi koraci su u izborniku Prikaz, ako ih želite pogledati.",
   show: "Pokaži vodič",
+  // Prototype features.js ONB.
   steps: [
-    ["Pisanje i oblikovanje", "Pišite na listu. Na traci iznad lista odaberite stil odlomka ili naslov, oblikujte odabrani tekst i poništite zadnju izmjenu."],
-    ["Naredbe u tekstu", "Na početku retka upišite / za popis naredbi. Strelicama se pomičete kroz prijedloge, a tipkom Enter odabirete naredbu."],
-    ["Spremanje rada", "Izmjene se spremaju dok pišete. Na dnu editora provjerite je li rad spremljen na uređaju ili na poslužitelju. Vodič možete ponovno otvoriti putem stavke „Prvi koraci”."],
+    ["Navod s @", "Upišite @ i početak prezimena autora. Ductura ponudi izvore iz literature, a Enter umeće navod."],
+    ["Naredbe s /", "Upišite / za tablicu, sliku, fusnotu, frazu ili oznaku Za provjeru na mjestu kojem ćete se vratiti."],
+    ["Pomoć u tekstu", "U izborniku Prikaz birate koliko Vam Ductura pomaže u tekstu, tamni ili bijeli list i stil citiranja."],
   ] satisfies [Step, ...Step[]],
 };

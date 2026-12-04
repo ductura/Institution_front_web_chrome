@@ -31,7 +31,7 @@ async function mount(status: number, role: string | null, query: string) {
   root = createRoot(el);
   const page = PAGES.find((p) => p.path === "/ulaz/studomat")!;
   await act(async () => {
-    root!.render(createElement(HostContext, { value: { base: "/aplikacija", page, role: null } }, createElement(StudomatEntryRoute)));
+    root!.render(createElement(HostContext, { value: { base: "/aplikacija", page, role: null, institution: null } }, createElement(StudomatEntryRoute)));
   });
   return calls;
 }

@@ -1,0 +1,8 @@
+/* ED-CIJELI (C-45, prototype editor.css .cite): the citation text is drawn from data-cite-label; the atom itself is empty. */
+.ProseMirror .cite[data-cite-label]::after { content: attr(data-cite-label); }
+.ProseMirror .cite { background: var(--well, rgba(0, 0, 0, 0.05)); border-radius: 3px; padding: 1px; white-space: nowrap; hyphens: none; cursor: pointer; }
+.ProseMirror .cite-missing { color: var(--error, #b3261e); }
+.ProseMirror .cite.ProseMirror-selectednode { outline: 2px solid var(--accent, currentColor); }
+/* ED-CIJELI (C-63, prototype editor.css .cfn .cite): in the footnote system the citation is a raised note number. */
+.ProseMirror .cite-fn { background: none; padding: 0; }
+.ProseMirror .cite-fn[data-cite-label]::after { vertical-align: super; font-size: 0.75em; line-height: 0; }

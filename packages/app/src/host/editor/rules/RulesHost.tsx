@@ -8,6 +8,7 @@ import { Button, Checkbox, Details, Dialog, SearchField, Tag } from "@ductura/ui
 
 import { useDialogRequest } from "../../../../../../src/components/editor/commands/dialog-request.ts";
 import { fill, rulesHr as t } from "./messages.hr";
+import { readRealRules, type RealRules } from "../rules-real/assignment-rules-read";
 import { setActiveProfile } from "../areas/skeleton/active-profile";
 import { AREA_ORDER, DEFAULT_PROFILE_ID, UNITS, profileById, profilesOf, unitById, type RuleProfile } from "./profiles";
 import {
@@ -27,9 +28,14 @@ type Props = {
   stats?: WorkStats | null;
   /** Profile named by the assignment; the general academic work when absent. */
   profileId?: string | null;
+  /** ED-CIJELI: when given, the dialog reads the assignment's real word range and Lekta profile id. */
+  assignmentId?: string | null;
+  /** Test seam for the real-rules read. */
+  readReal?: typeof readRealRules;
 };
 
-export function RulesHost({ role = "student", readOnly = false, stats = null, profileId = null }: Props) {
+export function RulesHost({ role = "student", readOnly = false, stats = null, profileId = null, assignmentId = null, readReal = readRealRules }: Props) {
+  const [real, setReal] = useState<RealRules | null>(null);
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<View>("rules");
   const [chosen, setChosen] = useState<string>(profileById(profileId)?.id ?? DEFAULT_PROFILE_ID);
@@ -47,6 +53,13 @@ export function RulesHost({ role = "student", readOnly = false, stats = null, pr
     setActiveProfile(chosen);
     return () => setActiveProfile(null);
   }, [chosen, role]);
+
+  useEffect(() => {
+    if (!open || !assignmentId) return;
+    let live = true;
+    void readReal(assignmentId).then((rules) => { if (live) setReal(rules); });
+    return () => { live = false; };
+  }, [open, assignmentId, readReal]);
 
   useEffect(() => {
     if (!toast) return;
@@ -73,7 +86,7 @@ export function RulesHost({ role = "student", readOnly = false, stats = null, pr
         actions={<Button tone="quiet" onClick={close}>{view === "rules" ? t.faculty.close : t.faculty.done}</Button>}
       >
         {view === "rules" && profile ? (
-          <RulesList profile={profile} items={items} ticked={ticked} locked={locked} role={role} readOnly={readOnly}
+          <RulesList real={real} profile={profile} items={items} ticked={ticked} locked={locked} role={role} readOnly={readOnly}
             onTick={(key) => setTicks((current) => toggleTick(current, chosen, key))}
             onChange={() => { setUnitId(profile.unitId); setView("faculty"); }} />
         ) : null}
@@ -90,8 +103,8 @@ export function RulesHost({ role = "student", readOnly = false, stats = null, pr
   );
 }
 
-function RulesList({ profile, items, ticked, locked, role, readOnly, onTick, onChange }: {
-  profile: RuleProfile; items: readonly RuleItem[]; ticked: Readonly<Record<string, boolean>>;
+function RulesList({ real, profile, items, ticked, locked, role, readOnly, onTick, onChange }: {
+  real: RealRules | null; profile: RuleProfile; items: readonly RuleItem[]; ticked: Readonly<Record<string, boolean>>;
   locked: boolean; role: RulesRole; readOnly: boolean; onTick: (key: string) => void; onChange: () => void;
 }) {
   const done = items.filter((i) => i.state === "ok" || (i.state === "tick" && ticked[i.key]));
@@ -102,9 +115,19 @@ function RulesList({ profile, items, ticked, locked, role, readOnly, onTick, onC
         <Tag tone={profile.status === "verified" ? "accent" : "neutral"}>{t.list.status[profile.status]}</Tag>{" "}
         {profile.verifiedAt ? fill(t.list.verifiedOn, { date: profile.verifiedAt }) : null}
       </p>
-      <p><strong>{profile.label}</strong> · {kindText(profile)}</p>
+      <p><strong>{profile.label}</strong>, {kindText(profile)}</p>
       <p>{cardLine(items, ticked)}</p>
-      <p data-lekta="">{t.lekta.title}: {t.lekta.unavailable}. {t.lekta.note}</p>
+      <p data-lekta="">
+        {t.lekta.title}: {real?.lektaProfileId ? `${t.lekta.assigned} ${real.lektaProfileId}` : real ? t.lekta.none : t.lekta.unavailable}.
+        {" "}{real ? t.real.profileNote : t.lekta.note}
+      </p>
+      {real ? (
+        <section aria-label={t.real.title} data-real-rules="">
+          <h3>{t.real.title}</h3>
+          <p>{real.wordRange ? t.real.words(real.wordRange.min, real.wordRange.max) : t.real.wordsNone}</p>
+          <p>{real.enabledChecks === null ? t.real.checksNone : t.real.checks(real.enabledChecks)}</p>
+        </section>
+      ) : null}
       {role === "collaborator" ? <p>{t.role.collaborator}</p> : readOnly ? <p>{t.list.readOnly}</p> : null}
       {GROUP_ORDER.map((group) => {
         const shown = rest.filter((i) => i.group === group);
@@ -142,7 +165,7 @@ function RuleRow({ item, ticked, locked, onTick }: { item: RuleItem; ticked: boo
       </li>
     );
   }
-  return <li><span>{item.title}</span>{item.detail ? <span> · {item.detail}</span> : null}</li>;
+  return <li><span>{item.title}</span>{item.detail ? <span>, {item.detail}</span> : null}</li>;
 }
 
 function FacultyPicker({ chosen, unitId, query, locked, role, readOnly, onQuery, onUnit, onPick, onTable }: {

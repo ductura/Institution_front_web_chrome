@@ -3,8 +3,8 @@
 // ("Spremljeno na uređaju", "Spremljeno na poslužitelju"), never here.
 export const slidesSyncText = {
   retry: "Pokušaj ponovno",
-  blockedTitle: "Rad je otvoren u drugoj kartici",
-  blockedBody: "Ova kartica ništa ne sprema. Nastavite u kartici u kojoj je rad otvoren ili je zatvorite pa se vratite ovdje.",
+  blockedTitle: "Dokument je otvoren u drugoj kartici",
+  blockedBody: "Ova kartica ništa ne sprema dok je druga otvorena.",
   unavailableTitle: "Spremanje na ovom uređaju nije moguće",
   unavailableBody: "Slajdovi se ne mogu otvoriti uz spremanje. Rad nije promijenjen.",
   signedOutTitle: "Prijava je završena",

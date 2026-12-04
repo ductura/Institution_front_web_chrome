@@ -92,4 +92,24 @@ describe("SelectionBubble", () => {
     editor!.state.doc.descendants((n) => { if (n.type.name === "quote") quotes.push(n.textContent); });
     expect(quotes).toEqual(["rečenica"]);
   });
+
+  it("offers Marker only where the schema has the highlight, and paints the selection with a chosen colour", async () => {
+    await mount();
+    await select();
+    expect(document.querySelector('[data-act="menu-hl"]')).toBeNull();
+    act(() => root?.unmount()); root = null; editor?.destroy(); editor = null; document.body.innerHTML = "";
+    const { createEditorExtensionsV4 } = await import("@/editor");
+    const place = document.createElement("div");
+    document.body.append(place);
+    editor = new Editor({ element: place, extensions: createEditorExtensionsV4(), content: { type: "doc", content: [{
+      type: "paragraph", attrs: { nodeId: "00000000-0000-4000-8000-000000000001" }, content: [{ type: "text", text: TEXT }] }] } });
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    await act(async () => { root?.render(createElement(SelectionBubble, { editor: editor!, workId: WORK, version: 4, delay: 0 })); });
+    await select();
+    await act(async () => { document.querySelector<HTMLElement>('[data-act="menu-hl"]')!.click(); });
+    await act(async () => { document.querySelector<HTMLElement>('[data-marker-pop] button[aria-label^="Marker:"]')!.click(); });
+    expect(JSON.stringify(editor!.getJSON())).toContain('"highlight"');
+  });
 });

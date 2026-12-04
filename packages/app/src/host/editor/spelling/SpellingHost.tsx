@@ -9,6 +9,7 @@ import { useEffect, useMemo } from "react";
 import { useLocalEditor } from "@/components/editor/LocalDocument";
 import { SpellingController, SpellingPopover, spellingKey, spellingPlugin } from "@/components/editor/spelling";
 import { DICTIONARY_BASE, loadHrSpeller } from "@/components/editor/spelling/engine";
+import { editorSpellingHr } from "@/components/editor/spelling/messages.hr";
 
 import { BASE_PATH } from "../../../bases";
 import { useStudentToast } from "../../student/toast/StudentToasts";
@@ -29,6 +30,15 @@ export function SpellingHost({ workId }: { workId: string }) {
     setActiveSpelling(controller);
     return () => setActiveSpelling(null, controller);
   }, [controller]);
+
+  // ED-CIJELI: a dictionary that cannot load is said once per load, so the student knows why nothing is underlined.
+  useEffect(() => {
+    let said = false;
+    return controller.subscribe(() => {
+      if (controller.status === "fail" && !said) { said = true; toast(editorSpellingHr.toastFailed); }
+      if (controller.status !== "fail") said = false;
+    });
+  }, [controller, toast]);
 
   useEffect(() => {
     if (!editor || editor.isDestroyed) return;

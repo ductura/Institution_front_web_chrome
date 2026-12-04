@@ -48,7 +48,7 @@ export function jumpTo(editor: Editor, finding: Finding): boolean {
 export function ReviewPanel({ editor, documentId, enabledCheckIds, loading = false, question, wordRange }: ReviewPanelProps) {
   const doc = useEditorState({ editor, selector: ({ editor: e }) => (e && !e.isDestroyed ? e.state.doc : null), equalityFn: (a, b) => a === b });
   const model = useMemo(() => (doc ? readReviewDoc(doc) : null), [doc]);
-  const all = useMemo(() => (model ? runChecks(model, enabledCheckIds) : []), [model, enabledCheckIds]);
+  const all = useMemo(() => (model ? runChecks(model, enabledCheckIds, { wordRange }) : []), [model, enabledCheckIds, wordRange]);
   const [scope, setScope] = useState<Scope>(WHOLE_WORK);
   const [marked, setMarked] = useState<string[]>([]);
   const [digestOpen, setDigestOpen] = useState(false);
@@ -86,6 +86,7 @@ export function ReviewPanel({ editor, documentId, enabledCheckIds, loading = fal
         options={model.chapters.filter((c) => c.id !== null).map((c) => ({ value: c.id as string, label: t.scopeChapter.replace("{number}", c.number).replace("{title}", c.title) }))}
         onChange={(event) => setScope(event.target.value === "" ? WHOLE_WORK : { kind: "chapter", id: event.target.value })} />
       <p role="status">{summaryLine(shown.length, current.kind === "chapter")}</p>
+      <p data-review-waiting="">{t.waiting}</p>
       <CheckActionList findings={rowsOf(shown)} labels={{ list: t.list, empty: t.empty, required: t.required, advisory: t.advisory }}
         onAction={({ findingId, actionId }) => {
           const finding = shown.find((item) => item.id === findingId);
@@ -93,6 +94,9 @@ export function ReviewPanel({ editor, documentId, enabledCheckIds, loading = fal
           if (actionId === ACTION_GO) jumpTo(editor, finding);
           if (actionId === ACTION_IGNORE) mark(ignore(marked, finding.key));
         }} />
+      {/* ED-CIJELI D62 (review2.js "U komentar"): turning a finding into a comment needs the comments write route
+          with a place and a kind, which this panel does not have; shown disabled with the reason. */}
+      {shown.length > 0 && <p><Button tone="quiet" disabled title={t.toCommentWaiting}>{t.toComment}</Button> <span>{t.toCommentWaiting}</span></p>}
       {shownIgnored.length > 0 && (
         <details>
           <summary>{t.ignoredTitle.replace("{n}", String(shownIgnored.length))}</summary>

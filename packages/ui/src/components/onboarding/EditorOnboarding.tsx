@@ -77,7 +77,7 @@ export function EditorOnboarding({ locale, mode, onClose, onExpand }: Props) {
           <Button tone="quiet" onClick={() => close("skip")}>{t.skip}</Button>
         </div>
       </> : <>
-        <p>{t.duration} · {progress}</p>
+        <p>{t.duration}. {progress}</p>
         <h3>{title}</h3>
         <p>{description}</p>
         <div className={styles.actions}>

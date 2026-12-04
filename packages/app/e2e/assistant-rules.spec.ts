@@ -67,7 +67,7 @@ test.describe("ED-09 Pravila za ovaj zadatak", () => {
     await expect(rules.getByText("Alati su djelomično dopušteni.")).toBeVisible();
     await expect(rules.getByRole("listitem")).toHaveCount(5);
     await expect(rules.getByRole("listitem").filter({ hasText: "transkripcija" })).toContainText("nije dopušteno");
-    await expect(rules.getByRole("listitem").filter({ hasText: "prijevod" })).toContainText("· dopušteno");
+    await expect(rules.getByRole("listitem").filter({ hasText: "prijevod" })).toContainText(", dopušteno");
     await expect(rules.getByText("Alate koje koristite izvan Ducture navedite u izjavi pri predaji.")).toBeVisible();
   });
 

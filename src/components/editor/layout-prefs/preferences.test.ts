@@ -44,16 +44,21 @@ it("uses the defaults when the browser disallows access to storage", () => {
   expect(() => writePreferences(DEFAULT_PREFERENCES)).not.toThrow();
 });
 
-// ED-37 (P2-6) "U retku poglavlja": the row shows all by default; switched-off parts are kept in a fixed
-// order, unknown ones dropped, and switching every part back on leaves no key.
-it("keeps the chapter row parts switched off and nothing when all are on", () => {
+// ED-37 (P2-6) "U retku poglavlja": the row has the prototype's defaults (words off; bar, state dot and notes on);
+// switched-off parts are kept in a fixed order, unknown ones dropped. ED-CIJELI: "show all" is a choice, so it is kept as an empty list,
+// and going back to the default leaves no key.
+it("keeps the chapter row parts switched off and nothing at the prototype default", () => {
   const values = new Map<string, string>();
   vi.stubGlobal("window", { localStorage: { getItem: values.get.bind(values), setItem: values.set.bind(values) } });
-  expect(rowShows(DEFAULT_PREFERENCES.left)).toEqual({ words: true, status: true, flags: true });
+  expect(rowShows(DEFAULT_PREFERENCES.left)).toEqual({ words: false, bar: true, status: true, flags: true });
   const off = withRowPart(withRowPart({ ...DEFAULT_PREFERENCES.left, dense: true }, "flags", false), "words", false);
   expect(off).toEqual({ layout: "a", mobile: "c", dense: true, hideRow: ["words", "flags"] });
-  expect(rowShows(off)).toEqual({ words: false, status: true, flags: false });
-  expect(withRowPart(withRowPart(off, "words", true), "flags", true)).toEqual({ layout: "a", mobile: "c", dense: true });
+  expect(rowShows(off)).toEqual({ words: false, bar: true, status: true, flags: false });
+  const all = withRowPart(withRowPart(off, "words", true), "flags", true);
+  expect(all).toEqual({ layout: "a", mobile: "c", dense: true, hideRow: [] });
+  expect(rowShows(all)).toEqual({ words: true, bar: true, status: true, flags: true });
+  expect(withRowPart(all, "words", false)).toEqual({ layout: "a", mobile: "c", dense: true });
+  expect(rowShows(withRowPart({ ...DEFAULT_PREFERENCES.left }, "bar", false))).toEqual({ words: false, bar: false, status: true, flags: true });
   values.set(PREFERENCES_KEY, '{"left":{"layout":"a","mobile":"c","hideRow":["status","bogus","status"]},"right":{"layout":"a","mobile":"same","hideRow":"words"}}');
   expect(readPreferences()).toEqual({ left: { layout: "a", mobile: "c", hideRow: ["status"] }, right: { layout: "a", mobile: "same" } });
 });

@@ -4,12 +4,14 @@ import { Button, Details, Dialog, Select, TextArea } from "@ductura/ui";
 import { TextSelection } from "@tiptap/pm/state";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { useLocalEditor } from "@/components/editor/LocalDocument";
+import { openSourceEdit, requestNewSource } from "../../sources-mention/new-source-request";
 import { scanBarcode, type ScanResult } from "@/components/editor/sources/quick-source/barcode";
 import {
   bibSources, citePlaces, missingFields, overviewRows, possibleDuplicates, relianceNotes, sourcesByChapter, sourceStats,
   type BibSource, type CitePlace,
 } from "./bibliography-model";
 import styles from "./StudentBibliography.module.css";
+import { footnoteList } from "./footnote-list";
 import { planImport } from "./import-refs";
 import { citationToCopy, defaultEffectiveStyle, effectiveStyle, styledLiterature, type EffectiveStyle } from "./styled-entries";
 import { RecommendedSources } from "../../proof-requests/ProofRequests";
@@ -17,6 +19,7 @@ import { RequiredLiterature } from "../../sources-mention/RequiredLiterature";
 import { useInstitutionStyle } from "../../citation-styles/use-institution-style";
 import { bibliographyStudentHr as t } from "./messages.hr";
 import { readStates, stateCounts, toggleState, writeStates, type SourceState, type SourceStates } from "./source-state";
+import { consulted, readKeep, toggleKeep, writeKeep, type SourceKeep } from "./source-keep";
 import { planChapters, planGaps, plannedChapters, readPlan, togglePlan, writePlan, type PlanChapter, type SourcePlan } from "./source-plan";
 
 type Editor = NonNullable<ReturnType<typeof useLocalEditor>>;
@@ -97,6 +100,12 @@ function Bibliography({ documentId, editor, proofCounts, assignmentId, courseId,
     writePlan(documentId, result);
   };
 
+  // ED-CIJELI (C-49, prototype srcKeep): uncited sources kept as consulted literature, on this device.
+  const [keep, setKeep] = useState<SourceKeep>(() => readKeep(documentId));
+  useEffect(() => setKeep(readKeep(documentId)), [documentId]);
+  const flipKeep = (id: string) => { const result = toggleKeep(keep, id); setKeep(result); writeKeep(documentId, result); };
+  const consultedList = useMemo(() => consulted(stats, keep), [stats, keep]);
+
   const counts = stateCounts(sources.map((s) => s.id), states);
   const shown = stats.filter((s) => filter === "all" || (filter === "get" ? states[s.id] === "get"
     : states[s.id] !== undefined && states[s.id] !== "read"));
@@ -174,10 +183,21 @@ function Bibliography({ documentId, editor, proofCounts, assignmentId, courseId,
           <Button tone="quiet" onClick={() => void copyCite(citationToCopy(json, style.style, s.id), setMessage)}>{t.copyCite}</Button>
         </div>
         {s.places.length > 0 && <Where places={s.places} onJump={jump} onNext={() => next(s.id, s.places)} />}
+        {s.places.length === 0 && <label className={styles.row}>
+          <input type="checkbox" checked={keep[s.id] === true} disabled={!editable} onChange={() => flipKeep(s.id)} />
+          <span>{t.keepConsulted}</span>
+        </label>}
         {planHeads.length > 0 && <PlanRow source={s} plan={plan} chapters={planHeads} editable={editable} onFlip={flipPlan} />}
       </li>)}
     </ul>
     {planHeads.length > 0 && <p><small>{t.planDevice}</small></p>}
+    {consultedList.length > 0 && <section aria-label={t.consultedHeading}>
+      <h3>{t.consultedHeading}</h3>
+      <ul className={styles.list} data-consulted="">
+        {consultedList.map((s) => <li key={s.id} className={styles.item}><strong>{s.label}</strong><span>{s.title}</span></li>)}
+      </ul>
+      <p><small>{t.keepDevice}</small></p>
+    </section>}
 
     {chapters.length > 0 && <Details summary={t.byChapter}>
       <ul className={styles.list} data-sources-by-chapter>
@@ -192,7 +212,8 @@ function Bibliography({ documentId, editor, proofCounts, assignmentId, courseId,
     {(incomplete.length > 0 || doubles.length > 0) && <Details summary={t.incomplete(incomplete.length + doubles.length)}>
       <ul className={styles.list}>
         {incomplete.map(({ s, missing }) => <li key={`m${s.id}`} className={styles.item}>
-          <strong>{s.label}</strong><small>{t.missing(missing.join(", "))}</small></li>)}
+          <strong>{s.label}</strong><small>{t.missing(missing.join(", "))}</small>
+          {editable && <Button tone="quiet" aria-label={`${t.complete}: ${s.label}`} onClick={() => openSourceEdit(s.id)}>{t.complete}</Button>}</li>)}
         {doubles.map(({ source, of }) => <li key={`d${source.id}`} className={styles.item}>
           <strong>{t.duplicate}</strong><small>{source.label}. {t.duplicateOf(of.label)}</small></li>)}
       </ul>
@@ -258,6 +279,7 @@ type StyledProps = { json: Parameters<typeof styledLiterature>[0]; sources: read
 function StyledView({ json, sources, shown }: StyledProps & { shown: EffectiveStyle }) {
   const out = useMemo(() => styledLiterature(json, shown.style), [json, shown.style]);
   const label = (id: string) => sources.find((s) => s.id === id)?.label ?? id;
+  const notes = useMemo(() => (shown.footnote ? footnoteList(json, shown.style) : null), [json, shown.footnote, shown.style]);
   return <Details summary={t.styledTitle}>
     <div className={styles.content}>
       {shown.label && <p><strong>{shown.label}</strong></p>}
@@ -266,6 +288,14 @@ function StyledView({ json, sources, shown }: StyledProps & { shown: EffectiveSt
       {out.entries.length === 0 ? <p>{t.styledNone}</p> : <ol className={styles.list}>
         {out.entries.map((e) => <li key={e.sourceId} className={styles.item}>{e.text}</li>)}
       </ol>}
+      {notes && <Details summary={t.notesTitle}>
+        {notes.kind === "unavailable" ? <p role="status"><small>{t.notesUnavailable}</small></p> : <>
+          <p><small>{t.notesReadOnly}</small></p>
+          {notes.notes.length === 0 ? <p>{t.notesNone}</p> : <ol className={styles.list}>
+            {notes.notes.map((n) => <li key={n.number} value={n.number} className={styles.item}>{n.text}</li>)}
+          </ol>}
+        </>}
+      </Details>}
       {out.unformatted.length > 0 && <p><small>{t.styledUnformatted(out.unformatted.map(label).join("; "))}</small></p>}
       {out.orphanCitations > 0 && <p><small>{t.styledOrphans(out.orphanCitations)}</small></p>}
       {out.citations.length > 0 && <Details summary={`${t.styledInText} (${out.citations.length})`}>
@@ -314,7 +344,9 @@ export function ImportRefs({ editor, sources, editable }: { editor: Editor; sour
   const scanFile = async (file: File | undefined) => {
     if (!file) return;
     setScan("busy");
-    setScan(await scanBarcode(file));
+    const result = await scanBarcode(file);
+    // ED-CIJELI (C-44, prototype sources2.js): a read ISBN goes into the quick source's identifier field.
+    setScan(result.kind === "isbn" && editable && requestNewSource(document, result.isbn) ? { kind: "isbn", isbn: result.isbn, filled: true } : result);
   };
 
   return <>
@@ -327,7 +359,7 @@ export function ImportRefs({ editor, sources, editable }: { editor: Editor; sour
       <p role="status">{result}</p>
       <label className={styles.file}>{t.scan}
         <input type="file" accept="image/*" capture="environment" onChange={(e) => void scanFile(e.currentTarget.files?.[0])} /></label>
-      <p role="status">{scan === "busy" ? t.scanBusy : scan === null ? "" : scan.kind === "isbn" ? t.scanFound(scan.isbn)
+      <p role="status">{scan === "busy" ? t.scanBusy : scan === null ? "" : scan.kind === "isbn" ? (scan.filled ? t.scanFilled(scan.isbn) : t.scanFound(scan.isbn))
         : scan.kind === "unsupported" ? t.scanUnsupported : scan.kind === "none" ? t.scanNone : t.scanFailed}</p>
     </div>}
   </>;

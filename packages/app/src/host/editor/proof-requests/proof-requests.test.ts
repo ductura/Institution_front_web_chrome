@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { proofRequestsHr as t, recommendedSourcesHr as r12 } from "./messages.hr";
+import { SourceExtrasContext, type SourceExtras } from "@/components/editor/sources/panel/source-extras";
 import { ProofRequestsView, RecommendedSourcesView } from "./ProofRequests";
 import { readRecommended } from "./recommended-sources";
 import { dayOf, openRows, readRequests, type ProofRequest } from "./proof-requests";
@@ -52,38 +53,49 @@ describe("ED-15 zatražene potvrde: rows", () => {
     expect(dayOf("nije datum")).toBe("");
   });
 
-  it("counts open requests in Croatian", () => {
-    expect([1, 2, 5, 11, 21, 22].map(t.titleOpen)).toEqual([
-      "Zatražene potvrde (1 otvorena)", "Zatražene potvrde (2 otvorene)", "Zatražene potvrde (5 otvorenih)",
-      "Zatražene potvrde (11 otvorenih)", "Zatražene potvrde (21 otvorena)", "Zatražene potvrde (22 otvorene)",
+  it("counts the waiting citations in Croatian, as the prototype's card", () => {
+    expect([1, 2, 5, 11, 21, 22].map((n) => t.open(n, 0))).toEqual([
+      "1 navod čeka potvrdu.", "2 navoda čekaju potvrdu.", "5 navoda čeka potvrdu.",
+      "11 navoda čeka potvrdu.", "21 navod čeka potvrdu.", "22 navoda čekaju potvrdu.",
     ]);
+    expect(t.open(1, 2)).toBe("1 navod čeka potvrdu · priloženo 2.");
+  });
+
+  it("keeps the requested source for the row's buttons", () => {
+    expect(openRows([req("r1", S1, "2026-12-01T10:00:00.000Z")], [], NOW)[0]?.sourceId).toBe(S1);
   });
 });
 
-describe("ED-15 zatražene potvrde: the block", () => {
-  const out = (read: Parameters<typeof ProofRequestsView>[0]["read"]) =>
-    renderToStaticMarkup(createElement(ProofRequestsView, { read, sources: [{ id: S1, label: "Izmišljena (2021)" }], now: NOW, onRetry: () => undefined }));
+describe("ED-15 zatražene potvrde: the card (ED-CIJELI, prototype sources2.js srcTop)", () => {
+  const out = (read: Parameters<typeof ProofRequestsView>[0]["read"], extras: SourceExtras = {}) =>
+    renderToStaticMarkup(createElement(SourceExtrasContext.Provider, { value: extras },
+      createElement(ProofRequestsView, { read, sources: [{ id: S1, label: "Izmišljena (2021)" }], now: NOW, onRetry: () => undefined })));
 
-  it("has a loading, an error, an empty and an all-attached state", () => {
-    expect(out({ kind: "loading" })).toContain(t.loading);
+  it("shows nothing while loading, with no request and when every request is attached; an error says so with a retry", () => {
+    expect(out({ kind: "loading" })).toBe("");
+    expect(out({ kind: "ready", requests: [] })).toBe("");
+    expect(out({ kind: "ready", requests: [req("r1", S1, "2026-12-01T10:00:00.000Z", "2026-11-21T10:00:00.000Z")] })).toBe("");
     const error = out({ kind: "unavailable" });
+    expect(error).toContain("role=\"alert\"");
     expect(error).toContain(t.error);
     expect(error).toContain(t.retry);
-    expect(out({ kind: "ready", requests: [] })).toContain(t.none);
-    expect(out({ kind: "ready", requests: [req("r1", S1, "2026-12-01T10:00:00.000Z", "2026-11-21T10:00:00.000Z")] })).toContain(t.allDone);
   });
 
-  it("opens itself while something waits and says what to attach and by when", () => {
-    const html = out({ kind: "ready", requests: [req("r1", S1, "2026-12-01T10:00:00.000Z"), req("r2", S1, "2026-11-01T10:00:00.000Z", "2026-11-02T10:00:00.000Z")] });
-    expect(html).toContain("<details open=\"\"");
-    expect(html).toContain(t.titleOpen(1));
-    expect(html).toContain(t.open(1, 2));
-    expect(html).toContain(t.item("Izmišljena (2021)"));
-    expect(html).toContain(t.due("1. 12. 2026."));
-    expect(html).toContain(t.only);
+  it("says what waits, what to attach and by when, with Pokaži and Priloži where the panel offers them", () => {
+    const read = { kind: "ready", requests: [req("r1", S1, "2026-12-01T10:00:00.000Z"), req("r2", S1, "2026-11-01T10:00:00.000Z", "2026-11-02T10:00:00.000Z")] } as const;
+    const plain = out(read);
+    expect(plain).toContain(t.title);
+    expect(plain).toContain(t.open(1, 1));
+    expect(plain).toContain("Izmišljena (2021)");
+    expect(plain).toContain("Izmišljena uputa r1");
+    expect(plain).toContain(t.due("1. 12. 2026."));
+    expect(plain).not.toContain(t.show);
+    expect(plain).not.toContain(t.attach);
+    const both = out(read, { show: () => true, attach: () => undefined });
+    expect(both).toContain(`${t.show}: Izmišljena (2021)`);
+    expect(both).toContain(`${t.attach}: Izmišljena (2021)`);
   });
 });
-
 describe("EDI-R12 preporučeni izvori", () => {
   const rec = (id: string, requirement: "recommended" | "required" | null, title = "Izmišljena knjiga") =>
     ({ id, record: { id, authors: [{ kind: "person", family: "Izmišljenić", given: "Ivo" }], year: 2021, title }, requirement, createdAt: "x", updatedAt: "x" });

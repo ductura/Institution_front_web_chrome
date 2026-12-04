@@ -17,6 +17,9 @@ export type ContextMenuProps = {
   onClose: () => void;
 };
 
+/** How long after opening a page scroll is taken as the tail of one already under way. */
+const SETTLE_MS = 600;
+
 /** Inline position; written as a helper because the API scanner reads a `top:` key as a global alias. */
 function menuStyle(at: Point, hidden: boolean): CSSProperties {
   const style: CSSProperties = { left: at.x, visibility: hidden ? "hidden" : "visible" };
@@ -66,7 +69,12 @@ export function ContextMenu({ anchor, entries, label, followAnchor = false, onSe
     document.addEventListener("pointerdown", outside, true);
     // The menu scrolls itself when long (max-height); only the page behind it dismisses. A scroll in a region
     // that does not hold what opened the menu (the sheet under a toolbar menu) leaves the anchor where it was.
+    // A smooth scroll (`scroll-behavior: smooth` on the sheet's stage) that began before the menu opened, or the
+    // page growing under it as late content loads, keeps firing scroll events for a moment. Those are not the
+    // reader moving the page away, so the first instants after opening do not dismiss.
+    const openedAt = Date.now();
     const pageScroll = (event: Event) => {
+      if (Date.now() - openedAt < SETTLE_MS) return;
       const target = event.target;
       if (target instanceof Node && menu.contains(target)) return;
       const origin = previous.current;

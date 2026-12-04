@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
+import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document/revision-zero";
+import { verifyDocumentSnapshotV4 } from "../../editor-core/src/document/document/snapshot";
 import { generatedServer } from "../e2e/viz/server";
+import { DOKUMENT_T1 } from "./viz-predaja";
+import { NIJE_PRENOSIVO } from "./viz-prototip";
 import { FIKSNI_DATUM, imeScenarija, SCENARIJI, T1, type Answer } from "./viz-scenariji";
 
 const body = (r: unknown) => JSON.parse((r as Answer).body ?? "null") as Record<string, any>;
@@ -59,6 +63,48 @@ describe("VIZ scenarios of the fake server", () => {
     const s = generatedServer("puno");
     expect((s.answer(null, "GET", "/api/v1/me") as Answer).status).toBe(401);
     expect((s.answer("student", "GET", "/api/v1/nema-te-rute") as Answer).status).toBe(404);
+  });
+});
+
+describe("prototip: the work of the editor prototype", () => {
+  const open = (s = generatedServer("prototip")) => body(s.answer("student", "POST", "/api/v1/evidence/open", JSON.stringify({ assignmentId: T1 })));
+
+  it("opens a verified v4 text work with the title and the chapters of the prototype", async () => {
+    const opened = open();
+    expect(opened).toMatchObject({ documentId: DOKUMENT_T1, workSchemaVersion: 4, workKind: "text", revisionZeroHash: REVISION_ZERO_V4_SHA256 });
+    expect(opened.schemaVersion).toBeUndefined();
+    const snapshot = await verifyDocumentSnapshotV4(new Uint8Array(Buffer.from(opened.document, "base64")));
+    expect(snapshot.ok).toBe(true);
+    if (!snapshot.ok) return;
+    expect(snapshot.sha256).toBe(opened.documentHash);
+    const headings = snapshot.document.nodes.flatMap((n) => (n.type === "heading" ? [[n.level, n.children.map((c) => c.text).join("")]] : []));
+    expect(headings).toEqual([
+      [2, "Uvod"], [2, "Teorijski okvir"], [3, "Rječnik i fonološka svjesnost"], [2, "Analiza"], [2, "Zaključak"],
+    ]);
+    expect(snapshot.document.sources.map((x) => x.id)).toHaveLength(5);
+    expect(snapshot.document.cover).toEqual({ place: "Zagreb", date: "prosinac 2026." });
+    const citations = snapshot.document.nodes.flatMap((n) => ("children" in n ? n.children.filter((c) => c.type === "citation") : []));
+    expect(citations).toHaveLength(3);
+  });
+
+  it("carries the mentor, the two comments, the deadline, the word range and the citation style", () => {
+    const s = generatedServer("prototip");
+    const comments = body(s.answer("student", "POST", "/api/v1/comments/list", JSON.stringify({ documentId: DOKUMENT_T1 }))).comments as { body: string; state: string }[];
+    expect(comments.map((c) => c.state)).toEqual(["open", "open"]);
+    expect(comments[0]!.body).toContain("stranicu u navodu");
+    expect(body(s.answer("student", "GET", `/api/v1/student/assignments/${T1}/requirements`)).wordRange).toEqual({ min: 2000, max: 2500 });
+    expect(body(s.answer("student", "GET", `/api/v1/student/assignments/${T1}/text-check-config`)).citationStyle).toBe("fpzg");
+    expect(body(s.answer("student", "GET", "/api/v1/student/mentorships")).mentorships[0].mentorName).toEqual({ givenName: "Nastavnik", familyName: "A" });
+    expect(body(s.answer("student", "GET", `/api/v1/works/${DOKUMENT_T1}/revision-due`)).returned.round).toBe(1);
+    const a = body(s.answer("student", "GET", "/api/v1/student/assignments"));
+    expect(a.courses[0].assignments[0]).toMatchObject({ id: T1, title: "Čitanje naglas i razvoj rječnika u prvim razredima", dueAt: "2026-11-30T22:59:00.000Z" });
+    expect(body(s.answer("student", "GET", "/api/v1/me")).institution.displayName).toBe("Fakultet političkih znanosti");
+  });
+
+  it("puno keeps its own work, and what the contract cannot carry is listed", () => {
+    expect(open(generatedServer("puno")).documentHash).not.toBe(open().documentHash);
+    expect(NIJE_PRENOSIVO.length).toBeGreaterThan(0);
+    for (const line of NIJE_PRENOSIVO) expect(line).not.toMatch(/kopir|skriven|spremljen|·/i);
   });
 });
 

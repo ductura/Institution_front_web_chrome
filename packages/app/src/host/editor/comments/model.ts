@@ -45,6 +45,8 @@ export type NewComment = { readonly text: string; readonly kind: Kind | null; re
 export interface CommentsPort {
   read(workId: string): Promise<Read>;
   create(workId: string, input: NewComment): Promise<Write>;
+  /** A comment on the whole work, with no place in the text (D49); absent where the route cannot take one. */
+  createGeneral?(workId: string, text: string): Promise<Write>;
   reply(workId: string, commentId: string, body: string): Promise<Write>;
   setResolved(workId: string, commentId: string, resolved: boolean): Promise<Write>;
   confirm(workId: string, commentId: string): Promise<Write>;

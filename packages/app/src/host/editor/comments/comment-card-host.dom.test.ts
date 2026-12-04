@@ -33,6 +33,7 @@ const thread = (index: number, nodeId: NodeId, quote: string): CommentThread => 
   state: "open",
   anchor: { nodeId, quote, prefix: "", suffix: "", startHint: 0, endHint: quote.length },
   revision: null,
+  kind: null,
   comments: [{ id: "comment-" + index, role: "teacher", isOwn: false, body: "Izmišljeni komentar.", createdWindow: "2026-11-25T10:00:00.000Z", deletedWindow: null }],
 });
 const work: CanonicalDocumentV4 = {

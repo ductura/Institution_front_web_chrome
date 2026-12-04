@@ -67,7 +67,8 @@ async function skipGuide(page: Page) {
 }
 
 /** "Predaja rada" in the panel's work tab (ED-PROTO-JEDNAKO H1: the prototype's top bar has none), by its name read aloud (with or without the count). */
-const submitLink = (page: Page) => page.getByRole("link", { name: /^Predaja rada/ });
+// The block in the work tab (the header has the same link with the same count, as the prototype's nf2.js header()).
+const submitLink = (page: Page) => page.getByRole("region", { name: "Predaja rada" }).getByRole("link", { name: /^Predaja rada/ });
 
 /** Opens the work tab ("Mentor"); on a phone first the panel's drawer. */
 async function openWorkTab(page: Page, width: number) {
@@ -75,7 +76,7 @@ async function openWorkTab(page: Page, width: number) {
   if (width <= 640) await page.getByRole("button", { name: "Bočni panel" }).click();
   await page.getByRole("tab", { name: "Mentor" }).click();
   // The block comes after the tab's other parts in the scrolling panel: scroll to it as a student does, then it must be whole.
-  await page.getByRole("link", { name: /^Predaja rada/ }).scrollIntoViewIfNeeded();
+  await submitLink(page).scrollIntoViewIfNeeded();
 }
 
 for (const width of [390, 1280]) {
@@ -119,7 +120,7 @@ for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     await student(page, { withdrawable: true });
     await page.goto(`/aplikacija/rad/${T3}`);
-    const banner = page.getByRole("status").filter({ hasText: "Rad je predan, pa se ovdje više ne može pisati." });
+    const banner = page.getByRole("status").filter({ hasText: "Tekst je zaključan." });
     await expect(banner.getByRole("link", { name: "Otvori potvrdu o predaji" })).toHaveAttribute("href", `/aplikacija/rad/${T3}/predaja/potvrda`);
     const withdraw = banner.getByRole("link", { name: "Povuci predaju" });
     await expect(withdraw).toHaveAttribute("href", `/aplikacija/rad/${T3}/predaja/potvrda#povuci`);
@@ -134,7 +135,7 @@ for (const width of [390, 1280]) {
 test("PR-1 (E-7a): no withdrawal from the banner when the server says it is closed", async ({ page }) => {
   await student(page, { withdrawable: false });
   await page.goto(`/aplikacija/rad/${T3}`);
-  const banner = page.getByRole("status").filter({ hasText: "Rad je predan, pa se ovdje više ne može pisati." });
+  const banner = page.getByRole("status").filter({ hasText: "Tekst je zaključan." });
   await expect(banner.getByRole("link", { name: "Otvori potvrdu o predaji" })).toBeVisible();
   await expect(banner.getByRole("link", { name: "Povuci predaju" })).toHaveCount(0);
 });
@@ -161,7 +162,7 @@ for (const [name, declaration, words, missing] of [
     // P-16: the mentor's proofs and the faculty's form from the server, the rules said honestly.
     await expect(dialog.getByText("Još 1 od 2 čeka potvrdu.", { exact: true })).toBeVisible();
     await expect(dialog.getByText("Obrazac izjave: test-izjava, verzija 1.", { exact: true })).toBeVisible();
-    await expect(dialog.getByText("Provjera pravila fakulteta još nije dostupna.", { exact: true })).toBeVisible();
+    await expect(dialog.getByText("Pravila fakulteta trenutačno nisu dostupna.", { exact: true })).toBeVisible();
     await axe(page, info, `proba-${name}`);
   });
 }

@@ -10,6 +10,7 @@
     "./save-status": "./src/components/save-status/SaveStatus.tsx",
     "./tokens.css": "./src/tokens/tokens.css",
     "./fonts.css": "./src/fonts/faces.css",
+    "./editor-fonts.css": "./src/fonts/editor-faces.css",
     "./reading-font.css": "./src/styles/reading-font.css"
   },
   "scripts": {

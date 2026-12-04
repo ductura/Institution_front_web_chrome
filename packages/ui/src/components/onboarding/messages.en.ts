@@ -9,11 +9,11 @@ export const onboardingEn = {
   next: "Next",
   skip: "Skip guide",
   finish: "Finish guide",
-  notice: "A short guide to the editor is always in Help → Getting started.",
+  notice: "The first steps are in the View menu, if you want to look at them.",
   show: "Show guide",
   steps: [
-    ["Writing and formatting", "Write on the page. Use the toolbar above it to choose a paragraph style or heading, format selected text, and undo your last edit."],
-    ["Commands in the text", "Type / at the beginning of a line to open the command list. Use the arrow keys to move through the suggestions and press Enter to choose a command."],
-    ["Saving your work", "The editor saves your changes as you write. Check the bottom of the editor to see whether your work is saved on this device or on the server. You can open this guide again from the Help menu."],
+    ["Citations with @", "Type @ and the start of an author's surname. Ductura offers sources from your literature, and Enter inserts the citation."],
+    ["Commands with /", "Type / for a table, image, footnote, phrase or a To check mark in a place you will come back to."],
+    ["Help in the text", "In the View menu you choose how much Ductura helps in the text, a dark or white sheet, and the citation style."],
   ],
 } satisfies typeof onboardingHr;
