@@ -9,6 +9,8 @@ import { Button, Checkbox, Details, Dialog, SearchField, Tag } from "@ductura/ui
 import { useDialogRequest } from "../../../../../../src/components/editor/commands/dialog-request.ts";
 import { fill, rulesHr as t } from "./messages.hr";
 import { readRealRules, type RealRules } from "../rules-real/assignment-rules-read";
+import { readFormatRules, type RulesRead } from "../format-check/format-rules-port";
+import { facultyViewOf, valueText, type FacultyView } from "./faculty-rules-model";
 import { setActiveProfile } from "../areas/skeleton/active-profile";
 import { AREA_ORDER, DEFAULT_PROFILE_ID, UNITS, profileById, profilesOf, unitById, type RuleProfile } from "./profiles";
 import {
@@ -32,10 +34,13 @@ type Props = {
   assignmentId?: string | null;
   /** Test seam for the real-rules read. */
   readReal?: typeof readRealRules;
+  /** Test seam for the faculty rules (extended format-rules route). */
+  readFormat?: typeof readFormatRules;
 };
 
-export function RulesHost({ role = "student", readOnly = false, stats = null, profileId = null, assignmentId = null, readReal = readRealRules }: Props) {
+export function RulesHost({ role = "student", readOnly = false, stats = null, profileId = null, assignmentId = null, readReal = readRealRules, readFormat = readFormatRules }: Props) {
   const [real, setReal] = useState<RealRules | null>(null);
+  const [format, setFormat] = useState<RulesRead | null>(null);
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<View>("rules");
   const [chosen, setChosen] = useState<string>(profileById(profileId)?.id ?? DEFAULT_PROFILE_ID);
@@ -62,6 +67,13 @@ export function RulesHost({ role = "student", readOnly = false, stats = null, pr
   }, [open, assignmentId, readReal]);
 
   useEffect(() => {
+    if (!open || !assignmentId) return;
+    let live = true;
+    void readFormat(assignmentId).then((read) => { if (live) setFormat(read); });
+    return () => { live = false; };
+  }, [open, assignmentId, readFormat]);
+
+  useEffect(() => {
     if (!toast) return;
     const timer = setTimeout(() => setToast(""), TOAST_MS);
     return () => clearTimeout(timer);
@@ -86,7 +98,7 @@ export function RulesHost({ role = "student", readOnly = false, stats = null, pr
         actions={<Button tone="quiet" onClick={close}>{view === "rules" ? t.faculty.close : t.faculty.done}</Button>}
       >
         {view === "rules" && profile ? (
-          <RulesList real={real} profile={profile} items={items} ticked={ticked} locked={locked} role={role} readOnly={readOnly}
+          <RulesList real={real} format={format} asked={!!assignmentId} profile={profile} items={items} ticked={ticked} locked={locked} role={role} readOnly={readOnly}
             onTick={(key) => setTicks((current) => toggleTick(current, chosen, key))}
             onChange={() => { setUnitId(profile.unitId); setView("faculty"); }} />
         ) : null}
@@ -103,10 +115,11 @@ export function RulesHost({ role = "student", readOnly = false, stats = null, pr
   );
 }
 
-function RulesList({ real, profile, items, ticked, locked, role, readOnly, onTick, onChange }: {
-  real: RealRules | null; profile: RuleProfile; items: readonly RuleItem[]; ticked: Readonly<Record<string, boolean>>;
+function RulesList({ real, format, asked, profile, items, ticked, locked, role, readOnly, onTick, onChange }: {
+  real: RealRules | null; format: RulesRead | null; asked: boolean; profile: RuleProfile; items: readonly RuleItem[]; ticked: Readonly<Record<string, boolean>>;
   locked: boolean; role: RulesRole; readOnly: boolean; onTick: (key: string) => void; onChange: () => void;
 }) {
+  const facultyView = facultyViewOf(format);
   const done = items.filter((i) => i.state === "ok" || (i.state === "tick" && ticked[i.key]));
   const rest = items.filter((i) => !done.includes(i));
   return (
@@ -119,8 +132,9 @@ function RulesList({ real, profile, items, ticked, locked, role, readOnly, onTic
       <p>{cardLine(items, ticked)}</p>
       <p data-lekta="">
         {t.lekta.title}: {real?.lektaProfileId ? `${t.lekta.assigned} ${real.lektaProfileId}` : real ? t.lekta.none : t.lekta.unavailable}.
-        {" "}{real ? t.real.profileNote : t.lekta.note}
+        {" "}{real ? (facultyView?.kind === "ready" ? t.real.profileNoteGiven : t.real.profileNote) : t.lekta.note}
       </p>
+      {asked ? <FacultyRulesSection view={facultyView} /> : null}
       {real ? (
         <section aria-label={t.real.title} data-real-rules="">
           <h3>{t.real.title}</h3>
@@ -154,6 +168,49 @@ function RulesList({ real, profile, items, ticked, locked, role, readOnly, onTic
       ) : null}
       <Button tone="quiet" disabled={locked} onClick={onChange}>{t.list.change}</Button>
     </div>
+  );
+}
+
+function FacultyRulesSection({ view }: { view: FacultyView | null }) {
+  const f = t.facultyRules;
+  if (view === null) return <p data-faculty-rules="loading" role="status">{f.loading}</p>;
+  if (view.kind === "unavailable") return <p data-faculty-rules="unavailable">{f.title}: {f.unavailable} {f.unavailableNote}</p>;
+  const line = (label: string, value: string | null) => <li>{label}: {value ?? f.notSet}</li>;
+  return (
+    <section aria-label={f.title} data-faculty-rules="ready">
+      <h3>{f.title}</h3>
+      <p>{fill(f.package, { profile: view.profileId, version: view.packageVersion })}</p>
+      <h4>{f.format}</h4>
+      <ul>
+        {line(f.font, view.font)}
+        {line(f.size, view.size === null ? null : fill(f.sizeValue, { n: view.size }))}
+        {line(f.spacing, view.spacing === null ? null : String(view.spacing))}
+        {line(f.citation, view.citationStyle)}
+      </ul>
+      {view.verified.length === 0 && view.recommended.length === 0 ? <p>{f.none}</p> : null}
+      {view.verified.length > 0 ? (
+        <Details summary={fill(f.verified, { n: view.verified.length })} open>
+          <ul>{view.verified.map((r) => <FacultyRuleRow key={r.ruleId} rule={r} />)}</ul>
+        </Details>
+      ) : null}
+      {view.recommended.length > 0 ? (
+        <section aria-label={fill(f.recommended, { n: view.recommended.length })} data-recommended="">
+          <h4>{fill(f.recommended, { n: view.recommended.length })}</h4>
+          <p>{f.recommendedNote}</p>
+          <ul>{view.recommended.map((r) => <FacultyRuleRow key={r.ruleId} rule={r} />)}</ul>
+        </section>
+      ) : null}
+    </section>
+  );
+}
+
+function FacultyRuleRow({ rule }: { rule: { ruleId: string; label: string; value: unknown; status: "verified" | "unverified" } }) {
+  const value = valueText(rule.value);
+  return (
+    <li data-rule-status={rule.status}>
+      <Tag tone={rule.status === "verified" ? "accent" : "neutral"}>{t.facultyRules.tag[rule.status]}</Tag>{" "}
+      <span>{rule.label}</span>{value ? <span>: {value}</span> : null}
+    </li>
   );
 }
 

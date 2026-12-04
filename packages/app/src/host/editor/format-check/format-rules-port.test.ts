@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { readFormatRules, rulesOf } from "./format-rules-port";
+import { facultyRulesOf, readFormatRules, rulesOf } from "./format-rules-port";
 
 const BODY = { wordMin: null, wordMax: 3000, minSources: 3, requiredSections: ["Uvod"], citationStyle: "fpzg", font: null, size: null, spacing: null };
 
 describe("readFormatRules", () => {
   it("reads the rules and refuses a body that is not the contract's", async () => {
-    expect(await readFormatRules("a-1", async () => ({ ok: true, body: BODY }))).toEqual({ kind: "ready", rules: BODY });
+    expect(await readFormatRules("a-1", async () => ({ ok: true, body: BODY }))).toEqual({ kind: "ready", rules: BODY, faculty: null });
     for (const bad of [{}, null, { ...BODY, citationStyle: "apa" }, { ...BODY, minSources: -1 }, { ...BODY, requiredSections: [""] }, { ...BODY, wordMax: 0 }]) {
       expect(rulesOf(bad)).toBeNull();
       expect(await readFormatRules("a-1", async () => ({ ok: true, body: bad }))).toEqual({ kind: "unavailable" });
@@ -17,5 +17,21 @@ describe("readFormatRules", () => {
     expect(await readFormatRules("a-1", async () => ({ ok: false, status: 401 }))).toEqual({ kind: "signIn" });
     expect(await readFormatRules("a-1", async () => ({ ok: false, status: 503 }))).toEqual({ kind: "unavailable" });
     expect(await readFormatRules("a-1", async () => { throw new Error("mrežna greška"); })).toEqual({ kind: "unavailable" });
+  });
+});
+
+const FACULTY = { profileId: "izmisljeni-fakultet", packageVersion: "1.0.0", citationStyle: null, rules: [{ ruleId: "r-1", label: "Margine", category: "layout", value: "2,5 cm", status: "unverified" }] };
+
+describe("facultyRulesOf", () => {
+  it("reads the package and keeps an unverified rule unverified", async () => {
+    expect(facultyRulesOf({ ...BODY, facultyRules: FACULTY })).toEqual(FACULTY);
+    const read = await readFormatRules("a-1", async () => ({ ok: true, body: { ...BODY, facultyRules: FACULTY } }));
+    expect(read).toMatchObject({ kind: "ready", faculty: { rules: [{ status: "unverified" }] } });
+  });
+  it("is null when absent or not the contract's shape, without failing the base rules", async () => {
+    for (const bad of [undefined, null, {}, { ...FACULTY, profileId: "Loš ID" }, { ...FACULTY, packageVersion: "1" }, { ...FACULTY, rules: "x" }, { ...FACULTY, rules: [{ ...FACULTY.rules[0], status: "maybe" }] }, { ...FACULTY, rules: [{ ...FACULTY.rules[0], label: "" }] }]) {
+      expect(facultyRulesOf({ ...BODY, facultyRules: bad })).toBeNull();
+    }
+    expect(await readFormatRules("a-1", async () => ({ ok: true, body: { ...BODY, facultyRules: { ...FACULTY, rules: 5 } } }))).toEqual({ kind: "ready", rules: BODY, faculty: null });
   });
 });
