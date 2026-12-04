@@ -19,11 +19,13 @@ import { useDocumentTitle } from "./document-title";
 import { EditorSignOutSlot } from "./editor/save-status/SignOutSlot";
 import { RecoveryOffer } from "./editor/save-status/RecoveryOffer";
 import ProblemReportHelp from "./ProblemReportHelp";
-import SignOut from "./SignOut";
+import SignOut, { SignOutHome } from "./SignOut";
 import { StudentToasts } from "./student/toast/StudentToasts";
 import { NoRoleScreen } from "./signin/SignInScreen";
 import ShellNotifications from "./shell/notifications/ShellNotifications";
 import { shellMessagesFor } from "./teacher/shell/messages";
+import { forgetAllPins, personKey, pinsKey } from "./shell/pins/pins";
+import { PinsProvider, WithPins } from "./shell/pins/PinsContext";
 
 /**
  * The pages of the shell (#2028 c.6993786629 §3.3), loaded by the host only off
@@ -55,12 +57,19 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
   }, [load]);
   // Moving between a shelled public page and a signed-in route keeps the session already read; only a route that needs it sends to sign-in.
   useEffect(() => {
+    // An ended session takes the pins kept in this browser with it, as a sign-out does.
+    if (session?.kind === "signedOut") forgetAllPins();
     if (session?.kind === "signedOut" && !keepsSignIn) goToSignIn(appHref(base, browserRoute(window.location.pathname, base)));
   }, [session, keepsSignIn, base]);
 
   const signedIn = session?.kind === "signedIn" ? session.session : null;
   const role = signedIn === null ? null : shellRole(signedIn.role);
   const institutionSlug = signedIn?.institutionSlug ?? null;
+  // Daniel 3. 12.: the person's own pins, in this browser until the server keeps them.
+  const person = signedIn === null ? null : { role: signedIn.role ?? "", institutionSlug, displayName: signedIn.displayName ?? null };
+  const pinsStore = person === null ? null : pinsKey(person);
+  // The same opaque person keeps the bell's archive apart on a shared computer.
+  const owner = person === null ? undefined : personKey(person);
   const home = signedInHome(role, institutionSlug);
   const screenRoute = route === home ? homeHref(role) : route;
   // WEB-NUZ-OPERATER: the account kinds too, so the operator (no shell role) reaches its own page.
@@ -103,27 +112,35 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
     const parent = here === null ? null : parentOf(screenRoute, role);
     return (
       <EditorSignOutSlot>
+        <WithPins>{(pins) => (
         <SideShell
           role={role}
           name={t.app.name}
           homeHref={link(homeHref(role))}
           homeLabel={{ student: hostText.homeLabelStudent, teacher: hostText.homeLabelTeacher, admin: hostText.homeLabelAdmin, none: ui.sideShell.home.none }[role ?? "none"]}
+          brand={(className, content) => <SignOutHome className={className} label={`${t.app.name}, ${t.shell.signOut}`}>{content}</SignOutHome>}
           sideLabel={shellText.shell.sideNav}
           navLabel={shellText.shell.workNav}
           items={navFor(role, shellText).map((item) => ({ href: link(item.href), label: item.label, ...(item.group === undefined ? {} : { group: item.group }) }))}
+          pins={pins.pins.map((pin) => ({ href: appHref(base, pin.href), label: pin.label }))}
+          onPinMove={pins.move}
+          onPinRemove={pins.remove}
           current={current === undefined ? undefined : link(current)}
           menuLabel={ui.sideShell.menu}
           railText={ui.sideShell.rail}
           themeLabel={shellText.shell.theme}
           context={signedIn?.institution ?? null}
           person={signedIn?.displayName != null && role !== null ? { name: signedIn.displayName, role: shellText.shell.role[role] } : null}
+          profile={{ href: appHref(base, "/profil"), label: catalogues.app.profile.open }}
           links={[
             { href: link(HOW_IT_WORKS_HREF), label: shellText.shell.howItWorks },
             { href: link("/pristupacnost"), label: shellText.shell.accessibilityStatement },
+            // Daniel 3. 12.: "Moja prava" had no way in for any role.
+            { href: link("/moja-prava"), label: catalogues.app.pages.myRights },
           ]}
-          help={(linkClass) => <ProblemReportHelp triggerClass={linkClass} />}
-          tools={<ShellNotifications base={base} />}
-          account={<SignOut base={base} />}
+          help={(linkClass, art) => <ProblemReportHelp triggerClass={linkClass} art={art} />}
+          tools={<ShellNotifications base={base} owner={owner} />}
+          account={(className, art) => <SignOut className={className} art={art} />}
           title={here === null ? null : labelOf(here)}
           back={parent === null ? null : { href: link(parent.path), label: `${ui.sideShell.back}: ${labelOf(parent.page)}` }}
           ownMain={ownMain}
@@ -132,6 +149,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
           {role === "student" && <RecoveryOffer base={base} />}
           {role === "student" ? <StudentToasts>{body}</StudentToasts> : body}
         </SideShell>
+        )}</WithPins>
       </EditorSignOutSlot>
     );
   };
@@ -154,5 +172,9 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
       </EditorSignOutSlot>
     );
   }
-  return shell(page.current, <HostContext value={{ base, page, role }}>{children}</HostContext>, false, isNarrow(screenRoute, frameRole), page);
+  return (
+    <PinsProvider storeKey={pinsStore}>
+      {shell(page.current, <HostContext value={{ base, page, role }}>{children}</HostContext>, false, isNarrow(screenRoute, frameRole), page)}
+    </PinsProvider>
+  );
 }

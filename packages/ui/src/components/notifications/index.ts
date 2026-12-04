@@ -1,2 +1,2 @@
 export { NotificationBell, type NotificationBellLabels, type NotificationBellProps, type NotificationEntry, type NotificationKind } from "./NotificationBell";
-export { announcement, badgeText, groupEntries, groupOf, type NotificationGroup } from "./notification-logic";
+export { announcement, badgeText, bundleEntries, daysUntil, groupEntries, groupOf, type Bundle, type NotificationGroup } from "./notification-logic";

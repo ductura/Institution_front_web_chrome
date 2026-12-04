@@ -8,6 +8,8 @@ import { appHref } from "@/components/index";
 import { goToSignIn } from "@/client/api";
 
 import { useHost } from "../../context";
+import { FacultyExamTermForm } from "../faculty-exam-terms/FacultyExamTermForm";
+import { MESSAGES_HR as examTerms } from "../faculty-exam-terms/model";
 import { facultySettingsMessages as t } from "./messages.hr";
 import { readThesisFormsPart, readThesisSettingsPart, summariseThesisForms, type ThesisSettings } from "./thesis-read";
 import { saveThesisSettings } from "./thesis-write";
@@ -17,6 +19,7 @@ import {
 
 const date = new Intl.DateTimeFormat("hr-HR", { dateStyle: "medium", timeZone: "Europe/Zagreb" });
 const origins = messagesHr.facultyRuleVersions.origins;
+const examTermsTitle = examTerms.title;
 const refusal = { signedOut: t.signedOut, denied: t.denied, unavailable: t.unavailable } as const;
 
 /** One card over one read; a failed read shows its own error and retry, the other cards stay. */
@@ -172,6 +175,7 @@ export default function FacultySettingsPage() {
       <Panel title={t.thesisSettings.title} read={readThesisSettingsPart}>
         {(value) => <ThesisSettingsBody initial={value} />}
       </Panel>
+      <Card level={2} title={examTermsTitle}><FacultyExamTermForm /></Card>
       <p><a href={appHref(base, "/ustanova/postavke/asistent")}>{t.assistant.title}</a></p>
     </>
   );

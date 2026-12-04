@@ -1,15 +1,13 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useContext, useRef, useState, type ReactNode } from "react";
 
 import { Button, Dialog } from "@ductura/ui";
 
-import { appHref } from "../../../../src/components/index.ts";
 import { browserSignOutDeps, followLogoutNatively, signOutHere } from "../../../../src/client/logout-request";
 
 import { useLocale } from "../i18n";
-import type { Base } from "../bases";
-import { EditorSignOutOutlet } from "./editor/save-status/SignOutSlot";
+import { EditorSignOutOutlet, SignOutSlot } from "./editor/save-status/SignOutSlot";
 import styles from "./SignOut.module.css";
 
 /**
@@ -21,9 +19,42 @@ import styles from "./SignOut.module.css";
  * ended: the dialog says so and offers it again (F-285). Esc, the backdrop and
  * "Ostani" close it; while the request runs nothing closes it.
  */
-export function SignOutDialogButton({ className, label }: { className?: string; label?: string }) {
-  const { t, work, app } = useLocale();
+export function SignOutDialogButton({ className, label, art }: { className?: string; label?: string; art?: ReactNode }) {
+  const { t } = useLocale();
   const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" className={className} onClick={() => setOpen(true)}>
+        {art}
+        {art ? <span>{label ?? t.shell.signOut}</span> : label ?? t.shell.signOut}
+      </button>
+      <SignOutDialog open={open} onClose={() => setOpen(false)} />
+    </>
+  );
+}
+
+/**
+ * The rail's mark (Daniel 3. 12.): it asks to sign out, and the sign-out ends on the public home "/".
+ * On the editor's pages the editor's own "Odjava" asks instead, so text kept only on this device is not lost.
+ */
+export function SignOutHome({ className, label, children }: { className: string; label: string; children: ReactNode }) {
+  const slot = useContext(SignOutSlot);
+  const [open, setOpen] = useState(false);
+  const ask = () => {
+    const editor = slot?.target?.querySelector("button");
+    if (editor) editor.click();
+    else setOpen(true);
+  };
+  return (
+    <>
+      <button type="button" className={className} aria-label={label} onClick={ask}>{children}</button>
+      <SignOutDialog open={open} onClose={() => setOpen(false)} />
+    </>
+  );
+}
+
+function SignOutDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { work, app } = useLocale();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const [all, setAll] = useState(false);
@@ -31,13 +62,14 @@ export function SignOutDialogButton({ className, label }: { className?: string; 
 
   const close = () => {
     if (busy) return;
-    setOpen(false);
+    onClose();
     setFailed(false);
   };
   const confirm = async (everywhere: boolean) => {
     setAll(everywhere);
     setBusy(true);
     setFailed(false);
+    // Daniel 3. 12.: signOutHere also clears the pins this browser keeps, on every sign-out path.
     if (await signOutHere(null, browserSignOutDeps(everywhere))) {
       // The provider logout is followed through the plain logout route in both
       // cases: it works without the cookie the route above just cleared.
@@ -48,36 +80,34 @@ export function SignOutDialogButton({ className, label }: { className?: string; 
     setFailed(true);
   };
   return (
-    <>
-      <button type="button" className={className} onClick={() => setOpen(true)}>{label ?? t.shell.signOut}</button>
-      <Dialog
-        open={open}
-        title={work.auth.logoutTitle}
-        onClose={close}
-        dismissible={!busy}
-        initialFocus={stay}
-        error={failed ? app.host.signOutFailed : undefined}
-        actions={
-          <>
-            <Button ref={stay} tone="quiet" onClick={close} disabled={busy}>{work.auth.logoutStay}</Button>
-            <Button tone="quiet" busy={busy && all} onClick={() => void confirm(true)} disabled={busy}>{busy && all ? work.auth.loggingOut : app.host.signOutAll}</Button>
-            <Button tone="secondary" busy={busy && !all} onClick={() => void confirm(false)} disabled={busy}>{busy && !all ? work.auth.loggingOut : work.auth.logoutConfirm}</Button>
-          </>
-        }
-      >
-        <p>{work.signInState.logoutBody}</p>
-      </Dialog>
-    </>
+    <Dialog
+      open={open}
+      title={work.auth.logoutTitle}
+      onClose={close}
+      dismissible={!busy}
+      initialFocus={stay}
+      error={failed ? app.host.signOutFailed : undefined}
+      actions={
+        <>
+          <Button ref={stay} tone="quiet" onClick={close} disabled={busy}>{work.auth.logoutStay}</Button>
+          <Button tone="quiet" busy={busy && all} onClick={() => void confirm(true)} disabled={busy}>{busy && all ? work.auth.loggingOut : app.host.signOutAll}</Button>
+          <Button tone="secondary" busy={busy && !all} onClick={() => void confirm(false)} disabled={busy}>{busy && !all ? work.auth.loggingOut : work.auth.logoutConfirm}</Button>
+        </>
+      }
+    >
+      <p>{work.signInState.logoutBody}</p>
+    </Dialog>
   );
 }
 
-/** "Postavke profila" (WEB-1804) and "Odjava" with its dialog, in the shell's account place. */
-export default function SignOut({ base }: { base: Base }) {
-  const { app } = useLocale();
+/**
+ * "Odjava" with its dialog, in the shell's account place: the last row of the account menu
+ * (with its class and icon), else an outlined button.
+ */
+export default function SignOut({ className, art }: { className?: string; art?: ReactNode }) {
   return (
     <EditorSignOutOutlet>
-      <a className={styles.signOut} href={appHref(base, "/profil")}>{app.profile.open}</a>
-      <SignOutDialogButton className={styles.signOut} />
+      <SignOutDialogButton className={className ?? styles.signOut} art={art ?? undefined} />
     </EditorSignOutOutlet>
   );
 }

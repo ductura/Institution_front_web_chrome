@@ -48,7 +48,7 @@ test("the operator lands on its own page from the app's home, inside the shell",
   await expect(page).toHaveTitle("Mjerila pilota, Ductura");
   await expect(page.getByRole("complementary", { name: "Bočna navigacija" })).toBeVisible();
   await openAccountMenu(page);
-  await expect(page.getByRole("button", { name: "Odjava" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Odjava", exact: true })).toBeVisible();
   await expect(page.getByText("Ovaj račun još nema ulogu", { exact: false })).toHaveCount(0);
 });
 
