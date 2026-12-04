@@ -45,3 +45,22 @@ describe("VIZ-TRAKA-VAL-A: the avatar menu in a low window", () => {
     expect(menu).toMatch(/overflow-y:\s*auto/);
   });
 });
+
+describe("Daniel 3. 12.: the glass sheet behind the page", () => {
+  const fixed = [...css.matchAll(/([^{}]+)\{[^}]*position:\s*fixed[^}]*backdrop-filter[^}]*\}/g)].map((m) => m[1]!.replace(/\/\*[\s\S]*?\*\//g, "").trim());
+  const sheet = fixed.find((selector) => selector.includes("::before") && selector.includes(".shell")) ?? "";
+  it("sits on the shell, not on the page that the rail's FLIP moves with a transform", () => {
+    expect(sheet).not.toBe("");
+    expect(sheet).toMatch(/^\.shell(\[[^\]]*\]|:not\(\[[^\]]*\]\)|:has\(> \.main\))*::before$/);
+    expect(fixed.some((selector) => /\.(main|own)(\[[^\]]*\])*::before/.test(selector))).toBe(false);
+  });
+  it("waits for the shell's mode, so a phone's first paint gets no sheet", () => {
+    expect(sheet).toContain('[data-ready="true"]');
+    expect(sheet).toContain(':not([data-mode="mobile"])');
+  });
+  it("is left out where transparency is reduced", () => {
+    const start = css.indexOf(sheet);
+    const media = css.lastIndexOf("@media", start);
+    expect(css.slice(media, start)).toMatch(/^@media \(prefers-reduced-transparency: no-preference\) \{[^}]*\}[^}]*$/);
+  });
+});

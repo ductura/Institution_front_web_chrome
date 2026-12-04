@@ -1362,30 +1362,35 @@ button.brand {
 
 /*
  * Trial (Daniel 3. 12.): the page stands on one smooth, almost clear sheet of the rail's glass, edge to edge;
- * no gold light fields behind it. Plain ground where transparency is reduced.
+ * no gold light fields behind it. Plain ground where transparency is reduced. Only once the shell knows its
+ * mode, so a phone's first paint keeps its own ground.
  */
-.shell:not([data-mode="mobile"]) {
+.shell[data-ready="true"]:not([data-mode="mobile"]):has(> .main) {
   --ambient: linear-gradient(transparent, transparent);
   isolation: isolate;
 }
 
-/* Cards on the sheet are a thinner glass too. */
 @media (prefers-reduced-transparency: no-preference) {
-  .shell:not([data-mode="mobile"]) .main {
+  /* Cards on the sheet are a thinner glass too. */
+  .shell[data-ready="true"]:not([data-mode="mobile"]) > .main {
     --glass-card: color-mix(in srgb, var(--card) 56%, transparent);
   }
-}
 
-.shell:not([data-mode="mobile"]) .main::before {
-  content: "";
-  position: fixed;
-  z-index: -1;
-  /* Daniel 3. 12.: not one more frame, the background itself: edge to edge, no corners and no rim. */
-  inset: 0 0 0 var(--rail-w);
-  pointer-events: none;
-  background: var(--glass-fill), linear-gradient(var(--sheet-shade), var(--sheet-shade)), color-mix(in srgb, var(--glass-panel) 30%, transparent);
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
+  /*
+   * On the shell, not on the page: the page is the element the rail's FLIP moves with a transform, and a
+   * transform would hold a fixed sheet inside the page's box while it runs.
+   */
+  .shell[data-ready="true"]:not([data-mode="mobile"]):has(> .main)::before {
+    content: "";
+    position: fixed;
+    z-index: -1;
+    /* Daniel 3. 12.: not one more frame, the background itself: edge to edge, no corners and no rim. */
+    inset: 0 0 0 var(--rail-w);
+    pointer-events: none;
+    background: var(--glass-fill), linear-gradient(var(--sheet-shade), var(--sheet-shade)), color-mix(in srgb, var(--glass-panel) 30%, transparent);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+  }
 }
 
 /* Daniel 3. 12.: a little darker in the dark theme; the light one keeps the clear sheet. */
