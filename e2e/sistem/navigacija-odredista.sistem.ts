@@ -13,7 +13,8 @@ import { describePageOnFailure, expectDemoSession, signInThroughPreloader, type 
 
 describePageOnFailure();
 
-type Row = { readonly link: string; readonly path: string | RegExp; readonly heading: string | RegExp };
+/** more: the place sits in the rail's group "Ostalo", which swaps the main places out while it is open (Daniel 3. 12., O3). */
+type Row = { readonly link: string; readonly path: string | RegExp; readonly heading: string | RegExp; readonly more?: true };
 
 const DESKTOP = { width: 1366, height: 900 };
 const PHONE = { width: 390, height: 844 };
@@ -38,11 +39,11 @@ const ROLES: readonly { readonly name: string; readonly sessionRole: 'student' |
       { link: 'Moji radovi', path: app('/zadaci/radovi'), heading: 'Moji radovi' },
       // "Radni prostor" opens the student's current work.
       { link: 'Radni prostor', path: new RegExp(`^${appBase}/rad(/[^/]+)?$`), heading: /\S/ },
-      { link: 'Upis u kolegij', path: app('/upis'), heading: 'Upiši kolegij' },
-      { link: 'Upitnici', path: app('/zadaci/upitnici'), heading: 'Upitnici' },
-      { link: 'Gradivo za kodiranje', path: app('/zadaci/gradivo-kodiranja'), heading: 'Gradivo za kodiranje' },
-      { link: 'Izvoz kodiranja', path: app('/zadaci/kodiranje-izvoz'), heading: 'Izvoz kodiranja' },
-      { link: 'Dnevnik prakse', path: app('/zadaci/dnevnik-prakse'), heading: 'Dnevnik prakse' },
+      { link: 'Upis u kolegij', path: app('/upis'), heading: 'Upiši kolegij', more: true },
+      { link: 'Upitnici', path: app('/zadaci/upitnici'), heading: 'Upitnici', more: true },
+      { link: 'Gradivo za kodiranje', path: app('/zadaci/gradivo-kodiranja'), heading: 'Gradivo za kodiranje', more: true },
+      { link: 'Izvoz kodiranja', path: app('/zadaci/kodiranje-izvoz'), heading: 'Izvoz kodiranja', more: true },
+      { link: 'Dnevnik prakse', path: app('/zadaci/dnevnik-prakse'), heading: 'Dnevnik prakse', more: true },
       ...SHELL,
     ],
   },
@@ -103,9 +104,12 @@ for (const [width, viewport] of [['računalo', DESKTOP], ['mobitel', PHONE]] as 
             // drawer can close again while the page settles.
             await expect(async () => {
               if (await menu.isVisible() && (await menu.getAttribute('aria-expanded')) !== 'true') await menu.click();
-              // VIZ-TRAKA-VAL-A: the group "Ostalo" is folded and the footer links sit in the avatar menu.
+              // VIZ-TRAKA-VAL-A: the footer links sit in the avatar menu. Daniel 3. 12. (O3): "Ostalo" swaps the
+              // main places for its own and becomes "Natrag", so each place is reached from its own view.
               const group = page.locator('aside').getByRole('button', { name: 'Ostalo', exact: true });
-              if (await group.isVisible() && (await group.getAttribute('aria-expanded')) !== 'true') await group.click();
+              const back = page.locator('aside').getByRole('button', { name: 'Natrag', exact: true });
+              if (row.more && await group.isVisible()) await group.click();
+              if (!row.more && await back.isVisible()) await back.click();
               const avatar = page.locator('aside button:has(+ [role="group"])');
               if (await avatar.isVisible() && (await avatar.getAttribute('aria-expanded')) !== 'true') await avatar.click();
               await link.click({ timeout: 2_000 });

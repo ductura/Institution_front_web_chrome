@@ -1,0 +1,173 @@
+// @vitest-environment jsdom
+import { act, type ReactNode } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, describe, expect, it } from "vitest";
+
+import { NotificationBell } from "./index";
+import { labels } from "./notification-labels.fixture";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+let root: Root | null = null;
+let host: HTMLElement | null = null;
+
+afterEach(() => {
+  act(() => root?.unmount());
+  root = null;
+  host?.remove();
+  host = null;
+  document.body.replaceChildren();
+  localStorage.clear();
+});
+
+function unmount() {
+  act(() => root?.unmount());
+  root = null;
+  host?.remove();
+  host = null;
+}
+
+function mount(extra: { owner?: string; settings?: ReactNode; two?: boolean } = {}) {
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  const first = { id: "a", text: "Novi komentar na radu", when: "3. 11. 2026.", read: false, href: "/rad/a", kind: "comment" as const };
+  const entries = extra.two === true ? [first, { ...first, id: "b", text: "Drugi komentar", href: "/rad/b" }] : [first];
+  act(() => root!.render(
+    <NotificationBell entries={entries} unread={entries.length} status="ready" labels={labels} onOpenEntry={() => {}} defaultOpen
+      owner={extra.owner} settings={extra.settings} />,
+  ));
+}
+
+const button = (name: string | RegExp) => {
+  const found = [...document.querySelectorAll("button")].find((b) =>
+    typeof name === "string" ? b.textContent === name || b.getAttribute("aria-label") === name : name.test(b.textContent ?? ""));
+  if (found === undefined) throw new Error(`no button ${String(name)}`);
+  return found;
+};
+const views = () => [...document.querySelectorAll('[aria-label="Prikaz obavijesti"] button')].map((b) => b.textContent);
+
+describe("NotificationBell archive", () => {
+  it("moves a line to its own view and takes it back with Poništi", () => {
+    mount();
+    act(() => button("Mogućnosti: Novi komentar na radu").click());
+    act(() => button(labels.hideOne).click());
+    expect(views()).toEqual(["Sve", "Nepročitane (0)", "Pročitane", "Arhivirano (1)"]);
+    expect(document.querySelector('[aria-live="polite"]')?.textContent).toBe("Premješteno u arhivu.");
+
+    act(() => button(/^Arhivirano/).click());
+    expect(document.body.textContent).toContain("Novi komentar na radu");
+
+    act(() => button("Poništi").click());
+    expect(views()).toEqual(["Sve", "Nepročitane (1)", "Pročitane", "Arhivirano (0)"]);
+    expect([...document.querySelectorAll("button")].some((b) => b.textContent === "Poništi")).toBe(false);
+  });
+
+  it("takes back only what that action archived, not a restore done after it", () => {
+    localStorage.setItem("ductura.obavijesti.skriveno", JSON.stringify({ ids: ["b"], kinds: [] }));
+    mount({ two: true });
+    act(() => button("Mogućnosti: Novi komentar na radu").click());
+    act(() => button(labels.hideOne).click());
+    act(() => button(/^Arhivirano/).click());
+    act(() => button("Mogućnosti: Drugi komentar").click());
+    act(() => button(labels.restore).click());
+    expect(views()).toEqual(["Sve", "Nepročitane (1)", "Pročitane", "Arhivirano (1)"]);
+
+    act(() => button("Poništi").click());
+    expect(views()).toEqual(["Sve", "Nepročitane (2)", "Pročitane", "Arhivirano (0)"]);
+  });
+
+  it("keeps hidden lines and muted kinds apart for each account on the same browser", () => {
+    mount({ owner: "p1" });
+    act(() => button("Mogućnosti: Novi komentar na radu").click());
+    act(() => button(labels.muteKind.comment).click());
+    expect(views()).toEqual(["Sve", "Nepročitane (0)", "Pročitane", "Arhivirano (1)"]);
+    expect(localStorage.getItem("ductura.obavijesti.skriveno:p1")).toContain("comment");
+    expect(localStorage.getItem("ductura.obavijesti.skriveno")).toBeNull();
+    unmount();
+
+    mount({ owner: "p2" });
+    expect(views()).toEqual(["Sve", "Nepročitane (1)", "Pročitane", "Arhivirano (0)"]);
+    unmount();
+
+    mount({ owner: "p1" });
+    expect(views()).toEqual(["Sve", "Nepročitane (0)", "Pročitane", "Arhivirano (1)"]);
+  });
+
+  const frame = () => act(async () => { await new Promise((done) => requestAnimationFrame(() => done(undefined))); });
+
+  it("moves the focus to the next line still shown, and to the heading once none is left", async () => {
+    mount({ two: true });
+    act(() => button("Mogućnosti: Novi komentar na radu").click());
+    act(() => button(labels.hideOne).focus());
+    act(() => button(labels.hideOne).click());
+    await frame();
+    expect(document.activeElement?.textContent).toContain("Drugi komentar");
+
+    act(() => button("Mogućnosti: Drugi komentar").click());
+    act(() => button(labels.snooze ?? labels.hideOne).click());
+    await frame();
+    expect(document.activeElement?.tagName).toBe("H2");
+    expect(document.activeElement?.closest("[role=dialog]")).not.toBeNull();
+  });
+});
+
+const tab = (shiftKey = false) => act(() => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", shiftKey, bubbles: true, cancelable: true })); });
+
+describe("NotificationBell modal windows", () => {
+  it("makes the page inert and wraps Tab inside the panel while it is a window, and gives the page back after", () => {
+    mount();
+    const bell = button("Obavijesti, nepročitanih: 1");
+    expect(bell.closest("[inert]")).toBeNull();
+    act(() => button(labels.popOut).click());
+    expect(bell.closest("[inert]")).not.toBeNull();
+    expect(document.querySelector("[role=dialog][aria-modal=true]")?.closest("[inert]")).toBeNull();
+
+    const stops = [...document.querySelectorAll<HTMLElement>("[role=dialog] button")].filter((b) => b.closest("[inert]") === null);
+    stops[stops.length - 1]?.focus();
+    tab();
+    expect(document.activeElement).toBe(stops[0]);
+    tab(true);
+    expect(document.activeElement).toBe(stops[stops.length - 1]);
+
+    act(() => button(labels.popIn).click());
+    expect(bell.closest("[inert]")).toBeNull();
+  });
+
+  it("keeps the live region out of the inert page, so archiving in the window is still said", () => {
+    mount();
+    act(() => button(labels.popOut).click());
+    const live = document.querySelector('[aria-live="polite"]');
+    expect(live?.closest("[inert]")).toBeNull();
+    act(() => button("Mogućnosti: Novi komentar na radu").click());
+    act(() => button(labels.hideOne).click());
+    expect(live?.textContent).toBe("Premješteno u arhivu.");
+  });
+
+  it("holds the focus in the settings window and makes the panel behind it inert", () => {
+    mount({ settings: <button type="button">Jedna postavka</button> });
+    act(() => button(labels.settings).click());
+    const close = [...document.querySelectorAll<HTMLElement>("[role=dialog][aria-modal=true] button")];
+    expect(close).toHaveLength(2);
+    expect(button(labels.popOut).closest("[inert]")).not.toBeNull();
+
+    close[1]?.focus();
+    tab();
+    expect(document.activeElement).toBe(close[0]);
+    tab(true);
+    expect(document.activeElement).toBe(close[1]);
+
+    act(() => close[0]?.click());
+    expect(button(labels.popOut).closest("[inert]")).toBeNull();
+    expect(document.activeElement).toBe(button(labels.settings));
+  });
+
+  it("gives the focus back to the bell once Escape has closed the window and lifted its inert", () => {
+    mount();
+    const bell = button("Obavijesti, nepročitanih: 1");
+    act(() => button(labels.popOut).click());
+    act(() => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); });
+    expect(bell.closest("[inert]")).toBeNull();
+    expect(document.activeElement).toBe(bell);
+  });
+});

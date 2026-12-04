@@ -76,7 +76,7 @@ test("switching to English saves it and changes the shell at once, without a new
   // The shell is in English too, and the session was not read again.
   await expect(page.getByRole("navigation", { name: "Workspace" }).getByRole("link", { name: "My assignments" })).toBeVisible();
   await openAccountMenu(page);
-  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
   expect(fake.login).toBe(0);
   await expect(page).toHaveTitle("Profile settings, Ductura");
   await axe(page);
