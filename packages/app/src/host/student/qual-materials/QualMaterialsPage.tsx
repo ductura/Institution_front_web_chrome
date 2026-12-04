@@ -7,6 +7,7 @@ import { createApi, goToSignIn } from "@/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { formatDateHr } from "../../../../../../src/lib/i18n/hr";
 import { useHost } from "../../context";
+import { LoadAlert } from "../../states/States";
 import { qualMaterialsText as t } from "./messages.hr";
 import { checkDraft, countText, KINDS, linesOf, type Draft, type FieldError } from "./model";
 import {
@@ -66,7 +67,7 @@ export default function QualMaterialsPage({ call = defaultCall }: { call?: () =>
     return (
       <PageFrame title={t.title} lede={t.lead} back={backLink}>
         <Card level={2} title={t.listTitle}>
-          <p role="alert">{t.unavailable}</p>
+          <LoadAlert body={t.unavailable} />
           <p><Button tone="quiet" onClick={reload}>{t.retry}</Button></p>
         </Card>
       </PageFrame>
@@ -189,7 +190,7 @@ function Viewer({ id, call, here, onClose, onGone }: { id: string; call: () => A
   if (read.kind === "unavailable") {
     return (
       <Card level={2} title={t.viewTitle}>
-        <p role="alert">{t.oneUnavailable}</p>
+        <LoadAlert body={t.oneUnavailable} />
         <p><Button tone="quiet" onClick={() => setAttempt((n) => n + 1)}>{t.retry}</Button>{" "}<Button tone="quiet" onClick={onClose}>{t.viewClose}</Button></p>
       </Card>
     );

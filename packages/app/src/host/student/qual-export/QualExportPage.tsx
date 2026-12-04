@@ -7,6 +7,7 @@ import { createApi, goToSignIn } from "@/client/api";
 import { downloadBlob } from "../../../../../../src/components/editor/EarlierDraft";
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { useHost } from "../../context";
+import { LoadAlert } from "../../states/States";
 import { qualExportText as t } from "./messages.hr";
 import { countsByCode, CSV_CODEBOOK_FILE, CSV_SEGMENTS_FILE, JSON_FILE, toCodebookCsv, toJson, toSegmentsCsv, totalSegments } from "./model";
 import { readExport, readMaterialChoices, type ExportRead, type MaterialChoice } from "./read";
@@ -72,7 +73,7 @@ export default function QualExportPage({ call = defaultCall }: { call?: () => Ap
     return (
       <PageFrame title={t.title} lede={t.lead} back={backLink}>
         <Card level={2} title={t.countsTitle}>
-          <p role="alert">{t.unavailable}</p>
+          <LoadAlert body={t.unavailable} />
           <p><Button tone="quiet" onClick={reload}>{t.retry}</Button></p>
         </Card>
       </PageFrame>

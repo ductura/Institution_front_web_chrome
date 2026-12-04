@@ -52,7 +52,7 @@ export default function DeadlinesCalendarPage() {
   } else body = <DeadlinesExport rows={flatRows(read.courses, read.states, null)} />;
 
   return (
-    <PageFrame title={t.title} lede={t.lead}>
+    <PageFrame title={t.title} lede={t.lead} back={{ href: appHref(base, "/zadaci"), label: t.back }}>
       {body}
     </PageFrame>
   );
