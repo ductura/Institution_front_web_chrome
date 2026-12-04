@@ -244,8 +244,13 @@ jobs:
     # minutes of a PR's ci-ok. Ten "every state" tests of states.spec.ts take
     # about 2.5 minutes each and sit next to each other, so a Playwright shard
     # would get nine of them; the legs split them by width instead (4, 4 and
-    # the 360 px pair with every other behaviour test). The coverage check below
-    # proves each behaviour test runs in exactly one leg.
+    # the 360 px pair with every other behaviour test). CI-WEB-BEHAV-RAVNOTEZA:
+    # leg 3 then ran 103 tests, about 1500 worker-seconds (list reporter,
+    # web#1487) against about 600 for legs 1 and 2, and took 3.5 to 6.8 minutes
+    # against their 2 to 3. The light shell block of catalog.spec.ts (31 tests,
+    # about 300 s) now runs in leg 1 and the dark shell block (31 tests, about
+    # 300 s) in leg 2, so each leg holds about 900 worker-seconds. The coverage
+    # check below proves each behaviour test runs in exactly one leg.
     strategy:
       fail-fast: false
       matrix:
@@ -281,6 +286,8 @@ jobs:
       AXE_LIGHT: "light shell has no WCAG 2.2 AA violations"
       STATES_1: "shell at (1440|1024) px: every state of every component"
       STATES_2: "shell at (768|390) px: every state of every component"
+      CATALOG_1: 'light shell\W+(shows |appointment calendars fit)'
+      CATALOG_2: 'dark shell\W+(shows |appointment calendars fit)'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
@@ -372,9 +379,9 @@ jobs:
             echo "::error::the ui parts do not cover every catalogue test exactly once"
             exit 1
           fi
-          leg1=$(count --grep-invert "$BASELINES|$AXE_ANY" --grep "$STATES_1")
-          leg2=$(count --grep-invert "$BASELINES|$AXE_ANY" --grep "$STATES_2")
-          leg3=$(count --grep-invert "$BASELINES|$AXE_ANY|$STATES_1|$STATES_2")
+          leg1=$(count --grep-invert "$BASELINES|$AXE_ANY" --grep "$STATES_1|$CATALOG_1")
+          leg2=$(count --grep-invert "$BASELINES|$AXE_ANY" --grep "$STATES_2|$CATALOG_2")
+          leg3=$(count --grep-invert "$BASELINES|$AXE_ANY|$STATES_1|$STATES_2|$CATALOG_1|$CATALOG_2")
           echo "behaviour $behaviour = leg 1 $leg1 + leg 2 $leg2 + leg 3 $leg3"
           if [ "$leg1" -eq 0 ] || [ "$leg2" -eq 0 ] || [ $((leg1 + leg2 + leg3)) -ne "$behaviour" ]; then
             echo "::error::the behaviour legs do not cover every behaviour test exactly once"
@@ -440,12 +447,12 @@ jobs:
         run: |
           set -euo pipefail
           case "${{ matrix.leg }}" in
-            1) set -- --grep-invert "$BASELINES|$AXE_ANY" --grep "$STATES_1" ;;
-            2) set -- --grep-invert "$BASELINES|$AXE_ANY" --grep "$STATES_2" ;;
-            3) set -- --grep-invert "$BASELINES|$AXE_ANY|$STATES_1|$STATES_2" ;;
+            1) set -- --grep-invert "$BASELINES|$AXE_ANY" --grep "$STATES_1|$CATALOG_1" ;;
+            2) set -- --grep-invert "$BASELINES|$AXE_ANY" --grep "$STATES_2|$CATALOG_2" ;;
+            3) set -- --grep-invert "$BASELINES|$AXE_ANY|$STATES_1|$STATES_2|$CATALOG_1|$CATALOG_2" ;;
             *) echo "::error::unknown behaviour leg"; exit 1 ;;
           esac
-          pnpm --filter @ductura/catalog run test:visual "$@"
+          pnpm --filter @ductura/catalog run test:visual --reporter=list "$@"
       # One job for both shells (CI-BRZINA, 25. 11.): each took about a minute
       # of tests after a minute of setup, and a pull request run is at the
       # organisation's limit of concurrent runners. The light shell also runs
