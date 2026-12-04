@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import { Select } from "@ductura/ui";
+import { DataTable, Select, type DataTableColumn } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { goToSignIn } from "../../../../../../src/client/api";
@@ -28,6 +28,25 @@ export default function N17Overview({ port = unavailablePort }: { port?: N17Port
   const [stateFilter, setStateFilter] = useState<N17StateFilter>("");
   const [groupFilter, setGroupFilter] = useState("");
   const narrow = useNarrow();
+  const columns: DataTableColumn<N17Row>[] = [
+    {
+      id: "student", header: text.columns.student, rowHeader: true,
+      cell: (row) => {
+        const href = workHref(row);
+        const who = row.name ?? text.noName;
+        return <>
+          {href === null ? who : <a href={appHref(base, href)}>{who}</a>}
+          {row.accommodation === true ? <> <span>{text.accommodation}</span></> : null}
+        </>;
+      },
+    },
+    { id: "state", header: text.columns.state, cell: stateText },
+    { id: "submittedAt", header: text.columns.submittedAt, cell: timeText },
+    { id: "afterDeadline", header: text.columns.afterDeadline, cell: afterDeadlineText },
+    { id: "deadline", header: text.columns.deadline, cell: deadlineText },
+    { id: "record", header: text.columns.record, cell: recordText },
+    { id: "revision", header: text.columns.revision, cell: revisionText },
+  ];
   // A chosen group that the read no longer has counts as "all": the select, the rows and "Očisti filtre" agree.
   const activeGroup = (cards: readonly N17Card[]): string => groupFilterOptions(allRows(cards)).some((o) => o.value === groupFilter) ? groupFilter : "";
 
@@ -121,33 +140,7 @@ export default function N17Overview({ port = unavailablePort }: { port?: N17Port
                       })}
                     </ul>
                   ) : (
-                  <div className="tbl" tabIndex={0} role="region" aria-label={text.tableLabel}>
-                    <table>
-                      <thead>
-                        <tr>{Object.values(text.columns).map((c) => <th key={c} scope="col">{c}</th>)}</tr>
-                      </thead>
-                      <tbody>
-                        {sortedRows(shown(card.rows)).map((row) => {
-                          const href = workHref(row);
-                          const who = row.name ?? text.noName;
-                          return (
-                            <tr key={row.studentId}>
-                              <td>
-                                {href === null ? who : <a href={appHref(base, href)}>{who}</a>}
-                                {row.accommodation === true ? <> <span>{text.accommodation}</span></> : null}
-                              </td>
-                              <td>{stateText(row)}</td>
-                              <td>{timeText(row)}</td>
-                              <td>{afterDeadlineText(row)}</td>
-                              <td>{deadlineText(row)}</td>
-                              <td>{recordText(row)}</td>
-                              <td>{revisionText(row)}</td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
+                  <DataTable caption={text.tableLabel} columns={columns} rows={sortedRows(shown(card.rows))} rowKey={(row) => row.studentId} empty={text.filters.noMatch} />
                   )}
                 </>
               )}

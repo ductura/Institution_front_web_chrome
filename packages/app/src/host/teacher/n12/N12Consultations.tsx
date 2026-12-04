@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Select, TextArea, TextField } from "@ductura/ui";
+import { Button, DataTable, Select, TextArea, TextField } from "@ductura/ui";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 
@@ -113,21 +113,17 @@ export function N12Consultations({ documentId, workHref, appPath }: {
   return frame(t.title, (
     <>
       {slots}
-      <div className="tbl" tabIndex={0} role="region" aria-label={t.list}>
-        <table>
-          <thead><tr><th scope="col">{t.date}</th><th scope="col">{t.topic}</th><th scope="col">{t.version}</th></tr></thead>
-          <tbody>
-            {sortRecords(records).map((item) => (
-              <tr key={item.id}>
-                <td><a href={`${workHref}/konzultacije?zapis=${encodeURIComponent(item.id)}`}
-                  onClick={(event) => { event.preventDefault(); router.push(recordHref(item.id)); }}>{dateHr(item.heldOn)}</a></td>
-                <td>{item.topic}</td>
-                <td>{revisionLabel(item.revision)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <DataTable caption={t.list} rows={sortRecords(records)} rowKey={(item) => item.id} empty={t.empty} columns={[
+        {
+          id: "date", header: t.date, rowHeader: true,
+          cell: (item) => (
+            <a href={`${workHref}/konzultacije?zapis=${encodeURIComponent(item.id)}`}
+              onClick={(event) => { event.preventDefault(); router.push(recordHref(item.id)); }}>{dateHr(item.heldOn)}</a>
+          ),
+        },
+        { id: "topic", header: t.topic, cell: (item) => item.topic },
+        { id: "version", header: t.version, cell: (item) => revisionLabel(item.revision) },
+      ]} />
       <p className="meta">{t.listNote}</p>
       <div className={styles.acts}><Button onClick={toNew}>{t.new}</Button></div>
     </>

@@ -39,8 +39,9 @@ export default function NewAssignmentPage({ courseId }: { courseId?: string | st
         return (
           <section aria-labelledby="odabir-kolegija">
             <h2 id="odabir-kolegija">{assignmentSetupHr.choose}</h2>
-            <ul>{courses.map(({ id, name, academicYear }) => (
-              <li key={id}><Link href={routerPath(href(newAssignmentHref(id)))}>{name}, {yearHr(academicYear)}</Link></li>
+            {/* The courses as the glass rows of Moji zadaci (Daniel 4. 12.), not a bare list of links. */}
+            <ul className="list">{courses.map(({ id, name, academicYear }) => (
+              <li key={id} className="item"><Link href={routerPath(href(newAssignmentHref(id)))}>{name}, {yearHr(academicYear)}</Link></li>
             ))}</ul>
           </section>
         );
