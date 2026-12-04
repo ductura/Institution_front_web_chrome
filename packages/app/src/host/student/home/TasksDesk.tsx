@@ -107,6 +107,7 @@ export function TasksDesk({ rows, now, base, order, onOrder, children }: {
       />
       <div className={styles.bar}>
         <SegmentedControl
+          slide
           label={t.desk.filterLabel}
           value={filter}
           onChange={(value) => setFilter(value as DeskFilter)}
@@ -116,7 +117,7 @@ export function TasksDesk({ rows, now, base, order, onOrder, children }: {
             { value: "submitted", label: <>{t.desk.filterSubmitted}<Num n={count.submitted} /></>, disabled: rows.every((row) => row.kind !== "predano") },
           ]}
         />
-        <SegmentedControl label={t.orderLabel} value={order} onChange={(value) => onOrder(value as Order)}
+        <SegmentedControl slide label={t.orderLabel} value={order} onChange={(value) => onOrder(value as Order)}
           options={ORDERS.map((value) => ({ value, label: t.orders[value] }))} />
       </div>
       {shown.length === 0 ? <p className={styles.empty}>{t.desk.empty}</p> : groups.map((group) => (
