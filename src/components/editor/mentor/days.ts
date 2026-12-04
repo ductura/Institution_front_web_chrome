@@ -1,6 +1,8 @@
 // ED-CIJELI (prototype mentor2.js inDays): "danas" / "za N dan|dana" / "prije N dan|dana", by calendar day.
-const DAY = 86_400_000;
-const day = (d: Date) => Math.floor((d.getTime() - d.getTimezoneOffset() * 60_000) / DAY);
+import { zagrebWall } from "../../../lib/i18n/zagreb";
+
+// Calendar days in Europe/Zagreb, the zone the deadline itself is shown in, not the browser's.
+const day = (d: Date) => { const w = zagrebWall(d.getTime()); return Math.floor(Date.UTC(w.year, w.month - 1, w.day) / 86_400_000); };
 
 export function inDaysText(iso: string, now: Date = new Date()): string {
   const n = day(new Date(iso)) - day(now);

@@ -9,11 +9,12 @@ import { NotebookMount } from "./LeftSectionsHost";
 type Props = { sources: unknown[]; canInsert: boolean; supported: boolean };
 const seen: Props[] = [];
 let fake: unknown = null;
+let signedOut = false;
 
 vi.mock("@/components/editor/LocalDocument", async (original) => ({
   ...(await original<Record<string, unknown>>()),
   useLocalEditor: () => fake,
-  useLocalSignedOut: () => false,
+  useLocalSignedOut: () => signedOut,
   useLocalUnconfirmed: () => ({ unconfirmed: false, now: () => false, edits: () => 0 }),
 }));
 vi.mock("@/components/editor/citations/citation-document", async (original) => ({
@@ -26,7 +27,7 @@ vi.mock("../source-notebook/SourceNotebookHost", () => ({
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let host: HTMLDivElement | null = null;
-afterEach(() => { host?.remove(); host = null; seen.length = 0; fake = null; });
+afterEach(() => { host?.remove(); host = null; seen.length = 0; fake = null; signedOut = false; });
 
 const editorOf = (attrs: Record<string, unknown>, opts: { isEditable?: boolean; cursor?: boolean } = {}) => ({
   isDestroyed: false, isEditable: opts.isEditable ?? true, on() {}, off() {},
@@ -53,6 +54,12 @@ describe("NotebookMount", () => {
     fake = editorOf({ sources: [] });
     await mount();
     expect(seen.at(-1)).toMatchObject({ supported: true, canInsert: true });
+  });
+  it("unmounts the notebook once the session has ended", async () => {
+    fake = editorOf({ sources: [] });
+    signedOut = true;
+    await mount();
+    expect(seen).toHaveLength(0);
   });
   it("does not allow inserting into a closed document or without a cursor place", async () => {
     fake = editorOf({ sources: [] }, { isEditable: false });
