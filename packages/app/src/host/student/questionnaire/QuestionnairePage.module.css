@@ -22,3 +22,5 @@
   .list > li { flex-direction: column; align-items: flex-start; }
   .hint { flex-basis: auto; }
 }
+
+.note { margin: 0; color: var(--ink-2); text-align: center; text-wrap: balance; }

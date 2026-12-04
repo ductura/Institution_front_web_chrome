@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Button, Card, OptionGroup, RouteLoading, Tag, TextArea, TextField } from "@ductura/ui";
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { Button, Card, OptionGroup, PageFrame, PageState, RouteLoading, Tag, TextArea, TextField } from "@ductura/ui";
 
 import { createApi, goToSignIn } from "@/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
@@ -51,24 +51,26 @@ export default function QuestionnairePage({ call = defaultCall }: { call?: () =>
     if (result.kind === "ok") setList(result);
     return result;
   }
-  const back = <p><a href={appHref(base, "/zadaci")}><span aria-hidden="true">← </span>{t.back}</a></p>;
-  const head = <header><h1>{t.title}</h1><p>{t.lead}</p><p role="note">{t.anonymityNotice}</p></header>;
+  // Wave 3 (Daniel 4. 12.): the shared student page frame; the anonymity notice stays on the page in every state.
+  const frame = (children: ReactNode) => (
+    <PageFrame title={t.title} lede={t.lead} back={{ href: appHref(base, "/zadaci"), label: t.back }}>
+      <p role="note" className={styles.note}>{t.anonymityNotice}</p>
+      {children}
+    </PageFrame>
+  );
 
-  if (list === null || list.kind === "signedOut") return <div className="page">{back}{head}<RouteLoading label={t.loading} /></div>;
+  if (list === null || list.kind === "signedOut") return frame(<PageState kind="loading" label={t.loading} />);
   if (list.kind === "unavailable") {
-    return (
-      <div className="page">{back}{head}
-        <Card level={2} title={t.listTitle}>
-          <LoadAlert body={t.unavailable} />
-          <p><Button tone="quiet" onClick={reload}>{t.retry}</Button></p>
-        </Card>
-      </div>
+    return frame(
+      <Card level={2} title={t.listTitle}>
+        <LoadAlert body={t.unavailable} />
+        <p><Button tone="quiet" onClick={reload}>{t.retry}</Button></p>
+      </Card>,
     );
   }
   const rows = list.questionnaires;
-  return (
-    <div className="page">
-      {back}{head}
+  return frame(
+    <>
       {note !== null && (note.tone === "alert" ? <LoadAlert body={note.text} /> : <p role="status">{note.text}</p>)}
       <Card level={2} title={t.listTitle}>
         {rows.length === 0 ? <><h3>{t.noQuestionnaires.title}</h3><p>{t.noQuestionnaires.body}</p></> : (
@@ -103,7 +105,7 @@ export default function QuestionnairePage({ call = defaultCall }: { call?: () =>
           }}
         />
       )}
-    </div>
+    </>,
   );
 }
 

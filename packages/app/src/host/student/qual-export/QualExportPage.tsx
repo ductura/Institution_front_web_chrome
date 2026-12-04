@@ -1,12 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Button, Card, RouteLoading, DataTable, Select } from "@ductura/ui";
+import { Button, Card, DataTable, PageFrame, PageState, Select } from "@ductura/ui";
 
 import { createApi, goToSignIn } from "@/client/api";
 import { downloadBlob } from "../../../../../../src/components/editor/EarlierDraft";
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { useHost } from "../../context";
+import { LoadAlert } from "../../states/States";
 import { qualExportText as t } from "./messages.hr";
 import { countsByCode, CSV_CODEBOOK_FILE, CSV_SEGMENTS_FILE, JSON_FILE, toCodebookCsv, toJson, toSegmentsCsv, totalSegments } from "./model";
 import { readExport, readMaterialChoices, type ExportRead, type MaterialChoice } from "./read";
@@ -65,18 +66,17 @@ export default function QualExportPage({ call = defaultCall }: { call?: () => Ap
   }, [scope, attempt]);
 
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
-  const back = <p><a href={appHref(base, "/zadaci")}><span aria-hidden="true">← </span>{t.back}</a></p>;
-  const head = <header><h1>{t.title}</h1><p>{t.lead}</p></header>;
+  const backLink = { href: appHref(base, "/zadaci"), label: t.back };
 
-  if (read === null || read.kind === "signedOut") return <div className="page">{back}{head}<RouteLoading label={t.loading} /></div>;
+  if (read === null || read.kind === "signedOut") return <PageFrame title={t.title} lede={t.lead} back={backLink}><PageState kind="loading" label={t.loading} /></PageFrame>;
   if (read.kind === "unavailable" || read.kind === "notFound") {
     return (
-      <div className="page">{back}{head}
+      <PageFrame title={t.title} lede={t.lead} back={backLink}>
         <Card level={2} title={t.countsTitle}>
-          <p role="alert">{t.unavailable}</p>
+          <LoadAlert body={t.unavailable} />
           <p><Button tone="quiet" onClick={reload}>{t.retry}</Button></p>
         </Card>
-      </div>
+      </PageFrame>
     );
   }
 
@@ -94,15 +94,14 @@ export default function QualExportPage({ call = defaultCall }: { call?: () => Ap
   }
 
   return (
-    <div className="page">
-      {back}{head}
+    <PageFrame title={t.title} lede={t.lead} back={backLink}>
       {note !== null && (note.tone === "alert" ? <p role="alert">{note.text}</p> : <p role="status">{note.text}</p>)}
       {choices.length > 0 && (
         <Select label={t.scopeLabel} value={scope} options={[{ value: ALL, label: t.scopeAll }, ...choices.map((m) => ({ value: m.id, label: m.title }))]}
           onChange={(e) => { setNote(null); setScope(e.target.value); }} />
       )}
       {empty ? (
-        <Card level={2} title={t.countsTitle}><h3>{t.empty.title}</h3><p>{t.empty.body}</p></Card>
+        <PageState kind="empty" text={`${t.empty.title} ${t.empty.body}`} />
       ) : (
         <>
           <Card level={2} title={t.countsTitle}>
@@ -126,6 +125,6 @@ export default function QualExportPage({ call = defaultCall }: { call?: () => Ap
           </Card>
         </>
       )}
-    </div>
+    </PageFrame>
   );
 }
