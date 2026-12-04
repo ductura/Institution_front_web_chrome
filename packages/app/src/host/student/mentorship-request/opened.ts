@@ -18,6 +18,9 @@ export type OpenedMentorship = {
   readonly createdAt: string;
   /** Null while the student has not marked the notification read. */
   readonly readAt: string | null;
+  /** The server's archive of the notification; absent while the contract's page does not carry the fields (older SRV). */
+  readonly archivedAt?: string | null;
+  readonly snoozedUntil?: string | null;
 };
 
 export type OpenedRead = { kind: "ready"; opened: OpenedMentorship[] } | { kind: "signedOut" } | { kind: "unavailable" };
@@ -32,7 +35,13 @@ function parse(item: unknown): OpenedMentorship | null {
   if (typeof id !== "string" || typeof targetId !== "string" || typeof createdAt !== "string") return null;
   if (!WORK_TYPES.includes(workType as MentorshipWorkType) || (topic !== null && typeof topic !== "string") || !isName(mentorName)) return null;
   if (readAt !== null && typeof readAt !== "string") return null;
-  return { id, mentorshipId: targetId, workType: workType as MentorshipWorkType, topic: topic as string | null, mentorName, createdAt, readAt };
+  const { archivedAt, snoozedUntil } = item;
+  const instant = (v: unknown): v is string | null => v === null || typeof v === "string";
+  if ((archivedAt !== undefined && !instant(archivedAt)) || (snoozedUntil !== undefined && !instant(snoozedUntil))) return null;
+  return {
+    id, mentorshipId: targetId, workType: workType as MentorshipWorkType, topic: topic as string | null, mentorName, createdAt, readAt,
+    ...(archivedAt === undefined ? {} : { archivedAt }), ...(snoozedUntil === undefined ? {} : { snoozedUntil }),
+  };
 }
 
 export async function readOpened(call: OpenedCall): Promise<OpenedRead> {

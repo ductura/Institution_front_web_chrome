@@ -1,0 +1,179 @@
+// @vitest-environment jsdom
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, describe, expect, it } from "vitest";
+
+import ShellNotifications, { removeLegacyKeys } from "./ShellNotifications";
+import type { InboxAnswer, InboxTransport } from "./inbox";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+// Invented identifiers only.
+const ID = "00000000-0000-4000-8000-000000002001";
+const TARGET = "a5000000-0000-4000-8000-000000000001";
+const row = { id: ID, kind: "comment_posted", targetId: TARGET, createdAt: new Date().toISOString().replace(/\.\d+Z$/, ".000Z"), readAt: null, archivedAt: null, snoozedUntil: null };
+
+let root: Root | null = null;
+afterEach(() => { act(() => root?.unmount()); root = null; document.body.replaceChildren(); localStorage.clear(); });
+
+const flush = () => act(async () => { await new Promise((done) => setTimeout(done, 0)); });
+const button = (name: string | RegExp) => {
+  const found = [...document.querySelectorAll("button")].find((b) => (typeof name === "string" ? b.textContent === name || b.getAttribute("aria-label") === name : name.test(b.textContent ?? "")));
+  if (found === undefined) throw new Error(`no button ${String(name)}`);
+  return found;
+};
+const views = () => [...document.querySelectorAll('[aria-label="Prikaz obavijesti"] button')].map((b) => b.textContent);
+
+/** A server that keeps the archive of one line and answers each step with the given status. */
+function server(status: number) {
+  const calls: string[] = [];
+  let archivedAt: string | null = null;
+  let muted: string[] = [];
+  const transport: InboxTransport = {
+    list: async () => ({ ok: true, body: { notifications: [{ ...row, archivedAt }], nextBefore: null } }),
+    markRead: async () => ({ ok: true, body: undefined }),
+    archive: async (id): Promise<InboxAnswer> => { calls.push(`archive ${id}`); if (status === 204) archivedAt = "2026-12-04T08:00:00.000Z"; return status === 204 ? { ok: true, body: undefined } : { ok: false, status }; },
+    restore: async (id): Promise<InboxAnswer> => { calls.push(`restore ${id}`); archivedAt = null; return { ok: true, body: undefined }; },
+    snooze: async () => ({ ok: true, body: undefined }),
+    mutedKinds: async () => ({ ok: true, body: { kinds: muted } }),
+    setMutedKinds: async (kinds) => { calls.push(`mute ${kinds.join(",")}`); muted = [...kinds]; return { ok: true, body: { kinds: muted } }; },
+  };
+  return { transport, calls };
+}
+
+async function mount(transport: InboxTransport) {
+  const host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  act(() => root!.render(createElement(ShellNotifications, { base: "/aplikacija", transport, owner: "p1" })));
+  await flush();
+  act(() => button("Obavijesti, nepročitanih: 1").click());
+}
+
+describe("ShellNotifications over the server's archive", () => {
+  it("archives through the server, reads again on 204 and shows the line under Arhivirano", async () => {
+    const { transport, calls } = server(204);
+    await mount(transport);
+    act(() => button("Mogućnosti: Novi komentar uz rad").click());
+    act(() => button("Arhiviraj obavijest").click());
+    await flush();
+    expect(calls).toEqual([`archive ${ID}`]);
+    expect(views()[3]).toBe("Arhivirano (1)");
+    expect(localStorage.length).toBe(0);
+  });
+
+  it.each([401, 404, 422, 503])("goes back to the last confirmed state when the server answers %i", async (status) => {
+    const { transport } = server(status);
+    await mount(transport);
+    act(() => button("Mogućnosti: Novi komentar uz rad").click());
+    act(() => button("Arhiviraj obavijest").click());
+    await flush();
+    expect(views()[3]).toBe("Arhivirano");
+  });
+
+  it("keeps a muted kind on the server", async () => {
+    const { transport, calls } = server(204);
+    await mount(transport);
+    act(() => button("Mogućnosti: Novi komentar uz rad").click());
+    act(() => button("Ne prikazuj komentare").click());
+    await flush();
+    expect(calls).toEqual(["mute comment_posted"]);
+    expect(views()[3]).toBe("Arhivirano (1)");
+  });
+
+  it("does not replace the muted kinds when the server's set cannot be read first", async () => {
+    const { transport, calls } = server(204);
+    await mount({ ...transport, mutedKinds: async () => ({ ok: false, status: 503 }) });
+    act(() => button("Mogućnosti: Novi komentar uz rad").click());
+    act(() => button("Ne prikazuj komentare").click());
+    await flush();
+    expect(calls).toEqual([]);
+    expect(views()[3]).toBe("Arhivirano");
+  });
+
+  it("sends archive and restore of the same line one after the other", async () => {
+    const order: string[] = [];
+    let release: () => void = () => {};
+    const gate = new Promise<void>((done) => { release = done; });
+    const { transport } = server(204);
+    await mount({
+      ...transport,
+      archive: async () => { order.push("archive start"); await gate; order.push("archive end"); return { ok: true, body: undefined }; },
+      restore: async () => { order.push("restore"); return { ok: true, body: undefined }; },
+    });
+    act(() => button("Mogućnosti: Novi komentar uz rad").click());
+    act(() => button("Arhiviraj obavijest").click());
+    act(() => button("Poništi").click());
+    await flush();
+    expect(order).toEqual(["archive start"]);
+    release();
+    await flush();
+    expect(order).toEqual(["archive start", "archive end", "restore"]);
+  });
+
+  it("runs two quick changes of the muted kinds one after the other, so Poništi leaves the kind unmuted", async () => {
+    const order: string[] = [];
+    let release: () => void = () => {};
+    const gate = new Promise<void>((done) => { release = done; });
+    let kept: string[] = [];
+    const { transport } = server(204);
+    await mount({
+      ...transport,
+      mutedKinds: async () => { order.push("read"); return { ok: true, body: { kinds: [...kept] } }; },
+      setMutedKinds: async (kinds) => {
+        order.push(`put ${kinds.join(",") || "-"}`);
+        if (order.filter((o) => o.startsWith("put")).length === 1) await gate;
+        kept = [...kinds];
+        return { ok: true, body: { kinds: kept } };
+      },
+    });
+    order.length = 0;
+    act(() => button("Mogućnosti: Novi komentar uz rad").click());
+    act(() => button("Ne prikazuj komentare").click());
+    act(() => button("Poništi").click());
+    await flush();
+    expect(order).toEqual(["read", "put comment_posted"]);
+    release();
+    await flush();
+    expect(order).toEqual(["read", "put comment_posted", "read", "put -"]);
+    expect(kept).toEqual([]);
+  });
+
+  it("keeps an archive that waits for the server when a refresh lands meanwhile, so Poništi still restores it", async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((done) => { release = done; });
+    const calls: string[] = [];
+    let archivedAt: string | null = null;
+    const { transport } = server(204);
+    await mount({
+      ...transport,
+      list: async () => ({ ok: true, body: { notifications: [{ ...row, archivedAt }], nextBefore: null } }),
+      archive: async () => { calls.push("archive"); await gate; archivedAt = "2026-12-04T08:00:00.000Z"; return { ok: true, body: undefined }; },
+      restore: async () => { calls.push("restore"); archivedAt = null; return { ok: true, body: undefined }; },
+    });
+    act(() => button("Mogućnosti: Novi komentar uz rad").click());
+    act(() => button("Arhiviraj obavijest").click());
+    expect(views()[3]).toBe("Arhivirano (1)");
+    // The tab becomes visible again: the list is read while the server still shows the line as not archived.
+    act(() => { document.dispatchEvent(new Event("visibilitychange")); });
+    await flush();
+    expect(views()[3]).toBe("Arhivirano (1)");
+    act(() => button("Poništi").click());
+    release();
+    await flush();
+    expect(calls).toEqual(["archive", "restore"]);
+    expect(views()[3]).toBe("Arhivirano");
+  });
+
+  it("removes the old notification keys from the browser and leaves the others", () => {
+    localStorage.setItem("ductura.obavijesti.skriveno:p1", "{}");
+    localStorage.setItem("ductura.obavijesti.odgodeno", "{}");
+    localStorage.setItem("ductura.tema", "tamna");
+    removeLegacyKeys(() => localStorage);
+    expect(Object.keys(localStorage)).toEqual(["ductura.tema"]);
+  });
+
+  it("skips the cleanup when the browser refuses access to its storage", () => {
+    expect(() => removeLegacyKeys(() => { throw new DOMException("blocked", "SecurityError"); })).not.toThrow();
+  });
+});
