@@ -142,6 +142,14 @@ describe("NotificationBell archive", () => {
       act(() => button("Mogućnosti: Novi komentar na radu").click());
       expect([...document.querySelectorAll("button")].some((b) => b.textContent === labels.hideOne)).toBe(false);
       expect([...document.querySelectorAll("button")].some((b) => b.textContent === labels.snooze)).toBe(false);
+  
+    it("still lets a muted kind come back for a line without archive support", () => {
+      const { calls, archive } = store({ muted: new Set(["comment"]) });
+      mount({ archive, archivable: false });
+      act(() => button(/^Arhivirano/).click());
+      act(() => button("Mogućnosti: Novi komentar na radu").click());
+      act(() => button(labels.restore).click());
+      expect(calls).toEqual(["mute comment false"]);
     });
   });
 

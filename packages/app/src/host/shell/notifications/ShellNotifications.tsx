@@ -57,6 +57,8 @@ export default function ShellNotifications({ base, transport, owner }: { base: B
   const [deadlines, setDeadlines] = useState<Deadlines | undefined>(undefined);
   const asked = useRef(false);
 
+  // Changes to one line go to the server one after the other, so the last action of the person is the last the server sees.
+  const chains = useRef(new Map<string, Promise<unknown>>());
   const stateRef = useRef(state);
   stateRef.current = state;
 
@@ -128,7 +130,11 @@ export default function ShellNotifications({ base, transport, owner }: { base: B
     const known = ids.filter((id) => before.has(id) && stateRef.current.items.find((n) => n.id === id)?.archivable === true);
     if (known.length === 0) return;
     dispatch({ archive: { ids: known, change } });
-    void Promise.all(known.map((id) => archiveStep(inbox, step, id, change.snoozedUntil ?? undefined))).then((results) => {
+    void Promise.all(known.map((id) => {
+      const after = (chains.current.get(id) ?? Promise.resolve()).then(() => archiveStep(inbox, step, id, change.snoozedUntil ?? undefined));
+      chains.current.set(id, after.catch(() => undefined));
+      return after;
+    })).then((results) => {
       if (!alive.current) return;
       results.forEach((result, at) => {
         const id = known[at];
@@ -155,11 +161,15 @@ export default function ShellNotifications({ base, transport, owner }: { base: B
       restore: (ids) => change(ids, { archivedAt: null, snoozedUntil: null }, "restore"),
       mute: (kind, muted) => {
         const server = serverKindOf[kind];
-        const prior = stateRef.current.muted;
-        const next = muted ? [...new Set([...prior, server])] : prior.filter((k) => k !== server);
-        dispatch({ muted: next });
-        void writeMutedKinds(inbox, next).then((kept) => {
-          if (alive.current) dispatch({ muted: kept ?? prior });
+        const shown = stateRef.current.muted;
+        dispatch({ muted: muted ? [...new Set([...shown, server])] : shown.filter((k) => k !== server) });
+        // The PUT replaces the whole set, so the set the server keeps is read first; if that fails nothing is replaced.
+        void readMutedKinds(inbox).then((kept) => {
+          if (kept === null) return undefined;
+          const next = muted ? [...new Set([...kept, server])] : kept.filter((k) => k !== server);
+          return writeMutedKinds(inbox, next);
+        }).then((confirmed) => {
+          if (alive.current) dispatch({ muted: confirmed ?? shown });
         });
       },
     };

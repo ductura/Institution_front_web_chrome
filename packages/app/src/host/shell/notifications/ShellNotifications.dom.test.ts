@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act } from "react";
+import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -45,7 +45,7 @@ async function mount(transport: InboxTransport) {
   const host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
-  act(() => root!.render(<ShellNotifications base="/aplikacija" transport={transport} owner="p1" />));
+  act(() => root!.render(createElement(ShellNotifications, { base: "/aplikacija", transport, owner: "p1" })));
   await flush();
   act(() => button("Obavijesti, nepročitanih: 1").click());
 }
@@ -54,7 +54,7 @@ describe("ShellNotifications over the server's archive", () => {
   it("archives through the server, reads again on 204 and shows the line under Arhivirano", async () => {
     const { transport, calls } = server(204);
     await mount(transport);
-    act(() => button(/^Mogućnosti/).click());
+    act(() => button("Mogućnosti: Novi komentar uz rad").click());
     act(() => button("Arhiviraj obavijest").click());
     await flush();
     expect(calls).toEqual([`archive ${ID}`]);
@@ -65,20 +65,50 @@ describe("ShellNotifications over the server's archive", () => {
   it.each([401, 404, 422, 503])("goes back to the last confirmed state when the server answers %i", async (status) => {
     const { transport } = server(status);
     await mount(transport);
-    act(() => button(/^Mogućnosti/).click());
+    act(() => button("Mogućnosti: Novi komentar uz rad").click());
     act(() => button("Arhiviraj obavijest").click());
     await flush();
-    expect(views()[3]).toBe("Arhivirano (0)");
+    expect(views()[3]).toBe("Arhivirano");
   });
 
   it("keeps a muted kind on the server", async () => {
     const { transport, calls } = server(204);
     await mount(transport);
-    act(() => button(/^Mogućnosti/).click());
+    act(() => button("Mogućnosti: Novi komentar uz rad").click());
     act(() => button("Ne prikazuj komentare").click());
     await flush();
     expect(calls).toEqual(["mute comment_posted"]);
     expect(views()[3]).toBe("Arhivirano (1)");
+  });
+
+  it("does not replace the muted kinds when the server's set cannot be read first", async () => {
+    const { transport, calls } = server(204);
+    await mount({ ...transport, mutedKinds: async () => ({ ok: false, status: 503 }) });
+    act(() => button("Mogućnosti: Novi komentar uz rad").click());
+    act(() => button("Ne prikazuj komentare").click());
+    await flush();
+    expect(calls).toEqual([]);
+    expect(views()[3]).toBe("Arhivirano");
+  });
+
+  it("sends archive and restore of the same line one after the other", async () => {
+    const order: string[] = [];
+    let release: () => void = () => {};
+    const gate = new Promise<void>((done) => { release = done; });
+    const { transport } = server(204);
+    await mount({
+      ...transport,
+      archive: async () => { order.push("archive start"); await gate; order.push("archive end"); return { ok: true, body: undefined }; },
+      restore: async () => { order.push("restore"); return { ok: true, body: undefined }; },
+    });
+    act(() => button("Mogućnosti: Novi komentar uz rad").click());
+    act(() => button("Arhiviraj obavijest").click());
+    act(() => button("Poništi").click());
+    await flush();
+    expect(order).toEqual(["archive start"]);
+    release();
+    await flush();
+    expect(order).toEqual(["archive start", "archive end", "restore"]);
   });
 
   it("removes the old notification keys from the browser and leaves the others", () => {

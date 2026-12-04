@@ -685,7 +685,7 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
                         </span>
                         {menuOpen ? (
                           <div className={styles.menu}>
-                            {entry.archivable === false ? null : lineHidden ? (
+                            {entry.archivable === false && !lineHidden ? null : lineHidden ? (
                               <button type="button" className={styles.menuItem} onClick={(event) => { focusNearLine(event.currentTarget); restore(bundle); }}>
                                 <RailIcon name="back" className={styles.icon} />
                                 {labels.restore}
