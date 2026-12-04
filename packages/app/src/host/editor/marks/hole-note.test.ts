@@ -2,7 +2,9 @@
 import { Schema } from "@tiptap/pm/model";
 import { describe, expect, it } from "vitest";
 
-import { canKeepHoleNote, clearHoleNote, holeContext, isOpenableLink, readHoleNote, saveHoleNote } from "./hole-note";
+import { EditorState } from "@tiptap/pm/state";
+
+import { canKeepHoleNote, clearHoleNote, hasHoleNotes, holeContext, holeMoves, isOpenableLink, moveHoleNotes, readHoleNote, saveHoleNote } from "./hole-note";
 import { allPlaces } from "./marks-model";
 
 const schema = new Schema({ nodes: { doc: { content: "paragraph+" }, paragraph: { content: "inline*", group: "block" }, text: { group: "inline" } } });
@@ -49,4 +51,20 @@ describe("hole note", () => {
     expect(isOpenableLink("javascript:alert(1)")).toBe(false);
     expect(isOpenableLink("Kurikulum, str. 12")).toBe(false);
   });
-});
+  it("keeps the note when the sentence before the hole is revised (review thread)", () => {
+    const store = memory();
+    expect(hasHoleNotes(store, "w1")).toBe(false);
+    saveHoleNote(store, "w1", holeContext(doc, hole), { note: "Provjeriti u planu", link: "" });
+    const tr = EditorState.create({ doc }).tr.insertText("Ukupan b", 1, 2);
+    expect(hasHoleNotes(store, "w1")).toBe(true);
+    expect(moveHoleNotes(store, "w1", holeMoves(doc, tr.doc, tr.mapping))).toBe(true);
+    const after = allPlaces(tr.doc, []).find((p) => p.kind === "hole")!;
+    expect(tr.doc.textContent.startsWith("Ukupan broj sati")).toBe(true);
+    expect(readHoleNote(store, "w1", holeContext(tr.doc, after))).toEqual({ note: "Provjeriti u planu", link: "" });
+    expect(readHoleNote(store, "w1", holeContext(doc, hole))).toEqual({ note: "", link: "" });
+  });
+
+  it("moves nothing for a hole the edit removed", () => {
+    const tr = EditorState.create({ doc }).tr.delete(hole.from, hole.to);
+    expect(holeMoves(doc, tr.doc, tr.mapping)).toEqual([]);
+  });});
