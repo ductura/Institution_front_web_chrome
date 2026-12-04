@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import vectors from "../../../../../../src/client/migration-contract-vectors.generated.json" with { type: "json" };
 
-import { contractInbox, inboxItem, inboxRoute, INBOX_KINDS, markInboxRead, readInbox, readQuestionnaireInbox, readUnreadIds, type InboxAnswer, type InboxTransport } from "./inbox";
+import { archiveStep, contractInbox, inboxItem, inboxRoute, INBOX_KINDS, markInboxRead, readInbox, readMentorshipInbox, readMutedKinds, readQuestionnaireInbox, writeMutedKinds, readUnreadIds, type InboxAnswer, type InboxTransport } from "./inbox";
 import { notificationKindText } from "./text";
 
 // Invented identifiers only.
@@ -12,6 +12,9 @@ const TARGET = "a5000000-0000-4000-8000-000000000001";
 const item = (over: Record<string, unknown> = {}) =>
   ({ id: ID, kind: "assignment_version", targetId: TARGET, createdAt: "2026-11-21T08:00:00.000Z", readAt: null, ...over });
 
+/** What the reader makes of an item: the archive fields filled in. */
+const parsed = (over: Record<string, unknown> = {}) => ({ ...item(over), archivedAt: null, snoozedUntil: null, archivable: true });
+
 const answering = (list: InboxAnswer | (() => Promise<InboxAnswer>), mark: InboxAnswer = { ok: true, body: undefined }): InboxTransport => ({
   list: typeof list === "function" ? list : async () => list,
   markRead: async () => mark,
@@ -20,7 +23,7 @@ const answering = (list: InboxAnswer | (() => Promise<InboxAnswer>), mark: Inbox
 describe("P-1 inbox over notifications.list.get", () => {
   it("reads the contract's page and keeps nextBefore", async () => {
     const read = await readInbox(answering({ ok: true, body: { notifications: [item(), item({ id: ID2, kind: "deadline_reminder", readAt: "2026-11-21T09:00:00.000Z" })], nextBefore: ID2 } }));
-    expect(read).toEqual({ kind: "available", items: [item(), item({ id: ID2, kind: "deadline_reminder", readAt: "2026-11-21T09:00:00.000Z" })], nextBefore: ID2 });
+    expect(read).toEqual({ kind: "available", items: [parsed(), parsed({ id: ID2, kind: "deadline_reminder", readAt: "2026-11-21T09:00:00.000Z" })], nextBefore: ID2 });
   });
   it("skips an unknown kind or a broken item and keeps the rest (PD-9)", async () => {
     const read = await readInbox(answering({ ok: true, body: { notifications: [item({ kind: "grade_published" }), item({ id: "x" }), item({ createdAt: "yesterday" }), item({ id: ID2 })], nextBefore: null } }));
@@ -43,7 +46,7 @@ describe("P-1 inbox over notifications.list.get", () => {
       expect(inboxItem(item({ kind }))?.kind).toBe(kind);
       expect(notificationKindText[kind]).toMatch(/\S/);
     }
-    expect(new Set(Object.values(notificationKindText)).size).toBe(INBOX_KINDS.length + 1); // + questionnaire_opened
+    expect(new Set(Object.values(notificationKindText)).size).toBe(INBOX_KINDS.length + 2); // + questionnaire_opened, mentorship_opened
   });
   it("leads each kind to its page", () => {
     expect(inboxRoute({ kind: "assignment_version", targetId: TARGET })).toBe(`/zadatak/${TARGET}`);
@@ -115,7 +118,7 @@ describe("P-1 contract transport", () => {
       return String(input).endsWith("/read") ? new Response(null, { status: 204 }) : json(200, { notifications: [item()], nextBefore: null });
     });
     globalThis.location ??= { origin: "http://127.0.0.1" } as Location;
-    expect(await readInbox(inbox)).toEqual({ kind: "available", items: [item()], nextBefore: null });
+    expect(await readInbox(inbox)).toEqual({ kind: "available", items: [parsed()], nextBefore: null });
     expect(await readInbox(inbox, ID2)).toMatchObject({ kind: "available" });
     expect(await markInboxRead(inbox, ID)).toEqual({ kind: "marked" });
     expect(seen).toEqual(["GET /api/v1/notifications", `GET /api/v1/notifications?before=${ID2}`, `POST /api/v1/notifications/${ID}/read`]);
@@ -158,5 +161,78 @@ describe("VIZ-OBAVIJESTI mark all reaches every page of both inboxes", () => {
     };
     expect(await readUnreadIds(transport)).toEqual([uid(1)]);
     expect(calls).toBe(2);
+  });
+});
+describe("WEB-OBAV-ARHIVA-KLIJENT the server's archive", () => {
+  const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+  const SNOOZE = "2026-12-05T07:00:00.000Z";
+  globalThis.location ??= { origin: "http://127.0.0.1" } as Location;
+
+  it("reads archivedAt and snoozedUntil of a line, and refuses a malformed instant", () => {
+    expect(inboxItem(item({ archivedAt: "2026-12-04T08:00:00.000Z", snoozedUntil: null }))).toMatchObject({ archivedAt: "2026-12-04T08:00:00.000Z", snoozedUntil: null, archivable: true });
+    expect(inboxItem(item({ snoozedUntil: SNOOZE }))?.snoozedUntil).toBe(SNOOZE);
+    expect(inboxItem(item({ archivedAt: "jučer" }))).toBeNull();
+  });
+
+  it("sends archive, restore and snooze to their routes and mutes through muted-kinds", async () => {
+    const seen: string[] = [];
+    const inbox = contractInbox(async (input, init) => {
+      const url = new URL(String(input));
+      seen.push(`${init?.method ?? "GET"} ${url.pathname}${typeof init?.body === "string" ? ` ${init.body}` : ""}`);
+      return url.pathname.endsWith("/muted-kinds") ? json(200, { kinds: ["comment_posted"] }) : new Response(null, { status: 204 });
+    });
+    expect(await archiveStep(inbox, "archive", ID)).toEqual({ kind: "done" });
+    expect(await archiveStep(inbox, "restore", ID)).toEqual({ kind: "done" });
+    expect(await archiveStep(inbox, "snooze", ID, SNOOZE)).toEqual({ kind: "done" });
+    expect(await writeMutedKinds(inbox, ["comment_posted"])).toEqual(["comment_posted"]);
+    expect(await readMutedKinds(inbox)).toEqual(["comment_posted"]);
+    expect(seen).toHaveLength(5);
+    expect(seen[0]).toMatch(new RegExp(`^POST /api/v1/notifications/${ID}/archive`));
+    expect(seen[1]).toMatch(new RegExp(`^POST /api/v1/notifications/${ID}/restore`));
+    expect(seen[2]).toContain(`"until":"${SNOOZE}"`);
+    expect(seen[3]).toMatch(/^PUT .*muted-kinds .*comment_posted/);
+  });
+
+  it("tells 401, 404, 422 and 503 apart and never throws; a bad id is not sent", async () => {
+    const status = (code: number): InboxTransport => ({ list: async () => ({ ok: true, body: {} }), markRead: async () => ({ ok: true, body: undefined }), archive: async () => ({ ok: false, status: code }) });
+    expect(await archiveStep(status(401), "archive", ID)).toEqual({ kind: "signedOut" });
+    expect(await archiveStep(status(404), "archive", ID)).toEqual({ kind: "notFound" });
+    expect(await archiveStep(status(422), "archive", ID)).toEqual({ kind: "invalid" });
+    expect(await archiveStep(status(503), "archive", ID)).toEqual({ kind: "unavailable" });
+    expect(await archiveStep({ ...status(503), archive: async () => { throw new Error("net"); } }, "archive", ID)).toEqual({ kind: "unavailable" });
+    expect(await archiveStep(status(503), "snooze", ID)).toEqual({ kind: "unavailable" });
+    expect(await archiveStep(status(503), "archive", "../x")).toEqual({ kind: "notFound" });
+  });
+
+  it("keeps the last muted kinds when the server does not answer (null)", async () => {
+    const down: InboxTransport = { list: async () => ({ ok: true, body: {} }), markRead: async () => ({ ok: true, body: undefined }), mutedKinds: async () => ({ ok: false, status: 503 }), setMutedKinds: async () => ({ ok: true, body: { kinds: "all" } }) };
+    expect(await readMutedKinds(down)).toBeNull();
+    expect(await writeMutedKinds(down, [])).toBeNull();
+    expect(await readMutedKinds({ list: down.list, markRead: down.markRead })).toBeNull();
+  });
+
+  describe("mentorship notifications", () => {
+    const m = (over: Record<string, unknown> = {}) => ({ id: ID, targetId: TARGET, workType: "bachelor_thesis", topic: null, mentorName: null, createdAt: "2026-12-04T08:00:00.000Z", readAt: null, ...over });
+    const page = (notifications: unknown[]): InboxTransport => ({ list: async () => ({ ok: true, body: {} }), markRead: async () => ({ ok: true, body: undefined }), listMentorship: async () => ({ ok: true, body: { notifications, nextBefore: null } }) });
+
+    it("stamps the kind the page does not carry and offers no archive without the fields (older SRV)", async () => {
+      const read = await readMentorshipInbox(page([m()]));
+      expect(read.kind === "available" && read.items).toEqual([{ id: ID, kind: "mentorship_opened", targetId: TARGET, createdAt: "2026-12-04T08:00:00.000Z", readAt: null, archivedAt: null, snoozedUntil: null, archivable: false }]);
+    });
+    it("offers the archive once the page carries the fields, and takes the values", async () => {
+      const read = await readMentorshipInbox(page([m({ archivedAt: null, snoozedUntil: null }), m({ id: ID2, archivedAt: "2026-12-04T09:00:00.000Z" })]));
+      expect(read.kind === "available" && read.items.map((i) => [i.archivable, i.archivedAt])).toEqual([[true, null], [true, "2026-12-04T09:00:00.000Z"]]);
+    });
+    it("is an empty page without that route, and leads to Moje mentorstvo", async () => {
+      expect(await readMentorshipInbox({ list: async () => ({ ok: true, body: {} }), markRead: async () => ({ ok: true, body: undefined }) })).toEqual({ kind: "available", items: [], nextBefore: null });
+      expect(inboxRoute({ kind: "mentorship_opened", targetId: TARGET })).toBe("/zadaci/mentorstvo");
+    });
+    it("is read through the generated client's route", async () => {
+      const seen: string[] = [];
+      const inbox = contractInbox(async (input) => { seen.push(new URL(String(input)).pathname); return json(200, { notifications: [m()], nextBefore: null }); });
+      const read = await readMentorshipInbox(inbox);
+      expect(read.kind === "available" && read.items[0]?.kind).toBe("mentorship_opened");
+      expect(seen[0]).toMatch(/notifications.*mentorship/);
+    });
   });
 });

@@ -4,26 +4,40 @@ import type { AnyInboxKind, InboxItem, InboxRead } from "./inbox";
 import { deadlineReminderLine, notificationKindText } from "./text";
 
 /** "loading" until the first read is in, so the panel does not say "no notifications" before it knows. */
-export type NotificationsState = { status: "ready" | "unavailable" | "loading"; items: readonly InboxItem[] };
+export type NotificationsState = {
+  status: "ready" | "unavailable" | "loading";
+  items: readonly InboxItem[];
+  /** The kinds the person muted, as the server last confirmed them. */
+  muted: readonly string[];
+};
 
-export const INITIAL: NotificationsState = { status: "loading", items: [] };
+export const INITIAL: NotificationsState = { status: "loading", items: [], muted: [] };
 
 /** A read replaces the list; an unavailable read keeps the last list but says so. */
 export function applyRead(state: NotificationsState, read: InboxRead): NotificationsState {
-  if (read.kind === "available") return { status: "ready", items: read.items };
+  if (read.kind === "available") return { ...state, status: "ready", items: read.items };
   return { ...state, status: "unavailable" };
 }
 
 /**
- * The two inbox routes read together: newest first. A failed main read is "unavailable" as before; a failed
- * questionnaire read keeps the questionnaire lines already known, so the bell does not forget them for a hiccup.
+ * The inbox routes read together: newest first. A failed main read is "unavailable" as before; a failed
+ * questionnaire or mentorship read keeps the lines of that kind already known, so the bell does not forget them for a hiccup.
  */
-export function applyReads(state: NotificationsState, main: InboxRead, questionnaires: InboxRead): NotificationsState {
+export function applyReads(state: NotificationsState, main: InboxRead, questionnaires: InboxRead, mentorship: InboxRead = { kind: "unavailable" }): NotificationsState {
   if (main.kind !== "available") return { ...state, status: "unavailable" };
-  const asked = questionnaires.kind === "available" ? questionnaires.items : state.items.filter((n) => n.kind === "questionnaire_opened");
-  const items = [...main.items, ...asked].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
-  return { status: "ready", items };
+  const keep = (read: InboxRead, kind: AnyInboxKind) => (read.kind === "available" ? read.items : state.items.filter((n) => n.kind === kind));
+  const items = [...main.items, ...keep(questionnaires, "questionnaire_opened"), ...keep(mentorship, "mentorship_opened")]
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+  return { ...state, status: "ready", items };
 }
+
+/** The last confirmed archive of one line (or of several); the server's answer, never a guess. */
+export function applyArchive(state: NotificationsState, ids: readonly string[], change: { archivedAt: string | null; snoozedUntil: string | null }): NotificationsState {
+  const set = new Set(ids);
+  return { ...state, items: state.items.map((n) => (set.has(n.id) ? { ...n, ...change } : n)) };
+}
+
+export const applyMuted = (state: NotificationsState, muted: readonly string[]): NotificationsState => ({ ...state, muted });
 
 /** Optimistic mark: the item is read at once, the count follows from the items. */
 export function applyMarked(state: NotificationsState, id: string, readAt: string): NotificationsState {
@@ -52,7 +66,13 @@ export function textOf(item: InboxItem, deadlines?: Deadlines): string {
 /** The panel's icon by the server's kind. */
 export const kindOf: Record<AnyInboxKind, NotificationKind> = {
   assignment_version: "assignment", deadline_reminder: "deadline", comment_posted: "comment", submission_recorded: "submission", course_handover: "course",
-  questionnaire_opened: "questionnaire",
+  questionnaire_opened: "questionnaire", mentorship_opened: "mentorship",
+};
+
+/** The server's muted kind of each of the bell's kinds (the bell's "assignment" is the server's assignment_version). */
+export const serverKindOf: Record<NotificationKind, AnyInboxKind> = {
+  assignment: "assignment_version", deadline: "deadline_reminder", comment: "comment_posted", submission: "submission_recorded", course: "course_handover",
+  questionnaire: "questionnaire_opened", mentorship: "mentorship_opened",
 };
 
 /** The bell's lines: Croatian text by kind, Zagreb time, and the route of each entry. */
@@ -64,6 +84,7 @@ export function entriesOf(state: NotificationsState, hrefOf: (item: InboxItem) =
     read: n.readAt !== null,
     href: hrefOf(n),
     kind: kindOf[n.kind],
+    archivable: n.archivable,
     at: n.createdAt,
     time: timeOf(n.createdAt),
     due: n.kind === "deadline_reminder" ? deadlines?.get(n.targetId)?.dueAt : undefined,
