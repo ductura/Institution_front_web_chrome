@@ -119,6 +119,9 @@ export type TermKind = "term" | "abbreviation";
 export type PlanTerm = { readonly term: string; readonly definition: string; readonly kind: TermKind; readonly aliases?: readonly string[] };
 /** The server's limit of other names per term (each as long as a term at most). */
 export const MAX_ALIASES = 10;
+
+/** A term as the body of `work.plan.state.put` takes it: the generated types ask for a mutable list of other names. */
+type TermBody = { term: string; definition: string; kind: TermKind; aliases?: string[] };
 export type DraftPlan = {
   readonly question: string | null;
   readonly purposes: ChapterNotes;
@@ -198,7 +201,7 @@ export function planFromServer(body: unknown): DraftPlan {
  * because its chapter is missing from the list the editor gives right now (it may be loading); only beyond the
  * server's 200 are the purposes of chapters that no longer exist the first to go.
  */
-export function planBody(plan: DraftPlan, liveKeys?: readonly string[]): { question: string | null; purposes: { nodeId: string; purpose: string }[]; terms: PlanTerm[] } {
+export function planBody(plan: DraftPlan, liveKeys?: readonly string[]): { question: string | null; purposes: { nodeId: string; purpose: string }[]; terms: TermBody[] } {
   const live = liveKeys && liveKeys.length > 0 ? new Set(liveKeys) : null;
   const items = planItems(plan);
   let purposes = items.purposes;
@@ -207,7 +210,7 @@ export function planBody(plan: DraftPlan, liveKeys?: readonly string[]): { quest
 }
 
 /** The purposes and terms as the server would keep them, before any limit. */
-function planItems(plan: DraftPlan): { purposes: { nodeId: string; purpose: string }[]; terms: PlanTerm[] } {
+function planItems(plan: DraftPlan): { purposes: { nodeId: string; purpose: string }[]; terms: TermBody[] } {
   const purposes = Object.entries(plan.purposes)
     .filter(([k]) => BLOCK_ID.test(k))
     .map(([nodeId, purpose]) => ({ nodeId, purpose: cleanLine(purpose, MAX_NOTE_LENGTH) }))
@@ -224,7 +227,7 @@ function planItems(plan: DraftPlan): { purposes: { nodeId: string; purpose: stri
   }
   // Every term and other name appears once in the whole glossary (the server refuses the plan otherwise): an other
   // name equal to any term, or to an earlier other name, is left out.
-  const terms = kept.map(({ aliases: raw, ...t }) => {
+  const terms = kept.map(({ aliases: raw, ...t }): TermBody => {
     const aliases: string[] = [];
     for (const a of raw ?? []) {
       const alias = cleanLine(a, MAX_TERM_LENGTH);
