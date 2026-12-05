@@ -3,6 +3,7 @@
 // carries `suggestion` (it is refused as client_rejected until then).
 import { describe, expect, it, vi } from "vitest";
 
+import type { TextAnchor } from "../../packages/editor-core/src/document/collaboration";
 import { createSuggestionComment, threadsFromList } from "./comments";
 
 const T = "aaaaaaaa-0000-4000-8000-000000000001";
@@ -43,7 +44,7 @@ describe("threadsFromList: suggestion on the first comment", () => {
 describe("createSuggestionComment: refused before sending", () => {
   const fetch = vi.fn(async () => { throw new Error("no request expected"); });
   const options = { fetchImpl: fetch as unknown as typeof globalThis.fetch, baseUrl: "http://localhost" };
-  const a = anchor("prvo");
+  const a = anchor("prvo") as TextAnchor;
 
   it("a session that ended asks nothing", async () => {
     expect(await createSuggestionComment("d", "x", a, 2, "drugo", () => false, options)).toBe("signedOut");
