@@ -17,6 +17,11 @@ describe("search links for literature search", () => {
     const links = searchLinks("a".repeat(200));
     expect(links[0]!.href.endsWith(`q=${"a".repeat(120)}`)).toBe(true);
   });
+
+  it("never cuts a character outside the basic plane in half", () => {
+    const links = searchLinks(`${"a".repeat(119)}📚 i dalje`);
+    expect(links[0]!.href.endsWith(`q=${"a".repeat(119)}${encodeURIComponent("📚")}`)).toBe(true);
+  });
 });
 
 describe("quick prompts", () => {

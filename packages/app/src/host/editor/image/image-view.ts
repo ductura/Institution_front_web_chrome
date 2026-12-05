@@ -151,5 +151,19 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view
 
 /** Crta čvorove `image`; `load` se čita pri svakom crtanju. */
 export function imageViewPlugin(load: () => LoadAttachment | undefined): Plugin {
-  return new Plugin({ key: imageViewKey, props: { nodeViews: { image: (node, view, getPos) => drawImage(node, load, view, getPos) } } });
+  return new Plugin({
+    key: imageViewKey,
+    props: { nodeViews: { image: (node, view, getPos) => drawImage(node, load, view, getPos) } },
+    // A change of `editable` leaves unchanged node views alone, so the handles follow it here.
+    view: (view) => {
+      let editable = view.editable;
+      return {
+        update: (next) => {
+          if (next.editable === editable) return;
+          editable = next.editable;
+          for (const handle of next.dom.querySelectorAll<HTMLElement>("[data-image-resize]")) handle.hidden = !editable;
+        },
+      };
+    },
+  });
 }
