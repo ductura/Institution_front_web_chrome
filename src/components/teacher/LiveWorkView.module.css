@@ -244,3 +244,9 @@
   align-items: center;
   min-height: 44px;
 }
+
+/* ED-D-PRIJEDLOG: the teacher's proposed text with the comment (prototype editor.css .sugg). */
+.sugg { margin: 8px 0; padding: 8px; border: 1px dashed var(--rule); border-radius: var(--radius-sm); font-family: var(--ff-display); font-size: 14px; }
+.sugg del { color: var(--ink-3); }
+.sugg ins { text-decoration: none; background: var(--cmt-bg); }
+.suggNote { font-family: var(--ff-ui); margin-top: 4px; }
