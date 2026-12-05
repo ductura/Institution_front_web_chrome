@@ -39,6 +39,8 @@ export const draftHr = {
   glossaryEmpty: "Pojmovnik je prazan. Dodajte pojam ili kraticu s objašnjenjem.",
   termLabel: "Pojam ili kratica",
   definitionLabel: "Kako se pojam shvaća u ovom radu",
+  aliasesLabel: "Drugi nazivi koje ne koristite, odvojeni zarezom",
+  aliasesShown: (list: string) => `ne koristiti: ${list}`,
   kindLabel: "Vrsta",
   kindTerm: "Pojam",
   kindAbbreviation: "Kratica",
