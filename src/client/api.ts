@@ -81,6 +81,9 @@ export const AHEAD_OF_PACKAGE: ReadonlySet<string> = new Set([
   // answer is not the extract's union of saved / already_saved / no_saved_revision; the extract's routes take both.
   // Checked 4. 12.: the installed package's v1.json still has neither `dues` nor `no_saved_revision`, so these stay.
   "work.plan.state.put", "work.checkpoints.post",
+  // D-SVRHE and D-POJMOVNIK (SRV #1316, #1317): the package's plan body names neither `purposes` nor a term's
+  // `aliases`; the extract's route takes both. A plan without them still goes by the package.
+  "work.plan.put",
 ]);
 
 /** contracts 3.0.0 refuses an absent query for a GET with a query schema; its own client sends `input.query ?? {}`. */
