@@ -25,7 +25,7 @@ const LABELS: Readonly<Record<string, Label>> = {
   "/rad/[assignmentId]/podrijetlo": (c) => c.app.pages.originComposition,
   "/rad/[assignmentId]/nastavnik": (c) => c.app.pages.studentTeacherView,
   "/rad/[assignmentId]/razgovor": (c) => c.app.pages.studentInterview,
-  "/nastavnik/kolegiji": (c) => c.t.teacherCourses.title,
+  "/nastavnik/kolegiji": (c) => c.app.pages.courseCodes,
   "/nastavnik/kolegiji/[courseId]/studenti": (c) => c.app.pages.courseStudents,
   "/nastavnik/kolegiji/[courseId]/grupe/[grupa]": (c) => c.app.pages.groupOverview,
   "/nastavnik/banka-komentara": (c) => c.app.pages.commentBankPage,
@@ -88,6 +88,7 @@ const LABELS: Readonly<Record<string, Label>> = {
   "/operater/stanje-sustava": (c) => c.app.pages.systemHealth,
   "/operater/dogadaji": (c) => c.app.pages.systemEvents,
   "/operater/sigurnosni-kljuc": (c) => c.app.pages.securityKey,
+  "/operater/aktivne-sesije": (c) => c.app.pages.liveSessions,
 };
 
 /**
