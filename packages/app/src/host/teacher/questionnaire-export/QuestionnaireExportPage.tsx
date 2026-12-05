@@ -66,7 +66,7 @@ export default function QuestionnaireExportPage({ questionnaireId, call = defaul
   }, [questionnaireId, attempt]);
 
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
-  const back = <p><a href={appHref(base, "/nastavnik/kolegiji")}><span aria-hidden="true">← </span>{t.back}</a></p>;
+  const back = <p><a href={appHref(base, "/nastavnik")}><span aria-hidden="true">← </span>{t.back}</a></p>;
   const head = <header><h1>{t.title}</h1><p>{t.lead}</p></header>;
 
   if (read === null || read.kind === "signedOut") return <div className="page">{back}{head}<RouteLoading label={t.loading} /></div>;

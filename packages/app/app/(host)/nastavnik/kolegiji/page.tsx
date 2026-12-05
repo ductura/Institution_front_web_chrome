@@ -1,20 +1,20 @@
 import { redirect } from "next/navigation";
+import { Suspense } from "react";
 
-// Z3 (A), from Ductus src/app/nastavnik/kolegiji/page.tsx: the teacher's entry
-// is /nastavnik, the list of their courses. Old links and sign-in returnTo
-// values still arrive here, so this route only forwards, under the same basePath.
-// NZ-1 (WEB-NUZ-NZ): the query goes along, so the banner of an interrupted
-// publish (`?objava=prekinuta&kolegij=…&zadatak=…`) is seen on /nastavnik.
+import CourseCodesRoot from "../../../../src/host/nastavnik/kolegiji/CourseCodesRoot";
+
+// FUN-NAV-KOLEGIJI-KODOVI: "Kolegiji i kodovi za upis", the teacher's courses and the state of their enrolment codes.
+// NZ-1 (WEB-NUZ-NZ): a link that still carries a query (`?objava=prekinuta&kolegij=…&zadatak=…`, `?pokusaj=…`) is the
+// old address of N-01, so it keeps forwarding, query and all, to /nastavnik, where the banner of an interrupted publish lives.
 type Search = Record<string, string | string[] | undefined>;
 
-export default async function TeacherCoursesRedirect({ searchParams }: {
-  searchParams: Promise<Search>;
-}): Promise<never> {
+export default async function Page({ searchParams }: { searchParams: Promise<Search> }) {
   const query = new URLSearchParams();
   for (const [key, value] of Object.entries(await searchParams)) {
     for (const one of Array.isArray(value) ? value : value === undefined ? [] : [value]) query.append(key, one);
   }
   const rest = query.toString();
   // redirect() adds the basePath (/aplikacija) itself.
-  redirect(`/nastavnik${rest === "" ? "" : `?${rest}`}`);
+  if (rest !== "") redirect(`/nastavnik?${rest}`);
+  return <Suspense><CourseCodesRoot /></Suspense>;
 }

@@ -14,7 +14,7 @@ export function PublishDone() {
   return (
     <Notice>
       <p>{publishHr.published}</p>
-      {host && <ActionRow><a className="btn secondary" href={appHref(host.base, "/nastavnik/kolegiji")}>{publishHr.toCourses}</a></ActionRow>}
+      {host && <ActionRow><a className="btn secondary" href={appHref(host.base, "/nastavnik")}>{publishHr.toCourses}</a></ActionRow>}
     </Notice>
   );
 }
