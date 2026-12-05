@@ -120,7 +120,7 @@ test("a 409 on the acknowledgment names the version and reloads the notice", asy
 test("a 403 on the acknowledgment links back to the courses and stays on the notice", async ({ page }) => {
   await ackWith(page, 403, "forbidden");
   await expect(page.locator("p[role=alert]")).toHaveText("Ovaj račun ne može potvrditi obavijest za ovaj zadatak.");
-  await expect(page.getByRole("link", { name: "Natrag na moje kolegije i zadatke" }).last()).toHaveAttribute("href", "/aplikacija/zadaci");
+  await expect(page.getByRole("link", { name: "Natrag na moje kolegije i zadatke" }).last()).toHaveAttribute("href", "/aplikacija/zadaci/kolegiji");
   expect(new URL(page.url()).pathname).toBe(`/aplikacija${PATH}`);
 });
 

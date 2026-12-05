@@ -86,7 +86,7 @@ export function State({ read, retry, here, base, signedOut = t.signedOut }: { re
       </div>
     );
   }
-  if (read.kind === "denied") return <StudentDenied base={base} />;
+  if (read.kind === "denied") return <StudentDenied base={base} here={here} />;
   if (read.kind === "unavailable") {
     // DIZ S-02 (Z4, R6): one alert frame; "Pokušaj ponovno" is the link under it, not a button.
     return <LoadAlert title={home.unavailableHeading} body={home.unavailableBody} retry={{ label: t.retry, onRetry: retry }} />;

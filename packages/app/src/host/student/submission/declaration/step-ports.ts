@@ -33,6 +33,8 @@ export type StepRead =
       readonly statement: StatementRead;
       /** The server holds a confirmed (or bound) declaration: only this opens "Dalje". */
       readonly confirmed: boolean;
+      /** When the server holds the confirmation (R-32 "Potvrđena ..."); null or absent when it carries no time. */
+      readonly confirmedAt?: string | null;
     };
 
 /**
@@ -58,7 +60,7 @@ export type StepPorts = {
 
 const TECHNICAL = (status: number | null) => status === null || status === 0 || status >= 500;
 
-type Answer = { readonly ok: boolean; readonly status?: number; readonly code?: string; readonly body?: { readonly state?: string } };
+type Answer = { readonly ok: boolean; readonly status?: number; readonly code?: string; readonly body?: { readonly state?: string; readonly payload?: { readonly confirmedAt?: string | null } | null } };
 type Input = { readonly params: { readonly assignmentId: string }; readonly query?: undefined; readonly body?: unknown };
 
 
@@ -133,7 +135,7 @@ export function createStepPorts(call: Call = createApi()): StepPorts {
         if (student.kind === "signedOut" || read.kind === "signedOut") return { kind: "signedOut" };
         const state = answer.ok ? answer.body?.state : undefined;
         const attached = onSecond === true && answer.ok ? refs.get(assignmentId) ?? null : null;
-        return { kind: "read", view: viewOf(student, read, chatsOf(list, attached)), statement: read, confirmed: state === "confirmed" || state === "bound" };
+        return { kind: "read", view: viewOf(student, read, chatsOf(list, attached)), statement: read, confirmed: state === "confirmed" || state === "bound", confirmedAt: answer.body?.payload?.confirmedAt ?? null };
       } finally {
         if (held === own) held = null;
       }

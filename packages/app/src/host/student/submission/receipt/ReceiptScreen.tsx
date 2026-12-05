@@ -38,6 +38,8 @@ export type ReceiptScreenProps = {
   readonly kind?: string;
   /** S-08: the server's confirmation code of a signed receipt; null or absent shows no row (K3, unread). */
   readonly code?: string | null;
+  /** The work's deadline (the later of the task's and an extension), for the "Rok" row of a receipt that waits for signing. */
+  readonly dueAt?: string | null;
   /** The list of submitted versions for "Izvoz za portfelj"; made only when the section is opened. */
   readonly portfolioPort?: () => PortfolioPort;
 };
@@ -87,7 +89,7 @@ function Portfolio({ make, here }: { make: () => PortfolioPort; here: string }) 
 
 /** E-11 in every variant of the prototype; "Predano" only with the signed receipt (B-6). */
 export default function ReceiptScreen({
-  read, retryHref, onRetry, workHref, homeHref, checkHref, summary, kind, given, code = null, loadPdf = realPdf, portfolioPort = browserPortfolioPort,
+  read, retryHref, onRetry, workHref, homeHref, checkHref, summary, kind, given, code = null, dueAt = null, loadPdf = realPdf, portfolioPort = browserPortfolioPort,
 }: ReceiptScreenProps) {
   const [open, setOpen] = useState(false);
   const [portfolioOpen, setPortfolioOpen] = useState(false);
@@ -101,7 +103,7 @@ export default function ReceiptScreen({
     heading.focus();
   }, [open]);
   const { toasts, show, dismiss } = useToasts();
-  const view = receiptView(read, code);
+  const view = receiptView(read, code, dueAt);
   const home = <StepActions><LinkButton href={homeHref}>{t.home}</LinkButton></StepActions>;
   if (view.kind === "loading") return <StepPanel title={t.panelTitle} busy><StepLoading message={t.loading} /></StepPanel>;
   if (view.kind === "error") {
