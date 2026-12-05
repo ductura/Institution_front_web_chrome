@@ -170,4 +170,26 @@ describe("useCodeBlockHost", () => {
     const head = element.querySelector("[data-code-block]")!.firstElementChild!;
     expect(head.textContent).toBe("Ispis 1.U međuspremnik");
   });
+  it("redraws the header when the work becomes editable or read-only, with no change to the document", async () => {
+    const { element } = await render(4, undefined, { type: "doc", content: [{ type: "codeBlock", attrs: { language: "c", caption: null }, content: [{ type: "text", text: "int x;" }] }] });
+    const head = () => element.querySelector("[data-code-block]")!.firstElementChild!;
+    const before = editor!.getJSON();
+    await act(async () => { editor!.setEditable(false, false); });
+    expect(head().textContent).toBe("Ispis 1.U međuspremnik");
+    await act(async () => { editor!.setEditable(true, false); });
+    expect(Array.from(head().querySelectorAll("button"), (b) => b.textContent)).toEqual(["C, C++, C# ▾", "Naslov", "U međuspremnik"]);
+    expect(head().textContent).toContain("bez naslova");
+    expect(editor!.getJSON()).toEqual(before);
+  });
+  it("keeps keys pressed on a header button away from the editor's shortcuts", async () => {
+    const { element } = await render(4, undefined, { type: "doc", content: [{ type: "codeBlock", attrs: { language: "c", caption: null }, content: [{ type: "text", text: "int x;" }] }] });
+    const before = editor!.getJSON();
+    const naslov = element.querySelector("[data-code-block]")!.firstElementChild!.querySelectorAll("button")[1]!;
+    for (const key of ["Enter", "Tab", "Backspace"]) {
+      const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+      await act(async () => { naslov.dispatchEvent(event); });
+      expect(event.defaultPrevented).toBe(false);
+    }
+    expect(editor!.getJSON()).toEqual(before);
+  });
 });

@@ -77,6 +77,9 @@ function headButton(label: string, onClick: () => void): HTMLButtonElement {
   return button;
 }
 
+/** The blocks drawn in each editor, so a change of `editable` (which leaves node views alone) can redraw their headers. */
+const drawnBlocks = new WeakMap<EditorView, Set<() => void>>();
+
 function drawCodeBlock(initial: PmNode, view: EditorView, getPos: () => number | undefined, initialDecorations: readonly Decoration[], actions: () => CodeBlockActions | undefined): NodeView {
   let node = initial;
   let listing = listingOf(initialDecorations);
@@ -143,9 +146,15 @@ function drawCodeBlock(initial: PmNode, view: EditorView, getPos: () => number |
     bar.hidden = list.length === 0;
   };
   paint();
+  let drawn = drawnBlocks.get(view);
+  if (!drawn) { drawn = new Set(); drawnBlocks.set(view, drawn); }
+  drawn.add(paint);
   return {
     dom,
     contentDOM: code,
+    // Keys and clicks on the header and the action bar belong to their buttons, not to the editor's shortcuts.
+    stopEvent: (event) => event.target instanceof Node && (head.contains(event.target) || bar.contains(event.target)),
+    destroy: () => { drawnBlocks.get(view)?.delete(paint); },
     update: (next, decorations) => {
       if (next.type !== node.type) return false;
       node = next;
@@ -161,6 +170,16 @@ function drawCodeBlock(initial: PmNode, view: EditorView, getPos: () => number |
 export function codeViewPlugin(actions: () => CodeBlockActions | undefined): Plugin {
   return new Plugin({
     key: codeViewKey,
+    view: (view) => {
+      let editable = view.editable;
+      return {
+        update: (next) => {
+          if (next.editable === editable) return;
+          editable = next.editable;
+          for (const paint of drawnBlocks.get(next) ?? []) paint();
+        },
+      };
+    },
     props: {
       nodeViews: { codeBlock: (node, view, getPos, decorations) => drawCodeBlock(node, view, getPos, decorations, actions) },
       decorations: (state) => highlightDecorations(state.doc),
