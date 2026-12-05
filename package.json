@@ -25,12 +25,12 @@
     "tekst:lint": "node scripts/tekst-lint/cli.mjs"
   },
   "devDependencies": {
-    "@axe-core/playwright": "4.13.0",
-    "@playwright/test": "1.63.0",
-    "@tiptap/core": "3.33.0",
-    "@tiptap/pm": "3.33.0",
-    "@types/node": "26.6.4",
-    "@types/react": "19.3.0",
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.65.2",
+    "@tiptap/core": "3.35.1",
+    "@tiptap/pm": "3.35.1",
+    "@types/node": "26.6.11",
+    "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "typescript": "5.9.3",
     "yaml": "2.9.1"
