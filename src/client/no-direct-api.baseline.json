@@ -190,6 +190,10 @@
   "import node:crypto",
   "import vitest"
  ],
+ "packages/id-compat/index.js": [
+  "import nanoid",
+  "import nanoid"
+ ],
  "src/components/editor/spelling/engine.ts": [
   "fetch",
   "import hunspell-asm"

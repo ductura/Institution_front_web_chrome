@@ -1,26 +1,46 @@
 import type { UiLocale } from "@ductura/ui";
 
+import { createApi, type ApiOptions, type ApiResult } from "@/client/api";
+
 /** Display-only profile. A profile never grants membership or changes faculty rules. */
 export type InstitutionBrand = {
   readonly mark: string;
   readonly university: string | null;
-  readonly officialLogo: { readonly src: `/aplikacija/institution-branding/${string}`; readonly width: number; readonly height: number } | null;
+  readonly officialLogo: { readonly src: string; readonly width: number; readonly height: number } | null;
 };
 
-type Profile = Omit<InstitutionBrand, "university"> & { readonly university: { readonly hr: string; readonly en: string } | null };
+const OPERATION = "institution.branding.get";
+/** institution.branding.get -> 200 {shortLabel, universityNameHr, universityNameEn, logo, sourceUrl, permissionNote, updatedAt}; every field null without a mark. */
+export type InstitutionBranding = Extract<ApiResult<typeof OPERATION>, { ok: true }>["body"];
 
-const UNIZG = { hr: "Sveučilište u Zagrebu", en: "University of Zagreb" } as const;
+/** The neutral Ductura mark: shown until the server answers, and whenever it has nothing or fails. */
+export const NEUTRAL_BRAND: InstitutionBrand = { mark: "D", university: null, officialLogo: null };
 
-const profiles: ReadonlyMap<string, Profile> = new Map([
-  ["erf", { mark: "ERF", university: UNIZG, officialLogo: { src: "/aplikacija/institution-branding/erf.png", width: 462, height: 75 } }],
-  ["fpz", { mark: "FPZ", university: UNIZG, officialLogo: { src: "/aplikacija/institution-branding/fpz.png", width: 75, height: 77 } }],
-]);
+/** The logo is shown only from this origin and under its own hash, so the address is never taken as given. */
+const sameOriginLogo = (logo: { readonly url: string; readonly sha256: string }) =>
+  logo.url.startsWith("/") && !logo.url.startsWith("//") && logo.url.endsWith(`/${logo.sha256}`);
 
-const fallback: InstitutionBrand = { mark: "D", university: null, officialLogo: null };
+/** The loading screen's brand from the server's answer; a missing or odd field falls back to the neutral one. */
+export function brandFromBranding(branding: InstitutionBranding | null, locale: UiLocale): InstitutionBrand {
+  if (branding === null) return NEUTRAL_BRAND;
+  const university = (locale === "en" ? branding.universityNameEn : branding.universityNameHr)?.trim() || null;
+  const logo = branding.logo;
+  return {
+    mark: branding.shortLabel?.trim() || NEUTRAL_BRAND.mark,
+    university,
+    officialLogo: logo !== null && sameOriginLogo(logo) ? { src: logo.url, width: logo.width, height: logo.height } : null,
+  };
+}
 
-/** Called only with the institution slug returned by the existing session. */
-export function institutionBrand(slug: string, locale: UiLocale): InstitutionBrand {
-  const profile = profiles.get(slug);
-  if (profile === undefined) return fallback;
-  return { ...profile, university: profile.university === null ? null : profile.university[locale] };
+/**
+ * One read of the institution's mark through the shared client. Never throws: a refusal, an
+ * unreachable server or an answer outside the contract is null, which is the neutral mark.
+ */
+export async function readInstitutionBranding(options?: ApiOptions): Promise<InstitutionBranding | null> {
+  try {
+    const answer = await createApi(options)(OPERATION, { params: undefined, query: {}, body: undefined });
+    return answer.ok ? answer.body : null;
+  } catch {
+    return null;
+  }
 }

@@ -49,7 +49,7 @@ describe("F4-EDI-R07 Asistent: Priloži izjavi", () => {
     return host;
   };
   const conv = (host: HTMLElement, id: string) => host.querySelector<HTMLElement>(`[data-conversation="${id}"]`)!;
-  const button = (host: HTMLElement, id: string) => conv(host, id).querySelector<HTMLButtonElement>("button");
+  const button = (host: HTMLElement, id: string) => conv(host, id).querySelector<HTMLButtonElement>("button[data-attach-toggle]");
 
   const fake = (attached: string[] | null, outcome: AttachOutcome = "saved", canChange = true) => {
     const calls: [string, string, boolean][] = [];

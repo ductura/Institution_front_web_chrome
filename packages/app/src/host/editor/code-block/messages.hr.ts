@@ -7,7 +7,7 @@ export const codeBlockHr = {
   language: "Jezik",
   languageNone: "Bez jezika",
   languageNames: {
-    c: "C", html: "HTML", java: "Java", javascript: "JavaScript", python: "Python", r: "R", sql: "SQL",
+    c: "C, C++, C#", html: "HTML", java: "Java", javascript: "JavaScript", python: "Python", r: "R", sql: "SQL",
   },
   caption: "Naslov ispisa (neobavezno)",
   captionCounter: (length: number, max: number) => `${length} od ${max} znakova`,
@@ -15,7 +15,16 @@ export const codeBlockHr = {
   refused: "Blok koda nije moguće spremiti. Unos je zadržan, provjerite jezik i naslov.",
   confirm: "Spremi",
   cancel: "Odustani",
-  listing: (caption: string) => `Ispis: ${caption}`,
+  // Header of a block (prototype stem.js `.cbh`): "Ispis n.", the caption, language, caption and clipboard buttons.
+  listingNumber: (n: number) => `Ispis ${n}.`,
+  untitled: "bez naslova",
+  languageButton: (name: string) => `${name} ▾`,
+  languageNoneShort: "bez bojenja",
+  captionButton: "Naslov",
+  // "Kopiraj" of the prototype is outside the words §5 allows for kopir-; the toolbar's wording is used instead.
+  copy: "U međuspremnik",
+  copied: "Kod je u međuspremniku.",
+  copyFailed: "Kod se nije mogao staviti u međuspremnik. Označite ga i upotrijebite prečac preglednika.",
   disabledSchema: "Formule i kod traže rad u novom obliku dokumenta.",
   disabledReadOnly: "Rad se ne može uređivati.",
 } as const;

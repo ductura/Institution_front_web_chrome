@@ -10,6 +10,7 @@ import { createApi, goToSignIn } from "../../../../../../../src/client/api";
 import { downloadBlob } from "../../../../../../../src/components/editor/EarlierDraft";
 import { verifyHref } from "../../../public/verify/model";
 import { LoadAlert } from "../../../states/States";
+import ReceiptLogCheck from "../../evidence/ReceiptLogCheck";
 import PortfolioExport from "../../portfolio/PortfolioExport";
 import type { PortfolioPort } from "../../portfolio/model";
 import { browserPortfolioPort } from "../../portfolio/port";
@@ -172,6 +173,7 @@ export default function ReceiptScreen({
           ? <p className="note" role="note">{t.verifyUnavailable}</p>
           : <StepLink href={verifyHref(checkHref, submissionId, view.fingerprint)}>{t.verifyTitle}</StepLink>}
         <StepQr>{t.qrNote}</StepQr>
+        {read.kind === "potvrdeno" && <ReceiptLogCheck receipt={read.receipt} />}
         <SaveReceipt assignmentId={assignmentId} loadPdf={loadPdf} />
         <StepLink href="#potvrda" aria-expanded={portfolioOpen} aria-controls="sb-portfolio" onClick={() => setPortfolioOpen(!portfolioOpen)}>
           {portfolioOpen ? t.portfolioClose : t.portfolioOpen}

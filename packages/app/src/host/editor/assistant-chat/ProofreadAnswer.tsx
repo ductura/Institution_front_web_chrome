@@ -1,0 +1,86 @@
+"use client";
+
+// ED-D-PRIHVATI-b (prototype assist2.js 49-52, 115-116): the first proofreading answer as separate changes
+// against the text that was sent. The decisions live only in this view and are not saved; the accepted ones go
+// into the work only through `onInsert`, after the student's click.
+import { useMemo, useState } from "react";
+
+import { assistantChatHr } from "./messages.hr";
+import { countOf, decide, decideAll, decidable, proofreadParts, type Decision, type Decisions, type ProofreadEdit, type ProofreadPart } from "./proofread-hunks";
+import type { InsertOutcome } from "./proofread-insert";
+import styles from "./AssistantChat.module.css";
+
+const t = assistantChatHr.proofread;
+
+const stateClass = (d: Decision | undefined) => (d === "accepted" ? styles.hkOk : d === "rejected" ? styles.hkNo : "");
+
+/** A side of a change that is only spaces or line breaks is named, so the change is never shown empty. */
+const Side = ({ text }: { text: string }) =>
+  /\S/.test(text) ? <>{text}</> : <span className={styles.hkWs}>{text.includes("\n") ? t.lineBreak : t.space}</span>;
+
+/** A side of a change as plain text for a screen reader. */
+const named = (text: string) => (/\S/.test(text) ? text : text.includes("\n") ? t.lineBreak : t.space);
+
+/** What a change does, so each ✓ and ✕ says which change it decides (e.g. „Prihvati: lukama → lukama,”). */
+const describe = (edit: ProofreadEdit) =>
+  edit.remove && edit.insert ? `${named(edit.remove)} → ${named(edit.insert)}`
+    : edit.remove ? `${t.removal} ${named(edit.remove)}` : `${t.addition} ${named(edit.insert)}`;
+
+function Change({ edit, decision, readOnly, onDecide }: { edit: ProofreadEdit; decision: Decision | undefined; readOnly: boolean; onDecide: (d: Decision) => void }) {
+  return (
+    <span className={`${styles.hk} ${stateClass(decision)}`} data-change={edit.id}>
+      {edit.remove ? <del><Side text={edit.remove} /></del> : null}
+      {edit.insert ? <ins><Side text={edit.insert} /></ins> : null}
+      {readOnly ? null : (
+        <>
+          <button type="button" aria-pressed={decision === "accepted"} title={t.accept} aria-label={`${t.accept}: ${describe(edit)}`} onClick={() => onDecide("accepted")}>✓</button>
+          <button type="button" aria-pressed={decision === "rejected"} title={t.reject} aria-label={`${t.reject}: ${describe(edit)}`} onClick={() => onDecide("rejected")}>✕</button>
+        </>
+      )}
+    </span>
+  );
+}
+
+/** Texts too long to compare are shown as the answer alone, as in the prototype. */
+export function ProofreadAnswer({ sent, answer, readOnly, onInsert }: {
+  sent: string; answer: string; readOnly: boolean;
+  /** Puts the accepted changes into the work; absent (no editor), nothing is offered. */
+  onInsert?: (parts: readonly ProofreadPart[], decisions: Decisions) => InsertOutcome;
+}) {
+  const parts = useMemo(() => proofreadParts(sent, answer), [sent, answer]);
+  const [decisions, setDecisions] = useState<Decisions>(new Map());
+  const [done, setDone] = useState<number | null>(null);
+  const [changed, setChanged] = useState(false);
+  if (parts === null) return <>{answer}</>;
+  if (decidable(parts).length === 0) {
+    return <>{answer}<p className={styles.muted} data-proofread-none>{t.none}</p></>;
+  }
+  const count = countOf(parts, decisions);
+  const closed = readOnly || done !== null;
+  const insert = () => {
+    if (!onInsert) return;
+    const outcome = onInsert(parts, decisions);
+    setChanged(outcome === "changed");
+    if (outcome === "inserted") setDone(count.accepted);
+  };
+  return (
+    <>
+      <div className={styles.hkText} data-proofread>
+        {parts.map((p, i) => p.kind === "same"
+          ? <span key={`s${i}`}>{p.text}</span>
+          : <Change key={`e${p.id}`} edit={p} decision={decisions.get(p.id)} readOnly={closed} onDecide={(d) => setDecisions((now) => decide(now, p, d))} />)}
+      </div>
+      {readOnly ? null : done !== null ? <p className={styles.muted} role="status" data-proofread-done>{t.inserted(done)}</p> : (
+        <>
+          <p className={styles.hkCount} role="status">{t.count(count.total, count.accepted, count.rejected)}</p>
+          <div className={styles.row}>
+            <button type="button" className={styles.btn} onClick={() => setDecisions(decideAll(parts, "accepted"))}>{t.acceptAll}</button>
+            <button type="button" className={styles.btn} onClick={() => setDecisions(decideAll(parts, "rejected"))}>{t.rejectAll}</button>
+            {onInsert ? <button type="button" className={`${styles.btn} ${styles.pri}`} disabled={count.accepted === 0} data-proofread-insert onClick={insert}>{t.insert(count.accepted)}</button> : null}
+          </div>
+          {changed ? <p className={styles.error} role="alert">{t.changed}</p> : null}
+        </>
+      )}
+    </>
+  );
+}

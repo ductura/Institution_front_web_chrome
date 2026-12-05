@@ -102,7 +102,7 @@ for (const { width, theme } of [{ width: 1280, theme: "dark" as const }, { width
       await axe(page, info, `work-history-list-${width}-${theme}`);
       expect(await hiddenFocus(page)).toEqual([]);
 
-      const first = rows.nth(1).getByRole("button");
+      const first = rows.nth(1).getByRole("button", { name: /^Verzija 3/ });
       await first.focus();
       await page.keyboard.press("Enter");
       await expect(dialog.getByRole("heading", { name: "Verzija 3 · samo za čitanje" })).toBeVisible();

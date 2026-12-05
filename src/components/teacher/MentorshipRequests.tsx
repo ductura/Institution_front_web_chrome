@@ -176,7 +176,7 @@ export function MentorshipRequestsView({ read, here, call, onDecided }: {
                 <span className={styles.meta}>{requestMeta(request)}</span>
                 <span className={styles.open}>
                   <Button busy={mine && busy?.decision === "approve"} disabled={busy !== null && !mine}
-                    aria-label={`${t.approve}: ${name}`} onClick={() => void decide(request, "approve")}>
+                    aria-label={`${mine && busy?.decision === "approve" ? t.approving : t.approve}: ${name}`} onClick={() => void decide(request, "approve")}>
                     {mine && busy?.decision === "approve" ? t.approving : t.approve}
                   </Button>{" "}
                   <Button tone="quiet" disabled={busy !== null}

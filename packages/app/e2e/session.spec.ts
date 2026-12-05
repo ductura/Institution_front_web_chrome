@@ -373,11 +373,13 @@ test("a student's Ductus pages open at their addresses; the workspace without a 
   await expect(page).toHaveURL(/\/aplikacija\/nastavnik$/);
 });
 
-test("a teacher's Ductus pages open at their addresses, and /nastavnik/kolegiji forwards to /nastavnik", async ({ page }) => {
+test("a teacher's Ductus pages open at their addresses, and /nastavnik/kolegiji is its own page", async ({ page }) => {
   const errors = errorsOf(page);
   await fakeServer(page, { status: 200, body: { roles: ["teacher"], institutionName: INSTITUTION } });
   await page.goto("/aplikacija/nastavnik/kolegiji");
-  await expect(page).toHaveURL(/\/aplikacija\/nastavnik$/);
+  await expect(page).toHaveURL(/\/aplikacija\/nastavnik\/kolegiji$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Kolegiji i kodovi za upis");
+  await page.goto("/aplikacija/nastavnik");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Moji kolegiji");
 
   await page.goto("/aplikacija/nastavnik/brz-put");
