@@ -9,7 +9,7 @@ describe("proofreading changes", () => {
   it("splits the answer into separate changes with their place in the original", () => {
     const parts = proofreadParts(original, proposal)!;
     const edits = editsOf(parts);
-    expect(edits.map((e) => [e.remove, e.insert])).toEqual([["velik", "golem"], ["luci", "lukama"]]);
+    expect(edits.map((e) => [e.remove, e.insert])).toEqual([["velik", "golem"], ["luci.", "lukama."]]);
     for (const e of edits) expect(original.slice(e.from, e.to)).toBe(e.remove);
     expect(edits.map((e) => e.id)).toEqual([0, 1]);
   });
@@ -46,6 +46,20 @@ describe("proofreading changes", () => {
     expect(all.has(year.id)).toBe(false);
     expect(decide(all, year, "accepted").has(year.id)).toBe(false);
     expect(applyAccepted(text, parts, all)).toContain("(Horvat, 2020)");
+  });
+
+  it("keeps changed words with only spaces between them as one change", () => {
+    const parts = proofreadParts("Imao je velik broj ljudi.", "Imao je velikog broja ljudi.")!;
+    expect(editsOf(parts).map((e) => [e.remove, e.insert])).toEqual([["velik broj", "velikog broja"]]);
+    expect(parts[parts.length - 1]).toEqual({ kind: "same", text: " ljudi." });
+  });
+
+  it("takes a decision back when the same one is chosen again", () => {
+    const parts = proofreadParts(original, proposal)!;
+    const [first] = editsOf(parts);
+    const once = decide(new Map(), first!, "accepted");
+    expect(decide(once, first!, "accepted").has(first!.id)).toBe(false);
+    expect(decide(once, first!, "rejected").get(first!.id)).toBe("rejected");
   });
 
   it("finds no change when the answer is the same text", () => {

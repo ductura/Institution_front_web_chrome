@@ -1,6 +1,8 @@
 // ED-10 (NF2-P10, ASIST-1..9): the Asistent card. Texts from the prototype (nf2.js aiCard), without what
 // the server cannot do, and no sentence about simulated answers. F4-EDI-R04: the day's count (limit and
 // used) is read from the server. F4-EDI-R07: "Priloži izjavi" on declaration-v2 (`attach`).
+import { countHr } from "../../../../../../src/lib/i18n/hr";
+
 export const assistantChatHr = {
   title: "Asistent",
   tag: {
@@ -39,6 +41,15 @@ export const assistantChatHr = {
   promptMore: "Nastavite razgovor u istoj svrsi",
   quickTitle: "Može i ovako",
   search: { title: "Otvori pretragu za ovu temu", scholar: "Google Scholar", hrcak: "Hrčak", crosbi: "CROSBI" },
+  proofread: {
+    none: "Pomoćnik nije našao ništa za ispraviti.",
+    count: (total: number, accepted: number, rejected: number) =>
+      `${countHr(total, "izmjena", "izmjene", "izmjena")} · prihvaćeno ${accepted} · odbijeno ${rejected}`,
+    acceptAll: "Prihvati sve",
+    rejectAll: "Odbij sve",
+    accept: "Prihvati",
+    reject: "Odbij",
+  },
   send: "Pošalji Asistentu",
   newConversation: "Novi razgovor",
   empty: "Upišite upit.",

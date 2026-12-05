@@ -15,8 +15,11 @@ import { createAttachPort, type Attached, type AttachPort } from "./declaration-
 import { assistantChatHr as t } from "./messages.hr";
 import { findPersonalData, removePersonalData, type PersonalDataFinding } from "./personal-data";
 import { quickPromptsFor, withQuickPrompt } from "./quick-prompts";
+import { ProofreadAnswer } from "./ProofreadAnswer";
 import { LITERATURE_PURPOSE, searchLinks } from "./search-links";
 import styles from "./AssistantChat.module.css";
+
+const PROOFREADING_PURPOSE = "proofreading";
 
 type Banner = "failed" | "busy" | "purpose" | "forbidden" | "disabled" | "limit" | "signedOut";
 
@@ -72,7 +75,7 @@ function BannerView({ kind, onRetry }: { kind: Banner; onRetry: () => void }) {
 /** F4-EDI-R07: the conversation's place on the declaration. `attached` null: unknown, nothing is offered. */
 type AttachView = { readonly attached: boolean | null; readonly canChange: boolean; readonly saving: boolean; readonly onToggle: () => void };
 
-function Conversation({ kept, read, open, attach }: { kept: Kept; read: ConversationRead | undefined; open: boolean; attach: AttachView }) {
+function Conversation({ kept, read, open, attach, readOnly }: { kept: Kept; read: ConversationRead | undefined; open: boolean; attach: AttachView; readOnly: boolean }) {
   const messages = read?.kind === "ok" ? read.messages : [];
   const exchanges = exchangesOf(messages);
   const state = attach.attached === null ? "" : ` · ${attach.attached ? t.attach.attached : t.attach.notAttached}`;
@@ -82,12 +85,14 @@ function Conversation({ kept, read, open, attach }: { kept: Kept; read: Conversa
         <b>{read === undefined ? t.loadingConversation : read.kind === "ok" ? titleOf(messages) : t.unreadable}</b>{" "}
         <span className={styles.muted}>· {purposeLabel(kept.purposeKey)}{read?.kind === "ok" ? ` · ${t.questions(exchanges.length)}` : ""}{state}</span>
       </summary>
-      {read?.kind === "ok" ? exchanges.map((e) => (
+      {read?.kind === "ok" ? exchanges.map((e, i) => (
         <div key={e.question.seq}>
           <div className={styles.m}><b>{t.you} · {clockOf(e.question.at)}</b>{e.question.text}</div>
           {e.answer === null
             ? <div className={`${styles.m} ${styles.a}`}><b>{t.assistant}</b>{t.noAnswer}</div>
-            : <div className={`${styles.m} ${styles.a}`}><b>{t.assistant} · {clockOf(e.answer.at)}</b>{e.answer.text}</div>}
+            : <div className={`${styles.m} ${styles.a}`}><b>{t.assistant} · {clockOf(e.answer.at)}</b>{kept.purposeKey === PROOFREADING_PURPOSE && i === 0
+              ? <ProofreadAnswer sent={e.question.text} answer={e.answer.text} readOnly={readOnly} />
+              : e.answer.text}</div>}
           {e.answer !== null && kept.purposeKey === LITERATURE_PURPOSE ? (
             <div className={styles.m}>
               <p className={styles.muted}>{t.search.title}</p>
@@ -102,7 +107,7 @@ function Conversation({ kept, read, open, attach }: { kept: Kept; read: Conversa
       )) : null}
       {attach.attached !== null && attach.canChange ? (
         <div className={`${styles.row} ${styles.m}`}>
-          <button type="button" className={styles.btn} aria-pressed={attach.attached} disabled={attach.saving} onClick={attach.onToggle}>
+          <button type="button" className={styles.btn} data-attach-toggle aria-pressed={attach.attached} disabled={attach.saving} onClick={attach.onToggle}>
             {attach.saving ? t.attach.saving : attach.attached ? t.attach.off : t.attach.on}
           </button>
         </div>
@@ -395,7 +400,7 @@ export function AssistantChatView({ assignmentId, scope, readOnly, port, attachP
         {attachNote !== null
           ? <p className={attachNote.alert ? styles.error : styles.muted} role={attachNote.alert ? "alert" : undefined} data-attach-note>{attachNote.text}</p> : null}
         {newestFirst.map((k, i) => (
-          <Conversation key={k.id} kept={k} read={reads[k.id]} open={i === 0} attach={{
+          <Conversation key={k.id} kept={k} read={reads[k.id]} open={i === 0} readOnly={readOnly} attach={{
             attached: attached === null ? null : attached.ids.has(k.id),
             canChange: !readOnly && online && attached?.canChange === true && (savingId === null || savingId === k.id),
             saving: savingId === k.id,
