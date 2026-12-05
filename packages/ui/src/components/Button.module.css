@@ -1,28 +1,27 @@
 /* Approved glass-gold button (VIZ-GUMB-STAKLO, 30 Nov 2026; prototype pregled/koncepti/staklo-2/stol-gumb.html):
-   primary = full gold with a thin top shine, a darker edge below and a soft gold glow; a press sinks it 2 px and
-   dims the glow. secondary = glass with a pale outline, ghost = text only; both shrink to 0.97 when pressed.
+   primary = full gold with a soft gold glow, clean with no shine or edge line (Daniel 6. 12.); a press shrinks it
+   to 0.97 and dims the glow. secondary = glass with a pale outline, ghost = text only; both shrink to 0.97 when pressed.
    Busy shows a spinner at once and success (`done`) a check plus one pulse; the label keeps the button's width. */
 .button {
   --btn-ink: var(--accent-ink);
-  --btn-edge: color-mix(in srgb, var(--accent) 72%, black);
   --btn-glow: color-mix(in srgb, var(--accent) 55%, transparent);
   position: relative;
   display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1h);
   min-height: var(--target); padding: 0 var(--space-3h); border-radius: var(--radius-control);
   border: 1px solid var(--accent); background: var(--accent); color: var(--btn-ink);
   font: 600 var(--fs-ui) / var(--lh-control) var(--ff-ui); text-align: center;
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.4), inset 0 -2px 0 rgb(0 0 0 / 0.18), 0 2px 0 var(--btn-edge), 0 10px 24px -6px var(--btn-glow);
+  box-shadow: 0 8px 20px -8px var(--btn-glow);
   /* No colour transitions: a theme switch or a state change would leave axe reading mid-fade colours. */
   transition: box-shadow 0.15s, transform 0.1s;
   transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .button:hover:not(:disabled, [aria-disabled="true"]) {
   background: var(--accent-hover); border-color: var(--accent-hover);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.45), inset 0 -2px 0 rgb(0 0 0 / 0.18), 0 2px 0 var(--btn-edge), 0 12px 28px -6px var(--btn-glow);
+  box-shadow: 0 10px 24px -8px var(--btn-glow);
 }
 .button:active:not(:disabled, [aria-disabled="true"]) {
-  transform: translateY(2px);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.3), inset 0 -1px 0 rgb(0 0 0 / 0.18), 0 0 0 var(--btn-edge), 0 4px 12px -4px var(--btn-glow);
+  transform: scale(0.97);
+  box-shadow: 0 4px 12px -6px var(--btn-glow);
 }
 .button:is([data-tone="secondary"], [data-tone="quiet"]) {
   --btn-ink: var(--ink);
