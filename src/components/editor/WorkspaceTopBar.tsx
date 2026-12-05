@@ -136,7 +136,7 @@ export function WorkSubmitEntryView({
       <a className={`${styles.btn} ${styles.pri}`} href={appHref(base, `/rad/${encodeURIComponent(assignmentId)}/predaja`)}
         aria-label={things === null ? t.workspace.submitWork : `${t.workspace.submitWork}: ${things}`}>
         {label}
-        {count === null ? null : <b className={styles.count} aria-hidden="true">{count}</b>}
+        {count === null ? null : <b className={styles.count} aria-hidden="true" data-count={count} />}
       </a>
       {things === null ? null : <span className={styles.note} aria-hidden="true">{things}</span>}
     </span>

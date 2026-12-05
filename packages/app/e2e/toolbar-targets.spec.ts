@@ -225,7 +225,7 @@ test("the wide toolbar uses the prototype groups, colours and real writing comma
   await page.keyboard.press("Enter");
   await expect(editor).toBeFocused();
 
-  const focusMode = surface.getByRole("button", { name: "Način fokusa", exact: true });
+  const focusMode = surface.getByRole("button", { name: "Mirni način", exact: true });
   await focusMode.click();
   await expect(page.locator('[data-focus="true"]')).toBeVisible();
   await page.keyboard.press("Escape");

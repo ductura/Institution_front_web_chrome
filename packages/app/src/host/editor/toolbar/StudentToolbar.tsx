@@ -736,7 +736,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         }} />
       {/* ED-PROTOTIP-USKLADI (5): the prototype's "Mirni način" (◎) after Izvezi; Ctrl+. and the palette do the same. */}
       <Button tone="quiet" data-tool="focus" title={toolbarBehaviourHr.barFocusTip} aria-keyshortcuts="Control+Period Meta+Period"
-        aria-label="Način fokusa" onClick={() => requestFocusMode()}>{toolbarBehaviourHr.barFocus}</Button>
+        aria-label={toolbarBehaviourHr.barFocus} onClick={() => requestFocusMode()}>{toolbarBehaviourHr.barFocus}</Button>
       {trailingTools}
     </>
   );
