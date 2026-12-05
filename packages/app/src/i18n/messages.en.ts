@@ -71,6 +71,7 @@ export const pageLabelsEn = {
   groupOverview: "Group overview",
   commentBankPage: "Comment bank",
   courseCopy: "Transfer assignments",
+  courseCodes: "Courses and enrolment codes",
   courseAggregate: "Course summary",
   receiptCheck: "Receipt check",
   originThresholds: "Thresholds per origin kind",
