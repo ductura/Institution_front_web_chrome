@@ -53,7 +53,8 @@ export default function NoticePage({ assignmentId }: { assignmentId: string }) {
   return (
     <div className={`page ${styles.screen}`}>
       <p className={styles.back}>
-        <a href={appHref(base, "/zadaci")}><span aria-hidden="true">← </span>{t.student.backToAssignments}</a>
+        {/* E-6 BACK: "Moji kolegiji i zadaci" leads to E-3 (R-22). */}
+        <a href={appHref(base, "/zadaci/kolegiji")}><span aria-hidden="true">← </span>{t.student.backToAssignments}</a>
       </p>
       {notice === null ? <RouteLoading label={t.student.loading} /> : notice.kind === "available" ? (
         <>
@@ -71,7 +72,7 @@ export default function NoticePage({ assignmentId }: { assignmentId: string }) {
             view={notice.view}
             timing={timing ?? "open"}
             editorHref={appHref(base, editorPath(notice.view.assignmentId))}
-            backHref={appHref(base, "/zadaci")}
+            backHref={appHref(base, "/zadaci/kolegiji")}
             onReload={retry}
             onOpenWork={openWork}
           />

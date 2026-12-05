@@ -75,6 +75,8 @@ export type SubmitStepProps = {
   readonly dueAt: string | null;
   /** Where the deadline stands, with the teacher's exception (PR-17); from `stage` alone when not given. */
   readonly timing?: Timing;
+  /** The kind of work, the panel's tag when the deadline gives none (E-10); none when the server does not name it. */
+  readonly kind?: string;
   /** The declaration's gate; the server's by default, a recorded one in tests. */
   readonly declarationGate?: GateRead;
   /** F4-PRE-R02: the conversations that go with the declaration; the server's by default. */
@@ -93,7 +95,7 @@ export default function SubmitStep(props: SubmitStepProps) {
   return <Step key={props.assignmentId} {...props} />;
 }
 
-function Step({ assignmentId, title, stage, dueAt, timing: given, declarationGate = serverGate, attachedConversations = serverAttachedCount, sessionMark = readPageMark }: SubmitStepProps) {
+function Step({ assignmentId, title, stage, dueAt, timing: given, kind, declarationGate = serverGate, attachedConversations = serverAttachedCount, sessionMark = readPageMark }: SubmitStepProps) {
   const router = useRouter();
   const { base } = useHost();
   const online = useOnline();
@@ -244,7 +246,7 @@ function Step({ assignmentId, title, stage, dueAt, timing: given, declarationGat
   const lines = next === null ? [] : next.text;
   const offline = !online;
   // The tag beside the title: "Bez veze", the teacher's exception or the extended deadline (prototype `submitPanel`).
-  const panelTag = offline ? t.offlineTag : timingTag(timing);
+  const panelTag = offline ? t.offlineTag : timingTag(timing) ?? kind;
   const goBack = () => router.push(routerPath(href(`${idPath}/predaja/pregled`)));
   const late_line = lateLine(timing);
   const openDialog = () => {
