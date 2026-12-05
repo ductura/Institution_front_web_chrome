@@ -251,8 +251,8 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
                   documentId={documentId} here={here} session={session} />}
               </>,
               // ED-09 (NF2-P9): the assignment's rules under the Asistent card.
-              assistant: ({ editor, submitted, signedOut, scope }) => <>
-                <AssistantChat assignmentId={assignmentId} scope={scope} readOnly={submitted || signedOut} editor={editor} />
+              assistant: ({ submitted, signedOut, scope }) => <>
+                <AssistantChat assignmentId={assignmentId} scope={scope} readOnly={submitted || signedOut} />
                 <AssistantRules assignmentId={assignmentId} base={base} />
               </>,
               // ED-77: "Sesija pisanja" at the foot of the right panel, kept on this device under the person's scope.

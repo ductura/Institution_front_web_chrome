@@ -11,8 +11,9 @@ import { AI_TRANSFER_META, createEditorExtensionsV4 } from "@/editor";
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
 
 import { assistantChatHr } from "./messages.hr";
-import { decideAll, proofreadParts } from "./proofread-hunks";
+import { decidable, decideAll, proofreadParts } from "./proofread-hunks";
 import { insertAccepted, locateSent } from "./proofread-insert";
+import { QUICK_PROMPTS, withoutQuickPrompts } from "./quick-prompts";
 import { ProofreadAnswer } from "./ProofreadAnswer";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -69,6 +70,34 @@ describe("accepted proofreading changes in the work", () => {
       expect(seen).toHaveLength(0);
       editor.destroy();
     }
+  });
+
+  it("a question with a quick prompt: the instruction line is not a change, and the text goes back in", () => {
+    const question = `${SENT}\n${QUICK_PROMPTS.lekt![0]}`;
+    const sent = withoutQuickPrompts(question);
+    expect(sent).toBe(SENT);
+    const parts = proofreadParts(sent, ANSWER)!;
+    expect(decidable(parts).map((e) => [e.remove, e.insert])).toEqual([["velik", "golem"], ["luci.", "lukama."]]);
+    const { editor } = editorWith(SENT);
+    expect(insertAccepted(editor, sent, parts, decideAll(parts, "accepted"))).toBe("inserted");
+    expect(texts(editor)).toEqual([ANSWER]);
+    editor.destroy();
+  });
+
+  it("a line break from the answer goes in as a space, and none is added at the paragraph's edges", () => {
+    const sent = "Grad je imao velik broj stanovnika.";
+    const parts = proofreadParts(sent, "Grad je imao\nvelik broj stanovnika.\n")!;
+    expect(decidable(parts).map((e) => e.insert)).toEqual(["\n", "\n"]);
+    const { editor, seen } = editorWith(sent);
+    expect(insertAccepted(editor, sent, parts, decideAll(parts, "accepted"))).toBe("nothing");
+    expect(seen).toHaveLength(0);
+    const joined = proofreadParts(sent, "Grad je imao\nvelik broj, stanovnika.")!;
+    expect(insertAccepted(editor, sent, joined, decideAll(joined, "accepted"))).toBe("inserted");
+    expect(texts(editor)).toEqual(["Grad je imao velik broj, stanovnika."]);
+    // The canonical document: still one paragraph, and no line break inside its text.
+    expect(editor.state.doc.childCount).toBe(1);
+    expect(JSON.stringify(editor.getJSON())).not.toContain("\\n");
+    editor.destroy();
   });
 
   it("finds the sent text only inside one paragraph", () => {

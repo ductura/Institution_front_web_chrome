@@ -53,7 +53,7 @@
 .hk.hkNo { background: none; }
 .hk.hkNo ins { display: none; }
 .hk.hkNo del { text-decoration: none; color: inherit; }
-.hk button { width: 20px; height: 20px; margin-left: 2px; padding: 0; border-radius: 50%; font-size: 11px; line-height: 1; color: var(--ink-2); background: transparent; border: 1px solid var(--rule-2); vertical-align: middle; cursor: pointer; }
+.hk button { width: 24px; height: 24px; margin-left: 2px; padding: 0; border-radius: 50%; font-size: 11px; line-height: 1; color: var(--ink-2); background: transparent; border: 1px solid var(--rule-2); vertical-align: middle; cursor: pointer; }
 .hk button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .hk button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .hkCount { font-size: 11.5px; color: var(--ink-3); margin: 8px 0 3px; }

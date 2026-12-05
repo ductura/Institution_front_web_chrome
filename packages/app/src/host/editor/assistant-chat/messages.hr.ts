@@ -42,7 +42,7 @@ export const assistantChatHr = {
   quickTitle: "Može i ovako",
   search: { title: "Otvori pretragu za ovu temu", scholar: "Google Scholar", hrcak: "Hrčak", crosbi: "CROSBI" },
   proofread: {
-    none: "Pomoćnik nije našao ništa za ispraviti.",
+    none: "Asistent nije našao ništa za ispraviti.",
     count: (total: number, accepted: number, rejected: number) =>
       `${countHr(total, "izmjena", "izmjene", "izmjena")} · prihvaćeno ${accepted} · odbijeno ${rejected}`,
     acceptAll: "Prihvati sve",
@@ -53,7 +53,9 @@ export const assistantChatHr = {
     space: "razmak",
     insert: (accepted: number) => `Unesi prihvaćeno u rad (${accepted})`,
     inserted: (n: number) => `Uneseno u rad: ${countHr(n, "izmjena", "izmjene", "izmjena")}.`,
-    changed: "Tekst u radu se promijenio otkad ste poslali upit. Označite ga ponovno i pokrenite lekturu.",
+    changed: "Poslani tekst nije u radu u istom obliku, unutar jednog odlomka. Označite ga u radu i pokrenite lekturu ponovno.",
+    removal: "brisanje",
+    addition: "dodavanje",
   },
   send: "Pošalji Asistentu",
   newConversation: "Novi razgovor",

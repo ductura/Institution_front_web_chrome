@@ -1,7 +1,7 @@
 // ED-D-PRIHVATI: the accepted proofreading changes put into the work, after the student's click. One transaction,
 // marked as an assistant's text, so the evidence keeps it as an event of its own (never as the student's typing).
-// It goes in without a transfer record: the binding (`work.ai-transfer.post`) waits for the server to accept
-// evidence segment v4.
+// Not wired into the work page yet: an assistant's text goes in only after the server has checked and recorded
+// the transfer (`work.ai-transfer.post`), which waits for the server to accept evidence segment v4.
 import type { Editor } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
 
@@ -34,9 +34,19 @@ export function locateSent(doc: PmNode, sent: string): number | null {
   return count === 1 ? found : null;
 }
 
+/**
+ * A paragraph holds no line break (Enter opens a new paragraph), so a line break the answer brings becomes a
+ * space; the text put in is always a state the editor can make itself.
+ */
+const inParagraph = (text: string) => text.replace(/[^\S\n]*\n\s*/g, " ");
+
+/** A change still worth making once in the paragraph: not the same text, and no spaces added at its edges. */
+const changes = (e: { from: number; to: number; remove: string; insert: string }, sent: string) =>
+  e.insert !== e.remove && !(e.remove === "" && !/\S/.test(e.insert) && (e.from === 0 || e.to === sent.length));
+
 /** Applies the accepted changes to the sent text where it stands in the work, in one transaction. */
 export function insertAccepted(editor: Editor, sent: string, parts: readonly ProofreadPart[], decisions: Decisions): InsertOutcome {
-  const edits = acceptedEdits(parts, decisions);
+  const edits = acceptedEdits(parts, decisions).map((e) => ({ ...e, insert: inParagraph(e.insert) })).filter((e) => changes(e, sent));
   if (edits.length === 0) return "nothing";
   const start = locateSent(editor.state.doc, sent);
   if (start === null) return "changed";

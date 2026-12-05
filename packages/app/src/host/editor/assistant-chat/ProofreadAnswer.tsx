@@ -18,6 +18,14 @@ const stateClass = (d: Decision | undefined) => (d === "accepted" ? styles.hkOk 
 const Side = ({ text }: { text: string }) =>
   /\S/.test(text) ? <>{text}</> : <span className={styles.hkWs}>{text.includes("\n") ? t.lineBreak : t.space}</span>;
 
+/** A side of a change as plain text for a screen reader. */
+const named = (text: string) => (/\S/.test(text) ? text : text.includes("\n") ? t.lineBreak : t.space);
+
+/** What a change does, so each ✓ and ✕ says which change it decides (e.g. „Prihvati: lukama → lukama,”). */
+const describe = (edit: ProofreadEdit) =>
+  edit.remove && edit.insert ? `${named(edit.remove)} → ${named(edit.insert)}`
+    : edit.remove ? `${t.removal} ${named(edit.remove)}` : `${t.addition} ${named(edit.insert)}`;
+
 function Change({ edit, decision, readOnly, onDecide }: { edit: ProofreadEdit; decision: Decision | undefined; readOnly: boolean; onDecide: (d: Decision) => void }) {
   return (
     <span className={`${styles.hk} ${stateClass(decision)}`} data-change={edit.id}>
@@ -25,8 +33,8 @@ function Change({ edit, decision, readOnly, onDecide }: { edit: ProofreadEdit; d
       {edit.insert ? <ins><Side text={edit.insert} /></ins> : null}
       {readOnly ? null : (
         <>
-          <button type="button" aria-pressed={decision === "accepted"} title={t.accept} aria-label={t.accept} onClick={() => onDecide("accepted")}>✓</button>
-          <button type="button" aria-pressed={decision === "rejected"} title={t.reject} aria-label={t.reject} onClick={() => onDecide("rejected")}>✕</button>
+          <button type="button" aria-pressed={decision === "accepted"} title={t.accept} aria-label={`${t.accept}: ${describe(edit)}`} onClick={() => onDecide("accepted")}>✓</button>
+          <button type="button" aria-pressed={decision === "rejected"} title={t.reject} aria-label={`${t.reject}: ${describe(edit)}`} onClick={() => onDecide("rejected")}>✕</button>
         </>
       )}
     </span>

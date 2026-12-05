@@ -15,7 +15,7 @@ import {
 import { createAttachPort, type Attached, type AttachPort } from "./declaration-attach";
 import { assistantChatHr as t } from "./messages.hr";
 import { findPersonalData, removePersonalData, type PersonalDataFinding } from "./personal-data";
-import { quickPromptsFor, withQuickPrompt } from "./quick-prompts";
+import { quickPromptsFor, withoutQuickPrompts, withQuickPrompt } from "./quick-prompts";
 import type { Decisions, ProofreadPart } from "./proofread-hunks";
 import { insertAccepted, type InsertOutcome } from "./proofread-insert";
 import { ProofreadAnswer } from "./ProofreadAnswer";
@@ -97,8 +97,8 @@ function Conversation({ kept, read, open, attach, readOnly, insert }: { kept: Ke
           {e.answer === null
             ? <div className={`${styles.m} ${styles.a}`}><b>{t.assistant}</b>{t.noAnswer}</div>
             : <div className={`${styles.m} ${styles.a}`}><b>{t.assistant} · {clockOf(e.answer.at)}</b>{kept.purposeKey === PROOFREADING_PURPOSE && i === 0
-              ? <ProofreadAnswer sent={e.question.text} answer={e.answer.text} readOnly={readOnly}
-                onInsert={insert === null ? undefined : (parts, decisions) => insert(e.question.text, parts, decisions)} />
+              ? <ProofreadAnswer sent={withoutQuickPrompts(e.question.text)} answer={e.answer.text} readOnly={readOnly}
+                onInsert={insert === null ? undefined : (parts, decisions) => insert(withoutQuickPrompts(e.question.text), parts, decisions)} />
               : e.answer.text}</div>}
           {e.answer !== null && kept.purposeKey === LITERATURE_PURPOSE ? (
             <div className={styles.m}>
@@ -125,7 +125,11 @@ function Conversation({ kept, read, open, attach, readOnly, insert }: { kept: Ke
 
 export function AssistantChatView({ assignmentId, scope, readOnly, port, attachPort, editor = null }: {
   assignmentId: string; scope: string; readOnly: boolean; port: AssistantPort;
-  /** ED-D-PRIHVATI: the work's editor, where accepted proofreading changes go; absent, none are put in. */
+  /**
+   * ED-D-PRIHVATI: the work's editor, where accepted proofreading changes go; absent, none are put in. The work
+   * page does not pass it yet: an assistant's text goes into the work only after the server has checked the
+   * transfer (`work.ai-transfer.post`, ED-D-AITRANSFER-SRV), so until that is merged nothing is put in.
+   */
   editor?: Editor | null;
   /** F4-EDI-R07: the declaration's attachments; absent, the card offers no attaching. */
   attachPort?: AttachPort;

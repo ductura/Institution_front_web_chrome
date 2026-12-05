@@ -37,6 +37,17 @@ describe("proofreading answer", () => {
     expect(host.querySelector('[role="status"]')?.textContent).toBe(t.count(2, 0, 0));
   });
 
+  it("each button names the change it decides", () => {
+    const labelsOf = (sent: string, answer: string) =>
+      [...mount(sent, answer).querySelectorAll("[data-change] button")].map((b) => b.getAttribute("aria-label"));
+    const replaced = labelsOf(SENT, ANSWER);
+    expect(new Set(replaced).size).toBe(replaced.length);
+    expect(replaced).toContain(`${t.accept}: velik → golem`);
+    expect(replaced).toContain(`${t.reject}: velik → golem`);
+    expect(labelsOf("Grad je imao broj.", "Grad imao broj.")).toContain(`${t.accept}: ${t.removal} je `);
+    expect(labelsOf("Grad imao broj.", "Grad je imao broj.")).toContain(`${t.accept}: ${t.addition} je `);
+  });
+
   it("accepts or rejects one change, and the same button again takes it back", () => {
     const host = mount(SENT, ANSWER);
     const [accept] = host.querySelectorAll(`[data-change="0"] button[title="${t.accept}"]`);
