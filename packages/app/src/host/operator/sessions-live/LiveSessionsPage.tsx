@@ -8,7 +8,7 @@ import { liveSessionsMessages as t } from "./messages.hr";
 import { createPoller, type Poller } from "./poller";
 import { readLiveSessions, scopeOf, type LiveRole, type LiveSession, type LiveSessionsData, type LiveState, type Scope } from "./read";
 import styles from "./sessions-live.module.css";
-import { ALL, announcement, effectiveFilter, institutionChoice, roleCounts, ROLES, visibleSessions, type Filter } from "./view";
+import { ALL, announcement, effectiveFilter, institutionChoice, noMatchText, roleCounts, ROLES, visibleSessions, type Filter } from "./view";
 
 const number = new Intl.NumberFormat("hr-HR");
 const date = new Intl.DateTimeFormat("hr-HR", { dateStyle: "medium", timeStyle: "medium", timeZone: "Europe/Zagreb" });
@@ -48,7 +48,7 @@ function Sessions({ scope, data, filter, setFilter }: { scope: Scope; data: Live
                 onChange={(event) => setFilter({ ...filter, institution: event.target.value })} />
             </div>
             <p>{t.shown.replace("{shown}", String(rows.length)).replace("{loaded}", String(data.sessions.length))}</p>
-            <DataTable caption={t.table} columns={columns} rows={rows} rowKey={(row) => row.sessionId} empty={t.noMatch} />
+            <DataTable caption={t.table} columns={columns} rows={rows} rowKey={(row) => row.sessionId} empty={noMatchText(data)} />
             {data.next !== null && <p>{t.truncated.replace("{count}", String(data.sessions.length))}</p>}
           </Card>
         )}
@@ -101,15 +101,10 @@ export default function LiveSessionsPage() {
         <Button tone="secondary" onClick={refresh} busy={busy} busyLabel={t.refreshing}>{t.refresh}</Button>
         {view.kind === "ready" && <p>{t.asOf} {at(view.data.asOf)}</p>}
       </div>
-      <p>{t.autoRefresh}</p>
+      <p>{view.kind === "denied" ? t.autoRefreshStopped : t.autoRefresh}</p>
       {view.kind === "loading" && <Card title={t.countsTitle} level={2} busy />}
       {view.kind === "denied" && <Card title={t.countsTitle} level={2} error={t.denied} />}
-      {view.kind === "unavailable" && (
-        <>
-          <Card title={t.countsTitle} level={2} error={t.unavailable} />
-          <Button onClick={refresh}>{t.retry}</Button>
-        </>
-      )}
+      {view.kind === "unavailable" && <Card title={t.countsTitle} level={2} error={t.unavailable} />}
       {view.kind === "ready" && <Sessions scope={scope} data={view.data} filter={filter} setFilter={setFilter} />}
     </section>
   );
