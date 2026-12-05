@@ -82,6 +82,8 @@ describe("navFor", () => {
   // Daniel 4. 12.: the deadlines export of the home is also a place of its own in "Ostalo".
   it("gives a student the deadlines export in Ostalo and nobody else", () => {
     expect(navFor("student")).toContainEqual({ href: "/zadaci/rokovi-kalendar", label: "Rokovi u kalendar", group: "more" });
+    // Daniel 5. 12.: the first-visit guide once more, from "Ostalo".
+    expect(navFor("student")).toContainEqual({ href: "/zadaci?vodic=1", label: "Ponovi vodič kroz Ducturu", group: "more" });
     expect(navFor("teacher").concat(navFor("admin")).some((item) => item.href === "/zadaci/rokovi-kalendar")).toBe(false);
   });
 
