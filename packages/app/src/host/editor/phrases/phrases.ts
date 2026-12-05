@@ -21,7 +21,6 @@ export const PHRASE_GROUPS: readonly PhraseGroup[] = [
 
 export const phrasesHr = {
   title: "Fraze",
-  tip: "Akademske fraze (ili upišite /fraza)",
   intro: "Fraza se umeće na mjesto kursora, a oznaka … ostaje označena da je odmah zamijenite.",
   groups: "Skupine fraza",
   close: "Zatvori",

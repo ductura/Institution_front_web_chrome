@@ -152,9 +152,6 @@ export const toolbarBehaviourHr = {
   // ED-PROTOTIP-USKLADI (5): the bar's own Navod, Komentar and Za provjeru (prototype #tools data-act cite, comment, hole) and Mirni način.
   barCite: "Navod",
   barCiteTip: "Navod (ili upišite @)",
-  // Prototype index.html 47: the quick source button next to Navod.
-  barQuick: "Izvor +",
-  barQuickTip: "Dodajte izvor i odmah ga citirajte",
   barComment: "Komentar",
   barCommentTip: "Komentar uz označeni tekst (Ctrl+Alt+M ili desni klik)",
   barHole: "Za provjeru",

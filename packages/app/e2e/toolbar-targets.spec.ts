@@ -181,7 +181,7 @@ test("the wide toolbar uses the prototype groups, colours and real writing comma
     .toEqual(["undo", "redo", "bold", "italic", "marker", "bulletList", "numberedList", "quote"]);
   const visibleTools = surface.locator('button[data-tool]:visible');
   expect(await visibleTools.evaluateAll((buttons) => buttons.map((button) => button.getAttribute("data-tool"))))
-    .toEqual(["cite", "quick", "comment", "hole", "marks", "insert", "convert", "phrases", "send", "find", "view", "export", "focus", "commands"]);
+    .toEqual(["cite", "comment", "hole", "marks", "insert", "convert", "send", "find", "view", "export", "focus", "commands"]);
   const extent = await surface.evaluate((element) => {
     const visible = [...element.querySelectorAll('button[data-tool], [data-toolbar-action], select')]
       .filter((button) => button.getClientRects().length > 0);

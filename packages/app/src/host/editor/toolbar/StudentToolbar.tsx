@@ -80,7 +80,7 @@ import { requestShortcutList } from "../../../../../../src/components/editor/com
 import { requestWorkHistory } from "../../../../../../src/components/editor/commands/work-history-event.ts";
 import { selectionToFootnote, selectionToFootnoteHr } from "../footnote/selection-to-footnote";
 import { moveSentenceFromMenu, sentenceMenuHr } from "../sentence/sentence-menu";
-import { insertPhrase, phrasesHr } from "../phrases/phrases";
+import { insertPhrase } from "../phrases/phrases";
 import { PhrasesDialog } from "../phrases/PhrasesDialog";
 import { CLEAN_TOGGLE_EVENT, listenCleanKey } from "./clean-key";
 import { useToolbarActionRequest } from "./palette-request";
@@ -604,8 +604,6 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
       <span data-tool-sep="" aria-hidden="true" />
       <Button tone="quiet" data-tool="cite" title={toolbarBehaviourHr.barCiteTip} disabled={!writeOk}
         onClick={() => { if (writeOk) insertSourceAction(editor, "cite"); }}>{toolbarBehaviourHr.barCite}</Button>
-      <Button tone="quiet" data-tool="quick" title={toolbarBehaviourHr.barQuickTip} disabled={!writeOk}
-        onClick={() => { if (writeOk) insertSourceAction(editor, "newSource"); }}>{toolbarBehaviourHr.barQuick}</Button>
       <Button tone="quiet" data-tool="comment" title={toolbarBehaviourHr.barCommentTip} aria-keyshortcuts="Control+Alt+M" disabled={!writeOk}
         onClick={startComment}>{toolbarBehaviourHr.barComment}</Button>
       <Button tone="quiet" data-tool="hole" title={toolbarBehaviourHr.barHoleTip} disabled={!writeOk}
@@ -688,8 +686,6 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         }, 0);
       }} /></>} />
       {/* Prototype index.html 50: Fraze after the convert menu. */}
-      <Button tone="quiet" data-tool="phrases" title={phrasesHr.tip} disabled={!writeOk}
-        onClick={() => { if (writeOk) setDialog("phrases"); }}>{phrasesHr.title}</Button>
       {/* ED-101: what still waits in the text, and "Pošalji mentoru" with the list before sending. */}
       <ToolbarCounters editor={editor} assignmentId={assignmentId} />
       {/* ED-34 (P2-9): "Traži" as in the prototype's bar, also on a submitted work; it opens the row Ctrl+F opens. */}
