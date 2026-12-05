@@ -52,8 +52,16 @@ export type CommentThread = {
   readonly confirmed?: boolean;
   /** The further places of the thread, in the order they were added (D56). */
   readonly also?: readonly TextAnchor[];
+  /**
+   * The text change the teacher proposed with the thread (ED-D-PRIJEDLOG, API 1.244.0): it replaces the
+   * anchor's quote and is decided over the suggestion routes. Null when the thread has none.
+   */
+  readonly suggestion?: ThreadSuggestion | null;
   readonly comments: readonly ThreadComment[];
 };
+
+export type ThreadSuggestionState = "pending" | "accepted" | "rejected";
+export type ThreadSuggestion = { readonly id: string; readonly text: string; readonly state: ThreadSuggestionState };
 
 export type ListOutcome =
   | { kind: "ok"; threads: CommentThread[] }
@@ -61,11 +69,28 @@ export type ListOutcome =
 
 export type ReplyOutcome = "ok" | "signedOut" | "forbidden" | "conflict" | "invalid" | "unavailable";
 export type CreateOutcome = "ok" | "signedOut" | "forbidden" | "invalid" | "unavailable";
+/** A comment with a suggestion has a conflict of its own: submitted work, changed text, too many suggestions (409). */
+export type SuggestionCommentOutcome = CreateOutcome | "conflict";
 
 const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const ROLES: ReadonlySet<string> = new Set(["teacher", "student"]);
 const STATES: ReadonlySet<string> = new Set(["open", "answered", "resolved"]);
 const KINDS: ReadonlySet<string> = new Set(["must", "sugg", "q", "praise"]);
+const SUGGESTION_STATES: ReadonlySet<string> = new Set(["pending", "accepted", "rejected"]);
+/** The longest suggestion text the route takes, in code points. */
+export const SUGGESTION_MAX = 2000;
+/** Control and bidi characters, which the route refuses in a suggestion. */
+const REFUSED_CHARS = /[\u0000-\u001f\u007f-\u009f؜‎‏‪-‮⁦-⁩]/u;
+
+/** A thread's suggestion from a list row: null when there is none, undefined when the value is out of shape. */
+function suggestionOf(value: unknown): ThreadSuggestion | null | undefined {
+  if (value === undefined || value === null) return null;
+  if (!isObject(value)) return undefined;
+  const { suggestionId, text, state } = value;
+  if (typeof suggestionId !== "string" || !UUID.test(suggestionId) || typeof text !== "string"
+    || [...text].length > SUGGESTION_MAX || typeof state !== "string" || !SUGGESTION_STATES.has(state)) return undefined;
+  return { id: suggestionId, text, state: state as ThreadSuggestionState };
+}
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -82,7 +107,8 @@ export function threadsFromList(value: unknown): CommentThread[] | null {
   if (!isObject(value) || !Array.isArray(value.comments)) return null;
   const threads: {
     id: string; state: ThreadState; anchor: TextAnchor | null; revision: number | null; kind: CommentKind | null;
-    round: number | null; mandatory: boolean; confirmed: boolean; also: TextAnchor[]; comments: ThreadComment[];
+    round: number | null; mandatory: boolean; confirmed: boolean; also: TextAnchor[]; suggestion: ThreadSuggestion | null;
+    comments: ThreadComment[];
   }[] = [];
   for (const row of value.comments as unknown[]) {
     if (!isObject(row)) return null;
@@ -94,6 +120,7 @@ export function threadsFromList(value: unknown): CommentThread[] | null {
     const mandatory = row.mandatory === undefined ? false : row.mandatory;
     const confirmed = row.confirmed === undefined ? false : row.confirmed;
     const alsoRaw = row.also === undefined ? [] : row.also;
+    const suggestion = suggestionOf(row.suggestion);
     const standing = deletedWindow === null && typeof body === "string";
     const deleted = body === null && typeof deletedWindow === "string" && !Number.isNaN(Date.parse(deletedWindow));
     if (typeof threadId !== "string" || !UUID.test(threadId) || typeof commentId !== "string" || !UUID.test(commentId)
@@ -104,7 +131,9 @@ export function threadsFromList(value: unknown): CommentThread[] | null {
       || !(revision === null || isRevision(revision))
       || !(kind === null || (typeof kind === "string" && KINDS.has(kind)))
       || !(round === null || isRevision(round)) || typeof mandatory !== "boolean" || typeof confirmed !== "boolean"
-      || !Array.isArray(alsoRaw) || alsoRaw.length > 20) {
+      || !Array.isArray(alsoRaw) || alsoRaw.length > 20
+      // Only a thread's first comment carries its suggestion.
+      || suggestion === undefined || (position !== 1 && suggestion !== null)) {
       return null;
     }
     const comment: ThreadComment = {
@@ -119,7 +148,7 @@ export function threadsFromList(value: unknown): CommentThread[] | null {
         revision: revision as number | null, kind: kind as CommentKind | null,
         round: round as number | null, mandatory, confirmed,
         // An entry that is not a valid anchor is left out, like a thread anchor that cannot be placed.
-        also: (alsoRaw as unknown[]).filter(isTextAnchorInput), comments: [comment],
+        also: (alsoRaw as unknown[]).filter(isTextAnchorInput), suggestion, comments: [comment],
       });
     } else if (last?.id === threadId && anchor === null && position === last.comments.length + 1
       && revision === last.revision) {
@@ -218,6 +247,26 @@ export async function createRevisionComment(
     await post("create", { documentId, body: body.normalize("NFC"), anchor, revision }, options), 200,
   );
   return outcome === "conflict" ? "unavailable" : outcome;
+}
+
+/**
+ * Opens a thread on a revision with a proposed text change (ED-D-PRIJEDLOG, API 1.244.0; teacher only):
+ * `suggestion` replaces the anchor's quote and is decided by the student over the suggestion routes.
+ * The server computes the base of the suggestion from the live text; the client sends none. Text the
+ * route would refuse (empty, the quote itself, too long, control or bidi characters) is not sent.
+ * 409 is an answer of its own here: the work was submitted, its text changed, or it has too many suggestions.
+ */
+export async function createSuggestionComment(
+  documentId: string, body: string, anchor: TextAnchor, revision: number, suggestion: string,
+  current: () => boolean = () => true, options: ApiOptions = {},
+): Promise<SuggestionCommentOutcome> {
+  if (!current()) return "signedOut";
+  const text = suggestion.normalize("NFC");
+  if (!isRevision(revision) || text === "" || text === anchor.quote.normalize("NFC")
+    || [...text].length > SUGGESTION_MAX || REFUSED_CHARS.test(text)) return "invalid";
+  return writeOutcome(
+    await post("create", { documentId, body: body.normalize("NFC"), anchor, revision, suggestion: text }, options), 200,
+  );
 }
 
 /**

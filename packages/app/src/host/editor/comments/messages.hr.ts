@@ -91,6 +91,13 @@ export const commentsHr = {
   published: "Komentar je objavljen.",
   saved: "Promjena je zabilježena.",
   failed: "Radnja nije zabilježena. Pokušajte ponovno.",
+  /** ED-D-PRIJEDLOG (prototype app.js): the teacher's proposed text with a comment. */
+  suggestion: {
+    accept: "Prihvati",
+    reject: "Odbij",
+    accepted: "Prijedlog je prihvaćen.",
+    rejected: "Prijedlog je odbijen.",
+  },
   unknown: "Nije poznato je li radnja zabilježena. Osvježite komentare pa provjerite.",
   readOnly: "Kao suradnik možete čitati i komentirati.",
   /** N03: one-line work state above the comments (the round card has the details). */

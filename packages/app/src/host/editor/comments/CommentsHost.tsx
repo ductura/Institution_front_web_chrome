@@ -22,7 +22,7 @@ import { useChapterScope } from "./chapter-scope";
 import { CommentsPanel } from "./CommentsPanel";
 import styles from "./comments.module.css";
 import { commentsHr as t } from "./messages.hr";
-import type { Place, Selection } from "./model";
+import type { Comment, Place, Selection } from "./model";
 import { readMyChanges } from "./my-changes";
 import { commentsPort } from "./port";
 import { decideProposal, readProposals, type ProposalsRead } from "./suggestions-port";
@@ -36,8 +36,47 @@ type Editor = NonNullable<HostSectionContext["editor"]>;
  * BEFORE the server is asked, and a place not found reliably asks nothing and changes nothing; only
  * when the server confirms is the text changed. A read-only view (submitted, no editor) offers no action.
  */
-function Proposals({ editorRef, documentId, submitted, current }: {
+/**
+ * Accepts or rejects one suggestion: the place is planned BEFORE the server is asked, and the text changes
+ * only when the server confirms. `changed` runs when the list should be read again. Shared by the proposal
+ * cards and by a suggestion carried on a comment (ED-D-PRIJEDLOG).
+ */
+export async function decideSuggestion(
+  editorRef: { readonly current: Editor | null }, s: Pick<Suggestion, "id" | "anchor" | "replacement">, decision: Decision, submitted: boolean,
+  current: () => boolean, changed: () => void,
+): Promise<ActionOutcome> {
+  if (decision === "withdraw" || submitted || !current()) return "forbidden";
+  const editor = liveOf(editorRef);
+  if (decision === "accept") {
+    const plan = editor ? planAcceptance(editor.state.doc, s) : null;
+    if (!editor || !plan) return "invalid";
+    const out = await decideProposal(s.id, "accept");
+    if (out === "ok") {
+      // The student may have kept typing while the server answered: the place is found again in the
+      // text as it is now, never reused from before. Not found any more: the text stays as it is.
+      const now = current() && !editor.isDestroyed ? planAcceptance(editor.state.doc, s) : null;
+      if (now) editor.view.dispatch(acceptanceTransaction(editor.state, now, s.id));
+      changed();
+      return now || !current() || editor.isDestroyed ? "ok" : "conflict";
+    }
+    if (out === "conflict") changed();
+    return out;
+  }
+  const out = await decideProposal(s.id, "reject");
+  if (out === "ok" || out === "conflict") changed();
+  return out;
+}
+
+/** The message a decision ends with, as the proposal card words it. */
+export function decisionMessage(decision: "accept" | "reject", out: ActionOutcome): string {
+  if (out === "ok") return decision === "accept" ? editorSuggestionsHr.toast.accepted : editorSuggestionsHr.toast.rejected;
+  return out === "invalid" && decision === "accept" ? editorSuggestionsHr.notPlaced : editorSuggestionsHr.errors[out];
+}
+
+function Proposals({ editorRef, documentId, submitted, current, linked }: {
   editorRef: { readonly current: Editor | null }; documentId: string; submitted: boolean; current: () => boolean;
+  /** Suggestions already shown with their comment (ED-D-PRIJEDLOG): not repeated here. */
+  linked: ReadonlySet<string>;
 }) {
   const [read, setRead] = useState<ProposalsRead>({ kind: "unavailable" });
   const [loaded, setLoaded] = useState(false);
@@ -48,40 +87,20 @@ function Proposals({ editorRef, documentId, submitted, current }: {
   }, [documentId, current]);
   useEffect(() => { alive.current = true; void load(); return () => { alive.current = false; }; }, [load]);
 
-  const decide = async (s: Suggestion, decision: Decision): Promise<ActionOutcome> => {
-    if (decision === "withdraw" || submitted || !current()) return "forbidden";
-    const editor = liveOf(editorRef);
-    if (decision === "accept") {
-      const plan = editor ? planAcceptance(editor.state.doc, s) : null;
-      if (!editor || !plan) return "invalid";
-      const out = await decideProposal(s.id, "accept");
-      if (out === "ok") {
-        // The student may have kept typing while the server answered: the place is found again in the
-        // text as it is now, never reused from before. Not found any more: the text stays as it is.
-        const now = current() && !editor.isDestroyed ? planAcceptance(editor.state.doc, s) : null;
-        if (now) editor.view.dispatch(acceptanceTransaction(editor.state, now, s.id));
-        void load();
-        return now || !current() || editor.isDestroyed ? "ok" : "conflict";
-      }
-      if (out === "conflict") void load();
-      return out;
-    }
-    const out = await decideProposal(s.id, "reject");
-    if (out === "ok" || out === "conflict") void load();
-    return out;
-  };
+  const decide = (s: Suggestion, decision: Decision) => decideSuggestion(editorRef, s, decision, submitted, current, () => void load());
 
   if (!loaded) return <p role="status" className={styles.muted}>{t.proposalsLoading}</p>;
   if (read.kind === "signedOut") return null;
   if (read.kind !== "ok") return <p role="status" className={styles.muted}>{t.proposalsUnavailable}</p>;
   // Only a proposal still open or already decided is a card; nothing to show is no section at all.
-  if (read.suggestions.length === 0) return null;
+  const own = read.suggestions.filter((s) => !linked.has(s.id));
+  if (own.length === 0) return null;
   return (
     <section aria-label={editorSuggestionsHr.title}>
       <h3>{editorSuggestionsHr.title}</h3>
       <p className={styles.muted}>{editorSuggestionsHr.note}</p>
       {submitted && <p className={styles.muted}>{t.proposalsReadOnly}</p>}
-      {read.suggestions.map((s) => (
+      {own.map((s) => (
         <SuggestionCard key={s.id} suggestion={s} viewer="student" readOnly={submitted} onDecide={(d) => decide(s, d)} />
       ))}
     </section>
@@ -185,6 +204,19 @@ function SessionComments({ editor, documentId, session, submitted, signedOut = f
     return () => window.removeEventListener("pagehide", onSeen);
   }, [onSeen]);
 
+  // ED-D-PRIJEDLOG: a suggestion carried on a comment is decided on its card, through the same steps as a proposal.
+  const [linked, setLinked] = useState<ReadonlySet<string>>(() => new Set());
+  const onLinked = useCallback((ids: ReadonlySet<string>) => {
+    setLinked((was) => (was.size === ids.size && [...ids].every((id) => was.has(id)) ? was : ids));
+  }, []);
+  const onSuggestion = useCallback(async (c: Comment, decision: "accept" | "reject"): Promise<string> => {
+    const anchor = port.anchorOf(c.place);
+    if (!c.suggestion || !anchor) return decisionMessage(decision, decision === "accept" ? "invalid" : "conflict");
+    const out = await decideSuggestion(editorRef, { id: c.suggestion.id, anchor, replacement: c.suggestion.text }, decision, submitted, current, () => {});
+    if (out === "signedOut") setEnded(true);
+    return decisionMessage(decision, out);
+  }, [port, submitted, current]);
+
   if (stopped) return <p role="status" className={styles.muted}>{t.signedOut}</p>;
   return (
     <>
@@ -192,8 +224,8 @@ function SessionComments({ editor, documentId, session, submitted, signedOut = f
       <CommentsPanel workId={documentId} role="student" submitted={submitted} port={port} selection={selection} docSize={docSize} currentText={currentText}
         seen={seen} onJump={onJump} onSessionEnd={onSessionEnd} onSeen={onSeen} changes={readMyChanges} projectPlace={projectPlace}
         anchorView={() => liveOf(editorRef)?.view ?? null}
-        chapter={editor ? chapter : undefined} />
-      <Proposals editorRef={editorRef} documentId={documentId} submitted={submitted} current={current} />
+        chapter={editor ? chapter : undefined} onSuggestion={editor ? onSuggestion : undefined} onLinked={onLinked} />
+      <Proposals editorRef={editorRef} documentId={documentId} submitted={submitted} current={current} linked={linked} />
     </>
   );
 }
