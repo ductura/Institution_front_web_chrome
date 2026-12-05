@@ -77,6 +77,8 @@ export default function ProcessTimeline({ documentId, summary, replayHref }: {
         {SAMPLE_ON && <p className={styles.sample}>{text.timelineSample}</p>}
       </header>
       {sum === null ? <p className={styles.muted}>{text.timelineEmpty}</p> : <>
+        {/* One board in three rows (Daniel 5. 12., example 5): the figures, the curve, then the session beside the share. */}
+        <div className={styles.board}>
         <dl className={styles.stats}>
           <div><dt>{text.statWriting}</dt><dd><b>{duration(sum.minutes)}</b></dd></div>
           {sum.words !== null && <div><dt>{text.statWords(sum.words)}</dt><dd><Count n={sum.words} /></dd></div>}
@@ -84,17 +86,17 @@ export default function ProcessTimeline({ documentId, summary, replayHref }: {
           <div><dt>{text.statDays(sum.days)}</dt><dd><Count n={sum.days} /></dd></div>
           {sum.perMinute !== null && <div><dt>{text.statSpeed}</dt><dd><Count n={sum.perMinute} /></dd></div>}
         </dl>
-        {curve !== null && <WorkCurve curve={curve} rows={rows} chosen={current} onChoose={setChosen} replayHref={replayHref} />}
+        {curve !== null && <div className={styles.plot}><WorkCurve curve={curve} rows={rows} chosen={current} onChoose={setChosen} replayHref={replayHref} /></div>}
         <div className={styles.pair}>
           {open !== null && (
             <section className={styles.detail} aria-labelledby="odabrana-sesija">
               <header className={styles.detailHead}>
-                <button type="button" className={styles.arrow} onClick={() => step(-1)} disabled={open.index === 0} aria-label={text.prevSession}>‹</button>
                 {/* Announced when the arrows or the curve choose another session. */}
                 <div aria-live="polite">
                   <h3 id="odabrana-sesija">{text.sessionOf(open.index + 1, rows.length)}</h3>
                   <p>{open.day}, {open.time}</p>
                 </div>
+                <button type="button" className={styles.arrow} onClick={() => step(-1)} disabled={open.index === 0} aria-label={text.prevSession}>‹</button>
                 <button type="button" className={styles.arrow} onClick={() => step(1)} disabled={open.index === rows.length - 1} aria-label={text.nextSession}>›</button>
               </header>
               {/* Keyed by the session so the figures rise again on every step. */}
@@ -133,6 +135,7 @@ export default function ProcessTimeline({ documentId, summary, replayHref }: {
               <ul className={styles.legend}>{shares.map((s) => <li key={s.kind}><i data-kind={s.kind} />{s.label}</li>)}</ul>
             </section>
           )}
+        </div>
         </div>
         <p className={styles.note}>{text.timelineNote}</p>
       </>}
