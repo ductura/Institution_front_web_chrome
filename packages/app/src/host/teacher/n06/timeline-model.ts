@@ -24,19 +24,7 @@ export type SessionRow = {
   readonly perMinute: number | null;
   /** Listed pastes whose minute falls inside the session. */
   readonly pastes: Listed;
-  /** 1..10 of the largest session: by words when every session has them, otherwise by minutes. */
-  readonly level: number;
-  /** 1..10 of the longest session by minutes: the bar's width on the time axis. */
-  readonly dur: number;
-  /** 0..6, the room before the session on the time axis: none under an hour, then growing slowly up to weeks. */
-  readonly gap: number;
 };
-
-/** The room a pause takes on the time axis; slow growth so one long pause does not empty the chart. */
-export function gapOf(minutes: number | null): number {
-  if (minutes === null || minutes < 60) return 0;
-  return minutes < 180 ? 1 : minutes < 720 ? 2 : minutes < 1440 ? 3 : minutes < 2880 ? 4 : minutes < 7200 ? 5 : 6;
-}
 
 export type Totals = {
   /** Calendar days from the first to the last session, both included. */
@@ -57,11 +45,7 @@ export function sessionRows(items: Items, listed: Listed, words: readonly (numbe
     const from = zagrebEpochMs(s.from), to = zagrebEpochMs(s.to);
     return from === null || to === null || to < from ? [] : [{ s, from, to, words: words?.[i] ?? null }];
   }).sort((a, b) => a.from - b.from);
-  const byWords = read.length > 0 && read.every((r) => r.words !== null);
-  const size = (r: (typeof read)[number]) => (byWords ? r.words! : Math.max(1, Math.round((r.to - r.from) / 60_000)));
-  const top = Math.max(1, ...read.map(size));
   const mins = (r: (typeof read)[number]) => Math.max(1, Math.round((r.to - r.from) / 60_000));
-  const longest = Math.max(1, ...read.map(mins));
   return read.map((r, index, all) => {
     const prev = index === 0 ? null : all[index - 1]!;
     const w = zagrebWall(r.from);
@@ -74,8 +58,6 @@ export function sessionRows(items: Items, listed: Listed, words: readonly (numbe
     return {
       index, from: r.s.from, to: r.s.to, day: `${w.day}. ${w.month}.`, time: `${clock(r.from)} – ${clock(r.to)}`,
       minutes, pauseBefore, words: r.words, perMinute: rate(r.words, minutes), pastes,
-      level: Math.max(1, Math.round((size(r) / top) * 10)),
-      dur: Math.max(1, Math.round((minutes / longest) * 10)), gap: gapOf(pauseBefore),
     };
   });
 }

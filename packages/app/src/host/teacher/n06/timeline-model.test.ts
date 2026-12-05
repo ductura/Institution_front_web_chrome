@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { gapOf, pauseText, rhythmOf, sessionRows, shareSegments, totals } from "./timeline-model";
+import { pauseText, rhythmOf, sessionRows, shareSegments, totals } from "./timeline-model";
 
 const s = (from: string, to: string) => ({ from, to });
 
@@ -12,12 +12,11 @@ describe("Kako je rad nastao (PRIKAZ-RADA-GRAF)", () => {
       [1, "3. 11.", "18:20 – 20:00", 100],
     ]);
     expect(rows.map((r) => r.words)).toEqual([null, null]);
-    expect(rows[1]!.level).toBe(10);
   });
 
-  it("gives words per minute and scales the bars by words when every session has them", () => {
+  it("gives words per minute when every session has its words", () => {
     const rows = sessionRows([s("2026-11-02T13:00:00Z", "2026-11-02T14:00:00Z"), s("2026-11-03T13:00:00Z", "2026-11-03T13:30:00Z")], [], [600, 300]);
-    expect(rows.map((r) => [r.perMinute, r.level])).toEqual([[10, 10], [10, 5]]);
+    expect(rows.map((r) => [r.words, r.perMinute])).toEqual([[600, 10], [300, 10]]);
   });
 
   it("puts a listed paste into the session whose minutes hold it", () => {
@@ -43,7 +42,6 @@ describe("Kako je rad nastao (PRIKAZ-RADA-GRAF)", () => {
     expect([45, 185, 1440, 3120, 21 * 1440].map(pauseText)).toEqual(["45 min", "3 h 05 min", "1 dan", "2 dana 4 h", "21 dan"]);
   });
 
-
   it("gives each session the typing bursts recorded inside it, with the median gap", () => {
     const rows = sessionRows([s("2026-11-02T13:00:00Z", "2026-11-02T14:00:00Z"), s("2026-11-03T13:00:00Z", "2026-11-03T14:00:00Z")], []);
     const bursts = [
@@ -52,13 +50,6 @@ describe("Kako je rad nastao (PRIKAZ-RADA-GRAF)", () => {
       { gapsMs: [90], recordedAt: "2026-11-05T10:00:00Z" },
     ];
     expect(rhythmOf(rows, bursts)).toEqual([{ bursts: 2, keys: 4, medianGapMs: 250 }, { bursts: 0, keys: 0, medianGapMs: null }]);
-  });
-
-  it("sizes each session on the time axis by its minutes and the room before it by the pause", () => {
-    const rows = sessionRows([s("2026-11-02T13:00:00Z", "2026-11-02T15:00:00Z"), s("2026-11-02T15:30:00Z", "2026-11-02T16:00:00Z"),
-      s("2026-11-05T16:00:00Z", "2026-11-05T17:00:00Z")], []);
-    expect(rows.map((r) => [r.dur, r.gap])).toEqual([[10, 0], [3, 0], [5, 5]]);
-    expect([null, 59, 60, 179, 720, 1440, 2880, 7200, 30_000].map(gapOf)).toEqual([0, 0, 1, 1, 3, 4, 5, 6, 6]);
   });
 
   it("lays the shares out as one bar in the screen's order, leaving out empty kinds", () => {
