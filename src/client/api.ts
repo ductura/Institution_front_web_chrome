@@ -287,7 +287,15 @@ export type ProtocolVersion = "1" | "2";
  * (`errorBody`): the extract declares no error schema, so the caller checks its shape
  * (PIL-K-IZJAVA-VRATA, submission.ts). Closed; any other migration route is unchanged.
  */
-export const MIGRATION_PROTOCOL_ROUTES: ReadonlySet<string> = new Set(["submission.submit-second.post"]);
+export const MIGRATION_PROTOCOL_ROUTES: ReadonlySet<string> = new Set(["submission.submit-second.post", "evidence.commit-four.post"]);
+
+/**
+ * ED-D-VEZA: migration routes whose answers are, by the extract's summary, those of a package route (SRV #1314:
+ * `evidence.commit-four.post` has "the same body, guards, protocols and answers" as `evidence.commit.post`). The extract
+ * declares no error schema for them, so an error keeps its body only when it is exactly one that route declares for the
+ * status, as on the package's path; a 409 `stale_base` with an unknown field is read as nothing.
+ */
+const ANSWERS_AS: ReadonlyMap<string, string> = new Map([["evidence.commit-four.post", "evidence.commit.post"]]);
 
 /** The error body when it is exactly one the contract declares for the status; else undefined. */
 function declaredError(id: string, status: number, bytes: ArrayBuffer): unknown {
@@ -423,7 +431,11 @@ export function createApi(options: ApiOptions = {}) {
       const route = MIGRATION_ROUTES.get(id);
       if (route === undefined) return { ok: false, status: 0, code: "client_rejected" };
       const protocol = options.protocol !== undefined && MIGRATION_PROTOCOL_ROUTES.has(id) ? options.protocol : undefined;
-      return callMigrationRoute(id, route, wire, baseUrl, transport, protocol);
+      const result = await callMigrationRoute(id, route, wire, baseUrl, transport, protocol);
+      const answersAs = ANSWERS_AS.get(id);
+      if (answersAs === undefined || result.ok || !Object.hasOwn(result, "body")) return result;
+      const { body, ...error } = result as unknown as { status: number; body: unknown };
+      return (isDeclaredError(answersAs, error.status, body) ? result : error) as ApiResult<Id>;
     }
     if (MULTIPART.has(id)) return { ok: false, status: 0, code: "client_rejected" };
     const publishedId = id as OperationId;
