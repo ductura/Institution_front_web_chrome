@@ -49,6 +49,8 @@ export const assistantChatHr = {
     rejectAll: "Odbij sve",
     accept: "Prihvati",
     reject: "Odbij",
+    lineBreak: "novi redak",
+    space: "razmak",
     insert: (accepted: number) => `Unesi prihvaćeno u rad (${accepted})`,
     inserted: (n: number) => `Uneseno u rad: ${countHr(n, "izmjena", "izmjene", "izmjena")}.`,
     changed: "Tekst u radu se promijenio otkad ste poslali upit. Označite ga ponovno i pokrenite lekturu.",

@@ -58,6 +58,14 @@ describe("proofreading answer", () => {
     expect(host.querySelector('[role="status"]')?.textContent).toBe(t.count(2, 0, 2));
   });
 
+  it("names a change of spaces or line breaks instead of showing it empty", () => {
+    const host = mount("Grad\nraste.", "Grad raste.");
+    const changes = host.querySelectorAll("[data-change]");
+    expect(changes).toHaveLength(1);
+    expect(changes[0]!.querySelector("del")?.textContent).toBe(t.lineBreak);
+    expect(changes[0]!.querySelector("ins")?.textContent).toBe(t.space);
+  });
+
   it("says when there is nothing to correct", () => {
     const host = mount(SENT, SENT);
     expect(host.querySelector("[data-proofread-none]")?.textContent).toBe(t.none);

@@ -14,11 +14,15 @@ const t = assistantChatHr.proofread;
 
 const stateClass = (d: Decision | undefined) => (d === "accepted" ? styles.hkOk : d === "rejected" ? styles.hkNo : "");
 
+/** A side of a change that is only spaces or line breaks is named, so the change is never shown empty. */
+const Side = ({ text }: { text: string }) =>
+  /\S/.test(text) ? <>{text}</> : <span className={styles.hkWs}>{text.includes("\n") ? t.lineBreak : t.space}</span>;
+
 function Change({ edit, decision, readOnly, onDecide }: { edit: ProofreadEdit; decision: Decision | undefined; readOnly: boolean; onDecide: (d: Decision) => void }) {
   return (
     <span className={`${styles.hk} ${stateClass(decision)}`} data-change={edit.id}>
-      {edit.remove.trim() ? <del>{edit.remove}</del> : null}
-      {edit.insert.trim() ? <ins>{edit.insert}</ins> : null}
+      {edit.remove ? <del><Side text={edit.remove} /></del> : null}
+      {edit.insert ? <ins><Side text={edit.insert} /></ins> : null}
       {readOnly ? null : (
         <>
           <button type="button" aria-pressed={decision === "accepted"} title={t.accept} aria-label={t.accept} onClick={() => onDecide("accepted")}>✓</button>
