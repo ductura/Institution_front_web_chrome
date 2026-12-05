@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { LIVE_SESSIONS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, ACTION_LOG, baseOf, crumbsOf, parentOf, internalRoute, NO_ACCESS, OPERATOR_HOME, OPERATOR_INDEX, PROBLEM_REPORTS, PAGES, pathMatches, publicPage, resolve, routeOf, shellRole, browserRoute, hostRoute } from "./routes";
+import { LIVE_SESSIONS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, ACTION_LOG, INSTITUTION_BRANDING, baseOf, crumbsOf, parentOf, internalRoute, NO_ACCESS, OPERATOR_HOME, OPERATOR_INDEX, PROBLEM_REPORTS, PAGES, pathMatches, publicPage, resolve, routeOf, shellRole, browserRoute, hostRoute } from "./routes";
 
 describe("baseOf and routeOf", () => {
   it("serves the app under /aplikacija only (D-318)", () => {
@@ -258,14 +258,14 @@ describe("the operator's page (WEB-NUZ-OPERATER, NF-7 OA-1)", () => {
   it("is a page of the host, opened in the app, not a public page", () => {
     expect(publicPage(OPERATOR_HOME)).toBeNull();
     expect(internalRoute(`/aplikacija${OPERATOR_HOME}`, "/aplikacija")).toBe(OPERATOR_HOME);
-    // NF-7 OA-3, OA-7 and WEB-OP-SESIJE-UZIVO added the three pages shared with the administrator; nothing else is kept by account kind.
-    expect(PAGES.filter((p) => p.accounts !== undefined).map((p) => p.path)).toEqual([OPERATOR_HOME, ACTION_LOG, PROBLEM_REPORTS, SYSTEM_HEALTH, SYSTEM_EVENTS, SECURITY_KEY, LIVE_SESSIONS]);
+    // NF-7 OA-3, OA-7 and WEB-OP-SESIJE-UZIVO added the four pages shared with the administrator; nothing else is kept by account kind.
+    expect(PAGES.filter((p) => p.accounts !== undefined).map((p) => p.path)).toEqual([OPERATOR_HOME, ACTION_LOG, PROBLEM_REPORTS, INSTITUTION_BRANDING, SYSTEM_HEALTH, SYSTEM_EVENTS, SECURITY_KEY, LIVE_SESSIONS]);
   });
 });
 
 describe("the log of actions, the problem reports and the live sessions (NF-7 OA-3, OA-7, WEB-OP-SESIJE-UZIVO)", () => {
   it("open for the operator and for the faculty's administrator, whatever the shell role", () => {
-    for (const path of [ACTION_LOG, PROBLEM_REPORTS, LIVE_SESSIONS]) {
+    for (const path of [ACTION_LOG, PROBLEM_REPORTS, LIVE_SESSIONS, INSTITUTION_BRANDING]) {
       expect(resolve(path, null, ["network_engineer"])).toMatchObject({ kind: "page", page: { path } });
       expect(resolve(path, "admin", ["institution_admin"])).toMatchObject({ kind: "page", page: { path } });
       expect(resolve(path, "teacher", ["teacher", "network_engineer"])).toMatchObject({ kind: "page", page: { path } });
@@ -275,7 +275,7 @@ describe("the log of actions, the problem reports and the live sessions (NF-7 OA
   });
 
   it("refuse a teacher, a student and an account without a kind, never leading them home", () => {
-    for (const path of [ACTION_LOG, PROBLEM_REPORTS, LIVE_SESSIONS]) {
+    for (const path of [ACTION_LOG, PROBLEM_REPORTS, LIVE_SESSIONS, INSTITUTION_BRANDING]) {
       expect(resolve(path, "teacher", ["teacher"])).toEqual({ kind: "redirect", to: NO_ACCESS });
       expect(resolve(path, "student", ["student"])).toEqual({ kind: "redirect", to: NO_ACCESS });
       expect(resolve(path, null, [])).toEqual({ kind: "redirect", to: NO_ACCESS });

@@ -72,6 +72,7 @@ export const pageLabelsHr = {
   pilotMetrics: "Mjerila pilota",
   actionLog: "Dnevnik radnji",
   problemReports: "Prijave problema",
+  institutionBranding: "Znak ustanove",
   systemHealth: "Stanje sustava",
   systemEvents: "Događaji sustava",
   securityKey: "Sigurnosni ključ",

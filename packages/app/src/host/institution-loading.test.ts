@@ -4,10 +4,20 @@ import { describe, expect, it } from "vitest";
 import { findForbiddenTerms } from "../../../../scripts/forbidden-terms/terms.ts";
 import type { Session } from "../../../../src/client/api.ts";
 import { institutionLoadingContext, institutionLoadingText, entryLoadingText } from "./institution-loading";
-import { institutionBrand } from "./institution-branding";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { brandFromBranding, readInstitutionBranding, type InstitutionBranding } from "./institution-branding";
 import { InstitutionLoading } from "./InstitutionLoading";
 
 const HOME = "/fakultet/demo/zadaci";
+const baseUrl = "https://ductura.example.invalid";
+const HASH = "1913547d874960333601292df4fd16f70b82fa6067764e6cacaa823c4beb3817";
+const demoBranding: InstitutionBranding = {
+  shortLabel: "DEMO", universityNameHr: "Izmišljeno sveučilište", universityNameEn: "Invented University",
+  logo: { url: `/api/v1/institution/branding/logo/${HASH}`, mediaType: "image/png", width: 1, height: 1, sha256: HASH, bytes: 70 },
+  sourceUrl: "https://primjer.invalid/znak.png", permissionNote: "Izmišljena napomena o dopuštenju.", updatedAt: "2026-12-03T09:30:00.000Z",
+};
+const emptyBranding: InstitutionBranding = { shortLabel: null, universityNameHr: null, universityNameEn: null, logo: null, sourceUrl: null, permissionNote: null, updatedAt: null };
 const student: Session = { role: "student", roles: ["student"], displayName: "Izmišljeni student", institution: "Izmišljeni fakultet", institutionSlug: "demo" };
 
 describe("institution loading", () => {
@@ -39,30 +49,46 @@ describe("institution loading", () => {
     }
   });
 
-  it("uses pilot display profiles and neutral fallback, with local logos only", () => {
-    expect(institutionBrand("erf", "hr").mark).toBe("ERF");
-    expect(institutionBrand("fpz", "hr").mark).toBe("FPZ");
-    for (const slug of ["uniri", "unknown", "__proto__", "constructor"]) {
-      expect(institutionBrand(slug, "hr")).toEqual({ mark: "D", university: null, officialLogo: null });
+  it("takes mark, university and logo from the server's answer, and the neutral mark from nothing", () => {
+    const neutral = { mark: "D", university: null, officialLogo: null };
+    expect(brandFromBranding(null, "hr")).toEqual(neutral);
+    expect(brandFromBranding(emptyBranding, "hr")).toEqual(neutral);
+    expect(brandFromBranding(demoBranding, "hr")).toEqual({ mark: "DEMO", university: "Izmišljeno sveučilište", officialLogo: { src: demoBranding.logo!.url, width: 1, height: 1 } });
+    expect(brandFromBranding(demoBranding, "en").university).toBe("Invented University");
+    // A language the server holds no name for shows none, never the other language.
+    expect(brandFromBranding({ ...demoBranding, universityNameEn: null }, "en").university).toBeNull();
+    // A logo address that is not this origin's own, or not under its own hash, is never shown.
+    for (const url of ["https://elsewhere.invalid/x.png", "//elsewhere.invalid/x.png", `/${"0".repeat(64)}`]) {
+      expect(brandFromBranding({ ...demoBranding, logo: { ...demoBranding.logo!, url } }, "hr").officialLogo).toBeNull();
     }
-    expect(institutionBrand("erf", "hr").officialLogo?.src).toBe("/aplikacija/institution-branding/erf.png");
-    expect(institutionBrand("fpz", "hr").officialLogo?.src).toBe("/aplikacija/institution-branding/fpz.png");
-    const context = institutionLoadingContext({ ...student, institutionSlug: "fpz" }, HOME, HOME)!;
-    const html = renderToStaticMarkup(createElement(InstitutionLoading, { context, locale: "hr" }));
-    expect(html).toContain("/aplikacija/institution-branding/fpz.png");
-    expect(html).toContain('data-confirmed="true"');
-    expect(html).not.toContain("https://www.fpz");
   });
 
-  it("names the university per language and never shows Croatian text in English", () => {
-    expect(institutionBrand("fpz", "hr").university).toBe("Sveučilište u Zagrebu");
-    expect(institutionBrand("erf", "en").university).toBe("University of Zagreb");
-    const context = institutionLoadingContext({ ...student, institutionSlug: "erf" }, HOME, HOME)!;
-    const en = renderToStaticMarkup(createElement(InstitutionLoading, { context, locale: "en" }));
-    expect(en).toContain("University of Zagreb");
-    expect(en).not.toContain("Sveučilište u Zagrebu");
-    const hr = renderToStaticMarkup(createElement(InstitutionLoading, { context, locale: "hr" }));
-    expect(hr).toContain("Sveučilište u Zagrebu");
+  it("reads the mark through the shared client and falls back on a refusal, a failure or a wrong shape", async () => {
+    const calls: string[] = [];
+    const fetchImpl = async (url: URL | RequestInfo, init?: RequestInit) => { calls.push(`${init?.method} ${new URL(String(url)).pathname}`); return Response.json(demoBranding); };
+    await expect(readInstitutionBranding({ baseUrl, fetchImpl })).resolves.toEqual(demoBranding);
+    expect(calls).toEqual(["GET /api/v1/institution/branding"]);
+    await expect(readInstitutionBranding({ baseUrl, fetchImpl: async () => Response.json(emptyBranding) })).resolves.toEqual(emptyBranding);
+    for (const status of [401, 403, 503]) {
+      await expect(readInstitutionBranding({ baseUrl, fetchImpl: async () => Response.json({ error: "x" }, { status }) })).resolves.toBeNull();
+    }
+    await expect(readInstitutionBranding({ baseUrl, fetchImpl: async () => { throw new Error("offline"); } })).resolves.toBeNull();
+    await expect(readInstitutionBranding({ baseUrl, fetchImpl: async () => Response.json({ shortLabel: 1 }) })).resolves.toBeNull();
+  });
+
+  it("renders the confirmed institution with the neutral mark and no logo before any answer", () => {
+    const context = institutionLoadingContext({ ...student, institutionSlug: "fpz" }, HOME, HOME)!;
+    const html = renderToStaticMarkup(createElement(InstitutionLoading, { context, locale: "hr" }));
+    expect(html).toContain('data-confirmed="true"');
+    expect(html).toContain("Izmišljeni fakultet");
+    expect(html).not.toContain("<img");
+    expect(html).not.toContain("institution-branding/");
+  });
+
+  it("holds no list of institutions: the slug alone chooses nothing", () => {
+    const source = readFileSync(join(import.meta.dirname, "institution-branding.ts"), "utf8");
+    expect(source).not.toMatch(/(?:erf|fpz)/i);
+    expect(source).not.toContain("Sveučilište u Zagrebu");
   });
 
   it("shows localized role and institution without personal name", () => {
