@@ -225,7 +225,7 @@ export function ConsultSlots({ documentId, role, call, onSessionEnd, now = Date.
             <label>{t.requestLabel}
               <input className={styles.field} type="datetime-local" value={request.draft} disabled={request.busy} onChange={(e) => setRequest((f) => ({ ...f, draft: e.target.value }))} />
             </label>
-            <TextField label={t.topicLabel} hint={max(t.topicHint, TOPIC_MAX)} value={request.topic ?? ""} busy={request.busy}
+            <TextField label={t.topicLabel} hint={max(t.topicHint, TOPIC_MAX)} value={request.topic ?? ""} busy={request.busy} placeholder={t.topicPlaceholder}
               onChange={(e) => setRequest((f) => ({ ...f, topic: e.target.value }))} />
             <Checkbox label={t.attach} hint={t.attachHint} checked={attach.kind !== "off"} disabled={request.busy}
               onChange={(e) => void toggleAttach(e.currentTarget.checked)} />

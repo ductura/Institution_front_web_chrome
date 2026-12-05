@@ -145,4 +145,14 @@ describe("useImageHost", () => {
     expect(view2.element.querySelector("[data-image-status]")!.textContent).toBe(imageHostHr.notFound);
     expect(view2.element.querySelector("[data-image-status]")!.getAttribute("role")).toBe("alert");
   });
+
+  it("shows the resize handle of an image drawn read-only once writing opens", async () => {
+    const content = { type: "doc", content: [{ type: "image", attrs: { attachmentId: "", attachmentSha256: "", widthPercent: 60, align: "center", landscape: false, title: "" } }, { type: "paragraph" }] } as JSONContent;
+    const view = await render(4, fakeApi({}).api, ASSIGNMENT, content);
+    const handle = () => view.element.querySelector<HTMLElement>("[data-image-resize]")!;
+    act(() => { editor!.setEditable(false, false); });
+    expect(handle().hidden).toBe(true);
+    act(() => { editor!.setEditable(true, false); });
+    expect(handle().hidden).toBe(false);
+  });
 });

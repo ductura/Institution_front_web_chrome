@@ -685,6 +685,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
           if (moved !== "done") toast(sentenceMenuHr[moved]);
         }, 0);
       }} /></>} />
+      {/* Prototype index.html 50: Fraze after the convert menu. */}
       {/* ED-101: what still waits in the text, and "Pošalji mentoru" with the list before sending. */}
       <ToolbarCounters editor={editor} assignmentId={assignmentId} />
       {/* ED-34 (P2-9): "Traži" as in the prototype's bar, also on a submitted work; it opens the row Ctrl+F opens. */}

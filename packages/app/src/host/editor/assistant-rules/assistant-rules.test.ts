@@ -48,7 +48,7 @@ describe("ED-09 Pravila za ovaj zadatak", () => {
     for (const read of [null, { kind: "unavailable" } as const, available()]) {
       const out = html(read);
       expect(out).toContain("Alate koje koristite izvan Ducture navedite u izjavi pri predaji.");
-      expect(out).toContain('href="/zadatak/x">Pročitaj obavijest zadatka</a>');
+      expect(out).toContain('href="/zadatak/x">Ponovno otvori obavijest zadatka</a>');
       expect(out).toContain('href="/rad/x/predaja/izjava">Izjava o korištenju alata</a>');
     }
   });
@@ -80,7 +80,7 @@ describe("ED-09 Pravila za ovaj zadatak", () => {
     expect(out).toMatch(/<button type="button"[^>]*aria-haspopup="dialog"[^>]*>Izjava o korištenju alata<\/button>/);
     expect(out).not.toContain(">Izjava o korištenju alata</a>");
     expect(out).toContain('href="/rad/x/predaja/izjava">Uredi izjavu</a>');
-    expect(out).toContain('href="/zadatak/x">Pročitaj obavijest zadatka</a>');
+    expect(out).toContain('href="/zadatak/x">Ponovno otvori obavijest zadatka</a>');
   });
 
   it("reads the notice once per assignment and asks again after a failure", async () => {

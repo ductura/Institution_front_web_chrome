@@ -63,7 +63,7 @@ test("Umetni, Tablica… inserts a table, and the cell bar adds a row to it", as
   await page.locator('[data-editor-chrome] button[data-tool="insert"]').click();
   await page.getByRole("menuitem", { name: "Tablica…", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Tablica", exact: true });
-  await dialog.getByLabel("Naslov (ide iznad tablice)").fill("Izmišljena tablica mlinova");
+  await dialog.getByLabel("Naslov (ide iznad prikaza)").fill("Izmišljena tablica mlinova");
   await dialog.locator("[data-table-cells]").fill("Mlin | Godina\nIzmišljeni mlin | 1901");
   await dialog.getByRole("button", { name: "Umetni" }).click();
   await expect(dialog).toHaveCount(0);

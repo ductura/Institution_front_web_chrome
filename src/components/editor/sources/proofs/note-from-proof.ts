@@ -6,7 +6,7 @@ import { requestRevealSection } from "../../layout-prefs/reveal-section";
 
 export const NOTE_FROM_PROOF_EVENT = "ductura:note-from-proof";
 
-export type NoteFromProof = { readonly sourceId: string; readonly page: string; readonly note: string };
+export type NoteFromProof = { readonly sourceId: string; readonly page: string; readonly note: string; readonly quote?: string };
 
 /** How long a request waits for the notebook to appear (the "Odloženo" section may be hidden in the panel preferences). */
 const PENDING_MS = 5000;

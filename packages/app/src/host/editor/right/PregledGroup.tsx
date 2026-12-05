@@ -23,7 +23,7 @@ import { tiptapToCanonicalV4 } from "../../../../../editor-core/src/editor/inter
 import QuoteReviewCard from "../stem/QuoteReviewCard";
 import type { EvidenceBySource } from "../stem/quote-check";
 import { loadQuoteEvidence, quotedSources } from "./quote-evidence";
-import { onPregledView, takePregledView, type PregledView } from "./pregled-view";
+import { onPregledView, onPregledWholeWork, takePregledView, takePregledWholeWork, type PregledView } from "./pregled-view";
 import { ChangesSinceSend, WorkDigestButton } from "./WorkDigest";
 
 import { countersHr as c, pregledHr as t, thousands } from "./messages.hr";
@@ -60,7 +60,8 @@ export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds
   const [view, setView] = useState<View>(() => takePregledView() ?? "pocetak");
   useEffect(() => onPregledView(setView), []);
   // ED-116: "Popisi prvo pokazuju" in the right panel's settings chooses where the lists open.
-  const [wholeWork, setWholeWork] = useState(listsStartWholeWork);
+  const [wholeWork, setWholeWork] = useState(() => takePregledWholeWork() || listsStartWholeWork());
+  useEffect(() => onPregledWholeWork(() => setWholeWork(true)), []);
   const snapshot = useEditorSnapshot(editor);
   const doc = useMemo(() => (snapshot ? readReviewDoc(snapshot.doc) : null), [snapshot?.doc]); // eslint-disable-line react-hooks/exhaustive-deps
   const uputeCard = upute === undefined ? null : <div data-upute-view="" hidden={view !== "upute"}>{upute}</div>;
@@ -84,6 +85,7 @@ export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds
           <Chip pressed={!wholeWork} onClick={() => setWholeWork(false)}>{t.scopeChapter}</Chip>
           <Chip pressed={wholeWork} onClick={() => setWholeWork(true)}>{t.scopeWork}</Chip>
         </div>
+        {!wholeWork && <Button tone="quiet" data-scope-whole-link="" onClick={() => setWholeWork(true)}>{t.wholeWorkChecks}</Button>}
         {here < 0 && !wholeWork && <p role="status" className="rpwhere">{t.noChapter}</p>}
         {here >= 0 && !wholeWork && <p className="rpwhere" data-scope-where="">{doc.chapters[here]!.number} {doc.chapters[here]!.title}</p>}
       </>}

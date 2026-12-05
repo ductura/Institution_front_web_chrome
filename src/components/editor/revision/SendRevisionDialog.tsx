@@ -39,7 +39,7 @@ export default function SendRevisionDialog({ documentId, summary, post, open, on
         <li>{t.resolved.replace("{n}", String(summary.resolved))}</li>
         <li>{t.open_.replace("{n}", String(summary.stillOpen))}</li>
       </ul>
-      <TextArea label={t.messageLabel} hint={t.messageHint} value={message} busy={busy}
+      <TextArea label={t.messageLabel} hint={t.messageHint} value={message} busy={busy} placeholder={t.messagePlaceholder}
         onChange={(e) => setMessage(e.target.value)} />
       <p>{t.note}</p>
     </Dialog>

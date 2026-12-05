@@ -81,12 +81,12 @@ test.describe("ED-09 Pravila za ovaj zadatak", () => {
   test("an unreadable notice is said honestly, the ways out stay", async ({ page }) => {
     const rules = await openRules(page, { status: 503 });
     await expect(rules.getByText("Pravila zadatka trenutačno se ne mogu učitati.", { exact: false })).toBeVisible();
-    await expect(rules.getByRole("link", { name: "Pročitaj obavijest zadatka" })).toBeVisible();
+    await expect(rules.getByRole("link", { name: "Ponovno otvori obavijest zadatka" })).toBeVisible();
   });
 
   test("the links lead to the notice and to the declaration", async ({ page }) => {
     const rules = await openRules(page);
-    await expect(rules.getByRole("link", { name: "Pročitaj obavijest zadatka" })).toHaveAttribute("href", `/aplikacija/zadatak/${ID}`);
+    await expect(rules.getByRole("link", { name: "Ponovno otvori obavijest zadatka" })).toHaveAttribute("href", `/aplikacija/zadatak/${ID}`);
     // ED-12: in the editor the declaration opens its dialog in place; the full page stays one link away.
     await expect(rules.getByRole("button", { name: "Izjava o korištenju alata" })).toHaveAttribute("aria-haspopup", "dialog");
     await expect(rules.getByRole("link", { name: "Uredi izjavu" })).toHaveAttribute("href", `/aplikacija/rad/${ID}/predaja/izjava`);
@@ -104,7 +104,7 @@ test.describe("ED-09 Pravila za ovaj zadatak", () => {
 
   test("keyboard reaches the notice, the declaration and its page", async ({ page }) => {
     const rules = await openRules(page);
-    const link = rules.getByRole("link", { name: "Pročitaj obavijest zadatka" });
+    const link = rules.getByRole("link", { name: "Ponovno otvori obavijest zadatka" });
     await link.focus();
     await expect(link).toBeFocused();
     await page.keyboard.press("Tab");

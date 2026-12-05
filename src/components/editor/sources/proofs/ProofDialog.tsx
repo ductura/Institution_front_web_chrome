@@ -167,6 +167,8 @@ export function ProofDialog({ state, dispatch, onSave, onCancel, onPdfPage, onFi
         <TextArea label={t.note} value={state.note} readOnly={sending} rows={2}
           error={errors.note === undefined ? undefined : t.noteTooLong.replace("{n}", String(LIMITS.note))}
           onChange={(event) => dispatch({ type: "field", field: "note", value: event.target.value })} />
+        <TextArea label={t.noteQuote} placeholder={t.noteQuoteHint} value={state.noteQuote} readOnly={sending} rows={2}
+          onChange={(event) => dispatch({ type: "field", field: "noteQuote", value: event.target.value })} />
       </div>
     </Dialog>
   );

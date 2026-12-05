@@ -46,11 +46,12 @@ export const assistHr = {
       "Usporedba s literaturom iz teorijskog okvira",
       "Što nalazi znače za pitanje rada",
     ],
+    // Prototype rules.js 102 (REC.zaklju).
     zakljucak: [
-      "Odgovor na pitanje rada",
-      "Jesu li hipoteze potvrđene",
-      "Ograničenja rada",
-      "Što ostaje otvoreno",
+      "Sinteza novim riječima",
+      "Teza u drugoj formulaciji",
+      "Rezultati prema ciljevima",
+      "Ograničenja i otvorena pitanja",
     ],
     drugo: [
       "Na početku: što poglavlje pokazuje",

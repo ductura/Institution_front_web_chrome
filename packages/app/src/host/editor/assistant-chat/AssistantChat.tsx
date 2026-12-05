@@ -14,6 +14,8 @@ import {
 import { createAttachPort, type Attached, type AttachPort } from "./declaration-attach";
 import { assistantChatHr as t } from "./messages.hr";
 import { findPersonalData, removePersonalData, type PersonalDataFinding } from "./personal-data";
+import { quickPromptsFor, withQuickPrompt } from "./quick-prompts";
+import { LITERATURE_PURPOSE, searchLinks } from "./search-links";
 import styles from "./AssistantChat.module.css";
 
 type Banner = "failed" | "busy" | "purpose" | "forbidden" | "disabled" | "limit" | "signedOut";
@@ -86,6 +88,16 @@ function Conversation({ kept, read, open, attach }: { kept: Kept; read: Conversa
           {e.answer === null
             ? <div className={`${styles.m} ${styles.a}`}><b>{t.assistant}</b>{t.noAnswer}</div>
             : <div className={`${styles.m} ${styles.a}`}><b>{t.assistant} · {clockOf(e.answer.at)}</b>{e.answer.text}</div>}
+          {e.answer !== null && kept.purposeKey === LITERATURE_PURPOSE ? (
+            <div className={styles.m}>
+              <p className={styles.muted}>{t.search.title}</p>
+              <div className={styles.row} data-search-links>
+                {searchLinks(exchanges[0]!.question.text).map((l) => (
+                  <a key={l.name} className={styles.btn} href={l.href} target="_blank" rel="noopener">{l.name}</a>
+                ))}
+              </div>
+            </div>
+          ) : null}
         </div>
       )) : null}
       {attach.attached !== null && attach.canChange ? (
@@ -297,6 +309,7 @@ export function AssistantChatView({ assignmentId, scope, readOnly, port, attachP
 
   const tag = prohibited ? t.tag.prohibited : banner === "disabled" || serverOff ? t.tag.disabled : banner === "limit" || serverLimit ? t.tag.limit : summaryOnly ? t.tag.summaryOnly : t.tag.on;
   const newestFirst = [...kept].reverse();
+  const chips = summaryOnly ? [] : quickPromptsFor(purpose ?? "");
   const purposeId = `${ids}-purpose`;
   const promptId = `${ids}-prompt`;
   const errorId = `${ids}-error`;
@@ -335,7 +348,19 @@ export function AssistantChatView({ assignmentId, scope, readOnly, port, attachP
               </select>
             </>}
             <label className={styles.f} htmlFor={promptId}>{summaryOnly ? t.summaryPrompt : t.prompt}</label>
+            {chips.length > 0 ? (
+              <div data-quick-prompts>
+                <p className={styles.muted}>{t.quickTitle}</p>
+                <div className={styles.row}>
+                  {chips.map((c) => (
+                    <button key={c} type="button" className={styles.btn} aria-pressed={draft === c}
+                      onClick={() => { setDraft(withQuickPrompt(draft, c)); setFieldError(false); setPendingKey(null); setPii(null); field.current?.focus(); }}>{c}</button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
             <textarea id={promptId} ref={field} className={styles.ta} rows={4} maxLength={2000} value={draft}
+              placeholder={current === null ? t.promptNew : t.promptMore}
               aria-invalid={fieldError || undefined} aria-describedby={fieldError ? errorId : undefined}
               onChange={(e) => { setDraft(e.target.value); setFieldError(false); setPendingKey(null); setPii(null); }} />
             {fieldError ? <p id={errorId} className={styles.error}>{summaryOnly ? t.summaryTooShort(SUMMARY_MIN_WORDS) : t.empty}</p> : null}

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { FAKE_COMMENTS, fakeCommentsPort } from "./fake-port";
 import {
-  abilities, applyFilters, byRound, countsFor, isNew, openForPrint, printText, repeated, safely, showFilters, statusOf, turnOf,
+  abilities, applyFilters, byRound, countsFor, groupWalkList, isNew, openForPrint, printText, repeated, safely, showFilters, statusOf, turnOf,
   usableSelection, withComment, type Comment,
 } from "./model";
 
@@ -68,6 +68,13 @@ describe("selection, repeats, rounds and print", () => {
     const three = [1, 2, 3].map((i) => ({ ...must, id: `x${i}`, resolved: i === 1 }));
     expect(repeated(three)).toEqual([{ key: "t1", text: must.text, open: 2, total: 3 }]);
     expect(repeated([must, must])).toEqual([]);
+  });
+  it("the group walk lists only the student's open comments of that group, in text order", () => {
+    const three = [1, 2, 3].map((i) => ({ ...must, id: `x${i}`, resolved: i === 1, place: { ...must.place, from: 10 - i, to: 20 - i } }));
+    expect(groupWalkList([...three, question], "t1", "student", false)).toEqual(["x3", "x2"]);
+    expect(groupWalkList(three, "other", "student", false)).toEqual([]);
+    expect(groupWalkList(three, "t1", "teacher", false)).toEqual([]);
+    expect(groupWalkList(three, "t1", "student", true)).toEqual([]);
   });
   it("lists rounds newest first and prints only open comments in text order", () => {
     expect(byRound([must, { ...question, round: 2 }], 2).map((r) => r.round)).toEqual([2, 1]);

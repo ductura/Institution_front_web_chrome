@@ -12,6 +12,7 @@ export const tableImageMessages = {
   landscape: "Položeno",
   landscapeTitle: "U izvozu na položenoj stranici",
   headerFill: "Boja zaglavlja",
+  headerFillShort: "Boja ▾",
   cellFill: "Boja ćelije",
   fillNone: "bez boje",
   merge: "Spoji ćelije",
