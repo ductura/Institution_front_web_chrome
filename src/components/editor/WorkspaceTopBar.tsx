@@ -119,7 +119,13 @@ export function WorkSubmitEntryView({
   const count = before !== null && before > 0 ? before : null;
   const things = count === null ? null : beforeCountText(count);
   // PR-1 (G-1): the whole name on wide screens, "Predaja" up to 640 px; the name read aloud is always the whole one.
-  const label = <><span className={styles.wide}>{t.workspace.submitWork}</span><span className={styles.narrow} aria-hidden="true">{rehearsal.submitShort}</span></>;
+  // When the whole name starts with the short one, "Predaja" is always shown and only the rest is dropped on narrow
+  // screens, so the visible text is always a part of the name (axe label-content-name-mismatch).
+  const whole = t.workspace.submitWork;
+  const short = rehearsal.submitShort;
+  const label = whole.startsWith(short)
+    ? <span><span>{short}</span><span className={styles.wide}>{whole.slice(short.length)}</span></span>
+    : <><span className={styles.wide}>{whole}</span><span className={styles.narrow} aria-hidden="true">{short}</span></>;
   if (readOnly) return null;
   if (inert) return <button type="button" className={`${styles.btn} ${styles.pri}`} aria-disabled="true" aria-label={t.workspace.submitWork}>{label}</button>;
   if (!online) {
@@ -136,7 +142,7 @@ export function WorkSubmitEntryView({
       <a className={`${styles.btn} ${styles.pri}`} href={appHref(base, `/rad/${encodeURIComponent(assignmentId)}/predaja`)}
         aria-label={things === null ? t.workspace.submitWork : `${t.workspace.submitWork}: ${things}`}>
         {label}
-        {count === null ? null : <b className={styles.count} aria-hidden="true">{count}</b>}
+        {count === null ? null : <>{" "}<b className={styles.count} aria-hidden="true">{count}</b><b className={styles.countN} aria-hidden="true" data-count={count} /></>}
       </a>
       {things === null ? null : <span className={styles.note} aria-hidden="true">{things}</span>}
     </span>

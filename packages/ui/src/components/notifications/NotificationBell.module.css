@@ -95,6 +95,10 @@
   mask-image: radial-gradient(circle 11.5px at 24px 1px, transparent 98%, #000 100%);
 }
 
+.badge::after {
+  content: attr(data-count);
+}
+
 .badge {
   position: absolute;
   top: -8px;

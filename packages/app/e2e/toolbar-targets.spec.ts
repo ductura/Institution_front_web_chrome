@@ -143,7 +143,7 @@ test("a row tool folded into Više still opens from there, under Više", async (
   await expect(view).toBeHidden();
   // A plain button folded into Više does what it does on the bar.
   await more.click();
-  await page.getByRole("menu", { name: "Više", exact: true }).getByRole("menuitem", { name: /^Način fokusa\b/u }).click();
+  await page.getByRole("menu", { name: "Više", exact: true }).getByRole("menuitem", { name: /^Mirni način\b/u }).click();
   await expect(page.locator('[data-focus="true"]')).toBeVisible();
 });
 
@@ -225,7 +225,7 @@ test("the wide toolbar uses the prototype groups, colours and real writing comma
   await page.keyboard.press("Enter");
   await expect(editor).toBeFocused();
 
-  const focusMode = surface.getByRole("button", { name: "Način fokusa", exact: true });
+  const focusMode = surface.getByRole("button", { name: "Mirni način", exact: true });
   await focusMode.click();
   await expect(page.locator('[data-focus="true"]')).toBeVisible();
   await page.keyboard.press("Escape");
