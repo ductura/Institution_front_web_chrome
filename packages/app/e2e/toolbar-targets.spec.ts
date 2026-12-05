@@ -143,7 +143,7 @@ test("a row tool folded into Više still opens from there, under Više", async (
   await expect(view).toBeHidden();
   // A plain button folded into Više does what it does on the bar.
   await more.click();
-  await page.getByRole("menu", { name: "Više", exact: true }).getByRole("menuitem", { name: /^Način fokusa\b/u }).click();
+  await page.getByRole("menu", { name: "Više", exact: true }).getByRole("menuitem", { name: /^Mirni način\b/u }).click();
   await expect(page.locator('[data-focus="true"]')).toBeVisible();
 });
 

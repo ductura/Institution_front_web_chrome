@@ -48,7 +48,6 @@
 .submit { display: flex; align-items: center; gap: 8px; }
 .note { color: var(--ink-2); font-size: 12px; white-space: nowrap; }
 /* Prototype `.nf2n`: the count beside "Predaja rada". */
-.count::after { content: attr(data-count); }
 .count {
   display: inline-block; min-width: 18px; margin-left: 6px; padding: 0 5px; border-radius: 999px; background: var(--sheet); color: var(--ink);
   font-size: 11.5px; font-weight: 600; text-align: center; line-height: 18px;
