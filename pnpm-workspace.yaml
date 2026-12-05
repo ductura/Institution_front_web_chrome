@@ -13,3 +13,6 @@ packages:
   - src/app
   - src/lib
   - src/client
+
+overrides:
+  "nanoid@<3": "link:./packages/id-compat"
