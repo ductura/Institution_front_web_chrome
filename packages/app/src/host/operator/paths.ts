@@ -5,3 +5,5 @@ export const PROBLEM_REPORTS = "/operater/prijave-problema";
 export const SYSTEM_HEALTH = "/operater/stanje-sustava";
 export const SYSTEM_EVENTS = "/operater/dogadaji";
 export const SECURITY_KEY = "/operater/sigurnosni-kljuc";
+/** WEB-USTANOVA-ZNAK: the display mark of the institution, for the operator and the administrator accounts. */
+export const INSTITUTION_BRANDING = "/operater/znak-ustanove";

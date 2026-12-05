@@ -77,6 +77,7 @@ export const pageLabelsEn = {
   pilotMetrics: "Pilot measures",
   actionLog: "Log of actions",
   problemReports: "Problem reports",
+  institutionBranding: "Institution mark",
   systemHealth: "System state",
   systemEvents: "System events",
   securityKey: "Security key",
