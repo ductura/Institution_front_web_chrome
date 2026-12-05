@@ -12,6 +12,8 @@ import {
   EVIDENCE_CANONICALIZATION_V2,
   EVIDENCE_HASH_ALGORITHM_V2,
   EVIDENCE_SEGMENT_SCHEMA_V2,
+  EVIDENCE_SEGMENT_SCHEMA_V3,
+  EVIDENCE_SEGMENT_SCHEMA_V4,
   isEvidenceSegmentV2,
   MAX_EVIDENCE_PROFILE_ID_LENGTH,
 } from "./evidence-segment-v2";
@@ -91,6 +93,15 @@ describe("evidence receipt validators", () => {
   it("accept the receipt the server issues", () => {
     expect(isEvidenceReceiptPayloadV1(payload())).toBe(true);
     expect(isSignedEvidenceReceipt(signed())).toBe(true);
+  });
+
+  it("accept a receipt that names the v2, v3 or v4 schema, as the server issues since SRV #1314, and nothing else", () => {
+    for (const schema of [EVIDENCE_SEGMENT_SCHEMA_V2, EVIDENCE_SEGMENT_SCHEMA_V3, EVIDENCE_SEGMENT_SCHEMA_V4]) {
+      expect(isEvidenceReceiptPayloadV1({ ...payload(), evidenceSchema: schema })).toBe(true);
+    }
+    for (const schema of ["ductus-evidence-segment-v1", "ductus-evidence-segment-v5", "DUCTUS-EVIDENCE-SEGMENT-V4", null]) {
+      expect(isEvidenceReceiptPayloadV1({ ...payload(), evidenceSchema: schema })).toBe(false);
+    }
   });
 
   it.each([

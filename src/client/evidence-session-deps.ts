@@ -33,11 +33,14 @@ import { readOnline, type OnlineSource } from "./online-status";
 /** The commit route: its operation and the end of its path. */
 const COMMIT_OPERATION = "evidence.commit.post";
 const COMMIT_ROUTE = "/evidence/commit";
+const COMMIT_FOUR_ROUTE = "/evidence/commit/v4";
 
 /** Whether a request createApi makes goes to the commit route; anything unreadable does not. */
 function isCommitRoute(input: string): boolean {
   try {
-    return new URL(input, "https://route.invalid").pathname.endsWith(COMMIT_ROUTE);
+    const path = new URL(input, "https://route.invalid").pathname;
+    // ED-D-VEZA: a segment with an AI transfer goes to the v4 commit, the same route with the same answers.
+    return path.endsWith(COMMIT_ROUTE) || path.endsWith(COMMIT_FOUR_ROUTE);
   } catch {
     return false;
   }

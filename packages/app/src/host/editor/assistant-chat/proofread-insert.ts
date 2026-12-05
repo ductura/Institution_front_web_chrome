@@ -1,15 +1,35 @@
 // ED-D-PRIHVATI: the accepted proofreading changes put into the work, after the student's click. One transaction,
 // marked as an assistant's text, so the evidence keeps it as an event of its own (never as the student's typing).
-// Not wired into the work page yet: an assistant's text goes in only after the server has checked and recorded
-// the transfer (`work.ai-transfer.post`), which waits for the server to accept evidence segment v4.
+// ED-D-VEZA: when every change is accepted and the corrected text is an exact, contiguous part of the answer, the
+// whole sent text is replaced in one step by that text, so the transaction inserts exactly what the server records
+// (`work.ai-transfer.post`, byte for byte, then `aiTransferText`); the insert waits for that record and carries its
+// link. A partial insert, or one whose text is not part of the answer, goes in without a link.
 import type { Editor } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
 
 import { AI_TRANSFER_META } from "@/editor";
 
-import { acceptedEdits, type Decisions, type ProofreadPart } from "./proofread-hunks";
+import { acceptedEdits, decidable, type Decisions, type ProofreadPart } from "./proofread-hunks";
 
-export type InsertOutcome = "inserted" | "nothing" | "changed";
+export type InsertOutcome = "inserted" | "nothing" | "changed" | "failed";
+
+/** The record the server created for the text a transaction inserts (`work.ai-transfer.post`). */
+export type AiTransferLink = { readonly aiTransferId: string; readonly aiTransferSha256: string };
+
+/** Records a transfer of `text` from the answer `responseId`; null when the server did not record it. */
+export type RecordTransfer = (responseId: string, text: string) => Promise<AiTransferLink | null>;
+
+/** The insert, worked out against the work as it stands now. */
+export type InsertPlan =
+  | { readonly kind: "nothing" | "changed" }
+  | {
+      readonly kind: "ready";
+      /** Changes that go in, as the student counts them. */
+      readonly count: number;
+      /** The exact text the one step inserts, when it may be recorded as a transfer; null goes in without a link. */
+      readonly bindText: string | null;
+      readonly apply: (link: AiTransferLink | null) => void;
+    };
 
 /**
  * Where the sent text is in the work: the one paragraph (text only, no citation, footnote or formula inside)
@@ -44,18 +64,62 @@ const inParagraph = (text: string) => text.replace(/[^\S\n]*\n\s*/g, " ");
 const changes = (e: { from: number; to: number; remove: string; insert: string }, sent: string) =>
   e.insert !== e.remove && !(e.remove === "" && !/\S/.test(e.insert) && (e.from === 0 || e.to === sent.length));
 
-/** Applies the accepted changes to the sent text where it stands in the work, in one transaction. */
-export function insertAccepted(editor: Editor, sent: string, parts: readonly ProofreadPart[], decisions: Decisions): InsertOutcome {
-  const edits = acceptedEdits(parts, decisions).map((e) => ({ ...e, insert: inParagraph(e.insert) })).filter((e) => changes(e, sent));
-  if (edits.length === 0) return "nothing";
+/** Works out the insert of the accepted changes of `sent`, where it stands in the work now. */
+export function planInsert(editor: Editor, sent: string, answer: string, parts: readonly ProofreadPart[], decisions: Decisions): InsertPlan {
+  const accepted = acceptedEdits(parts, decisions);
+  const edits = accepted.map((e) => ({ ...e, insert: inParagraph(e.insert) })).filter((e) => changes(e, sent));
+  if (edits.length === 0) return { kind: "nothing" };
   const start = locateSent(editor.state.doc, sent);
-  if (start === null) return "changed";
-  const tr = editor.state.tr;
-  for (const e of edits) {
-    if (e.insert === "") tr.delete(start + e.from, start + e.to);
-    else tr.insertText(e.insert, start + e.from, start + e.to);
+  if (start === null) return { kind: "changed" };
+  // Each change on its own keeps the marks (bold, italic, link) of the text around it.
+  const eachEdit = (tr: Editor["state"]["tr"]) => {
+    for (const e of edits) {
+      if (e.insert === "") tr.delete(start + e.from, start + e.to);
+      else tr.insertText(e.insert, start + e.from, start + e.to);
+    }
+  };
+  let bindText: string | null = null;
+  if (accepted.length === decidable(parts).length) {
+    let corrected = sent;
+    for (const e of edits) corrected = corrected.slice(0, e.from) + e.insert + corrected.slice(e.to);
+    if (answer.includes(corrected)) bindText = corrected;
   }
-  tr.setMeta(AI_TRANSFER_META, null).scrollIntoView();
-  editor.view.dispatch(tr);
-  return "inserted";
+  const whole = bindText;
+  return {
+    kind: "ready",
+    count: edits.length,
+    bindText,
+    // A linked insert replaces the sent text in one step, so it inserts exactly the recorded text (the marks of
+    // the first character carry over it); an unlinked one goes in change by change.
+    apply: (link) => {
+      const tr = editor.state.tr;
+      if (link !== null && whole !== null) tr.insertText(whole, start, start + sent.length);
+      else eachEdit(tr);
+      tr.setMeta(AI_TRANSFER_META, link).scrollIntoView();
+      editor.view.dispatch(tr);
+    },
+  };
+}
+/**
+ * Puts the accepted changes into the work. A text that may be recorded goes in only after the server recorded it,
+ * with its link; if the server does not record it, nothing goes in. The work is checked again after the record,
+ * since the student may have typed meanwhile.
+ */
+export async function insertAccepted(
+  editor: Editor, sent: string, answer: string, responseId: string | null, parts: readonly ProofreadPart[], decisions: Decisions,
+  record: RecordTransfer | null,
+): Promise<{ readonly outcome: InsertOutcome; readonly count: number }> {
+  const plan = planInsert(editor, sent, answer, parts, decisions);
+  if (plan.kind !== "ready") return { outcome: plan.kind, count: 0 };
+  if (plan.bindText === null || responseId === null || record === null) {
+    plan.apply(null);
+    return { outcome: "inserted", count: plan.count };
+  }
+  const link = await record(responseId, plan.bindText);
+  if (link === null) return { outcome: "failed", count: 0 };
+  if (editor.isDestroyed) return { outcome: "changed", count: 0 };
+  const now = planInsert(editor, sent, answer, parts, decisions);
+  if (now.kind !== "ready" || now.bindText !== plan.bindText) return { outcome: "changed", count: 0 };
+  now.apply(link);
+  return { outcome: "inserted", count: now.count };
 }
