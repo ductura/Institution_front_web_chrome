@@ -85,7 +85,6 @@ export const workFrameMessages = {
   statSessions: (n: number): string => (n % 10 === 1 && n % 100 !== 11 ? "sesija" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "sesije" : "sesija"),
   statDays: (n: number): string => (n % 10 === 1 && n % 100 !== 11 ? "dan" : "dana"),
   statSpeed: "riječi/min",
-  statsLabel: "Rad u brojkama",
   // What the teacher can do, under the curve, as the public page's "Kliknite na krivulju".
   actionChoose: "Kliknite točku na krivulji i otvorite tu sesiju",
   actionReplay: "ili pogledajte cijeli rad u reprodukciji",

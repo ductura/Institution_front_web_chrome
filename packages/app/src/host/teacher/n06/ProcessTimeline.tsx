@@ -77,7 +77,7 @@ export default function ProcessTimeline({ documentId, summary, replayHref }: {
         {SAMPLE_ON && <p className={styles.sample}>{text.timelineSample}</p>}
       </header>
       {sum === null ? <p className={styles.muted}>{text.timelineEmpty}</p> : <>
-        <dl className={styles.stats} aria-label={text.statsLabel}>
+        <dl className={styles.stats}>
           <div><dt>{text.statWriting}</dt><dd><b>{duration(sum.minutes)}</b></dd></div>
           {sum.words !== null && <div><dt>{text.statWords(sum.words)}</dt><dd><Count n={sum.words} /></dd></div>}
           <div><dt>{text.statSessions(rows.length)}</dt><dd><Count n={rows.length} /></dd></div>
@@ -90,7 +90,8 @@ export default function ProcessTimeline({ documentId, summary, replayHref }: {
             <section className={styles.detail} aria-labelledby="odabrana-sesija">
               <header className={styles.detailHead}>
                 <button type="button" className={styles.arrow} onClick={() => step(-1)} disabled={open.index === 0} aria-label={text.prevSession}>‹</button>
-                <div>
+                {/* Announced when the arrows or the curve choose another session. */}
+                <div aria-live="polite">
                   <h3 id="odabrana-sesija">{text.sessionOf(open.index + 1, rows.length)}</h3>
                   <p>{open.day}, {open.time}</p>
                 </div>
