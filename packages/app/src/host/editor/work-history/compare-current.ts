@@ -1,0 +1,75 @@
+// The student's comparison of one saved version with the text now in the editor. Both sides are plain
+// blocks of text (the version through versionText, the editor through its own JSON), compared here by
+// one longest-common-run pass over blocks and then over words; the server is only asked for the old text.
+import type { DiffPart } from "@ductura/ui";
+
+import type { TextBlock } from "../../student/time-machine/model";
+
+export type CurrentComparison = { readonly parts: readonly DiffPart[]; readonly changed: boolean };
+
+const words = (text: string): string[] => text.split(/\s+/).filter((w) => w !== "");
+
+/** Word-level parts of one block pair: the words that stay, then the ones that go or come, joined with single spaces. */
+function wordParts(before: string, after: string): DiffPart[] {
+  const a = words(before), b = words(after);
+  const parts: DiffPart[] = [];
+  const push = (kind: DiffPart["kind"], text: string) => {
+    if (parts.length > 0) parts.push({ kind: "same", text: " " });
+    parts.push({ kind, text });
+  };
+  let i = 0, j = 0;
+  for (const [ai, bi] of [...anchors(a, b), [a.length, b.length] as [number, number]]) {
+    for (; i < ai; i++) push("removed", a[i]!);
+    for (; j < bi; j++) push("added", b[j]!);
+    if (ai < a.length) push("same", a[ai]!);
+    i = ai + 1;
+    j = bi + 1;
+  }
+  return parts;
+}
+
+/** Which blocks of `a` and `b` keep their exact text, as pairs of indexes in order (longest common run). */
+function anchors(a: readonly string[], b: readonly string[]): [number, number][] {
+  const dp = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0));
+  for (let i = a.length - 1; i >= 0; i--) {
+    for (let j = b.length - 1; j >= 0; j--) dp[i]![j] = a[i] === b[j] ? dp[i + 1]![j + 1]! + 1 : Math.max(dp[i + 1]![j]!, dp[i]![j + 1]!);
+  }
+  const out: [number, number][] = [];
+  let i = 0, j = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) { out.push([i++, j++]); continue; }
+    if (dp[i + 1]![j]! >= dp[i]![j + 1]!) i++; else j++;
+  }
+  return out;
+}
+
+/** The old blocks against the current ones: whole equal blocks as they are, the blocks between them by word. */
+export function compareWithCurrent(old: readonly TextBlock[], current: readonly TextBlock[]): CurrentComparison {
+  const before = old.map((b) => b.text), after = current.map((b) => b.text);
+  const blocks: DiffPart[][] = [];
+  let changed = false;
+  const between = (from: number, to: number, fromNow: number, toNow: number) => {
+    const removed = before.slice(from, to), added = after.slice(fromNow, toNow);
+    for (let k = 0; k < Math.max(removed.length, added.length); k++) {
+      const was = removed[k], now = added[k];
+      changed = true;
+      if (was !== undefined && now !== undefined) blocks.push(wordParts(was, now));
+      else if (was !== undefined) blocks.push([{ kind: "removed", text: was }]);
+      else if (now !== undefined) blocks.push([{ kind: "added", text: now }]);
+    }
+  };
+  let i = 0, j = 0;
+  for (const [ai, bi] of anchors(before, after)) {
+    between(i, ai, j, bi);
+    blocks.push([{ kind: "same", text: before[ai]! }]);
+    i = ai + 1;
+    j = bi + 1;
+  }
+  between(i, before.length, j, after.length);
+  const parts: DiffPart[] = [];
+  blocks.forEach((block, index) => {
+    if (index > 0) parts.push({ kind: "same", text: "\n" });
+    parts.push(...block);
+  });
+  return { parts, changed };
+}
