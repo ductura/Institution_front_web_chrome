@@ -128,7 +128,7 @@ jobs:
       # INT-10: isporučeni host je packages/app (`pnpm build` i `pnpm start` u
       # korijenu idu na @ductura/app), ne Next u src/app.
       # app-build builds with the fake server URL of the e2e (http://127.0.0.1:9),
-      # which `next build` bakes into the rewrites of three files in .next. The
+      # which `next build` bakes into the rewrites in .next/routes-manifest.json. The
       # stack's server is :4000, so the URL is replaced there; the step fails if
       # the marker is missing or still present. OIDC_ISSUER is read when
       # `next start` runs (src/middleware.ts), so it needs no patch.
