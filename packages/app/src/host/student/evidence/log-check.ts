@@ -1,7 +1,9 @@
 // EVID-KLIJENT-PROVJERA-WEB: one check of a submission receipt against the institution's evidence
 // log, done in the browser (RFC 9162). The server's answers are only data: the size and root come
 // from the signed note, every proof is checked here, and the last checkpoint this browser saw is
-// kept (per evidence domain, which the signed receipt names) so a later log must extend it.
+// kept (per evidence domain, which the signed receipt names) so a later log must extend it. The
+// `day` of a checkpoint is not in the signed text: it only ever decides "not yet" against "left
+// out" when this browser holds nothing signed that decides it, and it is never shown as a fact.
 // The transport and the store are passed in; a refused or malformed answer is "unavailable",
 // never "verified".
 import migrationContracts from "../../../../../../src/client/migration-contracts.generated.json" with { type: "json" };
@@ -16,7 +18,14 @@ export type LogAnswer = { readonly ok: true; readonly status: number; readonly b
 export type LogCall = (id: LogOperation, query: Readonly<Record<string, string>> | undefined) => Promise<LogAnswer>;
 
 /** The last checkpoint this browser accepted for one evidence domain. */
-export type KeptCheckpoint = { readonly origin: string; readonly treeSize: number; readonly rootHash: string; readonly day: string };
+export type KeptCheckpoint = {
+  readonly origin: string;
+  readonly treeSize: number;
+  readonly rootHash: string;
+  readonly day: string;
+  /** Receipt digests this browser already proved in the domain's log (newest last, at most PROVEN_MAX). */
+  readonly proven: readonly string[];
+};
 export type CheckpointStore = {
   readonly read: (domain: string) => KeptCheckpoint | null;
   readonly write: (domain: string, kept: KeptCheckpoint) => void;
@@ -26,7 +35,7 @@ export type CheckpointStore = {
 export type LogProblem = "receipt" | "receiptKey" | "checkpoint" | "inclusion" | "consistency";
 
 export type LogCheck =
-  | { readonly kind: "verified"; readonly day: string; readonly continued: boolean }
+  | { readonly kind: "verified"; readonly continued: boolean }
   | { readonly kind: "pending" }
   | { readonly kind: "problem"; readonly part: LogProblem }
   | { readonly kind: "unsupported" }
@@ -35,6 +44,9 @@ export type LogCheck =
 
 const schemaOf = (id: LogOperation) => migrationContracts[id].responses["200"].content["application/json"].schema as Schema;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const HEX64 = /^[0-9a-f]{64}$/;
+/** How many proven receipt digests are kept per domain. */
+export const PROVEN_MAX = 64;
 
 class Stop {
   constructor(readonly result: LogCheck) {}
@@ -70,17 +82,26 @@ function dayBefore(day: string): string {
 }
 
 /**
- * A receipt not found in the newest checkpoint: still to come while its day is not yet in a
- * checkpoint, a problem when a checkpoint of its day or later exists and leaves it out.
+ * A receipt not found in the newest checkpoint. When this browser kept a checkpoint of the domain,
+ * the newest must extend it first (a smaller or forked log is a consistency problem), and a receipt
+ * this browser already proved must stay in the log: a 404 for it is an inclusion problem. Only
+ * without such signed ground does the unsigned `day` decide: a checkpoint of a later day than the
+ * receipt's that leaves it out is a problem; the receipt's own day gets one day of grace (a receipt
+ * signed just before midnight UTC may enter the log after that day's checkpoint).
  */
-async function notFound(call: LogCall, keys: readonly Bytes[], signedDay: string, today: string): Promise<LogCheck> {
+async function notFound(
+  call: LogCall, keys: readonly Bytes[], kept: KeptCheckpoint | null, digest: string, signedDay: string, today: string,
+): Promise<LogCheck> {
+  const proven = kept?.proven.includes(digest) === true;
   const newest = await read(call, "evidence.log-consistency.get", { firstSize: "0" });
   if (newest.status === 200) {
     const checkpoint = (newest.body as { checkpoint: Checkpoint }).checkpoint;
-    await signedNote(checkpoint, keys);
-    return checkpoint.day >= signedDay ? { kind: "problem", part: "inclusion" } : { kind: "pending" };
+    const note = await signedNote(checkpoint, keys);
+    if (kept !== null) await extendsKept(call, keys, kept, note, checkpoint.day, checkpoint.note);
+    if (proven) return { kind: "problem", part: "inclusion" };
+    return checkpoint.day > signedDay ? { kind: "problem", part: "inclusion" } : { kind: "pending" };
   }
-  if (newest.status !== 404) return { kind: "unavailable" };
+  if (newest.status !== 404 || proven) return { kind: "unavailable" };
   // No checkpoint in the server's window: a receipt of today or yesterday waits for its day to close.
   return signedDay >= dayBefore(today) ? { kind: "pending" } : { kind: "unavailable" };
 }
@@ -127,8 +148,9 @@ export async function checkReceiptInLog(receipt: unknown, deps: CheckDeps): Prom
     const domain = payload.evidenceDomainId;
     if (!DAY.test(signedDay) || typeof domain !== "string" || domain === "") return { kind: "problem", part: "receipt" };
 
+    const kept = deps.store.read(domain);
     const inclusion = await read(deps.call, "evidence.log-inclusion.get", { digest: receiptCheck.digest });
-    if (inclusion.status === 404) return await notFound(deps.call, keys, signedDay, deps.now().toISOString().slice(0, 10));
+    if (inclusion.status === 404) return await notFound(deps.call, keys, kept, receiptCheck.digest, signedDay, deps.now().toISOString().slice(0, 10));
     if (inclusion.status !== 200) return { kind: "unavailable" };
     const proof = inclusion.body as { checkpoint: Checkpoint; leafIndex: number; auditPath: string[] };
     const note = await signedNote(proof.checkpoint, keys);
@@ -137,12 +159,13 @@ export async function checkReceiptInLog(receipt: unknown, deps: CheckDeps): Prom
       return { kind: "problem", part: "inclusion" };
     }
 
-    const kept = deps.store.read(domain);
     if (kept !== null) await extendsKept(deps.call, keys, kept, note, proof.checkpoint.day, proof.checkpoint.note);
-    if (kept === null || note.treeSize > kept.treeSize) {
-      deps.store.write(domain, { origin: note.origin, treeSize: note.treeSize, rootHash: bytesToHex(note.rootHash), day: proof.checkpoint.day });
-    }
-    return { kind: "verified", day: proof.checkpoint.day, continued: kept !== null };
+    const proven = [...(kept?.proven ?? []).filter((d) => d !== receiptCheck.digest), receiptCheck.digest].slice(-PROVEN_MAX);
+    const newer = kept === null || note.treeSize > kept.treeSize;
+    deps.store.write(domain, newer
+      ? { origin: note.origin, treeSize: note.treeSize, rootHash: bytesToHex(note.rootHash), day: proof.checkpoint.day, proven }
+      : { ...kept, proven });
+    return { kind: "verified", continued: kept !== null };
   } catch (error) {
     return error instanceof Stop ? error.result : { kind: "unavailable" };
   }
@@ -153,12 +176,14 @@ const STORE_KEY = "ductura.evidence-log.kept.v1";
 function isKept(value: unknown): value is KeptCheckpoint {
   const v = value as KeptCheckpoint | null;
   return typeof v === "object" && v !== null && typeof v.origin === "string" && Number.isSafeInteger(v.treeSize) && v.treeSize >= 0 &&
-    typeof v.rootHash === "string" && hexToBytes(v.rootHash) !== null && typeof v.day === "string" && DAY.test(v.day);
+    typeof v.rootHash === "string" && hexToBytes(v.rootHash) !== null && typeof v.day === "string" && DAY.test(v.day) &&
+    Array.isArray(v.proven) && v.proven.length <= PROVEN_MAX && v.proven.every((d) => typeof d === "string" && HEX64.test(d));
 }
 
 /**
- * The kept checkpoints in the browser's local storage: public data only (sizes and roots of signed
- * notes). Unreadable storage keeps nothing; a kept entry is never lowered by this store's user.
+ * The kept checkpoints in the browser's local storage: sizes and roots of signed notes and the
+ * digests of receipts already proved (no names, no text). Unreadable storage keeps nothing; a kept
+ * entry is never lowered by this store's user.
  */
 export function browserCheckpointStore(storage: () => Storage | undefined = () => globalThis.localStorage): CheckpointStore {
   const all = (): Record<string, unknown> => {

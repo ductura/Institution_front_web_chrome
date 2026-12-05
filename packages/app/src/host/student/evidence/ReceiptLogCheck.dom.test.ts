@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { ReceiptRead } from "../../../../../../src/components/predaja/ReceiptPanel";
 import ReceiptScreen from "../submission/receipt/ReceiptScreen";
-import ReceiptLogCheck, { dayText, resultLines } from "./ReceiptLogCheck";
+import ReceiptLogCheck, { resultLines } from "./ReceiptLogCheck";
 import type { LogCheck } from "./log-check";
 import { logCheckText as t } from "./messages.hr";
 
@@ -36,14 +36,14 @@ async function press(el: HTMLElement) {
 
 describe("ReceiptLogCheck", () => {
   it("checks only when asked, with the receipt it was given", async () => {
-    const check = vi.fn(async (): Promise<LogCheck> => ({ kind: "verified", day: "2026-12-04", continued: false }));
+    const check = vi.fn(async (): Promise<LogCheck> => ({ kind: "verified", continued: false }));
     const el = mount(createElement(ReceiptLogCheck, { receipt: { demo: 1 }, check }));
     expect(check).not.toHaveBeenCalled();
     expect(result(el).textContent).toBe("");
     await press(el);
     expect(check).toHaveBeenCalledWith({ demo: 1 });
     expect(result(el).getAttribute("role")).toBe("status");
-    expect(result(el).textContent).toContain("4. 12. 2026.");
+    expect(result(el).textContent).toContain(t.verified);
     expect(result(el).textContent).toContain(t.first);
     expect(button(el).textContent).toContain(t.again);
   });
@@ -65,11 +65,10 @@ describe("ReceiptLogCheck", () => {
 
   it("has words for every result", () => {
     const all: LogCheck[] = [
-      { kind: "verified", day: "2026-01-09", continued: true }, { kind: "pending" }, { kind: "unsupported" }, { kind: "unavailable" },
+      { kind: "verified", continued: true }, { kind: "pending" }, { kind: "unsupported" }, { kind: "unavailable" },
       ...(["receipt", "receiptKey", "checkpoint", "inclusion", "consistency"] as const).map((part) => ({ kind: "problem", part }) as LogCheck),
     ];
     for (const r of all) for (const line of resultLines(r)) expect(line.trim().length).toBeGreaterThan(10);
-    expect(dayText("2026-01-09")).toBe("9. 1. 2026.");
   });
 
   it("is on the receipt page of a signed receipt", () => {

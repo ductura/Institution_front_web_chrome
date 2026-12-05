@@ -66,8 +66,8 @@ describe("checkReceiptInLog", () => {
   it("verifies a receipt in the newest checkpoint and keeps that checkpoint for the evidence domain", async () => {
     const { server, mine } = await setup();
     const store = memoryStore();
-    expect(await checkReceiptInLog(mine.envelope, deps(callOf(server), store))).toEqual({ kind: "verified", day: "2026-12-04", continued: false });
-    expect(store.kept[DOMAIN]).toMatchObject({ origin: ORIGIN, treeSize: 9, day: "2026-12-04" });
+    expect(await checkReceiptInLog(mine.envelope, deps(callOf(server), store))).toEqual({ kind: "verified", continued: false });
+    expect(store.kept[DOMAIN]).toMatchObject({ origin: ORIGIN, treeSize: 9, day: "2026-12-04", proven: [mine.digest] });
   });
 
   it("checks that a later checkpoint extends the kept one and keeps the later one", async () => {
@@ -78,7 +78,7 @@ describe("checkReceiptInLog", () => {
     expect(store.kept[DOMAIN]?.treeSize).toBe(7);
     server.days.push({ day: "2026-12-04", size: 9 });
     server.calls.length = 0;
-    expect(await checkReceiptInLog(mine.envelope, deps(callOf(server), store))).toEqual({ kind: "verified", day: "2026-12-04", continued: true });
+    expect(await checkReceiptInLog(mine.envelope, deps(callOf(server), store))).toEqual({ kind: "verified", continued: true });
     expect(server.calls).toContain("evidence.log-consistency.get");
     expect(store.kept[DOMAIN]?.treeSize).toBe(9);
   });
@@ -97,7 +97,7 @@ describe("checkReceiptInLog", () => {
 
   it("finds a log smaller than the kept one, a kept root of the same size that differs and another origin", async () => {
     const { server, mine } = await setup();
-    const kept = (k: Partial<KeptCheckpoint>) => memoryStore({ [DOMAIN]: { origin: ORIGIN, treeSize: 9, rootHash: "00".repeat(32), day: "2026-12-04", ...k } });
+    const kept = (k: Partial<KeptCheckpoint>) => memoryStore({ [DOMAIN]: { origin: ORIGIN, treeSize: 9, rootHash: "00".repeat(32), day: "2026-12-04", proven: [], ...k } });
     server.days = server.days.slice(0, 1);
     expect(await checkReceiptInLog(mine.envelope, deps(callOf(server), kept({ treeSize: 12 })))).toEqual({ kind: "problem", part: "consistency" });
     expect(await checkReceiptInLog(mine.envelope, deps(callOf(server), kept({ treeSize: 7 })))).toEqual({ kind: "problem", part: "consistency" });
@@ -132,16 +132,45 @@ describe("checkReceiptInLog", () => {
     expect(server.calls).not.toContain("evidence.log-inclusion.get");
   });
 
-  it("waits for a receipt whose day has no checkpoint yet, and says when a checkpoint of its day leaves it out", async () => {
+  it("waits for a receipt whose day has no checkpoint yet, and says when a checkpoint of a later day leaves it out", async () => {
     const { server } = await setup();
     const today = await receipt(server.key, "2026-12-05T09:00:00.000000Z", "2");
     expect(await checkReceiptInLog(today.envelope, deps(callOf(server), memoryStore()))).toEqual({ kind: "pending" });
-    const left = await receipt(server.key, "2026-12-04T09:00:00.000000Z", "3");
+    // Signed just before midnight UTC of the newest checkpoint's day: it may enter the log after that checkpoint.
+    const late = await receipt(server.key, "2026-12-04T23:59:59.900000Z", "5");
+    expect(await checkReceiptInLog(late.envelope, deps(callOf(server), memoryStore()))).toEqual({ kind: "pending" });
+    const left = await receipt(server.key, "2026-12-03T09:00:00.000000Z", "3");
     expect(await checkReceiptInLog(left.envelope, deps(callOf(server), memoryStore()))).toEqual({ kind: "problem", part: "inclusion" });
     server.days = [];
     expect(await checkReceiptInLog(today.envelope, deps(callOf(server), memoryStore()))).toEqual({ kind: "pending" });
     const old = await receipt(server.key, "2026-11-20T09:00:00.000000Z", "4");
     expect(await checkReceiptInLog(old.envelope, deps(callOf(server), memoryStore()))).toEqual({ kind: "unavailable" });
+  });
+
+  it("never calls a proved receipt pending: a rewritten tail with an earlier day, a smaller log or a 404 for it are problems", async () => {
+    const proved = async () => {
+      const { server, mine, others } = await setup();
+      const store = memoryStore();
+      expect((await checkReceiptInLog(mine.envelope, deps(callOf(server), store))).kind).toBe("verified");
+      return { server, mine, others, store };
+    };
+    // The tail is rewritten without the student's receipt, re-signed, and the newest checkpoint claims an earlier day.
+    const rewritten = await proved();
+    rewritten.server.digests[6] = rewritten.others[8]!;
+    rewritten.server.days = [{ day: "2026-12-02", size: 9 }];
+    expect(await checkReceiptInLog(rewritten.mine.envelope, deps(callOf(rewritten.server), rewritten.store))).toEqual({ kind: "problem", part: "consistency" });
+    // The log is cut back before the receipt.
+    const cut = await proved();
+    cut.server.days = [{ day: "2026-12-02", size: 5 }];
+    expect(await checkReceiptInLog(cut.mine.envelope, deps(callOf(cut.server), cut.store))).toEqual({ kind: "problem", part: "consistency" });
+    // The log still extends the kept one, but the server answers 404 for the proved receipt.
+    const hidden = await proved();
+    const lying = callOf(hidden.server, (id, a) => (id === "evidence.log-inclusion.get" ? { ok: false, status: 404 } : a));
+    expect(await checkReceiptInLog(hidden.mine.envelope, deps(lying, hidden.store))).toEqual({ kind: "problem", part: "inclusion" });
+    // No checkpoint at all any more: not pending for a proved receipt.
+    hidden.server.days = [];
+    expect(await checkReceiptInLog(hidden.mine.envelope, deps(callOf(hidden.server), hidden.store))).toEqual({ kind: "unavailable" });
+    expect(hidden.store.kept[DOMAIN]?.treeSize).toBe(9);
   });
 
   it("is unavailable on a refused or malformed answer, signed out on 401 and unsupported without Ed25519", async () => {
@@ -158,7 +187,7 @@ describe("checkReceiptInLog", () => {
 });
 
 describe("browserCheckpointStore", () => {
-  const kept: KeptCheckpoint = { origin: ORIGIN, treeSize: 9, rootHash: "ab".repeat(32), day: "2026-12-04" };
+  const kept: KeptCheckpoint = { origin: ORIGIN, treeSize: 9, rootHash: "ab".repeat(32), day: "2026-12-04", proven: ["cd".repeat(32)] };
   const memory = () => {
     const items = new Map<string, string>();
     return { getItem: (k: string) => items.get(k) ?? null, setItem: (k: string, v: string) => { items.set(k, v); } } as unknown as Storage;
@@ -173,6 +202,8 @@ describe("browserCheckpointStore", () => {
     expect(store.read("drugi")?.treeSize).toBe(2);
     expect(store.read("__proto__")).toBeNull();
     storage.setItem("ductura.evidence-log.kept.v1", JSON.stringify({ [DOMAIN]: { ...kept, rootHash: "x" } }));
+    expect(store.read(DOMAIN)).toBeNull();
+    storage.setItem("ductura.evidence-log.kept.v1", JSON.stringify({ [DOMAIN]: { ...kept, proven: ["x"] } }));
     expect(store.read(DOMAIN)).toBeNull();
     storage.setItem("ductura.evidence-log.kept.v1", "{");
     expect(store.read(DOMAIN)).toBeNull();

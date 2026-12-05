@@ -20,16 +20,11 @@ export type ReceiptLogCheckProps = {
 const realCheck = (receipt: unknown) =>
   checkReceiptInLog(receipt, { call: apiLogCall(), store: browserCheckpointStore(), now: () => new Date() });
 
-/** "2026-12-04" as "4. 12. 2026." */
-export function dayText(day: string): string {
-  const [y, m, d] = day.split("-");
-  return `${Number(d)}. ${Number(m)}. ${y}.`;
-}
-
 /** The lines that say one result; a problem always ends with what the student can do. */
 export function resultLines(result: LogCheck): readonly string[] {
   switch (result.kind) {
-    case "verified": return [t.verified.replace("{day}", dayText(result.day)), result.continued ? t.continued : t.first];
+    // The checkpoint's day is not signed, so it is not stated as a fact.
+    case "verified": return [t.verified, result.continued ? t.continued : t.first];
     case "pending": return [t.pending];
     case "problem": return [t[result.part], t.problemNext];
     case "unsupported": return [t.unsupported];
