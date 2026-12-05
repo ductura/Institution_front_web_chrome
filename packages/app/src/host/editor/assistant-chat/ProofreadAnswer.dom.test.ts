@@ -88,4 +88,50 @@ describe("proofreading answer", () => {
     expect(host.querySelectorAll("[data-change]")).toHaveLength(2);
     expect(host.querySelectorAll("button")).toHaveLength(0);
   });
+
+  it("keeps the same hooks when the answer stops or starts having changes", () => {
+    const host = mount(SENT, ANSWER);
+    act(() => root?.render(h(ProofreadAnswer, { sent: SENT, answer: SENT, readOnly: false })));
+    expect(host.querySelector("[data-proofread-none]")).not.toBeNull();
+    act(() => root?.render(h(ProofreadAnswer, { sent: SENT, answer: ANSWER, readOnly: false })));
+    expect(host.querySelectorAll("[data-change]")).toHaveLength(2);
+  });
+
+  describe("putting the accepted changes into the work", () => {
+    type Answer = { outcome: "inserted" | "failed" | "changed" | "nothing"; count: number };
+    const mountInsert = (onInsert: () => Promise<Answer>) => {
+      const host = document.createElement("div");
+      document.body.append(host);
+      root = createRoot(host);
+      act(() => root?.render(h(ProofreadAnswer, { sent: SENT, answer: ANSWER, readOnly: false, onInsert })));
+      click(button(host, t.acceptAll));
+      return host;
+    };
+    const insertButton = (host: HTMLElement) => host.querySelector<HTMLButtonElement>("[data-proofread-insert]")!;
+
+    it("a quick double click while the first call waits sends one request", async () => {
+      let finish: (a: Answer) => void = () => {};
+      const calls: number[] = [];
+      const host = mountInsert(() => { calls.push(1); return new Promise<Answer>((r) => { finish = r; }); });
+      // Both clicks land before React re-renders the disabled button.
+      act(() => { insertButton(host).click(); insertButton(host).click(); });
+      expect(calls).toHaveLength(1);
+      expect(insertButton(host).disabled).toBe(true);
+      expect(insertButton(host).getAttribute("aria-busy")).toBe("true");
+      await act(async () => { finish({ outcome: "inserted", count: 2 }); });
+      expect(calls).toHaveLength(1);
+      expect(host.querySelector("[data-proofread-done]")?.textContent).toBe(t.inserted(2));
+    });
+
+    it("a request that throws unlocks the button and says it failed", async () => {
+      let calls = 0;
+      const host = mountInsert(async () => { calls += 1; throw new Error("mreža"); });
+      await act(async () => { insertButton(host).click(); });
+      expect(host.querySelector('[role="alert"]')?.textContent).toBe(t.failed);
+      expect(insertButton(host).disabled).toBe(false);
+      expect(insertButton(host).getAttribute("aria-busy")).toBe("false");
+      await act(async () => { insertButton(host).click(); });
+      expect(calls).toBe(2);
+    });
+  });
 });

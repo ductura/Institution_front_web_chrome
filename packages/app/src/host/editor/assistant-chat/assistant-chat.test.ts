@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { AssistantChatView } from "./AssistantChat";
 import {
   SHOWN,
-  PURPOSE_CATALOG_VERSION, SUMMARY_MIN_WORDS, SUMMARY_PURPOSE, summaryOnlyOf, wordCount, askablePurposes, createAssistantPort, exchangesOf, heldChat, keepConversation, keptConversations, mergeConversations, requestsLeft, titleOf,
+  PURPOSE_CATALOG_VERSION, SUMMARY_MIN_WORDS, SUMMARY_PURPOSE, summaryOnlyOf, wordCount, askablePurposes, createAssistantPort, exchangesOf, heldChat, keepConversation, keptConversations, mergeConversations, requestsLeft, titleOf, transferRecorder,
   type AssistantPort, type Message,
 } from "./assistant-chat";
 import { assistantChatHr } from "./messages.hr";
@@ -80,8 +80,8 @@ describe("ED-10 Asistent: the record", () => {
     ] } })) as never;
     const port = createAssistantPort(async () => json({}), call);
     expect(await port.read(CONV)).toEqual({ kind: "ok", messages: [
-      { seq: 1, role: "you", text: "Pitanje", at: "2026-11-24T10:00:00.000Z" },
-      { seq: 2, role: "assistant", text: "Odgovor", at: "2026-11-24T10:00:05.000Z" },
+      { id: REQ, seq: 1, role: "you", text: "Pitanje", at: "2026-11-24T10:00:00.000Z" },
+      { id: RESP, seq: 2, role: "assistant", text: "Odgovor", at: "2026-11-24T10:00:05.000Z" },
     ] });
     expect(await port.read("nije-id")).toEqual({ kind: "unavailable" });
   });
@@ -215,5 +215,30 @@ describe("F4-EDI-R04 Asistent: server reads", () => {
     expect(mergeConversations([], [b])).toEqual([b]);
     const many = Array.from({ length: SHOWN + 2 }, (_, i) => ({ id: `${String(i).padStart(8, "0")}-0000-4000-8000-000000000000`, purposeKey: "formatting" }));
     expect(mergeConversations(many, [])).toEqual(many.slice(-SHOWN));
+  });
+});
+
+describe("ED-D-VEZA: the transfer record", () => {
+  const DOC = "5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b";
+  const RESPONSE = "6f7a8b9c-0d1e-4f2a-8b3c-4d5e6f7a8b9c";
+  it("asks the server to record the exact text, and gives the link it returns", async () => {
+    const asked: unknown[] = [];
+    const record = transferRecorder(DOC, (async (id: string, input: unknown) => {
+      asked.push([id, input]);
+      return { ok: true, status: 201, body: { aiTransferId: RESPONSE, aiTransferSha256: "a".repeat(64), record: {} } };
+    }) as never);
+    expect(await record(RESPONSE, " Točno ovako.\n")).toEqual({ aiTransferId: RESPONSE, aiTransferSha256: "a".repeat(64) });
+    expect(asked).toEqual([["work.ai-transfer.post", { params: { documentId: DOC }, query: undefined, body: { responseId: RESPONSE, text: " Točno ovako.\n" } }]]);
+  });
+  it("gives no link when the server refuses or cannot be reached", async () => {
+    expect(await transferRecorder(DOC, (async () => ({ ok: false, status: 422, code: "invalid_input" })) as never)(RESPONSE, "x")).toBeNull();
+    expect(await transferRecorder(DOC, (async () => { throw new Error("mreža"); }) as never)(RESPONSE, "x")).toBeNull();
+  });
+  it("keeps the answer's id and its text as the server sent it", async () => {
+    const call = (async () => ({ ok: true, status: 200, body: { conversationId: RESPONSE, messages: [
+      { seq: 1, id: RESPONSE, requestId: RESPONSE, role: "provider_response", content: " Odgovor.\n", contentSha256: "b".repeat(64), createdAt: "2026-12-05T10:00:00Z", requestState: "completed" },
+    ] } })) as never;
+    const read = await createAssistantPort(async () => new Response("{}"), call).read(RESPONSE);
+    expect(read.kind === "ok" ? read.messages.map((m) => [m.id, m.text]) : null).toEqual([[RESPONSE, " Odgovor.\n"]]);
   });
 });

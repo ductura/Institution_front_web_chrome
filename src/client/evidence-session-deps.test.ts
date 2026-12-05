@@ -182,6 +182,12 @@ describe("watchClosedBySubmission (F-155)", () => {
       .toEqual({ asked: 1, fired: 1, status: 409, body: { status: "not_accepting" } });
   });
 
+  it("hears the v4 commit's not_accepting as the commit's (ED-D-VEZA, SRV #1314)", async () => {
+    expect(await heard(`${COMMIT}/v4`, async () => true))
+      .toEqual({ asked: 1, fired: 1, status: 409, body: { status: "not_accepting" } });
+    expect((await heard(`${COMMIT}/v4/x`, async () => true)).asked).toBe(0);
+  });
+
   it("closes nothing when the server says not submitted or cannot be asked", async () => {
     expect((await heard(COMMIT, async () => false)).fired).toBe(0);
     expect((await heard(COMMIT, async () => { throw new Error("invented outage"); })).fired).toBe(0);
