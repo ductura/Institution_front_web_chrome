@@ -20,6 +20,15 @@ export function quickPromptsFor(purposeKey: string): readonly string[] {
   return key === undefined ? [] : QUICK_PROMPTS[key] ?? [];
 }
 
+/**
+ * The student's own text in a question: the lines that are only a chip's text (an instruction the chip added on
+ * a line of its own) are left out. A proofreading answer is compared with this text and put back where it stands.
+ */
+export function withoutQuickPrompts(question: string): string {
+  const all = new Set(Object.values(QUICK_PROMPTS).flat());
+  return question.split("\n").filter((line) => !all.has(line.trim())).join("\n");
+}
+
 /** A chip fills the field; text already typed that is not a chip's own text is kept, and the chip goes on a new line. */
 export function withQuickPrompt(draft: string, chip: string): string {
   const all = Object.values(QUICK_PROMPTS).flat();

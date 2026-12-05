@@ -153,7 +153,7 @@ export function TeamsPanel({ assignmentId, call, setting, version, onSignedOut }
                         <Select label={t.unassigned.pick.replace("{name}", fullName(s))} placeholder={t.unassigned.pickPlaceholder} disabled={busy !== null} value={chosen}
                           options={open.map((team) => ({ value: team.teamId, label: t.teams.teamLabel.replace("{n}", String(teams.indexOf(team) + 1)) }))}
                           onChange={(e) => setPick({ ...pick, [s.studentId]: e.target.value })} />
-                        <Button tone="quiet" disabled={busy !== null || chosen === "" || off} busy={busy === `add-${s.studentId}`} aria-label={t.unassigned.addAria.replace("{name}", fullName(s))}
+                        <Button tone="quiet" disabled={busy !== null || chosen === "" || off} busy={busy === `add-${s.studentId}`} aria-label={busy === `add-${s.studentId}` ? `${t.unassigned.adding}: ${fullName(s)}` : t.unassigned.addAria.replace("{name}", fullName(s))}
                           onClick={() => void run(`add-${s.studentId}`, () => memberAction(call(), assignmentId, chosen, { studentId: s.studentId, action: "add" }), t.teams.added)}>
                           {busy === `add-${s.studentId}` ? t.unassigned.adding : t.unassigned.add}
                         </Button>

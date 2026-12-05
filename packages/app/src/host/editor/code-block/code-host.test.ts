@@ -28,7 +28,7 @@ afterEach(() => { act(() => root?.unmount()); mount?.remove(); editor?.destroy()
 
 const paragraph = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "let a = 1;\nlet b = 2;" }] }] } as JSONContent;
 
-async function render(version: 3 | 4, actions?: CodeBlockActions, content: JSONContent = paragraph) {
+async function render(version: 3 | 4, actions?: CodeBlockActions, content: JSONContent = paragraph, toast?: (text: string) => void) {
   const element = document.createElement("div");
   document.body.append(element);
   editor = new Editor(version === 4
@@ -36,7 +36,7 @@ async function render(version: 3 | 4, actions?: CodeBlockActions, content: JSONC
     : { element, extensions: createEditorExtensionsV3(), content });
   editor.commands.setTextSelection(3);
   let latest!: CodeBlockHostApi;
-  const Harness = () => { latest = useCodeBlockHost(editor, version, actions); return createElement("div", null, latest.dialog); };
+  const Harness = () => { latest = useCodeBlockHost(editor, version, actions, toast); return createElement("div", null, latest.dialog); };
   mount = document.createElement("div");
   document.body.append(mount);
   root = createRoot(mount);
@@ -64,9 +64,10 @@ describe("useCodeBlockHost", () => {
     expect(editor!.getJSON().content![0]).toMatchObject({ type: "codeBlock", attrs: { language: "javascript", caption: "Zbroj" } });
     expect(document.querySelector("dialog[open]")).toBeNull();
     const block = element.querySelector("[data-code-block]")!;
-    expect(block.textContent).toContain("Ispis: Zbroj");
+    expect(block.firstElementChild!.querySelector("b")!.textContent).toBe("Ispis 1.");
+    expect(block.firstElementChild!.textContent).toContain("Ispis 1. Zbroj");
     expect(block.querySelector("pre code")!.textContent).toBe("let a = 1;\nlet b = 2;");
-    expect(Array.from(block.children).find((c) => c.getAttribute("aria-hidden") === "true")!.textContent).toBe("12");
+    expect(block.querySelector("[aria-hidden='true']")!.textContent).toBe("12");
     expect(Array.from(block.querySelectorAll("[aria-hidden='true'] > div")).map((n) => n.textContent)).toEqual(["1", "2"]);
     expect(block.querySelector("pre code [class*='hljs-'], pre code .hljs-keyword")).not.toBeNull();
   });
@@ -129,5 +130,66 @@ describe("useCodeBlockHost", () => {
     const { api } = await render(3);
     expect(api().availability).toMatchObject({ enabled: false });
     expect(api().open()).toBe(false);
+  });
+  it("numbers every listing in its header and numbers them again when a block comes in above (prototype stem.js `.cbh`)", async () => {
+    const one = (caption: string | null, text: string) => ({ type: "codeBlock", attrs: { language: null, caption }, content: [{ type: "text", text }] });
+    const { element } = await render(4, undefined, { type: "doc", content: [one(null, "a"), one("Drugi", "b")] });
+    const heads = () => Array.from(element.querySelectorAll("[data-code-block]")).map((b) => b.firstElementChild!.textContent);
+    expect(heads()[0]).toMatch(/^Ispis 1\. bez naslova/);
+    expect(heads()[1]).toMatch(/^Ispis 2\. Drugi/);
+    expect(element.querySelector("[data-code-block] i")!.textContent).toBe("bez naslova");
+    await act(async () => { editor!.chain().insertContentAt(0, one("Novi", "c")).run(); });
+    expect(heads().map((h) => h!.slice(0, 8))).toEqual(["Ispis 1.", "Ispis 2.", "Ispis 3."]);
+    expect(heads()[2]).toMatch(/^Ispis 3\. Drugi/);
+  });
+  it("draws no line numbers past 400 lines, as the prototype", async () => {
+    const text = Array.from({ length: 401 }, (_, i) => `x${i}`).join("\n");
+    const { element } = await render(4, undefined, { type: "doc", content: [{ type: "codeBlock", attrs: { language: null, caption: null }, content: [{ type: "text", text }] }] });
+    expect(element.querySelector("[data-code-block] [aria-hidden='true']")!.children).toHaveLength(0);
+  });
+  it("opens the block's dialog from the header and tells the result of the clipboard button", async () => {
+    const toast = vi.fn();
+    const writeText = vi.fn(async () => {});
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    const { element } = await render(4, undefined, { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "uvod" }] }, { type: "codeBlock", attrs: { language: "c", caption: null }, content: [{ type: "text", text: "int x;" }] }] }, toast);
+    const head = element.querySelector("[data-code-block]")!.firstElementChild!;
+    const headButtons = () => Array.from(head.querySelectorAll("button")).map((b) => b.textContent);
+    expect(headButtons()).toEqual(["C, C++, C# ▾", "Naslov", "U međuspremnik"]);
+    await act(async () => { head.querySelectorAll("button")[1]!.click(); });
+    expect(document.querySelector("dialog[open]")).not.toBeNull();
+    await choose("input", "Deklaracija", HTMLInputElement.prototype);
+    await act(async () => { button("Spremi")!.click(); });
+    expect(editor!.getJSON().content![1]).toMatchObject({ type: "codeBlock", attrs: { language: "c", caption: "Deklaracija" } });
+    await act(async () => { element.querySelector("[data-code-block]")!.firstElementChild!.querySelectorAll("button")[2]!.click(); });
+    expect(writeText).toHaveBeenCalledWith("int x;");
+    expect(toast).toHaveBeenCalledWith("Kod je u međuspremniku.");
+  });
+  it("shows only the number and the clipboard button on a work that cannot be edited", async () => {
+    const { element } = await render(4, undefined, { type: "doc", content: [{ type: "codeBlock", attrs: { language: "c", caption: null }, content: [{ type: "text", text: "int x;" }] }] });
+    await act(async () => { editor!.setEditable(false); editor!.view.dispatch(editor!.state.tr.insertText("y", 2)); });
+    const head = element.querySelector("[data-code-block]")!.firstElementChild!;
+    expect(head.textContent).toBe("Ispis 1.U međuspremnik");
+  });
+  it("redraws the header when the work becomes editable or read-only, with no change to the document", async () => {
+    const { element } = await render(4, undefined, { type: "doc", content: [{ type: "codeBlock", attrs: { language: "c", caption: null }, content: [{ type: "text", text: "int x;" }] }] });
+    const head = () => element.querySelector("[data-code-block]")!.firstElementChild!;
+    const before = editor!.getJSON();
+    await act(async () => { editor!.setEditable(false, false); });
+    expect(head().textContent).toBe("Ispis 1.U međuspremnik");
+    await act(async () => { editor!.setEditable(true, false); });
+    expect(Array.from(head().querySelectorAll("button"), (b) => b.textContent)).toEqual(["C, C++, C# ▾", "Naslov", "U međuspremnik"]);
+    expect(head().textContent).toContain("bez naslova");
+    expect(editor!.getJSON()).toEqual(before);
+  });
+  it("keeps keys pressed on a header button away from the editor's shortcuts", async () => {
+    const { element } = await render(4, undefined, { type: "doc", content: [{ type: "codeBlock", attrs: { language: "c", caption: null }, content: [{ type: "text", text: "int x;" }] }] });
+    const before = editor!.getJSON();
+    const naslov = element.querySelector("[data-code-block]")!.firstElementChild!.querySelectorAll("button")[1]!;
+    for (const key of ["Enter", "Tab", "Backspace"]) {
+      const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+      await act(async () => { naslov.dispatchEvent(event); });
+      expect(event.defaultPrevented).toBe(false);
+    }
+    expect(editor!.getJSON()).toEqual(before);
   });
 });

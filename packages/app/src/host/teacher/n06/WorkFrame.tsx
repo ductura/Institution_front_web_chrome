@@ -58,7 +58,7 @@ export default function WorkFrame({ documentId, current = ALWAYS, gaps, deadline
   const deadlinePassed = given ?? courseDeadline;
 
   const workPath = liveWorkHref(documentId) ?? "";
-  const backHref = appHref(base, "/nastavnik/kolegiji");
+  const backHref = appHref(base, "/nastavnik");
   const layout = (inner: ReactNode) => <div className={styles.two}>{inner}</div>;
   const sheet = (
     <div className={styles.sheet}>
