@@ -77980,5 +77980,320 @@
         "unavailable"
       ]
     }
+  },
+  "evidence.log-consistency.get": {
+    "path": "/api/v1/evidence/log/consistency",
+    "method": "GET",
+    "query": {
+      "type": "object",
+      "required": [
+        "firstSize"
+      ],
+      "properties": {
+        "firstSize": {
+          "pattern": "^(?:0|[1-9][0-9]{0,15})(?![\\s\\S])",
+          "type": "string"
+        },
+        "day": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}(?![\\s\\S])",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "responses": {
+      "200": {
+        "description": "the proof and the checkpoint it leads to",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "checkpoint",
+                "firstSize",
+                "proof"
+              ],
+              "properties": {
+                "checkpoint": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "day",
+                    "note",
+                    "treeSize",
+                    "rootHash"
+                  ],
+                  "properties": {
+                    "day": {
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}(?![\\s\\S])",
+                      "type": "string"
+                    },
+                    "note": {
+                      "minLength": 1,
+                      "maxLength": 71777,
+                      "type": "string"
+                    },
+                    "treeSize": {
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "type": "integer"
+                    },
+                    "rootHash": {
+                      "pattern": "^[0-9a-f]{64}(?![\\s\\S])",
+                      "type": "string"
+                    }
+                  }
+                },
+                "firstSize": {
+                  "minimum": 0,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
+                },
+                "proof": {
+                  "maxItems": 106,
+                  "type": "array",
+                  "items": {
+                    "pattern": "^[0-9a-f]{64}(?![\\s\\S])",
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "forbidden"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "409": [
+        "conflict"
+      ],
+      "422": [
+        "invalid_input"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "evidence.log-inclusion.get": {
+    "path": "/api/v1/evidence/log/inclusion",
+    "method": "GET",
+    "query": {
+      "type": "object",
+      "required": [
+        "digest"
+      ],
+      "properties": {
+        "digest": {
+          "pattern": "^[0-9a-f]{64}(?![\\s\\S])",
+          "type": "string"
+        },
+        "day": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}(?![\\s\\S])",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "responses": {
+      "200": {
+        "description": "the proof and the checkpoint it is against",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "checkpoint",
+                "leafIndex",
+                "auditPath"
+              ],
+              "properties": {
+                "checkpoint": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "day",
+                    "note",
+                    "treeSize",
+                    "rootHash"
+                  ],
+                  "properties": {
+                    "day": {
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}(?![\\s\\S])",
+                      "type": "string"
+                    },
+                    "note": {
+                      "minLength": 1,
+                      "maxLength": 71777,
+                      "type": "string"
+                    },
+                    "treeSize": {
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "type": "integer"
+                    },
+                    "rootHash": {
+                      "pattern": "^[0-9a-f]{64}(?![\\s\\S])",
+                      "type": "string"
+                    }
+                  }
+                },
+                "leafIndex": {
+                  "minimum": 0,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
+                },
+                "auditPath": {
+                  "maxItems": 53,
+                  "type": "array",
+                  "items": {
+                    "pattern": "^[0-9a-f]{64}(?![\\s\\S])",
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "forbidden"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "422": [
+        "invalid_input"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "evidence.log-keys.get": {
+    "path": "/api/v1/evidence/log/keys",
+    "method": "GET",
+    "responses": {
+      "200": {
+        "description": "the public signing keys",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "keys"
+              ],
+              "properties": {
+                "keys": {
+                  "minItems": 1,
+                  "maxItems": 16,
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "algorithm",
+                      "keyId",
+                      "keyVersion",
+                      "encoding",
+                      "keyBase64Url"
+                    ],
+                    "properties": {
+                      "algorithm": {
+                        "anyOf": [
+                          {
+                            "const": "Ed25519",
+                            "type": "string"
+                          },
+                          {
+                            "const": "ECDSA_P256_SHA256",
+                            "type": "string"
+                          },
+                          {
+                            "const": "RSA_PSS_SHA256",
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "keyId": {
+                        "minLength": 1,
+                        "maxLength": 2048,
+                        "type": "string"
+                      },
+                      "keyVersion": {
+                        "minLength": 1,
+                        "maxLength": 256,
+                        "type": "string"
+                      },
+                      "encoding": {
+                        "const": "spki-der",
+                        "type": "string"
+                      },
+                      "keyBase64Url": {
+                        "pattern": "^[A-Za-z0-9_-]+$",
+                        "maxLength": 4096,
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "forbidden"
+      ],
+      "422": [
+        "invalid_input"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
   }
 }
