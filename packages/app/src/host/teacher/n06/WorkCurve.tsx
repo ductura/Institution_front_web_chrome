@@ -18,9 +18,8 @@ import styles from "./timeline.module.css";
 
 const SIDE = { upRight: h.upRight, left: h.left, down: h.down, upLeft: h.upLeft } as const;
 
-export default function WorkCurve({ curve, rows, chosen, onChoose, summary }: {
-  curve: Curve; rows: readonly SessionRow[]; chosen: number | null; onChoose: (session: number) => void;
-  summary: { left: string; amount: string; after: string };
+export default function WorkCurve({ curve, rows, chosen, onChoose, replayHref }: {
+  curve: Curve; rows: readonly SessionRow[]; chosen: number | null; onChoose: (session: number) => void; replayHref: string | null;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const select = useRef<(i: number | null) => void>(() => {});
@@ -47,7 +46,7 @@ export default function WorkCurve({ curve, rows, chosen, onChoose, summary }: {
 
     type G = { w: number; ht: number; hk: number; size: number; main: Pt[]; second: Pt[]; gold: [number, number][];
       p1: Element; p2: Element; pz: Element; marks: { pts: Pt[]; path: Element; dot: Element | null }[]; ends: Pt[];
-      cur: Element; curLine: Element; curDot: Element; sel: Element; narrow: boolean };
+      cur: Element; curLine: Element; curDot: Element; sel: Element; selLine: Element; dots: Element; narrow: boolean };
     let G: G | null = null;
     let last = sm ? 1 : 0;
     let curS = -1;
@@ -99,7 +98,8 @@ export default function WorkCurve({ curve, rows, chosen, onChoose, summary }: {
       });
 
       const rnd = seeded(23);
-      const size = narrow ? 4.2 : 5.6;
+      // The public chart's stroke is drawn for a wide page; in the panel it follows the width so it never looks heavy.
+      const size = Math.max(3.4, Math.min(5.6, w / 150));
       const pts = curve.points.map(P);
       const main = hand(chaikin(chaikin(pts)), narrow ? 5 : 6, 0.5, rnd);
       const second = hand(chaikin(chaikin(pts.map(([x, y]): Pt => [x + (rnd() - 0.5) * 3, y + (rnd() - 0.5) * 3]))), 8, 1, rnd);
@@ -124,12 +124,18 @@ export default function WorkCurve({ curve, rows, chosen, onChoose, summary }: {
           dot: end ? el("circle", { cx: x, cy: y, r: 3.2, class: h.gold!, opacity: 0 }, gp) : null,
         };
       });
-      const sel = el("g", { opacity: 0, "pointer-events": "none" }, svg);
+      // A dot at the end of every session: the places a click opens; they come in after the pins.
+      const dots = el("g", { opacity: 0, "pointer-events": "none" }, svg);
+      curve.ends.map(P).forEach(([x, y]) => el("circle", { cx: x, cy: y, r: narrow ? 3 : 3.6, class: styles.dot!, stroke: "#f2eee5", "stroke-width": 2 }, dots));
+      // The chosen session: a gold line down to the dates, a ring that breathes and the gold dot.
+      const sel = el("g", { class: styles.sel!, "pointer-events": "none" }, svg);
+      const selLine = el("path", { stroke: GOLD, "stroke-width": 1.2, "stroke-dasharray": "3 4", fill: "none" }, sel);
+      el("circle", { r: narrow ? 9 : 11, fill: GOLD, opacity: 0.22, class: styles.pulse! }, sel);
       el("circle", { r: narrow ? 5 : 6, fill: GOLD, stroke: "#f2eee5", "stroke-width": 2.5 }, sel);
       const cur = el("g", { opacity: 0, "pointer-events": "none" }, svg);
       const curLine = el("path", { stroke: GOLD, "stroke-width": 1, "stroke-dasharray": "2 3", fill: "none" }, cur);
       const curDot = el("circle", { r: narrow ? 4 : 5, fill: GOLD, stroke: "#f2eee5", "stroke-width": 2.5 }, cur);
-      G = { w, ht, hk, size, main, second, gold, p1, p2, pz, marks, ends: curve.ends.map(P), cur, curLine, curDot, sel, narrow };
+      G = { w, ht, hk, size, main, second, gold, p1, p2, pz, marks, ends: curve.ends.map(P), cur, curLine, curDot, sel, selLine, dots, narrow };
       draw(last, true);
       choose(selS);
     };
@@ -162,6 +168,8 @@ export default function WorkCurve({ curve, rows, chosen, onChoose, summary }: {
         o.dot?.setAttribute("opacity", r >= 1 ? "0.95" : "0");
         pins[i]?.classList.toggle(h.shown!, r > 0.4);
       });
+      G.dots.setAttribute("opacity", k01((u - F2 - 0.1) / 0.12).toFixed(3));
+      G.sel.classList.toggle(styles.selShown!, u >= 1);
       // The paste's name circled in gold, as "zalijepljen ulomak" on the public page.
       const target = figure!.querySelector(G.narrow ? "[data-ann='list']" : "[data-ann='pin']");
       if (target !== annTarget) {
@@ -199,8 +207,10 @@ export default function WorkCurve({ curve, rows, chosen, onChoose, summary }: {
       selS = i;
       if (!G) return;
       const at = i === null ? null : G.ends[i];
-      G.sel.setAttribute("opacity", at ? "1" : "0");
-      if (at) G.sel.setAttribute("transform", `translate(${at[0]} ${at[1]})`);
+      G.sel.classList.toggle(styles.selOn!, at !== null && at !== undefined);
+      if (!at) return;
+      G.sel.setAttribute("transform", `translate(${at[0]} ${at[1]})`);
+      G.selLine.setAttribute("d", `M0 ${G.narrow ? 10 : 12}V${G.hk + 6 - at[1]}`);
     }
     select.current = choose;
 
@@ -270,10 +280,6 @@ export default function WorkCurve({ curve, rows, chosen, onChoose, summary }: {
   return (
     <div ref={root} className={`${h.how} ${h.graph} ${styles.curve}`}>
       <div className={h.paper}>
-        <div className={h.top}>
-          <span>{summary.left}</span>
-          <span><span className={h.words}>{summary.amount}</span>{summary.after}</span>
-        </div>
         <div className={h.canvas} role="img" tabIndex={0} aria-label={text.curveLabel(rows.length)}>
           <svg aria-hidden="true" viewBox="0 0 1000 300" preserveAspectRatio="none" />
           {curve.pins.map((p, k) => (
@@ -297,7 +303,14 @@ export default function WorkCurve({ curve, rows, chosen, onChoose, summary }: {
             </li>
           ))}
         </ol>
-        <p className={styles.curveHint}>{curve.unit === "minutes" ? text.curveHintMinutes : text.curveHint}</p>
+        <p className={styles.actions}>
+          <span className={styles.action}>
+            <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 2.5v10l2.8-2.6 1.9 4.1 1.8-.8-1.9-4.1H12z" /></svg>
+            {text.actionChoose}
+          </span>
+          {replayHref !== null && <a className={styles.actionLink} href={replayHref}>{text.actionReplay}</a>}
+        </p>
+        <p className={styles.curveHint}><i className={styles.goldKey} aria-hidden="true" />{curve.unit === "minutes" ? text.curveHintMinutes : text.curveHint}</p>
       </div>
       <GraphiteFilter />
     </div>

@@ -88,6 +88,15 @@ export function totals(rows: readonly SessionRow[]): Totals | null {
   return { days: Math.round((dayKey(last) - dayKey(first)) / 86_400_000) + 1, minutes, words, perMinute: rate(words, minutes) };
 }
 
+/** A session's part of the whole work in whole percent: of the words when every session has them, else of the minutes. */
+export function sessionShare(rows: readonly SessionRow[], i: number): { readonly percent: number; readonly unit: "words" | "minutes" } | null {
+  const row = rows[i];
+  if (row === undefined) return null;
+  const words = rows.every((r) => r.words !== null);
+  const all = rows.reduce((n, r) => n + (words ? r.words! : r.minutes), 0);
+  return { percent: all <= 0 ? 0 : Math.round(((words ? row.words! : row.minutes) / all) * 100), unit: words ? "words" : "minutes" };
+}
+
 /** A pause as "45 min", "3 h 05 min" or "2 dana 4 h"; days and hours only once it is a day or longer. */
 export function pauseText(minutes: number): string {
   const d = Math.floor(minutes / 1440), h = Math.floor((minutes % 1440) / 60), m = minutes % 60;

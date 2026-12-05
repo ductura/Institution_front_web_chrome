@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { pauseText, rhythmOf, sessionRows, shareSegments, totals } from "./timeline-model";
+import { pauseText, rhythmOf, sessionRows, sessionShare, shareSegments, totals } from "./timeline-model";
 
 const s = (from: string, to: string) => ({ from, to });
 
@@ -34,6 +34,13 @@ describe("Kako je rad nastao (PRIKAZ-RADA-GRAF)", () => {
     expect(totals(rows)).toEqual({ days: 12, minutes: 90, words: 900, perMinute: 10 });
     expect(totals(sessionRows([s("2026-11-02T13:00:00Z", "2026-11-02T14:00:00Z")], []))).toEqual({ days: 1, minutes: 60, words: null, perMinute: null });
     expect(totals([])).toBeNull();
+  });
+
+  it("gives a session's part of the work by words, or by minutes while words are missing", () => {
+    const spans = [s("2026-11-02T13:00:00Z", "2026-11-02T14:00:00Z"), s("2026-11-03T13:00:00Z", "2026-11-03T13:30:00Z")];
+    expect(sessionShare(sessionRows(spans, [], [540, 360]), 1)).toEqual({ percent: 40, unit: "words" });
+    expect(sessionShare(sessionRows(spans, []), 0)).toEqual({ percent: 67, unit: "minutes" });
+    expect(sessionShare([], 0)).toBeNull();
   });
 
   it("gives the pause since the previous session in words a reader reads", () => {
