@@ -65,7 +65,7 @@ export const teacherTeamText = {
     pick: "Tim za {name}",
     pickPlaceholder: "Odaberite tim",
     add: "Dodaj u tim",
-    addAria: "Dodaj studenta {name} u odabrani tim",
+    addAria: "Dodaj u tim: {name}",
     adding: "Dodaje se…",
     full: "Tim je pun.",
   },

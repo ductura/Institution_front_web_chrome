@@ -34,7 +34,7 @@ import { ReplaceAroundStep, ReplaceStep } from "@tiptap/pm/transform";
 
 import type { EvidenceSource } from "../document/forensics/evidence-segment-v2";
 
-import { changeOf, type EvidenceRecorder } from "./capture";
+import { changeOf, type AiTransferBinding, type EvidenceRecorder } from "./capture";
 
 /**
  * Marks the one transaction the Literatura form writes (DAN-343, contract on
@@ -52,6 +52,40 @@ export const FIND_REPLACE_META = new PluginKey<boolean>("findReplace");
 
 const isFindReplace = (transactions: readonly Transaction[]) =>
   transactions.some((tr) => tr.getMeta(FIND_REPLACE_META) === true);
+
+/**
+ * ED-D-PRIHVATI: marks the one transaction that puts an assistant's answer into the work, after the
+ * student's click. With a binding (the transfer record the server created for exactly the text the
+ * transaction inserts) a v4 recorder writes it as `ai-transfer`; with null it is `unattributed`, like a
+ * find and replace. Either way it is an event of its own. Undo and Redo of it stay `unattributed`.
+ */
+export const AI_TRANSFER_META = new PluginKey<AiTransferBinding | null>("aiTransfer");
+
+/** The mark of the change: absent, an assistant's text without a record (null), or its binding. */
+function aiTransferOf(transactions: readonly Transaction[]): AiTransferBinding | null | undefined {
+  for (const tr of transactions) {
+    const meta = tr.getMeta(AI_TRANSFER_META) as AiTransferBinding | null | undefined;
+    if (meta !== undefined) return meta;
+  }
+  return undefined;
+}
+
+/**
+ * The text a transaction inserts, as a transfer record names it: the text of every replaced slice in step
+ * order, blocks joined by a line break, nothing normalised. Its SHA-256 is the record's `textSha256`.
+ */
+export function aiTransferText(transactions: readonly Transaction[]): string {
+  let text = "";
+  for (const tr of transactions) {
+    for (const step of tr.steps) {
+      if (step instanceof ReplaceStep || step instanceof ReplaceAroundStep) {
+        const { content } = step.slice;
+        text += content.textBetween(0, content.size, "\n");
+      }
+    }
+  }
+  return text;
+}
 
 /** Sources that are always an event of their own (contract §1 c). */
 export const STANDALONE_SOURCES = ["paste", "cut", "drop"] as const;
@@ -303,6 +337,8 @@ export function sourceOfChange(
   if (transactions.some((tr) => isHistoryTransaction(tr))) return "unattributed";
   // 1b. Find and replace: a program change, even with a key in the same task.
   if (isFindReplace(transactions)) return "unattributed";
+  // 1c. An assistant's text: a program change; the recorder writes `ai-transfer` from the binding alone.
+  if (aiTransferOf(transactions) !== undefined) return "unattributed";
   const uiEvent = transactions.map((tr) => tr.getMeta("uiEvent") as unknown).find(isStandalone);
   // 1a. The Literatura form, unless a clipboard event claims the same change.
   if (uiEvent === undefined && transactions.some((tr) => tr.getMeta(CITATION_FORM_META) === true)) return "citation-form";
@@ -332,9 +368,11 @@ export function recordWithSource(
   if (!transactions.some((tr) => tr.docChanged)) return null;
   const source = sourceOfChange(transactions, observation);
   // The form's text and a find and replace are never one event with typing before or after them.
-  const standalone = isStandalone(source) || source === "citation-form" || isFindReplace(transactions);
+  const aiTransfer = aiTransferOf(transactions);
+  const standalone = isStandalone(source) || source === "citation-form" || isFindReplace(transactions) || aiTransfer !== undefined;
   if (standalone) recorder.close();
-  recorder.record(changeOf(transactions, source, at));
+  const change = changeOf(transactions, source, at);
+  recorder.record(aiTransfer ? { ...change, aiTransfer } : change);
   if (standalone) recorder.close();
   return source;
 }
