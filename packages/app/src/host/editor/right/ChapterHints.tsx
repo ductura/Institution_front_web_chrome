@@ -14,6 +14,7 @@ import { enabledHints, readTransOk, transOkKey } from "../hints/hints-store";
 import { CHAPTER_HINT_ROWS, chapterHints, chapterHintsHr as t } from "./chapter-hints-model";
 import { jumpToBlock } from "./jump";
 import { loadTerms } from "./pregled-model";
+import { requestPregledWholeWork } from "./pregled-view";
 
 type Editor = NonNullable<ReturnType<typeof useLocalEditor>>;
 
@@ -45,5 +46,6 @@ export function ChapterHints({ editor, scope, workId }: { editor: Editor | null;
       </li>)}
     </ul>
     <Button tone="quiet" onClick={() => requestPanel("review")}>{t.all(rows.length)}</Button>
+    <Button tone="quiet" data-whole-work-link="" onClick={() => { requestPregledWholeWork(); requestPanel("review"); }}>{t.wholeWork}</Button>
   </div>;
 }

@@ -12,12 +12,20 @@ export const leftHr = {
     states: { draft: "skica", working: "u radu", done: "gotovo" },
     stateOf: (state: string) => `Stanje: ${state}`,
     toFix: (n: number) => `${n} za popraviti`,
-    moveUp: "Pomakni poglavlje gore",
-    moveDown: "Pomakni poglavlje dolje",
+    moveUp: "Premjesti poglavlje gore",
+    moveDown: "Premjesti poglavlje dolje",
     alreadyFirst: "Poglavlje je već prvo.",
     alreadyLast: "Poglavlje je već zadnje.",
     moved: "Poglavlje je pomaknuto.",
     moreLabel: "Više radnji nad poglavljem",
+    /** The same menu opened on a sub-chapter (prototype rail.js 98). */
+    moreLabelSub: "Radnje nad potpoglavljem",
+    /** Title of the state control (prototype app.js 427). */
+    stateChange: "Promijeni stanje poglavlja",
+    /** Title of the deadline field (prototype features.js 320). */
+    dueTitle: "Promijeni rok poglavlja",
+    /** Placeholder of the purpose field (prototype features.js 361). */
+    purposePlaceholder: "Svrha nije zapisana · zapišite što poglavlje radi u argumentu",
     untitled: "Bez naslova",
     addSub: "Dodaj podnaslov",
     rename: "Preimenuj",
@@ -63,7 +71,7 @@ export const leftHr = {
     nothingOpen: "nema otvorenih napomena",
   },
   thesis: {
-    label: "Teza ili istraživačko pitanje",
+    label: "Glavna tvrdnja rada",
     add: "+ Teza…",
     /** The rail's dashed button when there is no thesis yet (prototype rail.js `thesis`). */
     addInRail: "+ Teza ili istraživačko pitanje",

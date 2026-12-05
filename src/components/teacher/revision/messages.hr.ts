@@ -7,6 +7,8 @@ export const returnForRevisionHr = {
   dueLabel: "Rok dorade",
   dueHint: "Neobavezno. Bez roka rad ostaje na doradi dok ga student ne pošalje.",
   noDue: "bez roka",
+  // prototype mentor2.js 101: the date example (the picker's own placeholder is in packages/ui).
+  dueExample: "npr. 1. 12. 2026.",
   send: "Vrati na doradu",
   sending: "Slanje…",
   cancel: "Odustani",

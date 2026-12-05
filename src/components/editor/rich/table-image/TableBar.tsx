@@ -36,10 +36,10 @@ export function TableBar({ table, cell, canMerge = false, fills, onAction, onHea
   const toggle = (name: TableAction, label: string, on: boolean, title?: string) => (
     <Button tone="quiet" aria-pressed={on} title={title} onClick={() => onAction(name)}>{label}</Button>
   );
-  const colour = (label: string, value: string | undefined, disabled: boolean, set: (color: string | null) => void) => (
+  const colour = (label: string, value: string | undefined, disabled: boolean, set: (color: string | null) => void, shown: string = label) => (
     <label className={styles.fill}>
-      <span>{label}</span>
-      <select disabled={disabled} value={value ?? ""} onChange={(e) => set(e.target.value || null)}>
+      <span>{shown}</span>
+      <select aria-label={label} title={label} disabled={disabled} value={value ?? ""} onChange={(e) => set(e.target.value || null)}>
         <option value="">{t.fillNone}</option>
         {fills.map((color) => <option key={color} value={color}>{color}</option>)}
       </select>
@@ -57,7 +57,7 @@ export function TableBar({ table, cell, canMerge = false, fills, onAction, onHea
       {merged
         ? <Button tone="quiet" onClick={() => onAction("unmerge")}>{t.unmerge}</Button>
         : <Button tone="quiet" busy={!canMerge} title={t.mergeNote} onClick={() => onAction("merge")}>{t.merge}</Button>}
-      {colour(t.headerFill, table.headerFill, !table.header, onHeaderFill)}
+      {colour(t.headerFill, table.headerFill, !table.header, onHeaderFill, t.headerFillShort)}
       {colour(t.cellFill, (table.cellFills ?? []).find((f) => f.row === cell.row && f.column === cell.column)?.color, covered, onCellFill)}
     </div>
   );

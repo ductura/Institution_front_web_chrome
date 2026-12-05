@@ -20,7 +20,7 @@ import { MyChanges, type ReadMyChanges } from "./my-changes";
 import { commentsHr as t } from "./messages.hr";
 import { CommentsWalk, type WalkState } from "./walk";
 import {
-  KINDS, abilities, applyFilters, bodyText, byRound, countsFor, isMine, messageFor, openForPrint, printText, quickReply,
+  KINDS, abilities, applyFilters, bodyText, byRound, countsFor, groupWalkList, isMine, messageFor, openForPrint, printText, quickReply,
   repeated, safely, showFilters, statusOf, turnLabel, turnOf, usableSelection, walkList, withComment,
   type Comment, type CommentsPort, type Kind, type Place, type Role, type Selection, type Template, type TurnFilter,
 } from "./model";
@@ -393,6 +393,12 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
         <div key={g.key} className={`${styles.card} ${styles.note}`}>
           <b>{t.repeated(g.total)}: {g.text}</b>
           <p>({g.open})</p>
+          {(() => {
+            const ids = groupWalkList(comments, g.key, role, submitted);
+            return ids.length > 0 && walk === null
+              ? <Button tone="ghost" size="dense" onClick={() => setWalk({ ids, i: 0, fixes: {} })}>{t.showInOrder}</Button>
+              : null;
+          })()}
         </div>
       ))}
       {walk !== null && (
@@ -539,7 +545,8 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
           </div>
         )}
         <label className={styles.label}>{t.newText}
-          <textarea className={styles.field} value={form.text} onChange={(e) => setForm((f) => ({ ...f, text: e.target.value }))} />
+          <textarea className={styles.field} value={form.text} placeholder={t.newPlaceholder} onChange={(e) => setForm((f) => ({ ...f, text: e.target.value }))}
+            onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) void publish(); }} />
         </label>
         {/* ED-CIJELI D55 (comments2.js): "Diktiraj" fills the comment; the browser does the recognition. */}
         <div className={styles.actions}>

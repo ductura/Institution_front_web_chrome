@@ -16,6 +16,14 @@ describe("note from proof", () => {
     expect(seen).toHaveBeenCalledTimes(1);
   });
 
+  it("passes the optional quote along with the page and note", () => {
+    const seen = vi.fn();
+    const off = onNoteFromProof(seen);
+    requestNoteFromProof({ sourceId: "s5", page: "3", note: "bilješka", quote: "Izmišljena rečenica." });
+    expect(seen).toHaveBeenCalledWith({ sourceId: "s5", page: "3", note: "bilješka", quote: "Izmišljena rečenica." });
+    off();
+  });
+
   it("keeps a request nobody heard, asks the panel to show the section, and hands it to the notebook that appears later", () => {
     onNoteFromProof(() => undefined)(); // drop what the test before left waiting
     const reveal = vi.fn();

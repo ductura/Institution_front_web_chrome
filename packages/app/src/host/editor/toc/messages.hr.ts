@@ -3,8 +3,8 @@
 export const tocHr = {
   label: "Sadržaj",
   untitled: "Bez naslova",
-  moveUp: "Pomakni poglavlje gore",
-  moveDown: "Pomakni poglavlje dolje",
+  moveUp: "Premjesti poglavlje gore",
+  moveDown: "Premjesti poglavlje dolje",
   moveHint: "Alt+Shift+↑/↓ premješta poglavlje s kursorom.",
   copy: "Stavi sadržaj rada u međuspremnik",
   copied: "Sadržaj rada: kopirano u međuspremnik.",
@@ -20,5 +20,7 @@ export const tocHr = {
   sheetFigures: "Popis slika",
   sheetTable: "Tablica",
   sheetFigure: "Slika",
+  sheetListings: "Popis ispisa",
+  sheetListing: "Ispis",
   sheetPrikazUntitled: "bez naslova",
 } as const;

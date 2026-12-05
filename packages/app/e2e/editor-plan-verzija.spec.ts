@@ -50,7 +50,7 @@ function institution() {
 }
 
 const dialog = (page: Page) => page.getByRole("dialog", { name: "Struktura rada", exact: true });
-const question = (page: Page) => dialog(page).getByLabel("Pitanje rada", { exact: true });
+const question = (page: Page) => dialog(page).getByLabel("Glavna tvrdnja rada", { exact: true });
 const review = (page: Page) => dialog(page).getByRole("region", { name: "Pregled nespremljenog plana" });
 const saved = (page: Page) => expect(dialog(page).getByText("Plan je zapisan uz rad.", { exact: true })).toBeVisible();
 async function setQuestion(page: Page, value: string) {
@@ -59,7 +59,7 @@ async function setQuestion(page: Page, value: string) {
 }
 async function addTerm(page: Page) {
   await dialog(page).getByLabel("Pojam ili kratica").fill("Pojam za provjeru");
-  await dialog(page).getByLabel("Objašnjenje").fill("Izmišljeno objašnjenje");
+  await dialog(page).getByLabel("Kako se pojam shvaća u ovom radu").fill("Izmišljeno objašnjenje");
   await dialog(page).getByRole("button", { name: "Dodaj u pojmovnik" }).click();
 }
 

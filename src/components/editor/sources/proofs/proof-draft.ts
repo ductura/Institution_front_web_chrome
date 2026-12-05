@@ -36,6 +36,8 @@ export type Capture = {
   readonly page: string;
   readonly note: string;
   readonly quote: string;
+  /** Prototype sources2.js: the optional quote for the reading note made from this proof. */
+  readonly noteQuote: string;
   readonly notice: QuoteNote | null;
   readonly status: DraftStatus;
   /** Set by the first save: from then on the field errors show. */
@@ -46,7 +48,7 @@ export type CaptureAction =
   | { readonly type: "picture"; readonly picture: ProofPicture; readonly runs?: readonly TextRun[]; readonly pdf?: PdfView | null; readonly selection?: Rect | null }
   | { readonly type: "pdfLoading"; readonly page: number; readonly count: number }
   | { readonly type: "select"; readonly selection: Rect | null }
-  | { readonly type: "field"; readonly field: "page" | "note" | "quote"; readonly value: string }
+  | { readonly type: "field"; readonly field: "page" | "note" | "quote" | "noteQuote"; readonly value: string }
   | { readonly type: "notice"; readonly notice: QuoteNote | null }
   | { readonly type: "tried" }
   | { readonly type: "status"; readonly status: DraftStatus };
@@ -54,7 +56,7 @@ export type CaptureAction =
 export function startCapture(sourceId: string, sourceLabel: string, page = ""): Capture {
   return {
     sourceId, sourceLabel, picture: null, runs: [], pdf: null, selection: null,
-    page, note: "", quote: "", notice: null, status: "idle", tried: false,
+    page, note: "", quote: "", noteQuote: "", notice: null, status: "idle", tried: false,
   };
 }
 
