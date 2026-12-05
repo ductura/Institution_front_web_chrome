@@ -112,7 +112,7 @@ Iz `package.json` datoteka u WEB repou (`packages/app`, `packages/editor-core`, 
 
 | Paket | Verzija | Licenca |
 |---|---|---|
-| next | 16.4.6 | MIT |
+| next | 16.5.0 | MIT |
 | react, react-dom | 19.3.1 | MIT |
 | @tiptap/core, @tiptap/pm, @tiptap/extension-* | 3.33.0 | MIT |
 | dexie | 4.4.7 | Apache-2.0 |
@@ -235,15 +235,15 @@ Izvor: lockfileovi iz §1; licence iz npm registra.
 | @napi-rs/canvas-win32-arm64-msvc | 0.1.100 | MIT |
 | @napi-rs/canvas-win32-x64-msvc | 0.1.100 | MIT |
 | @napi-rs/wasm-runtime | 1.2.6 | MIT |
-| @next/env | 16.4.6 | MIT |
-| @next/swc-darwin-arm64 | 16.4.6 | MIT |
-| @next/swc-darwin-x64 | 16.4.6 | MIT |
-| @next/swc-linux-arm64-gnu | 16.4.6 | MIT |
-| @next/swc-linux-arm64-musl | 16.4.6 | MIT |
-| @next/swc-linux-x64-gnu | 16.4.6 | MIT |
-| @next/swc-linux-x64-musl | 16.4.6 | MIT |
-| @next/swc-win32-arm64-msvc | 16.4.6 | MIT |
-| @next/swc-win32-x64-msvc | 16.4.6 | MIT |
+| @next/env | 16.5.0 | MIT |
+| @next/swc-darwin-arm64 | 16.5.0 | MIT |
+| @next/swc-darwin-x64 | 16.5.0 | MIT |
+| @next/swc-linux-arm64-gnu | 16.5.0 | MIT |
+| @next/swc-linux-arm64-musl | 16.5.0 | MIT |
+| @next/swc-linux-x64-gnu | 16.5.0 | MIT |
+| @next/swc-linux-x64-musl | 16.5.0 | MIT |
+| @next/swc-win32-arm64-msvc | 16.5.0 | MIT |
+| @next/swc-win32-x64-msvc | 16.5.0 | MIT |
 | @oxc-project/types | 0.156.0 | MIT |
 | @playwright/test | 1.63.0 | Apache-2.0 |
 | @rolldown/binding-android-arm-eabi | 1.2.19 | MIT |
@@ -369,7 +369,7 @@ Izvor: lockfileovi iz §1; licence iz npm registra.
 | nanoid | 3.3.20 | MIT |
 | nanoid | 2.1.11 | MIT |
 | negotiator | 0.6.3 | MIT |
-| next | 16.4.6 | MIT |
+| next | 16.5.0 | MIT |
 | node-readable-to-web-readable-stream | 0.4.2 | MIT |
 | normalize-path | 2.1.1 | MIT |
 | nwsapi | 2.2.28 | MIT |

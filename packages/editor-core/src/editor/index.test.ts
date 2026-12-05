@@ -39,6 +39,8 @@ const PUBLIC_NAMES = [
     "isBlockAtomType", "markToTiptapV4", "tidyText", "tiptapToCanonicalV4", "validBlockAtom",
     // v4 stored document (KR-V4-WEB part 1, not yet called by any work)
     "replaceWithStoredDocumentV4", "storableDocumentV4",
+    // an assistant's text put into the work (ED-D-PRIHVATI)
+    "AI_TRANSFER_META", "aiTransferText",
 ];
 
 describe("editor-core entry @/editor", () => {

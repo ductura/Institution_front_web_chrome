@@ -66,7 +66,7 @@ export const SCREENS: readonly Screen[] = [
   { name: "operater: mjerila pilota", path: "/operater/mjerila-pilota", role: "network_engineer" },
   // Teacher.
   { name: "nastavnik: kolegiji", path: "/nastavnik", role: "teacher" },
-  { name: "nastavnik: moji kolegiji", path: "/nastavnik/kolegiji", role: "teacher" },
+  { name: "nastavnik: kolegiji i kodovi za upis", path: "/nastavnik/kolegiji", role: "teacher" },
   { name: "nastavnik: studenti kolegija", path: `/nastavnik/kolegiji/${TEACHER_COURSE}/studenti`, role: "teacher" },
   { name: "nastavnik: zbirno po kolegiju", path: `/nastavnik/kolegiji/${TEACHER_COURSE}/zbirno`, role: "teacher" },
   { name: "nastavnik: brz put", path: "/nastavnik/brz-put", role: "teacher" },

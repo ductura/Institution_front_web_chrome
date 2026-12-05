@@ -10,6 +10,8 @@ import { HOME_KEY } from "./stored";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), useSearchParams: () => new URLSearchParams("") }));
 vi.mock("../../context", () => ({ useHost: () => ({ base: "/aplikacija" }) }));
 vi.mock("../courses/read", () => ({ readHomeExtras: async () => null, serverHistory: undefined }));
+// The enrolments read is its own concern (enrollments.test.ts); the clock test keeps the task-only list.
+vi.mock("../courses/enrollments", () => ({ readEnrollments: async () => null, mergeEnrollments: <T>(courses: T) => courses }));
 vi.mock("../read/works", () => ({
   readMyWorks: async () => ({
     kind: "ready",

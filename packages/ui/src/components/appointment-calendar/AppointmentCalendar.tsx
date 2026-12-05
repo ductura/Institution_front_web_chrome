@@ -105,7 +105,7 @@ export function AppointmentCalendar({ appointments, value, onSelect, labels, tod
               <button key={time} type="button" data-time={time} data-mark={status ?? undefined} className={styles.slot}
                 disabled={disabled || day === ""} aria-pressed={chosen !== null && chosen.date === day && chosen.time === time}
                 aria-label={[time, mark(status)].filter(Boolean).join(", ")} onClick={() => pick(time)}>
-                {time}{status !== null && <span className={styles.tag}>{mark(status)}</span>}
+                {time}{status !== null && <>{" "}<span className={styles.tag}>{mark(status)}</span></>}
               </button>
             );
           })}
