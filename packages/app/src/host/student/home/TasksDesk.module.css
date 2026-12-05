@@ -83,14 +83,6 @@
 .done { display: grid; justify-items: center; gap: 6px; margin-block-end: 4px; }
 .done p { margin: 0; font: 400 var(--fs-title-sm)/1.25 var(--ff-display); color: var(--ink); }
 
-/* Daniel 4. 12. (10): the first-visit steps, a quiet glass card closed once. */
-.intro { display: grid; gap: 10px; justify-items: start; padding: 14px 16px; background: var(--glass-fill), var(--glass-card); border: 1px solid var(--glass-rim); border-radius: var(--radius-control); box-shadow: var(--glass-sheen); animation: rise 0.5s var(--ease) both; }
-.introHead { margin: 0; font: 600 var(--fs-ui)/1.4 var(--ff-ui); color: var(--ink); }
-.introSteps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 20px; }
-.introSteps li { display: flex; gap: 10px; align-items: start; font-size: var(--fs-sm); color: var(--ink-2); }
-.introSteps b { display: block; font-weight: 600; color: var(--ink); }
-.introNum { display: inline-grid; place-items: center; flex: none; inline-size: 24px; block-size: 24px; border-radius: 50%; border: 1px solid var(--rule); font-weight: 600; color: var(--accent); font-variant-numeric: tabular-nums; }
-
 /* Daniel 4. 12. (3): while loading, three cards' shapes on the list's own grid. */
 .skel { display: grid; gap: 6px; }
 .skelItem { display: grid; grid-template-columns: 24px minmax(0, 1fr) 8.5rem; gap: 14px; align-items: center; padding: 12px 14px; background: var(--glass-card); border: 1px solid var(--glass-rim); border-radius: var(--radius-control); }
@@ -201,7 +193,7 @@
   .item { animation: none; }
   .item:hover { transform: none; }
   .emptyTick { animation: none; stroke-dashoffset: 0; }
-  .details, .intro, .skelBar { animation: none; }
+  .details, .skelBar { animation: none; }
   .chev, .fill { transition: none; }
 }
 
@@ -209,7 +201,6 @@
   .item { grid-template-columns: auto minmax(0, 1fr) auto; padding: 10px 12px; }
   .actions { grid-column: 1 / -1; inline-size: auto; }
   .details { padding-inline-start: 4px; }
-  .introSteps { grid-template-columns: minmax(0, 1fr); }
   .skelItem { grid-template-columns: 24px minmax(0, 1fr); }
   .skelAct { display: none; }
 }

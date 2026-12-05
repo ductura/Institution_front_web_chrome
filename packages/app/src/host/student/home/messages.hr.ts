@@ -36,14 +36,21 @@ export const homeText = {
     summaryLate: "Za {n} rok je već prošao.",
     // Daniel 4. 12. (5): everything handed in, the tick drawn once.
     allDone: "Sve je predano.",
-    // Daniel 4. 12. (10): shown once, on the first visit.
+    // Daniel 5. 12.: a guide that lights the places of the rail, opened only on the first visit.
     introLabel: "Kako se snaći",
+    introStep: "Korak {n} od {total}",
     introSteps: [
-      { title: "Ovdje su Vaši zadaci", body: "Svi zadaci svih kolegija, poredani po roku." },
-      { title: "Rad otvarate gumbom", body: "Gumb desno na kartici otvara rad ili ga nastavlja." },
-      { title: "Obavijesti su u traci", body: "Zvono u bočnoj traci javlja novosti i podsjeća dan prije roka." },
+      { title: "Ovdje su Vaši zadaci", body: "Moji zadaci skupljaju zadatke svih kolegija, poredane po roku. Gumb desno na kartici otvara rad ili ga nastavlja." },
+      { title: "Moji kolegiji", body: "Popis kolegija koje pohađate. Novi kolegij upisujete kodom koji Vam da nastavnik." },
+      { title: "Moji radovi", body: "Svi Vaši radovi na jednom mjestu, i oni već predani, s potvrdom predaje." },
+      { title: "Radni prostor", body: "Ovdje pišete. Rad se sprema sam dok pišete, a predajete ga kad je gotov." },
+      { title: "Obavijesti", body: "Zvono u bočnoj traci javlja novosti i podsjeća dan prije roka." },
+      { title: "Ostalo", body: "Pod „Ostalo” su upitnici, kalendar rokova i ostali alati kolegija." },
     ],
-    introDone: "U redu",
+    introBack: "Natrag",
+    introNext: "Dalje",
+    introSkip: "Preskoči",
+    introDone: "Završi",
   },
   coursesWithoutTask: "Kolegiji bez zadatka",
   due: "Rok: {due}",

@@ -9,9 +9,10 @@ import { PinButton } from "../../shell/pins/PinButton";
 import { counts, courseSlot, courseStats, groupByCourse, inWeek, matchesFilter, matchesQuery, urgency, type DeskFilter } from "./desk";
 import { useDetails } from "./details";
 import { protoDateTime, relativeDateTime, shortDate, shortDateTime } from "./format";
+import { Guide } from "./Guide";
 import { homeText as t } from "./messages.hr";
 import { continueRow, deadlineTag, extensionLine, nearTag, ORDERS, rowAction, rowRoute, sections, submittedText, type Order, type TaskRow } from "./model";
-import { useOnce, useStoredChoice } from "./stored";
+import { useStoredChoice } from "./stored";
 import { TaskArt } from "./TaskArt";
 import styles from "./TasksDesk.module.css";
 
@@ -201,26 +202,6 @@ export function TasksSkeleton({ label }: { label: string }) {
   );
 }
 
-/** Daniel 4. 12. (10): three short steps on the first visit, closed once and then remembered. */
-function Intro() {
-  const [show, dismiss] = useOnce("intro");
-  if (!show) return null;
-  return (
-    <section className={styles.intro} aria-labelledby="po-intro">
-      <h3 id="po-intro" className={styles.introHead}>{t.desk.introLabel}</h3>
-      <ol className={styles.introSteps}>
-        {t.desk.introSteps.map((step, index) => (
-          <li key={step.title}>
-            <span className={styles.introNum} aria-hidden="true">{index + 1}</span>
-            <span><b>{step.title}</b>{step.body}</span>
-          </li>
-        ))}
-      </ol>
-      <Button tone="secondary" onClick={dismiss}>{t.desk.introDone}</Button>
-    </section>
-  );
-}
-
 const shareText =(stat: { submitted: number; total: number } | undefined) =>
   stat === undefined ? null : t.submittedOf.replace("{n}", String(stat.submitted)).replace("{total}", String(stat.total));
 
@@ -264,7 +245,7 @@ export function TasksDesk({ rows, now, base, order, onOrder }: {
           <p>{t.desk.allDone}</p>
         </div>
       ) : summary === null ? null : <p className={styles.summary}>{summary}</p>}
-      <Intro />
+      <Guide />
       <div className={styles.bar}>
         <SegmentedControl
           slide

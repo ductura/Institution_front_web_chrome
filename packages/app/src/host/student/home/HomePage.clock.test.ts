@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { HomePage } from "./HomePage";
 import { homeText as t } from "./messages.hr";
+import { HOME_KEY } from "./stored";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("../../context", () => ({ useHost: () => ({ base: "/aplikacija" }) }));
@@ -44,6 +45,8 @@ describe("the student home clock", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-11-20T22:59:30Z"));
     vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    // A returning student: the first-visit guide was closed before, so the page behind it is the subject.
+    localStorage.setItem(HOME_KEY, JSON.stringify({ intro: "done" }));
     host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);
@@ -54,6 +57,7 @@ describe("the student home clock", () => {
     host.remove();
     vi.useRealTimers();
     vi.restoreAllMocks();
+    localStorage.clear();
   });
 
   it("updates the Zagreb date at midnight and changes the deadline only after it passes", async () => {
