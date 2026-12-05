@@ -2,6 +2,8 @@
 import { describe, expect, it } from "vitest";
 
 import { aliasesFromText, EMPTY_PLAN, MAX_ALIASES, MAX_TERM_LENGTH, mergePlan, planBody, planFromServer, samePlan, withTerm, type DraftPlan, type PlanTerm } from "./draft-model";
+import { createApi } from "../../../../../../src/client/api";
+import { createPlanApi, type Connect } from "./plan-api";
 import { mergeVersionedPlan } from "./plan-sync";
 
 const entry = (term: string, aliases?: string[]): PlanTerm => ({ term, definition: "izmišljeno objašnjenje", kind: "term", ...(aliases ? { aliases } : {}) });
@@ -36,6 +38,19 @@ describe("the body sent to the server", () => {
   it("keeps at most the server's number of other names", () => {
     const many = Array.from({ length: MAX_ALIASES + 3 }, (_, i) => `naziv ${i}`);
     expect(planBody(plan(entry("Prvi", many))).terms[0]!.aliases).toHaveLength(MAX_ALIASES);
+  });
+
+  it("goes out through the generated client to work.plan.state.put with the other names", async () => {
+    const sent: { url: string; body: unknown }[] = [];
+    const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      sent.push({ url: String(input), body: JSON.parse(String(init?.body)) });
+      return new Response(JSON.stringify({ code: "unavailable" }), { status: 503, headers: { "content-type": "application/json" } });
+    }) as typeof fetch;
+    const connect = (() => createApi({ baseUrl: "https://izmisljeni.example", fetchImpl })) as unknown as Connect;
+    await createPlanApi(connect).write("d", plan(entry("Izmišljeni pojam", ["Izmišljeni naziv"])), "0");
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.url).toContain("/d/");
+    expect((sent[0]!.body as { terms: PlanTerm[] }).terms[0]!.aliases).toEqual(["Izmišljeni naziv"]);
   });
 });
 
