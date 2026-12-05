@@ -1,0 +1,21 @@
+// EVID-KLIJENT-PROVJERA-WEB: the browser's own check of a submission receipt, on the receipt page.
+export const logCheckText = {
+  title: "Provjera u ovom pregledniku",
+  lead: "Preglednik sam provjerava potpis potvrde javnim ključem poslužitelja i nalazi li se potvrda u potpisanom dnevnom zapisu ustanove. Odgovori poslužitelja pritom su samo podaci koje preglednik provjerava.",
+  run: "Provjeri u pregledniku",
+  again: "Provjeri ponovno",
+  busy: "Provjeravam potvrdu.",
+  busyLabel: "Provjeravam",
+  verified: "Potpis potvrde odgovara javnom ključu poslužitelja, a potvrda je u potpisanom dnevnom zapisu ustanove od {day}.",
+  continued: "Taj se dnevni zapis nastavlja na zapis koji je ovaj preglednik vidio pri ranijoj provjeri.",
+  first: "Ovaj preglednik sprema taj dnevni zapis da bi pri sljedećoj provjeri usporedio nastavlja li se novi zapis na njega.",
+  pending: "Potvrda još nije u dnevnom zapisu ustanove: zapis dana nastaje nakon što dan završi (UTC). Provjerite ponovno sutra.",
+  receipt: "Potpis ili sažetak potvrde ne odgovara javnom ključu poslužitelja.",
+  receiptKey: "Ključ kojim je potvrda potpisana nije među javnim ključevima koje poslužitelj sada objavljuje.",
+  checkpoint: "Potpis dnevnog zapisa ustanove ne odgovara javnom ključu poslužitelja.",
+  inclusion: "Dnevni zapis ustanove za dan predaje ili kasniji ne sadrži ovu potvrdu.",
+  consistency: "Dnevni zapis ustanove ne nastavlja se na zapis koji je ovaj preglednik vidio pri ranijoj provjeri.",
+  problemNext: "Sačuvajte potvrdu (PDF) i javite se podršci ustanove.",
+  unsupported: "Ovaj preglednik ne podržava potpise Ed25519, pa provjera ovdje nije moguća. Potvrdu možete provjeriti u novijem pregledniku.",
+  unavailable: "Provjeru trenutačno nije moguće dovršiti. Pokušajte ponovno kasnije.",
+} as const;

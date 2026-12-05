@@ -7,7 +7,7 @@ import {
   decodeBase64, decodeBase64Url, ed25519Supported, parseNote, verifyConsistency, verifyInclusion, verifyNoteSignature, verifyReceipt,
 } from "./log-crypto";
 
-const flip = (bytes: Uint8Array) => { const c = new Uint8Array(bytes); c[0] ^= 1; return c; };
+const flip = (bytes: Uint8Array) => { const c = new Uint8Array(bytes); c[0] = c[0]! ^ 1; return c; };
 
 describe("inclusion proof (RFC 9162 §2.1.3.2)", () => {
   it("accepts every leaf of every tree up to 24 and refuses a changed leaf, path, root or index", async () => {
