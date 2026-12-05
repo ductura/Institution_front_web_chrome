@@ -183,7 +183,7 @@ export function ChapterPanel({ workId }: { workId: string }) {
     setMenu(false);
   };
 
-  const moreLabel = entry.level >= 2 ? t.chapter.moreLabelSub : t.chapter.moreLabel;
+  const moreLabel = entry.level >= 3 ? t.chapter.moreLabelSub : t.chapter.moreLabel;
   return (
     <div ref={sheetBox} className={styles.sheet} role="group" aria-label={t.chapter.label}>
       {onlyBanner}

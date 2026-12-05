@@ -114,8 +114,7 @@ test("the command palette inserts a reference at the end of a rich document", as
 test("sheet lists all present V4 element types and fit at 320 px", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const editor = await openWork(page);
-  await page.getByRole("button", { name: "Prikaz ▾" }).click();
-  await page.getByRole("menuitem", { name: "Sadržaj na listu" }).click();
+  // The contents is on the sheet from the start (prototype S.toc); the menu item would turn it off.
   const box = page.getByRole("navigation", { name: "Sadržaj na listu" });
   await expect(box.getByRole("heading", { name: "Popis tablica" })).toBeVisible();
   await expect(box.getByRole("button", { name: "Tablica 1. Kućno kompostiranje po gradovima" })).toBeVisible();
