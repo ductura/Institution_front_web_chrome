@@ -51,6 +51,8 @@ async function student(page: Page) {
     return route.fulfill({ status: 204 });
   });
   await page.route("**/api/v1/student/enrollments", (route) => {
+    // The home also reads the enrolments (GET); only the code POST is the attempt under test.
+    if (route.request().method() === "GET") return route.fulfill({ json: { enrollments: [] } });
     seen.enrolments.push(route.request().postDataJSON());
     return route.fulfill({ status: 429, json: { code: "too_many_attempts" } });
   });

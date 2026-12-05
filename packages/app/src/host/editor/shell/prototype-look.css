@@ -200,7 +200,9 @@
    the open one in ink at weight 500 with a 2 px accent line under it, not a pill; 42 px tall, 12.5 px, 7 px of
    padding, on the chrome ground with a hairline below. The panel's button is its 34 px `.rpcfg` (ink-3, no frame).
    Text of the body starts 14 px from the edge (`.pbody`); the name of a view is `.rpc-h`, 17 px display. The
-   tabs keep their roles, names, keys and counts; the guide stays in the help menu, as the prototype's dialog. */
+   tabs keep their roles, names, keys and counts; the guide stays in the help menu, as the prototype's dialog.
+   Allowed difference (Daniel, 5 Dec 2026): the sliding pill of PanelTabs (#1499) stays under the open tab here as
+   in the rest of the app, together with the accent line; the prototype has the line only. Do not hide `.pad`. */
 :root[data-editor-look] [data-panel-scroll] .panel-tabs__list {
   gap: 0; padding: 0 36px 0 6px; margin-inline-end: 0; flex-wrap: nowrap; overflow-x: visible; background: var(--chrome); border-block-end: 1px solid var(--rule-2);
 }

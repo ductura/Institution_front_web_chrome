@@ -573,7 +573,7 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
         data-rail-label={labels.button} data-rail-art="bell" data-ring={ring ? "true" : undefined} onAnimationEnd={() => setRing(false)}>
         <span className={styles.ico}>
           <RailArt name="bell" className={styles.art} />
-          {badge !== "" && <span className={styles.badge} aria-hidden="true">{badge}</span>}
+          {badge !== "" && <span className={styles.badge} aria-hidden="true" data-count={badge} />}
         </span>
         <span className={styles.label} aria-hidden="true">{labels.button}</span>
       </button>

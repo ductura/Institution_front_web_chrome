@@ -69,7 +69,7 @@ export default function ReviewPage({ documentId, current = ALWAYS, reads: given,
 
   const workPath = liveWorkHref(documentId) ?? "";
   const workHref = appHref(base, workPath);
-  const coursesHref = appHref(base, "/nastavnik/kolegiji");
+  const coursesHref = appHref(base, "/nastavnik");
   const changeTab = (id: string) => {
     const next = tabOf(`?kartica=${id}`);
     setTab(next);

@@ -362,7 +362,6 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   const assignmentTools = useAssignmentTools(assignmentId);
   const workTools = formulaToolsOf(workProfile, assignmentTools);
   const formula = useFormulaHost(editor, confirmedWorkSchemaVersion, workTools);
-  const code = useCodeBlockHost(editor, confirmedWorkSchemaVersion);
   const richBlocks = useRichBlocks(editor, confirmedWorkSchemaVersion);
   // ED-84: Tablica, v4 radovi samo.
   const table = useTableHost(editor, confirmedWorkSchemaVersion);
@@ -407,6 +406,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   const writeOk = live(editor) && state.editable;
   useWorkPartLinks(editor, writeOk, openWorkParts);
   const toast = useStudentToast();
+  const code = useCodeBlockHost(editor, confirmedWorkSchemaVersion, undefined, toast);
   // ED-CIJELI: Tablica, Prijelom stranice, Inačica odlomka and Marker (v4 works; grey with the reason elsewhere).
   const blocks = useInsertBlocks(editor, confirmedWorkSchemaVersion, toast);
   const startComment = () => {
@@ -736,7 +736,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         }} />
       {/* ED-PROTOTIP-USKLADI (5): the prototype's "Mirni način" (◎) after Izvezi; Ctrl+. and the palette do the same. */}
       <Button tone="quiet" data-tool="focus" title={toolbarBehaviourHr.barFocusTip} aria-keyshortcuts="Control+Period Meta+Period"
-        aria-label="Način fokusa" onClick={() => requestFocusMode()}>{toolbarBehaviourHr.barFocus}</Button>
+        aria-label={toolbarBehaviourHr.barFocus} onClick={() => requestFocusMode()}>{toolbarBehaviourHr.barFocus}</Button>
       {trailingTools}
     </>
   );

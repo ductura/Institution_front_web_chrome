@@ -16,6 +16,7 @@ import { useStoredChoice } from "./stored";
 import { TasksDesk, TasksSkeleton } from "./TasksDesk";
 import styles from "./Home.module.css";
 import { homeText as t } from "./messages.hr";
+import { mergeEnrollments, readEnrollments, type EnrollmentsCall } from "../courses/enrollments";
 import { readHomeExtras, serverHistory } from "../courses/read";
 import { coursesWithoutTask, flatRows, ORDERS, type Extras, type Order, type RowKind } from "./model";
 
@@ -102,9 +103,14 @@ export function HomePage() {
   useEffect(() => {
     let live = true;
     setRead(null);
-    void readMyWorks(withMentoredAssignments(createApi()) as unknown as Parameters<typeof readMyWorks>[0]).then((result) => {
-      if (live) setRead(result);
-    });
+    void (async () => {
+      const result = await readMyWorks(withMentoredAssignments(createApi()) as unknown as Parameters<typeof readMyWorks>[0]);
+      // WEB-STUDENT-KOLEGIJI: an enrolled course without a task still shows; a failed read leaves the task-only list.
+      const merged: WorksRead = result.kind === "ready"
+        ? { ...result, courses: mergeEnrollments(result.courses, await readEnrollments(() => createApi() as unknown as EnrollmentsCall)) }
+        : result;
+      if (live) setRead(merged);
+    })();
     return () => {
       live = false;
     };

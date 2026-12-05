@@ -9,7 +9,8 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 
 import { CodeBlockDialog } from "./CodeBlockDialog.tsx";
 import { codeBlockPos, currentCodeBlockProps, insertCodeBlock, updateCodeBlock, type CodeBlockProps } from "./code-commands.ts";
-import { codeBlockAvailability, codeViewKey, codeViewPlugin, supportsCodeBlocks, type CodeBlockActions, type CodeBlockAvailability } from "./code-view.ts";
+import { CODE_BLOCK_EVENT, codeBlockAvailability, codeViewKey, codeViewPlugin, supportsCodeBlocks, type CodeBlockActions, type CodeBlockAvailability, type CodeBlockEventDetail } from "./code-view.ts";
+import { codeBlockHr as t } from "./messages.hr.ts";
 
 type Session = { pos: number | null; initial: CodeBlockProps | null };
 
@@ -22,7 +23,8 @@ export type CodeBlockHostApi = {
   dialog: ReactNode;
 };
 
-export function useCodeBlockHost(editor: Editor | null, schemaVersion: number | undefined, actions?: CodeBlockActions): CodeBlockHostApi {
+/** `toast` tells the result of a block's clipboard button (prototype stem.js `stCopy`). */
+export function useCodeBlockHost(editor: Editor | null, schemaVersion: number | undefined, actions?: CodeBlockActions, toast?: (text: string) => void): CodeBlockHostApi {
   const live = !!editor && !editor.isDestroyed;
   const availability: CodeBlockAvailability = live ? codeBlockAvailability(editor.schema, schemaVersion, editor.isEditable) : { enabled: false, reason: "" };
   const [session, setSession] = useState<Session | null>(null);
@@ -46,6 +48,23 @@ export function useCodeBlockHost(editor: Editor | null, schemaVersion: number | 
     } else setSession({ pos: null, initial: null });
     return true;
   }, [editor]);
+
+  // A block's header (language ▾, Naslov) opens the dialog for that block; its clipboard button reports back.
+  const toastRef = useRef(toast);
+  toastRef.current = toast;
+  useEffect(() => {
+    if (!editor || editor.isDestroyed || !supported) return;
+    const dom = editor.view.dom;
+    const onBlock = (event: Event) => {
+      const detail = (event as CustomEvent<CodeBlockEventDetail>).detail;
+      if (detail.kind === "copied") { toastRef.current?.(detail.ok ? t.copied : t.copyFailed); return; }
+      if (!available.current || editor.isDestroyed) return;
+      editor.chain().setTextSelection(detail.pos + 1).run();
+      open(true);
+    };
+    dom.addEventListener(CODE_BLOCK_EVENT, onBlock);
+    return () => dom.removeEventListener(CODE_BLOCK_EVENT, onBlock);
+  }, [editor, supported, open]);
 
   const confirm = (props: CodeBlockProps): boolean => {
     if (!session) return false;

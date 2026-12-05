@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { UiLocale } from "@ductura/ui";
 import { DucturaMark } from "../../../ui/src/components/side-shell/rail-icons";
 import { institutionLoadingText, entryLoadingText, type InstitutionLoadingContext } from "./institution-loading";
-import { institutionBrand, type InstitutionBrand } from "./institution-branding";
+import { brandFromBranding, NEUTRAL_BRAND, readInstitutionBranding, type InstitutionBrand, type InstitutionBranding } from "./institution-branding";
 import styles from "./InstitutionLoading.module.css";
 
 /** Approved motion: draw the existing mark, lift it, reveal the confirmed institution.
@@ -11,7 +11,7 @@ import styles from "./InstitutionLoading.module.css";
 export function InstitutionLoading({ context, locale }: { context: InstitutionLoadingContext | null; locale: UiLocale }) {
   const entry = entryLoadingText(locale);
   const t = context === null ? null : institutionLoadingText(context, locale);
-  const brand = context === null ? null : institutionBrand(context.slug, locale);
+  const brand = useInstitutionBrand(context?.slug ?? null, locale);
   return (
     <main id="sadrzaj" tabIndex={-1} className={styles.root} aria-busy="true">
       <p role="status" className="visually-hidden">{t?.status ?? entry.preparing}</p>
@@ -34,7 +34,7 @@ export function InstitutionLoading({ context, locale }: { context: InstitutionLo
             <p className={styles.label}>{context === null ? entry.checking : entry.opening}</p>
             <div className={styles.dots}><span /><span /><span /></div>
           </div>
-          {context !== null && t !== null && brand !== null && (
+          {context !== null && t !== null && (
             <div className={styles.faculty}>
               <BrandMark key={context.slug} brand={brand} />
               <h1>{context.institution}</h1>
@@ -47,6 +47,24 @@ export function InstitutionLoading({ context, locale }: { context: InstitutionLo
       </div>
     </main>
   );
+}
+
+/**
+ * The institution's mark from the server. Nothing waits for it: the neutral Ductura mark is the
+ * first and the fallback result, the read starts only once the institution is confirmed, and
+ * navigation (SignedInHost) never reads it, so a slow or failed answer changes nothing but the mark.
+ */
+function useInstitutionBrand(slug: string | null, locale: UiLocale): InstitutionBrand {
+  const [answer, setAnswer] = useState<{ slug: string; branding: InstitutionBranding } | null>(null);
+  useEffect(() => {
+    if (slug === null) return;
+    let active = true;
+    void readInstitutionBranding().then((branding) => {
+      if (active && branding !== null) setAnswer({ slug, branding });
+    });
+    return () => { active = false; };
+  }, [slug]);
+  return brandFromBranding(slug !== null && answer?.slug === slug ? answer.branding : null, locale);
 }
 
 function BrandMark({ brand }: { brand: InstitutionBrand }) {
