@@ -102,13 +102,15 @@ describe("view", () => {
     const e = v4({ type: "doc", content: [{ type: "codeBlock", attrs: { language: "javascript", caption: null }, content: [{ type: "text", text: "const a = 1;" }] }] });
     const before = JSON.stringify(e.getJSON());
     const set = highlightDecorations(e.state.doc);
-    expect(set.find().length).toBeGreaterThan(0);
+    expect(set.find().filter((d) => !("listing" in d.spec)).length).toBeGreaterThan(0);
     expect(JSON.stringify(e.getJSON())).toBe(before);
   });
   it("without the library the block is still there, undecorated", () => {
     setHighlightEngine(() => { throw new Error("nedostupno"); });
     const e = v4({ type: "doc", content: [{ type: "codeBlock", attrs: { language: "javascript", caption: null }, content: [{ type: "text", text: "let x;" }] }] });
-    expect(highlightDecorations(e.state.doc).find()).toEqual([]);
+    const found = highlightDecorations(e.state.doc).find();
+    expect(found.filter((d) => !("listing" in d.spec))).toEqual([]);
+    expect(found.map((d) => d.spec)).toEqual([{ listing: 1 }]);
     expect(blocks(e)).toHaveLength(1);
   });
 });
