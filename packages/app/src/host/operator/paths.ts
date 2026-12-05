@@ -5,3 +5,5 @@ export const PROBLEM_REPORTS = "/operater/prijave-problema";
 export const SYSTEM_HEALTH = "/operater/stanje-sustava";
 export const SYSTEM_EVENTS = "/operater/dogadaji";
 export const SECURITY_KEY = "/operater/sigurnosni-kljuc";
+/** WEB-OP-SESIJE-UZIVO: the live sessions, for the operator (every institution) and the faculty's administrator (their own). */
+export const LIVE_SESSIONS = "/operater/aktivne-sesije";
