@@ -4,13 +4,14 @@
 // the text of one of them only for reading, and one comparison of the sent versions only (decision
 // 2160, through the shared VersionComparison). Restoring a version is a separate step (P-15).
 import { useEffect, useState } from "react";
-import { Button, Dialog, Notice, TextField } from "@ductura/ui";
+import { Button, Dialog, DiffView, Notice, TextField } from "@ductura/ui";
 
 import { postTimeMachineCheckpoint, type CheckpointResult } from "../../../../../../src/client/time-machine.ts";
 import { VersionComparison } from "../../../../../../src/components/editor/diff/VersionComparison.tsx";
 import type { ComparisonApi } from "../../../../../../src/components/editor/diff/comparison-read.ts";
 import { versionText, type TimeMachinePort, type VersionText } from "../../student/time-machine/model";
 import { workHistoryHr as t } from "./messages.hr";
+import { compareWithCurrent, type CurrentComparison } from "./compare-current";
 import { historyRows, type HistoryRow } from "./work-history";
 import styles from "./WorkHistory.module.css";
 
@@ -28,12 +29,17 @@ export type WorkHistoryDialogProps = {
   /** Whether the work is still being written (the prototype offers "Spremi točku" only then). */
   readonly canSave?: boolean;
   readonly saveCheckpoint?: (documentId: string, name: string) => Promise<CheckpointResult>;
+  /** The text now in the editor; without it a version is not offered for comparison with the current text. */
+  readonly readCurrent?: () => VersionText;
 };
 
-export function WorkHistoryDialog({ open, onClose, documentId, port, client, replayHref, canSave = false, saveCheckpoint = postTimeMachineCheckpoint }: WorkHistoryDialogProps) {
+type Compared = { readonly row: HistoryRow; readonly result: "loading" | "failed" | "signedOut" | "unreadable" | CurrentComparison };
+
+export function WorkHistoryDialog({ open, onClose, documentId, port, client, replayHref, canSave = false, saveCheckpoint = postTimeMachineCheckpoint, readCurrent }: WorkHistoryDialogProps) {
   const [list, setList] = useState<List>(null);
   const [attempt, setAttempt] = useState(0);
   const [shown, setShown] = useState<Shown | null>(null);
+  const [compared, setCompared] = useState<Compared | null>(null);
   const [naming, setNaming] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveNote, setSaveNote] = useState<{ readonly text: string; readonly ok: boolean } | null>(null);
@@ -43,6 +49,7 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, client, rep
     let live = true;
     setList(null);
     setShown(null);
+    setCompared(null);
     setNaming(null);
     setSaveNote(null);
     void port.versions(documentId)
@@ -97,18 +104,39 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, client, rep
     setShown((now) => (now?.row.revision === row.revision ? { row, text } : now));
   };
 
+  // The old text comes from the version route, the current one from the editor; both are read when asked.
+  const compare = async (row: HistoryRow) => {
+    if (readCurrent === undefined) return;
+    setCompared({ row, result: "loading" });
+    let result: Compared["result"];
+    try {
+      const read = await port.version(documentId, row.revision);
+      if (read.kind !== "ready") result = read.kind === "signedOut" ? "signedOut" : "failed";
+      else {
+        const old = versionText(read.document);
+        const current = readCurrent();
+        result = old.kind === "ready" && current.kind === "ready" ? compareWithCurrent(old.blocks, current.blocks) : "unreadable";
+      }
+    } catch {
+      result = "failed";
+    }
+    setCompared((now) => (now?.row.revision === row.revision ? { row, result } : now));
+  };
+
   const close = <Button tone="secondary" onClick={onClose}>{t.close}</Button>;
   const actions = list === "failed" ? <>{close}<Button onClick={() => setAttempt((n) => n + 1)}>{t.retry}</Button></>
     : shown !== null ? <>{close}<Button tone="secondary" onClick={() => setShown(null)}>{t.back}</Button></>
+    : compared !== null ? <>{close}<Button tone="secondary" onClick={() => setCompared(null)}>{t.back}</Button></>
     : close;
 
   return (
-    <Dialog open={open} title={shown === null ? t.title : t.readOnly(shown.row.name)} onClose={onClose} actions={actions}>
+    <Dialog open={open} title={shown !== null ? t.readOnly(shown.row.name) : compared !== null ? t.compareCurrentTitle(compared.row.name) : t.title} onClose={onClose} actions={actions}>
       <div data-work-history>
         {list === null ? <p role="status">{t.loading}</p>
           : list === "failed" ? <p role="alert">{t.failed}</p>
           : list === "signedOut" ? <p role="alert">{t.signedOut}</p>
           : shown !== null ? <VersionTextView shown={shown} />
+          : compared !== null ? <CurrentComparisonView compared={compared} />
           : (
             <>
               {canSave ? (
@@ -135,6 +163,7 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, client, rep
                           <Button tone="quiet" onClick={() => void show(row)}>
                             <span className={styles.row}><span>{row.name}</span><span>{row.day}</span></span>
                           </Button>
+                          {readCurrent !== undefined ? <Button tone="quiet" onClick={() => void compare(row)}>{t.compareCurrent}</Button> : null}
                         </li>
                       ))}
                     </ul>
@@ -149,6 +178,20 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, client, rep
           )}
       </div>
     </Dialog>
+  );
+}
+
+function CurrentComparisonView({ compared }: { compared: Compared }) {
+  const { result } = compared;
+  if (result === "loading") return <p role="status">{t.compareCurrentLoading}</p>;
+  if (result === "signedOut") return <p role="alert">{t.signedOut}</p>;
+  if (result === "failed") return <p role="alert">{t.compareCurrentFailed}</p>;
+  if (result === "unreadable") return <p role="alert">{t.unreadable}</p>;
+  return (
+    <article aria-label={t.compareCurrentTitle(compared.row.name)} data-current-comparison={compared.row.revision}>
+      <Notice>{compared.row.day}</Notice>
+      {result.changed ? <DiffView parts={result.parts} /> : <p role="status">{t.compareCurrentNoChanges}</p>}
+    </article>
   );
 }
 
