@@ -165,7 +165,6 @@ describe("the teacher's pages of Ductus app/", () => {
     expect(resolve("/nastavnik/zadatak/novi", "teacher")).toMatchObject({ kind: "page", page: { current: "/nastavnik" } });
     expect(resolve("/nastavnik/zadatak/z1/uredi", "teacher")).toMatchObject({ kind: "page", page: { label: "Nova verzija zadatka" } });
     expect(resolve("/nastavnik/zadatak/z1/rad/d1/jezik", "teacher")).toMatchObject({ kind: "page", page: { label: "Jezik rada jednog studenta" } });
-    expect(resolve("/nastavnik/kolegiji", "teacher")).toMatchObject({ kind: "page", page: { kind: "teacherCourses" } });
     expect(resolve("/nastavnik/rad/r1", "student")).toEqual({ kind: "redirect", to: "/zadaci" });
     expect(resolve("/nastavnik/zadatak/z1", "teacher")).toEqual({ kind: "notFound" });
   });
@@ -177,6 +176,24 @@ describe("the teacher's pages of Ductus app/", () => {
     expect(resolve("/nastavnik/zadatak/z1/predaje", "admin")).toEqual({ kind: "redirect", to: "/ustanova" });
     expect(resolve("/nastavnik/zadatak/z1/predaje", null)).toEqual({ kind: "redirect", to: "/" });
     expect(internalRoute("/aplikacija/nastavnik/zadatak/z1/predaje", "/aplikacija")).toBe("/nastavnik/zadatak/z1/predaje");
+  });
+});
+
+describe("Kolegiji i kodovi za upis (FUN-NAV-KOLEGIJI-KODOVI)", () => {
+  it("is its own page with its own kind and current, not N-01", () => {
+    const page = PAGES.find((p) => p.path === "/nastavnik/kolegiji");
+    expect(page).toMatchObject({ kind: "teacherCourseCodes", current: "/nastavnik/kolegiji", label: "Kolegiji i kodovi za upis", roles: ["teacher"] });
+    expect(PAGES.filter((p) => p.kind === "teacherCourses").map((p) => p.path)).toEqual(["/nastavnik"]);
+    expect(resolve("/nastavnik/kolegiji", "teacher")).toMatchObject({ kind: "page", page: { kind: "teacherCourseCodes", current: "/nastavnik/kolegiji" } });
+  });
+  it("has the guard of /nastavnik: the teacher only, every other role and a signed-out visitor is led away", () => {
+    const home = PAGES.find((p) => p.path === "/nastavnik");
+    expect(PAGES.find((p) => p.path === "/nastavnik/kolegiji")?.roles).toEqual(home?.roles);
+    expect(PAGES.find((p) => p.path === "/nastavnik/kolegiji")?.accounts).toEqual(home?.accounts);
+    for (const role of ["student", "admin", null] as const) {
+      expect(resolve("/nastavnik/kolegiji", role)).toEqual(resolve("/nastavnik", role));
+      expect(resolve("/nastavnik/kolegiji", role)).not.toMatchObject({ kind: "page" });
+    }
   });
 });
 
