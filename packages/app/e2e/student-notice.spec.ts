@@ -52,7 +52,8 @@ test("renders the notice, writes nothing on opening, waits for the acknowledgmen
 
   await page.goto(`/aplikacija${PATH}`);
   await expect(page.getByRole("heading", { name: TITLE })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Moji kolegiji i zadaci" })).toHaveAttribute("href", "/aplikacija/zadaci");
+  // E-6 BACK (R-22): the back link now leads to the courses screen (E-3), not the assignments list.
+  await expect(page.getByRole("link", { name: "Moji kolegiji i zadaci" })).toHaveAttribute("href", "/aplikacija/zadaci/kolegiji");
   // P-8 + ASIST-S1: six lines (the Assistant line is new), with the line that a confirmation is not a consent.
   const summary = page.getByRole("region", { name: "Ukratko" });
   await expect(summary.getByRole("listitem")).toHaveCount(6);
