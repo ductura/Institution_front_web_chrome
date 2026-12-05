@@ -57,7 +57,7 @@ function NotebookNotes({ documentId, editor, sources, canInsert, seed }: Props &
     if (!seed || !workSources.some((s) => s.id === seed.sourceId)) return;
     setNotice(null);
     setFormError(null);
-    setForm({ sourceId: seed.sourceId, noteId: null, draft: { quote: "", page: seed.page, note: seed.note } });
+    setForm({ sourceId: seed.sourceId, noteId: null, draft: { quote: seed.quote ?? "", page: seed.page, note: seed.note } });
   }, [seed, workSources]);
 
   useEffect(() => {
@@ -132,7 +132,7 @@ function NotebookNotes({ documentId, editor, sources, canInsert, seed }: Props &
           options={workSources.map((s) => ({ value: s.id, label: s.label }))}
           error={formError === "needSource" ? t.needSource : undefined}
           onChange={(event) => setForm({ ...form, sourceId: event.currentTarget.value })} />}
-        <TextArea label={t.formQuote} busy={busy} value={form.draft.quote} maxLength={4000} onChange={(e) => field("quote", e.currentTarget.value)} />
+        <TextArea label={t.formQuote} placeholder={t.formQuoteHint} busy={busy} value={form.draft.quote} maxLength={4000} onChange={(e) => field("quote", e.currentTarget.value)} />
         <TextField label={t.formPage} busy={busy} value={form.draft.page} maxLength={80} onChange={(e) => field("page", e.currentTarget.value)} />
         <TextArea label={t.formNote} busy={busy} value={form.draft.note} maxLength={4000}
           error={formError === "needText" ? t.needText : undefined} onChange={(e) => field("note", e.currentTarget.value)} />

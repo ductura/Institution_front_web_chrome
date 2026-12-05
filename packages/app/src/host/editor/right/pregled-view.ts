@@ -29,6 +29,30 @@ export function takePregledView(): PregledView | null {
   return view;
 }
 
+// Prototype right.js 107: a link outside the group switches its scope chip to "Cijeli rad". Same wait-until-mounted shape as the view.
+export const PREGLED_SCOPE_EVENT = "ductura:pregled-scope";
+let pendingWhole = false;
+
+/** Asks the Pregled group to take the whole work as its scope, now or when it is next shown. */
+export function requestPregledWholeWork(target: EventTarget = document): void {
+  pendingWhole = true;
+  target.dispatchEvent(new CustomEvent(PREGLED_SCOPE_EVENT));
+}
+
+/** The whole-work request made before the group was shown, read once. */
+export function takePregledWholeWork(): boolean {
+  const was = pendingWhole;
+  pendingWhole = false;
+  return was;
+}
+
+/** The group's side: `take` is called for each whole-work request while it is mounted. */
+export function onPregledWholeWork(take: () => void, target: EventTarget = document): () => void {
+  const listener = () => { pendingWhole = false; take(); };
+  target.addEventListener(PREGLED_SCOPE_EVENT, listener);
+  return () => target.removeEventListener(PREGLED_SCOPE_EVENT, listener);
+}
+
 /** The group's side: `show` is called for each request while it is mounted. */
 export function onPregledView(show: (view: PregledView) => void, target: EventTarget = document): () => void {
   const listener = (event: Event) => {

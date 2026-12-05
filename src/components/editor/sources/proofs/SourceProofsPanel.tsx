@@ -178,6 +178,8 @@ export function SourceProofsPanel({ sources, citations, editable, deps, onShowCi
       });
       setSaid(t.saved);
       announceProofSaved(draft.sourceId);
+      // Prototype sources2.js: a quote typed in the dialog opens the source notebook's form with the quote, page and note.
+      if (draft.noteQuote.trim() !== "") requestNoteFromProof({ sourceId: draft.sourceId, page: draft.page, note: draft.note.trim(), quote: draft.noteQuote.trim() });
       return;
     }
     // Every other outcome keeps the draft as it is.

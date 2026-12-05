@@ -26,18 +26,20 @@ describe("Popis tablica i Popis slika on the sheet (prototype features.js 229)",
   it("draws each list after Literatura and before the note, an untitled one as \"bez naslova\"", () => {
     const html = renderToStaticMarkup(createElement(SheetTocBox, {
       lines: [], onSelect: () => {},
-      prikazi: { tables: [{ pos: 1, n: 1, title: "" }], figures: [{ pos: 2, n: 1, title: "Izmišljena slika" }] },
+      prikazi: { tables: [{ pos: 1, n: 1, title: "" }], figures: [{ pos: 2, n: 1, title: "Izmišljena slika" }], listings: [{ pos: 3, n: 1, title: "Izmišljeni ispis" }] },
     }));
     const at = (text: string) => html.indexOf(text);
     expect(at(">Literatura<")).toBeLessThan(at(">Popis tablica</h2>"));
     expect(at(">Popis tablica</h2>")).toBeLessThan(at("Tablica 1. bez naslova"));
     expect(at("Tablica 1. bez naslova")).toBeLessThan(at(">Popis slika</h2>"));
-    expect(at("Slika 1. Izmišljena slika")).toBeLessThan(at("Složeno iz naslova i opisa prikaza."));
+    expect(at("Slika 1. Izmišljena slika")).toBeLessThan(at(">Popis ispisa</h2>"));
+    expect(at("Ispis 1. Izmišljeni ispis")).toBeLessThan(at("Složeno iz naslova i opisa prikaza."));
   });
 
   it("leaves a list out when the text has none of its kind", () => {
     const html = renderToStaticMarkup(createElement(SheetTocBox, { lines: [], onSelect: () => {} }));
     expect(html).not.toContain("Popis tablica");
     expect(html).not.toContain("Popis slika");
+    expect(html).not.toContain("Popis ispisa");
   });
 });

@@ -181,7 +181,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     // EDF-1 (L2): the chapter's state, ↑↓, purpose and note are in this menu, not in a form under the outline.
     await expect(menu.getByLabel("Stanje poglavlja")).toBeVisible();
     for (const [direction, key] of [["gore", "ArrowUp"], ["dolje", "ArrowDown"]]) {
-      const move = menu.getByRole("button", { name: `Pomakni poglavlje ${direction}` });
+      const move = menu.getByRole("button", { name: `Premjesti poglavlje ${direction}` });
       await expect(move).toHaveAttribute("aria-keyshortcuts", `Alt+Shift+${key}`);
       await expect(move).toHaveCSS("width", "26px");
       await expect(move).toHaveCSS("height", "26px");

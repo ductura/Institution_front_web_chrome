@@ -2,10 +2,11 @@
 // plugin nikad ne mijenja dokument. Bez priloga ili uz grešku čvor pokazuje poruku, nikad praznu sliku.
 import type { Node as PmNode, Schema } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
-import type { NodeView } from "@tiptap/pm/view";
+import type { EditorView, NodeView } from "@tiptap/pm/view";
 
 import type { AttachmentRead } from "../../../../../../src/client/work-attachments.ts";
 import { imageHostHr as t } from "./messages.hr.ts";
+import { widthFromDrag, type DragAlign } from "./resize-width.ts";
 
 export type ImageAvailability = { enabled: true } | { enabled: false; reason: string };
 export type LoadAttachment = (attachmentId: string) => Promise<AttachmentRead>;
@@ -44,7 +45,7 @@ async function draw(canvas: HTMLCanvasElement, bytes: Blob): Promise<boolean> {
 
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
 
-function drawImage(initial: PmNode, load: () => LoadAttachment | undefined): NodeView {
+function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view: EditorView, getPos: () => number | undefined): NodeView {
   let node = initial;
   const dom = document.createElement("figure");
   dom.setAttribute("data-image", "");
@@ -54,10 +55,49 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined): Nod
   const picture = document.createElement("canvas");
   picture.setAttribute("role", "img");
   picture.hidden = true;
+  picture.style.width = "100%";
+  picture.style.display = "block";
+  // The box takes the width; the handle sits on its lower right corner (prototype rich.js 36, 60).
+  const box = document.createElement("div");
+  box.style.position = "relative";
+  box.style.maxWidth = "100%";
+  box.append(picture);
+  const handle = document.createElement("span");
+  handle.setAttribute("data-image-resize", "");
+  handle.title = t.resizeHandle;
+  Object.assign(handle.style, { position: "absolute", right: "-6px", bottom: "-6px", width: "16px", height: "16px", borderRadius: "50%", background: "var(--accent, #1f4e79)", border: "2px solid var(--sheet, #fff)", cursor: "nwse-resize", touchAction: "none", boxSizing: "border-box" });
+  box.append(handle);
   const status = document.createElement("p");
   status.setAttribute("data-image-status", "");
   const source = document.createElement("small");
-  dom.append(caption, picture, status, source);
+  dom.append(caption, box, status, source);
+  const align = (): DragAlign => (node.attrs.align === "left" || node.attrs.align === "right" ? node.attrs.align : "center");
+  const place = () => {
+    box.style.marginLeft = align() === "left" ? "0" : "auto"; // right: auto on the left pushes it to the right edge
+    box.style.marginRight = align() === "right" ? "0" : "auto";
+    handle.hidden = !view.editable;
+  };
+  handle.addEventListener("pointerdown", (event) => {
+    const pos = getPos();
+    if (!view.editable || pos === undefined || event.button > 0) return;
+    event.preventDefault();
+    handle.setPointerCapture?.(event.pointerId);
+    const x0 = event.clientX;
+    const w0 = box.getBoundingClientRect().width;
+    const full = dom.clientWidth;
+    let width = widthFromDrag(w0, 0, align(), full);
+    const move = (e: PointerEvent) => { width = widthFromDrag(w0, e.clientX - x0, align(), full); box.style.width = `${width}%`; };
+    const end = () => {
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", end);
+      handle.removeEventListener("pointercancel", end);
+      const at = getPos();
+      if (at !== undefined && Number(node.attrs.widthPercent) !== width) view.dispatch(view.state.tr.setNodeMarkup(at, undefined, { ...node.attrs, widthPercent: width }));
+    };
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", end);
+    handle.addEventListener("pointercancel", end);
+  });
 
   let shown: string | null = null;
   let run = 0;
@@ -92,7 +132,8 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined): Nod
     const id = text(node.attrs.attachmentId);
     const sha = text(node.attrs.attachmentSha256);
     const width = Number(node.attrs.widthPercent);
-    picture.style.maxWidth = Number.isFinite(width) ? `${width}%` : "100%";
+    box.style.width = Number.isFinite(width) ? `${width}%` : "100%";
+    place();
     const key = id === "" ? "" : `${id}:${sha}`;
     if (key === shown) return;
     shown = key;
@@ -110,5 +151,19 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined): Nod
 
 /** Crta čvorove `image`; `load` se čita pri svakom crtanju. */
 export function imageViewPlugin(load: () => LoadAttachment | undefined): Plugin {
-  return new Plugin({ key: imageViewKey, props: { nodeViews: { image: (node) => drawImage(node, load) } } });
+  return new Plugin({
+    key: imageViewKey,
+    props: { nodeViews: { image: (node, view, getPos) => drawImage(node, load, view, getPos) } },
+    // A change of `editable` leaves unchanged node views alone, so the handles follow it here.
+    view: (view) => {
+      let editable = view.editable;
+      return {
+        update: (next) => {
+          if (next.editable === editable) return;
+          editable = next.editable;
+          for (const handle of next.dom.querySelectorAll<HTMLElement>("[data-image-resize]")) handle.hidden = !editable;
+        },
+      };
+    },
+  });
 }

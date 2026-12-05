@@ -230,9 +230,9 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
       <Button ref={exit} tone="quiet" onClick={() => { moveFocus.current = true; setFocus(false); }}>{t.exitFocus}</Button>
     </div>}
     <ToastRegion toasts={toasts} onDismiss={dismiss} label={t.notices} closeLabel={t.close} />
-    {narrowRail && <Drawer side="left" open={drawer === "left" && !focus} title={w.structureLabel} closeLabel={t.close} onClose={close}>{left}</Drawer>}
+    {narrowRail && <Drawer side="left" open={drawer === "left" && !focus} title={w.structureLabel} closeLabel={t.closePanel} onClose={close}>{left}</Drawer>}
     {narrowPanel && <div className={rightLayout === "c" ? styles.bottomDrawer : undefined}>
-      <Drawer side="right" open={drawer === "right" && !focus} title={w.panelTabs} closeLabel={t.close} onClose={close}>{right}</Drawer>
+      <Drawer side="right" open={drawer === "right" && !focus} title={w.panelTabs} closeLabel={t.closePanel} onClose={close}>{right}</Drawer>
     </div>}
     </>}>
     <article className={`sheet ${sheet.sheet}`} data-sheet-theme={theme} aria-label={w.documentLabel}>

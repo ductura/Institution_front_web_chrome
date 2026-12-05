@@ -70,7 +70,7 @@ async function open(plans: PlanApi): Promise<{ root: Root; el: HTMLElement; clos
   return { root, el, close: () => { act(() => root.unmount()); el.remove(); } };
 }
 const question = (root: HTMLElement) => {
-  const l = [...root.querySelectorAll("label")].find((x) => x.textContent === "Pitanje rada")!;
+  const l = [...root.querySelectorAll("label")].find((x) => x.textContent === "Glavna tvrdnja rada")!;
   return document.getElementById(l.htmlFor) as HTMLInputElement;
 };
 const type = async (el: HTMLInputElement, value: string) => {

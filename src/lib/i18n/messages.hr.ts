@@ -17,6 +17,8 @@
 
 export const editorPanelLayoutsHr = {
   customize: { left: "Prilagodi panel", right: "Prilagodi desni panel" },
+  // Prototype app.js 459 and right.js 122: the close of a side panel drawer.
+  closePanel: "Zatvori panel",
   layout: "Raspored",
   mobile: "Na mobitelu",
   same: "Kao na računalu",

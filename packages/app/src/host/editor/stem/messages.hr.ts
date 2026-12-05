@@ -26,7 +26,8 @@ export const stemHr = {
   },
   latex: {
     item: "LaTeX (.tex)",
-    menuItem: "LaTeX (rad.tex)",
+    menuItem: "LaTeX (.tex)",
+    menuNote: "za odsjeke koji ga traže",
     menuNeedsV4: "Izvoz u LaTeX traži rad u novom obliku dokumenta (formule, kod).",
     menuStyleLoading: "Stil navođenja ustanove se učitava.",
     menuStyleFailed: "Stil navođenja ustanove trenutačno nije dostupan.",

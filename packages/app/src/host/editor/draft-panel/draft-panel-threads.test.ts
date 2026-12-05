@@ -65,7 +65,7 @@ describe("session ended in another tab (P1)", () => {
   it("hides the plan at once, forgets the kept copy and sends nothing more", async () => {
     const { state, plans } = server({ question: "Izmišljeno pitanje", purposes: {}, terms: [{ term: "Nit", definition: "izmišljena", kind: "term" }] });
     const m = await mount(plans);
-    await type(field(m.el, "Pitanje rada"), "Neposlano pitanje");
+    await type(field(m.el, "Glavna tvrdnja rada"), "Neposlano pitanje");
     expect(unsavedPlans.has("doc-1")).toBe(true);
     session.ended = true;
     await m.render();
@@ -81,8 +81,8 @@ describe("session ended in another tab (P1)", () => {
   it("a write refused with 401 drops the plan from the screen too", async () => {
     const { plans } = server({ ...EMPTY_PLAN, question: "Izmišljeno pitanje" }, () => "signedOut");
     const m = await mount(plans);
-    await type(field(m.el, "Pitanje rada"), "Drugo pitanje");
-    await leaveField(field(m.el, "Pitanje rada"));
+    await type(field(m.el, "Glavna tvrdnja rada"), "Drugo pitanje");
+    await leaveField(field(m.el, "Glavna tvrdnja rada"));
     expect(m.el.textContent).toContain("Prijavite se ponovno");
     expect(m.el.querySelector("input")).toBeNull();
     expect(unsavedPlans.has("doc-1")).toBe(false);
@@ -93,19 +93,19 @@ describe("a pending edit when the page is left (P2 :110)", () => {
   it("survives a reload with the field still focused and comes back with the save message", async () => {
     const first = server(EMPTY_PLAN);
     const m = await mount(first.plans);
-    await type(field(m.el, "Pitanje rada"), "Što je nit?");
+    await type(field(m.el, "Glavna tvrdnja rada"), "Što je nit?");
     expect(first.state.writes).toHaveLength(0);
     expect(window.sessionStorage.getItem("ductura.draft-plan-unsaved")).toContain("Što je nit?");
     // The page goes away without a blur or an unmount: only this tab's sessionStorage remains.
     dropUnsavedMemory();
     const again = await mount(server(EMPTY_PLAN).plans);
-    expect((field(again.el, "Pitanje rada") as HTMLInputElement).value).toBe("Što je nit?");
+    expect((field(again.el, "Glavna tvrdnja rada") as HTMLInputElement).value).toBe("Što je nit?");
     expect(again.el.textContent).toContain("Plan nije zapisan uz rad");
   });
   it("asks before the page is left with an unsaved change, writes it when the tab is hidden, then lets go", async () => {
     const { state, plans } = server(EMPTY_PLAN);
     const m = await mount(plans);
-    await type(field(m.el, "Pitanje rada"), "Što je nit?");
+    await type(field(m.el, "Glavna tvrdnja rada"), "Što je nit?");
     const leave = new Event("beforeunload", { cancelable: true });
     window.dispatchEvent(leave);
     expect(leave.defaultPrevented).toBe(true);
@@ -183,7 +183,7 @@ describe("a plan open in two tabs (P2 :238)", () => {
     const { state, plans } = server({ ...EMPTY_PLAN, question: "staro" });
     const m = await mount(plans);
     state.plan = { ...EMPTY_PLAN, question: "novo iz druge kartice" };
-    await leaveField(field(m.el, "Pitanje rada"));
+    await leaveField(field(m.el, "Glavna tvrdnja rada"));
     expect(state.writes).toHaveLength(0);
     expect(state.plan.question).toBe("novo iz druge kartice");
   });
@@ -192,12 +192,12 @@ describe("a plan open in two tabs (P2 :238)", () => {
     const m = await mount(plans);
     state.plan = { question: "novo iz druge kartice", purposes: { [id(1)]: "svrha", [id(2)]: "druga" }, terms: [{ term: "RAM", definition: "radna memorija", kind: "abbreviation" }] };
     await type(field(m.el, "Pojam ili kratica"), "Nit");
-    await type(field(m.el, "Objašnjenje"), "izmišljena");
+    await type(field(m.el, "Kako se pojam shvaća u ovom radu"), "izmišljena");
     await click(button(m.el, "Dodaj u pojmovnik"));
     expect(state.plan.question).toBe("novo iz druge kartice");
     expect(state.plan.purposes).toEqual({ [id(1)]: "svrha", [id(2)]: "druga" });
     expect(state.plan.terms.map((x) => x.term)).toEqual(["RAM", "Nit"]);
-    expect((field(m.el, "Pitanje rada") as HTMLInputElement).value).toBe("novo iz druge kartice");
+    expect((field(m.el, "Glavna tvrdnja rada") as HTMLInputElement).value).toBe("novo iz druge kartice");
   });
 });
 
@@ -216,13 +216,13 @@ describe("the panel moves on to another work while a write is pending", () => {
     mounted.push({ root, el, render: async () => undefined });
     const show = async (documentId: string) => { await act(async () => { root.render(createElement(DraftPanelHost, { editor: null, documentId, storage: null, plans: versionedTestApi(plans) })); }); };
     await show("doc-a");
-    await type(field(el, "Pitanje rada"), "prvo");
-    await leaveField(field(el, "Pitanje rada"));
-    await type(field(el, "Pitanje rada"), "drugo");
+    await type(field(el, "Glavna tvrdnja rada"), "prvo");
+    await leaveField(field(el, "Glavna tvrdnja rada"));
+    await type(field(el, "Glavna tvrdnja rada"), "drugo");
     await show("doc-b");
     await act(async () => { release(); });
     await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
     expect(written.map(([d, p]) => [d, p.question])).toEqual([["doc-a", "prvo"], ["doc-a", "drugo"]]);
-    expect((field(el, "Pitanje rada") as HTMLInputElement).value).toBe("pitanje b");
+    expect((field(el, "Glavna tvrdnja rada") as HTMLInputElement).value).toBe("pitanje b");
   });
 });

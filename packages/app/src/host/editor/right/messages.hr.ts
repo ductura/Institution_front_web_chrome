@@ -18,6 +18,8 @@ export const pregledHr = {
   scope: "Opseg",
   scopeChapter: "Ovo poglavlje",
   scopeWork: "Cijeli rad",
+  // prototype review2.js 91: a link that switches the scope chip to the whole work.
+  wholeWorkChecks: "Cijeli rad i provjere predaje",
   noChapter: "Kursor nije u poglavlju; prikazuje se cijeli rad.",
   unavailable: "Pregled trenutačno nije dostupan. Tekst rada nije otvoren.",
   // ED-CIJELI (C-70): the quote check reads schema v4 only; an older work says so instead of hiding the card.

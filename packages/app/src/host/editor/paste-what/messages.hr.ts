@@ -1,7 +1,7 @@
 // ED-108: texts of the "Zalijepljeno. Što je ovo?" offer (prototype toolbar2.js `X.hooks.paste`, `menu-pnote`).
 export const pasteWhatHr = {
   title: "Zalijepljeno. Što je ovo?",
-  quote: "Doslovni navod",
+  quote: "Stavi u navodnike",
   quoteHint: "navodnici i izvor",
   note: "Bilješka uz izvor",
   noteHint: "ne ide u tekst rada",

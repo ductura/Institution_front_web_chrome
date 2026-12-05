@@ -42,7 +42,7 @@ const type = async (el: HTMLInputElement, value: string) => {
   await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, value); el.dispatchEvent(new Event("input", { bubbles: true })); });
 };
 const question = (root: HTMLElement) => {
-  const l = [...root.querySelectorAll("label")].find((x) => x.textContent === "Pitanje rada")!;
+  const l = [...root.querySelectorAll("label")].find((x) => x.textContent === "Glavna tvrdnja rada")!;
   return document.getElementById(l.htmlFor) as HTMLInputElement;
 };
 const leaveField = async (el: Element) => { await act(async () => { el.dispatchEvent(new FocusEvent("focusout", { bubbles: true })); }); };

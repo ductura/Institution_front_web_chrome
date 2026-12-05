@@ -44,6 +44,7 @@ export default function ReturnForRevisionDialog({ documentId, today, post, open,
         onChange={(e) => setInstruction(e.target.value)} />
       <DatePicker value={due} onChange={setDue} labels={labels} min={today} today={today} />
       <p>{due === "" ? t.noDue : t.dueHint}</p>
+      <p>{t.dueExample}</p>
     </Dialog>
   );
 }

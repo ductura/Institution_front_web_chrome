@@ -64,7 +64,7 @@ describe("DraftPanelHost over the server plan", () => {
     const { plans } = api({ kind: "ready", plan: { question: "Zašto ljeto?", purposes: {}, terms: [{ term: "RAM", definition: "radna memorija", kind: "abbreviation" }] } });
     const el = await mount(plans);
     expect(plans.read).toHaveBeenCalledWith("doc-1", expect.any(AbortSignal));
-    expect((field(el, "Pitanje rada") as HTMLInputElement).value).toBe("Zašto ljeto?");
+    expect((field(el, "Glavna tvrdnja rada") as HTMLInputElement).value).toBe("Zašto ljeto?");
     expect(el.querySelector("[data-draft-glossary]")!.textContent).toContain("RAM");
     expect(el.querySelector("[data-draft-glossary]")!.textContent).toContain("Kratica");
   });
@@ -72,7 +72,7 @@ describe("DraftPanelHost over the server plan", () => {
     const { plans, writes } = api({ kind: "ready", plan: EMPTY_PLAN });
     const el = await mount(plans);
     await type(field(el, "Pojam ili kratica") as HTMLInputElement, "Nit");
-    await type(field(el, "Objašnjenje") as HTMLTextAreaElement, "crvena nit rada");
+    await type(field(el, "Kako se pojam shvaća u ovom radu") as HTMLTextAreaElement, "crvena nit rada");
     await click(byText(el, "Dodaj u pojmovnik"));
     expect(writes).toHaveLength(1);
     expect(writes[0]!.plan.terms).toEqual([{ term: "Nit", definition: "crvena nit rada", kind: "term" }]);
@@ -105,7 +105,7 @@ describe("DraftPanelHost over the server plan", () => {
     const { plans } = api({ kind: "ready", plan: EMPTY_PLAN }, "unavailable");
     const el = await mount(plans);
     await type(field(el, "Pojam ili kratica") as HTMLInputElement, "Nit");
-    await type(field(el, "Objašnjenje") as HTMLTextAreaElement, "crvena nit");
+    await type(field(el, "Kako se pojam shvaća u ovom radu") as HTMLTextAreaElement, "crvena nit");
     await click(byText(el, "Dodaj u pojmovnik"));
     expect(el.textContent).toContain("Plan nije zapisan uz rad");
     expect(el.querySelector("[data-draft-glossary]")!.textContent).toContain("crvena nit");
@@ -134,7 +134,7 @@ describe("DraftPanelHost over the server plan", () => {
     const { plans, writes } = api({ kind: "ready", plan: { ...EMPTY_PLAN, terms } });
     const el = await mount(plans);
     await type(field(el, "Pojam ili kratica") as HTMLInputElement, "novi");
-    await type(field(el, "Objašnjenje") as HTMLTextAreaElement, "x");
+    await type(field(el, "Kako se pojam shvaća u ovom radu") as HTMLTextAreaElement, "x");
     await click(byText(el, "Dodaj u pojmovnik"));
     expect(writes).toHaveLength(0);
     expect(el.textContent).toContain("Pojmovnik je pun");
@@ -142,7 +142,7 @@ describe("DraftPanelHost over the server plan", () => {
   it("writes a pending edit when the panel closes without a blur", async () => {
     const { plans, writes } = api({ kind: "ready", plan: EMPTY_PLAN });
     const el = await mount(plans);
-    await type(field(el, "Pitanje rada") as HTMLInputElement, "Što je nit?");
+    await type(field(el, "Glavna tvrdnja rada") as HTMLInputElement, "Što je nit?");
     expect(writes).toHaveLength(0);
     await act(async () => { root!.unmount(); });
     root = null;
@@ -179,12 +179,12 @@ describe("DraftPanelHost over the server plan", () => {
       write: vi.fn((_id, plan) => { writes.push(plan); return new Promise<PlanWrite>((resolve) => { release = resolve; }); }),
     };
     const el = await mount(plans, "doc-5");
-    await type(field(el, "Pitanje rada") as HTMLInputElement, "Što je nit?");
+    await type(field(el, "Glavna tvrdnja rada") as HTMLInputElement, "Što je nit?");
     await act(async () => { root!.unmount(); });
     root = null;
     await act(async () => { release("unavailable"); });
     const next = await mount(plans, "doc-5");
-    expect((field(next, "Pitanje rada") as HTMLInputElement).value).toBe("Što je nit?");
+    expect((field(next, "Glavna tvrdnja rada") as HTMLInputElement).value).toBe("Što je nit?");
     expect(next.textContent).toContain("Plan nije zapisan uz rad");
     await click(byText(next, "Spremi ponovno"));
     expect(writes.at(-1)!.question).toBe("Što je nit?");
@@ -198,18 +198,18 @@ describe("DraftPanelHost over the server plan", () => {
     expect(unsavedPlans.has("doc-6")).toBe(false);
     act(() => root?.unmount()); host?.remove(); root = null;
     const again = await mount(api({ kind: "ready", plan: { ...EMPTY_PLAN, question: "novo" } }).plans, "doc-6");
-    expect((field(again, "Pitanje rada") as HTMLInputElement).value).toBe("novo");
+    expect((field(again, "Glavna tvrdnja rada") as HTMLInputElement).value).toBe("novo");
   });
   it("shows a kept copy without versions only after authorization and never retries it", async () => {
     unsavedPlans.set("doc-6", { plan: { ...EMPTY_PLAN, question: "stara kopija" }, base: EMPTY_PLAN });
     const snapshot = api({ kind: "ready", plan: { ...EMPTY_PLAN, question: "spremljeno" } });
     const el = await mount(snapshot.plans, "doc-6");
     expect(el.textContent).toContain("Ova je kopija dostupna za pregled");
-    expect(field(el, "Pitanje rada")).toMatchObject({ value: "stara kopija", disabled: true });
+    expect(field(el, "Glavna tvrdnja rada")).toMatchObject({ value: "stara kopija", disabled: true });
     await act(async () => { window.dispatchEvent(new Event("online")); });
     expect(snapshot.writes).toHaveLength(0);
     await click(byText(el, "Zadrži inačicu na poslužitelju"));
-    expect(field(el, "Pitanje rada")).toMatchObject({ value: "spremljeno", disabled: false });
+    expect(field(el, "Glavna tvrdnja rada")).toMatchObject({ value: "spremljeno", disabled: false });
     expect(snapshot.writes).toHaveLength(0);
   });
   it("reviews a restored copy despite equal content when the server plan was cleared and recreated", async () => {
@@ -248,10 +248,10 @@ describe("DraftPanelHost over the server plan", () => {
     };
     const el = await mountTransport(plans);
     await type(field(el, "Pojam ili kratica"), "Pojam");
-    await type(field(el, "Objašnjenje"), "Opis");
+    await type(field(el, "Kako se pojam shvaća u ovom radu"), "Opis");
     await click(byText(el, "Dodaj u pojmovnik"));
     expect(writes).toEqual(["1", "2"]);
-    const question = field(el, "Pitanje rada");
+    const question = field(el, "Glavna tvrdnja rada");
     await type(question, "Noviji lokalni unos");
     await act(async () => { question.dispatchEvent(new FocusEvent("focusout", { bubbles: true })); });
     await act(async () => { release(); });
@@ -263,7 +263,7 @@ describe("DraftPanelHost over the server plan", () => {
     dropUnsavedMemory();
     const again = await mountTransport(plans);
     expect(again.textContent).toContain("Plan je promijenjen na drugom uređaju");
-    expect(field(again, "Pitanje rada").value).toBe("Noviji lokalni unos");
+    expect(field(again, "Glavna tvrdnja rada").value).toBe("Noviji lokalni unos");
     await click(byText(again, "Moja izmjena: Noviji lokalni unos"));
     await click(byText(again, "Spremi odabrane izmjene"));
     expect(writes).toEqual(["1", "2", "3"]);
@@ -289,11 +289,11 @@ describe("DraftPanelHost over the server plan", () => {
     const el = await mountTransport(plans);
     holdRead = true;
     await type(field(el, "Pojam ili kratica"), "Pojam iz ove kartice");
-    await type(field(el, "Objašnjenje"), "Izmišljeni opis");
+    await type(field(el, "Kako se pojam shvaća u ovom radu"), "Izmišljeni opis");
     await click(byText(el, "Dodaj u pojmovnik"));
     const serverTerm = term("Pojam s drugog uređaja");
     remote = { kind: "ready", plan: { ...before, question: "Pitanje s drugog uređaja", terms: [...before.terms, serverTerm] }, stateVersion: "2", lastClearedVersion: "0" };
-    await type(field(el, "Pitanje rada"), "Novije lokalno pitanje");
+    await type(field(el, "Glavna tvrdnja rada"), "Novije lokalno pitanje");
     await act(async () => { release(); });
 
     expect(el.textContent).toContain("Plan je promijenjen na drugom uređaju");
@@ -323,7 +323,7 @@ describe("DraftPanelHost over the server plan", () => {
     };
     const el = await mount(slow, "doc-9");
     order.length = 0;
-    await type(field(el, "Pitanje rada") as HTMLInputElement, "Što je nit?");
+    await type(field(el, "Glavna tvrdnja rada") as HTMLInputElement, "Što je nit?");
     await act(async () => { root!.unmount(); });
     root = null;
     expect(order).toEqual(["read", "write"]);
@@ -339,15 +339,15 @@ describe("DraftPanelHost over the server plan", () => {
   it("a write while the chapter list is still empty keeps the purposes", async () => {
     const { plans, writes } = api({ kind: "ready", plan: { ...EMPTY_PLAN, purposes: { [id(1)]: "svrha" } } });
     const el = await mount(plans);
-    await type(field(el, "Pitanje rada") as HTMLInputElement, "q");
-    await act(async () => { (field(el, "Pitanje rada") as HTMLInputElement).blur(); (field(el, "Pitanje rada") as HTMLInputElement).dispatchEvent(new FocusEvent("focusout", { bubbles: true })); });
+    await type(field(el, "Glavna tvrdnja rada") as HTMLInputElement, "q");
+    await act(async () => { (field(el, "Glavna tvrdnja rada") as HTMLInputElement).blur(); (field(el, "Glavna tvrdnja rada") as HTMLInputElement).dispatchEvent(new FocusEvent("focusout", { bubbles: true })); });
     expect(writes.at(-1)!.plan.purposes).toEqual({ [id(1)]: "svrha" });
   });
   it("says to sign in again when the write is refused with 401", async () => {
     const { plans } = api({ kind: "ready", plan: EMPTY_PLAN }, "signedOut");
     const el = await mount(plans);
-    await type(field(el, "Pitanje rada") as HTMLInputElement, "q");
-    await act(async () => { (field(el, "Pitanje rada") as HTMLInputElement).dispatchEvent(new FocusEvent("focusout", { bubbles: true })); });
+    await type(field(el, "Glavna tvrdnja rada") as HTMLInputElement, "q");
+    await act(async () => { (field(el, "Glavna tvrdnja rada") as HTMLInputElement).dispatchEvent(new FocusEvent("focusout", { bubbles: true })); });
     expect(el.textContent).toContain("Prijavite se ponovno");
     expect(el.textContent).not.toContain("Plan je zapisan uz rad.");
   });
