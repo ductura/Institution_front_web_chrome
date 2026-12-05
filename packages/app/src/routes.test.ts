@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, ACTION_LOG, baseOf, crumbsOf, parentOf, internalRoute, NO_ACCESS, OPERATOR_HOME, OPERATOR_INDEX, PROBLEM_REPORTS, PAGES, pathMatches, publicPage, resolve, routeOf, shellRole, browserRoute, hostRoute } from "./routes";
+import { LIVE_SESSIONS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, ACTION_LOG, baseOf, crumbsOf, parentOf, internalRoute, NO_ACCESS, OPERATOR_HOME, OPERATOR_INDEX, PROBLEM_REPORTS, PAGES, pathMatches, publicPage, resolve, routeOf, shellRole, browserRoute, hostRoute } from "./routes";
 
 describe("baseOf and routeOf", () => {
   it("serves the app under /aplikacija only (D-318)", () => {
@@ -242,7 +242,7 @@ describe("the operator's page (WEB-NUZ-OPERATER, NF-7 OA-1)", () => {
     expect(publicPage(OPERATOR_HOME)).toBeNull();
     expect(internalRoute(`/aplikacija${OPERATOR_HOME}`, "/aplikacija")).toBe(OPERATOR_HOME);
     // NF-7 OA-3, OA-7 added the two pages shared with the administrator; nothing else is kept by account kind.
-    expect(PAGES.filter((p) => p.accounts !== undefined).map((p) => p.path)).toEqual([OPERATOR_HOME, ACTION_LOG, PROBLEM_REPORTS, SYSTEM_HEALTH, SYSTEM_EVENTS, SECURITY_KEY]);
+    expect(PAGES.filter((p) => p.accounts !== undefined).map((p) => p.path)).toEqual([OPERATOR_HOME, ACTION_LOG, PROBLEM_REPORTS, SYSTEM_HEALTH, SYSTEM_EVENTS, SECURITY_KEY, LIVE_SESSIONS]);
   });
 });
 

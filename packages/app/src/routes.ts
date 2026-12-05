@@ -36,7 +36,8 @@ import { myRightsMessages } from "./host/public/my-rights/messages.hr";
 import { pilotMetricsMessages } from "./host/operator/pilot-metrics/messages.hr";
 import { actionLogMessages } from "./host/operator/action-log/messages.hr";
 import { problemReportsMessages } from "./host/operator/problem-reports/messages.hr";
-import { ACTION_LOG, PROBLEM_REPORTS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH } from "./host/operator/paths";
+import { ACTION_LOG, LIVE_SESSIONS, PROBLEM_REPORTS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH } from "./host/operator/paths";
+import { liveSessionsMessages } from "./host/operator/sessions-live/messages.hr";
 import { healthMessages } from "./host/operator/health/messages.hr";
 import { eventsMessages } from "./host/operator/events/messages.hr";
 import { securityKeyMessages } from "./host/operator/webauthn/messages.hr";
@@ -126,7 +127,7 @@ export type Page = {
 
 /** NF-7 OA-1: the operator's own page, the pilot's aggregate measures; the operator's home. */
 export const OPERATOR_HOME = "/operater/mjerila-pilota";
-export { ACTION_LOG, PROBLEM_REPORTS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH } from "./host/operator/paths";
+export { ACTION_LOG, LIVE_SESSIONS, PROBLEM_REPORTS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH } from "./host/operator/paths";
 /** M1.8: where a refused page leads, with the refusal ("Nemate ovlasti za ovaj prikaz"). */
 export const NO_ACCESS = "/nema-ovlasti?kind=denied";
 /** WEB-OPERATER-POCETNA: the operator's pages have no index of their own; this path forwards to the first one the account may open. */
@@ -260,6 +261,8 @@ export const PAGES: readonly Page[] = [
   { path: SYSTEM_HEALTH, label: healthMessages.title, kind: "pending", roles: [], accounts: ["network_engineer"], current: OPERATOR_HOME },
   { path: SYSTEM_EVENTS, label: eventsMessages.title, kind: "pending", roles: [], accounts: ["network_engineer"], current: OPERATOR_HOME },
   { path: SECURITY_KEY, label: securityKeyMessages.title, kind: "pending", roles: [], accounts: ["network_engineer"], current: OPERATOR_HOME },
+  // WEB-OP-SESIJE-UZIVO: the live sessions; the operator reads every institution, the administrator only their own (the server decides).
+  { path: LIVE_SESSIONS, label: liveSessionsMessages.title, kind: "pending", roles: [], accounts: ["network_engineer", "institution_admin"], current: OPERATOR_HOME },
   // DAN-1520: the public home page after the owner's concept; public, it is the way in.
   { path: "/naslovnica", label: workText.landing.header.home, kind: "pending", roles: [], public: true },
   { path: "/stanje", label: t.statusPage.pageTitle, kind: "pending", roles: [], public: true },

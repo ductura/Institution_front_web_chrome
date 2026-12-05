@@ -74,6 +74,7 @@ export const pageLabelsHr = {
   systemHealth: "Stanje sustava",
   systemEvents: "Događaji sustava",
   securityKey: "Sigurnosni ključ",
+  liveSessions: "Aktivne sesije",
   facultySettings: "Postavke fakulteta",
   facultyAssistant: "Asistent na fakultetu",
   milestoneTemplate: "Predložak etapa",
