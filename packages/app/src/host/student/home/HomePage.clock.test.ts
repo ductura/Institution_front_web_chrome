@@ -7,7 +7,7 @@ import { HomePage } from "./HomePage";
 import { homeText as t } from "./messages.hr";
 import { HOME_KEY } from "./stored";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), useSearchParams: () => new URLSearchParams("") }));
 vi.mock("../../context", () => ({ useHost: () => ({ base: "/aplikacija" }) }));
 vi.mock("../courses/read", () => ({ readHomeExtras: async () => null, serverHistory: undefined }));
 vi.mock("../read/works", () => ({

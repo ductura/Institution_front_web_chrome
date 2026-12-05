@@ -45,10 +45,22 @@ export function useStoredChoice<T extends string>(name: string, initial: T, allo
   return [value, choose];
 }
 
-/** Whether a one-time note is still to show: false until mount, then true until `dismiss`. */
-export function useOnce(name: string): [boolean, () => void] {
+/**
+ * Whether a one-time note is still to show: false until mount, then true until `dismiss`. The query
+ * parameter `reopen` (Daniel 5. 12.: "Ponovi vodič" in "Ostalo") shows it once more and leaves the address.
+ * `asked` is the router's value of that parameter: a link to the page already open changes only it.
+ */
+export function useOnce(name: string, reopen?: string, asked?: string | null): [boolean, () => void] {
   const [show, setShow] = useState(false);
   useEffect(() => { setShow(read()[name] !== "done"); }, [name]);
+  useEffect(() => {
+    if (reopen === undefined) return;
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has(reopen)) return;
+    url.searchParams.delete(reopen);
+    window.history.replaceState(window.history.state, "", url);
+    setShow(true);
+  }, [reopen, asked]);
   const dismiss = useCallback(() => { setShow(false); write(name, "done"); }, [name]);
   return [show, dismiss];
 }

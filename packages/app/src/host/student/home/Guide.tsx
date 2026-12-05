@@ -1,9 +1,11 @@
 "use client";
 
 import { Button, uiMessagesHr } from "@ductura/ui";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
+import { GUIDE_AGAIN } from "../../../../../../src/components/shell/nav.ts";
 import { messagesHr } from "../../../../../../src/lib/i18n/messages.hr.ts";
 import { bellLabels } from "../../shell/notifications/text";
 import { homeText as t } from "./messages.hr";
@@ -26,7 +28,9 @@ const ANCHORS: readonly { path?: string; label?: string }[] = [
 const RAIL = `nav[aria-label="${messagesHr.shell.workNav}"]`;
 const MARGIN = 8;
 const GAP = 16;
-const PAD = 6;
+const PAD = 4;
+/** The rail's own corner (--radius-control) when the place gives none. */
+const CORNER = 5;
 
 function anchorOf(index: number): HTMLElement | null {
   const anchor = ANCHORS[index];
@@ -40,8 +44,7 @@ function anchorOf(index: number): HTMLElement | null {
 }
 
 /** The whole screen less a rounded box: the veil's clip, so the lit place stays clear and sharp. */
-function cutOut(x: number, y: number, w: number, h: number): string {
-  const r = 14;
+function cutOut(x: number, y: number, w: number, h: number, r: number): string {
   const box = `M${x + r} ${y}H${x + w - r}A${r} ${r} 0 0 1 ${x + w} ${y + r}V${y + h - r}A${r} ${r} 0 0 1 ${x + w - r} ${y + h}H${x + r}A${r} ${r} 0 0 1 ${x} ${y + h - r}V${y + r}A${r} ${r} 0 0 1 ${x + r} ${y}Z`;
   return `path(evenodd, "M0 0H${innerWidth}V${innerHeight}H0Z${box}")`;
 }
@@ -52,8 +55,9 @@ function cutOut(x: number, y: number, w: number, h: number): string {
  * The step heading takes the focus, not a button, so no ring shows until the keyboard is used.
  */
 export function Guide() {
-  const [show, dismiss] = useOnce("intro");
+  const [show, dismiss] = useOnce("intro", GUIDE_AGAIN, useSearchParams()?.get(GUIDE_AGAIN));
   const [index, setIndex] = useState(0);
+  useEffect(() => { if (show) setIndex(0); }, [show]);
   const id = useId();
   const hole = useRef<HTMLDivElement>(null);
   const bubble = useRef<HTMLDivElement>(null);
@@ -71,7 +75,8 @@ export function Guide() {
       const lit = hole.current;
       const dim = veil.current;
       if (box === null || lit === null) return;
-      const rect = anchorOf(index)?.getBoundingClientRect();
+      const anchor = anchorOf(index);
+      const rect = anchor?.getBoundingClientRect();
       const found = rect !== undefined && rect.width > 0 && rect.height > 0;
       box.dataset.placed = found ? "beside" : "centre";
       lit.hidden = !found;
@@ -83,7 +88,10 @@ export function Guide() {
       lit.style.setProperty("--y", `${rect.top - PAD}px`);
       lit.style.setProperty("--w", `${rect.width + PAD * 2}px`);
       lit.style.setProperty("--h", `${rect.height + PAD * 2}px`);
-      dim?.style.setProperty("--clip", cutOut(rect.left - PAD, rect.top - PAD, rect.width + PAD * 2, rect.height + PAD * 2));
+      // The ring follows the place's own corner, one padding out, so the two stay concentric.
+      const corner = (Number.parseFloat(getComputedStyle(anchor!).borderTopLeftRadius) || CORNER) + PAD;
+      lit.style.setProperty("--r", `${corner}px`);
+      dim?.style.setProperty("--clip", cutOut(rect.left - PAD, rect.top - PAD, rect.width + PAD * 2, rect.height + PAD * 2, corner));
       const width = box.offsetWidth;
       const height = box.offsetHeight;
       const x = Math.min(rect.right + PAD + GAP, innerWidth - width - MARGIN);
@@ -139,19 +147,23 @@ export function Guide() {
       <div ref={hole} className={styles.hole} aria-hidden="true" hidden />
       <div ref={veil} className={styles.veil} aria-hidden="true" />
       <div ref={bubble} className={styles.bubble} role="dialog" aria-modal="true" aria-labelledby={id} onKeyDown={onKeyDown}>
-        <p className={styles.label}>{t.desk.introLabel}</p>
+        <div className={styles.head}>
+          <p className={styles.label}>{t.desk.introLabel}</p>
+          <p className={styles.count} aria-live="polite">
+            {t.desk.introStep.replace("{n}", String(index + 1)).replace("{total}", String(steps.length))}
+          </p>
+        </div>
         <h2 id={id} ref={heading} tabIndex={-1} className={styles.title}>{step.title}</h2>
         <p className={styles.body}>{step.body}</p>
-        <ol className={styles.dots} aria-hidden="true">
-          {steps.map((item, at) => <li key={item.title} data-on={at === index ? "" : undefined} />)}
-        </ol>
-        <p className={styles.count} aria-live="polite">
-          {t.desk.introStep.replace("{n}", String(index + 1)).replace("{total}", String(steps.length))}
-        </p>
-        <div className={styles.actions}>
-          {last ? null : <Button tone="secondary" onClick={dismiss}>{t.desk.introSkip}</Button>}
-          {index > 0 ? <Button tone="secondary" onClick={() => setIndex(index - 1)}>{t.desk.introBack}</Button> : null}
-          <Button onClick={last ? dismiss : () => setIndex(index + 1)}>{last ? t.desk.introDone : t.desk.introNext}</Button>
+        <div className={styles.foot}>
+          <ol className={styles.dots} aria-hidden="true">
+            {steps.map((item, at) => <li key={item.title} data-on={at === index ? "" : undefined} />)}
+          </ol>
+          <div className={styles.actions}>
+            {last ? null : <Button tone="ghost" size="dense" onClick={dismiss}>{t.desk.introSkip}</Button>}
+            {index > 0 ? <Button tone="secondary" size="dense" onClick={() => setIndex(index - 1)}>{t.desk.introBack}</Button> : null}
+            <Button size="dense" onClick={last ? dismiss : () => setIndex(index + 1)}>{last ? t.desk.introDone : t.desk.introNext}</Button>
+          </div>
         </div>
       </div>
     </div>,

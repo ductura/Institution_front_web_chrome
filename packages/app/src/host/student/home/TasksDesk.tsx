@@ -1,7 +1,7 @@
 "use client";
 
 import { Button, PracticeBadge, SearchField, SegmentedControl, hrCount } from "@ductura/ui";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 
 import { appHref } from "../../../../../../src/components/index.ts";
 import type { Base } from "../../../bases";
@@ -245,7 +245,8 @@ export function TasksDesk({ rows, now, base, order, onOrder }: {
           <p>{t.desk.allDone}</p>
         </div>
       ) : summary === null ? null : <p className={styles.summary}>{summary}</p>}
-      <Guide />
+      {/* The guide reads the address (useSearchParams), so only it waits for the client. */}
+      <Suspense fallback={null}><Guide /></Suspense>
       <div className={styles.bar}>
         <SegmentedControl
           slide
