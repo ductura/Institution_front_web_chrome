@@ -22,6 +22,7 @@ import { PinButton } from "../../shell/pins/PinButton";
 import { protoDateTime } from "../home/format";
 import { CourseSearch } from "./CourseSearch";
 import { CourseCards } from "./CourseCard";
+import { mergeEnrollments, readEnrollments, type EnrollmentsCall } from "./enrollments";
 import { AddCourseSlot, MoreMenu, SyncLine, UnrecognisedNotice } from "./EnrolFallback";
 import { coursesText as t } from "./messages.hr";
 import { deadlineTagOf, effectiveDue, extensionText, groupLabels, nearTag, practiceOf, ROW_ACTION, rowKind, submittedLine, workMeta, yearLabel, type ExtensionNote, type RowKind, type Submitted } from "./model";
@@ -41,7 +42,14 @@ function useCoursesRead(withStates: boolean): [CoursesRead | null, () => void] {
   useEffect(() => {
     let live = true;
     setRead(null);
-    void readCourses(createApi() as unknown as CoursesCall, withStates).then((r) => { if (live) setRead(r); });
+    void (async () => {
+      const r = await readCourses(createApi() as unknown as CoursesCall, withStates);
+      // WEB-STUDENT-KOLEGIJI: add the enrolled courses without a task; a failed read leaves the task-only list.
+      const merged: CoursesRead = r.kind === "ready"
+        ? { ...r, courses: mergeEnrollments(r.courses, await readEnrollments(() => createApi() as unknown as EnrollmentsCall)) }
+        : r;
+      if (live) setRead(merged);
+    })();
     return () => { live = false; };
   }, [withStates, attempt]);
   return [read, useCallback(() => setAttempt((n) => n + 1), [])];
