@@ -90,6 +90,7 @@ const NO_MUTABLE_FIELDS = new Set<string>([
   "work.version.get diff",
   "work.version.get slides-snapshot",
   "work.version.get snapshot",
+  "work.version.get submitted-snapshot",
 ]);
 
 function propertiesOf(schema: Json | undefined): Json {
