@@ -92,11 +92,36 @@ describe("Aktivne sesije: operater", () => {
     stub(() => Response.json({ error: "forbidden" }, { status: 403 }));
     await mount(null);
     expect(text()).toContain(t.denied);
+    expect(text()).toContain(t.autoRefreshStopped);
+    expect(text()).not.toContain(t.autoRefresh);
     expect(rows()).toBe(0);
     act(() => root?.unmount()); host?.remove(); vi.unstubAllGlobals();
     stub(() => new Response("{}", { status: 503 }));
     await mount(null);
     expect(text()).toContain(t.unavailable);
+    expect(text()).toContain(t.autoRefresh);
+    expect(host!.querySelectorAll("button")).toHaveLength(1);
+    await audit();
+  });
+});
+
+describe("Aktivne sesije: odrezan popis i stupci", () => {
+  it("ustanova izvan učitanih redaka daje poruku o odrezanom popisu; stupac početka sesije", async () => {
+    const loaded = [session(1, "student")];
+    stub(() => Response.json(answer(loaded, {
+      total: 101,
+      byRole: [{ role: "institution_admin", sessions: 0 }, { role: "network_engineer", sessions: 0 }, { role: "mentor", sessions: 0 }, { role: "teacher", sessions: 0 }, { role: "student", sessions: 101 }, { role: "none", sessions: 0 }],
+      byInstitution: [{ institutionId: INSTITUTION_A, sessions: 100 }, { institutionId: INSTITUTION_B, sessions: 1 }],
+      next: { afterIssuedAt: loaded[0]!.issuedAt, afterSessionId: loaded[0]!.sessionId },
+    })));
+    await mount(null);
+    expect([...host!.querySelectorAll("thead th")].map((th) => th.textContent)).toContain(t.issuedAt);
+    expect(t.issuedAt).toBe("Početak sesije");
+    const institution = selects()[1]!;
+    await act(async () => { institution.value = INSTITUTION_B; institution.dispatchEvent(new Event("change", { bubbles: true })); });
+    expect(host!.querySelectorAll("tbody th")).toHaveLength(0);
+    expect(text()).toContain(t.noMatchTruncated);
+    expect(text()).not.toContain(t.noMatch);
     await audit();
   });
 });

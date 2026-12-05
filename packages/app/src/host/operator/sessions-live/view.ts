@@ -42,6 +42,11 @@ export function visibleSessions(sessions: readonly LiveSession[], filter: Filter
   return sessions.filter((session) => (filter.role === ALL || session.role === filter.role) && (filter.institution === ALL || session.institutionId === filter.institution));
 }
 
+/** The empty-table text: a cut list may hold matching sessions beyond the loaded rows (by the server's counts). */
+export function noMatchText(data: LiveSessionsData): string {
+  return data.next === null ? t.noMatch : t.noMatchTruncated;
+}
+
 /** What the live region says: only a total other than the one said before (nothing on the first read). */
 export function announcement(previous: number | null, total: number): string | null {
   return previous === null || previous === total ? null : t.announce.replace("{count}", String(total));

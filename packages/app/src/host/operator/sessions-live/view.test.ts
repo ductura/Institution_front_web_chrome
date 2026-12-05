@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { answer, INSTITUTION_A, INSTITUTION_B, session } from "./fixtures";
 import { liveSessionsMessages as t } from "./messages.hr";
 import { readLiveSessions, scopeOf, withinScope } from "./read";
-import { ALL, announcement, effectiveFilter, institutionChoice, roleCounts, visibleSessions } from "./view";
+import { ALL, announcement, effectiveFilter, institutionChoice, noMatchText, roleCounts, visibleSessions } from "./view";
 
 const baseUrl = "https://ductura.example.invalid";
 const mixed = [session(1, "student"), session(2, "student", INSTITUTION_B), session(3, "teacher"), session(4, "network_engineer", INSTITUTION_B)];
@@ -49,6 +49,13 @@ describe("filtar", () => {
     expect(choice).toEqual({ locked: true, value: ALL, options: [{ value: ALL, label: t.ownInstitution }] });
     expect(effectiveFilter("institution", { role: "student", institution: INSTITUTION_B })).toEqual({ role: "student", institution: ALL });
     expect(effectiveFilter("all", { role: "student", institution: INSTITUTION_B })).toEqual({ role: "student", institution: INSTITUTION_B });
+  });
+});
+
+describe("prazna tablica", () => {
+  it("kad je popis odrezan, ne tvrdi da sesija nema, nego da mogu biti izvan učitanog dijela", () => {
+    expect(noMatchText(answer(mixed))).toBe(t.noMatch);
+    expect(noMatchText(answer(mixed, { next: { afterIssuedAt: "2026-12-05T08:00:00.000Z", afterSessionId: mixed[3]!.sessionId } }))).toBe(t.noMatchTruncated);
   });
 });
 
