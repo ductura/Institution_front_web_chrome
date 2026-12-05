@@ -52,13 +52,14 @@ export function ProofreadAnswer({ sent, answer, readOnly, onInsert }: {
   const [done, setDone] = useState<number | null>(null);
   const [note, setNote] = useState<Exclude<InsertOutcome, "inserted"> | null>(null);
   const [busy, setBusy] = useState(false);
+  // Before the early returns below: hooks run in the same order on every render.
+  const running = useRef(false);
   if (parts === null) return <>{answer}</>;
   if (decidable(parts).length === 0) {
     return <>{answer}<p className={styles.muted} data-proofread-none>{t.none}</p></>;
   }
   const count = countOf(parts, decisions);
   const closed = readOnly || done !== null;
-  const running = useRef(false);
   const insert = async () => {
     if (!onInsert || running.current) return;
     running.current = true;
