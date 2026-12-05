@@ -143,9 +143,14 @@ jobs:
         working-directory: Institution_front_web_chrome/packages/app/.next
         run: |
           set -euo pipefail
-          for f in routes-manifest.json required-server-files.json required-server-files.js; do
+          # Since next 16.5 the build bakes the rewrites only into
+          # routes-manifest.json, which `next start` reads them from; the
+          # serialized config in required-server-files no longer carries them.
+          # Any other copy of the fake URL fails the leftover check below.
+          for f in routes-manifest.json; do
             grep -q 'http://127.0.0.1:9\b' "$f" || { echo "::error::$f has no fake server URL"; exit 1; }
             sed -i 's#http://127.0.0.1:9\b#http://127.0.0.1:4000#g' "$f"
+            grep -q 'http://127.0.0.1:4000/api/v1/' "$f" || { echo "::error::$f does not point /api/v1 at the stack server"; exit 1; }
           done
           if grep -rIq 'http://127.0.0.1:9\b' .; then echo "::error::fake server URL left in the build"; exit 1; fi
       - name: "Front: packages/app (pnpm build + pnpm start)"
