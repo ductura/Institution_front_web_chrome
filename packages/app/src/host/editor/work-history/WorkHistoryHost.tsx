@@ -3,14 +3,14 @@
 // ED-16 (NF2-P14): mounted with the work's session controls, where the document is known. It answers
 // the "Povijest i usporedba" request of every entry (header, view menu, Ctrl+K, left panel) with the
 // one dialog, over the real time-machine port and the shared comparison client.
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { createApi } from "../../../../../../src/client/api.ts";
 import { offerWorkHistory, WORK_HISTORY_EVENT } from "../../../../../../src/components/editor/commands/work-history-event.ts";
 import type { ComparisonApi } from "../../../../../../src/components/editor/diff/comparison-read.ts";
-import { useLocalSubmittedIfAny } from "@/components/editor/LocalDocument";
+import { useLocalEditorIfAny, useLocalSubmittedIfAny } from "@/components/editor/LocalDocument";
 import { clientTimeMachinePort } from "../../student/time-machine/client-port";
-import type { TimeMachinePort } from "../../student/time-machine/model";
+import { versionText, type TimeMachinePort, type VersionText } from "../../student/time-machine/model";
 import { WorkHistoryDialog, type WorkHistoryDialogProps } from "./WorkHistoryDialog";
 
 export type WorkHistoryHostProps = {
@@ -41,8 +41,12 @@ export function WorkHistoryHost({ documentId, replayHref, port, client, canSave,
     const withdraw = offerWorkHistory();
     return () => { withdraw(); document.removeEventListener(WORK_HISTORY_EVENT, asked); };
   }, [known]);
+  const editor = useLocalEditorIfAny();
+  // The text now in the editor, in the shape of a saved version's text, read when a comparison is asked for.
+  const readCurrent = useCallback((): VersionText => (editor === null || editor.isDestroyed ? { kind: "unreadable" }
+    : versionText(JSON.stringify({ doc: editor.getJSON() }))), [editor]);
   if (!known) return null;
-  return <WorkHistoryDialog open={open} onClose={() => setOpen(false)} documentId={documentId}
+  return <WorkHistoryDialog readCurrent={editor === null ? undefined : readCurrent} open={open} onClose={() => setOpen(false)} documentId={documentId}
     port={realPort} client={realClient} replayHref={replayHref} canSave={mayPoint}
     {...(saveCheckpoint === undefined ? {} : { saveCheckpoint })} />;
 }
