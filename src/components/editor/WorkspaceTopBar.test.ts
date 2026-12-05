@@ -76,7 +76,7 @@ describe("the bar's order (nf2.js header())", () => {
     const html = renderToStaticMarkup(createElement(WorkspaceTopBarView, { assignmentId: ID, title: "Izmišljeni rad", compact: true, online: true, theme: "light", onTheme: () => {} }));
     expect(html).toContain("Izmišljeni rad");
     expect(html).toContain(t.workspace.submitWork);
-    expect(html.indexOf(t.workspace.sheetThemeLight)).toBeLessThan(html.indexOf(`>${t.workspace.submitWork}<`));
+    expect(html.indexOf(t.workspace.sheetThemeLight)).toBeLessThan(html.indexOf(`>${t.workspace.submitWork.split(" ")[0]}<`));
   });
   it("shows the count and the note beside Predaja rada", () => {
     const html = renderToStaticMarkup(createElement(WorkspaceTopBarView, { assignmentId: ID, title: "x", online: true, theme: "light", onTheme: () => {}, before: 1 }));

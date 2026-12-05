@@ -68,7 +68,7 @@ export function ToolbarCounters({ editor, assignmentId }: { editor: Editor | nul
       <Button ref={anchor} tone="quiet" data-tool="send" aria-haspopup="dialog" aria-expanded={open} title={hr.tbSendTip}
         aria-label={total ? `${hr.tbSend}: ${total}` : hr.tbSend}
         onClick={(e) => { setViaMore(e.currentTarget.hasAttribute("data-folded")); setOpen((o) => !o); }}>
-        {hr.tbSend}{total ? <span className={styles.count} aria-hidden="true">{total}</span> : null}
+        {hr.tbSend}{total ? <>{" "}<span className={styles.count} aria-hidden="true">{total}</span></> : null}
       </Button>
       {/* Opened from Više while the button is folded into it: the list opens under Više. */}
       <Popover open={open} anchor={anchor} getAnchorRect={viaMore ? () => anchorBox(anchor.current ?? document.body) : undefined}
