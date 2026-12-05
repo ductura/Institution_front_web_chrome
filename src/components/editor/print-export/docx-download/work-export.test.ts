@@ -20,7 +20,7 @@ describe("requestWorkDocx", () => {
     if (result.ok) expect(await result.blob.text()).toBe("Izmišljeni rad");
   });
 
-  it.each([[404, "notFound"], [422, "invalidRequest"]] as const)("maps HTTP %i to %s", async (status, reason) => {
+  it.each([[401, "signedOut"], [404, "notFound"], [422, "invalidRequest"], [503, "unavailable"], [500, "downloadFailed"]] as const)("maps HTTP %i to %s", async (status, reason) => {
     const request = async () => new Response(null, { status });
     await expect(requestWorkDocx("demo-rad", "42", new AbortController().signal, request))
       .resolves.toEqual({ ok: false, reason });

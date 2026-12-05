@@ -8,8 +8,10 @@ export const docxDownloadMessages = {
   fingerprint: (prefix: string) => `Otisak izvoza: ${prefix}…`,
   pdfSoon: "PDF — Uskoro",
   errors: {
+    signedOut: "Prijava je istekla. Prijavite se ponovno pa preuzmite rad.",
     notFound: "Rad ili verzija na poslužitelju nisu dostupni.",
     invalidRequest: "Zahtjev za izvoz nije valjan.",
+    unavailable: "Izvoz u Word trenutačno nije dostupan. Pokušajte kasnije.",
     downloadFailed: "Preuzimanje rada nije uspjelo. Pokušajte ponovno.",
   },
 } as const;
