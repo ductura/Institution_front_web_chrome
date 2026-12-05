@@ -3,6 +3,7 @@
 // ED-10 (NF2-P10, ASIST-1..9): the Asistent card, as in the prototype's nf2.js aiCard. The notice of
 // the assignment decides whether and for what the Asistent may be asked; every question and answer
 // is recorded by the server and read back from it (student.assistant-conversation.get).
+import type { Editor } from "@tiptap/core";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { useAssignmentNotice } from "../assistant-rules/assistant-rules";
@@ -15,6 +16,8 @@ import { createAttachPort, type Attached, type AttachPort } from "./declaration-
 import { assistantChatHr as t } from "./messages.hr";
 import { findPersonalData, removePersonalData, type PersonalDataFinding } from "./personal-data";
 import { quickPromptsFor, withQuickPrompt } from "./quick-prompts";
+import type { Decisions, ProofreadPart } from "./proofread-hunks";
+import { insertAccepted, type InsertOutcome } from "./proofread-insert";
 import { ProofreadAnswer } from "./ProofreadAnswer";
 import { LITERATURE_PURPOSE, searchLinks } from "./search-links";
 import styles from "./AssistantChat.module.css";
@@ -75,7 +78,10 @@ function BannerView({ kind, onRetry }: { kind: Banner; onRetry: () => void }) {
 /** F4-EDI-R07: the conversation's place on the declaration. `attached` null: unknown, nothing is offered. */
 type AttachView = { readonly attached: boolean | null; readonly canChange: boolean; readonly saving: boolean; readonly onToggle: () => void };
 
-function Conversation({ kept, read, open, attach, readOnly }: { kept: Kept; read: ConversationRead | undefined; open: boolean; attach: AttachView; readOnly: boolean }) {
+/** ED-D-PRIHVATI: puts the accepted proofreading changes of `sent` into the work; null with no editor. */
+type Insert = ((sent: string, parts: readonly ProofreadPart[], decisions: Decisions) => InsertOutcome) | null;
+
+function Conversation({ kept, read, open, attach, readOnly, insert }: { kept: Kept; read: ConversationRead | undefined; open: boolean; attach: AttachView; readOnly: boolean; insert: Insert }) {
   const messages = read?.kind === "ok" ? read.messages : [];
   const exchanges = exchangesOf(messages);
   const state = attach.attached === null ? "" : ` · ${attach.attached ? t.attach.attached : t.attach.notAttached}`;
@@ -91,7 +97,8 @@ function Conversation({ kept, read, open, attach, readOnly }: { kept: Kept; read
           {e.answer === null
             ? <div className={`${styles.m} ${styles.a}`}><b>{t.assistant}</b>{t.noAnswer}</div>
             : <div className={`${styles.m} ${styles.a}`}><b>{t.assistant} · {clockOf(e.answer.at)}</b>{kept.purposeKey === PROOFREADING_PURPOSE && i === 0
-              ? <ProofreadAnswer sent={e.question.text} answer={e.answer.text} readOnly={readOnly} />
+              ? <ProofreadAnswer sent={e.question.text} answer={e.answer.text} readOnly={readOnly}
+                onInsert={insert === null ? undefined : (parts, decisions) => insert(e.question.text, parts, decisions)} />
               : e.answer.text}</div>}
           {e.answer !== null && kept.purposeKey === LITERATURE_PURPOSE ? (
             <div className={styles.m}>
@@ -116,8 +123,10 @@ function Conversation({ kept, read, open, attach, readOnly }: { kept: Kept; read
   );
 }
 
-export function AssistantChatView({ assignmentId, scope, readOnly, port, attachPort }: {
+export function AssistantChatView({ assignmentId, scope, readOnly, port, attachPort, editor = null }: {
   assignmentId: string; scope: string; readOnly: boolean; port: AssistantPort;
+  /** ED-D-PRIHVATI: the work's editor, where accepted proofreading changes go; absent, none are put in. */
+  editor?: Editor | null;
   /** F4-EDI-R07: the declaration's attachments; absent, the card offers no attaching. */
   attachPort?: AttachPort;
 }) {
@@ -314,6 +323,7 @@ export function AssistantChatView({ assignmentId, scope, readOnly, port, attachP
 
   const tag = prohibited ? t.tag.prohibited : banner === "disabled" || serverOff ? t.tag.disabled : banner === "limit" || serverLimit ? t.tag.limit : summaryOnly ? t.tag.summaryOnly : t.tag.on;
   const newestFirst = [...kept].reverse();
+  const insert: Insert = editor === null || readOnly ? null : (sent, parts, decisions) => insertAccepted(editor, sent, parts, decisions);
   const chips = summaryOnly ? [] : quickPromptsFor(purpose ?? "");
   const purposeId = `${ids}-purpose`;
   const promptId = `${ids}-prompt`;
@@ -400,7 +410,7 @@ export function AssistantChatView({ assignmentId, scope, readOnly, port, attachP
         {attachNote !== null
           ? <p className={attachNote.alert ? styles.error : styles.muted} role={attachNote.alert ? "alert" : undefined} data-attach-note>{attachNote.text}</p> : null}
         {newestFirst.map((k, i) => (
-          <Conversation key={k.id} kept={k} read={reads[k.id]} open={i === 0} readOnly={readOnly} attach={{
+          <Conversation key={k.id} kept={k} read={reads[k.id]} open={i === 0} readOnly={readOnly} insert={insert} attach={{
             attached: attached === null ? null : attached.ids.has(k.id),
             canChange: !readOnly && online && attached?.canChange === true && (savingId === null || savingId === k.id),
             saving: savingId === k.id,
@@ -413,8 +423,8 @@ export function AssistantChatView({ assignmentId, scope, readOnly, port, attachP
   );
 }
 
-export function AssistantChat({ assignmentId, scope, readOnly }: { assignmentId: string; scope: string; readOnly: boolean }) {
+export function AssistantChat({ assignmentId, scope, readOnly, editor = null }: { assignmentId: string; scope: string; readOnly: boolean; editor?: Editor | null }) {
   const port = useMemo(() => createAssistantPort(), []);
   const attachPort = useMemo(() => createAttachPort(), []);
-  return <AssistantChatView assignmentId={assignmentId} scope={scope} readOnly={readOnly} port={port} attachPort={attachPort} />;
+  return <AssistantChatView assignmentId={assignmentId} scope={scope} readOnly={readOnly} port={port} attachPort={attachPort} editor={editor} />;
 }
