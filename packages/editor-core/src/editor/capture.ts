@@ -36,6 +36,7 @@ import {
   EVIDENCE_HASH_ALGORITHM_V2,
   evidenceSchemaForEvents,
   type EvidenceEventV3,
+  type EvidenceEventV4,
   type EvidenceSegment,
   type EvidenceSource,
 } from "../document/forensics/evidence-segment-v2";
@@ -69,7 +70,15 @@ export type CapturedChange = {
   source: EvidenceSource;
   /** Epoch milliseconds when the change entered the editor. */
   at: number;
+  /**
+   * ED-D-PRIHVATI: the transfer record the server created for the assistant's text this change puts into
+   * the work. Only a v4 recorder writes it, as an `ai-transfer` event of its own (evidence segment v4).
+   */
+  aiTransfer?: AiTransferBinding;
 };
+
+/** The id and hash of one transfer record (`work.ai-transfer.post`); never its text. */
+export type AiTransferBinding = { readonly aiTransferId: string; readonly aiTransferSha256: string };
 
 /** The time of every step, apart from the segment (D-56 condition 3, D-143). */
 export type SegmentTiming = {
@@ -128,7 +137,7 @@ export function changeOf(
   return { steps, docs, after: transactions[transactions.length - 1]!.doc, source, at };
 }
 
-type RawEvent = { source: EvidenceSource; changes: CapturedChange[] };
+type RawEvent = { source: EvidenceSource; changes: CapturedChange[]; aiTransfer?: AiTransferBinding };
 
 const MINUTE_MS = 60_000;
 const encoder = new TextEncoder();
@@ -337,7 +346,10 @@ export class EvidenceRecorder {
       throw new CaptureError("gap");
     }
     const at = this.last === null ? change.at : Math.max(change.at, this.last.at);
-    const timed = at === change.at ? change : { ...change, at };
+    // Only v4 has `ai-transfer`: an older recorder keeps the change and drops the binding, never the chain.
+    const { aiTransfer: _dropped, ...unbound } = change;
+    const kept: CapturedChange = change.aiTransfer !== undefined && this.version !== 4 ? unbound : change;
+    const timed = at === kept.at ? kept : { ...kept, at };
     this.last = timed;
     // The change left the document as it was: nothing to write. Its steps
     // could replay only as steps that change nothing, or as a pair that
@@ -349,13 +361,16 @@ export class EvidenceRecorder {
     if (
       this.open &&
       (this.open.source !== change.source ||
+        // One transfer record binds to one event, and that event holds nothing else.
+        this.open.aiTransfer !== undefined ||
+        timed.aiTransfer !== undefined ||
         at - lastAt(this.open) > this.quietMs ||
         at - firstAt(this.open) >= MAX_SEGMENT_SPAN_MS)
     ) {
       this.close();
     }
     if (this.open) this.open.changes.push(timed);
-    else this.open = { source: change.source, changes: [timed] };
+    else this.open = { source: change.source, changes: [timed], ...(timed.aiTransfer === undefined ? {} : { aiTransfer: timed.aiTransfer }) };
   }
 
   /** Closes the open event, e.g. when the drain is about to send. */
@@ -429,7 +444,7 @@ async function buildSegment(raw: readonly RawEvent[], context: SegmentContext, v
   const format = version === 1 ? EDIT_STEP_FORMAT_V1 : academicStepFormat[version];
   const startedMs = Math.floor(raw[0]!.changes[0]!.at / MINUTE_MS) * MINUTE_MS;
   const lastEvent = raw[raw.length - 1]!;
-  const events: EvidenceEventV3[] = [];
+  const events: EvidenceEventV4[] = [];
   const timing: SegmentTiming["events"] = [];
   let initial: string | null = null;
   let previousAfter: { canonical: string; sha256: string } | null = null;
@@ -449,13 +464,17 @@ async function buildSegment(raw: readonly RawEvent[], context: SegmentContext, v
       const before = previousAfter ?? (await documentDigest(event.changes[0]!.docs[0]!, version));
       const after = await documentDigest(event.changes[event.changes.length - 1]!.after, version);
       initial ??= before.sha256;
-      events.push({
+      const base = {
         sequence,
-        source: event.source,
         steps: parsed.steps as unknown as EvidenceEventV3["steps"],
         beforeDocumentHash: before.sha256,
         afterDocumentHash: after.sha256,
-      });
+      };
+      events.push(
+        event.aiTransfer === undefined
+          ? { ...base, source: event.source }
+          : { ...base, source: "ai-transfer", aiTransferId: event.aiTransfer.aiTransferId, aiTransferSha256: event.aiTransfer.aiTransferSha256 },
+      );
       timing.push({ sequence, stepOffsetsMs: offsets });
       previousAfter = after;
     } catch (error) {
