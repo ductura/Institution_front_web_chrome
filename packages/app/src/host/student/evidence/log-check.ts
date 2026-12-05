@@ -99,7 +99,9 @@ async function notFound(
     const note = await signedNote(checkpoint, keys);
     if (kept !== null) await extendsKept(call, keys, kept, note, checkpoint.day, checkpoint.note);
     if (proven) return { kind: "problem", part: "inclusion" };
-    return checkpoint.day > signedDay ? { kind: "problem", part: "inclusion" } : { kind: "pending" };
+    // The kept day never goes back (extendsKept): the later of the two decides, with the same day of grace.
+    const day = kept !== null && kept.day > checkpoint.day ? kept.day : checkpoint.day;
+    return day > signedDay ? { kind: "problem", part: "inclusion" } : { kind: "pending" };
   }
   if (newest.status !== 404 || proven) return { kind: "unavailable" };
   // No checkpoint in the server's window: a receipt of today or yesterday waits for its day to close.
@@ -109,6 +111,8 @@ async function notFound(
 /** Whether the checkpoint `note` extends the one this browser kept for the domain. */
 async function extendsKept(call: LogCall, keys: readonly Bytes[], kept: KeptCheckpoint, note: ParsedNote, day: string, noteText: string): Promise<void> {
   if (kept.origin !== note.origin) stop({ kind: "problem", part: "consistency" });
+  // A checkpoint's day is unsigned, but the server named it before: a newer answer may not go back in time.
+  if (day < kept.day) stop({ kind: "problem", part: "consistency" });
   const keptRoot = hexToBytes(kept.rootHash) ?? stop({ kind: "unavailable" });
   if (kept.treeSize === note.treeSize) {
     if (bytesToHex(note.rootHash) !== kept.rootHash) stop({ kind: "problem", part: "consistency" });
@@ -164,7 +168,7 @@ export async function checkReceiptInLog(receipt: unknown, deps: CheckDeps): Prom
     const newer = kept === null || note.treeSize > kept.treeSize;
     deps.store.write(domain, newer
       ? { origin: note.origin, treeSize: note.treeSize, rootHash: bytesToHex(note.rootHash), day: proof.checkpoint.day, proven }
-      : { ...kept, proven });
+      : { ...kept, day: proof.checkpoint.day > kept.day ? proof.checkpoint.day : kept.day, proven });
     return { kind: "verified", continued: kept !== null };
   } catch (error) {
     return error instanceof Stop ? error.result : { kind: "unavailable" };
@@ -201,7 +205,16 @@ export function browserCheckpointStore(storage: () => Storage | undefined = () =
     },
     write: (domain, kept) => {
       try {
-        storage()?.setItem(STORE_KEY, JSON.stringify({ ...all(), [domain]: kept }));
+        // Read again: another tab may have kept a larger checkpoint meanwhile. It is never lowered or
+        // replaced by a checkpoint of the same size with another root; the proven digests are joined.
+        const stored = all();
+        const current = Object.hasOwn(stored, domain) && isKept(stored[domain]) ? stored[domain] : null;
+        const keepCurrent = current !== null &&
+          (current.treeSize > kept.treeSize || (current.treeSize === kept.treeSize && current.rootHash !== kept.rootHash));
+        const base = keepCurrent ? current : kept;
+        const day = current !== null && current.rootHash === base.rootHash && current.day > base.day ? current.day : base.day;
+        const proven = [...new Set([...(current?.proven ?? []), ...kept.proven])].slice(-PROVEN_MAX);
+        storage()?.setItem(STORE_KEY, JSON.stringify({ ...stored, [domain]: { ...base, day, proven } }));
       } catch {
         // Storage refused (private mode, quota): the next check starts without a kept checkpoint.
       }

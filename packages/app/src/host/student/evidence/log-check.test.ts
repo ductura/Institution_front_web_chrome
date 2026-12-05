@@ -173,6 +173,26 @@ describe("checkReceiptInLog", () => {
     expect(hidden.store.kept[DOMAIN]?.treeSize).toBe(9);
   });
 
+  it("holds a receipt it did not prove itself to the kept checkpoint's day, and refuses a day that goes back", async () => {
+    const { server, mine } = await setup();
+    const store = memoryStore();
+    expect((await checkReceiptInLog(mine.envelope, deps(callOf(server), store))).kind).toBe("verified");
+    expect(store.kept[DOMAIN]?.day).toBe("2026-12-04");
+    // Receipt B of 3 December, never proved here; the server answers 404 for it and gives the same
+    // signed note (same size and root) as its newest checkpoint, now claiming B's own day.
+    const other = await receipt(server.key, "2026-12-03T09:00:00.000000Z", "6");
+    server.days = [{ day: "2026-12-03", size: 9 }];
+    expect(await checkReceiptInLog(other.envelope, deps(callOf(server), store))).toEqual({ kind: "problem", part: "consistency" });
+    // The same with the kept day: the kept day decides, B's day has passed it.
+    server.days = [{ day: "2026-12-04", size: 9 }];
+    expect(await checkReceiptInLog(other.envelope, deps(callOf(server), store))).toEqual({ kind: "problem", part: "inclusion" });
+    // Without anything kept the newest day alone decides, with one day of grace.
+    expect(await checkReceiptInLog(other.envelope, deps(callOf(server), memoryStore()))).toEqual({ kind: "problem", part: "inclusion" });
+    // The proved receipt's own answer may not go back in time either.
+    server.days = [{ day: "2026-12-03", size: 9 }];
+    expect(await checkReceiptInLog(mine.envelope, deps(callOf(server), store))).toEqual({ kind: "problem", part: "consistency" });
+  });
+
   it("is unavailable on a refused or malformed answer, signed out on 401 and unsupported without Ed25519", async () => {
     const { server, mine } = await setup();
     const status = (s: number): LogCall => async () => ({ ok: false, status: s });
@@ -207,6 +227,21 @@ describe("browserCheckpointStore", () => {
     expect(store.read(DOMAIN)).toBeNull();
     storage.setItem("ductura.evidence-log.kept.v1", "{");
     expect(store.read(DOMAIN)).toBeNull();
+  });
+
+  it("never lowers a checkpoint another tab kept meanwhile and joins the proven digests", () => {
+    const storage = memory();
+    const tabA = browserCheckpointStore(() => storage);
+    const tabB = browserCheckpointStore(() => storage);
+    tabA.write(DOMAIN, { ...kept, treeSize: 12, rootHash: "ef".repeat(32), day: "2026-12-05", proven: ["01".repeat(32)] });
+    tabB.write(DOMAIN, { ...kept, proven: ["02".repeat(32)] });
+    expect(tabA.read(DOMAIN)).toEqual({ ...kept, treeSize: 12, rootHash: "ef".repeat(32), day: "2026-12-05", proven: ["01".repeat(32), "02".repeat(32)] });
+    // Same size, another root: the kept one stays.
+    tabB.write(DOMAIN, { ...kept, treeSize: 12, rootHash: "aa".repeat(32), proven: [] });
+    expect(tabA.read(DOMAIN)?.rootHash).toBe("ef".repeat(32));
+    // A larger checkpoint replaces it.
+    tabB.write(DOMAIN, { ...kept, treeSize: 20, rootHash: "bb".repeat(32), day: "2026-12-06", proven: [] });
+    expect(tabA.read(DOMAIN)).toMatchObject({ treeSize: 20, rootHash: "bb".repeat(32), day: "2026-12-06" });
   });
 
   it("keeps nothing when storage refuses", () => {
