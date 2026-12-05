@@ -3,7 +3,7 @@
 // ED-D-PRIHVATI-b (prototype assist2.js 49-52, 115-116): the first proofreading answer as separate changes
 // against the text that was sent. The decisions live only in this view and are not saved; the accepted ones go
 // into the work only through `onInsert`, after the student's click.
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
 import { assistantChatHr } from "./messages.hr";
 import { countOf, decide, decideAll, decidable, proofreadParts, type Decision, type Decisions, type ProofreadEdit, type ProofreadPart } from "./proofread-hunks";
@@ -45,23 +45,34 @@ function Change({ edit, decision, readOnly, onDecide }: { edit: ProofreadEdit; d
 export function ProofreadAnswer({ sent, answer, readOnly, onInsert }: {
   sent: string; answer: string; readOnly: boolean;
   /** Puts the accepted changes into the work; absent (no editor), nothing is offered. */
-  onInsert?: (parts: readonly ProofreadPart[], decisions: Decisions) => InsertOutcome;
+  onInsert?: (parts: readonly ProofreadPart[], decisions: Decisions) => Promise<{ readonly outcome: InsertOutcome; readonly count: number }>;
 }) {
   const parts = useMemo(() => proofreadParts(sent, answer), [sent, answer]);
   const [decisions, setDecisions] = useState<Decisions>(new Map());
   const [done, setDone] = useState<number | null>(null);
-  const [changed, setChanged] = useState(false);
+  const [note, setNote] = useState<Exclude<InsertOutcome, "inserted"> | null>(null);
+  const [busy, setBusy] = useState(false);
   if (parts === null) return <>{answer}</>;
   if (decidable(parts).length === 0) {
     return <>{answer}<p className={styles.muted} data-proofread-none>{t.none}</p></>;
   }
   const count = countOf(parts, decisions);
   const closed = readOnly || done !== null;
-  const insert = () => {
-    if (!onInsert) return;
-    const outcome = onInsert(parts, decisions);
-    setChanged(outcome === "changed");
-    if (outcome === "inserted") setDone(count.accepted);
+  const running = useRef(false);
+  const insert = async () => {
+    if (!onInsert || running.current) return;
+    running.current = true;
+    setBusy(true);
+    try {
+      const { outcome, count: put } = await onInsert(parts, decisions);
+      setNote(outcome === "inserted" ? null : outcome);
+      if (outcome === "inserted") setDone(put);
+    } catch {
+      setNote("failed");
+    } finally {
+      running.current = false;
+      setBusy(false);
+    }
   };
   return (
     <>
@@ -76,9 +87,11 @@ export function ProofreadAnswer({ sent, answer, readOnly, onInsert }: {
           <div className={styles.row}>
             <button type="button" className={styles.btn} onClick={() => setDecisions(decideAll(parts, "accepted"))}>{t.acceptAll}</button>
             <button type="button" className={styles.btn} onClick={() => setDecisions(decideAll(parts, "rejected"))}>{t.rejectAll}</button>
-            {onInsert ? <button type="button" className={`${styles.btn} ${styles.pri}`} disabled={count.accepted === 0} data-proofread-insert onClick={insert}>{t.insert(count.accepted)}</button> : null}
+            {onInsert ? <button type="button" className={`${styles.btn} ${styles.pri}`} disabled={count.accepted === 0 || busy} aria-busy={busy} data-proofread-insert onClick={() => void insert()}>{t.insert(count.accepted)}</button> : null}
           </div>
-          {changed ? <p className={styles.error} role="alert">{t.changed}</p> : null}
+          {note === null ? null : note === "nothing"
+            ? <p className={styles.muted} role="status" data-proofread-nothing>{t.nothing}</p>
+            : <p className={styles.error} role="alert">{note === "failed" ? t.failed : t.changed}</p>}
         </>
       )}
     </>

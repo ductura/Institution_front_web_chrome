@@ -2,6 +2,7 @@
 // student.assistant-request.post asks (with an Idempotency-Key, so a retry after a lost answer is the
 // same request); student.assistant-conversation.get reads a conversation, oldest message first.
 // F4-EDI-R04: availability, today's request count and the conversation list are read from the server too.
+import type { RecordTransfer } from "./proofread-insert";
 import { assistantRequestCall, createApi, responseMatches, type AssistantRequestTransport } from "../../../../../../src/client/api.ts";
 import type { AiPurpose } from "../../../../../../src/components/teacher/assignment-create.ts";
 
@@ -57,6 +58,8 @@ export type AskOutcome =
   | { kind: "signedOut" };
 
 export type Message = {
+  /** The message's id on the server; an answer's is the `responseId` of a transfer from it. */
+  readonly id?: string;
   readonly seq: number;
   readonly role: "you" | "assistant";
   readonly text: string;
@@ -140,6 +143,7 @@ export function createAssistantPort(
         return {
           kind: "ok",
           messages: result.body.messages.map((m) => ({
+            id: m.id,
             seq: m.seq,
             role: m.role === "student_paragraph" ? "you" : "assistant",
             text: m.content,
@@ -181,6 +185,21 @@ export function createAssistantPort(
         return { kind: "unavailable" };
       }
     },
+  };
+}
+
+/**
+ * ED-D-VEZA: records that a part of an answer goes into the work (`work.ai-transfer.post`): the server checks the
+ * text is an exact, contiguous part of the answer and gives the link the evidence carries. Null when it does not.
+ */
+export function transferRecorder(documentId: string, call = createApi()): RecordTransfer {
+  return async (responseId, text) => {
+    try {
+      const r = await call("work.ai-transfer.post", { params: { documentId }, query: undefined, body: { responseId, text } });
+      return r.ok ? { aiTransferId: r.body.aiTransferId, aiTransferSha256: r.body.aiTransferSha256 } : null;
+    } catch {
+      return null;
+    }
   };
 }
 
