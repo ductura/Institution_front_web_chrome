@@ -28,6 +28,7 @@ export const sourceNotebookHr = {
   formSource: "Izvor",
   formSourcePlaceholder: "Odaberite izvor",
   formQuote: "Citat",
+  formQuoteHint: "Citat ili Vaša bilješka iz izvora",
   formPage: "Stranica",
   formNote: "Bilješka",
   needSource: "Odaberite izvor.",

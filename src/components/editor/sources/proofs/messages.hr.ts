@@ -39,6 +39,8 @@ export const proofsHr = {
   sourcePage: "Stranica u izvoru",
   sourcePageHint: "Npr. 14",
   note: "Bilješka (nije obvezno)",
+  noteQuote: "Citat za bilješku iz čitanja (nije obvezno)",
+  noteQuoteHint: "Navedite rečenicu iz isječka; kasnije je povučete u tekst s navodom i stranicom",
   whole: "Cijela slika",
   cancel: "Odustani",
   save: "Spremi isječak",

@@ -183,6 +183,12 @@ export const openForPrint = (list: readonly Comment[]): readonly Comment[] =>
 export const walkList = (list: readonly Comment[], viewer: Role, submitted: boolean): readonly string[] =>
   viewer !== "student" || submitted ? [] : openForPrint(list).map((c) => c.id);
 
+/** Prototype comments2.js 55: the walk limited to the comments of one repeated-remark group (same saved comment). */
+export const groupWalkList = (list: readonly Comment[], key: string, viewer: Role, submitted: boolean): readonly string[] => {
+  const inGroup = new Set(list.filter((c) => c.template === key).map((c) => c.id));
+  return walkList(list, viewer, submitted).filter((id) => inGroup.has(id));
+};
+
 /** The list at the end of the walk, one line per comment, as the student may send it to the mentor. */
 export function walkSummary(list: readonly Comment[], ids: readonly string[], fixes: Readonly<Record<string, string>>): string {
   return ids.map((id, i) => {

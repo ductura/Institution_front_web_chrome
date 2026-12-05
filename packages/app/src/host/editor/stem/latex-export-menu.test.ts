@@ -47,7 +47,7 @@ const READY: LatexStyle = { kind: "ready", style: citationStyleOf("apa")! };
 
 describe("latexMenuItem", () => {
   it("is on for a v4 work with the style ready", () => {
-    expect(latexMenuItem(v4(), 4, READY)).toEqual({ id: "latex", label: "LaTeX (rad.tex)", disabled: false });
+    expect(latexMenuItem(v4(), 4, READY)).toEqual({ id: "latex", label: "LaTeX (.tex)", disabled: false, hint: "za odsjeke koji ga traže" });
   });
   it("is off with a reason when the work is not in v4 (also when the version lies about a v3 schema)", () => {
     expect(latexMenuItem(v3(), 3, READY)).toMatchObject({ disabled: true, hint: stemHr.latex.menuNeedsV4 });

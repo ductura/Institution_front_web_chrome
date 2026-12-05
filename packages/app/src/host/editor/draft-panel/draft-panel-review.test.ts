@@ -68,7 +68,7 @@ const button = (root: HTMLElement, text: string) => [...root.querySelectorAll("b
 const click = async (el: Element | undefined) => { await act(async () => { (el as HTMLElement).click(); }); };
 const addTerm = async (el: HTMLElement, term: string, definition: string) => {
   await type(field(el, "Pojam ili kratica"), term);
-  await type(field(el, "Objašnjenje"), definition);
+  await type(field(el, "Kako se pojam shvaća u ovom radu"), definition);
   await click(button(el, "Dodaj u pojmovnik"));
 };
 const leaving = () => { const e = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; };
@@ -118,8 +118,8 @@ async function twoTabs(locks: (() => { request: (name: string, task: () => Promi
   };
   const a = await mount(plans, createWriteQueue(locks ?? (() => null)));
   const b = await mount(plans, createWriteQueue(locks ?? (() => null)));
-  await type(field(a.el, "Pitanje rada"), "Izmišljeno pitanje iz kartice A");
-  await act(async () => { field(a.el, "Pitanje rada").dispatchEvent(new FocusEvent("focusout", { bubbles: true })); });
+  await type(field(a.el, "Glavna tvrdnja rada"), "Izmišljeno pitanje iz kartice A");
+  await act(async () => { field(a.el, "Glavna tvrdnja rada").dispatchEvent(new FocusEvent("focusout", { bubbles: true })); });
   await settle();
   await addTerm(b.el, "Iz kartice B", "izmišljeno");
   await settle();

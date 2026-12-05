@@ -21,7 +21,7 @@ export const assistantRulesHr = {
   allowed: "dopušteno",
   notAllowed: "nije dopušteno",
   outside: "Alate koje koristite izvan Ducture navedite u izjavi pri predaji.",
-  readNotice: "Pročitaj obavijest zadatka",
+  readNotice: "Ponovno otvori obavijest zadatka",
   declaration: "Izjava o korištenju alata",
   editDeclaration: "Uredi izjavu",
 } as const;

@@ -155,8 +155,10 @@ export function MarkActions({ place, more, editable, onNext, onRemove, onLink, s
           <Button tone="quiet" onClick={onShowSource}>{t.actions.showSource}</Button>
           {editable && onGoOn && <Button onClick={onGoOn}>{t.actions.goOn}</Button>}
         </div>
-        {via && (editable && via.onSave ? <CiteViaField key={`${place.from}:${via.initial}`} initial={via.initial} inner={via.inner} onSave={via.onSave} />
-          : via.initial !== "" && <p className={styles.caption}>{t.actions.viaRead(via.initial)}</p>)}
+        {/* Prototype text2.js 71: the secondary-source section sits in a collapsible group, closed unless it already holds a value. */}
+        {via && (editable && via.onSave
+          ? <details open={via.initial !== "" || undefined}><summary>{t.actions.viaMore}</summary><CiteViaField key={`${place.from}:${via.initial}`} initial={via.initial} inner={via.inner} onSave={via.onSave} /></details>
+          : via.initial !== "" && <details open><summary>{t.actions.viaMore}</summary><p className={styles.caption}>{t.actions.viaRead(via.initial)}</p></details>)}
       </>
     );
   }

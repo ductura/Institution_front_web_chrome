@@ -74,6 +74,10 @@ export const commentsHr = {
   generalTitle: "Opći komentar",
   generalHint: "Komentar na cijeli rad, bez označenog mjesta u tekstu.",
   newText: "Tekst komentara",
+  // prototype app.js 513 (comments panel draft textarea).
+  newPlaceholder: "Komentar (Ctrl+Enter objavi, Esc odustani)",
+  // ED-CIJELI (prototype comments2.js 55): starts the walk over one repeated-remark group.
+  showInOrder: "Pokaži redom ›",
   newKind: "Vrsta",
   publish: "Objavi",
   cancel: "Odustani",

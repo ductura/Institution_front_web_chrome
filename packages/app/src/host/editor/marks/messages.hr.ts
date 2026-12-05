@@ -78,6 +78,7 @@ export const marksHr = {
     showSource: "Pokaži u literaturi",
     goOn: "Nastavi pisati",
     // ED-CIJELI (prototype sources2.js "Citirano prema"): the secondary source of a citation.
+    viaMore: "Potvrda iz izvora i citirano prema",
     via: "Citirano prema (ako izvornik niste čitali)",
     viaHint: "npr. Bell, 1973",
     viaSave: "Spremi",

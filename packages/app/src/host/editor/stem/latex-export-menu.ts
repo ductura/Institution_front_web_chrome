@@ -94,7 +94,7 @@ export function latexMenuItem(editor: Editor | null, schemaVersion: number | und
   if (!isV4(editor, schemaVersion)) return off(t.latex.menuNeedsV4);
   if (style.kind === "loading") return off(t.latex.menuStyleLoading);
   if (style.kind === "failed") return off(t.latex.menuStyleFailed);
-  return { id: "latex", label: t.latex.menuItem, disabled: false };
+  return { id: "latex", label: t.latex.menuItem, disabled: false, hint: t.latex.menuNote };
 }
 
 export type LatexBuild = { readonly ok: true; readonly tex: string } | { readonly ok: false; readonly reason: string };

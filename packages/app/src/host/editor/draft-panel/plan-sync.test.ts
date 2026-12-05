@@ -6,7 +6,7 @@ import { mergeVersionedPlan, savePlan, type PlanIntent } from "./plan-sync";
 
 const id = "00000000-0000-4000-8000-000000000001";
 const initial: DraftPlan = { question: "Pitanje", purposes: { [id]: "Polazište" }, terms: [] };
-const term = { term: "Izraz", definition: "Objašnjenje", kind: "term" as const };
+const term = { term: "Izraz", definition: "Kako se pojam shvaća u ovom radu", kind: "term" as const };
 const withQuestion = (question: string): DraftPlan => ({ ...initial, question });
 const versions = { stateVersion: "9007199254740993", lastClearedVersion: "1" };
 const intent: PlanIntent = { base: initial, plan: withQuestion("Moje pitanje"), versions };

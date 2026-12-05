@@ -183,6 +183,7 @@ export function ChapterPanel({ workId }: { workId: string }) {
     setMenu(false);
   };
 
+  const moreLabel = entry.level >= 2 ? t.chapter.moreLabelSub : t.chapter.moreLabel;
   return (
     <div ref={sheetBox} className={styles.sheet} role="group" aria-label={t.chapter.label}>
       {onlyBanner}
@@ -195,11 +196,11 @@ export function ChapterPanel({ workId }: { workId: string }) {
         <div><dt>{t.chapter.goal}</dt><dd data-unavailable={targets.has(entry.key) ? undefined : ""}>{targets.has(entry.key) ? goalText(targets.get(entry.key)) : t.chapter.goalNone}</dd></div>
         <div><dt>{t.chapter.due}</dt><dd data-unavailable={dueText === null ? "" : undefined}>{dueText ?? (duesApi.state === "loading" ? t.chapter.dueLoading : duesApi.state === "ready" ? t.chapter.dueNone : t.chapter.dueUnavailable)}</dd></div>
       </dl>
-      <Popover open={menu} anchor={menuAnchor} label={t.chapter.moreLabel} onClose={closeMenu}>
-        <div ref={menuBox} className={styles.menu} role="group" aria-label={t.chapter.moreLabel}>
+      <Popover open={menu} anchor={menuAnchor} label={moreLabel} onClose={closeMenu}>
+        <div ref={menuBox} className={styles.menu} role="group" aria-label={moreLabel}>
           <p className={styles.menuTitle}>{entry.title.trim() === "" ? t.chapter.untitled : entry.title}</p>
           <div className={`${styles.row} ${styles.stateRow}`}>
-            <Select label={t.chapter.state} value={state} disabled={!live}
+            <Select label={t.chapter.state} title={t.chapter.stateChange} value={state} disabled={!live}
               options={CHAPTER_STATES.map((s) => ({ value: s, label: t.chapter.states[s] }))}
               onChange={(e) => { setStates({ ...states, [entry.key]: e.currentTarget.value as ChapterState }); setMessage(t.chapter.saved); }} />
             <span className={styles.row}>
@@ -208,7 +209,7 @@ export function ChapterPanel({ workId }: { workId: string }) {
             </span>
           </div>
           {/* Saved on each change as well: a click outside closes the menu before the field could lose its focus. */}
-          <TextArea label={t.chapter.purpose} hint={t.chapter.purposeHint} rows={2} key={`p${entry.key}`} defaultValue={purposes[entry.key] ?? ""} maxLength={2000}
+          <TextArea label={t.chapter.purpose} hint={t.chapter.purposeHint} rows={2} placeholder={t.chapter.purposePlaceholder} key={`p${entry.key}`} defaultValue={purposes[entry.key] ?? ""} maxLength={2000}
             onChange={(e) => setPurposes(withText(purposes, entry.key, e.currentTarget.value))}
             onBlur={() => setMessage(t.chapter.saved)} />
           <TextArea label={t.chapter.note} hint={t.chapter.noteHint} rows={3} key={`n${entry.key}`} defaultValue={notes[entry.key] ?? ""} maxLength={2000}
@@ -217,7 +218,7 @@ export function ChapterPanel({ workId }: { workId: string }) {
           {/* B103: the student's own deadline of this chapter, kept with the work's plan; empty removes it. */}
           {documentId !== "" && duesApi.state === "ready" ? (
             <div data-chapter-due="">
-              <TextField label={t.chapter.dueSet} hint={t.chapter.dueHint} type="date" key={`d${entry.key}${due ?? ""}`} defaultValue={due ?? ""}
+              <TextField label={t.chapter.dueSet} hint={t.chapter.dueHint} title={t.chapter.dueTitle} type="date" key={`d${entry.key}${due ?? ""}`} defaultValue={due ?? ""}
                 min={DUE_DAY_MIN} max={DUE_DAY_MAX} onChange={(e) => { dueDraft.current = { key: entry.key, day: e.currentTarget.value }; }} />
               <Button tone="quiet" disabled={duesApi.busy} onClick={() => void saveDue(dueDraftFor(dueDraft.current, entry.key) ?? due ?? "")}>{t.chapter.dueSave}</Button>
               <Button tone="quiet" disabled={duesApi.busy || due === null} onClick={() => void saveDue("")}>{t.chapter.dueClear}</Button>
