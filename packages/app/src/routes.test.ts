@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, ACTION_LOG, INSTITUTION_BRANDING, baseOf, crumbsOf, parentOf, internalRoute, NO_ACCESS, OPERATOR_HOME, OPERATOR_INDEX, PROBLEM_REPORTS, PAGES, pathMatches, publicPage, resolve, routeOf, shellRole, browserRoute, hostRoute } from "./routes";
+import { LIVE_SESSIONS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, ACTION_LOG, INSTITUTION_BRANDING, baseOf, crumbsOf, parentOf, internalRoute, NO_ACCESS, OPERATOR_HOME, OPERATOR_INDEX, PROBLEM_REPORTS, PAGES, pathMatches, publicPage, resolve, routeOf, shellRole, browserRoute, hostRoute } from "./routes";
 
 describe("baseOf and routeOf", () => {
   it("serves the app under /aplikacija only (D-318)", () => {
@@ -165,7 +165,6 @@ describe("the teacher's pages of Ductus app/", () => {
     expect(resolve("/nastavnik/zadatak/novi", "teacher")).toMatchObject({ kind: "page", page: { current: "/nastavnik" } });
     expect(resolve("/nastavnik/zadatak/z1/uredi", "teacher")).toMatchObject({ kind: "page", page: { label: "Nova verzija zadatka" } });
     expect(resolve("/nastavnik/zadatak/z1/rad/d1/jezik", "teacher")).toMatchObject({ kind: "page", page: { label: "Jezik rada jednog studenta" } });
-    expect(resolve("/nastavnik/kolegiji", "teacher")).toMatchObject({ kind: "page", page: { kind: "teacherCourses" } });
     expect(resolve("/nastavnik/rad/r1", "student")).toEqual({ kind: "redirect", to: "/zadaci" });
     expect(resolve("/nastavnik/zadatak/z1", "teacher")).toEqual({ kind: "notFound" });
   });
@@ -177,6 +176,24 @@ describe("the teacher's pages of Ductus app/", () => {
     expect(resolve("/nastavnik/zadatak/z1/predaje", "admin")).toEqual({ kind: "redirect", to: "/ustanova" });
     expect(resolve("/nastavnik/zadatak/z1/predaje", null)).toEqual({ kind: "redirect", to: "/" });
     expect(internalRoute("/aplikacija/nastavnik/zadatak/z1/predaje", "/aplikacija")).toBe("/nastavnik/zadatak/z1/predaje");
+  });
+});
+
+describe("Kolegiji i kodovi za upis (FUN-NAV-KOLEGIJI-KODOVI)", () => {
+  it("is its own page with its own kind and current, not N-01", () => {
+    const page = PAGES.find((p) => p.path === "/nastavnik/kolegiji");
+    expect(page).toMatchObject({ kind: "teacherCourseCodes", current: "/nastavnik/kolegiji", label: "Kolegiji i kodovi za upis", roles: ["teacher"] });
+    expect(PAGES.filter((p) => p.kind === "teacherCourses").map((p) => p.path)).toEqual(["/nastavnik"]);
+    expect(resolve("/nastavnik/kolegiji", "teacher")).toMatchObject({ kind: "page", page: { kind: "teacherCourseCodes", current: "/nastavnik/kolegiji" } });
+  });
+  it("has the guard of /nastavnik: the teacher only, every other role and a signed-out visitor is led away", () => {
+    const home = PAGES.find((p) => p.path === "/nastavnik");
+    expect(PAGES.find((p) => p.path === "/nastavnik/kolegiji")?.roles).toEqual(home?.roles);
+    expect(PAGES.find((p) => p.path === "/nastavnik/kolegiji")?.accounts).toEqual(home?.accounts);
+    for (const role of ["student", "admin", null] as const) {
+      expect(resolve("/nastavnik/kolegiji", role)).toEqual(resolve("/nastavnik", role));
+      expect(resolve("/nastavnik/kolegiji", role)).not.toMatchObject({ kind: "page" });
+    }
   });
 });
 
@@ -241,14 +258,14 @@ describe("the operator's page (WEB-NUZ-OPERATER, NF-7 OA-1)", () => {
   it("is a page of the host, opened in the app, not a public page", () => {
     expect(publicPage(OPERATOR_HOME)).toBeNull();
     expect(internalRoute(`/aplikacija${OPERATOR_HOME}`, "/aplikacija")).toBe(OPERATOR_HOME);
-    // NF-7 OA-3, OA-7 added the two pages shared with the administrator; nothing else is kept by account kind.
-    expect(PAGES.filter((p) => p.accounts !== undefined).map((p) => p.path)).toEqual([OPERATOR_HOME, ACTION_LOG, PROBLEM_REPORTS, INSTITUTION_BRANDING, SYSTEM_HEALTH, SYSTEM_EVENTS, SECURITY_KEY]);
+    // NF-7 OA-3, OA-7 and WEB-OP-SESIJE-UZIVO added the four pages shared with the administrator; nothing else is kept by account kind.
+    expect(PAGES.filter((p) => p.accounts !== undefined).map((p) => p.path)).toEqual([OPERATOR_HOME, ACTION_LOG, PROBLEM_REPORTS, INSTITUTION_BRANDING, SYSTEM_HEALTH, SYSTEM_EVENTS, SECURITY_KEY, LIVE_SESSIONS]);
   });
 });
 
-describe("the log of actions and the problem reports (NF-7 OA-3, OA-7)", () => {
+describe("the log of actions, the problem reports and the live sessions (NF-7 OA-3, OA-7, WEB-OP-SESIJE-UZIVO)", () => {
   it("open for the operator and for the faculty's administrator, whatever the shell role", () => {
-    for (const path of [ACTION_LOG, PROBLEM_REPORTS, INSTITUTION_BRANDING]) {
+    for (const path of [ACTION_LOG, PROBLEM_REPORTS, LIVE_SESSIONS, INSTITUTION_BRANDING]) {
       expect(resolve(path, null, ["network_engineer"])).toMatchObject({ kind: "page", page: { path } });
       expect(resolve(path, "admin", ["institution_admin"])).toMatchObject({ kind: "page", page: { path } });
       expect(resolve(path, "teacher", ["teacher", "network_engineer"])).toMatchObject({ kind: "page", page: { path } });
@@ -258,7 +275,7 @@ describe("the log of actions and the problem reports (NF-7 OA-3, OA-7)", () => {
   });
 
   it("refuse a teacher, a student and an account without a kind, never leading them home", () => {
-    for (const path of [ACTION_LOG, PROBLEM_REPORTS, INSTITUTION_BRANDING]) {
+    for (const path of [ACTION_LOG, PROBLEM_REPORTS, LIVE_SESSIONS, INSTITUTION_BRANDING]) {
       expect(resolve(path, "teacher", ["teacher"])).toEqual({ kind: "redirect", to: NO_ACCESS });
       expect(resolve(path, "student", ["student"])).toEqual({ kind: "redirect", to: NO_ACCESS });
       expect(resolve(path, null, [])).toEqual({ kind: "redirect", to: NO_ACCESS });
