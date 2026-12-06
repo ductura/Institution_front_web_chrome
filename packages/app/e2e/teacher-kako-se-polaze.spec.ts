@@ -59,7 +59,7 @@ test("nastavnik s kartice kolegija otvara „Kako se polaže”, ispravlja unos 
   await page.getByLabel("Jedinica praga (element 1)").selectOption("points");
   await page.getByLabel("Prag (element 1)").fill("15");
   await page.getByRole("button", { name: "Spremi pravila" }).click();
-  await expect(page.getByText("Pravila su spremljena.")).toBeVisible();
+  await expect(page.getByText("Spremljeno na poslužitelju.")).toBeVisible();
   expect(puts).toEqual([{
     elements: [{ name: "Kolokvij 1", points: 30, sharePercent: 30, threshold: 15, thresholdUnit: "points", week: null, date: null }],
     passThreshold: null, passThresholdUnit: null, signatureCondition: null, examCondition: null, partialValidity: null,

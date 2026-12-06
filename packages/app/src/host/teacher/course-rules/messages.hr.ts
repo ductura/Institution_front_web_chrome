@@ -51,8 +51,8 @@ export const courseRulesMessages = {
   },
   save: "Spremi pravila",
   saving: "Spremanje…",
-  saved: "Pravila su spremljena.",
-  savedEmpty: "Pravila su uklonjena jer ništa nije upisano.",
+  saved: "Spremljeno na poslužitelju.",
+  savedEmpty: "Spremljeno na poslužitelju: pravila su uklonjena jer ništa nije upisano.",
   fixFirst: "Ispravite označena polja pa spremite ponovno.",
   errors: {
     number: "Unesite broj, na primjer 12 ili 12,5.",
