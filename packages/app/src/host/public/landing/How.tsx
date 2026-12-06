@@ -33,7 +33,7 @@ const fill = (s: string, v: Record<string, string | number>) =>
   s.replace(/\{(\w+)\}/g, (_, k: string) => String(v[k] ?? ""));
 
 /* ---------- the example thesis: words after each session come from the text (howSample.ts, howSample.en.ts) ---------- */
-type Pt = [number, number];
+export type Pt = [number, number];
 /** [kind, text, from session, deleted in session, pasted] */
 type Block = [string, string, number, number | null, boolean];
 const countWords = (s: string) => s.split(/\s+/).filter(Boolean).length;
@@ -62,7 +62,7 @@ const PIN_STYLE_HR = [
 const STATIC_PATH_HR =
   "M10 290L20.2 290 25.5 285.5 68.5 285.5 74.4 279.5 116.9 279.5 122.1 277 173.4 277 179.7 267.5 229.8 267.5 235.8 258.8 287.5 258.8 294.2 247.6 345.8 247.6 348.8 243.9 348.8 226.4 351.5 222.6 395.8 222.6 402.3 213.9 445.8 213.9 452 206.4 470.8 206.4 477.8 195.2 495.8 195.2 501.8 190.2 512.1 190.2 518.8 184 544.4 184 550.7 176.5 568.5 176.5 575.7 165.3 600.8 165.3 606.8 160.3 625 160.3 627.7 156.5 632.7 192.7 657.3 192.7 663.6 182.7 770.2 182.7 776.2 175.3 802.4 175.3 809.4 162.8 818.5 162.8 825.2 152.8 834.7 152.8 842 140.3 850.8 140.3 857.1 131.6 858.9 131.6 866.9 117.9 879.3 92.9 883.1 92.9 890.1 85.4 891.1 85.4 897.1 80.5 907.3 80.5 913.9 74.2 915.3 74.2 921 70.5 923.4 70.5 929.7 65.5 931.5 65.5 937 62 975 62";
 export const GRAPHITE = "how-graphite";
-const GOLD = "#806529";
+export const GOLD = "#806529";
 const TICK = "M3.5 8.5 6.5 11.5 12.5 4.5";
 const SAMPLES: Record<InterfaceLocale, string> = { hr: HOW_SAMPLE, en: HOW_SAMPLE_EN };
 const CLOCKS: Record<InterfaceLocale, string> = { hr: "hr-HR", en: "en-GB" };
@@ -193,14 +193,14 @@ const mmss = (ms: number) => {
 
 /* ---------- strokes: perfect-freehand outline as an SVG path, a hand that slows in the corners ---------- */
 const NS = "http://www.w3.org/2000/svg";
-const el = (n: string, a: Record<string, string | number> = {}, host?: Element) => {
+export const el = (n: string, a: Record<string, string | number> = {}, host?: Element) => {
   const e = document.createElementNS(NS, n);
   for (const k in a) e.setAttribute(k, String(a[k]));
   if (host) host.appendChild(e);
   return e;
 };
-const k01 = (v: number) => Math.min(1, Math.max(0, v));
-const seeded = (s: number) => () => (s = (s * 16807) % 2147483647) / 2147483647;
+export const k01 = (v: number) => Math.min(1, Math.max(0, v));
+export const seeded = (s: number) => () => (s = (s * 16807) % 2147483647) / 2147483647;
 const outline = (s: number[][]) => {
   if (s.length < 4) return "";
   const f = (v: number) => v.toFixed(1);
@@ -212,7 +212,7 @@ const outline = (s: number[][]) => {
   }
   return d + "Z";
 };
-const opts = (size: number, last: boolean, pressure = true): StrokeOptions => ({
+export const opts = (size: number, last: boolean, pressure = true): StrokeOptions => ({
   size,
   thinning: 0.55,
   smoothing: 0.55,
@@ -222,8 +222,8 @@ const opts = (size: number, last: boolean, pressure = true): StrokeOptions => ({
   start: { taper: size * 4, cap: true },
   end: { taper: last ? size * 5 : 0, cap: true },
 });
-const stroke = (pts: Pt[], o: StrokeOptions) => outline(getStroke(pts, o));
-const hand = (pts: Pt[], step: number, shake: number, rnd: () => number) => {
+export const stroke = (pts: Pt[], o: StrokeOptions) => outline(getStroke(pts, o));
+export const hand = (pts: Pt[], step: number, shake: number, rnd: () => number) => {
   const o: Pt[] = [];
   const j = (a: number) => (rnd() - 0.5) * 2 * a;
   for (let i = 0; i < pts.length - 1; i++) {
@@ -240,7 +240,7 @@ const hand = (pts: Pt[], step: number, shake: number, rnd: () => number) => {
   return o;
 };
 // Chaikin: the hand draws no sharp corners.
-const chaikin = (q: Pt[]) => {
+export const chaikin = (q: Pt[]) => {
   const o: Pt[] = [q[0]!];
   for (let i = 0; i < q.length - 1; i++) {
     const [a, b] = q[i]!;
@@ -250,7 +250,7 @@ const chaikin = (q: Pt[]) => {
   o.push(q[q.length - 1]!);
   return o;
 };
-const loop = (cx: number, cy: number, r: number, rnd: () => number) => {
+export const loop = (cx: number, cy: number, r: number, rnd: () => number) => {
   const o: Pt[] = [];
   const n = 20;
   const from = rnd() * 6.28;
@@ -525,34 +525,40 @@ export const How = memo(function How({ locale = DEFAULT_INTERFACE_LOCALE }: { lo
           <Icon key={k} className={p.icon} data-ik={k} />
         ))}
       </div>
-      <svg width="0" height="0" style={{ position: "absolute" }} aria-hidden="true">
-        <defs>
-          {/* The graphite filter of the concept (proba 01), unchanged. */}
-          <filter id={GRAPHITE} x="-5%" y="-5%" width="110%" height="110%">
-            <feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves={2} seed={3} result="sum" />
-            <feDisplacementMap
-              in="SourceGraphic"
-              in2="sum"
-              scale="2.2"
-              xChannelSelector="R"
-              yChannelSelector="G"
-              result="drhti"
-            />
-            <feTurbulence type="fractalNoise" baseFrequency="2.4" numOctaves={1} seed={8} result="zrno" />
-            <feColorMatrix
-              in="zrno"
-              type="matrix"
-              values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -2.2 1.9"
-              result="maska"
-            />
-            <feComposite in="drhti" in2="maska" operator="in" />
-          </filter>
-        </defs>
-      </svg>
+      <GraphiteFilter />
       <div className={p.tip} data-x="tip" aria-hidden="true" />
     </section>
   );
 });
+
+/** The graphite filter of the concept (proba 01), unchanged; also drawn under the teacher's curve (PRIKAZ-RADA-GRAF). */
+export function GraphiteFilter() {
+  return (
+    <svg width="0" height="0" style={{ position: "absolute" }} aria-hidden="true">
+      <defs>
+        <filter id={GRAPHITE} x="-5%" y="-5%" width="110%" height="110%">
+          <feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves={2} seed={3} result="sum" />
+          <feDisplacementMap
+            in="SourceGraphic"
+            in2="sum"
+            scale="2.2"
+            xChannelSelector="R"
+            yChannelSelector="G"
+            result="drhti"
+          />
+          <feTurbulence type="fractalNoise" baseFrequency="2.4" numOctaves={1} seed={8} result="zrno" />
+          <feColorMatrix
+            in="zrno"
+            type="matrix"
+            values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -2.2 1.9"
+            result="maska"
+          />
+          <feComposite in="drhti" in2="maska" operator="in" />
+        </filter>
+      </defs>
+    </svg>
+  );
+}
 
 type Live = { active: boolean; words: number; pasted: number; typed: number; deleted: number; began: number };
 type Feed = { kind: "typed" | "deleted" | "pasted"; n: number; k?: number; t: Date; where: string; fresh: boolean };

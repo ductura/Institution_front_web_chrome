@@ -33,6 +33,14 @@ async function reachSignInScreen(page: Page) {
  * to the role's home page. `pick` chooses the account on the simulator's page.
  */
 export async function signInThroughPreloader(page: Page, pick: SeedAccount | ((page: Page) => Promise<void>)) {
+  // The first-visit guide (Daniel 5. 12.) dims the student's home and would take the flows' clicks;
+  // it is marked as seen, and its own behaviour is covered by Guide.dom.test.ts.
+  await page.addInitScript(() => {
+    const key = 'ductura.home.v1';
+    let saved: Record<string, unknown> = {};
+    try { saved = JSON.parse(localStorage.getItem(key) ?? '{}') as Record<string, unknown>; } catch { /* a broken entry is replaced */ }
+    localStorage.setItem(key, JSON.stringify({ ...saved, intro: 'done' }));
+  });
   await page.goto('/ulaz');
   await reachSignInScreen(page);
   // The app's sign-in screen offers the AAI@EduHr link to the login of the institution server, which returns to /aplikacija/.

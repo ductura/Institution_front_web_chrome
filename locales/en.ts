@@ -62,6 +62,7 @@ const en = {
       codingExport: "Coding export",
       practiceJournal: "Practice journal",
       deadlinesCalendar: "Deadlines to calendar",
+      guideAgain: "Replay the Ductura guide",
       mentorshipRequest: "Mentorship request",
       isvu: "Connection to ISVU (trial source)",
     },

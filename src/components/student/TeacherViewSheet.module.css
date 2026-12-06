@@ -29,14 +29,8 @@
   min-height: 60vh;
   padding: 32px 50px 48px;
   border-radius: var(--radius);
-}
-
-.banner {
-  margin: 0 0 24px;
-  padding: 10px 12px;
-  border-radius: var(--radius);
-  background: var(--well);
-  font: 13px/1.5 var(--ff-ui);
+  /* The heading's band sets itself by the sheet's width. */
+  container-type: inline-size;
 }
 
 .details {

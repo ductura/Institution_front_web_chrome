@@ -27,6 +27,9 @@ import { elementsOfLive } from "../text-elements/model";
 import V4Blocks from "../submissions/v4-view/V4Blocks";
 import { useTextElements } from "../text-elements/useTextElements";
 import ProvenanceMap from "../provenance/ProvenanceMap";
+import { textBlocksOfDocument } from "../provenance/marked-text";
+import { wordsOf } from "../n06/facts-model";
+import { outlineOf } from "../n06/outline-model";
 import { proposalsPort } from "../proposals/port";
 import type { TextAnchor } from "@/domain/collaboration";
 import { messagesHr as t } from "@/lib/i18n/messages.hr";
@@ -208,6 +211,13 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
   const placed = stopped || comments.outcome?.kind !== "ok" ? [] : placeThreads(view.document, comments.outcome.threads);
   const gaps = !stopped && summary.outcome?.kind === "ok" ? summary.outcome.summary.gaps.items : [];
   const receiptHref = `${workHref}${VIEWS.receipt.suffix}`;
+  // PRIKAZ-RADA-WEB: the word count of the text on screen, for the bottom bar.
+  const words = useMemo(() => {
+    const blocks = stopped ? null : textBlocksOfDocument(view.document);
+    return blocks === null ? null : wordsOf(blocks.map((b) => b.text));
+  }, [stopped, view.document]);
+  // PRIKAZ-RADA-GRAF: the headings of the text on screen, for "Struktura rada".
+  const outline = useMemo(() => (stopped ? [] : outlineOf(view.document)), [stopped, view.document]);
   const select = () => {
     const root = textRef.current;
     const range = root && selectedRange(root, window.getSelection());
@@ -216,7 +226,7 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
 
   return (
     <MobileReview>
-      <WorkFrame documentId={documentId} current={current} gaps={gaps}
+      <WorkFrame documentId={documentId} current={current} gaps={gaps} summary={stopped ? null : summary.outcome} words={words} outline={outline}
         text={<>
           {shownElements !== null
             ? <>

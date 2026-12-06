@@ -26,6 +26,9 @@ export type NavOptions = {
   mentorship?: boolean;
 };
 
+/** The query parameter of "Moji zadaci" that opens the first-visit guide again. */
+export const GUIDE_AGAIN = "vodic";
+
 // The labels come from the catalogue of the interface language (D-70, WEB-1804); Croatian by default.
 const nav = (t: Messages): Record<ShellRole, readonly NavItem[]> => ({
   teacher: [
@@ -55,6 +58,8 @@ const nav = (t: Messages): Record<ShellRole, readonly NavItem[]> => ({
     { href: "/zadaci/dnevnik-prakse", label: t.shell.nav.practiceJournal, group: "more" },
     // Daniel 4. 12.: the deadlines export of the home, also as a place of its own.
     { href: "/zadaci/rokovi-kalendar", label: t.shell.nav.deadlinesCalendar, group: "more" },
+    // Daniel 5. 12.: the first-visit guide once more, until "Postavke profila" can hold it.
+    { href: `/zadaci?${GUIDE_AGAIN}=1`, label: t.shell.nav.guideAgain, group: "more" },
     // Daniel 3. 12.: enrolment mostly comes from ISVU, so the code form waits in "Ostalo".
     { href: "/upis", label: t.shell.nav.enroll, group: "more" },
   ],

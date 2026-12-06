@@ -1,0 +1,198 @@
+/*
+ * The first-visit guide (Daniel 5. 12.): the page dims and blurs like the shared dialog's backdrop,
+ * the rail place shows through a hole with a thin lit ring, and the bubble is the dialog's glass,
+ * small and left-aligned. Positions and the hole's path come in through the CSSOM
+ * (--x, --y, --w, --h, --r, --arrow, --clip).
+ */
+.curtain {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+}
+
+/* The dim and the blur, with the lit place cut out of both. */
+.veil {
+  position: absolute;
+  inset: 0;
+  background: var(--scrim);
+  -webkit-backdrop-filter: var(--glass-scrim-blur);
+  backdrop-filter: var(--glass-scrim-blur);
+  clip-path: var(--clip, none);
+}
+
+/* The ring round the lit place: one thin accent line and a faint halo, concentric with the place. */
+.hole {
+  position: fixed;
+  left: var(--x);
+  top: var(--y);
+  width: var(--w);
+  height: var(--h);
+  z-index: 1;
+  border-radius: var(--r, var(--radius-glass));
+  box-shadow:
+    0 0 0 2px var(--accent),
+    0 0 0 5px color-mix(in srgb, var(--accent) 22%, transparent);
+  pointer-events: none;
+}
+
+.hole[hidden] {
+  display: none;
+}
+
+.bubble {
+  position: fixed;
+  left: var(--x, 50%);
+  top: var(--y, 50%);
+  z-index: 2;
+  display: grid;
+  gap: var(--space-2);
+  width: min(320px, calc(100vw - 32px));
+  padding: var(--space-4) var(--space-5) var(--space-4);
+  border: 1px solid var(--glass-rim);
+  border-radius: var(--radius-glass);
+  /* Opaque: the page under the curtain must not read through the text. */
+  background: var(--glass-fill), var(--raised);
+  color: var(--ink);
+  text-align: left;
+  box-shadow: var(--glass-sheen), var(--glass-float);
+}
+
+.bubble[data-placed="centre"] {
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+}
+
+/* The arrow on the left edge, at the height of the lit place. */
+.bubble[data-placed="beside"]::after {
+  content: "";
+  position: absolute;
+  left: -6px;
+  top: var(--arrow);
+  width: 10px;
+  height: 10px;
+  border-left: 1px solid var(--glass-rim);
+  border-bottom: 1px solid var(--glass-rim);
+  background: var(--raised);
+  translate: 0 -50%;
+  rotate: 45deg;
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.label {
+  margin: 0;
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.count {
+  margin: 0;
+  font-size: var(--fs-xs);
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--ff-display);
+  font-size: var(--fs-title);
+  font-weight: 400;
+  line-height: var(--lh-heading);
+  letter-spacing: var(--tracking-display);
+}
+
+/* The heading takes the focus only so the keyboard starts here; it is not a control. */
+.title:focus {
+  outline: none;
+}
+
+.body {
+  margin: 0;
+  font-size: var(--fs-ui);
+  line-height: 1.55;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--glass-rim);
+}
+
+.dots {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dots > li {
+  width: 5px;
+  height: 5px;
+  border-radius: var(--radius-pill);
+  background: var(--ink-2);
+  opacity: 0.35;
+}
+
+.dots > li[data-on] {
+  width: 14px;
+  background: var(--accent);
+  opacity: 1;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1h);
+}
+
+/* The light glides from place to place, the halo breathes, and the bubble settles in. */
+@media (prefers-reduced-motion: no-preference) {
+  .hole {
+    transition: left 240ms ease, top 240ms ease, width 240ms ease, height 240ms ease;
+    animation: halo 2.4s ease-in-out infinite;
+  }
+
+  .veil {
+    transition: clip-path 240ms ease;
+  }
+
+  .bubble {
+    transition: top 240ms ease;
+    animation: settle 180ms ease-out;
+  }
+
+  .dots > li {
+    transition: width 200ms ease, opacity 200ms ease;
+  }
+}
+
+@keyframes halo {
+  50% {
+    box-shadow:
+      0 0 0 2px var(--accent),
+      0 0 0 7px color-mix(in srgb, var(--accent) 12%, transparent);
+  }
+}
+
+@keyframes settle {
+  from {
+    opacity: 0;
+  }
+}
