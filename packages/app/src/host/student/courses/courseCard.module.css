@@ -21,7 +21,8 @@
   transition: transform 160ms cubic-bezier(.4, 0, 1, 1), box-shadow 160ms cubic-bezier(.4, 0, 1, 1), background-color 160ms cubic-bezier(.4, 0, 1, 1), border-radius 100ms;
 }
 .card::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
-.name { margin: 0; font: 500 16px/1.3 var(--ff-ui); text-wrap: balance; overflow-wrap: anywhere; }
+.head { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.name { margin: 0; min-width: 0; font: 500 16px/1.3 var(--ff-ui); text-wrap: balance; overflow-wrap: anywhere; }
 .next { display: flex; align-items: baseline; gap: 10px; font-size: var(--fs-sm); color: var(--ink-2); }
 .nextText { min-width: 0; overflow-wrap: anywhere; }
 .next b { font-weight: 500; color: var(--ink); }

@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 
+import { PlaceArt } from "@ductura/ui";
+
 import { appHref } from "../../../../../../src/components/index.ts";
 import type { MyCourse } from "../read/assignments.ts";
 import { readMyWorks, type WorksRead } from "../read/works.ts";
@@ -79,7 +81,8 @@ function CoursesWithoutTask({ courses }: { courses: readonly MyCourse[] }) {
     <>
       {courses.length > 1 ? <h2 className={styles.hidden}>{t.coursesWithoutTask}</h2> : null}
       {courses.map((course) => (
-        <div className={styles.course} key={course.id}>
+        <div className={styles.course} key={course.id} data-place-art-host>
+          <PlaceArt name="courses" />
           <span className={styles.eyebrow}>{t.courseLabel}</span>
           <h2>{course.name}</h2>
           <p className={styles.note}>{t.noTask}</p>

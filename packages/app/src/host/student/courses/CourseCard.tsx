@@ -6,6 +6,8 @@
 // as the page. The teacher is not in student.assignments.get (waits for SRV), so no teacher line is drawn.
 import { useEffect, useRef, useState } from "react";
 
+import { PlaceArt } from "@ductura/ui";
+
 import { protoDateTime as whenHr } from "../home/format";
 import { coursesText as t } from "./messages.hr";
 import { daysBadge, daysLater, daysUntil, isNearDays, openDeadlines, progressOf, type CardWorkState } from "./model";
@@ -31,7 +33,10 @@ export function CourseCard({ course, states, now }: { course: Course; states: Re
   const hasPanel = course.assignments.length > 0;
   return (
     <a className={card.card} href={`#kolegij-${course.id}`}>
-      <h2 className={card.name}>{course.name}</h2>
+      <span className={card.head}>
+        <PlaceArt name="courses" />
+        <h2 className={card.name}>{course.name}</h2>
+      </span>
       {next === null || days === null ? (
         <span className={card.none}>{t.cardNoDeadlines}</span>
       ) : (
