@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { messagesHr } from "../../../../../../src/lib/i18n/messages.hr.ts";
 import { stepsText } from "./steps/messages.hr";
+import { studentHostHr } from "../i18n/messages.hr";
 
 const ID = "00000000-0000-4000-8000-0000000000a1";
 const answer: { assignments: { ok: boolean; status: number } } = { assignments: { ok: true, status: 200 } };
@@ -66,12 +67,12 @@ async function show(name: "DeclarationStepPage" | "BeforeSubmitStepPage" | "Subm
 }
 
 describe.each(["DeclarationStepPage", "BeforeSubmitStepPage", "SubmitStepPage"] as const)("%s refusals", (name) => {
-  it("a 403 says it has no access and leads back to the student's own space, not a read error", async () => {
+  it("a 403 says it has no access and leads back to Moji kolegiji, not a read error", async () => {
     answer.assignments = { ok: false, status: 403 };
     const host = await show(name);
     expect(host.textContent).toContain(messagesHr.access.deniedTitle);
-    const back = [...host.querySelectorAll("a")].find((a) => a.textContent === messagesHr.access.backToOwn);
-    expect(back?.getAttribute("href")).toBe("/zadaci");
+    const back = [...host.querySelectorAll("a")].find((a) => a.textContent === studentHostHr.student.backFromForbidden);
+    expect(back?.getAttribute("href")).toBe("/zadaci/kolegiji");
     expect(host.querySelector('[role="alert"]')).toBeNull();
     expect(host.textContent).not.toContain(stepsText.workError);
   });

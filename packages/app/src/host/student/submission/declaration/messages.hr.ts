@@ -43,9 +43,10 @@ export const declarationStepText = {
   mismatch: "Zapis bilježi prijenos iz Asistenta na {target}. Provjerite odabrani obrazac.",
   confirm: "Potvrđujem izjavu",
   confirming: "Spremam potvrdu izjave na poslužitelj…",
+  confirmedAt: "Potvrđena {at}.",
   confirmSaved: "Potvrda izjave je spremljena na poslužitelju. Ako promijenite izjavu, potvrdite je ponovno.",
   reopened: "Izjava je promijenjena, pa je treba ponovno potvrditi.",
-  fillFirst: "Prije potvrde ispunite izjavu i spremite je.",
+  fillFirst: "Potvrda je moguća kad ispunite izjavu.",
   conflict: "Izjava se u međuvremenu promijenila. Učitana je verzija s poslužitelja; provjerite je i potvrdite ponovno.",
   stale: "Izjava se promijenila nakon pregleda i ponovno je učitana. Ponovno pregledajte sve i potvrdite izjavu.",
   confirmRefused: "Poslužitelj nije prihvatio potvrdu. Provjerite izjavu i pokušajte ponovno.",
@@ -65,7 +66,7 @@ export const declarationStepText = {
   openWorkspace: "Otvori radni prostor",
   loading: "Učitavam zabilježene stavke i priloge.",
   // The confirmation is written on the server: without a read there is nothing to confirm (PIL-K-IZJAVA).
-  error: "Izjavu trenutačno nije moguće učitati s poslužitelja. Pokušajte ponovno; potvrda je moguća kad se izjava učita.",
+  error: "Zabilježene stavke trenutačno nije moguće učitati. Izjavu zato još nije moguće potvrditi.",
   retry: "Pokušaj ponovno",
   // NF-3 PR-5 (PD-10, E-9c): the declaration as a dialog from steps 3 and 4, and a confirmation that went stale.
   dialogMeta: "po čl. 9 i 15 pravilnika fakulteta. Po zatvaranju ostajete na istom koraku predaje.",

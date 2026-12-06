@@ -16,6 +16,7 @@ import { routerPath } from "../../../../bases";
 import StudentStatement from "../../statement/StudentStatement";
 import TeacherQuestion from "../../statement/TeacherQuestion";
 import StepLink from "../steps/StepLink";
+import { atOf } from "../submit/model";
 import { chatDialogText as d, declarationStepText as t } from "./messages.hr";
 import {
   attachedOf, canConfirm, canProceed, chatTitle, confirmLine, entryLabel, formMenuShown, mismatchTarget, mismatchText, recordedLine, stepView,
@@ -55,7 +56,7 @@ export type DeclarationStepProps = {
   readonly onSignIn: () => void;
 };
 
-const FAILED_READ: StepRead = { kind: "read", view: { kind: "error" }, statement: { kind: "unavailable" }, confirmed: false };
+const FAILED_READ: StepRead = { kind: "read", view: { kind: "error" }, statement: { kind: "unavailable" }, confirmed: false, confirmedAt: null };
 
 export default function DeclarationStep({ assignmentId, workState, ports, hrefOf, onSignIn }: DeclarationStepProps) {
   const router = useRouter();
@@ -111,6 +112,8 @@ export default function DeclarationStep({ assignmentId, workState, ports, hrefOf
     const outcome = await ports.confirm(assignmentId);
     if (outcome === "signedOut") return signIn.current();
     setConfirm(outcome);
+    // R-32: the box stays enabled, so focus is kept on it; put back explicitly after saving, as the prototype does.
+    if (outcome === "saved") document.getElementById("sb-confirm")?.focus();
     // Saved, conflict and stale read both halves again: the step shows what the server now holds.
     if (outcome === "saved" || outcome === "conflict" || outcome === "stale") reload();
   };
@@ -219,23 +222,27 @@ export default function DeclarationStep({ assignmentId, workState, ports, hrefOf
             )}
           </>
         )}
-        {!closed && (
+        {!closed && view !== "error" && (
           <>
-            {/* Checked only once the server holds it, never ahead of its answer. */}
-            <StepCheck id="sb-confirm" checked={confirm === "saved"} disabled={!confirmable}
+            {/* Checked only once the server holds it, never ahead of its answer. Off only while there is no
+                declaration to confirm (prototype); it stays focusable while saving and once saved (R-32). */}
+            <StepCheck id="sb-confirm" checked={confirm === "saved"} disabled={ready === null || ready.declared === null}
               describedBy={proceed ? undefined : why} onChange={(next) => void send(next)}>{t.confirm}</StepCheck>
             {line !== null && <p className="note" role={line.role}>{line.text}</p>}
+            {confirm === "saved" && step?.kind === "read" && typeof step.confirmedAt === "string" && (
+              <p className="meta">{t.confirmedAt.replace("{at}", atOf(step.confirmedAt))}</p>
+            )}
             {!proceed && <p className="meta" id={why}>{ready?.declared === null ? t.fillFirst : t.why}</p>}
           </>
         )}
         {closed && <p className="note" role="status">{t.submitted}</p>}
-        <StepActions>
+        {view !== "error" && <StepActions>
           {!closed && (
             <Button aria-disabled={!proceed || undefined} aria-describedby={proceed ? undefined : why}
               onClick={() => { if (proceed) router.push(routerPath(hrefOf(stepHref(assignmentId, "pregled", held ? tag ?? undefined : undefined)))); }}>{t.next}</Button>
           )}
           <Button tone="secondary" onClick={back}>{t.back}</Button>
-        </StepActions>
+        </StepActions>}
       </StepPanel>
       <ChatDialog chat={chat} onClose={() => setChat(null)} />
     </>

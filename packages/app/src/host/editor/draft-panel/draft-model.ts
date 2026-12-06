@@ -115,7 +115,13 @@ export function saveNotes(storage: NoteStorage | null, workId: string, notes: Ch
 // (work.plan.get/put, kept by the owner of the work). A chapter note is the
 // chapter's "purpose" there, keyed by the heading's block id.
 export type TermKind = "term" | "abbreviation";
-export type PlanTerm = { readonly term: string; readonly definition: string; readonly kind: TermKind };
+/** `aliases`: other names of the same term the work does not use (ED-D-POJMOVNIK); absent when there are none. */
+export type PlanTerm = { readonly term: string; readonly definition: string; readonly kind: TermKind; readonly aliases?: readonly string[] };
+/** The server's limit of other names per term (each as long as a term at most). */
+export const MAX_ALIASES = 10;
+
+/** A term as the body of `work.plan.state.put` takes it: the generated types ask for a mutable list of other names. */
+type TermBody = { term: string; definition: string; kind: TermKind; aliases?: string[] };
 export type DraftPlan = {
   readonly question: string | null;
   readonly purposes: ChapterNotes;
@@ -181,8 +187,10 @@ export function planFromServer(body: unknown): DraftPlan {
   }
   const terms: PlanTerm[] = [];
   if (Array.isArray(b.terms)) {
-    for (const x of b.terms as { term?: unknown; definition?: unknown; kind?: unknown }[]) {
-      if (typeof x?.term === "string" && typeof x.definition === "string" && (x.kind === "term" || x.kind === "abbreviation")) terms.push({ term: x.term, definition: x.definition, kind: x.kind });
+    for (const x of b.terms as { term?: unknown; definition?: unknown; kind?: unknown; aliases?: unknown }[]) {
+      if (typeof x?.term !== "string" || typeof x.definition !== "string" || (x.kind !== "term" && x.kind !== "abbreviation")) continue;
+      const aliases = Array.isArray(x.aliases) ? x.aliases.filter((a): a is string => typeof a === "string" && a !== "") : [];
+      terms.push({ term: x.term, definition: x.definition, kind: x.kind, ...(aliases.length > 0 ? { aliases } : {}) });
     }
   }
   return { question: typeof b.question === "string" && b.question !== "" ? b.question : null, purposes, terms };
@@ -193,7 +201,7 @@ export function planFromServer(body: unknown): DraftPlan {
  * because its chapter is missing from the list the editor gives right now (it may be loading); only beyond the
  * server's 200 are the purposes of chapters that no longer exist the first to go.
  */
-export function planBody(plan: DraftPlan, liveKeys?: readonly string[]): { question: string | null; purposes: { nodeId: string; purpose: string }[]; terms: PlanTerm[] } {
+export function planBody(plan: DraftPlan, liveKeys?: readonly string[]): { question: string | null; purposes: { nodeId: string; purpose: string }[]; terms: TermBody[] } {
   const live = liveKeys && liveKeys.length > 0 ? new Set(liveKeys) : null;
   const items = planItems(plan);
   let purposes = items.purposes;
@@ -202,21 +210,33 @@ export function planBody(plan: DraftPlan, liveKeys?: readonly string[]): { quest
 }
 
 /** The purposes and terms as the server would keep them, before any limit. */
-function planItems(plan: DraftPlan): { purposes: { nodeId: string; purpose: string }[]; terms: PlanTerm[] } {
+function planItems(plan: DraftPlan): { purposes: { nodeId: string; purpose: string }[]; terms: TermBody[] } {
   const purposes = Object.entries(plan.purposes)
     .filter(([k]) => BLOCK_ID.test(k))
     .map(([nodeId, purpose]) => ({ nodeId, purpose: cleanLine(purpose, MAX_NOTE_LENGTH) }))
     .filter((p) => p.purpose !== "");
   const seen = new Set<string>();
-  const terms: PlanTerm[] = [];
+  const kept: PlanTerm[] = [];
   for (const t of plan.terms) {
     const term = cleanLine(t.term, MAX_TERM_LENGTH);
     const definition = cleanLine(t.definition, MAX_DEFINITION_LENGTH);
-    const id = term.toLocaleLowerCase("hr");
+    const id = nameId(term);
     if (term === "" || definition === "" || seen.has(id)) continue;
     seen.add(id);
-    terms.push({ term, definition, kind: t.kind });
+    kept.push({ term, definition, kind: t.kind, aliases: t.aliases });
   }
+  // Every term and other name appears once in the whole glossary (the server refuses the plan otherwise): an other
+  // name equal to any term, or to an earlier other name, is left out.
+  const terms = kept.map(({ aliases: raw, ...t }): TermBody => {
+    const aliases: string[] = [];
+    for (const a of raw ?? []) {
+      const alias = cleanLine(a, MAX_TERM_LENGTH);
+      if (alias === "" || seen.has(nameId(alias)) || aliases.length >= MAX_ALIASES) continue;
+      seen.add(nameId(alias));
+      aliases.push(alias);
+    }
+    return aliases.length > 0 ? { ...t, aliases } : t;
+  });
   return { purposes, terms };
 }
 
@@ -253,8 +273,9 @@ export function withTerm(plan: DraftPlan, entry: PlanTerm): DraftPlan {
   const term = cleanLine(entry.term, MAX_TERM_LENGTH);
   const definition = cleanLine(entry.definition, MAX_DEFINITION_LENGTH);
   if (term === "" || definition === "") return plan;
-  const same = (t: PlanTerm) => termId(t) === term.toLocaleLowerCase("hr");
-  const next: PlanTerm = { term, definition, kind: entry.kind };
+  const same = (t: PlanTerm) => termId(t) === nameId(term);
+  const aliases = (entry.aliases ?? []).map((a) => cleanLine(a, MAX_TERM_LENGTH)).filter((a) => a !== "");
+  const next: PlanTerm = { term, definition, kind: entry.kind, ...(aliases.length > 0 ? { aliases } : {}) };
   return { ...plan, terms: plan.terms.some(same) ? plan.terms.map((t) => (same(t) ? next : t)) : [...plan.terms, next] };
 }
 export function withoutTerm(plan: DraftPlan, kind: TermKind, term: string): DraftPlan {
@@ -292,13 +313,21 @@ export function countCutNotes(storage: NoteStorage | null, workId: string): numb
   }
 }
 
-export const termId = (t: PlanTerm) => t.term.normalize("NFC").toLocaleLowerCase("hr");
+const nameId = (name: string) => name.normalize("NFC").toLocaleLowerCase("hr");
+export const termId = (t: PlanTerm) => nameId(t.term);
+/** Whether two entries say the same (spelling, kind, meaning and other names, in order). */
+export const sameTermEntry = (a: PlanTerm | undefined, b: PlanTerm | undefined) =>
+  a?.term === b?.term && a?.definition === b?.definition && a?.kind === b?.kind && (a?.aliases ?? []).join("\n") === (b?.aliases ?? []).join("\n");
+/** The other names as the student types them: separated by commas, blanks left out. */
+export function aliasesFromText(text: string): string[] {
+  return text.split(",").map((a) => a.trim()).filter((a) => a !== "");
+}
 
 /** Whether two plans are the same as the server keeps them (order of purposes and terms aside). */
 export function samePlan(a: DraftPlan, b: DraftPlan): boolean {
   const key = (p: DraftPlan) => {
     const body = planBody(p);
-    return JSON.stringify([body.question, body.purposes.map((x) => [x.nodeId, x.purpose]).sort(), body.terms.map((x) => [x.term, x.kind, x.definition]).sort()]);
+    return JSON.stringify([body.question, body.purposes.map((x) => [x.nodeId, x.purpose]).sort(), body.terms.map((x) => [x.term, x.kind, x.definition, ...(x.aliases ?? [])]).sort()]);
   };
   return key(a) === key(b);
 }
@@ -322,7 +351,7 @@ export function mergePlan(base: DraftPlan, local: DraftPlan, server: DraftPlan):
   for (const k of new Set([...before.keys(), ...now.keys()])) {
     const b = before.get(k);
     const l = now.get(k);
-    if (b?.term === l?.term && b?.definition === l?.definition && b?.kind === l?.kind) continue;
+    if (sameTermEntry(b, l)) continue;
     if (l === undefined) terms.delete(k);
     else terms.set(k, l);
   }

@@ -17,7 +17,7 @@ import { declarationStepText as t } from "./messages.hr";
 import { canConfirm, confirmLine, stepView, type ConfirmState, type DeclarationRead } from "./model";
 import { createStepPorts, type StepPorts, type StepRead } from "./step-ports";
 
-const FAILED_READ: StepRead = { kind: "read", view: { kind: "error" }, statement: { kind: "unavailable" }, confirmed: false };
+const FAILED_READ: StepRead = { kind: "read", view: { kind: "error" }, statement: { kind: "unavailable" }, confirmed: false, confirmedAt: null };
 
 export type DeclarationDialogProps = {
   readonly assignmentId: string;

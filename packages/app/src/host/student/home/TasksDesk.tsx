@@ -88,7 +88,7 @@ function DetailsPanel({ id, assignmentId }: { id: string; assignmentId: string }
 /**
  * One primary button per row (STU-R07, P-13, PAR2-A4): "Započni rad" is not drawn here; it stays on the
  * course's own task cards (E-3), and the row's one link leads to the task. Where it leads is `rowRoute`:
- * an open notice first, a submitted work its receipt, else the work.
+ * an open notice first, else the work (a submitted one opens read-only at /rad/<id>).
  */
 export function Row({ row, now, base, lead = false }: { row: TaskRow; now: number; base: Base; lead?: boolean }) {
   const { label, primary } = rowAction(row.kind);

@@ -15,6 +15,6 @@ export const stepsText = {
   panelLabel: "Predaja",
   openReceipt: "Otvori potvrdu o predaji",
   declarationSubmitted: "Izjava je predana s radom i više se ne mijenja.",
-  workError: "Stanje rada trenutačno nije moguće učitati, pa se ne vidi je li rad predan. Ako je predaja zabilježena, ovdje će stajati potvrda.",
+  workError: "Stanje rada trenutačno nije moguće učitati, pa se ne vidi je li rad predan. Tekst rada nije zahvaćen. Prije nove predaje pokušajte ponovno: ako je predaja zabilježena, ovdje će stajati potvrda.",
   retry: "Pokušaj ponovno",
 } as const;
