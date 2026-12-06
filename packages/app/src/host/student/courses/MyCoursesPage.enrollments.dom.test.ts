@@ -77,4 +77,31 @@ describe("Moji kolegiji with enrolments", () => {
     expect(host.textContent).toContain("Izmišljeni esej");
     expect(host.textContent).not.toContain(NO_TASK);
   });
+
+  it("KOL-WEB-SEMESTAR: groups the courses by semester under h2, with the count and ECTS, the courses as h3", async () => {
+    const C = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d63";
+    enrollments.mockResolvedValue({ ok: true, status: 200, body: { enrollments: [
+      { ...enrolment(A, "Kolegij sa zadatkom"), semester: "summer", ects: 5 },
+      { ...enrolment(B, "Zimski kolegij"), semester: "winter", ects: 5.5 },
+      { ...enrolment(C, "Kolegij bez semestra"), semester: null, ects: null },
+    ] } });
+    const host = await page([{ id: A, name: "Kolegij sa zadatkom", assignments: [task] }]);
+    const groups = Array.from(host.querySelectorAll('section[aria-labelledby^="semestar-"]'));
+    expect(groups.map((g) => g.querySelector("h2")?.textContent)).toEqual(["Zimski semestar", "Ljetni semestar", "Ostali kolegiji"]);
+    expect(groups[0]?.textContent).toContain("1 kolegij, 5,5 ECTS");
+    expect(groups[2]?.textContent).toContain("1 kolegij");
+    expect(groups.map((g) => Array.from(g.querySelectorAll("h3")).map((e) => e.textContent))).toEqual([["Zimski kolegij"], ["Kolegij sa zadatkom"], ["Kolegij bez semestra"]]);
+    expect(groups[1]?.querySelector(`section[aria-labelledby="kolegij-${A}"]`)?.textContent).toContain("5 ECTS");
+    expect(host.textContent).not.toContain("Cijela godina");
+    expect(host.querySelector("[style]")).toBeNull();
+    const violations = (await axe.run(host, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] }, rules: { "color-contrast": { enabled: false } } })).violations.map((v) => v.id);
+    expect(violations).toEqual([]);
+  });
+
+  it("KOL-WEB-SEMESTAR: stays the flat list, with no semester heading, when no enrolment has a semester", async () => {
+    enrollments.mockResolvedValue({ ok: true, status: 200, body: { enrollments: [enrolment(A, "Kolegij sa zadatkom"), { ...enrolment(B, "Drugi"), semester: null }] } });
+    const host = await page([{ id: A, name: "Kolegij sa zadatkom", assignments: [task] }]);
+    expect(host.querySelector('section[aria-labelledby^="semestar-"]')).toBeNull();
+    expect(headings(host)).toEqual(["Kolegij sa zadatkom", "Drugi"]);
+  });
 });

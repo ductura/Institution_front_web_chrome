@@ -2,7 +2,7 @@
    on the card's own glass. Tokens only (both themes), no @keyframes (DIZAJN-PRAVILA §3/2), no style attributes (CSP). */
 .head { display: flex; align-items: center; gap: 14px; min-width: 0; }
 .title { display: grid; gap: 2px; min-width: 0; }
-.title h2 { text-wrap: balance; overflow-wrap: anywhere; }
+.title h2, .title h3 { text-wrap: balance; overflow-wrap: anywhere; }
 
 /* The next deadline on the left, the progress on the right; a thin rule under it parts the head from the tasks. */
 .summary {

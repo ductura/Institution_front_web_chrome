@@ -2,6 +2,7 @@
 // the A-3 fields (groups, workType, mentor) the shared MyCourse type does not carry.
 import { createApi } from "../../../../../../src/client/api";
 import type { MyAssignment } from "../read/assignments";
+import type { Semester } from "./enrollments";
 import { extensionOf, submittedOf, type ExtensionNote, type Group, type Mentor, type Submitted } from "./model";
 
 export type Assignment = {
@@ -11,7 +12,8 @@ export type Assignment = {
   /** P-D1: the server's practice flag; absent is not practice (the badge is never guessed). */
   isPractice?: boolean;
 };
-export type Course = { id: string; name: string; academicYear?: string; groups?: Group[]; assignments: Assignment[] };
+/** semester and ects come only from the enrolment (KOL-WEB-SEMESTAR); undefined or null when it did not give them. */
+export type Course = { id: string; name: string; academicYear?: string; groups?: Group[]; semester?: Semester | null; ects?: number | null; assignments: Assignment[] };
 export type WorkState = "not_started" | "in_progress" | "submitted";
 
 export type CoursesRead =
