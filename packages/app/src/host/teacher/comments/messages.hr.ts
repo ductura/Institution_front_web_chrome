@@ -30,7 +30,7 @@ export const teacherCommentsMessages = {
     accepted: "Prijedlog je prihvaćen.",
     rejected: "Prijedlog je odbijen.",
     errors: {
-      invalid: "Prijedlog nije prihvaćen. Mora se razlikovati od označenog teksta i imati najviše 2000 znakova.",
+      invalid: "Prijedlog nije objavljen. Mora se razlikovati od označenog teksta i imati najviše 2000 znakova.",
       conflict: "Prijedlog nije objavljen. Tekst rada se u međuvremenu promijenio, rad je predan ili ima previše prijedloga.",
     },
   },

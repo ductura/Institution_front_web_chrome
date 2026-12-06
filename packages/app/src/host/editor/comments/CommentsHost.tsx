@@ -42,19 +42,23 @@ type Editor = NonNullable<HostSectionContext["editor"]>;
  * cards and by a suggestion carried on a comment (ED-D-PRIJEDLOG).
  */
 export async function decideSuggestion(
-  editorRef: { readonly current: Editor | null }, s: Pick<Suggestion, "id" | "anchor" | "replacement">, decision: Decision, submitted: boolean,
+  editorRef: { readonly current: Editor | null },
+  s: Pick<Suggestion, "id" | "replacement"> & { readonly anchor: Suggestion["anchor"] | null }, decision: Decision, submitted: boolean,
   current: () => boolean, changed: () => void,
 ): Promise<ActionOutcome> {
   if (decision === "withdraw" || submitted || !current()) return "forbidden";
   const editor = liveOf(editorRef);
   if (decision === "accept") {
-    const plan = editor ? planAcceptance(editor.state.doc, s) : null;
+    // Only acceptance needs the place: a suggestion whose place is lost can still be rejected.
+    const { anchor, replacement } = s;
+    if (!anchor) return "invalid";
+    const plan = editor ? planAcceptance(editor.state.doc, { anchor, replacement }) : null;
     if (!editor || !plan) return "invalid";
     const out = await decideProposal(s.id, "accept");
     if (out === "ok") {
       // The student may have kept typing while the server answered: the place is found again in the
       // text as it is now, never reused from before. Not found any more: the text stays as it is.
-      const now = current() && !editor.isDestroyed ? planAcceptance(editor.state.doc, s) : null;
+      const now = current() && !editor.isDestroyed ? planAcceptance(editor.state.doc, { anchor, replacement }) : null;
       if (now) editor.view.dispatch(acceptanceTransaction(editor.state, now, s.id));
       changed();
       return now || !current() || editor.isDestroyed ? "ok" : "conflict";
@@ -210,8 +214,9 @@ function SessionComments({ editor, documentId, session, submitted, signedOut = f
     setLinked((was) => (was.size === ids.size && [...ids].every((id) => was.has(id)) ? was : ids));
   }, []);
   const onSuggestion = useCallback(async (c: Comment, decision: "accept" | "reject"): Promise<string> => {
+    if (!c.suggestion) return decisionMessage(decision, "conflict");
+    // Without a place an acceptance asks nothing (decideSuggestion); a rejection still goes to the server.
     const anchor = port.anchorOf(c.place);
-    if (!c.suggestion || !anchor) return decisionMessage(decision, decision === "accept" ? "invalid" : "conflict");
     const out = await decideSuggestion(editorRef, { id: c.suggestion.id, anchor, replacement: c.suggestion.text }, decision, submitted, current, () => {});
     if (out === "signedOut") setEnded(true);
     return decisionMessage(decision, out);

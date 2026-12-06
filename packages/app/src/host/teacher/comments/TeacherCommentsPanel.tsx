@@ -154,14 +154,14 @@ function NewComment({ documentId, anchor, revision, current, onDone, insert, ban
   };
   const publish = async (event: FormEvent) => {
     event.preventDefault();
-    // ED-D-PRIJEDLOG: a proposal alone is a comment too, with the prototype's text.
-    const proposed = proposal.trim();
-    if (busy || (body.trim() === "" && proposed === "")) return;
-    const withProposal = proposed !== "";
+    // ED-D-PRIJEDLOG: a proposal alone is a comment too, with the prototype's text. Only blank text
+    // counts as no proposal; any other text goes as written, spaces at its ends included.
+    const withProposal = proposal.trim() !== "";
+    if (busy || (body.trim() === "" && !withProposal)) return;
     if (revision === null) return setError({ outcome: "unavailable", withProposal });
     setBusy(true);
     const outcome = withProposal
-      ? await createSuggestionComment(documentId, body.trim() === "" ? t.suggestion.body : body, anchor, revision, proposed, current)
+      ? await createSuggestionComment(documentId, body.trim() === "" ? t.suggestion.body : body, anchor, revision, proposal, current)
       : await createRevisionComment(documentId, body, anchor, revision, current);
     setBusy(false);
     if (outcome === "ok") return onDone(true);
