@@ -1,10 +1,6 @@
-import { readFileSync } from "node:fs";
-
 // A small CSS reader for the student card tests: no postcss (it is not a direct dependency), only what the tests
 // need. Comments are stripped; a rule is a selector list, its declarations and the @media query it sits in.
 export type Rule = { media: string | null; selectors: string[]; decls: Record<string, string> };
-
-export const readCss = (url: URL): string => readFileSync(url, "utf8");
 
 const norm = (s: string) => s.replace(/\s+/g, " ").trim().toLowerCase();
 
@@ -104,7 +100,7 @@ export const rgb = (hex: string): number[] => {
   if (!/^#[0-9a-f]{6}$/.test(hex)) throw new Error(`not a #rrggbb colour: ${hex}`);
   return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 };
-export const over = (top: number[], alpha: number, under: number[]): number[] => top.map((c, i) => c * alpha + under[i]! * (1 - alpha));
+export const over = (fg: number[], alpha: number, under: number[]): number[] => fg.map((c, i) => c * alpha + under[i]! * (1 - alpha));
 export function contrast(a: number[], b: number[]): number {
   const lum = (c: number[]) => {
     const [r, g, bl] = c.map((v) => {

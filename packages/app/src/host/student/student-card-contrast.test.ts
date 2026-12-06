@@ -1,13 +1,15 @@
+import { readFileSync } from "node:fs";
+
 import { describe, expect, it } from "vitest";
 
-import { computed, contrast, over, parseCss, readCss, REDUCED_TRANSPARENCY, rgb, type Rule } from "./css-test-helpers";
+import { computed, contrast, over, parseCss, REDUCED_TRANSPARENCY, rgb, type Rule } from "./css-test-helpers";
 
 // Ink on the glass of the student cards, both themes of globals.css (WEB#1575, #1571, #1572). The glass is
 // the sheet of the card (a white sheen over --raised at the mix of the background) over --ground; the opaque
 // --card of reduced transparency is checked too. If a pair really falls below 4.5:1 the colours are not changed
 // here: it is a BLOK for Design Studio / Daniel.
-const GLOBALS = parseCss(readCss(new URL("../../../../ui/src/tokens/globals.css", import.meta.url)));
-const css = (path: string) => parseCss(readCss(new URL(path, import.meta.url)));
+const GLOBALS = parseCss(readFileSync(new URL("../../../../ui/src/tokens/globals.css", import.meta.url), "utf8"));
+const css = (path: string) => parseCss(readFileSync(new URL(path, import.meta.url), "utf8"));
 
 const THEMES = [
   { name: "dark", selector: ":root" },

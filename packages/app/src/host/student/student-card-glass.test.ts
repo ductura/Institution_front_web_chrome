@@ -1,11 +1,13 @@
+import { readFileSync } from "node:fs";
+
 import { describe, expect, it } from "vitest";
 
-import { computed, mediaOf, parseCss, readCss, REDUCED_TRANSPARENCY, stateRules, type Rule } from "./css-test-helpers";
+import { computed, mediaOf, parseCss, REDUCED_TRANSPARENCY, stateRules, type Rule } from "./css-test-helpers";
 
 // Regression guard for the glass student cards merged in WEB#1575 (#1571, #1572): every hand-made student card has
 // the surface of the shared Card of @ductura/ui. Only tests; the CSS is the contract.
-const CARD = parseCss(readCss(new URL("../../../../ui/src/components/Card.module.css", import.meta.url)));
-const css = (path: string) => parseCss(readCss(new URL(path, import.meta.url)));
+const CARD = parseCss(readFileSync(new URL("../../../../ui/src/components/Card.module.css", import.meta.url), "utf8"));
+const css = (path: string) => parseCss(readFileSync(new URL(path, import.meta.url), "utf8"));
 
 const TARGETS: { name: string; rules: Rule[]; selector: string }[] = [
   ...[".card", ".course", ".continue"].map((selector) => ({ name: `Home ${selector}`, rules: css("./home/Home.module.css"), selector })),
