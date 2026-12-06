@@ -22,3 +22,5 @@
 .error { margin: 0; color: var(--color-error); }
 .note { margin: 0; color: var(--ink-2); }
 .link { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }
+/* With reduced transparency the sheet is the opaque card, as every glass surface (prototype.css). */
+@media (prefers-reduced-transparency: reduce) { .card { background: var(--card); } }

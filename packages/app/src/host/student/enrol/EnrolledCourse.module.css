@@ -71,3 +71,5 @@
     padding: 22px 16px;
   }
 }
+/* With reduced transparency the sheet is the opaque card, as every glass surface (prototype.css). */
+@media (prefers-reduced-transparency: reduce) { .card { background: var(--card); } }

@@ -82,3 +82,5 @@
   font-weight: 600;
   overflow-wrap: anywhere;
 }
+/* With reduced transparency the sheet is the opaque card, as every glass surface (prototype.css). */
+@media (prefers-reduced-transparency: reduce) { .card, .course { background: var(--card); } }

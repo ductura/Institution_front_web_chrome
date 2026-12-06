@@ -260,3 +260,5 @@
   color: var(--accent);
   border-bottom-color: var(--accent);
 }
+/* With reduced transparency the sheet is the opaque card, as every glass surface (prototype.css). */
+@media (prefers-reduced-transparency: reduce) { .card { background: var(--card); } }

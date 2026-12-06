@@ -77,3 +77,5 @@
 .group { display: grid; gap: 8px; }
 .ics { display: grid; gap: 6px; justify-items: start; margin-top: 8px; }
 .groupHeading { margin: 0; font: 600 var(--fs-ui)/1.4 var(--ff-ui); color: var(--ink-2); }
+/* With reduced transparency the sheet is the opaque card, as every glass surface (prototype.css). */
+@media (prefers-reduced-transparency: reduce) { .card, .course, .continue { background: var(--card); } }
