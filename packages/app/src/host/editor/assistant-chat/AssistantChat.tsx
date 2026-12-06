@@ -9,8 +9,8 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { useAssignmentNotice } from "../assistant-rules/assistant-rules";
 import { assistantRulesHr } from "../assistant-rules/messages.hr";
 import {
-  SHOWN, SUMMARY_MIN_WORDS, SUMMARY_PURPOSE, askablePurposes, clockOf, createAssistantPort, exchangesOf, heldChat, keepConversation, keptConversations, mergeConversations, newKey, requestsLeft, summaryOnlyOf, titleOf, transferRecorder, wordCount,
-  type AssistantPort, type AvailabilityRead, type ConversationRead, type ConversationsRead, type RemainingRead, type HeldChat, type Kept, type Message,
+  SHOWN, SUMMARY_MIN_WORDS, SUMMARY_PURPOSE, askablePurposes, clockOf, createAssistantPort, exchangesOf, heldChat, keepConversation, keptConversations, mergeConversations, newKey, purposeCards, purposeReasonsOf, requestsLeft, summaryOnlyOf, titleOf, transferRecorder, wordCount,
+  type AssistantPort, type PurposeCard, type AvailabilityRead, type ConversationRead, type ConversationsRead, type RemainingRead, type HeldChat, type Kept, type Message,
 } from "./assistant-chat";
 import { createAttachPort, type Attached, type AttachPort } from "./declaration-attach";
 import { assistantChatHr as t } from "./messages.hr";
@@ -53,6 +53,22 @@ function useHeld<K extends keyof HeldChat>(slot: HeldChat, field: K): [HeldChat[
 
 const purposeLabel = (key: string) =>
   (assistantRulesHr.purposes as Readonly<Record<string, string>>)[key] ?? key;
+
+const cardCopy = (key: string): { title: string; desc: string } | undefined =>
+  (t.picker.cards as Readonly<Record<string, { title: string; desc: string }>>)[key];
+const cardTitle = (key: string) => cardCopy(key)?.title ?? purposeLabel(key);
+
+/** One card of the prototype's purpose grid (assist.js `btn`): title, what it does, and the teacher's reason if any. */
+function PurposeButton({ card, disabled, onPick }: { card: PurposeCard; disabled: boolean; onPick: () => void }) {
+  const copy = cardCopy(card.key);
+  return (
+    <button type="button" className={styles.card} disabled={disabled} onClick={onPick} data-purpose={card.key} data-bare>
+      <b>{copy?.title ?? purposeLabel(card.key)}{card.key === "transcription" ? <> <i className={styles.soon}>{t.picker.soon}</i></> : null}</b>
+      {copy ? <span>{copy.desc}</span> : null}
+      {card.why ? <span className={styles.why}>{card.why}</span> : null}
+    </button>
+  );
+}
 
 function BannerView({ kind, onRetry }: { kind: Banner; onRetry: () => void }) {
   if (kind === "failed") {
@@ -245,9 +261,29 @@ export function AssistantChatView({ assignmentId, scope, readOnly, port, attachP
   const prohibited = available?.aiPolicy === "prohibited";
   const summaryOnly = !prohibited && summaryOnlyOf(available);
   const purposes = useMemo(() => summaryOnly ? [SUMMARY_PURPOSE] : askablePurposes(available?.aiPurposes ?? []), [available, summaryOnly]);
+  const cards = useMemo(() => purposeCards(available?.aiPurposes ?? [], purposeReasonsOf(available)), [available]);
+  // ED-D-SVRHE-PREKIDACI: the student picks the purpose on the grid; nothing is picked for them. Summary-only has
+  // one purpose and no grid. A held purpose the assignment no longer allows goes back to the grid.
   useEffect(() => {
-    if (purposes.length > 0 && !purposes.includes(purpose as (typeof purposes)[number])) setPurpose(purposes[0]!);
-  }, [purposes, purpose, setPurpose]);
+    if (available === null) return;
+    if (summaryOnly) { if (purpose !== SUMMARY_PURPOSE) setPurpose(SUMMARY_PURPOSE); return; }
+    if (purpose !== "" && !purposes.includes(purpose as (typeof purposes)[number])) setPurpose("");
+  }, [available, summaryOnly, purposes, purpose, setPurpose]);
+  const picked = purposes.includes(purpose as (typeof purposes)[number]);
+  const focusAfterPick = useRef<"field" | "grid" | null>(null);
+  const grid = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const target = focusAfterPick.current;
+    focusAfterPick.current = null;
+    if (target === "field") field.current?.focus();
+    if (target === "grid") grid.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
+  }, [purpose]);
+  function pick(next: string) {
+    focusAfterPick.current = next === "" ? "grid" : "field";
+    setPurpose(next);
+    setPendingKey(null);
+    setPii(null);
+  }
 
   const serverOff = availability?.kind === "ok" && !availability.enabled;
   const serverLimit = remaining?.kind === "ok" && requestsLeft(remaining) === 0;
@@ -332,7 +368,6 @@ export function AssistantChatView({ assignmentId, scope, readOnly, port, attachP
   const insert: Insert = editor === null || readOnly ? null : (sent, answer, parts, decisions) =>
     insertAccepted(editor, sent, answer.text, answer.id ?? null, parts, decisions, recordTransfer);
   const chips = summaryOnly ? [] : quickPromptsFor(purpose ?? "");
-  const purposeId = `${ids}-purpose`;
   const promptId = `${ids}-prompt`;
   const errorId = `${ids}-error`;
 
@@ -357,18 +392,39 @@ export function AssistantChatView({ assignmentId, scope, readOnly, port, attachP
       {readOnly ? <p className={styles.muted}>{t.readOnly}</p>
         : notice === null ? <p className={styles.muted} role="status">{t.rulesLoading}</p>
         : available === null ? <p className={styles.muted}>{t.rulesUnknown}</p>
-        : !prohibited && purposes.length === 0 ? <p className={styles.muted}>{t.noPurpose}</p>
+        : summaryOnly && purposes.length === 0 ? <p className={styles.muted}>{t.noPurpose}</p>
         : null}
 
-      {canAsk ? (
+      {!readOnly && available !== null && !prohibited && !summaryOnly && !picked ? (
+        <div className={styles.picker} role="group" aria-labelledby={`${ids}-picker`} data-purpose-picker>
+          <div id={`${ids}-picker`} className={styles.ptitle}>{t.picker.title}</div>
+          <div ref={grid} className={styles.grid}>
+            {cards.on.length === 0 ? <p className={styles.muted}>{t.noPurpose}</p>
+              : cards.on.map((c) => <PurposeButton key={c.key} card={c} disabled={!c.askable || !canAsk || !online || busy} onPick={() => pick(c.key)} />)}
+          </div>
+          {cards.off.length > 0 ? (
+            <details className={styles.rpd} data-purposes-off>
+              <summary>{t.picker.off(cards.off.length)}</summary>
+              <div className={styles.grid}>
+                {cards.off.map((c) => <PurposeButton key={c.key} card={c} disabled onPick={() => undefined} />)}
+              </div>
+              <p className={styles.muted}>{t.picker.offNote}</p>
+            </details>
+          ) : null}
+        </div>
+      ) : null}
+
+      {canAsk && picked ? (
         <form className={styles.form} onSubmit={(e) => { e.preventDefault(); void send(); }} aria-busy={busy || undefined}>
           <fieldset className={styles.fieldset} disabled={!online || busy}>
-            {summaryOnly ? null : <>
-              <label className={styles.f} htmlFor={purposeId}>{t.purpose}</label>
-              <select id={purposeId} className={styles.in} value={purpose} onChange={(e) => { setPurpose(e.target.value); setPendingKey(null); }}>
-                {purposes.map((p) => <option key={p} value={p}>{purposeLabel(p)}</option>)}
-              </select>
-            </>}
+            {summaryOnly ? null : (
+              <div className={`${styles.row} ${styles.top}`} data-purpose-chosen={purpose}>
+                <button type="button" className={`${styles.btn} ${styles.back}`} onClick={() => pick("")} data-bare>
+                  <span aria-hidden="true">{"‹ "}</span>{t.picker.back}
+                </button>
+                <b>{cardTitle(purpose)}</b>
+              </div>
+            )}
             <label className={styles.f} htmlFor={promptId}>{summaryOnly ? t.summaryPrompt : t.prompt}</label>
             {chips.length > 0 ? (
               <div data-quick-prompts>

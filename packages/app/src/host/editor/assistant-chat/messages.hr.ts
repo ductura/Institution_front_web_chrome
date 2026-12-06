@@ -35,7 +35,21 @@ export const assistantChatHr = {
   forbidden: "Asistent nije dostupan za ovaj rad.",
   signedOut: "Prijava je istekla. Prijavite se ponovno pa pošaljite upit.",
   answering: "Asistent odgovara…",
-  purpose: "Svrha upita",
+  // ED-D-SVRHE-PREKIDACI: the prototype's purpose grid (assist.js P and btn).
+  picker: {
+    title: "Čime Vam pomoćnik smije pomoći",
+    back: "Svrhe",
+    soon: "uskoro",
+    off: (n: number) => `Nije uključeno za ovaj zadatak (${n})`,
+    offNote: "Ove svrhe uključuje nastavnik, po zadatku.",
+    cards: {
+      proofreading: { title: "Lektura", desc: "pravopis i gramatika Vašeg teksta, izmjene su označene" },
+      translation: { title: "Prijevod", desc: "prijevod ulomka izvora ili Vašeg sažetka" },
+      literature_search: { title: "Traženje literature", desc: "ključne riječi i gdje tražiti; naslove provjerite sami" },
+      formatting: { title: "Formatiranje", desc: "podatke o izvoru složi u traženi oblik" },
+      transcription: { title: "Transkripcija", desc: "snimka intervjua u tekst" },
+    },
+  },
   prompt: "Upit Asistentu",
   promptNew: "Pitaj asistenta…",
   promptMore: "Nastavite razgovor u istoj svrsi",

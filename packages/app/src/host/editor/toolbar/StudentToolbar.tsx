@@ -82,6 +82,9 @@ import { selectionToFootnote, selectionToFootnoteHr } from "../footnote/selectio
 import { moveSentenceFromMenu, sentenceMenuHr } from "../sentence/sentence-menu";
 import { insertPhrase } from "../phrases/phrases";
 import { PhrasesDialog } from "../phrases/PhrasesDialog";
+import { EditorAddonsDialog } from "../editor-addons/EditorAddonsDialog";
+import { editorAddonsHr } from "../editor-addons/messages.hr";
+import { useEditorAddons } from "../editor-addons/useEditorAddons";
 import { CLEAN_TOGGLE_EVENT, listenCleanKey } from "./clean-key";
 import { useToolbarActionRequest } from "./palette-request";
 import { listenCommentKey } from "./comment-key";
@@ -361,6 +364,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   const workProfile = skeletonProfile ?? chosenProfile;
   const assignmentTools = useAssignmentTools(assignmentId);
   const workTools = formulaToolsOf(workProfile, assignmentTools);
+  // "Dodaci editora": the student's own switches, under the assignment's ceiling; they only gate the Umetni items.
+  const addons = useEditorAddons(assignmentId ?? documentId ?? workPartsKey, workTools);
   const formula = useFormulaHost(editor, confirmedWorkSchemaVersion, workTools);
   const richBlocks = useRichBlocks(editor, confirmedWorkSchemaVersion);
   // ED-84: Tablica, v4 radovi samo.
@@ -369,7 +374,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   const image = useImageHost(editor, confirmedWorkSchemaVersion, typeof window === "undefined" ? null : assignmentIdFromPath(window.location.pathname));
   const skeletonState = useSkeletonAvailability(editor, workProfile ?? profileById(DEFAULT_PROFILE_ID) ?? null);
   const latexStyle = useLatexStyle(typeof window === "undefined" ? null : assignmentIdFromPath(window.location.pathname));
-  const [dialog, setDialog] = useState<"parts" | "citation" | "reading" | "skeleton" | "structure" | "pageFormat" | "phrases" | "characters" | "diff" | null>(null);
+  const [dialog, setDialog] = useState<"parts" | "citation" | "reading" | "skeleton" | "structure" | "pageFormat" | "phrases" | "characters" | "diff" | "addons" | null>(null);
   const [submittedChanges, setSubmittedChanges] = useState<SubmittedChanges | null>(null);
   useEffect(() => {
     if (dialog !== "diff" || !editor || !documentId) return;
@@ -515,13 +520,19 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     { id: "table", label: tableHr.insert, disabled: !writeOk || !table.availability.enabled, hint: table.availability.enabled ? undefined : table.availability.reason },
     { id: "footnote", label: t.toolbar.insertItems.footnote, disabled: !writeOk || !v3.openInsert },
     { id: "xref", label: crossReferenceMessages.title, disabled: !writeOk || !v3.openInsert },
+    // Switched off in "Dodaci editora" (or not offered by the assignment): hidden, as in the prototype.
+    ...(addons.formulaOn ? [
     { id: "formula", label: formulaHostHr.insertBlock, disabled: !writeOk || !formula.availability.enabled, hint: formula.availability.enabled ? undefined : formula.availability.reason },
     { id: "inlineFormula", label: formulaHostHr.insertInline, disabled: !writeOk || !formula.availability.enabled, hint: formula.availability.enabled ? undefined : formula.availability.reason },
     // ED-128: as in the prototype, only in a field with chemistry (the profile's `chem` tool).
     ...(workTools.includes("chem")
       ? [{ id: "chem", label: formulaHostHr.insertChem, disabled: !writeOk || !formula.chem.enabled, hint: formula.chem.enabled ? undefined : formula.chem.reason }]
       : []),
-    { id: "codeBlock", label: code.inBlock ? codeBlockHr.edit : codeBlockHr.insert, disabled: !writeOk || !code.availability.enabled, hint: code.availability.enabled ? undefined : code.availability.reason },
+    ] : []),
+    // Switched off in "Dodaci editora": hidden, but a block the caret is in can still be edited.
+    ...(addons.codeOn || code.inBlock ? [
+      { id: "codeBlock", label: code.inBlock ? codeBlockHr.edit : codeBlockHr.insert, disabled: !writeOk || !code.availability.enabled, hint: code.availability.enabled ? undefined : code.availability.reason },
+    ] : []),
     // ED-CIJELI (C-56, C-67): Okvir and Strani jezik, disabled with the reason on a work that is not v4.
     ...richBlocks.items.map((i) => ({ ...i, disabled: i.disabled || !writeOk })),
     { id: "image", label: imageHostHr.insert, disabled: !writeOk || !image.availability.enabled, hint: image.availability.enabled ? undefined : image.availability.reason },
@@ -579,6 +590,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     { kind: "heading", label: "Na zaslonu" },
     ...viewItems(clean, sheetToc),
     ...(dialogOffered("marks") ? [{ id: "viewMarks", label: marksHr.legend.open }] : []),
+    { id: "viewAddons", label: editorAddonsHr.title, hint: editorAddonsHr.menuHint },
     { id: "viewPageEstimate", label: `${pageEstimate ? "✓ " : ""}${marksHr.pages.toggle}` },
     { id: "viewFocus", label: toolbarBehaviourHr.barFocus, hint: "Ctrl+." },
     { id: "viewDiff", label: toolbarBehaviourHr.viewDiff, disabled: !editor || !documentId },
@@ -709,6 +721,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         else if (id === "structure") requestStructureRail();
         else if (id === "draftStructure") setDialog("structure");
         else if (id === "viewDiff") setDialog("diff");
+        else if (id === "viewAddons") setDialog("addons");
         else if (id === "viewPrint") askPrintPreview();
         else if (id === "cleanText") toggleClean();
         else if (id === "viewToc") setSheetToc(tocKey, !sheetToc);
@@ -808,6 +821,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
             </section>}
           </>}
       </Dialog>}
+      {dialog === "addons" && <EditorAddonsDialog work={assignmentId ?? documentId ?? workPartsKey} tools={workTools} choices={addons.choices} profileLabel={workProfile?.label} onClose={() => setDialog(null)} />}
       {dialog === "phrases" && editor && <PhrasesDialog onClose={() => setDialog(null)}
         onPick={(phrase) => { setDialog(null); setTimeout(() => { insertPhrase(editor, phrase); }, 0); }} />}
       <Dialog open={dialog === "characters"} title={t.toolbar.specialChar} onClose={() => setDialog(null)}>

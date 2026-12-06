@@ -1,0 +1,16 @@
+// "Dodaci editora" (prototype rich.js `X.hooks.dlg.rmods`). The prototype's note on planned add-ons is left out.
+export const editorAddonsHr = {
+  title: "Dodaci editora",
+  menuHint: "formule, kod",
+  intro: (profile: string) => `Dodaci se uključuju prema profilu fakulteta${profile ? ` (${profile})` : ""}. Svaki možete uključiti ili isključiti sami.`,
+  formula: { name: "Formule", description: "Matematički izrazi s brojem, upisani u LaTeX-u" },
+  code: { name: "Kod", description: "Blok programskog koda u pismu jednake širine" },
+  profileOn: " · uključeno po profilu",
+  profileOff: " · profil ga ne uključuje",
+  ceiling: " · zadatak ga ne uključuje",
+  choice: " · Vaš izbor",
+  on: "Uključeno",
+  off: "Isključeno",
+  where: "Uključeni dodaci su u izborniku Umetni.",
+  done: "Gotovo",
+} as const;
