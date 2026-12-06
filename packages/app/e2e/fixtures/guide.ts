@@ -5,5 +5,5 @@ import type { Page } from "@playwright/test";
 export async function skipGuide(page: Page): Promise<void> {
   const skip = page.getByRole("button", { name: "Preskoči vodič" });
   await skip.waitFor({ state: "visible", timeout: 5000 }).then(() => skip.click(), () => undefined);
-  await page.getByRole("region", { name: "Prvi koraci" }).waitFor({ state: "detached", timeout: 2000 }).catch(() => undefined);
+  await page.getByRole("dialog", { name: "Prvi koraci" }).or(page.getByRole("region", { name: "Prvi koraci" })).waitFor({ state: "detached", timeout: 2000 }).catch(() => undefined);
 }

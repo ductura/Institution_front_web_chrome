@@ -48,10 +48,10 @@ async function openStopped(page: Page, reports: unknown[], status = 201) {
   await expect(page.getByText("Slanje na poslužitelj je zaustavljeno.", { exact: false })).toBeVisible({ timeout: 20_000 });
   // After the reload nothing has the focus, so the "Prvi koraci" guide opens by itself on a timer and lies over the
   // bar; close it so it cannot take the click meant for "Javi problem" (the guide has its own spec, first-steps).
-  const guide = page.getByRole("region", { name: "Prvi koraci" });
+  const guide = page.getByRole("dialog", { name: "Prvi koraci" }).or(page.getByRole("region", { name: "Prvi koraci" }));
   await guide.waitFor({ state: "visible", timeout: 5_000 }).catch(() => undefined);
   if (await guide.isVisible()) {
-    await guide.getByRole("heading", { name: "Prvi koraci" }).press("Escape");
+    await guide.getByRole("heading").first().press("Escape");
     await expect(guide).toBeHidden();
   }
 }

@@ -44,9 +44,10 @@ export function EditorHelpMenu({ onSelect, guideTarget }: { onSelect: (view: Edi
         const trigger = menu.current?.querySelector<HTMLButtonElement>("button");
         if (trigger?.getClientRects().length) trigger.focus();
         else {
-          const fallback = menu.current?.closest("[data-student-tools]")?.querySelector<HTMLButtonElement>(
-            menu.current.closest("[popover]") ? '[data-toolbar-action="more"]' : '[data-tool="view"]',
-          );
+          // The help menu may sit in "⋯" or under Prikaz, and the prototype look hides the Prikaz button: the first visible one.
+          const tools = menu.current?.closest("[data-student-tools]");
+          const order = menu.current?.closest("[popover]") ? ['[data-toolbar-action="more"]', '[data-tool="view"]'] : ['[data-tool="view"]', '[data-toolbar-action="more"]'];
+          const fallback = order.map((selector) => tools?.querySelector<HTMLButtonElement>(selector)).find((button) => button?.getClientRects().length);
           fallback?.focus();
         }
       }} />
@@ -61,6 +62,7 @@ export function EditorHelpMenu({ onSelect, guideTarget }: { onSelect: (view: Edi
           return "close-return";
         }} />
     </div>
-    {guideTarget ? createPortal(guidePanel, guideTarget) : guidePanel}
+    {/* Prototype #dlg: the guide as a dialog dims the whole page, the top bar too, so it leaves the toolbar's stacking context. */}
+    {modal && typeof document !== "undefined" ? createPortal(guidePanel, document.body) : guideTarget ? createPortal(guidePanel, guideTarget) : guidePanel}
   </>;
 }

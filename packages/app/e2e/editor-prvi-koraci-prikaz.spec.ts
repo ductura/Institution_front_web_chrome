@@ -23,7 +23,8 @@ async function open(page: Page) {
   await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
 }
 
-const guide = (page: Page) => page.getByRole("region", { name: "Prvi koraci" });
+// The guide asked for is a modal dialog (prototype #dlg); the notice beside the sheet stays a region.
+const guide = (page: Page) => page.getByRole("dialog", { name: "Prvi koraci" }).or(page.getByRole("region", { name: "Prvi koraci" }));
 
 test.use({ viewport: { width: 1280, height: 900 } });
 
@@ -39,15 +40,15 @@ test("Prikaz offers 'Prvi koraci' with its hint and opens the guide on its headi
   await item.click();
 
   await expect(guide(page)).toBeVisible();
-  await expect(guide(page).getByRole("heading", { name: "Prvi koraci" })).toBeFocused();
-  await expect(guide(page)).toContainText("Korak 1 od 3");
+  await expect(guide(page).getByRole("heading", { name: "Navod s @" })).toBeFocused();
+  await expect(guide(page)).toContainText("Prvi koraci · 1 od 3");
   await guide(page).getByRole("button", { name: "Dalje" }).click();
-  await expect(guide(page)).toContainText("Korak 2 od 3");
+  await expect(guide(page)).toContainText("Prvi koraci · 2 od 3");
 
-  await guide(page).getByRole("heading", { name: "Prvi koraci" }).press("Escape");
+  await guide(page).getByRole("heading", { name: "Navod s @" }).press("Escape");
   await expect(guide(page)).toHaveCount(0);
   // Seen once, it stays away by itself, but the menu still opens it.
   await page.getByRole("button", { name: "Prikaz ▾" }).click();
   await page.getByRole("menuitem", { name: /^Prvi koraci/ }).click();
-  await expect(guide(page).getByRole("heading", { name: "Prvi koraci" })).toBeFocused();
+  await expect(guide(page).getByRole("heading", { name: "Navod s @" })).toBeFocused();
 });

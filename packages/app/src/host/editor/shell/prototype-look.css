@@ -617,3 +617,15 @@
 :root[data-editor-look] [data-chapter-sheet] [data-chapter-help] [data-chapter-mentor] > span { display: block; }
 /* Prototype `#pop:has(.rsheet)` (editor.css 376): the chapter sheet may take the whole height, not the popover's 60vh. */
 :root[data-editor-look] [role="dialog"]:has(> [data-chapter-sheet]) { max-height: calc(100vh - 16px); }
+
+/* Prototype onboarding (.dialog, .muted, .btn; editor.css 150-152, 165, 204-205): line spacing and the 32px buttons. */
+:root[data-editor-look] [data-editor-onboarding="guide"] p:first-child { margin: 12px 0; }
+:root[data-editor-look] [data-editor-onboarding="guide"] p:not(:first-child) { margin: 13.5px 0; }
+:root[data-editor-look] [data-editor-onboarding="guide"] h3 { line-height: 1.5; }
+:root[data-editor-look] [data-editor-onboarding="guide"] button[data-tone] {
+  box-shadow: none;
+  block-size: 32px; min-block-size: 0; padding: 0 12px; border-radius: 5px !important; font-size: 12.5px; font-weight: 500;
+}
+:root[data-editor-look] [data-editor-onboarding="guide"] button[data-tone="secondary"] { background: transparent; border-color: var(--rule); }
+:root[data-editor-look] [data-editor-onboarding="guide"] button[data-tone="secondary"]:hover { background: var(--hover); }
+@media (max-width: 640px) { :root[data-editor-look] [data-editor-onboarding="guide"] button[data-tone] { block-size: 40px; } }
