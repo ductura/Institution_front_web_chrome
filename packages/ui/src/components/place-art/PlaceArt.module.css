@@ -1,0 +1,30 @@
+/* IKONE.md §3 (Daniel 6. 12.): a place's two-tone art in the main part, gently moving. It comes in after
+   its card (blur 4 px, scale .8 to 1, 300 ms) and leans a little under the pointer or focus of the card,
+   by a transition so it can stop half way. No loop; with reduced motion it stands still. */
+.art {
+  display: inline-grid;
+  place-items: center;
+  inline-size: var(--place-art-size, 40px);
+  block-size: var(--place-art-size, 40px);
+  flex: none;
+  animation: come 300ms cubic-bezier(.2, .7, .2, 1) var(--place-art-delay, 120ms) both;
+}
+.art svg {
+  inline-size: 100%;
+  block-size: 100%;
+  transition: transform 220ms cubic-bezier(.2, .7, .2, 1);
+}
+:is(a, button, article, li, [data-place-art-host]):is(:hover, :focus-within) > .art svg,
+:is(a, button, article, li, [data-place-art-host]):is(:hover, :focus-within) > * > .art svg {
+  transform: translateY(-2px) rotate(-6deg) scale(1.08);
+}
+@keyframes come {
+  from { opacity: 0; filter: blur(4px); transform: scale(.8); }
+  to { opacity: 1; filter: none; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .art { animation: none; }
+  .art svg { transition: none; }
+  :is(a, button, article, li, [data-place-art-host]):is(:hover, :focus-within) > .art svg,
+  :is(a, button, article, li, [data-place-art-host]):is(:hover, :focus-within) > * > .art svg { transform: none; }
+}
