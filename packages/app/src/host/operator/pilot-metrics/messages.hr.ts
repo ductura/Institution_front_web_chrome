@@ -26,10 +26,8 @@ export const pilotMetricsMessages = {
   median: "Vrijeme do potvrde (medijan)",
   p95: "Vrijeme do potvrde (95. percentil)",
   milliseconds: "{value} ms",
-  /** NF-7 OA-3, OA-7: the operator has no side navigation, so its home leads to its other pages. */
+  /** The operator has no side navigation, so its home leads to its other pages (only its own: NF-O-STRANICE-PRAVA). */
   more: "Druge stranice operatera",
-  actionLog: "Dnevnik radnji",
-  problemReports: "Prijave problema",
   systemHealth: "Stanje sustava",
   systemEvents: "Događaji sustava",
   securityKey: "Sigurnosni ključ",
