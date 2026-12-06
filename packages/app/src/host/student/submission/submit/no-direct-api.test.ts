@@ -19,8 +19,12 @@ describe("no direct API in step 4 (WEB-2109)", () => {
     for (const f of sources(import.meta.dirname)) {
       expect({ f, hit: BROWSER_DECLARATION.test(readFileSync(join(import.meta.dirname, f), "utf8")) }).toEqual({ f, hit: false });
     }
+    // ED-PREDAJA: step 4's logic moved unchanged into use-submit.ts (shared with the editor's dialog);
+    // the gate comes from the same server source in both files.
     const step = readFileSync(join(import.meta.dirname, "SubmitStep.tsx"), "utf8");
-    expect(step).toMatch(/import \{ opensSending, serverGate, useDeclarationGate, type GateRead \} from "\.\.\/summary\/declaration-gate";/);
+    expect(step).toMatch(/import \{ serverGate, type GateRead \} from "\.\.\/summary\/declaration-gate";/);
+    const hook = readFileSync(join(import.meta.dirname, "use-submit.ts"), "utf8");
+    expect(hook).toMatch(/import \{ opensSending, serverGate, useDeclarationGate \} from "\.\.\/summary\/declaration-gate";/);
     // WEB-NUZ-PREDAJA-1 (PR-2): the steps' gate is the rehearsal's one source; follow it there.
     const host = readFileSync(join(import.meta.dirname, "../summary/declaration-gate.ts"), "utf8");
     expect(host).toMatch(/from "[./]+\/src\/components\/editor\/submission-rehearsal\/declaration-gate\.ts";/);

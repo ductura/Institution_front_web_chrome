@@ -3,7 +3,21 @@
   margin: 0;
   padding: 0;
   display: grid;
-  gap: var(--space-1, 4px);
+}
+
+/* Prototype nf2.js 247: one row per version, a hairline between the rows. */
+.list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2, 8px);
+  padding: 4px 0;
+  border-top: 1px solid var(--rule);
+}
+
+.list li:first-child {
+  border-top: 0;
 }
 
 .row {
@@ -19,6 +33,12 @@
   margin-block-end: var(--space-4, 16px);
 }
 
+/* The prototype's .ptitle (editor.css 147): small uppercase heading. */
 .section h3 {
   margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: var(--ink-3);
 }

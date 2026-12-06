@@ -4,7 +4,7 @@ export const onboardingHr = {
   help: "Pomoć",
   title: "Prvi koraci",
   duration: "Oko 2 minute",
-  progress: "Korak {step} od {total}",
+  progress: "{step} od {total}",
   previous: "Natrag",
   next: "Dalje",
   skip: "Preskoči vodič",

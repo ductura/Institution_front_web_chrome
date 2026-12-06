@@ -21,3 +21,6 @@ export function onChapterMenuRequest(handler: (anchor: HTMLElement | null) => vo
   on.addEventListener(CHAPTER_MENU_EVENT, listener);
   return () => on.removeEventListener(CHAPTER_MENU_EVENT, listener);
 }
+
+/** The "Započni rad u tri koraka" wizard is asked for with this event (the rail's empty structure and the "Nit rada" card). */
+export const startWizardEvent = "ductura:open-start-wizard";

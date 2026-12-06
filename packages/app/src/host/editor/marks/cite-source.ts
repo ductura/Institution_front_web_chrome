@@ -5,7 +5,7 @@
 import type { Node as PmNode } from "@tiptap/pm/model";
 import type { EditorState, Transaction } from "@tiptap/pm/state";
 
-import { validCitationVia } from "@/components/editor/citations/citation-document";
+import { validCitationPage, validCitationVia } from "@/components/editor/citations/citation-document";
 
 import { requestPanel } from "../../../../../../src/components/editor/layout-prefs/open-panel.ts";
 import { listedSources } from "../sources-mention/mention-model";
@@ -13,7 +13,9 @@ import { LEVEL, type Place } from "./marks-model";
 import { marksHr as t } from "./messages.hr";
 
 /** `via` is the "Citirano prema" of the citation (empty when none); `canVia` is false where the work's schema has no such attribute. */
-export type CitePick = { readonly place: Place; readonly sourceId: string; readonly entry: string; readonly via: string; readonly canVia: boolean };
+export type CitePick = { readonly place: Place; readonly sourceId: string; readonly entry: string; readonly via: string; readonly canVia: boolean;
+  /** The citation's page ("Stranica"), empty when none; the source's author and year, and its full title. */
+  readonly locator: string; readonly label: string; readonly title: string };
 
 /** The attribute of a row of the Literatura list that holds its entry. */
 export const ENTRY_ATTR = "data-literature-entry";
@@ -26,6 +28,20 @@ const TRIES = 20;
  * The linked citation at a click, from the positions `posAtCoords` gives (`inside` first): one that
  * points at a source of the work, with that source's entry. Null for anything else.
  */
+/** Prototype popover title: every author in full ("Autor C, Cvita"; an institution with its acronym) and the year; null when the source has none. */
+function fullLabel(source: Record<string, unknown> | undefined): string | null {
+  if (!source || !Array.isArray(source.authors)) return null;
+  const names = source.authors.map((a: unknown) => {
+    const x = (typeof a === "object" && a !== null ? a : {}) as Record<string, unknown>;
+    if (x.kind === "person" && typeof x.family === "string" && x.family !== "") return typeof x.given === "string" && x.given !== "" ? `${x.family}, ${x.given}` : x.family;
+    if (x.kind === "organization" && typeof x.name === "string" && x.name !== "") return typeof x.acronym === "string" && x.acronym !== "" ? `${x.name} (${x.acronym})` : x.name;
+    return "";
+  }).filter((n) => n !== "");
+  if (names.length === 0) return null;
+  const who = names.join("; ");
+  return typeof source.year === "number" ? `${who} (${source.year})` : who;
+}
+
 export function linkedCiteAt(doc: PmNode, hit: { pos: number; inside: number }): CitePick | null {
   for (const at of [hit.inside, hit.pos, hit.pos - 1]) {
     if (at < 0 || at >= doc.content.size) continue;
@@ -36,7 +52,13 @@ export function linkedCiteAt(doc: PmNode, hit: { pos: number; inside: number }):
     const entry = listedSources(doc.toJSON()).find((s) => s.id === sourceId)?.entry;
     if (!entry) return null;
     const via = typeof node.attrs.via === "string" ? node.attrs.via : "";
-    return { place: { kind: "cite", level: LEVEL.cite, name: t.actions.citeTitle, from: at, to: at + node.nodeSize }, sourceId, entry, via, canVia: "via" in (node.type.spec.attrs ?? {}) };
+    const locator = typeof node.attrs.locator === "string" ? node.attrs.locator : "";
+    const raw: unknown = doc.attrs.sources;
+    const found = Array.isArray(raw) ? raw.find((x) => (x as { id?: unknown } | null)?.id === sourceId) as { title?: unknown; authors?: unknown; year?: unknown } | undefined : undefined;
+    const title = typeof found?.title === "string" ? found.title : "";
+    const shortLabel = title !== "" && entry.endsWith(`. ${title}`) ? entry.slice(0, entry.length - title.length - 2) : entry;
+    const label = fullLabel(found as Record<string, unknown> | undefined) ?? shortLabel;
+    return { place: { kind: "cite", level: LEVEL.cite, name: t.actions.citeTitle, from: at, to: at + node.nodeSize }, sourceId, entry, via, canVia: "via" in (node.type.spec.attrs ?? {}), locator, label, title };
   }
   return null;
 }
@@ -83,4 +105,19 @@ export function citeInner(label: string, via: string): string {
   let inner = label.replace(/^(?:\(|; )/u, "").replace(/\)$/u, "");
   if (via !== "" && inner.startsWith(`${via}, cit. prema `)) inner = inner.slice(via.length + ", cit. prema ".length);
   return inner === "" ? "izvor" : inner;
+}
+
+/** The prototype's citePage: sets or clears the page ("Stranica") of the citation at `pos`; null when it cannot be kept. */
+export function setCitationPage(state: EditorState, pos: number, page: string): Transaction | null {
+  const node = state.doc.nodeAt(pos);
+  const value = page.trim();
+  if (!node || node.type.name !== "citation" || !("locator" in (node.type.spec.attrs ?? {})) || !validCitationPage(value)) return null;
+  return state.tr.setNodeMarkup(pos, null, { ...node.attrs, locator: value === "" ? null : value });
+}
+
+/** The prototype's citeDel: takes the citation at `pos` out of the text. */
+export function removeCitation(state: EditorState, pos: number): Transaction | null {
+  const node = state.doc.nodeAt(pos);
+  if (!node || node.type.name !== "citation") return null;
+  return state.tr.delete(pos, pos + node.nodeSize);
 }

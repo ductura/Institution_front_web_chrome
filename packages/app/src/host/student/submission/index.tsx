@@ -44,8 +44,8 @@ import SlidesSubmit from "../../slides/submit/SlidesSubmit";
 import { workKindOf } from "../../slides/editor/work-kind";
 import { extendedDueOf, submitStageOf, workTypeOf } from "./submit/model";
 import { workTypeLabel } from "../courses/model";
-import { readException, withLateReads } from "./submit/exception";
-import { timingOf, type Timing } from "./submit/timing";
+import type { Timing } from "./submit/timing";
+import { timingForWork } from "./submit/timing-for";
 
 const NONE = { params: undefined, query: undefined, body: undefined } as const;
 const UNREACHED = { ok: false, status: 0 } as const;
@@ -139,11 +139,7 @@ async function requestedAtOf(assignmentId: string): Promise<string | null> {
  */
 async function timingFor(checked: Checked, id: string): Promise<Timing> {
   if (checked.kind !== "ready") return { kind: "unavailable" };
-  const now = Date.now();
-  const stage = submitStageOf(checked.workState, checked.dueAt, checked.extendedDueAt, now);
-  const exception = stage.kind === "extended" ? await readException(id, checked.dueAt, checked.extendedDueAt, now) : false;
-  // F4-PRE-R01: past the deadline, the assignment's late rule and this student's exceptions say it before the click.
-  return withLateReads(timingOf(stage, checked.dueAt, exception, now), id, now);
+  return timingForWork(id, checked.workState, checked.dueAt, checked.extendedDueAt);
 }
 
 /** The deadline in force: the extension when it is later than the deadline. */

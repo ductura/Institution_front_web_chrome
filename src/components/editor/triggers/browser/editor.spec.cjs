@@ -25,9 +25,9 @@ for (const [width, theme] of [[1250, 'dark'], [1050, 'light'], [760, 'dark'], [6
     await expect(page.getByRole('button', { name: 'Mirno', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await page.keyboard.press('Escape');
     await openHelp(page, 'Prvi koraci');
-    const guide = page.getByRole('region', { name: 'Prvi koraci' });
-    await expect(guide.getByRole('heading', { name: 'Prvi koraci' })).toBeFocused();
-    await expect(guide.getByText(/Korak 1 od 3/)).toBeVisible();
+    const guide = page.getByRole('dialog', { name: 'Prvi koraci' }).or(page.getByRole('region', { name: 'Prvi koraci' }));
+    await expect(guide.getByRole('heading', { name: 'Navod s @' })).toBeFocused();
+    await expect(guide.getByText(/Prvi koraci · 1 od 3/)).toBeVisible();
     await guide.getByRole('button', { name: 'Dalje' }).click();
     await guide.getByRole('button', { name: 'Dalje' }).click();
     await guide.getByRole('button', { name: 'Završi vodič' }).click();
@@ -85,7 +85,7 @@ test('first visit is scoped to the account and saving works while the guide is o
   } }));
   await page.setViewportSize({ width: 400, height: 740 });
   await page.goto('/');
-  const guide = page.getByRole('region', { name: 'Prvi koraci' });
+  const guide = page.getByRole('dialog', { name: 'Prvi koraci' }).or(page.getByRole('region', { name: 'Prvi koraci' }));
   const help = page.getByRole('button', { name: 'Pomoć', exact: true });
   await expect(guide).toBeVisible();
   expect((await new AxeBuilder({ page }).include('section[aria-labelledby]').analyze()).violations).toEqual([]);
@@ -100,7 +100,7 @@ test('first visit is scoped to the account and saving works while the guide is o
   await expect(guide).toHaveCount(0);
   await openHelp(page, 'Prvi koraci');
   await guide.getByRole('button', { name: 'Dalje' }).press('Enter');
-  await expect(page.locator('[aria-live="polite"]').filter({ hasText: 'Korak 2 od 3' })).toContainText('Naredbe u tekstu');
+  await expect(page.locator('[aria-live="polite"]').filter({ hasText: '2 od 3' })).toContainText('Naredbe u tekstu');
   await page.keyboard.press('Escape');
   await expect(guide).toHaveCount(0);
   await expect(help).toBeFocused();
@@ -109,9 +109,9 @@ test('first visit is scoped to the account and saving works while the guide is o
   await page.reload();
   await expect(guide).toBeVisible();
   await page.locator('html').evaluate((element) => { element.lang = 'en-GB'; });
-  const english = page.getByRole('region', { name: 'Getting started' });
+  const english = page.getByRole('dialog', { name: 'Getting started' }).or(page.getByRole('region', { name: 'Getting started' }));
   await expect(english).toHaveAttribute('lang', 'en');
-  await expect(english.getByText(/About 2 minutes.*Step 1 of 3/)).toBeVisible();
+  await expect(english.getByText(/About 2 minutes · Getting started · 1 of 3/)).toBeVisible();
   await english.getByRole('button', { name: 'Skip guide' }).click();
   await page.getByRole('button', { name: 'Help', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Getting started' }).click();

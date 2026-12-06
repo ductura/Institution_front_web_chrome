@@ -1,5 +1,5 @@
 .list, .list dd { margin: 0; }
 .list > div { padding: 8px 0; border-block-end: 1px solid var(--rule-2); }
 .list dt { font-weight: 600; }
-.list dd { color: var(--ink-3); }
+.list dd { color: var(--ink-2); font-size: 12.5px; }
 .note { color: var(--ink-3); margin-block: 12px 0; }

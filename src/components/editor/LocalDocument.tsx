@@ -461,6 +461,8 @@ export function LocalDocumentProvider({
         // sheet can be read and scrolled without a mouse (axe scrollable-region-focusable).
         tabindex: "0",
         class: "manuscript",
+        // As the prototype (docs/prototip/editor/app.js editorProps): no browser spelling marks over the text.
+        spellcheck: "false",
       }),
     },
     onUpdate: () => {

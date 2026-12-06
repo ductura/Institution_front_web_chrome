@@ -102,7 +102,7 @@ test("in the footnote system the notes stand under the text, above Literatura", 
   await page.keyboard.press("End");
   await page.keyboard.insertText(" Izmišljena rečenica");
   await page.locator('[data-editor-chrome] button[data-tool="insert"]').click();
-  await page.getByRole("menuitem", { name: "Fusnota", exact: true }).click();
+  await page.getByRole("menuitem", { name: /^Fusnota/u }).click();
   const dialog = page.getByRole("dialog", { name: "Fusnota" });
   await dialog.getByLabel("Tekst fusnote").fill("Izmišljena napomena uz rečenicu.");
   await dialog.getByRole("button", { name: "Umetni" }).click();

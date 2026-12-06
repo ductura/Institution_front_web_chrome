@@ -242,7 +242,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     const tools = await page.locator("[data-editor-chrome] [data-tool]").evaluateAll((all) => all
       .filter((e) => e.getClientRects().length > 0 && !e.closest("[role=menu]"))
       .map((e) => e.getAttribute("data-tool") ?? ""));
-    // toolbar2.js: Navod, Komentar, Za provjeru, then the menus; Traži, Prikaz, Izvezi and Mirni način close the row.
+    // toolbar2.js: Navod, Komentar, Za provjeru, then the menus; Traži, Prikaz, Izvezi and Fokus close the row.
     const order = ["cite", "comment", "hole", "marks", "insert", "convert", "find", "view", "export", "focus"];
     const at = order.map((id) => tools.indexOf(id));
     expect(at.every((i) => i >= 0), `missing in ${tools.join(",")}`).toBe(true);
@@ -250,7 +250,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
 
     // Each is an icon with its word kept as the name and as the title; Traži starts the right group.
     const bar = page.locator("[data-editor-chrome]");
-    for (const [id, name] of [["cite", "Navod"], ["comment", "Komentar"], ["hole", "Za provjeru"], ["focus", "Mirni način"], ["find", "Traži"], ["view", "Prikaz"], ["export", "Izvezi"]] as const) {
+    for (const [id, name] of [["cite", "Navod"], ["comment", "Komentar"], ["hole", "Za provjeru"], ["focus", "Fokus"], ["find", "Traži"], ["view", "Prikaz"], ["export", "Izvezi"]] as const) {
       const button = bar.locator(`button[data-tool="${id}"]`).first();
       await expect(button).toBeVisible();
       await expect(button).toContainText(name);
@@ -268,7 +268,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     expect(bounds.every((box, index) => index === 0 || box.left >= bounds[index - 1]!.right)).toBe(true);
     await expect(bar.locator("[data-tool-sep]:visible").first()).toBeVisible();
 
-    // They still do what they did: Za provjeru leaves its mark, Komentar asks for a selection, Mirni način hides the panels.
+    // They still do what they did: Za provjeru leaves its mark, Komentar asks for a selection, Fokus hides the panels.
     await editor.click();
     await page.keyboard.press("Control+End");
     await page.keyboard.press("Enter");
@@ -285,10 +285,10 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await open(page);
     // The "Prvi koraci" guide opens by itself with the first work and lies over the bar; Escape closes it
     // (first-steps.spec.ts), so the clicks below reach the tabs.
-    const guide = page.getByRole("region", { name: "Prvi koraci" });
+    const guide = page.getByRole("dialog", { name: "Prvi koraci" }).or(page.getByRole("region", { name: "Prvi koraci" }));
     await guide.waitFor({ state: "visible", timeout: 5_000 }).catch(() => undefined);
     if (await guide.isVisible()) {
-      await guide.getByRole("heading", { name: "Prvi koraci" }).press("Escape");
+      await guide.getByRole("heading").first().press("Escape");
       await expect(guide).toBeHidden();
     }
     // right.js SHORT in the order of DEF.order: Izvori, Komentari, Pregled, Mentor, Asistent; the guide is no tab.
@@ -335,10 +335,10 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
 
   // ED-PROTOTIP-USKLADI (7, list): the sheet against editor.css `.sheet` (105), `#ed` (106-115), `.status` (76), the phone (300-319).
   async function closeGuide(page: Page) {
-    const guide = page.getByRole("region", { name: "Prvi koraci" });
+    const guide = page.getByRole("dialog", { name: "Prvi koraci" }).or(page.getByRole("region", { name: "Prvi koraci" }));
     await guide.waitFor({ state: "visible", timeout: 5_000 }).catch(() => undefined);
     if (await guide.isVisible()) {
-      await guide.getByRole("heading", { name: "Prvi koraci" }).press("Escape");
+      await guide.getByRole("heading").first().press("Escape");
       await expect(guide).toBeHidden();
     }
   }
@@ -535,10 +535,10 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
   test("1280: the sources' search shows its whole placeholder and shares one row with the buttons", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await open(page);
-    const guide = page.getByRole("region", { name: "Prvi koraci" });
+    const guide = page.getByRole("dialog", { name: "Prvi koraci" }).or(page.getByRole("region", { name: "Prvi koraci" }));
     await guide.waitFor({ state: "visible", timeout: 5_000 }).catch(() => undefined);
     if (await guide.isVisible()) {
-      await guide.getByRole("heading", { name: "Prvi koraci" }).press("Escape");
+      await guide.getByRole("heading").first().press("Escape");
       await expect(guide).toBeHidden();
     }
     await page.locator("[data-panel-scroll] [role=tablist]").getByRole("tab", { name: /^Izvori/u }).click();

@@ -71,6 +71,8 @@ describe("ChapterPanel deadline", () => {
   };
   const facts = () => host.querySelector("[data-chapter-facts]")?.textContent ?? "";
   const openMenu = async () => { await act(async () => { requestChapterMenu(); }); };
+  // The deadline field opens from the "rok" chip (prototype: the chip is the control).
+  const openDue = async () => { await click(host.querySelector("[data-chapter-due-chip]") ?? undefined); };
   const button = (text: string) => [...document.body.querySelectorAll("button")].find((b) => b.textContent === text) as HTMLButtonElement;
   const click = async (el: Element | undefined) => { await act(async () => { el?.dispatchEvent(new MouseEvent("click", { bubbles: true })); }); };
   const typeDay = async (value: string) => {
@@ -84,19 +86,19 @@ describe("ChapterPanel deadline", () => {
 
   it("says the chapter has no deadline yet", async () => {
     await mount();
-    expect(facts()).toContain(`${t.chapter.due}${t.chapter.dueNone}`);
+    expect(facts()).toContain(t.chapter.dueChipNone);
   });
 
   it("shows the set day as a Croatian date", async () => {
     fake.hook.dues = { [KEY]: "2026-12-07" };
     await mount();
-    expect(facts()).toContain("7. 12. 2026.");
-    expect(facts()).not.toContain(t.chapter.dueNone);
+    expect(facts()).toContain(t.chapter.dueChip("7. 12. 2026."));
+    expect(facts()).not.toContain(t.chapter.dueChipNone);
   });
 
   it("sets a day from the menu and shows it", async () => {
     await mount();
-    await openMenu();
+    await openDue();
     await typeDay("2026-12-09");
     await click(button(t.chapter.dueSave));
     expect(fake.set).toHaveBeenCalledWith(KEY, "2026-12-09");
@@ -107,17 +109,17 @@ describe("ChapterPanel deadline", () => {
   it("clears the day from the menu and says there is none", async () => {
     fake.hook.dues = { [KEY]: "2026-12-07" };
     await mount();
-    await openMenu();
+    await openDue();
     await click(button(t.chapter.dueClear));
     expect(fake.set).toHaveBeenCalledWith(KEY, null);
-    expect(facts()).toContain(t.chapter.dueNone);
+    expect(facts()).toContain(t.chapter.dueChipNone);
     expect(host.querySelector("[role=status]")?.textContent).toBe(t.chapter.dueCleared);
   });
 
   it("offers no deadline field while the plan cannot be read", async () => {
     fake.hook.state = "unavailable";
     await mount();
-    expect(facts()).toContain(t.chapter.dueUnavailable);
+    expect(facts()).toContain(t.chapter.dueChipUnavailable);
     await openMenu();
     expect(document.body.querySelector("[data-chapter-due]")).toBeNull();
   });

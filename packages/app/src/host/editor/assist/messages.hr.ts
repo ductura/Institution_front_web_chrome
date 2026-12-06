@@ -181,7 +181,8 @@ export const assistHr = {
     mentorUntouched: "Od tada nije mijenjano.",
     mentorNever: "Još nije pregledao ovo poglavlje.",
     mentorUnavailable: "Pregled mentora po poglavlju nije dostupan.",
-    plan: (n: number) => `Plan poglavlja (${n})`,
+    // Prototype plus.js: the count only once there is something to count.
+    plan: (n: number) => n > 0 ? `Plan poglavlja (${n})` : "Plan poglavlja",
     planIntro: "Nekoliko natuknica što će biti u poglavlju. Upisuju se prije teksta i zamjenjuju opći popis.",
     planIn: "ima u tekstu",
     planNot: "još nije u tekstu",
@@ -190,7 +191,8 @@ export const assistHr = {
     planDialog: "Plan poglavlja",
     planHint: "Jedna natuknica u svakom retku",
     planSave: "Spremi plan",
-    tasks: (n: number) => `Moji zadaci (${n} otvorenih)`,
+    /** The open ones, shown once the chapter has any task (prototype plus.js). */
+    tasks: (open: number, total: number) => total > 0 ? `Moji zadaci (${open})` : "Moji zadaci",
     taskAdd: "+ Moj zadatak",
     taskDialog: "Moj zadatak",
     taskLabel: "Što još treba napraviti u ovom poglavlju",

@@ -162,7 +162,7 @@
   display: block; font-size: 11.5px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-3);
 }
 :root[data-editor-look] [data-next-step] button {
-  display: block; inline-size: 100%; min-block-size: 0; text-align: start; border: 0; background: transparent; box-shadow: none; border-radius: 0;
+  display: block; inline-size: 100%; min-block-size: 0; block-size: auto; text-align: start; border: 0; background: transparent; box-shadow: none; border-radius: 0;
 }
 :root[data-editor-look] [data-next-step] > button:first-of-type {
   margin: 3px 0 2px; padding: 2px 0; font-size: inherit; font-weight: 500; line-height: 1.35; color: var(--ink);
@@ -328,6 +328,8 @@
   text-align: start;
 }
 [data-editor-look] .editor-surface .ProseMirror { min-height: 40vh; }
+/* The prototype's text has no focus frame (editor.css `#ed .ProseMirror { outline: none }`); the caret shows where typing goes. */
+[data-editor-look] .editor-surface .ProseMirror:focus-visible { outline: none; }
 [data-editor-look] .editor-surface .ProseMirror ::selection { background: color-mix(in srgb, var(--accent) 30%, transparent); }
 [data-editor-look] .editor-surface .ProseMirror p:not([data-block="bullet-item"], [data-block="quote"]) { margin: 0 0 0.9em; }
 /* ED-PIKSEL (editor.css 107-110). The levels are the prototype's: "Naslov rada" h1, "Poglavlje" h2, "Potpoglavlje" h3
@@ -565,3 +567,65 @@
 @media (max-width: 640px) {
   :root[data-editor-look] [data-editor-chrome] [popover] :is(button[data-tool], [data-tool] button[aria-haspopup]) { min-inline-size: 44px; }
 }
+
+/* Layout b of the left rail: the prototype's flat `.rtabs` strip (editor.css 354-355, 432): 36 px text tabs on a hairline, the open one
+   in ink with a 2 px accent line under it, no pill. Scoped to the rail so the right panel's tabs keep their own look. */
+:root[data-editor-look] [data-rail-scroll] .panel-tabs__list {
+  display: flex; flex-wrap: wrap; margin: 0 -10px 12px; padding: 0 6px; gap: 0; border: 0; border-bottom: 1px solid var(--rule-2); border-radius: 0; background: transparent;
+}
+:root[data-editor-look] [data-rail-scroll] .panel-tabs__list > span[aria-hidden] { display: none; }
+:root[data-editor-look] [data-rail-scroll] .panel-tabs__tab {
+  flex: 1 0 auto; block-size: 36px; min-block-size: 36px; padding: 0 7px; border: 0; border-radius: 0; background: transparent; box-shadow: none;
+  font-size: 12px; font-weight: 400; color: var(--ink-2); white-space: nowrap;
+}
+:root[data-editor-look] [data-rail-scroll] .panel-tabs__tab[aria-selected="true"] { color: var(--ink); font-weight: 500; box-shadow: inset 0 -2px 0 var(--accent); }
+@media (max-width: 640px) { :root[data-editor-look] [data-rail-scroll] .panel-tabs__tab { block-size: 44px; min-block-size: 44px; font-size: 12.5px; } }
+
+/* Layout c, prototype `.racc` / `.rback` / `.rsub`: the lower parts are rows that open a page of their own. */
+:root[data-editor-look] [data-rail-sections] > button.racc {
+  display: flex; align-items: center; justify-content: space-between; inline-size: 100%; min-block-size: 40px; padding: 10px 8px; border: 0; border-bottom: 1px solid var(--rule-2);
+  border-radius: 0; background: transparent; box-shadow: none; font-size: 12.5px; font-weight: 500; color: var(--ink-2); text-align: start;
+}
+:root[data-editor-look] [data-rail-sections] > button.racc:hover { background: var(--hover); }
+:root[data-editor-look] [data-rail-subpage] .rsub, :root[data-editor-look] [data-rail-scroll] .rsub { margin: 14px 6px 6px; font-size: 13px; font-weight: 600; }
+
+/* Chapter sheet (prototype rail.js `hSheet`, advice.js `html`, plus.js `chExtra`): the help under the facts is plain text, not boxes. */
+:root[data-editor-look] [data-chapter-sheet] [data-chapter-help] { display: block; padding: 0 9px; font-size: 12px; color: var(--ink-2); }
+:root[data-editor-look] [data-chapter-sheet] [data-chapter-help] > div:first-child:has(select), :root[data-editor-look] [data-chapter-sheet] [data-chapter-help] > div.field {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 12px; color: var(--ink-3);
+}
+:root[data-editor-look] [data-chapter-sheet] [data-chapter-help] select {
+  background: var(--field); border: 1px solid var(--rule-2); border-radius: var(--radius-control, 6px); block-size: 30px; padding: 0 6px; font-size: 12.5px; color: var(--ink); max-inline-size: 60%;
+}
+:root[data-editor-look] [data-chapter-sheet] [data-chapter-help] [data-observations] { margin-top: 6px; }
+:root[data-editor-look] [data-chapter-sheet] [data-chapter-help] [data-observations] > b { display: block; font-weight: 600; color: var(--ink-2); font-size: 11.5px; }
+:root[data-editor-look] [data-chapter-sheet] [data-chapter-help] p { font-size: 12px; margin: 6px 0 0; }
+:root[data-editor-look] [data-chapter-sheet] [data-chapter-help] ul { margin: 4px 0 0; padding-inline-start: 16px; color: var(--ink-2); }
+:root[data-editor-look] [data-chapter-sheet] [data-chapter-help] details { margin-top: 8px; border: 0; background: transparent; padding: 0; box-shadow: none; border-radius: 0; }
+:root[data-editor-look] [data-chapter-sheet] [data-chapter-help] summary { cursor: pointer; color: var(--ink-2); padding: 4px 0; min-block-size: 0; list-style: none; font-size: 12px; font-weight: 400; }
+:root[data-editor-look] [data-chapter-sheet] [data-chapter-help] summary::-webkit-details-marker { display: none; }
+:root[data-editor-look] [data-chapter-sheet] [data-chapter-help] summary::before { content: "▸ "; }
+:root[data-editor-look] [data-chapter-sheet] [data-chapter-help] details[open] > summary::before { content: "▾ "; }
+:root[data-editor-look] [data-chapter-sheet] [data-chapter-help] details > div { padding: 0; border: 0; background: transparent; }
+:root[data-editor-look] [data-chapter-sheet] [data-chapter-help] details p { margin: 2px 0; }
+:root[data-editor-look] [data-chapter-sheet] [data-chapter-help] [data-chapter-review] {
+  display: inline-block; margin-top: 6px; padding: 4px 0; border: 0; background: transparent; font: inherit; font-size: 12px; color: var(--ink-2);
+  text-decoration: underline; text-decoration-color: var(--link-rule); text-underline-offset: 3px; cursor: pointer; text-align: start;
+}
+:root[data-editor-look] [data-chapter-sheet] [data-chapter-help] [data-chapter-mentor] { margin-top: 6px; }
+:root[data-editor-look] [data-chapter-sheet] [data-chapter-help] [data-chapter-mentor] > b { display: block; font-weight: 600; color: var(--ink-3); font-size: 11.5px; }
+:root[data-editor-look] [data-chapter-sheet] [data-chapter-help] [data-chapter-mentor] > span { display: block; }
+/* Prototype `#pop:has(.rsheet)` (editor.css 376): the chapter sheet may take the whole height, not the popover's 60vh. */
+:root[data-editor-look] [role="dialog"]:has(> [data-chapter-sheet]) { max-height: calc(100vh - 16px); }
+
+/* Prototype onboarding (.dialog, .muted, .btn; editor.css 150-152, 165, 204-205): line spacing and the 32px buttons. */
+:root[data-editor-look] [data-editor-onboarding="guide"] p:first-child { margin: 12px 0; }
+:root[data-editor-look] [data-editor-onboarding="guide"] p:not(:first-child) { margin: 13.5px 0; }
+:root[data-editor-look] [data-editor-onboarding="guide"] h3 { line-height: 1.5; }
+:root[data-editor-look] [data-editor-onboarding="guide"] button[data-tone] {
+  box-shadow: none;
+  block-size: 32px; min-block-size: 0; padding: 0 12px; border-radius: 5px !important; font-size: 12.5px; font-weight: 500;
+}
+:root[data-editor-look] [data-editor-onboarding="guide"] button[data-tone="secondary"] { background: transparent; border-color: var(--rule); }
+:root[data-editor-look] [data-editor-onboarding="guide"] button[data-tone="secondary"]:hover { background: var(--hover); }
+@media (max-width: 640px) { :root[data-editor-look] [data-editor-onboarding="guide"] button[data-tone] { block-size: 40px; } }

@@ -85,6 +85,7 @@ import { RubricCard } from "./rubric/RubricCard";
 import { PublishedExerciseRubric } from "./rubric/PublishedExerciseRubric";
 import { DirectEditSettingHost } from "./direct-edit-setting/DirectEditSetting";
 import { WorkHistoryHost } from "../editor/work-history/WorkHistoryHost";
+import { SubmitDialogHost } from "./submission/editor-dialog/SubmitDialogHost";
 import { SubmittedWork } from "./submission/SubmittedWork";
 import { readWordRange } from "./work/requirements";
 import { workText } from "./work/messages.hr";
@@ -261,6 +262,8 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               // ED-71: "Prikaz › Sadržaj na listu" puts the table of contents on the sheet above the text.
               // ED-79: "Dijelovi rada › Popis kratica" puts the list of abbreviations under it.
               sheetTop: ({ editor, scope, documentId }) => <>
+                {/* The prototype's #banner sits on the sheet above the contents: the assistant match notice goes there, not under the page. */}
+                <AssistantMatchNoticeHost documentId={documentId} />
                 <SheetToc editor={editor as unknown as TocEditor | null} scope={scope} documentId={documentId} caption={tocCaption(workKindLabel(read.kind === "ready" ? read.workType : undefined), institution)} />
                 <SheetAbbreviations editor={editor as unknown as AbbreviationsEditor | null} scope={scope} documentId={documentId} />
               </>,
@@ -273,13 +276,14 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
             renderPdf={(version) => <PdfExport assignmentId={assignmentId} version={version} here={`/rad/${assignmentId}`} />}
             sessionControls={({ scope, session, documentId }) => <>
               <EditorSessionControls scope={scope} session={session} assignmentId={assignmentId} documentId={documentId} />
-              <AssistantMatchNoticeHost documentId={documentId} />
               {/* ED-76: a paste that holds a quote from the source notebook offers its citation. */}
               <PasteSourceHost documentId={documentId} />
               {/* ED-108: after a paste, "Zalijepljeno. Što je ovo?": a quote, a source note, the stash or the text as it is. */}
               <PasteWhatHost documentId={documentId} workId={assignmentId} />
               {/* ED-16 (NF2-P14): the one "Povijest i usporedba" dialog, asked by the header, Prikaz, Ctrl+K and the left panel. */}
               <WorkHistoryHost documentId={documentId} replayHref={appHref(base, `/rad/${assignmentId}/reprodukcija`)} />
+              {/* ED-PREDAJA: "Predaja rada" opens the prototype's dialog (Provjera, Izjava, Potvrda) over step 4's submission. */}
+              <SubmitDialogHost assignmentId={assignmentId} title={read.title} workState={read.workState} dueAt={read.dueAt} extendedDueAt={read.extendedDueAt ?? null} />
               <ImportHost documentId={documentId} />
               <RulesHost role="student" assignmentId={assignmentId} />
               <MarksHost workId={documentId} />

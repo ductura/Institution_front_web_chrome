@@ -4,7 +4,9 @@ export type MenuEntry =
   | { kind: "heading"; label: string }
   | { kind: "item"; id: string; label: string; /** Shortcut or note on the right ("Ctrl+C"). */ hint?: string; disabled?: boolean; /** A destructive item: error colour; the owner puts it last, after a separator. */ danger?: boolean }
   /** A thin line between groups (DIZAJN-PRAVILA 3/10: dangerous items sit apart). Not focusable. */
-  | { kind: "separator" };
+  | { kind: "separator" }
+  /** A line of muted explanation (prototype `.pad.muted`). Not an item: it is not focusable, not announced as a menu item and not part of arrow-key movement. */
+  | { kind: "note"; label: string };
 
 export type Point = { x: number; y: number };
 

@@ -6,6 +6,7 @@ import { useEditorState, type Editor } from "@tiptap/react";
 
 import { citationMessagesHr as t } from "./messages.hr";
 import { reviewPlaces } from "./review-places";
+import styles from "./ReviewPlaces.module.css";
 
 export function ReviewPlaces({ editor }: { editor: Editor | null }) {
   const [open, setOpen] = useState(false);
@@ -24,15 +25,19 @@ export function ReviewPlaces({ editor }: { editor: Editor | null }) {
       actions={<Button onClick={close}>{t.close}</Button>}>
       {places.length ? <>
         <p>{t.reviewIntro}</p>
-        <ul>
+        <ul className={styles.list}>
           {places.map(({ from, to, chapter, context }) => <li key={from}>
-            <Button tone="quiet" onClick={() => {
+            <button type="button" className={styles.row} onClick={() => {
               if (editor.isDestroyed || editor.state.doc !== doc) return;
               close();
               editor.chain().setTextSelection({ from, to }).scrollIntoView().focus().run();
             }}>
-              {chapter ? t.chapter.replace("{number}", chapter) : t.beforeChapter} · {context}
-            </Button>
+              <span className={styles.badge} aria-hidden="true">!</span>
+              <span>
+                <b className={styles.chapter}>{chapter ? t.chapter.replace("{number}", chapter) : t.beforeChapter}</b>
+                <span className={styles.context}>{context}</span>
+              </span>
+            </button>
           </li>)}
         </ul>
       </> : <p>{t.reviewEmpty}</p>}

@@ -39,15 +39,15 @@ export function CrossReferenceDialog(props: CrossReferenceDialogProps) {
     const remove = props.onRemove;
     return (
       <Popover open label={t.title} anchor={anchor} onClose={props.onClose}>
-        <h3 className={styles.title}>{t.title}</h3>
+        <p className={styles.name}>{t.title}</p>
         <p className={styles.text}>
           {target ? (target.group === "chapters" ? `${t.heading} ${target.label}` : target.label) : t.missing}
         </p>
         {target && <p className={styles.hint}>{t.hint}</p>}
         {error && <p className={styles.error} role="alert">{t.unavailable}</p>}
         <div className={styles.actions}>
-          {target && <Button tone="quiet" className={styles.button} onClick={() => props.onFollow(target.id)}>{t.follow}</Button>}
-          {remove && <Button tone="quiet" className={styles.button} onClick={() => finish(remove())}>{t.remove}</Button>}
+          {target && <button type="button" className={styles.lnk} onClick={() => props.onFollow(target.id)}>{t.follow}</button>}
+          {remove && <button type="button" className={styles.lnk} onClick={() => finish(remove())}>{t.remove}</button>}
         </div>
       </Popover>
     );

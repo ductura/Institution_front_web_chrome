@@ -33,7 +33,7 @@ export const TOOL_DESCRIPTIONS: Readonly<Record<string, string>> = {
   find: "Traži i zamijeni tekst u radu.",
   view: "Pomoć u tekstu, izgled lista, stil citiranja",
   export: "Word, pregled ispisa i kopija teksta rada.",
-  focus: "Mirni način: samo list i tekst.",
+  focus: "Način fokusa: samo list",
   commands: "Sve naredbe na jednom mjestu.",
   more: t.moreDescription,
   blockStyle: t.blockStyleDescription,

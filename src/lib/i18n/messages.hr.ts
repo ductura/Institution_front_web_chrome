@@ -40,31 +40,45 @@ export const editorPanelLayoutsHr = {
   moveDown: (label: string) => `Pomakni dolje: ${label}`,
   width: "Širina na računalu",
   widths: { narrow: "Uska", medium: "Srednja", wide: "Široka" },
-  settingsNote: "Postavke vrijede samo za Vas i pamte se u ovom pregledniku.",
+  // Prototype rail.js and right.js `railcfg` / `rpcfg`: the introduction under the title of each dialog.
+  settingsNotes: {
+    left: "Postavke vrijede samo za Vas i pamte se. Opcije poglavlja iste su u svakom rasporedu.",
+    right: "Postavke vrijede samo za Vas i pamte se. Sadržaj je isti u svakom rasporedu.",
+  },
+  settingsNote: "Postavke vrijede samo za Vas i pamte se. Opcije poglavlja iste su u svakom rasporedu.",
   reset: "Vrati zadano",
   done: "Gotovo",
   variants: {
     left: { a: "Popis", b: "Kartice", c: "Dvije razine" },
     right: { a: "Kartice", b: "Uz tekst", c: "Ikone uz rub" },
   },
+  /** Prototype right.js `rpcfg`: the mobile choice names the icon layout "Ikone". */
+  mobileRight: { a: "Kartice", b: "Uz tekst", c: "Ikone" },
   descriptions: {
     left: {
-      a: "Sva poglavlja i potpoglavlja u jednom popisu.",
-      b: "Struktura i odjeljci kao kartice.",
-      c: "Prvo samo poglavlja. Odaberite poglavlje za prikaz potpoglavlja.",
+      a: "Sva poglavlja i potpoglavlja u jednom popisu; opcije poglavlja na ⋯.",
+      b: "Struktura, Prikazi, Odloženo i Napredak kao kartice; opcije ispod aktivnog poglavlja.",
+      c: "Prvo samo poglavlja; klik otvara poglavlje s opcijama i potpoglavljima.",
     },
     right: {
-      a: "Kartice u jednom redu.",
-      b: "Panel prati poglavlje u kojem pišete.",
-      c: "Odaberite ikonu uz rub da otvorite ili sklopite panel.",
+      a: "Kartice u jednom redu: Izvori, Komentari, Pregled, Mentor i predaja, Asistent.",
+      b: "Bez kartica. Panel prati poglavlje u kojem pišete; ostalo se otvara po potrebi.",
+      c: "Uska traka s ikonama. Panel se otvori na klik i zatvori kad ne treba, pa tekst ima više mjesta.",
     },
   },
   leftSections: {
     requirements: "Zahtjevi", figures: "Prikazi i fusnote", stash: "Odloženo",
     progress: "Napredak", deadlines: "Rokovi", thread: "Nit rada", history: "Povijest dokumenta",
   },
+  /** Prototype rail.js `railB`: the flat tab strip says "Prikazi", not the accordion's "Prikazi i fusnote (n)". */
+  stashCount: (n: number) => `${n} odloženo`,
+  leftTabShort: { figures: "Prikazi", thread: "Nit" },
   structureHeading: "Struktura",
   allChapters: "‹ Sva poglavlja",
+  /** Prototype rail.js `railC` drill. */
+  cursorIn: (chapter: string) => `Kursor je u poglavlju ${chapter} ›`,
+  addSubchapter: "+ Dodaj podnaslov",
+  moreActions: "Više radnji ⋯",
   subchapters: "Potpoglavlja",
   noSubchapters: "Poglavlje nema potpoglavlja.",
   collapseAll: "Sklopi sve",
@@ -1436,7 +1450,8 @@ export const hr = {
     sheetThemeDark: "Tamni list",
     structure: "Struktura",
     structureLabel: "Struktura rada",
-    structureEmpty: "Naslovi će se pojaviti ovdje.",
+    structureEmpty: "Rad još nema naslova.",
+    startWizard: "Započni rad u tri koraka",
     tables: "Popis tablica",
     tablesEmpty: "Nema tablica.",
     footnotes: "Fusnote",
@@ -1487,7 +1502,7 @@ export const hr = {
       list: {
         search: "Traži među izvorima ({n})",
         searchHint: "Traži među {n} izvora",
-        noMatch: "Nijedan izvor ne odgovara pretrazi.",
+        noMatch: "Nema izvora s tim nazivom. Dodajte ga gumbom + Izvor.",
         none: "U radu još nema izvora. Dodajte ga gumbom + Izvor ili ga uvezite.",
         here: "U ovom poglavlju ({n})",
         elsewhere: "Ostali izvori ({n})",
@@ -1630,7 +1645,7 @@ export const hr = {
     scopeSaidBelow: "Opseg: ispod donje granice.",
     scopeSaidWithin: "Opseg: unutar granica.",
     scopeSaidAbove: "Opseg: iznad gornje granice za {n} {words}.",
-    readOnly: "Samo za čitanje",
+    readOnly: "Rad je predan, tekst je zaključan",
     saveLevel: {
       device: "Spremljeno na uređaju.",
       server: "Spremljeno na poslužitelju.",
@@ -3065,7 +3080,7 @@ export const editorHelpHr = {
   view: "Prikaz",
   writing: "Pomoć u tekstu",
   settingsTitle: "Što Ductura podcrtava dok pišete",
-  settingsIntro: "Podcrtano je mjesto za pogledati. Kliknite podcrtani tekst za objašnjenje.",
+  settingsIntro: "Podcrtano nije greška nego mjesto za pogledati; objašnjenje dobijete klikom na podcrtani tekst.",
   levels: { calm: "Mirno", basic: "Osnovno", all: "Sve", custom: "Vlastito" },
   warnings: {
     paste: ["Podrijetlo teksta", "Zalijepljeni tekst dok ga ne parafrazirate ili citirate. Vidi ga i nastavnik."],
@@ -3085,7 +3100,7 @@ export const editorHelpHr = {
   firstSentence: "Prije prve rečenice",
   due: "Rok {date}",
   length: "opseg {min} do {max} riječi",
-  recorded: "Što Ductura bilježi dok pišeš",
+  recorded: "Što se bilježi",
   // ED-125: the row in the Rad group (prototype panels.upute, "Promijeni pomoć u tekstu").
   panelLine: "Što se podcrtava u tekstu: {level}",
   panelChange: "Promijeni pomoć u tekstu",
@@ -3122,22 +3137,23 @@ export const provenanceShareHr = {
 
 /** WEB-0612: P-1 §6, word for word. */
 export const whatIsRecordedHr = {
-  what: { heading: "Što je u radu i kako je ušlo", text: "Tipkano, iz pomoćnika, uvezeno ili zalijepljeno." },
-  when: { heading: "Kad je otprilike nastalo", text: "Na minutu." },
+  // Prototype features.js loginfo: four rows in the formal "Vi". Only what the app does record.
+  steps: { heading: "Koraci pisanja", text: "Tekst se sprema na poslužitelju u koracima. Uz svaki korak bilježi se vrijeme na minutu." },
+  origin: { heading: "Podrijetlo teksta", text: "Tipkanje, lijepljenje, uvoz postojećeg teksta i tekst iz pomoćnika." },
+  teacher: { heading: "Što vidi nastavnik", text: "Stanje teksta spremljeno na poslužitelju i isti sažetak procesa koji vidite i Vi, u isto vrijeme." },
   rhythm: {
     heading: "Ritam unosa",
     text: "Razmake između unosa, ne koje tipke. Uključuje ga i isključuje nastavnik, za predmet ili za pojedini zadatak.",
     toggle: "Bilježi ritam tipkanja",
   },
-  not: { heading: "Što ne bilježi", text: "Koje tipke pritišćeš, koliko brzo tipkaš kao broj, ništa izvan Ducture." },
-  who: { heading: "Tko vidi", text: "Ti i tvoj nastavnik ili mentor, isto i u isto vrijeme." },
+  not: { heading: "Što se ne bilježi", text: "Koje tipke pritišćete i ništa izvan Ducture. Razmaci između unosa bilježe se samo kad nastavnik to uključi, u retku Ritam unosa." },
   note: "Ništa od ovoga nije ocjena ni tvrdnja o autorstvu.",
   /** F4-EDI-R06: read-only overview of what the work holds besides the text. */
   recorded: {
     heading: "Što je još zabilježeno uz rad",
     loading: "Učitavam…",
     unavailable: "Trenutačno nije dostupno.",
-    signedOut: "Sesija je istekla. Prijavi se ponovno pa opet otvori ovaj prozor.",
+    signedOut: "Sesija je istekla. Prijavite se ponovno pa opet otvorite ovaj prozor.",
     conversations: {
       heading: "Razgovori s pomoćnikom",
       none: "Nema razgovora.",
@@ -3164,7 +3180,7 @@ export const inputRhythmHr = {
   toggle: "Bilježi ritam tipkanja",
   teacherOnly: "Ritam unosa može isključiti samo nastavnik.",
   unknown: "Postavka ritma trenutačno nije dostupna.",
-  signedOut: "Sesija je istekla. Prijavi se ponovno pa opet otvori ovaj prozor.",
+  signedOut: "Sesija je istekla. Prijavite se ponovno pa opet otvorite ovaj prozor.",
   on: "Bilježi ritam tipkanja: uključeno.",
   off: "Bilježi ritam tipkanja: isključeno.",
   levels: {

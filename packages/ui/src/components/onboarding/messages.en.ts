@@ -4,7 +4,7 @@ export const onboardingEn = {
   help: "Help",
   title: "Getting started",
   duration: "About 2 minutes",
-  progress: "Step {step} of {total}",
+  progress: "{step} of {total}",
   previous: "Back",
   next: "Next",
   skip: "Skip guide",

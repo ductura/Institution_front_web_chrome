@@ -78,7 +78,7 @@ describe("palette Umetni, Komentar and Pregled ispisa (ED-92)", () => {
     const withdraw = offerSlashCommands(editor, { fraza: () => opened.push("fraza") });
     const item = find(editor, "phrase");
     expect(item.disabled).toBe(false);
-    expect(item.hint).toBe("/fraza");
+    expect(item.hint).toBe("akademske fraze");
     item.run!();
     expect(opened).toEqual([]);
     vi.runAllTimers();

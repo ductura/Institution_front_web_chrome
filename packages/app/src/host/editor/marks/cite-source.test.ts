@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { Schema } from "@tiptap/pm/model";
 import { EditorState } from "@tiptap/pm/state";
 
-import { citeInner, linkedCiteAt, setCitationVia } from "./cite-source";
+import { citeInner, linkedCiteAt, removeCitation, setCitationPage, setCitationVia } from "./cite-source";
 import { MarkActions } from "./MarksHost";
 
 const S1 = "11111111-1111-4111-8111-111111111111";
@@ -52,21 +52,25 @@ describe("popover of a linked citation", () => {
   const noop = () => {};
   const html = (editable: boolean) => renderToStaticMarkup(createElement(MarkActions, {
     place: pick.place, more: false, editable, onNext: noop, onRemove: noop, onLink: noop,
-    entry: pick.entry, onShowSource: noop, onGoOn: noop,
+    entry: pick.entry, onShowSource: noop,
+    cite: { label: pick.label, title: pick.title, page: pick.locator, onSavePage: () => true, onRemove: noop },
   }));
 
-  it("shows the entry and offers both actions while the text can be written", () => {
+  it("shows the source, the page field, Otvori Literaturu and Ukloni navod while the text can be written", () => {
     const out = html(true);
     expect(out).toContain("Izmišljena knjiga o vrtovima");
-    expect(out).toContain("Ovako će izvor stajati u popisu literature na kraju rada.");
-    expect(out).toContain("Pokaži u literaturi");
-    expect(out).toContain("Nastavi pisati");
+    expect(out).toContain("Stranica");
+    expect(out).toContain("Spremi");
+    expect(out).toContain("Otvori Literaturu");
+    expect(out).toContain("Ukloni navod");
+    expect(out).not.toContain("Nastavi pisati");
   });
 
   it("offers only the jump to Literatura in a work that cannot be written", () => {
     const out = html(false);
-    expect(out).toContain("Pokaži u literaturi");
-    expect(out).not.toContain("Nastavi pisati");
+    expect(out).toContain("Otvori Literaturu");
+    expect(out).not.toContain("Ukloni navod");
+    expect(out).not.toContain("Stranica");
   });
 });
 
@@ -101,12 +105,12 @@ describe("Citirano prema of a linked citation (review thread)", () => {
     const pick = linkedCiteAt(viaDoc, { pos: AT, inside: AT })!;
     const html = (editable: boolean, via: string) => renderToStaticMarkup(createElement(MarkActions, {
       place: pick.place, more: false, editable, onNext: noop, onRemove: noop, onLink: noop,
-      entry: pick.entry, onShowSource: noop, onGoOn: noop, via: { initial: via, inner: "Izmišljenić, 2020", onSave: () => true },
+      entry: pick.entry, onShowSource: noop, via: { initial: via, inner: "Izmišljenić, 2020", onSave: () => true },
     }));
     expect(html(true, "")).toContain("Citirano prema (ako izvornik niste čitali)");
     expect(html(true, "")).toContain("Spremi");
     expect(html(true, "")).toContain("U tekstu: (Bell, 1973, cit. prema Izmišljenić, 2020). U popis literature ide samo izvor koji ste čitali.");
-    expect(html(true, "").indexOf("Nastavi pisati")).toBeLessThan(html(true, "").indexOf("Citirano prema"));
+    expect(html(true, "").indexOf("Otvori Literaturu")).toBeLessThan(html(true, "").indexOf("Citirano prema"));
     expect(html(false, "Bell, 1973")).toContain("Sekundarni navod: izvornik je Bell, 1973.");
     expect(html(false, "Bell, 1973")).not.toContain("<input");
     expect(html(false, "")).not.toContain("Sekundarni navod");
@@ -124,5 +128,23 @@ describe("citeInner", () => {
   });
   it("says izvor when no label is drawn", () => {
     expect(citeInner("", "")).toBe("izvor");
+  });
+});
+
+describe("Stranica and Ukloni navod (prototype citePage, citeDel)", () => {
+  it("sets, reads back and clears the page; control characters and a non-citation are refused", () => {
+    const tr = setCitationPage(EditorState.create({ doc }), AT, " 14-16 ")!;
+    expect(tr.doc.nodeAt(AT)?.attrs.locator).toBe("14-16");
+    expect(linkedCiteAt(tr.doc, { pos: AT, inside: AT })?.locator).toBe("14-16");
+    expect(setCitationPage(EditorState.create({ doc: tr.doc }), AT, "")!.doc.nodeAt(AT)?.attrs.locator).toBeNull();
+    expect(setCitationPage(EditorState.create({ doc }), AT, "14\u0007")).toBeNull();
+    expect(setCitationPage(EditorState.create({ doc }), 2, "14")).toBeNull();
+  });
+
+  it("takes only the citation out of the text", () => {
+    const tr = removeCitation(EditorState.create({ doc }), AT)!;
+    expect(tr.doc.textContent).toBe("Tvrdnja  i ");
+    expect(tr.doc.nodeAt(AT)?.type.name).not.toBe("citation");
+    expect(removeCitation(EditorState.create({ doc }), 2)).toBeNull();
   });
 });

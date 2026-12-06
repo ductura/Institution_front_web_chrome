@@ -51,8 +51,8 @@ describe("editor shortcut definitions (WEB-1908)", () => {
   });
   it("lists the sentence and chapter moves (ED-33) only while the work can be written", () => {
     const keysOf = (editable: boolean) => shortcutListGroups(editable).flatMap((g) => g.items).map((i) => i.keys);
-    expect(keysOf(true)).toEqual(expect.arrayContaining(["Alt+↑ ili Alt+↓", "Alt+Shift+↑ ili Alt+Shift+↓"]));
-    expect(keysOf(false)).not.toContain("Alt+↑ ili Alt+↓");
-    expect(keysOf(false)).not.toContain("Alt+Shift+↑ ili Alt+Shift+↓");
+    expect(keysOf(true)).toEqual(expect.arrayContaining(["Alt+↑ ili ↓", "Alt+Shift+↑ ili ↓"]));
+    expect(keysOf(false)).not.toContain("Alt+↑ ili ↓");
+    expect(keysOf(false)).not.toContain("Alt+Shift+↑ ili ↓");
   });
 });
