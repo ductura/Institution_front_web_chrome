@@ -6,8 +6,11 @@
 .hidden { position: absolute; left: -9999px; }
 /* Glass, VIZ-STAKLO 4/5 (Figma Card 8:232): glass-card 76 % on the glass rim, the card's 10 px corners.
    The blur is on a layer under the card, so a card is never the containing block of a fixed popover. */
+/* Daniel 6. 12.: the glass of the Card of @ductura/ui (the task card of Moji zadaci without colour): the sheet,
+   the lit white rim, 14 px corners, the float. */
 .card, .course {
-  background: var(--glass-fill), var(--glass-card); border: 1px solid var(--glass-rim); border-radius: var(--radius-card); box-shadow: var(--glass-sheen);
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.07), transparent 40%), color-mix(in oklch, var(--raised) 62%, transparent);
+  border: 1px solid var(--glass-rim); border-radius: var(--radius-glass); box-shadow: var(--glass-sheen), var(--glass-float);
   position: relative; isolation: isolate;
   display: grid; gap: 12px; width: 100%; min-width: 0; color: var(--ink);
 }
@@ -16,7 +19,13 @@
   content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
   -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
 }
-.course { background: var(--glass-fill), var(--glass-panel); padding: 14px 16px; gap: 10px; }
+.card::after, .course::after {
+  content: ""; position: absolute; inset: -1px; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: linear-gradient(150deg, rgb(255 255 255 / 0.45), transparent 30%, transparent 70%, rgb(255 255 255 / 0.12));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+.course { padding: 20px 24px; gap: 10px; }
 .course h2, .card h2 { margin: 0; font: 500 var(--fs-title)/1.15 var(--ff-display); letter-spacing: -0.015em; }
 .center { text-align: center; justify-items: center; }
 .tags { display: flex; gap: 6px; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; }
@@ -73,3 +82,5 @@
   font-weight: 600;
   overflow-wrap: anywhere;
 }
+/* With reduced transparency the sheet is the opaque card, as every glass surface (prototype.css). */
+@media (prefers-reduced-transparency: reduce) { .card, .course { background: var(--card); } }
