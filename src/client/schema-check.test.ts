@@ -67,6 +67,35 @@ describe("schema check against the contract", () => {
   });
 });
 
+describe("schema check rules: exclusiveMinimum, exclusiveMaximum", () => {
+  it("excludes the bound itself and checks below and above it", () => {
+    const above: Schema = { type: "number", exclusiveMinimum: 0 };
+    expect(matchesSchema(above, 0)).toBe(false);
+    expect(matchesSchema(above, -1)).toBe(false);
+    expect(matchesSchema(above, 0.0001)).toBe(true);
+    expect(matchesSchema(above, 5)).toBe(true);
+    const below: Schema = { type: "integer", exclusiveMaximum: 10 };
+    expect(matchesSchema(below, 10)).toBe(false);
+    expect(matchesSchema(below, 11)).toBe(false);
+    expect(matchesSchema(below, 9)).toBe(true);
+    expect(matchesSchema({ type: "number", exclusiveMinimum: 0, exclusiveMaximum: 1 }, 0.5)).toBe(true);
+    expect(matchesSchema({ type: "number", exclusiveMinimum: 0, exclusiveMaximum: 1 }, 1)).toBe(false);
+  });
+
+  it("ignores a non-numeric bound (the legacy boolean form) and non-number values", () => {
+    expect(matchesSchema({ type: "number", exclusiveMinimum: true }, 0)).toBe(true);
+    expect(matchesSchema({ type: "number", exclusiveMaximum: "1" }, 5)).toBe(true);
+    expect(matchesSchema({ exclusiveMinimum: 0 }, "text")).toBe(true);
+    expect(matchesSchema({ type: "number", exclusiveMinimum: 0 }, "1")).toBe(false);
+  });
+
+  it("is a supported keyword and an unknown one still throws", () => {
+    expect(SUPPORTED_KEYWORDS.has("exclusiveMinimum")).toBe(true);
+    expect(SUPPORTED_KEYWORDS.has("exclusiveMaximum")).toBe(true);
+    expect(() => matchesSchema({ type: "number", exclusiveRange: 1 } as Schema, 1)).toThrow(UnsupportedSchemaError);
+  });
+});
+
 describe("schema check rules: multipleOf, uniqueItems, default", () => {
   it("checks multipleOf", () => {
     expect(matchesSchema({ type: "integer", multipleOf: 5 }, 10)).toBe(true);

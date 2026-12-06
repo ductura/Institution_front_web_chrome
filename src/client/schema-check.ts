@@ -20,6 +20,8 @@ export const SUPPORTED_KEYWORDS: ReadonlySet<string> = new Set([
   "maxLength",
   "minimum",
   "maximum",
+  "exclusiveMinimum",
+  "exclusiveMaximum",
   "format",
   "description",
   "minItems",
@@ -108,6 +110,9 @@ export function matchesSchema(schema: Schema, value: unknown): boolean {
   if (typeof value === "number") {
     if (typeof s.minimum === "number" && value < s.minimum) return false;
     if (typeof s.maximum === "number" && value > s.maximum) return false;
+    // JSON Schema 2020-12 numeric form: the bound itself is excluded.
+    if (typeof s.exclusiveMinimum === "number" && value <= s.exclusiveMinimum) return false;
+    if (typeof s.exclusiveMaximum === "number" && value >= s.exclusiveMaximum) return false;
     if (typeof s.multipleOf === "number" && s.multipleOf > 0) {
       const quotient = value / s.multipleOf;
       if (Math.abs(quotient - Math.round(quotient)) > 1e-9) return false;
