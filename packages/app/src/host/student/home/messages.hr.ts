@@ -57,7 +57,6 @@ export const homeText = {
   submitted: "Predano",
   noticeFirst: "Prvo pročitajte obavijest",
   extendedDue: "Produljeni rok: {due}",
-  codeHeading: "Imate kod novog kolegija?",
   codeLabel: "Kod kolegija",
   codePlaceholder: "KOD-KOLEGIJA",
   codeSubmit: "Upiši",
