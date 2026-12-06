@@ -36,14 +36,11 @@ import { milestoneTemplateMessages } from "./host/admin/milestone-template/messa
 import { workTemplateMessages } from "./host/admin/work-template/messages.hr";
 import { myRightsMessages } from "./host/public/my-rights/messages.hr";
 import { pilotMetricsMessages } from "./host/operator/pilot-metrics/messages.hr";
-import { actionLogMessages } from "./host/operator/action-log/messages.hr";
-import { problemReportsMessages } from "./host/operator/problem-reports/messages.hr";
-import { ACTION_LOG, INSTITUTION_BRANDING, LIVE_SESSIONS, PROBLEM_REPORTS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH } from "./host/operator/paths";
+import { LIVE_SESSIONS, movedFromOperator, PROBLEM_REPORTS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH } from "./host/operator/paths";
 import { liveSessionsMessages } from "./host/operator/sessions-live/messages.hr";
 import { healthMessages } from "./host/operator/health/messages.hr";
 import { eventsMessages } from "./host/operator/events/messages.hr";
 import { securityKeyMessages } from "./host/operator/webauthn/messages.hr";
-import { institutionBrandingMessages } from "./host/operator/institution-branding/messages.hr";
 import { hostText } from "./text";
 import { teacherViewText } from "./host/student/work/teacher-view/messages.hr";
 import { reviewMessages } from "./host/teacher/work/review/messages.hr";
@@ -130,7 +127,7 @@ export type Page = {
 
 /** NF-7 OA-1: the operator's own page, the pilot's aggregate measures; the operator's home. */
 export const OPERATOR_HOME = "/operater/mjerila-pilota";
-export { ACTION_LOG, INSTITUTION_BRANDING, LIVE_SESSIONS, PROBLEM_REPORTS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH } from "./host/operator/paths";
+export { ACTION_LOG, INSTITUTION_BRANDING, LIVE_SESSIONS, MOVED_FROM_OPERATOR, PROBLEM_REPORTS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH } from "./host/operator/paths";
 /** M1.8: where a refused page leads, with the refusal ("Nemate ovlasti za ovaj prikaz"). */
 export const NO_ACCESS = "/nema-ovlasti?kind=denied";
 /** WEB-OPERATER-POCETNA: the operator's pages have no index of their own; this path forwards to the first one the account may open. */
@@ -258,11 +255,8 @@ export const PAGES: readonly Page[] = [
   { path: "/moja-prava", label: myRightsMessages.title, kind: "pending", roles: [], current: "/moja-prava" },
   // WEB-NUZ-OPERATER (NF-7 OA-1, OA-12): the operator's view of the institution, the pilot's aggregates only.
   { path: OPERATOR_HOME, label: pilotMetricsMessages.title, kind: "pending", roles: [], accounts: ["network_engineer"], current: OPERATOR_HOME },
-  // NF-7 OA-3, OA-7: the log of actions and the problem reports, for the operator and the faculty's administrator.
-  { path: ACTION_LOG, label: actionLogMessages.title, kind: "pending", roles: [], accounts: ["network_engineer", "institution_admin"], current: OPERATOR_HOME },
-  { path: PROBLEM_REPORTS, label: problemReportsMessages.title, kind: "pending", roles: [], accounts: ["network_engineer", "institution_admin"], current: OPERATOR_HOME },
-  // WEB-USTANOVA-ZNAK: the institution's display mark, read by both; saved by the administrator (the server decides).
-  { path: INSTITUTION_BRANDING, label: institutionBrandingMessages.title, kind: "pending", roles: [], accounts: ["network_engineer", "institution_admin"], current: OPERATOR_HOME },
+  // NF-O-STRANICE-PRAVA: the log of actions, the problem reports and the institution's mark (NF-7 OA-3, OA-7,
+  // WEB-USTANOVA-ZNAK) are the administrator's pages of the navigation above, no longer the operator's.
   // F4-PM2-R16 (E2): the operator's own pages: the state of the system, its events and the confirmation by a security key.
   { path: SYSTEM_HEALTH, label: healthMessages.title, kind: "pending", roles: [], accounts: ["network_engineer"], current: OPERATOR_HOME },
   { path: SYSTEM_EVENTS, label: eventsMessages.title, kind: "pending", roles: [], accounts: ["network_engineer"], current: OPERATOR_HOME },
@@ -325,6 +319,9 @@ export function resolve(
     if (operator) return { kind: "redirect", to: OPERATOR_HOME };
     return role === null ? { kind: "noRole" } : { kind: "redirect", to: home };
   }
+  // NF-O-STRANICE-PRAVA: an old /operater address of a page that moved to the administrator's shell.
+  const moved = movedFromOperator(route);
+  if (moved !== null) return { kind: "redirect", to: moved };
   if (route === OPERATOR_INDEX) {
     if (accounts.includes("network_engineer")) return { kind: "redirect", to: OPERATOR_HOME };
     if (accounts.includes("institution_admin")) return { kind: "redirect", to: PROBLEM_REPORTS };
@@ -379,6 +376,6 @@ export function internalRoute(href: string, base: Base): string | null {
   if (!href.startsWith("/") || href.startsWith("//")) return null;
   const path = href.split(/[?#]/, 1)[0] ?? "";
   if (path === base || path.startsWith(`${base}/`)) return `${routeOf(path, base)}${href.slice(path.length)}`;
-  if (path === "/" || PAGES.some((p) => pathMatches(p.path, path))) return path;
+  if (path === "/" || movedFromOperator(path) !== null || PAGES.some((p) => pathMatches(p.path, path))) return path;
   return null;
 }

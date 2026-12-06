@@ -78,6 +78,11 @@ const nav = (t: Messages): Record<ShellRole, readonly NavItem[]> => ({
     { href: "/ustanova/izvoz-podataka", label: t.shell.nav.studentDataExport, group: "more" },
     // F4-V18-22-R01 (V22-08): the ISVU connection, until now reached only by its path.
     { href: "/ustanova/isvu", label: t.shell.nav.isvu, group: "more" },
+    // NF-O-STRANICE-PRAVA: the log of actions, the problem reports and the institution's mark serve the
+    // faculty, so they moved here from the operator's pages (/operater/… forwards to them, src/routes.ts).
+    { href: "/ustanova/dnevnik-radnji", label: t.shell.nav.actionLog, group: "more" },
+    { href: "/ustanova/prijave-problema", label: t.shell.nav.problemReports, group: "more" },
+    { href: "/ustanova/znak-ustanove", label: t.shell.nav.institutionBranding, group: "more" },
   ],
 });
 
