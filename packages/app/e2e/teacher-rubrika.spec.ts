@@ -175,5 +175,7 @@ test("the teacher marks levels on a work, without a number, sum or order", async
   // The stored mark (level 2, with its note) is shown as the server has it; no number, sum or order is named.
   await expect(page.getByLabel("Bilješka za kriterij Tema rada")).toHaveValue("Izmišljena napomena.");
   await expect(page.getByRole("radio", { checked: true })).toHaveCount(1);
-  await expect(page.getByText(/\d+\s*(bod|%)|zbroj:/i)).toHaveCount(0);
+  // Scoped to the rubric: the process view above it (N-06 timeline, origin share) legitimately shows its own percentages,
+  // which are shares of the text's origin, not points; the rubric itself must name no number or sum.
+  await expect(page.getByRole("region", { name: "Kriteriji ocjenjivanja" }).getByText(/\d+\s*(bod|%)|zbroj:/i)).toHaveCount(0);
 });

@@ -36,8 +36,8 @@ const LEFT = 10, RIGHT = 960, END = 975, DAY = 86_400_000;
 export const yOf = (value: number, total: number): number => Math.max(40, 290 - (total <= 0 ? 0 : (value / total) * 228));
 
 /** A round step so three levels read the curve: 1, 2, 3 or 5 times a power of ten, at most a third of the top. */
-export function niceStep(top: number): number {
-  const raw = top / 3;
+export function niceStep(peak: number): number {
+  const raw = peak / 3;
   if (raw < 1) return 1;
   const p = 10 ** Math.floor(Math.log10(raw));
   return [1, 2, 3, 5].filter((k) => k * p <= raw).pop()! * p;

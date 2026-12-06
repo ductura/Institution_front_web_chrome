@@ -96,7 +96,7 @@
 .note { margin: 18px 0 0; font-size: 12px; line-height: 1.5; color: var(--ink-3); }
 
 @media (prefers-reduced-motion: no-preference) {
-  .stats div { animation: rise 0.45s ease-out both; }
+  .stats div { animation: lift 0.45s ease-out both; }
   .stats div:nth-child(2) { animation-delay: 0.06s; }
   .stats div:nth-child(3) { animation-delay: 0.12s; }
   .stats div:nth-child(4) { animation-delay: 0.18s; }
@@ -106,6 +106,8 @@
   .pulse { animation: breathe 2.2s ease-in-out infinite; }
 }
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+/* Transform only: a fade would leave the figures translucent while axe measures their contrast. */
+@keyframes lift { from { transform: translateY(6px); } to { transform: none; } }
 @keyframes grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes breathe { 0%, 100% { transform: scale(0.8); opacity: 0.35; } 50% { transform: scale(1.35); opacity: 0.08; } }
 
