@@ -79986,5 +79986,632 @@
         "unavailable"
       ]
     }
+  },
+  "student.course.get": {
+    "path": "/api/v1/student/courses/{courseId}",
+    "method": "GET",
+    "params": {
+      "type": "object",
+      "required": [
+        "courseId"
+      ],
+      "properties": {
+        "courseId": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "responses": {
+      "200": {
+        "description": "the course page",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "course",
+                "assignments",
+                "passingRules"
+              ],
+              "properties": {
+                "course": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "courseId",
+                    "name",
+                    "academicYear",
+                    "ects",
+                    "semester",
+                    "status",
+                    "holder",
+                    "hours",
+                    "links",
+                    "source",
+                    "retrievedAt"
+                  ],
+                  "properties": {
+                    "courseId": {
+                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                      "type": "string"
+                    },
+                    "name": {
+                      "minLength": 1,
+                      "maxLength": 200,
+                      "type": "string"
+                    },
+                    "academicYear": {
+                      "pattern": "^\\d{4}/\\d{4}$",
+                      "type": "string"
+                    },
+                    "ects": {
+                      "anyOf": [
+                        {
+                          "exclusiveMinimum": 0,
+                          "maximum": 120,
+                          "type": "number"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "semester": {
+                      "anyOf": [
+                        {
+                          "anyOf": [
+                            {
+                              "const": "winter",
+                              "type": "string"
+                            },
+                            {
+                              "const": "summer",
+                              "type": "string"
+                            },
+                            {
+                              "const": "full_year",
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "status": {
+                      "anyOf": [
+                        {
+                          "anyOf": [
+                            {
+                              "const": "mandatory",
+                              "type": "string"
+                            },
+                            {
+                              "const": "elective",
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "holder": {
+                      "anyOf": [
+                        {
+                          "minLength": 1,
+                          "maxLength": 200,
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "hours": {
+                      "maxItems": 20,
+                      "type": "array",
+                      "items": {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "form",
+                          "hours"
+                        ],
+                        "properties": {
+                          "form": {
+                            "minLength": 1,
+                            "maxLength": 40,
+                            "type": "string"
+                          },
+                          "hours": {
+                            "anyOf": [
+                              {
+                                "minimum": 0,
+                                "maximum": 2000,
+                                "type": "number"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    "links": {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "syllabus",
+                        "merlin",
+                        "studomat",
+                        "examTerms"
+                      ],
+                      "properties": {
+                        "syllabus": {
+                          "anyOf": [
+                            {
+                              "pattern": "^https://\\S+$",
+                              "maxLength": 2000,
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "merlin": {
+                          "anyOf": [
+                            {
+                              "pattern": "^https://\\S+$",
+                              "maxLength": 2000,
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "studomat": {
+                          "anyOf": [
+                            {
+                              "pattern": "^https://\\S+$",
+                              "maxLength": 2000,
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "examTerms": {
+                          "anyOf": [
+                            {
+                              "pattern": "^https://\\S+$",
+                              "maxLength": 2000,
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "source": {
+                      "anyOf": [
+                        {
+                          "anyOf": [
+                            {
+                              "const": "isvu_public",
+                              "type": "string"
+                            },
+                            {
+                              "const": "teacher",
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "retrievedAt": {
+                      "anyOf": [
+                        {
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "assignments": {
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "assignmentId",
+                      "title",
+                      "courseId",
+                      "courseName",
+                      "opensAt",
+                      "dueAt",
+                      "workState"
+                    ],
+                    "properties": {
+                      "assignmentId": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                        "type": "string"
+                      },
+                      "title": {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "courseId": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                        "type": "string"
+                      },
+                      "courseName": {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "opensAt": {
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                        "type": "string"
+                      },
+                      "dueAt": {
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                        "type": "string"
+                      },
+                      "workState": {
+                        "anyOf": [
+                          {
+                            "const": "not_started",
+                            "type": "string"
+                          },
+                          {
+                            "const": "in_progress",
+                            "type": "string"
+                          },
+                          {
+                            "const": "submitted",
+                            "type": "string"
+                          },
+                          {
+                            "const": "returned",
+                            "type": "string"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                },
+                "passingRules": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "elements",
+                        "passThreshold",
+                        "signatureCondition",
+                        "examCondition",
+                        "partialValidity",
+                        "gradeScale",
+                        "enteredByRole",
+                        "enteredAt"
+                      ],
+                      "properties": {
+                        "elements": {
+                          "maxItems": 50,
+                          "type": "array",
+                          "items": {
+                            "additionalProperties": false,
+                            "type": "object",
+                            "required": [
+                              "name",
+                              "points",
+                              "sharePercent",
+                              "threshold",
+                              "week",
+                              "date"
+                            ],
+                            "properties": {
+                              "name": {
+                                "anyOf": [
+                                  {
+                                    "minLength": 1,
+                                    "maxLength": 200,
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "points": {
+                                "anyOf": [
+                                  {
+                                    "minimum": 0,
+                                    "type": "number"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "sharePercent": {
+                                "anyOf": [
+                                  {
+                                    "minimum": 0,
+                                    "maximum": 100,
+                                    "type": "number"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "threshold": {
+                                "anyOf": [
+                                  {
+                                    "additionalProperties": false,
+                                    "type": "object",
+                                    "required": [
+                                      "value",
+                                      "unit"
+                                    ],
+                                    "properties": {
+                                      "value": {
+                                        "minimum": 0,
+                                        "type": "number"
+                                      },
+                                      "unit": {
+                                        "anyOf": [
+                                          {
+                                            "const": "points",
+                                            "type": "string"
+                                          },
+                                          {
+                                            "const": "percent",
+                                            "type": "string"
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "week": {
+                                "anyOf": [
+                                  {
+                                    "minimum": 1,
+                                    "maximum": 60,
+                                    "type": "integer"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "date": {
+                                "anyOf": [
+                                  {
+                                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        },
+                        "passThreshold": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "type": "object",
+                              "required": [
+                                "value",
+                                "unit"
+                              ],
+                              "properties": {
+                                "value": {
+                                  "minimum": 0,
+                                  "type": "number"
+                                },
+                                "unit": {
+                                  "anyOf": [
+                                    {
+                                      "const": "points",
+                                      "type": "string"
+                                    },
+                                    {
+                                      "const": "percent",
+                                      "type": "string"
+                                    }
+                                  ]
+                                }
+                              }
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "signatureCondition": {
+                          "anyOf": [
+                            {
+                              "minLength": 1,
+                              "maxLength": 2000,
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "examCondition": {
+                          "anyOf": [
+                            {
+                              "minLength": 1,
+                              "maxLength": 2000,
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "partialValidity": {
+                          "anyOf": [
+                            {
+                              "minLength": 1,
+                              "maxLength": 2000,
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "gradeScale": {
+                          "maxItems": 7,
+                          "type": "array",
+                          "items": {
+                            "additionalProperties": false,
+                            "type": "object",
+                            "required": [
+                              "grade",
+                              "minPoints"
+                            ],
+                            "properties": {
+                              "grade": {
+                                "anyOf": [
+                                  {
+                                    "const": "5",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "4",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "3",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "2",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "1",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "pass",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "fail",
+                                    "type": "string"
+                                  }
+                                ]
+                              },
+                              "minPoints": {
+                                "anyOf": [
+                                  {
+                                    "minimum": 0,
+                                    "type": "number"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        },
+                        "enteredByRole": {
+                          "anyOf": [
+                            {
+                              "anyOf": [
+                                {
+                                  "const": "holder",
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "teacher",
+                                  "type": "string"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "enteredAt": {
+                          "anyOf": [
+                            {
+                              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "forbidden"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
   }
 }
