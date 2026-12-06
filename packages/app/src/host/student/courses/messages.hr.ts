@@ -91,9 +91,10 @@ export const coursePageText = {
   statuses: { mandatory: "Obvezni", elective: "Izborni" },
   holder: "Nositelj",
   hours: "Nastava",
-  sourceIsvu: "Osnovni podaci iz ISVU-a, osvježeno {when}.",
+  // {when} is protoToday, which already ends in a full stop.
+  sourceIsvu: "Osnovni podaci iz ISVU-a, osvježeno {when}",
   sourceIsvuNoDate: "Osnovni podaci iz ISVU-a.",
-  sourceTeacher: "Osnovni podaci od nastavnika, {when}.",
+  sourceTeacher: "Osnovni podaci od nastavnika, {when}",
   sourceTeacherNoDate: "Osnovni podaci od nastavnika.",
   tasks: "Moji zadaci",
   tasksDone: "Predano {n} od {total}",
