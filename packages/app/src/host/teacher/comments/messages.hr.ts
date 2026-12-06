@@ -21,6 +21,19 @@ export const teacherCommentsMessages = {
   teacher: "Nastavnik",
   student: "Student",
   emptyBody: "Unesite tekst komentara.",
+  /** ED-D-PRIJEDLOG (prototype app.js): the optional text that would replace the marked passage. */
+  suggestion: {
+    label: "Prijedlog izmjene (nije obvezno)",
+    placeholder: "Tekst koji bi zamijenio označeno",
+    /** The comment text when only the proposal was written (prototype `postComment`). */
+    body: "Prijedlog izmjene.",
+    accepted: "Prijedlog je prihvaćen.",
+    rejected: "Prijedlog je odbijen.",
+    errors: {
+      invalid: "Prijedlog nije objavljen. Mora se razlikovati od označenog teksta i imati najviše 2000 znakova.",
+      conflict: "Prijedlog nije objavljen. Tekst rada se u međuvremenu promijenio, rad je predan ili ima previše prijedloga.",
+    },
+  },
   /** INT-15: the revision a thread was written on; a thread without one names none. */
   revision: "uz verziju V{n}",
   /** ED-131: „Uz tekst” (prototype mentor3.js `m3Align`). */

@@ -1,9 +1,9 @@
-import { Button, Dialog, SegmentedControl, Select, TextArea, replyKeyAction } from "@ductura/ui";
+import { Button, Dialog, SegmentedControl, Select, TextArea, TextField, replyKeyAction } from "@ductura/ui";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 
 import {
-  changeThreadState, createRevisionComment, replyComment,
-  type CreateOutcome, type ListOutcome, type ReplyOutcome,
+  changeThreadState, createRevisionComment, createSuggestionComment, replyComment,
+  type ListOutcome, type ReplyOutcome, type SuggestionCommentOutcome,
 } from "@/client/comments";
 import { commentBankMessages as bankText } from "../comment-bank/messages.hr";
 import {
@@ -66,7 +66,24 @@ function ThreadCard({ placed, current, readOnly, onChanged, onShow, onToast }: {
         <span>{c.state[thread.state]}</span>
       </header>
       {thread.anchor !== null && !pending && !range && <p className={styles.muted}>{c.notPlaced}</p>}
-      {thread.comments.map((entry) => (
+      {thread.comments.slice(0, 1).map((entry) => (
+        <p key={entry.id} className={styles.reply}>
+          <span className={styles.muted}>{entryWho(entry)}</span>{" "}
+          {entry.body}
+        </p>
+      ))}
+      {/* ED-D-PRIJEDLOG (prototype app.js): the proposed text after the comment, before the replies; the student decides. */}
+      {thread.suggestion && thread.anchor && (
+        <div className={styles.sugg} data-suggestion={thread.suggestion.state}>
+          <del>{thread.anchor.quote}</del> → <ins>{thread.suggestion.text}</ins>
+          {thread.suggestion.state !== "pending" && (
+            <div className={`${styles.muted} ${styles.suggNote}`}>
+              {thread.suggestion.state === "accepted" ? t.suggestion.accepted : t.suggestion.rejected}
+            </div>
+          )}
+        </div>
+      )}
+      {thread.comments.slice(1).map((entry) => (
         <p key={entry.id} className={styles.reply}>
           <span className={styles.muted}>{entryWho(entry)}</span>{" "}
           {entry.body}
@@ -119,8 +136,9 @@ function NewComment({ documentId, anchor, revision, current, onDone, insert, ban
     applied.current = insert.n;
     setBody((now) => insertIntoComment(now, insert.text, COMMENT_LIMIT));
   }, [insert]);
+  const [proposal, setProposal] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<Exclude<CreateOutcome, "ok"> | null>(null);
+  const [error, setError] = useState<{ outcome: Exclude<SuggestionCommentOutcome, "ok">; withProposal: boolean } | null>(null);
   const [bankKind, setBankKind] = useState<BankKind>("sugg");
   const [bankNote, setBankNote] = useState<{ text: string; saved: boolean } | null>(null);
   const [bankBusy, setBankBusy] = useState(false);
@@ -136,14 +154,20 @@ function NewComment({ documentId, anchor, revision, current, onDone, insert, ban
   };
   const publish = async (event: FormEvent) => {
     event.preventDefault();
-    if (busy || body.trim() === "") return;
-    if (revision === null) return setError("unavailable");
+    // ED-D-PRIJEDLOG: a proposal alone is a comment too, with the prototype's text. Only blank text
+    // counts as no proposal; any other text goes as written, spaces at its ends included.
+    const withProposal = proposal.trim() !== "";
+    if (busy || (body.trim() === "" && !withProposal)) return;
+    if (revision === null) return setError({ outcome: "unavailable", withProposal });
     setBusy(true);
-    const outcome = await createRevisionComment(documentId, body, anchor, revision, current);
+    const outcome = withProposal
+      ? await createSuggestionComment(documentId, body.trim() === "" ? t.suggestion.body : body, anchor, revision, proposal, current)
+      : await createRevisionComment(documentId, body, anchor, revision, current);
     setBusy(false);
     if (outcome === "ok") return onDone(true);
-    setError(outcome);
+    setError({ outcome, withProposal });
   };
+  const empty = body.trim() === "" && proposal.trim() === "";
   return (
     <form className={styles.newComment} onSubmit={(event) => void publish(event)} aria-labelledby={titleId}>
       <h3 id={titleId}>{t.newTitle}</h3>
@@ -151,6 +175,8 @@ function NewComment({ documentId, anchor, revision, current, onDone, insert, ban
       {revision === null ? null : <p className={styles.muted}>{revisionLabel(revision)}</p>}
       <TextArea rows={3} label={t.newLabel} value={body} busy={busy}
         onChange={(event) => setBody(limitBody(event.target.value))} />
+      <TextField label={t.suggestion.label} placeholder={t.suggestion.placeholder} value={proposal} busy={busy}
+        onChange={(event) => setProposal(limitBody(event.target.value))} />
       <div className={styles.actions}>
         <Select label={bankText.saveToBankKind} value={bankKind} busy={bankBusy}
           options={BANK_KINDS.map((value) => ({ value, label: bankText.kinds[value] }))}
@@ -160,10 +186,15 @@ function NewComment({ documentId, anchor, revision, current, onDone, insert, ban
       {bankNote === null ? null
         : bankNote.saved ? <p role="status">{bankNote.text}</p> : <p role="alert" className={styles.error}>{bankNote.text}</p>}
       <div className={styles.actions}>
-        <Button type="submit" busy={busy} disabled={body.trim() === ""}>{busy ? t.newSubmitting : t.newSubmit}</Button>
+        <Button type="submit" busy={busy} disabled={empty}>{busy ? t.newSubmitting : t.newSubmit}</Button>
         <Button tone="quiet" disabled={busy} onClick={() => onDone(false)}>{t.cancel}</Button>
       </div>
-      {error ? <p role="alert" className={styles.error}>{tt.errors[error]}</p> : null}
+      {error ? (
+        <p role="alert" className={styles.error}>
+          {error.outcome === "conflict" ? t.suggestion.errors.conflict
+            : error.outcome === "invalid" && error.withProposal ? t.suggestion.errors.invalid : tt.errors[error.outcome]}
+        </p>
+      ) : null}
     </form>
   );
 }

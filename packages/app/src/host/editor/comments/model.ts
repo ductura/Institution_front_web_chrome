@@ -27,7 +27,10 @@ export type Comment = {
   readonly ts: number;
   readonly replies: readonly Reply[];
   readonly template: string | null;
+  /** ED-D-PRIJEDLOG: the teacher's text for the place, decided over the suggestion routes; absent or null when none. */
+  readonly suggestion?: CommentSuggestion | null;
 };
+export type CommentSuggestion = { readonly id: string; readonly text: string; readonly state: "pending" | "accepted" | "rejected" };
 export type Template = { readonly id: string; readonly text: string; readonly kind: Kind };
 
 export type Read =

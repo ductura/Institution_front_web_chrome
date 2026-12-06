@@ -216,7 +216,7 @@ test("the anchored comment is shown after the server confirms and returns it", a
       element.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
     });
     const form = page.getByRole("form", { name: comments.newTitle });
-    await form.getByRole("textbox").fill(comment);
+    await form.getByRole("textbox", { name: comments.newTitle, exact: true }).fill(comment);
     await form.getByRole("button", { name: comments.newSubmit }).click();
     await expect(form.getByRole("button", { name: comments.newSubmitting })).toBeVisible();
     await expect(page.getByText(comments.empty)).toBeVisible();
