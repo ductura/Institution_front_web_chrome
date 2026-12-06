@@ -60,7 +60,8 @@ for (const width of [1440, 400]) {
           .getByRole("button", { name: "Više", exact: true }).click();
         await page.getByRole("menu", { name: "Više", exact: true }).getByRole("menuitem", { name: /^Umetni\b/u }).click();
       }
-      await page.getByRole("menuitem", { name: "Unakrsna referenca", exact: true }).click({ timeout: 5000 });
+      // The item carries its hint ("poglavlje, tablica, slika"), as the prototype's insert menu.
+      await page.getByRole("menuitem", { name: /^Unakrsna referenca/u }).click({ timeout: 5000 });
 
       const picker = page.getByRole("dialog", { name: "Unakrsna referenca", exact: true });
       await expect(picker.getByRole("heading", { name: "Prikazi" })).toBeVisible();

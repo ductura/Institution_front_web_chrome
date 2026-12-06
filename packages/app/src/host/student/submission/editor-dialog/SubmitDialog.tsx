@@ -14,7 +14,7 @@ import { useEffect, useRef, useState } from "react";
 import { goToSignIn } from "../../../../../../../src/client/api";
 import StudentStatement from "../../statement/StudentStatement";
 import type { AttachedCountRead } from "../declaration/attached-count";
-import { declarationStepText as dt } from "../declaration/messages.hr";
+import { declarationStepText as dt } from "../../submission/declaration/messages.hr";
 import type { StepPorts } from "../declaration/step-ports";
 import { useDeclarationConfirm } from "../declaration/use-declaration-confirm";
 import { serverGate, type GateRead } from "../summary/declaration-gate";

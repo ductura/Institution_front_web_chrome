@@ -45,7 +45,7 @@ test("Prikaz offers 'Prvi koraci' with its hint and opens the guide on its headi
   await guide(page).getByRole("button", { name: "Dalje" }).click();
   await expect(guide(page)).toContainText("Prvi koraci · 2 od 3");
 
-  await guide(page).getByRole("heading", { name: "Navod s @" }).press("Escape");
+  await guide(page).getByRole("heading", { name: "Naredbe s /" }).press("Escape");
   await expect(guide(page)).toHaveCount(0);
   // Seen once, it stays away by itself, but the menu still opens it.
   await page.getByRole("button", { name: "Prikaz ▾" }).click();

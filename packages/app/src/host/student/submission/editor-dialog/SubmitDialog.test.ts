@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApi } from "../../../../../../../src/client/api.ts";
 import { readDeclarationGate } from "../../../../../../../src/client/declaration.ts";
 import { createStepPorts } from "../declaration/step-ports";
-import { declarationStepText as dt } from "../declaration/messages.hr";
+import { declarationStepText as dt } from "../../submission/declaration/messages.hr";
 import { submitText as st } from "../submit/messages.hr";
 import { ASSIGNMENT, CONFIRMED, DRAFT } from "../summary/declaration-gate.fixture";
 import type { Timing } from "../submit/timing";

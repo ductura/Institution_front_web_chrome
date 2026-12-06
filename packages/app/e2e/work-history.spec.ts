@@ -157,7 +157,7 @@ test.describe("ED-16 Povijest i usporedba, stanja i ulazi", () => {
     await page.keyboard.press("Control+k");
     const palette = page.getByRole("dialog");
     await expect(palette).toBeVisible();
-    await page.keyboard.type("Povijest i usporedba");
+    await page.keyboard.type("Povijest rada");
     await page.keyboard.press("Enter");
     await expect(page.getByRole("dialog").getByRole("heading", { name: "Verzije rada (3)" })).toBeVisible();
   });
