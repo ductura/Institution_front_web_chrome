@@ -9,6 +9,8 @@ import { markOnboardingSeen, onboardingKey, onboardingSeen, opensByItself } from
 /** ED-05 (NF2-P20): the guide opens by itself this long after the work opens, as in the prototype. */
 export const ONBOARDING_DELAY_MS = 700;
 
+/** The sheet the student writes in; the guide's delay starts once it is there. */
+const EDITOR_SHEET = '.ProseMirror[contenteditable="true"]';
 export type OnboardingClose = "finish" | "skip" | "dismiss";
 
 const store = () => window.localStorage;
@@ -32,21 +34,34 @@ export function useEditorOnboarding() {
   useEffect(() => {
     let active = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let booted: MutationObserver | undefined;
     void readJournalScope().then((read) => {
       if (!active || read.kind !== "scope") return;
       const own = onboardingKey(read.scope);
       key.current = own;
       if (onboardingSeen(own, store)) return;
-      timer = setTimeout(() => {
-        if (active && !openedFromHelp.current && !onboardingSeen(own, store)) {
-          // A student already writing keeps the keyboard and the sheet: the guide comes beside it, without the scrim.
-          setBeside(!opensByItself(document.activeElement, document.body));
-          setMode("automatic");
-        }
-      }, ONBOARDING_DELAY_MS);
+      const start = () => {
+        timer = setTimeout(() => {
+          if (active && !openedFromHelp.current && !onboardingSeen(own, store)) {
+            // A student already writing keeps the keyboard and the sheet: the guide comes beside it, without the scrim.
+            setBeside(!opensByItself(document.activeElement, document.body));
+            setMode("automatic");
+          }
+        }, ONBOARDING_DELAY_MS);
+      };
+      // Prototype nf2.js afterBoot: the delay counts from the sheet being ready, not from the scope, so a slow
+      // load never lets the guide arrive before the student could start writing.
+      if (document.querySelector(EDITOR_SHEET) !== null) return start();
+      booted = new MutationObserver(() => {
+        if (document.querySelector(EDITOR_SHEET) === null) return;
+        booted?.disconnect();
+        start();
+      });
+      booted.observe(document.body, { childList: true, subtree: true });
     }).catch(() => { /* The guide remains available from Help. */ });
     return () => {
       active = false;
+      booted?.disconnect();
       clearTimeout(timer);
     };
   }, []);
