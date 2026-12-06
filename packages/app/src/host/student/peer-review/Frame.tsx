@@ -3,10 +3,9 @@
 import type { ReactNode } from "react";
 import { Card, RouteLoading } from "@ductura/ui";
 
-import { messagesHr as shell } from "../../../../../../locales/hr.ts";
-import { appHref } from "../../../../../../src/components/shell/nav";
 import { useHost } from "../../context";
-import { DeniedState, LoadAlert } from "../../states/States";
+import { LoadAlert } from "../../states/States";
+import { StudentDenied } from "../read/denied";
 
 import { peerReviewText as t } from "./messages.hr";
 import type { Read } from "./read";
@@ -37,7 +36,7 @@ export function notAnswer<T>(read: Read<T> | null, title: string, retry: () => v
 /** 403: the heading and the way back to the student's own space, instead of the page (V19, A3). */
 export function Denied() {
   const { base } = useHost();
-  return <DeniedState title={shell.access.deniedTitle} backLabel={shell.access.backToOwn} backHref={appHref(base, "/")} />;
+  return <StudentDenied base={base} />;
 }
 
 /** A text of a student as paragraphs, one per line; always text, never markup. */

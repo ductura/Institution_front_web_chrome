@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { extendedDueOf, nextOf, submitStageOf, wordCount, whenOf } from "./model";
+import { extendedDueOf, workTypeOf, nextOf, submitStageOf, wordCount, whenOf } from "./model";
 import { submitText as t } from "./messages.hr";
 
 const NOW = Date.parse("2026-11-20T10:00:00Z");
@@ -19,6 +19,12 @@ describe("submitStageOf (C-15)", () => {
     expect(extendedDueOf(body, "aaa")).toBe("2026-11-25T22:59:00Z");
     expect(extendedDueOf(body, "bbb")).toBeNull();
     expect(extendedDueOf(null, "aaa")).toBeNull();
+  });
+  it("reads the work's kind out of the assignments body, for the tag of steps 3 and 4 (E-8, E-10)", () => {
+    const body = { courses: [{ assignments: [{ id: "AAA", workType: "essay" }, { id: "bbb" }] }] };
+    expect(workTypeOf(body, "aaa")).toBe("essay");
+    expect(workTypeOf(body, "bbb")).toBeNull();
+    expect(workTypeOf(null, "aaa")).toBeNull();
   });
 });
 

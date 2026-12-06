@@ -16,7 +16,7 @@ export const submitText = {
   offlineTag: "Bez veze",
   offline: "Nema veze s poslužiteljem. Predaja traži vezu; tekst je spremljen na uređaju i šalje se čim se veza vrati.",
   loading: "Učitavam stanje rada s poslužitelja.",
-  loadError: "Stanje rada trenutačno nije moguće učitati, pa se ne vidi je li rad predan. Ako je predaja zabilježena, ovdje će stajati potvrda.",
+  loadError: "Stanje rada trenutačno nije moguće učitati, pa se ne vidi je li rad predan. Tekst rada nije zahvaćen. Prije nove predaje pokušajte ponovno: ako je predaja zabilježena, ovdje će stajati potvrda.",
   retry: "Pokušaj ponovno",
   empty: "Na poslužitelju još nema teksta ovog rada. Predaja je moguća kad tekst stigne na poslužitelj.",
   inProgress: "Predaja u tijeku…",

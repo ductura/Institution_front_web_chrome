@@ -1,4 +1,4 @@
-import { cleanLine, MAX_NOTE_LENGTH, MAX_QUESTION_LENGTH, planBody, planFromServer, planOverflow, samePlan, termId, type DraftPlan, type PlanTerm } from "./draft-model";
+import { cleanLine, MAX_NOTE_LENGTH, MAX_QUESTION_LENGTH, planBody, planFromServer, planOverflow, samePlan, sameTermEntry, termId, type DraftPlan, type PlanTerm } from "./draft-model";
 import type { PlanApi, PlanRead, PlanSnapshot, PlanVersions, PlanWrite } from "./plan-api";
 import { draftHr as text } from "./messages.hr";
 
@@ -10,9 +10,6 @@ export type PlanConflict = {
   readonly saved: string | null;
 };
 export type PlanChoices = ReadonlyMap<string, "mine" | "saved">;
-
-const sameTerm = (a: PlanTerm | undefined, b: PlanTerm | undefined) =>
-  a?.term === b?.term && a?.definition === b?.definition && a?.kind === b?.kind;
 
 /** Each field is merged independently. A change and a deletion of the same field require a choice. */
 export function mergeVersionedPlan(base: DraftPlan, local: DraftPlan, server: DraftPlan, choices?: PlanChoices) {
@@ -41,8 +38,8 @@ export function mergeVersionedPlan(base: DraftPlan, local: DraftPlan, server: Dr
   const before = termsOf(base), mine = termsOf(local), saved = termsOf(server);
   const terms: PlanTerm[] = [];
   for (const key of new Set([...saved.keys(), ...mine.keys(), ...before.keys()])) {
-    const term = choose("term", key, before.get(key), mine.get(key), saved.get(key), sameTerm,
-      (value) => value === undefined ? null : `${value.term} (${value.kind === "term" ? text.kindTerm : text.kindAbbreviation}): ${value.definition}`);
+    const term = choose("term", key, before.get(key), mine.get(key), saved.get(key), sameTermEntry,
+      (value) => value === undefined ? null : `${value.term} (${value.kind === "term" ? text.kindTerm : text.kindAbbreviation}): ${value.definition}${value.aliases?.length ? ` ${text.aliasesShown(value.aliases.join(", "))}` : ""}`);
     if (term !== undefined) terms.push(term);
   }
   return { plan: { question, purposes, terms }, conflicts };

@@ -95,7 +95,7 @@ describe("peer review in the browser", () => {
       await render(h(TasksPage, { assignmentId: A, call: apiOf({ "student.peer-review-tasks.get": () => fail(403, "forbidden") }).call }));
       expect(host.querySelector("h1")!.textContent).toBe("Nemate pristup ovom prikazu");
       expect(host.querySelectorAll("h1")).toHaveLength(1);
-      expect(text()).toContain("Natrag na moj prostor");
+      expect(text()).toContain("Natrag na moje kolegije i zadatke");
     });
     it("V19: an unavailable read is a role=alert frame with a retry link, not a button", async () => {
       await render(h(TasksPage, { assignmentId: A, call: apiOf({ "student.peer-review-tasks.get": () => fail(503, "unavailable") }).call }));

@@ -25,7 +25,16 @@ export default defineConfig({
   // Three workers leave one of the runner's four cores to `next start`.
   fullyParallel: true,
   workers: ci ? 3 : 1,
-  use: { baseURL: `http://127.0.0.1:${port}`, trace: "retain-on-failure" },
+  use: {
+    baseURL: `http://127.0.0.1:${port}`,
+    trace: "retain-on-failure",
+    // The first-visit guide of the student home (Guide.tsx) covers the page until it is closed; a spec that is
+    // not about it starts as a student who has closed it. Guide.dom.test.ts covers the guide itself.
+    storageState: {
+      cookies: [],
+      origins: [{ origin: `http://127.0.0.1:${port}`, localStorage: [{ name: "ductura.home.v1", value: JSON.stringify({ intro: "done" }) }] }],
+    },
+  },
   webServer: {
     // In CI the step Build has built the app (with the same server URL), so
     // the server only starts it; locally the build stays in the command.

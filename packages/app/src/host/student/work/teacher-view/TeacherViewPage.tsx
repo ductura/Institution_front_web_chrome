@@ -20,8 +20,10 @@ import { ShellView } from "../../../editor/shell/ShellView";
 import { DeniedState } from "../../../states/States";
 import V4Blocks from "../../../teacher/submissions/v4-view/V4Blocks";
 import { momentHr } from "../frame";
+import heading from "./heading.module.css";
 import { teacherViewText as t } from "./messages.hr";
 import { publishedDocumentIdOf, rowsOf } from "./model";
+import StudentFacts, { StudentTimeline, useStudentSummary } from "./StudentFacts";
 
 const NONE = { params: undefined, query: undefined, body: undefined } as const;
 const UNREACHED = { ok: false, status: 0 } as const;
@@ -81,6 +83,7 @@ export default function TeacherViewPage({ assignmentId: raw }: { assignmentId: s
 
   const current = loaded?.assignmentId === id ? loaded : null;
   const read = current?.work ?? null;
+  const summary = useStudentSummary(current?.reader?.documentId ?? null);
   if (id === null || read?.kind === "notFound") notFound();
   const here = appHref(base, `/rad/${id}/nastavnik`);
   const writeHref = appHref(base, `/rad/${id}`);
@@ -93,10 +96,12 @@ export default function TeacherViewPage({ assignmentId: raw }: { assignmentId: s
     </main>;
   }
   const back = <p><a href={writeHref}>{t.back}</a></p>;
+  const replayHref = appHref(base, `/rad/${id}/reprodukcija`);
   const rows = read === null ? null : rowsOf(read);
   const reader = current?.reader;
   const facts = rows === null ? null : (
     <div className="page">
+      {reader !== undefined && <StudentFacts assignmentId={id} documentId={reader.documentId} summary={summary} replayHref={replayHref} />}
       <section aria-labelledby="tv-facts">
         <h2 id="tv-facts">{t.facts}</h2>
         <dl>
@@ -123,7 +128,11 @@ export default function TeacherViewPage({ assignmentId: raw }: { assignmentId: s
   );
   if (reader !== undefined) {
     return <TeacherViewSheet key={reader.documentId} documentId={reader.documentId} session={reader.session}
-      heading={<h1>{rows?.title ?? t.title}</h1>} workspace={{ header: topBar, details: facts }}
+      heading={<><header className={heading.bar}>
+        <a className={heading.back} href={writeHref}><span aria-hidden="true">←</span>{t.back}</a>
+        <h1>{rows?.title ?? t.title}</h1>
+        <span className={heading.view}>{t.title}</span>
+      </header><StudentTimeline documentId={reader.documentId} summary={summary} replayHref={replayHref} /></>} workspace={{ header: topBar, details: facts }}
       renderV4={(document, marks) => <V4Blocks document={document} marks={marks} />} />;
   }
   const retry = <SheetRetry label={t.retry} onRetry={() => setAttempt((n) => n + 1)} />;
