@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { LIVE_SESSIONS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, ACTION_LOG, INSTITUTION_BRANDING, baseOf, crumbsOf, parentOf, internalRoute, NO_ACCESS, OPERATOR_HOME, OPERATOR_INDEX, PROBLEM_REPORTS, PAGES, pathMatches, publicPage, resolve, routeOf, shellRole, browserRoute, hostRoute } from "./routes";
+import { LIVE_SESSIONS, MOVED_FROM_OPERATOR, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, ACTION_LOG, INSTITUTION_BRANDING, baseOf, crumbsOf, parentOf, internalRoute, NO_ACCESS, OPERATOR_HOME, OPERATOR_INDEX, PROBLEM_REPORTS, PAGES, pathMatches, publicPage, resolve, routeOf, shellRole, browserRoute, hostRoute } from "./routes";
 
 describe("baseOf and routeOf", () => {
   it("serves the app under /aplikacija only (D-318)", () => {
@@ -258,29 +258,78 @@ describe("the operator's page (WEB-NUZ-OPERATER, NF-7 OA-1)", () => {
   it("is a page of the host, opened in the app, not a public page", () => {
     expect(publicPage(OPERATOR_HOME)).toBeNull();
     expect(internalRoute(`/aplikacija${OPERATOR_HOME}`, "/aplikacija")).toBe(OPERATOR_HOME);
-    // NF-7 OA-3, OA-7 and WEB-OP-SESIJE-UZIVO added the four pages shared with the administrator; nothing else is kept by account kind.
-    expect(PAGES.filter((p) => p.accounts !== undefined).map((p) => p.path)).toEqual([OPERATOR_HOME, ACTION_LOG, PROBLEM_REPORTS, INSTITUTION_BRANDING, SYSTEM_HEALTH, SYSTEM_EVENTS, SECURITY_KEY, LIVE_SESSIONS]);
+    // NF-O-STRANICE-PRAVA moved the log of actions, the problem reports and the mark to the administrator's shell;
+    // only the operator's own pages and the live sessions are kept by account kind.
+    expect(PAGES.filter((p) => p.accounts !== undefined).map((p) => p.path)).toEqual([OPERATOR_HOME, SYSTEM_HEALTH, SYSTEM_EVENTS, SECURITY_KEY, LIVE_SESSIONS]);
   });
 });
 
-describe("the log of actions, the problem reports and the live sessions (NF-7 OA-3, OA-7, WEB-OP-SESIJE-UZIVO)", () => {
+describe("the live sessions (WEB-OP-SESIJE-UZIVO)", () => {
   it("open for the operator and for the faculty's administrator, whatever the shell role", () => {
-    for (const path of [ACTION_LOG, PROBLEM_REPORTS, LIVE_SESSIONS, INSTITUTION_BRANDING]) {
-      expect(resolve(path, null, ["network_engineer"])).toMatchObject({ kind: "page", page: { path } });
-      expect(resolve(path, "admin", ["institution_admin"])).toMatchObject({ kind: "page", page: { path } });
-      expect(resolve(path, "teacher", ["teacher", "network_engineer"])).toMatchObject({ kind: "page", page: { path } });
-    }
-    expect(resolve(ACTION_LOG, null, ["network_engineer"])).toMatchObject({ page: { label: "Dnevnik radnji" } });
-    expect(resolve(PROBLEM_REPORTS, null, ["network_engineer"])).toMatchObject({ page: { label: "Prijave problema" } });
+    expect(resolve(LIVE_SESSIONS, null, ["network_engineer"])).toMatchObject({ kind: "page", page: { path: LIVE_SESSIONS } });
+    expect(resolve(LIVE_SESSIONS, "admin", ["institution_admin"])).toMatchObject({ kind: "page", page: { path: LIVE_SESSIONS } });
+    expect(resolve(LIVE_SESSIONS, "teacher", ["teacher", "network_engineer"])).toMatchObject({ kind: "page", page: { path: LIVE_SESSIONS } });
   });
 
   it("refuse a teacher, a student and an account without a kind, never leading them home", () => {
-    for (const path of [ACTION_LOG, PROBLEM_REPORTS, LIVE_SESSIONS, INSTITUTION_BRANDING]) {
-      expect(resolve(path, "teacher", ["teacher"])).toEqual({ kind: "redirect", to: NO_ACCESS });
-      expect(resolve(path, "student", ["student"])).toEqual({ kind: "redirect", to: NO_ACCESS });
-      expect(resolve(path, null, [])).toEqual({ kind: "redirect", to: NO_ACCESS });
+    expect(resolve(LIVE_SESSIONS, "teacher", ["teacher"])).toEqual({ kind: "redirect", to: NO_ACCESS });
+    expect(resolve(LIVE_SESSIONS, "student", ["student"])).toEqual({ kind: "redirect", to: NO_ACCESS });
+    expect(resolve(LIVE_SESSIONS, null, [])).toEqual({ kind: "redirect", to: NO_ACCESS });
+    expect(publicPage(LIVE_SESSIONS)).toBeNull();
+  });
+});
+
+describe("the faculty's pages that left the operator's (NF-O-STRANICE-PRAVA)", () => {
+  const MOVED = [ACTION_LOG, PROBLEM_REPORTS, INSTITUTION_BRANDING] as const;
+
+  it("live in the administrator's shell under /ustanova", () => {
+    expect(MOVED).toEqual(["/ustanova/dnevnik-radnji", "/ustanova/prijave-problema", "/ustanova/znak-ustanove"]);
+    expect(resolve(ACTION_LOG, "admin", ["institution_admin"])).toMatchObject({ kind: "page", page: { label: "Dnevnik radnji", roles: ["admin"], current: ACTION_LOG } });
+    expect(resolve(PROBLEM_REPORTS, "admin", ["institution_admin"])).toMatchObject({ kind: "page", page: { label: "Prijave problema", roles: ["admin"] } });
+    expect(resolve(INSTITUTION_BRANDING, "admin", ["institution_admin"])).toMatchObject({ kind: "page", page: { label: "Znak ustanove", roles: ["admin"] } });
+    // An account that is both keeps the administrator's shell role, so it opens them too.
+    for (const path of MOVED) expect(resolve(path, "admin", ["institution_admin", "network_engineer"])).toMatchObject({ kind: "page", page: { path } });
+  });
+
+  it("are not opened for the operator, who is led to its own home instead of a page the server refuses", () => {
+    for (const path of MOVED) {
+      expect(resolve(path, null, ["network_engineer"])).toEqual({ kind: "redirect", to: "/" });
+      expect(resolve("/", null, ["network_engineer"])).toEqual({ kind: "redirect", to: OPERATOR_HOME });
+    }
+  });
+
+  it("lead a teacher and a student home and send a signed-in account without a role to the start", () => {
+    for (const path of MOVED) {
+      expect(resolve(path, "teacher", ["teacher"])).toEqual({ kind: "redirect", to: "/nastavnik" });
+      expect(resolve(path, "student", ["student"])).toEqual({ kind: "redirect", to: "/zadaci" });
+      expect(resolve(path, null, [])).toEqual({ kind: "redirect", to: "/" });
       expect(publicPage(path)).toBeNull();
     }
+  });
+
+  it("forward the old /operater addresses to the new ones, for every account, and keep them in the app", () => {
+    expect(MOVED_FROM_OPERATOR).toEqual({
+      "/operater/dnevnik-radnji": ACTION_LOG,
+      "/operater/prijave-problema": PROBLEM_REPORTS,
+      "/operater/znak-ustanove": INSTITUTION_BRANDING,
+    });
+    for (const [old, now] of Object.entries(MOVED_FROM_OPERATOR)) {
+      for (const [role, accounts] of [["admin", ["institution_admin"]], [null, ["network_engineer"]], ["teacher", ["teacher"]], [null, []]] as const) {
+        expect(resolve(old, role, accounts)).toEqual({ kind: "redirect", to: now });
+      }
+      expect(publicPage(old)).toBeNull();
+      expect(PAGES.some((p) => p.path === old)).toBe(false);
+      expect(internalRoute(`/aplikacija${old}`, "/aplikacija")).toBe(old);
+      expect(internalRoute(old, "/aplikacija")).toBe(old);
+    }
+    // Only these three: the operator's own pages and an unknown /operater path are not forwarded.
+    expect(resolve(SYSTEM_HEALTH, null, ["network_engineer"])).toMatchObject({ kind: "page", page: { path: SYSTEM_HEALTH } });
+    expect(resolve("/operater/nepostojece", null, ["network_engineer"])).toEqual({ kind: "notFound" });
+    expect(resolve("/operater/constructor", "admin", ["institution_admin"])).toEqual({ kind: "notFound" });
+  });
+
+  it("send the administrator's /operater to the problem reports at their new address", () => {
+    expect(resolve(OPERATOR_INDEX, "admin", ["institution_admin"])).toEqual({ kind: "redirect", to: "/ustanova/prijave-problema" });
   });
 });
 

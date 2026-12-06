@@ -3,7 +3,7 @@
 import { Button, Card, DataTable, type DataTableColumn } from "@ductura/ui";
 import { useEffect, useState } from "react";
 
-import { ACTION_LOG, PROBLEM_REPORTS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH } from "../paths";
+import { SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH } from "../paths";
 import { appHref } from "@/components/index";
 import { useHost } from "../../context";
 import { pilotMetricsMessages as t } from "./messages.hr";
@@ -74,8 +74,6 @@ export function PilotMetrics() {
       <h1>{t.title}</h1>
       <p>{t.lead}</p>
       <nav aria-label={t.more}>
-        <p><a href={appHref(base, ACTION_LOG)}>{t.actionLog}</a></p>
-        <p><a href={appHref(base, PROBLEM_REPORTS)}>{t.problemReports}</a></p>
         <p><a href={appHref(base, SYSTEM_HEALTH)}>{t.systemHealth}</a></p>
         <p><a href={appHref(base, SYSTEM_EVENTS)}>{t.systemEvents}</a></p>
         <p><a href={appHref(base, SECURITY_KEY)}>{t.securityKey}</a></p>
