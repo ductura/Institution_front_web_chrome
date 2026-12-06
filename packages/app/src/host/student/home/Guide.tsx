@@ -37,7 +37,7 @@ function anchorOf(index: number): HTMLElement | null {
   if (anchor === undefined) return null;
   if (anchor.path !== undefined) {
     const links = [...document.querySelectorAll<HTMLAnchorElement>(`${RAIL} a[href]`)];
-    return links.find((link) => new URL(link.href, location.href).pathname.endsWith(anchor.path!)) ?? null;
+    return links.find((link) => link.pathname.endsWith(anchor.path!)) ?? null;
   }
   return [...document.querySelectorAll<HTMLButtonElement>("button[aria-label]")]
     .find((button) => button.getAttribute("aria-label")!.startsWith(anchor.label!)) ?? null;

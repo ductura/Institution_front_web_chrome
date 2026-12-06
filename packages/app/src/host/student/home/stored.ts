@@ -55,10 +55,11 @@ export function useOnce(name: string, reopen?: string, asked?: string | null): [
   useEffect(() => { setShow(read()[name] !== "done"); }, [name]);
   useEffect(() => {
     if (reopen === undefined) return;
-    const url = new URL(window.location.href);
-    if (!url.searchParams.has(reopen)) return;
-    url.searchParams.delete(reopen);
-    window.history.replaceState(window.history.state, "", url);
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has(reopen)) return;
+    params.delete(reopen);
+    const query = params.toString();
+    window.history.replaceState(window.history.state, "", `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`);
     setShow(true);
   }, [reopen, asked]);
   const dismiss = useCallback(() => { setShow(false); write(name, "done"); }, [name]);
