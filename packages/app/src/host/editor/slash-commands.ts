@@ -11,7 +11,8 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
 
 /** ED-94: "/fraza" opens the toolbar's Fraze dialog. */
-export type SlashCommand = "fusnota" | "ref" | "fraza";
+/** "/tablica" and "/slika" open the same dialogs as Umetni (toolbar2.js hooks.cmds), whenever Umetni would. */
+export type SlashCommand = "fusnota" | "ref" | "fraza" | "tablica" | "slika";
 export type SlashCommands = Partial<Record<SlashCommand, () => void>>;
 
 const NONE: SlashCommands = Object.freeze({});

@@ -19,6 +19,8 @@
 .item:focus-visible { outline-offset: calc(var(--focus-width) * -1); }
 .item[aria-disabled="true"] { color: var(--ink-3); cursor: not-allowed; background: transparent; }
 .item[data-danger] { color: var(--error); }
+/* Prototype `.muted` in `#pop .pad`: a line of explanation, not a command. */
+.note { padding: 8px 9px; font-size: 12px; color: var(--ink-3); }
 .separator { height: 1px; margin: 6px 4px; background: var(--rule-2); }
 /* Opens in 180 ms from the corner at the trigger (DIZAJN-PRAVILA 2/2-4, 3/1): scale from 0.95 and fade. The menu is
    unmounted on close, so there is no exit animation. Reduced motion keeps only the fade, at 100 ms at most. */

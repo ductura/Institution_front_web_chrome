@@ -22,6 +22,27 @@
   margin-top: 1rem;
 }
 
+/* Prototype .dialog (editor.css 165, 204, 205): the muted line, the step's title in the display face, the foot on the right. */
+.guide p.muted {
+  color: var(--ink-3);
+  font-size: 12px;
+}
+
+.guide h3 {
+  margin: 0 0 4px;
+  font-family: var(--ff-display, inherit);
+  font-size: 22px;
+  font-weight: 500;
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+
 .announcement {
   position: absolute;
   width: 1px;

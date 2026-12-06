@@ -15,6 +15,7 @@ import { readRevisionDue, type RevisionDueResult } from "../../../../../../src/c
 import { createTocStore, EMPTY_TOC, goToHeading } from "../../../../../editor-core/src/outline/index.ts";
 import { requestPanel } from "../../../../../../src/components/editor/layout-prefs/open-panel.ts";
 import { useLocalDocumentId, useLocalEditor, useLocalEditorIfAny, useLocalSignedOut } from "../../../../../../src/components/editor/LocalDocument.tsx";
+import { startWizardEvent } from "./chapter-menu-event";
 import { useChapterDues } from "./use-chapter-dues";
 import type { DuesApi } from "../draft-panel/chapter-dues";
 import { dueDayHr } from "../draft-panel/draft-model";
@@ -162,21 +163,31 @@ function RequirementsCard() {
 function Figures() {
   const editor = useLocalEditor();
   const { figures } = useWorkSnapshot();
-  if (figures.length === 0) return <p className={styles.muted}>{t.figures.none}</p>;
   const go = (pos: number) => {
     if (!editor || editor.isDestroyed) return;
     editor.chain().setTextSelection(Math.min(pos + 1, editor.state.doc.content.size)).scrollIntoView().focus().run();
   };
-  return (
-    <ol className={styles.list}>
-      {figures.map((f, i) => (
-        <li key={`${f.kind}-${f.pos}`} className={styles.item}>
-          <span>{t.figures[f.kind]} {i + 1}{f.text ? `, ${preview(f.text, 40)}` : ""}</span>
-          <Button tone="quiet" onClick={() => go(f.pos)}>{t.figures.go}</Button>
-        </li>
-      ))}
-    </ol>
+  // The prototype lists tables and figures first and the footnotes under their own "Fusnote" heading, each with its own empty line.
+  const visuals = figures.filter((f) => f.kind !== "footnote");
+  const notes = figures.filter((f) => f.kind === "footnote");
+  const row = (f: (typeof figures)[number], label: string) => (
+    <li key={`${f.kind}-${f.pos}`} className={styles.item}>
+      <span>{label}{f.text ? `, ${preview(f.text, 40)}` : ""}</span>
+      <Button tone="quiet" onClick={() => go(f.pos)}>{t.figures.go}</Button>
+    </li>
   );
+  return (
+    <div className={styles.stack}>
+      {visuals.length === 0 ? <p className={styles.muted}>{t.figures.noVisuals}</p> : <ol className={styles.list}>{visuals.map((f, i) => row(f, `${t.figures[f.kind]} ${i + 1}`))}</ol>}
+      <h3>{t.figures.footnotes}</h3>
+      {notes.length === 0 ? <p className={styles.muted}>{t.figures.noFootnotes}</p> : <ol className={styles.list}>{notes.map((f, i) => row(f, `${t.figures.footnote} ${i + 1}`))}</ol>}
+    </div>
+  );
+}
+
+/** Prototype rail.js `TL`: the number of stashed pieces, for the "Odloženo N" tab of layout b. */
+function useStashCount(workId: string): number {
+  return useDeviceValue("stash", workId, parseStash, [])[0].length;
 }
 
 function Stash({ workId }: Props) {
@@ -230,6 +241,7 @@ function Progress({ dueAt, now = new Date(), milestonesOf }: Due & { now?: Date;
   const start = useRef<number | null>(null);
   if (start.current === null && snap.headings.length > 0) start.current = snap.total;
   const goals = snap.headings.flatMap((h, i) => (h.id && targets.get(h.id) ? [{ h, goal: targets.get(h.id)!, words: snap.words[i] ?? 0 }] : []));
+  const goalSum = goals.reduce((a, g) => a + (g.goal.max ?? g.goal.min ?? 0), 0);
   const met = goals.filter((g) => goalStatus(g.words, g.goal) === "met").length;
   const current = snap.headings[snap.current];
   const goal = current?.id ? targets.get(current.id) : undefined;
@@ -240,6 +252,7 @@ function Progress({ dueAt, now = new Date(), milestonesOf }: Due & { now?: Date;
       <p className={styles.muted}>{t.progress.sources}: {sourceCount === null ? t.progress.sourcesUnavailable : sourceCount}</p>
       <p className={styles.muted} data-due={due === null ? undefined : ""}>{t.progress.deadline}: {due ?? t.progress.deadlineUnavailable}</p>
       {goals.length > 0 && <p>{t.progress.goals(met, goals.length)}</p>}
+      {goalSum > 0 && <p className={styles.muted}>{t.progress.goalsSum(goalSum)}</p>}
       {current && <p className={styles.muted}>{t.progress.footer(snap.words[snap.current] ?? 0, goal?.min ?? null, goal?.max ?? null)}</p>}
       <h3>{t.progress.byChapter}</h3>
       <ul className={styles.list}>
@@ -459,7 +472,7 @@ function useHelpState() {
   return { editor, help, live, current };
 }
 
-const wizardEvent = "ductura:open-start-wizard";
+const wizardEvent = startWizardEvent;
 
 /** "Započnite rad": the three-step wizard puts a skeleton into an empty work; the question stays on this device with the thread. */
 function StartWork({ workId }: Props) {
@@ -630,11 +643,12 @@ export function NotebookMount({ documentId }: { documentId: string }) {
 type SectionKey = "requirements" | "figures" | "stash" | "progress" | "deadlines" | "thread" | "history";
 
 /** The sections, keyed as the left panel expects them; "Povijest dokumenta" once the work's document is known. */
-export function leftSectionsFor(workId: string, documentId?: string, dueAt?: string | null, range?: WorkRange | null, courseWork = false): Partial<Record<SectionKey | "top" | "thesis" | "requirementsCard", ReactNode>> & Pick<LeftSections, "railTools"> {
+export function leftSectionsFor(workId: string, documentId?: string, dueAt?: string | null, range?: WorkRange | null, courseWork = false): Partial<Record<SectionKey | "top" | "thesis" | "requirementsCard", ReactNode>> & Pick<LeftSections, "railTools" | "stashCount"> {
   return {
     top: <NextStepTop workId={workId} range={range} />,
     thesis: <RailThesis workId={workId} />,
     requirementsCard: <RequirementsCard />,
+    stashCount: () => useStashCount(workId),
     railTools: ({ query, onQuery }) => <RailJump workId={workId} query={query} onQuery={onQuery} />,
     requirements: <Requirements />, figures: <Figures />, stash: <><Stash workId={workId} />{documentId ? <NotebookMount documentId={documentId} /> : null}</>,
     progress: <><WritingHelp workId={workId} range={range} nextStep={false} /><Progress dueAt={dueAt} milestonesOf={courseWork && documentId ? documentId : undefined} /></>, deadlines: <Deadlines workId={workId} documentId={documentId} dueAt={dueAt} />,

@@ -120,7 +120,7 @@ it("draws the work's name over the chapters when the text has no level 1 heading
 });
 
 // A request to reveal a section (the source notebook asks for "stash") opens its Details in layouts a and c, selects its tab in b.
-it.each(["a", "c"] as const)("layout %s: a reveal request opens the stash section's Details", (layout) => {
+it.each(["a"] as const)("layout %s: a reveal request opens the stash section's Details", (layout) => {
   const host = twoChapters();
   act(() => root!.render(<LeftPanel layout={layout} settings={null} onJump={() => undefined} sections={{ stash: <p>Izmišljena ostava</p> }} />));
   const section = host.querySelector<HTMLDetailsElement>('details[data-rail-section="stash"]')!;
@@ -129,13 +129,27 @@ it.each(["a", "c"] as const)("layout %s: a reveal request opens the stash sectio
   expect(section.open).toBe(true);
 });
 
-it.each(["a", "c"] as const)("layout %s: a reveal request draws a section the person hid, and opens it", (layout) => {
+it.each(["a"] as const)("layout %s: a reveal request draws a section the person hid, and opens it", (layout) => {
   const host = twoChapters();
   act(() => root!.render(<LeftPanel layout={layout} settings={null} onJump={() => undefined} parts={{ hideParts: ["stash"] }}
     sections={{ stash: <p>Izmišljena ostava</p> }} />));
   expect(host.querySelector('details[data-rail-section="stash"]')).toBeNull();
   act(() => { requestRevealSection("stash"); });
   expect(host.querySelector<HTMLDetailsElement>('details[data-rail-section="stash"]')?.open).toBe(true);
+});
+
+// Layout c (prototype `railC`): the lower parts are rows; a reveal request opens that part as a page with "‹ Sva poglavlja".
+it("layout c: a reveal request opens the stash as a page of its own and the back button returns to the chapters", () => {
+  const host = twoChapters();
+  act(() => root!.render(<LeftPanel layout="c" settings={null} onJump={() => undefined} sections={{ stash: <p>Izmišljena ostava</p> }} />));
+  expect(host.querySelector("[data-rail-subpage]")).toBeNull();
+  expect(host.querySelector('button[data-rail-section="stash"]')).not.toBeNull();
+  act(() => { requestRevealSection("stash"); });
+  const page = host.querySelector("[data-rail-subpage]")!;
+  expect(page.textContent).toContain("Izmišljena ostava");
+  expect(page.querySelector("h2.rsub")?.textContent).toBe(t.leftSections.stash);
+  act(() => { page.querySelector<HTMLButtonElement>("button.rback")!.click(); });
+  expect(host.querySelector("[data-rail-subpage]")).toBeNull();
 });
 
 it("layout b: a reveal request for a hidden section adds its tab and selects it", () => {

@@ -6,8 +6,9 @@
 .bar { block-size: 6px; border-radius: 3px; background: var(--rule, rgba(0, 0, 0, 0.12)); overflow: hidden; }
 .bar > span { display: block; block-size: 100%; background: var(--accent, var(--ink)); }
 .chip { display: inline-block; padding: 1px 8px; border-radius: 10px; border: 1px solid var(--rule, currentColor); font-size: 0.8125em; }
-.menuTitle { margin: 4px 6px; font-weight: 600; overflow-wrap: anywhere; }
-.menu { display: flex; flex-direction: column; gap: 2px; border: 1px solid var(--rule, rgba(0, 0, 0, 0.2)); border-radius: 6px; padding: 4px; }
+.menuTitle { margin: 0; padding: 8px 9px 0; overflow-wrap: anywhere; }
+.menu { display: flex; flex-direction: column; min-inline-size: 250px; inline-size: 311px; max-inline-size: 100%; }
+.menu > .chOpts, .menu > .rinfo { padding-inline: 9px; }
 .sheet { border-block-start: 1px solid var(--rule, rgba(0, 0, 0, 0.15)); padding-block-start: 10px; }
 .marks { display: inline-flex; align-items: center; gap: 6px; margin-inline-start: 6px; }
 .fix { color: var(--warn, currentColor); font-size: 0.8125em; }
@@ -30,6 +31,36 @@
 /* ED-CIJELI: the chapter sheet's facts (`.rinfo`): label over value, no boxes. */
 .facts { display: flex; flex-direction: column; gap: 4px; margin: 0; font-size: 0.875em; }
 .facts > div { display: flex; flex-direction: column; }
+.chOpts { display: flex; flex-direction: column; margin-block-end: 0; }
+/* Prototype `.seg` + `.rseg`: one pill track, the active segment raised inside it. */
+.seg { display: flex; background: var(--well, rgba(0, 0, 0, 0.06)); border-radius: var(--radius, 8px); padding: 2px; margin-block-end: 8px; }
+.seg > button { flex: 1; block-size: 30px; padding: 0 6px; border: 0; border-radius: var(--radius-sm, 6px); background: transparent; font: inherit; font-size: 12px; color: var(--ink-2, inherit); white-space: nowrap; cursor: pointer; }
+.seg > button[aria-pressed="true"] { background: var(--chrome, #fff); color: var(--ink, inherit); font-weight: 500; }
+.seg > button:disabled { cursor: default; }
+/* Prototype `.row.ropts`: chips at the left, the small squares at the right. */
+.ropts { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.grow { flex: 1; }
+.ropts .chip { min-block-size: 28px; }
+.chip { display: inline-flex; align-items: center; padding: 1px 9px; border-radius: 999px; border: 1px solid var(--rule-2, currentColor); background: transparent; font: inherit; font-size: 12px; color: var(--ink-2, inherit); }
+button.chip { cursor: pointer; }
+button.chip:hover { background: var(--hover, rgba(0, 0, 0, 0.05)); }
+.mini { inline-size: 26px; block-size: 26px; padding: 0; border-radius: var(--radius-sm, 6px); border: 1px solid var(--rule-2, currentColor); background: transparent; font: inherit; font-size: 14px; color: var(--ink-2, inherit); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.mini:hover:not(:disabled) { background: var(--hover, rgba(0, 0, 0, 0.05)); }
+.mini:disabled { opacity: 0.5; cursor: default; }
+.rinfo { font-size: 12px; color: var(--ink-2, inherit); margin-block-start: 8px; }
+.rwords { color: var(--ink-3, inherit); font-variant-numeric: tabular-nums; font-size: 12px; margin-block-start: 8px; }
+.rinfo > .rwords { margin-block-start: 0; }
+.rwords > span { display: inline; font-size: inherit; }
+.fl { margin-block-start: 6px; }
+.fl > b { display: block; font-weight: 600; color: var(--ink-3, inherit); font-size: 11.5px; }
+.fl > span { display: block; }
+.flOk > b { color: var(--synced, var(--ink-3, inherit)); }
+/* Prototype `#pop .mi`: a plain text row, no border. */
+.mi { display: flex; gap: 10px; justify-content: space-between; align-items: baseline; inline-size: 100%; text-align: start; padding: 7px 9px; border: 0; border-radius: var(--radius-sm, 6px); min-block-size: 34px; background: transparent; font: inherit; color: inherit; cursor: pointer; }
+.mi:hover:not(:disabled) { background: var(--hover, rgba(0, 0, 0, 0.05)); }
+.mi:disabled { opacity: 0.5; cursor: default; }
+.pad { padding: 8px 9px; }
+.dueBox { padding: 4px 9px; }
 .facts dt { font-size: 0.8125em; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-3, var(--ink-soft, inherit)); }
 .facts dd { margin: 0; }
 .facts dd[data-unavailable] { color: var(--ink-soft, inherit); }

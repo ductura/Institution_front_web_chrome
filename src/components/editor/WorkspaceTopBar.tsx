@@ -1,12 +1,13 @@
 "use client";
 
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, type MouseEvent, type ReactNode } from "react";
 
 import { useOnline } from "../../client/online-status";
 import { messagesHr as t } from "../../lib/i18n/messages.hr";
 import { appHref } from "../shell/nav";
 import type { SheetTheme } from "../../lib/ui/sheet-theme";
 import { setSheetTheme, useSheetTheme } from "../shell/useSheetTheme";
+import { requestSubmitDialog } from "./commands/submit-dialog-event";
 import { beforeCountText } from "./submission-rehearsal/declaration-gate";
 import { rehearsalMessagesHr as rehearsal } from "./submission-rehearsal/messages.hr";
 
@@ -140,6 +141,7 @@ export function WorkSubmitEntryView({
     <span className={styles.submit}>
       {/* ED-81 (NF2-P23): like the mark, under the base the app is served under. */}
       <a className={`${styles.btn} ${styles.pri}`} href={appHref(base, `/rad/${encodeURIComponent(assignmentId)}/predaja`)}
+        onClick={openSubmitDialog}
         aria-label={things === null ? t.workspace.submitWork : `${t.workspace.submitWork}: ${things}`}>
         {label}
         {count === null ? null : <>{" "}<b className={styles.count} aria-hidden="true">{count}</b><b className={styles.countN} aria-hidden="true" data-count={count} /></>}
@@ -147,6 +149,15 @@ export function WorkSubmitEntryView({
       {things === null ? null : <span className={styles.note} aria-hidden="true">{things}</span>}
     </span>
   );
+}
+
+/**
+ * ED-PREDAJA: a plain click opens the editor's submission dialog when the page holds one; a click with a
+ * modifier (new tab or window) and a page without the dialog keep the link to the submission steps.
+ */
+function openSubmitDialog(event: MouseEvent<HTMLAnchorElement>) {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  if (requestSubmitDialog()) event.preventDefault();
 }
 
 /**

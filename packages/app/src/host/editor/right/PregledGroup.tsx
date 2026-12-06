@@ -221,6 +221,7 @@ function Nacrt({ editor, doc, scope }: { editor: Editor; doc: NonNullable<Return
           </div>
         )
         : supported === false && <p role="status">{t.listenUnsupported}</p>}
+      {supported && <p>{scope.kind === "chapter" ? t.listenChapter : t.listenWork}</p>}
       {supported && <p>{t.listenLocal}</p>}
       {fallback && active && <p role="status">{t.listenVoiceFallback}</p>}
       {note && <p role="status">{note}</p>}

@@ -143,42 +143,19 @@ test('INT-03: student sinkronizira odlomke, potvrdi Izjavu i preda rad', async (
 
   const work = await test.step('Potvrda Izjave i pregled spremljenih odlomaka prije predaje', async () => {
     await dismissGuide(page);
-    // "Predaja rada" is in the top bar with its count, as in the prototype's header (nf2.js header()).
-    // The link is opened from the keyboard, as a keyboard user does.
-    await page.getByRole('banner', { name: 'Zadatak i prikaz' }).getByRole('link', { name: 'Predaja rada', exact: true }).focus();
-    await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(`${submissionPath}/izjava`);
-    await expect(page.getByRole('heading', { name: 'Izjava o korištenju generativne umjetne inteligencije', level: 1 })).toBeVisible();
-    const next = page.getByRole('button', { name: 'Dalje', exact: true });
-    await expect(next).toBeDisabled();
-    // PIL-K-IZJAVA: the declaration is filled and saved on the server before it can be confirmed.
-    await page.getByRole('link', { name: /^(Ispuni|Uredi) izjavu$/ }).click();
-    await page.getByRole('button', { name: 'Spremi izjavu' }).click();
-    await expect(page.getByText('Izjava o pomoći je spremljena na poslužitelju.')).toBeVisible();
-    const confirmBox = page.getByRole('checkbox', { name: 'Potvrđujem izjavu' });
-    await expect(confirmBox).toBeEnabled();
-    // Checked only once the server holds the confirmation (no optimistic tick).
-    await confirmBox.click();
-    await expect(confirmBox).toBeChecked();
-    await expect(next).toBeEnabled();
-    await next.click();
-    await expect(page).toHaveURL((url) => url.pathname === `${submissionPath}/pregled`);
-    await expect(page.getByRole('heading', { name: 'Prije predaje', exact: true })).toBeVisible();
-    // WEB-NF3-IZJAVA (#621): the step says when the declaration was confirmed.
-    await expect(page.getByText(/^Potvrđena \d{1,2}\. \d{1,2}\. \d{4}\./)).toBeVisible();
-    // WEB-NF3-IZJAVA (#621): with the unconfirmed local V2 (INT-14) the choice of version is made on
-    // this step; the test keeps the confirmed V<n>, and "Dalje" waits for the choice.
-    const keepConfirmedHere = page.getByRole('radio', { name: `Predaj potvrđenu verziju V${revision}`, exact: true });
-    await expect(keepConfirmedHere).toBeVisible();
-    await keepConfirmedHere.check();
-
-    // packages/app reads the server's revision on step 4 ("slanje"), where the text is submitted.
+    // ED-PREDAJA: "Predaja rada" in the top bar (the prototype's header, nf2.js header()) opens the editor's
+    // submission dialog, "Provjera", "Izjava", "Potvrda", over the same steps as /predaja (useSubmit,
+    // useDeclarationConfirm). The link is opened from the keyboard, as a keyboard user does.
+    // The dialog reads the server's revision when it opens, as step 4 ("slanje") does.
     const [opened] = await Promise.all([
       page.waitForResponse((response) => isPost(response, `${webOrigin}/api/v1/evidence/open`)
         && response.request().postDataJSON()?.assignmentId === assignmentId),
-      page.getByRole('button', { name: 'Dalje', exact: true }).click(),
+      (async () => {
+        await page.getByRole('banner', { name: 'Zadatak i prikaz' }).getByRole('link', { name: 'Predaja rada', exact: true }).focus();
+        await page.keyboard.press('Enter');
+      })(),
     ]);
-    await expect(page).toHaveURL((url) => url.pathname === `${submissionPath}/slanje`);
+    await expect(page).toHaveURL(workPath);
     await expectHttp200(opened, 'Čitanje spremljene revizije za predaju');
     const body = await opened.json();
     expect(body).toMatchObject({
@@ -190,27 +167,46 @@ test('INT-03: student sinkronizira odlomke, potvrdi Izjavu i preda rad', async (
       headSegmentHash: savedWork.headSegmentHash,
     });
 
-    // The step shows the words of the text it submits, not the text: both paragraphs are in the server's
-    // snapshot it read, and the hash of those bytes is the saved one.
+    // The dialog submits the server's snapshot it read: both paragraphs are in it, and the hash of
+    // those bytes is the saved one.
     const snapshot = Buffer.from(body.document, 'base64');
     expect(createHash('sha256').update(snapshot).digest('hex')).toBe(savedWork.documentHash);
     for (const paragraph of paragraphs) expect(snapshot.toString('utf8')).toContain(paragraph);
     expect(snapshot.toString('utf8'), 'INT-14: predaja čita potvrđeni V1, ne lokalni V2').not.toContain(UNCONFIRMED_V2);
-    await expect(page.getByRole('heading', { name: 'Predati rad?', exact: true })).toBeVisible();
+
+    // "Provjera": nothing blocks the submission, "Dalje" goes to "Izjava".
+    const check = page.getByRole('dialog', { name: 'Prije predaje', exact: true });
+    await expect(check.getByText('Ništa ne blokira predaju.')).toBeVisible();
+    await check.getByRole('button', { name: 'Dalje', exact: true }).click();
+
+    // "Izjava": sending stays closed until the server holds the confirmed declaration.
+    const declaration = page.getByRole('dialog', { name: 'Izjava', exact: true });
+    const send = declaration.getByRole('button', { name: 'Predaj rad', exact: true });
+    await expect(send).toHaveAttribute('aria-disabled', 'true');
+    // PIL-K-IZJAVA: the declaration is filled and saved on the server before it can be confirmed.
+    await declaration.getByRole('button', { name: 'Spremi izjavu' }).click();
+    await expect(declaration.getByText('Izjava o pomoći je spremljena na poslužitelju.')).toBeVisible();
+    const confirmBox = declaration.getByRole('checkbox', { name: 'Potvrđujem izjavu' });
+    await expect(confirmBox).toBeEnabled();
+    // Checked only once the server holds the confirmation (no optimistic tick).
+    await confirmBox.click();
+    await expect(confirmBox).toBeChecked();
+    await expect(send).not.toHaveAttribute('aria-disabled', 'true');
+    await send.click();
+    await expect(page.getByRole('dialog', { name: 'Predati rad?', exact: true })).toBeVisible();
     return body;
   });
 
   const receipt = await test.step('Predaja spremljene revizije i provjera Ed25519 potpisa potvrde', async () => {
-    await page.getByRole('button', { name: 'Predaj rad', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Predati rad?', exact: true });
-    // INT-16: with a newer local version the app may warn first; the test keeps the confirmed V<n>.
+    // INT-16: with the newer local version (V2) the app must name it first; the test keeps the confirmed V<n>.
     const keepConfirmed = page.getByRole('button', { name: `Predaj potvrđenu verziju V${revision}`, exact: true });
-    await keepConfirmed.waitFor({ state: 'visible', timeout: 3_000 }).then(() => keepConfirmed.click(), () => undefined);
     const [submitted] = await Promise.all([
       page.waitForResponse((response) => isPost(response, `${webOrigin}/api/v1/submission/v2`)),
       (async () => {
         await dialog.getByRole('button', { name: 'Predaj rad', exact: true }).click();
-        await keepConfirmed.waitFor({ state: 'visible', timeout: 3_000 }).then(() => keepConfirmed.click(), () => undefined);
+        await expect(keepConfirmed).toBeVisible();
+        await keepConfirmed.click();
       })(),
     ]);
     await expectHttp200(submitted, 'Predaja rada');
@@ -269,7 +265,7 @@ test('INT-03: student sinkronizira odlomke, potvrdi Izjavu i preda rad', async (
   await test.step('Ponovno otvaranje rada dopušta samo čitanje', async () => {
     await page.goto(workPath);
     await expect(page).toHaveURL(workPath);
-    await expect(statusBar.getByText('Samo za čitanje', { exact: true })).toBeVisible();
+    await expect(statusBar.getByText('Rad je predan, tekst je zaključan', { exact: true })).toBeVisible();
     await expect(editor.and(page.locator('[contenteditable="true"], [contenteditable="plaintext-only"]'))).toHaveCount(0);
 
     const stored = await page.request.get(`/api/v1/student/assignments/${assignmentId}/submission`);

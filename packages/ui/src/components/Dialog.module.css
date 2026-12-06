@@ -179,6 +179,10 @@
   background: var(--hover);
 }
 
+:global(:root[data-editor-look]) .dialog.wide[aria-modal="true"] {
+  width: min(900px, calc(100vw - 28px));
+}
+
 @media (max-width: 640px) {
   :global(:root[data-editor-look]) .dialog[aria-modal="true"] {
     inset: 16px 8px auto;
@@ -186,4 +190,9 @@
     max-height: calc(100dvh - 32px);
     font-size: 14px;
   }
+}
+
+.wide {
+  /* Marker class: the width applies in the editor look only. */
+  --dialog-wide: 1;
 }

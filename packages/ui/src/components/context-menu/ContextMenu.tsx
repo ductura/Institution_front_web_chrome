@@ -150,6 +150,8 @@ export function ContextMenu({ anchor, entries, label, followAnchor = false, onSe
       {entries.map((entry, index) =>
         entry.kind === "heading" ? (
           <div key={`h${index}`} role="presentation" className={styles.heading}>{entry.label}</div>
+        ) : entry.kind === "note" ? (
+          <div key={`n${index}`} role="none" className={styles.note}>{entry.label}</div>
         ) : entry.kind === "separator" ? (
           <div key={`s${index}`} role="separator" className={styles.separator} />
         ) : (

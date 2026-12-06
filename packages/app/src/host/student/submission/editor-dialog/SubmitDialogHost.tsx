@@ -1,0 +1,63 @@
+"use client";
+
+// ED-PREDAJA: holds the editor's submission dialog. "Predaja rada" asks through SUBMIT_DIALOG_EVENT; this
+// host takes the request (the link to /rad/<id>/predaja then does not go on), reads where the deadline
+// stands the way the steps' page does (timingForWork) and the editor's own checks from its text.
+// Without this host (another page, a submitted work) the entry stays the plain link.
+import { useEffect, useRef, useState } from "react";
+
+import { SUBMIT_DIALOG_EVENT } from "../../../../../../../src/components/editor/commands/submit-dialog-event";
+import { useLocalEditorIfAny, useLocalSubmittedIfAny } from "../../../../../../../src/components/editor/LocalDocument";
+import { submitStageOf } from "../submit/model";
+import type { Timing } from "../submit/timing";
+import { timingForWork } from "../submit/timing-for";
+import { editorChecksOf, type EditorChecks } from "./model";
+import SubmitDialog from "./SubmitDialog";
+
+export type SubmitDialogHostProps = {
+  readonly assignmentId: string;
+  readonly title: string;
+  readonly workState: string;
+  readonly dueAt: string;
+  readonly extendedDueAt: string | null;
+};
+
+type Shown = { readonly open: false } | { readonly open: true; readonly timing: Timing | null; readonly checks: EditorChecks | null };
+
+export function SubmitDialogHost({ assignmentId, title, workState, dueAt, extendedDueAt }: SubmitDialogHostProps) {
+  const editor = useLocalEditorIfAny();
+  const submitted = useLocalSubmittedIfAny();
+  const [shown, setShown] = useState<Shown>({ open: false });
+  const latest = useRef({ editor, submitted, assignmentId, workState, dueAt, extendedDueAt });
+  latest.current = { editor, submitted, assignmentId, workState, dueAt, extendedDueAt };
+  const opening = useRef(0);
+
+  useEffect(() => {
+    const take = (event: Event) => {
+      const now = latest.current;
+      if (now.submitted === true) return;
+      event.preventDefault();
+      const mine = ++opening.current;
+      let checks: EditorChecks | null = null;
+      try {
+        checks = now.editor === null ? null : editorChecksOf(now.editor.state.doc);
+      } catch {
+        checks = null;
+      }
+      setShown({ open: true, timing: null, checks });
+      void timingForWork(now.assignmentId, now.workState, now.dueAt, now.extendedDueAt).then(
+        (timing) => { if (mine === opening.current) setShown((was) => (was.open ? { ...was, timing } : was)); },
+        () => { if (mine === opening.current) setShown((was) => (was.open ? { ...was, timing: { kind: "unavailable" } } : was)); },
+      );
+    };
+    document.addEventListener(SUBMIT_DIALOG_EVENT, take);
+    return () => document.removeEventListener(SUBMIT_DIALOG_EVENT, take);
+  }, []);
+
+  const close = () => { opening.current += 1; setShown({ open: false }); };
+  const stage = submitStageOf(workState, dueAt, extendedDueAt, Date.now());
+  return (
+    <SubmitDialog assignmentId={assignmentId} title={title} stage={stage} dueAt={dueAt} open={shown.open}
+      timing={shown.open ? shown.timing : null} checks={shown.open ? shown.checks : null} onClose={close} />
+  );
+}

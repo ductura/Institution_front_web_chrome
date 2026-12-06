@@ -24,6 +24,8 @@ export const chapterHintsHr = {
   all: (n: number) => `Sve napomene (${n})`,
   more: (n: number) => `Još ${n}`,
   jump: "Idi na mjesto u tekstu",
+  // prototype right.js 133: the empty line under "Za pogledati u tekstu".
+  none: "Nema napomena.",
   // prototype right.js 107: opens Pregled with the scope on the whole work.
   wholeWork: "Provjere cijelog rada i pravila",
 } as const;

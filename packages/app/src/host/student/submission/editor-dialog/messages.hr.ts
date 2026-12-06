@@ -1,0 +1,23 @@
+// ED-PREDAJA: the prototype's submission dialog in the editor (docs/prototip/editor/app.js, `submit`),
+// in its own words; what the app says otherwise (the declaration, PD-3, the outcomes) comes from the steps.
+export const editorSubmitText = {
+  steps: ["Provjera", "Izjava", "Potvrda"],
+  stepsLabel: "Koraci predaje",
+  stepOf: "Korak {n} od 3: {name}",
+  checkTitle: "Prije predaje",
+  blocked: "Predaja je blokirana.",
+  blockedRest: "Riješite označeno pa pokušajte ponovno.",
+  nothingBlocks: "Ništa ne blokira predaju.",
+  warningsDontBlock: "Upozorenja ne blokiraju predaju.",
+  blocks: "Blokira predaju: ",
+  warns: "Upozorenje: ",
+  cancel: "Odustani",
+  next: "Dalje",
+  back: "Natrag",
+  declarationTitle: "Izjava",
+  tools: "Alati",
+  authorship: "Autorstvo",
+  places: "Mjesta ostavljena za kasnije: {count}",
+  placesDetail: "Ne zaustavljaju predaju. Prvo: {first}",
+  placesDetailNone: "Ne zaustavljaju predaju.",
+} as const;

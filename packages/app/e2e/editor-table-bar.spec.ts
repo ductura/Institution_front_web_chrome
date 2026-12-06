@@ -1,4 +1,4 @@
-// ED-CIJELI (C-60): tables in the student editor (a work in the new document form, v4). "Umetni, Tablica…" inserts a table
+// ED-CIJELI (C-60): tables in the student editor (a work in the new document form, v4). "Umetni, Tablica" inserts a table
 // from the dialog; while a table is selected the cell bar ("Uređivanje tablice") adds a row and merges cells; a click on
 // a cell chooses it, shift plus click extends the rectangle. Every value is invented; evidence/open is answered with
 // the shared v4 fixture as in editor-cross-reference.spec.ts.
@@ -54,14 +54,14 @@ const rowsOf = (page: Page, tableIndex: number) => page.locator('[data-atom="tab
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
-test("Umetni, Tablica… inserts a table, and the cell bar adds a row to it", async ({ page }) => {
+test("Umetni, Tablica inserts a table, and the cell bar adds a row to it", async ({ page }) => {
   const editor = await openWork(page);
   const tables = editor.locator('[data-atom="table"]');
   await expect(tables).toHaveCount(1);
 
   await editor.locator("p").first().click();
   await page.locator('[data-editor-chrome] button[data-tool="insert"]').click();
-  await page.getByRole("menuitem", { name: "Tablica…", exact: true }).click();
+  await page.getByRole("menuitem", { name: /^Tablica\b/u }).click();
   const dialog = page.getByRole("dialog", { name: "Tablica", exact: true });
   await dialog.getByLabel("Naslov (ide iznad prikaza)").fill("Izmišljena tablica mlinova");
   await dialog.locator("[data-table-cells]").fill("Mlin | Godina\nIzmišljeni mlin | 1901");

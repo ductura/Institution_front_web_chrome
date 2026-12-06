@@ -3,6 +3,7 @@
 // device's journal (meta.state CONFLICT), as a refused commit leaves it.
 import { axe, hiddenFocus, setTheme } from "./a11y/check";
 
+import { skipGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
 
 const ID = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c51";
@@ -31,12 +32,14 @@ async function openConflict(page: Page) {
   await page.goto(PATH);
   const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
   await expect(editor).toBeVisible({ timeout: 20_000 });
+  await skipGuide(page);
   await editor.focus();
   await page.keyboard.press("Control+End");
   await page.keyboard.type(` ${SENTENCE}`);
   await expect.poll(() => page.evaluate(markJournal, { state: "CONFLICT" }), { timeout: 15_000 }).toBeGreaterThan(0);
   await page.reload();
   await expect(notice(page)).toBeVisible({ timeout: 20_000 });
+  await skipGuide(page);
 }
 
 /** In the page: sets the given fields on every work row of every journal; how many rows it set. */

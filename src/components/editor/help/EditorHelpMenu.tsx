@@ -34,16 +34,20 @@ export function EditorHelpMenu({ onSelect, guideTarget }: { onSelect: (view: Edi
   }, [onboarding.openFromHelp]);
   const t = editorOnboardingMessages[onboarding.locale];
   const guide = { key: "onboarding", label: t.title, checked: false, role: "menuitem" } as const;
+  // Prototype nf2.js afterBoot: the first open of a work shows the guide itself as a dialog after 700 ms. A student who
+  // is already writing (onboarding.beside) keeps the short notice beside the sheet, so the guide never takes their keyboard.
+  const modal = onboarding.mode === "help" || (onboarding.mode === "automatic" && !onboarding.beside);
   const guidePanel = (
-    <div className={onboarding.mode === "help" ? `${styles.guideAnchor} ${styles.guideOpen}` : styles.guideAnchor} data-guide="">
-      <EditorOnboarding locale={onboarding.locale} mode={onboarding.mode} onExpand={onboarding.openFromHelp} onClose={(how) => {
+    <div className={modal ? `${styles.guideAnchor} ${styles.guideOpen}` : styles.guideAnchor} data-guide="">
+      <EditorOnboarding locale={onboarding.locale} mode={modal && onboarding.mode !== null ? "help" : onboarding.mode} onExpand={onboarding.openFromHelp} onClose={(how) => {
         onboarding.close(how);
         const trigger = menu.current?.querySelector<HTMLButtonElement>("button");
         if (trigger?.getClientRects().length) trigger.focus();
         else {
-          const fallback = menu.current?.closest("[data-student-tools]")?.querySelector<HTMLButtonElement>(
-            menu.current.closest("[popover]") ? '[data-toolbar-action="more"]' : '[data-tool="view"]',
-          );
+          // The help menu may sit in "⋯" or under Prikaz, and the prototype look hides the Prikaz button: the first visible one.
+          const tools = menu.current?.closest("[data-student-tools]");
+          const order = menu.current?.closest("[popover]") ? ['[data-toolbar-action="more"]', '[data-tool="view"]'] : ['[data-tool="view"]', '[data-toolbar-action="more"]'];
+          const fallback = order.map((selector) => tools?.querySelector<HTMLButtonElement>(selector)).find((button) => button?.getClientRects().length);
           fallback?.focus();
         }
       }} />
@@ -58,6 +62,7 @@ export function EditorHelpMenu({ onSelect, guideTarget }: { onSelect: (view: Edi
           return "close-return";
         }} />
     </div>
-    {guideTarget ? createPortal(guidePanel, guideTarget) : guidePanel}
+    {/* Prototype #dlg: the guide as a dialog dims the whole page, the top bar too, so it leaves the toolbar's stacking context. */}
+    {modal && typeof document !== "undefined" ? createPortal(guidePanel, document.body) : guideTarget ? createPortal(guidePanel, guideTarget) : guidePanel}
   </>;
 }

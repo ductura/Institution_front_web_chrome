@@ -75,7 +75,7 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
       !state.editable || !(tool.enabled?.(state) ?? true),
     )),
     ...BLOCK_STYLES.map((style) => action(style.key, style.label, edit(() => style.run(editor)), undefined, !state.editable)),
-    action("toQuote", t.toolbar.convertItems.toQuote, edit(() => convertBlock(editor, "quote")), text.selectedText,
+    action("toQuote", text.toQuote, edit(() => convertBlock(editor, "quote")), text.selectedText,
       !state.editable || editor.state.selection.empty),
     // ED-CIJELI (toolbar2.js CMD: stash, toFn, t2Clean): the selection actions of the bubble, and "Čisti tekst".
     action("stash", text.stash, later(edit(() => { requestSelectionAction("stash"); })), text.selectedText, !state.editable || !selected),
@@ -110,33 +110,33 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
     action("prevChange", text.prevChange, later(() => { requestToolbarAction("prevChange"); }), text.changeHint, !toolbarActionOffered("prevChange")),
     // toolbar2.js CMD: these need host state the palette cannot reach (comments card, sheet store, speech control); listed disabled with the reason.
     // ED-CIJELI: the comments card steps; it takes the request even if its group is only now opening.
-    action("nextComment", text.nextComment, later(() => { requestPanel("comments"); requestCommentStep(1); })),
-    action("prevComment", text.prevComment, later(() => { requestPanel("comments"); requestCommentStep(-1); })),
-    action("sheetToc", text.sheetToc, later(() => { requestToolbarAction("sheetToc"); }), undefined, !toolbarActionOffered("sheetToc")),
+    action("nextComment", text.nextComment, later(() => { requestPanel("comments"); requestCommentStep(1); }), text.commentStepHint),
+    action("prevComment", text.prevComment, later(() => { requestPanel("comments"); requestCommentStep(-1); }), text.commentStepHint),
+    action("sheetToc", text.sheetToc, later(() => { requestToolbarAction("sheetToc"); }), text.sheetTocHint, !toolbarActionOffered("sheetToc")),
     action("dictate", text.dictate, later(edit(() => { requestToolbarAction("dictate"); })), text.dictateHint,
       !state.editable || !toolbarActionOffered("dictate")),
-    action("hole", t.toolbar.insertItems.hole, edit(() => insertHole(editor)), undefined, !state.editable),
+    action("hole", t.toolbar.insertItems.hole, edit(() => insertHole(editor)), text.holeHint, !state.editable),
     action("copy", text.copyWork, () => { void copyText(editor); }),
-    action("cite", t.toolbar.insertItems.cite, edit(() => insertSourceAction(editor, "cite")), "@", !state.editable),
-    action("newSource", t.toolbar.insertItems.newSource, edit(() => insertSourceAction(editor, "newSource")), undefined, !state.editable),
-    ...(["table", "image"] as const).map((key) => action(key, t.toolbar.insertItems[key], later(tools?.[key]))),
-    action("footnote", t.toolbar.insertItems.footnote, later(offered.fusnota), "/fusnota", !state.editable || !offered.fusnota),
-    action("xref", t.toolbar.insertItems.xref, later(offered.ref), "/ref", !state.editable || !offered.ref),
+    action("cite", t.toolbar.insertItems.cite, edit(() => insertSourceAction(editor, "cite")), text.citeHint, !state.editable),
+    action("newSource", t.toolbar.insertItems.newSource, edit(() => insertSourceAction(editor, "newSource")), text.newSourceHint, !state.editable),
+    ...(["table", "image"] as const).map((key) => action(key, t.toolbar.insertItems[key], later(tools?.[key]), text.insertHint)),
+    action("footnote", t.toolbar.insertItems.footnote, later(offered.fusnota), text.insertHint, !state.editable || !offered.fusnota),
+    action("xref", t.toolbar.insertItems.xref, later(offered.ref), text.insertHint, !state.editable || !offered.ref),
     // ED-122: Fraza opens "Fraze" through "/fraza" (ED-94), whenever the toolbar offers it.
-    action("phrase", t.toolbar.insertItems.phrase, later(offered.fraza), "/fraza", !state.editable || !offered.fraza),
+    action("phrase", text.phrase, later(offered.fraza), text.phraseHint, !state.editable || !offered.fraza),
     // A comment stands on the selected text, as the selection bubble's Komentar.
-    action("comment", text.comment, edit(() => { requestPanel("comments"); askComment(""); }), text.selectedText,
+    action("comment", text.comment, edit(() => { requestPanel("comments"); askComment(""); }), text.commentHint,
       !state.editable || !selected),
     action("focus", text.focus, () => requestFocusMode(), "Ctrl+."),
     action("outline", text.outline, () => requestStructureRail(), "Ctrl+\\"),
-    action("docx", t.toolbar.exportItems.docx, later(tools?.docx)),
+    action("docx", t.toolbar.exportItems.docx, later(tools?.docx), text.docxHint),
     action("importText", "Uvoz postojećeg teksta", later(edit(() => { requestImportText(); })), undefined, !state.editable),
     // ED-60: the file import, the same item as in Umetni, also where the toolbar is folded on a phone.
     ...(dialogOffered("import") ? [action("importFile", "Uvezi tekst iz datoteke", later(() => { requestDialog("import"); }), undefined, !state.editable)] : []),
     // toolbar2.js CMD (tbTab): the side bar's groups, one entry each, also for a submitted work.
     ...([["sources", text.tabSources], ["comments", text.tabComments], ["review", text.tabReview], ["work", text.tabWork], ["assistant", text.tabAssistant]] as const)
       .map(([group, label]) => action(`tab:${group}`, label, later(() => { requestPanel(group); }), text.sidebar)),
-    action("print", t.toolbar.exportItems.print, () => { askPrintPreview(); }),
+    action("print", t.toolbar.exportItems.print, () => { askPrintPreview(); }, text.printHint),
   ];
   return [
     // ED-46 (P2-18): a submitted work lists only what it still allows, not a page of disabled writing tools.

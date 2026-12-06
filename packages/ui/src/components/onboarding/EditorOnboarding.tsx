@@ -30,6 +30,7 @@ export function EditorOnboarding({ locale, mode, onClose, onExpand }: Props) {
   const last = step === t.steps.length - 1;
   const progress = t.progress.replace("{step}", String(step + 1)).replace("{total}", String(t.steps.length));
   const notice = mode === "automatic" && !expanded;
+  const dialog = mode === "help";
 
   // NF2-P20: focus goes to the heading when the guide is asked for; the notice that comes by itself
   // never takes the keyboard from the student (EDF-2, P3).
@@ -59,36 +60,48 @@ export function EditorOnboarding({ locale, mode, onClose, onExpand }: Props) {
     onClose(how);
   }
 
+  // Prototype nf2.js 311: the guide names itself in the muted line and puts the focus on the step's title.
+  const line = `${t.duration} · ${t.title} · ${progress}`;
   return <>
     <div aria-live="polite" aria-atomic="true" className={styles.announcement} lang={locale}>
       {mode && (notice ? `${t.title}. ${t.notice}` : `${step === 0 ? `${t.title}. ${t.duration}. ` : ""}${progress}. ${title}. ${description}`)}
     </div>
-    {mode && <section className={notice ? `${styles.guide} ${styles.notice}` : styles.guide} lang={locale} aria-labelledby={id} onKeyDown={(event) => {
+    {mode && <section className={notice ? `${styles.guide} ${styles.notice}` : styles.guide} data-editor-onboarding={notice ? "notice" : "guide"} lang={locale} aria-labelledby={notice ? id : undefined} aria-label={notice ? undefined : t.title}
+      /* Prototype #dlg .dialog: the guide asked for is a modal dialog, so Tab stays inside it. */
+      role={dialog ? "dialog" : undefined} aria-modal={dialog || undefined} onKeyDown={(event) => {
       if (event.key === "Escape") {
         event.stopPropagation();
         close("dismiss");
       }
+      if (event.key === "Tab" && dialog) {
+        const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")];
+        const edge = event.shiftKey ? buttons[0] : buttons[buttons.length - 1];
+        if (event.target === edge || (event.shiftKey && event.target === heading.current)) {
+          event.preventDefault();
+          (event.shiftKey ? buttons[buttons.length - 1] : buttons[0])?.focus();
+        }
+      }
     }}>
-      <h2 id={id} ref={heading} tabIndex={-1}>{t.title}</h2>
       {notice ? <>
+        <h2 id={id}>{t.title}</h2>
         <p>{t.notice}</p>
         <div className={styles.actions}>
           <Button onClick={() => (onExpand ? onExpand() : setExpanded(true))}>{t.show}</Button>
           <Button tone="quiet" onClick={() => close("skip")}>{t.skip}</Button>
         </div>
       </> : <>
-        <p>{t.duration}. {progress}</p>
-        <h3>{title}</h3>
+        <p className={styles.muted}>{line}</p>
+        <h3 ref={heading} tabIndex={-1}>{title}</h3>
         <p>{description}</p>
-        <div className={styles.actions}>
-          <Button tone="quiet" disabled={step === 0} onClick={() => {
+        <div className={styles.foot}>
+          {step > 0 && <Button tone="secondary" onClick={() => {
             if (step === 1) next.current?.focus();
             setStep(step - 1);
           }}>
             {t.previous}
-          </Button>
+          </Button>}
+          <Button tone="secondary" onClick={() => close("skip")}>{t.skip}</Button>
           <Button ref={next} onClick={last ? () => close("finish") : () => setStep(step + 1)}>{last ? t.finish : t.next}</Button>
-          <Button tone="quiet" onClick={() => close("skip")}>{t.skip}</Button>
         </div>
       </>}
     </section>}

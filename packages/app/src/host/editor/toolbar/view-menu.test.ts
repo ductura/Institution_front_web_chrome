@@ -18,8 +18,8 @@ const memory = () => {
 
 describe("Prikaz: Ljuska", () => {
   it("ticks the shell's theme the page carries", () => {
-    expect(shellItems("dark").map((i) => i.label)).toEqual(["✓ Tamna ljuska", "Svijetla ljuska"]);
-    expect(shellItems("light").map((i) => i.label)).toEqual(["Tamna ljuska", "✓ Svijetla ljuska"]);
+    expect(shellItems("dark").map((i) => i.label)).toEqual(["✓ Tamna", "Svijetla"]);
+    expect(shellItems("light").map((i) => i.label)).toEqual(["Tamna", "✓ Svijetla"]);
   });
 
   it("reads the theme from <html>, else from the browser, else dark", () => {
@@ -47,13 +47,14 @@ describe("Prikaz: Ljuska", () => {
 });
 
 describe("Prikaz: Struktura rada i Čisti tekst (EDI-R17)", () => {
-  it("lists both as live items, not pending, beside ED-71's Sadržaj na listu and Prvi redovi", async () => {
+  it("lists them in the prototype's order: Sadržaj na listu, Struktura rada, Način fokusa, Čisti tekst", async () => {
     const { viewItems } = await import("./view-menu");
     expect(viewItems(false).map((i) => [i.id, i.label, i.disabled])).toEqual([
       ["viewToc", "Sadržaj na listu", undefined], ["structure", "Struktura rada", undefined],
-      ["cleanText", "Čisti tekst (bez savjeta)", undefined], ["viewFirstLines", "Prvi redovi", undefined],
+      ["viewFocus", "Način fokusa", undefined], ["cleanText", "Čisti tekst", undefined],
     ]);
-    expect(viewItems(true)[2]?.label).toBe("✓ Čisti tekst (bez savjeta)");
+    // The label flips with the state, as the prototype's t2Clean does; no tick.
+    expect(viewItems(true)[3]?.label).toBe("Prikaži savjete");
   });
 
   it("names the keys of Struktura rada and Čisti tekst beside them, as the prototype's Prikaz does (ED-CIJELI)", async () => {
@@ -61,6 +62,13 @@ describe("Prikaz: Struktura rada i Čisti tekst (EDI-R17)", () => {
     const hints = Object.fromEntries(viewItems(false).map((i) => [i.id, i.hint]));
     expect(hints.structure).toBe("Ctrl+\\");
     expect(hints.cleanText).toBe("Ctrl+Alt+H");
+    expect(hints.viewFocus).toBe("Ctrl+.");
+  });
+
+  it("offers the sheet as Bijeli and Tamni, the kept one ticked", async () => {
+    const { sheetItems } = await import("./view-menu");
+    expect(sheetItems("light").map((i) => [i.id, i.label])).toEqual([["light", "✓ Bijeli"], ["dark", "Tamni"]]);
+    expect(sheetItems("dark").map((i) => i.label)).toEqual(["Bijeli", "✓ Tamni"]);
   });
 
   it("ticks Sadržaj na listu only while the box is on the sheet (ED-71)", async () => {

@@ -54,12 +54,6 @@ export function ChapterHelp(props: ChapterHelpProps) {
         <Select label={t.roleLabel} value={role} options={ROLE_KEYS.map((k) => ({ value: k, label: t.roles[k] }))}
           onChange={(e) => { if (isRole(e.target.value)) props.onRole(e.target.value); }} />
       )}
-      {top && (
-        <Details summary={agg.words < 30 && plan.length === 0 ? t.recSummary : t.recSummaryOpen} open={agg.words < 30 && plan.length === 0 ? true : undefined}>
-          <p>{t.recIntro(t.roles[role])}</p>
-          <ul>{t.rec[role].map((line) => <li key={line}>{line}</li>)}</ul>
-        </Details>
-      )}
       {ready && items.length > 0 ? (
         <div data-observations="">
           <b>{t.observationsTitle}</b>
@@ -67,7 +61,14 @@ export function ChapterHelp(props: ChapterHelpProps) {
           <small className={styles.muted}>{t.source}</small>
         </div>
       ) : agg.words > 0 ? <p className={styles.muted}>{t.observationsLater}</p> : null}
-      {editable && agg.words > 0 && top && <Button tone="quiet" onClick={() => setReview(true)}>{t.review.open}</Button>}
+      {top && (
+        <Details summary={agg.words < 30 && plan.length === 0 ? t.recSummary : t.recSummaryOpen} open={agg.words < 30 && plan.length === 0 ? true : undefined}>
+          <p>{t.recIntro(t.roles[role])}</p>
+          <ul>{t.rec[role].map((line) => <li key={line}>{line}</li>)}</ul>
+        </Details>
+      )}
+      {editable && agg.words > 0 && top && <button type="button" data-chapter-review="" onClick={() => setReview(true)}>{t.review.open}</button>}
+      {top && <div data-chapter-mentor=""><b>{t.chapter.mentor}</b><span>{t.chapter.mentorUnavailable}</span></div>}
 
       {top && (
         <Details summary={t.chapter.plan(plan.length)}>
@@ -81,7 +82,7 @@ export function ChapterHelp(props: ChapterHelpProps) {
       )}
 
       {top && (
-        <Details summary={t.chapter.tasks(open.length)}>
+        <Details summary={t.chapter.tasks(open.length, (notes.todos[chapterId] ?? []).length)}>
           <ul className={styles.list}>{(notes.todos[chapterId] ?? []).map((todo) => (
             <li key={todo.id}>
               <label><input type="checkbox" checked={todo.done} disabled={!editable} onChange={(e) => props.onTodoDone(todo.id, e.target.checked)} /> <span className={todo.done ? styles.done : undefined}>{todo.text}</span></label>
@@ -97,7 +98,6 @@ export function ChapterHelp(props: ChapterHelpProps) {
           {sourceLabels === null ? <p>{t.chapter.pendingUnavailable}</p> : sourceLabels.length === 0 ? <p>{t.chapter.noSources}</p> : <p>{sourceLabels.join(", ")}</p>}
         </Details>
       )}
-      {top && <p className={styles.muted}>{t.chapter.mentorUnavailable}</p>}
 
       <Dialog open={review} title={t.review.title} onClose={() => setReview(false)} actions={(
         <>

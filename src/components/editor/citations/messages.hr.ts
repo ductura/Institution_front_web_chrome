@@ -12,7 +12,7 @@ export const citationMessagesHr = {
   review: "Za provjeru",
   reviewCount: "{count} za provjeru",
   reviewEmpty: "Nema mjesta za provjeru.",
-  reviewIntro: "Mjesta koja ste ostavili za poslije.",
+  reviewIntro: "Mjesta koja ste ostavili za poslije. Rad se ne može predati dok ih ne riješite.",
   chapter: "Poglavlje {number}",
   beforeChapter: "Prije prvog poglavlja",
   close: "Zatvori",

@@ -13,19 +13,21 @@
 // note: its role, "Što ovdje ide", what the text shows, the review that marks
 // it "gotovo", the plan, own tasks and the sources it cites.
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { Button, Popover, Select, TextArea, TextField } from "@ductura/ui";
+import { Button, Popover, TextArea, TextField } from "@ductura/ui";
 
 import { createTocStore, EMPTY_TOC, goToHeading, headingPosition, moveChapterInEditor } from "../../../../../editor-core/src/outline/index.ts";
 import { useLocalDocumentId, useLocalEditor } from "../../../../../../src/components/editor/LocalDocument.tsx";
 import { DUE_DAY_MAX, DUE_DAY_MIN, dueDayHr, validDueDay } from "../draft-panel/draft-model";
 import { requestPanel } from "../../../../../../src/components/editor/layout-prefs/open-panel.ts";
+import { addSubheading, subtreeEnd } from "./chapter-actions";
 import { ChapterHelp } from "../assist/ChapterHelp";
 import { ChapterLength } from "../chapter-length/ChapterLength";
 import { chapterLengthHr as lengthHr } from "../chapter-length/messages.hr";
 import { useChapterTargets } from "../chapter-length/use-chapter-targets";
 import { askComment } from "../comments/ask-comment";
-import { loadNotes, notesKey, openTodos, saveNotes, withPlan, withRole, withTodoAdded, withTodoDone, withTodoRemoved, type NoteStorage, type WorkNotes } from "../assist/work-notes";
+import { loadNotes, notesKey, saveNotes, withPlan, withRole, withTodoAdded, withTodoDone, withTodoRemoved, type NoteStorage, type WorkNotes } from "../assist/work-notes";
 import { EMPTY_HELP, helpDocumentOf } from "./chapter-help";
+import { useChapterFixes } from "./chapter-fixes";
 import { onChapterMenuRequest } from "./chapter-menu-event";
 import { CHAPTER_STATES, defaultState, parseStates, parseTextMap, parseThread, EMPTY_THREAD, withText, type ChapterState } from "./left-model";
 import { leftHr as t } from "./messages.hr";
@@ -64,6 +66,8 @@ export function ChapterPanel({ workId }: { workId: string }) {
   const [message, setMessage] = useState("");
   const [menu, setMenu] = useState(false);
   const [confirm, setConfirm] = useState(false);
+  // The deadline field opens from the "rok" chip (prototype: the chip is the control), not always.
+  const [dueOpen, setDueOpen] = useState(false);
   const sheetBox = useRef<HTMLDivElement>(null);
   // What the menu stands beside (the Popover's anchor): the "…" it was asked from, else this sheet.
   const menuAnchor = useRef<HTMLElement | null>(null);
@@ -73,7 +77,7 @@ export function ChapterPanel({ workId }: { workId: string }) {
     setMenu(true);
     setConfirm(false);
   }), []);
-  const closeMenu = () => { setMenu(false); setConfirm(false); };
+  const closeMenu = () => { setMenu(false); setConfirm(false); setDueOpen(false); };
   // The Popover does not move the focus in, and it stands after the whole outline in the tab order: on opening, the focus goes
   // to the menu's first action, so a keyboard user is in it at once. When the menu closes with the focus nowhere (an action
   // that closed it, or its own button removed), the focus goes back to the "…" it was opened from.
@@ -91,7 +95,7 @@ export function ChapterPanel({ workId }: { workId: string }) {
   const entry = toc.entries.find((e) => e.key === key);
   const index = toc.entries.findIndex((e) => e.key === key);
   const live = useEditorRead(editor, (i) => i.isEditable, false);
-  const help = useEditorRead(editor, (i) => helpDocumentOf(i.getJSON()), EMPTY_HELP);
+  const helpDoc = useEditorRead(editor, (i) => helpDocumentOf(i.getJSON()), EMPTY_HELP);
   const [workNotes, setWorkNotes] = useState<WorkNotes>(() => loadNotes(noteStorage(), workId));
   const keepNotes = (next: WorkNotes) => { setWorkNotes(next); if (saveNotes(noteStorage(), workId, next)) announceDeviceChange(notesKey(workId)); };
   // "Prikaži samo ovo poglavlje" lives while this sheet is open; closing it shows the whole work again.
@@ -100,6 +104,7 @@ export function ChapterPanel({ workId }: { workId: string }) {
     editor.registerPlugin(onlyChapterPlugin());
     return () => { if (!editor.isDestroyed) editor.unregisterPlugin(ONLY_CHAPTER_KEY); };
   }, [editor]);
+  const fixes = useChapterFixes(editor, workId, entry && editor && !editor.isDestroyed ? headingPosition(editor.state, entry.key) : null, menu);
   const onlyKey = useEditorRead<string | null>(editor, (i) => onlyChapterKey(i.state), null);
 
   const onlyTitle = onlyKey === null ? null : toc.entries.find((e) => e.key === onlyKey)?.title ?? "";
@@ -117,8 +122,7 @@ export function ChapterPanel({ workId }: { workId: string }) {
   const words = snap.words[index] ?? 0;
   const state: ChapterState = states[entry.key] ?? defaultState(words);
   const pos = headingPosition(editor.state, entry.key);
-  const citeCount = help.chapters.find((c) => c.id === entry.key)?.cites ?? null;
-  const openCount = openTodos(workNotes, entry.key).length;
+  const citeCount = helpDoc.chapters.find((c) => c.id === entry.key)?.cites ?? null;
   const due = duesApi.dues[entry.key] ?? null;
   const dueText = due === null ? null : dueDayHr(due);
   const saveDue = async (day: string) => {
@@ -136,14 +140,6 @@ export function ChapterPanel({ workId }: { workId: string }) {
       : direction === "up" ? t.chapter.alreadyFirst : t.chapter.alreadyLast);
   };
   const heading = () => (pos === null ? null : editor.state.doc.nodeAt(pos));
-  const subtreeEnd = (from: number, level: number) => {
-    let end = editor.state.doc.content.size;
-    let found = false;
-    editor.state.doc.forEach((node, offset) => {
-      if (!found && offset > from && node.type.name === "heading" && Number(node.attrs.level) <= level) { end = offset; found = true; }
-    });
-    return end;
-  };
   const setLevel = (delta: number) => {
     const node = heading();
     if (!node || pos === null) return;
@@ -155,9 +151,7 @@ export function ChapterPanel({ workId }: { workId: string }) {
   const addSub = () => {
     const node = heading();
     if (!node || pos === null) return;
-    const level = Math.min(3, Number(node.attrs.level) + 1);
-    const end = subtreeEnd(pos, Number(node.attrs.level));
-    editor.chain().insertContentAt(end, { type: "heading", attrs: { level } }).setTextSelection(end + 1).focus().run();
+    addSubheading(editor, pos, Number(node.attrs.level));
     setMenu(false);
   };
   const rename = () => {
@@ -178,76 +172,110 @@ export function ChapterPanel({ workId }: { workId: string }) {
   const remove = () => {
     const node = heading();
     if (!node || pos === null) return;
-    editor.chain().deleteRange({ from: pos, to: subtreeEnd(pos, Number(node.attrs.level)) }).focus().run();
+    editor.chain().deleteRange({ from: pos, to: subtreeEnd(editor, pos, Number(node.attrs.level)) }).focus().run();
     setConfirm(false);
     setMenu(false);
   };
 
+  const dueChip = due !== null ? t.chapter.dueChip(dueText ?? due) : duesApi.state === "loading" ? t.chapter.dueChipWait
+    : duesApi.state === "ready" ? t.chapter.dueChipNone : t.chapter.dueChipUnavailable;
+  const goal = targets.get(entry.key);
+  // Prototype `chOpts`: the status as one pill track, then one row: the chips at the left, the small ↑ ↓ squares at the right.
+  const options = (
+    <div className={styles.chOpts}>
+      <div role="group" aria-label={t.chapter.state} title={t.chapter.stateChange} className={styles.seg}>
+        {CHAPTER_STATES.map((s) => <button key={s} type="button" disabled={!live} aria-pressed={state === s}
+          onClick={() => { setStates({ ...states, [entry.key]: s }); setMessage(t.chapter.saved); }}>{t.chapter.states[s]}</button>)}
+      </div>
+      <div className={styles.ropts}>
+        {goal !== undefined && <span className={styles.chip} data-chapter-goal="">{t.chapter.goalChip(goalText(goal))}</span>}
+        <button type="button" className={styles.chip} data-chapter-due-chip="" title={t.chapter.dueTitle}
+          onClick={() => { menuAnchor.current = sheetBox.current; setMenu(true); setConfirm(false); setDueOpen(true); }}>{dueChip}</button>
+        <span className={styles.grow} />
+        <button type="button" className={styles.mini} disabled={!live} aria-label={t.chapter.moveUp} title={t.chapter.moveUp} aria-keyshortcuts="Alt+Shift+ArrowUp" onClick={() => move("up")}>↑</button>
+        <button type="button" className={styles.mini} disabled={!live} aria-label={t.chapter.moveDown} title={t.chapter.moveDown} aria-keyshortcuts="Alt+Shift+ArrowDown" onClick={() => move("down")}>↓</button>
+      </div>
+    </div>
+  );
+  const wordsRow = (
+    <div className={styles.rwords}><ChapterLength words={words} target={goal} />{citeCount !== null && ` · ${t.chapter.cites(citeCount)}`}</div>
+  );
+  // "U redu": what is right about the chapter (known only while the sheet is open, when its notes are read).
+  const good: string[] = [];
+  if (menu && words > 0) {
+    if (goal?.min != null && words >= goal.min) good.push(t.chapter.goalReached);
+    if (fixes.length === 0) good.push(t.chapter.nothingOpen);
+  }
+  const info = (
+    <div className={styles.rinfo}>
+      {wordsRow}
+      {fixes.length > 0 && <div className={styles.fl}><b>{t.chapter.fixTitle}</b>{fixes.map((f) => <span key={f.label}>{t.chapter.fixRow(f.label, f.count)}</span>)}</div>}
+      {good.length > 0 && <div className={`${styles.fl} ${styles.flOk}`}><b>{t.chapter.okTitle}</b>{good.map((g) => <span key={g}>{g}</span>)}</div>}
+    </div>
+  );
   const moreLabel = entry.level >= 3 ? t.chapter.moreLabelSub : t.chapter.moreLabel;
+  const help = (
+    <ChapterHelp input={{ chapters: helpDoc.chapters, thesis: thread.question, roles: workNotes.roles }} chapterId={entry.key}
+      notes={workNotes} editable={live} sourceLabels={helpDoc.sourceLabels[entry.key] ?? []}
+      onRole={(role) => keepNotes(withRole(workNotes, entry.key, role))}
+      onPlan={(text) => keepNotes(withPlan(workNotes, entry.key, text))}
+      onTodoAdd={(text) => keepNotes(withTodoAdded(workNotes, entry.key, text, `t${Date.now().toString(36)}`))}
+      onTodoDone={(id, done) => keepNotes(withTodoDone(workNotes, entry.key, id, done))}
+      onTodoRemove={(id) => keepNotes(withTodoRemoved(workNotes, entry.key, id))}
+      onMarkDone={() => { setStates({ ...states, [entry.key]: "done" }); setMessage(t.chapter.saved); }}
+      onJump={(id) => { goToHeading(editor, id); }} />
+  );
   return (
     <div ref={sheetBox} className={styles.sheet} role="group" aria-label={t.chapter.label}>
       {onlyBanner}
-      {/* ED-CIJELI (prototype `.rsheet`: `chOpts`, `chInfo`): words against the goal, the citations, what is still open; the goal and
-          the deadline are the server's, and say "nedostupno" when it gives none. Nothing here is made up. */}
-      <dl className={styles.facts} data-chapter-facts="" aria-label={t.chapter.info}>
-        <div><dt>{t.chapter.info}</dt><dd><ChapterLength words={words} target={targets.get(entry.key)} />
-          {citeCount !== null && `, ${t.chapter.cites(citeCount)}`}
-          {`, ${openCount > 0 ? t.chapter.open(openCount) : t.chapter.nothingOpen}`}</dd></div>
-        <div><dt>{t.chapter.goal}</dt><dd data-unavailable={targets.has(entry.key) ? undefined : ""}>{targets.has(entry.key) ? goalText(targets.get(entry.key)) : t.chapter.goalNone}</dd></div>
-        <div><dt>{t.chapter.due}</dt><dd data-unavailable={dueText === null ? "" : undefined}>{dueText ?? (duesApi.state === "loading" ? t.chapter.dueLoading : duesApi.state === "ready" ? t.chapter.dueNone : t.chapter.dueUnavailable)}</dd></div>
-      </dl>
+      {/* Prototype `.rsheet` (`chOpts`, `chInfo`): the status, the goal and deadline chips (the goal is the assignment's,
+          the deadline is changed from its chip), the move buttons, then the words and the citations. */}
+      <div data-chapter-facts="" role="group" aria-label={t.chapter.info}>
+        {options}
+        {wordsRow}
+      </div>
       <Popover open={menu} anchor={menuAnchor} label={moreLabel} onClose={closeMenu}>
-        <div ref={menuBox} className={styles.menu} role="group" aria-label={moreLabel}>
-          <p className={styles.menuTitle}>{entry.title.trim() === "" ? t.chapter.untitled : entry.title}</p>
-          <div className={`${styles.row} ${styles.stateRow}`}>
-            <Select label={t.chapter.state} title={t.chapter.stateChange} value={state} disabled={!live}
-              options={CHAPTER_STATES.map((s) => ({ value: s, label: t.chapter.states[s] }))}
-              onChange={(e) => { setStates({ ...states, [entry.key]: e.currentTarget.value as ChapterState }); setMessage(t.chapter.saved); }} />
-            <span className={styles.row}>
-              <Button tone="quiet" className={styles.mini} disabled={!live} aria-keyshortcuts="Alt+Shift+ArrowUp" onClick={() => move("up")}>↑<span className="sr-only"> {t.chapter.moveUp}</span></Button>
-              <Button tone="quiet" className={styles.mini} disabled={!live} aria-keyshortcuts="Alt+Shift+ArrowDown" onClick={() => move("down")}>↓<span className="sr-only"> {t.chapter.moveDown}</span></Button>
-            </span>
+        <div ref={menuBox} className={styles.menu} role="group" aria-label={moreLabel} data-chapter-sheet="">
+          <p className={styles.menuTitle}><b>{entry.number}{entry.number.endsWith(".") ? "" : "."} {entry.title.trim() === "" ? t.chapter.untitled : entry.title}</b></p>
+          {options}
+          {info}
+          {help}
+          {/* App-only fields (Daniel: after a separator at the end); the prototype keeps them as menu items. */}
+          <div className={styles.sheet} data-chapter-own="">
+            {/* Saved on each change as well: a click outside closes the menu before the field could lose its focus. */}
+            <TextArea label={t.chapter.purpose} hint={t.chapter.purposeHint} rows={2} placeholder={t.chapter.purposePlaceholder} key={`p${entry.key}`} defaultValue={purposes[entry.key] ?? ""} maxLength={2000}
+              onChange={(e) => setPurposes(withText(purposes, entry.key, e.currentTarget.value))}
+              onBlur={() => setMessage(t.chapter.saved)} />
+            <TextArea label={t.chapter.note} hint={t.chapter.noteHint} rows={3} key={`n${entry.key}`} defaultValue={notes[entry.key] ?? ""} maxLength={2000}
+              onChange={(e) => setNotes(withText(notes, entry.key, e.currentTarget.value))}
+              onBlur={() => setMessage(t.chapter.saved)} />
           </div>
-          {/* Saved on each change as well: a click outside closes the menu before the field could lose its focus. */}
-          <TextArea label={t.chapter.purpose} hint={t.chapter.purposeHint} rows={2} placeholder={t.chapter.purposePlaceholder} key={`p${entry.key}`} defaultValue={purposes[entry.key] ?? ""} maxLength={2000}
-            onChange={(e) => setPurposes(withText(purposes, entry.key, e.currentTarget.value))}
-            onBlur={() => setMessage(t.chapter.saved)} />
-          <TextArea label={t.chapter.note} hint={t.chapter.noteHint} rows={3} key={`n${entry.key}`} defaultValue={notes[entry.key] ?? ""} maxLength={2000}
-            onChange={(e) => setNotes(withText(notes, entry.key, e.currentTarget.value))}
-            onBlur={() => setMessage(t.chapter.saved)} />
-          {/* B103: the student's own deadline of this chapter, kept with the work's plan; empty removes it. */}
-          {documentId !== "" && duesApi.state === "ready" ? (
-            <div data-chapter-due="">
+          {/* B103: the student's own deadline of this chapter, kept with the work's plan; empty removes it. Opened from the "rok" chip. */}
+          {dueOpen && documentId !== "" && duesApi.state === "ready" ? (
+            <div data-chapter-due="" className={styles.dueBox}>
               <TextField label={t.chapter.dueSet} hint={t.chapter.dueHint} title={t.chapter.dueTitle} type="date" key={`d${entry.key}${due ?? ""}`} defaultValue={due ?? ""}
                 min={DUE_DAY_MIN} max={DUE_DAY_MAX} onChange={(e) => { dueDraft.current = { key: entry.key, day: e.currentTarget.value }; }} />
-              <Button tone="quiet" disabled={duesApi.busy} onClick={() => void saveDue(dueDraftFor(dueDraft.current, entry.key) ?? due ?? "")}>{t.chapter.dueSave}</Button>
-              <Button tone="quiet" disabled={duesApi.busy || due === null} onClick={() => void saveDue("")}>{t.chapter.dueClear}</Button>
+              <button type="button" className={styles.mi} disabled={duesApi.busy} onClick={() => void saveDue(dueDraftFor(dueDraft.current, entry.key) ?? due ?? "")}><span>{t.chapter.dueSave}</span></button>
+              <button type="button" className={styles.mi} disabled={duesApi.busy || due === null} onClick={() => void saveDue("")}><span>{t.chapter.dueClear}</span></button>
             </div>
           ) : null}
-          <Button tone="quiet" disabled={!live || entry.level >= 3} onClick={addSub}>{t.chapter.addSub}</Button>
-          <Button tone="quiet" disabled={!live} onClick={rename}>{t.chapter.rename}</Button>
-          <Button tone="quiet" disabled={!live || entry.level <= 1} onClick={() => setLevel(-1)}>{t.chapter.raise}</Button>
-          <Button tone="quiet" disabled={!live || entry.level >= 3} onClick={() => setLevel(1)}>{t.chapter.lower}</Button>
-          <Button tone="quiet" disabled={!live} onClick={askMentor}>{t.chapter.askMentor}</Button>
-          <Button tone="quiet" onClick={() => { showOnlyChapter(editor, entry.key); setMenu(false); }}>{t.chapter.onlyThis}</Button>
+          {entry.level === 2 && <button type="button" className={styles.mi} disabled={!live} onClick={addSub}><span>{t.chapter.addSub}</span></button>}
+          <button type="button" className={styles.mi} disabled={!live} onClick={rename}><span>{t.chapter.rename}</span></button>
+          {entry.level >= 3
+            ? <button type="button" className={styles.mi} disabled={!live} onClick={() => setLevel(-1)}><span>{t.chapter.raise}</span></button>
+            : <button type="button" className={styles.mi} disabled={!live} onClick={() => setLevel(1)}><span>{t.chapter.lower}</span></button>}
+          <button type="button" className={styles.mi} disabled={!live} onClick={askMentor}><span>{t.chapter.askMentor}</span></button>
+          <button type="button" className={styles.mi} onClick={() => { showOnlyChapter(editor, entry.key); setMenu(false); }}><span>{t.chapter.onlyThis}</span></button>
           {confirm ? (
-            <div role="alertdialog" aria-label={t.chapter.remove}>
+            <div role="alertdialog" aria-label={t.chapter.remove} className={styles.pad}>
               <p>{t.chapter.removeConfirm}</p>
               <Button tone="danger" onClick={remove}>{t.chapter.removeYes}</Button>
               <Button tone="quiet" onClick={() => setConfirm(false)}>{t.chapter.removeNo}</Button>
             </div>
-          ) : <Button tone="quiet" disabled={!live} onClick={() => setConfirm(true)}>{t.chapter.remove}</Button>}
+          ) : <button type="button" className={styles.mi} disabled={!live} onClick={() => setConfirm(true)}><span>{t.chapter.remove}</span></button>}
         </div>
       </Popover>
-      <ChapterHelp input={{ chapters: help.chapters, thesis: thread.question, roles: workNotes.roles }} chapterId={entry.key}
-        notes={workNotes} editable={live} sourceLabels={help.sourceLabels[entry.key] ?? []}
-        onRole={(role) => keepNotes(withRole(workNotes, entry.key, role))}
-        onPlan={(text) => keepNotes(withPlan(workNotes, entry.key, text))}
-        onTodoAdd={(text) => keepNotes(withTodoAdded(workNotes, entry.key, text, `t${Date.now().toString(36)}`))}
-        onTodoDone={(id, done) => keepNotes(withTodoDone(workNotes, entry.key, id, done))}
-        onTodoRemove={(id) => keepNotes(withTodoRemoved(workNotes, entry.key, id))}
-        onMarkDone={() => { setStates({ ...states, [entry.key]: "done" }); setMessage(t.chapter.saved); }}
-        onJump={(id) => { goToHeading(editor, id); }} />
+      {help}
       <p role="status" className={styles.live}>{message}</p>
     </div>
   );

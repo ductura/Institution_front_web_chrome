@@ -27,6 +27,7 @@ export const marksHr = {
   close: "Zatvori",
   gutter: "Rub lista s oznakama",
   // ED-126 (prototype text2.js t2Pg).
+  gutterToggle: "Rub lista s oznakama",
   pages: {
     toggle: "Procjena stranica u rubu",
     title: "Brojevi stranica su procjena prema broju riječi. Točan broj daje Word pri izvozu.",
@@ -75,7 +76,13 @@ export const marksHr = {
     // ED-132 (prototype text2.js t2Bib, t2Cont): a citation linked to a source.
     citeTitle: "Navod je povezan s izvorom",
     citeEntry: "Ovako će izvor stajati u popisu literature na kraju rada. Stranicu dodajete upisom :31 odmah iza navoda.",
-    showSource: "Pokaži u literaturi",
+    showSource: "Otvori Literaturu",
+    // Prototype app.js 716 (citePage, citeDel): the page of the citation and taking the citation out.
+    page: "Stranica",
+    pageHint: "npr. 14 ili 14-16",
+    pageSave: "Spremi",
+    pageInvalid: "Stranica nije valjana. Upišite npr. 14 ili 14-16.",
+    removeCite: "Ukloni navod",
     goOn: "Nastavi pisati",
     // ED-CIJELI (prototype sources2.js "Citirano prema"): the secondary source of a citation.
     viaMore: "Potvrda iz izvora i citirano prema",

@@ -191,6 +191,9 @@ export function prototip(vectors: readonly Vector[], t1: string) {
           comment: "Uvod je dobro postavljen. Teorijski okvir i Analiza još nemaju dovoljno navoda; dopunite ih izvorima i riješite označene komentare." }], nextBefore: null } };
       case "mentorship.key-dates.get":
         return ids.id === MENTORSTVO_T1 ? { status: 200, body: { dates: [{ kind: "deadline", id: "00000000-0000-4000-8000-0000000017a8", at: new Date(ROK).toISOString() }] } } : undefined;
+      // D-268: the prototype shows no assistant match (the faculty flag is off until after the pilot), so no findings.
+      case "work.assistant-match.get":
+        return { status: 200, body: { findings: [] } };
       default: return undefined;
     }
   };

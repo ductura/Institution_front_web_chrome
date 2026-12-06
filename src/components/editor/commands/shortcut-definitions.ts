@@ -24,24 +24,23 @@ export const SHORTCUTS: readonly ShortcutDefinition[] = [
   { id: "redo", group: "writing", label: "Ponovi", keys: "Ctrl+Y", macKeys: "Cmd+Shift+Z", writes: true },
   { id: "bold", group: "writing", label: "Podebljano", keys: "Mod+B", writes: true },
   { id: "italic", group: "writing", label: "Kurziv", keys: "Mod+I", writes: true },
+  { id: "citeKey", group: "writing", label: "Navod iz Vaših izvora", keys: "@", writes: true },
+  { id: "slashKey", group: "writing", label: "Naredbe u tekstu: /tablica, /slika, /fusnota, /fraza", keys: "/", writes: true },
+  { id: "citePage", group: "writing", label: "Stranica u navodu, odmah iza navoda", keys: ":14 pa razmak", writes: true },
   { id: "paragraph", group: "writing", label: "Odlomak", keys: "Mod+Alt+0", writes: true },
   { id: "heading1", group: "writing", label: "Naslov 1", keys: "Mod+Alt+1", writes: true },
   { id: "heading2", group: "writing", label: "Naslov 2", keys: "Mod+Alt+2", writes: true },
   { id: "heading3", group: "writing", label: "Naslov 3", keys: "Mod+Alt+3", writes: true },
-  // ED-CIJELI (toolbar2.js KEYS, owner decision 3): the typed triggers the prototype lists under Pisanje.
-  { id: "citeKey", group: "writing", label: "Navod iz Vaših izvora", keys: "@", writes: true },
-  { id: "citePage", group: "writing", label: "Stranica u navodu, odmah iza navoda", keys: ":14 pa razmak", writes: true },
-  { id: "slashKey", group: "writing", label: "Naredbe u tekstu: /tablica, /slika, /fusnota, /fraza", keys: "/", writes: true },
+  // The prototype order (toolbar2.js KEYS); Odlomak and Naslov 1 to 3 are app shortcuts the prototype does not list.
   // Numerirani popis (Mod+Shift+7) waits for the v4 document: the student editor mounts no numbered item yet.
   { id: "palette", group: "moving", label: "Naredbe: sve na jednom mjestu", keys: "Mod+K" },
   { id: "find", group: "moving", label: "Traži i zamijeni", keys: "Mod+F" },
-  { id: "toolbar", group: "moving", label: "Na alatnu traku; strelice lijevo i desno, Esc natrag u tekst", keys: "Alt+F10" },
-  // ED-93 answers the comment key (toolbar/comment-key.ts); ED-CIJELI: the right-click menu from the keyboard (selection-bubble/TextMenu.tsx).
+  { id: "moveSentence", group: "moving", label: "Premjesti rečenicu", keys: "Alt+↑ ili ↓", writes: true },
+  { id: "moveChapter", group: "moving", label: "Premjesti poglavlje", keys: "Alt+Shift+↑ ili ↓", writes: true },
   { id: "comment", group: "moving", label: "Komentar uz označeni tekst", keys: "Mod+Alt+M", writes: true },
   { id: "rightClick", group: "moving", label: "Komentar uz označeni tekst", keys: "desni klik", writes: true },
+  { id: "toolbar", group: "moving", label: "Na alatnu traku; strelice lijevo i desno, Esc natrag u tekst", keys: "Alt+F10" },
   { id: "contextMenu", group: "moving", label: "Izbornik za mjesto na kojem je pokazivač", keys: "Shift+F10", writes: true },
-  { id: "moveSentence", group: "moving", label: "Rečenica gore ili dolje u odlomku", keys: "Alt+↑ ili Alt+↓", writes: true },
-  { id: "moveChapter", group: "moving", label: "Poglavlje gore ili dolje", keys: "Alt+Shift+↑ ili Alt+Shift+↓", writes: true },
   { id: "focus", group: "view", label: "Način fokusa", keys: "Mod+." },
   // ED-112: the structure rail answers Ctrl+\ (EditorPanelLayout, structure-rail.ts).
   { id: "outline", group: "view", label: "Struktura rada", keys: "Mod+\\" },

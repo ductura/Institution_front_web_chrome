@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Button, Dialog } from "@ductura/ui";
 
 import { explainAssistantMatch, MAX_EXPLANATION_LENGTH, readAssistantMatch, type AssistantMatch, type MatchCall, type MatchRead } from "./contract";
@@ -117,6 +118,9 @@ function Item({ place, match, call, documentId, explainable, savedNow, onSaved, 
       {canExplain && <button type="button" className={styles.lnk} onClick={() => setDialog(true)}>{t.explainOpen}</button>}
       <button type="button" className={styles.lnk} onClick={onDismiss}>{t.dismiss}</button>
     </div>
+      {/* The banner sits on the sheet (the prototype's #banner), whose paper keeps its own ink in the dark theme;
+          the dialog belongs to the page, as the prototype's #dlg, so it takes the page's colours, not the sheet's. */}
+      {dialog && createPortal(
       <Dialog open={dialog} title={t.dialogTitle} onClose={close} dismissible={status !== "sending"} initialFocus={field} error={error}
         actions={<>
           <Button onClick={close} disabled={status === "sending"}>{t.close}</Button>
@@ -126,7 +130,7 @@ function Item({ place, match, call, documentId, explainable, savedNow, onSaved, 
         <textarea ref={field} className={styles.ta} rows={4} maxLength={MAX_EXPLANATION_LENGTH} aria-label={t.field}
           aria-invalid={status === "empty" || status === "rejected" ? true : undefined}
           value={text} onChange={(e) => { setText(e.target.value); if (status === "empty") setStatus("idle"); }} />
-      </Dialog>
+      </Dialog>, document.body)}
     </>
   );
 }

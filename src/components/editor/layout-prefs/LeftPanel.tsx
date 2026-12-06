@@ -11,7 +11,8 @@ import { assistHr } from "../../../../packages/app/src/host/editor/assist/messag
 import { filterHeadings } from "../../../../packages/app/src/host/editor/assist/jump";
 import { CopyTocButton } from "../../../../packages/app/src/host/editor/toc/CopyTocButton";
 import { outlineOnly, setOutlineOnly, watchOutlineOnly } from "../../../../packages/app/src/host/editor/shell/outline-only";
-import { requestChapterMenu } from "../../../../packages/app/src/host/editor/left/chapter-menu-event";
+import { addSubheading } from "../../../../packages/app/src/host/editor/left/chapter-actions";
+import { requestChapterMenu, startWizardEvent } from "../../../../packages/app/src/host/editor/left/chapter-menu-event";
 import { ChapterLength } from "../../../../packages/app/src/host/editor/chapter-length/ChapterLength";
 import { chapterWords } from "../../../../packages/app/src/host/editor/left/word-counts";
 import { useChapterTargets } from "../../../../packages/app/src/host/editor/chapter-length/use-chapter-targets";
@@ -37,6 +38,8 @@ export type LeftSections = Partial<Record<"requirements" | "figures" | "stash" |
   // list's, which shows the matching headings. `thesis` is the dashed thesis button under it, over the work's title.
   railTools?: (search: { query: string; onQuery: (query: string) => void }) => ReactNode;
   thesis?: ReactNode;
+  /** A hook (called on every render, in the same order) giving the number of stashed pieces, for the tab "Odloženo N" of layout b. */
+  stashCount?: () => number;
   /** ED-CIJELI (prototype rail.js `titleRow`, `.rtitle`): the work's name over the chapters when the text has no level 1
    *  heading of its own (the chapters are level 2 and the title is the assignment's, EDF-3); it goes to the top of the sheet. */
   workTitle?: string | null;
@@ -92,7 +95,18 @@ export function foldedBySubs<H>(subs: LeftParts["subs"], chapter: H, active: H |
 
 type Outline = { headings: NumberedHeading[]; current: NumberedHeading | undefined; words?: readonly number[] };
 
-function ChapterCards({ outline, go, label, more, meta }: {
+function ChapterCards({ outline, go, label, more, meta, empty, sheet, onOpenChange, addSub, actions, activeKey }: {
+  /** Prototype `railC` drill: the chapter's sheet (status, goal, deadline, info) shown under its bar. */
+  sheet?: ReactNode;
+  onOpenChange?: (open: boolean) => void;
+  /** "+ Dodaj podnaslov" under the sub-chapter rows. */
+  addSub?: (heading: NumberedHeading) => void;
+  /** "Više radnji ⋯": the chapter's action sheet, anchored on the button. */
+  actions?: (heading: NumberedHeading, anchor: HTMLElement) => void;
+  /** The chapter the cursor is in (the drill's "Kursor je u poglavlju" hint). */
+  activeKey?: string;
+  /** The line (and the wizard) shown while the work has no chapters (prototype rail.js `noHeads`). */
+  empty?: ReactNode;
   outline: Outline;
   go: (heading: NumberedHeading) => void;
   label: (heading: NumberedHeading) => ReactNode;
@@ -101,7 +115,10 @@ function ChapterCards({ outline, go, label, more, meta }: {
   /** ED-CIJELI §2.1 (prototype `.rcm`, `.rbar`): the words against the goal and the bar, under a chapter card's title. */
   meta?: (heading: NumberedHeading) => ReactNode;
 }) {
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpenState] = useState<string | null>(null);
+  // Unmounting (a search, another layout) leaves the drill: the parent must show its own chapter section again.
+  useEffect(() => () => onOpenChange?.(false), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const setOpen = (key: string | null) => { setOpenState(key); onOpenChange?.(key !== null); };
   const returnTo = useRef<string | null>(null);
   const back = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -130,12 +147,22 @@ function ChapterCards({ outline, go, label, more, meta }: {
         <Button tone="quiet" onClick={() => go(chapter)}>{label(chapter)}</Button>
         {more(chapter)}
       </div>
+      {sheet}
+      {activeKey !== undefined && activeKey !== open && (() => {
+        const there = headings.find((heading) => headingKey(heading) === activeKey);
+        return there ? <Button tone="quiet" data-cursor-hint="" onClick={() => { go(there); setOpen(activeKey); }}>
+          {t.cursorIn(headingLabel(there))}</Button> : null;
+      })()}
       <h2>{t.subchapters}</h2>
       {children.map((heading) => <div key={headingKey(heading)} className={styles.chapterCardRow}>
         <Button tone="quiet" onClick={() => go(heading)}>{label(heading)}</Button>
         {more(heading)}
       </div>)}
       {children.length === 0 && <p>{t.noSubchapters}</p>}
+      {addSub && chapter.level === 2 && <Button tone="quiet" data-add-sub="" onClick={() => addSub(chapter)}>{t.addSubchapter}</Button>}
+      {actions && <Button tone="quiet" className="rmore" aria-haspopup="dialog" onClick={(event) => actions(chapter, event.currentTarget)}>
+        {t.moreActions}
+      </Button>}
     </div>;
   }
 
@@ -143,10 +170,10 @@ function ChapterCards({ outline, go, label, more, meta }: {
     {headings.filter((heading, index) => heading.level === 2 || firstChapter === -1 || index < firstChapter)
       .map((heading) => <Button key={headingKey(heading)} tone="quiet" data-chapter={headingKey(heading)}
         aria-current={heading === active ? "location" : undefined}
-        onClick={() => { returnTo.current = headingKey(heading); setOpen(headingKey(heading)); }}>
+        onClick={() => { returnTo.current = headingKey(heading); go(heading); setOpen(headingKey(heading)); }}>
         <span className={styles.cardBody}><span>{label(heading)}</span>{meta?.(heading)}</span> <span aria-hidden="true">›</span>
       </Button>)}
-    {headings.length === 0 && <p className="rail-empty">{w.structureEmpty}</p>}
+    {headings.length === 0 ? empty ?? <p className="rail-empty">{w.structureEmpty}</p> : firstChapter === -1 && empty}
   </div>;
 }
 
@@ -221,18 +248,25 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
   const hiddenKey = parts.hideParts?.join(",") ?? "";
   useEffect(() => { setForced([]); }, [hiddenKey]);
   const shownParts = partOrder(parts).filter((part) => !(parts.hideParts?.includes(part) ?? false) || forced.includes(part));
+  // Layout c: while a chapter is opened (drilled) its sheet stands under its bar, so the accordion drops its own copy.
+  const [drilled, setDrilled] = useState(false);
+  // Layout c, prototype rail.js `railC`: a part under the list opens as a page of its own ("‹ Sva poglavlja", `h2.rsub`).
+  const [subPage, setSubPage] = useState<string | null>(null);
   const keys: (keyof typeof t.leftSections)[] = ["requirements", ...shownParts, ...(sections.history !== undefined ? ["history" as const] : [])];
   // ED-CIJELI: "Prikazi i fusnote (n)" carries the number of tables, figures and footnotes, as the prototype's accordion does.
   const figureCount = useWorkSnapshot().figures.length;
+  const stashed = sections.stashCount?.() ?? 0;
   const content = keys.map((key) => ({
-    id: key, label: key === "figures" ? `${t.leftSections[key]} (${figureCount})` : t.leftSections[key], content: sections[key] ?? <p className="rail-empty">{t.emptyGroup}</p>,
+    id: key, ...(key === "stash" && layout === "b" ? { count: { value: stashed, label: t.stashCount(stashed) } } : {}),
+    label: key === "figures" ? (layout === "b" ? t.leftTabShort.figures : `${t.leftSections[key]} (${figureCount})`)
+      : key === "thread" && layout === "b" ? t.leftTabShort.thread : t.leftSections[key], content: sections[key] ?? <p className="rail-empty">{t.emptyGroup}</p>,
   }));
   // ED-PIKSEL: the prototype's accordion (`.raccs`) is only the parts under the list; what the app has besides (Zahtjevi, the
   // chapter's sheet, Povijest dokumenta) follows them, as sections of the same kind. In layout b the tabs keep the old order.
   const accordion = layout === "b" ? content : [
     ...content.filter(({ id }) => id !== "requirements" && id !== "history"),
     ...content.filter(({ id }) => id === "requirements"),
-    ...(sections.chapter !== undefined ? [{ id: "chapter" as const, label: chapterSheetLabel, content: sections.chapter }] : []),
+    ...(sections.chapter !== undefined && !drilled ? [{ id: "chapter" as const, label: chapterSheetLabel, content: sections.chapter }] : []),
     ...content.filter(({ id }) => id === "history"),
   ];
   // ED-PROTOTIP-USKLADI: the prototype's "…" on a chapter row. The cursor goes to the chapter (the editor keeps its
@@ -246,6 +280,13 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
     const sheet = anchor.closest("[data-rail-scroll]")?.querySelector<HTMLDetailsElement>("details[data-rail-section=\"chapter\"]");
     if (sheet) sheet.open = true;
     requestChapterMenu(undefined, anchor);
+  };
+  // Prototype "+ Dodaj podnaslov": an empty level-3 heading after the chapter's last line, the cursor in it.
+  const addSubchapter = (heading: NumberedHeading) => {
+    if (!editor || editor.isDestroyed) return;
+    const from = heading.id ? blockPosition(editor.state.doc, heading.id) : heading.pos;
+    if (from === null) return;
+    addSubheading(editor, from, heading.level);
   };
   const more = (heading: NumberedHeading) => <Button tone="quiet" className="outline__more rmore" aria-haspopup="dialog"
     aria-label={t.chapterActions(heading.title || messagesHr.outline.untitledHeading)} onClick={(event) => openActions(heading, event.currentTarget)}>
@@ -299,6 +340,7 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
   const [revealed, setRevealed] = useState<{ id: string; n: number } | null>(null);
   useEffect(() => onRevealSection((id) => {
     setTab(id);
+    setSubPage(id);
     setForced((old) => (old.includes(id) ? old : [...old, id]));
     setRevealed((old) => ({ id, n: (old?.n ?? 0) + 1 }));
   }), []);
@@ -309,12 +351,18 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
     if (section) section.open = true;
   }, [revealed]);
   const workTitle = sections.workTitle?.trim() ?? "";
+  // Prototype rail.js `noHeads`: with no chapter the rail says so and offers the three-step start (unless the text is read-only).
+  const noHeads = <>
+    <p className="rail-empty">{w.structureEmpty}</p>
+    {editor && !editor.isDestroyed && editor.isEditable && <Button tone="quiet" data-start-wizard=""
+      onClick={() => window.dispatchEvent(new Event(startWizardEvent))}>{w.startWizard}</Button>}
+  </>;
   const list = <>
     {titles.length === 0 && workTitle !== "" && <Button tone="quiet" className="outline__title" onClick={goTop}>{workTitle}</Button>}
     {titles.map((heading) => <Button key={headingKey(heading)} tone="quiet" className="outline__title" onClick={() => go(heading)}>
       {heading.title || messagesHr.outline.untitledHeading}
     </Button>)}
-    {data.headings.length === 0 ? <p className="rail-empty">{w.structureEmpty}</p>
+    {data.headings.length === 0 ? noHeads
       : searching && shownRows.length === 0 ? <p className="rail-empty">{assistHr.jump.none}</p>
       : <ol className="outline">
         {shownRows.map((heading) => {
@@ -342,12 +390,15 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
         </Fragment>;
         })}
       </ol>}
+    {data.headings.length > 0 && !data.headings.some(({ level }) => level === 2) && noHeads}
   </>;
   // Layout c draws chapter cards in place of the list, under the same head (search, ≡, ⧉); a search shows the matching rows.
   const outline = <nav aria-label={messagesHr.outline.label}>
     {railHead}
     {sections.thesis}
-    {layout === "c" && !searching ? <ChapterCards outline={data} go={go} label={label} more={more} meta={cardMeta} /> : list}
+    {layout === "c" && !searching ? <ChapterCards outline={data} go={go} label={label} more={more} meta={cardMeta} empty={noHeads}
+      sheet={sections.chapter} onOpenChange={setDrilled} activeKey={activeChapter ? headingKey(activeChapter) : undefined}
+      addSub={editor?.isEditable ? addSubchapter : undefined} actions={editor?.isEditable ? openActions : undefined} /> : list}
   </nav>;
 
   // The foot stays outside the scrolling part (`data-rail-scroll`): the shell's CSS makes it a sibling under the scroll, so it
@@ -355,12 +406,22 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
   return <>
     <div data-rail-scroll="" ref={scroll}>
       <div className={styles.panelHeading} data-rail-variant=""><span>{t.variants.left[layout]}</span>{settings}</div>
-      {layout === "b" ? <PanelTabs label={w.structureLabel} selected={tab} onChange={setTab} tabs={[{ id: "structure", label: w.structure, content: <>{sections.top}{outline}{detailsRow === undefined && sections.chapter}</> }, ...content]} /> : <>
+      {layout === "c" && subPage !== null && accordion.some(({ id }) => id === subPage && id !== "chapter") ? (() => {
+        const page = accordion.find(({ id }) => id === subPage)!;
+        return <div data-rail-subpage={page.id}>
+          <Button tone="quiet" className="rback" onClick={() => setSubPage(null)}>{t.allChapters}</Button>
+          <h2 className="rsub">{page.label}</h2>
+          {page.content}
+        </div>;
+      })() : layout === "b" ? <PanelTabs label={w.structureLabel} selected={tab} onChange={setTab} tabs={[{ id: "structure", label: w.structure, content: <>{sections.top}{outline}{detailsRow === undefined && sections.chapter}</> }, ...content]} /> : <>
         {sections.top}
         {sections.requirementsCard}
         {outline}
         <div data-rail-sections="">
-          {accordion.map(({ id, label, content: section }) => <Details key={id} summary={label} data-rail-section={id}>{section}</Details>)}
+          {layout === "c"
+            ? accordion.filter(({ id }) => id !== "chapter").map(({ id, label }) => <Button key={id} tone="quiet" className="racc" data-rail-section={id}
+              onClick={() => setSubPage(id)}><span>{label}</span><span aria-hidden="true">›</span></Button>)
+            : accordion.map(({ id, label, content: section }) => <Details key={id} summary={label} data-rail-section={id}>{section}</Details>)}
         </div>
       </>}
     </div>
