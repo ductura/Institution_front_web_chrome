@@ -67,6 +67,10 @@ export const hr = {
       // WEB-1404: the student's request for a mentor, until 3. 12. reached only by its path.
       mentorshipRequest: "Zahtjev za mentorstvo",
       isvu: "Povezivanje s ISVU-om (probni izvor)",
+      // NF-O-STRANICE-PRAVA: the faculty's pages that until now sat under /operater.
+      actionLog: "Dnevnik radnji",
+      problemReports: "Prijave problema",
+      institutionBranding: "Znak ustanove",
     },
     role: { teacher: "Nastavnik", student: "Student", admin: "Administrator" },
     demoNote: "Nijedan stvarni osobni podatak.",

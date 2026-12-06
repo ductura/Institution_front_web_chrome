@@ -92,6 +92,14 @@ describe("navFor", () => {
     expect(navFor("student").concat(navFor("teacher")).some((item) => item.href === "/ustanova/isvu")).toBe(false);
   });
 
+  // NF-O-STRANICE-PRAVA: the faculty's pages that left the operator's; no item leads to /operater.
+  it("gives the administrator the log of actions, the problem reports and the institution's mark, and nobody else", () => {
+    const moved = ["/ustanova/dnevnik-radnji", "/ustanova/prijave-problema", "/ustanova/znak-ustanove"];
+    expect(navFor("admin").filter((item) => moved.includes(item.href)).map((item) => item.href)).toEqual(moved);
+    expect(navFor("student").concat(navFor("teacher")).some((item) => moved.includes(item.href))).toBe(false);
+    expect([...navFor("admin"), ...navFor("teacher"), ...navFor("student")].some((item) => item.href.startsWith("/operater"))).toBe(false);
+  });
+
   it("gives no item without a role", () => {
     expect(navFor(null)).toEqual([]);
   });
@@ -105,6 +113,9 @@ describe("navFor", () => {
       { href: "/ustanova/cuvanje", label: "Čuvanje podataka", group: "more" },
       { href: "/ustanova/izvoz-podataka", label: "Izvoz podataka studenta", group: "more" },
       { href: "/ustanova/isvu", label: "Povezivanje s ISVU-om (probni izvor)", group: "more" },
+      { href: "/ustanova/dnevnik-radnji", label: "Dnevnik radnji", group: "more" },
+      { href: "/ustanova/prijave-problema", label: "Prijave problema", group: "more" },
+      { href: "/ustanova/znak-ustanove", label: "Znak ustanove", group: "more" },
     ]);
     expect(navFor("teacher").concat(navFor("student")).some((item) => item.href.startsWith("/ustanova"))).toBe(false);
   });
