@@ -45,7 +45,10 @@ test("Moji kolegiji: an enrolled course without a task is listed once with the n
   await expect(added.getByText(NO_TASK)).toBeVisible();
   // The course the tasks already have is one section, not two.
   await expect(page.locator(`section[aria-labelledby="kolegij-${COURSE_A}"]`)).toHaveCount(1);
-  await expect(page.locator("li[data-row-kind]").filter({ hasText: "Izmišljeni esej" })).toHaveCount(1);
+  await expect(page.locator(`section[aria-labelledby="kolegij-${COURSE_A}"]`).getByRole("heading", { name: withTask.name })).toBeVisible();
+  // Daniel 6. 12.: the page lists only the courses; no task row and no link that opens a work.
+  await expect(page.locator("li[data-row-kind]")).toHaveCount(0);
+  await expect(page.locator('a[href*="/rad/"]')).toHaveCount(0);
   await axe(page);
 });
 
@@ -60,7 +63,11 @@ test("Moji kolegiji: a student with only an enrolled course (no task at all) see
 test("Moji kolegiji: a failing enrolments read leaves the page as before, from the tasks alone", async ({ page }) => {
   await session(page, [withTask], "fail");
   await page.goto("/aplikacija/zadaci/kolegiji");
-  await expect(page.locator("li[data-row-kind]").filter({ hasText: "Izmišljeni esej" })).toHaveCount(1);
+  const course = page.locator(`section[aria-labelledby="kolegij-${COURSE_A}"]`);
+  await expect(course).toHaveCount(1);
+  await expect(course.getByRole("heading", { name: withTask.name })).toBeVisible();
+  // The course summary still names the course's next deadline.
+  await expect(course.getByText("Izmišljeni esej", { exact: true })).toBeVisible();
   await expect(page.getByText(NO_TASK)).toHaveCount(0);
   await expect(page.getByText("Pokušaj ponovno")).toHaveCount(0);
   await axe(page);
