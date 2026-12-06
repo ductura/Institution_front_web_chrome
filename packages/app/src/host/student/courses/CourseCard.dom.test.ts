@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
-// VIZ-KARTICA-KOLEGIJA: the course card is one link with no control inside, shows only what the read proves, and
-// sets no style attribute (CSP style-src 'self'). Invented data only.
+// VIZ-KARTICA-KOLEGIJA, Daniel 6. 12.: the course summary in the head of the course card shows only what the read
+// proves, has no control of its own and sets the bar width through the CSSOM, never a style attribute (CSP
+// style-src 'self'). Invented data only.
 import axe from "axe-core";
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { CourseCards, CourseCardsSkeleton } from "./CourseCard";
+import { CourseSummary } from "./CourseCard";
 import { coursesText as t } from "./messages.hr";
 import type { Course } from "./read";
 
@@ -35,57 +36,52 @@ async function mount(node: ReturnType<typeof h>) {
   await act(async () => { root?.render(node); });
   return host;
 }
-const cards = (host: HTMLElement) => Array.from(host.querySelectorAll<HTMLAnchorElement>("a"));
+type States = ReadonlyMap<string, "not_started" | "in_progress" | "submitted"> | null;
+const summaries = (states: States) =>
+  h("div", null, COURSES.map((c) => h("section", { key: c.id, "data-course": c.id }, h(CourseSummary, { course: c, states, now: NOW }))));
+const of = (host: HTMLElement, id: string) => host.querySelector<HTMLElement>(`[data-course="${id}"]`)!;
 
-describe("CourseCards", () => {
-  it("is one link per course to its section, with no control inside and the bar width set as a variable", async () => {
-    const host = await mount(h(CourseCards, { courses: COURSES, states: STATES, now: NOW }));
-    expect(cards(host).map((a) => a.getAttribute("href"))).toEqual(["#kolegij-c1", "#kolegij-c2", "#kolegij-c3"]);
-    expect(host.querySelectorAll("button, input, select, a a").length).toBe(0);
+describe("CourseSummary", () => {
+  it("has no control and no link, and sets the bar width as a variable", async () => {
+    const host = await mount(summaries(STATES));
+    expect(host.querySelectorAll("a, button, input, select").length).toBe(0);
     // The bar width goes through the CSSOM (jsdom mirrors it as an attribute; a real browser does not count it against CSP).
     expect(Array.from(host.querySelectorAll<HTMLElement>("i")).map((i) => i.style.getPropertyValue("--p"))).toEqual(["25%", "100%"]);
-    expect(host.querySelectorAll("h2").length).toBe(3);
   });
 
-  it("shows the next deadline with a gold badge within 3 days, progress and the later ones", async () => {
-    const host = await mount(h(CourseCards, { courses: COURSES, states: STATES, now: NOW }));
-    const first = cards(host)[0]!;
-    expect(first.textContent).toContain("Esej o metodi");
+  it("shows the next deadline with a gold badge within 3 days and the progress", async () => {
+    const host = await mount(summaries(STATES));
+    const first = of(host, "c1");
+    expect(first.textContent).toContain(`${t.cardNext}: Esej o metodi`);
+    expect(first.textContent).not.toContain("Stari rad");
     const badge = first.querySelector<HTMLElement>("[data-near]")!;
     expect(badge.textContent).toBe("2 dana");
     expect(badge.dataset.near).toBe("true");
     expect(first.textContent).toContain(t.cardProgress);
     expect(first.textContent).toContain("1/4");
-    expect(first.textContent).toContain(t.cardLater);
-    expect(first.textContent).toContain("Prikaz članka");
-    expect(first.textContent).toContain("za 9 dana");
-    expect(first.textContent).not.toContain("Stari rad");
   });
 
-  it("says why it is empty, with no button, and has no panel when there is nothing to say", async () => {
-    const host = await mount(h(CourseCards, { courses: COURSES, states: STATES, now: NOW }));
-    const [, done, none] = cards(host);
-    expect(done!.textContent).toContain(t.cardNoDeadlines);
-    expect(done!.textContent).toContain(t.cardAllSubmitted);
-    expect(none!.textContent).toContain(t.cardNoDeadlines);
-    expect(none!.textContent).not.toContain(t.cardLater);
-    expect(none!.textContent).not.toContain(t.cardProgress);
+  it("says why there is no next deadline, and draws nothing for a course with no task", async () => {
+    const host = await mount(summaries(STATES));
+    expect(of(host, "c2").textContent).toContain(t.cardAllSubmitted);
+    expect(of(host, "c2").textContent).toContain("1/1");
+    expect(of(host, "c3").childElementCount).toBe(0);
   });
 
   it("draws no progress when the work states were not read (never 0 of n)", async () => {
-    const host = await mount(h(CourseCards, { courses: COURSES, states: null, now: NOW }));
+    const host = await mount(summaries(null));
     expect(host.textContent).not.toContain(t.cardProgress);
     expect(host.textContent).toContain("Esej o metodi");
+    expect(of(host, "c2").textContent).toContain("Zadaća");
   });
 
   it("draws no teacher line: student.assignments.get carries none (waits for SRV)", async () => {
-    const host = await mount(h(CourseCards, { courses: COURSES, states: STATES, now: NOW }));
+    const host = await mount(summaries(STATES));
     expect(host.textContent).not.toMatch(/prof\.|doc\./u);
   });
 
-  it("passes axe, and the skeleton is busy", async () => {
-    const host = await mount(h("div", null, h(CourseCards, { courses: COURSES, states: STATES, now: NOW }), h(CourseCardsSkeleton)));
-    expect(host.querySelector('[aria-busy="true"]')).not.toBeNull();
+  it("passes axe", async () => {
+    const host = await mount(summaries(STATES));
     const result = await axe.run(host, { runOnly: { type: "tag", values: TAGS } });
     expect(result.violations.map((v) => v.id)).toEqual([]);
   });

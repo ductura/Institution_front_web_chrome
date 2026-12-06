@@ -8,7 +8,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 
-import { Button, PageFrame, PageState, PracticeBadge, Tag } from "@ductura/ui";
+import { Button, PageFrame, PageState, PlaceArt, PracticeBadge, Tag } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/index.ts";
 import { createApi, goToSignIn } from "../../../../../../src/client/api.ts";
@@ -21,7 +21,8 @@ import { useHost } from "../../context";
 import { PinButton } from "../../shell/pins/PinButton";
 import { protoDateTime } from "../home/format";
 import { CourseSearch } from "./CourseSearch";
-import { CourseCards } from "./CourseCard";
+import { CourseSummary } from "./CourseCard";
+import card from "./courseCard.module.css";
 import { mergeEnrollments, readEnrollments, type EnrollmentsCall } from "./enrollments";
 import { AddCourseSlot, MoreMenu, SyncLine, UnrecognisedNotice } from "./EnrolFallback";
 import { coursesText as t } from "./messages.hr";
@@ -158,7 +159,8 @@ export function EnrollLink({ base }: { base: Base }) {
 }
 
 /**
- * E-3 "Moji kolegiji": a card per course with year, seminar groups and its tasks. Courses come from ISVU, so the
+ * E-3 "Moji kolegiji": a card per course with year, seminar groups and its tasks; its head carries the course's
+ * summary (Daniel 6. 12.: the tile and the card are one, no separate grid above). Courses come from ISVU, so the
  * enrol-by-code fallback is quiet: the "Više" menu, the sync line, the dashed slot at the end of the list, and
  * (only when `unrecognised` says ISVU did not recognise something, which the app cannot tell yet) a notice.
  */
@@ -172,7 +174,6 @@ export function MyCoursesPage({ unrecognised }: { unrecognised?: number | null }
     <Frame title={home.courses} lede={home.coursesLede} actions={shown ? <MoreMenu base={base} /> : undefined} meta={shown ? <SyncLine base={base} /> : undefined}>
       <State read={read} retry={retry} here="/zadaci/kolegiji" base={base} />
       {shown && read.courses.length > 0 ? <CourseSearch base={base} courses={read.courses} /> : null}
-      {shown && read.courses.length > 0 ? <CourseCards courses={read.courses} states={read.states} now={now} /> : null}
       {shown ? <UnrecognisedNotice base={base} count={unrecognised} /> : null}
       {shown && read.courses.length === 0 ? (
         <PageState kind="empty" text={t.coursesEmpty} action={<EnrollLink base={base} />} />
@@ -180,13 +181,19 @@ export function MyCoursesPage({ unrecognised }: { unrecognised?: number | null }
       ) : null}
       {shown ? read.courses.map((c: Course) => (
         <section key={c.id} className={own.course} aria-labelledby={`kolegij-${c.id}`}>
-          <span className={own.eyebrow}><span>{home.courseLabel}</span>{c.academicYear ? <span>{yearHr(c.academicYear)}</span> : null}</span>
-          <h2 id={`kolegij-${c.id}`}>{c.name}</h2>
+          <div className={card.head}>
+            <PlaceArt name="courses" />
+            <div className={card.title}>
+              <span className={own.eyebrow}><span>{home.courseLabel}</span>{c.academicYear ? <span>{yearHr(c.academicYear)}</span> : null}</span>
+              <h2 id={`kolegij-${c.id}`}>{c.name}</h2>
+            </div>
+          </div>
           {groupLabels(c.groups).length === 0 ? null : (
             <ul className={own.tags} aria-label={t.group}>
               {groupLabels(c.groups).map((g) => <li key={g}><Tag>{g}</Tag></li>)}
             </ul>
           )}
+          <CourseSummary course={c} states={read.states} now={now} />
           {c.assignments.length === 0 ? <p className={own.note}>{messagesHr.student.assignments.noAssignments}</p> : (
             <ul className={own.list}>
               {c.assignments.map((a) => <TaskItem key={a.id} a={a} course={null} now={now} showWork kind={rowKind(a.noticeFirst, read.states?.get(a.id) ?? null)}
