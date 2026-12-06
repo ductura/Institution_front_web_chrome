@@ -72,6 +72,13 @@ it("a pending receipt holds its UTC time in words, and leaves out a value that i
   const bad = receiptView({ kind: "ceka", revision: 2, requestedAt: "nije vrijeme" });
   expect(bad.kind === "ceka" && bad.utc).toEqual([]);
 });
+it("a pending receipt shows the work's deadline as \"Rok\" between the request and the signing, when the host knows it", () => {
+  const v = receiptView({ kind: "ceka", revision: 1, requestedAt: "2026-11-27T14:32:00Z" }, null, "2026-11-30T22:59:00Z");
+  expect(v.kind === "ceka" && v.rows.map((row) => row.id)).toEqual(["requested", "due", "signed"]);
+  expect(v.kind === "ceka" && v.utc.map((row) => row.id)).toEqual(["requestedAt", "dueAt"]);
+  const unknown = receiptView({ kind: "ceka", revision: 1, requestedAt: "2026-11-27T14:32:00Z" });
+  expect(unknown.kind === "ceka" && unknown.rows.map((row) => row.id)).toEqual(["requested", "signed"]);
+});
 it("verification is stated as unavailable and links nowhere", () => {
   expect(html(receipt(false))).toContain("Provjera potvrde još nije dostupna.");
 });

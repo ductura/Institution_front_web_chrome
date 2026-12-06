@@ -89,6 +89,8 @@ function ToolsCard({ view }: { view: NoticeView & NoticeContext }) {
 }
 
 function RecordCard({ extended, assistant }: { extended: boolean; assistant: boolean }) {
+  // E-6 item 6: "Ductura ne procjenjuje ..." is the prototype's `.note` under the columns, not a list item.
+  const { noVerdict, ...listed } = s.teacher;
   return (
     <section className={styles.card} aria-labelledby="biljezi">
       <div className={own.cols}>
@@ -106,11 +108,12 @@ function RecordCard({ extended, assistant }: { extended: boolean; assistant: boo
         <section>
           <h2>{s.teacherHeading}</h2>
           <ul>
-            {Object.values(s.teacher).map((text) => <li key={text}>{text}</li>)}
+            {Object.values(listed).map((text) => <li key={text}>{text}</li>)}
             {extended ? <li>{s.teacherExtended}</li> : null}
           </ul>
         </section>
       </div>
+      <p className={own.note}>{noVerdict}</p>
       <div className={styles.rule}>
         <p>{s.retention}</p>
         <p>{s.note}</p>
@@ -156,8 +159,11 @@ export default function HostNotice({ view, timing, editorHref, backHref, onReloa
   }
 
   const kindLine = [workTypes[view.workType], wordRangeHr({ min: view.wordMin, max: view.wordMax })].filter((part): part is string => Boolean(part));
+  // E-6 lead: the course eyebrow above the title; shown only when student.notice.get knows the course.
+  const courseName = (view as NoticeView & NoticeContext).courseName?.trim();
   const lead = (
     <section className={own.lead} aria-label={view.title}>
+      {courseName ? <p className={own.eyebrow}>{courseName}</p> : null}
       <h2>{view.title}</h2>
       <NoticeMeta kind={kindLine} due={s.dueAt.replace("{time}", time(view.dueAt))} />
     </section>

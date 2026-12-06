@@ -34,18 +34,20 @@ function utcRows(rows: readonly (readonly [string, string, string])[]): readonly
 }
 
 /** What step 5 shows for one read: the same words for each variant of the prototype. */
-export function receiptView(read: ReceiptRead, code: string | null = null): ReceiptView {
+export function receiptView(read: ReceiptRead, code: string | null = null, dueAt: string | null = null): ReceiptView {
   if (read.kind === "loading") return { kind: "loading" };
   if (read.kind === "error") return { kind: "error" };
   if (read.kind === "none") return { kind: "none" };
   if (read.kind === "ceka") {
+    // The receipt is not signed yet, so its own deadline is unknown; the work's deadline stands in, as the prototype's "Rok".
     return {
       kind: "ceka", title: t.titlePending, lead: t.pending.replace("{when}", when(read.requestedAt)),
       rows: [
         { id: "requested", label: t.submittedAt, value: zoned(read.requestedAt) },
+        ...(dueAt === null ? [] : [{ id: "due", label: t.dueAt, value: zoned(dueAt) }]),
         { id: "signed", label: t.signingStarted, value: t.notYetRecorded },
       ],
-      utc: utcRows([["requestedAt", t.submittedAt, read.requestedAt]]),
+      utc: utcRows([["requestedAt", t.submittedAt, read.requestedAt], ...(dueAt === null ? [] : [["dueAt", t.dueAt, dueAt] as const])]),
     };
   }
   const p = read.receipt.payload;

@@ -81,8 +81,8 @@ export async function dismissGuide(page: Page) {
 }
 
 /**
- * The seed's assignment as the home page links it: to the work while it is
- * written, to the receipt once it is submitted (/aplikacija/rad/<id>/predaja/potvrda).
+ * The seed's assignment as the home page links it: to the work, also once it
+ * is submitted (E-6, read only); the receipt is reached from the work.
  */
 export async function openDemoAssignment(page: Page) {
   await page.getByRole('link', { name: /Seminarski rad: kućno kompostiranje/ }).first().click();
