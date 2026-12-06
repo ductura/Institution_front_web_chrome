@@ -15,7 +15,7 @@ import { useLocalSignedOut } from "@/components/editor/LocalDocument";
 
 import {
   draftRows, dragSteps, EMPTY_PLAN, loadNotes, MAX_DEFINITION_LENGTH, MAX_NOTE_LENGTH, MAX_PLAN_ITEMS, MAX_QUESTION_LENGTH, MAX_TERM_LENGTH, countCutNotes, documentIdOfWorkPartsKey,
-  mergePlan, planOverflow, samePlan, splitOldNotes, threadRows, withoutTerm, withPurpose, withQuestion, withTerm, type DraftPlan, type NoteStorage, type TermKind,
+  aliasesFromText, mergePlan, planOverflow, samePlan, splitOldNotes, threadRows, withoutTerm, withPurpose, withQuestion, withTerm, type DraftPlan, type NoteStorage, type TermKind,
 } from "./draft-model";
 import { draftHr as t } from "./messages.hr";
 import { currentOwner, unsavedPlans } from "./unsaved-plans";
@@ -48,7 +48,7 @@ const overSave = (plan: DraftPlan): "overTerms" | "overPurposes" | null => {
   return over === null ? null : over === "terms" ? "overTerms" : "overPurposes";
 };
 const versionsOf = ({ stateVersion, lastClearedVersion }: PlanSnapshot): PlanVersions => ({ stateVersion, lastClearedVersion });
-const EMPTY_DRAFT = { term: "", definition: "", kind: "term" as TermKind };
+const EMPTY_DRAFT = { term: "", definition: "", kind: "term" as TermKind, aliases: "" };
 
 type HostProps = { editor: TocEditor | null; storage?: NoteStorage | null; plans?: PlanApi; writes?: WriteQueue } & (
   | { workId: string; documentId?: undefined; legacyKey?: undefined }
@@ -73,7 +73,7 @@ export function DraftPanelHost(props: HostProps) {
   const [refused, setRefused] = useState(false);
   const [dragging, setDragging] = useState<string | null>(null);
   const [announce, setAnnounce] = useState("");
-  const [draft, setDraft] = useState<{ term: string; definition: string; kind: TermKind }>(EMPTY_DRAFT);
+  const [draft, setDraft] = useState<{ term: string; definition: string; kind: TermKind; aliases: string }>(EMPTY_DRAFT);
   const [draftError, setDraftError] = useState(false);
   const [purposeError, setPurposeError] = useState(false);
   const [cutNotes, setCutNotes] = useState(0);
@@ -373,11 +373,11 @@ export function DraftPanelHost(props: HostProps) {
   // (purposes, Nit, Pojmovnik) is loading or cannot be read; only the plan's own fields wait for the server.
   const ready = load === "ready";
   const addTerm = () => {
-    const next = withTerm(plan, draft);
+    const next = withTerm(plan, { term: draft.term, definition: draft.definition, kind: draft.kind, aliases: aliasesFromText(draft.aliases) });
     if (next === plan) { setDraftError(true); return; }
     if (plan.terms.length >= MAX_PLAN_ITEMS && next.terms.length > plan.terms.length) { setDraftError(true); return; }
     setDraftError(false);
-    setDraft({ term: "", definition: "", kind: draft.kind });
+    setDraft({ term: "", definition: "", kind: draft.kind, aliases: "" });
     commit(next, true);
   };
 
@@ -469,6 +469,7 @@ export function DraftPanelHost(props: HostProps) {
             {plan.terms.map((x) => (
               <li key={`${x.kind}:${x.term}`}>
                 <strong>{x.term}</strong> ({x.kind === "abbreviation" ? t.kindAbbreviation : t.kindTerm}): {x.definition}
+                {x.aliases?.length ? <> <small data-term-aliases="">{t.aliasesShown(x.aliases.join(", "))}</small></> : null}
                 <Button tone="quiet" disabled={review !== null} aria-label={`${t.removeTerm}: ${x.term}`} onClick={() => commit(withoutTerm(plan, x.kind, x.term), true)}>{t.removeTerm}</Button>
               </li>
             ))}
@@ -476,6 +477,7 @@ export function DraftPanelHost(props: HostProps) {
         )}
         <TextField label={t.termLabel} maxLength={MAX_TERM_LENGTH} value={draft.term} onChange={(e) => setDraft({ ...draft, term: e.target.value })} />
         <TextArea label={t.definitionLabel} maxLength={MAX_DEFINITION_LENGTH} value={draft.definition} onChange={(e) => setDraft({ ...draft, definition: e.target.value })} />
+        <TextField label={t.aliasesLabel} value={draft.aliases} onChange={(e) => setDraft({ ...draft, aliases: e.target.value })} />
         <Select label={t.kindLabel} value={draft.kind} options={[{ value: "term", label: t.kindTerm }, { value: "abbreviation", label: t.kindAbbreviation }]}
           onChange={(e) => setDraft({ ...draft, kind: e.target.value === "abbreviation" ? "abbreviation" : "term" })} />
         {draftError && <p role="alert">{plan.terms.length >= MAX_PLAN_ITEMS ? t.termLimit : t.termIncomplete}</p>}
