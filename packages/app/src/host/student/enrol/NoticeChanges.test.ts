@@ -38,6 +38,16 @@ describe("noticeChanges", () => {
     expect(rows[2]).toMatchObject({ changed: false });
     expect(rows[2]?.after).toContain("nije dopuštena");
   });
+
+  it("adds a row for the reasons only when they changed, so a version that changed only a reason shows the change", () => {
+    const same = { ...v1, versionNo: 2, aiPurposeReasons: { translation: "Prevodite sami." } };
+    expect(noticeChanges({ ...v1, aiPurposeReasons: { translation: "Prevodite sami." } }, same, time)).toHaveLength(3);
+    const rows = noticeChanges(v1, same, time);
+    expect(rows.map((row) => row.label)).toEqual([changesText.due, changesText.words, changesText.tools, changesText.reasons]);
+    expect(rows.slice(0, 3).every((row) => !row.changed)).toBe(true);
+    expect(rows[3]).toMatchObject({ before: "—", changed: true });
+    expect(rows[3]?.after).toMatch(/Prevodite sami\.$/u);
+  });
 });
 
 describe("NoticeChanges", () => {

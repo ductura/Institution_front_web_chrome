@@ -18,6 +18,8 @@ export type NoticeFields = {
   readonly importAllowed: boolean;
   readonly wordMin: number | null;
   readonly wordMax: number | null;
+  /** ED-D-SVRHE: the teacher's reason under a purpose that is not allowed. */
+  readonly aiPurposeReasons?: Readonly<Partial<Record<string, string>>>;
 };
 
 export type NoticeLine = { readonly label: string; readonly value: string };
@@ -39,9 +41,15 @@ export function allowedPurposes(aiPurposes: readonly string[]): readonly string[
 export function noticeLines(f: NoticeFields): readonly NoticeLine[] {
   const purposes = allowedPurposes(f.aiPurposes);
   const tools = purposes.length === 0 ? text.toolsNone : text.toolsSome(purposes.join(", "));
+  // The reasons in the order of AI_PURPOSES, only when the version has one; the student reads them on the notice.
+  const reasons = AI_PURPOSES.flatMap((p) => {
+    const reason = f.aiPurposeReasons?.[p];
+    return reason ? [`${purposeLabels[p]}: ${reason}`] : [];
+  });
   return [
     { label: text.due, value: momentHr(f.dueAt) },
     { label: text.tools, value: tools },
+    ...(reasons.length ? [{ label: text.reasons, value: reasons.join("; ") }] : []),
     { label: text.scope, value: wordsText(f.wordMin, f.wordMax) },
     { label: text.importing, value: f.importAllowed ? text.importYes : text.importNo },
     { label: text.version, value: String(f.versionNo) },
