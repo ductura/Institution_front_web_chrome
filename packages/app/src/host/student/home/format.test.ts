@@ -1,7 +1,7 @@
 // DIZ S-02 (A6): an unreadable instant is left out, never shown as the raw ISO text.
 import { describe, expect, it } from "vitest";
 
-import { protoDateTime, shortDate, shortDateTime } from "./format";
+import { leafDate, protoDateTime, shortDate, shortDateTime } from "./format";
 
 describe("protoDateTime", () => {
   it("formats a real instant in Zagreb time", () => {
@@ -21,5 +21,15 @@ describe("shortDateTime and shortDate", () => {
   it("give nothing for an unreadable instant", () => {
     expect(shortDateTime("not-a-date")).toBe("");
     expect(shortDate("not-a-date")).toBe("");
+  });
+});
+
+describe("leafDate", () => {
+  it("gives the Zagreb day and month, so a late-evening UTC instant lands on the next day", () => {
+    expect(leafDate("2026-12-05T13:25:00.000Z")).toEqual({ day: "5", month: 12 });
+    expect(leafDate("2026-12-31T23:30:00.000Z")).toEqual({ day: "1", month: 1 });
+  });
+  it("gives nothing for an unreadable instant", () => {
+    expect(leafDate("not-a-date")).toBeNull();
   });
 });

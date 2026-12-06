@@ -5,7 +5,7 @@
 /* Daniel 6. 12. (Figma 12:2): the greeting at 40 px, a short gold rule 24 px under it. */
 .hero::after { content: ""; inline-size: 32px; block-size: 1px; margin-block-start: 18px; background: color-mix(in srgb, #c8aa6e 60%, transparent); }
 .hero h1 { margin: 0; font-size: var(--fs-hero); font-weight: 400; font-family: var(--ff-display); letter-spacing: -0.015em; line-height: 1.15; color: var(--ink); }
-.hero em { font-style: italic; color: var(--accent); }
+.hero em { font-style: italic; color: var(--ink); }
 .lede { margin: 0; color: var(--ink-2); }
 .eyebrow, .meta { display: block; margin: 0; color: var(--ink-3); font-size: var(--fs-sm); }
 /* DIZ S-02: the parts of the line are separate elements 12 px apart, no "·". */
