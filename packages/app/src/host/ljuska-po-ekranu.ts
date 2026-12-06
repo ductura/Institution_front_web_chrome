@@ -12,6 +12,7 @@
  */
 import { pathMatches } from "../routes";
 import { courseCopyMessages } from "./teacher/course-copy/messages.hr";
+import { courseRulesMessages } from "./teacher/course-rules/messages.hr";
 
 export type ShellKind = "side" | "none";
 export type Role = "student" | "teacher";
@@ -71,6 +72,7 @@ export const SCREEN_FRAMES: readonly ScreenFrame[] = [
   n("/nastavnik/zbirni", "N-17 Zbirni pregled", "side"),
   n("/nastavnik/kolegiji/[courseId]/zbirno", "N-17 Zbirni pregled", "side"),
   n("/nastavnik/kolegiji/[courseId]/prijenos", courseCopyMessages.title, "side"),
+  n("/nastavnik/kolegiji/[courseId]/kako-se-polaze", courseRulesMessages.title, "side"),
   n("/nastavnik/upitnici/[questionnaireId]/izvoz", "Izvoz odgovora upitnika", "side"),
   n("/nastavnik/rad/[id]", "N-06/N-07/N-08 Rad", "none"),
   n("/nastavnik/rad/[id]/predaja", "N-07 Što je student predao", "none"),
