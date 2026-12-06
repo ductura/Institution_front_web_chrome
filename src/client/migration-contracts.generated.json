@@ -80646,5 +80646,965 @@
         "unavailable"
       ]
     }
+  },
+  "teacher.course-passing-rules.get": {
+    "path": "/api/v1/teacher/courses/{courseId}/passing-rules",
+    "method": "GET",
+    "params": {
+      "type": "object",
+      "required": [
+        "courseId"
+      ],
+      "properties": {
+        "courseId": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "responses": {
+      "200": {
+        "description": "the rules of the course",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "courseId",
+                "passingRules"
+              ],
+              "properties": {
+                "courseId": {
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                  "type": "string"
+                },
+                "passingRules": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "elements",
+                        "passThreshold",
+                        "signatureCondition",
+                        "examCondition",
+                        "partialValidity",
+                        "gradeScale",
+                        "enteredByRole",
+                        "enteredAt"
+                      ],
+                      "properties": {
+                        "elements": {
+                          "maxItems": 50,
+                          "type": "array",
+                          "items": {
+                            "additionalProperties": false,
+                            "type": "object",
+                            "required": [
+                              "name",
+                              "points",
+                              "sharePercent",
+                              "threshold",
+                              "week",
+                              "date"
+                            ],
+                            "properties": {
+                              "name": {
+                                "anyOf": [
+                                  {
+                                    "minLength": 1,
+                                    "maxLength": 200,
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "points": {
+                                "anyOf": [
+                                  {
+                                    "minimum": 0,
+                                    "type": "number"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "sharePercent": {
+                                "anyOf": [
+                                  {
+                                    "minimum": 0,
+                                    "maximum": 100,
+                                    "type": "number"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "threshold": {
+                                "anyOf": [
+                                  {
+                                    "additionalProperties": false,
+                                    "type": "object",
+                                    "required": [
+                                      "value",
+                                      "unit"
+                                    ],
+                                    "properties": {
+                                      "value": {
+                                        "minimum": 0,
+                                        "type": "number"
+                                      },
+                                      "unit": {
+                                        "anyOf": [
+                                          {
+                                            "const": "points",
+                                            "type": "string"
+                                          },
+                                          {
+                                            "const": "percent",
+                                            "type": "string"
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "week": {
+                                "anyOf": [
+                                  {
+                                    "minimum": 1,
+                                    "maximum": 60,
+                                    "type": "integer"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "date": {
+                                "anyOf": [
+                                  {
+                                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        },
+                        "passThreshold": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "type": "object",
+                              "required": [
+                                "value",
+                                "unit"
+                              ],
+                              "properties": {
+                                "value": {
+                                  "minimum": 0,
+                                  "type": "number"
+                                },
+                                "unit": {
+                                  "anyOf": [
+                                    {
+                                      "const": "points",
+                                      "type": "string"
+                                    },
+                                    {
+                                      "const": "percent",
+                                      "type": "string"
+                                    }
+                                  ]
+                                }
+                              }
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "signatureCondition": {
+                          "anyOf": [
+                            {
+                              "minLength": 1,
+                              "maxLength": 2000,
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "examCondition": {
+                          "anyOf": [
+                            {
+                              "minLength": 1,
+                              "maxLength": 2000,
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "partialValidity": {
+                          "anyOf": [
+                            {
+                              "minLength": 1,
+                              "maxLength": 2000,
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "gradeScale": {
+                          "maxItems": 7,
+                          "type": "array",
+                          "items": {
+                            "additionalProperties": false,
+                            "type": "object",
+                            "required": [
+                              "grade",
+                              "minPoints"
+                            ],
+                            "properties": {
+                              "grade": {
+                                "anyOf": [
+                                  {
+                                    "const": "5",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "4",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "3",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "2",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "1",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "pass",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "fail",
+                                    "type": "string"
+                                  }
+                                ]
+                              },
+                              "minPoints": {
+                                "anyOf": [
+                                  {
+                                    "minimum": 0,
+                                    "type": "number"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        },
+                        "enteredByRole": {
+                          "anyOf": [
+                            {
+                              "anyOf": [
+                                {
+                                  "const": "holder",
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "teacher",
+                                  "type": "string"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "enteredAt": {
+                          "anyOf": [
+                            {
+                              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "forbidden"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "teacher.course-passing-rules.put": {
+    "path": "/api/v1/teacher/courses/{courseId}/passing-rules",
+    "method": "PUT",
+    "params": {
+      "type": "object",
+      "required": [
+        "courseId"
+      ],
+      "properties": {
+        "courseId": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "body": {
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "elements",
+        "passThreshold",
+        "passThresholdUnit",
+        "signatureCondition",
+        "examCondition",
+        "partialValidity",
+        "gradeScale"
+      ],
+      "properties": {
+        "elements": {
+          "maxItems": 50,
+          "type": "array",
+          "items": {
+            "additionalProperties": false,
+            "type": "object",
+            "required": [
+              "name",
+              "points",
+              "sharePercent",
+              "threshold",
+              "thresholdUnit",
+              "week",
+              "date"
+            ],
+            "properties": {
+              "name": {
+                "anyOf": [
+                  {
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000\\uD800-\\uDFFF])+(?![\\s\\S])",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "points": {
+                "anyOf": [
+                  {
+                    "description": "0 to 9999.99, at most two decimals",
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "sharePercent": {
+                "anyOf": [
+                  {
+                    "description": "a percent: 0 to 100, at most two decimals",
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "threshold": {
+                "anyOf": [
+                  {
+                    "description": "0 to 9999.99, at most two decimals",
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "thresholdUnit": {
+                "anyOf": [
+                  {
+                    "anyOf": [
+                      {
+                        "const": "points",
+                        "type": "string"
+                      },
+                      {
+                        "const": "percent",
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "week": {
+                "anyOf": [
+                  {
+                    "minimum": 1,
+                    "maximum": 60,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "date": {
+                "anyOf": [
+                  {
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "passThreshold": {
+          "anyOf": [
+            {
+              "description": "0 to 9999.99, at most two decimals",
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "passThresholdUnit": {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "const": "points",
+                  "type": "string"
+                },
+                {
+                  "const": "percent",
+                  "type": "string"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "signatureCondition": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "maxLength": 2000,
+              "pattern": "^(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000\\uD800-\\uDFFF])+(?![\\s\\S])",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "examCondition": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "maxLength": 2000,
+              "pattern": "^(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000\\uD800-\\uDFFF])+(?![\\s\\S])",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "partialValidity": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "maxLength": 2000,
+              "pattern": "^(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000\\uD800-\\uDFFF])+(?![\\s\\S])",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "gradeScale": {
+          "maxItems": 7,
+          "type": "array",
+          "items": {
+            "additionalProperties": false,
+            "type": "object",
+            "required": [
+              "grade",
+              "minPoints"
+            ],
+            "properties": {
+              "grade": {
+                "anyOf": [
+                  {
+                    "const": "5",
+                    "type": "string"
+                  },
+                  {
+                    "const": "4",
+                    "type": "string"
+                  },
+                  {
+                    "const": "3",
+                    "type": "string"
+                  },
+                  {
+                    "const": "2",
+                    "type": "string"
+                  },
+                  {
+                    "const": "1",
+                    "type": "string"
+                  },
+                  {
+                    "const": "pass",
+                    "type": "string"
+                  },
+                  {
+                    "const": "fail",
+                    "type": "string"
+                  }
+                ]
+              },
+              "minPoints": {
+                "anyOf": [
+                  {
+                    "description": "0 to 9999.99, at most two decimals",
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "200": {
+        "description": "the rules in force",
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "courseId",
+                "passingRules"
+              ],
+              "properties": {
+                "courseId": {
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                  "type": "string"
+                },
+                "passingRules": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "elements",
+                        "passThreshold",
+                        "signatureCondition",
+                        "examCondition",
+                        "partialValidity",
+                        "gradeScale",
+                        "enteredByRole",
+                        "enteredAt"
+                      ],
+                      "properties": {
+                        "elements": {
+                          "maxItems": 50,
+                          "type": "array",
+                          "items": {
+                            "additionalProperties": false,
+                            "type": "object",
+                            "required": [
+                              "name",
+                              "points",
+                              "sharePercent",
+                              "threshold",
+                              "week",
+                              "date"
+                            ],
+                            "properties": {
+                              "name": {
+                                "anyOf": [
+                                  {
+                                    "minLength": 1,
+                                    "maxLength": 200,
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "points": {
+                                "anyOf": [
+                                  {
+                                    "minimum": 0,
+                                    "type": "number"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "sharePercent": {
+                                "anyOf": [
+                                  {
+                                    "minimum": 0,
+                                    "maximum": 100,
+                                    "type": "number"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "threshold": {
+                                "anyOf": [
+                                  {
+                                    "additionalProperties": false,
+                                    "type": "object",
+                                    "required": [
+                                      "value",
+                                      "unit"
+                                    ],
+                                    "properties": {
+                                      "value": {
+                                        "minimum": 0,
+                                        "type": "number"
+                                      },
+                                      "unit": {
+                                        "anyOf": [
+                                          {
+                                            "const": "points",
+                                            "type": "string"
+                                          },
+                                          {
+                                            "const": "percent",
+                                            "type": "string"
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "week": {
+                                "anyOf": [
+                                  {
+                                    "minimum": 1,
+                                    "maximum": 60,
+                                    "type": "integer"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "date": {
+                                "anyOf": [
+                                  {
+                                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        },
+                        "passThreshold": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "type": "object",
+                              "required": [
+                                "value",
+                                "unit"
+                              ],
+                              "properties": {
+                                "value": {
+                                  "minimum": 0,
+                                  "type": "number"
+                                },
+                                "unit": {
+                                  "anyOf": [
+                                    {
+                                      "const": "points",
+                                      "type": "string"
+                                    },
+                                    {
+                                      "const": "percent",
+                                      "type": "string"
+                                    }
+                                  ]
+                                }
+                              }
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "signatureCondition": {
+                          "anyOf": [
+                            {
+                              "minLength": 1,
+                              "maxLength": 2000,
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "examCondition": {
+                          "anyOf": [
+                            {
+                              "minLength": 1,
+                              "maxLength": 2000,
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "partialValidity": {
+                          "anyOf": [
+                            {
+                              "minLength": 1,
+                              "maxLength": 2000,
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "gradeScale": {
+                          "maxItems": 7,
+                          "type": "array",
+                          "items": {
+                            "additionalProperties": false,
+                            "type": "object",
+                            "required": [
+                              "grade",
+                              "minPoints"
+                            ],
+                            "properties": {
+                              "grade": {
+                                "anyOf": [
+                                  {
+                                    "const": "5",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "4",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "3",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "2",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "1",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "pass",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "fail",
+                                    "type": "string"
+                                  }
+                                ]
+                              },
+                              "minPoints": {
+                                "anyOf": [
+                                  {
+                                    "minimum": 0,
+                                    "type": "number"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        },
+                        "enteredByRole": {
+                          "anyOf": [
+                            {
+                              "anyOf": [
+                                {
+                                  "const": "holder",
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "teacher",
+                                  "type": "string"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "enteredAt": {
+                          "anyOf": [
+                            {
+                              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "400": [
+        "content_length_invalid",
+        "content_length_mismatch",
+        "body_stream_error",
+        "invalid_json"
+      ],
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "origin_missing",
+        "origin_mismatch",
+        "cross_site",
+        "forbidden"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "408": [
+        "body_timeout"
+      ],
+      "413": [
+        "body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
+      ],
+      "422": [
+        "invalid_input"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
   }
 }
