@@ -31,6 +31,8 @@ export interface NoticeView {
   /** As stored; it enters the notice fingerprint (DAN-306). */
   aiPolicy: string;
   aiPurposes: AiPurpose[];
+  /** ED-D-SVRHE (SRV#1317): the teacher's reason beside a purpose the version does not allow; absent when none. */
+  aiPurposeReasons?: Partial<Record<AiPurpose, string>>;
   wordMin: number | null;
   wordMax: number | null;
   /** ASIST-S1: the Assistant may only summarise literature; absent on a server that does not send it. */

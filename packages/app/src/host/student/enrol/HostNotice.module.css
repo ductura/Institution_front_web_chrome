@@ -56,3 +56,6 @@
 .lead { display: grid; gap: 6px; }
 .lead h2 { margin: 0; font-size: 22px; }
 @media (max-width: 640px) { .hero h1 { font-size: 30px; } }
+
+/* ED-D-SVRHE: the teacher's reason under a purpose the assignment does not allow (prototype `.aiwhy`). */
+.why { display: block; margin-top: 2px; font-size: var(--fs-sm); color: var(--ink-2); font-style: italic; }

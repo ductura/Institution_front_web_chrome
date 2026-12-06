@@ -572,6 +572,9 @@ const en = {
       banned: "Not allowed",
       bannedNone: "All uses from the list above are allowed in this assignment.",
       courseProhibits: "The course rules do not allow AI help, so neither does this assignment.",
+      reasonLabel: "Reason (optional): {purpose}",
+      reasonHint: "The student sees the reason under the use that is not allowed. At most 300 characters.",
+      reasonInvalid: "A reason can have at most 300 characters and no control characters.",
       source:
         "Source: Guidelines for the use of generative artificial intelligence in teaching and in preparing student work, FPZG Faculty Council, 21 May 2026, Article 8. The third indent of paragraph 1 is shortened and paragraph 3 is not shown; the full text is in the Guidelines.",
       purposes: {

@@ -63,8 +63,10 @@ export function NoticeMeta({ kind, due }: { kind: readonly string[]; due: string
 
 function ToolsCard({ view }: { view: NoticeView }) {
   const allowed = AI_PURPOSES.filter((p) => view.aiPurposes.includes(p));
-  const banned = [...AI_PURPOSES.filter((p) => !allowed.includes(p)).map((p) => tools.purposes[p]),
-    ...Object.values(tools.alwaysBanned)];
+  const reasons = view.aiPurposeReasons ?? {};
+  const banned: { text: string; why?: string }[] = [
+    ...AI_PURPOSES.filter((p) => !allowed.includes(p)).map((p) => ({ text: tools.purposes[p], why: reasons[p] })),
+    ...Object.values(tools.alwaysBanned).map((text) => ({ text }))];
   return (
     <section className={styles.card} aria-labelledby="alati">
       <p className={styles.brief}>{view.instructions}</p>
@@ -83,7 +85,12 @@ function ToolsCard({ view }: { view: NoticeView }) {
         )}
         <p className={styles.listHead}>{tools.banned}</p>
         <ul className={styles.marks}>
-          {banned.map((text) => <li key={text}><span aria-hidden="true" className={styles.no}>×</span>{text}</li>)}
+          {banned.map(({ text, why }) => (
+            <li key={text}>
+              <span aria-hidden="true" className={styles.no}>×</span>
+              {why ? <span>{text}<span className={styles.why}>{why}</span></span> : text}
+            </li>
+          ))}
         </ul>
         <p className={styles.source}>{tools.source}</p>
       </div>

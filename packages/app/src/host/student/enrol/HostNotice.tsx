@@ -35,12 +35,21 @@ function reduce(state: NoticeState, event: NoticeEvent): NoticeState {
   return noticeStep(state, event).state;
 }
 
-function Marks({ items, mark }: { items: string[]; mark: "yes" | "no" }) {
+type Mark = string | { text: string; why?: string };
+
+/** A list of ✓ or × lines; a × line may carry the teacher's reason under it (ED-D-SVRHE, prototype `.aiwhy`). */
+function Marks({ items, mark }: { items: Mark[]; mark: "yes" | "no" }) {
   return (
     <ul className={styles.marks}>
-      {items.map((text) => (
-        <li key={text}><span aria-hidden="true" className={mark === "yes" ? styles.yes : styles.no}>{mark === "yes" ? "✓" : "×"}</span>{text}</li>
-      ))}
+      {items.map((item) => {
+        const { text, why } = typeof item === "string" ? { text: item, why: undefined } : item;
+        return (
+          <li key={text}>
+            <span aria-hidden="true" className={mark === "yes" ? styles.yes : styles.no}>{mark === "yes" ? "✓" : "×"}</span>
+            {why ? <span>{text}<span className={own.why}>{why}</span></span> : text}
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -55,7 +64,11 @@ function ToolsCard({ view }: { view: NoticeView & NoticeContext }) {
     view.differsFromFacultyRules === true ? noticeText.differsFromFaculty : null,
   ].filter(Boolean).join(" ");
   const allowed = AI_PURPOSES.filter((p) => view.aiPurposes.includes(p));
-  const banned = [...AI_PURPOSES.filter((p) => !allowed.includes(p)).map((p) => tools.purposes[p]), ...Object.values(tools.alwaysBanned)];
+  const reasons = view.aiPurposeReasons ?? {};
+  const banned: Mark[] = [
+    ...AI_PURPOSES.filter((p) => !allowed.includes(p)).map((p) => ({ text: tools.purposes[p], why: reasons[p] })),
+    ...Object.values(tools.alwaysBanned),
+  ];
   const always = Object.values(tools.alwaysBanned);
   return (
     <section className={styles.card} aria-labelledby="alati">

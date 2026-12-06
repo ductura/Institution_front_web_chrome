@@ -88,6 +88,8 @@ export async function acknowledgeNotice(notice: ShownNotice, api: Api = createAp
       dueAt: notice.dueAt,
       aiPolicy: notice.aiPolicy,
       aiPurposes: notice.aiPurposes,
+      // SRV#1317: the reasons as received; absent and {} hash alike.
+      aiPurposeReasons: notice.aiPurposeReasons,
       evidenceProfile: notice.evidenceProfile,
       wordMin: notice.wordMin,
       wordMax: notice.wordMax,
