@@ -131,10 +131,9 @@ export function deadlineTag(row: Pick<TaskRow, "kind" | "dueAt" | "extended" | "
 /** P-11: the one code rule (enrol/code.ts), the same as on E-5 and before sending. */
 export const normalizeCode = cleanCode;
 
-/** Where a row opens (R-9): a submitted work its receipt, an open notice the notice, else the work. */
+/** Where a row opens (R-9): an open notice the notice, else the work (a submitted one opens read-only, "Otvori rad"). */
 export function rowRoute(row: Pick<TaskRow, "id" | "kind">): string {
   const id = encodeURIComponent(row.id);
-  if (row.kind === "predano") return `/rad/${id}/predaja/potvrda`;
   if (row.kind === "obavijest") return `/zadatak/${id}`;
   return `/rad/${id}`;
 }

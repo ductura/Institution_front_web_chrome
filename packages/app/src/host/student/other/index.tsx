@@ -23,8 +23,7 @@ import { AccessLogDays, AccessLogUnavailable } from "../access-log/AccessLogView
 import { browserTransport, createApi, goToSignIn } from "../../../../../../src/client/api.ts";
 import type { SessionMark } from "../../../../../../src/client/session-marks.ts";
 import { studentHostHr as t } from "../i18n/messages.hr.ts";
-import { messagesHr as shared } from "../../../../../../src/lib/i18n/messages.hr.ts";
-import { DeniedState } from "../../states/States";
+import { StudentDenied } from "../read/denied";
 
 import { nextPath } from "../../../bases";
 import { hostText } from "../../../text";
@@ -90,7 +89,7 @@ export function useWorkDocument(raw: string, suffix: string): WorkDocument | nul
 
 /** A3, 403: the heading and the way back to one's own space, no further text. */
 function Denied({ base }: { base: string }) {
-  return <div className="page"><DeniedState title={shared.access.deniedTitle} backLabel={shared.access.backToOwn} backHref={appHref(base, "/")} /></div>;
+  return <div className="page"><StudentDenied base={base} /></div>;
 }
 
 function Page({ title, back, children }: { title: string; back: ReactNode; children: ReactNode }) {

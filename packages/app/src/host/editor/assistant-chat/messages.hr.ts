@@ -54,6 +54,8 @@ export const assistantChatHr = {
     insert: (accepted: number) => `Unesi prihvaćeno u rad (${accepted})`,
     inserted: (n: number) => `Uneseno u rad: ${countHr(n, "izmjena", "izmjene", "izmjena")}.`,
     changed: "Poslani tekst nije u radu u istom obliku, unutar jednog odlomka. Označite ga u radu i pokrenite lekturu ponovno.",
+    nothing: "Prihvaćene izmjene ne mijenjaju tekst u radu, pa nema što unijeti.",
+    failed: "Unos u rad trenutačno nije moguć, pa rad nije promijenjen. Pokušajte ponovno.",
     removal: "brisanje",
     addition: "dodavanje",
   },

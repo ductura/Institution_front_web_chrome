@@ -21,8 +21,25 @@
 .aside > section, .aside > div { display: grid; gap: 12px; }
 .aside article { display: grid; gap: 8px; border: 1px solid var(--rule-2); border-radius: 6px; padding: 10px 12px; background: var(--card); }
 .aside article header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+/* PRIKAZ-RADA-WEB: header stamp, read-only seal, facts column and bottom bar as the teacher view on the public page. */
+.titleRow { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
+.stamp { font: 500 14px var(--ff-ui); color: var(--ink-2); white-space: nowrap; }
+.stamp[data-s="ok"] { color: var(--synced); }
+.sheet { position: relative; min-width: 0; }
+.seal {
+  display: flex; justify-content: flex-end; align-items: center; gap: 6px; margin: 0 0 6px;
+  font: 500 var(--fs-sm)/1.3 var(--ff-mono); letter-spacing: 1px; color: var(--ink-3);
+}
+.sealIcon { width: 12px; height: 12px; color: var(--accent); }
+.aside > .factsCard { display: block; padding: 0; }
+.aside > .factsCard > * { margin: 0; }
+.status {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin: 16px 0 0; padding: 8px 16px;
+  background: var(--hover); border: 1px solid var(--rule-2); border-radius: var(--radius);
+  font: 500 var(--fs-sm)/1.3 var(--ff-mono); letter-spacing: 1px; color: var(--ink-3); font-variant-numeric: tabular-nums;
+}
+.status .right { margin-left: auto; color: var(--ink-2); }
 @media (min-width: 1050px) {
   .two { grid-template-columns: minmax(0, 1fr) 330px; align-items: start; }
-  .two > aside { position: sticky; top: 72px; }
 }
 @media (max-width: 640px) { .head h1 { font-size: 20px; } }

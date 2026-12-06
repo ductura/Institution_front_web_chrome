@@ -20,13 +20,12 @@ import { readSubmittedWork } from "../../../../../../src/components/editor/mento
 import { studentReceiptRead, type ReceiptRead } from "../../../../../../src/components/predaja/ReceiptPanel.tsx";
 import { stageOf, type Stage } from "../../../../../../src/components/predaja/stage.ts";
 import { browserTransport, createApi, goToSignIn } from "../../../../../../src/client/api.ts";
-import { messagesHr } from "../../../../../../src/lib/i18n/messages.hr.ts";
 
 import { nextPath } from "../../../bases";
 import { useHost } from "../../context";
 import { useLocale } from "../../../i18n";
 import { usePageTitle, workTitle } from "../../page-title";
-import { DeniedState } from "../../states/States";
+import { StudentDenied } from "../read/denied";
 import DeclarationStep from "./declaration/DeclarationStep";
 import { createStepPorts, type StepPorts } from "./declaration/step-ports";
 import { stepsText } from "./steps/messages.hr";
@@ -43,7 +42,8 @@ import RevisionNotice from "./revision/RevisionNotice";
 import SubmitStep from "./submit/SubmitStep";
 import SlidesSubmit from "../../slides/submit/SlidesSubmit";
 import { workKindOf } from "../../slides/editor/work-kind";
-import { extendedDueOf, submitStageOf } from "./submit/model";
+import { extendedDueOf, submitStageOf, workTypeOf } from "./submit/model";
+import { workTypeLabel } from "../courses/model";
 import { readException, withLateReads } from "./submit/exception";
 import { timingOf, type Timing } from "./submit/timing";
 
@@ -54,7 +54,7 @@ type Step = "" | "izjava" | "pregled" | "slanje" | "potvrda";
 
 /** What the checked assignment allows a step to show. */
 type Checked =
-  | { readonly kind: "ready"; readonly course: string; readonly title: string; readonly workState: string; readonly stage: Stage; readonly dueAt: string; readonly extendedDueAt: string | null; readonly slides: boolean }
+  | { readonly kind: "ready"; readonly course: string; readonly title: string; readonly workState: string; readonly stage: Stage; readonly dueAt: string; readonly extendedDueAt: string | null; readonly slides: boolean; readonly kindLabel?: string }
   | { readonly kind: "unavailable" };
 
 type Shown<T> = { kind: "loading" } | { kind: "notFound" } | { kind: "denied" } | { kind: "ready"; value: T };
@@ -99,7 +99,7 @@ function useChecked<T>(raw: string, step: Step, then: (checked: Checked, assignm
       if (read.kind === "notFound") return setShown({ kind: "notFound" });
       setName(read.kind === "ready" ? read.title : null);
       const checked: Checked = read.kind === "ready"
-        ? { kind: "ready", course: read.course, title: read.title, workState: read.workState, stage: stageOf(read.workState, read.dueAt, Date.now()), dueAt: read.dueAt, extendedDueAt: extendedDueOf(assignments.ok ? assignments.body : null, assignmentId), slides: workKindOf(assignments, assignmentId) === "slides" }
+        ? { kind: "ready", course: read.course, title: read.title, workState: read.workState, stage: stageOf(read.workState, read.dueAt, Date.now()), dueAt: read.dueAt, extendedDueAt: extendedDueOf(assignments.ok ? assignments.body : null, assignmentId), slides: workKindOf(assignments, assignmentId) === "slides", kindLabel: workTypeLabel(workTypeOf(assignments.ok ? assignments.body : null, assignmentId) ?? undefined) ?? undefined }
         : { kind: "unavailable" };
       const value = await then(checked, assignmentId);
       if (live && value !== null) setShown({ kind: "ready", value });
@@ -119,7 +119,7 @@ function Shown<T>({ shown, loading, children }: { shown: Shown<T>; loading: Load
   if (shown.kind === "denied") {
     // X1: the catalogue's own words, and the way back to the student's own space.
     // Design alignment 27. 11. 2026. (A3): inside the page frame, as the design draws it.
-    return <div className="page"><DeniedState title={messagesHr.access.deniedTitle} backLabel={messagesHr.access.backToOwn} backHref={appHref(base, "/zadaci")} /></div>;
+    return <div className="page"><StudentDenied base={base} /></div>;
   }
   if (shown.kind === "loading") return <StepsLoading {...loading} />;
   return <>{children(shown.value)}</>;
@@ -228,7 +228,7 @@ export function BeforeSubmitStepPage({ assignmentId, declaredFor }: { assignment
           receiptHref={hrefOf(stepPath(id, "potvrda"))} requestedAt={requestedAt} onRetry={shown.reload}
           revision={<RevisionNotice assignmentId={id} />}>
           <BeforeSubmitStep assignmentId={id} declaredFor={declaredFor} hrefOf={hrefOf} workHref={workHref} timing={timing}
-            stage={checked.kind === "ready" ? checked.stage : { kind: "unavailable" }}
+            stage={checked.kind === "ready" ? checked.stage : { kind: "unavailable" }} kind={checked.kind === "ready" ? checked.kindLabel : undefined}
             onSignIn={() => goToSignIn(appHref(base, stepPath(id, "pregled")))} />
         </StepsShell>
       )}
@@ -261,7 +261,7 @@ export function SubmitStepPage({ assignmentId }: { assignmentId: string }) {
                 stage={submitStageOf(checked.workState, checked.dueAt, checked.extendedDueAt, Date.now())} timing={timing} />
             : <SubmitStep assignmentId={id} title={checked.kind === "ready" ? checked.title : ""} dueAt={checked.kind === "ready" ? checked.dueAt : null}
                 stage={checked.kind === "ready" ? submitStageOf(checked.workState, checked.dueAt, checked.extendedDueAt, Date.now()) : { kind: "unavailable" }}
-                timing={timing} />}
+                timing={timing} kind={checked.kind === "ready" ? checked.kindLabel : undefined} />}
         </StepsShell>
       )}
     </Shown>
@@ -298,7 +298,7 @@ export function ReceiptStepPage({ assignmentId }: { assignmentId: string }) {
             ? <SubmittedReceipt read={receipt} retryHref={hrefOf(stepPath(id, "potvrda"))} onRetry={shown.reload} workHref={workHref}
                 homeHref={hrefOf("/")} checkHref={hrefOf(VERIFY_PATH)} onSignIn={() => goToSignIn(appHref(base, stepPath(id, "potvrda")))} />
             : <ReceiptScreen read={receipt} retryHref={hrefOf(stepPath(id, "potvrda"))} onRetry={shown.reload} workHref={workHref}
-                homeHref={hrefOf("/")} checkHref={hrefOf(VERIFY_PATH)} />}
+                homeHref={hrefOf("/")} checkHref={hrefOf(VERIFY_PATH)} dueAt={deadline} />}
           {/* NF-3 PR-13, PR-15: the withdrawal with its reason and next step, and "Moje predaje". */}
           <AfterSubmission assignmentId={id} deadline={deadline} workHref={workHref} receiptHref={hrefOf(stepPath(id, "potvrda"))}
             here={appHref(base, stepPath(id, "potvrda"))} />

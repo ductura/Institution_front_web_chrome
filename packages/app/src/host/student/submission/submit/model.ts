@@ -134,6 +134,16 @@ export function nextOf(answer: Answer, known: Known = NOTHING_KNOWN): Next {
 }
 
 /** The extended deadline of one assignment in a student.assignments.get body (C-15), or null. */
+/** The work's kind as the server names it in student.assignments.get (e.g. "essay"); null when it does not. */
+export function workTypeOf(body: unknown, assignmentId: string): string | null {
+  const courses = (body as { courses?: readonly { assignments?: readonly { id: string; workType?: string | null }[] }[] } | null)?.courses;
+  for (const course of courses ?? []) {
+    const found = course.assignments?.find((a) => a.id.toLowerCase() === assignmentId);
+    if (found !== undefined) return found.workType ?? null;
+  }
+  return null;
+}
+
 export function extendedDueOf(body: unknown, assignmentId: string): string | null {
   const courses = (body as { courses?: readonly { assignments?: readonly { id: string; extendedDueAt?: string | null }[] }[] } | null)?.courses;
   for (const course of courses ?? []) {

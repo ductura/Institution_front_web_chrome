@@ -83,6 +83,12 @@ export default function BeforeSubmitStep({
   const [attempt, setAttempt] = useState(0);
   const [notes, setNotes] = useState<NotesRead>({ kind: "loading" });
   const [noteOpen, setNoteOpen] = useState(false);
+  // E-8 (R-36): a closed note form gives the focus back to "Dodaj napomenu", not to the page.
+  const noteOpener = useRef<HTMLElement | null>(null);
+  const showNote = (open: boolean) => {
+    setNoteOpen(open);
+    if (!open) requestAnimationFrame(() => { noteOpener.current?.focus(); noteOpener.current = null; });
+  };
   // NF-3 PR-5 (PD-10): the declaration as a dialog, without leaving this step.
   const [declaring, setDeclaring] = useState(false);
   const nextButton = useRef<HTMLButtonElement>(null);
@@ -160,6 +166,7 @@ export default function BeforeSubmitStep({
   useFocusAfterDialog(declaring, declareLabel, nextButton);
   const openNote = () => {
     if (!online || notes.kind !== "ready") return;
+    noteOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setNoteOpen(true);
     requestAnimationFrame(() => document.getElementById("sb-notes")?.scrollIntoView({ block: "center" }));
   };
@@ -228,7 +235,7 @@ export default function BeforeSubmitStep({
         onClose={() => { setDeclaring(false); readGate(); }} />
       <SummaryPanel summary={summary} notes={notes} submitted={submitted} confirmed={confirmed} kind={kind}
         online={online} workHref={workHref} onRetry={retry}
-        assignmentId={assignmentId} declarationKey={gate} disputes={documentId === null ? undefined : { port: DISPUTES, documentId }} noteOpen={noteOpen} onNoteOpen={setNoteOpen}
+        assignmentId={assignmentId} declarationKey={gate} disputes={documentId === null ? undefined : { port: DISPUTES, documentId }} noteOpen={noteOpen} onNoteOpen={showNote}
         onAddNote={(text) => saveNote(NOTES, assignmentId, text)}
         onNoteAdded={(note) => setNotes((now) => now.kind === "ready" ? { kind: "ready", notes: [...now.notes, note] } : now)} />
     </>

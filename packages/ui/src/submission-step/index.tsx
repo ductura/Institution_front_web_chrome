@@ -26,9 +26,12 @@ export function StepFrame({ backHref, onBack, course, title, label, wide = false
       <header className={styles.bar}>
         <a className="btn ghost" href={backHref}
           onClick={onBack ? (event) => { event.preventDefault(); onBack(); } : undefined}>{text.backToWork}</a>
-        <p className={styles.crumb} aria-label={text.pathLabel}>
-          {course !== "" && <><b>{course}</b>{text.separator}</>}{title}{label ? `${text.separator}${label}` : ""}
-        </p>
+        {/* While the work is read there is no title yet, and the prototype's bar then has no path at all. */}
+        {title !== "" && (
+          <p className={styles.crumb} aria-label={text.pathLabel}>
+            {course !== "" && <><b>{course}</b>{text.separator}</>}{title}{label ? `${text.separator}${label}` : ""}
+          </p>
+        )}
       </header>
       <main className={cx(styles.page, wide && styles.two)} id="sadrzaj" tabIndex={-1}>{children}</main>
     </div>

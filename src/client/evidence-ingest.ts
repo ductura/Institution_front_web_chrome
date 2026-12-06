@@ -23,13 +23,19 @@
  *   row stays held and the same key is sent again, never SYNCED. A server
  *   that does not take "2" answers 426 before reading the body, so the same
  *   request is sent once more under "1" and that tab stays on "1".
+ * - ED-D-VEZA: a segment of ductus-evidence-segment-v4 (an AI transfer) goes
+ *   to `evidence.commit-four.post`, the same commit with the same answers
+ *   (`commitRouteFor`); every other segment goes where it always went.
  */
 
 import { REVISION_ZERO_V4_SHA256 } from "../../packages/editor-core/src/document/document/revision-zero";
 import { MAX_DOCUMENT_SNAPSHOT_BYTES } from "../../packages/editor-core/src/document/document/snapshot";
 import { exceedsEvidenceSegmentLimit } from "../../packages/editor-core/src/document/forensics/evidence-chain-v2";
 import { isReceiptClientTransactionId } from "../../packages/editor-core/src/document/forensics/evidence-receipt";
-import { isEvidenceProfileIdV2 } from "../../packages/editor-core/src/document/forensics/evidence-segment-v2";
+import {
+  EVIDENCE_SEGMENT_SCHEMA_V4,
+  isEvidenceProfileIdV2,
+} from "../../packages/editor-core/src/document/forensics/evidence-segment-v2";
 import {
   verifySignedEvidenceReceiptV2,
   type EvidenceDomainKey,
@@ -223,8 +229,29 @@ async function enterProtocol(protocol: CommitProtocol): Promise<(() => void) | n
  */
 type Answer = { readonly http: number; readonly body: unknown } | "lost" | "not_sent";
 
+type CommitRoute = "evidence.commit.post" | "evidence.commit-four.post";
+
+/**
+ * ED-D-VEZA: the route a segment goes to. Only `evidence.commit-four.post`
+ * (SRV #1314) takes a segment of ductus-evidence-segment-v4, the one with an AI
+ * transfer event; every other segment goes, as before, to `evidence.commit.post`.
+ * The schema is read from the bytes that are sent, so the route can never
+ * disagree with the segment. Bytes that are not a JSON object go to the old
+ * route, which refuses them as it always has.
+ */
+export function commitRouteFor(segment: Uint8Array): CommitRoute {
+  try {
+    const parsed: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(segment));
+    return isObject(parsed) && parsed.evidenceSchema === EVIDENCE_SEGMENT_SCHEMA_V4
+      ? "evidence.commit-four.post"
+      : "evidence.commit.post";
+  } catch {
+    return "evidence.commit.post";
+  }
+}
+
 async function send(
-  id: "evidence.open.post" | "evidence.commit.post",
+  id: "evidence.open.post" | CommitRoute,
   body: Record<string, unknown>,
   fetchImpl: FetchLike | undefined,
   protocol: ProtocolVersion,
@@ -236,13 +263,14 @@ async function send(
   };
   try {
     const api = createApi(options);
+    const commitBody = body as { documentId: string; clientTransactionId: string; baseRevision: number; segments: string[]; document: string };
     const result = id === "evidence.open.post"
       ? await api(id, { params: undefined, query: undefined, body: body as { assignmentId: string } })
-      : await api(id, {
-        params: undefined, query: undefined,
+      : id === "evidence.commit-four.post"
+        // A route of the extract only: createApi checks the body against the extract's own schema.
+        ? await api(id, { params: undefined, query: undefined, body: commitBody })
         // KR-V4-RESOLUTION: the package's type has no `resolution`; createApi sends it by the extract (AHEAD_OF_PACKAGE).
-        body: body as { documentId: string; clientTransactionId: string; baseRevision: number; segments: string[]; document: string },
-      });
+        : await api(id, { params: undefined, query: undefined, body: commitBody });
     if (!result.ok && result.status === 0) return result.code === "client_rejected" ? "not_sent" : { http: 0, body: undefined };
     return { http: result.status, body: result.ok ? result.body : errorBody(result) };
   } catch {
@@ -439,12 +467,13 @@ export async function commitEvidence(
     document: encodeBase64(input.document),
     ...(resolution === undefined ? {} : { resolution: { kind: resolution.kind, conflictBaseRevision: resolution.conflictBaseRevision } }),
   };
+  const route = commitRouteFor(input.segment);
   const release = await enterProtocol(protocol);
   let sentUnder = protocol.version;
   let answer: Answer;
   let upgradeRequired = false;
   try {
-    answer = await send("evidence.commit.post", payload, fetchImpl, sentUnder);
+    answer = await send(route, payload, fetchImpl, sentUnder);
     if (typeof answer !== "string") {
       upgradeRequired = answer.http === 426 && sentUnder === DUCTUS_ASYNC_COMMIT_PROTOCOL &&
         isObject(answer.body) && answer.body.status === "upgrade_required";
@@ -456,7 +485,7 @@ export async function commitEvidence(
   }
   if (upgradeRequired) {
     sentUnder = DUCTUS_PROTOCOL_VERSION;
-    answer = await send("evidence.commit.post", payload, fetchImpl, sentUnder);
+    answer = await send(route, payload, fetchImpl, sentUnder);
   }
   if (answer === "lost") return { status: "transport_error" };
   if (answer === "not_sent") return { status: "invalid" };

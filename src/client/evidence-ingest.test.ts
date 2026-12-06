@@ -18,6 +18,7 @@ import { journalKit } from "../../packages/editor-core/src/sync/runner/evidence-
 import {
   commitEvidence,
   commitOutcomeFrom,
+  commitRouteFor,
   createCommitProtocol,
   createReceiptVerifier,
   decodeBase64,
@@ -176,6 +177,77 @@ describe("F-8 3c: the commit envelope", () => {
     expect(decodeBase64("QQ")).toBeNull();
     expect(decodeBase64("QR==")).toBeNull();
     expect(decodeBase64("QQ==\n")).toBeNull();
+  });
+});
+
+describe("ED-D-VEZA: a v4 segment goes to the v4 commit (SRV #1314)", () => {
+  const segmentOf = (evidenceSchema: string) =>
+    new TextEncoder().encode(JSON.stringify({ evidenceSchema, izmisljeni: "odsjecak" }));
+  const V4_INPUT = { ...INPUT, segment: segmentOf("ductus-evidence-segment-v4") };
+  const state = { currentRevision: 4, documentHash: "b".repeat(64), headSegmentHash: null, lastSequenceTo: 3 };
+
+  it("sends a v4 segment to /evidence/commit/v4 in the same envelope, and reads its receipt as before", async () => {
+    const { calls, fetchImpl } = scripted(committed("committed", BASE.revision, trusted.sign({})));
+    expect(await commitEvidence(V4_INPUT, fetchImpl)).toMatchObject({ status: "committed", revision: BASE.revision });
+    const [{ url, init }] = calls as [{ url: string; init: RequestInit }];
+    expect(url).toBe(`${ORIGIN}/api/v1/evidence/commit/v4`);
+    expect(init).toMatchObject({ method: "POST", redirect: "manual" });
+    expect(init.headers).toEqual({ "content-type": "application/json", "ductus-protocol": "2" });
+    const body = JSON.parse(init.body as string);
+    expect(Object.keys(body).sort()).toEqual(["baseRevision", "clientTransactionId", "document", "documentId", "segments"]);
+    expect(decodeBase64(body.segments[0])).toEqual(V4_INPUT.segment);
+  });
+
+  it("sends every other segment to /evidence/commit, as before", async () => {
+    for (const segment of [
+      segmentOf("ductus-evidence-segment-v3"), segmentOf("ductus-evidence-segment-v2"), segmentOf("DUCTUS-EVIDENCE-SEGMENT-V4"),
+      SEGMENT, new TextEncoder().encode('["ductus-evidence-segment-v4"]'), Uint8Array.of(0xff, 0xfe),
+    ]) {
+      expect(commitRouteFor(segment)).toBe("evidence.commit.post");
+      const { calls, fetchImpl } = scripted(committed("committed", BASE.revision, trusted.sign({})));
+      await commitEvidence({ ...INPUT, segment }, fetchImpl);
+      expect(calls[0]!.url).toBe(`${ORIGIN}/api/v1/evidence/commit`);
+    }
+    expect(commitRouteFor(V4_INPUT.segment)).toBe("evidence.commit-four.post");
+  });
+
+  it("carries the resolution of a kept conflict to the v4 commit too", async () => {
+    const resolution = { kind: "keep_local", conflictBaseRevision: 2 } as const;
+    const { calls, fetchImpl } = scripted(committed("committed", BASE.revision, trusted.sign({})));
+    await commitEvidence({ ...V4_INPUT, baseRevision: 5, resolution }, fetchImpl);
+    expect(calls[0]!.url).toBe(`${ORIGIN}/api/v1/evidence/commit/v4`);
+    expect(JSON.parse(calls[0]!.init.body as string).resolution).toEqual(resolution);
+  });
+
+  it("refused before the body under 2, the same bytes go to the same v4 route once more under 1", async () => {
+    const { calls, fetchImpl } = scripted(json(426, { status: "upgrade_required" }), committed("committed", BASE.revision, trusted.sign({})));
+    expect(await commitEvidence(V4_INPUT, fetchImpl)).toMatchObject({ status: "committed", revision: BASE.revision });
+    expect(calls.map((c) => c.url)).toEqual([`${ORIGIN}/api/v1/evidence/commit/v4`, `${ORIGIN}/api/v1/evidence/commit/v4`]);
+    expect(protocolsOf(calls)).toEqual(["2", "1"]);
+    expect(calls[1]!.init.body).toBe(calls[0]!.init.body);
+  });
+
+  it.each([
+    [409, { status: "stale_base", ...state }, { status: "stale_base", currentRevision: 4 }],
+    [409, { status: "chain_conflict", ...state }, { status: "stale_base", currentRevision: 4 }],
+    [409, { status: "txid_reused" }, { status: "txid_reused" }],
+    [409, { status: "not_accepting" }, { status: "not_found" }],
+    [422, { status: "invalid" }, { status: "invalid_document" }],
+    [422, { status: "document_mismatch" }, { status: "invalid_document" }],
+    [413, { status: "too_large" }, { status: "too_large" }],
+    [401, { status: "unauthenticated" }, { status: "unauthenticated" }],
+    [503, { status: "unavailable", stage: "signing" }, { status: "transport_error" }],
+    [408, { status: "timeout" }, { status: "transport_error" }],
+  ])("answers HTTP %i %j as the commit route does: %j", async (http, body, expected) => {
+    const { fetchImpl } = scripted(json(http, body));
+    expect(await commitEvidence(V4_INPUT, fetchImpl)).toEqual(expected);
+    expect(await commitEvidence(INPUT, scripted(json(http, body)).fetchImpl)).toEqual(expected);
+  });
+
+  it("reads an error body only when it is exactly one the commit route declares", async () => {
+    const extra = { status: "stale_base", ...state, extra: 1 };
+    expect(await commitEvidence(V4_INPUT, scripted(json(409, extra)).fetchImpl)).toEqual({ status: "invalid" });
+    expect(await commitEvidence(INPUT, scripted(json(409, extra)).fetchImpl)).toEqual({ status: "invalid" });
   });
 });
 

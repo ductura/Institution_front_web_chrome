@@ -54,10 +54,8 @@ for (const width of [390, 1280]) {
       // (nearest first), and the submitted work at the bottom. Uskoro held only the work to continue.
       const tasks = page.getByRole("region", { name: "Moji zadaci" });
       await expect(tasks.getByRole("listitem").filter({ hasText: "Sažetak o bliskom roku" })).toHaveCount(0);
-      // The first visit opens with the intro; once closed it stays closed (Daniel 4. 12. (10)).
-      await expect(tasks.getByRole("heading", { level: 3, name: "Kako se snaći" })).toBeVisible();
-      await tasks.getByRole("button", { name: "U redu" }).click();
-      await expect(tasks.getByRole("heading", { level: 3, name: "Kako se snaći" })).toHaveCount(0);
+      // The config starts a student who has closed the guide, so it does not cover the list here (see below).
+      await expect(page.getByRole("dialog")).toHaveCount(0);
       // A section heading carries its count after the name.
       await expect(tasks.getByRole("heading", { level: 3 })).toHaveText([/^Kasnije\d/, /^Predano\d/]);
       await expect(tasks.getByRole("listitem").first()).toContainText("Esej o dalekom roku");
@@ -94,4 +92,23 @@ test("P-2: a reminder in the bell names the assignment and its deadline; an unkn
   await expect(list.getByRole("link", { name: /Rok za zadatak Sažetak o bliskom roku: 15\. prosinca 2099\./ })).toHaveAttribute("href", `/aplikacija/zadatak/${NEAR}`);
   await expect(list.getByRole("link", { name: /Podsjetnik na rok zadatka/ })).toBeVisible();
   await axe(page);
+});
+
+test.describe("first visit", () => {
+  // Not the preloaded "closed" student of playwright.config.ts: this one has never seen the guide.
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  // Daniel 5. 12.: the first visit opens the guide (it replaced the inline intro); once closed it stays closed.
+  test("the guide opens by itself, and once skipped it stays closed after a reload", async ({ page }) => {
+    await session(page, [{ id: COURSE_A, name: "Izmišljeni kolegij medija", assignments: [task(NEAR, "Sažetak o bliskom roku", NEAR_DUE)] }]);
+    await page.goto("/aplikacija/zadaci");
+    const guide = page.getByRole("dialog", { name: "Ovdje su Vaši zadaci" });
+    await expect(guide).toBeVisible();
+    await expect(guide.getByText("Kako se snaći")).toBeVisible();
+    await guide.getByRole("button", { name: "Preskoči" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByRole("region", { name: "Moji zadaci" })).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
 });

@@ -2,7 +2,9 @@
 .wrap { width: 100%; max-width: 920px; margin: 0 auto; display: grid; gap: 20px; min-width: 0; }
 /* The hero, centred: the greeting alone, no date (Daniel 4. 12.). */
 .hero { display: grid; justify-items: center; gap: 6px; text-align: center; }
-.hero h1 { margin: 0; font-size: var(--fs-page); font-weight: 400; font-family: var(--ff-display); letter-spacing: -0.015em; line-height: 1.15; color: var(--ink); }
+/* Daniel 6. 12. (Figma 12:2): the greeting at 40 px, a short gold rule 24 px under it. */
+.hero::after { content: ""; inline-size: 32px; block-size: 1px; margin-block-start: 18px; background: color-mix(in srgb, #c8aa6e 60%, transparent); }
+.hero h1 { margin: 0; font-size: var(--fs-hero); font-weight: 400; font-family: var(--ff-display); letter-spacing: -0.015em; line-height: 1.15; color: var(--ink); }
 .hero em { font-style: italic; color: var(--accent); }
 .lede { margin: 0; color: var(--ink-2); }
 .eyebrow, .meta { display: block; margin: 0; color: var(--ink-3); font-size: var(--fs-sm); }
@@ -18,7 +20,7 @@
   position: relative; isolation: isolate;
   display: grid; gap: 12px; width: 100%; min-width: 0; color: var(--ink);
 }
-.card { padding: 24px; }
+.card { padding: 24px; border-radius: 12px; box-shadow: var(--glass-sheen), 0 12px 32px -6px rgb(36 36 33 / 0.07); }
 .card::before, .course::before, .continue::before {
   content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
   -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
@@ -49,6 +51,7 @@
 @media (prefers-reduced-motion: reduce) { .skel { animation: none; } }
 @media (max-width: 640px) {
   .card { padding: 16px; }
+  .hero h1 { font-size: var(--fs-page); }
   .item { grid-template-columns: minmax(0, 1fr); }
   .itemActions { justify-content: stretch; } .itemActions > * { flex: 1; }
   .continue { padding: 16px; }

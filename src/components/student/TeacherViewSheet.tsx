@@ -83,8 +83,8 @@ export default function TeacherViewSheet({ documentId, session, heading, renderV
         </nav>}
         panel={<div className={styles.details}>{workspace.details}{detailCards}</div>}>
         <div className={styles.document}>
-          <LiveText view={view} marks={marks} textRef={text} controlsInShell renderV4={renderV4}
-            heading={<><p className={styles.banner}>{t.workspace.teacherViewLead}</p>{heading}</>} />
+          {/* No lead line here: the shell's "Kako vidi nastavnik" switch and "Samo za čitanje" already say it. */}
+          <LiveText view={view} marks={marks} textRef={text} controlsInShell renderV4={renderV4} heading={heading} />
         </div>
       </EditorShell>
     );

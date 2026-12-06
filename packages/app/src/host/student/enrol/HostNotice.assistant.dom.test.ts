@@ -15,16 +15,18 @@ const base = {
   aiPolicy: "partially_allowed", aiPurposes: ["proofreading"], wordMin: null, wordMax: null, acknowledgedAt: null,
 } as const;
 
-async function textOf(view: Record<string, unknown>) {
+async function render(view: Record<string, unknown>, probe: (host: HTMLElement) => string) {
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
   const props = { view, timing: "open", editorHref: "/x", backHref: "/y", onReload: () => {}, onOpenWork: () => {} };
   await act(async () => { root.render(h(HostNotice, props as never)); });
-  const text = host.textContent ?? "";
+  const out = probe(host);
   act(() => root.unmount());
-  return text;
+  return out;
 }
+
+const textOf = (view: Record<string, unknown>) => render(view, (host) => host.textContent ?? "");
 
 describe("HostNotice and the Assistant", () => {
   afterEach(() => { document.body.innerHTML = ""; });
@@ -35,6 +37,22 @@ describe("HostNotice and the Assistant", () => {
   it("leaves them out when tools are prohibited or no purpose is allowed", async () => {
     expect(await textOf({ ...base, aiPolicy: "prohibited", aiPurposes: [] })).not.toContain(t.student.recordedAssistant);
     expect(await textOf({ ...base, aiPurposes: [] })).not.toContain(t.student.recordedAssistant);
+  });
+});
+
+describe("HostNotice E-6 prototype parity", () => {
+  afterEach(() => { document.body.innerHTML = ""; });
+  it("shows the course eyebrow above the title only when the course is known", async () => {
+    const lead = (view: Record<string, unknown>) => render(view, (host) => host.querySelector("section[aria-label] > :first-child")?.tagName ?? "");
+    expect(await lead({ ...base, courseName: "Izmišljeni kolegij" })).toBe("P");
+    expect(await lead({ ...base })).toBe("H2");
+  });
+  it("says the no-verdict line as a note paragraph, not a list item", async () => {
+    const found = await render({ ...base }, (host) => {
+      const note = [...host.querySelectorAll("p")].find((p) => p.textContent === t.student.teacher.noVerdict);
+      return `${note !== undefined}|${[...host.querySelectorAll("li")].some((li) => li.textContent === t.student.teacher.noVerdict)}`;
+    });
+    expect(found).toBe("true|false");
   });
 });
 
