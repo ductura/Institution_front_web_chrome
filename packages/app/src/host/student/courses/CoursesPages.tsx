@@ -24,9 +24,9 @@ import { CourseSearch } from "./CourseSearch";
 import { CourseSummary } from "./CourseCard";
 import card from "./courseCard.module.css";
 import { mergeEnrollments, readEnrollments, type EnrollmentsCall } from "./enrollments";
-import { AddCourseSlot, MoreMenu, SyncLine, UnrecognisedNotice } from "./EnrolFallback";
+import { AddCourseSlot, MissingButton, MoreMenu, UnrecognisedNotice } from "./EnrolFallback";
 import { coursesText as t } from "./messages.hr";
-import { deadlineTagOf, effectiveDue, extensionText, groupLabels, nearTag, practiceOf, ROW_ACTION, rowKind, submittedLine, workMeta, yearLabel, type ExtensionNote, type RowKind, type Submitted } from "./model";
+import { deadlineTagOf, effectiveDue, extensionText, groupLabels, nearTag, practiceOf, ROW_ACTION, submittedLine, workMeta, yearLabel, type ExtensionNote, type RowKind, type Submitted } from "./model";
 import { readCourses, readExtensions, serverHistory, type Assignment, type Course, type CoursesCall, type CoursesRead } from "./read";
 import own from "./courses.module.css";
 
@@ -159,19 +159,19 @@ export function EnrollLink({ base }: { base: Base }) {
 }
 
 /**
- * E-3 "Moji kolegiji": a card per course with year, seminar groups and its tasks; its head carries the course's
- * summary (Daniel 6. 12.: the tile and the card are one, no separate grid above). Courses come from ISVU, so the
- * enrol-by-code fallback is quiet: the "Više" menu, the sync line, the dashed slot at the end of the list, and
- * (only when `unrecognised` says ISVU did not recognise something, which the app cannot tell yet) a notice.
+ * E-3 "Moji kolegiji": a card per course with year, seminar groups and the course's summary (Daniel 6. 12.: the tile
+ * and the card are one, no separate grid above). Daniel 6. 12. (rehaul): the page lists only the courses, no task
+ * rows and no "Otvori rad"; the tasks stay in Moji zadaci. Courses come from ISVU, so the enrol-by-code fallback is
+ * quiet and at the foot of the page: the dashed slot, "Nešto nedostaje?" and the "Više" menu, and (only when
+ * `unrecognised` says ISVU did not recognise something, which the app cannot tell yet) a notice.
  */
 export function MyCoursesPage({ unrecognised }: { unrecognised?: number | null }) {
   const { base } = useHost();
   const [read, retry] = useCoursesRead(true);
-  const extensions = useExtensions(read);
   const now = new Date();
   const shown = read !== null && read.kind === "ready";
   return (
-    <Frame title={home.courses} lede={home.coursesLede} actions={shown ? <MoreMenu base={base} /> : undefined} meta={shown ? <SyncLine base={base} /> : undefined}>
+    <Frame title={home.courses} lede={home.coursesLede}>
       <State read={read} retry={retry} here="/zadaci/kolegiji" base={base} />
       {shown && read.courses.length > 0 ? <CourseSearch base={base} courses={read.courses} /> : null}
       {shown ? <UnrecognisedNotice base={base} count={unrecognised} /> : null}
@@ -194,15 +194,15 @@ export function MyCoursesPage({ unrecognised }: { unrecognised?: number | null }
             </ul>
           )}
           <CourseSummary course={c} states={read.states} now={now} />
-          {c.assignments.length === 0 ? <p className={own.note}>{messagesHr.student.assignments.noAssignments}</p> : (
-            <ul className={own.list}>
-              {c.assignments.map((a) => <TaskItem key={a.id} a={a} course={null} now={now} showWork kind={rowKind(a.noticeFirst, read.states?.get(a.id) ?? null)}
-                extension={extensions.get(a.id) ?? null} submitted={read.submitted?.get(a.id) ?? null} />)}
-            </ul>
-          )}
+          {c.assignments.length === 0 ? <p className={own.note}>{messagesHr.student.assignments.noAssignments}</p> : null}
         </section>
       )) : null}
-      {shown && read.courses.length > 0 ? <AddCourseSlot base={base} /> : null}
+      {shown && read.courses.length > 0 ? (
+        <>
+          <AddCourseSlot base={base} />
+          <div className={own.tools}><MissingButton base={base} /><MoreMenu base={base} /></div>
+        </>
+      ) : null}
     </Frame>
   );
 }

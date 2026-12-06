@@ -81,6 +81,12 @@ export function SyncLine({ base, syncedAt }: { base: Base; syncedAt?: string | n
   );
 }
 
+/** Daniel 6. 12.: at the foot of Moji kolegiji, the quiet link for when something is missing, without the sync line. */
+export function MissingButton({ base }: { base: Base }) {
+  const enrol = useEnrolRoute(base);
+  return <Button tone="ghost" size="small" onClick={enrol}>{t.missing}</Button>;
+}
+
 /** Place 5: the dashed empty spot at the end of the list of courses, where a course would have appeared. */
 export function AddCourseSlot({ base }: { base: Base }) {
   const enrol = useEnrolRoute(base);
