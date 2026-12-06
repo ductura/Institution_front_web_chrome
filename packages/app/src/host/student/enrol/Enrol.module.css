@@ -4,10 +4,18 @@
 .card {
   display: grid; justify-items: center; gap: 12px; width: 100%; max-width: 640px; justify-self: center; padding: 24px; text-align: center;
   position: relative; isolation: isolate;
-  background: var(--glass-fill), var(--glass-card); border: 1px solid var(--glass-rim); border-radius: var(--radius-card); box-shadow: var(--glass-sheen);
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.07), transparent 40%), color-mix(in oklch, var(--raised) 62%, transparent);
+  border: 1px solid var(--glass-rim); border-radius: var(--radius-glass); box-shadow: var(--glass-sheen), var(--glass-float);
 }
-/* Glass as the Card of @ductura/ui (Moji zadaci, Daniel 4. 12.): the blur on a layer under the card. */
+/* Glass as the Card of @ductura/ui (Daniel 6. 12.: the task card of Moji zadaci without colour): the blur on a
+   layer under the card, the lit white rim over it. */
 .card::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
+.card::after {
+  content: ""; position: absolute; inset: -1px; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: linear-gradient(150deg, rgb(255 255 255 / 0.45), transparent 30%, transparent 70%, rgb(255 255 255 / 0.12));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
 
 .form { display: grid; justify-items: center; gap: 12px; width: 100%; }
 .meta { margin: 0; color: var(--ink-3); font-size: var(--fs-sm); }
