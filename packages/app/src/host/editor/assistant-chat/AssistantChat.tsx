@@ -9,15 +9,15 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { useAssignmentNotice } from "../assistant-rules/assistant-rules";
 import { assistantRulesHr } from "../assistant-rules/messages.hr";
 import {
-  SHOWN, SUMMARY_MIN_WORDS, SUMMARY_PURPOSE, askablePurposes, clockOf, createAssistantPort, exchangesOf, heldChat, keepConversation, keptConversations, mergeConversations, newKey, requestsLeft, summaryOnlyOf, titleOf, wordCount,
-  type AssistantPort, type AvailabilityRead, type ConversationRead, type ConversationsRead, type RemainingRead, type HeldChat, type Kept,
+  SHOWN, SUMMARY_MIN_WORDS, SUMMARY_PURPOSE, askablePurposes, clockOf, createAssistantPort, exchangesOf, heldChat, keepConversation, keptConversations, mergeConversations, newKey, requestsLeft, summaryOnlyOf, titleOf, transferRecorder, wordCount,
+  type AssistantPort, type AvailabilityRead, type ConversationRead, type ConversationsRead, type RemainingRead, type HeldChat, type Kept, type Message,
 } from "./assistant-chat";
 import { createAttachPort, type Attached, type AttachPort } from "./declaration-attach";
 import { assistantChatHr as t } from "./messages.hr";
 import { findPersonalData, removePersonalData, type PersonalDataFinding } from "./personal-data";
 import { quickPromptsFor, withoutQuickPrompts, withQuickPrompt } from "./quick-prompts";
 import type { Decisions, ProofreadPart } from "./proofread-hunks";
-import { insertAccepted, type InsertOutcome } from "./proofread-insert";
+import { insertAccepted, type InsertOutcome, type RecordTransfer } from "./proofread-insert";
 import { ProofreadAnswer } from "./ProofreadAnswer";
 import { LITERATURE_PURPOSE, searchLinks } from "./search-links";
 import styles from "./AssistantChat.module.css";
@@ -79,7 +79,7 @@ function BannerView({ kind, onRetry }: { kind: Banner; onRetry: () => void }) {
 type AttachView = { readonly attached: boolean | null; readonly canChange: boolean; readonly saving: boolean; readonly onToggle: () => void };
 
 /** ED-D-PRIHVATI: puts the accepted proofreading changes of `sent` into the work; null with no editor. */
-type Insert = ((sent: string, parts: readonly ProofreadPart[], decisions: Decisions) => InsertOutcome) | null;
+type Insert = ((sent: string, answer: Message, parts: readonly ProofreadPart[], decisions: Decisions) => Promise<{ readonly outcome: InsertOutcome; readonly count: number }>) | null;
 
 function Conversation({ kept, read, open, attach, readOnly, insert }: { kept: Kept; read: ConversationRead | undefined; open: boolean; attach: AttachView; readOnly: boolean; insert: Insert }) {
   const messages = read?.kind === "ok" ? read.messages : [];
@@ -98,7 +98,7 @@ function Conversation({ kept, read, open, attach, readOnly, insert }: { kept: Ke
             ? <div className={`${styles.m} ${styles.a}`}><b>{t.assistant}</b>{t.noAnswer}</div>
             : <div className={`${styles.m} ${styles.a}`}><b>{t.assistant} · {clockOf(e.answer.at)}</b>{kept.purposeKey === PROOFREADING_PURPOSE && i === 0
               ? <ProofreadAnswer sent={withoutQuickPrompts(e.question.text)} answer={e.answer.text} readOnly={readOnly}
-                onInsert={insert === null ? undefined : (parts, decisions) => insert(withoutQuickPrompts(e.question.text), parts, decisions)} />
+                onInsert={insert === null ? undefined : (parts, decisions) => insert(withoutQuickPrompts(e.question.text), e.answer!, parts, decisions)} />
               : e.answer.text}</div>}
           {e.answer !== null && kept.purposeKey === LITERATURE_PURPOSE ? (
             <div className={styles.m}>
@@ -123,14 +123,16 @@ function Conversation({ kept, read, open, attach, readOnly, insert }: { kept: Ke
   );
 }
 
-export function AssistantChatView({ assignmentId, scope, readOnly, port, attachPort, editor = null }: {
+export function AssistantChatView({ assignmentId, scope, readOnly, port, attachPort, editor = null, recordTransfer = null }: {
   assignmentId: string; scope: string; readOnly: boolean; port: AssistantPort;
   /**
    * ED-D-PRIHVATI: the work's editor, where accepted proofreading changes go; absent, none are put in. The work
-   * page does not pass it yet: an assistant's text goes into the work only after the server has checked the
-   * transfer (`work.ai-transfer.post`, ED-D-AITRANSFER-SRV), so until that is merged nothing is put in.
+   * page does not pass it yet: the recorder writes the transfer's link only on `evidence.commit-four.post`
+   * (ED-D-AITRANSFER-SRV), and until the client sends v4 segments there nothing is put in.
    */
   editor?: Editor | null;
+  /** ED-D-VEZA: records the transfer before the text goes in (`work.ai-transfer.post`); absent, no link. */
+  recordTransfer?: RecordTransfer | null;
   /** F4-EDI-R07: the declaration's attachments; absent, the card offers no attaching. */
   attachPort?: AttachPort;
 }) {
@@ -327,7 +329,8 @@ export function AssistantChatView({ assignmentId, scope, readOnly, port, attachP
 
   const tag = prohibited ? t.tag.prohibited : banner === "disabled" || serverOff ? t.tag.disabled : banner === "limit" || serverLimit ? t.tag.limit : summaryOnly ? t.tag.summaryOnly : t.tag.on;
   const newestFirst = [...kept].reverse();
-  const insert: Insert = editor === null || readOnly ? null : (sent, parts, decisions) => insertAccepted(editor, sent, parts, decisions);
+  const insert: Insert = editor === null || readOnly ? null : (sent, answer, parts, decisions) =>
+    insertAccepted(editor, sent, answer.text, answer.id ?? null, parts, decisions, recordTransfer);
   const chips = summaryOnly ? [] : quickPromptsFor(purpose ?? "");
   const purposeId = `${ids}-purpose`;
   const promptId = `${ids}-prompt`;
@@ -427,8 +430,13 @@ export function AssistantChatView({ assignmentId, scope, readOnly, port, attachP
   );
 }
 
-export function AssistantChat({ assignmentId, scope, readOnly, editor = null }: { assignmentId: string; scope: string; readOnly: boolean; editor?: Editor | null }) {
+export function AssistantChat({ assignmentId, scope, readOnly, editor = null, documentId = null }: {
+  assignmentId: string; scope: string; readOnly: boolean; editor?: Editor | null;
+  /** ED-D-VEZA: the work the transfers are recorded on; absent, nothing is recorded. */
+  documentId?: string | null;
+}) {
   const port = useMemo(() => createAssistantPort(), []);
   const attachPort = useMemo(() => createAttachPort(), []);
-  return <AssistantChatView assignmentId={assignmentId} scope={scope} readOnly={readOnly} port={port} attachPort={attachPort} editor={editor} />;
+  const recordTransfer = useMemo(() => (documentId === null ? null : transferRecorder(documentId)), [documentId]);
+  return <AssistantChatView assignmentId={assignmentId} scope={scope} readOnly={readOnly} port={port} attachPort={attachPort} editor={editor} recordTransfer={recordTransfer} />;
 }
