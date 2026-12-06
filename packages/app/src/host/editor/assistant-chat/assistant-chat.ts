@@ -19,6 +19,37 @@ export function askablePurposes(allowed: readonly string[]): AiPurpose[] {
   return order.filter((key) => allowed.includes(key));
 }
 
+/** ED-D-SVRHE-PREKIDACI: one card of the purpose grid; `why` is the teacher's reason beside a purpose the assignment does not allow. */
+export type PurposeCard = { readonly key: AiPurpose; readonly askable: boolean; readonly why?: string };
+
+/** The prototype's order of the cards (assist.js P): Lektura, Prijevod, Traženje literature, Formatiranje, Transkripcija. */
+const CARD_ORDER: readonly AiPurpose[] = ["proofreading", "translation", "literature_search", "formatting", "transcription"];
+
+/**
+ * The prototype's purpose grid (assist.js `btn`): allowed purposes first, the ones that can be asked before the one
+ * that cannot yet (transcription, shown as "uskoro"); the purposes the assignment does not allow go under
+ * "Nije uključeno za ovaj zadatak", each with the teacher's reason when there is one.
+ */
+export function purposeCards(allowed: readonly string[], reasons: Readonly<Record<string, string>>): { on: PurposeCard[]; off: PurposeCard[] } {
+  const askable = askablePurposes(allowed);
+  const on = CARD_ORDER.filter((key) => allowed.includes(key))
+    .map((key) => ({ key, askable: askable.includes(key) }))
+    .sort((a, b) => Number(b.askable) - Number(a.askable));
+  const off = CARD_ORDER.filter((key) => !allowed.includes(key)).map((key) => {
+    const why = reasons[key]?.trim();
+    return why ? { key, askable: false, why } : { key, askable: false };
+  });
+  return { on, off };
+}
+
+/** The teacher's reasons (`aiPurposeReasons`, SRV#1317) in a notice view; only string values count, anything else is no reason. */
+export function purposeReasonsOf(view: object | null): Readonly<Record<string, string>> {
+  if (view === null || !("aiPurposeReasons" in view)) return {};
+  const raw: unknown = view.aiPurposeReasons;
+  if (raw === null || typeof raw !== "object") return {};
+  return Object.fromEntries(Object.entries(raw).filter((entry): entry is [string, string] => typeof entry[1] === "string"));
+}
+
 /**
  * F4-EDI-R08 (ASIST-4): "samo sažimanje". `student.notice.get` carries `aiSummaryOnly` (optional); only a literal
  * `true` counts, a missing or malformed value is the ordinary Asistent.

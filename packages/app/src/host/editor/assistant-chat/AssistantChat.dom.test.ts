@@ -39,6 +39,7 @@ describe("ED-80 Asistent: personal data before sending", () => {
     root = createRoot(host);
     scopes += 1;
     await act(async () => { root?.render(h(AssistantChatView, { assignmentId: ASSIGNMENT, scope: String(scopes).repeat(64).slice(0, 64), readOnly: false, port })); });
+    await act(async () => { host.querySelector<HTMLButtonElement>('[data-purpose="proofreading"]')!.click(); });
     const field = host.querySelector("textarea")!;
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field, QUESTION);
