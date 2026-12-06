@@ -162,15 +162,13 @@
   gap: var(--space-1h);
 }
 
-/* The light glides from place to place, the halo breathes, and the bubble settles in. */
+/*
+ * The halo breathes and the bubble settles in. The veil's cut and the ring move in one step: a
+ * clip-path transition under backdrop-filter leaves part of the screen sharp while it runs.
+ */
 @media (prefers-reduced-motion: no-preference) {
   .hole {
-    transition: left 240ms ease, top 240ms ease, width 240ms ease, height 240ms ease;
     animation: halo 2.4s ease-in-out infinite;
-  }
-
-  .veil {
-    transition: clip-path 240ms ease;
   }
 
   .bubble {
