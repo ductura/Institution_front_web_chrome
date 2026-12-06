@@ -185,7 +185,7 @@ export function MyCoursesPage({ unrecognised }: { unrecognised?: number | null }
             <PlaceArt name="courses" />
             <div className={card.title}>
               <span className={own.eyebrow}><span>{home.courseLabel}</span>{c.academicYear ? <span>{yearHr(c.academicYear)}</span> : null}</span>
-              <h2 id={`kolegij-${c.id}`}>{c.name}</h2>
+              <h2 id={`kolegij-${c.id}`}><a className={own.courseLink} href={appHref(base, `/zadaci/kolegiji/${encodeURIComponent(c.id)}`)}>{c.name}</a></h2>
             </div>
           </div>
           {groupLabels(c.groups).length === 0 ? null : (

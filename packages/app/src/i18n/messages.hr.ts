@@ -62,6 +62,7 @@ export const pageLabelsHr = {
   merlinExport: "Izvoz za Merlin",
   assignmentSubmissions: "Predaje zadatka",
   courseStudents: "Popis studenata",
+  studentCourse: "Kolegij",
   groupOverview: "Pregled grupe",
   commentBankPage: "Banka komentara",
   courseCopy: "Prijenos zadataka",

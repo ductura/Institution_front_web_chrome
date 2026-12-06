@@ -88,3 +88,6 @@
 
 /* With reduced transparency the sheet is the opaque card, as every glass surface (prototype.css). */
 @media (prefers-reduced-transparency: reduce) { .card, .course { background: var(--card); } }
+/* KOL-WEB-STRANICA: the course name opens the course page. */
+.courseLink { color: inherit; text-decoration: none; }
+.courseLink:hover { text-decoration: underline; text-underline-offset: 4px; }
