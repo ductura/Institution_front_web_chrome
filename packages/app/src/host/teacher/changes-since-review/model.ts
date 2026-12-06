@@ -69,15 +69,62 @@ export interface ChangesPort {
   readonly markReviewed?: (documentId: string) => Promise<ReviewMark>;
 }
 
-export type ChangeItem = { readonly key: string; readonly label: string; readonly block: ReviewBlock };
+/**
+ * How one item is shown: the server's change, or "movedFrom"/"movedTo" for the two halves of a
+ * block the server reports as moved (V11-PREMJESTENO-WEB). The diff by blocks gives such a block
+ * as removed at its old place and added at its new one; the review shows it once, at the new place,
+ * as moved, and leaves only a pointer at the old place.
+ */
+export type ItemChange = BlockChange | "movedFrom" | "movedTo";
 
-/** One item per block, in the server's order: nothing is filtered, sorted or added. */
+export type ChangeItem = {
+  readonly key: string;
+  readonly label: string;
+  readonly change: ItemChange;
+  readonly block: ReviewBlock;
+  readonly move?: ReviewMove;
+};
+
+const sameContent = (a: ReviewBlock, b: ReviewBlock) =>
+  JSON.stringify({ ...a, change: null }) === JSON.stringify({ ...b, change: null });
+
+/**
+ * One item per block, in the server's order: nothing is filtered, sorted or added. A "moved" entry
+ * of `moves` pairs the removed block at its `from` position (in the reviewed version) with the
+ * added block at its `to` position (in the current one) only when both exist and show the same
+ * content; anything else stays as the server gave it, so a move is never guessed.
+ */
 export function changeItems(snapshot: ChangesSnapshot): readonly ChangeItem[] {
-  return snapshot.blocks.map((block, index) => ({
-    key: `${index}`,
-    label: changeLabel(block.change),
-    block,
-  }));
+  const removedAt = new Map<number, number>();
+  const addedAt = new Map<number, number>();
+  let before = 0;
+  let after = 0;
+  snapshot.blocks.forEach((block, index) => {
+    if (block.change !== "added") { if (block.change === "removed") removedAt.set(before, index); before += 1; }
+    if (block.change !== "removed") { if (block.change === "added") addedAt.set(after, index); after += 1; }
+  });
+  const moveOf = new Map<number, { move: ReviewMove; change: "movedFrom" | "movedTo" }>();
+  for (const move of snapshot.moves ?? []) {
+    if (move.state !== "moved") continue;
+    const from = removedAt.get(move.from.position);
+    const to = addedAt.get(move.to.position);
+    if (from === undefined || to === undefined || moveOf.has(from) || moveOf.has(to)) continue;
+    if (!sameContent(snapshot.blocks[from]!, snapshot.blocks[to]!)) continue;
+    moveOf.set(from, { move, change: "movedFrom" });
+    moveOf.set(to, { move, change: "movedTo" });
+  }
+  return snapshot.blocks.map((block, index) => {
+    const moved = moveOf.get(index);
+    return moved === undefined
+      ? { key: `${index}`, label: changeLabel(block.change), change: block.change, block }
+      : { key: `${index}`, label: moved.change === "movedTo" ? text.moved : text.movedAway, change: moved.change, block, move: moved.move };
+  });
+}
+
+/** The moves the block list does not already show as a moved item (changed blocks, unpaired moves). */
+export function otherMoves(snapshot: ChangesSnapshot, items: readonly ChangeItem[]): readonly ReviewMove[] {
+  const shown = new Set(items.flatMap((item) => (item.move === undefined ? [] : [item.move])));
+  return (snapshot.moves ?? []).filter((move) => !shown.has(move));
 }
 
 export function changeLabel(change: BlockChange): string {
