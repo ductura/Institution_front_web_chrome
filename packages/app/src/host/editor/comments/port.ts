@@ -61,6 +61,8 @@ export function commentOf(thread: CommentThread, deps: CommentsPortDeps, anchors
     ts: first ? timeOf(first) : 0,
     replies,
     template: null,
+    // A suggestion belongs to a place: a general thread never carries one.
+    suggestion: thread.anchor === null ? null : thread.suggestion ?? null,
   };
 }
 
