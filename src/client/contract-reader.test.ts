@@ -48,6 +48,7 @@ const NO_MUTABLE_FIELDS = new Set<string>([
   "collaboration.comments.post created",
   "collaboration.comments.post created-general",
   "collaboration.comments.post created-general-without-revision",
+  "collaboration.comments.post created-with-suggestion",
   "collaboration.comments.post listed",
   "collaboration.comments.post replied",
   "collaboration.revision-requests.post accepted-without-range",
