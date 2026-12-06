@@ -77082,6 +77082,39 @@
                       "enrolledAt": {
                         "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
                         "type": "string"
+                      },
+                      "semester": {
+                        "description": "The course's semester from its course profile: winter, summer or full_year (taught over both semesters); null when the source does not state it. Always sent.",
+                        "anyOf": [
+                          {
+                            "const": "winter",
+                            "type": "string"
+                          },
+                          {
+                            "const": "summer",
+                            "type": "string"
+                          },
+                          {
+                            "const": "full_year",
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "ects": {
+                        "description": "The course's ECTS credits from its course profile, possibly with one decimal (16.5); null when the source does not state it. Always sent.",
+                        "anyOf": [
+                          {
+                            "exclusiveMinimum": 0,
+                            "maximum": 120,
+                            "type": "number"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
                       }
                     }
                   }
