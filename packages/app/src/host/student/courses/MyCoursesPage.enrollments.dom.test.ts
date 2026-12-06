@@ -53,6 +53,9 @@ describe("Moji kolegiji with enrolments", () => {
     expect(added.textContent).toContain("Kolegij bez zadatka");
     expect(added.textContent).toContain(NO_TASK);
     expect(host.textContent?.split(NO_TASK).length).toBe(2);
+    // Daniel 6. 12.: the page lists only courses; no task row and no link that opens a work.
+    expect(host.querySelector("li[data-row-kind]")).toBeNull();
+    expect(host.querySelector('a[href*="/rad/"]')).toBeNull();
     const violations = (await axe.run(host, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] }, rules: { "color-contrast": { enabled: false } } })).violations.map((v) => v.id);
     expect(violations).toEqual([]);
   });

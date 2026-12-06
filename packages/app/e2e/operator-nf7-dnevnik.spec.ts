@@ -1,4 +1,5 @@
 // NF-7 OA-3, OA-6, OA-7 over a fake institution server (page.route); invented data only.
+// NF-O-STRANICE-PRAVA: the pages are the administrator's, under /ustanova; the operator is not linked to them.
 // OA-3 "Dnevnik radnji" and OA-7 "Prijave problema" read institution.admin-actions.get and
 // support.problem-reports.get (and set a report's state) through the shared client: loading, empty,
 // error and "no authority" are all shown. OA-6: the export requests show
@@ -57,63 +58,106 @@ async function answer(page: Page, path: string, status: number, json: unknown) {
   await page.route(`**${path}`, (route) => route.fulfill({ status, json }));
 }
 
+const NAV = "Glavna navigacija";
+/** NF-O-STRANICE-PRAVA: the faculty's pages that left /operater for the administrator's shell. */
+const MOVED = [
+  { old: "/operater/dnevnik-radnji", now: "/ustanova/dnevnik-radnji", label: "Dnevnik radnji" },
+  { old: "/operater/prijave-problema", now: "/ustanova/prijave-problema", label: "Prijave problema" },
+  { old: "/operater/znak-ustanove", now: "/ustanova/znak-ustanove", label: "Znak ustanove" },
+] as const;
+
 for (const width of [390, 1280]) {
   for (const colorScheme of ["light", "dark"] as const) {
-    test(`OA-3, OA-7: the operator reads both pages from its home (${width} px, ${colorScheme})`, async ({ page }) => {
+    test(`OA-3, OA-7: the administrator reads both pages from its own navigation (${width} px, ${colorScheme})`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await page.emulateMedia({ colorScheme });
-      const seen = await fakeServer(page, ["network_engineer"]);
+      await fakeServer(page, ["institution_admin"]);
       await answer(page, LOG, 200, ACTIONS);
-      await answer(page, REPORTS, 200, { truncated: false, reports: [report(1), report(2, { status: "resolved" })] });
-      await page.goto("/aplikacija/operater/mjerila-pilota");
-      await page.getByRole("link", { name: "Dnevnik radnji" }).click();
-      await expect(page).toHaveURL(/\/operater\/dnevnik-radnji$/);
+      await answer(page, REPORTS, 200, { truncated: false, reports: [report(1, { category: "account", routedTo: "institution_admin" }), report(2, { status: "resolved" })] });
+      await page.goto("/aplikacija/ustanova/dnevnik-radnji");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Dnevnik radnji");
       const log = page.getByRole("table", { name: "Radnje administratora i operatera" });
       await expect(log.getByRole("row")).toHaveCount(3);
       await expect(log.getByRole("row").nth(1)).toContainText("Uloga potvrđena");
       expect(await serious(page)).toEqual([]);
 
-      await page.goto("/aplikacija/operater/mjerila-pilota");
-      await page.getByRole("link", { name: "Prijave problema" }).click();
+      // The three pages sit in the rail's "Ostalo", which is open on one of them; none leads to /operater.
+      if (width < 800) await page.getByRole("button", { name: "Izbornik" }).click();
+      const nav = page.getByRole("navigation", { name: NAV });
+      for (const { label, now } of MOVED) await expect(nav.getByRole("link", { name: label, exact: true })).toHaveAttribute("href", `/aplikacija${now}`);
+      await expect(nav.locator('a[href*="/operater/"]')).toHaveCount(0);
+      await nav.getByRole("link", { name: "Prijave problema", exact: true }).click();
+      await expect(page).toHaveURL(/\/aplikacija\/ustanova\/prijave-problema$/);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Prijave problema");
       const reports = page.getByRole("table", { name: "Prijave problema" });
       await expect(reports.getByRole("row")).toHaveCount(3);
       await expect(reports.getByRole("row").nth(1)).toContainText("Izmišljeni opis prijave 2");
       const routing = page.getByRole("table", { name: "Usmjeravanje prijava po kategoriji" });
-      await expect(routing.getByRole("row", { name: /Tehnički problem/ })).toContainText("operater vaša");
-      await expect(routing.getByRole("row", { name: /Račun i uloge/ })).not.toContainText("vaša");
+      await expect(routing.getByRole("row", { name: /Račun i uloge/ })).toContainText("administrator fakulteta vaša");
+      await expect(routing.getByRole("row", { name: /Tehnički problem/ })).not.toContainText("vaša");
       expect(await serious(page)).toEqual([]);
-      expect(seen.filter((call) => !call.endsWith("/ops/pilot-metrics"))).toEqual([]);
+    });
+
+    test(`NF-O-STRANICE-PRAVA: the operator sees no link to a page the server refuses it (${width} px, ${colorScheme})`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.emulateMedia({ colorScheme });
+      const seen = await fakeServer(page, ["network_engineer"]);
+      await page.goto("/aplikacija/operater/mjerila-pilota");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mjerila pilota");
+      const more = page.getByRole("navigation", { name: "Druge stranice operatera" });
+      await expect(more.getByRole("link", { name: "Stanje sustava" })).toBeVisible();
+      for (const { label } of MOVED) await expect(page.getByRole("link", { name: label, exact: true })).toHaveCount(0);
+      await expect(page.locator('a[href*="/ustanova/"], a[href*="dnevnik-radnji"], a[href*="prijave-problema"], a[href*="znak-ustanove"]')).toHaveCount(0);
+      expect(await serious(page)).toEqual([]);
+      expect(seen.filter((call) => /admin-actions|problem-reports|branding/.test(call))).toEqual([]);
     });
   }
 }
 
+test("NF-O-STRANICE-PRAVA: an old /operater address forwards to the page's new one; the operator ends at its own home", async ({ page }) => {
+  await fakeServer(page, ["institution_admin"]);
+  await answer(page, LOG, 200, ACTIONS);
+  await answer(page, REPORTS, 200, { reports: [], truncated: false });
+  for (const { old, now, label } of MOVED) {
+    await page.goto(`/aplikacija${old}`);
+    await expect(page).toHaveURL(new RegExp(`/aplikacija${now}$`));
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(label);
+  }
+
+  await page.unrouteAll();
+  const seen = await fakeServer(page, ["network_engineer"]);
+  for (const { old } of MOVED) {
+    await page.goto(`/aplikacija${old}`);
+    await expect(page).toHaveURL(/\/aplikacija\/operater\/mjerila-pilota$/);
+  }
+  expect(seen.filter((call) => /admin-actions|problem-reports|branding/.test(call))).toEqual([]);
+});
+
 test("OA-3, OA-7: empty, error with a retry, and no authority are each said in words", async ({ page }) => {
-  await fakeServer(page, ["network_engineer"]);
+  await fakeServer(page, ["institution_admin"]);
   await answer(page, LOG, 200, { entries: [], truncated: false });
-  await page.goto("/aplikacija/operater/dnevnik-radnji");
+  await page.goto("/aplikacija/ustanova/dnevnik-radnji");
   await expect(page.getByText("Još nema zabilježenih radnji")).toBeVisible();
 
   await page.unroute(`**${LOG}`);
   let attempts = 0;
   await page.route(`**${LOG}`, (route) => (attempts++ === 0 ? route.fulfill({ status: 503, json: { error: "unavailable" } }) : route.fulfill({ json: ACTIONS })));
-  await page.goto("/aplikacija/operater/dnevnik-radnji");
+  await page.goto("/aplikacija/ustanova/dnevnik-radnji");
   await expect(page.getByText("Dnevnik radnji trenutačno nije moguće učitati. Pokušajte ponovno.")).toBeVisible();
   await page.getByRole("button", { name: "Pokušaj ponovno" }).click();
   await expect(page.getByRole("table", { name: "Radnje administratora i operatera" })).toBeVisible();
 
   await answer(page, REPORTS, 403, { error: "forbidden" });
-  await page.goto("/aplikacija/operater/prijave-problema");
+  await page.goto("/aplikacija/ustanova/prijave-problema");
   await expect(page.getByText("Nemate ovlasti za prijave problema.")).toBeVisible();
   await page.unroute(`**${REPORTS}`);
   await answer(page, REPORTS, 200, { reports: [], truncated: false });
-  await page.goto("/aplikacija/operater/prijave-problema");
+  await page.goto("/aplikacija/ustanova/prijave-problema");
   await expect(page.getByText("Nema prijava")).toBeVisible();
 });
 
 test("OA-7: a report's state changes only after the server confirms it; a refusal leaves it as it was", async ({ page }) => {
-  await fakeServer(page, ["network_engineer"]);
+  await fakeServer(page, ["institution_admin"]);
   await answer(page, REPORTS, 200, { truncated: false, reports: [report(1)] });
   const posts: { path: string; body: unknown }[] = [];
   let status = 200;
@@ -123,7 +167,7 @@ test("OA-7: a report's state changes only after the server confirms it; a refusa
       ? route.fulfill({ json: { reference: "PR-00000000A1", status: "resolved", statusChangedAt: "2026-11-24T08:00:00.000Z" } })
       : route.fulfill({ status, json: { error: "forbidden" } });
   });
-  await page.goto("/aplikacija/operater/prijave-problema");
+  await page.goto("/aplikacija/ustanova/prijave-problema");
   const row = page.getByRole("table", { name: "Prijave problema" }).getByRole("row").nth(1);
   await expect(row).toContainText("zaprimljeno");
   status = 403;
@@ -140,22 +184,17 @@ test("OA-7: a report's state changes only after the server confirms it; a refusa
   ]);
 });
 
-test("OA-3, OA-7: the administrator opens both pages and sees its own category; a teacher is refused", async ({ page }) => {
-  await fakeServer(page, ["institution_admin"]);
-  await answer(page, LOG, 200, ACTIONS);
-  await answer(page, REPORTS, 200, { reports: [report(1, { category: "account", routedTo: "institution_admin" })], truncated: false });
-  await page.goto("/aplikacija/operater/prijave-problema");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Prijave problema");
-  await expect(page.getByRole("table", { name: "Usmjeravanje prijava po kategoriji" }).getByRole("row", { name: /Račun i uloge/ }))
-    .toContainText("administrator fakulteta vaša");
-  await page.goto("/aplikacija/operater/dnevnik-radnji");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Dnevnik radnji");
-
-  await page.unrouteAll();
-  const seen = await fakeServer(page, ["teacher"]);
-  await page.goto("/aplikacija/operater/dnevnik-radnji");
-  await expect(page).toHaveURL(/nema-ovlasti/);
-  expect(seen.filter((call) => /admin-actions|problem-reports/.test(call))).toEqual([]);
+test("OA-3, OA-7: a teacher and a student are led home from the administrator's pages and read nothing", async ({ page }) => {
+  for (const [roles, home] of [[["teacher"], /\/aplikacija(\/fakultet\/izm)?\/nastavnik$/], [["student"], /\/aplikacija(\/fakultet\/izm)?\/zadaci$/]] as const) {
+    await page.unrouteAll();
+    const seen = await fakeServer(page, [...roles]);
+    for (const { now } of MOVED) {
+      await page.goto(`/aplikacija${now}`);
+      await expect(page).toHaveURL(home);
+    }
+    // The shell of a faculty's person reads the institution's mark for its own frame (GET); the pages' reads and the save never leave.
+    expect(seen.filter((call) => /admin-actions|problem-reports|^PUT /.test(call))).toEqual([]);
+  }
 });
 
 /**
