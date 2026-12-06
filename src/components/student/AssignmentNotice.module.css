@@ -313,3 +313,12 @@
   color: var(--accent);
   border-bottom-color: var(--accent);
 }
+
+/* ED-D-SVRHE: the teacher's reason under a purpose the assignment does not allow. */
+.why {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+  font-style: italic;
+}

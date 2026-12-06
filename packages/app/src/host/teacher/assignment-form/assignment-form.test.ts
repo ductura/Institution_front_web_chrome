@@ -31,6 +31,14 @@ describe("assignment form checks (WEB-2146)", () => {
     expect(checkForm({ ...draft, wordMin: "abc" }).wordMax).toBe(f.errors.words);
   });
 
+  it("refuses a reason the server would refuse and offers a field under each purpose not allowed (ED-D-SVRHE)", () => {
+    const reasonInvalid = "Obrazloženje može imati najviše 300 znakova i ne smije sadržavati kontrolne znakove.";
+    expect(checkForm({ ...draft, aiPurposeReasons: { translation: "Prevodite sami." } })).toEqual({});
+    expect(checkForm({ ...draft, aiPurposeReasons: { translation: "x".repeat(301) } }).reasons).toBe(reasonInvalid);
+    expect(render().match(/Obrazloženje \(neobavezno\)/g)).toHaveLength(5);
+    expect(render("partially_allowed")).not.toContain("Obrazloženje (neobavezno)");
+  });
+
   it("collects every error in one summary, in field order", () => {
     expect(errorSummary(checkForm({ ...draft, title: "", opensAt: "" }))).toBe(`${f.errors.title} ${f.errors.opensAt}`);
     expect(errorSummary({})).toBe("");
