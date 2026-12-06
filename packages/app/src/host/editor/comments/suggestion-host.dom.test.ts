@@ -92,6 +92,79 @@ describe("a suggestion on a comment in the student's card", () => {
   });
 });
 
+describe("a suggestion whose place is lost, in the real host", () => {
+  let root: Root | undefined;
+  afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; vi.unstubAllGlobals(); });
+
+  /** An editor whose only paragraph is another one: the anchored passage is not in it. */
+  const lostEditor = () => {
+    let state = EditorState.create({ doc: schema.nodes.doc!.create(null, schema.nodes.paragraph!.create({ nodeId: "0f8e2a64-1b3c-4d5e-8f60-000000000000" }, schema.text("Sasvim drugi odlomak bez sidra"))) });
+    return { editor: { get state() { return state; }, isDestroyed: false, view: { dispatch: (tr: never) => { state = state.apply(tr); } } }, text: () => state.doc.textContent };
+  };
+  const mount = async (decide: (action: string) => Response) => {
+    const calls: { action: string; body: Record<string, unknown> }[] = [];
+    const carried = { suggestionId: SID, text: PROPOSED, state: "pending" };
+    const route = fakeRoute({ suggestion: carried }, (url, body) => {
+      const action = url.split("/").at(-1)!;
+      if (action === "list") return json(200, { suggestions: [] });
+      calls.push({ action, body });
+      const answer = decide(action);
+      if (answer.status < 300) carried.state = "rejected"; // the server now holds the decision
+      return answer;
+    });
+    vi.stubGlobal("location", { origin: ORIGIN, href: `${ORIGIN}/rad/x` });
+    vi.stubGlobal("fetch", route.fetchImpl);
+    const view = lostEditor();
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    await act(async () => { root?.render(h(CommentsHost, { editor: view.editor as never, documentId: "doc-demo-1", session: null, submitted: false })); });
+    await act(async () => {});
+    return { host, calls, text: view.text };
+  };
+  const button = (host: HTMLElement, label: string) => [...host.querySelectorAll("button")].find((b) => b.textContent === label) as HTMLButtonElement | undefined;
+  const BEFORE = "Sasvim drugi odlomak bez sidra";
+
+  it("offers Odbij, not Prihvati, and sends exactly one rejection for the right suggestion", async () => {
+    const { host, calls, text } = await mount(() => json(204));
+    expect(host.textContent).toContain(t.textGone);
+    expect(button(host, t.suggestion.accept)).toBeUndefined();
+    await act(async () => { button(host, t.suggestion.reject)!.click(); });
+    const sent = calls.filter((c) => c.action === "reject");
+    expect(sent).toHaveLength(1);
+    expect(JSON.stringify(sent[0]!.body)).toContain(SID);
+    expect(calls.filter((c) => c.action === "accept")).toHaveLength(0);
+    expect(text()).toBe(BEFORE);
+  });
+
+  it("after the server confirms, the suggestion is rejected once and not repeated", async () => {
+    const { host } = await mount(() => json(204));
+    await act(async () => { button(host, t.suggestion.reject)!.click(); });
+    await act(async () => {});
+    expect(host.querySelectorAll("[data-suggestion]")).toHaveLength(1);
+    expect(host.querySelector("[data-suggestion]")?.getAttribute("data-suggestion")).toBe("rejected");
+    expect(host.textContent).toContain(t.suggestion.rejected);
+    expect(button(host, t.suggestion.reject)).toBeUndefined();
+    expect(host.textContent).toContain(s.toast.rejected);
+  });
+
+  it.each([401, 403, 409] as const)("a %s answer is no false success and changes no text", async (status) => {
+    const { host, calls, text } = await mount(() => json(status));
+    await act(async () => { button(host, t.suggestion.reject)!.click(); });
+    expect(calls.filter((c) => c.action === "reject")).toHaveLength(1);
+    expect(host.textContent).not.toContain(s.toast.rejected);
+    expect(text()).toBe(BEFORE);
+  });
+
+  it("a network error is no false success either", async () => {
+    const { host, calls, text } = await mount(() => { throw new TypeError("network"); });
+    await act(async () => { button(host, t.suggestion.reject)!.click(); });
+    expect(calls.filter((c) => c.action === "reject").length).toBeGreaterThanOrEqual(1);
+    expect(host.textContent).not.toContain(s.toast.rejected);
+    expect(text()).toBe(BEFORE);
+  });
+});
+
 describe("decideSuggestion without a place", () => {
   afterEach(() => { vi.unstubAllGlobals(); });
   const stub = () => {
