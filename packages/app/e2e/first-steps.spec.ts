@@ -37,6 +37,18 @@ async function open(page: Page) {
   await expect(editor(page)).toBeVisible({ timeout: 20_000 });
 }
 
+/** A student who starts writing at once: the sheet is focused in the page as soon as it is there, well within the
+ * guide's 700 ms (a poll from the test could land after them on a slow runner and miss the moment). */
+async function openWriting(page: Page) {
+  await page.goto(PATH);
+  await page.waitForFunction(() => {
+    const sheet = document.querySelector<HTMLElement>('.ProseMirror[contenteditable="true"]');
+    sheet?.focus();
+    return sheet !== null && document.activeElement === sheet;
+  }, undefined, { timeout: 20_000, polling: "raf" });
+  await expect(editor(page)).toBeVisible();
+}
+
 /** The guide stays away: it would have come 700 ms after opening. */
 async function staysAway(page: Page) {
   await page.waitForTimeout(2000);
@@ -59,8 +71,7 @@ test("the first work opens the guide by itself, focus on its heading; Natrag and
 
 test("a student already writing gets the short notice beside the sheet; 'Pokaži vodič' opens the guide", async ({ page }) => {
   await server(page);
-  await open(page);
-  await editor(page).focus();
+  await openWriting(page);
   await expect(guide(page)).toBeVisible();
   await expect(guide(page)).toContainText("Prvi koraci su u izborniku Prikaz, ako ih želite pogledati.");
   await expect(guide(page)).not.toContainText("Prvi koraci · 1 od 3");
@@ -89,8 +100,7 @@ test("left open or closed with Esc, the guide comes back with the next visit", a
 
 test("Esc with nothing focused closes the notice, which never had focus, and it comes back next time", async ({ page }) => {
   await server(page);
-  await open(page);
-  await editor(page).focus();
+  await openWriting(page);
   await expect(guide(page)).toBeVisible();
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await expect.poll(() => page.evaluate(() => document.activeElement === document.body)).toBe(true);
@@ -130,8 +140,7 @@ test("'Završi vodič' marks it seen; Prikaz → Prvi koraci still opens it, foc
 
 test("a student already writing keeps the keyboard when the guide comes", async ({ page }) => {
   await server(page);
-  await open(page);
-  await editor(page).focus();
+  await openWriting(page);
   await page.keyboard.press("Control+End");
   await expect(guide(page)).toBeVisible();
   await page.keyboard.type(" Izmišljenapisanje");
@@ -160,8 +169,7 @@ for (const width of [390, 1280]) {
       await page.setViewportSize({ width, height: 900 });
       await setTheme(page, theme);
       await server(page);
-      await open(page);
-      await editor(page).focus();
+      await openWriting(page);
       await expect(guide(page)).toContainText("Prvi koraci su u izborniku Prikaz, ako ih želite pogledati.");
       await axe(page, test.info(), `prvi koraci ${width} ${theme}`);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

@@ -199,13 +199,14 @@ test('INT-03: student sinkronizira odlomke, potvrdi Izjavu i preda rad', async (
 
   const receipt = await test.step('Predaja spremljene revizije i provjera Ed25519 potpisa potvrde', async () => {
     const dialog = page.getByRole('dialog', { name: 'Predati rad?', exact: true });
-    // INT-16: with the newer local version (V2) the app names it first; the test keeps the confirmed V<n>.
+    // INT-16: with the newer local version (V2) the app must name it first; the test keeps the confirmed V<n>.
     const keepConfirmed = page.getByRole('button', { name: `Predaj potvrđenu verziju V${revision}`, exact: true });
     const [submitted] = await Promise.all([
       page.waitForResponse((response) => isPost(response, `${webOrigin}/api/v1/submission/v2`)),
       (async () => {
         await dialog.getByRole('button', { name: 'Predaj rad', exact: true }).click();
-        await keepConfirmed.waitFor({ state: 'visible', timeout: 3_000 }).then(() => keepConfirmed.click(), () => undefined);
+        await expect(keepConfirmed).toBeVisible();
+        await keepConfirmed.click();
       })(),
     ]);
     await expectHttp200(submitted, 'Predaja rada');
@@ -264,7 +265,7 @@ test('INT-03: student sinkronizira odlomke, potvrdi Izjavu i preda rad', async (
   await test.step('Ponovno otvaranje rada dopušta samo čitanje', async () => {
     await page.goto(workPath);
     await expect(page).toHaveURL(workPath);
-    await expect(statusBar.getByText('Samo za čitanje', { exact: true })).toBeVisible();
+    await expect(statusBar.getByText('Rad je predan, tekst je zaključan', { exact: true })).toBeVisible();
     await expect(editor.and(page.locator('[contenteditable="true"], [contenteditable="plaintext-only"]'))).toHaveCount(0);
 
     const stored = await page.request.get(`/api/v1/student/assignments/${assignmentId}/submission`);

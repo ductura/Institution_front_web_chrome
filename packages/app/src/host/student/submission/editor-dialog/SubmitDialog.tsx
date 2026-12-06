@@ -14,6 +14,7 @@ import { useEffect, useRef, useState } from "react";
 import { goToSignIn } from "../../../../../../../src/client/api";
 import StudentStatement from "../../statement/StudentStatement";
 import type { AttachedCountRead } from "../declaration/attached-count";
+import { canProceed } from "../declaration/model";
 import { declarationStepText as dt } from "../../submission/declaration/messages.hr";
 import type { StepPorts } from "../declaration/step-ports";
 import { useDeclarationConfirm } from "../declaration/use-declaration-confirm";
@@ -50,6 +51,7 @@ export type SubmitDialogProps = {
 
 export const EDITOR_CONFIRM_ID = "sb-editor-confirm";
 const CONFIRM_WHY_ID = "sb-editor-confirm-why";
+const CONFIRM_LINE_ID = "sb-editor-confirm-line";
 
 export default function SubmitDialog({ open, ...props }: SubmitDialogProps) {
   // Each opening reads the work, the gate and the declaration afresh, as step 4 and PD-10 do.
@@ -112,8 +114,11 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, de
     s.closeDialog();
     onClose();
   };
+  // As "Dalje" on /predaja/izjava: the student confirms the declaration here, whatever the gate says,
+  // and sending also waits for the server's gate.
+  const proceed = s.canSend && canProceed(decl.view, decl.confirm);
   const toConfirm = () => {
-    if (!s.canSend) return;
+    if (!proceed) return;
     s.openDialog();
     setStep(2);
   };
@@ -166,7 +171,7 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, de
         actions={(
           <>
             <Button tone="secondary" onClick={() => setStep(0)}>{t.back}</Button>
-            <Button aria-disabled={!s.canSend || undefined} aria-describedby={s.canSend ? undefined : s.describedBy} onClick={toConfirm}>{st.submit}</Button>
+            <Button aria-disabled={!proceed || undefined} aria-describedby={proceed ? undefined : s.canSend ? CONFIRM_LINE_ID : s.describedBy} onClick={toConfirm}>{st.submit}</Button>
           </>
         )}>
         {strip}
@@ -191,13 +196,14 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, de
         )}
         <p className={styles.ptitle}>{t.authorship}</p>
         {decl.again && <p className="note" role="status">{dt.staleNotice}</p>}
-        {notRequired ? <p className={styles.muted}>{s.declarationWhy}</p> : ready !== null && (
+        {notRequired && <p className={styles.muted}>{s.declarationWhy}</p>}
+        {ready !== null && (
           <>
             <label className={styles.check} htmlFor={EDITOR_CONFIRM_ID}>
               <input type="checkbox" id={EDITOR_CONFIRM_ID} checked={decl.confirm === "saved"} disabled={!decl.confirmable}
                 aria-describedby={ready.declared === null ? CONFIRM_WHY_ID : undefined}
                 onChange={(event) => void decl.send(event.target.checked)} />
-              <span>{decl.again ? dt.confirmAgain : dt.confirm}</span>
+              <span id={CONFIRM_LINE_ID}>{decl.again ? dt.confirmAgain : dt.confirm}</span>
             </label>
             {ready.declared === null && <p className={styles.muted} id={CONFIRM_WHY_ID}>{dt.fillFirst}</p>}
             {decl.line !== null && <p className="note" role={decl.line.role}>{decl.line.text}</p>}
