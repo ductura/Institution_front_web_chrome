@@ -3,12 +3,13 @@
 // row says what the student reads; the reason of another teacher is said as hidden. The port is a fake.
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { HostContext, type HostValue } from "../../context";
 import N13Extensions from "./Extensions";
-import { fakeN13Port } from "./fake-port";
+import { FAKE_DATA, FAKE_EXTENSIONS, fakeN13Port } from "./fake-port";
 import { n13Messages as t } from "./messages.hr";
+import type { N13Data, N13Port } from "./model";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const HOST = { base: "/aplikacija", page: { path: "/nastavnik" }, role: "teacher" } as unknown as HostValue;
@@ -17,18 +18,23 @@ describe("N13Extensions filter (NZ-6)", () => {
   let root: Root | undefined;
   afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; });
 
-  const mount = async () => {
+  const mount = async (data: N13Data = FAKE_DATA, port = fakeN13Port({ kind: "ready", data })) => {
     const host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);
-    await act(async () => { root?.render(h(HostContext.Provider, { value: HOST }, h(N13Extensions, { assignmentId: "a-1", port: fakeN13Port() }))); });
+    await act(async () => { root?.render(h(HostContext.Provider, { value: HOST }, h(N13Extensions, { assignmentId: "a-1", port }))); });
     return host;
   };
+  const selectByLabel = (host: HTMLElement, label: string) => {
+    const field = [...host.querySelectorAll("label")].find((l) => l.textContent === label);
+    return field?.control as HTMLSelectElement | undefined;
+  };
   const choose = async (host: HTMLElement, label: string, value: string) => {
-    const field = [...host.querySelectorAll("label")].find((l) => l.textContent === label)!;
-    const select = document.getElementById(field.getAttribute("for")!) as HTMLSelectElement;
+    const select = selectByLabel(host, label)!;
     await act(async () => { select.value = value; select.dispatchEvent(new Event("change", { bubbles: true })); });
   };
+  const scopeButtons = (host: HTMLElement) =>
+    [...host.querySelectorAll<HTMLButtonElement>(`[role="group"][aria-label="${t.scope}"] button`)];
   const rows = (host: HTMLElement) => [...host.querySelectorAll("table tbody tr")].map((tr) => [tr.querySelector("th")!.textContent, tr.querySelectorAll("td")[0]!.textContent, ...[...tr.querySelectorAll("p")].map((p) => p.textContent)]);
 
   it("narrows to one student plus the extensions for all, and back", async () => {
@@ -61,13 +67,83 @@ describe("N13Extensions filter (NZ-6)", () => {
     expect(other).toContain(t.studentSeesHidden);
   });
 
+  it("preserves valid reasons and clears the all-students reason when selecting one student", async () => {
+    const host = await mount();
+    const [one, all] = scopeButtons(host);
+    expect(one?.textContent).toBe(t.scopeOne);
+    expect(one?.getAttribute("aria-pressed")).toBe("true");
+    await choose(host, t.reason, "technical");
+    await act(async () => { all!.focus(); all!.click(); });
+    expect(all?.getAttribute("aria-pressed")).toBe("true");
+    expect(document.activeElement).toBe(all);
+    expect(selectByLabel(host, t.student)).toBeUndefined();
+    expect(selectByLabel(host, t.reason)?.value).toBe("technical");
+
+    await choose(host, t.reason, "all");
+    await act(async () => { all!.click(); });
+    expect(selectByLabel(host, t.reason)?.value).toBe("all");
+    await act(async () => { one!.click(); });
+    expect(one?.getAttribute("aria-pressed")).toBe("true");
+    expect(selectByLabel(host, t.student)).toBeDefined();
+    expect(selectByLabel(host, t.reason)?.value).toBe("");
+    await act(async () => { all!.click(); });
+    expect(selectByLabel(host, t.reason)?.value).toBe("");
+  });
+
+  it.each([{ students: null }, { students: [] }])("keeps all students selected when one student cannot be picked (%j)", async ({ students }) => {
+    const host = await mount({ ...FAKE_DATA, students });
+    const [one, all] = scopeButtons(host);
+    expect(one?.disabled).toBe(true);
+    expect(all?.getAttribute("aria-pressed")).toBe("true");
+    expect(all?.textContent).toBe(t.scopeAll(students?.length ?? null));
+    expect(selectByLabel(host, t.student)).toBeUndefined();
+    if (students === null) expect(host.textContent).toContain(t.studentsUnavailable);
+  });
+
+  it("records both effective scopes with the selected deadline and valid reason", async () => {
+    const record = vi.fn<N13Port["record"]>(async () => ({
+      kind: "zabiljezeno", extension: FAKE_EXTENSIONS[0]!, existingSubmissionsUnchanged: false,
+    }));
+    const host = await mount(FAKE_DATA, { ...fakeN13Port(), record });
+    const [one, all] = scopeButtons(host);
+    const due = host.querySelector<HTMLInputElement>('input[type="datetime-local"]')!;
+    const save = [...host.querySelectorAll("button")].find((button) => button.textContent === t.save)!;
+    const setDue = async (value: string) => {
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(due, value);
+        due.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    };
+
+    await act(async () => { all!.click(); });
+    await choose(host, t.reason, "all");
+    await setDue("2099-12-24T23:59");
+    await act(async () => { save.click(); });
+    expect(record).toHaveBeenLastCalledWith("a-1", {
+      scope: "all", studentId: "", dueAt: "2099-12-24T22:59:00.000Z", reasonId: "all",
+    });
+    expect(host.textContent).toContain(t.recorded);
+
+    await act(async () => { one!.click(); });
+    await choose(host, t.student, "s-1");
+    await choose(host, t.reason, "technical");
+    await setDue("2099-12-25T23:59");
+    await act(async () => { save.click(); });
+    expect(record).toHaveBeenLastCalledWith("a-1", {
+      scope: "one", studentId: "s-1", dueAt: "2099-12-25T22:59:00.000Z", reasonId: "technical",
+    });
+    expect(host.textContent).toContain(t.recorded);
+    expect(record).toHaveBeenCalledTimes(2);
+    expect([...host.querySelectorAll("a")].find((link) => link.textContent === t.cancel)?.getAttribute("href")).toBe("/aplikacija/nastavnik");
+  });
   it("NAS-R14: warns with the submission time when a student who already submitted is chosen, and for all", async () => {
     const host = await mount();
     const warn = () => host.querySelector("[data-testid='n13-existing-submission']")?.textContent ?? null;
     expect(warn()).toBeNull();
-    await act(async () => { host.querySelector<HTMLInputElement>("input[value='all']")!.click(); });
+    const [one, all] = scopeButtons(host);
+    await act(async () => { all!.click(); });
     expect(warn()).toContain("Predaja već postoji kod 1 studenta");
-    await act(async () => { host.querySelector<HTMLInputElement>("input[value='one']")!.click(); });
+    await act(async () => { one!.click(); });
     expect(warn()).toBeNull();
     await choose(host, t.student, "s-2");
     expect(warn()).toContain("Predaja studenta Marko Babić već postoji (zatraženo 8. 11. 2026. u 22:15)");
