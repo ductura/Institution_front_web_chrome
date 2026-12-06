@@ -11,7 +11,7 @@ import { withMentoredAssignments } from "../../../../../../src/components/studen
 import { LoadAlert } from "../../states/States";
 import { StudentDenied } from "../read/denied";
 import { useHost } from "../../context";
-import { CodeCard, CodeForm } from "./CodeForm";
+import { CodeForm } from "./CodeForm";
 import { useStoredChoice } from "./stored";
 import { TasksDesk, TasksSkeleton } from "./TasksDesk";
 import styles from "./Home.module.css";
@@ -70,7 +70,10 @@ function Empty() {
   );
 }
 
-/** P-12: every course without a task, each with its message, then the one code card. */
+/**
+ * P-12: every course without a task, each with its message. Daniel 6. 12.: no code card on this
+ * page; a new course is enrolled at /upis and on Kolegiji.
+ */
 function CoursesWithoutTask({ courses }: { courses: readonly MyCourse[] }) {
   return (
     <>
@@ -82,7 +85,6 @@ function CoursesWithoutTask({ courses }: { courses: readonly MyCourse[] }) {
           <p className={styles.note}>{t.noTask}</p>
         </div>
       ))}
-      <CodeCard />
     </>
   );
 }
@@ -146,12 +148,8 @@ export function HomePage() {
   } else if (read.courses.length === 0) body = <Empty />;
   else {
     const rows = flatRows(read.courses, read.states, extras);
-    // NF-1 P-11: the code card stays on the home, below the tasks and outside their list.
     body = rows.length === 0 ? <CoursesWithoutTask courses={coursesWithoutTask(read.courses)} /> : (
-      <>
-        <TasksDesk rows={rows} now={now} base={base} order={order} onOrder={setOrder} />
-        <CodeCard />
-      </>
+      <TasksDesk rows={rows} now={now} base={base} order={order} onOrder={setOrder} />
     );
   }
   return (

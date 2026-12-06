@@ -8,12 +8,11 @@ import type { Base } from "../../../bases";
 import { PinButton } from "../../shell/pins/PinButton";
 import { counts, courseSlot, courseStats, groupByCourse, inWeek, matchesFilter, matchesQuery, urgency, type DeskFilter } from "./desk";
 import { useDetails } from "./details";
-import { protoDateTime, relativeDateTime, shortDate, shortDateTime } from "./format";
+import { leafDate, protoDateTime, relativeDateTime, shortDate, shortDateTime } from "./format";
 import { Guide } from "./Guide";
 import { homeText as t } from "./messages.hr";
 import { continueRow, deadlineTag, extensionLine, nearTag, ORDERS, rowAction, rowRoute, sections, submittedText, type Order, type TaskRow } from "./model";
 import { useStoredChoice } from "./stored";
-import { TaskArt } from "./TaskArt";
 import styles from "./TasksDesk.module.css";
 
 const FILTERS = ["all", "week", "submitted"] as const satisfies readonly DeskFilter[];
@@ -71,6 +70,13 @@ function TimeLeft({ dueAt, now }: { dueAt: string; now: number }) {
   );
 }
 
+/** Daniel 6. 12.: the deadline as a calendar leaf, the day over the short month; the row says the full deadline for assistive technology. */
+function Leaf({ dueAt, tone }: { dueAt: string; tone: "late" | "near" | undefined }) {
+  const date = leafDate(dueAt);
+  if (date === null) return null;
+  return <span className={styles.cal} data-tone={tone}><b>{date.day}</b><small>{t.monthsShort[date.month - 1]}</small></span>;
+}
+
 /** Daniel 4. 12. (9): the instructions under the card, in the reading serif, with the word range. */
 function DetailsPanel({ id, assignmentId }: { id: string; assignmentId: string }) {
   const details = useDetails(assignmentId, true);
@@ -109,7 +115,7 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
   const panelId = `po-upute-${row.id}`;
   return (
     <Item className={styles.item} aria-labelledby={lead ? "po-n" : undefined} data-slot={courseSlot(row.course)} data-kind={row.kind} data-u={urgency(row, now) ?? undefined} data-lead={lead || undefined}>
-      <span className={styles.disc} aria-hidden="true"><TaskArt kind={row.kind} late={deadline?.kind === "late"} className={styles.glyph} /></span>
+      <span className={styles.disc} aria-hidden="true"><Leaf dueAt={row.dueAt} tone={deadline?.kind === "late" ? "late" : urgency(row, now) === "near" ? "near" : undefined} /></span>
       {/* Daniel 4. 12. (C): two lines, the title in the reading serif, then the course, the state and the deadline, said once and unboxed. */}
       <span className={styles.body}>
         <span className={styles.title} id={lead ? "po-n" : undefined}>{row.title}</span>
@@ -121,8 +127,7 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
             : deadline?.kind === "late" ? <span data-tone="late"><span aria-hidden="true">{lateText}</span><span className={styles.sr}>{deadline.text}</span></span>
             : dueText(row.dueAt) === "" ? null
             : <span className={styles.due} data-tone={urgency(row, now) === "near" ? "near" : undefined}>
-                {/* Daniel 4. 12. (2): said as a person says it; the full date follows for assistive technology. */}
-                <span aria-hidden="true">{(row.extended ? t.extendedDue : t.due).replace("{due}", relativeDateTime(row.dueAt, now))}</span>
+                {/* Daniel 6. 12.: the leaf shows the day, so the line says the deadline for assistive technology only. */}
                 <span className={styles.sr}>{(row.extended ? t.extendedDue : t.due).replace("{due}", dueText(row.dueAt))}</span>
                 {/* The near tag reads the same as on Moji kolegiji (PAR2-A3), apart from its comma. */}
                 {nearText === null ? null : <><span className={styles.sr}>, </span><span className={styles.sr}>{near}</span></>}
@@ -237,7 +242,7 @@ export function TasksDesk({ rows, now, base, order, onOrder }: {
   const narrowed = query.trim() !== "" || filter !== "all";
   const showAll = () => { setQuery(""); setFilter("all"); };
   return (
-    <section className={styles.desk} aria-labelledby="po-h">
+    <section className={styles.desk} data-dense={rows.length >= 5 || undefined} aria-labelledby="po-h">
       <h2 id="po-h">{t.tasksHeading}</h2>
       {allDone ? (
         <div className={styles.done}>

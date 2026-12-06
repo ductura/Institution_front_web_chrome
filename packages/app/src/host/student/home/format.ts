@@ -35,6 +35,12 @@ export function shortDateTime(iso: string): string {
   return p === null ? "" : `${p.day}. ${p.month}. u ${p.hour}:${p.minute}`;
 }
 
+/** The day and the month (1 to 12) of a deadline in Zagreb time, for its calendar leaf; nothing for an unreadable instant. */
+export function leafDate(iso: string): { day: string; month: number } | null {
+  const p = shortParts(iso);
+  return p === null ? null : { day: p.day ?? "", month: Number(p.month) };
+}
+
 const zagrebDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Zagreb", year: "numeric", month: "2-digit", day: "2-digit" });
 
 /** The Zagreb calendar day of an instant as a day number, so two instants subtract to whole days. */

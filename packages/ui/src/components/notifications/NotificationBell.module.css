@@ -6,6 +6,10 @@
  * comes in by a mask from the right in 250 ms and leaves in 160 ms, its lines follow 35 ms apart.
  */
 .root {
+  /* Daniel 6. 12.: the bell and its panel belong to the rail, so they keep its faces, not Literata (faces.css). */
+  --ff-ui: var(--font-ui-plain), ui-sans-serif, system-ui, sans-serif;
+  --ff-display: var(--font-display-plain), Georgia, serif;
+  font-family: var(--ff-ui);
   --nb-blue: var(--rail-badge-blue, oklch(0.76 0.075 255));
   --nb-blue-ink: var(--rail-badge-ink, oklch(0.2 0.02 260));
   --nb-gold: var(--rail-gold, oklch(0.78 0.08 85));

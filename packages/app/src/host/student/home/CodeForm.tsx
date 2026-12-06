@@ -33,13 +33,3 @@ export function CodeForm() {
     </form>
   );
 }
-
-/** `Imate kod novog kolegija?` with its form (`codeCard()`). */
-export function CodeCard() {
-  return (
-    <section className={`${styles.card} ${styles.center}`} aria-labelledby="po-k">
-      <h3 id="po-k">{t.codeHeading}</h3>
-      <CodeForm />
-    </section>
-  );
-}

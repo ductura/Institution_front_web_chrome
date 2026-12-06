@@ -57,7 +57,6 @@ export const homeText = {
   submitted: "Predano",
   noticeFirst: "Prvo pročitajte obavijest",
   extendedDue: "Produljeni rok: {due}",
-  codeHeading: "Imate kod novog kolegija?",
   codeLabel: "Kod kolegija",
   codePlaceholder: "KOD-KOLEGIJA",
   codeSubmit: "Upiši",
@@ -99,6 +98,8 @@ export const homeText = {
   timeLeft: "Još {n}",
   timeLeftHours: "Još {h} h {m} min",
   dayForms: ["dan", "dana", "dana"] as readonly [string, string, string],
+  // Daniel 6. 12.: the deadline as a calendar leaf on the card, the day over the short month.
+  monthsShort: ["sij", "velj", "ožu", "tra", "svi", "lip", "srp", "kol", "ruj", "lis", "stu", "pro"] as readonly string[],
   // Daniel 4. 12. (9): the card opens in place on the task's instructions, read once when first opened.
   details: "Upute",
   detailsFor: "Upute zadatka: {title}",
