@@ -81,17 +81,59 @@ describe("suggestion on a comment card", () => {
     expect(port.reads).toBe(before + 1);
   });
 
-  it("offers no decision to the teacher, after submission, on a lost place or without a host", async () => {
+  it("offers no decision to the teacher, after submission or without a host", async () => {
     for (const opts of [{ role: "teacher" as const }, { submitted: true }]) {
       await mount(base, { ...opts, onSuggestion: async () => "" });
       expect(button(t.suggestion.accept)).toBeUndefined();
+      expect(button(t.suggestion.reject)).toBeUndefined();
       act(() => root?.unmount()); host?.remove();
     }
-    await mount({ ...base, place: { ...base.place, lost: true } }, { onSuggestion: async () => "" });
-    expect(button(t.suggestion.accept)).toBeUndefined();
-    act(() => root?.unmount()); host?.remove();
     await mount(base);
     expect(button(t.suggestion.accept)).toBeUndefined();
+    expect(button(t.suggestion.reject)).toBeUndefined();
+  });
+
+  it("offers no decision on a comment on the whole work or on a decided suggestion", async () => {
+    await mount({ ...base, general: true }, { onSuggestion: async () => "" });
+    expect(button(t.suggestion.accept)).toBeUndefined();
+    expect(button(t.suggestion.reject)).toBeUndefined();
+    act(() => root?.unmount()); host?.remove();
+    for (const state of ["accepted", "rejected"] as const) {
+      await mount({ ...base, suggestion: { id: S, text: "drugo", state } }, { onSuggestion: async () => "" });
+      expect(button(t.suggestion.accept)).toBeUndefined();
+      expect(button(t.suggestion.reject)).toBeUndefined();
+      act(() => root?.unmount()); host?.remove();
+    }
+  });
+
+  describe("on a lost place", () => {
+    const lost: Comment = { ...base, place: { ...base.place, lost: true } };
+
+    it("offers Odbij but not Prihvati, and says the text is gone", async () => {
+      await mount(lost, { onSuggestion: async () => "" });
+      expect(button(t.suggestion.accept)).toBeUndefined();
+      expect(button(t.suggestion.reject)).toBeDefined();
+      expect(host!.textContent).toContain(t.textGone);
+    });
+
+    it("sends the rejection for that comment and reads the list again", async () => {
+      const decide = vi.fn(async () => "Prijedlog je odbijen.");
+      const port = await mount(lost, { onSuggestion: decide });
+      const before = port.reads;
+      await act(async () => { button(t.suggestion.reject)!.click(); });
+      expect(decide).toHaveBeenCalledTimes(1);
+      expect(decide).toHaveBeenCalledWith(expect.objectContaining({ id: "t1" }), "reject");
+      expect(host!.textContent).toContain("Prijedlog je odbijen.");
+      expect(port.reads).toBe(before + 1);
+    });
+
+    it("still offers nothing to the teacher, after submission or without a host", async () => {
+      for (const opts of [{ role: "teacher" as const, onSuggestion: async () => "" }, { submitted: true, onSuggestion: async () => "" }, {}]) {
+        await mount(lost, opts);
+        expect(button(t.suggestion.reject)).toBeUndefined();
+        act(() => root?.unmount()); host?.remove();
+      }
+    });
   });
 
   it("names a decided suggestion instead of the buttons", async () => {
