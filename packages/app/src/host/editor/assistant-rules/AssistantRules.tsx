@@ -32,7 +32,10 @@ export function AssistantRulesView({ view, noticeHref, declarationHref, onDeclar
               {view.purposes.map((p) => (
                 <li key={p.key} className={styles.purpose} data-allowed={p.allowed}>
                   <span className={p.allowed ? styles.yes : styles.no} aria-hidden="true">{p.allowed ? "✓" : "×"}</span>
-                  <span>{p.label}<span className={styles.sr}>, {p.allowed ? t.allowed : t.notAllowed}</span></span>
+                  <span>
+                    {p.label}<span className={styles.sr}>, {p.allowed ? t.allowed : t.notAllowed}</span>
+                    {p.why ? <span className={styles.why}>{p.why}</span> : null}
+                  </span>
                 </li>
               ))}
             </ul>

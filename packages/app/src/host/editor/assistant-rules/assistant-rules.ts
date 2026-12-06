@@ -9,7 +9,7 @@ import { assistantRulesHr as t } from "./messages.hr";
 export type RulesView =
   | { kind: "loading" }
   | { kind: "unavailable" }
-  | { kind: "rules"; policy: string; purposes: readonly { key: AiPurpose; label: string; allowed: boolean }[] | null };
+  | { kind: "rules"; policy: string; purposes: readonly { key: AiPurpose; label: string; allowed: boolean; why?: string }[] | null };
 
 type Policy = keyof typeof t.policy;
 const isPolicy = (value: string): value is Policy => value in t.policy;
@@ -21,10 +21,15 @@ export function rulesViewOf(read: StudentNoticeRead | null): RulesView {
   const policy = read.view.aiPolicy;
   if (policy === "prohibited") return { kind: "rules", policy: t.policy.prohibited, purposes: null };
   const allowed = new Set(read.view.aiPurposes);
+  const reasons = read.view.aiPurposeReasons ?? {};
   return {
     kind: "rules",
     policy: t.policy[policy],
-    purposes: AI_PURPOSES.map((key) => ({ key, label: t.purposes[key], allowed: allowed.has(key) })),
+    // ED-D-SVRHE: the teacher's reason only beside a purpose that is not allowed (prototype AX.why).
+    purposes: AI_PURPOSES.map((key) => {
+      const why = allowed.has(key) ? undefined : reasons[key];
+      return { key, label: t.purposes[key], allowed: allowed.has(key), ...(why ? { why } : {}) };
+    }),
   };
 }
 

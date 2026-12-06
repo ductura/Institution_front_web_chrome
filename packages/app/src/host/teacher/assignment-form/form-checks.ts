@@ -1,11 +1,13 @@
-import { parseWordRange, type AssignmentDraft } from "@/components/teacher/assignment-create";
+import { AI_PURPOSES, parseWordRange, type AssignmentDraft } from "@/components/teacher/assignment-create";
+import { reasonsBody } from "@/components/teacher/purpose-reasons";
+import { messagesHr } from "@/lib/i18n/messages.hr";
 import { zagrebInstant } from "@/lib/i18n/zagreb";
 
 import { assignmentFormHr } from "./messages.hr";
 
 const e = assignmentFormHr.errors;
 
-export type FormField = "title" | "instructions" | "opensAt" | "dueAt" | "wordMax" | "groups";
+export type FormField = "title" | "instructions" | "opensAt" | "dueAt" | "wordMax" | "groups" | "reasons";
 export type FormErrors = Partial<Record<FormField, string>>;
 
 /** All checks of the one form (zs-1 and zs-2) in the order the fields appear. */
@@ -20,12 +22,14 @@ export function checkForm(draft: AssignmentDraft): FormErrors {
   if (!dueAt) errors.dueAt = e.dueAt;
   else if (opensAt && dueAt <= opensAt) errors.dueAt = e.dueBeforeOpen;
   if (!parseWordRange(draft.wordMin, draft.wordMax)) errors.wordMax = e.words;
+  // ED-D-SVRHE: a reason under a purpose the assignment does not allow (zs-3).
+  if (!reasonsBody(draft.aiPurposeReasons, AI_PURPOSES, draft.aiPurposes)) errors.reasons = messagesHr.teacher.tools.reasonInvalid;
   return errors;
 }
 
 /** The text of the summary box `#wz-err`: every error, in field order. */
 export function errorSummary(errors: FormErrors): string {
-  const order: FormField[] = ["title", "instructions", "opensAt", "dueAt", "wordMax", "groups"];
+  const order: FormField[] = ["title", "instructions", "opensAt", "dueAt", "wordMax", "groups", "reasons"];
   return order.flatMap((field) => errors[field] ?? []).join(" ");
 }
 

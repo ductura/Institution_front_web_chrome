@@ -8,6 +8,7 @@ import { canonicalizeJcs } from "@/domain/forensics/jcs";
 import {
   NOTICE_FINGERPRINT_FIELDS,
   NOTICE_FINGERPRINT_FORMAT_V1,
+  NOTICE_FINGERPRINT_OPTIONAL_FIELDS,
   NOTICE_TEMPLATE_VERSION,
   noticeFingerprint,
   noticeFingerprintPayload,
@@ -63,7 +64,61 @@ const GOLDEN_EDGE = "ed1f97681a3e115bced99beb26d683f5ed57b59bb3c420602671894db05
 const RANGE_EDGE = { ...BASE, opensAt: "1000-01-01T01:00:00.000Z" };
 const GOLDEN_RANGE_EDGE = "e29ba1fd26110106c3b259ad8116a1a61ea1a1ef2703638a2e332b39fd5cc42c";
 
+// ED-D-SVRHE: the vector of Institution_server#1317 (server/domain/notice/
+// fingerprint.test.ts and db/main/tests/322-ai-purpose-reasons.sql): reasons
+// for two purposes BASE does not allow, given out of order, with diacritics, a
+// quote and a backslash. The canonical text is the server's, written by hand.
+const REASONS: NoticeFingerprintInput = {
+  ...BASE,
+  aiPurposeReasons: {
+    translation: 'Prijevod je vlastiti rad: "bez alata" \\ ž.',
+    literature_search: "Izvore tražite samostalno u knjižnici.",
+  },
+};
+const GOLDEN_REASONS = "55c4bd44eccc0e80a3059fdab36c26ce275b07c68a03139be64fbfcd73d04d38";
+const REASONS_CANONICAL =
+  '{"aiPolicy":"partially_allowed","aiPurposeReasons":{"literature_search":"Izvore tražite samostalno u knjižnici.",' +
+  '"translation":"Prijevod je vlastiti rad: \\"bez alata\\" \\\\ ž."},"aiPurposes":["formatting","proofreading"],' +
+  '"dueAt":"2026-11-24T22:59:00.000Z","evidenceProfile":"basic","instructions":"Napišite osvrt na zadani ulomak.",' +
+  '"opensAt":"2026-11-10T08:00:00.000Z","templateVersion":1,"title":"Osvrt na zadani ulomak","wordMax":1200,' +
+  '"wordMin":800,"workType":"essay"}';
+
 const fingerprint = (change: Partial<NoticeFingerprintInput>) => noticeFingerprint({ ...BASE, ...change });
+
+describe("notice fingerprint with purpose reasons (ED-D-SVRHE, SRV#1317)", () => {
+  it("absent and empty reasons keep every earlier golden vector", async () => {
+    for (const [input, golden] of [[BASE, GOLDEN_BASE], [EDGE, GOLDEN_EDGE], [RANGE_EDGE, GOLDEN_RANGE_EDGE]] as const) {
+      expect(await noticeFingerprint({ ...input, aiPurposeReasons: {} })).toBe(golden);
+      expect(await noticeFingerprint({ ...input, aiPurposeReasons: undefined })).toBe(golden);
+    }
+    expect(Object.keys(noticeFingerprintPayload({ ...BASE, aiPurposeReasons: {} }))).toEqual([...NOTICE_FINGERPRINT_FIELDS]);
+  });
+
+  it("reasons enter in code-unit order and give the server's golden fingerprint", async () => {
+    expect(canonicalizeJcs(noticeFingerprintPayload(REASONS))).toBe(REASONS_CANONICAL);
+    expect(await prefixedSha256(NOTICE_FINGERPRINT_FORMAT_V1, REASONS_CANONICAL)).toBe(GOLDEN_REASONS);
+    expect(await noticeFingerprint(REASONS)).toBe(GOLDEN_REASONS);
+    expect(Object.keys(noticeFingerprintPayload(REASONS))).toEqual(
+      [...NOTICE_FINGERPRINT_FIELDS, ...NOTICE_FINGERPRINT_OPTIONAL_FIELDS].sort(),
+    );
+  });
+
+  it("each reason, changed alone, changes the fingerprint; their order does not; no normalisation", async () => {
+    const reasons = REASONS.aiPurposeReasons!;
+    expect(await fingerprint({ aiPurposeReasons: Object.fromEntries(Object.entries(reasons).reverse()) })).toBe(GOLDEN_REASONS);
+    const values = await Promise.all([
+      { ...reasons, translation: "Prijevod je vlastiti rad." },
+      { translation: reasons.translation! },
+      { ...reasons, transcription: "Bez prijepisa." },
+      { ...reasons, literature_search: `${reasons.literature_search!} ` },
+    ].map((aiPurposeReasons) => fingerprint({ aiPurposeReasons })));
+    expect(new Set([GOLDEN_BASE, GOLDEN_REASONS, ...values]).size).toBe(6);
+  });
+
+  it("refuses a reason that is not a string", async () => {
+    await expect(fingerprint({ aiPurposeReasons: { translation: 1 } as unknown as Record<string, string> })).rejects.toThrow("not a string");
+  });
+});
 
 describe("notice fingerprint (DAN-306)", () => {
   it("A2: matches the golden vectors of the SQL test", async () => {
@@ -141,6 +196,10 @@ describe("notice fingerprint (DAN-306)", () => {
     // DAN-306 P02b: the view now carries aiPolicy too, so the client can hash
     // what it shows; the set of fields stays exactly the same.
     expect([...NOTICE_FINGERPRINT_FIELDS]).toEqual([...new Set([...shown, "aiPolicy", "templateVersion"])].sort());
+    // ED-D-SVRHE: the optional shown fields of the view are exactly the optional
+    // fields of the fingerprint (aiSummaryOnly is the server's, not the notice's text).
+    const optional = [...body.matchAll(/^\s+(\w+)\?:/gm)].map((match) => match[1] ?? "").filter((key) => key !== "aiSummaryOnly");
+    expect(optional).toEqual([...NOTICE_FINGERPRINT_OPTIONAL_FIELDS]);
     expect(Object.keys(noticeFingerprintPayload(BASE))).toEqual([...NOTICE_FINGERPRINT_FIELDS]);
     expect(NOTICE_TEMPLATE_VERSION).toBe(1);
   });

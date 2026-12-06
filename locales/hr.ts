@@ -568,6 +568,9 @@ export const hr = {
       banned: "Nije dopušteno",
       bannedNone: "Sve uporabe s popisa iznad dopuštene su u ovom zadatku.",
       courseProhibits: "Pravila kolegija ne dopuštaju AI pomoć, pa ni ovaj zadatak.",
+      reasonLabel: "Obrazloženje (neobavezno): {purpose}",
+      reasonHint: "Student vidi obrazloženje ispod uporabe koja nije dopuštena. Najviše 300 znakova.",
+      reasonInvalid: "Obrazloženje može imati najviše 300 znakova i ne smije sadržavati kontrolne znakove.",
       source:
         "Izvor: Smjernice za uporabu generativne umjetne inteligencije u nastavi i izradi studentskih radova, Fakultetsko vijeće FPZG-a, 21. 5. 2026., članak 8. Treća natuknica stavka 1 skraćena je, a stavak 3 nije prikazan; puni tekst je u Smjernicama.",
       purposes: {
