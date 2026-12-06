@@ -36,9 +36,6 @@ export const editorPanelLayoutsHr = {
   // ED-118: the right panel's groups, as in the prototype "Prilagodi desni panel".
   groupParts: "Dijelovi panela i redoslijed",
   groupAlwaysShown: "Uvijek je prikazan jer je u njemu predaja rada.",
-  // Prototype `rpMove`/`rcMove`: the button is named "Pomakni gore"/"Pomakni dolje"; which row it moves is the title.
-  moveUpShort: "Pomakni gore",
-  moveDownShort: "Pomakni dolje",
   moveUp: (label: string) => `Pomakni gore: ${label}`,
   moveDown: (label: string) => `Pomakni dolje: ${label}`,
   width: "Širina na računalu",

@@ -14,7 +14,7 @@ export const editorCommandsHr = {
   comment: "Komentar",
   commentHint: "uz označeni tekst",
   selectedText: "označeni tekst",
-  copyWork: "Kopiraj tekst rada",
+  copyWork: "Stavi tekst rada u međuspremnik",
   exportCopy: "Stavi tekst rada u međuspremnik",
   // ED-CIJELI (toolbar2.js CMD): "Čisti tekst", "Odloži" and "U fusnotu", as the prototype lists them.
   cleanText: "Čisti tekst: sakrij ili prikaži savjete",

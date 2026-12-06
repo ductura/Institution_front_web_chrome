@@ -77,9 +77,9 @@ export function PanelSettings({ side, value, onChange, width, onWidth }: {
               <Checkbox label={label} checked={shown} disabled={locked || (shown && visibleGroups(value).length === 1)}
                 hint={locked ? t.groupAlwaysShown : undefined}
                 onChange={(event) => onChange(withGroupShown(value, group, event.currentTarget.checked))} />
-              <Button tone="quiet" aria-label={t.moveUpShort} title={t.moveUp(label)} disabled={index === 0}
+              <Button tone="quiet" aria-label={t.moveUp(label)} title={t.moveUp(label)} disabled={index === 0}
                 onClick={() => onChange(withGroupMoved(value, group, -1))}><span aria-hidden="true">↑</span></Button>
-              <Button tone="quiet" aria-label={t.moveDownShort} title={t.moveDown(label)} disabled={index === order.length - 1}
+              <Button tone="quiet" aria-label={t.moveDown(label)} title={t.moveDown(label)} disabled={index === order.length - 1}
                 onClick={() => onChange(withGroupMoved(value, group, 1))}><span aria-hidden="true">↓</span></Button>
             </div>;
           })}
@@ -117,9 +117,9 @@ export function PanelSettings({ side, value, onChange, width, onWidth }: {
           {partOrder(value).map((part, index, order) => <div key={part} className={styles.partRow}>
             <Checkbox label={t.leftSections[part]} checked={!(value.hideParts?.includes(part) ?? false)}
               onChange={(event) => onChange(withPartShown(value, part, event.currentTarget.checked))} />
-            <Button tone="quiet" aria-label={t.moveUpShort} title={t.moveUp(t.leftSections[part])} disabled={index === 0}
+            <Button tone="quiet" aria-label={t.moveUp(t.leftSections[part])} title={t.moveUp(t.leftSections[part])} disabled={index === 0}
               onClick={() => onChange(withPartMoved(value, part, -1))}><span aria-hidden="true">↑</span></Button>
-            <Button tone="quiet" aria-label={t.moveDownShort} title={t.moveDown(t.leftSections[part])} disabled={index === order.length - 1}
+            <Button tone="quiet" aria-label={t.moveDown(t.leftSections[part])} title={t.moveDown(t.leftSections[part])} disabled={index === order.length - 1}
               onClick={() => onChange(withPartMoved(value, part, 1))}><span aria-hidden="true">↓</span></Button>
           </div>)}
         </fieldset>}

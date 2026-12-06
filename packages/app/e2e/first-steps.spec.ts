@@ -155,5 +155,17 @@ for (const width of [390, 1280]) {
       await expect(guide(page).getByRole("button", { name: "Preskoči vodič" })).toBeFocused();
       expect(await hiddenFocus(page)).toEqual([]);
     });
+
+    test(`a11y: ${width} px, ${theme}: the notice beside the sheet passes axe, no overflow`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await setTheme(page, theme);
+      await server(page);
+      await open(page);
+      await editor(page).focus();
+      await expect(guide(page)).toContainText("Prvi koraci su u izborniku Prikaz, ako ih želite pogledati.");
+      await axe(page, test.info(), `prvi koraci ${width} ${theme}`);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(overflow).toBe(0);
+    });
   }
 }

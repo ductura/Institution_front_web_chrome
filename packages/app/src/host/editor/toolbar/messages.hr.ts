@@ -102,7 +102,7 @@ export const toolbarBehaviourHr = {
   viewHelpHint: "koliko upozorenja želite",
   viewPagesGroup: "Stranice",
   exportHeading: "Izvezi",
-  exportCopy: "Kopiraj tekst rada",
+  exportCopy: "Stavi tekst rada u međuspremnik",
   exportNote: "Brojeve stranica u sadržaju i u radu upisuje Word pri izvozu.",
   exportDocxHint: "kućni stil FPZG",
   exportPrintHint: "A4 po FPZG-u",

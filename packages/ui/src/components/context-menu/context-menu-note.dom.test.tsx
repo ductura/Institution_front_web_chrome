@@ -11,7 +11,7 @@ import { menuFocusTarget, type MenuEntry } from "./menu-logic";
 const entries: MenuEntry[] = [
   { kind: "heading", label: "Izvezi" },
   { kind: "item", id: "print", label: "Pregled ispisa" },
-  { kind: "item", id: "copy", label: "Kopiraj tekst rada" },
+  { kind: "item", id: "copy", label: "Stavi tekst rada u međuspremnik" },
   { kind: "note", label: "Brojeve stranica upisuje Word pri izvozu." },
 ];
 
