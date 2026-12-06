@@ -1,0 +1,54 @@
+/* The prototype's .fx rows (editor.css): red "!" badge, bold chapter line, muted context line. */
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 0;
+  border: 0;
+  border-bottom: 1px solid var(--rule-2);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.row:hover {
+  background: var(--hover);
+}
+
+li:last-child > .row {
+  border-bottom: 0;
+}
+
+.badge {
+  display: grid;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--error-soft);
+  color: var(--error);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.chapter {
+  display: block;
+  font-weight: 600;
+}
+
+.context {
+  display: block;
+  color: var(--ink-2);
+  font-size: 12.5px;
+}

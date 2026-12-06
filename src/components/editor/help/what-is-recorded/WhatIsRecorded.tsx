@@ -97,8 +97,10 @@ export function WhatIsRecorded({ documentId, assignmentId, port, recorded }: Pro
   return (
     <div className={styles.root} data-testid="what-is-recorded">
       <dl className={styles.list}>
-        <div><dt>{t.what.heading}</dt><dd>{t.what.text}</dd></div>
-        <div><dt>{t.when.heading}</dt><dd>{t.when.text}</dd></div>
+        <div><dt>{t.steps.heading}</dt><dd>{t.steps.text}</dd></div>
+        <div><dt>{t.origin.heading}</dt><dd>{t.origin.text}</dd></div>
+        <div><dt>{t.teacher.heading}</dt><dd>{t.teacher.text}</dd></div>
+        <div><dt>{t.not.heading}</dt><dd>{t.not.text}</dd></div>
         <div>
           <dt>{t.rhythm.heading}</dt>
           <dd>{t.rhythm.text}</dd>
@@ -106,8 +108,6 @@ export function WhatIsRecorded({ documentId, assignmentId, port, recorded }: Pro
             ? <p data-testid="rhythm-setting-unknown">{inputRhythmHr.unknown}</p>
             : <RhythmSetting port={server} documentId={documentId} />}</dd>
         </div>
-        <div><dt>{t.not.heading}</dt><dd>{t.not.text}</dd></div>
-        <div><dt>{t.who.heading}</dt><dd>{t.who.text}</dd></div>
       </dl>
       <RecordedOverview documentId={documentId} assignmentId={assignmentId} port={overview} />
       <p className={styles.note}>{t.note}</p>

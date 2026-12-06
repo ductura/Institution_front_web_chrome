@@ -1,0 +1,274 @@
+"use client";
+
+// ED-PREDAJA: the prototype's submission dialog in the editor (docs/prototip/editor/app.js, `submit`):
+// "Provjera", "Izjava", "Potvrda". Only how it is shown is the prototype's. What it does is step 4's
+// own (useSubmit: readWork, the declaration gate, submitConfirmed over submitWork, the late rule) and
+// the declaration dialog's (useDeclarationConfirm: the same step ports and confirmation), so the
+// editor submits exactly as /rad/<id>/predaja/slanje does; those pages stay as the fallback.
+// Kept from the app where the prototype differs: places in the text are warnings, never a stop
+// (PRODUCT §5 rule 11); the declaration is confirmed on the server and sending stays closed until the
+// gate opens it; "Potvrda" is PD-3's explicit confirmation, the receipt is the page /predaja/potvrda.
+import { Button, Dialog, StepCheck, StepKv, StepLoading, StepSpinner } from "@ductura/ui";
+import { useEffect, useRef, useState } from "react";
+
+import { goToSignIn } from "../../../../../../../src/client/api";
+import StudentStatement from "../../statement/StudentStatement";
+import type { AttachedCountRead } from "../declaration/attached-count";
+import { declarationStepText as dt } from "../declaration/messages.hr";
+import type { StepPorts } from "../declaration/step-ports";
+import { useDeclarationConfirm } from "../declaration/use-declaration-confirm";
+import { serverGate, type GateRead } from "../summary/declaration-gate";
+import { submitText as st } from "../submit/messages.hr";
+import { fill, isErrorLine, type SubmitStage } from "../submit/model";
+import outcome from "../submit/Outcome.module.css";
+import OutcomePanel, { OUTCOME_ID } from "../submit/OutcomePanel";
+import type { PageMarkRead } from "../submit/retry-halt";
+import { RetryWaitText } from "../submit/retry-wait";
+import { dialogSentence } from "../submit/SubmitStep";
+import { dialogLateLine, type Timing } from "../submit/timing";
+import { LATE_WHY_ID, useSubmit, WHY_ID } from "../submit/use-submit";
+import { editorSubmitText as t } from "./messages.hr";
+import { checkRows, type CheckRow, type EditorChecks } from "./model";
+import styles from "./SubmitDialog.module.css";
+
+export type SubmitDialogProps = {
+  readonly assignmentId: string;
+  readonly title: string;
+  readonly stage: SubmitStage;
+  readonly dueAt: string | null;
+  /** Where the deadline stands (timingForWork); null while it is read. */
+  readonly timing: Timing | null;
+  readonly open: boolean;
+  readonly onClose: () => void;
+  /** The editor's own checks (places, advice), read when the dialog opened; null without a text editor. */
+  readonly checks: EditorChecks | null;
+  readonly declarationGate?: GateRead;
+  readonly ports?: StepPorts;
+  readonly attachedConversations?: AttachedCountRead;
+  readonly sessionMark?: PageMarkRead;
+};
+
+export const EDITOR_CONFIRM_ID = "sb-editor-confirm";
+const CONFIRM_WHY_ID = "sb-editor-confirm-why";
+
+export default function SubmitDialog({ open, ...props }: SubmitDialogProps) {
+  // Each opening reads the work, the gate and the declaration afresh, as step 4 and PD-10 do.
+  if (!open) return null;
+  if (props.timing === null) {
+    return (
+      <Dialog open title={t.checkTitle} onClose={props.onClose}
+        actions={<Button tone="secondary" onClick={props.onClose}>{t.cancel}</Button>}>
+        <StepLoading message={st.loading} />
+      </Dialog>
+    );
+  }
+  return <Opened {...props} timing={props.timing} />;
+}
+
+type Step = 0 | 1 | 2;
+
+function Row({ row }: { readonly row: CheckRow }) {
+  return (
+    <div className={styles.fx}>
+      <span className={`${styles.s} ${row.severity === "block" ? styles.block : styles.warn}`} aria-hidden="true">!</span>
+      <span>
+        <b><span className={styles.srOnly}>{row.severity === "block" ? t.blocks : t.warns}</span>{row.title}</b>
+        <span className={styles.d}>{row.detail}</span>
+      </span>
+    </div>
+  );
+}
+
+function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, declarationGate = serverGate, ports, attachedConversations, sessionMark }:
+  Omit<SubmitDialogProps, "open" | "timing"> & { readonly timing: Timing }) {
+  const s = useSubmit({ assignmentId, title, stage, dueAt, timing, declarationGate, attachedConversations, sessionMark });
+  const signIn = () => goToSignIn(s.href(s.here));
+  const decl = useDeclarationConfirm(assignmentId, declarationGate, signIn, ports);
+  const [step, setStep] = useState<Step>(0);
+  const intro = useRef<HTMLParagraphElement>(null);
+  const submitButton = useRef<HTMLButtonElement>(null);
+  const opened = useRef(false);
+
+  // A confirmation the server now holds is read into step 4's gate too, so "Predaj rad" opens.
+  useEffect(() => { if (decl.confirm === "saved") s.readGate(); }, [decl.confirm]); // eslint-disable-line react-hooks/exhaustive-deps
+  // PD-3 closed without sending (the newer version left unchosen): back on "Izjava".
+  useEffect(() => {
+    if (step === 2 && !s.dialog && !s.sending && s.next === null && s.newer === null) setStep(1);
+  }, [step, s.dialog, s.sending, s.next, s.newer]);
+  // On every step change the focus goes to the step's first words; on "Potvrda" to "Predaj rad" (PD-3),
+  // or for a late submission to its confirmation, as step 4 does.
+  useEffect(() => {
+    if (!opened.current) { opened.current = true; return; }
+    if (step === 2) {
+      const lateBox = document.getElementById("sb-late-ok");
+      (s.late && lateBox instanceof HTMLElement ? lateBox : submitButton.current)?.focus();
+    } else intro.current?.focus();
+  }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const { blocks, warns } = checkRows({ online: !s.offline, work: s.work, timing: s.timing, stageUnavailable: stage.kind === "unavailable", editor: checks });
+  const close = () => {
+    if (s.sending) return;
+    s.closeDialog();
+    onClose();
+  };
+  const toConfirm = () => {
+    if (!s.canSend) return;
+    s.openDialog();
+    setStep(2);
+  };
+  const back = () => {
+    if (s.sending) return;
+    s.closeDialog();
+    setStep(1);
+  };
+
+  const strip = (
+    <>
+      <ol className={styles.steps} aria-label={t.stepsLabel}>
+        {t.steps.map((name, i) => (
+          <li key={name} className={step === i ? styles.cur : undefined} aria-current={step === i ? "step" : undefined}>{i + 1} {name}</li>
+        ))}
+      </ol>
+      <p className={styles.srOnly} aria-live="polite">{fill(t.stepOf, { n: step + 1, name: t.steps[step] })}</p>
+    </>
+  );
+
+  if (step === 0) {
+    const loading = s.work.kind === "loading";
+    const held = blocks.length > 0 || loading;
+    return (
+      <Dialog open title={t.checkTitle} onClose={close} initialFocus={intro}
+        actions={(
+          <>
+            <Button tone="secondary" onClick={close}>{t.cancel}</Button>
+            <Button aria-disabled={held || undefined} onClick={() => { if (!held) setStep(1); }}>{t.next}</Button>
+          </>
+        )}>
+        {strip}
+        <p ref={intro} tabIndex={-1} className={styles.intro}>
+          {blocks.length > 0 ? <><b>{t.blocked}</b> {t.blockedRest}</> : loading ? null : t.nothingBlocks}
+        </p>
+        {loading && <StepLoading message={st.loading} />}
+        {[...blocks, ...warns].map((row) => <Row key={row.id} row={row} />)}
+        {s.work.kind === "unavailable" && <Button tone="secondary" size="small" onClick={() => void s.load()}>{st.retry}</Button>}
+        {warns.length > 0 && <p className={styles.muted}>{t.warningsDontBlock}</p>}
+      </Dialog>
+    );
+  }
+
+  if (step === 1) {
+    const ready = decl.ready;
+    const notRequired = s.gate.kind === "not_required";
+    const why = s.offline ? st.offline : !s.confirmed ? s.declarationWhy : null;
+    return (
+      <Dialog open title={t.declarationTitle} onClose={close} initialFocus={intro} dismissible={decl.confirm !== "sending"}
+        actions={(
+          <>
+            <Button tone="secondary" onClick={() => setStep(0)}>{t.back}</Button>
+            <Button aria-disabled={!s.canSend || undefined} aria-describedby={s.canSend ? undefined : s.describedBy} onClick={toConfirm}>{st.submit}</Button>
+          </>
+        )}>
+        {strip}
+        <p ref={intro} tabIndex={-1} className={`${styles.ptitle} ${styles.intro}`}>{t.tools}</p>
+        {decl.view === "loading" && <StepLoading message={dt.dialogLoading} />}
+        {decl.view === "error" && (
+          <>
+            <p className="note" role="alert">{dt.error}</p>
+            <Button tone="secondary" size="small" onClick={decl.reload}>{dt.retry}</Button>
+          </>
+        )}
+        {ready !== null && (ready.declared === null ? <p className={styles.muted}>{dt.emptyDeclared}</p> : (
+          <div className={styles.q}>
+            <StepKv label={dt.tools}>{ready.declared.tools}</StepKv>
+            <StepKv label={dt.purpose}>{ready.declared.purpose}</StepKv>
+            <StepKv label={dt.phase}>{ready.declared.phase}</StepKv>
+            <StepKv label={dt.humanHelp}>{ready.declared.humanHelp.text}</StepKv>
+          </div>
+        ))}
+        {decl.step?.kind === "read" && (
+          <StudentStatement port={decl.ports.statement} assignmentId={assignmentId} read={decl.step.statement} onReload={decl.reload} onSignIn={signIn} />
+        )}
+        <p className={styles.ptitle}>{t.authorship}</p>
+        {decl.again && <p className="note" role="status">{dt.staleNotice}</p>}
+        {notRequired ? <p className={styles.muted}>{s.declarationWhy}</p> : ready !== null && (
+          <>
+            <label className={styles.check} htmlFor={EDITOR_CONFIRM_ID}>
+              <input type="checkbox" id={EDITOR_CONFIRM_ID} checked={decl.confirm === "saved"} disabled={!decl.confirmable}
+                aria-describedby={ready.declared === null ? CONFIRM_WHY_ID : undefined}
+                onChange={(event) => void decl.send(event.target.checked)} />
+              <span>{decl.again ? dt.confirmAgain : dt.confirm}</span>
+            </label>
+            {ready.declared === null && <p className={styles.muted} id={CONFIRM_WHY_ID}>{dt.fillFirst}</p>}
+            {decl.line !== null && <p className="note" role={decl.line.role}>{decl.line.text}</p>}
+          </>
+        )}
+        {why !== null && !s.canSend && <p className={styles.muted} id={WHY_ID}>{why}</p>}
+        {!s.offline && s.gate.kind === "unavailable" && (
+          <Button tone="secondary" size="small" onClick={() => { s.readGate(); decl.reload(); }}>{st.declarationRetry}</Button>
+        )}
+      </Dialog>
+    );
+  }
+
+  // "Potvrda": PD-3 (PR-7) as on step 4, with the newer version on this device (INT-16) and the outcome.
+  if (s.newer !== null) {
+    const newer = s.newer;
+    return (
+      <Dialog open title={st.newer.title} onClose={close} initialFocus={intro} dismissible={!s.sending}
+        error={newer.notSent && !s.sending ? fill(st.newer.notSent, { n: newer.confirmed.revision }) : undefined}
+        actions={(
+          <>
+            <Button tone="secondary" busy={s.sending} onClick={back}>{t.back}</Button>
+            <Button tone="secondary" busy={s.sending} onClick={() => s.pick("confirmed")}>{fill(st.newer.confirmed, { n: newer.confirmed.revision })}</Button>
+            <Button ref={s.latestButton} busy={s.sending} onClick={() => s.pick("latest")}>{st.newer.latest}</Button>
+          </>
+        )}>
+        {strip}
+        <p className="note">{st.newer.text}</p>
+        {s.late && <p className="note">{dialogLateLine(s.timing)}</p>}
+        {s.sending && <p className="note" role="status"><StepSpinner /> {s.retry.seconds !== null ? <RetryWaitText seconds={s.retry.seconds} /> : s.sendingLatest ? st.newer.sendingLatest : st.inProgress}</p>}
+      </Dialog>
+    );
+  }
+  if (s.next !== null && !s.next.retry) {
+    return (
+      <Dialog open title={st.dialogTitle} onClose={close} initialFocus={intro}
+        actions={<Button tone="secondary" onClick={close}>{t.cancel}</Button>}>
+        {strip}
+        <OutcomePanel line={s.next} workHref={s.href(s.idPath)} declarationHref={s.href(`${s.idPath}/predaja/izjava`)} onBack={close}
+          onReload={() => void s.load()} onRetry={() => void s.load()} onCheck={() => void s.check()} checking={s.checking}
+          recheck={s.recheck.state} saved={s.saved} />
+      </Dialog>
+    );
+  }
+  const next = s.next;
+  const attached = s.gate.kind === "confirmed" && s.attached !== null && s.attached !== "loading" ? s.attached.attached : 0;
+  return (
+    <Dialog open title={st.dialogTitle} onClose={close} initialFocus={intro} dismissible={!s.sending}
+      actions={(
+        <>
+          <Button tone="secondary" aria-disabled={s.sending || undefined} onClick={back}>{t.back}</Button>
+          <Button ref={submitButton} busy={s.sending} aria-disabled={(s.lateHold && !s.sending) || !s.canConfirm || undefined}
+            aria-describedby={s.lateHold && !s.sending ? LATE_WHY_ID : undefined}
+            onClick={() => { if (!s.lateHold && s.canConfirm) void s.submit(); }}>{s.sending ? st.inProgress : st.submit}</Button>
+        </>
+      )}>
+      {strip}
+      {/* F4-PRE-R02: the conversations go with a confirmed declaration only; unknown counts as none named. */}
+      <p className="note">{dialogSentence(title, s.gate.kind === "confirmed", attached, s.words)}</p>
+      <p className="note">{st.noLonger}</p>
+      {s.late && (
+        <>
+          <p className="note">{dialogLateLine(s.timing)}</p>
+          <StepCheck id="sb-late-ok" checked={s.lateOk} onChange={s.setLateOk} disabled={s.sending}>{st.lateConfirm}</StepCheck>
+          {s.lateHold && <p className="meta" id={LATE_WHY_ID}>{st.lateConfirmWhy}</p>}
+        </>
+      )}
+      {next !== null && next.retry && s.lines.map((line, i) => (
+        <p key={line} className={isErrorLine(next) ? `note ${outcome.error}` : "note"} id={i === 0 ? OUTCOME_ID : undefined}
+          tabIndex={i === 0 ? -1 : undefined} role={i === s.lines.length - 1 ? "alert" : undefined}>{line}</p>
+      ))}
+      {s.sending && <p className="note" role="status" id={WHY_ID}><StepSpinner /> {s.retry.seconds === null ? st.inProgress : <RetryWaitText seconds={s.retry.seconds} />}</p>}
+    </Dialog>
+  );
+}

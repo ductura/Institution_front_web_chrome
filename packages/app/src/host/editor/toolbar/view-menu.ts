@@ -12,7 +12,7 @@ type Item = { id: string; label: string; disabled?: boolean; hint?: string };
 
 const mark = (on: boolean, label: string) => `${on ? "✓ " : ""}${label}`;
 
-/** "Tamna ljuska" and "Svijetla ljuska", the kept one ticked. */
+/** "Tamna" and "Svijetla" (group "Aplikacija"), the kept one ticked. */
 export function shellItems(shell: ShellTheme): Item[] {
   return [
     { id: "shell:dark", label: mark(shell === "dark", hr.viewShellDark) },
@@ -25,16 +25,24 @@ export const CLEAN_KEY = "ductura.editor.cleanText";
 export const CLEAN_ATTR = "data-clean-text";
 
 /**
- * The prototype's "Na zaslonu" items: "Sadržaj na listu" (ED-71: the table of contents on the
- * sheet, ticked while shown), "Struktura rada", "Čisti tekst" and "Prvi redovi" (ED-71: the
- * right panel's Pregled on its Nacrt, prototype `firstLines`).
+ * The prototype's "Na zaslonu" items in its order (toolbar2.js menu-view): "Sadržaj na listu" (ED-71, ticked
+ * while shown), "Struktura rada", "Način fokusa" and "Čisti tekst", which flips to "Prikaži savjete" while the
+ * hints are hidden (prototype t2Clean). "Prvi redovi" (ED-71) is the app's own and goes with the extras.
  */
 export function viewItems(clean: boolean, toc = false): Item[] {
   return [
     { id: "viewToc", label: mark(toc, hr.viewToc) },
     { id: "structure", label: hr.viewStructure, hint: "Ctrl+\\" },
-    { id: "cleanText", label: mark(clean, hr.viewCleanText), hint: "Ctrl+Alt+H" },
-    { id: "viewFirstLines", label: hr.viewFirstLines },
+    { id: "viewFocus", label: hr.viewFocus, hint: "Ctrl+." },
+    { id: "cleanText", label: clean ? hr.viewCleanTextOff : hr.viewCleanText, hint: "Ctrl+Alt+H" },
+  ];
+}
+
+/** "Bijeli" and "Tamni" (prototype menu-view, group "List"), the kept sheet ticked. */
+export function sheetItems(sheet: "light" | "dark"): Item[] {
+  return [
+    { id: "light", label: mark(sheet === "light", hr.viewSheetLight) },
+    { id: "dark", label: mark(sheet === "dark", hr.viewSheetDark) },
   ];
 }
 

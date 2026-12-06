@@ -41,6 +41,9 @@ export const pregledHr = {
   listenVoiceFallback: "Nema hrvatskog glasa u pregledniku; čita zadani glas.",
   listenEmpty: "Nema teksta za slušanje u ovom opsegu.",
   listenUnsupported: "Ovaj preglednik ne podržava čitanje naglas.",
+  // prototype right.js 103: what the button reads, by the scope, beside "Poslušaj".
+  listenChapter: "čita ovo poglavlje naglas",
+  listenWork: "čita cijeli rad naglas",
   listenLocal: "Čitanje radi u pregledniku; Ductura ne šalje tekst nigdje.",
   glossaryIntro: "Vaš popis pojmova uz ovaj rad. Vidite samo Vi: ne ulazi u tekst, izvoz ni predaju.",
   termLabel: "Pojam ili kratica",

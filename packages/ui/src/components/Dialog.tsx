@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode, type RefObject, type SyntheticEvent } from "react";
+import { useEffect, useId, useRef, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject, type SyntheticEvent } from "react";
 
 import styles from "./Dialog.module.css";
 import { FOCUSABLE, returnTarget, trappedIndex } from "./dialog-focus";
@@ -21,6 +21,8 @@ export type DialogProps = {
   error?: string;
   /** false: shown in the page flow, without the inert backdrop (the catalogue and previews). */
   modal?: boolean;
+  /** The prototype's `.dialog.wide` (900px): print preview. Only the editor look widens it. */
+  wide?: boolean;
 };
 
 /**
@@ -30,7 +32,7 @@ export type DialogProps = {
  * assistive technology too (`aria-modal`, NF-3 PR-18).
  */
 export function Dialog({
-  open, title, children, actions, onClose, dismissible = true, initialFocus, error, modal = true,
+  open, title, children, actions, onClose, dismissible = true, initialFocus, error, modal = true, wide = false,
 }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const previousFocus = useRef<Element | null>(null);
@@ -57,6 +59,15 @@ export function Dialog({
     if (dismissible) onClose();
   };
 
+  // Editor look only: a click on the backdrop (outside the dialog's box) closes it, as the prototype's #dlg does.
+  const onBackdropClick = (event: MouseEvent<HTMLDialogElement>) => {
+    if (!modal || !dismissible || event.target !== event.currentTarget) return;
+    if (!document.documentElement.hasAttribute("data-editor-look")) return;
+    const box = event.currentTarget.getBoundingClientRect();
+    const inside = event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
+    if (!inside) onClose();
+  };
+
   const onKeyDown = (event: KeyboardEvent<HTMLDialogElement>) => {
     // Keyboard events from a nested dialog also reach the outer dialog in React.
     if (!(event.target instanceof Element) || event.target.closest("dialog") !== event.currentTarget) return;
@@ -75,9 +86,9 @@ export function Dialog({
 
   if (!open) return null;
   return (
-    <dialog ref={ref} open={modal ? undefined : true} className={modal ? styles.dialog : `${styles.dialog} ${styles.inline}`}
+    <dialog ref={ref} open={modal ? undefined : true} className={[styles.dialog, modal ? "" : styles.inline, wide ? styles.wide : ""].filter(Boolean).join(" ")}
       aria-labelledby={titleId} aria-modal={modal || undefined}
-      onCancel={onCancel} onKeyDown={onKeyDown}>
+      onCancel={onCancel} onKeyDown={onKeyDown} onClick={onBackdropClick}>
       <div className={styles.body}>
         <h2 id={titleId} className={styles.title}>{title}</h2>
         {children}

@@ -87,8 +87,12 @@ function sheet(): Editor {
   return editor!;
 }
 
-const button = (label: string) => Array.from(document.querySelectorAll("button, [role=menuitem]"))
-  .find((b) => b.textContent?.trim() === label) as HTMLElement | undefined;
+// Exact text first; a menu item that carries a hint after its label (Umetni > Fusnota) matches by its first child.
+const button = (label: string) => {
+  const all = Array.from(document.querySelectorAll("button, [role=menuitem]"));
+  return (all.find((b) => b.textContent?.trim() === label)
+    ?? all.find((b) => b.getAttribute("role") === "menuitem" && (b.firstChild?.textContent ?? "").trim() === label)) as HTMLElement | undefined;
+};
 const click = async (label: string) => {
   const target = button(label);
   expect(target, label).toBeTruthy();

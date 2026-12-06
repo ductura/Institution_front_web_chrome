@@ -37,6 +37,16 @@ describe("editor triggers", () => {
     expect(triggerItems(slash, [], {}, vi.fn())[0]?.disabled).toBe(true);
   });
 
+  it("runs /tablica through the host's command and greys it without one", () => {
+    const tablica = vi.fn();
+    const slash = { mode: "slash" as const, query: "tabl", from: 0, to: 5 };
+    const [given] = triggerItems(slash, [], { commands: { tablica } }, vi.fn());
+    expect(given).toMatchObject({ id: "tablica", label: "/tablica", disabled: false, hint: "s brojem i izvorom" });
+    given?.run?.();
+    expect(tablica).toHaveBeenCalledOnce();
+    expect(triggerItems(slash, [], {}, vi.fn())[0]?.disabled).toBe(true);
+  });
+
   it("keeps unavailable commands visible and cycles through usable entries only", () => {
     const items = triggerItems({ mode: "slash", query: "", from: 0, to: 1 }, [], {}, vi.fn());
     expect(items[0]).toMatchObject({ label: "/navod", disabled: true });

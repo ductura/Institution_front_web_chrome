@@ -61,7 +61,7 @@ test.describe("ED-06 Izvezi", () => {
     await exportMenu(page).click();
     const names = await page.getByRole("menuitem").allInnerTexts();
     // WEB-V21-STEM-LATEX-IZVOZ: the LaTeX item follows; the fixture's work is not in schema v4, so it is off and says why.
-    expect(names.map((n) => n.trim().split("\n")[0])).toEqual(["Word (.docx)", "Pregled ispisa", "Stavi tekst rada u međuspremnik", "LaTeX (.tex)"]);
+    expect(names.map((n) => n.trim().split("\n")[0])).toEqual(["Word (.docx)", "Pregled ispisa", "Kopiraj tekst rada", "LaTeX (.tex)"]);
     await expect(item(page, "LaTeX (.tex)")).toBeDisabled();
   });
 
@@ -94,7 +94,7 @@ test.describe("ED-06 Izvezi", () => {
   test("the copy puts the text on the clipboard and says so", async ({ page, context }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await openEditor(page);
-    await choose(page, "Stavi tekst rada u međuspremnik");
+    await choose(page, "Kopiraj tekst rada");
     await expect(page.getByText("Tekst je stavljen u međuspremnik.")).toBeVisible();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("Izmišljena rečenica.");
   });
@@ -104,7 +104,7 @@ test.describe("ED-06 Izvezi", () => {
       Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: () => Promise.reject(new Error("odbijeno")) } });
     });
     await openEditor(page);
-    await choose(page, "Stavi tekst rada u međuspremnik");
+    await choose(page, "Kopiraj tekst rada");
     await expect(page.getByText("Nije uspjelo. Označite tekst i upotrijebite Ctrl+C.")).toBeVisible();
   });
 
@@ -127,7 +127,7 @@ for (const width of [390, 1280]) {
       await page.setViewportSize({ width, height: 900 });
       await openEditor(page);
       await setTheme(page, theme);
-      await choose(page, "Stavi tekst rada u međuspremnik");
+      await choose(page, "Kopiraj tekst rada");
       await expect(page.getByText("Tekst je stavljen u međuspremnik.")).toBeVisible();
       await axe(page, test.info(), `ed06-toast-${width}-${theme}`);
       await choose(page, "Pregled ispisa");

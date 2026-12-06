@@ -1,5 +1,5 @@
-// EDF-2 (P3): a first visit gets a short "Prvi koraci" notice by itself (no scrim); the guide opens on request. A spec
-// that is not about the guide skips it as a student would, with the notice's "Preskoči vodič".
+// A first visit opens the "Prvi koraci" guide by itself (prototype, Daniel 3. 12.; a student already writing only gets the short notice). A spec
+// that is not about the guide skips it as a student would, with "Preskoči vodič" (present in the notice and in the guide).
 import type { Page } from "@playwright/test";
 
 export async function skipGuide(page: Page): Promise<void> {

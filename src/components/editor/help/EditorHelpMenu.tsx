@@ -34,9 +34,12 @@ export function EditorHelpMenu({ onSelect, guideTarget }: { onSelect: (view: Edi
   }, [onboarding.openFromHelp]);
   const t = editorOnboardingMessages[onboarding.locale];
   const guide = { key: "onboarding", label: t.title, checked: false, role: "menuitem" } as const;
+  // Prototype nf2.js afterBoot: the first open of a work shows the guide itself as a dialog after 700 ms. A student who
+  // is already writing (onboarding.beside) keeps the short notice beside the sheet, so the guide never takes their keyboard.
+  const modal = onboarding.mode === "help" || (onboarding.mode === "automatic" && !onboarding.beside);
   const guidePanel = (
-    <div className={onboarding.mode === "help" ? `${styles.guideAnchor} ${styles.guideOpen}` : styles.guideAnchor} data-guide="">
-      <EditorOnboarding locale={onboarding.locale} mode={onboarding.mode} onExpand={onboarding.openFromHelp} onClose={(how) => {
+    <div className={modal ? `${styles.guideAnchor} ${styles.guideOpen}` : styles.guideAnchor} data-guide="">
+      <EditorOnboarding locale={onboarding.locale} mode={modal && onboarding.mode !== null ? "help" : onboarding.mode} onExpand={onboarding.openFromHelp} onClose={(how) => {
         onboarding.close(how);
         const trigger = menu.current?.querySelector<HTMLButtonElement>("button");
         if (trigger?.getClientRects().length) trigger.focus();

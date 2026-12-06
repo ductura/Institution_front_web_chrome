@@ -28,6 +28,8 @@ async function mount(node: ReactNode) {
 
 const groups = (el: HTMLElement) => [...el.querySelectorAll("summary")].map((s) => s.textContent);
 const byLabel = (el: HTMLElement, label: string) => el.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
+// The arrows are named as the prototype names them ("Pomakni gore"); the title says which row they move.
+const byTitle = (el: HTMLElement, title: string) => el.querySelector<HTMLButtonElement>(`button[title="${title}"]`)!;
 const byText = (el: HTMLElement, text: string) => [...el.querySelectorAll("button")].find((b) => b.textContent === text)!;
 
 describe("ED-70: Donji dijelovi", () => {
@@ -49,9 +51,9 @@ describe("ED-70: Donji dijelovi", () => {
     const el = await mount(createElement(PanelSettings, { side: "left", value, onChange }));
     await act(async () => { byText(el, t.customize.left).click(); });
     expect([...el.querySelectorAll("legend")].map((l) => l.textContent)).toEqual(expect.arrayContaining([t.subchapters, t.parts]));
-    expect(byLabel(el, t.moveUp(t.leftSections.figures)).disabled).toBe(true);
-    expect(byLabel(el, t.moveDown(t.leftSections.thread)).disabled).toBe(true);
-    await act(async () => { byLabel(el, t.moveDown(t.leftSections.figures)).click(); });
+    expect(byTitle(el, t.moveUp(t.leftSections.figures)).disabled).toBe(true);
+    expect(byTitle(el, t.moveDown(t.leftSections.thread)).disabled).toBe(true);
+    await act(async () => { byTitle(el, t.moveDown(t.leftSections.figures)).click(); });
     expect(value.order).toEqual(["stash", "figures", "progress", "deadlines", "thread"]);
     const box = [...el.querySelectorAll("label")].find((l) => l.textContent === t.leftSections.deadlines)?.querySelector("input");
     await act(async () => { box!.click(); });

@@ -19,12 +19,12 @@ const find = (editor: Editor, id: string) => paletteActions(editor as never, () 
 afterEach(() => { vi.useRealTimers(); });
 
 describe("palette toolbar items (ED-CIJELI)", () => {
-  it("lists the items, and Promijeni pomoć u tekstu asks for the writing help view once the palette has closed", () => {
+  it("lists the items, and Pomoć u tekstu asks for the writing help view once the palette has closed", () => {
     vi.useFakeTimers();
     const editor = editorWith(true);
     for (const id of ["specialChar", "textHelp", "firstSteps", "customise", "aiDeclaration"]) expect(find(editor, id), id).toBeDefined();
     const help = find(editor, "textHelp")!;
-    expect(help.label).toBe("Promijeni pomoć u tekstu");
+    expect(help.label).toBe("Pomoć u tekstu");
     expect(help.disabled).toBe(false);
     const got: unknown[] = [];
     const on = (event: Event) => { got.push((event as CustomEvent<unknown>).detail); event.preventDefault(); };

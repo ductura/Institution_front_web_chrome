@@ -8,16 +8,13 @@
 // confirmation the server holds for the current revision of the text counts as held: that is the gate's
 // word (student.declaration-second.get read per revision), not the step's, which also counts a stale one.
 import { Button, Dialog, StepCheck, StepKv, StepLoading } from "@ductura/ui";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useId, useRef } from "react";
 
 import StudentStatement from "../../statement/StudentStatement";
-import { serverGate, useDeclarationGate, type GateRead } from "../summary/declaration-gate";
-import { isStale } from "./dialog-model";
+import { serverGate, type GateRead } from "../summary/declaration-gate";
 import { declarationStepText as t } from "./messages.hr";
-import { canConfirm, confirmLine, stepView, type ConfirmState, type DeclarationRead } from "./model";
-import { createStepPorts, type StepPorts, type StepRead } from "./step-ports";
-
-const FAILED_READ: StepRead = { kind: "read", view: { kind: "error" }, statement: { kind: "unavailable" }, confirmed: false, confirmedAt: null };
+import type { StepPorts } from "./step-ports";
+import { useDeclarationConfirm } from "./use-declaration-confirm";
 
 export type DeclarationDialogProps = {
   readonly assignmentId: string;
@@ -37,47 +34,10 @@ export default function DeclarationDialog({ open, ...props }: DeclarationDialogP
 }
 
 function Opened({ assignmentId, declarationGate = serverGate, onClose, onSignIn, ports: given }: Omit<DeclarationDialogProps, "open">) {
-  const ports = useMemo(() => given ?? createStepPorts(), [given]);
-  const [step, setStep] = useState<StepRead | null>(null);
-  const [attempt, setAttempt] = useState(0);
-  const [confirm, setConfirm] = useState<ConfirmState>("none");
+  const { ports, step, confirm, reload, view, ready, confirmable, line, again, send, signIn } =
+    useDeclarationConfirm(assignmentId, declarationGate, onSignIn, given);
   const closeButton = useRef<HTMLButtonElement>(null);
   const why = useId();
-  const signIn = useRef(onSignIn);
-  signIn.current = onSignIn;
-  const { gate, reload: readGate } = useDeclarationGate(assignmentId, declarationGate);
-  const reload = () => { setAttempt((n) => n + 1); readGate(); };
-  useEffect(() => {
-    let live = true;
-    void ports.read(assignmentId).then((next) => {
-      if (!live) return;
-      if (next.kind === "signedOut") return signIn.current();
-      setStep(next);
-    }, () => { if (live) setStep(FAILED_READ); });
-    return () => { live = false; };
-  }, [ports, assignmentId, attempt]);
-  // Held only as the gate says, for this revision; a held confirmation the server dropped is said so.
-  useEffect(() => {
-    if (gate.kind === "loading") return;
-    setConfirm((current) => (gate.kind === "confirmed" ? "saved" : current === "saved" ? "reopened" : current));
-  }, [gate]);
-
-  const read: DeclarationRead = step?.kind === "read" ? step.view : { kind: "loading" };
-  const view = stepView("in_progress", read);
-  const ready = read.kind === "ready" ? read : null;
-  const confirmable = canConfirm(view, read, confirm);
-  const line = confirmLine(confirm);
-  // Stale only until this dialog's confirmation is held by the server.
-  const again = isStale(gate) && confirm !== "saved";
-
-  const send = async (next: boolean) => {
-    if (!next || !confirmable) return;
-    setConfirm("sending");
-    const outcome = await ports.confirm(assignmentId);
-    if (outcome === "signedOut") return signIn.current();
-    setConfirm(outcome);
-    if (outcome === "saved" || outcome === "conflict" || outcome === "stale") reload();
-  };
 
   return (
     <Dialog open title={t.title} onClose={onClose} dismissible={confirm !== "sending"}

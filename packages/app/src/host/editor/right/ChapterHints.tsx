@@ -38,7 +38,7 @@ export function ChapterHints({ editor, scope, workId }: { editor: Editor | null;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editor, chapter, tick, scope, workId]);
 
-  if (rows.length === 0) return null;
+  if (rows.length === 0) return <p className="rail-empty">{t.none}</p>;
   return <div>
     <ul className="rail-list">
       {rows.slice(0, CHAPTER_HINT_ROWS).map(({ hint, label }) => <li key={`${hint.kind}-${hint.from}`}>

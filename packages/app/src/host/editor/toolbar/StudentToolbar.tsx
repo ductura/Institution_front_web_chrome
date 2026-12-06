@@ -48,11 +48,9 @@ import { useCodeBlockHost } from "../code-block/CodeBlockHost";
 import { useRichBlocks } from "../rich-blocks/RichBlocksHost";
 import { codeBlockHr } from "../code-block/messages.hr";
 import { useTableHost } from "../table/TableHost";
-import { tableHr } from "../table/messages.hr";
 import { useImageHost } from "../image/ImageHost";
 import { useInsertBlocks } from "../insert-blocks/InsertBlocksHost";
 import { insertBlocksHr } from "../insert-blocks/messages.hr";
-import { imageHostHr } from "../image/messages.hr";
 import { profileById, DEFAULT_PROFILE_ID, type RuleProfile } from "../rules/profiles";
 import { SkeletonDialog } from "../areas/skeleton/SkeletonDialog";
 import { PageFormatDialog } from "@/components/editor/pages/PageFormatDialog";
@@ -103,8 +101,10 @@ import { dialogOffered, requestDialog } from "../../../../../../src/components/e
 import { requestImportText } from "../import-text/import-text-request";
 import { importHostHr } from "../import/messages.hr";
 import { marksHr } from "../marks/messages.hr";
+import { keepGutter, readGutter, watchGutter } from "../marks/gutter-pref";
+import { showGutter } from "../marks/marks-model";
 import { keepPageEstimate, readPageEstimate, watchPageEstimate } from "../marks/page-estimate";
-import { currentShell, readClean, setClean, setShell, shellItems, spellingItems, typoItem, viewItems } from "./view-menu";
+import { currentShell, readClean, setClean, setShell, sheetItems, shellItems, spellingItems, typoItem, viewItems } from "./view-menu";
 import { goToNext, menuState, toggleSpelling } from "@/components/editor/spelling";
 import { editorSpellingHr } from "@/components/editor/spelling/messages.hr";
 import { activeSpelling, spellingVersion, subscribeSpelling } from "../spelling/active-spelling";
@@ -141,11 +141,11 @@ async function copyWorkText(editor: Editor | null): Promise<boolean> {
 export const copyToastText = (ok: boolean): string => ok ? toolbarBehaviourHr.copyDone : toolbarBehaviourHr.copyFailed;
 
 /** The "Izvezi" menu in the prototype's order (features.js menu-export): Word, the print preview, then the copy. */
-export function exportMenuItems(editor: Editor | null): { id: string; label: string; disabled?: boolean }[] {
+export function exportMenuItems(editor: Editor | null): { id: string; label: string; disabled?: boolean; hint?: string }[] {
   return [
-    { id: "docx", label: t.toolbar.exportItems.docx },
-    { id: "print", label: t.toolbar.exportItems.print },
-    { id: "copy", label: editorCommandsHr.exportCopy, disabled: !editor || editor.isDestroyed },
+    { id: "docx", label: t.toolbar.exportItems.docx, hint: toolbarBehaviourHr.exportDocxHint },
+    { id: "print", label: t.toolbar.exportItems.print, hint: toolbarBehaviourHr.exportPrintHint },
+    { id: "copy", label: toolbarBehaviourHr.exportCopy, disabled: !editor || editor.isDestroyed },
   ];
 }
 
@@ -278,24 +278,37 @@ function useEditorFocused(editor: Editor | null): boolean {
 }
 
 type Item = { id: string; label: string; disabled?: boolean; /** The reason an item is off, shown beside it. */ hint?: string };
-type MenuRow = Item | Extract<MenuEntry, { kind: "heading" | "separator" }>;
+type MenuRow = Item | Extract<MenuEntry, { kind: "heading" | "separator" | "note" }>;
 
 /** ED-CIJELI (features.js "Uvoz postojećeg teksta"): the prototype's name of the import dialog. */
 const importTextLabel = "Uvoz postojećeg teksta";
 
 /** ED-44 (P2-16): the prototype's "Umetni" items the host cannot insert yet; shown, never hidden (Val 6). */
 export const PENDING_INSERTS = ["phrase", "variant"] as const;
-/** The prototype's order of "Umetni"; the host's own items not in the prototype follow. */
-const INSERT_ORDER = ["cite", "newSource", "table", "image", "footnote", "xref", "formula", "inlineFormula", "chem", "codeBlock", "box", "language", "hole", "importText", "phrase", "variant", "pageBreak"];
+/** The prototype's "Umetni" (toolbar2.js menu-ins), in order; every other item of the host follows after a separator. */
+const INSERT_ORDER = ["cite", "newSource", "table", "image", "footnote", "xref", "hole", "phrase", "variant", "characters"];
+/** The prototype's words beside the items. A reason an item is off (`hint` already set) wins over these. */
+const INSERT_HINTS: Record<string, string> = {
+  cite: "@", newSource: "dodaj i odmah citiraj", table: "s brojem i izvorom", image: "s brojem, naslovom i izvorom",
+  footnote: "objašnjenje na dnu", xref: "poglavlje, tablica, slika", hole: "oznaka [?], vratite se poslije",
+  phrase: "/fraza", variant: "dodaj još jednu", characters: "„ ” … ° ×",
+};
 
-/** The host's insert items with the prototype's pending ones put in their place, disabled and marked "nedostupno". */
-export function withPendingInserts(items: readonly Item[]): Item[] {
+/**
+ * The host's insert items with the prototype's pending ones put in their place, disabled and marked "nedostupno":
+ * the prototype's items first in its order and with its hints, then a separator, then the app's own items.
+ */
+export function withPendingInserts(items: readonly Item[]): MenuRow[] {
   const pending = PENDING_INSERTS.map((id): Item => ({
     id, label: t.toolbar.insertItems[id], disabled: true, hint: toolbarBehaviourHr.menuUnavailable,
   }));
-  const all = [...items, ...pending.filter((p) => !items.some((i) => i.id === p.id))];
+  const all = [...items, ...pending.filter((p) => !items.some((i) => i.id === p.id))]
+    .map((item): Item => ({ ...item, hint: item.hint ?? INSERT_HINTS[item.id] }));
   const rank = (id: string) => { const at = INSERT_ORDER.indexOf(id); return at < 0 ? INSERT_ORDER.length : at; };
-  return all.map((item, at) => ({ item, at })).sort((a, b) => rank(a.item.id) - rank(b.item.id) || a.at - b.at).map((x) => x.item);
+  const sorted = all.map((item, at) => ({ item, at })).sort((a, b) => rank(a.item.id) - rank(b.item.id) || a.at - b.at).map((x) => x.item);
+  const known = sorted.filter((i) => INSERT_ORDER.includes(i.id));
+  const extras = sorted.filter((i) => !INSERT_ORDER.includes(i.id));
+  return extras.length ? [...known, { kind: "separator" }, ...extras] : known;
 }
 
 /** ED-PROTOTIP-USKLADI: `tool` names the prototype's icon (prototype-look.css); the words stay the button's name. */
@@ -407,6 +420,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   // "Procjena stranica u rubu" is an item of Prikaz in the prototype (toolbar2.js 124), not a menu of its own.
   const [pageEstimate, setPageEstimate] = useState(false);
   useEffect(() => { setPageEstimate(readPageEstimate()); return watchPageEstimate(setPageEstimate); }, []);
+  const [gutterOn, setGutterOn] = useState(true);
+  useEffect(() => { setGutterOn(readGutter()); return watchGutter(setGutterOn); }, []);
   const pageFormat = useMemo(() => pageFormatOf(workProfile ?? profileById(DEFAULT_PROFILE_ID) ?? null), [workProfile]);
   const writeOk = live(editor) && state.editable;
   useWorkPartLinks(editor, writeOk, openWorkParts);
@@ -491,6 +506,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   useOfferSlashCommands(editor, {
     ...(writeOk && v3.openInsert ? { fusnota: () => v3.openInsert?.("footnote"), ref: () => v3.openInsert?.("crossReference") } : {}),
     ...(writeOk ? { fraza: () => setDialog("phrases") } : {}),
+    ...(writeOk && table.availability.enabled ? { tablica: () => table.open() } : {}),
+    ...(writeOk && image.availability.enabled ? { slika: () => image.open() } : {}),
   });
   useEffect(() => {
     if (!writeOk) return;
@@ -513,11 +530,11 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     return listenCommentKey(editor, () => toast(toolbarBehaviourHr.commentNeedsSelection));
   }, [writeOk, editor, toast]);
 
-  const insert: Item[] = withPendingInserts([
+  const insert: MenuRow[] = withPendingInserts([
     // ED-92: Navod opens the source list at the caret (as "@"), Novi izvor the quick source dialog (as "@ › Dodaj").
     { id: "cite", label: t.toolbar.insertItems.cite, disabled: !writeOk },
     { id: "newSource", label: t.toolbar.insertItems.newSource, disabled: !writeOk },
-    { id: "table", label: tableHr.insert, disabled: !writeOk || !table.availability.enabled, hint: table.availability.enabled ? undefined : table.availability.reason },
+    { id: "table", label: t.toolbar.insertItems.table, disabled: !writeOk || !table.availability.enabled, hint: table.availability.enabled ? undefined : table.availability.reason },
     { id: "footnote", label: t.toolbar.insertItems.footnote, disabled: !writeOk || !v3.openInsert },
     { id: "xref", label: crossReferenceMessages.title, disabled: !writeOk || !v3.openInsert },
     // Switched off in "Dodaci editora" (or not offered by the assignment): hidden, as in the prototype.
@@ -535,7 +552,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     ] : []),
     // ED-CIJELI (C-56, C-67): Okvir and Strani jezik, disabled with the reason on a work that is not v4.
     ...richBlocks.items.map((i) => ({ ...i, disabled: i.disabled || !writeOk })),
-    { id: "image", label: imageHostHr.insert, disabled: !writeOk || !image.availability.enabled, hint: image.availability.enabled ? undefined : image.availability.reason },
+    { id: "image", label: t.toolbar.insertItems.image, disabled: !writeOk || !image.availability.enabled, hint: image.availability.enabled ? undefined : image.availability.reason },
     // Tablica and Inačica odlomka are main's own items above and below (TableHost, paragraph-tools); only Prijelom stranice is added here.
     ...blocks.items.filter((i) => i.id === "pageBreak").map((i) => ({ ...i, disabled: i.disabled || !writeOk, label: insertBlocksHr.pageBreak })),
     { id: "hole", label: t.toolbar.insertItems.hole, disabled: !writeOk },
@@ -549,6 +566,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     { id: "unlink", label: linkHr.remove, disabled: !writeOk || !linkAvailable(editor), hint: linkAvailable(editor) ? undefined : linkHr.unavailable },
     { id: "workParts", label: workPartsMessages.title, disabled: !writeOk },
     { id: "skeleton", label: skeletonMessages.menu, disabled: !writeOk || !skeletonState.enabled, hint: skeletonState.enabled ? undefined : skeletonState.reason },
+    { id: "characters", label: t.toolbar.specialChar, disabled: !writeOk },
   ]);
   const edit: MenuRow[] = [
     { kind: "heading", label: "Uredi" },
@@ -568,46 +586,51 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     { id: "shape", label: pregledHr.oblik, hint: "duljine u odlomku" },
     ...(reading.state !== "unsupported" ? [
       { id: "read", label: readingActive ? addonsMessages.readStop : addonsMessages.read, hint: "odlomak s kursorom" },
-      ...(readingActive
-        ? [{ id: "read-pause", label: reading.state === "paused" ? readAloudHr.resume : readAloudHr.pause }]
-        : [{ id: "read-selection", label: readAloudHr.selection, disabled: state.selectionEmpty }, { id: "read-work", label: readAloudHr.work }]),
     ] : []),
   ];
+  // The app's own reading controls, after the prototype's entries of Uredi.
+  const readExtras: MenuRow[] = reading.state === "unsupported" ? [] : readingActive
+    ? [{ id: "read-pause", label: reading.state === "paused" ? readAloudHr.resume : readAloudHr.pause }]
+    : [{ id: "read-selection", label: readAloudHr.selection, disabled: state.selectionEmpty }, { id: "read-work", label: readAloudHr.work }];
   const chars = [...recent, ...SPECIAL_CHARS.filter((ch) => !recent.includes(ch))]
     .map((ch): Item => ({ id: `char:${ch}`, label: `${glyphOf(ch)}  ${t.toolbar.specialChars[ch] ?? ""}`, disabled: !writeOk }));
   const view: MenuRow[] = [
-    { id: "writing-help", label: "Pomoć u tekstu" },
-    { id: "first-sentence-help", label: "Prva rečenica" },
-    { id: "recorded-help", label: "Što se bilježi" },
+    { id: "writing-help", label: "Pomoć u tekstu", hint: toolbarBehaviourHr.viewHelpHint },
     { kind: "heading", label: "List" },
-    { id: "light", label: `${theme === "light" ? "✓ " : ""}${t.workspace.sheetThemeLight}` },
-    { id: "dark", label: `${theme === "dark" ? "✓ " : ""}${t.workspace.sheetThemeDark}` },
+    ...sheetItems(theme === "dark" ? "dark" : "light"),
     { kind: "heading", label: "Aplikacija" },
     ...shellItems(shell),
     { kind: "heading", label: "Veličina teksta na zaslonu" },
     ...textSizeItems(zoom),
-    { id: "readingSettings", label: readingSettingsHr.menu },
     { kind: "heading", label: "Na zaslonu" },
     ...viewItems(clean, sheetToc),
     ...(dialogOffered("marks") ? [{ id: "viewMarks", label: marksHr.legend.open }] : []),
-    { id: "viewAddons", label: editorAddonsHr.title, hint: editorAddonsHr.menuHint },
-    { id: "viewPageEstimate", label: `${pageEstimate ? "✓ " : ""}${marksHr.pages.toggle}` },
-    { id: "viewFocus", label: toolbarBehaviourHr.barFocus, hint: "Ctrl+." },
-    { id: "viewDiff", label: toolbarBehaviourHr.viewDiff, disabled: !editor || !documentId },
-    { id: "viewHistory", label: toolbarBehaviourHr.viewHistory },
-    { id: "viewPrint", label: t.toolbar.exportItems.print },
-    { id: "draftStructure", label: "Nacrt rada" },
-    { id: "pageFormat", label: pagesMessages.formatTitle },
-    { id: "viewPages", label: `${paged ? "✓ " : ""}${pagedHr.menu}` },
+    // Prototype toolbar2.js 124: offered only where the gutter can be drawn (wider than 1050 px).
+    ...(typeof window !== "undefined" && showGutter(window.innerWidth) ? [{ id: "viewGutter", label: `${gutterOn ? "✓ " : ""}${marksHr.gutterToggle}` }] : []),
+    ...(typeof window !== "undefined" && showGutter(window.innerWidth) ? [{ id: "viewPageEstimate", label: `${pageEstimate ? "✓ " : ""}${marksHr.pages.toggle}` }] : []),
     { kind: "heading", label: "Pisanje" },
-    { id: "citationSettings", label: workPartsMessages.citationTitle },
-    typoItem(typo),
-    ...(dialogOffered("rules") ? [{ id: "viewRules", label: editorCommandsHr.rules, hint: editorCommandsHr.rulesHint }] : []),
     ...spellingItems(spelling ? menuState(spelling, editor) : null, editorSpellingHr.next),
+    { id: "viewAddons", label: editorAddonsHr.title, hint: editorAddonsHr.menuHint },
+    typoItem(typo),
+    { kind: "heading", label: toolbarBehaviourHr.viewPagesGroup },
+    { id: "viewPages", label: `${paged ? "✓ " : ""}${pagedHr.menu}` },
+    { id: "pageFormat", label: pagesMessages.formatTitle },
     { kind: "heading", label: "Traka" },
     { id: "customise", label: toolbarBehaviourHr.customise },
     { id: "viewShortcuts", label: toolbarBehaviourHr.viewShortcuts, hint: "Ctrl+/" },
     { id: "guide", label: "Prvi koraci", hint: "kratak uvod" },
+    // The app's own items, not in the prototype's Prikaz.
+    { kind: "separator" },
+    { id: "first-sentence-help", label: "Prva rečenica" },
+    { id: "recorded-help", label: "Što se bilježi" },
+    { id: "readingSettings", label: readingSettingsHr.menu },
+    { id: "viewFirstLines", label: toolbarBehaviourHr.viewFirstLines },
+    { id: "viewDiff", label: toolbarBehaviourHr.viewDiff, disabled: !editor || !documentId },
+    { id: "viewHistory", label: toolbarBehaviourHr.viewHistory },
+    { id: "viewPrint", label: t.toolbar.exportItems.print },
+    { id: "draftStructure", label: "Nacrt rada" },
+    { id: "citationSettings", label: workPartsMessages.citationTitle },
+    ...(dialogOffered("rules") ? [{ id: "viewRules", label: editorCommandsHr.rules, hint: editorCommandsHr.rulesHint }] : []),
   ];
   const overflowTools = (
     <>
@@ -624,7 +647,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
       <ToolbarBookmarks editor={editor} work={workPartsKey} toast={toast} />
       <span data-tool-sep="" aria-hidden="true" />
       <Menu label={t.toolbar.insert} tool="insert" quick={quickSubmenu?.id === "insert" ? { anchor: quickSubmenu.anchor, close: () => setQuickSubmenu(null) } : undefined}
-        items={[...insert, { id: "characters", label: t.toolbar.specialChar, disabled: !writeOk }]} onSelect={(id) => {
+        items={[{ kind: "heading", label: t.toolbar.insert }, ...insert]} onSelect={(id) => {
         if (id === "cite" || id === "newSource") { if (writeOk) insertSourceAction(editor, id); }
         else if (id === "footnote") v3.openInsert?.("footnote");
         else if (id === "xref") v3.openInsert?.("crossReference");
@@ -662,8 +685,11 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
           ...(dictation ? [{ id: "dictate", label: dictation.label, hint: "pišite govorom" }] : []),
           { id: "self-note", label: statusHostHr.selfNote.open, hint: "za sljedeći put", disabled: !assignmentId },
           { id: "next-change", label: "Sljedeća promjena", hint: "od zadnjeg slanja", disabled: !editor || !documentId },
-          { id: "prev-change", label: "Prethodna promjena", hint: "od zadnjeg slanja", disabled: !editor || !documentId },
           { id: "history", label: toolbarBehaviourHr.viewHistory },
+          // Not in the prototype's Uredi: the reverse step and the reading scopes.
+          { kind: "separator" },
+          { id: "prev-change", label: "Prethodna promjena", hint: "od zadnjeg slanja", disabled: !editor || !documentId },
+          ...readExtras,
         ]} onSelect={(id) => {
         if (id === "find") openFind?.();
         else if (id === "history") requestWorkHistory();
@@ -727,6 +753,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         else if (id === "viewToc") setSheetToc(tocKey, !sheetToc);
         else if (id === "viewRules") requestDialog("rules");
         else if (id === "viewMarks") requestDialog("marks");
+        else if (id === "viewGutter") keepGutter(!gutterOn);
         else if (id === "viewPageEstimate") keepPageEstimate(!pageEstimate);
         else if (id === "viewTypo") toast(setTypingTypography(!typo) ? toolbarBehaviourHr.typoOn : toolbarBehaviourHr.typoOff);
         else if (id === "spellToggle") { const c = activeSpelling(); if (c) toast(toggleSpelling(c)); }
@@ -739,7 +766,10 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         else if (id === "dark" || id === "light") setSheetTheme(id);
       }} />
       <Menu label={t.toolbar.export} tool="export" items={[
+        { kind: "heading", label: toolbarBehaviourHr.exportHeading },
         ...exportMenuItems(editor).map((item) => (item.id === "docx" ? { ...item, disabled: !documentId } : item)), latexMenuItem(editor, confirmedWorkSchemaVersion, latexStyle),
+        // The prototype's muted note (.pad.muted).
+        { kind: "note", label: toolbarBehaviourHr.exportNote },
       ]}
         onSelect={(id) => {
           if (id === "docx") askWordDownload();
@@ -747,7 +777,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
           else if (id === "latex") toast(downloadLatex(editor, confirmedWorkSchemaVersion, latexStyle) ? stemHr.latex.done : stemHr.latex.failed);
           else if (id === "copy") void copyWorkText(editor).then((ok) => toast(copyToastText(ok)));
         }} />
-      {/* ED-PROTOTIP-USKLADI (5): the prototype's "Mirni način" (◎) after Izvezi; Ctrl+. and the palette do the same. */}
+      {/* ED-PROTOTIP-USKLADI (5): the prototype's "Fokus" (◎) after Izvezi; Ctrl+. and the palette do the same. */}
       <Button tone="quiet" data-tool="focus" title={toolbarBehaviourHr.barFocusTip} aria-keyshortcuts="Control+Period Meta+Period"
         aria-label={toolbarBehaviourHr.barFocus} onClick={() => requestFocusMode()}>{toolbarBehaviourHr.barFocus}</Button>
       {trailingTools}

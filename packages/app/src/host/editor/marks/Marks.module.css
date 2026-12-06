@@ -13,7 +13,9 @@
 .page { position: absolute; right: 34px; white-space: nowrap; font-size: 11px; line-height: 1.6; color: var(--ink-3); font-variant-numeric: tabular-nums; pointer-events: auto; cursor: help; }
 .dotCmt { background: var(--cmt); }
 .dotHole { background: var(--error); }
-.pick { position: fixed; z-index: 60; min-width: 220px; max-width: min(340px, calc(100vw - 16px)); max-height: 60vh; overflow: auto; padding: 6px; background: var(--glass-fill), var(--glass-raised); color: var(--ink); border: 1px solid var(--glass-rim); border-radius: var(--radius-card); box-shadow: var(--glass-sheen), var(--glass-float); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
+/* The popover chrome (flat raised surface, shadow, padding 6px, flip and clamp) is the shared Popover's, as the prototype's #pop; .pick is its content. */
+.pick { font-size: 13px; }
+.muted { color: var(--ink-3); }
 .pick h3 { margin: 0; padding: 6px 9px 2px; font-size: 11.5px; font-weight: 400; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-3); }
 .pick ul { margin: 0; padding: 0; list-style: none; }
 .pick p { margin: 0 0 6px; padding: 8px 9px 0; font-size: 13px; }
@@ -29,3 +31,20 @@
 /* ED-132: the source's entry, as it will stand in the bibliography. */
 .pick p.entry { font-style: italic; color: var(--ink); }
 .legendRow { display: grid; grid-template-columns: 9rem 1fr; gap: 4px 12px; margin: 6px 0; }
+
+/* Prototype acad.js 46: the address as a quote, and "Otvori" as a small button (.btn.sm). */
+.quote { margin: 0 9px 6px; padding-left: 8px; border-left: 2px solid var(--rule); word-break: break-all; font-size: 13px; }
+.pick p.quote { padding: 0 0 0 8px; margin: 6px 9px; }
+/* Prototype .lnk: accent colour, underline, no box. */
+.lnk { display: inline; padding: 0; border: 0; background: none; font: inherit; font-size: 12.5px; color: var(--accent); text-decoration: underline; text-decoration-color: var(--link-rule, currentColor); text-underline-offset: 3px; cursor: pointer; }
+.lnk:hover { color: var(--accent-hover, var(--accent)); }
+.actions { align-items: center; gap: 4px 14px; }
+.pick details { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--rule); }
+.pick details > summary { padding: 0 9px; cursor: pointer; font-size: 12.5px; color: var(--ink-2); }
+.pick .note input { background: var(--field, transparent); }
+
+/* Prototype .in (editor.css 158) and .btn.sm (155): the field 34px, the small button 28px, centred in one row. */
+.pick .viaRow { align-items: center; gap: 8px; }
+.pick .viaRow input { height: auto; min-height: 0; padding: 7px 9px; font-size: 13px; line-height: 1.3; background: var(--field, transparent); border: 1px solid var(--field-rule, var(--rule)); border-radius: var(--radius-control, var(--radius-card)); }
+.pick .viaRow button { height: 28px; min-height: 0; padding: 0 9px; font-size: 12px; flex: none; }
+.pick .actions { padding: 8px 9px 6px; }

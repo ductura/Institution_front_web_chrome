@@ -108,8 +108,8 @@ describe("student toolbar over the editor", () => {
   // ED-06 (NF2-P23): Izvezi offers the print preview before the copy; the copy says how it went (prototype ACT.copy).
   it("offers the print preview and the copy in Izvezi", () => {
     const e = editorWith();
-    expect(exportMenuItems(e).map((i) => [i.id, i.label, !!i.disabled])).toEqual([
-      ["docx", "Word (.docx)", false], ["print", "Pregled ispisa", false], ["copy", "Stavi tekst rada u međuspremnik", false],
+    expect(exportMenuItems(e).map((i) => [i.id, i.label, i.hint, !!i.disabled])).toEqual([
+      ["docx", "Word (.docx)", "kućni stil FPZG", false], ["print", "Pregled ispisa", "A4 po FPZG-u", false], ["copy", "Kopiraj tekst rada", undefined, false],
     ]);
     expect(exportMenuItems(null).find((i) => i.id === "copy")!.disabled).toBe(true);
   });
@@ -124,28 +124,33 @@ describe("student toolbar over the editor", () => {
       // F4-PM2-R05: Slika is the host's own item now (image/ImageHost), not a pending one.
       { id: "image", label: "Slika" },
       // ED-84: Tablica is the host's own item now (table/TableHost), placed in the prototype's order.
-      { id: "table", label: "Tablica…" },
+      { id: "table", label: "Tablica" },
       { id: "hole", label: "Za provjeru" },
       { id: "workParts", label: "Dijelovi rada", disabled: true },
     ]);
-    expect(items.map((i) => i.label)).toEqual([
-      "Navod", "Novi izvor", "Tablica…", "Slika", "Fusnota", "Za provjeru", "Fraza", "Inačica odlomka", "Dijelovi rada",
+    // The prototype's items first, then a separator, then the host's own.
+    expect(items.map((i) => ("kind" in i ? "---" : i.label))).toEqual([
+      "Navod", "Novi izvor", "Tablica", "Slika", "Fusnota", "Za provjeru", "Fraza", "Inačica odlomka", "---", "Dijelovi rada",
     ]);
+    const rows = items.filter((i): i is Exclude<typeof i, { kind: string }> => !("kind" in i));
+    // The prototype's hints stand beside the items that are on.
+    expect(rows.find((i) => i.id === "newSource")!.hint).toBe("dodaj i odmah citiraj");
+    expect(rows.find((i) => i.id === "cite")!.hint).toBe("@");
     for (const id of PENDING_INSERTS) {
-      expect(items.find((i) => i.id === id)).toMatchObject({ disabled: true, hint: "nedostupno" });
+      expect(rows.find((i) => i.id === id)).toMatchObject({ disabled: true, hint: "nedostupno" });
     }
     expect(PENDING_INSERTS as readonly string[]).not.toContain("cite");
     expect(PENDING_INSERTS as readonly string[]).not.toContain("newSource");
     expect(PENDING_INSERTS as readonly string[]).not.toContain("table");
-    expect(items.find((i) => i.id === "table")!.disabled).toBeUndefined();
-    expect(items.find((i) => i.id === "cite")!.disabled).toBeUndefined();
-    expect(items.find((i) => i.id === "footnote")!.disabled).toBeUndefined();
-    expect(items.find((i) => i.id === "workParts")!.disabled).toBe(true);
+    expect(rows.find((i) => i.id === "table")!.disabled).toBeUndefined();
+    expect(rows.find((i) => i.id === "cite")!.disabled).toBeUndefined();
+    expect(rows.find((i) => i.id === "footnote")!.disabled).toBeUndefined();
+    expect(rows.find((i) => i.id === "workParts")!.disabled).toBe(true);
   });
 
   it("keeps the host's own item when it can do one of the pending ones", () => {
     const items = withPendingInserts([{ id: "phrase", label: "Fraza" }]);
-    expect(items.filter((i) => i.id === "phrase")).toEqual([{ id: "phrase", label: "Fraza" }]);
+    expect(items.filter((i) => "id" in i && i.id === "phrase")).toEqual([{ id: "phrase", label: "Fraza", hint: "/fraza" }]);
   });
 
   it("says how the copy went", () => {

@@ -29,8 +29,8 @@ export const leftHr = {
     untitled: "Bez naslova",
     addSub: "Dodaj podnaslov",
     rename: "Preimenuj",
-    raise: "Podigni razinu",
-    lower: "Spusti razinu",
+    raise: "Podigni razinu (poglavlje)",
+    lower: "Spusti razinu (podnaslov)",
     purpose: "Svrha poglavlja",
     purposeHint: "Zašto ovo poglavlje postoji u radu. Vidite samo Vi.",
     note: "Bilješka uz poglavlje",
@@ -49,6 +49,15 @@ export const leftHr = {
     saved: "Spremljeno na uređaju.",
     /** ED-CIJELI (prototype `chInfo`, `chOpts`): the chapter sheet's goal, deadline and information. What the server does not give says so. */
     info: "Podaci o poglavlju",
+    /** Prototype `chOpts`: read-only chips ("cilj N", "rok …" or "+ rok") beside the status and the move buttons. */
+    goalChip: (text: string) => `cilj ${text}`,
+    dueChip: (text: string) => `rok ${text}`,
+    dueChipNone: "+ rok",
+    dueChipWait: "rok …",
+    dueChipUnavailable: "rok nedostupan",
+    /** Prototype `chInfo` labels. */
+    infoPurpose: "Svrha",
+    infoNote: "Bilješka",
     goal: "Cilj riječi",
     goalNone: "nedostupno: nastavnik nije zadao opseg poglavlja",
     due: "Rok poglavlja",
@@ -69,6 +78,12 @@ export const leftHr = {
     cites: (n: number) => `${n} ${n === 1 ? "navod" : "navoda"}`,
     open: (n: number) => `${n} za popraviti`,
     nothingOpen: "nema otvorenih napomena",
+    /** Prototype `chInfo`: "Popravi" lists what the text shows, "U redu" what is right (the same notes the Pregled group counts). */
+    fixTitle: "Popravi",
+    okTitle: "U redu",
+    goalReached: "cilj riječi dosegnut",
+    fixRow: (label: string, n: number) => (n > 1 ? `${label} (${n})` : label),
+    wordsLine: (words: string, cites: string | null) => (cites === null ? words : `${words} · ${cites}`),
   },
   thesis: {
     label: "Glavna tvrdnja rada",
@@ -96,6 +111,9 @@ export const leftHr = {
   },
   figures: {
     none: "Nema prikaza ni fusnota.",
+    noVisuals: "Rad još nema tablica ni slika.",
+    footnotes: "Fusnote",
+    noFootnotes: "Još nema fusnota.",
     table: "Tablica",
     figure: "Slika",
     footnote: "Fusnota",
@@ -104,7 +122,7 @@ export const leftHr = {
   stash: {
     stashSelection: "Odloži označeni tekst",
     selectFirst: "Označite tekst u poglavlju da ga odložite.",
-    empty: "Ništa nije odloženo.",
+    empty: "Označite tekst i odaberite „Odloži” u izborniku Više.",
     restore: "Vrati u tekst",
     remove: "Obriši",
     stashed: "Tekst je odložen.",
@@ -121,6 +139,7 @@ export const leftHr = {
     deadline: "Rok",
     deadlineUnavailable: "Rok predaje nije dostupan.",
     goals: (met: number, total: number) => `Ciljevi poglavlja: ${met} od ${total}`,
+    goalsSum: (n: number) => `Zbroj ciljeva poglavlja: ${spaced(n)}`,
     byChapter: "Po poglavljima",
     footer: (words: number, min: number | null, max: number | null) =>
       min !== null ? `${spaced(words)} / ${spaced(min)} riječi`

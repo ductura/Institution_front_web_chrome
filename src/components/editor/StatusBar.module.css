@@ -1,6 +1,6 @@
 /* Prototype `.status` (editor.css 76-79, mobile 319; nf2.js X.render.status). The ground, the top rule and the 14 px inset are Layout's `.status`; this is its content: gap 14, 12 px ink-2. */
 .bar {
-  flex: 1; min-width: 0; min-height: 30px; display: flex; align-items: center; gap: 14px;
+  flex: 1; min-width: 0; min-height: 29px; /* the status row is 30px with its 1px top border, as in the prototype */ display: flex; align-items: center; gap: 14px;
   font-family: var(--ff-ui); font-size: 12px; color: var(--ink-2); white-space: nowrap;
   overflow-x: auto; scrollbar-width: none;
   /* The prototype's 30 px row includes its 1 px top rule, so its content centres 0.5 px lower than Layout's rule-less slot. */
@@ -32,5 +32,5 @@
 .net { color: var(--ink); font-weight: 600; }
 /* Prototype @media (max-width:640px) .status { min-height:34px }: one scrolling row, no wrapping. */
 @media (max-width: 640px) {
-  .bar { min-height: 34px; }
+  .bar { min-height: 33px; }
 }

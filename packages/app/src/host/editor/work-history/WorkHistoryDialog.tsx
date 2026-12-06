@@ -127,7 +127,7 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, client, rep
   const actions = list === "failed" ? <>{close}<Button onClick={() => setAttempt((n) => n + 1)}>{t.retry}</Button></>
     : shown !== null ? <>{close}<Button tone="secondary" onClick={() => setShown(null)}>{t.back}</Button></>
     : compared !== null ? <>{close}<Button tone="secondary" onClick={() => setCompared(null)}>{t.back}</Button></>
-    : close;
+    : <Button onClick={onClose}>{t.close}</Button>;
 
   return (
     <Dialog open={open} title={shown !== null ? t.readOnly(shown.row.name) : compared !== null ? t.compareCurrentTitle(compared.row.name) : t.title} onClose={onClose} actions={actions}>

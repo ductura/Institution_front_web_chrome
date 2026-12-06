@@ -103,11 +103,11 @@ export function FindRow({ editor, onClose }: { editor: Editor; onClose: () => vo
         <option value="chap">{t.scope.chap}</option>
         <option value="quote">{t.scope.quote}</option>
       </select>
-      <button type="button" className={styles.case} aria-pressed={matchCase} aria-label={t.matchCaseLabel} title={t.matchCaseLabel}
-        onClick={() => { setMatchCase(!matchCase); setCurrent(0); }}>{t.matchCase}</button>
       <button type="button" className={styles.btn} aria-label={t.nextLabel} title={t.nextLabel} disabled={total === 0} onClick={() => step(1)}>{t.next}</button>
       <button type="button" className={styles.btn} disabled={!canReplace} onClick={replaceShown}>{t.replace}</button>
       <button type="button" className={styles.btn} aria-label={t.allLabel} title={t.allLabel} disabled={!canReplace} onClick={replaceAll}>{t.all}</button>
+      <button type="button" className={styles.case} aria-pressed={matchCase} aria-label={t.matchCaseLabel} title={t.matchCaseLabel}
+        onClick={() => { setMatchCase(!matchCase); setCurrent(0); }}>{t.matchCase}</button>
       <span className={styles.msg} role="status" aria-live="polite">{message || hits}</span>
       <span className={styles.grow} />
       <button type="button" className={styles.x} aria-label={t.closeLabel} title={t.closeLabel} onClick={onClose}>{t.close}</button>

@@ -45,7 +45,7 @@ export function PanelSettings({ side, value, onChange, width, onWidth }: {
         }}>{t.reset}</Button>
         <Button onClick={() => setOpen(false)}>{t.done}</Button>
       </>}>
-        <p className={styles.settingsNote}>{t.settingsNote}</p>
+        <p className={styles.settingsNote}>{t.settingsNotes[side]}</p>
         <fieldset className={styles.layoutChoices}>
           <legend>{t.layout}</legend>
           {LAYOUTS.map((layout) => <Button key={layout} tone="quiet" aria-pressed={layout === value.layout}
@@ -55,9 +55,9 @@ export function PanelSettings({ side, value, onChange, width, onWidth }: {
         </fieldset>
         <fieldset className={styles.mobileChoices}>
           <legend>{t.mobile}</legend>
-          {(["same", ...LAYOUTS] as const).map((mobile) => <Button key={mobile} tone="quiet"
+          {(side === "left" ? ["same", "c", "a", "b"] as const : ["same", ...LAYOUTS] as const).map((mobile) => <Button key={mobile} tone="quiet"
             aria-pressed={mobile === value.mobile} onClick={() => onChange({ ...value, mobile })}>
-            {mobile === "same" ? words.same : labels[mobile]}
+            {mobile === "same" ? words.same : side === "right" ? t.mobileRight[mobile] : labels[mobile]}
           </Button>)}
         </fieldset>
         {side === "right" && <fieldset className={styles.mobileChoices}>
@@ -72,14 +72,14 @@ export function PanelSettings({ side, value, onChange, width, onWidth }: {
           {groupOrder(value).map((group, index, order) => {
             const locked = group === ALWAYS_SHOWN_GROUP;
             const shown = locked || !(value.hideGroups?.includes(group) ?? false);
-            const label = t.groups[group];
+            const label = group === "work" ? t.workFull : t.groups[group];
             return <div key={group} className={styles.partRow}>
               <Checkbox label={label} checked={shown} disabled={locked || (shown && visibleGroups(value).length === 1)}
                 hint={locked ? t.groupAlwaysShown : undefined}
                 onChange={(event) => onChange(withGroupShown(value, group, event.currentTarget.checked))} />
-              <Button tone="quiet" aria-label={t.moveUp(label)} disabled={index === 0}
+              <Button tone="quiet" aria-label={t.moveUpShort} title={t.moveUp(label)} disabled={index === 0}
                 onClick={() => onChange(withGroupMoved(value, group, -1))}><span aria-hidden="true">↑</span></Button>
-              <Button tone="quiet" aria-label={t.moveDown(label)} disabled={index === order.length - 1}
+              <Button tone="quiet" aria-label={t.moveDownShort} title={t.moveDown(label)} disabled={index === order.length - 1}
                 onClick={() => onChange(withGroupMoved(value, group, 1))}><span aria-hidden="true">↓</span></Button>
             </div>;
           })}
@@ -117,9 +117,9 @@ export function PanelSettings({ side, value, onChange, width, onWidth }: {
           {partOrder(value).map((part, index, order) => <div key={part} className={styles.partRow}>
             <Checkbox label={t.leftSections[part]} checked={!(value.hideParts?.includes(part) ?? false)}
               onChange={(event) => onChange(withPartShown(value, part, event.currentTarget.checked))} />
-            <Button tone="quiet" aria-label={t.moveUp(t.leftSections[part])} disabled={index === 0}
+            <Button tone="quiet" aria-label={t.moveUpShort} title={t.moveUp(t.leftSections[part])} disabled={index === 0}
               onClick={() => onChange(withPartMoved(value, part, -1))}><span aria-hidden="true">↑</span></Button>
-            <Button tone="quiet" aria-label={t.moveDown(t.leftSections[part])} disabled={index === order.length - 1}
+            <Button tone="quiet" aria-label={t.moveDownShort} title={t.moveDown(t.leftSections[part])} disabled={index === order.length - 1}
               onClick={() => onChange(withPartMoved(value, part, 1))}><span aria-hidden="true">↓</span></Button>
           </div>)}
         </fieldset>}

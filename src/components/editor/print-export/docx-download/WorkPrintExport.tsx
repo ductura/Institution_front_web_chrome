@@ -21,8 +21,9 @@ async function latestExportVersion(documentId: string, title: string): Promise<E
   return { documentId, title, versionId: String(latest.revision), savedAt: latest.savedMinute };
 }
 
-function OpenWorkPrintExport({ documentId, title, onClose, renderPdf }: {
+function OpenWorkPrintExport({ documentId, title, course, onClose, renderPdf }: {
   documentId: string;
+  course?: string;
   title: string;
   onClose: () => void;
   renderPdf?: RenderPdf;
@@ -37,15 +38,17 @@ function OpenWorkPrintExport({ documentId, title, onClose, renderPdf }: {
 
   const pdfExport = renderPdf === undefined ? undefined
     : version && typeof version === "object" ? renderPdf({ documentId, versionId: version.versionId, title }) : null;
-  return <PrintExportDialog open onClose={onClose} docxVersion={version} pdfExport={pdfExport} />;
+  return <PrintExportDialog open onClose={onClose} docxVersion={version} pdfExport={pdfExport} workTitle={title} course={course} />;
 }
 
 /** The host draws the PDF download for a saved version (WEB-1803). */
 export type RenderPdf = (version: { documentId: string; versionId: string; title: string }) => ReactNode;
 
-export function WorkPrintExport({ documentId, title, renderPdf, open: controlled, onOpenChange, overlayTarget }: {
+export function WorkPrintExport({ documentId, title, course, renderPdf, open: controlled, onOpenChange, overlayTarget }: {
   documentId: string;
   title: string;
+  /** The course of the work, for the cover of the preview mock. */
+  course?: string;
   renderPdf?: RenderPdf;
   /** The page may own the state, so the rehearsal's "Kako će izgledati ispis" opens this dialog. */
   open?: boolean;
@@ -96,7 +99,7 @@ export function WorkPrintExport({ documentId, title, renderPdf, open: controlled
   }, [documentId, title]);
   const overlays = <>
     <span role="status" className={notice ? undefined : "sr-only"} data-word-export-status="">{notice}</span>
-    {open && <OpenWorkPrintExport key={documentId} documentId={documentId} title={title} onClose={() => setOpen(false)} renderPdf={renderPdf} />}
+    {open && <OpenWorkPrintExport key={documentId} documentId={documentId} title={title} course={course} onClose={() => setOpen(false)} renderPdf={renderPdf} />}
   </>;
   return <>
     <Button tone="quiet" data-print-open="" onClick={() => setOpen(true)}>{t.title}</Button>
