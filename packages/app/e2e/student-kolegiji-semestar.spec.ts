@@ -6,7 +6,8 @@ import { expect, test, type Page } from "./fixtures/test";
 const WINTER = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d81";
 const YEAR = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d82";
 const WINTER_2 = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d83";
-const TASK = "6e2f3a41-5b6c-4d7e-8f90-a1b2c3d4e581";
+const LONG = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d84";
+const TASK ="6e2f3a41-5b6c-4d7e-8f90-a1b2c3d4e581";
 
 async function axe(page: Page) {
   const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
@@ -37,6 +38,8 @@ const grouped = [
   enrolment(WINTER, "Uvod u izmišljenu povijest medija", "winter", 5),
   enrolment(WINTER_2, "Izmišljena retorika", "winter", 5),
   enrolment(YEAR, "Izmišljeni jezik i stil", "full_year", 8),
+  // One long word: the h3 title must wrap, not push the page sideways (the mobile run checks the width).
+  enrolment(LONG, "Izmišljenaterminologijakomunikacijskihznanostiidruštvenihmedija", "winter", 5),
 ];
 
 for (const [name, size] of [["desktop", { width: 1280, height: 900 }], ["mobile", { width: 390, height: 844 }]] as const) {
@@ -45,7 +48,7 @@ for (const [name, size] of [["desktop", { width: 1280, height: 900 }], ["mobile"
     await session(page, grouped);
     await page.goto("/aplikacija/zadaci/kolegiji");
     const winter = page.getByRole("region", { name: "Zimski semestar" });
-    await expect(winter.getByText("2 kolegija, 10 ECTS")).toBeVisible();
+    await expect(winter.getByText("3 kolegija, 15 ECTS")).toBeVisible();
     await expect(winter.getByRole("heading", { level: 3, name: "Izmišljena retorika" })).toBeVisible();
     const year = page.getByRole("region", { name: "Cijela godina" });
     await expect(year.getByRole("heading", { level: 3, name: "Izmišljeni jezik i stil" })).toBeVisible();
