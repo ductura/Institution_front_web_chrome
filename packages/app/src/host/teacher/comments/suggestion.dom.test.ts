@@ -147,3 +147,20 @@ describe("the proposed text on a thread card", () => {
     }
   });
 });
+
+// V11-PREMJESTENO-WEB: the earlier submitted place is offered only where the text is gone.
+describe("a thread whose text is gone", () => {
+  const thread = { id: "t2", number: 2, state: "open", revision: 3, anchor: ANCHOR,
+    comments: [{ id: "c2", role: "teacher", isOwn: true, body: "Izmišljena primjedba.", createdWindow: "2026-11-20T10:05:00.000Z", deletedWindow: null }],
+  } as unknown as CommentThread;
+  const earlier = () => host!.querySelector("article [data-earlier-place]");
+
+  it("offers the earlier submitted version only when unplaced, not when placed or still pending", async () => {
+    await render({ draft: null, placed: [{ thread, range: null, pending: false }] });
+    expect(earlier()).not.toBeNull();
+    await render({ draft: null, placed: [{ thread, range: { nodeId: "n1" as never, start: 0, end: 3 }, pending: false }] });
+    expect(earlier()).toBeNull();
+    await render({ draft: null, placed: [{ thread, range: null, pending: true }] });
+    expect(earlier()).toBeNull();
+  });
+});

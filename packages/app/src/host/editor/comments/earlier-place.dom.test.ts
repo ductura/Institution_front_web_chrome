@@ -17,24 +17,36 @@ const ANCHOR = createTextAnchor({ nodeId: ID, nodeText: TEXT, start: 11, end: 19
 const DOC = { schemaVersion: 3, sources: [], nodes: [{ type: "paragraph", id: ID, children: [{ type: "text", text: TEXT, marks: [] }] }] };
 const readOf = (answer: unknown) => vi.fn(async () => answer) as never;
 
+const calls = (fn: unknown) => (fn as ReturnType<typeof vi.fn>).mock.calls;
+const NOT_FOUND = { kind: "notFound" };
+const reads = (mentor: unknown, teacher: unknown = NOT_FOUND) => ({ mentor: readOf(mentor), teacher: readOf(teacher) });
+const FOUND = { kind: "found", revision: 3, before: "Izmišljena ", quote: "rečenica", after: " o metodi rada." };
+
 describe("the earlier submitted place of a lost comment", () => {
-  it("reads the thread's own revision and finds the quote in its block", async () => {
-    const read = readOf({ kind: "document", document: DOC });
-    expect(await readEarlierPlace("rad-1", ANCHOR, 3, read)).toEqual({
-      kind: "found", revision: 3, before: "Izmišljena ", quote: "rečenica", after: " o metodi rada.",
-    });
-    expect((read as unknown as ReturnType<typeof vi.fn>).mock.calls).toEqual([["rad-1", 3]]);
+  it("the mentor's read (work.version.get) of the thread's own revision, an older submission included, finds the quote", async () => {
+    const r = reads({ kind: "ready", revision: 3, document: JSON.stringify(DOC) });
+    expect(await readEarlierPlace("rad-1", ANCHOR, 3, r)).toEqual(FOUND);
+    expect(calls(r.mentor)).toEqual([["rad-1", 3]]);
+    expect(calls(r.teacher)).toHaveLength(0);
+  });
+
+  it("on 404 asks the course teacher's route (live submission only); 404 from both is no version", async () => {
+    const r = reads(NOT_FOUND, { kind: "document", document: DOC });
+    expect(await readEarlierPlace("rad-1", ANCHOR, 3, r)).toEqual(FOUND);
+    expect(calls(r.teacher)).toEqual([["rad-1", 3]]);
+    expect(await readEarlierPlace("rad-1", ANCHOR, 3, reads(NOT_FOUND))).toEqual({ kind: "noVersion" });
   });
 
   it("asks nothing without a revision and guesses no place", async () => {
-    const read = readOf({ kind: "document", document: DOC });
-    expect(await readEarlierPlace("rad-1", ANCHOR, null, read)).toEqual({ kind: "noVersion" });
-    expect((read as unknown as ReturnType<typeof vi.fn>).mock.calls).toHaveLength(0);
+    const r = reads({ kind: "ready", revision: 3, document: JSON.stringify(DOC) });
+    expect(await readEarlierPlace("rad-1", ANCHOR, null, r)).toEqual({ kind: "noVersion" });
+    expect(calls(r.mentor)).toHaveLength(0);
     const other = { ...DOC, nodes: [{ ...DOC.nodes[0]!, children: [{ type: "text", text: "Drugi izmišljeni tekst.", marks: [] }] }] };
-    expect(await readEarlierPlace("rad-1", ANCHOR, 3, readOf({ kind: "document", document: other }))).toEqual({ kind: "notInVersion" });
-    expect(await readEarlierPlace("rad-1", ANCHOR, 3, readOf({ kind: "notFound" }))).toEqual({ kind: "noVersion" });
-    expect(await readEarlierPlace("rad-1", ANCHOR, 3, readOf({ kind: "signedOut" }))).toEqual({ kind: "signedOut" });
-    expect(await readEarlierPlace("rad-1", ANCHOR, 3, readOf({ kind: "unavailable" }))).toEqual({ kind: "unavailable" });
+    expect(await readEarlierPlace("rad-1", ANCHOR, 3, reads({ kind: "ready", revision: 3, document: JSON.stringify(other) }))).toEqual({ kind: "notInVersion" });
+    expect(await readEarlierPlace("rad-1", ANCHOR, 3, reads({ kind: "ready", revision: 3, document: "{" }))).toEqual({ kind: "unavailable" });
+    expect(await readEarlierPlace("rad-1", ANCHOR, 3, reads({ kind: "signedOut" }))).toEqual({ kind: "signedOut" });
+    expect(await readEarlierPlace("rad-1", ANCHOR, 3, reads({ kind: "unavailable" }))).toEqual({ kind: "unavailable" });
+    expect(await readEarlierPlace("rad-1", ANCHOR, 3, reads(NOT_FOUND, { kind: "signedOut" }))).toEqual({ kind: "signedOut" });
   });
 });
 

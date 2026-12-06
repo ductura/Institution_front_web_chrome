@@ -60,7 +60,7 @@ export const commentsHr = {
     notInVersion: "Ni u predanoj verziji to mjesto nije moguće pronaći.",
     noVersion: "Komentar nema predanu verziju na koju se odnosi.",
     unavailable: "Predanu verziju trenutačno nije moguće dohvatiti.",
-    signedOut: "Sesija je istekla. Prijavite se ponovno.",
+    signedOut: "Prijava je istekla. Prijavite se ponovno.",
     link: "Poveži s označenim mjestom",
     linkHint: "Označite novo mjesto u tekstu pa odaberite „Poveži s označenim mjestom”.",
     linked: "Povezano samo u vašem prikazu. Veza se ne sprema i student je ne vidi.",
