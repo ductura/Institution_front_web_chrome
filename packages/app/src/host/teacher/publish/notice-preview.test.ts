@@ -23,6 +23,13 @@ describe("notice preview (NZ-7a)", () => {
     expect(l[4]!.value).toBe("2");
   });
 
+  it("shows the teacher's reasons after the tools, in the order of the article, only when there is one", () => {
+    const l = noticeLines({ ...base, aiPurposeReasons: { translation: "Prevodite sami.", formatting: "Oblikujete sami." } });
+    expect(l.map((x) => x.label)).toEqual(["Rok", "Alati", "Zašto nije dopušteno", "Opseg", "Uvoz teksta", "Verzija obavijesti"]);
+    expect(l[2]!.value).toBe(`${labels.formatting}: Oblikujete sami.; ${labels.translation}: Prevodite sami.`);
+    expect(noticeLines({ ...base, aiPurposeReasons: {} })).toHaveLength(5);
+  });
+
   it.each(AI_PURPOSES)("a version allowing only %s shows it as allowed, with the catalogue label", (purpose) => {
     expect(noticeLines({ ...base, aiPurposes: [purpose] })[1]!.value).toBe(`Asistent je dopušten za: ${labels[purpose]}`);
   });

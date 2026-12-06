@@ -11,7 +11,7 @@ export type FormField = "title" | "instructions" | "opensAt" | "dueAt" | "wordMa
 export type FormErrors = Partial<Record<FormField, string>>;
 
 /** All checks of the one form (zs-1 and zs-2) in the order the fields appear. */
-export function checkForm(draft: AssignmentDraft): FormErrors {
+export function checkForm(draft: AssignmentDraft, courseProhibits = false): FormErrors {
   const errors: FormErrors = {};
   const title = draft.title.trim();
   if (!title || Array.from(title).length > 160) errors.title = e.title;
@@ -23,7 +23,8 @@ export function checkForm(draft: AssignmentDraft): FormErrors {
   else if (opensAt && dueAt <= opensAt) errors.dueAt = e.dueBeforeOpen;
   if (!parseWordRange(draft.wordMin, draft.wordMax)) errors.wordMax = e.words;
   // ED-D-SVRHE: a reason under a purpose the assignment does not allow (zs-3).
-  if (!reasonsBody(draft.aiPurposeReasons, AI_PURPOSES, draft.aiPurposes)) errors.reasons = messagesHr.teacher.tools.reasonInvalid;
+  // A course that prohibits use allows no purpose, as in `assignmentBody`, so every reason is checked then.
+  if (!reasonsBody(draft.aiPurposeReasons, AI_PURPOSES, courseProhibits ? [] : draft.aiPurposes)) errors.reasons = messagesHr.teacher.tools.reasonInvalid;
   return errors;
 }
 

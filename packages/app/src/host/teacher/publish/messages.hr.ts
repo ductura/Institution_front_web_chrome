@@ -21,6 +21,7 @@ export const noticePreviewHr = {
   lead: "Isti podaci kao u obavijesti koju student potvrđuje. Imena studenata i sadržaj rada ovdje se ne prikazuju.",
   due: "Rok",
   tools: "Alati",
+  reasons: "Zašto nije dopušteno",
   scope: "Opseg",
   importing: "Uvoz teksta",
   version: "Verzija obavijesti",

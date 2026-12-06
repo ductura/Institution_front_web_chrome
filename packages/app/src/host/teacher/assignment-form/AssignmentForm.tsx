@@ -134,7 +134,7 @@ export default function AssignmentForm({ course, publish = publishAssignment, ca
 
   function toReview() {
     if (rubricTaking) return;
-    const found = checkForm(draft);
+    const found = checkForm(draft, courseProhibits);
     if (groupsMissing(groups, choices)) found.groups = f.errors.groups;
     const rubricFound = checkRubric(rubric);
     const rubricBad = rubricFound.list !== undefined || Object.keys(rubricFound.fields).length > 0;
@@ -367,7 +367,8 @@ export default function AssignmentForm({ course, publish = publishAssignment, ca
             }} />
           {courseProhibits || summaryOnly ? <p className="meta">{courseProhibits ? f.rules.courseProhibits : f.rules.aiSummaryHint}</p> : null}
           <PurposeReasonsField allowed={allowsHelp ? draft.aiPurposes : []} value={draft.aiPurposeReasons}
-            onChange={(next) => set("aiPurposeReasons", next)} />          <OptionGroup legend={f.rules.toolsLegend} name="tools" value={choices.externalTools ? "yes" : "no"}
+            onChange={(next) => set("aiPurposeReasons", next)} />
+          <OptionGroup legend={f.rules.toolsLegend} name="tools" value={choices.externalTools ? "yes" : "no"}
             options={[{ value: "yes", label: f.rules.toolsYes }, { value: "no", label: f.rules.toolsNo }]}
             onChange={(value) => setChoices((current) => ({ ...current, externalTools: value === "yes" }))} />
           <p className="meta">{f.rules.toolsHint}</p>
