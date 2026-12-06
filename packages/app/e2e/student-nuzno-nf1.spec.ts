@@ -117,15 +117,12 @@ test("P-1: an unavailable inbox says so and does not claim there are none", asyn
   await expect(page.getByRole("dialog", { name: "Popis obavijesti" })).toContainText("Obavijesti trenutačno nisu dostupne. To ne znači da ih nema.");
 });
 
-test("P-11 and P-10: the home card carries a clean code to E-5; too many attempts has its own text, apart from the field", async ({ page }) => {
+test("P-11 and P-10: the home has no code card (Daniel 6. 12.); E-5 cleans a carried code; too many attempts has its own text, apart from the field", async ({ page }) => {
   const seen = await student(page);
   await page.goto("/aplikacija/zadaci");
-  const card = page.getByRole("region", { name: "Imate kod novog kolegija?" });
-  const homeField = card.getByRole("textbox", { name: "Kod kolegija" });
-  await expect(homeField).toHaveAttribute("maxlength", "32");
-  await homeField.fill("kol-d 2026");
-  await card.getByRole("button", { name: "Upiši" }).click();
-  await expect(page).toHaveURL(/\/aplikacija\/upis\?kod=KOLD2026$/);
+  await expect(page.getByRole("heading", { name: "Moji zadaci" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Imate kod novog kolegija?" })).toHaveCount(0);
+  await page.goto("/aplikacija/upis?kod=kol-d%202026");
   const field = page.getByRole("textbox");
   await expect(field).toHaveValue("KOLD2026");
   await expect(field).toHaveAttribute("maxlength", "32");

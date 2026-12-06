@@ -68,7 +68,7 @@ for (const width of [390, 1280]) {
   }
 }
 
-test("P-12: with several courses and no task, every course is shown with the code card", async ({ page }) => {
+test("P-12: with several courses and no task, every course is shown, without a code card (Daniel 6. 12.)", async ({ page }) => {
   await session(page, [
     { id: COURSE_A, name: "Izmišljeni kolegij A", assignments: [] },
     { id: COURSE_B, name: "Izmišljeni kolegij B", assignments: [] },
@@ -77,7 +77,7 @@ test("P-12: with several courses and no task, every course is shown with the cod
   await expect(page.getByRole("heading", { name: "Izmišljeni kolegij A" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Izmišljeni kolegij B" })).toBeVisible();
   await expect(page.getByText("U ovom kolegiju zasad nema zadatka.")).toHaveCount(2);
-  await expect(page.getByRole("button", { name: "Upiši" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Upiši" })).toHaveCount(0);
   await axe(page);
 });
 
