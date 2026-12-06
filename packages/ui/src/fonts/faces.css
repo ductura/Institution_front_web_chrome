@@ -22,3 +22,34 @@
   --font-mono-latin: "Ductura Mono";
   --font-mono-latin-ext: "Ductura Mono";
 }
+
+/*
+ * Daniel 6. 12.: Literata is the one face of the app, text and headings alike, except the editor
+ * (<html data-editor-look>, which keeps fonts.css and editor-faces.css) and the side rail, which keeps
+ * the two faces above through --font-ui-plain and --font-display-plain. Variable files, weights 200 to
+ * 900, free optical-size axis, and an italic. Files and hashes: LITERATA-SOURCE.md.
+ */
+@font-face { font-family: "Ductura Literata"; src: url("./Literata-latin.woff2") format("woff2"); font-weight: 200 900; font-style: normal; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Ductura Literata"; src: url("./Literata-latin-ext.woff2") format("woff2"); font-weight: 200 900; font-style: normal; font-display: swap; unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Ductura Literata"; src: url("./Literata-italic-latin.woff2") format("woff2"); font-weight: 200 900; font-style: italic; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Ductura Literata"; src: url("./Literata-italic-latin-ext.woff2") format("woff2"); font-weight: 200 900; font-style: italic; font-display: swap; unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+
+/* Metrics from the Literata files (hhea, OS/2 average width) on the same Times New Roman base that
+   gives fonts.css its Newsreader numbers, so the swap moves the text as little as before. */
+@font-face {
+  font-family: "Literata Fallback";
+  src: local("Times New Roman");
+  ascent-override: 92.29%;
+  descent-override: 24.15%;
+  line-gap-override: 0%;
+  size-adjust: 127.53%;
+}
+
+:root {
+  --font-ui-plain: var(--font-ui-latin), var(--font-ui-latin-ext), "Instrument Sans Fallback";
+  --font-display-plain: var(--font-display-latin), var(--font-display-latin-ext), "Newsreader Fallback";
+}
+:root:not([data-editor-look]) {
+  --font-ui: "Ductura Literata", "Literata Fallback";
+  --font-display: "Ductura Literata", "Literata Fallback";
+}
