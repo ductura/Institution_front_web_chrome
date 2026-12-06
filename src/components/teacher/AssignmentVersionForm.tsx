@@ -20,6 +20,7 @@ import {
   type VersionDraft,
   type VersionPublish,
 } from "./assignment-version";
+import { isReasonValid } from "./purpose-reasons";
 import { publishAssignmentVersion } from "./TeacherSetup/assignment-mutations";
 import own from "./AssignmentVersionForm.module.css";
 import styles from "./TeacherSetup.module.css";
@@ -34,7 +35,11 @@ function valueOf(field: ChangedField, v: CurrentVersion | VersionContent): strin
     case "instructions": return [v.instructions.trim() ? v.instructions : n.empty];
     case "opensAt": return [formatDateTimeHr(v.opensAt)];
     case "dueAt": return [formatDateTimeHr(v.dueAt)];
-    case "aiPurposes": return v.aiPurposes.length ? v.aiPurposes.map((p) => tools.purposes[p]) : [n.noPurposes];
+    case "aiPurposes": return [
+      ...(v.aiPurposes.length ? v.aiPurposes.map((p) => tools.purposes[p]) : [n.noPurposes]),
+      // ED-D-SVRHE: a reason is part of the rule the student reads.
+      ...AI_PURPOSES.flatMap((p) => (v.aiPurposeReasons?.[p] ? [`${tools.reasonLabel.replace("{purpose}", tools.purposes[p].replace(/;$/, ""))} ${v.aiPurposeReasons[p]}`] : [])),
+    ];
     case "wordRange": return [wordRangeHr({ min: v.wordMin, max: v.wordMax }) ?? n.empty];
   }
 }
@@ -193,6 +198,20 @@ function VersionEditor({ current, backHref, onReload, onPublished }: AssignmentV
                 <span>{tools.purposes[p]}</span>
               </label>
             ))}
+            {AI_PURPOSES.filter((p) => !(draft.aiPurposes.includes(p) && current.aiPurposes.includes(p))).map((p) => {
+              const text = draft.aiPurposeReasons?.[p] ?? "";
+              const bad = !isReasonValid(text);
+              return (
+                <label key={`razlog-${p}`} className={styles.field}>
+                  <span>{tools.reasonLabel.replace("{purpose}", tools.purposes[p].replace(/;$/, ""))}</span>
+                  <textarea className={styles.control} rows={2} value={text} aria-invalid={bad || undefined}
+                    aria-describedby={bad ? `razlog-${p}-greska` : undefined}
+                    onChange={(e) => edit("aiPurposeReasons", { ...draft.aiPurposeReasons, [p]: e.target.value })} />
+                  {bad ? <span id={`razlog-${p}-greska`} className={styles.notice} role="alert">{tools.reasonInvalid}</span> : null}
+                </label>
+              );
+            })}
+            <p className={styles.hint}>{tools.reasonHint}</p>
             <p className={styles.hint}>{tools.source}</p>
           </fieldset>
           <p className={styles.hint}>{n.fixed}</p>

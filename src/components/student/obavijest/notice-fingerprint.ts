@@ -41,9 +41,23 @@ export type NoticeFingerprintInput = {
   evidenceProfile: string;
   wordMin: number | null;
   wordMax: number | null;
+  /**
+   * ED-D-SVRHE (SRV#1317): the teacher's reason for each AI purpose the
+   * version does not allow, keyed by purpose. Absent and {} are the same
+   * notice and the same fingerprint; a non-empty map enters it under
+   * "aiPurposeReasons", exactly as received.
+   */
+  aiPurposeReasons?: Readonly<Record<string, string>>;
 };
 
-/** The fields that enter the fingerprint, in one place (A11). */
+/**
+ * The fields that enter the fingerprint only when present (SRV#1317):
+ * aiPurposeReasons when it names at least one purpose, its keys in code-unit
+ * order. Without reasons the payload is byte for byte what it was.
+ */
+export const NOTICE_FINGERPRINT_OPTIONAL_FIELDS = ["aiPurposeReasons"] as const;
+
+/** The fields that always enter the fingerprint, in one place (A11). */
 export const NOTICE_FINGERPRINT_FIELDS = [
   "aiPolicy", "aiPurposes", "dueAt", "evidenceProfile", "instructions", "opensAt",
   "templateVersion", "title", "wordMax", "wordMin", "workType",
@@ -68,8 +82,14 @@ export function noticeFingerprintPayload(input: NoticeFingerprintInput): Record<
     }
   }
   const purposes = input.aiPolicy === "prohibited" ? [] : [...new Set(input.aiPurposes)].sort(codeUnitOrder);
+  const reasons = input.aiPurposeReasons ?? {};
+  const reasonKeys = Object.keys(reasons).sort(codeUnitOrder);
+  for (const key of reasonKeys) {
+    if (typeof reasons[key] !== "string") throw new Error("notice fingerprint: a purpose reason is not a string");
+  }
   return {
     aiPolicy: input.aiPolicy,
+    ...(reasonKeys.length === 0 ? {} : { aiPurposeReasons: Object.fromEntries(reasonKeys.map((key) => [key, reasons[key]])) }),
     aiPurposes: purposes,
     dueAt: input.dueAt,
     evidenceProfile: input.evidenceProfile,

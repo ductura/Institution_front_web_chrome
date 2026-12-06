@@ -88,6 +88,17 @@ describe("WEB-12 acknowledgment over institution.acknowledgment.post", () => {
     expect(changed.fingerprint).not.toBe(same.fingerprint);
   });
 
+  it("puts the shown purpose reasons into the fingerprint; none and {} hash alike (ED-D-SVRHE)", async () => {
+    const { send, api } = wire(() => json({ acknowledgedAt: AT }));
+    const withReasons: ShownNotice = { ...NOTICE, aiPurposeReasons: { translation: "Prevodite sami." } };
+    await acknowledgeNotice(withReasons, api);
+    await acknowledgeNotice({ ...NOTICE, aiPurposeReasons: {} }, api);
+    const reasons = sentBody(send, 0) as { fingerprint: string };
+    expect(reasons).toEqual({ versionNo: 3, fingerprint: await expected(withReasons) });
+    expect(reasons.fingerprint).not.toBe(await expected(NOTICE));
+    expect(sentBody(send, 1)).toEqual({ versionNo: 3, fingerprint: await expected(NOTICE) });
+  });
+
   it("sends nothing when the fingerprint cannot be computed", async () => {
     const { send, api } = wire(() => json({ acknowledgedAt: AT }));
     const subtle = vi.spyOn(globalThis.crypto.subtle, "digest").mockRejectedValueOnce(new Error("no Web Crypto"));
