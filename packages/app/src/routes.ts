@@ -23,6 +23,7 @@ import { bankPageMessages } from "./host/teacher/comment-bank-page/messages.hr";
 import { groupOverviewMessages } from "./host/teacher/group-overview/messages.hr";
 import { courseAggregateMessages } from "./host/teacher/course-aggregate/messages.hr";
 import { courseCopyMessages } from "./host/teacher/course-copy/messages.hr";
+import { courseRulesMessages } from "./host/teacher/course-rules/messages.hr";
 import { questionnaireExportText } from "./host/teacher/questionnaire-export/messages.hr";
 import { merlinMessages } from "./host/teacher/merlin/messages.hr";
 import { submissionsMessages } from "./host/teacher/submissions/messages.hr";
@@ -212,6 +213,8 @@ export const PAGES: readonly Page[] = [
   // PIL-K-ZBIRNO: the course aggregate (N-17), reached from the course roster (N-04).
   { path: "/nastavnik/kolegiji/[courseId]/zbirno", label: courseAggregateMessages.title, kind: "pending", roles: ["teacher"], current: "/nastavnik" },
   { path: "/nastavnik/kolegiji/[courseId]/prijenos", label: courseCopyMessages.title, kind: "pending", roles: ["teacher"], current: "/nastavnik" },
+  // KOL-WEB-PRAVILA: the teacher's form "Kako se polaže" of one course, reached from the course card (N-01).
+  { path: "/nastavnik/kolegiji/[courseId]/kako-se-polaze", label: courseRulesMessages.title, kind: "pending", roles: ["teacher"], current: "/nastavnik" },
   // WEB-V18-UPITNIK-IZVOZ: the export of a questionnaire's responses (JSON and CSV); the author's list links here.
   { path: "/nastavnik/upitnici/[questionnaireId]/izvoz", label: questionnaireExportText.title, kind: "pending", roles: ["teacher"], current: "/nastavnik" },
   { path: "/nastavnik/rad/[id]", label: t.liveView.context, kind: "pending", roles: ["teacher"], current: "/nastavnik" },
