@@ -19,6 +19,7 @@ import { consultationHr as tp } from "@/components/teacher/comments/messages.hr"
 import type { PlacedThread } from "@/components/teacher/TeacherComments";
 import styles from "@/components/teacher/LiveWorkView.module.css";
 
+import EarlierPlace from "../../editor/comments/EarlierPlace";
 import { useNarrow } from "../work/review/CardTable";
 import { ALONG_WIDE, alongText, bandIn, useScreenTick, viewOf } from "./along-text";
 import { COMMENT_TOAST_MS, teacherCommentsMessages as t } from "./messages.hr";
@@ -32,9 +33,10 @@ const COMMENT_LIMIT = 2000;
 const c = messagesHr.comments;
 const tt = messagesHr.teacherComments;
 
-function ThreadCard({ placed, current, readOnly, onChanged, onShow, onToast }: {
+function ThreadCard({ placed, current, readOnly, onChanged, onShow, onToast, documentId, selected, locate }: {
   placed: PlacedThread; current: () => boolean; readOnly: boolean;
   onChanged: () => void; onShow: (range: TextRange) => void; onToast: (text: string) => void;
+  documentId: string; selected: TextAnchor | null; locate?: (anchor: TextAnchor) => TextRange | null;
 }) {
   const { thread, range, pending } = placed;
   const revision = revisionLabel(thread.revision);
@@ -66,6 +68,11 @@ function ThreadCard({ placed, current, readOnly, onChanged, onShow, onToast }: {
         <span>{c.state[thread.state]}</span>
       </header>
       {thread.anchor !== null && !pending && !range && <p className={styles.muted}>{c.notPlaced}</p>}
+      {/* V11-PREMJESTENO-WEB: the text is gone; the earlier submitted version and a link kept only on screen. */}
+      {thread.anchor !== null && !pending && !range && (
+        <EarlierPlace documentId={documentId} anchor={thread.anchor} revision={thread.revision}
+          selected={selected} locate={locate} onShow={onShow} />
+      )}
       {thread.comments.slice(0, 1).map((entry) => (
         <p key={entry.id} className={styles.reply}>
           <span className={styles.muted}>{entryWho(entry)}</span>{" "}
@@ -262,7 +269,7 @@ function ConsultationPrint({ placed, nodeOrder, current }: {
  * Same data and props as the shared `TeacherComments`; the list comes from the server only.
  */
 export default function TeacherCommentsPanel({
-  documentId, outcome, placed, nodeOrder, draft, revision, current, readOnly = false, insert = null, bank = commentBankPort, textRoot, onReload, onDraftDone, onShow,
+  documentId, outcome, placed, nodeOrder, draft, revision, current, readOnly = false, insert = null, bank = commentBankPort, textRoot, locate, onReload, onDraftDone, onShow,
 }: {
   documentId: string;
   outcome: ListOutcome | null;
@@ -279,6 +286,8 @@ export default function TeacherCommentsPanel({
   bank?: CommentBankPort;
   /** ED-131: the text on screen, for „Uz tekst”; absent, the panel has no such switch. */
   textRoot?: () => HTMLElement | null;
+  /** V11-PREMJESTENO-WEB: where an anchor stands in the text on screen, for a link kept only on screen. */
+  locate?: (anchor: TextAnchor) => TextRange | null;
   onReload: () => void;
   onDraftDone: () => void;
   onShow: (range: TextRange) => void;
@@ -309,7 +318,7 @@ export default function TeacherCommentsPanel({
     {root && listed.length === 0 && <p className={styles.muted}>{t.along.none}</p>}
     {listed.map((p) => (
       <ThreadCard key={p.thread.id} placed={p} current={current} readOnly={readOnly}
-        onChanged={onReload} onShow={onShow} onToast={setToast} />
+        onChanged={onReload} onShow={onShow} onToast={setToast} documentId={documentId} selected={draft} locate={locate} />
     ))}
     {root && listed.length < placed.length && (
       <p className={styles.muted}>{t.along.rest.replace("{n}", String(placed.length - listed.length))}</p>

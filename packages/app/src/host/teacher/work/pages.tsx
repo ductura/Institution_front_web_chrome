@@ -262,7 +262,7 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
             <TeacherComments documentId={documentId} outcome={comments.outcome} placed={placed}
               nodeOrder={view.document ? commentBlocks(view.document) : []} current={current} readOnly={view.document === null}
               draft={placeAnchor(view.document, draft) ? draft : null} revision={revision} insert={insertion}
-              textRoot={() => textRef.current}
+              textRoot={() => textRef.current} locate={(anchor) => placeAnchor(view.document, anchor)}
               onDraftDone={() => setDraft(null)}
               onReload={() => void comments.load()} onShow={({ nodeId, start, end }) => {
                 if (textRef.current) selectInBlock(textRef.current, nodeId, start, end);

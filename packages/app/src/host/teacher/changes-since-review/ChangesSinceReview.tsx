@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Button, Card, Tag } from "@ductura/ui";
 
-import { changeItems, markMessage, markWorkReviewed, reviewLine, type ChangesPort, type ChangesRead, type ReviewPosition } from "./model";
+import { changeItems, markMessage, markWorkReviewed, otherMoves, reviewLine, type ChangesPort, type ChangesRead, type ReviewPosition } from "./model";
 import { changesMessages as text } from "./messages.hr";
 import { ReviewBlockContent } from "./ReviewBlockContent";
 import styles from "./changes.module.css";
@@ -65,6 +65,9 @@ export default function ChangesSinceReview({ documentId, port }: { documentId: s
 
   if (!shown) return <Button onClick={() => setShown(true)}>{text.open}</Button>;
 
+  const items = read?.kind === "ready" ? changeItems(read.snapshot) : [];
+  const moves = read?.kind === "ready" ? otherMoves(read.snapshot, items) : [];
+
   return (
     <Card title={text.title} busy={read === null}>
       {read?.kind === "signedOut" ? <p role="alert">{text.signedOut}</p>
@@ -87,18 +90,24 @@ export default function ChangesSinceReview({ documentId, port }: { documentId: s
               <Button onClick={nextChange}>{text.nextChange}</Button>
             </div>
             <ol ref={list} className={styles.blocks}>
-              {changeItems(read.snapshot).filter((item) => !onlyChanges || item.block.change !== "unchanged").map((item) => (
-                <li key={item.key} data-change={item.block.change} tabIndex={-1}>
-                  <Tag tone={item.block.change === "unchanged" ? "neutral" : "accent"}>{item.label}</Tag>{" "}
-                  <ReviewBlockContent block={item.block} />
+              {items.filter((item) => !onlyChanges || item.change !== "unchanged").map((item) => (
+                <li key={item.key} data-change={item.change} tabIndex={-1}>
+                  <Tag tone={item.change === "unchanged" ? "neutral" : "accent"}>{item.label}</Tag>{" "}
+                  {item.change === "movedFrom" && item.move ? <span>{text.movedToPlace} {position(item.move.to)}.</span>
+                    : (
+                      <>
+                        {item.change === "movedTo" && item.move && <span>{text.movedFromPlace} {position(item.move.from)}.</span>}
+                        <ReviewBlockContent block={item.block} />
+                      </>
+                    )}
                 </li>
               ))}
             </ol>
-            {read.snapshot.moves && read.snapshot.moves.length > 0 && (
+            {moves.length > 0 && (
               <section aria-label={text.moves}>
                 <h4>{text.moves}</h4>
                 <ul>
-                  {read.snapshot.moves.map((move) => (
+                  {moves.map((move) => (
                     <li key={move.nodeId}>
                       {move.state === "moved" ? text.moved : text.changed}: {position(move.from)} → {position(move.to)}
                     </li>
