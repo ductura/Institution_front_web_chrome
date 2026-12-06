@@ -26,6 +26,9 @@
 .card:hover { border-color: var(--rule); }
 /* With reduced transparency the sheet is the opaque card, as every glass surface (prototype.css). */
 @media (prefers-reduced-transparency: reduce) { .card { background: var(--card); } }
+/* On the writer's white sheet the ink is dark but --raised stays the shell's, so there the Card is the sheet's opaque
+   paper card (--card of the light sheet), as before. */
+:global(.sheet[data-sheet-theme="light"]) .card { background: var(--card); }
 .card:focus-within { z-index: 1; }
 .card[data-center] { justify-items: center; text-align: center; }
 .title { margin: 0; font-family: var(--ff-display); font-size: var(--fs-title); font-weight: 500; line-height: var(--lh-heading); letter-spacing: var(--tracking-display); }
