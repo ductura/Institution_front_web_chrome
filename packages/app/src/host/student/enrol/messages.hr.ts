@@ -30,6 +30,7 @@ export const changesText = {
   due: "Rok",
   words: "Opseg riječi",
   tools: "Pravilo uporabe alata",
+  reasons: "Zašto nije dopušteno",
   allowed: "Dopušteno: {purposes}.",
 };
 
