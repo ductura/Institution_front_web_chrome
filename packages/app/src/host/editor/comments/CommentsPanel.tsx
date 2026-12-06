@@ -455,9 +455,10 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
                   <del>{c.place.quote}</del> → <ins>{c.suggestion.text}</ins>
                   {c.suggestion.state !== "pending" ? (
                     <div className={`${styles.muted} ${styles.suggNote}`}>{c.suggestion.state === "accepted" ? t.suggestion.accepted : t.suggestion.rejected}</div>
-                  ) : role === "student" && !submitted && !c.place.lost && onSuggestion ? (
+                  ) : role === "student" && !submitted && onSuggestion ? (
                     <div className={styles.actions}>
-                      <Button tone="ghost" size="dense" busy={busy} onClick={() => void decideSuggestion(c, "accept")}>{t.suggestion.accept}</Button>
+                      {/* A lost place cannot take the text, but the proposal can still be declined. */}
+                      {!c.place.lost && <Button tone="ghost" size="dense" busy={busy} onClick={() => void decideSuggestion(c, "accept")}>{t.suggestion.accept}</Button>}
                       <Button tone="ghost" size="dense" busy={busy} onClick={() => void decideSuggestion(c, "reject")}>{t.suggestion.reject}</Button>
                     </div>
                   ) : null}
