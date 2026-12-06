@@ -6,8 +6,8 @@
 .none { margin: 0; color: var(--ink-3); }
 .list { margin: 0; padding: 0; list-style: none; }
 .purpose { display: flex; gap: 8px; align-items: baseline; padding: 2px 0; }
-.yes { color: var(--synced); font-weight: 600; width: 14px; }
-.no { color: var(--ink-3); font-weight: 600; width: 14px; }
+.yes { color: var(--synced); font-weight: 600; width: 14px; flex: none; }
+.no { color: var(--ink-3); font-weight: 600; width: 14px; flex: none; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .muted { color: var(--ink-3); margin: 0 0 8px; }
 .links { display: flex; flex-wrap: wrap; gap: 6px; }
