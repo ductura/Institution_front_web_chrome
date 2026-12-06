@@ -12,7 +12,7 @@
 // ED-36 (C-02, C-03, C-05): the writing help of the chapter sits under the
 // note: its role, "Što ovdje ide", what the text shows, the review that marks
 // it "gotovo", the plan, own tasks and the sources it cites.
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Button, Popover, TextArea, TextField } from "@ductura/ui";
 
 import { createTocStore, EMPTY_TOC, goToHeading, headingPosition, moveChapterInEditor } from "../../../../../editor-core/src/outline/index.ts";
@@ -214,9 +214,9 @@ export function ChapterPanel({ workId }: { workId: string }) {
     </div>
   );
   const moreLabel = entry.level >= 3 ? t.chapter.moreLabelSub : t.chapter.moreLabel;
-  const help = (extra: ReactNode) => (
+  const help = (
     <ChapterHelp input={{ chapters: helpDoc.chapters, thesis: thread.question, roles: workNotes.roles }} chapterId={entry.key}
-      notes={workNotes} editable={live} sourceLabels={helpDoc.sourceLabels[entry.key] ?? []} planExtra={extra}
+      notes={workNotes} editable={live} sourceLabels={helpDoc.sourceLabels[entry.key] ?? []}
       onRole={(role) => keepNotes(withRole(workNotes, entry.key, role))}
       onPlan={(text) => keepNotes(withPlan(workNotes, entry.key, text))}
       onTodoAdd={(text) => keepNotes(withTodoAdded(workNotes, entry.key, text, `t${Date.now().toString(36)}`))}
@@ -239,17 +239,17 @@ export function ChapterPanel({ workId }: { workId: string }) {
           <p className={styles.menuTitle}><b>{entry.number}{entry.number.endsWith(".") ? "" : "."} {entry.title.trim() === "" ? t.chapter.untitled : entry.title}</b></p>
           {options}
           {info}
-          {help(
-            <>
-              {/* Saved on each change as well: a click outside closes the menu before the field could lose its focus. */}
-              <TextArea label={t.chapter.purpose} hint={t.chapter.purposeHint} rows={2} placeholder={t.chapter.purposePlaceholder} key={`p${entry.key}`} defaultValue={purposes[entry.key] ?? ""} maxLength={2000}
-                onChange={(e) => setPurposes(withText(purposes, entry.key, e.currentTarget.value))}
-                onBlur={() => setMessage(t.chapter.saved)} />
-              <TextArea label={t.chapter.note} hint={t.chapter.noteHint} rows={3} key={`n${entry.key}`} defaultValue={notes[entry.key] ?? ""} maxLength={2000}
-                onChange={(e) => setNotes(withText(notes, entry.key, e.currentTarget.value))}
-                onBlur={() => setMessage(t.chapter.saved)} />
-            </>,
-          )}
+          {help}
+          {/* App-only fields (Daniel: after a separator at the end); the prototype keeps them as menu items. */}
+          <div className={styles.sheet} data-chapter-own="">
+            {/* Saved on each change as well: a click outside closes the menu before the field could lose its focus. */}
+            <TextArea label={t.chapter.purpose} hint={t.chapter.purposeHint} rows={2} placeholder={t.chapter.purposePlaceholder} key={`p${entry.key}`} defaultValue={purposes[entry.key] ?? ""} maxLength={2000}
+              onChange={(e) => setPurposes(withText(purposes, entry.key, e.currentTarget.value))}
+              onBlur={() => setMessage(t.chapter.saved)} />
+            <TextArea label={t.chapter.note} hint={t.chapter.noteHint} rows={3} key={`n${entry.key}`} defaultValue={notes[entry.key] ?? ""} maxLength={2000}
+              onChange={(e) => setNotes(withText(notes, entry.key, e.currentTarget.value))}
+              onBlur={() => setMessage(t.chapter.saved)} />
+          </div>
           {/* B103: the student's own deadline of this chapter, kept with the work's plan; empty removes it. Opened from the "rok" chip. */}
           {dueOpen && documentId !== "" && duesApi.state === "ready" ? (
             <div data-chapter-due="" className={styles.dueBox}>
@@ -275,7 +275,7 @@ export function ChapterPanel({ workId }: { workId: string }) {
           ) : <button type="button" className={styles.mi} disabled={!live} onClick={() => setConfirm(true)}><span>{t.chapter.remove}</span></button>}
         </div>
       </Popover>
-      {help(null)}
+      {help}
       <p role="status" className={styles.live}>{message}</p>
     </div>
   );

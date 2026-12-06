@@ -45,7 +45,7 @@ function readChapters(): Chapter[] {
 function A4Mock({ title, course }: { title?: string; course?: string }) {
   const [chapters] = useState(readChapters);
   return (
-    <div className={styles.a4} role="img" aria-label={t.mockLabel}>
+    <div className={styles.a4} role="region" tabIndex={0} aria-label={t.mockLabel}>
       <div className={`${styles.a4p} ${styles.cover}`}>
         <div>{t.university}<br />{t.faculty}</div>
         <div className={styles.ct}>{title && title.trim() !== "" ? title : t.untitled}</div>

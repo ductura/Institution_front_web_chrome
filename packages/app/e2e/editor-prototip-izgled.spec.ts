@@ -178,7 +178,8 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     const menu = page.getByRole("dialog", { name: "Više radnji nad poglavljem" });
     await expect(menu).toBeVisible();
     await expect(menu.getByRole("button", { name: "Preimenuj" })).toBeVisible();
-    // EDF-1 (L2): the chapter's state, ↑↓, purpose and note are in this menu, not in a form under the outline.
+    // EDF-1 (L2): the chapter's state, ↑↓, purpose and note are in this menu. The state and ↑↓ are also under the
+    // outline, as the prototype's `chOpts` (rail.js 85, 97); purpose and note are only in the menu.
     await expect(menu.getByLabel("Stanje poglavlja")).toBeVisible();
     for (const [direction, key] of [["gore", "ArrowUp"], ["dolje", "ArrowDown"]]) {
       const move = menu.getByRole("button", { name: `Premjesti poglavlje ${direction}` });
@@ -190,7 +191,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await expect(menu.getByLabel("Bilješka uz poglavlje")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(rail.getByLabel("Svrha poglavlja")).toHaveCount(0);
-    await expect(rail.getByLabel("Stanje poglavlja")).toHaveCount(0);
+    await expect(rail.getByRole("group", { name: "Stanje poglavlja" })).toHaveCount(1);
     await expect(menu).toHaveCount(0);
     await expect(more).toBeFocused();
     // From the keyboard the focus goes into the menu at once (its first action), not through the rest of the outline.

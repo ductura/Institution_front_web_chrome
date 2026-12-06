@@ -328,8 +328,6 @@
   text-align: start;
 }
 [data-editor-look] .editor-surface .ProseMirror { min-height: 40vh; }
-/* The prototype's text has no focus frame (editor.css `#ed .ProseMirror { outline: none }`); the caret shows where typing goes. */
-[data-editor-look] .editor-surface .ProseMirror:focus-visible { outline: none; }
 [data-editor-look] .editor-surface .ProseMirror ::selection { background: color-mix(in srgb, var(--accent) 30%, transparent); }
 [data-editor-look] .editor-surface .ProseMirror p:not([data-block="bullet-item"], [data-block="quote"]) { margin: 0 0 0.9em; }
 /* ED-PIKSEL (editor.css 107-110). The levels are the prototype's: "Naslov rada" h1, "Poglavlje" h2, "Potpoglavlje" h3

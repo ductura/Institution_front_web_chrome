@@ -5,7 +5,7 @@
 // review before "gotovo", the plan, own tasks and sources in the chapter.
 // Per-chapter facts that only the server knows (what the mentor saw, notes of
 // sources waiting) are stated as unavailable instead of invented.
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 
 import { Button, Details, Dialog, Select, TextArea, TextField } from "@ductura/ui";
 
@@ -31,8 +31,6 @@ export type ChapterHelpProps = {
   /** Marks the chapter "gotovo" after the review; absent when the shell has no chapter status. */
   readonly onMarkDone?: () => void;
   readonly onJump: (id: string) => void;
-  /** Extra fields inside "Plan poglavlja" (the chapter sheet keeps its purpose and note there). */
-  readonly planExtra?: ReactNode;
 };
 
 export function ChapterHelp(props: ChapterHelpProps) {
@@ -80,7 +78,6 @@ export function ChapterHelp(props: ChapterHelpProps) {
             ))}</ul>
           )}
           {editable && <Button tone="quiet" onClick={() => { setDraft(plan.join("\n")); setDialog("plan"); }}>{plan.length === 0 ? t.chapter.planWrite : t.chapter.planEdit}</Button>}
-          {props.planExtra}
         </Details>
       )}
 

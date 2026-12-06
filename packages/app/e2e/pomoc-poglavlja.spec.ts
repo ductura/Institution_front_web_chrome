@@ -60,6 +60,8 @@ test.describe("ED-36 writing help of a chapter", () => {
     await expect(review).toBeHidden();
     // EDF-1: the chapter's state is in the "⋯" menu of its row (the cursor is still in the typed "Uvod").
     await page.getByRole("button", { name: /^Radnje za poglavlje: .*Uvod/ }).last().click();
-    await expect(page.getByRole("dialog", { name: "Više radnji nad poglavljem" }).getByLabel("Stanje poglavlja")).toHaveValue("done");
+    // The state is the prototype's group of pills; the chosen one is pressed.
+    await expect(page.getByRole("dialog", { name: "Više radnji nad poglavljem" }).getByRole("group", { name: "Stanje poglavlja" })
+      .getByRole("button", { name: "gotovo", exact: true })).toHaveAttribute("aria-pressed", "true");
   });
 });
