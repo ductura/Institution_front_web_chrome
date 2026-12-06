@@ -139,12 +139,18 @@ describe("the courses page", () => {
     return mount(h(HostContext.Provider, { value: HOST }, h(MyCoursesPage, props)));
   }
 
-  it("has no gold enrol button in the head: menu and sync line instead, the slot at the end, no notice", async () => {
+  it("has no gold enrol button and no sync line: the slot, \"Nešto nedostaje?\" and the menu at the foot, no notice", async () => {
     const host = await page(read);
     expect(host.querySelector("h1")).not.toBeNull();
     expect(trigger(host)).not.toBeNull();
-    expect(host.textContent).toContain(t.fromIsvu);
+    // Daniel 6. 12.: no "Kolegiji stižu iz ISVU-a"; the fallback sits after the last course.
+    expect(host.textContent).not.toContain(t.fromIsvu);
     expect(host.textContent).toContain(t.missing);
+    const course = host.querySelector('section[aria-labelledby="kolegij-c1"]')!;
+    const missing = Array.from(host.querySelectorAll("button")).find((b) => b.textContent === t.missing)!;
+    for (const after of [missing, trigger(host)!]) {
+      expect(course.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
     expect(host.querySelector('[data-tone="primary"]')).toBeNull();
     const slot = Array.from(host.querySelectorAll("button")).find((b) => b.textContent === t.addSlot);
     expect(slot).toBeDefined();
