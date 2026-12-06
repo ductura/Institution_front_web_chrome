@@ -1,5 +1,5 @@
 .page { max-width: 1200px; margin: 0 auto; padding: 24px; }
-.page h1, .page h2 { font-family: var(--ff-display); font-weight: 400; margin: 0 0 12px; }
+.page h1, .page h2 { font-family: var(--ff-display); font-weight: 400; margin: 0 0 12px; overflow-wrap: anywhere; }
 .component { display: grid; gap: 16px; margin-bottom: 40px; padding: 16px; background: var(--ground); }
 .shell, .sheet { padding: 16px; }
 .sheet.sheet { max-width: none; margin: 0; padding: 16px; }
