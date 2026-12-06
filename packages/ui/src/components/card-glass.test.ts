@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 // VIZ-STAKLO 4/5: cards, items and rows on the ground are glass-card (76 %), panels
 // glass-panel (78 %), on the glass rim with the sheen (Figma Card 8:232, Ploča 275:317).
-// Cards keep their 10 px corners, panels take --radius-glass (14 px).
+// Panels take --radius-glass (14 px); since 6. 12. the Card too (below).
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 const CARD = read("./Card.module.css");
 const GLOBALS = read("../tokens/globals.css");
@@ -43,16 +43,38 @@ function contrast(a: number[], b: number[]): number {
 const GROUND = ":is(.card, .item, .row, .panel):not(.sheet *, .ed-sheet *)";
 
 describe("cards and panels on the ground are glass (VIZ-STAKLO 4/5)", () => {
-  it("fills the Card with glass-card on the glass rim, 10 px corners, blur on an isolated layer", () => {
+  // Daniel 6. 12.: every card is the task card of Moji zadaci (TasksDesk .item) as plain glass, without the course
+  // colour: the sheet, the lit white rim, 14 px corners, the float; opaque with reduced transparency.
+  it("makes the Card the plain glass sheet of the task card, 14 px corners, blur on an isolated layer", () => {
     const card = decls(CARD, ".card");
-    expect(value(card, "background")).toBe("var(--glass-fill), var(--glass-card)");
+    expect(value(card, "background")).toMatch(/color-mix\(in oklch, var\(--raised\) 62%, transparent\)$/);
+    expect(value(card, "background")).not.toMatch(/--accent|--kc/);
     expect(value(card, "border")).toBe("1px solid var(--glass-rim)");
-    expect(value(card, "border-radius")).toBe("var(--radius-card)");
-    expect(value(card, "box-shadow")).toBe("var(--glass-sheen)");
+    expect(value(card, "border-radius")).toBe("var(--radius-glass)");
+    expect(value(card, "box-shadow")).toBe("var(--glass-sheen), var(--glass-float)");
     expect(value(card, "isolation")).toBe("isolate");
     expect(() => value(card, "backdrop-filter")).toThrow();
     expect(value(decls(CARD, ".card::before"), "backdrop-filter")).toBe("var(--glass-blur)");
+    expect(value(decls(CARD, ".card::after"), "background")).not.toMatch(/--accent|--kc/);
+    expect(value(decls(CARD, ".card:hover"), "border-color")).toBe("var(--rule)");
+    expect(() => value(decls(CARD, ".card:hover"), "transform")).toThrow();
+    const reduced = CARD.slice(CARD.indexOf("@media (prefers-reduced-transparency: reduce)"));
+    expect(reduced).toMatch(/\.card \{ background: var\(--card\); \}/);
     expect(value(decls(CARD, '.card[aria-disabled="true"]'), "background")).toBe("var(--well)");
+  });
+
+  it("makes the Card the opaque paper card on the writer's white sheet, whose ink is dark", () => {
+    // The light sheet redefines --card and the ink but not --raised, so the shell's glass would be dark under dark ink.
+    expect(value(decls(CARD, ':global(.sheet[data-sheet-theme="light"]) .card'), "background")).toBe("var(--card)");
+  });
+
+  it("keeps the ink readable on the Card's sheet over the ground in both themes", () => {
+    const g = GLOBALS;
+    const pick = (from: number, name: string) => rgb(g.slice(from).match(new RegExp(`${escape(name)}:\\s*(#[0-9a-f]{6})`))![1]!);
+    for (const from of [0, g.indexOf("--ground: #f3f2ee")]) {
+      const sheet = over([255, 255, 255], 0.07, over(pick(from, "--raised"), 0.62, pick(from, "--ground")));
+      for (const ink of ["--ink", "--ink-2", "--ink-3"]) expect(contrast(pick(from, ink), sheet)).toBeGreaterThanOrEqual(4.5);
+    }
   });
 
   it("makes the prototype's .card, .item, .row and .panel glass outside a sheet", () => {
