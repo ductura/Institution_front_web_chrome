@@ -82,5 +82,9 @@
   font-weight: 600;
   overflow-wrap: anywhere;
 }
+/* Daniel 6. 12.: the course card carries only the course (no task rows); the head, the summary, the groups. */
+.course { padding: 22px 24px; gap: 14px; }
+@media (max-width: 640px) { .course { padding: 16px; } }
+
 /* With reduced transparency the sheet is the opaque card, as every glass surface (prototype.css). */
 @media (prefers-reduced-transparency: reduce) { .card, .course { background: var(--card); } }
