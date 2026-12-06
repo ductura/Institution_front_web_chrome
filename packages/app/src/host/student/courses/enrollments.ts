@@ -4,7 +4,9 @@
 // pages stay as they were, built from the tasks alone.
 import type { Group } from "./model";
 
-export type Enrollment = { courseId: string; courseName: string; academicYear: string; group: Group | null; enrolledAt: string };
+export type Semester = "winter" | "summer" | "full_year";
+/** KOL-WEB-SEMESTAR: semester and ECTS may be absent (an older server); absent is read as null. */
+export type Enrollment = { courseId: string; courseName: string; academicYear: string; group: Group | null; enrolledAt: string; semester?: Semester | null; ects?: number | null };
 
 /** What the read needs of createApi(): one route, its answers only. */
 export type EnrollmentsCall = (
@@ -22,12 +24,13 @@ export async function readEnrollments(getCall: () => EnrollmentsCall): Promise<r
   }
 }
 
-type Mergeable = { id: string; name: string; academicYear?: string; groups?: Group[]; assignments: readonly unknown[] };
+type Mergeable = { id: string; name: string; academicYear?: string; groups?: Group[]; semester?: Semester | null; ects?: number | null; assignments: readonly unknown[] };
 
 /**
  * The courses of the tasks first, as they came, then every enrolled course they do not have (by id, so no course
  * twice), each with no assignments. A course the tasks already have keeps its own data; the year and the group are
- * filled from the enrolment only where the tasks did not give them. Null enrolments change nothing.
+ * filled from the enrolment only where the tasks did not give them, and the semester and ECTS (which only the
+ * enrolment has) always come from it. Null enrolments change nothing.
  */
 export function mergeEnrollments<C extends Mergeable>(courses: readonly C[], enrollments: readonly Enrollment[] | null): C[] {
   if (enrollments === null) return [...courses];
@@ -39,12 +42,12 @@ export function mergeEnrollments<C extends Mergeable>(courses: readonly C[], enr
     if (e === undefined) return c;
     const year = c.academicYear === undefined || c.academicYear === "" ? e.academicYear : c.academicYear;
     const groups = c.groups !== undefined && c.groups.length > 0 ? c.groups : e.group === null ? c.groups : [e.group];
-    return { ...c, academicYear: year, ...(groups === undefined ? {} : { groups }) };
+    return { ...c, academicYear: year, ...(groups === undefined ? {} : { groups }), semester: e.semester ?? null, ects: e.ects ?? null };
   });
   for (const e of byId.values()) {
     if (known.has(e.courseId)) continue;
     // The one place a course is made here: only the fields of Mergeable, so it is a C for both callers (Course, MyCourse).
-    merged.push({ id: e.courseId, name: e.courseName, academicYear: e.academicYear, groups: e.group === null ? [] : [e.group], assignments: [] } as unknown as C);
+    merged.push({ id: e.courseId, name: e.courseName, academicYear: e.academicYear, groups: e.group === null ? [] : [e.group], semester: e.semester ?? null, ects: e.ects ?? null, assignments: [] } as unknown as C);
   }
   return merged;
 }

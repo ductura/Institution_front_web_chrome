@@ -66,6 +66,13 @@ export const coursesText = {
     obavijest: "Čeka potvrdu uputa",
   },
   openNamed: "{action}: {title}",
+  // KOL-WEB-SEMESTAR (nacrt-kolegij): the list by semester; the semester names are coursePageText.semester.
+  semesterOther: "Ostali kolegiji",
+  semesterCount: "{n} {unit}",
+  semesterCountEcts: "{n} {unit}, {ects} ECTS",
+  courseOne: "kolegij",
+  courseMany: "kolegija",
+  ectsLabel: "{ects} ECTS",
   notYet: "Podatak još nije dostupan.",
   // PAR2-A3: the one map of the task row on E-2 and E-3; "Podnesak" as in the shared catalogue and the notice.
   workTypes: {

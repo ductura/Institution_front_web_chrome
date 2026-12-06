@@ -25,7 +25,9 @@ import { CourseSummary } from "./CourseCard";
 import card from "./courseCard.module.css";
 import { mergeEnrollments, readEnrollments, type EnrollmentsCall } from "./enrollments";
 import { AddCourseSlot, MissingButton, MoreMenu, UnrecognisedNotice } from "./EnrolFallback";
-import { coursesText as t } from "./messages.hr";
+import { numberHr } from "./courseRead";
+import { coursePageText, coursesText as t } from "./messages.hr";
+import { bySemester, groupSummary } from "./semesters";
 import { deadlineTagOf, effectiveDue, extensionText, groupLabels, nearTag, practiceOf, ROW_ACTION, submittedLine, workMeta, yearLabel, type ExtensionNote, type RowKind, type Submitted } from "./model";
 import { readCourses, readExtensions, serverHistory, type Assignment, type Course, type CoursesCall, type CoursesRead } from "./read";
 import own from "./courses.module.css";
@@ -165,11 +167,39 @@ export function EnrollLink({ base }: { base: Base }) {
  * quiet and at the foot of the page: the dashed slot, "Nešto nedostaje?" and the "Više" menu, and (only when
  * `unrecognised` says ISVU did not recognise something, which the app cannot tell yet) a notice.
  */
+/** One course of "Moji kolegiji"; its name is an h3 under a semester heading and an h2 in the flat list. */
+function MyCourseCard({ c, states, now, heading: H }: { c: Course; states: Parameters<typeof CourseSummary>[0]["states"]; now: Date; heading: "h2" | "h3" }) {
+  const { base } = useHost();
+  return (
+    <section className={own.course} aria-labelledby={`kolegij-${c.id}`}>
+      <div className={card.head}>
+        <PlaceArt name="courses" />
+        <div className={card.title}>
+          <span className={own.eyebrow}>
+            <span>{home.courseLabel}</span>
+            {c.academicYear ? <span>{yearHr(c.academicYear)}</span> : null}
+            {typeof c.ects === "number" ? <span>{t.ectsLabel.replace("{ects}", numberHr(c.ects))}</span> : null}
+          </span>
+          <H id={`kolegij-${c.id}`}><a className={own.courseLink} href={appHref(base, `/zadaci/kolegiji/${encodeURIComponent(c.id)}`)}>{c.name}</a></H>
+        </div>
+      </div>
+      {groupLabels(c.groups).length === 0 ? null : (
+        <ul className={own.tags} aria-label={t.group}>
+          {groupLabels(c.groups).map((g) => <li key={g}><Tag>{g}</Tag></li>)}
+        </ul>
+      )}
+      <CourseSummary course={c} states={states} now={now} />
+      {c.assignments.length === 0 ? <p className={own.note}>{messagesHr.student.assignments.noAssignments}</p> : null}
+    </section>
+  );
+}
+
 export function MyCoursesPage({ unrecognised }: { unrecognised?: number | null }) {
   const { base } = useHost();
   const [read, retry] = useCoursesRead(true);
   const now = new Date();
   const shown = read !== null && read.kind === "ready";
+  const groups = shown ? bySemester(read.courses) : null;
   return (
     <Frame title={home.courses} lede={home.coursesLede}>
       <State read={read} retry={retry} here="/zadaci/kolegiji" base={base} />
@@ -179,24 +209,19 @@ export function MyCoursesPage({ unrecognised }: { unrecognised?: number | null }
         <PageState kind="empty" text={t.coursesEmpty} action={<EnrollLink base={base} />} />
 
       ) : null}
-      {shown ? read.courses.map((c: Course) => (
-        <section key={c.id} className={own.course} aria-labelledby={`kolegij-${c.id}`}>
-          <div className={card.head}>
-            <PlaceArt name="courses" />
-            <div className={card.title}>
-              <span className={own.eyebrow}><span>{home.courseLabel}</span>{c.academicYear ? <span>{yearHr(c.academicYear)}</span> : null}</span>
-              <h2 id={`kolegij-${c.id}`}><a className={own.courseLink} href={appHref(base, `/zadaci/kolegiji/${encodeURIComponent(c.id)}`)}>{c.name}</a></h2>
+      {shown && groups === null ? read.courses.map((c: Course) => <MyCourseCard key={c.id} c={c} states={read.states} now={now} heading="h2" />) : null}
+      {shown && groups !== null ? groups.map((g) => {
+        const id = `semestar-${g.semester ?? "ostali"}`;
+        return (
+          <section key={id} className={own.semester} aria-labelledby={id}>
+            <div className={own.semesterHead}>
+              <h2 id={id}>{g.semester === null ? t.semesterOther : coursePageText.semester[g.semester]}</h2>
+              <span className={own.semesterMeta}>{groupSummary(g.courses)}</span>
             </div>
-          </div>
-          {groupLabels(c.groups).length === 0 ? null : (
-            <ul className={own.tags} aria-label={t.group}>
-              {groupLabels(c.groups).map((g) => <li key={g}><Tag>{g}</Tag></li>)}
-            </ul>
-          )}
-          <CourseSummary course={c} states={read.states} now={now} />
-          {c.assignments.length === 0 ? <p className={own.note}>{messagesHr.student.assignments.noAssignments}</p> : null}
-        </section>
-      )) : null}
+            {g.courses.map((c) => <MyCourseCard key={c.id} c={c} states={read.states} now={now} heading="h3" />)}
+          </section>
+        );
+      }) : null}
       {shown && read.courses.length > 0 ? (
         <>
           <AddCourseSlot base={base} />
