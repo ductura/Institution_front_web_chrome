@@ -82,6 +82,7 @@ function Row({ row }: { readonly row: CheckRow }) {
 function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, declarationGate = serverGate, ports, attachedConversations, sessionMark }:
   Omit<SubmitDialogProps, "open" | "timing"> & { readonly timing: Timing }) {
   const s = useSubmit({ assignmentId, title, stage, dueAt, timing, declarationGate, attachedConversations, sessionMark });
+  const { submit } = s;
   const signIn = () => goToSignIn(s.href(s.here));
   const decl = useDeclarationConfirm(assignmentId, declarationGate, signIn, ports);
   const [step, setStep] = useState<Step>(0);
@@ -250,7 +251,7 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, de
           <Button tone="secondary" aria-disabled={s.sending || undefined} onClick={back}>{t.back}</Button>
           <Button ref={submitButton} busy={s.sending} aria-disabled={(s.lateHold && !s.sending) || !s.canConfirm || undefined}
             aria-describedby={s.lateHold && !s.sending ? LATE_WHY_ID : undefined}
-            onClick={() => { if (!s.lateHold && s.canConfirm) void s.submit(); }}>{s.sending ? st.inProgress : st.submit}</Button>
+            onClick={() => { if (!s.lateHold && s.canConfirm) void submit(); }}>{s.sending ? st.inProgress : st.submit}</Button>
         </>
       )}>
       {strip}

@@ -5,5 +5,5 @@ export type ClickRect = { left: number; right: number; top: number; bottom: numb
 const HALF_LINE = 9;
 
 export function clickRect(event: { clientX: number; clientY: number }): ClickRect {
-  return { left: event.clientX, right: event.clientX, top: event.clientY - HALF_LINE, bottom: event.clientY + HALF_LINE };
+  return { top: event.clientY - HALF_LINE, left: event.clientX, right: event.clientX, bottom: event.clientY + HALF_LINE };
 }

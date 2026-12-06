@@ -102,7 +102,7 @@ export function HintsHost({ scope, workId }: { scope: string; workId: string }) 
       const hit = editor.view.posAtCoords({ left: event.clientX, "top": event.clientY });
       const hint = hit ? hintsAt(KEY.getState(editor.state)?.hints ?? [], hit.pos)[0] : undefined;
       setPhrases(false);
-      setPick(hint ? { rect: { left: event.clientX, right: event.clientX, top: event.clientY - 9, bottom: event.clientY + 9 }, hint } : null);
+      setPick(hint ? { rect: { top: event.clientY - 9, left: event.clientX, right: event.clientX, bottom: event.clientY + 9 }, hint } : null);
     };
     dom.addEventListener("click", onClick);
     return () => dom.removeEventListener("click", onClick);
