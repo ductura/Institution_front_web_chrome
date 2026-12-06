@@ -6,7 +6,7 @@
 // is not drawn. States: skeleton, expired session, denied, not the caller's course (one answer), unavailable.
 import { useCallback, useEffect, useState } from "react";
 
-import { Button, PageFrame, PageState, Tag } from "@ductura/ui";
+import { Button, PageFrame, PageState } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/index.ts";
 import { createApi, goToSignIn } from "../../../../../../src/client/api.ts";
@@ -85,7 +85,7 @@ function TaskRow({ a, now }: { a: CourseAssignment; now: Date }) {
         <span className={page.muted} id={whenId}>{t.due.replace("{when}", protoDateTime(a.dueAt))}</span>
       </span>
       {done ? <span className={page.days}>{a.workState === "returned" ? t.returned : t.submitted}</span>
-        : late ? <Tag tone="warn">{coursesText.deadlinePassed.replace("{date}", dayOf(a.dueAt))}</Tag>
+        : late ? <span className={page.days} data-near="">{coursesText.deadlinePassed.replace("{date}", dayOf(a.dueAt))}</span>
         : <span className={page.days} data-near={isNearDays(days ?? 99) ? "" : undefined}>{daysBadge(days ?? 0)}</span>}
       <a className={own.open} data-tone={done ? "secondary" : "primary"} href={appHref(base, route)}
         aria-label={t.openNamed.replace("{action}", action).replace("{title}", a.title)} aria-describedby={whenId}>{action}</a>
@@ -125,9 +125,9 @@ function Passing({ rules }: { rules: PassingRules }) {
         {entered === null ? null : <span className={page.muted}>{entered}</span>}
       </div>
       {rules.elements.length === 0 ? null : (
-        <div className={page.scroll} role="region" aria-label={t.elements} tabIndex={0}>
+        <div className={page.scroll} role="region" aria-labelledby="kolegij-elementi" tabIndex={0}>
           <table className={page.table}>
-            <caption>{t.elements}</caption>
+            <caption id="kolegij-elementi">{t.elements}</caption>
             <thead>
               <tr>
                 <th scope="col">{t.element}</th><th scope="col">{t.points}</th>

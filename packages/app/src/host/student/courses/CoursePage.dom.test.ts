@@ -29,7 +29,8 @@ const full = {
   links: { ...links, merlin: "https://merlin.example.invalid/kolegij" },
   source: "isvu_public", retrievedAt: "2026-10-01T08:00:00.000Z",
 };
-const task = (assignmentId: string, title: string, workState: string) => ({ assignmentId, title, courseId: ID, courseName: bare.name, opensAt: "2026-10-01T08:00:00.000Z", dueAt: "2099-01-10T22:59:00.000Z", workState });
+const T3 = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d73";
+const task = (assignmentId: string, title: string, workState: string, dueAt = "2099-01-10T22:59:00.000Z") => ({ assignmentId, title, courseId: ID, courseName: bare.name, opensAt: "2026-10-01T08:00:00.000Z", dueAt, workState });
 const rules = {
   elements: [
     { name: "Prvi kolokvij", points: 30, sharePercent: null, threshold: { value: 15, unit: "points" }, week: 7, date: "2026-11-13" },
@@ -58,11 +59,11 @@ const violations = async (host: HTMLElement) => (await axe.run(host, { runOnly: 
 
 describe("Stranica kolegija", () => {
   it("draws the header, the tasks, the rules and the links of a full answer", async () => {
-    const host = await page(ok({ course: full, assignments: [task(T1, "Izmišljeni esej", "in_progress"), task(T2, "Izmišljeni sažetak", "submitted")], passingRules: rules }));
+    const host = await page(ok({ course: full, assignments: [task(T1, "Izmišljeni esej", "in_progress"), task(T2, "Izmišljeni sažetak", "submitted"), task(T3, "Izmišljeni prikaz", "not_started", "2020-03-02T10:00:00.000Z")], passingRules: rules }));
     expect(course).toHaveBeenCalledWith({ params: { courseId: ID }, query: undefined, body: undefined });
     expect(host.querySelector("h1")?.textContent).toBe(bare.name);
     const text = host.textContent ?? "";
-    for (const s of ["2026./27.", "Zimski semestar", "5,5", "Obvezni", "Izmišljena Nastavnica", "30 P, 15 S", "Osnovni podaci iz ISVU-a", "Predano 1 od 2", "Nastavi pisati", "Kako se polaže", "7. tjedan, 13. 11.", "nema", "50 % za prolaz", "Predan esej.", "izvrstan", "dovoljan", "Izvor: nositelj kolegija"]) expect(text).toContain(s);
+    for (const s of ["2026./27.", "Zimski semestar", "5,5", "Obvezni", "Izmišljena Nastavnica", "30 P, 15 S", "Osnovni podaci iz ISVU-a", "Predano 1 od 3", "Rok je prošao", "Nastavi pisati", "Kako se polaže", "7. tjedan, 13. 11.", "nema", "50 % za prolaz", "Predan esej.", "izvrstan", "dovoljan", "Izvor: nositelj kolegija"]) expect(text).toContain(s);
     expect(host.querySelector("tfoot")?.textContent).toContain("50");
     expect(host.querySelector(`a[href="/aplikacija/rad/${T1}"]`)).not.toBeNull();
     expect(host.querySelector(`a[href="/aplikacija/rad/${T2}/predaja/potvrda"]`)).not.toBeNull();
