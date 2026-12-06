@@ -6,7 +6,7 @@
 // is not drawn. States: skeleton, expired session, denied, not the caller's course (one answer), unavailable.
 import { useCallback, useEffect, useState } from "react";
 
-import { Button, PageState, PlaceArt } from "@ductura/ui";
+import { Button, PageFrame, PageState, Tag } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/index.ts";
 import { createApi, goToSignIn } from "../../../../../../src/client/api.ts";
@@ -16,8 +16,6 @@ import { LoadAlert } from "../../states/States";
 import { StudentDenied } from "../read/denied";
 import { useHost } from "../../context";
 import { protoDateTime, protoToday } from "../home/format";
-import { Frame } from "./CoursesPages";
-import card from "./courseCard.module.css";
 import { hoursLabel, numberHr, pointsTotal, readCoursePage, thresholdLabel, whenLabel, type CourseAssignment, type CourseHeader, type CoursePageCall, type CoursePageRead, type PassingRules } from "./courseRead";
 import { coursesText, coursePageText as t } from "./messages.hr";
 import { daysBadge, daysUntil, isNearDays, yearLabel } from "./model";
@@ -57,16 +55,11 @@ function Header({ c }: { c: CourseHeader }) {
   const source = sourceLine(c);
   return (
     <section className={own.course} aria-label={t.facts}>
-      <div className={card.head}>
-        <PlaceArt name="courses" />
-        <div className={card.title}>
-          <span className={own.eyebrow}>
-            <span>{home.courseLabel}</span>
-            <span>{yearLabel(c.academicYear)}</span>
-            {c.semester === null ? null : <span>{t.semester[c.semester]}</span>}
-          </span>
-        </div>
-      </div>
+      <p className={own.eyebrow}>
+        <span>{home.courseLabel}</span>
+        <span>{yearLabel(c.academicYear)}</span>
+        {c.semester === null ? null : <span>{t.semester[c.semester]}</span>}
+      </p>
       {facts.length === 0 ? null : (
         <dl className={page.facts}>
           {facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
@@ -92,7 +85,7 @@ function TaskRow({ a, now }: { a: CourseAssignment; now: Date }) {
         <span className={page.muted} id={whenId}>{t.due.replace("{when}", protoDateTime(a.dueAt))}</span>
       </span>
       {done ? <span className={page.days}>{a.workState === "returned" ? t.returned : t.submitted}</span>
-        : late ? <span />
+        : late ? <Tag tone="warn">{coursesText.deadlinePassed.replace("{date}", dayOf(a.dueAt))}</Tag>
         : <span className={page.days} data-near={isNearDays(days ?? 99) ? "" : undefined}>{daysBadge(days ?? 0)}</span>}
       <a className={own.open} data-tone={done ? "secondary" : "primary"} href={appHref(base, route)}
         aria-label={t.openNamed.replace("{action}", action).replace("{title}", a.title)} aria-describedby={whenId}>{action}</a>
@@ -132,7 +125,7 @@ function Passing({ rules }: { rules: PassingRules }) {
         {entered === null ? null : <span className={page.muted}>{entered}</span>}
       </div>
       {rules.elements.length === 0 ? null : (
-        <div className={page.scroll}>
+        <div className={page.scroll} role="region" aria-label={t.elements} tabIndex={0}>
           <table className={page.table}>
             <caption>{t.elements}</caption>
             <thead>
@@ -203,11 +196,10 @@ export function CoursePage({ courseId }: { courseId: string }) {
   const { base } = useHost();
   const [read, retry] = useCoursePage(courseId);
   const here = `/zadaci/kolegiji/${encodeURIComponent(courseId)}`;
-  const back = <a className={page.back} href={appHref(base, "/zadaci/kolegiji")}>← {t.back}</a>;
   const ready = read !== null && read.kind === "ready" ? read.page : null;
   const now = new Date();
   return (
-    <Frame title={ready?.course.name ?? home.courseLabel} lede={null} meta={back}>
+    <PageFrame title={ready?.course.name ?? t.title} back={{ href: appHref(base, "/zadaci/kolegiji"), label: t.back }}>
       {read === null ? <PageState kind="loading" label={coursesText.loading} /> : null}
       {read?.kind === "signedOut" ? (
         <div className={`${own.card} ${own.center}`}>
@@ -226,6 +218,6 @@ export function CoursePage({ courseId }: { courseId: string }) {
           <Links links={ready.course.links} />
         </>
       )}
-    </Frame>
+    </PageFrame>
   );
 }

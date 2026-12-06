@@ -51,6 +51,7 @@ import { qualMaterialsText } from "./host/student/qual-materials/messages.hr";
 import { questionnaireText } from "./host/student/questionnaire/messages.hr";
 import { peerReviewText } from "./host/student/peer-review/messages.hr";
 import { workTeamText } from "./host/student/work-team/messages.hr";
+import { coursePageText } from "./host/student/courses/messages.hr";
 import { teacherTeamText } from "./host/teacher/work-team/messages.hr";
 import { teacherPeerReviewText } from "./host/teacher/peer-review/messages.hr";
 import { codeTestsText } from "./host/teacher/code-tests/messages.hr";
@@ -160,6 +161,8 @@ export const PAGES: readonly Page[] = [
   }))),
   { path: "/zadatak/[id]", label: t.student.title, kind: "pending", roles: ["student", "teacher"] },
   { path: "/upis/kolegij/[courseId]", label: t.student.enroll.title, kind: "pending", roles: ["student"], current: "/upis" },
+  // KOL-WEB-STRANICA: the student's course page, entered from Moji kolegiji by the course name.
+  { path: "/zadaci/kolegiji/[courseId]", label: coursePageText.title, kind: "pending", roles: ["student"], current: "/zadaci/kolegiji" },
   // WEB-1404: the student's request for a mentor; in the rail only for final-year students (nav.ts, Daniel 3. 12.).
   { path: "/zadaci/mentorstvo", label: hostText.mentorshipRequest, kind: "pending", roles: ["student"], current: "/zadaci" },
   // WEB-V19-DNEVNIK-STUDENT: the student's journal of a professional practice.  Entered from nav.ts (F4-V18-22-R01).

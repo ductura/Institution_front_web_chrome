@@ -14,6 +14,7 @@ const LABELS: Readonly<Record<string, Label>> = {
   "/privatnost": (c) => c.app.pages.infoPrivacy,
   "/zadatak/[id]": (c) => c.t.student.title,
   "/upis/kolegij/[courseId]": (c) => c.t.student.enroll.title,
+  "/zadaci/kolegiji/[courseId]": (c) => c.app.pages.studentCourse,
   "/rad/[assignmentId]": (c) => c.t.workspace.title,
   "/rad/[assignmentId]/predaja": (c) => c.t.submission.title,
   "/rad/[assignmentId]/predaja/izjava": (c) => c.work.declaration.title,

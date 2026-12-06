@@ -1,6 +1,4 @@
 /* KOL-WEB-STRANICA (nacrt-kolegij, Daniel 6. 12.): the course page; the cards are the glass .course of courses.module.css. */
-.back { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink-2); font-size: var(--fs-sm); text-decoration: none; }
-.back:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px 20px; margin: 0; padding-top: 14px; border-top: 1px solid var(--rule-2); }
 .facts div { display: grid; gap: 2px; min-width: 0; }
 .facts dt { color: var(--ink-3); font-size: var(--fs-sm); }
@@ -14,7 +12,7 @@
 .what b { font-weight: 600; overflow-wrap: anywhere; }
 .days { padding: 2px 8px; border-radius: 999px; font-size: var(--fs-sm); font-weight: 600; font-variant-numeric: tabular-nums; background: var(--hover); color: var(--ink-2); white-space: nowrap; }
 .days[data-near] { background: var(--accent); color: var(--accent-ink); }
-.scroll { overflow-x: auto; }
+.scroll { overflow-x: auto; border-radius: var(--radius-control); }
 .table { border-collapse: collapse; width: 100%; min-width: 520px; font-variant-numeric: tabular-nums; }
 .table caption { padding-bottom: 8px; text-align: left; color: var(--ink-3); font-size: var(--fs-sm); }
 .table th, .table td { text-align: left; padding: 9px 12px 9px 0; border-bottom: 1px solid var(--rule-2); vertical-align: top; }

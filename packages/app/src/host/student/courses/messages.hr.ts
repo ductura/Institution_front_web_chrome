@@ -81,6 +81,7 @@ export const coursesText = {
 
 /** KOL-WEB-STRANICA (nacrt-kolegij, Daniel 6. 12.): texts of the course page. */
 export const coursePageText = {
+  title: "Kolegij",
   back: "Moji kolegiji",
   notFound: "Ovaj kolegij nije na Vašem popisu.",
   semester: { winter: "Zimski semestar", summer: "Ljetni semestar", full_year: "Cijela godina" },
