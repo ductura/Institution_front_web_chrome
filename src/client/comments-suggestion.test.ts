@@ -1,10 +1,9 @@
-// ED-D-PRIJEDLOG: the teacher's suggestion carried by the comment list, and the client's own refusals
-// before anything is sent. Invented data only. The route call itself is tested once the contract extract
-// carries `suggestion` (it is refused as client_rejected until then).
+// ED-D-PRIJEDLOG: the teacher's suggestion carried by the comment list, the client's own refusals
+// before anything is sent, and the route call through the generated client (contract 1.244.0). Invented data only.
 import { describe, expect, it, vi } from "vitest";
 
 import type { TextAnchor } from "../../packages/editor-core/src/document/collaboration";
-import { createSuggestionComment, threadsFromList } from "./comments";
+import { createSuggestionComment, listComments, threadsFromList } from "./comments";
 
 const T = "aaaaaaaa-0000-4000-8000-000000000001";
 const S = "cccccccc-0000-4000-8000-000000000001";
@@ -57,5 +56,35 @@ describe("createSuggestionComment: refused before sending", () => {
     expect(await createSuggestionComment("d", "x", a, 2, "a".repeat(2001), undefined, options)).toBe("invalid");
     expect(await createSuggestionComment("d", "x", a, 2, "dr‮ugo", undefined, options)).toBe("invalid");
     expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe("the route call through the generated client", () => {
+  const D = "dddddddd-0000-4000-8000-000000000001";
+  const answer = (status: number, body: unknown) => vi.fn(async (_url: string, _init?: RequestInit) =>
+    new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } }));
+
+  it("a comment with a suggestion goes out with its text and the client does not refuse it", async () => {
+    const fetch = answer(200, { id: T });
+    const options = { fetchImpl: fetch as unknown as typeof globalThis.fetch, baseUrl: "http://localhost" };
+    expect(await createSuggestionComment(D, "Prijedlog izmjene.", anchor("prvo") as TextAnchor, 2, "drugo", undefined, options)).toBe("ok");
+    expect(fetch).toHaveBeenCalledOnce();
+    const [url, init] = fetch.mock.calls[0]!;
+    expect(String(url)).toContain("/api/v1/comments/create");
+    expect(JSON.parse(String(init!.body))).toMatchObject({ documentId: D, revision: 2, suggestion: "drugo", anchor: { quote: "prvo" } });
+  });
+
+  it("409 is its own answer", async () => {
+    const fetch = answer(409, { error: "conflict" });
+    const options = { fetchImpl: fetch as unknown as typeof globalThis.fetch, baseUrl: "http://localhost" };
+    expect(await createSuggestionComment(D, "x", anchor("prvo") as TextAnchor, 2, "drugo", undefined, options)).toBe("conflict");
+  });
+
+  it("a listed comment with a suggestion passes the client and keeps it", async () => {
+    const fetch = answer(200, { comments: [row({ suggestion: { suggestionId: S, text: "drugo", state: "pending" } })] });
+    const options = { fetchImpl: fetch as unknown as typeof globalThis.fetch, baseUrl: "http://localhost" };
+    const result = await listComments(D, undefined, options);
+    expect(result.kind).toBe("ok");
+    expect(result.kind === "ok" && result.threads[0]!.suggestion).toEqual({ id: S, text: "drugo", state: "pending" });
   });
 });
