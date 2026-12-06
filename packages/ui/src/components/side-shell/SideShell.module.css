@@ -92,6 +92,13 @@
   --inst: none;
 }
 
+/* Daniel 6. 12.: the app reads in Literata (faces.css); the rail keeps its own two faces. */
+.side, .izlet {
+  --ff-ui: var(--font-ui-plain), ui-sans-serif, system-ui, sans-serif;
+  --ff-display: var(--font-display-plain), Georgia, serif;
+  font-family: var(--ff-ui);
+}
+
 .side {
   position: sticky;
   top: 0;
