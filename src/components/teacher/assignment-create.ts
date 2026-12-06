@@ -4,6 +4,7 @@
 import { zagrebInstant } from "@/lib/i18n/zagreb";
 
 import type { CoursePolicy } from "./course-create";
+import { reasonsBody, reasonsField, type PurposeReasons } from "./purpose-reasons";
 
 export const WORK_TYPES = ["seminar_paper", "bachelor_thesis", "master_thesis", "essay"] as const;
 export type WorkType = (typeof WORK_TYPES)[number];
@@ -26,6 +27,8 @@ export interface AssignmentDraft {
   wordMax: string;
   /** The wizard's "Dopušten uvoz" (WEB-1801); absent means off. */
   importAllowed?: boolean;
+  /** ED-D-SVRHE: the optional reason for each purpose the assignment does not allow. */
+  aiPurposeReasons?: PurposeReasons;
 }
 
 export interface AssignmentBody {
@@ -40,6 +43,7 @@ export interface AssignmentBody {
   wordMax: number | null;
   evidenceProfile: "basic";
   importAllowed: boolean;
+  aiPurposeReasons?: PurposeReasons;
 }
 
 export type AssignmentCreation =
@@ -86,6 +90,8 @@ export function assignmentBody(draft: AssignmentDraft, course: CoursePolicy): As
   if (!WORK_TYPES.includes(draft.workType) || !opensAt || !dueAt || dueAt <= opensAt) return null;
   if (!range) return null;
   const aiPurposes = course === "prohibited" ? [] : AI_PURPOSES.filter((p) => draft.aiPurposes.includes(p));
+  const reasons = reasonsBody(draft.aiPurposeReasons, AI_PURPOSES, aiPurposes);
+  if (!reasons) return null;
   return {
     title,
     instructions: draft.instructions,
@@ -99,6 +105,7 @@ export function assignmentBody(draft: AssignmentDraft, course: CoursePolicy): As
     // The profile has no form field yet; import is off unless the teacher ticks it (WEB-1801).
     evidenceProfile: "basic",
     importAllowed: draft.importAllowed === true,
+    ...reasonsField(reasons),
   };
 }
 

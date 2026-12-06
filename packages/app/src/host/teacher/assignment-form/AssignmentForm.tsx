@@ -19,6 +19,7 @@ import { checkForm, errorSummary, withPractice, type FormErrors } from "./form-c
 import { DocumentKindField, withDocumentKind, kindOf, type DocumentKind } from "./DocumentKindField";
 import { ImportAllowedField } from "./ImportAllowedField";
 import { PracticeField } from "./PracticeField";
+import { PurposeReasonsField } from "./PurposeReasonsField";
 import { QuestionField, checkQuestion, normalizeQuestion, saveQuestion, type QuestionOutcome } from "./QuestionField";
 import { SubmissionRules, seesLine } from "./SubmissionRules";
 import { applyRules, bodyExtras, defaultChoices, groupsMissing, readGroups, type Call, type GroupsRead, type RuleChoices, type RuleName } from "./rules";
@@ -133,7 +134,7 @@ export default function AssignmentForm({ course, publish = publishAssignment, ca
 
   function toReview() {
     if (rubricTaking) return;
-    const found = checkForm(draft);
+    const found = checkForm(draft, courseProhibits);
     if (groupsMissing(groups, choices)) found.groups = f.errors.groups;
     const rubricFound = checkRubric(rubric);
     const rubricBad = rubricFound.list !== undefined || Object.keys(rubricFound.fields).length > 0;
@@ -365,6 +366,8 @@ export default function AssignmentForm({ course, publish = publishAssignment, ca
               setChoices((current) => ({ ...current, summaryOnly: value === "summary" }));
             }} />
           {courseProhibits || summaryOnly ? <p className="meta">{courseProhibits ? f.rules.courseProhibits : f.rules.aiSummaryHint}</p> : null}
+          <PurposeReasonsField allowed={allowsHelp ? draft.aiPurposes : []} value={draft.aiPurposeReasons}
+            onChange={(next) => set("aiPurposeReasons", next)} />
           <OptionGroup legend={f.rules.toolsLegend} name="tools" value={choices.externalTools ? "yes" : "no"}
             options={[{ value: "yes", label: f.rules.toolsYes }, { value: "no", label: f.rules.toolsNo }]}
             onChange={(value) => setChoices((current) => ({ ...current, externalTools: value === "yes" }))} />

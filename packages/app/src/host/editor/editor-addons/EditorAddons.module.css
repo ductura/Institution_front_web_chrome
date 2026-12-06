@@ -1,0 +1,8 @@
+/* Prototype editor.css: the dialog's rows are .fx (flex, top-aligned, a rule under each), the description is .d,
+   the intro and the note .muted. */
+.intro, .where { margin: 0 0 8px; color: var(--ink-3); font-size: 12px; }
+.where { margin: 12px 0 0; }
+.row { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--rule-2); width: 100%; }
+.text { flex: 1; min-width: 0; }
+.name { font-weight: 600; color: var(--ink); }
+.desc { display: block; margin-top: 2px; color: var(--ink-2); font-size: 12.5px; }

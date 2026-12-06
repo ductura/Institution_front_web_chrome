@@ -50,7 +50,7 @@ export function BeforeAfter({ quote, now }: { quote: string; now: string | null 
 /** ED-97: the chapter the cursor is in (level 2 heading up to the next one); null outside every chapter. */
 export type ChapterScope = { readonly title: string; readonly from: number; readonly to: number } | null;
 
-export function CommentsPanel({ workId, role, submitted = false, port, selection, docSize, currentText, activeId, seen = 0, onJump, onSessionEnd, onSeen, now = Date.now, changes, chapter, projectPlace, anchorView }: {
+export function CommentsPanel({ workId, role, submitted = false, port, selection, docSize, currentText, activeId, seen = 0, onJump, onSessionEnd, onSeen, now = Date.now, changes, chapter, projectPlace, anchorView, onSuggestion, onLinked }: {
   /** D38: the editor view, to find each comment's line; absent, "Uz tekst" is off. */
   anchorView?: () => AnchorView | null;
   workId: string; role: Role; submitted?: boolean; port: CommentsPort | null;
@@ -65,6 +65,10 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
   changes?: ReadMyChanges;
   /** ED-97: absent, the card has no "Ovo poglavlje / Cijeli rad" scope (a view without the text). */
   chapter?: ChapterScope;
+  /** ED-D-PRIJEDLOG: decides a comment's suggestion and answers the message to show; absent, the card offers no decision. */
+  onSuggestion?: (c: Comment, decision: "accept" | "reject") => Promise<string>;
+  /** ED-D-PRIJEDLOG: the suggestion ids the comments carry, so the host does not show them twice. */
+  onLinked?: (ids: ReadonlySet<string>) => void;
 }) {
   const [load, setLoad] = useState<Load>({ kind: "loading" });
   const comments = useMemo(() => {
@@ -151,6 +155,10 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
     if (result.kind === "signedOut") onSessionEnd?.();
   }, [port, workId, onSessionEnd]);
   useEffect(() => { void read(); }, [read]);
+  useEffect(() => {
+    if (load.kind !== "ready" || !onLinked) return;
+    onLinked(new Set(load.comments.flatMap((c) => (c.suggestion ? [c.suggestion.id] : []))));
+  }, [load, onLinked]);
   // ED-48: "Pitaj mentora" from the chapter sheet opens a new comment on the chapter's title,
   // its first line written; the card takes it once the list is read.
   const [asked, setAsked] = useState<string | null>(null);
@@ -248,6 +256,18 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
   stepRef.current = step;
   const focusId = activeId ?? (at >= 0 ? cursor : null);
   const mentorWord = role === "teacher" ? "studenta" : "mentora";
+
+  // ED-D-PRIJEDLOG: the host places the text and asks the server; the card shows its answer and reads the list again.
+  const decideSuggestion = async (c: Comment, decision: "accept" | "reject") => {
+    if (!onSuggestion || busy) return;
+    setBusy(true);
+    let said: string;
+    try { said = await onSuggestion(c, decision); } catch { said = t.unknown; }
+    if (!alive.current) return;
+    setBusy(false);
+    setMessage(said);
+    void read();
+  };
 
   const run = async (call: () => Promise<Awaited<ReturnType<typeof safely>>>, ok: string, matches: (c: Comment) => boolean = () => true) => {
     if (!port || busy) return null;
@@ -429,6 +449,20 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
               {c.general ? <p className={styles.muted}>{t.generalNote}</p> : <p className={styles.quote}>„{c.place.quote}”</p>}
               {!c.general && <BeforeAfter quote={c.place.quote} now={c.place.lost || !currentText ? null : currentText(c.place)} />}
               <p className={styles.body}>{c.text}</p>
+              {/* ED-D-PRIJEDLOG (prototype app.js): the teacher's proposed text, decided by the student while the work is open. */}
+              {c.suggestion && !c.general && (
+                <div className={styles.sugg} data-suggestion={c.suggestion.state}>
+                  <del>{c.place.quote}</del> → <ins>{c.suggestion.text}</ins>
+                  {c.suggestion.state !== "pending" ? (
+                    <div className={`${styles.muted} ${styles.suggNote}`}>{c.suggestion.state === "accepted" ? t.suggestion.accepted : t.suggestion.rejected}</div>
+                  ) : role === "student" && !submitted && !c.place.lost && onSuggestion ? (
+                    <div className={styles.actions}>
+                      <Button tone="ghost" size="dense" busy={busy} onClick={() => void decideSuggestion(c, "accept")}>{t.suggestion.accept}</Button>
+                      <Button tone="ghost" size="dense" busy={busy} onClick={() => void decideSuggestion(c, "reject")}>{t.suggestion.reject}</Button>
+                    </div>
+                  ) : null}
+                </div>
+              )}
               {c.replies.map((r) => <p key={r.id} className={styles.reply}>{r.text}</p>)}
               <div className={styles.actions}>
                 {c.general ? null : c.place.lost ? <span className={styles.muted}>{t.textGone}</span> : <Button tone="ghost" size="dense" onClick={() => onJump(c.place)}>{t.show}</Button>}

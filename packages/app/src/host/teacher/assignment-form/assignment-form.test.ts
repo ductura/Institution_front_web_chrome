@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import type { AssignmentDraft } from "@/components/teacher/assignment-create";
+import { AI_PURPOSES, type AssignmentDraft } from "@/components/teacher/assignment-create";
 
 import AssignmentForm from "./AssignmentForm";
 import { checkForm, errorSummary, withPractice } from "./form-checks";
@@ -29,6 +29,18 @@ describe("assignment form checks (WEB-2146)", () => {
     expect(checkForm({ ...draft, dueAt: "2027-01-10T10:00" }).dueAt).toBe(f.errors.dueBeforeOpen);
     expect(checkForm({ ...draft, wordMin: "900", wordMax: "100" }).wordMax).toBe(f.errors.words);
     expect(checkForm({ ...draft, wordMin: "abc" }).wordMax).toBe(f.errors.words);
+  });
+
+  it("refuses a reason the server would refuse and offers a field under each purpose not allowed (ED-D-SVRHE)", () => {
+    const reasonInvalid = "Obrazloženje može imati najviše 300 znakova i ne smije sadržavati kontrolne znakove.";
+    expect(checkForm({ ...draft, aiPurposeReasons: { translation: "Prevodite sami." } })).toEqual({});
+    expect(checkForm({ ...draft, aiPurposeReasons: { translation: "x".repeat(301) } }).reasons).toBe(reasonInvalid);
+    // A course that prohibits use allows no purpose, so a bad reason under a checked purpose is caught too.
+    const checked = { ...draft, aiPurposes: [...AI_PURPOSES], aiPurposeReasons: { proofreading: "x".repeat(301) } };
+    expect(checkForm(checked).reasons).toBeUndefined();
+    expect(checkForm(checked, true).reasons).toBe(reasonInvalid);
+    expect(render().match(/Obrazloženje \(neobavezno\)/g)).toHaveLength(5);
+    expect(render("partially_allowed")).not.toContain("Obrazloženje (neobavezno)");
   });
 
   it("collects every error in one summary, in field order", () => {

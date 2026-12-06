@@ -8,7 +8,7 @@ export const ANCHOR = {
   startHint: 8, endHint: 27,
 };
 
-type Row = { kind?: string | null; revision?: number | null; threadId: string; commentId: string; position: number; authorRole: "teacher" | "student"; isOwn: boolean; body: string | null; anchor: unknown; state: string; createdWindow: string; deletedWindow: string | null; confirmed?: boolean; also?: unknown[] };
+type Row = { kind?: string | null; revision?: number | null; threadId: string; commentId: string; position: number; authorRole: "teacher" | "student"; isOwn: boolean; body: string | null; anchor: unknown; state: string; createdWindow: string; deletedWindow: string | null; confirmed?: boolean; also?: unknown[]; suggestion?: unknown };
 
 /** The route of the server, in memory: the student may reply; `status` forces an answer. */
 export function fakeRoute(opts: {
@@ -21,6 +21,8 @@ export function fakeRoute(opts: {
   versions?: { kind: "submission" | "checkpoint"; revision: number }[];
   /** The open round (work.revision-due.get); `null` is "nothing sent back"; without it 404. */
   due?: { round: number; revisionDueAt: string | null; returnedAt: string } | null;
+  /** ED-D-PRIJEDLOG: the teacher's proposed text carried on the first thread ("must"). */
+  suggestion?: { suggestionId: string; text: string; state: string };
 } = {}, suggestions?: (url: string, body: Record<string, unknown>) => Response) {
   let n = 0;
   const id = () => `bbbbbbbb-0000-4000-8000-${String(++n).padStart(12, "0")}`;
@@ -29,6 +31,7 @@ export function fakeRoute(opts: {
     { kind: null, revision: 1, threadId: T1, commentId: id(), position: 2, authorRole: "student", isOwn: true, body: "Dodat ću izvor.", anchor: null, state: "open", createdWindow: "2026-11-20T11:00:00.000Z", deletedWindow: null },
     { kind: null, revision: 3, threadId: T2, commentId: id(), position: 1, authorRole: "teacher", isOwn: false, body: "Jasan uvod.", anchor: null, state: "resolved", createdWindow: "2026-11-20T10:10:00.000Z", deletedWindow: null },
   ];
+  if (opts.suggestion) rows[0]!.suggestion = opts.suggestion;
   if (opts.resolvedMust) for (const r of rows) if (r.threadId === T1) r.state = "resolved";
   const calls: { action: string; body: Record<string, unknown> }[] = [];
   const json = (status: number, body?: unknown) => new Response(body === undefined ? null : JSON.stringify(body), {

@@ -11,7 +11,7 @@ import own from "./HostNotice.module.css";
 
 type NoticeView = Extract<StudentNoticeRead, { kind: "available" }>["view"];
 /** The fields of a notice version the table compares; the previous version has at least these. */
-export type ComparedVersion = Pick<NoticeView, "versionNo" | "dueAt" | "wordMin" | "wordMax" | "aiPurposes">;
+export type ComparedVersion = Pick<NoticeView, "versionNo" | "dueAt" | "wordMin" | "wordMax" | "aiPurposes"> & Partial<Pick<NoticeView, "aiPurposeReasons">>;
 
 const NONE = "—";
 
@@ -23,11 +23,18 @@ export function noticeChanges(previous: ComparedVersion, current: ComparedVersio
     return allowed.length ? changesText.allowed.replace("{purposes}", allowed.join("; ")) : t.student.noTools;
   };
   const words = (version: ComparedVersion) => wordRangeHr({ min: version.wordMin, max: version.wordMax }) ?? NONE;
-  return [
+  // ED-D-SVRHE: a changed reason changes the notice too, so it gets its own row, shown only when the reasons differ.
+  const reasons = (version: ComparedVersion) => AI_PURPOSES.flatMap((p) => {
+    const reason = version.aiPurposeReasons?.[p];
+    return reason ? [`${t.teacher.tools.purposes[p].replace(/[;.]\s*$/, "")}: ${reason}`] : [];
+  }).join("; ") || NONE;
+  const rows = [
     { label: changesText.due, before: time(previous.dueAt), after: time(current.dueAt) },
     { label: changesText.words, before: words(previous), after: words(current) },
     { label: changesText.tools, before: purposes(previous), after: purposes(current) },
-  ].map((row) => ({ ...row, changed: row.before !== row.after }));
+  ];
+  const why = { label: changesText.reasons, before: reasons(previous), after: reasons(current) };
+  return [...rows, ...(why.before !== why.after ? [why] : [])].map((row) => ({ ...row, changed: row.before !== row.after }));
 }
 
 export function NoticeChanges({ previous, current, time }: { previous: ComparedVersion; current: ComparedVersion; time: (iso: string) => string }) {

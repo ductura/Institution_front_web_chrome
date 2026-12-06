@@ -5,6 +5,7 @@
 import { zagrebInstant, zagrebLocalMinute } from "@/lib/i18n/zagreb";
 
 import { AI_PURPOSES, parseWordRange, type AiPurpose } from "./assignment-create";
+import { reasonsBody, reasonsField, type PurposeReasons } from "./purpose-reasons";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -21,6 +22,8 @@ export interface CurrentVersion {
   dueAt: string;
   aiPolicy: string;
   aiPurposes: AiPurpose[];
+  /** ED-D-SVRHE: absent when the version has none. */
+  aiPurposeReasons?: PurposeReasons;
   wordMin: number | null;
   wordMax: number | null;
 }
@@ -32,6 +35,7 @@ export interface VersionDraft {
   opensAt: string;
   dueAt: string;
   aiPurposes: AiPurpose[];
+  aiPurposeReasons?: PurposeReasons;
   wordMin: string;
   wordMax: string;
 }
@@ -44,6 +48,7 @@ export interface VersionContent {
   dueAt: string;
   aiPolicy: string;
   aiPurposes: AiPurpose[];
+  aiPurposeReasons?: PurposeReasons;
   evidenceProfile: "basic" | "extended";
   importAllowed: boolean;
   wordMin: number | null;
@@ -82,6 +87,7 @@ export function draftOf(current: CurrentVersion): VersionDraft {
     opensAt: localMinute(current.opensAt),
     dueAt: localMinute(current.dueAt),
     aiPurposes: [...current.aiPurposes],
+    aiPurposeReasons: { ...current.aiPurposeReasons },
     wordMin: current.wordMin === null ? "" : String(current.wordMin),
     wordMax: current.wordMax === null ? "" : String(current.wordMax),
   };
@@ -115,6 +121,9 @@ export function checkVersion(current: CurrentVersion, draft: VersionDraft): Vers
   if (!opensAt || !dueAt || Date.parse(dueAt) <= Date.parse(opensAt) || !range) return { kind: "invalid" };
   if (widensWords(current, range.wordMin, range.wordMax)) return { kind: "widening" };
   const aiPurposes = AI_PURPOSES.filter((p) => draft.aiPurposes.includes(p) && current.aiPurposes.includes(p));
+  // ED-D-SVRHE: the reasons travel into the next version, else the server would store none.
+  const reasons = reasonsBody(draft.aiPurposeReasons, AI_PURPOSES, aiPurposes);
+  if (!reasons) return { kind: "invalid" };
   const body: VersionBody = {
     expectedVersion: current.versionNo,
     title,
@@ -124,6 +133,7 @@ export function checkVersion(current: CurrentVersion, draft: VersionDraft): Vers
     dueAt,
     aiPolicy: aiPurposes.length === 0 && current.aiPurposes.length > 0 ? "prohibited" : current.aiPolicy,
     aiPurposes,
+    ...reasonsField(reasons),
     evidenceProfile: current.evidenceProfile,
     importAllowed: current.importAllowed,
     wordMin: range.wordMin,
@@ -133,13 +143,19 @@ export function checkVersion(current: CurrentVersion, draft: VersionDraft): Vers
   return changes.length === 0 ? { kind: "unchanged" } : { kind: "ready", body, changes };
 }
 
+/** Absent and {} are the same; otherwise every purpose has the same text. */
+function sameReasons(a: PurposeReasons | undefined, b: PurposeReasons | undefined): boolean {
+  return AI_PURPOSES.every((p) => (a?.[p] ?? "") === (b?.[p] ?? ""));
+}
+
 export function changedFields(current: CurrentVersion, next: VersionContent): ChangedField[] {
   const changes: ChangedField[] = [];
   if (next.title !== current.title) changes.push("title");
   if (next.instructions !== current.instructions) changes.push("instructions");
   if (Date.parse(next.opensAt) !== Date.parse(current.opensAt)) changes.push("opensAt");
   if (Date.parse(next.dueAt) !== Date.parse(current.dueAt)) changes.push("dueAt");
-  if (next.aiPurposes.join() !== current.aiPurposes.join() || next.aiPolicy !== current.aiPolicy) changes.push("aiPurposes");
+  if (next.aiPurposes.join() !== current.aiPurposes.join() || next.aiPolicy !== current.aiPolicy
+    || !sameReasons(next.aiPurposeReasons, current.aiPurposeReasons)) changes.push("aiPurposes");
   if (next.wordMin !== current.wordMin || next.wordMax !== current.wordMax) changes.push("wordRange");
   return changes;
 }

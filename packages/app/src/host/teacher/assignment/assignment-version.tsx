@@ -34,7 +34,7 @@ export default function AssignmentVersionPage({ assignmentId }: { assignmentId: 
     <AssignmentPage title={t.title} read={read} retry={retry} unavailable={t.unavailable} missing={t.missing}>
       {(current, href) => <>
         <AssignmentCopy current={current} href={href} startOpen={copy} />
-        <NoticePreview fields={{ versionNo: current.versionNo, dueAt: current.dueAt, aiPolicy: current.aiPolicy, aiPurposes: current.aiPurposes, importAllowed: current.importAllowed, wordMin: current.wordMin ?? null, wordMax: current.wordMax ?? null }} />
+        <NoticePreview fields={{ versionNo: current.versionNo, dueAt: current.dueAt, aiPolicy: current.aiPolicy, aiPurposes: current.aiPurposes, importAllowed: current.importAllowed, wordMin: current.wordMin ?? null, wordMax: current.wordMax ?? null, aiPurposeReasons: current.aiPurposeReasons }} />
         <PracticeReadBack current={current} />
         {practiceOf(current) && <PracticeFeedbackSetting key={assignmentId} assignmentId={assignmentId} />}
         <DocumentKindReadBack current={current} />

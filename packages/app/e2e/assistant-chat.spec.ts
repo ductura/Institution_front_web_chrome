@@ -73,7 +73,7 @@ async function skipGuide(page: Page) {
   await skip.waitFor({ state: "visible", timeout: 5000 }).then(() => skip.click(), () => undefined);
 }
 
-async function openChat(page: Page, notice: unknown = noticeBody(), replies: Reply[] = []) {
+async function openChat(page: Page, notice: unknown = noticeBody(), replies: Reply[] = [], pick: string | null = "formatting") {
   const state = await server(page, notice, replies);
   await page.goto(PATH);
   await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
@@ -88,6 +88,8 @@ async function openChat(page: Page, notice: unknown = noticeBody(), replies: Rep
   await page.keyboard.press("Enter");
   const chat = page.locator("[data-assistant-chat]");
   await expect(chat).toBeVisible({ timeout: 15_000 });
+  // ED-D-SVRHE-PREKIDACI: nothing is picked for the student; the tests pick a purpose on the grid.
+  if (pick !== null) await chat.locator(`[data-purpose="${pick}"]`).click();
   return { chat, state };
 }
 
@@ -95,11 +97,13 @@ test.describe("ED-10 Asistent", () => {
   test.use({ viewport: { width: 1280, height: 900 } });
 
   test("asks, records and shows the answer; the field gets focus back", async ({ page }) => {
-    const { chat, state } = await openChat(page);
+    const { chat, state } = await openChat(page, noticeBody(), [], null);
     await expect(chat.getByText("Odgovore daje Asistent, a ne Vi.")).toBeVisible();
-    const purpose = chat.getByLabel("Svrha upita");
-    await expect(purpose.locator("option")).toHaveText(["formatiranje", "lektura i jezična provjera"]);
-    await purpose.selectOption("proofreading");
+    const grid = chat.getByRole("group", { name: "Čime Vam pomoćnik smije pomoći" });
+    await expect(grid.locator(":scope > div [data-purpose]")).toHaveText([/^Lektura/, /^Formatiranje/, /^Transkripcija uskoro/]);
+    await expect(grid.locator('[data-purpose="transcription"]')).toBeDisabled();
+    await expect(chat.getByLabel("Upit Asistentu")).toHaveCount(0);
+    await grid.getByRole("button", { name: /^Lektura/ }).click();
     const field = chat.getByLabel("Upit Asistentu");
     await field.fill("Je li ova izmišljena rečenica jasna?");
     await chat.getByRole("button", { name: "Pošalji Asistentu" }).click();
@@ -132,10 +136,10 @@ test.describe("ED-10 Asistent", () => {
   });
 
   test("F4-EDI-R08: samo sažimanje shows its state, no purpose, and needs 8 words", async ({ page }) => {
-    const { chat, state } = await openChat(page, noticeBody({ aiSummaryOnly: true }));
+    const { chat, state } = await openChat(page, noticeBody({ aiSummaryOnly: true }), [], null);
     await expect(chat.getByText("samo sažimanje", { exact: true })).toBeVisible();
     await expect(chat.getByText("Za ovaj zadatak Asistent samo sažima.")).toBeVisible();
-    await expect(chat.getByLabel("Svrha upita")).toHaveCount(0);
+    await expect(chat.locator("[data-purpose-picker]")).toHaveCount(0);
     const field = chat.getByLabel("Tekst za sažimanje");
     await field.fill("samo tri riječi");
     await chat.getByRole("button", { name: "Sažmi" }).click();
@@ -170,11 +174,11 @@ test.describe("ED-10 Asistent", () => {
 
   test("another purpose after a failed answer is a new question with a new key", async ({ page }) => {
     const { chat, state } = await openChat(page, noticeBody(), [{ status: 503, json: { error: "unavailable" } }]);
-    await chat.getByLabel("Svrha upita").selectOption("formatting");
     await chat.getByLabel("Upit Asistentu").fill("Izmišljeno pitanje koje ne stigne");
     await chat.getByRole("button", { name: "Pošalji Asistentu" }).click();
     await expect(chat.getByRole("alert")).toContainText("Asistent trenutačno ne odgovara.");
-    await chat.getByLabel("Svrha upita").selectOption("proofreading");
+    await chat.getByRole("button", { name: "Svrhe", exact: true }).click();
+    await chat.locator('[data-purpose="proofreading"]').click();
     await chat.getByRole("button", { name: "Pošalji Asistentu" }).click();
     await expect(chat.getByText(ANSWER)).toBeVisible();
     expect(state.requests).toHaveLength(2);
@@ -269,7 +273,8 @@ test.describe("ED-10 Asistent", () => {
   });
 
   test("a notice that forbids tools shows no form", async ({ page }) => {
-    const { chat } = await openChat(page, noticeBody({ aiPolicy: "prohibited", aiPurposes: [] }));
+    const { chat } = await openChat(page, noticeBody({ aiPolicy: "prohibited", aiPurposes: [] }), [], null);
+    await expect(chat.locator("[data-purpose-picker]")).toHaveCount(0);
     await expect(chat.getByText("Asistent nije dostupan.")).toBeVisible();
     await expect(chat.getByLabel("Upit Asistentu")).toHaveCount(0);
   });
@@ -284,10 +289,9 @@ test.describe("ED-10 Asistent", () => {
   });
 
   test("keyboard: purpose, question, send", async ({ page }) => {
-    const { chat, state } = await openChat(page);
-    const purpose = chat.getByLabel("Svrha upita");
-    await purpose.focus();
-    await page.keyboard.press("Tab");
+    const { chat, state } = await openChat(page, noticeBody(), [], null);
+    await chat.locator('[data-purpose="proofreading"]').focus();
+    await page.keyboard.press("Enter");
     await expect(chat.getByLabel("Upit Asistentu")).toBeFocused();
     await page.keyboard.type("Izmišljeno pitanje s tipkovnice");
     await page.keyboard.press("Tab");

@@ -40,6 +40,17 @@ describe("ED-09 Pravila za ovaj zadatak", () => {
     expect(out).not.toContain("✓");
   });
 
+  it("shows the teacher's reason only under a purpose that is not allowed (ED-D-SVRHE)", () => {
+    const read = available({ aiPurposeReasons: { transcription: "Transkribirajte sami.", formatting: "ne prikazuje se" } });
+    const rules = rulesViewOf(read);
+    expect(rules.kind === "rules" && rules.purposes?.filter((p) => p.why).map((p) => [p.key, p.why])).toEqual(
+      [["transcription", "Transkribirajte sami."]]);
+    const out = html(read);
+    expect(out).toContain("Transkribirajte sami.");
+    expect(out).not.toContain("ne prikazuje se");
+    expect(html(available())).not.toContain("Transkribirajte");
+  });
+
   it("encouraged reads its own line", () => {
     expect(html(available({ aiPolicy: "encouraged" }))).toContain("Alati su dopušteni.");
   });

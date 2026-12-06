@@ -73,3 +73,15 @@ describe("HostNotice rule source (F4-STU-R08)", () => {
     }
   });
 });
+
+describe("HostNotice purpose reasons (ED-D-SVRHE)", () => {
+  afterEach(() => { document.body.innerHTML = ""; });
+  it("puts the teacher's reason under its × line and nowhere for an allowed purpose", async () => {
+    const view = { ...base, aiPurposeReasons: { translation: "Prevodite sami.", proofreading: "ne prikazuje se" } };
+    const found = await render(view, (host) => {
+      const line = Array.from(host.querySelectorAll("li")).find((li) => li.textContent?.includes("Prevodite sami."));
+      return [line?.querySelector("[aria-hidden]")?.textContent ?? "", host.textContent?.includes("ne prikazuje se") ? "shown" : "hidden"].join("|");
+    });
+    expect(found).toBe("×|hidden");
+  });
+});
