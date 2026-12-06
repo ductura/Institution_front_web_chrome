@@ -1,0 +1,98 @@
+// @vitest-environment jsdom
+// KOL-WEB-STRANICA: the course page draws what student.course.get gives and leaves out every null, and has the
+// shared states. Invented data only.
+import axe from "axe-core";
+import { act, createElement as h } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+const { course } = vi.hoisted(() => ({ course: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
+vi.mock("@/client/api", async (original) => ({
+  ...(await original<object>()),
+  createApi: () => async (id: string, input: unknown) => (id === "student.course.get" ? course(input) : { ok: false, status: 500 }),
+  goToSignIn: () => undefined,
+}));
+import { HostContext, type HostValue } from "../../context";
+import { CoursePage } from "./CoursePage";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+const HOST = { base: "/aplikacija", page: { path: "/zadaci/kolegiji/x" }, role: "student" } as unknown as HostValue;
+const ID = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d61";
+const T1 = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d71";
+const T2 = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d72";
+const links = { syllabus: null, merlin: null, studomat: null, examTerms: null };
+const bare = { courseId: ID, name: "Uvod u izmišljenu povijest", academicYear: "2026/2027", ects: null, semester: null, status: null, holder: null, hours: [], links, source: null, retrievedAt: null };
+const full = {
+  ...bare, ects: 5.5, semester: "winter", status: "mandatory", holder: "Izmišljena Nastavnica",
+  hours: [{ form: "P", hours: 30 }, { form: "S", hours: 15 }],
+  links: { ...links, merlin: "https://merlin.example.invalid/kolegij" },
+  source: "isvu_public", retrievedAt: "2026-10-01T08:00:00.000Z",
+};
+const task = (assignmentId: string, title: string, workState: string) => ({ assignmentId, title, courseId: ID, courseName: bare.name, opensAt: "2026-10-01T08:00:00.000Z", dueAt: "2099-01-10T22:59:00.000Z", workState });
+const rules = {
+  elements: [
+    { name: "Prvi kolokvij", points: 30, sharePercent: null, threshold: { value: 15, unit: "points" }, week: 7, date: "2026-11-13" },
+    { name: "Esej", points: 20, sharePercent: null, threshold: null, week: null, date: null },
+  ],
+  passThreshold: { value: 50, unit: "percent" },
+  signatureCondition: "Predan esej.", examCondition: null, partialValidity: null,
+  gradeScale: [{ grade: "5", minPoints: 44 }, { grade: "2", minPoints: 25 }],
+  enteredByRole: "holder", enteredAt: "2026-10-03T08:00:00.000Z",
+};
+
+let root: Root | undefined;
+afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; course.mockReset(); });
+
+async function page(answer: unknown) {
+  course.mockResolvedValue(answer);
+  const host = document.createElement("main");
+  host.setAttribute("lang", "hr");
+  document.body.append(host);
+  root = createRoot(host);
+  await act(async () => { root?.render(h(HostContext.Provider, { value: HOST }, h(CoursePage, { courseId: ID }))); });
+  return host;
+}
+const ok = (body: unknown) => ({ ok: true, status: 200, body });
+const violations = async (host: HTMLElement) => (await axe.run(host, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] }, rules: { "color-contrast": { enabled: false } } })).violations.map((v) => v.id);
+
+describe("Stranica kolegija", () => {
+  it("draws the header, the tasks, the rules and the links of a full answer", async () => {
+    const host = await page(ok({ course: full, assignments: [task(T1, "Izmišljeni esej", "in_progress"), task(T2, "Izmišljeni sažetak", "submitted")], passingRules: rules }));
+    expect(course).toHaveBeenCalledWith({ params: { courseId: ID }, query: undefined, body: undefined });
+    expect(host.querySelector("h1")?.textContent).toBe(bare.name);
+    const text = host.textContent ?? "";
+    for (const s of ["2026./27.", "Zimski semestar", "5,5", "Obvezni", "Izmišljena Nastavnica", "30 P, 15 S", "Osnovni podaci iz ISVU-a", "Predano 1 od 2", "Nastavi pisati", "Kako se polaže", "7. tjedan, 13. 11.", "nema", "50 % za prolaz", "Predan esej.", "izvrstan", "dovoljan", "Izvor: nositelj kolegija"]) expect(text).toContain(s);
+    expect(host.querySelector("tfoot")?.textContent).toContain("50");
+    expect(host.querySelector(`a[href="/aplikacija/rad/${T1}"]`)).not.toBeNull();
+    expect(host.querySelector(`a[href="/aplikacija/rad/${T2}/predaja/potvrda"]`)).not.toBeNull();
+    expect(host.querySelector('a[href="https://merlin.example.invalid/kolegij"]')?.textContent).toBe("Merlin");
+    expect(host.querySelector('a[href="/aplikacija/zadaci/kolegiji"]')).not.toBeNull();
+    expect(host.querySelector("[style]")).toBeNull();
+    expect(await violations(host)).toEqual([]);
+  });
+
+  it("leaves out every null: no facts, no source, no rules, no links", async () => {
+    const host = await page(ok({ course: bare, assignments: [], passingRules: null }));
+    expect(host.querySelector("dl")).toBeNull();
+    const text = host.textContent ?? "";
+    expect(text).not.toContain("ISVU");
+    expect(text).not.toContain("semestar");
+    expect(text).not.toContain("Kako se polaže");
+    expect(text).not.toContain("Više o kolegiju");
+    expect(text).toContain("U ovom kolegiju zasad nema zadatka.");
+    expect(await violations(host)).toEqual([]);
+  });
+
+  it("says a course that is not the caller's in one way, with the way back", async () => {
+    const host = await page({ ok: false, status: 404 });
+    expect(host.textContent).toContain("Ovaj kolegij nije na Vašem popisu.");
+    expect(host.querySelector('a[href="/aplikacija/zadaci/kolegiji"]')).not.toBeNull();
+    expect(await violations(host)).toEqual([]);
+  });
+
+  it("offers to read again when the server is unavailable", async () => {
+    const host = await page({ ok: false, status: 503 });
+    expect(host.textContent).toContain("Pokušaj ponovno");
+  });
+});

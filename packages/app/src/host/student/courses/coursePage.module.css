@@ -1,0 +1,35 @@
+/* KOL-WEB-STRANICA (nacrt-kolegij, Daniel 6. 12.): the course page; the cards are the glass .course of courses.module.css. */
+.back { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink-2); font-size: var(--fs-sm); text-decoration: none; }
+.back:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px 20px; margin: 0; padding-top: 14px; border-top: 1px solid var(--rule-2); }
+.facts div { display: grid; gap: 2px; min-width: 0; }
+.facts dt { color: var(--ink-3); font-size: var(--fs-sm); }
+.facts dd { margin: 0; color: var(--ink); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.muted { margin: 0; color: var(--ink-3); font-size: var(--fs-sm); }
+.head { display: flex; justify-content: space-between; align-items: baseline; gap: 4px 12px; flex-wrap: wrap; }
+.rows { list-style: none; margin: 0; padding: 0; display: grid; }
+.rows li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px 16px; align-items: center; padding: 12px 0; border-top: 1px solid var(--rule-2); }
+.rows li:first-child { border-top: 0; padding-top: 0; }
+.what { display: grid; gap: 2px; min-width: 0; }
+.what b { font-weight: 600; overflow-wrap: anywhere; }
+.days { padding: 2px 8px; border-radius: 999px; font-size: var(--fs-sm); font-weight: 600; font-variant-numeric: tabular-nums; background: var(--hover); color: var(--ink-2); white-space: nowrap; }
+.days[data-near] { background: var(--accent); color: var(--accent-ink); }
+.scroll { overflow-x: auto; }
+.table { border-collapse: collapse; width: 100%; min-width: 520px; font-variant-numeric: tabular-nums; }
+.table caption { padding-bottom: 8px; text-align: left; color: var(--ink-3); font-size: var(--fs-sm); }
+.table th, .table td { text-align: left; padding: 9px 12px 9px 0; border-bottom: 1px solid var(--rule-2); vertical-align: top; }
+.table th { color: var(--ink-3); font-weight: 500; font-size: var(--fs-sm); }
+.table tfoot td { border-bottom: 0; font-weight: 600; }
+.terms { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px 24px; }
+.term { display: grid; gap: 4px; align-content: start; }
+.term h3 { margin: 0; font-size: var(--fs-ui); font-weight: 600; }
+.term p { margin: 0; color: var(--ink-2); }
+.scale { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.scale li { padding: 4px 10px; border-radius: 999px; background: var(--well); color: var(--ink-2); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.scale b { color: var(--ink); font-weight: 600; }
+.links { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 0; padding: 0; list-style: none; }
+.links a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink); text-underline-offset: 3px; }
+@media (max-width: 640px) {
+  .rows li { grid-template-columns: minmax(0, 1fr) auto; }
+  .rows li > a { grid-column: 1 / -1; }
+}
