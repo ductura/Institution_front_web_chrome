@@ -52,6 +52,8 @@ test.describe("ED-31 on a wide screen", () => {
   });
 
   test("Prikaz makes the text on the screen larger, keeps it, and says export stays", async ({ page }) => {
+    // The screen size is of the sheet in one piece; a paged sheet keeps the faculty's type (Daniel 7. 12.: pages on every width).
+    await page.addInitScript(() => window.localStorage.setItem("ductura:editor:paged", "0"));
     await openEditor(page);
     const sheet = page.locator(".manuscript").first();
     const size = () => sheet.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));

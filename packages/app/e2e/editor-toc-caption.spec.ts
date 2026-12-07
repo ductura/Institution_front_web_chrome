@@ -1,6 +1,6 @@
-// ED-CIJELI: the box "Sadržaj na listu" opens with the caption "{vrsta rada}, {ustanova}" above its heading, as the
-// prototype's `.tkind` (features.js; the editor follows the prototype, Daniel 3. 12.). The kind is the assignment's
-// work type, the institution is the one of the session; a part that is missing is left out. Invented assignment, invented server.
+// ED-CIJELI, changed by Daniel 7. 12.: the box "Sadržaj na listu" is drawn like Word's table of contents field, so it opens
+// with its heading "Sadržaj" and carries neither the prototype's caption "{vrsta rada}, {ustanova}" (`.tkind`) nor the
+// institution, whatever the assignment's work type. Invented assignment, invented server.
 import { skipGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
 
@@ -34,27 +34,28 @@ async function showToc(page: Page) {
 
 test.use({ viewport: { width: 1280, height: 900 } });
 
-test("the contents on the sheet is captioned with the kind of work and the institution", async ({ page }) => {
+test("the contents on the sheet opens with its heading, with no caption of kind or institution above it", async ({ page }) => {
   await server(page, { workType: "seminar_paper" });
   const box = await showToc(page);
-  const caption = box.locator("p").first();
-  await expect(caption).toHaveText("Seminarski rad, Izmišljeni fakultet");
-  // It stands above the heading "Sadržaj", as the prototype's `.tkind` does.
-  const heading = await box.getByRole("heading", { name: "Sadržaj" }).boundingBox();
-  const line = await caption.boundingBox();
-  expect(line!.y + line!.height).toBeLessThanOrEqual(heading!.y + 1);
+  // The heading is the box's first line, as Word's "TOC Heading".
+  const heading = box.getByRole("heading", { name: "Sadržaj" });
+  await expect(heading).toBeVisible();
+  expect(await box.evaluate((element) => element.firstElementChild?.tagName)).toBe("H2");
+  await expect(box).not.toContainText("Seminarski rad");
+  await expect(box).not.toContainText("Izmišljeni fakultet");
 });
 
-test("another kind gives its own name; the faculty is not a separate line", async ({ page }) => {
+test("another kind is not named on the sheet either", async ({ page }) => {
   await server(page, { workType: "bachelor_thesis" });
   const box = await showToc(page);
-  await expect(box.getByText("Završni rad, Izmišljeni fakultet", { exact: true })).toBeVisible();
-  await expect(box.getByText("Izmišljeni fakultet", { exact: true })).toHaveCount(0);
+  await expect(box.getByRole("heading", { name: "Sadržaj" })).toBeVisible();
+  await expect(box).not.toContainText("Završni rad");
+  await expect(box).not.toContainText("Izmišljeni fakultet");
 });
 
-test("a work without a kind shows the institution alone", async ({ page }) => {
+test("a work without a kind does not show the institution alone", async ({ page }) => {
   await server(page, {});
   const box = await showToc(page);
-  await expect(box.getByText("Izmišljeni fakultet", { exact: true })).toBeVisible();
-  await expect(box).not.toContainText("Seminarski rad");
+  await expect(box.getByRole("heading", { name: "Sadržaj" })).toBeVisible();
+  await expect(box).not.toContainText("Izmišljeni fakultet");
 });
