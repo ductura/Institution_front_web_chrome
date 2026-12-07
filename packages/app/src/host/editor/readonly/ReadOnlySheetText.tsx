@@ -118,8 +118,8 @@ export function ReadOnlySheetText({ document, marks, onRange, label }: {
       },
     });
     if (supportsImages(made.schema, start.version)) {
-      let api: ReturnType<typeof createApi> | null = null;
-      made.registerPlugin(imageViewPlugin(() => (id) => verifiedAttachment(() => readAttachment(api ??= createApi(), id))));
+      let client: ReturnType<typeof createApi> | null = null;
+      made.registerPlugin(imageViewPlugin(() => (id) => verifiedAttachment(() => readAttachment(client ??= createApi(), id))));
     }
     shown.current = start.content;
     setEditor(made);
