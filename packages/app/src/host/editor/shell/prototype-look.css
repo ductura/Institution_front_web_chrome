@@ -327,6 +327,8 @@
   letter-spacing: -0.02em;
   text-align: start;
 }
+/* The comment gutter (MarksHost) is placed against the text's box, so the box is its containing block. */
+[data-editor-look] .editor-surface { position: relative; }
 [data-editor-look] .editor-surface .ProseMirror { min-height: 40vh; }
 [data-editor-look] .editor-surface .ProseMirror ::selection { background: color-mix(in srgb, var(--accent) 30%, transparent); }
 [data-editor-look] .editor-surface .ProseMirror p:not([data-block="bullet-item"], [data-block="quote"]) { margin: 0 0 0.9em; }
