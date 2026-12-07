@@ -49,7 +49,7 @@ function A4Mock({ title, course }: { title?: string; course?: string }) {
       <div className={`${styles.a4p} ${styles.cover}`}>
         <div>{t.university}<br />{t.faculty}</div>
         <div className={styles.ct}>{title && title.trim() !== "" ? title : t.untitled}</div>
-        <div>{course ?? ""}<br />Zagreb, {new Date().getFullYear()}.</div>
+        <div>{course ?? ""}<br />{new Date().getFullYear()}.</div>
       </div>
       <div className={styles.a4p}>
         <h2>{t.contents}</h2>

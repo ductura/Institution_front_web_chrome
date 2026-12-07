@@ -25,7 +25,7 @@ export function SubmissionPackage({ rows, artifactSha256, submitHref }: Submissi
         {rows.map((row) => (
           <li key={row.id} data-status={row.status}>
             <span aria-label={row.status === "ok" ? t.ok : t.warn}>{row.status === "ok" ? "✓" : "!"}</span>
-            {" "}<strong>{t.rows[row.id]}</strong>{row.detail !== "" && <>{" · "}{row.detail}</>}
+            {" "}<strong>{t.rows[row.id]}</strong>{row.detail !== "" && <>{", "}{row.detail}</>}
           </li>
         ))}
       </ul>

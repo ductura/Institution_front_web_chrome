@@ -30,7 +30,7 @@ export function EditorProgress({ words, range, label = editorToolbarHr.progress 
     <div className={styles.progress} data-status={p.status}>
       <div className={styles.line}>
         <span>{label}: <b>{text}</b></span>
-        <span className={styles.note}>{STATUS_TEXT[p.status]} · {editorToolbarHr.progressNote}</span>
+        <span className={styles.note}>{STATUS_TEXT[p.status]}, {editorToolbarHr.progressNote.toLocaleLowerCase("hr")}</span>
       </div>
       {p.target !== null && (
         <div className={styles.bar} role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={p.target}

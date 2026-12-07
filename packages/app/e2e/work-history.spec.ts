@@ -105,7 +105,7 @@ for (const { width, theme } of [{ width: 1280, theme: "dark" as const }, { width
       const first = rows.nth(1).getByRole("button", { name: /^Verzija 3/ });
       await first.focus();
       await page.keyboard.press("Enter");
-      await expect(dialog.getByRole("heading", { name: "Verzija 3 · samo za čitanje" })).toBeVisible();
+      await expect(dialog.getByRole("heading", { name: "Verzija 3, samo za čitanje" })).toBeVisible();
       await expect(dialog.getByText("Izmišljeni odlomak verzije 3.")).toBeVisible();
       await axe(page, info, `work-history-version-${width}-${theme}`);
       await press(page, "Natrag na popis");

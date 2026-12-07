@@ -117,9 +117,9 @@ export function scopeText(words: number | null, range: ScopeRange): string | nul
   const pages = words === null ? null : t.workspace.pagesApprox.replace("{pages}", String(Math.max(1, Math.ceil(words / WORDS_PER_PAGE))));
   const standing = scopeStanding(words, range);
   if (words !== null && range !== null && standing !== null) {
-    return [t.workspace.scopeCount.replace("{words}", String(words)).replace("{min}", String(range.min)).replace("{max}", String(range.max)), pages, scopeFact(standing, words, range)].join(" · ");
+    return [t.workspace.scopeCount.replace("{words}", String(words)).replace("{min}", String(range.min)).replace("{max}", String(range.max)), pages, scopeFact(standing, words, range)].join(", ");
   }
-  if (words !== null) return [`${words} ${pluralHr(words, "riječ", "riječi", "riječi")}`, pages].join(" · ");
+  if (words !== null) return [`${words} ${pluralHr(words, "riječ", "riječi", "riječi")}`, pages].join(", ");
   if (range !== null) return t.workspace.scopeRange.replace("{min}", String(range.min)).replace("{max}", String(range.max));
   return null;
 }
@@ -132,7 +132,7 @@ type Dot = "ok" | "err" | "saving" | "local" | "plain";
  * `shownSaveState`, `blocked` and `online`.
  */
 export function chipOf(state: SaveStateName, blocked: boolean, online: boolean, waiting?: string): { text: string; dot: Dot } {
-  if (blocked) return { text: "Otvoreno u drugoj kartici · samo čitanje", dot: "plain" };
+  if (blocked) return { text: "Otvoreno u drugoj kartici, samo čitanje", dot: "plain" };
   // The labels are SAVE_STATES' (packages/ui save-state.ts), the ones the forbidden-terms scanner reads.
   const label = saveStateContent(state).text;
   if (state === "CONFLICT" || state === "ERROR" || state === "RECOVERY_REQUIRED") return { text: label, dot: "err" };
@@ -141,7 +141,7 @@ export function chipOf(state: SaveStateName, blocked: boolean, online: boolean, 
     // the caller has not downgraded); EDITING, SAVING_LOCAL, SYNCING and the like keep their own label.
     const saved = state === "SYNCED" || state === "LOCAL_DURABLE";
     const shown = saved ? saveStateContent("LOCAL_DURABLE").text : label;
-    return { text: ["Izvan mreže", shown, ...(waiting ? [waiting] : [])].join(" · "), dot: saved ? "local" : "saving" };
+    return { text: ["Izvan mreže", shown.charAt(0).toLocaleLowerCase("hr") + shown.slice(1), ...(waiting ? [waiting] : [])].join(", "), dot: saved ? "local" : "saving" };
   }
   if (state === "SYNCED") return { text: label, dot: "ok" };
   if (state === "LOCAL_DURABLE") return { text: label, dot: "local" };

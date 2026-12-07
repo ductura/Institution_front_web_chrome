@@ -5,7 +5,9 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Button, Card, formatDateTime, formatNumber, isUiLocale, KeyValueList, PageFrame, Select, UI_LOCALES, type UiLocale } from "@ductura/ui";
 
 import { readSession } from "../../../../../src/client/api.ts";
+import { appHref } from "../../../../../src/components/shell/nav.ts";
 
+import { useHost } from "../../../src/host/context";
 import { unavailableNotificationSettings, useLocale, type NotificationSettingsPort } from "../../../src/i18n";
 import { NotificationSettingsForm } from "../../../src/host/shell/notifications/NotificationSettingsForm";
 
@@ -23,6 +25,7 @@ type Status = { readonly tone: "status" | "alert"; readonly text: string } | nul
  */
 export function ProfileSettings({ notifications = unavailableNotificationSettings }: { notifications?: NotificationSettingsPort }) {
   const { locale, server, setLocale, app } = useLocale();
+  const { base } = useHost();
   const p = app.profile;
   const [chosen, setChosen] = useState<UiLocale>(locale);
   const [saving, setSaving] = useState(false);
@@ -98,6 +101,8 @@ export function ProfileSettings({ notifications = unavailableNotificationSetting
         <Card level={2} title={p.name.heading}>
           <KeyValueList items={[{ id: "name", label: p.name.label, value: name === undefined ? app.host.loading : name ?? p.name.none }]} />
           <p>{p.name.hint}</p>
+          {/* DIZ-IZBORNIK-ULAZI: what happens with the person's data, also from the profile, not only from the foot. */}
+          <p><a href={appHref(base, "/moja-prava")}>{app.pages.myRights}</a></p>
         </Card>
 
         <div id="postavke-obavijesti">

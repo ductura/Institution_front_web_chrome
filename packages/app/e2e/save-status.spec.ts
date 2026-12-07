@@ -71,7 +71,7 @@ test("the bar has one region that speaks, empty while the level stays the same",
 
 test("offline: the chip and the notice say how many changes wait, the region says it once", async ({ page, context }) => {
   await typeOffline(page, context);
-  await expect(chip(page)).toContainText("Izvan mreže · Spremljeno na uređaju · čeka slanje:");
+  await expect(chip(page)).toContainText("Izvan mreže, spremljeno na uređaju, čeka slanje:");
   await expect(notice(page, "Čeka slanje:")).toBeVisible();
   await expect(said(page)).toHaveText(t.saveLevel.offline);
   // Typing more stays on the same level: nothing new is said.
@@ -87,14 +87,14 @@ test("a commit that left before the network went never holds the chip on Sprema 
   const editor = await openEditor(page);
   await left;
   await context.setOffline(true);
-  await expect(chip(page)).toContainText("Izvan mreže · Spremljeno na uređaju");
+  await expect(chip(page)).toContainText("Izvan mreže, spremljeno na uređaju");
   await expect(chip(page)).not.toContainText("Sprema se");
   await skipGuide(page);
   // Typing offline stays on the device; the old request still waits.
   await editor.click();
   await page.keyboard.press("End");
   await page.keyboard.type(" Izmišljena rečenica nakon prekida.");
-  await expect(chip(page)).toContainText(/Izvan mreže · Spremljeno na uređaju · čeka slanje: \d+ izmjen/, { timeout: 15_000 });
+  await expect(chip(page)).toContainText(/Izvan mreže, spremljeno na uređaju, čeka slanje: \d+ izmjen/, { timeout: 15_000 });
   await expect(said(page)).toHaveText(t.saveLevel.offline);
 });
 

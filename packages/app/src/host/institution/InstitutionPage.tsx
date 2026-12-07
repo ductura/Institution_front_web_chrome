@@ -5,7 +5,7 @@ import { appHref } from "@/components/index";
 import { useHost } from "../context";
 import ConfigPage from "../admin/institution-config/ConfigPage";
 import RulesPage from "../admin/institution-config/RulesPage";
-import { CoursesPanel, OverviewPanel, UsersPanel } from "./InstitutionPanels";
+import { CoursesPanel, OverviewPanel, SettingsLinks, UsersPanel } from "./InstitutionPanels";
 import type { messagesHr as t } from "./messages.hr";
 
 /** The host owns the session and role check. The three screens read the contract through ./reads (LOK-WEB-8). */
@@ -16,6 +16,7 @@ export default function InstitutionPage({ view }: { view: keyof typeof t }) {
     <section className="page" data-role={role ?? undefined}>
       <h1>{page.label}</h1>
       {view === "overview" && <OverviewPanel />}
+      {view === "overview" && <SettingsLinks base={base} />}
       {view === "users" && <UsersPanel />}
       {view === "rules" && <RulesPage />}
       {view === "rules" && <ConfigPage />}

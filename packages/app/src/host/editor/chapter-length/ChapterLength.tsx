@@ -8,5 +8,5 @@ export function ChapterLength({ words, target }: { words: number; target?: WordR
   const max = target?.max ?? null;
   const goal = min === null ? (max === null ? null : t.maximum(max))
     : max === null ? t.minimum(min) : t.range(min, max);
-  return <span className={styles.length} data-chapter-length="">{t.words(words)}{goal && ` · ${goal}`}</span>;
+  return <span className={styles.length} data-chapter-length="">{t.words(words)}{goal && `, ${goal}`}</span>;
 }

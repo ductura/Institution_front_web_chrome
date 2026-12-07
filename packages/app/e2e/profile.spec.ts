@@ -127,6 +127,14 @@ test("no saved language means Croatian, whatever the browser kept from another a
   expect(await page.evaluate(() => localStorage.getItem("ductura.interface-locale"))).toBe("hr");
 });
 
+// DIZ-IZBORNIK-ULAZI: "Moja prava" also from the profile, not only from the avatar menu.
+test("the profile leads to Moja prava", async ({ page }) => {
+  const fake: Fake = { saved: null, posts: [], me: 0, login: 0 };
+  await fakeServer(page, fake);
+  await page.goto("/aplikacija/profil");
+  await expect(page.getByRole("main").getByRole("link", { name: "Moja prava", exact: true })).toHaveAttribute("href", "/aplikacija/moja-prava");
+});
+
 test("a slow first read does not undo a language saved meanwhile", async ({ page }) => {
   const fake: Fake = { saved: "hr", posts: [], me: 0, login: 0, readDelayMs: 2500 };
   await fakeServer(page, fake);

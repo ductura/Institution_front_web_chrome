@@ -61,7 +61,7 @@ export function EditorOnboarding({ locale, mode, onClose, onExpand }: Props) {
   }
 
   // Prototype nf2.js 311: the guide names itself in the muted line and puts the focus on the step's title.
-  const line = `${t.duration} · ${t.title} · ${progress}`;
+  const line = <><span>{t.duration}</span>{" "}<span>{t.title}</span>{" "}<span>{progress}</span></>;
   return <>
     <div aria-live="polite" aria-atomic="true" className={styles.announcement} lang={locale}>
       {mode && (notice ? `${t.title}. ${t.notice}` : `${step === 0 ? `${t.title}. ${t.duration}. ` : ""}${progress}. ${title}. ${description}`)}

@@ -1,0 +1,77 @@
+# Staging fronta na WEB `main` (DEMO-WEB-MAIN)
+
+Cilj: demo do 10. 12. 2026. radi na stagingu koji gradi ovaj repo (`main`), a ne `migracija/kopija-ductus-front` (780 commita iza). Ovaj dokument je popis za Daniela. Ništa se ovdje ne deploya iz agenta; postavke u Vercelu mijenja Daniel.
+
+## 1. Što je provjereno
+
+Produkcijski build `main` (`f6d3ebf4`) s varijablama staginga: `NODE_ENV=production`, `VERCEL=1` (Vercel ga postavlja sam), `INSTITUTION_SERVER_URL`, `NEXT_PUBLIC_DEMO_URL`, `DUCTURA_EDGE_IP_KEY`. U buildu su korištene samo lažne vrijednosti (`*.invalid`, izmišljeni ključ); prave vrijednosti ostaju u Vercelu. Naredba (iz korijena repoa):
+
+```sh
+cd packages/app
+NODE_ENV=production VERCEL=1 \
+  INSTITUTION_SERVER_URL=https://<staging-server> \
+  NEXT_PUBLIC_DEMO_URL=https://<demo> \
+  pnpm build
+```
+
+Rezultat builda upisan je u opis PR-a (odjeljak „Trag”).
+
+## 2. Postavke projekta u Vercelu
+
+| Postavka | Vrijednost |
+| --- | --- |
+| Repo | `ductura/Institution_front_web_chrome` |
+| Root Directory | `packages/app` |
+| Framework preset | Next.js (`vercel.json`: `"framework": "nextjs"`) |
+| Install Command | iz `vercel.json`: `pnpm install --frozen-lockfile && pnpm --dir ../../src/client install --ignore-workspace --frozen-lockfile --ignore-scripts` |
+| Build Command | `next build` (iz `vercel.json`) |
+| Node | 22.18 ili noviji (`engines` u korijenskom `package.json`) |
+| Production Branch | `main` |
+| Rewrite | `/api/v1/:path*` → `/aplikacija/api/v1/:path*` (`vercel.json`, ruta `app/api/v1/[...path]`) |
+
+Staging je samostalan deploy bez edgea i preloadera (`VERCEL=1`): korijen `/` preusmjerava na `/aplikacija`, a `/api/v1/*` prolazi kroz vlastitu API rutu koja potpisuje adresu klijenta i prosljeđuje je na `INSTITUTION_SERVER_URL`.
+
+### BLOKER: automatski deploy `main` je isključen
+
+`packages/app/vercel.json` ima:
+
+```json
+"git": { "deploymentEnabled": { "**": false, "migracija/kopija-ductus-front": true } }
+```
+
+Dok to stoji, Vercel ne gradi `main` (ni PR-ove). Za demo na `main` treba jedno od dvoga:
+
+1. u `vercel.json` dodati `"main": true` u `deploymentEnabled` (promjena zajedničke datoteke izvan putanje ovog zadatka; ide kao zaseban mali PR ili odluka orkestratora), ili
+2. u Vercelu ručno pokrenuti deploy `main` (Deployments → Redeploy / `vercel deploy` s Danielova računa).
+
+Ovaj zadatak `vercel.json` nije mijenjao.
+
+## 3. Popis varijabli (samo imena)
+
+Pročitano iz koda; tajne nikad u repou.
+
+| Varijabla | Gdje | Kad se čita | Obavezna na stagingu | Napomena |
+| --- | --- | --- | --- | --- |
+| `INSTITUTION_SERVER_URL` | `packages/app/next.config.ts`, `src/client/server.ts` | build i run | da | Adresa staging servera (Institution_server), bez završne kose crte. Bez nje je zadano `http://127.0.0.1:4000`, pa prijava i API ne rade. |
+| `DUCTURA_EDGE_IP_KEY` | `src/client/edge-ip.ts` | run (samo server) | da, tajna | Najmanje 32 bajta; ista vrijednost kao na serveru (SRV-IP-LANAC). Uz dva ključa odvojena zarezom prvi potpisuje (rotacija). Bez ključa se adresa klijenta ne šalje, pa serverska ograničenja vide Vercel, a ne osobu. |
+| `NEXT_PUBLIC_DEMO_URL` | `src/host/public/about/AboutPage.tsx` | build | ne | Apsolutni http(s) URL; bez nje gumb „demo” na stranici o aplikaciji nije prikazan. |
+| `NEXT_PUBLIC_DUCTUS_ASYNC_COMMIT_PROTOCOL` | `src/host/editor/evidence-protocol.ts` | build | ne | `1` uključuje protokol 2 za spremanje; inače protokol 1. Postaviti samo ako server to podržava. |
+| `NEXT_PUBLIC_PRIKAZ_PRIMJER` | `src/host/teacher/n06/timeline-sample.ts` | build | ne | Samo za prikaz primjera vremenske crte; na stagingu ostaviti nepostavljeno osim ako Daniel traži. |
+| `VERCEL` | `next.config.ts`, `src/client/*` | build i run | postavlja Vercel (`1`) | Ne postavljati ručno; uključuje samostalni način (preusmjeravanje korijena, API ruta). |
+| `NODE_ENV` | Next | build i run | postavlja Next/Vercel | Na produkcijskom buildu nema lažnog OIDC-a ni `/__lazni/*` pravila. |
+
+Varijable koje se na ovom frontu **ne** postavljaju: `OIDC_ISSUER` čita samo stari `src/middleware.ts` (stari Next kod, ne hostu `packages/app`). Prijava ide kroz server (`/api/v1/auth/*`), pa su OIDC postavke (`APP_ORIGIN`, `OIDC_POST_LOGOUT_REDIRECT_URI`, klijent) na **serveru**, ne ovdje. Prijava studenata je isključivo AAI@EduHr (D-09); lažni OIDC samo lokalno i u CI-ju.
+
+## 4. Što Daniel mora napraviti
+
+1. U Vercelu projekt za `packages/app` (Root Directory) vezati na ovaj repo i `main`.
+2. Riješiti bloker iz §2 (`deploymentEnabled` za `main` ili ručni deploy).
+3. Upisati varijable iz §3 (Environment: Preview ili Production, ovisno o tome što je „staging”): barem `INSTITUTION_SERVER_URL` i `DUCTURA_EDGE_IP_KEY`; `NEXT_PUBLIC_*` nakon izmjene traže novi build.
+4. Na serveru staginga postaviti `APP_ORIGIN` i povratnu adresu odjave na adresu ovog deploya (korijen `/` vodi na `/aplikacija`), te isti `DUCTURA_EDGE_IP_KEY`.
+5. Provjera nakon deploya: `/aplikacija` se otvara, `/` preusmjerava, `/aplikacija/stanje` čita `platform.status.get`, `/aplikacija/prijava` vodi na AAI@EduHr, a sigurnosna zaglavlja iz `next.config.ts` stižu.
+
+## 5. Otvoreno
+
+- `deploymentEnabled` u `vercel.json` (§2) čeka odluku.
+- Stvarna staging adresa servera i ključ nisu poznati agentu; build je rađen s lažnim vrijednostima.
+- Deploy radi Daniel.

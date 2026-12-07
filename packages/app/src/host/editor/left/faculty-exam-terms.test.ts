@@ -30,8 +30,8 @@ describe("WEB-ROK-V2: ranges are written from the calendar day, in both language
     expect(dayText("2027-10-31", "en")).toBe("31 Oct 2027");
   });
   it("a legacy period without an end says so and makes none up", () => {
-    expect(termLine({ name: "Stari rok", startsOn: "2027-01-25", endsOn: null }, "hr")).toBe("Stari rok · od 25. 1. 2027.; završetak nije evidentiran");
-    expect(termLine({ name: "Old period", startsOn: "2027-01-25", endsOn: null }, "en")).toBe("Old period · from 25 Jan 2027; end not recorded");
+    expect(termLine({ name: "Stari rok", startsOn: "2027-01-25", endsOn: null }, "hr")).toBe("Stari rok, od 25. 1. 2027.; završetak nije evidentiran");
+    expect(termLine({ name: "Old period", startsOn: "2027-01-25", endsOn: null }, "en")).toBe("Old period, from 25 Jan 2027; end not recorded");
   });
 });
 
@@ -58,20 +58,20 @@ describe("WEB-ROK-V2: the view", () => {
   const ready: ExamTerms = { kind: "ready", primary: term({ writtenWindows: [{ name: "Pisani termin 1", startsOn: "2027-01-20", endsOn: "2027-01-20", state: "current", sourceUrl: SOURCE, scopeNote: null }] }), alsoCurrent: [term({ name: "Drugi rok", kind: null, endsOn: null, scopeNote: null })] };
   it("shows range, state, kind, a link to the source and the window under the period (hr)", () => {
     const html = renderToStaticMarkup(createElement(FacultyExamTermsView, { terms: ready }));
-    expect(html).toContain("Zimski ispitni predrok · 18.–22. 1. 2027.");
+    expect(html).toContain("Zimski ispitni predrok, 18.–22. 1. 2027.");
     expect(html).toContain("U tijeku");
     expect(html).toContain("Predrok");
     expect(html).toContain(`href="${SOURCE}"`);
     expect(html).toContain('rel="noopener noreferrer"');
-    expect(html).toContain("Pisani termin 1 · 20. 1. 2027.");
-    expect(html).toContain("Drugi rok · od 18. 1. 2027.; završetak nije evidentiran");
+    expect(html).toContain("Pisani termin 1, 20. 1. 2027.");
+    expect(html).toContain("Drugi rok, od 18. 1. 2027.; završetak nije evidentiran");
   });
   it("is set apart from the submission deadline and reads in English", () => {
     const hr = renderToStaticMarkup(createElement(FacultyExamTermsView, { terms: ready }));
     expect(hr).toContain("Ispitni rok fakulteta");
     expect(hr).toContain("Ispitni rok nije rok predaje rada.");
     const en = renderToStaticMarkup(createElement(FacultyExamTermsView, { terms: ready, lang: "en" }));
-    expect(en).toContain("Zimski ispitni predrok · 18–22 Jan 2027");
+    expect(en).toContain("Zimski ispitni predrok, 18–22 Jan 2027");
     expect(en).toContain("Under way");
     expect(en).toContain("An exam period is not the submission deadline of a work.");
   });

@@ -83,7 +83,7 @@ for (const { width, theme } of [{ width: 1280, theme: "dark" as const }, { width
       await setTheme(page, theme);
       await expect(block).toBeVisible();
       await expect(block.locator("> b")).toHaveText("Mentor traži potvrdu");
-      await expect(block.getByText("2 navoda čekaju potvrdu · priloženo 1.")).toBeVisible();
+      await expect(block.getByText("2 navoda čekaju potvrdu, priloženo 1.")).toBeVisible();
       const text = await block.innerText();
       expect(text.indexOf("Izmišljena uputa 3")).toBeGreaterThan(-1);
       expect(text.indexOf("Izmišljena uputa 3")).toBeLessThan(text.indexOf("Izmišljena uputa 1"));

@@ -1,4 +1,4 @@
-// ED-CIJELI: the box "Sadržaj na listu" opens with the caption "{vrsta rada} · {ustanova}" above its heading, as the
+// ED-CIJELI: the box "Sadržaj na listu" opens with the caption "{vrsta rada}, {ustanova}" above its heading, as the
 // prototype's `.tkind` (features.js; the editor follows the prototype, Daniel 3. 12.). The kind is the assignment's
 // work type, the institution is the one of the session; a part that is missing is left out. Invented assignment, invented server.
 import { skipGuide } from "./fixtures/guide";
@@ -38,7 +38,7 @@ test("the contents on the sheet is captioned with the kind of work and the insti
   await server(page, { workType: "seminar_paper" });
   const box = await showToc(page);
   const caption = box.locator("p").first();
-  await expect(caption).toHaveText("Seminarski rad · Izmišljeni fakultet");
+  await expect(caption).toHaveText("Seminarski rad, Izmišljeni fakultet");
   // It stands above the heading "Sadržaj", as the prototype's `.tkind` does.
   const heading = await box.getByRole("heading", { name: "Sadržaj" }).boundingBox();
   const line = await caption.boundingBox();
@@ -48,7 +48,7 @@ test("the contents on the sheet is captioned with the kind of work and the insti
 test("another kind gives its own name; the faculty is not a separate line", async ({ page }) => {
   await server(page, { workType: "bachelor_thesis" });
   const box = await showToc(page);
-  await expect(box.getByText("Završni rad · Izmišljeni fakultet", { exact: true })).toBeVisible();
+  await expect(box.getByText("Završni rad, Izmišljeni fakultet", { exact: true })).toBeVisible();
   await expect(box.getByText("Izmišljeni fakultet", { exact: true })).toHaveCount(0);
 });
 

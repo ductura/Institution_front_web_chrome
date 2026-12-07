@@ -44,7 +44,7 @@ const en = {
       mentoredWorks: "Mentored works",
       // WEB-17 (A-9): the course summary (N-17), the teacher's fourth place.
       summary: "Course summary",
-      workspace: "Workspace",
+      workspace: "Continue writing",
       enroll: "Join a course",
       institution: "Institution overview",
       // DAN-581 (A-02): the institution's teachers and their roles, /ustanova/korisnici.
@@ -60,6 +60,7 @@ const en = {
       questionnaires: "Questionnaires",
       codingMaterials: "Coding material",
       codingExport: "Coding export",
+      codingSection: "Coding",
       practiceJournal: "Practice journal",
       deadlinesCalendar: "Deadlines to calendar",
       guideAgain: "Replay the Ductura guide",

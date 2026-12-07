@@ -26,6 +26,9 @@
 .guide p.muted {
   color: var(--ink-3);
   font-size: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 8px;
 }
 
 .guide h3 {

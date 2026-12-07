@@ -51,6 +51,17 @@ describe("navFor", () => {
     expect(navFor("teacher").some((item) => item.href === "/nastavnik/zadatak/novi")).toBe(false);
   });
 
+  // DIZ-IZBORNIK-ULAZI: the workspace says what it does; the coding places sit together under "Kodiranje" in "Ostalo".
+  it("names the workspace place Nastavi pisati and puts the coding places under Kodiranje in Ostalo", () => {
+    const student = navFor("student");
+    expect(student).toContainEqual({ href: "/rad", label: "Nastavi pisati" });
+    const coding = student.filter((item) => item.section === "Kodiranje");
+    expect(coding.map((item) => item.href)).toEqual(["/zadaci/gradivo-kodiranja", "/zadaci/kodiranje-izvoz"]);
+    expect(coding.every((item) => item.group === "more")).toBe(true);
+    const at = student.findIndex((item) => item.section === "Kodiranje");
+    expect(student[at + 1]?.section).toBe("Kodiranje");
+  });
+
   it("gives a student, from DAN-309 (B2), her works right after her courses", () => {
     const student = navFor("student").map((item) => item.href);
     expect(student.slice(0, 3)).toEqual(["/zadaci", "/zadaci/kolegiji", "/zadaci/radovi"]);

@@ -12,7 +12,7 @@ export function ComparisonResult({ comparison, onlyChanges }: { comparison: Comp
   const visible = onlyChanges ? blocks.filter(({ change }) => change !== "unchanged") : blocks;
   return (
     <>
-      <p role="status">{t.added(addedWords)} · {t.removed(removedWords)}</p>
+      <p role="status">{t.added(addedWords)}, {t.removed(removedWords).toLocaleLowerCase("hr")}</p>
       {!changed && <p>{t.noChanges}</p>}
       {visible.map(({ change, text }, index) => change === "unchanged" ? (
         <p key={index} style={wrap}>{text}</p>

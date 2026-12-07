@@ -4,7 +4,7 @@ export const proofRequestsHr = {
   title: "Mentor traži potvrdu",
   error: "Zahtjeve nastavnika trenutačno nije moguće dohvatiti.",
   retry: "Pokušaj ponovno",
-  open: (n: number, done: number) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? "navod čeka" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "navoda čekaju" : "navoda čeka"} potvrdu${done > 0 ? ` · priloženo ${done}` : ""}.`,
+  open: (n: number, done: number) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? "navod čeka" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "navoda čekaju" : "navoda čeka"} potvrdu${done > 0 ? `, priloženo ${done}` : ""}.`,
   label: (label: string | null) => label ?? "izvor koji više nije u radu",
   due: (day: string) => `rok ${day}`,
   overdue: (day: string) => `rok je istekao ${day}`,

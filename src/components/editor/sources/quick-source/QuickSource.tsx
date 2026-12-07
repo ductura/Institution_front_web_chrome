@@ -127,7 +127,7 @@ export function QuickSource({ onClose, onSubmit, allowCite, disabled, lookup, se
                   setResult({ text: t.picked, error: false });
                 }}>
                   <b>{hit.draft.title}</b>
-                  <span>{[hit.draft.authors.map(authorName).join(", "), hit.draft.year].filter((x) => x !== undefined && x !== "").join(" · ")}</span>
+                  <span>{[hit.draft.authors.map(authorName).join(", "), hit.draft.year].filter((x) => x !== undefined && x !== "").join(", ")}</span>
                 </button>
               </li>
             ))}
