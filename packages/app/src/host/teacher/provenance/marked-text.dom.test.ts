@@ -51,7 +51,12 @@ describe("PG-2 Karta podrijetla: the mounted map with the text of the work", () 
     expect(document.activeElement?.getAttribute("data-kind")).toBe("assistant_inserted");
     await act(async () => { button(host)?.click(); });
     expect(document.activeElement?.getAttribute("data-kind")).toBe("pasted_unknown");
-    expect(host.querySelectorAll("tbody tr")).toHaveLength(2);
+    const table = (caption: string) => [...host.querySelectorAll("table")].find((node) => node.querySelector("caption")?.textContent === caption);
+    expect(table(t.tableCaption)?.querySelectorAll("tbody tr")).toHaveLength(2);
+    // NF-NAS-1: the counts per kind are a table of their own, beside the marks; the typed row is off by default.
+    expect(host.querySelector("[data-origin-facts] h4")?.textContent).toBe(t.factsHeading);
+    expect([...table(t.factsCaption)?.querySelectorAll("tbody th") ?? []].map((cell) => cell.textContent))
+      .not.toContain(t.factKind("typed"));
   });
 
   it("turning „Podrijetlo teksta” off hides the words and turns the step off", async () => {

@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import MarkedText from "./MarkedText";
 import { ProvenanceMapView } from "./ProvenanceMap";
-import { excerpt, nextMark, placeRanges, textBlocksOfDocument, type OriginRange } from "./marked-text";
+import { excerpt, nextMark, originFacts, placeRanges, textBlocksOfDocument, type OriginRange } from "./marked-text";
 import { DEFAULT_SWITCHES } from "./model";
 import { markedTextMessages as t } from "./text-messages.hr";
 import { markedTextReader, type TextState } from "./text-read";
@@ -79,6 +79,20 @@ describe("PG-2 marked text: model", () => {
     expect(text.blocks[0]?.runs).toEqual([{ kind: null, text: "Uvod" }]);
   });
 
+  // NF-NAS-1: counts of the record per kind, in code points, in the fixed order of the list; text no range covers
+  // is its own row. No share, no total, no ordering by size.
+  it("counts the recorded ranges and their characters per kind, uncovered text apart, skipped ranges left out", () => {
+    expect(originFacts(placeRanges(4, textBlocksOfDocument(DOC) ?? [], RANGES))).toEqual([
+      { kind: "typed", ranges: 1, characters: 15 },
+      { kind: "assistant_inserted", ranges: 1, characters: 1 },
+      { kind: "pasted_unknown", ranges: 1, characters: 19 },
+      { kind: null, ranges: 3, characters: 20 },
+    ]);
+    const skipped = placeRanges(4, [{ id: "t", heading: false, text: "abc" }], [range("t", 0, 9, "pasted_known"), range("x", 0, 1, "imported_file")]);
+    expect(originFacts(skipped)).toEqual([{ kind: null, ranges: 1, characters: 3 }]);
+    expect(originFacts(placeRanges(4, [{ id: "t", heading: false, text: "" }], []))).toEqual([]);
+  });
+
   it("steps to the next mark and back to the first after the last", () => {
     expect([nextMark(0, 3), nextMark(1, 3), nextMark(3, 3), nextMark(0, 0)]).toEqual([1, 2, 1, 0]);
   });
@@ -148,6 +162,16 @@ describe("PG-2 marked text: view", () => {
     expect(out).toContain("<table");
     expect(out).not.toMatch(/ritam|ms\b|%/i);
     expect(out).not.toContain(t.kind("typed"));
+  });
+
+  it("lists per kind how the text came in as counts and lengths, in words, without a share or a total", () => {
+    const facts = (out: string) => out.match(/<section data-origin-facts[^>]*>.*?<\/section>/)?.[0] ?? "";
+    const shown = facts(view(READY));
+    for (const text of [t.factsHeading, t.factsCaption, t.colWay, t.colRanges, t.colCharacters, t.factKind("pasted_unknown"), t.factKind(null)]) expect(shown).toContain(text);
+    expect(shown).toMatch(/<th[^>]*role="rowheader"[^>]*>zalijepljeno, izvor nije opažen<\/th><td[^>]*data-numeric="true"[^>]*>1<\/td><td[^>]*data-numeric="true"[^>]*>19<\/td>/);
+    expect(shown).not.toContain(t.factKind("typed"));
+    expect(facts(view(READY, true, true))).toMatch(/napisano u Ducturi<\/th><td[^>]*>1<\/td><td[^>]*>15<\/td>/);
+    expect(shown).not.toMatch(/%|udio\b|ukupno|vjerojatn|autor/i);
   });
 
   it("labels typed text only while „Napisano u Ducturi” is on; origin off turns the sheet and the step off", () => {

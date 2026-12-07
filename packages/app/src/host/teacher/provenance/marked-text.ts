@@ -91,6 +91,27 @@ export function placeRanges(revision: number, blocks: readonly TextBlock[], rang
   return { revision, blocks: out, marks, skipped };
 }
 
+/**
+ * NF-NAS-1 "Kako je tekst ušao": one row per recorded kind, its ranges in this revision and their length in code
+ * points. `kind: null` is text that no range covers. Only ranges that fit the text are counted (the skipped ones are
+ * said apart). Fixed order of the closed list, never sorted by size; no share and no total.
+ */
+export type OriginFact = { readonly kind: OriginKind | null; readonly ranges: number; readonly characters: number };
+
+export function originFacts(text: MarkedText): readonly OriginFact[] {
+  const tally = new Map<OriginKind | null, { ranges: number; characters: number }>();
+  for (const run of text.blocks.flatMap((block) => block.runs)) {
+    const characters = Array.from(run.text).length;
+    if (characters === 0) continue;
+    const row = tally.get(run.kind) ?? { ranges: 0, characters: 0 };
+    tally.set(run.kind, { ranges: row.ranges + 1, characters: row.characters + characters });
+  }
+  return [...ORIGIN_KINDS, null].flatMap((kind) => {
+    const row = tally.get(kind);
+    return row === undefined ? [] : [{ kind, ...row }];
+  });
+}
+
 /** The mark after `current` (0 = none yet); after the last it starts again at the first; 0 when there is no mark. */
 export const nextMark = (current: number, count: number): number => (count === 0 ? 0 : (current % count) + 1);
 
