@@ -1,7 +1,7 @@
 import {
   AssistantComingSoon, CheckActionList, AppointmentCalendar, Button, Card, Checkbox, Chip, CodeField, CommandPalette, CommentThread, DatePicker, ContextMenu, DataTable, Details, Dialog, Drawer, ErrorScreen, FindBar, Fingerprint,
   EditorOnboarding, EditorOutline, ActionRow, EntryList, FieldGrid, FormSection, Notice, OptionGroup, SummaryList, EditorProgress, EditorToolbar, Icon, ICON_NAMES, KeyValueList, ObjectToolbar, PanelTabs, TabCount, Popover, PreviewDialog, RouteLoading, SaveState, SegmentedControl, SearchableList, SearchField, hrCount, highlightMatch, matchesIgnoringDiacritics, Select, ShortcutList, ShortcutListDialog, ShortcutsDialog,
-  PillTag, PlaceArt, RailArt, SideShell, Skeleton, SourceForm, StateTag, Steps, STATE_TAG_STATES, Tag, TextArea, TextField, ToastRegion,
+  PillTag, PlaceArt, RailArt, DucturaMark, SideShell, Skeleton, SourceForm, StateTag, Steps, STATE_TAG_STATES, Tag, TextArea, TextField, ToastRegion,
   type Appointment, type AppointmentCalendarLabels, type CommentThreadData, type CommentThreadLabels, type DatePickerLabels, type Command, type DataTableColumn, type FindBarLabels, type IconName, type MenuEntry, type ShortcutGroup, type ShortcutListGroup,
 } from "@ductura/ui";
 import { useRef, useState } from "react";
@@ -451,6 +451,14 @@ export const ENTRIES = {
     greška: () => <article data-place-art-host><PlaceArt name="bell" /> Kolegij se nije učitao</article>,
     puno: () => <article data-place-art-host>{(["courses", "tasks", "works", "journal"] as const).map((name) => <PlaceArt key={name} name={name} />)} Mjesta u glavnom dijelu</article>,
     onemogućeno: () => <p>Ilustracija mjesta trenutačno nije dostupna.</p>,
+  },
+  // The drawn Ductura mark of the rail and the editor's top bar (7. 12.); decoration only, the link around it is named.
+  DucturaMark: {
+    prazno: () => <p><DucturaMark /> Ductura</p>,
+    učitavanje: () => <p><DucturaMark /> Učitavanje</p>,
+    greška: () => <p><DucturaMark /> Stranica se nije učitala</p>,
+    puno: () => <p><a href="#ductura" aria-label="Ductura: početna"><DucturaMark /></a> Znak kao poveznica na početnu</p>,
+    onemogućeno: () => <p>Znak trenutačno nije dostupan.</p>,
   },
   StateTag: {
     prazno: () => <StateTag state="not_submitted" />,

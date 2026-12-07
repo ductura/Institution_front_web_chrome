@@ -12,6 +12,9 @@
   color: var(--ink); text-decoration: none; border-radius: var(--radius-sm);
 }
 .mark b { font-weight: 600; color: var(--accent); }
+/* The app's Ductura mark (side rail) in place of the word, Daniel 7. 12.; the link keeps its name for screen readers. */
+.mark { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; }
+.markIcon { display: block; width: 26px; height: 26px; }
 .crumb { flex: 0 100 auto; min-width: 0; color: var(--ink-2); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .crumb b { font-weight: 600; color: var(--ink); }
 .crumb i {

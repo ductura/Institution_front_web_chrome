@@ -210,7 +210,8 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     const names = await header.locator("a, button, summary").evaluateAll((all) => all
       // Drawn controls only.
       .filter((e) => e.checkVisibility({ visibilityProperty: true }))
-      .map((e) => (e.textContent ?? "").replace(/\s+/g, " ").trim()));
+      // The mark is drawn (DucturaMark, 7. 12.), so a control without text is read by its accessible name.
+      .map((e) => (e.textContent ?? "").replace(/\s+/g, " ").trim() || (e.getAttribute("aria-label") ?? "")));
     const order = [/^Ductura/, /^Pisanje/, /^Kako vidi nastavnik/, /^Povijest$/, /^Prečaci$/, /^(Bijeli|Tamni) list$/, /^Predaja rada/];
     expect(names).toHaveLength(order.length);
     order.forEach((pattern, i) => expect(names[i]).toMatch(pattern));
@@ -411,6 +412,8 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
 
   test("390: the sheet is the prototype's phone page, flat and flush", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 900 });
+    // The sheet in one piece (Prikaz, "List podijeljen na stranice" off); the paged phone sheet is the next test.
+    await page.addInitScript(() => window.localStorage.setItem("ductura:editor:paged", "0"));
     const editor = await open(page);
     await closeGuide(page);
     const sheet = page.locator("main > .sheet");
@@ -424,6 +427,23 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     expect(await sheet.locator(":scope > h1").evaluate((h) => getComputedStyle(h).fontSize)).toBe("29px");
     const para = await editor.evaluate((pm) => { const p = document.createElement("p"); p.textContent = "Izmišljen tekst"; pm.appendChild(p); const c = getComputedStyle(p); const r = { align: c.textAlign, hyphens: c.hyphens }; p.remove(); return r; });
     expect(para).toEqual({ align: "left", hyphens: "manual" });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  });
+
+  test("390: the paged sheet stays on a phone, drawn at the page's width with the faculty's margins", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 900 });
+    await open(page);
+    await closeGuide(page);
+    // Daniel 7. 12.: a narrow window keeps the pages, smaller, as Word's "page width"; the margins follow the width.
+    const sheet = page.locator("main > .sheet[data-paged]");
+    await expect(sheet).toHaveCount(1);
+    const paper = await sheet.evaluate((s) => { const c = getComputedStyle(s); return { pad: [c.paddingTop, c.paddingRight, c.paddingBottom, c.paddingLeft].map(parseFloat), radius: c.borderTopLeftRadius, shadow: c.boxShadow, width: s.clientWidth }; });
+    // The default faculty margins, 2.5 cm all round, on an A4 page 21 cm wide.
+    for (const pad of paper.pad) expect(pad).toBeCloseTo((paper.width / 21) * 2.5, 1);
+    // The page keeps the paged sheet's 2 px corners (`#sheet.pg`) at every width.
+    expect(paper.radius).toBe("2px");
+    expect(paper.shadow).toBe("none");
+    expect(paper.width).toBeGreaterThanOrEqual(380);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
 

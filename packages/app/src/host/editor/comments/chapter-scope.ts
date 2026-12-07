@@ -1,26 +1,20 @@
 // ED-97 (prototype right.js ctx: ch, a, b): the chapter the cursor is in, a level 2 heading up to the next one.
 import type { Editor } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
-import { useEffect, useState } from "react";
 
+import { useEditorRead } from "../../../../../../src/components/editor/use-editor-read.ts";
 import type { ChapterScope } from "./CommentsPanel";
 
 const same = (a: ChapterScope, b: ChapterScope) => a === b || (a !== null && b !== null && a.title === b.title && a.from === b.from && a.to === b.to);
 
-/** The chapter under the cursor, kept as the text and the cursor move. */
+const chapterOf = (editor: Editor): ChapterScope => chapterAt(editor.state.doc, editor.state.selection.from);
+
+/**
+ * The chapter under the cursor, kept as the text and the cursor move: a move of the cursor at once, a change of the
+ * text once typing pauses, since the chapter's end moves with every letter (Daniel 7. 12.: letters lagged).
+ */
 export function useChapterScope(editor: Editor | null): ChapterScope {
-  const read = (): ChapterScope => (editor && !editor.isDestroyed ? chapterAt(editor.state.doc, editor.state.selection.from) : null);
-  const [chapter, setChapter] = useState(read);
-  useEffect(() => {
-    setChapter(read);
-    // A host may hand a bare view of the text (state only, no events): the chapter is then read once.
-    if (!editor || editor.isDestroyed || typeof editor.on !== "function") return;
-    const update = () => setChapter((prev) => { const next = read(); return same(prev, next) ? prev : next; });
-    editor.on("transaction", update);
-    return () => { editor.off("transaction", update); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editor]);
-  return chapter;
+  return useEditorRead(editor, chapterOf, null, same);
 }
 
 export function chapterAt(doc: PmNode, pos: number): ChapterScope {

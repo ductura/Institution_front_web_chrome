@@ -2,10 +2,11 @@
 
 import { Button, Chip, Dialog, SearchableList, SourceForm, type SourceDraft } from "@ductura/ui";
 import type { Transaction } from "@tiptap/pm/state";
-import { useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 
 import { citationRange, insertCitation } from "@/components/editor/citations/citation-document";
 import { useLocalEditor, useLocalSignedOut } from "@/components/editor/LocalDocument";
+import { useSettledDoc } from "@/components/editor/use-editor-read";
 import SourceList from "@/components/editor/sources/panel/SourceList";
 import { SourceExtrasContext } from "@/components/editor/sources/panel/source-extras";
 import styles from "./LiteratureList.module.css";
@@ -27,22 +28,9 @@ type Doc = NonNullable<ReturnType<typeof useLocalEditor>>["state"]["doc"];
 type Open = { kind: "link" | "add"; pos: number } | { kind: "new" } | { kind: "import" } | { kind: "edit"; id: string; draft: SourceDraft } | null;
 type Notice = { alert: boolean; text: string } | null;
 
-/** The document, read again after every transaction. */
+/** The document, read again once typing pauses: the list walks and serialises the whole work (Daniel 7. 12.: letters lagged). */
 function useDoc(): Doc | null {
-  const editor = useLocalEditor();
-  const last = useRef<Doc | null>(null);
-  return useSyncExternalStore(
-    (notify) => {
-      editor?.on("transaction", notify);
-      return () => { if (!editor?.isDestroyed) editor?.off("transaction", notify); };
-    },
-    () => {
-      const doc = editor && !editor.isDestroyed ? editor.state.doc : null;
-      if (doc !== last.current) last.current = doc;
-      return last.current;
-    },
-    () => null,
-  );
+  return useSettledDoc(useLocalEditor());
 }
 
 /**

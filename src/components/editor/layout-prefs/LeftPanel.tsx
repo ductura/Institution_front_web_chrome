@@ -1,7 +1,7 @@
 "use client";
 
 import { Button, Details, PanelTabs } from "@ductura/ui";
-import { useEditorState } from "@tiptap/react";
+import type { Editor } from "@tiptap/core";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { blockPosition, currentHeading, numberedHeadings, type NumberedHeading } from "@/editor";
@@ -20,6 +20,7 @@ import { progressRatio } from "../../../../packages/app/src/host/editor/left/lef
 import leftStyles from "../../../../packages/app/src/host/editor/left/Left.module.css";
 import { useWorkSnapshot } from "../../../../packages/app/src/host/editor/left/use-left";
 import { useLocalEditor } from "../LocalDocument";
+import { useEditorRead } from "../use-editor-read";
 import styles from "../SidePanels.module.css";
 import { layoutPrefsHr as prefsHr } from "./messages.hr";
 import { onRevealSection } from "./reveal-section";
@@ -94,6 +95,15 @@ export function foldedBySubs<H>(subs: LeftParts["subs"], chapter: H, active: H |
 }
 
 type Outline = { headings: NumberedHeading[]; current: NumberedHeading | undefined; words?: readonly number[] };
+
+const NO_OUTLINE: Outline = { headings: [], current: undefined };
+
+/** The chapters, the one the caret stands in and their words, read once typing pauses (`useEditorRead`). */
+function outlineOf(editor: Editor): Outline {
+  const { doc, selection } = editor.state;
+  const headings = numberedHeadings(doc);
+  return { headings, current: headings[currentHeading(headings, selection.from)], words: chapterWords(doc) };
+}
 
 function ChapterCards({ outline, go, label, more, meta, empty, sheet, onOpenChange, addSub, actions, activeKey }: {
   /** Prototype `railC` drill: the chapter's sheet (status, goal, deadline, info) shown under its bar. */
@@ -199,12 +209,7 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
   onJump: () => void;
 }) {
   const editor = useLocalEditor();
-  const data = useEditorState({ editor, selector: ({ editor: instance }): Outline => {
-    if (!instance || instance.isDestroyed) return { headings: [], current: undefined };
-    const { doc, selection } = instance.state;
-    const headings = numberedHeadings(doc);
-    return { headings, current: headings[currentHeading(headings, selection.from)], words: chapterWords(doc) };
-  } }) ?? { headings: [], current: undefined };
+  const data = useEditorRead(editor, outlineOf, NO_OUTLINE);
   const targets = useChapterTargets(editor !== null);
   const longest = Math.max(1, ...data.headings.flatMap((heading, index) => (heading.level === 2 ? [data.words?.[index] ?? 0] : [])));
   const wordsByPosition = new Map(data.headings.map((heading, index) => [heading.pos, data.words?.[index]]));

@@ -2,6 +2,8 @@
 
 import { createContext, useContext, type MouseEvent, type ReactNode } from "react";
 
+import { DucturaMark } from "@ductura/ui";
+
 import { useOnline } from "../../client/online-status";
 import { messagesHr as t } from "../../lib/i18n/messages.hr";
 import { appHref } from "../shell/nav";
@@ -86,7 +88,7 @@ export function WorkspaceTopBarView({
   return (
     <header className={styles.bar} aria-label={t.workspace.barLabel}>
       <a className={styles.mark} href={appHref(base, "/zadaci")} title={t.workspace.backToAssignments} aria-label={`Ductura: ${t.workspace.backToAssignments.replace("← ", "")}`}>
-        Ductu<b>ra</b>
+        <DucturaMark className={styles.markIcon} />
       </a>
       <span className={styles.crumb}>
         <b>{title ?? t.workspace.title}</b>

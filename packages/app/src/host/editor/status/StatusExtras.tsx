@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { startTransition, useEffect, useState } from "react";
 import type { Node } from "@tiptap/pm/model";
+import type { Transaction } from "@tiptap/pm/state";
 
 import { ReviewPlaces } from "../../../../../../src/components/editor/citations/ReviewPlaces.tsx";
 import { reviewPlaces } from "../../../../../../src/components/editor/citations/review-places.ts";
@@ -9,7 +10,7 @@ import { useLocalEditor } from "../../../../../../src/components/editor/LocalDoc
 import { useSelectedWords } from "../../../../../../src/components/editor/StatusLength.tsx";
 import { beforeSubmission, useDeclarationGate } from "../../../../../../src/components/editor/submission-rehearsal/declaration-gate.ts";
 import { createApi } from "../../../../../../src/client/api.ts";
-import { readProofRequests, rehearsalSupplements, selectedLabel, type ProofsRead, type Supplements } from "./status-model.ts";
+import { readProofRequests, selectedLabel, supplementsFrom, uncitedSources, type ProofsRead, type Supplements } from "./status-model.ts";
 import { statusHostHr as t } from "./messages.hr.ts";
 
 /**
@@ -25,35 +26,52 @@ function useEditorIfOpen() {
   }
 }
 
-/** The open editor's document, read again after every transaction; null without an editor. */
-function useDocument(): Node | null {
+/**
+ * What `select` reads from the open editor's document, read again after every change of the text and kept while
+ * `same` finds it equal; null without an editor. The hook does not hold the document itself: it is called by the
+ * work's surface, and a new document per letter drew the whole editor again after each one (Daniel 7. 12.).
+ */
+function useDocumentValue<T>(select: (doc: Node) => T, same: (a: T, b: T) => boolean): T | null {
   const editor = useEditorIfOpen();
-  const [doc, setDoc] = useState<Node | null>(null);
+  const [value, setValue] = useState<T | null>(null);
   useEffect(() => {
-    if (!editor || editor.isDestroyed) return setDoc(null);
-    const read = () => setDoc(editor.isDestroyed ? null : editor.state.doc);
+    if (!editor || editor.isDestroyed) return setValue(null);
+    const read = () => {
+      if (editor.isDestroyed) return setValue(null);
+      const next = select(editor.state.doc);
+      // A transition: the read runs inside the browser's input event, where React would draw the bar before the letter.
+      startTransition(() => setValue((old) => (old !== null && same(old, next) ? old : next)));
+    };
+    const changed = ({ transaction }: { transaction: Transaction }) => { if (transaction.docChanged) read(); };
     read();
-    editor.on("transaction", read);
-    return () => { editor.off("transaction", read); };
+    editor.on("transaction", changed);
+    return () => { editor.off("transaction", changed); };
+    // select and same are module-level functions at every call site.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editor]);
-  return doc;
+  return value;
 }
+
+const reviewCount = (doc: Node) => reviewPlaces(doc).length;
+const sameNumber = (a: number, b: number) => a === b;
+const sameCounts = (a: { total: number; uncited: number }, b: { total: number; uncited: number }) =>
+  a.total === b.total && a.uncited === b.uncited;
 
 /** "n za provjeru" / "ništa za provjeru" and then "označeno: n riječi" (the prototype's order) at the end of the status bar (prototype app.js). */
 export function StatusExtras() {
   const editor = useLocalEditor();
-  const doc = useDocument();
+  const places = useDocumentValue(reviewCount, sameNumber);
   const selected = selectedLabel(useSelectedWords());
-  if (doc === null) return null;
+  if (places === null) return null;
   return <>
-    {reviewPlaces(doc).length === 0 ? <span>{t.noHoles}</span> : <ReviewPlaces editor={editor} />}
+    {places === 0 ? <span>{t.noHoles}</span> : <ReviewPlaces editor={editor} />}
     {selected && <span>{selected}</span>}
   </>;
 }
 
 /** The rehearsal's extra rows, read from the open document. */
 export function useRehearsalSupplements(): Supplements {
-  return rehearsalSupplements(useDocument());
+  return supplementsFrom(useDocumentValue(uncitedSources, sameCounts));
 }
 
 /** The mentor's requests for proofs of this assignment, read once per mount. */
@@ -74,10 +92,10 @@ function useProofRequests(assignmentId: string): ProofsRead {
  */
 export function rehearsalSupplementsFor(assignmentId: string): () => Supplements {
   return function useAssignmentSupplements() {
-    const doc = useDocument();
+    const read = useDocumentValue(uncitedSources, sameCounts);
     const { gate } = useDeclarationGate(assignmentId);
     const proofs = useProofRequests(assignmentId);
-    return rehearsalSupplements(doc, { gate, proofs });
+    return supplementsFrom(read, { gate, proofs });
   };
 }
 
@@ -88,9 +106,9 @@ export function rehearsalSupplementsFor(assignmentId: string): () => Supplements
  */
 export function beforeSubmissionFor(assignmentId: string): () => number | null {
   return function useBeforeSubmissionCount() {
-    const doc = useDocument();
+    const places = useDocumentValue(reviewCount, sameNumber);
     const { gate } = useDeclarationGate(assignmentId);
-    if (doc === null || gate.kind === "loading") return null;
-    return beforeSubmission(gate, reviewPlaces(doc).length).count;
+    if (places === null || gate.kind === "loading") return null;
+    return beforeSubmission(gate, places).count;
   };
 }

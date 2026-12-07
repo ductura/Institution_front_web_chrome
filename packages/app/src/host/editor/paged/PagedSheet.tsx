@@ -14,7 +14,7 @@ import { readCover } from "@/components/editor/pages/cover-v4";
 import { pagesMessages } from "@/components/editor/pages/messages.hr";
 import { PAGE_WIDTH_CM, type PageFormat } from "@/components/editor/pages/page-format";
 
-import { geometryOf, MIN_WIDTH_PX, pageBreaks, readPaged, watchPaged } from "./paged";
+import { geometryOf, pageBreaks, readPaged, watchPaged } from "./paged";
 import { measureBlocks, PAGED_KEY, pagedPlugin, type Drawn } from "./paged-plugin";
 import { PageBand } from "./PageBand";
 import styles from "./Paged.module.css";
@@ -22,6 +22,9 @@ import styles from "./Paged.module.css";
 const VARS = ["--pg-w", "--pg-mt", "--pg-mb", "--pg-ml", "--pg-mr", "--pg-fs", "--pg-lh", "--pg-font", "--pg-h", "--pg-gap", "--pg-after"] as const;
 /** The prototype's 26 px band between two sheets and the 6 pt after a paragraph (pages.js `applyCss`). */
 const GAP_PX = 26;
+/** Below this sheet width the band narrows with the page, down to a thin line of the canvas. */
+const FULL_WIDTH_PX = 640;
+const MIN_GAP_PX = 10;
 const PT_CM = 0.03528;
 const WAIT_MS = 250;
 
@@ -58,7 +61,7 @@ function openCoverData() {
 export function PagedSheet({ editor, format }: { editor: Editor | null; format: PageFormat }) {
   const [on, setOn] = useState(false);
   useEffect(() => { setOn(readPaged()); return watchPaged(setOn); }, []);
-  // The title page above the first page; null while the pages are not drawn (off, or the window too narrow).
+  // The title page above the first page; null while the pages are not drawn.
   const [cover, setCover] = useState<{ host: HTMLElement; data: Cover; editable: boolean } | null>(null);
 
   useEffect(() => {
@@ -81,8 +84,10 @@ export function PagedSheet({ editor, format }: { editor: Editor | null; format: 
     const plain = () => { delete sheet.dataset.paged; VARS.forEach((k) => sheet.style.removeProperty(k)); };
     const measure = () => {
       if (editor.isDestroyed) return;
+      // A narrow window keeps the pages, drawn smaller as Word's "page width" (Daniel 7. 12.): the type and the
+      // margins follow the width, so a line breaks where it breaks on a wide window; the band shrinks with them.
       const width = sheet.clientWidth;
-      if (width < MIN_WIDTH_PX) { plain(); setCover(null); draw({ breaks: [], pages: 0, align }); return; }
+      if (!(width > 0)) return;
       const { top, bottom, left, right } = format.margins;
       const px = width / PAGE_WIDTH_CM;
       const g = geometryOf(format, (width * (PAGE_WIDTH_CM - left - right)) / PAGE_WIDTH_CM);
@@ -97,7 +102,7 @@ export function PagedSheet({ editor, format }: { editor: Editor | null; format: 
       set("--pg-lh", String(g.lineHeight));
       set("--pg-font", g.font);
       set("--pg-h", `${g.textHeight}px`);
-      set("--pg-gap", `${GAP_PX}px`);
+      set("--pg-gap", `${Math.max(MIN_GAP_PX, Math.round(GAP_PX * Math.min(1, width / FULL_WIDTH_PX)))}px`);
       set("--pg-after", `${6 * PT_CM * px}px`);
       setCover({
         host, editable: editor.isEditable,
