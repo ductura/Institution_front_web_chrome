@@ -88,10 +88,12 @@ export function DateTimeInput({
     if (next === iso) return;
     shown.current = next;
     const el = carrier.current;
-    const nativeSet = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-    if (!el || !nativeSet) return;
-    nativeSet.call(el, next);
+    if (!el) return;
+    // Setting the value through the element updates React's own record of it, so React does not report the
+    // "input" event below a second time; the change is passed on here, once, with the real element as target.
+    el.value = next;
     el.dispatchEvent(new Event("input", { bubbles: true }));
+    onCarrier({ target: el, currentTarget: el, type: "change" } as unknown as ChangeEvent<HTMLInputElement>);
   };
   const onCarrier = (event: ChangeEvent<HTMLInputElement>) => {
     setHeld(event.target.value);
@@ -134,7 +136,6 @@ export function DateTimeInput({
       opener.current?.focus();
       return;
     }
-    // Date and time: the typed time stays. Without one only the date is filled in and the cursor goes to the field
     // Date and time: the typed time stays. Without one only the date is filled in and the cursor goes to the field
     // so that the time is typed (no invented 00:00); the form value stays empty until then.
     const typedTime = parseTime(text.replace(/^\s*\d{1,2}\.\s*\d{1,2}\.\s*\d{4}\.?/, "").replace(/^[\s,]+/, ""));

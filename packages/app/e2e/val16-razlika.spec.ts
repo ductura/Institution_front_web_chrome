@@ -28,7 +28,7 @@ const TEACHERS = [
   { personId: MEMBER, name: { givenName: "Petar", familyName: "Zamišljeni" } },
 ];
 const OTHER_DOC = "izmisljeni-rad-0003"; // the second mentored work of the scenario: not this mentor's to see
-const DEFENSE_LOCAL = "2026-12-15T10:30";
+const DEFENSE_LOCAL = "15. 12. 2026. 10:30"; // typed in the Croatian form of the date-time field
 const DEFENSE_ISO = "2026-12-15T09:30:00.000Z"; // 10:30 Zagreb (CET)
 
 type Role = "student" | "teacher" | "institution_admin";
