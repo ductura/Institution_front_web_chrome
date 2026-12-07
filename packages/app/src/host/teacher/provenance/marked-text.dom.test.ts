@@ -51,7 +51,12 @@ describe("PG-2 Karta podrijetla: the mounted map with the text of the work", () 
     expect(document.activeElement?.getAttribute("data-kind")).toBe("assistant_inserted");
     await act(async () => { button(host)?.click(); });
     expect(document.activeElement?.getAttribute("data-kind")).toBe("pasted_unknown");
-    expect(host.querySelectorAll("tbody tr")).toHaveLength(2);
+    const table = (caption: string) => [...host.querySelectorAll("table")].find((node) => node.querySelector("caption")?.textContent === caption);
+    expect(table(t.tableCaption)?.querySelectorAll("tbody tr")).toHaveLength(2);
+    // NF-NAS-1: the counts per kind are a table of their own, beside the marks; the typed row is off by default.
+    expect(host.querySelector("[data-origin-facts] h4")?.textContent).toBe(t.factsHeading);
+    expect([...table(t.factsCaption)?.querySelectorAll("tbody th") ?? []].map((cell) => cell.textContent))
+      .not.toContain(t.factKind("typed"));
   });
 
   it("turning „Podrijetlo teksta” off hides the words and turns the step off", async () => {
@@ -60,6 +65,17 @@ describe("PG-2 Karta podrijetla: the mounted map with the text of the work", () 
     await act(async () => { origin?.click(); });
     expect(host.querySelector("[data-map-text]")?.getAttribute("data-origin")).toBe("off");
     expect(button(host)?.disabled).toBe(true);
+  });
+
+  it("never shows a typed row in the counts, with „Napisano u Ducturi” on or „Podrijetlo teksta” off (D-127)", async () => {
+    const { host } = await mount(async () => ({ kind: "marked" as const }));
+    const ways = () => [...host.querySelectorAll("[data-origin-facts] tbody th")].map((cell) => cell.textContent);
+    await act(async () => { host.querySelector<HTMLInputElement>('input[data-sw="typed"]')?.click(); });
+    expect(host.querySelector("[data-map-text]")?.getAttribute("data-typed")).toBe("on");
+    expect(ways()).not.toContain(t.factKind("typed"));
+    expect(ways().length).toBeGreaterThan(0);
+    await act(async () => { host.querySelector<HTMLInputElement>('input[data-sw="origin"]')?.click(); });
+    expect(ways()).not.toContain(t.factKind("typed"));
   });
 
   // PG-2: a work whose only mark is the match with an answer of the Asistent still reads and shows its marked text.

@@ -5,7 +5,7 @@ import { Button, DataTable, Skeleton, type DataTableColumn } from "@ductura/ui";
 
 import { workPageStyles as styles } from "../n07/WorkPage";
 
-import { excerpt, nextMark, type Mark, type MarkedBlock, type Run } from "./marked-text";
+import { excerpt, nextMark, originFacts, type Mark, type MarkedBlock, type OriginFact, type Run } from "./marked-text";
 import { provenanceText as p } from "./messages.hr";
 import type { OriginKind } from "./origin";
 import { markedTextMessages as t } from "./text-messages.hr";
@@ -64,6 +64,7 @@ export default function MarkedText({ state, origin, typed, onRetry }: {
     <div data-marked-text={text.revision}>
       <h3>{t.heading}</h3>
       <p className="meta">{t.revision(text.revision)}</p>
+      <OriginFacts facts={originFacts(text)} />
       <div className={styles.acts}>
         <Button tone="secondary" onClick={step} disabled={!origin || text.marks.length === 0} data-next-mark>{t.next}</Button>
       </div>
@@ -76,6 +77,26 @@ export default function MarkedText({ state, origin, typed, onRetry }: {
       {text.skipped > 0 && <p className="note">{t.skipped(text.skipped)}</p>}
       <DataTable caption={t.tableCaption} columns={columns} rows={text.marks} rowKey={(mark) => String(mark.mark)} empty={t.tableEmpty} />
     </div>
+  );
+}
+
+/**
+ * NF-NAS-1 "Kako je tekst ušao, po zapisu": per recorded kind the number of ranges and their length in characters,
+ * in the fixed order of the closed list. Counts of the record only: no share, no total, no verdict. Typed text has no
+ * row at all (D-127); text without a record has no range count ("—").
+ */
+function OriginFacts({ facts }: { facts: readonly OriginFact[] }) {
+  const columns: DataTableColumn<OriginFact>[] = [
+    { id: "way", header: t.colWay, rowHeader: true, cell: (fact) => t.factKind(fact.kind) },
+    { id: "ranges", header: t.colRanges, numeric: true, cell: (fact) => fact.ranges ?? t.noCount },
+    { id: "characters", header: t.colCharacters, numeric: true, cell: (fact) => fact.characters },
+  ];
+  return (
+    <section data-origin-facts>
+      <h4>{t.factsHeading}</h4>
+      <p className="meta">{t.factsIntro}</p>
+      <DataTable caption={t.factsCaption} columns={columns} rows={facts} rowKey={(fact) => fact.kind ?? "none"} empty={t.factsEmpty} />
+    </section>
   );
 }
 
