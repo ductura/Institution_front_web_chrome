@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { pregledHr } from "./messages.hr";
 import { reviewDocOf } from "../../../../../../src/components/editor/review/model";
 import {
-  abbreviations, addTerm, chapterAt, frequentWords, listenText, loadTerms, MAX_TERMS, nextTermPlace, outlineFlags, outlineRows, removeTerm, saveTerms, scopeRange, termCount, WHOLE,
+  abbreviations, addTerm, chapterAt, frequentWords, listenText, loadTerms, MAX_TERMS, nextTermPlace, outlineFlags, outlineRows, removeTerm, saveTerms, scopeAndWholeCounts, scopeCounts, scopeRange, termCount, WHOLE,
 } from "./pregled-model";
 
 // WEB-2127: invented text only.
@@ -81,6 +81,24 @@ describe("Nacrt", () => {
   it("reads what is in scope, paragraph per line", () => {
     expect(listenText(doc, { kind: "chapter", index: 0 })).toBe("Uvod\nPrva rečenica uvoda. Druga rečenica uvoda.");
     expect(listenText(reviewDocOf([]), WHOLE)).toBe("");
+  });
+});
+
+describe("PERF-4: counters", () => {
+  const scopes = [WHOLE, { kind: "chapter" as const, index: 0 }, { kind: "chapter" as const, index: 1 }, { kind: "chapter" as const, index: 99 }];
+  it("counts the scope and the whole work in one pass, the same as scopeCounts of each", () => {
+    for (const scope of scopes) {
+      expect(scopeAndWholeCounts(doc, scope)).toEqual({ scope: scopeCounts(doc, scope), whole: scopeCounts(doc, WHOLE) });
+    }
+  });
+  it("stays right after a paragraph changes and keeps only the texts of the last pass", () => {
+    scopeAndWholeCounts(doc, WHOLE);
+    const edited = reviewDocOf([
+      { kind: "paragraph", text: "Prva rečenica uvoda. Druga rečenica uvoda." },
+      { kind: "paragraph", text: "Nova rečenica.", citations: 1 },
+    ]);
+    expect(scopeAndWholeCounts(edited, WHOLE).whole).toEqual(scopeCounts(edited, WHOLE));
+    expect(scopeAndWholeCounts(doc, WHOLE).whole).toEqual(scopeCounts(doc, WHOLE));
   });
 });
 

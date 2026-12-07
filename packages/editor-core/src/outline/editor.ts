@@ -52,6 +52,32 @@ function read(state: EditorState): Read {
   return { entries, positions, plan, blockCount: doc.childCount, current: currentHeading(headings, state.selection.from) };
 }
 
+/**
+ * What the snapshot depends on, read in one pass over the top-level blocks
+ * without deriving any numbering: the heading nodes (ProseMirror shares an
+ * unchanged node between documents, so identity means "not edited"), their
+ * block places, the block count and the heading holding the cursor.
+ */
+type Probe = { headings: PmNode[]; blocks: number[]; blockCount: number; current: number };
+
+function probeOutline(state: EditorState): Probe {
+  const headings: PmNode[] = [];
+  const blocks: number[] = [];
+  const positions: { pos: number }[] = [];
+  state.doc.forEach((node, offset, index) => {
+    if (node.type.name !== "heading") return;
+    headings.push(node);
+    blocks.push(index);
+    positions.push({ pos: offset });
+  });
+  return { headings, blocks, blockCount: state.doc.childCount, current: currentHeading(positions, state.selection.from) };
+}
+
+function sameProbe(a: Probe, b: Probe): boolean {
+  return a.blockCount === b.blockCount && a.current === b.current && a.headings.length === b.headings.length
+    && a.headings.every((h, i) => h === b.headings[i] && a.blocks[i] === b.blocks[i]);
+}
+
 /** The table of contents of `state`: entries, the current chapter and what can move. */
 export function tocSnapshot(state: EditorState, editable: boolean): TocSnapshot {
   const r = read(state);
@@ -181,11 +207,22 @@ export function createTocStore(editor: Editor | null): TocStore {
   if (!editor) return { subscribe: () => () => {}, getSnapshot: () => EMPTY_TOC };
   const take = () => (gone(editor) ? EMPTY_TOC : tocSnapshot(editor.state, editor.isEditable));
   let snapshot = take();
+  let probed = gone(editor) ? null : probeOutline(editor.state);
+  let probedEditable = editor.isEditable;
   const listeners = new Set<() => void>();
   // One editor subscription for all views: the snapshot is replaced once and
   // every view is told, so a second view never compares against a snapshot
   // the first one already took.
   const refresh = () => {
+    // Typing in a paragraph keeps every heading node (same object, same block
+    // place) and the chapter holding the cursor: nothing on screen can change,
+    // so the numbering is not derived again.
+    if (!gone(editor)) {
+      const now = probeOutline(editor.state);
+      if (probed && probedEditable === editor.isEditable && sameProbe(probed, now)) return;
+      probed = now;
+      probedEditable = editor.isEditable;
+    } else probed = null;
     const next = take();
     if (sameToc(snapshot, next)) return;
     snapshot = next;

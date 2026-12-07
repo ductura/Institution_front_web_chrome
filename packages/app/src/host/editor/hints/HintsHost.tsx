@@ -7,8 +7,6 @@
 // MarksHost; it only draws, and the text changes only when the student picks an action.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, Popover } from "@ductura/ui";
-import { Decoration, DecorationSet } from "@tiptap/pm/view";
-import { Plugin, PluginKey, type EditorState } from "@tiptap/pm/state";
 
 import { useLocalEditor } from "../../../../../../src/components/editor/LocalDocument.tsx";
 import { requestPanel } from "../../../../../../src/components/editor/layout-prefs/open-panel.ts";
@@ -16,46 +14,15 @@ import { requestCiteAtCaret } from "../../../../../../src/components/editor/trig
 import { HELP_CHANGED, readHelp, settingsKey, type HelpSettings } from "../../../../../../src/components/editor/help/preferences.ts";
 import { loadTerms } from "../right/pregled-model";
 import { requestPregledView } from "../right/pregled-view";
-import { findHints, hintsAt, replacementFor, type Hint, type HintKind } from "./hints-model";
+import { hintsAt, replacementFor, type Hint } from "./hints-model";
+import { adviceRanges, hintsPlugin, KEY, REFRESH, type Read } from "./hints-plugin";
 import { enabledHints, readTransOk, transOkKey } from "./hints-store";
 import { hintsHr as t } from "./messages.hr";
 import styles from "./Hints.module.css";
 
-const KEY = new PluginKey<{ hints: Hint[]; set: DecorationSet }>("ductusHints");
-const REFRESH = "ductusHintsRefresh";
-
-type Editor = NonNullable<ReturnType<typeof useLocalEditor>>;
-
-/**
- * ED-CIJELI (r.519, prototype text2.js KINDS level 3): the sentences marked "Tvrdnja traži izvor" and "Duga rečenica",
- * for the list "Na ovom mjestu" of MarksHost. Empty while the work cannot be written or before the hints plugin is on.
- */
-export function adviceRanges(state: EditorState): { kind: "claim" | "long"; from: number; to: number }[] {
-  const hints = KEY.getState(state)?.hints ?? [];
-  return hints.flatMap((h) => (h.kind === "claim" || h.kind === "long" ? [{ kind: h.kind, from: h.from, to: h.to }] : []));
-}
-type Read = { enabled: ReadonlySet<HintKind>; glossary: ReturnType<typeof loadTerms>; transOk: ReadonlySet<string> };
+export { adviceRanges };
 
 const storage = (): Storage | null => { try { return typeof window === "undefined" ? null : window.localStorage; } catch { return null; } };
-
-function compute(state: EditorState, read: () => Read) {
-  const hints = findHints(state.doc, read());
-  const set = DecorationSet.create(state.doc, hints.map((h) => Decoration.inline(h.from, h.to, { class: styles.hint ?? "hint", "data-hint": h.kind })));
-  return { hints, set };
-}
-
-function hintsPlugin(read: () => Read, editable: () => boolean) {
-  return new Plugin({
-    key: KEY,
-    state: {
-      init: (_, state) => compute(state, read),
-      apply: (tr, value, _old, state) => (tr.docChanged || tr.getMeta(REFRESH) ? compute(state, read) : value),
-    },
-    props: {
-      decorations(state) { return editable() ? KEY.getState(state)?.set ?? null : null; },
-    },
-  });
-}
 
 type Pick = { rect: { left: number; right: number; top: number; bottom: number }; hint: Hint };
 

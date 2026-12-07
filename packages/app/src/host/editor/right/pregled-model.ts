@@ -201,7 +201,32 @@ export function scopeCounts(doc: ReviewDoc, scope: PregledScope): ScopeCounts {
   return { words, characters, citations };
 }
 
-export type RangeStanding = "under" | "within" | "over";
+// Words and characters per paragraph text. Each pass keeps only the texts it met, so the cache cannot outgrow the work;
+// a keystroke changes one paragraph and the rest of the work is read from here instead of being cleaned and counted again.
+let blockCache = new Map<string, { readonly words: number; readonly characters: number }>();
+
+/** The counts of the scope and of the whole work in one pass over the blocks (same numbers as `scopeCounts` of each). */
+export function scopeAndWholeCounts(doc: ReviewDoc, scope: PregledScope): { readonly scope: ScopeCounts; readonly whole: ScopeCounts } {
+  const { first, end } = scopeRange(doc, scope);
+  const seen = new Map<string, { readonly words: number; readonly characters: number }>();
+  const total = { words: 0, characters: 0, citations: 0 };
+  const inScope = { words: 0, characters: 0, citations: 0 };
+  doc.blocks.forEach((block, index) => {
+    if (block.kind !== "paragraph") return;
+    let own = seen.get(block.text) ?? blockCache.get(block.text);
+    if (!own) {
+      const text = clean(block.text);
+      own = { words: wordCount(text), characters: text.length };
+    }
+    seen.set(block.text, own);
+    total.words += own.words; total.characters += own.characters; total.citations += block.citations;
+    if (index >= first && index < end) { inScope.words += own.words; inScope.characters += own.characters; inScope.citations += block.citations; }
+  });
+  blockCache = seen;
+  return { scope: scope.kind === "work" ? total : inScope, whole: total };
+}
+
+export type RangeStanding ="under" | "within" | "over";
 
 /** Words against the range; null while neither limit is known. */
 export function rangeStanding(words: number, range: { readonly min: number | null; readonly max: number | null } | null): RangeStanding | null {
