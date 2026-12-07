@@ -30,8 +30,9 @@ import { ChangesSinceSend, WorkDigestButton } from "./WorkDigest";
 import { countersHr as c, pregledHr as t, thousands } from "./messages.hr";
 import { consistency, nextUse, numbersWithoutSource, quotations, repeatedWords, seams, sentenceStarts } from "./pregled-tools";
 import nacrt from "./Nacrt.module.css";
+import { useSettledValue, ViewShownContext } from "./use-settled-value";
 import {
-  abbreviations, addTerm, chapterAt, rangeStanding, scopeCounts, frequentWords, listenText, loadTerms, nextTermPlace, outlineRows, removeTerm, saveTerms, termCounts,
+  abbreviations, addTerm, chapterAt, rangeStanding, scopeAndWholeCounts, frequentWords, listenText, loadTerms, nextTermPlace, outlineRows, removeTerm, saveTerms, termCounts,
   WHOLE, MAX_DEFINITION_LENGTH, MAX_TERM_LENGTH, type PregledScope, type Term, type TermStorage,
 } from "./pregled-model";
 import { blockTextAt, sentenceShape } from "./sentence-shape";
@@ -65,7 +66,7 @@ export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds
   useEffect(() => onPregledWholeWork(() => setWholeWork(true)), []);
   const snapshot = useEditorSnapshot(editor);
   const doc = useMemo(() => (snapshot ? readReviewDoc(snapshot.doc) : null), [snapshot?.doc]); // eslint-disable-line react-hooks/exhaustive-deps
-  const uputeCard = upute === undefined ? null : <div data-upute-view="" hidden={view !== "upute"}>{upute}</div>;
+  const uputeCard = upute === undefined ? null : <div data-upute-view="" hidden={view !== "upute"}><ViewShownContext.Provider value={view === "upute"}>{upute}</ViewShownContext.Provider></div>;
   if (!editor || !snapshot || !doc) return <><p role="status">{t.unavailable}</p>{uputeCard}</>;
 
   const here = chapterAt(doc, snapshot.from);
@@ -106,7 +107,7 @@ export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds
         {assignmentId !== undefined && <QuoteCheck editor={editor} pmDoc={snapshot.doc} assignmentId={assignmentId} />}
       </>}
       {view === "pocetak" && <details><summary>{t.allTools}</summary>{chooser}</details>}
-      {!own && <details data-pregled-counters-fold=""><summary>{c.title}</summary><Counters doc={doc} scope={scope} wordRange={wordRange} /></details>}
+      {!own && <CountersFold doc={doc} scope={scope} wordRange={wordRange} />}
     </section>
   );
 }
@@ -414,10 +415,24 @@ function Navodi({ editor, doc, scope }: ToolProps) {
   );
 }
 
+/** The folded "Brojači": its content is built only while the fold is open, since the summary line is the title alone. */
+function CountersFold({ doc, scope, wordRange }: { doc: ReviewDoc; scope: PregledScope; wordRange: { readonly min: number | null; readonly max: number | null } | null }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <details data-pregled-counters-fold="" onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary>{c.title}</summary>
+      {open && <Counters doc={doc} scope={scope} wordRange={wordRange} />}
+    </details>
+  );
+}
+
+/** How long the work rests before the counters and the first screen of Pregled read it again (PERF-4). */
+const ANALYSIS_REST_MS = 500;
+
 /** ED-CIJELI plan step 7: words, characters and citations of the scope, and the whole work against the assignment's range. */
-function Counters({ doc, scope, wordRange }: { doc: ReviewDoc; scope: PregledScope; wordRange: { readonly min: number | null; readonly max: number | null } | null }) {
-  const counts = scopeCounts(doc, scope);
-  const whole = scope.kind === "work" ? counts : scopeCounts(doc, WHOLE);
+function Counters({ doc: live, scope, wordRange }: { doc: ReviewDoc; scope: PregledScope; wordRange: { readonly min: number | null; readonly max: number | null } | null }) {
+  const doc = useSettledValue(live, ANALYSIS_REST_MS);
+  const { scope: counts, whole } = useMemo(() => scopeAndWholeCounts(doc, scope), [doc, scope]);
   const standing = rangeStanding(whole.words, wordRange);
   const limit = standing === "under" ? (wordRange?.min ?? 0) - whole.words : standing === "over" ? whole.words - (wordRange?.max ?? 0) : 0;
   const target = wordRange === null ? null : wordRangeHr(wordRange);
@@ -442,16 +457,18 @@ function Counters({ doc, scope, wordRange }: { doc: ReviewDoc; scope: PregledSco
  * Counts come from the same functions the sub views use; nothing is sent anywhere.
  */
 function Pocetak({ doc, scope, onOpen, wordRange }: { doc: ReviewDoc; scope: PregledScope; onOpen: (view: View) => void; wordRange: { readonly min: number | null; readonly max: number | null } | null }) {
+  // The counts walk the whole work: they read it once it rests, not per keystroke (PERF-4).
+  const settled = useSettledValue(doc, ANALYSIS_REST_MS);
   const tools = useMemo(() => {
-    const q = quotations(doc, scope);
+    const q = quotations(settled, scope);
     const rows: Array<[View, number]> = [
-      ["ponavljanja", sentenceStarts(doc, scope).length + repeatedWords(doc, scope).length],
-      ["dosljednost", consistency(doc, scope).mixed.length],
-      ["brojke", numbersWithoutSource(doc, scope).length],
+      ["ponavljanja", sentenceStarts(settled, scope).length + repeatedWords(settled, scope).length],
+      ["dosljednost", consistency(settled, scope).mixed.length],
+      ["brojke", numbersWithoutSource(settled, scope).length],
       ["navodi", q.long.length],
     ];
     return rows.sort((x, y) => y[1] - x[1]);
-  }, [doc, scope]);
+  }, [settled, scope]);
   const found = tools.filter(([, n]) => n > 0);
   const clear = tools.filter(([, n]) => n === 0);
   const item = (id: View, n: number | null, note?: string) => (

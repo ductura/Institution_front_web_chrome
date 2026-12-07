@@ -12,6 +12,7 @@ import { COUNTER_KIND, counterButtons, countsOf, sendRows, waiting, type Counter
 import { toolbarBehaviourHr as hr } from "./messages.hr";
 import { anchorBox } from "./toolbar-fit";
 import { toolbarGlyph } from "./ToolbarGlyph";
+import { trailingDebounce } from "../trailing-debounce";
 import styles from "./ToolbarBehaviour.module.css";
 
 const NONE: Counts = { cntHole: 0, cntCmt: 0, cntSrc: 0 };
@@ -33,9 +34,11 @@ function useCounts(editor: Editor | null): Counts {
       const next = countsOf(placesOf(editor));
       startTransition(() => setCounts((was) => (JSON.stringify(was) === JSON.stringify(next) ? was : next)));
     };
+    // The places are found over the whole document: after the first transaction they are read once per pause.
+    const settled = trailingDebounce(read);
     read();
-    editor.on("transaction", read);
-    return () => { editor.off("transaction", read); };
+    editor.on("transaction", settled.run);
+    return () => { editor.off("transaction", settled.run); settled.cancel(); };
   }, [editor]);
   return counts;
 }

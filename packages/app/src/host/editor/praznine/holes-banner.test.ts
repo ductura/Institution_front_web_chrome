@@ -46,6 +46,21 @@ describe("HolesBanner", () => {
     expect(mount!.querySelector("[data-holes-banner]")).toBeNull();
   });
 
+  it("settles to the right count after a burst of edits (PERF-4: the count is read once per pause)", async () => {
+    await render("Samo [?] ovdje.");
+    expect(mount!.textContent).toContain("1 mjesto");
+    vi.useFakeTimers();
+    try {
+      // The first update is read at once; the later ones in the same window wait for the pause.
+      await act(async () => { current!.commands.setContent("Jedno [?] i [?] i [izvor]."); });
+      expect(mount!.textContent).toContain("3 mjesta");
+      await act(async () => { current!.commands.setContent("Dva [?] i [?]."); });
+      expect(mount!.textContent).toContain("3 mjesta");
+      await act(async () => { vi.advanceTimersByTime(300); });
+      expect(mount!.textContent).toContain("2 mjesta");
+    } finally { vi.useRealTimers(); }
+  });
+
   it("says mjesto for one and hides for a work that cannot be edited", async () => {
     expect(placesWord(1)).toBe("mjesto");
     expect(placesWord(5)).toBe("mjesta");

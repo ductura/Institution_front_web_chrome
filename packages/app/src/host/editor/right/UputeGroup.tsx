@@ -4,7 +4,7 @@
 // panel. "Zadatak" (the teacher's instructions and the rubric), "Provjere u tekstu" (how many findings block the
 // submission, with a way to the Pregled checks) and "Pravila". Its tab count is the number of blocking findings.
 import { Button } from "@ductura/ui";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { useLocalEditor } from "@/components/editor/LocalDocument";
 import { useSettledDoc } from "@/components/editor/use-editor-read";
 
@@ -19,6 +19,7 @@ import { runChecks } from "../../../../../../src/components/editor/review/checks
 import { readIgnored, splitIgnored } from "../../../../../../src/components/editor/review/ignored";
 import { readReviewDoc } from "../../../../../../src/components/editor/review/model";
 import { requestPregledView } from "./pregled-view";
+import { HIDDEN_VIEW_DELAY_MS, useSettledValue, ViewShownContext } from "./use-settled-value";
 import { summaryLine, uputeHr as t, uputeSummary } from "./upute-model";
 
 type Editor = NonNullable<ReturnType<typeof useLocalEditor>>;
@@ -43,7 +44,9 @@ export function UputeGroup({ editor, assignmentId, documentId, task, wordRange =
     return () => { live = false; };
   }, [assignmentId]);
   // The checks run over the whole work: read again once typing pauses (Daniel 7. 12.: letters lagged).
-  const doc = useSettledDoc(editor);
+  // While the card is folded away only its tab count is shown: the work is read again after a long rest, not per pause (PERF-4).
+  const shown = useContext(ViewShownContext);
+  const doc = useSettledValue(useSettledDoc(editor), shown ? 0 : HIDDEN_VIEW_DELAY_MS);
   const summary = useMemo(() => {
     if (!doc) return null;
     const { open } = splitIgnored(runChecks(readReviewDoc(doc), ids, { wordRange }), readIgnored(storage(), documentId));
