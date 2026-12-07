@@ -59,14 +59,14 @@ test("the first work opens the guide by itself, focus on its heading; Natrag and
   await server(page);
   await open(page);
   await expect(guide(page)).toBeVisible();
-  await expect(guide(page)).toContainText("Oko 2 minute · Prvi koraci · 1 od 3");
-  await expect(guide(page)).not.toContainText("Prvi koraci su u izborniku Prikaz, ako ih želite pogledati.");
+  await expect(guide(page)).toContainText("Oko 2 minute Prvi koraci 1 od 3");
+await expect(guide(page)).not.toContainText("Prvi koraci su u izborniku Prikaz, ako ih želite pogledati.");
   await expect(guide(page).getByRole("heading", { name: "Navod s @" })).toBeFocused();
   await expect(guide(page).getByRole("button", { name: "Natrag" })).toHaveCount(0);
   await guide(page).getByRole("button", { name: "Dalje" }).click();
-  await expect(guide(page)).toContainText("Prvi koraci · 2 od 3");
+  await expect(guide(page)).toContainText("Prvi koraci 2 od 3");
   await guide(page).getByRole("button", { name: "Natrag" }).click();
-  await expect(guide(page)).toContainText("Prvi koraci · 1 od 3");
+  await expect(guide(page)).toContainText("Prvi koraci 1 od 3");
 });
 
 test("a student already writing gets the short notice beside the sheet; 'Pokaži vodič' opens the guide", async ({ page }) => {
@@ -74,14 +74,14 @@ test("a student already writing gets the short notice beside the sheet; 'Pokaži
   await openWriting(page);
   await expect(guide(page)).toBeVisible();
   await expect(guide(page)).toContainText("Prvi koraci su u izborniku Prikaz, ako ih želite pogledati.");
-  await expect(guide(page)).not.toContainText("Prvi koraci · 1 od 3");
+  await expect(guide(page)).not.toContainText("Prvi koraci 1 od 3");
   await expect(guide(page).getByRole("heading", { name: "Prvi koraci" })).not.toBeFocused();
   const box = await guide(page).boundingBox();
   expect(box!.width).toBeLessThanOrEqual(30 * 16);
   expect(box!.height).toBeLessThan(220);
   await guide(page).getByRole("button", { name: "Pokaži vodič" }).click();
   await expect(guide(page).getByRole("heading", { name: "Navod s @" })).toBeFocused();
-  await expect(guide(page)).toContainText("Oko 2 minute · Prvi koraci · 1 od 3");
+  await expect(guide(page)).toContainText("Oko 2 minute Prvi koraci 1 od 3");
 });
 
 test("left open or closed with Esc, the guide comes back with the next visit", async ({ page }) => {

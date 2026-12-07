@@ -198,7 +198,7 @@ export function ChapterPanel({ workId }: { workId: string }) {
     </div>
   );
   const wordsRow = (
-    <div className={styles.rwords}><ChapterLength words={words} target={goal} />{citeCount !== null && ` · ${t.chapter.cites(citeCount)}`}</div>
+    <div className={styles.rwords}><ChapterLength words={words} target={goal} />{citeCount !== null && `, ${t.chapter.cites(citeCount)}`}</div>
   );
   // "U redu": what is right about the chapter (known only while the sheet is open, when its notes are read).
   const good: string[] = [];

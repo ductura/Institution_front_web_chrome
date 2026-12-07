@@ -11,7 +11,7 @@ import StatusBar, { scopeLine, scopeText, scopeSaid, scopeStanding, shownSaveSta
 // shows the other tab's block instead of any state (A-12), and claims nothing
 // while no journal is open.
 // The prototype's own texts (app.js renderStatus, features.js).
-const BLOCKED_PROTO = "Otvoreno u drugoj kartici · samo čitanje";
+const BLOCKED_PROTO = "Otvoreno u drugoj kartici, samo čitanje";
 const STATES = Object.keys(SAVE_STATES) as SaveStateName[];
 const render = (save: StatusSave | null) => renderToStaticMarkup(createElement(StatusBar, { save }));
 
@@ -30,10 +30,10 @@ describe("shownSaveState", () => {
 });
 
 describe("scopeText (one element, as the prototype writes it)", () => {
-  it("joins count, pages and standing with the prototype's middle dots", () => {
-    expect(scopeText(140, { min: 2000, max: 2500 })).toBe("140 / 2000 do 2500 riječi · ≈ 1 str. · još 1.860 do donje granice");
-    expect(scopeText(2600, { min: 2000, max: 2500 })).toBe("2600 / 2000 do 2500 riječi · ≈ 8 str. · iznad gornje granice za 100");
-    expect(scopeText(10, null)).toBe("10 riječi · ≈ 1 str.");
+  it("joins count, pages and standing with commas", () => {
+    expect(scopeText(140, { min: 2000, max: 2500 })).toBe("140 / 2000 do 2500 riječi, ≈ 1 str., još 1.860 do donje granice");
+    expect(scopeText(2600, { min: 2000, max: 2500 })).toBe("2600 / 2000 do 2500 riječi, ≈ 8 str., iznad gornje granice za 100");
+    expect(scopeText(10, null)).toBe("10 riječi, ≈ 1 str.");
     expect(scopeText(null, null)).toBeNull();
   });
 });
@@ -169,8 +169,8 @@ describe("scopeLine", () => {
 
   it("grows with the count the bar is given", () => {
     const range = { min: 1200, max: 1600 };
-    expect(render2({ words: 0, range })).toContain("<span>0 / 1200 do 1600 riječi · ≈ 1 str. · još 1.200 do donje granice</span>");
-    expect(render2({ words: 1201, range })).toContain("<span>1201 / 1200 do 1600 riječi · ≈ 4 str. · unutar opsega</span>");
+    expect(render2({ words: 0, range })).toContain("<span>0 / 1200 do 1600 riječi, ≈ 1 str., još 1.200 do donje granice</span>");
+    expect(render2({ words: 1201, range })).toContain("<span>1201 / 1200 do 1600 riječi, ≈ 4 str., unutar opsega</span>");
   });
 
   it("says read only for a submitted work, never a save state", () => {

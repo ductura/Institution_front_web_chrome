@@ -100,19 +100,23 @@ type Insert = ((sent: string, answer: Message, parts: readonly ProofreadPart[], 
 function Conversation({ kept, read, open, attach, readOnly, insert }: { kept: Kept; read: ConversationRead | undefined; open: boolean; attach: AttachView; readOnly: boolean; insert: Insert }) {
   const messages = read?.kind === "ok" ? read.messages : [];
   const exchanges = exchangesOf(messages);
-  const state = attach.attached === null ? "" : ` · ${attach.attached ? t.attach.attached : t.attach.notAttached}`;
+  const meta = [
+    purposeLabel(kept.purposeKey),
+    ...(read?.kind === "ok" ? [t.questions(exchanges.length)] : []),
+    ...(attach.attached === null ? [] : [attach.attached ? t.attach.attached : t.attach.notAttached]),
+  ].join(", ");
   return (
     <details className={styles.cv} open={open} data-conversation={kept.id} data-attached={attach.attached ?? undefined}>
       <summary>
         <b>{read === undefined ? t.loadingConversation : read.kind === "ok" ? titleOf(messages) : t.unreadable}</b>{" "}
-        <span className={styles.muted}>· {purposeLabel(kept.purposeKey)}{read?.kind === "ok" ? ` · ${t.questions(exchanges.length)}` : ""}{state}</span>
+        <span className={styles.muted}>({meta})</span>
       </summary>
       {read?.kind === "ok" ? exchanges.map((e, i) => (
         <div key={e.question.seq}>
-          <div className={styles.m}><b>{t.you} · {clockOf(e.question.at)}</b>{e.question.text}</div>
+          <div className={styles.m}><b>{t.you} u {clockOf(e.question.at)}</b>{e.question.text}</div>
           {e.answer === null
             ? <div className={`${styles.m} ${styles.a}`}><b>{t.assistant}</b>{t.noAnswer}</div>
-            : <div className={`${styles.m} ${styles.a}`}><b>{t.assistant} · {clockOf(e.answer.at)}</b>{kept.purposeKey === PROOFREADING_PURPOSE && i === 0
+            : <div className={`${styles.m} ${styles.a}`}><b>{t.assistant} u {clockOf(e.answer.at)}</b>{kept.purposeKey === PROOFREADING_PURPOSE && i === 0
               ? <ProofreadAnswer sent={withoutQuickPrompts(e.question.text)} answer={e.answer.text} readOnly={readOnly}
                 onInsert={insert === null ? undefined : (parts, decisions) => insert(withoutQuickPrompts(e.question.text), e.answer!, parts, decisions)} />
               : e.answer.text}</div>}

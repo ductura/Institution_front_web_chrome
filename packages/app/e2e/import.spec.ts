@@ -72,7 +72,7 @@ for (const { width, theme } of [{ width: 1280, theme: "dark" as const }, { width
       await dialog.getByLabel("Datoteka (.docx ili .pdf, do 2 MB)").setInputFiles(file("izmisljeni-rad.docx"));
       await press(page, "Pregledaj uvoz");
       await expect(dialog.getByRole("heading", { name: "Pregled uvoza" })).toBeVisible();
-      await expect(dialog.getByText("izmisljeni-rad.docx · 6 riječi")).toBeVisible();
+      await expect(dialog.getByText("izmisljeni-rad.docx, 6 riječi")).toBeVisible();
       await expect(dialog.getByRole("status")).toHaveText("Pregled čeka Vašu potvrdu. Ništa nije dodano u rad.");
       await expect(page.locator(".ProseMirror").first()).not.toContainText("Izmišljeni uvezeni odlomak");
       await axe(page, info, `import-preview-${width}-${theme}`);

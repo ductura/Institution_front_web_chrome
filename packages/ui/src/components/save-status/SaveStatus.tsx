@@ -23,6 +23,6 @@ export function SaveStatus({ state, blocked, online = true, waiting, live = true
 }) {
   const original = saveStateContent(state, blocked);
   const label = (!blocked && Object.hasOwn(LABELS, state) ? LABELS[state] : undefined) ?? original.text;
-  const shown = online ? label : [saveStatusHr.offline, label, ...(waiting ? [waiting] : [])].join(" · ");
+  const shown = online ? label : [saveStatusHr.offline, label.charAt(0).toLocaleLowerCase("hr") + label.slice(1), ...(waiting ? [waiting] : [])].join(", ");
   return <SaveState state={state} blocked={blocked} label={shown} live={live} />;
 }

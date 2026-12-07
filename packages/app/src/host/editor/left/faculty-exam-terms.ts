@@ -106,10 +106,10 @@ export const MESSAGES = {
   },
 } as const;
 
-/** "Zimski ispitni predrok · 18.–22. 1. 2027.", or "… · od 18. 1. 2027.; završetak nije evidentiran" for a legacy period without an end. */
+/** "Zimski ispitni predrok, 18.–22. 1. 2027.", or "…, od 18. 1. 2027.; završetak nije evidentiran" for a legacy period without an end. */
 export function termLine(term: { name: string; startsOn: string; endsOn: string | null }, lang: Lang): string {
   const t = MESSAGES[lang];
   return term.endsOn === null
-    ? `${term.name} · ${t.from} ${dayText(term.startsOn, lang)}; ${t.unknownEnd}`
-    : `${term.name} · ${rangeText(term.startsOn, term.endsOn, lang)}`;
+    ? `${term.name}, ${t.from} ${dayText(term.startsOn, lang)}; ${t.unknownEnd}`
+    : `${term.name}, ${rangeText(term.startsOn, term.endsOn, lang)}`;
 }

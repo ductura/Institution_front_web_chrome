@@ -14,9 +14,9 @@ function Term({ term, lang }: { term: ExamTerm; lang: Lang }) {
     <li data-exam-term={term.state}>
       <p>
         <strong>{termLine(term, lang)}</strong>
-        {" · "}{term.state === "current" ? t.current : t.upcoming}
-        {term.kind !== null && <> · {t.kind[term.kind]}</>}
-        {" · "}<a href={term.sourceUrl} target="_blank" rel="noopener noreferrer" aria-label={t.sourceOf(term.name)}>{t.source}</a>
+        {", "}{term.state === "current" ? t.current : t.upcoming}
+        {term.kind !== null && <>, {t.kind[term.kind]}</>}
+        {", "}<a href={term.sourceUrl} target="_blank" rel="noopener noreferrer" aria-label={t.sourceOf(term.name)}>{t.source}</a>
       </p>
       {term.scopeNote !== null && <p className={styles.muted}>{term.scopeNote}</p>}
       {term.writtenWindows.length > 0 && (
@@ -25,8 +25,8 @@ function Term({ term, lang }: { term: ExamTerm; lang: Lang }) {
           <ul className={styles.list}>
             {term.writtenWindows.map((w) => (
               <li key={`${w.startsOn}:${w.name}`} data-written-window={w.state}>
-                {termLine(w, lang)} · {w.state === "current" ? t.current : t.upcoming} · <a href={w.sourceUrl} target="_blank" rel="noopener noreferrer" aria-label={t.sourceOf(w.name)}>{t.source}</a>
-                {w.scopeNote !== null && <span className={styles.muted}> · {w.scopeNote}</span>}
+                {termLine(w, lang)}, {w.state === "current" ? t.current : t.upcoming}, <a href={w.sourceUrl} target="_blank" rel="noopener noreferrer" aria-label={t.sourceOf(w.name)}>{t.source}</a>
+                {w.scopeNote !== null && <span className={styles.muted}>, {w.scopeNote}</span>}
               </li>
             ))}
           </ul>

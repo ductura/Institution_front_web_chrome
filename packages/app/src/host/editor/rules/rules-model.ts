@@ -133,7 +133,9 @@ export function countsOf(items: readonly RuleItem[], ticked: Readonly<Record<str
 
 export function cardLine(items: readonly RuleItem[], ticked: Readonly<Record<string, boolean>>): string {
   const { todo, manualOpen, ok } = countsOf(items, ticked);
-  const parts = [todo > 0 ? fill(t.card.todo, { n: todo }) : t.card.allDone];
+  if (todo === 0 && manualOpen === 0) return t.card.allDone;
+  const parts: string[] = [];
+  if (todo > 0) parts.push(fill(t.card.todo, { n: todo }));
   if (manualOpen > 0) parts.push(fill(t.card.manual, { n: manualOpen }));
   if (ok > 0) parts.push(fill(t.card.ok, { n: ok }));
   return parts.join(", ");

@@ -31,17 +31,17 @@ describe("overview", () => {
     expect(rows.map((r) => [r.label, r.cites, r.fresh])).toEqual([
       ["Autor i Drugi (2019)", 1, false], ["Izmišljena (2015)", 2, false], ["ZZP (2021)", 0, false],
     ]);
-    expect(overviewSummary(rows, null)).toBe("3 izvora · citirano 2 · mentor još nije označio pregled");
+    expect(overviewSummary(rows, null)).toBe("3 izvora, citirano 2, mentor još nije označio pregled");
   });
   it("marks the sources added after the review as new", () => {
     const seen = { when: "20. 11. 2026.", ids: [A, B] };
     const rows = overviewRows(lit, seen);
     expect(rows.filter((r) => r.fresh).map((r) => r.id)).toEqual([C]);
-    expect(overviewSummary(rows, seen)).toBe("3 izvora · citirano 2 · novo od pregleda 20. 11. 2026.: 1");
+    expect(overviewSummary(rows, seen)).toBe("3 izvora, citirano 2, novo od pregleda 20. 11. 2026.: 1");
   });
   it("uses the singular for one source", () => {
     expect(overviewSummary(overviewRows(literatureOf({ ...DOC, sources: DOC.sources.slice(0, 1) }), null), null))
-      .toBe("1 izvor · citirano 1 · mentor još nije označio pregled");
+      .toBe("1 izvor, citirano 1, mentor još nije označio pregled");
   });
 });
 

@@ -27,8 +27,8 @@ const ASSIGNMENT_TITLE = 'Seminarski rad: kućno kompostiranje';
 const SYNCING = 'Sprema se';
 const SYNCED = 'Spremljeno na poslužitelju';
 const LOCAL = 'Spremljeno na uređaju';
-const OFFLINE = 'Izvan mreže · Spremljeno na uređaju';
-const BLOCKED = 'Otvoreno u drugoj kartici · samo čitanje';
+const OFFLINE = 'Izvan mreže, spremljeno na uređaju';
+const BLOCKED = 'Otvoreno u drugoj kartici, samo čitanje';
 
 /** The seed assignment's id, read from student.assignments.get, never hard-coded. */
 async function seedAssignmentId(page: Page) {

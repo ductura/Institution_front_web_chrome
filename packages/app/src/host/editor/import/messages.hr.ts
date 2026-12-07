@@ -8,7 +8,7 @@ export const importHostHr = {
   run: "Pregledaj uvoz",
   reading: "Čitam datoteku…",
   previewHeading: "Pregled uvoza",
-  previewMeta: (name: string, words: number) => `${name} · ${words.toLocaleString("hr-HR")} riječi`,
+  previewMeta: (name: string, words: number) => `${name}, ${words.toLocaleString("hr-HR")} riječi`,
   docxReview: {
     present: "Prepoznato u DOCX pregledu",
     omitted: "Izostavljeno ili preneseno u pojednostavljenom obliku",
