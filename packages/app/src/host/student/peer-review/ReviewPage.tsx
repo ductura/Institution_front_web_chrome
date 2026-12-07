@@ -91,9 +91,9 @@ export default function ReviewPage({ assignmentId, taskId, call = defaultCall }:
   return (
     <div className="page">
       {back}{head}
-      <Marks />
       {note !== null && (note.tone === "alert" ? <p role="alert">{note.text}</p> : <p role="status">{note.text}</p>)}
       <Card level={2} title={t.work.textTitle}>
+        <Marks />
         <div data-testid="anonymous-work">
           {work.document.blocks.length === 0 && <p>{t.work.emptyDocument}</p>}
           {grouped(work.document.blocks).map((item, i) => {
