@@ -32,7 +32,7 @@ function MetricsView({ data }: { data: PilotMetricsData }) {
   const max = Math.max(1, ...visible.map((row) => row.value));
   return (
     <Card title={t.overview} level={2}>
-      <p>{t.asOf} · <time dateTime={data.asOf}>{date.format(new Date(data.asOf))}</time></p>
+      <p>{t.asOf}: <time dateTime={data.asOf}>{date.format(new Date(data.asOf))}</time></p>
       {rows.some((row) => row.value === null) && <p>{t.hiddenNote.replace("{minimum}", String(data.minimumGroup))}</p>}
       <DataTable caption={t.table} columns={columns} rows={rows} rowKey={(row) => row.id} empty={t.noMeasures} />
       {visible.length > 0 ? (

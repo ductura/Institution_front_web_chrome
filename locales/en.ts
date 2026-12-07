@@ -105,7 +105,7 @@ const en = {
     howItWorksLink: "How it works",
     tryEditorLink: "Try the editor",
     forWhomLink: "Who it is for",
-    eyebrow: "Writing log · seminar papers and theses",
+    eyebrow: "Writing log for seminar papers and theses",
     title: "The work is visible",
     titleAccent: "as it takes shape.",
     intro: `The student writes, and the teacher follows how the work takes shape and comments next to paragraphs. ${APP_NAME} does not assess authorship or AI use, and before you start you see what the teacher sees and from when.`,

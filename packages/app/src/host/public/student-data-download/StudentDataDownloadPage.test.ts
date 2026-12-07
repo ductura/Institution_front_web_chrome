@@ -18,6 +18,8 @@ describe("StudentDataDownloadPage", () => {
         createElement(StudentDataDownloadPage, { token: TOKEN, download, save: vi.fn<Save>() })),
     );
     expect(html).toContain("<h1>Izvoz mojih podataka</h1>");
+    // DIZ-POPR-TEKST: the title is shown once, as the h1; the region only carries it as its name.
+    expect(html.split(">Izvoz mojih podataka<")).toHaveLength(2);
     expect(html).toContain("Preuzmi izvoz");
     expect(download).not.toHaveBeenCalled();
   });

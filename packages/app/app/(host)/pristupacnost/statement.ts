@@ -66,7 +66,8 @@ export const statementHr = {
   },
   preparation: {
     heading: "Priprema ove izjave",
-    prepared: "Izjava je sastavljena {date}.",
+    // The Croatian date already ends with a dot ("21. studenoga 2026."), so the sentence adds none (DIZ-POPR-TEKST).
+    prepared: "Izjava je sastavljena {date}",
     method:
       "Metoda: samoprocjena, uz automatsku provjeru svih glavnih ekrana i ručnu provjeru tipkovnicom. Izjava se preispituje najmanje jednom godišnje i nakon svake veće promjene sučelja.",
   },

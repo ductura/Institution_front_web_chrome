@@ -50,9 +50,10 @@ export function FacultyExamTermForm({ call = realCall }: { call?: () => TermsCal
         <ul>
           {list.terms.map((x) => (
             <li key={x.termId}>
-              {x.name} · {x.endsOn === null ? `${dayText(x.startsOn, "hr")}; ${t.unknownEnd}` : rangeText(x.startsOn, x.endsOn, "hr")}
-              {x.kind !== null && <> · {KIND_LABEL.hr[x.kind]}</>}
-              {x.parentTermId !== null && <> · pisani termin</>}
+              {/* No "·" in the interface (DIZ-POPR-TEKST): the name, then the dates and kind after commas. */}
+              {x.name}, {x.endsOn === null ? `${dayText(x.startsOn, "hr")}; ${t.unknownEnd}` : rangeText(x.startsOn, x.endsOn, "hr")}
+              {x.kind !== null && <>, {KIND_LABEL.hr[x.kind]}</>}
+              {x.parentTermId !== null && <>, pisani termin</>}
               {" "}<Button tone="quiet" disabled={busy} aria-label={`${t.withdraw}: ${x.name}`} onClick={() => void withdraw(x.termId)}>{t.withdraw}</Button>
             </li>
           ))}
