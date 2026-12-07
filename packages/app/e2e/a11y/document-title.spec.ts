@@ -6,10 +6,11 @@ import { expect, test } from "@playwright/test";
 import { axe } from "./check";
 import { fakeServer } from "./fake-server";
 
-test("a path no page has: \"Stranica ne postoji, Ductura\" in the tab, the heading in the shell, axe clean", async ({ page }, info) => {
+test("a path no page has: \"Stranica ne postoji, Ductura\" in the tab, the heading on a page without a bar, axe clean", async ({ page }, info) => {
   await fakeServer(page, "student");
   await page.goto("/aplikacija/nema-takve-stranice");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Stranica ne postoji");
+  await expect(page.getByRole("navigation", { name: "Glavna navigacija" })).toHaveCount(0);
   await expect(page).toHaveTitle("Stranica ne postoji, Ductura");
   expect(await page.title()).not.toContain("·");
   await axe(page, info, "not-found");

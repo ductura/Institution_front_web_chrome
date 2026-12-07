@@ -1,7 +1,7 @@
 // Routes of the institution front (#2028 c.6993786629 §1, §3.3): the base the
 // app is served under, the page of a path for the signed-in role, and which
 // links the app opens itself. Pure functions; src/host/Host.tsx does the effects.
-import { HOW_IT_WORKS_HREF, homeHref, navFor, type ShellRole } from "../../../src/components/shell/nav.ts";
+import { HOW_IT_WORKS_HREF, homeHref, navFor, type NavBar, type ShellRole } from "../../../src/components/shell/nav.ts";
 import { messagesHr as t } from "../../../locales/hr.ts";
 import { consultationMessages } from "../../../src/components/teacher/consultation-records/messages.hr.ts";
 import { n11Messages } from "./host/teacher/n11/messages.hr.ts";
@@ -30,11 +30,7 @@ import { submissionsMessages } from "./host/teacher/submissions/messages.hr";
 import { accessDeniedHr, pageLabelsHr, profileHr } from "./i18n/messages.hr";
 import { originText } from "./host/teacher/provenance/origin-messages.hr";
 import { interviewMessages as studentInterviewText } from "./host/student/interview/messages.hr";
-import { thresholdMessages } from "./host/institution/origin-thresholds/messages.hr";
 import { facultySettingsMessages } from "./host/admin/faculty-settings/messages.hr";
-import { thesisOverviewMessages } from "./host/admin/thesis-overview/messages.hr";
-import { milestoneTemplateMessages } from "./host/admin/milestone-template/messages.hr";
-import { workTemplateMessages } from "./host/admin/work-template/messages.hr";
 import { myRightsMessages } from "./host/public/my-rights/messages.hr";
 import { pilotMetricsMessages } from "./host/operator/pilot-metrics/messages.hr";
 import { LIVE_SESSIONS, movedFromOperator, PROBLEM_REPORTS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH } from "./host/operator/paths";
@@ -117,7 +113,8 @@ export type Page = {
   readonly public?: boolean;
   /**
    * With `public`: a signed-in person still gets the shell (the host reads the session), a signed-out
-   * one gets the page bare; no sign-in is forced. Only "/kako-radi" (J-03, the owner's decision of 28 Nov).
+   * one gets the page bare; no sign-in is forced. No page uses it now: "/kako-radi" (J-03, 28 Nov) went
+   * bare for everyone with the Figma of 7 Dec.
    */
   readonly shellWhenSignedIn?: boolean;
   /**
@@ -237,23 +234,15 @@ export const PAGES: readonly Page[] = [
   { path: "/nastavnik/zadatak/[assignmentId]/predaje", label: submissionsMessages.pageTitle, kind: "pending", roles: ["teacher"], current: "/nastavnik" },
   // WEB-V15-STRANICA: "Statistička analiza", not in the navigation (hidden until the server switches the function on).
   { path: "/analiza", label: analysisPageMessages.title, kind: "pending", roles: ["teacher", "student"] },
-  { path: HOW_IT_WORKS_HREF, label: t.shell.howItWorks, kind: "pending", roles: [], current: HOW_IT_WORKS_HREF, public: true, shellWhenSignedIn: true },
+  { path: HOW_IT_WORKS_HREF, label: t.shell.howItWorks, kind: "pending", roles: [], current: HOW_IT_WORKS_HREF, public: true },
   // WEB-1804 (M11.5): interface language, name and notifications, for everyone signed in.
   { path: "/profil", label: profileHr.title, kind: "pending", roles: [] },
   // WEB-1302: the registry office requests a student's data export, the administrator starts it;
   // open to everyone signed in, since the registry office has no role of its own and the server decides.
   { path: STUDENT_DATA_EXPORT_PATH, label: studentDataExportMessages.title, kind: "pending", roles: [], current: STUDENT_DATA_EXPORT_PATH },
-  // PIL-P1-PRAGOVI-ADMIN (P-1 rule 12): the faculty's thresholds per origin kind, next to the faculty rules.
-  { path: "/ustanova/pragovi", label: thresholdMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova/pravila" },
-  // NF-7 OA-2 / OA-9: the faculty's settings in one place, and the assistant's settings (read only).
-  { path: "/ustanova/postavke", label: facultySettingsMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova" },
-  { path: "/ustanova/postavke/asistent", label: facultySettingsMessages.assistant.title, kind: "pending", roles: ["admin"], current: "/ustanova" },
-  // WEB-V16-ETAPE-ADMIN: the institution's milestone template.
-  { path: "/ustanova/etape", label: milestoneTemplateMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova" },
-  // WEB-V16-POPIS-FAKULTET: the faculty's read-only list of final and graduate theses.
-  { path: "/ustanova/zavrsni-radovi", label: thesisOverviewMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova" },
-  // WEB-V17-TEMPLATE-ADMIN: the faculty's template of a work per type of work.
-  { path: "/ustanova/predlozak-rada", label: workTemplateMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova" },
+  // The faculty's settings, thresholds, milestone and work templates and the thesis list are items of the flat
+  // administrator bar (nav.ts); only the assistant's settings (NF-7 OA-9, read only) is reached from the settings page.
+  { path: "/ustanova/postavke/asistent", label: facultySettingsMessages.assistant.title, kind: "pending", roles: ["admin"], current: "/ustanova/postavke" },
   // WEB-V22-RUTE: the trial ISVU roster link, for the administrator, the grade export (teacher of the course) and the public entry from Studomat.
   { path: "/nastavnik/kolegiji/[courseId]/isvu-ocjene", label: pageLabelsHr.isvuGrades, kind: "pending", roles: ["teacher"], current: "/nastavnik" },
   { path: "/ulaz/studomat", label: pageLabelsHr.studomatEntry, kind: "pending", roles: [], public: true },
@@ -264,11 +253,11 @@ export const PAGES: readonly Page[] = [
   // NF-O-STRANICE-PRAVA: the log of actions, the problem reports and the institution's mark (NF-7 OA-3, OA-7,
   // WEB-USTANOVA-ZNAK) are the administrator's pages of the navigation above, no longer the operator's.
   // F4-PM2-R16 (E2): the operator's own pages: the state of the system, its events and the confirmation by a security key.
-  { path: SYSTEM_HEALTH, label: healthMessages.title, kind: "pending", roles: [], accounts: ["network_engineer"], current: OPERATOR_HOME },
-  { path: SYSTEM_EVENTS, label: eventsMessages.title, kind: "pending", roles: [], accounts: ["network_engineer"], current: OPERATOR_HOME },
-  { path: SECURITY_KEY, label: securityKeyMessages.title, kind: "pending", roles: [], accounts: ["network_engineer"], current: OPERATOR_HOME },
+  { path: SYSTEM_HEALTH, label: healthMessages.title, kind: "pending", roles: [], accounts: ["network_engineer"], current: SYSTEM_HEALTH },
+  { path: SYSTEM_EVENTS, label: eventsMessages.title, kind: "pending", roles: [], accounts: ["network_engineer"], current: SYSTEM_EVENTS },
+  { path: SECURITY_KEY, label: securityKeyMessages.title, kind: "pending", roles: [], accounts: ["network_engineer"], current: SECURITY_KEY },
   // WEB-OP-SESIJE-UZIVO: the live sessions; the operator reads every institution, the administrator only their own (the server decides).
-  { path: LIVE_SESSIONS, label: liveSessionsMessages.title, kind: "pending", roles: [], accounts: ["network_engineer", "institution_admin"], current: OPERATOR_HOME },
+  { path: LIVE_SESSIONS, label: liveSessionsMessages.title, kind: "pending", roles: [], accounts: ["network_engineer", "institution_admin"], current: LIVE_SESSIONS },
   // DAN-1520: the public home page after the owner's concept; public, it is the way in.
   { path: "/naslovnica", label: workText.landing.header.home, kind: "pending", roles: [], public: true },
   { path: "/stanje", label: t.statusPage.pageTitle, kind: "pending", roles: [], public: true },
@@ -346,6 +335,15 @@ export function resolve(
   }
   if (page.roles.length === 0 || (role !== null && page.roles.includes(role))) return { kind: "page", page };
   return role === null ? { kind: "redirect", to: "/" } : { kind: "redirect", to: home };
+}
+
+/**
+ * Which bar draws a page (Figma 7. 12.): the operator's on the operator's own pages when the account is an
+ * operator's; else the role's own (an administrator keeps theirs on the live sessions they share with the operator).
+ */
+export function barFor(route: string, role: ShellRole | null, accounts: readonly SessionRole[] = []): NavBar | null {
+  if (!accounts.includes("network_engineer") || accounts.includes("institution_admin")) return role;
+  return route.startsWith("/operater/") || navFor("operator").some((item) => item.href === route) ? "operator" : role;
 }
 
 /** Breadcrumb of a page: none on the role's own home, else the page's label. */
