@@ -343,7 +343,7 @@ export function resolve(
  */
 export function barFor(route: string, role: ShellRole | null, accounts: readonly SessionRole[] = []): NavBar | null {
   if (!accounts.includes("network_engineer") || accounts.includes("institution_admin")) return role;
-  return route.startsWith("/operater/") || navFor("operator").some((item) => item.href === route) ? "operator" : role;
+  return route.startsWith("/operater/") || navFor("operator").some((item) => route === item.href) ? "operator" : role;
 }
 
 /** Breadcrumb of a page: none on the role's own home, else the page's label. */
