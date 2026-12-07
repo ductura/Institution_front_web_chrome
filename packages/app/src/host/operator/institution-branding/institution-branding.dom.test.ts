@@ -104,6 +104,23 @@ describe("Znak ustanove", () => {
     expect(await violations()).toEqual([]);
   });
 
+  it("DIZ-POPR-ZNAK: znak čija adresa ne odgovara sažetku se ne crta kao slika, nego se pokazuje mirna poruka", async () => {
+    stub(() => Response.json({ ...withLogo, logo: { ...withLogo.logo, url: `/api/v1/institution/branding/logo/${"a".repeat(64)}` } }));
+    await mount();
+    expect(host!.querySelector("img")).toBeNull();
+    expect(text()).toContain(t.previewLogoBroken);
+    expect(await violations()).toEqual([]);
+  });
+
+  it("DIZ-POPR-ZNAK: slika koja se ne učita zamjenjuje se mirnom porukom", async () => {
+    stub(() => Response.json(withLogo));
+    await mount();
+    const img = host!.querySelector("img")!;
+    await act(async () => { img.dispatchEvent(new Event("error")); });
+    expect(host!.querySelector("img")).toBeNull();
+    expect(text()).toContain(t.previewLogoBroken);
+  });
+
   it("ustanova bez znaka: neutralni pregled i prazan obrazac, axe čist", async () => {
     stub(() => Response.json(none));
     await mount();
