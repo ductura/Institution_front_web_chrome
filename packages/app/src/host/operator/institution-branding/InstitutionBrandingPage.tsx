@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Card, TextArea, TextField } from "@ductura/ui";
+import { Button, Card, FileInput, TextArea, TextField } from "@ductura/ui";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 
 import { useHost } from "../../context";
@@ -125,7 +125,7 @@ function BrandingForm({ initial, canEdit }: { initial: Branding; canEdit: boolea
           {canEdit && (
             <div className={styles.file}>
               <label htmlFor={fileId}>{t.file}</label>
-              <input id={fileId} type="file" accept="image/png,image/webp" aria-describedby={`${fileId}-note`}
+              <FileInput id={fileId} accept="image/png,image/webp" aria-describedby={`${fileId}-note`}
                 aria-invalid={problems.file ? true : undefined}
                 onChange={(e) => { void choose(e.target.files?.[0]); }} />
               <p id={`${fileId}-note`} className={styles.note} data-error={problems.file ? "" : undefined}>

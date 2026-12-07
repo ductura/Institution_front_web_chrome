@@ -63,8 +63,8 @@ test("NZ-3 and NZ-4: groups, summary-only, tools and the submission rules reach 
   await page.setViewportSize({ width: 1280, height: 900 });
 
   await page.getByLabel("Naslov zadatka").fill("Izmišljeni seminar");
-  await page.getByLabel("Otvaranje").fill("2027-01-10T10:00");
-  await page.getByLabel("Rok", { exact: true }).fill("2027-01-30T16:00");
+  await page.getByLabel("Otvaranje").fill("10. 1. 2027. 10:00");
+  await page.getByLabel("Rok", { exact: true }).fill("30. 1. 2027. 16:00");
   // By keyboard: a group box is unticked with Space, the radios of the other choices are reached with Tab and arrows.
   await page.getByLabel("Grupa B").focus();
   await page.keyboard.press("Space");
@@ -90,8 +90,8 @@ test("NZ-3: no group ticked is refused with a sentence", async ({ page }) => {
   await teacher(page);
   await page.goto(`/aplikacija/nastavnik/zadatak/novi?kolegij=${K1}`);
   await page.getByLabel("Naslov zadatka").fill("Izmišljeni seminar");
-  await page.getByLabel("Otvaranje").fill("2027-01-10T10:00");
-  await page.getByLabel("Rok", { exact: true }).fill("2027-01-30T16:00");
+  await page.getByLabel("Otvaranje").fill("10. 1. 2027. 10:00");
+  await page.getByLabel("Rok", { exact: true }).fill("30. 1. 2027. 16:00");
   await page.getByLabel("Grupa A").uncheck();
   await page.getByLabel("Grupa B").uncheck();
   await page.getByRole("button", { name: "Pregled i objava" }).click();
@@ -208,7 +208,7 @@ test("NZ-5: a student without a submission after the deadline gets an exception 
   await dialog.getByRole("button", { name: "Zabilježi iznimku" }).click();
   await expect(dialog.getByText("Odaberite razlog s popisa.")).toBeVisible();
   await dialog.getByLabel("Razlog").selectOption("technical");
-  await dialog.getByLabel("Novi rok (po zagrebačkom vremenu)").fill("2099-01-10T12:00");
+  await dialog.getByLabel("Novi rok (po zagrebačkom vremenu)").fill("10. 1. 2099. 12:00");
   await dialog.getByRole("button", { name: "Zabilježi iznimku" }).click();
   // The message stays on screen after the facts are read again (it is not part of the row that is mounted again).
   await expect(page.getByRole("status").filter({ hasText: "Zabilježeno: predaja je dopuštena do" })).toBeVisible();

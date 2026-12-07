@@ -103,3 +103,6 @@ export { RetentionClasses, type RetentionClass, type RetentionClassesLabels, typ
 export { LegalHolds, type LegalHold, type LegalHoldSubjectType, type LegalHoldsLabels, type LegalHoldsProps, type LegalHoldsState } from "./components/legal-hold";
 export { StudentDataDownload, StudentDataExportList, StudentDataExportRequest, type ExportRow, type ExportState, type IdentityDocument, type StudentDataDownloadLabels, type StudentDataDownloadState, type StudentDataExportLabels, type StudentDataExportListProps, type StudentDataExportListState, type StudentDataExportRequestProps } from "./components/student-data-export";
 export { EventDispute, codePointCount, counterText, type EventDisputeKind, type EventDisputeLabels, type EventDisputeMark, type EventDisputeProps, type EventDisputeResult } from "./components/event-dispute";
+export { FileInput, HR_FILE_LABELS, type FileInputLabels, type FileInputProps } from "./components/FileInput";
+export { DateTimeInput, HR_DATE_TIME_LABELS, type DateTimeInputLabels, type DateTimeInputProps } from "./components/DateTimeInput";
+export { formatHrValue, parseHrValue, type DateTimeKind } from "./components/hr-datetime";

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button, Select, TextArea } from "@ductura/ui";
+import { Button, Select, TextArea, TextField } from "@ductura/ui";
 
 import type { HumanHelp, HumanHelpKind, StatementPort, StatementRead } from "../../../../../../src/client/statement.ts";
 import DeclaredTools from "./DeclaredTools";
@@ -80,12 +80,9 @@ export default function StudentStatement({ port, assignmentId, read, onReload, o
       <p>{text.printoutNote}</p>
       {read.attachment && <p>{text.attached}: {read.attachment.name}</p>}
       {!locked && (
-        <label>
-          {text.printoutLabel}
-          <input type="file" accept={read.limits.allowedFormats.map((f) => f.extension).join(",")}
-            aria-invalid={fileError ? true : undefined}
-            onChange={(event) => { void attach(event.target.files?.[0]); event.target.value = ""; }} />
-        </label>
+        <TextField label={text.printoutLabel} type="file" accept={read.limits.allowedFormats.map((f) => f.extension).join(",")}
+          invalid={fileError ? true : undefined}
+          onChange={(event) => { void attach(event.target.files?.[0]); event.target.value = ""; }} />
       )}
       {fileError && <p role="alert">{fileError}</p>}
       {locked

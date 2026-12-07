@@ -142,8 +142,8 @@ describe("MentorJournalPage in the browser", () => {
       setValue(form.querySelector("select")!, "m1");
       const inputs = form.querySelectorAll("input");
       setValue(inputs[0]!, "Izmišljena d.o.o.");
-      setValue(inputs[1]!, "2026-03-02");
-      setValue(inputs[2]!, "2026-06-30");
+      setValue(inputs[1]!, "2. 3. 2026.");
+      setValue(inputs[3]!, "30. 6. 2026.");
     });
     await submit(form);
     expect(d.calls.find((c) => c.id === "practice.placements.post")!.input.body).toEqual({ mentorshipId: "m1", organisationName: "Izmišljena d.o.o.", startsOn: "2026-03-02", endsOn: "2026-06-30" });
@@ -159,8 +159,8 @@ describe("MentorJournalPage in the browser", () => {
       setValue(form.querySelector("select")!, "m1");
       const inputs = form.querySelectorAll("input");
       setValue(inputs[0]!, "Izmišljena d.o.o.");
-      setValue(inputs[1]!, "2026-03-02");
-      setValue(inputs[2]!, "2026-06-30");
+      setValue(inputs[1]!, "2. 3. 2026.");
+      setValue(inputs[3]!, "30. 6. 2026.");
     });
     await submit(form);
     expect(text()).toContain(t.openUnknown);
@@ -178,7 +178,7 @@ describe("MentorJournalPage in the browser", () => {
     await openFirst();
     expect(text()).toContain(t.pendingSummary.replace("{n}", "2"));
     const form = forms().find((f) => f.querySelector("textarea"))!;
-    expect(form.querySelector("input")!.value).toBe("2026-04-03");
+    expect(form.querySelector("input")!.value).toBe("3. 4. 2026.");
     await act(async () => { setValue(form.querySelector("textarea")!, "Izmišljen komentar."); });
     await submit(form);
     expect(d.calls.find((c) => c.id === "practice.signoffs.post")!.input.body).toEqual({ throughDate: "2026-04-03", comment: "Izmišljen komentar." });
