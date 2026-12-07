@@ -113,7 +113,7 @@ export const hr = {
     howItWorksLink: "Kako radi",
     tryEditorLink: "Isprobaj editor",
     forWhomLink: "Za koga",
-    eyebrow: "Dnevnik pisanja · seminarski i završni radovi",
+    eyebrow: "Dnevnik pisanja za seminarske i završne radove",
     title: "Rad se vidi",
     titleAccent: "dok nastaje.",
     intro: `Student piše, a nastavnik prati kako rad nastaje i komentira uz odlomke. ${APP_NAME} ne procjenjuje autorstvo ni korištenje AI-ja, a prije početka vidite što nastavnik vidi i od kada.`,

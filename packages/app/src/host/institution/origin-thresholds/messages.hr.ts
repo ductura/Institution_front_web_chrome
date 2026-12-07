@@ -19,7 +19,8 @@ export const thresholdMessages = {
   } satisfies Record<OriginKind, string>,
   current: "Trenutačno",
   none: "Bez praga",
-  shown: (percent: number, kind: Strictness) => `${String(percent).replace(".", ",")} % · ${strictness[kind]}`,
+  // No "·" in the interface (DIZ-POPR-TEKST): the percent, then the kind after a comma.
+  shown: (percent: number, kind: Strictness) => `${String(percent).replace(".", ",")} %, ${strictness[kind].toLowerCase()}`,
   percent: "Prag (%)",
   percentHint: "Cijeli broj od 0 do 100.",
   percentInvalid: "Upišite cijeli broj od 0 do 100.",

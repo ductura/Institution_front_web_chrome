@@ -81,7 +81,7 @@ for (const width of [1440, 400]) for (const colorScheme of ["light", "dark"] as 
     });
     await page.goto("/aplikacija/ustanova/postavke");
     const card = page.locator("[data-faculty-exam-term-form]");
-    await expect(card).toContainText("Zimski ispitni rok · 1.–26. 2. 2027. · Redovni rok");
+    await expect(card).toContainText("Zimski ispitni rok, 1.–26. 2. 2027., Redovni rok");
     // An inverted range is refused on the page and nothing is sent.
     await card.getByLabel("Naziv").fill("Zimski ispitni predrok");
     await card.getByLabel("Početak").fill("2027-01-22");
