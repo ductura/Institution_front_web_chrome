@@ -77,7 +77,7 @@ export function EditorHelpDialogs({ view, onClose, help, counts, notice, documen
         const [label, hint] = warnings[key];
         const count = counts?.[key];
         return <Checkbox key={key} label={label} checked={help.enabled.includes(key)} onChange={() => help.toggle(key)}
-          hint={count ? `${hint} · ${t.inText.replace("{count}", String(count))}` : hint} />;
+          hint={count ? `${hint}, ${t.inText.replace("{count}", String(count))}` : hint} />;
       })}
     </Dialog>
     <Dialog open={view === "firstSentence" && Boolean(notice)} title={t.firstSentence} actions={close} onClose={onClose}>
@@ -87,7 +87,7 @@ export function EditorHelpDialogs({ view, onClose, help, counts, notice, documen
           <p className={styles.quiet}>{[
             notice.due && t.due.replace("{date}", notice.due),
             notice.length && t.length.replace("{min}", String(notice.length.min)).replace("{max}", String(notice.length.max)),
-          ].filter(Boolean).join(" · ")}</p>
+          ].filter(Boolean).join(", ")}</p>
         </div>
         {notice.instructions}
       </>}

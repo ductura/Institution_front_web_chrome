@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SAVE_STATES } from "@ductura/ui";
 
+const lowerFirst = (text: string) => text.charAt(0).toLocaleLowerCase("hr") + text.slice(1);
+
 const read = vi.hoisted(() => ({
   phase: "ready" as const,
   state: "SYNCED" as const,
@@ -54,7 +56,7 @@ describe("StatusBarLive in the product editor", () => {
     // Changes wait, so no receipt covers them yet.
     read.receiptVerified = false;
     const html = renderToStaticMarkup(<StatusBarLive evidence online={false} pending={3} />);
-    expect(html).toContain("Izvan mreže · Spremljeno na uređaju · čeka slanje: 3 izmjene");
+    expect(html).toContain("Izvan mreže, spremljeno na uređaju, čeka slanje: 3 izmjene");
     const none = renderToStaticMarkup(<StatusBarLive evidence online={false} pending={0} />);
     expect(none).not.toContain("čeka slanje");
   });
@@ -66,11 +68,11 @@ describe("StatusBarLive in the product editor", () => {
       for (const state of ["EDITING", "SAVING_LOCAL"] as const) {
         (read as { state: string }).state = state;
         const html = renderToStaticMarkup(<StatusBarLive evidence online={false} pending={2} />);
-        expect(html).toContain(`Izvan mreže · ${SAVE_STATES[state].label} · čeka slanje: 2 izmjene`);
+        expect(html).toContain(`Izvan mreže, ${lowerFirst(SAVE_STATES[state].label)}, čeka slanje: 2 izmjene`);
         expect(html).not.toContain(SAVE_STATES.LOCAL_DURABLE.label);
       }
       (read as { state: string }).state = "LOCAL_DURABLE";
-      expect(renderToStaticMarkup(<StatusBarLive evidence online={false} />)).toContain(`Izvan mreže · ${SAVE_STATES.LOCAL_DURABLE.label}`);
+      expect(renderToStaticMarkup(<StatusBarLive evidence online={false} />)).toContain(`Izvan mreže, ${lowerFirst(SAVE_STATES.LOCAL_DURABLE.label)}`);
     } finally {
       (read as { state: string }).state = original;
     }

@@ -36,8 +36,8 @@ export function WorkHistory({ read, retryHref }: WorkHistoryProps) {
             {read.points.map((point) => (
               <li key={point.id}>
                 <strong>{t.reasons[point.reason]}</strong>
-                {" · "}<time dateTime={point.savedAt}>{when(point.savedAt)}</time>
-                {" · "}{t.revision.replace("{n}", String(point.revision))}
+                {", "}<time dateTime={point.savedAt}>{when(point.savedAt)}</time>
+                {", "}{t.revision.replace("{n}", String(point.revision))}
               </li>
             ))}
           </ol>

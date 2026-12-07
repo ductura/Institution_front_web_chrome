@@ -44,9 +44,9 @@ export const bibliographyTeacherHr = {
   mandatoryAdd: "+ Obvezni izvor",
   mandatoryNone: "Još nema obvezne literature za ovaj rad.",
   // Literature overview dialog (litview).
-  summary: (total: number, cited: number) => `${total} ${plural(total, "izvor", "izvora", "izvora")} · citirano ${cited}`,
-  summarySeen: (date: string, n: number) => ` · novo od pregleda ${date}: ${n}`,
-  summaryNotSeen: " · mentor još nije označio pregled",
+  summary: (total: number, cited: number) => `${total} ${plural(total, "izvor", "izvora", "izvora")}, citirano ${cited}`,
+  summarySeen: (date: string, n: number) => `, novo od pregleda ${date}: ${n}`,
+  summaryNotSeen: ", mentor još nije označio pregled",
   colSource: "Izvor",
   colKind: "Vrsta",
   colCites: "Navoda",

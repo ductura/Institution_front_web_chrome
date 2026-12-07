@@ -8,7 +8,7 @@ export const rulesHr = {
     failed: "Pravila se nisu mogla učitati.",
     open: "Otvori zahtjeve rada",
     todo: "{n} za riješiti",
-    allDone: "sve provjereno u redu",
+    allDone: "Sve provjereno",
     manual: "{n} označavate sami",
     ok: "{n} u redu",
     noProfile: "profil nije odabran",

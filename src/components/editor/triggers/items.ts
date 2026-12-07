@@ -50,7 +50,7 @@ export function triggerItems(trigger: Trigger, sources: readonly Source[], actio
       // ED-03 (NF2-P5): a command the pilot does not offer says why, beside its name.
       // ED-24 (NF2-P25): a table or figure also says what it waits for.
       const why = NEW_SCHEMA.has(id) ? `${t.notInPilot}, ${t.newSchema}` : t.notInPilot;
-      return [{ id, label: `/${id}`, hint: disabled ? `${hint} · ${why}` : hint, transform, run, disabled }];
+      return [{ id, label: `/${id}`, hint: disabled ? `${hint} (${why})` : hint, transform, run, disabled }];
     });
   }
 

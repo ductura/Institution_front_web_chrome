@@ -58,7 +58,7 @@ describe("ED-15 zatražene potvrde: rows", () => {
       "1 navod čeka potvrdu.", "2 navoda čekaju potvrdu.", "5 navoda čeka potvrdu.",
       "11 navoda čeka potvrdu.", "21 navod čeka potvrdu.", "22 navoda čekaju potvrdu.",
     ]);
-    expect(t.open(1, 2)).toBe("1 navod čeka potvrdu · priloženo 2.");
+    expect(t.open(1, 2)).toBe("1 navod čeka potvrdu, priloženo 2.");
   });
 
   it("keeps the requested source for the row's buttons", () => {

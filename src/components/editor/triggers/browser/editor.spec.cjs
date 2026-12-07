@@ -27,7 +27,7 @@ for (const [width, theme] of [[1250, 'dark'], [1050, 'light'], [760, 'dark'], [6
     await openHelp(page, 'Prvi koraci');
     const guide = page.getByRole('dialog', { name: 'Prvi koraci' }).or(page.getByRole('region', { name: 'Prvi koraci' }));
     await expect(guide.getByRole('heading', { name: 'Navod s @' })).toBeFocused();
-    await expect(guide.getByText(/Prvi koraci · 1 od 3/)).toBeVisible();
+    await expect(guide).toContainText('Prvi koraci 1 od 3');
     await guide.getByRole('button', { name: 'Dalje' }).click();
     await guide.getByRole('button', { name: 'Dalje' }).click();
     await guide.getByRole('button', { name: 'Završi vodič' }).click();
@@ -111,7 +111,7 @@ test('first visit is scoped to the account and saving works while the guide is o
   await page.locator('html').evaluate((element) => { element.lang = 'en-GB'; });
   const english = page.getByRole('dialog', { name: 'Getting started' }).or(page.getByRole('region', { name: 'Getting started' }));
   await expect(english).toHaveAttribute('lang', 'en');
-  await expect(english.getByText(/About 2 minutes · Getting started · 1 of 3/)).toBeVisible();
+  await expect(english).toContainText('About 2 minutes Getting started 1 of 3');
   await english.getByRole('button', { name: 'Skip guide' }).click();
   await page.getByRole('button', { name: 'Help', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Getting started' }).click();

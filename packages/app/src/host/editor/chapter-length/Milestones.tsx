@@ -14,7 +14,7 @@ export function MilestonesView({ stages }: { stages: Stages }) {
     : (
       <ul>
         {stages.stages.map((s) => (
-          <li key={s.id} data-stage={s.past ? "past" : "ahead"}>{s.title}{s.date ? ` · ${s.date}` : ` · ${t.milestones.undated}`}{s.when ? ` · ${s.when}` : ""}</li>
+          <li key={s.id} data-stage={s.past ? "past" : "ahead"}>{s.title}{s.date ? `, ${s.date}` : `, ${t.milestones.undated}`}{s.when ? `, ${s.when}` : ""}</li>
         ))}
       </ul>
     );

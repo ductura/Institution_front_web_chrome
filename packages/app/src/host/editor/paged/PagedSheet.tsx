@@ -42,9 +42,9 @@ const sheetTitleOf = (sheet: HTMLElement) => sheet.querySelector(":scope > h1")?
 /** The title page from what the work keeps (a v4 sheet's study, place and date); none kept, the general values. */
 export function pagedCover(editor: Pick<Editor, "schema" | "state">, work: CoverWork, now: Date): Cover {
   const kept = readCover(editor) ?? {};
-  // The prototype's cover reads "Student A" and "Seminarski rad" until the person and the work say otherwise.
-  // The document keeps no student name (CoverV4 is study, place and date), so the prototype's name stands.
-  return buildCover({ ...kept, student: "Student A" },{ ...work, kind: work.kind?.trim() ? work.kind : "Seminarski rad" }, now);
+  // The document keeps no student name (CoverV4 is study, place and date), so the cover shows the
+  // general placeholder rather than an invented name; the kind reads "Seminarski rad" until the work says otherwise.
+  return buildCover(kept, { ...work, kind: work.kind?.trim() ? work.kind : "Seminarski rad" }, now);
 }
 
 /** "Podaci za naslovnicu": the work panel owns the dialog, so the note presses that card's own button. */

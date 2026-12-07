@@ -69,7 +69,7 @@ describe("LiteratureView", () => {
   });
   it("draws the overview with new sources and the review mark", () => {
     const html = draw({ overview: true, seen: { when: "20. 11. 2026.", ids: [DOC.sources[0]!.id] }, message: "Zapisano. Izvori dodani nakon ovoga bit će označeni kao novi." });
-    expect(html).toContain("3 izvora · citirano 2 · novo od pregleda 20. 11. 2026.: 2");
+    expect(html).toContain("3 izvora, citirano 2, novo od pregleda 20. 11. 2026.: 2");
     for (const header of ["Izvor", "Vrsta", "Navoda"]) expect(html).toContain(`>${header}`);
     expect(html.match(/>novo</g)).toHaveLength(2);
     expect(html).toContain("Označi literaturu pregledanom");

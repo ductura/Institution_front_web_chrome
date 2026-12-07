@@ -9,9 +9,9 @@ it.each([
   ["SAVING_LOCAL", true, "Sprema se…"],
   ["SYNCING", true, "Sprema se…"],
   ["ERROR", true, "Nije spremljeno na uređaju"],
-  ["LOCAL_DURABLE", false, "Izvan mreže · Spremljeno na uređaju"],
-  ["ERROR", false, "Izvan mreže · Nije spremljeno na uređaju"],
-  ["RECOVERY_REQUIRED", false, "Izvan mreže · Potreban oporavak"],
+  ["LOCAL_DURABLE", false, "Izvan mreže, spremljeno na uređaju"],
+  ["ERROR", false, "Izvan mreže, nije spremljeno na uređaju"],
+  ["RECOVERY_REQUIRED", false, "Izvan mreže, potreban oporavak"],
 ] as const)("%s when online is %s has a qualified live label", (state, online, label) => {
   const html = renderToStaticMarkup(<SaveStatus state={state} online={online} />);
   expect(html).toContain('role="status"');
@@ -33,7 +33,7 @@ it("live=false shows the same chip without a live region", () => {
 
 it("offline, it adds what waits to be sent after the label", () => {
   const html = renderToStaticMarkup(<SaveStatus state="LOCAL_DURABLE" online={false} waiting="čeka slanje: 2 izmjene" />);
-  expect(html).toContain(">Izvan mreže · Spremljeno na uređaju · čeka slanje: 2 izmjene</span>");
+  expect(html).toContain(">Izvan mreže, spremljeno na uređaju, čeka slanje: 2 izmjene</span>");
   const online = renderToStaticMarkup(<SaveStatus state="LOCAL_DURABLE" waiting="čeka slanje: 2 izmjene" />);
   expect(online).not.toContain("čeka slanje");
 });

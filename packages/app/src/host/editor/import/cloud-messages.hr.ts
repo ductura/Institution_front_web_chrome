@@ -18,7 +18,7 @@ export const cloudImportHr = {
   versions: "Spremljene verzije",
   none: "Pružatelj nije naveo nijednu verziju. Popis ne mora biti potpun.",
   partial: "Popis ne mora biti potpun.",
-  version: (savedAt: string, size: number | null) => `${savedAt.slice(0, 10)} u ${savedAt.slice(11, 16)} UTC${size === null ? "" : ` · ${size.toLocaleString("hr-HR")} bajtova`}`,
+  version: (savedAt: string, size: number | null) => `${savedAt.slice(0, 10)} u ${savedAt.slice(11, 16)} UTC${size === null ? "" : `, ${size.toLocaleString("hr-HR")} bajtova`}`,
   preview: "Pregledaj",
   loading: "Čitam…",
   empty: "U toj verziji nema teksta za uvoz.",

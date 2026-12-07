@@ -88,11 +88,11 @@ function PrikazList({ title, label, items, onJump }: { title: string; label: str
   );
 }
 
-/** The caption of the box (prototype `.tkind`): "{kind} · {institution}" as the prototype writes it (the editor follows the
- *  prototype, not DIZAJN-PRAVILA; Daniel 3. 12.), a part that is missing left out, null when both are. */
+/** The caption of the box (prototype `.tkind`): "{kind}, {institution}" (no middle dot; owner ruling), a part that is missing
+ *  left out, null when both are. */
 export function tocCaption(kind: string | undefined, institution: string | null): string | null {
   const parts = [kind, institution ?? undefined].filter((part): part is string => part !== undefined && part.trim() !== "");
-  return parts.length === 0 ? null : parts.join(" · ");
+  return parts.length === 0 ? null : parts.join(", ");
 }
 
 /** "Literatura" (prototype `jumpBib`): the list of sources under the text, when the sheet shows it. */

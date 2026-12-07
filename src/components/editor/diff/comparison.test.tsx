@@ -58,7 +58,7 @@ it("reads versions and comparisons from a fake server and renders its diff and c
     if (result.kind !== "ready") throw new Error("Missing comparison");
     const html = renderToStaticMarkup(<ComparisonResult comparison={result.value} onlyChanges />);
     expect(html).toContain("Dodano 1 riječ");
-    expect(html).toContain("Uklonjeno 3 riječi");
+    expect(html).toContain("uklonjeno 3 riječi");
     expect(html).toMatch(/<ins[^>]*>.*Dodano: <\/span>Metvica<\/ins>/i);
     expect(html).toMatch(/<del[^>]*>.*Uklonjeno: <\/span>Kadulja i žalfija<\/del>/i);
     expect(html).not.toContain("U vrtu.");

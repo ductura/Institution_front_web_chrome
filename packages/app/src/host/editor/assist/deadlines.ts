@@ -27,7 +27,7 @@ export function deadlineRows(deadlines: readonly Deadline[], today: Date): Deadl
     const days = daysUntil(d.date, today);
     if (days === null) return [];
     const rel = days < 0 ? t.deadlines.past : days === 0 ? t.deadlines.today : t.deadlines.inDays(days);
-    return [{ key: d.key, label: d.label, when: `${formatDate(d.date)} · ${rel}`, note: d.note, past: days < 0, days }];
+    return [{ key: d.key, label: d.label, when: `${formatDate(d.date)}, ${rel}`, note: d.note, past: days < 0, days }];
   }).sort((a, b) => a.days - b.days);
 }
 

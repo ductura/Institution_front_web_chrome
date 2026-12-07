@@ -65,7 +65,7 @@ export function CommandPalette({ open, commands, inputLabel = "Pretraga naredbi"
 
   return (
     <Dialog open={open} title="Naredbe" onClose={onClose} initialFocus={field}
-      actions={<span className={styles.foot}>↑ ↓ odabir · Enter potvrda · Esc zatvori</span>}>
+      actions={<span className={styles.foot}>↑ ↓ odabir, Enter potvrda, Esc zatvori</span>}>
       <div onKeyDown={onKeyDown}>
         <input ref={field} className={styles.field} type="search" role="combobox" aria-expanded="true"
           aria-controls={listId} aria-autocomplete="list" aria-label={inputLabel}
