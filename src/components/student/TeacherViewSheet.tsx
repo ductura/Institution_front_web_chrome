@@ -24,13 +24,14 @@ import { deriveChapters } from "../../../packages/editor-core/src/document/docum
 
 import styles from "./TeacherViewSheet.module.css";
 
-export default function TeacherViewSheet({ documentId, session, heading, renderV4, workspace }: {
+export default function TeacherViewSheet({ documentId, session, heading, renderV4, renderText, workspace }: {
   /** The document id returned for the student's own assignment, never the address. */
   documentId: string;
   session: SessionMark | null;
   /** The sheet's h1, the same as in writing. */
   heading: ReactNode;
   renderV4?: LiveTextProps["renderV4"];
+  renderText?: LiveTextProps["renderText"];
   workspace?: { header: ReactNode; details: ReactNode };
 }) {
   const { view, current } = useLiveView(documentId, session);
@@ -84,7 +85,7 @@ export default function TeacherViewSheet({ documentId, session, heading, renderV
         panel={<div className={styles.details}>{workspace.details}{detailCards}</div>}>
         <div className={styles.document}>
           {/* No lead line here: the shell's "Kako vidi nastavnik" switch and "Samo za čitanje" already say it. */}
-          <LiveText view={view} marks={marks} textRef={text} controlsInShell renderV4={renderV4} heading={heading} />
+          <LiveText view={view} marks={marks} textRef={text} controlsInShell renderV4={renderV4} renderText={renderText} heading={heading} />
         </div>
       </EditorShell>
     );
@@ -92,7 +93,7 @@ export default function TeacherViewSheet({ documentId, session, heading, renderV
   return (
     <div className="sheet-area">
       <p className={`sheet-note ${styles.lead}`}>{t.workspace.teacherViewLead}</p>
-      <LiveText view={view} marks={marks} heading={heading} renderV4={renderV4} />
+      <LiveText view={view} marks={marks} heading={heading} renderV4={renderV4} renderText={renderText} />
       <div className={styles.after}>{detailCards}</div>
     </div>
   );

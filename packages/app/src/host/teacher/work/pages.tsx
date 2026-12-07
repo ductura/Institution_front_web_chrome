@@ -24,7 +24,7 @@ import ProposalsPanel from "../proposals/ProposalsPanel";
 import { TextElementsView } from "../text-elements/TextElements";
 import { textElementsMessages } from "../text-elements/messages.hr";
 import { elementsOfLive } from "../text-elements/model";
-import V4Blocks from "../submissions/v4-view/V4Blocks";
+import { ReadOnlySheetText } from "../../editor/readonly/ReadOnlySheetText";
 import { useTextElements } from "../text-elements/useTextElements";
 import ProvenanceMap from "../provenance/ProvenanceMap";
 import { textBlocksOfDocument } from "../provenance/marked-text";
@@ -238,7 +238,8 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
               {view.connection === "retrying" && view.document === null && <p role="alert">{workText.liveUnavailable}</p>}
               {elementsState.unavailable && <p role="status">{textElementsMessages.unavailable}</p>}
               <LiveText view={view} marks={openMarks(placed)} textRef={textRef} onSelect={select}
-                renderV4={(document, marks) => <V4Blocks document={document} marks={marks} />} />
+                renderText={(document, marks) => <ReadOnlySheetText document={document} marks={marks}
+                  onRange={(range) => setDraft(anchorForSelection(document, range.nodeId, range.start, range.end))} />} />
             </>}
           {!stopped && <ul className={linkStyles.links}>
             <li><a href={`${workHref}${VIEWS.review.suffix}`}>{reviewMessages.entry}</a></li>
