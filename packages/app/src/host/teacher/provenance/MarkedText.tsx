@@ -64,7 +64,7 @@ export default function MarkedText({ state, origin, typed, onRetry }: {
     <div data-marked-text={text.revision}>
       <h3>{t.heading}</h3>
       <p className="meta">{t.revision(text.revision)}</p>
-      <OriginFacts facts={originFacts(text).filter((fact) => typed || fact.kind !== "typed")} />
+      <OriginFacts facts={originFacts(text)} />
       <div className={styles.acts}>
         <Button tone="secondary" onClick={step} disabled={!origin || text.marks.length === 0} data-next-mark>{t.next}</Button>
       </div>
@@ -82,13 +82,13 @@ export default function MarkedText({ state, origin, typed, onRetry }: {
 
 /**
  * NF-NAS-1 "Kako je tekst ušao, po zapisu": per recorded kind the number of ranges and their length in characters,
- * in the fixed order of the closed list. Counts of the record only: no share, no total, no verdict. The typed row
- * follows the "Napisano u Ducturi" switch, as the typed words on the sheet do.
+ * in the fixed order of the closed list. Counts of the record only: no share, no total, no verdict. Typed text has no
+ * row at all (D-127); text without a record has no range count ("—").
  */
 function OriginFacts({ facts }: { facts: readonly OriginFact[] }) {
   const columns: DataTableColumn<OriginFact>[] = [
     { id: "way", header: t.colWay, rowHeader: true, cell: (fact) => t.factKind(fact.kind) },
-    { id: "ranges", header: t.colRanges, numeric: true, cell: (fact) => fact.ranges },
+    { id: "ranges", header: t.colRanges, numeric: true, cell: (fact) => fact.ranges ?? t.noCount },
     { id: "characters", header: t.colCharacters, numeric: true, cell: (fact) => fact.characters },
   ];
   return (

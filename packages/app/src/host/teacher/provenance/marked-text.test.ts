@@ -83,13 +83,14 @@ describe("PG-2 marked text: model", () => {
   // is its own row. No share, no total, no ordering by size.
   it("counts the recorded ranges and their characters per kind, uncovered text apart, skipped ranges left out", () => {
     expect(originFacts(placeRanges(4, textBlocksOfDocument(DOC) ?? [], RANGES))).toEqual([
-      { kind: "typed", ranges: 1, characters: 15 },
       { kind: "assistant_inserted", ranges: 1, characters: 1 },
       { kind: "pasted_unknown", ranges: 1, characters: 19 },
-      { kind: null, ranges: 3, characters: 20 },
+      { kind: null, ranges: null, characters: 20 },
     ]);
     const skipped = placeRanges(4, [{ id: "t", heading: false, text: "abc" }], [range("t", 0, 9, "pasted_known"), range("x", 0, 1, "imported_file")]);
-    expect(originFacts(skipped)).toEqual([{ kind: null, ranges: 1, characters: 3 }]);
+    expect(originFacts(skipped)).toEqual([{ kind: null, ranges: null, characters: 3 }]);
+    // D-127: typed text is never counted, so an all-typed text has no row at all.
+    expect(originFacts(placeRanges(4, [{ id: "t", heading: false, text: "Sve tipkano." }], [range("t", 0, 12, "typed")]))).toEqual([]);
     expect(originFacts(placeRanges(4, [{ id: "t", heading: false, text: "" }], []))).toEqual([]);
   });
 
@@ -169,9 +170,22 @@ describe("PG-2 marked text: view", () => {
     const shown = facts(view(READY));
     for (const text of [t.factsHeading, t.factsCaption, t.colWay, t.colRanges, t.colCharacters, t.factKind("pasted_unknown"), t.factKind(null)]) expect(shown).toContain(text);
     expect(shown).toMatch(/<th[^>]*role="rowheader"[^>]*>zalijepljeno, izvor nije opažen<\/th><td[^>]*data-numeric="true"[^>]*>1<\/td><td[^>]*data-numeric="true"[^>]*>19<\/td>/);
-    expect(shown).not.toContain(t.factKind("typed"));
-    expect(facts(view(READY, true, true))).toMatch(/napisano u Ducturi<\/th><td[^>]*>1<\/td><td[^>]*>15<\/td>/);
+    expect(shown).toMatch(/bez zapisa o načinu unosa<\/th><td[^>]*>—<\/td><td[^>]*>20<\/td>/);
+    // D-127: no typed row and no count of typed text, whatever the switches.
+    for (const [origin, typed] of [[true, false], [true, true], [false, false], [false, true]] as const) {
+      expect(facts(view(READY, origin, typed))).not.toContain(t.factKind("typed"));
+    }
     expect(shown).not.toMatch(/%|udio\b|ukupno|vjerojatn|autor/i);
+  });
+
+  it("says that nothing but writing in Ductura is recorded when the whole text is typed", () => {
+    const allTyped: TextState = { kind: "text", text: placeRanges(4, [{ id: "t", heading: false, text: "Sve tipkano." }], [range("t", 0, 12, "typed")]) };
+    for (const typed of [false, true]) {
+      const shown = view(allTyped, true, typed).match(/<section data-origin-facts[^>]*>.*?<\/section>/)?.[0] ?? "";
+      expect(shown).toContain(t.factsEmpty);
+      expect(shown).not.toContain(t.factKind("typed"));
+    }
+    expect(t.factsEmpty).not.toMatch(/nema zabilježenih odsječaka/);
   });
 
   it("labels typed text only while „Napisano u Ducturi” is on; origin off turns the sheet and the step off", () => {

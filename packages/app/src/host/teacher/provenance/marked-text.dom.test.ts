@@ -67,6 +67,17 @@ describe("PG-2 Karta podrijetla: the mounted map with the text of the work", () 
     expect(button(host)?.disabled).toBe(true);
   });
 
+  it("never shows a typed row in the counts, with „Napisano u Ducturi” on or „Podrijetlo teksta” off (D-127)", async () => {
+    const { host } = await mount(async () => ({ kind: "marked" as const }));
+    const ways = () => [...host.querySelectorAll("[data-origin-facts] tbody th")].map((cell) => cell.textContent);
+    await act(async () => { host.querySelector<HTMLInputElement>('input[data-sw="typed"]')?.click(); });
+    expect(host.querySelector("[data-map-text]")?.getAttribute("data-typed")).toBe("on");
+    expect(ways()).not.toContain(t.factKind("typed"));
+    expect(ways().length).toBeGreaterThan(0);
+    await act(async () => { host.querySelector<HTMLInputElement>('input[data-sw="origin"]')?.click(); });
+    expect(ways()).not.toContain(t.factKind("typed"));
+  });
+
   // PG-2: a work whose only mark is the match with an answer of the Asistent still reads and shows its marked text.
   it("reads the text of a work whose only mark is the assistant match", async () => {
     const parts = [{ kind: "typed", percent: 92 }, { kind: "assistant_inserted", percent: 0 }, { kind: "assistant_match", percent: 8 },
