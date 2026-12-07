@@ -1,4 +1,4 @@
-// NF-NAS-4: the reads of "Zapisnik događaja", all through /api/v1 (createApi, browserTransport):
+// NF-NAS-4: the reads of "Zapisnik događaja", all through the client (createApi, browserTransport):
 //   evidence.replay.post             the record itself, every page pinned to one head (fetchReplayRecord, the replay's read)
 //   teacher.work.get                 the student and the assignment of the work, and whether it is submitted
 //   teacher.submission-receipt.get   the signed receipt (readTeacherReceipt, the student's own read and schema check)
