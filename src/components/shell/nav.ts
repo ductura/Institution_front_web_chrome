@@ -13,6 +13,8 @@ export type NavItem = {
   label: string;
   /** VIZ-TRAKA-VAL-A: "more" places sit in the rail's group "Ostalo", folded until opened. */
   group?: "more";
+  /** DIZ-IZBORNIK-ULAZI: neighbouring places of one section sit together under its name. */
+  section?: string;
   /** Daniel 3. 12.: a place only some people of the role have (see `NavOptions`). */
   only?: "mentorship";
 };
@@ -53,8 +55,9 @@ const nav = (t: Messages): Record<ShellRole, readonly NavItem[]> => ({
     { href: "/zadaci/mentorstvo", label: t.shell.nav.mentorshipRequest, only: "mentorship" },
     // F4-V18-22-R01: screens that were reached only by typing the path.
     { href: "/zadaci/upitnici", label: t.shell.nav.questionnaires, group: "more" },
-    { href: "/zadaci/gradivo-kodiranja", label: t.shell.nav.codingMaterials, group: "more" },
-    { href: "/zadaci/kodiranje-izvoz", label: t.shell.nav.codingExport, group: "more" },
+    // DIZ-IZBORNIK-ULAZI: the coding material and its export together under "Kodiranje".
+    { href: "/zadaci/gradivo-kodiranja", label: t.shell.nav.codingMaterials, group: "more", section: t.shell.nav.codingSection },
+    { href: "/zadaci/kodiranje-izvoz", label: t.shell.nav.codingExport, group: "more", section: t.shell.nav.codingSection },
     { href: "/zadaci/dnevnik-prakse", label: t.shell.nav.practiceJournal, group: "more" },
     // Daniel 4. 12.: the deadlines export of the home, also as a place of its own.
     { href: "/zadaci/rokovi-kalendar", label: t.shell.nav.deadlinesCalendar, group: "more" },

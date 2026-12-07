@@ -1165,6 +1165,8 @@ export const hr = {
     lead: "Brojke vrijede samo za vašu ustanovu i računaju se pri otvaranju stranice. Pojedine osobe i kolegiji ovdje se ne prikazuju.",
     unnamed: "Naziv ustanove nije upisan",
     countsLabel: "Brojke ustanove",
+    // DIZ-IZBORNIK-ULAZI: the faculty's settings pages, until now reached only by typing the path.
+    settings: "Postavke i predlošci",
     counts: {
       confirmedTeachers: {
         label: "Potvrđeni nastavnici",
