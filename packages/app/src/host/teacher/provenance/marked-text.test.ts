@@ -178,14 +178,15 @@ describe("PG-2 marked text: view", () => {
     expect(shown).not.toMatch(/%|udio\b|ukupno|vjerojatn|autor/i);
   });
 
-  it("says that nothing but writing in Ductura is recorded when the whole text is typed", () => {
+  it("says neutrally that no paste, import or assistant transfer is recorded when the table has no rows", () => {
     const allTyped: TextState = { kind: "text", text: placeRanges(4, [{ id: "t", heading: false, text: "Sve tipkano." }], [range("t", 0, 12, "typed")]) };
     for (const typed of [false, true]) {
       const shown = view(allTyped, true, typed).match(/<section data-origin-facts[^>]*>.*?<\/section>/)?.[0] ?? "";
       expect(shown).toContain(t.factsEmpty);
       expect(shown).not.toContain(t.factKind("typed"));
     }
-    expect(t.factsEmpty).not.toMatch(/nema zabilježenih odsječaka/);
+    // D-127: the empty text claims nothing about the whole text and nothing about writing in Ductura.
+    expect(t.factsEmpty).not.toMatch(/nema zabilježenih odsječaka|Ducturi|osim/);
   });
 
   it("labels typed text only while „Napisano u Ducturi” is on; origin off turns the sheet and the step off", () => {

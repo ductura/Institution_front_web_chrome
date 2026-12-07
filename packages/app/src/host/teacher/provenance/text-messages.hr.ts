@@ -36,7 +36,7 @@ export const markedTextMessages = {
   colRanges: "Odsječaka",
   colCharacters: "Znakova",
   factKind: (kind: OriginKind | null) => (kind === null ? "bez zapisa o načinu unosa" : KIND[kind]),
-  factsEmpty: "U ovoj verziji nema drugih zabilježenih načina unosa osim pisanja u Ducturi.",
+  factsEmpty: "U ovoj verziji nema zabilježenih lijepljenja, uvoza ni prijenosa iz Asistenta.",
   noCount: "—",
   skipped: (count: number) => `Zabilježenih mjesta koja ne odgovaraju tekstu ove verzije: ${count}. Ona nisu prikazana.`,
   loading: "Učitavanje teksta rada…",
