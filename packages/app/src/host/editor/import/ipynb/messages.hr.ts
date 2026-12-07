@@ -1,7 +1,7 @@
 // WEB-V21-STEM-IPYNB-UVOZ: texts for importing a notebook (.ipynb). Display only; nothing is run.
 export const ipynbHr = {
   hint: "Bilježnicu (.ipynb, do 1 MB i 200 ćelija) možete uvesti samo za prikaz: kôd se ne izvršava.",
-  previewMeta: (name: string, blocks: number) => `${name} · blokova: ${blocks}`,
+  previewMeta: (name: string, blocks: number) => `${name}, blokova: ${blocks}`,
   discarded: (n: number) => (n === 0 ? "" : `Odbačeno izlaza (HTML, JavaScript, slike i ostalo): ${n.toLocaleString("hr-HR")}.`),
   outputCaption: "Izlaz",
   done: (blocks: number, discarded: number) =>

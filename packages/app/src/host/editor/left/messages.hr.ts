@@ -25,7 +25,7 @@ export const leftHr = {
     /** Title of the deadline field (prototype features.js 320). */
     dueTitle: "Promijeni rok poglavlja",
     /** Placeholder of the purpose field (prototype features.js 361). */
-    purposePlaceholder: "Svrha nije zapisana · zapišite što poglavlje radi u argumentu",
+    purposePlaceholder: "Svrha nije zapisana, zapišite što poglavlje radi u argumentu",
     untitled: "Bez naslova",
     addSub: "Dodaj podnaslov",
     rename: "Preimenuj",
@@ -83,7 +83,7 @@ export const leftHr = {
     okTitle: "U redu",
     goalReached: "cilj riječi dosegnut",
     fixRow: (label: string, n: number) => (n > 1 ? `${label} (${n})` : label),
-    wordsLine: (words: string, cites: string | null) => (cites === null ? words : `${words} · ${cites}`),
+    wordsLine: (words: string, cites: string | null) => (cites === null ? words : `${words}, ${cites}`),
   },
   thesis: {
     label: "Glavna tvrdnja rada",
@@ -106,7 +106,7 @@ export const leftHr = {
     card: "Zahtjevi rada",
     cardRules: "Opseg poglavlja",
     cardTodo: (n: number) => `${n} za riješiti`,
-    cardAllOk: "sve provjereno u redu",
+    cardAllOk: "Sve provjereno",
     cardOk: (n: number) => `${n} u redu`,
   },
   figures: {

@@ -58,7 +58,7 @@ export const assistantChatHr = {
   proofread: {
     none: "Asistent nije našao ništa za ispraviti.",
     count: (total: number, accepted: number, rejected: number) =>
-      `${countHr(total, "izmjena", "izmjene", "izmjena")} · prihvaćeno ${accepted} · odbijeno ${rejected}`,
+      `${countHr(total, "izmjena", "izmjene", "izmjena")}, prihvaćeno ${accepted}, odbijeno ${rejected}`,
     acceptAll: "Prihvati sve",
     rejectAll: "Odbij sve",
     accept: "Prihvati",

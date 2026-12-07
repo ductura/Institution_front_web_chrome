@@ -41,9 +41,9 @@ test("Prikaz offers 'Prvi koraci' with its hint and opens the guide on its headi
 
   await expect(guide(page)).toBeVisible();
   await expect(guide(page).getByRole("heading", { name: "Navod s @" })).toBeFocused();
-  await expect(guide(page)).toContainText("Prvi koraci · 1 od 3");
+  await expect(guide(page)).toContainText("Prvi koraci 1 od 3");
   await guide(page).getByRole("button", { name: "Dalje" }).click();
-  await expect(guide(page)).toContainText("Prvi koraci · 2 od 3");
+  await expect(guide(page)).toContainText("Prvi koraci 2 od 3");
 
   await guide(page).getByRole("heading", { name: "Naredbe s /" }).press("Escape");
   await expect(guide(page)).toHaveCount(0);

@@ -24,7 +24,7 @@ export const workHistoryHr = {
   listTitle: (n: number) => `Verzije rada (${n})`,
   more: "Prikazane su samo najnovije verzije kad ih je više od stranice.",
   compareTitle: "Usporedba poslanih verzija",
-  readOnly: (name: string) => `${name} · samo za čitanje`,
+  readOnly: (name: string) => `${name}, samo za čitanje`,
   back: "Natrag na popis",
   compareCurrent: "Usporedi sa sadašnjim",
   compareCurrentTitle: (name: string) => `Usporedba s točkom „${name}”`,

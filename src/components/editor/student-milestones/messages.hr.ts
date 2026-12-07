@@ -1,6 +1,6 @@
 export const studentMilestonesHr = {
-  next: "Sljedeća etapa: {title} · rok {due} · {state}",
-  nextNoDue: "Sljedeća etapa: {title} · bez roka · {state}",
+  next: "Sljedeća etapa: {title}, rok {due}, {state}",
+  nextNoDue: "Sljedeća etapa: {title}, bez roka, {state}",
   allDone: "Sve etape su odobrene.",
   none: "Za ovaj rad još nema etapa.",
   loading: "Učitavam etape…",

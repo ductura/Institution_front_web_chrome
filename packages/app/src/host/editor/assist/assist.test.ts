@@ -193,7 +193,7 @@ describe("deadlines", () => {
       { key: "r", label: "Rok dorade", date: "2026-11-22", note: "traži mentor" },
     ], today);
     expect(rows.map((r) => r.key)).toEqual(["o", "r", "s"]);
-    expect(rows.map((r) => r.when)).toEqual(["20. 11. 2026. · prošao", "22. 11. 2026. · danas", "30. 11. 2026. · za 8 dana"]);
+    expect(rows.map((r) => r.when)).toEqual(["20. 11. 2026., prošao", "22. 11. 2026., danas", "30. 11. 2026., za 8 dana"]);
   });
 });
 

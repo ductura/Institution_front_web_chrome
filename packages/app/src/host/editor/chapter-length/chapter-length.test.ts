@@ -57,8 +57,8 @@ describe("chapter length", () => {
       } } };
     });
     expect(render({ words: 1, target: ranges.get(id(2)) })).toMatch(/>1 riječ<\/span>$/);
-    expect(render({ words: 2, target: ranges.get(id(1)) })).toContain("2 riječi · cilj 10–20 riječi");
-    expect(render({ words: 22, target: ranges.get(id(1)) })).toContain("22 riječi · cilj 10–20 riječi");
+    expect(render({ words: 2, target: ranges.get(id(1)) })).toContain("2 riječi, cilj 10–20 riječi");
+    expect(render({ words: 22, target: ranges.get(id(1)) })).toContain("22 riječi, cilj 10–20 riječi");
     expect(render({ words: 1, target: ranges.get(id(3)) })).toContain("cilj do 10 riječi");
     expect(render({ words: 1, target: ranges.get(id(4)) })).toContain("cilj od 5 riječi");
     expect(render({ words: 2, target: ranges.get(id(1)) })).not.toMatch(/alert|invalid|warning|error|disabled/i);

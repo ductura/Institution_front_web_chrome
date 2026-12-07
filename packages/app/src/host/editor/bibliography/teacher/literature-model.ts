@@ -80,7 +80,7 @@ export function overviewRows(lit: Literature, seen: LitSeen | null): OverviewRow
     .map((s) => ({ ...s, cites: lit.cites.get(s.id) ?? 0, fresh: seen !== null && !seen.ids.includes(s.id) }));
 }
 
-/** "N izvora · citirano N · novo od pregleda {datum}: N" or "… · mentor još nije označio pregled". */
+/** "N izvora, citirano N, novo od pregleda {datum}: N" or "…, mentor još nije označio pregled". */
 export function overviewSummary(rows: readonly OverviewRow[], seen: LitSeen | null): string {
   const head = t.summary(rows.length, rows.filter((r) => r.cites > 0).length);
   return head + (seen ? t.summarySeen(seen.when, rows.filter((r) => r.fresh).length) : t.summaryNotSeen);

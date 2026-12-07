@@ -76,7 +76,7 @@ describe("counts and ticks", () => {
   it("words the card line", () => {
     const items = itemsOf(full, stats({ words: 100 }));
     expect(cardLine(items, {})).toMatch(/^\d+ za riješiti, \d+ označavate sami/);
-    expect(cardLine([], {})).toBe("sve provjereno u redu");
+    expect(cardLine([], {})).toBe("Sve provjereno");
   });
 });
 

@@ -41,10 +41,10 @@ for (const width of [1440, 400]) for (const colorScheme of ["light", "dark"] as 
     if (width < 800) await page.getByRole("button", { name: "Struktura rada" }).click();
     await page.getByText("Rokovi", { exact: true }).first().click();
     const block = page.locator("[data-faculty-exam-terms]");
-    await expect(block).toContainText("Zimski ispitni predrok · 18.–22. 1. 2027.");
+    await expect(block).toContainText("Zimski ispitni predrok, 18.–22. 1. 2027.");
     await expect(block).toContainText("U tijeku");
-    await expect(block).toContainText("Pisani termin 1 · 20. 1. 2027.");
-    await expect(block).toContainText("Stari zapis · od 1. 2. 2027.; završetak nije evidentiran");
+    await expect(block).toContainText("Pisani termin 1, 20. 1. 2027.");
+    await expect(block).toContainText("Stari zapis, od 1. 2. 2027.; završetak nije evidentiran");
     await expect(block.getByRole("link", { name: "Izvor: Zimski ispitni predrok" })).toHaveAttribute("href", SOURCE);
     // The exam period is set apart from the submission deadline, which stays as it was.
     await expect(block).toContainText("Ispitni rok nije rok predaje rada.");

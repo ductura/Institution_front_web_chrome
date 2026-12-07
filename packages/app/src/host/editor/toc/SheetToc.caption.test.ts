@@ -6,7 +6,7 @@ import { SheetTocBox, tocCaption } from "./SheetToc";
 
 describe("the caption of the table of contents on the sheet (prototype .tkind)", () => {
   it("joins the kind and the institution as the prototype does (features.js `.tkind`)", () => {
-    expect(tocCaption("Završni rad", "Fakultet političkih znanosti")).toBe("Završni rad · Fakultet političkih znanosti");
+    expect(tocCaption("Završni rad", "Fakultet političkih znanosti")).toBe("Završni rad, Fakultet političkih znanosti");
   });
   it("is only the kind when the institution is null, and nothing when both are missing", () => {
     expect(tocCaption("Završni rad", null)).toBe("Završni rad");
@@ -14,9 +14,9 @@ describe("the caption of the table of contents on the sheet (prototype .tkind)",
     expect(tocCaption(undefined, null)).toBeNull();
   });
   it("draws the caption above the title, and no caption element without one", () => {
-    const withCaption = renderToStaticMarkup(createElement(SheetTocBox, { lines: [], onSelect: () => {}, caption: "Esej · Ustanova" }));
-    expect(withCaption).toContain("Esej · Ustanova");
-    expect(withCaption.indexOf("Esej · Ustanova")).toBeLessThan(withCaption.indexOf("Sadržaj</h2>"));
+    const withCaption = renderToStaticMarkup(createElement(SheetTocBox, { lines: [], onSelect: () => {}, caption: "Esej, Ustanova" }));
+    expect(withCaption).toContain("Esej, Ustanova");
+    expect(withCaption.indexOf("Esej, Ustanova")).toBeLessThan(withCaption.indexOf("Sadržaj</h2>"));
     const without = renderToStaticMarkup(createElement(SheetTocBox, { lines: [], onSelect: () => {} }));
     expect(without).not.toContain("Ustanova");
   });
