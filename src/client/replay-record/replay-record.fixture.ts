@@ -92,7 +92,7 @@ export function buildRecord(start: PmNode, plans: RecordSegmentPlan[]) {
       const json = tr.steps.map((step, i) => {
         const value = step.toJSON() as Record<string, unknown>;
         if (value.stepType === "replace" && (value.to as number) > (value.from as number) && !value.structure) {
-          value.removedSha256 = removedRangeSha256(tr.docs[i], value.from as number, value.to as number);
+          value.removedSha256 = removedRangeSha256(tr.docs[i]!, value.from as number, value.to as number);
         }
         return JSON.parse(JSON.stringify(value)) as EvidenceStepV2;
       });
@@ -108,8 +108,8 @@ export function buildRecord(start: PmNode, plans: RecordSegmentPlan[]) {
       documentId: RECORD_DOCUMENT_ID,
       sessionId: "session-test",
       segmentId: `segment-${index + 1}`,
-      sequenceFrom: events[0].sequence,
-      sequenceTo: events[events.length - 1].sequence,
+      sequenceFrom: events[0]!.sequence,
+      sequenceTo: events[events.length - 1]!.sequence,
       observedStartedAt: `2026-10-20T${plan.at}:00.000Z`,
       observedEndedAt: `2026-10-20T${plan.until ?? plan.at}:00.000Z`,
       initialDocumentHash: initial,
