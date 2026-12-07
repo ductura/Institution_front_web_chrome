@@ -96,3 +96,8 @@
 /* KOL-WEB-STRANICA: the course name opens the course page. */
 .courseLink { color: inherit; text-decoration: none; }
 .courseLink:hover { text-decoration: underline; text-underline-offset: 4px; }
+/* DIZ-KOLEGIJ-STRANICA (nacrt-kolegij, Daniel 7. 12.): the whole card opens the course; the title's link stretches over it. */
+.whole { position: relative; }
+.whole .courseLink::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.whole:hover .courseLink { text-decoration: underline; text-underline-offset: 4px; }
+/* The link keeps its own focus ring (a11y screens.spec measures the focused element, not ::after). */

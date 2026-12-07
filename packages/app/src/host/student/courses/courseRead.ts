@@ -47,6 +47,52 @@ export async function readCoursePage(getCall: () => CoursePageCall, courseId: st
   }
 }
 
+/** DIZ-KOLEGIJ-STRANICA: one required title of the course, as the page shows it (title bold, the rest muted). */
+export type LiteratureItem = { id: string; title: string; detail: string | null };
+
+export type LiteratureCall = (
+  id: "student.course-literature.get",
+  input: { params: { courseId: string }; query: undefined; body: undefined },
+) => Promise<{ ok: boolean; status: number; body?: unknown }>;
+
+type Author = { kind?: unknown; family?: unknown; given?: unknown; name?: unknown };
+const text = (v: unknown): string | null => (typeof v === "string" && v.trim() !== "" ? v.trim() : null);
+
+/** "I. Autorica" for a person, the name for an organisation; null when the author is off the contract. */
+function authorLabel(a: Author): string | null {
+  if (a.kind === "organization") return text(a.name);
+  if (a.kind !== "person") return null;
+  const family = text(a.family);
+  if (family === null) return null;
+  const given = text(a.given);
+  return given === null ? family : `${given.charAt(0)}. ${family}`;
+}
+
+/** The title, and "I. Autorica, Nakladnik, 2019." from the rest of the record; null for a record without a title. */
+export function literatureItem(id: unknown, record: unknown): LiteratureItem | null {
+  if (typeof id !== "string" || typeof record !== "object" || record === null) return null;
+  const r = record as Record<string, unknown>;
+  const title = text(r.title);
+  if (title === null) return null;
+  const authors = Array.isArray(r.authors) ? (r.authors as Author[]).map(authorLabel).filter((a): a is string => a !== null).join(", ") : "";
+  const year = typeof r.year === "number" && Number.isFinite(r.year) ? `${r.year}.` : null;
+  const from = text(r.publisher) ?? text(r.journal);
+  const parts = [authors === "" ? null : authors, from === authors ? null : from, year].filter((p): p is string => p !== null);
+  return { id, title, detail: parts.length === 0 ? null : parts.join(", ") };
+}
+
+/** The course's required literature; any failure is an empty list, so the section is simply not drawn. */
+export async function readCourseLiterature(getCall: () => LiteratureCall, courseId: string): Promise<LiteratureItem[]> {
+  try {
+    const r = await getCall()("student.course-literature.get", { params: { courseId }, query: undefined, body: undefined });
+    const list = r.ok ? (r.body as { sources?: unknown } | undefined)?.sources : undefined;
+    if (!Array.isArray(list)) return [];
+    return list.map((s) => literatureItem((s as { id?: unknown } | null)?.id, (s as { record?: unknown } | null)?.record)).filter((s): s is LiteratureItem => s !== null);
+  } catch {
+    return [];
+  }
+}
+
 const number = new Intl.NumberFormat("hr-HR", { maximumFractionDigits: 2 });
 /** "5", "16,5" */
 export const numberHr = (n: number): string => number.format(n);

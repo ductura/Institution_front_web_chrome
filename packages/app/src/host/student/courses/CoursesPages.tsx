@@ -171,7 +171,7 @@ export function EnrollLink({ base }: { base: Base }) {
 function MyCourseCard({ c, states, now, heading: H }: { c: Course; states: Parameters<typeof CourseSummary>[0]["states"]; now: Date; heading: "h2" | "h3" }) {
   const { base } = useHost();
   return (
-    <section className={own.course} aria-labelledby={`kolegij-${c.id}`}>
+    <section className={`${own.course} ${own.whole}`} aria-labelledby={`kolegij-${c.id}`}>
       <div className={card.head}>
         <PlaceArt name="courses" />
         <div className={card.title}>
