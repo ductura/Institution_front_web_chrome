@@ -100,5 +100,4 @@
 .whole { position: relative; }
 .whole .courseLink::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
 .whole:hover .courseLink { text-decoration: underline; text-underline-offset: 4px; }
-.whole .courseLink:focus-visible { outline: none; }
-.whole .courseLink:focus-visible::after { outline: var(--focus-width) solid var(--accent); outline-offset: 2px; }
+/* The link keeps its own focus ring (a11y screens.spec measures the focused element, not ::after). */
