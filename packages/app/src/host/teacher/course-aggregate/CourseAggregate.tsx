@@ -60,7 +60,7 @@ export default function CourseAggregate(
               {view.measures.map((m) => (
                 <div key={m.key} aria-hidden="true" className={styles.bar}>
                   <span className={styles.label}>{m.label}</span>
-                  <progress className={styles.track} max={100} value={m.shown ? m.percent : 0} tabIndex={-1} />
+                  <progress className={styles.track} max={100} value={m.shown ? m.percent : 0} />
                   <span className={styles.value}>{m.shown ? `${m.percent} %` : text.measureHidden}</span>
                 </div>
               ))}
