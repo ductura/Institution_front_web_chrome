@@ -76,7 +76,7 @@ test("Stranica kolegija: on a phone the table scrolls in its own region and the 
   await page.setViewportSize({ width: 390, height: 844 });
   await session(page);
   await page.goto(`/aplikacija/zadaci/kolegiji/${COURSE}`);
-  await expect(page.getByRole("region", { name: "Elementi praćenja" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Elementi provjere" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await axe(page);
 });
