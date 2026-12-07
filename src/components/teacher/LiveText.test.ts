@@ -50,6 +50,19 @@ describe("LiveText", () => {
     expect(student).toContain(t.note);
   });
 
+  it("draws the host's sheet for any version in place of its own blocks, with the same marks (dio 0)", () => {
+    const seen: unknown[] = [];
+    const renderText = (document: unknown, marks: readonly TextRange[]) => {
+      seen.push([document, marks]);
+      return h("div", { "data-host-sheet": "" });
+    };
+    const html = render({ view: SHOWN, marks: [MARK], renderText });
+    expect(seen).toEqual([[DOC, [MARK]]]);
+    expect(html).toContain("data-host-sheet");
+    expect(html).not.toContain(`data-node-id="${P1}"`);
+    expect(html).toContain('role="document"');
+  });
+
   it("draws consecutive bullet items as one list between the other blocks (E1)", () => {
     const B1 = "2b3c4d5e-6f70-4a8b-9cad-1e2f3a4b5c6d" as NodeId;
     const B2 = "3c4d5e6f-7081-4b9c-8dbe-2f3a4b5c6d7e" as NodeId;

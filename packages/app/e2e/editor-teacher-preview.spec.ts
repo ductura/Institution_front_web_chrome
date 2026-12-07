@@ -106,13 +106,15 @@ test("the student preview renders rich blocks of a verified submitted V4 work", 
   const sheet = page.locator('[role="document"]');
   await expect(sheet.getByRole("heading", { name: "Kućno kompostiranje" })).toBeVisible();
   await expect(sheet.getByRole("table")).toBeVisible();
+  // Dio 0: the sheet is the writing editor read only, so the picture is drawn by its image view, whole as the student
+  // sees it while writing (the editor draws no crop); the pixel at (2, 2) is the one the cropped view drew at (0, 0).
   await sheet.locator("[data-image]").scrollIntoViewIfNeeded();
   const image = sheet.getByRole("img", { name: "Kompostište u dvorištu" });
   await expect(image).toBeVisible();
-  await expect(image).toHaveAttribute("width", "4");
-  await expect(image).toHaveAttribute("height", "4");
+  await expect(image).toHaveAttribute("width", "8");
+  await expect(image).toHaveAttribute("height", "8");
   expect(await image.evaluate((canvas: HTMLCanvasElement) =>
-    [...canvas.getContext("2d")!.getImageData(0, 0, 1, 1).data])).toEqual([225, 190, 75, 255]);
+    [...canvas.getContext("2d")!.getImageData(2, 2, 1, 1).data])).toEqual([225, 190, 75, 255]);
   expect(read.imageReads).toEqual([`/api/v1/work-attachments/${ATTACHMENT}`]);
   await expect(sheet.locator('[contenteditable="true"]')).toHaveCount(0);
 });
@@ -123,9 +125,10 @@ for (const image of ["unattached", "missing", "wrong-hash", "wrong-bytes"] as co
     await page.goto(`${PATH}/nastavnik`);
     const figure = page.locator('[role="document"] [data-image]');
     await figure.scrollIntoViewIfNeeded();
-    await expect(figure.getByText("Slika 1. Kompostište u dvorištu")).toBeVisible();
-    await expect(figure.getByText(image === "unattached"
-      ? "Slika još nije priložena." : "Slika se trenutno ne može prikazati.")).toBeVisible();
+    await expect(figure.getByText("Slika: Kompostište u dvorištu")).toBeVisible();
+    // Bytes that do not hash to the recorded attachment are never drawn (wrong-bytes), as before.
+    await expect(figure.getByText(image === "unattached" ? "Slika još nije priložena."
+      : image === "missing" ? "Slika nije pronađena." : "Slika se trenutno ne može prikazati.")).toBeVisible();
     await expect(figure.getByRole("img")).toHaveCount(0);
     expect(read.imageReads).toEqual(image === "unattached" ? [] : [`/api/v1/work-attachments/${ATTACHMENT}`]);
   });
