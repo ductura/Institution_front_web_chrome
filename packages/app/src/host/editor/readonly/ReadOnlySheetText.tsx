@@ -22,7 +22,10 @@ import { canonicalToTiptapV4 } from "../../../../../editor-core/src/editor/inter
 import {
   createEditorExtensions, createEditorExtensionsV3, createEditorExtensionsV4,
 } from "../../../../../editor-core/src/editor/schema";
+import { createApi } from "../../../../../../src/client/api";
+import { readAttachment, type AttachmentRead } from "../../../../../../src/client/work-attachments";
 import { formulaViewPlugin } from "../formula/formula-view";
+import { imageViewPlugin, supportsImages } from "../image/image-view";
 import { CitationLabels } from "../sources-mention/CitationLabels";
 
 import { editorRangeOf, textRangeOf } from "./text-range";
@@ -53,6 +56,18 @@ function editorOf(document: LiveTextDocument): { version: number; extensions: ()
   if (document.schemaVersion === 4) return { version: 4, extensions: () => createEditorExtensionsV4(""), content: canonicalToTiptapV4(document) };
   if (document.schemaVersion === 3) return { version: 3, extensions: () => createEditorExtensionsV3(""), content: canonicalToTiptapV3(document) };
   return { version: 1, extensions: () => createEditorExtensions(""), content: canonicalToTiptap(document) };
+}
+
+/**
+ * A picture as the writing editor draws it, but its hash is that of the bytes received, never the one the route states,
+ * so the image view shows only bytes that match the attachment recorded in the text.
+ */
+export async function verifiedAttachment(read: () => Promise<AttachmentRead>): Promise<AttachmentRead> {
+  const got = await read();
+  if (got.kind !== "ready") return got;
+  const digest = await crypto.subtle.digest("SHA-256", got.bytes as BufferSource);
+  const sha256 = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+  return sha256 === got.sha256 ? { ...got, sha256 } : { kind: "unavailable" };
 }
 
 function markAll(editor: Editor, marks: readonly TextRange[]) {
@@ -102,6 +117,10 @@ export function ReadOnlySheetText({ document, marks, onRange, label }: {
         },
       },
     });
+    if (supportsImages(made.schema, start.version)) {
+      let api: ReturnType<typeof createApi> | null = null;
+      made.registerPlugin(imageViewPlugin(() => (id) => verifiedAttachment(() => readAttachment(api ??= createApi(), id))));
+    }
     shown.current = start.content;
     setEditor(made);
     return () => { setEditor(null); made.destroy(); };

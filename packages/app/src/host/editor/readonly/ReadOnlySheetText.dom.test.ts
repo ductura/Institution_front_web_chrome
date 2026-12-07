@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { LiveTextDocument, TextRange } from "@/components/teacher/comment-place";
 
-import { ReadOnlySheetText } from "./ReadOnlySheetText";
+import { ReadOnlySheetText, verifiedAttachment } from "./ReadOnlySheetText";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const rects = () => ({ length: 0, item: () => null, [Symbol.iterator]: function* () {} });
@@ -79,5 +79,24 @@ describe("ReadOnlySheetText", () => {
     window.getSelection()!.removeAllRanges();
     act(() => { host.querySelector(".ProseMirror")!.dispatchEvent(new MouseEvent("mouseup", { bubbles: true })); });
     expect(outer).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("verifiedAttachment", () => {
+  const bytes = new Uint8Array([1, 2, 3]);
+  // sha256 of the bytes 01 02 03
+  const SHA = "039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81";
+  const ready = (sha256: string) => async () => ({ kind: "ready", bytes, mediaType: "image/png", sha256, pixelWidth: 1, pixelHeight: 1 }) as const;
+
+  it("passes bytes whose hash is the one the route states", async () => {
+    expect(await verifiedAttachment(ready(SHA))).toMatchObject({ kind: "ready", sha256: SHA });
+  });
+
+  it("never passes bytes that do not hash to the stated attachment", async () => {
+    expect(await verifiedAttachment(ready("0".repeat(64)))).toEqual({ kind: "unavailable" });
+  });
+
+  it("leaves a failed read as it is", async () => {
+    expect(await verifiedAttachment(async () => ({ kind: "notFound" }))).toEqual({ kind: "notFound" });
   });
 });
