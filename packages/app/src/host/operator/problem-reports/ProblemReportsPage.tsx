@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 
 import { useHost } from "../../context";
 import { problemReportsMessages as t } from "./messages.hr";
+import styles from "./problem-reports.module.css";
 import { readReports, setReportStatus, type ReportStatus, type ReportsState } from "./read";
 import { routingFor, viewerOf, type RoutingRow } from "./routing";
 import { reportRows, type ReportRow } from "./view";
@@ -47,7 +48,7 @@ export default function ProblemReportsPage() {
   }
 
   const columns: DataTableColumn<ReportRow>[] = [
-    { id: "reference", header: t.reference, cell: (row) => row.reference, rowHeader: true },
+    { id: "reference", header: t.reference, cell: (row) => <code className={styles.reference}>{row.reference}</code>, rowHeader: true },
     { id: "createdAt", header: t.received, cell: (row) => <time dateTime={row.createdAt}>{date.format(new Date(row.createdAt))}</time> },
     { id: "category", header: t.category, cell: (row) => row.category },
     { id: "handler", header: t.routedTo, cell: (row) => row.handler },

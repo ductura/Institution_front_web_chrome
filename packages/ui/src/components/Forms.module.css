@@ -27,8 +27,10 @@
 
 /* The prototype's .tag: 12.5 px, 600, square 4 px corners, a 1 px --rule edge. */
 .tag {
-  display: inline-block; padding: 1px var(--space-1h); border: 1px solid var(--rule); border-radius: var(--radius-sm);
+  display: inline-block; max-inline-size: 100%; padding: 1px var(--space-1h); border: 1px solid var(--rule); border-radius: var(--radius-sm);
   font-size: var(--fs-sm); font-weight: 600; color: var(--ink-2); white-space: nowrap;
+  /* DIZ-POPR-TABLICE (d07): a line of its own height, so the tag never paints over the text beside or above it. */
+  line-height: 1.4; vertical-align: middle; overflow-wrap: anywhere;
 }
 .tag[data-tone="open"] { border-style: dashed; }
 .tag[data-tone="warn"] { border-color: var(--warn); color: var(--ink); }

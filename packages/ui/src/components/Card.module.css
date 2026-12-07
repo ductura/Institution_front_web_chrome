@@ -5,7 +5,7 @@
    (DIZAJN-PRAVILA §3/2). */
 .card {
   position: relative; isolation: isolate;
-  display: grid; gap: var(--space-3); width: 100%; min-width: 0; padding: 20px 24px;
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); width: 100%; min-width: 0; padding: 20px 24px;
   background:
     linear-gradient(180deg, rgb(255 255 255 / 0.07), transparent 40%),
     color-mix(in oklch, var(--raised) 62%, transparent);

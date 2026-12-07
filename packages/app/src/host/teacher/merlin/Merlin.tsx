@@ -7,6 +7,7 @@ import { newRequestKey, packageView } from "../../../../../../src/client/merlin-
 import { messagesHr } from "../../../../../../src/lib/i18n/messages.hr.ts";
 import { MerlinCompatibility } from "./MerlinCompatibility";
 import { merlinMessages as text } from "./messages.hr";
+import styles from "./merlin.module.css";
 import {
   COLUMN_HEADERS, POLL_MS, canDownload, choiceLabel, hasSubmitted, reasonLines, rowCells, statusLines,
   type ExportStatus, type MerlinData, type MerlinPackage, type MerlinPort,
@@ -140,7 +141,7 @@ export default function Merlin({ assignmentId, data, port, onChoose, focusChoose
               id, header: COLUMN_HEADERS[i] ?? id, rowHeader: i === 0,
               cell: (r: (typeof rows)[number]) => {
                 const value = r.cells[i] ?? text.none;
-                return i >= 5 ? <span className="mono">{value}</span> : value;
+                return i >= 5 ? <span className={styles.hash}>{value}</span> : value;
               },
             }))} />
         )}
