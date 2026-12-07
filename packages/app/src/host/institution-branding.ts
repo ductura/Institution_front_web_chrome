@@ -17,7 +17,7 @@ export type InstitutionBranding = Extract<ApiResult<typeof OPERATION>, { ok: tru
 export const NEUTRAL_BRAND: InstitutionBrand = { mark: "D", university: null, officialLogo: null };
 
 /** The logo is shown only from this origin and under its own hash, so the address is never taken as given. */
-const sameOriginLogo = (logo: { readonly url: string; readonly sha256: string }) =>
+export const sameOriginLogo = (logo: { readonly url: string; readonly sha256: string }) =>
   logo.url.startsWith("/") && !logo.url.startsWith("//") && logo.url.endsWith(`/${logo.sha256}`);
 
 /** The loading screen's brand from the server's answer; a missing or odd field falls back to the neutral one. */

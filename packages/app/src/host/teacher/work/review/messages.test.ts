@@ -4,6 +4,7 @@ import { aiDeclarationMessages } from "../../ai-declaration/messages.hr";
 import { matchText } from "../../provenance/match-messages.hr";
 import { provenanceText } from "../../provenance/messages.hr";
 import { originText } from "../../provenance/origin-messages.hr";
+import { eventLogMessages } from "../../review/event-log/messages.hr";
 import { teacherAiLabels } from "../ai-attachments/messages.hr";
 import { teacherWorkMessages } from "../messages.hr";
 import { forbiddenInReview, NEVER } from "./forbidden";
@@ -24,7 +25,7 @@ function texts(table: Record<string, unknown>): string[] {
 // the assistant match and the declaration on the teacher's side.
 const OWN = {
   review: reviewMessages, pg: pgMessages, work: teacherWorkMessages, provenance: provenanceText, origin: originText,
-  match: matchText, declaration: aiDeclarationMessages,
+  match: matchText, declaration: aiDeclarationMessages, eventLog: eventLogMessages,
 };
 
 describe("PG-14: messages and forbidden terms of the work review", () => {

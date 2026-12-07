@@ -18,6 +18,8 @@ import type { ProvenanceCall } from "../../provenance/read";
 import { isSubmitted } from "../../n06/model";
 import type { RhythmCall } from "../../review/rhythm/read";
 import RhythmSection from "../../review/rhythm/RhythmSection";
+import EventLogSection from "../../review/event-log/EventLogSection";
+import { eventLogReader, type EventLogCall } from "../../review/event-log/read";
 import ProcessOverview from "./ProcessOverview";
 import { realExtras, type ReviewExtras } from "./extras";
 import ExportPanel, { type ExportDeps } from "./ExportPanel";
@@ -50,12 +52,13 @@ const NOW = (): Date => new Date();
  * it the views of the work are tabs. The open tab is kept in the address, so "Prethodni/Sljedeći rad" open the
  * other work on the same tab. Read only: nothing here writes, and no mark goes into a grade (the grade is in Merlin and Studomat).
  */
-export default function ReviewPage({ documentId, current = ALWAYS, reads: given, matchCall, provenanceCall, rhythmCall, declarationPort, extras = realExtras, exportDeps }: {
+export default function ReviewPage({ documentId, current = ALWAYS, reads: given, matchCall, provenanceCall, rhythmCall, eventLogCall, declarationPort, extras = realExtras, exportDeps }: {
   documentId: string; current?: () => boolean; reads?: ReviewReads; matchCall?: MatchCall;
-  provenanceCall?: ProvenanceCall; rhythmCall?: RhythmCall; declarationPort?: DeclarationPort; extras?: ReviewExtras; exportDeps?: ExportDeps;
+  provenanceCall?: ProvenanceCall; rhythmCall?: RhythmCall; eventLogCall?: EventLogCall; declarationPort?: DeclarationPort; extras?: ReviewExtras; exportDeps?: ExportDeps;
 }) {
   const { base } = useHost();
   const reads = useMemo(() => given ?? reviewReads(current), [given, current]);
+  const eventLog = useMemo(() => eventLogCall ?? eventLogReader(current), [eventLogCall, current]);
   const [read, setRead] = useState<HeaderRead | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [tab, setTab] = useState<TabId>(firstTab);
@@ -112,6 +115,8 @@ export default function ReviewPage({ documentId, current = ALWAYS, reads: given,
       <Composition documentId={documentId} extras={extras} />
       {/* NF5-Q4-RITAM-PREGLED (C13): the raw rhythm of typing, next to the origin it is read with. */}
       <RhythmSection documentId={documentId} call={rhythmCall} />
+      {/* NF-NAS-4: the recorded events and their chain, recomputed here; "Provjereno" only with the signed receipt. */}
+      <EventLogSection documentId={documentId} call={eventLog} />
       <Notes documentId={documentId} extras={extras} />
     </> },
     { id: "reprodukcija", label: t.tabReplay, content: view(t.tabReplay, <>

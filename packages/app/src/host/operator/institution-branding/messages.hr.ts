@@ -10,6 +10,7 @@ export const institutionBrandingMessages = {
   previewPending: "Odabrana slika, još nije spremljena na poslužitelju",
   previewSaved: "Znak na poslužitelju",
   previewLogoAlt: "Znak ustanove",
+  previewLogoBroken: "Znak nije moguće prikazati.",
   formTitle: "Podaci o znaku",
   label: "Oznaka",
   labelHint: "Do 6 znakova, npr. ERF. Prikazuje se kad nema slike.",
