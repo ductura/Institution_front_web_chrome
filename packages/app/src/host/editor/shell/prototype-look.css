@@ -627,3 +627,17 @@
 :root[data-editor-look] [data-editor-onboarding="guide"] button[data-tone="secondary"] { background: transparent; border-color: var(--rule); }
 :root[data-editor-look] [data-editor-onboarding="guide"] button[data-tone="secondary"]:hover { background: var(--hover); }
 @media (max-width: 640px) { :root[data-editor-look] [data-editor-onboarding="guide"] button[data-tone] { block-size: 40px; } }
+
+/* Editor dorada, part 2 (light theme): the paper, the canvas and the edges were nearly one colour (sheet on canvas 1.08:1,
+   lines 1.25 to 1.5:1). Only the editor: the canvas is darker, the bars' and cards' lines reach 3:1 on the chrome and the
+   sheet has a visible edge. The selector repeats the global light rule's ids so it outranks it (1,3,0 against 1,2,0); the
+   rest of the app keeps its light tokens. Muted text (--ink-3, --ink-muted) already passes 4.5:1 and is unchanged. */
+:root[data-theme="light"][data-editor-look]:not(:has(#prijava-kartica, #pocetna-naslov)) {
+  --ground: #e4e1d9;
+  --rule: #85827a;
+  --rule-2: #8f8b80;
+}
+:root[data-theme="light"][data-editor-look] .sheet[data-sheet-theme="light"] { --p-template: #7d7a70; }
+:root[data-theme="light"][data-editor-look] main > .sheet:not(:focus-visible) {
+  box-shadow: 0 0 0 1px #7d7a70, 0 1px 2px #0002, 0 10px 28px -10px #0003;
+}
