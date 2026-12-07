@@ -4,10 +4,15 @@ import { Button, Card, Dialog, KeyValueList, Notice, Select, Tag, TextField } fr
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { goToSignIn } from "@/client/api";
+import { appHref } from "@/components/index";
 import { zagrebParts } from "@/components/summary/zagreb-time";
 import { pluralHr } from "@/lib/i18n/hr";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
+import { facultySettingsMessages } from "../admin/faculty-settings/messages.hr";
+import { milestoneTemplateMessages } from "../admin/milestone-template/messages.hr";
+import { thesisOverviewMessages } from "../admin/thesis-overview/messages.hr";
+import { workTemplateMessages } from "../admin/work-template/messages.hr";
 import { assignGroupTeacher, createCourseGroup, groupName, MAX_GROUP_NAME, type GroupOutcome } from "./groups";
 import { courseGroupMessages as g, institutionHostMessages as h, newCourseMessages as nc } from "./messages.hr";
 import { NewCourseCard, NextYearDialog } from "./NewCourse";
@@ -69,6 +74,26 @@ async function readOverview(): Promise<Read<OverviewRead>> {
 }
 
 const number = new Intl.NumberFormat("hr-HR");
+
+/**
+ * DIZ-IZBORNIK-ULAZI: the faculty's settings pages, until now reached only by typing the path, named as
+ * their pages are (src/routes.ts). They show also while the counts load or fail.
+ */
+export function SettingsLinks({ base }: { base: string }) {
+  const links = [
+    { path: "/ustanova/postavke", label: facultySettingsMessages.title },
+    { path: "/ustanova/etape", label: milestoneTemplateMessages.title },
+    { path: "/ustanova/predlozak-rada", label: workTemplateMessages.title },
+    { path: "/ustanova/zavrsni-radovi", label: thesisOverviewMessages.title },
+  ];
+  return (
+    <Card level={2} title={messagesHr.institutionOverview.settings}>
+      <ul>
+        {links.map(({ path, label }) => <li key={path}><a href={appHref(base, path)}>{label}</a></li>)}
+      </ul>
+    </Card>
+  );
+}
 
 /** The counts of the administrator's own institution, each with what it counts. */
 export function OverviewPanel() {

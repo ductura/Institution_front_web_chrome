@@ -45,7 +45,8 @@ export const hr = {
       mentoredWorks: "Radovi uz mentora",
       // WEB-17 (A-9): the course summary (N-17), the teacher's fourth place.
       summary: "Zbirni pregled",
-      workspace: "Radni prostor",
+      // DIZ-IZBORNIK-ULAZI: the place says what it does; the page /rad keeps its title "Radni prostor".
+      workspace: "Nastavi pisati",
       enroll: "Upis u kolegij",
       institution: "Pregled ustanove",
       // DAN-581 (A-02): the institution's teachers and their roles, /ustanova/korisnici.
@@ -61,6 +62,8 @@ export const hr = {
       questionnaires: "Upitnici",
       codingMaterials: "Gradivo za kodiranje",
       codingExport: "Izvoz kodiranja",
+      // DIZ-IZBORNIK-ULAZI: the name the two coding places sit under in "Ostalo".
+      codingSection: "Kodiranje",
       practiceJournal: "Dnevnik prakse",
       deadlinesCalendar: "Rokovi u kalendar",
       guideAgain: "Ponovi vodič kroz Ducturu",

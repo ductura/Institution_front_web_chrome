@@ -1052,6 +1052,7 @@ const en = {
     lead: "The figures apply only to your institution and are calculated when the page opens. Individual people and courses are not shown here.",
     unnamed: "Institution name not entered",
     countsLabel: "Institution figures",
+    settings: "Settings and templates",
     counts: {
       confirmedTeachers: {
         label: "Confirmed teachers",

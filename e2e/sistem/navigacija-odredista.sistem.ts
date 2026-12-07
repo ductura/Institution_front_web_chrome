@@ -37,8 +37,8 @@ const ROLES: readonly { readonly name: string; readonly sessionRole: 'student' |
       { link: 'Moji zadaci', path: demoStudentHome, heading: 'Vaš studentski prostor' },
       { link: 'Moji kolegiji', path: app('/zadaci/kolegiji'), heading: 'Moji kolegiji' },
       { link: 'Moji radovi', path: app('/zadaci/radovi'), heading: 'Moji radovi' },
-      // "Radni prostor" opens the student's current work.
-      { link: 'Radni prostor', path: new RegExp(`^${appBase}/rad(/[^/]+)?$`), heading: /\S/ },
+      // "Nastavi pisati" opens the student's current work (DIZ-IZBORNIK-ULAZI; the page keeps "Radni prostor").
+      { link: 'Nastavi pisati', path: new RegExp(`^${appBase}/rad(/[^/]+)?$`), heading: /\S/ },
       { link: 'Upis u kolegij', path: app('/upis'), heading: 'Upiši kolegij', more: true },
       { link: 'Upitnici', path: app('/zadaci/upitnici'), heading: 'Upitnici', more: true },
       { link: 'Gradivo za kodiranje', path: app('/zadaci/gradivo-kodiranja'), heading: 'Gradivo za kodiranje', more: true },

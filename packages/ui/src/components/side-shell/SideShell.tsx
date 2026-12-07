@@ -15,9 +15,10 @@ import styles from "./SideShell.module.css";
 
 /**
  * A place of the rail. `group: "more"` puts it in the folded group "Ostalo"; `count` is the number on its
- * badge (nothing for 0) and `tone` its colour (gold by default, blue for information).
+ * badge (nothing for 0) and `tone` its colour (gold by default, blue for information). Neighbouring places
+ * with the same `section` sit together under its name (DIZ-IZBORNIK-ULAZI: "Kodiranje" in "Ostalo").
  */
-export type SideShellItem = { href: string; label: string; group?: "more"; count?: number; tone?: "gold" | "blue" };
+export type SideShellItem = { href: string; label: string; group?: "more"; section?: string; count?: number; tone?: "gold" | "blue" };
 
 /**
  * The person of the avatar menu: the name from the session and the role in words. Daniel 3. 12. (avatar B):
@@ -691,6 +692,24 @@ export function SideShell({
       </a>
     );
   };
+  // The places of one section form a group under its name, the way the pinned places do.
+  const renderPlaces = (list: readonly SideShellItem[]) => {
+    const rows: ReactNode[] = [];
+    for (let at = 0; at < list.length;) {
+      const section = list[at]?.section;
+      let end = at + 1;
+      while (section !== undefined && end < list.length && list[end]?.section === section) end += 1;
+      const part = list.slice(at, end);
+      rows.push(section === undefined ? part.map((item) => renderItem(item)) : (
+        <div key={`section:${section}`} className={styles.pins} role="group" aria-label={section}>
+          <span className={styles.pinsTitle} aria-hidden="true">{section}</span>
+          {part.map((item) => renderItem(item))}
+        </div>
+      ));
+      at = end;
+    }
+    return rows;
+  };
   const pinHintId = `${navId}-pins`;
   // No group, and no line, while nothing is pinned.
   const pinRows = pins.length > 0 ? (
@@ -801,7 +820,7 @@ export function SideShell({
                   {/* Daniel 3. 12. (O3): "Ostalo" swaps the places; "Natrag" stays where "Ostalo" was, under a thin line. */}
                   <div className={styles.views}>
                     <div className={styles.view} data-view="main" data-shown={showMore ? "false" : "true"} inert={showMore}>{mainItems.map((item) => renderItem(item))}</div>
-                    <div id={groupId} className={styles.view} data-view="more" data-shown={showMore ? "true" : "false"} inert={!showMore}>{moreItems.map((item) => renderItem(item))}</div>
+                    <div id={groupId} className={styles.view} data-view="more" data-shown={showMore ? "true" : "false"} inert={!showMore}>{renderPlaces(moreItems)}</div>
                   </div>
                   {pinRows}
                   <span className={styles.sep} aria-hidden="true" />

@@ -360,6 +360,23 @@ describe("VIZ-TRAKA-VAL-A: header, group, badge, avatar menu, hint and marks", (
     expect(title().getAttribute("aria-expanded")).toBe("true");
   });
 
+  // DIZ-IZBORNIK-ULAZI: neighbouring places of one section form a group under its name inside Ostalo.
+  it("puts the places of one section in a group named by it, and the rest stay plain rows", () => {
+    mount({ items: [
+      ...ITEMS,
+      { href: "/zadaci/upitnici", label: "Upitnici", group: "more" as const },
+      { href: "/zadaci/gradivo-kodiranja", label: "Gradivo za kodiranje", group: "more" as const, section: "Kodiranje" },
+      { href: "/zadaci/kodiranje-izvoz", label: "Izvoz kodiranja", group: "more" as const, section: "Kodiranje" },
+    ], current: "/zadaci/kodiranje-izvoz" });
+    const body = host.querySelector<HTMLElement>(`#${CSS.escape(title().getAttribute("aria-controls")!)}`)!;
+    const group = body.querySelector<HTMLElement>('[role="group"]')!;
+    expect(group.getAttribute("aria-label")).toBe("Kodiranje");
+    expect([...group.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["/zadaci/gradivo-kodiranja", "/zadaci/kodiranje-izvoz"]);
+    expect(group.querySelector('[aria-current="page"]')?.getAttribute("href")).toBe("/zadaci/kodiranje-izvoz");
+    expect(body.querySelectorAll('[role="group"]')).toHaveLength(1);
+    expect(body.querySelector(':scope > a[href="/zadaci/upitnici"]')).not.toBeNull();
+  });
+
   it("shows the person's pins as a named group between the places and Ostalo, and nothing while none is pinned", () => {
     mount({ items: OSTALO });
     expect(host.querySelector('nav [role="group"]')).toBeNull();
