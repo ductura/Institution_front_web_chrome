@@ -69,6 +69,8 @@ export const facultySettingsMessages = {
     title: "Asistent na fakultetu",
     lead: "Samo za čitanje: je li asistent uključen na fakultetu i što pravila fakulteta dopuštaju po vrsti rada. Student vidi isto.",
     status: "Stanje asistenta",
+    // The row and the table get their own short names, so the card title is not printed twice (DIZ-POPR-TEKST).
+    switchLabel: "Asistent",
     off: "Asistent je isključen",
     on: "Asistent je uključen",
     offNote: "Asistent trenutačno nije uključen ni za jedan rad na fakultetu. Prekidač se ne mijenja s ovog ekrana.",
@@ -83,6 +85,7 @@ export const facultySettingsMessages = {
     studentSees: "Student vidi isto kao i vi: pravilo vrste rada i stanje asistenta.",
     switchUnknown: "Stanje prekidača za fakultet trenutačno nije moguće pročitati.",
     byTypeHeading: "Što pravila dopuštaju po vrsti rada",
+    byTypeCaption: "Pravila po vrsti rada",
     byTypeNote: "Pravilo vrijedi tek kad se asistent uključi.",
     colType: "Vrsta rada",
     colPolicy: "Pomoć asistenta",

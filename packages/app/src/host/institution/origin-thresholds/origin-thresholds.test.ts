@@ -30,7 +30,7 @@ describe("PIL-P1-PRAGOVI-ADMIN port", () => {
     // The extract's GET answer says "number": a stored value that is not whole is still read, not the page refused.
     const half = { ...row, thresholdPercent: 12.5 };
     expect(await readThresholds(fakeThresholdServer({ body: { thresholds: [half] } }).call)).toEqual({ kind: "ready", thresholds: [half] });
-    expect(t.shown(12.5, "soft")).toBe("12,5 % · Blagi");
+    expect(t.shown(12.5, "soft")).toBe("12,5 %, blagi");
   });
 
   it("names every refusal of a read: 401, 403 (not the administrator), 503 and a dropped connection", async () => {

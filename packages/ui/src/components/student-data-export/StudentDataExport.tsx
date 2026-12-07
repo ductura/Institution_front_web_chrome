@@ -224,8 +224,8 @@ export function StudentDataDownload({ labels, state, onDownload }: {
 }) {
   const busy = state.kind === "busy";
   return (
+    // The page's h1 carries the title; the region keeps it only as its name, so it is not shown twice (DIZ-POPR-TEKST).
     <section className={styles.root} aria-label={labels.title}>
-      <h2 className={styles.title}>{labels.title}</h2>
       {state.kind === "gone" ? (
         <p role="alert" className={styles.alert}>{labels.gone}</p>
       ) : state.kind === "done" ? (

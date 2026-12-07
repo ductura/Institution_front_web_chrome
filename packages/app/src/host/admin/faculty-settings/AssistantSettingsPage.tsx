@@ -50,7 +50,7 @@ export default function AssistantSettingsPage() {
         {setting === null && <p role="status">{t.loading}</p>}
         {setting !== null && setting.kind !== "ready" && (
           <>
-            <SummaryList rows={[{ id: "state", label: t.assistant.status, value: t.assistant.unread }]} />
+            <SummaryList rows={[{ id: "state", label: t.assistant.switchLabel, value: t.assistant.unread }]} />
             <Notice tone="info">{setting.kind === "denied" ? t.denied : setting.kind === "signedOut" ? t.signedOut : t.assistant.switchUnknown}</Notice>
             {setting.kind === "unavailable" && <ActionRow><Button tone="secondary" onClick={load}>{t.retry}</Button></ActionRow>}
           </>
@@ -58,7 +58,7 @@ export default function AssistantSettingsPage() {
         {setting !== null && setting.kind === "ready" && (
           <>
             <SummaryList rows={[
-              { id: "state", label: t.assistant.status, value: setting.value.assistant ? t.assistant.on : t.assistant.off },
+              { id: "state", label: t.assistant.switchLabel, value: setting.value.assistant ? t.assistant.on : t.assistant.off },
               { id: "transcription", label: t.assistant.transcription, value: setting.value.transcription ? t.assistant.transcriptionOn : t.assistant.transcriptionOff },
               { id: "tools", label: t.assistant.toolsLabel, value: setting.value.tools ? t.assistant.toolsOn : t.assistant.toolsOff },
             ]} />
@@ -77,7 +77,7 @@ export default function AssistantSettingsPage() {
       {part !== null && part.kind === "ready" && (
         <Card level={2} title={t.assistant.byTypeHeading}>
           <p>{t.assistant.byTypeNote}</p>
-          <DataTable caption={t.assistant.byTypeHeading} columns={columns} rows={assistantRows(part.value)} rowKey={(r) => r.workType} empty={t.assistant.noRule} />
+          <DataTable caption={t.assistant.byTypeCaption} columns={columns} rows={assistantRows(part.value)} rowKey={(r) => r.workType} empty={t.assistant.noRule} />
           <p>{t.assistant.changeRules}</p>
         </Card>
       )}
