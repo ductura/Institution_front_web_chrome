@@ -73,20 +73,24 @@ describe("names on the submissions page (WEB-PREDAJE-IMENA)", () => {
     expect(text).not.toContain(STUDENT_B);
   });
 
-  it("a student without a name in the overview keeps the id, and the rest are named", async () => {
+  it("a student without a name in the overview gets a neutral label, never the id, and the rest are named", async () => {
     state.overview = {
       ok: true, status: 200,
       body: { students: [overviewRow(STUDENT_A, "Ana", "Primjerić")] },
     };
     const text = await mount();
     expect(text).toContain("Ana Primjerić");
-    expect(text).toContain(STUDENT_B);
+    expect(text).toContain("Student 2");
+    expect(text).not.toContain(STUDENT_A);
+    expect(text).not.toContain(STUDENT_B);
   });
 
-  it("when the overview read fails the list still shows, by id", async () => {
+  it("when the overview read fails the list still shows, with neutral labels and no id", async () => {
     state.overview = { ok: false, status: 500, code: "unavailable" };
     const text = await mount();
-    expect(text).toContain(STUDENT_A);
-    expect(text).toContain(STUDENT_B);
+    expect(text).toContain("Student 1");
+    expect(text).toContain("Student 2");
+    expect(text).not.toContain(STUDENT_A);
+    expect(text).not.toContain(STUDENT_B);
   });
 });

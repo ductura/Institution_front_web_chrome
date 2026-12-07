@@ -41,5 +41,5 @@ export function AssignmentRhythm({ courseId, assignmentId, title }: { courseId: 
     globalThis.addEventListener(COURSE_CHANGED, listen);
     return () => globalThis.removeEventListener(COURSE_CHANGED, listen);
   }, [courseId]);
-  return <RhythmSwitch level="assignment" port={port} name={title} refresh={refresh} onSignedOut={signIn} />;
+  return <RhythmSwitch level="assignment" port={port} name={title} refresh={refresh} fold onSignedOut={signIn} />;
 }

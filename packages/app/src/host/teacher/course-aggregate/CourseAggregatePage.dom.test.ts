@@ -56,6 +56,8 @@ describe("CourseAggregatePage in the browser (PIL-K-ZBIRNO)", () => {
     return { host, left };
   };
   const section = (host: HTMLElement) => host.querySelector(`section[aria-label="${text.title}"]`)!;
+  /** The measure table's body rows as the text of their cells. */
+  const rows = (host: HTMLElement) => [...section(host).querySelectorAll("tbody tr")].map((tr) => [...tr.children].map((c) => c.textContent));
 
   it("shows the suppressed state and no number below the threshold", async () => {
     const { host } = await mount([{ status: 200, body: { status: "suppressed" } }]);
@@ -68,20 +70,23 @@ describe("CourseAggregatePage in the browser (PIL-K-ZBIRNO)", () => {
 
   it("hides a small measure and the others with it, so the total cannot give it away (3/7/10 of 20)", async () => {
     const { host } = await mount([available(3, 7, 10)]);
-    const items = [...section(host).querySelectorAll("li[data-measure]")].map((li) => li.textContent);
+    const items = rows(host);
     expect(items).toEqual([
-      `${text.measureSubmitted}: ${text.measureSuppressedNote}`,
-      `${text.measureInProgress}: ${text.measureSuppressedNote}`,
-      `${text.measureNotStarted}: ${text.measureSuppressedNote}`,
+      [text.measureSubmitted, text.measureHidden, text.measureSuppressedNote],
+      [text.measureInProgress, text.measureHidden, text.measureSuppressedNote],
+      [text.measureNotStarted, text.measureHidden, text.measureSuppressedNote],
     ]);
+    expect(section(host).querySelector("progress")).toBeNull();
     expect(host.querySelector("[data-chart]")?.getAttribute("aria-label")).not.toMatch(/\d/);
     expect(section(host).textContent).not.toMatch(/\d/);
   });
 
   it("shows every share with its text alternative when every group reaches the threshold", async () => {
     const { host } = await mount([available(5, 5, 10)]);
-    const items = [...section(host).querySelectorAll("li[data-measure]")].map((li) => li.textContent);
-    expect(items[0]).toBe(`${text.measureSubmitted}: ${text.shareOf(10, 20, 50)}`);
+    expect(rows(host)[0]).toEqual([text.measureSubmitted, "50 %", text.countOf(10, 20)]);
+    const bar = section(host).querySelector("progress");
+    expect(bar?.getAttribute("value")).toBe("50");
+    expect(bar?.getAttribute("aria-label")).toBe(text.chartPart(text.measureSubmitted, 50));
     expect(host.querySelector("[data-chart]")?.getAttribute("aria-label")).toContain(text.chartPart(text.measureNotStarted, 25));
     expect(host.querySelector("h1")?.textContent).toBe(text.courseTitle("Izmišljeni seminar iz ekologije grada"));
   });
@@ -93,7 +98,7 @@ describe("CourseAggregatePage in the browser (PIL-K-ZBIRNO)", () => {
     const retry = [...section(host).querySelectorAll("button")].find((b) => b.textContent === text.retry);
     await act(async () => { retry!.click(); });
     expect(section(host).querySelector('[role="alert"]')).toBeNull();
-    expect(section(host).querySelectorAll("li[data-measure]")).toHaveLength(3);
+    expect(rows(host)).toHaveLength(3);
   });
 
   it("sends a signed-out teacher to sign-in and back to this course's aggregate", async () => {
