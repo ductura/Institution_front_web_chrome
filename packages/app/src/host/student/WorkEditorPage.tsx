@@ -19,7 +19,7 @@ import { ReadOnlyMentor } from "../../../../../src/components/editor/mentor/work
 import { readSubmittedWork } from "../../../../../src/components/editor/mentor/work-state/submitted-work-read.ts";
 import StatusBar from "../../../../../src/components/editor/StatusBar.tsx";
 import WorkspaceTopBar, { WorkSubmitEntry } from "../../../../../src/components/editor/WorkspaceTopBar.tsx";
-import { workKindLabel, workspaceSubtitle } from "../../../../../src/components/editor/workspace-subtitle.ts";
+import { workspaceSubtitle } from "../../../../../src/components/editor/workspace-subtitle.ts";
 import { workspaceFrame, type WorkspaceVariant } from "../../../../../src/components/editor/workspace-variant.ts";
 import { browserTransport, createApi, goToSignIn } from "../../../../../src/client/api.ts";
 import { withMentoredAssignments } from "../../../../../src/components/student/mentored-assignments.ts";
@@ -68,7 +68,7 @@ import { FootnoteDialogHost } from "../editor/footnote/FootnoteHost";
 import { StudentToolbar } from "../editor/toolbar/StudentToolbar";
 import { SelectionBubbleHost } from "../editor/selection-bubble/SelectionBubbleHost";
 import { CodeRunMount } from "../editor/code-run/CodeRunPanel";
-import { SheetToc, tocCaption } from "../editor/toc/SheetToc";
+import { SheetToc } from "../editor/toc/SheetToc";
 import { SheetLiterature, type LiteratureEditor } from "../editor/bibliography/student/SheetLiterature";
 import { SheetAbbreviations, type AbbreviationsEditor } from "../editor/abbreviations/SheetAbbreviations";
 import type { TocEditor } from "../../../../editor-core/src/outline/index.ts";
@@ -264,7 +264,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               sheetTop: ({ editor, scope, documentId }) => <>
                 {/* The prototype's #banner sits on the sheet above the contents: the assistant match notice goes there, not under the page. */}
                 <AssistantMatchNoticeHost documentId={documentId} />
-                <SheetToc editor={editor as unknown as TocEditor | null} scope={scope} documentId={documentId} caption={tocCaption(workKindLabel(read.kind === "ready" ? read.workType : undefined), institution)} />
+                <SheetToc editor={editor as unknown as TocEditor | null} scope={scope} documentId={documentId} />
                 <SheetAbbreviations editor={editor as unknown as AbbreviationsEditor | null} scope={scope} documentId={documentId} />
               </>,
               // ED-CIJELI (prototype `#fnlist`, `#bib`): the notes and "Literatura" under the text; the rail card stays.

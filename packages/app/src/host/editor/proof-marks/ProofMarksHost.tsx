@@ -7,6 +7,7 @@ import { useLocalEditor } from "../../../../../../src/components/editor/LocalDoc
 import { documentSources } from "../../../../../../src/components/editor/sources/proofs/proof-sources.ts";
 import { onProofRemoved, onProofSaved } from "../../../../../../src/components/editor/sources/proofs/proof-saved.ts";
 import { liveDeps, type ProofsDeps } from "../../../../../../src/components/editor/sources/proofs/proofs-deps.ts";
+import { afterTyping } from "../../../../../../src/components/editor/use-editor-read.ts";
 
 import { proofMarksKey, proofMarksPlugin } from "./proof-marks-plugin";
 
@@ -37,7 +38,14 @@ export function ProofMarksHost({ assignmentId, deps }: { assignmentId: string; d
       }
     };
     sync();
-    editor.on("update", sync);
+    // The sources live in the document's attributes: a letter typed leaves them as they were, so nothing is
+    // asked then (Daniel 7. 12.: letters lagged). A failed read is asked again once typing pauses.
+    let attrs = editor.state.doc.attrs;
+    const reads = afterTyping(sync);
+    const onUpdate = () => {
+      if (editor.state.doc.attrs !== attrs) { attrs = editor.state.doc.attrs; reads.now(); } else reads.textChanged();
+    };
+    editor.on("update", onUpdate);
     // A proof saved while writing marks its source's citations at once.
     const stop = onProofSaved((id) => { if (asked.get(id) !== true) { asked.set(id, true); publish(); } });
     // A proof removed: the source loses its marks until it is read again, and keeps them only if a proof is left.
@@ -46,7 +54,8 @@ export function ProofMarksHost({ assignmentId, deps }: { assignmentId: string; d
       live = false;
       stop();
       stopRemoved();
-      editor.off("update", sync);
+      editor.off("update", onUpdate);
+      reads.cancel();
       if (!editor.isDestroyed) editor.unregisterPlugin(proofMarksKey);
     };
   }, [editor, source]);

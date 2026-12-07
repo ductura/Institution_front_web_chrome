@@ -22,9 +22,9 @@ export default function EditorCommands({ children }: { children: ReactNode | ((t
   const [dialog, setDialog] = useState<DialogName | null>(null);
   const [finding, setFinding] = useState(false);
   const toolbar = useRef<HTMLDivElement>(null);
-  const snapshot = useEditorState({ editor, selector: ({ editor: current }) => current && {
-    doc: current.state.doc, selection: current.state.selection, editable: current.isEditable,
-  }, equalityFn: (a, b) => a?.doc === b?.doc && a?.selection === b?.selection && a?.editable === b?.editable });
+  // Only whether the sheet is writable: the row wraps the whole toolbar, so following the text drew all of it again
+  // after every letter (Daniel 7. 12.). The palette reads the editor when it opens, and no letter reaches the sheet meanwhile.
+  const editable = useEditorState({ editor, selector: ({ editor: current }) => current?.isEditable ?? false });
 
   // Ctrl+F and the toolbar's "Traži" (ED-34): open the row, or move into it when it is already open.
   const openFind = () => {
@@ -92,7 +92,7 @@ export default function EditorCommands({ children }: { children: ReactNode | ((t
       <CommandPalette open={!!editor && dialog === "palette"} commands={actions} inputLabel={t.paletteLabel}
         placeholder={t.palettePlaceholder} onClose={close}
         onRun={(id) => actions.find((action) => action.id === id && !action.disabled)?.run?.()} />
-      <ShortcutsDialog open={!!editor && dialog === "shortcuts"} groups={shortcutGroups(snapshot?.editable ?? false)} onClose={close} />
+      <ShortcutsDialog open={!!editor && dialog === "shortcuts"} groups={shortcutGroups(editable ?? false)} onClose={close} />
     </>
   );
 }

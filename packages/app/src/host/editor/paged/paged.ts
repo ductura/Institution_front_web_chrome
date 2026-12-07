@@ -6,8 +6,6 @@ import { PAGE_WIDTH_CM, textHeightCm, type PageFormat } from "@/components/edito
 
 const KEY = "ductura:editor:paged";
 const EVENT = "ductura:paged";
-/** Below this width of the text the pages are not drawn (the prototype's 640 px of sheet). */
-export const MIN_WIDTH_PX = 640;
 const PT_CM = 0.03528;
 
 export type Block = { readonly pos: number; readonly height: number; readonly heading: boolean };

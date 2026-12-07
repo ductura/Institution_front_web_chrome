@@ -56,8 +56,12 @@ function formsDetail(gate: GateState | undefined): string {
  * institution): the row says that the check is not there yet, never a count.
  */
 export function rehearsalSupplements(doc: Node | null, reads: SupplementReads = {}): Supplements {
+  return supplementsFrom(doc && uncitedSources(doc), reads);
+}
+
+/** As `rehearsalSupplements`, from the counts `uncitedSources` read (null while no text is open). */
+export function supplementsFrom(read: { total: number; uncited: number } | null, reads: SupplementReads = {}): Supplements {
   const unavailable = { detail: t.unavailable };
-  const read = doc && uncitedSources(doc);
   const uncited = read === null ? unavailable
     : read.total === 0 ? { detail: t.noSources }
     : { detail: read.uncited === 0 ? t.uncitedNone : t.uncited(read.uncited) };

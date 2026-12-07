@@ -6,6 +6,7 @@
 import { Button } from "@ductura/ui";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { useLocalEditor } from "@/components/editor/LocalDocument";
+import { useSettledDoc } from "@/components/editor/use-editor-read";
 
 import { fetchTextCheckConfig } from "../../../../../../src/client/text-check-config.ts";
 import { requestDialog } from "../../../../../../src/components/editor/commands/dialog-request";
@@ -41,14 +42,8 @@ export function UputeGroup({ editor, assignmentId, documentId, task, wordRange =
     }).catch(() => { if (live) setIds(null); });
     return () => { live = false; };
   }, [assignmentId]);
-  const [doc, setDoc] = useState(() => (editor && !editor.isDestroyed ? editor.state.doc : null));
-  useEffect(() => {
-    if (!editor || editor.isDestroyed) { setDoc(null); return; }
-    const update = () => setDoc(editor.state.doc);
-    update();
-    editor.on("transaction", update);
-    return () => { editor.off("transaction", update); };
-  }, [editor]);
+  // The checks run over the whole work: read again once typing pauses (Daniel 7. 12.: letters lagged).
+  const doc = useSettledDoc(editor);
   const summary = useMemo(() => {
     if (!doc) return null;
     const { open } = splitIgnored(runChecks(readReviewDoc(doc), ids, { wordRange }), readIgnored(storage(), documentId));

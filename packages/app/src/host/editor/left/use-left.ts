@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from "react";
 import { numberedHeadings, type NumberedHeading } from "../../../../../editor-core/src/outline/index.ts";
 import { currentHeading } from "../../../../../editor-core/src/editor/outline";
 import { useLocalEditor } from "../../../../../../src/components/editor/LocalDocument.tsx";
+import { TEXT_READ_DELAY_MS, useEditorRead } from "../../../../../../src/components/editor/use-editor-read.ts";
 import { chapterHoles, chapterWords } from "./word-counts";
 import { readJson, storageKey, writeJson } from "./left-model";
 
@@ -26,42 +27,26 @@ export type WorkSnapshot = {
 const EMPTY: WorkSnapshot = { headings: [], words: [], holes: [], total: 0, current: -1, figures: [], selected: "" };
 const KINDS: Readonly<Record<string, Figure["kind"]>> = { table: "table", image: "figure", footnote: "footnote" };
 
-/** What `select` reads from the editor, read again after every transaction and whenever writing is opened or closed, and kept while it is equal. */
-export function useEditorRead<T>(editor: Editor | null, select: (editor: Editor) => T, fallback: T): T {
-  const read = () => (editor && !editor.isDestroyed ? select(editor) : fallback);
-  const [value, setValue] = useState<T>(read);
-  useEffect(() => {
-    if (!editor || editor.isDestroyed) return;
-    const update = () => {
-      if (editor.isDestroyed) return;
-      const next = select(editor);
-      setValue((old) => (JSON.stringify(old) === JSON.stringify(next) ? old : next));
-    };
-    update();
-    editor.on("transaction", update);
-    // EDI-R16: `setEditable(…, false)` (the provider's way to open or close writing) raises no event, but it flips the
-    // contenteditable of the view, so that is watched too: the state is right at once, not only after the first click.
-    let watch: MutationObserver | null = null;
-    try {
-      const dom = editor.view?.dom;
-      if (dom && typeof MutationObserver !== "undefined") {
-        watch = new MutationObserver(update);
-        watch.observe(dom, { attributes: true, attributeFilter: ["contenteditable"] });
-      }
-    } catch { /* a view that is not mounted yet: the transaction keeps the value current */ }
-    return () => { editor.off("transaction", update); watch?.disconnect(); };
-    // select is a stable module-level function at every call site.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editor]);
-  return value;
-}
+export { TEXT_READ_DELAY_MS, useEditorRead };
 
 /** Headings, words per chapter, tables, figures and footnotes, as the editor holds them now. */
 export function useWorkSnapshot(): WorkSnapshot {
   return useEditorRead(useLocalEditor(), snapshotOf, EMPTY);
 }
 
+// About nine parts of the page read the snapshot after each transaction; it is worked out once per editor state.
+const snapshots = new WeakMap<object, WorkSnapshot>();
+
 function snapshotOf(instance: Editor): WorkSnapshot {
+  const state = instance.state;
+  const known = snapshots.get(state);
+  if (known) return known;
+  const made = readSnapshot(instance);
+  snapshots.set(state, made);
+  return made;
+}
+
+function readSnapshot(instance: Editor): WorkSnapshot {
   {
     const { doc, selection } = instance.state;
     const headings = numberedHeadings(doc);

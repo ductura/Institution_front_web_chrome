@@ -74,7 +74,6 @@ describe("SheetTocBox", () => {
     expect(html.match(/<button type="button"/g)).toHaveLength(4);
     expect(html).toMatch(/>1\.1\.<\/span><span class="[^"]*">Izmišljeno potpoglavlje<\/span>/);
     expect(html).toMatch(/>2\.<\/span><span class="[^"]*">Bez naslova<\/span>/);
-    expect(html).toContain("Složeno iz naslova i opisa prikaza.");
     expect(html).not.toContain("·");
   });
 

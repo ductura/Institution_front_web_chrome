@@ -7,7 +7,7 @@
 // session ends, here or in another tab, no thread or typed reply stays on screen (F-093). A
 // submitted work is read only. Without an editor (the submitted view) no place is claimed.
 import type { Node as PmNode } from "@tiptap/pm/model";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { watchSessionEnd, type SessionWatch } from "@/client/session-end";
 import type { SessionMark } from "@/client/session-marks";
@@ -18,6 +18,7 @@ import type { HostSectionContext } from "../../../../../../src/components/editor
 
 import { SuggestionCard, acceptanceTransaction, editorSuggestionsHr, planAcceptance, type ActionOutcome, type Decision, type Suggestion } from "../../../../../../src/components/editor/suggestions/index.ts";
 
+import { useSettledDoc } from "../../../../../../src/components/editor/use-editor-read.ts";
 import { useChapterScope } from "./chapter-scope";
 import { CommentsPanel } from "./CommentsPanel";
 import styles from "./comments.module.css";
@@ -162,13 +163,8 @@ function SessionComments({ editor, documentId, session, submitted, signedOut = f
     anchorFor: (place) => { const e = live(); return e ? anchorAt(e.state.doc, place) : null; },
   }), [current]);
 
-  const subscribe = useCallback((change: () => void) => {
-    if (!editor || editor.isDestroyed || typeof editor.on !== "function") return () => {};
-    editor.on("transaction", change);
-    return () => { editor.off("transaction", change); };
-  }, [editor]);
-  const readDocument = useCallback(() => editor && !editor.isDestroyed ? editor.state.doc : null, [editor]);
-  const doc = useSyncExternalStore(subscribe, readDocument, () => null);
+  // Read again once typing pauses: every comment is placed against the whole work (Daniel 7. 12.: letters lagged).
+  const doc = useSettledDoc(editor);
   const projectPlace = useMemo(() => {
     const locate = (anchor: TextAnchor) => doc ? anchorRange(doc, anchor) : null;
     return (place: Place) => port.projectPlace(place, locate);

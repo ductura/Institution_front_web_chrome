@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { newNodeId, type CanonicalDocumentV4, type NodeId } from "@/domain/document";
 import { createEditorExtensionsV4, replaceWithStoredDocumentV4 } from "@/editor";
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
+import { TEXT_READ_DELAY_MS } from "../../../../../../src/components/editor/use-editor-read.ts";
 
 import { CommentsHost } from "./CommentsHost";
 import { commentsHr as t } from "./messages.hr";
@@ -84,6 +85,8 @@ describe("CommentsHost (student)", () => {
           if (node.attrs.nodeId === cursor) editor.commands.setTextSelection(offset + 1);
         });
       });
+      // Changes of the text this close together are read once the pause after them passes (use-editor-read).
+      await act(async () => { await new Promise((done) => setTimeout(done, TEXT_READ_DELAY_MS + 20)); });
     };
     const press = async (label: string) => {
       const action = button(host, label);
