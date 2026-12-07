@@ -18,7 +18,7 @@ import { nextPath } from "../../../../bases";
 import { useHost } from "../../../context";
 import { ShellView } from "../../../editor/shell/ShellView";
 import { DeniedState } from "../../../states/States";
-import V4Blocks from "../../../teacher/submissions/v4-view/V4Blocks";
+import { ReadOnlySheetText } from "../../../editor/readonly/ReadOnlySheetText";
 import { momentHr } from "../frame";
 import heading from "./heading.module.css";
 import { teacherViewText as t } from "./messages.hr";
@@ -133,7 +133,7 @@ export default function TeacherViewPage({ assignmentId: raw }: { assignmentId: s
         <h1>{rows?.title ?? t.title}</h1>
         <span className={heading.view}>{t.title}</span>
       </header><StudentTimeline documentId={reader.documentId} summary={summary} replayHref={replayHref} /></>} workspace={{ header: topBar, details: facts }}
-      renderV4={(document, marks) => <V4Blocks document={document} marks={marks} />} />;
+      renderText={(document, marks) => <ReadOnlySheetText document={document} marks={marks} />} />;
   }
   const retry = <SheetRetry label={t.retry} onRetry={() => setAttempt((n) => n + 1)} />;
   return (
