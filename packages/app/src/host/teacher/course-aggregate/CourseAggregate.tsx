@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Button } from "@ductura/ui";
+import { Button, Card } from "@ductura/ui";
 
 import { loadAggregate, type AggregateView, type CourseAggregatePort, type CourseAssignment } from "./model";
 import { courseAggregateMessages as text } from "./messages.hr";
+import styles from "./course-aggregate.module.css";
 
 /**
  * The course aggregate (WEB-1706; M6.10, N-17): shares of a closed list of measures, no names and no
@@ -38,43 +39,42 @@ export default function CourseAggregate(
 
   return (
     <section aria-label={text.title}>
-      <h2>{text.title}</h2>
-      {view === null ? <p role="status">{text.loading}</p> : null}
-      {view?.kind === "empty" ? <p>{text.empty}</p> : null}
-      {view?.kind === "practiceOnly" ? <p role="status">{text.practiceOnly}</p> : null}
-      {view?.kind === "suppressed" ? (
-        <div data-state="suppressed" role="status">
-          <h3>{text.suppressedTitle}</h3>
-          <p>{text.suppressedBody}</p>
-        </div>
-      ) : null}
-      {view?.kind === "signedOut" ? <p role="alert">{text.signedOut}</p> : null}
-      {view?.kind === "unavailable" ? <><p role="alert">{text.unavailable}</p>{retry}</> : null}
-      {view?.kind === "ready" ? (
-        <>
-          <p>{text.note}</p>
-          {view.practiceLeftOut > 0 ? <p>{text.practiceLeftOut}</p> : null}
-          <h3>{text.chartTitle}</h3>
-          <div role="img" aria-label={view.chartAlt} data-chart="aggregate">
-            {view.measures.map((m) => (
-              <div key={m.key} aria-hidden="true" style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <span style={{ minWidth: 160 }}>{m.label}</span>
-                <span style={{ flex: 1, background: "var(--paper-edge, #ddd)", height: 12 }}>
-                  {m.shown ? <span style={{ display: "block", width: `${m.percent}%`, height: "100%", background: "var(--gold, #a88a3a)" }} /> : null}
-                </span>
-                <span>{m.shown ? `${m.percent} %` : text.measureHidden}</span>
-              </div>
-            ))}
+      <Card level={2} title={text.title}>
+        {view === null ? <p role="status">{text.loading}</p> : null}
+        {view?.kind === "empty" ? <p>{text.empty}</p> : null}
+        {view?.kind === "practiceOnly" ? <p role="status">{text.practiceOnly}</p> : null}
+        {view?.kind === "suppressed" ? (
+          <div data-state="suppressed" role="status">
+            <h3>{text.suppressedTitle}</h3>
+            <p>{text.suppressedBody}</p>
           </div>
-          <ul>
-            {view.measures.map((m) => (
-              <li key={m.key} data-measure={m.key}>
-                <strong>{m.label}: </strong>{m.shown ? m.summary : text.measureSuppressedNote}
-              </li>
-            ))}
-          </ul>
-        </>
-      ) : null}
+        ) : null}
+        {view?.kind === "signedOut" ? <p role="alert">{text.signedOut}</p> : null}
+        {view?.kind === "unavailable" ? <><p role="alert">{text.unavailable}</p>{retry}</> : null}
+        {view?.kind === "ready" ? (
+          <>
+            <p className={styles.note}>{text.note}</p>
+            {view.practiceLeftOut > 0 ? <p className={styles.note}>{text.practiceLeftOut}</p> : null}
+            <h3 className={styles.heading}>{text.chartTitle}</h3>
+            <div role="img" aria-label={view.chartAlt} data-chart="aggregate" className={styles.chart}>
+              {view.measures.map((m) => (
+                <div key={m.key} aria-hidden="true" className={styles.bar}>
+                  <span className={styles.label}>{m.label}</span>
+                  <progress className={styles.track} max={100} value={m.shown ? m.percent : 0} tabIndex={-1} />
+                  <span className={styles.value}>{m.shown ? `${m.percent} %` : text.measureHidden}</span>
+                </div>
+              ))}
+            </div>
+            <ul className={styles.measures}>
+              {view.measures.map((m) => (
+                <li key={m.key} data-measure={m.key}>
+                  <strong>{m.label}: </strong>{m.shown ? m.summary : text.measureSuppressedNote}
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : null}
+      </Card>
     </section>
   );
 }

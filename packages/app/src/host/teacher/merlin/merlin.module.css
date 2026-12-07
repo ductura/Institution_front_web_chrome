@@ -1,0 +1,5 @@
+/* DIZ-POPR-TABLICE (d08): a SHA-256 hex has no break point; it wraps inside its cell instead of widening the card. */
+.hash {
+  font-family: var(--ff-mono);
+  overflow-wrap: anywhere;
+}
