@@ -18,6 +18,7 @@
 import type { EvidenceSessionDeps } from "../components/editor/evidence-session";
 import { createBrowserEditStepsV1Replayer } from "../../packages/editor-core/src/document/forensics/replay/edit-steps-v1-browser-replayer";
 import { createBrowserAcademicReplayer } from "../../packages/editor-core/src/document/forensics/replay/edit-steps-versioned-browser-replayer";
+import { budgetedPause } from "../../packages/editor-core/src/editor/main-thread-pause";
 import type { VerifiedWorkOpening } from "../../packages/editor-core/src/serverSync/work-opening";
 import type { QueuedTransaction } from "../../packages/editor-core/src/sync/journal-types";
 import { createDrainRunner, type DrainJournal } from "../../packages/editor-core/src/sync/runner/drain-runner";
@@ -180,6 +181,8 @@ export function browserEvidenceSessionDeps(input: BrowserEvidenceInput): Evidenc
     replayer: input.schemaVersion === 3 ? () => createBrowserAcademicReplayer(3)
       : input.schemaVersion === 4 ? () => createBrowserAcademicReplayer(4)
       : createBrowserEditStepsV1Replayer,
+    // PERF-2: a flush gives the page a frame every 25 ms of work; a hidden page needs none.
+    pause: budgetedPause({ skip: () => globalThis.document?.hidden === true }),
     createRunner: (work, verified) => createDrainRunner<QueuedTransaction>({
       journal: verified ? drainJournalFor(input.journal, verified) : input.journal,
       transport: verified
