@@ -1,5 +1,5 @@
-// Editor dorada, part 2: in the light theme the editor's lines reach 3:1 on the chrome and the sheet, and the sheet's
-// edge reaches 3:1 on the canvas. jsdom has no cascade, so the check reads the values from prototype-look.css and
+// Editor dorada, part 2: in the light theme the editor's lines reach 3:1 on the chrome and the sheet, and the pages
+// stand on a darker canvas with nothing drawn along their sides. jsdom has no cascade, so the check reads the values from prototype-look.css and
 // globals.css and computes the WCAG 2.1 ratio.
 import { readFileSync } from "node:fs";
 
@@ -33,7 +33,9 @@ function contrast(a: string, b: string): number {
 
 const EDITOR = block(LOOK, ':root[data-theme="light"][data-editor-look]:not(:has(#prijava-kartica, #pocetna-naslov))');
 const LIGHT = block(GLOBALS, ':root[data-theme="light"]:not(:has(#prijava-kartica, #pocetna-naslov))');
-const SHEET_EDGE = /main > \.sheet:not\(:focus-visible\) \{\s*box-shadow: 0 0 0 1px (#[0-9a-f]{6})/i.exec(LOOK)?.[1];
+const PAGED = readFileSync(new URL("../paged/Paged.module.css", import.meta.url), "utf8");
+const PAGED_SHEET = /main > \.sheet\[data-paged\]:not\(:focus-visible\) \{ box-shadow: (\w+); \}/.exec(LOOK)?.[1];
+const GAP_BAND = block(PAGED, ":global(.ductura-page-gap__g)");
 
 describe("editor light theme: canvas, sheet and lines are told apart", () => {
   const chrome = token(LIGHT, "--chrome");
@@ -52,10 +54,14 @@ describe("editor light theme: canvas, sheet and lines are told apart", () => {
     }
   });
 
-  it("the sheet's edge reaches 3:1 on the canvas and on the paper", () => {
-    expect(SHEET_EDGE).toBeDefined();
-    expect(contrast(SHEET_EDGE!, ground)).toBeGreaterThanOrEqual(3);
-    expect(contrast(SHEET_EDGE!, sheet)).toBeGreaterThanOrEqual(3);
+  // Daniel 7. 12. (replaces the check of a 1 px edge): pages like Word's, told apart from the canvas by colour alone,
+  // with no edge, shadow or shading along their sides or in the band between them.
+  it("the paged sheet has no edge or shadow, and the band between pages is plain canvas", () => {
+    expect(PAGED_SHEET).toBe("none");
+    expect(GAP_BAND).toMatch(/background: var\(--ground\)/);
+    expect(GAP_BAND).not.toMatch(/box-shadow|border/);
+    expect(PAGED).not.toMatch(/ductura-page-gap__g\)[^{]*\{[^}]*box-shadow/);
+    expect(contrast(sheet, ground)).toBeGreaterThan(1.2);
   });
 
   it("muted text keeps 4.5:1 on the chrome and the new canvas", () => {

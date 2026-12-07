@@ -6,6 +6,7 @@
 // (StudentBibliographyHost) keeps its own copy for the sources work.
 import { useEffect, useMemo, useState } from "react";
 
+import { afterTyping } from "../../../../../../../src/components/editor/use-editor-read.ts";
 import { citationStyleText } from "../../citation-styles/messages.hr";
 import { styleNameOf } from "../../citation-styles/catalog";
 import { useInstitutionStyle } from "../../citation-styles/use-institution-style";
@@ -52,9 +53,11 @@ function useDocumentJson(editor: LiteratureEditor | null): unknown {
   useEffect(() => {
     if (editor === null) return;
     const sync = () => setJson(editor.isDestroyed ? null : editor.state.doc.toJSON());
+    // The whole work is serialised for the list: once typing pauses, not after every letter (Daniel 7. 12.).
+    const reads = afterTyping(sync);
     sync();
-    editor.on("update", sync);
-    return () => { editor.off("update", sync); };
+    editor.on("update", reads.textChanged);
+    return () => { editor.off("update", reads.textChanged); reads.cancel(); };
   }, [editor]);
   return json;
 }

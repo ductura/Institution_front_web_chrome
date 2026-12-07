@@ -31,8 +31,8 @@
 }
 :global(.ductura-page-gap[data-align="right"]) > :global(.ductura-page-gap__f) { justify-content: flex-end; }
 :global(.ductura-page-gap__f) > b { font-weight: 400; font-size: calc(var(--pg-fs) * 0.92); color: var(--ink-2); }
-:global(.ductura-page-gap__g) { height: var(--pg-gap); background: var(--ground); box-shadow: inset 0 7px 6px -6px #0006, inset 0 -7px 6px -6px #0006; }
-:global(:root[data-theme="light"]) :global(.ductura-page-gap__g) { box-shadow: inset 0 7px 6px -6px #0002, inset 0 -7px 6px -6px #0002; }
+/* A plain band of the canvas, no shading at its edges (Daniel 7. 12.: like the space between pages in Word). */
+:global(.ductura-page-gap__g) { height: var(--pg-gap); background: var(--ground); }
 :global(.ductura-page-gap__h) { height: var(--pg-mt); }
 /* The last foot only, the sheet's own bottom margin carrying on under it (`#pgEnd`). */
 :global(.ductura-page-gap[data-end]) { height: var(--pg-mb); margin-bottom: calc(-1 * var(--pg-mb)); }

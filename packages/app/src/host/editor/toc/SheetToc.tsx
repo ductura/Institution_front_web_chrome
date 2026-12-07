@@ -5,11 +5,12 @@
 // the text. It is drawn from the one chapter projection (createTocStore), so
 // its numbers are those of the left panel and the export; a line jumps to its
 // heading. It is not part of the text: nothing here edits the work.
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { createTocStore, EMPTY_TOC, goToHeading, type TocEditor } from "../../../../../editor-core/src/outline/index.ts";
 
 import { PageBand } from "../paged/PageBand";
+import { PAGED_KEY, type Drawn } from "../paged/paged-plugin";
 import { tocHr as t } from "./messages.hr";
 import { readSheetToc, sheetTocKey, subscribeSheetToc } from "./sheet-toc";
 import styles from "./SheetToc.module.css";
@@ -63,14 +64,75 @@ function usePrikazi(editor: TocEditor | null): SheetTocPrikazi {
       const next = sheetPrikazi(editor.state.doc as unknown as PrikazDoc);
       setPrikazi((old) => (samePrikazi(old, next) ? old : next));
     };
+    // Only a change of the text can change the tables and figures; a move of the caret does not.
+    const onTransaction = ({ transaction }: { transaction: { docChanged: boolean } }) => { if (transaction.docChanged) read(); };
     read();
-    editor.on("transaction", read);
-    return () => { editor.off("transaction", read); };
+    editor.on("transaction", onTransaction);
+    return () => { editor.off("transaction", onTransaction); };
   }, [editor]);
   return prikazi;
 }
 
-function PrikazList({ title, label, items, onJump }: { title: string; label: string; items: readonly SheetTocPrikaz[]; onJump: (pos: number) => void }) {
+/** The page a place in the text is on, as the paged sheet numbers its feet; null when the sheet is not paged. */
+export type PageOf = (pos: number) => number | null;
+const NO_PAGES: PageOf = () => null;
+
+/** The page of `pos` from the paged sheet's breaks: the last break at or before it, page 1 before the first. */
+export function pageOfBreaks(drawn: Drawn | undefined): PageOf {
+  if (!drawn || drawn.pages === 0) return NO_PAGES;
+  return (pos) => {
+    let page = 1;
+    for (const b of drawn.breaks) { if (b.pos <= pos) page = b.page; else break; }
+    return page;
+  };
+}
+
+/** The heading positions by the outline's keys (the block id, or `heading-<i>` without one). */
+function headingPositions(doc: TocDoc): Map<string, number> {
+  const out = new Map<string, number>();
+  let i = 0;
+  doc.forEach((node, offset) => {
+    if (node.type.name !== "heading") return;
+    const id = typeof node.attrs.id === "string" && node.attrs.id !== "" ? node.attrs.id : null;
+    out.set(id ?? `heading-${i}`, offset);
+    i += 1;
+  });
+  return out;
+}
+
+type TocDoc = PrikazDoc & { forEach: (visit: (node: { type: { name: string }; attrs: Record<string, unknown> }, offset: number) => void) => void };
+type PagedEditor = TocEditor & { on: (event: "transaction", fn: (e: { transaction: { getMeta: (key: unknown) => unknown } }) => void) => void; off: (event: "transaction", fn: (e: { transaction: { getMeta: (key: unknown) => unknown } }) => void) => void };
+
+/** The page numbers of the paged sheet, read again only when the sheet draws its pages anew (not on every key). */
+function usePages(editor: TocEditor | null): { pageOf: PageOf; headings: Map<string, number> } {
+  const [pages, setPages] = useState<{ pageOf: PageOf; headings: Map<string, number> }>({ pageOf: NO_PAGES, headings: new Map() });
+  useEffect(() => {
+    const ed = editor as PagedEditor | null;
+    if (!ed || ed.isDestroyed) { setPages({ pageOf: NO_PAGES, headings: new Map() }); return; }
+    const read = () => {
+      if (ed.isDestroyed) return;
+      const state = ed.state as unknown as { doc: TocDoc };
+      setPages({ pageOf: pageOfBreaks(PAGED_KEY.getState(ed.state as never)), headings: headingPositions(state.doc) });
+    };
+    const onTransaction = ({ transaction }: { transaction: { getMeta: (key: unknown) => unknown } }) => { if (transaction.getMeta(PAGED_KEY)) read(); };
+    read();
+    ed.on("transaction", onTransaction);
+    return () => { ed.off("transaction", onTransaction); };
+  }, [editor]);
+  return pages;
+}
+
+/** One line as Word's table of contents draws it: the words, a leader of dots, the page number at the right. */
+function TocLine({ className = "", onClick, children, page }: { className?: string; onClick: () => void; children: ReactNode; page: number | null }) {
+  return (
+    <button type="button" className={`${styles.line} ${className}`} onClick={onClick}>
+      {children}
+      {page === null ? null : <><span className={styles.leader} aria-hidden="true" /><span className={styles.page}>{page}</span></>}
+    </button>
+  );
+}
+
+function PrikazList({ title, label, items, onJump, pageOf }: { title: string; label: string; items: readonly SheetTocPrikaz[]; onJump: (pos: number) => void; pageOf: PageOf }) {
   if (items.length === 0) return null;
   return (
     <>
@@ -78,21 +140,14 @@ function PrikazList({ title, label, items, onJump }: { title: string; label: str
       <ol className={styles.list}>
         {items.map((item) => (
           <li key={item.pos}>
-            <button type="button" className={styles.line} onClick={() => onJump(item.pos)}>
+            <TocLine onClick={() => onJump(item.pos)} page={pageOf(item.pos)}>
               <span className={styles.text}>{label} {item.n}. {item.title === "" ? t.sheetPrikazUntitled : item.title}</span>
-            </button>
+            </TocLine>
           </li>
         ))}
       </ol>
     </>
   );
-}
-
-/** The caption of the box (prototype `.tkind`): "{kind} · {institution}" as the prototype writes it (the editor follows the
- *  prototype, not DIZAJN-PRAVILA; Daniel 3. 12.), a part that is missing left out, null when both are. */
-export function tocCaption(kind: string | undefined, institution: string | null): string | null {
-  const parts = [kind, institution ?? undefined].filter((part): part is string => part !== undefined && part.trim() !== "");
-  return parts.length === 0 ? null : parts.join(" · ");
 }
 
 /** "Literatura" (prototype `jumpBib`): the list of sources under the text, when the sheet shows it. */
@@ -104,33 +159,37 @@ function jumpToLiterature() {
   bib.focus({ preventScroll: true });
 }
 
-/** The box itself, from its lines; `onSelect` gets the heading's block id. */
-export function SheetTocBox({ lines, onSelect, caption = null, prikazi = NO_PRIKAZI, onJump = () => {} }: {
-  lines: readonly SheetTocLine[]; onSelect: (key: string) => void; caption?: string | null; prikazi?: SheetTocPrikazi; onJump?: (pos: number) => void;
+/**
+ * The box itself, from its lines; `onSelect` gets the heading's block id. Drawn like Word's table of contents field
+ * (Daniel 7. 12.): no frame, caption or note, the sheet's own type, each line ending in a dot leader and its page
+ * number when the sheet is paged.
+ */
+export function SheetTocBox({ lines, onSelect, prikazi = NO_PRIKAZI, onJump = () => {}, pageOf = NO_PAGES, headingAt = () => undefined }: {
+  lines: readonly SheetTocLine[]; onSelect: (key: string) => void; prikazi?: SheetTocPrikazi; onJump?: (pos: number) => void;
+  pageOf?: PageOf; headingAt?: (key: string) => number | undefined;
 }) {
+  const pageOfKey = (key: string) => { const pos = headingAt(key); return pos === undefined ? null : pageOf(pos); };
   return (
     <>
     <nav className={styles.box} aria-label={t.sheetLabel} data-sheet-toc="">
-      {caption === null ? null : <p className={styles.tkind}>{caption}</p>}
       <h2 className={styles.title}>{t.sheetTitle}</h2>
-      {lines.length === 0 ? <p className={styles.note}>{t.sheetEmpty}</p> : (
+      {lines.length === 0 ? <p className={styles.empty}>{t.sheetEmpty}</p> : (
         <ol className={styles.list}>
           {lines.map((line) => (
             <li key={line.key}>
-              <button type="button" className={`${styles.line} ${line.level >= 3 ? styles.l3 : line.level === 2 ? styles.l2 : ""}`}
-                onClick={() => onSelect(line.key)}>
+              <TocLine className={line.level >= 3 ? styles.l3 : line.level === 2 ? styles.l2 : styles.l1}
+                onClick={() => onSelect(line.key)} page={pageOfKey(line.key)}>
                 <span className={styles.number}>{line.number}.</span>
                 <span className={styles.text}>{line.title === "" ? t.untitled : line.title}</span>
-              </button>
+              </TocLine>
             </li>
           ))}
         </ol>
       )}
-      <button type="button" className={styles.line} onClick={jumpToLiterature}><span className={styles.text}>{t.sheetLiterature}</span></button>
-      <PrikazList title={t.sheetTables} label={t.sheetTable} items={prikazi.tables} onJump={onJump} />
-      <PrikazList title={t.sheetFigures} label={t.sheetFigure} items={prikazi.figures} onJump={onJump} />
-      <PrikazList title={t.sheetListings} label={t.sheetListing} items={prikazi.listings} onJump={onJump} />
-      <p className={styles.note}>{t.sheetNote}</p>
+      <TocLine className={styles.l1} onClick={jumpToLiterature} page={null}><span className={styles.text}>{t.sheetLiterature}</span></TocLine>
+      <PrikazList title={t.sheetTables} label={t.sheetTable} items={prikazi.tables} onJump={onJump} pageOf={pageOf} />
+      <PrikazList title={t.sheetFigures} label={t.sheetFigure} items={prikazi.figures} onJump={onJump} pageOf={pageOf} />
+      <PrikazList title={t.sheetListings} label={t.sheetListing} items={prikazi.listings} onJump={onJump} pageOf={pageOf} />
     </nav>
     {/* The contents is a page of its own on the paged sheet; the gap after it is drawn only there. */}
     <PageBand />
@@ -139,16 +198,18 @@ export function SheetTocBox({ lines, onSelect, caption = null, prikazi = NO_PRIK
 }
 
 /** The box on the sheet, shown only while "Sadržaj na listu" is on for this person and work. */
-export function SheetToc({ editor, scope, documentId, caption = null }: { editor: TocEditor | null; scope: string; documentId: string; caption?: string | null }) {
+export function SheetToc({ editor, scope, documentId }: { editor: TocEditor | null; scope: string; documentId: string }) {
   const key = sheetTocKey(scope, documentId);
   const on = useSyncExternalStore(subscribeSheetToc, () => readSheetToc(key), () => false);
   const store = useMemo(() => createTocStore(on ? editor : null), [editor, on]);
   const toc = useSyncExternalStore(store.subscribe, store.getSnapshot, () => EMPTY_TOC);
   const prikazi = usePrikazi(on ? editor : null);
+  const { pageOf, headings } = usePages(on ? editor : null);
   if (!on) return null;
   const jump = (pos: number) => {
     if (!editor || editor.isDestroyed) return;
     editor.chain().setNodeSelection(Math.min(pos, editor.state.doc.content.size)).scrollIntoView().focus().run();
   };
-  return <SheetTocBox caption={caption} lines={toc.entries} prikazi={prikazi} onJump={jump} onSelect={(heading) => { if (editor) goToHeading(editor, heading); }} />;
+  return <SheetTocBox lines={toc.entries} prikazi={prikazi} onJump={jump} pageOf={pageOf} headingAt={(k) => headings.get(k)}
+    onSelect={(heading) => { if (editor) goToHeading(editor, heading); }} />;
 }

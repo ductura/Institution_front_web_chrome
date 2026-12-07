@@ -2,7 +2,7 @@
 
 // ED-101 (prototype toolbar2.js cntHole, cntCmt, cntSrc, tbSend): the counters on the bar jump to the next place of
 // their kind; "Pošalji mentoru" opens "Prije slanja mentoru" with what still waits. Nothing here changes the text.
-import { useEffect, useRef, useState } from "react";
+import { startTransition, useEffect, useRef, useState } from "react";
 import { Button, Popover } from "@ductura/ui";
 import type { Editor } from "@tiptap/core";
 
@@ -27,10 +27,12 @@ function useCounts(editor: Editor | null): Counts {
   const [counts, setCounts] = useState<Counts>(NONE);
   useEffect(() => {
     if (!editor || editor.isDestroyed) return;
-    const read = () => setCounts((was) => {
+    // A transition (Daniel 7. 12.: at most 20 ms a letter): the read runs inside the browser's input event,
+    // where React would draw the toolbar before the letter.
+    const read = () => {
       const next = countsOf(placesOf(editor));
-      return JSON.stringify(was) === JSON.stringify(next) ? was : next;
-    });
+      startTransition(() => setCounts((was) => (JSON.stringify(was) === JSON.stringify(next) ? was : next)));
+    };
     read();
     editor.on("transaction", read);
     return () => { editor.off("transaction", read); };

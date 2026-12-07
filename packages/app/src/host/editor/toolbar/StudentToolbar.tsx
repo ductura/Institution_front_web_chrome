@@ -10,7 +10,7 @@
 // phone gets "Brzi alati" above the keyboard. Only actions this editor has are offered; the rest stay hidden.
 import "./text-size.css";
 
-import { useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { startTransition, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Button, ContextMenu, Dialog, type MenuEntry, type MenuPoint, type ShellTheme } from "@ductura/ui";
 import type { Editor } from "@tiptap/core";
@@ -56,7 +56,7 @@ import { SkeletonDialog } from "../areas/skeleton/SkeletonDialog";
 import { PageFormatDialog } from "@/components/editor/pages/PageFormatDialog";
 import { pagesMessages } from "@/components/editor/pages/messages.hr";
 import { pageFormatOf } from "../page-format/page-format-of";
-import { keepPaged, MIN_WIDTH_PX, readPaged, watchPaged } from "../paged/paged";
+import { keepPaged, readPaged, watchPaged } from "../paged/paged";
 import { PagedSheet } from "../paged/PagedSheet";
 import { pagedHr } from "../paged/messages.hr";
 import { useActiveProfile } from "../areas/skeleton/active-profile";
@@ -344,7 +344,12 @@ function useEditorSnapshot(editor: Editor | null) {
   });
   const [state, setState] = useState(snapshot);
   useEffect(() => {
-    const read = () => setState((was) => { const next = snapshot(); return JSON.stringify(was) === JSON.stringify(next) ? was : next; });
+    // A transition (Daniel 7. 12.: at most 20 ms a letter): the read runs inside the browser's input event,
+    // where React would draw the toolbar before the letter.
+    const read = () => {
+      const next = snapshot();
+      startTransition(() => setState((was) => (JSON.stringify(was) === JSON.stringify(next) ? was : next)));
+    };
     read();
     if (!editor || editor.isDestroyed) return;
     editor.on("transaction", read);
@@ -741,8 +746,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         else if (id === "readingSettings") setDialog("reading");
         else if (id === "pageFormat") setDialog("pageFormat");
         else if (id === "viewPages") {
-          if (!paged && window.innerWidth < MIN_WIDTH_PX) toast(pagedHr.narrow);
-          else { keepPaged(!paged); toast(paged ? pagedHr.off : pagedHr.on); }
+          keepPaged(!paged); toast(paged ? pagedHr.off : pagedHr.on);
         }
         else if (id === "structure") requestStructureRail();
         else if (id === "draftStructure") setDialog("structure");

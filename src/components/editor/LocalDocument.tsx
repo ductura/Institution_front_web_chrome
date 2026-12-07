@@ -40,7 +40,7 @@
 import type { Transaction } from "@tiptap/pm/state";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import {
-  createContext, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent, type MouseEvent, type ReactNode,
+  createContext, startTransition, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent, type MouseEvent, type ReactNode,
 } from "react";
 
 import type { WorkLanguage } from "@/domain/assignment/work-language";
@@ -298,6 +298,17 @@ function liveOf(doc: SheetDocument): LiveDocument {
   return doc;
 }
 
+/**
+ * The saver reports after every typed letter, mostly a snapshot equal to the last one. Keeping the old object
+ * then spares the provider, and every reader of its context, a render per letter (Daniel 7. 12.: letters lagged).
+ */
+export function sameSnapshot<T extends object>(a: T | null, b: T | null): boolean {
+  if (a === b) return true;
+  if (a === null || b === null) return false;
+  const keys = Object.keys(a) as (keyof T)[];
+  return keys.length === Object.keys(b).length && keys.every((k) => Object.is(a[k], b[k]));
+}
+
 function wordsOf(doc: SheetDocument, sheet: SheetSchemaVersion): number {
   if (sheet === 4) return documentWordCountV4(doc as CanonicalDocumentV4);
   return sheet === 3 ? documentWordCount(doc as CanonicalDocumentV3) : countWords(doc as CanonicalDocument);
@@ -477,6 +488,24 @@ export function LocalDocumentProvider({
   // Set after each commit, before any timer, listener or effect of it can flush.
   useLayoutEffect(() => { editorRef.current = editor; });
 
+  // Daniel 7. 12.: at most 20 ms a letter. ProseMirror dispatches a typed letter inside the browser's input event, so every
+  // panel that reads the editor on its events would be drawn before the letter. As transitions they are drawn right after it.
+  // Only while typing: a click or a command draws its panels at once, as before.
+  useLayoutEffect(() => {
+    if (!editor) return;
+    const emit = editor.emit;
+    const deferred = new Set(["transaction", "update", "selectionUpdate"]);
+    const typing = new Set(["beforeinput", "input", "keydown", "keypress", "textInput", "compositionend"]);
+    editor.emit = function deferredEmit(this: typeof editor, ...args: Parameters<typeof emit>) {
+      const event = typeof window === "undefined" ? undefined : window.event;
+      if (!deferred.has(args[0] as string) || !event || !typing.has(event.type)) return emit.apply(this, args);
+      let out!: ReturnType<typeof emit>;
+      startTransition(() => { out = emit.apply(this, args); });
+      return out;
+    } as typeof emit;
+    return () => { editor.emit = emit; };
+  }, [editor]);
+
   // Every change the author makes while the sheet is writable, with its
   // source; loading the stored document happens while it is not (3d-2c2 §2).
   useEffect(() => {
@@ -613,7 +642,9 @@ export function LocalDocumentProvider({
       // old saver reports then must not come back as the next lock's notice.
       const unsubscribe = saver.subscribe((next) => {
         if (disposed) return;
-        setSnapshot(next);
+        // A transition (Daniel 7. 12.: at most 20 ms a letter): the first letter after a pause changes the saving
+        // state inside the browser's input event, where React would draw the whole page before the letter.
+        startTransition(() => setSnapshot((old) => (sameSnapshot(old, next) ? old : next)));
         // A submission closed the package, or the server's work differs: the
         // sheet takes no more text, as nothing more would be kept or sent.
         if (writingClosed(next) && readyRef.current) {

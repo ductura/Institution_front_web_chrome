@@ -73,7 +73,8 @@ describe("ProofMarksHost", () => {
       : { kind: "ok" as const, proofs: [{ id: "p", page: "1", note: "", imagePath: "x", sourceId: A }] }));
     expect(element.querySelectorAll("[data-has-proof]").length).toBe(0);
     await act(async () => { current!.commands.insertContentAt(1, "x"); });
-    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+    // A lone change is read after the frame that draws it (jsdom's frame is ~16 ms) and the task after it.
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
     expect(calls).toBe(2);
     expect(element.querySelectorAll("[data-has-proof]").length).toBe(1);
   });

@@ -1,11 +1,12 @@
 "use client";
 
 import { Button, Dialog, type SourceDraft, type SourceFormAction } from "@ductura/ui";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { citationRange, insertCitation } from "@/components/editor/citations/citation-document";
 import { useLocalEditor, useLocalSignedOut } from "@/components/editor/LocalDocument";
+import { useEditorRead } from "@/components/editor/use-editor-read";
 import { QuickSource } from "@/components/editor/sources/quick-source/QuickSource";
 import { createSourceLookup, createSourceSearch } from "@/components/editor/sources/quick-source/server-lookup";
 import { documentSources } from "@/components/editor/sources/proofs/proof-sources";
@@ -44,23 +45,13 @@ function readOf(editor: LocalEditor): Read {
   return { key: JSON.stringify([sources, places, editor.isEditable]), sources, places, editable: editor.isEditable };
 }
 
-/** The sources, the "[izvor]" places and whether the sheet is editable, read again after every transaction. */
-function useRead(editor: LocalEditor): Read {
-  const last = useRef(NONE);
-  return useSyncExternalStore(
-    (notify) => {
-      editor?.on("transaction", notify);
-      return () => { if (!editor?.isDestroyed) editor?.off("transaction", notify); };
-    },
-    () => {
-      const next = readOf(editor);
-      if (next.key !== last.current.key) last.current = next;
-      return last.current;
-    },
-    () => NONE,
-  );
-}
+const sameRead = (a: Read, b: Read) => a.key === b.key;
+const readOfOpen = (editor: NonNullable<LocalEditor>): Read => readOf(editor);
 
+/** The sources, the "[izvor]" places and whether the sheet is editable: the text read again once typing pauses. */
+function useRead(editor: LocalEditor): Read {
+  return useEditorRead(editor, readOfOpen, NONE, sameRead);
+}
 /**
  * The "@" and "/" menus of the editor with the sources of the work (E§2.2, PARITET E 2): "@" lists up to 8 sources
  * and their notes, "Dodaj novi izvor…" opens the quick source dialog, Umetni (toolbar) opens the same list.

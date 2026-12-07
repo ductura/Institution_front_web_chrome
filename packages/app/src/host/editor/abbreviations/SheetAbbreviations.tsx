@@ -8,6 +8,7 @@ import { Button, Dialog, TextField } from "@ductura/ui";
 import { useMemo, useState, useSyncExternalStore } from "react";
 
 import { readWorkPartsDisplay, subscribeWorkPartsDisplay } from "../../../../../../src/components/editor/parts/work-parts-document.ts";
+import { afterTyping } from "../../../../../../src/components/editor/use-editor-read.ts";
 
 import { fullNamesKey, listAbbreviations, readFullNames, subscribeFullNames, writeFullName, type Abbreviation } from "./abbreviations";
 import { abbreviationsHr as t } from "./messages.hr";
@@ -84,9 +85,11 @@ export function SheetAbbreviations({ editor, scope, documentId }: { editor: Abbr
   const on = useSyncExternalStore(subscribeWorkPartsDisplay, () => readWorkPartsDisplay(partsKey).abbreviations, () => false);
   const namesKey = fullNamesKey(scope, documentId);
   const written = useSyncExternalStore(subscribeFullNames, () => readFullNames(namesKey), () => NO_NAMES);
+  // The list is read again once typing pauses, not after every letter (Daniel 7. 12.: letters lagged).
   const subscribeDoc = useMemo(() => editor === null ? noEditor : (listener: () => void) => {
-    editor.on("update", listener);
-    return () => { editor.off("update", listener); };
+    const reads = afterTyping(listener);
+    editor.on("update", reads.textChanged);
+    return () => { editor.off("update", reads.textChanged); reads.cancel(); };
   }, [editor]);
   const doc = useSyncExternalStore(subscribeDoc, () => editor?.state.doc ?? null, () => null);
   const list = useMemo(() => on && doc !== null ? listAbbreviations(textBlocks(doc), written) : [], [on, doc, written]);

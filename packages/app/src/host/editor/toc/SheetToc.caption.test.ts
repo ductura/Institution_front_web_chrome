@@ -2,27 +2,52 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { SheetTocBox, tocCaption } from "./SheetToc";
+import { pageOfBreaks, SheetTocBox } from "./SheetToc";
 
-describe("the caption of the table of contents on the sheet (prototype .tkind)", () => {
-  it("joins the kind and the institution as the prototype does (features.js `.tkind`)", () => {
-    expect(tocCaption("Završni rad", "Fakultet političkih znanosti")).toBe("Završni rad · Fakultet političkih znanosti");
+// Daniel 7. 12.: the contents on the sheet is drawn like Word's table of contents field. It replaces the prototype's
+// caption (`.tkind`) and note, so these checks stand where the caption's did.
+describe("the table of contents on the sheet, like Word's", () => {
+  it("has no caption above the title and no note under the lines", () => {
+    const html = renderToStaticMarkup(createElement(SheetTocBox, { lines: [{ key: "h1", number: "1", title: "Uvod", level: 1 }], onSelect: () => {} }));
+    expect(html.indexOf("<h2")).toBe(html.indexOf(">") + 1);
+    expect(html).not.toContain("Složeno iz naslova");
+    expect(html).not.toContain("·");
   });
-  it("is only the kind when the institution is null, and nothing when both are missing", () => {
-    expect(tocCaption("Završni rad", null)).toBe("Završni rad");
-    expect(tocCaption(undefined, "Fakultet")).toBe("Fakultet");
-    expect(tocCaption(undefined, null)).toBeNull();
+
+  it("ends the headings with the line to Literatura (prototype `jumpBib`)", () => {
+    const html = renderToStaticMarkup(createElement(SheetTocBox, { lines: [{ key: "h1", number: "1", title: "Uvod", level: 1 }], onSelect: () => {} }));
+    expect(html.indexOf(">Uvod<")).toBeLessThan(html.indexOf(">Literatura<"));
   });
-  it("draws the caption above the title, and no caption element without one", () => {
-    const withCaption = renderToStaticMarkup(createElement(SheetTocBox, { lines: [], onSelect: () => {}, caption: "Esej · Ustanova" }));
-    expect(withCaption).toContain("Esej · Ustanova");
-    expect(withCaption.indexOf("Esej · Ustanova")).toBeLessThan(withCaption.indexOf("Sadržaj</h2>"));
-    const without = renderToStaticMarkup(createElement(SheetTocBox, { lines: [], onSelect: () => {} }));
-    expect(without).not.toContain("Ustanova");
+
+  it("gives each heading a dot leader and its page number when the sheet is paged", () => {
+    const at = new Map([["h1", 5], ["h2", 40]]);
+    const html = renderToStaticMarkup(createElement(SheetTocBox, {
+      lines: [{ key: "h1", number: "1", title: "Uvod", level: 1 }, { key: "h2", number: "2", title: "Kraj", level: 1 }],
+      onSelect: () => {}, headingAt: (k: string) => at.get(k), pageOf: (pos: number) => (pos < 20 ? 1 : 3),
+    }));
+    expect(html).toMatch(/>Uvod<\/span><span class="[^"]*" aria-hidden="true"><\/span><span class="[^"]*">1<\/span>/);
+    expect(html).toMatch(/>Kraj<\/span><span class="[^"]*" aria-hidden="true"><\/span><span class="[^"]*">3<\/span>/);
   });
-  it("ends with the line to Literatura before the note (prototype `jumpBib`)", () => {
-    const html = renderToStaticMarkup(createElement(SheetTocBox, { lines: [], onSelect: () => {} }));
-    expect(html.indexOf(">Literatura<")).toBeGreaterThan(-1);
-    expect(html.indexOf(">Literatura<")).toBeLessThan(html.indexOf("Složeno iz naslova i opisa prikaza."));
+
+  it("has no leader or page number when the sheet is not paged", () => {
+    const html = renderToStaticMarkup(createElement(SheetTocBox, { lines: [{ key: "h1", number: "1", title: "Uvod", level: 1 }], onSelect: () => {} }));
+    const nav = html.slice(0, html.indexOf("</nav>"));
+    expect(nav).not.toContain('aria-hidden="true"');
+    expect(nav).toMatch(/>Uvod<\/span><\/button>/);
+  });
+});
+
+describe("pageOfBreaks", () => {
+  it("puts a place on the page of the last break at or before it, page 1 before the first", () => {
+    const pageOf = pageOfBreaks({ breaks: [{ pos: 100, page: 2 }, { pos: 250, page: 3 }], pages: 3, align: "center" });
+    expect(pageOf(0)).toBe(1);
+    expect(pageOf(99)).toBe(1);
+    expect(pageOf(100)).toBe(2);
+    expect(pageOf(249)).toBe(2);
+    expect(pageOf(900)).toBe(3);
+  });
+  it("knows no page while the sheet is not paged", () => {
+    expect(pageOfBreaks(undefined)(10)).toBeNull();
+    expect(pageOfBreaks({ breaks: [], pages: 0, align: "center" })(10)).toBeNull();
   });
 });

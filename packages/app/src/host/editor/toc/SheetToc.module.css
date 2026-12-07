@@ -1,22 +1,23 @@
-/* ED-71: "Sadržaj na listu" (prototype editor.css .tocbox 244-247, #toc .tocl / .tpn 806). Line 1.5 as the prototype's body,
-   not the sheet's 1.7 (the prototype's `#toc` is not inside the text). */
+/* ED-71: "Sadržaj na listu", drawn like Word's table of contents field (Daniel 7. 12.): no frame, caption or note; the
+   sheet's own type; the first level flush, the second and third stepped in; each line a dot leader to its page number. */
 .box {
-  font-family: var(--ff-ui);
-  font-size: 13.5px;
+  font-family: var(--pg-font, var(--ff-body, serif));
+  font-size: var(--pg-fs, 15px);
   line-height: 1.5;
-  border: 1px solid var(--rule-2);
-  border-radius: var(--radius);
-  padding: 14px 16px;
+  color: var(--ink);
   margin-bottom: 28px;
 }
 
+/* Word's "TOC Heading": the look of a first level heading. */
 .title {
-  font-family: var(--ff-display);
-  font-size: 17px;
+  font-family: inherit;
+  font-size: 1.35em;
   font-weight: 600;
-  line-height: 1.5;
-  margin: 10px 0 4px;
+  line-height: 1.3;
+  margin: 0 0 0.6em;
 }
+
+.list + .title, .line + .title { margin-top: 1.2em; }
 
 .list {
   list-style: none;
@@ -26,75 +27,66 @@
 
 .line {
   display: flex;
-  gap: 0.26em;
+  align-items: baseline;
+  gap: 0.35em;
   width: 100%;
   text-align: left;
-  padding: 3px 4px;
+  padding: 1px 0;
+  margin: 0;
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: 0;
   background: none;
   font: inherit;
-  font-size: 13.5px;
-  color: var(--ink-2);
+  color: inherit;
   cursor: pointer;
 }
 
-.line:hover {
-  background: var(--well);
-}
+.line:hover .text { text-decoration: underline; text-underline-offset: 0.18em; }
 
 .line:focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: 1px;
+  outline: 2px solid var(--accent, currentColor);
+  outline-offset: 2px;
 }
 
-/* The chapter is flush (`.tocl`), the subchapter 22 px in (`.tocl.l3`). */
-.l2 {
-  padding-left: 4px;
-}
-
-.l3 {
-  padding-left: 22px;
-}
+/* Word's TOC 1, 2 and 3: flush, then 1.1 em and 2.2 em in. */
+.l1 { padding-left: 0; }
+.l2 { padding-left: 1.1em; }
+.l3 { padding-left: 2.2em; }
 
 .number {
   flex: none;
   font-variant-numeric: tabular-nums;
 }
 
-/* The words take the line and the page number stays at its end (`#toc .tocl span`, `.tpn`). */
 .text {
-  flex: 1;
+  flex: 0 1 auto;
+  min-width: 0;
   text-align: left;
 }
 
+/* The dot leader between the words and the page number (Word's tab leader). */
+.leader {
+  flex: 1 1 2em;
+  min-width: 2em;
+  align-self: flex-end;
+  margin-bottom: 0.32em;
+  border-bottom: 1.5px dotted currentColor;
+  opacity: 0.7;
+}
+
 .page {
-  font-style: normal;
-  color: var(--ink-2);
-  padding-left: 12px;
+  flex: none;
+  font-variant-numeric: tabular-nums;
 }
 
-.note {
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--ink-3);
-  margin: 8px 0 0;
-}
-
-.tkind {
+.empty {
   margin: 0;
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--ink-3);
+  color: var(--ink-2);
 }
 
-/* `#sheet.pg #toc`: on the paged sheet the contents is a page of its own, with no frame (editor.css 788). */
+/* `#sheet.pg #toc`: on the paged sheet the contents is a page of its own. */
 :global(article[data-paged]) .box {
   min-height: var(--pg-h);
   box-sizing: border-box;
-  border: 0;
-  padding: 0;
   margin: 0;
-  background: none;
-  border-radius: 0;
 }

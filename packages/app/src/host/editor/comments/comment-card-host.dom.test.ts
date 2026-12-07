@@ -9,6 +9,7 @@ import { newNodeId, type CanonicalDocumentV4, type NodeId } from "@/domain/docum
 import { createEditorExtensionsV4, replaceWithStoredDocumentV4 } from "@/editor";
 import { anchorRange, commentHighlightKey } from "../../../../../editor-core/src/editor/comment-anchor";
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
+import { TEXT_READ_DELAY_MS } from "../../../../../../src/components/editor/use-editor-read.ts";
 import { ToolbarCounters } from "../toolbar/ToolbarCounters";
 import { CommentCardHost } from "./CommentCard";
 
@@ -60,6 +61,8 @@ it("places early comments when the work arrives and clears an anchor that no lon
   const markers = () => [...editorHost.querySelectorAll(".comment-mark")].map((mark) => mark.textContent);
   const counter = () => reactHost.querySelector('[data-counter="cntCmt"]')?.getAttribute("aria-label");
   let decorations = 0;
+  // Changes of the text this close together are read once the pause after them passes (use-editor-read).
+  const settle = () => act(async () => { await new Promise((done) => setTimeout(done, TEXT_READ_DELAY_MS + 20)); });
   editor.on("transaction", ({ transaction }) => {
     if (transaction.getMeta(commentHighlightKey) !== undefined) decorations += 1;
   });
@@ -75,6 +78,7 @@ it("places early comments when the work arrives and clears an anchor that no lon
     expect(counter()).toBeUndefined();
 
     await act(async () => { expect(replaceWithStoredDocumentV4(editor.view, work)).toEqual({ ok: true }); });
+    await settle();
     expect(editor.state.doc.firstChild?.attrs.nodeId).toBe(ids[0]);
     expect(markers()).toEqual([first, second]);
     expect(counter()).toBe("Otvoreni komentari: 2");
@@ -86,15 +90,18 @@ it("places early comments when the work arrives and clears an anchor that no lon
     await act(async () => {
       expect(replaceWithStoredDocumentV4(editor.view, { ...work, nodes: [duplicate, anchored!] })).toEqual({ ok: true });
     });
+    await settle();
     expect(markers()).toEqual([first]);
     expect(editorHost.querySelector(".comment-mark")?.closest("[data-node-id]")?.getAttribute("data-node-id")).toBe(ids[0]);
     expect(editor.state.doc.lastChild?.attrs.nodeId).toBe(ids[0]);
     expect(listComments).toHaveBeenCalledOnce();
     await act(async () => { expect(replaceWithStoredDocumentV4(editor.view, work)).toEqual({ ok: true }); });
+    await settle();
 
     // This edit preserves the old decoration endpoints when ProseMirror maps the transaction.
     const from = 1 + first.indexOf("tvrdnja");
     await act(async () => { editor.view.dispatch(editor.state.tr.insertText("bilješka", from, from + "tvrdnja".length)); });
+    await settle();
     expect(markers()).toEqual([second]);
     expect(counter()).toBe("Otvoreni komentari: 1");
     const placed = decorations;
@@ -103,6 +110,7 @@ it("places early comments when the work arrives and clears an anchor that no lon
 
     const secondFrom = editor.state.doc.firstChild!.nodeSize + 1 + second.indexOf("primjer");
     await act(async () => { editor.view.dispatch(editor.state.tr.insertText("detalj", secondFrom, secondFrom + "primjer".length)); });
+    await settle();
     expect(markers()).toEqual([]);
     expect(counter()).toBeUndefined();
     expect(listComments).toHaveBeenCalledOnce();

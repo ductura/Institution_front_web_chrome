@@ -6,12 +6,13 @@
 // the panel) and "Riješeno" / "Otvori ponovno" while the work can be written. Esc closes it.
 // The host reads the comments over the same port as the panel and lights their places in the text.
 import { Button, PillTag } from "@ductura/ui";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { watchSessionEnd, type SessionWatch } from "@/client/session-end";
 import type { SessionMark } from "@/client/session-marks";
 import { requestPanel } from "@/components/editor/layout-prefs/open-panel";
 import { useLocalEditor } from "@/components/editor/LocalDocument";
+import { useSettledDoc } from "@/components/editor/use-editor-read";
 import { anchorRange, commentHighlightKey, commentHighlightPlugin } from "../../../../../editor-core/src/editor/comment-anchor.ts";
 
 import { COMMENT_CARD_EVENT, cardFits, cardPosition, commentAt } from "./comment-card";
@@ -74,13 +75,9 @@ export function CommentCard({ comment, comments, submitted, busy, onClose, onSte
 export function CommentCardHost({ documentId, session }: { documentId: string; session: SessionMark | null }) {
   const editor = useLocalEditor();
   const [sourceComments, setSourceComments] = useState<readonly Comment[]>([]);
-  const subscribe = useCallback((change: () => void) => {
-    if (!editor || editor.isDestroyed) return () => {};
-    editor.on("transaction", change);
-    return () => { editor.off("transaction", change); };
-  }, [editor]);
-  const currentDocument = useCallback(() => editor && !editor.isDestroyed ? editor.state.doc : null, [editor]);
-  const doc = useSyncExternalStore(subscribe, currentDocument, () => null);
+  // Once typing pauses: the lit places follow the text by themselves (the plugin maps them), and lighting them again
+  // after every letter sent one more transaction per letter (Daniel 7. 12.: letters lagged).
+  const doc = useSettledDoc(editor);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [width, setWidth] = useState(() => (typeof window === "undefined" ? 0 : window.innerWidth));

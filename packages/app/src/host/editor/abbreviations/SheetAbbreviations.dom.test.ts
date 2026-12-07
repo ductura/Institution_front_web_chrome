@@ -64,7 +64,11 @@ describe("ED-79 Popis kratica on the sheet", () => {
     const editor = fakeEditor([]);
     const { host } = await mount(editor);
     expect(box(host)?.textContent).toContain(t.empty);
-    await act(async () => { editor.type(["Nešto posve drugo (NATO)."]); });
+    // A lone change is read after the frame that draws it (use-editor-read afterTyping).
+    await act(async () => {
+      editor.type(["Nešto posve drugo (NATO)."]);
+      await new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0)));
+    });
     expect(rows(host)).toEqual(["NATO" + t.unknown + t.write]);
   });
 

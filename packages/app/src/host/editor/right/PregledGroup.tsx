@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button, Chip, TextField } from "@ductura/ui";
 import type { useLocalEditor } from "@/components/editor/LocalDocument";
 import { listsStartWholeWork } from "@/components/editor/layout-prefs/preferences";
+import { useEditorRead } from "@/components/editor/use-editor-read";
 
 import { jumpToBlock } from "./jump";
 import { ReviewPanel } from "../../../../../../src/components/editor/review/ReviewPanel";
@@ -156,22 +157,16 @@ function OblikRecenica({ text }: { text: string | null }) {
   );
 }
 
-/** The document and the cursor of the open editor, read again after every transaction. */
-function useEditorSnapshot(editor: Editor | null | undefined): { doc: Editor["state"]["doc"]; from: number } | null {
-  const read = () => (editor && !editor.isDestroyed ? { doc: editor.state.doc, from: editor.state.selection.from } : null);
-  const [snapshot, setSnapshot] = useState(read);
-  useEffect(() => {
-    setSnapshot(read);
-    if (!editor || editor.isDestroyed) return;
-    const update = () => setSnapshot((prev) => {
-      const next = read();
-      return prev && next && prev.doc === next.doc && prev.from === next.from ? prev : next;
-    });
-    editor.on("transaction", update);
-    return () => { editor.off("transaction", update); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editor]);
-  return snapshot;
+type Snapshot = { doc: Editor["state"]["doc"]; from: number } | null;
+const snapshotOf = (editor: Editor): Snapshot => ({ doc: editor.state.doc, from: editor.state.selection.from });
+const sameSnapshot = (a: Snapshot, b: Snapshot) => a === b || (!!a && !!b && a.doc === b.doc && a.from === b.from);
+
+/**
+ * The document and the cursor of the open editor: a move of the cursor at once, a change of the text once typing
+ * pauses, since the views rebuild their model of the whole work from it (Daniel 7. 12.: letters lagged).
+ */
+function useEditorSnapshot(editor: Editor | null | undefined): Snapshot {
+  return useEditorRead<Snapshot>(editor, snapshotOf, null, sameSnapshot);
 }
 
 const RATES = [READ_ALOUD_MIN_RATE, 1, 1.25, READ_ALOUD_MAX_RATE] as const;

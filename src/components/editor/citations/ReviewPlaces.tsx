@@ -2,7 +2,9 @@
 
 import { useMemo, useState } from "react";
 import { Button, Dialog } from "@ductura/ui";
-import { useEditorState, type Editor } from "@tiptap/react";
+import type { Editor } from "@tiptap/react";
+
+import { useSettledDoc } from "../use-editor-read";
 
 import { citationMessagesHr as t } from "./messages.hr";
 import { reviewPlaces } from "./review-places";
@@ -10,8 +12,8 @@ import styles from "./ReviewPlaces.module.css";
 
 export function ReviewPlaces({ editor }: { editor: Editor | null }) {
   const [open, setOpen] = useState(false);
-  const doc = useEditorState({ editor, selector: ({ editor }) => editor?.state.doc ?? null,
-    equalityFn: (previous, next) => previous === next });
+  // Read again once typing pauses: the places are looked for in the whole work (Daniel 7. 12.: letters lagged).
+  const doc = useSettledDoc(editor);
   const places = useMemo(() => doc ? reviewPlaces(doc) : [], [doc]);
   const close = () => setOpen(false);
   if (!editor || editor.isDestroyed) return null;

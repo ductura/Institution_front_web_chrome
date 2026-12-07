@@ -23,7 +23,11 @@ it("turns on again when a required heading is renamed", async () => {
   const root = createRoot(document.createElement("div"));
   await act(async () => { root.render(createElement(Probe)); });
   expect(seen).toBe(false);
-  await act(async () => { editor!.commands.insertContentAt(2, "x"); });
+  // A lone change is read after the frame that draws it (use-editor-read afterTyping).
+  await act(async () => {
+    editor!.commands.insertContentAt(2, "x");
+    await new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0)));
+  });
   expect(seen).toBe(true);
   act(() => root.unmount());
 });

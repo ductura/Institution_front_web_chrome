@@ -4,7 +4,7 @@
 // legend (from the view menu) and the jump from a mark's popover. Rendered inside the LocalDocumentProvider
 // (sessionControls of the work page), so it reads the live editor and only draws:
 // decorations and an overlay, never a change of the document.
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button, Dialog, Popover } from "@ductura/ui";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
@@ -13,6 +13,7 @@ import { Plugin, PluginKey, type Transaction } from "@tiptap/pm/state";
 
 import { commentHighlightKey } from "../../../../../editor-core/src/editor/comment-anchor.ts";
 import { useLocalEditor } from "../../../../../../src/components/editor/LocalDocument.tsx";
+import { useEditorRead } from "../../../../../../src/components/editor/use-editor-read.ts";
 import { requestPanel } from "../../../../../../src/components/editor/layout-prefs/open-panel.ts";
 import { useDialogRequest } from "../../../../../../src/components/editor/commands/dialog-request.ts";
 import { adviceRanges } from "../hints/HintsHost";
@@ -247,6 +248,10 @@ function deviceStore(): Storage | null {
   try { return typeof window === "undefined" ? null : window.localStorage; } catch { return null; }
 }
 
+const NO_PLACES: Place[] = [];
+const placesOf = (editor: NonNullable<ReturnType<typeof useLocalEditor>>): Place[] =>
+  allPlaces(editor.state.doc, commentRanges(editor), adviceRanges(editor.state));
+
 export function MarksHost({ workId = "" }: { workId?: string } = {}) {
   const editor = useLocalEditor();
   // The popover's anchor for Escape's focus return and its outside-click rule: the text itself.
@@ -296,18 +301,8 @@ export function MarksHost({ workId = "" }: { workId?: string } = {}) {
     return () => { editor.off("transaction", follow); };
   }, [editor, workId]);
 
-  // Recomputed on every change of the text and of the comment highlight; a cursor move changes neither.
-  const [places, setPlaces] = useState<Place[]>([]);
-  useEffect(() => {
-    if (!editor || editor.isDestroyed) return;
-    const read = () => {
-      const next = allPlaces(editor.state.doc, commentRanges(editor), adviceRanges(editor.state));
-      setPlaces((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
-    };
-    read();
-    editor.on("transaction", read);
-    return () => { editor.off("transaction", read); };
-  }, [editor]);
+  // Recomputed on a change of the comment highlight, and of the text once typing pauses; a cursor move changes neither.
+  const places = useEditorRead(editor, placesOf, NO_PLACES);
   // ED-38 (prune.js ctxAlerts): citations with a confirmation the mentor asked for are a line in the
   // "Uz tekst" alert row; it opens the sources group, where the request is answered.
   const needs = places.filter((p) => p.kind === "need").length;
@@ -350,6 +345,21 @@ export function MarksHost({ workId = "" }: { workId?: string } = {}) {
   }, [editor, places]);
   // ED-60: "Što znače oznake" opens from the view menu (dialog-request), as in the prototype.
   useDialogRequest("marks", () => setLegend(true), !!editor && !editor.isDestroyed);
+  const host = editor && !editor.isDestroyed ? editor.view.dom.parentElement : null;
+  // The gutter is drawn into a layer of its own inside the text's box, not into the box itself: Tiptap's EditorContent
+  // moves every child of that box into a new element when it unmounts, and React then could not remove a gutter
+  // portalled straight into it ("Kako vidi nastavnik" broke the page). The layer moves along and keeps the gutter.
+  const [layer] = useState(() => {
+    if (typeof document === "undefined") return null;
+    const div = document.createElement("div");
+    div.style.display = "contents";
+    return div;
+  });
+  useLayoutEffect(() => {
+    if (!host || !layer) return;
+    host.append(layer);
+    return () => { layer.remove(); };
+  }, [host, layer]);
 
   if (!editor || editor.isDestroyed) return null;
   const go = (p: Place) => {
@@ -377,7 +387,6 @@ export function MarksHost({ workId = "" }: { workId?: string } = {}) {
     if (editor.isEditable && (p.kind === "hole" || p.kind === "plain")) editor.commands.setTextSelection({ from: p.from, to: p.to });
     if (!requestNewSource(document, undefined, prefill?.author ? prefill : undefined)) requestPanel("sources");
   };
-  const host = editor.view.dom.parentElement;
   const base = host?.getBoundingClientRect();
   // Not "top": the no-direct-api guard reads a bare `top` as the window alias.
   const topOf = (pos: number) => {
@@ -391,7 +400,7 @@ export function MarksHost({ workId = "" }: { workId?: string } = {}) {
   // counts are in the review; the jump to the next mark of a kind is the popover's "Sljedeće mjesto ›".
   return (
     <>
-      {host && dots.length + pageMarks.length > 0 ? createPortal(
+      {host && layer && dots.length + pageMarks.length > 0 ? createPortal(
         <div className={styles.gutter} aria-hidden="true" data-gutter="" aria-label={t.gutter}>
           {pageMarks.map((p) => (
             <span key={`page:${p.page}`} className={styles.page} data-page-estimate={p.page} title={t.pages.title}
@@ -402,7 +411,7 @@ export function MarksHost({ workId = "" }: { workId?: string } = {}) {
               className={`${styles.dot} ${d.kind === "cmt" ? styles.dotCmt : styles.dotHole}`}
               style={{ top: d.y, left: -22 - d.offset }} onClick={() => go(d.place)} />
           ))}
-        </div>, host) : null}
+        </div>, layer) : null}
       {pick ? (
         <Popover open anchor={anchor} getAnchorRect={() => pick.rect} label={pick.at.length > 1 ? t.here : pick.at[0]!.name} onClose={() => setPick(null)}>
           <div className={styles.pick}>
