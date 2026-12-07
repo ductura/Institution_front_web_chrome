@@ -12,6 +12,7 @@ import { beforeSubmission, useDeclarationGate } from "../../../../../../src/comp
 import { createApi } from "../../../../../../src/client/api.ts";
 import { readProofRequests, selectedLabel, supplementsFrom, uncitedSources, type ProofsRead, type Supplements } from "./status-model.ts";
 import { statusHostHr as t } from "./messages.hr.ts";
+import { trailingDebounce } from "../trailing-debounce.ts";
 
 /**
  * The provider's editor, or null outside a LocalDocumentProvider. The top bar is drawn before the work
@@ -42,10 +43,12 @@ function useDocumentValue<T>(select: (doc: Node) => T, same: (a: T, b: T) => boo
       // A transition: the read runs inside the browser's input event, where React would draw the bar before the letter.
       startTransition(() => setValue((old) => (old !== null && same(old, next) ? old : next)));
     };
-    const changed = ({ transaction }: { transaction: Transaction }) => { if (transaction.docChanged) read(); };
+    // The read walks the whole document: after the first change it runs once per pause, not per key.
+    const settled = trailingDebounce(read);
+    const changed = ({ transaction }: { transaction: Transaction }) => { if (transaction.docChanged) settled.run(); };
     read();
     editor.on("transaction", changed);
-    return () => { editor.off("transaction", changed); };
+    return () => { editor.off("transaction", changed); settled.cancel(); };
     // select and same are module-level functions at every call site.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editor]);

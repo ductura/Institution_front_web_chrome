@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { createApi } from "../../../../../../src/client/api.ts";
+import { trailingDebounce } from "../trailing-debounce.ts";
 import { readConsultationSlots, type ConsultationSlot, type SlotsApi } from "../../../../../../src/client/consultation-slots.ts";
 import type { StudentCriteriaCall } from "../../../../../../src/client/student-working-criteria.ts";
 import { listRevisionRequests, type RevisionRequest } from "../../../../../../src/client/revision-requests.ts";
@@ -179,9 +180,11 @@ export function MentorMount({ assignmentId, documentId, submitted, editor, onOri
   useEffect(() => {
     if (!editor) { setWords(null); setAllWords(null); return; }
     const count = () => { setWords(abstractWords(editor.state.doc)); setAllWords(docWords(editor.state.doc as unknown as Parameters<typeof docWords>[0])); };
+    // Both counts walk the whole document: after the first update they are read once per pause, not per key.
+    const counter = trailingDebounce(count);
     count();
-    editor.on("update", count);
-    return () => { editor.off("update", count); };
+    editor.on("update", counter.run);
+    return () => { editor.off("update", counter.run); counter.cancel(); };
   }, [editor]);
 
   // WEB-NF6-RUNDA (MK-8): the latest whole-work return gives the revision its deadline and the mentor's comment.

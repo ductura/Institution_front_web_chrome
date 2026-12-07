@@ -7,6 +7,7 @@ import { Button } from "@ductura/ui";
 
 import { useLocalEditor } from "../../../../../../src/components/editor/LocalDocument.tsx";
 
+import { trailingDebounce } from "../trailing-debounce";
 import { holePositions, placesWord } from "./holes";
 import { holesHr as t } from "./messages.hr";
 
@@ -18,10 +19,12 @@ export function HolesBanner() {
   useEffect(() => {
     if (!editor || editor.isDestroyed) return;
     const sync = () => { setCount(holePositions(editor.state.doc).length); setEditable(editor.isEditable); };
+    // The holes are found over the whole document: after the first update they are counted once per pause.
+    const settled = trailingDebounce(sync);
     sync();
-    editor.on("update", sync);
+    editor.on("update", settled.run);
     editor.on("create", sync);
-    return () => { editor.off("update", sync); editor.off("create", sync); };
+    return () => { editor.off("update", settled.run); editor.off("create", sync); settled.cancel(); };
   }, [editor]);
 
   if (!editor || !editable || count === 0) return null;

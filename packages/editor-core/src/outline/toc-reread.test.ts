@@ -1,0 +1,77 @@
+// @vitest-environment node
+import { Editor } from "@tiptap/core";
+import { describe, expect, it, vi } from "vitest";
+
+import { createEditorExtensions, NODE_ID_ATTRIBUTE } from "../editor/schema";
+
+const spy = vi.hoisted(() => ({ calls: 0 }));
+vi.mock("../editor/chapter-numbers", async (original) => {
+  const real = await original<typeof import("../editor/chapter-numbers")>();
+  return { ...real, numberedHeadings: (...args: Parameters<typeof real.numberedHeadings>) => { spy.calls += 1; return real.numberedHeadings(...args); } };
+});
+
+const { ChapterNumbers, createTocStore, headingPosition } = await import("./index");
+
+/** PERF-4: the live table of contents is not derived again for an edit that leaves every heading and the current chapter alone. */
+
+const ID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+type Spec = ["p" | 1 | 2, string];
+const WORK: Spec[] = [[1, "Uvod"], ["p", "Prvi izmišljeni odlomak."], [2, "Cilj rada"], ["p", "Drugi odlomak."], [1, "Okvir"]];
+
+function editorOf(blocks: readonly Spec[]): Editor {
+  const editor = new Editor({
+    element: null,
+    extensions: [...createEditorExtensions(), ChapterNumbers],
+    content: {
+      type: "doc",
+      content: blocks.map(([kind, text], i) => ({
+        type: kind === "p" ? "paragraph" : "heading",
+        attrs: kind === "p" ? { [NODE_ID_ATTRIBUTE]: ID(i + 1) } : { [NODE_ID_ATTRIBUTE]: ID(i + 1), level: kind },
+        content: [{ type: "text", text }],
+      })),
+    },
+  });
+  editor.view.updateState(editor.state.reconfigure({ plugins: editor.extensionManager.plugins }));
+  return editor;
+}
+const type = (editor: Editor, text: string) => editor.view.dispatch(editor.state.tr.insertText(text));
+const cursorTo = (editor: Editor, key: string) => editor.commands.setTextSelection(headingPosition(editor.state, key)! + 1);
+
+describe("createTocStore: no re-read without a heading change", () => {
+  it("skips the numbering for plain text edits and reads it again for heading edits, additions, removals and level changes", () => {
+    const editor = editorOf(WORK);
+    const store = createTocStore(editor);
+    const stop = store.subscribe(() => {});
+    const titles = () => store.getSnapshot().entries.map((e) => `${e.number} ${e.title}`);
+
+    // The cursor sits in the paragraph after the first heading.
+    editor.commands.setTextSelection(headingPosition(editor.state, ID(1))! + 8);
+    spy.calls = 0;
+    type(editor, " još");
+    type(editor, " više");
+    expect(spy.calls).toBe(0);
+
+    cursorTo(editor, ID(3));
+    spy.calls = 0;
+    type(editor, "Novi ");
+    expect(spy.calls).toBeGreaterThan(0);
+    expect(titles()).toEqual(["1 Uvod", "1.1 Novi Cilj rada", "2 Okvir"]);
+
+    // A level change.
+    editor.commands.setNode("heading", { level: 1 });
+    expect(titles()).toEqual(["1 Uvod", "2 Novi Cilj rada", "3 Okvir"]);
+
+    // A paragraph turned into a heading.
+    editor.commands.setTextSelection(headingPosition(editor.state, ID(5))! - 2);
+    editor.commands.setNode("heading", { level: 2 });
+    expect(titles().length).toBe(4);
+
+    // A heading removed.
+    cursorTo(editor, ID(5));
+    editor.commands.deleteNode("heading");
+    expect(titles().length).toBe(3);
+
+    stop();
+    editor.destroy();
+  });
+});
