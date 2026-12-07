@@ -4,6 +4,7 @@ import { Button, Card, TextArea, TextField } from "@ductura/ui";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 
 import { useHost } from "../../context";
+import { sameOriginLogo } from "../../institution-branding";
 import styles from "./institution-branding.module.css";
 import { institutionBrandingMessages as t } from "./messages.hr";
 import { readBranding, saveBranding, type Branding, type BrandingState } from "./read";
@@ -156,6 +157,7 @@ function BrandingForm({ initial, canEdit }: { initial: Branding; canEdit: boolea
 /** The mark as the loading screen will show it: the chosen picture (drawn, not linked), else the saved one, else the label. */
 function Preview({ saved, chosen, label }: { saved: Branding; chosen: Chosen | null; label: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
   useEffect(() => {
     if (chosen === null || canvas.current === null || typeof createImageBitmap !== "function") return;
     let active = true;
@@ -179,9 +181,19 @@ function Preview({ saved, chosen, label }: { saved: Branding; chosen: Chosen | n
     );
   }
   if (saved.logo !== null) {
+    // DIZ-POPR-ZNAK: same address check as the loading screen, and a calm text instead of a broken picture.
+    if (!sameOriginLogo(saved.logo) || failedUrl === saved.logo.url) {
+      return (
+        <figure className={styles.preview}>
+          <p>{t.previewLogoBroken}</p>
+          <figcaption>{t.previewSaved}</figcaption>
+        </figure>
+      );
+    }
     return (
       <figure className={styles.preview}>
-        <img src={saved.logo.url} width={saved.logo.width} height={saved.logo.height} alt={t.previewLogoAlt} className={styles.logo} />
+        <img src={saved.logo.url} width={saved.logo.width} height={saved.logo.height} alt={t.previewLogoAlt} className={styles.logo}
+          onError={() => setFailedUrl(saved.logo!.url)} />
         <figcaption>{t.previewSaved}</figcaption>
       </figure>
     );
