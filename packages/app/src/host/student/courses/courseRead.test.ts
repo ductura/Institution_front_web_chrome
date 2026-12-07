@@ -1,7 +1,7 @@
 // KOL-WEB-STRANICA: the read of student.course.get and the labels of the course page. Invented data only.
 import { describe, expect, it } from "vitest";
 
-import { calendarShort, hoursLabel, pointsTotal, readCoursePage, thresholdLabel, whenLabel, type CoursePageCall } from "./courseRead";
+import { calendarShort, hoursLabel, literatureItem, pointsTotal, readCourseLiterature, readCoursePage, thresholdLabel, whenLabel, type CoursePageCall, type LiteratureCall } from "./courseRead";
 
 const ID = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d61";
 const answer = (r: unknown): (() => CoursePageCall) => () => (async () => r) as unknown as CoursePageCall;
@@ -45,5 +45,31 @@ describe("course page labels", () => {
     expect(pointsTotal([el, { ...el, points: 20 }])).toBe(50);
     expect(pointsTotal([el, { ...el, points: null }])).toBeNull();
     expect(pointsTotal([])).toBeNull();
+  });
+});
+
+// DIZ-KOLEGIJ-STRANICA: the course's required literature, read from student.course-literature.get.
+describe("readCourseLiterature", () => {
+  const lit = (r: unknown): (() => LiteratureCall) => () => (async () => r) as unknown as LiteratureCall;
+  const book = { id: "s1", type: "book", authors: [{ kind: "person", family: "Izmišljena", given: "Ana" }, { kind: "organization", name: "Zavod" }], year: 2019, title: "Naslov", publisher: "Naklada" };
+
+  it("asks for the course and keeps the titles with their muted line", async () => {
+    const calls: unknown[] = [];
+    const call = (async (...a: unknown[]) => { calls.push(a); return { ok: true, status: 200, body: { sources: [{ id: "s1", record: book }] } }; }) as unknown as LiteratureCall;
+    expect(await readCourseLiterature(() => call, ID)).toEqual([{ id: "s1", title: "Naslov", detail: "A. Izmišljena, Zavod, Naklada, 2019." }]);
+    expect(calls).toEqual([["student.course-literature.get", { params: { courseId: ID }, query: undefined, body: undefined }]]);
+  });
+
+  it("is an empty list on any failure, so the section is not drawn", async () => {
+    expect(await readCourseLiterature(lit({ ok: false, status: 404 }), ID)).toEqual([]);
+    expect(await readCourseLiterature(lit({ ok: true, status: 200, body: {} }), ID)).toEqual([]);
+    expect(await readCourseLiterature(() => (async () => { throw new Error("mreža"); }) as unknown as LiteratureCall, ID)).toEqual([]);
+  });
+
+  it("skips a record without a title and leaves out what the record does not state", () => {
+    expect(literatureItem("s2", { title: " " })).toBeNull();
+    expect(literatureItem("s3", { title: "Samo naslov" })).toEqual({ id: "s3", title: "Samo naslov", detail: null });
+    expect(literatureItem("s4", { title: "Članak", authors: [{ kind: "person", family: "Primjer", given: "" }], journal: "Časopis" })).toEqual({ id: "s4", title: "Članak", detail: "Primjer, Časopis" });
+    expect(literatureItem("s5", { title: "Zavodov", authors: [{ kind: "organization", name: "Zavod" }], publisher: "Zavod", year: 2017 })?.detail).toBe("Zavod, 2017.");
   });
 });

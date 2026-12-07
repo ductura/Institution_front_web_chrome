@@ -56,6 +56,8 @@ describe("Moji kolegiji with enrolments", () => {
     // Daniel 6. 12.: the page lists only courses; no task row and no link that opens a work.
     expect(host.querySelector("li[data-row-kind]")).toBeNull();
     expect(host.querySelector('a[href*="/rad/"]')).toBeNull();
+    // DIZ-KOLEGIJ-STRANICA: one link per card, the title's, which the CSS stretches over the whole card.
+    expect(Array.from(added.querySelectorAll("a")).map((a) => [a.getAttribute("href"), a.textContent])).toEqual([[`/aplikacija/zadaci/kolegiji/${B}`, "Kolegij bez zadatka"]]);
     const violations = (await axe.run(host, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] }, rules: { "color-contrast": { enabled: false } } })).violations.map((v) => v.id);
     expect(violations).toEqual([]);
   });

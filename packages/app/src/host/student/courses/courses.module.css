@@ -96,3 +96,9 @@
 /* KOL-WEB-STRANICA: the course name opens the course page. */
 .courseLink { color: inherit; text-decoration: none; }
 .courseLink:hover { text-decoration: underline; text-underline-offset: 4px; }
+/* DIZ-KOLEGIJ-STRANICA (nacrt-kolegij, Daniel 7. 12.): the whole card opens the course; the title's link stretches over it. */
+.whole { position: relative; }
+.whole .courseLink::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.whole:hover .courseLink { text-decoration: underline; text-underline-offset: 4px; }
+.whole .courseLink:focus-visible { outline: none; }
+.whole .courseLink:focus-visible::after { outline: var(--focus-width) solid var(--accent); outline-offset: 2px; }

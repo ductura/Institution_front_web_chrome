@@ -6,11 +6,11 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const { course } = vi.hoisted(() => ({ course: vi.fn() }));
+const { course, literature } = vi.hoisted(() => ({ course: vi.fn(), literature: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
 vi.mock("@/client/api", async (original) => ({
   ...(await original<object>()),
-  createApi: () => async (id: string, input: unknown) => (id === "student.course.get" ? course(input) : { ok: false, status: 500 }),
+  createApi: () => async (id: string, input: unknown) => (id === "student.course.get" ? course(input) : id === "student.course-literature.get" ? literature(input) : { ok: false, status: 500 }),
   goToSignIn: () => undefined,
 }));
 import { HostContext, type HostValue } from "../../context";
@@ -43,7 +43,7 @@ const rules = {
 };
 
 let root: Root | undefined;
-afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; course.mockReset(); });
+afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; course.mockReset(); literature.mockReset(); });
 
 async function page(answer: unknown) {
   course.mockResolvedValue(answer);
@@ -73,15 +73,37 @@ describe("Stranica kolegija", () => {
     expect(await violations(host)).toEqual([]);
   });
 
-  it("leaves out every null: no facts, no source, no rules, no links", async () => {
+  it("leaves out every null and says what is not there yet: no facts, no rules, no literature, no links", async () => {
     const host = await page(ok({ course: bare, assignments: [], passingRules: null }));
     expect(host.querySelector("dl")).toBeNull();
     const text = host.textContent ?? "";
-    expect(text).not.toContain("ISVU");
+    expect(text).not.toContain("Osnovni podaci iz ISVU-a");
     expect(text).not.toContain("semestar");
-    expect(text).not.toContain("Kako se polaže");
-    expect(text).not.toContain("Više o kolegiju");
+    expect(text).toContain("još nisu stigli iz ISVU-a");
+    expect(text).toContain("Kako se polaže");
+    expect(text).toContain("Nositelj kolegija još nije upisao kako se kolegij polaže.");
+    expect(host.querySelector("table")).toBeNull();
+    expect(text).not.toContain("Obvezna literatura");
+    expect(text).not.toContain("Poveznice");
     expect(text).toContain("U ovom kolegiju zasad nema zadatka.");
+    expect(await violations(host)).toEqual([]);
+  });
+
+  it("names the rules as the teacher does and lists the required literature next to the links", async () => {
+    literature.mockResolvedValue(ok({ sources: [
+      { id: "s1", record: { id: "s1", type: "book", authors: [{ kind: "person", family: "Izmišljena", given: "Ana" }], year: 2019, title: "Izmišljena povijest", publisher: "Izmišljena naklada" } },
+      { id: "s2", record: { id: "s2", type: "book", authors: [{ kind: "organization", name: "Zavod za primjere" }], year: 2017, title: "Kratki uvod", publisher: "Zavod za primjere" } },
+    ] }));
+    const host = await page(ok({ course: full, assignments: [], passingRules: rules }));
+    expect(literature).toHaveBeenCalledWith({ params: { courseId: ID }, query: undefined, body: undefined });
+    expect(host.querySelector("caption")?.textContent).toBe("Elementi provjere");
+    const lit = host.querySelector('section[aria-labelledby="kolegij-literatura"]');
+    expect(lit?.textContent).toContain("2 naslova");
+    expect(Array.from(lit?.querySelectorAll("li") ?? []).map((li) => li.textContent)).toEqual([
+      "Izmišljena povijestA. Izmišljena, Izmišljena naklada, 2019.",
+      "Kratki uvodZavod za primjere, 2017.",
+    ]);
+    expect(host.querySelector('section[aria-labelledby="kolegij-vise"]')?.textContent).toBe("PovezniceMerlinmaterijali s nastave");
     expect(await violations(host)).toEqual([]);
   });
 

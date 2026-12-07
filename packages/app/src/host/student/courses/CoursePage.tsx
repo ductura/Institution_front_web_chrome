@@ -16,7 +16,7 @@ import { LoadAlert } from "../../states/States";
 import { StudentDenied } from "../read/denied";
 import { useHost } from "../../context";
 import { protoDateTime, protoToday } from "../home/format";
-import { hoursLabel, numberHr, pointsTotal, readCoursePage, thresholdLabel, whenLabel, type CourseAssignment, type CourseHeader, type CoursePageCall, type CoursePageRead, type PassingRules } from "./courseRead";
+import { hoursLabel, numberHr, pointsTotal, readCourseLiterature, readCoursePage, thresholdLabel, whenLabel, type CourseAssignment, type CourseHeader, type CoursePageCall, type CoursePageRead, type LiteratureCall, type LiteratureItem, type PassingRules } from "./courseRead";
 import { coursesText, coursePageText as t } from "./messages.hr";
 import { daysBadge, daysUntil, isNearDays, yearLabel } from "./model";
 import own from "./courses.module.css";
@@ -56,7 +56,6 @@ function Header({ c }: { c: CourseHeader }) {
   return (
     <section className={own.course} aria-label={t.facts}>
       <p className={own.eyebrow}>
-        <span>{home.courseLabel}</span>
         <span>{yearLabel(c.academicYear)}</span>
         {c.semester === null ? null : <span>{t.semester[c.semester]}</span>}
       </p>
@@ -66,6 +65,7 @@ function Header({ c }: { c: CourseHeader }) {
         </dl>
       )}
       {source === null ? null : <p className={page.muted}>{source}</p>}
+      {facts.length === 0 && source === null ? <p className={own.note}>{t.factsEmpty}</p> : null}
     </section>
   );
 }
@@ -178,17 +178,65 @@ function Passing({ rules }: { rules: PassingRules }) {
   );
 }
 
-function Links({ links }: { links: CourseHeader["links"] }) {
-  const shown = (Object.keys(t.links) as (keyof CourseHeader["links"])[]).filter((k) => links[k] !== null);
-  if (shown.length === 0) return null;
+/** DIZ-KOLEGIJ-STRANICA: no rules entered yet; the section stays, so the student knows where they will be. */
+function PassingEmpty() {
+  return (
+    <section className={own.course} aria-labelledby="kolegij-polaganje">
+      <h2 id="kolegij-polaganje">{t.passing}</h2>
+      <p className={own.note}>{t.passingEmpty}</p>
+    </section>
+  );
+}
+
+function Literature({ items }: { items: LiteratureItem[] }) {
+  const unit = items.length % 10 === 1 && items.length % 100 !== 11 ? t.titleOne : t.titleMany;
+  return (
+    <section className={own.course} aria-labelledby="kolegij-literatura">
+      <div className={page.head}>
+        <h2 id="kolegij-literatura">{t.literature}</h2>
+        <span className={page.muted}>{t.literatureCount.replace("{n}", String(items.length)).replace("{unit}", unit)}</span>
+      </div>
+      <ol className={page.lit}>
+        {items.map((s) => <li key={s.id}><b>{s.title}</b>{s.detail === null ? null : <span className={page.muted}>{s.detail}</span>}</li>)}
+      </ol>
+    </section>
+  );
+}
+
+function Links({ shown, links }: { shown: LinkKey[]; links: CourseHeader["links"] }) {
   return (
     <section className={own.course} aria-labelledby="kolegij-vise">
       <h2 id="kolegij-vise">{t.more}</h2>
       <ul className={page.links}>
-        {shown.map((k) => <li key={k}><a href={links[k] ?? undefined} rel="noopener noreferrer">{t.links[k]}</a></li>)}
+        {shown.map((k) => <li key={k}><a href={links[k] ?? undefined} rel="noopener noreferrer">{t.links[k]}</a><span className={page.muted}>{t.linkNotes[k]}</span></li>)}
       </ul>
     </section>
   );
+}
+
+type LinkKey = keyof CourseHeader["links"];
+
+/** Literature and links side by side (one column when narrow); each is left out when empty. */
+function Reading({ literature, links }: { literature: LiteratureItem[]; links: CourseHeader["links"] }) {
+  const shown = (Object.keys(t.links) as LinkKey[]).filter((k) => links[k] !== null);
+  if (literature.length === 0 && shown.length === 0) return null;
+  return (
+    <div className={literature.length > 0 && shown.length > 0 ? page.duo : page.one}>
+      {literature.length === 0 ? null : <Literature items={literature} />}
+      {shown.length === 0 ? null : <Links shown={shown} links={links} />}
+    </div>
+  );
+}
+
+function useLiterature(courseId: string, ready: boolean): LiteratureItem[] {
+  const [items, setItems] = useState<LiteratureItem[]>([]);
+  useEffect(() => {
+    if (!ready) return;
+    let live = true;
+    void readCourseLiterature(() => createApi() as unknown as LiteratureCall, courseId).then((r) => { if (live) setItems(r); });
+    return () => { live = false; };
+  }, [courseId, ready]);
+  return items;
 }
 
 /** KOL-WEB-STRANICA: /zadaci/kolegiji/{courseId}. */
@@ -197,6 +245,7 @@ export function CoursePage({ courseId }: { courseId: string }) {
   const [read, retry] = useCoursePage(courseId);
   const here = `/zadaci/kolegiji/${encodeURIComponent(courseId)}`;
   const ready = read !== null && read.kind === "ready" ? read.page : null;
+  const literature = useLiterature(courseId, ready !== null);
   const now = new Date();
   return (
     <PageFrame title={ready?.course.name ?? t.title} back={{ href: appHref(base, "/zadaci/kolegiji"), label: t.back }}>
@@ -214,8 +263,8 @@ export function CoursePage({ courseId }: { courseId: string }) {
         <>
           <Header c={ready.course} />
           <Tasks assignments={ready.assignments} now={now} />
-          {ready.passingRules === null ? null : <Passing rules={ready.passingRules} />}
-          <Links links={ready.course.links} />
+          {ready.passingRules === null ? <PassingEmpty /> : <Passing rules={ready.passingRules} />}
+          <Reading literature={literature} links={ready.course.links} />
         </>
       )}
     </PageFrame>

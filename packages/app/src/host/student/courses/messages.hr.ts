@@ -103,6 +103,8 @@ export const coursePageText = {
   sourceIsvuNoDate: "Osnovni podaci iz ISVU-a.",
   sourceTeacher: "Osnovni podaci od nastavnika, {when}",
   sourceTeacherNoDate: "Osnovni podaci od nastavnika.",
+  // DIZ-KOLEGIJ-STRANICA: nothing imported yet, so the header says so instead of standing empty.
+  factsEmpty: "Osnovni podaci kolegija (ECTS, status, nositelj i nastava) još nisu stigli iz ISVU-a.",
   tasks: "Moji zadaci",
   tasksDone: "Predano {n} od {total}",
   noTasks: "U ovom kolegiju zasad nema zadatka.",
@@ -115,7 +117,9 @@ export const coursePageText = {
   enteredBy: { holder: "nositelj kolegija", teacher: "nastavnik" },
   entered: "Izvor: {who}",
   enteredAt: "Izvor: {who}, {when}",
-  elements: "Elementi praćenja",
+  // DIZ-KOLEGIJ-STRANICA: the same name as the teacher's „Elementi provjere”.
+  elements: "Elementi provjere",
+  passingEmpty: "Nositelj kolegija još nije upisao kako se kolegij polaže. Kad ga upiše, ovdje ćete vidjeti elemente provjere, uvjete i ljestvicu ocjena.",
   element: "Element",
   points: "Bodovi",
   share: "Udio",
@@ -130,6 +134,11 @@ export const coursePageText = {
   validity: "Valjanost",
   grades: "Ocjene",
   gradeNames: { "5": "izvrstan", "4": "vrlo dobar", "3": "dobar", "2": "dovoljan", "1": "nedovoljan", pass: "položeno", fail: "nije položeno" },
-  more: "Više o kolegiju",
+  more: "Poveznice",
   links: { syllabus: "Izvedbeni plan", merlin: "Merlin", studomat: "Studomat", examTerms: "Ispitni rokovi" },
+  linkNotes: { syllabus: "dokument fakulteta", merlin: "materijali s nastave", studomat: "prijava ispita", examTerms: "stranica fakulteta" },
+  literature: "Obvezna literatura",
+  literatureCount: "{n} {unit}",
+  titleOne: "naslov",
+  titleMany: "naslova",
 } as const;
