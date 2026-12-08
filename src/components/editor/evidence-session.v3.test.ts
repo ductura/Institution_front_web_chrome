@@ -203,6 +203,35 @@ describe("PIL-K-SPREMANJE-V3: a v3 work saves and opens again", () => {
     expect(v1.ok).toBe(false);
   });
 
+  it("PERF-2: the same v3 rows and snapshot with and without the pause between the flush's steps", async () => {
+    let pauses = 0;
+    const run = async (over: Partial<EvidenceSessionDeps>) => {
+      const journal = openJournal();
+      const session = sessionFor(journal, 3, revisionZero(3), over);
+      const sheet = sheetFor(session, 3, await ready(session));
+      sheet.type("Izmišljena rečenica o kompostu");
+      sheet.footnote(FOOTNOTE);
+      sheet.type(" i njezin nastavak.");
+      await sheet.save();
+      const verified = (await verifyWorkOpening(DOC, revisionZero(3)))!;
+      const stored = await journal.readEvidence(DOC, verified);
+      return {
+        rows: stored.pending.map((row) => [row.tx.segmentHash, sha256(row.tx.segment)]),
+        document: canonicalizeJcs(stored.snapshot!.document),
+      };
+    };
+    const plain = await run({});
+    const paused = await run({
+      pause: () => {
+        pauses += 1;
+        return new Promise<void>((resolve) => setTimeout(resolve, 0));
+      },
+    });
+    expect(pauses).toBeGreaterThanOrEqual(6);
+    expect(plain.rows).toHaveLength(1);
+    expect(paused).toEqual(plain);
+  });
+
   it("the drain sends the v3 row and verifies its receipt under the v3 work", async () => {
     const journal = openJournal();
     const net = server(0);
@@ -250,6 +279,26 @@ describe("PIL-K-SPREMANJE-V3: (3) a v1 work stays as it was", () => {
     expect(sha256(stored.pending[0]!.tx.segment)).toBe(GOLDEN.segmentHash);
     expect(canonicalizeJcs(stored.snapshot!.document)).toBe(GOLDEN.document);
     expect(stored.snapshot!.document.schemaVersion).toBe(1);
+  });
+
+  it("PERF-2: the same row and snapshot when the flush pauses for the next task between its steps", async () => {
+    let pauses = 0;
+    const pause = () => {
+      pauses += 1;
+      return new Promise<void>((resolve) => setTimeout(resolve, 0));
+    };
+    const journal = openJournal();
+    const session = sessionFor(journal, 1, revisionZero(1, { schemaVersion: undefined }), { pause });
+    const sheet = sheetFor(session, 1, await ready(session));
+    sheet.type("Uvod u izmišljeni rad");
+    await sheet.save();
+    const stored = await journal.readEvidence(DOC);
+    // The build (a change, two hashes) and the replay (load, event, hash) each paused.
+    expect(pauses).toBeGreaterThanOrEqual(6);
+    expect(stored.pending).toHaveLength(1);
+    expect(stored.pending[0]!.tx.segmentHash).toBe(GOLDEN.segmentHash);
+    expect(sha256(stored.pending[0]!.tx.segment)).toBe(GOLDEN.segmentHash);
+    expect(canonicalizeJcs(stored.snapshot!.document)).toBe(GOLDEN.document);
   });
 
   it("a confirmed 1 and an unconfirmed version build the v1 sheet's candidate", () => {

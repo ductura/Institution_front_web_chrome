@@ -113,17 +113,23 @@ export async function findEvidenceStartBreakV2<TDocument>(
  * `afterDocumentHash` after every event. The segment validator already ties
  * every `beforeDocumentHash` to the hash before it, so these two checks cover
  * the whole run. Anything the replayer cannot apply fails closed.
+ * `pause` runs between the load, each event and each hash (PERF-2): it only
+ * waits, so the result is the same with or without it.
  */
 export async function replayEvidenceSegmentsV2<TDocument>(
   initialDocument: JcsJsonValue,
   segments: readonly EvidenceSegment[],
   replayer: AsyncEvidenceStepReplayerV2<TDocument>,
+  pause: () => Promise<void> = () => Promise.resolve(),
 ): Promise<EvidenceReplayResultV2> {
   let document: TDocument;
   let current: { canonical: string; sha256: string };
   try {
     document = replayer.load(initialDocument);
-    current = await digestCanonicalDocumentV2(replayer.toCanonical(document));
+    await pause();
+    const canonical = replayer.toCanonical(document);
+    await pause();
+    current = await digestCanonicalDocumentV2(canonical);
   } catch {
     return { ok: false, reason: "invalid_document", segmentIndex: null, sequence: null };
   }
@@ -137,8 +143,12 @@ export async function replayEvidenceSegmentsV2<TDocument>(
     }
     for (const event of segment.events) {
       try {
+        await pause();
         document = await replayer.apply(document, event);
-        current = await digestCanonicalDocumentV2(replayer.toCanonical(document));
+        await pause();
+        const canonical = replayer.toCanonical(document);
+        await pause();
+        current = await digestCanonicalDocumentV2(canonical);
       } catch (error) {
         const reason = error instanceof EvidenceContentNotSupportedV2 ? "unsupported_format" : "step_failed";
         return { ok: false, reason, segmentIndex, sequence: event.sequence };
