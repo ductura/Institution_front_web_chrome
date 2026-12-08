@@ -62,6 +62,7 @@ export function MyStudents({ works, call, base, now = Date.now }:
  * whose turn it is on the line under it, and the work as its one link (gold when it waits on the mentor).
  */
 function StudentCard({ row, base }: { row: OverviewRow; base: string }) {
+  const { href } = row;
   const id = `moji-studenti-${row.key}`;
   return (
     <TaskCard as="li" slot={STANDINGS.indexOf(row.standing)} title={row.name} metaId={id}
@@ -71,8 +72,8 @@ function StudentCard({ row, base }: { row: OverviewRow; base: string }) {
         {/* What waits on the mentor is warm, as a near deadline; it wraps on a phone where a tag would not. */}
         <span data-tone={row.standing === "yours" ? "near" : undefined}>{row.state}</span>
       </>}
-      action={row.href === null ? undefined : (
-        <TaskCardLink href={appHref(base, row.href)} tone={row.standing === "yours" ? "primary" : "secondary"}
+      action={href === null ? undefined : (
+        <TaskCardLink href={appHref(base, href)} tone={row.standing === "yours" ? "primary" : "secondary"}
           aria-label={t.openFor(row.name)} aria-describedby={id}>{t.open}</TaskCardLink>
       )} />
   );
