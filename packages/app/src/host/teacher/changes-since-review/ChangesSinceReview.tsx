@@ -77,37 +77,42 @@ export default function ChangesSinceReview({ documentId, port }: { documentId: s
             <Button onClick={() => { setRead(null); setAttempt((n) => n + 1); }}>{text.retry}</Button>
           </>
         ) : read?.kind === "ready" ? (
-          <>
-            <p>{reviewLine(read.snapshot)}</p>
-            {read.snapshot.fromRevision !== undefined && read.snapshot.toRevision !== undefined && (
-              <p>{read.snapshot.fromRevision !== null && read.snapshot.toRevision !== null && read.snapshot.fromRevision < read.snapshot.toRevision
-                ? `${text.submittedRange} ${read.snapshot.fromRevision} – ${read.snapshot.toRevision}.`
-                : text.noSubmittedRange}</p>
-            )}
-            {!read.snapshot.changed && read.snapshot.fromRevision !== null && read.snapshot.toRevision !== null && <p>{text.none}</p>}
-            <div role="toolbar" aria-label={text.title}>
-              <label><input type="checkbox" checked={onlyChanges} onChange={(e) => setOnlyChanges(e.target.checked)} /> {text.onlyChanges}</label>{" "}
-              <Button onClick={nextChange}>{text.nextChange}</Button>
+          <div className={styles.body}>
+            <div className={styles.facts}>
+              <p>{reviewLine(read.snapshot)}</p>
+              {read.snapshot.fromRevision !== undefined && read.snapshot.toRevision !== undefined && (
+                <p>{read.snapshot.fromRevision !== null && read.snapshot.toRevision !== null && read.snapshot.fromRevision < read.snapshot.toRevision
+                  ? `${text.submittedRange} ${read.snapshot.fromRevision} – ${read.snapshot.toRevision}.`
+                  : text.noSubmittedRange}</p>
+              )}
+              {!read.snapshot.changed && read.snapshot.fromRevision !== null && read.snapshot.toRevision !== null && <p>{text.none}</p>}
             </div>
+            <div role="toolbar" aria-label={text.title} className={styles.tools}>
+              <label className={styles.only}><input type="checkbox" checked={onlyChanges} onChange={(e) => setOnlyChanges(e.target.checked)} /> {text.onlyChanges}</label>
+              <Button tone="secondary" size="dense" onClick={nextChange}>{text.nextChange}</Button>
+            </div>
+            {/* DIZ-KARTICE-PROMJENE: each block reads as the work first and its state after it, on the right. */}
             <ol ref={list} className={styles.blocks}>
               {items.filter((item) => !onlyChanges || item.change !== "unchanged").map((item) => (
                 <li key={item.key} data-change={item.change} tabIndex={-1}>
-                  <Tag tone={item.change === "unchanged" ? "neutral" : "accent"}>{item.label}</Tag>{" "}
-                  {item.change === "movedFrom" && item.move ? <span>{text.movedToPlace} {position(item.move.to)}.</span>
-                    : (
-                      <>
-                        {item.change === "movedTo" && item.move && <span>{text.movedFromPlace} {position(item.move.from)}.</span>}
-                        <ReviewBlockContent block={item.block} />
-                      </>
-                    )}
+                  <div className={styles.content}>
+                    {item.change === "movedFrom" && item.move ? <span className={styles.where}>{text.movedToPlace} {position(item.move.to)}.</span>
+                      : (
+                        <>
+                          <div className={item.block.kind === "heading" ? styles.heading : undefined}><ReviewBlockContent block={item.block} /></div>
+                          {item.change === "movedTo" && item.move && <span className={styles.where}>{text.movedFromPlace} {position(item.move.from)}.</span>}
+                        </>
+                      )}
+                  </div>{" "}
+                  <span className={styles.state}><Tag tone={item.change === "unchanged" ? "neutral" : "accent"}>{item.label}</Tag></span>
                 </li>
               ))}
             </ol>
             {moves.length > 0 && (
-              <section aria-label={text.moves}>
+              <section aria-label={text.moves} className={styles.moves}>
                 <h4>{text.moves}</h4>
                 {/* DIZ-KARTICE-PROMJENE: each move is a card, its kind as the title and the two places under it; the
-                    blocks of the work above stay as the work has them (its tables are the student's, not a list). */}
+                    content of the blocks above stays as the work has it (its tables are the student's, not a list). */}
                 <TaskCardList label={text.moves}>
                   {moves.map((move) => (
                     <TaskCard key={move.nodeId} as="li" slot={move.state === "moved" ? 0 : 1}
@@ -118,9 +123,9 @@ export default function ChangesSinceReview({ documentId, port }: { documentId: s
               </section>
             )}
             {port.markReviewed !== undefined && read.snapshot.changed && (
-              <Button busy={marking} onClick={() => void mark()}>{text.markReviewed}</Button>
+              <span className={styles.mark}><Button size="dense" busy={marking} onClick={() => void mark()}>{text.markReviewed}</Button></span>
             )}
-          </>
+          </div>
         ) : null}
       <p role="status" aria-live="polite">{note}</p>
     </Card>
