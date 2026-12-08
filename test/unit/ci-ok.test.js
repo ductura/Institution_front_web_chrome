@@ -257,6 +257,7 @@ const pathCases = [
   [['src/client/api.ts'], 'app,client,ui'],
   [['src/components/a.tsx'], 'app,test,ui'],
   [['test/unit/a.test.js'], 'test'],
+  [['scripts/ci/pw-shard-timings.json'], 'app,test'],
   [['e2e/a.spec.ts'], 'test'],
   [['package.json'], 'app,client,test,ui'],
   [['pnpm-lock.yaml'], 'app,client,test,ui'],
