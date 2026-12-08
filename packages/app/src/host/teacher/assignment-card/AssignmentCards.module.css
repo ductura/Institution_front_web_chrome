@@ -20,6 +20,13 @@
   display: grid;
   gap: 0;
   align-content: start;
+  justify-items: center;
+  text-align: center;
+}
+
+/* Daniel 8. 12.: the course block is compact and centred; its entries sit in one row. */
+.course > :global(.acts) {
+  justify-content: center;
 }
 
 .label {
@@ -29,7 +36,7 @@
 
 .code {
   margin: 0;
-  justify-self: start;
+  justify-self: center;
   border: 1px dashed var(--accent);
   border-radius: 6px;
   padding: var(--space-2h) 14px;
@@ -77,8 +84,61 @@
   margin: 0;
 }
 
+/*
+ * The course's further entries (rules, copy, teaching team, questionnaires) join one centred row;
+ * an open disclosure takes the whole width with its panel under its button, so the reading order holds.
+ */
+.extras {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.extras > :global(.acts) {
+  display: contents;
+}
+
+.extras > :not(:global(.acts)) {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+.extras > [data-rhythm-level] {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+}
+
+.extras > :has(> [aria-expanded]) {
+  flex: 0 0 auto;
+}
+
+.extras > :has(> [aria-expanded="true"]) {
+  flex: 1 1 100%;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+}
+
+.extras > :has(> [aria-expanded="true"]) > [id] {
+  width: 100%;
+}
+
 @media (max-width: 640px) {
   :global(.acts) > :is(a, button) {
     flex: 1 1 auto;
+  }
+
+  .kv {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .extras > :has(> [aria-expanded]) {
+    flex: 1 1 auto;
+    display: grid;
+    justify-items: stretch;
   }
 }

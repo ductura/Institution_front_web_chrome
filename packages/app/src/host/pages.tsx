@@ -124,13 +124,14 @@ export function TeacherCoursesPage() {
     ready={(courses) => <AssignmentCards courses={courses} here={appHref(base, "/nastavnik")}
       tasks={(course) => <CourseTasks course={course} />}
       extra={(course) => <>
+        <CourseRhythm courseId={course.id} name={course.name} />
         <div className="acts"><a className="btn secondary small" href={appHref(base, courseRulesPath(course.id))} aria-label={courseRulesMessages.cardLink + ", " + course.name + ", " + course.academicYear}>
           {courseRulesMessages.cardLink}
         </a></div>
         {course.assignments.length > 0 && <div className="acts"><a className="btn secondary small" href={appHref(base, courseCopyPath(course.id))} aria-label={courseCopyMessages.cardLink + " " + course.name + ", " + course.academicYear}>
           {courseCopyMessages.cardLink}
         </a></div>}
-        <CourseRhythm courseId={course.id} name={course.name} /><CourseTeachingTeam courseId={course.id} courseName={course.name} />
+        <CourseTeachingTeam courseId={course.id} courseName={course.name} />
         <CourseQuestionnaires courseId={course.id} courseName={course.name} />
       </>} />} />;
 }
