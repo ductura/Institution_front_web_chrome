@@ -59,6 +59,30 @@ describe("PG-2 Karta podrijetla: the mounted map with the text of the work", () 
       .not.toContain(t.factKind("typed"));
   });
 
+  it("NF-NAS-6: a kind in the sentence above the text moves the focus to its own segments only", async () => {
+    const { host } = await mount(async () => ({ kind: "marked" as const }));
+    const show = host.querySelector<HTMLButtonElement>('button[data-show-kind="assistant_inserted"]');
+    await act(async () => { show?.click(); });
+    expect(document.activeElement?.getAttribute("data-kind")).toBe("assistant_inserted");
+    expect(host.querySelector("[data-mark-status]")?.textContent).toBe(t.markStatus(2, 2, "assistant_inserted"));
+    await act(async () => { show?.click(); });
+    expect(document.activeElement?.getAttribute("data-kind")).toBe("assistant_inserted");
+    await act(async () => { host.querySelector<HTMLButtonElement>('button[data-show-kind="pasted_unknown"]')?.click(); });
+    expect(document.activeElement?.textContent).toBe("Zalijepljena rečenica.");
+  });
+
+  it("NF-NAS-6: the sentence says the server percent of each kind with its basis, then its segments and characters", async () => {
+    const parts = [{ kind: "typed", percent: 81.6 }, { kind: "pasted_unknown", percent: 18 }, { kind: "assistant_inserted", percent: 0.4 }];
+    const { host } = await mount(async () => readOfParts(parts));
+    const lines = [...host.querySelectorAll("[data-fact-sentence] li")].map((li) => li.firstChild?.textContent);
+    expect(lines).toEqual([
+      t.sentence("assistant_inserted", 1, 22, "manje od 1 % teksta ove verzije"),
+      t.sentence("pasted_unknown", 1, 22, "18 % teksta ove verzije"),
+    ]);
+    expect(lines[1]).toBe("Zalijepljeno, izvor nije opažen: 18 % teksta ove verzije, 1 odsječak, 22 znaka.");
+    expect(host.querySelector("[data-fact-sentence]")?.textContent).not.toMatch(/81|ukupno|vjerojatn|autor/i);
+  });
+
   it("turning „Podrijetlo teksta” off hides the words and turns the step off", async () => {
     const { host } = await mount(async () => ({ kind: "marked" as const }));
     const origin = host.querySelector<HTMLInputElement>('input[data-sw="origin"]');

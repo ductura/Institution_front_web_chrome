@@ -25,6 +25,21 @@ export function shareRows(c: OriginComposition): readonly { kind: OriginKind; la
   });
 }
 
+/** NF-NAS-6 (teacher only): „18 % teksta ove verzije”, the share with its basis; never a total of its own. */
+export const shareOfRevision = (share: Pick<OriginShare, "percent" | "codePoints">): string => `${percentText(share)} ${t.ofRevision}`;
+
+/** NF-NAS-6 (teacher only): the legend of `shareRows` with the basis of every share. */
+export function teacherShareRows(c: OriginComposition): readonly { kind: OriginKind; label: string; value: string }[] {
+  return ORIGIN_KINDS.flatMap((kind) => {
+    const share = c.shares.find((s) => s.kind === kind);
+    return share === undefined || share.codePoints === 0 ? [] : [{ kind, label: `${kindLabel(kind)}, ${shareOfRevision(share)}`, value: shareOfRevision(share) }];
+  });
+}
+
+/** NF-NAS-6 (teacher only): a server percent of the work.origin-composition answer with its basis; above 0 but below 1 is „manje od 1 %”. */
+export const percentOfVersion = (percent: number): string =>
+  `${percent > 0 && percent < 1 ? t.lessThanOne : `${Math.round(percent)} %`} ${t.ofRevision}`;
+
 /** The line „N % nepoznato podrijetlo”, only when there is such text. */
 export function unknownLine(c: OriginComposition): string | null {
   const share = c.shares.find((s) => s.kind === "pasted_unknown");

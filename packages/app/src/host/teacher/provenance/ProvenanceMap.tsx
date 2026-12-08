@@ -82,7 +82,8 @@ export function ProvenanceMapView({ state, switches, onSwitches, onRetry, text =
             ))}
           </ul>
           {state.kind === "noMarks" ? <p className="note">{t.noMarks}</p>
-            : <MarkedText state={text} origin={switches.origin} typed={typedOn} onRetry={onTextRetry} />}
+            : <MarkedText state={text} origin={switches.origin} typed={typedOn} onRetry={onTextRetry}
+              percents={state.kind === "marked" ? state.percents : undefined} />}
           {children}
         </>
       ) : state.kind === "unavailable" ? (

@@ -9,7 +9,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { SummaryOutcome } from "@/client/process-summary";
 import { readOrigin } from "../../student/work/origin/read";
 import type { OriginComposition } from "../provenance/origin";
-import { percentText, shareRows } from "../provenance/origin-model";
+import { percentText, teacherShareRows } from "../provenance/origin-model";
 import { at, characters, duration } from "../n10/model";
 import { curveOf } from "./curve-model";
 import { workFrameMessages as text } from "./messages.hr";
@@ -66,7 +66,7 @@ export default function ProcessTimeline({ documentId, summary, replayHref }: {
   const part = current === null ? null : sessionShare(rows, current);
   const rhythm = open === null || bursts === null ? null : rhythmOf(rows, bursts)[open.index] ?? null;
   const dash = (n: number | null, show: (n: number) => string) => (n === null ? text.notGiven : show(n));
-  const shares = composition === null ? [] : shareRows(composition);
+  const shares = composition === null ? [] : teacherShareRows(composition);
   const typed = composition?.shares.find((s) => s.kind === "typed") ?? null;
   const step = (by: number) => current !== null && setChosen(Math.max(0, Math.min(rows.length - 1, current + by)));
 

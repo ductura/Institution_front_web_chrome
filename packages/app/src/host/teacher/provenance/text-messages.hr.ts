@@ -1,6 +1,7 @@
 // Interface copy of PG-2 "Tekst rada s oznakama podrijetla" (WEB-NF5-KARTA; NF-5; prototype pgPodrijetlo, INVENTAR
 // NF5-PG2). The mark says where the text came from in words, next to the line; never who typed it, never a verdict.
 // The assistant is only ever "Asistent" (Q-10). No rhythm and no measure of it here.
+import { countHr } from "../../../../../../src/lib/i18n/hr";
 import type { OriginKind } from "./origin";
 
 const KIND: Record<OriginKind, string> = {
@@ -11,6 +12,8 @@ const KIND: Record<OriginKind, string> = {
   pasted_known: "zalijepljeno, izvor poznat",
   pasted_unknown: "zalijepljeno, izvor nije opažen",
 };
+
+const CAPITAL = Object.fromEntries(Object.entries(KIND).map(([kind, words]) => [kind, words[0]!.toUpperCase() + words.slice(1)])) as Record<OriginKind, string>;
 
 export const markedTextMessages = {
   heading: "Tekst rada s oznakama podrijetla",
@@ -38,6 +41,10 @@ export const markedTextMessages = {
   factKind: (kind: OriginKind | null) => (kind === null ? "bez zapisa o načinu unosa" : KIND[kind]),
   factsEmpty: "U ovoj verziji nema zabilježenih lijepljenja, uvoza ni prijenosa iz Asistenta.",
   noCount: "—",
+  sentenceIntro: "Po zapisu ove verzije:",
+  sentence: (kind: OriginKind, ranges: number, characters: number, share: string | null = null) =>
+    `${CAPITAL[kind]}: ${share === null ? "" : `${share}, `}${countHr(ranges, "odsječak", "odsječka", "odsječaka")}, ${countHr(characters, "znak", "znaka", "znakova")}.`,
+  showSegments: (kind: OriginKind) => `Pokaži odsječke: ${KIND[kind]}`,
   skipped: (count: number) => `Zabilježenih mjesta koja ne odgovaraju tekstu ove verzije: ${count}. Ona nisu prikazana.`,
   loading: "Učitavanje teksta rada…",
   unavailable: "Tekst rada s oznakama trenutačno nije moguće učitati. Pokušajte ponovno; zapis time nije zahvaćen.",
