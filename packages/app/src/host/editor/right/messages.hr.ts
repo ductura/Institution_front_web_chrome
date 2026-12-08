@@ -11,6 +11,7 @@ export const pregledHr = {
   provjere: "Provjere",
   homeWork: "Ima posla",
   homeNone: "Alati ovdje nisu našli ništa za pogledati.",
+  homeUpdating: "Alati ponovno čitaju ovaj dio rada.",
   homeOk: (n: number) => `U redu (${n})`,
   homeOkState: "u redu",
   homeRead: "Za čitanje",

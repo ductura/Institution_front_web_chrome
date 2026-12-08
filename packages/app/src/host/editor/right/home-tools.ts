@@ -43,16 +43,24 @@ export function homeToolsAtOnce<V, D, S>(steps: readonly HomeStep<V, D, S>[], do
   return rowsOf(steps, steps.map(([, count]) => count(doc, scope)));
 }
 
-/** The first read is at once; every later read runs one step per task and shows its rows only when all are done. */
-export function useHomeTools<V, D, S>(steps: readonly HomeStep<V, D, S>[], doc: D, scope: S): Array<[V, number]> {
-  const [shown, setShown] = useState(() => ({ doc, scope, rows: homeToolsAtOnce(steps, doc, scope) }));
+/** The rows of the last finished read, with the document, scope and owner they were counted for. */
+export type HomeRead<V, D, S, O> = { readonly doc: D; readonly scope: S; readonly owner: O; readonly rows: Array<[V, number]> };
+
+/**
+ * The first read is at once; every later read runs one step per task and shows its rows only when all are done.
+ * `owner` (the work the document belongs to) travels with the rows, so the caller can tell whose counts it shows;
+ * `reading` is true while a newer read is under way.
+ */
+export function useHomeTools<V, D, S, O = undefined>(steps: readonly HomeStep<V, D, S>[], doc: D, scope: S, owner?: O): HomeRead<V, D, S, O | undefined> & { reading: boolean } {
+  const [shown, setShown] = useState<HomeRead<V, D, S, O | undefined>>(() => ({ doc, scope, owner, rows: homeToolsAtOnce(steps, doc, scope) }));
+  const current = Object.is(shown.doc, doc) && Object.is(shown.scope, scope) && Object.is(shown.owner, owner);
   useEffect(() => {
-    if (Object.is(shown.doc, doc) && Object.is(shown.scope, scope)) return;
+    if (current) return;
     const counts: number[] = [];
     let timer: ReturnType<typeof setTimeout>;
     const next = () => {
       const step = steps[counts.length];
-      if (step === undefined) { setShown({ doc, scope, rows: rowsOf(steps, counts) }); return; }
+      if (step === undefined) { setShown({ doc, scope, owner, rows: rowsOf(steps, counts) }); return; }
       counts.push(step[1](doc, scope));
       timer = setTimeout(next, 0);
     };
@@ -60,6 +68,6 @@ export function useHomeTools<V, D, S>(steps: readonly HomeStep<V, D, S>[], doc: 
     return () => clearTimeout(timer);
     // `shown` is only compared, never a reason to start a new read.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [steps, doc, scope]);
-  return shown.rows;
+  }, [steps, doc, scope, owner]);
+  return { ...shown, reading: !current };
 }
