@@ -6,7 +6,7 @@
 // is not drawn. States: skeleton, expired session, denied, not the caller's course (one answer), unavailable.
 import { useCallback, useEffect, useState } from "react";
 
-import { Button, PageFrame, PageState } from "@ductura/ui";
+import { Button, PageFrame, PageState, TaskCard, TaskCardLink, TaskCardList, timeLeftOf } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/index.ts";
 import { createApi, goToSignIn } from "../../../../../../src/client/api.ts";
@@ -15,10 +15,12 @@ import { studentHostHr as messagesHr } from "../i18n/messages.hr.ts";
 import { LoadAlert } from "../../states/States";
 import { StudentDenied } from "../read/denied";
 import { useHost } from "../../context";
+import { courseSlot } from "../home/desk";
 import { protoDateTime, protoToday } from "../home/format";
+import { leafOf, timeLabels } from "../home/taskCard";
 import { hoursLabel, numberHr, pointsTotal, readCourseLiterature, readCoursePage, thresholdLabel, whenLabel, type CourseAssignment, type CourseHeader, type CoursePageCall, type CoursePageRead, type LiteratureCall, type LiteratureItem, type PassingRules } from "./courseRead";
 import { coursesText, coursePageText as t } from "./messages.hr";
-import { daysBadge, daysUntil, isNearDays, yearLabel } from "./model";
+import { daysUntil, isNearDays, yearLabel } from "./model";
 import own from "./courses.module.css";
 import page from "./coursePage.module.css";
 
@@ -70,7 +72,9 @@ function Header({ c }: { c: CourseHeader }) {
   );
 }
 
-function TaskRow({ a, now }: { a: CourseAssignment; now: Date }) {
+// Daniel 8. 12. (DIZ-KARTICE-KOLEGIJI): each task of the course is the "Moji zadaci" card in the course's hue: the
+// deadline's leaf, the title, one line (the deadline, and the state or that it passed), the link and the time left.
+function TaskRow({ a, slot, now }: { a: CourseAssignment; slot: number; now: Date }) {
   const { base } = useHost();
   const done = a.workState === "submitted" || a.workState === "returned";
   const days = done ? null : daysUntil(a.dueAt, now);
@@ -78,31 +82,33 @@ function TaskRow({ a, now }: { a: CourseAssignment; now: Date }) {
   const route = a.workState === "submitted" ? `/rad/${encodeURIComponent(a.assignmentId)}/predaja/potvrda` : `/rad/${encodeURIComponent(a.assignmentId)}`;
   const action = t.open[a.workState];
   const whenId = `rok-${a.assignmentId}`;
+  const tone = late ? "late" : days !== null && isNearDays(days) ? "near" : undefined;
   return (
-    <li>
-      <span className={page.what}>
-        <b>{a.title}</b>
-        <span className={page.muted} id={whenId}>{t.due.replace("{when}", protoDateTime(a.dueAt))}</span>
-      </span>
-      {done ? <span className={page.days}>{a.workState === "returned" ? t.returned : t.submitted}</span>
-        : late ? <span className={page.days} data-near="">{coursesText.deadlinePassed.replace("{date}", dayOf(a.dueAt))}</span>
-        : <span className={page.days} data-near={isNearDays(days ?? 99) ? "" : undefined}>{daysBadge(days ?? 0)}</span>}
-      <a className={own.open} data-tone={done ? "secondary" : "primary"} href={appHref(base, route)}
-        aria-label={t.openNamed.replace("{action}", action).replace("{title}", a.title)} aria-describedby={whenId}>{action}</a>
-    </li>
+    <TaskCard as="li" slot={slot} leaf={leafOf(a.dueAt, tone)} title={a.title} metaId={whenId}
+      meta={<>
+        <span>{t.due.replace("{when}", protoDateTime(a.dueAt))}</span>
+        {done ? <span>{a.workState === "returned" ? t.returned : t.submitted}</span>
+          : late ? <span data-tone="late">{coursesText.deadlinePassed.replace("{date}", dayOf(a.dueAt))}</span> : null}
+      </>}
+      action={
+        <TaskCardLink href={appHref(base, route)} tone={done ? "secondary" : "primary"}
+          aria-label={t.openNamed.replace("{action}", action).replace("{title}", a.title)} aria-describedby={whenId}>{action}</TaskCardLink>
+      }
+      time={done ? null : timeLeftOf(a.dueAt, now.getTime(), timeLabels)}
+    />
   );
 }
 
-function Tasks({ assignments, now }: { assignments: CourseAssignment[]; now: Date }) {
+function Tasks({ assignments, slot, now }: { assignments: CourseAssignment[]; slot: number; now: Date }) {
   const done = assignments.filter((a) => a.workState === "submitted" || a.workState === "returned").length;
   return (
-    <section className={own.course} aria-labelledby="kolegij-zadaci">
+    <section className={page.tasks} aria-labelledby="kolegij-zadaci">
       <div className={page.head}>
         <h2 id="kolegij-zadaci">{t.tasks}</h2>
         {assignments.length === 0 ? null : <span className={page.muted}>{t.tasksDone.replace("{n}", String(done)).replace("{total}", String(assignments.length))}</span>}
       </div>
       {assignments.length === 0 ? <p className={own.note}>{t.noTasks}</p> : (
-        <ul className={page.rows}>{assignments.map((a) => <TaskRow key={a.assignmentId} a={a} now={now} />)}</ul>
+        <TaskCardList label={t.tasks}>{assignments.map((a) => <TaskRow key={a.assignmentId} a={a} slot={slot} now={now} />)}</TaskCardList>
       )}
     </section>
   );
@@ -262,7 +268,7 @@ export function CoursePage({ courseId }: { courseId: string }) {
       {ready === null ? null : (
         <>
           <Header c={ready.course} />
-          <Tasks assignments={ready.assignments} now={now} />
+          <Tasks assignments={ready.assignments} slot={courseSlot(ready.course.name)} now={now} />
           {ready.passingRules === null ? <PassingEmpty /> : <Passing rules={ready.passingRules} />}
           <Reading literature={literature} links={ready.course.links} />
         </>

@@ -89,4 +89,17 @@ describe("TaskCard (Daniel 8. 12.)", () => {
     expect(fill.style.getPropertyValue("--left")).toBe("0.5");
     expect(document.body.textContent).toContain("Još 7 d");
   });
+
+  it("titles the card with a plain span, or with the heading a page asks for (DIZ-KARTICE-KOLEGIJI)", () => {
+    mount(
+      <>
+        <TaskCard title="Bez naslova" />
+        <TaskCard title="Izmišljeni kolegij" heading={{ level: 3, id: "kolegij-k1" }} />
+      </>,
+    );
+    expect(document.querySelectorAll("h2, h3")).toHaveLength(1);
+    const title = document.querySelector("h3")!;
+    expect(title.id).toBe("kolegij-k1");
+    expect(title.textContent).toBe("Izmišljeni kolegij");
+  });
 });

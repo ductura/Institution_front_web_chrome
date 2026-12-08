@@ -47,6 +47,8 @@ export type TaskCardProps = {
   /** The deadline's calendar leaf: the day over the short month; "near" warm, "late" red. */
   leaf?: { day: string; month: string; tone?: "near" | "late" } | null;
   title: ReactNode;
+  /** When the title is a page's heading (a course in "Moji kolegiji"): its level and the id a section names itself by. */
+  heading?: { level: 2 | 3; id: string };
   /** The one line under the title: the state and the deadline, said once. */
   meta?: ReactNode;
   metaId?: string;
@@ -69,17 +71,18 @@ export type TaskCardProps = {
  * course hue, the deadline's leaf, the title in the reading serif with one line under it, one link with the
  * time left under it, and everything else behind a chevron.
  */
-export function TaskCard({ slot, leaf, title, meta, metaId, action, time, details, detailsLabel, detailsId, as: Item = "div" }: TaskCardProps) {
+export function TaskCard({ slot, leaf, title, heading, meta, metaId, action, time, details, detailsLabel, detailsId, as: Item = "div" }: TaskCardProps) {
   const [open, setOpen] = useState(false);
+  const Title = heading === undefined ? "span" : heading.level === 2 ? "h2" : "h3";
   return (
     <Item className={styles.card} data-slot={slot} data-u={leaf?.tone}>
       <span className={styles.disc} aria-hidden="true">
         {leaf ? <span className={styles.cal} data-tone={leaf.tone}><b>{leaf.day}</b><small>{leaf.month}</small></span> : null}
       </span>
-      <span className={styles.body}>
-        <span className={styles.title}>{title}</span>
+      <div className={styles.body}>
+        <Title className={styles.title} id={heading?.id}>{title}</Title>
         {meta ? <span className={styles.when} id={metaId}>{meta}</span> : null}
-      </span>
+      </div>
       <span className={styles.tools}>
         {details ? (
           <button type="button" className={styles.more} aria-expanded={open} aria-controls={detailsId}
