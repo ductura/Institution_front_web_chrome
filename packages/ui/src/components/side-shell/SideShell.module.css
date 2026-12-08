@@ -1,7 +1,7 @@
 /*
  * The prototypes' shell (VIZ-0) as the left glass rail (VIZ-TRAKA-STAKLO, koncepti/staklo-2/traka.html).
- * From 1100 px a rail of 64 / 232 / 300 px with a handle; from 768 px a narrow rail that opens over the
- * page; below 768 px one row at the top whose "Izbornik" opens a drawer.
+ * From 1100 px a rail of 64 / 232 / 300 px with a handle; from 641 px a narrow rail that opens over the
+ * page; up to 640 px one row at the top whose "Izbornik" opens a drawer.
  *
  * Before the page has mounted the width comes from the media queries below; afterwards the shell carries
  * `data-ready`, `data-wide` and the inline --side-w / --rail-w, which take over. The rail itself has
@@ -48,7 +48,7 @@
 }
 
 /* The narrow rail, from the media query before the page has mounted and from `data-wide` after it. */
-@media (min-width: 768px) and (max-width: 1099.98px) {
+@media (min-width: 641px) and (max-width: 1099.98px) {
   .shell:not([data-wide]) {
     --side-w: 64px;
     --lab-max: 0;
@@ -1417,7 +1417,7 @@ button.brand {
   min-width: 0;
 }
 
-@media (max-width: 767.98px) {
+@media (max-width: 640.98px) {
   .shell {
     --side-w: 0px;
     grid-template-columns: minmax(0, 1fr);
@@ -1634,7 +1634,7 @@ button.brand {
   }
 }
 
-@media (max-width: 767.98px) and (prefers-reduced-motion: no-preference) {
+@media (max-width: 640.98px) and (prefers-reduced-motion: no-preference) {
   .side[data-open="true"] .panel {
     animation: drawer-in 0.22s ease;
   }
@@ -1755,7 +1755,7 @@ button.brand {
 }
 
 /* Without JavaScript "Izbornik" cannot open anything, so the navigation and the foot stay open (I5). */
-@media (scripting: none) and (max-width: 767.98px) {
+@media (scripting: none) and (max-width: 640.98px) {
   .nav {
     display: grid;
   }

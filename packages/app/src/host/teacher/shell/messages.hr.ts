@@ -3,7 +3,7 @@
 export const teacherShellHr = {
   /** The fourth item of the navigation: "Zbirni" (A-9), not "Zbirni pregled". */
   navSummary: "Zbirni",
-  /** Below 768 px the side bar opens behind a text button "Izbornik", not an icon. */
+  /** Up to 640 px the side bar opens behind a text button "Izbornik", not an icon. */
   menu: "Izbornik",
   /** The loading line of each teacher screen, instead of the general "Učitavanje…". */
   loadingCourses: "Učitavanje kolegija…",

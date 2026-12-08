@@ -120,7 +120,7 @@ describe("SideShell (the prototypes' shell, VIZ-0)", () => {
     document.documentElement.removeAttribute("data-theme");
   });
 
-  it("following a link closes it, and so does a window that grows to 768 px", () => {
+  it("following a link closes it, and so does a window that grows to 641 px", () => {
     const { side, menu } = mount();
     act(() => menu.click());
     act(() => side.querySelectorAll("nav a")[1]!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })));
@@ -247,7 +247,7 @@ describe("VIZ-TRAKA-STAKLO: the left glass rail", () => {
   it("a tablet always starts narrow and keeps nothing", () => {
     window.localStorage.setItem("ductura-traka", JSON.stringify({ w: 300, siroka: true }));
     window.matchMedia = vi.fn((query: string) => ({
-      matches: query.includes("768"),
+      matches: query.includes("641"),
       addEventListener: () => undefined,
       removeEventListener: () => undefined,
     })) as unknown as typeof window.matchMedia;

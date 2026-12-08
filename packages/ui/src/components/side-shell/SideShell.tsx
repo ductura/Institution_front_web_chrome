@@ -62,7 +62,7 @@ export type SideShellProps = {
   onPinRemove?: (index: number) => void;
   /** The href of the item this page belongs to, if any. */
   current?: string;
-  /** The visible word of the button that opens the navigation below 768 px ("Izbornik"). */
+  /** The visible word of the button that opens the navigation up to 640 px ("Izbornik"). */
   menuLabel: string;
   /** Hint on the drawer's theme row, e.g. "Promijeni svijetlu ili tamnu temu". */
   themeLabel: string;
@@ -184,8 +184,8 @@ function Face({ person, large = false }: { person: SideShellPerson | null; large
 
 /**
  * The left glass rail (VIZ-TRAKA-STAKLO, approved prototype koncepti/staklo-2/traka.html). From 1100 px
- * it is a rail of 64 / 232 / 300 px that the person drags by its handle (and keeps), from 768 px a narrow
- * rail that opens over the page, below 768 px a drawer behind "Izbornik" with an edge swipe. The page
+ * it is a rail of 64 / 232 / 300 px that the person drags by its handle (and keeps), from 641 px a narrow
+ * rail that opens over the page, up to 640 px a drawer behind "Izbornik" with an edge swipe. The page
  * stays in `<main id="sadrzaj">`. Server and first render are the same at every width: the width comes
  * from CSS until the page has mounted, then from the state below.
  */
@@ -244,9 +244,9 @@ export function SideShell({
   // The window decides the mode; the desktop starts from the memory, a tablet and a phone narrow.
   useEffect(() => {
     const desktop = window.matchMedia("(min-width: 1100px)");
-    const tablet = window.matchMedia("(min-width: 768px)");
+    const tablet = window.matchMedia("(min-width: 641px)");
     const read = () => {
-      const next = modeForWidth(desktop.matches ? 1100 : tablet.matches ? 768 : 0);
+      const next = modeForWidth(desktop.matches ? 1100 : tablet.matches ? 641 : 0);
       if (next !== modeRef.current || !ready) {
         modeRef.current = next;
         setMode(next);

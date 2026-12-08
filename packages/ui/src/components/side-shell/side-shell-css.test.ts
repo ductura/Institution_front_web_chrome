@@ -4,9 +4,9 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "SideShell.module.css"), "utf8");
-const narrow = css.slice(css.indexOf("@media (max-width: 767.98px)"), css.indexOf("@media (max-width: 640px)"));
+const narrow = css.slice(css.indexOf("@media (max-width: 640.98px)"), css.indexOf("@media (max-width: 640px)"));
 
-describe("STU-R07 / P-13: below 768 px the bell and Odjava need no menu", () => {
+describe("STU-R07 / P-13: up to 640 px the bell and Odjava need no menu", () => {
   it("keeps the foot displayed while closed", () => {
     expect(narrow).not.toMatch(/\.nav,\s*\.foot\s*\{/);
     expect(narrow).toMatch(/\.foot\s*\{[^}]*display:\s*flex/);
@@ -18,7 +18,7 @@ describe("STU-R07 / P-13: below 768 px the bell and Odjava need no menu", () => 
   });
 });
 
-describe("DIZ-TRAKA-TABLET: the closed bar is one row below 768 px", () => {
+describe("DIZ-TRAKA-TABLET: the closed bar is one row up to 640 px", () => {
   it("lets the brand and the foot take only their own width", () => {
     expect(narrow).toMatch(/\n {2}button\.brand\s*\{\s*width:\s*auto/);
     expect(narrow).not.toMatch(/\n {2}\.foot\s*\{[^}]*flex-basis:\s*100%/);
@@ -34,7 +34,7 @@ describe("VIZ-MOB-TRAKA-1: one row of 56 px at 640 px and below", () => {
   it("is one row of 56 px with the page's row in place of the app's name", () => {
     expect(block('.side[data-here="true"]')).toMatch(/min-height:\s*56px/);
     expect(block('.side[data-here="true"] .brand')).toMatch(/display:\s*none/);
-    expect(css.slice(0, css.indexOf("@media (max-width: 767.98px)"))).toMatch(/\n\.here\s*\{\s*display:\s*none/);
+    expect(css.slice(0, css.indexOf("@media (max-width: 640.98px)"))).toMatch(/\n\.here\s*\{\s*display:\s*none/);
   });
   it("gives back, the main action and ⋯ targets of 44 px", () => {
     expect(block(".back")).toMatch(/width:\s*var\(--target\)/);
