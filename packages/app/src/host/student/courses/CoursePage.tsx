@@ -120,14 +120,18 @@ function Tasks({ assignments, slot, now }: { assignments: CourseAssignment[]; sl
  * cards. Literature and links stay plain lines, as the undated facts of the process summary do.
  */
 function ElementCard({ e, slot }: { e: PassingElement; slot: number }) {
-  const when = e.date === null ? whenLabel(e) : e.week === null ? null : t.week.replace("{n}", String(e.week));
+  // The leaf is hidden from screen readers, so they hear the whole label (week and date) in place of the week alone.
+  const full = whenLabel(e);
+  const seen = e.date === null ? full : e.week === null ? null : t.week.replace("{n}", String(e.week));
+  const when = seen === full ? <span>{full}</span>
+    : <>{seen === null ? null : <span aria-hidden="true">{seen}</span>}<span className="visually-hidden">{full}</span></>;
   return (
     <TaskCard as="li" slot={slot} leaf={e.date === null ? null : leafOf(`${e.date}T12:00:00Z`)} title={e.name ?? t.element}
       meta={<>
         {e.points === null ? null : <span>{t.pointsOf.replace("{v}", numberHr(e.points))}</span>}
         {e.sharePercent === null ? null : <span>{t.shareOf.replace("{v}", `${numberHr(e.sharePercent)} %`)}</span>}
         <span>{t.thresholdOf.replace("{v}", e.threshold === null ? t.noThreshold : thresholdLabel(e.threshold))}</span>
-        {when === null ? null : <span>{when}</span>}
+        {full === null ? null : when}
       </>}
     />
   );
