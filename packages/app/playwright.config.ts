@@ -16,7 +16,8 @@ export default defineConfig({
   // The reference report (DAN-1565) is a command of its own, not a test of this run.
   testIgnore: "**/reference-report/**",
   // list also in CI: the log then holds the duration of every test, which the
-  // shard plan (.github/workflows/pw-shard-plan.mjs) is computed from.
+  // shard timings (scripts/ci/pw-shard-timings.json) are computed from:
+  // node scripts/ci/pw-shard-plan.mjs --timings <logs of the app shards>.
   reporter: "list",
   retries: ci ? 1 : 0,
   // Every test has its own browser context and its own page.route fake, and

@@ -10,6 +10,8 @@ export const n12Messages = {
   new: "Novi zapis konzultacije",
   listNote: "Zapise vide mentor i student. Dopunjuje ih samo mentor.",
   recordTitle: "Konzultacija {date}",
+  open: "Otvori zapis",
+  openFor: (record: string) => `Otvori zapis: ${record}`,
   missingRecord: "Zapis konzultacije nije pronađen.",
   date: "Datum",
   topic: "Tema",

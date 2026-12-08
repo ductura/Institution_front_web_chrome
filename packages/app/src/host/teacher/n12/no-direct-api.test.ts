@@ -14,4 +14,11 @@ describe("no direct API in N-12 module", () => {
       expect({ file, hit: FORBIDDEN.test(source) }).toEqual({ file, hit: false });
     }
   });
+
+  it("the records are the task cards of @ductura/ui, not a list or table of its own (DIZ-KARTICE-KONZULTACIJE)", () => {
+    const source = readFileSync(join(import.meta.dirname, "N12Consultations.tsx"), "utf8");
+    expect(source).toMatch(/import \{[^}]*\bTaskCardList\b[^}]*\} from "@ductura\/ui"/);
+    expect(source).toContain("<TaskCardList");
+    expect(source).not.toMatch(/<(?:table|ul|ol)\b|\bDataTable\b/);
+  });
 });

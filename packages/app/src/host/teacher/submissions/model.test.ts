@@ -92,7 +92,7 @@ describe("page states (PIL-D2-PREDAJE)", () => {
     expect(isOpening(null)).toBe(false);
     expect(isOpening({ assignmentId: "a", row: onTime, read: "loading" })).toBe(true);
     expect(isOpening({ assignmentId: "a", row: onTime, read: { kind: "nepoznato" } })).toBe(false);
-    expect(openLabel("Izmišljena Studentica")).toBe("Otvori predanu verziju: Izmišljena Studentica");
+    expect(openLabel("Izmišljena Studentica")).toBe("Otvori verziju: Izmišljena Studentica");
   });
 });
 

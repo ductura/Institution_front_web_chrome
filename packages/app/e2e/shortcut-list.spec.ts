@@ -1,11 +1,18 @@
 // ED-03 (NF2-P5, P2-2): one shortcut list. Ctrl+/, "?" outside the text and the Prikaz "Prečaci" item
 // open the same dialog, and every row it shows is pressed here in the real editor: a row whose
 // keys do nothing fails, and a new row without a probe fails too. Invented assignment, invented server.
+import { createHash } from "node:crypto";
+
 import { axe, hiddenFocus, setTheme } from "./a11y/check";
 
+import { SCREENS } from "./a11y/screens";
 import { expect, test, type Page } from "./fixtures/test";
 import { skipGuide } from "./fixtures/guide";
+import { generatedServer } from "./viz/server";
 
+import { FIXTURE_V4 } from "../../editor-core/src/document/document/fixture-v4";
+import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document/revision-zero";
+import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
 import { shortcutListGroups, SHORTCUTS } from "../../../src/components/editor/commands/shortcut-definitions";
 
 const ID = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4e";
@@ -31,9 +38,44 @@ async function server(page: Page) {
   // evidence/open: the shared fake answers with the contract's own opened work (fixtures/test).
 }
 
-async function openEditor(page: Page, path = PATH) {
-  await server(page);
-  await page.goto(path);
+// ED-T2: the numbered item and the link mark exist in the v4 document only, so their rows are pressed in a v4 work:
+// the generated server answers the student's work, and evidence/open the shared v4 fixture, as in editor-table-bar.spec.ts.
+const V4_ROWS = new Set(SHORTCUTS.filter((row) => row.v4).map(({ id }) => id));
+const V4_PATH = `/aplikacija${SCREENS.find(({ name }) => name === "student: rad")!.path}`;
+const manuscript = structuredClone(FIXTURE_V4);
+for (const node of manuscript.nodes) {
+  if (node.type === "heading") node.level = 2;
+  if (node.type === "image") {
+    delete node.attachmentId;
+    delete node.attachmentSha256;
+    delete node.crop;
+  }
+}
+const jcs = canonicalizeJcs(manuscript);
+
+async function serverV4(page: Page) {
+  const fake = generatedServer("puno");
+  await page.route("**/api/v1/**", (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (path === "/api/v1/evidence/commit") return;
+    const response = fake.answer("student", request.method(), path, request.postData());
+    if (response === "hang") return;
+    if (path !== "/api/v1/evidence/open") return route.fulfill(response);
+    const result = JSON.parse(response.body ?? "{}");
+    delete result.schemaVersion;
+    return route.fulfill({ json: {
+      ...result, workKind: "text", workSchemaVersion: 4, revisionZeroHash: REVISION_ZERO_V4_SHA256,
+      documentHash: createHash("sha256").update(jcs).digest("hex"),
+      document: Buffer.from(jcs).toString("base64"),
+    } });
+  });
+}
+
+async function openEditor(page: Page, path = PATH, v4 = false) {
+  if (v4) await serverV4(page);
+  else await server(page);
+  await page.goto(v4 ? V4_PATH : path);
   const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
   await expect(editor).toBeVisible({ timeout: 20_000 });
   await skipGuide(page);
@@ -75,6 +117,24 @@ const PROBES: Record<string, Probe> = {
   heading1: async (page) => heading(page, 1),
   heading2: async (page) => heading(page, 2),
   heading3: async (page) => heading(page, 3),
+  bulletList: async (page) => {
+    await page.keyboard.type("Izmišljena stavka");
+    await page.keyboard.press("Control+Shift+8");
+    await expect(page.locator('.ProseMirror [data-block="bullet-item"]', { hasText: "Izmišljena stavka" })).toBeVisible();
+  },
+  numberedList: async (page) => {
+    await page.keyboard.type("Izmišljeni korak");
+    await page.keyboard.press("Control+Shift+7");
+    await expect(page.locator('.ProseMirror [data-block="ordered-item"]', { hasText: "Izmišljeni korak" })).toBeVisible();
+  },
+  link: async (page) => {
+    await page.keyboard.type("Izmišljena poveznica");
+    await page.keyboard.press("Shift+Home");
+    await page.keyboard.press("Control+Shift+K");
+    await expect(page.getByRole("dialog", { name: "Poveznica" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog", { name: "Poveznica" })).toHaveCount(0);
+  },
   paragraph: async (page) => {
     await page.keyboard.type("Natrag u odlomak");
     await page.keyboard.press("Control+Alt+2");
@@ -225,7 +285,7 @@ test("every row of the list has a probe, and no probe is for a row that is gone"
 
 for (const { id, label, keys } of SHORTCUTS) {
   test(`the row "${label}" (${keys}) does what the list says`, async ({ page }) => {
-    await openEditor(page);
+    await openEditor(page, PATH, V4_ROWS.has(id));
     await PROBES[id]!(page);
   });
 }
@@ -312,7 +372,8 @@ test("Lab S13: moves a formatted quotation with its citation past initials and a
 
 test("Ctrl+/, ? and the Prikaz Prečaci item open the same one list, with the rows of the one definition", async ({ page }) => {
   await openEditor(page);
-  const rows = shortcutListGroups(true).flatMap(({ items }) => items.map(({ label }) => label));
+  // This work opens in the v1 document, so the v4-only rows (ED-T2) are not shown.
+  const rows = shortcutListGroups(true, false, false).flatMap(({ items }) => items.map(({ label }) => label));
 
   await page.keyboard.press("Control+/");
   await expect(list(page)).toBeVisible();

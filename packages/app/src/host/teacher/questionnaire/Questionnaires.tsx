@@ -1,11 +1,13 @@
 "use client";
 
-import { Button, Checkbox, DataTable, Select, TextArea, TextField, formatDate, type DataTableColumn } from "@ductura/ui";
+import { Button, Checkbox, Select, TaskCard, TaskCardLink, TaskCardList, TextArea, TextField, formatDate } from "@ductura/ui";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { createApi, goToSignIn } from "../../../../../../src/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { useHost } from "../../context";
+import { courseSlot } from "../../student/home/desk";
+import { leafOf } from "../../student/home/taskCard";
 import { LoadAlert } from "../../states/States";
 import { exportPath } from "../questionnaire-export/model";
 import { questionnairePort, type Failure, type QuestionnairePort } from "./port";
@@ -14,6 +16,7 @@ import {
   type Draft, type DraftQuestion, type Kind, type ListItem, type Problem, type Question, type Questionnaire, type SheetInput,
 } from "./model";
 import { questionnaireMessages as text } from "./messages.hr";
+import styles from "./questionnaire.module.css";
 
 /** "12. studenoga 2026." for an ISO day; anything else is shown as it came. */
 export function longDay(iso: string): string {
@@ -41,7 +44,7 @@ export function DraftForm({ draft, onChange, problem, busy }: {
     onChange({ ...draft, questions: draft.questions.map((q, i) => (i === index ? { ...q, ...patch } : q)) });
   const here = (p: Problem, index: number | null) => (problem?.problem === p && problem.index === index ? text.problem[p] : undefined);
   return (
-    <div data-testid="questionnaire-form">
+    <div data-testid="questionnaire-form" className={styles.fields}>
       <TextField label={text.fieldTitle} value={draft.title} maxLength={400} disabled={busy}
         error={here("title", null)} onChange={(e) => onChange({ ...draft, title: e.currentTarget.value })} />
       {problem?.problem === "count" && <LoadAlert body={text.problem.count} />}
@@ -58,22 +61,22 @@ export function DraftForm({ draft, onChange, problem, busy }: {
               error={here("options", index)} onChange={(e) => setQuestion(index, { options: e.currentTarget.value })} />
           )}
           {q.kind === "scale" && (
-            <>
+            <div className={styles.pair}>
               <TextField label={text.fieldScaleMin} inputMode="numeric" value={q.scaleMin} disabled={busy}
                 onChange={(e) => setQuestion(index, { scaleMin: e.currentTarget.value })} />
               <TextField label={text.fieldScaleMax} inputMode="numeric" value={q.scaleMax} disabled={busy}
                 error={here("scale", index)} onChange={(e) => setQuestion(index, { scaleMax: e.currentTarget.value })} />
-            </>
+            </div>
           )}
           {draft.questions.length > 1 && (
-            <Button type="button" tone="quiet" disabled={busy} aria-label={text.removeQuestion(index + 1)}
+            <Button type="button" tone="quiet" size="small" className={styles.remove} disabled={busy} aria-label={text.removeQuestion(index + 1)}
               onClick={() => onChange({ ...draft, questions: draft.questions.filter((_, i) => i !== index) })}>
               {text.removeQuestion(index + 1)}
             </Button>
           )}
         </fieldset>
       ))}
-      <Button type="button" tone="quiet" disabled={busy || draft.questions.length >= MAX_QUESTIONS}
+      <Button type="button" tone="secondary" className={styles.add} disabled={busy || draft.questions.length >= MAX_QUESTIONS}
         onClick={() => onChange({ ...draft, questions: [...draft.questions, emptyQuestion()] })}>{text.addQuestion}</Button>
     </div>
   );
@@ -120,20 +123,22 @@ export function SheetForm({ questionnaire, onSubmit, busy, notice }: {
   const questions = useMemo(() => [...questionnaire.questions].sort((a, b) => a.order - b.order), [questionnaire]);
   const bad = check && !check.ok ? check.bad : [];
   return (
-    <div data-testid="questionnaire-sheet">
-      <p>{text.manualNote}</p>
+    <div data-testid="questionnaire-sheet" className={styles.fields}>
+      <p className={`meta ${styles.note}`}>{text.manualNote}</p>
       {questions.map((q) => (
         <SheetField key={q.id} question={q} value={inputs[q.id]} busy={busy} error={bad.includes(q.id)}
           onChange={(next) => setInputs({ ...inputs, [q.id]: next })} />
       ))}
       {check && !check.ok && check.reason === "none" && <p role="alert">{text.manualProblem.none}</p>}
       {notice && (notice.error ? <LoadAlert body={notice.label} /> : <p role="status">{notice.label}</p>)}
-      <Button type="button" disabled={busy} onClick={() => {
-        const next = answersOf(questions, inputs);
-        setCheck(next);
-        if (next.ok) { onSubmit(next); }
-      }}>{text.manualSubmit}</Button>
-      <Button type="button" tone="quiet" disabled={busy} onClick={() => { setInputs({}); setCheck(null); }}>{text.manualAnother}</Button>
+      <div className={styles.row}>
+        <Button type="button" disabled={busy} onClick={() => {
+          const next = answersOf(questions, inputs);
+          setCheck(next);
+          if (next.ok) { onSubmit(next); }
+        }}>{text.manualSubmit}</Button>
+        <Button type="button" tone="quiet" disabled={busy} onClick={() => { setInputs({}); setCheck(null); }}>{text.manualAnother}</Button>
+      </div>
     </div>
   );
 }
@@ -245,62 +250,78 @@ export function QuestionnairePanel({ courseId, courseName, port, onSignedOut, ex
     });
   }
 
-  const columns: DataTableColumn<ListItem>[] = [
-    { id: "title", header: text.colTitle, rowHeader: true, cell: (row) => row.title },
-    { id: "state", header: text.colState, cell: (row) => text.state[row.state] },
-    { id: "created", header: text.colCreated, cell: (row) => longDay(row.createdOn) },
-    { id: "questions", header: text.colQuestions, cell: (row) => row.questionCount },
-    { id: "responses", header: text.colResponses, cell: (row) => row.responseCount },
-    {
-      id: "actions", header: text.colActions,
-      cell: (row) => {
-        const to = nextState(row.state);
-        return (
-          <>
-            {row.state === "draft" && <Button type="button" tone="quiet" disabled={busy} aria-label={text.actionFor(text.edit, row.title)} onClick={() => void openForm(row)}>{text.edit}</Button>}
-            {to !== null && <Button type="button" tone="quiet" disabled={busy} aria-label={text.actionFor(to === "open" ? text.publish : text.close, row.title)}
-              onClick={() => setConfirm({ item: row, to })}>{to === "open" ? text.publish : text.close}</Button>}
-            {takesManualEntry(row.state) && <Button type="button" tone="quiet" disabled={busy} aria-label={text.actionFor(text.manual, row.title)} onClick={() => void openManual(row)}>{text.manual}</Button>}
-            {row.state !== "draft" && exportHref !== undefined && <a href={exportHref(row.id)} aria-label={text.actionFor(text.exportResponses, row.title)}>{text.exportResponses}</a>}
-          </>
-        );
-      },
-    },
-  ];
+  /**
+   * DIZ-KARTICE-UPITNICI: one questionnaire as the app's task card: the day it was made as the leaf, the state and
+   * the counts under the title, the next step as the card's one action and the other steps behind its chevron.
+   */
+  const card = (row: ListItem) => {
+    const to = nextState(row.state);
+    const metaId = `upitnik-${row.id}`;
+    const exportLink = row.state !== "draft" && exportHref !== undefined ? exportHref(row.id) : undefined;
+    const step = to !== null
+      ? <Button type="button" tone="secondary" disabled={busy} aria-label={text.actionFor(to === "open" ? text.publish : text.close, row.title)}
+        aria-describedby={metaId} onClick={() => setConfirm({ item: row, to })}>{to === "open" ? text.publish : text.close}</Button>
+      : exportLink !== undefined
+        ? <TaskCardLink href={exportLink} tone="secondary" aria-label={text.actionFor(text.exportResponses, row.title)} aria-describedby={metaId}>{text.exportResponses}</TaskCardLink>
+        : null;
+    const more = [
+      row.state === "draft" && <Button key="edit" type="button" tone="secondary" size="small" disabled={busy} aria-label={text.actionFor(text.edit, row.title)} onClick={() => void openForm(row)}>{text.edit}</Button>,
+      takesManualEntry(row.state) && <Button key="manual" type="button" tone="secondary" size="small" disabled={busy} aria-label={text.actionFor(text.manual, row.title)} onClick={() => void openManual(row)}>{text.manual}</Button>,
+      to !== null && exportLink !== undefined && <a key="export" className="btn secondary small" href={exportLink} aria-label={text.actionFor(text.exportResponses, row.title)}>{text.exportResponses}</a>,
+    ].filter(Boolean);
+    const detailsId = `upitnik-vise-${row.id}`;
+    return (
+      <TaskCard key={row.id} as="li" slot={courseSlot(courseName)} leaf={leafOf(`${row.createdOn}T12:00:00Z`)} title={row.title} metaId={metaId}
+        meta={<>
+          <span>{text.state[row.state]}</span>
+          <span>{text.questionCount(row.questionCount)}</span>
+          <span>{text.responseCount(row.responseCount)}</span>
+        </>}
+        action={step ?? undefined}
+        details={more.length > 0 ? <div className={styles.more}>{more}</div> : undefined}
+        detailsLabel={more.length > 0 ? text.moreFor(row.title) : undefined} detailsId={more.length > 0 ? detailsId : undefined} />
+    );
+  };
 
   if (mode.kind === "edit") {
     return (
-      <div>
-        <h3>{mode.id === null ? text.formTitleNew : text.formTitleEdit}</h3>
+      <div className={styles.form}>
+        <h3 className={styles.heading}>{mode.id === null ? text.formTitleNew : text.formTitleEdit}</h3>
         {busy && <p role="status">{text.saving}</p>}
         {feedback && (feedback.error ? <LoadAlert body={feedback.label} /> : <p role="status">{feedback.label}</p>)}
         <DraftForm draft={mode.draft} busy={busy} problem={problem} onChange={(draft) => setMode({ ...mode, draft })} />
-        <Button type="button" disabled={busy} onClick={() => void save()}>{text.save}</Button>
-        <Button type="button" tone="quiet" disabled={busy} onClick={() => { setMode({ kind: "list" }); setFeedback(null); }}>{text.discard}</Button>
+        <div className={styles.row}>
+          <Button type="button" disabled={busy} onClick={() => void save()}>{text.save}</Button>
+          <Button type="button" tone="quiet" disabled={busy} onClick={() => { setMode({ kind: "list" }); setFeedback(null); }}>{text.discard}</Button>
+        </div>
       </div>
     );
   }
   if (mode.kind === "manual") {
     return (
-      <div>
-        <h3>{text.manualTitle(mode.questionnaire.title)}</h3>
+      <div className={styles.form}>
+        <h3 className={styles.heading}>{text.manualTitle(mode.questionnaire.title)}</h3>
         {busy && <p role="status">{text.saving}</p>}
         <SheetForm key={sheetRound} questionnaire={mode.questionnaire} busy={busy} notice={sheetNotice}
           onSubmit={(checked) => void sendSheet(mode.questionnaire, checked.answers)} />
-        <Button type="button" tone="quiet" disabled={busy} onClick={() => { setMode({ kind: "list" }); setFeedback(null); }}>{text.close2}</Button>
+        <div className={styles.row}>
+          <Button type="button" tone="quiet" disabled={busy} onClick={() => { setMode({ kind: "list" }); setFeedback(null); }}>{text.close2}</Button>
+        </div>
       </div>
     );
   }
   return (
     <div data-testid="questionnaires" data-state={items === null && failure === null ? "loading" : failure ?? "ready"}>
-      <p>{text.lead}</p>
+      <p className={styles.lead}>{text.lead}</p>
       {busy && <p role="status">{text.saving}</p>}
       {feedback && (feedback.error ? <LoadAlert body={feedback.label} /> : <p role="status">{feedback.label}</p>)}
       {confirm && (
-        <div role="alertdialog" aria-label={confirm.to === "open" ? text.publish : text.close}>
+        <div role="alertdialog" aria-label={confirm.to === "open" ? text.publish : text.close} className={styles.confirm}>
           <p>{confirm.to === "open" ? text.confirmPublish(confirm.item.title) : text.confirmClose(confirm.item.title)}</p>
-          <Button type="button" disabled={busy} onClick={() => void changeState(confirm.item, confirm.to)}>{text.confirm}</Button>
-          <Button type="button" tone="quiet" onClick={() => setConfirm(null)}>{text.cancel}</Button>
+          <div className={styles.row}>
+            <Button type="button" disabled={busy} onClick={() => void changeState(confirm.item, confirm.to)}>{text.confirm}</Button>
+            <Button type="button" tone="quiet" onClick={() => setConfirm(null)}>{text.cancel}</Button>
+          </div>
         </div>
       )}
       {failure !== null
@@ -311,8 +332,11 @@ export function QuestionnairePanel({ courseId, courseName, port, onSignedOut, ex
         </>
         : items === null ? <p role="status">{text.loading}</p>
         : <>
-          <DataTable caption={text.caption(courseName)} columns={columns} rows={items} rowKey={(row) => row.id} empty={text.empty} />
-          <Button type="button" disabled={busy} onClick={() => { setProblem(null); setFeedback(null); setMode({ kind: "edit", id: null, draft: emptyDraft() }); }}>{text.newQuestionnaire}</Button>
+          {items.length > 0 && <div className={styles.list}><TaskCardList label={text.caption(courseName)}>{items.map(card)}</TaskCardList></div>}
+          <div className={styles.close}>
+            {items.length === 0 && <p className="meta">{text.empty}</p>}
+            <Button type="button" disabled={busy} onClick={() => { setProblem(null); setFeedback(null); setMode({ kind: "edit", id: null, draft: emptyDraft() }); }}>{text.newQuestionnaire}</Button>
+          </div>
         </>}
     </div>
   );

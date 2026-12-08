@@ -18,6 +18,11 @@
 .body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; padding: 14px 16px 16px; }
 .body > * { min-width: 0; }
 .panel a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; justify-self: start; }
+/* DIZ-KARTICE-KONZULTACIJE: the record's link fills the card's link column (centred under the card on a phone), not the panel's start. */
+.records a { justify-self: stretch; }
+/* The note and the new record close the list in the middle. */
+.close { display: grid; justify-items: center; gap: 8px; text-align: center; padding-top: 4px; }
+.close p { margin: 0; }
 .state { display: grid; gap: 2px; min-width: 0; padding-top: 8px; border-top: 1px solid var(--rule-2); }
 .state > .heading { font-weight: 600; }
 .kv { display: flex; justify-content: space-between; gap: 12px; }
@@ -33,6 +38,7 @@
 @media (max-width: 640px) {
   .page { padding: 16px var(--gutter-r) 40px var(--gutter-l); gap: 16px; }
   .acts > * { flex: 1 1 auto; }
+  .close > button { justify-self: stretch; }
   .kv { flex-direction: column; gap: 0; }
   .kv b { text-align: left; }
 }

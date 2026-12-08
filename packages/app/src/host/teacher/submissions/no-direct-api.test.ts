@@ -16,10 +16,12 @@ describe("no direct API in WEB-1502 modules", () => {
     for (const file of files) expect({ file, hit: FORBIDDEN.test(readFileSync(file, "utf8")) }).toEqual({ file, hit: false });
   });
 
-  it("the table is the DataTable of @ductura/ui, not a table of its own", () => {
+  it("the submissions are the task cards of @ductura/ui, not a list or table of its own", () => {
     const source = readFileSync(SCREEN, "utf8");
-    expect(source).toMatch(/import \{[^}]*\bDataTable\b[^}]*\} from "@ductura\/ui"/);
-    expect(source).toContain("<DataTable");
-    expect(source).not.toMatch(/<table\b/);
+    expect(source).toMatch(/import \{[^}]*\bTaskCardList\b[^}]*\} from "@ductura\/ui"/);
+    expect(source).toMatch(/import \{[^}]*\bTaskCard\b[^}]*\} from "@ductura\/ui"/);
+    expect(source).toContain("<TaskCardList");
+    expect(source).toContain("<TaskCard ");
+    expect(source).not.toMatch(/<(?:table|ul|ol)\b/);
   });
 });
