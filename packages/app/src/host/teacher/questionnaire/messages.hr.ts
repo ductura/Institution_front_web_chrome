@@ -1,3 +1,5 @@
+import { pluralHr } from "@/lib/i18n/hr";
+
 export const questionnaireMessages = {
   title: "Upitnici",
   lead: "Upitnik izrađujete za svoj kolegij, a upisani studenti ga ispunjavaju. Odgovori se ne povezuju s imenom ispitanika.",
@@ -22,6 +24,9 @@ export const questionnaireMessages = {
   manual: "Ručni unos odgovora",
   exportResponses: "Izvoz odgovora",
   actionFor: (action: string, title: string): string => `${action}: ${title}`,
+  questionCount: (n: number): string => `${n} ${pluralHr(n, "pitanje", "pitanja", "pitanja")}`,
+  responseCount: (n: number): string => `${n} ${pluralHr(n, "odgovor", "odgovora", "odgovora")}`,
+  moreFor: (title: string): string => `Više radnji: ${title}`,
   confirmPublish: (title: string): string => `Objaviti upitnik „${title}”? Nakon objave pitanja se ne mogu mijenjati.`,
   confirmClose: (title: string): string => `Zatvoriti upitnik „${title}”? Zatvaranje se ne može poništiti.`,
   confirm: "Potvrdi",

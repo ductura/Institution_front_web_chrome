@@ -328,7 +328,7 @@ export function AssignmentCard({ course, here, onIssued, onRevoked, extra, tasks
           ? <button type="button" className={small} aria-haspopup="dialog" onClick={() => { setFailure(null); setRevokeOpen(true); }} aria-label={`${t.revokeCode}: ${course.name}`}>{t.revokeCode}</button> : null}
       </div>
       {tasks ?? <CardTasks course={course} />}
-      {extra}
+      {extra ? <div className={styles.extras}>{extra}</div> : null}
       <Dialog open={open} title={t.dialogTitle} onClose={close} dismissible={!busy}
         error={failure ? t.errors[failure] : undefined}
         actions={<>
