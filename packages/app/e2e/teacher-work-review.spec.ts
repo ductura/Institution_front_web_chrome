@@ -105,7 +105,7 @@ test("PG-4: not given reads apart from an error, and the failed part recovers on
   recover();
   await match.getByRole("button", { name: t.retry }).click();
   await expect(match).toHaveAttribute("data-state", "ready");
-  await expect(match).toContainText("4 %, nije dokaz autorstva");
+  await expect(match).toContainText("4 % teksta ove verzije, nije dokaz autorstva");
   await expect(match).toContainText(t.matchNote);
 });
 

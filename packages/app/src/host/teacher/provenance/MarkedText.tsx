@@ -5,7 +5,7 @@ import { Button, DataTable, Skeleton, type DataTableColumn } from "@ductura/ui";
 
 import { workPageStyles as styles } from "../n07/WorkPage";
 
-import { excerpt, nextMark, originFacts, type Mark, type MarkedBlock, type OriginFact, type Run } from "./marked-text";
+import { excerpt, nextMark, nextMarkOfKind, originFacts, type Mark, type MarkedBlock, type OriginFact, type Run } from "./marked-text";
 import { provenanceText as p } from "./messages.hr";
 import type { OriginKind } from "./origin";
 import { markedTextMessages as t } from "./text-messages.hr";
@@ -45,8 +45,9 @@ export default function MarkedText({ state, origin, typed, onRetry }: {
     </>;
   }
   const { text } = state;
-  const step = () => {
-    const mark = nextMark(current, text.marks.length);
+  const facts = originFacts(text);
+  const step = (kind?: OriginKind) => {
+    const mark = kind === undefined ? nextMark(current, text.marks.length) : nextMarkOfKind(text.marks, current, kind);
     const target = text.marks[mark - 1];
     if (target === undefined) return;
     setCurrent(mark);
@@ -64,9 +65,9 @@ export default function MarkedText({ state, origin, typed, onRetry }: {
     <div data-marked-text={text.revision}>
       <h3>{t.heading}</h3>
       <p className="meta">{t.revision(text.revision)}</p>
-      <OriginFacts facts={originFacts(text)} />
+      <FactSentence facts={facts} origin={origin} onShow={step} />
       <div className={styles.acts}>
-        <Button tone="secondary" onClick={step} disabled={!origin || text.marks.length === 0} data-next-mark>{t.next}</Button>
+        <Button tone="secondary" onClick={() => step()} disabled={!origin || text.marks.length === 0} data-next-mark>{t.next}</Button>
       </div>
       <p className="note" role="status" data-mark-status>{status}</p>
       <p className="meta">{t.wordsNote} <b>{t.whoTyped}</b> {t.notProof}</p>
@@ -75,7 +76,35 @@ export default function MarkedText({ state, origin, typed, onRetry }: {
         {text.blocks.map((block) => <Block key={block.id} block={block} prefix={prefix} typed={typed} />)}
       </div>
       {text.skipped > 0 && <p className="note">{t.skipped(text.skipped)}</p>}
+      <OriginFacts facts={facts} />
       <DataTable caption={t.tableCaption} columns={columns} rows={text.marks} rowKey={(mark) => String(mark.mark)} empty={t.tableEmpty} />
+    </div>
+  );
+}
+
+/**
+ * NF-NAS-6 (D-316): above the text, one line per recorded kind with its number of segments and their characters, and
+ * a button that moves the focus to the next segment of that kind. Kinds with segments only, typed text never (D-127).
+ * No percent here: every number in a line comes from this read of the text, of the revision named above it, while
+ * the shares come from another answer without a revision (until NF-NAS-6-SRV). Text without a record has no segments
+ * to show and stays in the table below.
+ */
+function FactSentence({ facts, origin, onShow }: {
+  facts: readonly OriginFact[]; origin: boolean; onShow: (kind: OriginKind) => void;
+}) {
+  const recorded = facts.flatMap((fact) => (fact.kind === null || fact.ranges === null ? [] : [{ kind: fact.kind, ranges: fact.ranges, characters: fact.characters }]));
+  if (recorded.length === 0) return null;
+  return (
+    <div data-fact-sentence>
+      <p className="meta">{t.sentenceIntro}</p>
+      <ul>
+        {recorded.map((fact) => (
+          <li key={fact.kind} data-fact-kind={fact.kind}>
+            {t.sentence(fact.kind, fact.ranges, fact.characters)}{" "}
+            <Button tone="secondary" size="small" onClick={() => onShow(fact.kind)} disabled={!origin} data-show-kind={fact.kind}>{t.showSegments(fact.kind)}</Button>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

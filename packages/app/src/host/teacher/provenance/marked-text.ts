@@ -118,6 +118,15 @@ export function originFacts(text: MarkedText): readonly OriginFact[] {
 /** The mark after `current` (0 = none yet); after the last it starts again at the first; 0 when there is no mark. */
 export const nextMark = (current: number, count: number): number => (count === 0 ? 0 : (current % count) + 1);
 
+/**
+ * NF-NAS-6 (D-316): the next mark of one kind after `current` in reading order, round again after the last; 0 when the
+ * text has no mark of that kind. The sentence above the text steps through the segments of its kind with it.
+ */
+export function nextMarkOfKind(marks: readonly Mark[], current: number, kind: OriginKind): number {
+  const ofKind = marks.filter((mark) => mark.kind === kind);
+  return (ofKind.find((mark) => mark.mark > current) ?? ofKind[0])?.mark ?? 0;
+}
+
 /** A short excerpt for the list of segments: whole words up to `max` code points, then "…". */
 export function excerpt(text: string, max = 80): string {
   const points = Array.from(text.trim());

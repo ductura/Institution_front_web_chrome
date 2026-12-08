@@ -3,7 +3,7 @@
 import { formatDateTimeHr } from "../../../../../../../src/lib/i18n/hr";
 import { kindLabel } from "../../provenance/origin-model";
 import type { MatchRead } from "../../provenance/match-model";
-import { percentText } from "../../provenance/origin-model";
+import { shareOfRevision } from "../../provenance/origin-model";
 import { isSubmitted, stateLine, type Facts } from "../../n06/model";
 import type { ThresholdRow } from "../../n10/model";
 import { reviewMessages as t } from "./messages.hr";
@@ -116,10 +116,10 @@ export function matchPart(read: MatchRead): Part<{ readonly percent: number; rea
   }
 }
 
-/** „Udio teksta koji se podudara: 4 %, nije dokaz autorstva”; null without a share. */
+/** „Udio teksta koji se podudara: 4 % teksta ove verzije, nije dokaz autorstva”; null without a share. */
 export function matchShareLine(percent: number): string | null {
   if (percent <= 0) return null;
-  return `${t.matchShare(percentText({ percent: Math.round(percent), codePoints: 1 }))}, ${t.notProof}`;
+  return `${t.matchShare(shareOfRevision({ percent: Math.round(percent), codePoints: 1 }))}, ${t.notProof}`;
 }
 
 /** „Uvezeno iz datoteke: za pregled”, in the closed order of the server rows. */

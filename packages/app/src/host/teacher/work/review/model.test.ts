@@ -76,7 +76,7 @@ describe("WEB-NUZ-PG PG-4: not available apart from an error", () => {
   });
 
   it("puts „nije dokaz autorstva” next to every share", () => {
-    expect(matchShareLine(4)).toBe("Udio teksta koji se podudara: 4 %, nije dokaz autorstva");
+    expect(matchShareLine(4)).toBe("Udio teksta koji se podudara: 4 % teksta ove verzije, nije dokaz autorstva");
     expect(matchShareLine(0)).toBeNull();
   });
 

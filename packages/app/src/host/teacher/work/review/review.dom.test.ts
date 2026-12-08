@@ -124,7 +124,7 @@ describe("WEB-NUZ-PG Pregled rada", () => {
     await settle();
     const again = el.querySelector('[data-part="pg-match"]')!;
     expect(again.getAttribute("data-state")).toBe("ready");
-    expect(again.textContent).toContain("4 %, nije dokaz autorstva");
+    expect(again.textContent).toContain("4 % teksta ove verzije, nije dokaz autorstva");
     expect(el.querySelector('[data-part="pg-assistant"]')?.textContent).toContain(`${t.assistantConversations}1`);
   });
 

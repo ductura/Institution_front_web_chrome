@@ -60,8 +60,8 @@ describe("PIL-P1-PODUDARANJE-KARTA: model", () => {
   it("keeps the server's share and order, and names a share below one percent", () => {
     expect(matchOf([], fakeParts(0))).toEqual({ kind: "none" });
     expect(matchOf([], fakeParts(2))).toEqual({ kind: "ready", percent: 2, findings: [] });
-    expect(shareLabel(4)).toBe(`${LABEL}, 4 %, nije dokaz autorstva`);
-    expect(shareLabel(0.4)).toBe(`${LABEL}, manje od 1 %, nije dokaz autorstva`);
+    expect(shareLabel(4)).toBe(`${LABEL}, 4 % teksta ove verzije, nije dokaz autorstva`);
+    expect(shareLabel(0.4)).toBe(`${LABEL}, manje od 1 % teksta ove verzije, nije dokaz autorstva`);
     expect(shareLabel(0)).toBe(LABEL);
     const second = { ...FAKE_FINDING, messageId: "00000000-0000-4000-8000-00000000a002", runWords: 21 };
     expect(matchRows([FAKE_FINDING, second]).map((row) => row.words)).toEqual(["11 riječi", "21 riječ"]);

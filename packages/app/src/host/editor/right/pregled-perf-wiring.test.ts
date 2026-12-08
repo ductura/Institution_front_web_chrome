@@ -13,6 +13,13 @@ it("Pocetak and Counters read the document through useSettledValue", () => {
   expect(group).toContain("useSettledValue(live, ANALYSIS_REST_MS)");
 });
 
+it("PERF-7: Pocetak counts one step per task, not every tool in one memo", () => {
+  const group = read("PregledGroup.tsx");
+  const home = group.slice(group.indexOf("function Pocetak("), group.indexOf("function Pocetak(") + 1500);
+  expect(home).toContain("useHomeTools(HOME_STEPS, settled, scope)");
+  expect(home).not.toMatch(/quotations\(settled|repeatedWords\(settled|consistency\(settled/);
+});
+
 it("the counters are built only while their fold is open, from one pass", () => {
   const group = read("PregledGroup.tsx");
   expect(group).toContain("onToggle={(e) => setOpen(e.currentTarget.open)}");
