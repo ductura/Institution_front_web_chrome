@@ -53,7 +53,11 @@ test("the teacher compares submitted revisions 2 and 5, keeping the live revisio
   const regionWidth = await tableRegion.evaluate((region) => ({ visible: region.clientWidth, content: region.scrollWidth }));
   expect(regionWidth.content).toBeGreaterThan(regionWidth.visible);
   expect(await card.locator("pre > code").textContent()).toBe("prvi\n  drugi");
-  await expect(card.getByText("Premješteno: Uvod, mjesto 1 → Metoda, mjesto 4")).toBeVisible();
+  // DIZ-KARTICE-PROMJENE: the move is a card in the list of moves, its kind as the title and the two places under it.
+  const move = card.getByRole("list", { name: "Premještaji i izmjene" }).getByRole("listitem");
+  await expect(move).toHaveCount(1);
+  await expect(move.getByText("Premješteno", { exact: true })).toBeVisible();
+  await expect(move.getByText("Uvod, mjesto 1 → Metoda, mjesto 4")).toBeVisible();
   await expect(card.locator("[data-change]")).toHaveCount(3);
   expect(await card.locator("[data-change]").evaluateAll((items) => items.map((item) => item.dataset.change)))
     .toEqual(["removed", "added", "unchanged"]);
