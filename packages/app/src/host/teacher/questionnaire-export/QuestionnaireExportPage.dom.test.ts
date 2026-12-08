@@ -52,6 +52,8 @@ describe("QuestionnaireExportPage in the browser", () => {
     await act(async () => { root?.render(h(QuestionnaireExportPage, { questionnaireId: ID, call })); });
   };
   const text = () => host.textContent ?? "";
+  // The questions of the export are task cards: the title of each card in the list the caption names.
+  const questions = () => [...host.querySelectorAll(`ul[aria-label="${t.variablesCaption}"] > li[data-question] > div > :first-child`)].map((x) => x.textContent);
   const button = (label: string) => [...host.querySelectorAll("button")].find((b) => b.textContent === label)!;
   const click = async (el: Element) => { await act(async () => { el.dispatchEvent(new MouseEvent("click", { bubbles: true })); }); };
 
@@ -64,7 +66,7 @@ describe("QuestionnaireExportPage in the browser", () => {
     expect(text()).toContain(t.noName);
     // First read never asks for free text, and free text is not in the table of the export.
     expect(calls.find((c) => c.id === "teacher.questionnaire-export.get")!.query).toEqual({});
-    expect([...host.querySelectorAll("tbody th")].map((x) => x.textContent)).toEqual(["Kompostirate li?"]);
+    expect(questions()).toEqual(["Kompostirate li?"]);
   });
 
   it("asks for free text only after the confirmation, and can drop it again", async () => {
@@ -78,7 +80,7 @@ describe("QuestionnaireExportPage in the browser", () => {
     await click(button(t.textLoad));
     expect(calls.at(-1)!.query).toEqual({ includeText: "true" });
     expect(text()).toContain(t.textOn);
-    expect([...host.querySelectorAll("tbody th")].map((x) => x.textContent)).toEqual(["Kompostirate li?", "Komentar"]);
+    expect(questions()).toEqual(["Kompostirate li?", "Komentar"]);
     await click(button(t.textDrop));
     expect(text()).toContain(t.textOff);
   });

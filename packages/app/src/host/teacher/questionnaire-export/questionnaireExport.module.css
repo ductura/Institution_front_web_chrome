@@ -1,0 +1,8 @@
+/* Daniel 9. 12.: the export is as compact and centred as the questionnaire cards; the questions are task cards. */
+.list { width: 100%; text-align: left; }
+.text { max-width: 60ch; margin: 0; }
+.row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0; }
+
+@media (max-width: 640px) {
+  .row > * { flex: 1 1 auto; }
+}
