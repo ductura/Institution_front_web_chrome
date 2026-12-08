@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import MarkedText from "./MarkedText";
 import { ProvenanceMapView } from "./ProvenanceMap";
-import { excerpt, nextMark, originFacts, placeRanges, textBlocksOfDocument, type OriginRange } from "./marked-text";
+import { excerpt, nextMark, nextMarkOfKind, originFacts, placeRanges, textBlocksOfDocument, type OriginRange } from "./marked-text";
 import { DEFAULT_SWITCHES } from "./model";
 import { markedTextMessages as t } from "./text-messages.hr";
 import { markedTextReader, type TextState } from "./text-read";
@@ -98,6 +98,20 @@ describe("PG-2 marked text: model", () => {
     expect([nextMark(0, 3), nextMark(1, 3), nextMark(3, 3), nextMark(0, 0)]).toEqual([1, 2, 1, 0]);
   });
 
+  it("NF-NAS-6: steps to the next mark of one kind, round again, 0 when the text has none of it", () => {
+    const marks = [
+      { mark: 1, kind: "pasted_unknown", text: "a", block: 1 },
+      { mark: 2, kind: "imported_file", text: "b", block: 1 },
+      { mark: 3, kind: "pasted_unknown", text: "c", block: 2 },
+    ] as const;
+    expect(nextMarkOfKind(marks, 0, "pasted_unknown")).toBe(1);
+    expect(nextMarkOfKind(marks, 1, "pasted_unknown")).toBe(3);
+    expect(nextMarkOfKind(marks, 3, "pasted_unknown")).toBe(1);
+    expect(nextMarkOfKind(marks, 1, "imported_file")).toBe(2);
+    expect(nextMarkOfKind(marks, 2, "imported_file")).toBe(2);
+    expect(nextMarkOfKind(marks, 0, "assistant_match")).toBe(0);
+  });
+
   it("shortens a long segment at a word for the list", () => {
     expect(excerpt("kratko")).toBe("kratko");
     expect(excerpt(`${"riječ ".repeat(30)}kraj`, 20)).toBe("riječ riječ riječ…");
@@ -176,6 +190,29 @@ describe("PG-2 marked text: view", () => {
       expect(facts(view(READY, origin, typed))).not.toContain(t.factKind("typed"));
     }
     expect(shown).not.toMatch(/%|udio\b|ukupno|vjerojatn|autor/i);
+  });
+
+  // NF-NAS-6 (D-316): the sentence with the numbers stands above the text, the NF-NAS-1 table below it.
+  it("says per recorded kind the segments and characters above the text, with a button to its segments", () => {
+    const out = view(READY);
+    const sentence = out.match(/<div data-fact-sentence[^>]*>.*?<\/ul><\/div>/)?.[0] ?? "";
+    expect(sentence).toContain(t.sentence("pasted_unknown", 1, 19));
+    expect(sentence).toContain(t.sentence("assistant_inserted", 1, 1));
+    expect(t.sentence("pasted_unknown", 1, 19)).toBe("Zalijepljeno, izvor nije opažen: 1 odsječak, 19 znakova.");
+    expect(t.sentence("imported_file", 3, 2)).toBe("Uvezeno iz datoteke: 3 odsječka, 2 znaka.");
+    expect(sentence).toContain('data-show-kind="pasted_unknown"');
+    expect(sentence).toContain(t.showSegments("assistant_inserted"));
+    // D-127 and D-316: no typed line, no line for text without a record, no share and no total.
+    expect(sentence).not.toContain(t.kind("typed"));
+    expect(sentence).not.toContain(t.factKind(null));
+    expect(sentence).not.toMatch(/%|udio\b|ukupno|vjerojatn|autor/i);
+    const at = (marker: string) => out.indexOf(marker);
+    expect(at("data-fact-sentence")).toBeLessThan(at("data-map-text"));
+    expect(at("data-map-text")).toBeLessThan(at("data-origin-facts"));
+    // Origin off turns the buttons off with the step; an all-typed text has no sentence.
+    expect(view(READY, false).match(/<button[^>]*data-show-kind="pasted_unknown"[^>]*>/)?.[0]).toContain("disabled");
+    const allTyped: TextState = { kind: "text", text: placeRanges(4, [{ id: "t", heading: false, text: "Sve tipkano." }], [range("t", 0, 12, "typed")]) };
+    expect(view(allTyped, true, true)).not.toContain("data-fact-sentence");
   });
 
   it("says neutrally that no paste, import or assistant transfer is recorded when the table has no rows", () => {

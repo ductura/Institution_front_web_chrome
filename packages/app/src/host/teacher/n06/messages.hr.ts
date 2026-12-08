@@ -93,7 +93,7 @@ export const workFrameMessages = {
   nextSession: "Sljedeća sesija",
   sShareWords: "svih riječi rada",
   sShareMinutes: "ukupnog vremena pisanja",
-  typedIn: "natipkano u Ducturi",
+  typedIn: "teksta ove verzije natipkano u Ducturi",
   // D-317: the numbers are a fact, not a verdict; the note stays visible next to them.
   timelineNote: "Brojke su podatak, ne presuda. Tempo pisanja ovisi o pristupačnosti, jeziku i načinu rada i nije dokaz o korištenju AI-ja.",
   timelineEmpty: "Još nema zabilježenih sesija.",

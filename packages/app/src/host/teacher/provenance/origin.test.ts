@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { findForbiddenTerms } from "../../../../../../scripts/forbidden-terms/terms.ts";
 import type { OriginComposition } from "./origin";
 import { originText } from "./origin-messages.hr";
-import { rhythmCell, shareRows, unknownLine } from "./origin-model";
+import { rhythmCell, shareOfRevision, shareRows, teacherShareRows, unknownLine } from "./origin-model";
 
 // Moved from the removed teacher/origin-map (PIL-P1-PODUDARANJE-KARTA): the captions and rows that the student's
 // "Podrijetlo teksta" and N-10 read from here. Invented work; no real person or text.
@@ -42,6 +42,20 @@ describe("WEB-0911 origin composition", () => {
     const rows = shareRows({ ...COMPOSITION, shares });
     expect(rows.some((r) => r.kind === "assistant_match")).toBe(false);
     expect(rows.at(-1)?.label).toBe("Zalijepljeno, podrijetlo nepoznato, manje od 1 %");
+  });
+
+  it("NF-NAS-6: gives the teacher every share with its basis, the student rows unchanged, and no total", () => {
+    expect(teacherShareRows(COMPOSITION).map((r) => r.label)).toEqual([
+      "Tipkano u Ducturi, 62 % teksta ove verzije",
+      "Umetnuto iz pomoćnika, 10 % teksta ove verzije",
+      "Podudara se s odgovorom pomoćnika, 4 % teksta ove verzije",
+      "Uvezeno iz datoteke, 12 % teksta ove verzije",
+      "Zalijepljeno, podrijetlo poznato, 9 % teksta ove verzije",
+      "Zalijepljeno, podrijetlo nepoznato, 3 % teksta ove verzije",
+    ]);
+    expect(shareOfRevision({ percent: 0, codePoints: 3 })).toBe("manje od 1 % teksta ove verzije");
+    expect(shareRows(COMPOSITION)[0]?.label).toBe("Tipkano u Ducturi, 62 %");
+    expect(teacherShareRows(COMPOSITION).map((r) => r.label).join(" ")).not.toMatch(/ukupno|vjerojatn|autor/i);
   });
 
   it("shows the rhythm only as gaps of the segment and only while it is recorded", () => {

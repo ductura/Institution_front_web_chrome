@@ -29,6 +29,7 @@ describe("PG-3 compositionRows", () => {
     expect(rows.map((r) => r.kind)).toEqual(["typed", "assistant_inserted", "assistant_match", "pasted_unknown"]);
     for (const row of rows) {
       expect(row.share).toContain("nije dokaz autorstva");
+      expect(row.share).toMatch(/^\d+ % teksta ove verzije, /);
       expect(row.means).not.toBe("");
       expect(row.notMeans).not.toBe("");
     }

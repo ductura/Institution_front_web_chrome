@@ -7,7 +7,7 @@ import { formatDateTimeHr } from "../../../../../../../src/lib/i18n/hr";
 import type { WorkComment } from "../../comment-bank/model";
 import type { SummaryDetails } from "../../n10/model";
 import type { OriginComposition, OriginKind } from "../../provenance/origin";
-import { kindLabel, percentText } from "../../provenance/origin-model";
+import { kindLabel, shareOfRevision } from "../../provenance/origin-model";
 import { pgMessages as t } from "./pg-messages.hr";
 
 // ---- PG-3 ----
@@ -19,7 +19,7 @@ export type CompositionRow = {
 /** One row per kind with a share, in the closed order of the server rows; the inserted and the matched text are two rows. */
 export function compositionRows(c: OriginComposition): readonly CompositionRow[] {
   return c.shares.filter((s) => s.codePoints > 0).map((s) => ({
-    kind: s.kind, label: kindLabel(s.kind), share: `${percentText(s)}, ${t.notProof}`, means: t.means[s.kind], notMeans: t.notMeans[s.kind],
+    kind: s.kind, label: kindLabel(s.kind), share: `${shareOfRevision(s)}, ${t.notProof}`, means: t.means[s.kind], notMeans: t.notMeans[s.kind],
   }));
 }
 
