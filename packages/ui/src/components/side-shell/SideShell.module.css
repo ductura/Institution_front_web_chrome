@@ -1493,8 +1493,16 @@ button.brand {
    * The face in the closed bar opens the account menu in one tap, so "Odjava" needs no drawer (STU-R07 / P-13);
    * in the open drawer the person sits at its foot with the name, like the avatar of the rail.
    */
+  /* Visually hidden, not display: none: the face button keeps the person's name as its accessible name. */
   .side:not([data-open="true"]) .who {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   .side:not([data-open="true"]) .avatarButton {

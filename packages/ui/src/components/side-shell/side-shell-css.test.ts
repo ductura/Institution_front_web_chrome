@@ -28,7 +28,8 @@ describe("DIZ-TRAKA-TABLET: the closed bar is one row up to 640 px", () => {
     expect(narrow).toMatch(/\n {2}\.menu\s*\{[^}]*order:\s*-1[^}]*width:\s*var\(--target\)/);
   });
   it("shows only the face while closed and the name in the open drawer", () => {
-    expect(narrow).toMatch(/\.side:not\(\[data-open="true"\]\) \.who\s*\{\s*display:\s*none/);
+    expect(narrow).toMatch(/\.side:not\(\[data-open="true"\]\) \.who\s*\{[^}]*clip-path:\s*inset\(50%\)/);
+    expect(narrow).not.toMatch(/\.side:not\(\[data-open="true"\]\) \.who\s*\{\s*display:\s*none/);
     expect(narrow).toMatch(/\.side:not\(\[data-open="true"\]\) \.avatarButton\s*\{[^}]*width:\s*var\(--target\)/);
   });
   it("opens the account menu under the face, and above the person in the drawer", () => {

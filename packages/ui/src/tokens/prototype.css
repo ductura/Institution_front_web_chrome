@@ -1059,3 +1059,14 @@ body:not(:has(#prijava-kartica, #pocetna-naslov)) {
 [data-shell-role] .page ul:not([class]) > li::before { content: "– " / ""; }
 /* At 13.5 px a list of links needs its own spacing to keep the 24 px target (WCAG 2.5.8). */
 [data-shell-role] .page ul:not([class]) > li:has(> a) { padding-block: 0.25em; }
+
+/* DIZ-TRAKA-TABLET (Daniel 8. 12.): from 641 px the shell keeps its rail, so the workspace stays framed as on a
+   computer; globals.css (byte for byte the Ductus source) makes it edge to edge below 800 px. */
+@media (min-width: 641px) and (max-width: 799.98px) {
+  .workspace {
+    min-height: calc(100vh - 76px);
+    margin: 0 24px 24px;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius);
+  }
+}

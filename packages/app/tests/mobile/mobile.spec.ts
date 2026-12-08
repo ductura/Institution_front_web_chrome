@@ -6,6 +6,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { open } from "../../e2e/a11y/check";
 import { SCREENS } from "../../e2e/a11y/screens";
+import { openAccountMenu } from "../../e2e/rail-izbornik";
 
 const WIDTH = 360;
 
@@ -38,6 +39,7 @@ test("prijavi problem: the form says the work's content is not sent, and sends n
     if (request.url().includes("/support/problem-report")) sent.push(request.postDataJSON());
   });
   await page.getByRole("button", { name: "Izbornik" }).click();
+  await openAccountMenu(page);
   await page.getByRole("button", { name: "Prijavi problem" }).click();
   const dialog = page.getByRole("dialog", { name: "Prijavi problem" });
   await expect(dialog).toBeVisible();

@@ -443,8 +443,8 @@ main:focus {
   margin: 0;
 }
 
-/* Up to 640 px the shell's side bar is a drawer: the workspace runs edge to edge. */
-@media (max-width: 640.98px) {
+/* Below 800 px the shell's side bar is a drawer: the workspace runs edge to edge. */
+@media (max-width: 799.98px) {
   .workspace {
     min-height: calc(100vh - 64px);
     margin: 0;
