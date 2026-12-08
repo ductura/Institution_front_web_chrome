@@ -17,8 +17,8 @@ describe("rail widths: 64 / 232 / 300, threshold 120", () => {
   it("has the approved widths", () => {
     expect([RAIL_MIN, RAIL_DEFAULT, RAIL_MAX, RAIL_THRESHOLD]).toEqual([64, 232, 300, 120]);
   });
-  it("chooses the mode from the window: desktop from 1100, tablet from 768, else mobile", () => {
-    expect([1440, 1100, 1099, 768, 767, 390].map(modeForWidth)).toEqual(["desktop", "desktop", "tablet", "tablet", "mobile", "mobile"]);
+  it("chooses the mode from the window: desktop from 1100, tablet from 641, else mobile", () => {
+    expect([1440, 1100, 1099, 641, 640, 390].map(modeForWidth)).toEqual(["desktop", "desktop", "tablet", "tablet", "mobile", "mobile"]);
   });
   it("clamps and tells wide from narrow at the threshold", () => {
     expect([10, 64, 200, 999].map(clampRail)).toEqual([64, 64, 200, 300]);

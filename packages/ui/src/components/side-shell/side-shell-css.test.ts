@@ -4,9 +4,9 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "SideShell.module.css"), "utf8");
-const narrow = css.slice(css.indexOf("@media (max-width: 767.98px)"), css.indexOf("@media (max-width: 640px)"));
+const narrow = css.slice(css.indexOf("@media (max-width: 640.98px)"), css.indexOf("@media (max-width: 640px)"));
 
-describe("STU-R07 / P-13: below 800 px the bell and Odjava need no menu", () => {
+describe("STU-R07 / P-13: up to 640 px the bell and Odjava need no menu", () => {
   it("keeps the foot displayed while closed", () => {
     expect(narrow).not.toMatch(/\.nav,\s*\.foot\s*\{/);
     expect(narrow).toMatch(/\.foot\s*\{[^}]*display:\s*flex/);
@@ -18,13 +18,33 @@ describe("STU-R07 / P-13: below 800 px the bell and Odjava need no menu", () => 
   });
 });
 
+describe("DIZ-TRAKA-TABLET: the closed bar is one row up to 640 px", () => {
+  it("lets the brand and the foot take only their own width", () => {
+    expect(narrow).toMatch(/\n {2}button\.brand\s*\{\s*width:\s*auto/);
+    expect(narrow).not.toMatch(/\n {2}\.foot\s*\{[^}]*flex-basis:\s*100%/);
+  });
+  it("puts the menu's lines first and the bell and the face on the right of the brand", () => {
+    expect(narrow).toMatch(/\n {2}\.brand\s*\{[^}]*margin-right:\s*auto/);
+    expect(narrow).toMatch(/\n {2}\.menu\s*\{[^}]*order:\s*-1[^}]*width:\s*var\(--target\)/);
+  });
+  it("shows only the face while closed and the name in the open drawer", () => {
+    expect(narrow).toMatch(/\.side:not\(\[data-open="true"\]\) \.who\s*\{[^}]*clip-path:\s*inset\(50%\)/);
+    expect(narrow).not.toMatch(/\.side:not\(\[data-open="true"\]\) \.who\s*\{\s*display:\s*none/);
+    expect(narrow).toMatch(/\.side:not\(\[data-open="true"\]\) \.avatarButton\s*\{[^}]*width:\s*var\(--target\)/);
+  });
+  it("opens the account menu under the face, and above the person in the drawer", () => {
+    expect(narrow).toMatch(/\n {2}\.izb\s*\{[^}]*position:\s*absolute[^}]*top:\s*calc\(100% \+ 8px\)/);
+    expect(narrow).toMatch(/\.side\[data-open="true"\] \.izb\s*\{[^}]*bottom:\s*calc\(100% \+ 8px\)/);
+  });
+});
+
 describe("VIZ-MOB-TRAKA-1: one row of 56 px at 640 px and below", () => {
   const small = css.slice(css.indexOf("@media (max-width: 640px)"), css.indexOf("@media (scripting: none) and (max-width: 640px)"));
   const block = (selector: string) => small.slice(small.indexOf(`${selector} {`)).split("}")[0]!;
   it("is one row of 56 px with the page's row in place of the app's name", () => {
     expect(block('.side[data-here="true"]')).toMatch(/min-height:\s*56px/);
     expect(block('.side[data-here="true"] .brand')).toMatch(/display:\s*none/);
-    expect(css.slice(0, css.indexOf("@media (max-width: 767.98px)"))).toMatch(/\n\.here\s*\{\s*display:\s*none/);
+    expect(css.slice(0, css.indexOf("@media (max-width: 640.98px)"))).toMatch(/\n\.here\s*\{\s*display:\s*none/);
   });
   it("gives back, the main action and ⋯ targets of 44 px", () => {
     expect(block(".back")).toMatch(/width:\s*var\(--target\)/);
@@ -34,7 +54,8 @@ describe("VIZ-MOB-TRAKA-1: one row of 56 px at 640 px and below", () => {
   });
   it("keeps the title to one line and Odjava under ⋯ until it opens", () => {
     expect(block(".title")).toMatch(/white-space:\s*nowrap[^}]*text-overflow:\s*ellipsis/);
-    expect(block('.side[data-here="true"]:not([data-open="true"]) .account')).toMatch(/display:\s*none/);
+    expect(block('.side[data-here="true"]:not([data-open="true"]) :is(.account, .avatar)')).toMatch(/display:\s*none/);
+    expect(block('.side[data-here="true"] .menuIcon')).toMatch(/display:\s*none/);
   });
 });
 

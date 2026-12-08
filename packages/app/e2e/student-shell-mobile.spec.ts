@@ -1,7 +1,9 @@
-// STU-R07 / P-13: from 799 to 641 px the bell and "Odjava" are in the top bar without opening "Izbornik"; one button per E-2 row.
+// STU-R07 / P-13: from 641 to 799 px the shell is the narrow rail (DIZ-TRAKA-TABLET): the bell is on it and "Odjava" is
+// one press of the avatar away; one button per E-2 row.
 // VIZ-MOB-TRAKA-1 (Figma 451:975, Ductus#2059 c.7248314549): at 640 px and below one row of 56 px, the bell stays and
 // "Odjava" moves under "⋯" (the button still named "Izbornik").
 import { expect, test, type Page } from "./fixtures/test";
+import { openAccountMenu } from "./rail-izbornik";
 
 const ID = "6e2f3a41-5b6c-4d7e-8f90-a1b2c3d4e5f7";
 
@@ -19,10 +21,11 @@ async function open(page: Page, width: number) {
   await page.goto("/aplikacija/zadaci");
 }
 
-test("at 700 px the bell and Odjava are visible with the menu closed", async ({ page }) => {
+test("at 700 px the rail has the bell and Odjava under the avatar, with no drawer", async ({ page }) => {
   await open(page, 700);
-  await expect(page.getByRole("button", { name: "Izbornik" })).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByRole("button", { name: "Izbornik" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Obavijesti/ })).toBeVisible();
+  await openAccountMenu(page);
   await expect(page.getByRole("button", { name: "Odjava", exact: true })).toBeVisible();
 });
 
@@ -42,5 +45,7 @@ test("at 390 px one row: the bell, the page's name and ⋯; Odjava under ⋯; a 
   await expect(row.getByRole("button")).toHaveCount(2);
   await expect(row.getByRole("button", { name: /^Upute zadatka/ })).toHaveCount(1);
   await menu.click();
+  // Inside the open drawer the person sits at the foot and opens the account menu with Odjava.
+  await openAccountMenu(page);
   await expect(page.getByRole("button", { name: "Odjava", exact: true })).toBeVisible();
 });

@@ -1,6 +1,6 @@
 /** Texts of the prototypes' shell (VIZ-0; Ductura_student.html, Ductura_nastavnik.html `shell()`). */
 export const sideShellHr = {
-  /** The visible word of the button that opens the navigation below 800 px. */
+  /** The visible word of the button that opens the navigation up to 640 px. */
   menu: "Izbornik",
   /** VIZ-MOB-TRAKA-1: the back link of the row at 640 px and below, before the parent's name ("Natrag: Moji kolegiji"). */
   back: "Natrag",

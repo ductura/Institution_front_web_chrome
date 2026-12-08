@@ -7,8 +7,8 @@
 export const BREAKPOINTS = {
   /** <= 640: phone. */
   phone: 640,
-  /** <= 800: the shell's rail folds into a top bar. */
-  shell: 800,
+  /** < 641: the shell's rail folds into a top bar (DIZ-TRAKA-TABLET). */
+  shell: 641,
   /** <= 1050: the editor's panel becomes a drawer; >= 1050: two-column pages open. */
   tablet: 1050,
   /** <= 1250: the editor's rail narrows. */

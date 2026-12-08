@@ -853,7 +853,7 @@
 }
 
 /* Narrow screens: the top row holds the bell as an icon, the panel takes the width. */
-@media (max-width: 767.98px) {
+@media (max-width: 640.98px) {
   .root {
     width: auto;
   }
