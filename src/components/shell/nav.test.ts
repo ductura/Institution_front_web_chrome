@@ -99,7 +99,7 @@ describe("navFor", () => {
   });
 
   it("gives the administrator the ISVU connection and nobody else", () => {
-    expect(navFor("admin")).toContainEqual({ href: "/ustanova/isvu", label: "Povezivanje s ISVU-om (probni izvor)", group: "more" });
+    expect(navFor("admin")).toContainEqual({ href: "/ustanova/isvu", label: "Povezivanje s ISVU-om (probni izvor)" });
     expect(navFor("student").concat(navFor("teacher")).some((item) => item.href === "/ustanova/isvu")).toBe(false);
   });
 
@@ -111,19 +111,37 @@ describe("navFor", () => {
     expect([...navFor("admin"), ...navFor("teacher"), ...navFor("student")].some((item) => item.href.startsWith("/operater"))).toBe(false);
   });
 
+  // Figma 7. 12.: the operator has a bar of its own, its five places only; the faculty's pages are not on it.
+  it("gives the operator its own flat bar of five places, none of them a faculty page", () => {
+    expect(navFor("operator")).toEqual([
+      { href: "/operater/mjerila-pilota", label: "Mjerila pilota" },
+      { href: "/operater/dogadaji", label: "Događaji sustava" },
+      { href: "/operater/sigurnosni-kljuc", label: "Sigurnosni ključ" },
+      { href: "/operater/stanje-sustava", label: "Stanje sustava" },
+      { href: "/operater/aktivne-sesije", label: "Aktivne sesije" },
+    ]);
+    expect(navFor("operator").some((item) => item.group !== undefined || item.href.startsWith("/ustanova"))).toBe(false);
+  });
+
   it("gives no item without a role", () => {
     expect(navFor(null)).toEqual([]);
   });
 
-  it("gives an administrator the users (DAN-581, A-02), the courses (DAN-591, A-03) and the faculty rules (DAN-590, A-04) after the overview", () => {
+  // Figma 7. 12.: the administrator's bar is flat, the faculty's places are plain items; only the log, the reports and the mark stay in Ostalo.
+  it("gives an administrator a flat bar: the overview, users, courses, rules and the faculty's places", () => {
     expect(navFor("admin")).toEqual([
       { href: "/ustanova", label: "Pregled ustanove" },
       { href: "/ustanova/korisnici", label: "Korisnici" },
       { href: "/ustanova/kolegiji", label: "Kolegiji" },
-      { href: "/ustanova/pravila", label: "Pravila fakulteta", group: "more" },
-      { href: "/ustanova/cuvanje", label: "Čuvanje podataka", group: "more" },
-      { href: "/ustanova/izvoz-podataka", label: "Izvoz podataka studenta", group: "more" },
-      { href: "/ustanova/isvu", label: "Povezivanje s ISVU-om (probni izvor)", group: "more" },
+      { href: "/ustanova/pravila", label: "Pravila fakulteta" },
+      { href: "/ustanova/cuvanje", label: "Čuvanje podataka" },
+      { href: "/ustanova/izvoz-podataka", label: "Izvoz podataka studenta" },
+      { href: "/ustanova/isvu", label: "Povezivanje s ISVU-om (probni izvor)" },
+      { href: "/ustanova/postavke", label: "Postavke fakulteta" },
+      { href: "/ustanova/etape", label: "Predložak etapa" },
+      { href: "/ustanova/pragovi", label: "Pragovi po vrsti podrijetla" },
+      { href: "/ustanova/predlozak-rada", label: "Predložak rada" },
+      { href: "/ustanova/zavrsni-radovi", label: "Završni i diplomski radovi" },
       { href: "/ustanova/dnevnik-radnji", label: "Dnevnik radnji", group: "more" },
       { href: "/ustanova/prijave-problema", label: "Prijave problema", group: "more" },
       { href: "/ustanova/znak-ustanove", label: "Znak ustanove", group: "more" },

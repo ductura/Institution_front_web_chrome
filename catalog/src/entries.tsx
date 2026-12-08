@@ -1,5 +1,5 @@
 import {
-  AssistantComingSoon, CheckActionList, AppointmentCalendar, Button, Card, Checkbox, Chip, CodeField, CommandPalette, CommentThread, DatePicker, ContextMenu, DataTable, Details, Dialog, Drawer, ErrorScreen, FindBar, Fingerprint,
+  AssistantComingSoon, CheckActionList, AppointmentCalendar, Button, Card, Checkbox, Chip, CodeField, CommandPalette, CommentThread, DatePicker, DateTimeInput, FileInput, ContextMenu, DataTable, Details, Dialog, Drawer, ErrorScreen, FindBar, Fingerprint,
   EditorOnboarding, EditorOutline, ActionRow, EntryList, FieldGrid, FormSection, Notice, OptionGroup, SummaryList, EditorProgress, EditorToolbar, Icon, ICON_NAMES, KeyValueList, ObjectToolbar, PanelTabs, TabCount, Popover, PreviewDialog, RouteLoading, SaveState, SegmentedControl, SearchableList, SearchField, hrCount, highlightMatch, matchesIgnoringDiacritics, Select, ShortcutList, ShortcutListDialog, ShortcutsDialog,
   PillTag, PlaceArt, RailArt, DucturaMark, SideShell, Skeleton, SourceForm, StateTag, Steps, STATE_TAG_STATES, Tag, TextArea, TextField, ToastRegion,
   type Appointment, type AppointmentCalendarLabels, type CommentThreadData, type CommentThreadLabels, type DatePickerLabels, type Command, type DataTableColumn, type FindBarLabels, type IconName, type MenuEntry, type ShortcutGroup, type ShortcutListGroup,
@@ -735,6 +735,20 @@ export const ENTRIES = {
     greška: () => <p role="alert">Rok se nije spremio.</p>,
     puno: () => <DatePickerExample value="2026-11-05" />,
     onemogućeno: () => <DatePickerExample value="2026-11-05" disabled />,
+  },
+  DateTimeInput: {
+    prazno: () => <DateTimeInput type="datetime-local" aria-label="Početak konzultacija" />,
+    učitavanje: () => <DateTimeInput type="datetime-local" aria-label="Početak konzultacija" defaultValue="2026-11-05T14:30" readOnly aria-busy="true" />,
+    greška: () => <DateTimeInput type="datetime-local" aria-label="Početak konzultacija" aria-invalid="true" />,
+    puno: () => <DateTimeInput type="datetime-local" aria-label="Početak konzultacija" defaultValue="2026-11-05T14:30" />,
+    onemogućeno: () => <DateTimeInput type="datetime-local" aria-label="Početak konzultacija" defaultValue="2026-11-05T14:30" disabled />,
+  },
+  FileInput: {
+    prazno: () => <FileInput aria-label="Prilog radu" />,
+    učitavanje: () => <FileInput aria-label="Prilog radu" aria-busy="true" disabled />,
+    greška: () => <FileInput aria-label="Prilog radu" aria-invalid="true" />,
+    puno: () => <FileInput aria-label="Prilozi radu" multiple />,
+    onemogućeno: () => <FileInput aria-label="Prilog radu" disabled />,
   },
   AppointmentCalendar: {
     prazno: () => <AppointmentCalendarExample value="" appointments={[]} />,

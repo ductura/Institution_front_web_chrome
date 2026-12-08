@@ -51,8 +51,8 @@ describe("the teacher's peer-review page in the browser", () => {
     it("shows what the server has and no total, rank or mark", async () => {
       await render(h(OverviewPage, { assignmentId: A, call: apiOf({ "peer-review.round.get": () => roundView("open"), ...idle }).call }));
       expect(host.querySelector("[data-testid=round-state]")!.textContent).toBe(t.round.state.open);
-      expect(field(t.round.opensAt).value).toBe("2026-12-01T09:00");
-      expect(field(t.round.dueAt).value).toBe("2026-12-10T18:30");
+      expect(field(t.round.opensAt).value).toBe("1. 12. 2026. 09:00");
+      expect(field(t.round.dueAt).value).toBe("10. 12. 2026. 18:30");
       expect(field(t.round.rubricLabel.replace("{n}", "1")).value).toBe("Argument");
       expect(text()).not.toMatch(/%|rang|najbolj/i);
     });
@@ -72,8 +72,8 @@ describe("the teacher's peer-review page in the browser", () => {
         ...idle,
       });
       await render(h(OverviewPage, { assignmentId: A, call }));
-      await type(field(t.round.opensAt), "2026-12-01T09:00");
-      await type(field(t.round.dueAt), "2026-12-10T18:30");
+      await type(field(t.round.opensAt), "1. 12. 2026. 09:00");
+      await type(field(t.round.dueAt), "10. 12. 2026. 18:30");
       await type(field(t.round.rubricLabel.replace("{n}", "1")), "Argument");
       await click(button(t.round.addRubric));
       await type(field(t.round.rubricLabel.replace("{n}", "2")), "Struktura");
@@ -94,12 +94,12 @@ describe("the teacher's peer-review page in the browser", () => {
     });
     it("a refused save keeps what the teacher typed", async () => {
       await render(h(OverviewPage, { assignmentId: A, call: apiOf({ "peer-review.round.get": () => roundView("none", null, 0), "peer-review.round.put": () => fail(503, "unavailable"), ...idle }).call }));
-      await type(field(t.round.opensAt), "2026-12-01T09:00");
-      await type(field(t.round.dueAt), "2026-12-10T18:30");
+      await type(field(t.round.opensAt), "1. 12. 2026. 09:00");
+      await type(field(t.round.dueAt), "10. 12. 2026. 18:30");
       await type(field(t.round.rubricLabel.replace("{n}", "1")), "Argument");
       await submit();
       expect(text()).toContain(t.round.unknown);
-      expect(field(t.round.dueAt).value).toBe("2026-12-10T18:30");
+      expect(field(t.round.dueAt).value).toBe("10. 12. 2026. 18:30");
       expect(field(t.round.rubricLabel.replace("{n}", "1")).value).toBe("Argument");
     });
     it("is read-only once the reviews are allocated", async () => {

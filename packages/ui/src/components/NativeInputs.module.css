@@ -1,0 +1,32 @@
+/* File and date/time fields in Croatian (FileInput, DateTimeInput). */
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* The native twin of a date or time field: still in the page for FormData and tests, never seen or tabbed to. */
+.carrier { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); opacity: 0; pointer-events: none; }
+.dateError {
+  margin: 0; font-size: var(--fs-sm); color: var(--err-ink, var(--error)); font-weight: var(--err-weight);
+  border-left: var(--err-bar) solid var(--warn); padding-left: var(--err-pad);
+}
+
+.file { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2h); min-width: 0; }
+/* Hidden but present: the real input keeps focus, keyboard and setInputFiles. */
+.fileNative { position: absolute; inline-size: 1px; block-size: 1px; margin: 0; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); opacity: 0; }
+.fileButton {
+  display: inline-flex; align-items: center; min-height: var(--target); padding: var(--space-1h) var(--space-4); box-sizing: border-box;
+  font: inherit; font-weight: 600; color: var(--ink); background: var(--field); border: 1px solid var(--field-rule); border-radius: var(--radius-control); cursor: pointer;
+}
+.fileNative:focus-visible + .fileButton { outline: var(--focus-width) solid var(--accent); outline-offset: var(--focus-offset); }
+.fileNative[aria-invalid="true"] + .fileButton { border-color: var(--field-invalid, var(--error)); border-width: var(--field-invalid-width); }
+.fileNative:disabled + .fileButton { cursor: not-allowed; background: var(--well); color: var(--ink-3); border-color: var(--rule-2); }
+.fileStatus { min-width: 0; color: var(--ink-3); font-size: var(--fs-sm); overflow-wrap: anywhere; }
+
+/* Calendar of date fields: the field and its button in a row, the popup under them. */
+.dateWrap { position: relative; min-width: 0; }
+.dateRow { display: flex; gap: var(--space-2h); align-items: stretch; }
+.dateRow > input { flex: 1; min-width: 0; }
+.calendarButton {
+  min-width: var(--target); min-height: var(--target); font: inherit; color: var(--ink); background: var(--field);
+  border: 1px solid var(--field-rule); border-radius: var(--radius-control); cursor: pointer;
+}
+.calendarButton:hover:not(:disabled) { background: var(--hover); }
+.calendarButton:disabled { cursor: not-allowed; color: var(--ink-3); }
+.popover { position: absolute; inset-inline-start: 0; inset-block-start: calc(100% + 4px); z-index: 20; }
