@@ -36,6 +36,7 @@ import type {
 import { restoreSyncState } from "@/domain/sync/restore";
 import type { SyncState } from "@/domain/sync/states";
 import { CaptureError, EvidenceRecorder, type BuiltSegment, NO_OBSERVATION, recordWithSource, type SourceObservation } from "@/editor";
+import type { MainThreadPause } from "../../../packages/editor-core/src/editor/main-thread-pause";
 import type { EvidenceSource } from "@/domain/forensics/evidence-segment-v2";
 import { verifyWorkOpening, type VerifiedWorkOpening } from "@/domain/serverSync/work-opening";
 import type { AtomicDexieJournal } from "@/lib/journal/atomic-dexie-journal";
@@ -90,6 +91,12 @@ export type EvidenceSessionDeps = {
   /** `openWork(assignmentId)`; a throw counts as `unavailable`. */
   open: () => Promise<OpenOutcome>;
   replayer: () => AsyncEvidenceStepReplayerV2<PmNode>;
+  /**
+   * PERF-2: lets the page paint and take keys between the steps of a segment's
+   * build and replay. It only waits, so every byte and hash stays the same.
+   * Absent: no pause.
+   */
+  pause?: MainThreadPause;
   /**
    * The drain runner over this journal, verifying receipts with `work`'s keys
    * only; `verified` is given for a v3 work only, whose rows the journal reads
@@ -355,7 +362,9 @@ export class EvidenceSession {
       return { kind: "ready", document: document.doc };
     }
     if (this.work) this.runner = this.verified ? this.deps.createRunner(this.work, this.verified) : this.deps.createRunner(this.work);
-    this.recorder = this.verified ? new EvidenceRecorder(undefined, this.verified.schemaVersion === 4 ? 4 : 3) : new EvidenceRecorder();
+    this.recorder = this.verified
+      ? new EvidenceRecorder(undefined, this.verified.schemaVersion === 4 ? 4 : 3, this.deps.pause)
+      : new EvidenceRecorder(undefined, undefined, this.deps.pause);
     this.sessionId = this.newId();
     this.unwatch = this.deps.watchSubmission?.(() => this.closeBySubmission()) ?? (() => {});
     const unOnline = this.deps.network.onOnline(() => {
@@ -578,7 +587,7 @@ export class EvidenceSession {
         break;
       }
       const replay = await replayEvidenceSegmentsV2(
-        snapshot.document as unknown as JcsJsonValue, [built.segment], this.deps.replayer());
+        snapshot.document as unknown as JcsJsonValue, [built.segment], this.deps.replayer(), this.deps.pause);
       if (!replay.ok || replay.documentSha256 !== built.segment.finalDocumentHash) {
         this.unsaved = null;
         return this.saveUncovered(candidate.doc, "unsupported_step");
