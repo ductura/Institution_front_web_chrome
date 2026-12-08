@@ -86,26 +86,34 @@ test("NZ-6: the filter, by keyboard, keeps one student's extensions and those fo
   await teacher(page);
   await page.goto(`/aplikacija/nastavnik/zadatak/${A1}/produljenje`);
   const list = page.locator("section.card", { has: page.getByRole("heading", { name: "Produljeni rokovi" }) });
-  await expect(list.getByRole("table", { name: "Produljeni rokovi" })).toBeVisible();
-  const rows = list.locator("tbody tr");
+  await expect(list.getByRole("list", { name: "Produljeni rokovi" })).toBeVisible();
+  // DIZ-KARTICE-PRODULJENJA: each extension is a card; what the student reads is behind its chevron.
+  const rows = list.getByTestId("n13-extension");
   await expect(rows).toHaveCount(2);
+  for (const more of await rows.locator("button[aria-expanded='false']").all()) await more.click();
   await expect(rows.nth(0)).toContainText("Student vidi: Bio 15. 12. 2099. u 23:59, razlog: Tehnička poteškoća");
   await expect(rows.nth(1)).toContainText("Student vidi: Bio 20. 12. 2099. u 23:59, razlog: (nije prikazano Vama)");
   await expect(rows.nth(1)).toContainText("Razlog koji je zabilježio drugi nastavnik ne vidite; student ga vidi.");
 
-  // Keyboard only: focus the filter and move through the students with the arrow keys.
-  const filter = list.getByLabel("Prikaži produljenja za");
+  // Keyboard only: type a name into the filter, Enter picks the first offered student, Escape clears the pick.
+  const filter = list.getByRole("combobox", { name: "Prikaži produljenja za" });
   await filter.focus();
   await expect(filter).toBeFocused();
-  await page.keyboard.press("ArrowDown");
-  await expect(filter).toHaveValue(S1);
+  await page.keyboard.type("ana");
+  await page.keyboard.press("Enter");
+  await expect(filter).toHaveValue("Ana Izmišljenić");
   await expect(rows).toHaveCount(1);
   await expect(rows.nth(0)).toContainText("Svi studenti zadatka");
+  await page.keyboard.press("Escape");
+  await expect(filter).toHaveValue("");
+  await expect(rows).toHaveCount(2);
+  await page.keyboard.type("iva");
   await page.keyboard.press("ArrowDown");
-  await expect(filter).toHaveValue(S2);
+  await page.keyboard.press("Enter");
+  await expect(filter).toHaveValue("Iva Izmišljenić");
   await expect(rows).toHaveCount(2);
   await expect(rows.nth(0)).toContainText("Iva Izmišljenić");
-  await page.keyboard.press("Home");
+  await page.keyboard.press("Escape");
   await expect(filter).toHaveValue("");
   await expect(rows).toHaveCount(2);
 });
@@ -118,7 +126,7 @@ for (const width of [390, 1280]) {
       for (const path of ["uredi", "produljenje"]) {
         await page.goto(`/aplikacija/nastavnik/zadatak/${A1}/${path}`);
         await page.locator("html").evaluate((html, value) => html.setAttribute("data-theme", value), theme);
-        await expect(path === "uredi" ? preview(page) : page.getByRole("region", { name: "Produljeni rokovi" })).toBeVisible();
+        await expect(path === "uredi" ? preview(page) : page.getByRole("list", { name: "Produljeni rokovi" })).toBeVisible();
         expect(await axe(page)).toEqual([]);
         expect(await hiddenFocus(page)).toEqual([]);
         const scroll = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
