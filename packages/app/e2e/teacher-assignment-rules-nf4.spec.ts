@@ -197,6 +197,14 @@ test("NZ-5: a student without a submission after the deadline gets an exception 
     });
   }
   await page.goto("/aplikacija/nastavnik");
+  // DIZ-POPR-NASTAVNIK: the students of an assignment are behind its card's chevron; open each, by keyboard.
+  const chevrons = page.getByRole("button", { name: /^Pojedinosti zadatka: / });
+  await expect(chevrons.first()).toBeVisible();
+  for (let i = 0; i < (await chevrons.count()); i++) {
+    await chevrons.nth(i).focus();
+    await page.keyboard.press("Enter");
+    await expect(chevrons.nth(i)).toHaveAttribute("aria-expanded", "true");
+  }
   // Only the assignment whose deadline has passed offers the action to a student who never opened the work.
   await expect(page.getByRole("button", { name: /Dopusti predaju nakon roka… Ana/ })).toHaveCount(1);
   await page.getByRole("button", { name: /Dopusti predaju nakon roka… Ana/ }).focus();
