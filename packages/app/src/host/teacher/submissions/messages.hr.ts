@@ -12,6 +12,8 @@ export const submissionsMessages = {
   late: "Poslije roka",
   noTime: "—",
   open: "Otvori predanu verziju",
+  /** The card's button; its name stays `open` with the student. */
+  openShort: "Otvori verziju",
   pending: "Potvrda predaje još nije vezana.",
   empty: "Još nema predaja.",
   loading: "Učitavam predaje.",

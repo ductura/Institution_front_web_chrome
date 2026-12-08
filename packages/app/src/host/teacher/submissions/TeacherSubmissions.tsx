@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button, DataTable, type DataTableColumn } from "@ductura/ui";
+import { Button, TaskCard, TaskCardList } from "@ductura/ui";
 
 import type {
   SubmittedRow, TeacherSubmissionsPort, VersionRead,
@@ -59,27 +59,6 @@ export default function TeacherSubmissions(
     setPanel((current) => answeredPanel(current, assignmentId, row, next));
   };
 
-  const columns: readonly DataTableColumn<SubmittedRow>[] = [
-    { id: "student", header: text.student, rowHeader: true, cell: nameOf, sortValue: nameOf },
-    { id: "revision", header: text.revision, numeric: true, cell: (row) => row.revision, sortValue: (row) => row.revision },
-    { id: "time", header: text.time, cell: submittedAt, sortValue: (row) => row.requestedMinute },
-    { id: "tag", header: text.tag, cell: (row) => lateTag(row) },
-    {
-      id: "open", header: text.open,
-      cell: (row) => (canOpen(row)
-        ? <Button tone="quiet" busy={opening} aria-label={openLabel(nameOf(row))} onClick={() => void open(row)}>{text.open}</Button>
-        : text.pending),
-    },
-    ...(history === undefined ? [] : [{
-      id: "history", header: historyMountText.column,
-      cell: (row: SubmittedRow) => (
-        <Button tone="quiet" aria-label={historyMountText.openFor(nameOf(row))} onClick={() => setShown({ assignmentId, row })}>
-          {historyMountText.open}
-        </Button>
-      ),
-    }]),
-  ];
-
   if (read !== null && read.kind !== "ready") {
     return (
       <div>
@@ -93,8 +72,16 @@ export default function TeacherSubmissions(
     <section aria-labelledby="submissions-h" className="sec-panel">
       <h2 id="submissions-h">{text.title}</h2>
       {history !== undefined && <WithdrawalSwitch call={history} assignmentId={assignmentId} onSignedOut={onSignedOut} />}
-      <DataTable caption={text.caption} columns={columns} rows={read?.rows ?? []} rowKey={(row) => `${row.studentId}:${row.revision}`}
-        empty={text.empty} loading={read === null} loadingLabel={text.loading} />
+      {read === null ? <p role="status">{text.loading}</p>
+        : read.rows.length === 0 ? <p className="meta">{text.empty}</p>
+          : (
+            <TaskCardList label={text.caption}>
+              {read.rows.map((row) => (
+                <SubmissionCard key={`${row.studentId}:${row.revision}`} row={row} student={nameOf(row)} opening={opening}
+                  onOpen={() => void open(row)} onHistory={history === undefined ? undefined : () => setShown({ assignmentId, row })} />
+              ))}
+            </TaskCardList>
+          )}
       {history !== undefined && historyOf !== null && (
         <section aria-label={historyMountText.openFor(nameOf(historyOf))}>
           <SubmissionHistory call={history} assignmentId={assignmentId} studentId={historyOf.studentId} />
@@ -103,6 +90,33 @@ export default function TeacherSubmissions(
       )}
       {panel !== null && <SubmittedVersionView panel={panel} student={nameOf(panel.row)} onClose={() => setPanel(null)} />}
     </section>
+  );
+}
+
+/**
+ * DIZ-KARTICE-PREDAJE: one submission as the app's task card: the student as the title, the revision, the time and
+ * the server's "after the deadline" tag on the line under it, opening the version as its one action, and the
+ * student's history beside it when the screen has it.
+ */
+function SubmissionCard({ row, student, opening, onOpen, onHistory }: {
+  row: SubmittedRow; student: string; opening: boolean; onOpen: () => void; onHistory?: () => void;
+}) {
+  const id = `predaja-${row.studentId}-${row.revision}`;
+  const late = lateTag(row);
+  return (
+    <TaskCard as="li" title={student} metaId={id}
+      meta={<>
+        <span>{`${text.revision} ${row.revision}`}</span>
+        <span>{`${text.time}: ${submittedAt(row)}`}</span>
+        {late === null ? null : <span data-tone="late">{late}</span>}
+        {canOpen(row) ? null : <span>{text.pending}</span>}
+      </>}
+      action={canOpen(row)
+        ? <Button tone="secondary" busy={opening} aria-label={openLabel(student)} aria-describedby={id} onClick={onOpen}>{text.openShort}</Button>
+        : undefined}
+      tools={onHistory === undefined ? undefined : (
+        <Button tone="quiet" aria-label={historyMountText.openFor(student)} onClick={onHistory}>{historyMountText.open}</Button>
+      )} />
   );
 }
 
