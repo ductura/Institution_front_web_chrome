@@ -11,7 +11,8 @@ export const submissionsMessages = {
   tag: "Oznaka",
   late: "Poslije roka",
   noTime: "—",
-  open: "Otvori predanu verziju",
+  /** The card's button; its name is this text with the student, so the visible text stays part of the name. */
+  open: "Otvori verziju",
   pending: "Potvrda predaje još nije vezana.",
   empty: "Još nema predaja.",
   loading: "Učitavam predaje.",
