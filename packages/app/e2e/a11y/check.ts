@@ -29,6 +29,32 @@ export async function open(page: Page, screen: Screen) {
 export async function setTheme(page: Page, theme: Theme) {
   await page.locator("html").evaluate((html, value) => html.setAttribute("data-theme", value), theme);
   await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+  await settle(page);
+}
+
+/**
+ * Waits until the screen a theme switch or a new viewport width left behind has settled: no finite animation or
+ * transition is running (the rail's width, the page's glide, colours) and the controls have kept their place for five
+ * frames running. Endless animations, such as a spinner, are not waited for, and after 5 s the screen is measured as it
+ * is. axe then measures the screen as it stays: just after the switch to 400 px the page is still gliding and the bar's
+ * menu button briefly lies over the back link, which axe would report as too small a target.
+ */
+export async function settle(page: Page) {
+  await page.evaluate(async () => {
+    const until = performance.now() + 5000;
+    const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+    const moving = () => document.getAnimations().filter((animation) => animation.playState === "running"
+      && Number.isFinite(animation.effect?.getComputedTiming().endTime ?? Infinity));
+    const layout = () => [...document.querySelectorAll("a, button, input, select, textarea, [tabindex]")]
+      .map((el) => { const r = el.getBoundingClientRect(); return `${r.x},${r.y},${r.width},${r.height}`; }).join(";");
+    let last = "";
+    for (let calm = 0; calm < 5 && performance.now() < until;) {
+      await frame();
+      const now = layout();
+      calm = now === last && moving().length === 0 ? calm + 1 : 0;
+      last = now;
+    }
+  });
 }
 
 async function scanSingleDocument(page: Page) {

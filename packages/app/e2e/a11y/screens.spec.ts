@@ -11,7 +11,7 @@
 import { expect, test } from "@playwright/test";
 
 import { otvori } from "../viz/otvori";
-import { axe, hiddenFocus, setTheme } from "./check";
+import { axe, hiddenFocus, setTheme, settle } from "./check";
 import { SCREENS } from "./screens";
 
 for (const screen of SCREENS) {
@@ -68,6 +68,10 @@ for (const screen of SCREENS) {
     await test.step("axe, dark theme, 400 px", async () => {
       await setTheme(page, "dark");
       await page.setViewportSize({ width: 400, height: 860 });
+      // The side bar takes the phone layout first (its page then glides into place); settle waits for the glide.
+      const shell = page.locator("[data-mode]");
+      if (await shell.count() > 0) await expect(shell).toHaveAttribute("data-mode", "mobile");
+      await settle(page);
       await axe(page, info, "dark-400");
     });
     await test.step("at 320 px no horizontal scrolling (WCAG 1.4.10)", async () => {
