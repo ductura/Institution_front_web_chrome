@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { TaskCard, TaskCardList } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { useHost } from "../../context";
@@ -9,6 +10,7 @@ import { loadRoster, rosterPath, unavailablePort, type CourseStudentsPort, type 
 import { goToSignIn } from "../../../../../../src/client/api";
 import { groupOverview, groupPath, stateWords, type GroupOverview as Overview } from "./model";
 import { groupOverviewMessages as text } from "./messages.hr";
+import { courseSlot } from "../../student/home/desk";
 
 /**
  * "Pregled grupe" (FUN-GRUPA-WEB): one page per group over the roster the teacher of the group already reads (N-04).
@@ -39,6 +41,8 @@ export default function GroupOverview({ courseId, group, port = unavailablePort,
 
   const teacherRead: TeacherRead<Overview> | null = read === null ? null
     : read.kind === "ready" ? { kind: "ready", value: groupOverview(read.data.students, group) } : { kind: read.kind };
+  // Every card of the group in the course's hue, as on the student's own cards (DIZ-KARTICE-GRUPA).
+  const slot = courseSlot(read?.kind === "ready" ? read.data.courseName ?? "" : "");
   const back = <a className="btn secondary" href={appHref(base, rosterPath(courseId))}>{text.backToRoster}</a>;
 
   return (
@@ -54,42 +58,35 @@ export default function GroupOverview({ courseId, group, port = unavailablePort,
         <>
           <section aria-labelledby="grupa-brojke" data-testid="grupa-brojke">
             <h2 id="grupa-brojke">{text.countsHeading}</h2>
-            <ul className="list" role="list">
+            <TaskCardList>
               {overview.assignments.map((a) => (
-                <li key={a.assignmentId} className="item" data-testid="grupa-zadatak">
-                  <span className="title">{a.label}</span>
-                  <span className="note">
-                    {text.submittedCount(a.submitted)}. {text.notSubmittedCount(a.notSubmitted)}.
-                    {a.unknown > 0 ? ` ${text.unknownCount(a.unknown)}.` : ""}
-                  </span>
-                </li>
+                <TaskCard key={a.assignmentId} as="li" slot={slot} marks={{ "data-testid": "grupa-zadatak" }}
+                  title={<span className="title">{a.label}</span>}
+                  meta={`${text.submittedCount(a.submitted)}. ${text.notSubmittedCount(a.notSubmitted)}.${a.unknown > 0 ? ` ${text.unknownCount(a.unknown)}.` : ""}`} />
               ))}
-            </ul>
+            </TaskCardList>
           </section>
           <section aria-labelledby="grupa-nisu" data-testid="grupa-nisu">
             <h2 id="grupa-nisu">{text.missingHeading}</h2>
             {overview.allSubmitted && <p className="note" role="status">{text.everyoneSubmitted}</p>}
             {overview.assignments.length === 0 && <p className="note" role="status">{text.noAssignments}</p>}
-            <ul className="list" role="list">
+            <TaskCardList>
               {overview.assignments.filter((a) => a.missing.length > 0).map((a) => (
-                <li key={a.assignmentId} className="item" data-testid="grupa-nepredano">
-                  <span className="title">{a.label}</span>
-                  <span className="note">{a.missing.join(", ")}</span>
-                </li>
+                <TaskCard key={a.assignmentId} as="li" slot={slot} marks={{ "data-testid": "grupa-nepredano" }}
+                  title={<span className="title">{a.label}</span>} meta={a.missing.join(", ")} />
               ))}
-            </ul>
+            </TaskCardList>
           </section>
           <section aria-labelledby="grupa-studenti">
             <h2 id="grupa-studenti">{text.studentsHeading}</h2>
-            <ul className="list" role="list">
+            <TaskCardList>
               {overview.students.map((s) => (
-                <li key={s.studentId} className="item" data-testid="grupa-student">
-                  <span className="title">{s.name}</span>
-                  {s.works.length === 0 && <span className="note">{text.noWorks}</span>}
-                  {s.works.map((w) => <span key={w.assignmentId} className="note" data-testid="grupa-rad">{w.label}: {stateWords(w.state)}</span>)}
-                </li>
+                <TaskCard key={s.studentId} as="li" slot={slot} marks={{ "data-testid": "grupa-student" }}
+                  title={<span className="title">{s.name}</span>}
+                  meta={s.works.length === 0 ? text.noWorks
+                    : s.works.map((w) => <span key={w.assignmentId} data-testid="grupa-rad">{w.label}: {stateWords(w.state)}</span>)} />
               ))}
-            </ul>
+            </TaskCardList>
           </section>
         </>
       )} />
