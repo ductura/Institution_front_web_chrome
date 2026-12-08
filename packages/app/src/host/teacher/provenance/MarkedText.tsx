@@ -7,8 +7,6 @@ import { workPageStyles as styles } from "../n07/WorkPage";
 
 import { excerpt, nextMark, nextMarkOfKind, originFacts, type Mark, type MarkedBlock, type OriginFact, type Run } from "./marked-text";
 import { provenanceText as p } from "./messages.hr";
-import type { MarkedPercents } from "./model";
-import { percentOfVersion } from "./origin-model";
 import type { OriginKind } from "./origin";
 import { markedTextMessages as t } from "./text-messages.hr";
 import type { TextState } from "./text-read";
@@ -28,8 +26,8 @@ const LINE: Record<Exclude<OriginKind, "typed">, string | undefined> = {
  * moves the focus to the next mark and says which one it is only then (a status, not a running announcement). The
  * table lists the same marks without line or colour. `origin` off hides the lines and words, as the legend says.
  */
-export default function MarkedText({ state, origin, typed, onRetry, percents }: {
-  state: TextState; origin: boolean; typed: boolean; onRetry: () => void; percents?: MarkedPercents;
+export default function MarkedText({ state, origin, typed, onRetry }: {
+  state: TextState; origin: boolean; typed: boolean; onRetry: () => void;
 }) {
   const prefix = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const [current, setCurrent] = useState(0);
@@ -67,7 +65,7 @@ export default function MarkedText({ state, origin, typed, onRetry, percents }: 
     <div data-marked-text={text.revision}>
       <h3>{t.heading}</h3>
       <p className="meta">{t.revision(text.revision)}</p>
-      <FactSentence facts={facts} percents={percents} origin={origin} onShow={step} />
+      <FactSentence facts={facts} origin={origin} onShow={step} />
       <div className={styles.acts}>
         <Button tone="secondary" onClick={() => step()} disabled={!origin || text.marks.length === 0} data-next-mark>{t.next}</Button>
       </div>
@@ -87,11 +85,12 @@ export default function MarkedText({ state, origin, typed, onRetry, percents }: 
 /**
  * NF-NAS-6 (D-316): above the text, one line per recorded kind with its number of segments and their characters, and
  * a button that moves the focus to the next segment of that kind. Kinds with segments only, typed text never (D-127).
- * The share is the server's percent with its basis (Daniel 8. 12., „Zadrži ih s osnovicom”), never a total of the
- * client. Text without a record has no segments to show and stays in the table below.
+ * No percent here: every number in a line comes from this read of the text, of the revision named above it, while
+ * the shares come from another answer without a revision (until NF-NAS-6-SRV). Text without a record has no segments
+ * to show and stays in the table below.
  */
-function FactSentence({ facts, percents, origin, onShow }: {
-  facts: readonly OriginFact[]; percents: MarkedPercents | undefined; origin: boolean; onShow: (kind: OriginKind) => void;
+function FactSentence({ facts, origin, onShow }: {
+  facts: readonly OriginFact[]; origin: boolean; onShow: (kind: OriginKind) => void;
 }) {
   const recorded = facts.flatMap((fact) => (fact.kind === null || fact.ranges === null ? [] : [{ kind: fact.kind, ranges: fact.ranges, characters: fact.characters }]));
   if (recorded.length === 0) return null;
@@ -101,19 +100,13 @@ function FactSentence({ facts, percents, origin, onShow }: {
       <ul>
         {recorded.map((fact) => (
           <li key={fact.kind} data-fact-kind={fact.kind}>
-            {t.sentence(fact.kind, fact.ranges, fact.characters, shareOf(percents, fact.kind))}{" "}
+            {t.sentence(fact.kind, fact.ranges, fact.characters)}{" "}
             <Button tone="secondary" size="small" onClick={() => onShow(fact.kind)} disabled={!origin} data-show-kind={fact.kind}>{t.showSegments(fact.kind)}</Button>
           </li>
         ))}
       </ul>
     </div>
   );
-}
-
-/** The server percent of a kind with its basis, or nothing when the answer carries none. */
-function shareOf(percents: MarkedPercents | undefined, kind: Exclude<OriginKind, "typed">): string | null {
-  const percent = percents?.[kind];
-  return percent === undefined ? null : percentOfVersion(percent);
 }
 
 /**

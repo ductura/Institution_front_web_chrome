@@ -35,13 +35,8 @@ describe("WEB-2158 Karta podrijetla: model", () => {
   // PG-2 (WEB-NF5-KARTA): a work whose only mark is the match with an answer of the Asistent reads its marked text.
   it("has marks for any paste, import, assistant transfer or assistant match, also below one percent", () => {
     for (const kind of ["pasted_known", "pasted_unknown", "imported_file", "assistant_inserted", "assistant_match"] as const) {
-      expect(readOfParts(parts({ typed: 99.6, [kind]: 0.4 }))).toEqual({ kind: "marked", percents: { [kind]: 0.4 } });
+      expect(readOfParts(parts({ typed: 99.6, [kind]: 0.4 }))).toEqual({ kind: "marked" });
     }
-  });
-
-  it("NF-NAS-6: carries the server percent of every marked kind with text, never the typed one and no total", () => {
-    expect(readOfParts(parts({ typed: 70, pasted_unknown: 18, imported_file: 12 })))
-      .toEqual({ kind: "marked", percents: { pasted_unknown: 18, imported_file: 12 } });
   });
 
   it("shows the typed legend line only while both switches are on", () => {
@@ -53,9 +48,9 @@ describe("WEB-2158 Karta podrijetla: model", () => {
 });
 
 describe("WEB-2158 Karta podrijetla: read", () => {
-  it("asks work.origin-composition.get for the work and reads whether marks exist with the percent of each marked kind (NF-NAS-6)", async () => {
+  it("asks work.origin-composition.get for the work and reads only whether marks exist", async () => {
     const { transport, read } = reader(Response.json({ parts: parts({ typed: 80, pasted_unknown: 20 }) }));
-    expect(await read(DOCUMENT)).toEqual({ kind: "marked", percents: { pasted_unknown: 20 } });
+    expect(await read(DOCUMENT)).toEqual({ kind: "marked" });
     const [url, init] = transport.mock.calls[0] ?? [];
     expect(String(url)).toBe(`${ORIGIN}/api/v1/works/${DOCUMENT}/origin-composition`);
     expect(init?.method).toBe("GET");

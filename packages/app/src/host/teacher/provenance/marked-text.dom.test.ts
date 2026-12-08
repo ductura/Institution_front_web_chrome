@@ -71,16 +71,13 @@ describe("PG-2 Karta podrijetla: the mounted map with the text of the work", () 
     expect(document.activeElement?.textContent).toBe("Zalijepljena rečenica.");
   });
 
-  it("NF-NAS-6: the sentence says the server percent of each kind with its basis, then its segments and characters", async () => {
+  it("NF-NAS-6: the sentence gives only segments and characters of the text read, never a percent of the other answer", async () => {
     const parts = [{ kind: "typed", percent: 81.6 }, { kind: "pasted_unknown", percent: 18 }, { kind: "assistant_inserted", percent: 0.4 }];
     const { host } = await mount(async () => readOfParts(parts));
     const lines = [...host.querySelectorAll("[data-fact-sentence] li")].map((li) => li.firstChild?.textContent);
-    expect(lines).toEqual([
-      t.sentence("assistant_inserted", 1, 22, "manje od 1 % teksta ove verzije"),
-      t.sentence("pasted_unknown", 1, 22, "18 % teksta ove verzije"),
-    ]);
-    expect(lines[1]).toBe("Zalijepljeno, izvor nije opažen: 18 % teksta ove verzije, 1 odsječak, 22 znaka.");
-    expect(host.querySelector("[data-fact-sentence]")?.textContent).not.toMatch(/81|ukupno|vjerojatn|autor/i);
+    expect(lines).toEqual([t.sentence("assistant_inserted", 1, 22), t.sentence("pasted_unknown", 1, 22)]);
+    expect(lines[1]).toBe("Zalijepljeno, izvor nije opažen: 1 odsječak, 22 znaka.");
+    expect(host.querySelector("[data-fact-sentence]")?.textContent).not.toMatch(/%|18|81|ukupno|vjerojatn|autor/i);
   });
 
   it("turning „Podrijetlo teksta” off hides the words and turns the step off", async () => {

@@ -36,10 +36,6 @@ export function teacherShareRows(c: OriginComposition): readonly { kind: OriginK
   });
 }
 
-/** NF-NAS-6 (teacher only): a server percent of the work.origin-composition answer with its basis; above 0 but below 1 is „manje od 1 %”. */
-export const percentOfVersion = (percent: number): string =>
-  `${percent > 0 && percent < 1 ? t.lessThanOne : `${Math.round(percent)} %`} ${t.ofRevision}`;
-
 /** The line „N % nepoznato podrijetlo”, only when there is such text. */
 export function unknownLine(c: OriginComposition): string | null {
   const share = c.shares.find((s) => s.kind === "pasted_unknown");

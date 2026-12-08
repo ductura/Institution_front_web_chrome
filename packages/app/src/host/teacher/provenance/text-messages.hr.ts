@@ -42,8 +42,8 @@ export const markedTextMessages = {
   factsEmpty: "U ovoj verziji nema zabilježenih lijepljenja, uvoza ni prijenosa iz Asistenta.",
   noCount: "—",
   sentenceIntro: "Po zapisu ove verzije:",
-  sentence: (kind: OriginKind, ranges: number, characters: number, share: string | null = null) =>
-    `${CAPITAL[kind]}: ${share === null ? "" : `${share}, `}${countHr(ranges, "odsječak", "odsječka", "odsječaka")}, ${countHr(characters, "znak", "znaka", "znakova")}.`,
+  sentence: (kind: OriginKind, ranges: number, characters: number) =>
+    `${CAPITAL[kind]}: ${countHr(ranges, "odsječak", "odsječka", "odsječaka")}, ${countHr(characters, "znak", "znaka", "znakova")}.`,
   showSegments: (kind: OriginKind) => `Pokaži odsječke: ${KIND[kind]}`,
   skipped: (count: number) => `Zabilježenih mjesta koja ne odgovaraju tekstu ove verzije: ${count}. Ona nisu prikazana.`,
   loading: "Učitavanje teksta rada…",

@@ -1,6 +1,6 @@
-// "Karta podrijetla" (WEB-2158; N-10 km-h): the pure part. The marks have no sum and no calculation. The answer
-// decides whether the work has any mark at all and, since NF-NAS-6, carries the server percent of each marked kind
-// to the sentence above the text, said with its basis; nothing is added up on the client.
+// "Karta podrijetla" (WEB-2158; N-10 km-h): the pure part. The marks have no sum and no calculation, so no
+// percent of this answer reaches the marks; it only decides whether the work has any mark at all. The one share
+// the map shows is the assistant match's own, in its section (match-model.ts).
 import { provenanceText as t } from "./messages.hr";
 
 /**
@@ -11,16 +11,8 @@ export const MARKED_KINDS = ["pasted_known", "pasted_unknown", "imported_file", 
 
 export type ProvenancePart = { readonly kind: string; readonly percent: number };
 
-export type MarkedKind = (typeof MARKED_KINDS)[number];
-
-/**
- * NF-NAS-6 (D-316): the percent of every marked kind with text, as the server gave it, so the sentence above the
- * text can say it with its basis. Typed text is not carried; nothing is added up here.
- */
-export type MarkedPercents = Partial<Record<MarkedKind, number>>;
-
 export type ProvenanceRead =
-  | { readonly kind: "marked"; readonly percents?: MarkedPercents }
+  | { readonly kind: "marked" }
   | { readonly kind: "noMarks" }
   | { readonly kind: "signedOut" }
   | { readonly kind: "notFound" }
@@ -30,10 +22,8 @@ export type ProvenanceState = ProvenanceRead | { readonly kind: "loading" };
 
 /** "bez-oznaka" when no part of a marked kind has any text; a share below one percent is still a mark. */
 export function readOfParts(parts: readonly ProvenancePart[]): ProvenanceRead {
-  const percents: MarkedPercents = Object.fromEntries(parts
-    .filter((part) => (MARKED_KINDS as readonly string[]).includes(part.kind) && part.percent > 0)
-    .map((part) => [part.kind, part.percent]));
-  return Object.keys(percents).length > 0 ? { kind: "marked", percents } : { kind: "noMarks" };
+  const marked = parts.some((part) => (MARKED_KINDS as readonly string[]).includes(part.kind) && part.percent > 0);
+  return { kind: marked ? "marked" : "noMarks" };
 }
 
 /** The two switches: "Podrijetlo teksta" is on by default; "Napisano u Ducturi" only counts while it is. */
