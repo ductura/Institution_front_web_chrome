@@ -31,6 +31,7 @@ import { countersHr as c, pregledHr as t, thousands } from "./messages.hr";
 import { consistency, nextUse, numbersWithoutSource, quotations, repeatedWords, seams, sentenceStarts } from "./pregled-tools";
 import nacrt from "./Nacrt.module.css";
 import { useSettledValue, ViewShownContext } from "./use-settled-value";
+import { HOME_STEPS, useHomeTools } from "./home-tools";
 import {
   abbreviations, addTerm, chapterAt, chapterScope, rangeStanding, scopeAndWholeCounts, frequentWords, listenText, loadTerms, nextTermPlace, outlineRows, removeTerm, saveTerms, termCounts,
   WHOLE, MAX_DEFINITION_LENGTH, MAX_TERM_LENGTH, type PregledScope, type Term, type TermStorage,
@@ -459,16 +460,8 @@ function Counters({ doc: live, scope, wordRange }: { doc: ReviewDoc; scope: Preg
 function Pocetak({ doc, scope, onOpen, wordRange }: { doc: ReviewDoc; scope: PregledScope; onOpen: (view: View) => void; wordRange: { readonly min: number | null; readonly max: number | null } | null }) {
   // The counts walk the whole work: they read it once it rests, not per keystroke (PERF-4).
   const settled = useSettledValue(doc, ANALYSIS_REST_MS);
-  const tools = useMemo(() => {
-    const q = quotations(settled, scope);
-    const rows: Array<[View, number]> = [
-      ["ponavljanja", sentenceStarts(settled, scope).length + repeatedWords(settled, scope).length],
-      ["dosljednost", consistency(settled, scope).mixed.length],
-      ["brojke", numbersWithoutSource(settled, scope).length],
-      ["navodi", q.long.length],
-    ];
-    return rows.sort((x, y) => y[1] - x[1]);
-  }, [settled, scope]);
+  // PERF-7: one count per task, so no single step of the read holds the keyboard for long.
+  const tools = useHomeTools(HOME_STEPS, settled, scope);
   const found = tools.filter(([, n]) => n > 0);
   const clear = tools.filter(([, n]) => n === 0);
   const item = (id: View, n: number | null, note?: string) => (
