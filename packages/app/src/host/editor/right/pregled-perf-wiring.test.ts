@@ -15,7 +15,8 @@ it("Pocetak and Counters read the document through useSettledValue", () => {
   expect(home).not.toMatch(/quotations\(doc,|repeatedWords\(doc,/);
   const tools = read("HomeTools.tsx");
   expect(tools).toContain("useSettledValue(placed, restMs)");
-  expect(tools).toContain("const placed = useMemo(() => ({ doc, from, documentId }), [doc, documentId]);");
+  expect(tools).toContain("const placed = useMemo(() => ({ doc, documentId }), [doc, documentId]);");
+  expect(tools).toContain("scopeAt(settled.doc, restedFrom.current, wholeWork)");
   expect(group).toContain("useSettledValue(live, ANALYSIS_REST_MS)");
 });
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 
 import type { ReviewDoc } from "../../../../../../src/components/editor/review/model";
 import { HOME_STEPS, useHomeTools } from "./home-tools";
@@ -44,13 +44,16 @@ const TOOL_IDS = HOME_STEPS.map(([id]) => id).filter((id, i, all) => all.indexOf
  * of the newest text is done; "nothing to look at" and ✓ come only from a finished read.
  */
 export function HomeTools({ doc, from, wholeWork, documentId, restMs, onOpen }: { doc: ReviewDoc; from: number; wholeWork: boolean; documentId: string; restMs: number; onOpen: (id: HomeRowId) => void }) {
-  // The cursor is kept with the text it points into: a new place object only when the text or the work changes.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const placed = useMemo(() => ({ doc, from, documentId }), [doc, documentId]);
+  // The text rests together with its work: a new object only when the text or the work changes.
+  const placed = useMemo(() => ({ doc, documentId }), [doc, documentId]);
   const settled = useSettledValue(placed, restMs);
   const fresh = Object.is(settled, placed);
+  // The cursor as it stood in the rested text: the last one seen while the text was rested, so a move without an edit
+  // is counted where it went.
+  const restedFrom = useRef(from);
+  if (fresh) restedFrom.current = from;
   const live = scopeAt(doc, from, wholeWork);
-  const counted = fresh ? live : scopeAt(settled.doc, settled.from, wholeWork);
+  const counted = fresh ? live : scopeAt(settled.doc, restedFrom.current, wholeWork);
   const read = useHomeTools(HOME_STEPS, settled.doc, counted, settled.documentId);
   const elsewhere = read.scope !== live || read.owner !== documentId;
   const busy = !fresh || read.reading;

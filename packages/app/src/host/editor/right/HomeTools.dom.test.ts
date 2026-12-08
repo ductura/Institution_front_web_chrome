@@ -125,6 +125,20 @@ describe("PERF-7-ISPRAVAK the first screen of Pregled shows only counts of the p
     expect(log.slice(moved, -1).every((s) => s.busy)).toBe(true);
   });
 
+  it("R04b after a cursor-only move, typing there keeps the counts of that place", () => {
+    show(AB, at(AB, 0));
+    show(AB, at(AB, 1));
+    drain();
+    const there = rowsOf(AB, chapterScope(1));
+    const typed = [1, 2, 3].map((n) => reviewDocOf([heading("Uvod", "h1"), ...FINDINGS, heading("Kraj", "h2"), ...NOTHING, { kind: "paragraph", text: "Novi tekst ".repeat(n) }]));
+    const moved = log.length;
+    for (const doc of typed) { show(doc, at(doc, 1)); step(() => { vi.advanceTimersByTime(100); }); }
+    expect(log.slice(moved).filter((s) => s.rows !== there || s.neutral || !s.busy)).toEqual([]);
+    drain();
+    expect(log.slice(moved).every((s) => !s.neutral)).toBe(true);
+    expect(log.at(-1)).toMatchObject({ rows: rowsOf(typed[2]!, chapterScope(1)), busy: false });
+  });
+
   it("R05 an edit after the first step of a read shows no mix of two reads and stays busy until the last one is done", () => {
     const edit1 = reviewDocOf([heading("Uvod", "h1"), ...FINDINGS, ...OTHER_FINDINGS, heading("Kraj", "h2"), ...NOTHING]);
     const edit2 = reviewDocOf([heading("Uvod", "h1"), ...OTHER_FINDINGS, heading("Kraj", "h2"), ...NOTHING]);
