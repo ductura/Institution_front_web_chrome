@@ -59,8 +59,9 @@ describe("peer review in the browser", () => {
     it("lists the works by position with the deadline, a link to write only for a waiting work in an open round, and the marks", async () => {
       const { call } = tasks("open", [{ taskId: T1, state: "pending", dueAt: DUE }, { taskId: T2, state: "submitted", dueAt: DUE }]);
       await render(h(TasksPage, { assignmentId: A, call }));
-      const rows = [...host.querySelectorAll("[data-testid=peer-review-task]")];
-      expect(rows.map((r) => r.getAttribute("data-state"))).toEqual(["pending", "submitted"]);
+      const marks = [...host.querySelectorAll("[data-testid=peer-review-task]")];
+      const rows = marks.map((m) => m.closest("li")!);
+      expect(marks.map((r) => r.getAttribute("data-state"))).toEqual(["pending", "submitted"]);
       expect(rows[0]!.textContent).toContain("Rad 1");
       expect(rows[0]!.querySelector("a")!.getAttribute("href")).toContain(`/zadatak/${A}/recenzija/rad/${T1}`);
       expect(rows[1]!.querySelector("a")).toBeNull();
@@ -71,7 +72,7 @@ describe("peer review in the browser", () => {
     it("a closed round offers no link to write", async () => {
       await render(h(TasksPage, { assignmentId: A, call: tasks("closed", [{ taskId: T1, state: "pending", dueAt: DUE }]).call }));
       expect(host.querySelector("[data-testid=peer-review-closed]")).not.toBeNull();
-      expect(host.querySelector("[data-testid=peer-review-task] a")).toBeNull();
+      expect(host.querySelector("[data-testid=peer-review-task]")!.closest("li")!.querySelector("a")).toBeNull();
     });
     it("tells disabled, none, unavailable and gone apart; an error is never 'no works'", async () => {
       await render(h(TasksPage, { assignmentId: A, call: tasks("disabled", []).call }));
@@ -87,7 +88,7 @@ describe("peer review in the browser", () => {
     });
     it("V19: a waiting work of a closed round says the round is closed, never 'waits for your review'; 403 is the denied state, no page", async () => {
       await render(h(TasksPage, { assignmentId: A, call: tasks("closed", [{ taskId: T1, state: "pending", dueAt: DUE }]).call }));
-      const row = host.querySelector("[data-testid=peer-review-task]")!.textContent!;
+      const row = host.querySelector("[data-testid=peer-review-task]")!.closest("li")!.textContent!;
       expect(row).toContain(t.list.roundClosed);
       expect(row).not.toContain(t.list.pending);
       expect(row).not.toContain("·");

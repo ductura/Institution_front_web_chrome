@@ -48,10 +48,10 @@ export default function ReceivedPage({ assignmentId, call = defaultCall }: { ass
   return (
     <div className="page">
       {back}{head}
-      <Marks anonymous={false} />
-      {reviews.length === 0 && <Card level={2} title={t.received.title}><p data-testid="received-none">{t.received.none}</p></Card>}
-      {reviews.map((review) => (
+      {reviews.length === 0 && <Card level={2} title={t.received.title}><Marks anonymous={false} /><p data-testid="received-none">{t.received.none}</p></Card>}
+      {reviews.map((review, i) => (
         <Card key={review.reviewId} level={2} title={t.received.review}>
+          {i === 0 && <Marks anonymous={false} />}
           <p>{t.received.submittedAt.replace("{date}", dayLabel(review.submittedAt))}</p>
           <div data-testid="received-review">
             {review.byRubric.map((rubric) => (
