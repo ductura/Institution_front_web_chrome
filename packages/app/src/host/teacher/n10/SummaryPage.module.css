@@ -1,0 +1,3 @@
+/* Daniel 8. 12.: the summary breathes; each section stands apart, and its text sits clear of its cards. */
+section.roomy { gap: 8px; padding-block: 16px 4px; }
+section.roomy:first-of-type { padding-block-start: 12px; }
