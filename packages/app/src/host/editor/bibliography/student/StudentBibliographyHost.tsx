@@ -4,6 +4,7 @@ import { Button, Details, Dialog, Select, TextArea } from "@ductura/ui";
 import { TextSelection } from "@tiptap/pm/state";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { useLocalEditor } from "@/components/editor/LocalDocument";
+import { useSettledDoc } from "@/components/editor/use-editor-read";
 import { openSourceEdit, requestNewSource } from "../../sources-mention/new-source-request";
 import { scanBarcode, type ScanResult } from "@/components/editor/sources/quick-source/barcode";
 import {
@@ -65,13 +66,8 @@ async function copyCite(text: string | null, say: (m: string) => void) {
 }
 
 function Bibliography({ documentId, editor, proofCounts, assignmentId, courseId, importElsewhere, shown: style }: Props & { shown: EffectiveStyle }) {
-  const [doc, setDoc] = useState(() => (editor.isDestroyed ? null : editor.state.doc));
-  useEffect(() => {
-    const sync = () => setDoc(editor.isDestroyed ? null : editor.state.doc);
-    sync();
-    editor.on("transaction", sync);
-    return () => { editor.off("transaction", sync); };
-  }, [editor]);
+  // The work is read again once typing pauses, not per letter: toJSON of a long work is slow (PERF-11).
+  const doc = useSettledDoc(editor);
   const json = useMemo(() => (doc ? doc.toJSON() : null), [doc]);
   const sources = useMemo(() => bibSources(json), [json]);
   const places = useMemo(() => citePlaces(json), [json]);

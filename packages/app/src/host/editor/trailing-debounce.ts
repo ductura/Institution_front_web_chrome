@@ -12,18 +12,28 @@ export function trailingDebounce(work: () => void, ms: number = COUNT_DEBOUNCE_M
   let timer: ReturnType<typeof setTimeout> | null = null;
   let frame: number | null = null;
   let last = -Infinity;
+  /** Whether `timer` waits for the pause in typing (and moves itself on while the letters keep coming). */
+  let pausing = false;
   const cancel = () => {
     if (timer !== null) { clearTimeout(timer); timer = null; }
     if (frame !== null) { cancelAnimationFrame(frame); frame = null; }
+    pausing = false;
   };
-  const settle = () => { timer = null; work(); };
+  const settle = () => { timer = null; pausing = false; work(); };
+  // A letter only notes its time; the waiting timer looks at it when it fires, so typing sets no timer per letter (PERF-11).
+  const wait = () => {
+    const left = last + ms - Date.now();
+    if (left > 0) { timer = setTimeout(wait, left); return; }
+    settle();
+  };
   return {
     run() {
       const at = Date.now();
       const typing = at - last < ms;
       last = at;
+      if (typing && pausing) return;
       cancel();
-      if (typing) { timer = setTimeout(settle, ms); return; }
+      if (typing) { pausing = true; timer = setTimeout(wait, ms); return; }
       // The task after the next frame: the letter is drawn before the walk.
       if (typeof requestAnimationFrame === "function") {
         frame = requestAnimationFrame(() => { frame = null; timer = setTimeout(settle, 0); });

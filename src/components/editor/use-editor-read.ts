@@ -18,11 +18,21 @@ export function afterTyping(read: () => void) {
   let timer: ReturnType<typeof setTimeout> | null = null;
   let frame: number | null = null;
   let lastChange = -Infinity;
+  /** Whether `timer` waits for the pause in typing (and moves itself on while the letters keep coming). */
+  let pausing = false;
   const cancel = () => {
     if (timer !== null) { clearTimeout(timer); timer = null; }
     if (frame !== null) { cancelAnimationFrame(frame); frame = null; }
+    pausing = false;
   };
   const now = () => { cancel(); read(); };
+  // A letter only notes its time; the waiting timer looks at it when it fires, so typing sets no timer per letter (PERF-11).
+  const settle = () => {
+    const left = lastChange + TEXT_READ_DELAY_MS - Date.now();
+    if (left > 0) { timer = setTimeout(settle, left); return; }
+    timer = null;
+    now();
+  };
   return {
     now,
     cancel,
@@ -30,6 +40,7 @@ export function afterTyping(read: () => void) {
       const at = Date.now();
       const typing = at - lastChange < TYPING_GAP_MS;
       lastChange = at;
+      if (typing && pausing) return;
       cancel();
       // The first letter after a pause is drawn before the panels read it (Daniel 7. 12.: at most 20 ms a letter):
       // the read waits for the next frame and runs in the task after it.
@@ -37,7 +48,9 @@ export function afterTyping(read: () => void) {
         frame = requestAnimationFrame(() => { frame = null; timer = setTimeout(now, 0); });
         return;
       }
-      timer = setTimeout(now, typing ? TEXT_READ_DELAY_MS : 0);
+      if (!typing) { timer = setTimeout(now, 0); return; }
+      pausing = true;
+      timer = setTimeout(settle, TEXT_READ_DELAY_MS);
     },
     otherChanged() { if (timer === null && frame === null) read(); },
   };

@@ -37,6 +37,9 @@ export function pagesOf(words: number): number {
 
 const DAY = 86_400_000;
 
+// Made once: a new Intl.DateTimeFormat per call is slow (PERF-11).
+const ZAGREB_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Zagreb", year: "numeric", month: "2-digit", day: "2-digit" });
+
 /**
  * ED-37 (P2-6): the calendar day of an instant in Zagreb (YYYY-MM-DD), the day
  * a deadline such as the submission's `dueAt` falls on; null for no instant.
@@ -44,7 +47,7 @@ const DAY = 86_400_000;
 export function zagrebDay(iso: string): string | null {
   const at = new Date(iso);
   if (Number.isNaN(at.getTime())) return null;
-  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Zagreb", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(at);
+  const parts = ZAGREB_DAY.formatToParts(at);
   const part = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
   return `${part("year")}-${part("month")}-${part("day")}`;
 }
