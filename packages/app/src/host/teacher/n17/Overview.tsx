@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import { DataTable, Select, type DataTableColumn } from "@ductura/ui";
+import { Select, TaskCard, TaskCardLink, TaskCardList } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { goToSignIn } from "../../../../../../src/client/api";
@@ -13,12 +13,10 @@ import {
   unavailablePort, workHref, type N17Card, type N17Port, type N17Row, type N17Read,
 } from "./model";
 import { n17Messages as text } from "./messages.hr";
-import { useNarrow } from "../work/review/CardTable";
-import cardStyles from "../work/review/card-table.module.css";
 import styles from "./overview.module.css";
 
 /**
- * N-17 "Zbirni pregled" (WEB-2149): one card per assignment with a meta line and a six-column table,
+ * N-17 "Zbirni pregled" (WEB-2149): one card per assignment with a meta line and a task card per student,
  * sorted by surname, no ranking and no grade. A failed read says so with a button, never an empty list.
  */
 export default function N17Overview({ port = unavailablePort }: { port?: N17Port }) {
@@ -27,26 +25,6 @@ export default function N17Overview({ port = unavailablePort }: { port?: N17Port
   const [attempt, setAttempt] = useState(0);
   const [stateFilter, setStateFilter] = useState<N17StateFilter>("");
   const [groupFilter, setGroupFilter] = useState("");
-  const narrow = useNarrow();
-  const columns: DataTableColumn<N17Row>[] = [
-    {
-      id: "student", header: text.columns.student, rowHeader: true,
-      cell: (row) => {
-        const href = workHref(row);
-        const who = row.name ?? text.noName;
-        return <>
-          {href === null ? who : <a href={appHref(base, href)}>{who}</a>}
-          {row.accommodation === true ? <> <span>{text.accommodation}</span></> : null}
-        </>;
-      },
-    },
-    { id: "state", header: text.columns.state, cell: stateText },
-    { id: "submittedAt", header: text.columns.submittedAt, cell: timeText },
-    { id: "afterDeadline", header: text.columns.afterDeadline, cell: afterDeadlineText },
-    { id: "deadline", header: text.columns.deadline, cell: deadlineText },
-    { id: "record", header: text.columns.record, cell: recordText },
-    { id: "revision", header: text.columns.revision, cell: revisionText },
-  ];
   // A chosen group that the read no longer has counts as "all": the select, the rows and "Očisti filtre" agree.
   const activeGroup = (cards: readonly N17Card[]): string => groupFilterOptions(allRows(cards)).some((o) => o.value === groupFilter) ? groupFilter : "";
 
@@ -115,38 +93,39 @@ export default function N17Overview({ port = unavailablePort }: { port?: N17Port
                 <>
                   <p className="meta">{summaryLine(card.rows)}</p>
                   {card.accommodationsUnavailable === true ? <p className="note" role="status">{text.accommodationsUnavailable}</p> : null}
-                  {shown(card.rows).length === 0 ? <p className="note" role="status">{text.filters.noMatch}</p> : narrow ? (
-                    <ul className={cardStyles.cards} aria-label={text.tableLabel}>
-                      {sortedRows(shown(card.rows)).map((row) => {
-                        const href = workHref(row);
-                        const who = row.name ?? text.noName;
-                        const fields: readonly [string, string][] = [
-                          [text.columns.state, stateText(row)], [text.columns.submittedAt, timeText(row)], [text.columns.afterDeadline, afterDeadlineText(row)],
-                          [text.columns.deadline, deadlineText(row)], [text.columns.record, recordText(row)], [text.columns.revision, revisionText(row)],
-                        ];
-                        return (
-                          <li key={row.studentId} className={`panel ${cardStyles.card}`} data-testid="n17-row-card">
-                            <p>
-                              {href === null ? who : <a href={appHref(base, href)}>{who}</a>}
-                              {row.accommodation === true ? <> <span>{text.accommodation}</span></> : null}
-                            </p>
-                            <dl className={cardStyles.fields}>
-                              {fields.map(([name, value]) => (
-                                <div key={name} className={cardStyles.field}><dt className="meta">{name}</dt><dd>{value}</dd></div>
-                              ))}
-                            </dl>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  ) : (
-                  <DataTable caption={text.tableLabel} columns={columns} rows={sortedRows(shown(card.rows))} rowKey={(row) => row.studentId} empty={text.filters.noMatch} />
+                  {shown(card.rows).length === 0 ? <p className="note" role="status">{text.filters.noMatch}</p> : (
+                    <TaskCardList label={text.tableLabel}>
+                      {sortedRows(shown(card.rows)).map((row) => <StudentCard key={row.studentId} row={row} base={base} assignmentId={card.assignmentId} />)}
+                    </TaskCardList>
                   )}
                 </>
               )}
             </section>
           ); })}
         </>
+      )} />
+  );
+}
+
+/** One student of an assignment: the name, then one line of the facts the table had; the work is its one link. */
+function StudentCard({ row, base, assignmentId }: { row: N17Row; base: string; assignmentId: string }) {
+  const href = workHref(row);
+  const who = row.name ?? text.noName;
+  const id = `n17-${assignmentId}-${row.studentId}`;
+  const deadline = deadlineText(row);
+  return (
+    <TaskCard as="li" marks={{ "data-testid": "n17-row-card" }} metaId={id}
+      title={<>{who}{row.accommodation === true ? <> <span>{text.accommodation}</span></> : null}</>}
+      meta={<>
+        <span>{stateText(row)}</span>
+        {row.submitted ? <span>{`${text.columns.submittedAt}: ${timeText(row)}`}</span> : null}
+        {row.submitted && row.afterDeadline ? <span data-tone="late">{text.columns.afterDeadline}</span> : null}
+        <span>{row.dueAt === undefined ? `${text.columns.deadline}: ${deadline}` : deadline}</span>
+        {row.submitted ? <span>{`${text.columns.record}: ${recordText(row)}`}</span> : null}
+        {row.revision === null ? null : <span>{`${text.columns.revision}: ${revisionText(row)}`}</span>}
+      </>}
+      action={href === null ? undefined : (
+        <TaskCardLink href={appHref(base, href)} tone="secondary" aria-label={text.openFor(who)} aria-describedby={id}>{text.open}</TaskCardLink>
       )} />
   );
 }
