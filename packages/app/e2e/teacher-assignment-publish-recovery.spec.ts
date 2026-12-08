@@ -29,8 +29,8 @@ async function fillForm(page: Page, readProfile: () => typeof teacherSession | P
   await page.route("**/api/v1/auth/login?*", (route) => route.fulfill({ body: "Lažni AAI@EduHr" }));
   await page.goto("/aplikacija/nastavnik/zadatak/novi?kolegij=" + course.id);
   await page.getByLabel("Naslov zadatka", { exact: true }).fill(title);
-  await page.getByLabel("Otvaranje", { exact: true }).fill("2027-01-10T10:00");
-  await page.getByLabel("Rok", { exact: true }).fill("2027-01-30T16:00");
+  await page.getByLabel("Otvaranje", { exact: true }).fill("10. 1. 2027. 10:00");
+  await page.getByLabel("Rok", { exact: true }).fill("30. 1. 2027. 16:00");
 }
 
 async function publish(page: Page) {

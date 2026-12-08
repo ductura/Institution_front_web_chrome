@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Dialog } from "@ductura/ui";
+import { Button, DateTimeInput, Dialog } from "@ductura/ui";
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 
@@ -157,16 +157,16 @@ function VersionEditor({ current, backHref, onReload, onPublished }: AssignmentV
               onChange={(e) => edit("title", e.target.value)} />
           </label>
           <div className={`${styles.pair} ${own.times}`}>
-            <label className={`${styles.field} ${own.time}`}>
-              <span>{a.opensAt}</span>
-              <input className={styles.control} type="datetime-local" value={draft.opensAt}
+            <div className={`${styles.field} ${own.time}`}>
+              <label htmlFor="verzija-otvara">{a.opensAt}</label>
+              <DateTimeInput id="verzija-otvara" className={styles.control} type="datetime-local" value={draft.opensAt}
                 aria-describedby="verzija-vrijeme-pomoc" onChange={(e) => edit("opensAt", e.target.value)} />
-            </label>
-            <label className={`${styles.field} ${own.time}`}>
-              <span>{a.dueAt}</span>
-              <input className={styles.control} type="datetime-local" value={draft.dueAt}
+            </div>
+            <div className={`${styles.field} ${own.time}`}>
+              <label htmlFor="verzija-rok">{a.dueAt}</label>
+              <DateTimeInput id="verzija-rok" className={styles.control} type="datetime-local" value={draft.dueAt}
                 aria-describedby="verzija-vrijeme-pomoc" onChange={(e) => edit("dueAt", e.target.value)} />
-            </label>
+            </div>
           </div>
           <p id="verzija-vrijeme-pomoc" className={styles.hint}>{a.timesHint}</p>
           <label className={styles.field}>

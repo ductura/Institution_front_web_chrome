@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button, TextArea } from "@ductura/ui";
+import { Button, TextArea, TextField } from "@ductura/ui";
 
 import { interviewMessages as text } from "./messages.hr";
 import { afterAttach, afterSend, attachNote, canAttach, explanationError, orderedQuestions, sendExplanation, shownDate } from "./model";
@@ -129,11 +129,8 @@ export default function StudentInterview({ port, documentId, onChooseSlot, onSig
 
       {port.attachNote !== undefined && canAttach(read) && (
         <>
-          <label>
-            {text.attachNote}
-            <input type="file" accept=".pdf,.txt" disabled={attaching} aria-invalid={fileError ? true : undefined}
-              onChange={(event) => { void attach(event.target.files?.[0]); event.target.value = ""; }} />
-          </label>
+          <TextField label={text.attachNote} type="file" accept=".pdf,.txt" disabled={attaching} invalid={fileError ? true : undefined}
+            onChange={(event) => { void attach(event.target.files?.[0]); event.target.value = ""; }} />
           <p>{text.attachNoteHint}</p>
           {attaching && <p role="status">{text.attaching}</p>}
           {fileError && <p role="alert">{fileError}</p>}

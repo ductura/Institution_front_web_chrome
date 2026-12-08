@@ -53,8 +53,8 @@ test("teacher selects a course and sees publication only after the API confirms 
   await page.getByRole("link", { name: new RegExp(course.name) }).click();
   await expect(page).toHaveURL(`${newPath}?kolegij=${course.id}`);
   await page.getByLabel("Naslov zadatka", { exact: true }).fill("Izmišljeni novi zadatak");
-  await page.getByLabel("Otvaranje", { exact: true }).fill("2027-01-10T10:00");
-  await page.getByLabel("Rok", { exact: true }).fill("2027-01-30T16:00");
+  await page.getByLabel("Otvaranje", { exact: true }).fill("10. 1. 2027. 10:00");
+  await page.getByLabel("Rok", { exact: true }).fill("30. 1. 2027. 16:00");
   await page.getByRole("button", { name: "Pregled i objava" }).click();
   try {
     await page.getByRole("button", { name: assignment.publish, exact: true }).click();
@@ -194,17 +194,17 @@ test("form (WEB-2146): errors are listed in one box, nothing is published before
   await expect(page.getByLabel("Naslov zadatka", { exact: true })).toHaveAttribute("aria-invalid", "true");
 
   await page.getByLabel("Naslov zadatka", { exact: true }).fill("Izmišljeni zadatak za povratak");
-  await page.getByLabel("Otvaranje", { exact: true }).fill("2027-01-10T10:00");
-  await page.getByLabel("Rok", { exact: true }).fill("2027-01-05T10:00");
+  await page.getByLabel("Otvaranje", { exact: true }).fill("10. 1. 2027. 10:00");
+  await page.getByLabel("Rok", { exact: true }).fill("5. 1. 2027. 10:00");
   await review.click();
   await expect(page.locator("#wz-err")).toContainText("rok mora biti nakon otvaranja");
 
-  await page.getByLabel("Rok", { exact: true }).fill("2027-01-30T16:00");
+  await page.getByLabel("Rok", { exact: true }).fill("30. 1. 2027. 16:00");
   await review.click();
   await expect(page.getByRole("button", { name: "Objavi zadatak" })).toBeVisible();
   await page.getByRole("button", { name: "Natrag na obrazac" }).click();
   await expect(page.getByLabel("Naslov zadatka", { exact: true })).toHaveValue("Izmišljeni zadatak za povratak");
-  await expect(page.getByLabel("Otvaranje", { exact: true })).toHaveValue("2027-01-10T10:00");
+  await expect(page.getByLabel("Otvaranje", { exact: true })).toHaveValue("10. 1. 2027. 10:00");
 });
 
 for (const width of [320, 390, 1280]) {
