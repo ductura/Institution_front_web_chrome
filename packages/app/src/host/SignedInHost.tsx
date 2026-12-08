@@ -9,7 +9,7 @@ import ErrorScreen from "../../../../src/components/shell/ErrorScreen.ts";
 import { goToSignIn, readSession, type SessionRead } from "../../../../src/client/api.ts";
 
 import type { Base } from "../bases";
-import { browserRoute, parentOf, publicPage, resolve, shellRole, signedInHome, type Page } from "../routes";
+import { barFor, browserRoute, parentOf, publicPage, resolve, shellRole, signedInHome, type Page } from "../routes";
 import { navLabel, useLocale } from "../i18n";
 import { isNarrow, withoutShell } from "./ljuska-po-ekranu";
 import { HostContext } from "./context";
@@ -74,6 +74,8 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
   const screenRoute = route === home ? homeHref(role) : route;
   // WEB-NUZ-OPERATER: the account kinds too, so the operator (no shell role) reaches its own page.
   const resolved = signedIn === null ? null : resolve(route, role, signedIn.roles, institutionSlug);
+  // Figma 7. 12.: the operator's pages, and the two it shares with the faculty, carry the operator's bar.
+  const bar = barFor(screenRoute, role, signedIn?.roles ?? []);
 
   // The saved interface language (D-70) is read once the person is signed in.
   useEffect(() => {
@@ -108,7 +110,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
     const shellText = shellMessagesFor(t, role);
     const link = (path: string) => appHref(base, path === homeHref(role) ? home : path);
     // VIZ-MOB-TRAKA-1: the page's name and the way back to its parent, for the one row at 640 px and below.
-    const labelOf = (page: Page) => navLabel(page, role, { ...catalogues, t: shellText });
+    const labelOf = (page: Page) => navLabel(page, bar, { ...catalogues, t: shellText });
     const parent = here === null ? null : parentOf(screenRoute, role);
     return (
       <EditorSignOutSlot>
@@ -121,7 +123,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
           brand={(className, content) => <SignOutHome className={className} label={`${t.app.name}, ${t.shell.signOut}`}>{content}</SignOutHome>}
           sideLabel={shellText.shell.sideNav}
           navLabel={shellText.shell.workNav}
-          items={navFor(role, shellText).map((item) => ({ href: link(item.href), label: item.label, ...(item.group === undefined ? {} : { group: item.group }), ...(item.section === undefined ? {} : { section: item.section }) }))}
+          items={navFor(bar, shellText).map((item) => ({ href: link(item.href), label: item.label, ...(item.group === undefined ? {} : { group: item.group }), ...(item.section === undefined ? {} : { section: item.section }) }))}
           pins={pins.pins.map((pin) => ({ href: appHref(base, pin.href), label: pin.label }))}
           onPinMove={pins.move}
           onPinRemove={pins.remove}
@@ -155,7 +157,8 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
   };
 
   if (resolved.kind === "notFound") {
-    return shell(undefined, <ErrorScreen title={t.errorPage.notFoundTitle} body={t.errorPage.notFoundBody} />, true);
+    // Figma 7. 12.: the page that is not found stands alone, without a bar, like the other public pages.
+    return <ErrorScreen title={t.errorPage.notFoundTitle} body={t.errorPage.notFoundBody} />;
   }
   if (resolved.kind === "noRole") {
     return shell(undefined, <section className="card"><h1>{t.home.welcome}</h1><p className="note">{hostText.noRole}</p></section>);

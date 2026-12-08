@@ -1,4 +1,4 @@
-import { navFor, type ShellRole } from "../../../../src/components/shell/nav.ts";
+import { navFor, type NavBar, type ShellRole } from "../../../../src/components/shell/nav.ts";
 
 import type { Page } from "../routes";
 import type { Catalogues } from "./catalogue";
@@ -96,7 +96,7 @@ const LABELS: Readonly<Record<string, Label>> = {
  * own label, a catalogue text for the pages above, else the page's label as
  * written in routes.ts.
  */
-export function navLabel(page: Page, role: ShellRole | null, c: Catalogues): string {
+export function navLabel(page: Page, role: NavBar | null, c: Catalogues): string {
   const item = navFor(role, c.t).find((i) => page.path === i.href);
   if (item !== undefined) return item.label;
   return LABELS[page.path]?.(c) ?? page.label;
