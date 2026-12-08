@@ -5,27 +5,48 @@ import { trailingDebounce } from "./trailing-debounce";
 beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); });
 
+/** One frame and the task after it. */
+const frame = () => vi.advanceTimersByTime(20);
+
 describe("trailingDebounce", () => {
-  it("runs the first call at once and folds the rest into one run at the end of the window", () => {
+  it("never runs inside the call: a lone call runs after the next frame", () => {
     const work = vi.fn();
     const d = trailingDebounce(work, 250);
     d.run();
+    expect(work).not.toHaveBeenCalled();
+    frame();
     expect(work).toHaveBeenCalledTimes(1);
-    d.run(); d.run(); d.run();
+  });
+
+  it("folds calls that follow each other into one run once they stop for the window", () => {
+    const work = vi.fn();
+    const d = trailingDebounce(work, 250);
+    d.run();
+    frame();
     expect(work).toHaveBeenCalledTimes(1);
-    vi.advanceTimersByTime(250);
+    // Typing: a call every 70 ms for a second never walks the document between two letters.
+    for (let i = 0; i < 14; i++) { vi.advanceTimersByTime(70); d.run(); }
+    expect(work).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(249);
+    expect(work).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(1);
     expect(work).toHaveBeenCalledTimes(2);
-    // A quiet window ends without a run; the next call is immediate again.
+    // A quiet window ends without a run; the next lone call runs after the next frame again.
     vi.advanceTimersByTime(1000);
     expect(work).toHaveBeenCalledTimes(2);
     d.run();
+    frame();
     expect(work).toHaveBeenCalledTimes(3);
   });
 
-  it("does not run after cancel", () => {
+  it("does not run after cancel, waiting for the frame or for the pause", () => {
     const work = vi.fn();
     const d = trailingDebounce(work, 250);
-    d.run(); d.run();
+    d.run();
+    d.cancel();
+    vi.advanceTimersByTime(1000);
+    expect(work).not.toHaveBeenCalled();
+    d.run(); frame(); d.run();
     d.cancel();
     vi.advanceTimersByTime(1000);
     expect(work).toHaveBeenCalledTimes(1);
