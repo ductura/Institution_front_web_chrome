@@ -61,7 +61,8 @@ describe("N-10 student notes: screen", () => {
     const section = await show({ kind: "ok", notes: [{ ...FAKE_NOTES[0]!, text: "<b>x</b> napomena" }] });
     expect(section.textContent).toContain("5. 11. 2026. u 21:10");
     expect(section.textContent).toContain("<b>x</b> napomena");
-    expect(section.querySelector("b")).toBeNull();
+    // The card's day leaf is a <b> of its own; the note's text must never become one.
+    expect([...section.querySelectorAll("b")].map((b) => b.textContent)).not.toContain("x");
   });
   it("says there are no notes only when the server returned none", async () => {
     expect((await show({ kind: "ok", notes: [] })).textContent).toContain(text.notesEmpty);

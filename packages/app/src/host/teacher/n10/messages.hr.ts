@@ -52,6 +52,6 @@ export const n10Messages = {
   activeLabel: (sessions: string): string => `Zbroj trajanja ${sessions}`,
   pastesMeta: (characters: string): string =>
     `Popisano je svako lijepljenje dulje od ${characters} (prag P-02, postavka fakulteta). Vrijeme je zaokruženo na odsječak zapisa. Bez zbroja.`,
-  gap: (from: string, to: string): string =>
-    `Od verzije ${from} do verzije ${to}. Poslužitelj je primio obje verzije, ali ne i odsječke između njih, pa promjene u tom rasponu nisu zabilježene pojedinačno.`,
+  gap: (from: string, to: string): string => `Od verzije ${from} do verzije ${to}.`,
+  gapWhy: "Poslužitelj je primio obje verzije, ali ne i odsječke između njih, pa promjene u tom rasponu nisu zabilježene pojedinačno.",
 } as const;

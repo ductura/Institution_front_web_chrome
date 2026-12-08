@@ -41,7 +41,7 @@
 .gcount { display: inline-grid; place-items: center; min-inline-size: 20px; block-size: 18px; padding: 0 6px; border-radius: 9px; background: color-mix(in srgb, var(--ink) 7%, transparent); font-size: var(--fs-sm); font-weight: 400; font-variant-numeric: tabular-nums; color: var(--ink-2); }
 .dot { inline-size: 9px; block-size: 9px; border-radius: 50%; background: var(--kc, var(--ink-3)); flex: none; }
 
-.list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; container-type: inline-size; }
 
 /* A glass card tinted from its top corner in the course hue: the leaf, the title and its line, the chevron, the one link. */
 .card {
@@ -145,4 +145,17 @@
   .actions { grid-column: 1 / -1; inline-size: auto; margin-block-start: 10px; }
   .open { min-height: 44px; }
   .details { padding-inline-start: 4px; }
+}
+
+/* A list in a narrow column (a side panel, a summary): one tight row per card, the title in the reading size. */
+@container (max-width: 560px) {
+  .card { grid-template-columns: 36px minmax(0, 1fr) auto; gap: 2px 14px; align-items: center; padding: 10px 14px; }
+  .disc { inline-size: 36px; }
+  .cal { inline-size: 36px; padding-block: 2px; }
+  .cal b { font-size: 20px; }
+  .cal small { font-size: 11px; }
+  .body { gap: 2px; }
+  .title { font-size: var(--fs-md); line-height: 1.35; }
+  .actions { inline-size: auto; justify-items: end; }
+  .actions:empty { display: none; }
 }
