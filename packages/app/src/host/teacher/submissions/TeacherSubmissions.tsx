@@ -112,7 +112,7 @@ function SubmissionCard({ row, student, opening, onOpen, onHistory }: {
         {canOpen(row) ? null : <span>{text.pending}</span>}
       </>}
       action={canOpen(row)
-        ? <Button tone="secondary" busy={opening} aria-label={openLabel(student)} aria-describedby={id} onClick={onOpen}>{text.openShort}</Button>
+        ? <Button tone="secondary" busy={opening} aria-label={openLabel(student)} aria-describedby={id} onClick={onOpen}>{text.open}</Button>
         : undefined}
       tools={onHistory === undefined ? undefined : (
         <Button tone="quiet" aria-label={historyMountText.openFor(student)} onClick={onHistory}>{historyMountText.open}</Button>
