@@ -57,7 +57,8 @@ describe("process summary with event disputes (WEB-1305 in E-8)", () => {
   };
   const MARKS = '[aria-label="Dopune i osporavanja događaja"]';
   const marks = (host: HTMLElement) => [...host.querySelectorAll(`${MARKS} li`)].map((li) => li.textContent?.replace(/^(Dopuna|Osporavanje)/, "") ?? "");
-  const eventText = (host: HTMLElement) => [...host.querySelectorAll(".facts > li, .list > li")].map((li) => li.firstChild?.textContent ?? "");
+  // An event's card: its title and the line under it, without the marks in its foot.
+  const eventText = (host: HTMLElement) => [...host.querySelectorAll("li[data-event]")].map((li) => li.children[1]?.textContent ?? "");
   const gets = (fetchImpl: ReturnType<typeof server>["fetchImpl"]) => fetchImpl.mock.calls.filter(([, init]) => (init?.method ?? "GET") === "GET");
   const posts = (fetchImpl: ReturnType<typeof server>["fetchImpl"]) => fetchImpl.mock.calls.filter(([, init]) => init?.method === "POST");
 
@@ -66,7 +67,7 @@ describe("process summary with event disputes (WEB-1305 in E-8)", () => {
     const host = await mount({ ...base, disputes: { port, documentId: DOC } });
     expect(gets(fetchImpl)).toHaveLength(1);
     expect(String(fetchImpl.mock.calls[0]?.[0])).toBe(`${BASE_URL}/api/v1/works/${DOC}/event-disputes`);
-    const pastes = [...host.querySelectorAll(".list > li")];
+    const pastes = [...host.querySelectorAll('li[data-event^="pastes/"]')];
     expect(pastes).toHaveLength(2);
     expect(pastes[0]?.textContent).not.toContain(MARK.text);
     expect(pastes[1]?.textContent).toContain(MARK.text);
@@ -104,7 +105,7 @@ describe("process summary with event disputes (WEB-1305 in E-8)", () => {
     expect(posts(fetchImpl)).toHaveLength(1);
     expect(JSON.parse(String(posts(fetchImpl)[0]?.[1]?.body))).toEqual({ eventId: "sessions/0", kind: "dispute", text: "Izmišljeno: sesija je bila kraća." });
     expect(marks(host)).toEqual(["Izmišljeno: sesija je bila kraća."]);
-    expect(host.querySelector(".facts > li")?.querySelector(MARKS)?.textContent).toContain("Izmišljeno: sesija je bila kraća.");
+    expect(host.querySelector('li[data-event="sessions/0"]')?.querySelector(MARKS)?.textContent).toContain("Izmišljeno: sesija je bila kraća.");
     expect(gets(fetchImpl)).toHaveLength(1);
   });
 

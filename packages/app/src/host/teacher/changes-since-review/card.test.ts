@@ -77,8 +77,11 @@ describe("ChangesSinceReview card (WEB-1704)", () => {
     expect(table.querySelector("th")?.rowSpan).toBe(2);
     expect(table.querySelector("th")?.style.color).toBe("rgb(255, 255, 255)");
     expect([...table.querySelectorAll("td")].map((cell) => cell.textContent)).toEqual(["Broj"]);
-    expect(host!.textContent).toContain("Premješteno: Bez naslova poglavlja, mjesto 1 → Metoda, mjesto 3");
-    expect(host!.textContent).toContain("Izmijenjeno: Nalazi, mjesto 5 → Nalazi, mjesto 5");
+    // DIZ-KARTICE-PROMJENE: each move is a card, its kind as the title and the two places under it.
+    expect([...host!.querySelectorAll('ul[aria-label="Premještaji i izmjene"] > li')].map((card) => card.textContent)).toEqual([
+      "PremještenoBez naslova poglavlja, mjesto 1 → Metoda, mjesto 3",
+      "IzmijenjenoNalazi, mjesto 5 → Nalazi, mjesto 5",
+    ]);
   });
 
   it("does not promise a full text when the server does not have a submitted round", async () => {

@@ -18,7 +18,7 @@ import { useHost } from "../../context";
 import { courseSlot } from "../home/desk";
 import { protoDateTime, protoToday } from "../home/format";
 import { leafOf, timeLabels } from "../home/taskCard";
-import { hoursLabel, numberHr, pointsTotal, readCourseLiterature, readCoursePage, thresholdLabel, whenLabel, type CourseAssignment, type CourseHeader, type CoursePageCall, type CoursePageRead, type LiteratureCall, type LiteratureItem, type PassingRules } from "./courseRead";
+import { hoursLabel, numberHr, pointsTotal, readCourseLiterature, readCoursePage, thresholdLabel, whenLabel, type CourseAssignment, type CourseHeader, type CoursePageCall, type CoursePageRead, type LiteratureCall, type LiteratureItem, type PassingElement, type PassingRules } from "./courseRead";
 import { coursesText, coursePageText as t } from "./messages.hr";
 import { daysUntil, isNearDays, yearLabel } from "./model";
 import own from "./courses.module.css";
@@ -114,9 +114,32 @@ function Tasks({ assignments, slot, now }: { assignments: CourseAssignment[]; sl
   );
 }
 
-function Passing({ rules }: { rules: PassingRules }) {
+/**
+ * Daniel 8. 12. (DIZ-KARTICE-KOLEGIJ-STUDENT): each element of the check is a card in the course's hue, its date on
+ * the leaf; points, share, threshold and the week on the line under the name. The sum and the pass mark follow the
+ * cards. Literature and links stay plain lines, as the undated facts of the process summary do.
+ */
+function ElementCard({ e, slot }: { e: PassingElement; slot: number }) {
+  // The leaf is hidden from screen readers, so they hear the whole label (week and date) in place of the week alone.
+  const full = whenLabel(e);
+  const seen = e.date === null ? full : e.week === null ? null : t.week.replace("{n}", String(e.week));
+  const when = seen === full ? <span>{full}</span>
+    : <>{seen === null ? null : <span aria-hidden="true">{seen}</span>}<span className="visually-hidden">{full}</span></>;
+  return (
+    <TaskCard as="li" slot={slot} leaf={e.date === null ? null : leafOf(`${e.date}T12:00:00Z`)} title={e.name ?? t.element}
+      meta={<>
+        {e.points === null ? null : <span>{t.pointsOf.replace("{v}", numberHr(e.points))}</span>}
+        {e.sharePercent === null ? null : <span>{t.shareOf.replace("{v}", `${numberHr(e.sharePercent)} %`)}</span>}
+        <span>{t.thresholdOf.replace("{v}", e.threshold === null ? t.noThreshold : thresholdLabel(e.threshold))}</span>
+        {full === null ? null : when}
+      </>}
+    />
+  );
+}
+
+function Passing({ rules, slot }: { rules: PassingRules; slot: number }) {
   const total = pointsTotal(rules.elements);
-  const showShare = rules.elements.some((e) => e.sharePercent !== null);
+  const sum = [total === null ? null : `${t.total} ${numberHr(total)}`, rules.passThreshold === null ? null : t.toPass.replace("{v}", thresholdLabel(rules.passThreshold))].filter((x): x is string => x !== null);
   const who = rules.enteredByRole === null ? null : t.enteredBy[rules.enteredByRole];
   const when = rules.enteredAt === null ? "" : dayOf(rules.enteredAt);
   const entered = who === null ? null : when === "" ? t.entered.replace("{who}", who) : t.enteredAt.replace("{who}", who).replace("{when}", when);
@@ -131,40 +154,10 @@ function Passing({ rules }: { rules: PassingRules }) {
         {entered === null ? null : <span className={page.muted}>{entered}</span>}
       </div>
       {rules.elements.length === 0 ? null : (
-        <div className={page.scroll} role="region" aria-labelledby="kolegij-elementi" tabIndex={0}>
-          <table className={page.table}>
-            <caption id="kolegij-elementi">{t.elements}</caption>
-            <thead>
-              <tr>
-                <th scope="col">{t.element}</th><th scope="col">{t.points}</th>
-                {showShare ? <th scope="col">{t.share}</th> : null}
-                <th scope="col">{t.threshold}</th><th scope="col">{t.when}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rules.elements.map((e, i) => (
-                <tr key={i}>
-                  <td>{e.name ?? ""}</td>
-                  <td>{e.points === null ? "" : numberHr(e.points)}</td>
-                  {showShare ? <td>{e.sharePercent === null ? "" : `${numberHr(e.sharePercent)} %`}</td> : null}
-                  <td>{e.threshold === null ? t.noThreshold : thresholdLabel(e.threshold)}</td>
-                  <td>{whenLabel(e) ?? ""}</td>
-                </tr>
-              ))}
-            </tbody>
-            {total === null && rules.passThreshold === null ? null : (
-              <tfoot>
-                <tr>
-                  <td>{t.total}</td>
-                  <td>{total === null ? "" : numberHr(total)}</td>
-                  {showShare ? <td /> : null}
-                  <td>{rules.passThreshold === null ? "" : t.toPass.replace("{v}", thresholdLabel(rules.passThreshold))}</td>
-                  <td />
-                </tr>
-              </tfoot>
-            )}
-          </table>
-        </div>
+        <>
+          <TaskCardList label={t.elements}>{rules.elements.map((e, i) => <ElementCard key={i} e={e} slot={slot} />)}</TaskCardList>
+          {sum.length === 0 ? null : <p className={page.sum}>{sum.join(", ")}</p>}
+        </>
       )}
       {rules.elements.length === 0 && rules.passThreshold !== null ? <p className={own.note}>{t.toPass.replace("{v}", thresholdLabel(rules.passThreshold))}</p> : null}
       {terms.length === 0 && rules.gradeScale.length === 0 ? null : (
@@ -253,6 +246,7 @@ export function CoursePage({ courseId }: { courseId: string }) {
   const ready = read !== null && read.kind === "ready" ? read.page : null;
   const literature = useLiterature(courseId, ready !== null);
   const now = new Date();
+  const slot = ready === null ? 0 : courseSlot(ready.course.name);
   return (
     <PageFrame title={ready?.course.name ?? t.title} back={{ href: appHref(base, "/zadaci/kolegiji"), label: t.back }}>
       {read === null ? <PageState kind="loading" label={coursesText.loading} /> : null}
@@ -268,8 +262,8 @@ export function CoursePage({ courseId }: { courseId: string }) {
       {ready === null ? null : (
         <>
           <Header c={ready.course} />
-          <Tasks assignments={ready.assignments} slot={courseSlot(ready.course.name)} now={now} />
-          {ready.passingRules === null ? <PassingEmpty /> : <Passing rules={ready.passingRules} />}
+          <Tasks assignments={ready.assignments} slot={slot} now={now} />
+          {ready.passingRules === null ? <PassingEmpty /> : <Passing rules={ready.passingRules} slot={slot} />}
           <Reading literature={literature} links={ready.course.links} />
         </>
       )}

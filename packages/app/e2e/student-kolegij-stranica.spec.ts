@@ -72,11 +72,14 @@ test("Stranica kolegija: the list opens the course page with its header, tasks, 
   await axe(page);
 });
 
-test("Stranica kolegija: on a phone the table scrolls in its own region and the page passes axe", async ({ page }) => {
+// DIZ-KARTICE-KOLEGIJ-STUDENT: the elements are a list of cards; on a phone each card stays in the page's width.
+test("Stranica kolegija: on a phone the elements are cards within the page and the page passes axe", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await session(page);
   await page.goto(`/aplikacija/zadaci/kolegiji/${COURSE}`);
-  await expect(page.getByRole("region", { name: "Elementi provjere" })).toBeVisible();
+  const elements = page.getByRole("list", { name: "Elementi provjere" });
+  await expect(elements).toBeVisible();
+  await expect(elements.getByRole("listitem")).toHaveCount(2);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await axe(page);
 });
