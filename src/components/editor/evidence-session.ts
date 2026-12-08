@@ -35,7 +35,8 @@ import type {
 } from "@/domain/sync/journal-types";
 import { restoreSyncState } from "@/domain/sync/restore";
 import type { SyncState } from "@/domain/sync/states";
-import { CaptureError, EvidenceRecorder, type BuiltSegment, type MainThreadPause, NO_OBSERVATION, recordWithSource, type SourceObservation } from "@/editor";
+import { CaptureError, EvidenceRecorder, type BuiltSegment, NO_OBSERVATION, recordWithSource, type SourceObservation } from "@/editor";
+import type { MainThreadPause } from "../../../packages/editor-core/src/editor/main-thread-pause";
 import type { EvidenceSource } from "@/domain/forensics/evidence-segment-v2";
 import { verifyWorkOpening, type VerifiedWorkOpening } from "@/domain/serverSync/work-opening";
 import type { AtomicDexieJournal } from "@/lib/journal/atomic-dexie-journal";

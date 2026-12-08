@@ -16,7 +16,6 @@ export * from "./interop";
 export * from "./interop-v2";
 export * from "./interop-v3";
 export * from "./interop-v4";
-export * from "./main-thread-pause";
 export * from "./extensions-v4";
 export { FOOTNOTE, CROSS_REFERENCE, CitationV3, Footnote, CrossReference } from "./atoms-v3";
 export * from "./outline";
