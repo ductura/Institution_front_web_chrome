@@ -7,16 +7,24 @@ const read = (name: string) => readFileSync(join(__dirname, name), "utf8");
 
 it("Pocetak and Counters read the document through useSettledValue", () => {
   const group = read("PregledGroup.tsx");
-  const home = group.slice(group.indexOf("function Pocetak("));
-  expect(home).toContain("useSettledValue(doc, ANALYSIS_REST_MS)");
+  const pocetak = group.indexOf("function Pocetak(");
+  expect(pocetak).toBeGreaterThan(0);
+  const home = group.slice(pocetak);
+  // PERF-7-ISPRAVAK: the tools of the first screen moved to HomeTools, which settles the text with its cursor and work.
+  expect(home).toContain("<HomeTools doc={doc} from={from} wholeWork={wholeWork} documentId={documentId} restMs={ANALYSIS_REST_MS}");
   expect(home).not.toMatch(/quotations\(doc,|repeatedWords\(doc,/);
+  const tools = read("HomeTools.tsx");
+  expect(tools).toContain("useSettledValue(placed, restMs)");
+  expect(tools).toContain("const placed = useMemo(() => ({ doc, from, documentId }), [doc, documentId]);");
   expect(group).toContain("useSettledValue(live, ANALYSIS_REST_MS)");
 });
 
-it("PERF-7: Pocetak counts one step per task, not every tool in one memo", () => {
+it("PERF-7: the first screen counts one step per task, not every tool in one memo", () => {
+  const tools = read("HomeTools.tsx");
+  expect(tools).toContain("useHomeTools(HOME_STEPS, settled.doc, counted, settled.documentId)");
+  expect(tools).not.toMatch(/quotations\(|repeatedWords\(|consistency\(|sentenceStarts\(|numbersWithoutSource\(/);
   const group = read("PregledGroup.tsx");
-  const home = group.slice(group.indexOf("function Pocetak("), group.indexOf("function Pocetak(") + 1500);
-  expect(home).toContain("useHomeTools(HOME_STEPS, settled, scope)");
+  const home = group.slice(group.indexOf("function Pocetak("));
   expect(home).not.toMatch(/quotations\(settled|repeatedWords\(settled|consistency\(settled/);
 });
 

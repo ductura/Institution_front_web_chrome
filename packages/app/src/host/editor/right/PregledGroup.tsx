@@ -31,7 +31,7 @@ import { countersHr as c, pregledHr as t, thousands } from "./messages.hr";
 import { consistency, nextUse, numbersWithoutSource, quotations, repeatedWords, seams, sentenceStarts } from "./pregled-tools";
 import nacrt from "./Nacrt.module.css";
 import { useSettledValue, ViewShownContext } from "./use-settled-value";
-import { HOME_STEPS, useHomeTools } from "./home-tools";
+import { HomeRow, HomeTools } from "./HomeTools";
 import {
   abbreviations, addTerm, chapterAt, chapterScope, rangeStanding, scopeAndWholeCounts, frequentWords, listenText, loadTerms, nextTermPlace, outlineRows, removeTerm, saveTerms, termCounts,
   WHOLE, MAX_DEFINITION_LENGTH, MAX_TERM_LENGTH, type PregledScope, type Term, type TermStorage,
@@ -93,7 +93,7 @@ export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds
         {here >= 0 && !wholeWork && <p className="rpwhere" data-scope-where="">{doc.chapters[here]!.number} {doc.chapters[here]!.title}</p>}
       </>}
       {uputeCard}
-      {view === "pocetak" && <Pocetak doc={doc} scope={scope} onOpen={setView} wordRange={wordRange} />}
+      {view === "pocetak" && <Pocetak doc={doc} from={snapshot.from} wholeWork={wholeWork} documentId={documentId} onOpen={setView} wordRange={wordRange} />}
       {view === "nacrt" && <Nacrt editor={editor} doc={doc} scope={scope} />}
       {view === "pojmovnik" && <Pojmovnik editor={editor} doc={doc} scope={scope} workId={documentId} />}
       {view === "savovi" && <Savovi editor={editor} doc={doc} scope={scope} />}
@@ -457,30 +457,12 @@ function Counters({ doc: live, scope, wordRange }: { doc: ReviewDoc; scope: Preg
  * found something, with the count, "U redu" folds the ones that found nothing, "Za čitanje" lists the reading views.
  * Counts come from the same functions the sub views use; nothing is sent anywhere.
  */
-function Pocetak({ doc, scope, onOpen, wordRange }: { doc: ReviewDoc; scope: PregledScope; onOpen: (view: View) => void; wordRange: { readonly min: number | null; readonly max: number | null } | null }) {
-  // The counts walk the whole work: they read it once it rests, not per keystroke (PERF-4).
-  const settled = useSettledValue(doc, ANALYSIS_REST_MS);
-  // PERF-7: one count per task, so no single step of the read holds the keyboard for long.
-  const tools = useHomeTools(HOME_STEPS, settled, scope);
-  const found = tools.filter(([, n]) => n > 0);
-  const clear = tools.filter(([, n]) => n === 0);
-  const item = (id: View, n: number | null, note?: string) => (
-    <li key={id}>
-      {/* The prototype's `.r2tool` row: the state circle, the title with its note, the count at the right. */}
-      <button type="button" data-home-tool={id} data-bare="" className="r2tool" onClick={() => onOpen(id)}>
-        <span className={`s ${n ? "warn" : n === 0 ? "ok" : "dot"}`} aria-hidden="true">{n ? "!" : n === 0 ? "✓" : ""}</span>
-        <span className="r2tl"><b>{t[id as "nacrt"]}</b>{note ? <small>{note}</small> : null}</span>
-        <i>{n ? n : n === 0 ? t.homeOkState : ""}</i>
-      </button>
-    </li>
-  );
+function Pocetak({ doc, from, wholeWork, documentId, onOpen, wordRange }: { doc: ReviewDoc; from: number; wholeWork: boolean; documentId: string; onOpen: (view: View) => void; wordRange: { readonly min: number | null; readonly max: number | null } | null }) {
   return (
     <div data-pregled-home="">
-      <h3>{t.homeWork}</h3>
-      {found.length === 0 ? <p>{t.homeNone}</p> : <ul>{found.map(([id, n]) => item(id, n))}</ul>}
-      {clear.length > 0 && <details><summary>{t.homeOk(clear.length)}</summary><ul>{clear.map(([id, n]) => item(id, n))}</ul></details>}
+      <HomeTools doc={doc} from={from} wholeWork={wholeWork} documentId={documentId} restMs={ANALYSIS_REST_MS} onOpen={onOpen} />
       <h3>{t.homeRead}</h3>
-      <ul>{(["nacrt", "savovi", "pojmovnik"] as const).map((id) => item(id, null, t.homeReadNote[id]))}</ul>
+      <ul>{(["nacrt", "savovi", "pojmovnik"] as const).map((id) => <HomeRow key={id} id={id} n={null} note={t.homeReadNote[id]} onOpen={onOpen} />)}</ul>
       <ChangesSinceSend />
       <WorkDigestButton doc={doc} wordRange={wordRange} />
     </div>
