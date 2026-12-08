@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Button, Dialog, Select } from "@ductura/ui";
+import { Button, Dialog, Select, TaskCard, TaskCardLink, TaskCardList } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { useHost } from "../../context";
@@ -19,6 +19,7 @@ import { signInWhenSignedOut } from "./port";
 import { groupPath } from "../group-overview/model";
 import { groupOverviewMessages as groupText } from "../group-overview/messages.hr";
 import CourseAssistantCard from "../course-assistant/CourseAssistantCard";
+import { courseSlot } from "../../student/home/desk";
 import type { CourseAssistantPort } from "../course-assistant/port";
 
 /**
@@ -82,6 +83,8 @@ export default function CourseStudents({ courseId, port = unavailablePort, assis
   const title = data?.courseName ? text.courseTitle(data.courseName) : text.title;
   const options = data === null ? [] : groupOptions(data.students);
   const shown = data === null ? [] : listedStudents(data.students, options.some((o) => o.value === group) ? group : "", state, order);
+  // Every student of the course in the course's hue, as on the student's own cards.
+  const slot = courseSlot(data?.courseName ?? "");
   const teacherRead: TeacherRead<RosterData> | null = read === null ? null : read.kind === "ready" ? { kind: "ready", value: read.data } : { kind: read.kind };
 
   const assistantCard = assistant === undefined ? null : <CourseAssistantCard courseId={courseId} port={assistant} onSignedOut={() => signInWhenSignedOut({ kind: "signedOut" }, base, courseId)} />;
@@ -102,15 +105,13 @@ export default function CourseStudents({ courseId, port = unavailablePort, assis
   const removedSection = removed.length === 0 ? null : (
     <section aria-label={text.removedHeading} data-testid="n04-removed">
         <h3>{text.removedHeading}</h3>
-        <ul className="list" role="list">
+        <TaskCardList>
           {removed.map((r) => (
-            <li key={r.studentId} className="item">
-              <span className="title">{r.name}</span>
-              <Button tone="secondary" size="small" disabled={working}
-                onClick={() => setAsk({ op: "return", studentId: r.studentId, name: r.name })}>{text.allowReturn}</Button>
-            </li>
+            <TaskCard key={r.studentId} as="li" slot={slot} title={r.name}
+              tools={<Button tone="secondary" size="small" disabled={working}
+                onClick={() => setAsk({ op: "return", studentId: r.studentId, name: r.name })}>{text.allowReturn}</Button>} />
           ))}
-        </ul>
+        </TaskCardList>
       </section>
   );
 
@@ -149,33 +150,35 @@ export default function CourseStudents({ courseId, port = unavailablePort, assis
             ? <p className="note" role="status" data-testid="n04-change">{changeLine(done.op, done.outcome)}</p>
             : <p className="note" role="alert" data-testid="n04-change">{changeLine(done.op, done.outcome)}</p>)}
           {shown.length === 0 && <p className="note" role="status">{text.noMatch}</p>}
-          <ul className="list" role="list">
-            {shown.map((student) => (
-              <li key={student.studentId} className="item" data-testid="n04-student">
-                <span className="title">{student.name ?? text.noName}{student.group ? `, ${student.group}` : ""}</span>
-                {student.works.length === 0 && <span className="note">{text.noWorks}</span>}
-                {student.works.map((work) => {
-                  const waits = revisionLine(work);
-                  const extended = extensionLine(work);
-                  return <span key={work.assignmentId} className="note" data-testid="n04-work">{workLabel(work)}: {stateLine(work)}.{extended === null ? "" : ` ${extended}`}{waits === null ? "" : ` ${waits}`}</span>;
-                })}
-                {port.change !== undefined && (
-                  <span className="acts">
-                    <Button tone="secondary" size="small" disabled={working}
-                      onClick={() => setAsk({ op: "remove", studentId: student.studentId, name: student.name ?? text.noName })}>{text.remove}</Button>
-                    <Button tone="secondary" size="small" disabled={working}
-                      onClick={() => setAsk({ op: "return", studentId: student.studentId, name: student.name ?? text.noName })}>{text.allowReturn}</Button>
-                  </span>
-                )}
-                {student.works.map((work) => {
-                  const doc = seminarDocumentId(work);
-                  return doc === null ? null : (
-                    <a key={`l-${work.assignmentId}`} className="rowlink" href={appHref(base, `/nastavnik/rad/${encodeURIComponent(doc)}`)}>{text.openSeminar}</a>
-                  );
-                })}
-              </li>
-            ))}
-          </ul>
+          <TaskCardList>
+            {shown.map((student) => {
+              const name = student.name ?? text.noName;
+              const docs = student.works.map(seminarDocumentId).filter((doc): doc is string => doc !== null);
+              // One student, one card: the name and group, each work's state in words, the seminar paper to
+              // open, and the removal and the return behind the chevron (DIZ-KARTICE-STUDENTI).
+              return (
+                <TaskCard key={student.studentId} as="li" slot={slot} marks={{ "data-testid": "n04-student" }}
+                  title={<span className="title">{name}{student.group ? `, ${student.group}` : ""}</span>}
+                  meta={student.works.length === 0 ? <span>{text.noWorks}</span> : student.works.map((work) => {
+                    const waits = revisionLine(work);
+                    const extended = extensionLine(work);
+                    return <span key={work.assignmentId} data-testid="n04-work">{workLabel(work)}: {stateLine(work)}.{extended === null ? "" : ` ${extended}`}{waits === null ? "" : ` ${waits}`}</span>;
+                  })}
+                  action={docs.length === 0 ? null : docs.map((doc, i) => (
+                    <TaskCardLink key={doc} tone={i === 0 ? "primary" : "secondary"} href={appHref(base, `/nastavnik/rad/${encodeURIComponent(doc)}`)}>{text.openSeminar}</TaskCardLink>
+                  ))}
+                  details={port.change === undefined ? undefined : (
+                    <span className="acts">
+                      <Button tone="secondary" size="small" disabled={working}
+                        onClick={() => setAsk({ op: "remove", studentId: student.studentId, name })}>{text.remove}</Button>
+                      <Button tone="secondary" size="small" disabled={working}
+                        onClick={() => setAsk({ op: "return", studentId: student.studentId, name })}>{text.allowReturn}</Button>
+                    </span>
+                  )}
+                  detailsLabel={text.actionsFor(name)} detailsId={`n04-upis-${student.studentId}`} />
+              );
+            })}
+          </TaskCardList>
           {removedSection}
           {assistantCard}
           {dialog}
