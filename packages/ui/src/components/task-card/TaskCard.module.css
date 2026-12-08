@@ -16,7 +16,9 @@
   --gold-ink: #242422;
 }
 
-:global(:root[data-theme="light"]) :is(.card, .gtop) {
+/* The catalog's light sheet is light inside a dark shell, so it takes the light hues too. */
+:global(:root[data-theme="light"]) :is(.card, .gtop),
+:global(.sheet[data-sheet-theme="light"]) :is(.card, .gtop) {
   --k1: oklch(0.46 0.1 285);
   --k2: oklch(0.46 0.1 240);
   --k3: oklch(0.45 0.09 200);

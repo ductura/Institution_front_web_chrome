@@ -38,6 +38,7 @@ import { accessDeniedEntries } from "./access-denied";
 import { portableRecordEntries } from "./portable-record";
 import { studentDataExportEntries } from "./student-data-export";
 import { practiceBadgeEntries } from "./practice-badge";
+import { taskCardEntries } from "./task-card";
 import { rowSectionActionEntries } from "./row-section-action";
 import { submissionStepEntries } from "./submission-step";
 import { formPartsEntries } from "./form-parts";
@@ -308,6 +309,7 @@ export const ENTRIES = {
   ...portableRecordEntries,
   ...studentDataExportEntries,
   ...practiceBadgeEntries,
+  ...taskCardEntries,
   ...rowSectionActionEntries,
   ...submissionStepEntries,
   ...formPartsEntries,
