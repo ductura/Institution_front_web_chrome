@@ -63,8 +63,14 @@ describe("Stranica kolegija", () => {
     expect(course).toHaveBeenCalledWith({ params: { courseId: ID }, query: undefined, body: undefined });
     expect(host.querySelector("h1")?.textContent).toBe(bare.name);
     const text = host.textContent ?? "";
-    for (const s of ["2026./27.", "Zimski semestar", "5,5", "Obvezni", "Izmišljena Nastavnica", "30 P, 15 S", "Osnovni podaci iz ISVU-a", "Predano 1 od 3", "Rok je prošao", "Nastavi pisati", "Kako se polaže", "7. tjedan, 13. 11.", "nema", "50 % za prolaz", "Predan esej.", "izvrstan", "dovoljan", "Izvor: nositelj kolegija"]) expect(text).toContain(s);
-    expect(host.querySelector("tfoot")?.textContent).toContain("50");
+    for (const s of ["2026./27.", "Zimski semestar", "5,5", "Obvezni", "Izmišljena Nastavnica", "30 P, 15 S", "Osnovni podaci iz ISVU-a", "Predano 1 od 3", "Rok je prošao", "Nastavi pisati", "Kako se polaže", "7. tjedan", "nema", "50 % za prolaz", "Predan esej.", "izvrstan", "dovoljan", "Izvor: nositelj kolegija"]) expect(text).toContain(s);
+    // DIZ-KARTICE-KOLEGIJ-STUDENT: each element is a card; the sum and the pass mark follow the cards.
+    const elements = host.querySelector('ul[aria-label="Elementi provjere"]');
+    expect(Array.from(elements?.querySelectorAll(":scope > li") ?? []).map((li) => li.textContent)).toEqual([
+      "13stuPrvi kolokvijBodovi: 30Prag: 157. tjedan",
+      "EsejBodovi: 20Prag: nema",
+    ]);
+    expect(host.textContent).toContain("Ukupno 50, 50 % za prolaz");
     expect(host.querySelector(`a[href="/aplikacija/rad/${T1}"]`)).not.toBeNull();
     expect(host.querySelector(`a[href="/aplikacija/rad/${T2}/predaja/potvrda"]`)).not.toBeNull();
     expect(host.querySelector('a[href="https://merlin.example.invalid/kolegij"]')?.textContent).toBe("Merlin");
@@ -97,7 +103,7 @@ describe("Stranica kolegija", () => {
     ] }));
     const host = await page(ok({ course: full, assignments: [], passingRules: rules }));
     expect(literature).toHaveBeenCalledWith({ params: { courseId: ID }, query: undefined, body: undefined });
-    expect(host.querySelector("caption")?.textContent).toBe("Elementi provjere");
+    expect(host.querySelector('ul[aria-label="Elementi provjere"]')).not.toBeNull();
     const lit = host.querySelector('section[aria-labelledby="kolegij-literatura"]');
     expect(lit?.textContent).toContain("2 naslova");
     expect(Array.from(lit?.querySelectorAll("li") ?? []).map((li) => li.textContent)).toEqual([
