@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, DataTable, Select, TextArea, TextField } from "@ductura/ui";
+import { Button, Select, TaskCard, TaskCardLink, TaskCardList, TextArea, TextField } from "@ductura/ui";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 
@@ -113,21 +113,32 @@ export function N12Consultations({ documentId, workHref, appPath }: {
   return frame(t.title, (
     <>
       {slots}
-      <DataTable caption={t.list} rows={sortRecords(records)} rowKey={(item) => item.id} empty={t.empty} columns={[
-        {
-          id: "date", header: t.date, rowHeader: true,
-          cell: (item) => (
-            <a href={`${workHref}/konzultacije?zapis=${encodeURIComponent(item.id)}`}
-              onClick={(event) => { event.preventDefault(); router.push(recordHref(item.id)); }}>{dateHr(item.heldOn)}</a>
-          ),
-        },
-        { id: "topic", header: t.topic, cell: (item) => item.topic },
-        { id: "version", header: t.version, cell: (item) => revisionLabel(item.revision) },
-      ]} />
+      <TaskCardList label={t.list}>
+        {sortRecords(records).map((item) => (
+          <RecordCard key={item.id} record={item} href={`${workHref}/konzultacije?zapis=${encodeURIComponent(item.id)}`} />
+        ))}
+      </TaskCardList>
       <p className="meta">{t.listNote}</p>
       <div className={styles.acts}><Button onClick={toNew}>{t.new}</Button></div>
     </>
   ));
+}
+
+/**
+ * DIZ-KARTICE-KONZULTACIJE: one record as the app's task card: its date as the title, the topic and the version of
+ * the work on the line under it, and the record as its one link.
+ */
+function RecordCard({ record, href }: { record: ConsultationRecord; href: string }) {
+  const title = recordTitle(dateHr(record.heldOn));
+  const id = `zapis-${record.id}`;
+  return (
+    <TaskCard as="li" title={title} metaId={id}
+      meta={<>
+        <span>{`${t.topic}: ${record.topic}`}</span>
+        <span>{revisionLabel(record.revision)}</span>
+      </>}
+      action={<TaskCardLink href={href} tone="secondary" aria-label={t.openFor(title)} aria-describedby={id}>{t.open}</TaskCardLink>} />
+  );
 }
 
 type Toasts = ReturnType<typeof useTeacherToasts>;
