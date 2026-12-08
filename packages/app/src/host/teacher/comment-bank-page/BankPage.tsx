@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Button, Dialog, SearchField, Select, TextArea, TextField } from "@ductura/ui";
+import { Button, Dialog, SearchField, Select, TaskCard, TaskCardList, TextArea, TextField } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { goToSignIn } from "../../../../../../src/client/api";
@@ -135,26 +135,23 @@ export default function BankPage({ port = unavailablePort, leave }: { port?: Com
               onChange={(e) => setKindFilter(e.target.value === "" ? null : (e.target.value as BankKind))} />
             {all.length === 0 ? <p className="note" data-testid="banka-prazno">{text.empty}</p>
               : shown.length === 0 ? <p className="note" data-testid="banka-nema">{text.noMatch}</p> : (
-                <ul className="list" role="list">
-                  {shown.map((entry) => (
+                <TaskCardList label={text.title}>
+                  {shown.map((entry) => editing === entry.id ? (
                     <li key={entry.id} className={`item ${row.row}`} data-testid="banka-unos">
-                      {editing === entry.id ? (
-                        <EntryForm initial={entry} busy={busy} onSubmit={(input) => void change(entry.id, input)} onCancel={() => setEditing(null)} />
-                      ) : (
-                        <>
-                          <span className={row.text}>
-                            <span className={`title ${row.title}`}>{entry.title}{entry.label === null ? "" : ` (${entry.label})`}</span>
-                            <span className={`note ${row.body}`}>{entry.body}</span>
-                          </span>
-                          <div className={`acts ${row.acts}`}>
-                            <Button tone="secondary" size="small" busy={busy} onClick={() => setEditing(entry.id)}>{text.edit}</Button>
-                            <Button tone="secondary" size="small" busy={busy} onClick={() => setConfirming(entry)}>{text.remove}</Button>
-                          </div>
-                        </>
-                      )}
+                      <EntryForm initial={entry} busy={busy} onSubmit={(input) => void change(entry.id, input)} onCancel={() => setEditing(null)} />
                     </li>
+                  ) : (
+                    // Each kind in its own hue, as each course on the student's cards; the text is the title.
+                    <TaskCard key={entry.id} as="li" slot={BANK_KINDS.indexOf(entry.kind)} marks={{ "data-testid": "banka-unos" }}
+                      title={<span data-testid="banka-tekst">{entry.body}</span>} meta={text.kindLine(entry.title, entry.label)}
+                      action={(
+                        <>
+                          <Button tone="secondary" size="small" busy={busy} onClick={() => setEditing(entry.id)}>{text.edit}</Button>
+                          <Button tone="secondary" size="small" busy={busy} onClick={() => setConfirming(entry)}>{text.remove}</Button>
+                        </>
+                      )} />
                   ))}
-                </ul>
+                </TaskCardList>
               )}
             {editing === "new" ? <EntryForm initial={null} busy={busy} onSubmit={(input) => void add(input)} onCancel={() => setEditing(null)} />
               : bankHasRoom(all) ? <Button busy={busy} onClick={() => setEditing("new")}>{text.add}</Button>
