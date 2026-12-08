@@ -2,6 +2,7 @@
 import axe from "axe-core";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { uiMessagesEn, uiMessagesHr } from "../../i18n/catalogue";
@@ -37,25 +38,40 @@ afterEach(() => {
   listeners.clear();
 });
 
-function mount(props: Partial<SideShellProps> = {}) {
-  host = document.createElement("div");
-  document.body.append(host);
-  // jsdom does not navigate; the shell's own click handling still runs.
-  host.addEventListener("click", (event) => event.preventDefault());
-  root = createRoot(host);
-  act(() => root!.render(
+function shell(props: Partial<SideShellProps> = {}) {
+  return (
     <SideShell role="student" name="Ductura" homeHref="/zadaci" homeLabel={uiMessagesHr.sideShell.home.student}
       sideLabel="Bočna navigacija" navLabel="Radni prostor" items={ITEMS} current="/zadaci"
       menuLabel={uiMessagesHr.sideShell.menu} themeLabel="Promijeni svijetlu ili tamnu temu"
       links={[{ href: "/kako-radi", label: "Kako Ductura radi" }]}
       account={<button type="button">Odjava</button>} {...props}>
       <h1>Vaš studentski prostor</h1>
-    </SideShell>,
-  ));
+    </SideShell>
+  );
+}
+
+/** The first paint, before the shell knows its mode: what a phone without JavaScript keeps. */
+function firstPaint(props: Partial<SideShellProps> = {}) {
+  const at = document.createElement("div");
+  at.innerHTML = renderToStaticMarkup(shell(props));
+  return at;
+}
+
+function mount(props: Partial<SideShellProps> = {}) {
+  host = document.createElement("div");
+  document.body.append(host);
+  // jsdom does not navigate; the shell's own click handling still runs.
+  host.addEventListener("click", (event) => event.preventDefault());
+  root = createRoot(host);
+  act(() => root!.render(shell(props)));
   const side = host.querySelector("aside")!;
   const menu = [...host.querySelectorAll("button")].find((b) => b.textContent === "Izbornik")!;
   return { side, menu };
 }
+
+// DIZ-TRAKA-TABLET (Daniel 8. 12.): the phone has the rail's avatar and its menu too, so these find them in either mode.
+const accountButton = () => [...host.querySelectorAll<HTMLButtonElement>("aside button[aria-controls]")].find((b) => b.textContent !== "Izbornik" && b.closest("nav") === null)!;
+const themeRow = () => [...host.querySelectorAll<HTMLButtonElement>("aside button")].find((b) => b.textContent?.startsWith("Tema"));
 
 describe("SideShell (the prototypes' shell, VIZ-0)", () => {
   it("has the prototype's parts: the D mark home, the navigation with the current page, the foot and the main", () => {
@@ -69,7 +85,7 @@ describe("SideShell (the prototypes' shell, VIZ-0)", () => {
     expect(nav.getAttribute("aria-label")).toBe("Radni prostor");
     expect([...nav.querySelectorAll("a")].map((a) => a.textContent)).toEqual(["Moji zadaci", "Moji kolegiji", "Upis u kolegij"]);
     expect(nav.querySelector('[aria-current="page"]')?.textContent).toBe("Moji zadaci");
-    expect(side.querySelector('button[title="Promijeni svijetlu ili tamnu temu"]')?.textContent).toBe("Tema: tamna");
+    expect(themeRow()?.textContent).toBe("Tema: tamna");
     expect(host.querySelector("main#sadrzaj")?.getAttribute("tabindex")).toBe("-1");
     expect(host.querySelector("[data-shell-role]")?.getAttribute("data-shell-role")).toBe("student");
   });
@@ -89,9 +105,11 @@ describe("SideShell (the prototypes' shell, VIZ-0)", () => {
     expect(asked).toHaveBeenCalledOnce();
   });
 
-  it("shows the institution's name in the foot when there is one", () => {
-    mount({ context: "Izmišljeni fakultet" });
-    expect(host.querySelector("aside p")?.textContent).toBe("Izmišljeni fakultet");
+  it("shows the institution's name under the person in the account menu when there is one", () => {
+    mount({ context: "Izmišljeni fakultet", person: { name: "Ana Ivić", role: "Student" } });
+    act(() => accountButton().click());
+    const menu = host.querySelector<HTMLElement>(`#${CSS.escape(accountButton().getAttribute("aria-controls")!)}`)!;
+    expect(menu.firstElementChild?.textContent).toContain("Izmišljeni fakultet");
   });
 
   it("marks the teacher's frame, which the tokens widen (prototype.css)", () => {
@@ -111,16 +129,26 @@ describe("SideShell (the prototypes' shell, VIZ-0)", () => {
     expect(document.activeElement).toBe(menu);
   });
 
-  it("names the person in the drawer and reads the page's theme when it opens", () => {
+  it("names the person at the drawer's foot and reads the page's theme when the account menu opens", () => {
     document.documentElement.setAttribute("data-theme", "light");
     const { side, menu } = mount({ person: { name: "Ana Ivić", role: "Student" } });
     act(() => menu.click());
-    expect(side.textContent).toContain("Ana IvićStudent");
-    expect(side.querySelector('button[title="Promijeni svijetlu ili tamnu temu"]')?.textContent).toBe("Tema: svijetla");
+    expect(accountButton().textContent).toContain("Ana IvićStudent");
+    expect(side.querySelector("nav")?.compareDocumentPosition(accountButton())).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    act(() => accountButton().click());
+    expect(themeRow()?.textContent).toBe("Tema: svijetla");
     document.documentElement.removeAttribute("data-theme");
   });
 
-  it("following a link closes it, and so does a window that grows to 768 px", () => {
+  it("closes the account menu when Izbornik opens or closes the drawer", () => {
+    const { menu } = mount({ person: { name: "Ana Ivić", role: "Student" } });
+    act(() => accountButton().click());
+    expect(accountButton().getAttribute("aria-expanded")).toBe("true");
+    act(() => menu.click());
+    expect(accountButton().getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("following a link closes it, and so does a window that grows to 641 px", () => {
     const { side, menu } = mount();
     act(() => menu.click());
     act(() => side.querySelectorAll("nav a")[1]!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })));
@@ -132,9 +160,9 @@ describe("SideShell (the prototypes' shell, VIZ-0)", () => {
   });
 
   it("the theme button flips the theme on <html>", () => {
-    const { side } = mount();
+    mount();
     document.documentElement.setAttribute("data-theme", "dark");
-    act(() => side.querySelector<HTMLButtonElement>('button[title^="Promijeni"]')!.click());
+    act(() => themeRow()!.click());
     expect(document.documentElement.getAttribute("data-theme")).toBe("light");
   });
 
@@ -247,7 +275,7 @@ describe("VIZ-TRAKA-STAKLO: the left glass rail", () => {
   it("a tablet always starts narrow and keeps nothing", () => {
     window.localStorage.setItem("ductura-traka", JSON.stringify({ w: 300, siroka: true }));
     window.matchMedia = vi.fn((query: string) => ({
-      matches: query.includes("768"),
+      matches: query.includes("641"),
       addEventListener: () => undefined,
       removeEventListener: () => undefined,
     })) as unknown as typeof window.matchMedia;
@@ -565,16 +593,15 @@ describe("VIZ-TRAKA-VAL-A: header, group, badge, avatar menu, hint and marks", (
     expect(menu.lastElementChild?.textContent).toBe("Odjava");
   });
 
-  it("puts the profile first among the phone's quiet links and gives Odjava no menu class there", () => {
-    wide = false;
+  it("puts the profile first among the first paint's quiet links and gives Odjava no menu class there", () => {
     const account = vi.fn((className: string | undefined) => <button type="button" className={className}>Odjava</button>);
-    mount({ profile: { href: "/profil", label: "Postavke profila" }, account });
-    const quiet = [...host.querySelectorAll<HTMLAnchorElement>("aside a")].filter((a) => a.textContent === "Postavke profila" || a.textContent === "Kako Ductura radi");
+    const at = firstPaint({ profile: { href: "/profil", label: "Postavke profila" }, account });
+    const quiet = [...at.querySelectorAll<HTMLAnchorElement>("aside a")].filter((a) => a.textContent === "Postavke profila" || a.textContent === "Kako Ductura radi");
     expect(quiet.map((a) => a.textContent)).toEqual(["Postavke profila", "Kako Ductura radi"]);
     expect(account).toHaveBeenLastCalledWith(undefined, null);
   });
 
-  it("takes the institution, the links and Odjava out of the foot on the rail; the phone keeps them", () => {
+  it("takes the institution, the links and Odjava out of the foot on the rail and the phone; the first paint keeps them", () => {
     mount({ context: "Izmišljeni fakultet" });
     expect(host.querySelector('button[title^="Promijeni"]')).toBeNull();
     expect(side().querySelector(".izb, [role='group'] a")?.textContent).toBe("Kako Ductura radi");
@@ -582,7 +609,11 @@ describe("VIZ-TRAKA-VAL-A: header, group, badge, avatar menu, hint and marks", (
     act(() => root!.unmount());
     host.remove();
     mount({ context: "Izmišljeni fakultet" });
-    expect(host.querySelector('button[title^="Promijeni"]')).not.toBeNull();
+    expect(host.querySelector('button[title^="Promijeni"]')).toBeNull();
+    expect(side().querySelector("[role='group'] a")?.textContent).toBe("Kako Ductura radi");
+    const at = firstPaint({ context: "Izmišljeni fakultet" });
+    expect(at.querySelector('button[title^="Promijeni"]')).not.toBeNull();
+    expect(at.querySelector("aside p")?.textContent).toBe("Izmišljeni fakultet");
   });
 
   it("shows the handle's hint after half a second at rest, not before, and the marks while dragging", () => {

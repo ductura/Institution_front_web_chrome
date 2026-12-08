@@ -154,6 +154,7 @@ test("on a narrow screen the settings link closes the navigation drawer", async 
   await fakeServer(page, fake);
   await page.goto("/aplikacija/zadaci");
   await page.getByRole("button", { name: "Izbornik" }).click();
+  await openAccountMenu(page);
   await page.getByRole("link", { name: "Postavke profila" }).click();
   await expect(page).toHaveURL(/\/aplikacija\/profil$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Postavke profila");

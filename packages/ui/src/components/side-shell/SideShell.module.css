@@ -1,7 +1,7 @@
 /*
  * The prototypes' shell (VIZ-0) as the left glass rail (VIZ-TRAKA-STAKLO, koncepti/staklo-2/traka.html).
- * From 1100 px a rail of 64 / 232 / 300 px with a handle; from 768 px a narrow rail that opens over the
- * page; below 768 px one row at the top whose "Izbornik" opens a drawer.
+ * From 1100 px a rail of 64 / 232 / 300 px with a handle; from 641 px a narrow rail that opens over the
+ * page; up to 640 px one row at the top whose "Izbornik" opens a drawer.
  *
  * Before the page has mounted the width comes from the media queries below; afterwards the shell carries
  * `data-ready`, `data-wide` and the inline --side-w / --rail-w, which take over. The rail itself has
@@ -48,7 +48,7 @@
 }
 
 /* The narrow rail, from the media query before the page has mounted and from `data-wide` after it. */
-@media (min-width: 768px) and (max-width: 1099.98px) {
+@media (min-width: 641px) and (max-width: 1099.98px) {
   .shell:not([data-wide]) {
     --side-w: 64px;
     --lab-max: 0;
@@ -254,6 +254,11 @@ button.brand {
 
 .menu:hover {
   background: var(--hover);
+}
+
+.menuIcon {
+  display: block;
+  flex: none;
 }
 
 /* VIZ-MOB-TRAKA-1: the page's row (back link and title) is only shown at 640 px and below. */
@@ -1417,7 +1422,7 @@ button.brand {
   min-width: 0;
 }
 
-@media (max-width: 767.98px) {
+@media (max-width: 640.98px) {
   .shell {
     --side-w: 0px;
     grid-template-columns: minmax(0, 1fr);
@@ -1464,8 +1469,75 @@ button.brand {
     font-size: var(--fs-title-sm);
   }
 
+  /*
+   * DIZ-TRAKA-TABLET (Daniel 8. 12.): the closed bar is one row: the menu's three lines and the brand on
+   * the left, the bell and the person's face on the right. The brand takes only its own width, not the rail's.
+   */
+  button.brand {
+    width: auto;
+  }
+
+  .brand {
+    margin-right: auto;
+  }
+
   .menu {
     display: inline-flex;
+    order: -1;
+    width: var(--target);
+    padding: 0;
+    border-color: transparent;
+  }
+
+  /*
+   * The face in the closed bar opens the account menu in one tap, so "Odjava" needs no drawer (STU-R07 / P-13);
+   * in the open drawer the person sits at its foot with the name, like the avatar of the rail.
+   */
+  /* Visually hidden, not display: none: the face button keeps the person's name as its accessible name. */
+  .side:not([data-open="true"]) .who {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .side:not([data-open="true"]) .avatarButton {
+    justify-content: center;
+    width: var(--target);
+    padding: 0;
+  }
+
+  .izb {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    bottom: auto;
+    left: auto;
+    width: min(288px, calc(100vw - 2 * var(--space-2)));
+    min-height: 0;
+    max-height: calc(100dvh - 72px);
+  }
+
+  .side[data-open="true"] .avatar {
+    --jc: flex-start;
+    --gap: var(--space-2h);
+    --pad-x: var(--space-2h);
+    --lab-max: 100%;
+    --lab-op: 1;
+    --lab-blur: 0px;
+  }
+
+  .side[data-open="true"] .izb {
+    top: auto;
+    right: 0;
+    bottom: calc(100% + 8px);
+    left: 0;
+    width: auto;
+    max-height: calc(100dvh - 120px);
   }
 
   .tools {
@@ -1484,7 +1556,6 @@ button.brand {
   .foot {
     display: flex;
     flex-wrap: wrap;
-    flex-basis: 100%;
     align-items: center;
     gap: var(--space-1h);
     margin: 0;
@@ -1596,11 +1667,14 @@ button.brand {
     display: grid;
   }
 
-  /* The edge of the page that a swipe to the right opens the drawer from. */
+  /*
+   * The edge of the page that a swipe to the right opens the drawer from. It sits under the bar (5), so the
+   * bar's first button (the menu or the page's back link) keeps its whole target.
+   */
   .edge {
     position: fixed;
     inset: 0 auto 0 0;
-    z-index: 6;
+    z-index: 4;
     display: block;
     width: 20px;
     touch-action: pan-y;
@@ -1626,7 +1700,7 @@ button.brand {
   }
 }
 
-@media (max-width: 767.98px) and (prefers-reduced-motion: no-preference) {
+@media (max-width: 640.98px) and (prefers-reduced-motion: no-preference) {
   .side[data-open="true"] .panel {
     animation: drawer-in 0.22s ease;
   }
@@ -1716,6 +1790,7 @@ button.brand {
     order: 3;
     width: var(--target);
     padding: 0;
+    border-color: var(--rule);
     font-size: 0;
   }
 
@@ -1725,7 +1800,11 @@ button.brand {
     line-height: 1;
   }
 
-  .side[data-here="true"]:not([data-open="true"]) .account {
+  .side[data-here="true"] .menuIcon {
+    display: none;
+  }
+
+  .side[data-here="true"]:not([data-open="true"]) :is(.account, .avatar) {
     display: none;
   }
 
@@ -1747,7 +1826,7 @@ button.brand {
 }
 
 /* Without JavaScript "Izbornik" cannot open anything, so the navigation and the foot stay open (I5). */
-@media (scripting: none) and (max-width: 767.98px) {
+@media (scripting: none) and (max-width: 640.98px) {
   .nav {
     display: grid;
   }

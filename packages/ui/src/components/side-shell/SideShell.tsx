@@ -62,7 +62,7 @@ export type SideShellProps = {
   onPinRemove?: (index: number) => void;
   /** The href of the item this page belongs to, if any. */
   current?: string;
-  /** The visible word of the button that opens the navigation below 768 px ("Izbornik"). */
+  /** The visible word of the button that opens the navigation up to 640 px ("Izbornik"). */
   menuLabel: string;
   /** Hint on the drawer's theme row, e.g. "Promijeni svijetlu ili tamnu temu". */
   themeLabel: string;
@@ -184,8 +184,8 @@ function Face({ person, large = false }: { person: SideShellPerson | null; large
 
 /**
  * The left glass rail (VIZ-TRAKA-STAKLO, approved prototype koncepti/staklo-2/traka.html). From 1100 px
- * it is a rail of 64 / 232 / 300 px that the person drags by its handle (and keeps), from 768 px a narrow
- * rail that opens over the page, below 768 px a drawer behind "Izbornik" with an edge swipe. The page
+ * it is a rail of 64 / 232 / 300 px that the person drags by its handle (and keeps), from 641 px a narrow
+ * rail that opens over the page, up to 640 px a drawer behind "Izbornik" with an edge swipe. The page
  * stays in `<main id="sadrzaj">`. Server and first render are the same at every width: the width comes
  * from CSS until the page has mounted, then from the state below.
  */
@@ -244,9 +244,9 @@ export function SideShell({
   // The window decides the mode; the desktop starts from the memory, a tablet and a phone narrow.
   useEffect(() => {
     const desktop = window.matchMedia("(min-width: 1100px)");
-    const tablet = window.matchMedia("(min-width: 768px)");
+    const tablet = window.matchMedia("(min-width: 641px)");
     const read = () => {
-      const next = modeForWidth(desktop.matches ? 1100 : tablet.matches ? 768 : 0);
+      const next = modeForWidth(desktop.matches ? 1100 : tablet.matches ? 641 : 0);
       if (next !== modeRef.current || !ready) {
         modeRef.current = next;
         setMode(next);
@@ -797,8 +797,12 @@ export function SideShell({
           </div>
         ) : null}
         <button ref={menu} type="button" className={styles.menu} aria-expanded={open} aria-controls={navId}
-          onClick={() => setOpen((was) => !was)}>
-          {menuLabel}
+          onClick={() => { setMenuOpen(false); setOpen((was) => !was); }}>
+          {/* DIZ-TRAKA-TABLET (Daniel 8. 12.): three lines in place of the word, which stays the button's name. */}
+          <svg className={styles.menuIcon} viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" focusable="false">
+            <path d="M3.5 5.5h13M3.5 10h13M3.5 14.5h13" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+          </svg>
+          <span className={styles.sr}>{menuLabel}</span>
         </button>
         {/* Daniel 3. 12.: on the rail the fold button sits above the places and the bell in the foot; a phone keeps the bell in its top row. */}
         {!mobile ? (
@@ -836,7 +840,8 @@ export function SideShell({
           ) : null}
           <div className={styles.foot}>
             {!mobile && tools !== undefined ? <div className={styles.footTools} {...toolEvents}>{tools}</div> : null}
-            {rail ? (
+            {/* DIZ-TRAKA-TABLET (Daniel 8. 12.): a phone's drawer has the rail's avatar and menu at its foot too; the flat list is only the first paint. */}
+            {ready ? (
               <>
                 {hasMenu ? (
                   <div ref={avatarRef} className={styles.avatar}>
