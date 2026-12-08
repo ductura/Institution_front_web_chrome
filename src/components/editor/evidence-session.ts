@@ -495,6 +495,8 @@ export class EvidenceSession {
     this.closedBy = "submission";
     this.next = null;
     this.clearTimer();
+    // PERF-8: nothing more is saved, so the evidence worker ends now; work it still owes finishes on this thread.
+    this.compute.close();
     this.emit();
   }
 
