@@ -90,7 +90,7 @@ test("NZ-6: the filter, by keyboard, keeps one student's extensions and those fo
   // DIZ-KARTICE-PRODULJENJA: each extension is a card; what the student reads is behind its chevron.
   const rows = list.getByTestId("n13-extension");
   await expect(rows).toHaveCount(2);
-  for (const more of await rows.locator("button[aria-expanded='false']").all()) await more.click();
+  for (const more of await rows.locator("button[aria-expanded]").all()) await more.click();
   await expect(rows.nth(0)).toContainText("Student vidi: Bio 15. 12. 2099. u 23:59, razlog: Tehnička poteškoća");
   await expect(rows.nth(1)).toContainText("Student vidi: Bio 20. 12. 2099. u 23:59, razlog: (nije prikazano Vama)");
   await expect(rows.nth(1)).toContainText("Razlog koji je zabilježio drugi nastavnik ne vidite; student ga vidi.");
