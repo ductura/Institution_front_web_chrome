@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Button, Checkbox } from "@ductura/ui";
+import { Button, Checkbox, Details } from "@ductura/ui";
 
 import type { RhythmAnswer, RhythmState, RhythmSwitchPort } from "../../../../../../src/client/input-rhythm-teacher";
 import { rhythmSwitchHr as text } from "./messages.hr";
@@ -13,10 +13,13 @@ import { canReset, changeNote, sourceText, type RhythmLevel, type RhythmNote } f
  * (the box stays focusable, aria-disabled, so the keyboard focus is kept).
  * `refresh` asks again (the course's switch changed); `name` tells one assignment's switch from another.
  */
-export function RhythmSwitch({ level, port, name, refresh = 0, onSignedOut, onChanged }: {
+export function RhythmSwitch({ level, port, name, refresh = 0, fold = false, onSignedOut, onChanged }: {
   level: RhythmLevel; port: RhythmSwitchPort; name?: string; refresh?: number;
+  /** An assignment's switch under the course's own: kept behind a disclosure unless the task has its own setting. */
+  fold?: boolean;
   onSignedOut: () => void; onChanged?: () => void;
 }) {
+  const folded = fold && level === "assignment";
   const [read, setRead] = useState<RhythmAnswer | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -60,7 +63,10 @@ export function RhythmSwitch({ level, port, name, refresh = 0, onSignedOut, onCh
     }
   }
 
-  if (read === null || read.kind === "signedOut") return <p className="meta" role="status">{text.loading}</p>;
+  // A folded task switch adds nothing to the page until it has something to say: the course's own switch
+  // already shows the loading and the failure once.
+  if (read === null || read.kind === "signedOut") return folded ? null : <p className="meta" role="status">{text.loading}</p>;
+  if (read.kind === "unavailable" && folded) return null;
   if (read.kind === "unavailable") {
     return (
       <div>
@@ -70,7 +76,7 @@ export function RhythmSwitch({ level, port, name, refresh = 0, onSignedOut, onCh
     );
   }
   const state: RhythmState = read.state;
-  return (
+  const body = (
     <div data-rhythm-level={level} data-rhythm-source={state.source}>
       <Checkbox label={text.label} aria-label={name ? text.labelFor(name) : undefined} hint={sourceText(level, state)}
         checked={state.enabled} aria-disabled={busy || undefined} aria-busy={busy || undefined} onChange={(event) => void send(() => port.set(event.target.checked))} />
@@ -82,4 +88,7 @@ export function RhythmSwitch({ level, port, name, refresh = 0, onSignedOut, onCh
       {note !== null && <p className="meta" role={note.tone}>{note.text}</p>}
     </div>
   );
+  // One setting per course: a task that follows it keeps its own switch behind a closed disclosure, open only
+  // once the task has a setting of its own (the same tree either way, so focus survives the first change).
+  return folded ? <Details summary={text.overrideSummary} open={state.source === "assignment"}>{body}</Details> : body;
 }

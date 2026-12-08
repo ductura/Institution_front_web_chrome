@@ -27,8 +27,8 @@ async function teacherWithCourses(page: Page) {
 async function fillAndReview(page: Page) {
   await page.goto(formPath);
   await page.getByLabel("Naslov zadatka", { exact: true }).fill("Izmišljeni zadatak NAS-19");
-  await page.getByLabel("Otvaranje", { exact: true }).fill("2027-01-10T10:00");
-  await page.getByLabel("Rok", { exact: true }).fill("2027-01-30T16:00");
+  await page.getByLabel("Otvaranje", { exact: true }).fill("10. 1. 2027. 10:00");
+  await page.getByLabel("Rok", { exact: true }).fill("30. 1. 2027. 16:00");
   await page.getByRole("button", { name: "Pregled i objava" }).click();
 }
 

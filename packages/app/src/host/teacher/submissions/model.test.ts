@@ -98,6 +98,8 @@ describe("page states (PIL-D2-PREDAJE)", () => {
 
 describe("submissions texts", () => {
   it("hold no forbidden term (Ductus PRODUCT §5)", () => {
-    for (const value of Object.values(submissionsMessages)) expect(findForbiddenTerms(value, "hr")).toEqual([]);
+    for (const value of Object.values(submissionsMessages)) {
+      expect(findForbiddenTerms(typeof value === "function" ? value(1) : value, "hr")).toEqual([]);
+    }
   });
 });

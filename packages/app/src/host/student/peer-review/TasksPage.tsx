@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Card } from "@ductura/ui";
+import { Card, ListRow, ListRows, Tag } from "@ductura/ui";
 
 import { createApi, goToSignIn } from "@/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
@@ -10,7 +10,6 @@ import { Marks, Denied, notAnswer } from "./Frame";
 import { peerReviewText as t } from "./messages.hr";
 import { dueLabel, mayWrite, taskStatus, workNumber } from "./model";
 import { readTasks, type Read, type TasksView } from "./read";
-import styles from "./PeerReview.module.css";
 
 type Api = ReturnType<typeof createApi>;
 const defaultCall = (): Api => createApi();
@@ -51,27 +50,30 @@ export default function TasksPage({ assignmentId, call = defaultCall }: { assign
   return (
     <div className="page">
       {back}{head}
-      <Marks />
       <Card level={2} title={t.list.title}>
+        <Marks />
         {view.state === "disabled" && <p data-testid="peer-review-disabled">{t.list.disabled}</p>}
         {view.state === "none" && <p data-testid="peer-review-none">{t.list.none}</p>}
         {view.state === "closed" && <p role="status" data-testid="peer-review-closed">{t.list.closed}</p>}
         {view.tasks.length > 0 && (
-          <ul className={styles.list}>
+          <ListRows look="card" label={t.list.title}>
             {view.tasks.map((task, i) => (
-              <li key={task.taskId} className={styles.item} data-testid="peer-review-task" data-state={task.state}>
-                <span>
-                  <strong>{t.list.workLabel.replace("{n}", String(workNumber(i)))}</strong>{", "}
-                  {taskStatus(view, task)}{", "}
-                  {t.list.due.replace("{date}", dueLabel(task.dueAt))}{" "}
-                </span>
-                {mayWrite(view, task) && (
+              <ListRow
+                key={task.taskId}
+                name={t.list.workLabel.replace("{n}", String(workNumber(i)))}
+                meta={t.list.due.replace("{date}", dueLabel(task.dueAt))}
+                status={(
+                  <span data-testid="peer-review-task" data-state={task.state}>
+                    <Tag tone={task.state === "pending" && view.state === "open" ? "open" : "neutral"}>{taskStatus(view, task)}</Tag>
+                  </span>
+                )}
+                action={mayWrite(view, task) ? (
                   <a className="btn" href={appHref(base, `/zadatak/${encodeURIComponent(assignmentId)}/recenzija/rad/${encodeURIComponent(task.taskId)}`)}
                     aria-label={t.list.writeAria.replace("{n}", String(workNumber(i)))}>{t.list.write}</a>
-                )}
-              </li>
+                ) : undefined}
+              />
             ))}
-          </ul>
+          </ListRows>
         )}
       </Card>
       {view.state !== "disabled" && received}

@@ -2,7 +2,7 @@
 
 // WEB-2145: the tasks of one N-01 course card with their facts, and the banner of an interrupted publish.
 // Layout only: the classes are those of the course card (assignment-card) and @ductura/ui components.
-import { PracticeBadge, Skeleton } from "@ductura/ui";
+import { Skeleton, TaskCardList } from "@ductura/ui";
 import { useEffect, useState } from "react";
 
 import { createApi, goToSignIn } from "../../../../../../src/client/api";
@@ -10,9 +10,7 @@ import { appHref } from "../../../../../../src/components/shell/nav";
 import type { TeacherCourse } from "../../../../../../src/components/teacher/teacher-courses-read";
 import { useHost } from "../../context";
 import cardStyles from "../assignment-card/AssignmentCards.module.css";
-import { assignmentCardMessages as card } from "../assignment-card/messages.hr";
-import { dueText } from "../assignment-card/model";
-import { TaskActions } from "../assignment-card/AssignmentCards";
+import { AssignmentTaskCard } from "../assignment-card/AssignmentCards";
 import { usePractice } from "../assignment-card/practice";
 import { LateException, type LateResult } from "./LateException";
 import { offersLate } from "./late-exception";
@@ -82,11 +80,9 @@ export function CourseTasks({ course }: { course: TeacherCourse }) {
           {late.text}{late.assignmentId ? <> <a href={appHref(base, `/nastavnik/zadatak/${encodeURIComponent(late.assignmentId)}/produljenje`)}>{text.late.list}</a></> : null}
         </p>
       ) : null}
+      <TaskCardList>
       {course.assignments.map((assignment) => (
-        <div key={assignment.id} className={cardStyles.task}>
-          <h3>{assignment.title}</h3>
-          <p className="meta">{card.due} {dueText(assignment.dueAt)}{Date.parse(assignment.dueAt) < Date.now() ? `, ${text.deadlinePassed}` : ""}{" "}
-            <PracticeBadge practice={practice.get(assignment.id)} /></p>
+        <AssignmentTaskCard key={assignment.id} course={course} assignment={assignment} practice={practice.get(assignment.id)}>
           {read === null || read.kind === "signedOut" ? (
             <div><p className="meta">{text.loading}</p><Skeleton label={text.loading} lines={2} /></div>
           ) : read.kind === "unavailable" ? (
@@ -105,9 +101,9 @@ export function CourseTasks({ course }: { course: TeacherCourse }) {
           <p className="note"><a href={appHref(base, `/nastavnik/zadatak/${encodeURIComponent(assignment.id)}/testovi`)} data-testid="code-tests-link"
             aria-label={`${codeTestsText.link}: ${assignment.title}`}>{codeTestsText.link}</a></p>
           <AssignmentRhythm courseId={course.id} assignmentId={assignment.id} title={assignment.title} />
-          <TaskActions assignment={assignment} />
-        </div>
+        </AssignmentTaskCard>
       ))}
+      </TaskCardList>
     </>
   );
 }

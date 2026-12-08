@@ -39,8 +39,8 @@ describe("TeacherSubmissions with the history", () => {
   });
 
   it("opens one student's history with every version and the withdrawal, which stays in it", async () => {
-    await mount({ history: fakeHistoryServer().call });
-    const open = host.querySelector<HTMLButtonElement>(`button[aria-label='${historyMountText.openFor(STUDENT)}']`);
+    await mount({ history: fakeHistoryServer().call, names: { [STUDENT]: "Izmišljena Studentica" } });
+    const open = host.querySelector<HTMLButtonElement>(`button[aria-label='${historyMountText.openFor("Izmišljena Studentica")}']`);
     expect(open).not.toBeNull();
     await act(async () => { open?.click(); });
     await act(async () => { await Promise.resolve(); });

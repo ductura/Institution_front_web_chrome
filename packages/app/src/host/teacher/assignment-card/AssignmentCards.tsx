@@ -1,8 +1,11 @@
 "use client";
 
-import { Button, Dialog, PracticeBadge, Select, TextField, ToastRegion, useToasts } from "@ductura/ui";
+import {
+  Button, Dialog, PracticeBadge, Select, TaskCard, TaskCardLink, TaskCardList, TaskGroupHead, TextField, ToastRegion,
+  hrCount, timeLeftOf, useToasts, type TimeLeftLabels,
+} from "@ductura/ui";
 import { useSearchParams } from "next/navigation";
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { createApi, goToSignIn } from "../../../../../../src/client/api";
 import type { TeachingTeamView } from "../../../../../../src/client/teaching-team";
@@ -11,6 +14,9 @@ import { codeOutcome } from "../../../../../../src/components/teacher/kolegiji/c
 import { newAssignmentHref } from "../../../../../../src/components/teacher/links";
 import type { TeacherCourse } from "../../../../../../src/components/teacher/teacher-courses-read";
 import { useHost } from "../../context";
+import { courseSlot } from "../../student/home/desk";
+import { leafDate } from "../../student/home/format";
+import { homeText } from "../../student/home/messages.hr";
 import { readTeam } from "../teaching-team/team-read";
 import { followUp, openRevisions } from "../assignment-facts/read";
 import { canRevoke, chosenInstant, codeStateOf, codeStateText, firstValidUntil, revocationOf, type CodeState } from "./code-state";
@@ -61,8 +67,9 @@ const CardRoleContext = createContext<CardRole>("unknown");
 
 /**
  * NZ-1: the entries of one assignment, each a page of the host: Predaje, Uredi (nova verzija), Kopiraj zadatak,
- * Produljenje, Izvoz and Brz put kroz radove (with `?zadatak=`). A collaborator reads and comments only
- * (INVENTAR §7 t. 5), so the entries that write are not offered to them; the server decides the rest.
+ * Produljenje and Izvoz. Brz put kroz radove (with `?zadatak=`) is the card's own link (`AssignmentTaskCard`).
+ * A collaborator reads and comments only (INVENTAR §7 t. 5), so the entries that write are not offered to them;
+ * the server decides the rest.
  */
 export function TaskActions({ assignment }: { assignment: { readonly id: string; readonly title: string } }) {
   const { base } = useHost();
@@ -70,8 +77,8 @@ export function TaskActions({ assignment }: { assignment: { readonly id: string;
   const paths = taskPaths(assignment.id);
   // Only a known holder: while the team view is unread (or failed), no entry that writes is offered.
   const writes = role === "holder";
-  const link = (path: string, label: string, primary = false) => (
-    <a className={primary ? "btn small" : "btn secondary small"} href={appHref(base, path)} aria-label={`${label}: ${assignment.title}`}>{label}</a>
+  const link = (path: string, label: string) => (
+    <a className="btn secondary small" href={appHref(base, path)} aria-label={`${label}: ${assignment.title}`}>{label}</a>
   );
   const revisions = useOpenRevisions(assignment.id);
   return (
@@ -83,22 +90,57 @@ export function TaskActions({ assignment }: { assignment: { readonly id: string;
       {writes ? link(paths.copy, t.copy) : null}
       {writes ? link(paths.extension, t.taskExtension) : null}
       {writes ? link(paths.merlin, t.taskMerlin) : null}
-      {link(paths.fastPath, t.fastPath, true)}
     </div>
     </>
   );
 }
 
-/** The card's own task list (title, deadline, "Probni", the entries), used when no task facts are passed in. */
+const timeLabels: TimeLeftLabels = {
+  days: (days) => homeText.timeLeft.replace("{n}", hrCount(days, homeText.dayForms)),
+  hours: (hours, minutes) => homeText.timeLeftHours.replace("{h}", String(hours)).replace("{m}", String(minutes)),
+};
+
+/**
+ * Daniel 8. 12.: one assignment as the card of the student's "Moji zadaci": the deadline's leaf, the title and
+ * its deadline, the one link "Brz put kroz radove" with the time left, and the facts and the entries behind
+ * the chevron (`children`, then `TaskActions`).
+ */
+export function AssignmentTaskCard({ course, assignment, practice, children }: {
+  course: TeacherCourse; assignment: TeacherCourse["assignments"][number];
+  practice: Parameters<typeof PracticeBadge>[0]["practice"]; children?: ReactNode;
+}) {
+  const { base } = useHost();
+  const now = Date.now();
+  const passed = Date.parse(assignment.dueAt) < now;
+  const time = timeLeftOf(assignment.dueAt, now, timeLabels);
+  const tone = passed ? "late" : time?.near ? "near" : undefined;
+  const date = leafDate(assignment.dueAt);
+  const id = `zadatak-${assignment.id}`;
+  return (
+    <TaskCard as="li" slot={courseSlot(course.name)} title={assignment.title} time={time}
+      leaf={date ? { day: date.day, month: homeText.monthsShort[date.month - 1] ?? "", tone } : null}
+      metaId={`${id}-rok`}
+      meta={<>
+        <span data-tone={tone}>{t.due} {dueText(assignment.dueAt)}{passed ? `, ${t.deadlinePassed}` : ""}</span>
+        <PracticeBadge practice={practice} />
+      </>}
+      action={<TaskCardLink href={appHref(base, taskPaths(assignment.id).fastPath)} aria-label={`${t.fastPath}: ${assignment.title}`}
+        aria-describedby={`${id}-rok`}>{t.fastPath}</TaskCardLink>}
+      details={<>{children}<TaskActions assignment={assignment} /></>}
+      detailsLabel={`${t.detailsFor}: ${assignment.title}`} detailsId={`${id}-pojedinosti`} />
+  );
+}
+
+/** The card's own task list (the cards with the entries only), used when no task facts are passed in. */
 function CardTasks({ course }: { course: TeacherCourse }) {
   const practice = usePractice(course.assignments);
-  return course.assignments.map((assignment) => (
-    <div key={assignment.id} className={styles.task}>
-      <h3>{assignment.title}</h3>
-      <p className="meta">{t.due} {dueText(assignment.dueAt)} <PracticeBadge practice={practice.get(assignment.id)} /></p>
-      <TaskActions assignment={assignment} />
-    </div>
-  ));
+  return (
+    <TaskCardList>
+      {course.assignments.map((assignment) => (
+        <AssignmentTaskCard key={assignment.id} course={course} assignment={assignment} practice={practice.get(assignment.id)} />
+      ))}
+    </TaskCardList>
+  );
 }
 
 /**
@@ -252,8 +294,9 @@ export function AssignmentCard({ course, here, onIssued, onRevoked, extra, tasks
   const roleText = role === "holder" ? t.roleHolder : role === "collaborator" ? t.roleCollaborator : null;
   return (
     <CardRoleContext.Provider value={role}>
-    <section className={`card ${styles.course}`} aria-labelledby={id}>
-      <h2 id={id}>{course.name}</h2>
+    <section className={styles.course} aria-labelledby={id}>
+      {/* Daniel 8. 12.: the course is a group head, as on the student's "Moji zadaci"; its tasks are the cards. */}
+      <TaskGroupHead id={id} slot={courseSlot(course.name)} name={course.name} count={course.assignments.length} />
       <div className={styles.kv}>
         <Field name={t.role}>{unknown(roleText)}</Field>
         <Field name={t.enrolled}>{unknown(team.done ? enrolledText(team.view) : null)}</Field>

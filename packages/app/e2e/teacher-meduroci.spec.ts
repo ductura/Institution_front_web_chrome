@@ -108,8 +108,8 @@ test("milestone dates follow the new assignment version without a reload", async
   });
 
   await page.goto(`/aplikacija/nastavnik/zadatak/${A1}/uredi`);
-  await page.getByLabel(assignment.opensAt, { exact: true }).fill("2099-12-01T09:00");
-  await page.getByLabel(assignment.dueAt, { exact: true }).fill("2099-12-20T17:00");
+  await page.getByLabel(assignment.opensAt, { exact: true }).fill("1. 12. 2099. 09:00");
+  await page.getByLabel(assignment.dueAt, { exact: true }).fill("20. 12. 2099. 17:00");
   await page.getByRole("button", { name: newVersion.publish.replace("{n}", "2") }).click();
   const confirm = page.getByRole("dialog", { name: newVersion.confirm.title.replace("{n}", "2") });
   await confirm.getByRole("button", { name: newVersion.confirm.publish.replace("{n}", "2") }).click();

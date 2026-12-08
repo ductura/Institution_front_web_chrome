@@ -147,6 +147,19 @@ describe("RhythmSwitch", () => {
     expect(box(host).checked).toBe(true);
   });
 
+  it("a folded task switch stays behind a closed disclosure while it follows the course, and is open with its own setting", async () => {
+    const following = await mount({ level: "assignment", fold: true, port: { read: vi.fn(async () => state(true, "course")), set: vi.fn() }, name: "Seminar A", onSignedOut: vi.fn() });
+    expect(following.querySelector("details")?.open).toBe(false);
+    expect(following.querySelector("summary")?.textContent).toBe(text.overrideSummary);
+    act(() => root?.unmount());
+    const own = await mount({ level: "assignment", fold: true, port: { read: vi.fn(async () => state(false, "assignment")), set: vi.fn(), reset: vi.fn() }, name: "Seminar A", onSignedOut: vi.fn() });
+    expect(own.querySelector("details")?.open).toBe(true);
+    // The course's own switch is never folded.
+    act(() => root?.unmount());
+    const course = await mount({ level: "course", fold: true, port: { read: vi.fn(async () => state(true, "default")), set: vi.fn() }, onSignedOut: vi.fn() });
+    expect(course.querySelector("details")).toBeNull();
+  });
+
   it("holds no forbidden term", () => {
     const lines = [
       ...(Object.values(text) as unknown[]).filter((v): v is string => typeof v === "string"),

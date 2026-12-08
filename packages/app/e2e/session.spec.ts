@@ -400,8 +400,8 @@ test("the administrator's Ductus pages open at their addresses, and only for the
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pravila fakulteta");
   await expect(page.getByText("Za ovu vrstu rada pravilo još nije objavljeno.")).toBeVisible();
   await axe(page);
-  // "Pravila fakulteta" sit in "Ostalo", so the rail opens on those places; "Natrag" brings the main ones back.
-  await page.getByRole("navigation", { name: "Glavna navigacija" }).getByRole("button", { name: "Natrag" }).click();
+  // Figma 7. 12.: the administrator's bar is flat, so "Pravila fakulteta" and "Korisnici" sit side by side, none in "Ostalo".
+  await expect(page.getByRole("navigation", { name: "Glavna navigacija" }).getByRole("button", { name: "Natrag" })).toHaveCount(0);
   await page.getByRole("navigation", { name: "Glavna navigacija" }).getByRole("link", { name: "Korisnici" }).click();
   await expect(page).toHaveURL(/\/aplikacija\/ustanova\/korisnici$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Korisnici");
@@ -495,8 +495,8 @@ test("401 during course creation returns to the administrator's Chrome route aft
   expect(new URL(page.url()).searchParams.get("returnTo")).toBe("/aplikacija/ustanova/kolegiji");
 });
 
-test("Kako Ductura radi opens the explanation inside the signed-in shell", async ({ page }) => {
-  const seen = await fakeServer(page, { status: 200, body: { role: "student", institutionName: INSTITUTION } });
+test("Kako Ductura radi opens the explanation as a standalone page, with no side bar, also when signed in", async ({ page }) => {
+  await fakeServer(page, { status: 200, body: { role: "student", institutionName: INSTITUTION } });
   await page.goto("/aplikacija/zadaci");
   await openAccountMenu(page);
   await page.getByRole("link", { name: "Kako Ductura radi" }).click();
@@ -504,7 +504,7 @@ test("Kako Ductura radi opens the explanation inside the signed-in shell", async
   await expect(page.getByRole("heading", { name: "Kako Ductura radi", level: 1 })).toBeVisible();
   await expect(page.getByRole("table", { name: "Tko što vidi" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Kako se rad sprema" })).toBeVisible();
-  expect(seen.me).toBe(1);
+  await expect(page.getByRole("navigation", { name: "Glavna navigacija" })).toHaveCount(0);
 });
 
 test("Kako Ductura radi opens bare for a signed-out visitor, with no forced sign-in", async ({ page }) => {

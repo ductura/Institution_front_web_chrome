@@ -52,7 +52,7 @@ describe("R-17 focus in the code field", () => {
     await act(async () => root.render(createElement(EnrolForm, { signInHref: "/prijava", navigate: () => {} })));
     await submitCode("ABCD1234");
     expect(host.querySelector("input")).toBeNull();
-    await act(async () => { (host.querySelector("a") as HTMLAnchorElement).click(); });
+    await act(async () => { (host.querySelector("button") as HTMLButtonElement).click(); });
     expect(document.activeElement).toBe(input());
   });
 });

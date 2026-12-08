@@ -5,6 +5,7 @@ export const submissionsMessages = {
   title: "Predaje",
   caption: "Predane verzije rada",
   student: "Student",
+  unnamedStudent: (order: number): string => `Student ${order}`,
   revision: "Revizija",
   time: "Vrijeme predaje",
   tag: "Oznaka",
