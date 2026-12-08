@@ -7,7 +7,7 @@ import { revisionZeroDocumentV4 } from "../document/document/revision-zero";
 import type { JcsJsonValue } from "../document/forensics/jcs";
 import { EvidenceRecorder, changeOf } from "./capture";
 import {
-  answerComputeRequest, computeInThread, replayerFor, workerCompute,
+  COMPUTE_WORKER_RESTARTS, answerComputeRequest, computeInThread, replayerFor, workerCompute,
   type ComputeRequest, type ComputeWorker, type EvidenceCompute,
 } from "./evidence-compute";
 import { V4_CORE_EXTENSIONS } from "./extensions-v4";
@@ -158,6 +158,74 @@ describe("evidence compute (PERF-6)", () => {
     expect(await owed).toBe(await local().canonical(zero));
     expect(worker.terminated).toBe(true);
     expect(timer.size).toBe(0);
+  });
+
+  it("starts a fresh worker for the call after a silent one (PERF-8)", async () => {
+    const timer = manualTimer();
+    const workers = [fakeWorker(() => {}), fakeWorker()];
+    const start = vi.fn(() => workers[start.mock.calls.length - 1]!);
+    const compute = workerCompute(start, 4, local(), timer);
+    const owed = compute.canonical(zero);
+    timer.fire();
+    expect(await owed).toBe(await local().canonical(zero));
+    expect(start).toHaveBeenCalledTimes(1);
+    expect(await compute.canonical(zero)).toBe(await local().canonical(zero));
+    expect(start).toHaveBeenCalledTimes(2);
+    expect(workers[1]!.posted).toBe(1);
+    expect(workers[1]!.terminated).toBe(false);
+  });
+
+  it("keeps to this thread for good once the worker stays silent past its restarts (PERF-8)", async () => {
+    const timer = manualTimer();
+    const start = vi.fn(() => fakeWorker(() => {}));
+    const compute = workerCompute(start, 4, local(), timer);
+    for (let silence = 0; silence <= COMPUTE_WORKER_RESTARTS; silence += 1) {
+      const owed = compute.canonical(zero);
+      timer.fire();
+      expect(await owed).toBe(await local().canonical(zero));
+    }
+    expect(start).toHaveBeenCalledTimes(COMPUTE_WORKER_RESTARTS + 1);
+    expect(await compute.canonical(zero)).toBe(await local().canonical(zero));
+    expect(start).toHaveBeenCalledTimes(COMPUTE_WORKER_RESTARTS + 1);
+    expect(timer.size).toBe(0);
+  });
+
+  it("starts no worker again after an error, a failed start or close() (PERF-8)", async () => {
+    const failing = vi.fn(() => fakeWorker((_request, emit) => emit("error")));
+    const afterError = workerCompute(failing, 4, local());
+    await afterError.canonical(zero);
+    await afterError.canonical(zero);
+    expect(failing).toHaveBeenCalledTimes(1);
+
+    const refused = vi.fn((): ComputeWorker => {
+      throw new Error("refused by CSP");
+    });
+    const afterRefusal = workerCompute(refused, 4, local());
+    await afterRefusal.canonical(zero);
+    expect(refused).toHaveBeenCalledTimes(1);
+
+    const answering = vi.fn(() => fakeWorker());
+    const closed = workerCompute(answering, 4, local());
+    closed.close();
+    closed.close();
+    expect(await closed.canonical(zero)).toBe(await local().canonical(zero));
+    expect(answering).toHaveBeenCalledTimes(1);
+  });
+
+  it("ignores a late error of a worker it has already stopped (PERF-8)", async () => {
+    const timer = manualTimer();
+    let emitOld!: (type: string) => void;
+    const workers = [fakeWorker((_request, emit) => void (emitOld = emit)), fakeWorker()];
+    const start = vi.fn(() => workers[start.mock.calls.length - 1]!);
+    const compute = workerCompute(start, 4, local(), timer);
+    const owed = compute.canonical(zero);
+    timer.fire();
+    await owed;
+    await compute.canonical(zero);
+    emitOld("error");
+    await compute.canonical(zero);
+    expect(workers[1]!.terminated).toBe(false);
+    expect(workers[1]!.posted).toBe(2);
   });
 
   it("clears the timeout of an answered call", async () => {

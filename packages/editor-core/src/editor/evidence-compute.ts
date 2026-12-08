@@ -102,13 +102,16 @@ export interface ComputeWorker {
   terminate(): void;
 }
 
-/** A worker silent this long is taken as broken; its work runs on this thread from then on. */
+/** A worker silent this long is stopped; the work it owes runs on this thread. */
 export const COMPUTE_WORKER_TIMEOUT_MS = 10_000;
+/** PERF-8: how many silent workers are replaced by a fresh one; the next silence ends the worker for the session. */
+export const COMPUTE_WORKER_RESTARTS = 2;
 
 /**
- * Runs the work in a worker and falls back to `local` for good on any failure of the worker: it cannot start
- * (CSP, a missing file), it reports an error, a message cannot be copied, or it stays silent. A failed call is never
- * half done: it runs again on this thread, so the bytes are the same either way. An error of the work itself
+ * Runs the work in a worker and falls back to `local` for good on a failure of the worker: it cannot start
+ * (CSP, a missing file), it reports an error or a message cannot be copied. A silent worker (one very long call on a
+ * slow device) is stopped and the next call starts a fresh one, up to COMPUTE_WORKER_RESTARTS times. A failed call is
+ * never half done: it runs again on this thread, so the bytes are the same either way. An error of the work itself
  * (not of the worker) comes back as the same error message the thread would throw.
  */
 export function workerCompute(
@@ -119,37 +122,51 @@ export function workerCompute(
 ): EvidenceCompute {
   const pending = new Map<number, { call: Call; resolve(value: unknown): void; reject(error: Error): void; timeout: unknown }>();
   let worker: ComputeWorker | null = null;
+  // No worker starts again: it failed, it could not start, it stayed silent too often, or the session closed it.
+  let ended = false;
+  let restarts = 0;
   let next = 0;
-  const fail = () => {
+  const stop = (forGood: boolean) => {
     worker?.terminate();
     worker = null;
+    if (forGood) ended = true;
     for (const [id, owed] of pending) {
       pending.delete(id);
       timer.clear(owed.timeout);
       run(local, owed.call).then(owed.resolve, owed.reject);
     }
   };
-  try {
-    worker = start();
-    worker.addEventListener("message", ({ data }) => {
-      const response = data as ComputeResponse;
-      const owed = pending.get(response?.id);
-      if (!owed) return;
-      pending.delete(response.id);
-      timer.clear(owed.timeout);
-      if (response.ok) owed.resolve(response.value);
-      else owed.reject(new Error(response.error));
-    });
-    worker.addEventListener("error", fail);
-    worker.addEventListener("messageerror", fail);
-  } catch {
-    worker = null;
-  }
+  const fail = () => stop(true);
+  const silent = () => stop(restarts++ >= COMPUTE_WORKER_RESTARTS);
+  const begin = () => {
+    try {
+      const started = start();
+      worker = started;
+      // A stopped worker's late events are not this worker's.
+      started.addEventListener("message", ({ data }) => {
+        if (worker !== started) return;
+        const response = data as ComputeResponse;
+        const owed = pending.get(response?.id);
+        if (!owed) return;
+        pending.delete(response.id);
+        timer.clear(owed.timeout);
+        if (response.ok) owed.resolve(response.value);
+        else owed.reject(new Error(response.error));
+      });
+      started.addEventListener("error", () => worker === started && fail());
+      started.addEventListener("messageerror", () => worker === started && fail());
+    } catch {
+      worker = null;
+      ended = true;
+    }
+  };
+  begin();
   const call = (work: Call): Promise<unknown> => {
+    if (worker === null && !ended) begin();
     if (worker === null) return run(local, work);
     const id = next++;
     return new Promise((resolve, reject) => {
-      const timeout = timer.set(fail, COMPUTE_WORKER_TIMEOUT_MS);
+      const timeout = timer.set(silent, COMPUTE_WORKER_TIMEOUT_MS);
       pending.set(id, { call: work, resolve, reject, timeout });
       try {
         worker!.postMessage({ ...work, id, schemaVersion });
