@@ -132,7 +132,7 @@ export function TaskItem({ a, course, slot, kind, now, line, extension, submitte
   // the title, one line (the course, the state, the deadline and its tags, an extension's history), the pin beside
   // the link and the time left under it. The facts and the link's name and description are the same as before.
   return (
-    <TaskCard as="li" slot={slot} leaf={leafOf(due, late ? "late" : near === null ? undefined : "near")} title={a.title} metaId={whenId}
+    <TaskCard as="li" marks={{ "data-row-kind": kind, "data-id": a.id }} slot={slot}leaf={leafOf(due, late ? "late" : near === null ? undefined : "near")} title={a.title} metaId={whenId}
       meta={<>
         {course}
         {work === null ? null : <span data-work-meta>{work}</span>}

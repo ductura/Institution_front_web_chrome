@@ -66,6 +66,8 @@ export type TaskCardProps = {
   tools?: ReactNode;
   /** The element the card is: an `li` in a `TaskCardList`, else a `div`. */
   as?: "li" | "div";
+  /** The page's own data attributes on the card (a row's kind and id that its tests and scripts find it by). */
+  marks?: Record<`data-${string}`, string>;
 };
 
 /**
@@ -73,11 +75,11 @@ export type TaskCardProps = {
  * course hue, the deadline's leaf, the title in the reading serif with one line under it, one link with the
  * time left under it, and everything else behind a chevron.
  */
-export function TaskCard({ slot, leaf, title, heading, meta, metaId, action, time, details, detailsLabel, detailsId, tools, as: Item = "div" }: TaskCardProps) {
+export function TaskCard({ slot, leaf, title, heading, meta, metaId, action, time, details, detailsLabel, detailsId, tools, as: Item = "div", marks }: TaskCardProps) {
   const [open, setOpen] = useState(false);
   const Title = heading === undefined ? "span" : heading.level === 2 ? "h2" : "h3";
   return (
-    <Item className={styles.card} data-slot={slot} data-u={leaf?.tone}>
+    <Item {...marks} className={styles.card} data-slot={slot} data-u={leaf?.tone}>
       <span className={styles.disc} aria-hidden="true">
         {leaf ? <span className={styles.cal} data-tone={leaf.tone}><b>{leaf.day}</b><small>{leaf.month}</small></span> : null}
       </span>
