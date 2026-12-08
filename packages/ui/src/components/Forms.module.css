@@ -51,30 +51,3 @@
 .summary { min-height: var(--target); padding: 0 var(--space-3); display: flex; align-items: center; cursor: pointer; font-weight: 600; }
 .details[open] > .summary { border-bottom: 1px solid var(--rule-2); }
 .detailsBody { padding: var(--space-2h) var(--space-3); display: grid; gap: var(--space-2); }
-
-/* DIZ-KARTICE-PRODULJENJA: where the browser lets a select be styled (Chromium 135+), its list is the same glass
-   panel as the popover, sized to the field, instead of the system's bright list. Elsewhere the native list stays. */
-@supports (appearance: base-select) {
-  select.input, select.input::picker(select) { appearance: base-select; }
-  select.input { display: flex; align-items: center; cursor: pointer; }
-  select.input::picker-icon { color: var(--ink-3); transition: rotate 0.15s; }
-  select.input:open::picker-icon { rotate: 180deg; }
-  select.input::picker(select) {
-    box-sizing: border-box; min-inline-size: anchor-size(width); max-block-size: min(320px, 50vh); margin-block: var(--space-1);
-    padding: var(--space-1); overflow: auto; color: var(--ink);
-    border: 1px solid var(--glass-rim); border-radius: var(--radius-card);
-    background: var(--glass-fill), var(--glass-raised);
-    box-shadow: var(--glass-sheen), var(--glass-float);
-    -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
-  }
-  select.input option {
-    display: flex; align-items: center; gap: var(--space-2); min-block-size: var(--target);
-    padding: 0 var(--space-2h); border-radius: var(--radius-control); cursor: pointer;
-  }
-  select.input option::checkmark { order: 1; margin-inline-start: auto; color: var(--accent); }
-  select.input option:hover, select.input option:focus-visible { background: var(--well); }
-  select.input option:focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: -2px; }
-  select.input option:checked { font-weight: 600; }
-  /* The placeholder ("Odaberite…") names the field; it is not a choice, so the open list leaves it out. */
-  select.input option[data-placeholder] { display: none; }
-}
