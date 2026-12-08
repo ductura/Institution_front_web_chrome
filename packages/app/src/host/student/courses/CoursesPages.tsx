@@ -112,8 +112,8 @@ export function State({ read, retry, here, base, signedOut = t.signedOut }: { re
  * reader hears the state and the deadline with the button (E-2h). NF-1 P-6/P-7: the submission time where the
  * server gave one, and the history of an extended deadline where the history read answered.
  */
-export function TaskItem({ a, course, kind, now, line, extension, submitted, showWork }: {
-  a: Assignment; course: ReactNode | null; kind: RowKind; now: Date; line?: ReactNode;
+export function TaskItem({ a, course, slot, kind, now, line, extension, submitted, showWork }: {
+  a: Assignment; course: ReactNode | null; slot?: number; kind: RowKind; now: Date; line?: ReactNode;
   extension?: ExtensionNote | null; submitted?: Submitted | null;
   /** STU-R14: E-3 only, the work kind and the mentor from the server's answer. */
   showWork?: boolean;
@@ -127,31 +127,30 @@ export function TaskItem({ a, course, kind, now, line, extension, submitted, sho
   const extended = typeof a.extendedDueAt === "string" && a.extendedDueAt !== "" && kind !== "submitted";
   const work = showWork === true ? workMeta(a) : null;
   const whenId = `kad-${a.id}`;
-  const extId = `produljenje-${a.id}`;
+  const late = deadline?.kind === "late";
+  // DIZ-KARTICE-RADOVI (Daniel 8. 12.): the row is the "Moji zadaci" card in the course's hue: the deadline's leaf,
+  // the title, one line (the course, the state, the deadline and its tags, an extension's history), the pin beside
+  // the link and the time left under it. The facts and the link's name and description are the same as before.
   return (
-    <li className={own.item} data-row-kind={kind} data-id={a.id}>
-      <span>
-        {course === null ? null : <span className={own.eyebrow}>{course}</span>}
-        <span className={own.title}>{a.title}</span>
-        {work === null ? null : <span className={own.meta} data-work-meta>{work}</span>}
-        <span className={own.when} id={whenId}>
-          {line ?? (kind === "submitted" ? <span>{submittedLine(submitted, whenHr)}</span> : whenHr(due) === "" ? null : <span>{t.dueLabel.replace("{time}", whenHr(due))}</span>)}
-          {line === undefined && near !== null ? <Tag tone="warn">{near}</Tag> : null}
-          {deadline === null ? null : <Tag tone={deadline.kind === "late" ? "warn" : "neutral"}>{deadline.text}</Tag>}
-          {line === undefined && kind === "notice" ? <span className={own.noticePill}>{t.noticeFirst}</span> : null}
-          {extended ? <Tag tone="open">{t.extended}</Tag> : null}
-          <PracticeBadge practice={practiceOf(a)} />
-        </span>
-        {extended && extension ? <span className={own.meta} id={extId}>{extensionText(extension, whenHr)}</span> : null}
-      </span>
-      <span className={own.acts}>
-        {kind === "notice" ? null : <PinButton href={`/rad/${encodeURIComponent(a.id)}`} label={a.title} />}
-        <a className={own.open} data-tone={action.primary ? "primary" : "secondary"}
-          aria-label={t.openNamed.replace("{action}", action.label).replace("{title}", a.title)}
-          aria-describedby={extended && extension ? `${whenId} ${extId}` : whenId}
-          href={appHref(base, route)}>{action.label}</a>
-      </span>
-    </li>
+    <TaskCard as="li" slot={slot} leaf={leafOf(due, late ? "late" : near === null ? undefined : "near")} title={a.title} metaId={whenId}
+      meta={<>
+        {course}
+        {work === null ? null : <span data-work-meta>{work}</span>}
+        {line ?? (kind === "submitted" ? <span>{submittedLine(submitted, whenHr)}</span> : whenHr(due) === "" ? null : <span>{t.dueLabel.replace("{time}", whenHr(due))}</span>)}
+        {line === undefined && near !== null ? <Tag tone="warn">{near}</Tag> : null}
+        {deadline === null ? null : <Tag tone={late ? "warn" : "neutral"}>{deadline.text}</Tag>}
+        {line === undefined && kind === "notice" ? <span className={own.noticePill}>{t.noticeFirst}</span> : null}
+        {extended ? <Tag tone="open">{t.extended}</Tag> : null}
+        <PracticeBadge practice={practiceOf(a)} />
+        {extended && extension ? <span>{extensionText(extension, whenHr)}</span> : null}
+      </>}
+      tools={kind === "notice" ? null : <PinButton href={`/rad/${encodeURIComponent(a.id)}`} label={a.title} />}
+      action={
+        <TaskCardLink href={appHref(base, route)} tone={action.primary ? "primary" : "secondary"}
+          aria-label={t.openNamed.replace("{action}", action.label).replace("{title}", a.title)} aria-describedby={whenId}>{action.label}</TaskCardLink>
+      }
+      time={kind === "submitted" ? null : timeLeftOf(due, now.getTime(), timeLabels)}
+    />
   );
 }
 

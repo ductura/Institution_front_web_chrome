@@ -62,6 +62,8 @@ export type TaskCardProps = {
   detailsLabel?: string;
   /** The id of the region the chevron opens. */
   detailsId?: string;
+  /** Quiet controls beside the chevron (the pin of "Moji zadaci"). */
+  tools?: ReactNode;
   /** The element the card is: an `li` in a `TaskCardList`, else a `div`. */
   as?: "li" | "div";
 };
@@ -71,7 +73,7 @@ export type TaskCardProps = {
  * course hue, the deadline's leaf, the title in the reading serif with one line under it, one link with the
  * time left under it, and everything else behind a chevron.
  */
-export function TaskCard({ slot, leaf, title, heading, meta, metaId, action, time, details, detailsLabel, detailsId, as: Item = "div" }: TaskCardProps) {
+export function TaskCard({ slot, leaf, title, heading, meta, metaId, action, time, details, detailsLabel, detailsId, tools, as: Item = "div" }: TaskCardProps) {
   const [open, setOpen] = useState(false);
   const Title = heading === undefined ? "span" : heading.level === 2 ? "h2" : "h3";
   return (
@@ -90,6 +92,7 @@ export function TaskCard({ slot, leaf, title, heading, meta, metaId, action, tim
             <svg className={styles.chev} viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6" /></svg>
           </button>
         ) : null}
+        {tools}
       </span>
       <span className={styles.actions}>
         {action}
