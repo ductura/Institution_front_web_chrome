@@ -20,11 +20,13 @@ type PauseOptions = {
 };
 
 type Scheduler = { yield?: () => Promise<void> };
+/** The browser's global `scheduler`, absent in older browsers and in Node. */
+declare const scheduler: Scheduler | undefined;
 
 /** `scheduler.yield`, else a MessageChannel task; neither is throttled like a hidden tab's timers. */
 export function nextTask(): Promise<void> {
-  const scheduler = (globalThis as { scheduler?: Scheduler }).scheduler;
-  if (typeof scheduler?.yield === "function") return scheduler.yield();
+  const tasks = typeof scheduler === "undefined" ? undefined : scheduler;
+  if (typeof tasks?.yield === "function") return tasks.yield();
   return new Promise((resolve) => {
     const channel = new MessageChannel();
     channel.port1.onmessage = () => {
