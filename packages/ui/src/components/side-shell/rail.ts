@@ -17,9 +17,9 @@ export const DRAWER_WIDTH = 288;
 /** Keyboard steps of the handle: an arrow, and an arrow with Shift. */
 export const KEY_STEP = 16;
 export const KEY_STEP_SHIFT = 48;
-/** Windows from which the rail is a desktop one (1100) and a tablet one (768); below, the drawer. */
+/** Windows from which the rail is a desktop one (1100) and a tablet one (641, DIZ-TRAKA-TABLET); below, the drawer. */
 export const DESKTOP_FROM = 1100;
-export const TABLET_FROM = 768;
+export const TABLET_FROM = 641;
 
 export type RailMode = "desktop" | "tablet" | "mobile";
 
