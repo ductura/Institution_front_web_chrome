@@ -1464,8 +1464,17 @@ button.brand {
     font-size: var(--fs-title-sm);
   }
 
+  /*
+   * DIZ-TRAKA-TABLET (Daniel 8. 12.): the closed bar is one row: the brand and "Izbornik" on the left,
+   * the bell and "Odjava" on the right. The brand takes only its own width, not the rail's.
+   */
+  button.brand {
+    width: auto;
+  }
+
   .menu {
     display: inline-flex;
+    margin-right: auto;
   }
 
   .tools {
@@ -1484,7 +1493,6 @@ button.brand {
   .foot {
     display: flex;
     flex-wrap: wrap;
-    flex-basis: 100%;
     align-items: center;
     gap: var(--space-1h);
     margin: 0;

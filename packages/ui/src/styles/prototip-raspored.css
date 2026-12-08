@@ -11,14 +11,14 @@
  *   641-1050 tablet     (editor: right panel becomes a drawer at <= 1050)
  *   1051-1250 laptop    (editor: panel 340 px from 1051; rail narrows at <= 1250)
  *   > 1250   desktop
- * The shell itself folds at <= 800 (prototype `.side`), the two-column pages
+ * The shell itself folds below 768 (prototype `.side`), the two-column pages
  * open at >= 1050 (`.sb-two`), the teacher's reading page at >= 1050 (`.rd-two`)
  * and the teacher's fast path (N-05) at >= 1000 (`.fp`).
  */
 
 :root {
   --bp-phone: 640px;
-  --bp-shell: 800px;
+  --bp-shell: 768px;
   --bp-tablet: 1050px;
   --bp-laptop: 1250px;
   --two-col-aside: 440px; /* .sb-two */
