@@ -5,16 +5,33 @@
 // commands); Esc or "Zatvori" closes it (shared Dialog).
 // The list is the one definition in shortcut-definitions.ts; the editor commands read it too.
 import { useCallback, useEffect, useState } from "react";
+import type { Editor } from "@tiptap/core";
 import { ShortcutListDialog } from "@ductura/ui";
+
+import { ORDERED_ITEM } from "../../../../../editor-core/src/lists/ordered-item";
 
 import { SHORTCUT_LIST_EVENT, shortcutListGroups } from "./shortcut-definitions";
 import { opensEditorShortcutList } from "./shortcut-key";
 
 const IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/u.test(navigator.platform ?? "");
 
+/**
+ * ED-T2: whether the page's editor holds the v4 document (the numbered item and the link mark), read when the list
+ * opens. TipTap keeps its editor on the text's element; without an editor the list stays whole.
+ */
+export function pageEditorIsV4(root: ParentNode = document): boolean {
+  const dom = root.querySelector('.ProseMirror[contenteditable="true"]') as (Element & { editor?: Editor }) | null;
+  const schema = dom?.editor?.schema;
+  return !schema || (!!schema.nodes[ORDERED_ITEM] && !!schema.marks.link);
+}
+
 export function EditorShortcutListHost({ editable }: { editable: boolean }) {
   const [open, setOpen] = useState(false);
-  const toggle = useCallback(() => setOpen((value) => !value), []);
+  const [v4, setV4] = useState(true);
+  const toggle = useCallback(() => {
+    setV4(pageEditorIsV4());
+    setOpen((value) => !value);
+  }, []);
   useEffect(() => {
     const on = (event: KeyboardEvent) => {
       if (!opensEditorShortcutList(event)) return;
@@ -35,7 +52,7 @@ export function EditorShortcutListHost({ editable }: { editable: boolean }) {
   }, [toggle]);
   return (
     <>
-      <ShortcutListDialog open={open} groups={shortcutListGroups(editable, IS_MAC)} onClose={() => setOpen(false)} />
+      <ShortcutListDialog open={open} groups={shortcutListGroups(editable, IS_MAC, v4)} onClose={() => setOpen(false)} />
     </>
   );
 }
