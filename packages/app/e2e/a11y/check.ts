@@ -57,6 +57,7 @@ export async function axe(page: Page, info: TestInfo, label: string, { singleDoc
   const findings = violations.map((v) => ({
     id: v.id, impact: v.impact, help: v.help, targets: v.nodes.map((n) => n.target.join(" ")).slice(0, 5),
   }));
+  for (const v of violations) if (v.id === "target-size") for (const n of v.nodes) console.log("DBG", label, n.target.join(" "), JSON.stringify([...n.any, ...n.all, ...n.none].map((a) => [a.message, (a.relatedNodes ?? []).map((r) => r.target.join(" ") + " " + r.html.slice(0, 160))])));
   await info.attach(`axe-${label}.json`, { body: JSON.stringify(findings, null, 2), contentType: "application/json" });
   expect(findings.filter((f) => BLOCKING.includes(f.impact ?? ""))).toEqual([]);
 }
