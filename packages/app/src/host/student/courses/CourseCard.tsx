@@ -6,8 +6,10 @@
 // teacher is not in student.assignments.get (waits for SRV), so no teacher line is drawn.
 // Daniel 8. 12. (DIZ-KARTICE-KOLEGIJI): the course is the "Moji zadaci" task card, so the summary is two plain parts
 // of the card's one line; the next deadline's date is the card's leaf and its time left the bar under the link.
+// The leaf and the bar are for the eye only, so the line keeps the deadline's days badge for every reader.
+import { protoDateTime as whenHr } from "../home/format";
 import { coursesText as t } from "./messages.hr";
-import { openDeadlines, progressOf, type CardWorkState } from "./model";
+import { daysBadge, daysUntil, isNearDays, openDeadlines, progressOf, type CardWorkState } from "./model";
 import type { Course } from "./read";
 
 /** The next open deadline of a course, or null; the card draws its leaf and its time left from it. */
@@ -21,9 +23,13 @@ export function CourseSummary({ course, states, now }: { course: Course; states:
   const next = nextDeadline(course, states, now);
   const progress = progressOf(course.assignments, states);
   const allDone = progress !== null && progress.done === progress.total;
+  const days = next === null ? null : daysUntil(next.dueAt, now);
   return (
     <>
       <span>{next === null ? (allDone ? t.cardAllSubmitted : t.cardNoDeadlines) : <>{t.cardNext}: <b>{next.title}</b></>}</span>
+      {next === null || days === null ? null : (
+        <span data-tone={isNearDays(days) ? "near" : undefined} title={whenHr(next.dueAt)}>{daysBadge(days)}</span>
+      )}
       {progress === null ? null : <span>{t.cardProgress} {progress.done}/{progress.total}</span>}
     </>
   );

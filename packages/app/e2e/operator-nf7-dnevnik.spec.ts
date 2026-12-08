@@ -98,7 +98,8 @@ for (const width of [390, 1280]) {
       expect(await serious(page)).toEqual([]);
     });
 
-    test(`NF-O-STRANICE-PRAVA: the operator sees no link to a page the server refuses it (${width} px, ${colorScheme})`, async ({ page }) => {
+    // Figma 7. 12.: the operator's own bar of five places; NF-O-STRANICE-PRAVA: no link to a page the server refuses it.
+    test(`NF-O-STRANICE-PRAVA: the operator's bar lists its five places and no link to a page the server refuses it (${width} px, ${colorScheme})`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await page.emulateMedia({ colorScheme });
       const seen = await fakeServer(page, ["network_engineer"]);
@@ -106,6 +107,16 @@ for (const width of [390, 1280]) {
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mjerila pilota");
       const more = page.getByRole("navigation", { name: "Druge stranice operatera" });
       await expect(more.getByRole("link", { name: "Stanje sustava" })).toBeVisible();
+      if (width < 800) await page.getByRole("button", { name: "Izbornik" }).click();
+      const nav = page.getByRole("navigation", { name: NAV });
+      const places = [
+        ["Mjerila pilota", "/operater/mjerila-pilota"],
+        ["Događaji sustava", "/operater/dogadaji"],
+        ["Sigurnosni ključ", "/operater/sigurnosni-kljuc"],
+        ["Stanje sustava", "/operater/stanje-sustava"],
+        ["Aktivne sesije", "/operater/aktivne-sesije"],
+      ] as const;
+      for (const [label, path] of places) await expect(nav.getByRole("link", { name: label, exact: true })).toHaveAttribute("href", `/aplikacija${path}`);
       for (const { label } of MOVED) await expect(page.getByRole("link", { name: label, exact: true })).toHaveCount(0);
       await expect(page.locator('a[href*="/ustanova/"], a[href*="dnevnik-radnji"], a[href*="prijave-problema"], a[href*="znak-ustanove"]')).toHaveCount(0);
       expect(await serious(page)).toEqual([]);

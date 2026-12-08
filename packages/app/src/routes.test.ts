@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { LIVE_SESSIONS, MOVED_FROM_OPERATOR, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, ACTION_LOG, INSTITUTION_BRANDING, baseOf, crumbsOf, parentOf, internalRoute, NO_ACCESS, OPERATOR_HOME, OPERATOR_INDEX, PROBLEM_REPORTS, PAGES, pathMatches, publicPage, resolve, routeOf, shellRole, browserRoute, hostRoute } from "./routes";
+import { navFor } from "../../../src/components/shell/nav.ts";
+import { barFor, LIVE_SESSIONS, MOVED_FROM_OPERATOR, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, ACTION_LOG, INSTITUTION_BRANDING, baseOf, crumbsOf, parentOf, internalRoute, NO_ACCESS, OPERATOR_HOME, OPERATOR_INDEX, PROBLEM_REPORTS, PAGES, pathMatches, publicPage, resolve, routeOf, shellRole, browserRoute, hostRoute } from "./routes";
 
 describe("baseOf and routeOf", () => {
   it("serves the app under /aplikacija only (D-318)", () => {
@@ -258,8 +259,7 @@ describe("the operator's page (WEB-NUZ-OPERATER, NF-7 OA-1)", () => {
   it("is a page of the host, opened in the app, not a public page", () => {
     expect(publicPage(OPERATOR_HOME)).toBeNull();
     expect(internalRoute(`/aplikacija${OPERATOR_HOME}`, "/aplikacija")).toBe(OPERATOR_HOME);
-    // NF-O-STRANICE-PRAVA moved the log of actions, the problem reports and the mark to the administrator's shell;
-    // only the operator's own pages and the live sessions are kept by account kind.
+    // The operator's own pages and the live sessions are kept by account kind.
     expect(PAGES.filter((p) => p.accounts !== undefined).map((p) => p.path)).toEqual([OPERATOR_HOME, SYSTEM_HEALTH, SYSTEM_EVENTS, SECURITY_KEY, LIVE_SESSIONS]);
   });
 });
@@ -284,26 +284,33 @@ describe("the faculty's pages that left the operator's (NF-O-STRANICE-PRAVA)", (
 
   it("live in the administrator's shell under /ustanova", () => {
     expect(MOVED).toEqual(["/ustanova/dnevnik-radnji", "/ustanova/prijave-problema", "/ustanova/znak-ustanove"]);
-    expect(resolve(ACTION_LOG, "admin", ["institution_admin"])).toMatchObject({ kind: "page", page: { label: "Dnevnik radnji", roles: ["admin"], current: ACTION_LOG } });
-    expect(resolve(PROBLEM_REPORTS, "admin", ["institution_admin"])).toMatchObject({ kind: "page", page: { label: "Prijave problema", roles: ["admin"] } });
+    expect(resolve(ACTION_LOG, "admin", ["institution_admin"])).toMatchObject({ kind: "page", page: { label: "Dnevnik radnji", current: ACTION_LOG } });
+    expect(resolve(PROBLEM_REPORTS, "admin", ["institution_admin"])).toMatchObject({ kind: "page", page: { label: "Prijave problema", current: PROBLEM_REPORTS } });
     expect(resolve(INSTITUTION_BRANDING, "admin", ["institution_admin"])).toMatchObject({ kind: "page", page: { label: "Znak ustanove", roles: ["admin"] } });
     // An account that is both keeps the administrator's shell role, so it opens them too.
     for (const path of MOVED) expect(resolve(path, "admin", ["institution_admin", "network_engineer"])).toMatchObject({ kind: "page", page: { path } });
   });
 
-  it("are not opened for the operator, who is led to its own home instead of a page the server refuses", () => {
-    for (const path of MOVED) {
-      expect(resolve(path, null, ["network_engineer"])).toEqual({ kind: "redirect", to: "/" });
-      expect(resolve("/", null, ["network_engineer"])).toEqual({ kind: "redirect", to: OPERATOR_HOME });
-    }
+  // Access is the administrator's alone, by shell role (the server refuses the operator these reads): the
+  // operator's bar (Figma 7. 12.) does not list them and nothing here widens who may open them.
+  it("stay closed to the operator-only account, which is led to its own home", () => {
+    for (const path of MOVED) expect(resolve(path, null, ["network_engineer"])).toEqual({ kind: "redirect", to: "/" });
+    expect(resolve("/", null, ["network_engineer"])).toEqual({ kind: "redirect", to: OPERATOR_HOME });
   });
 
-  it("lead a teacher and a student home and send a signed-in account without a role to the start", () => {
+  it("lead a teacher and a student home and an account without a role to the start, and are no public pages", () => {
     for (const path of MOVED) {
       expect(resolve(path, "teacher", ["teacher"])).toEqual({ kind: "redirect", to: "/nastavnik" });
       expect(resolve(path, "student", ["student"])).toEqual({ kind: "redirect", to: "/zadaci" });
       expect(resolve(path, null, [])).toEqual({ kind: "redirect", to: "/" });
       expect(publicPage(path)).toBeNull();
+    }
+  });
+
+  it("keep their administrator pages as before: no account gate, the administrator's back link", () => {
+    for (const path of [ACTION_LOG, PROBLEM_REPORTS]) {
+      expect(PAGES.find((p) => p.path === path)).toMatchObject({ roles: ["admin"] });
+      expect(PAGES.find((p) => p.path === path)?.accounts).toBeUndefined();
     }
   });
 
@@ -333,6 +340,39 @@ describe("the faculty's pages that left the operator's (NF-O-STRANICE-PRAVA)", (
   });
 });
 
+describe("barFor (Figma 7. 12.)", () => {
+  it("gives the operator's bar on its own pages, when the account is an operator's", () => {
+    for (const path of [OPERATOR_HOME, SYSTEM_HEALTH, SYSTEM_EVENTS, SECURITY_KEY, LIVE_SESSIONS]) {
+      expect(barFor(path, null, ["network_engineer"])).toBe("operator");
+    }
+  });
+
+  it("keeps the administrator's bar on the live sessions they share with the operator", () => {
+    expect(barFor(LIVE_SESSIONS, "admin", ["institution_admin"])).toBe("admin");
+    expect(barFor(LIVE_SESSIONS, "admin", ["institution_admin", "network_engineer"])).toBe("admin");
+  });
+
+  it("lists only places the operator may open", () => {
+    for (const item of navFor("operator")) {
+      expect(resolve(item.href, null, ["network_engineer"])).toMatchObject({ kind: "page", page: { path: item.href, current: item.href } });
+    }
+  });
+
+  it("lists exactly the operator's five places, none of them an /ustanova page", () => {
+    expect(navFor("operator").map((item) => item.href)).toEqual([OPERATOR_HOME, SYSTEM_EVENTS, SECURITY_KEY, SYSTEM_HEALTH, LIVE_SESSIONS]);
+    expect(barFor(ACTION_LOG, null, ["network_engineer"])).toBe(null);
+  });
+
+  it("keeps the role's own bar for everyone else and for the pages the operator's bar does not hold", () => {
+    expect(barFor(ACTION_LOG, "admin", ["institution_admin"])).toBe("admin");
+    expect(barFor(PROBLEM_REPORTS, "admin", ["institution_admin"])).toBe("admin");
+    expect(barFor("/ustanova", "admin", ["institution_admin", "network_engineer"])).toBe("admin");
+    expect(barFor("/nastavnik", "teacher", ["teacher"])).toBe("teacher");
+    expect(barFor("/zadaci", "student")).toBe("student");
+    expect(barFor("/profil", null, ["network_engineer"])).toBeNull();
+  });
+});
+
 describe("publicPage", () => {
   it("gives the pages opened without a session: Stanje sustava, Prijava and Nema ovlasti", () => {
     expect(publicPage("/stanje")).toMatchObject({ label: "Stanje sustava" });
@@ -345,8 +385,9 @@ describe("publicPage", () => {
     expect(publicPage("/izvoz-podataka")).toBeNull();
     expect(publicPage("/ustanova/izvoz-podataka")).toBeNull();
     expect(publicPage("/zadaci")).toBeNull();
-    // J-03: Kako Ductura radi is public (state A, no shell) and keeps the shell for the signed-in (state B).
-    expect(publicPage("/kako-radi")).toMatchObject({ public: true, shellWhenSignedIn: true, roles: [] });
+    // Figma 7. 12.: Kako Ductura radi is a standalone public page for everyone, with no bar even when signed in.
+    expect(publicPage("/kako-radi")).toMatchObject({ public: true, roles: [] });
+    expect(publicPage("/kako-radi")?.shellWhenSignedIn).toBeUndefined();
     expect(publicPage("/stanje")?.shellWhenSignedIn).toBeUndefined();
     expect(publicPage("/")).toBeNull();
   });

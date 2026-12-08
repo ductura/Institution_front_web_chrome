@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, DataTable, Dialog, Select, TextArea, type DataTableColumn } from "@ductura/ui";
+import { Button, DataTable, Dialog, FileInput, Select, TextArea, type DataTableColumn } from "@ductura/ui";
 import { useEffect, useRef, useState } from "react";
 
 import { appHref } from "@/components/index";
@@ -162,7 +162,7 @@ export default function CsvImport({ onDenied }: { readonly onDenied?: () => void
           </div>
           <div className={styles.stack}>
             <label htmlFor="csv-file">{t.fileLabel}</label>
-            <input id="csv-file" name="csv-file" type="file" accept=".csv,.txt,text/csv,text/plain"
+            <FileInput id="csv-file" name="csv-file" accept=".csv,.txt,text/csv,text/plain"
               onChange={(e) => { void pickFile(e.currentTarget.files?.[0]); }} />
           </div>
           <TextArea label={t.csvLabel} hint={t.csvHint[source]} name="csv-text" rows={8} value={csv}

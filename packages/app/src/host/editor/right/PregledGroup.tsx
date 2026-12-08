@@ -32,7 +32,7 @@ import { consistency, nextUse, numbersWithoutSource, quotations, repeatedWords, 
 import nacrt from "./Nacrt.module.css";
 import { useSettledValue, ViewShownContext } from "./use-settled-value";
 import {
-  abbreviations, addTerm, chapterAt, rangeStanding, scopeAndWholeCounts, frequentWords, listenText, loadTerms, nextTermPlace, outlineRows, removeTerm, saveTerms, termCounts,
+  abbreviations, addTerm, chapterAt, chapterScope, rangeStanding, scopeAndWholeCounts, frequentWords, listenText, loadTerms, nextTermPlace, outlineRows, removeTerm, saveTerms, termCounts,
   WHOLE, MAX_DEFINITION_LENGTH, MAX_TERM_LENGTH, type PregledScope, type Term, type TermStorage,
 } from "./pregled-model";
 import { blockTextAt, sentenceShape } from "./sentence-shape";
@@ -70,7 +70,7 @@ export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds
   if (!editor || !snapshot || !doc) return <><p role="status">{t.unavailable}</p>{uputeCard}</>;
 
   const here = chapterAt(doc, snapshot.from);
-  const scope: PregledScope = wholeWork || here < 0 ? WHOLE : { kind: "chapter", index: here };
+  const scope: PregledScope = wholeWork || here < 0 ? WHOLE : chapterScope(here);
   const own = view === "provjere" || view === "oblik" || view === "upute";
   const chooser = (
     <div role="group" aria-label={t.views}>

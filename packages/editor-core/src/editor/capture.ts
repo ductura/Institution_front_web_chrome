@@ -48,6 +48,7 @@ import { academicStepFormat, mapStepAtoms, unmarkInlineAtoms, type AcademicSchem
 
 import { writtenSteps } from "./capture-rewrite";
 import { nodeIdFixesOf } from "./identity";
+import { noPause, type MainThreadPause } from "./main-thread-pause";
 import { tiptapToCanonical } from "./interop";
 import { tiptapToCanonicalV2 } from "./interop-v2";
 import { tiptapToCanonicalV3 } from "./interop-v3";
@@ -291,13 +292,18 @@ async function changeSteps(change: CapturedChange, version: CaptureVersion): Pro
 }
 
 /** Hash of the canonical form of a document; a block without its own id is refused, never given one. */
-async function documentDigest(document: PmNode, version: CaptureVersion): Promise<{ canonical: string; sha256: string }> {
+async function documentDigest(
+  document: PmNode, version: CaptureVersion, pause: MainThreadPause,
+): Promise<{ canonical: string; sha256: string }> {
   const project =
     version === 1 ? tiptapToCanonical : version === 2 ? tiptapToCanonicalV2 : version === 3 ? tiptapToCanonicalV3 : tiptapToCanonicalV4;
+  await pause();
   const candidate = project(document.toJSON(), () => {
     throw new CaptureError("block_identity");
   });
   if (!candidate.ok) throw new CaptureError("block_identity");
+  // PERF-2: the projection is this function's own; nothing else holds it during the pause.
+  await pause();
   return digestCanonicalDocumentV2(candidate.doc as unknown as JcsJsonValue);
 }
 
@@ -311,7 +317,12 @@ export class EvidenceRecorder {
   private last: CapturedChange | null = null;
   private failure: CaptureFailure | null = null;
 
-  constructor(private readonly quietMs = EVENT_QUIET_MS, private readonly version: CaptureVersion = 1) {}
+  /** `pause` runs between the steps of a build (PERF-2); it never changes a byte. */
+  constructor(
+    private readonly quietMs = EVENT_QUIET_MS,
+    private readonly version: CaptureVersion = 1,
+    private readonly pause: MainThreadPause = noPause,
+  ) {}
 
   /**
    * False once a gap was seen or an event could not be built: nothing after
@@ -412,7 +423,7 @@ export class EvidenceRecorder {
     for (;;) {
       let built: BuiltSegment;
       try {
-        built = await buildSegment(this.closed.slice(0, count), context, this.version);
+        built = await buildSegment(this.closed.slice(0, count), context, this.version, this.pause);
       } catch (error) {
         const failed = error instanceof EventFailure ? error : new EventFailure(0, "unsupported_step");
         this.stop(failed.code, failed.index);
@@ -440,7 +451,7 @@ class EventFailure extends Error {
   }
 }
 
-async function buildSegment(raw: readonly RawEvent[], context: SegmentContext, version: CaptureVersion): Promise<BuiltSegment> {
+async function buildSegment(raw: readonly RawEvent[], context: SegmentContext, version: CaptureVersion, pause: MainThreadPause): Promise<BuiltSegment> {
   const format = version === 1 ? EDIT_STEP_FORMAT_V1 : academicStepFormat[version];
   const startedMs = Math.floor(raw[0]!.changes[0]!.at / MINUTE_MS) * MINUTE_MS;
   const lastEvent = raw[raw.length - 1]!;
@@ -454,6 +465,9 @@ async function buildSegment(raw: readonly RawEvent[], context: SegmentContext, v
       const steps: JcsJsonValue[] = [];
       const offsets: number[] = [];
       for (const change of event.changes) {
+        // A change holds its own documents and ProseMirror nodes never change:
+        // typing during a pause touches nothing built here.
+        await pause();
         for (const json of await changeSteps(change, version)) {
           steps.push(json);
           offsets.push(change.at - startedMs);
@@ -461,8 +475,8 @@ async function buildSegment(raw: readonly RawEvent[], context: SegmentContext, v
       }
       const parsed = parseEditSteps(format, steps);
       if (!parsed.ok) throw new CaptureError(parsed.code === "too_large" ? "too_large" : "unsupported_step");
-      const before = previousAfter ?? (await documentDigest(event.changes[0]!.docs[0]!, version));
-      const after = await documentDigest(event.changes[event.changes.length - 1]!.after, version);
+      const before = previousAfter ?? (await documentDigest(event.changes[0]!.docs[0]!, version, pause));
+      const after = await documentDigest(event.changes[event.changes.length - 1]!.after, version, pause);
       initial ??= before.sha256;
       const base = {
         sequence,

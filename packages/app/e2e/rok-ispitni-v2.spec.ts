@@ -84,8 +84,8 @@ for (const width of [1440, 400]) for (const colorScheme of ["light", "dark"] as 
     await expect(card).toContainText("Zimski ispitni rok, 1.–26. 2. 2027., Redovni rok");
     // An inverted range is refused on the page and nothing is sent.
     await card.getByLabel("Naziv").fill("Zimski ispitni predrok");
-    await card.getByLabel("Početak").fill("2027-01-22");
-    await card.getByLabel("Završetak (uključen)").fill("2027-01-18");
+    await card.getByLabel("Početak").fill("22. 1. 2027.");
+    await card.getByLabel("Završetak (uključen)").fill("18. 1. 2027.");
     await card.getByLabel("Vrsta").selectOption("preterm");
     await card.getByLabel("Izvor (https)").fill(SOURCE);
     await card.getByRole("button", { name: "Dodaj ispitni rok" }).click();
@@ -93,8 +93,8 @@ for (const width of [1440, 400]) for (const colorScheme of ["light", "dark"] as 
     expect(posts).toEqual([]);
     await axe(page, "[data-faculty-exam-term-form]");
     if (PROOF) await card.screenshot({ path: `${PROOF}/admin-${width}-${colorScheme}.png` });
-    await card.getByLabel("Završetak (uključen)").fill("2027-01-22");
-    await card.getByLabel("Početak").fill("2027-01-18");
+    await card.getByLabel("Završetak (uključen)").fill("22. 1. 2027.");
+    await card.getByLabel("Početak").fill("18. 1. 2027.");
     await card.getByRole("button", { name: "Dodaj ispitni rok" }).click();
     await expect(card).toContainText("Ispitni rok je upisan.");
     expect(posts).toEqual([{ name: "Zimski ispitni predrok", startsOn: "2027-01-18", endsOn: "2027-01-22", kind: "preterm", sourceUrl: SOURCE, granularity: "period" }]);

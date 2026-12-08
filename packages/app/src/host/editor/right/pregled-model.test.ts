@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { pregledHr } from "./messages.hr";
 import { reviewDocOf } from "../../../../../../src/components/editor/review/model";
 import {
-  abbreviations, addTerm, chapterAt, frequentWords, listenText, loadTerms, MAX_TERMS, nextTermPlace, outlineFlags, outlineRows, removeTerm, saveTerms, scopeAndWholeCounts, scopeCounts, scopeRange, termCount, WHOLE,
+  abbreviations, addTerm, chapterAt, chapterScope, frequentWords, listenText, loadTerms, MAX_TERMS, nextTermPlace, outlineFlags, outlineRows, removeTerm, saveTerms, scopeAndWholeCounts, scopeCounts, scopeRange, termCount, WHOLE,
 } from "./pregled-model";
 
 // WEB-2127: invented text only.
@@ -21,6 +21,12 @@ const doc = reviewDocOf([
 ]);
 
 describe("pregled scope", () => {
+  it("gives one object per chapter, so the memos on the scope wait for the text to rest (PERF-5)", () => {
+    expect(chapterScope(2)).toBe(chapterScope(2));
+    expect(chapterScope(2)).toEqual({ kind: "chapter", index: 2 });
+    expect(chapterScope(3)).not.toBe(chapterScope(2));
+  });
+
   it("finds the chapter of a position and the block range of a chapter", () => {
     expect(chapterAt(doc, 0)).toBe(0);
     expect(chapterAt(doc, 3)).toBe(1);
