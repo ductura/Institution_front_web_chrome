@@ -8,6 +8,12 @@ import { messagesHr, type Messages } from "../../../locales/hr.ts";
  */
 export type ShellRole = "teacher" | "student" | "admin";
 
+/**
+ * The bar a page is drawn with: a role's own, or the operator's. The operator (account kind
+ * `network_engineer`) has no shell role, so its bar is chosen by the page (`barFor` in routes.ts).
+ */
+export type NavBar = ShellRole | "operator";
+
 export type NavItem = {
   href: string;
   label: string;
@@ -32,7 +38,7 @@ export type NavOptions = {
 export const GUIDE_AGAIN = "vodic";
 
 // The labels come from the catalogue of the interface language (D-70, WEB-1804); Croatian by default.
-const nav = (t: Messages): Record<ShellRole, readonly NavItem[]> => ({
+const nav = (t: Messages): Record<NavBar, readonly NavItem[]> => ({
   teacher: [
     // DAN-1082: three places. "Novi kolegij i zadatak" is an action, not a
     // place: it is the button on "Moji kolegiji" (TeacherCourses), not an item.
@@ -73,19 +79,33 @@ const nav = (t: Messages): Record<ShellRole, readonly NavItem[]> => ({
     { href: "/ustanova/korisnici", label: t.shell.nav.users },
     // DAN-591 (A-03): the courses, teams and groups by academic year, read only.
     { href: "/ustanova/kolegiji", label: t.shell.nav.institutionCourses },
+    // Figma 7. 12.: the institution's bar is flat, every place of the faculty is one item.
     // DAN-590 (A-04): the faculty rule versions, read only.
-    { href: "/ustanova/pravila", label: t.shell.nav.facultyRules, group: "more" },
+    { href: "/ustanova/pravila", label: t.shell.nav.facultyRules },
     // WEB-1301 (A-05): the data classes and the legal holds.
-    { href: "/ustanova/cuvanje", label: t.shell.nav.dataRetention, group: "more" },
+    { href: "/ustanova/cuvanje", label: t.shell.nav.dataRetention },
     // WEB-1302 (SRV-1308): the registry office's requests, started by the administrator.
-    { href: "/ustanova/izvoz-podataka", label: t.shell.nav.studentDataExport, group: "more" },
+    { href: "/ustanova/izvoz-podataka", label: t.shell.nav.studentDataExport },
     // F4-V18-22-R01 (V22-08): the ISVU connection, until now reached only by its path.
-    { href: "/ustanova/isvu", label: t.shell.nav.isvu, group: "more" },
+    { href: "/ustanova/isvu", label: t.shell.nav.isvu },
+    { href: "/ustanova/postavke", label: t.shell.nav.facultySettings },
+    { href: "/ustanova/etape", label: t.shell.nav.milestoneTemplate },
+    { href: "/ustanova/pragovi", label: t.shell.nav.originThresholds },
+    { href: "/ustanova/predlozak-rada", label: t.shell.nav.workTemplate },
+    { href: "/ustanova/zavrsni-radovi", label: t.shell.nav.thesisOverview },
     // NF-O-STRANICE-PRAVA: the log of actions, the problem reports and the institution's mark serve the
     // faculty, so they moved here from the operator's pages (/operater/… forwards to them, src/routes.ts).
     { href: "/ustanova/dnevnik-radnji", label: t.shell.nav.actionLog, group: "more" },
     { href: "/ustanova/prijave-problema", label: t.shell.nav.problemReports, group: "more" },
     { href: "/ustanova/znak-ustanove", label: t.shell.nav.institutionBranding, group: "more" },
+  ],
+  // Figma 7. 12.: the operator's own bar, only the pages under /operater (the log and the reports stay the faculty's).
+  operator: [
+    { href: "/operater/mjerila-pilota", label: t.shell.nav.pilotMetrics },
+    { href: "/operater/dogadaji", label: t.shell.nav.systemEvents },
+    { href: "/operater/sigurnosni-kljuc", label: t.shell.nav.securityKey },
+    { href: "/operater/stanje-sustava", label: t.shell.nav.systemHealth },
+    { href: "/operater/aktivne-sesije", label: t.shell.nav.liveSessions },
   ],
 });
 
@@ -93,7 +113,7 @@ const nav = (t: Messages): Record<ShellRole, readonly NavItem[]> => ({
  * The items of `role`; none without a role (signed out, or neither role). Labels in the language
  * of `t`. A place marked `only` shows when `options` allow it.
  */
-export function navFor(role: ShellRole | null, t: Messages = messagesHr, options: NavOptions = {}): readonly NavItem[] {
+export function navFor(role: NavBar | null, t: Messages = messagesHr, options: NavOptions = {}): readonly NavItem[] {
   if (role === null) return [];
   return nav(t)[role].filter((item) => item.only === undefined || options[item.only] === true);
 }
