@@ -22,10 +22,18 @@ describe("page Content-Security-Policy (DAN-489)", () => {
     expect(policy).toBe(
       "default-src 'self'; " +
         `script-src 'self' 'nonce-${NONCE}' '${HASH}' 'strict-dynamic'; ` +
-        "style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; worker-src 'none'; " +
+        "style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; worker-src 'self'; " +
         "object-src 'none'; base-uri 'none'; form-action 'self' http://localhost:8090; frame-ancestors 'none'",
     );
     expect(policy).not.toContain("unsafe");
+  });
+
+  it("lets a page start workers only from its own origin, never blob:, data: or any host (PERF-6)", () => {
+    for (const development of [false, true]) {
+      const policy = pageContentSecurityPolicy({ nonce: NONCE, development, issuerOrigin: "http://localhost:8090" });
+      const worker = policy.split("; ").filter((part) => part.startsWith("worker-src"));
+      expect(worker).toEqual(["worker-src 'self'"]);
+    }
   });
 
   it("adds unsafe-eval for scripts and unsafe-inline for styles only under next dev", () => {

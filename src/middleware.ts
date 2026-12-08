@@ -28,6 +28,6 @@ export const config = {
   // /code-run/* stays out (F4-V18-22-R04-MW): the sandboxed code-run frame is
   // embedded by the app itself and carries its own policy (worker-src blob:,
   // frame-ancestors 'self') from packages/app/next.config.ts; the page policy
-  // here (worker-src 'none', frame-ancestors 'none') would block the frame.
+  // here (worker-src 'self' only, frame-ancestors 'none') would block the frame.
   matcher: ["/((?!api/|code-run/|_next/static/|favicon\\.ico$).*)"],
 };

@@ -22,6 +22,10 @@ import { createDrainRunner } from "@/lib/sync/drain-runner";
 import { createEvidenceTransport, evidenceVerifierFor } from "@/lib/sync/evidence-transport";
 import { DOC, DOMAIN, journalKit, PROFILE, server, sha256, trusted } from "@/lib/sync/evidence-test-kit";
 
+import {
+  answerComputeRequest, computeInThread, replayerFor, workerCompute, type ComputeWorker,
+} from "../../../packages/editor-core/src/editor/evidence-compute";
+
 import { EvidenceSession, type EvidenceSessionDeps, type SheetDocument } from "./evidence-session";
 import { loadStored, sheetCandidate } from "./LocalDocument";
 
@@ -295,6 +299,35 @@ describe("PIL-K-SPREMANJE-V3: (3) a v1 work stays as it was", () => {
     const stored = await journal.readEvidence(DOC);
     // The build (a change, two hashes) and the replay (load, event, hash) each paused.
     expect(pauses).toBeGreaterThanOrEqual(6);
+    expect(stored.pending).toHaveLength(1);
+    expect(stored.pending[0]!.tx.segmentHash).toBe(GOLDEN.segmentHash);
+    expect(sha256(stored.pending[0]!.tx.segment)).toBe(GOLDEN.segmentHash);
+    expect(canonicalizeJcs(stored.snapshot!.document)).toBe(GOLDEN.document);
+  });
+
+  it("PERF-6: the same row and snapshot when the hashes and the replay run in the evidence worker", async () => {
+    let posted = 0;
+    const listeners: ((event: { data?: unknown }) => void)[] = [];
+    // The worker's own code, behind the copy the browser makes of every message each way.
+    const worker: ComputeWorker = {
+      postMessage(request) {
+        posted += 1;
+        void answerComputeRequest(structuredClone(request)).then((response) => listeners.forEach((l) => l({ data: structuredClone(response) })));
+      },
+      addEventListener(type, listener) {
+        if (type === "message") listeners.push(listener);
+      },
+      terminate() {},
+    };
+    const compute = workerCompute(() => worker, undefined, computeInThread(replayerFor(undefined)));
+    const journal = openJournal();
+    const session = sessionFor(journal, 1, revisionZero(1, { schemaVersion: undefined }), { compute });
+    const sheet = sheetFor(session, 1, await ready(session));
+    sheet.type("Uvod u izmišljeni rad");
+    await sheet.save();
+    const stored = await journal.readEvidence(DOC);
+    // Two digests of the build, the replay and the canonical forms of the check.
+    expect(posted).toBeGreaterThanOrEqual(4);
     expect(stored.pending).toHaveLength(1);
     expect(stored.pending[0]!.tx.segmentHash).toBe(GOLDEN.segmentHash);
     expect(sha256(stored.pending[0]!.tx.segment)).toBe(GOLDEN.segmentHash);

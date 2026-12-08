@@ -29,7 +29,6 @@ import { Step } from "@tiptap/pm/transform";
 import { EDIT_STEP_FORMAT_V1, parseEditSteps } from "../document/document/edit-step";
 import type { DocumentSource } from "../document/document/schema";
 import { exceedsEvidenceSegmentLimit } from "../document/forensics/evidence-chain-v2";
-import { digestCanonicalDocumentV2 } from "../document/forensics/evidence-replay-v2";
 import {
   canonicalEvidenceSegment,
   EVIDENCE_CANONICALIZATION_V2,
@@ -48,11 +47,8 @@ import { academicStepFormat, mapStepAtoms, unmarkInlineAtoms, type AcademicSchem
 
 import { writtenSteps } from "./capture-rewrite";
 import { nodeIdFixesOf } from "./identity";
+import { computeInThread, replayerFor, type EvidenceCompute } from "./evidence-compute";
 import { noPause, type MainThreadPause } from "./main-thread-pause";
-import { tiptapToCanonical } from "./interop";
-import { tiptapToCanonicalV2 } from "./interop-v2";
-import { tiptapToCanonicalV3 } from "./interop-v3";
-import { tiptapToCanonicalV4 } from "./interop-v4";
 
 /** Quiet time that closes an event, the same as the local save debounce. */
 export const EVENT_QUIET_MS = 400;
@@ -293,18 +289,13 @@ async function changeSteps(change: CapturedChange, version: CaptureVersion): Pro
 
 /** Hash of the canonical form of a document; a block without its own id is refused, never given one. */
 async function documentDigest(
-  document: PmNode, version: CaptureVersion, pause: MainThreadPause,
+  document: PmNode, version: CaptureVersion, pause: MainThreadPause, compute: EvidenceCompute,
 ): Promise<{ canonical: string; sha256: string }> {
-  const project =
-    version === 1 ? tiptapToCanonical : version === 2 ? tiptapToCanonicalV2 : version === 3 ? tiptapToCanonicalV3 : tiptapToCanonicalV4;
   await pause();
-  const candidate = project(document.toJSON(), () => {
-    throw new CaptureError("block_identity");
-  });
-  if (!candidate.ok) throw new CaptureError("block_identity");
-  // PERF-2: the projection is this function's own; nothing else holds it during the pause.
-  await pause();
-  return digestCanonicalDocumentV2(candidate.doc as unknown as JcsJsonValue);
+  // PERF-6: only `toJSON` needs the node; the projection and the hash may run in the worker.
+  const digest = await compute.digest(document.toJSON(), version);
+  if (digest === null) throw new CaptureError("block_identity");
+  return digest;
 }
 
 /**
@@ -322,6 +313,8 @@ export class EvidenceRecorder {
     private readonly quietMs = EVENT_QUIET_MS,
     private readonly version: CaptureVersion = 1,
     private readonly pause: MainThreadPause = noPause,
+    /** PERF-6: where the projection and the hashes run; the bytes are the same on either side. */
+    private readonly compute: EvidenceCompute = computeInThread(replayerFor(undefined), pause),
   ) {}
 
   /**
@@ -423,7 +416,7 @@ export class EvidenceRecorder {
     for (;;) {
       let built: BuiltSegment;
       try {
-        built = await buildSegment(this.closed.slice(0, count), context, this.version, this.pause);
+        built = await buildSegment(this.closed.slice(0, count), context, this.version, this.pause, this.compute);
       } catch (error) {
         const failed = error instanceof EventFailure ? error : new EventFailure(0, "unsupported_step");
         this.stop(failed.code, failed.index);
@@ -451,7 +444,8 @@ class EventFailure extends Error {
   }
 }
 
-async function buildSegment(raw: readonly RawEvent[], context: SegmentContext, version: CaptureVersion, pause: MainThreadPause): Promise<BuiltSegment> {
+async function buildSegment(raw: readonly RawEvent[], context: SegmentContext, version: CaptureVersion, pause: MainThreadPause, compute: EvidenceCompute,
+): Promise<BuiltSegment> {
   const format = version === 1 ? EDIT_STEP_FORMAT_V1 : academicStepFormat[version];
   const startedMs = Math.floor(raw[0]!.changes[0]!.at / MINUTE_MS) * MINUTE_MS;
   const lastEvent = raw[raw.length - 1]!;
@@ -475,8 +469,8 @@ async function buildSegment(raw: readonly RawEvent[], context: SegmentContext, v
       }
       const parsed = parseEditSteps(format, steps);
       if (!parsed.ok) throw new CaptureError(parsed.code === "too_large" ? "too_large" : "unsupported_step");
-      const before = previousAfter ?? (await documentDigest(event.changes[0]!.docs[0]!, version, pause));
-      const after = await documentDigest(event.changes[event.changes.length - 1]!.after, version, pause);
+      const before = previousAfter ?? (await documentDigest(event.changes[0]!.docs[0]!, version, pause, compute));
+      const after = await documentDigest(event.changes[event.changes.length - 1]!.after, version, pause, compute);
       initial ??= before.sha256;
       const base = {
         sequence,

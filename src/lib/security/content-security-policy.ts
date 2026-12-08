@@ -91,7 +91,7 @@ export function pageContentSecurityPolicy({ nonce, development, issuerOrigin }: 
     "img-src 'self'",
     "font-src 'self'",
     "connect-src 'self'",
-    "worker-src 'none'",
+    "worker-src 'self'",
     "object-src 'none'",
     "base-uri 'none'",
     `form-action ${formSources}`,
