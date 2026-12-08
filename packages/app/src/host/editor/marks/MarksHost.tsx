@@ -10,6 +10,7 @@ import { Button, Dialog, Popover } from "@ductura/ui";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { getMarkRange } from "@tiptap/core";
 import { Plugin, PluginKey, type Transaction } from "@tiptap/pm/state";
+import type { Node as PmNode } from "@tiptap/pm/model";
 
 import { commentHighlightKey } from "../../../../../editor-core/src/editor/comment-anchor.ts";
 import { useLocalEditor } from "../../../../../../src/components/editor/LocalDocument.tsx";
@@ -67,12 +68,18 @@ function commentRanges(editor: Editor): { from: number; to: number }[] {
 }
 
 function marksPlugin() {
+  // The marks follow the text alone: a move of the cursor draws the same set (PERF-9).
+  const drawn = new WeakMap<PmNode, DecorationSet>();
   return new Plugin({
     key: KEY,
     props: {
       decorations(state) {
+        const known = drawn.get(state.doc);
+        if (known) return known;
         const decos = allPlaces(state.doc, []).flatMap((p) => (CLASS[p.kind] ? [Decoration.inline(p.from, p.to, { class: CLASS[p.kind]!, "data-mark": p.kind })] : []));
-        return DecorationSet.create(state.doc, decos);
+        const set = DecorationSet.create(state.doc, decos);
+        drawn.set(state.doc, set);
+        return set;
       },
     },
   });
