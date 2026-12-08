@@ -64,8 +64,14 @@ describe("N-01 course card entries (NZ-1, NZ-2)", () => {
     });
     return host;
   }
-  const links = (host: HTMLElement, title: string) => [...host.querySelectorAll(`[aria-label="${t.taskActions}: ${title}"] a`)]
-    .map((a) => [a.textContent, a.getAttribute("href")]);
+  // Daniel 8. 12.: the entries are behind the card's chevron; "Brz put kroz radove" is the card's own link.
+  const more = (host: HTMLElement, title: string) => host.querySelector(`button[aria-label="${t.detailsFor}: ${title}"]`) as HTMLButtonElement;
+  async function links(host: HTMLElement, title: string) {
+    if (more(host, title).getAttribute("aria-expanded") !== "true") await act(async () => more(host, title).click());
+    const entries = [...host.querySelectorAll(`[aria-label="${t.taskActions}: ${title}"] a`)];
+    const own = host.querySelector(`a[aria-label="${t.fastPath}: ${title}"]`);
+    return [...entries, ...(own ? [own] : [])].map((a) => [a.textContent, a.getAttribute("href")]);
+  }
   const button = (host: HTMLElement, name: string) => [...host.querySelectorAll("button")].find((b) => b.textContent === name)!;
 
   it("SKP-9: a course the caller is not on says nothing about it, offers no writing entry and asks once", async () => {
@@ -76,12 +82,12 @@ describe("N-01 course card entries (NZ-1, NZ-2)", () => {
     expect(teamReads.count).toBe(1);
     expect(host.querySelector('[role="alert"]')?.textContent ?? "").toBe("");
     expect(host.textContent).not.toMatch(/forbidden|403|greška/i);
-    expect(links(host, "Prikaz članka").map(([label]) => label)).not.toContain("Uredi (nova verzija)");
+    expect((await links(host, "Prikaz članka")).map(([label]) => label)).not.toContain("Uredi (nova verzija)");
   });
 
   it("gives every assignment its six entries, each a page of the host", async () => {
     const host = await mount();
-    expect(links(host, "Prikaz članka")).toEqual([
+    expect(await links(host, "Prikaz članka")).toEqual([
       ["Predaje", `/aplikacija/nastavnik/zadatak/${A2}/predaje`],
       ["Uredi (nova verzija)", `/aplikacija/nastavnik/zadatak/${A2}/uredi`],
       ["Dupliciraj zadatak", `/aplikacija/nastavnik/zadatak/${A2}/uredi?kopiraj=1`],
@@ -91,6 +97,20 @@ describe("N-01 course card entries (NZ-1, NZ-2)", () => {
     ]);
     const overview = [...host.querySelectorAll("a")].find((a) => a.textContent === t.overview)!;
     expect(overview.getAttribute("href")).toBe(`/aplikacija/nastavnik/zbirni?kolegij=${K1}`);
+  });
+
+  it("Daniel 8. 12.: the course is a group head and each assignment a card with one link, the rest behind the chevron", async () => {
+    const host = await mount();
+    const head = host.querySelector(`h2#kolegij-${K1}`)!;
+    expect(head.textContent).toContain("Izmišljeni kolegij");
+    const cards = [...host.querySelectorAll("ul[role=list] > li")];
+    expect(cards.map((card) => card.querySelector("a")?.textContent)).toEqual(["Brz put kroz radove", "Brz put kroz radove"]);
+    expect(cards[1]?.textContent).toContain(`${t.due} 8. 11. 2020. u 23:59, ${t.deadlinePassed}`);
+    expect(more(host, "Prikaz članka").getAttribute("aria-expanded")).toBe("false");
+    expect(host.querySelector(`[aria-label="${t.taskActions}: Prikaz članka"]`)).toBeNull();
+    await act(async () => more(host, "Prikaz članka").click());
+    expect(more(host, "Prikaz članka").getAttribute("aria-expanded")).toBe("true");
+    expect(host.querySelector(`[aria-label="${t.taskActions}: Prikaz članka"]`)).not.toBeNull();
   });
 
   it("asks which assignment for an extension, offers a passed one and goes to its page", async () => {
@@ -203,7 +223,7 @@ describe("N-01 course card entries (NZ-1, NZ-2)", () => {
     role.value = "assistant";
     search.value = `kod=${K1}`;
     const host = await mount();
-    expect(links(host, "Kućno kompostiranje").map(([label]) => label)).toEqual(["Predaje", "Brz put kroz radove"]);
+    expect((await links(host, "Kućno kompostiranje")).map(([label]) => label)).toEqual(["Predaje", "Brz put kroz radove"]);
     expect(button(host, t.extension)).toBeUndefined();
     expect(button(host, t.merlin)).toBeUndefined();
     expect(host.querySelector("dialog")).toBeNull();

@@ -67,9 +67,11 @@ async function axe(page: Page) {
 test("NZ-1: every assignment of the card leads to its own screens", async ({ page }) => {
   await teacher(page);
   await page.goto("/aplikacija/nastavnik");
+  // Daniel 8. 12.: "Brz put kroz radove" is the card's one link; the other entries are behind its chevron.
+  await expect(page.getByRole("link", { name: "Brz put kroz radove: Izmišljeni esej" })).toHaveAttribute("href", `/aplikacija/nastavnik/brz-put?zadatak=${A2}`);
+  await page.getByRole("button", { name: "Pojedinosti zadatka: Izmišljeni esej" }).click();
   const entries = page.getByRole("group", { name: "Radnje zadatka: Izmišljeni esej" });
-  await expect(entries.getByRole("link")).toHaveText(["Predaje", "Uredi (nova verzija)", "Dupliciraj zadatak", "Produljenje", "Izvoz", "Brz put kroz radove"]);
-  await expect(entries.getByRole("link", { name: /Brz put kroz radove/ })).toHaveAttribute("href", `/aplikacija/nastavnik/brz-put?zadatak=${A2}`);
+  await expect(entries.getByRole("link")).toHaveText(["Predaje", "Uredi (nova verzija)", "Dupliciraj zadatak", "Produljenje", "Izvoz"]);
   await expect(entries.getByRole("link", { name: /Dupliciraj zadatak/ })).toHaveAttribute("href", `/aplikacija/nastavnik/zadatak/${A2}/uredi?kopiraj=1`);
   await expect(page.getByRole("link", { name: "Zbirni pregled", exact: true })).toHaveAttribute("href", `/aplikacija/nastavnik/zbirni?kolegij=${K1}`);
 });
@@ -208,6 +210,7 @@ for (const width of [390, 1280]) {
       await teacher(page);
       await page.goto("/aplikacija/nastavnik");
       await page.locator("html").evaluate((html, value) => html.setAttribute("data-theme", value), theme);
+      await page.getByRole("button", { name: "Pojedinosti zadatka: Izmišljeni esej" }).click();
       await expect(page.getByRole("group", { name: "Radnje zadatka: Izmišljeni esej" })).toBeVisible();
       expect(await axe(page)).toEqual([]);
       await page.getByRole("button", { name: "Produljenje roka…" }).click();

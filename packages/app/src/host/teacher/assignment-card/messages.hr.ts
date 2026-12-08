@@ -57,6 +57,8 @@ export const assignmentCardMessages = {
   taskExtension: "Produljenje",
   taskMerlin: "Izvoz",
   fastPath: "Brz put kroz radove",
+  // Daniel 8. 12.: the chevron of a task card, which opens the facts and the entries in place.
+  detailsFor: "Pojedinosti zadatka",
   // NZ-2: the task chooser of "Produljenje roka…" and "Izvoz za Merlin…".
   pickTitle: { extension: "Produljenje roka", merlin: "Izvoz za Merlin" },
   pickLead: {
