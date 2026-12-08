@@ -28,7 +28,7 @@ export function Select({ label, options, placeholder, hint, error, busy = false,
         onKeyDown={busy ? (event) => { if (event.key !== "Tab") event.preventDefault(); } : rest.onKeyDown}
         onChange={busy ? undefined : onChange}
         aria-invalid={error ? true : undefined} aria-describedby={note ? `${id}-note` : undefined}>
-        {placeholder !== undefined && <option value="">{placeholder}</option>}
+        {placeholder !== undefined && <option value="" data-placeholder="">{placeholder}</option>}
         {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
       </select>
       {note && <p id={`${id}-note`} className={styles.note} data-error={error ? "" : undefined}>{note}</p>}

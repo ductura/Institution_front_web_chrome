@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button, DataTable, Select, TextField, type DataTableColumn } from "@ductura/ui";
+import { Button, SearchField, Select, TaskCard, TaskCardList, TextField } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { createApi, goToSignIn } from "../../../../../../src/client/api";
 import { zagrebInstant } from "../../../../../../src/lib/i18n/zagreb";
 import { useHost } from "../../context";
+import { courseSlot } from "../../student/home/desk";
+import { leafOf } from "../../student/home/taskCard";
 import { readLateExceptions, type LateExceptionRecord } from "../assignment-facts/late-exception";
 import { whenHr } from "../assignment-facts/model";
 import { assignmentFactsMessages as lateText } from "../assignment-facts/messages.hr";
@@ -19,9 +21,52 @@ import { n13Messages as text } from "./messages.hr";
  * N-13 "Produljenje roka" (WEB-2162): the form (one student or all, the new deadline in Zagreb time, a reason from
  * the closed list) and the list "Produljeni rokovi". A note follows only the server's answer (B-6); after a recorded
  * extension the page reads again. A failed read says so with a button, never an empty list.
+ * DIZ-KARTICE-PRODULJENJA (Daniel 8. 12.): each extension and each exception is a card of "Moji zadaci": the
+ * student in their own hue, the new deadline on the leaf and in the line, and the reason behind the chevron.
  */
 export type LateExceptionsRead = (assignmentId: string) => ReturnType<typeof readLateExceptions>;
 const readLate: LateExceptionsRead = (assignmentId) => readLateExceptions(createApi(), assignmentId);
+
+/** Folds case and diacritics, so "dakovic" finds "Đaković". */
+const fold = (value: string): string => value.toLocaleLowerCase("hr").replace(/đ/g, "d").normalize("NFD").replace(/\p{M}/gu, "");
+
+/** The students whose name holds what was typed; once one is chosen, the whole list is offered again. */
+function studentMatches<T extends { studentId: string; name: string | null }>(students: readonly T[], query: string, chosen: string): readonly T[] {
+  const q = fold(query.trim());
+  if (q === "" || chosen !== "") return students;
+  return students.filter((s) => fold(s.name ?? "").includes(q));
+}
+
+/**
+ * "Student" and "Prikaži produljenja za" (Daniel 8. 12.): the teacher types a name and picks it from the list that
+ * narrows under the field, instead of scrolling to it. Changing the text after a pick forgets the pick.
+ */
+function StudentPick({ label, placeholder, students, chosen, onChoose }: {
+  label: string; placeholder: string; students: readonly { studentId: string; name: string | null }[]; chosen: string; onChoose: (studentId: string) => void;
+}) {
+  const nameOf = (id: string): string => students.find((s) => s.studentId === id)?.name ?? text.unnamed;
+  const [query, setQuery] = useState(() => (chosen === "" ? "" : nameOf(chosen)));
+  return (
+    <div className="field-pick">
+      <span className="field-pick-label" aria-hidden="true">{label}</span>
+      <SearchField
+        label={label}
+        placeholder={placeholder}
+        fill
+        enterChoosesFirst
+        value={query}
+        onChange={(next) => {
+          setQuery(next);
+          if (chosen !== "" && nameOf(chosen) !== next) onChoose("");
+        }}
+        suggestions={[{ id: "students", items: studentMatches(students, query, chosen).map((s) => ({ id: s.studentId, label: s.name ?? text.unnamed })) }]}
+        suggestionsLabel={label}
+        emptyText={text.studentNone}
+        onSelectSuggestion={(item) => { onChoose(item.id); setQuery(nameOf(item.id)); }}
+      />
+    </div>
+  );
+}
 
 export default function N13Extensions({ assignmentId, port = unavailablePort, readLate: readLateList = readLate }: { assignmentId: string; port?: N13Port; readLate?: LateExceptionsRead }) {
   const { base } = useHost();
@@ -75,21 +120,6 @@ export default function N13Extensions({ assignmentId, port = unavailablePort, re
     }
   }
 
-  const extensionColumns: DataTableColumn<DeadlineExtension>[] = [
-    { id: "student", header: text.student, rowHeader: true, cell: (e) => whoText(e, students) },
-    { id: "due", header: text.due, cell: (e) => momentHr(e.dueAt) },
-    { id: "previous", header: text.oldDue, cell: (e) => momentHr(e.previousDueAt) },
-    {
-      id: "reason", header: text.reason, cell: (e) => (
-        <>
-          <p className="meta">{detailText(e)}</p>
-          <p className="meta">{studentSeesText(e)}</p>
-          {e.reasonId === null && <p className="meta">{text.studentSeesHidden}</p>}
-        </>
-      ),
-    },
-  ];
-
   const warning = data === null ? null : submissionWarning(effective, studentId, students, data.submissions);
 
   return (
@@ -124,7 +154,7 @@ export default function N13Extensions({ assignmentId, port = unavailablePort, re
             </div>
           )}
           <div className="card" role="group" aria-label={text.formTitle}>
-            <fieldset>
+            <fieldset className="plain">
               <legend>{text.scope}</legend>
               {canPickOne && (
                 <label className="opt"><input type="radio" name="za" value="one" checked={effective === "one"} onChange={() => setScope("one")} /> {text.scopeOne}</label>
@@ -133,13 +163,7 @@ export default function N13Extensions({ assignmentId, port = unavailablePort, re
             </fieldset>
             {students === null && <p className="meta">{text.studentsUnavailable}</p>}
             {effective === "all" ? <p className="note">{text.allNote}</p> : (
-              <Select
-                label={text.student}
-                placeholder={text.studentPlaceholder}
-                value={studentId}
-                options={(students ?? []).map((s) => ({ value: s.studentId, label: s.name ?? text.unnamed }))}
-                onChange={(e) => setStudentId(e.target.value)}
-              />
+              <StudentPick label={text.student} placeholder={text.studentPlaceholder} students={students ?? []} chosen={studentId} onChoose={setStudentId} />
             )}
             {warning !== null && <div className="banner" role={warning.tone} data-testid="n13-existing-submission"><p><b>{warning.bold}</b>{warning.rest === null ? null : ` ${warning.rest}`}</p></div>}
             <TextField label={text.due} hint={text.dueHint} type="datetime-local" value={dueLocal} onChange={(e) => setDueLocal(e.target.value)} />
@@ -166,21 +190,27 @@ export default function N13Extensions({ assignmentId, port = unavailablePort, re
             ) : data.extensions.length === 0 ? <p className="note">{text.empty}</p> : (
               <>
                 {canPickOne && (
-                  <Select
-                    label={text.filter}
-                    placeholder={text.filterAll}
-                    value={filter}
-                    options={(students ?? []).map((s) => ({ value: s.studentId, label: s.name ?? text.unnamed }))}
-                    onChange={(e) => setFilter(e.target.value)}
-                  />
+                  <StudentPick label={text.filter} placeholder={text.filterAll} students={students ?? []} chosen={filter} onChoose={setFilter} />
                 )}
-                <DataTable
-                  caption={<span className="visually-hidden">{text.listTitle}</span>}
-                  columns={extensionColumns}
-                  rows={filterByStudent(data.extensions, filter)}
-                  rowKey={(e) => e.id}
-                  empty={text.filterEmpty}
-                />
+                {filterByStudent(data.extensions, filter).length === 0 ? <p className="note">{text.filterEmpty}</p> : (
+                  <TaskCardList label={text.listTitle}>
+                    {filterByStudent(data.extensions, filter).map((e) => {
+                      const who = whoText(e, students);
+                      return (
+                        <TaskCard key={e.id} as="li" slot={courseSlot(who)} leaf={leafOf(e.dueAt)} marks={{ "data-testid": "n13-extension" }}
+                          title={who} meta={`${text.due} ${momentHr(e.dueAt)}, ${text.wasDue} ${momentHr(e.previousDueAt)}`}
+                          detailsLabel={text.detailsOf(who)} detailsId={`n13-x-${e.id}`}
+                          details={(
+                            <>
+                              <p className="meta">{detailText(e)}</p>
+                              <p className="meta">{studentSeesText(e)}</p>
+                              {e.reasonId === null && <p className="meta">{text.studentSeesHidden}</p>}
+                            </>
+                          )} />
+                      );
+                    })}
+                  </TaskCardList>
+                )}
                 <p className="meta">{text.keptNote}</p>
               </>
             )}
@@ -193,14 +223,16 @@ export default function N13Extensions({ assignmentId, port = unavailablePort, re
                 <div className="sb-acts"><Button tone="secondary" onClick={() => setAttempt((n) => n + 1)}>{text.retry}</Button></div>
               </>
             ) : late.length === 0 ? <p className="note">{text.lateEmpty}</p> : (
-              <ul className="list">
-                {late.map((e) => (
-                  <li key={e.id} className="item">
-                    <span className="title">{(students ?? []).find((s) => s.studentId === e.studentId)?.name ?? text.unnamed} <span className="badge">{text.lateMark}</span></span>
-                    <span className="meta">{`${text.lateUntil} ${whenHr(e.untilAt) ?? e.untilAt}, ${text.reasonLabel}: ${e.reasonId === null ? text.reasonHidden : lateText.late.reasons[e.reasonId]}, ${text.recordedBy} ${e.reasonId === null ? text.byOther : text.byYou}, ${whenHr(e.createdAt) ?? e.createdAt}`}</span>
-                  </li>
-                ))}
-              </ul>
+              <TaskCardList label={text.lateTitle}>
+                {late.map((e) => {
+                  const name = (students ?? []).find((s) => s.studentId === e.studentId)?.name ?? text.unnamed;
+                  return (
+                    <TaskCard key={e.id} as="li" slot={courseSlot(name)} leaf={leafOf(e.untilAt)}
+                      title={<>{name} <span className="badge">{text.lateMark}</span></>}
+                      meta={`${text.lateUntil} ${whenHr(e.untilAt) ?? e.untilAt}, ${text.reasonLabel}: ${e.reasonId === null ? text.reasonHidden : lateText.late.reasons[e.reasonId]}, ${text.recordedBy} ${e.reasonId === null ? text.byOther : text.byYou}, ${whenHr(e.createdAt) ?? e.createdAt}`} />
+                  );
+                })}
+              </TaskCardList>
             )}
           </section>
         </>

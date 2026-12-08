@@ -27,7 +27,8 @@ describe("form elements (WEB-05)", () => {
 
   it("Select: placeholder first, then the options; busy stays focusable", () => {
     const m = html(<Select label="Grupa" placeholder="Odaberite grupu" options={[{ value: "a", label: "Grupa A" }]} busy hint="Učitavanje…" />);
-    expect(m).toMatch(/<option value="">Odaberite grupu<\/option><option value="a">Grupa A<\/option>/);
+    // The placeholder is marked, so the styled list can leave it out while it still names the empty field.
+    expect(m).toMatch(/<option value="" data-placeholder="">Odaberite grupu<\/option><option value="a">Grupa A<\/option>/);
     expect(m).toMatch(/aria-busy="true"/);
     expect(m).toMatch(/aria-disabled="true"/);
     expect(m).not.toMatch(/ disabled=""/);
