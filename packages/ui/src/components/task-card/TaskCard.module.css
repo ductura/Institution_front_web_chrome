@@ -161,3 +161,16 @@
   .actions:empty, .tools:empty { display: none; }
   .foot { padding-inline-start: 50px; }
 }
+
+/* A list in a narrow column (a side panel, a summary): one tight row per card, the title in the reading size. */
+@container (max-width: 560px) {
+  .card { grid-template-columns: 36px minmax(0, 1fr) auto; gap: 2px 14px; align-items: center; padding: 10px 14px; }
+  .disc { inline-size: 36px; }
+  .cal { inline-size: 36px; padding-block: 2px; }
+  .cal b { font-size: 20px; }
+  .cal small { font-size: 11px; }
+  .body { gap: 2px; }
+  .title { font-size: var(--fs-md); line-height: 1.35; }
+  .actions { inline-size: auto; justify-items: end; }
+  .actions:empty { display: none; }
+}

@@ -1,9 +1,22 @@
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { numberedHeadings } from "@/editor";
 
-export function reviewPlaces(doc: ProseMirrorNode) {
+type ReviewPlace = { from: number; to: number; chapter: string | undefined; context: string };
+
+/** A document never changes, so its places are found once (PERF-9: several panels read them after every letter). */
+const found = new WeakMap<ProseMirrorNode, readonly ReviewPlace[]>();
+
+export function reviewPlaces(doc: ProseMirrorNode): readonly ReviewPlace[] {
+  const known = found.get(doc);
+  if (known) return known;
+  const places = findPlaces(doc);
+  found.set(doc, places);
+  return places;
+}
+
+function findPlaces(doc: ProseMirrorNode): ReviewPlace[] {
   const headings = new Map(numberedHeadings(doc).map(({ pos, number }) => [pos, number]));
-  const places: { from: number; to: number; chapter: string | undefined; context: string }[] = [];
+  const places: ReviewPlace[] = [];
   let chapter: string | undefined;
 
   doc.forEach((block, offset) => {

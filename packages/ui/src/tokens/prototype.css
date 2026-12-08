@@ -674,6 +674,35 @@ textarea.input {
   font-weight: 600;
 }
 
+/* A choice that reads like the fields beside it: its title above, as a field's label, and no frame for it to sit on. */
+.card fieldset.plain {
+  gap: var(--space-1);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+/* A field to type into with its list under it (N-13 "Student"): the same quiet label as the fields beside it. */
+.field-pick {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.field-pick-label {
+  font-size: var(--fs-sm);
+  color: var(--ink-3);
+}
+
+.card fieldset.plain > legend {
+  float: left;
+  inline-size: 100%;
+  padding: 0;
+  font-size: var(--fs-sm);
+  font-weight: 400;
+  color: var(--ink-3);
+}
+
 .sb-acts {
   display: flex;
   flex-wrap: wrap;

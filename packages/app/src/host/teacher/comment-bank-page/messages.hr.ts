@@ -12,6 +12,7 @@ export const bankPageMessages = {
   allKinds: "Sve vrste",
   empty: "Banka komentara je prazna. Dodajte prvi unos.",
   noMatch: "Nijedan unos ne odgovara pretrazi.",
+  kindLine: (kind: string, label: string | null) => (label === null ? kind : `${kind}, oznaka: ${label}`),
   add: "Novi unos",
   edit: "Uredi",
   remove: "Ukloni",

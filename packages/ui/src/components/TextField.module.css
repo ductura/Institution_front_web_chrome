@@ -19,5 +19,7 @@
 /* WCAG 2.4.7: Chromium gives a date or time field an inner calendar button that
    takes a Tab stop of its own, and while it has focus the field no longer matches
    :focus-visible, so the global ring disappears. A text field shows the ring on
-   any focus anyway, so the same ring on :focus-within changes nothing else. */
-.input:focus-within { outline: var(--focus-width) solid var(--accent); outline-offset: var(--focus-offset); }
+   any focus anyway, so the same ring on :focus-within changes nothing else.
+   The ring lies on the field's own edge (DIZ-KARTICE-PRODULJENJA): the edge turns
+   gold, with no second frame floating around the field. */
+.input:focus-within { outline: var(--focus-width) solid var(--accent); outline-offset: -1px; }
