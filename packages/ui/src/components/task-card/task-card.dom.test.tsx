@@ -102,4 +102,12 @@ describe("TaskCard (Daniel 8. 12.)", () => {
     expect(title.id).toBe("kolegij-k1");
     expect(title.textContent).toBe("Izmišljeni kolegij");
   });
+
+  it("carries a page's data attributes, never over its own slot (DIZ-KARTICE-RADOVI)", () => {
+    mount(<TaskCard as="li" slot={2} title="Izmišljeni rad" marks={{ "data-row-kind": "open", "data-id": "r1", "data-slot": "5" }} />);
+    const card = document.querySelector("li")!;
+    expect(card.getAttribute("data-row-kind")).toBe("open");
+    expect(card.getAttribute("data-id")).toBe("r1");
+    expect(card.getAttribute("data-slot")).toBe("2");
+  });
 });

@@ -2,13 +2,16 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Button } from "@ductura/ui";
+import { Button, TaskCard, TaskCardLink, TaskCardList, timeLeftOf } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/index.ts";
 import { createApi, goToSignIn } from "../../../../../../src/client/api.ts";
 import { hostText } from "../../../text";
 import { nextPath } from "../../../bases";
 import { useHost } from "../../context";
+import { courseSlot } from "../home/desk";
+import { protoDateTime } from "../home/format";
+import { leafOf, timeLabels } from "../home/taskCard";
 import { workText as t } from "./messages.hr";
 import { indexRead, type IndexRead } from "./model";
 
@@ -45,6 +48,7 @@ export function WorkIndex() {
   }, [base, zadatak, attempt]);
 
   if (read === null) return <p role="status">{hostText.loading}</p>;
+  const now = Date.now();
   return (
     <section className="page">
       <h1>{t.indexTitle}</h1>
@@ -63,14 +67,16 @@ export function WorkIndex() {
       {read.kind === "list" && (
         <>
           <p>{t.indexIntro}</p>
-          <ul aria-label={t.inProgress}>
+          {/* DIZ-KARTICE-RADOVI (Daniel 8. 12.): each work in progress is the "Moji zadaci" card in its course's hue. */}
+          <TaskCardList label={t.inProgress}>
             {read.items.map((item) => (
-              <li key={item.id}>
-                <strong>{item.title}</strong> · {item.course}{" "}
-                <a href={appHref(base, `/rad/${item.id}`)} aria-label={t.openFor.replace("{title}", item.title)}>{t.open}</a>
-              </li>
+              <TaskCard key={item.id} as="li" slot={courseSlot(item.course)} leaf={leafOf(item.dueAt)} title={item.title}
+                metaId={`rad-${item.id}`} meta={<><span>{item.course}</span>{protoDateTime(item.dueAt) === "" ? null : <span>{`${t.due} ${protoDateTime(item.dueAt)}`}</span>}</>}
+                action={<TaskCardLink href={appHref(base, `/rad/${item.id}`)} aria-label={t.openFor.replace("{title}", item.title)}
+                  aria-describedby={`rad-${item.id}`}>{t.open}</TaskCardLink>}
+                time={timeLeftOf(item.dueAt, now, timeLabels)} />
             ))}
-          </ul>
+          </TaskCardList>
         </>
       )}
     </section>

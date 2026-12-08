@@ -1,0 +1,67 @@
+// @vitest-environment jsdom
+// DIZ-KARTICE-RADOVI: "/rad" with several works in progress lists each as the "Moji zadaci" task card (TaskCard):
+// one named link per work to its editor, the course and the deadline in the meta, no axe violations. Invented data only.
+import axe from "axe-core";
+import { act, createElement as h } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
+
+const A1 = "5a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c01";
+const A2 = "5a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c02";
+const ASSIGNMENTS = { courses: [
+  { name: "Izmišljeni kolegij", assignments: [{ id: A1, title: "Izmišljeni esej", dueAt: "2099-01-10T12:00:00.000Z", noticeFirst: false }] },
+  { name: "Drugi izmišljeni kolegij", assignments: [{ id: A2, title: "Izmišljeni seminar", dueAt: "2099-02-10T12:00:00.000Z", noticeFirst: false }] },
+] };
+const WORK = { assignments: [{ assignmentId: A1, workState: "in_progress" }, { assignmentId: A2, workState: "in_progress" }] };
+vi.mock("../../../../../../src/client/api.ts", async (original) => ({
+  ...(await original<object>()),
+  createApi: () => async (op: string) => ({ ok: true, status: 200, body: op === "student.assignments.get" ? ASSIGNMENTS : WORK }),
+  goToSignIn: () => undefined,
+}));
+import { HostContext, type HostValue } from "../../context";
+import { WorkIndex } from "./WorkIndex";
+import { workText as t } from "./messages.hr";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+const HOST = { base: "/aplikacija", page: { path: "/rad" }, role: "student" } as unknown as HostValue;
+
+let root: Root | undefined;
+afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; });
+
+async function mount() {
+  const host = document.createElement("main");
+  host.setAttribute("lang", "hr");
+  document.body.append(host);
+  root = createRoot(host);
+  await act(async () => { root?.render(h(HostContext.Provider, { value: HOST }, h(WorkIndex))); });
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  return host;
+}
+
+describe("/rad with several works in progress", () => {
+  it("lists each work as a task card with one named link to its editor", async () => {
+    const host = await mount();
+    const list = host.querySelector<HTMLElement>(`ul[aria-label="${t.inProgress}"]`)!;
+    expect(list).not.toBeNull();
+    const cards = Array.from(list.querySelectorAll(":scope > li"));
+    expect(cards).toHaveLength(2);
+    const links = Array.from(list.querySelectorAll<HTMLAnchorElement>("a"));
+    expect(links.map((a) => a.getAttribute("aria-label"))).toEqual([
+      t.openFor.replace("{title}", "Izmišljeni esej"), t.openFor.replace("{title}", "Izmišljeni seminar"),
+    ]);
+    expect(links.map((a) => a.getAttribute("href"))).toEqual([`/aplikacija/rad/${A1}`, `/aplikacija/rad/${A2}`]);
+    // The link is described by the card's meta line: the course and the deadline.
+    const meta = document.getElementById(links[0]!.getAttribute("aria-describedby")!)!;
+    expect(meta.textContent).toContain("Izmišljeni kolegij");
+    expect(meta.textContent).toContain(t.due);
+  });
+
+  it("has no axe violations", async () => {
+    const host = await mount();
+    const result = await axe.run(host, { runOnly: { type: "tag", values: TAGS }, rules: { "color-contrast": { enabled: false } } });
+    expect(result.violations.map((v) => v.id)).toEqual([]);
+  });
+});

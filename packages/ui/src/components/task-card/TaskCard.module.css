@@ -121,9 +121,9 @@
 .details { grid-column: 1 / -1; align-self: start; display: grid; gap: 10px; min-width: 0; padding: 12px 4px 4px 64px; border-block-start: 1px solid var(--rule); animation: unfold 0.35s var(--ease) both; }
 @keyframes unfold { from { opacity: 0; transform: translateY(-6px); } }
 
-/* The link 148 by 42 on the card's corners; the first thing to do in gold, the others quiet glass. */
+/* The link 148 by 44 (the app's touch target) on the card's corners; the first thing to do in gold, the others quiet glass. */
 .actions { display: grid; gap: 6px; inline-size: 148px; }
-.open { display: inline-flex; align-items: center; justify-content: center; min-height: 42px; padding: 0 12px; border-radius: var(--radius-card); border: 1px solid var(--gold-2); background: linear-gradient(180deg, var(--gold-1), var(--gold-2)); color: var(--gold-ink); font: 600 14px/1.1 var(--ff-ui); text-decoration: none; text-align: center; transition: filter 0.2s var(--ease); }
+.open { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 12px; border-radius: var(--radius-card); border: 1px solid var(--gold-2); background: linear-gradient(180deg, var(--gold-1), var(--gold-2)); color: var(--gold-ink); font: 600 14px/1.1 var(--ff-ui); text-decoration: none; text-align: center; transition: filter 0.2s var(--ease); }
 .open:hover { filter: brightness(1.05); }
 .open:hover, .open:focus-visible { color: var(--gold-ink); }
 .open:focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: 2px; }
