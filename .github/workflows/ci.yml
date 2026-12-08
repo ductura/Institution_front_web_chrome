@@ -102,7 +102,7 @@ jobs:
           if grep -Ev '^src/client/' <<< "$files" | grep -Eq '^(src/|test/|tests/|e2e/|locales/|config/|public/|scripts/)'; then t=true; fi
           c="$(hit '^(src/client/|packages/editor-core/)')"
           u="$(hit '^(packages/|catalog/|src/|scripts/forbidden-terms/|scripts/tekst-lint/|locales/)')"
-          a="$(hit '^(packages/|src/|locales/)')"
+          a="$(hit '^(packages/|src/|locales/|scripts/ci/pw-shard-)')"
           b="$(hit '^(catalog/|packages/ui/)')"
           s="$(hit '^(packages/app/src/host/editor/|e2e/sistem/|playwright\.sistem\.config\.ts$|src/client/migration-contract)')"
           # A train pull request (branch vlak/*) always runs the system pass,
@@ -569,8 +569,9 @@ jobs:
   # CI-BRZINA, 25. 11.). With four, the shards took 1.9 to 4.4 minutes of
   # tests: the slow tests (a11y and the assistant) come first alphabetically
   # and Playwright splits by test count, so shard 1 was the critical path of
-  # the whole workflow. ci-ok needs the job `app`, whose result is success
-  # only when every shard succeeded.
+  # the whole workflow. Since CI-BRZ-WEB-SHARD the shards split the spec files
+  # by measured time (step below). ci-ok needs the job `app`, whose result is
+  # success only when every shard succeeded.
   app:
     needs: [changes, build]
     if: ${{ needs.changes.outputs.app == 'true' }}
@@ -648,8 +649,20 @@ jobs:
         with:
           path: ~/.cache/apt-debs
           key: apt-${{ runner.arch }}-${{ steps.pw.outputs.image }}-pw${{ steps.pw.outputs.version }}
+      # Each shard runs its own spec files (CI-BRZ-WEB-SHARD). --shard split
+      # by test count and the shards took 4:45 to 6:35; scripts/ci/pw-shard-plan.mjs
+      # lists the files with Playwright and spreads them by the measured time
+      # in scripts/ci/pw-shard-timings.json, every file on exactly one shard
+      # (a file the table does not know costs the median). --test-list matches
+      # each line exactly. ci:local runs it as 1/1: every file.
       - name: Session, routes and axe in the browser (shard ${{ matrix.shard }})
-        run: pnpm --filter @ductura/app run test:e2e --shard=${{ matrix.shard }}
+        shell: bash
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          list="$(mktemp)"
+          node scripts/ci/pw-shard-plan.mjs "$SHARD" > "$list"
+          pnpm --filter @ductura/app run test:e2e --test-list="$list"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with: { name: "app-report-${{ strategy.job-index }}", path: packages/app/test-results/ }
