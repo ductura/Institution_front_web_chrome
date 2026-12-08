@@ -16,8 +16,7 @@
  */
 
 import type { EvidenceSessionDeps } from "../components/editor/evidence-session";
-import { createBrowserEditStepsV1Replayer } from "../../packages/editor-core/src/document/forensics/replay/edit-steps-v1-browser-replayer";
-import { createBrowserAcademicReplayer } from "../../packages/editor-core/src/document/forensics/replay/edit-steps-versioned-browser-replayer";
+import { computeInThread, replayerFor, workerCompute } from "../../packages/editor-core/src/editor/evidence-compute";
 import { budgetedPause } from "../../packages/editor-core/src/editor/main-thread-pause";
 import type { VerifiedWorkOpening } from "../../packages/editor-core/src/serverSync/work-opening";
 import type { QueuedTransaction } from "../../packages/editor-core/src/sync/journal-types";
@@ -29,6 +28,7 @@ import { browserTransport, responseMatches } from "./api";
 import { tabCommitProtocol } from "../../packages/app/src/host/editor/evidence-protocol";
 
 import { openWork, type FetchLike } from "./evidence-ingest";
+import { startEvidenceWorker } from "./evidence-worker-start";
 import { readOnline, type OnlineSource } from "./online-status";
 
 /** The commit route: its operation and the end of its path. */
@@ -169,6 +169,12 @@ export function browserEvidenceSessionDeps(input: BrowserEvidenceInput): Evidenc
   const fetchImpl = guardedFetch(input.fetchImpl ?? browserTransport, input.current);
   const source = input.source ?? globalThis.window;
   const open = () => openWork(input.assignmentId, fetchImpl);
+  // PERF-2: a flush gives the page a frame every 25 ms of work; a hidden page needs none.
+  const pause = budgetedPause({ skip: () => globalThis.document?.hidden === true });
+  const replayer = replayerFor(input.schemaVersion);
+  // PERF-6: the hashing and replay of a save run in the evidence worker; without one (or once it fails) on this thread.
+  const local = computeInThread(replayer, pause);
+  const compute = typeof Worker === "undefined" ? local : workerCompute(startEvidenceWorker, input.schemaVersion, local);
   // F-155: only the open route's own "submitted" closes the session by submission.
   const closed = watchClosedBySubmission(fetchImpl, async () => {
     const outcome = await open();
@@ -178,11 +184,9 @@ export function browserEvidenceSessionDeps(input: BrowserEvidenceInput): Evidenc
     journal: input.journal,
     documentId: input.documentId,
     open,
-    replayer: input.schemaVersion === 3 ? () => createBrowserAcademicReplayer(3)
-      : input.schemaVersion === 4 ? () => createBrowserAcademicReplayer(4)
-      : createBrowserEditStepsV1Replayer,
-    // PERF-2: a flush gives the page a frame every 25 ms of work; a hidden page needs none.
-    pause: budgetedPause({ skip: () => globalThis.document?.hidden === true }),
+    replayer,
+    pause,
+    compute,
     createRunner: (work, verified) => createDrainRunner<QueuedTransaction>({
       journal: verified ? drainJournalFor(input.journal, verified) : input.journal,
       transport: verified

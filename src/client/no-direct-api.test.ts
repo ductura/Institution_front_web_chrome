@@ -57,11 +57,17 @@ export const BASELINE: Readonly<Record<string, readonly string[]>> = baselineJso
 /**
  * Closed list of rules waived for one exact file (ODLUKA Ductus#2028
  * c.6989236137, DAN-888): POSIX path, the rules, and contentSha256 of the
- * file as reviewed. Empty until the verbatim editor-core files arrive. Every
- * other rule, the network ones included, still applies to a listed file.
+ * file as reviewed. Every other rule, the network ones included, still applies
+ * to a listed file. PERF-6 (Daniel 8. 12.): the one file that starts the
+ * evidence worker, from this origin's build file only.
  */
 export const WAIVED_RULES: Readonly<Record<string, { readonly rules: readonly string[]; readonly sha256: string }>> =
-  Object.freeze({});
+  Object.freeze({
+    "src/client/evidence-worker-start.ts": {
+      rules: Object.freeze(["worker"]),
+      sha256: "3add7b942c1952fc7d5cb18102285ea43d9501cfc5ec922202dd193e62e77209",
+    },
+  });
 
 /** Rules about what a file imports: the imported module is not frozen by the hash, so they are never waived. */
 const UNWAIVABLE = new Set(["test file import", "test fakes", "generated client outside api.ts"]);
@@ -319,8 +325,14 @@ describe("no API call outside src/client/api.ts", () => {
     // 5000 ms on a loaded CI runner, so this one test has 30000 ms.
   }, 30000);
 
-  it("the waiver list is closed and empty until its files arrive", () => {
-    expect(Reflect.ownKeys(WAIVED_RULES)).toEqual([]);
+  it("the waiver list is closed: only the evidence worker's start, and only for starting it (PERF-6)", () => {
+    expect(Reflect.ownKeys(WAIVED_RULES)).toEqual(["src/client/evidence-worker-start.ts"]);
+    expect(WAIVED_RULES["src/client/evidence-worker-start.ts"]?.rules).toEqual(["worker"]);
+    // The waived file starts exactly one worker, from a file of this build, never blob: or data:.
+    const start = readFileSync(join(ROOT, "src/client/evidence-worker-start.ts"), "utf8");
+    expect(start.match(/new Worker\(/g)).toHaveLength(1);
+    expect(start).toContain('new Worker(new URL("./evidence-compute.worker.ts", import.meta.url), { type: "module" })');
+    expect(start).not.toMatch(/SharedWorker|serviceWorker|createObjectURL/);
     expect(Object.isFrozen(WAIVED_RULES)).toBe(true);
     expect(Object.getPrototypeOf(WAIVED_RULES)).toBe(Object.prototype);
   });
