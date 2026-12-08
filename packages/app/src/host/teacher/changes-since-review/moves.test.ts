@@ -86,7 +86,9 @@ describe("moved blocks in the change review", () => {
     expect(host.textContent!.split("Izmišljeni premješteni odlomak.").length - 1).toBe(1);
     expect(host.querySelector("[data-change=removed]")).toBeNull();
     const summary = host.querySelector('section[aria-label="Premještaji i izmjene"]')!;
-    expect(summary.textContent).toContain("Izmijenjeno: Uvod, mjesto 3 → Uvod, mjesto 2");
+    // DIZ-KARTICE-PROMJENE: one card per move, its kind as the title and the two places on the line under it.
+    const cards = [...summary.querySelectorAll('ul[aria-label="Premještaji i izmjene"] > li')];
+    expect(cards.map((card) => card.textContent)).toEqual(["IzmijenjenoUvod, mjesto 3 → Uvod, mjesto 2"]);
     expect(summary.textContent).not.toContain("Premješteno");
     act(() => root.unmount());
   });

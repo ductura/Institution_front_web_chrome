@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Button, Card, Tag } from "@ductura/ui";
+import { Button, Card, Tag, TaskCard, TaskCardList } from "@ductura/ui";
 
 import { changeItems, markMessage, markWorkReviewed, otherMoves, reviewLine, type ChangesPort, type ChangesRead, type ReviewPosition } from "./model";
 import { changesMessages as text } from "./messages.hr";
@@ -106,13 +106,15 @@ export default function ChangesSinceReview({ documentId, port }: { documentId: s
             {moves.length > 0 && (
               <section aria-label={text.moves}>
                 <h4>{text.moves}</h4>
-                <ul>
+                {/* DIZ-KARTICE-PROMJENE: each move is a card, its kind as the title and the two places under it; the
+                    blocks of the work above stay as the work has them (its tables are the student's, not a list). */}
+                <TaskCardList label={text.moves}>
                   {moves.map((move) => (
-                    <li key={move.nodeId}>
-                      {move.state === "moved" ? text.moved : text.changed}: {position(move.from)} → {position(move.to)}
-                    </li>
+                    <TaskCard key={move.nodeId} as="li" slot={move.state === "moved" ? 0 : 1}
+                      title={move.state === "moved" ? text.moved : text.changed}
+                      meta={<span>{position(move.from)} → {position(move.to)}</span>} />
                   ))}
-                </ul>
+                </TaskCardList>
               </section>
             )}
             {port.markReviewed !== undefined && read.snapshot.changed && (
