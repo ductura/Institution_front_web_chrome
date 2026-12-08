@@ -86,6 +86,7 @@ import { useEditorAddons } from "../editor-addons/useEditorAddons";
 import { CLEAN_TOGGLE_EVENT, listenCleanKey } from "./clean-key";
 import { useToolbarActionRequest } from "./palette-request";
 import { listenCommentKey } from "./comment-key";
+import { listenLinkKey } from "./link-key";
 import { applyLink, linkActive, linkAvailable, removeLink } from "../link/link-commands";
 import { LinkDialog } from "../link/LinkDialog";
 import { linkHr } from "../link/messages.hr";
@@ -534,6 +535,17 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     if (!writeOk || !editor) return;
     return listenCommentKey(editor, () => toast(toolbarBehaviourHr.commentNeedsSelection));
   }, [writeOk, editor, toast]);
+  // ED-127: the link dialog for the selection (or the link at the caret), from Umetni and from Ctrl+Shift+K (ED-T2).
+  const startLink = useCallback((on: Editor) => {
+    if (linkActive(on)) on.commands.extendMarkRange("link");
+    const { from, to } = on.state.selection;
+    if (from === to) toast(linkHr.noSelection, "error");
+    else setLinkAt({ from, to, href: (on.getAttributes("link").href as string | undefined) ?? "" });
+  }, [toast]);
+  useEffect(() => {
+    if (!writeOk || !editor || !linkAvailable(editor)) return;
+    return listenLinkKey(editor, () => startLink(editor));
+  }, [writeOk, editor, startLink]);
 
   const insert: MenuRow[] = withPendingInserts([
     // ED-92: Navod opens the source list at the caret (as "@"), Novi izvor the quick source dialog (as "@ › Dodaj").
@@ -674,12 +686,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
           toast(addParagraphVariant(editor) ? "Nova inačica je ispod. Pišite je drukčije pa odaberite bolju." : "Postavite kursor u odlomak s tekstom.");
         }
         else if (id === "characters" && writeOk) setDialog("characters");
-        else if (id === "link" && writeOk && editor) {
-          if (linkActive(editor)) editor.commands.extendMarkRange("link");
-          const { from, to } = editor.state.selection;
-          if (from === to) toast(linkHr.noSelection, "error");
-          else setLinkAt({ from, to, href: (editor.getAttributes("link").href as string | undefined) ?? "" });
-        }
+        else if (id === "link" && writeOk && editor) startLink(editor);
         else if (id === "unlink" && writeOk && editor) { if (removeLink(editor)) toast(linkHr.removed); else toast(linkHr.noLink, "error"); }
       }} />
       <SpeechControls reading={false} editable={writeOk} getText={() => ""} onPhrase={(phrase) => { insertDictatedPhrase(editor, phrase); }}

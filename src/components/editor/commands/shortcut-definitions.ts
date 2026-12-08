@@ -15,6 +15,8 @@ export type ShortcutDefinition = {
   macKeys?: string;
   /** Needs a work that can be written in; hidden for a locked (read-only) work. */
   writes?: boolean;
+  /** Only where the editor's schema holds it (the v4 document); the list leaves it out elsewhere. */
+  v4?: boolean;
 };
 
 export const SHORTCUT_GROUP_TITLES = { writing: "Pisanje", moving: "Kretanje i uređivanje", view: "Prikaz" } as const;
@@ -31,8 +33,12 @@ export const SHORTCUTS: readonly ShortcutDefinition[] = [
   { id: "heading1", group: "writing", label: "Naslov 1", keys: "Mod+Alt+1", writes: true },
   { id: "heading2", group: "writing", label: "Naslov 2", keys: "Mod+Alt+2", writes: true },
   { id: "heading3", group: "writing", label: "Naslov 3", keys: "Mod+Alt+3", writes: true },
+  // ED-T2: the list keys of bullet-item.ts and ordered-item.ts, and the link (Mod+K is the palette, so Mod+Shift+K).
+  // The numbered item and the link mark are in the v4 document only.
+  { id: "bulletList", group: "writing", label: "Popis", keys: "Mod+Shift+8", writes: true },
+  { id: "numberedList", group: "writing", label: "Numerirani popis", keys: "Mod+Shift+7", writes: true, v4: true },
+  { id: "link", group: "writing", label: "Poveznica na označeni tekst", keys: "Mod+Shift+K", writes: true, v4: true },
   // The prototype order (toolbar2.js KEYS); Odlomak and Naslov 1 to 3 are app shortcuts the prototype does not list.
-  // Numerirani popis (Mod+Shift+7) waits for the v4 document: the student editor mounts no numbered item yet.
   { id: "palette", group: "moving", label: "Naredbe: sve na jednom mjestu", keys: "Mod+K" },
   { id: "find", group: "moving", label: "Traži i zamijeni", keys: "Mod+F" },
   { id: "moveSentence", group: "moving", label: "Premjesti rečenicu", keys: "Alt+↑ ili ↓", writes: true },
@@ -54,13 +60,13 @@ export function displayKeys(def: ShortcutDefinition, mac = false): string {
   return mac ? def.macKeys ?? def.keys.replace("Mod", "Cmd") : def.keys.replace("Mod", "Ctrl");
 }
 
-/** The groups for the list; a locked work omits the writing shortcuts. */
-export function shortcutListGroups(editable: boolean, mac = false): ShortcutListGroup[] {
+/** The groups for the list; a locked work omits the writing shortcuts, and a work before v4 the v4 ones. */
+export function shortcutListGroups(editable: boolean, mac = false, v4 = true): ShortcutListGroup[] {
   return (Object.keys(SHORTCUT_GROUP_TITLES) as (keyof typeof SHORTCUT_GROUP_TITLES)[])
     .map((group) => ({
       id: group,
       title: SHORTCUT_GROUP_TITLES[group],
-      items: SHORTCUTS.filter((def) => def.group === group && (editable || !def.writes))
+      items: SHORTCUTS.filter((def) => def.group === group && (editable || !def.writes) && (v4 || !def.v4))
         .map((def) => ({ id: def.id, label: def.label, keys: displayKeys(def, mac) })),
     }))
     .filter(({ items }) => items.length > 0);
@@ -74,8 +80,8 @@ export function ariaKeyShortcuts(id: string, mac = false): string | undefined {
 }
 
 /** The list in the shape of the editor's own dialog (title and rows). */
-export function shortcutDialogGroups(editable: boolean, mac = false) {
-  return shortcutListGroups(editable, mac).map(({ title, items }) => ({ title, items: items.map(({ label, keys }) => ({ label, keys })) }));
+export function shortcutDialogGroups(editable: boolean, mac = false, v4 = true) {
+  return shortcutListGroups(editable, mac, v4).map(({ title, items }) => ({ title, items: items.map(({ label, keys }) => ({ label, keys })) }));
 }
 
 /**

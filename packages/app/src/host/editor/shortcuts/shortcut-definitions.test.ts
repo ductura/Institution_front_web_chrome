@@ -38,9 +38,20 @@ describe("editor shortcut definitions (WEB-1908)", () => {
     expect(keysOf("citeKey")).toBe("@");
     expect(keysOf("slashKey")).toBe("/");
     expect(shortcutListGroups(true, true).flatMap((g) => g.items).find((i) => i.id === "cleanText")?.keys).toBe("Cmd+Alt+H");
-    // Writing keys are not offered for a locked work; the numbered list waits for the v4 document.
+    // Writing keys are not offered for a locked work.
     expect(shortcutListGroups(false).flatMap((g) => g.items).map((i) => i.id)).not.toEqual(expect.arrayContaining(["cleanText", "comment"]));
-    expect(all.find((i) => i.id === "numberedList")).toBeUndefined();
+  });
+  it("lists the list keys and the link key, the v4-only ones only for a v4 work (ED-T2)", () => {
+    const keys = (v4: boolean) => new Map(shortcutListGroups(true, false, v4).flatMap((g) => g.items).map((i) => [i.id, i.keys]));
+    expect(keys(true).get("bulletList")).toBe("Ctrl+Shift+8");
+    expect(keys(true).get("numberedList")).toBe("Ctrl+Shift+7");
+    expect(keys(true).get("link")).toBe("Ctrl+Shift+K");
+    expect(shortcutListGroups(true, true).flatMap((g) => g.items).find((i) => i.id === "link")?.keys).toBe("Cmd+Shift+K");
+    expect(ariaKeyShortcuts("numberedList")).toBe("Control+Shift+7");
+    expect(ariaKeyShortcuts("bulletList", true)).toBe("Meta+Shift+8");
+    expect(keys(false).get("bulletList")).toBe("Ctrl+Shift+8");
+    expect(keys(false).has("numberedList")).toBe(false);
+    expect(keys(false).has("link")).toBe(false);
   });
   it("lists the outline key once the structure rail answers it, also for a locked work (ED-112)", () => {
     const outline = (editable: boolean) => shortcutListGroups(editable).flatMap((g) => g.items).find((i) => i.id === "outline");

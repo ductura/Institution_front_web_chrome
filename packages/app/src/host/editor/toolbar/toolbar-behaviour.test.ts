@@ -198,4 +198,10 @@ describe("moving shortcuts", () => {
     expect(key({ key: "m", altKey: true })).toBeNull();
     expect(key({ key: "ArrowUp" })).toBeNull();
   });
+  it("takes Ctrl/Cmd+Shift+K as the link and leaves Ctrl+K and AltGr+K alone (ED-T2)", () => {
+    expect(key({ key: "K", shiftKey: true, ctrlKey: true })).toBe("link");
+    expect(keyAction({ key: "k", altKey: false, shiftKey: true, ctrlKey: false, metaKey: true }, true)).toBe("link");
+    expect(key({ key: "k", ctrlKey: true })).toBeNull();
+    expect(key({ key: "k", shiftKey: true, ctrlKey: true, altKey: true })).toBeNull();
+  });
 });
