@@ -14,7 +14,7 @@ describe("N-10 messages", () => {
     expect(m.activeLabel("6 sesija")).toBe("Zbroj trajanja 6 sesija");
     expect(m.pastesMeta("200 znakova")).toBe(
       "Popisano je svako lijepljenje dulje od 200 znakova (prag P-02, postavka fakulteta). Vrijeme je zaokruženo na odsječak zapisa. Bez zbroja.");
-    expect(m.gap("26. 10. 2026. u 21:45", "28. 10. 2026. u 10:50")).toBe(
+    expect(`${m.gap("26. 10. 2026. u 21:45", "28. 10. 2026. u 10:50")} ${m.gapWhy}`).toBe(
       "Od verzije 26. 10. 2026. u 21:45 do verzije 28. 10. 2026. u 10:50. Poslužitelj je primio obje verzije, ali ne i odsječke između njih, pa promjene u tom rasponu nisu zabilježene pojedinačno.");
     expect([m.stateComplete, m.stateGaps, m.stateUnchanged]).toEqual([
       "Zapis je cjelovit.", "Zapis ima praznine (vidi popis).", "Zapis je neizmijenjen od primitka na poslužitelj."]);
