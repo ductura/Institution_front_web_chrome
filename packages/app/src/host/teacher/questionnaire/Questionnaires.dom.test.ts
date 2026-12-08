@@ -50,7 +50,13 @@ const button = (label: string) => {
   if (!b) throw new Error(`no button ${label}: ${host!.textContent}`);
   return b;
 };
-const click = async (label: string) => { await act(async () => { button(label).click(); }); };
+const find = (label: string) => [...host!.querySelectorAll("button")].find((x) => x.textContent === label || x.getAttribute("aria-label") === label);
+// Secondary actions sit behind each card's "Više radnji" chevron; open them all before looking.
+const openAll = async () => {
+  const shut = [...host!.querySelectorAll<HTMLButtonElement>('button[aria-expanded="false"]')].filter((b) => (b.getAttribute("aria-label") ?? "").startsWith(text.moreFor("")));
+  for (const b of shut) await act(async () => { b.click(); });
+};
+const click = async (label: string) => { if (!find(label)) await openAll(); await act(async () => { button(label).click(); }); };
 const type = async (el: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement, value: string) => {
   const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
   await act(async () => {
@@ -70,6 +76,7 @@ describe("questionnaire panel", () => {
   it("links each open or closed questionnaire to its export, and a draft to none", async () => {
     const href = (id: string) => `/x/nastavnik/upitnici/${id}/izvoz`;
     await show(fake({ list: async () => ready([item("open"), item("draft", { id: q1, title: "Nacrt" })]) }), () => {}, href);
+    await openAll();
     const links = [...host!.querySelectorAll("a")];
     expect(links.map((a) => a.getAttribute("href"))).toEqual([href(qid)]);
     expect(links[0]!.getAttribute("aria-label")).toBe(text.actionFor(text.exportResponses, item("open").title));

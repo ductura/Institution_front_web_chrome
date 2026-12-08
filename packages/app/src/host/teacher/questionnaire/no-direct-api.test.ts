@@ -18,4 +18,13 @@ describe("questionnaire author module", () => {
     expect(pages).toContain('from "./teacher/questionnaire/Questionnaires"');
     expect(pages).toMatch(/<CourseQuestionnaires courseId=\{course\.id\} courseName=\{course\.name\} \/>/);
   });
+
+  it("the questionnaires are the task cards of @ductura/ui, not a table of their own (DIZ-KARTICE-UPITNICI)", () => {
+    const source = readFileSync(join(import.meta.dirname, "Questionnaires.tsx"), "utf8");
+    expect(source).toMatch(/import \{[^}]*\bTaskCardList\b[^}]*\} from "@ductura\/ui"/);
+    expect(source).toMatch(/import \{[^}]*\bTaskCard\b[^}]*\} from "@ductura\/ui"/);
+    expect(source).toContain("<TaskCardList");
+    expect(source).toContain("<TaskCard ");
+    expect(source).not.toMatch(/\bDataTable\b|<table\b/);
+  });
 });

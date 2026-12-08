@@ -1,11 +1,13 @@
 "use client";
 
-import { Button, Checkbox, DataTable, Select, TextArea, TextField, formatDate, type DataTableColumn } from "@ductura/ui";
+import { Button, Checkbox, Select, TaskCard, TaskCardLink, TaskCardList, TextArea, TextField, formatDate } from "@ductura/ui";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { createApi, goToSignIn } from "../../../../../../src/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { useHost } from "../../context";
+import { courseSlot } from "../../student/home/desk";
+import { leafOf } from "../../student/home/taskCard";
 import { LoadAlert } from "../../states/States";
 import { exportPath } from "../questionnaire-export/model";
 import { questionnairePort, type Failure, type QuestionnairePort } from "./port";
@@ -14,6 +16,7 @@ import {
   type Draft, type DraftQuestion, type Kind, type ListItem, type Problem, type Question, type Questionnaire, type SheetInput,
 } from "./model";
 import { questionnaireMessages as text } from "./messages.hr";
+import styles from "./questionnaire.module.css";
 
 /** "12. studenoga 2026." for an ISO day; anything else is shown as it came. */
 export function longDay(iso: string): string {
@@ -245,28 +248,38 @@ export function QuestionnairePanel({ courseId, courseName, port, onSignedOut, ex
     });
   }
 
-  const columns: DataTableColumn<ListItem>[] = [
-    { id: "title", header: text.colTitle, rowHeader: true, cell: (row) => row.title },
-    { id: "state", header: text.colState, cell: (row) => text.state[row.state] },
-    { id: "created", header: text.colCreated, cell: (row) => longDay(row.createdOn) },
-    { id: "questions", header: text.colQuestions, cell: (row) => row.questionCount },
-    { id: "responses", header: text.colResponses, cell: (row) => row.responseCount },
-    {
-      id: "actions", header: text.colActions,
-      cell: (row) => {
-        const to = nextState(row.state);
-        return (
-          <>
-            {row.state === "draft" && <Button type="button" tone="quiet" disabled={busy} aria-label={text.actionFor(text.edit, row.title)} onClick={() => void openForm(row)}>{text.edit}</Button>}
-            {to !== null && <Button type="button" tone="quiet" disabled={busy} aria-label={text.actionFor(to === "open" ? text.publish : text.close, row.title)}
-              onClick={() => setConfirm({ item: row, to })}>{to === "open" ? text.publish : text.close}</Button>}
-            {takesManualEntry(row.state) && <Button type="button" tone="quiet" disabled={busy} aria-label={text.actionFor(text.manual, row.title)} onClick={() => void openManual(row)}>{text.manual}</Button>}
-            {row.state !== "draft" && exportHref !== undefined && <a href={exportHref(row.id)} aria-label={text.actionFor(text.exportResponses, row.title)}>{text.exportResponses}</a>}
-          </>
-        );
-      },
-    },
-  ];
+  /**
+   * DIZ-KARTICE-UPITNICI: one questionnaire as the app's task card: the day it was made as the leaf, the state and
+   * the counts under the title, the next step as the card's one action and the other steps behind its chevron.
+   */
+  const card = (row: ListItem) => {
+    const to = nextState(row.state);
+    const metaId = `upitnik-${row.id}`;
+    const exportLink = row.state !== "draft" && exportHref !== undefined ? exportHref(row.id) : undefined;
+    const step = to !== null
+      ? <Button type="button" tone="secondary" disabled={busy} aria-label={text.actionFor(to === "open" ? text.publish : text.close, row.title)}
+        aria-describedby={metaId} onClick={() => setConfirm({ item: row, to })}>{to === "open" ? text.publish : text.close}</Button>
+      : exportLink !== undefined
+        ? <TaskCardLink href={exportLink} tone="secondary" aria-label={text.actionFor(text.exportResponses, row.title)} aria-describedby={metaId}>{text.exportResponses}</TaskCardLink>
+        : null;
+    const more = [
+      row.state === "draft" && <Button key="edit" type="button" tone="secondary" size="small" disabled={busy} aria-label={text.actionFor(text.edit, row.title)} onClick={() => void openForm(row)}>{text.edit}</Button>,
+      takesManualEntry(row.state) && <Button key="manual" type="button" tone="secondary" size="small" disabled={busy} aria-label={text.actionFor(text.manual, row.title)} onClick={() => void openManual(row)}>{text.manual}</Button>,
+      to !== null && exportLink !== undefined && <a key="export" className="btn secondary small" href={exportLink} aria-label={text.actionFor(text.exportResponses, row.title)}>{text.exportResponses}</a>,
+    ].filter(Boolean);
+    const detailsId = `upitnik-vise-${row.id}`;
+    return (
+      <TaskCard key={row.id} as="li" slot={courseSlot(courseName)} leaf={leafOf(`${row.createdOn}T12:00:00Z`)} title={row.title} metaId={metaId}
+        meta={<>
+          <span>{text.state[row.state]}</span>
+          <span>{text.questionCount(row.questionCount)}</span>
+          <span>{text.responseCount(row.responseCount)}</span>
+        </>}
+        action={step ?? undefined}
+        details={more.length > 0 ? <div className={styles.more}>{more}</div> : undefined}
+        detailsLabel={more.length > 0 ? text.moreFor(row.title) : undefined} detailsId={more.length > 0 ? detailsId : undefined} />
+    );
+  };
 
   if (mode.kind === "edit") {
     return (
@@ -293,7 +306,7 @@ export function QuestionnairePanel({ courseId, courseName, port, onSignedOut, ex
   }
   return (
     <div data-testid="questionnaires" data-state={items === null && failure === null ? "loading" : failure ?? "ready"}>
-      <p>{text.lead}</p>
+      <p className={styles.lead}>{text.lead}</p>
       {busy && <p role="status">{text.saving}</p>}
       {feedback && (feedback.error ? <LoadAlert body={feedback.label} /> : <p role="status">{feedback.label}</p>)}
       {confirm && (
@@ -311,8 +324,11 @@ export function QuestionnairePanel({ courseId, courseName, port, onSignedOut, ex
         </>
         : items === null ? <p role="status">{text.loading}</p>
         : <>
-          <DataTable caption={text.caption(courseName)} columns={columns} rows={items} rowKey={(row) => row.id} empty={text.empty} />
-          <Button type="button" disabled={busy} onClick={() => { setProblem(null); setFeedback(null); setMode({ kind: "edit", id: null, draft: emptyDraft() }); }}>{text.newQuestionnaire}</Button>
+          {items.length > 0 && <div className={styles.list}><TaskCardList label={text.caption(courseName)}>{items.map(card)}</TaskCardList></div>}
+          <div className={styles.close}>
+            {items.length === 0 && <p className="meta">{text.empty}</p>}
+            <Button type="button" disabled={busy} onClick={() => { setProblem(null); setFeedback(null); setMode({ kind: "edit", id: null, draft: emptyDraft() }); }}>{text.newQuestionnaire}</Button>
+          </div>
         </>}
     </div>
   );

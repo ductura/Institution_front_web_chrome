@@ -1,0 +1,11 @@
+.lead { margin: 0 0 12px; text-align: center; max-width: 60ch; margin-inline: auto; }
+.list { width: 100%; }
+.close { display: grid; justify-items: center; gap: 8px; text-align: center; padding-top: 12px; }
+.more { display: flex; flex-wrap: wrap; gap: 8px; }
+
+@media (max-width: 640px) {
+  .lead { text-align: left; }
+  .list li a[data-tone], .list li button:not([aria-expanded]) { justify-self: stretch; }
+  .close > button { justify-self: stretch; }
+  .more > * { flex: 1 1 auto; }
+}
