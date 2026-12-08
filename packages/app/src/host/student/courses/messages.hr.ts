@@ -49,6 +49,8 @@ export const coursesText = {
   // VIZ-KARTICA-KOLEGIJA (stol-kartica.html): the course card and its "Poslije toga" panel.
   cardsLabel: "Sažetak kolegija",
   cardNext: "Idući rok",
+  // DIZ-KARTICE-KOLEGIJI: the course card's one link, as on a "Moji zadaci" card; its name adds the course.
+  openCourse: "Otvori kolegij",
   cardLater: "Poslije toga",
   cardNoDeadlines: "Nema otvorenih rokova.",
   cardNoMore: "Drugih rokova nema.",
