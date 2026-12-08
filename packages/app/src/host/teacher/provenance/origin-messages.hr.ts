@@ -11,6 +11,8 @@ export const originText = {
   kindPastedUnknown: "Zalijepljeno, podrijetlo nepoznato",
   lessThanOne: "manje od 1 %",
   unknownShare: "nepoznato podrijetlo",
+  /** NF-NAS-6: the basis of a share in the teacher's view; the student side does not use it. */
+  ofRevision: "teksta ove verzije",
   unknownNotice: "Nepoznato podrijetlo nije prekršaj. Traži objašnjenje, ne sankciju.",
   limits: "Ductura ne otkriva alate izvan sebe. Ovo nije samostalan temelj disciplinskog postupka.",
   genealogyHeading: "Odsječci teksta",
