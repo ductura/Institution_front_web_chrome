@@ -43,18 +43,23 @@ describe("HolesBanner", () => {
     await act(async () => { button.click(); });
     expect(current!.state.selection.from).toBe(holePositions(current!.state.doc)[0]);
     await act(async () => { current!.commands.setContent("Sve riješeno."); });
+    await act(async () => { await new Promise((done) => setTimeout(done, 50)); });
     expect(mount!.querySelector("[data-holes-banner]")).toBeNull();
   });
 
-  it("settles to the right count after a burst of edits (PERF-4: the count is read once per pause)", async () => {
+  it("settles to the right count after a burst of edits (PERF-4, PERF-9: never inside the edit, then once per pause)", async () => {
     await render("Samo [?] ovdje.");
     expect(mount!.textContent).toContain("1 mjesto");
     vi.useFakeTimers();
     try {
-      // The first update is read at once; the later ones in the same window wait for the pause.
+      // A lone edit is counted after the frame that draws it, not inside the edit.
       await act(async () => { current!.commands.setContent("Jedno [?] i [?] i [izvor]."); });
+      expect(mount!.textContent).toContain("1 mjesto");
+      await act(async () => { vi.advanceTimersByTime(20); });
       expect(mount!.textContent).toContain("3 mjesta");
+      // An edit close behind it (typing) waits for the pause.
       await act(async () => { current!.commands.setContent("Dva [?] i [?]."); });
+      await act(async () => { vi.advanceTimersByTime(20); });
       expect(mount!.textContent).toContain("3 mjesta");
       await act(async () => { vi.advanceTimersByTime(300); });
       expect(mount!.textContent).toContain("2 mjesta");

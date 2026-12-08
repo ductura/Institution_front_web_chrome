@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-// NZ-6 on the screen: the filter "Prikaži produljenja za" keeps one student's extensions and those for all, and each
-// row says what the student reads; the reason of another teacher is said as hidden. The port is a fake.
+// NZ-6 on the screen: the filter "Prikaži produljenja za" (a name typed and picked, Daniel 8. 12.) keeps one student's extensions and those for all, and each
+// card says what the student reads (behind its chevron); the reason of another teacher is said as hidden. The port is a fake.
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
@@ -24,37 +24,40 @@ describe("N13Extensions filter (NZ-6)", () => {
     await act(async () => { root?.render(h(HostContext.Provider, { value: HOST }, h(N13Extensions, { assignmentId: "a-1", port: fakeN13Port() }))); });
     return host;
   };
-  const choose = async (host: HTMLElement, label: string, value: string) => {
-    const field = [...host.querySelectorAll("label")].find((l) => l.textContent === label)!;
-    const select = document.getElementById(field.getAttribute("for")!) as HTMLSelectElement;
-    await act(async () => { select.value = value; select.dispatchEvent(new Event("change", { bubbles: true })); });
+  const cards = (host: HTMLElement) => [...host.querySelectorAll("[data-testid='n13-extension']")];
+  /** Each card as [student, line, ...the lines behind its chevron], the chevrons opened first. */
+  const rows = async (host: HTMLElement) => {
+    await act(async () => { cards(host).forEach((card) => card.querySelector<HTMLButtonElement>("button[aria-expanded='false']")?.click()); });
+    return cards(host).map((card) => {
+      const body = card.querySelector(":scope > div")!;
+      return [body.children[0]!.textContent, body.children[1]!.textContent, ...[...card.querySelectorAll("p")].map((p) => p.textContent)];
+    });
   };
-  const rows = (host: HTMLElement) => [...host.querySelectorAll("table tbody tr")].map((tr) => [tr.querySelector("th")!.textContent, tr.querySelectorAll("td")[0]!.textContent, ...[...tr.querySelectorAll("p")].map((p) => p.textContent)]);
 
   it("narrows to one student plus the extensions for all, and back", async () => {
     const host = await mount();
-    expect(rows(host)).toHaveLength(2);
-    await choose(host, t.filter, "s-1");
-    expect(rows(host).map((r) => r.slice(0, 2))).toEqual([[t.allStudents, "14. 11. 2026. u 23:59"]]);
-    await choose(host, t.filter, "s-4");
-    expect(rows(host)).toHaveLength(2);
-    await choose(host, t.filter, "");
-    expect(rows(host)).toHaveLength(2);
+    expect(await rows(host)).toHaveLength(2);
+    await pick(host, "horv", "Ana Horvat", t.filter);
+    expect((await rows(host)).map((r) => r[0])).toEqual([t.allStudents]);
+    expect((await rows(host))[0]![1]).toContain(`${t.due} 14. 11. 2026. u 23:59`);
+    await pick(host, "dora", "Dora Matić", t.filter);
+    expect(await rows(host)).toHaveLength(2);
+    await type(host, "", t.filter);
+    expect(await rows(host)).toHaveLength(2);
     expect(host.textContent).not.toContain(t.filterEmpty);
   });
 
-  it("shows the old deadline in its own column between the new deadline and the reason", async () => {
+  it("says the new deadline and then the old one in the card's line, on the new deadline's leaf", async () => {
     const host = await mount();
-    const heads = [...host.querySelectorAll("table thead th")].map((th) => th.textContent);
-    expect(heads).toEqual([t.student, t.due, t.oldDue, t.reason]);
-    const cells = [...host.querySelectorAll("table tbody tr")[0]!.querySelectorAll("td")].map((td) => td.textContent);
-    expect(cells[1]).toBe("8. 11. 2026. u 23:59");
-    expect(cells[2]).not.toContain(t.oldDue);
+    const [first] = await rows(host);
+    expect(first![1]).toBe(`${t.due} 12. 11. 2026. u 23:59, ${t.wasDue} 8. 11. 2026. u 23:59`);
+    expect(first![1]).not.toContain(t.oldDue);
+    expect(cards(host)[0]!.querySelector("b")!.textContent).toBe("12");
   });
 
   it("says what the student reads, with the reason or that it is hidden from this teacher", async () => {
     const host = await mount();
-    const [own, other] = rows(host);
+    const [own, other] = await rows(host);
     expect(own).toContain("Student vidi: Bio 8. 11. 2026. u 23:59, razlog: Opravdan razlog");
     expect(own).not.toContain(t.studentSeesHidden);
     expect(other).toContain("Student vidi: Bio 12. 11. 2026. u 23:59, razlog: (nije prikazano Vama)");
@@ -69,10 +72,66 @@ describe("N13Extensions filter (NZ-6)", () => {
     expect(warn()).toContain("Predaja već postoji kod 1 studenta");
     await act(async () => { host.querySelector<HTMLInputElement>("input[value='one']")!.click(); });
     expect(warn()).toBeNull();
-    await choose(host, t.student, "s-2");
+    await pick(host, "babic", "Marko Babić");
     expect(warn()).toContain("Predaja studenta Marko Babić već postoji (zatraženo 8. 11. 2026. u 22:15)");
-    await choose(host, t.student, "s-1");
+    await pick(host, "ana", "Ana Horvat");
     expect(warn()).toBeNull();
+  });
+});
+
+/** Types into "Student" (Daniel 8. 12.: the teacher types a name instead of scrolling to it). */
+const studentInput = (host: HTMLElement, label: string = t.student) => host.querySelector<HTMLInputElement>(`input[role='combobox'][aria-label='${label}']`)!;
+const type = async (host: HTMLElement, value: string, label: string = t.student) => {
+  const input = studentInput(host, label);
+  await act(async () => {
+    input.focus();
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+};
+const offered = (host: HTMLElement) => [...host.querySelectorAll("[role='option']")].map((o) => o.textContent);
+const pick = async (host: HTMLElement, query: string, name: string, label: string = t.student) => {
+  await type(host, query, label);
+  const option = [...host.querySelectorAll<HTMLElement>("[role='option']")].find((o) => o.textContent === name)!;
+  await act(async () => { option.click(); });
+};
+
+describe("N13Extensions student field (typeahead)", () => {
+  let root: Root | undefined;
+  afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; });
+  const mount = async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    await act(async () => { root?.render(h(HostContext.Provider, { value: HOST }, h(N13Extensions, { assignmentId: "a-1", port: fakeN13Port() }))); });
+    return host;
+  };
+
+  it("narrows the offered students as the teacher types, ignoring case and diacritics", async () => {
+    const host = await mount();
+    await type(host, "MATIC");
+    expect(offered(host)).toEqual(["Dora Matić"]);
+    await type(host, "bab");
+    expect(offered(host)).toEqual(["Marko Babić"]);
+    await type(host, "nitko");
+    expect(offered(host)).toEqual([]);
+    expect(host.textContent).toContain(t.studentNone);
+  });
+
+  it("records the chosen student and forgets them once the name is changed", async () => {
+    const drafts: unknown[] = [];
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    const port = fakeN13Port(undefined, (draft) => { drafts.push(draft); return { kind: "nepoznato" }; });
+    await act(async () => { root?.render(h(HostContext.Provider, { value: HOST }, h(N13Extensions, { assignmentId: "a-1", port }))); });
+    await pick(host, "dora", "Dora Matić");
+    expect(studentInput(host).value).toBe("Dora Matić");
+    await type(host, "Dora Mati");
+    const save = [...host.querySelectorAll("button")].find((b) => b.textContent === t.save)!;
+    await act(async () => { save.click(); });
+    expect(drafts).toEqual([]);
+    expect(host.textContent).toContain(t.missing);
   });
 });
 
