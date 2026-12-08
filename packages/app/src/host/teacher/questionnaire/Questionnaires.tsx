@@ -44,7 +44,7 @@ export function DraftForm({ draft, onChange, problem, busy }: {
     onChange({ ...draft, questions: draft.questions.map((q, i) => (i === index ? { ...q, ...patch } : q)) });
   const here = (p: Problem, index: number | null) => (problem?.problem === p && problem.index === index ? text.problem[p] : undefined);
   return (
-    <div data-testid="questionnaire-form">
+    <div data-testid="questionnaire-form" className={styles.fields}>
       <TextField label={text.fieldTitle} value={draft.title} maxLength={400} disabled={busy}
         error={here("title", null)} onChange={(e) => onChange({ ...draft, title: e.currentTarget.value })} />
       {problem?.problem === "count" && <LoadAlert body={text.problem.count} />}
@@ -61,22 +61,22 @@ export function DraftForm({ draft, onChange, problem, busy }: {
               error={here("options", index)} onChange={(e) => setQuestion(index, { options: e.currentTarget.value })} />
           )}
           {q.kind === "scale" && (
-            <>
+            <div className={styles.pair}>
               <TextField label={text.fieldScaleMin} inputMode="numeric" value={q.scaleMin} disabled={busy}
                 onChange={(e) => setQuestion(index, { scaleMin: e.currentTarget.value })} />
               <TextField label={text.fieldScaleMax} inputMode="numeric" value={q.scaleMax} disabled={busy}
                 error={here("scale", index)} onChange={(e) => setQuestion(index, { scaleMax: e.currentTarget.value })} />
-            </>
+            </div>
           )}
           {draft.questions.length > 1 && (
-            <Button type="button" tone="quiet" disabled={busy} aria-label={text.removeQuestion(index + 1)}
+            <Button type="button" tone="quiet" size="small" className={styles.remove} disabled={busy} aria-label={text.removeQuestion(index + 1)}
               onClick={() => onChange({ ...draft, questions: draft.questions.filter((_, i) => i !== index) })}>
               {text.removeQuestion(index + 1)}
             </Button>
           )}
         </fieldset>
       ))}
-      <Button type="button" tone="quiet" disabled={busy || draft.questions.length >= MAX_QUESTIONS}
+      <Button type="button" tone="secondary" className={styles.add} disabled={busy || draft.questions.length >= MAX_QUESTIONS}
         onClick={() => onChange({ ...draft, questions: [...draft.questions, emptyQuestion()] })}>{text.addQuestion}</Button>
     </div>
   );
@@ -123,20 +123,22 @@ export function SheetForm({ questionnaire, onSubmit, busy, notice }: {
   const questions = useMemo(() => [...questionnaire.questions].sort((a, b) => a.order - b.order), [questionnaire]);
   const bad = check && !check.ok ? check.bad : [];
   return (
-    <div data-testid="questionnaire-sheet">
-      <p>{text.manualNote}</p>
+    <div data-testid="questionnaire-sheet" className={styles.fields}>
+      <p className={`meta ${styles.note}`}>{text.manualNote}</p>
       {questions.map((q) => (
         <SheetField key={q.id} question={q} value={inputs[q.id]} busy={busy} error={bad.includes(q.id)}
           onChange={(next) => setInputs({ ...inputs, [q.id]: next })} />
       ))}
       {check && !check.ok && check.reason === "none" && <p role="alert">{text.manualProblem.none}</p>}
       {notice && (notice.error ? <LoadAlert body={notice.label} /> : <p role="status">{notice.label}</p>)}
-      <Button type="button" disabled={busy} onClick={() => {
-        const next = answersOf(questions, inputs);
-        setCheck(next);
-        if (next.ok) { onSubmit(next); }
-      }}>{text.manualSubmit}</Button>
-      <Button type="button" tone="quiet" disabled={busy} onClick={() => { setInputs({}); setCheck(null); }}>{text.manualAnother}</Button>
+      <div className={styles.row}>
+        <Button type="button" disabled={busy} onClick={() => {
+          const next = answersOf(questions, inputs);
+          setCheck(next);
+          if (next.ok) { onSubmit(next); }
+        }}>{text.manualSubmit}</Button>
+        <Button type="button" tone="quiet" disabled={busy} onClick={() => { setInputs({}); setCheck(null); }}>{text.manualAnother}</Button>
+      </div>
     </div>
   );
 }
@@ -283,24 +285,28 @@ export function QuestionnairePanel({ courseId, courseName, port, onSignedOut, ex
 
   if (mode.kind === "edit") {
     return (
-      <div>
-        <h3>{mode.id === null ? text.formTitleNew : text.formTitleEdit}</h3>
+      <div className={styles.form}>
+        <h3 className={styles.heading}>{mode.id === null ? text.formTitleNew : text.formTitleEdit}</h3>
         {busy && <p role="status">{text.saving}</p>}
         {feedback && (feedback.error ? <LoadAlert body={feedback.label} /> : <p role="status">{feedback.label}</p>)}
         <DraftForm draft={mode.draft} busy={busy} problem={problem} onChange={(draft) => setMode({ ...mode, draft })} />
-        <Button type="button" disabled={busy} onClick={() => void save()}>{text.save}</Button>
-        <Button type="button" tone="quiet" disabled={busy} onClick={() => { setMode({ kind: "list" }); setFeedback(null); }}>{text.discard}</Button>
+        <div className={styles.row}>
+          <Button type="button" disabled={busy} onClick={() => void save()}>{text.save}</Button>
+          <Button type="button" tone="quiet" disabled={busy} onClick={() => { setMode({ kind: "list" }); setFeedback(null); }}>{text.discard}</Button>
+        </div>
       </div>
     );
   }
   if (mode.kind === "manual") {
     return (
-      <div>
-        <h3>{text.manualTitle(mode.questionnaire.title)}</h3>
+      <div className={styles.form}>
+        <h3 className={styles.heading}>{text.manualTitle(mode.questionnaire.title)}</h3>
         {busy && <p role="status">{text.saving}</p>}
         <SheetForm key={sheetRound} questionnaire={mode.questionnaire} busy={busy} notice={sheetNotice}
           onSubmit={(checked) => void sendSheet(mode.questionnaire, checked.answers)} />
-        <Button type="button" tone="quiet" disabled={busy} onClick={() => { setMode({ kind: "list" }); setFeedback(null); }}>{text.close2}</Button>
+        <div className={styles.row}>
+          <Button type="button" tone="quiet" disabled={busy} onClick={() => { setMode({ kind: "list" }); setFeedback(null); }}>{text.close2}</Button>
+        </div>
       </div>
     );
   }
@@ -310,10 +316,12 @@ export function QuestionnairePanel({ courseId, courseName, port, onSignedOut, ex
       {busy && <p role="status">{text.saving}</p>}
       {feedback && (feedback.error ? <LoadAlert body={feedback.label} /> : <p role="status">{feedback.label}</p>)}
       {confirm && (
-        <div role="alertdialog" aria-label={confirm.to === "open" ? text.publish : text.close}>
+        <div role="alertdialog" aria-label={confirm.to === "open" ? text.publish : text.close} className={styles.confirm}>
           <p>{confirm.to === "open" ? text.confirmPublish(confirm.item.title) : text.confirmClose(confirm.item.title)}</p>
-          <Button type="button" disabled={busy} onClick={() => void changeState(confirm.item, confirm.to)}>{text.confirm}</Button>
-          <Button type="button" tone="quiet" onClick={() => setConfirm(null)}>{text.cancel}</Button>
+          <div className={styles.row}>
+            <Button type="button" disabled={busy} onClick={() => void changeState(confirm.item, confirm.to)}>{text.confirm}</Button>
+            <Button type="button" tone="quiet" onClick={() => setConfirm(null)}>{text.cancel}</Button>
+          </div>
         </div>
       )}
       {failure !== null
