@@ -8,12 +8,8 @@
 /* DIZ-KARTICE-KOLEGIJI: the tasks are the "Moji zadaci" cards, under the heading, not on a card of their own. */
 .tasks { display: grid; gap: 14px; }
 .tasks h2 { margin: 0; font: 500 var(--fs-title)/1.15 var(--ff-display); letter-spacing: -0.015em; }
-.scroll { overflow-x: auto; border-radius: var(--radius-control); }
-.table { border-collapse: collapse; width: 100%; min-width: 520px; font-variant-numeric: tabular-nums; }
-.table caption { padding-bottom: 8px; text-align: left; color: var(--ink-3); font-size: var(--fs-sm); }
-.table th, .table td { text-align: left; padding: 9px 12px 9px 0; border-bottom: 1px solid var(--rule-2); vertical-align: top; }
-.table th { color: var(--ink-3); font-weight: 500; font-size: var(--fs-sm); }
-.table tfoot td { border-bottom: 0; font-weight: 600; }
+/* DIZ-KARTICE-KOLEGIJ-STUDENT: the elements are cards; the sum and the pass mark follow them as one line. */
+.sum { margin: 0; color: var(--ink-2); font-weight: 600; font-variant-numeric: tabular-nums; }
 .terms { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px 24px; }
 .term { display: grid; gap: 4px; align-content: start; }
 .term h3 { margin: 0; font-size: var(--fs-ui); font-weight: 600; }
