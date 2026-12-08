@@ -36,6 +36,13 @@ for (const width of [390, 1280]) {
       await setTheme(page, theme);
       await expect(main(page).getByText("nositelj (Vi)").first()).toBeVisible();
       await expect(main(page).getByText("Vrijedi do 31. 12. 2026. u 23:59.").first()).toBeVisible();
+      // Daniel 8. 12.: each assignment is a task card; its facts and entries open in place behind the chevron, by keyboard.
+      const chevrons = main(page).getByRole("button", { name: /^Pojedinosti zadatka: / });
+      for (let i = 0; i < (await chevrons.count()); i++) {
+        await chevrons.nth(i).focus();
+        await page.keyboard.press("Enter");
+        await expect(chevrons.nth(i)).toHaveAttribute("aria-expanded", "true");
+      }
       await expect(main(page).getByText("Zbroj: predano 1, u pisanju 1.")).toBeVisible();
       await expect(main(page).getByText("Uloga nedostupno")).toHaveCount(0);
       await axe(page, info, `kolegiji-${width}-${theme}`);

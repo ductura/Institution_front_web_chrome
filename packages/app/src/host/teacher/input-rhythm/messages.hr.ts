@@ -12,6 +12,7 @@ export const rhythmSwitchHr = {
     course: "Prema postavci predmeta.",
     default: "Prema zadanoj postavci.",
   },
+  overrideSummary: "Drukčija postavka za ovaj zadatak",
   reset: "Vrati na postavku predmeta",
   resetFor: (name: string): string => `Vrati na postavku predmeta: ${name}`,
   loading: "Učitavam postavku ritma…",

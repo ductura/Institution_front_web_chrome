@@ -37,7 +37,9 @@ export default function TeacherSubmissions(
   const [openPanel, setPanel] = useState<VersionPanel>(null);
   const read = forAssignment(list, assignmentId)?.read ?? null;
   const panel = forAssignment(openPanel, assignmentId);
-  const nameOf = (row: SubmittedRow) => names[row.studentId] ?? row.studentId;
+  // A student's id is never shown to a person: without a name the row gets a neutral label by its order in the list.
+  const nameOf = (row: SubmittedRow) => names[row.studentId]
+    ?? text.unnamedStudent((read?.kind === "ready" ? read.rows.findIndex((r) => r.studentId === row.studentId) : 0) + 1);
   const [shown, setShown] = useState<{ assignmentId: string; row: SubmittedRow } | null>(null);
   const historyOf = shown?.assignmentId === assignmentId ? shown.row : null;
 

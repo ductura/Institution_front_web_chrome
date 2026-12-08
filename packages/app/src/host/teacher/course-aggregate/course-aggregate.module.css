@@ -1,19 +1,16 @@
-/* DIZ-POPR-TABLICE (d09): the aggregate on tokens, like the other N-17 cards; no inline styles. */
+/* DIZ-POPR-TABLICE (d09, d12): the aggregate on tokens, like the other N-17 cards: a DataTable of the shares
+   by state of work, each with a bar drawn on the dark-theme tokens; no inline styles. */
 .note { color: var(--ink-2); }
-.heading { margin: var(--space-3) 0 var(--space-2); font-size: var(--fs-md); }
-.chart { display: grid; gap: var(--space-2); }
-.bar { display: grid; grid-template-columns: minmax(0, 10rem) minmax(0, 1fr) auto; align-items: center; gap: var(--space-2); }
-.label { overflow-wrap: anywhere; }
-/* A <progress> carries the share without an inline width. */
-.track { appearance: none; inline-size: 100%; block-size: 12px; border: 0; border-radius: var(--radius-sm); background: var(--rule-2); overflow: hidden; }
-.track::-webkit-progress-bar { background: var(--rule-2); }
-.track::-webkit-progress-value { background: var(--accent); }
-.track::-moz-progress-bar { background: var(--accent); }
-.value { font-variant-numeric: tabular-nums; color: var(--ink-2); }
-.measures { list-style: none; margin: var(--space-3) 0 0; padding: 0; display: grid; gap: var(--space-1); }
-.measures li { overflow-wrap: anywhere; }
-@media (max-width: 640px) {
-  .bar { grid-template-columns: minmax(0, 1fr) auto; }
-  .track { grid-column: 1 / -1; grid-row: 2; }
+.table { min-width: 0; }
+.share { display: grid; grid-template-columns: minmax(6rem, 1fr) auto; align-items: center; gap: var(--space-2); min-width: 10rem; }
+/* A <progress> carries the share without an inline width. The track is a quiet rim on the card's own glass,
+   the fill the accent token (the same pair as the assistant budget bar), so it reads in both themes. */
+.track {
+  appearance: none; inline-size: 100%; block-size: 10px; border: 1px solid var(--rule-2); border-radius: var(--radius-sm);
+  background: var(--accent-soft); color: var(--accent); overflow: hidden;
 }
-
+.track::-webkit-progress-bar { background: var(--accent-soft); }
+.track::-webkit-progress-value { background: var(--accent); border-radius: var(--radius-sm); }
+.track::-moz-progress-bar { background: var(--accent); border-radius: var(--radius-sm); }
+.value { font-variant-numeric: tabular-nums; color: var(--ink); font-weight: 500; }
+.quiet { color: var(--ink-3); }

@@ -7,9 +7,15 @@ describe("CourseAggregate styling (DIZ-POPR-TABLICE)", () => {
   const source = readFileSync(new URL("./CourseAggregate.tsx", import.meta.url), "utf8");
   const css = readFileSync(new URL("./course-aggregate.module.css", import.meta.url), "utf8");
 
-  it("uses a Card and the module classes, not style props", () => {
+  it("uses a Card, a DataTable and the module classes, not style props", () => {
     expect(source).toContain("<Card level={2}");
+    expect(source).toContain("<DataTable");
     expect(source).not.toMatch(/style=\{\{/);
-    for (const name of ["bar", "track", "measures"]) expect(css).toContain(`.${name} `);
+    for (const name of ["share", "track", "value"]) expect(css).toContain(`.${name} `);
+  });
+
+  it("draws the bar on theme tokens, never on a fixed colour", () => {
+    expect(css).not.toMatch(/#[0-9a-f]{3,8}\b/i);
+    expect(css).toContain("var(--accent)");
   });
 });
