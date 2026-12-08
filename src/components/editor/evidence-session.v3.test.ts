@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { Editor } from "@tiptap/core";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { OpenedWork, OpenOutcome } from "@/client/evidence-ingest";
 import { browserEvidenceSessionDeps, drainJournalFor } from "@/client/evidence-session-deps";
@@ -332,6 +332,27 @@ describe("PIL-K-SPREMANJE-V3: (3) a v1 work stays as it was", () => {
     expect(stored.pending[0]!.tx.segmentHash).toBe(GOLDEN.segmentHash);
     expect(sha256(stored.pending[0]!.tx.segment)).toBe(GOLDEN.segmentHash);
     expect(canonicalizeJcs(stored.snapshot!.document)).toBe(GOLDEN.document);
+  });
+
+  it("PERF-8: a submission ends the evidence worker once", async () => {
+    const compute = computeInThread(replayerFor(undefined));
+    const closes = vi.spyOn(compute, "close");
+    let submitted = () => {};
+    const journal = openJournal();
+    const session = sessionFor(journal, 1, revisionZero(1, { schemaVersion: undefined }), {
+      compute,
+      watchSubmission: (onClosed) => {
+        submitted = onClosed;
+        return () => {};
+      },
+    });
+    await ready(session);
+    expect(closes).not.toHaveBeenCalled();
+    submitted();
+    expect(closes).toHaveBeenCalledTimes(1);
+    submitted();
+    expect(closes).toHaveBeenCalledTimes(1);
+    expect(() => session.close()).not.toThrow();
   });
 
   it("a confirmed 1 and an unconfirmed version build the v1 sheet's candidate", () => {

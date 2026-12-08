@@ -9,7 +9,7 @@ import { test as base } from "@playwright/test";
 
 import { generatedDefaults } from "./contract-api";
 
-export { expect, type Page, type Route } from "@playwright/test";
+export { expect, type Page, type Route, type Worker } from "@playwright/test";
 
 const defaults = generatedDefaults();
 
