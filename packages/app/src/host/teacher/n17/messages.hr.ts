@@ -9,7 +9,7 @@ export const n17Messages = {
   emptyBody: "Zbirni pregled pojavljuje se kad objavite prvi zadatak.",
   emptyAction: "Dodaj zadatak",
   cardTitle: (course: string, assignment: string): string => `${course}: „${assignment}”`,
-  tableLabel: "Tablica predaja",
+  tableLabel: "Studenti i predaje",
   noStudents: "U ovom zadatku još nema studenata.",
   cardUnavailable: "Predaje ovog zadatka trenutačno nisu dostupne. Pokušajte ponovno.",
   columns: {
@@ -22,6 +22,8 @@ export const n17Messages = {
     revision: "Dorada",
   },
   noName: "Ime nije dostupno",
+  open: "Otvori rad",
+  openFor: (name: string): string => `Otvori rad: ${name}`,
   // F4-PM2-R08 (D-50): the mark only, never a reason; the same words as teacher.accommodation in src/lib/i18n.
   accommodation: "(odobrena prilagodba)",
   accommodationsUnavailable: "Oznake odobrene prilagodbe trenutačno nisu dostupne. Pokušajte ponovno.",
