@@ -1,0 +1,182 @@
+// ED-T1: what reaches the student editor from outside. Text pasted from Word and from a web page arrives with its
+// structure kept (paragraphs, heading, bold, link, bullet items) and without the program's junk (mso classes, styles,
+// scripts, conditional comments); "Umetni, Slika" uploads a picture through the attachment route and puts an image
+// node into the text. The source labels of a paste are asserted in izvor-unosa-napadi.spec.ts and the file import in
+// import.spec.ts, so they are not repeated here. Every value is invented; evidence/open is answered with the shared v4
+// fixture as in editor-table-bar.spec.ts, and the attachment routes (the shared fake server has none) are answered here.
+import { createHash } from "node:crypto";
+import { FIXTURE_V4 } from "../../editor-core/src/document/document/fixture-v4";
+import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document/revision-zero";
+import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
+import { SCREENS } from "./a11y/screens";
+import { skipGuide } from "./fixtures/guide";
+import { expect, test, type Page } from "./fixtures/test";
+import { generatedServer } from "./viz/server";
+
+const work = SCREENS.find(({ name }) => name === "student: rad")!;
+const manuscript = structuredClone(FIXTURE_V4);
+for (const node of manuscript.nodes) {
+  if (node.type === "heading") node.level = 2;
+  if (node.type === "image") {
+    delete node.attachmentId;
+    delete node.attachmentSha256;
+    delete node.crop;
+  }
+}
+const jcs = canonicalizeJcs(manuscript);
+
+async function openWork(page: Page) {
+  const fake = generatedServer("puno");
+  await page.route("**/api/v1/**", (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (path === "/api/v1/evidence/commit") return;
+    const response = fake.answer("student", request.method(), path, request.postData());
+    if (response === "hang") return;
+    if (path !== "/api/v1/evidence/open") return route.fulfill(response);
+    const result = JSON.parse(response.body ?? "{}");
+    delete result.schemaVersion;
+    return route.fulfill({ json: {
+      ...result, workKind: "text", workSchemaVersion: 4, revisionZeroHash: REVISION_ZERO_V4_SHA256,
+      documentHash: createHash("sha256").update(jcs).digest("hex"),
+      document: Buffer.from(jcs).toString("base64"),
+    } });
+  });
+  await page.goto(`/aplikacija${work.path}`);
+  const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
+  await expect(editor).toBeVisible({ timeout: 20_000 });
+  await skipGuide(page);
+  return editor;
+}
+
+/** Puts the caret at the end of the first paragraph, then pastes a clipboard of the given kinds as one synthetic paste event. */
+/** With `ownLine`, the paste lands in a new empty line, so its first block keeps its own kind instead of joining the line. */
+async function pasteAtStart(page: Page, editor: ReturnType<Page["locator"]>, html: string, plain: string, ownLine = false) {
+  await editor.locator("p").first().click();
+  await page.keyboard.press("End");
+  if (ownLine) await page.keyboard.press("Enter");
+  await editor.evaluate((el, [htmlText, plainText]) => {
+    const data = new DataTransfer();
+    data.setData("text/html", htmlText!);
+    data.setData("text/plain", plainText!);
+    el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+  }, [html, plain]);
+}
+
+// What Word puts on the clipboard: a conditional comment, a style block, mso classes and styles, o:p tags, a fragment marker.
+const WORD_HTML = `<html xmlns:o="urn:schemas-microsoft-com:office:office"><head><meta name="Generator" content="Microsoft Word 15">
+<!--[if gte mso 9]><xml><o:OfficeDocumentSettings>WordJunkSettingZeta</o:OfficeDocumentSettings></xml><![endif]-->
+<style>p.MsoNormal { margin: 0cm; mso-style-name: WordJunkStyleEta; }</style></head><body lang="HR" style="tab-interval:35.4pt">
+<!--StartFragment--><p class="MsoNormal" style="margin-bottom:8.0pt;line-height:107%;font-family:Calibri"><span lang="HR" style="font-size:12.0pt;mso-ansi-language:HR">Izmišljeni mlinar je mljeo <b style="mso-bold-italic:yes"><span style="font-size:12.0pt">tučenu pšenicu</span></b> svako jutro.<o:p></o:p></span></p>
+<p class="MsoNormal" style="mso-margin-top-alt:auto"><span style="font-size:12.0pt">Drugi izmišljeni odlomak o brašnu.<o:p>&nbsp;</o:p></span></p><!--EndFragment--></body></html>`;
+const WORD_PLAIN = "Izmišljeni mlinar je mljeo tučenu pšenicu svako jutro.\r\nDrugi izmišljeni odlomak o brašnu.";
+
+const WEB_HTML = `<div><h2 id="x" class="entry-title" onclick="alert(1)">Izmišljeni naslov s weba</h2>
+<p class="lead">Prvi izmišljeni odlomak s <a href="https://primjer.test/izvor" target="_blank" onclick="alert(2)">izmišljenom poveznicom</a> u sredini.</p>
+<script>window.__webJunk = 1;</script>
+<ul><li>Prva izmišljena stavka</li><li>Druga izmišljena stavka</li></ul></div>`;
+const WEB_PLAIN = "Izmišljeni naslov s weba\nPrvi izmišljeni odlomak s izmišljenom poveznicom u sredini.\nPrva izmišljena stavka\nDruga izmišljena stavka";
+
+test.use({ viewport: { width: 1440, height: 900 } });
+
+test("a paste from Word keeps its paragraphs and bold and drops the Word junk", async ({ page }) => {
+  const editor = await openWork(page);
+  const html = WORD_HTML;
+  // Its own line, so the first Word paragraph does not join the rich first line of the fixture.
+  await pasteAtStart(page, editor, html, WORD_PLAIN, true);
+
+  const first = editor.locator("p", { hasText: "Izmišljeni mlinar je mljeo" });
+  await expect(first).toHaveCount(1);
+  await expect(first).toContainText("svako jutro.");
+  // The two Word paragraphs are two blocks of the text, and the bold run stays bold.
+  await expect(editor.locator("p", { hasText: "Drugi izmišljeni odlomak o brašnu." })).toHaveCount(1);
+  await expect(first.locator("strong, b").filter({ hasText: "tučenu pšenicu" })).toHaveCount(1);
+
+  // Nothing of the program's markup survives: no class, style or Word text anywhere in the pasted blocks.
+  const markup = await editor.innerHTML();
+  const text = (await editor.textContent()) ?? "";
+  for (const junk of ["WordJunkSettingZeta", "WordJunkStyleEta", "MsoNormal", "StartFragment", "Microsoft Word"]) {
+    expect(text, junk).not.toContain(junk);
+    expect(markup, junk).not.toContain(junk);
+  }
+  expect(markup).not.toMatch(/mso-|o:p|font-family:Calibri|line-height:107%/u);
+  // The paste crosses two blocks, so "Zalijepljeno. Što je ovo?" is not offered (it asks only about one block).
+  await expect(page.locator("[data-paste-what]")).toHaveCount(0);
+});
+
+test("a paste of a few words from Word in one block asks what it is, and stays when asked to", async ({ page }) => {
+  const editor = await openWork(page);
+  await pasteAtStart(
+    page, editor,
+    `<!--StartFragment--><span class="MsoNormal" style="font-size:12.0pt;mso-ansi-language:HR"> jedan izmišljeni mlin stoji<o:p></o:p></span><!--EndFragment-->`,
+    " jedan izmišljeni mlin stoji",
+  );
+  await expect(editor.locator("p").first()).toContainText("jedan izmišljeni mlin stoji");
+  const ask = page.getByRole("group", { name: "Zalijepljeno. Što je ovo?" });
+  await expect(ask).toBeVisible();
+  await ask.getByRole("button", { name: /^Ostavi u tekstu/u }).click();
+  await expect(ask).toHaveCount(0);
+  await expect(editor.locator("p").first()).toContainText("jedan izmišljeni mlin stoji");
+  expect(await editor.innerHTML()).not.toMatch(/MsoNormal|mso-/u);
+});
+
+test("a paste from a web page keeps the heading, the link and the bullet items and drops scripts and handlers", async ({ page }) => {
+  const editor = await openWork(page);
+  await pasteAtStart(page, editor, WEB_HTML, WEB_PLAIN, true);
+
+  await expect(editor.getByRole("heading", { name: "Izmišljeni naslov s weba" })).toHaveCount(1);
+  const paragraph = editor.locator("p", { hasText: "Prvi izmišljeni odlomak s" });
+  await expect(paragraph).toHaveCount(1);
+  const link = paragraph.locator('a[href="https://primjer.test/izvor"]');
+  await expect(link).toHaveText("izmišljenom poveznicom");
+  // A list item of the page becomes a bullet item of the text (a flat block, not a wrapper).
+  const items = editor.locator('[data-block="bullet-item"]');
+  await expect(items.filter({ hasText: "Prva izmišljena stavka" })).toHaveCount(1);
+  await expect(items.filter({ hasText: "Druga izmišljena stavka" })).toHaveCount(1);
+
+  const markup = await editor.innerHTML();
+  expect(markup).not.toMatch(/onclick|<script|__webJunk|entry-title|class="lead"/u);
+  expect(await page.evaluate(() => (window as unknown as { __webJunk?: number }).__webJunk)).toBeUndefined();
+});
+
+// A real 1x1 PNG, made for this spec. The invented server answers the upload with the id and the hash of the bytes it got.
+const PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64",
+);
+const ATTACHMENT = "33333333-3333-4333-8333-333333333333";
+
+test("Umetni, Slika uploads the picture and puts an image into the text", async ({ page }) => {
+  const editor = await openWork(page);
+  const posts: { path: string; bytes: Buffer }[] = [];
+  let stored = PNG;
+  await page.route("**/api/v1/student/assignments/*/attachments", (route) => {
+    const request = route.request();
+    const body = request.postDataJSON() as { imageBase64: string };
+    stored = Buffer.from(body.imageBase64, "base64");
+    posts.push({ path: new URL(request.url()).pathname, bytes: stored });
+    return route.fulfill({ json: {
+      attachmentId: ATTACHMENT, attachmentSha256: createHash("sha256").update(stored).digest("hex"),
+      mediaType: "image/png", byteSize: stored.length, pixelWidth: 1, pixelHeight: 1, created: true,
+    } });
+  });
+  await page.route("**/api/v1/work-attachments/*", (route) => route.fulfill({ json: {
+    attachmentId: ATTACHMENT, attachmentSha256: createHash("sha256").update(stored).digest("hex"),
+    imageBase64: stored.toString("base64"), mediaType: "image/png", byteSize: stored.length, pixelWidth: 1, pixelHeight: 1,
+  } }));
+
+  const figures = editor.locator("figure[data-image]");
+  const before = await figures.count();
+  await editor.locator("p").first().click();
+  await page.locator('[data-editor-chrome] button[data-tool="insert"]').click();
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("menuitem", { name: /^Slika\b/u }).click();
+  await (await chooser).setFiles({ name: "izmisljena-slika.png", mimeType: "image/png", buffer: PNG });
+
+  await expect(page.locator("[data-image-message]")).toHaveText("Slika je umetnuta.");
+  await expect(figures).toHaveCount(before + 1);
+  // The picture is drawn from the stored bytes (the existing figure of the fixture has no attachment, so it stays empty).
+  await expect(figures.locator('canvas[role="img"]:not([hidden])')).toHaveCount(1);
+  expect(posts).toHaveLength(1);
+  expect(posts[0]!.path).toMatch(/^\/api\/v1\/student\/assignments\/[^/]+\/attachments$/u);
+  expect(posts[0]!.bytes.subarray(1, 4).toString("latin1")).toBe("PNG");
+});

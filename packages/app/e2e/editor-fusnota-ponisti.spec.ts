@@ -1,0 +1,185 @@
+// ED-T1: footnotes and undo in the student editor (a work in the new document form, v4). "Umetni, Fusnota" inserts a note
+// from the dialog, a click on the mark opens it and "Uredi" changes its text; Ctrl+Z takes the changes back one step at a
+// time (the edit, the insert) and Ctrl+Shift+Z puts them again. A second test mixes the three places of one work: the
+// body text, a footnote and a table (its cells are not typed into, so the table step is "Dodaj redak" of the cell bar),
+// and undoes them in reverse order. Every value is invented; evidence/open is answered with the shared v4 fixture as in
+// editor-table-bar.spec.ts. Each step sits in its own place of the work (heading, last paragraph, table) so the undo
+// history cannot merge two steps into one group.
+import { createHash } from "node:crypto";
+import { FIXTURE_V4 } from "../../editor-core/src/document/document/fixture-v4";
+import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document/revision-zero";
+import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
+import { SCREENS } from "./a11y/screens";
+import { skipGuide } from "./fixtures/guide";
+import { expect, test, type Page } from "./fixtures/test";
+import { generatedServer } from "./viz/server";
+
+const work = SCREENS.find(({ name }) => name === "student: rad")!;
+const manuscript = structuredClone(FIXTURE_V4);
+for (const node of manuscript.nodes) {
+  if (node.type === "heading") node.level = 2;
+  if (node.type === "image") {
+    delete node.attachmentId;
+    delete node.attachmentSha256;
+    delete node.crop;
+  }
+}
+const jcs = canonicalizeJcs(manuscript);
+
+const FIRST_NOTE = "Izmišljena prva napomena.";
+const SECOND_NOTE = "Izmišljena druga napomena.";
+const BODY_ADDITION = " (izmišljena dopuna)";
+
+async function openWork(page: Page) {
+  const fake = generatedServer("puno");
+  await page.route("**/api/v1/**", (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (path === "/api/v1/evidence/commit") return;
+    const response = fake.answer("student", request.method(), path, request.postData());
+    if (response === "hang") return;
+    if (path !== "/api/v1/evidence/open") return route.fulfill(response);
+    const result = JSON.parse(response.body ?? "{}");
+    delete result.schemaVersion;
+    return route.fulfill({ json: {
+      ...result, workKind: "text", workSchemaVersion: 4, revisionZeroHash: REVISION_ZERO_V4_SHA256,
+      documentHash: createHash("sha256").update(jcs).digest("hex"),
+      document: Buffer.from(jcs).toString("base64"),
+    } });
+  });
+  // The notes stand under the text only in the footnote system.
+  await page.route("**/api/v1/student/assignments/*/text-check-config", (route) => route.fulfill({ json: { enabledCheckIds: [], lektaProfileId: null, citationStyle: "fusnote" } }));
+  await page.goto(`/aplikacija${work.path}`);
+  const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
+  await expect(editor).toBeVisible({ timeout: 20_000 });
+  await skipGuide(page);
+  return editor;
+}
+
+const marks = (page: Page) => page.locator('.ProseMirror[contenteditable="true"] [data-footnote]');
+const notesList = (page: Page) => page.locator("#fnlist");
+const heading = (page: Page) => page.locator('.ProseMirror[contenteditable="true"] h2').first();
+const lastParagraph = (page: Page) => page.locator('.ProseMirror[contenteditable="true"] > p').last();
+const bar = (page: Page) => page.locator("[data-table-bar]");
+const tableRows = (page: Page) => page.locator('[data-atom="table"]').first().locator("tr");
+
+/** Umetni, Fusnota in the empty last paragraph of the work. */
+async function insertNote(page: Page, text: string) {
+  await lastParagraph(page).click();
+  await page.locator('[data-editor-chrome] button[data-tool="insert"]').click();
+  await page.getByRole("menuitem", { name: /^Fusnota/u }).click();
+  const dialog = page.getByRole("dialog", { name: "Fusnota" });
+  await dialog.getByLabel("Tekst fusnote").fill(text);
+  await dialog.getByRole("button", { name: "Umetni" }).click();
+  await expect(dialog).toHaveCount(0);
+}
+
+/** A click on the mark opens the note; "Uredi" changes its text. */
+async function editNote(page: Page, text: string) {
+  await marks(page).first().click();
+  await page.getByRole("button", { name: "Uredi", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Fusnota" });
+  await dialog.getByLabel("Tekst fusnote").fill(text);
+  await dialog.getByRole("button", { name: "Spremi" }).click();
+  await expect(dialog).toHaveCount(0);
+}
+
+/** Types a few invented words at the end of the heading (a place far from the notes). */
+async function typeInHeading(page: Page) {
+  await heading(page).click();
+  await page.keyboard.press("End");
+  await page.keyboard.insertText(BODY_ADDITION);
+  await expect(heading(page)).toContainText(BODY_ADDITION);
+}
+
+async function undo(page: Page) {
+  await page.locator('.ProseMirror[contenteditable="true"]').first().focus();
+  await page.keyboard.press("Control+z");
+}
+
+async function redo(page: Page) {
+  await page.locator('.ProseMirror[contenteditable="true"]').first().focus();
+  await page.keyboard.press("Control+Shift+z");
+}
+
+test.use({ viewport: { width: 1440, height: 900 } });
+
+test("a footnote is inserted and edited, and Ctrl+Z takes both steps back one at a time", async ({ page }) => {
+  await openWork(page);
+  await expect(marks(page)).toHaveCount(0);
+  await expect(notesList(page)).toHaveCount(0);
+
+  await insertNote(page, FIRST_NOTE);
+  await expect(marks(page)).toHaveCount(1);
+  await expect(marks(page).first()).toHaveAttribute("data-text", FIRST_NOTE);
+  await expect(notesList(page)).toContainText(FIRST_NOTE);
+
+  await typeInHeading(page);
+
+  await editNote(page, SECOND_NOTE);
+  await expect(marks(page).first()).toHaveAttribute("data-text", SECOND_NOTE);
+  await expect(notesList(page)).toContainText(SECOND_NOTE);
+
+  // Step 1 back: the edit of the note.
+  await undo(page);
+  await expect(marks(page).first()).toHaveAttribute("data-text", FIRST_NOTE);
+  await expect(notesList(page)).toContainText(FIRST_NOTE);
+  await expect(notesList(page)).not.toContainText(SECOND_NOTE);
+  await expect(heading(page)).toContainText(BODY_ADDITION);
+
+  // Step 2 back: the words in the heading; the note stays.
+  await undo(page);
+  await expect(heading(page)).not.toContainText(BODY_ADDITION);
+  await expect(marks(page)).toHaveCount(1);
+
+  // Step 3 back: the insert; the note and the list under the text are gone.
+  await undo(page);
+  await expect(marks(page)).toHaveCount(0);
+  await expect(notesList(page)).toHaveCount(0);
+
+  // Redo puts the three steps again, in the same order.
+  await redo(page);
+  await expect(marks(page)).toHaveCount(1);
+  await expect(marks(page).first()).toHaveAttribute("data-text", FIRST_NOTE);
+  await redo(page);
+  await expect(heading(page)).toContainText(BODY_ADDITION);
+  await redo(page);
+  await expect(marks(page).first()).toHaveAttribute("data-text", SECOND_NOTE);
+  await expect(notesList(page)).toContainText(SECOND_NOTE);
+});
+
+test("Ctrl+Z undoes body text, a footnote and a table in reverse order, and each place returns to its text", async ({ page }) => {
+  await openWork(page);
+  const rowsBefore = await tableRows(page).count();
+  expect(rowsBefore).toBeGreaterThan(0);
+
+  // 1. the note (last paragraph), 2. the body (heading), 3. the note again, 4. the table (a row more).
+  await insertNote(page, FIRST_NOTE);
+  await expect(marks(page).first()).toHaveAttribute("data-text", FIRST_NOTE);
+  await typeInHeading(page);
+  await editNote(page, SECOND_NOTE);
+  await expect(marks(page).first()).toHaveAttribute("data-text", SECOND_NOTE);
+
+  const cell = page.locator('[data-atom="table"]').first().locator('[data-row="2"][data-col="0"]');
+  await cell.click();
+  await expect(bar(page)).toBeVisible();
+  await bar(page).getByRole("button", { name: "Dodaj redak" }).click();
+  await expect(tableRows(page)).toHaveCount(rowsBefore + 1);
+
+  await undo(page);
+  await expect(tableRows(page)).toHaveCount(rowsBefore);
+  await expect(marks(page).first()).toHaveAttribute("data-text", SECOND_NOTE);
+
+  await undo(page);
+  await expect(marks(page).first()).toHaveAttribute("data-text", FIRST_NOTE);
+  await expect(heading(page)).toContainText(BODY_ADDITION);
+
+  await undo(page);
+  await expect(heading(page)).not.toContainText(BODY_ADDITION);
+  await expect(marks(page)).toHaveCount(1);
+
+  await undo(page);
+  await expect(marks(page)).toHaveCount(0);
+  await expect(notesList(page)).toHaveCount(0);
+  await expect(tableRows(page)).toHaveCount(rowsBefore);
+});

@@ -50,7 +50,10 @@ test('ci:local: every check step of a needed job is in the plan; only runner set
   for (const s of setup) assert.doesNotMatch(s, /\btests?\b|typecheck|lint|axe|\bbuild\b|provjer/i, `${s} is a check, not setup`);
   const app = jobs.find((j) => j.id === 'app');
   assert.equal(app.runs.length, 1);
-  assert.match(app.runs[0].steps.find((s) => s.kind === 'check').run, /--shard=1\/1$/);
+  // CI-BRZ-WEB-SHARD: the shard plan of 1/1 is every spec file.
+  const e2e = app.runs[0].steps.find((s) => s.kind === 'check');
+  assert.equal(e2e.env.SHARD, '1/1');
+  assert.match(e2e.run, /pw-shard-plan\.mjs "\$SHARD"/);
   assert.equal(jobs.find((j) => j.id === 'ui-baselines').required, false, 'outside ci-ok only reports');
 });
 
