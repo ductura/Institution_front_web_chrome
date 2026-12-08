@@ -121,5 +121,12 @@ export async function hiddenFocus(page: Page, limit = 40): Promise<string[]> {
     first ??= stop.element;
     if (!stop.visible) hidden.push(stop.element);
   }
+  // Leave focus where the scan started it (on the document), not on the last stop: when the Tab cycle comes
+  // back round, that stop is the skip link, and the next checks would see the screen with it raised over the
+  // bar (on a phone over the back link, which axe then finds too small).
+  await page.locator("body").evaluate((body) => {
+    (document.activeElement as HTMLElement | null)?.blur();
+    body.focus();
+  });
   return [...new Set(hidden)];
 }
