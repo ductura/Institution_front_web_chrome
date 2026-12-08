@@ -5,6 +5,7 @@
 import { startTransition, useEffect, useRef, useState } from "react";
 import { Button, Popover } from "@ductura/ui";
 import type { Editor } from "@tiptap/core";
+import type { Transaction } from "@tiptap/pm/state";
 
 import { commentHighlightKey } from "../../../../../editor-core/src/editor/comment-anchor.ts";
 import { allPlaces, nextPlace, type Place } from "../marks/marks-model";
@@ -34,11 +35,17 @@ function useCounts(editor: Editor | null): Counts {
       const next = countsOf(placesOf(editor));
       startTransition(() => setCounts((was) => (JSON.stringify(was) === JSON.stringify(next) ? was : next)));
     };
-    // The places are found over the whole document: after the first transaction they are read once per pause.
+    // The places are found over the whole document: after a change of the text they are read once per pause.
+    // A transaction that leaves the text alone (comments arriving, a moved selection) reads at once: the text places
+    // are kept per document, so only the comments are counted again.
     const settled = trailingDebounce(read);
+    const onTransaction = ({ transaction }: { transaction: Transaction }) => {
+      if (transaction.docChanged) settled.run();
+      else read();
+    };
     read();
-    editor.on("transaction", settled.run);
-    return () => { editor.off("transaction", settled.run); settled.cancel(); };
+    editor.on("transaction", onTransaction);
+    return () => { editor.off("transaction", onTransaction); settled.cancel(); };
   }, [editor]);
   return counts;
 }
