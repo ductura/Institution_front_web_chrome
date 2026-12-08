@@ -67,9 +67,13 @@ describe("Stranica kolegija", () => {
     // DIZ-KARTICE-KOLEGIJ-STUDENT: each element is a card; the sum and the pass mark follow the cards.
     const elements = host.querySelector('ul[aria-label="Elementi provjere"]');
     expect(Array.from(elements?.querySelectorAll(":scope > li") ?? []).map((li) => li.textContent)).toEqual([
-      "13stuPrvi kolokvijBodovi: 30Prag: 157. tjedan",
+      "13stuPrvi kolokvijBodovi: 30Prag: 157. tjedan7. tjedan, 13. 11.",
       "EsejBodovi: 20Prag: nema",
     ]);
+    // The leaf is aria-hidden: screen readers hear the week and the date, the eye sees the week next to the leaf.
+    const first = elements?.querySelector(":scope > li");
+    expect(first?.querySelector(".visually-hidden")?.textContent).toBe("7. tjedan, 13. 11.");
+    expect(first?.querySelector('[aria-hidden="true"]:not(.visually-hidden) + .visually-hidden')?.previousElementSibling?.textContent).toBe("7. tjedan");
     expect(host.textContent).toContain("Ukupno 50, 50 % za prolaz");
     expect(host.querySelector(`a[href="/aplikacija/rad/${T1}"]`)).not.toBeNull();
     expect(host.querySelector(`a[href="/aplikacija/rad/${T2}/predaja/potvrda"]`)).not.toBeNull();
