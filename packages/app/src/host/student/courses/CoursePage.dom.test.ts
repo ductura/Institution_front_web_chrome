@@ -69,7 +69,8 @@ describe("Stranica kolegija", () => {
     expect(host.querySelector(`a[href="/aplikacija/rad/${T2}/predaja/potvrda"]`)).not.toBeNull();
     expect(host.querySelector('a[href="https://merlin.example.invalid/kolegij"]')?.textContent).toBe("Merlin");
     expect(host.querySelector('a[href="/aplikacija/zadaci/kolegiji"]')).not.toBeNull();
-    expect(host.querySelector("[style]")).toBeNull();
+    // DIZ-KARTICE-KOLEGIJI: no style attribute; the only one jsdom shows is the task card's bar, set through the CSSOM.
+    expect(Array.from(host.querySelectorAll("[style]")).map((e) => e.getAttribute("style")).filter((s) => !/^--left: [\d.]+;$/u.test(s ?? ""))).toEqual([]);
     expect(await violations(host)).toEqual([]);
   });
 

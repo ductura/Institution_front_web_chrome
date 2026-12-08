@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 // VIZ-KARTICA-KOLEGIJA, Daniel 6. 12.: the course summary in the head of the course card shows only what the read
-// proves, has no control of its own and sets the bar width through the CSSOM, never a style attribute (CSP
-// style-src 'self'). Invented data only.
+// proves, has no control of its own and no style attribute (CSP style-src 'self'). Invented data only.
 import axe from "axe-core";
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -42,23 +41,22 @@ const summaries = (states: States) =>
 const of = (host: HTMLElement, id: string) => host.querySelector<HTMLElement>(`[data-course="${id}"]`)!;
 
 describe("CourseSummary", () => {
-  it("has no control and no link, and sets the bar width as a variable", async () => {
+  // DIZ-KARTICE-KOLEGIJI: the summary is two plain parts of the task card's line; the bar and the days badge left
+  // with the old tile (the next deadline's date is the card's leaf, its time left the card's bar; CoursesPages test).
+  it("has no control, no link and no style attribute, and is two plain parts of the card's line", async () => {
     const host = await mount(summaries(STATES));
     expect(host.querySelectorAll("a, button, input, select").length).toBe(0);
-    // The bar width goes through the CSSOM (jsdom mirrors it as an attribute; a real browser does not count it against CSP).
-    expect(Array.from(host.querySelectorAll<HTMLElement>("i")).map((i) => i.style.getPropertyValue("--p"))).toEqual(["25%", "100%"]);
+    expect(host.querySelector("[style]")).toBeNull();
+    expect(Array.from(of(host, "c1").children).map((e) => e.tagName)).toEqual(["SPAN", "SPAN"]);
   });
 
-  it("shows the next deadline with a gold badge within 3 days and the progress", async () => {
+  it("shows the next open deadline's task, in bold, and the progress", async () => {
     const host = await mount(summaries(STATES));
     const first = of(host, "c1");
     expect(first.textContent).toContain(`${t.cardNext}: Esej o metodi`);
+    expect(first.querySelector("b")?.textContent).toBe("Esej o metodi");
     expect(first.textContent).not.toContain("Stari rad");
-    const badge = first.querySelector<HTMLElement>("[data-near]")!;
-    expect(badge.textContent).toBe("2 dana");
-    expect(badge.dataset.near).toBe("true");
-    expect(first.textContent).toContain(t.cardProgress);
-    expect(first.textContent).toContain("1/4");
+    expect(first.textContent).toContain(`${t.cardProgress} 1/4`);
   });
 
   it("says why there is no next deadline, and draws nothing for a course with no task", async () => {

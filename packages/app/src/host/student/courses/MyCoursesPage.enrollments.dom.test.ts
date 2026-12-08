@@ -56,8 +56,9 @@ describe("Moji kolegiji with enrolments", () => {
     // Daniel 6. 12.: the page lists only courses; no task row and no link that opens a work.
     expect(host.querySelector("li[data-row-kind]")).toBeNull();
     expect(host.querySelector('a[href*="/rad/"]')).toBeNull();
-    // DIZ-KOLEGIJ-STRANICA: one link per card, the title's, which the CSS stretches over the whole card.
-    expect(Array.from(added.querySelectorAll("a")).map((a) => [a.getAttribute("href"), a.textContent])).toEqual([[`/aplikacija/zadaci/kolegiji/${B}`, "Kolegij bez zadatka"]]);
+    // DIZ-KARTICE-KOLEGIJI: one link per card, "Otvori kolegij" as on a "Moji zadaci" card, named with the course.
+    expect(Array.from(added.querySelectorAll("a")).map((a) => [a.getAttribute("href"), a.textContent, a.getAttribute("aria-label")]))
+      .toEqual([[`/aplikacija/zadaci/kolegiji/${B}`, "Otvori kolegij", "Otvori kolegij: Kolegij bez zadatka"]]);
     const violations = (await axe.run(host, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] }, rules: { "color-contrast": { enabled: false } } })).violations.map((v) => v.id);
     expect(violations).toEqual([]);
   });
@@ -95,7 +96,8 @@ describe("Moji kolegiji with enrolments", () => {
     expect(groups.map((g) => Array.from(g.querySelectorAll("h3")).map((e) => e.textContent))).toEqual([["Zimski kolegij"], ["Kolegij sa zadatkom"], ["Kolegij bez semestra"]]);
     expect(groups[1]?.querySelector(`section[aria-labelledby="kolegij-${A}"]`)?.textContent).toContain("5 ECTS");
     expect(host.textContent).not.toContain("Cijela godina");
-    expect(host.querySelector("[style]")).toBeNull();
+    // DIZ-KARTICE-KOLEGIJI: no style attribute; the only one jsdom shows is the task card's bar, set through the CSSOM.
+    expect(Array.from(host.querySelectorAll("[style]")).map((e) => e.getAttribute("style")).filter((s) => !/^--left: [\d.]+;$/u.test(s ?? ""))).toEqual([]);
     const violations = (await axe.run(host, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] }, rules: { "color-contrast": { enabled: false } } })).violations.map((v) => v.id);
     expect(violations).toEqual([]);
   });
