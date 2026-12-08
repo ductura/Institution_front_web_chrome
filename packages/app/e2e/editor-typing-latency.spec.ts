@@ -23,12 +23,15 @@ import { generatedServer } from "./viz/server";
 const work = SCREENS.find(({ name }) => name === "student: rad")!;
 
 // CI limits: about 1.5x the highest of two CI runs of app (2/6) (processing p95 37.7, typing 100, pause 77, paste 131,
-// image 166 ms); the pause keeps more room for the local 122 ms.
-const LIMIT_P95_PROCESSING_MS = 60;
-const LIMIT_LONG_TASK_TYPING_MS = 150;
-const LIMIT_LONG_TASK_PAUSE_MS = 150;
-const LIMIT_LONG_TASK_PASTE_MS = 200;
-const LIMIT_LONG_TASK_IMAGE_MS = 250;
+// image 166 ms); the pause keeps more room for the local 122 ms, typing sits above the next 50 ms step (100 twice).
+// A developer machine is slower than the CI runner (a laptop measured typing 354, paste 313, image 331 ms), so outside
+// CI every limit is three times as loose: the local run still catches a large regression and stays green otherwise.
+const LOCAL = process.env.CI ? 1 : 3;
+const LIMIT_P95_PROCESSING_MS = 60 * LOCAL;
+const LIMIT_LONG_TASK_TYPING_MS = 160 * LOCAL;
+const LIMIT_LONG_TASK_PAUSE_MS = 150 * LOCAL;
+const LIMIT_LONG_TASK_PASTE_MS = 200 * LOCAL;
+const LIMIT_LONG_TASK_IMAGE_MS = 250 * LOCAL;
 
 const WORDS = ("kompost otpad zemlja vlaga zrak crv sloj biljka ostatak kuhinja vrt toplina razgradnja mikroorganizam " +
   "dušik ugljik miris poklopac kanta lišće trava ljuska sirovina tvar uzorak mjerenje razdoblje tjedan količina").split(" ");
