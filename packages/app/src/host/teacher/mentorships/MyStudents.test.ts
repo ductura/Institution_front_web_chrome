@@ -39,7 +39,12 @@ async function show(call: () => OverviewCall, works = WORKS) {
   await act(async () => { root!.render(h(MyStudents, { works, call, base: "/aplikacija", now: () => NOW })); });
   return host;
 }
-const cells = (host: HTMLElement) => [...host.querySelectorAll("tbody tr")].map((tr) => [...tr.children].map((c) => c.textContent));
+// DIZ-KARTICE-MOJI-STUDENTI: one card per work; its title and the parts of the line under it.
+const list = (host: HTMLElement) => host.querySelector(`ul[aria-label="${t.caption}"]`);
+const cells = (host: HTMLElement) => [...(list(host)?.children ?? [])].map((li) => {
+  const meta = li.querySelector("[id^='moji-studenti-']")!;
+  return [meta.previousElementSibling!.textContent, ...[...meta.children].map((c) => c.textContent)];
+});
 
 afterEach(() => {
   act(() => root?.unmount());
@@ -49,34 +54,35 @@ afterEach(() => {
 });
 
 describe("Moji studenti card (MK-11)", () => {
-  it("is a captioned table with the student as row header, 'čeka Vas' first", async () => {
+  it("is a named list of cards, the student as the title, 'čeka Vas' first, each work its one link", async () => {
     const host = await show(server(() => false));
     expect(host.querySelector("h2")?.textContent).toBe(t.title);
-    expect(host.querySelector("caption")?.textContent).toBe(t.caption);
-    expect([...host.querySelectorAll("thead th")].map((th) => [th.textContent, th.getAttribute("scope")]))
-      .toEqual([[t.colWork, "col"], [t.colStage, "col"], [t.colState, "col"]]);
-    expect([...host.querySelectorAll("tbody th")].every((th) => th.getAttribute("scope") === "row")).toBe(true);
+    expect(list(host)?.children).toHaveLength(3);
     expect(cells(host)).toEqual([
-      ["Student BZavršni rad „Izmišljeni rad 2”", "Nacrt", "čeka Vas: etapa „Nacrt” je na pregledu"],
-      ["Student AZavršni rad „Izmišljeni rad 1”", "Nacrt", "kod studenta, rok je bio prije 3 dana"],
-      ["Student CDiplomski rad „Izmišljeni rad 3”", t.stageFinal, t.submitted],
+      ["Student B", "Završni rad „Izmišljeni rad 2”", "Etapa: Nacrt", "čeka Vas: etapa „Nacrt” je na pregledu"],
+      ["Student A", "Završni rad „Izmišljeni rad 1”", "Etapa: Nacrt", "kod studenta, rok je bio prije 3 dana"],
+      ["Student C", "Diplomski rad „Izmišljeni rad 3”", `Etapa: ${t.stageFinal}`, t.submitted],
     ]);
-    expect(host.querySelector("tbody a")?.getAttribute("href")).toBe("/aplikacija/nastavnik/rad/izmisljeni-rad-2");
+    const link = list(host)!.querySelector("a")!;
+    expect(link.getAttribute("href")).toBe("/aplikacija/nastavnik/rad/izmisljeni-rad-2");
+    expect(link.getAttribute("aria-label")).toBe(t.openFor("Student B"));
+    expect(link.textContent).toBe(t.open);
   });
 
   it("filters by work type and says when a type has no works", async () => {
     const host = await show(server(() => false));
     const select = host.querySelector("select")!;
     await act(async () => { select.value = "master_thesis"; select.dispatchEvent(new Event("change", { bubbles: true })); });
-    expect(cells(host).map((row) => row[0])).toEqual(["Student CDiplomski rad „Izmišljeni rad 3”"]);
+    expect(cells(host).map((row) => row.slice(0, 2))).toEqual([["Student C", "Diplomski rad „Izmišljeni rad 3”"]]);
     await act(async () => { select.value = "doctoral_thesis"; select.dispatchEvent(new Event("change", { bubbles: true })); });
-    expect(host.querySelector("tbody")?.textContent).toBe(t.emptyFilter);
+    expect(list(host)).toBeNull();
+    expect(host.textContent).toContain(t.emptyFilter);
   });
 
-  it("when every read fails it says so with a retry, never an empty table", async () => {
+  it("when every read fails it says so with a retry, never an empty list", async () => {
     const host = await show(server(() => true));
     expect(host.querySelector('[role="alert"]')?.textContent).toBe(t.unavailable);
-    expect(host.querySelector("table")).toBeNull();
+    expect(list(host)).toBeNull();
     const before = calls;
     await act(async () => { [...host.querySelectorAll("button")].find((b) => b.textContent === t.retry)!.click(); });
     expect(calls).toBeGreaterThan(before);
@@ -85,7 +91,7 @@ describe("Moji studenti card (MK-11)", () => {
   it("when some reads fail those rows say 'not available' and the rest stays", async () => {
     const host = await show(server((d) => d === "izmisljeni-rad-1"));
     expect(host.querySelector('[role="status"]')?.textContent).toContain(t.partly);
-    expect(cells(host).at(-1)).toEqual(["Student AZavršni rad „Izmišljeni rad 1”", t.stageUnknown, t.unknown]);
+    expect(cells(host).at(-1)).toEqual(["Student A", "Završni rad „Izmišljeni rad 1”", `Etapa: ${t.stageUnknown}`, t.unknown]);
   });
 
   it("shows nothing when there are no works (the page says so above)", async () => {
