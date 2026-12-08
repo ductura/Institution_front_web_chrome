@@ -41,13 +41,16 @@ const summaries = (states: States) =>
 const of = (host: HTMLElement, id: string) => host.querySelector<HTMLElement>(`[data-course="${id}"]`)!;
 
 describe("CourseSummary", () => {
-  // DIZ-KARTICE-KOLEGIJI: the summary is two plain parts of the task card's line; the bar and the days badge left
-  // with the old tile (the next deadline's date is the card's leaf, its time left the card's bar; CoursesPages test).
-  it("has no control, no link and no style attribute, and is two plain parts of the card's line", async () => {
+  // DIZ-KARTICE-KOLEGIJI: the summary is plain parts of the task card's line; the bar left with the old tile. The
+  // card's leaf and time bar are for the eye only, so the days badge stays in the line, with the full date as title.
+  it("has no control, no link and no style attribute, and is three plain parts of the card's line", async () => {
     const host = await mount(summaries(STATES));
     expect(host.querySelectorAll("a, button, input, select").length).toBe(0);
     expect(host.querySelector("[style]")).toBeNull();
-    expect(Array.from(of(host, "c1").children).map((e) => e.tagName)).toEqual(["SPAN", "SPAN"]);
+    const parts = Array.from(of(host, "c1").children);
+    expect(parts.map((e) => e.tagName)).toEqual(["SPAN", "SPAN", "SPAN"]);
+    expect(parts[1]?.getAttribute("title")).toBeTruthy();
+    expect(parts[1]?.textContent?.trim()).toBeTruthy();
   });
 
   it("shows the next open deadline's task, in bold, and the progress", async () => {
