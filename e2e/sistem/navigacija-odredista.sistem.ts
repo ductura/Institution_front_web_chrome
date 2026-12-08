@@ -13,8 +13,11 @@ import { describePageOnFailure, expectDemoSession, signInThroughPreloader, type 
 
 describePageOnFailure();
 
-/** more: the place sits in the rail's group "Ostalo", which swaps the main places out while it is open (Daniel 3. 12., O3). */
-type Row = { readonly link: string; readonly path: string | RegExp; readonly heading: string | RegExp; readonly more?: true };
+/**
+ * more: the place sits in the rail's group "Ostalo", which swaps the main places out while it is open (Daniel 3. 12., O3).
+ * account: the place sits in the avatar's account menu (VIZ-TRAKA-VAL-A).
+ */
+type Row = { readonly link: string; readonly path: string | RegExp; readonly heading: string | RegExp; readonly more?: true; readonly account?: true };
 
 const DESKTOP = { width: 1366, height: 900 };
 const PHONE = { width: 390, height: 844 };
@@ -22,9 +25,9 @@ const OPEN_MS = 30_000;
 
 /** The shell's own items, the same for both roles: the footer of the side navigation and the account place. */
 const SHELL: readonly Row[] = [
-  { link: 'Kako Ductura radi', path: app('/kako-radi'), heading: 'Kako Ductura radi' },
-  { link: 'Izjava o pristupačnosti', path: app('/pristupacnost'), heading: 'Izjava o pristupačnosti' },
-  { link: 'Postavke profila', path: app('/profil'), heading: 'Postavke profila' },
+  { link: 'Kako Ductura radi', path: app('/kako-radi'), heading: 'Kako Ductura radi', account: true },
+  { link: 'Izjava o pristupačnosti', path: app('/pristupacnost'), heading: 'Izjava o pristupačnosti', account: true },
+  { link: 'Postavke profila', path: app('/profil'), heading: 'Postavke profila', account: true },
 ];
 
 const ROLES: readonly { readonly name: string; readonly sessionRole: 'student' | 'teacher'; readonly account: SeedAccount; readonly home: string; readonly rows: readonly Row[] }[] = [
@@ -110,8 +113,10 @@ for (const [width, viewport] of [['računalo', DESKTOP], ['mobitel', PHONE]] as 
               const back = page.locator('aside').getByRole('button', { name: 'Natrag', exact: true });
               if (row.more && await group.isVisible()) await group.click();
               if (!row.more && await back.isVisible()) await back.click();
+              // Only the account's own places open its menu: on a phone the open menu rises over the drawer's
+              // places (DIZ-TRAKA-TABLET), so it is closed again for every other place.
               const avatar = page.locator('aside button:has(+ [role="group"])');
-              if (await avatar.isVisible() && (await avatar.getAttribute('aria-expanded')) !== 'true') await avatar.click();
+              if (await avatar.isVisible() && ((await avatar.getAttribute('aria-expanded')) === 'true') !== Boolean(row.account)) await avatar.click();
               await link.click({ timeout: 2_000 });
             }).toPass({ timeout: OPEN_MS });
             await landsOn(page, row);
