@@ -1,9 +1,13 @@
 // PERF-1: a local, repeatable measure of typing latency in the student editor on a long document (about 15 000 words of
 // invented text). Per keystroke it takes keydown -> next paint, the Event Timing entries of the key events, the long
 // tasks and the frame gaps, split into "typing" and "pause" (the 400 ms debounce flush with the evidence hashing).
-// The numbers are written to test-results/perf/typing-latency.json so that PERF-2 (hashing in a Web Worker) can compare
-// with the baseline. The thresholds are loose on purpose: a CI runner is slower and noisier than a laptop, so they catch
-// a regression of a different order of magnitude, while the exact numbers are read from the JSON and the annotation.
+// The numbers are written to test-results/perf/*.json and to the test annotations.
+// PERF-10: CI gates on the main thread, not on paint (Daniel, 8. 12.). Headless Chromium paints through a software GPU
+// with frames about 100 ms apart, so keystroke -> paint is informational only. The gates are the Event Timing processing
+// p95 of the key events and the longest long task while typing and in the pauses, plus the long tasks of a large paste
+// and of an image insert on the same document. Event Timing reports only events of at least 16 ms (the API floor of
+// `durationThreshold`); in headless CI nearly every key event reaches it, so the p95 covers the typing.
+// The limits are a CI baseline with headroom (see the PR), so they catch a regression without failing on runner noise.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
@@ -12,14 +16,22 @@ import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document
 import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
 import { SCREENS } from "./a11y/screens";
 import { skipGuide } from "./fixtures/guide";
+import type { TestInfo } from "@playwright/test";
 import { expect, test, type Page } from "./fixtures/test";
 import { generatedServer } from "./viz/server";
 
 const work = SCREENS.find(({ name }) => name === "student: rad")!;
 
-// Loose limits (the measured baseline is in the PR): see the header.
-const LIMIT_P95_PAINT_MS = 750;
-const LIMIT_LONG_TASK_MS = 1000;
+// CI limits: about 1.5x the highest of two CI runs of app (2/6) (processing p95 37.7, typing 100, pause 77, paste 131,
+// image 166 ms); the pause keeps more room for the local 122 ms, typing sits above the next 50 ms step (100 twice).
+// A developer machine is slower than the CI runner (a laptop measured typing 354, paste 313, image 331 ms), so outside
+// CI every limit is three times as loose: the local run still catches a large regression and stays green otherwise.
+const LOCAL = process.env.CI ? 1 : 3;
+const LIMIT_P95_PROCESSING_MS = 60 * LOCAL;
+const LIMIT_LONG_TASK_TYPING_MS = 160 * LOCAL;
+const LIMIT_LONG_TASK_PAUSE_MS = 150 * LOCAL;
+const LIMIT_LONG_TASK_PASTE_MS = 200 * LOCAL;
+const LIMIT_LONG_TASK_IMAGE_MS = 250 * LOCAL;
 
 const WORDS = ("kompost otpad zemlja vlaga zrak crv sloj biljka ostatak kuhinja vrt toplina razgradnja mikroorganizam " +
   "dušik ugljik miris poklopac kanta lišće trava ljuska sirovina tvar uzorak mjerenje razdoblje tjedan količina").split(" ");
@@ -29,6 +41,8 @@ const CHARS = 200;
 const BURSTS = 4;
 const KEY_DELAY_MS = 70;
 const PAUSE_MS = 900;
+const PASTED_PARAGRAPHS = 200;
+const ATTACHMENT = "00000000-0000-4000-8000-0000000000a1";
 
 const nid = (n: number) => `aaaaaaaa-aaaa-4aaa-8aaa-${String(n).padStart(12, "0")}` as NodeId;
 
@@ -46,9 +60,18 @@ function longDocument(): CanonicalDocumentV4 {
 
 async function serve(page: Page, stored: { document: string }, commits: { at: number; length: number }[]) {
   const fake = generatedServer("puno");
+  let image: Buffer | null = null;
   await page.route("**/api/v1/**", (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
+    // The uploaded image is kept and read back as it was sent, as the server does.
+    if (/\/attachments?(\/|$)/.test(path)) {
+      if (request.method() === "POST") image = Buffer.from((JSON.parse(request.postData() ?? "{}") as { imageBase64?: string }).imageBase64 ?? "", "base64");
+      if (!image) return route.fulfill({ status: 404, json: { code: "not_found" } });
+      const attachmentSha256 = createHash("sha256").update(image).digest("hex");
+      const kept = { attachmentId: ATTACHMENT, attachmentSha256, mediaType: "image/png", byteSize: image.length, pixelWidth: null, pixelHeight: null };
+      return route.fulfill({ json: request.method() === "POST" ? { ...kept, created: true } : { ...kept, imageBase64: image.toString("base64") } });
+    }
     if (path === "/api/v1/evidence/commit") {
       const body = JSON.parse(request.postData() ?? "{}") as { document?: string };
       if (typeof body.document === "string") commits.push({ at: Date.now(), length: body.document.length });
@@ -75,15 +98,20 @@ function stats(values: number[]): Stats {
   return { count: sorted.length, p50: round(at(0.5)), p95: round(at(0.95)), max: round(sorted[sorted.length - 1] ?? 0) };
 }
 
+type Probe = {
+  keys: { start: number; paint: number | null }[];
+  longTasks: { start: number; duration: number }[];
+  events: { name: string; duration: number; processing: number }[];
+  gaps: { at: number; gap: number }[];
+  bursts: { start: number; end: number }[];
+};
+
 test.use({ viewport: { width: 1440, height: 900 } });
 
-test("typing latency on a document of about 15 000 words (baseline for PERF-2)", async ({ page }, testInfo) => {
-  test.setTimeout(180_000);
-  const manuscript = longDocument();
-  const stored = { document: Buffer.from(canonicalizeJcs(manuscript)).toString("base64") };
-  const commits: { at: number; length: number }[] = [];
+/** Opens the long document with the caret at the end of the middle paragraph, after the open has settled. */
+async function openLongDocument(page: Page, commits: { at: number; length: number }[]) {
+  const stored = { document: Buffer.from(canonicalizeJcs(longDocument())).toString("base64") };
   await serve(page, stored, commits);
-
   await page.goto(`/aplikacija${work.path}`);
   const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
   await expect(editor).toBeVisible({ timeout: 30_000 });
@@ -91,14 +119,17 @@ test("typing latency on a document of about 15 000 words (baseline for PERF-2)",
   await expect.poll(() => editor.locator("p").count(), { timeout: 30_000 }).toBeGreaterThan(PARAGRAPHS / 2);
   const words = await editor.evaluate((el) => (el.textContent ?? "").split(/\s+/).filter(Boolean).length);
   expect(words).toBeGreaterThan(14_000);
-
-  // Put the caret at the end of the middle paragraph: typing in the middle of a long document is the typical case.
+  // Typing in the middle of a long document is the typical case.
   await editor.locator("p").nth(Math.floor(PARAGRAPHS / 2)).click();
   await page.keyboard.press("End");
-  // Let the open settle (the first journal writes of the session) so that it is not counted as typing.
+  // Let the open settle (the first journal writes of the session) so that it is not counted.
   await page.waitForTimeout(2500);
   commits.length = 0;
+  return { editor, words };
+}
 
+/** Starts the observers: keystroke -> paint, long tasks, Event Timing of the key events and frame gaps. */
+async function startProbe(page: Page) {
   await page.evaluate(() => {
     const w = window as unknown as { __perf: Record<string, unknown> };
     const pm = document.querySelector('.ProseMirror[contenteditable="true"]')!;
@@ -140,6 +171,26 @@ test("typing latency on a document of about 15 000 words (baseline for PERF-2)",
     requestAnimationFrame(loop);
     w.__perf = { keys, longTasks, events, gaps, bursts: [] as { start: number; end: number }[] };
   });
+}
+
+const readProbe = (page: Page) => page.evaluate(() => (window as unknown as { __perf: unknown }).__perf) as Promise<Probe>;
+const pageNow = (page: Page) => page.evaluate(() => performance.now());
+
+/** Writes the numbers to test-results/perf/<file>, the annotations and the report attachment. */
+async function report(testInfo: TestInfo, file: string, result: Record<string, unknown>, lines: [string, Stats][]) {
+  const dir = join(testInfo.project.outputDir, "perf");
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, file), `${JSON.stringify(result, null, 2)}\n`);
+  for (const [name, s] of lines) testInfo.annotations.push({ type: "perf", description: `${name}: n=${s.count} p50=${s.p50} p95=${s.p95} max=${s.max}` });
+  console.log(JSON.stringify(result, null, 2));
+  await testInfo.attach(file, { body: JSON.stringify(result, null, 2), contentType: "application/json" });
+}
+
+test("typing on a document of about 15 000 words stays within the main-thread limits", async ({ page }, testInfo) => {
+  test.setTimeout(180_000);
+  const commits: { at: number; length: number }[] = [];
+  const { words } = await openLongDocument(page, commits);
+  await startProbe(page);
 
   // Realistic typing: bursts of characters with a pause after each, so that the 400 ms debounce flush lands in the pauses.
   const perBurst = Math.ceil(CHARS / BURSTS);
@@ -148,23 +199,16 @@ test("typing latency on a document of about 15 000 words (baseline for PERF-2)",
   let typed = 0;
   for (let b = 0; b < BURSTS; b++) {
     const text = sample.repeat(4).slice(b * 3, b * 3 + perBurst);
-    await page.evaluate(() => { ((window as unknown as { __perf: { bursts: { start: number; end: number }[] } }).__perf.bursts).push({ start: performance.now(), end: 0 }); });
+    await page.evaluate(() => { ((window as unknown as { __perf: Probe }).__perf.bursts).push({ start: performance.now(), end: 0 }); });
     await page.keyboard.type(text, { delay: KEY_DELAY_MS });
     typed += text.length;
-    await page.evaluate(() => { const bursts = (window as unknown as { __perf: { bursts: { start: number; end: number }[] } }).__perf.bursts; bursts[bursts.length - 1]!.end = performance.now(); });
+    await page.evaluate(() => { const bursts = (window as unknown as { __perf: Probe }).__perf.bursts; bursts[bursts.length - 1]!.end = performance.now(); });
     await page.waitForTimeout(PAUSE_MS);
   }
   await expect.poll(() => commits.length, { timeout: 30_000 }).toBeGreaterThan(0);
   await page.waitForTimeout(500);
 
-  const perf = await page.evaluate(() => (window as unknown as { __perf: unknown }).__perf) as {
-    keys: { start: number; paint: number | null }[];
-    longTasks: { start: number; duration: number }[];
-    events: { name: string; duration: number; processing: number }[];
-    gaps: { at: number; gap: number }[];
-    bursts: { start: number; end: number }[];
-  };
-
+  const perf = await readProbe(page);
   const inTyping = (t: number) => perf.bursts.some((b) => t >= b.start - 50 && t <= b.end + 50);
   const paint = perf.keys.filter((k) => k.paint !== null).map((k) => k.paint! - k.start);
   const typingTasks = perf.longTasks.filter((t) => inTyping(t.start)).map((t) => t.duration);
@@ -187,23 +231,106 @@ test("typing latency on a document of about 15 000 words (baseline for PERF-2)",
     frameGapPauseFlushMs: stats(pauseGaps),
     commits: commits.length,
   };
-  const dir = join(testInfo.project.outputDir, "perf");
-  mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, "typing-latency.json"), `${JSON.stringify(result, null, 2)}\n`);
-  const line = (name: string, s: Stats) => `${name}: n=${s.count} p50=${s.p50} p95=${s.p95} max=${s.max}`;
-  testInfo.annotations.push(
-    { type: "perf", description: line("keystroke->paint ms", result.keystrokeToPaintMs) },
-    { type: "perf", description: line("event timing (only events >= 16 ms) duration ms", result.eventTimingSlowEventsDurationMs) },
-    { type: "perf", description: line("long tasks typing ms", result.longTasksTypingMs) },
-    { type: "perf", description: line("long tasks pause/flush ms", result.longTasksPauseFlushMs) },
-    { type: "perf", description: line("frame gap typing ms", result.frameGapTypingMs) },
-    { type: "perf", description: line("frame gap pause/flush ms", result.frameGapPauseFlushMs) },
-  );
-  console.log(JSON.stringify(result, null, 2));
-  await testInfo.attach("typing-latency.json", { body: JSON.stringify(result, null, 2), contentType: "application/json" });
+  await report(testInfo, "typing-latency.json", result, [
+    ["keystroke->paint ms (informational)", result.keystrokeToPaintMs],
+    ["event timing (only events >= 16 ms) processing ms", result.eventTimingSlowEventsProcessingMs],
+    ["event timing (only events >= 16 ms) duration ms", result.eventTimingSlowEventsDurationMs],
+    ["long tasks typing ms", result.longTasksTypingMs],
+    ["long tasks pause/flush ms", result.longTasksPauseFlushMs],
+    ["frame gap typing ms", result.frameGapTypingMs],
+    ["frame gap pause/flush ms", result.frameGapPauseFlushMs],
+  ]);
 
-  // Every typed character was measured, and the limits catch a regression of a different order of magnitude.
+  // Every typed character was measured; the gates are on the main thread (see the header).
   expect(paint.length).toBeGreaterThan(typed * 0.9);
-  expect(result.keystrokeToPaintMs.p95).toBeLessThan(LIMIT_P95_PAINT_MS);
-  expect(Math.max(0, ...perf.longTasks.map((t) => t.duration))).toBeLessThan(LIMIT_LONG_TASK_MS);
+  expect(result.eventTimingSlowEventsProcessingMs.p95).toBeLessThan(LIMIT_P95_PROCESSING_MS);
+  expect(Math.max(0, ...typingTasks)).toBeLessThan(LIMIT_LONG_TASK_TYPING_MS);
+  expect(Math.max(0, ...pauseTasks)).toBeLessThan(LIMIT_LONG_TASK_PAUSE_MS);
+});
+
+test("a large paste into a document of about 15 000 words stays within the long-task limit", async ({ page }, testInfo) => {
+  test.setTimeout(180_000);
+  const commits: { at: number; length: number }[] = [];
+  const { editor, words } = await openLongDocument(page, commits);
+  const before = await editor.locator("p").count();
+  await startProbe(page);
+
+  // A synthetic paste event carries its own clipboard data, so it does not depend on clipboard permissions in headless mode.
+  const html = Array.from({ length: PASTED_PARAGRAPHS }, (_, p) =>
+    `<p>${Array.from({ length: WORDS_PER_PARAGRAPH }, (_, w) => WORDS[(p * 5 + w) % WORDS.length]).join(" ")}.</p>`).join("");
+  const start = await pageNow(page);
+  await editor.evaluate((el, pasted) => {
+    const data = new DataTransfer();
+    data.setData("text/html", pasted);
+    data.setData("text/plain", pasted.replace(/<[^>]+>/g, "\n"));
+    el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+  }, html);
+  await expect.poll(() => editor.locator("p").count(), { timeout: 30_000 }).toBeGreaterThanOrEqual(before + PASTED_PARAGRAPHS - 1);
+  const shown = await pageNow(page);
+  await expect.poll(() => commits.length, { timeout: 30_000 }).toBeGreaterThan(0);
+  await page.waitForTimeout(1500);
+
+  const perf = await readProbe(page);
+  const tasks = perf.longTasks.map((t) => t.duration);
+  const result = {
+    measuredAt: new Date().toISOString(),
+    document: { words, paragraphs: PARAGRAPHS },
+    paste: { paragraphs: PASTED_PARAGRAPHS, words: PASTED_PARAGRAPHS * WORDS_PER_PARAGRAPH },
+    pasteToDomMs: Math.round(shown - start),
+    longTasksMs: stats(tasks),
+    longTasksTotalMs: Math.round(tasks.reduce((a, b) => a + b, 0)),
+    commits: commits.length,
+  };
+  testInfo.annotations.push({ type: "perf", description: `paste -> DOM ms (informational): ${result.pasteToDomMs}` });
+  await report(testInfo, "paste-latency.json", result, [["long tasks paste ms", result.longTasksMs]]);
+
+  expect(Math.max(0, ...tasks)).toBeLessThan(LIMIT_LONG_TASK_PASTE_MS);
+});
+
+test("inserting an image into a document of about 15 000 words stays within the long-task limit", async ({ page }, testInfo) => {
+  test.setTimeout(180_000);
+  const commits: { at: number; length: number }[] = [];
+  const { editor, words } = await openLongDocument(page, commits);
+  // An invented 1200 x 800 picture drawn in the page, so that decoding and drawing it costs what a photo-sized image does.
+  const png = Buffer.from(await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1200;
+    canvas.height = 800;
+    const g = canvas.getContext("2d")!;
+    const fill = g.createLinearGradient(0, 0, 1200, 800);
+    fill.addColorStop(0, "#5b7f4a");
+    fill.addColorStop(1, "#c9b37e");
+    g.fillStyle = fill;
+    g.fillRect(0, 0, 1200, 800);
+    for (let i = 0; i < 400; i++) {
+      g.fillStyle = `hsl(${(i * 37) % 360} 40% 50% / 0.5)`;
+      g.fillRect((i * 97) % 1200, (i * 53) % 800, 40, 30);
+    }
+    return canvas.toDataURL("image/png").split(",")[1]!;
+  }), "base64");
+  await startProbe(page);
+
+  const start = await pageNow(page);
+  await page.locator("[data-image-picker]").setInputFiles({ name: "izmisljena-slika.png", mimeType: "image/png", buffer: png });
+  await expect(editor.locator("figure[data-image]")).toHaveCount(1, { timeout: 30_000 });
+  const shown = await pageNow(page);
+  await expect(page.locator("[data-image-message]")).toHaveText("Slika je umetnuta.");
+  // Long enough for the 400 ms debounce flush and the picture's decode and draw; the commit count is reported, not awaited.
+  await page.waitForTimeout(2500);
+
+  const perf = await readProbe(page);
+  const tasks = perf.longTasks.map((t) => t.duration);
+  const result = {
+    measuredAt: new Date().toISOString(),
+    document: { words, paragraphs: PARAGRAPHS },
+    image: { width: 1200, height: 800, bytes: png.length },
+    pickToDomMs: Math.round(shown - start),
+    longTasksMs: stats(tasks),
+    longTasksTotalMs: Math.round(tasks.reduce((a, b) => a + b, 0)),
+    commits: commits.length,
+  };
+  testInfo.annotations.push({ type: "perf", description: `image pick -> DOM ms (informational): ${result.pickToDomMs}` });
+  await report(testInfo, "image-latency.json", result, [["long tasks image ms", result.longTasksMs]]);
+
+  expect(Math.max(0, ...tasks)).toBeLessThan(LIMIT_LONG_TASK_IMAGE_MS);
 });
