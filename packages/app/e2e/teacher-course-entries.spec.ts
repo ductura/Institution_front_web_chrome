@@ -114,13 +114,13 @@ test("NZ-10: the overview of one course joins version, state, deadline and the l
   await page.goto(`/aplikacija/nastavnik/zbirni?kolegij=${K1}`);
   await expect(page.getByText("Kolegij: Izmišljeni kolegij ulaza.")).toBeVisible();
   const card = page.getByRole("region", { name: /Izmišljeni seminar/ }).first();
-  const table = page.getByRole("region", { name: "Tablica predaja" }).first();
-  await expect(table.getByRole("columnheader")).toHaveText(["Student", "Stanje", "Predaja", "Nakon roka", "Rok", "Stanje zapisa", "Dorada"]);
-  await expect(table.getByRole("row", { name: /Ana Izmišljenić/ })).toContainText("5. 11. 2026. u 21:14, verzija 3");
-  await expect(table.getByRole("link", { name: "Ana Izmišljenić" })).toHaveAttribute("href", "/aplikacija/nastavnik/rad/izmisljeni-rad-1");
-  await expect(table.getByRole("row", { name: /Iva Izmišljenić/ })).toContainText("u pisanju, rok produljen");
-  await expect(table.getByRole("row", { name: /Iva Izmišljenić/ })).toContainText("Rok produljen do 20. 12. 2099. u 23:59");
-  await expect(table.getByRole("row", { name: /Luka Izmišljenić/ })).toContainText("nije započeo");
+  const list = page.getByRole("list", { name: "Studenti i predaje" }).first();
+  const student = (name: RegExp) => list.getByRole("listitem").filter({ hasText: name });
+  await expect(student(/Ana Izmišljenić/)).toContainText("Predaja: 5. 11. 2026. u 21:14, verzija 3");
+  await expect(list.getByRole("link", { name: "Otvori rad: Ana Izmišljenić" })).toHaveAttribute("href", "/aplikacija/nastavnik/rad/izmisljeni-rad-1");
+  await expect(student(/Iva Izmišljenić/)).toContainText("u pisanju, rok produljen");
+  await expect(student(/Iva Izmišljenić/)).toContainText("Rok produljen do 20. 12. 2099. u 23:59");
+  await expect(student(/Luka Izmišljenić/)).toContainText("nije započeo");
   await expect(card).toBeVisible();
   await expect(page.getByRole("group", { name: "Radnje zadatka: Izmišljeni esej" }).getByRole("link", { name: "Produljenje" }))
     .toHaveAttribute("href", `/aplikacija/nastavnik/zadatak/${A2}/produljenje`);
@@ -135,11 +135,12 @@ test("F4-PM2-R08: the overview shows the accommodation mark the server holds, on
     return route.fulfill(json({ marked: route.request().url().includes(S1) }));
   });
   await page.goto(`/aplikacija/nastavnik/zbirni?kolegij=${K1}`);
-  const table = page.getByRole("region", { name: "Tablica predaja" }).first();
-  await expect(table.getByRole("row", { name: /Ana Izmišljenić/ })).toBeVisible();
+  const list = page.getByRole("list", { name: "Studenti i predaje" }).first();
+  const student = (name: RegExp) => list.getByRole("listitem").filter({ hasText: name });
+  await expect(student(/Ana Izmišljenić/)).toBeVisible();
   await expect(page.getByText("Oznake odobrene prilagodbe trenutačno nisu dostupne. Pokušajte ponovno.")).toHaveCount(0);
-  await expect(table.getByRole("row", { name: /Ana Izmišljenić/ }).getByText("(odobrena prilagodba)")).toBeVisible();
-  await expect(table.getByRole("row", { name: /Iva Izmišljenić/ }).getByText("(odobrena prilagodba)")).toHaveCount(0);
+  await expect(student(/Ana Izmišljenić/).getByText("(odobrena prilagodba)")).toBeVisible();
+  await expect(student(/Iva Izmišljenić/).getByText("(odobrena prilagodba)")).toHaveCount(0);
   expect(asked.length).toBeGreaterThan(0);
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 900 });

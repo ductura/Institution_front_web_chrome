@@ -46,7 +46,7 @@ describe("N-17 accommodation mark (F4-PM2-R08)", () => {
 
   it("shows the mark only next to the marked student", async () => {
     const page = await show([card([row("s1", "Ana Izmišljenić", { accommodation: true }), row("s2", "Iva Izmišljenić", { accommodation: false })])]);
-    const cells = [...page.querySelectorAll("tbody tr")].map((tr) => tr.querySelector("th")!.textContent);
+    const cells = [...page.querySelectorAll('[data-testid="n17-row-card"]')].map((card) => card.querySelector("div")!.firstElementChild!.textContent);
     expect(cells).toEqual([`Ana Izmišljenić ${text.accommodation}`, "Iva Izmišljenić"]);
     expect(page.textContent).not.toContain(text.accommodationsUnavailable);
   });

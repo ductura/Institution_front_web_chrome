@@ -112,7 +112,6 @@ function StudentCard({ row, base, assignmentId }: { row: N17Row; base: string; a
   const href = workHref(row);
   const who = row.name ?? text.noName;
   const id = `n17-${assignmentId}-${row.studentId}`;
-  const deadline = deadlineText(row);
   return (
     <TaskCard as="li" marks={{ "data-testid": "n17-row-card" }} metaId={id}
       title={<>{who}{row.accommodation === true ? <> <span>{text.accommodation}</span></> : null}</>}
@@ -120,7 +119,8 @@ function StudentCard({ row, base, assignmentId }: { row: N17Row; base: string; a
         <span>{stateText(row)}</span>
         {row.submitted ? <span>{`${text.columns.submittedAt}: ${timeText(row)}`}</span> : null}
         {row.submitted && row.afterDeadline ? <span data-tone="late">{text.columns.afterDeadline}</span> : null}
-        <span>{row.dueAt === undefined ? `${text.columns.deadline}: ${deadline}` : deadline}</span>
+        {/* The assignment says its deadline above; a student says one only when it was extended for them. */}
+        {row.deadlineExtended === true ? <span>{deadlineText(row)}</span> : null}
         {row.submitted ? <span>{`${text.columns.record}: ${recordText(row)}`}</span> : null}
         {row.revision === null ? null : <span>{`${text.columns.revision}: ${revisionText(row)}`}</span>}
       </>}

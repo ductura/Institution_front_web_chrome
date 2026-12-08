@@ -9,7 +9,7 @@ export const n17Messages = {
   emptyBody: "Zbirni pregled pojavljuje se kad objavite prvi zadatak.",
   emptyAction: "Dodaj zadatak",
   cardTitle: (course: string, assignment: string): string => `${course}: „${assignment}”`,
-  tableLabel: "Tablica predaja",
+  tableLabel: "Studenti i predaje",
   noStudents: "U ovom zadatku još nema studenata.",
   cardUnavailable: "Predaje ovog zadatka trenutačno nisu dostupne. Pokušajte ponovno.",
   columns: {
