@@ -32,9 +32,17 @@ describe("CourseStudents removal and return (F4-PM1-R09)", () => {
   }
   const click = async (el: Element | undefined) => { await act(async () => { (el as HTMLElement).click(); }); };
   const button = (label: string) => [...document.querySelectorAll("button")].find((b) => b.textContent === label);
+  // DIZ-KARTICE-STUDENTI: the removal and the return sit behind the card's named chevron.
+  const chevron = () => document.querySelector(`button[aria-label="${t.actionsFor("Ana Šarić")}"]`);
+  const openCard = async () => {
+    expect(button(t.remove)).toBeUndefined();
+    await click(chevron() ?? undefined);
+    expect(chevron()?.getAttribute("aria-expanded")).toBe("true");
+  };
 
   it("asks first, then removes and reads the roster again", async () => {
     const { change, reads } = await mount("done");
+    await openCard();
     await click(button(t.remove));
     expect(change).not.toHaveBeenCalled();
     expect(document.body.textContent).toContain(t.removeTitle("Ana Šarić"));
@@ -47,6 +55,7 @@ describe("CourseStudents removal and return (F4-PM1-R09)", () => {
   it("a removed student stays offered for return after the roster is read again", async () => {
     const { change, reads } = await mount("done");
     reads.mockImplementation(async () => ({ kind: "ready" as const, data: { courseName: "Izmišljeni kolegij", students: [] } }));
+    await openCard();
     await click(button(t.remove));
     await click([...document.querySelectorAll("dialog button")].find((b) => b.textContent === t.remove));
     const removed = document.querySelector('[data-testid="n04-removed"]');
@@ -59,6 +68,7 @@ describe("CourseStudents removal and return (F4-PM1-R09)", () => {
 
   it("cancel sends nothing; a refusal is said, not hidden; a return is its own action", async () => {
     const { change } = await mount("forbidden");
+    await openCard();
     await click(button(t.remove));
     await click(button(t.cancel));
     expect(change).not.toHaveBeenCalled();
@@ -71,6 +81,7 @@ describe("CourseStudents removal and return (F4-PM1-R09)", () => {
   it("without a port change there are no buttons", async () => {
     await mount("done", false);
     expect(button(t.remove)).toBeUndefined();
+    expect(chevron()).toBeNull();
   });
 });
 
