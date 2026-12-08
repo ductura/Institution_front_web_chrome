@@ -51,4 +51,14 @@ describe("trailingDebounce", () => {
     vi.advanceTimersByTime(1000);
     expect(work).toHaveBeenCalledTimes(1);
   });
+
+  it("still runs once the calls stop when the clock stands still (a fixed test clock)", () => {
+    vi.spyOn(Date, "now").mockReturnValue(10_000);
+    const work = vi.fn();
+    const d = trailingDebounce(work, 250);
+    for (let i = 0; i < 6; i++) { d.run(); vi.advanceTimersByTime(70); }
+    expect(work).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(500);
+    expect(work).toHaveBeenCalledTimes(2);
+  });
 });

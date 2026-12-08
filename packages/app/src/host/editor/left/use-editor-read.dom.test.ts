@@ -72,6 +72,19 @@ describe("afterTyping", () => {
     vi.advanceTimersByTime(TEXT_READ_DELAY_MS);
     expect(read).toHaveBeenCalledTimes(2);
   });
+
+  it("still reads once the letters stop when the clock stands still (a fixed test clock)", () => {
+    vi.spyOn(Date, "now").mockReturnValue(10_000);
+    const read = vi.fn();
+    const reads = afterTyping(read);
+    reads.textChanged();
+    vi.advanceTimersByTime(FRAME_MS);
+    expect(read).toHaveBeenCalledTimes(1);
+    for (let i = 0; i < 5; i += 1) { vi.advanceTimersByTime(50); reads.textChanged(); }
+    expect(read).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(2 * TEXT_READ_DELAY_MS);
+    expect(read).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("useEditorRead", () => {
