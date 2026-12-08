@@ -56,8 +56,19 @@ export function advicePlaces(advice: readonly Advice[]): Place[] {
   return advice.map((a) => place(a.kind, a.from, a.to));
 }
 
+/** The marks the text itself holds, found once per document (PERF-9: the marks, the bar and the panels read them after every letter). */
+const inText = new WeakMap<PmNode, readonly Place[]>();
+
+function textPlaces(doc: PmNode): readonly Place[] {
+  const known = inText.get(doc);
+  if (known) return known;
+  const places = [...holePlaces(doc), ...plainCitePlaces(doc), ...needProofPlaces(doc)];
+  inText.set(doc, places);
+  return places;
+}
+
 export function allPlaces(doc: PmNode, comments: readonly { from: number; to: number }[], advice: readonly Advice[] = []): Place[] {
-  return [...holePlaces(doc), ...plainCitePlaces(doc), ...needProofPlaces(doc), ...commentPlaces(comments, doc), ...advicePlaces(advice)]
+  return [...textPlaces(doc), ...commentPlaces(comments, doc), ...advicePlaces(advice)]
     .sort((a, b) => a.from - b.from || a.level - b.level);
 }
 

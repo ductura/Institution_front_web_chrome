@@ -25,7 +25,7 @@ describe("BankPage", () => {
     await act(async () => { root?.render(h(HostContext.Provider, { value: HOST }, h(BankPage, { port, leave }))); });
     return host;
   };
-  const rows = (host: HTMLElement) => [...host.querySelectorAll('[data-testid="banka-unos"] .note')].map((e) => e.textContent);
+  const rows = (host: HTMLElement) => [...host.querySelectorAll('[data-testid="banka-tekst"]')].map((e) => e.textContent);
   const click = async (el: Element | null | undefined) => { await act(async () => { (el as HTMLElement).click(); }); };
   const type = async (el: Element | null, value: string) => {
     await act(async () => {

@@ -16,7 +16,7 @@ describe("process summary extras (F4-PRE-R04)", () => {
       { kind: "checkpoint", revision: 3, savedMinute: "2026-11-05T19:00:00.000Z" },
     ], nextBeforeRevision: 3 }) }));
     expect(read).toEqual({ kind: "ready", value: { more: true, lines: [
-      "Verzija 4 · predana · 5. 11. 2026. u 21:05", "Verzija 3 · radna · 5. 11. 2026. u 20:00",
+      "Verzija 4, predana, 5. 11. 2026. u 21:05", "Verzija 3, radna, 5. 11. 2026. u 20:00",
     ] } });
     expect(await readVersions("d1", call({}))).toEqual({ kind: "unavailable" });
   });
@@ -26,7 +26,7 @@ describe("process summary extras (F4-PRE-R04)", () => {
     expect(await readAssistant("a1", call({ "student.assignment-assistant.get": ok({ assistantEnabled: false }) })))
       .toEqual({ kind: "ready", value: { enabled: false, lines: [] } });
     const on = await readAssistant("a1", call({ "student.assignment-assistant.get": ok({ assistantEnabled: true }), "student.assistant-conversations.get": ok({ assignmentId: GUID, conversations }) }));
-    expect(on).toEqual({ kind: "ready", value: { enabled: true, lines: ["Razgovor · 3 upita · zadnja aktivnost 5. 11. 2026. u 11:30"] } });
+    expect(on).toEqual({ kind: "ready", value: { enabled: true, lines: ["Razgovor, 3 upita, zadnja aktivnost 5. 11. 2026. u 11:30"] } });
     // A failed conversations read is "unavailable", not "no conversations".
     expect(await readAssistant("a1", call({ "student.assignment-assistant.get": ok({ assistantEnabled: true }) }))).toEqual({ kind: "unavailable" });
     // Another student's assignment is a 404: nothing is shown.

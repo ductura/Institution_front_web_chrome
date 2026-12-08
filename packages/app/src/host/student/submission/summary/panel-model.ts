@@ -1,5 +1,5 @@
 import type { ProcessSummaryV1 } from "../../../../../../../src/client/process-summary.ts";
-import type { SubmissionNote } from "../../../../../../../src/client/submission.ts";
+
 import { countHr } from "../../../../../../../src/lib/i18n/hr.ts";
 
 import { atOf, clockOf, dayOf } from "../steps/time";
@@ -125,7 +125,3 @@ export function panelSections(summary: ProcessSummaryV1, { submitted }: PanelCon
   };
 }
 
-/** "Text · 1. studenoga 2026. u 11:00", a note as section 9 lists it. */
-export function noteText(note: SubmissionNote): string {
-  return fill(t.notes.item, { text: note.text, at: at(note.createdAt) });
-}
