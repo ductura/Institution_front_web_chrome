@@ -71,8 +71,8 @@ describe("TaskCard (Daniel 8. 12.)", () => {
 
   it("shows the foot under the card, always and without a chevron", () => {
     mount(<TaskCard as="div" title="Sesija" foot={<p>Dopuna</p>} />);
-    expect(host.querySelector("button")).toBeNull();
-    expect(host.querySelector("p")?.textContent).toBe("Dopuna");
+    expect(document.querySelector("button")).toBeNull();
+    expect(document.querySelector("p")?.textContent).toBe("Dopuna");
   });
 
   it("opens the details in place behind a named chevron", () => {
