@@ -114,7 +114,7 @@ for (const [width, viewport] of [['računalo', DESKTOP], ['mobitel', PHONE]] as 
               if (row.more && await group.isVisible()) await group.click();
               if (!row.more && await back.isVisible()) await back.click();
               // Only the account's own places open its menu: on a phone the open menu rises over the drawer's
-              // places (DIZ-TRAKA-TABLET), so it is closed again for every other place.
+              // places, so it is closed again for every other place.
               const avatar = page.locator('aside button:has(+ [role="group"])');
               if (await avatar.isVisible() && ((await avatar.getAttribute('aria-expanded')) === 'true') !== Boolean(row.account)) await avatar.click();
               await link.click({ timeout: 2_000 });
