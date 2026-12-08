@@ -119,6 +119,7 @@
 .chev { inline-size: 18px; block-size: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.3s var(--ease); }
 .more[aria-expanded="true"] .chev { transform: rotate(180deg); }
 .details { grid-column: 1 / -1; align-self: start; display: grid; gap: 10px; min-width: 0; padding: 12px 4px 4px 64px; border-block-start: 1px solid var(--rule); animation: unfold 0.35s var(--ease) both; }
+.foot { grid-column: 1 / -1; display: grid; gap: 8px; min-width: 0; padding-inline-start: 64px; }
 @keyframes unfold { from { opacity: 0; transform: translateY(-6px); } }
 
 /* The link 148 by 44 (the app's touch target) on the card's corners; the first thing to do in gold, the others quiet glass. */
@@ -144,11 +145,11 @@
   .disc { inline-size: 40px; }
   .actions { grid-column: 1 / -1; inline-size: auto; margin-block-start: 10px; }
   .open { min-height: 44px; }
-  .details { padding-inline-start: 4px; }
+  .details, .foot { padding-inline-start: 4px; }
 }
 
 /* A list in a narrow column (a side panel, a summary): one tight row per card, the title in the reading size. */
-@container (max-width: 560px) {
+@container (max-width: 640px) {
   .card { grid-template-columns: 36px minmax(0, 1fr) auto; gap: 2px 14px; align-items: center; padding: 10px 14px; }
   .disc { inline-size: 36px; }
   .cal { inline-size: 36px; padding-block: 2px; }
@@ -157,5 +158,6 @@
   .body { gap: 2px; }
   .title { font-size: var(--fs-md); line-height: 1.35; }
   .actions { inline-size: auto; justify-items: end; }
-  .actions:empty { display: none; }
+  .actions:empty, .tools:empty { display: none; }
+  .foot { padding-inline-start: 50px; }
 }

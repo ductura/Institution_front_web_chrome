@@ -6,7 +6,7 @@ import type { ProcessSummaryV1 } from "../../../../../../../src/client/process-s
 
 import { summaryText as t } from "./messages.hr";
 import NoteForm from "./NoteForm";
-import { durationText, noteText, panelSections } from "./panel-model";
+import { durationText, panelSections } from "./panel-model";
 import SummaryPanel, { type SummaryPanelProps } from "./SummaryPanel";
 
 // Invented record: two sessions, one paste above the threshold, one gap.
@@ -33,10 +33,10 @@ describe("panelSections", () => {
     expect(s.sessions.meta).toBe("Sesija je niz promjena bez prekida duljeg od 30 minuta (prag P-01, postavka fakulteta). Raspon praznine nije uračunat.");
     expect(s.sessions.list).toEqual(["20. 10. 2026., 18:05 do 19:40", "5. 11. 2026., 19:00 do 21:05"]);
     expect(s.editing).toEqual({ label: "Zbroj trajanja 2 sesije", value: "3 h 40 min" });
-    expect(s.pastes.items).toEqual(["20. 10. 2026., odsječak oko 18:33 · 640 znakova"]);
+    expect(s.pastes.items).toEqual(["20. 10. 2026., odsječak oko 18:33, 640 znakova"]);
     expect(s.pastes.meta).toContain("dulje od 200 znakova (prag P-02, postavka fakulteta)");
     expect(s.pastes.meta).toContain("Bez zbroja i bez udjela u radu.");
-    expect(s.gaps.items).toEqual([expect.stringMatching(/^Od verzije 20\. 10\. 2026\. u 19:40 do verzije 5\. 11\. 2026\. u 19:00\. /)]);
+    expect(s.gaps.items).toEqual([expect.stringMatching(/^Od verzije 20\. 10\. 2026\. u 19:40 do verzije 5\. 11\. 2026\. u 19:00\.$/)]);
     expect(s.gaps.hint).toBe(t.gaps.noteHint);
     expect(s.record).toEqual({ state: t.record.hasGaps, unchanged: undefined });
   });
@@ -62,8 +62,6 @@ describe("panelSections", () => {
   it("formats durations and notes as the prototype does", () => {
     expect(durationText(485)).toBe("8 h 05 min");
     expect(durationText(45)).toBe("45 min");
-    expect(noteText({ id: "n-1", text: "Izmišljena napomena", createdAt: "2026-11-01T10:00:00.000Z" }))
-      .toBe("Izmišljena napomena · 1. 11. 2026. u 11:00");
   });
 });
 
@@ -88,6 +86,7 @@ describe("SummaryPanel", () => {
       t.gaps.title, t.declaration.title, t.notes.title, t.record.title, t.provenance.title]) expect(html).toContain(title);
     expect(html).toContain(t.observed);
     expect(html).toContain(t.pastes.origin);
+    expect(html).toContain(t.gaps.why);
     expect(html).toContain(`href="/aplikacija/rad/a-1"`);
     expect(html).toContain(t.provenance.link);
     expect(html).toContain(t.versions.unavailable);
@@ -100,7 +99,8 @@ describe("SummaryPanel", () => {
     expect(render()).toContain(t.notes.none);
     const note = { id: "n-1", text: "Izmišljena napomena", createdAt: "2026-11-01T10:00:00.000Z" };
     const listed = render({ notes: { kind: "ready", notes: [note] } });
-    expect(listed).toContain("Izmišljena napomena · 1. 11. 2026. u 11:00");
+    // The note's card: its text as the title, the time it was added under it.
+    expect(listed).toMatch(/>Izmišljena napomena<\/span><span[^>]*>1\. 11\. 2026\. u 11:00</);
     expect(listed).toContain(t.declared);
     expect(render({ notes: { kind: "unavailable" } })).toContain(t.notes.unavailable);
   });
