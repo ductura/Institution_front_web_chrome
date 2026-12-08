@@ -7,6 +7,15 @@ import { sentencesOf } from "../../../../../../src/components/editor/review/chec
 export type PregledScope = { readonly kind: "work" } | { readonly kind: "chapter"; readonly index: number };
 export const WHOLE: PregledScope = { kind: "work" };
 
+const CHAPTERS: PregledScope[] = [];
+/**
+ * PERF-5: one object per chapter, so the memos on `[doc, scope]` keep their
+ * result across renders and the analyses wait for the text to rest.
+ */
+export function chapterScope(index: number): PregledScope {
+  return (CHAPTERS[index] ??= { kind: "chapter", index });
+}
+
 export const LONG_FIRST_SENTENCE_WORDS = 35;
 export const MAX_TERMS = 200;
 export const MAX_TERM_LENGTH = 80;
