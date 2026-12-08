@@ -3,9 +3,38 @@
 .close { display: grid; justify-items: center; gap: 8px; text-align: center; padding-top: 12px; }
 .more { display: flex; flex-wrap: wrap; gap: 8px; }
 
+/* Daniel 9. 12.: the confirm, the draft form and the manual entry are as compact and centred as the cards. */
+.row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+
+.confirm {
+  display: grid;
+  gap: 10px;
+  margin: 0 auto 12px;
+  max-width: 60ch;
+  padding: 14px 16px;
+  border-left: 3px solid var(--warn);
+  border-radius: 6px;
+  background: var(--well);
+  text-align: center;
+}
+.confirm p { margin: 0; }
+
+.form { display: grid; gap: 14px; width: 100%; }
+.heading { margin: 0; text-align: center; }
+.fields { display: grid; gap: 12px; }
+.note { margin: 0; text-align: center; max-width: 60ch; justify-self: center; }
+/* The question keeps the glass group of a classless fieldset; only its spacing is set here. */
+.fields > fieldset[data-question] { display: grid; gap: 10px; }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.remove { justify-self: end; }
+.add { justify-self: center; }
+
 @media (max-width: 640px) {
   .lead { text-align: left; }
   .list li a[data-tone], .list li button:not([aria-expanded]) { justify-self: stretch; }
   .close > button { justify-self: stretch; }
   .more > * { flex: 1 1 auto; }
+  .row > * { flex: 1 1 auto; }
+  .confirm, .note { text-align: left; }
+  .add { justify-self: stretch; }
 }
