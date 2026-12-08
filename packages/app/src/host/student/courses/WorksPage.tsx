@@ -4,7 +4,7 @@
 // ("Predano" without a time, the contract has none), "Rok" only for what is not
 // submitted, the same filter as before (search and year, A-10), skeleton, a real
 // "Pokušaj ponovno" and the empty state with the enrol link.
-import { Button, PageState, SearchField, Select } from "@ductura/ui";
+import { Button, PageState, SearchField, Select, TaskCardList } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/index.ts";
 import { studentHostHr as messagesHr } from "../i18n/messages.hr.ts";
@@ -15,6 +15,7 @@ import { coursesText as t } from "./messages.hr";
 import { effectiveDue, matchesState, rowKind, STATE_FILTERS, stateFilterOf, submittedLine, type StateFilter } from "./model";
 import { EnrollLink, Frame, State, TaskItem, useExtensions, whenHr, yearLabel } from "./CoursesPages";
 import { readCourses, type CoursesCall } from "./read";
+import { courseSlot } from "../home/desk";
 import MyNumbers from "../my-numbers/MyNumbers";
 import CourseStages from "../course-stages/CourseStages";
 import own from "./courses.module.css";
@@ -71,7 +72,7 @@ export function MyWorksPage({ filter }: { filter: WorksFilter }) {
             {filtered ? <a className={own.reset} href={here}>{w.reset}</a> : null}
           </form>
           {shown.length === 0 ? <p className={own.noMatch} role="status">{w.noMatch}</p> : (
-            <ul className={own.list} aria-label={w.list}>
+            <TaskCardList label={w.list}>
               {shown.map((item) => {
                 const kind = kindOf(item);
                 const submitted = read.kind === "ready" ? read.submitted?.get(item.assignmentId) ?? null : null;
@@ -91,10 +92,10 @@ export function MyWorksPage({ filter }: { filter: WorksFilter }) {
                     {kind === "submitted" || whenHr(due) === "" ? null : <span>{`Rok ${whenHr(due)}`}</span>}
                   </>
                 );
-                return <TaskItem key={item.assignmentId} a={a} course={course} kind={kind} now={now} line={line}
+                return <TaskItem key={item.assignmentId} a={a} course={course} slot={courseSlot(item.courseName)} kind={kind} now={now} line={line}
                   extension={extensions.get(item.assignmentId) ?? null} />;
               })}
-            </ul>
+            </TaskCardList>
           )}
         </>
       ) : null}
