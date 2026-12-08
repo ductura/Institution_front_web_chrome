@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import nextConfig, { CODE_RUN_FRAME_CSP, FLOOR_CSP, FLOOR_CSP_SOURCES, HOME_CSP, SECURITY_HEADERS } from "../next.config";
+import nextConfig, { CODE_RUN_FRAME_CSP, FLOOR_CSP, FLOOR_CSP_SOURCES, HOME_CSP, SECURITY_HEADERS, WORKER_LOADER_CSP, WORKER_LOADER_SOURCE } from "../next.config";
 
 describe("next.config (LOK-WEB-6)", () => {
   it("sends the root security.txt RFC 9116 asks for to the app's public file, and rewrites nothing outside the basePath to itself", async () => {
@@ -96,6 +96,19 @@ describe("next.config (LOK-WEB-6)", () => {
     expect(strict).toEqual([...FLOOR_CSP_SOURCES]);
     // A page (middleware matcher or the bare base) must never get it: it would stop Next's scripts.
     expect(strict.some((source) => source === "/" || source === "/:path*")).toBe(false);
+  });
+
+  it("lets the worker loader load scripts of this origin and nothing else, after the floor so it wins (PERF-6)", async () => {
+    expect(WORKER_LOADER_CSP.split("; ")).toEqual([
+      "default-src 'none'", "script-src 'self'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
+    ]);
+    expect(WORKER_LOADER_CSP).not.toMatch(/blob:|data:|\*|unsafe-|connect-src|worker-src/);
+    const rules = await nextConfig.headers!();
+    const loader = rules.filter((rule) => rule.headers.some((h) => h.value === WORKER_LOADER_CSP));
+    expect(loader).toEqual([{ source: WORKER_LOADER_SOURCE, headers: [{ key: "Content-Security-Policy", value: WORKER_LOADER_CSP }] }]);
+    expect(WORKER_LOADER_SOURCE.startsWith("/_next/static/chunks/")).toBe(true);
+    const floor = rules.findIndex((rule) => rule.source === "/_next/static/:path*");
+    expect(rules.indexOf(loader[0]!)).toBeGreaterThan(floor);
   });
 
   it("gives the bare base a policy that refuses framing without touching scripts", async () => {

@@ -27,8 +27,7 @@ import type { Transaction } from "@tiptap/pm/state";
 import type { OpenedWork, OpenOutcome } from "@/client/evidence-ingest";
 import { validateDocument, validateDocumentV4, validateVersionedDocument, type CanonicalDocument, type CanonicalDocumentV3, type CanonicalDocumentV4, type VersionedDocument } from "@/domain/document";
 import type { AsyncEvidenceStepReplayerV2 } from "@/domain/forensics/evidence-replay-v2";
-import { replayEvidenceSegmentsV2 } from "@/domain/forensics/evidence-replay-v2";
-import { canonicalizeJcs, type JcsJsonValue } from "@/domain/forensics/jcs";
+import type { JcsJsonValue } from "@/domain/forensics/jcs";
 import { MAX_DOCUMENT_SNAPSHOT_BYTES } from "@/domain/document/snapshot";
 import type {
   EvidenceResolution, EvidenceSegmentTransaction, EvidenceStop, JournalContents, SalvageCopy, SyncMeta,
@@ -36,6 +35,7 @@ import type {
 import { restoreSyncState } from "@/domain/sync/restore";
 import type { SyncState } from "@/domain/sync/states";
 import { CaptureError, EvidenceRecorder, type BuiltSegment, NO_OBSERVATION, recordWithSource, type SourceObservation } from "@/editor";
+import { computeInThread, type EvidenceCompute } from "../../../packages/editor-core/src/editor/evidence-compute";
 import type { MainThreadPause } from "../../../packages/editor-core/src/editor/main-thread-pause";
 import type { EvidenceSource } from "@/domain/forensics/evidence-segment-v2";
 import { verifyWorkOpening, type VerifiedWorkOpening } from "@/domain/serverSync/work-opening";
@@ -97,6 +97,11 @@ export type EvidenceSessionDeps = {
    * Absent: no pause.
    */
   pause?: MainThreadPause;
+  /**
+   * PERF-6: where the projection, the hashes and the replay of a save run (the page: its own worker).
+   * Absent: this thread, with `replayer` and `pause`. Either way the bytes are the same.
+   */
+  compute?: EvidenceCompute;
   /**
    * The drain runner over this journal, verifying receipts with `work`'s keys
    * only; `verified` is given for a v3 work only, whose rows the journal reads
@@ -251,9 +256,11 @@ export class EvidenceSession {
   private readonly now: () => Date;
   private readonly clock: () => number;
   private readonly newId: () => string;
+  private readonly compute: EvidenceCompute;
 
   constructor(private readonly deps: EvidenceSessionDeps) {
     this.id = deps.documentId;
+    this.compute = deps.compute ?? computeInThread(deps.replayer, deps.pause);
     this.now = deps.now ?? (() => new Date());
     this.clock = deps.clock ?? Date.now;
     this.newId = deps.newId ?? (() => crypto.randomUUID());
@@ -363,8 +370,8 @@ export class EvidenceSession {
     }
     if (this.work) this.runner = this.verified ? this.deps.createRunner(this.work, this.verified) : this.deps.createRunner(this.work);
     this.recorder = this.verified
-      ? new EvidenceRecorder(undefined, this.verified.schemaVersion === 4 ? 4 : 3, this.deps.pause)
-      : new EvidenceRecorder(undefined, undefined, this.deps.pause);
+      ? new EvidenceRecorder(undefined, this.verified.schemaVersion === 4 ? 4 : 3, this.deps.pause, this.compute)
+      : new EvidenceRecorder(undefined, undefined, this.deps.pause, this.compute);
     this.sessionId = this.newId();
     this.unwatch = this.deps.watchSubmission?.(() => this.closeBySubmission()) ?? (() => {});
     const unOnline = this.deps.network.onOnline(() => {
@@ -474,6 +481,7 @@ export class EvidenceSession {
     this.clearTimer();
     this.unlisten();
     this.unwatch();
+    this.compute.close();
   }
 
   /** Closed by `close()` or by a submission: nothing more is written. */
@@ -583,12 +591,11 @@ export class EvidenceSession {
         }
       }
       if (built === null) {
-        lastDocument ??= canonicalizeJcs(snapshot.document);
+        lastDocument ??= await this.compute.canonical(snapshot.document as unknown as JcsJsonValue);
         break;
       }
-      const replay = await replayEvidenceSegmentsV2(
-        snapshot.document as unknown as JcsJsonValue, [built.segment], this.deps.replayer(), this.deps.pause);
-      if (!replay.ok || replay.documentSha256 !== built.segment.finalDocumentHash) {
+      const replayed = await this.compute.replay(snapshot.document as unknown as JcsJsonValue, built.segment);
+      if (replayed !== built.segment.finalDocumentHash) {
         this.unsaved = null;
         return this.saveUncovered(candidate.doc, "unsupported_step");
       }
@@ -625,7 +632,7 @@ export class EvidenceSession {
     // Nothing recorded since the proposal: the journal must now hold its exact
     // bytes, else a change escaped the recorder and the chain cannot cover it.
     if (candidate.marks !== this.recorded) return false;
-    if (lastDocument !== canonicalizeJcs(candidate.doc)) return this.saveUncovered(candidate.doc, "gap");
+    if (lastDocument !== (await this.compute.canonical(candidate.doc as unknown as JcsJsonValue))) return this.saveUncovered(candidate.doc, "gap");
     return true;
   }
 
