@@ -10,6 +10,7 @@ import {
   type ConsultationRecord, type VersionsPage,
 } from "../../../../../../src/client/consultation-records";
 import { ConsultSlots } from "../../editor/work/consult/ConsultSlots";
+import { leafOf } from "../../student/home/taskCard";
 import { TeacherToastRegion, useTeacherToasts } from "../toast";
 import { n12Messages as t } from "./messages.hr";
 import { checkAddition, checkForm, dayHr, momentHr, recordTitle, revisionLabel, sortRecords, todayIso, versionOptions } from "./model";
@@ -113,13 +114,17 @@ export function N12Consultations({ documentId, workHref, appPath }: {
   return frame(t.title, (
     <>
       {slots}
-      <TaskCardList label={t.list}>
-        {sortRecords(records).map((item) => (
-          <RecordCard key={item.id} record={item} href={`${workHref}/konzultacije?zapis=${encodeURIComponent(item.id)}`} />
-        ))}
-      </TaskCardList>
-      <p className="meta">{t.listNote}</p>
-      <div className={styles.acts}><Button onClick={toNew}>{t.new}</Button></div>
+      <div className={styles.records}>
+        <TaskCardList label={t.list}>
+          {sortRecords(records).map((item) => (
+            <RecordCard key={item.id} record={item} href={`${workHref}/konzultacije?zapis=${encodeURIComponent(item.id)}`} />
+          ))}
+        </TaskCardList>
+      </div>
+      <div className={styles.close}>
+        <p className="meta">{t.listNote}</p>
+        <Button onClick={toNew}>{t.new}</Button>
+      </div>
     </>
   ));
 }
@@ -132,7 +137,7 @@ function RecordCard({ record, href }: { record: ConsultationRecord; href: string
   const title = recordTitle(dateHr(record.heldOn));
   const id = `zapis-${record.id}`;
   return (
-    <TaskCard as="li" title={title} metaId={id}
+    <TaskCard as="li" leaf={leafOf(`${record.heldOn}T12:00:00Z`)} title={title} metaId={id}
       meta={<>
         <span>{`${t.topic}: ${record.topic}`}</span>
         <span>{revisionLabel(record.revision)}</span>
