@@ -1,6 +1,6 @@
 // VIZ-WCAG-MOB (VIZ-WCAG N1, N2): the teacher's submissions page reflows at 320 and 390 px (WCAG 1.4.10)
 // and the PDF/DOCX choice of the bulk download is a target of at least 24 px with space between (2.5.8).
-// The page is opened in the VIZ "puno" scenario, where the table has rows. Invented data only.
+// The page is opened in the VIZ "puno" scenario, where the list has submissions. Invented data only.
 import { expect, test } from "@playwright/test";
 
 import { otvori } from "../viz/otvori";
