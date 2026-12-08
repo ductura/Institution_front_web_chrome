@@ -61,7 +61,7 @@ export function toolbarGroups(state: ToolbarState, run: ToolbarCommands): Editor
       { id: "italic", label: t.italic, icon: "italic", pressed: state.italic, disabled: off, shortcut: keysOf("italic"), onSelect: run.toggleItalic },
     ] },
     { id: "blocks", label: t.blocks, actions: [
-      { id: "bulletList", label: t.bulletList, icon: "bulletList", pressed: state.bulletList, disabled: off, onSelect: run.toggleBulletList },
+      { id: "bulletList", label: t.bulletList, icon: "bulletList", pressed: state.bulletList, disabled: off, shortcut: keysOf("bulletList"), onSelect: run.toggleBulletList },
       { id: "numberedList", label: t.numberedList, icon: "numberedList", pressed: state.numberedList, disabled: off, shortcut: keysOf("numberedList"), onSelect: run.toggleNumberedList },
       { id: "quote", label: t.quote, icon: "quote", pressed: state.quote, disabled: off, onSelect: run.toggleQuote },
     ] },

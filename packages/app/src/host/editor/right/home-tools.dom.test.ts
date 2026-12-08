@@ -52,7 +52,7 @@ describe("PERF-7 the first screen of Pregled, one count per task", () => {
       ["b", (doc) => { ran.push(`b:${doc}`); return doc === "xx" ? 5 : 0; }],
       ["a", (doc) => { ran.push(`a2:${doc}`); return doc.length; }],
     ];
-    function Probe({ doc, scope }: { doc: string; scope: number }) { seen.push(useHomeTools(steps, doc, scope)); return null; }
+    function Probe({ doc, scope }: { doc: string; scope: number }) { seen.push(useHomeTools(steps, doc, scope).rows); return null; }
     const render = (doc: string, scope = 1) => act(() => { root ??= createRoot(document.createElement("div")); root.render(h(Probe, { doc, scope })); });
 
     it("reads the first document at once, then each later one a step per task, showing it only when every step is done", () => {
