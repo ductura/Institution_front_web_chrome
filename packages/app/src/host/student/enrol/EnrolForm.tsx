@@ -70,7 +70,7 @@ export default function EnrolForm({ signInHref, navigate }: {
     return (
       <section className={styles.card}>
         <p className={styles.note} role="status">{enrolText.noAssignment}</p>
-        <a className={styles.link} href="#" onClick={(event) => { event.preventDefault(); setResult(null); setCode(""); }}>{enrolText.another}</a>
+        <Button tone="secondary" onClick={() => { setResult(null); setCode(""); }}>{enrolText.another}</Button>
       </section>
     );
   }

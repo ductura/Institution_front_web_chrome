@@ -3,7 +3,7 @@
 // HOST-S3 (graditelj, 20. 11. 2026.): enrolment by the teacher's code in the
 // host (E-5, WEB-11, F-7), read only through src/client. The screens are the
 // ones of the copied pages (src/app/upis/), with the host's base on every link.
-import { PageFrame, PageState } from "@ductura/ui";
+import { Button, PageFrame, PageState } from "@ductura/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 
@@ -103,7 +103,7 @@ export function EnrolledCoursePage({ courseId }: { courseId: string }) {
           : <p className={styles.status} role="status">{c[read.kind]}</p>}
         <div className={styles.links}>
           {read.kind === "unavailable" ? <button type="button" className={styles.retryLink} onClick={() => setAttempt((n) => n + 1)}>{c.retry}</button> : null}
-          <a href={appHref(base, "/upis")}>{c.another}</a>
+          <Button tone="secondary" onClick={() => go("/upis")}>{c.another}</Button>
         </div>
       </section>
     </Frame>
