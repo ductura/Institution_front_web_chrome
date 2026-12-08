@@ -1,21 +1,21 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Button, Card, DataTable, Select, Tag, type DataTableColumn } from "@ductura/ui";
+import { Button, Card, Select, TaskCard, TaskCardLink, TaskCardList } from "@ductura/ui";
 
 import { messagesHr } from "../../../../../../locales/hr";
 import type { MentoredWork, MentoredWorkType } from "../../../../../../src/components/teacher/mentored-works-read";
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { overviewText as t } from "./messages.hr";
-import { ofType, overviewRows, readOutcome, type OverviewRow, type WorkProgress } from "./overview-model";
+import { ofType, overviewRows, readOutcome, STANDINGS, type OverviewRow, type WorkProgress } from "./overview-model";
 import { readOverview, type OverviewCall } from "./overview-read";
 
 const TYPES: readonly MentoredWorkType[] = ["bachelor_thesis", "master_thesis", "specialist_thesis", "doctoral_thesis"];
 const typeText: Record<string, string> = messagesHr.teacher.assignment.workTypes;
 
 /**
- * NF-6 MK-11: "Moji studenti" on N-16, under the works list. A table (caption, column headers, the student
- * as the row header) of "Student i rad / Etapa / Stanje", "čeka Vas" first. It reads on its own: while it
+ * NF-6 MK-11: "Moji studenti" on N-16, under the works list. One card per work (DIZ-KARTICE-MOJI-STUDENTI,
+ * the student, the work, its stage and its state), "čeka Vas" first. It reads on its own: while it
  * loads or when it fails the works list above stays, and a failure says so with a retry. `now` is for tests.
  */
 export function MyStudents({ works, call, base, now = Date.now }:
@@ -38,13 +38,7 @@ export function MyStudents({ works, call, base, now = Date.now }:
 
   const outcome = progress === null ? "ok" : readOutcome(progress);
   const retry = <Button tone="quiet" onClick={() => setAttempt((n) => n + 1)}>{t.retry}</Button>;
-  const columns: DataTableColumn<OverviewRow>[] = [
-    { id: "work", header: t.colWork, rowHeader: true, cell: ({ href, name, workType, title }) => (
-      <>{href === null ? name : <a href={appHref(base, href)}>{name}</a>}<br /><span className="meta">{`${typeText[workType] ?? ""} „${title}”`}</span></>
-    ) },
-    { id: "stage", header: t.colStage, cell: (r) => r.stage },
-    { id: "state", header: t.colState, cell: (r) => (r.standing === "yours" ? <Tag tone="accent">{r.state}</Tag> : r.state) },
-  ];
+  const shown = ofType(rows, type);
 
   return (
     <div data-testid="my-students" data-state={progress === null ? "loading" : outcome}>
@@ -54,9 +48,32 @@ export function MyStudents({ works, call, base, now = Date.now }:
         {outcome === "partly" && <p role="status">{t.partly} {retry}</p>}
         <Select label={t.filter} value={type} options={[{ value: "", label: t.filterAll }, ...TYPES.map((value) => ({ value, label: typeText[value] ?? value }))]}
           onChange={(event) => setType(event.currentTarget.value as MentoredWorkType | "")} />
-        <DataTable caption={t.caption} columns={columns} rows={ofType(rows, type)} rowKey={(r) => r.key} empty={t.emptyFilter} />
+        {progress === null || outcome === "none" || outcome === "signedOut" ? null
+          : shown.length === 0 ? <p className="meta">{t.emptyFilter}</p>
+            : <TaskCardList label={t.caption}>{shown.map((row) => <StudentCard key={row.key} row={row} base={base} />)}</TaskCardList>}
       </Card>
       {outcome === "none" && <p>{retry}</p>}
     </div>
+  );
+}
+
+/**
+ * DIZ-KARTICE-MOJI-STUDENTI: one work as the app's task card: the student as the title, the work, its stage and
+ * whose turn it is on the line under it, and the work as its one link (gold when it waits on the mentor).
+ */
+function StudentCard({ row, base }: { row: OverviewRow; base: string }) {
+  const id = `moji-studenti-${row.key}`;
+  return (
+    <TaskCard as="li" slot={STANDINGS.indexOf(row.standing)} title={row.name} metaId={id}
+      meta={<>
+        <span>{`${typeText[row.workType] ?? ""} „${row.title}”`}</span>
+        <span>{`${t.colStage}: ${row.stage}`}</span>
+        {/* What waits on the mentor is warm, as a near deadline; it wraps on a phone where a tag would not. */}
+        <span data-tone={row.standing === "yours" ? "near" : undefined}>{row.state}</span>
+      </>}
+      action={row.href === null ? undefined : (
+        <TaskCardLink href={appHref(base, row.href)} tone={row.standing === "yours" ? "primary" : "secondary"}
+          aria-label={t.openFor(row.name)} aria-describedby={id}>{t.open}</TaskCardLink>
+      )} />
   );
 }

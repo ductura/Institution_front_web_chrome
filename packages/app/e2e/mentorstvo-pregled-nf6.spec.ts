@@ -48,16 +48,17 @@ async function teacher(page: Page, failReads = false) {
   await expect(page.getByRole("heading", { name: "Radovi uz mentora" })).toBeVisible();
 }
 
-const rowsOf = (page: Page) => page.getByTestId("my-students").locator("tbody tr");
+// DIZ-KARTICE-MOJI-STUDENTI: one card per work in the list named by the old caption.
+const rowsOf = (page: Page) => page.getByTestId("my-students").getByRole("list", { name: o.caption }).getByRole("listitem");
 
 test("the mentor sees 'čeka Vas' first, then the student's turn, then submitted, and filters by work type (MK-11)", async ({ page }) => {
   await teacher(page);
   const card = page.getByTestId("my-students");
   await expect(card).toHaveAttribute("data-state", "ok");
-  await expect(card.getByRole("table", { name: o.caption })).toBeVisible();
+  await expect(card.getByRole("list", { name: o.caption })).toBeVisible();
   await expect(rowsOf(page)).toHaveCount(3);
   await expect(rowsOf(page).nth(0)).toContainText("čeka Vas: etapa „Prvo poglavlje” je na pregledu");
-  await expect(rowsOf(page).nth(0).getByRole("rowheader")).toContainText("Student B");
+  await expect(rowsOf(page).nth(0).getByRole("link", { name: o.openFor("Student B") })).toBeVisible();
   await expect(rowsOf(page).nth(1)).toContainText("kod studenta, rok je bio prije 3 dana");
   await expect(rowsOf(page).nth(2)).toContainText(o.submitted);
   await card.getByLabel(o.filter).selectOption("master_thesis");
@@ -76,7 +77,7 @@ test("when the reads fail the works list stays and the card says so with a retry
   await expect(page.getByTestId("mentored-work")).toHaveCount(3);
   await expect(page.getByText(o.unavailable)).toBeVisible();
   await expect(page.getByTestId("my-students").getByRole("button", { name: o.retry })).toBeVisible();
-  await expect(page.getByTestId("my-students").locator("table")).toHaveCount(0);
+  await expect(page.getByTestId("my-students").getByRole("list")).toHaveCount(0);
 });
 
 test("the student sees the same timeline for an approved mentorship (MK-13); axe in both themes (MK-15)", async ({ page }, info) => {
@@ -107,7 +108,7 @@ for (const width of [1280, 390]) {
       await setTheme(page, theme);
       await axe(page, info, `n16-${width}-${theme}`);
       expect(await hiddenFocus(page, 60)).toEqual([]);
-      // The table scrolls inside its own focusable region; the page itself never scrolls sideways.
+      // The cards wrap at every width; the page itself never scrolls sideways.
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       await expect(page.locator("html")).toHaveAttribute("lang", "hr");
     });
@@ -121,8 +122,6 @@ test("MK-15: the filter and the work links are reached with the keyboard alone",
   await filter.focus();
   await page.keyboard.press("ArrowDown");
   await expect(filter).not.toHaveValue("");
-  await page.keyboard.press("Tab");
-  await expect(page.getByTestId("my-students").getByRole("region", { name: o.caption })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.locator(":focus")).toHaveAttribute("href", /\/aplikacija\/nastavnik\/rad\//);
 });
