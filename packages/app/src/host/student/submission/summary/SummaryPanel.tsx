@@ -2,7 +2,7 @@
 
 // PD-1 on step 3 and 5 (WEB-2108, VIZ-S4): the process summary in the prototype's panel, the eleven
 // sections as `.sb-state` blocks, each marked observed or declared (Ductura_student.html, `summary()`).
-import { Button, StepActions, StepDetails, StepKv, StepLine, StepLoading, StepPanel, StepSection, ToastRegion, Tag, useToasts } from "@ductura/ui";
+import { Button, StepActions, StepDetails, StepKv, StepLoading, StepPanel, StepSection, TaskCard, TaskCardList, ToastRegion, Tag, useToasts } from "@ductura/ui";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { createApi } from "../../../../../../../src/client/api.ts";
@@ -13,11 +13,12 @@ import type { NotesRead, SummaryRead } from "../../../../../../../src/components
 import type { NoteAdded } from "../../../../../../../src/components/predaja/NoteDialog.tsx";
 
 import { EventDisputeSlot, EventDisputesProvider } from "../../event-dispute/EventDisputes";
+import { leafOf } from "../../home/taskCard";
 import { summaryText as t } from "./messages.hr";
 import { summaryEventId, type SummaryEventSection } from "./model";
 import { LOADING_EXTRAS, readDeclarationBlocks, readExtras, type Read, type SummaryExtras } from "./extras";
 import NoteForm from "./NoteForm";
-import { noteText, panelSections } from "./panel-model";
+import { at, panelSections } from "./panel-model";
 
 export type SummaryPanelProps = {
   readonly summary: SummaryRead;
@@ -82,11 +83,13 @@ function Notes({ notes, submitted, online, onAddNote, onNoteAdded, noteOpen = fa
   Pick<SummaryPanelProps, "notes" | "submitted" | "online" | "onAddNote" | "onNoteAdded" | "noteOpen" | "onNoteOpen">) {
   const { toasts, show, dismiss } = useToasts();
   return (
-    <StepSection id="sb-notes" label={t.notes.title} heading>
+    <StepSection id="sb-notes" label={t.notes.title} heading tag={notes.kind === "ready" && notes.notes.length > 0 ? declared : undefined}>
         {notes.kind === "loading" && <p className="note" role="status">{t.loading}</p>}
         {notes.kind === "unavailable" && <p className="note" role="alert">{t.notes.unavailable}</p>}
         {notes.kind === "ready" && (notes.notes.length === 0 ? <p className="meta">{t.notes.none}</p>
-          : notes.notes.map((note) => <StepLine key={note.id} tag={declared}>{noteText(note)}</StepLine>))}
+          : <TaskCardList label={t.notes.title}>{notes.notes.map((note) => (
+            <TaskCard key={note.id} as="li" slot={SLOT.notes} leaf={leafOf(note.createdAt)} title={note.text} meta={at(note.createdAt)} />
+          ))}</TaskCardList>)}
         {!submitted && notes.kind === "ready" && noteOpen && (
           <NoteForm online={online} onAdd={onAddNote} onCancel={() => onNoteOpen(false)}
             onAdded={(note) => { onNoteAdded(note); onNoteOpen(false); show(t.notes.added); }} />
@@ -96,9 +99,19 @@ function Notes({ notes, submitted, online, onAddNote, onNoteAdded, noteOpen = fa
   );
 }
 
-/** One event and, when the panel reads marks, its supplements and disputes under it. */
-function Event({ section, index, marked, children }: { section: SummaryEventSection; index: number; marked: boolean; children: ReactNode }) {
-  return <>{children}{marked && <EventDisputeSlot eventId={summaryEventId(section, index)} role="student" />}</>;
+/**
+ * Daniel 8. 12.: every dated event and note is a task card, as on the teacher's summary; the slot tells the
+ * sections apart, the leaf carries the day. Versions, conversations and the origin map stay plain lines.
+ */
+const SLOT = { sessions: 0, pastes: 2, gaps: 4, notes: 5 } as const;
+
+type EventProps = { section: SummaryEventSection; index: number; marked: boolean; slot: number; from: string; title: string; meta?: ReactNode; action?: ReactNode };
+
+/** One event as a card and, when the panel reads marks, its supplements and disputes under it. */
+function Event({ section, index, marked, from, ...card }: EventProps) {
+  const id = summaryEventId(section, index);
+  return <TaskCard as="li" marks={{ "data-event": id }} leaf={leafOf(from)} {...card}
+    foot={marked ? <EventDisputeSlot eventId={id} role="student" /> : undefined} />;
 }
 
 function Part({ title, tag, children }: { title: string; tag?: ReactNode; children: ReactNode }) {
@@ -125,7 +138,8 @@ export default function SummaryPanel(props: SummaryPanelProps) {
       </StepPanel>
     );
   }
-  const s = panelSections(summary.summary, { submitted });
+  const raw = summary.summary;
+  const s = panelSections(raw, { submitted });
   const { disputes } = props;
   const extras = useExtras(props.assignmentId, disputes?.documentId, props.declarationKey);
   const marked = disputes !== undefined;
@@ -138,7 +152,9 @@ export default function SummaryPanel(props: SummaryPanelProps) {
       <Part title={t.sessions.title} tag={observed}>
         <StepKv label={t.sessions.label}>{s.sessions.value}</StepKv>
         <p className="meta">{s.sessions.meta}</p>
-        {s.sessions.list.length > 0 && <StepDetails summary={t.sessions.list}><ul className="facts">{s.sessions.list.map((line, i) => <li key={i}><Event section="sessions" index={i} marked={marked}>{line}</Event></li>)}</ul></StepDetails>}
+        {s.sessions.list.length > 0 && <StepDetails summary={t.sessions.list}><TaskCardList label={t.sessions.list}>{s.sessions.list.map((line, i) => (
+          <Event key={i} section="sessions" index={i} marked={marked} slot={SLOT.sessions} from={raw.sessions.items[i]?.from ?? ""} title={line} />
+        ))}</TaskCardList></StepDetails>}
       </Part>
       <Part title={t.editing.title} tag={observed}>
         <StepKv label={s.editing.label}>{s.editing.value}</StepKv>
@@ -149,17 +165,12 @@ export default function SummaryPanel(props: SummaryPanelProps) {
           <><ul className="facts">{v.lines.map((line, i) => <li key={i}>{line}</li>)}</ul>{v.more && <p className="meta">{t.versions.more}</p>}</>
         )}</Extra>
       </Part>
-      <Part title={t.pastes.title}>
+      <Part title={t.pastes.title} tag={s.pastes.items.length > 0 ? observed : undefined}>
         {s.pastes.items.length === 0 ? <p>{t.pastes.none}</p> : (
-          <ul className="list">{s.pastes.items.map((line, i) => (
-            <li key={i} className="item">
-              <Event section="pastes" index={i} marked={marked}>
-                <StepLine tag={observed}>{line}</StepLine>
-                <span className="note">{t.pastes.origin}</span>
-                <a href={workHref}>{t.pastes.place}</a>
-              </Event>
-            </li>
-          ))}</ul>
+          <TaskCardList label={t.pastes.title}>{s.pastes.items.map((line, i) => (
+            <Event key={i} section="pastes" index={i} marked={marked} slot={SLOT.pastes} from={raw.pastes.listed[i]?.at.from ?? ""}
+              title={line} meta={t.pastes.origin} action={<a href={workHref}>{t.pastes.place}</a>} />
+          ))}</TaskCardList>
         )}
         <p className="meta">{s.pastes.meta}</p>
       </Part>
@@ -173,7 +184,9 @@ export default function SummaryPanel(props: SummaryPanelProps) {
         <p className="meta">{t.assistant.meta}</p>
       </Part>
       <Part title={t.gaps.title} tag={observed}>
-        {s.gaps.items.length === 0 ? <p>{t.gaps.none}</p> : <ul className="facts">{s.gaps.items.map((line, i) => <li key={i}><Event section="gaps" index={i} marked={marked}>{line}</Event></li>)}</ul>}
+        {s.gaps.items.length === 0 ? <p>{t.gaps.none}</p> : <TaskCardList label={t.gaps.title}>{s.gaps.items.map((line, i) => (
+          <Event key={i} section="gaps" index={i} marked={marked} slot={SLOT.gaps} from={raw.gaps.items[i]?.previousEndedAt ?? ""} title={line} meta={t.gaps.why} />
+        ))}</TaskCardList>}
         {s.gaps.hint && <p className="meta">{s.gaps.hint}</p>}
       </Part>
       <Part title={t.declaration.title}>
