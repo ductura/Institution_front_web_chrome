@@ -23,8 +23,17 @@ describe("DIZ-TRAKA-TABLET: the closed bar is one row up to 640 px", () => {
     expect(narrow).toMatch(/\n {2}button\.brand\s*\{\s*width:\s*auto/);
     expect(narrow).not.toMatch(/\n {2}\.foot\s*\{[^}]*flex-basis:\s*100%/);
   });
-  it("puts the bell and Odjava on the right of Izbornik", () => {
-    expect(narrow).toMatch(/\n {2}\.menu\s*\{[^}]*margin-right:\s*auto/);
+  it("puts the menu's lines first and the bell and the face on the right of the brand", () => {
+    expect(narrow).toMatch(/\n {2}\.brand\s*\{[^}]*margin-right:\s*auto/);
+    expect(narrow).toMatch(/\n {2}\.menu\s*\{[^}]*order:\s*-1[^}]*width:\s*var\(--target\)/);
+  });
+  it("shows only the face while closed and the name in the open drawer", () => {
+    expect(narrow).toMatch(/\.side:not\(\[data-open="true"\]\) \.who\s*\{\s*display:\s*none/);
+    expect(narrow).toMatch(/\.side:not\(\[data-open="true"\]\) \.avatarButton\s*\{[^}]*width:\s*var\(--target\)/);
+  });
+  it("opens the account menu under the face, and above the person in the drawer", () => {
+    expect(narrow).toMatch(/\n {2}\.izb\s*\{[^}]*position:\s*absolute[^}]*top:\s*calc\(100% \+ 8px\)/);
+    expect(narrow).toMatch(/\.side\[data-open="true"\] \.izb\s*\{[^}]*bottom:\s*calc\(100% \+ 8px\)/);
   });
 });
 
@@ -44,7 +53,8 @@ describe("VIZ-MOB-TRAKA-1: one row of 56 px at 640 px and below", () => {
   });
   it("keeps the title to one line and Odjava under ⋯ until it opens", () => {
     expect(block(".title")).toMatch(/white-space:\s*nowrap[^}]*text-overflow:\s*ellipsis/);
-    expect(block('.side[data-here="true"]:not([data-open="true"]) .account')).toMatch(/display:\s*none/);
+    expect(block('.side[data-here="true"]:not([data-open="true"]) :is(.account, .avatar)')).toMatch(/display:\s*none/);
+    expect(block('.side[data-here="true"] .menuIcon')).toMatch(/display:\s*none/);
   });
 });
 

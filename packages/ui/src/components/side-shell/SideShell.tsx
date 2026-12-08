@@ -797,8 +797,12 @@ export function SideShell({
           </div>
         ) : null}
         <button ref={menu} type="button" className={styles.menu} aria-expanded={open} aria-controls={navId}
-          onClick={() => setOpen((was) => !was)}>
-          {menuLabel}
+          onClick={() => { setMenuOpen(false); setOpen((was) => !was); }}>
+          {/* DIZ-TRAKA-TABLET (Daniel 8. 12.): three lines in place of the word, which stays the button's name. */}
+          <svg className={styles.menuIcon} viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" focusable="false">
+            <path d="M3.5 5.5h13M3.5 10h13M3.5 14.5h13" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+          </svg>
+          <span className={styles.sr}>{menuLabel}</span>
         </button>
         {/* Daniel 3. 12.: on the rail the fold button sits above the places and the bell in the foot; a phone keeps the bell in its top row. */}
         {!mobile ? (
@@ -836,7 +840,8 @@ export function SideShell({
           ) : null}
           <div className={styles.foot}>
             {!mobile && tools !== undefined ? <div className={styles.footTools} {...toolEvents}>{tools}</div> : null}
-            {rail ? (
+            {/* DIZ-TRAKA-TABLET (Daniel 8. 12.): a phone's drawer has the rail's avatar and menu at its foot too; the flat list is only the first paint. */}
+            {ready ? (
               <>
                 {hasMenu ? (
                   <div ref={avatarRef} className={styles.avatar}>

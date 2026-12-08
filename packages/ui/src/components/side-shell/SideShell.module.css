@@ -256,6 +256,11 @@ button.brand {
   background: var(--hover);
 }
 
+.menuIcon {
+  display: block;
+  flex: none;
+}
+
 /* VIZ-MOB-TRAKA-1: the page's row (back link and title) is only shown at 640 px and below. */
 .here {
   display: none;
@@ -1465,16 +1470,66 @@ button.brand {
   }
 
   /*
-   * DIZ-TRAKA-TABLET (Daniel 8. 12.): the closed bar is one row: the brand and "Izbornik" on the left,
-   * the bell and "Odjava" on the right. The brand takes only its own width, not the rail's.
+   * DIZ-TRAKA-TABLET (Daniel 8. 12.): the closed bar is one row: the menu's three lines and the brand on
+   * the left, the bell and the person's face on the right. The brand takes only its own width, not the rail's.
    */
   button.brand {
     width: auto;
   }
 
+  .brand {
+    margin-right: auto;
+  }
+
   .menu {
     display: inline-flex;
-    margin-right: auto;
+    order: -1;
+    width: var(--target);
+    padding: 0;
+    border-color: transparent;
+  }
+
+  /*
+   * The face in the closed bar opens the account menu in one tap, so "Odjava" needs no drawer (STU-R07 / P-13);
+   * in the open drawer the person sits at its foot with the name, like the avatar of the rail.
+   */
+  .side:not([data-open="true"]) .who {
+    display: none;
+  }
+
+  .side:not([data-open="true"]) .avatarButton {
+    justify-content: center;
+    width: var(--target);
+    padding: 0;
+  }
+
+  .izb {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    bottom: auto;
+    left: auto;
+    width: min(288px, calc(100vw - 2 * var(--space-2)));
+    min-height: 0;
+    max-height: calc(100dvh - 72px);
+  }
+
+  .side[data-open="true"] .avatar {
+    --jc: flex-start;
+    --gap: var(--space-2h);
+    --pad-x: var(--space-2h);
+    --lab-max: 100%;
+    --lab-op: 1;
+    --lab-blur: 0px;
+  }
+
+  .side[data-open="true"] .izb {
+    top: auto;
+    right: 0;
+    bottom: calc(100% + 8px);
+    left: 0;
+    width: auto;
+    max-height: calc(100dvh - 120px);
   }
 
   .tools {
@@ -1724,6 +1779,7 @@ button.brand {
     order: 3;
     width: var(--target);
     padding: 0;
+    border-color: var(--rule);
     font-size: 0;
   }
 
@@ -1733,7 +1789,11 @@ button.brand {
     line-height: 1;
   }
 
-  .side[data-here="true"]:not([data-open="true"]) .account {
+  .side[data-here="true"] .menuIcon {
+    display: none;
+  }
+
+  .side[data-here="true"]:not([data-open="true"]) :is(.account, .avatar) {
     display: none;
   }
 
