@@ -7,7 +7,7 @@
 // p95 of the key events and the longest long task while typing and in the pauses, plus the long tasks of a large paste
 // and of an image insert on the same document. Event Timing reports only events of at least 16 ms (the API floor of
 // `durationThreshold`); in headless CI nearly every key event reaches it, so the p95 covers the typing.
-// The limits are a CI baseline with headroom (see the PR), so they catch a regression without failing on runner noise.
+// The long-task limits are a CI baseline with headroom (see the PR), so they catch a regression without failing on runner noise.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
@@ -22,12 +22,15 @@ import { generatedServer } from "./viz/server";
 
 const work = SCREENS.find(({ name }) => name === "student: rad")!;
 
-// CI limits: about 1.5x the highest of three CI runs of app (2/6) (processing p95 37.7, typing 110, pause 137,
-// paste 131, image 226 ms).
+// CI limits: about 1.5x the highest of three CI runs of app (2/6) (typing 110, pause 137, paste 131, image 226 ms).
+// The processing p95 is the owner's limit of 20 ms, not a baseline: measured 8 ms on about 14 500 words and 13-14 ms on
+// about 31 900 words (three runs each, PERF-11 criterion: the lab gate and this gate use the same 20 ms).
 // A developer machine is slower than the CI runner (a laptop measured typing 354, paste 313, image 331 ms), so outside
 // CI every limit is three times as loose: the local run still catches a large regression and stays green otherwise.
 const LOCAL = process.env.CI ? 1 : 3;
-const LIMIT_P95_PROCESSING_MS = 60 * LOCAL;
+// ED-BRZINA-20MS: the owner's limit is 20 ms per letter (Daniel, 9. 12.). It is the same on the 15 000 and the 30 000+ word
+// chapter and it is never loosened to make a run pass: a slower result is fixed in the editor.
+const LIMIT_P95_PROCESSING_MS = 20 * LOCAL;
 const LIMIT_LONG_TASK_TYPING_MS = 170 * LOCAL;
 const LIMIT_LONG_TASK_PAUSE_MS = 210 * LOCAL;
 const LIMIT_LONG_TASK_PASTE_MS = 200 * LOCAL;
@@ -36,6 +39,8 @@ const LIMIT_LONG_TASK_IMAGE_MS = 340 * LOCAL;
 const WORDS = ("kompost otpad zemlja vlaga zrak crv sloj biljka ostatak kuhinja vrt toplina razgradnja mikroorganizam " +
   "dušik ugljik miris poklopac kanta lišće trava ljuska sirovina tvar uzorak mjerenje razdoblje tjedan količina").split(" ");
 const PARAGRAPHS = 500;
+// A chapter of more than 30 000 words (1100 paragraphs of 30 words = 33 000), the second size of the typing gate.
+const PARAGRAPHS_LONG_CHAPTER = 1100;
 const WORDS_PER_PARAGRAPH = 30;
 const CHARS = 200;
 const BURSTS = 4;
@@ -46,12 +51,12 @@ const ATTACHMENT = "00000000-0000-4000-8000-0000000000a1";
 
 const nid = (n: number) => `aaaaaaaa-aaaa-4aaa-8aaa-${String(n).padStart(12, "0")}` as NodeId;
 
-/** About 15 000 words of invented text: one heading and 500 paragraphs of 30 words. */
-function longDocument(): CanonicalDocumentV4 {
+/** Invented text: one heading and `paragraphCount` paragraphs of 30 words (500 give about 15 000 words). */
+function longDocument(paragraphCount: number = PARAGRAPHS): CanonicalDocumentV4 {
   const nodes: CanonicalDocumentV4["nodes"] = [
     { type: "heading", id: nid(1), level: 1, children: [{ type: "text", text: "Izmišljeni dugi rad", marks: [] }] },
   ];
-  for (let p = 0; p < PARAGRAPHS; p++) {
+  for (let p = 0; p < paragraphCount; p++) {
     const text = Array.from({ length: WORDS_PER_PARAGRAPH }, (_, w) => WORDS[(p * 7 + w * 3) % WORDS.length]).join(" ");
     nodes.push({ type: "paragraph", id: nid(p + 2), children: [{ type: "text", text: `${text}.`, marks: [] }] });
   }
@@ -109,18 +114,18 @@ type Probe = {
 test.use({ viewport: { width: 1440, height: 900 } });
 
 /** Opens the long document with the caret at the end of the middle paragraph, after the open has settled. */
-async function openLongDocument(page: Page, commits: { at: number; length: number }[]) {
-  const stored = { document: Buffer.from(canonicalizeJcs(longDocument())).toString("base64") };
+async function openLongDocument(page: Page, commits: { at: number; length: number }[], paragraphs: number = PARAGRAPHS) {
+  const stored = { document: Buffer.from(canonicalizeJcs(longDocument(paragraphs))).toString("base64") };
   await serve(page, stored, commits);
   await page.goto(`/aplikacija${work.path}`);
   const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
   await expect(editor).toBeVisible({ timeout: 30_000 });
   await skipGuide(page);
-  await expect.poll(() => editor.locator("p").count(), { timeout: 30_000 }).toBeGreaterThan(PARAGRAPHS / 2);
+  await expect.poll(() => editor.locator("p").count(), { timeout: 30_000 }).toBeGreaterThan(paragraphs / 2);
   const words = await editor.evaluate((el) => (el.textContent ?? "").split(/\s+/).filter(Boolean).length);
-  expect(words).toBeGreaterThan(14_000);
+  expect(words).toBeGreaterThan(paragraphs * WORDS_PER_PARAGRAPH * 0.93);
   // Typing in the middle of a long document is the typical case.
-  await editor.locator("p").nth(Math.floor(PARAGRAPHS / 2)).click();
+  await editor.locator("p").nth(Math.floor(paragraphs / 2)).click();
   await page.keyboard.press("End");
   // Let the open settle (the first journal writes of the session) so that it is not counted.
   await page.waitForTimeout(2500);
@@ -186,10 +191,14 @@ async function report(testInfo: TestInfo, file: string, result: Record<string, u
   await testInfo.attach(file, { body: JSON.stringify(result, null, 2), contentType: "application/json" });
 }
 
-test("typing on a document of about 15 000 words stays within the main-thread limits", async ({ page }, testInfo) => {
+for (const { label, paragraphs, file } of [
+  { label: "about 15 000 words", paragraphs: PARAGRAPHS, file: "typing-latency.json" },
+  { label: "more than 30 000 words", paragraphs: PARAGRAPHS_LONG_CHAPTER, file: "typing-latency-30k.json" },
+]) {
+test(`typing on a document of ${label} stays within the main-thread limits`, async ({ page }, testInfo) => {
   test.setTimeout(180_000);
   const commits: { at: number; length: number }[] = [];
-  const { words } = await openLongDocument(page, commits);
+  const { words } = await openLongDocument(page, commits, paragraphs);
   await startProbe(page);
 
   // Realistic typing: bursts of characters with a pause after each, so that the 400 ms debounce flush lands in the pauses.
@@ -219,7 +228,7 @@ test("typing on a document of about 15 000 words stays within the main-thread li
 
   const result = {
     measuredAt: new Date().toISOString(),
-    document: { words, paragraphs: PARAGRAPHS },
+    document: { words, paragraphs },
     typing: { characters: typed, keyDelayMs: KEY_DELAY_MS, bursts: BURSTS, pauseMs: PAUSE_MS },
     keystrokeToPaintMs: stats(paint),
     eventTimingThresholdMs: 16,
@@ -231,7 +240,7 @@ test("typing on a document of about 15 000 words stays within the main-thread li
     frameGapPauseFlushMs: stats(pauseGaps),
     commits: commits.length,
   };
-  await report(testInfo, "typing-latency.json", result, [
+  await report(testInfo, file, result, [
     ["keystroke->paint ms (informational)", result.keystrokeToPaintMs],
     ["event timing (only events >= 16 ms) processing ms", result.eventTimingSlowEventsProcessingMs],
     ["event timing (only events >= 16 ms) duration ms", result.eventTimingSlowEventsDurationMs],
@@ -247,6 +256,7 @@ test("typing on a document of about 15 000 words stays within the main-thread li
   expect(Math.max(0, ...typingTasks)).toBeLessThan(LIMIT_LONG_TASK_TYPING_MS);
   expect(Math.max(0, ...pauseTasks)).toBeLessThan(LIMIT_LONG_TASK_PAUSE_MS);
 });
+}
 
 test("a large paste into a document of about 15 000 words stays within the long-task limit", async ({ page }, testInfo) => {
   test.setTimeout(180_000);
