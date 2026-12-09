@@ -71,6 +71,8 @@ export function WorkIndex() {
       </Card>,
     );
   }
+  // signedOut and go leave the page in the effect; until then the page keeps loading.
+  if (read.kind !== "list") return frame(<PageState kind="loading" label={hostText.loading} />);
   return frame(
     // DIZ-KARTICE-RADOVI (Daniel 8. 12.): each work in progress is the "Moji zadaci" card in its course's hue.
     <TaskCardList label={t.inProgress}>

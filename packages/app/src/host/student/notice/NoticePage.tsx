@@ -52,7 +52,8 @@ export default function NoticePage({ assignmentId }: { assignmentId: string }) {
 
   const backLink = { href: appHref(base, "/zadaci/kolegiji"), label: t.student.backToAssignments };
   // Loading and refusals use the shared student frame; the notice itself keeps its own hero (HostNotice).
-  if (notice === null || notice.kind === "signedOut" || (notice.kind !== "available")) {
+  // G4: a 401 goes straight to AAI@EduHr and back (returnTo), as on /rad; until then it shows loading, no sign-in card.
+  if (notice === null || notice.kind !== "available") {
     return (
       <section className="page" data-role="student">
         <PageFrame title={t.student.title} back={backLink}>
@@ -80,8 +81,7 @@ export default function NoticePage({ assignmentId }: { assignmentId: string }) {
         {/* E-6 BACK: "Moji kolegiji i zadaci" leads to E-3 (R-22). */}
         <a href={appHref(base, "/zadaci/kolegiji")}><span aria-hidden="true">← </span>{t.student.backToAssignments}</a>
       </p>
-      {notice === null ? <RouteLoading label={t.student.loading} /> : notice.kind === "available" ? (
-        <>
+      <>
           {/* E-6 `nijeotvoren`: only the card, no summary and no ways into the work. */}
           {timing === "notOpen" ? null : (
             <>
@@ -100,25 +100,7 @@ export default function NoticePage({ assignmentId }: { assignmentId: string }) {
             onReload={retry}
             onOpenWork={openWork}
           />
-        </>
-      ) : notice.kind === "signedOut" ? (
-        // G4: a 401 goes straight to AAI@EduHr and back (returnTo), as on /rad; no sign-in card.
-        <RouteLoading label={t.student.loading} />
-      ) : (
-        <section className={styles.card} aria-labelledby="zadatak">
-          <h1 id="zadatak">{t.student.title}</h1>
-          {notice.kind === "unavailable" ? (
-            // G2: the shared role=alert frame in the error colour; the button below stays, so no extra link.
-            <>
-              <LoadAlert body={t.student.unavailable} />
-              <Button onClick={retry}>{t.auth.retry}</Button>
-            </>
-          ) : (
-            <p className={styles.status} role="status">{t.student[notice.kind]}</p>
-          )}
-          {notice.kind === "notFound" ? <a className="btn" href={appHref(base, "/upis")}>{t.student.enroll.title}</a> : null}
-        </section>
-      )}
+      </>
     </div>
   );
 }
