@@ -93,8 +93,8 @@ export function ShellView({ children, teacherHref, writeHref, mode = "write", ed
   // as Prikaz and the layout menu ("Povijest i usporedba", the one shortcut list).
   const tools = mode === "write" ? (
     <>
-      <TopBarButton title="Povijest i usporedba" onClick={() => requestWorkHistory()}>Povijest</TopBarButton>
-      <TopBarButton title="Prečaci (Ctrl+/)" onClick={() => requestShortcutList()}>Prečaci</TopBarButton>
+      <TopBarButton title="Povijest i usporedba" icon="history" onClick={() => requestWorkHistory()}>Povijest</TopBarButton>
+      <TopBarButton title="Prečaci (Ctrl+/)" icon="keys" onClick={() => requestShortcutList()}>Prečaci</TopBarButton>
     </>
   ) : null;
   // The prototype's header has no layout menu of its own: "Samo naslovi" is the ≡ in the rail's head (LeftPanel), the widths

@@ -215,15 +215,16 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
   test("1440: the top bar is the prototype's, in its order; no layout menu and Povijest rada is in Prikaz", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await open(page);
-    // docs/prototip/editor nf2.js header(): mark, title, Pisanje / Kako vidi nastavnik, then Povijest, Prečaci, the sheet's colour
-    // toggle and Predaja rada.
+    // ED-DIZ (gornja traka, Daniel 9. 12.; the app, not the prototype, is the editor's source since 7. 12.): mark, then
+    // Povijest, Prečaci and the sheet's colour as icon buttons named by their word, then Pisanje / Kako vidi nastavnik beside
+    // Predaja rada.
     const header = page.locator("[data-editor-chrome] header");
     const names = await header.locator("a, button, summary").evaluateAll((all) => all
       // Drawn controls only.
       .filter((e) => e.checkVisibility({ visibilityProperty: true }))
       // The mark is drawn (DucturaMark, 7. 12.), so a control without text is read by its accessible name.
       .map((e) => (e.textContent ?? "").replace(/\s+/g, " ").trim() || (e.getAttribute("aria-label") ?? "")));
-    const order = [/^Ductura/, /^Pisanje/, /^Kako vidi nastavnik/, /^Povijest$/, /^Prečaci$/, /^(Bijeli|Tamni) list$/, /^Predaja rada/];
+    const order = [/^Ductura/, /^Povijest$/, /^Prečaci$/, /^(Bijeli|Tamni) list$/, /^Pisanje/, /^Kako vidi nastavnik/, /^Predaja rada/];
     expect(names).toHaveLength(order.length);
     order.forEach((pattern, i) => expect(names[i]).toMatch(pattern));
     await expect(header.getByRole("button", { name: "Povijest", exact: true })).toHaveAttribute("title", "Povijest i usporedba");
