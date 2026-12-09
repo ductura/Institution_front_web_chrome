@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Card, DataTable, type DataTableColumn } from "@ductura/ui";
+import { Button, Card, DataTable, PageFrame, type DataTableColumn } from "@ductura/ui";
 import { useEffect, useState } from "react";
 
 import { useHost } from "../../context";
@@ -34,25 +34,25 @@ export default function ActionLogPage() {
 
   return (
     <section className="page" data-role={role ?? undefined} data-nf7="OA-3">
-      <h1>{t.title}</h1>
-      <p>{t.lead}</p>
-      {view.kind === "loading" && <Card title={t.entriesTitle} level={2} busy />}
-      {view.kind === "denied" && <Card title={t.entriesTitle} level={2} error={t.denied} />}
-      {view.kind === "unavailable" && (
-        <>
-          <Card title={t.entriesTitle} level={2} error={t.unavailable} />
-          <Button onClick={() => { setView({ kind: "loading" }); setAttempt((n) => n + 1); }}>{t.retry}</Button>
-        </>
-      )}
-      {view.kind === "ready" && (view.data.entries.length === 0
-        ? <Card title={t.emptyTitle} level={2} center empty={t.emptyBody} />
-        : (
-          <Card title={t.entriesTitle} level={2}>
-            <DataTable caption={t.table} columns={columns} rows={rowsOf(view.data.entries)} rowKey={(row) => row.id} empty="" />
-            {view.data.truncated && <p>{t.truncated.replace("{count}", String(view.data.entries.length))}</p>}
-            <p>{t.privacy}</p>
-          </Card>
-        ))}
+      <PageFrame title={t.title} lede={t.lead}>
+        {view.kind === "loading" && <Card title={t.entriesTitle} level={2} busy />}
+        {view.kind === "denied" && <Card title={t.entriesTitle} level={2} error={t.denied} />}
+        {view.kind === "unavailable" && (
+          <>
+            <Card title={t.entriesTitle} level={2} error={t.unavailable} />
+            <Button onClick={() => { setView({ kind: "loading" }); setAttempt((n) => n + 1); }}>{t.retry}</Button>
+          </>
+        )}
+        {view.kind === "ready" && (view.data.entries.length === 0
+          ? <Card title={t.emptyTitle} level={2} center empty={t.emptyBody} />
+          : (
+            <Card title={t.entriesTitle} level={2}>
+              <DataTable caption={t.table} columns={columns} rows={rowsOf(view.data.entries)} rowKey={(row) => row.id} empty="" />
+              {view.data.truncated && <p>{t.truncated.replace("{count}", String(view.data.entries.length))}</p>}
+              <p>{t.privacy}</p>
+            </Card>
+          ))}
+      </PageFrame>
     </section>
   );
 }

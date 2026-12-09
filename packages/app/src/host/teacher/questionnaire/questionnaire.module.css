@@ -12,9 +12,9 @@
   margin: 0 auto 12px;
   max-width: 60ch;
   padding: 14px 16px;
-  border-left: 3px solid var(--warn);
-  border-radius: 6px;
-  background: var(--well);
+  border: 1px solid var(--rule-2);
+  border-radius: var(--radius-control);
+  background: color-mix(in oklch, var(--ink) 4%, transparent);
   text-align: center;
 }
 .confirm p { margin: 0; }

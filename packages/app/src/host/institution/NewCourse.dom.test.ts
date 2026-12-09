@@ -78,6 +78,14 @@ async function show() {
   await settle();
 }
 const dialog = () => document.querySelector("dialog")!;
+// Daniel 9. 12.: beside courses of the year the form opens with one click on "Novi kolegij".
+async function openForm() {
+  const toggle = buttons(t.heading)[0]!;
+  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  expect(buttons(t.submit)).toHaveLength(0);
+  await click(toggle);
+  expect(toggle.getAttribute("aria-expanded")).toBe("true");
+}
 
 beforeEach(() => {
   calls = []; created = false; noYears = false;
@@ -97,6 +105,7 @@ afterEach(() => {
 describe("Novi kolegij", () => {
   it("checks the fields without a request, then creates the course and reads the year again", async () => {
     await show();
+    await openForm();
     await click(buttons(t.submit)[0]!);
     expect(writes()).toEqual([]);
     expect(text()).toContain(t.errors.nameRequired);
@@ -119,6 +128,7 @@ describe("Novi kolegij", () => {
   it("says a 409 and keeps the form and what was typed", async () => {
     post = () => refusal(409, "conflict");
     await show();
+    await openForm();
     await type(field("input", t.name), "Izmišljeni seminar");
     await pick(field("select", t.holder), T1);
     await click(buttons(t.submit)[0]!);
@@ -129,6 +139,7 @@ describe("Novi kolegij", () => {
 
   it("says a 422, a 403 and an ended sign-in, each with its own line", async () => {
     await show();
+    await openForm();
     await type(field("input", t.name), "Izmišljeni seminar");
     await pick(field("select", t.holder), T1);
     for (const [status, code, line] of [[422, "invalid_input", t.outcome.invalid], [403, "forbidden", t.outcome.forbidden], [401, "unauthorized", t.outcome.unauthorized]] as const) {
@@ -146,6 +157,8 @@ describe("ustanova bez akademske godine", () => {
     await show();
     expect(field<HTMLSelectElement>("select", t.holder).options).toHaveLength(3);
     expect(buttons(t.submit)[0]!.disabled).toBe(false);
+    // Without courses the form is the page's only work, so no click opens it.
+    expect(buttons(t.heading)).toHaveLength(0);
     expect(calls.some((c) => c.path.endsWith("/teachers"))).toBe(true);
   });
 });

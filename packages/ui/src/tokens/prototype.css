@@ -95,8 +95,6 @@
    * --error into the white sheet. Callers write var(--err-ink, var(--error)).
    */
   --err-weight: 400;
-  --err-bar: 0px;
-  --err-pad: 0px;
   --field-invalid-width: 1px;
 
   /*
@@ -170,8 +168,6 @@
   /* currentColor is resolved where it is used: the ink of the surface, shell or sheet. */
   --err-ink: currentColor;
   --err-weight: 600;
-  --err-bar: 3px;
-  --err-pad: 8px;
   --field-invalid: var(--warn);
   --field-invalid-width: 2px;
 }
@@ -500,8 +496,6 @@ textarea.input {
   color: var(--err-ink, var(--error));
   font-size: var(--fs-sm);
   font-weight: var(--err-weight);
-  border-left: var(--err-bar) solid var(--warn);
-  padding-left: var(--err-pad);
 }
 
 .ok {
@@ -706,13 +700,14 @@ textarea.input {
   display: grid;
   gap: var(--space-2);
   padding: var(--space-2h) var(--space-3h);
-  border-left: 3px solid var(--accent);
-  border-radius: var(--radius);
-  background: var(--well);
+  --tone: var(--accent);
+  border: 1px solid var(--rule-2);
+  border-radius: var(--radius-control);
+  background: color-mix(in oklch, var(--ink) 4%, transparent);
 }
 
 .banner.warn {
-  border-left-color: var(--warn);
+  --tone: var(--warn);
 }
 
 .opt {
@@ -942,8 +937,9 @@ textarea.input {
 
 .ed-sheet blockquote {
   margin: 12px 0 12px 24px;
-  padding-left: 14px;
-  border-left: 2px solid var(--rule);
+  padding: 6px 10px;
+  border-radius: var(--radius-control);
+  background: color-mix(in oklch, var(--ink) 5%, transparent);
   color: var(--ink-2);
 }
 

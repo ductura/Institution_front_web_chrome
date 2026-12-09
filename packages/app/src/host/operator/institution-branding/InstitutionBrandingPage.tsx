@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Card, FileInput, TextArea, TextField } from "@ductura/ui";
+import { Button, Card, FileInput, TextArea, TextField, PageFrame } from "@ductura/ui";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 
 import { useHost } from "../../context";
@@ -30,17 +30,17 @@ export default function InstitutionBrandingPage() {
 
   return (
     <section className="page" data-role={role ?? undefined}>
-      <h1>{t.title}</h1>
-      <p>{t.lead}</p>
-      {view.kind === "loading" && <Card title={t.formTitle} level={2} busy />}
-      {view.kind === "denied" && <Card title={t.formTitle} level={2} error={t.denied} />}
-      {view.kind === "unavailable" && (
-        <>
-          <Card title={t.formTitle} level={2} error={t.unavailable} />
-          <Button onClick={() => { setView({ kind: "loading" }); setAttempt((n) => n + 1); }}>{t.retry}</Button>
-        </>
-      )}
-      {view.kind === "ready" && <BrandingForm initial={view.branding} canEdit={role === "admin"} />}
+      <PageFrame title={t.title} lede={t.lead}>
+        {view.kind === "loading" && <Card title={t.formTitle} level={2} busy />}
+        {view.kind === "denied" && <Card title={t.formTitle} level={2} error={t.denied} />}
+        {view.kind === "unavailable" && (
+          <>
+            <Card title={t.formTitle} level={2} error={t.unavailable} />
+            <Button onClick={() => { setView({ kind: "loading" }); setAttempt((n) => n + 1); }}>{t.retry}</Button>
+          </>
+        )}
+        {view.kind === "ready" && <BrandingForm initial={view.branding} canEdit={role === "admin"} />}
+      </PageFrame>
     </section>
   );
 }
