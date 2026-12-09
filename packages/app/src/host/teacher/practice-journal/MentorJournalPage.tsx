@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { Button, Card, RouteLoading, Tag, TextArea, TextField } from "@ductura/ui";
+import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { Button, Card, PageFrame, PageState, RouteLoading, Tag, TaskCard, TaskCardList, TextArea, TextField } from "@ductura/ui";
 
 import { createApi, goToSignIn } from "@/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
@@ -11,7 +11,6 @@ import { useHost } from "../../context";
 import { useTeacherRead } from "../../pages";
 import { countText, groupByDate, correctedIds, placementState, signoffsNewestFirst, signedThroughOf, todayOf } from "../../student/practice-journal/model";
 import { DeniedState, LoadAlert } from "../../states/States";
-import { TeacherPage } from "../shell/TeacherPage";
 import { mentorJournalText as t } from "./messages.hr";
 import { checkSign, placementRows, studentIndex, suggestedThrough, waitingFor, type SignError } from "./model";
 import { OpenPlacementForm } from "./OpenPlacementForm";
@@ -46,16 +45,17 @@ export default function MentorJournalPage({ works = worksCall, call = defaultCal
   if (read?.kind === "notTeacher") {
     return <DeniedState title={t.deniedTitle} backLabel={t.backToOwn} backHref={appHref(base, "/nastavnik")} />;
   }
-  return (
-    <>
-    <p><a href={appHref(base, "/nastavnik/mentorstva")}><span aria-hidden="true">← </span>{t.backToMentorships}</a></p>
-    <TeacherPage title={t.title} lead={t.lead} loading={t.loading} read={read} retry={retry}
-      unavailable={t.unavailable} retryLabel={t.retry}
-      ready={(list) => (
-        <Journals works={list} call={call} now={now} base={base} />
-      )} />
-    </>
-  );
+  const backLink = { href: appHref(base, "/nastavnik/mentorstva"), label: t.backToMentorships };
+  const frame = (children: ReactNode) => <PageFrame title={t.title} lede={t.lead} back={backLink}>{children}</PageFrame>;
+  if (read === null || read.kind === "signedOut") return frame(<PageState kind="loading" label={t.loading} />);
+  if (read.kind === "unavailable") {
+    return frame(
+      <Card level={2} title={t.title}>
+        <LoadAlert body={t.unavailable} retry={{ label: t.retry, onRetry: retry }} />
+      </Card>,
+    );
+  }
+  return frame(<Journals works={read.value} call={call} now={now} base={base} />);
 }
 
 function Journals({ works, call, now, base }: { works: readonly MentoredWork[]; call: () => Api; now: () => Date; base: string }) {
@@ -107,24 +107,26 @@ function Journals({ works, call, now, base }: { works: readonly MentoredWork[]; 
     list = (
       <Card level={2} title={t.placementsTitle}>
         {rows.length === 0 ? <p>{t.noPlacements}</p> : (
-          <ul>
+          <TaskCardList>
             {rows.map(({ placement: p, student }) => (
-              <li key={p.placementId} data-testid="placement">
-                <strong>{student ?? t.unnamedStudent}</strong>, {p.organisationName}{" "}
-                <Tag tone={placementState(p, today) === "active" ? "accent" : "neutral"}>{t.state[placementState(p, today)]}</Tag>{" "}
-                <Tag>{countText(p.entryCount, t.entryCount)}</Tag>{" "}
-                <Tag tone={p.signedThrough === null ? "neutral" : "accent"}>
-                  {p.signedThrough === null ? t.notSigned : t.signedThrough.replace("{date}", formatDateHr(p.signedThrough))}
-                </Tag>
-                <br />
-                <span>{t.period.replace("{from}", formatDateHr(p.startsOn)).replace("{to}", formatDateHr(p.endsOn))}</span>{" "}
-                {p.placementId === selected ? <span>{t.current}</span> : (
+              <TaskCard key={p.placementId} as="li" marks={{ "data-testid": "placement" }}
+                title={`${student ?? t.unnamedStudent}, ${p.organisationName}`}
+                meta={(
+                  <>
+                    <Tag tone={placementState(p, today) === "active" ? "accent" : "neutral"}>{t.state[placementState(p, today)]}</Tag>{" "}
+                    <Tag>{countText(p.entryCount, t.entryCount)}</Tag>{" "}
+                    <Tag tone={p.signedThrough === null ? "neutral" : "accent"}>
+                      {p.signedThrough === null ? t.notSigned : t.signedThrough.replace("{date}", formatDateHr(p.signedThrough))}
+                    </Tag>{" "}
+                    <span>{t.period.replace("{from}", formatDateHr(p.startsOn)).replace("{to}", formatDateHr(p.endsOn))}</span>
+                  </>
+                )}
+                action={p.placementId === selected ? <span>{t.current}</span> : (
                   <Button tone="quiet" aria-label={t.openAria.replace("{student}", student ?? t.unnamedStudent).replace("{organisation}", p.organisationName)}
                     onClick={() => setSelected(p.placementId)}>{t.open}</Button>
-                )}
-              </li>
+                )} />
             ))}
-          </ul>
+          </TaskCardList>
         )}
       </Card>
     );
@@ -204,7 +206,6 @@ function PlacementJournal({ placement, call, here, onChanged }: { placement: Pla
 
   return (
     <>
-      {note !== null && (note.tone === "alert" ? <p role="alert">{note.text}</p> : <p role="status">{note.text}</p>)}
       <Card level={2} title={t.entriesTitle}>
         {entries.length === 0 ? <p>{t.noEntries}</p> : (
           <>
@@ -212,19 +213,22 @@ function PlacementJournal({ placement, call, here, onChanged }: { placement: Pla
             {groupByDate(entries).map((day) => (
               <section key={day.date} aria-label={formatDateHr(day.date)}>
                 <h3>{formatDateHr(day.date)}</h3>
-                <ul>
+                <TaskCardList>
                   {day.entries.map((entry) => (
-                    <li key={entry.entryId} data-testid="entry">
-                      <strong>{t.hours.replace("{h}", String(entry.hours).replace(".", ","))}</strong>{" "}
-                      <Tag tone={waitingIds.has(entry.entryId) ? "neutral" : "accent"}>{waitingIds.has(entry.entryId) ? t.unsignedMark : t.signedMark}</Tag>{" "}
-                      {corrected.has(entry.entryId) && <Tag tone="warn">{t.corrected}</Tag>}
-                      {entry.correctsEntryId !== null && (
-                        <><br /><em>{t.correction.replace("{date}", formatDateHr(entries.find((e) => e.entryId === entry.correctsEntryId)?.date ?? entry.date))}</em></>
+                    <TaskCard key={entry.entryId} as="li" marks={{ "data-testid": "entry" }}
+                      title={t.hours.replace("{h}", String(entry.hours).replace(".", ","))}
+                      meta={(
+                        <>
+                          <Tag tone={waitingIds.has(entry.entryId) ? "neutral" : "accent"}>{waitingIds.has(entry.entryId) ? t.unsignedMark : t.signedMark}</Tag>{" "}
+                          {corrected.has(entry.entryId) && <Tag tone="warn">{t.corrected}</Tag>}
+                          {entry.correctsEntryId !== null && (
+                            <>{" "}<em>{t.correction.replace("{date}", formatDateHr(entries.find((e) => e.entryId === entry.correctsEntryId)?.date ?? entry.date))}</em></>
+                          )}
+                        </>
                       )}
-                      <p>{entry.text}</p>
-                    </li>
+                      foot={<p>{entry.text}</p>} />
                   ))}
-                </ul>
+                </TaskCardList>
               </section>
             ))}
             {signedThroughOf(signoffs) !== null && <p>{t.signedThrough.replace("{date}", formatDateHr(signedThroughOf(signoffs)!))}</p>}
@@ -233,6 +237,7 @@ function PlacementJournal({ placement, call, here, onChanged }: { placement: Pla
       </Card>
       <Card level={2} title={t.signoffTitle}>
         <p>{t.signoffLead}</p>
+        {note !== null && (note.tone === "alert" ? <p role="alert">{note.text}</p> : <p role="status">{note.text}</p>)}
         <form onSubmit={(event) => void send(event)} noValidate>
           {error?.field === "form" && <p role="alert">{t.signErrors[error.error]}</p>}
           <TextField label={t.fieldThrough} type="date" busy={busy} value={throughValue} error={fieldError("throughDate")}
@@ -244,17 +249,16 @@ function PlacementJournal({ placement, call, here, onChanged }: { placement: Pla
       </Card>
       <Card level={2} title={t.signoffsTitle}>
         {history.length === 0 ? <p>{t.noSignoffs}</p> : (
-          <ul>
+          <TaskCardList>
             {history.map((s) => (
-              <li key={s.signoffId} data-testid="signoff">
-                {t.signoffLine
+              <TaskCard key={s.signoffId} as="li" marks={{ "data-testid": "signoff" }}
+                title={t.signoffLine
                   .replace("{mentor}", `${s.mentor.givenName} ${s.mentor.familyName}`.trim() || t.mentorUnnamed)
                   .replace("{date}", formatDateHr(s.throughDate)).replace("{signedAt}", formatDateTimeHr(s.signedAt))}
-                {s.comment !== null && <><br /><span>{t.signoffComment.replace("{comment}", s.comment)}</span></>}
-                <br /><span>{t.signoffCount.replace("{n}", String(s.entryCount))}</span>
-              </li>
+                meta={t.signoffCount.replace("{n}", String(s.entryCount))}
+                foot={s.comment !== null ? <p>{t.signoffComment.replace("{comment}", s.comment)}</p> : undefined} />
             ))}
-          </ul>
+          </TaskCardList>
         )}
         <p>{t.privateNote}</p>
       </Card>
