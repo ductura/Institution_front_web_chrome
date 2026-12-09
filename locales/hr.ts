@@ -85,6 +85,7 @@ export const hr = {
       securityKey: "Sigurnosni ključ",
       systemHealth: "Stanje sustava",
       liveSessions: "Aktivne sesije",
+      operatorGuide: "Upute",
     },
     role: { teacher: "Nastavnik", student: "Student", admin: "Administrator" },
     demoNote: "Nijedan stvarni osobni podatak.",
