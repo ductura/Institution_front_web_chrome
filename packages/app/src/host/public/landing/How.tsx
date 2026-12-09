@@ -1,12 +1,12 @@
 "use client";
 
-import { memo, useEffect, useRef, type CSSProperties } from "react";
+import { memo, useEffect, useRef } from "react";
 import { getStroke, type StrokeOptions } from "perfect-freehand";
 import rough from "roughjs";
-import { annotate, annotationGroup } from "rough-notation";
 
 import { DEFAULT_INTERFACE_LOCALE, messagesFor, type InterfaceLocale } from "../../../../../../src/lib/i18n/locale";
 
+import { annotate, annotationGroup } from "./annotate";
 import { HOW_SAMPLE } from "./howSample";
 import { HOW_SAMPLE_EN } from "./howSample.en";
 import {
@@ -52,12 +52,14 @@ const dayX = (m: number, d: number) => (m + (d - 0.5) / MONTH_DAYS[m]!) * 250;
 const PIN_SESSION = [0, 6, 15, 23, 29];
 const VER_SUBMITTED = 41;
 // Set by eye on the Croatian curve; another language moves y with its marks (a third of the curve's units).
+// x and the Croatian y are --x and --y of .at1 to .at5 in How.module.css (no inline style, for the CSP);
+// start() sets y for another language.
 const PIN_STYLE_HR = [
-  { x: 2.2, y: 96, c: h.upRight },
-  { x: 34.9, y: 79, c: h.left },
-  { x: 63.3, y: 64.2, c: h.down },
-  { x: 87.9, y: 31, c: h.left },
-  { x: 93.7, y: 20.7, c: h.upLeft },
+  { y: 96, c: h.upRight, at: h.at1 },
+  { y: 79, c: h.left, at: h.at2 },
+  { y: 64.2, c: h.down, at: h.at3 },
+  { y: 31, c: h.left, at: h.at4 },
+  { y: 20.7, c: h.upLeft, at: h.at5 },
 ];
 const STATIC_PATH_HR =
   "M10 290L20.2 290 25.5 285.5 68.5 285.5 74.4 279.5 116.9 279.5 122.1 277 173.4 277 179.7 267.5 229.8 267.5 235.8 258.8 287.5 258.8 294.2 247.6 345.8 247.6 348.8 243.9 348.8 226.4 351.5 222.6 395.8 222.6 402.3 213.9 445.8 213.9 452 206.4 470.8 206.4 477.8 195.2 495.8 195.2 501.8 190.2 512.1 190.2 518.8 184 544.4 184 550.7 176.5 568.5 176.5 575.7 165.3 600.8 165.3 606.8 160.3 625 160.3 627.7 156.5 632.7 192.7 657.3 192.7 663.6 182.7 770.2 182.7 776.2 175.3 802.4 175.3 809.4 162.8 818.5 162.8 825.2 152.8 834.7 152.8 842 140.3 850.8 140.3 857.1 131.6 858.9 131.6 866.9 117.9 879.3 92.9 883.1 92.9 890.1 85.4 891.1 85.4 897.1 80.5 907.3 80.5 913.9 74.2 915.3 74.2 921 70.5 923.4 70.5 929.7 65.5 931.5 65.5 937 62 975 62";
@@ -195,7 +197,9 @@ const mmss = (ms: number) => {
 const NS = "http://www.w3.org/2000/svg";
 export const el = (n: string, a: Record<string, string | number> = {}, host?: Element) => {
   const e = document.createElementNS(NS, n);
-  for (const k in a) e.setAttribute(k, String(a[k]));
+  // A style goes through the CSSOM: the page policy (style-src 'self') blocks a style attribute.
+  for (const k in a) if (k === "style") (e as SVGElement).style.cssText = String(a[k]);
+  else e.setAttribute(k, String(a[k]));
   if (host) host.appendChild(e);
   return e;
 };
@@ -378,8 +382,7 @@ export const How = memo(function How({ locale = DEFAULT_INTERFACE_LOCALE }: { lo
             {t.pins.map((pin, k) => (
               <div
                 key={pin.name}
-                className={`${h.pin} ${PIN_STYLE[k]!.c}`}
-                style={{ "--x": PIN_STYLE[k]!.x, "--y": PIN_STYLE[k]!.y } as CSSProperties}
+                className={`${h.pin} ${PIN_STYLE[k]!.c} ${PIN_STYLE[k]!.at}`}
                 aria-hidden="true"
               >
                 <b>{k + 1}</b>
@@ -534,7 +537,7 @@ export const How = memo(function How({ locale = DEFAULT_INTERFACE_LOCALE }: { lo
 /** The graphite filter of the concept (proba 01), unchanged; also drawn under the teacher's curve (PRIKAZ-RADA-GRAF). */
 export function GraphiteFilter() {
   return (
-    <svg width="0" height="0" style={{ position: "absolute" }} aria-hidden="true">
+    <svg width="0" height="0" className={h.graphiteDefs} aria-hidden="true">
       <defs>
         <filter id={GRAPHITE} x="-5%" y="-5%" width="110%" height="110%">
           <feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves={2} seed={3} result="sum" />
@@ -647,6 +650,8 @@ function start(root: HTMLElement, m: Model): () => void {
   const canvas = $("canvas");
   const svg = canvas.querySelector("svg")!;
   const pins = all(cls(h.pin!), canvas);
+  // The CSS holds the Croatian y; another language's marks move the pins until the chart draws.
+  if (m !== model("hr")) pins.forEach((pin, k) => pin.style.setProperty("--y", String(m.PIN_STYLE[k]!.y)));
   const counter = $("words");
   const caption = $("caption");
   type G = {
@@ -976,7 +981,7 @@ function start(root: HTMLElement, m: Model): () => void {
       const kl = [fresh && h.fresh, z && history && h.zl, deleted && h.deleted, (fresh || deleted) && h.enter]
         .filter(Boolean)
         .join(" ");
-      const at = `${kl ? ` class="${kl}"` : ""}${fresh || deleted ? ` style="--n:${n++}"` : ""}`;
+      const at = `${kl ? ` class="${kl}"` : ""}${fresh || deleted ? ` data-n="${n++}"` : ""}`;
       let note = "";
       if (history && z && firstPasted) {
         note = `<span class="${h.note}">${fill(t.pastedNote, { d: date(from), n: share(from).pasted })}</span>`;
@@ -1122,13 +1127,17 @@ function start(root: HTMLElement, m: Model): () => void {
       const head = (k: keyof typeof ICONS, title: string) => `<span class="${p.heading}">${icon(k)}${title}</span>`;
       side.innerHTML = `<section><h4>${head("pencil", t.origin)}${z ? `<span class="${h.liveTag}"><i class="${h.liveDot}" aria-hidden="true"></i>${t.live}</span>` : `<span>${date(i)}</span>`}</h4>
       <div class="${p.big} ${h.big}"><b>${pct} %</b><span>${t.typedIn}</span></div>
-      <div class="${p.ratio}" aria-hidden="true"><i style="width:${pct}%"></i><i style="width:${100 - pct}%"></i></div>
+      <div class="${p.ratio}" aria-hidden="true"><i></i><i></i></div>
       <dl class="${p.legend}"><div><dt><i></i>${t.typed}</dt><dd>${fill(t.words, { n: typed })}</dd></div><div><dt><i class="${p.pasted}"></i>${t.inserted}</dt><dd>${fill(t.words, { n: um })}</dd></div><div><dt><i class="${p.versions}"></i>${t.sessions}</dt><dd>${ses}, ${duration(min)}</dd></div></dl></section>
       <section><h4>${head("clock", z ? t.thisSession : t.thatSession)}<span>${z ? t.now : fill(t.ofN, { i: i + 1, n: N })}</span></h4>
       <dl class="${p.legend} ${p.plain}">${rows.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}${a === t.duration ? "" : ` ${t.wordsWord}`}</dd></div>`).join("")}</dl></section>
       <section><h4>${head("paste", t.inserts)}<span>${ume.length}</span></h4>${insertsHtml(ume)}</section>
       ${z ? `<section><h4>${head("list", t.happening)}</h4>${feed.length ? `<ol class="${h.feed}">${feed.slice(-8).reverse().map((e) => `<li class="${[e.kind === "pasted" ? h.feedPasted : e.kind === "deleted" ? h.feedDeleted : "", e.fresh ? h.recent : ""].filter(Boolean).join(" ")}"><time>${clock(e.t)}</time><span>${e.kind === "pasted" ? fill(t.feedPasted, { n: `<b>${e.n}</b>`, k: e.k ?? "" }) : e.kind === "deleted" ? fill(t.feedDeleted, { n: `<b>−${e.n}</b>` }) : fill(t.feedTyped, { n: `<b>+${e.n}</b>` })}${e.where ? `<small>${esc(e.where)}</small>` : ""}</span></li>`).join("")}</ol>` : `<p class="${p.none} ${h.none}">${t.feedEmpty}</p>`}</section>` : ""}
       <section><h4>${head("send", t.submission)}</h4>${z || i === N - 1 ? `<dl class="${p.legend} ${p.plain}"><div><dt>${t.submittedLabel}</dt><dd>${t.submittedAt}</dd></div><div><dt>${t.version}</dt><dd>${VER_SUBMITTED}</dd></div></dl>${z && changed ? `<p class="${h.after}">${fill(t.changedAfter, { n: ver })}</p>` : ""}` : `<p class="${p.none} ${h.none}">${t.notSubmitted}</p>`}</section>`;
+      // The bar's two shares, through the CSSOM: the page policy blocks a style attribute in the markup.
+      const [typedBar, pastedBar] = all(`${cls(p.ratio!)} > i`, side);
+      typedBar!.style.width = `${pct}%`;
+      pastedBar!.style.width = `${100 - pct}%`;
       feed.forEach((e) => (e.fresh = false));
     };
     side.addEventListener(
@@ -1209,6 +1218,8 @@ function start(root: HTMLElement, m: Model): () => void {
         page.innerHTML =
           html +
           `<p class="${h.end}">${i === N - 1 ? fill(t.sheetSubmitted, { v: VER_SUBMITTED }) : ""}${fill(t.sheetWords, { n: day(i).w })}${n ? t.sheetChanged : ""}</p>`;
+        // The order of the entrance, through the CSSOM: the page policy blocks a style attribute in the markup.
+        all<HTMLElement>("[data-n]", page).forEach((e) => e.style.setProperty("--n", e.dataset.n!));
       }
       seal.textContent = isLive() ? t.teacherView : t.readOnly;
     };
