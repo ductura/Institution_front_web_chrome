@@ -89,7 +89,12 @@ test('INT-05: administrator izrađuje kolegij, postavlja profil provjera, a nosi
 
       // The form of the host (FUN-KOPIJA-WEB-ADMIN): its own texts, not the old catalogue's.
       const form = newCourseMessages;
-      await expect(page.getByRole('heading', { name: form.heading, exact: true })).toBeVisible();
+      // Daniel 9. 12.: beside courses of the year the form opens with one click; a year without courses shows it at once.
+      const heading = page.getByRole('heading', { name: form.heading, exact: true });
+      const toggle = page.getByRole('button', { name: form.heading, exact: true });
+      await expect(heading.or(toggle)).toBeVisible();
+      if (await toggle.isVisible()) await toggle.click();
+      await expect(heading).toBeVisible();
       await page.getByLabel(form.name, { exact: true }).fill(courseName);
       const academicYear = await page.getByLabel(form.academicYear, { exact: true }).inputValue();
       expect(academicYear).toMatch(/^\d{4}\/\d{4}$/);

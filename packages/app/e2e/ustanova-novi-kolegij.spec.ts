@@ -43,6 +43,20 @@ async function fakeServer(page: Page, role: string, fake: Fake) {
   });
 }
 
+// Beside courses of the year the form is closed until one click on "Novi kolegij".
+async function openForm(page: Page) {
+  const toggle = page.getByRole("button", { name: "Novi kolegij", exact: true });
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByRole("button", { name: "Izradi kolegij" })).toHaveCount(0);
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+}
+
+async function openTeamAndForm(page: Page) {
+  await page.getByText("Tim i grupe", { exact: true }).click();
+  await openForm(page);
+}
+
 const serious = async (page: Page) => (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze())
   .violations.filter((v) => v.impact === "serious" || v.impact === "critical");
 
@@ -52,6 +66,8 @@ for (const width of [320, 390, 1280]) {
     const fake: Fake = { posts: [], made: false };
     await fakeServer(page, "institution_admin", fake);
     await page.goto("/aplikacija/ustanova/kolegiji");
+    // Daniel 9. 12.: the groups open under "Tim i grupe" and the form under "Novi kolegij", each with one click.
+    await openTeamAndForm(page);
 
     for (const name of ["Nositelj kolegija", "Nastavnik grupe: Grupa A"]) {
       const field = page.getByRole("combobox", { name, exact: true });
@@ -116,6 +132,7 @@ test("a new course is made from the form, and the same name with other content i
   const fake: Fake = { posts: [], made: false, reply: { status: 409, body: { error: "conflict", code: "conflict", messageKey: "errors.conflict", status: 409 } } };
   await fakeServer(page, "institution_admin", fake);
   await page.goto("/aplikacija/ustanova/kolegiji");
+  await openForm(page);
   const card = page.getByRole("region", { name: "Novi kolegij" }).or(page.locator("section", { has: page.getByRole("heading", { name: "Novi kolegij" }) })).first();
   await card.getByLabel("Naziv kolegija").fill("Drugi izmišljeni kolegij");
   await card.getByLabel("Nositelj kolegija").selectOption(T2);
@@ -140,6 +157,7 @@ test("a form fault stops before any request, beside its field", async ({ page })
   const fake: Fake = { posts: [], made: false };
   await fakeServer(page, "institution_admin", fake);
   await page.goto("/aplikacija/ustanova/kolegiji");
+  await openForm(page);
   await page.getByRole("button", { name: "Izradi kolegij" }).click();
   await expect(page.getByText("Upišite naziv kolegija.")).toBeVisible();
   await expect(page.getByText("Odaberite nositelja kolegija.")).toBeVisible();

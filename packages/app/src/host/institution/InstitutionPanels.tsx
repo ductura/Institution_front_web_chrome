@@ -337,6 +337,7 @@ export function CoursesPanel({ here }: { here?: string } = {}) {
   });
   const [change, setChange] = useState<{ ok: boolean; text: string } | null>(null);
   const [next, setNext] = useState<{ name: string; fields: NewCourseFields } | null>(null);
+  const [adding, setAdding] = useState(false);
   const report = useCallback((outcome: GroupOutcome, done: string) => {
     setChange({ ok: outcome === "ok", text: groupLine(outcome, done) });
     // Whatever the answer, the list is read again: an unknown outcome is settled by what the server holds.
@@ -395,10 +396,12 @@ export function CoursesPanel({ here }: { here?: string } = {}) {
           <KeyValueList items={[
             { id: "holder", label: t.holder, value: course.holder === null ? t.noHolder : displayName(course.holder.name, unnamed) },
           ]} />
-          <Button tone="secondary" size="small" onClick={() => {
-            const fields = nextYearFields(course, year);
-            if (fields !== null) setNext({ name: course.name, fields });
-          }}>{nc.nextYear.action}</Button>
+          <div className={styles.acts}>
+            <Button tone="secondary" size="small" onClick={() => {
+              const fields = nextYearFields(course, year);
+              if (fields !== null) setNext({ name: course.name, fields });
+            }}>{nc.nextYear.action}</Button>
+          </div>
           {/* Daniel 9. 12.: a compact card; the team, the groups and their tools open under it. */}
           <details className={styles.more}>
             <summary aria-label={`${h.courseMore}, ${course.name}`}>{h.courseMore}</summary>
@@ -419,7 +422,13 @@ export function CoursesPanel({ here }: { here?: string } = {}) {
           </details>
         </Card>
       ))}
-      {tools}
+      {/* Daniel 9. 12.: the form opens with one click; a year without courses shows it at once. */}
+      {courses.length === 0 ? tools : <>
+        <div className={styles.acts}>
+          <Button tone="secondary" aria-expanded={adding} onClick={() => setAdding((open) => !open)}>{nc.heading}</Button>
+        </div>
+        {adding ? tools : null}
+      </>}
       {next === null ? null : (
         <NextYearDialog key={`${next.name}-${next.fields.academicYear}`} courseName={next.name} fields={next.fields} knownYears={years}
           teachers={teachers} unnamed={unnamed} onCreated={created} onEnded={ended} onClose={() => setNext(null)} />

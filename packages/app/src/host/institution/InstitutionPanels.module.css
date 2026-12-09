@@ -14,3 +14,10 @@
 .more[open] {
   gap: var(--space-3);
 }
+
+/* A button of the card keeps the width of its text instead of the card's. */
+.acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
