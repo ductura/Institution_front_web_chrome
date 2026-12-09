@@ -28,7 +28,7 @@ import { sha256WebCrypto } from "../../packages/editor-core/src/document/forensi
 import { browserTransport, createApi, type ProtocolVersion } from "./api";
 import { buildReplayPlayer, type ReplayPlayer, type ReplayRecord } from "./replay-record/replay-player";
 import type { ReplayResolution } from "./replay-record/replay-timeline";
-import { createBrowserReplayStepsV1, createBrowserReplayStepsV3 } from "./replay-record/replay-steps";
+import { createBrowserReplayStepsV1, createBrowserReplayStepsV3, createBrowserReplayStepsV4 } from "./replay-record/replay-steps";
 import type { ReplayStepReplayer } from "./replay-record/replay-timeline";
 
 const REPLAY_PROTOCOL = "1" satisfies ProtocolVersion;
@@ -293,6 +293,7 @@ export async function fetchReplayRecord(
 const STEP_REPLAYERS: Readonly<Record<string, () => ReplayStepReplayer<unknown>>> = {
   "ductus-edit-steps-v1": createBrowserReplayStepsV1 as () => ReplayStepReplayer<unknown>,
   "ductus-edit-steps-v3": createBrowserReplayStepsV3 as () => ReplayStepReplayer<unknown>,
+  "ductus-edit-steps-v4": createBrowserReplayStepsV4 as () => ReplayStepReplayer<unknown>,
 };
 
 /**
