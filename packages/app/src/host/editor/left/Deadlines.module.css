@@ -1,0 +1,14 @@
+/* ED-PANEL-ROKOVI: "Rokovi" reads as one quiet column on the section's 8px inset, like "Povijest dokumenta":
+   small sans subheads, one size of text, a term's name on its own line and its state and source under it. */
+.deadlines { gap: 12px; padding-inline: 8px; font-family: var(--ff-ui); font-size: 13px; line-height: 1.4; }
+.deadlines p { margin: 0; }
+.deadlines h3 { margin: 4px 0 0; font: 600 12px/1.3 var(--ff-ui); letter-spacing: .04em; text-transform: uppercase; color: var(--ink-3, var(--ink)); }
+.deadlines [data-faculty-exam-terms] { display: flex; flex-direction: column; gap: 6px; }
+.deadlines [data-faculty-exam-terms] > ul > li,
+.deadlines [data-mentor-dates] li { display: flex; flex-direction: column; gap: 2px; padding-block: 6px; border-block-start: 1px solid var(--rule, rgba(0, 0, 0, 0.12)); }
+.deadlines [data-mentor-dates] { display: flex; flex-direction: column; gap: 4px; }
+.deadlines [data-written-window] { display: flex; flex-direction: column; gap: 0; padding-block: 2px; }
+.name { font-weight: 600; }
+.meta { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 8px; color: var(--ink-soft, var(--ink)); font-size: 12px; }
+.sub { margin: 4px 0 0; font: 600 12px/1.3 var(--ff-ui); color: var(--ink-soft, var(--ink)); }
+.note {color: var(--ink-soft, var(--ink)); font-size: 12px; }
