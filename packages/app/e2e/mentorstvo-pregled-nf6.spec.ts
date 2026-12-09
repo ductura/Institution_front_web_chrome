@@ -77,7 +77,9 @@ test("when the reads fail the works list stays and the card says so with a retry
   await expect(page.getByTestId("mentored-work")).toHaveCount(3);
   await expect(page.getByText(o.unavailable)).toBeVisible();
   await expect(page.getByTestId("my-students").getByRole("button", { name: o.retry })).toBeVisible();
-  await expect(page.getByTestId("my-students").getByRole("list")).toHaveCount(0);
+  // No overview cards; the plain works list stands in for them inside the card, each work once.
+  await expect(page.getByTestId("my-students").getByRole("list", { name: o.caption })).toHaveCount(0);
+  await expect(page.getByTestId("my-students").getByTestId("mentored-work")).toHaveCount(3);
 });
 
 test("the student sees the same timeline for an approved mentorship (MK-13); axe in both themes (MK-15)", async ({ page }, info) => {

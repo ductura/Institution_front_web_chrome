@@ -213,7 +213,8 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
         <section className={replayStyles.card} aria-labelledby="replay-history">
           <h2 id="replay-history" className={replayStyles.cardTitle}>{shownOrdinal === null ? t.historyTitleDeleted : fill(t.historyTitle, { k: shownOrdinal })}</h2>
           {rows.length === 0 ? <p className={replayStyles.meta}>{t.historyNone}</p> : (
-            <div className={replayStyles.tableWrap}>
+            // Scrolls sideways on a narrow screen, so it takes keyboard focus (WCAG 2.1.1).
+            <div className={replayStyles.tableWrap} tabIndex={0} role="region" aria-labelledby="replay-history">
               <table className={replayStyles.table}>
                 <thead><tr><th scope="col">{t.historyVersion}</th><th scope="col">{t.historyReplaced}</th><th scope="col">{t.historyOrigin}</th></tr></thead>
                 <tbody>{rows.map((row, i) => row.row === "gap"
