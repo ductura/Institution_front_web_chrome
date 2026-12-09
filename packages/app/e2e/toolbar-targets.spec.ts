@@ -242,6 +242,7 @@ test("the wide toolbar uses the prototype groups, colours and real writing comma
 
   await surface.getByRole("button", { name: /^Prikaz\b/u }).click();
   await page.getByRole("menuitem", { name: /Svijetla/u }).click();
-  await expect(row).toHaveCSS("background-color", "rgb(250, 249, 246)");
+  // ED-DIZ (alatna traka): the light glass is the same paper colour, a little see-through.
+  await expect(row).toHaveCSS("background-color", /rgba?\(250, 249, 246|srgb 0\.98039\d* 0\.97647\d* 0\.96470\d*/);
   await row.screenshot({ path: testInfo.outputPath("traka-svijetla.png") });
 });
