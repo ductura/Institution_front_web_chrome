@@ -334,6 +334,8 @@ function Menu({ label, tool, items, onSelect, quick }: {
   );
 }
 
+const TYPING_EVENTS = new Set(["beforeinput", "input", "keydown", "keypress", "textInput", "compositionend"]);
+
 /** The editor's state, read again on every transaction and kept when nothing changed (the host has no @tiptap/react). */
 function useEditorSnapshot(editor: Editor | null) {
   const snapshot = () => ({
@@ -353,8 +355,18 @@ function useEditorSnapshot(editor: Editor | null) {
     };
     read();
     if (!editor || editor.isDestroyed) return;
-    editor.on("transaction", read);
-    return () => { editor.off("transaction", read); };
+    // While typing, the toolbar is read in the frame after the letter, once a frame (PERF-11): out of the key's task.
+    let frame: number | null = null;
+    const onTransaction = () => {
+      const event = typeof window === "undefined" ? undefined : window.event;
+      if (event && TYPING_EVENTS.has(event.type) && typeof requestAnimationFrame === "function") {
+        if (frame === null) frame = requestAnimationFrame(() => { frame = null; if (!editor.isDestroyed) read(); });
+        return;
+      }
+      read();
+    };
+    editor.on("transaction", onTransaction);
+    return () => { editor.off("transaction", onTransaction); if (frame !== null) cancelAnimationFrame(frame); };
   }, [editor]);
   return state;
 }

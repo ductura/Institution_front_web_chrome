@@ -84,13 +84,23 @@ export function sentenceStarts(doc: ReviewDoc, scope: PregledScope): SentenceSta
   return strongest([...seen.values()], STARTS_MIN, STARTS_SHOWN);
 }
 
+// The long words of a block, kept per text: between two pauses in typing only one block changes (PERF-11).
+const LONG_WORDS_MAX = 20_000;
+const longWordsOf = new Map<string, readonly string[]>();
+function longWords(text: string): readonly string[] {
+  const known = longWordsOf.get(text);
+  if (known) return known;
+  const words = [...text.matchAll(/\p{L}{5,}/gu)].map((m) => m[0].toLocaleLowerCase("hr")).filter((w) => !STOP.has(w));
+  if (longWordsOf.size >= LONG_WORDS_MAX) longWordsOf.clear();
+  longWordsOf.set(text, words);
+  return words;
+}
+
 /** Words of five letters or more (counted by their first six letters) used six times or more, at most twelve. */
 export function repeatedWords(doc: ReviewDoc, scope: PregledScope): RepeatedWord[] {
   const seen = new Map<string, { word: string; key: string; count: number }>();
   for (const block of textBlocksIn(doc, scope)) {
-    for (const m of block.text.matchAll(/\p{L}{5,}/gu)) {
-      const w = m[0].toLocaleLowerCase("hr");
-      if (STOP.has(w)) continue;
+    for (const w of longWords(block.text)) {
       const key = w.slice(0, WORD_KEY);
       const o = seen.get(key) ?? { word: w, key, count: 0 };
       o.count += 1;

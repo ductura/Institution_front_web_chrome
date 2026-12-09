@@ -57,7 +57,7 @@ export function marksForClick(at: Place[]): Place[] {
   return at.length > 0 && at.every((p) => p.level === 3) ? [] : at;
 }
 
-const KEY = new PluginKey("ductusMarks");
+const KEY = new PluginKey<MarksState>("ductusMarks");
 const CLASS: Partial<Record<MarkKind, string>> = { hole: styles.hole, plain: styles.plain, need: styles.need };
 
 type Editor = NonNullable<ReturnType<typeof useLocalEditor>>;
@@ -67,20 +67,46 @@ function commentRanges(editor: Editor): { from: number; to: number }[] {
   return set ? set.find().map((d) => ({ from: d.from, to: d.to })) : [];
 }
 
+/** Quiet time after the last text change before the marks are found again (as the hints, PERF-11). */
+export const MARKS_RECOMPUTE_MS = 300;
+const REFRESH = "ductusMarksRefresh";
+type MarksState = { set: DecorationSet; stale: boolean };
+
+function drawMarks(doc: PmNode): MarksState {
+  const decos = allPlaces(doc, []).flatMap((p) => (CLASS[p.kind] ? [Decoration.inline(p.from, p.to, { class: CLASS[p.kind]!, "data-mark": p.kind })] : []));
+  return { set: DecorationSet.create(doc, decos), stale: false };
+}
+
 function marksPlugin() {
-  // The marks follow the text alone: a move of the cursor draws the same set (PERF-9).
-  const drawn = new WeakMap<PmNode, DecorationSet>();
-  return new Plugin({
+  // The marks follow the text alone: a move of the cursor draws the same set (PERF-9). A typed key only maps them
+  // through the change; the whole text is read again once typing pauses (PERF-11).
+  return new Plugin<MarksState>({
     key: KEY,
-    props: {
-      decorations(state) {
-        const known = drawn.get(state.doc);
-        if (known) return known;
-        const decos = allPlaces(state.doc, []).flatMap((p) => (CLASS[p.kind] ? [Decoration.inline(p.from, p.to, { class: CLASS[p.kind]!, "data-mark": p.kind })] : []));
-        const set = DecorationSet.create(state.doc, decos);
-        drawn.set(state.doc, set);
-        return set;
+    state: {
+      init: (_, state) => drawMarks(state.doc),
+      apply: (tr, value, _old, state) => {
+        if (tr.getMeta(REFRESH)) return drawMarks(state.doc);
+        if (!tr.docChanged) return value;
+        return { set: value.set.map(tr.mapping, tr.doc), stale: true };
       },
+    },
+    view: () => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      return {
+        update(view, prev) {
+          if (view.state.doc === prev.doc || !KEY.getState(view.state)?.stale) return;
+          clearTimeout(timer);
+          timer = setTimeout(() => {
+            timer = undefined;
+            if (view.isDestroyed || !KEY.getState(view.state)?.stale) return;
+            view.dispatch(view.state.tr.setMeta(REFRESH, true).setMeta("addToHistory", false));
+          }, MARKS_RECOMPUTE_MS);
+        },
+        destroy() { clearTimeout(timer); timer = undefined; },
+      };
+    },
+    props: {
+      decorations(state) { return KEY.getState(state)?.set ?? null; },
     },
   });
 }
