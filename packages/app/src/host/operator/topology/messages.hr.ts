@@ -1,0 +1,28 @@
+/** Interface text of "Topologija sustava" (MI-TOPOLOGIJA): the components and their state, from platform.health.get and platform.ready.get. */
+export const topologyMessages = {
+  title: "Topologija sustava",
+  lead: "Komponente sustava i njihovo stanje, kako ih javlja poslužitelj. Samo tehnički podaci, bez imena osoba.",
+  cardTitle: "Komponente",
+  table: "Komponente sustava i njihovo stanje",
+  component: "Komponenta",
+  state: "Stanje",
+  dependsOn: "Ovisi o",
+  none: "ništa",
+  loading: "Učitavanje topologije…",
+  unavailable: "Topologiju trenutačno nije moguće učitati. Pokušajte ponovno.",
+  retry: "Pokušaj ponovno",
+  healthLink: "Stanje sustava",
+  notReported: "Poslužitelj to ne javlja",
+  notReady: "Poslužitelj nije spreman, pa stanja njegovih usluga nisu poznata.",
+  draining: "Poslužitelj se gasi i ne prima nove zahtjeve.",
+  states: { ok: "u redu", degraded: "smanjeno", nedostupno: "nedostupno", nije_konfigurirano: "nije podešeno" },
+  nodes: {
+    web: "WEB (ova aplikacija)",
+    srv: "SRV (poslužitelj)",
+    database: "Baza podataka",
+    queue: "Red poslova",
+    storage: "Pohrana",
+    signing: "Potpisivanje",
+    aai: "AAI@EduHr (prijava)",
+  },
+} as const;

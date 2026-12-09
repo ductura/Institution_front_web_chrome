@@ -29,6 +29,7 @@ export const pilotMetricsMessages = {
   /** The operator has no side navigation, so its home leads to its other pages (only its own: NF-O-STRANICE-PRAVA). */
   more: "Druge stranice operatera",
   systemHealth: "Stanje sustava",
+  systemTopology: "Topologija sustava",
   systemEvents: "Događaji sustava",
   securityKey: "Sigurnosni ključ",
 } as const;

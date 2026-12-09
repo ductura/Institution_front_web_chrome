@@ -4,7 +4,7 @@ import { Button, Card, DataTable, PageFrame, type DataTableColumn } from "@ductu
 import pageStyles from "../operator-page.module.css";
 import { useEffect, useState } from "react";
 
-import { SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH } from "../paths";
+import { SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, SYSTEM_TOPOLOGY } from "../paths";
 import { appHref } from "@/components/index";
 import { useHost } from "../../context";
 import { pilotMetricsMessages as t } from "./messages.hr";
@@ -76,6 +76,7 @@ export function PilotMetrics() {
         <Card title={t.more} level={2}>
           <nav aria-label={t.more}>
             <p><a href={appHref(base, SYSTEM_HEALTH)}>{t.systemHealth}</a></p>
+            <p><a href={appHref(base, SYSTEM_TOPOLOGY)}>{t.systemTopology}</a></p>
             <p><a href={appHref(base, SYSTEM_EVENTS)}>{t.systemEvents}</a></p>
             <p><a href={appHref(base, SECURITY_KEY)}>{t.securityKey}</a></p>
           </nav>
