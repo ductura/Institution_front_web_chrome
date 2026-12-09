@@ -21,7 +21,7 @@
 .box[aria-invalid="true"] { outline: var(--field-invalid-width) solid var(--field-invalid, var(--error)); outline-offset: 2px; }
 /* The error mark above is an outline too and outranks the global :focus-visible
    ring, so without this an invalid box looks the same focused or not (WCAG 2.4.7). */
-.box[aria-invalid="true"]:focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: var(--focus-offset); }
+.box[aria-invalid="true"]:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: var(--focus-offset); }
 .box:disabled, .box:disabled + span { cursor: not-allowed; color: var(--ink-3); }
 
 /* The prototype's .tag: 12.5 px, 600, square 4 px corners, a 1 px --rule edge. */

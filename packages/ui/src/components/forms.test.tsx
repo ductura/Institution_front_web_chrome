@@ -73,7 +73,7 @@ describe("form elements (WEB-05)", () => {
     // so the invalid state needs its own focus rule with the shared focus tokens.
     const css = readFileSync(new URL("./Forms.module.css", import.meta.url), "utf8");
     const rule = /\.box\[aria-invalid="true"\]:focus-visible\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
-    expect(rule).toMatch(/outline:\s*var\(--focus-width\) solid var\(--accent\)/);
+    expect(rule).toMatch(/outline:\s*var\(--focus-width\) solid var\(--focus-ring\)/);
     expect(rule).toMatch(/outline-offset:\s*var\(--focus-offset\)/);
   });
 });

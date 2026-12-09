@@ -2,7 +2,7 @@
 .limits { display: grid; gap: 16px; min-width: 0; }
 .title { margin: 0; font-size: 18px; }
 .heading { margin: 0; font-size: 14px; font-weight: 600; }
-.heading:focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: 2px; }
+.heading:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: 2px; }
 .form, .preview, .section { display: grid; gap: 10px; min-width: 0; }
 .preview { padding: 12px; background: var(--well); border: 1px solid var(--rule-2); border-radius: var(--radius-control); }
 .note { margin: 0; font-size: 13.5px; color: var(--ink-2); overflow-wrap: anywhere; }
