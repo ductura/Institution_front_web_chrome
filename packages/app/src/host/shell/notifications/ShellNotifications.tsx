@@ -11,9 +11,11 @@ import {
   type InboxTransport,
 } from "./inbox";
 import { applyServerRead, begin, confirmRead, settleArchive, settleMute, START, viewOf, type ArchiveFields, type ArchiveModel } from "./archive-model";
-import { entriesOf, serverKindOf, unreadOf, type Deadlines } from "./notifications-state";
+import { entriesOf, serverKindOf, unreadOf, type Deadlines, type WithdrawnAssignments } from "./notifications-state";
 import { readMyAssignments } from "../../../../../../src/components/student/my-assignments-read.ts";
 import { createApi } from "../../../../../../src/client/api";
+import { readStudentHistory, type HistoryCall } from "../../student/submission/history/contract";
+import { lastIsWithdrawal } from "../../student/submission/history/model";
 import { NotificationSettingsForm } from "./NotificationSettingsForm";
 import { bellLabels } from "./text";
 
@@ -32,17 +34,21 @@ export function removeLegacyKeys(open: () => Pick<Storage, "length" | "key" | "r
   }
 }
 
+/** How many of the newest recorded submissions are checked against the history of their assignment. */
+const HISTORY_LIMIT = 5;
+
 /**
  * The bell in the shell's account place (WEB-1702, plan M6.6; P-1 of NF-1). It reads
  * the first page of notifications.list.get and of notifications.questionnaires.list.get, again every minute and when the tab
  * becomes visible, so the count changes without a reload. A click on an entry
  * marks it read (notifications.read.post) and the link leads by kind (PD-9).
  */
-export default function ShellNotifications({ base, transport, owner }: { base: Base; transport?: InboxTransport; owner?: string }) {
+export default function ShellNotifications({ base, transport, owner, historyCall }: { base: Base; transport?: InboxTransport; owner?: string; historyCall?: () => HistoryCall }) {
   const inbox = useMemo(() => transport ?? contractInbox(), [transport]);
   const alive = useRef(true);
   const [deadlines, setDeadlines] = useState<Deadlines | undefined>(undefined);
   const asked = useRef(false);
+  const [withdrawn, setWithdrawn] = useState<WithdrawnAssignments>(new Set());
 
   // One model (archive-model.ts): confirmed by the server + changes on their way, ordered by a version.
   // It lives outside React so every answer reads the model as it is now, never as of the last render.
@@ -97,6 +103,23 @@ export default function ShellNotifications({ base, transport, owner }: { base: B
       ] as const))));
     });
   }, [wantsDeadlines, transport]);
+
+  // A "submission recorded" line is an event; what the student sees follows the latest state of the work, so a withdrawn
+  // submission is read from the history (student.submission-history.get) and its line stops saying "recorded".
+  const recordedIds = [...new Set(state.items.filter((n) => n.kind === "submission_recorded" && n.archivedAt === null).map((n) => n.targetId))].slice(0, HISTORY_LIMIT);
+  const recordedKey = recordedIds.join(",");
+  useEffect(() => {
+    if (recordedKey === "" || (transport !== undefined && historyCall === undefined)) return;
+    let live = true;
+    const call = historyCall ?? (() => createApi() as unknown as HistoryCall);
+    void Promise.all(recordedKey.split(",").map(async (id) => {
+      const read = await readStudentHistory(call(), id);
+      return read.kind === "ready" && lastIsWithdrawal(read.history.events) ? id : null;
+    })).then((ids) => {
+      if (live && alive.current) setWithdrawn(new Set(ids.filter((id): id is string => id !== null)));
+    });
+    return () => { live = false; };
+  }, [recordedKey, transport, historyCall]);
 
   const onOpenEntry = useCallback((entry: NotificationEntry) => {
     void markInboxRead(inbox, entry.id).then((mark) => {
@@ -173,7 +196,7 @@ export default function ShellNotifications({ base, transport, owner }: { base: B
 
   return (
     <NotificationBell
-      entries={entriesOf(state, (item) => appHref(base, inboxRoute(item)), deadlines)}
+      entries={entriesOf(state, (item) => appHref(base, inboxRoute(item)), deadlines, withdrawn)}
       unread={unreadOf(state)}
       status={state.status}
       labels={bellLabels}

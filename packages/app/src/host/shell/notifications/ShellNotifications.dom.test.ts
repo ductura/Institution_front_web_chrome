@@ -3,6 +3,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 
+import vectors from "../../../../../../src/client/migration-contract-vectors.generated.json" with { type: "json" };
 import ShellNotifications, { removeLegacyKeys } from "./ShellNotifications";
 import type { InboxAnswer, InboxTransport } from "./inbox";
 
@@ -288,5 +289,35 @@ describe("ShellNotifications over the server's archive", () => {
 
   it("skips the cleanup when the browser refuses access to its storage", () => {
     expect(() => removeLegacyKeys(() => { throw new DOMException("blocked", "SecurityError"); })).not.toThrow();
+  });
+});
+
+describe("a recorded submission that was withdrawn", () => {
+  const recorded = { ...row, kind: "submission_recorded" };
+  // The contract's own history: submission, its withdrawal, then a new submission.
+  const [sub, wd, again] = (vectors as { route: string; name: string; response: { body: { events: unknown[] } } }[])
+    .find((v) => v.route === "student.submission-history.get" && v.name === "history")!.response.body.events;
+  const historyOf = (events: unknown[]) => () => async () => ({ ok: true as const, status: 200, body: { withdrawalAllowed: true, dueAt: "2099-12-20T22:59:00.000Z", events } });
+  const mountWith = async (events: unknown[]) => {
+    const transport: InboxTransport = { list: async () => ({ ok: true, body: { notifications: [recorded], nextBefore: null } }), markRead: async () => ({ ok: true, body: undefined }), mutedKinds: async () => ({ ok: true, body: { kinds: [] } }) };
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    act(() => root!.render(createElement(ShellNotifications, { base: "/aplikacija", transport, owner: "p1", historyCall: historyOf(events) as never })));
+    await flush();
+    await flush();
+    act(() => button("Obavijesti, nepročitanih: 1").click());
+  };
+
+  it("does not say the submission is recorded once the latest event is a withdrawal", async () => {
+    await mountWith([sub, wd]);
+    expect(document.body.textContent).toContain("Predaja je povučena");
+    expect(document.body.textContent).not.toContain("Predaja je zabilježena");
+  });
+
+  it("still says recorded while the submission stands (and after a new submission following the withdrawal)", async () => {
+    await mountWith([sub, wd, again]);
+    expect(document.body.textContent).toContain("Predaja je zabilježena");
+    expect(document.body.textContent).not.toContain("Predaja je povučena");
   });
 });
