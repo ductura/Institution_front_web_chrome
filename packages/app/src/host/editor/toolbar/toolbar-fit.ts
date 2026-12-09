@@ -19,6 +19,9 @@ export function rowToolKey(tool: HTMLElement): string {
   return tool.dataset.counter !== undefined ? `row:counter:${tool.dataset.counter}` : `row:${tool.dataset.tool ?? ""}`;
 }
 
+/** Sent to a folded row tool that is not a button itself (the help menu's box), when Više picks it. */
+export const OPEN_FROM_MORE = "ductura:open-from-more";
+
 /** The box a tool's menu opens under: the tool's own, or "Više"'s while the tool is folded into it (no box of its own). */
 export function anchorBox(tool: Element): DOMRect {
   const box = tool.getBoundingClientRect();

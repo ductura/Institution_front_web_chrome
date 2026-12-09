@@ -12,7 +12,7 @@ import { toolbarBehaviourHr as t } from "./messages.hr";
 import { quickBarVisible, QUICK_TOOLS, QUICK_MAX_WIDTH, keyboardInset, type QuickTool } from "./quick-tools";
 import { displayShortcut, rowToolInfo, showDelay, TIP_HIDE_MS, TIP_TOUCH_HIDE_MS, tipPlace, toolGroup, toolTip, type ToolTip } from "./tool-tip";
 import { arrangeToolbar, arrangedIds, customisableIds, moveTool, resetPrefs, setLook, toggleTool, type ToolbarLook, type ToolbarPrefs } from "./toolbar-prefs";
-import { nextToFold, ROW_TOOLS, rowToolKey, spansRows } from "./toolbar-fit";
+import { nextToFold, OPEN_FROM_MORE, ROW_TOOLS, rowToolKey, spansRows } from "./toolbar-fit";
 import { toolbarGlyph } from "./ToolbarGlyph";
 import { ReadingSettingsDialog, readingStore } from "../reading-settings/ReadingSettingsDialog";
 import { readingSettingsHr } from "../reading-settings/messages.hr";
@@ -394,8 +394,10 @@ export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], f
     ...arranged.more.map((a) => ({ id: a.id, label: a.label, hint: displayShortcut(a.shortcut) ?? undefined, disabled: a.disabled })),
     // The row's folded tools, in the row's order, under their own names (a menu keeps its "›", as the prototype's Više).
     ...foldedRowTools(wrap.current, rowFolded).map((tool) => ({
-      id: rowToolKey(tool), label: (tool.getAttribute("aria-label") ?? tool.textContent ?? "").replace(/ ▾$/, ""),
-      hint: tool.getAttribute("aria-haspopup") === "menu" ? "›" : undefined, disabled: (tool as HTMLButtonElement).disabled,
+      // A wrapper (the help menu) is named by its title and is a menu through the button inside it.
+      id: rowToolKey(tool), label: (tool.getAttribute("aria-label") ?? (tool instanceof HTMLButtonElement ? null : tool.getAttribute("title")) ?? tool.textContent ?? "").replace(/ ?▾$/, ""),
+      hint: (tool.getAttribute("aria-haspopup") ?? tool.querySelector("[aria-haspopup]")?.getAttribute("aria-haspopup")) === "menu" ? "›" : undefined,
+      disabled: (tool as HTMLButtonElement).disabled,
     })),
     { id: "reading-settings", label: readingSettingsHr.menu },
     { id: "customise", label: t.customise },
@@ -406,7 +408,8 @@ export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], f
     if (id === "customise") return setCustomising(true);
     if (id === "reading-settings") return setReadingOpen(true);
     const rowTool = foldedRowTools(wrap.current, rowFolded).find((tool) => rowToolKey(tool) === id);
-    if (rowTool) return rowTool.click();
+    // A wrapper (the help menu) opens its own menu at Više; clicking the box itself would do nothing.
+    if (rowTool) return rowTool instanceof HTMLButtonElement ? rowTool.click() : void rowTool.dispatchEvent(new Event(OPEN_FROM_MORE));
     arranged.more.find((a) => a.id === id)?.onSelect();
   };
   const context = <ContextButton place={place} editable={editable} hide={hideContext} onAction={onContextAction ?? (() => undefined)} />;

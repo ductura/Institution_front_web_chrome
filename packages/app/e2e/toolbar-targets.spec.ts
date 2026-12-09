@@ -147,6 +147,24 @@ test("a row tool folded into Više still opens from there, under Više", async (
   await expect(page.locator('[data-focus="true"]')).toBeVisible();
 });
 
+test("Pomoć folded into Više opens its own menu under Više, and its items work", async ({ page }) => {
+  await openEditor(page, 660);
+  const toolbar = page.getByRole("toolbar").first();
+  const more = toolbar.getByRole("button", { name: "Više", exact: true });
+  await expect(page.locator('[data-student-tools] > [data-tool="help"]')).toHaveAttribute("data-folded", "");
+  await more.click();
+  // Named like on the bar, a menu of its own (no "▾" of the bar's button).
+  await page.getByRole("menu", { name: "Više", exact: true }).getByRole("menuitem", { name: /^Pomoć›?$/u }).click();
+  const help = page.getByRole("menu", { name: "Pomoć", exact: true });
+  await expect(help).toBeVisible();
+  await expect(help.getByRole("menuitem").first()).toBeFocused();
+  const [moreBox, helpBox] = [await more.boundingBox(), await help.boundingBox()];
+  expect(helpBox!.y).toBeGreaterThanOrEqual(moreBox!.y + moreBox!.height - 2);
+  await help.getByRole("menuitem", { name: "Pomoć u tekstu", exact: true }).click();
+  await expect(help).toBeHidden();
+  await expect(page.getByRole("dialog", { name: /^Što Ductura podcrtava/u })).toBeVisible();
+});
+
 test("at 1280 px the bar stays dense", async ({ page }) => {
   await openEditor(page, 1280);
   const bar = await sizes(barButtons(page));
