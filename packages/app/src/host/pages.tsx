@@ -1,5 +1,6 @@
 "use client";
 
+import { PageFrame, PageState } from "@ductura/ui";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 
@@ -14,7 +15,8 @@ import type { Base } from "../bases";
 import { internalRoute, routeOf } from "../routes";
 import { hostText } from "../text";
 import { useHost } from "./context";
-import { AssignmentCards, NewCourseLink } from "./teacher/assignment-card/AssignmentCards";
+import { AssignmentCards, CourseListCards, NewCourseLink } from "./teacher/assignment-card/AssignmentCards";
+import { coursePagePath } from "./teacher/assignment-card/model";
 import { courseCopyMessages } from "./teacher/course-copy/messages.hr";
 import { courseCopyPath } from "./teacher/course-copy/model";
 import { courseRulesMessages } from "./teacher/course-rules/messages.hr";
@@ -111,29 +113,55 @@ export function useTeacherRead<T>(base: Base, read: () => Promise<TeacherRead<T>
 const coursesCall = () => createApi() as unknown as TeacherCoursesCall;
 const mentorshipsCall = () => createApi() as unknown as MentoredWorksCall;
 
-/** N-01 "Moji kolegiji" over teacher.courses.get. */
-export function TeacherCoursesPage() {
-  const { base } = useHost();
-  const [read, retry] = useTeacherRead(base, async () => {
+function useTeacherCourses(base: Base) {
+  return useTeacherRead(base, async () => {
     const result = await readTeacherCourses(coursesCall());
     return result.kind === "ready" ? { kind: "ready", value: result.courses } : result;
   });
+}
+
+/** N-01 "Moji kolegiji" over teacher.courses.get: one compact card per course (Daniel 9. 12.). */
+export function TeacherCoursesPage() {
+  const { base } = useHost();
+  const [read, retry] = useTeacherCourses(base);
   return <TeacherPage title={card.title} lead={card.lead} loading={card.loading} read={read} retry={retry}
     unavailable={card.unavailable} retryLabel={card.retry} notice={<InterruptedPublish onChecked={retry} />}
     actions={(courses) => (courses.length > 0 ? <NewCourseLink /> : null)}
-    ready={(courses) => <AssignmentCards courses={courses} here={appHref(base, "/nastavnik")}
-      tasks={(course) => <CourseTasks course={course} />}
-      extra={(course) => <>
-        <CourseRhythm courseId={course.id} name={course.name} />
-        <div className="acts"><a className="btn secondary small" href={appHref(base, courseRulesPath(course.id))} aria-label={courseRulesMessages.cardLink + ", " + course.name + ", " + course.academicYear}>
-          {courseRulesMessages.cardLink}
-        </a></div>
-        {course.assignments.length > 0 && <div className="acts"><a className="btn secondary small" href={appHref(base, courseCopyPath(course.id))} aria-label={courseCopyMessages.cardLink + " " + course.name + ", " + course.academicYear}>
-          {courseCopyMessages.cardLink}
-        </a></div>}
-        <CourseTeachingTeam courseId={course.id} courseName={course.name} />
-        <CourseQuestionnaires courseId={course.id} courseName={course.name} />
-      </>} />} />;
+    ready={(courses) => <CourseListCards courses={courses} />} />;
+}
+
+/** Daniel 9. 12.: the page of one teacher's course, opened from its card on N-01: its tasks, entries and "Više za kolegij". */
+export function TeacherCoursePage({ courseId }: { courseId: string }) {
+  const { base } = useHost();
+  const [read, retry] = useTeacherCourses(base);
+  const course = read?.kind === "ready" ? read.value.find((c) => c.id === courseId) ?? null : null;
+  const here = appHref(base, coursePagePath(courseId));
+  // The student's course page frame (PageFrame): the back link, the course as h1, its year and a line.
+  return <PageFrame title={course?.name ?? card.title} lede={course ? `${course.academicYear}. ${card.courseLead}` : undefined}
+    back={{ href: appHref(base, "/nastavnik"), label: card.backToCourses }}>
+    <InterruptedPublish onChecked={retry} />
+    {read === null || read.kind === "signedOut" ? <PageState kind="loading" label={card.loading} />
+      : read.kind === "notTeacher" ? <section className="card"><p className="note" role="status">{t.teacher.signedOut}</p></section>
+      : read.kind === "unavailable" ? <section className="card">
+        <p className="note" role="alert">{card.unavailable}</p>
+        <div className="acts"><button type="button" className="btn secondary" onClick={retry}>{card.retry}</button></div>
+      </section>
+      : course === null
+        ? <section className="card"><p className="note" role="status">{card.courseMissing}</p></section>
+        : <AssignmentCards courses={[course]} here={here} head={false}
+          tasks={(c) => <CourseTasks course={c} />}
+          extra={(c) => <>
+            <CourseRhythm courseId={c.id} name={c.name} />
+            <div className="acts"><a className="btn secondary small" href={appHref(base, courseRulesPath(c.id))} aria-label={courseRulesMessages.cardLink + ", " + c.name + ", " + c.academicYear}>
+              {courseRulesMessages.cardLink}
+            </a></div>
+            {c.assignments.length > 0 && <div className="acts"><a className="btn secondary small" href={appHref(base, courseCopyPath(c.id))} aria-label={courseCopyMessages.cardLink + " " + c.name + ", " + c.academicYear}>
+              {courseCopyMessages.cardLink}
+            </a></div>}
+            <CourseTeachingTeam courseId={c.id} courseName={c.name} />
+            <CourseQuestionnaires courseId={c.id} courseName={c.name} />
+          </>} />}
+  </PageFrame>;
 }
 
 /** N-16 "Radovi uz mentora" over teacher.mentorships.get. */

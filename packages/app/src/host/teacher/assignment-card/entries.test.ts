@@ -36,7 +36,7 @@ describe("NZ-1: every entry of an assignment is a page of the host", () => {
   });
   it("sends the course overview and the new code to routes that exist", () => {
     expect(courseOverviewPath("k 1")).toBe("/nastavnik/zbirni?kolegij=k%201");
-    expect(issueCodePath("k1")).toBe("/nastavnik?kod=k1");
+    expect(issueCodePath("k1")).toBe("/nastavnik/kolegiji/k1?kod=k1");
     expect(routed(courseOverviewPath("k1"))).toBe(true);
     expect(routed(issueCodePath("k1"))).toBe(true);
     expect(routed("/nastavnik/novi-zadatak")).toBe(false);

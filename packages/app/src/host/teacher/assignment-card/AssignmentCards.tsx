@@ -22,7 +22,7 @@ import { followUp, openRevisions } from "../assignment-facts/read";
 import { canRevoke, chosenInstant, codeStateOf, codeStateText, firstValidUntil, revocationOf, type CodeState } from "./code-state";
 import { assignmentCardMessages as t } from "./messages.hr";
 import {
-  courseOverviewPath, dueText, enrolledText, nextDeadline, pickedPath, roleOf, taskOptions, taskPaths,
+  courseOverviewPath, coursePagePath, dueText, enrolledText, nextDeadline, pickedPath, roleOf, taskOptions, taskPaths,
   type CardRole, type TaskPick,
 } from "./model";
 import { usePractice } from "./practice";
@@ -183,9 +183,37 @@ export function NewCourseLink() {
   return <div className="acts"><a className="btn" href={appHref(base, "/nastavnik/zadatak/novi")}>{t.newCourse}</a></div>;
 }
 
+/**
+ * Daniel 9. 12.: one course of N-01 as the student's "Moji kolegiji" card: the next deadline's leaf, the name,
+ * one line (year, enrolled, tasks) and "Otvori kolegij", which leads to the course page with everything else.
+ */
+export function CourseListCard({ course }: { course: TeacherCourse }) {
+  const { base } = useHost();
+  const team = useTeam(course.id);
+  const now = Date.now();
+  const next = nextDeadline(course, now);
+  const time = next === null ? null : timeLeftOf(next.dueAt, now, timeLabels);
+  const date = next === null ? null : leafDate(next.dueAt);
+  const enrolled = team.done ? enrolledText(team.view) : null;
+  const id = `kolegij-${course.id}`;
+  return (
+    <TaskCard as="li" slot={courseSlot(course.name)} title={course.name} heading={{ level: 2, id }} time={time}
+      leaf={date ? { day: date.day, month: homeText.monthsShort[date.month - 1] ?? "", tone: time?.near ? "near" : undefined } : null}
+      meta={<>
+        <span>{course.academicYear}</span>
+        {enrolled ? <span>{enrolled}</span> : null}
+        <span>{course.assignments.length === 0 ? t.noTasksLine : hrCount(course.assignments.length, t.taskForms)}</span>
+        {next ? <span>{t.nextLine} {next.title}</span> : null}
+      </>}
+      action={<TaskCardLink href={appHref(base, coursePagePath(course.id))} aria-label={`${t.openCourse}: ${course.name}`}>{t.openCourse}</TaskCardLink>} />
+  );
+}
+
 /** One course card (N-01): role, enrolled, code state, next deadline, the buttons and the tasks. */
-export function AssignmentCard({ course, here, onIssued, onRevoked, extra, tasks, askCode = false }: {
+export function AssignmentCard({ course, here, onIssued, onRevoked, extra, tasks, askCode = false, head = true }: {
   course: TeacherCourse; here: string; onIssued: () => void; onRevoked: (text: string) => void; extra?: React.ReactNode;
+  /** The course's group head; the course page has the name as its h1 instead. */
+  head?: boolean;
   /** The tasks with their facts (WEB-2145); without it, title and deadline only. */
   tasks?: React.ReactNode;
   /** NZ-1: `?kod=<courseId>` (from the empty N-04 "Izdaj novi kod") opens dk-h once the holder is known. */
@@ -294,9 +322,9 @@ export function AssignmentCard({ course, here, onIssued, onRevoked, extra, tasks
   const roleText = role === "holder" ? t.roleHolder : role === "collaborator" ? t.roleCollaborator : null;
   return (
     <CardRoleContext.Provider value={role}>
-    <section className={styles.course} aria-labelledby={id}>
+    <section className={styles.course} aria-labelledby={head ? id : undefined} aria-label={head ? undefined : course.name}>
       {/* Daniel 8. 12.: the course is a group head, as on the student's "Moji zadaci"; its tasks are the cards. */}
-      <TaskGroupHead id={id} slot={courseSlot(course.name)} name={course.name} count={course.assignments.length} />
+      {head ? <TaskGroupHead id={id} slot={courseSlot(course.name)} name={course.name} count={course.assignments.length} /> : null}
       <div className={styles.kv}>
         <Field name={t.role}>{unknown(roleText)}</Field>
         <Field name={t.enrolled}>{unknown(team.done ? enrolledText(team.view) : null)}</Field>
@@ -361,9 +389,9 @@ export function AssignmentCard({ course, here, onIssued, onRevoked, extra, tasks
 }
 
 /** The cards of N-01, or the empty state; the toast region lives here. */
-export function AssignmentCards({ courses, here, extra, tasks }: {
+export function AssignmentCards({ courses, here, extra, tasks, head = true }: {
   courses: readonly TeacherCourse[]; here: string; extra?: (course: TeacherCourse) => React.ReactNode;
-  tasks?: (course: TeacherCourse) => React.ReactNode;
+  tasks?: (course: TeacherCourse) => React.ReactNode; head?: boolean;
 }) {
   const { base } = useHost();
   const { toasts, show, dismiss } = useToasts();
@@ -381,9 +409,26 @@ export function AssignmentCards({ courses, here, extra, tasks }: {
     <>
       {courses.map((course) => (
         <AssignmentCard key={course.id} course={course} here={here} onIssued={() => show(t.issued)} onRevoked={(text) => show(text)} extra={extra?.(course)}
-          tasks={tasks?.(course)} askCode={askCode === course.id} />
+          tasks={tasks?.(course)} askCode={askCode === course.id} head={head} />
       ))}
       <ToastRegion toasts={toasts} onDismiss={dismiss} label={t.toastLabel} closeLabel={t.toastClose} />
     </>
+  );
+}
+
+/** Daniel 9. 12.: N-01 as a list of compact course cards; a `?kod=` of an older link goes on to its course page. */
+export function CourseListCards({ courses }: { courses: readonly TeacherCourse[] }) {
+  const { base } = useHost();
+  const askCode = useSearchParams().get("kod");
+  useEffect(() => {
+    if (askCode !== null && courses.some((c) => c.id === askCode)) {
+      window.location.replace(appHref(base, `${coursePagePath(askCode)}?kod=${encodeURIComponent(askCode)}`));
+    }
+  }, [askCode, base, courses]);
+  if (courses.length === 0) return <AssignmentCards courses={courses} here={appHref(base, "/nastavnik")} />;
+  return (
+    <TaskCardList label={t.title}>
+      {courses.map((course) => <CourseListCard key={course.id} course={course} />)}
+    </TaskCardList>
   );
 }
