@@ -14,12 +14,42 @@ import {
 /** The fills the sheet offers, as #rrggbb (same as the insert dialog). */
 export const TABLE_FILLS = ["#fff3a3", "#ffe9a8", "#d9f2d0", "#d6e8fb", "#f6d9e6", "#e6e6e6"] as const;
 
-/** The table the selection holds, as the bar edits it; null when the selection is not a table. */
-export function selectedTableState(editor: Editor | null): TableState | null {
+/**
+ * The table block the user is working in: the selected table block, or the one holding the focused cell (or, while
+ * a bar button has the focus, the one whose cell had it last). Null when there is none.
+ */
+export function tableTarget(editor: Editor | null): { pos: number; attrs: Record<string, unknown> } | null {
   if (!editor || editor.isDestroyed) return null;
   const { selection } = editor.state;
-  if (!(selection instanceof NodeSelection) || selection.node.type.name !== "table") return null;
-  const fields = blockAtomFromAttrs("table", selection.node.attrs);
+  if (selection instanceof NodeSelection && selection.node.type.name === "table") return { pos: selection.from, attrs: selection.node.attrs };
+  const grid = lastGrid.get(editor);
+  if (!grid || !grid.isConnected || !editor.view.dom.contains(grid)) return null;
+  try {
+    const pos = editor.view.posAtDOM(grid, 0);
+    const node = editor.state.doc.nodeAt(pos);
+    return node?.type.name === "table" ? { pos, attrs: node.attrs } : null;
+  } catch { return null; }
+}
+
+/** The grid element of each editor whose cell had the focus last (set by `trackTableFocus`). */
+const lastGrid = new WeakMap<Editor, HTMLElement>();
+
+/** Remembers the table of the focused cell, so the bar can act on it after its button took the focus. */
+export function trackTableFocus(editor: Editor): () => void {
+  const dom = editor.view.dom;
+  const onFocusIn = (event: FocusEvent) => {
+    const grid = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-atom="table"]') : null;
+    if (grid) lastGrid.set(editor, grid);
+  };
+  dom.addEventListener("focusin", onFocusIn);
+  return () => dom.removeEventListener("focusin", onFocusIn);
+}
+
+/** The table the bar edits; null when nothing table-like is selected or focused. */
+export function selectedTableState(editor: Editor | null): TableState | null {
+  const target = tableTarget(editor);
+  if (!target) return null;
+  const fields = blockAtomFromAttrs("table", target.attrs);
   const rows = fields.rows;
   if (!Array.isArray(rows) || rows.length === 0) return null;
   return {
@@ -81,11 +111,12 @@ export function tableAfter(table: TableState, action: TableAction, cell: Cell, r
 export const withHeaderFill = setHeaderFill;
 export const withCellFill = setCellFill;
 
-/** Writes the edited table into the selected table block; false when the document refuses it (nothing changes). */
+/** Writes the edited table into the table block in use; false when the document refuses it (nothing changes). */
 export function writeTable(editor: Editor | null, table: TableState): boolean {
-  if (!editor || editor.isDestroyed || selectedTableState(editor) === null) return false;
+  const target = tableTarget(editor);
+  if (!editor || !target) return false;
   // `null` clears an optional field: the command drops empty values before the validator sees them.
-  return editor.commands.updateBlockAtom({
+  return editor.commands.updateBlockAtomAt(target.pos, {
     rows: table.rows, header: table.header, stripes: table.stripes, landscape: table.landscape,
     headerFill: table.headerFill ?? null, cellFills: table.cellFills ?? null, merges: table.merges ?? null,
   });
