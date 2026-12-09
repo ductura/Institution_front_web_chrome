@@ -486,12 +486,16 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     const variant = rail.locator("[data-rail-variant]");
     await expect(variant).toHaveCSS("border-top-width", "1px");
     await expect(variant.locator("> span")).toHaveCSS("font-weight", "500");
-    await expect(variant.getByRole("button", { name: /Prilagodi/u })).toHaveCSS("text-decoration-line", "underline");
+    // ED-DIZ (panel): a quiet word button, not a link: no underline, weight 500, at the panel's 12 px.
+    const customise = variant.getByRole("button", { name: /Prilagodi/u });
+    await expect(customise).toHaveCSS("text-decoration-line", "none");
+    await expect(customise).toHaveCSS("font-weight", "500");
+    await expect(customise).toHaveCSS("font-size", "12px");
 
     const head = rail.locator(".outline__head > h2");
     await expect(head).toHaveText("Struktura");
     await expect(head).toHaveCSS("text-transform", "uppercase");
-    await expect(head).toHaveCSS("font-size", "12px");
+    await expect(head).toHaveCSS("font-size", "11.5px");
 
     const first = rail.locator("[data-rail-sections] > details > summary").first();
     expect(await visible(first)).toBe(true);
