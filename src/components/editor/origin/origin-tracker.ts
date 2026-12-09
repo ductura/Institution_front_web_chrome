@@ -21,7 +21,10 @@ import { isHistoryTransaction } from "@tiptap/pm/history";
 import { Mapping, ReplaceStep } from "@tiptap/pm/transform";
 
 import { BLOCK_ID, MAX_ORIGIN_SEGMENTS, type OriginSegment, type SegmentKind } from "@/client/origin-segments";
-import { FIND_REPLACE_META } from "@/editor";
+import { AI_TRANSFER_META, FIND_REPLACE_META, isStoredLoad } from "@/editor";
+
+/** Marks the one transaction that puts a template's start content into an empty sheet (`seedStartContent`). */
+export const START_CONTENT_META = "ductura:start-content";
 
 /**
  * The kind of a change from its evidence source (closed list of SRV-0910 a).
@@ -73,6 +76,12 @@ export function isEditorOwnChange(transactions: readonly Transaction[]): boolean
  * a trusted IME composition (`composed`), which is typing (owner decision, 9. 12.: mobile keyboards and IMEs compose).
  */
 export function originOfChange(transactions: readonly Transaction[], source: string | null, composed = false): SegmentKind | null {
+  if (source === "unattributed" || source === "keyless-input") {
+    // Text the application put in on the student's click is not input without a key: the template's start content
+    // and the stored document kept in a conflict keep no new kind; an accepted assistant's text is the assistant's.
+    if (transactions.some((tr) => isStoredLoad(tr) || tr.getMeta(START_CONTENT_META) === true)) return null;
+    if (transactions.some((tr) => tr.getMeta(AI_TRANSFER_META) !== undefined)) return "assistant_inserted";
+  }
   if (source === "unattributed" && isEditorOwnChange(transactions)) return null;
   if (source === "keyless-input" && composed) return "typed";
   return originOfSource(source);

@@ -3,7 +3,10 @@ import { undo } from "@tiptap/pm/history";
 import { EditorState, TextSelection, type Transaction } from "@tiptap/pm/state";
 import { describe, expect, it, vi } from "vitest";
 
-import { createEditorExtensions, FIND_REPLACE_META, NODE_ID_ATTRIBUTE, tiptapToCanonical } from "@/editor";
+import {
+  AI_TRANSFER_META, createEditorExtensions, FIND_REPLACE_META, NODE_ID_ATTRIBUTE, tiptapToCanonical,
+} from "@/editor";
+import { applyKeptDocument } from "../conflict-resolution";
 import type { OriginRecordAnswer, OriginSegment, OriginSegmentsPort, OriginStoredAnswer } from "@/client/origin-segments";
 
 import { OriginReporter } from "./origin-reporter";
@@ -100,6 +103,27 @@ describe("originOfChange", () => {
     expect(originOfChange(composed, "keyless-input", true)).toBe("typed");
     expect(originOfChange(composed, "keyless-input", false)).toBe("unknown_input");
     expect(originOfChange(composed, "unattributed", true)).toBe("unknown_input");
+  });
+
+  it("marks no text the application put in: a stored document kept in a conflict (the start content: seed-start-content.test)", () => {
+    const s = sheet();
+    let kept: Transaction | undefined;
+    const editor = { isEditable: true, view: { state: s.state(), dispatch: (tr: Transaction) => { kept = tr; } } };
+    expect(applyKeptDocument(editor as never, s.confirmedDoc() as Parameters<typeof applyKeptDocument>[1], 1)).toBe(true);
+    const keptChange = s.change(() => kept!);
+    for (const source of ["unattributed", "keyless-input"]) expect(originOfChange(keptChange, source)).toBeNull();
+    // The same text without the mark stays unknown_input.
+    expect(originOfChange(s.insertAt(s.endOf(A), "Uvod"), "unattributed")).toBe("unknown_input");
+  });
+
+  it("counts an accepted assistant's text as the assistant's, with a transfer record or without one", () => {
+    const s = sheet();
+    const link = { aiTransferId: "demo-prijenos", aiTransferSha256: "0".repeat(64) };
+    for (const meta of [link, null]) {
+      const accepted = s.change((current) => current.tr.insertText(" Ispravljeno.", s.endOf(A)).setMeta(AI_TRANSFER_META, meta));
+      expect(originOfChange(accepted, "unattributed")).toBe("assistant_inserted");
+      expect(originOfChange(accepted, "ai-transfer")).toBe("assistant_inserted");
+    }
   });
 });
 

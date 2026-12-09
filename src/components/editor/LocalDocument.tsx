@@ -80,6 +80,7 @@ import { ConflictDialog } from "./ConflictDialog";
 import { applyKeptDocument, type ConflictChoice, type ConflictOffer, type ConflictOutcome } from "./conflict-resolution";
 import type { EvidenceSession, SheetDocument } from "./evidence-session";
 import { OriginReporter } from "./origin/origin-reporter";
+import { START_CONTENT_META } from "./origin/origin-tracker";
 import LogoutDialog from "./LogoutDialog";
 import { blockedLastSavedText } from "./blocked-notice";
 import { StoppedReport } from "./stopped-report/StoppedReport";
@@ -322,7 +323,7 @@ function wordsOf(doc: SheetDocument, sheet: SheetSchemaVersion): number {
  */
 export function seedStartContent(editor: Editor, blocks: readonly unknown[] | null | undefined): boolean {
   if (!blocks || blocks.length === 0 || !editor.isEditable || !editor.isEmpty) return false;
-  return editor.commands.setContent({ type: "doc", content: blocks as never[] });
+  return editor.chain().setMeta(START_CONTENT_META, true).setContent({ type: "doc", content: blocks as never[] }).run();
 }
 
 export function LocalDocumentProvider({
