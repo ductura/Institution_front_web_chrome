@@ -51,7 +51,7 @@ export default function CourseCopyPage({ courseId, port = courseCopyPort }: { co
     <PageHead title={t.title} lead={t.lead} />
     <p role="status">{t.errors.signedOut} <a href={signIn}>{t.signIn}</a></p>
   </>;
-  return <TeacherPage title={t.title} lead={t.lead} loading={t.loading} read={teacherRead}
+  return <div className={styles.page}><TeacherPage title={t.title} lead={t.lead} loading={t.loading} read={teacherRead}
     retry={() => setAttempt((n) => n + 1)} unavailable={t.unavailable} retryLabel={t.retryRead}
     ready={(courses) => {
       const source = courses.find((course) => course.id === courseId.toLowerCase());
@@ -60,9 +60,9 @@ export default function CourseCopyPage({ courseId, port = courseCopyPort }: { co
           : session !== null && <CopyForm key={pendingCopyKey(session, source.id)} source={source}
             targets={targetsOf(courses, source.id)} session={session} port={port} href={href}
             showSignedOut={() => setRead({ kind: "signedOut" })} />}
-        <p><a href={href("/nastavnik")}>{t.back}</a></p>
+        <p className={styles.back}><a href={href("/nastavnik")}>{t.back}</a></p>
       </section>;
-    }} />;
+    }} /></div>;
 }
 
 function CopyForm({ source, targets, session, port, href, showSignedOut }: {
@@ -170,7 +170,7 @@ function CopyForm({ source, targets, session, port, href, showSignedOut }: {
           : <div className={styles.cards}><TaskCardList label={t.preview}>{source.assignments.map(previewCard)}</TaskCardList></div>}
         {!busy && sessionUnavailable && <p role="alert">{t.sessionUnavailable}</p>}
         {result !== null && !busy && !sessionUnavailable && <p role="alert">{t.errors[result.kind]}</p>}
-        <div className="acts">
+        <div className={`acts ${styles.acts}`}>
           <Button type="submit" disabled={!canSubmit} busy={busy}>
             {busy ? t.pending : result?.kind === "unconfirmed" ? t.retryCopy : t.confirm}
           </Button>

@@ -16,6 +16,7 @@ import { useHost } from "../../context";
 import { useTeacherRead, type TeacherRead } from "../../pages";
 import Merlin from "./Merlin";
 import { merlinMessages as text } from "./messages.hr";
+import styles from "./merlin.module.css";
 import { merlinHref, wantsChooserFocus, CHOOSER_PARAM, type AssignmentChoice, type MerlinData, type MerlinPort } from "./model";
 
 /** The port over the client: a session that ended goes to sign-in and the screen says nothing more. */
@@ -61,7 +62,7 @@ export function MerlinExportPage({ assignmentId }: { assignmentId: string }) {
   }, []);
   // The prototype's side page (sideState): .pagehead, then a card for loading or an error, never a bare line.
   return (
-    <div className="page">
+    <div className="page"><div className={styles.column}>
       <div className="pagehead">
         <h1>{text.title}</h1>
         <p className="lede">{text.lead}</p>
@@ -78,6 +79,6 @@ export function MerlinExportPage({ assignmentId }: { assignmentId: string }) {
         </section>
       ) : <Merlin assignmentId={assignmentId} data={read.value} port={clientPort(here)}
         focusChooser={focusChooser} onChoose={(id) => leaveFor(appHref(base, merlinHref(id, true)))} />}
-    </div>
+    </div></div>
   );
 }

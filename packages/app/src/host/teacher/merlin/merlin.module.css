@@ -1,13 +1,15 @@
-/* DIZ-POPR-TABLICE (d08): a SHA-256 hex has no break point; it wraps inside its line instead of widening the card. */
-.hash {
-  font-family: var(--ff-mono);
-  overflow-wrap: anywhere;
-}
+/* The whole screen in one centred column inside the shell's .page, so the eye reads down one line. */
+.column { display: flex; flex-direction: column; gap: 24px; inline-size: 100%; max-inline-size: 680px; margin-inline: auto; }
+/* prototype.css lifts the width of every child of the shell's .page ("[data-shell-role] .page > *"); this column keeps its own. */
+:global([data-shell-role] .page) > .column { max-inline-size: 680px; }
+.column > * { min-inline-size: 0; }
 
-/* The roster cards in one centred column, narrow enough for the card's tight row. */
-.cards { inline-size: 100%; max-inline-size: 640px; margin-inline: auto; }
+/* The roster cards fill the card's width; the column above already keeps them narrow. */
+.cards { inline-size: 100%; }
 
-/* The file name and the two fingerprints of a submitted work, label above value. */
-.files { display: grid; gap: 6px; margin: 0; font-size: var(--fs-sm); }
-.files dt { color: var(--ink-2); }
-.files dd { margin: 0; }
+/* The file name in the zip under a submitted work: small, and it breaks rather than widening the card. */
+.file { font-size: var(--fs-sm); color: var(--ink-2); overflow-wrap: anywhere; }
+
+/* The two package buttons centred under the roster, the two notes on the package right below them. */
+.package { display: grid; gap: 6px; text-align: center; }
+.acts { justify-content: center; margin-block-end: 6px; }
