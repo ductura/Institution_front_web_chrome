@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { Button, Card, PageFrame, PageState, RouteLoading, Select, Tag, TextArea, TextField } from "@ductura/ui";
+import { Button, Card, PageFrame, PageState, RouteLoading, Select, Tag, TaskCard, TaskCardList, TextArea, TextField } from "@ductura/ui";
 
 import { createApi, goToSignIn } from "@/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
@@ -70,32 +70,33 @@ export default function PracticeJournalPage({ call = defaultCall, now = () => ne
     );
   }
   if (placements.placements.length === 0) {
-    return <PageFrame title={t.title} lede={t.lead} back={backLink}><PageState kind="empty" text={`${t.noPlacements.title} ${t.noPlacements.body}`} /></PageFrame>;
+    return <PageFrame title={t.title} lede={t.lead} back={backLink}><Card level={2} title={t.noPlacements.title}><p>{t.noPlacements.body}</p></Card></PageFrame>;
   }
   const list = placements.placements;
   const current = list.find((p) => p.placementId === selected) ?? list[0]!;
   const hasActive = activePlacements(list, today).length > 0;
   return (
     <PageFrame title={t.title} lede={t.lead} back={backLink}>
-      {!hasActive && <p role="status" data-testid="no-active-placement">{t.noActive}</p>}
       <Card level={2} title={t.placementsTitle}>
-        <ul>
+        {!hasActive && <p role="status" data-testid="no-active-placement">{t.noActive}</p>}
+        <TaskCardList>
           {list.map((p) => (
-            <li key={p.placementId} data-testid="placement">
-              <strong>{p.organisationName}</strong>{" "}
-              <Tag tone={placementState(p, today) === "active" ? "accent" : "neutral"}>{t.state[placementState(p, today)]}</Tag>{" "}
-              <Tag>{countText(p.entryCount, t.entryCount)}</Tag>{" "}
-              <Tag tone={p.signedThrough === null ? "neutral" : "accent"}>
-                {p.signedThrough === null ? t.notSigned : t.signedThrough.replace("{date}", formatDateHr(p.signedThrough))}
-              </Tag>
-              <br />
-              <span>{t.period.replace("{from}", formatDateHr(p.startsOn)).replace("{to}", formatDateHr(p.endsOn))}</span>{" "}
-              {p.placementId === current.placementId ? <span>{t.currentPlacement}</span> : (
-                <Button tone="quiet" aria-label={`${t.openPlacement}: ${p.organisationName}`} onClick={() => setSelected(p.placementId)}>{t.openPlacement}</Button>
+            <TaskCard key={p.placementId} as="li" marks={{ "data-testid": "placement" }} title={p.organisationName}
+              meta={(
+                <>
+                  <Tag tone={placementState(p, today) === "active" ? "accent" : "neutral"}>{t.state[placementState(p, today)]}</Tag>{" "}
+                  <Tag>{countText(p.entryCount, t.entryCount)}</Tag>{" "}
+                  <Tag tone={p.signedThrough === null ? "neutral" : "accent"}>
+                    {p.signedThrough === null ? t.notSigned : t.signedThrough.replace("{date}", formatDateHr(p.signedThrough))}
+                  </Tag>{" "}
+                  <span>{t.period.replace("{from}", formatDateHr(p.startsOn)).replace("{to}", formatDateHr(p.endsOn))}</span>
+                </>
               )}
-            </li>
+              action={p.placementId === current.placementId ? <span>{t.currentPlacement}</span> : (
+                <Button tone="quiet" aria-label={`${t.openPlacement}: ${p.organisationName}`} onClick={() => setSelected(p.placementId)}>{t.openPlacement}</Button>
+              )} />
           ))}
-        </ul>
+        </TaskCardList>
       </Card>
       <Journal key={current.placementId} placement={current} today={today} call={call} here={here} onChanged={reload} />
     </PageFrame>
@@ -127,6 +128,8 @@ function Journal({ placement, today, call, here, onChanged }: { placement: Place
   }, [attempt, placement.placementId]);
 
   const fieldError = (field: string) => (error?.field === field ? t.errors[error.error] : undefined);
+  // The answer of the server sits inside a card (the form's, or the entries' when the form is not offered).
+  const noteEl = note === null ? null : note.tone === "alert" ? <p role="alert">{note.text}</p> : <p role="status">{note.text}</p>;
 
   async function send(event: FormEvent) {
     event.preventDefault();
@@ -176,42 +179,46 @@ function Journal({ placement, today, call, here, onChanged }: { placement: Place
     body = (
       <>
         <Card level={2} title={t.entriesTitle}>
+          {!open && noteEl}
+          {read.kind === "ok" && placementState(placement, today) === "ended" && <p role="status">{t.endedNote}</p>}
           {read.entries.length === 0 ? <p>{t.noEntries}</p> : groupByDate(read.entries).map((day) => (
             <section key={day.date} aria-label={formatDateHr(day.date)}>
               <h3>{formatDateHr(day.date)}</h3>
-              <ul>
+              <TaskCardList>
                 {day.entries.map((entry) => (
-                  <li key={entry.entryId} data-testid="entry">
-                    <strong>{t.hours.replace("{h}", String(entry.hours).replace(".", ","))}</strong>{" "}
-                    <Tag tone={isSigned(entry, read.signoffs) ? "accent" : "neutral"}>{isSigned(entry, read.signoffs) ? t.signedMark : t.unsignedMark}</Tag>{" "}
-                    {corrected.has(entry.entryId) && <Tag tone="warn">{t.corrected}</Tag>}
-                    {entry.correctsEntryId !== null && (
-                      <><br /><em>{t.correction.replace("{date}", formatDateHr(read.entries.find((e) => e.entryId === entry.correctsEntryId)?.date ?? entry.date))}</em></>
+                  <TaskCard key={entry.entryId} as="li" marks={{ "data-testid": "entry" }}
+                    title={t.hours.replace("{h}", String(entry.hours).replace(".", ","))}
+                    meta={(
+                      <>
+                        <Tag tone={isSigned(entry, read.signoffs) ? "accent" : "neutral"}>{isSigned(entry, read.signoffs) ? t.signedMark : t.unsignedMark}</Tag>{" "}
+                        {corrected.has(entry.entryId) && <Tag tone="warn">{t.corrected}</Tag>}
+                        {entry.correctsEntryId !== null && (
+                          <>{" "}<em>{t.correction.replace("{date}", formatDateHr(read.entries.find((e) => e.entryId === entry.correctsEntryId)?.date ?? entry.date))}</em></>
+                        )}
+                      </>
                     )}
-                    <p>{entry.text}</p>
-                    {open && (
+                    action={open ? (
                       <Button tone="quiet" disabled={busy} aria-label={t.correctAria.replace("{date}", formatDateHr(entry.date))} onClick={() => startCorrection(entry)}>{t.correct}</Button>
-                    )}
-                  </li>
+                    ) : undefined}
+                    foot={<p>{entry.text}</p>} />
                 ))}
-              </ul>
+              </TaskCardList>
             </section>
           ))}
           {through !== null && <p>{t.signedThrough.replace("{date}", formatDateHr(through))}</p>}
         </Card>
         <Card level={2} title={t.signoffsTitle}>
           {signoffs.length === 0 ? <p>{t.noSignoffs}</p> : (
-            <ul>
+            <TaskCardList>
               {signoffs.map((s) => (
-                <li key={s.signoffId} data-testid="signoff">
-                  {t.signoffLine
+                <TaskCard key={s.signoffId} as="li" marks={{ "data-testid": "signoff" }}
+                  title={t.signoffLine
                     .replace("{mentor}", `${s.mentor.givenName} ${s.mentor.familyName}`.trim() || t.mentorUnnamed)
                     .replace("{date}", formatDateHr(s.throughDate)).replace("{signedAt}", formatDateTimeHr(s.signedAt))}
-                  <br /><span>{t.signoffCount.replace("{n}", String(s.entryCount))}</span>
-                  {s.comment !== null && <><br /><span>{t.signoffComment.replace("{comment}", s.comment)}</span></>}
-                </li>
+                  meta={t.signoffCount.replace("{n}", String(s.entryCount))}
+                  foot={s.comment !== null ? <p>{t.signoffComment.replace("{comment}", s.comment)}</p> : undefined} />
               ))}
-            </ul>
+            </TaskCardList>
           )}
         </Card>
       </>
@@ -220,10 +227,9 @@ function Journal({ placement, today, call, here, onChanged }: { placement: Place
 
   return (
     <>
-      {note !== null && (note.tone === "alert" ? <p role="alert">{note.text}</p> : <p role="status">{note.text}</p>)}
-      {read?.kind === "ok" && placementState(placement, today) === "ended" && <p role="status">{t.endedNote}</p>}
       {open && (
         <Card level={2} title={correcting === null ? t.formTitle : t.formTitleCorrection.replace("{date}", formatDateHr(correcting.date))}>
+          {noteEl}
           <form ref={formRef} onSubmit={(event) => void send(event)} noValidate>
             {error?.field === "form" && <p role="alert">{t.errors[error.error]}</p>}
             <TextField label={t.fieldDate} type="date" value={draft.date} busy={busy} min={placement.startsOn} max={lastEntryDate(placement, today)}

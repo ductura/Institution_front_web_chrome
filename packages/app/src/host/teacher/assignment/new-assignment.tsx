@@ -1,15 +1,12 @@
 "use client";
 
-import Link from "next/link";
-
-import { routerPath } from "../../../bases";
+import { Card } from "@ductura/ui";
 
 import { createApi } from "@/client/api";
-import { newAssignmentHref } from "@/components/teacher/links";
-import { yearHr } from "@/components/teacher/TeacherCourses";
 import { readTeacherCourses } from "@/components/teacher/teacher-courses-read";
 import { assignmentSetupHr, messagesHr } from "@/lib/i18n/messages.hr";
 
+import { CourseChoice } from "./CourseChoice";
 import AssignmentForm from "../assignment-form/AssignmentForm";
 
 import { AssignmentPage, useAssignmentRead } from "./page-state";
@@ -29,22 +26,14 @@ export default function NewAssignmentPage({ courseId }: { courseId?: string | st
         if (courseId !== undefined) {
           const selected = typeof courseId === "string" && courses.find((course) => course.id.toLowerCase() === courseId.toLowerCase());
           return selected ? <AssignmentForm key={selected.id} course={selected} cancelHref={href("/nastavnik")} /> : (
-            <>
+            <Card title={t.title}>
               <p role="alert">{t.missing}</p>
               <p><a href={href(path)}>{assignmentSetupHr.choose}</a></p>
-            </>
+            </Card>
           );
         }
-        if (courses.length === 0) return <p role="status">{messagesHr.teacherCourseCodes.emptyNext}</p>;
-        return (
-          <section aria-labelledby="odabir-kolegija">
-            <h2 id="odabir-kolegija">{assignmentSetupHr.choose}</h2>
-            {/* The courses as the glass rows of Moji zadaci (Daniel 4. 12.), not a bare list of links. */}
-            <ul className="list">{courses.map(({ id, name, academicYear }) => (
-              <li key={id} className="item"><Link href={routerPath(href(newAssignmentHref(id)))}>{name}, {yearHr(academicYear)}</Link></li>
-            ))}</ul>
-          </section>
-        );
+        if (courses.length === 0) return <Card title={t.title}><p role="status">{messagesHr.teacherCourseCodes.emptyNext}</p></Card>;
+        return <CourseChoice courses={courses} href={href} />;
       }}
     </AssignmentPage>
   );

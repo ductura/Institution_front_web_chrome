@@ -1,9 +1,9 @@
-.section { margin-block-start: 1.5rem; }
 .meta { color: var(--ink-2, inherit); margin-block: 0.25rem 0.75rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .kv { display: grid; grid-template-columns: max-content 1fr; gap: 0.35rem 1.25rem; margin: 0; }
 .kv dt { font-weight: 600; }
 .kv dd { margin: 0; }
 .form { display: grid; gap: 1rem; max-width: 36rem; }
+.fieldset legend { margin-block-end: var(--space-2); }
 .fieldset { border: 1px solid var(--rule-2); border-radius: var(--radius); padding: 0.75rem 1rem; margin: 0; }
 .hint { margin-block: 0 0.5rem; }
 .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
