@@ -34,8 +34,9 @@ describe("ShellView (first draw)", () => {
     expect(live).toMatch(/<a[^>]*href="\/x"[^>]*>/);
   });
   it("has the prototype's Povijest and Prečaci buttons in the bar (nf2.js header()), before the sheet colour", () => {
-    expect(html).toMatch(/<button[^>]*>Povijest<\/button>/);
-    expect(html).toMatch(/<button[^>]*>Prečaci<\/button>/);
+    // ED-DIZ (gornja traka): icon buttons whose name is still the word, the only text inside the button.
+    expect(html).toMatch(/<button[^>]*title="Povijest i usporedba"[^>]*><svg[^>]*aria-hidden="true"[\s\S]*?<\/svg><span[^>]*>Povijest<\/span><\/button>/);
+    expect(html).toMatch(/<button[^>]*title="Prečaci \(Ctrl\+\/\)"[^>]*><svg[^>]*aria-hidden="true"[\s\S]*?<\/svg><span[^>]*>Prečaci<\/span><\/button>/);
     expect(html.indexOf(">Povijest<")).toBeLessThan(html.indexOf(">Prečaci<"));
   });
   it("has no layout menu of its own: its entries are in Prikaz, Umetni and the rail (toolbar2.js 124)", () => {

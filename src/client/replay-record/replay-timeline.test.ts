@@ -308,7 +308,7 @@ describe("buildReplayTimeline (DAN-344 §4, D-143)", () => {
     if (!timeline.ok) throw new Error(timeline.reason);
     const fields = new Set([...timeline.changes, ...timeline.markers].flatMap((item) => Object.keys(item)));
     expect([...fields].sort()).toStrictEqual(
-      ["beforeIndex", "blockIds", "evidenceKind", "index", "kind", "minute", "resumed", "sequence", "source"].filter((f) =>
+      ["beforeIndex", "blockIds", "evidenceKind", "index", "kind", "minute", "resumed", "segment", "sequence", "source"].filter((f) =>
         fields.has(f)));
     for (const forbidden of ["duration", "speed", "rate", "ms", "seconds", "author", "score"]) {
       expect([...fields].some((f) => f.toLowerCase().includes(forbidden))).toBe(false);

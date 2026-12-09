@@ -1,12 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { n09Messages as m } from "./messages.hr";
-import { keyAction, followingStep, parseSpeed, playable, precedingStep, sourceTag, stepDelay } from "./model";
+import {
+  keyAction, followingStep, parseSpeed, playable, precedingStep, realTimeOffered, sessionAt, sessionDate, sessionMinutes, sessionSpans, SPEEDS, sourceTag, stepDelay, stepsIn,
+} from "./model";
 
 describe("N-09 model", () => {
-  it("plays at 900 / speed ms and accepts only 1×, 2×, 4×", () => {
-    expect([1, 2, 4].map((s) => stepDelay(s as 1 | 2 | 4))).toEqual([900, 450, 225]);
-    expect(parseSpeed("4")).toBe(4);
-    expect(parseSpeed("3")).toBe(1);
+  it("plays at 900 / speed ms and accepts only 1×, 5×, 10×, 20×", () => {
+    expect(SPEEDS).toEqual([1, 5, 10, 20]);
+    expect(SPEEDS.map((s) => stepDelay(s))).toEqual([900, 180, 90, 45]);
+    expect(parseSpeed("20")).toBe(20);
+    expect(parseSpeed("4")).toBe(1);
+    expect(parseSpeed("2")).toBe(1);
+  });
+  it("does not offer real time: the record has no time per change", () => {
+    expect(realTimeOffered).toBe(false);
   });
   it("names sources as the prototype does", () => {
     expect(sourceTag("editor")).toEqual({ text: "utipkano", typed: true });
@@ -42,5 +49,45 @@ describe("N-09 model", () => {
     expect(keyAction("ArrowRight", { tagName: "INPUT" })).toBeNull();
     expect(keyAction("ArrowRight", { tagName: "SELECT" })).toBeNull();
     expect(keyAction("ArrowRight", div, { ctrl: true })).toBeNull();
+  });
+
+  describe("sessions (REPRO-SESIJE-WEB)", () => {
+    const at = (index: number, segment: number) => ({ index, segment });
+    // Segment 1 has no change (a segment with no step); sessions 1 to 3.
+    const changes = [at(1, 0), at(2, 0), at(3, 2), at(4, 3), at(5, 3)];
+    const session = (number: number, firstIndex: number, lastIndex: number, startedAt: string, endedAt: string) => ({ number, firstIndex, lastIndex, startedAt, endedAt });
+    const sessions = [
+      session(1, 0, 1, "2026-10-14T09:00:00.000Z", "2026-10-14T09:41:00.000Z"),
+      session(2, 2, 2, "2026-10-15T08:02:00.000Z", "2026-10-15T08:02:00.000Z"),
+      session(3, 3, 4, "2026-10-16T22:30:00.000Z", "2026-10-17T00:10:00.000Z"),
+    ];
+    it("gives each session the changes of its segments", () => {
+      expect(sessionSpans(sessions, changes).map((s) => [s.number, s.first, s.last])).toEqual([[1, 1, 2], [2, 3, 3], [3, 4, 5]]);
+    });
+    it("leaves out a session with no change and keeps the record's numbers", () => {
+      const spans = sessionSpans([session(1, 0, 0, "2026-10-14T09:00:00.000Z", "2026-10-14T09:00:00.000Z"), session(2, 1, 1, "2026-10-15T08:00:00.000Z", "2026-10-15T08:00:00.000Z")], [at(1, 0)]);
+      expect(spans.map((s) => s.number)).toEqual([1]);
+      expect(sessionSpans([], changes)).toEqual([]);
+    });
+    it("plays only the steps inside one session, and finds the session of a change", () => {
+      const spans = sessionSpans(sessions, changes);
+      expect(stepsIn([1, 2, 3, 4, 5], spans[0]!)).toEqual([1, 2]);
+      expect(stepsIn([1, 2, 3, 4, 5], null)).toEqual([1, 2, 3, 4, 5]);
+      expect(stepsIn([4], spans[0]!)).toEqual([]);
+      expect(sessionAt(spans, 3)?.number).toBe(2);
+      expect(sessionAt(spans, 99)).toBeNull();
+    });
+    it("gives whole minutes from the server minutes, and the day in UTC", () => {
+      expect(sessionMinutes(sessions[0]!)).toBe(41);
+      expect(sessionMinutes(sessions[1]!)).toBeNull();
+      expect(sessionMinutes(sessions[2]!)).toBe(100);
+      expect(sessionDate(sessions[0]!.startedAt)).toBe("14. 10. 2026.");
+      expect(sessionDate(sessions[2]!.startedAt)).toBe("16. 10. 2026.");
+    });
+    it("words a row of the list, and keeps the old note for a record with no sessions", () => {
+      expect(m.sessionRow(2, "15. 10. 2026.", "manje od minute, promjena 3")).toBe("Sesija 2: 15. 10. 2026., manje od minute, promjena 3");
+      expect(m.sessionChanges(4, 5)).toBe("promjene 4 do 5");
+      expect(m.jumpNote).toBe("Skok na sesiju nije dostupan: zapis ne nosi sesije.");
+    });
   });
 });

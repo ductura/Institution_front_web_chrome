@@ -126,7 +126,7 @@ describe("fetchReplayRecord (DAN-537)", () => {
   it("joins the pages of one record, and every page after the first names the pinned head", async () => {
     const { fetcher, bodies } = scripted([ok(pageOf(one, 0, 1)), ok(pageOf(one, 1, 1)), ok(pageOf(one, 2, 1))]);
     const read = await fetchReplayRecord(DOC, () => true, fetcher);
-    expect(read).toStrictEqual({ kind: "ok", record: { startDocument: jcsOf(start), segments: one.segments, head: one.head, resumeDocuments: {} } });
+    expect(read).toStrictEqual({ kind: "ok", record: { startDocument: jcsOf(start), segments: one.segments, head: one.head, resumeDocuments: {} }, sessions: [] });
     expect(bodies).toStrictEqual([
       { documentId: DOC, from: 0 },
       { documentId: DOC, from: 1, head: one.head },
@@ -143,6 +143,7 @@ describe("fetchReplayRecord (DAN-537)", () => {
     expect(await fetchReplayRecord(DOC, () => true, fetcher)).toStrictEqual({
       kind: "ok",
       record: { startDocument: null, segments: [], head: null, resumeDocuments: {} },
+      sessions: [],
     });
   });
 
@@ -175,7 +176,7 @@ describe("fetchReplayRecord (DAN-537)", () => {
   it("after a 409 on the second page starts again and shows only the new record", async () => {
     const { fetcher, bodies } = scripted([ok(pageOf(one, 0, 2)), changed, ok(pageOf(other, 0, 3)), ok(pageOf(other, 3, 3))]);
     const read = await fetchReplayRecord(DOC, () => true, fetcher);
-    expect(read).toStrictEqual({ kind: "ok", record: { startDocument: jcsOf(start), segments: other.segments, head: other.head, resumeDocuments: {} } });
+    expect(read).toStrictEqual({ kind: "ok", record: { startDocument: jcsOf(start), segments: other.segments, head: other.head, resumeDocuments: {} }, sessions: [] });
     // The fresh reading asks without a head, then pins the new one.
     expect(bodies.slice(2)).toStrictEqual([{ documentId: DOC, from: 0 }, { documentId: DOC, from: 3, head: other.head }]);
     if (read.kind === "ok") for (const segment of one.segments) expect(read.record.segments).not.toContain(segment);
@@ -242,10 +243,10 @@ describe("resolutions of the replay pages (KR-V4-RESOLUTION, F4-EDI-R05-SRV)", (
     expect(read).toStrictEqual({ kind: "ok", record: {
       startDocument: jcsOf(start), segments: one.segments, head: pin, resumeDocuments: {},
       resolutions: { [one.hashes[1]]: { kind: "keep_local", conflictBaseRevision: 0 }, [one.hashes[2]]: { kind: "keep_local", conflictBaseRevision: 1 } },
-    } });
+    }, sessions: [] });
     // Pages with no marks give the record of before, with no field.
     const none = await fetchReplayRecord(DOC, () => true, scripted([ok(marked(0, 3, {}))]).fetcher);
-    expect(none).toStrictEqual({ kind: "ok", record: { startDocument: jcsOf(start), segments: one.segments, head: pin, resumeDocuments: {} } });
+    expect(none).toStrictEqual({ kind: "ok", record: { startDocument: jcsOf(start), segments: one.segments, head: pin, resumeDocuments: {} }, sessions: [] });
   });
 
   it("is unavailable for a mark of a segment that is not on its page, or a mark sent twice", async () => {
@@ -267,6 +268,49 @@ describe("resolutions of the replay pages (KR-V4-RESOLUTION, F4-EDI-R05-SRV)", (
     const changes = loaded.player.entries.flatMap((e) => (e.entry === "change" ? [e.change] : []));
     expect(changes.map((c) => c.resolution ?? null)).toStrictEqual([null, { conflictBaseRevision: 0 }, null]);
     expect(loaded.player.documentAt(3)).toStrictEqual(one.ends[2].toJSON());
+  });
+});
+
+describe("sessions of the replay pages (REPRO-SESIJE-WEB, API 1.256.0)", () => {
+  const MIN = "2026-10-14T09:00:00.000Z";
+  const session = (number: number, firstIndex: number, lastIndex: number, startedAt = MIN, endedAt = "2026-10-14T09:41:00.000Z") =>
+    ({ number, firstIndex, lastIndex, startedAt, endedAt });
+  const withSessions = (sessions: unknown, from = 0, size = 3) => ({ ...pageOf(one, from, size), sessions });
+  const both = [session(1, 0, 1), session(2, 2, 2, "2026-10-15T08:02:00.000Z", "2026-10-15T08:02:00.000Z")];
+
+  it("takes the sessions of the first page, and none from an older server", () => {
+    expect(parseReplayPage(withSessions(both), 0, null)?.sessions).toEqual(both);
+    expect(parseReplayPage(pageOf(one, 0, 3), 0, null)?.sessions).toEqual([]);
+    expect(parseReplayPage({ ...EMPTY, sessions: [] }, 0, null)).toMatchObject({ segmentCount: 0, sessions: [] });
+  });
+
+  // The sessions only help to move in the player: a list that is not well formed is dropped, the record is still read.
+  const dropped: [string, unknown][] = [
+    ["a first session that does not start at segment 0", [session(1, 1, 2)]],
+    ["a gap between two sessions", [session(1, 0, 0), session(2, 2, 2)]],
+    ["sessions that do not reach the last segment", [session(1, 0, 1)]],
+    ["a session numbered out of order", [session(2, 0, 2)]],
+    ["a last index before the first", [session(1, 0, 2), { ...session(2, 3, 3) }]],
+    ["a time with seconds", [session(1, 0, 2, "2026-10-14T09:00:30.000Z")]],
+    ["a time in another shape", [session(1, 0, 2, "14. 10. 2026.")]],
+    ["an end before the start", [session(1, 0, 2, "2026-10-14T09:41:00.000Z", MIN)]],
+    ["an extra field", [{ ...session(1, 0, 2), sessionId: "abc" }]],
+    ["sessions that are no list", { number: 1 }],
+  ];
+  it.each(dropped)("drops %s", (_name, sessions) => {
+    expect(parseReplayPage(withSessions(sessions), 0, null)?.sessions).toEqual([]);
+  });
+
+  it("has none on a later page, even when it names some", () => {
+    expect(parseReplayPage({ ...withSessions(both, 2, 1) }, 2, one.head as EvidenceChainHeadV2)?.sessions).toEqual([]);
+  });
+
+  it("reads the sessions of the first page into the record, and into the replay", async () => {
+    const { fetcher } = scripted([ok(withSessions(both, 0, 2)), ok(pageOf(one, 2, 2))]);
+    const loaded = await loadReplay(DOC, () => true, fetcher);
+    if (loaded.kind !== "ok") throw new Error(loaded.kind);
+    expect(loaded.sessions).toEqual(both);
+    expect(loaded.player.entries.flatMap((e) => (e.entry === "change" ? [e.change.segment] : []))).toEqual([0, 1, 2]);
   });
 });
 

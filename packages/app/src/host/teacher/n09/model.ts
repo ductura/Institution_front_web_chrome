@@ -1,9 +1,17 @@
+import type { ReplaySession } from "@/client/replay";
+import type { ReplayPlayerChange } from "@/client/replay-record/replay-player";
 import type { EvidenceSourceV2 } from "@/domain/forensics/evidence-segment-v2";
 import { sourceLabel } from "@/components/replay/replay-view";
 import { n09Messages as m } from "./messages.hr";
 
-export const SPEEDS = [1, 2, 4] as const;
+export const SPEEDS = [1, 5, 10, 20] as const;
 export type Speed = (typeof SPEEDS)[number];
+
+/**
+ * The record carries no time per change (an event has none, D-24, D-56), so the "real time" mode is not offered here;
+ * it exists in the Timeline of @ductura/ui and appears only for a record that carries one time per change.
+ */
+export const realTimeOffered = false;
 
 /** Milliseconds between two changes while playing (prototype: 900 / speed). */
 export const stepDelay = (speed: Speed): number => 900 / speed;
@@ -43,4 +51,41 @@ export function keyAction(key: string, target: { tagName: string }, mods: { ctrl
   if (key === "Home") return "first";
   if (key === "End") return "last";
   return null;
+}
+
+/** A session as the player moves in it: the changes it holds (`first` to `last`, numbered from 1) and its server minutes. */
+export type SessionSpan = { number: number; first: number; last: number; startedAt: string; endedAt: string };
+
+/**
+ * The sessions that hold at least one change. A session is a range of segments; a change belongs to the session that holds its segment.
+ * A session with no change (a segment with no step) cannot be jumped to and is left out; the numbers keep the record's own.
+ */
+export function sessionSpans(sessions: readonly ReplaySession[], changes: readonly Pick<ReplayPlayerChange, "index" | "segment">[]): SessionSpan[] {
+  const spans: SessionSpan[] = [];
+  for (const s of sessions) {
+    const mine = changes.filter((c) => c.segment >= s.firstIndex && c.segment <= s.lastIndex);
+    if (mine.length > 0) spans.push({ number: s.number, first: mine[0]!.index, last: mine[mine.length - 1]!.index, startedAt: s.startedAt, endedAt: s.endedAt });
+  }
+  return spans;
+}
+
+/** The steps that fall inside one session. */
+export const stepsIn = (steps: readonly number[], span: SessionSpan | null): number[] =>
+  span === null ? [...steps] : steps.filter((s) => s >= span.first && s <= span.last);
+
+/** The session that holds change `at`, or null. */
+export const sessionAt = (spans: readonly SessionSpan[], at: number): SessionSpan | null => spans.find((s) => at >= s.first && at <= s.last) ?? null;
+
+const MINUTE_MS = 60_000;
+
+/** Whole minutes between the first and the last segment of the session as the server took them; `null` when under one minute. */
+export function sessionMinutes(span: Pick<SessionSpan, "startedAt" | "endedAt">): number | null {
+  const minutes = Math.round((Date.parse(span.endedAt) - Date.parse(span.startedAt)) / MINUTE_MS);
+  return minutes >= 1 ? minutes : null;
+}
+
+/** "14. 10. 2026." from the UTC minute of the server; the date as the reader's zone shows it is not used, so every reader sees the same day. */
+export function sessionDate(iso: string): string {
+  const d = new Date(iso);
+  return `${d.getUTCDate()}. ${d.getUTCMonth() + 1}. ${d.getUTCFullYear()}.`;
 }

@@ -32,9 +32,9 @@ test("the replay can be played, paused and scrubbed by keyboard", async ({ page 
   await slider.press("ArrowRight");
   await page.clock.runFor(900);
   await expect(slider).toHaveValue("2");
-  await player.getByRole("combobox", { name: "Brzina reprodukcije" }).selectOption("4");
+  await player.getByRole("combobox", { name: "Brzina reprodukcije" }).selectOption("20");
   await play.press("Enter");
-  await page.clock.runFor(225);
+  await page.clock.runFor(45);
   await expect(play).toBeFocused();
   await expect(slider).toHaveValue("3");
   await expect(player.locator("xpath=ancestor::dd").getByText("Izmišljeni školski vrt raste.")).toBeVisible();
