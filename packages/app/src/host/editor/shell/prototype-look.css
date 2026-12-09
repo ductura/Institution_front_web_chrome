@@ -161,9 +161,7 @@
 :root[data-editor-look] .rq-card .rq-n { display: block; font-size: 12px; color: var(--ink-3); }
 :root[data-editor-look] .rq-card .rq-n b { font-weight: 600; }
 :root[data-editor-look] .rq-card .rq-n b.todo { color: var(--warn); }
-/* ED-DIZ (panel): "Sve provjereno" in the text's own colour with a tick; the panel has no blue anywhere else. */
-:root[data-editor-look] .rq-card .rq-n b.ok { color: var(--ink-2); }
-:root[data-editor-look] .rq-card .rq-n b.ok::before { content: "✓ " / ""; }
+:root[data-editor-look] .rq-card .rq-n b.ok { color: var(--synced); }
 
 :root[data-editor-look] [data-next-step] {
   display: block; margin-bottom: 10px; padding: 9px 10px; background: var(--card);
