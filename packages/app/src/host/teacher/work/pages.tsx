@@ -279,6 +279,10 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
             <ProposalsPanel documentId={documentId} send={proposalsPort} current={current} />
             {/* WEB-1704 (M6.7): changes since the last review, read from the server; marking only with a route. */}
             <ChangesSinceReview key={`changes:${documentId}`} documentId={documentId} port={teacherDetailChangesPort} />
+          </>}
+        </>}
+        below={<>
+          {!stopped && <>
             <TeacherBibliographyHost documentId={documentId} submitted={view.submitted} />
             <SummaryCardBody outcome={summary.outcome} onReload={() => void summary.load()} />
             <ProvenanceMap documentId={documentId} />
