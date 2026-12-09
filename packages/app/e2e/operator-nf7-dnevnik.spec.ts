@@ -105,7 +105,7 @@ for (const width of [390, 1280]) {
       const seen = await fakeServer(page, ["network_engineer"]);
       await page.goto("/aplikacija/operater/mjerila-pilota");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mjerila pilota");
-      const more = page.getByRole("navigation", { name: "Druge stranice operatera" });
+      const more = page.getByRole("navigation", { name: "Druge stranice mrežnog inženjera" });
       await expect(more.getByRole("link", { name: "Stanje sustava" })).toBeVisible();
       if (width < 800) await page.getByRole("button", { name: "Izbornik" }).click();
       const nav = page.getByRole("navigation", { name: NAV });
