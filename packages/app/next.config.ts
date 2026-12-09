@@ -73,11 +73,6 @@ export const FLOOR_CSP_SOURCES = ["/_next/static/:path*", "/favicon.ico"] as con
 export const WORKER_LOADER_CSP = "default-src 'none'; script-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 export const WORKER_LOADER_SOURCE = "/_next/static/chunks/turbopack-worker-:file";
 
-// The bare base "/aplikacija" (the home) is outside the middleware's matcher too, so it has no nonce: a script or
-// default source here would stop Next's inline scripts. It still refuses framing, plugins and <base>. Should the
-// middleware reach it later, its nonce policy replaces this one.
-export const HOME_CSP = "base-uri 'none'; object-src 'none'; frame-ancestors 'none'";
-
 const nextConfig: NextConfig = {
   basePath: BASE_PATH,
   poweredByHeader: false,
@@ -106,7 +101,6 @@ const nextConfig: NextConfig = {
     // basePath stays on: the server's API path and the root belong to the institution server and the preloader.
     return [
       { source: "/:path*", headers: [...SECURITY_HEADERS] },
-      { source: "/", headers: [{ key: "Content-Security-Policy", value: HOME_CSP }] },
       ...FLOOR_CSP_SOURCES.map((source) => ({ source, headers: [{ key: "Content-Security-Policy", value: FLOOR_CSP }] })),
       { source: WORKER_LOADER_SOURCE, headers: [{ key: "Content-Security-Policy", value: WORKER_LOADER_CSP }] },
       {
