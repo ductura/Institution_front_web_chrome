@@ -1,16 +1,13 @@
 name: Staging smoke
 # STG-SMOKE: a read-only check of the staging after a deploy, by hand only.
-# The staging address comes from the input or the repository variable
-# STAGING_URL; it is never written here. No secret is needed: the staging's
-# fake sign-in provider has only invented demo accounts, without a password.
-# The run keeps nothing: no artifact, no trace, no screenshot (public logs).
+# The staging address comes only from the secret STAGING_URL, so GitHub masks
+# it in the public log; there is no input and no repository variable for it,
+# and it is never written here. The staging's fake sign-in provider has only
+# invented demo accounts, without a password; the smoke signs each one out
+# again at the end. The run keeps nothing: no artifact, no trace, no
+# screenshot (public logs).
 on:
   workflow_dispatch:
-    inputs:
-      staging_url:
-        description: "Adresa staginga (https). Prazno: repo varijabla STAGING_URL."
-        required: false
-        type: string
 permissions:
   contents: read
 concurrency:
@@ -34,5 +31,5 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium
       - name: Smoke
         env:
-          STAGING_URL: ${{ inputs.staging_url || vars.STAGING_URL }}
+          STAGING_URL: ${{ secrets.STAGING_URL }}
         run: pnpm exec playwright test --config playwright.staging-smoke.config.ts

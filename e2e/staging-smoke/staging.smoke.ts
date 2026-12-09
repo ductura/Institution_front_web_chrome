@@ -3,10 +3,12 @@
 // /api/v1 proxy, signs in with the staging's invented demo accounts and opens
 // the main pages of a student, a teacher and an institution administrator
 // without console errors. It never writes: the guard of staging.ts aborts
-// every request that could change state, except the sign-in button.
+// every request that could change state, except the sign-in button and the
+// sign-out at the end of each signed-in test (afterEach, so it runs when the
+// test fails too).
 import { test as base, expect } from '@playwright/test';
 
-import { appBase, collectErrors, demoInstitutionSlug, expectSession, guardWrites, openPage, signIn, type DemoAccount, type Role } from './staging';
+import { appBase, collectErrors, demoInstitutionSlug, expectSession, guardWrites, openPage, signIn, signOut, type DemoAccount, type Role } from './staging';
 
 const test = base.extend<{ guard: Awaited<ReturnType<typeof guardWrites>> }>({
   // Every test runs behind the write guard, and the guard's record is checked after it.
@@ -38,15 +40,22 @@ const roles: { account: DemoAccount; role: Role; pages: string[] }[] = [
   { account: 'demo-operater', role: 'institution_admin', pages: [`${appBase}/ustanova`, `${appBase}/ustanova/kolegiji`] },
 ];
 
-for (const { account, role, pages } of roles) {
-  test(`${role} (${account}) signs in and the main pages open without console errors`, async ({ page }) => {
-    await signIn(page, account);
-    await expectSession(page, role);
-    for (const path of pages) {
-      // Each page is judged on its own load: errors are collected from here on.
-      const errors = collectErrors(page);
-      await openPage(page, path);
-      errors.expectNone(path);
-    }
+test.describe('signed in', () => {
+  // Every demo session the smoke opens is closed again, also after a failure.
+  test.afterEach(async ({ page }) => {
+    await signOut(page);
   });
-}
+
+  for (const { account, role, pages } of roles) {
+    test(`${role} (${account}) signs in and the main pages open without console errors`, async ({ page }) => {
+      await signIn(page, account);
+      await expectSession(page, role);
+      for (const path of pages) {
+        // Each page is judged on its own load: errors are collected from here on.
+        const errors = collectErrors(page);
+        await openPage(page, path);
+        errors.expectNone(path);
+      }
+    });
+  }
+});

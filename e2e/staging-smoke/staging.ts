@@ -1,8 +1,8 @@
 import { expect, type BrowserContext, type Page } from '@playwright/test';
 
-import { requestAllowed, safeLocation, stagingOrigin } from './write-policy.mjs';
+import { LOGOUT_PATH, requestAllowed, safeLocation, stagingOrigin } from './write-policy.mjs';
 
-/** Origin of the staging web app (STAGING_URL, checked in write-policy.mjs). */
+/** Origin of the staging web app (the STAGING_URL secret, checked in write-policy.mjs). */
 export const webOrigin = stagingOrigin(process.env.STAGING_URL);
 export const appBase = '/aplikacija';
 export const demoInstitutionSlug = 'demo-fakultet';
@@ -19,7 +19,7 @@ export type Role = 'student' | 'teacher' | 'institution_admin';
 /**
  * The write guard: every request of the context goes through it, the provider's
  * pages and popups too. A request that can change state and is not the sign-in
- * button is aborted before it leaves the browser and recorded; the test then
+ * button or the sign-out route is aborted before it leaves the browser and recorded; the test then
  * fails on the record. Service workers are blocked in the config, so none of
  * their requests passes around this route.
  */
@@ -28,7 +28,7 @@ export async function guardWrites(context: BrowserContext) {
   await context.route('**/*', async (route) => {
     const request = route.request();
     if (requestAllowed(request.method(), request.url(), webOrigin)) return route.fallback();
-    blocked.push(`${request.method()} ${safeLocation(request.url())}`);
+    blocked.push(`${request.method()} ${safeLocation(request.url(), webOrigin)}`);
     return route.abort('blockedbyclient');
   });
   return {
@@ -57,7 +57,7 @@ export async function expectLocation(page: Page, test: (url: URL) => boolean, wh
   await expect
     .poll(() => {
       const url = new URL(page.url());
-      return test(url) ? 'ok' : safeLocation(page.url());
+      return test(url) ? 'ok' : safeLocation(page.url(), webOrigin);
     }, { timeout, message: what })
     .toBe('ok');
 }
@@ -108,4 +108,23 @@ export async function openPage(page: Page, path: string) {
   await expect(page.locator('main').first()).toBeVisible({ timeout: 30_000 });
   // The page's own API reads finish before its console is judged; a page that keeps polling only shortens this wait.
   await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => undefined);
+}
+
+/**
+ * Ends the demo session the test opened: POST auth.logout.post on the web
+ * origin, the one write the guard allows there. It is sent from a page of the
+ * web origin, so the browser adds Origin and Sec-Fetch-Site: same-origin, which
+ * the route requires. Its redirect on to the provider's logout is not followed
+ * (the provider's logout form would be a further write); the Ductura session
+ * ends at the route itself, and GET /api/v1/me then answers 401.
+ */
+export async function signOut(page: Page) {
+  if (new URL(page.url()).origin !== webOrigin) await page.goto(`${appBase}/stanje`);
+  const answer = await page.evaluate(async (path) => {
+    const response = await fetch(path, { method: 'POST', credentials: 'same-origin', redirect: 'manual' });
+    return response.type === 'opaqueredirect' ? 'redirect' : `status ${response.status}`;
+  }, LOGOUT_PATH);
+  expect(answer, `POST ${LOGOUT_PATH}: odjava demo sesije`).toBe('redirect');
+  const me = await page.request.get('/api/v1/me');
+  expect(me.status(), 'GET /api/v1/me nakon odjave').toBe(401);
 }
