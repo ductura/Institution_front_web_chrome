@@ -1,6 +1,6 @@
 /**
- * ED-OFFLINE-OTVORI: who this page last confirmed as signed in, from an answer of the session route
- * (`/api/v1/me`): the person's opaque journal scope, kept in this page's memory only. The shell reads
+ * ED-OFFLINE-OTVORI: who this page last confirmed as signed in, from an answer of the session read
+ * (`me` in api.ts): the person's opaque journal scope, kept in this page's memory only. The shell reads
  * the session once when it loads, so a page another person signed in to never names the person
  * before them. Unknown until a read answers; a signed-out answer forgets it.
  */
