@@ -4,7 +4,7 @@
   height: 48px; padding: 0 14px; border: 0; border-bottom: 1px solid var(--rule-2);
   background: transparent; color: var(--ink); font: inherit; font-size: 15px;
 }
-.field:focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: calc(var(--focus-offset) * -1); }
+.field:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: calc(var(--focus-offset) * -1); }
 .list { max-height: 50vh; overflow-y: auto; display: flex; flex-direction: column; padding: 4px; }
 .group { font-size: 11.5px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-3); padding: 8px 10px 2px; }
 .item {

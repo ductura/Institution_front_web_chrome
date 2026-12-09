@@ -40,3 +40,27 @@
 .page {
   max-width: min(1200px, 100%);
 }
+/*
+ * Focus ring: a thin neutral line (ink-2), never gold. Keyboard focus stays
+ * visible (WCAG 2.4.7); every ring in the packages draws from --focus-ring.
+ * globals.css (byte for byte the Ductus source) still names gold and 3 px, so
+ * the correction lives here, after it.
+ */
+:root {
+  --focus-ring: var(--ink-2);
+  --focus-width: 2px;
+  --focus-offset: 2px;
+}
+
+:focus-visible {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+/*
+ * The writing surface shows the caret, which is its focus indicator: no frame
+ * around the text while typing.
+ */
+.editor-surface .ProseMirror:focus-visible {
+  outline: none;
+}

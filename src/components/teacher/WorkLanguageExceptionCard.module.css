@@ -50,7 +50,7 @@
   cursor: pointer;
 }
 .option input:focus-visible {
-  outline: var(--focus-width) solid var(--accent);
+  outline: var(--focus-width) solid var(--focus-ring);
   outline-offset: var(--focus-offset);
 }
 .option:has(input:disabled) { color: var(--ink-3); }
