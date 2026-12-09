@@ -8,9 +8,10 @@ export const assignmentMilestonesMessages = {
   signedOut: "Prijava je istekla. Prijavite se ponovno.",
   empty: "Zadatak nema međurokova",
   caption: "Međurokovi zadatka",
-  columns: { title: "Naslov", description: "Opis", due: "Rok", actions: "Radnje" },
   noDescription: "Bez opisa",
   add: "Dodaj međurok",
+  /** The short words on a card's buttons; each button's name still says which milestone. */
+  short: { edit: "Uredi", up: "Gore", down: "Dolje", remove: "Ukloni" },
   edit: (title: string) => `Uredi: ${title}`,
   remove: (title: string) => `Ukloni: ${title}`,
   up: (title: string) => `Pomakni gore: ${title}`,

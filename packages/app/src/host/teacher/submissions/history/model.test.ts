@@ -70,6 +70,9 @@ describe("withdrawal switch", () => {
   });
 
   it("holds no forbidden term in its copy", () => {
-    for (const value of Object.values(historyText)) expect(findForbiddenTerms(value, "hr")).toEqual([]);
+    for (const value of Object.values(historyText)) {
+      const copy = typeof value === "function" ? value(1, 2, "1. 12. 2026. 10:00") : value;
+      expect(findForbiddenTerms(copy, "hr")).toEqual([]);
+    }
   });
 });

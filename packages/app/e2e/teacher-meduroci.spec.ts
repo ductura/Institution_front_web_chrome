@@ -46,6 +46,9 @@ async function teacher(page: Page, answer: { get?: number; put?: (list: Stored[]
 }
 
 const section = (page: Page) => page.getByRole("region", { name: "Međurokovi" });
+/** One milestone card, found by its exact title. */
+const line = (page: Page, title: string) =>
+  section(page).getByRole("listitem").filter({ has: page.getByText(title, { exact: true }) });
 
 async function addLine(page: Page, title: string, description: string, day: string) {
   await section(page).getByRole("button", { name: "Dodaj međurok" }).click();
@@ -69,11 +72,11 @@ test("the teacher sets three milestones and they stay after a reload; axe at 125
   await addLine(page, "Nacrt rada", "Prvi dio", "10. 11. 2099.");
   await addLine(page, "Prva verzija", "", "1. 12. 2099.");
   await addLine(page, "Konačna verzija", "Za pregled", "10. 12. 2099.");
-  await expect(section(page).getByRole("row")).toHaveCount(4);
+  await expect(section(page).getByRole("listitem")).toHaveCount(3);
   // By keyboard: move the last line up, then back down.
   await section(page).getByRole("button", { name: "Pomakni gore: Konačna verzija" }).focus();
   await page.keyboard.press("Enter");
-  await expect(section(page).getByRole("row").nth(2)).toContainText("Konačna verzija");
+  await expect(section(page).getByRole("listitem").nth(1)).toContainText("Konačna verzija");
   await section(page).getByRole("button", { name: "Pomakni dolje: Konačna verzija" }).click();
 
   for (const width of [1250, 400]) {
@@ -90,10 +93,10 @@ test("the teacher sets three milestones and they stay after a reload; axe at 125
   expect(fake.stored().map((m) => m.title)).toEqual(["Nacrt rada", "Prva verzija", "Konačna verzija"]);
 
   await page.reload();
-  await expect(section(page).getByRole("row")).toHaveCount(4);
-  await expect(section(page).getByRole("rowheader", { name: "Nacrt rada", exact: true })).toBeVisible();
-  await expect(section(page).getByRole("rowheader", { name: "Prva verzija", exact: true })).toBeVisible();
-  await expect(section(page).getByRole("rowheader", { name: "Konačna verzija", exact: true })).toBeVisible();
+  await expect(section(page).getByRole("listitem")).toHaveCount(3);
+  await expect(line(page, "Nacrt rada")).toBeVisible();
+  await expect(line(page, "Prva verzija")).toBeVisible();
+  await expect(line(page, "Konačna verzija")).toBeVisible();
 });
 
 test("milestone dates follow the new assignment version without a reload", async ({ page }) => {
@@ -132,10 +135,10 @@ test("a 409 on remove says the stage was submitted and shows the stored list aga
   await section(page).getByRole("button", { name: "Spremi međurokove" }).click();
   await expect(section(page).getByText("Međurokovi su spremljeni na poslužitelju.")).toBeVisible();
   await section(page).getByRole("button", { name: "Ukloni: Prva verzija" }).click();
-  await expect(section(page).getByRole("rowheader", { name: "Prva verzija", exact: true })).toHaveCount(0);
+  await expect(line(page, "Prva verzija")).toHaveCount(0);
   await section(page).getByRole("button", { name: "Spremi međurokove" }).click();
   await expect(section(page).getByText("već predana", { exact: false })).toBeVisible();
-  await expect(section(page).getByRole("rowheader", { name: "Prva verzija", exact: true })).toBeVisible();
+  await expect(line(page, "Prva verzija")).toBeVisible();
   expect(fake.stored()).toHaveLength(2);
 });
 

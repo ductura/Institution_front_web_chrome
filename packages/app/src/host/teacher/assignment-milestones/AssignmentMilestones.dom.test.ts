@@ -41,7 +41,7 @@ describe("AssignmentMilestones", () => {
     });
     return { host, client };
   }
-  const button = (label: string) => [...document.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === label)!;
+  const button = (label: string) => [...document.querySelectorAll<HTMLButtonElement>("button")].find((b) => (b.getAttribute("aria-label") ?? b.textContent) === label)!;
   const click = async (el: HTMLElement) => { await act(async () => { el.click(); }); };
   const type = async (el: HTMLInputElement | HTMLTextAreaElement, value: string) => {
     await act(async () => {
@@ -52,7 +52,7 @@ describe("AssignmentMilestones", () => {
   };
   const field = (label: string) => document.querySelector<HTMLInputElement>(`[id]`) && [...document.querySelectorAll("label")].find((l) => l.textContent === label)
     ? document.getElementById([...document.querySelectorAll("label")].find((l) => l.textContent === label)!.htmlFor) as HTMLInputElement : null;
-  const titles = () => [...document.querySelectorAll("tbody th, tbody [role=rowheader]")].map((c) => c.textContent);
+  const titles = () => [...document.querySelectorAll("li[data-milestone] > div:first-of-type > :first-child")].map((c) => c.textContent);
   const putBodies = (client: ReturnType<typeof vi.fn>) => client.mock.calls.filter((c) => c[0] === "teacher.assignment-milestones.put").map((c) => (c[1] as { body: unknown }).body);
 
   it("shows the list with the sentence for who sees it", async () => {
