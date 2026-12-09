@@ -4,7 +4,7 @@
 // "Sljedeći korak", "Nastavi gdje ste stali", "Brzi skok", "Ravnoteža
 // poglavlja", "Rokovi". They take the work as data and report a click as a
 // callback; mounting them into the panel and moving the cursor is the shell's.
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import { Button, SearchField, TextArea } from "@ductura/ui";
 
@@ -17,21 +17,23 @@ import type { Step, StepTarget } from "./next-step";
 import { assistHr as t } from "./messages.hr";
 import styles from "./Assist.module.css";
 
-export function NextStepCard({ steps, onGo }: { steps: readonly Step[]; onGo: (target: StepTarget) => void }) {
+/** `label` and `foot` (ED-DIZ panel): the left panel's "Stanje rada" names the card and adds the requirements line under the steps. */
+export function NextStepCard({ steps, onGo, label = t.next.label, foot }: { steps: readonly Step[]; onGo: (target: StepTarget) => void; label?: string; foot?: ReactNode }) {
   const [more, setMore] = useState(false);
   const [first, ...rest] = steps;
-  if (!first) return null;
+  if (!first && !foot) return null;
   const go = (step: Step) => { if (step.target) onGo(step.target); };
   return (
-    <section className={styles.card} aria-label={t.next.label} data-next-step="">
-      <span className={styles.label}>{t.next.label}</span>
-      <button type="button" className={`${styles.next} ${styles.nextMain}`} onClick={() => go(first)}>{first.text}</button>
+    <section className={styles.card} aria-label={label} data-next-step="">
+      <span className={styles.label}>{label}</span>
+      {first && <button type="button" className={`${styles.next} ${styles.nextMain}`} onClick={() => go(first)}>{first.text}</button>}
       {rest.length > 0 && (
         <>
           <button type="button" className={styles.chip} aria-expanded={more} onClick={() => setMore(!more)}>{more ? t.next.less : t.next.more(rest.length)}</button>
           {more && <ul className={styles.list}>{rest.map((step, i) => <li key={i}><button type="button" className={styles.next} onClick={() => go(step)}>{step.text}</button></li>)}</ul>}
         </>
       )}
+      {foot}
     </section>
   );
 }

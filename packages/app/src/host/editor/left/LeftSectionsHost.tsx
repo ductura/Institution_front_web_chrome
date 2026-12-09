@@ -132,11 +132,11 @@ function Requirements() {
 }
 
 /**
- * ED-PIKSEL (prototype rules.js `R.card`): the card "Zahtjevi rada" under "Sljedeći korak": what the rules are, how many are open
- * and how many are met. The faculty's profile does not reach the app yet, so the middle line is what the work itself holds (the
- * chapters' ranges); it opens the section "Zahtjevi" below.
+ * ED-PIKSEL (prototype rules.js `R.card`), ED-DIZ (panel): the requirements line at the foot of "Stanje rada": what the rules are,
+ * how many are open and how many are met. The faculty's profile does not reach the app yet, so the rules are what the work itself
+ * holds (the chapters' ranges); it opens the section "Zahtjevi" below.
  */
-function RequirementsCard() {
+function RequirementsLine() {
   const snap = useWorkSnapshot();
   const targets = useChapterTargets(true);
   const states = snap.headings.flatMap((h, i) => {
@@ -155,8 +155,7 @@ function RequirementsCard() {
     if (section.open) section.scrollIntoView?.({ block: "nearest" });
   };
   return (
-    <button type="button" className="rq-card" data-requirements-card="" aria-expanded="false" onClick={open}>
-      <span className="rq-l">{t.requirements.card}</span>
+    <button type="button" data-requirements-card="" aria-expanded="false" onClick={open}>
       <span className="rq-p">{t.requirements.cardRules}</span>
       <span className="rq-n">
         {todo > 0 ? <b className="todo">{t.requirements.cardTodo(todo)}</b> : <b className="ok">{t.requirements.cardAllOk}</b>}
@@ -604,6 +603,7 @@ function RailJump({ workId, query, onQuery }: Props & { query: string; onQuery: 
  * ED-PROTOTIP-USKLADI (lijevo): "Sljedeći korak" at the top of the left panel, above the structure, as the
  * prototype's `railTop` (plus.js). The same card the writing help drew inside "Napredak", from the same data:
  * the chapters of the text, the question and roles kept on this device, and the first open task of each chapter.
+ * ED-DIZ (panel): named "Stanje rada", with the requirements line at its foot (it was a second card under it).
  */
 function NextStepTop({ workId, range = null }: Props & { range?: WorkRange | null }) {
   const { editor, help } = useHelpState();
@@ -617,7 +617,7 @@ function NextStepTop({ workId, range = null }: Props & { range?: WorkRange | nul
     else if (target.kind === "wizard") window.dispatchEvent(new Event(wizardEvent));
     else if (target.tab === "work" || target.tab === "comments" || target.tab === "sources") requestPanel(target.tab);
   };
-  return <NextStepCard steps={nextSteps(input)} onGo={onGo} />;
+  return <NextStepCard steps={nextSteps(input)} onGo={onGo} label={t.requirements.card} foot={<RequirementsLine />} />;
 }
 
 /** EDI-R16: "Nit rada" of the writing help (question, hypotheses table, notes on the whole) and the entry to "Započnite rad". */
@@ -650,11 +650,10 @@ export function NotebookMount({ documentId }: { documentId: string }) {
 type SectionKey = "requirements" | "figures" | "stash" | "progress" | "deadlines" | "thread" | "history";
 
 /** The sections, keyed as the left panel expects them; "Povijest dokumenta" once the work's document is known. */
-export function leftSectionsFor(workId: string, documentId?: string, dueAt?: string | null, range?: WorkRange | null, courseWork = false): Partial<Record<SectionKey | "top" | "thesis" | "requirementsCard", ReactNode>> & Pick<LeftSections, "railTools" | "stashCount"> {
+export function leftSectionsFor(workId: string, documentId?: string, dueAt?: string | null, range?: WorkRange | null, courseWork = false): Partial<Record<SectionKey | "top" | "thesis", ReactNode>> & Pick<LeftSections, "railTools" | "stashCount"> {
   return {
     top: <NextStepTop workId={workId} range={range} />,
     thesis: <RailThesis workId={workId} />,
-    requirementsCard: <RequirementsCard />,
     stashCount: () => useStashCount(workId),
     railTools: ({ query, onQuery }) => <RailJump workId={workId} query={query} onQuery={onQuery} />,
     requirements: <Requirements />, figures: <Figures />, stash: <><Stash workId={workId} />{documentId ? <NotebookMount documentId={documentId} /> : null}</>,
