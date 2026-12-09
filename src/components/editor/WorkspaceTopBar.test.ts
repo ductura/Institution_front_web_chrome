@@ -51,10 +51,11 @@ describe("WorkspaceTopBarView", () => {
 
   it("has one sheet switch that names the sheet shown and is pressed while it is dark (nf2.js headerPaint)", () => {
     // Prototype: "Tamni list" while the sheet is dark (pressed), "Bijeli list" while it is white.
+    // ED-DIZ (gornja traka): a sun or moon icon (hidden from screen readers) before the word, which stays the name.
     const light = bar(true, "light");
-    expect(light).toMatch(new RegExp(`aria-pressed="false"[^>]*>${t.workspace.sheetThemeLight}<`));
+    expect(light).toMatch(new RegExp(`aria-pressed="false"[^>]*><svg[^>]*aria-hidden="true"[\\s\\S]*?</svg><span[^>]*>${t.workspace.sheetThemeLight}</span></button>`));
     const dark = bar(true, "dark");
-    expect(dark).toMatch(new RegExp(`aria-pressed="true"[^>]*>${t.workspace.sheetThemeDark}<`));
+    expect(dark).toMatch(new RegExp(`aria-pressed="true"[^>]*><svg[^>]*aria-hidden="true"[\\s\\S]*?</svg><span[^>]*>${t.workspace.sheetThemeDark}</span></button>`));
     expect(dark.match(/aria-pressed/g)).toHaveLength(1);
   });
 
@@ -66,8 +67,19 @@ describe("WorkspaceTopBarView", () => {
         readOnly: true, online: true, theme: "dark", onTheme: () => {},
       }),
     );
-    expect(html).toContain("Izmišljeni kolegij, Esej, rok 8. studenoga 2026. u 23:59");
+    expect(html).toContain('title="Izmišljeni kolegij, Esej, rok 8. studenoga 2026. u 23:59"');
+    // ED-DIZ: the deadline's date is set apart; the line reads the same.
+    expect(html).toMatch(/>Izmišljeni kolegij, Esej, rok <b[^>]*>8\. studenoga 2026\. u 23:59<\/b><\/span>/);
     expect(html).not.toContain(t.workspace.submitWork);
+  });
+
+  it("shows the status bar's save chip as a dot after the title, hidden from screen readers (ED-DIZ)", () => {
+    const html = renderToStaticMarkup(createElement(WorkspaceTopBarView, {
+      assignmentId: ID, title: "Izmišljeni rad", online: true, theme: "light", onTheme: () => {}, saved: { text: "Spremljeno", dot: "ok" },
+    }));
+    expect(html).toMatch(/data-save-dot="ok" title="Spremljeno" aria-hidden="true">.*data-label="Spremljeno"/);
+    expect(html).not.toContain(">Spremljeno<");
+    expect(bar(true)).not.toContain("data-save-dot=");
   });
 });
 
