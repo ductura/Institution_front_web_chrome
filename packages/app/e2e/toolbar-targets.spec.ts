@@ -147,6 +147,45 @@ test("a row tool folded into Više still opens from there, under Više", async (
   await expect(page.locator('[data-focus="true"]')).toBeVisible();
 });
 
+test("Pomoć folded into Više opens its own menu under Više, and its items work", async ({ page }) => {
+  await openEditor(page, 660);
+  const toolbar = page.getByRole("toolbar").first();
+  const more = toolbar.getByRole("button", { name: "Više", exact: true });
+  // Where Pomoć folds depends on the fonts' widths, and below 641 px the phone bar hides it: widen the row's tools
+  // until the bar has folded Pomoć into Više.
+  const helpTool = page.locator('[data-student-tools] > [data-tool="help"]');
+  // The CSP forbids a style tag, but not the CSSOM; the bar fits itself again when the window changes.
+  const spread = (half: number) => page.evaluate((px) => {
+    for (const tool of document.querySelectorAll<HTMLElement>("[data-student-tools] > [data-tool]")) {
+      if (px > 0) tool.style.setProperty("margin-inline", `${px}px`, "important");
+      else tool.style.removeProperty("margin-inline");
+    }
+    window.dispatchEvent(new Event("resize"));
+  }, half);
+  await page.evaluate(() => document.fonts.ready);
+  let folded = false;
+  for (const gap of [0, 12, 24, 48, 96, 160]) {
+    if (gap > 0) await spread(gap / 2);
+    folded = await expect(helpTool).toHaveAttribute("data-folded", "", { timeout: 2_000 }).then(() => true, () => false);
+    if (folded) break;
+  }
+  expect(folded).toBe(true);
+  // Back to the bar's own spacing: a fold stays until the width changes, and Više lists only what it holds.
+  await spread(0);
+  await expect(helpTool).toHaveAttribute("data-folded", "");
+  await more.click();
+  // Named like on the bar, a menu of its own (no "▾" of the bar's button).
+  await page.getByRole("menu", { name: "Više", exact: true }).getByRole("menuitem", { name: /^Pomoć(\s*›)?$/u }).click();
+  const help = page.getByRole("menu", { name: "Pomoć", exact: true });
+  await expect(help).toBeVisible();
+  await expect(help.getByRole("menuitem").first()).toBeFocused();
+  const [moreBox, helpBox] = [await more.boundingBox(), await help.boundingBox()];
+  expect(helpBox!.y).toBeGreaterThanOrEqual(moreBox!.y + moreBox!.height - 2);
+  await help.getByRole("menuitem", { name: "Pomoć u tekstu", exact: true }).click();
+  await expect(help).toBeHidden();
+  await expect(page.getByRole("dialog", { name: /^Što Ductura podcrtava/u })).toBeVisible();
+});
+
 test("at 1280 px the bar stays dense", async ({ page }) => {
   await openEditor(page, 1280);
   const bar = await sizes(barButtons(page));
@@ -173,8 +212,10 @@ test("the wide toolbar uses the prototype groups, colours and real writing comma
 
   const surface = page.locator("[data-student-tools]");
   const row = surface.locator("xpath=ancestor::*[@data-editor-chrome][1]");
-  await expect(row).toHaveCSS("background-color", "rgb(41, 42, 40)");
-  await expect(row).toHaveCSS("background-image", "none");
+  // ED-DIZ (alatna traka, Daniel 9. 12.): the student's bar is one square glass strip (gradient fill, inset sheen), not the flat chrome.
+  await expect(row).toHaveCSS("background-image", /linear-gradient/);
+  await expect(row).toHaveCSS("box-shadow", /inset/);
+  await expect(row).toHaveCSS("border-radius", "0px");
   const core = surface.getByRole("toolbar");
   await expect(core.locator("[data-toolbar-action]:visible")).toHaveCount(8);
   expect(await core.locator("[data-toolbar-action]:visible").evaluateAll((buttons) => buttons.map((button) => button.getAttribute("data-toolbar-action"))))
@@ -240,6 +281,7 @@ test("the wide toolbar uses the prototype groups, colours and real writing comma
 
   await surface.getByRole("button", { name: /^Prikaz\b/u }).click();
   await page.getByRole("menuitem", { name: /Svijetla/u }).click();
-  await expect(row).toHaveCSS("background-color", "rgb(250, 249, 246)");
+  // ED-DIZ (alatna traka): the light glass is the same paper colour, a little see-through.
+  await expect(row).toHaveCSS("background-color", /rgba?\(250, 249, 246|srgb 0\.98039\d* 0\.97647\d* 0\.96470\d*/);
   await row.screenshot({ path: testInfo.outputPath("traka-svijetla.png") });
 });
