@@ -16,11 +16,11 @@ export function findHighlightPlugin() {
       apply(transaction, previous) {
         const update = transaction.getMeta(FIND_HIGHLIGHTS) as Highlights | undefined;
         if (update) {
-          return DecorationSet.create(transaction.doc, update.matches.map((match, index) =>
-            Decoration.inline(match.from, match.to, {
-              class: styles.hit,
-              "data-find-hit": index === update.active ? "active" : "match",
-            })));
+          return DecorationSet.create(transaction.doc, update.matches.map((match, index) => {
+            const attrs = { class: styles.hit, "data-find-hit": index === update.active ? "active" : "match" };
+            // A match in a note or a table cell marks the whole atom it stands in.
+            return match.field ? Decoration.node(match.from, match.to, attrs) : Decoration.inline(match.from, match.to, attrs);
+          }));
         }
         return transaction.docChanged ? previous.map(transaction.mapping, transaction.doc) : previous;
       },

@@ -1,9 +1,8 @@
 // ED-T1: "Traži i zamijeni" in the student editor (a work in the new document form, v4). The find row opens from the toolbar
 // button "Traži"; "Zamijeni" changes the shown match, "Zamijeni sve" changes every match in one step, and Ctrl+Z takes that
-// step back. The search reaches the text blocks only: a footnote keeps its text in an attribute and a table keeps its cells
-// in the fields of one atom, so neither is searched or replaced (find-replace.ts, searchDocument: only text children of
-// text blocks count, every other inline node is a stand-in character). Every value is invented; evidence/open is answered
-// with the shared v4 fixture as in editor-table-bar.spec.ts.
+// step back. ED-FR-1: the search also reaches the text of a footnote (its `text` attribute) and the drawn cells of a table
+// (the fields of one atom), in document order, and replaces there too (find-replace.ts, searchDocument and field matches).
+// Every value is invented; evidence/open is answered with the shared v4 fixture as in editor-table-bar.spec.ts.
 import { createHash } from "node:crypto";
 import { FIXTURE_V4 } from "../../editor-core/src/document/document/fixture-v4";
 import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document/revision-zero";
@@ -122,7 +121,7 @@ test("Zamijeni sve changes every match, and Ctrl+Z takes it back in one step", a
   await expect(find.status).toHaveText("1 od 2");
 });
 
-test("a match inside a footnote is not searched: the note keeps its text", async ({ page }) => {
+test("a match inside a footnote is found and replaced, and Ctrl+Z gives the note back", async ({ page }) => {
   await openWork(page);
   await typeBody(page, BODY);
   await page.keyboard.press("End");
@@ -138,37 +137,46 @@ test("a match inside a footnote is not searched: the note keeps its text", async
 
   const find = await openFind(page);
   await find.query.fill("Mlin");
-  // Intended: the note text lives in the footnote's `text` attribute (atoms-v3.ts, Footnote), not in a text block, so
-  // only the two matches of the body count; the "Mlin" of the note is not one of them.
-  await expect(find.status).toHaveText("1 od 2");
+  // Two in the body, then "mlinu" and "Mlin" of the note (case is off): the note stands after the body text.
+  await expect(find.status).toHaveText("1 od 4");
   await find.replacement.fill("Vodenica");
   await find.replaceAll.click();
 
-  await expect(find.status).toHaveText("Zamijenjeno: 2.");
+  const replaced = NOTE.replace(/mlin/giu, "Vodenica");
+  await expect(find.status).toHaveText("Zamijenjeno: 4.");
   await expect(lastParagraph(page)).toContainText("Vodenica melje. Vodenica stoji.");
+  await expect(mark).toHaveAttribute("data-text", replaced);
+  await expect(page.locator("#fnlist")).toContainText(replaced);
+
+  // One undo step takes back the body and the note together.
+  await undo(page);
+  await expect(lastParagraph(page)).toContainText(BODY);
   await expect(mark).toHaveAttribute("data-text", NOTE);
   await expect(page.locator("#fnlist")).toContainText(NOTE);
 });
 
-test("a match inside a table cell is not searched: the cells keep their text", async ({ page }) => {
+test("a match inside a table cell is found and replaced", async ({ page }) => {
   await openWork(page);
   await expect(cellOf(page, 1, 0)).toContainText("Izmišljeni Grad");
   await typeBody(page, "Izmišljeni Grad raste.");
   const find = await openFind(page);
 
-  // Intended: a table is one atom whose cells are fields of that atom (extensions-v4.ts, data-atom/data-fields), so the
-  // search sees the body match alone. "Drugi Grad" stands only in a cell: nothing is found and nothing can be replaced.
+  // "Drugi Grad" stands only in a cell of the fixture table.
   await find.query.fill("Drugi Grad");
-  await expect(find.status).toHaveText("Nema pojava.");
-  await expect(find.replaceAll).toBeDisabled();
-  await expect(cellOf(page, 2, 0)).toContainText("Drugi Grad");
-
-  await find.query.fill("Izmišljeni Grad");
   await expect(find.status).toHaveText("1 od 1");
+  await find.replacement.fill("Treći Grad");
+  await find.replaceAll.click();
+  await expect(find.status).toHaveText("Zamijenjeno: 1.");
+  await expect(cellOf(page, 2, 0)).toHaveText("Treći Grad");
+
+  // The table stands before the typed paragraph, so its cell is the first match.
+  await find.query.fill("Izmišljeni Grad");
+  await expect(find.status).toHaveText("1 od 2");
   await find.replacement.fill("Novi Grad");
   await find.replaceAll.click();
 
-  await expect(find.status).toHaveText("Zamijenjeno: 1.");
+  await expect(find.status).toHaveText("Zamijenjeno: 2.");
   await expect(lastParagraph(page)).toHaveText("Novi Grad raste.");
-  await expect(cellOf(page, 1, 0)).toContainText("Izmišljeni Grad");
+  await expect(cellOf(page, 1, 0)).toHaveText("Novi Grad");
+  await expect(cellOf(page, 2, 0)).toHaveText("Treći Grad");
 });
