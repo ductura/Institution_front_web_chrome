@@ -52,7 +52,7 @@ import { localChip, type LocalChip } from "@/domain/sync/labels";
 import type { SyncState } from "@/domain/sync/states";
 import {
   countWords, NODE_ID_ATTRIBUTE, tiptapToCanonical, startFreshHistory, replaceWithStoredDocument,
-  createEditorExtensions, ArrowCollapse, ChapterNumbers, StorableInput, storableDocument, SourceObserver,
+  createEditorExtensions, ArrowCollapse, ChapterNumbers, LongChapterWindow, StorableInput, storableDocument, SourceObserver,
   createEditorExtensionsV3, replaceWithStoredDocumentV3, sheetSchemaVersion, storableDocumentV3, tiptapToCanonicalV3,
   createEditorExtensionsV4, replaceWithStoredDocumentV4, storableDocumentV4, tiptapToCanonicalV4,
   type SheetSchemaVersion,
@@ -61,6 +61,7 @@ import { messagesHr as t } from "@/lib/i18n/messages.hr";
 import { createLivePublisher, livePublishAllowed, type LiveDocument, type LivePublisher } from "@/client/live-publisher";
 import { followLogoutNatively, forgetAfterLogout, postLogout } from "@/client/logout-request";
 import { signInHref } from "@/client/api";
+import "./long-text.css";
 import { createOriginSegmentsPort } from "@/client/origin-segments";
 import {
   editorSignOutPlan, planAfterDiscard, readLogoutHold, unsavedAfterSettle, untilLoaded, withinHoldLimit, type HoldRead,
@@ -465,7 +466,7 @@ export function LocalDocumentProvider({
     // DashEllipsis: " - " becomes " – " and "..." becomes "…" (ED-48).
     // PIL-K-SPREMANJE-V3: the v3 schema (footnote, cross reference) only for a confirmed v3 work.
     // KR-V4-WEB: the v4 schema only for a confirmed v4 work.
-    extensions: [...(sheet === 4 ? createEditorExtensionsV4(t.editor.placeholder) : sheet === 3 ? createEditorExtensionsV3(t.editor.placeholder) : createEditorExtensions(t.editor.placeholder)), StorableInput, ArrowCollapse, ChapterNumbers, ChapterMove, SentenceMove, CroatianQuotes, DashEllipsis, observer.extension],
+    extensions: [...(sheet === 4 ? createEditorExtensionsV4(t.editor.placeholder) : sheet === 3 ? createEditorExtensionsV3(t.editor.placeholder) : createEditorExtensions(t.editor.placeholder)), StorableInput, ArrowCollapse, LongChapterWindow, ChapterNumbers, ChapterMove, SentenceMove, CroatianQuotes, DashEllipsis, observer.extension],
     editable: false,
     immediatelyRender: false,
     injectCSS: false, // app/prosemirror.css (DAN-489)

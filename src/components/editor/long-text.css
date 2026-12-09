@@ -1,0 +1,14 @@
+/* ED-DJELOMICNO-CRTANJE: in a long chapter (200+ blocks) the editor marks the blocks far from the caret with this class
+   (packages/editor-core long-chapter-window.ts). The browser draws and lays them out only when they come near the screen;
+   their text stays in the page, in the accessibility tree and in find-in-page, and the remembered height (`auto` in
+   contain-intrinsic-size) keeps the scrollbar steady once a block has been seen. The block with the caret and its
+   neighbours never carry the class, so the caret is always in a laid-out block. */
+.editor-surface .ProseMirror > .long-chapter-far {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 3em;
+}
+@media print {
+  .editor-surface .ProseMirror > .long-chapter-far {
+    content-visibility: visible;
+  }
+}
