@@ -15,14 +15,16 @@
 /* INT-13: min-height, not height: a toolbar that wraps on a narrow window grows the row
    instead of hanging over the sheet (axe colour-contrast at 400 px). */
 .tools { position: relative; z-index: 1; isolation: isolate; flex: none; display: flex; align-items: center; gap: 2px; min-height: 44px; padding: 0 10px; overflow: visible; background: var(--glass-fill), var(--glass-bar); border-bottom: 1px solid var(--glass-rim); }
-.tools:has([data-student-tools]) { background: var(--chrome); border-bottom-color: var(--rule-2); }
+/* ED-DIZ (alatna traka, Daniel 9. 12.): the student's bar is one square glass strip, edge to edge, as the landing page's. */
+.tools:has([data-student-tools]) { background: var(--glass-fill), var(--glass-raised); border-bottom-color: var(--glass-rim); box-shadow: var(--glass-sheen); }
 /* ED-DIZ: once the sheet scrolls, a light shadow under the bars (CSS scroll timeline, no script; without support, none). */
 .app { timeline-scope: --stage; }
 .stage { scroll-timeline: --stage block; }
 @supports (animation-timeline: scroll()) {
   .tools:has([data-student-tools]) { animation: barLift linear both; animation-timeline: --stage; animation-range: 0 32px; }
 }
-@keyframes barLift { to { box-shadow: 0 6px 14px -10px rgb(0 0 0 / .45); } }
+/* The glass sheen stays under the shadow. */
+@keyframes barLift { from { box-shadow: var(--glass-sheen); } to { box-shadow: var(--glass-sheen), 0 6px 14px -10px rgb(0 0 0 / .45); } }
 .tools [data-word-export-status] {
   position: absolute;
   inset-block-start: 100%;

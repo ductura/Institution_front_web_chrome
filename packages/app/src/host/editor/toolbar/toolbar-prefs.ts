@@ -6,7 +6,9 @@ import type { EditorToolbarGroup } from "@ductura/ui";
 export type ToolbarLook = "icons" | "both" | "words";
 export type ToolbarPrefs = { look: ToolbarLook; off: string[]; order: string[] };
 
-export const DEFAULT_PREFS: ToolbarPrefs = { look: "icons", off: [], order: [] };
+// ED-DIZ (alatna traka, Daniel 9. 12.): the default look is "both": the writing tools stay icons, cite, comment and insert
+// (and, on a very wide bar, the counters) carry their word; "icons" shows no word at all, "words" shows them everywhere.
+export const DEFAULT_PREFS: ToolbarPrefs = { look: "both", off: [], order: [] };
 export const PREFS_KEY = "ductura.toolbar.prefs.v1";
 /** The group that is the paragraph style (a menu in the prototype); it is never rearranged or moved to Više. */
 export const FIXED_GROUP = "block";
@@ -19,7 +21,7 @@ const ids = (value: unknown): string[] =>
 export function sanitizePrefs(value: unknown): ToolbarPrefs {
   if (typeof value !== "object" || value === null) return { ...DEFAULT_PREFS };
   const raw = value as Record<string, unknown>;
-  const look = LOOKS.find((l) => l === raw["look"]) ?? "icons";
+  const look = LOOKS.find((l) => l === raw["look"]) ?? DEFAULT_PREFS.look;
   return { look, off: ids(raw["off"]), order: ids(raw["order"]) };
 }
 

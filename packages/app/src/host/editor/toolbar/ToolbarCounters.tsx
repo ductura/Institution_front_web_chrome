@@ -16,6 +16,12 @@ import { toolbarGlyph } from "./ToolbarGlyph";
 import { trailingDebounce } from "../trailing-debounce";
 import styles from "./ToolbarBehaviour.module.css";
 
+// ED-DIZ (alatna traka, Daniel 9. 12.): what each counter counts, in one word, for the wide bar.
+// 1, 21, 31... take the singular: 1 komentar, 2 komentara, 5 komentara.
+const counterWord = (id: CounterId, n: number): string => {
+  const one = n % 10 === 1 && n % 100 !== 11;
+  return id === "cntHole" ? "za provjeru" : id === "cntCmt" ? (one ? "komentar" : "komentara") : one ? "izvor" : "izvora";
+};
 const NONE: Counts = { cntHole: 0, cntCmt: 0, cntSrc: 0 };
 
 function placesOf(editor: Editor): Place[] {
@@ -74,6 +80,8 @@ export function ToolbarCounters({ editor, assignmentId }: { editor: Editor | nul
       {counterButtons(counts).map((b) => (
         <Button key={b.id} tone="quiet" data-counter={b.id} title={b.tip} aria-label={`${b.label}: ${b.count}`} onClick={() => go(b.id)}>
           {toolbarGlyph(b.id)} <span className={styles.count} aria-hidden="true">{b.count}</span>
+          {/* ED-DIZ (alatna traka, Daniel 9. 12.): a short word, drawn only on a very wide bar; the aria-label names the counter. */}
+          <span className={styles.counterWord} aria-hidden="true">{counterWord(b.id, b.count)}</span>
         </Button>
       ))}
       {total > 0 && <span data-tool-sep="" aria-hidden="true" />}
