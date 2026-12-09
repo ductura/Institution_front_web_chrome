@@ -141,8 +141,10 @@
   display: grid;
   gap: 2px;
   margin-top: 4px;
-  padding: 4px 0 4px 10px;
-  border-left: 3px solid var(--warn);
+  padding: 6px 10px;
+  border: 1px solid var(--rule-2);
+  border-radius: var(--radius-control);
+  background: color-mix(in oklch, var(--ink) 4%, transparent);
 }
 
 .flag strong {

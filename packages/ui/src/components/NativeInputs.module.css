@@ -4,7 +4,6 @@
 .carrier { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); opacity: 0; pointer-events: none; }
 .dateError {
   margin: 0; font-size: var(--fs-sm); color: var(--err-ink, var(--error)); font-weight: var(--err-weight);
-  border-left: var(--err-bar) solid var(--warn); padding-left: var(--err-pad);
 }
 
 .file { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2h); min-width: 0; }

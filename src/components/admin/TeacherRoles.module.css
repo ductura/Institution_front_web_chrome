@@ -67,8 +67,10 @@
   gap: 2px 8px;
   min-width: 0;
   margin-top: 4px;
-  padding: 4px 0 4px 10px;
-  border-left: 3px solid var(--warn);
+  padding: 6px 10px;
+  border: 1px solid var(--rule-2);
+  border-radius: var(--radius-control);
+  background: color-mix(in oklch, var(--ink) 4%, transparent);
   font-size: 13px;
 }
 
@@ -98,17 +100,17 @@
 .alert {
   margin: 0;
   padding: 10px 14px;
-  border-radius: 0 6px 6px 0;
+  border: 1px solid var(--rule-2);
+  border-radius: var(--radius-control);
+  background: color-mix(in oklch, var(--ink) 4%, transparent);
 }
 
 .status {
-  border-left: 3px solid var(--accent);
-  background: var(--well);
+  --tone: var(--accent);
 }
 
 .alert {
-  border-left: 3px solid var(--error);
-  background: var(--error-soft);
+  --tone: var(--error);
 }
 
 .dialog {
