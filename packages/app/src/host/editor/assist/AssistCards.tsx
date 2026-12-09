@@ -17,7 +17,7 @@ import type { Step, StepTarget } from "./next-step";
 import { assistHr as t } from "./messages.hr";
 import styles from "./Assist.module.css";
 
-/** `label` and `foot` (ED-DIZ panel): the left panel's "Stanje rada" names the card and adds the requirements line under the steps. */
+/** `label` and `foot` (ED-DIZ panel): the left panel's "Što sada" names the card and adds the requirements line under the steps. */
 export function NextStepCard({ steps, onGo, label = t.next.label, foot }: { steps: readonly Step[]; onGo: (target: StepTarget) => void; label?: string; foot?: ReactNode }) {
   const [more, setMore] = useState(false);
   const [first, ...rest] = steps;

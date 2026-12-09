@@ -132,7 +132,7 @@ function Requirements() {
 }
 
 /**
- * ED-PIKSEL (prototype rules.js `R.card`), ED-DIZ (panel): the requirements line at the foot of "Stanje rada": what the rules are,
+ * ED-PIKSEL (prototype rules.js `R.card`), ED-DIZ (panel): the requirements line at the foot of "Što sada": what the rules are,
  * how many are open and how many are met. The faculty's profile does not reach the app yet, so the rules are what the work itself
  * holds (the chapters' ranges); it opens the section "Zahtjevi" below.
  */
@@ -603,7 +603,7 @@ function RailJump({ workId, query, onQuery }: Props & { query: string; onQuery: 
  * ED-PROTOTIP-USKLADI (lijevo): "Sljedeći korak" at the top of the left panel, above the structure, as the
  * prototype's `railTop` (plus.js). The same card the writing help drew inside "Napredak", from the same data:
  * the chapters of the text, the question and roles kept on this device, and the first open task of each chapter.
- * ED-DIZ (panel): named "Stanje rada", with the requirements line at its foot (it was a second card under it).
+ * ED-DIZ (panel): named "Što sada", with the requirements line at its foot (it was a second card under it).
  */
 function NextStepTop({ workId, range = null }: Props & { range?: WorkRange | null }) {
   const { editor, help } = useHelpState();

@@ -104,7 +104,7 @@ export const leftHr = {
     none: "Nastavnik nije zadao opseg poglavlja.",
     rulesUnavailable: "Pravila fakulteta za ovaj rad nisu dostupna.",
     /** ED-DIZ (panel): one card on top of the panel, the next step and the requirements together. */
-    card: "Stanje rada",
+    card: "Što sada",
     cardRules: "Opseg poglavlja",
     cardTodo: (n: number) => `${n} za riješiti`,
     cardAllOk: "Sve provjereno",

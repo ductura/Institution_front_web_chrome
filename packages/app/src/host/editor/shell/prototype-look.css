@@ -176,7 +176,7 @@
 :root[data-editor-look] [data-next-step] ul button:hover { color: var(--ink); }
 :root[data-editor-look] [data-next-step] button:focus-visible { outline: var(--focus-width, 2px) solid var(--accent); outline-offset: var(--focus-offset, 1px); }
 @media (max-width: 640px) { :root[data-editor-look] [data-next-step] ul button { padding-block: 10px; } }
-/* ED-DIZ (panel): the requirements line at the foot of "Stanje rada" (it was the prototype's `.rq-card` under the card). */
+/* ED-DIZ (panel): the requirements line at the foot of "Što sada" (it was the prototype's `.rq-card` under the card). */
 :root[data-editor-look] [data-next-step] button[data-requirements-card] {
   display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 8px; inline-size: 100%;
   margin-block-start: 6px; padding: 7px 0 1px; border-block-start: 1px solid var(--rule-2); border-radius: 0;
