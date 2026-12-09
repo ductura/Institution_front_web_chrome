@@ -66,7 +66,7 @@ export function UputeGroup({ editor, assignmentId, documentId, task, wordRange =
     <h3>{t.task}</h3>
     <div>{task}</div>
     <h3>{t.checks}</h3>
-    {findings === undefined ? <p role="status" aria-busy="true" />
+    {findings === undefined ? <p role="status" aria-busy="true">{t.checking}</p>
       : summary === null ? <p role="status">{t.unavailable}</p> : <p>{summaryLine(summary)}</p>}
     <Button tone="quiet" onClick={() => { requestPanel("review"); requestPregledView("provjere"); }}>{t.openChecks}</Button>
     <h3>{t.underline}</h3>
