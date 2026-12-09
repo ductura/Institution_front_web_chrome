@@ -1,7 +1,7 @@
 "use client";
 
-// "Poruka sebi", sealed on the device (WEB-NF6-SIFRA, variant B2). Not mounted yet: the editor
-// session mounts it in the assist panel in place of the old note (handoff in the PR). Props are
+// "Poruka sebi", sealed on the device (WEB-NF6-SIFRA, variant B2). Mounted by OwnPanel
+// (../mentor/OwnPanel.tsx) in the assist panel. Props are
 // the work, the place of the cursor when saving, and going to a kept place.
 
 import { ActionRow, Button, Checkbox, Dialog, KeyValueList, Notice as Banner, TextArea, TextField } from "@ductura/ui";
