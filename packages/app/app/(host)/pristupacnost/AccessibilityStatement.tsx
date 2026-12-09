@@ -1,6 +1,6 @@
 "use client";
 
-import { formatDate, PageFrame } from "@ductura/ui";
+import { Card, formatDate, PageFrame } from "@ductura/ui";
 
 import { appHref } from "../../../../../src/components/shell/nav.ts";
 
@@ -24,20 +24,16 @@ export default function AccessibilityStatement() {
   return (
     <main id="sadrzaj" tabIndex={-1} className={`page ${styles.statement}`}>
       <PageFrame title={t.title} lede={t.intro} back={{ href: appHref(base, "/"), label: t.home }}>
-        <p>{t.scope}</p>
-
-        <section aria-labelledby="izjava-status">
-          <h2 id="izjava-status">{t.status.heading}</h2>
+        <Card title={t.status.heading} level={2}>
+          <p>{t.scope}</p>
           <p>{t.status[COMPLIANCE]}</p>
-        </section>
+        </Card>
 
-        <section aria-labelledby="izjava-provjereno">
-          <h2 id="izjava-provjereno">{t.checked.heading}</h2>
+        <Card title={t.checked.heading} level={2}>
           <ul>{t.checked.items.map((item) => <li key={item}>{item}</li>)}</ul>
-        </section>
+        </Card>
 
-        <section aria-labelledby="izjava-nepristupacno">
-          <h2 id="izjava-nepristupacno">{t.inaccessible.heading}</h2>
+        <Card title={t.inaccessible.heading} level={2}>
           <p>{t.inaccessible.lead}</p>
           <h3>{t.inaccessible.nonCompliance.heading}</h3>
           <ul>{t.inaccessible.nonCompliance.items.map((item) => <li key={item}>{item}</li>)}</ul>
@@ -45,25 +41,22 @@ export default function AccessibilityStatement() {
           <p>{t.inaccessible.burden.text}</p>
           <h3>{t.inaccessible.outOfScope.heading}</h3>
           <p>{t.inaccessible.outOfScope.text}</p>
-        </section>
+        </Card>
 
-        <section aria-labelledby="izjava-priprema">
-          <h2 id="izjava-priprema">{t.preparation.heading}</h2>
+        <Card title={t.preparation.heading} level={2}>
           <p>
             {before}
             <time dateTime={STATEMENT_PREPARED.slice(0, 10)}>{formatDate(STATEMENT_PREPARED, locale)}</time>
             {after}
           </p>
           <p>{t.preparation.method}</p>
-        </section>
+        </Card>
 
-        <section aria-labelledby="izjava-kontakt">
-          <h2 id="izjava-kontakt">{t.feedback.heading}</h2>
+        <Card title={t.feedback.heading} level={2}>
           <p>{t.feedback.text}</p>
-        </section>
+        </Card>
 
-        <section aria-labelledby="izjava-nadzor">
-          <h2 id="izjava-nadzor">{t.enforcement.heading}</h2>
+        <Card title={t.enforcement.heading} level={2}>
           <p>{t.enforcement.text}</p>
           <p className={styles.body}>{body.name}</p>
           <dl className={styles.contact}>
@@ -76,7 +69,7 @@ export default function AccessibilityStatement() {
             <dt>{t.enforcement.web}</dt>
             <dd><a href={body.web}>{body.web.replace(/^https:\/\//, "")}</a></dd>
           </dl>
-        </section>
+        </Card>
       </PageFrame>
     </main>
   );

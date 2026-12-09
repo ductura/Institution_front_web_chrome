@@ -1,6 +1,6 @@
 // The five public pages of the address map (D-318, DAN-1574): /preuzimanja, /pomoc, /kontakt, /uvjeti-koristenja
-// and /privatnost. The text follows docs/koncepti/javne/*.html; nothing is invented, and what the owner or the
-// lawyer has not yet decided is a "waiting" block that says so (the concepts' `.ceka`).
+// and /privatnost. The text follows docs/koncepti/javne/*.html; nothing is invented, and
+// what is not yet decided is left out rather than shown as a working note.
 
 /** Inline content: plain text, bold text, or a link ("external" opens the browser's own tab). */
 export type Rich = string | readonly (string | { readonly b: string } | { readonly href: string; readonly label: string })[];
@@ -9,8 +9,7 @@ export type Block =
   | { readonly kind: "p"; readonly text: Rich }
   | { readonly kind: "list"; readonly items: readonly Rich[] }
   | { readonly kind: "terms"; readonly rows: readonly { readonly term: string; readonly text: Rich }[] }
-  | { readonly kind: "faq"; readonly items: readonly { readonly question: string; readonly answer: Rich }[] }
-  | { readonly kind: "waiting"; readonly label: string; readonly text: string };
+  | { readonly kind: "faq"; readonly items: readonly { readonly question: string; readonly answer: Rich }[] };
 
 export type Section = { readonly id: string; readonly title: string; readonly blocks: readonly Block[] };
 
@@ -19,10 +18,8 @@ export type InfoPageContent = {
   readonly path: string;
   /** The page title and, with the lead, what the first screen says. */
   readonly title: string;
-  readonly eyebrow: string;
   readonly heading: readonly [string, string];
   readonly lead: string;
-  readonly draft?: string;
   readonly sections: readonly Section[];
 };
 
@@ -42,7 +39,6 @@ export const DOWNLOAD_SECTIONS = { windows: "windows", macos: "macos" } as const
 export const downloadsPage: InfoPageContent = {
   path: DOWNLOADS_PATH,
   title: "Ductura za računalo",
-  eyebrow: "Preuzimanja",
   heading: ["Ductura za računalo", "stiže uskoro."],
   lead: "Ducturu možete koristiti u pregledniku bez instalacije. Izdanja za Windows i macOS u pripremi su.",
   sections: [
@@ -67,7 +63,6 @@ export const downloadsPage: InfoPageContent = {
 export const helpPage: InfoPageContent = {
   path: HELP_PATH,
   title: "Pomoć",
-  eyebrow: "Pomoć",
   heading: ["Kako vam", "možemo pomoći?"],
   lead: "Pomoć za prijavu, pisanje, predaju rada i mentorstvo u Ducturi.",
   sections: [
@@ -155,7 +150,6 @@ export const helpPage: InfoPageContent = {
 export const contactPage: InfoPageContent = {
   path: CONTACT_PATH,
   title: "Kontakt",
-  eyebrow: "Kontakt",
   heading: ["Pravo pitanje,", "pravoj osobi."],
   lead: "Za većinu pitanja najbrže odgovara netko na vašoj ustanovi. Ovdje piše tko je za što zadužen.",
   sections: [
@@ -182,21 +176,14 @@ export const contactPage: InfoPageContent = {
         { kind: "p", text: ["Za uvođenje Ducture na ustanovi javite se na ", DUCTURA_CONTACT, ". U upitu navedite naziv ustanove, želite li Ducturu koristiti za kolegij ili mentorstvo te službeni kontakt za odgovor."] },
       ],
     },
-    {
-      id: "impresum",
-      title: "Tko stoji iza Ducture",
-      blocks: [{ kind: "waiting", label: "Čeka vlasnika", text: "naziv pružatelja, sjedište i registracijski podaci." }],
-    },
   ],
 };
 
 export const termsPage: InfoPageContent = {
   path: TERMS_PATH,
   title: "Uvjeti korištenja",
-  eyebrow: "Uvjeti korištenja",
   heading: ["Pravila su kratka.", "Rad ostaje vaš."],
   lead: "Ductura je alat za pisanje i predaju studentskih radova koji bilježi nastanak rada. Pristup imaju samo korisnici ustanove koja je uvela Ducturu.",
-  draft: "Konačan tekst potvrđuju vlasnik i pravnik.",
   sections: [
     {
       id: "prijava-i-racun",
@@ -235,7 +222,6 @@ export const termsPage: InfoPageContent = {
       title: "Sadržaj i prava",
       blocks: [
         { kind: "p", text: "Autorska prava na rad ostaju kod autora." },
-        { kind: "waiting", label: "Čeka pravnika", text: "licenca Ducturi za pohranu, prikaz nastavniku i izvoz te odnos prema pravilniku ustanove o intelektualnom vlasništvu." },
       ],
     },
     {
@@ -243,7 +229,6 @@ export const termsPage: InfoPageContent = {
       title: "Rad bez mreže",
       blocks: [
         { kind: "p", text: "Možete pisati i bez veze, a tekst se sprema na uređaju. Za predaju je potrebna veza s poslužiteljem." },
-        { kind: "waiting", label: "Čeka pravnika", text: "ograničenje odgovornosti, razina usluge i održavanje." },
       ],
     },
     {
@@ -256,21 +241,14 @@ export const termsPage: InfoPageContent = {
       title: "Izmjene uvjeta",
       blocks: [{ kind: "p", text: "Svaka objavljena inačica uvjeta trajno se bilježi, kao i vaš pristanak uz nju." }],
     },
-    {
-      id: "ugovorna-strana",
-      title: "Ugovorna strana i mjerodavno pravo",
-      blocks: [{ kind: "waiting", label: "Čeka pravnika", text: "je li ugovorna strana ustanova ili Ductura, je li pristanak uvjet za pristup nastavi te mjerodavno pravo i nadležnost." }],
-    },
   ],
 };
 
 export const privacyPage: InfoPageContent = {
   path: PRIVACY_PATH,
   title: "Privatnost",
-  eyebrow: "Privatnost",
   heading: ["Svjetlo pada", "samo na list."],
   lead: "Ductura bilježi samo ono što se događa u njezinom uređivaču. Sve izvan crte ostaje u mraku i ostaje vaše: druge kartice, glazba, poruke, kamera i mikrofon.",
-  draft: "Konačan tekst potvrđuju vlasnik i pravnik, a formulacije još jednom provjerava službenik za zaštitu podataka.",
   sections: [
     {
       id: "biljezi",
@@ -311,7 +289,6 @@ export const privacyPage: InfoPageContent = {
           ],
         },
         { kind: "p", text: "Ductura ne koristi podatke za oglašavanje i ne prodaje ih." },
-        { kind: "waiting", label: "Čeka pravnika", text: "pravna osnova za svaku skupinu podataka, tehnički zapisi, primatelji i prijenos izvan EU-a." },
       ],
     },
     {
@@ -325,7 +302,6 @@ export const privacyPage: InfoPageContent = {
             { term: "Poveznica za izvoz vaših podataka", text: "24 sata, i vrijedi samo jednom." },
           ],
         },
-        { kind: "waiting", label: "Čeka odluku", text: "rok čuvanja radova i zapisa nastanka (D-30, D-55). Rok se objavljuje tek kad je potvrđen." },
       ],
     },
     {
@@ -341,13 +317,7 @@ export const privacyPage: InfoPageContent = {
             [{ b: "Pritužba." }, " Možete je podnijeti Agenciji za zaštitu osobnih podataka (AZOP)."],
           ],
         },
-        { kind: "waiting", label: "Čeka pravnika", text: "postupak i rok odgovora na zahtjev." },
       ],
-    },
-    {
-      id: "tko-obraduje",
-      title: "Tko obrađuje podatke",
-      blocks: [{ kind: "waiting", label: "Čeka pravnika", text: "voditelj obrade (ustanova ili Ductura), njegov naziv, adresa i kontakt te kontakt službenika za zaštitu podataka." }],
     },
   ],
 };
@@ -368,7 +338,7 @@ export const infoText = {
   skip: "Preskoči na sadržaj",
   contents: "Sadržaj stranice",
   footer: "Podnožje",
-  draft: "Nacrt.",
+  otherPages: "Ostale stranice",
   continueInBrowser: "Nastavite u pregledniku",
   signInNote: "Prijava je ista kao u aplikaciji: računom AAI@EduHr.",
 };
