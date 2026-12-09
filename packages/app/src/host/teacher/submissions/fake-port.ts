@@ -2,8 +2,8 @@
 import type { SubmittedRow, TeacherSubmissionsPort } from "../../../../../../src/client/teacher-submissions.ts";
 
 export const FAKE_ROWS: readonly SubmittedRow[] = [
-  { studentId: "5e4d3c2b-1a09-4f8e-8d7c-6b5a4f3e2d01", revision: 42, late: false, requestedMinute: "2026-12-15T21:30:00.000Z" },
-  { studentId: "5e4d3c2b-1a09-4f8e-8d7c-6b5a4f3e2d02", revision: 7, late: true, requestedMinute: null },
+  { studentId: "5e4d3c2b-1a09-4f8e-8d7c-6b5a4f3e2d01", documentId: "dok-izmisljeni-1", revision: 42, late: false, requestedMinute: "2026-12-15T21:30:00.000Z" },
+  { studentId: "5e4d3c2b-1a09-4f8e-8d7c-6b5a4f3e2d02", documentId: null, revision: 7, late: true, requestedMinute: null },
 ];
 
 const DOCUMENT = JSON.stringify({
