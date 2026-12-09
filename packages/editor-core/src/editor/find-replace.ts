@@ -52,7 +52,7 @@ export const MAX_REPLACE_ALL = 1_000;
  * Most bytes the steps of one replacement may take: half the segment limit, so the rest of the event always fits.
  * A replacement over it is refused as `too_many`, as one over `MAX_REPLACE_ALL` is.
  */
-export const MAX_REPLACE_STEP_BYTES = MAX_EDIT_STEP_BYTES / 2;
+const MAX_REPLACE_STEP_BYTES = MAX_EDIT_STEP_BYTES / 2;
 
 /** A match inside an atom's text: the footnote's text (`cell` null) or one table cell, as UTF-16 offsets. */
 export type AtomField = Readonly<{ cell: readonly [row: number, column: number] | null; from: number; to: number }>;
