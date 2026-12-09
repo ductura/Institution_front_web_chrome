@@ -1,0 +1,71 @@
+import { getSchema } from "@tiptap/core";
+import type { Node as PmNode, Schema } from "@tiptap/pm/model";
+import { EditorState, type Transaction } from "@tiptap/pm/state";
+
+import { REVISION_ZERO_V4_JCS, revisionZeroDocumentV4 } from "../../../packages/editor-core/src/document/document/revision-zero";
+import { EvidenceRecorder, changeOf } from "../../../packages/editor-core/src/editor/capture";
+import { canonicalToTiptapV4 } from "../../../packages/editor-core/src/editor/interop-v4";
+import { createEditorExtensionsV4 } from "../../../packages/editor-core/src/editor/schema";
+import { sha256WebCrypto } from "@/domain/forensics/crypto";
+
+/**
+ * Synthetic replay records of a work of document v4: invented ids and filler
+ * text, no real work or person. Each segment is written by the editor's own
+ * recorder of v4, exactly as the new editor's capture writes it, so its steps
+ * are `ductus-edit-steps-v4` and its first document is the v4 revision 0.
+ */
+
+export const V4_DOCUMENT_ID = "rad-izmisljeni-v4";
+
+export const v4Schema: Schema = getSchema(createEditorExtensionsV4());
+export const v4Start: PmNode = v4Schema.nodeFromJSON(canonicalToTiptapV4(revisionZeroDocumentV4()));
+export const V4_START_JCS = REVISION_ZERO_V4_JCS;
+
+/** One event: the transaction made from the document as it stands. */
+export type V4Edit = (state: EditorState) => Transaction;
+
+const BASE = Date.parse("2026-12-09T10:00:00.000Z");
+
+/** A record of one segment per entry of `plans`: events a second apart, segments a minute apart. */
+export async function buildRecordV4(plans: V4Edit[][]) {
+  let state = EditorState.create({ schema: v4Schema, doc: v4Start });
+  const segments: string[] = [];
+  const hashes: string[] = [];
+  const ends: PmNode[] = [];
+  let sequence = 1;
+  let at = BASE;
+  for (const [index, events] of plans.entries()) {
+    // Each segment from its own recorder, so its events are exactly these.
+    const recorder = new EvidenceRecorder(undefined, 4);
+    for (const edit of events) {
+      const tr = edit(state);
+      state = state.apply(tr);
+      recorder.record(changeOf([tr], "editor", at));
+      at += 1_000;
+      recorder.close();
+    }
+    const built = await recorder.takeSegment({
+      documentId: V4_DOCUMENT_ID,
+      sessionId: "sesija-izmisljena-v4",
+      segmentId: `segment-v4-${index + 1}`,
+      evidenceProfileId: "standard-v1",
+      sequenceFrom: sequence,
+      predecessorSegmentHash: hashes.at(-1) ?? null,
+    });
+    if (built === null || recorder.pendingEvents !== 0) throw new Error("fixture: one segment per plan");
+    sequence = built.segment.sequenceTo + 1;
+    at += 60_000;
+    const text = new TextDecoder().decode(built.bytes);
+    segments.push(text);
+    hashes.push(await sha256WebCrypto(text));
+    ends.push(state.doc);
+  }
+  return { segments, hashes, ends, head: hashes.length ? { segmentHash: hashes.at(-1)!, segmentCount: hashes.length } : null };
+}
+
+export const typeAtV4 = (pos: number, value: string): V4Edit => (state) => state.tr.insertText(value, pos);
+
+/** A second paragraph after the first, as one event, with its own invented id as the editor gives it. */
+export const V4_SECOND_NODE_ID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+export const splitAtV4 = (pos: number): V4Edit => (state) =>
+  state.tr.split(pos, 1, [{ type: v4Schema.nodes.paragraph!, attrs: { nodeId: V4_SECOND_NODE_ID } }]);

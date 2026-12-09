@@ -1,11 +1,13 @@
 import {
   EDIT_STEP_FORMAT_V1,
   EDIT_STEP_FORMAT_V3,
+  EDIT_STEP_FORMAT_V4,
   parseEditSteps,
   type EditStepV1,
   type EditStepV3,
+  type EditStepV4,
 } from "@/domain/document/edit-step";
-import { REVISION_ZERO_SHA256, REVISION_ZERO_V3_SHA256 } from "@/domain/document/revision-zero";
+import { REVISION_ZERO_SHA256, REVISION_ZERO_V3_SHA256, REVISION_ZERO_V4_SHA256 } from "@/domain/document/revision-zero";
 import { sha256WebCrypto } from "@/domain/forensics/crypto";
 import {
   verifyEvidenceChainV2,
@@ -151,12 +153,13 @@ const MINUTE_MS = 60_000;
 export function revisionZeroHashOf(transactionFormat: string): string | null {
   if (transactionFormat === EDIT_STEP_FORMAT_V1) return REVISION_ZERO_SHA256;
   if (transactionFormat === EDIT_STEP_FORMAT_V3) return REVISION_ZERO_V3_SHA256;
+  if (transactionFormat === EDIT_STEP_FORMAT_V4) return REVISION_ZERO_V4_SHA256;
   return null;
 }
 
-function kindOf(step: EditStepV1 | EditStepV3): ReplayChangeKind {
+function kindOf(step: EditStepV1 | EditStepV3 | EditStepV4): ReplayChangeKind {
   if (step.stepType === "addMark" || step.stepType === "removeMark") return "format";
-  // A source of the work set or removed (v3) changes no text: structure.
+  // A source of the work set or removed (v3), or the cover set (v4), changes no text: structure.
   if (step.stepType !== "replace" || step.structure) return "structure";
   const inserts = (step.slice?.content.length ?? 0) > 0;
   if (step.to > step.from) return inserts ? "replace" : "delete";
@@ -271,7 +274,7 @@ export async function buildReplayTimeline<TDocument>(
       for (const event of segment.events) {
         // The format check above makes this the format of the segment.
         const parsed = parseEditSteps(replayer.transactionFormat, event.steps) as
-          | { ok: true; steps: (EditStepV1 | EditStepV3)[] }
+          | { ok: true; steps: (EditStepV1 | EditStepV3 | EditStepV4)[] }
           | { ok: false };
         if (!parsed.ok) return { ok: false, reason: "step_failed" };
         let step = 0;
