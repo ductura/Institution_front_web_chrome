@@ -77,9 +77,10 @@ describe("work.origin-segments.post (PM1-R01)", () => {
   });
 
   it("reads a range flagged unknownInput back as unknown_input, any other as its kind", () => {
-    const flagged = { ...pasted, unknownInput: true as const };
+    const pastedWire = { blockId: BLOCK, start: 12, end: 30, kind: "pasted_unknown" } as const;
+    const flagged = { ...pastedWire, unknownInput: true } as const;
     expect(fromWire(flagged).kind).toBe("unknown_input");
-    expect(fromWire(pasted)).toEqual(pasted);
+    expect(fromWire(pastedWire)).toEqual(pasted);
     expect(toWire(fromWire(flagged))).toEqual(flagged);
     expect(toWire(typed)).toEqual(typed);
   });
