@@ -6,24 +6,23 @@ import { useEffect, useRef, useState } from "react";
 import { useHost } from "../../context";
 import { liveSessionsMessages as t } from "./messages.hr";
 import { createPoller, type Poller } from "./poller";
-import { readLiveSessions, scopeOf, type LiveRole, type LiveSession, type LiveSessionsData, type LiveState, type Scope } from "./read";
+import { readLiveSessions, scopeOf, type LiveRole, type LiveSessionsData, type LiveState, type Scope } from "./read";
 import styles from "./sessions-live.module.css";
-import { ALL, announcement, effectiveFilter, institutionChoice, noMatchText, roleCounts, ROLES, visibleSessions, type Filter } from "./view";
+import { ALL, announcement, effectiveFilter, institutionChoice, noMatchText, roleCounts, ROLES, sessionRows, visibleSessions, type Filter, type SessionRow } from "./view";
 
 const number = new Intl.NumberFormat("hr-HR");
 const date = new Intl.DateTimeFormat("hr-HR", { dateStyle: "medium", timeStyle: "medium", timeZone: "Europe/Zagreb" });
 const at = (iso: string) => <time dateTime={iso}>{date.format(new Date(iso))}</time>;
-const id = (value: string) => <code className={styles.id}>{value}</code>;
 
-const columns: DataTableColumn<LiveSession>[] = [
-  { id: "sessionId", header: t.sessionId, cell: (row) => id(row.sessionId), rowHeader: true },
+const columns: DataTableColumn<SessionRow>[] = [
+  { id: "number", header: t.number, cell: (row) => row.n, rowHeader: true },
+  { id: "role", header: t.role, cell: (row) => t.roles[row.role] },
+  { id: "institution", header: t.institution, cell: (row) => row.institution },
   { id: "issuedAt", header: t.issuedAt, cell: (row) => at(row.issuedAt) },
   { id: "lastSeenAt", header: t.lastSeenAt, cell: (row) => at(row.lastSeenAt) },
-  { id: "userId", header: t.userId, cell: (row) => id(row.userId) },
-  { id: "role", header: t.role, cell: (row) => t.roles[row.role] },
-  { id: "institutionId", header: t.institution, cell: (row) => id(row.institutionId) },
+  { id: "duration", header: t.duration, cell: (row) => row.duration },
 ];
-const roleOptions = [{ value: ALL, label: t.allRoles }, ...ROLES.map((role) => ({ value: role, label: t.roles[role] }))];
+const institutionColumns = columns.filter((column) => column.id !== "institution");const roleOptions = [{ value: ALL, label: t.allRoles }, ...ROLES.map((role) => ({ value: role, label: t.roles[role] }))];
 
 function Sessions({ scope, data, filter, setFilter }: { scope: Scope; data: LiveSessionsData; filter: Filter; setFilter: (next: Filter) => void }) {
   const institution = institutionChoice(scope, data, filter.institution);
@@ -48,7 +47,7 @@ function Sessions({ scope, data, filter, setFilter }: { scope: Scope; data: Live
                 onChange={(event) => setFilter({ ...filter, institution: event.target.value })} />
             </div>
             <p>{t.shown.replace("{shown}", String(rows.length)).replace("{loaded}", String(data.sessions.length))}</p>
-            <DataTable caption={t.table} columns={columns} rows={rows} rowKey={(row) => row.sessionId} empty={noMatchText(data)} />
+            <DataTable caption={t.table} columns={scope === "institution" ? institutionColumns : columns} rows={sessionRows(rows, data)} rowKey={(row) => row.key} empty={noMatchText(data)} />
             {data.next !== null && <p>{t.truncated.replace("{count}", String(data.sessions.length))}</p>}
           </Card>
         )}
