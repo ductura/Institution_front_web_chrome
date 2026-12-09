@@ -22,6 +22,7 @@ export const uputeHr = {
   rulesNote: "Pravila rada i objašnjenja uz primjere.",
   openRules: "Otvori pravila rada",
   unavailable: "Provjere trenutačno nisu dostupne.",
+  checking: "Provjeravam tekst…",
 } as const;
 
 export function summaryLine(s: UputeSummary): string {

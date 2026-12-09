@@ -233,8 +233,9 @@ function hideLoneSeparators(row: HTMLElement, wrap: HTMLElement): void {
 function useFold(wrap: RefObject<HTMLDivElement | null>, on: boolean, groups: readonly EditorToolbarGroup[], prefs: ToolbarPrefs, foldRow: boolean): string[] {
   const [folded, setFolded] = useState<string[]>([]);
   const [width, setWidth] = useState(0);
+  const [refits, setRefits] = useState(0);
   const onBar = customisableIds(groups).filter((id) => !prefs.off.includes(id));
-  const key = `${onBar.join(",")}|${prefs.look}|${prefs.order.join(",")}|${width}|${foldRow}`;
+  const key = `${onBar.join(",")}|${prefs.look}|${prefs.order.join(",")}|${width}|${refits}|${foldRow}`;
   const last = useRef(key);
   useLayoutEffect(() => {
     if (!on) return;
@@ -266,14 +267,26 @@ function useFold(wrap: RefObject<HTMLDivElement | null>, on: boolean, groups: re
   });
   useEffect(() => {
     // The row, not only the formatting tools: the bar's own width does not change while the row's tools wrap.
-    const el = wrap.current?.closest<HTMLElement>("[data-student-tools]") ?? wrap.current;
-    if (!on || !el || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(([entry]) => {
-      const w = Math.round(entry?.contentRect.width ?? 0);
+    // ED-DIZ: the row is looked up at each change, not once at mount (the wrap is `display: contents` on a wide screen
+    // and never resizes), and the editor's fonts arriving late re-measure as well; otherwise "Više" wrapped alone.
+    if (!on) return;
+    const measure = () => {
+      const el = wrap.current?.closest<HTMLElement>("[data-student-tools]") ?? wrap.current;
+      const w = el ? Math.round(el.getBoundingClientRect().width) : 0;
       setWidth((prev) => (prev === w ? prev : w));
-    });
-    observer.observe(el);
-    return () => observer.disconnect();
+    };
+    const refit = () => setRefits((n) => n + 1);
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    const row = wrap.current?.closest<HTMLElement>("[data-student-tools]");
+    if (observer && row) observer.observe(row);
+    window.addEventListener("resize", measure);
+    document.fonts?.addEventListener?.("loadingdone", refit);
+    void document.fonts?.ready.then(refit);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", measure);
+      document.fonts?.removeEventListener?.("loadingdone", refit);
+    };
   }, [wrap, on]);
   return folded;
 }

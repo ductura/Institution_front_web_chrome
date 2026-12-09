@@ -29,23 +29,52 @@ export function answerChecksRequest(request: ChecksRequest): ChecksResponse {
 }
 
 export type ChecksRunner = {
-  run(doc: ReviewDoc, enabled: readonly string[] | null, options: CheckOptions): Promise<Finding[]>;
+  /**
+   * The findings of `doc`. Runs of one `slot` (one panel) never queue up in the worker: while one is being made, only
+   * the newest next one waits, and every run it replaced gets that newest answer (PERF-12B).
+   */
+  run(doc: ReviewDoc, enabled: readonly string[] | null, options: CheckOptions, slot?: string): Promise<Finding[]>;
+  /** Ends the worker; every run still waiting is answered here, and the next run starts a new worker. */
   stop(): void;
 };
+
+type Done = (findings: Finding[]) => void;
+type Asked = { request: ChecksRequest; done: Done[]; slot: string | undefined };
 
 /** Runs the checks in one worker started on first use; any failure of the worker moves this and later runs here. */
 export function checksRunner(start: (() => ChecksWorker) | null): ChecksRunner {
   let worker: ChecksWorker | null = null;
   let broken = start === null;
   let next = 0;
-  const waiting = new Map<number, { request: ChecksRequest; done: (findings: Finding[]) => void }>();
+  /** Posted to the worker, by request id. */
+  const waiting = new Map<number, Asked>();
+  /** Per slot, the newest run held back while that slot has one in the worker. */
+  const held = new Map<string, Asked>();
   const here = (request: ChecksRequest) => runChecks(request.doc, request.enabled, request.options);
-  const fail = () => {
-    broken = true;
+  /** Answers every waiting and held run here. */
+  const settleHere = () => {
+    const all = [...waiting.values(), ...held.values()];
+    waiting.clear();
+    held.clear();
     worker?.terminate();
     worker = null;
-    for (const { request, done } of waiting.values()) done(here(request));
-    waiting.clear();
+    for (const { request, done } of all) {
+      const findings = here(request);
+      done.forEach((d) => d(findings));
+    }
+  };
+  const fail = () => {
+    broken = true;
+    settleHere();
+  };
+  const busy = (slot: string) => [...waiting.values()].some((asked) => asked.slot === slot);
+  const post = (there: ChecksWorker, asked: Asked) => {
+    waiting.set(asked.request.id, asked);
+    try {
+      there.postMessage(asked.request);
+    } catch {
+      fail();
+    }
   };
   const started = (): ChecksWorker | null => {
     if (worker || broken) return worker;
@@ -60,30 +89,32 @@ export function checksRunner(start: (() => ChecksWorker) | null): ChecksRunner {
       const asked = waiting.get(answer.id);
       if (!asked) return;
       waiting.delete(answer.id);
-      asked.done("findings" in answer ? answer.findings : here(asked.request));
+      const findings = "findings" in answer ? answer.findings : here(asked.request);
+      asked.done.forEach((d) => d(findings));
+      const later = asked.slot === undefined ? undefined : held.get(asked.slot);
+      if (later && worker) {
+        held.delete(asked.slot!);
+        post(worker, later);
+      }
     });
     worker.addEventListener("error", fail);
     worker.addEventListener("messageerror", fail);
     return worker;
   };
   return {
-    run(doc, enabled, options) {
+    run(doc, enabled, options, slot) {
       const request: ChecksRequest = { id: (next += 1), doc, enabled, options };
       const there = started();
       if (!there) return Promise.resolve(here(request));
       return new Promise<Finding[]>((done) => {
-        waiting.set(request.id, { request, done });
-        try {
-          there.postMessage(request);
-        } catch {
-          fail();
+        if (slot !== undefined && busy(slot)) {
+          // Only the newest run of the slot waits; the ones it replaces get its answer.
+          held.set(slot, { request, done: [...(held.get(slot)?.done ?? []), done], slot });
+          return;
         }
+        post(there, { request, done: [done], slot });
       });
     },
-    stop() {
-      worker?.terminate();
-      worker = null;
-      waiting.clear();
-    },
+    stop: settleHere,
   };
 }

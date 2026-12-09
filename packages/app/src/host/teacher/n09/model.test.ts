@@ -1,12 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { n09Messages as m } from "./messages.hr";
-import { keyAction, followingStep, parseSpeed, playable, precedingStep, sourceTag, stepDelay } from "./model";
+import { keyAction, followingStep, parseSpeed, playable, precedingStep, realTimeOffered, SPEEDS, sourceTag, stepDelay } from "./model";
 
 describe("N-09 model", () => {
-  it("plays at 900 / speed ms and accepts only 1×, 2×, 4×", () => {
-    expect([1, 2, 4].map((s) => stepDelay(s as 1 | 2 | 4))).toEqual([900, 450, 225]);
-    expect(parseSpeed("4")).toBe(4);
-    expect(parseSpeed("3")).toBe(1);
+  it("plays at 900 / speed ms and accepts only 1×, 5×, 10×, 20×", () => {
+    expect(SPEEDS).toEqual([1, 5, 10, 20]);
+    expect(SPEEDS.map((s) => stepDelay(s))).toEqual([900, 180, 90, 45]);
+    expect(parseSpeed("20")).toBe(20);
+    expect(parseSpeed("4")).toBe(1);
+    expect(parseSpeed("2")).toBe(1);
+  });
+  it("does not offer real time: the record has no time per change", () => {
+    expect(realTimeOffered).toBe(false);
   });
   it("names sources as the prototype does", () => {
     expect(sourceTag("editor")).toEqual({ text: "utipkano", typed: true });

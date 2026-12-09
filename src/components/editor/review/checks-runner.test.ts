@@ -84,6 +84,51 @@ describe("checksRunner", () => {
 
 class DataCloneError extends Error {}
 
+describe("checksRunner slots (PERF-12B)", () => {
+  /** A worker that answers only when told to, oldest request first. */
+  function heldWorker() {
+    const queue: ChecksRequest[] = [];
+    const worker = fakeWorker((request) => { queue.push(request); return null; });
+    const listeners: ((event: { data: ChecksResponse }) => void)[] = [];
+    worker.addEventListener = (type: string, listener: (event: { data: ChecksResponse }) => void) => { if (type === "message") listeners.push(listener); };
+    const answerNext = () => { const request = queue.shift()!; listeners.forEach((l) => l({ data: answerChecksRequest(request) })); };
+    return { worker, answerNext };
+  }
+
+  it("one run per slot is in the worker; the newest waiting run is the only one posted next, and all it replaced get its answer", async () => {
+    const { worker, answerNext } = heldWorker();
+    const runner = checksRunner(() => asWorker(worker));
+    const first = runner.run(doc, null, {}, "pregled");
+    const stale = runner.run(doc, ["hole"], {}, "pregled");
+    const newest = runner.run(doc, null, {}, "pregled");
+    const other = runner.run(doc, ["hole"], {}, "sitnice");
+    expect(worker.posted.map((r) => r.id)).toEqual([1, 4]);
+    answerNext();
+    expect(await first).toEqual(expected);
+    expect(worker.posted.map((r) => r.id)).toEqual([1, 4, 3]);
+    answerNext();
+    expect((await other).every((f) => f.kind === "hole")).toBe(true);
+    answerNext();
+    expect(await stale).toEqual(expected);
+    expect(await newest).toEqual(expected);
+  });
+
+  it("stop answers every waiting and held run here, and the next run starts a new worker", async () => {
+    const workers: ReturnType<typeof heldWorker>[] = [];
+    const runner = checksRunner(() => { const w = heldWorker(); workers.push(w); return asWorker(w.worker); });
+    const posted = runner.run(doc, null, {}, "pregled");
+    const held = runner.run(doc, null, {}, "pregled");
+    runner.stop();
+    expect(await posted).toEqual(expected);
+    expect(await held).toEqual(expected);
+    expect(workers[0]!.worker.terminate).toHaveBeenCalled();
+    const again = runner.run(doc, null, {}, "pregled");
+    expect(workers).toHaveLength(2);
+    workers[1]!.answerNext();
+    expect(await again).toEqual(expected);
+  });
+});
+
 describe("answerChecksRequest", () => {
   it("answers a broken request with a failure, not a throw", () => {
     expect(answerChecksRequest({ id: 7, doc: null as never, enabled: null, options: {} })).toEqual({ id: 7, failed: true });
