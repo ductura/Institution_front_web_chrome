@@ -2339,7 +2339,7 @@ export const hr = {
     roleBody: "Nakon prijave otvara se Vaš prostor prema dodijeljenoj ulozi. Ulogu nastavnika potvrđuje administrator fakulteta.",
     codeSummary: "Prvi dolazak ili imate kod zadatka?",
     codeNote: "Prvo se prijavite sustavom AAI@EduHr. Kod zadatka od nastavnika upisujete nakon prijave.",
-    footer: "Identitet AAI@EduHr · pristup prema dodijeljenoj ulozi",
+    footer: "Identitet AAI@EduHr, pristup prema dodijeljenoj ulozi",
     helpSummary: "Trebate pomoć?",
     helpAaiTitle: "Ne možete se prijaviti računom AAI@EduHr?",
     helpAaiBody: "Za zaboravljenu korisničku oznaku ili lozinku obratite se službi svoje matične ustanove.",

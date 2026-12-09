@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { Button } from "../Button";
+import { EmptyState } from "../empty-state";
 import styles from "./PageState.module.css";
 
 export type PageStateProps =
@@ -25,12 +26,7 @@ export function PageState(props: PageStateProps) {
     );
   }
   if (props.kind === "empty") {
-    return (
-      <div className={styles.card} data-center="">
-        <p className={styles.text}>{props.text}</p>
-        {props.action ?? null}
-      </div>
-    );
+    return <EmptyState text={props.text} action={props.action} />;
   }
   return (
     <div className={styles.card} data-center="">

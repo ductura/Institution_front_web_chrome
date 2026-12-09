@@ -44,11 +44,15 @@
 .list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; container-type: inline-size; }
 
 /* A glass card tinted from its top corner in the course hue: the leaf, the title and its line, the chevron, the one link. */
+/* The columns of the parts a card has; a part it lacks leaves its column out (data-nl no leaf, data-nt no tools). */
+.card { --col-leaf: 44px; --col-tools: auto; --col-act: 148px; }
+.card[data-nl] { --col-leaf: ; }
+.card[data-nt] { --col-tools: ; }
 .card {
   position: relative;
   isolation: isolate;
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) auto 148px;
+  grid-template-columns: var(--col-leaf) minmax(0, 1fr) var(--col-tools) var(--col-act);
   gap: 6px 20px;
   align-items: center;
   min-width: 0;
@@ -190,7 +194,7 @@
 
 @media (max-width: 640px) {
   /* The leaf at 16, the text beside it, the link across the card at 44 px. */
-  .card { grid-template-columns: 40px minmax(0, 1fr) auto; gap: 6px 16px; align-items: start; padding: 16px; }
+  .card { --col-leaf: 40px; grid-template-columns: var(--col-leaf) minmax(0, 1fr) var(--col-tools); gap: 6px 16px; align-items: start; padding: 16px; }
   .disc { inline-size: 40px; }
   .actions { grid-column: 1 / -1; inline-size: auto; margin-block-start: 10px; }
   .open { min-height: 44px; }
@@ -199,7 +203,7 @@
 
 /* A list in a narrow column (a side panel, a summary): one tight row per card, the title in the reading size. */
 @container (max-width: 640px) {
-  .card { grid-template-columns: 36px minmax(0, 1fr) auto; gap: 2px 14px; align-items: center; padding: 10px 14px; }
+  .card { --col-leaf: 36px; grid-template-columns: var(--col-leaf) minmax(0, 1fr) var(--col-tools); gap: 2px 14px; align-items: center; padding: 10px 14px; }
   .disc { inline-size: 36px; }
   .cal { inline-size: 36px; padding-block: 2px; }
   .cal b { font-size: 20px; }
@@ -209,11 +213,12 @@
   .actions { inline-size: auto; justify-items: end; }
   .actions:empty, .tools:empty { display: none; }
   .foot { padding-inline-start: 50px; }
+  .card[data-nl] :is(.details, .foot) { padding-inline-start: 4px; }
 }
 
 /* A list in a narrow column (a side panel, a summary): one tight row per card, the title in the reading size. */
 @container (max-width: 560px) {
-  .card { grid-template-columns: 36px minmax(0, 1fr) auto; gap: 2px 14px; align-items: center; padding: 10px 14px; }
+  .card { --col-leaf: 36px; grid-template-columns: var(--col-leaf) minmax(0, 1fr) var(--col-tools); gap: 2px 14px; align-items: center; padding: 10px 14px; }
   .disc { inline-size: 36px; }
   .cal { inline-size: 36px; padding-block: 2px; }
   .cal b { font-size: 20px; }
@@ -223,3 +228,7 @@
   .actions { inline-size: auto; justify-items: end; }
   .actions:empty { display: none; }
 }
+
+/* Without a leaf the text starts at the card's edge, so what opens under it does too. */
+.card[data-nl] .details { padding-inline-start: 4px; }
+.card[data-nl] .foot { padding-inline-start: 0; }
