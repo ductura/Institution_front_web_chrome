@@ -85,6 +85,15 @@
   display: none;
 }
 
+/* The labels' size in each static drawing's units, INSTITUTIONS_STILL[k].fs (a test keeps them equal; no inline style, for the CSP). */
+.plan .still.wide {
+  --u-fs: 14.22px;
+}
+
+.plan .still.narrow {
+  --u-fs: 13.20px;
+}
+
 .plan .live {
   display: none;
 }
