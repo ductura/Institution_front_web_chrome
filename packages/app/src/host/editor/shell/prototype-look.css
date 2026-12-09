@@ -31,6 +31,15 @@
   border-color: transparent;
 }
 
+/* ED-DIZ (uključeno, Daniel 9. 12.): a switched-on B, I, marker, list or quote is seen at a glance, a warm tint and a
+   line under it, not only a faint box. The state is aria-pressed, so the screen reader hears it as well. */
+:root[data-editor-look] [data-student-tools] [data-toolbar-action][aria-pressed="true"] {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  box-shadow: inset 0 -2px 0 var(--accent);
+  color: var(--ink);
+}
+
 /* ED-PROTOTIP-USKLADI (2/2): the tools are one row of 44 px, as the prototype's `#tools`: the word
    buttons have the prototype's `.tb` padding (0 7px) and the menus sit 2 px apart. */
 @media (pointer: fine) and (min-width: 641px) {
