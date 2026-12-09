@@ -20,18 +20,22 @@ import { WITHDRAW_HASH } from "../submission/withdraw/model";
 import { workText } from "./messages.hr";
 import styles from "./frame.module.css";
 
+// One formatter per part, made once: a new Intl.DateTimeFormat per call is slow (PERF-11).
+const zagrebPart = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("hr-HR", { timeZone: "Europe/Zagreb", ...options });
+const MOMENT_PARTS = {
+  day: zagrebPart({ day: "numeric" }),
+  month: zagrebPart({ month: "numeric" }),
+  year: zagrebPart({ year: "numeric" }),
+  hour: zagrebPart({ hour: "2-digit", hourCycle: "h23" }),
+  minute: zagrebPart({ minute: "2-digit" }),
+};
+
 /** "8. 11. 2026., 23:59" in the faculty's time zone, as the prototype writes a moment. */
 export function momentHr(iso: string): string | null {
   const at = new Date(iso);
   if (Number.isNaN(at.getTime())) return null;
-  const part = (type: string, options: Intl.DateTimeFormatOptions) =>
-    new Intl.DateTimeFormat("hr-HR", { timeZone: "Europe/Zagreb", ...options }).formatToParts(at).find((p) => p.type === type)?.value ?? "";
-  const day = part("day", { day: "numeric" });
-  const month = part("month", { month: "numeric" });
-  const year = part("year", { year: "numeric" });
-  const hour = part("hour", { hour: "2-digit", hourCycle: "h23" });
-  const minute = part("minute", { minute: "2-digit" });
-  return `${day}. ${month}. ${year}., ${hour}:${minute}`;
+  const part = (type: keyof typeof MOMENT_PARTS) => MOMENT_PARTS[type].formatToParts(at).find((p) => p.type === type)?.value ?? "";
+  return `${part("day")}. ${part("month")}. ${part("year")}., ${part("hour")}:${part("minute")}`;
 }
 
 /**
