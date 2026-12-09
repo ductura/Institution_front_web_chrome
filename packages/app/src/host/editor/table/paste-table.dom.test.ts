@@ -30,6 +30,21 @@ describe("pasted table (C-60)", () => {
     const big = Array.from({ length: 1501 }, () => "x\ty").join("\n");
     expect(parsePastedTable("", big)).toBeNull();
   });
+  // SIG-EDITOR-WEB: spans from the clipboard are bounded before the grid is built.
+  it("refuses huge colspan and rowspan before building the grid", () => {
+    const wide = "<table><tr><td colspan=1000>a</td><td>b</td></tr>" + "<tr><td colspan=1000>c</td></tr>".repeat(20) + "</table>";
+    expect(parsePastedTable(wide, "", cellOf(wide))).toBeNull();
+    const tall = "<table>" + "<tr><td rowspan=65534 colspan=1000>x</td><td>y</td></tr>".repeat(30) + "</table>";
+    const started = performance.now();
+    expect(parsePastedTable(tall, "", cellOf(tall))).toBeNull();
+    expect(performance.now() - started).toBeLessThan(1000);
+    const rows = "<table>" + "<tr><td>a</td><td>b</td></tr>".repeat(12_001) + "</table>";
+    expect(parsePastedTable(rows, "", cellOf(rows))).toBeNull();
+  });
+  it("still reads a span that runs past the last row", () => {
+    const html = "<table><tr><td rowspan=9999>A</td><td>1</td></tr><tr><td>2</td></tr></table>";
+    expect(parsePastedTable(html, "", cellOf(html))).toEqual([["A", "1"], ["", "2"]]);
+  });
   it("words the notice with Croatian plurals", () => {
     expect(pastedTableNotice([["a", "b"]])).toContain("1 redak, 2 stupca");
     expect(pastedTableNotice(Array.from({ length: 5 }, () => ["a", "b", "c", "d", "e"]))).toContain("5 redaka, 5 stupaca");
