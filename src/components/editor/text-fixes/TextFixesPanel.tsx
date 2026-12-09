@@ -11,7 +11,8 @@ import { useMemo, useState } from "react";
 import { Button } from "@ductura/ui";
 import { useEditorState, type Editor } from "@tiptap/react";
 
-import { jumpTo, readReviewDoc, runChecks } from "../review";
+import { jumpTo } from "../review";
+import { useChecks } from "../review/use-checks";
 import { ignore, readIgnored, splitIgnored, writeIgnored } from "../review/ignored";
 import { applyAllFixes, applyFix, scanFixes, type ApplyOutcome, type ChangePart } from "./fixes";
 import { textFixesMessagesHr as t } from "./messages.hr";
@@ -31,7 +32,8 @@ const fill = (text: string, n: number, total?: number) => text.replace("{n}", St
 export function TextFixesPanel({ editor, documentId, enabledCheckIds }: TextFixesPanelProps) {
   const doc = useEditorState({ editor, selector: ({ editor: e }) => (e && !e.isDestroyed ? e.state.doc : null), equalityFn: (a, b) => a === b });
   const scan = useMemo(() => (doc ? scanFixes(doc) : null), [doc]);
-  const findings = useMemo(() => (doc ? runChecks(readReviewDoc(doc), enabledCheckIds) : []), [doc, enabledCheckIds]);
+  // PERF-12B: made in the checks worker; "Riješi redom" walks the findings of its last answer.
+  const findings = useChecks(doc, enabledCheckIds, undefined, "sitnice") ?? [];
   const [walking, setWalking] = useState(false);
   const [cur, setCur] = useState<string | null>(null);
   const [seen, setSeen] = useState<string[]>([]);
