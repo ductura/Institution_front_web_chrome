@@ -120,15 +120,32 @@ export type RememberedFrame = {
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const sameId = (value: unknown, assignmentId: string) => typeof value === "string" && value.toLowerCase() === assignmentId.toLowerCase();
 
-/** This work's part of the two reads; null when either does not name it. */
+// Only the fields the host page reads (editorWorkRead, practiceOf, workKindOf, pageKindOf, courseIdOf);
+// anything else the server adds to these records is never kept.
+const COURSE_FIELDS = ["id", "name"] as const;
+const ASSIGNMENT_FIELDS = ["id", "title", "dueAt", "extendedDueAt", "workType", "noticeFirst", "isPractice", "workKind", "documentKind"] as const;
+const ROW_FIELDS = ["assignmentId", "workState"] as const;
+
+function pick(value: Record<string, unknown>, fields: readonly string[]): Record<string, unknown> {
+  const kept: Record<string, unknown> = {};
+  for (const field of fields) {
+    const given = value[field];
+    if (given === null || ["string", "number", "boolean"].includes(typeof given)) kept[field] = given;
+  }
+  return kept;
+}
+
+/** This work's part of the two reads, cut to the fields the page reads; null when either does not name it. */
 export function frameOf(assignmentId: string, assignments: unknown, work: unknown): RememberedFrame | null {
   if (!isObject(assignments) || !Array.isArray(assignments.courses) || !isObject(work) || !Array.isArray(work.assignments)) return null;
   const row = work.assignments.find((w) => isObject(w) && sameId(w.assignmentId, assignmentId));
   for (const course of assignments.courses) {
     if (!isObject(course) || !Array.isArray(course.assignments)) continue;
     const own = course.assignments.find((a) => isObject(a) && sameId(a.id, assignmentId));
-    if (own === undefined) continue;
-    return isObject(row) ? { assignments: { courses: [{ ...course, assignments: [own] }] }, work: { assignments: [row] } } : null;
+    if (!isObject(own)) continue;
+    if (!isObject(row)) return null;
+    const kept = { ...pick(course, COURSE_FIELDS), assignments: [pick(own, ASSIGNMENT_FIELDS)] };
+    return { assignments: { courses: [kept] }, work: { assignments: [pick(row, ROW_FIELDS)] } };
   }
   return null;
 }

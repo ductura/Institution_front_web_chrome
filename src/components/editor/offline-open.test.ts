@@ -171,6 +171,15 @@ describe("ED-OFFLINE-OTVORI: the host frame opens offline only with the work, fo
     expect(frameOf(WORK, null, WORK_ROWS)).toBeNull();
   });
 
+  it("keeps only the fields the page reads: a description, a note or a grade the server adds is never stored", () => {
+    const course = { ...COURSE, teacherNote: "izmišljena napomena", assignments: [{ id: WORK, title: "Izmišljeni rad", description: "izmišljeni opis", rubric: { points: 10 } }] };
+    const rows = { assignments: [{ assignmentId: WORK, workState: "draft", grade: "izmišljena ocjena" }] };
+    expect(frameOf(WORK, { courses: [course] }, rows)).toEqual({
+      assignments: { courses: [{ id: "kolegij-1", name: "Izmišljeni kolegij", assignments: [{ id: WORK, title: "Izmišljeni rad" }] }] },
+      work: { assignments: [{ assignmentId: WORK, workState: "draft" }] },
+    });
+  });
+
   it("the person who opened the work here gets the frame offline", async () => {
     const deps = await anaOpensOnline(memory());
     rememberFrame(WORK, frameOf(WORK, ASSIGNMENTS, WORK_ROWS), deps);
