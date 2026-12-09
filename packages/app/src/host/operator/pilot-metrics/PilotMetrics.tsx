@@ -72,7 +72,7 @@ export function PilotMetrics() {
   return (
     <section className={`page ${pageStyles.frame}`} data-role={role ?? undefined} data-nf7="OA-1">
       <PageFrame title={t.title} lede={t.lead}>
-        <OverviewPanel />
+        <OverviewPanel attempt={attempt} />
         {view.kind === "loading" && <Card title={t.overview} level={2} busy />}
         {view.kind === "denied" && <Card title={t.overview} level={2} error={t.denied} />}
         {view.kind === "unavailable" && (

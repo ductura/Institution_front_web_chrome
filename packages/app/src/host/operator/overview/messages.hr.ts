@@ -1,8 +1,6 @@
 /** Interface text of the operator's monitoring panel (MI-POCETNA): a summary of four existing reads, ids and counts only. */
 export const overviewMessages = {
   title: "Nadzor sustava",
-  retry: "Pokušaj ponovno",
-  open: "Otvori",
   denied: "Za ovaj račun nije dostupno.",
   unavailable: "Trenutačno nije moguće učitati.",
   health: {
