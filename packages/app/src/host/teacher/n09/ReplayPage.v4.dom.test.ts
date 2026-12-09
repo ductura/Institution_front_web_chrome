@@ -7,7 +7,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { REPLAY_PAGE_FORMAT, type ReplaySession } from "@/client/replay";
-import { buildRecordV4, splitAtV4, typeAtV4, V4_START_JCS } from "@/client/replay-record/replay-record-v4.fixture";
+import { buildRecordV4, typeAtV4, V4_START_JCS } from "@/client/replay-record/replay-record-v4.fixture";
 import ReplayView from "@/components/replay/ReplayView";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
@@ -20,8 +20,9 @@ const DOC = "00000000-0000-4000-8000-000000000004";
 type V4Record = Awaited<ReturnType<typeof buildRecordV4>>;
 let v4: V4Record;
 beforeAll(async () => {
-  // Text typed, a second paragraph, then more text, in two segments: what the new editor records.
-  v4 = await buildRecordV4([[typeAtV4(1, "Izmišljena"), typeAtV4(11, " rečenica.")], [splitAtV4(21), typeAtV4(23, "Drugi odlomak.")]]);
+  // Text typed in two segments (no new paragraph: a split builds nodes through the editor package's own
+  // prosemirror-model, which CI installs apart from src/client; the root replay test covers the split).
+  v4 = await buildRecordV4([[typeAtV4(1, "Izmišljena"), typeAtV4(11, " rečenica.")], [typeAtV4(21, " Druga rečenica.")]]);
 });
 
 // One writing session per segment.
@@ -88,7 +89,7 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     expect(text).toContain(m.introSessions);
     expect(text).toContain(m.play);
     expect(text).toContain("Izmišljena rečenica.");
-    expect(text).toContain("Drugi odlomak.");
+    expect(text).toContain("Druga rečenica.");
     const sessions = host.querySelector("#replay-sessions")!.closest("section")!.textContent!;
     expect(sessions).toContain("Sesija 1: 14. 10. 2026., oko 41 min");
     expect(sessions).toContain("Sesija 2: 15. 10. 2026., oko 28 min");
@@ -100,7 +101,7 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     const text = host.textContent ?? "";
     expect(text).not.toContain(m.error);
     expect(text).toContain(m.intro);
-    expect(text).toContain("Drugi odlomak.");
+    expect(text).toContain("Druga rečenica.");
     expect(host.querySelector("#replay-sessions")).toBeNull();
   });
 
@@ -113,6 +114,6 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     expect(text).not.toContain(messagesHr.replay.unavailableStudent);
     expect(text).toContain(messagesHr.replay.purpose);
     expect(text).toContain("Izmišljena rečenica.");
-    expect(text).toContain("Drugi odlomak.");
+    expect(text).toContain("Druga rečenica.");
   });
 });
