@@ -1,13 +1,13 @@
 // PG-2 "Tekst rada s oznakama podrijetla" (WEB-NF5-KARTA; NF-5; origin-segments-v1): the pure part. The ranges of
 // work.origin-segments.get are laid over the text blocks of the same revision (work.version.get). A range says
 // where the text came from, never who typed it; nothing here is summed, ranked or turned into a measure.
-import { ORIGIN_KINDS, type OriginKind } from "./origin";
+import { MARK_KINDS, type MarkKind } from "./origin";
 
 export type OriginRange = {
   readonly blockId: string;
   readonly start: number;
   readonly end: number;
-  readonly kind: OriginKind;
+  readonly kind: MarkKind;
   readonly segmentRef: string | null;
 };
 
@@ -17,11 +17,11 @@ export type TextBlock = { readonly id: string; readonly heading: boolean; readon
 /** A piece of one block: plain text, or a marked range with its number among the marks of the work (from 1). */
 export type Run =
   | { readonly kind: null; readonly text: string }
-  | { readonly kind: OriginKind; readonly text: string; readonly mark: number | null };
+  | { readonly kind: MarkKind; readonly text: string; readonly mark: number | null };
 
 /** `typed`: every code point of the block is in a typed range, so the whole block may carry the typed line. */
 export type MarkedBlock = { readonly id: string; readonly heading: boolean; readonly typed: boolean; readonly runs: readonly Run[] };
-export type Mark = { readonly mark: number; readonly kind: OriginKind; readonly text: string; readonly block: number };
+export type Mark = { readonly mark: number; readonly kind: MarkKind; readonly text: string; readonly block: number };
 
 export type MarkedText = {
   readonly revision: number;
@@ -32,7 +32,7 @@ export type MarkedText = {
   readonly skipped: number;
 };
 
-const isKind = (value: unknown): value is OriginKind => (ORIGIN_KINDS as readonly unknown[]).includes(value);
+const isKind = (value: unknown): value is MarkKind => (MARK_KINDS as readonly unknown[]).includes(value);
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
 /**
@@ -98,17 +98,17 @@ export function placeRanges(revision: number, blocks: readonly TextBlock[], rang
  * count (`ranges: null`). Only ranges that fit the text are counted (the skipped ones are said apart). Fixed order of
  * the closed list, never sorted by size; no share and no total.
  */
-export type OriginFact = { readonly kind: Exclude<OriginKind, "typed"> | null; readonly ranges: number | null; readonly characters: number };
+export type OriginFact = { readonly kind: Exclude<MarkKind, "typed"> | null; readonly ranges: number | null; readonly characters: number };
 
 export function originFacts(text: MarkedText): readonly OriginFact[] {
-  const tally = new Map<OriginKind | null, { ranges: number; characters: number }>();
+  const tally = new Map<MarkKind | null, { ranges: number; characters: number }>();
   for (const run of text.blocks.flatMap((block) => block.runs)) {
     const characters = Array.from(run.text).length;
     if (characters === 0 || run.kind === "typed") continue;
     const row = tally.get(run.kind) ?? { ranges: 0, characters: 0 };
     tally.set(run.kind, { ranges: row.ranges + 1, characters: row.characters + characters });
   }
-  return [...ORIGIN_KINDS.filter((kind) => kind !== "typed"), null].flatMap((kind) => {
+  return [...MARK_KINDS.filter((kind) => kind !== "typed"), null].flatMap((kind) => {
     const row = tally.get(kind);
     if (row === undefined) return [];
     return [kind === null ? { kind, ranges: null, characters: row.characters } : { kind, ...row }];
@@ -122,7 +122,7 @@ export const nextMark = (current: number, count: number): number => (count === 0
  * NF-NAS-6 (D-316): the next mark of one kind after `current` in reading order, round again after the last; 0 when the
  * text has no mark of that kind. The sentence above the text steps through the segments of its kind with it.
  */
-export function nextMarkOfKind(marks: readonly Mark[], current: number, kind: OriginKind): number {
+export function nextMarkOfKind(marks: readonly Mark[], current: number, kind: MarkKind): number {
   const ofKind = marks.filter((mark) => mark.kind === kind);
   return (ofKind.find((mark) => mark.mark > current) ?? ofKind[0])?.mark ?? 0;
 }

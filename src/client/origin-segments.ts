@@ -8,12 +8,21 @@
 import { createApi, type ApiResult } from "./api";
 import { ORIGIN_KINDS, type OriginKind } from "./input-rhythm";
 
+/**
+ * The kinds a range may have in the editor: the closed list of origins and `unknown_input`, text the
+ * editor took in without a source it could confirm (no key, no paste, no import, no assistant). On the
+ * wire it is `pasted_unknown` with `unknownInput: true` (ORIG-VRSTA-SRV), so the composition and the
+ * thresholds count it as pasted, source unknown; the rhythm keeps the six origins.
+ */
+export const SEGMENT_KINDS = [...ORIGIN_KINDS, "unknown_input"] as const;
+export type SegmentKind = (typeof SEGMENT_KINDS)[number];
+
 export type OriginSegment = {
   readonly blockId: string;
   /** Code points from the start of the block's text, as `textBlocksOf` counts them. */
   readonly start: number;
   readonly end: number;
-  readonly kind: OriginKind;
+  readonly kind: SegmentKind;
 };
 
 /** The contract's `maxItems` for one revision. */
@@ -42,12 +51,32 @@ export interface OriginSegmentsPort {
 
 type Call = ReturnType<typeof createApi>;
 
-const isKind = (value: unknown): value is OriginKind => (ORIGIN_KINDS as readonly unknown[]).includes(value);
+const isKind = (value: unknown): value is SegmentKind => (SEGMENT_KINDS as readonly unknown[]).includes(value);
 
 /** A range the contract takes: a block id of the pattern, 0 <= start < end <= 10 000 000, a known kind. */
 export function isValidSegment(segment: OriginSegment): boolean {
   return BLOCK_ID.test(segment.blockId) && Number.isInteger(segment.start) && Number.isInteger(segment.end) &&
     segment.start >= 0 && segment.end > segment.start && segment.end <= MAX_END && isKind(segment.kind);
+}
+
+/** A range as origin-segments-v1 carries it: `unknown_input` is `pasted_unknown` with `unknownInput: true`. */
+type WireSegment = {
+  readonly blockId: string;
+  readonly start: number;
+  readonly end: number;
+  readonly kind: OriginKind;
+  readonly unknownInput?: true;
+};
+
+/** An `unknown_input` range leaves as `pasted_unknown` flagged `unknownInput`: counted as pasted, never typed. */
+export function toWire({ blockId, start, end, kind }: OriginSegment): WireSegment {
+  return kind === "unknown_input"
+    ? { blockId, start, end, kind: "pasted_unknown", unknownInput: true }
+    : { blockId, start, end, kind };
+}
+
+export function fromWire({ blockId, start, end, kind, unknownInput }: WireSegment): OriginSegment {
+  return { blockId, start, end, kind: kind === "pasted_unknown" && unknownInput === true ? "unknown_input" : kind };
 }
 
 /** The answer of work.origin-segments.post; only a 201 counts as recorded. */
@@ -71,7 +100,7 @@ export function createOriginSegmentsPort(call?: Call): OriginSegmentsPort {
   return {
     async record(documentId, revision, segments) {
       const body = segments.filter(isValidSegment).slice(0, MAX_ORIGIN_SEGMENTS)
-        .map(({ blockId, start, end, kind }) => ({ blockId, start, end, kind }));
+        .map(toWire);
       if (body.length === 0 || !Number.isSafeInteger(revision) || revision < 0) return { kind: "empty" };
       try {
         return recordedOf(await api()("work.origin-segments.post", { params: { documentId }, query: undefined, body: { revision, segments: body } }));
@@ -83,7 +112,7 @@ export function createOriginSegmentsPort(call?: Call): OriginSegmentsPort {
       try {
         const result = await api()("work.origin-segments.get", { params: { documentId }, query: {}, body: undefined });
         if (!result.ok) return { kind: "unavailable" };
-        const segments = result.body.segments.map(({ blockId, start, end, kind }) => ({ blockId, start, end, kind }));
+        const segments = result.body.segments.map(fromWire);
         return { kind: "ready", revision: result.body.revision, segments };
       } catch {
         return { kind: "unavailable" };

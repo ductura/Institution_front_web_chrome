@@ -44,7 +44,7 @@ beforeAll(() => {
 });
 beforeEach(() => {
   inserted = [];
-  const chain = { focus: () => chain, insertContent: (content: unknown) => { inserted.push(content); return chain; }, run: () => true };
+  const chain = { command: () => chain, focus: () => chain, insertContent: (content: unknown) => { inserted.push(content); return chain; }, run: () => true };
   editor.value = { isDestroyed: false, isEditable: true, chain: () => chain };
   host = document.createElement("div");
   document.body.append(host);

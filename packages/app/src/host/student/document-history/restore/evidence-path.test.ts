@@ -9,7 +9,9 @@ import { createBrowserEditStepsV1Replayer } from "@/domain/forensics/replay/edit
 import type { CanonicalDocument } from "@/domain/document";
 import { canonicalizeJcs, jcsUtf8Bytes } from "@/domain/forensics/jcs";
 import type { QueuedTransaction } from "@/domain/sync/journal-types";
-import { canonicalToTiptap, createEditorExtensions, tiptapToCanonical } from "@/editor";
+import type { Transaction } from "@tiptap/pm/state";
+import { originOfChange } from "@/components/editor/origin/origin-tracker";
+import { canonicalToTiptap, createEditorExtensions, NO_OBSERVATION, sourceOfChange, tiptapToCanonical } from "@/editor";
 import { createDrainRunner } from "@/lib/sync/drain-runner";
 import { createEvidenceTransport, evidenceVerifierFor } from "@/lib/sync/evidence-transport";
 import { DOC, DOMAIN, journalKit, R0, server, sha256, trusted } from "@/lib/sync/evidence-test-kit";
@@ -173,6 +175,24 @@ describe("restore through the editor's save path (PIL-D7-OBNOVA)", () => {
     applyRestoredDocument(again.editor, VERSION_1);
     await again.flush();
     expect(other.net.calls).toHaveLength(1);
+  });
+
+  it("ORIG-VRSTA-WEB: the restored text keeps no kind of origin; a plain insert with no key is unknown_input", async () => {
+    const { session } = setup();
+    await session.load();
+    const sheet = sheetFor(session);
+    const seen: Transaction[] = [];
+    sheet.editor.on("transaction", ({ transaction }) => { if (transaction.docChanged) seen.push(transaction); });
+    expect(applyRestoredDocument(sheet.editor, VERSION_1)).toBe(true);
+    expect(seen.length).toBeGreaterThan(0);
+    const source = sourceOfChange(seen, NO_OBSERVATION);
+    expect(source).toBe("unattributed");
+    expect(originOfChange(seen, source)).toBeNull();
+
+    const control: Transaction[] = [];
+    sheet.editor.on("transaction", ({ transaction }) => { if (transaction.docChanged) control.push(transaction); });
+    sheet.editor.view.dispatch(sheet.editor.state.tr.insertText("Tuđi tekst", 1));
+    expect(originOfChange(control, sourceOfChange(control, NO_OBSERVATION))).toBe("unknown_input");
   });
 
   it("a sheet that is not writable takes nothing", async () => {

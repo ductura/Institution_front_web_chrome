@@ -142,6 +142,39 @@ function insertedText(transactions: readonly Transaction[]): string {
   return text;
 }
 
+const SPACES = /^[  ]*$/u;
+const plainSpaces = (text: string) => text.replace(/ /gu, " ");
+
+/**
+ * Whether the change inserts exactly the typed `data`, read with the browser's
+ * own space handling (ORIG-VRSTA-WEB): a typed space can land as a no-break
+ * space, and the next key can rewrite the spaces next to it while it inserts
+ * its text. So the change is one replace that removes only spaces and inserts
+ * those spaces, as either kind, with `data` before or after them. Nothing but
+ * `data` is new; anything else is false.
+ */
+function typesWithSpaces(transactions: readonly Transaction[], data: string): boolean {
+  let found: { removed: string; text: string } | null = null;
+  for (const tr of transactions) {
+    for (const [j, step] of tr.steps.entries()) {
+      if (!(step instanceof ReplaceStep || step instanceof ReplaceAroundStep)) continue;
+      const { content } = step.slice;
+      const text = content.textBetween(0, content.size, "", "");
+      if (found !== null || !(step instanceof ReplaceStep) || text === "") return false;
+      if (content.childCount !== 1 || !content.firstChild!.isText) return false;
+      const before = tr.docs[j]!;
+      if (step.to > before.content.size) return false;
+      const removed = before.textBetween(step.from, step.to, "\n", "\n");
+      if (removed.length !== step.to - step.from || !SPACES.test(removed)) return false;
+      found = { removed, text };
+    }
+  }
+  if (found === null) return false;
+  const text = plainSpaces(found.text);
+  const removed = plainSpaces(found.removed);
+  return text === plainSpaces(data) || text === removed + data || text === data + removed;
+}
+
 /**
  * Whether the change inserts one run of text that, with the text around it in
  * its block, reads as `whole` (F-131). Anything else is false.
@@ -275,7 +308,7 @@ export class SourceObserver {
     if (!transactions.some((tr) => tr.docChanged)) return this.observation;
     const seen = this.seen;
     const text = insertedText(transactions);
-    const sameText = this.inputData !== null && text === this.inputData;
+    const sameText = this.inputData !== null && (text === this.inputData || typesWithSpaces(transactions, this.inputData));
     const partOf = (whole: string | null) => whole !== null && text !== "" && completes(transactions, whole);
     const replaced = partOf(this.replacementText);
     const composed = this.compositionText && partOf(this.composedText);

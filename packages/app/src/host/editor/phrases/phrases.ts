@@ -4,6 +4,8 @@
  */
 import type { Editor } from "@tiptap/core";
 
+import { appChange } from "@/components/editor/origin/origin-tracker";
+
 import { hintsHr } from "../hints/messages.hr";
 
 export type PhraseGroup = { readonly name: string; readonly phrases: readonly string[] };
@@ -32,7 +34,8 @@ export function insertPhrase(editor: Editor, phrase: string): boolean {
   const { from, to } = editor.state.selection;
   const before = from > 1 ? editor.state.doc.textBetween(from - 1, from, "\n", "\n") : "";
   const text = before && !/\s/u.test(before) ? ` ${phrase}` : phrase;
-  if (!editor.chain().focus().insertContentAt({ from, to }, text).run()) return false;
+  // A phrase of the application's list: no kind of origin (ORIG-VRSTA-WEB).
+  if (!editor.chain().command(appChange()).focus().insertContentAt({ from, to }, text).run()) return false;
   const at = text.indexOf("…");
   if (at >= 0) editor.commands.setTextSelection({ from: from + at, to: from + at + 1 });
   return true;

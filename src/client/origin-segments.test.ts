@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { createApi } from "./api";
-import { createOriginSegmentsPort, isValidSegment, type OriginSegment } from "./origin-segments";
+import { createOriginSegmentsPort, fromWire, isValidSegment, toWire, type OriginSegment } from "./origin-segments";
 
 // Invented ids only (no real work or person).
 const BASE_URL = "https://ductura.test";
@@ -65,6 +65,24 @@ describe("work.origin-segments.post (PM1-R01)", () => {
 
   it("makes no client and reads no location until it is called", () => {
     expect(() => createOriginSegmentsPort()).not.toThrow();
+  });
+
+  it("ORIG-VRSTA-WEB: an unknown_input range leaves as pasted_unknown with unknownInput, never typed", async () => {
+    const unknown: OriginSegment = { blockId: BLOCK, start: 30, end: 41, kind: "unknown_input" };
+    const { port, fetchImpl } = serving(201, { revision: 8, recorded: 2 });
+    await port.record(DOCUMENT, 8, [typed, unknown]);
+    expect(JSON.parse(String(fetchImpl.mock.calls[0]![1]?.body))).toEqual({ revision: 8, segments: [
+      typed, { blockId: BLOCK, start: 30, end: 41, kind: "pasted_unknown", unknownInput: true },
+    ] });
+  });
+
+  it("reads a range flagged unknownInput back as unknown_input, any other as its kind", () => {
+    const pastedWire = { blockId: BLOCK, start: 12, end: 30, kind: "pasted_unknown" } as const;
+    const flagged = { ...pastedWire, unknownInput: true } as const;
+    expect(fromWire(flagged).kind).toBe("unknown_input");
+    expect(fromWire(pastedWire)).toEqual(pasted);
+    expect(toWire(fromWire(flagged))).toEqual(flagged);
+    expect(toWire(typed)).toEqual(typed);
   });
 });
 

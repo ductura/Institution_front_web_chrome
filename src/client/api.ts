@@ -84,6 +84,9 @@ export const AHEAD_OF_PACKAGE: ReadonlySet<string> = new Set([
   // D-SVRHE and D-POJMOVNIK (SRV #1316, #1317): the package's plan body names neither `purposes` nor a term's
   // `aliases`; the extract's route takes both. A plan without them still goes by the package.
   "work.plan.put",
+  // ORIG-VRSTA-WEB (SRV #1368): the package's origin-segments body names no `unknownInput` (a pasted_unknown range
+  // entered without a confirmed key); the extract's route takes it. Ranges without it still go by the package.
+  "work.origin-segments.post",
 ]);
 
 /** contracts 3.0.0 refuses an absent query for a GET with a query schema; its own client sends `input.query ?? {}`. */

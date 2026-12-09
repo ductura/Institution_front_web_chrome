@@ -1,6 +1,8 @@
 import type { Attrs, Schema } from "@tiptap/pm/model";
 import type { EditorState, Transaction } from "@tiptap/pm/state";
 
+import { asAppChange } from "../origin/origin-tracker";
+
 export type AcademicAtom = "footnote" | "crossReference";
 
 export function supportsAcademicAtoms(schema: Schema, confirmedWorkSchemaVersion: number | undefined): boolean {
@@ -18,7 +20,8 @@ export function insertAcademicAtom(
   const type = state.schema.nodes[kind];
   if (!type || !$from.sameParent($to) || $from.parent.type.name === "heading"
     || !$from.parent.canReplaceWith($from.index(), $to.index(), type)) return null;
-  const tr = state.tr.replaceSelectionWith(type.create(attrs), false);
+  // The atom and the space after a cross reference are the application's: no kind of origin (ORIG-VRSTA-WEB).
+  const tr = asAppChange(state.tr.replaceSelectionWith(type.create(attrs), false));
   if (tr.docChanged && kind === "crossReference") tr.insertText(" ");
   return tr.docChanged ? tr : null;
 }
