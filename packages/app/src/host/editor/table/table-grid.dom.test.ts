@@ -18,7 +18,7 @@ Range.prototype.getBoundingClientRect = (() => ({ top: 0, bottom: 0, left: 0, ri
 Element.prototype.getClientRects = rects as never;
 
 // A stored table as it was before this task: the same fields, nothing added (migration test).
-const OLD_TABLE = { type: "table", attrs: { rows: [["Godina", "Broj"], ["2025", "12"], ["2026", "15"]], header: true, stripes: false, landscape: false } };
+const OLD_TABLE = { type: "table", attrs: { nodeId: "aaaaaaaa-aaaa-4aaa-8aaa-000000000007", rows: [["Godina", "Broj"], ["2025", "12"], ["2026", "15"]], header: true, stripes: false, landscape: false } };
 const content = (table: JSONContent = OLD_TABLE): JSONContent => ({ type: "doc", content: [table, { type: "paragraph" }] });
 
 let editor: Editor | null = null;
@@ -49,6 +49,8 @@ describe("table cells are edited in place (ED-TABLICA-UREDI)", () => {
     expect(cells().map((c) => c.textContent)).toEqual(["Godina", "Broj", "2025", "12", "2026", "15"]);
     expect(cells().every((c) => c.getAttribute("contenteditable") === "true")).toBe(true);
     expect(cellAt(0, 0).tagName).toBe("TH");
+    // The block keeps the attributes the other extensions give it (the node id: cross references find it by it).
+    expect(editor!.view.dom.querySelector('[data-atom="table"]')!.hasAttribute("data-node-id")).toBe(true);
   });
 
   it("writes the typed text into the document when the cell is left", async () => {

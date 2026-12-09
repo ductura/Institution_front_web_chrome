@@ -49,12 +49,14 @@ function shapeKey(fields: Record<string, unknown>): string {
 }
 
 export function createTableView(deps: TableViewDeps) {
-  return ({ node: initial, getPos, view, editor }: {
-    node: PmNode; getPos: () => number | undefined; view: EditorView;
+  return ({ node: initial, getPos, view, editor, HTMLAttributes }: {
+    node: PmNode; HTMLAttributes?: Record<string, unknown>; getPos: () => number | undefined; view: EditorView;
     editor: { isEditable: boolean; on: (event: "transaction", fn: () => void) => unknown; off: (event: "transaction", fn: () => void) => unknown };
   }): NodeView => {
     let node = initial;
     const dom = document.createElement("div");
+    // The attributes other extensions put on every block (the node id) are the ones the static rendering has.
+    for (const [name, value] of Object.entries(HTMLAttributes ?? {})) if (value !== null && value !== undefined && value !== false) dom.setAttribute(name, String(value));
     dom.setAttribute("data-atom", "table");
 
     const fields = () => deps.fieldsOf(node.attrs);
