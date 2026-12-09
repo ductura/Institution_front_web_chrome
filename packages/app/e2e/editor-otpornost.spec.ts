@@ -1,0 +1,290 @@
+// ED-E2E-OTPORNOST: the real v4 editor (the host's work page, not the development /#/doc/ one) in the ordinary CI run:
+// the network drops in the middle of typing, the sign-in ends, two tabs hold the same work, the page is reloaded.
+// Nothing the student typed is lost. The invented server keeps the document of the last evidence/commit it accepted
+// (the exact JCS bytes the editor sends) and answers the next evidence/open with it; `behaviour` says how the next
+// commits are answered. Every person, text and value is invented.
+import { createHash, generateKeyPairSync, sign as nodeSign } from "node:crypto";
+import { FIXTURE_V4 } from "../../editor-core/src/document/document/fixture-v4";
+import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document/revision-zero";
+import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
+import { SCREENS } from "./a11y/screens";
+import { skipGuide } from "./fixtures/guide";
+import type { BrowserContext } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures/test";
+import { generatedServer } from "./viz/server";
+
+const work = SCREENS.find(({ name }) => name === "student: rad")!;
+const manuscript = structuredClone(FIXTURE_V4);
+for (const node of manuscript.nodes) {
+  if (node.type === "image") {
+    delete node.attachmentId;
+    delete node.attachmentSha256;
+    delete node.crop;
+  }
+}
+
+/** How the invented server answers a commit: it signs a receipt and keeps the document, or the sign-in has ended (401). */
+type Behaviour = "accept" | "signed-out";
+type Server = { stored: { document: string }; commits: string[]; behaviour: Behaviour };
+
+const newServer = (): Server => ({
+  stored: { document: Buffer.from(canonicalizeJcs(manuscript)).toString("base64") },
+  commits: [],
+  behaviour: "accept",
+});
+const textOf = (document: string) => Buffer.from(document, "base64").toString("utf8");
+/** Whether some commit the server received carries every one of the given sentences. */
+const received = (server: Server, ...sentences: string[]) => () =>
+  server.commits.some((d) => sentences.every((s) => textOf(d).includes(s)));
+
+// A key pair made for this run only: the opened work names its public half as the receipt key, so the invented server
+// signs real receipts. No key is kept in the repo.
+const { privateKey: SIGNING_KEY, publicKey } = generateKeyPairSync("ed25519");
+const KEY_ID = "izmisljeni-kljuc-potvrde-zv-1";
+const PUBLIC_KEY = publicKey.export({ format: "der", type: "spki" }).toString("base64url");
+const SCHEMA = "ductus-evidence-receipt-v2";
+const SCOPE = "d".repeat(64);
+const TAG = "izmisljena-oznaka-prijave-0042";
+const DOMAIN = "d21fe0a3-103c-42e5-a29e-c102f9030af5";
+
+/** Flat payload with sorted keys: its JCS text (strings, integers and nulls only). */
+const jcs = (value: Record<string, unknown>) =>
+  `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${JSON.stringify(value[key])}`).join(",")}}`;
+
+function signedReceipt(payload: Record<string, unknown>) {
+  const digest = createHash("sha256").update(jcs(payload), "utf8").digest();
+  const input = Buffer.concat([Buffer.from(`${SCHEMA}\n`, "utf8"), digest]);
+  return {
+    payload,
+    payloadDigestSha256: digest.toString("hex"),
+    signature: {
+      algorithm: "Ed25519", keyId: KEY_ID, keyVersion: "1", signatureEncoding: "raw",
+      signatureBase64Url: nodeSign(null, input, SIGNING_KEY).toString("base64url"),
+    },
+  };
+}
+
+async function serve(page: Page, server: Server) {
+  const fake = generatedServer("puno");
+  const answered = new Map<string, { receipt: ReturnType<typeof signedReceipt>; revision: number }>();
+  let head: { hash: string; receiptId: string } | null = null;
+  await page.route("**/api/v1/**", (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (path === "/api/v1/evidence/commit") {
+      if (server.behaviour === "signed-out") return route.fulfill({ status: 401, json: { status: "unauthenticated" } });
+      const body = request.postDataJSON() as { baseRevision: number; clientTransactionId: string; documentId: string; segments: string[]; document?: string };
+      const known = answered.get(body.clientTransactionId);
+      if (known) return route.fulfill({ json: { status: "duplicate", duplicate: true, revision: known.revision, receipt: { status: "signed", signedReceipt: known.receipt } } });
+      if (typeof body.document === "string") { server.commits.push(body.document); server.stored.document = body.document; }
+      const bytes = Buffer.from(body.segments[0]!, "base64");
+      const segment = JSON.parse(bytes.toString("utf8")) as { evidenceSchema: string; events: { sequence: number }[] };
+      const hash = body.clientTransactionId.replace(/^seg-/u, "");
+      const revision = body.baseRevision + 1;
+      const receiptId = `potvrda-izmisljena-${revision}`;
+      const receipt = signedReceipt({
+        receiptSchema: SCHEMA, receiptId, evidencePackageId: "paket-izmisljeni-zv-1",
+        documentId: body.documentId, sessionId: "sesija-izmisljena-zv-1", segmentId: `odsjecak-${revision}`, segmentHash: hash,
+        predecessorSegmentHash: head?.hash ?? null, previousReceiptId: head?.receiptId ?? null,
+        evidenceSchema: segment.evidenceSchema, evidenceProfileId: "standard-v1",
+        sequenceFrom: segment.events[0]!.sequence, sequenceTo: segment.events[segment.events.length - 1]!.sequence,
+        eventCount: segment.events.length, payloadBytes: bytes.byteLength, acceptedAt: "2026-11-15T10:00:00.000Z", revision,
+        clientTransactionId: body.clientTransactionId, evidenceDomainId: DOMAIN, principalId: "72cd1705-85fc-4754-a382-c2500d038368",
+      });
+      head = { hash, receiptId };
+      answered.set(body.clientTransactionId, { receipt, revision });
+      return route.fulfill({ json: { status: "committed", revision, receipt: { status: "signed", signedReceipt: receipt } } });
+    }
+    // The same sign-in across reloads of one browser, so the device's journal is the one the page opened before.
+    if (path === "/api/v1/me") return route.fulfill({ json: { role: "student", institution: { displayName: "Izmišljeni fakultet" }, journalScope: SCOPE, sessionTag: TAG } });
+    const response = fake.answer("student", request.method(), path, request.postData());
+    if (response === "hang") return;
+    if (path !== "/api/v1/evidence/open") return route.fulfill(response);
+    const result = JSON.parse(response.body ?? "{}");
+    delete result.schemaVersion;
+    result.receiptKeys = (result.receiptKeys as Record<string, unknown>[]).map((key) => ({ ...key, keyId: KEY_ID, keyBase64Url: PUBLIC_KEY }));
+    const bytes = Buffer.from(server.stored.document, "base64");
+    return route.fulfill({ json: {
+      ...result, workKind: "text", workSchemaVersion: 4, revisionZeroHash: REVISION_ZERO_V4_SHA256,
+      documentHash: createHash("sha256").update(bytes).digest("hex"), document: server.stored.document,
+    } });
+  });
+}
+
+async function open(page: Page) {
+  await page.goto(`/aplikacija${work.path}`);
+  const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
+  await expect(editor).toBeVisible({ timeout: 20_000 });
+  await skipGuide(page);
+  return editor;
+}
+
+async function typeAtEnd(page: Page, text: string) {
+  await page.locator('.ProseMirror[contenteditable="true"] p').first().click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(` ${text}`);
+}
+
+const bar = (page: Page) => page.locator('footer[aria-label="Stanje rada"]');
+const chip = (page: Page) => bar(page).locator("[data-tone]").first();
+
+/** A new browser (no local journal): reads only what the server holds. */
+async function freshBrowser(context: BrowserContext, server: Server) {
+  const browser = context.browser()!;
+  const fresh = await browser.newContext({ baseURL: test.info().project.use.baseURL, viewport: { width: 1440, height: 900 } });
+  const page = await fresh.newPage();
+  await serve(page, server);
+  return { fresh, page };
+}
+
+test.use({ viewport: { width: 1440, height: 900 } });
+test.setTimeout(120_000);
+
+test("the network drops in the middle of typing: nothing is lost and the whole text goes out when it returns", async ({ page, context }) => {
+  const server = newServer();
+  await serve(page, server);
+  const editor = await open(page);
+  const BEFORE = "Izmišljena rečenica prije prekida veze";
+  const DURING = "Izmišljena rečenica tijekom prekida veze";
+  const AFTER = "Izmišljena rečenica nakon povratka veze";
+
+  await typeAtEnd(page, BEFORE);
+  await expect.poll(received(server, BEFORE), { timeout: 30_000 }).toBe(true);
+
+  await context.setOffline(true);
+  await expect(chip(page)).toContainText("Izvan mreže");
+  await page.keyboard.type(` ${DURING}`);
+  // The text is in the page and on the device, the chip never claims the server has it.
+  await expect(editor).toContainText(DURING);
+  await expect(chip(page)).toContainText(/Izvan mreže, spremljeno na uređaju, čeka slanje: \d+ izmjen/, { timeout: 15_000 });
+  await expect(chip(page)).not.toContainText("poslužitelj");
+  expect(server.commits.some((d) => textOf(d).includes(DURING))).toBe(false);
+
+  await context.setOffline(false);
+  await page.keyboard.type(` ${AFTER}`);
+  await expect(editor).toContainText(`${BEFORE} ${DURING} ${AFTER}`);
+  await expect.poll(received(server, BEFORE, DURING, AFTER), { timeout: 30_000 }).toBe(true);
+
+  // A new browser reads the text from the server: all three sentences, once each.
+  const { fresh, page: again } = await freshBrowser(context, server);
+  const reopened = await open(again);
+  await expect(reopened).toContainText(`${BEFORE} ${DURING} ${AFTER}`);
+  for (const sentence of [BEFORE, DURING, AFTER]) expect((await reopened.innerText()).split(sentence)).toHaveLength(2);
+  await fresh.close();
+});
+
+test("the sign-in ends while typing: the text stays on the page and on the device, and goes out after signing in again", async ({ page }) => {
+  const server = newServer();
+  await serve(page, server);
+  const editor = await open(page);
+  const FIRST = "Izmišljena prva rečenica prije isteka prijave";
+  const LATER = "Izmišljena rečenica nakon isteka prijave";
+
+  await typeAtEnd(page, FIRST);
+  await expect.poll(received(server, FIRST), { timeout: 30_000 }).toBe(true);
+
+  // From here the server says the session is gone (401) to every commit.
+  server.behaviour = "signed-out";
+  const sent = server.commits.length;
+  await page.keyboard.type(` ${LATER}`);
+  await expect(editor).toContainText(LATER);
+  // The sending stops and says so; the text stays on the device, and the chip never claims the server has it.
+  await expect(chip(page)).toContainText("Greška", { timeout: 20_000 });
+  await expect(bar(page)).toContainText("Slanje je zaustavljeno. Tekst je na uređaju.");
+  await expect(chip(page)).not.toContainText("Spremljeno na poslužitelju");
+  expect(server.commits).toHaveLength(sent);
+
+  // A reload while signed out: the device's journal still holds the text.
+  await page.reload();
+  const reopened = page.locator('.ProseMirror[contenteditable="true"]').first();
+  await expect(reopened).toBeVisible({ timeout: 20_000 });
+  await skipGuide(page);
+  await expect(reopened).toContainText(LATER, { timeout: 15_000 });
+  expect(server.commits).toHaveLength(sent);
+
+  // The student signs in again: the waiting text goes out, whole.
+  server.behaviour = "accept";
+  await page.reload();
+  const signedIn = page.locator('.ProseMirror[contenteditable="true"]').first();
+  await expect(signedIn).toBeVisible({ timeout: 20_000 });
+  await skipGuide(page);
+  await expect(signedIn).toContainText(LATER, { timeout: 15_000 });
+  await signedIn.focus();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.type(" Izmišljena završna rečenica.");
+  await expect.poll(received(server, FIRST, LATER, "Izmišljena završna rečenica."), { timeout: 30_000 }).toBe(true);
+});
+
+test("a reload while the server has not answered brings the text back from the device, and it is not doubled", async ({ page, context }) => {
+  const server = newServer();
+  await serve(page, server);
+  const editor = await open(page);
+  const SENTENCE = "Izmišljena rečenica koja preživi ponovno učitavanje";
+
+  // The server is unreachable for this page: the text is only on the device when the reload comes.
+  await context.setOffline(true);
+  await expect(chip(page)).toContainText("Izvan mreže");
+  await typeAtEnd(page, SENTENCE);
+  await expect(editor).toContainText(SENTENCE);
+  await expect(chip(page)).toContainText(/spremljeno na uređaju, čeka slanje: \d+ izmjen/, { timeout: 15_000 });
+  expect(server.commits.some((d) => textOf(d).includes(SENTENCE))).toBe(false);
+
+  await context.setOffline(false);
+  await page.reload();
+  const reopened = page.locator('.ProseMirror[contenteditable="true"]').first();
+  await expect(reopened).toBeVisible({ timeout: 20_000 });
+  await skipGuide(page);
+  await expect(reopened).toContainText(SENTENCE, { timeout: 15_000 });
+  // The waiting change goes out now, once.
+  await expect.poll(received(server, SENTENCE), { timeout: 30_000 }).toBe(true);
+  await expect(chip(page)).toContainText("Spremljeno na poslužitelju", { timeout: 20_000 });
+  expect((await reopened.innerText()).split(SENTENCE)).toHaveLength(2);
+
+  // A new browser reads it from the server, once.
+  const { fresh, page: again } = await freshBrowser(context, server);
+  const elsewhere = await open(again);
+  await expect(elsewhere).toContainText(SENTENCE);
+  expect((await elsewhere.innerText()).split(SENTENCE)).toHaveLength(2);
+  await fresh.close();
+});
+
+test("two tabs of the same work: the second one only reads and sends nothing, the first keeps the text", async ({ page, context }) => {
+  const server = newServer();
+  await serve(page, server);
+  const first = await open(page);
+  const IN_FIRST = "Izmišljena rečenica iz prve kartice";
+  await typeAtEnd(page, IN_FIRST);
+  await expect.poll(received(server, IN_FIRST), { timeout: 30_000 }).toBe(true);
+  const sent = server.commits.length;
+
+  // The second tab of the same browser holds the same work: it is read-only and says so, and saves nothing.
+  const second = await context.newPage();
+  await serve(second, server);
+  await second.goto(`/aplikacija${work.path}`);
+  await expect(second.getByText("Otvoreno u drugoj kartici, samo čitanje")).toBeVisible({ timeout: 20_000 });
+  await expect(second.getByText(/Ova kartica ništa ne sprema dok je druga otvorena/)).toBeVisible();
+  await skipGuide(second);
+  const other = second.locator('.ProseMirror').first();
+  await expect(other).toHaveAttribute("contenteditable", "false");
+  await expect(second.getByText(/Zadnje spremanje na poslužitelju:/)).toBeVisible();
+  await other.click();
+  await second.keyboard.type(" Izmišljena rečenica koja se ne smije spremiti");
+  await second.waitForTimeout(3_000);
+  expect(server.commits).toHaveLength(sent);
+  await expect(other).not.toContainText("koja se ne smije spremiti");
+
+  // The first tab is untouched and keeps working; closing the second changes nothing in the text.
+  const MORE = "Izmišljena daljnja rečenica prve kartice";
+  await first.focus();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.type(` ${MORE}`);
+  await expect.poll(received(server, IN_FIRST, MORE), { timeout: 30_000 }).toBe(true);
+  await second.close();
+  await page.reload();
+  const again = page.locator('.ProseMirror[contenteditable="true"]').first();
+  await expect(again).toBeVisible({ timeout: 20_000 });
+  await skipGuide(page);
+  await expect(again).toContainText(MORE, { timeout: 15_000 });
+  for (const sentence of [IN_FIRST, MORE]) expect((await again.innerText()).split(sentence)).toHaveLength(2);
+  expect(server.commits.some((d) => textOf(d).includes("koja se ne smije spremiti"))).toBe(false);
+});

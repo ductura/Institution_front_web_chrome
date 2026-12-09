@@ -13,6 +13,7 @@ export const imageHostHr = {
   signedOut: "Slika se ne može prikazati jer je prijava istekla.",
   notFound: "Slika nije pronađena.",
   unavailable: "Slika se trenutno ne može prikazati.",
+  tooLarge: "Slika je prevelika za prikaz u editoru.",
   figureTitle: (title: string) => `Slika: ${title}`,
   source: (text: string) => `Izvor: ${text}`,
   altFallback: "Slika u radu",
