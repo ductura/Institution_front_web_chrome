@@ -4,8 +4,7 @@ import { Button, Card, DataTable, PageFrame, type DataTableColumn } from "@ductu
 import pageStyles from "../operator-page.module.css";
 import { useEffect, useState } from "react";
 
-import { SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH } from "../paths";
-import { appHref } from "@/components/index";
+import { OverviewPanel } from "../overview/OverviewPanel";
 import { useHost } from "../../context";
 import { pilotMetricsMessages as t } from "./messages.hr";
 import { readPilotMetrics, type PilotMetricsData, type PilotMetricsState } from "./read";
@@ -61,7 +60,7 @@ function MetricsView({ data }: { data: PilotMetricsData }) {
  * The states of the prototype: loading, empty, error with "Pokušaj ponovno", and the measures.
  */
 export function PilotMetrics() {
-  const { base, role } = useHost();
+  const { role } = useHost();
   const [view, setView] = useState<PilotMetricsState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -73,13 +72,7 @@ export function PilotMetrics() {
   return (
     <section className={`page ${pageStyles.frame}`} data-role={role ?? undefined} data-nf7="OA-1">
       <PageFrame title={t.title} lede={t.lead}>
-        <Card title={t.more} level={2}>
-          <nav aria-label={t.more}>
-            <p><a href={appHref(base, SYSTEM_HEALTH)}>{t.systemHealth}</a></p>
-            <p><a href={appHref(base, SYSTEM_EVENTS)}>{t.systemEvents}</a></p>
-            <p><a href={appHref(base, SECURITY_KEY)}>{t.securityKey}</a></p>
-          </nav>
-        </Card>
+        <OverviewPanel />
         {view.kind === "loading" && <Card title={t.overview} level={2} busy />}
         {view.kind === "denied" && <Card title={t.overview} level={2} error={t.denied} />}
         {view.kind === "unavailable" && (
