@@ -19,7 +19,8 @@ import {
   V3_START_JCS,
   v3Start,
 } from "./replay-record/replay-record-v3.fixture";
-import { createBrowserReplayStepsV1, createBrowserReplayStepsV3 } from "./replay-record/replay-steps";
+import { createBrowserReplayStepsV1, createBrowserReplayStepsV3, createBrowserReplayStepsV4 } from "./replay-record/replay-steps";
+import { buildRecordV4, splitAtV4, typeAtV4, V4_START_JCS, v4Start } from "./replay-record/replay-record-v4.fixture";
 import { buildReplayTimeline } from "./replay-record/replay-timeline";
 import { REVISION_ZERO_JCS, REVISION_ZERO_NODE_ID } from "@/domain/document/revision-zero";
 
@@ -405,7 +406,7 @@ describe("replay of a work of document v3 (INT-23)", () => {
       segment.captureContext.transactionFormat = format;
       return JSON.stringify(segment);
     };
-    for (const format of ["ductus-edit-steps-v2", "ductus-edit-steps-v4", "ductus-edit-steps-v9", "", 3, null]) {
+    for (const format of ["ductus-edit-steps-v2", "ductus-edit-steps-v5", "ductus-edit-steps-v9", "", 3, null]) {
       expect(replayStepsFor({ segments: [other(format)] })).toBeNull();
     }
     expect(replayStepsFor({ segments: ["{"] })).toBeNull();
@@ -439,5 +440,78 @@ describe("replay of a work of document v3 (INT-23)", () => {
       .toStrictEqual({ ok: false, reason: "invalid_segment" });
     const v1 = { startDocument: jcsOf(start), segments: one.segments, head: one.head, resumeDocuments: {}, sessionBreakAboveMinutes: 30 };
     expect(await buildReplayTimeline(v1, createBrowserReplayStepsV3())).toStrictEqual({ ok: false, reason: "invalid_segment" });
+  });
+});
+
+describe("replay of a work of document v4 (the new editor)", () => {
+  type V4Record = Awaited<ReturnType<typeof buildRecordV4>>;
+  // Text typed, a second paragraph, then more text, in two segments: what the new editor records.
+  let v4: V4Record;
+  beforeAll(async () => {
+    v4 = await buildRecordV4([[typeAtV4(1, "Izmišljena"), typeAtV4(11, " rečenica.")], [splitAtV4(21), typeAtV4(23, "Drugi odlomak.")]]);
+  });
+
+  function pageV4(r: V4Record, from: number, size: number, startDocument = V4_START_JCS) {
+    const segments = r.segments.slice(from, from + size);
+    const end = from + segments.length;
+    return {
+      replayFormat: REPLAY_PAGE_FORMAT,
+      segmentCount: r.segments.length,
+      head: r.head,
+      from,
+      next: end < r.segments.length ? end : null,
+      startDocument: from === 0 ? startDocument : null,
+      segments,
+      resumeDocuments: {},
+    };
+  }
+  const recordV4 = (r: V4Record, startDocument = V4_START_JCS) =>
+    ({ startDocument, segments: r.segments, head: r.head, resumeDocuments: {}, sessionBreakAboveMinutes: 30 });
+
+  it("the record is written in ductus-edit-steps-v4 from the v4 revision 0", () => {
+    const first = JSON.parse(v4.segments[0]!) as { captureContext: { transactionFormat: string } };
+    expect(first.captureContext.transactionFormat).toBe("ductus-edit-steps-v4");
+    expect(v4.segments).toHaveLength(2);
+  });
+
+  it("picks the v4 replayer by the step format of the first segment", () => {
+    expect(replayStepsFor({ segments: v4.segments })?.transactionFormat).toBe("ductus-edit-steps-v4");
+  });
+
+  it("goes through the whole timeline from the v4 revision 0: every step, no gap", async () => {
+    const timeline = await buildReplayTimeline(recordV4(v4), createBrowserReplayStepsV4());
+    if (!timeline.ok) throw new Error(timeline.reason);
+    expect(timeline.end).toBe("complete");
+    expect(timeline.markers.filter((marker) => marker.kind === "gap")).toStrictEqual([]);
+    expect(timeline.documentAt(0)).toStrictEqual(v4Start.toJSON());
+    expect(timeline.documentAt(timeline.changes.length)).toStrictEqual(v4.ends[1]!.toJSON());
+    expect(timeline.blockHistory(REVISION_ZERO_NODE_ID).at(-1)).toMatchObject({ after: "Izmišljena rečenica." });
+  });
+
+  it("loadReplay reads the v4 record over pages and replays it with the v4 replayer", async () => {
+    const { fetcher } = scripted([ok(pageV4(v4, 0, 1)), ok(pageV4(v4, 1, 1))]);
+    const loaded = await loadReplay(DOC, () => true, fetcher);
+    if (loaded.kind !== "ok") throw new Error(loaded.kind);
+    expect(loaded.player.end).toBe("complete");
+    expect(loaded.player.entries.some((entry) => entry.entry === "gap")).toBe(false);
+    expect(loaded.player.documentAt(loaded.player.total)).toStrictEqual(v4.ends[1]!.toJSON());
+  });
+
+  it("stays fail-closed: a changed v4 segment, or a start document of another schema", async () => {
+    const tampered = { ...pageV4(v4, 0, 2), segments: [v4.segments[0], v4.segments[1]!.replace("Drugi", "Druga")] };
+    expect(await loadReplay(DOC, () => true, scripted([ok(tampered)]).fetcher)).toStrictEqual({ kind: "unavailable" });
+    expect(await loadReplay(DOC, () => true, scripted([ok(pageV4(v4, 0, 2, V3_START_JCS))]).fetcher))
+      .toStrictEqual({ kind: "unavailable" });
+    expect(await buildReplayTimeline(recordV4(v4, V3_START_JCS), createBrowserReplayStepsV4()))
+      .toStrictEqual({ ok: false, reason: "document_mismatch" });
+  });
+
+  it("each replayer refuses the other's format: v4 is never read as v3, nor v3 as v4", async () => {
+    expect(await buildReplayTimeline(recordV4(v4), createBrowserReplayStepsV3()))
+      .toStrictEqual({ ok: false, reason: "invalid_segment" });
+    const v3 = await buildRecordV3([[typeAtV3(1, "Izmišljena")]]);
+    const recordV3 = { startDocument: V3_START_JCS, segments: v3.segments, head: v3.head, resumeDocuments: {}, sessionBreakAboveMinutes: 30 };
+    expect(await buildReplayTimeline(recordV3, createBrowserReplayStepsV4()))
+      .toStrictEqual({ ok: false, reason: "invalid_segment" });
   });
 });

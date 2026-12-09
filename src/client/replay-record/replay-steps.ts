@@ -89,3 +89,12 @@ export function createBrowserReplayStepsV1(): ReplayStepReplayer<PmNode> {
 export function createBrowserReplayStepsV3(): ReplayStepReplayer<PmNode> {
   return replayStepsOf(createBrowserAcademicReplayer(3));
 }
+
+/**
+ * The same view of `ductus-edit-steps-v4`: a work written in the new editor
+ * (document v4) is replayed by the browser replayer of v4, the one its own
+ * segments are checked with.
+ */
+export function createBrowserReplayStepsV4(): ReplayStepReplayer<PmNode> {
+  return replayStepsOf(createBrowserAcademicReplayer(4));
+}
