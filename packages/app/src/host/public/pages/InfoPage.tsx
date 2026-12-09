@@ -67,7 +67,7 @@ export function InfoPage({ page }: { page: InfoPageContent }) {
   const downloads = page.path === DOWNLOADS_PATH;
   return (
     <main id="sadrzaj" tabIndex={-1} className={`page ${styles.page}`}>
-      <PageFrame title={`${page.heading[0]} ${page.heading[1]}`} lede={page.lead}>
+      <PageFrame eyebrow={page.eyebrow} title={`${page.heading[0]} ${page.heading[1]}`} lede={page.lead}>
         {page.sections.length > 3 && (
           <Card title={infoText.contents} level={2}>
             <nav aria-label={infoText.contents}>

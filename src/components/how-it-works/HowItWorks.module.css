@@ -123,3 +123,11 @@
     font-size: 13px;
   }
 }
+
+/* The same plain ground as the signed-in app (SideShell, Daniel 3. 12.): no gold and blue light fields behind
+   the page from tablet width up, as on /pristupacnost. */
+@media (min-width: 768px) {
+  :global(body):has(.page) {
+    --ambient: linear-gradient(transparent, transparent);
+  }
+}

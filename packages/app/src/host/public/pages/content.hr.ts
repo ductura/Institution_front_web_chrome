@@ -18,6 +18,8 @@ export type InfoPageContent = {
   readonly path: string;
   /** The page title and, with the lead, what the first screen says. */
   readonly title: string;
+  /** The small label above the heading, naming the page. */
+  readonly eyebrow: string;
   readonly heading: readonly [string, string];
   readonly lead: string;
   readonly sections: readonly Section[];
@@ -39,6 +41,7 @@ export const DOWNLOAD_SECTIONS = { windows: "windows", macos: "macos" } as const
 export const downloadsPage: InfoPageContent = {
   path: DOWNLOADS_PATH,
   title: "Ductura za računalo",
+  eyebrow: "Preuzimanja",
   heading: ["Ductura za računalo", "stiže uskoro."],
   lead: "Ducturu možete koristiti u pregledniku bez instalacije. Izdanja za Windows i macOS u pripremi su.",
   sections: [
@@ -63,6 +66,7 @@ export const downloadsPage: InfoPageContent = {
 export const helpPage: InfoPageContent = {
   path: HELP_PATH,
   title: "Pomoć",
+  eyebrow: "Pomoć",
   heading: ["Kako vam", "možemo pomoći?"],
   lead: "Pomoć za prijavu, pisanje, predaju rada i mentorstvo u Ducturi.",
   sections: [
@@ -150,6 +154,7 @@ export const helpPage: InfoPageContent = {
 export const contactPage: InfoPageContent = {
   path: CONTACT_PATH,
   title: "Kontakt",
+  eyebrow: "Kontakt",
   heading: ["Pravo pitanje,", "pravoj osobi."],
   lead: "Za većinu pitanja najbrže odgovara netko na vašoj ustanovi. Ovdje piše tko je za što zadužen.",
   sections: [
@@ -182,6 +187,7 @@ export const contactPage: InfoPageContent = {
 export const termsPage: InfoPageContent = {
   path: TERMS_PATH,
   title: "Uvjeti korištenja",
+  eyebrow: "Uvjeti korištenja",
   heading: ["Pravila su kratka.", "Rad ostaje vaš."],
   lead: "Ductura je alat za pisanje i predaju studentskih radova koji bilježi nastanak rada. Pristup imaju samo korisnici ustanove koja je uvela Ducturu.",
   sections: [
@@ -234,7 +240,7 @@ export const termsPage: InfoPageContent = {
     {
       id: "ai-pomocnik",
       title: "AI pomoćnik",
-      blocks: [{ kind: "p", text: "Pomoćnik je isključen dok ne stigne pravno mišljenje. Kad bude dostupan, moguć je samo ako ga zadatak dopušta." }],
+      blocks: [{ kind: "p", text: "Pomoćnik se može koristiti samo ako ga zadatak dopušta." }],
     },
     {
       id: "izmjene-uvjeta",
@@ -247,6 +253,7 @@ export const termsPage: InfoPageContent = {
 export const privacyPage: InfoPageContent = {
   path: PRIVACY_PATH,
   title: "Privatnost",
+  eyebrow: "Privatnost",
   heading: ["Svjetlo pada", "samo na list."],
   lead: "Ductura bilježi samo ono što se događa u njezinom uređivaču. Sve izvan crte ostaje u mraku i ostaje vaše: druge kartice, glazba, poruke, kamera i mikrofon.",
   sections: [
