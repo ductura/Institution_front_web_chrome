@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Card, DataTable, Select, type DataTableColumn } from "@ductura/ui";
+import { Button, Card, DataTable, Select, PageFrame, type DataTableColumn } from "@ductura/ui";
 import { useEffect, useRef, useState } from "react";
 
 import { useHost } from "../../context";
@@ -94,18 +94,18 @@ export default function LiveSessionsPage() {
 
   return (
     <section className="page" data-role={role ?? undefined} data-e2="live-sessions" data-scope={scope}>
-      <h1>{t.title}</h1>
-      <p>{t.lead}{scope === "institution" ? ` ${t.leadInstitution}` : ""}</p>
-      <div role="status" aria-live="polite" aria-atomic="true" className="visually-hidden">{said}</div>
-      <div className={styles.toolbar}>
-        <Button tone="secondary" onClick={refresh} busy={busy} busyLabel={t.refreshing}>{t.refresh}</Button>
-        {view.kind === "ready" && <p>{t.asOf} {at(view.data.asOf)}</p>}
-      </div>
-      <p>{view.kind === "denied" ? t.autoRefreshStopped : t.autoRefresh}</p>
-      {view.kind === "loading" && <Card title={t.countsTitle} level={2} busy />}
-      {view.kind === "denied" && <Card title={t.countsTitle} level={2} error={t.denied} />}
-      {view.kind === "unavailable" && <Card title={t.countsTitle} level={2} error={t.unavailable} />}
-      {view.kind === "ready" && <Sessions scope={scope} data={view.data} filter={filter} setFilter={setFilter} />}
+      <PageFrame title={t.title} lede={<>{t.lead}{scope === "institution" ? ` ${t.leadInstitution}` : ""}</>}>
+        <div role="status" aria-live="polite" aria-atomic="true" className="visually-hidden">{said}</div>
+        <div className={styles.toolbar}>
+          <Button tone="secondary" onClick={refresh} busy={busy} busyLabel={t.refreshing}>{t.refresh}</Button>
+          {view.kind === "ready" && <p>{t.asOf} {at(view.data.asOf)}</p>}
+        </div>
+        <p>{view.kind === "denied" ? t.autoRefreshStopped : t.autoRefresh}</p>
+        {view.kind === "loading" && <Card title={t.countsTitle} level={2} busy />}
+        {view.kind === "denied" && <Card title={t.countsTitle} level={2} error={t.denied} />}
+        {view.kind === "unavailable" && <Card title={t.countsTitle} level={2} error={t.unavailable} />}
+        {view.kind === "ready" && <Sessions scope={scope} data={view.data} filter={filter} setFilter={setFilter} />}
+      </PageFrame>
     </section>
   );
 }

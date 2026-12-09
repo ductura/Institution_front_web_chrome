@@ -11,5 +11,5 @@
 .title:focus { outline: none; }
 .title:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
 .fields { display: grid; gap: 12px; margin: 0; padding: 0; border: 0; min-inline-size: 0; }
-.notice { margin: 0; padding: 10px 12px; color: var(--ink); background: var(--well); border: 1px solid var(--rule-2); border-left: 3px solid var(--ink); border-radius: var(--radius-control); }
+.notice { margin: 0; padding: 10px 12px; color: var(--ink); background: color-mix(in oklch, var(--ink) 4%, transparent); border: 1px solid var(--rule-2); border-radius: var(--radius-control); }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }

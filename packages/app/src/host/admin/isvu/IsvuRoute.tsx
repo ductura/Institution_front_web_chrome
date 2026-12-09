@@ -1,5 +1,6 @@
 "use client";
 
+import { PageFrame } from "@ductura/ui";
 import { useCallback, useState } from "react";
 
 import { appHref, homeHref } from "../../../../../../src/components/index";
@@ -29,9 +30,10 @@ export default function IsvuRoute() {
   }
   return (
     <section className="page" data-role={role ?? undefined}>
-      <h1>{label}</h1>
-      <IsvuPage onDenied={onDenied} />
-      <CsvImport onDenied={onDenied} />
+      <PageFrame title={label}>
+        <IsvuPage onDenied={onDenied} />
+        <CsvImport onDenied={onDenied} />
+      </PageFrame>
     </section>
   );
 }

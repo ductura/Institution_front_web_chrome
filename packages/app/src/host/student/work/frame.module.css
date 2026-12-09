@@ -6,9 +6,9 @@
   max-width: 720px;
   margin: 0 auto 12px;
   padding: 10px 14px;
-  border-left: 3px solid var(--accent);
-  border-radius: 6px;
-  background: var(--well);
+  border: 1px solid var(--rule-2);
+  border-radius: var(--radius-control);
+  background: color-mix(in oklch, var(--ink) 4%, transparent);
   color: var(--ink);
   font-family: var(--ff-ui);
   font-size: 14px;

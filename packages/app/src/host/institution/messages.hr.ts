@@ -8,6 +8,8 @@ export const messagesHr = {
 /** LOK-WEB-8: the text of the three screens that the shared catalogue has no key for. */
 export const institutionHostMessages = {
   loading: "Učitavanje…",
+  /** Daniel 9. 12.: a course's team, groups and their tools under one disclosure of its compact card. */
+  courseMore: "Tim i grupe",
   signedOut: "Prijava je istekla. Prijavite se ponovno.",
   denied: "Ovaj prikaz namijenjen je administratorima ustanove.",
   coursesNote: "Kolegiji najnovije akademske godine ({year}).",

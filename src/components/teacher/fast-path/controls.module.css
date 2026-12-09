@@ -8,9 +8,8 @@
 .round {
   margin: 0;
   padding: 10px 14px;
-  border: 1px solid var(--rule);
-  border-inline-start: 3px solid var(--accent);
-  border-radius: var(--radius-sm);
-  background: var(--chrome);
+  border: 1px solid var(--rule-2);
+  border-radius: var(--radius-control);
+  background: color-mix(in oklch, var(--ink) 4%, transparent);
   color: var(--ink);
 }

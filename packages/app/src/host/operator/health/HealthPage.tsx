@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Card, DataTable, type DataTableColumn } from "@ductura/ui";
+import { Button, Card, DataTable, PageFrame, type DataTableColumn } from "@ductura/ui";
 import { useEffect, useState } from "react";
 
 import { useHost } from "../../context";
@@ -37,25 +37,25 @@ export default function HealthPage() {
 
   return (
     <section className="page" data-role={role ?? undefined} data-e2="health">
-      <h1>{t.title}</h1>
-      <p>{t.lead}</p>
-      {view.kind === "loading" && <Card title={t.serviceTitle} level={2} busy />}
-      {view.kind === "unavailable" && (
-        <>
-          <Card title={t.serviceTitle} level={2} error={t.unavailable} />
-          <Button onClick={() => { setView({ kind: "loading" }); setAttempt((n) => n + 1); }}>{t.retry}</Button>
-        </>
-      )}
-      {view.kind === "ready" && (
-        <>
-          {view.data.notReady !== null && <p role="alert" className={styles.line}><Toned tone="bad">{view.data.notReady === "draining" ? t.draining : t.notReady}</Toned></p>}
-          {view.data.notReady === null && isDegraded(view.data) && <p role="status" className={styles.line}><Toned tone="bad">{t.states.degraded}</Toned></p>}
-          <Card title={t.readyTitle} level={2}>
-            <DataTable caption={t.table} columns={columns} rows={healthRows(view.data)} rowKey={(row) => row.id} empty={t.unavailable} />
-          </Card>
-          <Button onClick={() => { setView({ kind: "loading" }); setAttempt((n) => n + 1); }}>{t.retry}</Button>
-        </>
-      )}
+      <PageFrame title={t.title} lede={t.lead}>
+        {view.kind === "loading" && <Card title={t.serviceTitle} level={2} busy />}
+        {view.kind === "unavailable" && (
+          <>
+            <Card title={t.serviceTitle} level={2} error={t.unavailable} />
+            <Button onClick={() => { setView({ kind: "loading" }); setAttempt((n) => n + 1); }}>{t.retry}</Button>
+          </>
+        )}
+        {view.kind === "ready" && (
+          <>
+            {view.data.notReady !== null && <p role="alert" className={styles.line}><Toned tone="bad">{view.data.notReady === "draining" ? t.draining : t.notReady}</Toned></p>}
+            {view.data.notReady === null && isDegraded(view.data) && <p role="status" className={styles.line}><Toned tone="bad">{t.states.degraded}</Toned></p>}
+            <Card title={t.readyTitle} level={2}>
+              <DataTable caption={t.table} columns={columns} rows={healthRows(view.data)} rowKey={(row) => row.id} empty={t.unavailable} />
+            </Card>
+            <Button onClick={() => { setView({ kind: "loading" }); setAttempt((n) => n + 1); }}>{t.retry}</Button>
+          </>
+        )}
+      </PageFrame>
     </section>
   );
 }

@@ -124,11 +124,41 @@
 
 /* The card opens in place; the chevron turns. */
 .tools { display: flex; gap: 2px; align-items: center; }
-.more { transition: scale 0.1s var(--ease); display: inline-grid; place-items: center; inline-size: 36px; block-size: 36px; flex: none; padding: 0; border: 0; border-radius: var(--radius-control); background: none; color: var(--ink-3); cursor: pointer; }
-.more:hover { color: var(--ink); background: var(--hover); }
+/* Daniel 9. 12.: the chevron is a small glass lens in the course hue, with a lit rim; it glows under the pointer and
+   fills with the hue while its card is open. */
+.more {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  inline-size: 40px;
+  block-size: 40px;
+  flex: none;
+  padding: 0;
+  border: 1px solid color-mix(in oklch, var(--kc, var(--accent)) 45%, var(--glass-rim));
+  border-radius: 50%;
+  background:
+    radial-gradient(120% 120% at 30% 20%, rgb(255 255 255 / 0.16), transparent 55%),
+    color-mix(in oklch, var(--kc, var(--accent)) 18%, color-mix(in oklch, var(--raised) 70%, transparent));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 2px 8px rgb(0 0 0 / 0.18);
+  color: var(--ink);
+  cursor: pointer;
+  transition: scale 0.1s var(--ease), background 0.25s var(--ease), border-color 0.25s var(--ease), box-shadow 0.25s var(--ease);
+}
+.more:hover {
+  border-color: color-mix(in oklch, var(--kc, var(--accent)) 80%, transparent);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22), 0 0 0 4px color-mix(in oklch, var(--kc, var(--accent)) 16%, transparent), 0 4px 14px color-mix(in oklch, var(--kc, var(--accent)) 30%, transparent);
+}
+.more[aria-expanded="true"] {
+  border-color: color-mix(in oklch, var(--kc, var(--accent)) 90%, white 10%);
+  background:
+    radial-gradient(120% 120% at 30% 20%, rgb(255 255 255 / 0.28), transparent 55%),
+    linear-gradient(160deg, color-mix(in oklch, var(--kc, var(--accent)) 72%, var(--raised)), color-mix(in oklch, var(--kc, var(--accent)) 48%, var(--raised)));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.3), 0 4px 16px color-mix(in oklch, var(--kc, var(--accent)) 40%, transparent);
+  color: white;
+}
 .more:active, .open:active { scale: 0.97; }
 .more:focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: 2px; }
-.chev { inline-size: 18px; block-size: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.3s var(--ease); }
+.chev { inline-size: 18px; block-size: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.3s var(--ease); }
 .more[aria-expanded="true"] .chev { transform: rotate(180deg); }
 .details { grid-column: 1 / -1; align-self: start; display: grid; gap: 10px; min-width: 0; padding: 12px 4px 4px 64px; border-block-start: 1px solid var(--rule); animation: unfold 0.24s var(--ease) both; }
 .foot { grid-column: 1 / -1; display: grid; gap: 8px; min-width: 0; padding-inline-start: 64px; }

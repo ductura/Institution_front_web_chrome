@@ -103,8 +103,6 @@
   color: var(--err-ink, var(--error));
   font-size: var(--fs-sm);
   font-weight: var(--err-weight);
-  border-left: var(--err-bar) solid var(--warn);
-  padding-left: var(--err-pad);
 }
 
 .actions {
