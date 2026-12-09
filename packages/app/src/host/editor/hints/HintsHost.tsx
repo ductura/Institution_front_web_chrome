@@ -15,6 +15,7 @@ import { HELP_CHANGED, readHelp, settingsKey, type HelpSettings } from "../../..
 import { loadTerms } from "../right/pregled-model";
 import { requestPregledView } from "../right/pregled-view";
 import { hintsAt, replacementFor, type Hint } from "./hints-model";
+import { insertHintPhrase, markHintedSource, replaceHinted } from "./hints-insert";
 import { adviceRanges, hintsPlugin, KEY, REFRESH, type Read } from "./hints-plugin";
 import { enabledHints, readTransOk, transOkKey } from "./hints-store";
 import { hintsHr as t } from "./messages.hr";
@@ -80,8 +81,7 @@ export function HintsHost({ scope, workId }: { scope: string; workId: string }) 
   const replace = (alt: string) => {
     done();
     if (!editor.isEditable) return;
-    const text = replacementFor(h, editor.state.doc.textBetween(h.from, h.to, "", "￼"), alt);
-    editor.chain().focus().insertContentAt({ from: h.from, to: h.to }, text).run();
+    replaceHinted(editor, h, alt);
   };
   const cite = () => {
     done();
@@ -89,7 +89,7 @@ export function HintsHost({ scope, workId }: { scope: string; workId: string }) 
     // The source list opens at a focused caret; focus settles before the next frame.
     requestAnimationFrame(() => { if (!editor.isDestroyed && !requestCiteAtCaret(editor)) requestPanel("sources"); });
   };
-  const hole = () => { done(); if (editor.isEditable) editor.chain().focus().insertContentAt(h.to, " [izvor]").run(); };
+  const hole = () => { done(); if (editor.isEditable) markHintedSource(editor, h); };
   const glossary = () => { done(); requestPanel("review"); requestPregledView("pojmovnik"); };
   const accept = (key: string) => {
     done();
@@ -102,9 +102,7 @@ export function HintsHost({ scope, workId }: { scope: string; workId: string }) 
   const phrase = (text: string) => {
     done();
     if (!editor.isEditable) return;
-    const start = text.split("…")[0] ?? "";
-    const first = editor.state.doc.textBetween(h.from, Math.min(h.to, h.from + 1));
-    editor.chain().focus().insertContentAt({ from: h.from, to: h.from + first.length }, `${start}${first.toLocaleLowerCase("hr")}`).run();
+    insertHintPhrase(editor, h, text);
   };
 
   const title = h.kind === "colloq" || h.kind === "absolute" || h.kind === "first" ? t.kt[h.kind][0]

@@ -5,7 +5,10 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { createEditorExtensionsV2 } from "@/editor";
+import type { Transaction } from "@tiptap/pm/state";
+
+import { originOfChange } from "@/components/editor/origin/origin-tracker";
+import { createEditorExtensionsV2, NO_OBSERVATION, sourceOfChange } from "@/editor";
 
 import { hintsHr } from "../hints/messages.hr";
 import { insertPhrase, PHRASE_GROUPS, phrasesHr as t } from "./phrases";
@@ -57,6 +60,23 @@ describe("Fraze (ED-94)", () => {
     editor.commands.setTextSelection({ from: 7, to: 12 });
     insertPhrase(editor, "Primjerice, …");
     expect(editor.state.doc.textContent).toBe("Stara Primjerice, …");
+  });
+
+  it("ORIG-VRSTA-WEB: the phrase keeps no kind of origin; a plain insert with no key is unknown_input", () => {
+    editor = editorWith("Izmišljen tekst.");
+    editor.view.updateState(editor.state.reconfigure({ plugins: editor.extensionManager.plugins }));
+    editor.commands.setTextSelection(editor.state.doc.content.size - 1);
+    const seen: Transaction[] = [];
+    editor.on("transaction", ({ transaction }) => { if (transaction.docChanged) seen.push(transaction); });
+    expect(insertPhrase(editor, "Prema …, …")).toBe(true);
+    expect(seen.length).toBeGreaterThan(0);
+    const source = sourceOfChange(seen, NO_OBSERVATION);
+    expect(source).toBe("unattributed");
+    expect(originOfChange(seen, source)).toBeNull();
+    const control: Transaction[] = [];
+    editor.on("transaction", ({ transaction }) => { if (transaction.docChanged) control.push(transaction); });
+    editor.view.dispatch(editor.state.tr.insertText("Tuđi tekst", 1));
+    expect(originOfChange(control, sourceOfChange(control, NO_OBSERVATION))).toBe("unknown_input");
   });
 
   it("leaves a submitted work alone", () => {

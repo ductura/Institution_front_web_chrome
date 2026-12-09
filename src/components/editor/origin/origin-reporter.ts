@@ -16,7 +16,7 @@ import type { Transaction } from "@tiptap/pm/state";
 
 import type { OriginRecordAnswer, OriginSegmentsPort } from "@/client/origin-segments";
 
-import { canonicalTextBlocks, OriginTracker, originOfSource, type FrozenOrigins } from "./origin-tracker";
+import { canonicalTextBlocks, OriginTracker, originOfChange, type FrozenOrigins } from "./origin-tracker";
 
 export class OriginReporter {
   private readonly tracker = new OriginTracker();
@@ -39,11 +39,14 @@ export class OriginReporter {
     return this.seeding;
   }
 
-  /** One editor change with the source the evidence session gave it (null: none named). */
-  note(transactions: readonly Transaction[], source: string | null): void {
+  /**
+   * One editor change with the source the evidence session gave it (null: none named); `composed`: it inserts the
+   * text of a trusted IME composition (SourceObserver `composing`).
+   */
+  note(transactions: readonly Transaction[], source: string | null, composed = false): void {
     if (!transactions.some((tr) => tr.docChanged)) return;
     this.changed = true;
-    this.tracker.apply(transactions, originOfSource(source));
+    this.tracker.apply(transactions, originOfChange(transactions, source, composed));
   }
 
   /**

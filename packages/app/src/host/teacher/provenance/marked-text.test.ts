@@ -7,7 +7,7 @@ import { ProvenanceMapView } from "./ProvenanceMap";
 import { excerpt, nextMark, nextMarkOfKind, originFacts, placeRanges, textBlocksOfDocument, type OriginRange } from "./marked-text";
 import { DEFAULT_SWITCHES } from "./model";
 import { markedTextMessages as t } from "./text-messages.hr";
-import { markedTextReader, type TextState } from "./text-read";
+import { markedTextReader, markKindOf, type TextState } from "./text-read";
 
 // Invented work and text; no real person or text.
 const ORIGIN = "https://ductura.example.invalid";
@@ -58,6 +58,17 @@ describe("PG-2 marked text: model", () => {
     ]);
     expect(text.marks.map((m) => [m.mark, m.kind, m.block])).toEqual([[1, "pasted_unknown", 2], [2, "assistant_inserted", 3]]);
     expect(text.skipped).toBe(0);
+  });
+
+  it("ORIG-VRSTA-WEB: a pasted_unknown range with unknownInput is marked apart as unknown_input, in words", () => {
+    const wire = { blockId: P1, start: 15, end: 34, kind: "pasted_unknown" as const, segmentRef: null, unknownInput: true };
+    expect(markKindOf(wire).kind).toBe("unknown_input");
+    expect(markKindOf({ ...wire, unknownInput: false }).kind).toBe("pasted_unknown");
+    const text = placeRanges(4, textBlocksOfDocument(DOC) ?? [], [range(P1, 0, 15, "typed"), markKindOf(wire)]);
+    expect(text.marks.map((m) => [m.mark, m.kind])).toEqual([[1, "unknown_input"]]);
+    expect(text.skipped).toBe(0);
+    expect(t.markLabel("unknown_input", 1)).toBe("uneseno bez tipkanja, izvor nije opažen, oznaka 1");
+    expect(originFacts(text).map((f) => f.kind)).toContain("unknown_input");
   });
 
   it("calls a block typed only when typed ranges cover all of it", () => {

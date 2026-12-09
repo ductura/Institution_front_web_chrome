@@ -2,7 +2,7 @@
 // the build's own files and the code-run frame, which keeps exactly its own policy. Invented data only.
 import { expect, test } from "./fixtures/test";
 
-import { CODE_RUN_FRAME_CSP, FLOOR_CSP, HOME_CSP, SECURITY_HEADERS } from "../next.config";
+import { CODE_RUN_FRAME_CSP, FLOOR_CSP, SECURITY_HEADERS } from "../next.config";
 
 function expectFloor(headers: Record<string, string>, frame = false) {
   for (const { key, value } of SECURITY_HEADERS) {
@@ -30,14 +30,20 @@ test("a page carries the hardening floor and still runs its scripts", async ({ p
   expect(refused).toEqual([]);
 });
 
-test("the bare home carries the floor, refuses framing and still runs its scripts", async ({ page }) => {
+test("the bare home carries the floor and the page's nonce policy, and still runs its scripts", async ({ page }) => {
   const refused: string[] = [];
   page.on("console", (message) => { if (/Content Security Policy|Permissions policy/i.test(message.text())) refused.push(message.text()); });
   await page.route("**/api/v1/me", (route) => route.fulfill({ status: 401, json: {} }));
   await page.route("**/api/v1/auth/login**", (route) => route.fulfill({ status: 200, contentType: "text/plain", body: "izmišljena prijava" }));
   const response = await page.goto("/aplikacija");
   expectFloor(response!.headers());
-  expect(response!.headers()["content-security-policy"]).toBe(HOME_CSP);
+  // SIG-CSP-WEB: the middleware reaches the bare base too, so the home has exactly the nonce policy of every page.
+  const policies = (await response!.headersArray()).filter((h) => h.name.toLowerCase() === "content-security-policy");
+  expect(policies).toHaveLength(1);
+  expect(policies[0]!.value).toMatch(/script-src [^;]*'nonce-[^']+'/);
+  for (const part of ["frame-ancestors 'none'", "object-src 'none'", "base-uri 'none'"]) expect(policies[0]!.value).toContain(part);
+  // Reporting and Trusted Types stay off unless configured: nothing report-only by default.
+  expect(response!.headers()["content-security-policy-report-only"]).toBeUndefined();
   // Without a session the home's script leads on to sign-in: it ran, so the policy did not stop it.
   await expect(page).toHaveURL(/\/api\/v1\/auth\/login/);
   expect(refused).toEqual([]);

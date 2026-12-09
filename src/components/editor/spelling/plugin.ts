@@ -9,6 +9,7 @@ import type { Node as PMNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 
+import { asAppChange } from "../origin/origin-tracker";
 import type { SpellingController } from "./controller";
 import { scanBlock, type Hit, type Skip } from "./words";
 
@@ -119,5 +120,6 @@ export function selectHit(state: EditorState, hit: SpellHit): Transaction {
 
 /** Puts a suggestion in place of the word, keeping the text's marks. */
 export function replaceHit(state: EditorState, hit: SpellHit, replacement: string): Transaction {
-  return state.tr.insertText(replacement, hit.pos, hit.pos + hit.word.length);
+  // The dictionary's word, chosen by a click: no kind of origin (ORIG-VRSTA-WEB).
+  return asAppChange(state.tr.insertText(replacement, hit.pos, hit.pos + hit.word.length));
 }

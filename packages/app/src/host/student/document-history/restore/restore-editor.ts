@@ -11,6 +11,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import {
   useLocalEditor, useLocalSignedOut, useLocalUnconfirmed,
 } from "@/components/editor/LocalDocument";
+import { appChange } from "@/components/editor/origin/origin-tracker";
 import type { CanonicalDocument } from "@/domain/document";
 import { canonicalToTiptap } from "@/editor";
 
@@ -31,7 +32,8 @@ type Now = {
  */
 export function applyRestoredDocument(editor: Editor, document: CanonicalDocument): boolean {
   if (!editor.isEditable) return false;
-  return editor.commands.setContent(canonicalToTiptap(document), { emitUpdate: true });
+  // A stored version put back is text the application restores, never input without a key (ORIG-VRSTA-WEB).
+  return editor.chain().command(appChange()).setContent(canonicalToTiptap(document), { emitUpdate: true }).run();
 }
 
 /**

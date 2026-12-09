@@ -2,18 +2,19 @@
 // NF5-PG2). The mark says where the text came from in words, next to the line; never who typed it, never a verdict.
 // The assistant is only ever "Asistent" (Q-10). No rhythm and no measure of it here.
 import { countHr } from "../../../../../../src/lib/i18n/hr";
-import type { OriginKind } from "./origin";
+import type { MarkKind } from "./origin";
 
-const KIND: Record<OriginKind, string> = {
+const KIND: Record<MarkKind, string> = {
   typed: "napisano u Ducturi",
   assistant_inserted: "umetnuto iz Asistenta",
   assistant_match: "podudara se s odgovorom Asistenta",
   imported_file: "uvezeno iz datoteke",
   pasted_known: "zalijepljeno, izvor poznat",
   pasted_unknown: "zalijepljeno, izvor nije opažen",
+  unknown_input: "uneseno bez tipkanja, izvor nije opažen",
 };
 
-const CAPITAL = Object.fromEntries(Object.entries(KIND).map(([kind, words]) => [kind, words[0]!.toUpperCase() + words.slice(1)])) as Record<OriginKind, string>;
+const CAPITAL = Object.fromEntries(Object.entries(KIND).map(([kind, words]) => [kind, words[0]!.toUpperCase() + words.slice(1)])) as Record<MarkKind, string>;
 
 export const markedTextMessages = {
   heading: "Tekst rada s oznakama podrijetla",
@@ -22,9 +23,9 @@ export const markedTextMessages = {
   wordsNote: "Oznake su riječima uz crtu, ne samo bojom.",
   whoTyped: "Ductura ne zna tko je tipkao.",
   notProof: "Nije dokaz autorstva.",
-  kind: (kind: OriginKind) => KIND[kind],
-  markLabel: (kind: OriginKind, mark: number) => `${KIND[kind]}, oznaka ${mark}`,
-  markStatus: (mark: number, count: number, kind: OriginKind) => `Oznaka ${mark} od ${count}: ${KIND[kind]}.`,
+  kind: (kind: MarkKind) => KIND[kind],
+  markLabel: (kind: MarkKind, mark: number) => `${KIND[kind]}, oznaka ${mark}`,
+  markStatus: (mark: number, count: number, kind: MarkKind) => `Oznaka ${mark} od ${count}: ${KIND[kind]}.`,
   noMarksInText: "U tekstu ove verzije nema lijepljenja, uvoza ni prijenosa iz Asistenta.",
   tableCaption: "Odsječci teksta (isti podaci kao oznake, bez boje i crte)",
   colText: "Odsječak",
@@ -38,13 +39,13 @@ export const markedTextMessages = {
   colWay: "Način unosa",
   colRanges: "Odsječaka",
   colCharacters: "Znakova",
-  factKind: (kind: OriginKind | null) => (kind === null ? "bez zapisa o načinu unosa" : KIND[kind]),
+  factKind: (kind: MarkKind | null) => (kind === null ? "bez zapisa o načinu unosa" : KIND[kind]),
   factsEmpty: "U ovoj verziji nema zabilježenih lijepljenja, uvoza ni prijenosa iz Asistenta.",
   noCount: "—",
   sentenceIntro: "Po zapisu ove verzije:",
-  sentence: (kind: OriginKind, ranges: number, characters: number) =>
+  sentence: (kind: MarkKind, ranges: number, characters: number) =>
     `${CAPITAL[kind]}: ${countHr(ranges, "odsječak", "odsječka", "odsječaka")}, ${countHr(characters, "znak", "znaka", "znakova")}.`,
-  showSegments: (kind: OriginKind) => `Pokaži odsječke: ${KIND[kind]}`,
+  showSegments: (kind: MarkKind) => `Pokaži odsječke: ${KIND[kind]}`,
   skipped: (count: number) => `Zabilježenih mjesta koja ne odgovaraju tekstu ove verzije: ${count}. Ona nisu prikazana.`,
   loading: "Učitavanje teksta rada…",
   unavailable: "Tekst rada s oznakama trenutačno nije moguće učitati. Pokušajte ponovno; zapis time nije zahvaćen.",

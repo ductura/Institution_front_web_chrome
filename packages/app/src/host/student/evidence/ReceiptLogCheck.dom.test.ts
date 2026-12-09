@@ -45,6 +45,9 @@ describe("ReceiptLogCheck", () => {
     expect(result(el).getAttribute("role")).toBe("status");
     expect(result(el).textContent).toContain(t.verified);
     expect(result(el).textContent).toContain(t.first);
+    // Daniel 9. 12.: the verdict is toned light blue and carries a mark hidden from readers; the words say it.
+    expect(result(el).querySelector("[data-tone=ok]")?.textContent).toContain(t.verified);
+    expect(result(el).querySelector("[aria-hidden=true]")?.textContent).toBe("✓");
     expect(button(el).textContent).toContain(t.again);
   });
 
@@ -54,6 +57,7 @@ describe("ReceiptLogCheck", () => {
     expect(result(el).getAttribute("role")).toBe("alert");
     expect(result(el).textContent).toContain(t.consistency);
     expect(result(el).textContent).toContain(t.problemNext);
+    expect(result(el).querySelector("[data-tone=bad]")?.textContent).toContain(t.consistency);
   });
 
   it("sends a signed-out student to sign in and shows no result", async () => {

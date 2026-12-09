@@ -512,6 +512,40 @@ describe("3d-1c QA t. 8: the rest of the table", () => {
     expect((await check(t)).sources).toEqual(["editor"]);
   });
 
+  it("ORIG-VRSTA-WEB: a typed space that lands as a no-break space, and the next key that rewrites it, are editor", async () => {
+    // Chromium at the end of a text: a space lands as U+00A0; the next key replaces it with a space and its own text.
+    const t = setup();
+    t.select(24);
+    t.key(" ");
+    t.beforeinput("insertText", " ");
+    t.view.dispatch(t.editor.state.tr.insertText(" "));
+    await endTask();
+    t.key("r");
+    t.beforeinput("insertText", "r");
+    t.view.dispatch(t.editor.state.tr.insertText(" r", 24, 25));
+    await endTask();
+    t.select(9);
+    t.key("x");
+    t.beforeinput("insertText", "x");
+    t.view.dispatch(t.editor.state.tr.insertText("x ", 8, 9));
+    expect(t.sources).toEqual(["editor", "editor", "editor"]);
+    expect(t.editor.state.doc.firstChild!.textContent).toBe("Odlomakx izmisljen jedan r");
+  });
+
+  it.each([
+    ["text beyond the key", (t: Setup) => t.view.dispatch(t.editor.state.tr.insertText(" rx", 8, 9))],
+    ["a removed letter", (t: Setup) => t.view.dispatch(t.editor.state.tr.insertText("kr", 7, 8))],
+    ["a removed space and letter", (t: Setup) => t.view.dispatch(t.editor.state.tr.insertText(" r", 7, 9))],
+    ["two replaces", (t: Setup) => t.view.dispatch(t.editor.state.tr.insertText(" r", 8, 9).insertText("z", 1))],
+  ])("ORIG-VRSTA-WEB: a key whose change also brings %s is not editor", async (_name, act) => {
+    const t = setup();
+    t.select(9);
+    t.key("r");
+    t.beforeinput("insertText", "r");
+    act(t);
+    expect(t.sources).toEqual(["unattributed"]);
+  });
+
   it("insertText without a keydown is keyless-input", async () => {
     const t = setup();
     t.select(9);

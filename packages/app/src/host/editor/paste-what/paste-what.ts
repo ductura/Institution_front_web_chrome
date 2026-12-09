@@ -5,6 +5,8 @@
 // the source note live where they already live.
 import { TextSelection, type EditorState } from "@tiptap/pm/state";
 
+import { asAppChange } from "@/components/editor/origin/origin-tracker";
+
 import { parseStash, readJson, stashAdd, storageKey, writeJson, type StashItem } from "../left/left-model";
 
 /** A paste shorter than this is a word or two, not a passage worth asking about. */
@@ -27,7 +29,8 @@ export const pastedText = (state: EditorState, range: PastedRange): string => st
 
 /** "Doslovni navod": Croatian quotes around the paste, the cursor right after the closing one. */
 export function quotePasted(state: EditorState, range: PastedRange) {
-  const tr = state.tr.insertText("”", range.to).insertText("„", range.from);
+  // Two quote marks the application writes around the paste: no kind of origin; the paste keeps its own.
+  const tr = asAppChange(state.tr.insertText("”", range.to).insertText("„", range.from));
   return tr.setSelection(TextSelection.create(tr.doc, range.to + 2));
 }
 

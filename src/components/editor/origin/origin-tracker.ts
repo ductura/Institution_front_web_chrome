@@ -5,9 +5,11 @@
  *
  * - The kind of an insert is decided when it happens, from the source the
  *   evidence session already gives the change (`recordWithSource`), and never
- *   later. Anything without a named source (undo, redo, a toolbar click, a
- *   find and replace, an autocorrect, the Literatura form) is left unmarked:
- *   no kind is guessed, so nothing is counted as typed that was not.
+ *   later. Text that came in without a key the editor confirmed is
+ *   `unknown_input`, except a change the editor made itself (undo, redo, find
+ *   and replace, a typographic conversion), the Literatura form, and text the
+ *   application put in on the student's click (`asAppChange`), which takes the
+ *   kind it declares. Nothing is counted as typed that was not.
  * - Ranges are ProseMirror positions mapped through every transaction; a newer
  *   insert takes its place from an older range, so ranges never overlap.
  * - Nothing here keeps text, a key or a time: a range is two positions and a
@@ -17,22 +19,46 @@
 
 import type { Node as PmNode } from "@tiptap/pm/model";
 import type { Transaction } from "@tiptap/pm/state";
-import { Mapping } from "@tiptap/pm/transform";
+import { isHistoryTransaction } from "@tiptap/pm/history";
+import { Mapping, ReplaceStep } from "@tiptap/pm/transform";
 
-import { BLOCK_ID, MAX_ORIGIN_SEGMENTS, type OriginSegment } from "@/client/origin-segments";
-import type { OriginKind } from "@/client/input-rhythm";
+import { BLOCK_ID, MAX_ORIGIN_SEGMENTS, type OriginSegment, type SegmentKind } from "@/client/origin-segments";
+import { AI_TRANSFER_META, FIND_REPLACE_META, isStoredLoad } from "@/editor";
+
+/**
+ * The transactions the application itself built on the student's click (a template's headings, "[izvor]", a spelling
+ * fix, an imported file...), with the kind their text takes (null: none). Kept by the transaction's identity in this
+ * module only: a meta a page script could set on any insert is never asked.
+ */
+const appChanges = new WeakMap<Transaction, SegmentKind | null>();
+
+/** Declares `tr` text the application put in itself, taking `kind` (null: no kind of origin); returns `tr`. */
+export function asAppChange<T extends Transaction>(tr: T, kind: SegmentKind | null = null): T {
+  appChanges.set(tr, kind);
+  return tr;
+}
+
+/** The same for a Tiptap chain: `editor.chain().command(appChange()).insertContent(...)` declares the chain's transaction. */
+export const appChange = (kind: SegmentKind | null = null) => ({ tr }: { tr: Transaction }): boolean => {
+  appChanges.set(tr, kind);
+  return true;
+};
 
 /**
  * The kind of a change from its evidence source (closed list of SRV-0910 a).
  * `import` and `ai-transfer` are the v4 sources (`EVIDENCE_SOURCES_V4`), which
  * no capture writes yet; they are named here so the kinds follow when it does.
  */
-export function originOfSource(source: string | null): OriginKind | null {
+export function originOfSource(source: string | null): SegmentKind | null {
   switch (source) {
     case "editor":
-    case "keyless-input":
     case "composition":
       return "typed";
+    // ORIG-VRSTA-WEB: text that came in without a key the editor could confirm is never typed; it is marked so
+    // the teacher sees the range (on the wire `pasted_unknown` with `unknownInput: true`).
+    case "keyless-input":
+    case "unattributed":
+      return "unknown_input";
     case "paste":
     case "drop":
       return "pasted_unknown";
@@ -45,7 +71,44 @@ export function originOfSource(source: string | null): OriginKind | null {
   }
 }
 
-type Range = { readonly from: number; readonly to: number; readonly kind: OriginKind };
+/** The typographic marks the editor's own input rules put in place of typed characters (quotes, dash, ellipsis). */
+const TYPOGRAPHY = /^[„”‚’–… ]+$/u;
+
+/**
+ * A change the editor made itself, from what the student did in it, though no key names its text: undo and redo
+ * (the text was there before), find and replace (the student wrote the replacement in the bar) and a typographic
+ * conversion of what was just typed (`"` to `„`, ` - ` to ` – `, `...` to `…`). Its text keeps no new kind.
+ */
+export function isEditorOwnChange(transactions: readonly Transaction[]): boolean {
+  if (transactions.some((tr) => isHistoryTransaction(tr) || tr.getMeta(FIND_REPLACE_META) === true)) return true;
+  const steps = transactions.flatMap((tr) => tr.steps);
+  return steps.length > 0 && steps.every((step) => {
+    if (!(step instanceof ReplaceStep) || step.to - step.from > 3) return false;
+    const text = step.slice.content.textBetween(0, step.slice.content.size);
+    return text.length > 0 && TYPOGRAPHY.test(text);
+  });
+}
+
+/**
+ * The kind of one change: by its source, except a change the editor made itself, which keeps none, and the text of
+ * a trusted IME composition (`composed`), which is typing (owner decision, 9. 12.: mobile keyboards and IMEs compose).
+ */
+export function originOfChange(transactions: readonly Transaction[], source: string | null, composed = false): SegmentKind | null {
+  if (source === "unattributed" || source === "keyless-input") {
+    // Text the application put in on the student's click is not input without a key: a stored document (a version,
+    // the one kept in a conflict) keeps no new kind, an application change the kind it declared, and an accepted
+    // assistant's text is the assistant's.
+    if (transactions.some(isStoredLoad)) return null;
+    const app = transactions.find((tr) => appChanges.has(tr));
+    if (app !== undefined) return appChanges.get(app) ?? null;
+    if (transactions.some((tr) => tr.getMeta(AI_TRANSFER_META) !== undefined)) return "assistant_inserted";
+  }
+  if (source === "unattributed" && isEditorOwnChange(transactions)) return null;
+  if (source === "keyless-input" && composed) return "typed";
+  return originOfSource(source);
+}
+
+type Range = { readonly from: number; readonly to: number; readonly kind: SegmentKind };
 
 /** A range of a stored revision in code points, to be placed on the loaded sheet. */
 type Seed = { readonly blocks: ReadonlyMap<string, string>; readonly segments: readonly OriginSegment[] };
@@ -184,7 +247,7 @@ export class OriginTracker {
   }
 
   /** One editor change: every transaction of it, in order, with the kind of its source. */
-  apply(transactions: readonly Transaction[], kind: OriginKind | null): void {
+  apply(transactions: readonly Transaction[], kind: SegmentKind | null): void {
     const changing = transactions.filter((tr) => tr.docChanged);
     const first = changing[0];
     if (first === undefined) return;
@@ -253,7 +316,7 @@ export class OriginTracker {
 }
 
 /** `ranges` with `[from, to)` taking `kind` (or no kind) over whatever was there. */
-function paint(ranges: readonly Range[], from: number, to: number, kind: OriginKind | null): Range[] {
+function paint(ranges: readonly Range[], from: number, to: number, kind: SegmentKind | null): Range[] {
   const next: Range[] = [];
   for (const range of ranges) {
     if (range.to <= from || range.from >= to) { next.push(range); continue; }
@@ -265,7 +328,7 @@ function paint(ranges: readonly Range[], from: number, to: number, kind: OriginK
 }
 
 /** `ranges` with `[from, to)` taking `kind` only where no range is: a newer insert keeps its own kind. */
-function under(ranges: readonly Range[], from: number, to: number, kind: OriginKind): Range[] {
+function under(ranges: readonly Range[], from: number, to: number, kind: SegmentKind): Range[] {
   const gaps: Range[] = [];
   let at = from;
   for (const range of [...ranges].sort((a, b) => a.from - b.from)) {
