@@ -449,7 +449,7 @@ const en = {
       tryEdit: "Try it: change one letter",
       restore: "Restore the original text",
       sessions: "Sessions",
-      sessionsTotal: "3 h 12 min in total",
+      sessionsTotal: "{h} h {m} min in total",
       sessionsLabel: "Mon 48 min, Tue 62 min, Thu 55 min, today 27 min",
       sessionTitle: "{day}: {minutes} min, show that day's version",
       days: [
@@ -502,7 +502,7 @@ const en = {
         "today 10:58",
       ],
       statusSubmitted: "submitted today",
-      statusSessions: "4 sessions",
+      statusSessions: "{n} sessions",
     },
     how: {
       eyebrow: "HOW IT WORKS",
@@ -2731,6 +2731,7 @@ const en = {
     partsTitle: "Parts of the system",
     intro: "This page shows the results of checks Ductura runs itself, without any data about people or their work.",
     loading: "Loading check results.",
+    waiting: "The check results appear once the page has loaded. If they do not, turn on JavaScript or reload the page.",
     error: "Check results cannot be loaded right now. This does not mean the system is down.",
     retry: "Try again",
     allWorking: "All parts are working.",

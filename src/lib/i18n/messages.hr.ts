@@ -557,7 +557,7 @@ export const hr = {
       tryEdit: "Isprobajte: promijenite jedno slovo",
       restore: "Vratite izvorni tekst",
       sessions: "Sesije",
-      sessionsTotal: "ukupno 3 h 12 min",
+      sessionsTotal: "ukupno {h} h {m} min",
       sessionsLabel: "Pon 48 min, uto 62 min, čet 55 min, danas 27 min",
       sessionTitle: "{day}: {minutes} min, pokaži verziju tog dana",
       days: [
@@ -611,7 +611,7 @@ export const hr = {
         "danas 10:58",
       ],
       statusSubmitted: "predano danas",
-      statusSessions: "4 sesije",
+      statusSessions: "{n} sesije",
     },
     // "Kako radi": one thesis through a semester as a chart, the work as it was
     // after each session, and three steps. Synthetic example (howSample.ts).
@@ -2890,6 +2890,7 @@ export const hr = {
     partsTitle: "Dijelovi sustava",
     intro: "Ova stranica prikazuje rezultate provjera koje Ductura sama izvodi, bez podataka o osobama i radovima.",
     loading: "Učitavam rezultate provjera.",
+    waiting: "Rezultati provjera prikazuju se kad se stranica učita. Ako se ne prikažu, uključite JavaScript ili osvježite stranicu.",
     error: "Rezultate provjera trenutačno nije moguće učitati. To ne znači da sustav ne radi.",
     retry: "Pokušaj ponovno",
     allWorking: "Svi dijelovi rade.",
