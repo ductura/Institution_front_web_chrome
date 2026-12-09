@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Button, Card, Checkbox, DataTable, RouteLoading } from "@ductura/ui";
+import { Button, Card, Checkbox, RouteLoading, TaskCard, TaskCardList } from "@ductura/ui";
 
 import { createApi, goToSignIn } from "@/client/api";
 import { downloadBlob } from "../../../../../../src/components/editor/EarlierDraft";
@@ -15,6 +15,7 @@ import {
   type QuestionnaireExport,
 } from "./model";
 import { readExport, readTitle, type ExportRead } from "./read";
+import styles from "./questionnaireExport.module.css";
 
 type Api = ReturnType<typeof createApi>;
 const defaultCall = (): Api => createApi();
@@ -77,9 +78,9 @@ export default function QuestionnaireExportPage({ questionnaireId, call = defaul
   if (read.kind === "unavailable") {
     return (
       <div className="page">{back}{head}
-        <Card level={2} title={t.countTitle}>
+        <Card level={2} center title={t.countTitle}>
           <LoadAlert body={t.unavailable} />
-          <p><Button tone="quiet" onClick={reload}>{t.retry}</Button></p>
+          <p className={styles.row}><Button tone="quiet" onClick={reload}>{t.retry}</Button></p>
         </Card>
       </div>
     );
@@ -88,13 +89,14 @@ export default function QuestionnaireExportPage({ questionnaireId, call = defaul
   if (read.kind === "tooFew") {
     return (
       <div className="page">{back}{head}{titleLine}
-        <Card level={2} title={t.tooFew.title}><p role="status">{fill(t.tooFew.body, { min: MIN })}</p><p>{t.noName}</p></Card>
+        <Card level={2} center title={t.tooFew.title}><p role="status" className={styles.text}>{fill(t.tooFew.body, { min: MIN })}</p><p className={`meta ${styles.text}`}>{t.noName}</p></Card>
       </div>
     );
   }
 
   const data: QuestionnaireExport = read.data;
   const hasText = textVariables(data).length > 0;
+  const variables = exportedVariables(data);
 
   function offer(build: () => string, type: string, file: string) {
     try {
@@ -120,39 +122,43 @@ export default function QuestionnaireExportPage({ questionnaireId, call = defaul
     <div className="page">
       {back}{head}{titleLine}
       {note !== null && (note.tone === "alert" ? <LoadAlert body={note.text} /> : <p role="status">{note.text}</p>)}
-      <Card level={2} title={t.countTitle}>
-        <p>{fill(t.countLine, { n: data.responseCount })}</p>
-        <p>{fill(t.minNote, { min: MIN })}</p>
-        <p>{t.noName}</p>
+      <Card level={2} center title={t.countTitle}>
+        <p className={styles.text}>{fill(t.countLine, { n: data.responseCount })}</p>
+        <p className={`meta ${styles.text}`}>{fill(t.minNote, { min: MIN })}</p>
+        <p className={`meta ${styles.text}`}>{t.noName}</p>
       </Card>
-      <Card level={2} title={t.variablesTitle}>
-        <DataTable caption={t.variablesCaption} rows={exportedVariables(data)} rowKey={(v) => v.questionId} empty={t.textNone}
-          columns={[
-            { id: "order", header: t.colOrder, numeric: true, cell: (v) => String(v.order) },
-            { id: "label", header: t.colLabel, rowHeader: true, cell: (v) => v.label },
-            { id: "kind", header: t.colKind, cell: (v) => t.kinds[v.kind] },
-          ]} />
+      <Card level={2} center title={t.variablesTitle}>
+        {variables.length === 0 ? <p>{t.textNone}</p> : (
+          <div className={styles.list}>
+            <TaskCardList label={t.variablesCaption}>
+              {variables.map((v) => (
+                <TaskCard key={v.questionId} as="li" marks={{ "data-question": v.questionId }} title={v.label}
+                  meta={fill(t.questionMeta, { order: v.order, kind: t.kinds[v.kind] })} />
+              ))}
+            </TaskCardList>
+          </div>
+        )}
       </Card>
-      <Card level={2} title={t.textTitle}>
+      <Card level={2} center title={t.textTitle}>
         {!hasText ? <p>{t.textNone}</p> : (
           <>
-            <p role="status">{data.includesText ? t.textOn : t.textOff}</p>
-            <p>{t.textWarn}</p>
+            <p role="status" className={styles.text}>{data.includesText ? t.textOn : t.textOff}</p>
+            <p className={`meta ${styles.text}`}>{t.textWarn}</p>
             {data.includesText ? (
-              <p><Button tone="quiet" disabled={loadingText} onClick={() => void withText(false)}>{t.textDrop}</Button></p>
+              <p className={styles.row}><Button tone="quiet" disabled={loadingText} onClick={() => void withText(false)}>{t.textDrop}</Button></p>
             ) : (
               <>
                 <Checkbox label={t.textConfirm} checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
-                <p><Button tone="secondary" disabled={!confirmed || loadingText} onClick={() => void withText(true)}>{t.textLoad}</Button></p>
+                <p className={styles.row}><Button tone="secondary" disabled={!confirmed || loadingText} onClick={() => void withText(true)}>{t.textLoad}</Button></p>
               </>
             )}
           </>
         )}
       </Card>
-      <Card level={2} title={t.downloadTitle}>
-        <p>{t.fileNote}</p>
-        <p>
-          <Button onClick={() => offer(() => toJson(data), "application/json;charset=utf-8", JSON_FILE)}>{t.downloadJson}</Button>{" "}
+      <Card level={2} center title={t.downloadTitle}>
+        <p className={`meta ${styles.text}`}>{t.fileNote}</p>
+        <p className={styles.row}>
+          <Button onClick={() => offer(() => toJson(data), "application/json;charset=utf-8", JSON_FILE)}>{t.downloadJson}</Button>
           <Button tone="quiet" onClick={() => offer(() => toCsv(data, t.csvOrderHead), "text/csv;charset=utf-8", CSV_FILE)}>{t.downloadCsv}</Button>
         </p>
       </Card>
