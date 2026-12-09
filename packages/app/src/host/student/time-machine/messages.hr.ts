@@ -34,5 +34,5 @@ export const timeMachineMessages = {
   citationUnknown: "navod",
   historyShown: (label: string) => `Prikazana: ${label}`,
   version: (kind: "checkpoint" | "submission", revision: number, minute: string) =>
-    `${kind === "submission" ? "Predaja" : "Verzija"} ${revision} · ${formatDateTime(minute, "hr")}`,
+    `${kind === "submission" ? "Predaja" : "Verzija"} ${revision}, ${formatDateTime(minute, "hr")}`,
 } as const;

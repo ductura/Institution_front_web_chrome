@@ -1,0 +1,298 @@
+/**
+ * ED-TABLICA-UREDI: the table block is edited in place. The node stays one atom with `rows: string[][]` (document v4
+ * §5.1, unchanged: old tables load as they were), but its view is a grid of editable cells instead of an indivisible
+ * block. A cell holds plain text (rich cell content needs a canonical model change and is a separate task).
+ *
+ * Keyboard (the cell is the focus, roving tabindex, one tab stop for the whole grid):
+ *   - Tab / Shift+Tab: next / previous cell; Tab on the last cell and Shift+Tab on the first leave the grid.
+ *   - Arrow up / down: the cell above / below; arrow left / right: the neighbour, only at the edge of the text.
+ *   - Enter: commit and move down; Escape: drop the edit of this cell.
+ *   - Ctrl+Alt+Arrow down / right: add a row / column after the current cell.
+ *   - Ctrl+Alt+Backspace: delete the row; Ctrl+Alt+Shift+Backspace: delete the column.
+ * Row and column edits are not done here: the view only announces them (`TABLE_ACTION_EVENT`), because the shared
+ * table operations (merges, fills) live with the host. A refused text edit puts the old text back and announces
+ * `TABLE_REFUSED_EVENT`.
+ */
+import type { DOMOutputSpec, Node as PmNode } from "@tiptap/pm/model";
+import { DOMSerializer } from "@tiptap/pm/model";
+import type { EditorView, NodeView } from "@tiptap/pm/view";
+
+export const TABLE_ACTION_EVENT = "ductura-table-action";
+export const TABLE_REFUSED_EVENT = "ductura-table-refused";
+
+export type TableViewAction = "rowAdd" | "rowDelete" | "columnAdd" | "columnDelete";
+export type TableActionDetail = { action: TableViewAction; row: number; column: number };
+
+export type TableViewDeps = {
+  /** The drawn table (and its caption and source) for the fields of a node. */
+  draw: (fields: Record<string, unknown>) => DOMOutputSpec;
+  /** The canonical fields of a node's attributes. */
+  fieldsOf: (attrs: Record<string, unknown>) => Record<string, unknown>;
+  /** The node attributes after the rows are replaced, or null when the document would not accept them. */
+  withRows: (attrs: Record<string, unknown>, rows: string[][]) => Record<string, unknown> | null;
+  /** A line break becomes a space and the edges are trimmed. */
+  tidy: (text: string) => string;
+};
+
+const GRID_LABEL = "Tablica";
+
+const cellsOf = (dom: HTMLElement) => Array.from(dom.querySelectorAll<HTMLElement>("td[data-row], th[data-row]"));
+const gridOf = (el: HTMLElement) => ({ row: Number(el.getAttribute("data-row")), column: Number(el.getAttribute("data-col")) });
+const cellFrom = (target: EventTarget | null): HTMLElement | null =>
+  target instanceof Element ? target.closest<HTMLElement>("td[data-row], th[data-row]") : null;
+
+/** Everything of the drawn table except the cell texts: when it changes the grid is drawn again. */
+function shapeKey(fields: Record<string, unknown>): string {
+  const { rows, ...rest } = fields;
+  const rowList = Array.isArray(rows) ? (rows as string[][]) : [];
+  return JSON.stringify({ rest, size: [rowList.length, rowList[0]?.length ?? 0] });
+}
+
+export function createTableView(deps: TableViewDeps) {
+  return ({ node: initial, getPos, view, editor, HTMLAttributes }: {
+    node: PmNode; HTMLAttributes?: Record<string, unknown>; getPos: () => number | undefined; view: EditorView;
+    editor: { isEditable: boolean; on: (event: "transaction" | "update", fn: () => void) => unknown; off: (event: "transaction" | "update", fn: () => void) => unknown };
+  }): NodeView => {
+    let node = initial;
+    const dom = document.createElement("div");
+    // The attributes other extensions put on every block (the node id) are the ones the static rendering has.
+    for (const [name, value] of Object.entries(HTMLAttributes ?? {})) if (value !== null && value !== undefined && value !== false) dom.setAttribute(name, String(value));
+    dom.setAttribute("data-atom", "table");
+
+    const fields = () => deps.fieldsOf(node.attrs);
+    const rows = () => (fields().rows ?? []) as string[][];
+    const editable = () => editor.isEditable;
+
+    function decorate(): void {
+      const table = dom.querySelector("table");
+      if (!table) return;
+      const live = editable();
+      // Read-only (a preview, a submitted work) it stays a plain table; only the editable one is a grid.
+      if (live) {
+        table.setAttribute("role", "grid");
+        table.setAttribute("aria-label", typeof fields().title === "string" && fields().title !== "" ? String(fields().title) : GRID_LABEL);
+      } else {
+        table.removeAttribute("role");
+        table.removeAttribute("aria-label");
+      }
+      cellsOf(dom).forEach((cell, index) => {
+        if (live) {
+          cell.setAttribute("role", cell.tagName === "TH" ? "columnheader" : "gridcell");
+          cell.setAttribute("tabindex", index === 0 ? "0" : "-1");
+          cell.setAttribute("contenteditable", "true");
+        } else {
+          for (const name of ["role", "tabindex", "contenteditable"]) cell.removeAttribute(name);
+        }
+      });
+    }
+    // The work can become read-only (or editable) while the table stays: the cells follow.
+    let wasEditable = editable();
+    const onTransaction = () => { if (editable() !== wasEditable) { wasEditable = editable(); decorate(); } };
+    // Tiptap's setEditable announces "update", not a transaction, so both are listened to.
+    editor.on("transaction", onTransaction);
+    editor.on("update", onTransaction);
+
+    function draw(): void {
+      const f = fields();
+      dom.setAttribute("data-fields", JSON.stringify(f));
+      dom.replaceChildren(DOMSerializer.renderSpec(document, deps.draw(f)).dom);
+      decorate();
+    }
+
+    const cellAt = (row: number, column: number) => dom.querySelector<HTMLElement>(`[data-row="${row}"][data-col="${column}"]`);
+
+    function focusCell(cell: HTMLElement | null, atEnd = true): void {
+      if (!cell) return;
+      cellsOf(dom).forEach((c) => c.setAttribute("tabindex", c === cell ? "0" : "-1"));
+      cell.focus();
+      const selection = cell.ownerDocument.getSelection();
+      if (!selection) return;
+      const range = cell.ownerDocument.createRange();
+      range.selectNodeContents(cell);
+      range.collapse(!atEnd);
+      selection.removeAllRanges();
+      selection.addRange(range);
+    }
+
+    /** Writes the text of one cell into the document; false (old text restored) when the document refuses it. */
+    function commit(cell: HTMLElement, live = false): boolean {
+      const { row, column } = gridOf(cell);
+      const current = rows();
+      const old = current[row]?.[column];
+      if (old === undefined) return true;
+      const text = deps.tidy(cell.textContent ?? "");
+      if (text === old) { if (!live && (cell.textContent ?? "") !== old) cell.textContent = old; return true; }
+      const next = current.map((r) => r.slice());
+      next[row]![column] = text;
+      const attrs = deps.withRows(node.attrs, next);
+      const pos = getPos();
+      if (!attrs || pos === undefined) {
+        // While typing the text stays (the user is still editing); the old text comes back when the cell is left.
+        if (!live) cell.textContent = old;
+        cell.setAttribute("aria-invalid", "true");
+        dom.dispatchEvent(new CustomEvent(TABLE_REFUSED_EVENT, { bubbles: true, detail: { row, column } }));
+        return false;
+      }
+      cell.removeAttribute("aria-invalid");
+      view.dispatch(view.state.tr.setNodeMarkup(pos, undefined, attrs));
+      return true;
+    }
+
+    const announce = (action: TableViewAction, cell: HTMLElement) =>
+      dom.dispatchEvent(new CustomEvent<TableActionDetail>(TABLE_ACTION_EVENT, { bubbles: true, detail: { action, ...gridOf(cell) } }));
+
+    /** The cell one step away in a direction, skipping cells a merge covers (they are not drawn). */
+    function neighbour(cell: HTMLElement, dRow: number, dColumn: number): HTMLElement | null {
+      const all = cellsOf(dom);
+      const { row, column } = gridOf(cell);
+      const height = rows().length;
+      const width = rows()[0]?.length ?? 0;
+      let r = row + dRow;
+      let c = column + dColumn;
+      while (r >= 0 && r < height && c >= 0 && c < width) {
+        const found = all.find((x) => { const g = gridOf(x); return g.row === r && g.column === c; });
+        if (found) return found;
+        r += dRow;
+        c += dColumn;
+      }
+      return null;
+    }
+
+    function sequential(cell: HTMLElement, step: 1 | -1): HTMLElement | null {
+      const all = cellsOf(dom);
+      return all[all.indexOf(cell) + step] ?? null;
+    }
+
+    /** The caret as a text offset inside the cell (the anchor may be the cell itself or one of its text nodes), or null. */
+    const caretOffset = (cell: HTMLElement): number | null => {
+      const s = cell.ownerDocument.getSelection();
+      if (!s || !s.isCollapsed || !s.anchorNode || !cell.contains(s.anchorNode)) return null;
+      const range = cell.ownerDocument.createRange();
+      range.setStart(cell, 0);
+      range.setEnd(s.anchorNode, s.anchorOffset);
+      return range.toString().length;
+    };
+    const caretAtStart = (cell: HTMLElement) => caretOffset(cell) === 0;
+    const caretAtEnd = (cell: HTMLElement) => caretOffset(cell) === (cell.textContent ?? "").length;
+
+    function onKeyDown(event: KeyboardEvent): void {
+      const cell = cellFrom(event.target);
+      if (!cell || !editable()) return;
+      const go = (to: HTMLElement | null, atEnd = true): void => {
+        if (!to) return;
+        event.preventDefault();
+        if (commit(cell)) focusCell(to, atEnd);
+      };
+      if (event.ctrlKey && event.altKey) {
+        const act: Partial<Record<string, TableViewAction>> = {
+          ArrowDown: "rowAdd", ArrowRight: "columnAdd", Backspace: event.shiftKey ? "columnDelete" : "rowDelete",
+        };
+        const action = act[event.key];
+        if (action && commit(cell)) { event.preventDefault(); announce(action, cell); }
+        return;
+      }
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      switch (event.key) {
+        case "Tab": { const to = sequential(cell, event.shiftKey ? -1 : 1); if (to) go(to, !event.shiftKey); else commit(cell); break; }
+        case "Enter": { event.preventDefault(); const to = neighbour(cell, 1, 0); if (to) go(to); else commit(cell); break; }
+        case "ArrowDown": go(neighbour(cell, 1, 0)); break;
+        case "ArrowUp": go(neighbour(cell, -1, 0)); break;
+        case "ArrowRight": if (caretAtEnd(cell)) go(neighbour(cell, 0, 1), false); break;
+        case "ArrowLeft": if (caretAtStart(cell)) go(neighbour(cell, 0, -1)); break;
+        case "Escape": {
+          const { row, column } = gridOf(cell);
+          cell.textContent = rows()[row]?.[column] ?? "";
+          cell.removeAttribute("aria-invalid");
+          break;
+        }
+      }
+    }
+
+    function onFocusOut(event: FocusEvent): void {
+      const cell = cellFrom(event.target);
+      if (cell && editable() && dom.contains(cell)) commit(cell);
+    }
+
+    // Every change of the text goes into the document at once, so the autosave sees it without waiting for the blur.
+    function onInput(event: Event): void {
+      const cell = cellFrom(event.target);
+      if (cell && editable() && dom.contains(cell)) commit(cell, true);
+    }
+
+    function onFocusIn(event: FocusEvent): void {
+      const cell = cellFrom(event.target);
+      if (cell) cellsOf(dom).forEach((c) => c.setAttribute("tabindex", c === cell ? "0" : "-1"));
+    }
+
+    // A cell takes plain text only: formatting and line breaks of the clipboard are dropped.
+    function onPaste(event: ClipboardEvent): void {
+      const cell = cellFrom(event.target);
+      if (!cell || !editable()) return;
+      event.preventDefault();
+      const text = deps.tidy(event.clipboardData?.getData("text/plain") ?? "");
+      const selection = cell.ownerDocument.getSelection();
+      if (!selection || selection.rangeCount === 0 || text === "") return;
+      const range = selection.getRangeAt(0);
+      range.deleteContents();
+      const node = cell.ownerDocument.createTextNode(text);
+      range.insertNode(node);
+      range.setStartAfter(node);
+      range.collapse(true);
+      selection.removeAllRanges();
+      selection.addRange(range);
+    }
+
+    dom.addEventListener("keydown", onKeyDown);
+    dom.addEventListener("focusout", onFocusOut);
+    dom.addEventListener("focusin", onFocusIn);
+    dom.addEventListener("input", onInput);
+    dom.addEventListener("paste", onPaste);
+    draw();
+
+    return {
+      dom,
+      update(next: PmNode): boolean {
+        if (next.type !== node.type) return false;
+        const before = shapeKey(fields());
+        node = next;
+        if (before !== shapeKey(fields())) {
+          // The grid changed shape (row or column added or removed, merge, header): drawn again, focus kept on the
+          // same grid position (or the nearest one that still exists).
+          const active = cellFrom(dom.ownerDocument.activeElement);
+          const at = active && dom.contains(active) ? gridOf(active) : null;
+          draw();
+          if (at) {
+            const height = rows().length;
+            const width = rows()[0]?.length ?? 0;
+            focusCell(cellAt(Math.min(at.row, height - 1), Math.min(at.column, width - 1)));
+          }
+          return true;
+        }
+        dom.setAttribute("data-fields", JSON.stringify(fields()));
+        const active = cellFrom(dom.ownerDocument.activeElement);
+        for (const cell of cellsOf(dom)) {
+          if (cell === active) continue;
+          const { row, column } = gridOf(cell);
+          const text = rows()[row]?.[column] ?? "";
+          if (cell.textContent !== text) cell.textContent = text;
+        }
+        return true;
+      },
+      stopEvent(event: Event): boolean {
+        return editable() && cellFrom(event.target) !== null;
+      },
+      ignoreMutation(): boolean {
+        return true;
+      },
+      destroy(): void {
+        editor.off("transaction", onTransaction);
+        editor.off("update", onTransaction);
+        dom.removeEventListener("input", onInput);
+        dom.removeEventListener("keydown", onKeyDown);
+        dom.removeEventListener("focusout", onFocusOut);
+        dom.removeEventListener("focusin", onFocusIn);
+        dom.removeEventListener("paste", onPaste);
+      },
+    };
+  };
+}

@@ -3,6 +3,8 @@
 import type { Editor } from "@tiptap/core";
 import type { Node } from "@tiptap/pm/model";
 
+import { asAppChange } from "@/components/editor/origin/origin-tracker";
+
 import { skeletonMessages as msg } from "./messages.hr";
 import { setupOf } from "../../rules/rules-model";
 import type { RuleProfile } from "../../rules/profiles";
@@ -74,7 +76,8 @@ export function applySkeleton(editor: Editor | null, chosen: readonly string[]):
     return true;
   });
   if (add.length === 0) return 0;
-  const tr = editor.state.tr;
+  // Headings the application writes from the chosen titles: no kind of origin (ORIG-VRSTA-WEB).
+  const tr = asAppChange(editor.state.tr);
   const node = (title: string) => heading.create({ level: 2 }, editor.schema.text(title));
   const last = add.filter((title) => normal(title) === LITERATURE);
   const before = add.filter((title) => normal(title) !== LITERATURE);

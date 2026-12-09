@@ -7,14 +7,15 @@ import { workPageStyles as styles } from "../n07/WorkPage";
 
 import { excerpt, nextMark, nextMarkOfKind, originFacts, type Mark, type MarkedBlock, type OriginFact, type Run } from "./marked-text";
 import { provenanceText as p } from "./messages.hr";
-import type { OriginKind } from "./origin";
+import type { MarkKind } from "./origin";
 import { markedTextMessages as t } from "./text-messages.hr";
 import type { TextState } from "./text-read";
 
 /** The line under a marked range, as in the legend: dashed for a paste, double for the Asistent, dotted for an import. */
-const LINE: Record<Exclude<OriginKind, "typed">, string | undefined> = {
+const LINE: Record<Exclude<MarkKind, "typed">, string | undefined> = {
   pasted_known: styles.pvPaste,
   pasted_unknown: styles.pvPaste,
+  unknown_input: styles.pvPaste,
   assistant_inserted: styles.pvAi,
   assistant_match: styles.pvAi,
   imported_file: styles.pvImp,
@@ -46,7 +47,7 @@ export default function MarkedText({ state, origin, typed, onRetry }: {
   }
   const { text } = state;
   const facts = originFacts(text);
-  const step = (kind?: OriginKind) => {
+  const step = (kind?: MarkKind) => {
     const mark = kind === undefined ? nextMark(current, text.marks.length) : nextMarkOfKind(text.marks, current, kind);
     const target = text.marks[mark - 1];
     if (target === undefined) return;
@@ -90,7 +91,7 @@ export default function MarkedText({ state, origin, typed, onRetry }: {
  * to show and stays in the table below.
  */
 function FactSentence({ facts, origin, onShow }: {
-  facts: readonly OriginFact[]; origin: boolean; onShow: (kind: OriginKind) => void;
+  facts: readonly OriginFact[]; origin: boolean; onShow: (kind: MarkKind) => void;
 }) {
   const recorded = facts.flatMap((fact) => (fact.kind === null || fact.ranges === null ? [] : [{ kind: fact.kind, ranges: fact.ranges, characters: fact.characters }]));
   if (recorded.length === 0) return null;

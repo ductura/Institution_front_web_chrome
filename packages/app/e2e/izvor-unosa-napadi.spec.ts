@@ -143,6 +143,18 @@ test("real key presses are recorded as editor", async ({ page }) => {
   expect(await labels(page, seen, "tipkanoslovoalfa")).toEqual(["editor"]);
 });
 
+test("typed words with spaces between them are recorded as editor, the spaces too", async ({ page }) => {
+  const { seen } = await open(page);
+  const before = seen.length;
+  await page.keyboard.type(" razmakjedan razmakdva razmaktri");
+  // A typed space can land as a no-break space and be rewritten by the next key, in the same event.
+  const typedText = () => seen.slice(before).map((e) => e.json).join("").replace(/ /gu, " ");
+  await expect.poll(typedText, { timeout: 30_000 }).toContain("razmaktri");
+  await page.waitForTimeout(1_500);
+  const typed = seen.slice(before).filter((e) => e.json !== "");
+  expect([...new Set(typed.map((e) => e.source))]).toEqual(["editor"]);
+});
+
 test("a trusted paste is recorded as paste", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   const { seen } = await open(page);

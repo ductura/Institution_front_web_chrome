@@ -1,12 +1,16 @@
 import { Editor } from "@tiptap/core";
+import { undo } from "@tiptap/pm/history";
 import { EditorState, TextSelection, type Transaction } from "@tiptap/pm/state";
 import { describe, expect, it, vi } from "vitest";
 
-import { createEditorExtensions, NODE_ID_ATTRIBUTE, tiptapToCanonical } from "@/editor";
+import {
+  AI_TRANSFER_META, createEditorExtensions, FIND_REPLACE_META, NODE_ID_ATTRIBUTE, tiptapToCanonical,
+} from "@/editor";
+import { applyKeptDocument } from "../conflict-resolution";
 import type { OriginRecordAnswer, OriginSegment, OriginSegmentsPort, OriginStoredAnswer } from "@/client/origin-segments";
 
 import { OriginReporter } from "./origin-reporter";
-import { canonicalTextBlocks, originOfSource } from "./origin-tracker";
+import { canonicalTextBlocks, originOfChange, originOfSource } from "./origin-tracker";
 
 /**
  * PM1-R01 (F4-PM1-R01): after a confirmed revision the sheet sends its ranges
@@ -64,12 +68,62 @@ const points = (text: string) => Array.from(text).length;
 describe("originOfSource", () => {
   it("names typed and pasted text from the evidence source and guesses nothing else", () => {
     expect(originOfSource("editor")).toBe("typed");
-    expect(originOfSource("keyless-input")).toBe("typed");
     expect(originOfSource("paste")).toBe("pasted_unknown");
     expect(originOfSource("drop")).toBe("pasted_unknown");
     expect(originOfSource("import")).toBe("imported_file");
     expect(originOfSource("ai-transfer")).toBe("assistant_inserted");
-    for (const none of ["unattributed", "system-replacement", "citation-form", "cut", null]) expect(originOfSource(none)).toBeNull();
+    for (const none of ["system-replacement", "citation-form", "cut", null]) expect(originOfSource(none)).toBeNull();
+  });
+
+  it("text without a key the editor could confirm is never typed: it is marked unknown_input (ORIG-VRSTA-WEB)", () => {
+    expect(originOfSource("keyless-input")).toBe("unknown_input");
+    expect(originOfSource("unattributed")).toBe("unknown_input");
+  });
+});
+
+describe("originOfChange", () => {
+  it("leaves undo, find and replace and a typographic conversion unmarked, and marks any other unnamed insert", () => {
+    const s = sheet();
+    const end = s.endOf(A);
+    const typed = s.insertAt(end, "x");
+    const undone = s.change((current) => { let out: Transaction | null = null; undo(current, (tr) => { out = tr; }); return out ?? current.tr; });
+    expect(undone.some((tr) => tr.docChanged)).toBe(true);
+    expect(originOfChange(undone, "unattributed")).toBeNull();
+    expect(originOfChange(s.change((current) => current.tr.insertText("y", end).setMeta(FIND_REPLACE_META, true)), "unattributed")).toBeNull();
+    expect(originOfChange(s.change((current) => current.tr.insertText("„", end, end + 1)), "unattributed")).toBeNull();
+    expect(originOfChange(s.change((current) => current.tr.insertText(" – ", end, end + 1)), "unattributed")).toBeNull();
+    expect(originOfChange(s.insertAt(end, "Rečenica koju je umetnuo program."), "unattributed")).toBe("unknown_input");
+    expect(originOfChange(s.insertAt(end, "„Navod iz programa”"), "unattributed")).toBe("unknown_input");
+    expect(originOfChange(typed, "editor")).toBe("typed");
+  });
+
+  it("counts the text of a trusted IME composition as typed (owner decision), other keyless input as unknown_input", () => {
+    const s = sheet();
+    const composed = s.insertAt(s.endOf(A), "čćž");
+    expect(originOfChange(composed, "keyless-input", true)).toBe("typed");
+    expect(originOfChange(composed, "keyless-input", false)).toBe("unknown_input");
+    expect(originOfChange(composed, "unattributed", true)).toBe("unknown_input");
+  });
+
+  it("marks no text the application put in: a stored document kept in a conflict (the start content: seed-start-content.test)", () => {
+    const s = sheet();
+    let kept: Transaction | undefined;
+    const editor = { isEditable: true, view: { state: s.state(), dispatch: (tr: Transaction) => { kept = tr; } } };
+    expect(applyKeptDocument(editor as never, s.confirmedDoc() as Parameters<typeof applyKeptDocument>[1], 1)).toBe(true);
+    const keptChange = s.change(() => kept!);
+    for (const source of ["unattributed", "keyless-input"]) expect(originOfChange(keptChange, source)).toBeNull();
+    // The same text without the mark stays unknown_input.
+    expect(originOfChange(s.insertAt(s.endOf(A), "Uvod"), "unattributed")).toBe("unknown_input");
+  });
+
+  it("counts an accepted assistant's text as the assistant's, with a transfer record or without one", () => {
+    const s = sheet();
+    const link = { aiTransferId: "demo-prijenos", aiTransferSha256: "0".repeat(64) };
+    for (const meta of [link, null]) {
+      const accepted = s.change((current) => current.tr.insertText(" Ispravljeno.", s.endOf(A)).setMeta(AI_TRANSFER_META, meta));
+      expect(originOfChange(accepted, "unattributed")).toBe("assistant_inserted");
+      expect(originOfChange(accepted, "ai-transfer")).toBe("assistant_inserted");
+    }
   });
 });
 
@@ -102,18 +156,35 @@ describe("OriginReporter (PM1-R01)", () => {
     ]);
   });
 
-  it("an insert without a named source (undo, toolbar, find and replace) is unmarked and splits the range it lands in", async () => {
+  it("a find and replace is unmarked and splits the range it lands in", async () => {
     const s = sheet();
     const { port, record } = fakePort();
     const reporter = new OriginReporter(port, DOCUMENT);
     const start = s.endOf(A);
     reporter.note(s.insertAt(start, "abcdef"), "paste");
-    reporter.note(s.insertAt(start + 3, "XY"), "unattributed");
+    reporter.note(s.change((current) => current.tr.insertText("XY", start + 3).setMeta(FIND_REPLACE_META, true)), "unattributed");
     await reporter.confirmed(3, s.confirmedDoc());
     const base = points(TEXT_A);
     expect(record.mock.calls[0]![2]).toEqual([
       { blockId: A, start: base, end: base + 3, kind: "pasted_unknown" },
       { blockId: A, start: base + 5, end: base + 8, kind: "pasted_unknown" },
+    ]);
+  });
+
+  it("an insert no key, paste or import names is marked unknown_input, never typed", async () => {
+    const s = sheet();
+    const { port, record } = fakePort();
+    const reporter = new OriginReporter(port, DOCUMENT);
+    const start = s.endOf(A);
+    reporter.note(s.insertAt(start, " Tipkano"), "editor");
+    reporter.note(s.insertAt(start + 8, " Umetnuto"), "unattributed");
+    reporter.note(s.insertAt(s.endOf(B), " Bez tipke"), "keyless-input");
+    await reporter.confirmed(3, s.confirmedDoc());
+    const base = points(TEXT_A);
+    expect(record.mock.calls[0]![2]).toEqual([
+      { blockId: A, start: base, end: base + 8, kind: "typed" },
+      { blockId: A, start: base + 8, end: base + 17, kind: "unknown_input" },
+      { blockId: B, start: points(TEXT_B), end: points(TEXT_B) + 10, kind: "unknown_input" },
     ]);
   });
 

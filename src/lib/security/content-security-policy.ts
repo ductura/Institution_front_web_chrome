@@ -43,6 +43,45 @@ export type PolicyOptions = {
   issuerOrigin: string | null;
 };
 
+/** The Reporting-Endpoints group the report-only policy reports to (SIG-CSP-WEB). */
+export const REPORT_GROUP = "csp";
+
+/** A same-origin API path: the only kind of report target accepted. */
+const REPORT_PATH = /^\/api\/[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*$/;
+
+/**
+ * The path reports are sent to, from DUCTURA_CSP_REPORT_PATH, or null when it is missing or not a
+ * same-origin API path. Until the institution server has its report route it stays unset and
+ * nothing reports; a bad value turns reporting off, it never points it elsewhere.
+ */
+export function reportPathOf(value: string | undefined): string | null {
+  if (!value || !REPORT_PATH.test(value)) return null;
+  return value;
+}
+
+/** The Reporting-Endpoints header value for a path accepted by reportPathOf. */
+export function reportingEndpoints(path: string): string {
+  if (reportPathOf(path) === null) throw new Error("CSP report path must be a same-origin API path");
+  return `${REPORT_GROUP}="${path}"`;
+}
+
+/**
+ * Trusted Types and reporting, observed first (SIG-CSP-WEB): sent only as
+ * Content-Security-Policy-Report-Only, so a page that would break under it keeps working and only
+ * reports. The enforced page policy never reports. Off unless DUCTURA_CSP_REPORT_ONLY is "1"
+ * (reportOnlyEnabled); report-to only with a report path (reportPathOf).
+ */
+export function trustedTypesReportOnlyPolicy(report: boolean): string {
+  const parts = ["require-trusted-types-for 'script'"];
+  if (report) parts.push(`report-to ${REPORT_GROUP}`);
+  return parts.join("; ");
+}
+
+/** The report-only policy is on only for the exact value "1"; anything else leaves it off. */
+export function reportOnlyEnabled(value: string | undefined): boolean {
+  return value === "1";
+}
+
 /** A fresh nonce: 128 random bits, base64. */
 export function newNonce(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(NONCE_BYTES));

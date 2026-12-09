@@ -80,6 +80,7 @@ import { ConflictDialog } from "./ConflictDialog";
 import { applyKeptDocument, type ConflictChoice, type ConflictOffer, type ConflictOutcome } from "./conflict-resolution";
 import type { EvidenceSession, SheetDocument } from "./evidence-session";
 import { OriginReporter } from "./origin/origin-reporter";
+import { appChange } from "./origin/origin-tracker";
 import LogoutDialog from "./LogoutDialog";
 import { blockedLastSavedText } from "./blocked-notice";
 import { StoppedReport } from "./stopped-report/StoppedReport";
@@ -328,7 +329,7 @@ function wordsOf(doc: SheetDocument, sheet: SheetSchemaVersion): number {
  */
 export function seedStartContent(editor: Editor, blocks: readonly unknown[] | null | undefined): boolean {
   if (!blocks || blocks.length === 0 || !editor.isEditable || !editor.isEmpty) return false;
-  return editor.commands.setContent({ type: "doc", content: blocks as never[] });
+  return editor.chain().command(appChange()).setContent({ type: "doc", content: blocks as never[] }).run();
 }
 
 export function LocalDocumentProvider({
@@ -525,7 +526,7 @@ export function LocalDocumentProvider({
       const seen = observer.take(all);
       if (!readyRef.current) return;
       const source = evidence.record(all, seen, Date.now());
-      originsRef.current?.note(all, source);
+      originsRef.current?.note(all, source, seen.composing);
     };
     editor.on("transaction", onTransaction);
     return () => { editor.off("transaction", onTransaction); };

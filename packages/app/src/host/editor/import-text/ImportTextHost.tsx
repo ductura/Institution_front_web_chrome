@@ -10,6 +10,7 @@ import { importMessages } from "../../../../../../src/components/editor/import/m
 import type { TextImport } from "../../../../../../src/components/editor/import/text-import.ts";
 import { useStudentToast } from "../../student/toast/StudentToasts";
 
+import { insertImported } from "../import/insert-imported";
 import { importTextContent } from "./import-text-content";
 import { IMPORT_TEXT_REQUEST } from "./import-text-request";
 
@@ -34,7 +35,7 @@ export function ImportTextHost({ workId }: { workId: string }) {
   const onImport = (result: TextImport): boolean => {
     if (editor.isDestroyed || !editor.isEditable || !editor.schema.marks.imported) return false;
     let inserted = false;
-    try { inserted = editor.chain().focus("end").insertContent(importTextContent(result)).run(); } catch { inserted = false; }
+    try { inserted = insertImported(editor, importTextContent(result)); } catch { inserted = false; }
     if (inserted) toast(importMessages.done(result.words));
     return inserted;
   };

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button, Card, PageState, TaskCard, TaskCardList } from "@ductura/ui";
+import { Button, Card, PageState, TaskCard, TaskCardLink, TaskCardList } from "@ductura/ui";
 
 import type {
   SubmittedRow, TeacherSubmissionsPort, VersionRead,
@@ -15,21 +15,24 @@ import type { HistoryCall } from "./history/contract";
 import { historyMountText } from "./history/messages.hr";
 import SubmissionHistory from "./history/SubmissionHistory";
 import WithdrawalSwitch from "./history/WithdrawalSwitch";
+import { LiteratureList } from "./v4-view/Notes";
 import V4Blocks from "./v4-view/V4Blocks";
 
 /**
  * The submissions of one assignment in its detail (WEB-1502; M7.2): student, revision, time and the
  * server's "after the deadline" tag, and the submitted version read only. A version is read only
  * when the teacher opens it, because the server records each opening.
- * TODO(ugovor): the contract names no student, so the caller may pass names it already holds.
+ * The contract names no student here, so the caller passes the names it already holds (SubmissionsPage reads them
+ * from teacher.assignment-overview.get). ED-PREDAJE-PRIKAZ: a row whose work the server names (`documentId`) also
+ * links to the work page (`workHref`: comments and revision), as the card's first link.
  * PIL-D3-NASTAVNIK: with `history` the screen also holds the withdrawal switch (kept on the server)
  * and, per student, the history of submissions and withdrawals; a withdrawn submission stays in it.
  */
 export default function TeacherSubmissions(
-  { port, assignmentId, names = {}, history, onSignedOut }:
+  { port, assignmentId, names = {}, history, workHref, onSignedOut }:
   {
     port: TeacherSubmissionsPort; assignmentId: string; names?: Readonly<Record<string, string>>;
-    history?: HistoryCall; onSignedOut?: () => void;
+    history?: HistoryCall; workHref?: (documentId: string) => string; onSignedOut?: () => void;
   },
 ) {
   const [list, setList] = useState<ListState>(null);
@@ -75,6 +78,7 @@ export default function TeacherSubmissions(
             <TaskCardList label={text.caption}>
               {read.rows.map((row) => (
                 <SubmissionCard key={`${row.studentId}:${row.revision}`} row={row} student={nameOf(row)} opening={opening}
+                  workHref={row.documentId === null || workHref === undefined ? undefined : workHref(row.documentId)}
                   onOpen={() => void open(row)} onHistory={history === undefined ? undefined : () => setShown({ assignmentId, row })} />
               ))}
             </TaskCardList>
@@ -98,8 +102,8 @@ export default function TeacherSubmissions(
  * the server's "after the deadline" tag on the line under it, opening the version as its one action, and the
  * student's history beside it when the screen has it.
  */
-function SubmissionCard({ row, student, opening, onOpen, onHistory }: {
-  row: SubmittedRow; student: string; opening: boolean; onOpen: () => void; onHistory?: () => void;
+function SubmissionCard({ row, student, opening, workHref, onOpen, onHistory }: {
+  row: SubmittedRow; student: string; opening: boolean; workHref?: string; onOpen: () => void; onHistory?: () => void;
 }) {
   const id = `predaja-${row.studentId}-${row.revision}`;
   const late = lateTag(row);
@@ -111,9 +115,15 @@ function SubmissionCard({ row, student, opening, onOpen, onHistory }: {
         {late === null ? null : <span data-tone="late">{late}</span>}
         {canOpen(row) ? null : <span>{text.pending}</span>}
       </>}
-      action={canOpen(row)
-        ? <Button tone="secondary" busy={opening} aria-label={openLabel(student)} aria-describedby={id} onClick={onOpen}>{text.open}</Button>
-        : undefined}
+      action={workHref === undefined && !canOpen(row) ? undefined : (
+        <>
+          {workHref === undefined ? null
+            : <TaskCardLink href={workHref} aria-label={`${text.openWork}: ${student}`} aria-describedby={id}>{text.openWork}</TaskCardLink>}
+          {canOpen(row)
+            ? <Button tone="secondary" busy={opening} aria-label={openLabel(student)} aria-describedby={id} onClick={onOpen}>{text.open}</Button>
+            : null}
+        </>
+      )}
       tools={onHistory === undefined ? undefined : (
         <Button tone="quiet" aria-label={historyMountText.openFor(student)} onClick={onHistory}>{historyMountText.open}</Button>
       )} />
@@ -148,5 +158,10 @@ function DocumentText({ view }: { view: ReturnType<typeof documentBlocks> }) {
     if (b.kind === "quote") return <blockquote key={i}>{b.text}</blockquote>;
     return <p key={i}>{b.kind === "bulletItem" ? `• ${b.text}` : b.text}</p>;
   };
-  return <article>{view.blocks.map(block)}</article>;
+  return (
+    <article>
+      {view.blocks.map(block)}
+      <LiteratureList entries={view.literature ?? []} id="v2-literature-h" />
+    </article>
+  );
 }
