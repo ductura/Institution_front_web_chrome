@@ -89,6 +89,11 @@ const en = {
     sectionsNav: "Home page sections",
     howItWorksLink: "How it works",
     tryEditorLink: "Try the editor",
+    // QA-ODJAVA: shown on the public home only after the sign-out fallback left here (the provider logout was refused).
+    signOutIncomplete: {
+      title: "Sign-out from AAI@EduHr was not completed",
+      body: "You are signed out of Ductura, but the sign-out from AAI@EduHr in this browser was not completed. Close all browser windows to sign out completely.",
+    },
     forWhomLink: "Who it is for",
     eyebrow: "Writing log · seminar papers and theses",
     title: "The work is visible",
