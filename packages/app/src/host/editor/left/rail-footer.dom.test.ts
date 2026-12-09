@@ -8,12 +8,37 @@ import { editorPanelLayoutsHr } from "@/lib/i18n/messages.hr";
 
 import { RailFooter } from "./LeftSectionsHost";
 
+const status = vi.hoisted(() => ({ words: null as number | null }));
+
 vi.mock("./use-left", async (original) => ({
   ...(await original<Record<string, unknown>>()),
   useWorkSnapshot: () => ({ total: 1200 }),
 }));
+vi.mock("../../../../../../src/components/editor/LocalDocument.tsx", async (original) => ({
+  ...(await original<Record<string, unknown>>()),
+  useLocalWordsIfAny: () => status.words,
+}));
+
+async function footText(): Promise<string> {
+  const mount = document.createElement("div");
+  document.body.append(mount);
+  const root = createRoot(mount);
+  await act(async () => { root.render(createElement(RailFooter, { range: { min: 2000, max: 2500 }, dueAt: null })); });
+  const text = mount.querySelector("button[data-rail-foot]")!.textContent!;
+  await act(async () => { root.unmount(); });
+  mount.remove();
+  return text;
+}
 
 describe("rail footer", () => {
+  it("shows the status bar's count of the whole work, headings too, and the chapters' sum only while that is read", async () => {
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    status.words = 1252;
+    expect(await footText()).toBe("1 252 / 2 000 riječi");
+    status.words = null;
+    expect(await footText()).toBe("1 200 / 2 000 riječi");
+  });
+
   it("opens the Napredak section when pressed", async () => {
     (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
     const host = document.createElement("div");
