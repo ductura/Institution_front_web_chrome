@@ -1,16 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { n09Messages as m } from "./messages.hr";
 import {
-  keyAction, followingStep, parseSpeed, playable, precedingStep, realTimeOffered, sessionAt, sessionDate, sessionMinutes, sessionSpans, SPEEDS, sourceTag, stepDelay, stepsIn,
+  DEFAULT_SPEED, keyAction, followingStep, parseSpeed, playable, precedingStep, realTimeOffered, sessionAt, sessionDate, sessionMinutes, sessionSpans, SPEEDS, sourceTag, stepDelay, stepsIn,
 } from "./model";
 
 describe("N-09 model", () => {
-  it("plays at 900 / speed ms and accepts only 1×, 5×, 10×, 20×", () => {
-    expect(SPEEDS).toEqual([1, 5, 10, 20]);
-    expect(SPEEDS.map((s) => stepDelay(s))).toEqual([900, 180, 90, 45]);
-    expect(parseSpeed("20")).toBe(20);
-    expect(parseSpeed("4")).toBe(1);
-    expect(parseSpeed("2")).toBe(1);
+  it("plays key by key at 120 / speed ms and accepts only 1×, 2×, 4×, 8× (2× by default)", () => {
+    expect(SPEEDS).toEqual([1, 2, 4, 8]);
+    expect(SPEEDS.map((s) => stepDelay(s))).toEqual([120, 60, 30, 15]);
+    expect(parseSpeed("8")).toBe(8);
+    expect(parseSpeed("1")).toBe(1);
+    expect(parseSpeed("5")).toBe(DEFAULT_SPEED);
+    expect(parseSpeed("20")).toBe(2);
   });
   it("does not offer real time: the record has no time per change", () => {
     expect(realTimeOffered).toBe(false);
