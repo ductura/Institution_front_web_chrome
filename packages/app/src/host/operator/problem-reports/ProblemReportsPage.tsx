@@ -5,7 +5,6 @@ import { useEffect, useState } from "react";
 
 import { useHost } from "../../context";
 import { problemReportsMessages as t } from "./messages.hr";
-import styles from "./problem-reports.module.css";
 import { readReports, setReportStatus, type ReportStatus, type ReportsState } from "./read";
 import { routingFor, viewerOf, type RoutingRow } from "./routing";
 import { reportRows, type ReportRow } from "./view";
@@ -34,11 +33,11 @@ export default function ProblemReportsPage() {
     return () => { active = false; };
   }, [attempt]);
 
-  async function change(reference: string, status: ReportStatus) {
+  async function change(reference: string, name: string, status: ReportStatus) {
     setBusy(reference);
     const result = await setReportStatus(reference, status);
     setBusy(null);
-    const say = (text: string) => setNotice(text.replace("{reference}", reference));
+    const say = (text: string) => setNotice(text.replace("{report}", name));
     if (result.kind === "changed") {
       say(t.changedOk);
       setView((current) => current.kind !== "ready" ? current : { kind: "ready", data: { ...current.data, reports: current.data.reports.map((r) => (r.reference === reference ? { ...r, status: result.status, statusChangedAt: result.at } : r)) } });
@@ -47,8 +46,9 @@ export default function ProblemReportsPage() {
     else say(t.changeFailed);
   }
 
+  const nameOf = (row: ReportRow) => t.reportName.replace("{n}", String(row.n)).replace("{when}", date.format(new Date(row.createdAt)));
   const columns: DataTableColumn<ReportRow>[] = [
-    { id: "reference", header: t.reference, cell: (row) => <code className={styles.reference}>{row.reference}</code>, rowHeader: true },
+    { id: "number", header: t.number, cell: (row) => row.n, rowHeader: true },
     { id: "createdAt", header: t.received, cell: (row) => <time dateTime={row.createdAt}>{date.format(new Date(row.createdAt))}</time> },
     { id: "category", header: t.category, cell: (row) => row.category },
     { id: "handler", header: t.routedTo, cell: (row) => row.handler },
@@ -59,7 +59,7 @@ export default function ProblemReportsPage() {
       cell: (row) => {
         const next: ReportStatus = row.status === "received" ? "resolved" : "received";
         return (
-          <Button size="small" tone="secondary" busy={busy !== null} aria-label={`${next === "resolved" ? t.markResolved : t.markReceived}: ${row.reference}`} onClick={() => void change(row.reference, next)}>
+          <Button size="small" tone="secondary" busy={busy !== null} aria-label={`${next === "resolved" ? t.markResolved : t.markReceived}: ${nameOf(row)}`} onClick={() => void change(row.reference, nameOf(row), next)}>
             {next === "resolved" ? t.markResolved : t.markReceived}
           </Button>
         );

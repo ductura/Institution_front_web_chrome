@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { answer, INSTITUTION_A, INSTITUTION_B, session } from "./fixtures";
 import { liveSessionsMessages as t } from "./messages.hr";
 import { readLiveSessions, scopeOf, withinScope } from "./read";
-import { ALL, announcement, effectiveFilter, institutionChoice, noMatchText, roleCounts, visibleSessions } from "./view";
+import { ALL, announcement, effectiveFilter, institutionChoice, noMatchText, durationText, roleCounts, sessionRows, visibleSessions } from "./view";
 
 const baseUrl = "https://ductura.example.invalid";
 const mixed = [session(1, "student"), session(2, "student", INSTITUTION_B), session(3, "teacher"), session(4, "network_engineer", INSTITUTION_B)];
@@ -98,5 +98,23 @@ describe("aria-live", () => {
     expect(announcement(null, 5)).toBeNull();
     expect(announcement(5, 5)).toBeNull();
     expect(announcement(5, 6)).toBe("Uživo: 6");
+  });
+});
+
+describe("redci bez internih šifri", () => {
+  it("daje redni broj, ustanovu po broju i trajanje, a nikad id sesije, računa ni ustanove", () => {
+    const data = answer(mixed);
+    const rows = sessionRows(data.sessions, data);
+    expect(rows.map((r) => [r.n, r.role, r.institution, r.duration])).toEqual([
+      [1, "student", "Ustanova 1", "1 h 30 min"], [2, "student", "Ustanova 2", "1 h 30 min"],
+      [3, "teacher", "Ustanova 1", "1 h 30 min"], [4, "network_engineer", "Ustanova 2", "1 h 30 min"],
+    ]);
+    expect(institutionChoice("all", data, ALL).options.map((o) => o.label)).toEqual([t.allInstitutions, "Ustanova 1 (2)", "Ustanova 2 (2)"]);
+  });
+
+  it("trajanje: manje od minute, minute i sati", () => {
+    expect(durationText("2026-12-05T08:00:00.000Z", "2026-12-05T08:00:20.000Z")).toBe(t.lessThanMinute);
+    expect(durationText("2026-12-05T08:00:00.000Z", "2026-12-05T08:12:00.000Z")).toBe("12 min");
+    expect(durationText("2026-12-05T08:00:00.000Z", "2026-12-05T07:00:00.000Z")).toBe(t.lessThanMinute);
   });
 });

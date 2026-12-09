@@ -1,4 +1,0 @@
-/* DIZ-POPR-TABLICE (d08): a long report reference wraps inside its cell instead of widening the table. */
-.reference {
-  overflow-wrap: anywhere;
-}
