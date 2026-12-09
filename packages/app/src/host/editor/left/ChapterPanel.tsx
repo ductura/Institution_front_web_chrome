@@ -12,7 +12,7 @@
 // ED-36 (C-02, C-03, C-05): the writing help of the chapter sits under the
 // note: its role, "Što ovdje ide", what the text shows, the review that marks
 // it "gotovo", the plan, own tasks and the sources it cites.
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Button, Popover, TextArea, TextField } from "@ductura/ui";
 
 import { createTocStore, EMPTY_TOC, goToHeading, headingPosition, moveChapterInEditor } from "../../../../../editor-core/src/outline/index.ts";
@@ -77,6 +77,11 @@ export function ChapterPanel({ workId }: { workId: string }) {
     setMenu(true);
     setConfirm(false);
   }), []);
+  // ED-PANEL-RADNJE (Daniel 9. 12.): the sheet stands on its own right of the left panel, level with the row, never over the panel.
+  const menuRect = useCallback(() => {
+    const at = menuAnchor.current ?? sheetBox.current;
+    return besideRail(at?.getBoundingClientRect() ?? new DOMRect(), at?.closest("aside, [data-drawer-side]")?.getBoundingClientRect().right ?? null);
+  }, []);
   const closeMenu = () => { setMenu(false); setConfirm(false); setDueOpen(false); };
   // The Popover does not move the focus in, and it stands after the whole outline in the tab order: on opening, the focus goes
   // to the menu's first action, so a keyboard user is in it at once. When the menu closes with the focus nowhere (an action
@@ -234,7 +239,7 @@ export function ChapterPanel({ workId }: { workId: string }) {
         {options}
         {wordsRow}
       </div>
-      <Popover open={menu} anchor={menuAnchor} label={moreLabel} onClose={closeMenu}>
+      <Popover open={menu} anchor={menuAnchor} getAnchorRect={menuRect} label={moreLabel} onClose={closeMenu}>
         <div ref={menuBox} className={styles.menu} role="group" aria-label={moreLabel} data-chapter-sheet="">
           <p className={styles.menuTitle}><b>{entry.number}{entry.number.endsWith(".") ? "" : "."} {entry.title.trim() === "" ? t.chapter.untitled : entry.title}</b></p>
           {options}
@@ -280,6 +285,11 @@ export function ChapterPanel({ workId }: { workId: string }) {
     </div>
   );
 }
+
+/** The rect the chapter sheet is placed from: its left edge 8 px right of the panel, its top on the row (the Popover puts it 6 px
+ *  under `bottom`). Without a panel (null) the row itself. */
+export const besideRail = (row: { left: number; right: number; top: number; bottom: number }, railRight: number | null) =>
+  railRight === null ? row : { ...row, left: railRight + 8, right: railRight + 8, bottom: row.top - 6 };
 
 /** The unsaved deadline typed for `key`; null when none was typed for it (a draft of another chapter does not count). */
 export const dueDraftFor = (draft: { key: string; day: string } | null, key: string): string | null => (draft?.key === key ? draft.day : null);

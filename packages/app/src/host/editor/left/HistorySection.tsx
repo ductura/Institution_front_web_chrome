@@ -28,7 +28,7 @@ export function HistorySection({ documentId, port, importsPort: given }: { docum
   // A confirmed import adds a row; the panel stays mounted, so the list is read again on the event.
   useEffect(() => onImportConfirmed(documentId, () => setImportRound((n) => n + 1)), [documentId]);
   return (
-    <div className={styles.stack}>
+    <div className={`${styles.stack} ${styles.history}`}>
       <VersionHistory key={round} documentId={documentId} port={real} />
       <RestoreHost key={documentId} documentId={documentId} history={real} onRestored={() => setRound((n) => n + 1)} />
       <DocumentHistory key={`imports-${documentId}-${importRound}`} workId={documentId} port={importsPort} />

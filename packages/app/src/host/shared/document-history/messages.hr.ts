@@ -1,5 +1,7 @@
 export const documentHistoryMessages = {
   title: "Povijest dokumenta",
+  // ED-PANEL-POVIJEST: the visible subhead; "Povijest dokumenta" already names the panel section around it.
+  importsTitle: "Uvezene datoteke",
   note: "Popis prikazuje uvoze u ovaj rad. Podaci o datoteci su tvrdnja iz datoteke, ne potvrđena činjenica.",
   importedLabel: "Uvezeno",
   importedAt: (when: string): string => `Uvezeno ${when}`,
