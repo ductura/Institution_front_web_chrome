@@ -307,9 +307,9 @@ test("NZ-16: the package is prepared, becomes ready and is downloaded; the list 
     "Izmišljeni seminar, Seminarski rad, rok je prošao", "Izmišljeni završni rad, Završni rad",
   ]);
   await expect(page.getByTestId("merlin-personal-data")).toHaveText("Datoteka sadrži imena studenata; čuvajte je prema pravilima fakulteta.");
-  const table = page.getByRole("region", { name: "CSV popis" });
-  await expect(table.getByRole("row")).toHaveCount(4);
-  await expect(table.getByRole("row", { name: /Babić/ })).toContainText("babic-ana-1a2b3c4d.pdf");
+  const roster = page.getByRole("list", { name: "CSV popis" });
+  await expect(roster.getByRole("listitem")).toHaveCount(3);
+  await expect(roster.getByRole("listitem").filter({ hasText: "Babić" })).toContainText("babic-ana-1a2b3c4d.pdf");
 
   const prepare = page.getByRole("button", { name: "Pripremi paket za Merlin" });
   await prepare.focus();

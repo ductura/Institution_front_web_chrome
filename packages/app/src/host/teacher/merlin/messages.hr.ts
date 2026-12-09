@@ -32,6 +32,8 @@ export const merlinMessages = {
     pdfSha256: "Otisak PDF",
     docxSha256: "Otisak .docx",
   },
+  submittedAt: (time: string, late: boolean) => `Predano ${time}${late ? ", nakon roka" : ""}`,
+  notSubmitted: "Nije predano",
   yes: "da",
   no: "ne",
   none: "nema",

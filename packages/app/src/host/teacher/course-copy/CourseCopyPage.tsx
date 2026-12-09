@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, DataTable, Select, TextField, type DataTableColumn } from "@ductura/ui";
+import { Button, Select, TaskCard, TaskCardList, TextField } from "@ductura/ui";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { signInHref } from "@/client/api";
@@ -9,6 +9,8 @@ import { appHref } from "@/components/shell/nav";
 import type { TeacherCourse, TeacherCoursesRead } from "@/components/teacher/teacher-courses-read";
 import { formatDateTimeHr } from "@/lib/i18n/hr";
 import { useHost } from "../../context";
+import { leafOf } from "../../student/home/taskCard";
+import styles from "./course-copy.module.css";
 import { PageHead, TeacherPage, type TeacherRead } from "../shell/TeacherPage";
 import { courseCopyPort, type CopyDraft, type CopyResult, type CopySession, type CourseCopyPort } from "./client";
 import { courseCopyMessages as t } from "./messages.hr";
@@ -86,17 +88,13 @@ function CopyForm({ source, targets, session, port, href, showSignedOut }: {
   }, []);
   const shift = parseShiftDays(days);
   type Task = TeacherCourse["assignments"][number];
-  const previewColumns: DataTableColumn<Task>[] = [
-    { id: "assignment", header: t.assignment, rowHeader: true, cell: (task) => task.title },
-    { id: "oldDue", header: t.oldDue, cell: (task) => formatDateTimeHr(task.dueAt) },
-    {
-      id: "newDue", header: t.newDue,
-      cell: (task) => {
-        const next = shift === null ? null : shiftDeadline(task.dueAt, shift);
-        return next === null ? t.noDate : formatDateTimeHr(next);
-      },
-    },
-  ];
+  const previewCard = (task: Task, i: number) => {
+    const next = shift === null ? null : shiftDeadline(task.dueAt, shift);
+    return (
+      <TaskCard key={task.id} as="li" slot={i % 6} title={task.title} leaf={next === null ? null : leafOf(next)}
+        meta={t.dueLine(formatDateTimeHr(task.dueAt), next === null ? t.noDate : formatDateTimeHr(next))} />
+    );
+  };
   const locked = pending !== null || storageBlocked;
   const canSubmit = !busy && !storageBlocked && shift !== null && targets.some((course) => course.id === targetId)
     && result?.kind !== "conflict" && result?.kind !== "signedOut" && result?.kind !== "copied";
@@ -167,7 +165,9 @@ function CopyForm({ source, targets, session, port, href, showSignedOut }: {
           disabled={busy || locked} hint={t.shiftHint} error={shift === null ? t.invalidShift : undefined}
           onChange={(event) => { setDays(event.target.value); changed(); }} />
         <p>{t.excluded}</p>
-        <DataTable caption={t.preview} columns={previewColumns} rows={source.assignments} rowKey={(task) => task.id} empty={t.noAssignments} />
+        <h2 className={styles.heading}>{t.preview}</h2>
+        {source.assignments.length === 0 ? <p className="meta">{t.noAssignments}</p>
+          : <div className={styles.cards}><TaskCardList label={t.preview}>{source.assignments.map(previewCard)}</TaskCardList></div>}
         {!busy && sessionUnavailable && <p role="alert">{t.sessionUnavailable}</p>}
         {result !== null && !busy && !sessionUnavailable && <p role="alert">{t.errors[result.kind]}</p>}
         <div className="acts">

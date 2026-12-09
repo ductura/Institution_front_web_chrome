@@ -1,5 +1,13 @@
-/* DIZ-POPR-TABLICE (d08): a SHA-256 hex has no break point; it wraps inside its cell instead of widening the card. */
+/* DIZ-POPR-TABLICE (d08): a SHA-256 hex has no break point; it wraps inside its line instead of widening the card. */
 .hash {
   font-family: var(--ff-mono);
   overflow-wrap: anywhere;
 }
+
+/* The roster cards in one centred column, narrow enough for the card's tight row. */
+.cards { inline-size: 100%; max-inline-size: 640px; margin-inline: auto; }
+
+/* The file name and the two fingerprints of a submitted work, label above value. */
+.files { display: grid; gap: 6px; margin: 0; font-size: var(--fs-sm); }
+.files dt { color: var(--ink-2); }
+.files dd { margin: 0; }

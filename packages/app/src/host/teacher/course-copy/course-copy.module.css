@@ -1,0 +1,3 @@
+/* The deadline preview in one centred column, narrow enough for the card's tight row. */
+.heading { margin-block: 16px 8px; font-size: var(--fs-md, 16px); }
+.cards { inline-size: 100%; max-inline-size: 600px; margin-inline: auto; margin-block-end: 12px; }
