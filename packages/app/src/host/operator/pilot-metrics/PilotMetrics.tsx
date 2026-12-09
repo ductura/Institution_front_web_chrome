@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Card, DataTable, type DataTableColumn } from "@ductura/ui";
+import { Button, Card, DataTable, PageFrame, type DataTableColumn } from "@ductura/ui";
 import { useEffect, useState } from "react";
 
 import { SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH } from "../paths";
@@ -71,24 +71,24 @@ export function PilotMetrics() {
 
   return (
     <section className="page" data-role={role ?? undefined} data-nf7="OA-1">
-      <h1>{t.title}</h1>
-      <p>{t.lead}</p>
-      <nav aria-label={t.more}>
-        <p><a href={appHref(base, SYSTEM_HEALTH)}>{t.systemHealth}</a></p>
-        <p><a href={appHref(base, SYSTEM_EVENTS)}>{t.systemEvents}</a></p>
-        <p><a href={appHref(base, SECURITY_KEY)}>{t.securityKey}</a></p>
-      </nav>
-      {view.kind === "loading" && <Card title={t.overview} level={2} busy />}
-      {view.kind === "denied" && <Card title={t.overview} level={2} error={t.denied} />}
-      {view.kind === "unavailable" && (
-        <>
-          <Card title={t.overview} level={2} error={t.unavailable} />
-          <Button onClick={() => { setView({ kind: "loading" }); setAttempt((n) => n + 1); }}>{t.retry}</Button>
-        </>
-      )}
-      {view.kind === "ready" && (isEmpty(view.data)
-        ? <Card title={t.emptyTitle} level={2} center empty={t.emptyBody} />
-        : <MetricsView data={view.data} />)}
+      <PageFrame title={t.title} lede={t.lead}>
+        <nav aria-label={t.more}>
+          <p><a href={appHref(base, SYSTEM_HEALTH)}>{t.systemHealth}</a></p>
+          <p><a href={appHref(base, SYSTEM_EVENTS)}>{t.systemEvents}</a></p>
+          <p><a href={appHref(base, SECURITY_KEY)}>{t.securityKey}</a></p>
+        </nav>
+        {view.kind === "loading" && <Card title={t.overview} level={2} busy />}
+        {view.kind === "denied" && <Card title={t.overview} level={2} error={t.denied} />}
+        {view.kind === "unavailable" && (
+          <>
+            <Card title={t.overview} level={2} error={t.unavailable} />
+            <Button onClick={() => { setView({ kind: "loading" }); setAttempt((n) => n + 1); }}>{t.retry}</Button>
+          </>
+        )}
+        {view.kind === "ready" && (isEmpty(view.data)
+          ? <Card title={t.emptyTitle} level={2} center empty={t.emptyBody} />
+          : <MetricsView data={view.data} />)}
+      </PageFrame>
     </section>
   );
 }

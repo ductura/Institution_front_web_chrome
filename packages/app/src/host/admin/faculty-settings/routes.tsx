@@ -1,5 +1,7 @@
 "use client";
 
+import { PageFrame } from "@ductura/ui";
+
 import { useHost } from "../../context";
 import AssistantSettingsPage from "./AssistantSettingsPage";
 import WorkTemplatePage from "../work-template/WorkTemplatePage";
@@ -10,8 +12,9 @@ export default function FacultySettingsRoute({ view }: { view: "settings" | "ass
   const { page, role } = useHost();
   return (
     <section className="page" data-role={role ?? undefined}>
-      <h1>{page.label}</h1>
-      {view === "settings" ? <FacultySettingsPage /> : view === "assistant" ? <AssistantSettingsPage /> : <WorkTemplatePage />}
+      <PageFrame title={page.label}>
+        {view === "settings" ? <FacultySettingsPage /> : view === "assistant" ? <AssistantSettingsPage /> : <WorkTemplatePage />}
+      </PageFrame>
     </section>
   );
 }
