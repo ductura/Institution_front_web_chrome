@@ -64,6 +64,7 @@ describe("find and replace in notes and table cells", () => {
   it("replace all changes the note and the cells in one recorded event that replays", async () => {
     const { editor, recorder, dispatch, note, cells } = work();
     const result = searchDocument(editor.state.doc, { text: "mlin", matchCase: false })!;
+    const ids = [note().attrs.nodeId, editor.state.doc.lastChild!.attrs.nodeId];
     const outcome = replaceAllTransaction(editor.state, result, "Vodenica");
     expect(outcome.ok && outcome.count).toBe(4);
     if (outcome.ok) dispatch(outcome.tr);
@@ -72,6 +73,9 @@ describe("find and replace in notes and table cells", () => {
     expect(note().attrs.text).toBe("Napomena o Vodenicau.");
     expect(cells()).toEqual([["Vodenica", "Grad"], ["Stari Vodenica", ""]]);
     expect(editor.state.doc.lastChild!.attrs.merges).toEqual(table.merges);
+    // The rewritten atoms keep their identity.
+    expect([note().attrs.nodeId, editor.state.doc.lastChild!.attrs.nodeId]).toEqual(ids);
+    expect(ids[1]).toEqual(expect.any(String));
 
     editor.commands.undo();
     expect(note().attrs.text).toBe("Napomena o mlinu.");
