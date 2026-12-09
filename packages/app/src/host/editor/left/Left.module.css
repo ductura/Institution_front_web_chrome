@@ -6,10 +6,12 @@
 .bar { block-size: 6px; border-radius: 3px; background: var(--rule, rgba(0, 0, 0, 0.12)); overflow: hidden; }
 .bar > span { display: block; block-size: 100%; background: var(--accent, var(--ink)); }
 .chip { display: inline-block; padding: 1px 8px; border-radius: 10px; border: 1px solid var(--rule, currentColor); font-size: 0.8125em; }
-.menuTitle { margin: 0; padding: 8px 9px 0; overflow-wrap: anywhere; }
+/* ED-PANEL-RADNJE: the title stays in view while the long sheet scrolls under it. */
+.menuTitle { position: sticky; inset-block-start: -6px; z-index: 1; margin: -6px -6px 4px; padding: 12px 15px 8px; overflow-wrap: anywhere; background: var(--raised, var(--card, Canvas)); border-block-end: 1px solid var(--rule-2, rgba(0, 0, 0, 0.12)); }
 .menu { display: flex; flex-direction: column; min-inline-size: 250px; inline-size: 311px; max-inline-size: 100%; }
 .menu > .chOpts, .menu > .rinfo { padding-inline: 9px; }
-.sheet { border-block-start: 1px solid var(--rule, rgba(0, 0, 0, 0.15)); padding-block-start: 10px; }
+/* ED-PANEL-RADNJE: the own fields sit on the sheet's 9px inset, apart from each other and from the actions under them. */
+.sheet { display: flex; flex-direction: column; gap: 12px; margin-block: 10px 6px; padding: 12px 9px; border-block: 1px solid var(--rule, rgba(0, 0, 0, 0.15)); }
 .marks { display: inline-flex; align-items: center; gap: 6px; margin-inline-start: 6px; }
 .fix { color: var(--warn, currentColor); font-size: 0.8125em; }
 /* ED-PIKSEL (prototype `.rt small`): in the title column "za popraviti" is a line of its own, 11.5 px; the dot stands alone in `.rst`. */
