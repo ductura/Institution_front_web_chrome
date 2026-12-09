@@ -157,9 +157,13 @@ test("Pomoć folded into Više opens its own menu under Više, and its items wor
   let folded = false;
   for (const gap of [0, 12, 24, 48, 96]) {
     if (gap > 0) {
-      await page.addStyleTag({ content: `[data-student-tools] > * { margin-inline: ${gap / 2}px !important; }` });
-      // The bar fits itself again when the window changes.
-      await page.evaluate(() => window.dispatchEvent(new Event("resize")));
+      // The CSP forbids a style tag, but not the CSSOM; the bar fits itself again when the window changes.
+      await page.evaluate((half) => {
+        for (const tool of document.querySelectorAll<HTMLElement>("[data-student-tools] > *")) {
+          tool.style.setProperty("margin-inline", `${half}px`, "important");
+        }
+        window.dispatchEvent(new Event("resize"));
+      }, gap / 2);
     }
     folded = await expect(helpTool).toHaveAttribute("data-folded", "", { timeout: 2_000 }).then(() => true, () => false);
     if (folded) break;
