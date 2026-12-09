@@ -58,7 +58,7 @@ export function FindRow({ editor, onClose }: { editor: Editor; onClose: () => vo
     setCurrent(index);
     setMessage("");
     if (match && !editor.isDestroyed && result?.doc === editor.state.doc) {
-      editor.chain().setTextSelection({ from: match.from, to: match.to }).scrollIntoView().run();
+      (match.field ? editor.chain().setNodeSelection(match.from) : editor.chain().setTextSelection({ from: match.from, to: match.to })).scrollIntoView().run();
     }
   };
   const step = (direction: 1 | -1) => {
