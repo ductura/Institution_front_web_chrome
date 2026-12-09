@@ -16,11 +16,21 @@ export function findHighlightPlugin() {
       apply(transaction, previous) {
         const update = transaction.getMeta(FIND_HIGHLIGHTS) as Highlights | undefined;
         if (update) {
-          return DecorationSet.create(transaction.doc, update.matches.map((match, index) => {
-            const attrs = { class: styles.hit, "data-find-hit": index === update.active ? "active" : "match" };
-            // A match in a note or a table cell marks the whole atom it stands in.
-            return match.field ? Decoration.node(match.from, match.to, attrs) : Decoration.inline(match.from, match.to, attrs);
-          }));
+          const hit = (active: boolean) => ({ class: styles.hit, "data-find-hit": active ? "active" : "match" });
+          const decorations: Decoration[] = [];
+          // A match in a note or a table cell marks the whole atom it stands in: one mark per atom, active when
+          // any of its matches is, so a later match of the same atom never hides the active one (Codex, #1705).
+          const atoms = new Map<number, { to: number; active: boolean }>();
+          update.matches.forEach((match, index) => {
+            const active = index === update.active;
+            if (!match.field) decorations.push(Decoration.inline(match.from, match.to, hit(active)));
+            else {
+              const atom = atoms.get(match.from);
+              atoms.set(match.from, { to: match.to, active: active || atom?.active === true });
+            }
+          });
+          for (const [from, { to, active }] of atoms) decorations.push(Decoration.node(from, to, hit(active)));
+          return DecorationSet.create(transaction.doc, decorations);
         }
         return transaction.docChanged ? previous.map(transaction.mapping, transaction.doc) : previous;
       },

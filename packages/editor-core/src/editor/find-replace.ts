@@ -31,6 +31,7 @@ import { closeHistory } from "@tiptap/pm/history";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, type EditorState, type Transaction } from "@tiptap/pm/state";
 
+import { MAX_EDIT_STEP_BYTES } from "../document/document/edit-step";
 import { isAllowedTrimmedText } from "../document/document/forbidden";
 import { MAX_FOOTNOTE_TEXT_CODE_POINTS } from "../document/document/schema";
 import { findLiteral, isSearchableText, type LiteralQuery } from "../document/text/find-literal";
@@ -41,11 +42,17 @@ import { blockAtomFromAttrs, blockAtomToAttrs } from "./interop-v4";
 import { FIND_REPLACE_META } from "./source";
 
 /**
- * Most matches one search keeps and "replace all" changes. With a replacement
- * of at most 200 units it keeps one event well under the 2 MiB segment limit
- * (D-96), so it can never stop the recorder with `too_large`.
+ * Most matches one search keeps and "replace all" changes. It bounds the work,
+ * not the size: a match in an atom rewrites the whole atom, so the size of one
+ * event is bounded by `MAX_REPLACE_STEP_BYTES` (D-96).
  */
 export const MAX_REPLACE_ALL = 1_000;
+
+/**
+ * Most bytes the steps of one replacement may take: half the segment limit, so the rest of the event always fits.
+ * A replacement over it is refused as `too_many`, as one over `MAX_REPLACE_ALL` is.
+ */
+export const MAX_REPLACE_STEP_BYTES = MAX_EDIT_STEP_BYTES / 2;
 
 /** A match inside an atom's text: the footnote's text (`cell` null) or one table cell, as UTF-16 offsets. */
 export type AtomField = Readonly<{ cell: readonly [row: number, column: number] | null; from: number; to: number }>;
@@ -161,6 +168,11 @@ function rewrittenAtom(node: ProseMirrorNode, fields: readonly AtomField[], repl
   return table ? { ...node.attrs, ...blockAtomToAttrs(table) } : null;
 }
 
+/** UTF-8 bytes of the steps of `tr` as JSON, the form the evidence event keeps them in. */
+function stepBytes(tr: Transaction): number {
+  return new TextEncoder().encode(JSON.stringify(tr.steps.map((step) => step.toJSON()))).length;
+}
+
 function replaceMatches(state: EditorState, matches: readonly SearchMatch[], replacement: string): ReplaceOutcome {
   const { doc, schema } = state;
   const tr = state.tr;
@@ -187,6 +199,9 @@ function replaceMatches(state: EditorState, matches: readonly SearchMatch[], rep
     count += 1;
   }
   if (!tr.docChanged) return { ok: false, reason: "unchanged" };
+  // A rewritten atom is recorded whole, so long footnotes or tables can pass the segment limit well before
+  // `MAX_REPLACE_ALL` matches (Codex, #1705): refused before it reaches the recorder.
+  if (stepBytes(tr) > MAX_REPLACE_STEP_BYTES) return { ok: false, reason: "too_many" };
   // Never one undo step with the typing before it.
   closeHistory(tr);
   tr.setMeta(FIND_REPLACE_META, true);

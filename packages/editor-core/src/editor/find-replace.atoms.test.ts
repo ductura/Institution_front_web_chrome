@@ -4,6 +4,7 @@ import type { Transaction } from "@tiptap/pm/state";
 import { describe, expect, it } from "vitest";
 
 import { revisionZeroDocumentV4 } from "../document/document/revision-zero";
+import { MAX_FOOTNOTE_TEXT_CODE_POINTS } from "../document/document/schema";
 import { replayEvidenceSegmentsV2 } from "../document/forensics/evidence-replay-v2";
 import type { JcsJsonValue } from "../document/forensics/jcs";
 import { createBrowserAcademicReplayer } from "../document/forensics/replay/edit-steps-versioned-browser-replayer";
@@ -100,5 +101,26 @@ describe("find and replace in notes and table cells", () => {
     expect(dot.matches).toHaveLength(1);
     expect(replaceAllTransaction(editor.state, dot, " ")).toEqual({ ok: false, reason: "unchanged" });
     expect(note().attrs.text).toBe("Napomena o mlinu.");
+  });
+
+  it("refuses a replace all whose rewritten notes would not fit one event, though under the match cap", () => {
+    const editor = new Editor({ element: null, extensions: createEditorExtensionsV4(), enableCoreExtensions: V4_CORE_EXTENSIONS, content: canonicalToTiptapV4(zero) });
+    const long = (n: number) => editor.schema.nodes.footnote!.create({ text: `Mlin ${n} ${"a".repeat(MAX_FOOTNOTE_TEXT_CODE_POINTS - 20)}` });
+    const add = (count: number) => {
+      const notes = Array.from({ length: count }, (_, n) => long(n));
+      editor.view.dispatch(editor.state.tr.insert(1, notes));
+    };
+    add(600);
+    const many = searchDocument(editor.state.doc, { text: "mlin", matchCase: false })!;
+    expect(many).toMatchObject({ overLimit: false });
+    expect(many.matches).toHaveLength(600);
+    expect(replaceAllTransaction(editor.state, many, "Vodenica")).toEqual({ ok: false, reason: "too_many" });
+
+    // The same notes, fewer of them, fit and are replaced.
+    editor.view.dispatch(editor.state.tr.delete(1, 1 + 500));
+    const few = searchDocument(editor.state.doc, { text: "mlin", matchCase: false })!;
+    expect(few.matches).toHaveLength(100);
+    const outcome = replaceAllTransaction(editor.state, few, "Vodenica");
+    expect(outcome.ok && outcome.count).toBe(100);
   });
 });
