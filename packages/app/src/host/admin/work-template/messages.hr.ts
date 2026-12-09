@@ -3,6 +3,7 @@ export const workTemplateMessages = {
   title: "Predložak rada",
   lead: "Predložak određuje naslovnu stranicu i kostur odjeljaka rada po vrsti rada. Verzija na poslužitelju ostaje samo za čitanje; promjena se sprema kao nova verzija.",
   workTypeLabel: "Vrsta rada",
+  chooseHeading: "Odabir vrste rada",
   workTypes: {
     short_paper: "Kratki rad", essay: "Esej", seminar_paper: "Seminarski rad", bachelor_thesis: "Završni rad",
     master_thesis: "Diplomski rad", specialist_thesis: "Specijalistički rad", doctoral_thesis: "Doktorski rad",

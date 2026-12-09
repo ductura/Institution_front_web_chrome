@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@ductura/ui";
+import { PageFrame, PageState } from "@ductura/ui";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { createApi } from "@/client/api";
@@ -89,13 +89,13 @@ const VIEWS = {
 type View = keyof typeof VIEWS;
 
 function WorkStatus({ title, children }: { title: string; children: ReactNode }) {
-  return <div className="page"><h1>{title}</h1>{children}</div>;
+  return <PageFrame title={title}>{children}</PageFrame>;
 }
 
 export function TeacherWorkPage({ documentId, view }: { documentId: string; view: View }) {
   const path = liveWorkHref(documentId);
   const title = VIEWS[view].title;
-  if (path === null) return <WorkStatus title={title}><p role="status">{t.liveView.invalid}</p></WorkStatus>;
+  if (path === null) return <WorkStatus title={title}><PageState kind="empty" text={t.liveView.invalid} /></WorkStatus>;
   return <Access key={`${view}:${path}`} documentId={documentId} path={path} view={view} />;
 }
 
@@ -106,13 +106,10 @@ function Access({ documentId, path, view }: { documentId: string; path: string; 
   if (access?.kind === "ready") return <OpenWork documentId={documentId} path={path} view={view} session={access.value} />;
   return (
     <WorkStatus title={title}>
-      {access?.kind === "unavailable" ? (
-        <>
-          <p role="alert">{workText.unavailable}</p>
-          <Button onClick={retry}>{t.teacherLiveWork.retry}</Button>
-        </>
-      ) : <p role="status">{access?.kind === "signedOut" ? hostText.signingIn
-        : access?.kind === "notTeacher" ? t.teacher.signedOut : workText.loading}</p>}
+      {access?.kind === "unavailable" ? <PageState kind="error" text={workText.unavailable} retryLabel={t.teacherLiveWork.retry} onRetry={retry} />
+        : access?.kind === "signedOut" ? <PageState kind="empty" text={hostText.signingIn} />
+        : access?.kind === "notTeacher" ? <PageState kind="empty" text={t.teacher.signedOut} />
+        : <PageState kind="loading" label={workText.loading} />}
     </WorkStatus>
   );
 }
@@ -133,7 +130,7 @@ function OpenWork({ documentId, path, view, session }: {
 
   const title = VIEWS[view].title;
   const workHref = appHref(base, path);
-  if (ended) return <WorkStatus title={title}><p role="status">{t.liveView.connection.signedOut}</p></WorkStatus>;
+  if (ended) return <WorkStatus title={title}><PageState kind="empty" text={t.liveView.connection.signedOut} /></WorkStatus>;
   if (view === "consultations") {
     // N-12 (WEB-2161). The router adds the basePath itself, so it gets the path without "/aplikacija".
     return <N12Consultations key={documentId} documentId={documentId} workHref={workHref}

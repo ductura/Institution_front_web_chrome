@@ -180,8 +180,8 @@ test("a teacher lands on /nastavnik and an administrator on /ustanova", async ({
   await page.getByRole("navigation", { name: "Glavna navigacija" }).getByRole("link", { name: "Radovi uz mentora" }).click();
   await expect(page).toHaveURL(/\/aplikacija\/nastavnik\/mentorstva$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Radovi uz mentora");
-  // WEB-NF6-PREGLED: the title also stands in "Moji studenti", so the works list is named.
-  await expect(page.getByTestId("mentored-work").getByText("Izmišljeni diplomski rad")).toBeVisible();
+  // One list of the works: "Moji studenti" (the plain works list only stands in while its overview cannot be read).
+  await expect(page.getByRole("main").getByText("Izmišljeni diplomski rad").first()).toBeVisible();
   await axe(page);
 
   await page.unrouteAll({ behavior: "wait" });

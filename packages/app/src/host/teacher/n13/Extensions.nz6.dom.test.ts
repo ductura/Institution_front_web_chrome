@@ -149,7 +149,7 @@ describe("N13Extensions late exceptions (NZ-5, variant B)", () => {
 
   it("lists a recorded exception with the mark „iznimka”, the student and the deadline", async () => {
     const host = await mount(async () => ({ kind: "ready", exceptions: [exception] }));
-    const li = host.querySelector("#ki-h")!.parentElement!.querySelector("li")!;
+    const li = [...host.querySelectorAll("h2")].find((h) => h.textContent === t.lateTitle)!.parentElement!.querySelector("li")!;
     expect(li.textContent).toContain("Dora Matić");
     expect(li.textContent).toContain(t.lateMark);
     expect(li.textContent).toContain("Tehnička poteškoća");

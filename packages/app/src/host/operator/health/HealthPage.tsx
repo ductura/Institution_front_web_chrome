@@ -1,6 +1,7 @@
 "use client";
 
 import { Button, Card, DataTable, PageFrame, type DataTableColumn } from "@ductura/ui";
+import pageStyles from "../operator-page.module.css";
 import { useEffect, useState } from "react";
 
 import { useHost } from "../../context";
@@ -36,7 +37,7 @@ export default function HealthPage() {
   }, [attempt]);
 
   return (
-    <section className="page" data-role={role ?? undefined} data-e2="health">
+    <section className={`page ${pageStyles.frame}`} data-role={role ?? undefined} data-e2="health">
       <PageFrame title={t.title} lede={t.lead}>
         {view.kind === "loading" && <Card title={t.serviceTitle} level={2} busy />}
         {view.kind === "unavailable" && (

@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@ductura/ui";
+import { Button, Card } from "@ductura/ui";
 import { useEffect, useRef, useState } from "react";
 
 import { createApi, goToSignIn } from "../../../../../../../src/client/api";
@@ -9,6 +9,7 @@ import { readPdf, type PdfCall } from "../../../editor/export/pdf";
 import type { Grade } from "./model";
 import { canExport, exportFileName, failureOf, fingerprintLine, type ExportShown } from "./export-model";
 import { exportMessages as t } from "./export-messages.hr";
+import stack from "../card-stack.module.css";
 
 const defaultCall = (): PdfCall => {
   const api = createApi();
@@ -45,10 +46,9 @@ export default function ExportPanel({ assignmentId, documentId, student, grade, 
 
   if (!canExport(grade)) {
     return (
-      <section aria-labelledby="pg11-h" data-nf5="PG-11" data-print-hide>
-        <h2 id="pg11-h">{t.heading}</h2>
-        <p className="note">{t.practice}</p>
-      </section>
+      <div data-nf5="PG-11" data-print-hide>
+        <Card level={2} title={t.heading}><p className="note">{t.practice}</p></Card>
+      </div>
     );
   }
 
@@ -68,24 +68,27 @@ export default function ExportPanel({ assignmentId, documentId, student, grade, 
 
   const failure = failureOf(shown);
   return (
-    <section aria-labelledby="pg11-h" data-nf5="PG-11" data-print-hide>
-      <h2 id="pg11-h">{t.heading}</h2>
-      <p className="note" data-export-warning>{t.warning}</p>
-      <div className="row">
-        <Button onClick={() => void exportPdf()} disabled={shown.kind === "loading"}>{failure === null ? t.pdf : t.retry}</Button>
-        <Button tone="secondary" onClick={() => (deps.print ?? (() => window.print()))()}>{t.print}</Button>
-      </div>
-      {shown.kind === "loading" && <p role="status">{t.pdfLoading}</p>}
-      {failure !== null && <p role="alert">{failure}</p>}
-      {shown.kind === "ready" && (
-        <div role="status" data-export-done>
-          <p>{t.pdfDone}</p>
-          <p>{shown.pdfA ? t.pdfA : t.pdfPlain}</p>
-          <p>{fingerprintLine(shown.sha256)}</p>
+    <div data-nf5="PG-11" data-print-hide>
+      <Card level={2} title={t.heading}>
+        <div className={stack.stack}>
+          <p className="note" data-export-warning>{t.warning}</p>
+          <div className={stack.acts}>
+            <Button onClick={() => void exportPdf()} disabled={shown.kind === "loading"}>{failure === null ? t.pdf : t.retry}</Button>
+            <Button tone="secondary" onClick={() => (deps.print ?? (() => window.print()))()}>{t.print}</Button>
+          </div>
+          {shown.kind === "loading" && <p role="status">{t.pdfLoading}</p>}
+          {failure !== null && <p role="alert">{failure}</p>}
+          {shown.kind === "ready" && (
+            <div role="status" data-export-done>
+              <p>{t.pdfDone}</p>
+              <p>{shown.pdfA ? t.pdfA : t.pdfPlain}</p>
+              <p>{fingerprintLine(shown.sha256)}</p>
+            </div>
+          )}
+          <p className="meta">{t.printNote}</p>
+          <p className="meta" data-missing="summary-pdf">{t.summaryMissing}</p>
         </div>
-      )}
-      <p className="meta">{t.printNote}</p>
-      <p className="meta" data-missing="summary-pdf">{t.summaryMissing}</p>
-    </section>
+      </Card>
+    </div>
   );
 }

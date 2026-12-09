@@ -84,7 +84,8 @@ describe("WEB-NUZ-PG Pregled rada", () => {
 
   it("PG-1/PG-10: shows the context header, the grade in Merlin and Studomat and the tab from the address", async () => {
     const el = await mount(reads());
-    expect(el.querySelector("[data-review-context]")?.textContent).toBe("Kolegij A, zadatak „Lokalni mediji”");
+    // The page frame holds the context as the line under the one h1.
+    expect(el.querySelector("h1 + p")?.textContent).toBe("Kolegij A, zadatak „Lokalni mediji”");
     expect(el.querySelector("h1")?.textContent).toBe("Student A, Esej „Lokalni mediji”");
     expect(el.querySelector("[data-review-state]")?.textContent).toContain("rok 30. studenoga 2026.");
     expect(el.querySelector("[data-review-grade]")?.textContent).toContain(t.gradeExternal);

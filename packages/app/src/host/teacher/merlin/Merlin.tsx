@@ -148,6 +148,14 @@ export default function Merlin({ assignmentId, data, port, onChoose, focusChoose
           </div>
         )}
         <p className="meta">{text.rosterNote}</p>
+        <div className={styles.package}>
+          <div className={`acts ${styles.acts}`}>
+            <Button onClick={prepare} busy={preparing}>{ended ? text.prepareAgain : text.prepare}</Button>
+            <Button tone="secondary" onClick={() => port.leaveFor(port.csvPath(assignmentId))}>{text.csv}</Button>
+          </div>
+          <p className="meta" data-testid="merlin-personal-data">{text.personalData}</p>
+          <p className="meta">{text.trail}</p>
+        </div>
       </Card>
       {data.extensionReasons.length > 0 ? (
         <Card level={2} title={text.reasonsTitle}>
@@ -155,14 +163,6 @@ export default function Merlin({ assignmentId, data, port, onChoose, focusChoose
           <p>{text.reasonsNote}</p>
         </Card>
       ) : null}
-      <div className={styles.package}>
-        <div className={`acts ${styles.acts}`}>
-          <Button onClick={prepare} busy={preparing}>{ended ? text.prepareAgain : text.prepare}</Button>
-          <Button tone="secondary" onClick={() => port.leaveFor(port.csvPath(assignmentId))}>{text.csv}</Button>
-        </div>
-        <p className="meta" data-testid="merlin-personal-data">{text.personalData}</p>
-        <p className="meta">{text.trail}</p>
-      </div>
       <MerlinCompatibility key={assignmentId} />
     </>
   );

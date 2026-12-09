@@ -15,7 +15,7 @@
   cursor: pointer;
 }
 
-.pin.pin:focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: 2px; }
+.pin.pin:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: 2px; }
 .pin.pin[aria-disabled="true"] { cursor: not-allowed; }
 
 .icon {

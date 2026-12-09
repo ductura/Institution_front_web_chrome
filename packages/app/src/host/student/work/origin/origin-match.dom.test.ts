@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { DOCUMENT, FAKE_FINDING, fakeMatchCall } from "../../../teacher/provenance/fake-match";
 import type { MatchRead } from "../../../teacher/provenance/match-model";
 import type { OriginRead } from "../../../teacher/provenance/origin";
+import { originText } from "../../../teacher/provenance/origin-messages.hr";
 import { OriginBody } from "./OriginBody";
 import { readOfParts } from "./model";
 
@@ -15,6 +16,9 @@ const LABEL = "Podudara se s odgovorom pomoćnika";
 // Invented composition of the student's own work: 96 % typed, 4 % matching an answer of the assistant.
 const parts = (match: number) => ["typed", "assistant_inserted", "assistant_match", "imported_file", "pasted_known", "pasted_unknown"]
   .map((kind) => ({ kind, percent: kind === "typed" ? 100 - match : kind === "assistant_match" ? match : 0 }));
+
+// The composition's card: a Card section headed by its h2.
+const composition = (host: HTMLElement) => [...host.querySelectorAll("section > h2")].filter((h2) => h2.textContent === originText.compositionHeading);
 
 // PIL-P1-PODUDARANJE-KARTA (P-1 rule 2.2): the student's /rad/<id>/podrijetlo draws the same section as the teacher's map.
 describe("student's Podrijetlo teksta with the assistant match", () => {
@@ -67,8 +71,10 @@ describe("student's Podrijetlo teksta with the assistant match", () => {
   it("draws no empty panel when the match draws nothing (none, loading, not found, signed out)", async () => {
     for (const match of [{ kind: "none" }, { kind: "notFound" }, { kind: "signedOut" }] as const) {
       const { host } = await mount(readOfParts(parts(0)), match);
+      // The composition is its own card (Card, h2 "Sastav teksta"); no glass panel is left empty behind it.
+      expect(composition(host)).toHaveLength(1);
       const panels = [...host.querySelectorAll(".sec-panel")];
-      expect(panels).toHaveLength(1); // the composition's own panel only
+      expect(panels).toHaveLength(0);
       for (const panel of panels) expect(panel.textContent?.trim()).not.toBe("");
       act(() => root?.unmount()); document.body.innerHTML = "";
     }
@@ -80,13 +86,15 @@ describe("student's Podrijetlo teksta with the assistant match", () => {
     root = createRoot(host);
     const pending = () => new Promise<MatchRead>(() => {});
     await act(async () => { root?.render(h(OriginBody, { read: readOfParts(parts(4)), onRetry: () => {}, documentId: DOCUMENT, matchCall: pending })); });
-    expect(host.querySelectorAll(".sec-panel")).toHaveLength(1);
+    expect(composition(host)).toHaveLength(1);
+    expect(host.querySelectorAll(".sec-panel")).toHaveLength(0);
   });
 
   it("match ready or unavailable: the section itself is the second panel, with content", async () => {
     for (const [match, marker] of [[{ kind: "ready", percent: 4, findings: [FAKE_FINDING] }, "ready"], [{ kind: "unavailable" }, "unavailable"]] as const) {
       const { host } = await mount(readOfParts(parts(4)), match);
-      expect(host.querySelectorAll(".sec-panel")).toHaveLength(2);
+      expect(composition(host)).toHaveLength(1);
+      expect(host.querySelectorAll(".sec-panel")).toHaveLength(1);
       const own = host.querySelector(`[data-assistant-match="${marker}"]`);
       expect(own?.classList.contains("sec-panel")).toBe(true);
       expect(own?.textContent?.trim()).not.toBe("");

@@ -1,19 +1,20 @@
 /**
  * Interface text of "Aktivne sesije" (WEB-OP-SESIJE-UZIVO): ops.sessions-live.get and
- * institution.sessions-live.get, read only. A session carries internal identifiers only.
+ * institution.sessions-live.get, read only. A session carries no name, so rows show role and times only.
  */
 export const liveSessionsMessages = {
   title: "Aktivne sesije",
-  lead: "Sesije koje su sada uživo, s brojkama po ulozi. Prikazuju se samo interni identifikatori, bez imena, e-pošte i podataka AAI@EduHr.",
+  lead: "Sesije koje su sada uživo, s brojkama po ulozi. Prikazuju se samo uloga i vremena, bez imena, e-pošte i podataka AAI@EduHr.",
   leadInstitution: "Vidite samo sesije svoje ustanove.",
   countsTitle: "Uživo",
   total: "Ukupno uživo",
   sessionsTitle: "Sesije",
   table: "Aktivne sesije",
-  sessionId: "Id sesije",
+  number: "Br.",
+  duration: "Traje",
+  lessThanMinute: "manje od minute",
   issuedAt: "Početak sesije",
   lastSeenAt: "Zadnja aktivnost",
-  userId: "Id računa",
   role: "Uloga",
   institution: "Ustanova",
   roles: {
@@ -30,7 +31,8 @@ export const liveSessionsMessages = {
   allInstitutions: "Sve ustanove",
   ownInstitution: "Vlastita ustanova",
   lockedHint: "Administrator ustanove vidi samo svoju ustanovu.",
-  institutionOption: "{id} ({count})",
+  institutionOption: "Ustanova {n} ({count})",
+  institutionName: "Ustanova {n}",
   asOf: "Stanje u",
   refresh: "Osvježi",
   refreshing: "Osvježava se…",

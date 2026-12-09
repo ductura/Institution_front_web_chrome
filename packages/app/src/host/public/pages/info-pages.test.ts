@@ -45,12 +45,15 @@ describe("public information pages (D-318, DAN-1574)", () => {
         expect(open === null ? null : navLabel(open, null, cataloguesFor("hr"))).toBe(page.title);
       });
 
-      it("has one h1, a main with the skip target and one anchor target per section", () => {
+      it("has one h1, a main with the skip target, one anchor target and one card per section", () => {
         const out = html(page);
         expect(out.match(/<h1/g)).toHaveLength(1);
         expect(out).toContain('id="sadrzaj"');
         expect(out.match(/<main/g)).toHaveLength(1);
-        for (const section of page.sections) expect(out).toContain(`<section id="${section.id}"`);
+        for (const section of page.sections) expect(out).toContain(`<div id="${section.id}"`);
+        // PageFrame (centred title, 832 px column) and the sections as cards: no bare section on the background.
+        expect(out).toContain("frame");
+        expect((out.match(/<section/g) ?? []).length).toBeGreaterThanOrEqual(page.sections.length);
         const ids = [...out.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
         expect(new Set(ids).size).toBe(ids.length);
         for (const [, anchor] of out.matchAll(/href="#([^"]+)"/g)) expect(ids).toContain(anchor);
@@ -63,7 +66,7 @@ describe("public information pages (D-318, DAN-1574)", () => {
         for (const link of FOOTER_LINKS) expect(out).toContain(`href="${link.href}"`);
       });
 
-      it("uses no forbidden term and shows no waiting block as a decided fact", () => {
+      it("uses no forbidden term and shows no working note", () => {
         expect(findForbiddenTerms(plain(html(page)))).toEqual([]);
         expect(findForbiddenTerms(JSON.stringify(page))).toEqual([]);
       });
@@ -74,18 +77,17 @@ describe("public information pages (D-318, DAN-1574)", () => {
     expect(EDGE_DOWNLOADS_WINDOWS).toBe(`/preuzimanja#${DOWNLOAD_SECTIONS.windows}`);
     expect(EDGE_DOWNLOADS_MACOS).toBe(`/preuzimanja#${DOWNLOAD_SECTIONS.macos}`);
     const out = html(downloadsPage);
-    expect(out).toContain('<section id="windows"');
-    expect(out).toContain('<section id="macos"');
+    expect(out).toContain('<div id="windows"');
+    expect(out).toContain('<div id="macos"');
     expect(out).toContain('href="/ulaz"');
   });
 
-  it("invents no address, date or version: what the owner has not decided says so", () => {
+  it("invents no address, date or version, and shows no note about what is still waiting", () => {
     const all = INFO_PAGES.map((p) => plain(html(p))).join(" ");
     expect(all.match(/[\w.-]+@[\w-]+\.[a-z]{2,}/gi)).toEqual(["kontakt@ductura.org"]);
     const contact = INFO_PAGES.find((page) => page.path === "/kontakt");
     expect(contact && html(contact)).toContain('href="mailto:kontakt@ductura.org"');
     expect(all).not.toMatch(/\bv?\d+\.\d+\.\d+\b/);
-    expect(all).toContain("Čeka vlasnika");
-    expect(all).toContain("Čeka pravnika");
+    expect(all).not.toMatch(/Čeka pravnika|Čeka vlasnika|Čeka odluku|Nacrt\./);
   });
 });

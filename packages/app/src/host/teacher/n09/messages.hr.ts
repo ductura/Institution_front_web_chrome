@@ -10,6 +10,7 @@ export const n09Messages = {
   error: "Promjene rada trenutačno nije moguće učitati. Pokušajte ponovno.",
   retry: "Pokušaj ponovno",
   empty: "Nema promjena za prikaz: rad još nije započet.",
+  playerTitle: "Reprodukcija",
   controlsLabel: "Kontrole reprodukcije",
   play: "Pokreni",
   stop: "Zaustavi",

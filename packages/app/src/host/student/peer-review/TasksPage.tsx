@@ -1,12 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Card, ListRow, ListRows, Tag } from "@ductura/ui";
 
 import { createApi, goToSignIn } from "@/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { useHost } from "../../context";
-import { Marks, Denied, notAnswer } from "./Frame";
+import { Marks, Denied, notAnswer, PeerFrame } from "./Frame";
 import { peerReviewText as t } from "./messages.hr";
 import { dueLabel, mayWrite, taskStatus, workNumber } from "./model";
 import { readTasks, type Read, type TasksView } from "./read";
@@ -39,17 +39,17 @@ export default function TasksPage({ assignmentId, call = defaultCall }: { assign
   }, [attempt, assignmentId]);
   const retry = useCallback(() => { setRead(null); setAttempt((n) => n + 1); }, []);
 
-  const back = <p><a href={appHref(base, `/zadatak/${encodeURIComponent(assignmentId)}`)}><span aria-hidden="true">← </span>{t.back}</a></p>;
-  const head = <header><h1>{t.title}</h1><p>{t.lead}</p></header>;
   if (read?.kind === "denied") return <Denied />;
   const pending = notAnswer(read, t.list.title, retry);
-  if (pending !== null || read === null || read.kind !== "ok") return <div className="page">{back}{head}{pending}</div>;
+  const frame = (children: ReactNode) => (
+    <PeerFrame title={t.title} lede={t.lead} back={{ href: appHref(base, `/zadatak/${encodeURIComponent(assignmentId)}`), label: t.back }}>{children}</PeerFrame>
+  );
+  if (pending !== null || read === null || read.kind !== "ok") return frame(pending);
   const view = read.view;
   const received = <p><a href={appHref(base, `/zadatak/${encodeURIComponent(assignmentId)}/recenzija/primljene`)} data-testid="received-link">{t.list.receivedLink}</a></p>;
 
-  return (
-    <div className="page">
-      {back}{head}
+  return frame(
+    <>
       <Card level={2} title={t.list.title}>
         <Marks />
         {view.state === "disabled" && <p data-testid="peer-review-disabled">{t.list.disabled}</p>}
@@ -77,6 +77,6 @@ export default function TasksPage({ assignmentId, call = defaultCall }: { assign
         )}
       </Card>
       {view.state !== "disabled" && received}
-    </div>
+    </>,
   );
 }

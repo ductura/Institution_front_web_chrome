@@ -1,7 +1,7 @@
 "use client";
 
-import { Button, TextField } from "@ductura/ui";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { Button, Card, PageFrame, TextField } from "@ductura/ui";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { formatDateTimeHr } from "../../lib/i18n/hr";
 
@@ -110,12 +110,10 @@ type VerificationFormProps = {
 };
 
 export function VerificationForm({ code = emptyCode, state, onChange, onVerify }: VerificationFormProps) {
-  const title = useId();
   const pending = state.kind === "pending";
   return (
-    <section className={styles.panel} aria-labelledby={title}>
-      <h1 id={title}>{t.title}</h1>
-      <p className={styles.intro}>{t.intro}</p>
+    <PageFrame title={t.title} lede={t.intro}>
+    <Card title={t.formTitle} level={2}>
       <form className={styles.form} onSubmit={(event) => {
         event.preventDefault();
         if (!pending) onVerify?.();
@@ -136,6 +134,7 @@ export function VerificationForm({ code = emptyCode, state, onChange, onVerify }
         <Button type="submit" busy={pending} disabled={onVerify === undefined}>{t.submit}</Button>
       </form>
       <VerificationFeedback state={state} />
-    </section>
+    </Card>
+    </PageFrame>
   );
 }

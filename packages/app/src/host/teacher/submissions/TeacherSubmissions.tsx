@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button, TaskCard, TaskCardLink, TaskCardList } from "@ductura/ui";
+import { Button, Card, PageState, TaskCard, TaskCardLink, TaskCardList } from "@ductura/ui";
 
 import type {
   SubmittedRow, TeacherSubmissionsPort, VersionRead,
@@ -63,17 +63,14 @@ export default function TeacherSubmissions(
   };
 
   if (read !== null && read.kind !== "ready") {
-    return (
-      <div>
-        <p role="alert">{failureMessage(read, "list")}</p>
-        {canRetry(read) && <Button tone="quiet" onClick={() => { setList(null); setAttempt((n) => n + 1); }}>{text.retry}</Button>}
-      </div>
-    );
+    return canRetry(read)
+      ? <PageState kind="error" text={failureMessage(read, "list")} retryLabel={text.retry} onRetry={() => { setList(null); setAttempt((n) => n + 1); }} />
+      : <PageState kind="empty" text={failureMessage(read, "list")} />;
   }
 
   return (
-    <section aria-labelledby="submissions-h" className="sec-panel">
-      <h2 id="submissions-h">{text.title}</h2>
+    <>
+    <Card level={2} title={text.title}>
       {history !== undefined && <WithdrawalSwitch call={history} assignmentId={assignmentId} onSignedOut={onSignedOut} />}
       {read === null ? <p role="status">{text.loading}</p>
         : read.rows.length === 0 ? <p className="meta">{text.empty}</p>
@@ -86,14 +83,17 @@ export default function TeacherSubmissions(
               ))}
             </TaskCardList>
           )}
-      {history !== undefined && historyOf !== null && (
-        <section aria-label={historyMountText.openFor(nameOf(historyOf))}>
-          <SubmissionHistory call={history} assignmentId={assignmentId} studentId={historyOf.studentId} />
+    </Card>
+    {history !== undefined && historyOf !== null && (
+      <>
+        <SubmissionHistory call={history} assignmentId={assignmentId} studentId={historyOf.studentId} />
+        <div className="acts" style={{ justifyContent: "center" }}>
           <Button tone="quiet" onClick={() => setShown(null)}>{historyMountText.close}</Button>
-        </section>
-      )}
-      {panel !== null && <SubmittedVersionView panel={panel} student={nameOf(panel.row)} onClose={() => setPanel(null)} />}
-    </section>
+        </div>
+      </>
+    )}
+    {panel !== null && <SubmittedVersionView panel={panel} student={nameOf(panel.row)} onClose={() => setPanel(null)} />}
+    </>
   );
 }
 
@@ -139,13 +139,14 @@ function SubmittedVersionView(
       ? <p role="alert">{failureMessage(version)}</p>
       : <DocumentText view={documentBlocks(version.version.document)} />;
   return (
-    <section aria-labelledby="submitted-version-h" data-readonly="true">
-      <h3 id="submitted-version-h">{text.versionTitle}: {student}</h3>
-      <p>{text.revision} {row.revision}</p>
-      <p>{text.versionNote}</p>
-      {body}
-      <Button tone="quiet" onClick={onClose}>{text.close}</Button>
-    </section>
+    <Card level={2} title={`${text.versionTitle}: ${student}`}>
+      <div data-readonly="true">
+        <p>{text.revision} {row.revision}</p>
+        <p>{text.versionNote}</p>
+        {body}
+        <Button tone="quiet" onClick={onClose}>{text.close}</Button>
+      </div>
+    </Card>
   );
 }
 

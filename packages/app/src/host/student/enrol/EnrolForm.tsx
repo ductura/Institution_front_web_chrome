@@ -2,7 +2,7 @@
 
 // E-5 as the prototype has it: the seven states are inline (no dialogs), the
 // code can arrive in ?kod (R-10) and the field takes the focus (R-17).
-import { Button, CodeField } from "@ductura/ui";
+import { Button, Card, TextField } from "@ductura/ui";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { courseHref } from "./course-read.ts";
@@ -10,6 +10,7 @@ import { enroll, type EnrollResult } from "./enroll.ts";
 import { studentHostHr as t } from "../i18n/messages.hr.ts";
 
 import { CODE_MAX } from "./code";
+import fields from "../../shared/form/form-fields.module.css";
 import styles from "./Enrol.module.css";
 import { enrolText } from "./messages.hr";
 import { codeFromQuery, enrolErrorPlace } from "./model";
@@ -52,35 +53,40 @@ export default function EnrolForm({ signInHref, navigate }: {
     setSending(false);
   }
 
+  // The page frame holds the h1; the form and every state after it sit in one card (DIZ-OBRASCI).
   if (result?.kind === "enrolled") {
-    return <section className={styles.card}><p className={styles.meta} role="status">{e.opening}</p></section>;
+    return <Card level={2} title={enrolText.cardTitle}><p className={styles.meta} role="status">{e.opening}</p></Card>;
   }
   const courseId = result && "courseId" in result ? result.courseId : null;
-  // PD-5: the card is only the sentence and the button; the page frame holds the heading (wave 4).
+  // PD-5: the card is only the sentence and the button.
   if (result?.kind === "alreadyEnrolled" && courseId) {
     return (
-      <section className={styles.card}>
-        <p className={styles.note} role="status">{enrolText.alreadyEnrolled}</p>
-        <Button onClick={() => navigate(courseHref(courseId))}>{enrolText.openAssignment}</Button>
-      </section>
+      <Card level={2} title={enrolText.cardTitle}>
+        <div className={styles.stack}>
+          <p className={styles.note} role="status">{enrolText.alreadyEnrolled}</p>
+          <div className={fields.actions}><Button onClick={() => navigate(courseHref(courseId))}>{enrolText.openAssignment}</Button></div>
+        </div>
+      </Card>
     );
   }
   // PD-6: enrolled, but no open assignment yet.
   if (result?.kind === "noAssignment") {
     return (
-      <section className={styles.card}>
-        <p className={styles.note} role="status">{enrolText.noAssignment}</p>
-        <Button tone="secondary" onClick={() => { setResult(null); setCode(""); }}>{enrolText.another}</Button>
-      </section>
+      <Card level={2} title={enrolText.cardTitle}>
+        <div className={styles.stack}>
+          <p className={styles.note} role="status">{enrolText.noAssignment}</p>
+          <div className={fields.actions}><Button tone="secondary" onClick={() => { setResult(null); setCode(""); }}>{enrolText.another}</Button></div>
+        </div>
+      </Card>
     );
   }
   const error = enrolErrorPlace(result);
   return (
-    <section className={styles.card} aria-busy={sending || undefined}>
-      <form ref={form} className={styles.form} onSubmit={submit} noValidate>
-        <CodeField
+    <Card level={2} title={enrolText.cardTitle}>
+      <form ref={form} className={`${styles.form} ${fields.fields}`} aria-busy={sending || undefined} onSubmit={submit} noValidate>
+        <p className={styles.meta}>{e.hint}</p>
+        <TextField
           label={e.label}
-          hint={e.hint}
           error={error.field ?? undefined}
           busy={sending}
           autoComplete="off"
@@ -90,16 +96,16 @@ export default function EnrolForm({ signInHref, navigate }: {
           placeholder="KOD-KOLEGIJA"
           value={code}
           onChange={(event) => setCode(event.target.value)}
-          action={(
-            <Button type="submit" busy={sending} disabled={!sending && !code.trim()}>
-              {sending ? e.sending : e.submit}
-            </Button>
-          )}
         />
         {sending ? <p className={styles.meta} role="status">{enrolText.sendingStatus}</p> : null}
         {error.form === null ? null : <p className={styles.error} role="alert">{error.form}</p>}
         {result?.kind === "signedOut" ? <p><a href={signInHref}>{t.student.signIn}</a></p> : null}
+        <div className={fields.actions}>
+          <Button type="submit" busy={sending}>{sending ? e.sending : e.submit}</Button>
+        </div>
       </form>
-    </section>
+    </Card>
   );
 }
+
+

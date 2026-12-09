@@ -62,8 +62,8 @@ describe("design tokens (paper and graphite palette, owner decision of 28 Oct 20
   });
 
   // Light shell and white sheet: paper and graphite of D-188. Gold #b49a63 is
-  // under 3:1 on paper (2.4 to 2.6), so on light surfaces gold text, marks and
-  // focus are the darker gold #806529 (4.6:1 or more).
+  // under 3:1 on paper (2.4 to 2.6), so on light surfaces gold text and marks are
+  // the darker gold #806529 (4.6:1 or more).
   it("takes paper, graphite and the dark gold for the light scopes", () => {
     const shell = rule(LIGHT);
     expect(token(shell, "--ground")).toBe("#f3f2ee");
@@ -232,7 +232,8 @@ describe("contrast of the semantic tokens (FE-D2)", () => {
           for (const fg of ["--ink", "--ink-2", "--ink-3", "--accent", "--error"]) {
             expect(pass(where, fg, bg, 4.5, v)).toEqual([where, fg, bg, true]);
           }
-          for (const fg of ["--accent", "--field-rule", "--link-rule"]) {
+          // --focus-ring is var(--ink-2); the ring colour it resolves to is checked at 3:1 here.
+          for (const fg of ["--ink-2", "--field-rule", "--link-rule"]) {
             expect(pass(where, fg, bg, 3, v)).toEqual([where, fg, bg, true]);
           }
         }
@@ -249,7 +250,7 @@ describe("contrast of the semantic tokens (FE-D2)", () => {
           for (const fg of ["--ink", "--ink-2", "--ink-3", "--accent"]) {
             expect(pass(where, fg, bg, 4.5, v)).toEqual([where, fg, bg, true]);
           }
-          for (const fg of ["--field-rule", "--link-rule"]) {
+          for (const fg of ["--ink-2", "--field-rule", "--link-rule"]) {
             expect(pass(where, fg, bg, 3, v)).toEqual([where, fg, bg, true]);
           }
         }
@@ -258,11 +259,15 @@ describe("contrast of the semantic tokens (FE-D2)", () => {
       });
     }
 
-    it("draws the focus ring in the theme's primary", () => {
-      expect(CSS).toMatch(/outline: var\(--focus-width\) solid var\(--accent\);/);
-      // The landing's ring (#960): 3 px, 4 px away; never thinner than 2 px.
-      expect(token(rule(":root"), "--focus-width")).toBe("3px");
-      expect(token(rule(":root"), "--focus-offset")).toBe("4px");
+    it("draws the focus ring as a thin neutral line, never gold", () => {
+      expect(CSS).toMatch(/outline: var\(--focus-width\) solid var\(--focus-ring\);/);
+      expect(CSS).not.toMatch(/:focus-visible \{\s*outline:[^;]*var\(--accent\)/);
+      expect(token(rule(":root"), "--focus-ring")).toBe("var(--ink-2)");
+      // The writing surface keeps a visible focus: the same thin neutral line.
+      expect(CSS).toMatch(/\.editor-surface \.ProseMirror:focus-visible \{\s*outline: var\(--focus-width\) solid var\(--focus-ring\);/);
+      // A thin ring, 2 px wide and 2 px away; never thinner than 2 px.
+      expect(token(rule(":root"), "--focus-width")).toBe("2px");
+      expect(token(rule(":root"), "--focus-offset")).toBe("2px");
     });
   });
 

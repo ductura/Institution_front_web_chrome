@@ -5,6 +5,8 @@ import styles from "./PageFrame.module.css";
 export type PageFrameProps = {
   /** The page's one h1, centred like the home's hero (Daniel 4. 12.: "Naslov u sredini svugdje"). */
   title: ReactNode;
+  /** A small label above the title naming the page ("Privatnost"), when the title itself is a line of prose. */
+  eyebrow?: ReactNode;
   /** One muted line under the title. */
   lede?: ReactNode;
   /** The way back, above the title on the left ("Natrag na zadatke"). */
@@ -16,7 +18,7 @@ export type PageFrameProps = {
  * The student page frame (wave 1 of the unification): one 832 px column, the title in the home's
  * 30 px display face centred, an optional lede and back link, then the page's own content.
  */
-export function PageFrame({ title, lede, back, children }: PageFrameProps) {
+export function PageFrame({ title, eyebrow, lede, back, children }: PageFrameProps) {
   return (
     <div className={styles.frame}>
       {back ? (
@@ -25,6 +27,7 @@ export function PageFrame({ title, lede, back, children }: PageFrameProps) {
         </p>
       ) : null}
       <header className={styles.head}>
+        {eyebrow ? <p className={styles.eyebrow}>{eyebrow}</p> : null}
         <h1 className={styles.title}>{title}</h1>
         {lede ? <p className={styles.lede}>{lede}</p> : null}
       </header>
