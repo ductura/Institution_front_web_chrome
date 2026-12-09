@@ -1762,6 +1762,15 @@ const en = {
       signedOut: "The sign-in has ended.",
       notFound: "This work is not available to this account.",
     },
+    // ED-NASTAVNIK-UZIVO: the age of the shown text, counted from what this page received.
+    age: {
+      changed: "Last change {when} ago.",
+      sinceOpen: "The text has not changed since this view was opened ({when} ago).",
+      idle: "The student is not typing right now.",
+      lessThanMinute: "less than a minute",
+      minutes: "{n} min",
+      hours: "{n} h",
+    },
   },
   // DAN-86 step 2c: the teacher's comment on a marked passage of the live view
   // (design pregled-radova-v2 "Novi komentar"; B-10, BACKEND 4.11).

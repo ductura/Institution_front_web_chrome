@@ -33,6 +33,8 @@ export function useTableHost(editor: Editor | null, schemaVersion: number | unde
     const onPaste = (event: Event) => {
       const data = (event as ClipboardEvent).clipboardData;
       if (!data || !available.current || editor.isDestroyed) return;
+      // A paste into a cell is text for that cell (the grid takes plain text), not a new table block.
+      if (event.target instanceof Element && event.target.closest('[data-atom="table"] td, [data-atom="table"] th')) return;
       const rows = parsePastedTable(data.getData("text/html") || "", data.getData("text/plain") || "");
       if (!rows || !validBlockAtom("table", { stripes: false, landscape: false, rows, header: false })) return;
       event.preventDefault();

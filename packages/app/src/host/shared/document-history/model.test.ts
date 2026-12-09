@@ -23,6 +23,13 @@ describe("document history (WEB-1802)", () => {
     expect(text.claimBadge).toBe("tvrdnja iz datoteke");
   });
 
+  it("writes the import time on the Zagreb clock like the versions, never in UTC (ED-PANEL-POVIJEST)", () => {
+    const view = historyView({ kind: "ready", imports: [{ ...FAKE_IMPORTS[0]!, importedAt: "2026-11-10T09:30:00Z" }] });
+    if (view.kind !== "ready") throw new Error("expected ready");
+    expect(view.rows[0]!.heading).toBe(text.importedAt("10. studenoga 2026. u 10:30"));
+    expect(view.rows[0]!.heading).not.toContain("UTC");
+  });
+
   it("skips absent or invalid claims and keeps the import itself", () => {
     expect(claimLines({ creator: "", revisions: -1 })).toEqual([]);
     const view = historyView({ kind: "ready", imports: [{ ...FAKE_IMPORTS[1]!, claims: {} }] });

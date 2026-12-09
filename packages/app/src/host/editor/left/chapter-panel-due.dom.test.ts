@@ -6,7 +6,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { requestChapterMenu } from "./chapter-menu-event";
-import { ChapterPanel, dueDraftFor } from "./ChapterPanel";
+import { besideRail, ChapterPanel, dueDraftFor } from "./ChapterPanel";
 import { leftHr as t } from "./messages.hr";
 
 const KEY = "k-metode";
@@ -131,5 +131,14 @@ describe("the unsaved deadline (review thread)", () => {
     expect(dueDraftFor(draft, "k-uvod")).toBe("2027-03-01");
     expect(dueDraftFor(draft, KEY)).toBeNull();
     expect(dueDraftFor(null, KEY)).toBeNull();
+  });
+});
+
+describe("where the chapter sheet stands (ED-PANEL-RADNJE)", () => {
+  it("starts 8 px right of the panel, its top on the row, and stays on the row without a panel", () => {
+    const row = { left: 260, right: 280, top: 700, bottom: 720 };
+    // The Popover puts the sheet 6 px under `bottom`: so its top lands on the row's top.
+    expect(besideRail(row, 288)).toEqual({ left: 296, right: 296, top: 700, bottom: 694 });
+    expect(besideRail(row, null)).toBe(row);
   });
 });
