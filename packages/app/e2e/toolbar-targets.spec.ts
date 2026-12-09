@@ -175,7 +175,7 @@ test("Pomoć folded into Više opens its own menu under Više, and its items wor
   await expect(helpTool).toHaveAttribute("data-folded", "");
   await more.click();
   // Named like on the bar, a menu of its own (no "▾" of the bar's button).
-  await page.getByRole("menu", { name: "Više", exact: true }).getByRole("menuitem", { name: /^Pomoć›?$/u }).click();
+  await page.getByRole("menu", { name: "Više", exact: true }).getByRole("menuitem", { name: /^Pomoć(\s*›)?$/u }).click();
   const help = page.getByRole("menu", { name: "Pomoć", exact: true });
   await expect(help).toBeVisible();
   await expect(help.getByRole("menuitem").first()).toBeFocused();
