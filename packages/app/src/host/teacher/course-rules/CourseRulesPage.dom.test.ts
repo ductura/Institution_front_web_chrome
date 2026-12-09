@@ -59,7 +59,8 @@ describe("course rules form", () => {
   it("starts empty with no defaults and adds and removes elements and grades", async () => {
     const page = await open({ kind: "ready", rules: null });
     expect(page.host.textContent).toContain(t.noRules);
-    expect(page.host.querySelectorAll("fieldset .card")).toHaveLength(0);
+    // No element group before one is added (each element is a titled group inside the elements card).
+    expect(page.host.textContent).not.toContain(t.elements.legend(1));
     await page.click(t.elements.add);
     await page.click(t.elements.add);
     expect(page.input(t.elements.name(2)).value).toBe("");

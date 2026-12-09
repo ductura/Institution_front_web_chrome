@@ -44,12 +44,12 @@ describe("NewAssignmentPage loading (SKP-10)", () => {
     expect(busy).not.toBeNull();
     expect(busy!.querySelector('[role="status"]')).not.toBeNull();
     expect(host.querySelector("ul, li, a[href*='zadatak/novi?'], [role='alert']")).toBeNull();
-    expect(host.querySelector("section")).toBeNull();
+    expect(host.querySelector('[role="radiogroup"], input')).toBeNull();
     expect(await violations(host)).toEqual([]);
 
     await act(async () => { release({ kind: "ready", courses: [{ id: "c1", name: "Izmišljeni kolegij", academicYear: "2026./2027.", aiPolicy: "partially_allowed" }] }); });
     expect(host.querySelector('[aria-busy="true"]')).toBeNull();
-    expect(host.querySelectorAll("li")).toHaveLength(1);
+    expect(host.querySelectorAll('[role="radiogroup"] input[type="radio"]')).toHaveLength(1);
     expect(host.textContent).toContain("Izmišljeni kolegij");
     expect(await violations(host)).toEqual([]);
   });

@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Checkbox, Select } from "@ductura/ui";
+import { Button, Card, Checkbox, Select } from "@ductura/ui";
 import { useState } from "react";
 
 import type { AnalysisCatalogue } from "../api/read";
@@ -42,8 +42,7 @@ export function ChooseAnalysis({ catalogue, dataset, onChoose, busy = false }: C
   const eligible = spec === undefined ? [] : eligibleColumns(dataset, spec);
   const options = catalogue.analyses.map((entry) => ({ value: entry.id, label: analysisTitles[entry.id].title }));
   return (
-    <section aria-labelledby="choose-heading">
-      <h2 id="choose-heading">{t.heading}</h2>
+    <Card title={t.heading} level={2}>
       <Select label={t.analysis} placeholder={t.analysisPlaceholder} options={options} value={analysisId}
         hint={analysisId === "" ? undefined : analysisTitles[analysisId].note}
         onChange={(event) => {
@@ -65,6 +64,6 @@ export function ChooseAnalysis({ catalogue, dataset, onChoose, busy = false }: C
       <Button disabled={!built.ok || busy} busy={busy} aria-describedby={reason === null ? undefined : "choose-reason"}
         onClick={() => { if (built.ok) onChoose(built.request); }}>{t.submit}</Button>
       {reason !== null && <p id="choose-reason" role="status">{reason}</p>}
-    </section>
+    </Card>
   );
 }

@@ -8,6 +8,7 @@ import { readSession } from "../../../../../src/client/api.ts";
 import { appHref } from "../../../../../src/components/shell/nav.ts";
 
 import { useHost } from "../../../src/host/context";
+import fields from "../../../src/host/shared/form/form-fields.module.css";
 import { unavailableNotificationSettings, useLocale, type NotificationSettingsPort } from "../../../src/i18n";
 import { NotificationSettingsForm } from "../../../src/host/shell/notifications/NotificationSettingsForm";
 
@@ -71,7 +72,7 @@ export function ProfileSettings({ notifications = unavailableNotificationSetting
       <PageFrame title={p.title} lede={p.intro}>
 
         <Card level={2} title={p.language.heading}>
-          <form onSubmit={(event) => void saveLanguage(event)}>
+          <form className={fields.fields} onSubmit={(event) => void saveLanguage(event)}>
             <Select
               label={p.language.label}
               hint={p.language.hint}
@@ -84,7 +85,9 @@ export function ProfileSettings({ notifications = unavailableNotificationSetting
                 }
               }}
             />
-            <Button type="submit" busy={saving}>{saving ? p.language.saving : p.language.save}</Button>
+            <div className={fields.actions}>
+              <Button type="submit" busy={saving}>{saving ? p.language.saving : p.language.save}</Button>
+            </div>
             {statusLine(languageStatus, p.language.saved)}
             {server === "failed" && languageStatus === null ? <p role="status">{p.language.loadFailed}</p> : null}
           </form>
@@ -114,3 +117,4 @@ export function ProfileSettings({ notifications = unavailableNotificationSetting
     </section>
   );
 }
+

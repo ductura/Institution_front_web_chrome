@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Checkbox, DataTable, Select, Tag, type DataTableColumn } from "@ductura/ui";
+import { Button, Card, Checkbox, DataTable, Select, Tag, type DataTableColumn } from "@ductura/ui";
 import { useCallback, useEffect, useId, useState } from "react";
 
 import { messagesHr } from "@/lib/i18n/messages.hr";
@@ -88,8 +88,7 @@ function WorkTypeRules({ row, onPublished, onStale, onDenied }: {
   const messages = Object.values(errors);
   return (
     <>
-      <section className={styles.section} aria-labelledby={`${ids}-now`}>
-        <h2 id={`${ids}-now`}>{t.currentHeading}</h2>
+      <Card level={2} title={t.currentHeading}>
         {current === null ? <p>{t.noVersion}</p> : (
           <>
             <p className={styles.meta}>
@@ -105,11 +104,10 @@ function WorkTypeRules({ row, onPublished, onStale, onDenied }: {
             </dl>
           </>
         )}
-      </section>
+      </Card>
 
       {row.versions.length > 0 && (
-        <section className={styles.section} aria-labelledby={`${ids}-history`}>
-          <h2 id={`${ids}-history`}>{t.historyHeading}</h2>
+        <Card level={2} title={t.historyHeading}>
           <DataTable
             caption={t.historyLabel.replace("{workType}", workTypes[row.workType])}
             columns={historyColumns}
@@ -117,11 +115,10 @@ function WorkTypeRules({ row, onPublished, onStale, onDenied }: {
             rowKey={(v) => String(v.versionNo)}
             empty={t.noVersion}
           />
-        </section>
+        </Card>
       )}
 
-      <section className={styles.section} aria-labelledby={`${ids}-form`}>
-        <h2 id={`${ids}-form`}>{t.formHeading}</h2>
+      <Card level={2} title={t.formHeading}>
         <p>{t.formLead}</p>
         <div role="group" aria-label={t.formHeading} className={styles.form}>
           {messages.length > 0 && (
@@ -179,7 +176,7 @@ function WorkTypeRules({ row, onPublished, onStale, onDenied }: {
         )}
         {failure !== null && <p role="alert" className={styles.error}>{failure}</p>}
         {errors.form !== undefined && <p role="alert" className={styles.error}>{errors.form}</p>}
-      </section>
+      </Card>
     </>
   );
 }
@@ -199,19 +196,20 @@ export default function RulesPage() {
     return () => { active = false; };
   }, [attempt]);
 
-  if (read.kind === "loading") return <p role="status">{t.loading}</p>;
-  if (read.kind === "denied") return <p role="alert">{t.denied}</p>;
+  if (read.kind === "loading") return <Card level={2} title={t.title}><p role="status">{t.loading}</p></Card>;
+  if (read.kind === "denied") return <Card level={2} title={t.title}><p role="alert">{t.denied}</p></Card>;
   if (read.kind !== "ready") {
     return (
-      <div>
+      <Card level={2} title={t.title}>
         <p role="alert">{t.unavailable}</p>
         <Button onClick={() => { setRead({ kind: "loading" }); load(); }}>{t.retry}</Button>
-      </div>
+      </Card>
     );
   }
   const row = read.rules.find((r) => r.workType === workType) ?? { workType, versions: [] };
   return (
     <>
+      <Card level={2} title={t.title}>
       <p>{t.lead}</p>
       {notice !== null && <p role="status" className={styles.notice}>{notice}</p>}
       {staleNotice && <p role="alert" className={styles.notice}>{t.stale}</p>}
@@ -221,6 +219,7 @@ export default function RulesPage() {
         options={Object.entries(workTypes).map(([value, label]) => ({ value, label }))}
         onChange={(event) => { setWorkType(event.target.value as WorkType); setNotice(null); setStaleNotice(false); }}
       />
+      </Card>
       {/* keyed by the newest version, so a published or reloaded rule resets the form to the version in force */}
       <WorkTypeRules
         key={`${row.workType}:${currentOf(row)?.versionNo ?? 0}`}

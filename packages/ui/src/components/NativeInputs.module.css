@@ -13,7 +13,7 @@
   display: inline-flex; align-items: center; min-height: var(--target); padding: var(--space-1h) var(--space-4); box-sizing: border-box;
   font: inherit; font-weight: 600; color: var(--ink); background: var(--field); border: 1px solid var(--field-rule); border-radius: var(--radius-control); cursor: pointer;
 }
-.fileNative:focus-visible + .fileButton { outline: var(--focus-width) solid var(--accent); outline-offset: var(--focus-offset); }
+.fileNative:focus-visible + .fileButton { outline: var(--focus-width) solid var(--focus-ring); outline-offset: var(--focus-offset); }
 .fileNative[aria-invalid="true"] + .fileButton { border-color: var(--field-invalid, var(--error)); border-width: var(--field-invalid-width); }
 .fileNative:disabled + .fileButton { cursor: not-allowed; background: var(--well); color: var(--ink-3); border-color: var(--rule-2); }
 .fileStatus { min-width: 0; color: var(--ink-3); font-size: var(--fs-sm); overflow-wrap: anywhere; }

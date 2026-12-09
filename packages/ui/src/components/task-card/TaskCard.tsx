@@ -51,6 +51,10 @@ export type TaskCardProps = {
   heading?: { level: 2 | 3; id: string };
   /** The one line under the title: the state and the deadline, said once. */
   meta?: ReactNode;
+  /** The course, first on the line under the title (when the page does not already say it in a heading). */
+  course?: ReactNode;
+  /** The state (a tag or a word), last on the line, after the deadline in `meta`. */
+  state?: ReactNode;
   metaId?: string;
   /** The card's one link (`TaskCardLink`). */
   action?: ReactNode;
@@ -77,19 +81,26 @@ export type TaskCardProps = {
  * course hue, the deadline's leaf, the title in the reading serif with one line under it, one link with the
  * time left under it, and everything else behind a chevron.
  */
-export function TaskCard({ slot, leaf, title, heading, meta, metaId, action, time, details, detailsLabel, detailsId, tools, foot, as: Item = "div", marks }: TaskCardProps) {
+export function TaskCard({ slot, leaf, title, heading, meta, course, state, metaId, action, time, details, detailsLabel, detailsId, tools, foot, as: Item = "div", marks }: TaskCardProps) {
   const [open, setOpen] = useState(false);
+  // A part that is not given is not drawn and keeps no column: the card closes up around the parts it has.
+  const hasLine = Boolean(course || meta || state);
+  const hasTools = Boolean(details || tools);
+  const hasActions = Boolean(action || time);
   const Title = heading === undefined ? "span" : heading.level === 2 ? "h2" : "h3";
   return (
-    <Item {...marks} className={styles.card} data-slot={slot} data-u={leaf?.tone}>
-      <span className={styles.disc} aria-hidden="true">
-        {leaf ? <span className={styles.cal} data-tone={leaf.tone}><b>{leaf.day}</b><small>{leaf.month}</small></span> : null}
-      </span>
+    <Item {...marks} className={styles.card} data-slot={slot} data-u={leaf?.tone}
+      data-nl={leaf ? undefined : ""} data-nt={hasTools ? undefined : ""}>
+      {leaf ? (
+        <span className={styles.disc} aria-hidden="true">
+          <span className={styles.cal} data-tone={leaf.tone}><b>{leaf.day}</b><small>{leaf.month}</small></span>
+        </span>
+      ) : null}
       <div className={styles.body}>
         <Title className={styles.title} id={heading?.id}>{title}</Title>
-        {meta ? <span className={styles.when} id={metaId}>{meta}</span> : null}
+        {hasLine ? <span className={styles.when} id={metaId}>{course}{meta}{state}</span> : null}
       </div>
-      <span className={styles.tools}>
+      {hasTools ? <span className={styles.tools}>
         {details ? (
           <button type="button" className={styles.more} aria-expanded={open} aria-controls={detailsId}
             aria-label={detailsLabel} title={detailsLabel} onClick={() => setOpen((was) => !was)}>
@@ -97,11 +108,11 @@ export function TaskCard({ slot, leaf, title, heading, meta, metaId, action, tim
           </button>
         ) : null}
         {tools}
-      </span>
-      <span className={styles.actions}>
+      </span> : null}
+      {hasActions ? <span className={styles.actions}>
         {action}
         {time ? <Bar time={time} /> : null}
-      </span>
+      </span> : null}
       {open && details ? <div className={styles.details} id={detailsId} role="region" aria-label={detailsLabel}>{details}</div> : null}
       {foot ? <div className={styles.foot}>{foot}</div> : null}
     </Item>

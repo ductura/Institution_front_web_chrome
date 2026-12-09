@@ -6,6 +6,8 @@
 import { notFound } from "next/navigation";
 import { useCallback, useState, type ReactNode } from "react";
 
+import { Card, PageFrame } from "@ductura/ui";
+
 import { appHref } from "../../../../../../src/components/index.ts";
 import { assignmentIdOf } from "../../../../../../src/components/editor/EditorPage.read.ts";
 import { goToSignIn } from "../../../../../../src/client/api.ts";
@@ -28,14 +30,15 @@ export default function StudentInterviewPage({ assignmentId: raw, port = student
   const gone = useCallback(() => setMissing(true), []);
 
   if (work?.kind === "notFound" || missing) notFound();
-  const back = id === null ? null : <p><a href={appHref(base, `/rad/${encodeURIComponent(id)}`)}>{t.replay.backToWork}</a></p>;
+  const back = id === null ? undefined : { href: appHref(base, `/rad/${encodeURIComponent(id)}`), label: t.replay.backToWork };
+  const stateCard = (state: ReactNode) => <Card level={2} title={text.title}>{state}</Card>;
 
   let body: ReactNode;
-  if (work === null) body = <p role="status">{hostText.loading}</p>;
-  else if (work.kind === "invalid") body = <p role="status">{t.replay.invalid}</p>;
-  else if (work.kind === "notStarted") body = <p role="status">{text.notStarted}</p>;
+  if (work === null) body = stateCard(<p role="status">{hostText.loading}</p>);
+  else if (work.kind === "invalid") body = stateCard(<p role="status">{t.replay.invalid}</p>);
+  else if (work.kind === "notStarted") body = stateCard(<p role="status">{text.notStarted}</p>);
   // A work in progress (or one whose receipt could not be read): not an error of the student's.
-  else if (work.kind !== "document") body = <p role="status">{text.notSubmitted}</p>;
+  else if (work.kind !== "document") body = stateCard(<p role="status">{text.notSubmitted}</p>);
   else body = <StudentInterview port={port} documentId={work.documentId} onSignedOut={signedOut} onNotFound={gone} />;
-  return <div className="page"><h1>{text.pageTitle}</h1>{back}{body}</div>;
+  return <section className="page" data-role="student"><PageFrame title={text.pageTitle} back={back}>{body}</PageFrame></section>;
 }

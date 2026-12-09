@@ -1,7 +1,7 @@
 "use client";
 
-import { Button, Checkbox, DataTable, Select, TextField, type DataTableColumn } from "@ductura/ui";
-import { useCallback, useEffect, useId, useState } from "react";
+import { Button, Card, Checkbox, DataTable, Select, TextField, type DataTableColumn } from "@ductura/ui";
+import { useCallback, useEffect, useState } from "react";
 
 import { appHref } from "@/components/index";
 import { goToSignIn } from "@/client/api";
@@ -9,6 +9,7 @@ import { goToSignIn } from "@/client/api";
 import { DeniedState, LoadAlert } from "../../states/States";
 
 import { useHost } from "../../context";
+import fields from "../../shared/form/form-fields.module.css";
 import { workTemplateMessages as t } from "./messages.hr";
 import {
   MAX_SECTIONS, TITLE_FIELDS, WORK_TYPES, changed, checkDraft, draftOf, emptySection, isValid, isWorkType, move, withField,
@@ -27,28 +28,26 @@ const historyColumns: DataTableColumn<TemplateVersion>[] = [
 ];
 
 function Current({ version }: { version: TemplateVersion | null }) {
-  const id = useId();
-  if (version === null) return <section aria-labelledby={id}><h2 id={id}>{t.currentHeading}</h2><p>{t.noVersion}</p></section>;
+  if (version === null) return <Card level={2} title={t.currentHeading}><p className={fields.message}>{t.noVersion}</p></Card>;
   return (
-    <section aria-labelledby={id}>
-      <h2 id={id}>{t.currentHeading}</h2>
-      <p>{versionLine(version)}</p>
-      <h3>{t.titlePageHeading}</h3>
-      {version.titlePage.length === 0 ? <p>{t.titlePageNone}</p> : <ul>{version.titlePage.map((f) => <li key={f}>{t.titleFields[f]}</li>)}</ul>}
-      <h3>{t.sectionsHeading}</h3>
-      {version.sections.length === 0 ? <p>{t.noSections}</p> : (
-        <ol>{version.sections.map((s, i) => <li key={i}>{s.title}, {s.hint === "" ? t.noHint : s.hint}</li>)}</ol>
-      )}
-      <p>{t.citationHeading}: {t.citationStyle}</p>
-    </section>
+    <Card level={2} title={t.currentHeading}>
+      <div className={fields.fields}>
+        <p className={fields.message}>{versionLine(version)}</p>
+        <h3>{t.titlePageHeading}</h3>
+        {version.titlePage.length === 0 ? <p>{t.titlePageNone}</p> : <ul>{version.titlePage.map((f) => <li key={f}>{t.titleFields[f]}</li>)}</ul>}
+        <h3>{t.sectionsHeading}</h3>
+        {version.sections.length === 0 ? <p>{t.noSections}</p> : (
+          <ol>{version.sections.map((s, i) => <li key={i}>{s.title}, {s.hint === "" ? t.noHint : s.hint}</li>)}</ol>
+        )}
+        <p className={fields.message}>{t.citationHeading}: {t.citationStyle}</p>
+      </div>
+    </Card>
   );
 }
-
 /** The form for the next version, over the version in force; keyed by type and version, so a reload resets the form. */
 function TemplateForm({ workType, current, onSaved, onStale, onRefused }: {
   workType: WorkType; current: TemplateVersion | null; onSaved: (n: number) => void; onStale: () => void; onRefused: (kind: "signedOut" | "denied") => void;
 }) {
-  const id = useId();
   const [draft, setDraft] = useState<Draft>(() => draftOf(current));
   const [errors, setErrors] = useState<DraftErrors>({ rows: {} });
   const [busy, setBusy] = useState(false);
@@ -80,50 +79,63 @@ function TemplateForm({ workType, current, onSaved, onStale, onRefused }: {
   ];
   const last = draft.sections.length - 1;
   return (
-    <section aria-labelledby={`${id}-form`}>
-      <h2 id={`${id}-form`}>{t.formHeading}</h2>
-      <div role="group" aria-label={t.formHeading}>
+    <>
+      <div role="group" aria-label={t.formHeading} className={fields.fields}>
         {summary.length > 0 && (
           <div role="alert">
             <p>{t.errorSummary}</p>
             <ul>{[...new Set(summary)].map((m) => <li key={m}>{m}</li>)}</ul>
           </div>
         )}
-        <fieldset>
-          <legend>{t.titlePageHeading}</legend>
-          {TITLE_FIELDS.map((field) => (
-            <Checkbox key={field} label={t.titleFields[field]} checked={draft.titlePage.includes(field)}
-              onChange={(e) => edit({ ...draft, titlePage: withField(draft.titlePage, field, e.target.checked) })} />
-          ))}
-        </fieldset>
-        <h3>{t.sectionsHeading}</h3>
-        {draft.sections.length === 0 && <p>{t.noSections}</p>}
-        {draft.sections.map((s, i) => {
-          const row = errors.rows[s.key];
-          const n = String(i + 1);
-          return (
-            <fieldset key={s.key}>
-              <legend>{t.section.replace("{n}", n)}</legend>
-              <TextField label={t.sectionTitle} value={s.title} error={row?.title === undefined ? undefined : t.errors[row.title]} onChange={(e) => patch(s.key, { title: e.target.value })} />
-              <TextField label={t.sectionHint} hint={t.sectionHintHint} value={s.hint} error={row?.hint === undefined ? undefined : t.errors[row.hint]} onChange={(e) => patch(s.key, { hint: e.target.value })} />
-              <Button tone="quiet" disabled={i === 0} onClick={() => edit({ ...draft, sections: move(draft.sections, i, -1) })}>{t.moveUp.replace("{n}", n)}</Button>
-              <Button tone="quiet" disabled={i === last} onClick={() => edit({ ...draft, sections: move(draft.sections, i, 1) })}>{t.moveDown.replace("{n}", n)}</Button>
-              <Button tone="quiet" onClick={() => edit({ ...draft, sections: draft.sections.filter((x) => x.key !== s.key) })}>{t.remove.replace("{n}", n)}</Button>
-            </fieldset>
-          );
-        })}
-        <Button tone="secondary" disabled={draft.sections.length >= MAX_SECTIONS} onClick={() => edit({ ...draft, sections: [...draft.sections, emptySection()] })}>{t.add}</Button>
-        {draft.sections.length >= MAX_SECTIONS && <p>{t.maxReached}</p>}
-        <p>{t.citationHeading}: {t.citationStyle}</p>
-        <Button busy={busy} onClick={() => void save()}>{busy ? t.saving : t.save}</Button>
-        <Button tone="quiet" onClick={() => { setDraft(draftOf(current)); setErrors({ rows: {} }); setFailure(null); setHint(null); }}>{t.reset}</Button>
+        <Card level={2} title={t.titlePageHeading}>
+          <fieldset className={`${fields.group} ${fields.fields}`}>
+            <legend>{t.titlePageHeading}</legend>
+            {TITLE_FIELDS.map((field) => (
+              <Checkbox key={field} label={t.titleFields[field]} checked={draft.titlePage.includes(field)}
+                onChange={(e) => edit({ ...draft, titlePage: withField(draft.titlePage, field, e.target.checked) })} />
+            ))}
+          </fieldset>
+        </Card>
+        <Card level={2} title={t.sectionsHeading}>
+          <div className={fields.fields}>
+            {draft.sections.length === 0 && <p>{t.noSections}</p>}
+            {draft.sections.map((s, i) => {
+              const row = errors.rows[s.key];
+              const n = String(i + 1);
+              return (
+                <fieldset key={s.key} className={`${fields.subgroup} ${fields.fields}`}>
+                  <legend>{t.section.replace("{n}", n)}</legend>
+                  <TextField label={t.sectionTitle} value={s.title} error={row?.title === undefined ? undefined : t.errors[row.title]} onChange={(e) => patch(s.key, { title: e.target.value })} />
+                  <TextField label={t.sectionHint} hint={t.sectionHintHint} value={s.hint} error={row?.hint === undefined ? undefined : t.errors[row.hint]} onChange={(e) => patch(s.key, { hint: e.target.value })} />
+                  <div className={fields.actions}>
+                    <Button tone="quiet" disabled={i === 0} onClick={() => edit({ ...draft, sections: move(draft.sections, i, -1) })}>{t.moveUp.replace("{n}", n)}</Button>
+                    <Button tone="quiet" disabled={i === last} onClick={() => edit({ ...draft, sections: move(draft.sections, i, 1) })}>{t.moveDown.replace("{n}", n)}</Button>
+                    <Button tone="quiet" onClick={() => edit({ ...draft, sections: draft.sections.filter((x) => x.key !== s.key) })}>{t.remove.replace("{n}", n)}</Button>
+                  </div>
+                </fieldset>
+              );
+            })}
+            <div className={fields.actions}>
+              <Button tone="secondary" disabled={draft.sections.length >= MAX_SECTIONS} onClick={() => edit({ ...draft, sections: [...draft.sections, emptySection()] })}>{t.add}</Button>
+            </div>
+            {draft.sections.length >= MAX_SECTIONS && <p className={fields.message}>{t.maxReached}</p>}
+          </div>
+        </Card>
+        <Card level={2} title={t.formHeading}>
+          <div className={fields.fields}>
+            <p className={fields.message}>{t.citationHeading}: {t.citationStyle}</p>
+            <div className={fields.actions}>
+              <Button busy={busy} onClick={() => void save()}>{busy ? t.saving : t.save}</Button>
+              <Button tone="quiet" onClick={() => { setDraft(draftOf(current)); setErrors({ rows: {} }); setFailure(null); setHint(null); }}>{t.reset}</Button>
+            </div>
+            {hint !== null && <p role="status" className={fields.message}>{hint}</p>}
+            {failure !== null && <LoadAlert body={failure} />}
+          </div>
+        </Card>
       </div>
-      {hint !== null && <p role="status">{hint}</p>}
-      {failure !== null && <LoadAlert body={failure} />}
-    </section>
+    </>
   );
 }
-
 /** The template of one type of work: reads and saves over institution.work-template.get/.put; a 409 reloads the version in force. */
 function TypeEditor({ workType }: { workType: WorkType }) {
   const { base } = useHost();
@@ -142,7 +154,7 @@ function TypeEditor({ workType }: { workType: WorkType }) {
     if (read.kind === "signedOut") goToSignIn(appHref(base, "/ustanova/predlozak-rada"));
   }, [read, base]);
 
-  if (read.kind === "loading") return <p role="status">{t.loading}</p>;
+  if (read.kind === "loading") return <Card level={2} title={t.currentHeading}><p role="status">{t.loading}</p></Card>;
   // 401: only the redirect to the sign-in above, no text on the page (A3).
   if (read.kind === "signedOut") return null;
   if (read.kind === "denied") return <DeniedState title={t.deniedTitle} backLabel={t.backToOwn} backHref={appHref(base, "/ustanova")} />;
@@ -163,13 +175,12 @@ function TypeEditor({ workType }: { workType: WorkType }) {
         onRefused={(kind) => setRead({ kind })}
       />
       {read.versions.length > 0 && (
-        <section>
-          <h2>{t.historyHeading}</h2>
+        <Card level={2} title={t.historyHeading}>
           <DataTable
             caption={t.historyCaption} columns={historyColumns}
             rows={[...read.versions].sort((a, b) => b.version - a.version)} rowKey={(v) => String(v.version)} empty={t.noVersion}
           />
-        </section>
+        </Card>
       )}
     </>
   );
@@ -179,14 +190,16 @@ function TypeEditor({ workType }: { workType: WorkType }) {
 export default function WorkTemplatePage() {
   const [workType, setWorkType] = useState<WorkType>(WORK_TYPES[0]);
   return (
-    <>
+    <div className={fields.fields}>
       <p>{t.lead}</p>
-      <Select
-        label={t.workTypeLabel} value={workType}
-        options={WORK_TYPES.map((value) => ({ value, label: t.workTypes[value] }))}
-        onChange={(e) => { if (isWorkType(e.target.value)) setWorkType(e.target.value); }}
-      />
+      <Card level={2} title={t.chooseHeading}>
+        <Select
+          label={t.workTypeLabel} value={workType}
+          options={WORK_TYPES.map((value) => ({ value, label: t.workTypes[value] }))}
+          onChange={(e) => { if (isWorkType(e.target.value)) setWorkType(e.target.value); }}
+        />
+      </Card>
       <TypeEditor key={workType} workType={workType} />
-    </>
+    </div>
   );
 }

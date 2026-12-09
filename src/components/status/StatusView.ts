@@ -12,6 +12,7 @@ const t = messagesHr.statusPage;
 
 /** What the board shows: waiting for the first answer, no answer yet, or the last answer. */
 export type StatusPhase =
+  | { kind: "waiting" }
   | { kind: "loading" }
   | { kind: "error" }
   | { kind: "filled"; status: PublicStatus; stale: boolean };
@@ -41,6 +42,10 @@ export function summaryTone(status: PublicStatus): "ok" | "bad" | undefined {
 export default function StatusView({ phase, onRetry }: { phase: StatusPhase; onRetry: () => void }) {
   const retry = h("button", { type: "button", className: styles.retry, onClick: onRetry }, t.retry);
   const head = h("div", { className: styles.top }, h("h2", null, t.partsTitle));
+  // Server render, before the script runs: a plain sentence, not an endless "loading" that nothing will end.
+  if (phase.kind === "waiting") {
+    return h("section", { className: styles.panel }, head, h("div", { className: styles.body }, h("p", { className: styles.note }, t.waiting)));
+  }
   if (phase.kind === "loading") {
     return h(
       "section",

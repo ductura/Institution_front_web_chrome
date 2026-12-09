@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { Button, Notice, PracticeBadge } from "@ductura/ui";
+import { Notice, PageState, PracticeBadge } from "@ductura/ui";
 
 import { gradeSlot, readGrade, type GradeCall, type GradeRead } from "./contract";
 import { gradeMessages as text } from "./messages.hr";
@@ -38,14 +38,9 @@ export function GradeGate({ read, onRetry, children }: { read: GradeRead | null;
   const slot = gradeSlot(read);
   if (slot === "actions") return <>{children}</>;
   if (slot === "practice") return <PracticeNotice />;
-  if (slot === "waiting") return <p role="status">{text.checking}</p>;
+  if (slot === "waiting") return <PageState kind="loading" label={text.checking} lines={1} />;
   if (slot === "unavailable") {
-    return (
-      <div>
-        <p role="status">{text.unavailable}</p>
-        <Button tone="quiet" onClick={onRetry}>{text.retry}</Button>
-      </div>
-    );
+    return <PageState kind="error" text={text.unavailable} retryLabel={text.retry} onRetry={onRetry} />;
   }
   return null;
 }

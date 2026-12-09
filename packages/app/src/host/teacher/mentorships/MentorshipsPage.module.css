@@ -1,0 +1,3 @@
+/* The cards of N-16 one under the other, as the student's Moji zadaci. */
+.stack { display: grid; gap: var(--space-4); min-width: 0; }
+

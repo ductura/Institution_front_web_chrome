@@ -1,6 +1,7 @@
 "use client";
 
 import { Button, Card, PageFrame } from "@ductura/ui";
+import pageStyles from "../operator-page.module.css";
 import { useState } from "react";
 
 import { useHost } from "../../context";
@@ -29,7 +30,7 @@ export default function SecurityKeyPage() {
   }
 
   return (
-    <section className="page" data-role={role ?? undefined} data-e2="webauthn">
+    <section className={`page ${pageStyles.frame}`} data-role={role ?? undefined} data-e2="webauthn">
       <PageFrame title={t.title} lede={t.lead}>
         {busy !== null && <p role="status">{t.working}</p>}
         {shown !== null && <p role={shown.result.kind === "done" ? "status" : "alert"}>{text(shown.which, shown.result)}</p>}

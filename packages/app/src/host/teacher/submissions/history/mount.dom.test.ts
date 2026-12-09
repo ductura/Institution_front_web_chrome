@@ -48,7 +48,7 @@ describe("TeacherSubmissions with the history", () => {
     expect(text).toContain(historyText.title);
     expect(text).toContain(historyText.withdrawn);
     expect(text).toContain(`${historyText.submitted} ${historyText.afterDeadline}`);
-    expect(host.querySelectorAll(`section[aria-label] ul[aria-label='${historyText.caption}'] > li[data-event]`)).toHaveLength(3);
+    expect(host.querySelectorAll(`section[aria-labelledby] ul[aria-label='${historyText.caption}'] > li[data-event]`)).toHaveLength(3);
   });
 
   it("without the history port the screen is as before", async () => {

@@ -1,4 +1,4 @@
-import { ActionCard, Button, ListRow, ListRows, PageFrame, PageState, SectionPanel, StateTag } from "@ductura/ui";
+import { ActionCard, Button, EmptyState, ListRow, ListRows, PageFrame, PageState, SectionPanel, StateTag } from "@ductura/ui";
 import type { ReactNode } from "react";
 
 import type { CatalogState } from "./coverage";
@@ -128,5 +128,12 @@ export const rowSectionActionEntries = {
     greška: () => <PageState kind="error" text="Popis se nije učitao." retryLabel="Pokušaj ponovno" onRetry={none} />,
     puno: () => <PageState kind="loading" label="Učitavam…" lines={5} />,
     onemogućeno: () => <PageState kind="empty" text="Ovaj dio se otvara kad nastavnik objavi zadatak." />,
+  } satisfies Entry,
+  EmptyState: {
+    prazno: () => <EmptyState text="Još nemaš nijedan rad." />,
+    učitavanje: () => <EmptyState text="Radovi će se pojaviti čim ih nastavnik objavi." />,
+    greška: () => <EmptyState text="Ovdje još nema napomena." />,
+    puno: () => <EmptyState text="Još nemaš nijedan rad." action={<Button tone="secondary" onClick={none}>Upiši kolegij</Button>} />,
+    onemogućeno: () => <EmptyState text="Ovaj dio se otvara kad nastavnik objavi zadatak." />,
   } satisfies Entry,
 };

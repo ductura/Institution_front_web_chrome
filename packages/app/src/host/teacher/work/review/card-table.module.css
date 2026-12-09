@@ -9,6 +9,9 @@
 
 .card {
   min-width: 0;
+  padding: var(--space-3, 12px);
+  border-radius: var(--radius-control);
+  background: color-mix(in oklch, var(--ink) 5%, transparent);
 }
 
 .fields {
@@ -27,3 +30,4 @@
   margin: 0;
   overflow-wrap: anywhere;
 }
+

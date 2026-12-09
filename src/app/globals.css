@@ -92,9 +92,10 @@
   --shadow: 0 22px 80px #0003;
   /* Curtain behind a dialog or drawer. */
   --scrim: #0008;
-  /* Focus ring: 3 px in the primary, 4 px away (#960). */
-  --focus-width: 3px;
-  --focus-offset: 4px;
+  /* Focus ring: a thin neutral line (ink-2), never gold, the writing surface included. */
+  --focus-ring: var(--ink-2);
+  --focus-width: 2px;
+  --focus-offset: 2px;
   --lift: 0 1px 1px #0007, 0 12px 34px -10px #000a;
   --ff-ui: var(--font-ui), ui-sans-serif, system-ui, sans-serif;
   --ff-display: var(--font-display), Georgia, serif;
@@ -247,7 +248,7 @@ button {
 }
 
 :focus-visible {
-  outline: var(--focus-width) solid var(--accent);
+  outline: var(--focus-width) solid var(--focus-ring);
   outline-offset: var(--focus-offset);
   border-radius: var(--radius-sm);
 }
@@ -1079,11 +1080,10 @@ main:focus {
   line-height: 1.7;
 }
 
-/* The rule above drops the browser outline; keyboard focus must stay visible.
-   Browsers match :focus-visible on a text field after a mouse click too, so the
-   writer always sees where typing goes; that is intended, not a leak. */
+/* The rule above drops the browser outline; keyboard focus must stay visible (WCAG 2.4.7).
+   The writing surface gets the same thin neutral line as every other stop, never gold. */
 .editor-surface .ProseMirror:focus-visible {
-  outline: var(--focus-width) solid var(--accent);
+  outline: var(--focus-width) solid var(--focus-ring);
   outline-offset: var(--focus-offset);
   border-radius: var(--radius-sm);
 }

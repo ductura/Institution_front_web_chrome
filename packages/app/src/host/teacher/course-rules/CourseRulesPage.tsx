@@ -1,12 +1,13 @@
 "use client";
 
-import { Button, Select, TextArea, TextField } from "@ductura/ui";
+import { Button, Card, Select, TextArea, TextField } from "@ductura/ui";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { signInHref } from "@/client/api";
 import { appHref } from "@/components/shell/nav";
 import { formatDateTimeHr } from "@/lib/i18n/hr";
 import { useHost } from "../../context";
+import fields from "../../shared/form/form-fields.module.css";
 import { PageHead, TeacherPage, type TeacherRead } from "../shell/TeacherPage";
 import { courseRulesPort, type CourseRulesPort, type RulesRead, type RulesSave } from "./client";
 import { courseRulesMessages as t } from "./messages.hr";
@@ -39,12 +40,12 @@ export default function CourseRulesPage({ courseId, port = courseRulesPort }: { 
     read === null ? null : read.kind === "unavailable" ? { kind: "unavailable" } : { kind: "ready", value: read };
   return <TeacherPage title={t.title} lead={t.lead} loading={t.loading} read={teacherRead}
     retry={() => setAttempt((n) => n + 1)} unavailable={t.unavailable} retryLabel={t.retryRead}
-    ready={(loaded) => <section className="card">
+    ready={(loaded) => <>
       {loaded.kind === "forbidden" ? <p role="alert">{t.request.forbidden}</p>
         : loaded.kind === "missing" ? <p role="alert">{t.request.missing}</p>
         : <RulesForm courseId={courseId} loaded={loaded} port={port} showSignedOut={() => setRead({ kind: "signedOut" })} />}
       <p><a href={href("/nastavnik")}>{t.back}</a></p>
-    </section>} />;
+    </>} />;
 }
 
 const unitOptions = [{ value: "points", label: t.unit.points }, { value: "percent", label: t.unit.percent }];
@@ -105,18 +106,18 @@ function RulesForm({ courseId, loaded, port, showSignedOut }: {
   const takenGrades = new Set(draft.scale.map((b) => b.grade));
   const emptyAfterSave = outcome?.kind === "saved" && isEmptyBody(bodyOf(draftOf(outcome.rules)));
   const failed = outcome !== null && outcome.kind !== "saved";
-  return <form onSubmit={submit} noValidate>
-    {rules === null ? <p role="status">{t.noRules}</p>
-      : rules.enteredByRole !== null && <p>{t.enteredBy(rules.enteredByRole, rules.enteredAt === null ? null : formatDateTimeHr(rules.enteredAt))}</p>}
+  return <form onSubmit={submit} noValidate className={fields.fields}>
+    {rules === null ? <p role="status" className={fields.message}>{t.noRules}</p>
+      : rules.enteredByRole !== null && <p className={fields.message}>{t.enteredBy(rules.enteredByRole, rules.enteredAt === null ? null : formatDateTimeHr(rules.enteredAt))}</p>}
 
-    <fieldset disabled={busy}>
-      <legend><h2>{t.elements.heading}</h2></legend>
+    <Card level={2} title={t.elements.heading}><fieldset disabled={busy} className={`${fields.group} ${fields.fields}`}>
+      <legend>{t.elements.heading}</legend>
       <p>{t.elements.hint}</p>
       {draft.elements.length === 0 && <p role="status">{t.elements.empty}</p>}
       {draft.elements.map((e, i) => {
         const n = i + 1;
         const at = (field: string) => err("elements." + i + "." + field);
-        return <fieldset key={e.key} className="card">
+        return <fieldset key={e.key} className={`${fields.subgroup} ${fields.fields}`}>
           <legend>{t.elements.legend(n)}</legend>
           <TextField label={t.elements.name(n)} value={e.name} error={at("name")}
             onChange={(ev) => edit((d) => { d.elements[i]!.name = ev.target.value; })} />
@@ -132,66 +133,67 @@ function RulesForm({ courseId, loaded, port, showSignedOut }: {
             onChange={(ev) => edit((d) => { d.elements[i]!.week = ev.target.value; })} />
           <TextField type="date" label={t.elements.date(n)} value={e.date} error={at("date")}
             onChange={(ev) => edit((d) => { d.elements[i]!.date = ev.target.value; })} />
-          <div className="acts">
+          <div className={fields.actions}>
             <Button type="button" tone="secondary" size="small" aria-label={t.elements.remove(n)}
               onClick={() => edit((d) => { d.elements.splice(i, 1); })}>{t.elements.remove(n)}</Button>
           </div>
         </fieldset>;
       })}
       {err("elements") && <p role="alert">{err("elements")}</p>}
-      <div className="acts">
+      <div className={fields.actions}>
         <Button type="button" tone="secondary" disabled={draft.elements.length >= MAX_ELEMENTS}
           onClick={() => edit((d) => { d.elements.push(emptyElement()); })}>{t.elements.add}</Button>
       </div>
-    </fieldset>
+    </fieldset></Card>
 
-    <fieldset disabled={busy}>
-      <legend><h2>{t.passing.heading}</h2></legend>
+    <Card level={2} title={t.passing.heading}><fieldset disabled={busy} className={`${fields.group} ${fields.fields}`}>
+      <legend>{t.passing.heading}</legend>
       <TextField label={t.passing.threshold} inputMode="decimal" value={draft.passThreshold} error={err("passThreshold")}
         onChange={(ev) => edit((d) => { d.passThreshold = ev.target.value; })} />
       <Select label={t.passing.unit} placeholder={t.unit.placeholder} options={unitOptions} value={draft.passUnit} error={err("passUnit")}
         onChange={(ev) => edit((d) => { d.passUnit = ev.target.value as "" | Unit; })} />
-    </fieldset>
+    </fieldset></Card>
 
-    <fieldset disabled={busy}>
-      <legend><h2>{t.conditions.heading}</h2></legend>
+    <Card level={2} title={t.conditions.heading}><fieldset disabled={busy} className={`${fields.group} ${fields.fields}`}>
+      <legend>{t.conditions.heading}</legend>
       <TextArea label={t.conditions.signature} hint={t.conditions.hint} value={draft.signature} error={err("signature")}
         onChange={(ev) => edit((d) => { d.signature = ev.target.value; })} />
       <TextArea label={t.conditions.exam} hint={t.conditions.hint} value={draft.exam} error={err("exam")}
         onChange={(ev) => edit((d) => { d.exam = ev.target.value; })} />
       <TextArea label={t.conditions.validity} hint={t.conditions.hint} value={draft.validity} error={err("validity")}
         onChange={(ev) => edit((d) => { d.validity = ev.target.value; })} />
-    </fieldset>
+    </fieldset></Card>
 
-    <fieldset disabled={busy}>
-      <legend><h2>{t.scale.heading}</h2></legend>
+    <Card level={2} title={t.scale.heading}><fieldset disabled={busy} className={`${fields.group} ${fields.fields}`}>
+      <legend>{t.scale.heading}</legend>
       <p>{t.scale.hint}</p>
       {draft.scale.length === 0 && <p role="status">{t.scale.empty}</p>}
       {draft.scale.map((b, i) => {
         const n = i + 1;
-        return <div key={b.key} className="card">
+        return <fieldset key={b.key} className={`${fields.subgroup} ${fields.fields}`}>
+          <legend>{t.scale.grade(n)}</legend>
           <Select label={t.scale.grade(n)} placeholder={t.scale.gradeChoose} value={b.grade} error={err("scale." + i + ".grade")}
             options={GRADES.filter((g) => g === b.grade || !takenGrades.has(g)).map((g) => ({ value: g, label: t.scale.grades[g] }))}
             onChange={(ev) => edit((d) => { d.scale[i]!.grade = ev.target.value as typeof b.grade; })} />
           <TextField label={t.scale.minPoints(n)} inputMode="decimal" value={b.minPoints} error={err("scale." + i + ".minPoints")}
             onChange={(ev) => edit((d) => { d.scale[i]!.minPoints = ev.target.value; })} />
-          <div className="acts">
+          <div className={fields.actions}>
             <Button type="button" tone="secondary" size="small" aria-label={t.scale.remove(n)}
               onClick={() => edit((d) => { d.scale.splice(i, 1); })}>{t.scale.remove(n)}</Button>
           </div>
-        </div>;
+        </fieldset>;
       })}
       {err("scale") && <p role="alert">{err("scale")}</p>}
-      <div className="acts">
+      <div className={fields.actions}>
         <Button type="button" tone="secondary" disabled={draft.scale.length >= MAX_BANDS}
           onClick={() => edit((d) => { d.scale.push(emptyBand()); })}>{t.scale.add}</Button>
       </div>
-    </fieldset>
+    </fieldset></Card>
 
     {Object.keys(errors).length > 0 && <p role="alert">{t.fixFirst}</p>}
     {failed && <p role="alert">{t.request[outcome.kind as keyof typeof t.request]}</p>}
     {outcome?.kind === "saved" && <p role="status">{emptyAfterSave ? t.savedEmpty : t.saved}</p>}
-    <div className="acts">
+    <div className={fields.actions}>
       <Button type="submit" busy={busy} disabled={busy}>{busy ? t.saving : t.save}</Button>
     </div>
   </form>;

@@ -1964,7 +1964,6 @@ const en = {
     recorded: {
       heading: "What is recorded",
       changes: "Changes to the text of the document, so that it shows how the work came about.",
-      changesConditional: "Letter-by-letter view: conditional, legal opinion before the pilot",
       sources:
         "The source of every change: writing, pasting from another document or a suggestion from the AI assistant.",
       versions: "Versions you sent to your mentor or submitted.",
@@ -2030,6 +2029,7 @@ const en = {
     intro:
       "This page shows the results of checks Ductura runs itself, without any data about people or their work.",
     loading: "Loading check results.",
+    waiting: "The check results appear once the page has loaded. If they do not, turn on JavaScript or reload the page.",
     error: "Check results cannot be loaded right now. This does not mean the system is down.",
     retry: "Try again",
     allWorking: "All parts are working.",

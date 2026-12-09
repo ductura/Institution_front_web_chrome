@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
-import { Button, SegmentedControl } from "@ductura/ui";
+import { Button, Card, SegmentedControl } from "@ductura/ui";
 
 import { BULK_FORMATS, type BulkCall, type BulkFormat, type BulkLink } from "./contract";
 import { bulkText as t } from "./messages.hr";
@@ -103,8 +103,7 @@ export default function BulkDownload(
   const started = view?.kind === "ready" && current?.started === true;
   const status = busy ? t.requesting : view?.kind === "ready" ? (started ? t.started : t.ready) : view?.kind === "expired" ? t.expired : "";
   return (
-    <section aria-labelledby="bulk-download-h" className="sec-panel">
-      <h2 id="bulk-download-h" className={styles.title}>{t.title}</h2>
+    <Card level={2} title={t.title}>
       <p>{t.idle}</p>
       <div className={styles.formats}>
         <span>{t.formatLegend}</span>
@@ -124,6 +123,6 @@ export default function BulkDownload(
         <Button ref={buttonRef} onClick={() => void request()} disabled={busy}>{view?.kind === "expired" ? t.requestAgain : t.action}</Button>
       )}
       <p role="alert">{note ?? ""}</p>
-    </section>
+    </Card>
   );
 }

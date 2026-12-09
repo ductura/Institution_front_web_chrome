@@ -7,13 +7,15 @@ import { readMentorshipRequests } from "../../../../../../src/client/mentorship-
 import { type RequestsRead } from "../../../../../../src/components/teacher/MentorshipRequests";
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { messagesHr as t } from "../../../../../../locales/hr";
+import { Button, Card, PageFrame } from "@ductura/ui";
+import styles from "./MentorshipsPage.module.css";
 import { Fragment, useMemo, useState } from "react";
 import { useHost } from "../../context";
 import { useTeacherRead } from "../../pages";
 import { teacherShellHr } from "../shell/messages.hr";
+import { hostText } from "../../../text";
 import { RequestsCard } from "../n16/RequestsCard";
 import { WorksList } from "../n16/WorksList";
-import { TeacherPage } from "../shell/TeacherPage";
 import KeyDates from "../key-dates/KeyDates";
 import { keyDatesPort, type KeyDatesCall } from "../key-dates/contract";
 import { keyDatesMessages } from "../key-dates/messages.hr";
@@ -68,15 +70,33 @@ export default function MentorshipsPage({ requests = requestsCall, works = works
     return { kind: "ready", value: { asked, works: mentored.works } };
   });
   const mw = t.mentoredWorks;
+  const busy = read === null || read.kind === "signedOut";
   return (
-    <TeacherPage title={mw.title} lead={mw.lead} loading={teacherShellHr.loadingMentorships} read={read} retry={retry}
-      unavailable={mw.unavailable} retryLabel={mw.retry}
-      ready={(value) => (
+    <PageFrame title={mw.title} lede={mw.lead}>
+      <div className={styles.stack} aria-busy={busy ? "true" : undefined}>
+        {read === null || read.kind === "signedOut" ? <Card title={read === null ? teacherShellHr.loadingMentorships : hostText.signingIn} busy />
+          : read.kind === "notTeacher" ? <Card title={mw.title}><p role="status">{t.teacher.signedOut}</p></Card>
+          : read.kind === "unavailable" ? (
+            <Card title={mw.title}>
+              <p role="alert">{mw.unavailable}</p>
+              <div><Button onClick={retry}>{mw.retry}</Button></div>
+            </Card>
+          ) : ready(read.value)}
+      </div>
+    </PageFrame>
+  );
+
+  function ready(value: { asked: RequestsRead; works: MentoredWork[] }) {
+    return (
         <>
-          <WorksList works={value.works} base={base} />
-          <MyStudents works={value.works} call={overview} base={base} />
+          {/* One list of the works: "Moji studenti" (stage and turn); the plain list only stands in while it cannot be read. */}
+          {value.works.length === 0 ? (
+            <Card level={2} center title={mw.empty}><p className="note">{mw.emptyHint}</p></Card>
+          ) : <MyStudents works={value.works} call={overview} base={base} fallback={<WorksList works={value.works} base={base} />} />}
           {/* WEB-V19-DNEVNIK-MENTOR: the way into the practice journals of the mentored students. */}
-          <p><a href={appHref(base, "/nastavnik/mentorstva/dnevnik-prakse")} data-testid="practice-journal-link">{mentorJournalText.linkFromMentorships}</a></p>
+          <Card level={2} title={mentorJournalText.title}>
+            <p><a href={appHref(base, "/nastavnik/mentorstva/dnevnik-prakse")} data-testid="practice-journal-link">{mentorJournalText.linkFromMentorships}</a></p>
+          </Card>
           {/* WEB-NF6-RUNDA (MK-8): "Pregled runde" of each started work. */}
           {roundWorks(value.works).map((w) => (
             <RoundReview key={w.documentId} work={{ documentId: w.documentId, name: w.name, href: appHref(base, w.path) }} />
@@ -99,6 +119,6 @@ export default function MentorshipsPage({ requests = requestsCall, works = works
             </Fragment>
           ))}
         </>
-      )} />
-  );
+    );
+  }
 }

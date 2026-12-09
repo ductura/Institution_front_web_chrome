@@ -5,6 +5,7 @@ export { TaskCard, TaskCardLink, TaskCardList, TaskGroupHead, timeLeftOf, type T
 export { SectionPanel, type SectionPanelProps } from "./components/section-panel";
 export { PageFrame, type PageFrameProps } from "./components/page-frame";
 export { PageState, type PageStateProps } from "./components/page-state";
+export { EmptyState, type EmptyStateProps } from "./components/empty-state";
 export { ActionCard, type ActionCardMore, type ActionCardPrimary, type ActionCardProps } from "./components/action-card";
 export { Checkbox, type CheckboxProps } from "./components/Checkbox";
 export { CommandPalette, usePaletteShortcut, type CommandPaletteProps } from "./components/command-palette/CommandPalette";

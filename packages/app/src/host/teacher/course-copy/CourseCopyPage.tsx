@@ -11,7 +11,7 @@ import { formatDateTimeHr } from "@/lib/i18n/hr";
 import { useHost } from "../../context";
 import { leafOf } from "../../student/home/taskCard";
 import styles from "./course-copy.module.css";
-import { PageHead, TeacherPage, type TeacherRead } from "../shell/TeacherPage";
+import { TeacherFrame, TeacherPage, type TeacherRead } from "../shell/TeacherPage";
 import { courseCopyPort, type CopyDraft, type CopyResult, type CopySession, type CourseCopyPort } from "./client";
 import { courseCopyMessages as t } from "./messages.hr";
 import { courseCopyPath, DEFAULT_SHIFT_DAYS, MAX_SHIFT_DAYS, newAssignmentPath, parseShiftDays, shiftDeadline, targetsOf } from "./model";
@@ -48,10 +48,11 @@ export default function CourseCopyPage({ courseId, port = courseCopyPort }: { co
   const teacherRead: TeacherRead<TeacherCourse[]> | null =
     read?.kind === "ready" ? { kind: "ready", value: read.courses } : read?.kind === "signedOut" ? null : read;
   if (read?.kind === "signedOut") return <>
-    <PageHead title={t.title} lead={t.lead} />
-    <p role="status">{t.errors.signedOut} <a href={signIn}>{t.signIn}</a></p>
+    <TeacherFrame title={t.title} lead={t.lead}>
+      <p role="status">{t.errors.signedOut} <a href={signIn}>{t.signIn}</a></p>
+    </TeacherFrame>
   </>;
-  return <div className={styles.page}><TeacherPage title={t.title} lead={t.lead} loading={t.loading} read={teacherRead}
+  return <TeacherPage title={t.title} lead={t.lead} loading={t.loading} read={teacherRead}
     retry={() => setAttempt((n) => n + 1)} unavailable={t.unavailable} retryLabel={t.retryRead}
     ready={(courses) => {
       const source = courses.find((course) => course.id === courseId.toLowerCase());
@@ -62,7 +63,7 @@ export default function CourseCopyPage({ courseId, port = courseCopyPort }: { co
             showSignedOut={() => setRead({ kind: "signedOut" })} />}
         <p className={styles.back}><a href={href("/nastavnik")}>{t.back}</a></p>
       </section>;
-    }} /></div>;
+    }} />;
 }
 
 function CopyForm({ source, targets, session, port, href, showSignedOut }: {

@@ -168,3 +168,15 @@ describe("PR-11: SubmittedReceipt reads what the receipt stands for", () => {
     expect(lines()[1]).toBe(t.givenWordsUnknown);
   });
 });
+
+describe("the receipt of a work without a receipt", () => {
+  it("says it was not submitted, once", async () => {
+    const el = await render(screen({ read: { kind: "none" } as ReceiptRead }));
+    expect(el.textContent).toContain(t.empty);
+  });
+  it("adds no 'not submitted' message when the submission was withdrawn (the withdrawal notice speaks)", async () => {
+    const el = await render(screen({ read: { kind: "none" } as ReceiptRead, withdrawn: true }));
+    expect(el.textContent).not.toContain(t.empty);
+    expect(link(t.toWork).getAttribute("href")).toBe("/w");
+  });
+});
