@@ -1,8 +1,8 @@
-/* DIZ-POPR-TABLICE (d09, d12): the aggregate on tokens, like the other N-17 cards: a DataTable of the shares
-   by state of work, each with a bar drawn on the dark-theme tokens; no inline styles. */
+/* DIZ-POPR-TABLICE (d09, d12), DIZ-KARTICE-KOLEGIJ-ZBIRNO (Daniel 8. 12.): the aggregate on tokens, a task
+   card per state of work with its share as a bar on the dark-theme tokens in the card's action; no inline styles. */
 .note { color: var(--ink-2); }
 .table { min-width: 0; }
-.share { display: grid; grid-template-columns: minmax(6rem, 1fr) auto; align-items: center; gap: var(--space-2); min-width: 10rem; }
+.share { display: grid; grid-template-columns: minmax(4rem, 1fr) auto; align-items: center; gap: var(--space-2); min-width: 0; }
 /* A <progress> carries the share without an inline width. The track is a quiet rim on the card's own glass,
    the fill the accent token (the same pair as the assistant budget bar), so it reads in both themes. */
 .track {

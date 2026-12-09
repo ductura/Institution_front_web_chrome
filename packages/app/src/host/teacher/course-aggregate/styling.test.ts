@@ -7,9 +7,12 @@ describe("CourseAggregate styling (DIZ-POPR-TABLICE)", () => {
   const source = readFileSync(new URL("./CourseAggregate.tsx", import.meta.url), "utf8");
   const css = readFileSync(new URL("./course-aggregate.module.css", import.meta.url), "utf8");
 
-  it("uses a Card, a DataTable and the module classes, not style props", () => {
+  // DIZ-KARTICE-KOLEGIJ-ZBIRNO (Daniel 8. 12.): the measures are task cards in a list, not a table.
+  it("uses a Card, task cards in a list and the module classes, not style props", () => {
     expect(source).toContain("<Card level={2}");
-    expect(source).toContain("<DataTable");
+    expect(source).toContain("<TaskCardList");
+    expect(source).toContain("<TaskCard ");
+    expect(source).not.toContain("<DataTable");
     expect(source).not.toMatch(/style=\{\{/);
     for (const name of ["share", "track", "value"]) expect(css).toContain(`.${name} `);
   });

@@ -1,14 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Button, Card, DataTable, Tag, type DataTableColumn, type TagProps } from "@ductura/ui";
+import { Button, Card, TaskCard, TaskCardList } from "@ductura/ui";
 
 import { loadAggregate, type AggregateView, type CourseAggregatePort, type CourseAssignment, type MeasureKey, type MeasureView } from "./model";
 import { courseAggregateMessages as text } from "./messages.hr";
 import styles from "./course-aggregate.module.css";
 
-/** The tone of each measure's tag; the label always carries the meaning. */
-const TONES: Readonly<Record<MeasureKey, NonNullable<TagProps["tone"]>>> = { submitted: "accent", inProgress: "neutral", notStarted: "open" };
+/** The hue of each measure's card (Daniel 8. 12.: the task cards of "Moji zadaci"); the title carries the meaning. */
+const SLOTS: Readonly<Record<MeasureKey, number>> = { submitted: 2, inProgress: 0, notStarted: 4 };
 
 /**
  * The course aggregate (WEB-1706; M6.10, N-17): shares of a closed list of measures, no names and no
@@ -38,21 +38,14 @@ export default function CourseAggregate(
     return () => { active = false; };
   }, [courseId, assignments, port, attempt]);
 
-  const columns: readonly DataTableColumn<MeasureView>[] = [
-    { id: "measure", header: text.columnMeasure, rowHeader: true, cell: (m) => <Tag tone={TONES[m.key]}>{m.label}</Tag> },
-    {
-      id: "share", header: text.columnShare,
-      cell: (m) => (m.shown
-        ? (
-          <span className={styles.share}>
-            <progress className={styles.track} max={100} value={m.percent} aria-label={text.chartPart(m.label, m.percent)} />
-            <span className={styles.value}>{m.percent} %</span>
-          </span>
-        )
-        : <span className={styles.quiet}>{text.measureHidden}</span>),
-    },
-    { id: "students", header: text.columnStudents, cell: (m) => (m.shown ? text.countOf(m.count, view?.kind === "ready" ? view.students : 0) : text.measureSuppressedNote) },
-  ];
+  const share = (m: MeasureView) => (m.shown
+    ? (
+      <span className={styles.share}>
+        <progress className={styles.track} max={100} value={m.percent} aria-label={text.chartPart(m.label, m.percent)} />
+        <span className={styles.value}>{m.percent} %</span>
+      </span>
+    )
+    : <span className={styles.quiet}>{text.measureHidden}</span>);
 
   const retry =<Button onClick={() => setAttempt((n) => n + 1)}>{text.retry}</Button>;
 
@@ -75,8 +68,12 @@ export default function CourseAggregate(
             <p className={styles.note}>{text.note}</p>
             {view.practiceLeftOut > 0 ? <p className={styles.note}>{text.practiceLeftOut}</p> : null}
             <div data-chart="aggregate" aria-label={view.chartAlt} role="group" className={styles.table}>
-              <DataTable caption={text.chartTitle} columns={columns} rows={view.measures} rowKey={(m) => m.key}
-                empty={text.empty} />
+              <TaskCardList label={text.chartTitle}>
+                {view.measures.map((m) => (
+                  <TaskCard key={m.key} as="li" slot={SLOTS[m.key]} marks={{ "data-measure": m.key }} title={m.label}
+                    meta={m.shown ? text.countOf(m.count, view.students) : text.measureSuppressedNote} action={share(m)} />
+                ))}
+              </TaskCardList>
             </div>
           </>
         ) : null}
