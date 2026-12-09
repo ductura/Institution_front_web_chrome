@@ -10,7 +10,9 @@
  * and `key` (kind and the first 40 characters) is what "nije greška" keeps.
  */
 
-import { CITATION_MARK, wordCount, type ReviewBlock, type ReviewDoc } from "./model";
+import type { ReviewBlock, ReviewDoc } from "./model";
+// PERF-12: not from ./model, which imports the editor; the checks also run in a worker.
+import { CITATION_MARK, wordCount } from "./words";
 
 // ED-CIJELI D60: claim, term, abbr and trans are the prototype's review2 kinds that were missing.
 export const CHECK_IDS = ["hole", "num", "claim", "long", "colloq", "absolute", "first", "passive", "term", "abbr", "trans", "short", "fix", "ref", "str"] as const;
