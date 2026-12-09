@@ -21,6 +21,7 @@ import type { MigrationOperations } from "./migration-contract-types.generated";
 import { matchesSchema, type Schema } from "./schema-check";
 import { forgetPersonOnDevice } from "./device-forget";
 import { forgetTabData } from "./tab-data";
+import { markSignOutIncomplete } from "./signout-incomplete";
 
 // A binary answer (a file download) names only its description and headers; with no content schema the body
 // is read as no JSON at all, exactly as before (WEB-2004A).
@@ -686,13 +687,14 @@ export const SIGNED_OUT_FALLBACK_HREF = "/";
  * QA-ODJAVA: the native follow-up redirects to the provider's logout, another origin. Where the page policy's
  * form-action does not name that origin, the browser refuses the redirect and the page stays on "Odjava…",
  * though the session has already ended. Only then does the page leave, once, for SIGNED_OUT_FALLBACK_HREF,
- * and it says why in the console. A slow but working provider logout is never cut short: there is no timer.
+ * and it says why in the console and, with a mark (./signout-incomplete), on the public home. A slow but working provider logout is never cut short: there is no timer.
  * The policy itself stays as it is. A document without events (no browser) arms nothing.
  */
 export function leaveIfFollowRefused(
   doc: Partial<Pick<Document, "addEventListener">>,
   leave: (href: string) => void = leaveFor,
   warn: (message: string) => void = (message) => console.warn(message),
+  mark: () => void = markSignOutIncomplete,
 ): void {
   if (doc.addEventListener === undefined) return;
   let left = false;
@@ -700,6 +702,7 @@ export function leaveIfFollowRefused(
     if ((event as SecurityPolicyViolationEvent).effectiveDirective !== "form-action" || left) return;
     left = true;
     warn("Sign-out: the page policy (form-action) refused the redirect to the sign-in provider's logout; leaving for the public home.");
+    mark();
     leave(SIGNED_OUT_FALLBACK_HREF);
   });
 }
