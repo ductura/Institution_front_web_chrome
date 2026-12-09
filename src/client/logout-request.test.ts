@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { LOGOUT_ALL_PATH, LOGOUT_PATH, logoutAllPath, logoutPath } from "./api";
 import { LOGOUT_TIMEOUT_MS } from "./logout-hold";
-import { browserSignOutDeps, followLogoutNatively, forgetAfterLogout, postLogout, postLogoutAll, signOutHere, type SignOutDeps } from "./logout-request";
+import { browserSignOutDeps, followLogoutNatively, forgetAfterLogout, forgetOnDevice, postLogout, postLogoutAll, signOutHere, type SignOutDeps } from "./logout-request";
 import { CURRENT_KEY, ENDED_KEY, hasEnded, type CookieJar, type MarkStore } from "./session-marks";
 
 // DAN-99: the shell's sign-out is the editor's request. F-285: it ends the
@@ -234,6 +234,22 @@ describe("followLogoutNatively", () => {
     followLogoutNatively();
     expect([...kept.keys()]).toEqual(["other"]);
   });
+
+  it("SIG-ODJAVA-WEB: clears the person's ductura keys of both storages before the form goes, display settings stay", () => {
+    const keys = (entries: string[]) => {
+      const data = new Map(entries.map((k) => [k, "x"]));
+      return { data, key: (i: number) => [...data.keys()][i] ?? null, removeItem: (k: string) => void data.delete(k), get length() { return data.size; } };
+    };
+    const local = keys(["ductura.draft-notes.rad-1", "ductura.pins.v1.student.abc", "ductura.theme", "ductus-session-current"]);
+    const tab = keys(["ductura.predaja.rad-1", "ductura.draft-plan-unsaved"]);
+    vi.stubGlobal("localStorage", local);
+    vi.stubGlobal("sessionStorage", tab);
+    let atSubmit: string[] = [];
+    const createElement = () => ({ submit: () => { atSubmit = [...local.data.keys(), ...tab.data.keys()]; } });
+    vi.stubGlobal("document", { body: { append: () => undefined }, createElement });
+    followLogoutNatively();
+    expect(atSubmit).toEqual(["ductura.theme", "ductus-session-current"]);
+  });
 });
 
 describe("logoutPath (WEB-39)", () => {
@@ -323,6 +339,15 @@ describe("logoutAllPath (OPE-30)", () => {
 });
 
 describe("forgetAfterLogout: the pins leave on every confirmed sign-out", () => {
+  it("by default clears the pins and the rest of the person's keys, as the shell's sign-outs do (SIG-ODJAVA-WEB)", () => {
+    const data = new Map([["ductura.pins.v1.student.abc", "x"], ["ductura.writing-help.rad-1", "x"], ["ductura.theme", "x"]]);
+    vi.stubGlobal("localStorage", { key: (i: number) => [...data.keys()][i] ?? null, removeItem: (k: string) => void data.delete(k), get length() { return data.size; } });
+    vi.stubGlobal("sessionStorage", null);
+    forgetAfterLogout();
+    expect([...data.keys()]).toEqual(["ductura.theme"]);
+    expect(browserSignOutDeps().forget).toBe(forgetOnDevice);
+  });
+
   it("clears through the given function and never throws", () => {
     const forget = vi.fn();
     forgetAfterLogout(forget);

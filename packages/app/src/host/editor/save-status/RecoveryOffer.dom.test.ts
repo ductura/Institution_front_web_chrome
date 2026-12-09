@@ -6,7 +6,7 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const copies = vi.hoisted(() => ({ list: [] as { key: string; copy: { assignmentId: string; at: number; text: string | null } }[] }));
+const copies = vi.hoisted(() => ({ scope: "s-1", list: [] as { key: string; copy: { assignmentId: string; at: number; text: string | null } }[] }));
 
 vi.mock("@/components/editor/EditorPage.scope", () => ({
   readJournalScope: async () => ({ kind: "scope", scope: "s-1", session: { tag: "t-1", at: 1 } }),
@@ -16,7 +16,8 @@ vi.mock("@/components/shell/SessionObserver", () => ({ default: () => null }));
 vi.mock("@/client/session-marks", async (real) => ({ ...(await real<object>()), hasEnded: () => false }));
 vi.mock("./recovery", () => ({
   copyStorage: () => ({}) as Storage,
-  hasExitCopies: () => copies.list.length > 0,
+  dropExpiredExitCopies: () => copies.list.length,
+  hasExitCopies: (_store: Storage, scope: string) => scope === copies.scope && copies.list.length > 0,
   readExitCopies: () => copies.list,
 }));
 
@@ -26,7 +27,7 @@ import { RecoveryOffer } from "./RecoveryOffer";
 
 describe("RecoveryOffer", () => {
   let root: Root | undefined;
-  afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; copies.list = []; });
+  afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; copies.list = []; copies.scope = "s-1"; });
 
   const mount = async () => {
     const host = document.createElement("div");
@@ -42,6 +43,13 @@ describe("RecoveryOffer", () => {
     expect(region(host)?.getAttribute("role")).toBe("status");
     expect(region(host)?.textContent).toBe("");
     expect(region(host)?.className).toBe("");
+  });
+
+  it("SIG-ODJAVA-WEB: offers nothing when the device keeps copies only for another journal scope", async () => {
+    copies.list = [{ key: "k-1", copy: { assignmentId: "a-1", at: Date.UTC(2026, 10, 25, 9), text: "Izmišljeni tekst." } }];
+    copies.scope = "s-2";
+    const host = await mount();
+    expect(region(host)?.textContent).toBe("");
   });
 
   it("fills the same region with the offer, and empties it again when hidden", async () => {
