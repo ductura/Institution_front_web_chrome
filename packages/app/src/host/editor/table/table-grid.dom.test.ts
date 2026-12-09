@@ -161,6 +161,57 @@ describe("table cells are edited in place (ED-TABLICA-UREDI)", () => {
     expect(editor!.view.dom.querySelector("table")!.hasAttribute("role")).toBe(false);
   });
 
+  it("writes typing into the document at once, so autosave sees it before the blur", async () => {
+    await render();
+    let updates = 0;
+    editor!.on("update", () => { updates += 1; });
+    const cell = cellAt(1, 1);
+    await act(async () => { cell.focus(); cell.textContent = "99"; cell.dispatchEvent(new Event("input", { bubbles: true })); });
+    expect(rowsNow()[1]![1]).toBe("99");
+    expect(updates).toBeGreaterThan(0);
+  });
+
+  it("acts on the table with the focused cell, not on an older block selection of another table", async () => {
+    const second = { ...OLD_TABLE, attrs: { ...OLD_TABLE.attrs, nodeId: "aaaaaaaa-aaaa-4aaa-8aaa-000000000008", rows: [["A", "B"], ["C", "D"]] } };
+    await render();
+    editor!.commands.insertContentAt(editor!.state.doc.content.size, second);
+    const { NodeSelection } = await import("@tiptap/pm/state");
+    const { tableTarget } = await import("./table-edit");
+    await act(async () => { editor!.view.dispatch(editor!.state.tr.setSelection(NodeSelection.create(editor!.state.doc, 0))); });
+    const grids = editor!.view.dom.querySelectorAll<HTMLElement>('[data-atom="table"]');
+    const cell = grids[1]!.querySelector<HTMLElement>("td, th")!;
+    await act(async () => { cell.focus(); });
+    const target = tableTarget(editor);
+    expect((target!.attrs as { rows: string[][] }).rows).toEqual([["A", "B"], ["C", "D"]]);
+  });
+
+  it("redraws the cells when the work turns read-only and back", async () => {
+    await render();
+    await act(async () => { editor!.setEditable(false); });
+    expect(cells().some((c) => c.hasAttribute("contenteditable"))).toBe(false);
+    await act(async () => { editor!.setEditable(true); });
+    expect(cells().every((c) => c.getAttribute("contenteditable") === "true")).toBe(true);
+  });
+
+  it("moves right at the end of the text even when the caret is anchored on the cell itself", async () => {
+    await render();
+    const cell = cellAt(1, 0);
+    await act(async () => { cell.focus(); });
+    const selection = document.getSelection()!;
+    const range = document.createRange();
+    range.selectNodeContents(cell);
+    range.collapse(false); // anchorNode = cell, anchorOffset = 1 (child count), text length 4
+    selection.removeAllRanges();
+    selection.addRange(range);
+    await key(cell, { key: "ArrowRight" });
+    expect(document.activeElement).toBe(cellAt(1, 1));
+    // In the middle of the text the arrow does not leave the cell.
+    const mid = cellAt(1, 0);
+    await act(async () => { mid.focus(); const r = document.createRange(); r.setStart(mid.firstChild!, 2); r.collapse(true); selection.removeAllRanges(); selection.addRange(r); });
+    await key(mid, { key: "ArrowRight" });
+    expect(document.activeElement).toBe(mid);
+  });
+
   it("has no axe violation as a grid", async () => {
     await render();
     const result = await axe.run(editor!.view.dom.querySelector<HTMLElement>('[data-atom="table"]')!, { rules: { "color-contrast": { enabled: false }, region: { enabled: false } } });

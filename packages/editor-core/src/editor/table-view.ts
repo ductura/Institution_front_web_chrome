@@ -51,7 +51,7 @@ function shapeKey(fields: Record<string, unknown>): string {
 export function createTableView(deps: TableViewDeps) {
   return ({ node: initial, getPos, view, editor, HTMLAttributes }: {
     node: PmNode; HTMLAttributes?: Record<string, unknown>; getPos: () => number | undefined; view: EditorView;
-    editor: { isEditable: boolean; on: (event: "transaction", fn: () => void) => unknown; off: (event: "transaction", fn: () => void) => unknown };
+    editor: { isEditable: boolean; on: (event: "transaction" | "update", fn: () => void) => unknown; off: (event: "transaction" | "update", fn: () => void) => unknown };
   }): NodeView => {
     let node = initial;
     const dom = document.createElement("div");
@@ -88,7 +88,9 @@ export function createTableView(deps: TableViewDeps) {
     // The work can become read-only (or editable) while the table stays: the cells follow.
     let wasEditable = editable();
     const onTransaction = () => { if (editable() !== wasEditable) { wasEditable = editable(); decorate(); } };
+    // Tiptap's setEditable announces "update", not a transaction, so both are listened to.
     editor.on("transaction", onTransaction);
+    editor.on("update", onTransaction);
 
     function draw(): void {
       const f = fields();
@@ -113,19 +115,20 @@ export function createTableView(deps: TableViewDeps) {
     }
 
     /** Writes the text of one cell into the document; false (old text restored) when the document refuses it. */
-    function commit(cell: HTMLElement): boolean {
+    function commit(cell: HTMLElement, live = false): boolean {
       const { row, column } = gridOf(cell);
       const current = rows();
       const old = current[row]?.[column];
       if (old === undefined) return true;
       const text = deps.tidy(cell.textContent ?? "");
-      if (text === old) { if ((cell.textContent ?? "") !== old) cell.textContent = old; return true; }
+      if (text === old) { if (!live && (cell.textContent ?? "") !== old) cell.textContent = old; return true; }
       const next = current.map((r) => r.slice());
       next[row]![column] = text;
       const attrs = deps.withRows(node.attrs, next);
       const pos = getPos();
       if (!attrs || pos === undefined) {
-        cell.textContent = old;
+        // While typing the text stays (the user is still editing); the old text comes back when the cell is left.
+        if (!live) cell.textContent = old;
         cell.setAttribute("aria-invalid", "true");
         dom.dispatchEvent(new CustomEvent(TABLE_REFUSED_EVENT, { bubbles: true, detail: { row, column } }));
         return false;
@@ -160,14 +163,17 @@ export function createTableView(deps: TableViewDeps) {
       return all[all.indexOf(cell) + step] ?? null;
     }
 
-    const caretAtStart = (cell: HTMLElement) => {
+    /** The caret as a text offset inside the cell (the anchor may be the cell itself or one of its text nodes), or null. */
+    const caretOffset = (cell: HTMLElement): number | null => {
       const s = cell.ownerDocument.getSelection();
-      return !!s && s.isCollapsed && (s.anchorOffset === 0 || (cell.textContent ?? "") === "");
+      if (!s || !s.isCollapsed || !s.anchorNode || !cell.contains(s.anchorNode)) return null;
+      const range = cell.ownerDocument.createRange();
+      range.setStart(cell, 0);
+      range.setEnd(s.anchorNode, s.anchorOffset);
+      return range.toString().length;
     };
-    const caretAtEnd = (cell: HTMLElement) => {
-      const s = cell.ownerDocument.getSelection();
-      return !!s && s.isCollapsed && (s.anchorOffset >= (s.anchorNode?.textContent?.length ?? 0) || (cell.textContent ?? "") === "");
-    };
+    const caretAtStart = (cell: HTMLElement) => caretOffset(cell) === 0;
+    const caretAtEnd = (cell: HTMLElement) => caretOffset(cell) === (cell.textContent ?? "").length;
 
     function onKeyDown(event: KeyboardEvent): void {
       const cell = cellFrom(event.target);
@@ -207,6 +213,12 @@ export function createTableView(deps: TableViewDeps) {
       if (cell && editable() && dom.contains(cell)) commit(cell);
     }
 
+    // Every change of the text goes into the document at once, so the autosave sees it without waiting for the blur.
+    function onInput(event: Event): void {
+      const cell = cellFrom(event.target);
+      if (cell && editable() && dom.contains(cell)) commit(cell, true);
+    }
+
     function onFocusIn(event: FocusEvent): void {
       const cell = cellFrom(event.target);
       if (cell) cellsOf(dom).forEach((c) => c.setAttribute("tabindex", c === cell ? "0" : "-1"));
@@ -233,6 +245,7 @@ export function createTableView(deps: TableViewDeps) {
     dom.addEventListener("keydown", onKeyDown);
     dom.addEventListener("focusout", onFocusOut);
     dom.addEventListener("focusin", onFocusIn);
+    dom.addEventListener("input", onInput);
     dom.addEventListener("paste", onPaste);
     draw();
 
@@ -273,6 +286,8 @@ export function createTableView(deps: TableViewDeps) {
       },
       destroy(): void {
         editor.off("transaction", onTransaction);
+        editor.off("update", onTransaction);
+        dom.removeEventListener("input", onInput);
         dom.removeEventListener("keydown", onKeyDown);
         dom.removeEventListener("focusout", onFocusOut);
         dom.removeEventListener("focusin", onFocusIn);

@@ -20,9 +20,12 @@ export const TABLE_FILLS = ["#fff3a3", "#ffe9a8", "#d9f2d0", "#d6e8fb", "#f6d9e6
  */
 export function tableTarget(editor: Editor | null): { pos: number; attrs: Record<string, unknown> } | null {
   if (!editor || editor.isDestroyed) return null;
+  // A focused cell wins over an older block selection: the user is typing in that table now.
+  const focused = editor.view.dom.ownerDocument.activeElement;
+  const focusedGrid = focused instanceof Element && editor.view.dom.contains(focused) ? focused.closest<HTMLElement>('[data-atom="table"]') : null;
   const { selection } = editor.state;
-  if (selection instanceof NodeSelection && selection.node.type.name === "table") return { pos: selection.from, attrs: selection.node.attrs };
-  const grid = lastGrid.get(editor);
+  if (!focusedGrid && selection instanceof NodeSelection && selection.node.type.name === "table") return { pos: selection.from, attrs: selection.node.attrs };
+  const grid = focusedGrid ?? lastGrid.get(editor);
   if (!grid || !grid.isConnected || !editor.view.dom.contains(grid)) return null;
   try {
     const pos = editor.view.posAtDOM(grid, 0);
