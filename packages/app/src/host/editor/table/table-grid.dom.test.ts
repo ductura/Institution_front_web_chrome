@@ -155,6 +155,8 @@ describe("table cells are edited in place (ED-TABLICA-UREDI)", () => {
   it("is not editable in a read-only work", async () => {
     await render(undefined, false);
     expect(cells().some((c) => c.hasAttribute("contenteditable"))).toBe(false);
+    // A preview still reads as a table (e2e: the student preview looks for role table).
+    expect(editor!.view.dom.querySelector("table")!.hasAttribute("role")).toBe(false);
   });
 
   it("has no axe violation as a grid", async () => {

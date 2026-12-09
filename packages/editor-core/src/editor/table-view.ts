@@ -64,18 +64,22 @@ export function createTableView(deps: TableViewDeps) {
     function decorate(): void {
       const table = dom.querySelector("table");
       if (!table) return;
-      table.setAttribute("role", "grid");
-      table.setAttribute("aria-label", typeof fields().title === "string" && fields().title !== "" ? String(fields().title) : GRID_LABEL);
+      const live = editable();
+      // Read-only (a preview, a submitted work) it stays a plain table; only the editable one is a grid.
+      if (live) {
+        table.setAttribute("role", "grid");
+        table.setAttribute("aria-label", typeof fields().title === "string" && fields().title !== "" ? String(fields().title) : GRID_LABEL);
+      } else {
+        table.removeAttribute("role");
+        table.removeAttribute("aria-label");
+      }
       cellsOf(dom).forEach((cell, index) => {
-        const isHeader = cell.tagName === "TH";
-        cell.setAttribute("role", isHeader ? "columnheader" : "gridcell");
-        cell.setAttribute("tabindex", index === 0 ? "0" : "-1");
-        if (editable()) {
+        if (live) {
+          cell.setAttribute("role", cell.tagName === "TH" ? "columnheader" : "gridcell");
+          cell.setAttribute("tabindex", index === 0 ? "0" : "-1");
           cell.setAttribute("contenteditable", "true");
-          cell.removeAttribute("aria-readonly");
         } else {
-          cell.removeAttribute("contenteditable");
-          cell.setAttribute("aria-readonly", "true");
+          for (const name of ["role", "tabindex", "contenteditable"]) cell.removeAttribute(name);
         }
       });
     }
