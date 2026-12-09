@@ -25,6 +25,7 @@ import {
 } from "../document/document/schema";
 import { Citation, citationAttrs } from "./citation";
 import { crossReferenceTargets } from "./cross-references";
+import { changesPlainTextOnly } from "./text-only-edit";
 
 export const FOOTNOTE = "footnote";
 export const CROSS_REFERENCE = "crossReference";
@@ -143,7 +144,9 @@ export const Footnote = Node.create({
           apply: (tr, previous, old, state) => {
             const joint = footnoteSystemKey.getState(state) === true;
             const changed = joint !== (footnoteSystemKey.getState(old) === true);
-            return tr.docChanged || changed ? footnoteNumbers(state.doc, joint) : previous;
+            if (!tr.docChanged && !changed) return previous;
+            // Typing plain text moves no footnote in the order of the notes: the numbers only move with their positions.
+            return !changed && changesPlainTextOnly(tr) ? previous.map(tr.mapping, tr.doc) : footnoteNumbers(state.doc, joint);
           },
         },
         props: { decorations: (state) => footnoteKey.getState(state) },
@@ -236,7 +239,7 @@ export const CrossReference = Node.create({
       key: referenceLabels,
       state: {
         init: (_config, state) => referenceDecorations(state.doc),
-        apply: (tr, previous) => tr.docChanged ? referenceDecorations(tr.doc) : previous,
+        apply: (tr, previous) => !tr.docChanged ? previous : changesPlainTextOnly(tr) ? previous.map(tr.mapping, tr.doc) : referenceDecorations(tr.doc),
       },
       props: { decorations: (state) => referenceLabels.getState(state) },
     })];
