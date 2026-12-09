@@ -27,6 +27,14 @@
   align-items: baseline;
 }
 
+/* ED-PANEL-POVIJEST: "Spremi točku" stands apart from the list heading under it. */
+.save {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2, 8px);
+  margin-block-end: var(--space-4, 16px);
+}
+
 .section {
   display: grid;
   gap: var(--space-2, 8px);
@@ -36,6 +44,7 @@
 /* The prototype's .ptitle (editor.css 147): small uppercase heading. */
 .section h3 {
   margin: 0;
+  font-family: var(--ff-ui);
   font-size: 12px;
   font-weight: 600;
   letter-spacing: .04em;

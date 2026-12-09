@@ -28,7 +28,7 @@ describe("time machine model", () => {
     for (const bad of ["Trajanje rada", "Ritam pisanja", "Brzina pisanja", "Minuta rada: 12", "Broj riječi", "Razlika od prošle verzije"]) {
       expect(bad).toMatch(FORBIDDEN);
     }
-    expect("Verzija 3 · 20. 11. 2026.").not.toMatch(FORBIDDEN);
+    expect("Verzija 3, 20. 11. 2026.").not.toMatch(FORBIDDEN);
     const joined = Object.values(timeMachineMessages).map((v) => (typeof v === "string" ? v : (v as (...a: unknown[]) => string)("checkpoint", 1, "2026-11-20T09:15:00.000Z"))).join(" ");
     expect(joined).not.toMatch(FORBIDDEN);
   });
