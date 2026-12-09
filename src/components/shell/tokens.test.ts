@@ -263,8 +263,8 @@ describe("contrast of the semantic tokens (FE-D2)", () => {
       expect(CSS).toMatch(/outline: var\(--focus-width\) solid var\(--focus-ring\);/);
       expect(CSS).not.toMatch(/:focus-visible \{\s*outline:[^;]*var\(--accent\)/);
       expect(token(rule(":root"), "--focus-ring")).toBe("var(--ink-2)");
-      // The writing surface shows no frame: the caret is its focus indicator.
-      expect(CSS).toMatch(/\.editor-surface \.ProseMirror:focus-visible \{\s*outline: none;\s*\}/);
+      // The writing surface keeps a visible focus: the same thin neutral line.
+      expect(CSS).toMatch(/\.editor-surface \.ProseMirror:focus-visible \{\s*outline: var\(--focus-width\) solid var\(--focus-ring\);/);
       // A thin ring, 2 px wide and 2 px away; never thinner than 2 px.
       expect(token(rule(":root"), "--focus-width")).toBe("2px");
       expect(token(rule(":root"), "--focus-offset")).toBe("2px");

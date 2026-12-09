@@ -66,8 +66,8 @@ describe("tokens.css: the focus ring is a thin neutral line (no gold frame)", ()
     expect(OVERLAY).not.toMatch(/:focus-visible \{\s*outline:[^;]*var\(--accent\)/);
   });
 
-  it("shows no frame around the writing surface; the caret is its focus indicator", () => {
-    expect(OVERLAY).toMatch(/\.editor-surface \.ProseMirror:focus-visible \{\s*outline: none;\s*\}/);
+  it("keeps a thin neutral focus line on the writing surface, never gold", () => {
+    expect(OVERLAY).toMatch(/\.editor-surface \.ProseMirror:focus-visible \{\s*outline: var\(--focus-width\) solid var\(--focus-ring\);/);
   });
 
   it("keeps the ring colour (ink-2) at 3:1 on its surfaces in the dark and the light theme", () => {
