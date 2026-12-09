@@ -22,6 +22,11 @@ export const KEPT_AFTER_SIGN_OUT: readonly string[] = [
   "ductura.editor.panel-layouts",
   "ductura.editor.cleanText",
   "ductura.editor.typingTypography",
+  // One switch each for all works, never per work (add-ons per work, `ductura:editor:addons:`, go).
+  "ductura:editor:gutter",
+  "ductura:editor:page-estimate",
+  "ductura:editor:paged",
+  "ductura:editor-help",
   "ductura.home.v1",
   "ductura-traka",
   // The last signed checkpoint of the public evidence log this browser accepted (no personal data).

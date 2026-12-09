@@ -42,6 +42,10 @@ const DISPLAY = [
   "ductura-traka",
   "ductura.home.v1",
   "ductura.evidence-log.kept.v1",
+  "ductura:editor:gutter",
+  "ductura:editor:page-estimate",
+  "ductura:editor:paged",
+  "ductura:editor-help",
 ];
 const OTHER = ["ductus-session-current", "ductus-session-ended", "nesto-drugo"];
 
@@ -57,7 +61,7 @@ describe("forgetPersonOnDevice (SIG-ODJAVA-WEB)", () => {
   });
 
   it("keeps a listed key exactly, never a longer key that only starts with it", () => {
-    const store = memory(["ductura.theme", "ductura.theme.extra", "ductura.home.v1x"]);
+    const store = memory(["ductura.theme", "ductura.theme.extra", "ductura.home.v1x", "ductura:editor:paged:rad-1", "ductura:editor:addons:rad-1"]);
     forgetStore(store);
     expect([...store.data.keys()]).toEqual(["ductura.theme"]);
   });
