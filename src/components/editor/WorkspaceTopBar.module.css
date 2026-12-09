@@ -45,11 +45,17 @@
 .btn:hover { background: var(--hover); }
 .btn:disabled { opacity: .6; cursor: default; }
 .btn:disabled:hover { background: none; }
+/* ED-DIZ: the bar's own tools (Povijest, Prečaci, the sheet's colour) are quiet words, framed only on hover and while
+   pressed, so "Predaja rada" is the one button that reads as an action. */
+.opt { border-color: transparent; color: var(--ink-2); }
+.opt:hover, .opt[aria-pressed="true"] { border-color: var(--rule-2); color: var(--ink); }
 .pri { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .pri:hover { background: var(--accent-hover); border-color: var(--accent-hover); color: var(--accent-ink); }
 .pri:disabled:hover { background: var(--accent); border-color: var(--accent); }
 .submit { display: flex; align-items: center; gap: 8px; }
 .note { color: var(--ink-2); font-size: 12px; white-space: nowrap; }
+/* ED-DIZ: "1 stvar prije predaje" repeats the count on the button, whose name already says it; the offline note stays. */
+.submit > .note[aria-hidden="true"] { display: none; }
 /* Prototype `.nf2n`: the count beside "Predaja rada". */
 .count, .countN {
   display: inline-block; min-width: 18px; margin-left: 6px; padding: 0 5px; border-radius: 999px; background: var(--sheet); color: var(--ink);
