@@ -1,5 +1,6 @@
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { numberedHeadings } from "@/editor";
+import { REVIEW_MARK } from "./review-mark";
 
 type ReviewPlace = { from: number; to: number; chapter: string | undefined; context: string };
 
@@ -24,7 +25,7 @@ function findPlaces(doc: ProseMirrorNode): ReviewPlace[] {
     if (!block.isTextblock) return;
     // Preserve document positions and prevent a match spanning an inline atom.
     const text = block.textBetween(0, block.content.size, "", "\uFFFC");
-    for (const match of text.matchAll(/\[(?:\?|izvor|provjeri|broj|stranica|citat)[^\]\uFFFC]{0,40}\]/giu)) {
+    for (const match of text.matchAll(REVIEW_MARK)) {
       const start = match.index;
       const end = start + match[0].length;
       const context = text.slice(Math.max(0, start - 30), end + 30).replaceAll("\uFFFC", " ").trim();

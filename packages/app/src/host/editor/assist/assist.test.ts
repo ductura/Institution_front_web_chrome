@@ -146,6 +146,8 @@ describe("next step", () => {
   it("holes block the submission and name the first chapter", () => {
     const withHole = chaptersOf([h("a", 1, "Uvod"), p("a1", "tekst [?] i [izvor]")]);
     expect(holesOf(withHole).count).toBe(2);
+    // ED-DIZ (panel): the same marks the status bar counts, so the two numbers agree.
+    expect(holesOf(chaptersOf([h("a", 1, "Uvod"), p("a1", "[provjeri str. 12], [Broj] i [izvor: Kovač 2019] [bilješka]")])).count).toBe(3);
     expect(nextSteps({ ...base, chapters: withHole })[0]!.text).toBe(t.next.holes(2, "1 Uvod"));
   });
   it("over and under the range, an empty chapter, unlinked citations, requirements and tasks", () => {

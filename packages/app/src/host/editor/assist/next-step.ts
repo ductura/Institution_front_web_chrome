@@ -6,6 +6,7 @@ import { assistHr as t } from "./messages.hr";
 import { allObservations, type AdviceInput } from "./advice";
 import { ownAndSub, type AssistChapter } from "./blocks";
 import type { WorkRange } from "./balance";
+import { REVIEW_MARK } from "../../../../../../src/components/editor/citations/review-mark.ts";
 
 export type StepTarget =
   | { readonly kind: "tab"; readonly tab: "work" | "comments" | "sources" | "progress" | "requirements" }
@@ -27,13 +28,11 @@ export type NextStepInput = AdviceInput & {
   readonly todos?: readonly { readonly chapterId: string; readonly text: string }[];
 };
 
-const MARK = /\[(?:\?|izvor)\]/gu;
-
 export function holesOf(chapters: readonly AssistChapter[]): { count: number; first: AssistChapter | null } {
   let count = 0;
   let first: AssistChapter | null = null;
   for (const c of chapters) {
-    const n = c.text.match(MARK)?.length ?? 0;
+    const n = c.text.match(REVIEW_MARK)?.length ?? 0;
     if (n > 0 && !first) first = c;
     count += n;
   }
