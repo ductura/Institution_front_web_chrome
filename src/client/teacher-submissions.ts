@@ -41,6 +41,8 @@ export type SubmissionsCall = (
 
 export type SubmittedRow = {
   readonly studentId: string;
+  /** The work of this student on the assignment (teacher.work.get names it); null while the server names none. */
+  readonly documentId: string | null;
   readonly revision: number;
   /** As recorded at submission; never computed here. */
   readonly late: boolean;
@@ -76,7 +78,7 @@ const DETAIL = contractSchema("teacher.submission-detail.get");
 const MINUTE: Schema = { type: "string", format: "date-time" };
 
 type ListBody = {
-  submissions: ({ studentId: string; submitted: false } | { studentId: string; submitted: true; revision: number; requestedMinute: string; afterDeadline: boolean })[];
+  submissions: ({ studentId: string; documentId: string | null; submitted: false } | { studentId: string; documentId: string | null; submitted: true; revision: number; requestedMinute: string; afterDeadline: boolean })[];
 };
 
 async function read<T>(
@@ -100,7 +102,7 @@ export function readTeacherSubmissions(call: SubmissionsCall, assignmentId: stri
     if (new Set(students).size !== students.length) return UNKNOWN;
     if (submissions.some((s) => s.submitted && !matchesSchema(MINUTE, s.requestedMinute))) return UNKNOWN;
     const rows = submissions.flatMap((s): SubmittedRow[] => (s.submitted
-      ? [{ studentId: s.studentId, revision: s.revision, late: s.afterDeadline, requestedMinute: s.requestedMinute }]
+      ? [{ studentId: s.studentId, documentId: s.documentId, revision: s.revision, late: s.afterDeadline, requestedMinute: s.requestedMinute }]
       : []));
     return { kind: "ready", rows };
   });

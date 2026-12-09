@@ -11,8 +11,10 @@ export const v4ViewMessages = {
   tableLabel: "Tablica",
   imageLabel: "Slika",
   source: "Izvor",
-  citation: "[navod]",
-  footnote: "[bilješka]",
+  citationOrphan: "[izvor nedostaje]",
+  footnoteMark: (number: number): string => `Bilješka ${number}`,
+  footnotesTitle: "Bilješke",
+  literatureTitle: "Literatura",
   crossReference: "[upućivanje]",
   pageBreak: "Prijelom stranice",
 } as const;

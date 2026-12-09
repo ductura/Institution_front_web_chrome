@@ -6,6 +6,7 @@
  */
 
 import { cookieTransport, signOut, signOutAll, type ApiOptions } from "./api";
+import { forgetPersonOnDevice } from "./device-forget";
 import { forgetPins } from "./device-pins";
 import { LOGOUT_TIMEOUT_MS } from "./logout-hold";
 import {
@@ -70,11 +71,17 @@ export function announceEnded(tag: string): void {
 }
 
 export function browserSignOutDeps(all = false): SignOutDeps {
-  return { post: () => (all ? postLogoutAll() : postLogout()), store: browserMarkStore(), jar: browserCookieJar(), announce: announceEnded, forget: () => forgetPins() };
+  return { post: () => (all ? postLogoutAll() : postLogout()), store: browserMarkStore(), jar: browserCookieJar(), announce: announceEnded, forget: forgetOnDevice };
+}
+
+/** The pins, then every other `ductura` key of the person this browser keeps (SIG-ODJAVA-WEB). */
+export function forgetOnDevice(): void {
+  forgetPins();
+  forgetPersonOnDevice();
 }
 
 /** After a confirmed sign-out: clears what this browser keeps for the person; a failure here never undoes the sign-out. */
-export function forgetAfterLogout(forget: () => void = () => forgetPins()): void {
+export function forgetAfterLogout(forget: () => void = forgetOnDevice): void {
   try {
     forget();
   } catch {
@@ -89,7 +96,7 @@ export function forgetAfterLogout(forget: () => void = () => forgetPins()): void
  * the route confirmed it, and then true; without that nothing changes and
  * the result is false (F-285). The shell's sign-outs come through here; the
  * editor's own sign-out calls `forgetAfterLogout` the same way, so the pins
- * leave with the person on each of them.
+ * and the rest of the person's keys leave with them on each of them.
  */
 export async function signOutHere(session: SessionMark | null, deps: SignOutDeps): Promise<boolean> {
   const own = (session ?? currentSession(deps.store))?.tag ?? null;

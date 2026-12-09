@@ -5,6 +5,7 @@ import { Plugin, PluginKey } from "@tiptap/pm/state";
 import type { EditorView, NodeView } from "@tiptap/pm/view";
 
 import type { AttachmentRead } from "../../../../../../src/client/work-attachments.ts";
+import { fitsToDraw, headerSize } from "./image-size.ts";
 import { imageHostHr as t } from "./messages.hr.ts";
 import { widthFromDrag, type DragAlign } from "./resize-width.ts";
 
@@ -115,6 +116,8 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view
     try { read = (await load()?.(id)) ?? { kind: "unavailable" }; } catch { read = { kind: "unavailable" }; }
     if (mine !== run) return; // a newer node, or the view is gone
     if (read.kind === "ready" && (sha === "" || read.sha256 === sha)) {
+      // SIG-EDITOR-WEB: the size from the header decides before createImageBitmap decodes the whole picture.
+      if (!fitsToDraw(read.bytes)) { say(headerSize(read.bytes) ? t.tooLarge : t.unavailable, true); return; }
       const drawn = await draw(picture, new Blob([read.bytes as BlobPart], { type: read.mediaType }));
       if (mine !== run) return;
       if (drawn) { status.textContent = ""; status.hidden = true; status.removeAttribute("role"); } else say(t.unavailable, true);

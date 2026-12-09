@@ -27,6 +27,11 @@ const TARBALLS: Record<string, string> = {
   "@ductura/test-fakes": `${RELEASES}test-fakes-v5.0.0/ductura-test-fakes-5.0.0.tgz`,
 };
 const TOKEN_USE = /NODE_AUTH_TOKEN|GITHUB_TOKEN|github\.token|secrets\./;
+const STAGING_SMOKE = ".github/workflows/staging-smoke.yml";
+/** The staging smoke's address secret is not a token; only that exact expression in that workflow is set aside. */
+function withoutStagingAddress(file: string, text: string): string {
+  return file === STAGING_SMOKE ? text.replace("STAGING_URL: ${{ secrets.STAGING_URL }}", "") : text;
+}
 
 /** Anything that looks like a credential or a place for one. */
 export const SECRET = /_authToken|_auth\s*=|_password|\bgh[pousr]_[A-Za-z0-9]{20,}|github_pat_\w{20,}|\bnpm_[A-Za-z0-9]{30,}|\/\/npm\.pkg\.github\.com\/:/;
@@ -105,7 +110,17 @@ describe("registry configuration", () => {
     expect(withToken).toHaveLength(1);
     expect(withToken[0]).toMatch(/run: pnpm install --ignore-workspace --frozen-lockfile --ignore-scripts\n/);
     expect(withToken[0]).toMatch(/NODE_AUTH_TOKEN: \$\{\{ secrets\.GITHUB_TOKEN \}\}$/);
-    for (const file of WORKFLOWS.filter((f) => f !== ".github/workflows/ci.yml")) expect(read(file)).not.toMatch(TOKEN_USE);
+    for (const file of WORKFLOWS.filter((f) => f !== ".github/workflows/ci.yml")) expect(withoutStagingAddress(file, read(file))).not.toMatch(TOKEN_USE);
+  });
+
+  // STG-SMOKE: the staging smoke reads the staging address, not a credential,
+  // from the secret STAGING_URL so the public log masks it. Only that one
+  // expression, only in that workflow, only as the Smoke step's env, is set
+  // aside; any other secret or token there still fails above.
+  it("the staging smoke's one secret is the staging address, in its Smoke step's env", () => {
+    const text = read(STAGING_SMOKE);
+    expect(text.match(/secrets\.[A-Za-z_]+/g)).toEqual(["secrets.STAGING_URL"]);
+    expect(text).toMatch(/\n {6}- name: Smoke\n {8}env:\n {10}STAGING_URL: \$\{\{ secrets\.STAGING_URL \}\}\n {8}run: /);
   });
 
   // ZEL-CI-RED: the client checks run in the part `checks` of the job ui,

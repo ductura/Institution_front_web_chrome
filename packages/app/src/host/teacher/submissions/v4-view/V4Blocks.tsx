@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import { blockSegments, type LiveBlock, type TextRange } from "@/components/teacher/comment-place";
 import commentStyles from "@/components/teacher/LiveWorkView.module.css";
 import "./katex/katex.css";
@@ -11,6 +11,8 @@ import type {
 import { orderedListNumbers } from "../../../../../../editor-core/src/lists/numbering.ts";
 import { renderTex } from "../../../editor/formula/render.ts";
 import { v4ViewMessages as text } from "./messages.hr";
+import { NO_REFERENCES, referencesOf, type References } from "./references";
+import { FootnoteList, LiteratureList } from "./Notes";
 import V4Image from "./V4Image";
 
 /**
@@ -20,6 +22,9 @@ import V4Image from "./V4Image";
  * package `dist` folder is an unwaivable "test file import" in src/client/no-direct-api.test.ts. Nothing is editable and no link is followed: a link mark shows its text only.
  */
 type MarksByBlock = ReadonlyMap<string, readonly TextRange[]>;
+
+/** The citations and footnotes of the document being shown (ED-PREDAJE-PRIKAZ): the atoms read their text from here. */
+const ReferencesContext = createContext<References>(NO_REFERENCES);
 
 export default function V4Blocks({ document, marks = [] }: {
   document: CanonicalDocumentV4;
@@ -33,9 +38,18 @@ export default function V4Blocks({ document, marks = [] }: {
   }
   const numbers = orderedListNumbers(document.nodes);
   let figureNumber = 0;
-  return <article data-v4="true">{document.nodes.map((node, i) => node.type === "image"
-    ? <V4Image key={node.id} node={node} number={++figureNumber} />
-    : <Block key={node.id} node={node} number={numbers[i] ?? null} marks={byBlock} />)}</article>;
+  const references = referencesOf(document);
+  return (
+    <ReferencesContext.Provider value={references}>
+      <article data-v4="true">
+        {document.nodes.map((node, i) => node.type === "image"
+          ? <V4Image key={node.id} node={node} number={++figureNumber} />
+          : <Block key={node.id} node={node} number={numbers[i] ?? null} marks={byBlock} />)}
+        <FootnoteList notes={references.footnotes} />
+        <LiteratureList entries={references.literature} />
+      </article>
+    </ReferencesContext.Provider>
+  );
 }
 
 function Block({ node, number, marks }: {
@@ -83,11 +97,15 @@ function Run({ node, marked = false }: { node: Pick<TextNodeV4, "text"> & { mark
 }
 
 function Inline({ node }: { node: InlineNodeV4 }) {
+  const references = useContext(ReferencesContext);
   switch (node.type) {
     case "text": return <Run node={node} />;
     case "inlineFormula": return <span data-atom={node.type}><Formula tex={node.tex} display={false} /></span>;
-    case "citation": return <span data-atom={node.type}>{text.citation}</span>;
-    case "footnote": return <span data-atom={node.type}>{text.footnote}</span>;
+    case "citation": return <span data-atom={node.type}>{references.citations.get(node) ?? text.citationOrphan}</span>;
+    case "footnote": {
+      const number = references.footnoteNumbers.get(node);
+      return <sup data-atom={node.type} aria-label={number === undefined ? undefined : text.footnoteMark(number)}>{number}</sup>;
+    }
     case "crossReference": return <span data-atom={node.type}>{text.crossReference}</span>;
   }
 }
