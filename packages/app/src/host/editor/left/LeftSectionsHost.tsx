@@ -46,6 +46,7 @@ import { momentHr } from "../../student/work/frame";
 import { SourceNotebookHost } from "../source-notebook/SourceNotebookHost";
 import { citationRange } from "../../../../../../src/components/editor/citations/citation-document.ts";
 import { documentSources } from "../../../../../../src/components/editor/sources/proofs/proof-sources.ts";
+import deadlineStyles from "./Deadlines.module.css";
 import styles from "./Left.module.css";
 
 type Props = { workId: string };
@@ -385,7 +386,7 @@ function Deadlines({ workId, documentId, dueAt, now = new Date(), readRevision, 
     return days === null ? "" : days < 0 ? t.deadlines.late(-days) : t.deadlines.in(days);
   };
   return (
-    <div className={styles.stack}>
+    <div className={`${styles.stack} ${deadlineStyles.deadlines}`}>
       <p data-due={due === null ? undefined : ""}>{t.deadlines.submission}: {due ?? <span className={styles.muted}>{t.deadlines.submissionUnavailable}</span>}</p>
       <RevisionDueLine documentId={documentId} now={now} read={readRevision} />
       <FacultyExamTerms />
