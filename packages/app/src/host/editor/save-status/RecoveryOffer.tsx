@@ -10,7 +10,7 @@ import { watchSessionEnd } from "@/client/session-end";
 import { browserMarkStore, hasEnded, type SessionMark } from "@/client/session-marks";
 
 import type { Base } from "../../../bases";
-import { copyStorage, hasExitCopies, readExitCopies } from "./recovery";
+import { copyStorage, dropExpiredExitCopies, hasExitCopies, readExitCopies } from "./recovery";
 import { exitCopyHr as t } from "./messages.hr";
 
 type Offer = { session: SessionMark; copies: ReturnType<typeof readExitCopies> };
@@ -21,12 +21,14 @@ export function RecoveryOffer({ base }: { base: Base }) {
 
   useEffect(() => {
     const store = copyStorage();
-    if (!store || !hasExitCopies(store)) return;
+    // Copies past their seven days go first; with none left on this device there is nothing to ask the server.
+    if (!store || dropExpiredExitCopies(store) === 0) return;
     let live = true;
     let watch: ReturnType<typeof watchSessionEnd> | undefined;
     const startedAt = Date.now();
     void readJournalScope({ now: () => startedAt }).then((read) => {
-      if (!live || read.kind !== "scope" || hasEnded(store, read.session)) return;
+      // Only the person's own journal scope counts: copies of another scope never draw the offer.
+      if (!live || read.kind !== "scope" || hasEnded(store, read.session) || !hasExitCopies(store, read.scope)) return;
       watch = watchSessionEnd(read.session, () => setOffer(null));
       if (!watch.ended()) setOffer({ session: read.session, copies: readExitCopies(store, read.scope) });
     }).catch(() => {});
