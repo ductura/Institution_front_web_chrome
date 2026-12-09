@@ -1,14 +1,18 @@
-/* ED-DJELOMICNO-CRTANJE: in a long chapter (200+ blocks) the editor marks the blocks far from the caret with this class
-   (packages/editor-core long-chapter-window.ts). The browser draws and lays them out only when they come near the screen;
-   their text stays in the page, in the accessibility tree and in find-in-page, and the remembered height (`auto` in
-   contain-intrinsic-size) keeps the scrollbar steady once a block has been seen. The block with the caret and its
-   neighbours never carry the class, so the caret is always in a laid-out block. */
-.editor-surface .ProseMirror > .long-chapter-far {
+/* ED-DJELOMICNO-CRTANJE: a long chapter (200+ blocks) carries data-long-chapter on the editor root
+   (packages/editor-core long-chapter-window.ts). Its top-level blocks are drawn and laid out by the browser only when they
+   come near the screen; their text stays in the page, in the accessibility tree and in find-in-page, and the remembered
+   height (`auto` in contain-intrinsic-size) keeps the scrollbar steady once a block has been seen. The block with the
+   caret and its neighbours carry long-chapter-near and are always laid out, so the caret is always in a laid-out block.
+   Only the few near blocks are decorated, not the many far ones: a decoration per far block made every key walk them all. */
+.editor-surface .ProseMirror[data-long-chapter] > * {
   content-visibility: auto;
   contain-intrinsic-size: auto 3em;
 }
+.editor-surface .ProseMirror[data-long-chapter] > .long-chapter-near {
+  content-visibility: visible;
+}
 @media print {
-  .editor-surface .ProseMirror > .long-chapter-far {
+  .editor-surface .ProseMirror[data-long-chapter] > * {
     content-visibility: visible;
   }
 }

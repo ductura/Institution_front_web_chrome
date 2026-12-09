@@ -5,10 +5,10 @@ import { describe, expect, it } from "vitest";
 
 import { createEditorExtensions } from "./schema";
 import {
-  LONG_CHAPTER_FAR_CLASS, LONG_CHAPTER_MIN_BLOCKS, LONG_CHAPTER_NEAR, LongChapterWindow, longChapterKey, selectedBlock,
+  LONG_CHAPTER_ATTRIBUTE, LONG_CHAPTER_MIN_BLOCKS, LONG_CHAPTER_NEAR, LONG_CHAPTER_NEAR_CLASS, LongChapterWindow, longChapterKey, selectedBlock,
 } from "./long-chapter-window";
 
-/** ED-DJELOMICNO-CRTANJE: the blocks far from the caret are marked, the caret's block and its neighbours never. Invented text. */
+/** ED-DJELOMICNO-CRTANJE: only the caret's block and its neighbours are decorated (near); the rest is far by CSS. Invented text. */
 
 const ID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
@@ -27,16 +27,21 @@ function editorOf(blocks: number): Editor {
   return editor;
 }
 
-/** The indexes of the marked top-level blocks. */
-function marked(editor: Editor): number[] {
+/** The indexes of the top-level blocks decorated as near the caret. */
+function near(editor: Editor): number[] {
   const set = longChapterKey.getState(editor.state)!.set;
   const found: number[] = [];
   let pos = 0;
   editor.state.doc.forEach((node, _o, index) => {
-    if (set.find(pos, pos + node.nodeSize).some((d) => d.from === pos && (d as unknown as { type: { attrs: { class?: string } } }).type.attrs.class === LONG_CHAPTER_FAR_CLASS)) found.push(index);
+    if (set.find(pos, pos + node.nodeSize).some((d) => d.from === pos && (d as unknown as { type: { attrs: { class?: string } } }).type.attrs.class === LONG_CHAPTER_NEAR_CLASS)) found.push(index);
     pos += node.nodeSize;
   });
   return found;
+}
+
+function rootAttributes(editor: Editor): Record<string, string> {
+  const props = longChapterKey.get(editor.state)!.props.attributes as (state: typeof editor.state) => Record<string, string>;
+  return props(editor.state);
 }
 
 function caretIn(editor: Editor, index: number): void {
@@ -46,42 +51,50 @@ function caretIn(editor: Editor, index: number): void {
 }
 
 describe("LongChapterWindow", () => {
-  it("marks nothing in a short document", () => {
+  it("decorates nothing and sets no root attribute in a short document", () => {
     const editor = editorOf(LONG_CHAPTER_MIN_BLOCKS - 1);
-    expect(marked(editor)).toEqual([]);
+    expect(near(editor)).toEqual([]);
+    expect(rootAttributes(editor)).toEqual({});
   });
 
-  it("marks every block except the caret's and its neighbours in a long document", () => {
+  it("sets the root attribute and decorates only the caret's block and its neighbours in a long document", () => {
     const editor = editorOf(LONG_CHAPTER_MIN_BLOCKS + 50);
     caretIn(editor, 100);
     expect(selectedBlock(editor.state)).toBe(100);
-    const far = marked(editor);
-    expect(far.length).toBe(editor.state.doc.childCount - (2 * LONG_CHAPTER_NEAR + 1));
-    for (let i = 100 - LONG_CHAPTER_NEAR; i <= 100 + LONG_CHAPTER_NEAR; i++) expect(far).not.toContain(i);
-    expect(far).toContain(100 - LONG_CHAPTER_NEAR - 1);
-    expect(far).toContain(100 + LONG_CHAPTER_NEAR + 1);
+    expect(rootAttributes(editor)).toEqual({ [LONG_CHAPTER_ATTRIBUTE]: "" });
+    const decorated = near(editor);
+    expect(decorated).toEqual(Array.from({ length: 2 * LONG_CHAPTER_NEAR + 1 }, (_, i) => 100 - LONG_CHAPTER_NEAR + i));
+  });
+
+  it("clips the window at both ends of the document", () => {
+    const editor = editorOf(LONG_CHAPTER_MIN_BLOCKS + 50);
+    caretIn(editor, 0);
+    expect(near(editor)).toEqual(Array.from({ length: LONG_CHAPTER_NEAR + 1 }, (_, i) => i));
+    const last = editor.state.doc.childCount - 1;
+    caretIn(editor, last);
+    expect(near(editor)).toEqual(Array.from({ length: LONG_CHAPTER_NEAR + 1 }, (_, i) => last - LONG_CHAPTER_NEAR + i));
   });
 
   it("moves the window with the caret in the same transaction, also to a block far below", () => {
     const editor = editorOf(LONG_CHAPTER_MIN_BLOCKS + 50);
     caretIn(editor, 5);
     caretIn(editor, 240);
-    expect(marked(editor)).not.toContain(240);
-    expect(marked(editor)).toContain(5);
+    expect(near(editor)).toContain(240);
+    expect(near(editor)).not.toContain(5);
   });
 
   it("keeps the window through typing and redraws it after Enter", () => {
     const editor = editorOf(LONG_CHAPTER_MIN_BLOCKS + 50);
     caretIn(editor, 100);
-    const before = marked(editor);
+    const before = near(editor);
     editor.view.dispatch(editor.state.tr.insertText("abc"));
-    expect(marked(editor)).toEqual(before);
+    expect(near(editor)).toEqual(before);
     editor.commands.splitBlock();
     expect(selectedBlock(editor.state)).toBe(101);
-    expect(marked(editor)).not.toContain(101);
-    expect(marked(editor)).not.toContain(101 + LONG_CHAPTER_NEAR);
-    expect(marked(editor)).toContain(101 + LONG_CHAPTER_NEAR + 1);
-    expect(marked(editor)).toContain(96);
+    expect(near(editor)).toContain(101);
+    expect(near(editor)).toContain(101 + LONG_CHAPTER_NEAR);
+    expect(near(editor)).not.toContain(101 + LONG_CHAPTER_NEAR + 1);
+    expect(near(editor)).not.toContain(96);
   });
 
   it("changes neither the document nor the text", () => {
