@@ -38,7 +38,7 @@ for (const { name, setting } of settings) {
     page.on("request", (request) => { if (request.url().includes("/direct-edit")) asked.push(request.url()); });
     await teacher(page, setting);
     await page.goto(`/aplikacija/nastavnik/rad/${documentId}`);
-    await expect(page.getByRole("main")).toBeVisible();
+    await page.waitForLoadState("networkidle");
     await expect(card(page)).toHaveCount(0);
     await expect(page.getByText("Izravne izmjene")).toHaveCount(0);
     expect(asked).toEqual([]);
