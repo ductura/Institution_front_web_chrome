@@ -1,6 +1,6 @@
 "use client";
 
-import { LegalHolds, PanelTabs, RetentionClasses, formatDateTime, type LegalHoldSubjectType, type LegalHoldsState, type RetentionClassesState } from "@ductura/ui";
+import { LegalHolds, PageFrame, PanelTabs, RetentionClasses, formatDateTime, type LegalHoldSubjectType, type LegalHoldsState, type RetentionClassesState } from "@ductura/ui";
 import { useCallback, useEffect, useState } from "react";
 
 import { fetchLegalHolds, placeLegalHold, releaseLegalHold, type FailedKind, type LegalHoldActionOutcome } from "@/client/legal-holds";
@@ -88,24 +88,25 @@ export default function DataRetentionPage() {
   const holds = useHolds();
   return (
     <section className="page" data-role={role ?? undefined}>
-      <h1>{page.label}</h1>
-      <PanelTabs
-        label={t.tabsLabel}
-        tabs={[
-          { id: "classes", label: t.tabClasses, content: <RetentionClasses labels={classLabels} state={classes} onRetry={reloadClasses} /> },
-          {
-            id: "holds",
-            label: t.tabHolds,
-            content: (
-              <>
-                <p role="status">{holds.note}</p>
-                <LegalHolds labels={holdLabels} state={holds.state} busy={holds.busy} actionError={holds.actionError}
-                  onPlace={holds.place} onRelease={holds.release} onRetry={holds.load} />
-              </>
-            ),
-          },
-        ]}
-      />
+      <PageFrame title={page.label}>
+        <PanelTabs
+          label={t.tabsLabel}
+          tabs={[
+            { id: "classes", label: t.tabClasses, content: <RetentionClasses labels={classLabels} state={classes} onRetry={reloadClasses} /> },
+            {
+              id: "holds",
+              label: t.tabHolds,
+              content: (
+                <>
+                  <p role="status">{holds.note}</p>
+                  <LegalHolds labels={holdLabels} state={holds.state} busy={holds.busy} actionError={holds.actionError}
+                    onPlace={holds.place} onRelease={holds.release} onRetry={holds.load} />
+                </>
+              ),
+            },
+          ]}
+        />
+      </PageFrame>
     </section>
   );
 }

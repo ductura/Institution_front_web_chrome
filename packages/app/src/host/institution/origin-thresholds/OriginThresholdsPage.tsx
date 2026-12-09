@@ -1,6 +1,6 @@
 "use client";
 
-import { ActionRow, Button, Card, FieldGrid, Notice, Select, SummaryList, TextField } from "@ductura/ui";
+import { ActionRow, Button, Card, FieldGrid, Notice, PageFrame, Select, SummaryList, TextField } from "@ductura/ui";
 import { useCallback, useEffect, useState } from "react";
 
 import { createApi } from "../../../../../../src/client/api";
@@ -148,16 +148,16 @@ export default function OriginThresholdsPage({ call = serverCall }: { call?: () 
   const { page, role } = useHost();
   return (
     <section className="page" data-role={role ?? undefined}>
-      <h1>{page.label}</h1>
-      {role === "admin"
-        ? (
-          <>
-            <p>{t.lead}</p>
-            <Notice>{t.notice}</Notice>
-            <AdminForm call={call} />
-          </>
-        )
-        : <Notice>{t.denied}</Notice>}
+      <PageFrame title={page.label} lede={role === "admin" ? t.lead : undefined}>
+        {role === "admin"
+          ? (
+            <>
+              <Notice>{t.notice}</Notice>
+              <AdminForm call={call} />
+            </>
+          )
+          : <Notice>{t.denied}</Notice>}
+      </PageFrame>
     </section>
   );
 }

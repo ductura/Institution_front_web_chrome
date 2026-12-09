@@ -298,12 +298,14 @@
   display: block !important;
 }
 
-/* The notice of a signed-out or expired session: a thin rule, not a box */
+/* The notice of a signed-out or expired session: a tinted pane */
 .notice {
   max-width: 480px;
   margin: 28px auto 0;
-  padding: 4px 0 4px 14px;
-  border-left: 2px solid var(--accent);
+  padding: 10px 14px;
+  border: 1px solid var(--rule-2);
+  border-radius: var(--radius-control);
+  background: color-mix(in oklch, var(--ink) 4%, transparent);
   text-align: left;
   color: var(--ink-2);
   font-size: 15px;

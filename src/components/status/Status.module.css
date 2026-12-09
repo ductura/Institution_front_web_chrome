@@ -116,8 +116,10 @@
 }
 
 .stale {
-  border-left: 3px solid var(--warn);
-  padding-left: 12px;
+  border: 1px solid var(--rule-2);
+  border-radius: var(--radius-control);
+  background: color-mix(in oklch, var(--ink) 4%, transparent);
+  padding: 10px 12px;
   color: var(--ink);
 }
 

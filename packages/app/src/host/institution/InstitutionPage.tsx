@@ -1,5 +1,7 @@
 "use client";
 
+import { PageFrame } from "@ductura/ui";
+
 import { appHref } from "@/components/index";
 
 import { useHost } from "../context";
@@ -14,13 +16,14 @@ export default function InstitutionPage({ view }: { view: keyof typeof t }) {
 
   return (
     <section className="page" data-role={role ?? undefined}>
-      <h1>{page.label}</h1>
-      {view === "overview" && <OverviewPanel />}
-      {view === "overview" && <SettingsLinks base={base} />}
-      {view === "users" && <UsersPanel />}
-      {view === "rules" && <RulesPage />}
-      {view === "rules" && <ConfigPage />}
-      {view === "courses" && <CoursesPanel here={appHref(base, page.path)} />}
+      <PageFrame title={page.label}>
+        {view === "overview" && <OverviewPanel />}
+        {view === "overview" && <SettingsLinks base={base} />}
+        {view === "users" && <UsersPanel />}
+        {view === "rules" && <RulesPage />}
+        {view === "rules" && <ConfigPage />}
+        {view === "courses" && <CoursesPanel here={appHref(base, page.path)} />}
+      </PageFrame>
     </section>
   );
 }

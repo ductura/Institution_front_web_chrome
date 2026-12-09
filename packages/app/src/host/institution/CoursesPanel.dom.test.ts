@@ -5,7 +5,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { courseGroupMessages as g } from "./messages.hr";
+import { courseGroupMessages as g, institutionHostMessages as h } from "./messages.hr";
 import { CoursesPanel } from "./InstitutionPanels";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -65,6 +65,15 @@ async function show() {
   root = createRoot(host);
   await act(async () => { root!.render(createElement(CoursesPanel)); });
   await settle();
+  // Daniel 9. 12.: the team, the groups and their tools open under the course card's chevron.
+  const more = [...host!.querySelectorAll("button")].filter((b) => b.getAttribute("aria-label")?.startsWith(h.courseMore));
+  expect(more.length).toBeGreaterThan(0);
+  for (const chevron of more) {
+    expect(chevron.getAttribute("aria-expanded")).toBe("false");
+    expect(button(g.create)).toBeUndefined();
+    await click(chevron);
+    expect(chevron.getAttribute("aria-expanded")).toBe("true");
+  }
 }
 
 beforeEach(() => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, DataTable, Select, formatDateTime, type DataTableColumn } from "@ductura/ui";
+import { Button, DataTable, PageFrame, Select, formatDateTime, type DataTableColumn } from "@ductura/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { appHref, homeHref } from "@/components/index";
@@ -122,9 +122,7 @@ export default function ThesisOverviewPage({ title = t.title }: { title?: string
   }
 
   return (
-    <>
-      <h1>{title}</h1>
-      <p>{t.lead}</p>
+    <PageFrame title={title} lede={t.lead}>
       <Select
         label={t.filterLabel} name="stage" value={filter} placeholder={t.filterAll}
         onChange={(e) => setFilter(asStageFilter(e.target.value))}
@@ -165,6 +163,6 @@ export default function ThesisOverviewPage({ title = t.title }: { title?: string
           <Button tone="secondary" onClick={closeCommittee}>{t.closeCommittee}</Button>
         </section>
       )}
-    </>
+    </PageFrame>
   );
 }

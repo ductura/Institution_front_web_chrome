@@ -214,8 +214,9 @@
 
 .block blockquote {
   margin: 0;
-  padding-left: 16px;
-  border-left: 2px solid var(--rule);
+  padding: 6px 10px;
+  border-radius: var(--radius-control);
+  background: color-mix(in oklch, var(--ink) 5%, transparent);
   color: var(--ink-2);
 }
 

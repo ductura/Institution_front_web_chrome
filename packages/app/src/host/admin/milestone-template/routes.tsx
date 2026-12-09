@@ -1,5 +1,7 @@
 "use client";
 
+import { PageFrame } from "@ductura/ui";
+
 import { useHost } from "../../context";
 import MilestoneTemplatePage from "./MilestoneTemplatePage";
 
@@ -8,8 +10,9 @@ export default function MilestoneTemplateRoute() {
   const { page, role } = useHost();
   return (
     <section className="page" data-role={role ?? undefined}>
-      <h1>{page.label}</h1>
-      <MilestoneTemplatePage />
+      <PageFrame title={page.label}>
+        <MilestoneTemplatePage />
+      </PageFrame>
     </section>
   );
 }

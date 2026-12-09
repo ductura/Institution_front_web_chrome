@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Card, Dialog, KeyValueList, Notice, Select, Tag, TextField } from "@ductura/ui";
+import { Button, Card, Dialog, KeyValueList, Notice, Select, Tag, TaskCard, TaskCardList, TextField } from "@ductura/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { goToSignIn } from "@/client/api";
@@ -15,6 +15,8 @@ import { thesisOverviewMessages } from "../admin/thesis-overview/messages.hr";
 import { workTemplateMessages } from "../admin/work-template/messages.hr";
 import { assignGroupTeacher, createCourseGroup, groupName, MAX_GROUP_NAME, type GroupOutcome } from "./groups";
 import { courseGroupMessages as g, institutionHostMessages as h, newCourseMessages as nc } from "./messages.hr";
+import { courseSlot } from "../student/home/desk";
+import styles from "./InstitutionPanels.module.css";
 import { NewCourseCard, NextYearDialog } from "./NewCourse";
 import { nextYearFields, type NewCourseFields } from "./new-course";
 import {
@@ -336,6 +338,7 @@ export function CoursesPanel({ here }: { here?: string } = {}) {
   });
   const [change, setChange] = useState<{ ok: boolean; text: string } | null>(null);
   const [next, setNext] = useState<{ name: string; fields: NewCourseFields } | null>(null);
+  const [adding, setAdding] = useState(false);
   const report = useCallback((outcome: GroupOutcome, done: string) => {
     setChange({ ok: outcome === "ok", text: groupLine(outcome, done) });
     // Whatever the answer, the list is read again: an unknown outcome is settled by what the server holds.
@@ -388,31 +391,48 @@ export function CoursesPanel({ here }: { here?: string } = {}) {
       <div role="alert">{change !== null && !change.ok ? <p>{change.text}</p> : null}</div>
       <Select label={t.yearsLabel} value={year} options={years.map((y) => ({ value: y, label: yearLabel(y) }))}
         onChange={(event) => setAsked(event.target.value)} />
-      {courses.length === 0 ? <Card level={2} title={t.emptyYear}><p>{t.emptyNote}</p></Card> : courses.map((course) => (
-        <Card key={course.courseId} level={2} title={course.name}>
-          <Tag>{count(course.students, t.enrolled)}</Tag>
-          <KeyValueList items={[
-            { id: "holder", label: t.holder, value: course.holder === null ? t.noHolder : displayName(course.holder.name, unnamed) },
-            { id: "team", label: t.team, value: course.team.length === 0 ? t.noTeam : names(course.team) },
-          ]} />
-          <Button tone="secondary" size="small" onClick={() => {
-            const fields = nextYearFields(course, year);
-            if (fields !== null) setNext({ name: course.name, fields });
-          }}>{nc.nextYear.action}</Button>
-          <StudentActions />
-          {course.groups.length === 0 ? <Notice>{t.noGroups}</Notice> : course.groups.map((group) => (
-            <section key={group.groupId} aria-label={group.name}>
-              <h3>{group.name}</h3>
-              {group.teachers.length === 0
-                ? <Notice tone="warn">{t.noTeacher}. {t.noTeacherNote}</Notice>
-                : <p>{group.teachers.length === 1 ? t.groupTeacher.one : t.groupTeacher.many}: {names(group.teachers)}</p>}
-              <p>{count(group.students, t.students)}</p>
-            </section>
+      {/* Daniel 9. 12.: the teacher's course card (TaskCard) in the course hue: the name, one line of facts and
+          "Kolegij za sljedeću godinu"; the team, the groups and their tools open under the chevron. */}
+      {courses.length === 0 ? <Card level={2} title={t.emptyYear}><p>{t.emptyNote}</p></Card> : (
+        <div className={styles.list}><TaskCardList label={t.yearHeading.replace("{year}", yearLabel(year))}>
+          {courses.map((course) => (
+            <TaskCard key={course.courseId} as="li" slot={courseSlot(course.name)} title={course.name}
+              heading={{ level: 2, id: `kolegij-${course.courseId}` }}
+              meta={<>
+                <span>{count(course.students, t.enrolled)}</span>
+                <span>{t.holder}: {course.holder === null ? t.noHolder : displayName(course.holder.name, unnamed)}</span>
+              </>}
+              action={<Button tone="secondary" className={styles.next} onClick={() => {
+                const fields = nextYearFields(course, year);
+                if (fields !== null) setNext({ name: course.name, fields });
+              }}>{nc.nextYear.action}</Button>}
+              detailsLabel={`${h.courseMore}, ${course.name}`} detailsId={`kolegij-${course.courseId}-tim`}
+              details={<div className={styles.more}>
+                <KeyValueList items={[
+                  { id: "team", label: t.team, value: course.team.length === 0 ? t.noTeam : names(course.team) },
+                ]} />
+                <StudentActions />
+                {course.groups.length === 0 ? <Notice>{t.noGroups}</Notice> : course.groups.map((group) => (
+                  <section key={group.groupId} aria-label={group.name}>
+                    <h3>{group.name}</h3>
+                    {group.teachers.length === 0
+                      ? <Notice tone="warn">{t.noTeacher}. {t.noTeacherNote}</Notice>
+                      : <p>{group.teachers.length === 1 ? t.groupTeacher.one : t.groupTeacher.many}: {names(group.teachers)}</p>}
+                    <p>{count(group.students, t.students)}</p>
+                  </section>
+                ))}
+                <GroupTools course={course} teachers={teachers} unnamed={unnamed} report={report} />
+              </div>} />
           ))}
-          <GroupTools course={course} teachers={teachers} unnamed={unnamed} report={report} />
-        </Card>
-      ))}
-      {tools}
+        </TaskCardList></div>
+      )}
+      {/* Daniel 9. 12.: the form opens with one click; a year without courses shows it at once. */}
+      {courses.length === 0 ? tools : <>
+        <div className={styles.add}>
+          <Button tone="primary" aria-expanded={adding} onClick={() => setAdding((open) => !open)}>{nc.heading}</Button>
+        </div>
+        {adding ? tools : null}
+      </>}
       {next === null ? null : (
         <NextYearDialog key={`${next.name}-${next.fields.academicYear}`} courseName={next.name} fields={next.fields} knownYears={years}
           teachers={teachers} unnamed={unnamed} onCreated={created} onEnded={ended} onClose={() => setNext(null)} />

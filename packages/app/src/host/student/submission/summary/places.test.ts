@@ -1,7 +1,6 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
+import { REVIEW_MARK } from "../../../../../../../src/components/editor/citations/review-mark.ts";
 import { checksText as c } from "./messages.hr";
 import { PLACE_MARK, pastesOf, placesOf } from "./places";
 
@@ -33,9 +32,8 @@ describe("placesOf", () => {
   });
 
   it("uses the same marks as the editor's review, so the step and the rehearsal agree", () => {
-    const editor = readFileSync(join(import.meta.dirname, "../../../../../../../src/components/editor/citations/review-places.ts"), "utf8");
-    const source = editor.match(/matchAll\(\/(.+)\/giu\)/)?.[1];
-    expect(source).toBe(PLACE_MARK.source);
+    expect(REVIEW_MARK.source).toBe(PLACE_MARK.source);
+    expect(REVIEW_MARK.flags).toBe("giu");
   });
 });
 

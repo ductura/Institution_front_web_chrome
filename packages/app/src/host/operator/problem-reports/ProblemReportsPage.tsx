@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Card, DataTable, Tag, type DataTableColumn } from "@ductura/ui";
+import { Button, Card, DataTable, Tag, PageFrame, type DataTableColumn } from "@ductura/ui";
 import { useEffect, useState } from "react";
 
 import { useHost } from "../../context";
@@ -69,30 +69,30 @@ export default function ProblemReportsPage() {
 
   return (
     <section className="page" data-role={role ?? undefined} data-nf7="OA-7">
-      <h1>{t.title}</h1>
-      <p>{t.lead}</p>
-      {notice !== null && <p role="status">{notice}</p>}
-      {view.kind === "loading" && <Card title={t.reportsTitle} level={2} busy />}
-      {view.kind === "denied" && <Card title={t.reportsTitle} level={2} error={t.denied} />}
-      {view.kind === "unavailable" && (
-        <>
-          <Card title={t.reportsTitle} level={2} error={t.unavailable} />
-          <Button onClick={() => { setView({ kind: "loading" }); setAttempt((n) => n + 1); }}>{t.retry}</Button>
-        </>
-      )}
-      {view.kind === "ready" && (view.data.reports.length === 0
-        ? <Card title={t.emptyTitle} level={2} center empty={t.emptyBody} />
-        : (
-          <Card title={t.reportsTitle} level={2}>
-            <DataTable caption={t.table} columns={columns} rows={reportRows(view.data.reports)} rowKey={(row) => row.reference} empty="" />
-            {view.data.truncated && <p>{t.truncated.replace("{count}", String(view.data.reports.length))}</p>}
-            <p>{t.privacy}</p>
-          </Card>
-        ))}
-      <Card title={t.routingTitle} level={2}>
-        <DataTable caption={t.routingCaption} columns={routingColumns} rows={routingFor(viewerOf(role))} rowKey={(row) => row.category} empty="" />
-        <p>{t.states}</p>
-      </Card>
+      <PageFrame title={t.title} lede={t.lead}>
+        {notice !== null && <p role="status">{notice}</p>}
+        {view.kind === "loading" && <Card title={t.reportsTitle} level={2} busy />}
+        {view.kind === "denied" && <Card title={t.reportsTitle} level={2} error={t.denied} />}
+        {view.kind === "unavailable" && (
+          <>
+            <Card title={t.reportsTitle} level={2} error={t.unavailable} />
+            <Button onClick={() => { setView({ kind: "loading" }); setAttempt((n) => n + 1); }}>{t.retry}</Button>
+          </>
+        )}
+        {view.kind === "ready" && (view.data.reports.length === 0
+          ? <Card title={t.emptyTitle} level={2} center empty={t.emptyBody} />
+          : (
+            <Card title={t.reportsTitle} level={2}>
+              <DataTable caption={t.table} columns={columns} rows={reportRows(view.data.reports)} rowKey={(row) => row.reference} empty="" />
+              {view.data.truncated && <p>{t.truncated.replace("{count}", String(view.data.reports.length))}</p>}
+              <p>{t.privacy}</p>
+            </Card>
+          ))}
+        <Card title={t.routingTitle} level={2}>
+          <DataTable caption={t.routingCaption} columns={routingColumns} rows={routingFor(viewerOf(role))} rowKey={(row) => row.category} empty="" />
+          <p>{t.states}</p>
+        </Card>
+      </PageFrame>
     </section>
   );
 }

@@ -14,7 +14,6 @@
 .note { margin: 0; color: var(--ink-3); font-size: var(--fs-sm); }
 .note[data-error] {
   color: var(--err-ink, var(--error)); font-weight: var(--err-weight);
-  border-left: var(--err-bar) solid var(--warn); padding-left: var(--err-pad);
 }
 
 .check { display: inline-flex; gap: var(--space-2); align-items: center; min-height: var(--target); color: var(--ink); cursor: pointer; }
