@@ -159,7 +159,7 @@ export function TeacherCoursePage({ courseId }: { courseId: string }) {
               {courseCopyMessages.cardLink}
             </a></div>}
             <CourseTeachingTeam courseId={c.id} courseName={c.name} />
-            <CourseQuestionnaires courseId={c.id} courseName={c.name} />
+            <CourseQuestionnaires courseId={course.id} courseName={course.name} />
           </>} />}
   </PageFrame>;
 }

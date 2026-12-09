@@ -17,7 +17,7 @@ HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const search = { value: "" };
-vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(search.value) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: () => undefined }), useSearchParams: () => new URLSearchParams(search.value) }));
 const role = { value: "holder" as "holder" | "assistant" | "forbidden" };
 const teamReads = vi.hoisted(() => ({ count: 0 }));
 vi.mock("../../../../../../src/client/teaching-team", () => ({

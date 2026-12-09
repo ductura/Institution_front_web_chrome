@@ -4,7 +4,7 @@ import {
   Button, Dialog, PracticeBadge, Select, TaskCard, TaskCardLink, TaskCardList, TaskGroupHead, TextField, ToastRegion,
   hrCount, timeLeftOf, useToasts, type TimeLeftLabels,
 } from "@ductura/ui";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { createApi, goToSignIn } from "../../../../../../src/client/api";
@@ -419,12 +419,13 @@ export function AssignmentCards({ courses, here, extra, tasks, head = true }: {
 /** Daniel 9. 12.: N-01 as a list of compact course cards; a `?kod=` of an older link goes on to its course page. */
 export function CourseListCards({ courses }: { courses: readonly TeacherCourse[] }) {
   const { base } = useHost();
+  const router = useRouter();
   const askCode = useSearchParams().get("kod");
   useEffect(() => {
     if (askCode !== null && courses.some((c) => c.id === askCode)) {
-      window.location.replace(appHref(base, `${coursePagePath(askCode)}?kod=${encodeURIComponent(askCode)}`));
+      router.replace(appHref(base, `${coursePagePath(askCode)}?kod=${encodeURIComponent(askCode)}`));
     }
-  }, [askCode, base, courses]);
+  }, [askCode, base, courses, router]);
   if (courses.length === 0) return <AssignmentCards courses={courses} here={appHref(base, "/nastavnik")} />;
   return (
     <TaskCardList label={t.title}>
