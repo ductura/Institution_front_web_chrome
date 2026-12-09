@@ -135,7 +135,7 @@ export const countersHr = {
   citations: "Navodi",
   range: (range: string) => `Zadani opseg: ${range}.`,
   noRange: "Opseg zadatka nije poznat.",
-  under: (n: number) => `Do donje granice nedostaje ${n} riječi.`,
+  under: (n: number) => `Do donje granice nedostaje ${n} ${plural(n, "riječ", "riječi", "riječi")}.`,
   within: "Rad je unutar zadanog opsega.",
   over: (n: number) => `Gornja granica je prekoračena za ${n} riječi.`,
   rangeScope: "Opseg se mjeri na cijelom radu.",
