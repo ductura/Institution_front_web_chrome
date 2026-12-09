@@ -13,7 +13,7 @@
 // waived only for a file whose whole content was reviewed and frozen by its
 // SHA-256 (WAIVED_RULES); any other byte makes the waiver stale.
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, posix, relative, resolve, sep, win32 } from "node:path";
 import { describe, expect, it } from "vitest";
 import baselineJson from "./no-direct-api.baseline.json" with { type: "json" };
@@ -59,15 +59,33 @@ export const BASELINE: Readonly<Record<string, readonly string[]>> = baselineJso
  * c.6989236137, DAN-888): POSIX path, the rules, and contentSha256 of the
  * file as reviewed. Every other rule, the network ones included, still applies
  * to a listed file. PERF-6 (Daniel 8. 12.): the one file that starts the
- * evidence worker, from this origin's build file only.
+ * evidence worker, from this origin's build file only. PERF-12 (ORKESTRATOR
+ * c. 9. 12.): the same file also starts the text checks worker, the same way.
  */
 export const WAIVED_RULES: Readonly<Record<string, { readonly rules: readonly string[]; readonly sha256: string }>> =
   Object.freeze({
     "src/client/evidence-worker-start.ts": {
       rules: Object.freeze(["worker"]),
-      sha256: "3add7b942c1952fc7d5cb18102285ea43d9501cfc5ec922202dd193e62e77209",
+      sha256: "3d5758b6b7780cfd48534af75e06fb7026a97f00c3688ed7b604fd17f1519fa7",
     },
   });
+
+/** Closed list of the workers the waived file starts, in its order: build files beside it in src/client. */
+const WORKER_FILES = ["evidence-compute.worker.ts", "checks.worker.ts"];
+
+/** The one form of a worker start: a .worker.ts file beside the starter, as a module, from this build. */
+const WORKER_START = /new Worker\(new URL\("\.\/([a-z][a-z-]*\.worker\.ts)", import\.meta\.url\), \{ type: "module" \}\)/g;
+
+/**
+ * The files a text starts workers from, if every mention of `Worker` is a start in the one form (so never from blob:,
+ * data: or another origin), and nothing names a shared or service worker or an object URL; else null.
+ */
+function workerStarts(text: string): string[] | null {
+  const files = [...text.matchAll(WORKER_START)].map((m) => m[1]!);
+  if ((text.match(/\bWorker\b/g) ?? []).length !== files.length) return null;
+  if (/SharedWorker|serviceWorker|createObjectURL/.test(text)) return null;
+  return files;
+}
 
 /** Rules about what a file imports: the imported module is not frozen by the hash, so they are never waived. */
 const UNWAIVABLE = new Set(["test file import", "test fakes", "generated client outside api.ts"]);
@@ -325,16 +343,39 @@ describe("no API call outside src/client/api.ts", () => {
     // 5000 ms on a loaded CI runner, so this one test has 30000 ms.
   }, 30000);
 
-  it("the waiver list is closed: only the evidence worker's start, and only for starting it (PERF-6)", () => {
+  it("the waiver list is closed: only the workers' start, and only for starting them (PERF-6, PERF-12)", () => {
     expect(Reflect.ownKeys(WAIVED_RULES)).toEqual(["src/client/evidence-worker-start.ts"]);
     expect(WAIVED_RULES["src/client/evidence-worker-start.ts"]?.rules).toEqual(["worker"]);
-    // The waived file starts exactly one worker, from a file of this build, never blob: or data:.
+    // The waived file starts exactly the listed workers, each from a file of this build, never blob: or data:.
     const start = readFileSync(join(ROOT, "src/client/evidence-worker-start.ts"), "utf8");
-    expect(start.match(/new Worker\(/g)).toHaveLength(1);
-    expect(start).toContain('new Worker(new URL("./evidence-compute.worker.ts", import.meta.url), { type: "module" })');
-    expect(start).not.toMatch(/SharedWorker|serviceWorker|createObjectURL/);
+    expect(workerStarts(start)).toEqual(WORKER_FILES);
+    for (const file of WORKER_FILES) expect(existsSync(join(ROOT, "src/client", file))).toBe(true);
     expect(Object.isFrozen(WAIVED_RULES)).toBe(true);
     expect(Object.getPrototypeOf(WAIVED_RULES)).toBe(Object.prototype);
+  });
+
+  it("a worker start counts only in its one exact form (PERF-12)", () => {
+    const form = (file: string) => `new Worker(new URL("./${file}", import.meta.url), { type: "module" })`;
+    expect(workerStarts(`${form("a.worker.ts")};\n${form("b-c.worker.ts")}`)).toEqual(["a.worker.ts", "b-c.worker.ts"]);
+    for (const text of [
+      'new Worker(URL.createObjectURL(new Blob(["self.fe" + "tch(u)"])))',
+      'new Worker("blob:https://x/1", { type: "module" })',
+      'new Worker(new URL("blob:./a.worker.ts", import.meta.url), { type: "module" })',
+      'new Worker("data:text/javascript,fe%74ch(1)")',
+      'new Worker(new URL("data:,1//./a.worker.ts", import.meta.url), { type: "module" })',
+      'new Worker(new URL("https://elsewhere.example/a.worker.ts"), { type: "module" })',
+      'new Worker(new URL("../a.worker.ts", import.meta.url), { type: "module" })',
+      'new Worker(new URL("./a.worker.ts", "https://elsewhere.example/"), { type: "module" })',
+      'new Worker(new URL("./a.worker.js", import.meta.url), { type: "module" })',
+      'new Worker(new URL("./a.worker.ts", import.meta.url))',
+      'new Worker(new URL(name, import.meta.url), { type: "module" })',
+      `${form("a.worker.ts")}; new Worker(url)`,
+      `${form("a.worker.ts")}; const W = Worker; new W(u)`,
+      `${form("a.worker.ts")}; Worker (u)`,
+      `${form("a.worker.ts")}; new SharedWorker(u)`,
+      `${form("a.worker.ts")}; navigator.serviceWorker.register(u)`,
+      `${form("a.worker.ts")}; URL.createObjectURL(b)`,
+    ]) expect(workerStarts(text), text).toBeNull();
   });
 
   it("the baseline lists only files that still break the rule it names", () => {

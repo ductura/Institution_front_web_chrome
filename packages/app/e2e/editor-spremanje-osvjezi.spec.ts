@@ -93,13 +93,34 @@ test("the save is computed in the evidence worker under the loader's CSP", async
     const path = new URL(response.url()).pathname;
     if (loader.test(path)) policies.set(path, response.headers()["content-security-policy"]);
   });
+  // PERF-12: the Upute checks worker loads through the same loader, so each worker is told apart by its answers:
+  // the evidence worker answers `{ id, ok }`, the checks worker `{ id, findings }` or `{ id, failed }`.
   const workers: Worker[] = [];
   const ended: Worker[] = [];
   page.on("worker", (worker) => {
     if (!loader.test(new URL(worker.url()).pathname)) return;
     workers.push(worker);
     worker.on("close", () => ended.push(worker));
+    // Counts each kind of answer in the worker's own global; the page's code is untouched.
+    void worker.evaluate(() => {
+      const scope = self as unknown as { answers: { evidence: number; checks: number }; postMessage: (message: unknown) => void };
+      const post = scope.postMessage.bind(scope);
+      scope.answers = { evidence: 0, checks: 0 };
+      scope.postMessage = (message) => {
+        const keys = typeof message === "object" && message !== null ? Object.keys(message) : [];
+        if (keys.includes("ok")) scope.answers.evidence += 1;
+        else if (keys.includes("findings") || keys.includes("failed")) scope.answers.checks += 1;
+        post(message);
+      };
+    }).catch(() => undefined);
   });
+  type Answers = { evidence: number; checks: number };
+  const answersOf = (worker: Worker) =>
+    worker.evaluate(() => (self as unknown as { answers?: { evidence: number; checks: number } }).answers ?? { evidence: 0, checks: 0 });
+  const evidenceWorkers = async () => {
+    const all = await Promise.all(workers.map(async (worker) => ({ worker, answers: await answersOf(worker) })));
+    return all.filter(({ answers }) => answers.evidence > 0);
+  };
   const commits: string[] = [];
   await serve(page, { document: Buffer.from(canonicalizeJcs(manuscript)).toString("base64") }, commits);
   const editor = await open(page);
@@ -109,23 +130,24 @@ test("the save is computed in the evidence worker under the loader's CSP", async
   await page.keyboard.press("End");
   await page.keyboard.type(` ${TYPED}`);
   await expect.poll(saved(TYPED), { timeout: 30_000 }).toBe(true);
-  await expect.poll(() => workers.length).toBe(1);
-  const [worker] = workers as [Worker];
-  // Counts the worker's answers in its own global from here on; the page's code is untouched.
-  await worker.evaluate(() => {
-    const scope = self as unknown as { answers: number; postMessage: (message: unknown) => void };
-    const post = scope.postMessage.bind(scope);
-    scope.answers = 0;
-    scope.postMessage = (message) => { scope.answers += 1; post(message); };
-  });
+  // Exactly one worker computes the save.
+  await expect.poll(async () => (await evidenceWorkers()).length, { timeout: 20_000 }).toBe(1);
+  const [{ worker }] = (await evidenceWorkers()) as [{ worker: Worker; answers: Answers }];
+  // From here on, count only the next save's answers.
+  await worker.evaluate(() => { (self as unknown as { answers: { evidence: number } }).answers.evidence = 0; });
 
   // The next save is computed by the same worker; its commit waits behind the first, which the server never answers.
-  const answers = () => worker.evaluate(() => (self as unknown as { answers: number }).answers);
   await page.keyboard.type(" Druga izmišljena rečenica");
-  await expect.poll(answers, { timeout: 20_000 }).toBeGreaterThan(0);
-  expect(workers).toHaveLength(1);
+  await expect.poll(async () => (await answersOf(worker)).evidence, { timeout: 20_000 }).toBeGreaterThan(0);
+  // No other worker ever computed a save, and no loader worker answers both ways.
+  const all = await Promise.all(workers.map(answersOf));
+  expect(all.filter((answers) => answers.evidence > 0)).toHaveLength(1);
+  expect(all.filter((answers) => answers.evidence > 0 && answers.checks > 0)).toEqual([]);
+  // At most the evidence worker and the Upute checks worker.
+  expect(workers.length).toBeLessThanOrEqual(2);
 
-  expect([...policies.values()]).toEqual([WORKER_LOADER_CSP]);
+  expect(policies.size).toBeGreaterThan(0);
+  expect(new Set(policies.values())).toEqual(new Set([WORKER_LOADER_CSP]));
   expect(ended).toEqual([]);
   expect(page.workers()).toContain(worker);
   expect(refused).toEqual([]);

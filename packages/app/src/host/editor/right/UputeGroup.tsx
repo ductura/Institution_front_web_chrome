@@ -15,9 +15,8 @@ import { HELP_CHANGED, readHelp, settingsKey, type HelpSettings } from "../../..
 import { requestHelpView } from "../../../../../../src/components/editor/help/help-request";
 import { requestPanel } from "../../../../../../src/components/editor/layout-prefs/open-panel";
 import { useReportGroupCount } from "../../../../../../src/components/editor/layout-prefs/panel-counts";
-import { runChecks } from "../../../../../../src/components/editor/review/checks";
 import { readIgnored, splitIgnored } from "../../../../../../src/components/editor/review/ignored";
-import { readReviewDoc } from "../../../../../../src/components/editor/review/model";
+import { useChecks } from "../../../../../../src/components/editor/review/use-checks";
 import { requestPregledView } from "./pregled-view";
 import { HIDDEN_VIEW_DELAY_MS, useSettledValue, ViewShownContext } from "./use-settled-value";
 import { summaryLine, uputeHr as t, uputeSummary } from "./upute-model";
@@ -47,11 +46,13 @@ export function UputeGroup({ editor, assignmentId, documentId, task, wordRange =
   // While the card is folded away only its tab count is shown: the work is read again after a long rest, not per pause (PERF-4).
   const shown = useContext(ViewShownContext);
   const doc = useSettledValue(useSettledDoc(editor), shown ? 0 : HIDDEN_VIEW_DELAY_MS);
+  // PERF-12: the checks run in a worker; `undefined` until its first answer.
+  const findings = useChecks(doc, ids, wordRange);
   const summary = useMemo(() => {
-    if (!doc) return null;
-    const { open } = splitIgnored(runChecks(readReviewDoc(doc), ids, { wordRange }), readIgnored(storage(), documentId));
+    if (!findings) return null;
+    const { open } = splitIgnored(findings, readIgnored(storage(), documentId));
     return uputeSummary(open);
-  }, [doc, ids, documentId, wordRange]);
+  }, [findings, documentId]);
   // The level in words, kept in step with the dialog that changes it.
   const [help, setHelp] = useState<HelpSettings>(() => readHelp(() => storage()?.getItem(settingsKey) ?? null));
   useEffect(() => {
@@ -65,7 +66,8 @@ export function UputeGroup({ editor, assignmentId, documentId, task, wordRange =
     <h3>{t.task}</h3>
     <div>{task}</div>
     <h3>{t.checks}</h3>
-    {summary === null ? <p role="status">{t.unavailable}</p> : <p>{summaryLine(summary)}</p>}
+    {findings === undefined ? <p role="status" aria-busy="true" />
+      : summary === null ? <p role="status">{t.unavailable}</p> : <p>{summaryLine(summary)}</p>}
     <Button tone="quiet" onClick={() => { requestPanel("review"); requestPregledView("provjere"); }}>{t.openChecks}</Button>
     <h3>{t.underline}</h3>
     <p>{helpLevelLine(help.level)}</p>
