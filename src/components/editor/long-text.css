@@ -1,0 +1,14 @@
+/* ED-BRZINA-20MS (Daniel 9. 12.: at most 20 ms a letter): a chapter of 30 000 words has about a thousand text blocks, and
+   every letter laid out the caret in all of them. Blocks far from the screen are not drawn or laid out until they come
+   near (content-visibility: auto); their text stays in the page, in the accessibility tree and in find-in-page, and the
+   remembered height (`auto` in contain-intrinsic-size) keeps the scrollbar steady once a block has been seen. */
+.editor-surface .ProseMirror > p,
+.editor-surface .ProseMirror > h1,
+.editor-surface .ProseMirror > h2,
+.editor-surface .ProseMirror > h3,
+.editor-surface .ProseMirror > h4,
+.editor-surface .ProseMirror > h5,
+.editor-surface .ProseMirror > h6 {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 3em;
+}
