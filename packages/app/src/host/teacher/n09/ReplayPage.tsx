@@ -17,7 +17,12 @@ import type { DocumentNode, DocumentNodeV3 } from "@/domain/document";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import { n09Messages as m } from "./messages.hr";
-import { followingStep, keyAction, parseSpeed, playable, precedingStep, sourceTag, stepDelay, SPEEDS, type Speed } from "./model";
+import type { ReplaySession } from "@/client/replay";
+
+import {
+  followingStep, keyAction, parseSpeed, playable, precedingStep, sessionAt, sessionDate, sessionMinutes, sessionSpans, sourceTag, stepDelay, stepsIn, SPEEDS,
+  type Speed,
+} from "./model";
 import styles from "./Replay.module.css";
 import { WorkPage, WorkPanel, workPageStyles as page } from "../n07/WorkPage";
 import { useTaskCrumb } from "../n06/task-context";
@@ -60,11 +65,13 @@ const ordinalIn = (nodes: readonly DocumentNodeV3[] | null, id: string): number 
 };
 
 /** The player over one verified record; `n` is the change shown (from 1; 0 only for a record with gaps and no change). */
-export function N09Player({ player }: { player: Player }) {
+export function N09Player({ player, sessions = [] }: { player: Player; sessions?: readonly ReplaySession[] }) {
   const [n, setN] = useState(player.total);
   const [scoped, setScoped] = useState<string | null>(null);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState<Speed>(1);
+  // REPRO-SESIJE-WEB: the number of the one session that is played alone, or null for the whole work.
+  const [only, setOnly] = useState<number | null>(null);
 
   const finalNodes = useMemo(() => replayBlocks(player.documentAt(player.total)) ?? [], [player]);
   const nodes = useMemo(() => replayBlocks(player.documentAt(n)), [player, n]);
@@ -74,7 +81,13 @@ export function N09Player({ player }: { player: Player }) {
   const deleted = useMemo(() => deletedParagraphs(
     player.entries.flatMap((e) => (e.entry === "change" ? [e.change] : [])), new Set(finalNodes.map((node) => node.id)),
   ), [player, finalNodes]);
-  const steps = useMemo(() => playable(stepsOf(player.total, scoped === null ? null : player.paragraphHistory(scoped))), [player, scoped]);
+  const spans = useMemo(() => sessionSpans(sessions, player.entries.flatMap((e) => (e.entry === "change" ? [e.change] : []))), [sessions, player]);
+  const onlySpan = useMemo(() => spans.find((s) => s.number === only) ?? null, [spans, only]);
+  const steps = useMemo(
+    () => stepsIn(playable(stepsOf(player.total, scoped === null ? null : player.paragraphHistory(scoped))), onlySpan),
+    [player, scoped, onlySpan],
+  );
+  const hereSession = sessionAt(spans, n);
   const place = Math.max(0, steps.reduce((p, s, i) => (s <= n ? i : p), 0));
 
   const next = followingStep(steps, n);
@@ -110,6 +123,21 @@ export function N09Player({ player }: { player: Player }) {
     if (own.length > 0) setN(own.reduce((p, s) => (s <= n ? s : p), own[0]!));
   };
   const seek = (to: number | null) => { setPlaying(false); if (to !== null) setN(to); };
+  // The jump to the start of a session leaves the work whole: it moves, it does not narrow.
+  const jumpTo = (number: number) => {
+    const span = spans.find((s) => s.number === number);
+    if (span === undefined) return;
+    setScoped(null);
+    setOnly(null);
+    seek(span.first);
+  };
+  const playOnly = (number: number | null) => {
+    setOnly(number);
+    const span = spans.find((s) => s.number === number);
+    if (span === undefined) return;
+    setPlaying(false);
+    setN(span.first);
+  };
   const toggle = () => {
     if (playing) { setPlaying(false); return; }
     if (next === null && steps[0] !== undefined) setN(steps[0]);
@@ -140,20 +168,37 @@ export function N09Player({ player }: { player: Player }) {
           </select>
         </label>
         <label className={page.inline}><span className="lbl">{m.jump}</span>
-          <select className="input" disabled aria-describedby="rp-jump-note" value="">
-            <option value="">{m.jumpUnavailable}</option>
-          </select>
+          {spans.length === 0 ? (
+            <select className="input" disabled aria-describedby="rp-jump-note" value="">
+              <option value="">{m.jumpUnavailable}</option>
+            </select>
+          ) : (
+            <select className="input" value="" onChange={(e) => { if (e.currentTarget.value !== "") jumpTo(Number(e.currentTarget.value)); }}>
+              <option value="">{m.jumpChoose}</option>
+              {spans.map((s) => <option key={s.number} value={s.number}>{m.jumpOption(s.number, sessionDate(s.startedAt))}</option>)}
+            </select>
+          )}
         </label>
       </div>
-      <p id="rp-jump-note" className={replayStyles.meta}>{m.jumpNote}</p>
+      {spans.length === 0 && <p id="rp-jump-note" className={replayStyles.meta}>{m.jumpNote}</p>}
       <p className={replayStyles.meta}>{m.keys}</p>
       {steps.length > 0 && (
         <div className={styles.range}>
           <label htmlFor="rp-r" className={replayStyles.meta}>{m.slider}</label>
           <input type="range" id="rp-r" min={0} max={steps.length - 1} value={place} aria-valuetext={m.sliderValue(steps[place]!, player.total)}
-            onChange={(e) => seek(steps[e.currentTarget.valueAsNumber] ?? null)} />
+            list={spans.length > 0 ? "rp-marks" : undefined} onChange={(e) => seek(steps[e.currentTarget.valueAsNumber] ?? null)} />
+          {spans.length > 0 && (
+            <datalist id="rp-marks" aria-label={m.markersLabel}>
+              {spans.flatMap((s) => {
+                const at = steps.findIndex((step) => step >= s.first && step <= s.last);
+                return at < 0 ? [] : [<option key={s.number} value={at} label={m.markerLabel(s.number)} />];
+              })}
+            </datalist>
+          )}
         </div>
       )}
+      {spans.length > 0 && <p className={replayStyles.meta}>{m.markersNote(spans.map((s) => `${m.markerLabel(s.number)} (${s.first})`).join(", "))}</p>}
+      {onlySpan !== null && <p className={replayStyles.meta} role="status">{m.sessionOnlyNote(onlySpan.number)}</p>}
       <p aria-live="polite" role="status">
         <b>{m.sliderValue(n, player.total)}</b>
         {tag !== null && <>, {m.sourceLead} <span className={replayStyles.srcTag}>{tag.text}</span></>}
@@ -196,6 +241,31 @@ export function N09Player({ player }: { player: Player }) {
         <p className={replayStyles.meta}>{t.scopeNote}</p>
         {steps.length === 0 && <p className={replayStyles.meta}>{t.scopeNone}</p>}
       </section>
+      {spans.length > 0 && (
+        <section className={replayStyles.card} aria-labelledby="replay-sessions">
+          <h2 id="replay-sessions" className={replayStyles.cardTitle}>{m.sessionsTitle}</h2>
+          <p className={replayStyles.meta}>{m.sessionsIntro}</p>
+          <div className={replayStyles.row}>
+            <SegmentedControl slide label={m.playScope} value={onlySpan === null ? "whole" : "one"}
+              options={[{ value: "whole", label: m.playWhole }, { value: "one", label: m.playOne }]}
+              onChange={(v) => { if (v === "whole") setOnly(null); else playOnly((hereSession ?? spans[0]!).number); }} />
+            <label className={replayStyles.meta} htmlFor="replay-session">{m.playSession}</label>
+            <select id="replay-session" className={replayStyles.select} value={onlySpan?.number ?? ""} disabled={onlySpan === null}
+              onChange={(e) => playOnly(Number(e.currentTarget.value))}>
+              {spans.map((s) => <option key={s.number} value={s.number}>{m.jumpOption(s.number, sessionDate(s.startedAt))}</option>)}
+            </select>
+          </div>
+          <ul className={replayStyles.gapList}>{spans.map((s) => (
+            <li key={s.number}>
+              <span>{m.sessionRow(s.number, sessionDate(s.startedAt), `${m.sessionLength(sessionMinutes(s))}, ${m.sessionChanges(s.first, s.last)}`)}</span>
+              {hereSession?.number === s.number
+                ? <span className={replayStyles.meta}>{m.sessionNow}</span>
+                : <button type="button" className={"btn secondary"} onClick={() => jumpTo(s.number)}>{m.sessionGo(s.number)}</button>}
+            </li>
+          ))}</ul>
+          <p className={replayStyles.meta}>{m.timeNote}</p>
+        </section>
+      )}
       {gaps.length > 0 && (
         <section className={replayStyles.card} aria-labelledby="replay-gaps">
           <h2 id="replay-gaps" className={replayStyles.cardTitle}>{gaps.length === 1 ? t.gapTitle : t.gapsTitle}</h2>
@@ -228,13 +298,13 @@ export default function ReplayPage({ documentId, session, workHref }: { document
       </WorkPanel>
     );
   } else if (outcome.kind === "ok") {
-    const { player } = outcome;
+    const { player, sessions } = outcome;
     panel = player.total === 0 && !player.entries.some((e) => e.entry === "gap")
       ? <WorkPanel id="pg-h" title={m.title}><p className="note">{m.empty}</p></WorkPanel>
       : (
         <WorkPanel id="rp-h" title={m.title}>
-          <p className="note">{m.intro}</p>
-          <N09Player key={documentId} player={player} />
+          <p className="note">{sessions.length > 0 ? m.introSessions : m.intro}</p>
+          <N09Player key={documentId} player={player} sessions={sessions} />
           <p className="meta">{m.foot}</p>
         </WorkPanel>
       );

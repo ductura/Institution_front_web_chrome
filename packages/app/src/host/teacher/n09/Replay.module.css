@@ -25,3 +25,12 @@
   min-height: 44px;
   accent-color: var(--accent);
 }
+
+.marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
