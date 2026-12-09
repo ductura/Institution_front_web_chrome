@@ -37,6 +37,8 @@ export function matchInScope(doc: ProseMirrorNode, scope: FindScope, from: numbe
   const quotesByBlock = new WeakMap<ProseMirrorNode, { from: number; to: number }[]>();
   return (match: SearchMatch) => {
     if (inSourceQuote(doc, match)) return true;
+    // A note or a table cell is not a quote in the text.
+    if (match.field) return false;
     const position = doc.resolve(match.from);
     const block = position.parent;
     let quotes = quotesByBlock.get(block);
