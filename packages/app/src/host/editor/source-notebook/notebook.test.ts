@@ -1,7 +1,8 @@
 import { getSchema } from "@tiptap/core";
-import { EditorState, TextSelection } from "@tiptap/pm/state";
+import { EditorState, TextSelection, type Transaction } from "@tiptap/pm/state";
 import { expect, it, vi } from "vitest";
-import { createEditorExtensions, createEditorExtensionsV2, tiptapToCanonicalV2 } from "@/editor";
+import { originOfChange } from "@/components/editor/origin/origin-tracker";
+import { createEditorExtensions, createEditorExtensionsV2, NO_OBSERVATION, sourceOfChange, tiptapToCanonicalV2 } from "@/editor";
 import { readSourceNotes } from "@/client/source-notebook";
 import { findNotes, insertNotebookCitation, loadNotebook, type NotebookEntry } from "./notebook";
 
@@ -56,6 +57,16 @@ it("inserts only a reference when no quotation was saved and refuses unsupported
   expect(insertNotebookCitation(state, { ...entry, page: "14\u200B" })).toBeNull();
   expect(insertNotebookCitation(state, { ...entry, source: { ...source, id: entry.id } })).toBeNull();
   expect(insertNotebookCitation(editorState(1), entry)).toBeNull();
+});
+
+it("ORIG-VRSTA-WEB: a citation alone keeps no kind; one with a kept quote is unknown_input (the quote is not typed)", () => {
+  const kindOf = (tr: Transaction) => originOfChange([tr], sourceOfChange([tr], NO_OBSERVATION));
+  const withQuote = insertNotebookCitation(editorState(), entry)!;
+  expect(sourceOfChange([withQuote], NO_OBSERVATION)).toBe("unattributed");
+  expect(kindOf(withQuote)).toBe("unknown_input");
+  expect(kindOf(insertNotebookCitation(editorState(), { ...entry, quote: null })!)).toBeNull();
+  const state = editorState();
+  expect(kindOf(state.tr.insertText("Tuđi tekst", 1))).toBe("unknown_input");
 });
 
 it("loads by document and source ID through the shared client and keeps private responses out of the cache", async () => {

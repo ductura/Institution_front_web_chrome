@@ -5,9 +5,11 @@
  *
  * - The kind of an insert is decided when it happens, from the source the
  *   evidence session already gives the change (`recordWithSource`), and never
- *   later. Anything without a named source (undo, redo, a toolbar click, a
- *   find and replace, an autocorrect, the Literatura form) is left unmarked:
- *   no kind is guessed, so nothing is counted as typed that was not.
+ *   later. Text that came in without a key the editor confirmed is
+ *   `unknown_input`, except a change the editor made itself (undo, redo, find
+ *   and replace, a typographic conversion), the Literatura form, and text the
+ *   application put in on the student's click (`asAppChange`), which takes the
+ *   kind it declares. Nothing is counted as typed that was not.
  * - Ranges are ProseMirror positions mapped through every transaction; a newer
  *   insert takes its place from an older range, so ranges never overlap.
  * - Nothing here keeps text, a key or a time: a range is two positions and a
@@ -23,8 +25,24 @@ import { Mapping, ReplaceStep } from "@tiptap/pm/transform";
 import { BLOCK_ID, MAX_ORIGIN_SEGMENTS, type OriginSegment, type SegmentKind } from "@/client/origin-segments";
 import { AI_TRANSFER_META, FIND_REPLACE_META, isStoredLoad } from "@/editor";
 
-/** Marks the one transaction that puts a template's start content into an empty sheet (`seedStartContent`). */
-export const START_CONTENT_META = "ductura:start-content";
+/**
+ * The transactions the application itself built on the student's click (a template's headings, "[izvor]", a spelling
+ * fix, an imported file...), with the kind their text takes (null: none). Kept by the transaction's identity in this
+ * module only: a meta a page script could set on any insert is never asked.
+ */
+const appChanges = new WeakMap<Transaction, SegmentKind | null>();
+
+/** Declares `tr` text the application put in itself, taking `kind` (null: no kind of origin); returns `tr`. */
+export function asAppChange<T extends Transaction>(tr: T, kind: SegmentKind | null = null): T {
+  appChanges.set(tr, kind);
+  return tr;
+}
+
+/** The same for a Tiptap chain: `editor.chain().command(appChange()).insertContent(...)` declares the chain's transaction. */
+export const appChange = (kind: SegmentKind | null = null) => ({ tr }: { tr: Transaction }): boolean => {
+  appChanges.set(tr, kind);
+  return true;
+};
 
 /**
  * The kind of a change from its evidence source (closed list of SRV-0910 a).
@@ -77,9 +95,12 @@ export function isEditorOwnChange(transactions: readonly Transaction[]): boolean
  */
 export function originOfChange(transactions: readonly Transaction[], source: string | null, composed = false): SegmentKind | null {
   if (source === "unattributed" || source === "keyless-input") {
-    // Text the application put in on the student's click is not input without a key: the template's start content
-    // and the stored document kept in a conflict keep no new kind; an accepted assistant's text is the assistant's.
-    if (transactions.some((tr) => isStoredLoad(tr) || tr.getMeta(START_CONTENT_META) === true)) return null;
+    // Text the application put in on the student's click is not input without a key: a stored document (a version,
+    // the one kept in a conflict) keeps no new kind, an application change the kind it declared, and an accepted
+    // assistant's text is the assistant's.
+    if (transactions.some(isStoredLoad)) return null;
+    const app = transactions.find((tr) => appChanges.has(tr));
+    if (app !== undefined) return appChanges.get(app) ?? null;
     if (transactions.some((tr) => tr.getMeta(AI_TRANSFER_META) !== undefined)) return "assistant_inserted";
   }
   if (source === "unattributed" && isEditorOwnChange(transactions)) return null;

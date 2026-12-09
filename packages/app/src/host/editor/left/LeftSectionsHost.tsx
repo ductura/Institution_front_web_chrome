@@ -16,6 +16,7 @@ import { createTocStore, EMPTY_TOC, goToHeading } from "../../../../../editor-co
 import { requestPanel } from "../../../../../../src/components/editor/layout-prefs/open-panel.ts";
 import { useLocalDocumentId, useLocalEditor, useLocalEditorIfAny, useLocalSignedOut } from "../../../../../../src/components/editor/LocalDocument.tsx";
 import { startWizardEvent } from "./chapter-menu-event";
+import { insertSkeleton, restoreStashed } from "./left-insert";
 import { useChapterDues } from "./use-chapter-dues";
 import type { DuesApi } from "../draft-panel/chapter-dues";
 import { dueDayHr } from "../draft-panel/draft-model";
@@ -204,7 +205,7 @@ function Stash({ workId }: Props) {
   };
   const restore = (text: string, id: string) => {
     if (!editor || !live) return;
-    editor.chain().insertContent(text).focus().run();
+    restoreStashed(editor, text);
     setItems(stashRemove(items, id));
     setMessage(t.stash.restored);
   };
@@ -491,18 +492,8 @@ function StartWork({ workId }: Props) {
     <StartWizard open={open} chapterCount={help.chapters.length} profileLabel={null} onClose={onClose}
       onCreate={(skeleton) => {
         if (!editor || editor.isDestroyed || !live) return false;
-        // A work that already has a title keeps it; an empty one takes the typed title; only a work without one gets a new heading.
-        let titleAt: number | null = null;
-        let titleEmpty = false;
-        editor.state.doc.forEach((node, offset) => {
-          if (titleAt === null && node.type.name === "heading" && Number(node.attrs.level) === 1) { titleAt = offset; titleEmpty = node.textContent.trim() === ""; }
-        });
-        const chapterNodes = skeleton.chapters.flatMap((title) => [{ type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: title }] }, { type: "paragraph" }]);
-        const titleNode = skeleton.title === "" || titleAt !== null ? [] : [{ type: "heading", attrs: { level: 1 }, content: [{ type: "text", text: skeleton.title }] }];
-        // The chapters go to the end first, so the position of the title above them does not move.
-        const chain = editor.chain().insertContentAt(editor.state.doc.content.size, [...titleNode, ...chapterNodes]);
-        if (titleAt !== null && titleEmpty && skeleton.title !== "") chain.insertContentAt(titleAt + 1, skeleton.title);
-        if (!chain.run()) return false;
+        // The title and chapters are the application's: no kind of origin (ORIG-VRSTA-WEB, see left-insert.ts).
+        if (!insertSkeleton(editor, skeleton)) return false;
         if (skeleton.question !== "") setThread({ ...thread, question: skeleton.question });
         return true;
       }} />

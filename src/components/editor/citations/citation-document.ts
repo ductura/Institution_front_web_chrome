@@ -3,6 +3,7 @@ import { TextSelection, type EditorState } from "@tiptap/pm/state";
 import { isAllowedText } from "@/domain/document/forbidden";
 import { isSourceId, MAX_CITATION_LOCATOR_CODE_POINTS } from "@/domain/document/schema";
 import { CITATION } from "@/editor";
+import { asAppChange } from "../origin/origin-tracker";
 
 export function validCitationPage(page: string) {
   return page === "" || isAllowedText(page, MAX_CITATION_LOCATOR_CODE_POINTS);
@@ -34,6 +35,7 @@ export function insertCitation(state: EditorState, saved: NonNullable<ReturnType
   const secondary = via.trim();
   // `via` exists from document schema v3; an older schema has no such attribute, and the field is not offered there.
   const citation = type.create({ sourceId, locator: page === "" ? null : page, ...(secondary !== "" && "via" in type.spec.attrs! ? { via: secondary } : {}) });
-  const tr = state.tr.replaceWith(range.from, range.to, Fragment.fromArray([citation, state.schema.text(" ")]));
+  // The citation and its space are the application's: no kind of origin (ORIG-VRSTA-WEB).
+  const tr = asAppChange(state.tr.replaceWith(range.from, range.to, Fragment.fromArray([citation, state.schema.text(" ")])));
   return tr.setSelection(TextSelection.create(tr.doc, range.from + citation.nodeSize + 1)).scrollIntoView();
 }

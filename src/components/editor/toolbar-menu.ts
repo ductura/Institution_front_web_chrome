@@ -4,6 +4,8 @@
  * button patterns). No DOM here, so every key is unit-tested.
  */
 
+import { appChange } from "./origin/origin-tracker";
+
 /** Roving focus among the toolbar's own buttons; -1 for a key it ignores. */
 export function rovingIndex(key: string, at: number, count: number): number {
   if (count <= 0 || at < 0) return -1;
@@ -122,7 +124,8 @@ const writable = (e: Writable | null): e is Writable => !!e && !e.isDestroyed &&
 
 /** Plain text at the caret, over the selection, as typing does; no HTML is parsed. */
 const typeAt = (editor: Writable, text: string): boolean => {
-  editor.chain().focus().command(({ tr }: { tr: { insertText: (t: string) => unknown } }) => {
+  // A character or placeholder of the application's menu: no kind of origin (ORIG-VRSTA-WEB).
+  editor.chain().focus().command(appChange()).command(({ tr }: { tr: { insertText: (t: string) => unknown } }) => {
     tr.insertText(text);
     return true;
   }).run();

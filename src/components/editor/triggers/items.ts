@@ -1,5 +1,6 @@
 import type { Editor } from "@tiptap/core";
 
+import { appChange } from "../origin/origin-tracker";
 import { editorTriggersHr as t } from "./messages.hr";
 
 export type Source = {
@@ -21,8 +22,9 @@ type BuiltInChain = ReturnType<Editor["chain"]>;
 /** Commands whose content the current text schema cannot hold (NF2-P25: shema v4). */
 const NEW_SCHEMA: ReadonlySet<Command> = new Set(["tablica", "slika"]);
 export const builtIn: Record<BuiltIn, (chain: BuiltInChain) => BuiltInChain> = {
-  provjera: (chain) => chain.insertContent("[?] "),
-  izvor: (chain) => chain.insertContent("[izvor] "),
+  // Placeholders the application writes: no kind of origin (ORIG-VRSTA-WEB).
+  provjera: (chain) => chain.command(appChange()).insertContent("[?] "),
+  izvor: (chain) => chain.command(appChange()).insertContent("[izvor] "),
   poglavlje: (chain) => chain.setNode("heading", { level: 2 }),
   potpoglavlje: (chain) => chain.setNode("heading", { level: 3 }),
   citat: (chain) => chain.toggleNode("quote", "paragraph"),
