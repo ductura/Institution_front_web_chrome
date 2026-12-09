@@ -2020,6 +2020,7 @@ export const hr = {
     intro:
       "Ova stranica prikazuje rezultate provjera koje Ductura sama izvodi, bez podataka o osobama i radovima.",
     loading: "Učitavam rezultate provjera.",
+    waiting: "Rezultati provjera prikazuju se kad se stranica učita. Ako se ne prikažu, uključite JavaScript ili osvježite stranicu.",
     error: "Rezultate provjera trenutačno nije moguće učitati. To ne znači da sustav ne radi.",
     retry: "Pokušaj ponovno",
     allWorking: "Svi dijelovi rade.",

@@ -2029,6 +2029,7 @@ const en = {
     intro:
       "This page shows the results of checks Ductura runs itself, without any data about people or their work.",
     loading: "Loading check results.",
+    waiting: "The check results appear once the page has loaded. If they do not, turn on JavaScript or reload the page.",
     error: "Check results cannot be loaded right now. This does not mean the system is down.",
     retry: "Try again",
     allWorking: "All parts are working.",

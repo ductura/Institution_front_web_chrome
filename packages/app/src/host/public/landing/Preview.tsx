@@ -45,6 +45,10 @@ const OPENING_WORDS = countWords([t.essay.title, t.essay.byline, t.essay.chapter
 /** The goal bar's opening fill; Preview.module.css carries it as .goalStart, since an inline style breaks the CSP. */
 export const OPENING_GOAL_PERCENT = Math.min(100, (OPENING_WORDS / GOAL) * 100);
 // The positions on the timeline (0 to 1) are --x in Preview.module.css (.at0 to .at3).
+/* One source for the sessions figures: the day bars, their count and their sum all come from t.days. */
+const SESSION_MINUTES = t.days.reduce((a, d) => a + Number(d.minutes), 0);
+const SESSIONS_TOTAL = fill(t.sessionsTotal, { h: Math.floor(SESSION_MINUTES / 60), m: SESSION_MINUTES % 60 });
+const SESSIONS_COUNT = fill(t.statusSessions, { n: t.days.length });
 const TIMELINE = [0, 0.25, 0.75, 1];
 const BLOCK_TYPES = ["p", "h2", "h3", "h4", "blockquote"] as const;
 const TICK = "M3.5 8.5 6.5 11.5 12.5 4.5";
@@ -396,7 +400,7 @@ export const Preview = memo(function Preview() {
                       <ClockIcon className={styles.icon} />
                       {t.sessions}
                     </span>{" "}
-                    <span>{t.sessionsTotal}</span>
+                    <span>{SESSIONS_TOTAL}</span>
                   </h4>
                   <div className={styles.sessions} data-x="sessions" aria-label={t.sessionsLabel}>
                     {t.days.map((d) => (
@@ -449,7 +453,7 @@ export const Preview = memo(function Preview() {
                     </div>
                     <div>
                       <dt>{t.largestPaste}</dt>
-                      <dd data-x="largest">{fill(t.chars, { n: num(t.essay.pasted.length) })}</dd>
+                      <dd data-x="largest">{t.none}</dd>
                     </div>
                     <div>
                       <dt>{t.deletions}</dt>
@@ -477,7 +481,7 @@ export const Preview = memo(function Preview() {
               <span>
                 <b data-x="t-words">{num(OPENING_WORDS)}</b> {t.words}
               </span>
-              <span className={styles.mobileHide}>{t.statusSessions}</span>
+              <span className={styles.mobileHide}>{SESSIONS_COUNT}</span>
               <span className={styles.right}>{t.readOnly}</span>
             </div>
           </div>

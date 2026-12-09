@@ -22,9 +22,11 @@ export default function StatusBoard() {
   const [failed, setFailed] = useState(false);
   const [lastOk, setLastOk] = useState<Moment | null>(null);
   const [now, setNow] = useState(moment);
+  const [mounted, setMounted] = useState(false);
   const load = useRef<() => Promise<void>>(async () => {});
 
   useEffect(() => {
+    setMounted(true);
     const controller = new AbortController();
     const mounted = statusLoader(controller.signal, {
       ok: (parsed) => {
@@ -55,6 +57,8 @@ export default function StatusBoard() {
     ? { kind: "filled", status, stale: isStaleAt(lastOk, now) }
     : failed
       ? { kind: "error" }
-      : { kind: "loading" };
+      : mounted
+        ? { kind: "loading" }
+        : { kind: "waiting" };
   return <StatusView phase={phase} onRetry={() => void load.current()} />;
 }
