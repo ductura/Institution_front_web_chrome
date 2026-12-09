@@ -5,7 +5,7 @@
 import { axe, setTheme } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
 import { DOKUMENT_T1 } from "../test-fakes/viz-predaja";
-import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
+import { COURSE_A, FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
 import { PREDANI_RAD } from "../test-fakes/viz-nastavnik";
 import { generatedServer } from "./viz/server";
 
@@ -32,7 +32,7 @@ for (const width of [390, 1280]) {
     test(`NZ-18: the course card names the role and the students, and opens the submitted work (${width} px, ${theme})`, async ({ page }, info) => {
       await page.setViewportSize({ width, height: 900 });
       await teacher(page);
-      await page.goto("/aplikacija/nastavnik");
+      await page.goto(`/aplikacija/nastavnik/kolegiji/${COURSE_A}`);
       await setTheme(page, theme);
       await expect(main(page).getByText("nositelj (Vi)").first()).toBeVisible();
       await expect(main(page).getByText("Vrijedi do 31. 12. 2026. u 23:59.").first()).toBeVisible();

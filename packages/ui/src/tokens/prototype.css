@@ -617,9 +617,12 @@ textarea.input {
   font-size: var(--fs-page);
 }
 
+/* Always its own row under the h1: a max-width would cap the flex-basis and let a
+   short lede sit beside a heading that has no actions, so the measure is padding. */
 .pagehead .lede {
-  flex-basis: 100vw;
-  max-width: 68ch;
+  flex-basis: 100%;
+  max-width: none;
+  padding-inline-end: max(0px, calc(100% - 68ch));
 }
 
 @media (max-width: 640px) {

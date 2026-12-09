@@ -183,7 +183,8 @@ for (const navigation of ["update query", "change recovery ID", "leave the page"
     });
     const recoveryPath = listPath + "?" + recoveryQuery + "#staro";
     await page.goto(recoveryPath);
-    await expect(page.getByText(assignment.title, { exact: true })).toBeVisible();
+    // The home has no task cards any more (Daniel 9. 12.): the interrupted-publish banner names the title.
+    await expect(page.getByText(facts.interruptedTitle(title), { exact: true })).toBeVisible();
 
     const check = page.getByRole("button", { name: facts.check, exact: true });
     const response = page.waitForResponse((response) => new URL(response.url()).pathname === coursesPath);
