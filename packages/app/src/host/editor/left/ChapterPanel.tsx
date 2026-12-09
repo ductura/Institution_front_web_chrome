@@ -289,7 +289,7 @@ export function ChapterPanel({ workId }: { workId: string }) {
 /** The rect the chapter sheet is placed from: its left edge 8 px right of the panel, its top on the row (the Popover puts it 6 px
  *  under `bottom`). Without a panel (null) the row itself. */
 export const besideRail = (row: { left: number; right: number; top: number; bottom: number }, railRight: number | null) =>
-  railRight === null ? row : { left: railRight + 8, right: railRight + 8, top: row.top, bottom: row.top - 6 };
+  railRight === null ? row : { ...row, left: railRight + 8, right: railRight + 8, bottom: row.top - 6 };
 
 /** The unsaved deadline typed for `key`; null when none was typed for it (a draft of another chapter does not count). */
 export const dueDraftFor = (draft: { key: string; day: string } | null, key: string): string | null => (draft?.key === key ? draft.day : null);
