@@ -332,8 +332,7 @@
   margin: 0 0 12px;
   padding: 12px 14px;
   background: #ffffff8c;
-  border: 1px solid var(--p-crta);
-  border-left: 2px solid var(--p-oznaka);
+  border: 1px solid color-mix(in oklch, var(--p-oznaka) 35%, var(--p-crta));
   border-radius: 4px;
 }
 

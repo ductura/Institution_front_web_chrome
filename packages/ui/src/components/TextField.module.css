@@ -14,7 +14,6 @@
 /* The prototype's .err: the message carries the meaning, the colour or bar only points at it. */
 .note[data-error] {
   color: var(--err-ink, var(--error)); font-weight: var(--err-weight);
-  border-left: var(--err-bar) solid var(--warn); padding-left: var(--err-pad);
 }
 /* WCAG 2.4.7: Chromium gives a date or time field an inner calendar button that
    takes a Tab stop of its own, and while it has focus the field no longer matches

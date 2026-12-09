@@ -96,9 +96,9 @@
   display: grid;
   gap: var(--space-2);
   padding: var(--space-2h) 14px;
-  border-left: 3px solid var(--warn);
-  border-radius: 6px;
-  background: var(--well);
+  border: 1px solid var(--rule-2);
+  border-radius: var(--radius-control);
+  background: color-mix(in oklch, var(--ink) 4%, transparent);
 }
 
 .banner p {
