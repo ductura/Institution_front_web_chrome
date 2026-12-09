@@ -3,7 +3,7 @@
 // HOST-S3 (graditelj, 20. 11. 2026.): enrolment by the teacher's code in the
 // host (E-5, WEB-11, F-7), read only through src/client. The screens are the
 // ones of the copied pages (src/app/upis/), with the host's base on every link.
-import { Button, PageFrame, PageState } from "@ductura/ui";
+import { Button, Card, PageFrame, PageState } from "@ductura/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 
@@ -19,6 +19,7 @@ import { StudentDenied } from "./read/denied";
 import { hostText } from "../../text";
 import { nextPath } from "../../bases";
 import { useHost } from "../context";
+import { enrolText } from "./enrol/messages.hr";
 import { enrolledToast } from "./toast/messages.hr";
 import { useStudentToast } from "./toast/StudentToasts";
 
@@ -96,7 +97,7 @@ export function EnrolledCoursePage({ courseId }: { courseId: string }) {
   if (read.kind === "denied") return <div className={`page ${styles.screen}`}><StudentDenied base={base} /></div>;
   return (
     <Frame>
-      <section className={styles.card}>
+      <Card level={2} title={enrolText.cardTitle}>
         {/* KU3: "unavailable" is a read error, so an alert frame in the error colour; the others are plain statuses. */}
         {read.kind === "unavailable"
           ? <LoadAlert body={c.unavailable} />
@@ -105,7 +106,8 @@ export function EnrolledCoursePage({ courseId }: { courseId: string }) {
           {read.kind === "unavailable" ? <button type="button" className={styles.retryLink} onClick={() => setAttempt((n) => n + 1)}>{c.retry}</button> : null}
           <Button tone="secondary" onClick={() => go("/upis")}>{c.another}</Button>
         </div>
-      </section>
+      </Card>
     </Frame>
   );
 }
+

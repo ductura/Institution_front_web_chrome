@@ -1969,7 +1969,6 @@ const en = {
     recorded: {
       heading: "What is recorded",
       changes: "Changes to the text of the document, so that it shows how the work came about.",
-      changesConditional: "Letter-by-letter view: conditional, legal opinion before the pilot",
       sources:
         "The source of every change: writing, pasting from another document or a suggestion from the AI assistant.",
       versions: "Versions you sent to your mentor or submitted.",

@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, DataTable, PageFrame, Select, formatDateTime, type DataTableColumn } from "@ductura/ui";
+import { Button, Card, DataTable, PageFrame, Select, formatDateTime, type DataTableColumn } from "@ductura/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { appHref, homeHref } from "@/components/index";
@@ -36,7 +36,7 @@ export default function ThesisOverviewPage({ title = t.title }: { title?: string
   const [attempt, setAttempt] = useState(0);
   const [open, setOpen] = useState<Open | null>(null);
   const ticket = useRef(0);
-  const heading = useRef<HTMLHeadingElement | null>(null);
+  const committeeBox = useRef<HTMLDivElement | null>(null);
   const openers = useRef(new Map<string, HTMLButtonElement>());
   // The row whose "Povjerenstvo" button had the focus when the section opened: "Zatvori" gives it back.
   const returnTo = useRef<string | null>(null);
@@ -84,8 +84,12 @@ export default function ThesisOverviewPage({ title = t.title }: { title?: string
   const openedId = open?.documentId ?? null;
   useEffect(() => {
     if (openedId === null) return;
-    heading.current?.focus();
-    heading.current?.scrollIntoView?.({ block: "start" });
+    // The card names itself by its heading; that heading takes the focus.
+    const heading = committeeBox.current?.querySelector("h2");
+    if (heading === null || heading === undefined) return;
+    heading.setAttribute("tabindex", "-1");
+    heading.focus();
+    heading.scrollIntoView?.({ block: "start" });
   }, [openedId]);
 
   const closeCommittee = () => {
@@ -123,45 +127,48 @@ export default function ThesisOverviewPage({ title = t.title }: { title?: string
 
   return (
     <PageFrame title={title} lede={t.lead}>
-      <Select
-        label={t.filterLabel} name="stage" value={filter} placeholder={t.filterAll}
-        onChange={(e) => setFilter(asStageFilter(e.target.value))}
-        options={STAGES.map((s) => ({ value: s, label: t.stages[s] }))}
-      />
-      {status === "loading" && <p role="status">{t.loading}</p>}
-      {status === "unavailable" && <LoadAlert body={t.unavailable} retry={{ label: t.retry, onRetry: () => setAttempt((n) => n + 1) }} />}
-      {status === "ready" && (
-        <>
-          <DataTable
-            caption={t.caption} columns={columns} rows={rows}
-            rowKey={(r) => r.documentId ?? `${r.workType}:${r.studentName?.familyName ?? ""}:${r.defenseAt ?? ""}:${rows.indexOf(r)}`}
-            empty={filter === "" ? t.emptyAll : t.empty}
-          />
-          {/* No link: "Učitaj još" below asks again. */}
-          {more === "failed" && <LoadAlert body={t.moreUnavailable} />}
-          {next !== null && <Button tone="secondary" busy={more === "busy"} onClick={() => void loadMore()}>{more === "busy" ? t.loadingMore : t.loadMore}</Button>}
-        </>
-      )}
+      <Card level={2} title={t.caption}>
+        <Select
+          label={t.filterLabel} name="stage" value={filter} placeholder={t.filterAll}
+          onChange={(e) => setFilter(asStageFilter(e.target.value))}
+          options={STAGES.map((s) => ({ value: s, label: t.stages[s] }))}
+        />
+        {status === "loading" && <p role="status">{t.loading}</p>}
+        {status === "unavailable" && <LoadAlert body={t.unavailable} retry={{ label: t.retry, onRetry: () => setAttempt((n) => n + 1) }} />}
+        {status === "ready" && (
+          <>
+            <DataTable
+              caption={t.caption} columns={columns} rows={rows}
+              rowKey={(r) => r.documentId ?? `${r.workType}:${r.studentName?.familyName ?? ""}:${r.defenseAt ?? ""}:${rows.indexOf(r)}`}
+              empty={filter === "" ? t.emptyAll : t.empty}
+            />
+            {/* No link: "Učitaj još" below asks again. */}
+            {more === "failed" && <LoadAlert body={t.moreUnavailable} />}
+            {next !== null && <Button tone="secondary" busy={more === "busy"} onClick={() => void loadMore()}>{more === "busy" ? t.loadingMore : t.loadMore}</Button>}
+          </>
+        )}
+      </Card>
       {open !== null && (
-        <section aria-label={t.committeeHeading}>
-          <h2 ref={heading} tabIndex={-1}>{t.committeeHeading}: {open.student}</h2>
-          {open.read.kind === "loading" && <p role="status">{t.committeeLoading}</p>}
-          {open.read.kind === "notFound" && <LoadAlert body={t.committeeNotFound} />}
-          {open.read.kind === "unavailable" && (
-            <LoadAlert
-              body={t.committeeUnavailable}
-              retry={{ label: t.retry, onRetry: () => { const id = open.documentId; setOpen((now) => (now === null ? now : { ...now, read: { kind: "loading" } })); void readOpen(id); } }}
-            />
-          )}
-          {open.read.kind === "ready" && (
-            <CommitteeEditor
-              key={open.documentId} documentId={open.documentId} value={open.read.members}
-              onSaved={(members) => setRows((shown) => shown.map((r) => (r.documentId === open.documentId ? { ...r, committeeSize: members.length } : r)))}
-              onNotFound={() => { const closing = open.documentId; setOpen((now) => (now !== null && now.documentId === closing ? null : now)); }}
-            />
-          )}
-          <Button tone="secondary" onClick={closeCommittee}>{t.closeCommittee}</Button>
-        </section>
+        <div ref={committeeBox}>
+          <Card level={2} title={`${t.committeeHeading}: ${open.student}`}>
+            {open.read.kind === "loading" && <p role="status">{t.committeeLoading}</p>}
+            {open.read.kind === "notFound" && <LoadAlert body={t.committeeNotFound} />}
+            {open.read.kind === "unavailable" && (
+              <LoadAlert
+                body={t.committeeUnavailable}
+                retry={{ label: t.retry, onRetry: () => { const id = open.documentId; setOpen((now) => (now === null ? now : { ...now, read: { kind: "loading" } })); void readOpen(id); } }}
+              />
+            )}
+            {open.read.kind === "ready" && (
+              <CommitteeEditor
+                key={open.documentId} documentId={open.documentId} value={open.read.members}
+                onSaved={(members) => setRows((shown) => shown.map((r) => (r.documentId === open.documentId ? { ...r, committeeSize: members.length } : r)))}
+                onNotFound={() => { const closing = open.documentId; setOpen((now) => (now !== null && now.documentId === closing ? null : now)); }}
+              />
+            )}
+            <Button tone="secondary" onClick={closeCommittee}>{t.closeCommittee}</Button>
+          </Card>
+        </div>
       )}
     </PageFrame>
   );

@@ -1,5 +1,5 @@
 /* The prototype's .field / .input (VIZ-0): a quiet 12.5 px label over a 44 px field. */
-.field { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-1); min-width: 0; }
+.field { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--space-1); min-width: 0; }
 .label { font-size: var(--fs-sm); color: var(--ink-3); }
 .input {
   box-sizing: border-box; inline-size: 100%; min-width: 0; min-height: var(--target); padding: var(--space-1h) var(--space-2h); font: inherit; color: var(--ink);
@@ -20,5 +20,5 @@
    :focus-visible, so the global ring disappears. A text field shows the ring on
    any focus anyway, so the same ring on :focus-within changes nothing else.
    The ring lies on the field's own edge (DIZ-KARTICE-PRODULJENJA): the edge turns
-   gold, with no second frame floating around the field. */
-.input:focus-within { outline: var(--focus-width) solid var(--accent); outline-offset: -1px; }
+   neutral, with no second frame floating around the field. */
+.input:focus-within { outline: var(--focus-width) solid var(--focus-ring); outline-offset: -1px; }

@@ -1611,7 +1611,7 @@ export const hr = {
     codeSummary: "Prvi dolazak ili imate kod zadatka?",
     codeNote:
       "Prvo se prijavite sustavom AAI@EduHr. Kod zadatka od nastavnika upisujete nakon prijave.",
-    footer: "Identitet AAI@EduHr · pristup prema dodijeljenoj ulozi",
+    footer: "Identitet AAI@EduHr, pristup prema dodijeljenoj ulozi",
     helpSummary: "Trebate pomoć?",
     helpAaiTitle: "Ne možete se prijaviti računom AAI@EduHr?",
     helpAaiBody:
@@ -1962,7 +1962,6 @@ export const hr = {
     recorded: {
       heading: "Što se bilježi",
       changes: "Promjene teksta u dokumentu, da se vidi kako je rad nastajao.",
-      changesConditional: "Prikaz slovo po slovo: uvjetno, pravno mišljenje prije pilota",
       sources:
         "Izvor svake promjene: pisanje, umetanje iz drugog dokumenta ili prijedlog AI pomoćnika.",
       versions: "Verzije koje ste poslali mentoru ili predali.",

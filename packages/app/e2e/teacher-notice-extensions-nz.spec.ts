@@ -85,7 +85,7 @@ for (const purpose of AI_PURPOSES) {
 test("NZ-6: the filter, by keyboard, keeps one student's extensions and those for all; the hidden reason is said", async ({ page }) => {
   await teacher(page);
   await page.goto(`/aplikacija/nastavnik/zadatak/${A1}/produljenje`);
-  const list = page.locator("section.card", { has: page.getByRole("heading", { name: "Produljeni rokovi" }) });
+  const list = page.getByRole("region", { name: "Produljeni rokovi" });
   await expect(list.getByRole("list", { name: "Produljeni rokovi" })).toBeVisible();
   // DIZ-KARTICE-PRODULJENJA: each extension is a card; what the student reads is behind its chevron.
   const rows = list.getByTestId("n13-extension");

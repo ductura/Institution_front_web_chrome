@@ -6,6 +6,8 @@
   --btn-ink: var(--accent-ink);
   --btn-glow: color-mix(in srgb, var(--accent) 55%, transparent);
   position: relative;
+  /* Natural width even as a child of a grid or a column flex, which would stretch it. */
+  inline-size: fit-content; max-inline-size: 100%;
   display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1h);
   min-height: var(--target); padding: 0 var(--space-3h); border-radius: var(--radius-control);
   border: 1px solid var(--accent); background: var(--accent); color: var(--btn-ink);
@@ -110,3 +112,8 @@
 
 
 
+
+/* The one button of a form is the full width of a phone. */
+@media (max-width: 599px) {
+  :global(form) > .button[type="submit"]:only-child { inline-size: 100%; }
+}

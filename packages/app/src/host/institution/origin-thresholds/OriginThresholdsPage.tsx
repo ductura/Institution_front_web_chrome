@@ -1,11 +1,12 @@
 "use client";
 
 import { ActionRow, Button, Card, FieldGrid, Notice, PageFrame, Select, SummaryList, TextField } from "@ductura/ui";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { createApi } from "../../../../../../src/client/api";
 
 import { useHost } from "../../context";
+import fields from "../../shared/form/form-fields.module.css";
 import {
   ORIGIN_KINDS, STRICTNESS, deleteThreshold, parsePercent, putThreshold, readThresholds,
   type OriginKind, type OriginThreshold, type ThresholdCall, type ThresholdWrite,
@@ -30,39 +31,79 @@ export function checkDraft(draft: Draft): FieldErrors {
 const draftOf = (row: OriginThreshold | undefined): Draft =>
   row === undefined ? { percent: "", strictness: "" } : { percent: String(row.thresholdPercent), strictness: row.strictness };
 
-type CardProps = {
-  origin: OriginKind; row: OriginThreshold | undefined; call: () => ThresholdCall;
-  refresh: () => Promise<boolean>;
-};
+type Failure = Exclude<ThresholdWrite["kind"], "saved">;
+type FormProps = { rows: readonly OriginThreshold[]; stale: boolean; call: () => ThresholdCall; refresh: () => Promise<boolean> };
 
-function KindCard({ origin, row, call, refresh }: CardProps) {
-  const [draft, setDraft] = useState<Draft>(() => draftOf(row));
-  const [errors, setErrors] = useState<FieldErrors>({});
+const storedOf = (row: OriginThreshold | undefined) => (row === undefined ? "" : `${row.thresholdPercent}|${row.strictness}`);
+const initialDrafts = (rows: readonly OriginThreshold[]) =>
+  Object.fromEntries(ORIGIN_KINDS.map((origin) => [origin, draftOf(rows.find((row) => row.origin === origin))])) as Record<OriginKind, Draft>;
+
+/** One form for all six kinds: one "Spremi" at the bottom writes every changed kind, one message answers. */
+function ThresholdsForm({ rows, stale, call, refresh }: FormProps) {
+  const [drafts, setDrafts] = useState<Record<OriginKind, Draft>>(() => initialDrafts(rows));
+  const [errors, setErrors] = useState<Partial<Record<OriginKind, FieldErrors>>>({});
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState<Exclude<ThresholdWrite["kind"], "saved"> | undefined>();
+  const [failed, setFailed] = useState<Failure | undefined>();
   const [note, setNote] = useState("");
-  // A re-read gives every row a new object: only a change of this kind's stored values replaces the draft,
-  // so saving one kind keeps what the administrator typed, unsaved, in the others.
-  const stored = row === undefined ? "" : `${row.thresholdPercent}|${row.strictness}`;
-  useEffect(() => setDraft(draftOf(row)), [stored]); // eslint-disable-line react-hooks/exhaustive-deps
-  const name = t.kinds[origin];
+  // A re-read gives every row a new object: only a change of a kind's stored values replaces its draft,
+  // so what the administrator typed, unsaved, in the other kinds stays.
+  const stored = ORIGIN_KINDS.map((origin) => storedOf(rows.find((row) => row.origin === origin))).join("#");
+  const seen = useRef(stored);
+  useEffect(() => {
+    if (seen.current === stored) return;
+    const before = seen.current.split("#");
+    const now = stored.split("#");
+    seen.current = stored;
+    setDrafts((current) => {
+      const next = { ...current };
+      ORIGIN_KINDS.forEach((origin, i) => {
+        if (before[i] !== now[i]) next[origin] = draftOf(rows.find((row) => row.origin === origin));
+      });
+      return next;
+    });
+  }, [stored]); // eslint-disable-line react-hooks/exhaustive-deps
+  const rowOf = (origin: OriginKind) => rows.find((row) => row.origin === origin);
+  const changed = () => ORIGIN_KINDS.filter((origin) => {
+    const now = drafts[origin];
+    const was = draftOf(rowOf(origin));
+    return now.percent !== was.percent || now.strictness !== was.strictness;
+  });
 
-  const act = async (write: () => Promise<ThresholdWrite>, done: string) => {
+  const finish = async (out: Failure | undefined, done: string) => {
+    if (out === undefined) setNote(done);
+    else setFailed(out);
+    // After a write the server's answer was saved, or is not known: either way the page reads it again.
+    if (out === undefined || out === "unconfirmed") await refresh();
+  };
+  const saveAll = async () => {
+    const todo = changed();
+    const found: Partial<Record<OriginKind, FieldErrors>> = {};
+    for (const origin of todo) {
+      const problems = checkDraft(drafts[origin]);
+      if (Object.keys(problems).length > 0) found[origin] = problems;
+    }
+    setErrors(found);
+    setFailed(undefined);
+    setNote("");
+    if (Object.keys(found).length > 0) return;
+    if (todo.length === 0) { setNote(t.noChange); return; }
+    setBusy(true);
+    // The API takes one kind at a time: the changed ones go in order, and the first refusal ends the run.
+    let refusal: Failure | undefined;
+    for (const origin of todo) {
+      const out = await putThreshold(call(), origin, drafts[origin].percent, drafts[origin].strictness);
+      if (out.kind !== "saved") { refusal = out.kind; break; }
+    }
+    await finish(refusal, t.saved(todo.length));
+    setBusy(false);
+  };
+  const remove = async (origin: OriginKind) => {
     setBusy(true);
     setFailed(undefined);
     setNote("");
-    const out = await write();
-    if (out.kind === "saved") setNote(done);
-    else setFailed(out.kind);
-    // After a write the server's answer was saved, or is not known: either way the page reads it again.
-    if (out.kind === "saved" || out.kind === "unconfirmed") await refresh();
+    const out = await deleteThreshold(call(), origin);
+    await finish(out.kind === "saved" ? undefined : out.kind, t.removed);
     setBusy(false);
-  };
-  const save = () => {
-    const found = checkDraft(draft);
-    setErrors(found);
-    if (Object.keys(found).length > 0) return;
-    void act(() => putThreshold(call(), origin, draft.percent, draft.strictness), t.saved);
   };
   const reload = async () => {
     setBusy(true);
@@ -71,28 +112,44 @@ function KindCard({ origin, row, call, refresh }: CardProps) {
   };
 
   return (
-    <Card level={2} title={name}>
-      <SummaryList rows={[{ id: "current", label: t.current, value: row === undefined ? t.none : t.shown(row.thresholdPercent, row.strictness) }]} />
-      <FieldGrid>
-        <TextField label={t.percent} hint={t.percentHint} error={errors.percent} inputMode="numeric" busy={busy}
-          value={draft.percent} onChange={(event) => setDraft({ ...draft, percent: event.target.value })} />
-        <Select label={t.strictnessLabel} placeholder={t.strictnessPick} hint={t.strictnessHint} error={errors.strictness} busy={busy}
-          options={STRICTNESS.map((value) => ({ value, label: t.strictness[value] }))}
-          value={draft.strictness} onChange={(event) => setDraft({ ...draft, strictness: event.target.value })} />
-      </FieldGrid>
-      <ActionRow>
-        <Button busy={busy} onClick={save} aria-label={t.saveFor(name)}>{t.save}</Button>
-        {row !== undefined && (
-          <Button tone="secondary" busy={busy} aria-label={t.removeFor(name)}
-            onClick={() => void act(() => deleteThreshold(call(), origin), t.removed)}>{t.remove}</Button>
-        )}
-        {failed === "unconfirmed" && (
-          <Button tone="secondary" busy={busy} aria-label={t.reloadFor(name)} onClick={() => void reload()}>{t.reload}</Button>
-        )}
-      </ActionRow>
-      {failed !== undefined && <p role="alert">{t.writeErrors[failed]}</p>}
-      <p role="status">{note}</p>
-    </Card>
+    <div className={fields.fields} aria-busy={busy}>
+      {stale && (
+        <>
+          <Notice tone="warn">{t.stale}</Notice>
+          <ActionRow><Button tone="secondary" onClick={() => void reload()}>{t.reload}</Button></ActionRow>
+        </>
+      )}
+      {ORIGIN_KINDS.map((origin) => {
+        const row = rowOf(origin);
+        const name = t.kinds[origin];
+        const draft = drafts[origin];
+        return (
+          <Card key={origin} level={2} title={name}>
+            <div className={fields.fields}>
+              <SummaryList rows={[{ id: "current", label: t.current, value: row === undefined ? t.none : t.shown(row.thresholdPercent, row.strictness) }]} />
+              <FieldGrid>
+                <TextField label={t.percent} hint={t.percentHint} error={errors[origin]?.percent} inputMode="numeric" busy={busy}
+                  value={draft.percent} onChange={(event) => setDrafts({ ...drafts, [origin]: { ...draft, percent: event.target.value } })} />
+                <Select label={t.strictnessLabel} placeholder={t.strictnessPick} hint={t.strictnessHint} error={errors[origin]?.strictness} busy={busy}
+                  options={STRICTNESS.map((value) => ({ value, label: t.strictness[value] }))}
+                  value={draft.strictness} onChange={(event) => setDrafts({ ...drafts, [origin]: { ...draft, strictness: event.target.value } })} />
+              </FieldGrid>
+              {row !== undefined && (
+                <div className={fields.actions}>
+                  <Button type="button" tone="secondary" busy={busy} aria-label={t.removeFor(name)} onClick={() => void remove(origin)}>{t.remove}</Button>
+                </div>
+              )}
+            </div>
+          </Card>
+        );
+      })}
+      <div className={fields.actions}>
+        <Button type="button" busy={busy} onClick={() => void saveAll()}>{t.save}</Button>
+        {failed === "unconfirmed" && <Button type="button" tone="secondary" busy={busy} onClick={() => void reload()}>{t.reload}</Button>}
+      </div>
+      {failed !== undefined && <p role="alert" className={fields.message}>{t.writeErrors[failed]}</p>}
+      <p role="status" className={fields.message}>{note}</p>
+    </div>
   );
 }
 
@@ -104,7 +161,7 @@ function AdminForm({ call }: { call: () => ThresholdCall }) {
       setState(out.kind === "ready" ? { kind: "ready", rows: out.thresholds, stale: false } : { kind: "error", message: t.readErrors[out.kind] }));
   }, [call]);
   useEffect(load, [load]);
-  // A re-read after a write keeps the cards (and what is typed in them); if it fails, the page says the view may be old.
+  // A re-read after a write keeps the form (and what is typed in it); if it fails, the page says the view may be old.
   const refresh = useCallback(async () => {
     const out = await readThresholds(call());
     setState((now) => out.kind === "ready" ? { kind: "ready", rows: out.thresholds, stale: false }
@@ -122,21 +179,8 @@ function AdminForm({ call }: { call: () => ThresholdCall }) {
       </>
     );
   }
-  return (
-    <>
-      {state.stale && (
-        <>
-          <Notice tone="warn">{t.stale}</Notice>
-          <ActionRow><Button tone="secondary" onClick={() => void refresh()}>{t.reload}</Button></ActionRow>
-        </>
-      )}
-      {ORIGIN_KINDS.map((origin) => (
-        <KindCard key={origin} origin={origin} row={state.rows.find((row) => row.origin === origin)} call={call} refresh={refresh} />
-      ))}
-    </>
-  );
+  return <ThresholdsForm rows={state.rows} stale={state.stale} call={call} refresh={refresh} />;
 }
-
 const serverCall = () => createApi() as unknown as ThresholdCall;
 
 /**

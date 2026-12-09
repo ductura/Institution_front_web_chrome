@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Select, TaskCard, TaskCardLink, TaskCardList, TextArea, TextField } from "@ductura/ui";
+import { Button, Card, PageFrame, PageState, Select, TaskCard, TaskCardLink, TaskCardList, TextArea, TextField } from "@ductura/ui";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 
@@ -11,6 +11,7 @@ import {
 } from "../../../../../../src/client/consultation-records";
 import { ConsultSlots } from "../../editor/work/consult/ConsultSlots";
 import { leafOf } from "../../student/home/taskCard";
+import stack from "../work/card-stack.module.css";
 import { TeacherToastRegion, useTeacherToasts } from "../toast";
 import { n12Messages as t } from "./messages.hr";
 import { checkAddition, checkForm, dayHr, momentHr, recordTitle, revisionLabel, sortRecords, todayIso, versionOptions } from "./model";
@@ -47,33 +48,18 @@ export function N12Consultations({ documentId, workHref, appPath }: {
   const record = records?.find(({ id }) => id === recordId);
   const toList = () => router.push(appPath);
   const toNew = () => router.push(`${appPath}?novi=1`);
-  const frame = (title: string, body: ReactNode, busy = false) => (
-    <div className={styles.wrap}>
-      <header className={styles.bar}><a className="btn ghost" href={workHref}>{t.backToWork}</a></header>
-      <div className={styles.page}>
-        <section className={`panel ${styles.panel}`} aria-labelledby="pg-h" aria-busy={busy || undefined}>
-          <div className={styles.top}><h1 id="pg-h">{title}</h1></div>
-          <div className={styles.body}>{body}</div>
-        </section>
-      </div>
+  const frame = (title: string, body: ReactNode) => (
+    <PageFrame title={title} back={{ href: workHref, label: t.backToWork }}>
+      {body}
       <TeacherToastRegion toasts={toasts.toasts} onDismiss={toasts.dismiss} />
-    </div>
+    </PageFrame>
   );
 
-  if (records === undefined) {
-    return frame(t.title, (
-      <>
-        <p className="note" role="status">{t.loading}</p>
-        <div className="skel w80" /><div className="skel w60" /><div className="skel w40" />
-      </>
-    ), true);
-  }
+  if (records === undefined) return frame(t.title, <PageState kind="loading" label={t.loading} />);
   if (records === null) {
     return frame(t.title, (
-      <>
-        <p className="note" role="alert">{t.readError}</p>
-        <div className={styles.acts}><Button tone="secondary" onClick={() => { setRecords(undefined); setAttempt((n) => n + 1); }}>{t.retry}</Button></div>
-      </>
+      <PageState kind="error" text={t.readError} retryLabel={t.retry}
+        onRetry={() => { setRecords(undefined); setAttempt((n) => n + 1); }} />
     ));
   }
   if (search.has("novi")) {
@@ -88,10 +74,7 @@ export function N12Consultations({ documentId, workHref, appPath }: {
   if (recordId !== null) {
     if (record === undefined) {
       return frame(t.title, (
-        <>
-          <p className="note" role="alert">{t.missingRecord}</p>
-          <div className={styles.acts}><Button tone="secondary" onClick={toList}>{t.allRecords}</Button></div>
-        </>
+        <PageState kind="empty" text={t.missingRecord} action={<Button tone="secondary" onClick={toList}>{t.allRecords}</Button>} />
       ));
     }
     return frame(recordTitle(dateHr(record.heldOn)), (
@@ -106,8 +89,7 @@ export function N12Consultations({ documentId, workHref, appPath }: {
     return frame(t.title, (
       <>
         {slots}
-        <p className="note">{t.empty}</p>
-        <div className={styles.acts}><Button onClick={toNew}>{t.new}</Button></div>
+        <PageState kind="empty" text={t.empty} action={<Button onClick={toNew}>{t.new}</Button>} />
       </>
     ));
   }
@@ -121,10 +103,12 @@ export function N12Consultations({ documentId, workHref, appPath }: {
           ))}
         </TaskCardList>
       </div>
-      <div className={styles.close}>
-        <p className="meta">{t.listNote}</p>
-        <Button onClick={toNew}>{t.new}</Button>
-      </div>
+      <Card level={2} title={t.newTitle}>
+        <div className={stack.stack}>
+          <p className="meta">{t.listNote}</p>
+          <div className={stack.acts}><Button onClick={toNew}>{t.new}</Button></div>
+        </div>
+      </Card>
     </>
   ));
 }
@@ -201,6 +185,7 @@ function NewRecord({ documentId, toasts, onCancel, onSaved }: {
   }
 
   return (
+    <Card level={2} title={t.details}>
     <form className={styles.plain} onSubmit={submit} noValidate>
       <div className={styles.pair}>
         <TextField label={t.date} name="heldOn" type="date" defaultValue={todayIso()} />
@@ -225,6 +210,7 @@ function NewRecord({ documentId, toasts, onCancel, onSaved }: {
         {!saving && <Button tone="secondary" onClick={onCancel}>{t.cancel}</Button>}
       </div>
     </form>
+    </Card>
   );
 }
 
@@ -262,25 +248,30 @@ function RecordView({ documentId, record, toasts, onList, onAdded }: {
 
   return (
     <>
-      <div className={styles.kv}><span>{t.date}</span><b>{dateHr(record.heldOn)}</b></div>
-      <div className={styles.kv}><span>{t.topic}</span><b>{record.topic}</b></div>
-      <div className={styles.kv}><span>{t.version}</span><b>{revisionLabel(record.revision)}</b></div>
-      <div className={styles.state}><span className={styles.heading}>{t.agreement}</span><span>{record.agreement || t.noAgreement}</span></div>
-      <div className={styles.state}>
-        <span className={styles.heading}>{t.additions}</span>
-        {record.additions.length === 0 ? <span className="meta">{t.emptyAdditions}</span> : record.additions.map((addition) => (
-          <div className={styles.entry} key={addition.id}>
-            <span className={styles.who}>{t.additionAuthor}, {momentHr(addition.createdAt)}</span>
-            <span>{addition.text}</span>
-          </div>
-        ))}
-      </div>
-      <form className={styles.plain} onSubmit={submit} noValidate>
-        <TextArea label={t.additionText} name="text" ref={field} invalid={invalid} readOnly={saving} hint={t.additionNote} />
-        <div className={styles.acts}><Button tone="secondary" type="submit" busy={saving}>{saving ? t.saving : t.add}</Button></div>
-      </form>
-      <p className="meta">{t.additionStudent}</p>
-      <div className={styles.acts}><Button tone="secondary" onClick={onList}>{t.allRecords}</Button></div>
+      <Card level={2} title={t.details}>
+        <div className={stack.stack}>
+          <div className={styles.kv}><span>{t.date}</span><b>{dateHr(record.heldOn)}</b></div>
+          <div className={styles.kv}><span>{t.topic}</span><b>{record.topic}</b></div>
+          <div className={styles.kv}><span>{t.version}</span><b>{revisionLabel(record.revision)}</b></div>
+          <div className={styles.state}><span className={styles.heading}>{t.agreement}</span><span>{record.agreement || t.noAgreement}</span></div>
+        </div>
+      </Card>
+      <Card level={2} title={t.additions}>
+        <div className={stack.stack}>
+          {record.additions.length === 0 ? <p className="meta">{t.emptyAdditions}</p> : record.additions.map((addition) => (
+            <div className={styles.entry} key={addition.id}>
+              <span className={styles.who}>{t.additionAuthor}, {momentHr(addition.createdAt)}</span>
+              <span>{addition.text}</span>
+            </div>
+          ))}
+          <form className={styles.plain} onSubmit={submit} noValidate>
+            <TextArea label={t.additionText} name="text" ref={field} invalid={invalid} readOnly={saving} hint={t.additionNote} />
+            <div className={styles.acts}><Button tone="secondary" type="submit" busy={saving}>{saving ? t.saving : t.add}</Button></div>
+          </form>
+          <p className="meta">{t.additionStudent}</p>
+          <div className={styles.acts}><Button tone="secondary" onClick={onList}>{t.allRecords}</Button></div>
+        </div>
+      </Card>
     </>
   );
 }

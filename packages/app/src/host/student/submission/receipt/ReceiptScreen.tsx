@@ -43,6 +43,8 @@ export type ReceiptScreenProps = {
   readonly dueAt?: string | null;
   /** The list of submitted versions for "Izvoz za portfelj"; made only when the section is opened. */
   readonly portfolioPort?: () => PortfolioPort;
+  /** The latest submission event is a withdrawal: the withdrawal notice below says so, so "no receipt, not submitted" must not be added to it. */
+  readonly withdrawn?: boolean;
 };
 
 const kvs = (rows: readonly Row[]) => rows.map((r) => <StepKv key={r.id} label={r.label}>{r.value}</StepKv>);
@@ -90,7 +92,7 @@ function Portfolio({ make, here }: { make: () => PortfolioPort; here: string }) 
 
 /** E-11 in every variant of the prototype; "Predano" only with the signed receipt (B-6). */
 export default function ReceiptScreen({
-  read, retryHref, onRetry, workHref, homeHref, checkHref, summary, kind, given, code = null, dueAt = null, loadPdf = realPdf, portfolioPort = browserPortfolioPort,
+  read, retryHref, onRetry, workHref, homeHref, checkHref, summary, kind, given, code = null, dueAt = null, loadPdf = realPdf, portfolioPort = browserPortfolioPort, withdrawn = false,
 }: ReceiptScreenProps) {
   const [open, setOpen] = useState(false);
   const [portfolioOpen, setPortfolioOpen] = useState(false);
@@ -118,7 +120,7 @@ export default function ReceiptScreen({
   if (view.kind === "none") {
     return (
       <StepPanel title={t.panelTitle}>
-        <p className="note">{t.empty}</p>
+        {!withdrawn && <p className="note">{t.empty}</p>}
         <StepLink href={workHref}>{t.toWork}</StepLink>
       </StepPanel>
     );

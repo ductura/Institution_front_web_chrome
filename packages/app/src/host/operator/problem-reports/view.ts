@@ -2,7 +2,7 @@ import { problemReportsMessages as t } from "./messages.hr";
 import type { Report } from "./read";
 
 export type ReportRow = {
-  readonly reference: string; readonly createdAt: string; readonly category: string; readonly handler: string;
+  readonly n: number; readonly reference: string; readonly createdAt: string; readonly category: string; readonly handler: string;
   readonly description: string; readonly status: Report["status"];
 };
 
@@ -12,8 +12,8 @@ const CATEGORY = { technical: t.categories.technical.label, course: t.categories
 export function reportRows(reports: readonly Report[]): ReportRow[] {
   return [...reports]
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-    .map((r) => ({
-      reference: r.reference, createdAt: r.createdAt, category: CATEGORY[r.category], handler: t.handlers[r.routedTo],
+    .map((r, index) => ({
+      n: index + 1, reference: r.reference, createdAt: r.createdAt, category: CATEGORY[r.category], handler: t.handlers[r.routedTo],
       description: r.description, status: r.status,
     }));
 }

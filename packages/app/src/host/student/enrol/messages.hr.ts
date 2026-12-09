@@ -1,6 +1,7 @@
 // WEB-2104 (E-5, E-6): the texts of the prototype (INVENTAR-student.md E-5/E-6)
 // that the shared catalogue does not carry; everything else is read from it.
 export const enrolText = {
+  cardTitle: "Upis kodom",
   sendingStatus: "Upisivanje u kolegij…",
   alreadyEnrolled: "Već ste upisani u ovaj kolegij.",
   openAssignment: "Otvori zadatak",

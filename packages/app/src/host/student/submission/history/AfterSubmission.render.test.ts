@@ -110,3 +110,17 @@ describe("Moje predaje (PR-15)", () => {
     expect(text()).not.toContain("Moje predaje");
   });
 });
+
+describe("onWithdrawnChange", () => {
+  it("reports a withdrawn latest event, and not a standing submission", async () => {
+    const [sub, wd, again] = HISTORY.events;
+    const seen: boolean[] = [];
+    await render({ onWithdrawnChange: (w) => seen.push(w), historyCall: () => history({ ...NO_EVENTS, events: [sub, wd] }) });
+    expect(seen.at(-1)).toBe(true);
+    act(() => root?.unmount());
+    host?.remove();
+    const seen2: boolean[] = [];
+    await render({ onWithdrawnChange: (w) => seen2.push(w), historyCall: () => history({ ...NO_EVENTS, events: [sub, wd, again] }) });
+    expect(seen2.at(-1)).toBe(false);
+  });
+});

@@ -5,6 +5,7 @@ export const n07Messages = {
   title: "Što je student predao",
   intro: "Ovo je prikaz koji je student dobio pri predaji: sažetak procesa prije predaje i potvrda.",
   backToWork: "Natrag na rad",
+  actions: "Radnje",
   loading: "Učitavam potvrdu s poslužitelja.",
   error: "Potvrdu trenutačno nije moguće učitati. Ako je rad predan, predaja i vrijeme predaje time se ne mijenjaju.",
   retry: "Pokušaj ponovno",

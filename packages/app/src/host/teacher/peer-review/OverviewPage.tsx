@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import { PageFrame } from "@ductura/ui";
 
 import { messagesHr as shell } from "../../../../../../locales/hr.ts";
 import { DeniedState } from "../../states/States";
@@ -30,11 +31,9 @@ export default function OverviewPage({ assignmentId, call = defaultCall }: { ass
   const onDenied = useCallback(() => setDenied(true), []);
   if (denied) return <DeniedState title={shell.access.deniedTitle} backLabel={shell.access.backToOwn} backHref={appHref(base, "/nastavnik")} />;
   return (
-    <div className="page">
-      <p><a href={appHref(base, "/nastavnik")}><span aria-hidden="true">← </span>{t.back}</a></p>
-      <header><h1>{t.title}</h1><p>{t.lead}</p></header>
+    <PageFrame title={t.title} lede={t.lead} back={{ href: appHref(base, "/nastavnik"), label: t.back }}>
       <RoundPanel assignmentId={assignmentId} call={call} onSignedOut={signedOut} onDenied={onDenied} onChanged={changed} />
       <OverviewPanel assignmentId={assignmentId} call={call} version={version} onSignedOut={signedOut} onDenied={onDenied} />
-    </div>
+    </PageFrame>
   );
 }

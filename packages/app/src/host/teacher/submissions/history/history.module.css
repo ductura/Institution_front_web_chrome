@@ -1,3 +1,2 @@
-/* The history in one centred column below the student's card, narrow enough for the card's tight row. */
-.history { inline-size: 100%; max-inline-size: 600px; margin-inline: auto; margin-block-start: 24px; }
-.history > h2 { margin-block-end: 12px; }
+/* The history's task cards fill the card they sit in. */
+.history { inline-size: 100%; }

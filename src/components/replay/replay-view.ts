@@ -276,3 +276,79 @@ export function changeAt(wholeText: boolean, steps: readonly number[], position:
   if (wholeText) return steps[position] ?? null;
   return position === 0 ? 0 : steps[position - 1] ?? null;
 }
+
+/** What one change did to a paragraph, placed in its text: `start` is a character position in the text after the change. */
+export type ParagraphEdit = { start: number; removed: string; inserted: string };
+
+/**
+ * Where the change sits in the paragraph (by the common start and end of the
+ * text before and after, as the record itself names removed and inserted).
+ * Null when the text shown is not the text after the change: then nothing is placed.
+ */
+export function editOf(before: string | null, after: string | null, shown: string): ParagraphEdit | null {
+  const a = [...(before ?? "")];
+  const b = [...(after ?? "")];
+  if (after === null || after !== shown) return null;
+  let start = 0;
+  while (start < a.length && start < b.length && a[start] === b[start]) start++;
+  let end = 0;
+  while (end < a.length - start && end < b.length - start && a[a.length - 1 - end] === b[b.length - 1 - end]) end++;
+  return { start, removed: a.slice(start, a.length - end).join(""), inserted: b.slice(start, b.length - end).join("") };
+}
+
+/**
+ * The edit of change `n` together with the changes right before it in the same
+ * paragraph, of the same source and with no other change between: the record
+ * keeps every key as a change, and one key alone would mark a single letter.
+ */
+export function runEditOf(history: readonly ParagraphHistoryEntry[], n: number, shown: string): ParagraphEdit | null {
+  const changes = history.flatMap((e) => (e.entry === "change" ? [e] : []));
+  let i = changes.findIndex((e) => e.index === n);
+  if (i < 0) return null;
+  const last = changes[i]!;
+  while (i > 0 && changes[i - 1]!.index === changes[i]!.index - 1 && changes[i - 1]!.source === last.source) i--;
+  return editOf(changes[i]!.before, last.after, shown);
+}
+
+/** Where each paragraph touched by change `n` was changed, for the word by word marking. */
+export function paragraphEdits(
+  touched: readonly { id: string; history: readonly ParagraphHistoryEntry[] }[], n: number, nodes: readonly DocumentNodeV3[],
+): Map<string, ParagraphEdit> {
+  const edits = new Map<string, ParagraphEdit>();
+  for (const { id, history } of touched) {
+    const node = nodes.find((x) => x.id === id);
+    const edit = node === undefined ? null : runEditOf(history, n, nodeText(node));
+    if (edit !== null) edits.set(id, edit);
+  }
+  return edits;
+}
+
+/** A text cut at the edit: the part before it, the removed words, the inserted ones, the rest. Offsets count characters. */
+export type EditPiece = { text: string; kind: "plain" | "removed" | "inserted" };
+export function splitByEdit(text: string, offset: number, edit: ParagraphEdit, removedDone: boolean): { pieces: EditPiece[]; removedDone: boolean } {
+  const chars = [...text];
+  const endIns = edit.start + [...edit.inserted].length;
+  const pieces: EditPiece[] = [];
+  let done = removedDone;
+  let from = 0;
+  const flush = (to: number, kind: EditPiece["kind"]) => {
+    if (to > from) pieces.push({ text: chars.slice(from, to).join(""), kind });
+    from = Math.max(from, to);
+  };
+  const local = (pos: number) => Math.min(chars.length, Math.max(0, pos - offset));
+  const place = () => {
+    // The removed words stand where the inserted ones begin (or where nothing was put in their place).
+    if (!done && edit.removed !== "") pieces.push({ text: edit.removed, kind: "removed" });
+    done = true;
+  };
+  if (!done && offset + chars.length >= edit.start) {
+    flush(local(edit.start), "plain");
+    // At the very end of this text the place may belong to the next text; it is placed here only when nothing follows.
+    place();
+  }
+  if (done) {
+    flush(local(endIns), "inserted");
+  }
+  flush(chars.length, "plain");
+  return { pieces, removedDone: done };
+}

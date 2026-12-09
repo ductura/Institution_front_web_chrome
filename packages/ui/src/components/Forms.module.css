@@ -1,6 +1,6 @@
 /* Form elements of WEB-05 on the prototype's .field / .input / .tag / .skel (VIZ-0). */
 /* One column that may shrink below its content, so a long option or label reflows at 320 px (WCAG 1.4.10, WEB-1805). */
-.field { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-1); min-width: 0; }
+.field { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--space-1); min-width: 0; }
 .label { font-size: var(--fs-sm); color: var(--ink-3); }
 .input {
   box-sizing: border-box; inline-size: 100%; min-width: 0; min-height: var(--target); max-width: 100%; padding: var(--space-1h) var(--space-2h); font: inherit; color: var(--ink);
@@ -21,7 +21,7 @@
 .box[aria-invalid="true"] { outline: var(--field-invalid-width) solid var(--field-invalid, var(--error)); outline-offset: 2px; }
 /* The error mark above is an outline too and outranks the global :focus-visible
    ring, so without this an invalid box looks the same focused or not (WCAG 2.4.7). */
-.box[aria-invalid="true"]:focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: var(--focus-offset); }
+.box[aria-invalid="true"]:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: var(--focus-offset); }
 .box:disabled, .box:disabled + span { cursor: not-allowed; color: var(--ink-3); }
 
 /* The prototype's .tag: 12.5 px, 600, square 4 px corners, a 1 px --rule edge. */

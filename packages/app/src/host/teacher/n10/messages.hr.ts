@@ -48,10 +48,10 @@ export const n10Messages = {
   /** A part of the summary the server does not give (or did not give now): said plainly, never guessed. */
   unavailable: "Trenutačno nije dostupno.",
   sessionsMeta: (minutes: string, gaps: boolean): string =>
-    `Sesija je niz promjena bez prekida duljeg od ${minutes} (prag P-01, postavka fakulteta).${gaps ? " Raspon praznine nije uračunat." : ""}`,
+    `Sesija je niz promjena bez prekida duljeg od ${minutes} (postavka fakulteta).${gaps ? " Raspon praznine nije uračunat." : ""}`,
   activeLabel: (sessions: string): string => `Zbroj trajanja ${sessions}`,
   pastesMeta: (characters: string): string =>
-    `Popisano je svako lijepljenje dulje od ${characters} (prag P-02, postavka fakulteta). Vrijeme je zaokruženo na odsječak zapisa. Bez zbroja.`,
+    `Popisano je svako lijepljenje dulje od ${characters} (postavka fakulteta). Vrijeme je zaokruženo na odsječak zapisa. Bez zbroja.`,
   gap: (from: string, to: string): string => `Od verzije ${from} do verzije ${to}.`,
   gapWhy: "Poslužitelj je primio obje verzije, ali ne i odsječke između njih, pa promjene u tom rasponu nisu zabilježene pojedinačno.",
 } as const;
