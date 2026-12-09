@@ -22,6 +22,22 @@
 .meta, .title { font-family: var(--ff-display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .meta { min-width: 0; color: var(--ink-2); font-size: 14px; font-variant-numeric: tabular-nums; }
 .title { min-width: 0; max-width: 46vw; color: var(--ink); font-size: 17px; font-weight: 500; letter-spacing: -.005em; text-align: center; }
+/* ED-DIZ: the title in the mark's ink, a shade toward the accent; the course line's date in the ink, the rest quieter. */
+.title { color: color-mix(in oklab, var(--ink) 88%, var(--accent)); }
+.due { font-weight: 500; color: var(--ink); }
+/* ED-DIZ: the status bar's save chip as a dot after the title (display only, the status bar says it aloud). It hangs
+   outside the title's box, so the title keeps the middle of the bar. */
+.heading { position: relative; display: flex; align-items: center; justify-content: center; min-width: 0; }
+.saved { position: absolute; left: 100%; display: inline-flex; align-items: center; gap: 6px; margin-left: 10px; color: var(--ink-3); font-size: 12px; white-space: nowrap; }
+.savedDot { width: 7px; height: 7px; border-radius: 50%; background: var(--ink-3); }
+.saved[data-save-dot="ok"] .savedDot { background: var(--synced); }
+.saved[data-save-dot="err"] .savedDot { background: var(--error); }
+.saved[data-save-dot="saving"] .savedDot { background: var(--accent); }
+.saved[data-save-dot="err"] { color: var(--error); }
+/* The words come from the attribute, so the status bar stays the one place the page says them. */
+.savedText::after { content: attr(data-label); }
+/* Up to 1919 px only the dot: the words would reach the controls (its tooltip says them). */
+@media (max-width: 1919px) { .savedText { display: none; } }
 /* WEB-NUZ-PREDAJA-1 (PR-1, G-1): the shell's view switch shrinks and scrolls; the mark and the actions never do. */
 .slot { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 12px; overflow-x: auto; scrollbar-width: none; }
 .slot::-webkit-scrollbar { display: none; }
@@ -70,19 +86,23 @@
   display: inline-block; min-width: 18px; margin-left: 6px; padding: 0 5px; border-radius: 999px; background: var(--sheet); color: var(--ink);
   font-size: 11.5px; font-weight: 600; text-align: center; line-height: 18px;
 }
+/* ED-DIZ: on the accent button the count is a solid chip in the accent's ink, readable on both sheets. */
+.pri .count, .pri .countN { background: var(--accent-ink); color: var(--accent); font-weight: 700; }
 .narrow { display: none; }
 .countN { display: none; }
 .countN::after { content: attr(data-count); }
 .mark:focus-visible, .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* ED-DIZ: the view switch shows the same focus ring as the bar's other controls. */
+.slot.slot.slot [role="group"] > :is(button, a):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 /* Up to 1050 px the bar is one row again: mark, title, controls; the course line, Povijest, Prečaci, the sheet and the
    notes are hidden (prototype v0.20); up to 640 px the title too. */
 @media (max-width: 1050px) {
   .bar { display: flex; gap: 12px; } .lead { flex: none; } .meta { display: none; }
-  .title { flex: 0 100 auto; max-width: 38vw; font-size: 15px; text-align: left; }
+  .heading { flex: 0 100 auto; justify-content: flex-start; } .title { max-width: 38vw; font-size: 15px; text-align: left; } .saved { display: none; }
   .group { flex: 0 1 auto; margin-left: auto; } .opt, .note { display: none; }
 }
 @media (max-width: 640px) {
-  .group { gap: 4px; } .slot { gap: 6px; } .title { display: none; }
+  .group { gap: 4px; } .slot { gap: 6px; } .heading { display: none; }
   .btn { height: 40px; } .group .btn { height: 34px; }
   .slot.slot.slot [role="group"] > :is(button, a) { height: 36px; padding: 0 10px; }
   .wide { display: none; } .narrow { display: inline; }

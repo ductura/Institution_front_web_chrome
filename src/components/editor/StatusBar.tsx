@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { pluralHr } from "../../lib/i18n/hr";
 import { messagesHr as t } from "../../lib/i18n/messages.hr";
 
+import { SaveChipMirror } from "./save-chip";
 import { ScopeAnnounce } from "./ScopeAnnounce";
 import styles from "./StatusBar.module.css";
 
@@ -150,7 +151,8 @@ export function chipOf(state: SaveStateName, blocked: boolean, online: boolean, 
 
 function Chip({ text, dot, live }: { text: string; dot: Dot; live: boolean }) {
   // data-tone: the level of the chip, as SaveState marks it (the bar's tests and the sistem find the chip by it).
-  return <span className={styles.chip} data-tone={dot} role={live ? "status" : undefined}><span className={`${styles.dot} ${styles[dot]}`} aria-hidden="true" />{text}</span>;
+  // ED-DIZ: the top bar's dot beside the title shows the same chip (save-chip.ts, display only).
+  return <span className={styles.chip} data-tone={dot} role={live ? "status" : undefined}><span className={`${styles.dot} ${styles[dot]}`} aria-hidden="true" />{text}<SaveChipMirror text={text} dot={dot} /></span>;
 }
 /** The length line of the bar: one element per part (S-07), the parts 12 px apart. */
 export function ScopeParts({ parts, className }: { parts: readonly string[]; className?: string }) {

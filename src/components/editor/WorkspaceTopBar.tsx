@@ -10,6 +10,7 @@ import { appHref } from "../shell/nav";
 import type { SheetTheme } from "../../lib/ui/sheet-theme";
 import { setSheetTheme, useSheetTheme } from "../shell/useSheetTheme";
 import { requestSubmitDialog } from "./commands/submit-dialog-event";
+import { useSaveChip, type SaveChip } from "./save-chip";
 import { beforeCountText } from "./submission-rehearsal/declaration-gate";
 import { rehearsalMessagesHr as rehearsal } from "./submission-rehearsal/messages.hr";
 
@@ -101,7 +102,8 @@ export function WorkspaceTopBarView({
   theme,
   onTheme,
   before = null,
-}: Omit<WorkspaceTopBarProps, "useBeforeCount"> & { online: boolean; theme: SheetTheme; onTheme: (theme: SheetTheme) => void; before?: number | null }) {
+  saved = null,
+}: Omit<WorkspaceTopBarProps, "useBeforeCount"> & { online: boolean; theme: SheetTheme; onTheme: (theme: SheetTheme) => void; before?: number | null; saved?: SaveChip | null }) {
   const light = theme === "light";
   const slot = useContext(TopBarSlot);
   const tools = useContext(TopBarToolsSlot);
@@ -114,9 +116,12 @@ export function WorkspaceTopBarView({
         <a className={styles.mark} href={appHref(base, "/zadaci")} title={t.workspace.backToAssignments} aria-label={`Ductura: ${t.workspace.backToAssignments.replace("← ", "")}`}>
           <DucturaMark className={styles.markIcon} />
         </a>
-        {subtitle ? <span className={styles.meta} title={subtitle}>{subtitle}</span> : null}
+        {subtitle ? <span className={styles.meta} title={subtitle}><Deadline text={subtitle} /></span> : null}
       </span>
-      <span className={styles.title} title={title ?? undefined}>{title ?? t.workspace.title}</span>
+      <span className={styles.heading}>
+        <span className={styles.title} title={title ?? undefined}>{title ?? t.workspace.title}</span>
+        {saved === null ? null : <span className={styles.saved} data-save-dot={saved.dot} title={saved.text} aria-hidden="true"><span className={styles.savedDot} /><span className={styles.savedText} data-label={saved.text} /></span>}
+      </span>
       {/* Prototype nf2.js header(): Povijest, Prečaci, the sheet's colour and "Predaja rada", 8 px apart. The sheet switch names
           the sheet that is shown ("Bijeli list" on the white one), as headerPaint() does; pressed is the dark one. */}
       <div className={styles.group}>
@@ -201,7 +206,19 @@ export default function WorkspaceTopBar({ useBeforeCount = noCount, ...props }: 
   const online = useOnline();
   const theme = useSheetTheme();
   const before = useBeforeCount();
-  return <WorkspaceTopBarView {...props} online={online} theme={theme} onTheme={setSheetTheme} before={before} />;
+  const saved = useSaveChip();
+  return <WorkspaceTopBarView {...props} online={online} theme={theme} onTheme={setSheetTheme} before={before} saved={saved} />;
+}
+
+/**
+ * ED-DIZ: the course line with its deadline's date set apart ("…, rok <b>8. studenoga 2026. u 23:59</b>"); a line
+ * without "rok " stays as it is. The whole line is the element's title.
+ */
+function Deadline({ text }: { text: string }) {
+  const at = text.lastIndexOf("rok ");
+  if (at < 0) return <>{text}</>;
+  const cut = at + "rok ".length;
+  return <>{text.slice(0, cut)}<b className={styles.due}>{text.slice(cut)}</b></>;
 }
 
 const noCount = (): number | null => null;
