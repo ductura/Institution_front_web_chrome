@@ -87,3 +87,16 @@ describe("the server's archive in the state", () => {
     expect(entriesOf(b, () => "/x").find((e) => e.id === "m")).toMatchObject({ kind: "mentorship", archivable: false });
   });
 });
+
+describe("submission_recorded follows the latest submission state", () => {
+  const recorded = n("1", null, "submission_recorded");
+  it("says recorded by default and withdrawn when the assignment's latest event is a withdrawal", () => {
+    expect(textOf(recorded)).toBe("Predaja je zabilježena");
+    expect(textOf(recorded, undefined, new Set(["t1"]))).toBe("Predaja je povučena");
+    expect(textOf(recorded, undefined, new Set(["other"]))).toBe("Predaja je zabilježena");
+  });
+  it("applies in the bell's entries", () => {
+    const [e] = entriesOf(applyRead(INITIAL, page([recorded])), () => "/x", undefined, new Set(["t1"]));
+    expect(e!.text).toBe("Predaja je povučena");
+  });
+});

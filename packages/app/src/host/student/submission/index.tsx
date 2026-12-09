@@ -270,6 +270,7 @@ export function ReceiptStepPage({ assignmentId }: { assignmentId: string }) {
   const router = useRouter();
   const hrefOf = useHrefOf();
   const workHref = useWorkHref(assignmentId);
+  const [withdrawn, setWithdrawn] = useState(false);
   const shown = useChecked<{ id: string; receipt: ReceiptRead; course: string; title: string; deadline: string | null }>(assignmentId, "potvrda", async (checked, id) => {
     const submission = await readSubmittedWork(id, { baseUrl: window.location.origin, fetchImpl: browserTransport })
       .catch(() => ({ kind: "nepoznato" as const }));
@@ -294,10 +295,10 @@ export function ReceiptStepPage({ assignmentId }: { assignmentId: string }) {
             ? <SubmittedReceipt read={receipt} retryHref={hrefOf(stepPath(id, "potvrda"))} onRetry={shown.reload} workHref={workHref}
                 homeHref={hrefOf("/")} checkHref={hrefOf(VERIFY_PATH)} onSignIn={() => goToSignIn(appHref(base, stepPath(id, "potvrda")))} />
             : <ReceiptScreen read={receipt} retryHref={hrefOf(stepPath(id, "potvrda"))} onRetry={shown.reload} workHref={workHref}
-                homeHref={hrefOf("/")} checkHref={hrefOf(VERIFY_PATH)} dueAt={deadline} />}
+                homeHref={hrefOf("/")} checkHref={hrefOf(VERIFY_PATH)} dueAt={deadline} withdrawn={withdrawn} />}
           {/* NF-3 PR-13, PR-15: the withdrawal with its reason and next step, and "Moje predaje". */}
           <AfterSubmission assignmentId={id} deadline={deadline} workHref={workHref} receiptHref={hrefOf(stepPath(id, "potvrda"))}
-            here={appHref(base, stepPath(id, "potvrda"))} />
+            here={appHref(base, stepPath(id, "potvrda"))} onWithdrawnChange={setWithdrawn} />
         </StepFrame>
       )}
     </Shown>
