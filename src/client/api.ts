@@ -20,6 +20,7 @@ import migrationContracts from "./migration-contracts.generated.json" with { typ
 import type { MigrationOperations } from "./migration-contract-types.generated";
 import { matchesSchema, type Schema } from "./schema-check";
 import { forgetPersonOnDevice } from "./device-forget";
+import { notePagePerson } from "./page-person";
 import { forgetTabData } from "./tab-data";
 
 // A binary answer (a file download) names only its description and headers; with no content schema the body
@@ -582,10 +583,16 @@ export async function readSession(options: ApiOptions = {}): Promise<SessionRead
       redirect: "manual",
       headers: { accept: "application/json" },
     });
-    if (res.status === 401) return { kind: "signedOut" };
+    if (res.status === 401) {
+      notePagePerson(null);
+      return { kind: "signedOut" };
+    }
     if (res.status === 403) return { kind: "unavailable", noRole: true };
     if (res.status !== 200 || !res.headers.get("content-type")?.startsWith("application/json")) return { kind: "unavailable" };
-    const session = parseSession(await res.json());
+    const body: unknown = await res.json();
+    // ED-OFFLINE-OTVORI: the person this page was opened for, so a work opened offline is only theirs.
+    notePagePerson(typeof body === "object" && body !== null && Object.hasOwn(body, "journalScope") ? (body as { journalScope?: unknown }).journalScope : null);
+    const session = parseSession(body);
     return session === null ? { kind: "unavailable" } : { kind: "signedIn", session };
   } catch {
     return { kind: "unavailable" };
