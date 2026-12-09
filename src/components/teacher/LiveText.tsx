@@ -30,6 +30,7 @@ import SheetFrame from "@/components/shell/SheetFrame";
 import type { CanonicalDocumentV4, DocumentNode, DocumentSource } from "@/domain/document";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
+import { ageWords, liveAge, withWhen } from "./live-age";
 import { blockSegments, blockText, commentBlocks, type LiveAtom, type LiveBlock, type LiveTextDocument, type TextRange } from "./comment-place";
 import styles from "./LiveWorkView.module.css";
 import type { PlacedThread } from "./TeacherComments";
@@ -51,13 +52,30 @@ function showsSubmission(view: LiveView): boolean {
   return !liveStopped(view) && view.document !== null && view.submitted;
 }
 
+/** The page's clock, ticking every few seconds while mounted so an age line keeps moving. */
+function useNow(tickMs = 5000): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), tickMs);
+    return () => clearInterval(id);
+  }, [tickMs]);
+  return now;
+}
+
 /** The connection belongs to this reader, or labels the immutable submitted revision. */
-export function LiveTextStatus({ view }: { view: LiveView }) {
+export function LiveTextStatus({ view, now, showAge = false }: { view: LiveView; now?: number; showAge?: boolean }) {
   const submitted = showsSubmission(view);
+  const clock = useNow();
+  const age = showAge ? liveAge(view, now ?? clock) : null;
+  const words = age && ageWords(age.ageMs, { lessThanMinute: t.age.lessThanMinute, minutes: t.age.minutes, hours: t.age.hours });
+  const ageLine = age && words
+    ? [age.kind === "changed" ? withWhen(t.age.changed, words) : withWhen(t.age.sinceOpen, words), age.idle ? t.age.idle : null].filter(Boolean).join(" ")
+    : null;
   return h("p", { className: styles.status },
     h("span", { className: "sync-chip", "data-tone": submitted ? "ok" : TONE[view.connection], role: "status" },
       h("span", { className: "sync-chip__dot", "aria-hidden": "true" }),
-      submitted ? t.submitted : t.connection[view.connection]));
+      submitted ? t.submitted : t.connection[view.connection]),
+    ageLine === null ? null : h("span", { "data-live-age": age?.kind, className: styles.note }, " ", ageLine));
 }
 
 /** The ranges marked over the text: every placed comment thread that is not resolved. */
@@ -141,10 +159,12 @@ export type LiveTextProps = {
   renderText?: (document: LiveTextDocument, marks: readonly TextRange[]) => ReactNode;
   /** The workspace shell already contains the status and the shared sheet theme switch. */
   controlsInShell?: boolean;
+  /** The teacher's page only: the age line beside the connection (the student's own view of it never says "student"). */
+  showAge?: boolean;
 };
 
 /** The connection line, the sheet with the text, and the note beside a shown text. */
-export default function LiveText({ view, marks, heading, textRef, onSelect, renderV4, renderText, controlsInShell = false }: LiveTextProps) {
+export default function LiveText({ view, marks, heading, textRef, onSelect, renderV4, renderText, controlsInShell = false, showAge = false }: LiveTextProps) {
   const stopped = liveStopped(view);
   // DAN-332: the submitted revision is never labelled live, and once shown it
   // keeps its label through this page's own failed requests (#826 A5).
@@ -169,7 +189,7 @@ export default function LiveText({ view, marks, heading, textRef, onSelect, rend
   return h(
     Fragment,
     null,
-    controlsInShell ? null : h(LiveTextStatus, { view }),
+    controlsInShell ? null : h(LiveTextStatus, { view, showAge }),
     h(SheetFrame, {
       showThemeSwitch: !controlsInShell,
       children: h(Fragment, null,

@@ -51,5 +51,8 @@ describe("TeacherDirectEdit sklop (PM2-R04)", () => {
   it("je montirana na stranicu nastavnikova rada", () => {
     const pages = readFileSync(join(import.meta.dirname, "../work/pages.tsx"), "utf8");
     expect(pages).toMatch(/<TeacherDirectEdit\b/);
+    // ED-NASTAVNIK-UZIVO: while the server has no write route the dead area is not drawn at all.
+    expect(pages).toMatch(/TEACHER_EDIT_WRITABLE\s*\?\s*<TeacherDirectEdit\b/);
+    expect(pages).not.toMatch(/writable=\{TEACHER_EDIT_WRITABLE\}/);
   });
 });

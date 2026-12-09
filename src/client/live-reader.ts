@@ -132,6 +132,13 @@ export type LiveView = {
    * Once true it stays: no later answer replaces the text or makes it live.
    */
   readonly submitted: boolean;
+  /**
+   * When this reader first accepted a document (ms, the reader's clock). The route sends no
+   * time of the student's last edit, so ages are measured from receipt, never from the student.
+   */
+  readonly shownAt?: number | null;
+  /** When this reader last saw the document change (a new hash after one was shown); null until then. */
+  readonly changedAt?: number | null;
 };
 
 /** Page visibility as the reader needs it; a test passes its own. */
@@ -153,6 +160,8 @@ export type LiveReaderOptions = {
   /** Origin of the API; the page's own origin by default (tests). */
   readonly baseUrl?: string;
   readonly visibility?: VisibilitySource;
+  /** The clock for `shownAt` and `changedAt`; a test passes its own. */
+  readonly now?: () => number;
   readonly timers?: {
     set(run: () => void, ms: number): unknown;
     clear(handle: unknown): void;
@@ -178,6 +187,7 @@ export function startLiveReader(options: LiveReaderOptions): () => void {
   const fetcher = options.fetcher ?? browserTransport;
   const visibility = options.visibility ?? documentVisibility;
   const timers = options.timers ?? windowTimers;
+  const now = options.now ?? (() => Date.now());
 
   let view: LiveView = { document: null, hash: null, empty: false, connection: "loading", submitted: false };
   let stopped = false;
@@ -223,7 +233,11 @@ export function startLiveReader(options: LiveReaderOptions): () => void {
           if (view.connection !== "live") publish({ connection: "live" });
           break;
         }
-        publish({ document: read.document, hash: read.hash, empty: false, connection: "live", submitted: read.submitted });
+        publish({
+          document: read.document, hash: read.hash, empty: false, connection: "live", submitted: read.submitted,
+          shownAt: view.shownAt ?? now(),
+          ...(view.hash !== null && view.hash !== read.hash ? { changedAt: now() } : {}),
+        });
         break;
       case "unchanged":
         retryMs = 0;
