@@ -73,6 +73,11 @@ export function taskPaths(assignmentId: string) {
 }
 
 /** "Zbirni pregled" of the card: the overview of this course's assignments only. */
+/** Daniel 9. 12.: the teacher's page of one course, opened from its card on "Moji kolegiji". */
+export function coursePagePath(courseId: string): string {
+  return `/nastavnik/kolegiji/${encodeURIComponent(courseId)}`;
+}
+
 export function courseOverviewPath(courseId: string): string {
   return `/nastavnik/zbirni?kolegij=${encodeURIComponent(courseId)}`;
 }
@@ -99,5 +104,5 @@ export function pickedPath(course: Pick<TeacherCourse, "assignments">, pick: Tas
 
 /** NZ-1: "Izdaj novi kod" of an empty course roster opens dk-h on that course's card. */
 export function issueCodePath(courseId: string): string {
-  return `/nastavnik?kod=${encodeURIComponent(courseId)}`;
+  return `/nastavnik/kolegiji/${encodeURIComponent(courseId)}?kod=${encodeURIComponent(courseId)}`;
 }

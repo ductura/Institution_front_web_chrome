@@ -13,7 +13,7 @@ export function codeFieldText(role: CardRole, state: CodeState | null): string {
   return codeStateText(role === "holder" ? state ?? { kind: "unknown" } : { kind: "unknown" });
 }
 
-/** Only the holder issues a code; the link reuses the course card's own `?kod=` entry on N-01. */
+/** Only the holder issues a code; the link opens the course page's own `?kod=` entry. */
 export const issuesCode = (view: TeachingTeamView | null): boolean => roleOf(view) === "holder";
 
-export const issueCodeHref = (course: Pick<TeacherCourse, "id">): string => `/nastavnik?kod=${encodeURIComponent(course.id)}`;
+export const issueCodeHref = (course: Pick<TeacherCourse, "id">): string => `/nastavnik/kolegiji/${encodeURIComponent(course.id)}?kod=${encodeURIComponent(course.id)}`;

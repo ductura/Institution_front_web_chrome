@@ -29,7 +29,9 @@ test("nastavnik s kartice kolegija otvara „Kako se polaže”, ispravlja unos 
     return route.fulfill({ json: { courseId, ...rules } });
   });
 
-  await page.goto("/aplikacija/nastavnik");
+  // Daniel 9. 12.: the entry is on the course page, behind "Više za kolegij".
+  await page.goto("/aplikacija/nastavnik/kolegiji/" + courseId);
+  await page.getByText("Više za kolegij", { exact: true }).click();
   const link = page.getByRole("link", { name: /^Kako se polaže, Izvorni kolegij/ });
   await link.focus();
   await page.keyboard.press("Enter");

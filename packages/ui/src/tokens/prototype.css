@@ -318,6 +318,61 @@ input[type="radio"] {
   }
 }
 
+/* Daniel 9. 12.: a <details> unfolds downward in 240 ms instead of snapping open, and folds back in 160.
+   Its own rules, since an unknown ::details-content would void a shared selector list where it is not
+   supported; there the details just snap as before. Not in the editor's look. */
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-editor-look]) details {
+    interpolate-size: allow-keywords;
+  }
+
+  :root:not([data-editor-look]) details::details-content {
+    block-size: 0;
+    overflow: clip;
+    overflow-clip-margin: 6px;
+    transition: block-size 0.16s cubic-bezier(0.4, 0, 1, 1), content-visibility 0.16s allow-discrete;
+  }
+
+  :root:not([data-editor-look]) details[open]::details-content {
+    block-size: auto;
+    transition-duration: 0.24s;
+    transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}
+
+/* Cards in a plain list (the teacher's courses and the like) come in one after another, 35 ms apart for
+   the first eight, lift 2 px under the pointer and sink a little while their link or button is pressed,
+   as the task cards do (Daniel 9. 12.). The fill is backwards, so no transform stays behind at rest. */
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-editor-look]) .list-plain > .card {
+    animation: d-rise 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+    transition: translate 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), scale 0.12s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  :root:not([data-editor-look]) .list-plain > .card:nth-child(2) { animation-delay: 35ms; }
+  :root:not([data-editor-look]) .list-plain > .card:nth-child(3) { animation-delay: 70ms; }
+  :root:not([data-editor-look]) .list-plain > .card:nth-child(4) { animation-delay: 105ms; }
+  :root:not([data-editor-look]) .list-plain > .card:nth-child(5) { animation-delay: 140ms; }
+  :root:not([data-editor-look]) .list-plain > .card:nth-child(6) { animation-delay: 175ms; }
+  :root:not([data-editor-look]) .list-plain > .card:nth-child(7) { animation-delay: 210ms; }
+  :root:not([data-editor-look]) .list-plain > .card:nth-child(n + 8) { animation-delay: 245ms; }
+
+  :root:not([data-editor-look]) .list-plain > .card:hover:not(:has(details[open])) {
+    translate: 0 -2px;
+  }
+
+  :root:not([data-editor-look]) .list-plain > .card:has(a:active, .btn:active) {
+    scale: 0.99;
+  }
+}
+
+@keyframes d-rise {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+
 /* Shared parts ("Zajednički dijelovi") of the prototypes. */
 
 .btn {
@@ -334,6 +389,17 @@ input[type="radio"] {
   font: 600 var(--fs-ui) / var(--lh-control) var(--ff-ui);
   text-align: center;
   text-decoration: none;
+}
+
+/* A press sinks the button to 0.97 for 100 ms, so the click is felt (Daniel 9. 12.); never in the editor's look. */
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-editor-look]) .btn {
+    transition: scale 0.1s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  :root:not([data-editor-look]) .btn:active:not(:disabled, [aria-disabled="true"]) {
+    scale: 0.97;
+  }
 }
 
 .btn:hover {
@@ -617,9 +683,12 @@ textarea.input {
   font-size: var(--fs-page);
 }
 
+/* Always its own row under the h1: a max-width would cap the flex-basis and let a
+   short lede sit beside a heading that has no actions, so the measure is padding. */
 .pagehead .lede {
-  flex-basis: 100vw;
-  max-width: 68ch;
+  flex-basis: 100%;
+  max-width: none;
+  padding-inline-end: max(0px, calc(100% - 68ch));
 }
 
 @media (max-width: 640px) {
