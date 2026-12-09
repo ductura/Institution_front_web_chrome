@@ -86,7 +86,7 @@ export default function SignInScreen({ view, href, onStart, base = "" }: SignInS
     <a className={s.brand} href="/" data-edge>
       <Mark width={size} height={size} />
       {messages.app.name}
-      {year ? <small>{footer.year}</small> : null}
+      {year ? <>{" "}<small>{footer.year}</small></> : null}
     </a>
   );
 

@@ -40,7 +40,8 @@ export function SiteFooter({ locale = DEFAULT_INTERFACE_LOCALE }: Props) {
   const m = messagesFor(locale);
   const t = m.landing.footer;
   const links = [
-    [EDGE_FOOTER.help, t.help],
+    // QA-JAVNA-TEKST: the Pomoć link leads to /kontakt.
+    [EDGE_FOOTER.contact, t.help],
     [EDGE_FOOTER.contact, t.contact],
     [EDGE_FOOTER.privacy, t.privacy],
     [EDGE_FOOTER.terms, t.terms],
@@ -53,6 +54,7 @@ export function SiteFooter({ locale = DEFAULT_INTERFACE_LOCALE }: Props) {
         <a className={s.home} {...EDGE_HOME_LINK}>
           <Mark width={26} height={26} />
           {m.app.name}
+          {" "}
           <small>{t.year}</small>
         </a>
         <nav className={s.links} aria-label={t.nav}>

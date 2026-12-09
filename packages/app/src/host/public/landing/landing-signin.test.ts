@@ -53,7 +53,7 @@ describe("landing links (DAN-1574)", () => {
     const a = anchors(renderToStaticMarkup(createElement(SiteFooter)));
     expect(a[0]).toMatchObject({ href: "/", target: "_top" });
     expect(a.slice(1).map((x) => x.href)).toEqual([
-      "/pomoc",
+      "/kontakt",
       "/kontakt",
       "/privatnost",
       "/uvjeti-koristenja",
