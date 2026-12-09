@@ -92,3 +92,24 @@ describe("readJournalScope", () => {
     expect(await readJournalScope({ baseUrl: BASE, transport: broken })).toEqual({ kind: "unavailable", offline: true });
   });
 });
+
+describe("readJournalScope and this device's notes (SIG-ODJAVA-WEB)", () => {
+  it("marks the browser as the person's and puts another person's open notes aside", async () => {
+    const data = new Map<string, string>([["ductura.device-owner", "b".repeat(64)], ["ductura.writing-help.rad-1", "tuđa bilješka"]]);
+    vi.stubGlobal("localStorage", {
+      key: (i: number) => [...data.keys()][i] ?? null,
+      getItem: (k: string) => data.get(k) ?? null,
+      setItem: (k: string, v: string) => { data.set(k, v); },
+      removeItem: (k: string) => { data.delete(k); },
+      get length() { return data.size; },
+    });
+    try {
+      await readJournalScope({ baseUrl: BASE, transport: me({ ...PERSON, journalScope: SCOPE }), now: NOW });
+      expect(data.get("ductura.device-owner")).toBe(SCOPE);
+      expect(data.has("ductura.writing-help.rad-1")).toBe(false);
+      expect(data.get(`ductura.kept:${"b".repeat(64)}:ductura.writing-help.rad-1`)).toBe("tuđa bilješka");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});

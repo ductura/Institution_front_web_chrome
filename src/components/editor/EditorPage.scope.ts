@@ -8,6 +8,7 @@
 
 import { browserTransport, SESSION_PATH } from "../../client/api";
 import type { SessionMark } from "../../client/session-marks";
+import { claimDevice } from "../../client/device-forget";
 
 // TODO(ugovor): SRV-JS adds `journalScope` to `profile.me.get` in
 // @ductura/contracts. Until the bumped contract reaches src/client, this local
@@ -75,6 +76,8 @@ export async function readJournalScope(options: ScopeReadOptions = {}): Promise<
     const scope = journalScopeOf(body);
     const tag = sessionTagOf(body);
     if (scope === null || tag === null) return { kind: "noScope" };
+    // SIG-ODJAVA-WEB: the person is known here; their own device notes come back, nobody else's.
+    claimDevice(scope);
     return { kind: "scope", scope, session: { tag, at: (options.now ?? Date.now)() } };
   } catch {
     return { kind: "unavailable" };
