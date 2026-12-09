@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Card, DataTable, TextField, type DataTableColumn } from "@ductura/ui";
+import { Button, Card, DataTable, TextField, PageFrame, type DataTableColumn } from "@ductura/ui";
 import { useEffect, useState } from "react";
 
 import { useHost } from "../../context";
@@ -38,25 +38,25 @@ export default function EventsPage() {
 
   return (
     <section className="page" data-role={role ?? undefined} data-e2="events">
-      <h1>{t.title}</h1>
-      <p>{t.lead}</p>
-      {view.kind === "loading" && <Card title={t.eventsTitle} level={2} busy />}
-      {view.kind === "denied" && <Card title={t.eventsTitle} level={2} error={t.denied} />}
-      {view.kind === "unavailable" && (
-        <>
-          <Card title={t.eventsTitle} level={2} error={t.unavailable} />
-          <Button onClick={() => { setView({ kind: "loading" }); setAttempt((n) => n + 1); }}>{t.retry}</Button>
-        </>
-      )}
-      {view.kind === "ready" && view.data.events.length === 0 && <Card title={t.emptyTitle} level={2} center empty={t.emptyBody} />}
-      {view.kind === "ready" && view.data.events.length > 0 && (
-        <>
-          <TextField label={t.filter} hint={t.filterHint} value={prefix} onChange={(e) => setPrefix(e.target.value)} />
-          <DataTable caption={t.table} columns={columns} rows={visibleEvents(view.data.events, prefix)} rowKey={(row) => String(row.seq)} empty={t.noMatch} />
-          {moreFailed && <p role="alert">{t.moreFailed}</p>}
-          {view.data.next !== null && <Button tone="secondary" onClick={() => void older(view.data)}>{t.more}</Button>}
-        </>
-      )}
+      <PageFrame title={t.title} lede={t.lead}>
+        {view.kind === "loading" && <Card title={t.eventsTitle} level={2} busy />}
+        {view.kind === "denied" && <Card title={t.eventsTitle} level={2} error={t.denied} />}
+        {view.kind === "unavailable" && (
+          <>
+            <Card title={t.eventsTitle} level={2} error={t.unavailable} />
+            <Button onClick={() => { setView({ kind: "loading" }); setAttempt((n) => n + 1); }}>{t.retry}</Button>
+          </>
+        )}
+        {view.kind === "ready" && view.data.events.length === 0 && <Card title={t.emptyTitle} level={2} center empty={t.emptyBody} />}
+        {view.kind === "ready" && view.data.events.length > 0 && (
+          <>
+            <TextField label={t.filter} hint={t.filterHint} value={prefix} onChange={(e) => setPrefix(e.target.value)} />
+            <DataTable caption={t.table} columns={columns} rows={visibleEvents(view.data.events, prefix)} rowKey={(row) => String(row.seq)} empty={t.noMatch} />
+            {moreFailed && <p role="alert">{t.moreFailed}</p>}
+            {view.data.next !== null && <Button tone="secondary" onClick={() => void older(view.data)}>{t.more}</Button>}
+          </>
+        )}
+      </PageFrame>
     </section>
   );
 }

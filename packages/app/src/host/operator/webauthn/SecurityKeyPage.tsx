@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Card } from "@ductura/ui";
+import { Button, Card, PageFrame } from "@ductura/ui";
 import { useState } from "react";
 
 import { useHost } from "../../context";
@@ -30,18 +30,18 @@ export default function SecurityKeyPage() {
 
   return (
     <section className="page" data-role={role ?? undefined} data-e2="webauthn">
-      <h1>{t.title}</h1>
-      <p>{t.lead}</p>
-      {busy !== null && <p role="status">{t.working}</p>}
-      {shown !== null && <p role={shown.result.kind === "done" ? "status" : "alert"}>{text(shown.which, shown.result)}</p>}
-      <Card title={t.registerTitle} level={2}>
-        <p>{t.registerBody}</p>
-        <Button busy={busy !== null} onClick={() => void run("register")}>{t.register}</Button>
-      </Card>
-      <Card title={t.confirmTitle} level={2}>
-        <p>{t.confirmBody}</p>
-        <Button tone="secondary" busy={busy !== null} onClick={() => void run("confirm")}>{t.confirm}</Button>
-      </Card>
+      <PageFrame title={t.title} lede={t.lead}>
+        {busy !== null && <p role="status">{t.working}</p>}
+        {shown !== null && <p role={shown.result.kind === "done" ? "status" : "alert"}>{text(shown.which, shown.result)}</p>}
+        <Card title={t.registerTitle} level={2}>
+          <p>{t.registerBody}</p>
+          <Button busy={busy !== null} onClick={() => void run("register")}>{t.register}</Button>
+        </Card>
+        <Card title={t.confirmTitle} level={2}>
+          <p>{t.confirmBody}</p>
+          <Button tone="secondary" busy={busy !== null} onClick={() => void run("confirm")}>{t.confirm}</Button>
+        </Card>
+      </PageFrame>
     </section>
   );
 }

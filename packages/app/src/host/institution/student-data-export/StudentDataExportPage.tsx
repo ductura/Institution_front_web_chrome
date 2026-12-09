@@ -1,6 +1,6 @@
 "use client";
 
-import { StudentDataExportList, StudentDataExportRequest, formatDateTime, type StudentDataExportListState } from "@ductura/ui";
+import { PageFrame, StudentDataExportList, StudentDataExportRequest, formatDateTime, type StudentDataExportListState } from "@ductura/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
@@ -122,8 +122,9 @@ export default function StudentDataExportPage({ call = studentDataExportCall() }
   const { page, role } = useHost();
   return (
     <section className="page" data-role={role ?? undefined} data-nf7="OA-6">
-      <h1>{page.label}</h1>
-      {role === "admin" ? <AdminList call={call} /> : <RegistryView call={call} />}
+      <PageFrame title={page.label}>
+        {role === "admin" ? <AdminList call={call} /> : <RegistryView call={call} />}
+      </PageFrame>
     </section>
   );
 }
