@@ -413,7 +413,8 @@ test("the administrator's Ductus pages open at their addresses, and only for the
   await page.getByRole("navigation", { name: "Glavna navigacija" }).getByRole("link", { name: "Kolegiji" }).click();
   await expect(page).toHaveURL(/\/aplikacija\/ustanova\/kolegiji$/);
   await expect(page.getByText("Izmišljeni seminar")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Novi kolegij" })).toBeVisible();
+  // Daniel 9. 12.: beside courses of the year "Novi kolegij" opens with one click, so the page shows its button.
+  await expect(page.getByRole("button", { name: "Novi kolegij", exact: true })).toBeVisible();
   expect(seen.me).toBe(2);
   expect(errors).toEqual([]);
 
