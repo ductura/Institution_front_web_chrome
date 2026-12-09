@@ -44,7 +44,7 @@ describe("submissions port over the contract (PIL-D2-PREDAJE)", () => {
     expect(asked).toEqual([`/api/v1/teacher/assignments/${v.request.params.assignmentId}/submissions`]);
     if (read.kind !== "ready") throw new Error(read.kind);
     expect(read.rows).toEqual([
-      { studentId: "5e4d3c2b-1a09-4f8e-8d7c-6b5a4f3e2d01", revision: 42, late: false, requestedMinute: "2026-12-15T21:30:00.000Z" },
+      { studentId: "5e4d3c2b-1a09-4f8e-8d7c-6b5a4f3e2d01", documentId: "izmisljeni-rad-0001", revision: 42, late: false, requestedMinute: "2026-12-15T21:30:00.000Z" },
     ]);
   });
 

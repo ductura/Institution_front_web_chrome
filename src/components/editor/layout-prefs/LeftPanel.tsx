@@ -44,8 +44,6 @@ export type LeftSections = Partial<Record<"requirements" | "figures" | "stash" |
   /** ED-CIJELI (prototype rail.js `titleRow`, `.rtitle`): the work's name over the chapters when the text has no level 1
    *  heading of its own (the chapters are level 2 and the title is the assignment's, EDF-3); it goes to the top of the sheet. */
   workTitle?: string | null;
-  /** ED-PIKSEL: the prototype's `.rq-card` "Zahtjevi rada" under "Sljedeći korak"; it opens the Zahtjevi section below. */
-  requirementsCard?: ReactNode;
   /** ED-37 (P2-6): what a chapter row shows after its title and words (the state dot, "za popraviti"); in every layout. */
   chapterMarks?: (headingId: string, words: number, show: { status: boolean; flags: boolean }) => ReactNode;
 };
@@ -420,7 +418,6 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
         </div>;
       })() : layout === "b" ? <PanelTabs label={w.structureLabel} selected={tab} onChange={setTab} tabs={[{ id: "structure", label: w.structure, content: <>{sections.top}{outline}{detailsRow === undefined && sections.chapter}</> }, ...content]} /> : <>
         {sections.top}
-        {sections.requirementsCard}
         {outline}
         <div data-rail-sections="">
           {layout === "c"

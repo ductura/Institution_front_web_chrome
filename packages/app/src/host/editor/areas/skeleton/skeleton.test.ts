@@ -1,7 +1,11 @@
 // @vitest-environment jsdom
 // WEB-V21-DRU-KOSTUR: the skeleton adds headings only, at the end, once, and only after confirmation.
 import { Editor } from "@tiptap/core";
+import type { Transaction } from "@tiptap/pm/state";
 import { afterEach, describe, expect, it } from "vitest";
+
+import { originOfChange } from "@/components/editor/origin/origin-tracker";
+import { NO_OBSERVATION, sourceOfChange } from "@/editor";
 
 import { createEditorExtensionsV3 } from "../../../../../../editor-core/src/editor/schema";
 import { PROFILES, type RuleProfile } from "../../rules/profiles";
@@ -78,6 +82,21 @@ describe("applySkeleton", () => {
     const e = editorWith([h("Naslov", 1), p("Tekst.")]);
     expect(applySkeleton(e, ["Literatura", "Uvod"])).toBe(2);
     expect(heads(e)).toEqual(["Naslov", "Uvod", "Literatura"]);
+  });
+  it("ORIG-VRSTA-WEB: the headings it writes keep no kind of origin; a plain insert with no key is unknown_input", () => {
+    const e = editorWith([h("Naslov", 1), p("Tekst.")]);
+    const seen: Transaction[] = [];
+    e.on("transaction", ({ transaction }) => { if (transaction.docChanged) seen.push(transaction); });
+    expect(applySkeleton(e, ["Uvod", "Zaključak"])).toBe(2);
+    expect(seen.length).toBeGreaterThan(0);
+    const source = sourceOfChange(seen, NO_OBSERVATION);
+    expect(source).toBe("unattributed");
+    expect(originOfChange(seen, source)).toBeNull();
+
+    const control: Transaction[] = [];
+    e.on("transaction", ({ transaction }) => { if (transaction.docChanged) control.push(transaction); });
+    e.view.dispatch(e.state.tr.insertText("Tuđi tekst", 1));
+    expect(originOfChange(control, sourceOfChange(control, NO_OBSERVATION))).toBe("unknown_input");
   });
 });
 

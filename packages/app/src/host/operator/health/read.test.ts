@@ -18,6 +18,10 @@ describe("stanje sustava", () => {
     expect(rows.find((r) => r.id === "ready-signing")?.value).toBe("nedostupno");
     expect(rows.find((r) => r.id === "ready-queue")?.value).toBe("nije podešeno");
     expect(isDegraded(result.data)).toBe(true);
+    // Daniel 9. 12.: "u redu" is light blue, an unavailable part red, a part not set up stays plain.
+    expect(rows.find((r) => r.id === "alive")?.tone).toBe("ok");
+    expect(rows.find((r) => r.id === "ready-signing")?.tone).toBe("bad");
+    expect(rows.find((r) => r.id === "ready-queue")?.tone).toBeUndefined();
   });
 
   it("503 na /ready je stanje poslužitelja, a ne greška stranice", async () => {
@@ -37,5 +41,6 @@ describe("stanje sustava", () => {
     const rows = healthRows({ health: { status: "ok" }, ready: null, notReady: "not_ready" });
     expect(rows.find((r) => r.id === "database")?.value).toBe("Poslužitelj to ne javlja");
     expect(rows.find((r) => r.id === "ready-queue")?.value).toBe("Poslužitelj to ne javlja");
+    expect(rows.find((r) => r.id === "ready-queue")?.tone).toBeUndefined();
   });
 });

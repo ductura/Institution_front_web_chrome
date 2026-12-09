@@ -1313,8 +1313,9 @@
   color: var(--ink-3);
 }
 
+/* Daniel 9. 12.: fine is the app's light blue everywhere, also in the preview; the word says it too. */
 .stamp[data-s="ok"] {
-  color: #8fd09c;
+  color: var(--synced);
 }
 
 .stamp[data-s="ne"] {
@@ -1586,7 +1587,7 @@
 }
 
 .verify[data-s="ok"] {
-  color: #8fd09c;
+  color: var(--synced);
 }
 
 .verify[data-s="ne"] {

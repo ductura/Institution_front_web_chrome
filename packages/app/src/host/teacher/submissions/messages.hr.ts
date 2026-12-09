@@ -13,6 +13,8 @@ export const submissionsMessages = {
   noTime: "—",
   /** The card's button; its name is this text with the student, so the visible text stays part of the name. */
   open: "Otvori verziju",
+  /** The card's link to the teacher's work page (comments and revision) of this student. */
+  openWork: "Otvori rad",
   pending: "Potvrda predaje još nije vezana.",
   empty: "Još nema predaja.",
   loading: "Učitavam predaje.",

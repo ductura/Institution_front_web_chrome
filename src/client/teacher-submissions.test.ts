@@ -42,7 +42,7 @@ describe("readTeacherSubmissions", () => {
     expect(result.kind).toBe("ready");
     const rows = result.kind === "ready" ? result.rows : [];
     expect(rows.length).toBeGreaterThan(0);
-    expect(rows[0]).toEqual({ studentId: STUDENT, revision: 42, late: false, requestedMinute: "2026-12-15T21:30:00.000Z" });
+    expect(rows[0]).toEqual({ studentId: STUDENT, documentId: "izmisljeni-rad-0001", revision: 42, late: false, requestedMinute: "2026-12-15T21:30:00.000Z" });
     expect(rows.map((r) => r.studentId)).not.toContain("5e4d3c2b-1a09-4f8e-8d7c-6b5a4f3e2d02");
   });
 
@@ -50,7 +50,7 @@ describe("readTeacherSubmissions", () => {
     const call = answering(LIST_BODY);
     expect(await readTeacherSubmissions(call, ASSIGNMENT)).toEqual({
       kind: "ready",
-      rows: [{ studentId: STUDENT, revision: 42, late: false, requestedMinute: "2026-12-15T21:30:00.000Z" }],
+      rows: [{ studentId: STUDENT, documentId: "izmisljeni-rad-0001", revision: 42, late: false, requestedMinute: "2026-12-15T21:30:00.000Z" }],
     });
     expect(call.calls).toEqual([["teacher.submissions.get", { params: { assignmentId: ASSIGNMENT } }]]);
   });

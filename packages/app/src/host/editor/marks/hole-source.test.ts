@@ -1,11 +1,17 @@
+// @vitest-environment jsdom
 // ED-104 (prototype text2.js holePop): a hole that asks for a source offers the work's sources, and choosing one
 // turns it into a citation. Invented text and invented sources.
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { Editor } from "@tiptap/core";
 import { Schema } from "@tiptap/pm/model";
+import type { Transaction } from "@tiptap/pm/state";
 
-import { holeNeedsSource, holeSourceGroups, sourcesOf } from "./hole-source";
+import { originOfChange } from "@/components/editor/origin/origin-tracker";
+import { createEditorExtensionsV2, NO_OBSERVATION, sourceOfChange } from "@/editor";
+
+import { askSourceInstead, holeNeedsSource, holeSourceGroups, linkHoleToSource, sourcesOf } from "./hole-source";
 import { MarkActions } from "./MarksHost";
 import { allPlaces, type Place } from "./marks-model";
 
@@ -58,6 +64,50 @@ describe("a hole that asks for a source", () => {
     const out = render(holes[1]!, true);
     expect(out).toContain("Provjereno, ukloni");
     expect(out).toContain("Zapravo treba izvor");
+  });
+});
+
+describe("ORIG-VRSTA-WEB: text the hole's actions write keeps no kind of origin", () => {
+  const SRC = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  // Destroyed after each test, so focus work Tiptap defers finds the editor gone, not a torn-down document.
+  const made: Editor[] = [];
+  afterEach(() => { for (const editor of made.splice(0)) editor.destroy(); });
+  function sheet() {
+    const editor = new Editor({
+      element: document.createElement("div"), extensions: createEditorExtensionsV2(),
+      content: {
+        type: "doc",
+        attrs: { sources: [{ id: SRC, type: "book", authors: [{ kind: "organization", name: "Izmišljeni institut" }], year: 2026, title: "Izmišljeni izvor", place: "Izmišljeni grad", publisher: "Izmišljeni nakladnik" }] },
+        content: [{ type: "paragraph", attrs: { nodeId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb" }, content: [{ type: "text", text: "Tvrdnja [?] bez izvora." }] }],
+      },
+    });
+    made.push(editor);
+    editor.view.updateState(editor.state.reconfigure({ plugins: editor.extensionManager.plugins }));
+    const seen: Transaction[] = [];
+    editor.on("transaction", ({ transaction }) => { if (transaction.docChanged) seen.push(transaction); });
+    return { editor, seen };
+  }
+  const hole: Place = { kind: "hole", level: 1, name: "Za provjeru", from: 9, to: 12 };
+  const kindOf = (seen: readonly Transaction[]) => originOfChange(seen, sourceOfChange(seen, NO_OBSERVATION));
+
+  it("Zapravo treba izvor writes [izvor] with no kind; a plain insert with no key is unknown_input", () => {
+    const { editor, seen } = sheet();
+    expect(editor.state.doc.textBetween(hole.from, hole.to)).toBe("[?]");
+    expect(askSourceInstead(editor, hole)).toBe(true);
+    expect(editor.state.doc.textContent).toContain("[izvor]");
+    expect(sourceOfChange(seen, NO_OBSERVATION)).toBe("unattributed");
+    expect(kindOf(seen)).toBeNull();
+    const control = sheet();
+    control.editor.view.dispatch(control.editor.state.tr.insertText("[izvor]", 1));
+    expect(kindOf(control.seen)).toBe("unknown_input");
+  });
+
+  it("choosing a source turns the hole into a citation with no kind", () => {
+    const { editor, seen } = sheet();
+    expect(linkHoleToSource(editor, hole, SRC)).toBe(true);
+    expect(JSON.stringify(editor.getJSON())).toContain("citation");
+    expect(seen.length).toBeGreaterThan(0);
+    expect(kindOf(seen)).toBeNull();
   });
 });
 

@@ -1,0 +1,35 @@
+name: Staging smoke
+# STG-SMOKE: a read-only check of the staging after a deploy, by hand only.
+# The staging address comes only from the secret STAGING_URL, so GitHub masks
+# it in the public log; there is no input and no repository variable for it,
+# and it is never written here. The staging's fake sign-in provider has only
+# invented demo accounts, without a password; the smoke signs each one out
+# again at the end. The run keeps nothing: no artifact, no trace, no
+# screenshot (public logs).
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: staging-smoke
+  cancel-in-progress: false
+jobs:
+  smoke:
+    name: Staging smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with: { version: 10.33.0 }
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Smoke
+        env:
+          STAGING_URL: ${{ secrets.STAGING_URL }}
+        run: pnpm exec playwright test --config playwright.staging-smoke.config.ts

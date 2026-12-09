@@ -556,6 +556,11 @@ export function withoutNodeIds(slice: Slice): Slice {
   return new Slice(stripIds(slice.content), slice.openStart, slice.openEnd);
 }
 
+/** True for the transaction of `replaceWithStoredDocument*`: a stored document put in place, never text the author entered. */
+export function isStoredLoad(tr: Transaction): boolean {
+  return storedLoads.has(tr);
+}
+
 type Dispatcher = { state: EditorState; dispatch: (tr: Transaction) => void };
 
 /**

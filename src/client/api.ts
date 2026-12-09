@@ -19,6 +19,7 @@ import catalog from "@ductura/contracts/errors/catalog.json" with { type: "json"
 import migrationContracts from "./migration-contracts.generated.json" with { type: "json" };
 import type { MigrationOperations } from "./migration-contract-types.generated";
 import { matchesSchema, type Schema } from "./schema-check";
+import { forgetPersonOnDevice } from "./device-forget";
 import { forgetTabData } from "./tab-data";
 
 // A binary answer (a file download) names only its description and headers; with no content schema the body
@@ -84,6 +85,9 @@ export const AHEAD_OF_PACKAGE: ReadonlySet<string> = new Set([
   // D-SVRHE and D-POJMOVNIK (SRV #1316, #1317): the package's plan body names neither `purposes` nor a term's
   // `aliases`; the extract's route takes both. A plan without them still goes by the package.
   "work.plan.put",
+  // ORIG-VRSTA-WEB (SRV #1368): the package's origin-segments body names no `unknownInput` (a pasted_unknown range
+  // entered without a confirmed key); the extract's route takes it. Ranges without it still go by the package.
+  "work.origin-segments.post",
 ]);
 
 /** contracts 3.0.0 refuses an absent query for a GET with a query schema; its own client sends `input.query ?? {}`. */
@@ -657,10 +661,12 @@ export const LOGOUT_ALL_PATH = logoutAllPath((openapi as unknown as { paths: Pat
  * logout, which a fetch cannot. It goes without the cookie, so it closes
  * nothing twice. A hidden form of its own, so it holds while the page
  * re-renders; the one native request outside createApi. The session has
- * ended by then: this tab's unsent work of the person is dropped first.
+ * ended by then: this tab's unsent work of the person is dropped first,
+ * with every other `ductura` key this browser keeps for them (SIG-ODJAVA-WEB).
  */
 export function followLogoutNatively(doc: Pick<Document, "createElement" | "body"> = document): void {
   forgetTabData();
+  forgetPersonOnDevice();
   const form = doc.createElement("form");
   form.method = "post";
   form.action = LOGOUT_PATH;

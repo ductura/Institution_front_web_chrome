@@ -35,3 +35,6 @@ export const submissionsHref = (assignmentId: string): string => `/nastavnik/zad
 
 /** Where sign-in returns after an ended session: this page under the app's base. */
 export const signInReturn = (base: string, assignmentId: string): string => appHref(base, submissionsHref(assignmentId));
+
+/** The teacher's work page of one work (comments and revision), without the base. */
+export const workHref = (documentId: string): string => `/nastavnik/rad/${encodeURIComponent(documentId)}`;

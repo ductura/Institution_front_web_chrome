@@ -1896,6 +1896,15 @@ export const hr = {
       signedOut: "Prijava je završila.",
       notFound: "Ovaj rad nije dostupan ovom računu.",
     },
+    // ED-NASTAVNIK-UZIVO: the age of the shown text, counted from what this page received.
+    age: {
+      changed: "Zadnja promjena prije {when}.",
+      sinceOpen: "Tekst se nije mijenjao otkad je prikaz otvoren (prije {when}).",
+      idle: "Student trenutno ne piše.",
+      lessThanMinute: "manje od minute",
+      minutes: "{n} min",
+      hours: "{n} h",
+    },
   },
   // DAN-86 step 2c: the teacher's comment on a marked passage of the live view
   // (design pregled-radova-v2 "Novi komentar"; B-10, BACKEND 4.11).

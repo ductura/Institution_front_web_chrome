@@ -1,0 +1,19 @@
+/* Daniel 9. 12.: a fact that is fine is light blue, one that is not is red; a mark and the word say it too, never the colour alone. */
+.tone {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.tone[data-tone="ok"] { color: var(--synced); }
+.tone[data-tone="bad"] { color: var(--error); }
+
+.mark {
+  font-size: 12px;
+  line-height: 1;
+}
+
+.line {
+  margin: 0;
+}

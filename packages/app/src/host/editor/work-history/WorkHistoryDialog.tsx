@@ -140,7 +140,7 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, client, rep
           : (
             <>
               {canSave ? (
-                <div data-save-point>
+                <div className={styles.save} data-save-point>
                   {naming === null ? <Button tone="secondary" onClick={() => { setNaming(""); setSaveNote(null); }}>{t.saveOpen}</Button> : (
                     <form onSubmit={(e) => { e.preventDefault(); void savePoint(); }}>
                       <TextField label={t.saveLabel} placeholder={t.savePlaceholder} value={naming} maxLength={80}

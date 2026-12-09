@@ -16,6 +16,7 @@ import { createTocStore, EMPTY_TOC, goToHeading } from "../../../../../editor-co
 import { requestPanel } from "../../../../../../src/components/editor/layout-prefs/open-panel.ts";
 import { useLocalDocumentId, useLocalEditor, useLocalEditorIfAny, useLocalSignedOut, useLocalWordsIfAny } from "../../../../../../src/components/editor/LocalDocument.tsx";
 import { startWizardEvent } from "./chapter-menu-event";
+import { insertSkeleton, restoreStashed } from "./left-insert";
 import { useChapterDues } from "./use-chapter-dues";
 import type { DuesApi } from "../draft-panel/chapter-dues";
 import { dueDayHr } from "../draft-panel/draft-model";
@@ -45,6 +46,7 @@ import { momentHr } from "../../student/work/frame";
 import { SourceNotebookHost } from "../source-notebook/SourceNotebookHost";
 import { citationRange } from "../../../../../../src/components/editor/citations/citation-document.ts";
 import { documentSources } from "../../../../../../src/components/editor/sources/proofs/proof-sources.ts";
+import deadlineStyles from "./Deadlines.module.css";
 import styles from "./Left.module.css";
 
 type Props = { workId: string };
@@ -132,11 +134,11 @@ function Requirements() {
 }
 
 /**
- * ED-PIKSEL (prototype rules.js `R.card`): the card "Zahtjevi rada" under "Sljedeći korak": what the rules are, how many are open
- * and how many are met. The faculty's profile does not reach the app yet, so the middle line is what the work itself holds (the
- * chapters' ranges); it opens the section "Zahtjevi" below.
+ * ED-PIKSEL (prototype rules.js `R.card`), ED-DIZ (panel): the requirements line at the foot of "Što sada": what the rules are,
+ * how many are open and how many are met. The faculty's profile does not reach the app yet, so the rules are what the work itself
+ * holds (the chapters' ranges); it opens the section "Zahtjevi" below.
  */
-function RequirementsCard() {
+function RequirementsLine() {
   const snap = useWorkSnapshot();
   const targets = useChapterTargets(true);
   const states = snap.headings.flatMap((h, i) => {
@@ -155,8 +157,7 @@ function RequirementsCard() {
     if (section.open) section.scrollIntoView?.({ block: "nearest" });
   };
   return (
-    <button type="button" className="rq-card" data-requirements-card="" aria-expanded="false" onClick={open}>
-      <span className="rq-l">{t.requirements.card}</span>
+    <button type="button" data-requirements-card="" aria-expanded="false" onClick={open}>
       <span className="rq-p">{t.requirements.cardRules}</span>
       <span className="rq-n">
         {todo > 0 ? <b className="todo">{t.requirements.cardTodo(todo)}</b> : <b className="ok">{t.requirements.cardAllOk}</b>}
@@ -210,7 +211,7 @@ function Stash({ workId }: Props) {
   };
   const restore = (text: string, id: string) => {
     if (!editor || !live) return;
-    editor.chain().insertContent(text).focus().run();
+    restoreStashed(editor, text);
     setItems(stashRemove(items, id));
     setMessage(t.stash.restored);
   };
@@ -385,7 +386,7 @@ function Deadlines({ workId, documentId, dueAt, now = new Date(), readRevision, 
     return days === null ? "" : days < 0 ? t.deadlines.late(-days) : t.deadlines.in(days);
   };
   return (
-    <div className={styles.stack}>
+    <div className={`${styles.stack} ${deadlineStyles.deadlines}`}>
       <p data-due={due === null ? undefined : ""}>{t.deadlines.submission}: {due ?? <span className={styles.muted}>{t.deadlines.submissionUnavailable}</span>}</p>
       <RevisionDueLine documentId={documentId} now={now} read={readRevision} />
       <FacultyExamTerms />
@@ -498,18 +499,8 @@ function StartWork({ workId }: Props) {
     <StartWizard open={open} chapterCount={help.chapters.length} profileLabel={null} onClose={onClose}
       onCreate={(skeleton) => {
         if (!editor || editor.isDestroyed || !live) return false;
-        // A work that already has a title keeps it; an empty one takes the typed title; only a work without one gets a new heading.
-        let titleAt: number | null = null;
-        let titleEmpty = false;
-        editor.state.doc.forEach((node, offset) => {
-          if (titleAt === null && node.type.name === "heading" && Number(node.attrs.level) === 1) { titleAt = offset; titleEmpty = node.textContent.trim() === ""; }
-        });
-        const chapterNodes = skeleton.chapters.flatMap((title) => [{ type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: title }] }, { type: "paragraph" }]);
-        const titleNode = skeleton.title === "" || titleAt !== null ? [] : [{ type: "heading", attrs: { level: 1 }, content: [{ type: "text", text: skeleton.title }] }];
-        // The chapters go to the end first, so the position of the title above them does not move.
-        const chain = editor.chain().insertContentAt(editor.state.doc.content.size, [...titleNode, ...chapterNodes]);
-        if (titleAt !== null && titleEmpty && skeleton.title !== "") chain.insertContentAt(titleAt + 1, skeleton.title);
-        if (!chain.run()) return false;
+        // The title and chapters are the application's: no kind of origin (ORIG-VRSTA-WEB, see left-insert.ts).
+        if (!insertSkeleton(editor, skeleton)) return false;
         if (skeleton.question !== "") setThread({ ...thread, question: skeleton.question });
         return true;
       }} />
@@ -604,6 +595,7 @@ function RailJump({ workId, query, onQuery }: Props & { query: string; onQuery: 
  * ED-PROTOTIP-USKLADI (lijevo): "Sljedeći korak" at the top of the left panel, above the structure, as the
  * prototype's `railTop` (plus.js). The same card the writing help drew inside "Napredak", from the same data:
  * the chapters of the text, the question and roles kept on this device, and the first open task of each chapter.
+ * ED-DIZ (panel): named "Što sada", with the requirements line at its foot (it was a second card under it).
  */
 function NextStepTop({ workId, range = null }: Props & { range?: WorkRange | null }) {
   const { editor, help } = useHelpState();
@@ -617,7 +609,7 @@ function NextStepTop({ workId, range = null }: Props & { range?: WorkRange | nul
     else if (target.kind === "wizard") window.dispatchEvent(new Event(wizardEvent));
     else if (target.tab === "work" || target.tab === "comments" || target.tab === "sources") requestPanel(target.tab);
   };
-  return <NextStepCard steps={nextSteps(input)} onGo={onGo} />;
+  return <NextStepCard steps={nextSteps(input)} onGo={onGo} label={t.requirements.card} foot={<RequirementsLine />} />;
 }
 
 /** EDI-R16: "Nit rada" of the writing help (question, hypotheses table, notes on the whole) and the entry to "Započnite rad". */
@@ -650,11 +642,10 @@ export function NotebookMount({ documentId }: { documentId: string }) {
 type SectionKey = "requirements" | "figures" | "stash" | "progress" | "deadlines" | "thread" | "history";
 
 /** The sections, keyed as the left panel expects them; "Povijest dokumenta" once the work's document is known. */
-export function leftSectionsFor(workId: string, documentId?: string, dueAt?: string | null, range?: WorkRange | null, courseWork = false): Partial<Record<SectionKey | "top" | "thesis" | "requirementsCard", ReactNode>> & Pick<LeftSections, "railTools" | "stashCount"> {
+export function leftSectionsFor(workId: string, documentId?: string, dueAt?: string | null, range?: WorkRange | null, courseWork = false): Partial<Record<SectionKey | "top" | "thesis", ReactNode>> & Pick<LeftSections, "railTools" | "stashCount"> {
   return {
     top: <NextStepTop workId={workId} range={range} />,
     thesis: <RailThesis workId={workId} />,
-    requirementsCard: <RequirementsCard />,
     stashCount: () => useStashCount(workId),
     railTools: ({ query, onQuery }) => <RailJump workId={workId} query={query} onQuery={onQuery} />,
     requirements: <Requirements />, figures: <Figures />, stash: <><Stash workId={workId} />{documentId ? <NotebookMount documentId={documentId} /> : null}</>,
