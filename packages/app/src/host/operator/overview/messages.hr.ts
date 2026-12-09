@@ -1,4 +1,4 @@
-/** Interface text of the operator's monitoring panel (MI-POCETNA): a summary of four existing reads, ids and counts only. */
+/** Interface text of the operator's monitoring panel (MI-POCETNA): a summary of three existing reads, ids and counts only. */
 export const overviewMessages = {
   title: "Nadzor sustava",
   denied: "Za ovaj račun nije dostupno.",
@@ -24,12 +24,7 @@ export const overviewMessages = {
     none: "Nema zabilježenih događaja.",
     link: "Događaji sustava",
   },
-  reports: {
-    title: "Otvorene prijave problema",
-    open: "Neriješenih prijava: {count}.",
-    none: "Nema neriješenih prijava.",
-    truncated: "Neriješenih prijava: najmanje {count}.",
-  },
-  links: "Stranice operatera",
+  /** The label the operator home's navigation has had since NF-O-STRANICE-PRAVA. */
+  links: "Druge stranice operatera",
   securityKey: "Sigurnosni ključ",
 } as const;

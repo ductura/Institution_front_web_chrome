@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { readOverview } from "./read";
-import { eventsLine, healthLine, reportsLine } from "./view";
+import { eventsLine, healthLine } from "./view";
 
 const baseUrl = "https://ductura.example.invalid";
 const ID = "11111111-1111-4111-8111-111111111111";
@@ -15,40 +15,33 @@ const sessions = {
   sessions: [], next: null,
 };
 const event = (seq: number) => ({ seq, at: "2026-12-09T09:00:00.000Z", kind: "auth.login", requestId: null, accountKind: "student", fields: {} });
-const report = (n: number, status: string) => ({
-  reference: `PR-00000000A${n}`, category: "technical", routedTo: "network_engineer", courseId: null, description: "Izmišljeni opis problema",
-  route: null, appVersion: "1.0.0", browser: { family: "chromium", major: 130 }, syncState: null, createdAt: "2026-12-09T08:00:00.000Z",
-  status, statusChangedAt: null, statusChangedByRole: null, statusChangedByMe: false,
-});
-
-type Answers = Partial<Record<"health" | "ready" | "sessions" | "events" | "reports", () => Response>>;
+type Answers = Partial<Record<"health" | "ready" | "sessions" | "events", () => Response>>;
 const server = (answers: Answers) => async (input: RequestInfo | URL) => {
   const url = String(input);
-  const pick = url.endsWith("/ready") ? answers.ready : url.includes("/ops/sessions/live") ? answers.sessions : url.includes("/ops/events") ? answers.events : url.includes("/problem-reports") ? answers.reports : answers.health;
+  const pick = url.endsWith("/ready") ? answers.ready : url.includes("/ops/sessions/live") ? answers.sessions : url.includes("/ops/events") ? answers.events : answers.health;
   return pick ? pick() : Response.json({}, { status: 500 });
 };
 const good: Answers = {
   health: () => Response.json(health), ready: () => Response.json(ready), sessions: () => Response.json(sessions),
   events: () => Response.json({ events: [event(2), event(1)], next: null }),
-  reports: () => Response.json({ reports: [report(1, "received"), report(2, "resolved"), report(3, "received")], truncated: false }),
 };
 
 describe("nadzorna početna ploča operatera", () => {
-  it("sažima četiri čitanja u brojke i ne nosi nikakav tekst prijave ni događaja", async () => {
-    const result = await readOverview({ baseUrl, fetchImpl: server(good) });
+  it("sažima tri čitanja u brojke, ne čita prijave problema i ne nosi tekst događaja", async () => {
+    const urls: string[] = [];
+    const result = await readOverview({ baseUrl, fetchImpl: async (input) => { urls.push(String(input)); return server(good)(input); } });
+    expect(urls.filter((url) => /problem-reports/.test(url))).toEqual([]);
     expect(result).toEqual({
       health: { kind: "ready", data: { notReady: null, problems: 1 } },
       sessions: { kind: "ready", data: { total: 3, institutions: 2 } },
       events: { kind: "ready", data: { count: 2, more: false } },
-      reports: { kind: "ready", data: { open: 2, truncated: false } },
     });
-    expect(JSON.stringify(result)).not.toMatch(/Izmišljeni|PR-0|auth\.login|student/);
+    expect(JSON.stringify(result)).not.toMatch(/PR-0|auth\.login|student/);
   });
 
   it("neuspjelo čitanje ostaje samo svoje: ostale kartice se i dalje prikazuju", async () => {
-    const result = await readOverview({ baseUrl, fetchImpl: server({ ...good, sessions: () => Response.json({}, { status: 500 }), reports: () => Response.json({}, { status: 403 }) }) });
+    const result = await readOverview({ baseUrl, fetchImpl: server({ ...good, sessions: () => Response.json({}, { status: 500 }) }) });
     expect(result.sessions).toEqual({ kind: "unavailable" });
-    expect(result.reports).toEqual({ kind: "denied" });
     expect(result.health.kind).toBe("ready");
     expect(result.events.kind).toBe("ready");
   });
@@ -57,7 +50,7 @@ describe("nadzorna početna ploča operatera", () => {
     const result = await readOverview({ baseUrl, fetchImpl: server({ ...good, health: () => Response.json({ status: "ok", host: "db.internal" }) }) });
     expect(result.health).toEqual({ kind: "unavailable" });
     const offline = await readOverview({ baseUrl, fetchImpl: async () => { throw new Error("offline"); } });
-    expect(Object.values(offline).map((part) => part.kind)).toEqual(["unavailable", "unavailable", "unavailable", "unavailable"]);
+    expect(Object.values(offline).map((part) => part.kind)).toEqual(["unavailable", "unavailable", "unavailable"]);
   });
 
   it("poslužiteljevo stanje i neispravni dijelovi vode redak stanja", () => {
@@ -69,7 +62,5 @@ describe("nadzorna početna ploča operatera", () => {
   it("odrezan popis se ne prikazuje kao točan broj", () => {
     expect(eventsLine({ count: 999, more: true })).toBe("Zabilježenih događaja: najmanje 999.");
     expect(eventsLine({ count: 0, more: false })).toBe("Nema zabilježenih događaja.");
-    expect(reportsLine({ open: 4, truncated: true })).toBe("Neriješenih prijava: najmanje 4.");
-    expect(reportsLine({ open: 0, truncated: false })).toBe("Nema neriješenih prijava.");
   });
 });

@@ -17,8 +17,3 @@ export function eventsLine(data: { count: number; more: boolean }): string {
   if (data.count === 0) return t.events.none;
   return fill(data.more ? t.events.countMore : t.events.count, data.count);
 }
-
-export function reportsLine(data: { open: number; truncated: boolean }): string {
-  if (data.open === 0 && !data.truncated) return t.reports.none;
-  return fill(data.truncated ? t.reports.truncated : t.reports.open, data.open);
-}
