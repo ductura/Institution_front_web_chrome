@@ -16,6 +16,8 @@
   margin: 0; padding: 12px 16px; font-size: 19px; border-bottom: 1px solid var(--rule-2);
 }
 .aside > section > :not(h2), .aside > div > :not(h2) { margin-left: 16px; margin-right: 16px; }
+/* A full-width search field (the comment bank's) is 100% wide; next to the margins above it would cross the card's edge. */
+.aside > section > [data-fill], .aside > div > [data-fill] { max-width: calc(100% - 32px); }
 .aside > section > h2 + *, .aside > div > h2 + * { margin-top: 14px; }
 .aside > section > :last-child, .aside > div > :last-child { margin-bottom: 16px; }
 .aside > section, .aside > div { display: grid; gap: 12px; }
