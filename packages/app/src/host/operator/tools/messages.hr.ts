@@ -20,7 +20,7 @@ export const toolsMessages = {
   tools: {
     connection_check: {
       name: "Provjera veze",
-      what: "Provjerava odgovaraju li baza, pohrana i red poslova te koliko dugo traje odgovor.",
+      what: "Provjerava odgovaraju li baza podataka, spremište datoteka i red poslova te koliko dugo traje odgovor.",
       run: "Provjeri vezu",
     },
     restart_stuck_job: {
