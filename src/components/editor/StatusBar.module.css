@@ -31,6 +31,8 @@
 .scopeParts { display: inline-flex; flex-wrap: wrap; column-gap: 12px; }
 .net { color: var(--ink); font-weight: 600; }
 /* Prototype @media (max-width:640px) .status { min-height:34px }: one scrolling row, no wrapping. */
+/* ED-DIZ: on a phone the row wraps instead of scrolling out of sight, so the word count and "Poruka sebi" stay visible. */
 @media (max-width: 640px) {
-  .bar { min-height: 33px; }
+  .bar { min-height: 33px; flex-wrap: wrap; column-gap: 12px; row-gap: 0; white-space: normal; overflow-x: visible; padding-block: 3px 2px; }
+  .bar > * { min-width: 0; }
 }
