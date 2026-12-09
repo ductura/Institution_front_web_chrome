@@ -1,5 +1,5 @@
 // ORIG-VRSTA-WEB: text of a file or a paste the student imports goes in at the end of the work and takes the kind
-// "imported_file", never `unknown_input`. The three places that import (file, notebook, pasted text) share this one call.
+// "imported_file", never `unknown_input`. The three ways in (a file, the notebook, pasted text) share this one call.
 import type { Content, Editor } from "@tiptap/core";
 
 import { appChange } from "@/components/editor/origin/origin-tracker";
