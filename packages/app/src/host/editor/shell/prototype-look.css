@@ -127,7 +127,7 @@
   flex: 1 1 0; min-inline-size: 0; inline-size: auto; min-block-size: max(34px, var(--target)); display: flex; gap: 6px; align-items: baseline;
   padding: 7px 4px; color: var(--ink-2); font: inherit; font-weight: 400; line-height: inherit; justify-content: flex-start; text-align: start; border-radius: 0;
 }
-:root[data-editor-look] .outline__item.l3 > .outline__link { font-size: 13px; padding-block: 5px; }
+:root[data-editor-look] .outline__item.l3 > .outline__link { padding-block: 5px; }
 :root[data-editor-look] .outline__link > .rnum { flex: none; min-inline-size: 20px; font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
 :root[data-editor-look] .outline__link > .rt {
   flex: 1; min-inline-size: 0; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-align: start;
@@ -164,14 +164,14 @@
   margin: 3px 0 2px; padding: 2px 0; font-size: inherit; font-weight: 500; line-height: 1.35; color: var(--ink);
 }
 :root[data-editor-look] [data-next-step] > button:first-of-type:hover { color: var(--accent); }
-/* "Što još (n)" / "Sakrij ostalo": the prototype's `.rtxt`, an underlined word, not a chip. */
+/* "Što još (n)" / "Sakrij ostalo": a quiet word button, not a chip. ED-DIZ (panel): no underline (it is not a link); the hover
+   ground shows it is a button, and the negative margin keeps the word in line with the text above. */
 :root[data-editor-look] [data-next-step] button[aria-expanded] {
-  display: inline-block; inline-size: auto; padding: 4px 0; border-radius: var(--radius-sm); font-size: 12px; color: var(--ink-2);
-  text-decoration: underline; text-decoration-color: var(--link-rule, currentColor); text-underline-offset: 3px;
+  display: inline-block; inline-size: auto; padding: 4px 6px; margin-inline-start: -6px; border-radius: var(--radius-sm); font-size: 12px; font-weight: 500; color: var(--ink-2);
 }
 :root[data-editor-look] [data-next-step] button[aria-expanded]:hover { background: var(--hover); color: var(--ink); }
 :root[data-editor-look] [data-next-step] ul button {
-  padding: 6px 0; border-block-start: 1px solid var(--rule-2); font-size: 12.5px; line-height: 1.35; color: var(--ink-2);
+  padding: 6px 0; border-block-start: 1px solid var(--rule-2); font-size: 12px; line-height: 1.35; color: var(--ink-2);
 }
 :root[data-editor-look] [data-next-step] ul button:hover { color: var(--ink); }
 :root[data-editor-look] [data-next-step] button:focus-visible { outline: var(--focus-width, 2px) solid var(--accent); outline-offset: var(--focus-offset, 1px); }
@@ -441,8 +441,7 @@
 :root[data-editor-look] [data-rail-variant] > span { font-weight: 500; color: var(--ink-2); }
 :root[data-editor-look] :is([data-rail-variant], .outline__head) > button {
   inline-size: auto; min-inline-size: 0; block-size: auto; padding: 4px 6px; border: 0; display: block; background: transparent; box-shadow: none; line-height: inherit;
-  border-radius: var(--radius-sm); font-size: 12px; font-weight: 400; color: var(--ink-2);
-  text-decoration: underline; text-decoration-color: var(--link-rule, currentColor); text-underline-offset: 3px;
+  border-radius: var(--radius-sm); font-size: 12px; font-weight: 500; color: var(--ink-2);
 }
 :root[data-editor-look] :is([data-rail-variant], .outline__head) > button:hover { background: var(--hover); color: var(--ink); }
 @media (pointer: fine) and (min-width: 1051px) {
@@ -452,7 +451,7 @@
 /* "Struktura" and the fold control (`.rhead`, `.rail h2`). */
 :root[data-editor-look] .outline__head { display: flex; align-items: center; gap: 6px; margin: 0 4px 8px; }
 :root[data-editor-look] .outline__head > h2 {
-  flex: 1; margin: 0; font-family: inherit; font-size: 12px; font-weight: 600; line-height: inherit; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-3);
+  flex: 1; margin: 0; font-family: inherit; font-size: 11.5px; font-weight: 600; line-height: inherit; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-3);
 }
 
 /* ED-PROTO-JEDNAKO (L3): the ≡ and ⧉ at the head's end are the prototype's `.mini` (26 px square, a hairline frame, `.mini.on` a soft
@@ -472,7 +471,7 @@
    ED-DIZ (panel): the chips are rectangles with the panel buttons' small corners, not pills. */
 :root[data-editor-look] [data-rail-tools] { margin: 0 4px 8px; }
 :root[data-editor-look] [data-rail-tools] > input {
-  display: inline-block; inline-size: 100%; block-size: 30px; min-block-size: 0; box-sizing: border-box; padding: 0 8px; font-size: 12.5px; color: var(--ink);
+  display: inline-block; inline-size: 100%; block-size: 30px; min-block-size: 0; box-sizing: border-box; padding: 0 8px; font-size: 13.5px; color: var(--ink);
   background: var(--field, var(--card)); border: 1px solid var(--field-rule, var(--rule-2)); border-radius: var(--radius-control, var(--radius-sm));
 }
 :root[data-editor-look] [data-rail-tools] > div { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
@@ -487,10 +486,11 @@
 }
 
 /* ED-PROTO-JEDNAKO (L6): the thesis (`.thesis`, `.clamp2`) is a dashed button, two lines at most; the work's title (`.rtitle`) is a line
-   in the display face with no number, above the chapters. */
+   in the display face with no number, above the chapters. ED-DIZ (panel): the thesis is a button like the others, in the panel's face;
+   the panel keeps three sizes: 11.5 px capitals for the parts' names, 12 px for counts and word buttons, 13.5 px for the text. */
 :root[data-editor-look] .rail-thesis {
   display: block; inline-size: 100%; min-block-size: 0; block-size: auto; box-sizing: border-box; padding: 8px; margin-bottom: 8px; text-align: start;
-  font-family: var(--ff-display, inherit); font-size: 14px; font-weight: 400; line-height: 1.4; color: var(--ink-2);
+  font-family: inherit; font-size: 13.5px; font-weight: 400; line-height: 1.4; color: var(--ink-2);
   background: transparent; border: 1px dashed var(--rule-2); border-radius: var(--radius-sm); box-shadow: none; cursor: pointer;
 }
 :root[data-editor-look] .rail-thesis:hover:not(:disabled) { background: var(--hover); }
@@ -509,7 +509,7 @@
 :root[data-editor-look] [data-rail-sections] > details { border: 0; border-bottom: 1px solid var(--rule-2); border-radius: 0; background: transparent; }
 :root[data-editor-look] [data-rail-sections] > details > summary {
   justify-content: space-between; min-block-size: 40px; padding: 10px 8px; border-bottom: 0; list-style: none;
-  font-size: 12.5px; font-weight: 500; color: var(--ink-2);
+  font-size: 13.5px; font-weight: 500; color: var(--ink-2);
 }
 :root[data-editor-look] [data-rail-sections] > details > summary::-webkit-details-marker { display: none; }
 :root[data-editor-look] [data-rail-sections] > details > summary::after { content: "▸"; }
