@@ -65,12 +65,12 @@
 
 /* A toast rises 8 px into place from its foot, 220 ms (DIZAJN-PRAVILA §1); in the flow of a page it only fades. */
 @media (prefers-reduced-motion: no-preference) {
-  .toast {
+  :global(:root:not([data-editor-look])) .toast {
     transform-origin: 50% 100%;
     animation: toast-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
   }
 
-  .inline .toast {
+  :global(:root:not([data-editor-look])) .inline .toast {
     animation-name: toast-fade;
   }
 }

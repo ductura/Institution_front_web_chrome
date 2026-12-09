@@ -1375,7 +1375,7 @@ button.brand {
 /* A new page settles in (Daniel 9. 12.): a 6 px rise and a fade, 200 ms. Fill backwards only, so no
    transform is left behind to trap a fixed popover; the global reduced-motion rule turns it off. */
 @media (prefers-reduced-motion: no-preference) {
-  .main > * {
+  :global(:root:not([data-editor-look])) .main > * {
     animation: page-in 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
   }
 }
