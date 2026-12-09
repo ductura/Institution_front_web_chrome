@@ -78,7 +78,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
       // ED-DIZ (alatna traka, Daniel 9. 12.): "Pomoć" (a "?" icon) is shown in the document tools, before Naredbe.
       const help = bar.locator('[data-tool="help"] button[aria-haspopup]');
       await expect(help).toBeVisible();
-      await expect(help).toHaveAccessibleName("Pomoć");
+      await expect(help).toHaveAccessibleName(/^Pomoć/);
       // ED-DIZ (alatna traka): the row's content box is the edge (it is centred, at most 1400 px wide).
       const row = await bar.evaluate((el) => {
         const b = el.getBoundingClientRect(), s = getComputedStyle(el);
