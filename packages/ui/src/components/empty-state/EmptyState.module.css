@@ -1,0 +1,13 @@
+/* The empty card of the page states (PageState.module.css), centred and calm; the way on keeps its natural width. */
+.card {
+  position: relative; isolation: isolate;
+  display: grid; gap: var(--space-3); justify-items: center; text-align: center; inline-size: 100%; min-width: 0; padding: var(--space-6);
+  background: var(--glass-fill), var(--glass-card); color: var(--ink); border: 1px solid var(--glass-rim); border-radius: var(--radius-card);
+  box-shadow: var(--glass-sheen);
+}
+.card::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+}
+.text { margin: 0; color: var(--ink-2); }
+@media (max-width: 640px) { .card { padding: var(--space-4); } }

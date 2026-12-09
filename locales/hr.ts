@@ -1606,7 +1606,7 @@ export const hr = {
     codeSummary: "Prvi dolazak ili imate kod zadatka?",
     codeNote:
       "Prvo se prijavite sustavom AAI@EduHr. Kod zadatka od nastavnika upisujete nakon prijave.",
-    footer: "Identitet AAI@EduHr · pristup prema dodijeljenoj ulozi",
+    footer: "Identitet AAI@EduHr, pristup prema dodijeljenoj ulozi",
     helpSummary: "Trebate pomoć?",
     helpAaiTitle: "Ne možete se prijaviti računom AAI@EduHr?",
     helpAaiBody:
