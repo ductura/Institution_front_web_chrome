@@ -519,7 +519,7 @@ export function LocalDocumentProvider({
       const seen = observer.take(all);
       if (!readyRef.current) return;
       const source = evidence.record(all, seen, Date.now());
-      originsRef.current?.note(all, source);
+      originsRef.current?.note(all, source, seen.composing);
     };
     editor.on("transaction", onTransaction);
     return () => { editor.off("transaction", onTransaction); };
