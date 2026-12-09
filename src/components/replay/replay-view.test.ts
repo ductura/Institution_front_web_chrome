@@ -342,3 +342,21 @@ describe("timelineOf and changeAt (Timeline positions)", () => {
     expect(changeAt(true, [0, 1], 9)).toBeNull();
   });
 });
+
+describe("word by word edit (reprodukcija)", () => {
+  it("places removed and inserted where the change stands", async () => {
+    const { editOf, splitByEdit } = await import("./replay-view");
+    const edit = editOf("Odlomak A lorem.X", "Odlomak Alomak B", "Odlomak Alomak B");
+    expect(edit).toEqual({ start: 9, removed: " lorem.X", inserted: "lomak B" });
+    expect(splitByEdit("Odlomak Alomak B", 0, edit!, false).pieces).toEqual([
+      { text: "Odlomak A", kind: "plain" }, { text: " lorem.X", kind: "removed" }, { text: "lomak B", kind: "inserted" },
+    ]);
+  });  it("shows a pure insertion and a pure deletion, and nothing when the text does not match", async () => {
+    const { editOf, splitByEdit } = await import("./replay-view");
+    expect(splitByEdit("ab!", 0, editOf("ab", "ab!", "ab!")!, false).pieces).toEqual([
+      { text: "ab", kind: "plain" }, { text: "!", kind: "inserted" }]);
+    expect(splitByEdit("ab", 0, editOf("ab!", "ab", "ab")!, false).pieces).toEqual([
+      { text: "ab", kind: "plain" }, { text: "!", kind: "removed" }]);
+    expect(editOf("a", "b", "other")).toBeNull();
+  });
+});

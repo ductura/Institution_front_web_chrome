@@ -28,8 +28,8 @@ import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import {
   atomLabel, changeAt, deletedOption, deletedParagraphs, describeChange, fill, gapWords, historyRows, nearestStep, nodeText, paragraphOption,
-  replayBlocks, replaySources, sourceLabel, stepsOf, timelineOf,
-  type ChangePart,
+  editOf, replayBlocks, replaySources, sourceLabel, splitByEdit, stepsOf, timelineOf,
+  type ChangePart, type ParagraphEdit,
 } from "./replay-view";
 import styles from "./ReplayView.module.css";
 
@@ -74,24 +74,50 @@ export function useReplay(documentId: string, session: SessionMark | null) {
   return { outcome: ended ? ({ kind: "signedOut" } as const) : outcome, retry };
 }
 
-function Block({ node, touched, sources }: { node: DocumentNodeV3; touched: boolean; sources: readonly unknown[] }) {
+/** The focus of the shown change: the paragraph it touched stays as it is, the others are dimmed (never a judgement, D-128). */
+type Focus = "on" | "dim" | "off";
+
+function Block({ node, focus, edit, sources }: { node: DocumentNodeV3; focus: Focus; edit: ParagraphEdit | null; sources: readonly unknown[] }) {
+  let offset = 0;
+  let removedDone = false;
   const children = node.children.map((child, i) => {
     // A citation, a footnote or a cross reference (v3) is shown, never left out (INT-23).
     if (child.type !== "text") return h("span", { key: i, "data-atom": child.type }, atomLabel(child, sources));
-    let content: ReactNode = child.text;
-    if (child.marks.includes("italic")) content = h("em", null, content);
-    if (child.marks.includes("bold")) content = h("strong", null, content);
+    const wrap = (inner: ReactNode): ReactNode => {
+      let out = inner;
+      if (child.marks.includes("italic")) out = h("em", null, out);
+      if (child.marks.includes("bold")) out = h("strong", null, out);
+      return out;
+    };
+    let content: ReactNode = wrap(child.text);
+    if (edit !== null) {
+      // Word by word: what the change took out is struck through, what it put in is marked.
+      const split = splitByEdit(child.text, offset, edit, removedDone);
+      removedDone = split.removedDone;
+      content = split.pieces.map((piece, k) => piece.kind === "removed" ? h("del", { key: k, className: styles.removed }, wrap(piece.text))
+        : piece.kind === "inserted" ? h("ins", { key: k, className: styles.inserted }, wrap(piece.text))
+        : h("span", { key: k }, wrap(piece.text)));
+    }
+    offset += [...child.text].length;
     return h("span", { key: i }, content);
   });
-  const props = { "data-node-id": node.id, className: touched ? styles.touched : undefined };
+  const className = focus === "on" ? styles.focus : focus === "dim" ? styles.dim : undefined;
+  const props = { "data-node-id": node.id, className, "data-focus": focus === "off" ? undefined : focus };
   if (node.type === "paragraph" || node.type === "quote") return h("p", props, ...children);
   if (node.type === "bulletItem") return h("li", props, ...children);
   // The page has its own h1, so the work's levels 1 to 3 are h2 to h4.
   return h(node.level === 1 ? "h2" : node.level === 2 ? "h3" : "h4", props, ...children);
 }
 
-function Text({ nodes, touched, sources }: { nodes: readonly DocumentNodeV3[]; touched: ReadonlySet<string>; sources: readonly unknown[] }) {
-  const block = (node: DocumentNodeV3) => h(Block, { key: node.id, node, touched: touched.has(node.id), sources });
+function Text({ nodes, touched, edits, sources }: {
+  nodes: readonly DocumentNodeV3[]; touched: ReadonlySet<string>; edits: ReadonlyMap<string, ParagraphEdit>; sources: readonly unknown[];
+}) {
+  // Nothing is dimmed at the start of the record, nor when no paragraph of this text was touched.
+  const anyTouched = nodes.some((node) => touched.has(node.id));
+  const block = (node: DocumentNodeV3) => h(Block, {
+    key: node.id, node, sources, edit: edits.get(node.id) ?? null,
+    focus: !anyTouched ? "off" : touched.has(node.id) ? "on" : "dim",
+  });
   return h(SheetFrame, null, h(
     "div",
     { className: `manuscript ${styles.text}`, role: "document", "aria-label": t.sheetLabel },
@@ -102,7 +128,6 @@ function Text({ nodes, touched, sources }: { nodes: readonly DocumentNodeV3[]; t
         : block(run.node)),
   ));
 }
-
 const ordinalIn = (nodes: readonly DocumentNodeV3[] | null, id: string): number | null => {
   const i = nodes?.findIndex((node) => node.id === id) ?? -1;
   return i < 0 ? null : i + 1;
@@ -148,6 +173,16 @@ export function ReplayPlayerView({ player }: { player: Player }) {
     const entry = history.find((e) => e.entry === "change" && e.index === n);
     return entry?.entry === "change" ? [{ ordinal: ordinal(id), removed: entry.removed, inserted: entry.inserted }] : [];
   });
+  // Where each touched paragraph was changed, for the word by word marking.
+  const edits = new Map<string, ParagraphEdit>();
+  if (n > 0) {
+    for (const { id, history } of touchedHistories) {
+      const entry = history.find((e) => e.entry === "change" && e.index === n);
+      const node = nodes.find((x) => x.id === id);
+      const edit = entry?.entry === "change" && node !== undefined ? editOf(entry.before, entry.after, nodeText(node)) : null;
+      if (edit !== null) edits.set(id, edit);
+    }
+  }
   const live = n === 0 || change === null ? t.startLive : describeChange(n, change.kind, parts);
 
   const shownNode = nodes.find((node) => node.id === shownId);
@@ -178,7 +213,7 @@ export function ReplayPlayerView({ player }: { player: Player }) {
     // KR-V4-RESOLUTION: this change kept the text of one device over a conflict; the other device's changes stay before it.
     change?.resolution === undefined ? null : h("div", { className: styles.gap, role: "note" },
       h("strong", null, t.resolutionTitle), h("span", null, t.resolutionText), h("span", null, t.resolutionNote)),
-    h(Text, { nodes, touched: new Set(change?.blockIds ?? []), sources: replaySources(player.documentAt(n)) }),
+    h(Text, { nodes, touched: new Set(n > 0 ? change?.blockIds ?? [] : []), edits, sources: replaySources(player.documentAt(n)) }),
     shownId === null ? null : h(
       "section",
       { className: styles.card, "aria-labelledby": "replay-history" },

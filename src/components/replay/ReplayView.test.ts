@@ -86,8 +86,11 @@ describe("ReplayPlayerView (DAN-537)", () => {
     // The next change does not exist yet; the previous one does.
     expect(markup).toMatch(/<button[^>]*disabled=""[^>]*>Sljedeći korak/);
     expect(markup).not.toMatch(/<button[^>]*disabled=""[^>]*>Prethodni korak/);
-    // The touched paragraph is marked, the others are not.
-    expect(markup.match(/data-node-id="[^"]+" class="[^"]*touched/g)?.length).toBe(1);
+    // The touched paragraph keeps the focus, the others are dimmed; no paragraph carries a coloured edge.
+    expect(markup.match(/data-focus="on"/g)?.length).toBe(1);
+    expect(markup.match(/data-focus="dim"/g)?.length).toBeGreaterThan(0);
+    // Word by word: the removed text is struck in a del.
+    expect(markup).toMatch(/<del[^>]*>[^<]+<\/del>/);
   });
 
   it("names the paste as a source not observed, and nothing about time", async () => {
@@ -96,6 +99,8 @@ describe("ReplayPlayerView (DAN-537)", () => {
     const shown = text(markup);
     expect(shown).toContain(t.sources.paste);
     expect(shown).toContain("Promjena 1: umetnuto 7 znakova u odlomku 1.");
+    // Word by word: the inserted text is in an ins.
+    expect(markup).toMatch(/<ins[^>]*>Umetak <\/ins>/);
     // D-143, D-239: the record's times never reach the page.
     expect(shown).not.toMatch(/09:41|2026|\d:\d/);
     expect(findForbiddenTerms(shown)).toEqual([]);
