@@ -667,7 +667,7 @@ export const LOGOUT_ALL_PATH = logoutAllPath((openapi as unknown as { paths: Pat
 export function followLogoutNatively(doc: Pick<Document, "createElement" | "body"> & Partial<Pick<Document, "addEventListener">> = document): void {
   forgetTabData();
   forgetPersonOnDevice();
-  leaveIfFollowStalls(doc);
+  leaveIfFollowRefused(doc);
   const form = doc.createElement("form");
   form.method = "post";
   form.action = LOGOUT_PATH;
@@ -683,35 +683,25 @@ export function followLogoutNatively(doc: Pick<Document, "createElement" | "body
 export const SIGNED_OUT_FALLBACK_HREF = "/";
 
 /**
- * QA-ODJAVA: how long the native follow-up may take before the page leaves on its own. Long enough for a slow
- * provider to answer, so a working provider logout is not cut off; short enough that the dialog never hangs.
- */
-export const FOLLOW_STALL_MS = 15_000;
-
-/**
  * QA-ODJAVA: the native follow-up redirects to the provider's logout, another origin. Where the page policy's
  * form-action does not name that origin, the browser refuses the redirect and the page stays on "Odjava…",
- * though the session has already ended. Then, or when nothing has left the page after FOLLOW_STALL_MS, the
- * page leaves once for SIGNED_OUT_FALLBACK_HREF. The policy itself stays as it is. A document without events (no
- * browser) arms nothing.
+ * though the session has already ended. Only then does the page leave, once, for SIGNED_OUT_FALLBACK_HREF,
+ * and it says why in the console. A slow but working provider logout is never cut short: there is no timer.
+ * The policy itself stays as it is. A document without events (no browser) arms nothing.
  */
-export function leaveIfFollowStalls(
+export function leaveIfFollowRefused(
   doc: Partial<Pick<Document, "addEventListener">>,
   leave: (href: string) => void = leaveFor,
-  stallMs: number = FOLLOW_STALL_MS,
-  timers: Pick<typeof globalThis, "setTimeout"> = globalThis,
+  warn: (message: string) => void = (message) => console.warn(message),
 ): void {
-  let left = false;
-  const go = () => {
-    if (left) return;
-    left = true;
-    leave(SIGNED_OUT_FALLBACK_HREF);
-  };
   if (doc.addEventListener === undefined) return;
+  let left = false;
   doc.addEventListener("securitypolicyviolation", (event) => {
-    if ((event as SecurityPolicyViolationEvent).effectiveDirective === "form-action") go();
+    if ((event as SecurityPolicyViolationEvent).effectiveDirective !== "form-action" || left) return;
+    left = true;
+    warn("Sign-out: the page policy (form-action) refused the redirect to the sign-in provider's logout; leaving for the public home.");
+    leave(SIGNED_OUT_FALLBACK_HREF);
   });
-  timers.setTimeout(go, stallMs);
 }
 
 // ---------------------------------------------------------------------------
