@@ -103,7 +103,8 @@ export const leftHr = {
     above: (max: number) => `iznad ${max}`,
     none: "Nastavnik nije zadao opseg poglavlja.",
     rulesUnavailable: "Pravila fakulteta za ovaj rad nisu dostupna.",
-    card: "Zahtjevi rada",
+    /** ED-DIZ (panel): one card on top of the panel, the next step and the requirements together. */
+    card: "Što sada",
     cardRules: "Opseg poglavlja",
     cardTodo: (n: number) => `${n} za riješiti`,
     cardAllOk: "Sve provjereno",
