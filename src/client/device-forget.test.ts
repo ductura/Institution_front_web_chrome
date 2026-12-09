@@ -229,7 +229,7 @@ describe("claimDevice (SIG-ODJAVA-WEB)", () => {
   });
 
   it("lets a person in when the storage refuses every write, and never leaves another person's mark", () => {
-    for (const start of [{}, { [DEVICE_OWNER_KEY]: BOR }]) {
+    for (const start of [{}, { [DEVICE_OWNER_KEY]: BOR }] as Record<string, string>[]) {
       const local = memory(start);
       local.setItem = () => { throw new Error("QuotaExceededError"); };
       expect(claimDevice(ANA, local)).toBe(true);
