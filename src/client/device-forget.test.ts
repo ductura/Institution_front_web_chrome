@@ -257,6 +257,8 @@ const REMOVED_AT_SIGN_OUT = [
   "ductura.editor.recent-sources:",
   "ductura.editor.source-state:",
   "ductura.editor.sheet-toc:",
+  "ductura.editor.open:",
+  "ductura.editor.frame:",
   "ductura.writing-session:",
   "ductura.comments.seen.",
   "ductura.messages.seen.",
