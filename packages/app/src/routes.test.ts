@@ -279,6 +279,19 @@ describe("the live sessions (WEB-OP-SESIJE-UZIVO)", () => {
   });
 });
 
+describe("the system topology (MI-TOPOLOGIJA)", () => {
+  it("opens for the operator and for the faculty's administrator", () => {
+    expect(resolve(SYSTEM_TOPOLOGY, null, ["network_engineer"])).toMatchObject({ kind: "page", page: { path: SYSTEM_TOPOLOGY } });
+    expect(resolve(SYSTEM_TOPOLOGY, "admin", ["institution_admin"])).toMatchObject({ kind: "page", page: { path: SYSTEM_TOPOLOGY } });
+  });
+
+  it("refuses a teacher, a student and an account without a kind", () => {
+    expect(resolve(SYSTEM_TOPOLOGY, "teacher", ["teacher"])).toEqual({ kind: "redirect", to: NO_ACCESS });
+    expect(resolve(SYSTEM_TOPOLOGY, "student", ["student"])).toEqual({ kind: "redirect", to: NO_ACCESS });
+    expect(resolve(SYSTEM_TOPOLOGY, null, [])).toEqual({ kind: "redirect", to: NO_ACCESS });
+  });
+});
+
 describe("the faculty's pages that left the operator's (NF-O-STRANICE-PRAVA)", () => {
   const MOVED = [ACTION_LOG, PROBLEM_REPORTS, INSTITUTION_BRANDING] as const;
 

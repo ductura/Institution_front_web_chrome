@@ -257,7 +257,7 @@ export const PAGES: readonly Page[] = [
   // WEB-USTANOVA-ZNAK) are the administrator's pages of the navigation above, no longer the operator's.
   // F4-PM2-R16 (E2): the operator's own pages: the state of the system, its events and the confirmation by a security key.
   { path: SYSTEM_HEALTH, label: healthMessages.title, kind: "pending", roles: [], accounts: ["network_engineer"], current: SYSTEM_HEALTH },
-  { path: SYSTEM_TOPOLOGY, label: topologyMessages.title, kind: "pending", roles: [], accounts: ["network_engineer"], current: SYSTEM_TOPOLOGY },
+  { path: SYSTEM_TOPOLOGY, label: topologyMessages.title, kind: "pending", roles: [], accounts: ["network_engineer", "institution_admin"], current: SYSTEM_TOPOLOGY },
   { path: SYSTEM_EVENTS, label: eventsMessages.title, kind: "pending", roles: [], accounts: ["network_engineer"], current: SYSTEM_EVENTS },
   { path: SECURITY_KEY, label: securityKeyMessages.title, kind: "pending", roles: [], accounts: ["network_engineer"], current: SECURITY_KEY },
   // WEB-OP-SESIJE-UZIVO: the live sessions; the operator reads every institution, the administrator only their own (the server decides).
