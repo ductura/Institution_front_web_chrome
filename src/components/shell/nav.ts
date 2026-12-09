@@ -37,6 +37,15 @@ export type NavOptions = {
 /** The query parameter of "Moji zadaci" that opens the first-visit guide again. */
 export const GUIDE_AGAIN = "vodic";
 
+// Figma 7. 12.: the pages under /operater, the operator's own bar.
+const operatorPlaces = (t: Messages): readonly NavItem[] => [
+  { href: "/operater/mjerila-pilota", label: t.shell.nav.pilotMetrics },
+  { href: "/operater/dogadaji", label: t.shell.nav.systemEvents },
+  { href: "/operater/sigurnosni-kljuc", label: t.shell.nav.securityKey },
+  { href: "/operater/stanje-sustava", label: t.shell.nav.systemHealth },
+  { href: "/operater/aktivne-sesije", label: t.shell.nav.liveSessions },
+];
+
 // The labels come from the catalogue of the interface language (D-70, WEB-1804); Croatian by default.
 const nav = (t: Messages): Record<NavBar, readonly NavItem[]> => ({
   teacher: [
@@ -98,15 +107,12 @@ const nav = (t: Messages): Record<NavBar, readonly NavItem[]> => ({
     { href: "/ustanova/dnevnik-radnji", label: t.shell.nav.actionLog, group: "more" },
     { href: "/ustanova/prijave-problema", label: t.shell.nav.problemReports, group: "more" },
     { href: "/ustanova/znak-ustanove", label: t.shell.nav.institutionBranding, group: "more" },
+    // QA-ADMIN-VIDI-OPERATER (Toma/Daniel 10. 12.): the administrator has everything the operator has, so the
+    // operator's places follow in "Ostalo" (src/routes.ts opens them to both account kinds).
+    ...operatorPlaces(t).map((item): NavItem => ({ ...item, group: "more" })),
   ],
   // Figma 7. 12.: the operator's own bar, only the pages under /operater (the log and the reports stay the faculty's).
-  operator: [
-    { href: "/operater/mjerila-pilota", label: t.shell.nav.pilotMetrics },
-    { href: "/operater/dogadaji", label: t.shell.nav.systemEvents },
-    { href: "/operater/sigurnosni-kljuc", label: t.shell.nav.securityKey },
-    { href: "/operater/stanje-sustava", label: t.shell.nav.systemHealth },
-    { href: "/operater/aktivne-sesije", label: t.shell.nav.liveSessions },
-  ],
+  operator: operatorPlaces(t),
 });
 
 /**

@@ -1,6 +1,6 @@
 // WEB-NUZ-OPERATER (NF-7 OA-1, OA-12): the operator's page in the host, over a fake institution
-// server (page.route). Only an account with network_engineer opens it, and its "/" leads there;
-// every other account is refused without the measures being read. The page shows only the eight
+// server (page.route). Only an account with network_engineer or (QA-ADMIN-VIDI-OPERATER) institution_admin
+// opens it, and the operator's "/" leads there; every other account is refused without the measures being read. The page shows only the eight
 // aggregates of ops.pilot-metrics.get, with the prototype's states. Invented data only.
 import { openAccountMenu } from "./rail-izbornik";
 import AxeBuilder from "@axe-core/playwright";
@@ -99,7 +99,21 @@ test("the server's refusal is shown as a refusal, without numbers", async ({ pag
   await expect(page.getByRole("button", { name: "Pokušaj ponovno" })).toHaveCount(0);
 });
 
-for (const roles of [["institution_admin"], ["teacher"], ["student"]]) {
+// QA-ADMIN-VIDI-OPERATER (Toma/Daniel 10. 12.): the faculty's administrator opens it in its own shell; the server
+// still decides the read, and its refusal shows as such, never as empty measures.
+test("the administrator opens the page in its own shell, and a refusal of the server shows as a refusal", async ({ page }) => {
+  const seen = await fakeServer(page, ["institution_admin"], { status: 200, body: FULL }, { status: 403, body: { error: "forbidden", code: "forbidden", messageKey: "errors.forbidden", status: 403 } });
+  await page.goto(PAGE);
+  await expect(page).toHaveURL(/\/aplikacija\/operater\/mjerila-pilota$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mjerila pilota");
+  await expect(page.getByRole("table", { name: "Zbirna mjerila pilota" })).toBeVisible();
+  await page.reload();
+  await expect(page.locator("main").getByRole("alert")).toHaveText("Za pregled mjerila potreban je operaterski pristup.");
+  await expect(page.getByRole("table")).toHaveCount(0);
+  expect(seen.metrics).toBe(2);
+});
+
+for (const roles of [["teacher"], ["student"]]) {
   test(`a ${roles[0]} account is refused and the measures are never read`, async ({ page }) => {
     const seen = await fakeServer(page, roles, { status: 200, body: FULL });
     await page.goto(PAGE);
