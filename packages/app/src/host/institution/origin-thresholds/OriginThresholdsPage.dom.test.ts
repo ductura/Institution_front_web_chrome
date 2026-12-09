@@ -77,7 +77,7 @@ async function fill(origin: OriginKind, percent: string, strictness: string) {
     select.dispatchEvent(new Event("change", { bubbles: true }));
   });
 }
-const save = (origin: OriginKind) => click(button(card(origin), t.saveFor(t.kinds[origin])));
+const save = () => click(button(host!, t.save));
 
 describe("PIL-P1-PRAGOVI-ADMIN page in the browser", () => {
   it("shows anyone but the administrator a calm refusal and reads nothing", async () => {
@@ -99,8 +99,9 @@ describe("PIL-P1-PRAGOVI-ADMIN page in the browser", () => {
     expect(card("assistant_inserted").textContent).toContain(t.shown(10, "hard"));
     expect(card("typed").textContent).toContain(t.none);
     expect(card("typed").querySelector("input")!.value).toBe("");
-    // Each button names its kind, so the six "Spremi prag" differ for a screen reader.
-    const names = [...host!.querySelectorAll("button")].map((b) => b.getAttribute("aria-label"));
+    // One "Spremi" for the whole form; the remove buttons name their kind, so they differ for a screen reader.
+    expect([...host!.querySelectorAll("button")].filter((b) => b.textContent === t.save)).toHaveLength(1);
+    const names = [...host!.querySelectorAll("button")].filter((b) => b.textContent !== t.save).map((b) => b.getAttribute("aria-label"));
     expect(new Set(names).size).toBe(names.length);
   });
 
@@ -108,20 +109,20 @@ describe("PIL-P1-PRAGOVI-ADMIN page in the browser", () => {
     const srv = await show("admin");
     for (const typed of ["101", "", "1,5"]) {
       await fill("typed", typed, "hard");
-      await save("typed");
+      await save();
       expect(card("typed").textContent).toContain(t.percentInvalid);
       expect(card("typed").querySelector("input")!.getAttribute("aria-invalid")).toBe("true");
     }
     expect(srv.ids).toEqual(["institution.origin-thresholds.get"]);
-    expect(text()).not.toContain(t.saved);
+    expect(text()).not.toContain(t.saved(1));
   });
 
   it("a threshold the server saved (200) is said saved and shown after a new read", async () => {
     const srv = await show("admin");
     await fill("typed", "20", "soft");
-    await save("typed");
+    await save();
     expect(srv.ids).toEqual(["institution.origin-thresholds.get", "institution.origin-threshold.put", "institution.origin-thresholds.get"]);
-    expect(card("typed").textContent).toContain(t.saved);
+    expect(text()).toContain(t.saved(1));
     expect(card("typed").textContent).toContain(t.shown(20, "soft"));
   });
 
@@ -129,7 +130,7 @@ describe("PIL-P1-PRAGOVI-ADMIN page in the browser", () => {
     const srv = await show("admin");
     await click(button(card("pasted_unknown"), t.removeFor(t.kinds.pasted_unknown)));
     expect(srv.ids).toContain("institution.origin-threshold.delete");
-    expect(card("pasted_unknown").textContent).toContain(t.removed);
+    expect(text()).toContain(t.removed);
     expect(card("pasted_unknown").textContent).toContain(t.none);
     expect(button(card("pasted_unknown"), t.removeFor(t.kinds.pasted_unknown))).toBeUndefined();
   });
@@ -146,11 +147,11 @@ describe("PIL-P1-PRAGOVI-ADMIN page in the browser", () => {
       srv.force((id) => id === "institution.origin-threshold.put" ? answer : undefined);
       await show("admin", srv);
       await fill("typed", "20", "soft");
-      await save("typed");
-      expect(card("typed").querySelector("[role=alert]")?.textContent).toBe(message);
-      expect(text()).not.toContain(t.saved);
+      await save();
+      expect(host!.querySelector("[role=alert]")?.textContent).toBe(message);
+      expect(text()).not.toContain(t.saved(1));
       expect(card("typed").textContent).toContain(t.none);
-      expect(button(card("typed"), t.reloadFor(t.kinds.typed)) !== undefined).toBe(reread);
+      expect(button(host!, t.reload) !== undefined).toBe(reread);
       act(() => root?.unmount());
       host?.remove();
     }
@@ -172,8 +173,8 @@ describe("PIL-P1-PRAGOVI-ADMIN page in the browser", () => {
     const srv = await show("admin");
     srv.force((id) => id === "institution.origin-thresholds.get" ? "throw" : undefined);
     await fill("typed", "20", "soft");
-    await save("typed");
-    expect(card("typed").textContent).toContain(t.saved);
+    await save();
+    expect(text()).toContain(t.saved(1));
     expect(text()).toContain(t.stale);
     expect(text()).not.toContain(t.readErrors.unavailable);
     expect(cards()).toHaveLength(6);
@@ -183,13 +184,51 @@ describe("PIL-P1-PRAGOVI-ADMIN page in the browser", () => {
     expect(card("typed").textContent).toContain(t.shown(20, "soft"));
   });
 
-  it("saving one kind keeps what is typed, unsaved, in the other kinds", async () => {
-    await show("admin");
-    await fill("pasted_unknown", "33", "hard");
+  it("one Spremi writes every changed kind in order and answers once", async () => {
+    const srv = await show("admin");
     await fill("typed", "20", "soft");
-    await save("typed");
-    expect(card("typed").textContent).toContain(t.saved);
-    expect(card("pasted_unknown").querySelector("input")!.value).toBe("33");
-    expect(card("pasted_unknown").querySelector("select")!.value).toBe("hard");
+    await fill("pasted_known", "40", "hard");
+    await save();
+    expect(srv.ids).toEqual(["institution.origin-thresholds.get", "institution.origin-threshold.put", "institution.origin-threshold.put", "institution.origin-thresholds.get"]);
+    expect([...host!.querySelectorAll("[role=status]")].filter((n) => n.textContent === t.saved(2))).toHaveLength(1);
+    expect(text()).toContain(t.saved(2));
+    expect(card("typed").textContent).toContain(t.shown(20, "soft"));
+    expect(card("pasted_known").textContent).toContain(t.shown(40, "hard"));
+  });
+
+  it("nothing changed sends nothing and says so", async () => {
+    const srv = await show("admin");
+    await save();
+    expect(srv.ids).toEqual(["institution.origin-thresholds.get"]);
+    expect(text()).toContain(t.noChange);
+  });
+
+  it("an invalid kind stops the whole save before anything is sent", async () => {
+    const srv = await show("admin");
+    await fill("typed", "20", "soft");
+    await fill("pasted_known", "500", "hard");
+    await save();
+    expect(srv.ids).toEqual(["institution.origin-thresholds.get"]);
+    expect(card("pasted_known").textContent).toContain(t.percentInvalid);
+  });
+
+  it("the first refusal ends the run: the kinds after it are not sent", async () => {
+    const srv = server();
+    srv.force((id) => id === "institution.origin-threshold.put" ? { ok: false, status: 403, code: "forbidden" } : undefined);
+    await show("admin", srv);
+    await fill("typed", "20", "soft");
+    await fill("pasted_known", "40", "hard");
+    await save();
+    expect(srv.ids.filter((id) => id === "institution.origin-threshold.put")).toHaveLength(1);
+    expect(host!.querySelector("[role=alert]")?.textContent).toBe(t.writeErrors.denied);
+  });
+
+  it("removing one kind keeps what is typed, unsaved, in the other kinds", async () => {
+    await show("admin");
+    await fill("typed", "33", "hard");
+    await click(button(card("pasted_unknown"), t.removeFor(t.kinds.pasted_unknown)));
+    expect(text()).toContain(t.removed);
+    expect(card("typed").querySelector("input")!.value).toBe("33");
+    expect(card("typed").querySelector("select")!.value).toBe("hard");
   });
 });

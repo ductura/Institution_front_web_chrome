@@ -101,8 +101,8 @@ describe("PIL-P1-PRAGOVI-ADMIN route and text", () => {
 
   it("holds no forbidden term in its text", () => {
     const texts = [t.title, t.lead, t.notice, t.current, t.none, t.shown(15, "soft"), t.percent, t.percentHint, t.percentInvalid,
-      t.strictnessLabel, t.strictnessPick, t.strictnessMissing, t.strictnessHint, t.save, t.remove, t.saved, t.removed,
-      t.retry, t.reload, t.stale, t.denied, t.saveFor("x"), t.removeFor("x"), t.reloadFor("x"),
+      t.strictnessLabel, t.strictnessPick, t.strictnessMissing, t.strictnessHint, t.save, t.remove, t.saved(1), t.saved(3), t.noChange, t.removed,
+      t.retry, t.reload, t.stale, t.denied, t.removeFor("x"),
       ...Object.values(t.strictness), ...Object.values(t.kinds), ...Object.values(t.readErrors), ...Object.values(t.writeErrors)];
     for (const text of texts) expect({ text, terms: findForbiddenTerms(text) }).toEqual({ text, terms: [] });
   });

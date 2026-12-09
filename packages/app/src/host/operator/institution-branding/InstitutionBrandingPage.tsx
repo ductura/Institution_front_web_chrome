@@ -4,6 +4,7 @@ import { Button, Card, FileInput, TextArea, TextField, PageFrame } from "@ductur
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 
 import { useHost } from "../../context";
+import fields from "../../shared/form/form-fields.module.css";
 import { sameOriginLogo } from "../../institution-branding";
 import styles from "./institution-branding.module.css";
 import { institutionBrandingMessages as t } from "./messages.hr";
@@ -115,7 +116,7 @@ function BrandingForm({ initial, canEdit }: { initial: Branding; canEdit: boolea
         <Preview saved={saved} chosen={chosen} label={label} />
       </Card>
       <Card title={t.formTitle} level={2}>
-        <form onSubmit={(event) => { void submit(event); }} noValidate>
+        <form className={fields.fields} onSubmit={(event) => { void submit(event); }} noValidate>
           {!canEdit && <p>{t.readOnly}</p>}
           <TextField label={t.label} hint={t.labelHint} value={label} maxLength={6} readOnly={!canEdit}
             error={problems.label} onChange={(e) => setLabel(e.target.value)} />
@@ -146,7 +147,7 @@ function BrandingForm({ initial, canEdit }: { initial: Branding; canEdit: boolea
             error={problems.source} inputMode="url" onChange={(e) => setSourceUrl(e.target.value)} />
           <TextArea label={t.permission} hint={t.permissionHint} value={note} maxLength={500} readOnly={!canEdit}
             error={problems.note} onChange={(e) => setNote(e.target.value)} />
-          {canEdit && <Button type="submit" busy={busy} busyLabel={t.saving}>{t.save}</Button>}
+          {canEdit && <div className={fields.actions}><Button type="submit" busy={busy} busyLabel={t.saving}>{t.save}</Button></div>}
         </form>
       </Card>
       <p role="status" aria-live="polite" aria-atomic="true">{announce}</p>
@@ -205,3 +206,4 @@ function Preview({ saved, chosen, label }: { saved: Branding; chosen: Chosen | n
     </figure>
   );
 }
+

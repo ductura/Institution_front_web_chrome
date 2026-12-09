@@ -1,5 +1,5 @@
 /* The prototype's .field / .input (VIZ-0): a quiet 12.5 px label over a 44 px field. */
-.field { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-1); min-width: 0; }
+.field { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--space-1); min-width: 0; }
 .label { font-size: var(--fs-sm); color: var(--ink-3); }
 .input {
   box-sizing: border-box; inline-size: 100%; min-width: 0; min-height: var(--target); padding: var(--space-1h) var(--space-2h); font: inherit; color: var(--ink);
