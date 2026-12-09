@@ -77,7 +77,8 @@ export async function readJournalScope(options: ScopeReadOptions = {}): Promise<
     const tag = sessionTagOf(body);
     if (scope === null || tag === null) return { kind: "noScope" };
     // SIG-ODJAVA-WEB: the person is known here; their own device notes come back, nobody else's.
-    claimDevice(scope);
+    // Another person's notes the storage could not put aside keep the editor closed.
+    if (!claimDevice(scope)) return { kind: "unavailable" };
     return { kind: "scope", scope, session: { tag, at: (options.now ?? Date.now)() } };
   } catch {
     return { kind: "unavailable" };

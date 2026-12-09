@@ -20,8 +20,10 @@ export const KEPT_NOTES_PREFIX = "ductura.kept:";
 
 /**
  * Keys and prefixes (ending in "." or ":") of what a person wrote that exists only on this device:
- * writing help, chapter notes, hole notes, the personal dictionary and the assistant conversations.
- * They are kept for the same person and never shown to another.
+ * writing help, chapter notes, hole notes, the personal dictionary, the assistant conversations,
+ * the left panel (put-aside text and threads), the glossary and abbreviations, the source plan and
+ * kept sources, the writing-session log and input held while a session was over. They are kept for
+ * the same person and never shown to another.
  */
 export const PERSONAL_NOTES: readonly string[] = [
   "ductura.writing-help.",
@@ -32,6 +34,13 @@ export const PERSONAL_NOTES: readonly string[] = [
   "ductura.pravopis.v1",
   "ductura.pravopis.rad.v1.",
   "ductura.asistent.razgovori.",
+  "ductura.editor.left.",
+  "ductura.editor.glossary:",
+  "ductura.editor.abbreviations:",
+  "ductura.editor.source-plan:",
+  "ductura.editor.source-keep:",
+  "ductura.writing-session-log:",
+  "ductura-unsent:",
 ];
 
 /** Keys and prefixes (ending in "." or ":") that stay: how the app looks, never what a person wrote. */
@@ -111,24 +120,39 @@ function ownerOf(store: NoteStore): string | null {
 }
 
 /**
- * Moves the open notes of `store` aside under `owner`; with no owner they go, since nobody can be
- * shown them safely. A note the storage refuses to copy stays open and is removed, never shown to
- * the next person.
+ * Moves one value from `from` to `to`. The original goes first, so a full storage has room for the
+ * copy; if the copy is still refused, the original is written back under its own key at once.
+ * True when the value is under `to` (or there was nothing to move).
  */
-function putNotesAside(store: NoteStore, owner: string | null): void {
-  for (const key of keysOf(store, isPersonalNote)) {
-    try {
-      const value = store.getItem(key);
-      if (owner !== null && value !== null) store.setItem(`${KEPT_NOTES_PREFIX}${owner}:${key}`, value);
-    } catch {
-      // Full or refused: the note cannot be kept, but it must not stay open either.
-    }
-    try {
-      store.removeItem(key);
-    } catch {
-      // Nothing more to do for this key.
-    }
+function move(store: NoteStore, from: string, to: string): boolean {
+  let value: string | null;
+  try {
+    value = store.getItem(from);
+    if (value === null) return true;
+    store.removeItem(from);
+  } catch {
+    return false;
   }
+  try {
+    store.setItem(to, value);
+    return true;
+  } catch {
+    try {
+      store.setItem(from, value);
+    } catch {
+      // The room was freed a moment ago; nothing more can be done here.
+    }
+    return false;
+  }
+}
+
+/** Moves the open notes of `store` aside under `owner`; true when none is left open. */
+function putNotesAside(store: NoteStore, owner: string): boolean {
+  let aside = true;
+  for (const key of keysOf(store, isPersonalNote)) {
+    if (!move(store, key, `${KEPT_NOTES_PREFIX}${owner}:${key}`)) aside = false;
+  }
+  return aside;
 }
 
 function localStore(): Storage | null {
@@ -148,47 +172,61 @@ function tabStore(): Storage | null {
 }
 
 /**
- * When the client learns who is signed in (the journal scope of the session route): open notes of
- * another person (a browser closed without signing out) are put aside under that person; open notes
- * without an owner (kept before owners were marked) are removed; then this person's notes come back
- * and the browser is marked as theirs. A scope that is not 64 lower-case hex changes nothing.
+ * When the client learns who is signed in (the journal scope of the session route). Open notes of
+ * another person (a browser closed without signing out, or a sign-out that could not put them
+ * aside) are put aside under that person first; open notes without an owner (kept before owners
+ * were marked) are left where they are and belong to this person from now on. Then this person's
+ * notes come back and the browser is marked as theirs.
+ *
+ * False when another person's notes are still open (the storage refused to put them aside): the
+ * browser stays marked as theirs and the caller must not open anything that would show them. A
+ * scope that is not 64 lower-case hex, or no storage at all, changes nothing and is true.
  */
-export function claimDevice(scope: string, local: NoteStore | null = localStore()): void {
-  if (local === null || !SCOPE.test(scope)) return;
+export function claimDevice(scope: string, local: NoteStore | null = localStore()): boolean {
+  if (local === null || !SCOPE.test(scope)) return true;
   try {
     const owner = ownerOf(local);
-    if (owner !== scope) putNotesAside(local, owner);
+    if (owner !== null && owner !== scope && !putNotesAside(local, owner)) return false;
     const prefix = `${KEPT_NOTES_PREFIX}${scope}:`;
     for (const keptKey of keysOf(local, (k) => k.startsWith(prefix))) {
       try {
         const key = keptKey.slice(prefix.length);
-        const value = local.getItem(keptKey);
+        if (!isPersonalNote(key)) continue;
         // A note written since (in this sign-in) is newer than the one put aside: it wins.
-        if (isPersonalNote(key) && value !== null && local.getItem(key) === null) local.setItem(key, value);
-        local.removeItem(keptKey);
+        if (local.getItem(key) === null) move(local, keptKey, key);
+        else local.removeItem(keptKey);
       } catch {
         // This note stays aside for the next sign-in.
       }
     }
     local.setItem(DEVICE_OWNER_KEY, scope);
+    return true;
   } catch {
-    // Storage refused: nothing more to do.
+    // Storage refused even to be read: nothing of it can be shown either.
+    return false;
   }
 }
 
-/** After a confirmed sign-out: this browser's `ductura` keys of the person go (local and tab storage); notes are put aside. */
+/**
+ * After a confirmed sign-out: this browser's `ductura` keys of the person go (local and tab
+ * storage); notes are put aside under the owner. A note that cannot be put aside (no owner, or a
+ * storage that refuses) stays where it is, and so does the owner mark, so the next sign-in of
+ * another person puts it aside or does not open.
+ */
 export function forgetPersonOnDevice(
   local: NoteStore | null = localStore(),
   tab: ListStore | null = tabStore(),
 ): void {
+  let open = false;
   if (local !== null) {
     try {
-      putNotesAside(local, ownerOf(local));
+      const owner = ownerOf(local);
+      open = owner === null ? keysOf(local, isPersonalNote).length > 0 : !putNotesAside(local, owner);
     } catch {
-      // forgetStore below still removes the open notes.
+      open = true;
     }
   }
-  forgetStore(local);
+  forgetStore(local, open ? (k) => isKept(k) || isPersonalNote(k) || k === DEVICE_OWNER_KEY : isKept);
   // The tab's storage holds nothing worth keeping after a sign-out: every key goes.
   forgetStore(tab, () => false);
 }

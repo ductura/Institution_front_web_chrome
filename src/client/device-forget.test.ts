@@ -40,15 +40,19 @@ const NOTES = [
   "ductura.pravopis.v1",
   "ductura.pravopis.rad.v1.rad-1",
   "ductura.asistent.razgovori.rad-1",
+  "ductura.editor.left.stash:rad-1",
+  "ductura.editor.left.thread:rad-1",
+  "ductura.editor.glossary:rad-1",
+  "ductura.editor.abbreviations:rad-1",
+  "ductura.editor.source-plan:rad-1",
+  "ductura.editor.source-keep:rad-1",
+  "ductura.writing-session-log:[\"s-1\",\"rad-1\"]",
+  "ductura-unsent:obrazac",
 ];
 const PERSONAL = [
   "ductura.editor.work-parts:rad-1",
   "ductura.writing-session:s-1:rad-1",
-  "ductura.writing-session-log:s-1:rad-1",
-  "ductura.editor.source-keep:rad-1",
-  "ductura.editor.glossary:rad-1",
   "ductura.comments.seen.rad-1",
-  "ductura-unsent:obrazac",
   "ductura.pins.v1.student.abc",
   "ductura.obavijesti.abc",
   "ductura.outline.v1:rad-1",
@@ -71,6 +75,20 @@ const DISPLAY = [
 ];
 const OTHER = ["ductus-session-current", "ductus-session-ended", "nesto-drugo"];
 
+// A storage of a fixed size, as a full browser storage: a write past it is refused.
+function full(keys: Record<string, string>) {
+  const store = memory(keys);
+  const size = () => [...store.data].reduce((n, [k, v]) => n + k.length + v.length, 0);
+  const limit = size();
+  const setItem = store.setItem;
+  store.setItem = (k: string, v: string) => {
+    const before = store.data.get(k);
+    setItem(k, v);
+    if (size() > limit + 100) { if (before === undefined) store.data.delete(k); else store.data.set(k, before); throw new Error("QuotaExceededError"); }
+  };
+  return store;
+}
+
 const notesOf = (store: ReturnType<typeof memory>) => [...store.data.keys()].filter(isPersonalNote).sort();
 
 describe("forgetPersonOnDevice (SIG-ODJAVA-WEB)", () => {
@@ -86,10 +104,10 @@ describe("forgetPersonOnDevice (SIG-ODJAVA-WEB)", () => {
     expect([...tab.data.keys()]).toEqual(["nesto-drugo"]);
   });
 
-  it("removes open notes that have no owner", () => {
+  it("keeps open notes without an owner where they are, for the first person who signs in", () => {
     const local = memory(NOTES);
     forgetPersonOnDevice(local, null);
-    expect([...local.data.keys()]).toEqual([]);
+    expect(notesOf(local)).toEqual([...NOTES].sort());
   });
 
   it("keeps a listed key exactly, never a longer key that only starts with it", () => {
@@ -116,11 +134,33 @@ describe("forgetPersonOnDevice (SIG-ODJAVA-WEB)", () => {
     expect([...store.data.keys()]).toEqual(["ductura.comments.seen.a"]);
   });
 
-  it("removes a note it cannot put aside rather than leave it open", () => {
-    const local = memory({ [DEVICE_OWNER_KEY]: ANA, "ductura.writing-help.rad-1": "moja bilješka" });
-    local.setItem = () => { throw new Error("QuotaExceededError"); };
+  it("puts a note aside in a full storage: the original goes first and makes room for the copy", () => {
+    const local = full({ [DEVICE_OWNER_KEY]: ANA, "ductura.writing-help.rad-1": "moja bilješka" });
     forgetPersonOnDevice(local, null);
-    expect(local.data.has("ductura.writing-help.rad-1")).toBe(false);
+    expect(notesOf(local)).toEqual([]);
+    expect(local.getItem(`${KEPT_NOTES_PREFIX}${ANA}:ductura.writing-help.rad-1`)).toBe("moja bilješka");
+    expect(local.getItem(DEVICE_OWNER_KEY)).toBeNull();
+  });
+
+  it("writes a note back under its own key when the copy is refused, and keeps the owner mark", () => {
+    const local = memory({ [DEVICE_OWNER_KEY]: ANA, "ductura.writing-help.rad-1": "moja bilješka", "ductura.pins.v1.x": "1" });
+    const setItem = local.setItem;
+    local.setItem = (k: string, v: string) => { if (k.startsWith(KEPT_NOTES_PREFIX)) throw new Error("QuotaExceededError"); setItem(k, v); };
+    forgetPersonOnDevice(local, null);
+    expect(local.getItem("ductura.writing-help.rad-1")).toBe("moja bilješka");
+    expect(local.getItem(DEVICE_OWNER_KEY)).toBe(ANA);
+    expect(local.getItem("ductura.pins.v1.x")).toBeNull();
+    // Another person signs in while the storage still refuses: the claim fails and shows nothing.
+    expect(claimDevice(BOR, local)).toBe(false);
+    expect(local.getItem(DEVICE_OWNER_KEY)).toBe(ANA);
+    expect(local.getItem("ductura.writing-help.rad-1")).toBe("moja bilješka");
+    // Once the storage takes it, the next claim puts the note aside for its owner.
+    local.setItem = setItem;
+    expect(claimDevice(BOR, local)).toBe(true);
+    expect(notesOf(local)).toEqual([]);
+    expect(local.getItem(DEVICE_OWNER_KEY)).toBe(BOR);
+    expect(claimDevice(ANA, local)).toBe(true);
+    expect(local.getItem("ductura.writing-help.rad-1")).toBe("moja bilješka");
   });
 });
 
@@ -164,13 +204,16 @@ describe("claimDevice (SIG-ODJAVA-WEB)", () => {
     expect(local.getItem("ductura.asistent.razgovori.rad-1")).toBe("razgovor");
   });
 
-  it("removes old open notes without an owner at the first sign-in", () => {
+  it("gives old open notes without an owner to the first person who signs in, under the same keys", () => {
     const local = memory({ "ductura.writing-help.rad-1": "stara", "ductura.pravopis.v1": "{}", "ductura.theme": "tamna" });
-    claimDevice(ANA, local);
-    expect(notesOf(local)).toEqual([]);
+    expect(claimDevice(ANA, local)).toBe(true);
+    expect(local.getItem("ductura.writing-help.rad-1")).toBe("stara");
+    expect(local.getItem("ductura.pravopis.v1")).toBe("{}");
     expect([...local.data.keys()].some((k) => k.startsWith(KEPT_NOTES_PREFIX))).toBe(false);
-    expect(local.getItem("ductura.theme")).toBe("tamna");
     expect(local.getItem(DEVICE_OWNER_KEY)).toBe(ANA);
+    forgetPersonOnDevice(local, null);
+    claimDevice(BOR, local);
+    expect(notesOf(local)).toEqual([]);
   });
 
   it("leaves the open notes of the same person alone and lets a newer open note win over the one put aside", () => {
@@ -200,17 +243,11 @@ const REMOVED_AT_SIGN_OUT = [
   "ductura.device-owner",
   "ductura.editor.work-parts:",
   "ductura.editor.chars",
-  "ductura.editor.left.",
   "ductura.editor.hints-ok:",
   "ductura.editor.recent-sources:",
-  "ductura.editor.source-keep:",
-  "ductura.editor.source-plan:",
   "ductura.editor.source-state:",
   "ductura.editor.sheet-toc:",
-  "ductura.editor.abbreviations:",
-  "ductura.editor.glossary:",
   "ductura.writing-session:",
-  "ductura.writing-session-log:",
   "ductura.comments.seen.",
   "ductura.messages.seen.",
   "ductura.teacher.lit-seen:",
@@ -223,7 +260,14 @@ const REMOVED_AT_SIGN_OUT = [
   "ductura.nastavnik.",
   "ductura.draft-plan.",
   "ductura.draft-plan-unsaved",
+  "ductura:editor:addons:",
+  "ductura:editor-onboarding:v1:",
+  "ductura-ck-recent",
+  "ductura-platform-probe",
 ];
+
+// `ductura:` and `ductura-` literals of files that use the storage but are not storage keys.
+const NOT_STORAGE = ["ductura:editor-addons", "ductura:editor-layout", "ductura:gutter", "ductura:page-estimate", "ductura:paged"];
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 
@@ -237,7 +281,7 @@ function sources(dir: string, out: string[] = []): string[] {
   return out;
 }
 
-describe("every ductura. storage key is placed (SIG-ODJAVA-WEB)", () => {
+describe("every ductura storage key is placed (SIG-ODJAVA-WEB)", () => {
   it("is a note, a display setting or removed at sign-out", () => {
     const placed = (literal: string) =>
       isPersonalNote(literal) || isKept(literal) ||
@@ -245,16 +289,26 @@ describe("every ductura. storage key is placed (SIG-ODJAVA-WEB)", () => {
     const dirs = [join(ROOT, "src"), ...readdirSync(join(ROOT, "packages")).map((p) => join(ROOT, "packages", p, "src"))];
     const unplaced = new Set<string>();
     let seen = 0;
+    let seenOther = 0;
     for (const dir of dirs) {
       try { statSync(dir); } catch { continue; }
       for (const file of sources(dir)) {
-        for (const match of readFileSync(file, "utf8").matchAll(/["'`](ductura\.[A-Za-z0-9._:-]*)/g)) {
+        const text = readFileSync(file, "utf8");
+        for (const match of text.matchAll(/["'`](ductura\.[A-Za-z0-9._:-]*)/g)) {
           seen++;
           if (!placed(match[1]!)) unplaced.add(match[1]!);
+        }
+        // The `ductura:` and `ductura-` forms are also event and class names: only files that read
+        // or write the storage are checked, and their event names are listed apart.
+        if (!/\.(getItem|setItem|removeItem)\(/.test(text)) continue;
+        for (const match of text.matchAll(/["'`](ductura[:-][A-Za-z0-9._:-]*)/g)) {
+          seenOther++;
+          if (!NOT_STORAGE.includes(match[1]!) && !placed(match[1]!)) unplaced.add(match[1]!);
         }
       }
     }
     expect(seen).toBeGreaterThan(20);
+    expect(seenOther).toBeGreaterThan(5);
     expect([...unplaced].sort()).toEqual([]);
     for (const note of PERSONAL_NOTES) expect(KEPT_AFTER_SIGN_OUT).not.toContain(note);
   });

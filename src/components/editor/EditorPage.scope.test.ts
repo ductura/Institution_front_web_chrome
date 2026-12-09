@@ -112,4 +112,23 @@ describe("readJournalScope and this device's notes (SIG-ODJAVA-WEB)", () => {
       vi.unstubAllGlobals();
     }
   });
+
+  it("keeps the editor closed while another person's notes cannot be put aside", async () => {
+    const data = new Map<string, string>([["ductura.device-owner", "b".repeat(64)], ["ductura.writing-help.rad-1", "tuđa bilješka"]]);
+    vi.stubGlobal("localStorage", {
+      key: (i: number) => [...data.keys()][i] ?? null,
+      getItem: (k: string) => data.get(k) ?? null,
+      setItem: (k: string, v: string) => { if (k.startsWith("ductura.kept:")) throw new Error("QuotaExceededError"); data.set(k, v); },
+      removeItem: (k: string) => { data.delete(k); },
+      get length() { return data.size; },
+    });
+    try {
+      const read = await readJournalScope({ baseUrl: BASE, transport: me({ ...PERSON, journalScope: SCOPE }), now: NOW });
+      expect(read).toEqual({ kind: "unavailable" });
+      expect(data.get("ductura.device-owner")).toBe("b".repeat(64));
+      expect(data.get("ductura.writing-help.rad-1")).toBe("tuđa bilješka");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });
