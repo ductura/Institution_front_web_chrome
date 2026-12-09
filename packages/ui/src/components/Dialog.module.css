@@ -45,6 +45,26 @@
   backdrop-filter: var(--glass-scrim-blur);
 }
 
+/* The modal comes up from 0.95 over a fading curtain, 200 ms (DIZAJN-PRAVILA §1); the editor's own look
+   keeps its dialog still. Without motion it just appears. */
+@media (prefers-reduced-motion: no-preference) {
+  :global(:root:not([data-editor-look])) .dialog:not(.inline)[open],
+  :global(:root:not([data-editor-look])) .dialog:not(.inline)[open]::backdrop {
+    transition: opacity 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), scale 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  @starting-style {
+    :global(:root:not([data-editor-look])) .dialog:not(.inline)[open] {
+      opacity: 0;
+      scale: 0.95;
+    }
+
+    :global(:root:not([data-editor-look])) .dialog:not(.inline)[open]::backdrop {
+      opacity: 0;
+    }
+  }
+}
+
 .inline {
   position: static;
   width: auto;
