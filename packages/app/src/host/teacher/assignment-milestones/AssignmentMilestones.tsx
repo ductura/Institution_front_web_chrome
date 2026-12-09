@@ -10,6 +10,8 @@ import { createApi, goToSignIn } from "@/client/api";
 import { appHref } from "@/components/shell/nav";
 
 import { useHost } from "../../context";
+import { leafOf } from "../../student/home/taskCard";
+import styles from "./milestones.module.css";
 import { assignmentMilestonesMessages as t } from "./messages.hr";
 import {
   checkLine, checkList, dayOf, draftsOf, dueText, instantOf, MAX_DESCRIPTION, MAX_TITLE, move, sameList,
@@ -101,16 +103,16 @@ export default function AssignmentMilestones({ assignmentId, opensAt, dueAt, cli
   const card = (d: Draft, i: number) => {
     const at = instantOf(d, span);
     return (
-      <TaskCard key={d.key} as="li" slot={i % 6} marks={{ "data-milestone": d.key }} title={d.title}
+      <TaskCard key={d.key} as="li" slot={i % 6} leaf={at === null ? null : leafOf(at)} marks={{ "data-milestone": d.key }} title={d.title}
         meta={at === null ? undefined : dueText(at)}
         foot={<>
           {errors.has(d.key) && <p role="alert">{t.lineErrors[errors.get(d.key)!]}</p>}
-          <p className="meta">{d.description.trim() === "" ? t.noDescription : d.description}</p>
-          <div>
-            <Button type="button" tone="quiet" disabled={busy} onClick={() => setEditing({ draft: d, isNew: false })}>{t.edit(d.title)}</Button>
-            <Button type="button" tone="quiet" disabled={busy || i === 0} onClick={() => change(move(drafts, i, -1))}>{t.up(d.title)}</Button>
-            <Button type="button" tone="quiet" disabled={busy || i === drafts.length - 1} onClick={() => change(move(drafts, i, 1))}>{t.down(d.title)}</Button>
-            <Button type="button" tone="quiet" disabled={busy} onClick={() => change(drafts.filter((x) => x.key !== d.key))}>{t.remove(d.title)}</Button>
+          <p className={styles.description}>{d.description.trim() === "" ? t.noDescription : d.description}</p>
+          <div className={styles.buttons}>
+            <Button type="button" tone="quiet" size="small" aria-label={t.edit(d.title)} disabled={busy} onClick={() => setEditing({ draft: d, isNew: false })}>{t.short.edit}</Button>
+            <Button type="button" tone="quiet" size="small" aria-label={t.up(d.title)} disabled={busy || i === 0} onClick={() => change(move(drafts, i, -1))}>{t.short.up}</Button>
+            <Button type="button" tone="quiet" size="small" aria-label={t.down(d.title)} disabled={busy || i === drafts.length - 1} onClick={() => change(move(drafts, i, 1))}>{t.short.down}</Button>
+            <Button type="button" tone="quiet" size="small" aria-label={t.remove(d.title)} disabled={busy} onClick={() => change(drafts.filter((x) => x.key !== d.key))}>{t.short.remove}</Button>
           </div>
         </>} />
     );
@@ -122,7 +124,7 @@ export default function AssignmentMilestones({ assignmentId, opensAt, dueAt, cli
       <h2 id="assignment-milestones-h">{t.heading}</h2>
       <p className="meta">{t.explain}</p>
       {drafts.length === 0 ? <p className="meta">{t.empty}</p>
-        : <TaskCardList label={t.caption}>{drafts.map(card)}</TaskCardList>}
+        : <div className={styles.cards}><TaskCardList label={t.caption}>{drafts.map(card)}</TaskCardList></div>}
       {listError !== null && <p role="alert">{listError}</p>}
       {dirty && <p className="meta">{t.unsaved}</p>}
       {note !== null && <p role={note.tone === "alert" ? "alert" : "status"} className="note">{note.text}</p>}

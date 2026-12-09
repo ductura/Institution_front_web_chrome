@@ -6,6 +6,8 @@ import { Button, TaskCard, TaskCardList } from "@ductura/ui";
 import type { HistoryCall, HistoryEvent, HistoryRead } from "./contract";
 import { readSubmissionHistory } from "./contract";
 import { historyText as t } from "./messages.hr";
+import { leafOf } from "../../../student/home/taskCard";
+import styles from "./history.module.css";
 import { eventText, eventTime, failureMessage, newestFirst } from "./model";
 
 /**
@@ -37,7 +39,7 @@ export default function SubmissionHistory(
     );
   }
   return (
-    <section aria-labelledby="submission-history-h">
+    <section aria-labelledby="submission-history-h" className={styles.history}>
       <h2 id="submission-history-h">{t.title}</h2>
       {read === null ? <p role="status" className="meta">{t.loading}</p>
         : read.events.length === 0 ? <p className="meta">{t.empty}</p>
@@ -45,6 +47,7 @@ export default function SubmissionHistory(
             <TaskCardList label={t.caption}>
               {newestFirst(read.events).map((e: HistoryEvent) => (
                 <TaskCard key={e.id} as="li" slot={e.kind === "withdrawal" ? 4 : 2} marks={{ "data-event": e.kind }}
+                  leaf={leafOf(e.at)}
                   title={eventText(e)} meta={t.eventMeta(e.attempt, e.revision, eventTime(e))} />
               ))}
             </TaskCardList>

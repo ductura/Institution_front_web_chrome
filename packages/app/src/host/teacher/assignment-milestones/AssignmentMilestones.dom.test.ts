@@ -41,7 +41,7 @@ describe("AssignmentMilestones", () => {
     });
     return { host, client };
   }
-  const button = (label: string) => [...document.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === label)!;
+  const button = (label: string) => [...document.querySelectorAll<HTMLButtonElement>("button")].find((b) => (b.getAttribute("aria-label") ?? b.textContent) === label)!;
   const click = async (el: HTMLElement) => { await act(async () => { el.click(); }); };
   const type = async (el: HTMLInputElement | HTMLTextAreaElement, value: string) => {
     await act(async () => {

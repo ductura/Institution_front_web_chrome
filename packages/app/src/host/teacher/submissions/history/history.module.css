@@ -1,0 +1,2 @@
+/* The history in one centred column below the student's card, narrow enough for the card's tight row. */
+.history { max-inline-size: 600px; margin-inline: auto; margin-block-start: 24px; }
