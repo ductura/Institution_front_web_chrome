@@ -75,7 +75,11 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
       const commands = bar.locator('button[data-tool="commands"]');
       await expect(undo).toBeVisible();
       await expect(commands).toBeVisible();
-      // ED-DIZ (alatna traka): the row is a capsule with a frame and padding; its content box is the edge.
+      // ED-DIZ (alatna traka, Daniel 9. 12.): "Pomoć" (a "?" icon) is shown in the document tools, before Naredbe.
+      const help = bar.locator('[data-tool="help"] button[aria-haspopup]');
+      await expect(help).toBeVisible();
+      await expect(help).toHaveAccessibleName("Pomoć");
+      // ED-DIZ (alatna traka): the row's content box is the edge (it is centred, at most 1400 px wide).
       const row = await bar.evaluate((el) => {
         const b = el.getBoundingClientRect(), s = getComputedStyle(el);
         const start = parseFloat(s.borderLeftWidth) + parseFloat(s.paddingLeft), end = parseFloat(s.borderRightWidth) + parseFloat(s.paddingRight);
@@ -83,6 +87,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
       });
       const first = (await undo.boundingBox())!;
       const last = (await commands.boundingBox())!;
+      expect((await help.boundingBox())!.x).toBeLessThan(last.x);
       expect(Math.abs(first.x - row.x)).toBeLessThanOrEqual(1);
       expect(Math.abs(row.x + row.width - last.x - last.width)).toBeLessThanOrEqual(3);
       expect(Math.abs(first.y + first.height / 2 - last.y - last.height / 2)).toBeLessThan(3);

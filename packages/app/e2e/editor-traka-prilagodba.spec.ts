@@ -99,7 +99,7 @@ test.describe("customising the toolbar", () => {
   test("the look of the buttons changes the bar at once and is kept after a reload", async ({ page }) => {
     await openWork(page, 1440);
     const wrap = row(page).locator("[data-look]").first();
-    await expect(wrap).toHaveAttribute("data-look", "icons");
+    await expect(wrap).toHaveAttribute("data-look", "both");
 
     await openMenuItem(page, /^Prilagodi alatnu traku\b/u);
     const dialog = page.getByRole("dialog", { name: "Prilagodi alatnu traku" });
