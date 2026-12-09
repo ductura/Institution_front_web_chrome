@@ -151,7 +151,15 @@ test("Pomoć folded into Više opens its own menu under Više, and its items wor
   await openEditor(page, 660);
   const toolbar = page.getByRole("toolbar").first();
   const more = toolbar.getByRole("button", { name: "Više", exact: true });
-  await expect(page.locator('[data-student-tools] > [data-tool="help"]')).toHaveAttribute("data-folded", "");
+  // Where Pomoć folds depends on the fonts' widths: narrow the window until it has gone into Više.
+  const helpTool = page.locator('[data-student-tools] > [data-tool="help"]');
+  let folded = false;
+  for (const width of [660, 600, 540, 480, 420]) {
+    await page.setViewportSize({ width, height: 900 });
+    folded = await expect(helpTool).toHaveAttribute("data-folded", "", { timeout: 1_500 }).then(() => true, () => false);
+    if (folded) break;
+  }
+  expect(folded).toBe(true);
   await more.click();
   // Named like on the bar, a menu of its own (no "▾" of the bar's button).
   await page.getByRole("menu", { name: "Više", exact: true }).getByRole("menuitem", { name: /^Pomoć›?$/u }).click();
