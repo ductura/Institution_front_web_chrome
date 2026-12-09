@@ -2,7 +2,9 @@
  * ED-OFFLINE-OTVORI (Daniel 9. 12.): a work this browser already opened online opens from the local
  * journal when the network is gone. What is remembered is only how to find it there: the person's
  * opaque journal scope, the work's documentId, its schema version and the session it was opened
- * under; never text. It opens offline only for the same person (WEB#1756 "Zadrži bilješke"): the
+ * under; never text. The host page's frame (course, title, deadlines and state of that one work,
+ * as the server read them) is kept beside it, so the page can mount the editor at all; never the
+ * text of the work. It opens offline only for the same person (WEB#1756 "Zadrži bilješke"): the
  * browser's owner mark and the person this page confirmed must both be that scope, and that
  * session must not have ended. Anything else forgets the entry and keeps the editor closed.
  *
@@ -15,6 +17,8 @@ import { pagePerson } from "@/client/page-person";
 import { browserCookieJar, browserMarkStore, hasEnded, type CookieJar, type MarkStore, type SessionMark } from "@/client/session-marks";
 
 export const OPEN_KEY_PREFIX = "ductura.editor.open:";
+/** The workspace frame of one work (course, title, deadlines, state), so the host page can mount the editor offline. */
+export const FRAME_KEY_PREFIX = "ductura.editor.frame:";
 
 export type RememberedOpen = {
   readonly scope: string;
@@ -60,16 +64,27 @@ function forget(store: OpenStore, key: string): void {
   }
 }
 
-/** After an online open: remembers it, and forgets every work remembered for another person. */
+/** The scope an open or frame entry was written for; null when it has none. */
+function scopeOf(raw: string | null): string | null {
+  try {
+    const value: unknown = JSON.parse(raw ?? "null");
+    const scope = typeof value === "object" && value !== null ? (value as { scope?: unknown }).scope : null;
+    return typeof scope === "string" && SCOPE.test(scope) ? scope : null;
+  } catch {
+    return null;
+  }
+}
+
+/** After an online open: remembers it, and forgets every work and frame remembered for another person. */
 export function rememberOpen(assignmentId: string, open: RememberedOpen, store: OpenStore | null): void {
   if (store === null) return;
   try {
     const keys: string[] = [];
     for (let i = 0; i < store.length; i++) {
       const key = store.key(i);
-      if (key !== null && key.startsWith(OPEN_KEY_PREFIX)) keys.push(key);
+      if (key !== null && (key.startsWith(OPEN_KEY_PREFIX) || key.startsWith(FRAME_KEY_PREFIX))) keys.push(key);
     }
-    for (const key of keys) if (entryOf(store.getItem(key))?.scope !== open.scope) forget(store, key);
+    for (const key of keys) if (scopeOf(store.getItem(key)) !== open.scope) forget(store, key);
     store.setItem(`${OPEN_KEY_PREFIX}${assignmentId}`, JSON.stringify(open));
   } catch {
     // Without storage the work does not open offline; nothing else changes.
@@ -92,6 +107,64 @@ export function offlineOpen(assignmentId: string, deps: OfflineOpenDeps): Rememb
     forget(store, key);
     return null;
   } catch {
+    return null;
+  }
+}
+
+/** The two reads of the host page, cut down to this one work: its course with only its row, and only its work row. */
+export type RememberedFrame = {
+  readonly assignments: { readonly courses: readonly object[] };
+  readonly work: { readonly assignments: readonly object[] };
+};
+
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+const sameId = (value: unknown, assignmentId: string) => typeof value === "string" && value.toLowerCase() === assignmentId.toLowerCase();
+
+/** This work's part of the two reads; null when either does not name it. */
+export function frameOf(assignmentId: string, assignments: unknown, work: unknown): RememberedFrame | null {
+  if (!isObject(assignments) || !Array.isArray(assignments.courses) || !isObject(work) || !Array.isArray(work.assignments)) return null;
+  const row = work.assignments.find((w) => isObject(w) && sameId(w.assignmentId, assignmentId));
+  for (const course of assignments.courses) {
+    if (!isObject(course) || !Array.isArray(course.assignments)) continue;
+    const own = course.assignments.find((a) => isObject(a) && sameId(a.id, assignmentId));
+    if (own === undefined) continue;
+    return isObject(row) ? { assignments: { courses: [{ ...course, assignments: [own] }] }, work: { assignments: [row] } } : null;
+  }
+  return null;
+}
+
+/** After an online read of the host page: keeps this work's frame for the person this page confirmed. */
+export function rememberFrame(assignmentId: string, frame: RememberedFrame | null, deps: OfflineOpenDeps): void {
+  const { store } = deps;
+  const person = deps.person();
+  if (store === null || person === null || frame === null) return;
+  try {
+    store.setItem(`${FRAME_KEY_PREFIX}${assignmentId}`, JSON.stringify({ scope: person, frame }));
+  } catch {
+    // Without storage the frame does not open offline; nothing else changes.
+  }
+}
+
+/**
+ * The kept frame of `assignmentId`, under the same gate as the work itself: only when the work is
+ * remembered for that same person and would open offline for this page. Otherwise both are forgotten.
+ */
+export function offlineFrame(assignmentId: string, deps: OfflineOpenDeps): RememberedFrame | null {
+  const { store } = deps;
+  if (store === null) return null;
+  const key = `${FRAME_KEY_PREFIX}${assignmentId}`;
+  try {
+    const raw = store.getItem(key);
+    if (raw === null) return null;
+    const scope = scopeOf(raw);
+    const frame = (JSON.parse(raw) as { frame?: unknown }).frame;
+    const kept = isObject(frame) ? frameOf(assignmentId, frame.assignments, frame.work) : null;
+    const open = scope === null || kept === null ? null : offlineOpen(assignmentId, deps);
+    if (open !== null && open.scope === scope) return kept;
+    forget(store, key);
+    return null;
+  } catch {
+    forget(store, key);
     return null;
   }
 }

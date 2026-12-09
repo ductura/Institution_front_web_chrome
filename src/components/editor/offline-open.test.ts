@@ -6,7 +6,9 @@ import { endAfterLogout, observeSession } from "@/client/session-marks";
 
 import type { ScopeRead } from "./EditorPage.scope";
 import { readWork, type WorkReaders } from "./EditorPageWork";
-import { OPEN_KEY_PREFIX, offlineOpen, type OfflineOpenDeps, type OpenStore } from "./offline-open";
+import {
+  FRAME_KEY_PREFIX, frameOf, OPEN_KEY_PREFIX, offlineFrame, offlineOpen, rememberFrame, type OfflineOpenDeps, type OpenStore,
+} from "./offline-open";
 
 // ED-OFFLINE-OTVORI: a work already opened here opens offline for the same person, never for
 // another (WEB#1756), and nothing of it stays after a sign-out or a change of person.
@@ -149,5 +151,88 @@ describe("ED-OFFLINE-OTVORI: nothing of a person stays", () => {
     }
     expect(left).toEqual([`${OPEN_KEY_PREFIX}zadatak-b`]);
     expect(store.getItem(`${OPEN_KEY_PREFIX}zadatak-b`)).toContain(BOR);
+  });
+});
+
+// The host page's frame of one work: only that course with only that row, and only that work row.
+const COURSE = { id: "kolegij-1", name: "Izmišljeni kolegij", assignments: [{ id: WORK, title: "Izmišljeni rad" }, { id: "zadatak-b", title: "Drugi rad" }] };
+const ASSIGNMENTS = { courses: [{ id: "kolegij-0", name: "Drugi kolegij", assignments: [] }, COURSE] };
+const WORK_ROWS = { assignments: [{ assignmentId: "zadatak-b", workState: "draft" }, { assignmentId: WORK, workState: "draft" }] };
+const FRAME_KEY = `${FRAME_KEY_PREFIX}${WORK}`;
+
+describe("ED-OFFLINE-OTVORI: the host frame opens offline only with the work, for its own person", () => {
+  it("keeps only this work's course row and work row, never another work", () => {
+    expect(frameOf(WORK, ASSIGNMENTS, WORK_ROWS)).toEqual({
+      assignments: { courses: [{ ...COURSE, assignments: [{ id: WORK, title: "Izmišljeni rad" }] }] },
+      work: { assignments: [{ assignmentId: WORK, workState: "draft" }] },
+    });
+    expect(frameOf("zadatak-x", ASSIGNMENTS, WORK_ROWS)).toBeNull();
+    expect(frameOf(WORK, ASSIGNMENTS, { assignments: [] })).toBeNull();
+    expect(frameOf(WORK, null, WORK_ROWS)).toBeNull();
+  });
+
+  it("the person who opened the work here gets the frame offline", async () => {
+    const deps = await anaOpensOnline(memory());
+    rememberFrame(WORK, frameOf(WORK, ASSIGNMENTS, WORK_ROWS), deps);
+    expect(offlineFrame(WORK, deps)).toEqual(frameOf(WORK, ASSIGNMENTS, WORK_ROWS));
+  });
+
+  it("a page that confirmed nobody keeps no frame", () => {
+    const store = memory();
+    rememberFrame(WORK, frameOf(WORK, ASSIGNMENTS, WORK_ROWS), { store, person: () => null, jar: null });
+    expect(store.getItem(FRAME_KEY)).toBeNull();
+  });
+
+  it("a frame without its remembered work opens nothing and is forgotten", () => {
+    const store = memory();
+    claimDevice(ANA, store);
+    const deps: OfflineOpenDeps = { store, person: () => ANA, jar: null };
+    rememberFrame(WORK, frameOf(WORK, ASSIGNMENTS, WORK_ROWS), deps);
+    expect(offlineFrame(WORK, deps)).toBeNull();
+    expect(store.getItem(FRAME_KEY)).toBeNull();
+  });
+
+  it("Bor on Ana's browser gets no frame of Ana's, and both her entries are forgotten", async () => {
+    const store = memory();
+    const deps = await anaOpensOnline(store);
+    rememberFrame(WORK, frameOf(WORK, ASSIGNMENTS, WORK_ROWS), deps);
+    expect(offlineFrame(WORK, { store, person: () => BOR, jar: null })).toBeNull();
+    expect(store.getItem(FRAME_KEY)).toBeNull();
+    expect(store.getItem(KEY)).toBeNull();
+  });
+
+  it("a frame written for another scope than its work opens nothing", async () => {
+    const store = memory();
+    const deps = await anaOpensOnline(store);
+    rememberFrame(WORK, frameOf(WORK, ASSIGNMENTS, WORK_ROWS), { store, person: () => BOR, jar: null });
+    expect(offlineFrame(WORK, deps)).toBeNull();
+    expect(store.getItem(FRAME_KEY)).toBeNull();
+  });
+
+  it("a stored frame that is not one of ours opens nothing", async () => {
+    const store = memory();
+    const deps = await anaOpensOnline(store);
+    for (const raw of ["{", "null", JSON.stringify({ scope: ANA }), JSON.stringify({ scope: ANA, frame: { assignments: ASSIGNMENTS, work: { assignments: [] } } })]) {
+      store.setItem(FRAME_KEY, raw);
+      expect(offlineFrame(WORK, deps)).toBeNull();
+      expect(store.getItem(FRAME_KEY)).toBeNull();
+    }
+  });
+
+  it("the frame key is removed at sign-out, and Bor's online open forgets Ana's frames", async () => {
+    expect(isKept(FRAME_KEY)).toBe(false);
+    expect(isPersonalNote(FRAME_KEY)).toBe(false);
+    const store = memory();
+    const deps = await anaOpensOnline(store);
+    rememberFrame(WORK, frameOf(WORK, ASSIGNMENTS, WORK_ROWS), deps);
+    forgetPersonOnDevice(store, null);
+    expect(store.getItem(FRAME_KEY)).toBeNull();
+
+    const again = await anaOpensOnline(store);
+    rememberFrame(WORK, frameOf(WORK, ASSIGNMENTS, WORK_ROWS), again);
+    claimDevice(BOR, store);
+    observeSession(store, BOR_SESSION.tag, BOR_SESSION.at);
+    await readWork("zadatak-b", online(BOR, BOR_SESSION), { store, person: () => BOR, jar: null });
+    expect(store.getItem(FRAME_KEY)).toBeNull();
   });
 });
