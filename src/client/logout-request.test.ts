@@ -385,14 +385,14 @@ describe("leaveIfFollowStalls: the dialog never stays on \"Odjava…\" (QA-ODJAV
     return { doc: { addEventListener: target.addEventListener.bind(target) as Document["addEventListener"] }, fire };
   }
 
-  it("leaves for the sign-in page once the page policy refuses the form's redirect", () => {
+  it("leaves for the public home once the page policy refuses the form's redirect", () => {
     vi.useFakeTimers();
     const { doc, fire } = eventDoc();
     const leave = vi.fn();
     leaveIfFollowStalls(doc, leave);
     fire("form-action");
     expect(leave.mock.calls).toEqual([[SIGNED_OUT_FALLBACK_HREF]]);
-    expect(SIGNED_OUT_FALLBACK_HREF).toBe("/aplikacija/prijava");
+    expect(SIGNED_OUT_FALLBACK_HREF).toBe("/");
     fire("form-action");
     vi.advanceTimersByTime(FOLLOW_STALL_MS);
     expect(leave).toHaveBeenCalledTimes(1);

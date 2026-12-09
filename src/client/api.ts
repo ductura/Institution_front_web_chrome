@@ -678,9 +678,9 @@ export function followLogoutNatively(doc: Pick<Document, "createElement" | "body
 
 /**
  * QA-ODJAVA: where the page goes when the native follow-up cannot leave it. The session has ended by then.
- * The app's own sign-in page, under the host's basePath.
+ * The public home, where sign-out ends (Daniel 3. 12., as in SignOut.tsx).
  */
-export const SIGNED_OUT_FALLBACK_HREF = "/aplikacija/prijava";
+export const SIGNED_OUT_FALLBACK_HREF = "/";
 
 /**
  * QA-ODJAVA: how long the native follow-up may take before the page leaves on its own. Long enough for a slow
