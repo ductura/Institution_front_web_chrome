@@ -8,6 +8,7 @@ import { useState } from "react";
 import { goToSignIn } from "../../../../../../src/client/api";
 import { browserCheckpointStore, checkReceiptInLog, type LogCheck } from "./log-check";
 import { logCheckText as t } from "./messages.hr";
+import styles from "./ReceiptLogCheck.module.css";
 import { apiLogCall } from "./port";
 
 export type ReceiptLogCheckProps = {
@@ -33,6 +34,12 @@ export function resultLines(result: LogCheck): readonly string[] {
   }
 }
 
+/** The verdict's tone (Daniel 9. 12.): light blue when the receipt holds, red when it does not; other answers stay plain. */
+function toneOf(result: LogCheck): "ok" | "bad" | null {
+  if (result.kind === "verified") return "ok";
+  return result.kind === "problem" ? "bad" : null;
+}
+
 export default function ReceiptLogCheck({ receipt, check = realCheck }: ReceiptLogCheckProps) {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<LogCheck | null>(null);
@@ -47,7 +54,15 @@ export default function ReceiptLogCheck({ receipt, check = realCheck }: ReceiptL
     <StepSection id="sb-log-check" label={t.title} heading>
       <p className="note">{t.lead}</p>
       <div role={result?.kind === "problem" ? "alert" : "status"} data-testid="log-check-result" data-kind={result?.kind ?? ""}>
-        {busy ? <p className="note">{t.busy}</p> : result !== null && resultLines(result).map((line) => <p key={line} className="note">{line}</p>)}
+        {busy ? <p className="note">{t.busy}</p> : result !== null && resultLines(result).map((line, i) => {
+          const tone = i === 0 ? toneOf(result) : null;
+          return tone === null ? <p key={line} className="note">{line}</p> : (
+            <p key={line} className={styles.verdict} data-tone={tone}>
+              <span className={styles.mark} aria-hidden="true">{tone === "ok" ? "✓" : "!"}</span>
+              {line}
+            </p>
+          );
+        })}
       </div>
       <StepActions>
         <Button tone="secondary" busy={busy} busyLabel={t.busyLabel} onClick={() => { if (!busy) void run(); }}>{result === null ? t.run : t.again}</Button>

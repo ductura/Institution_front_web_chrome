@@ -24,6 +24,13 @@ export function statusSummary(status: PublicStatus): string {
   return t.allWorking;
 }
 
+/** The summary's colour (Daniel 9. 12.): light blue when every part works, red when one is down; its words say the same. */
+export function summaryTone(status: PublicStatus): "ok" | "bad" | undefined {
+  const states = COMPONENTS.map((name) => status.components[name]);
+  if (states.includes("ne_radi")) return "bad";
+  return states.every((state) => state === "radi") ? "ok" : undefined;
+}
+
 /**
  * The public status panel (DAN-429). Pure, so each phase renders with
  * renderToStaticMarkup in the unit tests; written with createElement like the
@@ -64,7 +71,7 @@ export default function StatusView({ phase, onRetry }: { phase: StatusPhase; onR
     h(
       "div",
       { className: styles.body },
-      h("p", { className: styles.note, role: "status" }, statusSummary(status)),
+      h("p", { className: styles.note, role: "status", "data-tone": summaryTone(status) }, statusSummary(status)),
       stale ? h("div", { className: styles.stale, role: "alert" }, h("p", null, t.stale), h("p", null, retry)) : null,
       h(
         "ul",

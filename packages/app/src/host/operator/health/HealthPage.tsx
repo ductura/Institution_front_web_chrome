@@ -6,11 +6,22 @@ import { useEffect, useState } from "react";
 import { useHost } from "../../context";
 import { healthMessages as t } from "./messages.hr";
 import { readSystemHealth, type HealthState } from "./read";
-import { healthRows, isDegraded, type HealthRow } from "./view";
+import styles from "./HealthPage.module.css";
+import { healthRows, isDegraded, type HealthRow, type HealthTone } from "./view";
+
+/** The word with its mark, light blue when fine and red when not; the mark is decoration, the word carries the state. */
+function Toned({ tone, children }: { tone: HealthTone; children: string }) {
+  return (
+    <span className={styles.tone} data-tone={tone}>
+      <span className={styles.mark} aria-hidden="true">{tone === "ok" ? "✓" : "!"}</span>
+      {children}
+    </span>
+  );
+}
 
 const columns: DataTableColumn<HealthRow>[] = [
   { id: "label", header: t.measure, cell: (row) => row.label, rowHeader: true },
-  { id: "value", header: t.value, cell: (row) => row.value },
+  { id: "value", header: t.value, cell: (row) => (row.tone ? <Toned tone={row.tone}>{row.value}</Toned> : row.value) },
 ];
 
 /** F4-PM2-R16: the state of the server for the operator. States: loading, error with a retry, not ready, the facts. */
@@ -37,8 +48,8 @@ export default function HealthPage() {
       )}
       {view.kind === "ready" && (
         <>
-          {view.data.notReady !== null && <p role="alert">{view.data.notReady === "draining" ? t.draining : t.notReady}</p>}
-          {view.data.notReady === null && isDegraded(view.data) && <p role="status">{t.states.degraded}</p>}
+          {view.data.notReady !== null && <p role="alert" className={styles.line}><Toned tone="bad">{view.data.notReady === "draining" ? t.draining : t.notReady}</Toned></p>}
+          {view.data.notReady === null && isDegraded(view.data) && <p role="status" className={styles.line}><Toned tone="bad">{t.states.degraded}</Toned></p>}
           <Card title={t.readyTitle} level={2}>
             <DataTable caption={t.table} columns={columns} rows={healthRows(view.data)} rowKey={(row) => row.id} empty={t.unavailable} />
           </Card>
