@@ -3,7 +3,7 @@
 // turns it into a citation. Invented text and invented sources.
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { Editor } from "@tiptap/core";
 import { Schema } from "@tiptap/pm/model";
 import type { Transaction } from "@tiptap/pm/state";
@@ -69,6 +69,9 @@ describe("a hole that asks for a source", () => {
 
 describe("ORIG-VRSTA-WEB: text the hole's actions write keeps no kind of origin", () => {
   const SRC = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  // Destroyed after each test, so focus work Tiptap defers finds the editor gone, not a torn-down document.
+  const made: Editor[] = [];
+  afterEach(() => { for (const editor of made.splice(0)) editor.destroy(); });
   function sheet() {
     const editor = new Editor({
       element: document.createElement("div"), extensions: createEditorExtensionsV2(),
@@ -78,6 +81,7 @@ describe("ORIG-VRSTA-WEB: text the hole's actions write keeps no kind of origin"
         content: [{ type: "paragraph", attrs: { nodeId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb" }, content: [{ type: "text", text: "Tvrdnja [?] bez izvora." }] }],
       },
     });
+    made.push(editor);
     editor.view.updateState(editor.state.reconfigure({ plugins: editor.extensionManager.plugins }));
     const seen: Transaction[] = [];
     editor.on("transaction", ({ transaction }) => { if (transaction.docChanged) seen.push(transaction); });
