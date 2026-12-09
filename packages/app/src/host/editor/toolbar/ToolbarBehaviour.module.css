@@ -100,6 +100,22 @@
   :global([data-student-tools]) > :global([data-counters]) > button { min-width: 44px; min-height: 44px; height: 44px; }
   :global([data-student-tools]) > .wrap .ctx button { min-height: 44px; height: 44px; }
 }
+/* ED-DIZ (alatna traka, Daniel 9. 12.): the bar is one square glass strip, edge to edge (Layout.module.css .tools);
+   the tools sit centred in it, the document tools at the right end. A max width, not a fitted one: the fold
+   measures the row's width, and a row that shrank with each fold would unfold and fold again. */
+@media (min-width: 1051px) {
+  :global([data-student-tools]) { box-sizing: border-box; max-width: 1400px; margin-inline: auto; }
+  :global([data-student-tools]) > :global([data-tool-sep]) { align-self: center; height: 20px; margin-inline: 4px; }
+}
+/* The tools a student reaches for most and could not tell apart by the icon alone carry their word where it fits. */
+@media (min-width: 1400px) {
+  :global(:root[data-editor-look] [data-editor-chrome] [data-student-tools])
+    > :global(:is(button[data-tool="cite"], button[data-tool="comment"], button[data-tool="insert"], [data-tool="insert"] button[aria-haspopup])) {
+    font-size: 12.5px; gap: 6px; padding-inline: 8px 10px;
+  }
+  /* Umetni's word already ends in its own ▾. */
+  :global(:root[data-editor-look] [data-editor-chrome] [data-student-tools]) > :global(button[data-tool="insert"])::after { content: none; }
+}
 .tip {
   position: fixed; z-index: 65; max-width: 240px; padding: 8px 10px; font-size: 13px; line-height: 1.35;
   color: var(--ink); background: var(--glass-fill), var(--glass-raised); border: 1px solid var(--glass-rim); border-radius: var(--radius-card);

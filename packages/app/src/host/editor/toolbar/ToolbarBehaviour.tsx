@@ -234,6 +234,9 @@ function useFold(wrap: RefObject<HTMLDivElement | null>, on: boolean, groups: re
   const [folded, setFolded] = useState<string[]>([]);
   const [width, setWidth] = useState(0);
   const [refits, setRefits] = useState(0);
+  // ED-DIZ (alatna traka): the counters fill in after the fold, so the row can grow a line at the same width. A new
+  // height only looks again (not in the key): starting over would change the height again and never settle.
+  const [, setHeight] = useState(0);
   const onBar = customisableIds(groups).filter((id) => !prefs.off.includes(id));
   const key = `${onBar.join(",")}|${prefs.look}|${prefs.order.join(",")}|${width}|${refits}|${foldRow}`;
   const last = useRef(key);
@@ -272,8 +275,11 @@ function useFold(wrap: RefObject<HTMLDivElement | null>, on: boolean, groups: re
     if (!on) return;
     const measure = () => {
       const el = wrap.current?.closest<HTMLElement>("[data-student-tools]") ?? wrap.current;
-      const w = el ? Math.round(el.getBoundingClientRect().width) : 0;
+      const box = el?.getBoundingClientRect();
+      const w = box ? Math.round(box.width) : 0;
+      const h = box ? Math.round(box.height) : 0;
       setWidth((prev) => (prev === w ? prev : w));
+      setHeight((prev) => (prev === h ? prev : h));
     };
     const refit = () => setRefits((n) => n + 1);
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);

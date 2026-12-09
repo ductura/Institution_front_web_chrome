@@ -15,7 +15,8 @@
 /* INT-13: min-height, not height: a toolbar that wraps on a narrow window grows the row
    instead of hanging over the sheet (axe colour-contrast at 400 px). */
 .tools { position: relative; z-index: 1; isolation: isolate; flex: none; display: flex; align-items: center; gap: 2px; min-height: 44px; padding: 0 10px; overflow: visible; background: var(--glass-fill), var(--glass-bar); border-bottom: 1px solid var(--glass-rim); }
-.tools:has([data-student-tools]) { background: var(--chrome); border-bottom-color: var(--rule-2); }
+/* ED-DIZ (alatna traka, Daniel 9. 12.): the student's bar is one square glass strip, edge to edge, as the landing page's. */
+.tools:has([data-student-tools]) { background: var(--glass-fill), var(--glass-raised); border-bottom-color: var(--glass-rim); box-shadow: var(--glass-sheen); }
 .tools [data-word-export-status] {
   position: absolute;
   inset-block-start: 100%;
