@@ -195,6 +195,12 @@ export function useLocalEditorIfAny(): Editor | null {
   return useContext(LocalDocumentContext)?.editor ?? null;
 }
 
+/** The status bar's word count, for the panels that repeat it; null outside a provider or while the journal is read. */
+export function useLocalWordsIfAny(): number | null {
+  const value = useContext(LocalDocumentContext);
+  return value && value.phase !== "loading" ? value.words : null;
+}
+
 /** The id of the document of this provider, for what the work keeps beside its text (chapter deadlines); "" outside one. */
 export function useLocalDocumentId(): string {
   return useContext(LocalDocumentContext)?.documentId ?? "";
