@@ -318,17 +318,23 @@ export function AssignmentCard({ course, here, onIssued, onRevoked, extra, tasks
       <div className="acts">
         <a className={small} href={link(`/nastavnik/kolegiji/${encodeURIComponent(course.id)}/studenti`)}>{t.studentList}</a>
         {role !== "collaborator" ? <a className={small} href={link(newAssignmentHref(course.id))}>{t.addTask}</a> : null}
-        {role === "holder" && hasTasks
-          ? <button type="button" className={small} aria-haspopup="dialog" onClick={() => setPick("extension")}>{t.extension}</button> : null}
         <a className={small} href={link(courseOverviewPath(course.id))}>{t.overview}</a>
-        {role === "holder" && hasTasks
-          ? <button type="button" className={small} aria-haspopup="dialog" onClick={() => setPick("merlin")}>{t.merlin}</button> : null}
-        {role === "holder" ? <button type="button" className={small} onClick={() => setOpen(true)} aria-label={`${t.newCode}: ${course.name}`}>{t.newCode}</button> : null}
-        {role === "holder" && canRevoke(codeState ?? { kind: "unknown" })
-          ? <button type="button" className={small} aria-haspopup="dialog" onClick={() => { setFailure(null); setRevokeOpen(true); }} aria-label={`${t.revokeCode}: ${course.name}`}>{t.revokeCode}</button> : null}
       </div>
       {tasks ?? <CardTasks course={course} />}
-      {extra ? <div className={styles.extras}>{extra}</div> : null}
+      {/* Daniel 9. 12.: the three daily entries stay in sight; the rest of the course opens on demand. */}
+      <details className={styles.more}>
+        <summary aria-label={`${t.more}, ${course.name}`}>{t.more}</summary>
+        <div className="acts">
+          {role === "holder" && hasTasks
+            ? <button type="button" className={small} aria-haspopup="dialog" onClick={() => setPick("extension")}>{t.extension}</button> : null}
+          {role === "holder" && hasTasks
+            ? <button type="button" className={small} aria-haspopup="dialog" onClick={() => setPick("merlin")}>{t.merlin}</button> : null}
+          {role === "holder" ? <button type="button" className={small} onClick={() => setOpen(true)} aria-label={`${t.newCode}: ${course.name}`}>{t.newCode}</button> : null}
+          {role === "holder" && canRevoke(codeState ?? { kind: "unknown" })
+            ? <button type="button" className={small} aria-haspopup="dialog" onClick={() => { setFailure(null); setRevokeOpen(true); }} aria-label={`${t.revokeCode}: ${course.name}`}>{t.revokeCode}</button> : null}
+        </div>
+        {extra ? <div className={styles.extras}>{extra}</div> : null}
+      </details>
       <Dialog open={open} title={t.dialogTitle} onClose={close} dismissible={!busy}
         error={failure ? t.errors[failure] : undefined}
         actions={<>

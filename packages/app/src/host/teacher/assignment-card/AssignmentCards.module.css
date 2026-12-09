@@ -29,6 +29,27 @@
   justify-content: center;
 }
 
+/* Daniel 9. 12.: the rarer entries of the course (codes, extension, export, settings) under one centred disclosure. */
+.more {
+  display: grid;
+  min-width: 0;
+}
+
+.more > summary {
+  justify-self: center;
+  cursor: pointer;
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+}
+
+.more[open] {
+  gap: var(--space-3);
+}
+
+.more > :global(.acts) {
+  justify-content: center;
+}
+
 .label {
   color: var(--ink-3);
   font-size: var(--fs-sm);

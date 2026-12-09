@@ -52,6 +52,7 @@ export const assignmentCardMessages = {
   submissions: "Predaje",
   // NZ-1: the entries of one assignment (prototype `kolegiji`, taskActs).
   taskActions: "Radnje zadatka",
+  more: "Više za kolegij",
   edit: "Uredi (nova verzija)",
   copy: "Dupliciraj zadatak",
   taskExtension: "Produljenje",
