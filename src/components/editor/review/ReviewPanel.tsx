@@ -15,12 +15,13 @@ import { Button, CheckActionList, Dialog, Select } from "@ductura/ui";
 import { useEditorState, type Editor } from "@tiptap/react";
 import { blockPosition } from "@/editor";
 
-import { runChecks, type Finding } from "./checks";
+import type { Finding } from "./checks";
 import { digestOf } from "./digest";
 import { ignore, kindCounts, kindsOff, readIgnored, restore, splitIgnored, toggleKind, writeIgnored } from "./ignored";
 import { reviewMessagesHr as t } from "./messages.hr";
 import { readReviewDoc } from "./model";
 import { inScope, validScope, WHOLE_WORK, type Scope } from "./scope";
+import { useChecksOf } from "./use-checks";
 import { ACTION_GO, ACTION_IGNORE, digestText, detailOf, rowsOf, scopeLine, summaryLine, type DigestExtras } from "./view";
 
 export type ReviewPanelProps = DigestExtras & {
@@ -48,7 +49,8 @@ export function jumpTo(editor: Editor, finding: Finding): boolean {
 export function ReviewPanel({ editor, documentId, enabledCheckIds, loading = false, question, wordRange }: ReviewPanelProps) {
   const doc = useEditorState({ editor, selector: ({ editor: e }) => (e && !e.isDestroyed ? e.state.doc : null), equalityFn: (a, b) => a === b });
   const model = useMemo(() => (doc ? readReviewDoc(doc) : null), [doc]);
-  const all = useMemo(() => (model ? runChecks(model, enabledCheckIds, { wordRange }) : []), [model, enabledCheckIds, wordRange]);
+  // PERF-12B: made in the checks worker; until its first answer the card shows no findings yet.
+  const all = useChecksOf(model, enabledCheckIds, wordRange, "pregled") ?? [];
   const [scope, setScope] = useState<Scope>(WHOLE_WORK);
   const [marked, setMarked] = useState<string[]>([]);
   const [digestOpen, setDigestOpen] = useState(false);
