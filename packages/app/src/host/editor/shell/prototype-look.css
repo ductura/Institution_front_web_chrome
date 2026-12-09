@@ -469,7 +469,8 @@
   :root[data-editor-look] .outline__head > button.outline__mini { inline-size: 36px; block-size: 36px; }
 }
 
-/* ED-PROTO-JEDNAKO (L4): "Traži naslov" and its chips (`.rtools`, `.rtools .in`, `.rchips .chip`). */
+/* ED-PROTO-JEDNAKO (L4): "Traži naslov" and its chips (`.rtools`, `.rtools .in`, `.rchips .chip`).
+   ED-DIZ (panel): the chips are rectangles with the panel buttons' small corners, not pills. */
 :root[data-editor-look] [data-rail-tools] { margin: 0 4px 8px; }
 :root[data-editor-look] [data-rail-tools] > input {
   display: inline-block; inline-size: 100%; block-size: 30px; min-block-size: 0; box-sizing: border-box; padding: 0 8px; font-size: 12.5px; color: var(--ink);
@@ -478,7 +479,7 @@
 :root[data-editor-look] [data-rail-tools] > div { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
 :root[data-editor-look] [data-rail-tools] [data-chip] {
   inline-size: auto; min-inline-size: 0; min-block-size: 0; block-size: auto; padding: 1px 8px; font-size: 11.5px; font-weight: 400; line-height: inherit; color: var(--ink-2);
-  background: transparent; border: 1px solid var(--rule-2); border-radius: 999px; box-shadow: none; cursor: pointer; min-block-size: 24px;
+  background: transparent; border: 1px solid var(--rule-2); border-radius: var(--radius-sm); box-shadow: none; cursor: pointer; min-block-size: 24px;
 }
 :root[data-editor-look] [data-rail-tools] [data-chip]:hover { background: var(--hover); color: var(--ink); }
 @media (pointer: coarse) {
