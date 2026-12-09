@@ -1,0 +1,62 @@
+import type { RefusedReason } from "./read";
+import type { RunOutcome, ToolId } from "./contract";
+
+/** Interface text of "Alati za dijagnostiku i popravak" (MI-ALATI-WEB). No person is named; only IDs and technical codes. */
+export const toolsMessages = {
+  title: "Alati za dijagnostiku i popravak",
+  lead: "Provjereni postupci za dijagnostiku i popravak. Prije svake radnje tražimo potvrdu, a svaka se radnja upisuje u dnevnik radnji. Prikazuju se samo oznake i tehnički podaci.",
+  listTitle: "Alati",
+  loading: "Učitavanje alata…",
+  unavailable: "Popis alata trenutačno nije moguće učitati. Pokušajte ponovno.",
+  notOffered: "Poslužitelj još ne nudi alate za dijagnostiku i popravak. Kad ih ponudi, pojavit će se ovdje.",
+  forbidden: "Ovaj račun nema pravo pokretati alate za dijagnostiku i popravak.",
+  empty: "Poslužitelj trenutačno ne nudi nijedan alat.",
+  retry: "Pokušaj ponovno",
+  changesState: "Mijenja stanje sustava",
+  readOnly: "Samo provjerava, ništa ne mijenja",
+  jobId: "Oznaka posla",
+  jobIdHint: "Oznaka zaglavljenog posla, npr. 3f2b9c1e-0a4d-4e7b-9c55-1d2e3f4a5b6c.",
+  jobIdInvalid: "Upišite oznaku posla u obliku 3f2b9c1e-0a4d-4e7b-9c55-1d2e3f4a5b6c.",
+  tools: {
+    connection_check: {
+      name: "Provjera veze",
+      what: "Provjerava odgovaraju li baza, pohrana i red poslova te koliko dugo traje odgovor.",
+      run: "Provjeri vezu",
+    },
+    restart_stuck_job: {
+      name: "Ponovno pokretanje zaglavljenog posla",
+      what: "Zaustavlja posao koji ne napreduje i stavlja ga ponovno u red. Podaci posla ostaju isti.",
+      run: "Ponovno pokreni posao",
+    },
+    clear_cache: {
+      name: "Čišćenje predmemorije",
+      what: "Briše privremene kopije odgovora na poslužitelju. Radovi i zapisi na poslužitelju se ne diraju.",
+      run: "Očisti predmemoriju",
+    },
+  } satisfies Record<ToolId, { name: string; what: string; run: string }>,
+  confirmTitle: (name: string) => `Pokrenuti alat „${name}”?`,
+  confirmTarget: (jobId: string) => `Posao: ${jobId}`,
+  confirmLog: "Radnja se upisuje u dnevnik radnji s vašom ulogom i vremenom.",
+  confirmChanges: "Ova radnja mijenja stanje sustava.",
+  cancel: "Odustani",
+  running: "Radnja je u tijeku…",
+  refused: {
+    forbidden: "Ovaj račun nema pravo pokrenuti taj alat.",
+    not_found: "Alat ili posao s tom oznakom ne postoji.",
+    busy: "Taj alat već radi. Pričekajte da završi pa pokušajte ponovno.",
+    invalid_target: "Poslužitelj ne prihvaća tu oznaku posla.",
+    not_offered: "Poslužitelj još ne nudi taj alat.",
+  } satisfies Record<RefusedReason, string>,
+  unconfirmed: "Poslužitelj nije potvrdio radnju, pa je ne prikazujemo kao izvršenu. Provjerite dnevnik radnji ili pokušajte ponovno.",
+  resultTitle: "Zadnji rezultat",
+  outcome: "Ishod",
+  outcomes: { done: "izvršeno", nothing_to_do: "nije bilo potrebe", failed: "nije uspjelo" } satisfies Record<RunOutcome, string>,
+  code: "Tehnički kod",
+  noCode: "nema",
+  started: "Početak",
+  finished: "Kraj",
+  runId: "Oznaka radnje",
+  target: "Posao",
+  logEntry: "Upis u dnevnik radnji",
+  openLog: "Otvori dnevnik radnji",
+} as const;
