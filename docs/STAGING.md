@@ -71,6 +71,7 @@ Varijable koje se na ovom frontu **ne** postavljaju: `OIDC_ISSUER` čita samo st
 3. Upisati varijable iz §3 (Environment: Preview ili Production, ovisno o tome što je „staging”): barem `INSTITUTION_SERVER_URL` i `DUCTURA_EDGE_IP_KEY`; `NEXT_PUBLIC_*` nakon izmjene traže novi build.
 4. Na serveru staginga postaviti `APP_ORIGIN` i povratnu adresu odjave na adresu ovog deploya (korijen `/` vodi na `/aplikacija`), te isti `DUCTURA_EDGE_IP_KEY`.
 5. Provjera nakon deploya: `/aplikacija` se otvara, `/` preusmjerava, `/aplikacija/stanje` čita `platform.status.get`, `/aplikacija/prijava` vodi na AAI@EduHr, a sigurnosna zaglavlja iz `next.config.ts` stižu.
+6. Smoke nakon deploya (STG-SMOKE): u Actions pokreni **Staging smoke** (samo ručno, `workflow_dispatch`). Adresa staginga dolazi iz inputa `staging_url` ili repo varijable `STAGING_URL` (Settings → Variables, samo https podrijetlo; produkcijska domena se odbija). Tajna nije potrebna: lažni pružatelj staginga ima samo izmišljene `demo-*` račune bez lozinke. Smoke provjerava `/api/v1/health` i `/api/v1/ready` kroz WEB, `/aplikacija/stanje` te prijavu i glavne stranice za `demo-student`, `demo-teacher` i `demo-operater`, bez grešaka u konzoli. Samo čita: čuvar u pregledniku zaustavlja svaki zahtjev koji piše, osim gumba računa na stranici pružatelja, i tada test pada. Ne čuva tragove, snimke ni artefakte. Zaštita deploya u Vercelu mora biti isključena, inače pada već na zaslonu prijave.
 
 ## 5. Otvoreno
 
