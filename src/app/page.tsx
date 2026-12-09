@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 
 import { homeHref } from "@/components/shell/nav";
 import { readShellAccess } from "@/components/shell/shell-read";
+import SignOutNotice from "@/components/shell/SignOutNotice";
 import { messagesHr as t } from "@/lib/i18n/messages.hr";
 
 export const dynamic = "force-dynamic";
@@ -15,6 +16,7 @@ export default async function HomePage() {
   if (access.kind === "noRole") redirect("/prijava");
   return (
     <main id="sadrzaj" className="page">
+      <SignOutNotice />
       <p>{t.landing.eyebrow}</p>
       <h1>
         {t.landing.title} {t.landing.titleAccent}
