@@ -15,6 +15,7 @@ import { thesisOverviewMessages } from "../admin/thesis-overview/messages.hr";
 import { workTemplateMessages } from "../admin/work-template/messages.hr";
 import { assignGroupTeacher, createCourseGroup, groupName, MAX_GROUP_NAME, type GroupOutcome } from "./groups";
 import { courseGroupMessages as g, institutionHostMessages as h, newCourseMessages as nc } from "./messages.hr";
+import styles from "./InstitutionPanels.module.css";
 import { NewCourseCard, NextYearDialog } from "./NewCourse";
 import { nextYearFields, type NewCourseFields } from "./new-course";
 import {
@@ -393,23 +394,29 @@ export function CoursesPanel({ here }: { here?: string } = {}) {
           <Tag>{count(course.students, t.enrolled)}</Tag>
           <KeyValueList items={[
             { id: "holder", label: t.holder, value: course.holder === null ? t.noHolder : displayName(course.holder.name, unnamed) },
-            { id: "team", label: t.team, value: course.team.length === 0 ? t.noTeam : names(course.team) },
           ]} />
           <Button tone="secondary" size="small" onClick={() => {
             const fields = nextYearFields(course, year);
             if (fields !== null) setNext({ name: course.name, fields });
           }}>{nc.nextYear.action}</Button>
-          <StudentActions />
-          {course.groups.length === 0 ? <Notice>{t.noGroups}</Notice> : course.groups.map((group) => (
-            <section key={group.groupId} aria-label={group.name}>
-              <h3>{group.name}</h3>
-              {group.teachers.length === 0
-                ? <Notice tone="warn">{t.noTeacher}. {t.noTeacherNote}</Notice>
-                : <p>{group.teachers.length === 1 ? t.groupTeacher.one : t.groupTeacher.many}: {names(group.teachers)}</p>}
-              <p>{count(group.students, t.students)}</p>
-            </section>
-          ))}
-          <GroupTools course={course} teachers={teachers} unnamed={unnamed} report={report} />
+          {/* Daniel 9. 12.: a compact card; the team, the groups and their tools open under it. */}
+          <details className={styles.more}>
+            <summary aria-label={`${h.courseMore}, ${course.name}`}>{h.courseMore}</summary>
+            <KeyValueList items={[
+              { id: "team", label: t.team, value: course.team.length === 0 ? t.noTeam : names(course.team) },
+            ]} />
+            <StudentActions />
+            {course.groups.length === 0 ? <Notice>{t.noGroups}</Notice> : course.groups.map((group) => (
+              <section key={group.groupId} aria-label={group.name}>
+                <h3>{group.name}</h3>
+                {group.teachers.length === 0
+                  ? <Notice tone="warn">{t.noTeacher}. {t.noTeacherNote}</Notice>
+                  : <p>{group.teachers.length === 1 ? t.groupTeacher.one : t.groupTeacher.many}: {names(group.teachers)}</p>}
+                <p>{count(group.students, t.students)}</p>
+              </section>
+            ))}
+            <GroupTools course={course} teachers={teachers} unnamed={unnamed} report={report} />
+          </details>
         </Card>
       ))}
       {tools}

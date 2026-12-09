@@ -1,0 +1,16 @@
+/* Daniel 9. 12.: a course card of the institution stays compact; its team, groups and their tools open under one line. */
+.more {
+  display: grid;
+  min-width: 0;
+}
+
+.more > summary {
+  justify-self: start;
+  cursor: pointer;
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+}
+
+.more[open] {
+  gap: var(--space-3);
+}
