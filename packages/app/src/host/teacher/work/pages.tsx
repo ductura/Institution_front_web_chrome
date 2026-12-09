@@ -237,7 +237,7 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
             : <>
               {view.connection === "retrying" && view.document === null && <p role="alert">{workText.liveUnavailable}</p>}
               {elementsState.unavailable && <p role="status">{textElementsMessages.unavailable}</p>}
-              <LiveText view={view} marks={openMarks(placed)} textRef={textRef} onSelect={select}
+              <LiveText view={view} marks={openMarks(placed)} textRef={textRef} onSelect={select} showAge
                 renderText={(document, marks) => <ReadOnlySheetText document={document} marks={marks}
                   onRange={(range) => setDraft(anchorForSelection(document, range.nodeId, range.start, range.end))} />} />
             </>}
@@ -258,8 +258,8 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
               elements={shownElements} gaps={summary.outcome?.kind === "ok" ? summary.outcome.summary.gaps.items.length : null} />
             <WorkMentorSections documentId={documentId} role="teacher" current={current}
               mayEditDue={!view.submitted && (view.document !== null || view.empty)} />
-            {/* PM2-R04 (M6.4): direct edits; the setting is read from the server, writing waits for a route (TODO(ugovor)). */}
-            <TeacherDirectEdit key={`direct:${documentId}`} assignmentId={documentId} port={editPort} segments={[]} writable={TEACHER_EDIT_WRITABLE} />
+            {/* PM2-R04 (M6.4): direct edits. Hidden while the server has no write route (TEACHER_EDIT_WRITABLE=false, TODO(ugovor)): a dead area is not shown. */}
+            {TEACHER_EDIT_WRITABLE ? <TeacherDirectEdit key={`direct:${documentId}`} assignmentId={documentId} port={editPort} segments={[]} writable /> : null}
             <TeacherComments documentId={documentId} outcome={comments.outcome} placed={placed}
               nodeOrder={view.document ? commentBlocks(view.document) : []} current={current} readOnly={view.document === null}
               draft={placeAnchor(view.document, draft) ? draft : null} revision={revision} insert={insertion}
