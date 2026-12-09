@@ -213,7 +213,8 @@ export function ReplayPlayerView({ player }: { player: Player }) {
         ? t.historyTitleDeleted : fill(t.historyTitle, { k: shownOrdinal })),
       rows.length === 0 ? h("p", { className: styles.meta }, t.historyNone) : h(
         "div",
-        { className: styles.tableWrap },
+        // Scrolls sideways on a narrow screen, so it takes keyboard focus (WCAG 2.1.1).
+        { className: styles.tableWrap, tabIndex: 0, role: "region", "aria-labelledby": "replay-history" },
         h("table", { className: styles.table },
           h("thead", null, h("tr", null,
             h("th", { scope: "col" }, t.historyVersion), h("th", { scope: "col" }, t.historyReplaced),

@@ -50,7 +50,8 @@ test("teacher selects a course and sees publication only after the API confirms 
   });
 
   await page.goto(newPath);
-  await page.getByRole("link", { name: new RegExp(course.name) }).click();
+  await page.getByRole("radio", { name: new RegExp(course.name) }).check();
+  await page.getByRole("button", { name: wizard.next, exact: true }).click();
   await expect(page).toHaveURL(`${newPath}?kolegij=${course.id}`);
   await page.getByLabel("Naslov zadatka", { exact: true }).fill("Izmišljeni novi zadatak");
   await page.getByLabel("Otvaranje", { exact: true }).fill("10. 1. 2027. 10:00");
@@ -89,7 +90,7 @@ test("course read failure is visible and retry loads the course list", async ({ 
   await page.goto(newPath);
   await expect(page.getByRole("alert").filter({ hasText: existingCourse.unavailable })).toBeVisible();
   await page.getByRole("button", { name: messagesHr.teacherCourses.retry }).click();
-  await expect(page.getByRole("link", { name: new RegExp(course.name) })).toBeVisible();
+  await expect(page.getByRole("radio", { name: new RegExp(course.name) })).toBeVisible();
 });
 
 test("teacher publishes the next version and the return link stays in the Chrome host", async ({ page }) => {
