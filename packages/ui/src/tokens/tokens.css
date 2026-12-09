@@ -58,9 +58,10 @@
 }
 
 /*
- * The writing surface shows the caret, which is its focus indicator: no frame
- * around the text while typing.
+ * The writing surface keeps a visible focus too: the same thin neutral line,
+ * never a gold frame.
  */
 .editor-surface .ProseMirror:focus-visible {
-  outline: none;
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
 }
