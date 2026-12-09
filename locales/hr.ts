@@ -1957,7 +1957,6 @@ export const hr = {
     recorded: {
       heading: "Što se bilježi",
       changes: "Promjene teksta u dokumentu, da se vidi kako je rad nastajao.",
-      changesConditional: "Prikaz slovo po slovo: uvjetno, pravno mišljenje prije pilota",
       sources:
         "Izvor svake promjene: pisanje, umetanje iz drugog dokumenta ili prijedlog AI pomoćnika.",
       versions: "Verzije koje ste poslali mentoru ili predali.",
