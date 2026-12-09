@@ -1,22 +1,22 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Button, Card, DataTable, Fingerprint, Select } from "@ductura/ui";
+import { Button, Card, Fingerprint, Select, TaskCard, TaskCardList } from "@ductura/ui";
 
 import { newRequestKey, packageView } from "../../../../../../src/client/merlin-export.ts";
 import { messagesHr } from "../../../../../../src/lib/i18n/messages.hr.ts";
+import { leafOf } from "../../student/home/taskCard";
 import { MerlinCompatibility } from "./MerlinCompatibility";
 import { merlinMessages as text } from "./messages.hr";
 import styles from "./merlin.module.css";
 import {
-  COLUMN_HEADERS, POLL_MS, canDownload, choiceLabel, hasSubmitted, reasonLines, rowCells, statusLines,
+  POLL_MS, canDownload, choiceLabel, hasSubmitted, reasonLines, rowCells, statusLines,
   type ExportStatus, type MerlinData, type MerlinPackage, type MerlinPort,
 } from "./model";
 
-const IDS = ["familyName", "givenName", "submitted", "submittedMinute", "afterDeadline", "fileName", "pdfSha256", "docxSha256"] as const;
 /**
- * N-18 "Izvoz za Merlin" (WEB-2163): the CSV preview with the eight columns of the prototype, the card
- * "Otisci", the package prepared under a request key (a repeated request is the same package), a
+ * N-18 "Izvoz za Merlin" (WEB-2163): the CSV preview as one card per student (name, time of submission, file name in the
+ * zip; the fingerprints stay in the CSV and the package, not on screen), the package prepared under a request key (a repeated request is the same package), a
  * downloadable package only while ready and before its expiry (C-16), the server's fingerprint as it is.
  * Read-only for a collaborator is the server's rule; this screen only asks and shows.
  */
@@ -94,7 +94,7 @@ export default function Merlin({ assignmentId, data, port, onChoose, focusChoose
   const said = statusLines(status);
   const preparing = busy || status.kind === "pending" || (status.kind === "view" && status.view.kind === "priprema");
   const ended = status.kind === "view" && status.view.kind !== "priprema";
-  const rows = data.rows.map((row, i) => ({ key: String(i), cells: rowCells(row) }));
+  const rows = data.rows.map((row, i) => ({ key: String(i), row, cells: rowCells(row) }));
   const options = data.assignments === null ? [] : data.assignments.map((a) => ({ value: a.id, label: choiceLabel(a, now()) }));
   const selectField = options.some((option) => option.value === assignmentId) ? (
     <div ref={selectBox} style={{ maxWidth: 420 }}>
@@ -136,21 +136,18 @@ export default function Merlin({ assignmentId, data, port, onChoose, focusChoose
       )}
       <Card level={2} title={text.rosterTitle}>
         {rows.length === 0 ? <p className="note">{text.rosterEmpty}</p> : (
-          <DataTable caption={text.rosterCaption} rows={rows} rowKey={(r) => r.key} empty={text.rosterEmpty}
-            columns={IDS.map((id, i) => ({
-              id, header: COLUMN_HEADERS[i] ?? id, rowHeader: i === 0,
-              cell: (r: (typeof rows)[number]) => {
-                const value = r.cells[i] ?? text.none;
-                return i >= 5 ? <span className={styles.hash}>{value}</span> : value;
-              },
-            }))} />
+          <div className={styles.cards}>
+            <TaskCardList label={text.rosterCaption}>
+              {rows.map(({ key, row, cells }, i) => (
+                <TaskCard key={key} as="li" slot={i % 6} title={row.givenName === null ? cells[0] : `${cells[0]} ${cells[1]}`}
+                  leaf={row.submittedMinute === null ? null : leafOf(row.submittedMinute, row.submitted && row.afterDeadline ? "late" : undefined)}
+                  meta={row.submitted ? text.submittedAt(cells[3] ?? text.none, row.afterDeadline === true) : text.notSubmitted}
+                  foot={row.submitted ? <span className={styles.file}>{text.fileLine(cells[5] ?? text.none)}</span> : undefined} />
+              ))}
+            </TaskCardList>
+          </div>
         )}
         <p className="meta">{text.rosterNote}</p>
-      </Card>
-      <Card level={2} title={text.fingerprintsTitle}>
-        <p className="note">{text.fingerprintsNote}</p>
-        <p className="note">{text.fingerprintsMeaning}</p>
-        <p className="meta">{text.trail}</p>
       </Card>
       {data.extensionReasons.length > 0 ? (
         <Card level={2} title={text.reasonsTitle}>
@@ -158,10 +155,13 @@ export default function Merlin({ assignmentId, data, port, onChoose, focusChoose
           <p>{text.reasonsNote}</p>
         </Card>
       ) : null}
-      <p className="meta" data-testid="merlin-personal-data">{text.personalData}</p>
-      <div className="acts">
-        <Button onClick={prepare} busy={preparing}>{ended ? text.prepareAgain : text.prepare}</Button>
-        <Button tone="secondary" onClick={() => port.leaveFor(port.csvPath(assignmentId))}>{text.csv}</Button>
+      <div className={styles.package}>
+        <div className={`acts ${styles.acts}`}>
+          <Button onClick={prepare} busy={preparing}>{ended ? text.prepareAgain : text.prepare}</Button>
+          <Button tone="secondary" onClick={() => port.leaveFor(port.csvPath(assignmentId))}>{text.csv}</Button>
+        </div>
+        <p className="meta" data-testid="merlin-personal-data">{text.personalData}</p>
+        <p className="meta">{text.trail}</p>
       </div>
       <MerlinCompatibility key={assignmentId} />
     </>

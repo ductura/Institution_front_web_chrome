@@ -42,8 +42,8 @@ test("nastavnik s kartice prenosi zadatke i otvara popis potvrđenih kopija", as
   await expect(target.locator("option", { hasText: "Izvorni kolegij" })).toHaveCount(0);
   await target.selectOption(targetCourseId);
   await expect(page.getByRole("spinbutton", { name: "Pomak rokova u danima" })).toHaveValue("364");
-  const preview = page.getByRole("table", { name: "Pregled rokova" });
-  await expect(preview.getByRole("row")).toHaveCount(tasks.length + 1);
+  const preview = page.getByRole("list", { name: "Pregled rokova" });
+  await expect(preview.getByRole("listitem")).toHaveCount(tasks.length);
   await expect(preview.getByText("27. ožujka 2027. u 16:15").first()).toBeVisible();
   const report = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
   expect(report.violations.filter((v) => BLOCKING.includes(v.impact ?? ""))).toEqual([]);

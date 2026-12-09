@@ -2,6 +2,7 @@ export const compatMessages = {
   title: "Povratne datoteke za Merlin",
   intro: "U Merlinu otvorite isti zadatak i preuzmite predaje u mapama. Ovdje odaberite taj ZIP i izričito pridružite datoteke povratnih informacija sudionicima. Ne šaljemo datoteke na poslužitelj.",
   scope: "Za pojedinačne predaje s imenima; bez skupnih ili anonimnih predaja. Ocjenu i službenu predaju ne mijenjamo.",
+  more: "Za koje predaje i što s ocjenom",
   template: "Izvorni ZIP predaja iz Merlina",
   participant: "Sudionik iz izvornog ZIP-a",
   choose: "Odaberite sudionika",

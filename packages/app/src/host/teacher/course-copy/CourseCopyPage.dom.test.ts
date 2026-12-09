@@ -50,8 +50,9 @@ describe("course transfer form", () => {
   it("shows old and shifted dates, then the server-confirmed copy link", async () => {
     const { host, copy, submit } = await open();
     expect(host.querySelector("input")?.value).toBe("364");
-    expect(host.querySelector("tbody")?.textContent).toContain("28. ožujka 2026. u 16:15");
-    expect(host.querySelector("tbody")?.textContent).toContain("27. ožujka 2027. u 16:15");
+    const preview = host.querySelector(`ul[aria-label='${t.preview}']`);
+    expect(preview?.textContent).toContain("28. ožujka 2026. u 16:15");
+    expect(preview?.textContent).toContain("27. ožujka 2027. u 16:15");
     copy.mockResolvedValue({ kind: "copied", copies: [{ sourceId: "a1", id: "novi-a1" }] });
     await submit();
     expect(host.querySelector("[role=status]")?.textContent).toBe(t.confirmed);

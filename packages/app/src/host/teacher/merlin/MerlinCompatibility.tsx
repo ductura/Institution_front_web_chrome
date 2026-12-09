@@ -71,8 +71,11 @@ export function MerlinCompatibility() {
   return (
     <Card level={2} title={text.title}>
       <p className="note">{text.intro}</p>
-      <p className="meta">{text.scope}</p>
-      <p className="meta">{text.grade}</p>
+      <details className={styles.more}>
+        <summary>{text.more}</summary>
+        <p className="meta">{text.scope}</p>
+        <p className="meta">{text.grade}</p>
+      </details>
       <TextField label={text.template} type="file" accept=".zip,application/zip" disabled={busy}
         onChange={event => { const selected = event.currentTarget.files?.[0]; event.currentTarget.value = ""; void loadTemplate(selected); }} />
       {destinations.length > 0 && <>

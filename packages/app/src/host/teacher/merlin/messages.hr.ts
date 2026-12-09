@@ -20,7 +20,8 @@ export const merlinMessages = {
   rosterTitle: "Popis (CSV)",
   rosterCaption: "CSV popis",
   rosterNote:
-    "Svi studenti zadatka, po prezimenu; studenti bez predaje imaju „predano: ne”. Naziv datoteke u zipu je isti u CSV-u i u paketu. Stupci „otisak PDF” i „otisak .docx” su otisci PDF i .docx datoteke rada; studenti bez predaje imaju „nema” u oba.",
+    "Svi studenti zadatka, po prezimenu. CSV popis i paket sadrže i otiske PDF i .docx datoteka; otisak pokazuje da datoteka nije mijenjana od predaje, a ne govori ništa o autorstvu.",
+  fileLine: (name: string) => `Datoteka u zipu: ${name}`,
   rosterEmpty: "Zadatak nema upisanih studenata.",
   columns: {
     familyName: "Prezime",
@@ -32,14 +33,12 @@ export const merlinMessages = {
     pdfSha256: "Otisak PDF",
     docxSha256: "Otisak .docx",
   },
+  submittedAt: (time: string, late: boolean) => `Predano ${time}${late ? ", nakon roka" : ""}`,
+  notSubmitted: "Nije predano",
   yes: "da",
   no: "ne",
   none: "nema",
   unnamed: "Ime nije dostupno",
-  fingerprintsTitle: "Otisci",
-  fingerprintsNote:
-    "Otisci pojedinih datoteka nalaze se u CSV popisu i u zasebnoj datoteci u paketu. Na ovom ekranu prikazuje se otisak paketa kad je paket spreman.",
-  fingerprintsMeaning: "Otisak pokazuje da datoteka nije mijenjana od predaje; ne govori ništa o autorstvu.",
   trail: "Priprema i preuzimanje paketa upisuju se u trag.",
   reasonsTitle: "Vaši razlozi produljenja",
   reasonsNote: "Razloge vidite samo Vi; ne nalaze se u CSV-u ni u paketu.",
