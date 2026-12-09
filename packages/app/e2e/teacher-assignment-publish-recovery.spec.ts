@@ -183,7 +183,8 @@ for (const navigation of ["update query", "change recovery ID", "leave the page"
     });
     const recoveryPath = listPath + "?" + recoveryQuery + "#staro";
     await page.goto(recoveryPath);
-    await expect(page.getByText(assignment.title, { exact: true })).toBeVisible();
+    // The home lists compact course cards (Daniel 9. 12.): the task shows as its course's next deadline.
+    await expect(page.getByText("Sljedeći rok: " + assignment.title, { exact: true })).toBeVisible();
 
     const check = page.getByRole("button", { name: facts.check, exact: true });
     const response = page.waitForResponse((response) => new URL(response.url()).pathname === coursesPath);

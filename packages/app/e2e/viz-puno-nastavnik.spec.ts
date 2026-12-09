@@ -32,8 +32,11 @@ for (const width of [390, 1280]) {
     test(`NZ-18: the course card names the role and the students, and opens the submitted work (${width} px, ${theme})`, async ({ page }, info) => {
       await page.setViewportSize({ width, height: 900 });
       await teacher(page);
+      // Daniel 9. 12.: "Moji kolegiji" lists compact cards; the course's own page holds its role, code and tasks.
       await page.goto("/aplikacija/nastavnik");
       await setTheme(page, theme);
+      await main(page).getByRole("link", { name: /^Otvori kolegij: / }).first().click();
+      await expect(page).toHaveURL(/\/nastavnik\/kolegiji\/[^/]+$/);
       await expect(main(page).getByText("nositelj (Vi)").first()).toBeVisible();
       await expect(main(page).getByText("Vrijedi do 31. 12. 2026. u 23:59.").first()).toBeVisible();
       // Daniel 8. 12.: each assignment is a task card; its facts and entries open in place behind the chevron, by keyboard.

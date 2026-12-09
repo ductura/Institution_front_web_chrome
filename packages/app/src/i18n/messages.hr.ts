@@ -63,6 +63,7 @@ export const pageLabelsHr = {
   assignmentSubmissions: "Predaje zadatka",
   courseStudents: "Popis studenata",
   studentCourse: "Kolegij",
+  teacherCourse: "Kolegij",
   groupOverview: "Pregled grupe",
   commentBankPage: "Banka komentara",
   courseCopy: "Prijenos zadataka",

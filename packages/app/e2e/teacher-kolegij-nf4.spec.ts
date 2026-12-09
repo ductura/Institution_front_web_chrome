@@ -132,6 +132,14 @@ async function axe(page: Page) {
   return results.violations.filter((v) => BLOCKING.includes(v.impact ?? "")).map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`);
 }
 
+/** The course page (Daniel 9. 12.); the rest of the course sits behind "Više za kolegij" and is opened by openMore. */
+async function openCourse(page: Page) {
+  await page.goto(`/aplikacija/nastavnik/kolegiji/${K1}`);
+}
+async function openMore(page: Page) {
+  await page.getByText("Više za kolegij", { exact: true }).click();
+}
+
 const shown = (page: Page) => page.getByTestId("n04-student").locator(".title");
 
 for (const width of [320, 390, 1280]) {
@@ -143,7 +151,8 @@ for (const width of [320, 390, 1280]) {
       ...COURSE,
       assignments: COURSE.assignments.map((task) => task.id === A2 ? { ...task, title: longTitle } : task),
     }] })));
-    await page.goto("/aplikacija/nastavnik");
+    await openCourse(page);
+    await openMore(page);
 
     for (const [label, name, suffix] of [
       ["Produljenje roka…", "Produljenje roka", "produljenje"],
@@ -216,9 +225,10 @@ test("NZ-11: the roster filters by state, orders by surname or by state and coun
 test("NZ-13: the holder sees the code's deadline, revokes it and issues a new one shown once, by keyboard", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   const calls = await teacher(page);
-  await page.goto("/aplikacija/nastavnik");
+  await openCourse(page);
   const card = page.getByRole("region", { name: COURSE_NAME });
   await expect(card).toContainText("Vrijedi do 1. 12. 2099. u 23:59.");
+  await openMore(page);
   const revoke = card.getByRole("button", { name: `Opozovi kod: ${COURSE_NAME}` });
   await revoke.focus();
   await page.keyboard.press("Enter");
@@ -258,7 +268,8 @@ test("NZ-13: the holder sees the code's deadline, revokes it and issues a new on
 
 test("NZ-13: a collaborator is told who issues the code and the state is not read", async ({ page }) => {
   const calls = await teacher(page, { role: "assistant" });
-  await page.goto("/aplikacija/nastavnik");
+  await openCourse(page);
+  await openMore(page);
   const card = page.getByRole("region", { name: COURSE_NAME });
   await expect(card).toContainText("Izdaje nositelj kolegija.");
   await expect(card.getByRole("button", { name: /Novi kod za upis|Opozovi kod/ })).toHaveCount(0);
@@ -267,7 +278,8 @@ test("NZ-13: a collaborator is told who issues the code and the state is not rea
 
 test("NZ-14: the card leads to the roles and the teaching team, and the holder adds an assistant", async ({ page }) => {
   const calls = await teacher(page);
-  await page.goto("/aplikacija/nastavnik");
+  await openCourse(page);
+  await openMore(page);
   const toggle = page.getByRole("button", { name: `Nastavni tim i grupe, ${COURSE_NAME}` });
   await toggle.focus();
   await page.keyboard.press("Enter");
@@ -290,7 +302,8 @@ test("NZ-14: the card leads to the roles and the teaching team, and the holder a
 
 test("NZ-14: a collaborator sees the role and only the students of the own group", async ({ page }) => {
   await teacher(page, { role: "assistant" });
-  await page.goto("/aplikacija/nastavnik");
+  await openCourse(page);
+  await openMore(page);
   await page.getByRole("button", { name: `Nastavni tim i grupe, ${COURSE_NAME}` }).click();
   const roles = page.getByRole("region", { name: "Uloge na kolegiju" });
   await expect(roles).toContainText("Vaša uloga: suradnik.");
@@ -366,10 +379,11 @@ for (const width of [390, 1280]) {
       expect(await axe(page)).toEqual([]);
       await noScroll();
 
-      await page.goto("/aplikacija/nastavnik");
+      await openCourse(page);
       await setTheme();
       const card = page.getByRole("region", { name: COURSE_NAME });
       await expect(card).toContainText("Vrijedi do 1. 12. 2099. u 23:59.");
+      await openMore(page);
       await page.getByRole("button", { name: `Nastavni tim i grupe, ${COURSE_NAME}` }).click();
       await expect(page.getByRole("region", { name: "Uloge na kolegiju" })).toBeVisible();
       expect(await axe(page)).toEqual([]);

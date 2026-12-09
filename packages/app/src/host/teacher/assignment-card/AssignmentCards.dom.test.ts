@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HostContext, type HostValue } from "../../context";
 import type { TeacherCourse } from "../../../../../../src/components/teacher/teacher-courses-read";
 import { forgetTeamReads } from "../teaching-team/team-read";
-import { AssignmentCards } from "./AssignmentCards";
+import { AssignmentCards, CourseListCards } from "./AssignmentCards";
 import { assignmentCardMessages as t } from "./messages.hr";
 
 HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.setAttribute("open", ""); };
@@ -17,7 +17,7 @@ HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const search = { value: "" };
-vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(search.value) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: () => undefined }), useSearchParams: () => new URLSearchParams(search.value) }));
 const role = { value: "holder" as "holder" | "assistant" | "forbidden" };
 const teamReads = vi.hoisted(() => ({ count: 0 }));
 vi.mock("../../../../../../src/client/teaching-team", () => ({
@@ -227,5 +227,35 @@ describe("N-01 course card entries (NZ-1, NZ-2)", () => {
     expect(button(host, t.extension)).toBeUndefined();
     expect(button(host, t.merlin)).toBeUndefined();
     expect(host.querySelector("dialog")).toBeNull();
+  });
+});
+
+// Daniel 9. 12.: N-01 lists each course as one compact card whose only entry opens the course page.
+describe("N-01 compact course list", () => {
+  let root: Root | undefined;
+  beforeEach(() => {
+    search.value = "";
+    role.value = "holder";
+    forgetTeamReads();
+  });
+  afterEach(() => {
+    act(() => root?.unmount());
+    document.body.innerHTML = "";
+  });
+
+  it("shows the name, the year and the tasks, and one link to the course page", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    await act(async () => {
+      root?.render(h(HostContext.Provider, { value: HOST }, h(CourseListCards, { courses: [COURSE] })));
+    });
+    expect(host.querySelector("h2")?.textContent).toBe("Izmišljeni kolegij");
+    expect(host.textContent).toContain("2026/2027");
+    expect(host.textContent).toContain("2 zadatka");
+    expect(host.textContent).toContain("Kućno kompostiranje");
+    const open = [...host.querySelectorAll("a")].map((a) => [a.textContent, a.getAttribute("href")]);
+    expect(open).toEqual([[t.openCourse, `/aplikacija/nastavnik/kolegiji/${K1}`]]);
+    expect(host.querySelector("button")).toBeNull();
   });
 });

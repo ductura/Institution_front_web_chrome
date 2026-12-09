@@ -201,6 +201,8 @@ export const PAGES: readonly Page[] = [
   { path: "/rad/[assignmentId]/razgovor", label: studentInterviewText.pageTitle, kind: "pending", roles: ["student"] },
   // FUN-NAV-KOLEGIJI-KODOVI: its own page, "Kolegiji i kodovi za upis", with its own current (the item is added to nav.ts later).
   { path: COURSE_CODES_PATH, label: courseCodesMessages.title, kind: "teacherCourseCodes", roles: ["teacher"], current: COURSE_CODES_PATH },
+  // Daniel 9. 12.: the page of one course, opened from its compact card on N-01.
+  { path: "/nastavnik/kolegiji/[courseId]", label: coursePageText.title, kind: "pending", roles: ["teacher"], current: "/nastavnik" },
   // WEB-2143: N-04 "Popis studenata", reached from the course card (N-01).
   { path: "/nastavnik/kolegiji/[courseId]/studenti", label: courseStudentsMessages.title, kind: "pending", roles: ["teacher"], current: "/nastavnik" },
   // FUN-GRUPA-WEB: the teacher's page of one group, reached from the course roster (N-04).

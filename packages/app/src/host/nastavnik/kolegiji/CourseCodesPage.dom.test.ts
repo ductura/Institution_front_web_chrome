@@ -53,7 +53,7 @@ describe("CourseCodesPage", () => {
     const host = await mount(COURSES, ports());
     expect(host.textContent).not.toMatch(/\b[A-Z0-9]{6,}\b/);
     const links = [...host.querySelectorAll("a")].map((a) => a.getAttribute("href"));
-    expect(links).toContain("/aplikacija/nastavnik?kod=k1");
+    expect(links).toContain("/aplikacija/nastavnik/kolegiji/k1?kod=k1");
     expect(links.filter((l) => l?.includes("?kod="))).toHaveLength(1);
     expect(links).toContain("/aplikacija/nastavnik/kolegiji/k2/studenti");
   });

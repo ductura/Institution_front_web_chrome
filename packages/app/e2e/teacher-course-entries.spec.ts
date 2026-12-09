@@ -59,6 +59,14 @@ async function teacher(page: Page, { students = true } = {}) {
   }
 }
 
+/** The course page: the tasks and the entries; the rest of the course sits behind "Više za kolegij". */
+async function openCourse(page: Page) {
+  await page.goto(`/aplikacija/nastavnik/kolegiji/${K1}`);
+}
+async function openMore(page: Page) {
+  await page.getByText("Više za kolegij", { exact: true }).click();
+}
+
 async function axe(page: Page) {
   const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
   return results.violations.filter((v) => BLOCKING.includes(v.impact ?? "")).map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`);
@@ -67,6 +75,9 @@ async function axe(page: Page) {
 test("NZ-1: every assignment of the card leads to its own screens", async ({ page }) => {
   await teacher(page);
   await page.goto("/aplikacija/nastavnik");
+  // Daniel 9. 12.: home has one compact card per course; "Otvori kolegij" leads to the course page with the tasks.
+  await page.getByRole("link", { name: "Otvori kolegij: Izmišljeni kolegij ulaza" }).click();
+  await expect(page).toHaveURL(`/aplikacija/nastavnik/kolegiji/${K1}`);
   // Daniel 8. 12.: "Brz put kroz radove" is the card's one link; the other entries are behind its chevron.
   await expect(page.getByRole("link", { name: "Brz put kroz radove: Izmišljeni esej" })).toHaveAttribute("href", `/aplikacija/nastavnik/brz-put?zadatak=${A2}`);
   await page.getByRole("button", { name: "Pojedinosti zadatka: Izmišljeni esej" }).click();
@@ -78,7 +89,8 @@ test("NZ-1: every assignment of the card leads to its own screens", async ({ pag
 
 test("NZ-2: the extension chooser offers a passed deadline and N-13 says it has passed", async ({ page }) => {
   await teacher(page);
-  await page.goto("/aplikacija/nastavnik");
+  await openCourse(page);
+  await openMore(page);
   // By keyboard: focus the button, open with Enter, choose, go.
   await page.getByRole("button", { name: "Produljenje roka…" }).focus();
   await page.keyboard.press("Enter");
@@ -95,7 +107,8 @@ test("NZ-2: the extension chooser offers a passed deadline and N-13 says it has 
 
 test("NZ-2: the Merlin chooser goes to the export of the chosen assignment", async ({ page }) => {
   await teacher(page);
-  await page.goto("/aplikacija/nastavnik");
+  await openCourse(page);
+  await openMore(page);
   await page.getByRole("button", { name: "Izvoz za Merlin…" }).click();
   const dialog = page.getByRole("dialog", { name: "Izvoz za Merlin" });
   await dialog.getByLabel("Zadatak").selectOption({ label: "Izmišljeni seminar, rok 15. 12. 2099. u 23:59" });
@@ -160,7 +173,7 @@ test("NZ-1: an empty roster's „Izdaj novi kod” opens dk-h on the course card
   await teacher(page, { students: false });
   await page.goto(`/aplikacija/nastavnik/kolegiji/${K1}/studenti`);
   await page.getByRole("link", { name: "Izdaj novi kod" }).click();
-  await expect(page).toHaveURL(`/aplikacija/nastavnik?kod=${K1}`);
+  await expect(page).toHaveURL(`/aplikacija/nastavnik/kolegiji/${K1}?kod=${K1}`);
   await expect(page.getByRole("dialog", { name: "Izdati novi kod za upis?" })).toBeVisible();
 });
 
@@ -209,11 +222,12 @@ for (const width of [390, 1280]) {
     test(`axe: card with the chooser open and the overview, ${width} px, ${theme}`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await teacher(page);
-      await page.goto("/aplikacija/nastavnik");
+      await openCourse(page);
       await page.locator("html").evaluate((html, value) => html.setAttribute("data-theme", value), theme);
       await page.getByRole("button", { name: "Pojedinosti zadatka: Izmišljeni esej" }).click();
       await expect(page.getByRole("group", { name: "Radnje zadatka: Izmišljeni esej" })).toBeVisible();
       expect(await axe(page)).toEqual([]);
+      await openMore(page);
       await page.getByRole("button", { name: "Produljenje roka…" }).click();
       await expect(page.getByRole("dialog", { name: "Produljenje roka" })).toBeVisible();
       expect(await axe(page)).toEqual([]);
