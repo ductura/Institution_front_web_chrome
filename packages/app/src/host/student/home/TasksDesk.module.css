@@ -132,9 +132,9 @@
   border: 1px solid var(--glass-rim);
   border-radius: var(--radius-glass);
   box-shadow: var(--glass-sheen), var(--glass-float);
-  transition: border-color 0.2s var(--ease), transform 0.25s var(--ease), background 0.25s var(--ease), box-shadow 0.25s var(--ease);
+  transition: border-color 0.2s var(--ease), translate 0.25s var(--ease), scale 0.12s var(--ease), background 0.25s var(--ease), box-shadow 0.25s var(--ease);
   /* Daniel 4. 12. (1): the cards rise in one after another as the list appears. */
-  animation: rise 0.5s var(--ease) both;
+  animation: rise 0.26s var(--ease) both;
 }
 /* A lit rim: light at the top left, the course hue at the bottom right. */
 .item::after {
@@ -150,14 +150,18 @@
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }
 /* Daniel 4. 12. (5): under the pointer the card lifts a little and a thin ring in the course hue shows. */
-.item:hover { border-color: var(--rule); transform: translateY(-1px); box-shadow: var(--glass-sheen), var(--glass-float), 0 0 0 1px color-mix(in oklch, var(--kc, var(--accent)) 30%, transparent); }
+.item:hover { border-color: var(--rule); translate: 0 -2px; box-shadow: var(--glass-sheen), var(--glass-float), 0 0 0 1px color-mix(in oklch, var(--kc, var(--accent)) 30%, transparent); }
 
 @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
-.list > .item:nth-child(2) { animation-delay: 60ms; }
-.list > .item:nth-child(3) { animation-delay: 120ms; }
-.list > .item:nth-child(4) { animation-delay: 180ms; }
-.list > .item:nth-child(5) { animation-delay: 240ms; }
-.list > .item:nth-child(n + 6) { animation-delay: 300ms; }
+/* Daniel 9. 12.: 35 ms apart, the first eight only (DIZAJN-PRAVILA §1); a press on the link or chevron sinks the card a touch. */
+.list > .item:nth-child(2) { animation-delay: 35ms; }
+.list > .item:nth-child(3) { animation-delay: 70ms; }
+.list > .item:nth-child(4) { animation-delay: 105ms; }
+.list > .item:nth-child(5) { animation-delay: 140ms; }
+.list > .item:nth-child(6) { animation-delay: 175ms; }
+.list > .item:nth-child(7) { animation-delay: 210ms; }
+.list > .item:nth-child(n + 8) { animation-delay: 245ms; }
+.item:has(.open:active, .more:active) { scale: 0.99; }
 
 /* Submitted: the quietest rows, a softer title in the muted ink (still AA); the link stays the quiet secondary one. */
 .item[data-kind="predano"] .title { font-weight: 400; color: var(--ink-2); }
@@ -210,10 +214,11 @@
 .tools > :not(.more) svg { inline-size: 20px; block-size: 20px; }
 .more { display: inline-grid; place-items: center; inline-size: 36px; block-size: 36px; flex: none; padding: 0; border: 0; border-radius: var(--radius-control); background: none; color: var(--ink-3); cursor: pointer; }
 .more:hover { color: var(--ink); background: var(--hover); }
+.more:active, .open:active { scale: 0.97; }
 .more:focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: 2px; }
 .chev { inline-size: 18px; block-size: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.3s var(--ease); }
 .more[aria-expanded="true"] .chev { transform: rotate(180deg); }
-.details { grid-column: 1 / -1; align-self: start; display: grid; gap: 8px; padding: 12px 4px 4px 64px; border-block-start: 1px solid var(--rule); animation: unfold 0.35s var(--ease) both; }
+.details { grid-column: 1 / -1; align-self: start; display: grid; gap: 8px; padding: 12px 4px 4px 64px; border-block-start: 1px solid var(--rule); animation: unfold 0.24s var(--ease) both; }
 @keyframes unfold { from { opacity: 0; transform: translateY(-6px); } }
 .instructions { margin: 0; max-inline-size: 68ch; font: 400 var(--fs-md)/1.6 var(--ff-display); color: var(--ink); white-space: pre-line; overflow-wrap: anywhere; }
 .dnote { margin: 0; font-size: var(--fs-sm); color: var(--ink-2); }
@@ -229,7 +234,8 @@
 .open[data-tone="secondary"]:hover { filter: none; background: var(--hover); }
 .open[data-tone="secondary"]:hover, .open[data-tone="secondary"]:focus-visible { color: var(--ink); }
 @media (prefers-reduced-motion: no-preference) {
-  .open { transition: filter 0.2s var(--ease), transform 0.2s var(--ease), box-shadow 0.2s var(--ease); }
+  .open { transition: filter 0.2s var(--ease), transform 0.2s var(--ease), scale 0.1s var(--ease), box-shadow 0.2s var(--ease); }
+  .more { transition: scale 0.1s var(--ease); }
   .open:hover { transform: translateY(-1px); box-shadow: 0 6px 16px -6px color-mix(in oklch, var(--gold-2) 70%, transparent); }
   .open[data-tone="secondary"]:hover { box-shadow: 0 6px 14px -8px rgb(0 0 0 / 0.35); }
 }
@@ -250,7 +256,8 @@
 @media (prefers-reduced-motion: reduce) {
   .num, .item { transition: none; }
   .item { animation: none; }
-  .item:hover { transform: none; }
+  .item:hover, .item:has(.open:active, .more:active) { translate: none; scale: none; }
+  .more:active, .open:active { scale: none; }
   .emptyTick { animation: none; stroke-dashoffset: 0; }
   .details, .skelBar { animation: none; }
   .chev, .fill, .open { transition: none; }
