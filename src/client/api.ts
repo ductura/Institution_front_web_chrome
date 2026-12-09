@@ -587,7 +587,10 @@ export async function readSession(options: ApiOptions = {}): Promise<SessionRead
       notePagePerson(null);
       return { kind: "signedOut" };
     }
-    if (res.status === 403) return { kind: "unavailable", noRole: true };
+    if (res.status === 403) {
+      notePagePerson(null);
+      return { kind: "unavailable", noRole: true };
+    }
     if (res.status !== 200 || !res.headers.get("content-type")?.startsWith("application/json")) return { kind: "unavailable" };
     const body: unknown = await res.json();
     // ED-OFFLINE-OTVORI: the person this page was opened for, so a work opened offline is only theirs.
