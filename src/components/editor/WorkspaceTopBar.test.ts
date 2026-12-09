@@ -51,10 +51,11 @@ describe("WorkspaceTopBarView", () => {
 
   it("has one sheet switch that names the sheet shown and is pressed while it is dark (nf2.js headerPaint)", () => {
     // Prototype: "Tamni list" while the sheet is dark (pressed), "Bijeli list" while it is white.
+    // ED-DIZ (gornja traka): a sun or moon icon (hidden from screen readers) before the word, which stays the name.
     const light = bar(true, "light");
-    expect(light).toMatch(new RegExp(`aria-pressed="false"[^>]*>${t.workspace.sheetThemeLight}<`));
+    expect(light).toMatch(new RegExp(`aria-pressed="false"[^>]*><svg[^>]*aria-hidden="true"[\\s\\S]*?</svg><span[^>]*>${t.workspace.sheetThemeLight}</span></button>`));
     const dark = bar(true, "dark");
-    expect(dark).toMatch(new RegExp(`aria-pressed="true"[^>]*>${t.workspace.sheetThemeDark}<`));
+    expect(dark).toMatch(new RegExp(`aria-pressed="true"[^>]*><svg[^>]*aria-hidden="true"[\\s\\S]*?</svg><span[^>]*>${t.workspace.sheetThemeDark}</span></button>`));
     expect(dark.match(/aria-pressed/g)).toHaveLength(1);
   });
 

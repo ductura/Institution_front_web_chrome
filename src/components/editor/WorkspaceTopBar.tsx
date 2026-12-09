@@ -52,9 +52,30 @@ export const TopBarToolsSlot = createContext<ReactNode>(null);
 /** What the shell puts after "Predaja rada": the app's own layout menu (the prototype has no such control). */
 export const TopBarEndSlot = createContext<ReactNode>(null);
 
+/** ED-DIZ (gornja traka): 16 px line icons beside the bar's words; the word stays, the icon is decoration. */
+const ICONS = {
+  history: <><path d="M3.5 8a4.5 4.5 0 1 0 1.3-3.2" /><path d="M3.5 2.5v2.5H6" /><path d="M8 5.5V8l1.8 1.2" /></>,
+  keys: <><rect x="1.75" y="4" width="12.5" height="8" rx="1.5" /><path d="M4.5 6.75h.01M7 6.75h.01M9.5 6.75h.01M12 6.75h.01M5 9.5h6" /></>,
+  sun: <><circle cx="8" cy="8" r="2.75" /><path d="M8 1.75v1.5M8 12.75v1.5M1.75 8h1.5M12.75 8h1.5M3.6 3.6l1 1M11.4 11.4l1 1M3.6 12.4l1-1M11.4 4.6l1-1" /></>,
+  moon: <path d="M13 9.6A5.25 5.25 0 0 1 6.4 3a5.25 5.25 0 1 0 6.6 6.6Z" />,
+} as const;
+
+export type TopBarIcon = keyof typeof ICONS;
+
+function Icon({ name }: { name: TopBarIcon }) {
+  return (
+    <svg className={styles.icon} viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.4"
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">{ICONS[name]}</svg>
+  );
+}
+
 /** The prototype's `.btn.sm.nf2-opt` for the shell's buttons in the bar (hidden up to 1050 px, like the prototype's). */
-export function TopBarButton({ onClick, title, children }: { onClick: () => void; title: string; children: ReactNode }) {
-  return <button type="button" className={`${styles.btn} ${styles.opt}`} title={title} onClick={onClick}>{children}</button>;
+export function TopBarButton({ onClick, title, icon, children }: { onClick: () => void; title: string; icon?: TopBarIcon; children: ReactNode }) {
+  return (
+    <button type="button" className={`${styles.btn} ${styles.opt}${icon ? ` ${styles.iconBtn}` : ""}`} title={title} onClick={onClick}>
+      {icon ? <><Icon name={icon} /><span className={styles.word}>{children}</span></> : children}
+    </button>
+  );
 }
 
 const OFFLINE_NOTE = "radni-prostor-bez-mreze";
@@ -87,27 +108,30 @@ export function WorkspaceTopBarView({
   const end = useContext(TopBarEndSlot);
   return (
     <header className={styles.bar} aria-label={t.workspace.barLabel}>
-      <a className={styles.mark} href={appHref(base, "/zadaci")} title={t.workspace.backToAssignments} aria-label={`Ductura: ${t.workspace.backToAssignments.replace("← ", "")}`}>
-        <DucturaMark className={styles.markIcon} />
-      </a>
-      <span className={styles.crumb}>
-        <b>{title ?? t.workspace.title}</b>
-        {subtitle ? <i>{subtitle}</i> : null}
+      {/* ED-DIZ (gornja traka, Daniel 9. 12.): the mark and the course line on the left, the title in the middle, every
+          control on the right; the view switch sits beside "Predaja rada". */}
+      <span className={styles.lead}>
+        <a className={styles.mark} href={appHref(base, "/zadaci")} title={t.workspace.backToAssignments} aria-label={`Ductura: ${t.workspace.backToAssignments.replace("← ", "")}`}>
+          <DucturaMark className={styles.markIcon} />
+        </a>
+        {subtitle ? <span className={styles.meta} title={subtitle}>{subtitle}</span> : null}
       </span>
-      <span className={styles.grow} />
-      {/* PR-1 (G-1): the shell's switches give way (they scroll) before "Predaja rada" is cut. */}
-      {slot === null ? null : <span className={styles.slot}>{slot}</span>}
-      {/* Prototype nf2.js header(): Povijest, Prečaci, the sheet's colour and "Predaja rada" in one group, 8 px apart. The sheet
-          switch names the sheet that is shown ("Bijeli list" on the white one), as headerPaint() does; pressed is the dark one. */}
+      <span className={styles.title} title={title ?? undefined}>{title ?? t.workspace.title}</span>
+      {/* Prototype nf2.js header(): Povijest, Prečaci, the sheet's colour and "Predaja rada", 8 px apart. The sheet switch names
+          the sheet that is shown ("Bijeli list" on the white one), as headerPaint() does; pressed is the dark one. */}
       <div className={styles.group}>
-        {tools}
-        <button type="button" className={`${styles.btn} ${styles.opt}`} aria-pressed={!light} title="Prebaci boju lista"
-          onClick={() => onTheme(light ? "dark" : "light")}>
-          {light ? t.workspace.sheetThemeLight : t.workspace.sheetThemeDark}
-        </button>
+        <span className={styles.tools}>
+          {tools}
+          <button type="button" className={`${styles.btn} ${styles.opt} ${styles.iconBtn}`} aria-pressed={!light} title="Prebaci boju lista"
+            onClick={() => onTheme(light ? "dark" : "light")}>
+            <Icon name={light ? "sun" : "moon"} /><span className={styles.word}>{light ? t.workspace.sheetThemeLight : t.workspace.sheetThemeDark}</span>
+          </button>
+        </span>
+        {/* PR-1 (G-1): the shell's switches give way (they scroll) before "Predaja rada" is cut. */}
+        {slot === null ? null : <span className={styles.slot}>{slot}</span>}
         <WorkSubmitEntryView assignmentId={assignmentId} base={base} readOnly={readOnly} inert={inert} online={online} before={before} />
+        {end}
       </div>
-      {end}
     </header>
   );
 }
