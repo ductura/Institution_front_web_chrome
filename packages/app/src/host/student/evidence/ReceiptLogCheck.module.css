@@ -1,0 +1,16 @@
+/* Daniel 9. 12.: a check that holds is light blue, one that does not is red; a mark and the words say it too. */
+.verdict {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0;
+  font-weight: 600;
+}
+
+.verdict[data-tone="ok"] { color: var(--synced); }
+.verdict[data-tone="bad"] { color: var(--error); }
+
+.mark {
+  font-size: 12px;
+  line-height: 1;
+}

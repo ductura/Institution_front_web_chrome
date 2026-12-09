@@ -52,6 +52,13 @@ describe("StatusView", () => {
     expect(html).toContain(t.states.radi);
   });
 
+  // Daniel 9. 12.: the summary is light blue when every part works and red when one is down; its words say the same.
+  it("tones the summary by the worst part, never by colour alone", () => {
+    expect(render({ kind: "filled", status: status(), stale: false })).toMatch(new RegExp(`data-tone="ok"[^>]*>${t.allWorking}`));
+    expect(render({ kind: "filled", status: status({ writing: "ne_radi" }), stale: false })).toMatch(new RegExp(`data-tone="bad"[^>]*>${t.someNotWorking}`));
+    expect(render({ kind: "filled", status: status({ mentorView: "nije_ukljuceno" }), stale: false })).not.toContain("data-tone");
+  });
+
   it("carries nothing but the closed words, the time and the fixed text", () => {
     const html = render({ kind: "filled", status: status(), stale: false });
     expect(html).not.toMatch(/@|https?:|\/api\//);

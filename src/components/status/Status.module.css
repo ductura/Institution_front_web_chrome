@@ -91,6 +91,12 @@
   box-sizing: border-box;
 }
 
+/* Daniel 9. 12.: a state that is fine is light blue, one that is not is red; the word always says it too. */
+.radi { color: var(--synced); }
+.ne_radi { color: var(--error); }
+.note[data-tone="ok"] { color: var(--synced); font-weight: 600; }
+.note[data-tone="bad"] { color: var(--error); font-weight: 600; }
+
 /* Works: filled dot. Down: square. Not enabled: ring. Shape, not colour alone. */
 .radi::before {
   border-radius: 50%;
