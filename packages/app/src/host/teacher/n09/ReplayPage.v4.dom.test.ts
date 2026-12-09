@@ -1,0 +1,119 @@
+// @vitest-environment jsdom
+// REPLAY-V4-WEB: the teacher's and the student's replay page over a work of document v4 (the new editor).
+// Synthetic record: invented filler text only. The record goes through the real reading (loadReplay over
+// the replay route), so the replayer is chosen by the step format of the record, as in the browser.
+import { act, createElement as h } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+
+import { REPLAY_PAGE_FORMAT, type ReplaySession } from "@/client/replay";
+import { buildRecordV4, typeAtV4, V4_START_JCS } from "@/client/replay-record/replay-record-v4.fixture";
+import ReplayView from "@/components/replay/ReplayView";
+import { messagesHr } from "@/lib/i18n/messages.hr";
+
+import ReplayPage from "./ReplayPage";
+import { n09Messages as m } from "./messages.hr";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const DOC = "00000000-0000-4000-8000-000000000004";
+type V4Record = Awaited<ReturnType<typeof buildRecordV4>>;
+let v4: V4Record;
+beforeAll(async () => {
+  // Text typed in two segments (no new paragraph: a split builds nodes through the editor package's own
+  // prosemirror-model, which CI installs apart from src/client; the root replay test covers the split).
+  v4 = await buildRecordV4([[typeAtV4(1, "Izmišljena"), typeAtV4(11, " rečenica.")], [typeAtV4(21, " Druga rečenica.")]]);
+});
+
+// One writing session per segment.
+const SESSIONS: ReplaySession[] = [
+  { number: 1, firstIndex: 0, lastIndex: 0, startedAt: "2026-10-14T09:00:00.000Z", endedAt: "2026-10-14T09:41:00.000Z" },
+  { number: 2, firstIndex: 1, lastIndex: 1, startedAt: "2026-10-15T08:02:00.000Z", endedAt: "2026-10-15T08:30:00.000Z" },
+];
+
+/** The replay route over the v4 record, one segment a page; every other request is not found. */
+function serveV4(sessions: readonly ReplaySession[]) {
+  const replayed: number[] = [];
+  const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    if (!url.endsWith("/api/v1/evidence/replay")) return new Response(JSON.stringify({ error: "not_found" }), { status: 404 });
+    const { documentId, from } = JSON.parse(String(init?.body)) as { documentId: string; from: number };
+    if (documentId !== DOC) return new Response(JSON.stringify({ error: "not_found" }), { status: 404 });
+    replayed.push(from);
+    const segments = v4.segments.slice(from, from + 1);
+    const end = from + segments.length;
+    const page = {
+      replayFormat: REPLAY_PAGE_FORMAT,
+      segmentCount: v4.segments.length,
+      head: v4.head,
+      from,
+      next: end < v4.segments.length ? end : null,
+      startDocument: from === 0 ? V4_START_JCS : null,
+      segments,
+      resumeDocuments: {},
+      ...(from === 0 ? { sessions } : {}),
+    };
+    return new Response(JSON.stringify(page), { status: 200, headers: { "content-type": "application/json" } });
+  });
+  vi.stubGlobal("fetch", fetcher);
+  return replayed;
+}
+
+let root: Root | null = null;
+afterEach(() => {
+  act(() => root?.unmount());
+  root = null;
+  document.body.innerHTML = "";
+  vi.unstubAllGlobals();
+});
+
+async function mount(element: ReturnType<typeof h>): Promise<HTMLElement> {
+  const host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+  act(() => root!.render(element));
+  // Wait until the reading has settled into the player (or failed).
+  await vi.waitFor(() => {
+    const text = host.textContent ?? "";
+    if (text.includes(m.loading) || text.includes(messagesHr.replay.loading)) throw new Error("still loading");
+  });
+  return host;
+}
+
+describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
+  it("teacher: plays the whole v4 work and lists its writing sessions", async () => {
+    const replayed = serveV4(SESSIONS);
+    const host = await mount(h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }));
+    const text = host.textContent ?? "";
+    expect(replayed).toEqual([0, 1]);
+    expect(text).not.toContain(m.error);
+    expect(text).toContain(m.introSessions);
+    expect(text).toContain(m.play);
+    expect(text).toContain("Izmišljena rečenica.");
+    expect(text).toContain("Druga rečenica.");
+    const sessions = host.querySelector("#replay-sessions")!.closest("section")!.textContent!;
+    expect(sessions).toContain("Sesija 1: 14. 10. 2026., oko 41 min");
+    expect(sessions).toContain("Sesija 2: 15. 10. 2026., oko 28 min");
+  });
+
+  it("teacher: a v4 record with no sessions still plays, with the intro of no sessions", async () => {
+    serveV4([]);
+    const host = await mount(h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }));
+    const text = host.textContent ?? "";
+    expect(text).not.toContain(m.error);
+    expect(text).toContain(m.intro);
+    expect(text).toContain("Druga rečenica.");
+    expect(host.querySelector("#replay-sessions")).toBeNull();
+  });
+
+  it("student: their own v4 work plays to the end, never shown as unavailable", async () => {
+    const replayed = serveV4(SESSIONS);
+    const host = await mount(h(ReplayView, { documentId: DOC, session: null, student: true }));
+    const text = host.textContent ?? "";
+    expect(replayed).toEqual([0, 1]);
+    expect(text).not.toContain(messagesHr.replay.unavailable);
+    expect(text).not.toContain(messagesHr.replay.unavailableStudent);
+    expect(text).toContain(messagesHr.replay.purpose);
+    expect(text).toContain("Izmišljena rečenica.");
+    expect(text).toContain("Druga rečenica.");
+  });
+});

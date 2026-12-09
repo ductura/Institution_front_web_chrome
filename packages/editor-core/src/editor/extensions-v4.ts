@@ -48,6 +48,7 @@ import {
   type MarkV4,
   type NodeId,
 } from "../document/document";
+import { createTableView } from "./table-view";
 import { isAllowedTrimmedText } from "../document/document/forbidden";
 import {
   BLOCK_ATOM_FIELDS,
@@ -73,6 +74,8 @@ declare module "@tiptap/core" {
       insertFormula: (tex: string) => ReturnType;
       insertPageBreak: () => ReturnType;
       updateBlockAtom: (fields: Record<string, unknown>) => ReturnType;
+      /** Like `updateBlockAtom` for the atom block at `pos`, without moving the selection (a cell keeps its caret). */
+      updateBlockAtomAt: (pos: number, fields: Record<string, unknown>) => ReturnType;
     };
     inlineFormula: { insertInlineFormula: (tex: string) => ReturnType };
     supSub: { toggleSup: () => ReturnType; toggleSub: () => ReturnType };
@@ -409,7 +412,20 @@ function blockAtom(type: BlockAtomType) {
   });
 }
 
-export const Table = blockAtom("table");
+/** ED-TABLICA-UREDI: the table is edited in its cells (table-view.ts); its stored form is unchanged. */
+export const Table = blockAtom("table").extend({
+  addNodeView() {
+    return createTableView({
+      draw: drawTable,
+      fieldsOf: (attrs) => blockAtomFromAttrs("table", attrs),
+      withRows: (attrs, rows) => {
+        const node = validBlockAtom("table", tidyFields({ ...blockAtomFromAttrs("table", attrs), rows }));
+        return node ? { ...attrs, ...blockAtomToAttrs(node) } : null;
+      },
+      tidy: tidyText,
+    });
+  },
+});
 export const Image = blockAtom("image");
 export const Formula = blockAtom("formula");
 export const PageBreak = blockAtom("pageBreak");
@@ -469,6 +485,17 @@ export const BlockAtomCommands = Extension.create({
           const node = validBlockAtom(type, tidyFields(merged));
           if (!node) return false;
           if (dispatch) tr.setNodeMarkup(selection.from, undefined, { ...selection.node.attrs, ...blockAtomToAttrs(node) });
+          return true;
+        },
+      updateBlockAtomAt:
+        (pos, fields) =>
+        ({ tr, dispatch }) => {
+          const target = tr.doc.nodeAt(pos);
+          if (!target || !isBlockAtomType(target.type.name)) return false;
+          const type = target.type.name as BlockAtomType;
+          const node = validBlockAtom(type, tidyFields({ ...blockAtomFromAttrs(type, target.attrs), ...fields }));
+          if (!node) return false;
+          if (dispatch) tr.setNodeMarkup(pos, undefined, { ...target.attrs, ...blockAtomToAttrs(node) });
           return true;
         },
     };

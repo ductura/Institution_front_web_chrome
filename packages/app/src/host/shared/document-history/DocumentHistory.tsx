@@ -23,7 +23,7 @@ export default function DocumentHistory({ workId, port }: { workId: string; port
 
   return (
     <section aria-label={text.title}>
-      <h2>{text.title}</h2>
+      <h2>{text.importsTitle}</h2>
       {view === null ? <p role="status">{text.loading}</p> : null}
       {view?.kind === "empty" ? <p>{text.empty}</p> : null}
       {view?.kind === "signedOut" ? <p role="alert">{text.signedOut}</p> : null}

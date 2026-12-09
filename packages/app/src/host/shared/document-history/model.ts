@@ -4,6 +4,8 @@
 // shown as a claim from the file, never as a fact. The contract for the import event (M8.0-S1,
 // M8.9) is still a proposal, so the port is the smallest shape the plan implies; a probe answer
 // stands in for it in the tests. This module makes no network call.
+import { formatDateTime } from "@ductura/ui";
+
 import { documentHistoryMessages as text } from "./messages.hr";
 
 export type ImportSource = "docx" | "pdf";
@@ -58,12 +60,8 @@ const LABELS: Readonly<Record<keyof FileClaims, string>> = {
   revisions: text.revisions,
 };
 
-const stamp = (iso: string): string => {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  const p = (n: number): string => String(n).padStart(2, "0");
-  return `${p(d.getUTCDate())}. ${p(d.getUTCMonth() + 1)}. ${d.getUTCFullYear()}. ${p(d.getUTCHours())}:${p(d.getUTCMinutes())} UTC`;
-};
+// ED-PANEL-POVIJEST: the Zagreb wall clock, written like the versions above it ("20. studenoga 2026. u 11:21").
+const stamp = (iso: string): string => formatDateTime(iso, "hr") || iso;
 
 const isDateKey = (k: keyof FileClaims): boolean => k === "createdAt" || k === "modifiedAt";
 
