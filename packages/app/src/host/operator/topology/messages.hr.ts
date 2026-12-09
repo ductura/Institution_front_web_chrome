@@ -21,7 +21,7 @@ export const topologyMessages = {
     srv: "SRV (poslužitelj)",
     database: "Baza podataka",
     queue: "Red poslova",
-    storage: "Pohrana",
+    storage: "Spremište datoteka",
     signing: "Potpisivanje",
     aai: "AAI@EduHr (prijava)",
   },
