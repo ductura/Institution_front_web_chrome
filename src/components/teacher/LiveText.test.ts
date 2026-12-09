@@ -12,7 +12,8 @@ import { messagesHr } from "@/lib/i18n/messages.hr";
 import { canonicalizeJcs } from "../../../packages/editor-core/src/document/forensics/jcs";
 
 import { anchorForSelection, blockText, placeAnchor, type TextRange } from "./comment-place";
-import LiveText, { atomLabel, liveStopped, openMarks } from "./LiveText";
+import { withWhen } from "./live-age";
+import LiveText, { LiveTextStatus, atomLabel, liveStopped, openMarks } from "./LiveText";
 import type { PlacedThread } from "./TeacherComments";
 
 // #732 item 7: the teacher and the student draw the live text through this one
@@ -123,6 +124,39 @@ describe("LiveText", () => {
     expect(html).not.toContain("data-node-id");
     expect(html).not.toContain(t.note);
     expect(html).toContain(placeholder);
+  });
+
+  describe("age line (ED-NASTAVNIK-UZIVO)", () => {
+    const age = t.age;
+    const now = 1_000_000;
+    const status = (view: LiveView, showAge = true) => renderToStaticMarkup(h(LiveTextStatus, { view, now, showAge }));
+
+    it("says how long ago the page last received a change, and that the student is not writing once idle", () => {
+      const html = status({ ...SHOWN, shownAt: now - 600_000, changedAt: now - 5 * 60_000 });
+      expect(html).toContain(withWhen(age.changed, "5 min"));
+      expect(html).toContain(age.idle);
+    });
+    it("does not call a fresh change idle", () => {
+      const html = status({ ...SHOWN, shownAt: now - 60_000, changedAt: now - 4000 });
+      expect(html).toContain(withWhen(age.changed, age.lessThanMinute));
+      expect(html).not.toContain(age.idle);
+    });
+    it("counts from the first receipt, and says so, when no change has been seen", () => {
+      expect(status({ ...SHOWN, shownAt: now - 2 * 3_600_000 })).toContain(withWhen(age.sinceOpen, "2 h"));
+    });
+    it.each<[string, LiveView]>([
+      ["submitted", { ...SHOWN, submitted: true, shownAt: now - 999_999 }],
+      ["signed out", { ...SHOWN, connection: "signedOut", shownAt: now - 999_999 }],
+      ["no text", { ...SHOWN, document: null, shownAt: now - 999_999 }],
+    ])("shows no age line when %s", (_n, view) => {
+      expect(status(view)).not.toContain("data-live-age");
+    });
+    it("is not idle while the connection is retrying (a lost connection says nothing about the student)", () => {
+      expect(status({ ...SHOWN, connection: "retrying", shownAt: now - 600_000, changedAt: now - 600_000 })).not.toContain(age.idle);
+    });
+    it("is off unless the teacher's page asks for it", () => {
+      expect(status({ ...SHOWN, shownAt: now - 600_000, changedAt: now - 600_000 }, false)).not.toContain("data-live-age");
+    });
   });
 
   it("labels the submitted revision as such and never as live (DAN-332, #826 A1)", () => {
