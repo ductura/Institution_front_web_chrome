@@ -31,6 +31,10 @@ describe("writing help in the left panel (EDI-R16)", () => {
     // ED-PROTOTIP-USKLADI: the prototype's `railTop`; the card is not repeated inside Napredak.
     const top = await mount(sections.top);
     expect(top.querySelectorAll("[data-next-step]")).toHaveLength(1);
+    // ED-DIZ (panel): one card, "Što sada", with the requirements line at its foot (no second card, no button in a button).
+    expect(top.querySelector("[data-next-step]")?.getAttribute("aria-label")).toBe("Što sada");
+    expect(top.querySelector("[data-next-step] > button[data-requirements-card]")?.textContent).toContain("Opseg poglavlja");
+    expect(top.querySelector("button button")).toBeNull();
     host?.remove();
     const progress = await mount(sections.progress);
     expect(progress.querySelector("[data-next-step]")).toBeNull();
