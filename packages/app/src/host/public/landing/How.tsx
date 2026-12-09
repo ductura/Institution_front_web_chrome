@@ -186,6 +186,8 @@ const model = (locale: InterfaceLocale): Model => {
   }
   return m;
 };
+/** Each pin's y in a language; How.module.css carries the values as classes (a test keeps them equal). */
+export const pinY = (locale: InterfaceLocale) => model(locale).PIN_STYLE.map((s) => s.y);
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const norm = (s: string) => s.replace(/\s+/g, " ").trim();
 const mmss = (ms: number) => {
@@ -382,7 +384,7 @@ export const How = memo(function How({ locale = DEFAULT_INTERFACE_LOCALE }: { lo
             {t.pins.map((pin, k) => (
               <div
                 key={pin.name}
-                className={`${h.pin} ${PIN_STYLE[k]!.c} ${PIN_STYLE[k]!.at}`}
+                className={`${h.pin} ${PIN_STYLE[k]!.c} ${PIN_STYLE[k]!.at}${locale === "hr" ? "" : ` ${h[`${locale}${k + 1}`]}`}`}
                 aria-hidden="true"
               >
                 <b>{k + 1}</b>
@@ -650,8 +652,6 @@ function start(root: HTMLElement, m: Model): () => void {
   const canvas = $("canvas");
   const svg = canvas.querySelector("svg")!;
   const pins = all(cls(h.pin!), canvas);
-  // The CSS holds the Croatian y; another language's marks move the pins until the chart draws.
-  if (m !== model("hr")) pins.forEach((pin, k) => pin.style.setProperty("--y", String(m.PIN_STYLE[k]!.y)));
   const counter = $("words");
   const caption = $("caption");
   type G = {

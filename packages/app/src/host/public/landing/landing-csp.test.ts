@@ -6,6 +6,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { pinY } from "./How";
 import { INSTITUTIONS_STILL } from "./institutionsStill";
 import { Landing } from "./Landing";
 import { OPENING_GOAL_PERCENT } from "./Preview";
@@ -45,5 +46,13 @@ describe("the landing under the page policy (QA-JAVNA-CSP)", () => {
       const fs = new RegExp(String.raw`\.plan \.still\.${k} \{\s*--u-fs: ([\d.]+px);`).exec(css)?.[1];
       expect(fs, k).toBe(INSTITUTIONS_STILL[k].fs);
     }
+  });
+
+  it("each language's pin heights in the CSS are the model's", () => {
+    const css = read("How.module.css");
+    const inCss = (sel: string) => Number(new RegExp(String.raw`${sel} \{\s*--x: [\d.]+;\s*--y: ([\d.]+);`).exec(css)?.[1]);
+    const inCssY = (sel: string) => Number(new RegExp(String.raw`${sel} \{\s*--y: ([\d.]+);`).exec(css)?.[1]);
+    expect([1, 2, 3, 4, 5].map((k) => inCss(String.raw`\.at${k}`))).toEqual(pinY("hr"));
+    expect([1, 2, 3, 4, 5].map((k) => inCssY(String.raw`\.pin\.en${k}`))).toEqual(pinY("en"));
   });
 });

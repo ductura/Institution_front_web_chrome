@@ -129,6 +129,27 @@
   --y: 20.7;
 }
 
+/* English marks sit at other heights: pinY("en") in How.tsx (a test keeps them equal). */
+.pin.en1 {
+  --y: 96;
+}
+
+.pin.en2 {
+  --y: 79.01410806001495;
+}
+
+.pin.en3 {
+  --y: 63.894917025913465;
+}
+
+.pin.en4 {
+  --y: 31.057485297228123;
+}
+
+.pin.en5 {
+  --y: 20.7;
+}
+
 .js .pin {
   opacity: 0;
 }
