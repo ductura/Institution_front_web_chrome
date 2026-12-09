@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button, DataTable, type DataTableColumn } from "@ductura/ui";
+import { Button, TaskCard, TaskCardList } from "@ductura/ui";
 
 import type { HistoryCall, HistoryEvent, HistoryRead } from "./contract";
 import { readSubmissionHistory } from "./contract";
@@ -28,13 +28,6 @@ export default function SubmissionHistory(
     return () => { live = false; };
   }, [call, assignmentId, studentId, key, attempt]);
 
-  const columns: readonly DataTableColumn<HistoryEvent>[] = [
-    { id: "event", header: t.event, rowHeader: true, cell: eventText },
-    { id: "attempt", header: t.attempt, numeric: true, cell: (e) => e.attempt, sortValue: (e) => e.attempt },
-    { id: "revision", header: t.revision, numeric: true, cell: (e) => e.revision, sortValue: (e) => e.revision },
-    { id: "time", header: t.time, cell: eventTime, sortValue: (e) => e.at },
-  ];
-
   if (read !== null && read.kind !== "ready") {
     return (
       <div>
@@ -46,8 +39,16 @@ export default function SubmissionHistory(
   return (
     <section aria-labelledby="submission-history-h">
       <h2 id="submission-history-h">{t.title}</h2>
-      <DataTable caption={t.caption} columns={columns} rows={read === null ? [] : newestFirst(read.events)} rowKey={(e) => e.id}
-        empty={t.empty} loading={read === null} loadingLabel={t.loading} />
+      {read === null ? <p role="status" className="meta">{t.loading}</p>
+        : read.events.length === 0 ? <p className="meta">{t.empty}</p>
+          : (
+            <TaskCardList label={t.caption}>
+              {newestFirst(read.events).map((e: HistoryEvent) => (
+                <TaskCard key={e.id} as="li" slot={e.kind === "withdrawal" ? 4 : 2} marks={{ "data-event": e.kind }}
+                  title={eventText(e)} meta={t.eventMeta(e.attempt, e.revision, eventTime(e))} />
+              ))}
+            </TaskCardList>
+          )}
     </section>
   );
 }

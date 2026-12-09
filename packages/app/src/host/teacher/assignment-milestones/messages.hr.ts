@@ -8,7 +8,6 @@ export const assignmentMilestonesMessages = {
   signedOut: "Prijava je istekla. Prijavite se ponovno.",
   empty: "Zadatak nema međurokova",
   caption: "Međurokovi zadatka",
-  columns: { title: "Naslov", description: "Opis", due: "Rok", actions: "Radnje" },
   noDescription: "Bez opisa",
   add: "Dodaj međurok",
   edit: (title: string) => `Uredi: ${title}`,

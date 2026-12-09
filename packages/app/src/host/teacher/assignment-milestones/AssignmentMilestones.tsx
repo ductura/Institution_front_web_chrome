@@ -3,7 +3,7 @@
 // The milestones on the assignment's edit page: read with teacher.assignment-milestones.get, the whole list saved
 // with .put. Add, edit, move up or down and remove change the list on screen only; "Spremi međurokove" sends it.
 // A mentoring assignment answers 404 and shows nothing (mentoring has its own plan).
-import { Button, DataTable, DatePicker, Dialog, parseHrDate, TextArea, TextField, type DataTableColumn } from "@ductura/ui";
+import { Button, DatePicker, Dialog, parseHrDate, TaskCard, TaskCardList, TextArea, TextField } from "@ductura/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { createApi, goToSignIn } from "@/client/api";
@@ -98,35 +98,31 @@ export default function AssignmentMilestones({ assignmentId, opensAt, dueAt, cli
     );
   }
 
-  const columns: DataTableColumn<Draft>[] = [
-    {
-      id: "title", header: t.columns.title, rowHeader: true,
-      cell: (d) => <>{d.title}{errors.has(d.key) && <p role="alert">{t.lineErrors[errors.get(d.key)!]}</p>}</>,
-    },
-    { id: "description", header: t.columns.description, cell: (d) => (d.description.trim() === "" ? t.noDescription : d.description) },
-    { id: "due", header: t.columns.due, cell: (d) => { const at = instantOf(d, span); return at === null ? "" : dueText(at); } },
-    {
-      id: "actions", header: t.columns.actions,
-      cell: (d) => {
-        const i = drafts.findIndex((x) => x.key === d.key);
-        return (
-          <>
+  const card = (d: Draft, i: number) => {
+    const at = instantOf(d, span);
+    return (
+      <TaskCard key={d.key} as="li" slot={i % 6} marks={{ "data-milestone": d.key }} title={d.title}
+        meta={at === null ? undefined : dueText(at)}
+        foot={<>
+          {errors.has(d.key) && <p role="alert">{t.lineErrors[errors.get(d.key)!]}</p>}
+          <p className="meta">{d.description.trim() === "" ? t.noDescription : d.description}</p>
+          <div>
             <Button type="button" tone="quiet" disabled={busy} onClick={() => setEditing({ draft: d, isNew: false })}>{t.edit(d.title)}</Button>
             <Button type="button" tone="quiet" disabled={busy || i === 0} onClick={() => change(move(drafts, i, -1))}>{t.up(d.title)}</Button>
             <Button type="button" tone="quiet" disabled={busy || i === drafts.length - 1} onClick={() => change(move(drafts, i, 1))}>{t.down(d.title)}</Button>
             <Button type="button" tone="quiet" disabled={busy} onClick={() => change(drafts.filter((x) => x.key !== d.key))}>{t.remove(d.title)}</Button>
-          </>
-        );
-      },
-    },
-  ];
+          </div>
+        </>} />
+    );
+  };
   const dirty = !sameList(drafts, saved);
 
   return (
     <section className="card" aria-labelledby="assignment-milestones-h">
       <h2 id="assignment-milestones-h">{t.heading}</h2>
       <p className="meta">{t.explain}</p>
-      <DataTable caption={t.caption} columns={columns} rows={drafts} rowKey={(d) => d.key} empty={t.empty} />
+      {drafts.length === 0 ? <p className="meta">{t.empty}</p>
+        : <TaskCardList label={t.caption}>{drafts.map(card)}</TaskCardList>}
       {listError !== null && <p role="alert">{listError}</p>}
       {dirty && <p className="meta">{t.unsaved}</p>}
       {note !== null && <p role={note.tone === "alert" ? "alert" : "status"} className="note">{note.text}</p>}
