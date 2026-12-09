@@ -6,6 +6,10 @@ export const timelineMessages = {
   play: "Pokreni reprodukciju",
   pause: "Pauziraj reprodukciju",
   speed: "Brzina reprodukcije",
+  mode: "Način reprodukcije",
+  modeSteps: "Promjena po promjena",
+  modeReal: "Stvarno vrijeme",
+  pauseNote: (minutes: number) => `stanka ${minutes} min`,
   empty: "Nema koraka za reprodukciju.",
   step: (value: number, last: number) => `Korak ${value} od ${last}`,
 };

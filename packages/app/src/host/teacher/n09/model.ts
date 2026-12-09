@@ -2,8 +2,14 @@ import type { EvidenceSourceV2 } from "@/domain/forensics/evidence-segment-v2";
 import { sourceLabel } from "@/components/replay/replay-view";
 import { n09Messages as m } from "./messages.hr";
 
-export const SPEEDS = [1, 2, 4] as const;
+export const SPEEDS = [1, 5, 10, 20] as const;
 export type Speed = (typeof SPEEDS)[number];
+
+/**
+ * The record carries no time per change (an event has none, D-24, D-56), so the "real time" mode is not offered here;
+ * it exists in the Timeline of @ductura/ui and appears only for a record that carries one time per change.
+ */
+export const realTimeOffered = false;
 
 /** Milliseconds between two changes while playing (prototype: 900 / speed). */
 export const stepDelay = (speed: Speed): number => 900 / speed;
