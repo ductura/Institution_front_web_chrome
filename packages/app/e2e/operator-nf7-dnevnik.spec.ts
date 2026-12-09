@@ -115,6 +115,7 @@ for (const width of [390, 1280]) {
         ["Sigurnosni ključ", "/operater/sigurnosni-kljuc"],
         ["Stanje sustava", "/operater/stanje-sustava"],
         ["Aktivne sesije", "/operater/aktivne-sesije"],
+        ["Postavke", "/operater/postavke"],
       ] as const;
       for (const [label, path] of places) await expect(nav.getByRole("link", { name: label, exact: true })).toHaveAttribute("href", `/aplikacija${path}`);
       for (const { label } of MOVED) await expect(page.getByRole("link", { name: label, exact: true })).toHaveCount(0);

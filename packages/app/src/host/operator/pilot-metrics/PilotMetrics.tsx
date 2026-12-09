@@ -4,7 +4,8 @@ import { Button, Card, DataTable, PageFrame, type DataTableColumn } from "@ductu
 import pageStyles from "../operator-page.module.css";
 import { useEffect, useState } from "react";
 
-import { SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH } from "../paths";
+import { OPERATOR_SETTINGS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH } from "../paths";
+import { operatorSettingsMessages } from "../settings/messages.hr";
 import { appHref } from "@/components/index";
 import { useHost } from "../../context";
 import { pilotMetricsMessages as t } from "./messages.hr";
@@ -78,6 +79,7 @@ export function PilotMetrics() {
             <p><a href={appHref(base, SYSTEM_HEALTH)}>{t.systemHealth}</a></p>
             <p><a href={appHref(base, SYSTEM_EVENTS)}>{t.systemEvents}</a></p>
             <p><a href={appHref(base, SECURITY_KEY)}>{t.securityKey}</a></p>
+            <p><a href={appHref(base, OPERATOR_SETTINGS)}>{operatorSettingsMessages.title}</a></p>
           </nav>
         </Card>
         {view.kind === "loading" && <Card title={t.overview} level={2} busy />}

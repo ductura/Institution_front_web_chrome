@@ -106,6 +106,7 @@ const nav = (t: Messages): Record<NavBar, readonly NavItem[]> => ({
     { href: "/operater/sigurnosni-kljuc", label: t.shell.nav.securityKey },
     { href: "/operater/stanje-sustava", label: t.shell.nav.systemHealth },
     { href: "/operater/aktivne-sesije", label: t.shell.nav.liveSessions },
+    { href: "/operater/postavke", label: t.shell.nav.operatorSettings },
   ],
 });
 

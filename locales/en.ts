@@ -79,6 +79,7 @@ const en = {
       securityKey: "Security key",
       systemHealth: "System state",
       liveSessions: "Live sessions",
+      operatorSettings: "Settings",
     },
     role: { teacher: "Teacher", student: "Student", admin: "Administrator" },
     demoNote: "No real personal data.",
