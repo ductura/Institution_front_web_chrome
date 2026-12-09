@@ -72,7 +72,7 @@ describe("Povijest dokumenta (PIL-D7-POVIJEST)", () => {
     const el = await mount();
     await click(el, 1);
     expect(state(el).getAttribute("role")).toBe("status");
-    expect(state(el).textContent).toBe(text.historyShown(`${text.submission} 2 · ${state(el).textContent!.split(" · ").slice(1).join(" · ")}`));
+    expect(state(el).textContent).toBe(text.historyShown(`${text.submission} 2, ${state(el).textContent!.split(", ").slice(1).join(", ")}`));
     expect(state(el).textContent).not.toContain("Izmišljeni odlomak");
     expect(state(el).querySelector("[role], [aria-live]")).toBeNull();
     expect(el.querySelectorAll("[aria-live] [role=alert], [aria-live] [role=status], [role=status] [role=alert], [role=status] [role=status]")).toHaveLength(0);
