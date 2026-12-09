@@ -99,7 +99,7 @@ for (const width of [390, 1280]) {
     });
 
     // Figma 7. 12.: the operator's own bar of five places; NF-O-STRANICE-PRAVA: no link to a page the server refuses it.
-    test(`NF-O-STRANICE-PRAVA: the operator's bar lists its five places and no link to a page the server refuses it (${width} px, ${colorScheme})`, async ({ page }) => {
+    test(`NF-O-STRANICE-PRAVA: the operator's bar lists its six places and no link to a page the server refuses it (${width} px, ${colorScheme})`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await page.emulateMedia({ colorScheme });
       const seen = await fakeServer(page, ["network_engineer"]);
