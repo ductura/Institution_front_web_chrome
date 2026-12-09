@@ -1,6 +1,6 @@
 // PM2-R04 (M6.4): the teacher's "Izravne izmjene" card on the live work page. The setting is read from
-// work.direct-edit.get; the server has no route for the teacher's text yet (TODO(ugovor)), so the field stays
-// closed and says so. Every person, text and identifier is invented.
+// work.direct-edit.get; the server has no route for the teacher's text yet (TODO(ugovor)), so the card is hidden
+// (ED-NASTAVNIK-UZIVO) until TEACHER_EDIT_WRITABLE is true, so a dead area is never shown. Every person, text and identifier is invented.
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "./fixtures/test";
 import type * as ContractVectors from "../../../src/client/migration-contract-vectors.generated.json";
@@ -26,25 +26,21 @@ async function teacher(page: Page, setting: { status: number; json: unknown }) {
 
 const card = (page: Page) => page.getByRole("region", { name: "Izravne izmjene" });
 
-test("PM2-R04: the student allowed direct edits, the teacher sees it but cannot type yet", async ({ page }) => {
-  await teacher(page, { status: 200, json: { mode: "direct", changedAt: "2026-11-20T09:00:00.000Z", record: [] } });
-  await page.goto(`/aplikacija/nastavnik/rad/${documentId}`);
-  await expect(card(page).getByText("Student je dopustio izravne izmjene.", { exact: false })).toBeVisible();
-  await expect(card(page).getByText("Spremanje izravnih izmjena još nije dostupno.", { exact: false })).toBeVisible();
-  await expect(card(page).getByRole("textbox")).toHaveCount(0);
-});
+const settings: { name: string; setting: { status: number; json: unknown } }[] = [
+  { name: "the student allowed direct edits", setting: { status: 200, json: { mode: "direct", changedAt: "2026-11-20T09:00:00.000Z", record: [] } } },
+  { name: "direct edits not allowed", setting: { status: 200, json: { mode: "suggestions", changedAt: null, record: [] } } },
+  { name: "an unreadable setting", setting: { status: 503, json: { error: "unavailable" } } },
+];
 
-test("PM2-R04: direct edits not allowed, the card says it is locked", async ({ page }) => {
-  await teacher(page, { status: 200, json: { mode: "suggestions", changedAt: null, record: [] } });
-  await page.goto(`/aplikacija/nastavnik/rad/${documentId}`);
-  await expect(card(page).getByText("Student nije dopustio izravne izmjene ovog rada.", { exact: false })).toBeVisible();
-  await expect(card(page).getByRole("textbox")).toHaveCount(0);
-});
-
-test("PM2-R04: an unreadable setting locks the field and offers a retry, never an open field", async ({ page }) => {
-  await teacher(page, { status: 503, json: { error: "unavailable" } });
-  await page.goto(`/aplikacija/nastavnik/rad/${documentId}`);
-  await expect(card(page).getByText("trenutačno nije moguće provjeriti", { exact: false })).toBeVisible();
-  await expect(card(page).getByRole("button", { name: "Pokušaj ponovno" })).toBeVisible();
-  await expect(card(page).getByRole("textbox")).toHaveCount(0);
-});
+for (const { name, setting } of settings) {
+  test(`PM2-R04: ${name}: while the server has no write route the card is not drawn and the setting is not asked for`, async ({ page }) => {
+    const asked: string[] = [];
+    page.on("request", (request) => { if (request.url().includes("/direct-edit")) asked.push(request.url()); });
+    await teacher(page, setting);
+    await page.goto(`/aplikacija/nastavnik/rad/${documentId}`);
+    await page.waitForLoadState("networkidle");
+    await expect(card(page)).toHaveCount(0);
+    await expect(page.getByText("Izravne izmjene")).toHaveCount(0);
+    expect(asked).toEqual([]);
+  });
+}

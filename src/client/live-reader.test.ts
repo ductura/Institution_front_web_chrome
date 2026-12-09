@@ -218,6 +218,26 @@ describe("startLiveReader", () => {
     expect(h.timers).toHaveLength(0);
   });
 
+  it("stamps the first receipt and each later change with the reader's own clock, never on a 304", async () => {
+    const second = withText("Druga izmišljena rečenica.");
+    const secondHash = await sha256(second);
+    const h = harness([
+      () => reply(200, REVISION_ZERO_JCS, REVISION_ZERO_SHA256),
+      () => reply(304, null, REVISION_ZERO_SHA256),
+      () => reply(200, second, secondHash),
+    ]);
+    let clock = 1000;
+    startLiveReader({ ...h.options, now: () => clock });
+    await vi.waitFor(() => expect(h.views.at(-1)).toMatchObject({ hash: REVISION_ZERO_SHA256, shownAt: 1000 }));
+    expect(h.views.at(-1)!.changedAt ?? null).toBeNull();
+    clock = 5000;
+    await h.advance();
+    expect(h.views.at(-1)!.changedAt ?? null).toBeNull();
+    clock = 9000;
+    await h.advance();
+    await vi.waitFor(() => expect(h.views.at(-1)).toMatchObject({ hash: secondHash, shownAt: 1000, changedAt: 9000 }));
+  });
+
   it("keeps the last document through failures and backs off from 2 s doubling to 30 s", async () => {
     const h = harness([
       () => reply(200, REVISION_ZERO_JCS, REVISION_ZERO_SHA256),
