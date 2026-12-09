@@ -17,6 +17,7 @@ import { ipynbHr } from "./ipynb/messages.hr";
 import { IPYNB_MAX_BYTES } from "./ipynb/parse";
 import { importHostHr as t } from "./messages.hr";
 import { CloudVersions } from "./CloudVersions";
+import { insertImported } from "./insert-imported";
 
 /** The file as text; null when it cannot be read. (jsdom's File has no `text()`, so FileReader is the fallback.) */
 const readText = (file: Blob): Promise<string | null> =>
@@ -97,7 +98,7 @@ export function ImportHost({ documentId, api }: Props) {
     if (mine !== latest.current) return;
     const next = afterConfirm(pending, result);
     if (next.step === "done") {
-      if (!editor.isDestroyed && editor.isEditable) editor.chain().focus("end").insertContent(editorContent(state.preview.blocks)).run();
+      if (!editor.isDestroyed && editor.isEditable) insertImported(editor, editorContent(state.preview.blocks));
       setDone(t.done(next.words));
       announceImportConfirmed(documentId);
       setOpen(false);
@@ -113,7 +114,7 @@ export function ImportHost({ documentId, api }: Props) {
     const schema = (editor as { schema?: { nodes?: Record<string, unknown>; marks?: Record<string, unknown> } }).schema;
     const needsCode = state.blocks.some((block) => block.type === "codeBlock");
     if (!schema?.marks?.imported || (needsCode && !schema.nodes?.codeBlock)) return setState({ ...state, error: ipynbHr.refused.noCodeBlocks });
-    if (editor.isDestroyed || !editor.isEditable || !editor.chain().focus("end").insertContent(notebookContent(state.blocks)).run()) return setState({ ...state, error: ipynbHr.refused.insertFailed });
+    if (editor.isDestroyed || !editor.isEditable || !insertImported(editor, notebookContent(state.blocks))) return setState({ ...state, error: ipynbHr.refused.insertFailed });
     setDone(ipynbHr.done(state.blocks.length, state.discarded));
     setOpen(false);
     setState(START);

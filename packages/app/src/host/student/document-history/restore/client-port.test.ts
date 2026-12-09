@@ -141,9 +141,10 @@ describe("restore real port (PIL-D7-OBNOVA)", () => {
     expect(imports("client-port.ts")).toEqual([
       "../../../../../../../src/client/api.ts", "../../../../../../../src/client/time-machine.ts", "./model", "@/domain/document",
     ].sort());
-    // The editor bridge sends nothing itself: no src/client module, only the editor's own provider.
+    // The editor bridge sends nothing itself: no src/client module, only the editor's own provider, and the origin
+    // registry that marks a restored version as no one's typing (ORIG-VRSTA-WEB). It calls no route: the reads above are all that go out.
     expect(imports("restore-editor.ts")).toEqual([
-      "./client-port", "@/components/editor/LocalDocument", "@/domain/document", "@/editor", "@tiptap/core", "react",
+      "./client-port", "@/components/editor/LocalDocument", "@/components/editor/origin/origin-tracker", "@/domain/document", "@/editor", "@tiptap/core", "react",
     ].sort());
   });
 });

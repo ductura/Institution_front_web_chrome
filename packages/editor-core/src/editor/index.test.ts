@@ -41,6 +41,8 @@ const PUBLIC_NAMES = [
     "replaceWithStoredDocumentV4", "storableDocumentV4",
     // an assistant's text put into the work (ED-D-PRIHVATI)
     "AI_TRANSFER_META", "aiTransferText",
+    // a stored document put in place is not text the author entered (ORIG-VRSTA-WEB)
+    "isStoredLoad",
 ];
 
 describe("editor-core entry @/editor", () => {

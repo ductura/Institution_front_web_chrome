@@ -1,10 +1,12 @@
 // @vitest-environment node
 import { Editor } from "@tiptap/core";
+import type { Transaction } from "@tiptap/pm/state";
 import { describe, expect, it } from "vitest";
 
 import { createEditorExtensions } from "@/editor";
 
 import { seedStartContent } from "./LocalDocument";
+import { originOfChange } from "./origin/origin-tracker";
 
 /** F4-V17-R01: the template skeleton goes into an empty, writable sheet once. Invented text only. */
 
@@ -47,5 +49,15 @@ describe("seedStartContent", () => {
     seedStartContent(editor, blocks);
     expect(seedStartContent(editor, blocks)).toBe(false);
     expect(texts(editor)).toHaveLength(3);
+  });
+  it("ORIG-VRSTA-WEB: the skeleton keeps no kind of origin, while text put in the same way without the mark is unknown_input", () => {
+    const editor = sheet();
+    const seen: Transaction[] = [];
+    editor.on("transaction", ({ transaction }) => { seen.push(transaction); });
+    expect(seedStartContent(editor, blocks)).toBe(true);
+    expect(seen.filter((tr) => tr.docChanged)).toHaveLength(1);
+    for (const source of ["unattributed", "keyless-input"]) expect(originOfChange(seen, source)).toBeNull();
+    const plain = editor.state.tr.insertText("Moj tekst", editor.state.doc.content.size - 1);
+    expect(originOfChange([plain], "unattributed")).toBe("unknown_input");
   });
 });

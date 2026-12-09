@@ -9,6 +9,7 @@
 import type { Node as PmNode } from "@tiptap/pm/model";
 import type { EditorState, Transaction } from "@tiptap/pm/state";
 
+import { asAppChange } from "../origin/origin-tracker";
 import { resolveTextAnchor } from "../../../../packages/editor-core/src/document/collaboration";
 import { NODE_ID_ATTRIBUTE } from "@/editor";
 
@@ -52,5 +53,6 @@ export function planAcceptance(doc: PmNode, suggestion: Pick<Suggestion, "anchor
 /** The transaction that applies the plan, carrying the source of the change. */
 export function acceptanceTransaction(state: EditorState, plan: AcceptPlan, suggestionId: string): Transaction {
   const meta: AcceptMeta = { suggestionId, source: SUGGESTION_SOURCE };
-  return state.tr.insertText(plan.insert, plan.from, plan.to).setMeta(SUGGESTION_ACCEPT_META, meta);
+  // The mentor's text, put in on the student's click: no kind of origin and no new kind on the wire (ORIG-VRSTA-WEB).
+  return asAppChange(state.tr.insertText(plan.insert, plan.from, plan.to).setMeta(SUGGESTION_ACCEPT_META, meta));
 }

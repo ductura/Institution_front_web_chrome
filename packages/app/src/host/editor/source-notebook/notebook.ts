@@ -1,5 +1,6 @@
 import { isAllowedText } from "@/domain/document/forbidden";
 import { citationRange, insertCitation, validCitationPage } from "@/components/editor/citations/citation-document";
+import { asAppChange } from "@/components/editor/origin/origin-tracker";
 import type { ProofSource } from "@/components/editor/sources/proofs/proof-sources";
 import { readSourceNotes, type SourceNote } from "@/client/source-notebook";
 
@@ -53,5 +54,7 @@ export function insertNotebookCitation(state: Parameters<typeof citationRange>[0
   const tr = insertCitation(state, range, entry.source.id, citation.locator);
   if (!tr) return null;
   // Keep the quote and the existing citation atom in the same transaction and undo step.
-  return citation.text ? tr.insertText(`„${citation.text}” `, range.from) : tr;
+  // The citation is the application's, but a quote kept in the notebook is text the student brought, not typed here:
+  // it stays input without a key (ORIG-VRSTA-WEB).
+  return citation.text ? asAppChange(tr.insertText(`„${citation.text}” `, range.from), "unknown_input") : tr;
 }

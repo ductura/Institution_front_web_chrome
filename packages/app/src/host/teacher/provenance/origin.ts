@@ -9,6 +9,14 @@ export const ORIGIN_KINDS = [
 ] as const;
 export type OriginKind = (typeof ORIGIN_KINDS)[number];
 
+/**
+ * The kinds a marked range may have in the text: the origins and `unknown_input`, text the editor took in without
+ * a source it could confirm. On the wire it is `pasted_unknown` with `unknownInput: true` (origin-segments-v1), so the
+ * composition and thresholds count it as pasted, source unknown; only the marked text names it apart.
+ */
+export const MARK_KINDS = [...ORIGIN_KINDS, "unknown_input"] as const;
+export type MarkKind = (typeof MARK_KINDS)[number];
+
 export type OriginShare = { readonly kind: OriginKind; readonly codePoints: number; readonly percent: number };
 export type OriginSegment = {
   readonly id: string;

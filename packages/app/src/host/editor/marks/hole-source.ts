@@ -5,6 +5,7 @@ import type { Node as PmNode } from "@tiptap/pm/model";
 import type { Editor } from "@tiptap/core";
 
 import { citationRange, insertCitation } from "@/components/editor/citations/citation-document";
+import { appChange } from "@/components/editor/origin/origin-tracker";
 import { documentSources } from "@/components/editor/sources/proofs/proof-sources";
 import type { Place } from "./marks-model";
 
@@ -56,5 +57,5 @@ export function linkHoleToSource(editor: Editor | null, place: Place, sourceId: 
 /** "Zapravo treba izvor": writes "[izvor]" in the place of the hole. */
 export function askSourceInstead(editor: Editor | null, place: Place): boolean {
   if (!editor || editor.isDestroyed || !editor.isEditable || place.kind !== "hole") return false;
-  return editor.chain().focus().insertContentAt({ from: place.from, to: place.to }, "[izvor]").run();
+  return editor.chain().command(appChange()).focus().insertContentAt({ from: place.from, to: place.to }, "[izvor]").run();
 }

@@ -6,7 +6,16 @@
 // of the work get the same answer (origin-segments-v1); nothing is written.
 import { createApi, type ApiOptions } from "@/client/api";
 
-import { placeRanges, textBlocksOfDocument, type MarkedText } from "./marked-text";
+import { placeRanges, textBlocksOfDocument, type MarkedText, type OriginRange } from "./marked-text";
+
+/**
+ * A range as the text marks it: `pasted_unknown` with `unknownInput: true` is text the editor took in without a
+ * source it could confirm, named apart (`unknown_input`); every other range keeps its kind.
+ */
+export function markKindOf(range: Omit<OriginRange, "kind"> & { readonly kind: OriginRange["kind"]; readonly unknownInput?: boolean }): OriginRange {
+  const { blockId, start, end, kind, segmentRef } = range;
+  return { blockId, start, end, segmentRef, kind: kind === "pasted_unknown" && range.unknownInput === true ? "unknown_input" : kind };
+}
 
 export type TextRead =
   | { readonly kind: "text"; readonly text: MarkedText }
@@ -36,7 +45,7 @@ export function markedTextReader(options?: ApiOptions): TextCall {
       if (!("document" in version.body) || version.body.revision !== revision) return { kind: "unavailable" };
       const blocks = textBlocksOfDocument(JSON.parse(version.body.document));
       if (blocks === null) return { kind: "unavailable" };
-      return { kind: "text", text: placeRanges(revision, blocks, segments) };
+      return { kind: "text", text: placeRanges(revision, blocks, segments.map(markKindOf)) };
     } catch {
       return { kind: "unavailable" };
     }
