@@ -1,18 +1,17 @@
 import { editorChapterWordCounts } from "../chapter-length/chapter-length";
+import { REVIEW_MARK } from "../../../../../../src/components/editor/citations/review-mark.ts";
 
 type Block = { type: { name: string }; textContent: string };
 type PmDoc = { toJSON(): unknown; forEach(callback: (node: Block) => void): void };
 
 const wordsIn = (text: string) => text.split(/\s+/).filter(Boolean).length;
 
-const HOLE = /\[(?:\?|izvor)\]/gu;
-
-/** Open "Za provjeru" marks under each heading (as the help's `holesOf`), in heading order. */
+/** Open "Za provjeru" marks under each heading (as the help's `holesOf` and the status bar), in heading order. */
 export function chapterHoles(doc: Pick<PmDoc, "forEach">): readonly number[] {
   const counts: number[] = [];
   doc.forEach((node) => {
     if (node.type.name === "heading") counts.push(0);
-    else if (counts.length > 0) counts[counts.length - 1] = (counts[counts.length - 1] ?? 0) + (node.textContent.match(HOLE)?.length ?? 0);
+    else if (counts.length > 0) counts[counts.length - 1] = (counts[counts.length - 1] ?? 0) + (node.textContent.match(REVIEW_MARK)?.length ?? 0);
   });
   return counts;
 }
