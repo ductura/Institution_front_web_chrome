@@ -262,7 +262,7 @@ export const PAGES: readonly Page[] = [
   // WEB-OP-SESIJE-UZIVO: the live sessions; the operator reads every institution, the administrator only their own (the server decides).
   { path: LIVE_SESSIONS, label: liveSessionsMessages.title, kind: "pending", roles: [], accounts: ["network_engineer", "institution_admin"], current: LIVE_SESSIONS },
   // MI-UPUTE: the network engineer's handbook, static text.
-  { path: OPERATOR_GUIDE, label: guideMessages.title, kind: "pending", roles: [], accounts: ["network_engineer"], current: OPERATOR_GUIDE },
+  { path: OPERATOR_GUIDE, label: guideMessages.title, kind: "pending", roles: [], accounts: ["network_engineer", "institution_admin"], current: OPERATOR_GUIDE },
   // DAN-1520: the public home page after the owner's concept; public, it is the way in.
   { path: "/naslovnica", label: workText.landing.header.home, kind: "pending", roles: [], public: true },
   { path: "/stanje", label: t.statusPage.pageTitle, kind: "pending", roles: [], public: true },

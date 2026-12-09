@@ -476,9 +476,9 @@ describe("the ISVU routes (WEB-V22-RUTE)", () => {
 });
 
 describe("MI-UPUTE: the operator's handbook", () => {
-  it("opens for the network engineer only, and a teacher, student or signed-out visitor is sent to no-access", () => {
+  it("opens for the network engineer and the institution administrator, and a teacher, student or signed-out visitor is sent to no-access", () => {
     expect(resolve(OPERATOR_GUIDE, null, ["network_engineer"])).toMatchObject({ kind: "page", page: { path: OPERATOR_GUIDE } });
-    expect(resolve(OPERATOR_GUIDE, "admin", ["institution_admin"])).toEqual({ kind: "redirect", to: NO_ACCESS });
+    expect(resolve(OPERATOR_GUIDE, "admin", ["institution_admin"])).toMatchObject({ kind: "page", page: { path: OPERATOR_GUIDE } });
     expect(resolve(OPERATOR_GUIDE, "teacher", ["teacher"])).toEqual({ kind: "redirect", to: NO_ACCESS });
     expect(resolve(OPERATOR_GUIDE, null, [])).toEqual({ kind: "redirect", to: NO_ACCESS });
     expect(publicPage(OPERATOR_GUIDE)).toBeNull();
