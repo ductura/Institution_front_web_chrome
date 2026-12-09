@@ -51,12 +51,17 @@ export type ReplayPage = {
   resumeDocuments: Record<string, string>;
   /** KR-V4-RESOLUTION: per segment hash; checked against the page's segments by `readPage`. */
   resolutions: Record<string, ReplayResolution>;
+  /** REPRO-SESIJE-SRV (API 1.256.0): the writing sessions of the whole record, on the first page only; empty when absent or not well formed. */
+  sessions: ReplaySession[];
 };
+
+/** One opening of the work: its segments (first to last, in the record) and the server minutes of the first and the last (D-239: no finer time). */
+export type ReplaySession = { number: number; firstIndex: number; lastIndex: number; startedAt: string; endedAt: string };
 
 const HASH = /^[0-9a-f]{64}$/;
 const KEYS = ["replayFormat", "segmentCount", "head", "from", "next", "startDocument", "segments", "resumeDocuments"];
-/** Since API 1.193.0 every page also has `resolutions`; the contract keeps it optional for older servers. */
-const KEYS_WITH_RESOLUTIONS = [...KEYS, "resolutions"];
+/** Since API 1.193.0 every page also has `resolutions` and since 1.256.0 the first page `sessions`; the contract keeps both optional for older servers. */
+const OPTIONAL_KEYS = ["resolutions", "sessions"];
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -64,6 +69,12 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 function exactly(value: unknown, keys: readonly string[]): value is Record<string, unknown> {
   if (!isObject(value)) return false;
   return Object.keys(value).length === keys.length && keys.every((key) => Object.hasOwn(value, key));
+}
+
+/** Every required key, and of the others only the optional ones. */
+function withOptional(value: unknown, required: readonly string[], optional: readonly string[]): value is Record<string, unknown> {
+  if (!isObject(value) || !required.every((key) => Object.hasOwn(value, key))) return false;
+  return Object.keys(value).every((key) => required.includes(key) || optional.includes(key));
 }
 
 const whole = (value: unknown, min: number): value is number =>
@@ -98,13 +109,33 @@ function resolutionsOf(value: unknown): Record<string, ReplayResolution> | null 
   return out;
 }
 
+const MINUTE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:00\.000Z$/;
+const minuteOf = (value: unknown): value is string => typeof value === "string" && MINUTE.test(value) && !Number.isNaN(Date.parse(value));
+
+/**
+ * The sessions of a first page that holds `count` segments: numbered from 1, one after the other from segment 0 to the last,
+ * minutes in the server's shape. Anything else gives none (the sessions only help to move in the player; the record is read without them).
+ */
+function sessionsOf(value: unknown, from: number, count: number): ReplaySession[] {
+  if (!Array.isArray(value) || from !== 0 || count === 0) return [];
+  const out: ReplaySession[] = [];
+  for (const [i, item] of value.entries()) {
+    if (!exactly(item, ["number", "firstIndex", "lastIndex", "startedAt", "endedAt"])) return [];
+    const { number, firstIndex, lastIndex, startedAt, endedAt } = item;
+    if (number !== i + 1 || !whole(firstIndex, 0) || !whole(lastIndex, firstIndex) || !minuteOf(startedAt) || !minuteOf(endedAt)) return [];
+    if (firstIndex !== (out[i - 1] === undefined ? 0 : out[i - 1]!.lastIndex + 1) || Date.parse(endedAt) < Date.parse(startedAt)) return [];
+    out.push({ number, firstIndex, lastIndex, startedAt, endedAt });
+  }
+  return out.length > 0 && out[out.length - 1]!.lastIndex === count - 1 ? out : [];
+}
+
 /**
  * The page when `value` is exactly the replay page that starts at `from` and,
  * for every page after the first, ends at the `pin` the first one reported;
  * otherwise null.
  */
 export function parseReplayPage(value: unknown, from: number, pin: EvidenceChainHeadV2 | null): ReplayPage | null {
-  if (!(exactly(value, KEYS) || exactly(value, KEYS_WITH_RESOLUTIONS)) || value.replayFormat !== REPLAY_PAGE_FORMAT) return null;
+  if (!withOptional(value, KEYS, OPTIONAL_KEYS) || value.replayFormat !== REPLAY_PAGE_FORMAT) return null;
   const { segmentCount: count, next, startDocument, segments } = value;
   if (!whole(count, 0) || value.from !== from) return null;
 
@@ -145,6 +176,7 @@ export function parseReplayPage(value: unknown, from: number, pin: EvidenceChain
     segments: segments as string[],
     resumeDocuments,
     resolutions,
+    sessions: sessionsOf(value.sessions, from, count),
   };
 }
 
@@ -157,7 +189,7 @@ async function marksOnPage(page: ReplayPage): Promise<boolean> {
 }
 
 export type ReplayRecordOutcome =
-  | { kind: "ok"; record: ReplayRecord }
+  | { kind: "ok"; record: ReplayRecord; sessions: ReplaySession[] }
   | { kind: "signedOut" | "notFound" | "unavailable" };
 
 type PageRead = { kind: "page"; page: ReplayPage } | { kind: "changed" } | { kind: "signedOut" | "notFound" | "unavailable" };
@@ -215,6 +247,7 @@ export async function fetchReplayRecord(
     // A fresh reading keeps nothing of the one before it.
     let pin: EvidenceChainHeadV2 | null = null;
     let startDocument: string | null = null;
+    let sessions: ReplaySession[] = [];
     const segments: string[] = [];
     const resumeDocuments: Record<string, string> = {};
     const resolutions: Record<string, ReplayResolution> = {};
@@ -232,6 +265,7 @@ export async function fetchReplayRecord(
       if (pin === null) {
         pin = page.head;
         startDocument = page.startDocument;
+        sessions = page.sessions;
       }
       for (const [hash, text] of Object.entries(page.resumeDocuments)) {
         // The same hash names one text; two texts for it are no record.
@@ -249,7 +283,7 @@ export async function fetchReplayRecord(
     if (!changed) {
       const record: ReplayRecord = { startDocument, segments, head: pin, resumeDocuments };
       // A record with no mark is the record of before (no field), so every reader sees it the same way.
-      return { kind: "ok", record: Object.keys(resolutions).length === 0 ? record : { ...record, resolutions } };
+      return { kind: "ok", record: Object.keys(resolutions).length === 0 ? record : { ...record, resolutions }, sessions };
     }
   }
   return { kind: "unavailable" };
@@ -284,7 +318,7 @@ export function replayStepsFor(record: Pick<ReplayRecord, "segments">): ReplaySt
 }
 
 export type ReplayOutcome =
-  | { kind: "ok"; player: Extract<ReplayPlayer, { ok: true }> }
+  | { kind: "ok"; player: Extract<ReplayPlayer, { ok: true }>; sessions: ReplaySession[] }
   | { kind: "signedOut" | "notFound" | "unavailable" };
 
 /**
@@ -302,5 +336,5 @@ export async function loadReplay(
   const steps = replayStepsFor(read.record);
   if (steps === null) return { kind: "unavailable" };
   const player = await buildReplayPlayer(read.record, steps);
-  return player.ok ? { kind: "ok", player } : { kind: "unavailable" };
+  return player.ok ? { kind: "ok", player, sessions: read.sessions } : { kind: "unavailable" };
 }

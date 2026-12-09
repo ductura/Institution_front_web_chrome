@@ -73,6 +73,8 @@ export type ReplayChange = {
   /** The minutes of the segment (D-24); nothing finer. */
   minute: { from: string; to: string };
   blockIds: readonly string[];
+  /** The index of the segment (in the record) that holds the change; sessions are ranges of these. */
+  segment: number;
 };
 
 /** Before the change `beforeIndex`. A pause has no duration. */
@@ -288,6 +290,7 @@ export async function buildReplayTimeline<TDocument>(
             evidenceKind: "observed",
             minute: { from: segment.observedStartedAt, to: segment.observedEndedAt },
             blockIds: [...applied.blockIds],
+            segment: segmentIndex,
           });
         }
         const after = await sha256WebCrypto(canonicalizeJcs(replayer.toCanonical(current as TDocument)));

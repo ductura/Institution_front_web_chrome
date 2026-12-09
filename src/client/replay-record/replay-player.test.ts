@@ -68,9 +68,9 @@ describe("buildReplayPlayer (DAN-537, rb 261)", () => {
     // Revision 0 is not where this record starts: one gap first, then the changes.
     expect(player.entries).toStrictEqual([
       { entry: "gap", gap: "starts_later", beforeIndex: 1 },
-      { entry: "change", change: { index: 1, kind: "insert", source: "editor", evidenceKind: "observed", blockIds: [A] } },
-      { entry: "change", change: { index: 2, kind: "insert", source: "paste", evidenceKind: "observed", blockIds: [A] } },
-      { entry: "change", change: { index: 3, kind: "delete", source: "editor", evidenceKind: "observed", blockIds: [B] } },
+      { entry: "change", change: { index: 1, kind: "insert", source: "editor", evidenceKind: "observed", blockIds: [A], segment: 0 } },
+      { entry: "change", change: { index: 2, kind: "insert", source: "paste", evidenceKind: "observed", blockIds: [A], segment: 0 } },
+      { entry: "change", change: { index: 3, kind: "delete", source: "editor", evidenceKind: "observed", blockIds: [B], segment: 1 } },
     ]);
     expect(player.documentAt(0)).toStrictEqual(start.toJSON());
     expect(player.documentAt(3)).toStrictEqual(r.ends[1].toJSON());

@@ -160,7 +160,7 @@ async function okOutcome(): Promise<ReplayOutcome> {
   const player = await buildReplayPlayer(
     { startDocument: jcsOf(start), segments: r.segments, head: r.head, resumeDocuments: {} }, createBrowserReplayStepsV1());
   if (!player.ok) throw new Error(player.reason);
-  return { kind: "ok", player };
+  return { kind: "ok", player, sessions: [] };
 }
 
 let body: FakeElement;

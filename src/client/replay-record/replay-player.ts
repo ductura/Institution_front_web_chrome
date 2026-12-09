@@ -47,6 +47,8 @@ export type ReplayPlayerChange = {
   source: EvidenceSourceV2;
   evidenceKind: "observed";
   blockIds: readonly string[];
+  /** The index of the segment of the record that holds this change (REPRO-SESIJE-WEB: where a session begins). */
+  segment: number;
   /**
    * KR-V4-RESOLUTION: only on the first change of a segment committed over a
    * conflict (the device kept its text, begun from revision
@@ -151,7 +153,7 @@ export async function buildReplayPlayer<TDocument>(
   for (const marker of timeline.markers) {
     if (marker.kind === "resolution") resolvedAt.set(marker.beforeIndex, marker.conflictBaseRevision);
   }
-  const changes: ReplayPlayerChange[] = timeline.changes.map(({ index, kind, source, blockIds }) => {
+  const changes: ReplayPlayerChange[] = timeline.changes.map(({ index, kind, source, blockIds, segment }) => {
     const conflictBaseRevision = resolvedAt.get(index);
     return {
       index,
@@ -159,6 +161,7 @@ export async function buildReplayPlayer<TDocument>(
       source,
       evidenceKind: "observed" as const,
       blockIds: [...blockIds],
+      segment,
       ...(conflictBaseRevision === undefined ? {} : { resolution: { conflictBaseRevision } }),
     };
   });
