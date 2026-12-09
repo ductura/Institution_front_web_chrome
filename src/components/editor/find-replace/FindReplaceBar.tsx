@@ -32,7 +32,7 @@ export function FindReplaceBar({ editor, onClose }: { editor: Editor; onClose: (
     const match = result?.matches[index];
     setCurrent(index);
     setMessage("");
-    if (match && !editor.isDestroyed) editor.chain().setTextSelection({ from: match.from, to: match.to }).scrollIntoView().run();
+    if (match && !editor.isDestroyed) (match.field ? editor.chain().setNodeSelection(match.from) : editor.chain().setTextSelection({ from: match.from, to: match.to })).scrollIntoView().run();
   };
   const step = (direction: 1 | -1) => {
     const index = stepHit(shown, total, direction);
