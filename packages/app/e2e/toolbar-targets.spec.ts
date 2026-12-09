@@ -173,8 +173,10 @@ test("the wide toolbar uses the prototype groups, colours and real writing comma
 
   const surface = page.locator("[data-student-tools]");
   const row = surface.locator("xpath=ancestor::*[@data-editor-chrome][1]");
-  await expect(row).toHaveCSS("background-color", "rgb(41, 42, 40)");
-  await expect(row).toHaveCSS("background-image", "none");
+  // ED-DIZ (alatna traka, Daniel 9. 12.): the student's bar is one square glass strip (gradient fill, inset sheen), not the flat chrome.
+  await expect(row).toHaveCSS("background-image", /linear-gradient/);
+  await expect(row).toHaveCSS("box-shadow", /inset/);
+  await expect(row).toHaveCSS("border-radius", "0px");
   const core = surface.getByRole("toolbar");
   await expect(core.locator("[data-toolbar-action]:visible")).toHaveCount(8);
   expect(await core.locator("[data-toolbar-action]:visible").evaluateAll((buttons) => buttons.map((button) => button.getAttribute("data-toolbar-action"))))
@@ -240,6 +242,7 @@ test("the wide toolbar uses the prototype groups, colours and real writing comma
 
   await surface.getByRole("button", { name: /^Prikaz\b/u }).click();
   await page.getByRole("menuitem", { name: /Svijetla/u }).click();
-  await expect(row).toHaveCSS("background-color", "rgb(250, 249, 246)");
+  // ED-DIZ (alatna traka): the light glass is the same paper colour, a little see-through.
+  await expect(row).toHaveCSS("background-color", /rgba?\(250, 249, 246|srgb 0\.98039\d* 0\.97647\d* 0\.96470\d*/);
   await row.screenshot({ path: testInfo.outputPath("traka-svijetla.png") });
 });

@@ -24,20 +24,61 @@ export const TOOL_DESCRIPTIONS: Readonly<Record<string, string>> = {
   bulletList: "Pretvara odlomak u popis s točkama.",
   numberedList: "Pretvara odlomak u numerirani popis.",
   quote: "Označeni odlomak postaje blok-citat.",
-  cite: "Umetnite navod iz svojih izvora (ili upišite @).",
-  quick: "Dodajte izvor i odmah ga citirajte",
-  phrases: "Akademske fraze (ili upišite /fraza)",
-  insert: "Tablica, slika, fusnota, unakrsna referenca, inačica odlomka",
-  comment: "Komentar ili pitanje uz označeni tekst (Ctrl+Alt+M ili desni klik).",
-  hole: "Za provjeru: nastavite pisati, vratite se poslije.",
+  marker: "Boja pozadinu označenog teksta da ga lakše pronađeš.",
+  cite: "Označi tekst koji preuzimaš iz izvora i poveži ga s izvorom.",
+  quick: "Dodaj izvor i odmah ga citiraj.",
+  phrases: "Akademske fraze (ili upiši /fraza).",
+  comment: "Dodaj komentar ili pitanje uz označeni tekst.",
+  hole: "Označi mjesto koje ćeš provjeriti poslije, pa nastavi pisati.",
+  marks: "Zabilježi odlomak kojem se želiš vratiti.",
+  insert: "Umetni tablicu, sliku, fusnotu, formulu ili unakrsnu referencu.",
+  convert: "Pretvori odlomak u citat ili fusnotu, pomakni rečenicu, slušaj tekst ili diktiraj.",
+  cntHole: "Broj mjesta koja si označio za provjeru. Klikni za skok na sljedeće.",
+  cntCmt: "Broj otvorenih komentara u radu. Klikni za skok na sljedeći.",
+  cntSrc: "Broj navoda koji još nisu povezani s izvorom. Klikni za skok na sljedeći.",
+  send: "Pokazuje što još čeka prije nego mentoru pošalješ rad.",
   find: "Traži i zamijeni tekst u radu.",
-  view: "Pomoć u tekstu, izgled lista, stil citiranja",
-  export: "Word, pregled ispisa i kopija teksta rada.",
-  focus: "Način fokusa: samo list",
-  commands: "Sve naredbe na jednom mjestu.",
+  view: "Promijeni izgled lista, pomoć u pisanju i stil citiranja.",
+  export: "Preuzmi rad kao Word, pogledaj ispis ili kopiraj tekst.",
+  focus: "Sakrij sve osim lista da se lakše skoncentriraš.",
+  commands: "Sve naredbe editora na jednom mjestu.",
+  help: "Kratke upute za pisanje u editoru.",
   more: t.moreDescription,
   blockStyle: t.blockStyleDescription,
 };
+
+/** ED-DIZ (alatna traka, Daniel 9. 12.): the small label above the name, by the tool's id. */
+export const TOOL_GROUPS: Readonly<Record<string, string>> = {
+  undo: "Pisanje", redo: "Pisanje", blockStyle: "Pisanje", paragraph: "Pisanje", heading1: "Pisanje", heading2: "Pisanje",
+  heading3: "Pisanje", bold: "Pisanje", italic: "Pisanje", marker: "Pisanje", bulletList: "Pisanje", numberedList: "Pisanje",
+  quote: "Pisanje",
+  cite: "Izvori i bilješke", quick: "Izvori i bilješke", comment: "Izvori i bilješke", hole: "Izvori i bilješke", marks: "Izvori i bilješke",
+  insert: "Umetanje", convert: "Umetanje", phrases: "Umetanje",
+  cntHole: "Provjera i slanje", cntCmt: "Provjera i slanje", cntSrc: "Provjera i slanje", send: "Provjera i slanje",
+  find: "Dokument", view: "Dokument", export: "Dokument", focus: "Dokument", commands: "Dokument", help: "Dokument", more: "Dokument",
+};
+
+/** The group label of a tool; null when it has none. */
+export function toolGroup(id: string): string | null {
+  return TOOL_GROUPS[id] ?? null;
+}
+
+/**
+ * ED-DIZ (alatna traka, Daniel 9. 12.): a button of the student's row (outside the toolbar widget) as a tool: its id is
+ * `data-tool` or `data-counter`; its name is the aria-label (without the menu's "▾" and a counter's ": 3") or its text.
+ */
+export function rowToolInfo(button: {
+  getAttribute(name: string): string | null; textContent: string | null;
+  closest?(selector: string): { getAttribute(name: string): string | null } | null;
+}): { id: string; name: string; shortcut: string | undefined } | null {
+  // Pomoć's menu button sits in a wrapper that carries its data-tool.
+  const id = button.getAttribute("data-tool") ?? button.getAttribute("data-counter") ?? button.closest?.("[data-tool]")?.getAttribute("data-tool") ?? null;
+  if (!id) return null;
+  const raw = button.getAttribute("aria-label") ?? button.textContent ?? "";
+  const name = raw.replace(/\s*▾\s*$/, "").replace(/:\s*\d+\s*$/, "").replace(/\s+/g, " ").trim();
+  const shortcut = button.getAttribute("aria-keyshortcuts")?.split(" ")[0] || undefined;
+  return name === "" ? null : { id, name, shortcut };
+}
 
 export type ToolTip = { name: string; shortcut: string | null; description: string | null };
 

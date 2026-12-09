@@ -10,7 +10,7 @@ import { Button, ContextMenu, Dialog, EditorToolbar, type EditorToolbarGroup, ty
 import { contextButton, type ContextAction, type CursorPlace } from "./context-button";
 import { toolbarBehaviourHr as t } from "./messages.hr";
 import { quickBarVisible, QUICK_TOOLS, QUICK_MAX_WIDTH, keyboardInset, type QuickTool } from "./quick-tools";
-import { displayShortcut, showDelay, TIP_HIDE_MS, TIP_TOUCH_HIDE_MS, tipPlace, toolTip, type ToolTip } from "./tool-tip";
+import { displayShortcut, rowToolInfo, showDelay, TIP_HIDE_MS, TIP_TOUCH_HIDE_MS, tipPlace, toolGroup, toolTip, type ToolTip } from "./tool-tip";
 import { arrangeToolbar, arrangedIds, customisableIds, moveTool, resetPrefs, setLook, toggleTool, type ToolbarLook, type ToolbarPrefs } from "./toolbar-prefs";
 import { nextToFold, ROW_TOOLS, rowToolKey, spansRows } from "./toolbar-fit";
 import { toolbarGlyph } from "./ToolbarGlyph";
@@ -26,28 +26,44 @@ export const CloseToolbarOverflow = createContext<(() => void) | null>(null);
 
 /** The tool tip: a mouse shows it after a pause, the keyboard on focus, a touch held down. One layer for the whole toolbar. */
 function useToolTip(wrap: RefObject<HTMLDivElement | null>, lookup: (label: string) => { id: string; name: string; shortcut?: string } | null) {
-  const [tip, setTip] = useState<{ tip: ToolTip; left: number; top: number } | null>(null);
+  const [tip, setTip] = useState<{ tip: ToolTip; group: string | null; left: number; top: number } | null>(null);
   const tipRef = useRef<HTMLDivElement>(null);
   const timers = useRef<{ show?: number; hide?: number }>({});
   const warm = useRef(false);
   const rect = useRef<{ left: number; width: number; bottom: number } | null>(null);
+  // ED-DIZ (alatna traka, Daniel 9. 12.): a row button keeps its native title (the e2e reads it), except while its tip is
+  // on the way: then the title is held in data-tip-title, so the browser's own tip does not show beside ours.
+  const held = useRef<HTMLElement | null>(null);
+  const restoreTitle = () => {
+    const b = held.current;
+    held.current = null;
+    if (b?.hasAttribute("data-tip-title")) { b.setAttribute("title", b.getAttribute("data-tip-title") ?? ""); b.removeAttribute("data-tip-title"); }
+  };
 
   const clear = () => { window.clearTimeout(timers.current.show); window.clearTimeout(timers.current.hide); };
   const hide = useCallback((after = 0) => {
     window.clearTimeout(timers.current.show);
     window.clearTimeout(timers.current.hide);
-    timers.current.hide = window.setTimeout(() => { setTip(null); rect.current = null; warm.current = false; }, after);
+    timers.current.hide = window.setTimeout(() => { setTip(null); rect.current = null; warm.current = false; restoreTitle(); }, after);
   }, []);
   const show = useCallback((button: HTMLElement, input: "mouse" | "keyboard" | "touch") => {
     const label = button.getAttribute("aria-label") ?? "";
-    const found = lookup(label);
+    // The row's tools (outside the toolbar widget) are known by data-tool / data-counter.
+    const found = lookup(label) ?? rowToolInfo(button);
     const info = found ? toolTip(found.id, found.name, displayShortcut(found.shortcut)) : null;
-    if (info === null) return;
+    if (info === null || found === null) return;
     clear();
+    restoreTitle();
+    if (button.hasAttribute("title") && (button.hasAttribute("data-tool") || button.hasAttribute("data-counter"))) {
+      button.setAttribute("data-tip-title", button.getAttribute("title") ?? "");
+      button.removeAttribute("title");
+      held.current = button;
+    }
+    const group = toolGroup(found.id);
     timers.current.show = window.setTimeout(() => {
       const box = button.getBoundingClientRect();
       rect.current = { left: box.left, width: box.width, bottom: box.bottom };
-      setTip({ top: box.bottom + 8, tip: info, left: box.left });
+      setTip({ top: box.bottom + 8, tip: info, group, left: box.left });
       warm.current = true;
     }, showDelay(input, warm.current));
   }, [lookup]);
@@ -62,7 +78,8 @@ function useToolTip(wrap: RefObject<HTMLDivElement | null>, lookup: (label: stri
   }, [tip]);
 
   useEffect(() => {
-    const root = wrap.current;
+    // ED-DIZ (alatna traka, Daniel 9. 12.): the student's row is the listener's root, so the tools beside the widget get the tip too.
+    const root = wrap.current?.closest<HTMLElement>("[data-student-tools]") ?? wrap.current;
     if (!root) return;
     const buttonOf = (e: Event) => (e.target as HTMLElement | null)?.closest<HTMLElement>("button") ?? null;
     let held = false;
@@ -86,11 +103,13 @@ function useToolTip(wrap: RefObject<HTMLDivElement | null>, lookup: (label: stri
       root.removeEventListener("focusin", focus); root.removeEventListener("focusout", blur);
       document.removeEventListener("keydown", key); window.removeEventListener("scroll", scroll, true);
       clear();
+      restoreTitle();
     };
   }, [wrap, show, hide]);
 
   return tip === null ? null : (
     <div ref={tipRef} role="tooltip" className={styles.tip} style={{ top: tip.top, left: tip.left }}>
+      {tip.group ? <span className={styles.tipGroup}>{tip.group}</span> : null}
       <span className={styles.tipName}>{tip.tip.name}</span>
       {tip.tip.shortcut ? <span className={styles.kbd}>{tip.tip.shortcut}</span> : null}
       {tip.tip.description ? <p className={styles.tipText}>{tip.tip.description}</p> : null}
@@ -234,6 +253,9 @@ function useFold(wrap: RefObject<HTMLDivElement | null>, on: boolean, groups: re
   const [folded, setFolded] = useState<string[]>([]);
   const [width, setWidth] = useState(0);
   const [refits, setRefits] = useState(0);
+  // ED-DIZ (alatna traka): the counters fill in after the fold, so the row can grow a line at the same width. A new
+  // height only looks again (not in the key): starting over would change the height again and never settle.
+  const [, setHeight] = useState(0);
   const onBar = customisableIds(groups).filter((id) => !prefs.off.includes(id));
   const key = `${onBar.join(",")}|${prefs.look}|${prefs.order.join(",")}|${width}|${refits}|${foldRow}`;
   const last = useRef(key);
@@ -272,8 +294,11 @@ function useFold(wrap: RefObject<HTMLDivElement | null>, on: boolean, groups: re
     if (!on) return;
     const measure = () => {
       const el = wrap.current?.closest<HTMLElement>("[data-student-tools]") ?? wrap.current;
-      const w = el ? Math.round(el.getBoundingClientRect().width) : 0;
+      const box = el?.getBoundingClientRect();
+      const w = box ? Math.round(box.width) : 0;
+      const h = box ? Math.round(box.height) : 0;
       setWidth((prev) => (prev === w ? prev : w));
+      setHeight((prev) => (prev === h ? prev : h));
     };
     const refit = () => setRefits((n) => n + 1);
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);

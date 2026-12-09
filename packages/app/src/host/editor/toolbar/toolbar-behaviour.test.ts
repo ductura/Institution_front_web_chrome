@@ -47,10 +47,10 @@ describe("toolbar preferences (S.tb)", () => {
     expect(off.off).toEqual(["bold"]);
     expect(toggleTool(off, "bold").off).toEqual([]);
     expect(setLook(off, "words").look).toBe("words");
-    expect(resetPrefs()).toEqual({ look: "icons", off: [], order: [] });
+    expect(resetPrefs()).toEqual({ look: "both", off: [], order: [] });
   });
   it("ignores a stored value that does not fit", () => {
-    expect(sanitizePrefs({ look: "huge", off: [1, "bold", "bold"], order: "x" })).toEqual({ look: "icons", off: ["bold"], order: [] });
+    expect(sanitizePrefs({ look: "huge", off: [1, "bold", "bold"], order: "x" })).toEqual({ look: "both", off: ["bold"], order: [] });
     expect(sanitizePrefs("x")).toEqual(resetPrefs());
     expect(loadPrefs({ getItem: () => "{not json" })).toEqual(resetPrefs());
   });

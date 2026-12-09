@@ -75,9 +75,19 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
       const commands = bar.locator('button[data-tool="commands"]');
       await expect(undo).toBeVisible();
       await expect(commands).toBeVisible();
-      const row = (await bar.boundingBox())!;
+      // ED-DIZ (alatna traka, Daniel 9. 12.): "Pomoć" (a "?" icon) is shown in the document tools, before Naredbe.
+      const help = bar.locator('[data-tool="help"] button[aria-haspopup]');
+      await expect(help).toBeVisible();
+      await expect(help).toHaveAccessibleName(/^Pomoć/);
+      // ED-DIZ (alatna traka): the row's content box is the edge (it is centred, at most 1400 px wide).
+      const row = await bar.evaluate((el) => {
+        const b = el.getBoundingClientRect(), s = getComputedStyle(el);
+        const start = parseFloat(s.borderLeftWidth) + parseFloat(s.paddingLeft), end = parseFloat(s.borderRightWidth) + parseFloat(s.paddingRight);
+        return { x: b.x + start, width: b.width - start - end };
+      });
       const first = (await undo.boundingBox())!;
       const last = (await commands.boundingBox())!;
+      expect((await help.boundingBox())!.x).toBeLessThan(last.x);
       expect(Math.abs(first.x - row.x)).toBeLessThanOrEqual(1);
       expect(Math.abs(row.x + row.width - last.x - last.width)).toBeLessThanOrEqual(3);
       expect(Math.abs(first.y + first.height / 2 - last.y - last.height / 2)).toBeLessThan(3);
@@ -88,7 +98,8 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
   test("1440: the tools are the prototype's icons, each keeps its name and tells it on hover", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await open(page);
-    for (const [tool, name] of [["insert", /^Umetni/], ["view", /^Prikaz/], ["export", /^Izvezi/], ["find", /^Traži/], ["commands", /^Naredbe/]] as const) {
+    // ED-DIZ (alatna traka): from 1400 px Umetni also shows its word beside the icon.
+    for (const [tool, name, text] of [["insert", /^Umetni/, "12.5px"], ["view", /^Prikaz/, "0px"], ["export", /^Izvezi/, "0px"], ["find", /^Traži/, "0px"], ["commands", /^Naredbe/, "0px"]] as const) {
       const button = page.locator(`[data-editor-chrome] button[data-tool="${tool}"]`);
       await expect(button).toBeVisible();
       await expect(button).toHaveAccessibleName(name);
@@ -96,7 +107,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
       expect(await button.evaluate((b) => {
         const icon = getComputedStyle(b, "::before");
         return { text: getComputedStyle(b).fontSize, icon: (icon.maskImage || icon.webkitMaskImage).startsWith("url(") };
-      })).toEqual({ text: "0px", icon: true });
+      })).toEqual({ text, icon: true });
     }
   });
 
