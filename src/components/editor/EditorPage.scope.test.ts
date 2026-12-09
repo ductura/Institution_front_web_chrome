@@ -113,6 +113,24 @@ describe("readJournalScope and this device's notes (SIG-ODJAVA-WEB)", () => {
     }
   });
 
+  it("opens for the person when the storage refuses every write and holds no other person's notes", async () => {
+    const data = new Map<string, string>([["ductura.device-owner", "b".repeat(64)]]);
+    vi.stubGlobal("localStorage", {
+      key: (i: number) => [...data.keys()][i] ?? null,
+      getItem: (k: string) => data.get(k) ?? null,
+      setItem: () => { throw new Error("QuotaExceededError"); },
+      removeItem: (k: string) => { data.delete(k); },
+      get length() { return data.size; },
+    });
+    try {
+      const read = await readJournalScope({ baseUrl: BASE, transport: me({ ...PERSON, journalScope: SCOPE }), now: NOW });
+      expect(read.kind).toBe("scope");
+      expect(data.has("ductura.device-owner")).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("keeps the editor closed while another person's notes cannot be put aside", async () => {
     const data = new Map<string, string>([["ductura.device-owner", "b".repeat(64)], ["ductura.writing-help.rad-1", "tuđa bilješka"]]);
     vi.stubGlobal("localStorage", {

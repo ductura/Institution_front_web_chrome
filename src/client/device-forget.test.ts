@@ -47,9 +47,10 @@ const NOTES = [
   "ductura.editor.source-plan:rad-1",
   "ductura.editor.source-keep:rad-1",
   "ductura.writing-session-log:[\"s-1\",\"rad-1\"]",
-  "ductura-unsent:obrazac",
 ];
 const PERSONAL = [
+  // Held while a session was over and read outside the editor, so before anyone is known here.
+  "ductura-unsent:obrazac",
   "ductura.editor.work-parts:rad-1",
   "ductura.writing-session:s-1:rad-1",
   "ductura.comments.seen.rad-1",
@@ -227,6 +228,15 @@ describe("claimDevice (SIG-ODJAVA-WEB)", () => {
     expect(local.data.size).toBe(2);
   });
 
+  it("lets a person in when the storage refuses every write, and never leaves another person's mark", () => {
+    for (const start of [{}, { [DEVICE_OWNER_KEY]: BOR }]) {
+      const local = memory(start);
+      local.setItem = () => { throw new Error("QuotaExceededError"); };
+      expect(claimDevice(ANA, local)).toBe(true);
+      expect(local.getItem(DEVICE_OWNER_KEY)).toBeNull();
+    }
+  });
+
   it("restores only note keys and ignores a scope that is not opaque", () => {
     const local = memory({ [`${KEPT_NOTES_PREFIX}${ANA}:ductura.pins.v1.x`]: "1", "ductura.writing-help.rad-1": "x" });
     claimDevice("ana@example.org", local);
@@ -263,6 +273,7 @@ const REMOVED_AT_SIGN_OUT = [
   "ductura:editor:addons:",
   "ductura:editor-onboarding:v1:",
   "ductura-ck-recent",
+  "ductura-unsent:",
   "ductura-platform-probe",
 ];
 

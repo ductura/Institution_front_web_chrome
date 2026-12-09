@@ -22,8 +22,8 @@ export const KEPT_NOTES_PREFIX = "ductura.kept:";
  * Keys and prefixes (ending in "." or ":") of what a person wrote that exists only on this device:
  * writing help, chapter notes, hole notes, the personal dictionary, the assistant conversations,
  * the left panel (put-aside text and threads), the glossary and abbreviations, the source plan and
- * kept sources, the writing-session log and input held while a session was over. They are kept for
- * the same person and never shown to another.
+ * kept sources and the writing-session log. They are kept for the same person and never shown to
+ * another.
  */
 export const PERSONAL_NOTES: readonly string[] = [
   "ductura.writing-help.",
@@ -40,7 +40,6 @@ export const PERSONAL_NOTES: readonly string[] = [
   "ductura.editor.source-plan:",
   "ductura.editor.source-keep:",
   "ductura.writing-session-log:",
-  "ductura-unsent:",
 ];
 
 /** Keys and prefixes (ending in "." or ":") that stay: how the app looks, never what a person wrote. */
@@ -184,8 +183,14 @@ function tabStore(): Storage | null {
  */
 export function claimDevice(scope: string, local: NoteStore | null = localStore()): boolean {
   if (local === null || !SCOPE.test(scope)) return true;
+  let owner: string | null;
   try {
-    const owner = ownerOf(local);
+    owner = ownerOf(local);
+  } catch {
+    // Storage that cannot even be read shows nothing.
+    return true;
+  }
+  try {
     if (owner !== null && owner !== scope && !putNotesAside(local, owner)) return false;
     const prefix = `${KEPT_NOTES_PREFIX}${scope}:`;
     for (const keptKey of keysOf(local, (k) => k.startsWith(prefix))) {
@@ -199,12 +204,22 @@ export function claimDevice(scope: string, local: NoteStore | null = localStore(
         // This note stays aside for the next sign-in.
       }
     }
-    local.setItem(DEVICE_OWNER_KEY, scope);
-    return true;
   } catch {
-    // Storage refused even to be read: nothing of it can be shown either.
-    return false;
+    // A note left aside comes back at a later sign-in.
   }
+  try {
+    local.setItem(DEVICE_OWNER_KEY, scope);
+  } catch {
+    // A storage that refuses the mark must not keep another person's: this person's notes would
+    // later be put aside under that person. Removing the old mark makes room for the new one.
+    try {
+      local.removeItem(DEVICE_OWNER_KEY);
+      local.setItem(DEVICE_OWNER_KEY, scope);
+    } catch {
+      // Nothing more to do.
+    }
+  }
+  return true;
 }
 
 /**

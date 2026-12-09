@@ -68,7 +68,7 @@ const keyOf = (scope: string) => `${HELD_PREFIX}${scope}`;
  * Keeps unsent input of one place (`scope`, e.g. a form's name) in this
  * browser's storage while the session is over. True when it is kept; false for
  * empty input, input over the limit, or storage that refuses. Nothing leaves
- * the device, and sign-out puts it aside for this person with their other notes.
+ * the device, and sign-out clears the browser's storage as it does the rest.
  */
 export function holdUnsentInput(scope: string, text: string, store: MarkStore | null = browserMarkStore()): boolean {
   if (store === null || text.length === 0 || text.length > HELD_LIMIT) return false;
