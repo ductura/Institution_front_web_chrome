@@ -14,7 +14,7 @@ import { createApi } from "../../../../../../src/client/api.ts";
 import { readRevisionDue, type RevisionDueResult } from "../../../../../../src/client/revision-due.ts";
 import { createTocStore, EMPTY_TOC, goToHeading } from "../../../../../editor-core/src/outline/index.ts";
 import { requestPanel } from "../../../../../../src/components/editor/layout-prefs/open-panel.ts";
-import { useLocalDocumentId, useLocalEditor, useLocalEditorIfAny, useLocalSignedOut } from "../../../../../../src/components/editor/LocalDocument.tsx";
+import { useLocalDocumentId, useLocalEditor, useLocalEditorIfAny, useLocalSignedOut, useLocalWordsIfAny } from "../../../../../../src/components/editor/LocalDocument.tsx";
 import { startWizardEvent } from "./chapter-menu-event";
 import { useChapterDues } from "./use-chapter-dues";
 import type { DuesApi } from "../draft-panel/chapter-dues";
@@ -81,9 +81,15 @@ function railFootLine(words: number, range: { min: number; max: number } | null,
   return days === null || days < 0 ? scope : `${scope}, ${t.progress.daysLeft(days)}`;
 }
 
+/** The words of the whole work as the status bar counts them (headings too), so the panel never shows another number. */
+function useWorkWords(): number {
+  const { total } = useWorkSnapshot();
+  return useLocalWordsIfAny() ?? total;
+}
+
 /** ED-37 (dio 3): the footer under the left panel's sections, read from the text as it is. */
 function RailFooter({ range, dueAt, now = new Date() }: Due & { range: { min: number; max: number } | null; now?: Date }) {
-  const { total } = useWorkSnapshot();
+  const total = useWorkWords();
   // Prototype `.rfoot` is a button: it opens the "Napredak" section above it.
   const openProgress = (event: { currentTarget: HTMLElement }) => {
     const body = event.currentTarget.closest("[data-panel-scroll]") ?? event.currentTarget.ownerDocument;
@@ -239,7 +245,8 @@ function Progress({ dueAt, now = new Date(), milestonesOf }: Due & { now?: Date;
   const sourceCount = useEditorRead(sourcesEditor, (e) => (Array.isArray(e.state.doc.attrs.sources) ? documentSources({ attrs: { sources: e.state.doc.attrs.sources } }).length : null), null as number | null);
   const targets = useChapterTargets(true);
   const start = useRef<number | null>(null);
-  if (start.current === null && snap.headings.length > 0) start.current = snap.total;
+  const total = useWorkWords();
+  if (start.current === null && snap.headings.length > 0) start.current = total;
   const goals = snap.headings.flatMap((h, i) => (h.id && targets.get(h.id) ? [{ h, goal: targets.get(h.id)!, words: snap.words[i] ?? 0 }] : []));
   const goalSum = goals.reduce((a, g) => a + (g.goal.max ?? g.goal.min ?? 0), 0);
   const met = goals.filter((g) => goalStatus(g.words, g.goal) === "met").length;
@@ -247,8 +254,8 @@ function Progress({ dueAt, now = new Date(), milestonesOf }: Due & { now?: Date;
   const goal = current?.id ? targets.get(current.id) : undefined;
   return (
     <div className={styles.stack}>
-      <p>{t.progress.words(snap.total)}, {t.progress.pages(pagesOf(snap.total))}</p>
-      <p className={styles.muted}>{t.progress.session(snap.total - (start.current ?? snap.total))}</p>
+      <p>{t.progress.words(total)}, {t.progress.pages(pagesOf(total))}</p>
+      <p className={styles.muted}>{t.progress.session(total - (start.current ?? total))}</p>
       <p className={styles.muted}>{t.progress.sources}: {sourceCount === null ? t.progress.sourcesUnavailable : sourceCount}</p>
       <p className={styles.muted} data-due={due === null ? undefined : ""}>{t.progress.deadline}: {due ?? t.progress.deadlineUnavailable}</p>
       {goals.length > 0 && <p>{t.progress.goals(met, goals.length)}</p>}
@@ -515,7 +522,7 @@ const sinceSession = new Map<string, { leftAs: Seen | null; since: Change[] | nu
 /** EDI-R16: "Sljedeći korak", "Nastavi gdje ste stali", "Brzi skok" and "Ravnoteža poglavlja" over the work as it is now. */
 function WritingHelp({ workId, range = null, nextStep = true }: Props & { range?: WorkRange | null; nextStep?: boolean }) {
   const { editor, help, live, current } = useHelpState();
-  const snap = useWorkSnapshot();
+  const total = useWorkWords();
   const [notes, change] = useWritingNotes(workId);
   // Where the person stopped last time, kept for this visit; moving on only updates the place saved for the next one.
   const [resumeAt] = useState(() => readNotes(workId).lastChapterId);
@@ -558,7 +565,7 @@ function WritingHelp({ workId, range = null, nextStep = true }: Props & { range?
       {nextStep && <NextStepCard steps={nextSteps(stepInput)} onGo={onGo} />}
       <WhatsNewCard changes={since ?? []} onGo={go} />
       <ResumeCard chapter={resume} selfNote={notes.selfNote} editable={live} onGo={go} onSaveNote={(text) => change((n) => withSelfNote(n, text))} />
-      <BalancePanel chapters={chapters} targets={notes.targets} status={workStatus(snap.total, wholeRange)} onJump={go}
+      <BalancePanel chapters={chapters} targets={notes.targets} status={workStatus(total, wholeRange)} onJump={go}
         canDistribute={live && hasRange}
         onDistribute={() => {
           const targets = distribute(chapters, notes.roles, wholeRange);
