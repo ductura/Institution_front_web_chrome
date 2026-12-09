@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { annotate, annotationGroup } from "rough-notation";
 
 import { DEFAULT_INTERFACE_LOCALE, messagesFor, type InterfaceLocale } from "../../../../../../src/lib/i18n/locale";
 
+import { annotate, annotationGroup } from "./annotate";
 import l from "./Landing.module.css";
 import s from "./Questions.module.css";
 

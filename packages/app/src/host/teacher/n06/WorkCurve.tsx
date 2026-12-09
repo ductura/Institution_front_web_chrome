@@ -6,8 +6,8 @@
 // Enter chooses the session the panel below opens.
 import { useEffect, useRef } from "react";
 import rough from "roughjs";
-import { annotate } from "rough-notation";
 
+import { annotate } from "../../public/landing/annotate";
 import { GOLD, GRAPHITE, GraphiteFilter, chaikin, el, hand, k01, loop, opts, seeded, stroke, type Pt } from "../../public/landing/How";
 import h from "../../public/landing/How.module.css";
 import { characters, duration } from "../n10/model";
