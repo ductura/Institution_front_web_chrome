@@ -53,7 +53,7 @@ async function openForm(page: Page) {
 }
 
 async function openTeamAndForm(page: Page) {
-  await page.getByText("Tim i grupe", { exact: true }).click();
+  await page.getByRole("button", { name: "Tim i grupe, Izmišljeni seminar", exact: true }).click();
   await openForm(page);
 }
 
