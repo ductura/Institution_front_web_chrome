@@ -154,21 +154,25 @@ test("Pomoć folded into Više opens its own menu under Više, and its items wor
   // Where Pomoć folds depends on the fonts' widths, and below 641 px the phone bar hides it: widen the row's tools
   // until the bar has folded Pomoć into Više.
   const helpTool = page.locator('[data-student-tools] > [data-tool="help"]');
-  let folded = false;
-  for (const gap of [0, 12, 24, 48, 96]) {
-    if (gap > 0) {
-      // The CSP forbids a style tag, but not the CSSOM; the bar fits itself again when the window changes.
-      await page.evaluate((half) => {
-        for (const tool of document.querySelectorAll<HTMLElement>("[data-student-tools] > *")) {
-          tool.style.setProperty("margin-inline", `${half}px`, "important");
-        }
-        window.dispatchEvent(new Event("resize"));
-      }, gap / 2);
+  // The CSP forbids a style tag, but not the CSSOM; the bar fits itself again when the window changes.
+  const spread = (half: number) => page.evaluate((px) => {
+    for (const tool of document.querySelectorAll<HTMLElement>("[data-student-tools] > [data-tool]")) {
+      if (px > 0) tool.style.setProperty("margin-inline", `${px}px`, "important");
+      else tool.style.removeProperty("margin-inline");
     }
+    window.dispatchEvent(new Event("resize"));
+  }, half);
+  await page.evaluate(() => document.fonts.ready);
+  let folded = false;
+  for (const gap of [0, 12, 24, 48, 96, 160]) {
+    if (gap > 0) await spread(gap / 2);
     folded = await expect(helpTool).toHaveAttribute("data-folded", "", { timeout: 2_000 }).then(() => true, () => false);
     if (folded) break;
   }
   expect(folded).toBe(true);
+  // Back to the bar's own spacing: a fold stays until the width changes, and Više lists only what it holds.
+  await spread(0);
+  await expect(helpTool).toHaveAttribute("data-folded", "");
   await more.click();
   // Named like on the bar, a menu of its own (no "▾" of the bar's button).
   await page.getByRole("menu", { name: "Više", exact: true }).getByRole("menuitem", { name: /^Pomoć›?$/u }).click();
