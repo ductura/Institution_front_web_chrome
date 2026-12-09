@@ -56,8 +56,10 @@ describe("CourseAggregatePage in the browser (PIL-K-ZBIRNO)", () => {
     return { host, left };
   };
   const section = (host: HTMLElement) => host.querySelector(`section[aria-label="${text.title}"]`)!;
-  /** The measure table's body rows as the text of their cells. */
-  const rows = (host: HTMLElement) => [...section(host).querySelectorAll("tbody tr")].map((tr) => [...tr.children].map((c) => c.textContent));
+  /** The measure cards in the list as [title, share, students]: what the table's rows said, card by card. */
+  const rows = (host: HTMLElement) => [...section(host).querySelectorAll(`ul[aria-label="${text.chartTitle}"] > li[data-measure]`)]
+    .map((li) => [li.querySelector(":scope > div > :first-child"), li.querySelector(":scope > span:last-child"), li.querySelector(":scope > div > :nth-child(2)")]
+      .map((c) => c?.textContent ?? null));
 
   it("shows the suppressed state and no number below the threshold", async () => {
     const { host } = await mount([{ status: 200, body: { status: "suppressed" } }]);
