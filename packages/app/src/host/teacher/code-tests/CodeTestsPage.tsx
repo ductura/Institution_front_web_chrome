@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useMemo } from "react";
+import { PageFrame } from "@ductura/ui";
 
 import { createApi, goToSignIn } from "@/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
@@ -21,10 +22,8 @@ export default function CodeTestsPage({ assignmentId }: { assignmentId: string }
   const port = useMemo(() => codeTestsPortFor(() => createApi()), []);
   const signedOut = useCallback(() => goToSignIn(here), [here]);
   return (
-    <div className="page">
-      <p><a href={appHref(base, taskPath(assignmentId))}><span aria-hidden="true">← </span>{t.back}</a></p>
-      <header><h1>{t.title}</h1><p>{t.lead.replace("{max}", String(MAX_TESTS))}</p></header>
+    <PageFrame title={t.title} lede={t.lead.replace("{max}", String(MAX_TESTS))} back={{ href: appHref(base, taskPath(assignmentId)), label: t.back }}>
       <CodeTestsForm assignmentId={assignmentId} port={port} onSignedOut={signedOut} />
-    </div>
+    </PageFrame>
   );
 }

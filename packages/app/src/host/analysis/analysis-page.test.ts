@@ -126,7 +126,7 @@ describe("stranica", () => {
     const next = button(out, "Dalje")!;
     expect(next.disabled).toBe(false);
     await act(async () => next.click());
-    expect(out.querySelector("#choose-heading")).not.toBeNull();
+    expect([...out.querySelectorAll("h2")].some((h) => h.textContent === "Odabir analize")).toBe(true);
     expect(out.querySelector("[aria-current=step]")?.textContent).toBe("Analiza");
   });
 

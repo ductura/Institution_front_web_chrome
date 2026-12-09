@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@ductura/ui";
+import { Button, Card } from "@ductura/ui";
 
 import { originText as t } from "../../../teacher/provenance/origin-messages.hr";
 import { shareRows, unknownLine } from "../../../teacher/provenance/origin-model";
@@ -14,12 +14,11 @@ import type { OriginRead } from "../../../teacher/provenance/origin";
  */
 export function OriginView({ read, onRetry }: { read: OriginRead | null; onRetry: () => void }) {
   return (
-    <section aria-labelledby="origin-student-h" className="sec-panel">
-      <h2 id="origin-student-h">{t.compositionHeading}</h2>
+    <Card level={2} title={t.compositionHeading}>
       <p>{t.intro}</p>
       <Body read={read} onRetry={onRetry} />
       <p>{t.limits}</p>
-    </section>
+    </Card>
   );
 }
 

@@ -1,0 +1,2 @@
+/* The operator has no shell role, so the global .page padding (48px top) stacked on PageFrame's own; PageFrame owns the spacing. */
+section.frame { max-width: none; margin: 0; padding: 0; }

@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
-import { Button, Card, Dialog, RouteLoading, Select, Tag, TextArea, TextField } from "@ductura/ui";
+import { Button, Card, Dialog, PageFrame, RouteLoading, Select, Tag, TextArea, TextField } from "@ductura/ui";
 
 import { createApi, goToSignIn } from "@/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
@@ -67,23 +67,24 @@ export function QualCodingPage({ materialId, call = defaultCall }: { materialId:
     setCodes(c); setSegments(s);
   }
 
-  const back = <p><a href={appHref(base, "/zadaci/gradivo-kodiranja")}><span aria-hidden="true">← </span>{t.back}</a></p>;
-  const head = <header><h1>{t.title}</h1><p>{t.lead}</p></header>;
+  // The shared student frame: centred title and lede, the way back above, the content in cards.
+  const frame = (children: ReactNode) => (
+    <section className="page" data-role="student">
+      <PageFrame title={t.title} lede={t.lead} back={{ href: appHref(base, "/zadaci/gradivo-kodiranja"), label: t.back }}>{children}</PageFrame>
+    </section>
+  );
 
-  if (materialId === null) return <div className="page">{back}{head}<Card level={2} title={t.noMaterial.title}><p>{t.noMaterial.body}</p></Card></div>;
-  if (material === null || codes === null || segments === null) return <div className="page">{back}{head}<RouteLoading label={t.loading} /></div>;
-  if (material.kind === "notFound" || segments.kind === "notFound") return <div className="page">{back}{head}<Card level={2} title={t.gone.title}><p>{t.gone.body}</p></Card></div>;
+  if (materialId === null) return frame(<Card level={2} title={t.noMaterial.title}><p>{t.noMaterial.body}</p></Card>);
+  if (material === null || codes === null || segments === null) return frame(<RouteLoading label={t.loading} />);
+  if (material.kind === "notFound" || segments.kind === "notFound") return frame(<Card level={2} title={t.gone.title}><p>{t.gone.body}</p></Card>);
   if (material.kind !== "ok" || codes.kind !== "ok" || segments.kind !== "ok") {
-    return (
-      <div className="page">{back}{head}
-        <Card level={2} title={t.title}><p role="alert">{t.unavailable}</p><p><Button tone="quiet" onClick={() => { setMaterial(null); setCodes(null); setSegments(null); setAttempt((n) => n + 1); }}>{t.retry}</Button></p></Card>
-      </div>
+    return frame(
+      <Card level={2} title={t.textTitle}><p role="alert">{t.unavailable}</p><p><Button tone="quiet" onClick={() => { setMaterial(null); setCodes(null); setSegments(null); setAttempt((n) => n + 1); }}>{t.retry}</Button></p></Card>,
     );
   }
   const lines = linesOf(material.material.text);
-  return (
-    <div className="page">
-      {back}{head}
+  return frame(
+    <>
       <h2>{material.material.title}</h2>
       {note !== null && (note.tone === "alert" ? <p role="alert">{note.text}</p> : <p role="status">{note.text}</p>)}
       <Codebook
@@ -95,7 +96,7 @@ export function QualCodingPage({ materialId, call = defaultCall }: { materialId:
       <Segments
         codes={codes.codes} segments={segments.segments} busy={busy} setBusy={setBusy} call={call} setNote={setNote} lost={lost} reconcile={reconcile}
       />
-    </div>
+    </>,
   );
 }
 

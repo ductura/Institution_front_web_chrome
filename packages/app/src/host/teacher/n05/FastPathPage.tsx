@@ -16,7 +16,7 @@ import { messagesHr } from "../../../../../../src/lib/i18n/messages.hr";
 import { nextPath } from "../../../bases";
 import { useHost } from "../../context";
 import { TeacherPage, useTeacherRead } from "../../pages";
-import { PageHead } from "../shell/TeacherPage";
+import { TeacherFrame } from "../shell/TeacherPage";
 import { fastPathHostText as t } from "./messages.hr";
 import { assignmentOf, detailLines, fastPathPath, fastPathRead, fastPathTasks, stateText, type FastPathAnswer } from "./model";
 
@@ -73,10 +73,9 @@ export default function FastPathPage({ read = readFastPath }: { read?: (assignme
   const assignmentId = asked ?? (tasks?.[0]?.value ?? null);
   if (assignmentId === null) {
     return (
-      <>
-        <PageHead title={t.title} lead={t.lead} />
+      <TeacherFrame title={t.title} lead={t.lead}>
         <section className="card"><p className="note" role="status">{tasks === null ? t.tasksLoading : fp.pickAssignment}</p></section>
-      </>
+      </TeacherFrame>
     );
   }
   return <AssignmentFastPath assignmentId={assignmentId} read={read}

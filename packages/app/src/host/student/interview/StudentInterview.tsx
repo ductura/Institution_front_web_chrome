@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button, TextArea, TextField } from "@ductura/ui";
+import { Button, Card, TextArea, TextField } from "@ductura/ui";
 
 import { interviewMessages as text } from "./messages.hr";
 import { afterAttach, afterSend, attachNote, canAttach, explanationError, orderedQuestions, sendExplanation, shownDate } from "./model";
@@ -40,14 +40,14 @@ export default function StudentInterview({ port, documentId, onChooseSlot, onSig
     if (read?.kind === "notFound") onNotFound?.();
   }, [read, onSignedOut, onNotFound]);
 
-  if (read === null || read.kind === "signedOut" || read.kind === "notFound") return <p role="status">{text.loading}</p>;
-  if (read.kind === "notInvited") return <p role="status">{text.notInvited}</p>;
+  if (read === null || read.kind === "signedOut" || read.kind === "notFound") return <Card level={2} title={text.title}><p role="status">{text.loading}</p></Card>;
+  if (read.kind === "notInvited") return <Card level={2} title={text.title}><p role="status">{text.notInvited}</p></Card>;
   if (read.kind !== "ready") {
     return (
-      <div>
+      <Card level={2} title={text.title}>
         <p role="alert">{text.unavailable}</p>
-        <Button tone="quiet" onClick={() => { setRead(null); setAttempt((n) => n + 1); }}>{text.retry}</Button>
-      </div>
+        <p><Button tone="quiet" onClick={() => { setRead(null); setAttempt((n) => n + 1); }}>{text.retry}</Button></p>
+      </Card>
     );
   }
 
@@ -99,47 +99,51 @@ export default function StudentInterview({ port, documentId, onChooseSlot, onSig
 
   const slot = read.slot;
   return (
-    <section aria-labelledby="interview-h">
-      <h2 id="interview-h">{read.workTitle ? `${text.title} · ${read.workTitle}` : text.title}</h2>
-      <p>{text.notice}</p>
-      {read.heldAt && <p role="status">{text.heldNote.replace("{date}", shownDate(read.heldAt))}</p>}
+    <>
+      <Card level={2} title={read.workTitle ? `${text.title}, ${read.workTitle}` : text.title}>
+        <p>{text.notice}</p>
+        {read.heldAt && <p role="status">{text.heldNote.replace("{date}", shownDate(read.heldAt))}</p>}
+      </Card>
 
-      <h3>{text.slotTitle}</h3>
-      <p>{slot ? `${text.slotAt}: ${[slot.place, shownDate(slot.at)].filter((part) => part !== "").join(" · ")}` : text.slotNone}</p>
-      {onChooseSlot && <Button onClick={onChooseSlot}>{text.chooseSlot}</Button>}
+      <Card level={2} title={text.slotTitle}>
+        <p>{slot ? `${text.slotAt}: ${[slot.place, shownDate(slot.at)].filter((part) => part !== "").join(", ")}` : text.slotNone}</p>
+        {onChooseSlot && <p><Button onClick={onChooseSlot}>{text.chooseSlot}</Button></p>}
+      </Card>
 
-      <h3>{text.questionsTitle}</h3>
-      {read.questions.length === 0 ? <p>{text.noQuestions}</p> : (
-        <ol>
-          {orderedQuestions(read.questions).map((q) => (
-            <li key={q.id}>
-              <p><strong>{q.paragraphRef === null ? text.generalQuestion : text.paragraphQuestion}</strong>
-                {q.paragraphExcerpt ? ` · ${q.paragraphExcerpt}` : ""}</p>
-              <p>{q.text}</p>
-              {read.explanations.filter((e) => e.questionId === q.id).map((e) => <p key={e.id}>{e.text}</p>)}
-              {box(`q-${q.id}`, q.id, `${text.explanationLabel}: ${q.text}`)}
-            </li>
-          ))}
-        </ol>
-      )}
+      <Card level={2} title={text.questionsTitle}>
+        {read.questions.length === 0 ? <p>{text.noQuestions}</p> : (
+          <ol>
+            {orderedQuestions(read.questions).map((q) => (
+              <li key={q.id}>
+                <p><strong>{q.paragraphRef === null ? text.generalQuestion : text.paragraphQuestion}</strong>
+                  {q.paragraphExcerpt ? `, ${q.paragraphExcerpt}` : ""}</p>
+                <p>{q.text}</p>
+                {read.explanations.filter((e) => e.questionId === q.id).map((e) => <p key={e.id}>{e.text}</p>)}
+                {box(`q-${q.id}`, q.id, `${text.explanationLabel}: ${q.text}`)}
+              </li>
+            ))}
+          </ol>
+        )}
+      </Card>
 
-      <h3>{text.explanationsTitle}</h3>
-      {read.explanations.filter((e) => e.questionId === null).map((e) => <p key={e.id}>{e.text}</p>)}
-      {box("general", null, text.explanationGeneral)}
+      <Card level={2} title={text.explanationsTitle}>
+        {read.explanations.filter((e) => e.questionId === null).map((e) => <p key={e.id}>{e.text}</p>)}
+        {box("general", null, text.explanationGeneral)}
 
-      {port.attachNote !== undefined && canAttach(read) && (
-        <>
-          <TextField label={text.attachNote} type="file" accept=".pdf,.txt" disabled={attaching} invalid={fileError ? true : undefined}
-            onChange={(event) => { void attach(event.target.files?.[0]); event.target.value = ""; }} />
-          <p>{text.attachNoteHint}</p>
-          {attaching && <p role="status">{text.attaching}</p>}
-          {fileError && <p role="alert">{fileError}</p>}
-        </>
-      )}
-      {read.attachments.map((name) => <p key={name}>{text.attached}: {name}</p>)}
-      {/* Live regions present from the first render, so the outcome of a send is announced when written into them. */}
-      <p role="status">{notice?.tone === "status" ? notice.message : ""}</p>
-      <p role="alert">{notice?.tone === "alert" ? notice.message : ""}</p>
-    </section>
+        {port.attachNote !== undefined && canAttach(read) && (
+          <>
+            <TextField label={text.attachNote} type="file" accept=".pdf,.txt" disabled={attaching} invalid={fileError ? true : undefined}
+              onChange={(event) => { void attach(event.target.files?.[0]); event.target.value = ""; }} />
+            <p>{text.attachNoteHint}</p>
+            {attaching && <p role="status">{text.attaching}</p>}
+            {fileError && <p role="alert">{fileError}</p>}
+          </>
+        )}
+        {read.attachments.map((name) => <p key={name}>{text.attached}: {name}</p>)}
+        {/* Live regions present from the first render, so the outcome of a send is announced when written into them. */}
+        <p role="status">{notice?.tone === "status" ? notice.message : ""}</p>
+        <p role="alert">{notice?.tone === "alert" ? notice.message : ""}</p>
+      </Card>
+    </>
   );
 }

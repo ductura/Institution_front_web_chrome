@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@ductura/ui";
+import { Button, Card } from "@ductura/ui";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { readAssistantMatch, type MatchCall } from "../../provenance/contract";
@@ -10,6 +10,7 @@ import { assistantTransfers, sessionsCount } from "../../n10/model";
 import { matchPart, matchShareLine, partOf, ruleLines, type Outcome, type Part } from "./model";
 import type { ReviewReads } from "./read";
 import { reviewMessages as t } from "./messages.hr";
+import stack from "../card-stack.module.css";
 
 /** One read per part, each with its own retry; a failed part never hides the others (PG-4). */
 function usePart<T>(read: () => Promise<Part<T>>, key: string): [Part<T>, () => void] {
@@ -33,17 +34,20 @@ export function PartBlock<T>({ id, title, part, onRetry, children }: {
   id: string; title: string; part: Part<T>; onRetry: () => void; children: (value: T) => ReactNode;
 }) {
   return (
-    <section aria-labelledby={id} data-part={id} data-state={part.kind}>
-      <h3 id={id}>{title}</h3>
-      {part.kind === "ready" ? children(part.value)
-        : part.kind === "loading" ? <p className="meta" role="status">{t.partLoading}</p>
-        : part.kind === "notGiven" ? <><p className="note">{t.notGiven}</p><p className="meta">{t.notGivenReason}</p></>
-        : part.kind === "signedOut" ? <p className="note" role="alert">{t.signedOut}</p>
-        : <>
-          <p className="note" role="alert">{t.partError(title)}</p>
-          <Button tone="secondary" size="small" onClick={onRetry}>{t.retry}</Button>
-        </>}
-    </section>
+    <div data-part={id} data-state={part.kind}>
+      <Card level={2} title={title}>
+        <div className={stack.stack}>
+          {part.kind === "ready" ? children(part.value)
+            : part.kind === "loading" ? <p className="meta" role="status">{t.partLoading}</p>
+            : part.kind === "notGiven" ? <><p className="note">{t.notGiven}</p><p className="meta">{t.notGivenReason}</p></>
+            : part.kind === "signedOut" ? <p className="note" role="alert">{t.signedOut}</p>
+            : <>
+              <p className="note" role="alert">{t.partError(title)}</p>
+              <div className={stack.acts}><Button tone="secondary" size="small" onClick={onRetry}>{t.retry}</Button></div>
+            </>}
+        </div>
+      </Card>
+    </div>
   );
 }
 
@@ -62,8 +66,13 @@ export default function ProcessOverview({ documentId, reads, matchCall = readAss
   const conversations = match.kind === "ready" ? match.value.conversations : null;
 
   return (
-    <div data-review-summary>
-      <p className="meta">{t.summaryIntro}</p>
+    <div data-review-summary className={stack.cards}>
+      <Card level={2} title={t.tabSummary}>
+        <div className={stack.stack}>
+          <p className="meta">{t.summaryIntro}</p>
+          <p><a href={summaryHref}>{t.summaryFull}</a></p>
+        </div>
+      </Card>
       <PartBlock id="pg-record" title={t.recordHeading} part={summary} onRetry={retrySummary}>
         {(s) => s.sessions.count === 0 && s.pastes.listed.length === 0 && s.gaps.items.length === 0 && s.recordState === "complete"
           ? <p className="note">{t.recordEmpty}</p>
@@ -94,7 +103,6 @@ export default function ProcessOverview({ documentId, reads, matchCall = readAss
           <p className="meta">{t.rulesNote}</p>
         </>}
       </PartBlock>
-      <p><a href={summaryHref}>{t.summaryFull}</a></p>
     </div>
   );
 }

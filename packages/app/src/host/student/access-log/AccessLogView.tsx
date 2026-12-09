@@ -1,5 +1,6 @@
 // WEB-2113: the student host's own copy of src/components/student/AccessLogView.tsx, on the host catalogue.
 import { MONTHS_GENITIVE_HR } from "../../../../../../src/components/i18n/hr.ts";
+import { Card } from "@ductura/ui";
 import { LoadAlert } from "../../states/States";
 import type { AccessLogDay, AccessLogRow } from "./days";
 import styles from "./AccessLogView.module.css";
@@ -54,12 +55,11 @@ export function AccessLogDays({ days, olderHref, newestHref = null }: { days: Ac
   return (
     <>
       {days.map((day) => (
-        <section key={day.key} className="access-log__day" aria-labelledby={`dan-${day.key}`}>
-          <h2 id={`dan-${day.key}`}>{dayHeading(day)}</h2>
+        <Card key={day.key} level={2} title={dayHeading(day)}>
           <ul className="access-log__rows">
             {day.entries.map((row) => <Row key={row.id} row={row} />)}
           </ul>
-        </section>
+        </Card>
       ))}
       {olderHref === null ? null : (
         // A plain link read on the server; it carries the cursor of the oldest row shown.

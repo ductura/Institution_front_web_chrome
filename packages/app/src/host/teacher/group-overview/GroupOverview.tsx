@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { TaskCard, TaskCardList } from "@ductura/ui";
+import { Card, TaskCard, TaskCardList } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { useHost } from "../../context";
@@ -50,14 +50,10 @@ export default function GroupOverview({ courseId, group, port = unavailablePort,
       read={teacherRead} retry={() => setAttempt((n) => n + 1)} unavailable={text.unavailable} retryLabel={text.retry}
       actions={() => back}
       ready={(overview) => overview.kind === "notFound" ? (
-        <section className="card center" aria-labelledby="grupa-nema" data-testid="grupa-nema">
-          <h2 id="grupa-nema">{text.notFoundTitle}</h2>
-          <p className="note">{text.notFoundBody}</p>
-        </section>
+        <div data-testid="grupa-nema"><Card title={text.notFoundTitle} level={2} center empty={text.notFoundBody} /></div>
       ) : (
         <>
-          <section aria-labelledby="grupa-brojke" data-testid="grupa-brojke">
-            <h2 id="grupa-brojke">{text.countsHeading}</h2>
+          <div data-testid="grupa-brojke"><Card title={text.countsHeading} level={2}>
             <TaskCardList>
               {overview.assignments.map((a) => (
                 <TaskCard key={a.assignmentId} as="li" slot={slot} marks={{ "data-testid": "grupa-zadatak" }}
@@ -65,9 +61,8 @@ export default function GroupOverview({ courseId, group, port = unavailablePort,
                   meta={`${text.submittedCount(a.submitted)}. ${text.notSubmittedCount(a.notSubmitted)}.${a.unknown > 0 ? ` ${text.unknownCount(a.unknown)}.` : ""}`} />
               ))}
             </TaskCardList>
-          </section>
-          <section aria-labelledby="grupa-nisu" data-testid="grupa-nisu">
-            <h2 id="grupa-nisu">{text.missingHeading}</h2>
+          </Card></div>
+          <div data-testid="grupa-nisu"><Card title={text.missingHeading} level={2}>
             {overview.allSubmitted && <p className="note" role="status">{text.everyoneSubmitted}</p>}
             {overview.assignments.length === 0 && <p className="note" role="status">{text.noAssignments}</p>}
             <TaskCardList>
@@ -76,9 +71,8 @@ export default function GroupOverview({ courseId, group, port = unavailablePort,
                   title={<span className="title">{a.label}</span>} meta={a.missing.join(", ")} />
               ))}
             </TaskCardList>
-          </section>
-          <section aria-labelledby="grupa-studenti">
-            <h2 id="grupa-studenti">{text.studentsHeading}</h2>
+          </Card></div>
+          <Card title={text.studentsHeading} level={2}>
             <TaskCardList>
               {overview.students.map((s) => (
                 <TaskCard key={s.studentId} as="li" slot={slot} marks={{ "data-testid": "grupa-student" }}
@@ -87,7 +81,7 @@ export default function GroupOverview({ courseId, group, port = unavailablePort,
                     : s.works.map((w) => <span key={w.assignmentId} data-testid="grupa-rad">{w.label}: {stateWords(w.state)}</span>)} />
               ))}
             </TaskCardList>
-          </section>
+          </Card>
         </>
       )} />
   );

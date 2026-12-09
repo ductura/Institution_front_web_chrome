@@ -1,7 +1,7 @@
 "use client";
 
 // PIL-D2-PREDAJE: the page that mounts TeacherSubmissions (WEB-1502) with the real port. The page
-// title and frame are the host's (.page, .pagehead), as the other teacher pages of one assignment.
+// title and frame are the shared TeacherFrame, as the other teacher pages of one assignment.
 // PIL-D1-BEZ-OCJENE: above the table the grade route decides what is offered. A regular assignment gets
 // the bulk download (WEB-1902); a practice one gets the calm note "Probni zadatak se ne ocjenjuje" and no
 // grade or export action.
@@ -10,13 +10,13 @@ import { useCallback, useMemo } from "react";
 import { createApi, goToSignIn } from "../../../../../../src/client/api.ts";
 import type { SubmissionsCall } from "../../../../../../src/client/teacher-submissions.ts";
 import { useHost } from "../../context";
+import { TeacherFrame } from "../shell/TeacherPage";
 import BulkDownload from "./bulk/BulkDownload";
 import type { BulkCall } from "./bulk/contract";
 import { GradeGate, useGradeRead } from "./grade/GradeGate";
 import type { GradeCall } from "./grade/contract";
 import TeacherSubmissions from "./TeacherSubmissions";
 import { submissionsMessages as text } from "./messages.hr";
-import styles from "./SubmissionsPage.module.css";
 import { clientSubmissionsPort, signInReturn, workHref } from "./port";
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { useStudentNames } from "./names";
@@ -35,15 +35,11 @@ export function TeacherSubmissionsPage({ assignmentId }: { assignmentId: string 
   const workLink = useCallback((documentId: string) => appHref(base, workHref(documentId)), [base]);
   const grade = useGradeRead(call as unknown as GradeCall, assignmentId, signIn);
   return (
-    <div className={`page ${styles.page}`}>
-      <div className="pagehead">
-        <h1>{text.pageTitle}</h1>
-        <p className="lede">{text.pageLead}</p>
-      </div>
+    <TeacherFrame title={text.pageTitle} lead={text.pageLead}>
       <GradeGate read={grade.read} onRetry={grade.retry}>
         <BulkDownload call={call as unknown as BulkCall} assignmentId={assignmentId} onSignedOut={signIn} />
       </GradeGate>
       <TeacherSubmissions port={port} assignmentId={assignmentId} names={names} history={history} workHref={workLink} onSignedOut={signIn} />
-    </div>
+    </TeacherFrame>
   );
 }
