@@ -351,12 +351,30 @@ describe("word by word edit (reprodukcija)", () => {
     expect(splitByEdit("Odlomak Alomak B", 0, edit!, false).pieces).toEqual([
       { text: "Odlomak A", kind: "plain" }, { text: " lorem.X", kind: "removed" }, { text: "lomak B", kind: "inserted" },
     ]);
-  });  it("shows a pure insertion and a pure deletion, and nothing when the text does not match", async () => {
+  });
+
+  it("shows a pure insertion and a pure deletion, and nothing when the text does not match", async () => {
     const { editOf, splitByEdit } = await import("./replay-view");
     expect(splitByEdit("ab!", 0, editOf("ab", "ab!", "ab!")!, false).pieces).toEqual([
       { text: "ab", kind: "plain" }, { text: "!", kind: "inserted" }]);
     expect(splitByEdit("ab", 0, editOf("ab!", "ab", "ab")!, false).pieces).toEqual([
       { text: "ab", kind: "plain" }, { text: "!", kind: "removed" }]);
     expect(editOf("a", "b", "other")).toBeNull();
+  });
+
+  it("joins the keys typed one after another in the same paragraph into one edit", async () => {
+    const { paragraphEdits, runEditOf } = await import("./replay-view");
+    const key = (index: number, before: string, after: string, source = "editor") =>
+      ({ entry: "change", index, kind: "edit", source, before, after, removed: "", inserted: "" }) as unknown as ParagraphHistoryEntry;
+    const history = [key(1, "", "Old"), key(3, "Old", "Old w"), key(4, "Old w", "Old wo"), key(5, "Old wo", "Old wor")];
+    // Change 2 stands between 1 and 3, so the run starts at 3 and the whole word is marked, not one letter.
+    expect(runEditOf(history, 5, "Old wor")).toEqual({ start: 3, removed: "", inserted: " wor" });
+    expect(runEditOf(history, 9, "Old wor")).toBeNull();
+    // A key from another source ends the run.
+    const pasted = [...history.slice(0, 3), key(5, "Old wo", "Old wor", "paste")];
+    expect(runEditOf(pasted, 5, "Old wor")).toEqual({ start: 6, removed: "", inserted: "r" });
+    const nodes = [{ id: "p1", type: "paragraph", children: [{ type: "text", text: "Old wor", marks: [] }] }] as never;
+    expect([...paragraphEdits([{ id: "p1", history }, { id: "gone", history }], 5, nodes)]).toEqual([
+      ["p1", { start: 3, removed: "", inserted: " wor" }]]);
   });
 });

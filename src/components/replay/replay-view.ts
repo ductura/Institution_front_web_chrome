@@ -296,6 +296,33 @@ export function editOf(before: string | null, after: string | null, shown: strin
   return { start, removed: a.slice(start, a.length - end).join(""), inserted: b.slice(start, b.length - end).join("") };
 }
 
+/**
+ * The edit of change `n` together with the changes right before it in the same
+ * paragraph, of the same source and with no other change between: the record
+ * keeps every key as a change, and one key alone would mark a single letter.
+ */
+export function runEditOf(history: readonly ParagraphHistoryEntry[], n: number, shown: string): ParagraphEdit | null {
+  const changes = history.flatMap((e) => (e.entry === "change" ? [e] : []));
+  let i = changes.findIndex((e) => e.index === n);
+  if (i < 0) return null;
+  const last = changes[i]!;
+  while (i > 0 && changes[i - 1]!.index === changes[i]!.index - 1 && changes[i - 1]!.source === last.source) i--;
+  return editOf(changes[i]!.before, last.after, shown);
+}
+
+/** Where each paragraph touched by change `n` was changed, for the word by word marking. */
+export function paragraphEdits(
+  touched: readonly { id: string; history: readonly ParagraphHistoryEntry[] }[], n: number, nodes: readonly DocumentNodeV3[],
+): Map<string, ParagraphEdit> {
+  const edits = new Map<string, ParagraphEdit>();
+  for (const { id, history } of touched) {
+    const node = nodes.find((x) => x.id === id);
+    const edit = node === undefined ? null : runEditOf(history, n, nodeText(node));
+    if (edit !== null) edits.set(id, edit);
+  }
+  return edits;
+}
+
 /** A text cut at the edit: the part before it, the removed words, the inserted ones, the rest. Offsets count characters. */
 export type EditPiece = { text: string; kind: "plain" | "removed" | "inserted" };
 export function splitByEdit(text: string, offset: number, edit: ParagraphEdit, removedDone: boolean): { pieces: EditPiece[]; removedDone: boolean } {

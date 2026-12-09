@@ -157,12 +157,14 @@
   text-decoration: line-through;
 }
 
+/* A soft gold wash on either theme of the sheet (--accent-soft is grey on the dark one). */
 .inserted {
-  background: var(--accent-soft);
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
   color: inherit;
   text-decoration: none;
   border-radius: 2px;
 }
+
 .tableWrap {
   overflow-x: auto;
 }

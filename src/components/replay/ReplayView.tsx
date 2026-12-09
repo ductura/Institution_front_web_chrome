@@ -28,7 +28,7 @@ import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import {
   atomLabel, changeAt, deletedOption, deletedParagraphs, describeChange, fill, gapWords, historyRows, nearestStep, nodeText, paragraphOption,
-  editOf, replayBlocks, replaySources, sourceLabel, splitByEdit, stepsOf, timelineOf,
+  paragraphEdits, replayBlocks, replaySources, sourceLabel, splitByEdit, stepsOf, timelineOf,
   type ChangePart, type ParagraphEdit,
 } from "./replay-view";
 import styles from "./ReplayView.module.css";
@@ -75,9 +75,9 @@ export function useReplay(documentId: string, session: SessionMark | null) {
 }
 
 /** The focus of the shown change: the paragraph it touched stays as it is, the others are dimmed (never a judgement, D-128). */
-type Focus = "on" | "dim" | "off";
+export type Focus = "on" | "dim" | "off";
 
-function Block({ node, focus, edit, sources }: { node: DocumentNodeV3; focus: Focus; edit: ParagraphEdit | null; sources: readonly unknown[] }) {
+export function Block({ node, focus, edit, sources }: { node: DocumentNodeV3; focus: Focus; edit: ParagraphEdit | null; sources: readonly unknown[] }) {
   let offset = 0;
   let removedDone = false;
   const children = node.children.map((child, i) => {
@@ -128,6 +128,7 @@ function Text({ nodes, touched, edits, sources }: {
         : block(run.node)),
   ));
 }
+
 const ordinalIn = (nodes: readonly DocumentNodeV3[] | null, id: string): number | null => {
   const i = nodes?.findIndex((node) => node.id === id) ?? -1;
   return i < 0 ? null : i + 1;
@@ -173,16 +174,7 @@ export function ReplayPlayerView({ player }: { player: Player }) {
     const entry = history.find((e) => e.entry === "change" && e.index === n);
     return entry?.entry === "change" ? [{ ordinal: ordinal(id), removed: entry.removed, inserted: entry.inserted }] : [];
   });
-  // Where each touched paragraph was changed, for the word by word marking.
-  const edits = new Map<string, ParagraphEdit>();
-  if (n > 0) {
-    for (const { id, history } of touchedHistories) {
-      const entry = history.find((e) => e.entry === "change" && e.index === n);
-      const node = nodes.find((x) => x.id === id);
-      const edit = entry?.entry === "change" && node !== undefined ? editOf(entry.before, entry.after, nodeText(node)) : null;
-      if (edit !== null) edits.set(id, edit);
-    }
-  }
+  const edits = n > 0 ? paragraphEdits(touchedHistories, n, nodes) : new Map<string, ParagraphEdit>();
   const live = n === 0 || change === null ? t.startLive : describeChange(n, change.kind, parts);
 
   const shownNode = nodes.find((node) => node.id === shownId);
