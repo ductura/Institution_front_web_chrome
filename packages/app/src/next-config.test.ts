@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import nextConfig, { CODE_RUN_FRAME_CSP, FLOOR_CSP, FLOOR_CSP_SOURCES, HOME_CSP, SECURITY_HEADERS, WORKER_LOADER_CSP, WORKER_LOADER_SOURCE } from "../next.config";
+import nextConfig, { CODE_RUN_FRAME_CSP, FLOOR_CSP, FLOOR_CSP_SOURCES, SECURITY_HEADERS, WORKER_LOADER_CSP, WORKER_LOADER_SOURCE } from "../next.config";
 
 describe("next.config (LOK-WEB-6)", () => {
   it("sends the root security.txt RFC 9116 asks for to the app's public file, and rewrites nothing outside the basePath to itself", async () => {
@@ -111,11 +111,13 @@ describe("next.config (LOK-WEB-6)", () => {
     expect(rules.indexOf(loader[0]!)).toBeGreaterThan(floor);
   });
 
-  it("gives the bare base a policy that refuses framing without touching scripts", async () => {
+  it("leaves the bare base to the middleware's nonce policy: no rule of its own sets a policy there (SIG-CSP-WEB)", async () => {
     const rules = await nextConfig.headers!();
-    expect(rules.filter((rule) => rule.source === "/")).toEqual([{ source: "/", headers: [{ key: "Content-Security-Policy", value: HOME_CSP }] }]);
-    for (const part of ["frame-ancestors 'none'", "object-src 'none'", "base-uri 'none'"]) expect(HOME_CSP).toContain(part);
-    expect(HOME_CSP).not.toMatch(/default-src|script-src|style-src|unsafe-/);
+    // A second policy on the home would be enforced next to the nonce policy; the home gets exactly one, from
+    // src/middleware.ts, whose matcher lists "/" (src/lib/security/middleware-matcher.test.ts).
+    expect(rules.filter((rule) => rule.source === "/")).toEqual([]);
+    const pagePolicies = rules.filter((rule) => rule.source === "/:path*").flatMap((rule) => rule.headers);
+    expect(pagePolicies.some((h) => h.key.toLowerCase() === "content-security-policy")).toBe(false);
   });
 
   it("leaves the headers to next.config: vercel.json sets none of its own", () => {

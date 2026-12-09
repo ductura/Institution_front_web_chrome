@@ -58,6 +58,8 @@ Pročitano iz koda; tajne nikad u repou.
 | `NEXT_PUBLIC_DUCTUS_ASYNC_COMMIT_PROTOCOL` | `src/host/editor/evidence-protocol.ts` | build | ne | `1` uključuje protokol 2 za spremanje; inače protokol 1. Postaviti samo ako server to podržava. |
 | `NEXT_PUBLIC_PRIKAZ_PRIMJER` | `src/host/teacher/n06/timeline-sample.ts` | build | ne | Samo za prikaz primjera vremenske crte; na stagingu ostaviti nepostavljeno osim ako Daniel traži. |
 | `VERCEL` | `next.config.ts`, `src/client/*` | build i run | postavlja Vercel (`1`) | Ne postavljati ručno; uključuje samostalni način (preusmjeravanje korijena, API ruta). |
+| `DUCTURA_CSP_REPORT_ONLY` | `src/middleware.ts` | build i run | ne | `1` šalje dodatno zaglavlje `Content-Security-Policy-Report-Only` s Trusted Types; samo promatra, ništa ne blokira. Zadano isključeno. |
+| `DUCTURA_CSP_REPORT_PATH` | `src/middleware.ts` | build i run | ne | Putanja istog ishodišta (`/api/...`) za izvješća politike samo za promatranje; drugačija vrijednost se zanemaruje. Ostaviti nepostavljeno dok server nema rutu za izvješća. |
 | `NODE_ENV` | Next | build i run | postavlja Next/Vercel | Na produkcijskom buildu nema lažnog OIDC-a ni `/__lazni/*` pravila. |
 
 Varijable koje se na ovom frontu **ne** postavljaju: `OIDC_ISSUER` čita samo stari `src/middleware.ts` (stari Next kod, ne hostu `packages/app`). Prijava ide kroz server (`/api/v1/auth/*`), pa su OIDC postavke (`APP_ORIGIN`, `OIDC_POST_LOGOUT_REDIRECT_URI`, klijent) na **serveru**, ne ovdje. Prijava studenata je isključivo AAI@EduHr (D-09); lažni OIDC samo lokalno i u CI-ju.

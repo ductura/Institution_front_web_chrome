@@ -6,6 +6,11 @@ import {
   API_CONTENT_SECURITY_POLICY,
   issuerOriginOf,
   newNonce,
+  REPORT_GROUP,
+  reportingEndpoints,
+  reportOnlyEnabled,
+  reportPathOf,
+  trustedTypesReportOnlyPolicy,
   pageContentSecurityPolicy,
   scriptHash,
   THEME_SCRIPT_HASH,
@@ -106,5 +111,34 @@ describe("nonce (A7)", () => {
 describe("API Content-Security-Policy", () => {
   it("lets nothing load and nothing frame an API response", () => {
     expect(API_CONTENT_SECURITY_POLICY).toBe("default-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
+  });
+});
+
+describe("reporting and Trusted Types (SIG-CSP-WEB)", () => {
+  const options = { nonce: NONCE, development: false, issuerOrigin: null };
+
+  it("never reports from the enforced page policy", () => {
+    for (const development of [false, true]) expect(pageContentSecurityPolicy({ ...options, development })).not.toMatch(/report-(to|uri)/);
+  });
+
+  it("accepts only a same-origin API path as the report target", () => {
+    expect(reportPathOf(undefined)).toBeNull();
+    expect(reportPathOf("")).toBeNull();
+    for (const bad of ["https://evil.example/r", "//evil.example/api/r", "/api//r", "/api/r?x=1", "/api/r\"; x", "/prijava", "api/r", "/api/"])
+      expect(reportPathOf(bad), bad).toBeNull();
+    expect(reportPathOf("/api/v1/csp-report")).toBe("/api/v1/csp-report");
+    expect(reportingEndpoints("/api/v1/csp-report")).toBe(`${REPORT_GROUP}="/api/v1/csp-report"`);
+    expect(() => reportingEndpoints("https://evil.example/r")).toThrow();
+  });
+
+  it("keeps Trusted Types out of the enforced policy: it exists only as a report-only policy", () => {
+    for (const development of [false, true]) expect(pageContentSecurityPolicy({ ...options, development })).not.toContain("trusted-types");
+    expect(trustedTypesReportOnlyPolicy(false)).toBe("require-trusted-types-for 'script'");
+    expect(trustedTypesReportOnlyPolicy(true)).toBe(`require-trusted-types-for 'script'; report-to ${REPORT_GROUP}`);
+  });
+
+  it("turns the report-only policy on only for the exact value 1", () => {
+    expect(reportOnlyEnabled("1")).toBe(true);
+    for (const value of [undefined, "", "0", "true", "yes", " 1"]) expect(reportOnlyEnabled(value), String(value)).toBe(false);
   });
 });

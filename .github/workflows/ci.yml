@@ -154,6 +154,9 @@ jobs:
         env:
           INSTITUTION_SERVER_URL: http://127.0.0.1:9
         run: pnpm run build
+      # SIG-CSP-WEB: the page middleware is in the build and reaches every page, the bare base too.
+      - name: Middleware is in the build
+        run: node scripts/ci/middleware-manifest.mjs
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: app-build
