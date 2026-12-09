@@ -7,5 +7,7 @@
 .mark { font-size: 11px; line-height: 1; }
 .tag[data-state="submitted"] { border-color: var(--synced); }
 .tag[data-state="pending"], .tag[data-state="writing"], .tag[data-state="notice_pending"] { border-color: var(--accent); }
-.tag[data-state="late"], .tag[data-state="gap"] { border-color: var(--warn); }
+/* Daniel 9. 12.: fine is light blue, not fine is red; the glyph and the word say it too. */
+.tag[data-state="late"] { border-color: var(--error); }
+.tag[data-state="gap"] { border-color: var(--warn); }
 .tag[data-state="gap"], .tag[data-state="notice_pending"] { border-style: dashed; }
