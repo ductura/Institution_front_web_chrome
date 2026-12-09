@@ -7,11 +7,11 @@ import type { ReplayPlayer } from "@/client/replay-record/replay-player";
 import type { SessionMark } from "@/client/session-marks";
 import { blockRuns } from "@/components/shell/manuscript-blocks";
 import SheetFrame from "@/components/shell/SheetFrame";
-import { useReplay } from "@/components/replay/ReplayView";
+import { Block, useReplay } from "@/components/replay/ReplayView";
 import replayStyles from "@/components/replay/ReplayView.module.css";
 import {
-  atomLabel, deletedOption, deletedParagraphs, describeChange, fill, gapWords, historyRows, nodeText, paragraphOption, replayBlocks,
-  replaySources, stepsOf, type ChangePart,
+  deletedOption, deletedParagraphs, describeChange, fill, gapWords, historyRows, nodeText, paragraphEdits, paragraphOption, replayBlocks,
+  replaySources, stepsOf, type ChangePart, type ParagraphEdit,
 } from "@/components/replay/replay-view";
 import type { DocumentNode, DocumentNodeV3 } from "@/domain/document";
 import { messagesHr } from "@/lib/i18n/messages.hr";
@@ -31,24 +31,15 @@ import { useTaskCrumb } from "../n06/task-context";
 const t = messagesHr.replay;
 type Player = Extract<ReplayPlayer, { ok: true }>;
 
-function Block({ node, touched, sources }: { node: DocumentNodeV3; touched: boolean; sources: readonly unknown[] }) {
-  const kids = node.children.map((c, i) => {
-    // A citation, a footnote or a cross reference (v3) is shown, never left out (INT-23).
-    if (c.type !== "text") return <span key={i} data-atom={c.type}>{atomLabel(c, sources)}</span>;
-    let content: ReactNode = c.text;
-    if (c.marks.includes("italic")) content = <em>{content}</em>;
-    if (c.marks.includes("bold")) content = <strong>{content}</strong>;
-    return <span key={i}>{content}</span>;
-  });
-  const props = { "data-node-id": node.id, className: touched ? replayStyles.touched : undefined };
-  if (node.type === "paragraph" || node.type === "quote") return <p {...props}>{kids}</p>;
-  if (node.type === "bulletItem") return <li {...props}>{kids}</li>;
-  const Tag = node.level === 1 ? "h2" : node.level === 2 ? "h3" : "h4";
-  return <Tag {...props}>{kids}</Tag>;
-}
-
-function Text({ nodes, touched, sources }: { nodes: readonly DocumentNodeV3[]; touched: ReadonlySet<string>; sources: readonly unknown[] }) {
-  const block = (node: DocumentNodeV3) => <Block key={node.id} node={node} touched={touched.has(node.id)} sources={sources} />;
+function Text({ nodes, touched, edits, sources }: {
+  nodes: readonly DocumentNodeV3[]; touched: ReadonlySet<string>; edits: ReadonlyMap<string, ParagraphEdit>; sources: readonly unknown[];
+}) {
+  // Nothing is dimmed at the start of the record, nor when no paragraph of this text was touched.
+  const anyTouched = nodes.some((node) => touched.has(node.id));
+  const block = (node: DocumentNodeV3) => (
+    <Block key={node.id} node={node} sources={sources} edit={edits.get(node.id) ?? null}
+      focus={!anyTouched ? "off" : touched.has(node.id) ? "on" : "dim"} />
+  );
   return (
     <SheetFrame>
       <div className={`manuscript ${replayStyles.text}`} role="document" aria-label={t.sheetLabel}>
@@ -215,7 +206,9 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
       })}
       </div>
       </Card>
-      <Text nodes={nodes} touched={new Set(change?.blockIds ?? [])} sources={replaySources(player.documentAt(n))} />
+      <Text nodes={nodes} touched={new Set(n > 0 ? change?.blockIds ?? [] : [])} sources={replaySources(player.documentAt(n))}
+        edits={n > 0 ? paragraphEdits(touchedHistories, n, nodes) : new Map<string, ParagraphEdit>()} />
+
       {shownId !== null && (
         <section className={replayStyles.card} aria-labelledby="replay-history">
           <h2 id="replay-history" className={replayStyles.cardTitle}>{shownOrdinal === null ? t.historyTitleDeleted : fill(t.historyTitle, { k: shownOrdinal })}</h2>

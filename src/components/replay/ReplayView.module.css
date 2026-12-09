@@ -105,6 +105,8 @@
   color: var(--ink);
   font-size: 12.5px;
   font-weight: 600;
+  /* One word, never broken across two lines in the narrow source column. */
+  white-space: nowrap;
 }
 
 .gap {
@@ -138,10 +140,30 @@
   margin: 0 0 0.9em;
 }
 
-/* The blocks the shown change touched: marked, never coloured as a judgement (D-128). */
-.touched {
-  background: var(--accent-soft);
-  box-shadow: inset 2px 0 0 var(--accent);
+/*
+ * The shown change, never coloured as a judgement (D-128): the paragraphs it did
+ * not touch step back (--ink-3 keeps AA contrast on the sheet), the touched one
+ * stays in full ink. No background, no line on one side.
+ */
+.dim {
+  color: var(--ink-3);
+}
+
+.focus {
+  color: inherit;
+}
+
+/* Word by word: what the change took out is struck through in neutral grey, what it put in is marked softly. */
+.removed {
+  color: var(--ink-3);
+  text-decoration: line-through;
+}
+
+/* A soft gold wash on either theme of the sheet (--accent-soft is grey on the dark one). */
+.inserted {
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+  color: inherit;
+  text-decoration: none;
   border-radius: 2px;
 }
 
