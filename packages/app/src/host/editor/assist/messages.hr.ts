@@ -1,6 +1,10 @@
 // WEB-2128 (paritet "Pomoć u pisanju", plus.js i advice.js; INVENTAR-editor §2.4).
 // Hrvatski tekst sučelja doslovno kao u prototipu. Sva zapažanja nose izvor
 // "Ductura, iz Vašeg teksta" i nisu pravilo fakulteta.
+import { plural } from "../toolbar/counters";
+
+const words = (n: number) => plural(n, ["riječ", "riječi", "riječi"]);
+
 export const assistHr = {
   source: "Ductura, iz Vašeg teksta",
   roleLabel: "Uloga poglavlja",
@@ -118,16 +122,16 @@ export const assistHr = {
     submitted: "Rad je predan. Potvrda i putovnica su u kartici Rad.",
     revise: (due: string | null, open: number, chapter: string | null) =>
       open > 0
-        ? `Mentor čeka doradu${due ? ` do ${due}` : ""}: ${open} ${open % 10 === 1 && open % 100 !== 11 ? "otvoreni komentar" : "otvorenih komentara"}${chapter ? `, prvi u ${chapter}` : ""}.`
+        ? `Mentor čeka doradu${due ? ` do ${due}` : ""}: ${open} ${plural(open, ["otvoreni komentar", "otvorena komentara", "otvorenih komentara"])}${chapter ? `, prvi u ${chapter}` : ""}.`
         : `Mentor čeka doradu${due ? ` do ${due}` : ""}. Komentari su riješeni; pošaljite doradu na pregled.`,
     stageBack: (name: string, note: string) => `Etapa „${name}” je vraćena s napomenom: ${note}`,
-    holes: (n: number, chapter: string) => `${n} mjesta za provjeru, prvo u ${chapter}. Dok stoje, rad se ne može predati.`,
-    over: (n: number) => `Rad je ${n} riječi iznad granice.`,
+    holes: (n: number, chapter: string) => `${n} ${plural(n, ["mjesto", "mjesta", "mjesta"])} za provjeru, prvo u ${chapter}. Dok stoje, rad se ne može predati.`,
+    over: (n: number) => `Rad je ${n} ${words(n)} iznad granice.`,
     overFarthest: (title: string) => `Najdulje je poglavlje ${title}.`,
     emptyChapter: (title: string) => `Poglavlje ${title} je prazno.`,
-    under: (n: number) => `Do donje granice nedostaje ${n} riječi.`,
+    under: (n: number) => `Do donje granice nedostaje ${n} ${words(n)}.`,
     underFarthest: (title: string) => `Najdalje od svog cilja je ${title}.`,
-    unlinked: (n: number) => `${n} navoda nisu povezana s popisom literature.`,
+    unlinked: (n: number) => `${n} ${plural(n, ["navod nije povezan", "navoda nisu povezana", "navoda nije povezano"])} s popisom literature.`,
     requirement: (text: string, detail: string) => `Zahtjevi fakulteta: ${text}. ${detail}`,
     todo: (chapter: string, text: string) => `Vaš zadatak u ${chapter}: ${text}`,
     observation: (chapter: string, text: string) => `Za pogledati u ${chapter}: ${text}`,
@@ -160,8 +164,8 @@ export const assistHr = {
   },
   balance: {
     title: "Ravnoteža poglavlja",
-    over: (n: number) => `Rad je ${n} riječi iznad granice.`,
-    under: (n: number) => `Do donje granice nedostaje ${n} riječi.`,
+    over: (n: number) => `Rad je ${n} ${words(n)} iznad granice.`,
+    under: (n: number) => `Do donje granice nedostaje ${n} ${words(n)}.`,
     ok: "Opseg je u granicama.",
     markerHint: "Crtica pokazuje cilj poglavlja.",
     row: (words: number, goal: number, state: string) => `${words} / ${goal} riječi${state}`,
