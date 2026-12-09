@@ -21,16 +21,20 @@ const onlyText = (content: { forEach: (f: (node: PmNode) => void) => void }): bo
   return text;
 };
 
-/** True when every step of `tr` replaces plain text with plain text inside one text block, or adds or removes a mark. */
-export function changesPlainTextOnly(tr: Transaction): boolean {
+/**
+ * True when every step of `tr` replaces plain text with plain text inside one text block, or adds or removes a mark.
+ * With `touches`, a block it names (a code block, for a plugin that reads those) is not plain text for the caller, and a
+ * mark step, whose block is not looked up, is not either.
+ */
+export function changesPlainTextOnly(tr: Transaction, touches?: (block: PmNode) => boolean): boolean {
   if (tr.steps.length === 0) return false;
   return tr.steps.every((step, index) => {
-    if (step instanceof AddMarkStep || step instanceof RemoveMarkStep) return true;
+    if (step instanceof AddMarkStep || step instanceof RemoveMarkStep) return touches === undefined;
     if (!(step instanceof ReplaceStep)) return false;
     const { from, to, slice } = step as ReplaceStep & { from: number; to: number; slice: { openStart: number; openEnd: number; content: { forEach: (f: (node: PmNode) => void) => void } } };
     const before = tr.docs[index];
     if (before === undefined || slice.openStart !== 0 || slice.openEnd !== 0 || !onlyText(slice.content)) return false;
     const $from = before.resolve(from);
-    return $from.parent.isTextblock && $from.sameParent(before.resolve(to)) && onlyText(before.slice(from, to).content);
+    return $from.parent.isTextblock && (touches === undefined || !touches($from.parent)) && $from.sameParent(before.resolve(to)) && onlyText(before.slice(from, to).content);
   });
 }
