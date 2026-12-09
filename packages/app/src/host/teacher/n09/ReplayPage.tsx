@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, SegmentedControl } from "@ductura/ui";
+import { Card, PageFrame, PageState, SegmentedControl } from "@ductura/ui";
 import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import type { ReplayPlayer } from "@/client/replay-record/replay-player";
@@ -24,7 +24,8 @@ import {
   type Speed,
 } from "./model";
 import styles from "./Replay.module.css";
-import { WorkPage, WorkPanel, workPageStyles as page } from "../n07/WorkPage";
+import { workPageStyles as page } from "../n07/WorkPage";
+import stack from "../work/card-stack.module.css";
 import { useTaskCrumb } from "../n06/task-context";
 
 const t = messagesHr.replay;
@@ -65,7 +66,7 @@ const ordinalIn = (nodes: readonly DocumentNodeV3[] | null, id: string): number 
 };
 
 /** The player over one verified record; `n` is the change shown (from 1; 0 only for a record with gaps and no change). */
-export function N09Player({ player, sessions = [] }: { player: Player; sessions?: readonly ReplaySession[] }) {
+export function N09Player({ player, sessions = [], intro }: { player: Player; sessions?: readonly ReplaySession[]; intro?: string }) {
   const [n, setN] = useState(player.total);
   const [scoped, setScoped] = useState<string | null>(null);
   const [playing, setPlaying] = useState(false);
@@ -158,6 +159,9 @@ export function N09Player({ player, sessions = [] }: { player: Player; sessions?
 
   return (
     <div className={replayStyles.player} onKeyDown={onKeyDown}>
+      <Card level={2} title={m.playerTitle}>
+      <div className={stack.stack}>
+      {intro !== undefined && <p>{intro}</p>}
       <div className={styles.ctl} role="group" aria-label={m.controlsLabel}>
         <button type="button" className="btn" aria-pressed={playing} disabled={steps.length === 0} onClick={toggle}>{playing ? m.stop : m.play}</button>
         <button type="button" className={"btn secondary"} disabled={prev === null} onClick={() => seek(prev)}>{m.previous}</button>
@@ -209,6 +213,8 @@ export function N09Player({ player, sessions = [] }: { player: Player; sessions?
         const words = gapWords(g.gap, g.beforeIndex);
         return <div key={`${g.gap}-${g.beforeIndex}`} className={replayStyles.gap} role="note"><strong>{t.gapTitle}</strong><span>{words.text}</span>{words.note !== null && <span>{words.note}</span>}</div>;
       })}
+      </div>
+      </Card>
       <Text nodes={nodes} touched={new Set(change?.blockIds ?? [])} sources={replaySources(player.documentAt(n))} />
       {shownId !== null && (
         <section className={replayStyles.card} aria-labelledby="replay-history">
@@ -285,36 +291,24 @@ export function N09Player({ player, sessions = [] }: { player: Player; sessions?
   );
 }
 
-/** N-09 page (prototype `reprodukcija`): the work page frame, the panel `rp-h`, the state of the reading, the player and the foot line. */
+/** N-09 page: the shared page frame, the state of the reading, the player (controls card, sheet, history, scope) and the foot line. */
 export default function ReplayPage({ documentId, session, workHref }: { documentId: string; session: SessionMark | null; workHref: string }) {
   const { outcome, retry } = useReplay(documentId, session);
-  // F4-NAS-R12: the student, the kind of work and the assignment's title above the panel.
+  // F4-NAS-R12: the student, the kind of work and the assignment's title under the heading.
   const crumb = useTaskCrumb(documentId);
-  let panel: ReactNode;
-  if (outcome.kind === "loading") {
-    panel = (
-      <WorkPanel id="pg-h" title={m.title} busy>
-        <p className="note" role="status">{m.loading}</p><div className="skel w80" /><div className="skel w60" /><div className="skel w40" />
-      </WorkPanel>
-    );
-  } else if (outcome.kind === "ok") {
+  let body: ReactNode;
+  if (outcome.kind === "loading") body = <PageState kind="loading" label={m.loading} />;
+  else if (outcome.kind === "ok") {
     const { player, sessions } = outcome;
-    panel = player.total === 0 && !player.entries.some((e) => e.entry === "gap")
-      ? <WorkPanel id="pg-h" title={m.title}><p className="note">{m.empty}</p></WorkPanel>
+    body = player.total === 0 && !player.entries.some((e) => e.entry === "gap")
+      ? <PageState kind="empty" text={m.empty} />
       : (
-        <WorkPanel id="rp-h" title={m.title}>
-          <p className="note">{sessions.length > 0 ? m.introSessions : m.intro}</p>
-          <N09Player key={documentId} player={player} sessions={sessions} />
+        <>
+          <N09Player key={documentId} player={player} sessions={sessions} intro={sessions.length > 0 ? m.introSessions : m.intro} />
           <p className="meta">{m.foot}</p>
-        </WorkPanel>
+        </>
       );
-  } else if (outcome.kind === "unavailable") {
-    panel = (
-      <WorkPanel id="pg-h" title={m.title}>
-        <p className="note" role="alert">{m.error}</p>
-        <div className={page.acts}><Button tone="secondary" onClick={retry}>{m.retry}</Button></div>
-      </WorkPanel>
-    );
-  } else panel = <WorkPanel id="pg-h" title={m.title}><p className="note" role="alert">{outcome.kind === "notFound" ? t.notFound : t.signedOut}</p></WorkPanel>;
-  return <WorkPage back={workHref} backLabel={m.backToWork} crumb={crumb}>{panel}</WorkPage>;
+  } else if (outcome.kind === "unavailable") body = <PageState kind="error" text={m.error} retryLabel={m.retry} onRetry={retry} />;
+  else body = <PageState kind="empty" text={outcome.kind === "notFound" ? t.notFound : t.signedOut} />;
+  return <PageFrame title={m.title} lede={crumb} back={{ href: workHref, label: m.backToWork }}>{body}</PageFrame>;
 }

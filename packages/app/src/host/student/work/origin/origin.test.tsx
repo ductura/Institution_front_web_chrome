@@ -86,11 +86,11 @@ describe("PIL-P1-SASTAV-STUDENT Podrijetlo teksta", () => {
     expect(resolve("/rad/abc/podrijetlo", "student")).toMatchObject({ kind: "page", page: { path: "/rad/[assignmentId]/podrijetlo" } });
     expect(resolve("/rad/abc/podrijetlo", "teacher")).toEqual({ kind: "redirect", to: "/nastavnik" });
   });
-  it("VIZ-POLIR-4: one glass panel headed Sastav teksta, not a second Podrijetlo teksta", () => {
+  it("VIZ-POLIR-4: one card headed Sastav teksta, not a second Podrijetlo teksta", () => {
     const read = readOfParts(PARTS);
     const out = html(read);
-    expect(out).toContain('<section aria-labelledby="origin-student-h" class="sec-panel">');
-    expect(out).toContain(`<h2 id="origin-student-h">${originText.compositionHeading}</h2>`);
+    expect(out).toMatch(new RegExp(`<section[^>]*aria-labelledby="([^"]+)"[^>]*><h2 id="\\1"[^>]*>${originText.compositionHeading}</h2>`));
+    expect(out.match(/<h2/g)).toHaveLength(1);
     expect(out).not.toContain("<h3>");
     expect(out).not.toContain(`>${originText.title}</h2>`);
   });

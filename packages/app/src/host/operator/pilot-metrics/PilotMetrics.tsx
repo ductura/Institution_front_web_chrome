@@ -1,6 +1,7 @@
 "use client";
 
 import { Button, Card, DataTable, PageFrame, type DataTableColumn } from "@ductura/ui";
+import pageStyles from "../operator-page.module.css";
 import { useEffect, useState } from "react";
 
 import { SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH } from "../paths";
@@ -70,13 +71,15 @@ export function PilotMetrics() {
   }, [attempt]);
 
   return (
-    <section className="page" data-role={role ?? undefined} data-nf7="OA-1">
+    <section className={`page ${pageStyles.frame}`} data-role={role ?? undefined} data-nf7="OA-1">
       <PageFrame title={t.title} lede={t.lead}>
-        <nav aria-label={t.more}>
-          <p><a href={appHref(base, SYSTEM_HEALTH)}>{t.systemHealth}</a></p>
-          <p><a href={appHref(base, SYSTEM_EVENTS)}>{t.systemEvents}</a></p>
-          <p><a href={appHref(base, SECURITY_KEY)}>{t.securityKey}</a></p>
-        </nav>
+        <Card title={t.more} level={2}>
+          <nav aria-label={t.more}>
+            <p><a href={appHref(base, SYSTEM_HEALTH)}>{t.systemHealth}</a></p>
+            <p><a href={appHref(base, SYSTEM_EVENTS)}>{t.systemEvents}</a></p>
+            <p><a href={appHref(base, SECURITY_KEY)}>{t.securityKey}</a></p>
+          </nav>
+        </Card>
         {view.kind === "loading" && <Card title={t.overview} level={2} busy />}
         {view.kind === "denied" && <Card title={t.overview} level={2} error={t.denied} />}
         {view.kind === "unavailable" && (

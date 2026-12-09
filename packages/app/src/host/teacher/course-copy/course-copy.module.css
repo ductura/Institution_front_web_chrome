@@ -1,7 +1,3 @@
-/* The whole screen in one centred column, so the form and the preview read down one line. */
-.page { display: flex; flex-direction: column; gap: 20px; inline-size: 100%; max-inline-size: 640px; margin-inline: auto; }
-.page > * { min-inline-size: 0; }
-
 /* The deadline preview under its heading; the column above already keeps the cards narrow. */
 .heading { margin-block: 16px 8px; font-size: var(--fs-md, 16px); }
 .cards { inline-size: 100%; margin-block-end: 12px; }

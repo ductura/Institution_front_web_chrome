@@ -3,7 +3,7 @@
 // N-18 "Izvoz za Merlin" in the host (WEB-2163): reads only through src/client (merlin-export.ts, teacher
 // reads). A failed read is said as such with "Pokušaj ponovno", never shown as an empty list.
 import { useEffect, useState } from "react";
-import { Button } from "@ductura/ui";
+import { PageState } from "@ductura/ui";
 import { messagesHr as t } from "../../../../../../src/lib/i18n/messages.hr.ts";
 import { hostText } from "../../../text";
 import { createApi, goToSignIn, leaveFor } from "../../../../../../src/client/api.ts";
@@ -14,9 +14,9 @@ import { readTeacherCourses, type TeacherCoursesCall } from "../../../../../../s
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { useHost } from "../../context";
 import { useTeacherRead, type TeacherRead } from "../../pages";
+import { TeacherFrame } from "../shell/TeacherPage";
 import Merlin from "./Merlin";
 import { merlinMessages as text } from "./messages.hr";
-import styles from "./merlin.module.css";
 import { merlinHref, wantsChooserFocus, CHOOSER_PARAM, type AssignmentChoice, type MerlinData, type MerlinPort } from "./model";
 
 /** The port over the client: a session that ended goes to sign-in and the screen says nothing more. */
@@ -60,25 +60,16 @@ export function MerlinExportPage({ assignmentId }: { assignmentId: string }) {
     const rest = params.toString();
     globalThis.history.replaceState(globalThis.history.state, "", `${pathname}${rest ? `?${rest}` : ""}${hash}`);
   }, []);
-  // The prototype's side page (sideState): .pagehead, then a card for loading or an error, never a bare line.
   return (
-    <div className="page"><div className={styles.column}>
-      <div className="pagehead">
-        <h1>{text.title}</h1>
-        <p className="lede">{text.lead}</p>
-      </div>
-      {read === null || read.kind === "signedOut" || read.kind === "notTeacher" ? (
-        <section className="card" aria-busy={read === null ? "true" : undefined}>
-          <p className="note" role="status">{read === null ? text.loading : read.kind === "signedOut" ? hostText.signingIn : t.teacher.signedOut}</p>
-          {read === null && <><div className="skel w80" /><div className="skel w60" /><div className="skel w40" /></>}
-        </section>
+    <TeacherFrame title={text.title} lead={text.lead}>
+      {read === null || read.kind === "signedOut" ? (
+        <PageState kind="loading" label={read === null ? text.loading : hostText.signingIn} />
+      ) : read.kind === "notTeacher" ? (
+        <PageState kind="empty" text={t.teacher.signedOut} />
       ) : read.kind === "unavailable" ? (
-        <section className="card">
-          <p className="note" role="alert">{text.unavailable}</p>
-          <div className="sb-acts"><Button tone="secondary" onClick={retry}>{text.retry}</Button></div>
-        </section>
+        <PageState kind="error" text={text.unavailable} retryLabel={text.retry} onRetry={retry} />
       ) : <Merlin assignmentId={assignmentId} data={read.value} port={clientPort(here)}
         focusChooser={focusChooser} onChoose={(id) => leaveFor(appHref(base, merlinHref(id, true)))} />}
-    </div></div>
+    </TeacherFrame>
   );
 }

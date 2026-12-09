@@ -40,7 +40,7 @@ export function CardTable<R>(props: DataTableProps<R>) {
       {rows.length === 0 ? <p className="note">{empty}</p> : (
         <ul className={styles.cards} aria-labelledby={captionId}>
           {rows.map((row) => (
-            <li key={rowKey(row)} className={`panel ${styles.card}`}>
+            <li key={rowKey(row)} className={styles.card}>
               <dl className={styles.fields}>
                 {columns.map((column) => (
                   <div key={column.id} className={styles.field}>

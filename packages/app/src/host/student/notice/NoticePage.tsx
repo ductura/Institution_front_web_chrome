@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { Button, RouteLoading } from "@ductura/ui";
+import { Button, Card, PageFrame, RouteLoading } from "@ductura/ui";
 
 import { goToSignIn } from "@/client/api";
 import { readStudentNotice, type StudentNoticeRead } from "@/client/student-notice";
@@ -50,6 +50,30 @@ export default function NoticePage({ assignmentId }: { assignmentId: string }) {
     if (viewId) router.push(nextPath(base, editorPath(viewId)));
   }, [router, base, viewId]);
 
+  const backLink = { href: appHref(base, "/zadaci/kolegiji"), label: t.student.backToAssignments };
+  // Loading and refusals use the shared student frame; the notice itself keeps its own hero (HostNotice).
+  if (notice === null || notice.kind === "signedOut" || (notice.kind !== "available")) {
+    return (
+      <section className="page" data-role="student">
+        <PageFrame title={t.student.title} back={backLink}>
+          {notice === null || notice.kind === "signedOut" ? <RouteLoading label={t.student.loading} /> : (
+            <Card level={2} title={t.student.title}>
+              {notice.kind === "unavailable" ? (
+                // G2: the shared role=alert frame in the error colour; the button below stays, so no extra link.
+                <>
+                  <LoadAlert body={t.student.unavailable} />
+                  <Button onClick={retry}>{t.auth.retry}</Button>
+                </>
+              ) : (
+                <p className={styles.status} role="status">{t.student[notice.kind]}</p>
+              )}
+              {notice.kind === "notFound" ? <a className="btn" href={appHref(base, "/upis")}>{t.student.enroll.title}</a> : null}
+            </Card>
+          )}
+        </PageFrame>
+      </section>
+    );
+  }
   return (
     <div className={`page ${styles.screen}`}>
       <p className={styles.back}>

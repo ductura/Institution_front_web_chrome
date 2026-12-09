@@ -1,3 +1,5 @@
+import { Card, PageFrame } from "@ductura/ui";
+
 import type { Messages } from "../../../../../../locales/hr.ts";
 
 import { SHOTS, shotSrc } from "./demo-link";
@@ -14,14 +16,8 @@ export function AboutView({ t, signInHref, demoUrl }: Props) {
   const d = t.demo;
   return (
     <main id="sadrzaj" tabIndex={-1} className={`page ${styles.about}`}>
-      <header className={styles.header}>
-        <p className={styles.eyebrow}>{t.eyebrow}</p>
-        <h1>{t.title} {t.titleAccent}</h1>
-        <p>{t.intro}</p>
-      </header>
-
-      <section aria-labelledby="o-aplikaciji-za-koga">
-        <h2 id="o-aplikaciji-za-koga">{t.forWhomTitle}</h2>
+      <PageFrame title={`${t.title} ${t.titleAccent}`} lede={t.intro}>
+      <Card title={t.forWhomTitle} level={2}>
         <p>{t.forWhomLead}</p>
         <div className={styles.roles}>
           <div>
@@ -35,10 +31,9 @@ export function AboutView({ t, signInHref, demoUrl }: Props) {
             <ul>{Object.values(t.teacherPoints).map((point) => <li key={point}>{point}</li>)}</ul>
           </div>
         </div>
-      </section>
+      </Card>
 
-      <section aria-labelledby="o-aplikaciji-izgled">
-        <h2 id="o-aplikaciji-izgled">{d.screensTitle}</h2>
+      <Card title={d.screensTitle} level={2}>
         <p>{d.screensLead}</p>
         <ul className={styles.shots}>
           {SHOTS.map((shot) => (
@@ -50,21 +45,20 @@ export function AboutView({ t, signInHref, demoUrl }: Props) {
             </li>
           ))}
         </ul>
-      </section>
+      </Card>
 
       {demoUrl !== null && (
-        <section aria-labelledby="o-aplikaciji-demo">
-          <h2 id="o-aplikaciji-demo">{d.tryTitle}</h2>
+        <Card title={d.tryTitle} level={2}>
           <p>{d.tryBody}</p>
           <p><a className={styles.button} href={demoUrl}>{d.tryButton}</a></p>
-        </section>
+        </Card>
       )}
 
-      <section aria-labelledby="o-aplikaciji-prijava">
-        <h2 id="o-aplikaciji-prijava">{d.signInTitle}</h2>
+      <Card title={d.signInTitle} level={2}>
         <p>{t.aaiOnly}</p>
         <p><a href={signInHref}>{t.enter}</a></p>
-      </section>
+      </Card>
+      </PageFrame>
     </main>
   );
 }

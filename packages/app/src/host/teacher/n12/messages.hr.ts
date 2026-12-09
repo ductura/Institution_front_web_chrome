@@ -3,6 +3,8 @@ export const n12Messages = {
   title: "Konzultacije",
   backToWork: "Natrag na rad",
   list: "Zapisi konzultacija",
+  newTitle: "Novi zapis",
+  details: "Podaci o konzultaciji",
   loading: "Učitavam zapise konzultacija…",
   readError: "Zapise konzultacija trenutačno nije moguće učitati. Pokušajte ponovno.",
   retry: "Pokušaj ponovno",

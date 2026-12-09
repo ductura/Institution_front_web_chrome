@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, type DataTableColumn } from "@ductura/ui";
+import { Button, Card, type DataTableColumn } from "@ductura/ui";
 import { useEffect, useState, type ReactNode } from "react";
 
 import type { ListOutcome } from "../../../../../../../src/client/comments";
@@ -12,6 +12,7 @@ import { pgMessages as t } from "./pg-messages.hr";
 import type { ReviewReads } from "./read";
 import type { ReviewExtras, SeenRead } from "./extras";
 import { CardTable } from "./CardTable";
+import stack from "../card-stack.module.css";
 
 /** Reads once per key; a retry reads again. A read that throws is an error, never a blank. */
 function useRead<T>(read: () => Promise<T>, key: string, failed: T): [T | null, () => void] {
@@ -53,15 +54,18 @@ export function CompositionView({ read, onRetry }: { read: OriginRead | null; on
     </>
   );
   return (
-    <section aria-labelledby="pg3-h" data-nf5="PG-3" data-state={read === null ? "loading" : read.kind}>
-      <h3 id="pg3-h">{t.compositionHeading}</h3>
-      <p className="note">{t.compositionIntro}</p>
-      {body}
-      <details data-help>
-        <summary>{t.helpSummary}</summary>
-        {t.helpBody.map((line) => <p key={line}>{line}</p>)}
-      </details>
-    </section>
+    <div data-nf5="PG-3" data-state={read === null ? "loading" : read.kind}>
+      <Card level={2} title={t.compositionHeading}>
+        <div className={stack.stack}>
+          <p className="note">{t.compositionIntro}</p>
+          {body}
+          <details data-help>
+            <summary>{t.helpSummary}</summary>
+            {t.helpBody.map((line) => <p key={line}>{line}</p>)}
+          </details>
+        </div>
+      </Card>
+    </div>
   );
 }
 
@@ -93,13 +97,16 @@ export function NotesView({ read, onRetry }: { read: DisputeListOutcome | null; 
     </>
   );
   return (
-    <section aria-labelledby="pg7-h" data-nf5="PG-7" data-state={read === null ? "loading" : read.kind}>
-      <h3 id="pg7-h">{t.notesHeading}</h3>
-      <p className="note">{t.notesIntro}</p>
-      {body}
-      <p className="meta">{t.eventNote}</p>
-      <p className="meta">{t.notesFindingWhere}</p>
-    </section>
+    <div data-nf5="PG-7" data-state={read === null ? "loading" : read.kind}>
+      <Card level={2} title={t.notesHeading}>
+        <div className={stack.stack}>
+          <p className="note">{t.notesIntro}</p>
+          {body}
+          <p className="meta">{t.eventNote}</p>
+          <p className="meta">{t.notesFindingWhere}</p>
+        </div>
+      </Card>
+    </div>
   );
 }
 
@@ -138,13 +145,16 @@ export function Places({ documentId, reads, replayHref }: { documentId: string; 
     );
   } else body = null;
   return (
-    <section aria-labelledby="pg5-h" data-nf5="PG-5" data-state={summary === null || details === null ? "loading" : summary.kind}>
-      <h3 id="pg5-h">{t.placesHeading}</h3>
-      <p className="note">{t.placesIntro}</p>
-      {body}
-      <p className="meta">{t.placesJumpNote}</p>
-      <p className="meta">{t.placesKeys}</p>
-    </section>
+    <div data-nf5="PG-5" data-state={summary === null || details === null ? "loading" : summary.kind}>
+      <Card level={2} title={t.placesHeading}>
+        <div className={stack.stack}>
+          <p className="note">{t.placesIntro}</p>
+          {body}
+          <p className="meta">{t.placesJumpNote}</p>
+          <p className="meta">{t.placesKeys}</p>
+        </div>
+      </Card>
+    </div>
   );
 }
 
@@ -180,14 +190,17 @@ export function GivenView({ comments, drafts, seen = null, onRetry }: { comments
     );
   }
   return (
-    <section aria-labelledby="pg9-h" data-nf5="PG-9" data-state={comments === null ? "loading" : comments.kind}>
-      <h3 id="pg9-h">{t.givenHeading}</h3>
-      <p className="note">{t.givenIntro}</p>
-      {body}
-      {seen !== null && (seen.kind === "unavailable" || seen.kind === "notFound") && <p className="note" role="alert" data-seen-state="unavailable">{t.givenSeenUnavailable}</p>}
-      <p className="meta">{t.givenSeenScope}</p>
-      <p className="meta">{t.givenOther}</p>
-    </section>
+    <div data-nf5="PG-9" data-state={comments === null ? "loading" : comments.kind}>
+      <Card level={2} title={t.givenHeading}>
+        <div className={stack.stack}>
+          <p className="note">{t.givenIntro}</p>
+          {body}
+          {seen !== null && (seen.kind === "unavailable" || seen.kind === "notFound") && <p className="note" role="alert" data-seen-state="unavailable">{t.givenSeenUnavailable}</p>}
+          <p className="meta">{t.givenSeenScope}</p>
+          <p className="meta">{t.givenOther}</p>
+        </div>
+      </Card>
+    </div>
   );
 }
 

@@ -40,6 +40,7 @@ export const isvuPageMessages = {
   choose: "Odaberite…",
   preview: "Pregledaj popis",
   previewing: "Pregled u tijeku…",
+  selectHeading: "Odabir kolegija",
   previewHeading: "Pregled popisa",
   caption: "Retci probnog izvora",
   colLine: "Redak",

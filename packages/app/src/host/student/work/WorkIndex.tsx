@@ -1,8 +1,8 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
-import { Button, TaskCard, TaskCardLink, TaskCardList, timeLeftOf } from "@ductura/ui";
+import { useEffect, useState, type ReactNode } from "react";
+import { Button, Card, PageFrame, PageState, TaskCard, TaskCardLink, TaskCardList, timeLeftOf } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/index.ts";
 import { createApi, goToSignIn } from "../../../../../../src/client/api.ts";
@@ -47,38 +47,41 @@ export function WorkIndex() {
     return () => { live = false; };
   }, [base, zadatak, attempt]);
 
-  if (read === null) return <p role="status">{hostText.loading}</p>;
   const now = Date.now();
-  return (
-    <section className="page">
-      <h1>{t.indexTitle}</h1>
-      {read.kind === "unavailable" && (
-        <>
-          <p role="alert">{t.unavailable}</p>
-          <Button onClick={() => setAttempt((n) => n + 1)}>{t.retry}</Button>
-        </>
-      )}
-      {read.kind === "empty" && (
-        <>
-          <p>{t.none}</p>
-          <a href={appHref(base, "/zadaci")}>{t.toTasks}</a>
-        </>
-      )}
-      {read.kind === "list" && (
-        <>
-          <p>{t.indexIntro}</p>
-          {/* DIZ-KARTICE-RADOVI (Daniel 8. 12.): each work in progress is the "Moji zadaci" card in its course's hue. */}
-          <TaskCardList label={t.inProgress}>
-            {read.items.map((item) => (
-              <TaskCard key={item.id} as="li" slot={courseSlot(item.course)} leaf={leafOf(item.dueAt)} title={item.title}
-                metaId={`rad-${item.id}`} meta={<><span>{item.course}</span>{protoDateTime(item.dueAt) === "" ? null : <span>{`${t.due} ${protoDateTime(item.dueAt)}`}</span>}</>}
-                action={<TaskCardLink href={appHref(base, `/rad/${item.id}`)} aria-label={t.openFor.replace("{title}", item.title)}
-                  aria-describedby={`rad-${item.id}`}>{t.open}</TaskCardLink>}
-                time={timeLeftOf(item.dueAt, now, timeLabels)} />
-            ))}
-          </TaskCardList>
-        </>
-      )}
+  // Same frame as the other student pages: centred title, the content in cards.
+  const frame = (content: ReactNode, lede?: string) => (
+    <section className="page" data-role="student">
+      <PageFrame title={t.indexTitle} lede={lede}>{content}</PageFrame>
     </section>
+  );
+  if (read === null) return frame(<PageState kind="loading" label={hostText.loading} />);
+  if (read.kind === "unavailable") {
+    return frame(
+      <Card level={2} title={t.inProgress}>
+        <p role="alert">{t.unavailable}</p>
+        <p><Button onClick={() => setAttempt((n) => n + 1)}>{t.retry}</Button></p>
+      </Card>,
+    );
+  }
+  if (read.kind === "empty") {
+    return frame(
+      <Card level={2} title={t.inProgress}>
+        <p>{t.none}</p>
+        <p><a href={appHref(base, "/zadaci")}>{t.toTasks}</a></p>
+      </Card>,
+    );
+  }
+  return frame(
+    // DIZ-KARTICE-RADOVI (Daniel 8. 12.): each work in progress is the "Moji zadaci" card in its course's hue.
+    <TaskCardList label={t.inProgress}>
+      {read.items.map((item) => (
+        <TaskCard key={item.id} as="li" slot={courseSlot(item.course)} leaf={leafOf(item.dueAt)} title={item.title}
+          metaId={`rad-${item.id}`} meta={<><span>{item.course}</span>{protoDateTime(item.dueAt) === "" ? null : <span>{`${t.due} ${protoDateTime(item.dueAt)}`}</span>}</>}
+          action={<TaskCardLink href={appHref(base, `/rad/${item.id}`)} aria-label={t.openFor.replace("{title}", item.title)}
+            aria-describedby={`rad-${item.id}`}>{t.open}</TaskCardLink>}
+          time={timeLeftOf(item.dueAt, now, timeLabels)} />
+      ))}
+    </TaskCardList>,
+    t.indexIntro,
   );
 }

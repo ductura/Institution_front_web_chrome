@@ -12,6 +12,8 @@ export const n11Messages = {
   retry: "Pokušaj ponovno",
   empty: "Postoji samo jedna poslana verzija ovog rada, pa usporedbe još nema. Međustanja se vide uživo i u reprodukciji.",
   emptyAction: "Otvori reprodukciju",
+  pickTitle: "Odabir verzije",
+  resultTitle: "Razlike među verzijama",
   selectLabel: "Usporedi s …",
   selectHint: "Popis sadrži samo poslane verzije. Zadano se zadnja poslana verzija uspoređuje s prethodnom.",
   noChanges: "Nema razlike između odabranih verzija.",
