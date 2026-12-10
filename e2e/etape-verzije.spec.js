@@ -121,6 +121,8 @@ if (process.env.DUCTURA_ETAPE_VERZIJE_FIXTURE === '1') test.describe('PROC-KT-WE
       const dialog = page.getByRole('dialog', { name: 'Pregled verzije prije potvrde' });
       await expect(dialog).toContainText('Izmišljeni odlomak o kompostiranju.');
       expect(await page.evaluate(() => window.__calls)).not.toContain('work.milestone-versions.confirm.post');
+      // The dialog fades in; axe must read its settled colours, not a mid-fade blend.
+      await dialog.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
       await axe(page);
       if (shots) await page.screenshot({ path: join(shots, `student-pregled-${width}.png`), fullPage: true });
       await dialog.getByRole('button', { name: 'Potvrdi verziju' }).click();
