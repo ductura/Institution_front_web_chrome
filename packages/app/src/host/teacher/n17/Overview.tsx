@@ -13,6 +13,8 @@ import {
   unavailablePort, workHref, type N17Card, type N17Port, type N17Row, type N17Read,
 } from "./model";
 import { n17Messages as text } from "./messages.hr";
+import ExportActions from "./ExportActions";
+import { exportCourses } from "./export";
 import styles from "./overview.module.css";
 
 /**
@@ -75,6 +77,14 @@ export default function N17Overview({ port = unavailablePort }: { port?: N17Port
               </div>
             );
           })()}
+          {exportCourses(cards).length === 0 ? null : (
+            <section className="card" aria-labelledby="n17-izvoz-kolegiji" data-testid="n17-course-exports">
+              <h2 id="n17-izvoz-kolegiji">{text.export.coursesHeading}</h2>
+              {exportCourses(cards).map((course) => (
+                <ExportActions key={course.id} scope="course" id={course.id} label={course.name} noteId={`n17-izvoz-kolegij-${course.id}`} />
+              ))}
+            </section>
+          )}
           {cards.map((card) => { const shown = (rows: readonly N17Row[]) => filteredRows(rows, stateFilter, activeGroup(cards)); return (
             <section key={card.assignmentId} className="card" aria-labelledby={`n17-${card.assignmentId}`} data-testid="n17-card">
               <h2 id={`n17-${card.assignmentId}`}>{text.cardTitle(card.courseName, card.title)}</h2>
@@ -84,6 +94,7 @@ export default function N17Overview({ port = unavailablePort }: { port?: N17Port
                 {card.role === "holder" ? <a className="btn secondary small" href={task(card.assignmentId, "produljenje")}>{text.extension}</a> : null}
                 {card.role === "holder" ? <a className="btn secondary small" href={task(card.assignmentId, "merlin")}>{text.merlin}</a> : null}
               </div>
+              <ExportActions scope="assignment" id={card.assignmentId} label={card.title} noteId={`n17-izvoz-${card.assignmentId}`} />
               {card.rows === null ? (
                 <>
                   <p className="note" role="alert">{text.cardUnavailable}</p>

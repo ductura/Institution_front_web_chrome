@@ -6,14 +6,15 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, describe, expect, it } from "vitest";
+import { Node as PmNode } from "@tiptap/pm/model";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ChapterNumbers, ChapterMove } from "../../../../../editor-core/src/outline/index.ts";
 import { createEditorExtensions, createEditorExtensionsV4, NODE_ID_ATTRIBUTE } from "../../../../../editor-core/src/editor/schema";
 import { TableOfContentsHost } from "./TableOfContentsHost";
 import { FIXTURE_V4, nid } from "../../../../../editor-core/src/document/document/fixture-v4";
 import { canonicalToTiptapV4 } from "../../../../../editor-core/src/editor/interop-v4";
-import { SheetToc } from "./SheetToc";
+import { PRIKAZI_IDLE_MS, SheetToc } from "./SheetToc";
 import { resetSheetTocForTest, setSheetToc, sheetTocKey } from "./sheet-toc";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -125,6 +126,52 @@ describe("SheetToc over a live V4 editor", () => {
       expect(group("Popis slika")).toBeNull();
       expect(group("Popis ispisa")).toBeNull();
     } finally {
+      await act(async () => { root.unmount(); });
+      resetSheetTocForTest();
+    }
+  });
+
+  // ZEL-WEB-EDITOR-LATENCIJA: typing does not walk the whole text for the tables and figures on every key.
+  it("does not read the text again while plain text is typed, yet jumps to the table's new place", async () => {
+    const table = FIXTURE_V4.nodes.find((node) => node.type === "table")!;
+    const paragraph = FIXTURE_V4.nodes.find((node) => node.type === "paragraph")!;
+    editor = new Editor({
+      element: document.createElement("div"),
+      extensions: createEditorExtensionsV4(),
+      content: canonicalToTiptapV4({ ...FIXTURE_V4, nodes: [paragraph, table] }),
+    });
+    host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    const key = sheetTocKey("synthetic", "sheet-typing");
+    setSheetToc(key, true, () => null);
+    vi.useFakeTimers();
+    try {
+      await act(async () => { root.render(createElement(SheetToc, { editor, scope: "synthetic", documentId: "sheet-typing" })); });
+      // Other plugins may walk the text for their own reasons; only the walk for the list of tables and figures counts here.
+      const listWalks: string[] = [];
+      const walk = PmNode.prototype.descendants;
+      const walks = vi.spyOn(PmNode.prototype, "descendants").mockImplementation(function (this: PmNode, ...args: Parameters<PmNode["descendants"]>) {
+        if (new Error().stack?.includes("sheetPrikazi")) listWalks.push("sheetPrikazi");
+        return walk.apply(this, args);
+      });
+      await act(async () => {
+        for (const ch of "abcde") editor!.view.dispatch(editor!.state.tr.insertText(ch, 1));
+      });
+      expect(listWalks).toEqual([]);
+      walks.mockRestore();
+
+      const tableLine = () => [...host!.querySelectorAll("button")].find((b) => b.textContent?.includes("Kućno"))!;
+      await act(async () => { tableLine().click(); });
+      expect(editor.state.doc.nodeAt(editor.state.selection.from)?.attrs[NODE_ID_ATTRIBUTE]).toBe(table.id);
+
+      // Once typing pauses, the list reads the text again and its lines carry the new places themselves.
+      await act(async () => { vi.advanceTimersByTime(PRIKAZI_IDLE_MS); });
+      editor.commands.setTextSelection(1);
+      await act(async () => { tableLine().click(); });
+      expect(editor.state.doc.nodeAt(editor.state.selection.from)?.attrs[NODE_ID_ATTRIBUTE]).toBe(table.id);
+    } finally {
+      vi.useRealTimers();
       await act(async () => { root.unmount(); });
       resetSheetTocForTest();
     }

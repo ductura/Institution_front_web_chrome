@@ -43,7 +43,7 @@ function useCourseFacts(course: TeacherCourse): [CourseFactsRead | null, () => v
   return [read, () => { setRead(null); setAttempt((n) => n + 1); }, () => setAttempt((n) => n + 1)];
 }
 
-function Facts({ reads, assignmentId, onResult }: { reads: AssignmentReads; assignmentId: string; onResult: (result: LateResult) => void }) {
+function Facts({ reads, assignmentId, assignmentTitle, onResult }: { reads: AssignmentReads; assignmentId: string; assignmentTitle: string; onResult: (result: LateResult) => void }) {
   const { base } = useHost();
   const facts = factsOf(reads, Date.now());
   if (facts.opened === null) return <p className="note">{text.noStudents}</p>;
@@ -51,6 +51,14 @@ function Facts({ reads, assignmentId, onResult }: { reads: AssignmentReads; assi
     <>
       <p className="note">{facts.opened}</p>
       <p className="note">{facts.sum}</p>
+      {reads.openRequests === undefined ? null : reads.openRequests === null ? (
+        <p className="note" data-testid="open-requests">{text.requests.unavailable}</p>
+      ) : (
+        <p className="note" data-testid="open-requests">
+          {text.requests.open(reads.openRequests)}
+          {reads.openRequests > 0 ? <> <a href={appHref(base, `/nastavnik/zadatak/${encodeURIComponent(assignmentId)}/produljenje`)} aria-label={text.requests.linkOf(assignmentTitle)}>{text.requests.link}</a></> : null}
+        </p>
+      )}
       {facts.rows.map((row) => (
         <div key={row.studentId} className={cardStyles.subRow}>
           <span className={cardStyles.who}>{row.name}</span>
@@ -90,7 +98,7 @@ export function CourseTasks({ course }: { course: TeacherCourse }) {
               <p role="alert" className="note">{text.unavailable}</p>
               <div className="acts"><button type="button" className="btn secondary small" onClick={retry}>{text.retry}</button></div>
             </div>
-          ) : read.reads.get(assignment.id) ? <Facts reads={read.reads.get(assignment.id) as AssignmentReads} assignmentId={assignment.id} onResult={(result) => { setLate(result); reload(); }} /> : null}
+          ) : read.reads.get(assignment.id) ? <Facts reads={read.reads.get(assignment.id) as AssignmentReads} assignmentId={assignment.id} assignmentTitle={assignment.title} onResult={(result) => { setLate(result); reload(); }} /> : null}
           {/* WEB-V19-GRUPA: the way into the teams of this task. */}
           <p className="note"><a href={appHref(base, `/nastavnik/zadatak/${encodeURIComponent(assignment.id)}/timovi`)} data-testid="work-teams-link"
             aria-label={`${teacherTeamText.title}: ${assignment.title}`}>{teacherTeamText.title}</a></p>
