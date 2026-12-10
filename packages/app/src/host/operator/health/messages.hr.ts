@@ -15,6 +15,12 @@ export const healthMessages = {
   apiVersion: "Inačica sučelja",
   serverVersion: "Inačica poslužitelja",
   minClientVersion: "Najstarija podržana inačica klijenta",
+  webVersion: "Inačica ove aplikacije",
+  versionWarnings: {
+    clientTooOld: "Ova inačica aplikacije starija je od najstarije koju poslužitelj podržava. Osvježite stranicu ili se javite podršci.",
+    apiMajorDiffers: "Poslužitelj govori drugu glavnu inačicu sučelja nego što ova aplikacija očekuje. Prikazani podaci možda nisu pouzdani.",
+    cannotCompare: "Inačice se ne mogu usporediti jer poslužitelj ne javlja sve potrebne podatke.",
+  },
   notReported: "Poslužitelj to ne javlja",
   capabilities: { database: "Baza podataka", storage: "Pohrana", signing: "Potpisivanje", queue: "Red poslova" },
   states: { ok: "u redu", degraded: "smanjeno", nedostupno: "nedostupno", nije_konfigurirano: "nije podešeno" },
