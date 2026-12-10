@@ -415,6 +415,23 @@ describe("F-8 3d-1: events, segments and time", () => {
     await expect(t.recorder.takeSegment(CONTEXT)).rejects.toMatchObject({ code: "unsupported_step" });
   });
 
+  it("a change that ends in a block of another kind or with another id than its steps give is unsupported_step", async () => {
+    // ZEL-WEB-EDITOR-LATENCIJA: the ids are now paired by walking both trees side by side; a mismatch is still refused.
+    const ID_B = "bbbbbbbb-0000-4000-8000-00000000000b";
+    for (const reshape of [
+      (tr: Transaction) => tr.setNodeMarkup(0, undefined, { nodeId: ID_B }),
+      (tr: Transaction) => tr.setNodeMarkup(0, tr.doc.type.schema.nodes.heading!, { level: 1, nodeId: ID_A }),
+    ]) {
+      const t = setup();
+      const doc = t.editor.state.doc;
+      const typed = t.editor.state.tr.insertText("q", 2);
+      const after = reshape(typed).doc;
+      t.recorder.record({ steps: [typed.steps[0]!], docs: [doc], after, source: "editor", at: T0 });
+      t.recorder.close();
+      await expect(t.recorder.takeSegment(CONTEXT)).rejects.toMatchObject({ code: "unsupported_step" });
+    }
+  });
+
   it("one event over the limit of a step or segment is too_large, and stops the recorder", async () => {
     const t = setup();
     t.editor.commands.setTextSelection(10);
