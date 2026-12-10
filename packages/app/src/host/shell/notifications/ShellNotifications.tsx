@@ -7,11 +7,11 @@ import { NotificationBell, type NotificationArchive, type NotificationEntry, typ
 import { appHref } from "../../../../../../src/components/index.ts";
 import type { Base } from "../../../bases";
 import {
-  archiveStep, contractInbox, inboxRoute, markInboxRead, readInbox, readMentorshipInbox, readMutedKinds, readQuestionnaireInbox, readUnreadIds, writeMutedKinds,
+  archiveStep, contractInbox, inboxRoute, markInboxRead, readInbox, readMentorshipInbox, readMutedKinds, readQuestionnaireInbox, readUnreadIds, readWorkEventInbox, writeMutedKinds,
   type InboxTransport,
 } from "./inbox";
 import { applyServerRead, begin, confirmRead, settleArchive, settleMute, START, viewOf, type ArchiveFields, type ArchiveModel } from "./archive-model";
-import { entriesOf, serverKindOf, unreadOf, type Deadlines, type WithdrawnAssignments } from "./notifications-state";
+import { entriesOf, serverKindOf, teacherKindsOf, unreadOf, type Deadlines, type WithdrawnAssignments } from "./notifications-state";
 import { readMyAssignments } from "../../../../../../src/components/student/my-assignments-read.ts";
 import { createApi } from "../../../../../../src/client/api";
 import { readStudentHistory, type HistoryCall } from "../../student/submission/history/contract";
@@ -65,13 +65,17 @@ export default function ShellNotifications({ base, transport, owner, historyCall
   // Reading and replacing the muted kinds is one chain, so two quick changes (or an undo) never cross each other.
   const muteChain = useRef<Promise<unknown>>(Promise.resolve());
 
+  // True once the teacher's page has been read: only then are the teacher's kinds part of the muted set the bell writes.
+  const [teacher, setTeacher] = useState(false);
+
   const refresh = useCallback(async () => {
     const start = { since: model.current.version, ticket: (tickets.current += 1) };
-    const [read, questionnaires, mentorship, muted] = await Promise.all([
-      readInbox(inbox), readQuestionnaireInbox(inbox), readMentorshipInbox(inbox), readMutedKinds(inbox),
+    const [read, questionnaires, mentorship, muted, work] = await Promise.all([
+      readInbox(inbox), readQuestionnaireInbox(inbox), readMentorshipInbox(inbox), readMutedKinds(inbox), readWorkEventInbox(inbox),
     ]);
     if (!alive.current) return;
-    update((m) => applyServerRead(m, start, read, questionnaires, mentorship, muted));
+    if (work.kind === "available" && inbox.listWorkEvents !== undefined) setTeacher(true);
+    update((m) => applyServerRead(m, start, read, questionnaires, mentorship, muted, work));
   }, [inbox, update]);
 
   useEffect(() => {
@@ -168,31 +172,36 @@ export default function ShellNotifications({ base, transport, owner, historyCall
       const until = n.snoozedUntil === null ? 0 : Date.parse(n.snoozedUntil);
       return until > now ? [[n.id, until] as const] : [];
     }));
-    const kinds = Object.entries(serverKindOf) as [NotificationKind, string][];
+    // The server kinds of one bell kind: its own, and for a teacher the teacher's kinds that share it.
+    const groupOf = (kind: NotificationKind): string[] => [serverKindOf[kind], ...(teacher ? teacherKindsOf[kind] ?? [] : [])];
+    const kinds = Object.keys(serverKindOf) as NotificationKind[];
     return {
       archived: new Set(state.items.filter((n) => n.archivedAt !== null).map((n) => n.id)),
       snoozed,
-      muted: new Set(kinds.filter(([, server]) => state.muted.includes(server)).map(([k]) => k)),
+      muted: new Set(kinds.filter((k) => groupOf(k).every((server) => state.muted.includes(server)))),
       archive: (ids) => change(ids, { archivedAt: new Date().toISOString(), snoozedUntil: null }, "archive"),
       snooze: (ids, until) => change(ids, { archivedAt: null, snoozedUntil: new Date(until).toISOString() }, "snooze"),
       restore: (ids) => change(ids, { archivedAt: null, snoozedUntil: null }, "restore"),
       mute: (kind, muted) => {
-        const server = serverKindOf[kind];
-        const ticket = (tickets.current += 1);
-        update((m) => begin(m, ticket, { kind: "mute", server, muted }));
+        const servers = groupOf(kind);
+        const mutes = servers.map((server) => {
+          const ticket = (tickets.current += 1);
+          update((m) => begin(m, ticket, { kind: "mute", server, muted }));
+          return ticket;
+        });
         // The PUT replaces the whole set, so the set the server keeps is read first, inside the chain; if that fails nothing is replaced.
         const run = async () => {
           const kept = await readMutedKinds(inbox);
           if (kept === null) return null;
-          return writeMutedKinds(inbox, muted ? [...new Set([...kept, server])] : kept.filter((k) => k !== server));
+          return writeMutedKinds(inbox, muted ? [...new Set([...kept, ...servers])] : kept.filter((k) => !servers.includes(k)));
         };
         muteChain.current = muteChain.current.then(run, run).then(
-          (kept) => update((m) => settleMute(m, ticket, kept)),
-          () => update((m) => settleMute(m, ticket, null)),
+          (kept) => update((m) => mutes.reduce((acc, t) => settleMute(acc, t, kept), m)),
+          () => update((m) => mutes.reduce((acc, t) => settleMute(acc, t, null), m)),
         );
       },
     };
-  }, [state.items, state.muted, change, inbox, update]);
+  }, [state.items, state.muted, teacher, change, inbox, update]);
 
   return (
     <NotificationBell
@@ -204,7 +213,7 @@ export default function ShellNotifications({ base, transport, owner, historyCall
       // A second person on the same browser inherits nothing of this visit.
       owner={owner}
       settingsHref={`${appHref(base, "/profil")}#postavke-obavijesti`}
-      settings={<NotificationSettingsForm />}
+      settings={<NotificationSettingsForm teacher={teacher ? inbox : undefined} />}
       onOpenEntry={onOpenEntry}
       onMarkRead={onMarkRead}
       onMarkAll={onMarkAll}
