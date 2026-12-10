@@ -12,8 +12,13 @@ export type Histories = ReadonlyMap<string, readonly ParagraphHistoryEntry[]>;
 /** A deletion of at least this many characters at once is a mark of its own. */
 export const DELETE_MARK_CHARS = 20;
 
-/** A paste or drop of at least this many characters at once is shown red in the sessions' words (Daniel 10. 12.). */
-export const BIG_PASTE_CHARS = 200;
+/**
+ * The changes that are a large paste: more characters at once than the faculty's threshold, which the process summary
+ * gives (`pastes.listedAboveCharacters`, PRODUCT §5 rule 12), so the replay and the summary draw the same line. With no
+ * threshold read (null) no paste is large.
+ */
+export const bigPastes = (marks: readonly VideoMark[], above: number | null): Set<number> =>
+  new Set(above === null ? [] : marks.filter((mark) => mark.kind === "paste" && mark.chars > above).map((mark) => mark.index));
 
 /** Whether a pasted piece holds a change that is a large paste, by the record's marks. */
 export const bigPiece = (ends: readonly (readonly [number, number])[], big: ReadonlySet<number>): boolean => ends.some(([index]) => big.has(index));

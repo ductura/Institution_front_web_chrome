@@ -5,6 +5,7 @@ import { PageFrame, PageState, SegmentedControl } from "@ductura/ui";
 import "@ductura/ui/editor-fonts.css";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 
+import { fetchProcessSummary } from "@/client/process-summary";
 import type { ReplayPlayer } from "@/client/replay-record/replay-player";
 import type { SessionMark } from "@/client/session-marks";
 import { blockRuns } from "@/components/shell/manuscript-blocks";
@@ -26,7 +27,7 @@ import {
   DEFAULT_SPEED, followingStep, keyAction, parseSpeed, playable, precedingStep, sessionAt, sessionDate, sessionMinutes, sessionSpans, sourceTag, stepDelay, stepsIn, SPEEDS,
   type Speed,
 } from "./model";
-import { advance, BIG_PASTE_CHARS, bigPiece, cutAt, historiesOf, markPercent, markSize, marksOf, pasted, playFrom, sessionPieces, sessionShare } from "./video";
+import { advance, bigPastes, bigPiece, cutAt, historiesOf, markPercent, markSize, marksOf, pasted, playFrom, sessionPieces, sessionShare } from "./video";
 import { originsAt, type Origin } from "./sheet";
 import { SheetBlock } from "./SheetBlock";
 import { markFacts } from "./summary";
@@ -84,8 +85,13 @@ const ordinalIn =(nodes: readonly DocumentNodeV3[] | null, id: string): number |
   return i < 0 ? null : i + 1;
 };
 
-/** The player over one verified record; `n` is the change shown (from 1; 0 only for a record with gaps and no change). */
-export function N09Player({ player, sessions = [], intro }: { player: Player; sessions?: readonly ReplaySession[]; intro?: string }) {
+/**
+ * The player over one verified record; `n` is the change shown (from 1; 0 only for a record with gaps and no change).
+ * `pasteAbove` is the faculty's threshold of a large paste as the process summary gives it, or null when it was not read.
+ */
+export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
+  player: Player; sessions?: readonly ReplaySession[]; intro?: string; pasteAbove?: number | null;
+}) {
   const [n, setN] = useState(player.total);
   const [scoped, setScoped] = useState<string | null>(null);
   const [playing, setPlaying] = useState(false);
@@ -118,8 +124,9 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
   const marks = useMemo(() => marksOf(histories), [histories]);
   const markAt = useMemo(() => new Set(marks.map((mark) => mark.index)), [marks]);
   const laneWords = useMemo(() => new Map(spans.map((s) => [s.number, sessionPieces(histories, gaps, s.first, s.last)] as const)), [spans, histories, gaps]);
-  // Daniel 10. 12.: a large paste (BIG_PASTE_CHARS or more at once) is red in the sessions' words; only its size, no word on it.
-  const bigPaste = useMemo(() => new Set(marks.filter((mark) => mark.kind === "paste" && mark.chars >= BIG_PASTE_CHARS).map((mark) => mark.index)), [marks]);
+  // Daniel 10. 12.: a large paste is set apart in the sessions' words; only its size, no word on it. "Large" is the
+  // summary's own line (more characters at once than the faculty's threshold); with no threshold read nothing is set apart.
+  const bigPaste = useMemo(() => bigPastes(marks, pasteAbove), [marks, pasteAbove]);
 
   // The sessions' words run on one line each, like karaoke: the line slides by itself so the change shown stays in view
   // (a session passed shows its end, one ahead its start). The teacher can still slide a line by hand; it has no scrollbar.
@@ -147,6 +154,8 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
   // playhead's place, frame by frame, so a new step only moves the aim (a smooth scroll started anew each step would stutter).
   const glide = useRef<{ aims: Map<HTMLElement, number>; frame: number }>({ aims: new Map(), frame: 0 });
   // The lines are aimed again when the window's width changes, since the playhead's place is a share of the line's width.
+  // The end of a drag under way, so a drag the browser cancels or the page leaves still lets go of the window.
+  const dragStop = useRef<(() => void) | null>(null);
   const [laneWidth, setLaneWidth] = useState(0);
   useEffect(() => {
     const resized = () => setLaneWidth(window.innerWidth);
@@ -155,7 +164,7 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
   }, []);
   useEffect(() => {
     const g = glide.current;
-    return () => { if (g.frame !== 0) cancelAnimationFrame(g.frame); g.frame = 0; g.aims.clear(); };
+    return () => { if (g.frame !== 0) cancelAnimationFrame(g.frame); g.frame = 0; g.aims.clear(); dragStop.current?.(); };
   }, []);
   useEffect(() => {
     const list = lanesRef.current;
@@ -198,10 +207,19 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
     const left = line.scrollLeft;
     glide.current.aims.delete(line);
     const move = (ev: PointerEvent) => { line.scrollLeft = left - (ev.clientX - x); };
-    const stop = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", stop); line.classList.remove(styles.laneDragging ?? ""); };
+    const stop = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", stop);
+      window.removeEventListener("pointercancel", stop);
+      line.classList.remove(styles.laneDragging ?? "");
+      if (dragStop.current === stop) dragStop.current = null;
+    };
+    dragStop.current?.();
+    dragStop.current = stop;
     line.classList.add(styles.laneDragging ?? "");
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", stop);
+    window.addEventListener("pointercancel", stop);
   };
   const origins = useMemo(
     () => new Map((nodes ?? []).map((node) => [node.id, originsAt(histories.get(node.id) ?? [], n, nodeText(node))] as const)),
@@ -299,6 +317,10 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
   };
   const prev = precedingStep(steps, n);
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    // Over a session's line of words the sideways arrows are the line's own: they slide it, as in any scrolling region
+    // (WCAG 2.1.1). The replay stays where it is, and the line is no longer eased back by a glide under way.
+    const line = (e.target as Element).closest<HTMLElement>("[data-lane]");
+    if (line !== null && (e.key === "ArrowLeft" || e.key === "ArrowRight")) { glide.current.aims.delete(line); return; }
     const act = keyAction(e.key, e.target as Element, { ctrl: e.ctrlKey, alt: e.altKey, meta: e.metaKey, shift: e.shiftKey });
     if (act === null) return;
     e.preventDefault();
@@ -414,7 +436,7 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
                 {m.legendPaste}
               </span>
             )}
-            {spans.length > 0 && <span className={styles.keyItem}><mark className={`${styles.keySample} ${styles.piecePaste} ${styles.piecePasteBig}`} aria-hidden="true">{LEGEND_SAMPLE}</mark>{m.lanesPastedBig(BIG_PASTE_CHARS)}</span>}
+            {spans.length > 0 && pasteAbove !== null && <span className={styles.keyItem} data-key="paste-big"><mark className={`${styles.keySample} ${styles.piecePaste} ${styles.piecePasteBig}`} aria-hidden="true">{LEGEND_SAMPLE}</mark>{m.lanesPastedBig(pasteAbove)}</span>}
             {spans.length > 0 && <span className={styles.keyItem}><del className={`${styles.keySample} ${styles.pieceDelete}`} aria-hidden="true">{LEGEND_SAMPLE}</del>{m.lanesDeleted}</span>}
             {marks.some((mark) => mark.kind === "delete") && <span className={styles.keyItem}><i aria-hidden="true" className={styles.keyDelete} />{m.legendDelete}</span>}
             {spans.length > 1 && <span className={styles.keyItem}><i aria-hidden="true" className={styles.keySession} />{m.legendSession}</span>}
@@ -493,11 +515,12 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
                     // Read along like karaoke: the words passed full, the change shown lit with the caret after it, the rest faint.
                     const c = cutAt(p, n);
                     const Tag = p.kind === "delete" ? "del" : p.kind === "paste" ? "mark" : "span";
+                    const big = p.kind === "paste" && bigPiece(p.ends, bigPaste);
                     const kind = p.kind === "delete" ? styles.pieceDelete
-                      : p.kind === "paste" ? (bigPiece(p.ends, bigPaste) ? `${styles.piecePaste} ${styles.piecePasteBig}` : styles.piecePaste) : undefined;
+                      : p.kind === "paste" ? (big ? `${styles.piecePaste} ${styles.piecePasteBig}` : styles.piecePaste) : undefined;
                     const cls = (extra?: string) => [kind, extra].filter(Boolean).join(" ") || undefined;
                     return (
-                      <span key={`${p.kind}${p.first}`}>{lead}
+                      <span key={`${p.kind}${p.first}`} data-big={big ? "" : undefined}>{lead}
                         {c.done !== "" && <Tag className={cls()}>{c.done}</Tag>}
                         {c.now !== "" && <><Tag key={n} className={cls(styles.pieceNow)}>{c.now}</Tag><span className={styles.playhead} aria-hidden="true" data-here="" /></>}
                         {c.ahead !== "" && <Tag className={cls(styles.pieceAhead)}>{c.ahead}</Tag>}
@@ -604,7 +627,19 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
 
 /** N-09 page: the shared page frame, the state of the reading, the player (controls card, sheet, history, scope) and the foot line. */
 export default function ReplayPage({ documentId, session, workHref }: { documentId: string; session: SessionMark | null; workHref: string }) {
-  const { outcome, retry } = useReplay(documentId, session);
+  const { outcome, retry, current } = useReplay(documentId, session);
+  // The threshold of a large paste is the faculty's, read from the process summary (the same read N-10 makes; the server
+  // logs it). The replay never waits for it: until it lands, and when it does not, no paste is set apart.
+  const [above, setAbove] = useState<{ id: string; value: number } | null>(null);
+  const replayRead = outcome.kind === "ok";
+  useEffect(() => {
+    if (!replayRead) return;
+    let live = true;
+    void fetchProcessSummary(documentId, current).then((read) => {
+      if (live && current() && read.kind === "ok") setAbove({ id: documentId, value: read.summary.pastes.listedAboveCharacters });
+    });
+    return () => { live = false; };
+  }, [documentId, replayRead, current]);
   // F4-NAS-R12: the student, the kind of work and the assignment's title under the heading.
   const crumb = useTaskCrumb(documentId);
   let body: ReactNode;
@@ -615,7 +650,8 @@ export default function ReplayPage({ documentId, session, workHref }: { document
       ? <PageState kind="empty" text={m.empty} />
       : (
         <>
-          <N09Player key={documentId} player={player} sessions={sessions} intro={sessions.length > 0 ? m.introSessions : m.intro} />
+          <N09Player key={documentId} player={player} sessions={sessions} intro={sessions.length > 0 ? m.introSessions : m.intro}
+            pasteAbove={above !== null && above.id === documentId ? above.value : null} />
           <p className="meta">{m.foot}</p>
         </>
       );

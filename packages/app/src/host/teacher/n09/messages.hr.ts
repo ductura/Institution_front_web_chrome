@@ -36,7 +36,7 @@ export const n09Messages = {
   markerLabel: (n: number): string => `Sesija ${n}`,
   markersNote: (list: string): string => `Sesije počinju na promjenama: ${list}.`,
   timeNote: "Vrijeme sesije služi snalaženju u zapisu; ne mjeri ni tempo ni trud.",
-  keys: "Prečaci: razmak pokreće i zaustavlja, strelice lijevo i desno mijenjaju promjenu, Home i End vode na prvu i zadnju promjenu.",
+  keys: "Prečaci: razmak pokreće i zaustavlja, strelice lijevo i desno mijenjaju promjenu, a nad retkom riječi sesije pomiču taj redak, Home i End vode na prvu i zadnju promjenu.",
   slider: "Promjena",
   sliderValue: (n: number, total: number): string => `Promjena ${n} od ${total}`,
   sourceLead: "izvor ove promjene:",
@@ -78,8 +78,7 @@ export const n09Messages = {
   lanesNote: "Svaki redak je jedna sesija, a u njemu riječi redom promjena.",
   lanesLegend: "Oznake",
   lanesDeleted: "obrisano",
-  lanesPasted: "zalijepljeno",
-  lanesPastedBig: (n: number) => `${n} i više znakova odjednom`,
+  lanesPastedBig: (n: number) => `više od ${n} znakova odjednom`,
   laneJump: "skok na početak sesije",
   laneWords: (n: number) => `Riječi sesije ${n}`,
   /** Each session has its own play button (Daniel 10. 12.): it plays that session alone, from its start. */

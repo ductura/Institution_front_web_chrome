@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { ParagraphHistoryEntry } from "@/client/replay-record/replay-player";
 
 import { n09Messages as m } from "./messages.hr";
-import { advance, BIG_PASTE_CHARS, bigPiece, cutAt, DELETE_MARK_CHARS, historiesOf, markPercent, markSize, marksOf, playFrom, sessionPieces, sessionShare } from "./video";
+import { advance, bigPastes, bigPiece, cutAt, DELETE_MARK_CHARS, historiesOf, markPercent, markSize, marksOf, playFrom, sessionPieces, sessionShare } from "./video";
 
 type Source = Extract<ParagraphHistoryEntry, { entry: "change" }>["source"];
 const change = (index: number, source: Source, before: string | null, after: string | null, removed: string, inserted: string): ParagraphHistoryEntry =>
@@ -80,13 +80,26 @@ describe("cutAt", () => {
 });
 
 describe("bigPiece", () => {
-  it("is red when one of the piece's changes is a paste of BIG_PASTE_CHARS or more", () => {
-    const big = new Set(marksOf(new Map([["a", [
-      change(1, "paste", "", "kratko", "", "kratko"),
-      change(2, "paste", "kratko", "x".repeat(BIG_PASTE_CHARS), "", "x".repeat(BIG_PASTE_CHARS)),
-    ]]])).filter((x) => x.chars >= BIG_PASTE_CHARS).map((x) => x.index));
+  const marks = marksOf(new Map([["a", [
+    change(1, "paste", "", "kratko", "", "kratko"),
+    change(2, "paste", "kratko", "x".repeat(200), "", "x".repeat(200)),
+    change(3, "editor", "x".repeat(206), "", "x".repeat(206), ""),
+  ]]]));
+
+  it("is large when one of the piece's changes is a paste of more characters than the threshold given", () => {
+    const big = bigPastes(marks, 199);
+    expect([...big]).toEqual([2]);
     expect(bigPiece([[1, 6]], big)).toBe(false);
     expect(bigPiece([[1, 6], [2, 206]], big)).toBe(true);
+  });
+
+  it("draws the line where the summary does: a paste of exactly the threshold is not large, and a deletion never is", () => {
+    expect([...bigPastes(marks, 200)]).toEqual([]);
+    expect([...bigPastes(marks, 5)]).toEqual([1, 2]);
+  });
+
+  it("has no large paste when no threshold was read", () => {
+    expect([...bigPastes(marks, null)]).toEqual([]);
   });
 });
 

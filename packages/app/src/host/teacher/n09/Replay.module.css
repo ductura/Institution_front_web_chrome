@@ -612,7 +612,7 @@
   color: inherit;
 }
 
-/* A large paste (BIG_PASTE_CHARS or more at once, Daniel 10. 12.): the rule doubled and in red, on a faint wash of it. */
+/* A large paste (more at once than the faculty's threshold in the process summary; D-321, Daniel 10. 12., the one exception to D-128): the rule doubled and in red, on a faint wash of it. */
 .piecePaste.piecePasteBig {
   padding-bottom: 6px;
   border-radius: 3px 3px 0 0;
