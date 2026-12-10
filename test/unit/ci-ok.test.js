@@ -50,7 +50,9 @@ const needsOf = (job) => (typeof job.needs === 'string' ? [job.needs] : job.need
 // Events another workflow may have: the engineering gate callers and events
 // that never run on a pull request. Anything else (pull_request, push,
 // merge_group, pull_request_review, ...) would run jobs ci-ok cannot see.
-const ALLOWED = new Set(['workflow_call', 'workflow_dispatch', 'schedule', 'pull_request_target', 'issue_comment']);
+// workflow_run (CD-STAGING-AUTO, deploy-staging.yml) runs on the default
+// branch after a workflow has ended and puts no check on a pull request.
+const ALLOWED = new Set(['workflow_call', 'workflow_dispatch', 'schedule', 'pull_request_target', 'issue_comment', 'workflow_run']);
 const strayEvents = (text) => eventsOf(workflowOf(text)).filter((e) => !ALLOWED.has(e));
 
 const workflow = workflowOf(readFileSync(new URL('ci.yml', dir), 'utf8'));

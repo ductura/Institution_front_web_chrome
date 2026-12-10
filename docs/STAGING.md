@@ -78,3 +78,23 @@ Varijable koje se na ovom frontu **ne** postavljaju: `OIDC_ISSUER` čita samo st
 - `deploymentEnabled` u `vercel.json` (§2) čeka odluku.
 - Stvarna staging adresa servera i ključ nisu poznati agentu; build je rađen s lažnim vrijednostima.
 - Deploy radi Daniel.
+
+## 6. Automatski deploy nakon spajanja u `main` (CD-STAGING-AUTO)
+
+Daniel 9. 12. 2026.: kod ide na staging sam nakon svakog spajanja u `main`, ali samo uz zeleni `ci-ok` na točnom headu. Workflow: `.github/workflows/deploy-staging.yml` (**Deploy staging**); provjera: `test/unit/deploy-staging.test.js`.
+
+- **Kada:** kad završi CI za push u `main` (`workflow_run`), ili ručno (`workflow_dispatch`, bez inputa) za trenutačni `main`. PR i druge grane nikad.
+- **Vrata (`gate`):** najnoviji `ci-ok` aplikacije GitHub Actions na točno tom SHA-u je `success`, i taj SHA je još uvijek vrh `main`. Crven, otkazan ili nedovršen `ci-ok` ne deploya ništa (upozorenje u logu); stariji head ne deploya, deploya ga noviji.
+- **Kako:** Vercel REST API gradi točno taj commit iz GitHuba (`gitSource`, `ref: main`, `sha`) kao **preview**, nikad produkciju. Kad je build `READY` i Vercel potvrdi isti SHA, host iz `STAGING_URL` usmjerava se na taj deploy (alias), a zatim se provjerava `/api/v1/health` (200). Ako je u međuvremenu `main` napredovao, alias se ne mijenja.
+- **Bez koda repoa uz tajne:** job s tajnama nema checkout ni akcija; izvodi samo svoju skriptu. Log ne ispisuje adrese (maskira host, projekt i deploy).
+- **Nikad automatski:** migracije, seed i reset baze (ostaju ručni korak uz Daniela; ovaj repo ih nema) i produkcija. Produkcija ostaje ručna, jedan klik uz Danielovo odobrenje u GitHub Environments, tek kad postoje backup, rollback i nadzor. Workflow za produkciju ne postoji; produkcijska domena (`ductura.org` i poddomene) odbija se i kao `STAGING_URL`.
+- `vercel.json` ostaje s `"**": false` za `main`: Vercel sam ne gradi `main` bez vrata `ci-ok`.
+
+Postavke koje postavlja samo onaj kome Daniel to izričito odobri (Settings → Environments):
+
+1. Environment `staging` (bez obveznih odobravatelja, da deploy ide sam; po želji „Deployment branches” samo `main`).
+2. Tajne environmenta `staging`: `VERCEL_TOKEN` (token s pristupom samo timu projekta), `VERCEL_ORG_ID` (`team_…` ili ID osobnog računa), `VERCEL_PROJECT_ID` (`prj_…`).
+3. Repo tajna `STAGING_URL` već postoji za smoke (§4.6); ista vrijednost, samo podrijetlo `https://host`.
+4. U Vercelu: varijable iz §3 u okruženju **Preview** (staging je preview s aliasom), host iz `STAGING_URL` dodan kao domena tima, Vercel GitHub aplikacija ima pristup ovom repou, zaštita deploya isključena za taj host.
+
+Nakon prvog automatskog deploya po želji ručno pokrenuti **Staging smoke** (§4.6).
