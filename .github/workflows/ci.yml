@@ -431,7 +431,7 @@ jobs:
         run: pnpm --filter @ductura/catalog exec playwright install --with-deps chromium
       - name: Browser system dependencies (browser cached)
         if: matrix.browser && steps.pw-cache.outputs.cache-hit == 'true'
-        run: pnpm --filter @ductura/catalog exec playwright install-deps chromium
+        run: bash scripts/ci/pw-install-deps.sh @ductura/catalog
       - name: Keep the fetched system packages
         id: apt-keep
         if: matrix.browser
@@ -541,7 +541,7 @@ jobs:
         run: pnpm --filter @ductura/catalog exec playwright install --with-deps chromium
       - name: Browser system dependencies (browser cached)
         if: steps.pw-cache.outputs.cache-hit == 'true'
-        run: pnpm --filter @ductura/catalog exec playwright install-deps chromium
+        run: bash scripts/ci/pw-install-deps.sh @ductura/catalog
       - name: Keep the fetched system packages
         id: apt-keep
         run: |
@@ -639,7 +639,7 @@ jobs:
         run: pnpm --filter @ductura/app exec playwright install --with-deps chromium
       - name: Browser system dependencies (browser cached)
         if: steps.pw-cache.outputs.cache-hit == 'true'
-        run: pnpm --filter @ductura/app exec playwright install-deps chromium
+        run: bash scripts/ci/pw-install-deps.sh @ductura/app
       - name: Keep the fetched system packages
         id: apt-keep
         run: |
