@@ -76,8 +76,8 @@ export const n09Messages = {
   },
   eventGo: "Nastavi",
   totalsTitle: "Ovaj rad ukupno",
-  totalsSessions: "Sesija",
-  totalsChanges: "Promjena",
+  totalsSessions: (n: number): string => pluralHr(n, "sesija", "sesije", "sesija"),
+  totalsChanges: (n: number): string => pluralHr(n, "promjena", "promjene", "promjena"),
   sideSessionsTitle: "Sesije",
   /** The sessions as lanes (Daniel 10. 12.): across is the order of the changes, not the clock (no time axis inside a session). */
   lanesNote: "Svaki redak je jedna sesija, a u njemu riječi redom promjena.",
@@ -87,5 +87,8 @@ export const n09Messages = {
   lanesPastedBig: (n: number) => `${n} i više znakova odjednom`,
   laneJump: "skok na početak sesije",
   laneWords: (n: number) => `Riječi sesije ${n}`,
+  /** Each session has its own play button (Daniel 10. 12.): it plays that session alone, from its start. */
+  lanePlay: (n: number) => `Reproduciraj samo sesiju ${n}`,
+  laneStop: (n: number) => `Zaustavi reprodukciju sesije ${n}`,
   moreTitle: "Kontrole i napomene",
 } as const;

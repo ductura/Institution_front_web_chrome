@@ -192,69 +192,84 @@
   font-size: 14px;
 }
 
-.more {
-  border-top: 1px solid var(--raised-rule);
-  padding-top: 10px;
+/* The controls, notes and tables under the sessions (Daniel 10. 12.): each a card that stays closed, one row tall, until its
+   title is clicked, so they take no room until asked for. */
+.folds {
+  display: grid;
+  gap: 10px;
 }
 
-.more > summary {
-  display: inline-flex;
+.fold {
+  border-radius: 14px;
+  background: var(--card);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--raised-rule) 28%, transparent);
+}
+
+.fold summary {
+  display: flex;
   align-items: center;
-  min-height: 32px;
-  color: var(--ink-2);
-  font-size: 14px;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 52px;
+  padding: 0 22px;
+  border-radius: 14px;
+  list-style: none;
   cursor: pointer;
 }
 
-.more > summary:focus-visible {
+.fold summary::-webkit-details-marker {
+  display: none;
+}
+
+/* The sign that the card opens: a chevron that turns when it is open. */
+.fold summary::after {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-right: 4px;
+  border-right: 1.5px solid var(--ink-2);
+  border-bottom: 1.5px solid var(--ink-2);
+  transform: translateY(-2px) rotate(45deg);
+}
+
+.fold details[open] > summary::after {
+  transform: translateY(2px) rotate(-135deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .fold summary::after {
+    transition: transform 160ms ease-out;
+  }
+}
+
+.fold summary:hover .foldTitle {
+  color: var(--ink);
+}
+
+.fold summary:focus-visible {
   outline: var(--focus-width) solid var(--accent);
-  outline-offset: 2px;
+  outline-offset: -3px;
 }
 
-.more[open] > summary {
-  margin-bottom: 10px;
-}
-
-/* The totals as a strip: what it is at the left, each figure large with its name under it at the right. */
-.totalsCard {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px 40px;
-  padding: 18px 28px;
-}
-
-.totalsCard .sideTitle {
+.foldTitle {
   margin: 0;
-}
-
-.totals {
-  display: flex;
-  gap: 44px;
-  margin: 0;
-}
-
-.totals > div {
-  display: flex;
-  flex-direction: column-reverse;
-  gap: 2px;
-}
-
-.totals dt {
   color: var(--ink-2);
   font-family: var(--rp-ui);
-  font-size: 13px;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.3;
 }
 
-.totals dd {
-  margin: 0;
-  font-family: var(--rp-display);
-  font-size: 28px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.1;
-  letter-spacing: -0.01em;
+.fold details[open] .foldTitle {
+  color: var(--ink);
+}
+
+.foldBody {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 4px 22px 22px;
 }
 
 /* The sessions as words (Daniel 10. 12.): one region a session, its words on one line that follows the replay. The marks are
@@ -295,29 +310,33 @@
   font-size: 13.5px;
 }
 
-/* The key: each mark once on a sample of the words' own face, its name beside it in the interface's face. */
-.lanesLegend {
+/* The key, in the bar with the slider: each mark once as it is set in the words (a sample of the words' own face) and as it
+   stands on the rail, its name beside it in the interface's face. */
+.keys {
+  --rp-words: "Ductura Editor Serif", Georgia, serif;
+  --rp-tone-paste: color-mix(in srgb, var(--rp-paste-line) 88%, var(--ink));
+  --rp-tone-big: color-mix(in srgb, var(--rp-paste-big) 82%, var(--ink));
+  --rp-tone-del: color-mix(in srgb, var(--rp-del-line) 88%, var(--ink));
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 22px;
+  align-items: center;
+  gap: 4px 20px;
   margin: 0;
   color: var(--ink-2);
-  font-family: var(--rp-ui);
-  font-size: 13px;
 }
 
-.keyItem {
+.legend .keyItem {
   display: inline-flex;
-  align-items: baseline;
-  gap: 8px;
+  align-items: center;
+  gap: 7px;
   white-space: nowrap;
 }
 
 .keySample {
   color: var(--ink);
   font-family: var(--rp-words);
-  font-size: 16px;
-  line-height: 1.5;
+  font-size: 15px;
+  line-height: 1.4;
 }
 
 .laneList {
@@ -367,11 +386,74 @@
   width: 58%;
 }
 
-.laneHead {
+/* A session's head: its name (the jump to its start) and, at the right, its own play button. */
+.laneTop {
   display: flex;
   align-items: center;
+  gap: 8px;
+  padding-right: 14px;
+}
+
+/* The session's own play button (Daniel 10. 12.): a ring in the session's colour, filled while that session plays. */
+.lanePlay {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-top: 10px;
+  padding: 0 0 0 2px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.lanePlay::before {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--lane-hue) 16%, transparent);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--lane-hue) 70%, var(--ink));
+  transition: background-color 150ms, transform 120ms cubic-bezier(.2, .8, .2, 1);
+}
+
+.lanePlay svg {
+  position: relative;
+}
+
+.lanePlay:hover::before {
+  background: color-mix(in srgb, var(--lane-hue) 34%, transparent);
+}
+
+.lanePlay:active::before {
+  transform: scale(0.94);
+}
+
+.lanePlay[data-on] {
+  padding-left: 0;
+  color: #1d1c1a;
+}
+
+.lanePlay[data-on]::before {
+  background: var(--accent);
+  box-shadow: none;
+}
+
+.lanePlay:focus-visible {
+  outline: var(--focus-width) solid var(--accent);
+  outline-offset: -1px;
+}
+
+.laneHead {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
   gap: 12px;
-  width: 100%;
+  min-width: 0;
   padding: 18px 22px 4px;
   border: 0;
   background: none;
@@ -930,14 +1012,67 @@
   align-items: center;
   gap: 6px 20px;
   padding: 0 18px 12px calc(18px + 48px + 18px);
-  color: var(--ink-3);
+  color: var(--ink-2);
   font-size: calc(13px * var(--tz, 1));
 }
 
-.legend span {
+/* The work's totals, first in the row under the rail: each figure in the display face, its name after it. */
+.barTotals {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  margin: 0;
+  padding-right: 20px;
+  border-right: 1px solid rgb(250 249 245 / 14%);
+  white-space: nowrap;
+}
+
+.barTotals > span:not(:global(.visually-hidden)) {
   display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.barTotals b {
+  color: var(--ink);
+  font-family: var(--rp-display);
+  font-size: calc(19px * var(--tz, 1));
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+/* One session played alone: said in the bar, with the way back to the whole work beside it. */
+.onlyNote {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
+  gap: 6px 12px;
+  margin: 0;
+  padding: 0 18px 8px calc(18px + 48px + 18px);
+  color: var(--ink);
+  font-size: calc(13.5px * var(--tz, 1));
+}
+
+.onlyBack {
+  min-height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(250 249 245 / 10%);
+  box-shadow: inset 0 0 0 1px rgb(250 249 245 / 22%);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.onlyBack:hover {
+  background: rgb(250 249 245 / 18%);
+}
+
+.onlyBack:focus-visible {
+  outline: var(--focus-width) solid var(--accent);
+  outline-offset: 2px;
 }
 
 .keyPaste,
@@ -1024,12 +1159,39 @@
     height: 46px;
   }
 
-  .legend {
+  .legend,
+  .onlyNote {
     padding-left: 12px;
   }
 
+  /* The bar stays in view while the page scrolls, so on a phone it is kept low: the totals and the pause setting share
+     one row, the key takes the rows under them in a smaller size. */
+  .legend {
+    gap: 4px 14px;
+    font-size: calc(12px * var(--tz, 1));
+  }
+
+  .barTotals {
+    padding-right: 0;
+    border-right: 0;
+  }
+
+  .keys {
+    order: 1;
+    flex-basis: 100%;
+    gap: 2px 12px;
+  }
+
+  .legend .keyItem {
+    gap: 5px;
+  }
+
+  .keySample {
+    font-size: 13.5px;
+  }
+
   .pause {
-    margin-left: 0;
+    font-size: calc(12px * var(--tz, 1));
   }
 
   .time {

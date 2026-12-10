@@ -67,6 +67,18 @@ function Text({ nodes, touched, edits, origins, pasteNow, sources }: {
 const PLAY_PATH = "M240,128a15.74,15.74,0,0,1-7.6,13.51L88.32,229.65a16,16,0,0,1-16.2.3A15.86,15.86,0,0,1,64,216.13V39.87a15.86,15.86,0,0,1,8.12-13.82,16,16,0,0,1,16.2.3L232.4,114.49A15.74,15.74,0,0,1,240,128Z";
 const PAUSE_PATH ="M216,48V208a16,16,0,0,1-16,16H160a16,16,0,0,1-16-16V48a16,16,0,0,1,16-16h40A16,16,0,0,1,216,48ZM96,32H56A16,16,0,0,0,40,48V208a16,16,0,0,0,16,16H96a16,16,0,0,0,16-16V48A16,16,0,0,0,96,32Z";
 
+/** A card closed until its title is clicked (Daniel 10. 12.: the controls and notes under the sessions take no room until asked for). */
+function Fold({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+  return (
+    <section className={styles.fold} aria-labelledby={id}>
+      <details>
+        <summary><h2 id={id} className={styles.foldTitle}>{title}</h2></summary>
+        <div className={styles.foldBody}>{children}</div>
+      </details>
+    </section>
+  );
+}
+
 const ordinalIn =(nodes: readonly DocumentNodeV3[] | null, id: string): number | null => {
   const i = nodes?.findIndex((node) => node.id === id) ?? -1;
   return i < 0 ? null : i + 1;
@@ -258,6 +270,20 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
     setPlaying(false);
     setN(span.first);
   };
+  // A session's own play button (Daniel 10. 12.): that session alone, from its start; pressed again it stops and goes on.
+  const playSession = (number: number) => {
+    const span = spans.find((s) => s.number === number);
+    if (span === undefined) return;
+    setStoppedAt(null);
+    if (only === number && scoped === null) {
+      if (playing) { setPlaying(false); return; }
+      if (next !== null && n >= span.first) { setPlaying(true); return; }
+    }
+    setScoped(null);
+    setOnly(number);
+    setN(span.first);
+    setPlaying(true);
+  };
   const toggle = () => {
     setStoppedAt(null);
     if (playing) { setPlaying(false); return; }
@@ -360,10 +386,39 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
             {SPEEDS.map((s) => <option key={s} value={s}>{`${s}x`}</option>)}
           </select>
         </div>
+        {/* One session played alone narrows the slider to it, so the bar says so and offers the way back to the whole work. */}
+        {onlySpan !== null && (
+          <p className={styles.onlyNote} role="status">
+            {m.sessionOnlyNote(onlySpan.number)}
+            <button type="button" className={styles.onlyBack} onClick={() => setOnly(null)}>{m.playWhole}</button>
+          </p>
+        )}
         <div className={styles.legend}>
-          {marks.length > 0 && <span><i aria-hidden="true" className={styles.keyPaste} />{m.legendPaste}</span>}
-          {marks.some((mark) => mark.kind === "delete") && <span><i aria-hidden="true" className={styles.keyDelete} />{m.legendDelete}</span>}
-          {spans.length > 1 && <span><i aria-hidden="true" className={styles.keySession} />{m.legendSession}</span>}
+          {/* The work's totals sit in the bar with the slider (Daniel 10. 12.). No count of characters by origin (D-127,
+              Rječnik): only the count of sessions and of changes. */}
+          {spans.length > 0 && (
+            <p className={styles.barTotals}>
+              <span className="visually-hidden">{m.totalsTitle}: </span>
+              <span><b>{spans.length}</b>{m.totalsSessions(spans.length)}</span>
+              <span><b>{player.total}</b>{m.totalsChanges(player.total)}</span>
+            </p>
+          )}
+          {/* One key for the slider and for the words (Daniel 10. 12.): each mark as it stands on the rail and as it is set in
+              the words, its name once. */}
+          <p className={styles.keys}>
+            <span className="visually-hidden">{m.lanesLegend}: </span>
+            {(marks.length > 0 || spans.length > 0) && (
+              <span className={styles.keyItem}>
+                {marks.length > 0 && <i aria-hidden="true" className={styles.keyPaste} />}
+                {spans.length > 0 && <mark className={`${styles.keySample} ${styles.piecePaste}`} aria-hidden="true">{LEGEND_SAMPLE}</mark>}
+                {m.legendPaste}
+              </span>
+            )}
+            {spans.length > 0 && <span className={styles.keyItem}><mark className={`${styles.keySample} ${styles.piecePaste} ${styles.piecePasteBig}`} aria-hidden="true">{LEGEND_SAMPLE}</mark>{m.lanesPastedBig(BIG_PASTE_CHARS)}</span>}
+            {spans.length > 0 && <span className={styles.keyItem}><del className={`${styles.keySample} ${styles.pieceDelete}`} aria-hidden="true">{LEGEND_SAMPLE}</del>{m.lanesDeleted}</span>}
+            {marks.some((mark) => mark.kind === "delete") && <span className={styles.keyItem}><i aria-hidden="true" className={styles.keyDelete} />{m.legendDelete}</span>}
+            {spans.length > 1 && <span className={styles.keyItem}><i aria-hidden="true" className={styles.keySession} />{m.legendSession}</span>}
+          </p>
           <label className={styles.pause}>
             <input type="checkbox" checked={pauseAtMarks} onChange={(e) => setPauseAtMarks(e.currentTarget.checked)} />
             {m.pauseAtMarks}
@@ -380,17 +435,8 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
         const words = gapWords(g.gap, g.beforeIndex);
         return <div key={`${g.gap}-${g.beforeIndex}`} className={replayStyles.gap} role="note"><strong>{t.gapTitle}</strong><span>{words.text}</span>{words.note !== null && <span>{words.note}</span>}</div>;
       })}
-      {/* Under the bar, one under the other: the work's totals as a strip, then its sessions (Daniel 10. 12.). The totals carry no count of
-          characters by origin (D-127, Rječnik): only the count of sessions and of changes. */}
       {spans.length > 0 && (
         <div className={styles.summary}>
-          <section className={`${styles.sideCard} ${styles.totalsCard}`} aria-labelledby="rp-totals">
-            <h2 id="rp-totals" className={styles.sideTitle}>{m.totalsTitle}</h2>
-            <dl className={styles.totals}>
-              <div><dt>{m.totalsSessions}</dt><dd>{spans.length}</dd></div>
-              <div><dt>{m.totalsChanges}</dt><dd>{player.total}</dd></div>
-            </dl>
-          </section>
           {/* The sessions as words only (Daniel 10. 12.): one row a session, its words in change order, what was taken out
               struck through, what the record logs as pasted marked, and the record's gaps where they fall. No time inside a
               session (D-239): the breaks shown are the sessions themselves and the gaps of the record. */}
@@ -400,13 +446,6 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
                 <h2 id="rp-side-sessions" className={styles.sideTitle}>{m.sideSessionsTitle}</h2>
                 <p className={styles.lanesNote}>{m.lanesNote}</p>
               </div>
-              {/* The key to the marks: each on a sample of the words' own face, its name beside it. */}
-              <p className={styles.lanesLegend}>
-                <span className="visually-hidden">{m.lanesLegend}: </span>
-                <span className={styles.keyItem}><del className={`${styles.keySample} ${styles.pieceDelete}`} aria-hidden="true">{LEGEND_SAMPLE}</del>{m.lanesDeleted}</span>
-                <span className={styles.keyItem}><mark className={`${styles.keySample} ${styles.piecePaste}`} aria-hidden="true">{LEGEND_SAMPLE}</mark>{m.lanesPasted}</span>
-                <span className={styles.keyItem}><mark className={`${styles.keySample} ${styles.piecePaste} ${styles.piecePasteBig}`} aria-hidden="true">{LEGEND_SAMPLE}</mark>{m.lanesPastedBig(BIG_PASTE_CHARS)}</span>
-              </p>
             </div>
             {/* The marks' motion is for a change the eye can follow: off at the speeds where a change lasts less than it. */}
             <ol ref={lanesRef} className={styles.laneList} data-motion={!playing || stepDelay(speed) >= 120 ? "full" : "fast"} data-playing={playing ? "true" : "false"}>{spans.map((s) => {
@@ -414,6 +453,7 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
               return (
               <li key={s.number} className={styles.lane} data-here={hereSession?.number === s.number ? "" : undefined}
                 style={{ "--lane-hue": LANE_HUES[(s.number - 1) % LANE_HUES.length] } as CSSProperties}>
+                <div className={styles.laneTop}>
                 <button type="button" className={styles.laneHead} aria-current={hereSession?.number === s.number ? "step" : undefined} onClick={() => jumpTo(s.number)}>
                   {/* How far the replay is through the session, as a ring round its number. */}
                   <span className={styles.laneRing} aria-hidden="true">
@@ -430,6 +470,16 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
                     <span className="visually-hidden">, {m.laneJump}</span>
                   </span>
                 </button>
+                {(() => {
+                  const on = playing && only === s.number;
+                  const label = on ? m.laneStop(s.number) : m.lanePlay(s.number);
+                  return (
+                    <button type="button" className={styles.lanePlay} data-on={on ? "" : undefined} aria-label={label} title={label} onClick={() => playSession(s.number)}>
+                      <svg aria-hidden="true" viewBox="0 0 256 256" width="16" height="16" fill="currentColor"><path d={on ? PAUSE_PATH : PLAY_PATH} /></svg>
+                    </button>
+                  );
+                })()}
+                </div>
                 {/* A session's words stay on one line that slides with the replay; the teacher slides it by dragging, by a
                     sideways wheel or, after Tab, by the arrow keys. */}
                 <div className={styles.laneText} role="group" aria-label={m.laneWords(s.number)} tabIndex={0}
@@ -463,8 +513,8 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
         </div>
       )}
       {/* The rest of the controls and notes, closed until asked for (Daniel 10. 12.: fewer frames). */}
-      <details className={styles.more}>
-      <summary>{m.moreTitle}</summary>
+      <div className={styles.folds}>
+      <Fold id="rp-more" title={m.moreTitle}>
       <div className={stack.stack}>
       <div className={styles.ctl}>
         <button type="button" className={"btn secondary"} disabled={prev === null} onClick={() => seek(prev)}>{m.previous}</button>
@@ -485,13 +535,11 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
       {spans.length === 0 && <p id="rp-jump-note" className={replayStyles.meta}>{m.jumpNote}</p>}
       <p className={replayStyles.meta}>{m.keys}</p>
       {spans.length > 0 && <p className={replayStyles.meta}>{m.markersNote(spans.map((s) => `${m.markerLabel(s.number)} (${s.first})`).join(", "))}</p>}
-      {onlySpan !== null && <p className={replayStyles.meta} role="status">{m.sessionOnlyNote(onlySpan.number)}</p>}
       </div>
-      </details>
+      </Fold>
 
       {shownId !== null && (
-        <section className={replayStyles.card} aria-labelledby="replay-history">
-          <h2 id="replay-history" className={replayStyles.cardTitle}>{shownOrdinal === null ? t.historyTitleDeleted : fill(t.historyTitle, { k: shownOrdinal })}</h2>
+        <Fold id="replay-history" title={shownOrdinal === null ? t.historyTitleDeleted : fill(t.historyTitle, { k: shownOrdinal })}>
           {rows.length === 0 ? <p className={replayStyles.meta}>{t.historyNone}</p> : (
             // Scrolls sideways on a narrow screen, so it takes keyboard focus (WCAG 2.1.1).
             <div className={replayStyles.tableWrap} tabIndex={0} role="region" aria-labelledby="replay-history">
@@ -504,10 +552,9 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
             </div>
           )}
           <p className={replayStyles.meta}>{t.historyNote}</p>
-        </section>
+        </Fold>
       )}
-      <section className={replayStyles.card} aria-labelledby="replay-scope">
-        <h2 id="replay-scope" className={replayStyles.cardTitle}>{t.scopeTitle}</h2>
+      <Fold id="replay-scope" title={t.scopeTitle}>
         <div className={replayStyles.row}>
           <SegmentedControl slide label={t.scopeTitle} value={scoped === null ? "whole" : "one"}
             options={[{ value: "whole", label: t.scopeWhole }, { value: "one", label: t.scopeOne }]}
@@ -520,10 +567,9 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
         </div>
         <p className={replayStyles.meta}>{t.scopeNote}</p>
         {steps.length === 0 && <p className={replayStyles.meta}>{t.scopeNone}</p>}
-      </section>
+      </Fold>
       {spans.length > 0 && (
-        <section className={replayStyles.card} aria-labelledby="replay-sessions">
-          <h2 id="replay-sessions" className={replayStyles.cardTitle}>{m.sessionsTitle}</h2>
+        <Fold id="replay-sessions" title={m.sessionsTitle}>
           <p className={replayStyles.meta}>{m.sessionsIntro}</p>
           <div className={replayStyles.row}>
             <SegmentedControl slide label={m.playScope} value={onlySpan === null ? "whole" : "one"}
@@ -544,11 +590,10 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
             </li>
           ))}</ul>
           <p className={replayStyles.meta}>{m.timeNote}</p>
-        </section>
+        </Fold>
       )}
       {gaps.length > 0 && (
-        <section className={replayStyles.card} aria-labelledby="replay-gaps">
-          <h2 id="replay-gaps" className={replayStyles.cardTitle}>{gaps.length === 1 ? t.gapTitle : t.gapsTitle}</h2>
+        <Fold id="replay-gaps" title={gaps.length === 1 ? t.gapTitle : t.gapsTitle}>
           <ul className={replayStyles.gapList}>{gaps.map((g) => {
             const words = gapWords(g.gap, g.beforeIndex);
             return (
@@ -559,8 +604,9 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
               </li>
             );
           })}</ul>
-        </section>
+        </Fold>
       )}
+      </div>
     </div>
   );
 }
