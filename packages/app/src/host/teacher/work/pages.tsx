@@ -180,8 +180,8 @@ function ProcessSummaryPage({ port, documentId, workHref, current }: {
 }) {
   const summary = useProcessSummary(documentId, current, true);
   return <SummaryPage port={port} documentId={documentId} workHref={workHref} signInHref={`${workHref}${VIEWS.summary.suffix}`}
-    top={<ProcessTimeline documentId={documentId} summary={summary.outcome} replayHref={`${workHref}${VIEWS.replay.suffix}`} />}
-    after={<RecordLimits />} />;
+    header={<ProcessTimeline documentId={documentId} summary={summary.outcome} replayHref={`${workHref}${VIEWS.replay.suffix}`} />}
+    after={<RecordLimits folded />} />;
 }
 
 /** The milestone review of a slides or a spreadsheet work; the text work mounts it inside its own page. */
