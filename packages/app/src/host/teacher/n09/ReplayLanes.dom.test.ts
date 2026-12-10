@@ -33,8 +33,11 @@ const SESSIONS: ReplaySession[] = [
   { number: 2, firstIndex: 1, lastIndex: 1, startedAt: "2026-10-15T08:02:00.000Z", endedAt: "2026-10-15T08:30:00.000Z" },
 ];
 
-async function mount(pasteAbove?: number | null): Promise<HTMLElement> {
-  const r = await buildRecordV3([[append(" Prva."), paste(PASTED)], [append(" Treća.")]]);
+/** The same, recorded as a drop: it can be a move of the writer's own text. */
+const drop = (value: string): V3Edit => Object.assign(append(value), { source: "drop" }) as unknown as V3Edit;
+
+async function mount(pasteAbove?: number | null, put: (value: string) => V3Edit = paste): Promise<HTMLElement> {
+  const r = await buildRecordV3([[append(" Prva."), put(PASTED)], [append(" Treća.")]]);
   const player = await buildReplayPlayer({ startDocument: V3_START_JCS, segments: r.segments, head: r.head, resumeDocuments: {} }, createBrowserReplayStepsV3());
   if (!player.ok) throw new Error(player.reason);
   const host = document.body.appendChild(document.createElement("div"));
@@ -92,6 +95,13 @@ describe("N09Player: the threshold of a large paste", () => {
     expect(big(host)).toEqual([]);
     expect(key(host)!.textContent).toContain(m.lanesPastedBig(PASTED_CHARS));
     // The paste itself is still shown as pasted.
+    expect(words(host, 1).querySelector("mark")!.textContent).toContain(PASTED.trim());
+  });
+
+  it("does not set apart a drop of more characters than the threshold: the summary counts pastes only", async () => {
+    const host = await mount(PASTED_CHARS - 1, drop);
+    expect(big(host)).toEqual([]);
+    // The drop is still shown as text put in, without the large-paste colour.
     expect(words(host, 1).querySelector("mark")!.textContent).toContain(PASTED.trim());
   });
 

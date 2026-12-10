@@ -109,6 +109,19 @@ describe("bigPiece", () => {
     expect([...bigPastes(marks, 5)]).toEqual([1, 2]);
   });
 
+  it("never takes a drop for a large paste, whatever its size: the summary counts pastes only", () => {
+    const histories = new Map([["a", [
+      change(1, "drop", "", "y".repeat(300), "", "y".repeat(300)),
+      change(2, "paste", "y".repeat(300), "y".repeat(300) + "x".repeat(200), "", "x".repeat(200)),
+    ]]]);
+    const dropped = marksOf(histories);
+    expect(dropped.map((mark) => [mark.index, mark.kind, mark.source, mark.chars])).toEqual([[1, "paste", "drop", 300], [2, "paste", "paste", 200]]);
+    const big = bigPastes(dropped, 199);
+    expect([...big]).toEqual([2]);
+    const pieces = sessionPieces(histories, [], 1, 2).filter((p) => p.kind === "paste");
+    expect(pieces.map((p) => p.kind === "paste" && bigPiece(p.ends, big))).toEqual([false, true]);
+  });
+
   it("has no large paste when no threshold was read", () => {
     expect([...bigPastes(marks, null)]).toEqual([]);
   });

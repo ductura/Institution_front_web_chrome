@@ -15,10 +15,11 @@ export const DELETE_MARK_CHARS = 20;
 /**
  * The changes that are a large paste: more characters at once than the faculty's threshold, which the process summary
  * gives (`pastes.listedAboveCharacters`, PRODUCT §5 rule 12), so the replay and the summary draw the same line. With no
- * threshold read (null) no paste is large.
+ * threshold read (null) no paste is large. Only a change the record logs as a paste counts, as in the summary: a drop can
+ * be a move of the writer's own text, so a drop is never large, whatever its size.
  */
 export const bigPastes = (marks: readonly VideoMark[], above: number | null): Set<number> =>
-  new Set(above === null ? [] : marks.filter((mark) => mark.kind === "paste" && mark.chars > above).map((mark) => mark.index));
+  new Set(above === null ? [] : marks.filter((mark) => mark.kind === "paste" && mark.source === "paste" && mark.chars > above).map((mark) => mark.index));
 
 /** Whether a pasted piece is a large paste, by the record's marks. A pasted piece is one change (`sessionPieces`). */
 export const bigPiece = (ends: readonly (readonly [number, number])[], big: ReadonlySet<number>): boolean => ends.some(([index]) => big.has(index));
