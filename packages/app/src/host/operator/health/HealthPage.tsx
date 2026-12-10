@@ -8,6 +8,7 @@ import { useHost } from "../../context";
 import { healthMessages as t } from "./messages.hr";
 import { readSystemHealth, type HealthState } from "./read";
 import styles from "./HealthPage.module.css";
+import { versionWarnings } from "./versions";
 import { healthRows, isDegraded, type HealthRow, type HealthTone } from "./view";
 
 /** The word with its mark, light blue when fine and red when not; the mark is decoration, the word carries the state. */
@@ -50,6 +51,7 @@ export default function HealthPage() {
           <>
             {view.data.notReady !== null && <p role="alert" className={styles.line}><Toned tone="bad">{view.data.notReady === "draining" ? t.draining : t.notReady}</Toned></p>}
             {view.data.notReady === null && isDegraded(view.data) && <p role="status" className={styles.line}><Toned tone="bad">{t.states.degraded}</Toned></p>}
+            {versionWarnings(view.data.health).map((w) => <p key={w} role="status" className={styles.line}><Toned tone="bad">{t.versionWarnings[w]}</Toned></p>)}
             <Card title={t.readyTitle} level={2}>
               <DataTable caption={t.table} columns={columns} rows={healthRows(view.data)} rowKey={(row) => row.id} empty={t.unavailable} />
             </Card>
