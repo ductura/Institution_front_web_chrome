@@ -88,6 +88,7 @@ export const pageLabelsEn = {
   liveSessions: "Live sessions",
   facultySettings: "Faculty settings",
   facultyAssistant: "Assistant at the faculty",
+  courseOpenings: "Opened courses",
   milestoneTemplate: "Milestone template",
   thesisOverview: "Final and graduate theses",
   workTemplate: "Work template",

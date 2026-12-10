@@ -77,6 +77,7 @@ const LABELS: Readonly<Record<string, Label>> = {
   "/ustanova/pragovi": (c) => c.app.pages.originThresholds,
   "/ustanova/postavke": (c) => c.app.pages.facultySettings,
   "/ustanova/postavke/asistent": (c) => c.app.pages.facultyAssistant,
+  "/ustanova/otvaranja-kolegija": (c) => c.app.pages.courseOpenings,
   "/ustanova/etape": (c) => c.app.pages.milestoneTemplate,
   "/ustanova/zavrsni-radovi": (c) => c.app.pages.thesisOverview,
   "/ustanova/predlozak-rada": (c) => c.app.pages.workTemplate,

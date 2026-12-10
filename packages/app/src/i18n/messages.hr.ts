@@ -82,6 +82,7 @@ export const pageLabelsHr = {
   liveSessions: "Aktivne sesije",
   facultySettings: "Postavke fakulteta",
   facultyAssistant: "Asistent na fakultetu",
+  courseOpenings: "Otvoreni kolegiji",
   milestoneTemplate: "Predložak etapa",
   thesisOverview: "Završni i diplomski radovi",
   workTemplate: "Predložak rada",
