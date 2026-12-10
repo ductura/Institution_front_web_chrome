@@ -213,7 +213,8 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
   const playNext = followingStep(playSteps, n);
   useEffect(() => {
     if (!playing) return;
-    if (playNext === null) { setPlaying(false); return; }
+    // A session that ran out lets go of its bound, so "Nastavi" and the large button play on through the whole work.
+    if (playNext === null) { setPlaying(false); setOnly(null); return; }
     // One key a tick: the fastest speed is 15 ms a key, about one frame of the browser. A tick moves on from the step at or
     // before the change shown (playFrom), so the first step is not skipped, and advance never moves past a mark.
     const delay = stepDelay(speed);
@@ -339,7 +340,7 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
               <p className={styles.eventFact}>{m.eventChars(m.chars(facts.chars))}</p>
               {facts.kind !== "delete" && <p className={styles.eventNote}>{`${m.eventCited(facts.cited, facts.paragraphs > 1)} ${m.eventLater(facts.later, facts.paragraphs > 1)}`}</p>}
               {/* "Nastavi" only plays on; on the last step there is nothing to play, so it is not shown. */}
-              {playNext !== null && <button ref={goRef} type="button" className="btn" onClick={() => { setStoppedAt(null); setPlaying(true); playRef.current?.focus(); }}>{m.eventGo}</button>}
+              {next !== null && <button ref={goRef} type="button" className="btn" onClick={() => { setStoppedAt(null); if (playNext === null) setOnly(null); setPlaying(true); playRef.current?.focus(); }}>{m.eventGo}</button>}
             </section>
           )}
         </aside>

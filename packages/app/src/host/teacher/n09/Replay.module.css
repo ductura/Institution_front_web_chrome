@@ -144,6 +144,11 @@
   font-weight: 500;
 }
 
+.event :global(.btn):focus-visible {
+  outline: var(--focus-width) solid var(--accent);
+  outline-offset: 2px;
+}
+
 .event :global(.btn):hover {
   background: rgb(250 249 245 / 20%);
 }
