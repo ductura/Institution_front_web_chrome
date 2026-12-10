@@ -61,12 +61,25 @@ export const BASELINE: Readonly<Record<string, readonly string[]>> = baselineJso
  * to a listed file. PERF-6 (Daniel 8. 12.): the one file that starts the
  * evidence worker, from this origin's build file only. PERF-12 (ORKESTRATOR
  * c. 9. 12.): the same file also starts the text checks worker, the same way.
+ * Daniel 10. 12., NF-S-OFFLINE-WEB-1: the shell service worker (sw.js: same-origin GETs under /aplikacija, keeps
+ * only the static shell, never a page or an API answer) and its page side (shell-cache.ts: registers
+ * /aplikacija/sw.js and deletes the "ductura-ljuska-" caches at sign-out). Only these two files, only these rules.
  */
 export const WAIVED_RULES: Readonly<Record<string, { readonly rules: readonly string[]; readonly sha256: string }>> =
   Object.freeze({
     "src/client/evidence-worker-start.ts": {
       rules: Object.freeze(["worker"]),
       sha256: "3d5758b6b7780cfd48534af75e06fb7026a97f00c3688ed7b604fd17f1519fa7",
+    },
+    // Daniel 10. 12., NF-S-OFFLINE-WEB-1
+    "packages/app/public/sw.js": {
+      rules: Object.freeze(["fetch", "Cache API"]),
+      sha256: "00d1113a0d9509b19fc8b925a1135e32e7bf23bdd67e3e380603942e739a2334",
+    },
+    // Daniel 10. 12., NF-S-OFFLINE-WEB-1
+    "src/client/shell-cache.ts": {
+      rules: Object.freeze(["worker", "Cache API"]),
+      sha256: "217046701332a735974242549213f60498b6d17fa2b8562da9493f8c9ffc5d24",
     },
   });
 
@@ -343,9 +356,21 @@ describe("no API call outside src/client/api.ts", () => {
     // 5000 ms on a loaded CI runner, so this one test has 30000 ms.
   }, 30000);
 
-  it("the waiver list is closed: only the workers' start, and only for starting them (PERF-6, PERF-12)", () => {
-    expect(Reflect.ownKeys(WAIVED_RULES)).toEqual(["src/client/evidence-worker-start.ts"]);
+  it("the waiver list is closed: only the workers' start, and only for starting them (PERF-6, PERF-12, NF-S-OFFLINE-WEB-1)", () => {
+    expect(Reflect.ownKeys(WAIVED_RULES)).toEqual([
+      "src/client/evidence-worker-start.ts",
+      // Daniel 10. 12., NF-S-OFFLINE-WEB-1
+      "packages/app/public/sw.js",
+      "src/client/shell-cache.ts",
+    ]);
     expect(WAIVED_RULES["src/client/evidence-worker-start.ts"]?.rules).toEqual(["worker"]);
+    expect(WAIVED_RULES["packages/app/public/sw.js"]?.rules).toEqual(["fetch", "Cache API"]);
+    expect(WAIVED_RULES["src/client/shell-cache.ts"]?.rules).toEqual(["worker", "Cache API"]);
+    // The page side of the shell worker starts no dedicated or shared worker and no object URL: its "worker" hit is
+    // only the service worker registration, of the one same-origin script.
+    const shell = readFileSync(join(ROOT, "src/client/shell-cache.ts"), "utf8");
+    expect(shell).not.toMatch(/\b(?:Shared)?Worker\s*\(|createObjectURL/);
+    expect(shell).toContain('export const SHELL_WORKER_URL = "/aplikacija/sw.js";');
     // The waived file starts exactly the listed workers, each from a file of this build, never blob: or data:.
     const start = readFileSync(join(ROOT, "src/client/evidence-worker-start.ts"), "utf8");
     expect(workerStarts(start)).toEqual(WORKER_FILES);

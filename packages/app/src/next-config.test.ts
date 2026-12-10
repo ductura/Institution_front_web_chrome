@@ -3,7 +3,10 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import nextConfig, { CODE_RUN_FRAME_CSP, FLOOR_CSP, FLOOR_CSP_SOURCES, SECURITY_HEADERS, WORKER_LOADER_CSP, WORKER_LOADER_SOURCE } from "../next.config";
+import nextConfig, {
+  CODE_RUN_FRAME_CSP, FLOOR_CSP, FLOOR_CSP_SOURCES, SECURITY_HEADERS, SHELL_WORKER_HEADERS, SHELL_WORKER_SOURCE, WORKER_LOADER_CSP,
+  WORKER_LOADER_SOURCE,
+} from "../next.config";
 
 describe("next.config (LOK-WEB-6)", () => {
   it("sends the root security.txt RFC 9116 asks for to the app's public file, and rewrites nothing outside the basePath to itself", async () => {
@@ -109,6 +112,20 @@ describe("next.config (LOK-WEB-6)", () => {
     expect(WORKER_LOADER_SOURCE.startsWith("/_next/static/chunks/")).toBe(true);
     const floor = rules.findIndex((rule) => rule.source === "/_next/static/:path*");
     expect(rules.indexOf(loader[0]!)).toBeGreaterThan(floor);
+  });
+
+  it("revalidates the shell worker's script and lets its scope reach the bare base only, keeping the page policy (NF-S-OFFLINE-WEB-1)", async () => {
+    const rules = (await nextConfig.headers?.()) ?? [];
+    const worker = rules.filter((rule) => rule.source === SHELL_WORKER_SOURCE);
+    expect(worker).toEqual([{ source: "/sw.js", headers: [...SHELL_WORKER_HEADERS] }]);
+    expect(Object.fromEntries(SHELL_WORKER_HEADERS.map((h) => [h.key, h.value]))).toEqual({
+      "Cache-Control": "no-cache",
+      "Service-Worker-Allowed": "/aplikacija",
+    });
+    // No policy of its own: the script keeps the page middleware's (connect-src and worker-src 'self').
+    expect(worker.flatMap((rule) => rule.headers).some((h) => h.key.toLowerCase() === "content-security-policy")).toBe(false);
+    // The floor still reaches it.
+    expect(rules[0]).toEqual({ source: "/:path*", headers: [...SECURITY_HEADERS] });
   });
 
   it("leaves the bare base to the middleware's nonce policy: no rule of its own sets a policy there (SIG-CSP-WEB)", async () => {

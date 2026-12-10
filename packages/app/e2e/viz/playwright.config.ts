@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { BLOCK_SHELL_WORKER } from "../fixtures/shell-worker";
 
 // VIZ alat (graditelj): the app beside its prototype at 390, 768, 1100 and
 // 1280 px (e2e/viz). A report for the graditelj; a gate only with VIZ_PRAG (prag.ts), by hand in
@@ -14,7 +15,7 @@ export default defineConfig({
   workers: 1,
   reporter: "line",
   globalTeardown: "./izvjestaj.ts",
-  use: { baseURL: url ?? `http://127.0.0.1:${port}`, ...devices["Desktop Chrome"] },
+  use: { baseURL: url ?? `http://127.0.0.1:${port}`, ...devices["Desktop Chrome"], ...BLOCK_SHELL_WORKER },
   webServer: url ? undefined : {
     // Playwright runs the command in the config directory (e2e/viz) unless
     // told otherwise; the host builds and starts from packages/app.

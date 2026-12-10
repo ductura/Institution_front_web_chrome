@@ -1,0 +1,13 @@
+{
+  "name": "Ductura",
+  "short_name": "Ductura",
+  "lang": "hr",
+  "dir": "ltr",
+  "id": "/aplikacija",
+  "start_url": "/aplikacija",
+  "scope": "/aplikacija",
+  "display": "standalone",
+  "background_color": "#242422",
+  "theme_color": "#242422",
+  "icons": [{ "src": "/aplikacija/favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

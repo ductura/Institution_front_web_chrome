@@ -73,6 +73,15 @@ export const FLOOR_CSP_SOURCES = ["/_next/static/:path*", "/favicon.ico"] as con
 export const WORKER_LOADER_CSP = "default-src 'none'; script-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 export const WORKER_LOADER_SOURCE = "/_next/static/chunks/turbopack-worker-:file";
 
+// NF-S-OFFLINE-WEB-1: the shell service worker (public/sw.js, registered by src/client/shell-cache.ts). Its script is
+// always revalidated, so a changed worker reaches the browser; Service-Worker-Allowed lets its scope be the bare base
+// "/aplikacija" (one level above the script's own "/aplikacija/"), never wider. Its policy stays the page middleware's.
+export const SHELL_WORKER_SOURCE = "/sw.js";
+export const SHELL_WORKER_HEADERS = [
+  { key: "Cache-Control", value: "no-cache" },
+  { key: "Service-Worker-Allowed", value: BASE_PATH },
+] as const;
+
 const nextConfig: NextConfig = {
   basePath: BASE_PATH,
   poweredByHeader: false,
@@ -103,6 +112,7 @@ const nextConfig: NextConfig = {
       { source: "/:path*", headers: [...SECURITY_HEADERS] },
       ...FLOOR_CSP_SOURCES.map((source) => ({ source, headers: [{ key: "Content-Security-Policy", value: FLOOR_CSP }] })),
       { source: WORKER_LOADER_SOURCE, headers: [{ key: "Content-Security-Policy", value: WORKER_LOADER_CSP }] },
+      { source: SHELL_WORKER_SOURCE, headers: [...SHELL_WORKER_HEADERS] },
       {
         source: "/code-run/:path*",
         headers: [
