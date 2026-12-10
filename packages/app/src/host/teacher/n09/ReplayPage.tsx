@@ -634,14 +634,16 @@ export default function ReplayPage({ documentId, session, workHref }: { document
   const [above, setAbove] = useState<{ id: string; value: number } | null>(null);
   const replayRead = outcome.kind === "ok";
   // One read for each work opened: the server logs every read as the teacher's look (PRODUCT §5 rule 17), so reading the
-  // replay again ("Pokušaj ponovno") does not read the summary again. A read that failed may be made once more.
+  // replay again ("Pokušaj ponovno") does not read the summary again. A read that failed may be made once more. An
+  // answer that lands after another work was opened is dropped: `current` speaks only of the session, not of the work.
   const summaryFor = useRef<string | null>(null);
   useEffect(() => {
     if (!replayRead || summaryFor.current === documentId) return;
     summaryFor.current = documentId;
     void fetchProcessSummary(documentId, current).then((read) => {
-      if (read.kind === "ok") { if (current()) setAbove({ id: documentId, value: read.summary.pastes.listedAboveCharacters }); }
-      else if (summaryFor.current === documentId) summaryFor.current = null;
+      if (summaryFor.current !== documentId) return;
+      if (read.kind !== "ok") summaryFor.current = null;
+      else if (current()) setAbove({ id: documentId, value: read.summary.pastes.listedAboveCharacters });
     });
   }, [documentId, replayRead, current]);
   // F4-NAS-R12: the student, the kind of work and the assignment's title under the heading.

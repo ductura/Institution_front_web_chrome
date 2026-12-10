@@ -120,6 +120,27 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     expect(host.querySelector("[data-key=paste-big]")).toBeNull();
   });
 
+  it("teacher: the summary is read once for the work, only when the replay is read, also after a retry", async () => {
+    serveV4(SESSIONS);
+    const served = globalThis.fetch;
+    let failed = false;
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (!failed) { failed = true; return new Response(JSON.stringify({ error: "unavailable" }), { status: 503 }); }
+      return served(input, init);
+    }));
+    summaryRead.fetch.mockResolvedValue({ kind: "ok", summary: { pastes: { listedAboveCharacters: 150 } } });
+    const host = await mount(h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }));
+    expect(host.textContent).toContain(m.error);
+    expect(summaryRead.fetch).not.toHaveBeenCalled();
+    const retry = [...host.querySelectorAll("button")].find((b) => b.textContent === m.retry)!;
+    await act(async () => { retry.click(); });
+    await vi.waitFor(() => expect(host.querySelector("[data-key=paste-big]")?.textContent).toContain(m.lanesPastedBig(150)));
+    // Rendering again (playing, moving the slider) reads nothing more.
+    await act(async () => { host.querySelector<HTMLButtonElement>("button[data-play]")!.click(); });
+    await act(async () => { host.querySelector<HTMLButtonElement>("button[data-play]")!.click(); });
+    expect(summaryRead.fetch).toHaveBeenCalledTimes(1);
+  });
+
   it("student: the student's replay page does not read the summary", async () => {
     serveV4(SESSIONS);
     await mount(h(ReplayView, { documentId: DOC, session: null, student: true }));
