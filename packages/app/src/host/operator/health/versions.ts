@@ -25,9 +25,9 @@ export function versionWarnings(health: SystemHealth["health"], web: string = WE
   const warnings: VersionWarning[] = [];
   const mine = parseVersion(web);
   const min = parseVersion(health.minClientVersion);
-  const api = parseVersion(health.apiVersion);
+  const server = parseVersion(health.apiVersion);
   if (mine && min && isOlder(mine, min)) warnings.push("clientTooOld");
-  if (api && api[0] !== apiMajor) warnings.push("apiMajorDiffers");
-  if (!api || !min || !mine) warnings.push("cannotCompare");
+  if (server && server[0] !== apiMajor) warnings.push("apiMajorDiffers");
+  if (!server || !min || !mine) warnings.push("cannotCompare");
   return warnings;
 }
