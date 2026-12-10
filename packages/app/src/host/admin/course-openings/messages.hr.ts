@@ -24,7 +24,7 @@ export const courseOpeningsMessages = {
   suggestion: "Slično postojećem kolegiju: {name}",
   keep: "Zadrži",
   keepFor: "Zadrži kolegij {name}",
-  merge: "Spoji u …",
+  merge: "Spoji",
   mergeFor: "Spoji kolegij {name} u postojeći",
   keepTitle: "Zadržati kolegij?",
   keepBody: "Kolegij {name} ostaje zaseban kolegij u akademskoj godini {year}. Odluka se bilježi i ne mijenja se ovdje.",
