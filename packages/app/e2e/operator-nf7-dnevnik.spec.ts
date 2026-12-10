@@ -76,7 +76,7 @@ for (const width of [390, 1280]) {
       await answer(page, REPORTS, 200, { truncated: false, reports: [report(1, { category: "account", routedTo: "institution_admin" }), report(2, { status: "resolved" })] });
       await page.goto("/aplikacija/ustanova/dnevnik-radnji");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Dnevnik radnji");
-      const log = page.getByRole("table", { name: "Radnje administratora i operatera" });
+      const log = page.getByRole("table", { name: "Radnje administratora i mrežnih inženjera" });
       await expect(log.getByRole("row")).toHaveCount(3);
       await expect(log.getByRole("row").nth(1)).toContainText("Uloga potvrđena");
       expect(await serious(page)).toEqual([]);
@@ -105,7 +105,7 @@ for (const width of [390, 1280]) {
       const seen = await fakeServer(page, ["network_engineer"]);
       await page.goto("/aplikacija/operater/mjerila-pilota");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mjerila pilota");
-      const more = page.getByRole("navigation", { name: "Druge stranice operatera" });
+      const more = page.getByRole("navigation", { name: "Druge stranice mrežnog inženjera" });
       await expect(more.getByRole("link", { name: "Stanje sustava" })).toBeVisible();
       // MI-POSTAVKE: the home's monitoring panel leads to the settings as well.
       await expect(more.getByRole("link", { name: "Postavke", exact: true })).toHaveAttribute("href", "/aplikacija/operater/postavke");
@@ -160,7 +160,7 @@ test("OA-3, OA-7: empty, error with a retry, and no authority are each said in w
   await page.goto("/aplikacija/ustanova/dnevnik-radnji");
   await expect(page.getByText("Dnevnik radnji trenutačno nije moguće učitati. Pokušajte ponovno.")).toBeVisible();
   await page.getByRole("button", { name: "Pokušaj ponovno" }).click();
-  await expect(page.getByRole("table", { name: "Radnje administratora i operatera" })).toBeVisible();
+  await expect(page.getByRole("table", { name: "Radnje administratora i mrežnih inženjera" })).toBeVisible();
 
   await answer(page, REPORTS, 403, { error: "forbidden" });
   await page.goto("/aplikacija/ustanova/prijave-problema");

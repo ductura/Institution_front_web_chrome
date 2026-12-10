@@ -27,6 +27,8 @@ export const SYSTEM_EVENTS = "/operater/dogadaji";
 export const SECURITY_KEY = "/operater/sigurnosni-kljuc";
 /** WEB-OP-SESIJE-UZIVO: the live sessions, for the operator (every institution) and the faculty's administrator (their own). */
 export const LIVE_SESSIONS = "/operater/aktivne-sesije";
+/** MI-TOPOLOGIJA: the components of the system and their state, for the operator and the faculty's administrator (src/routes.ts). */
+export const SYSTEM_TOPOLOGY = "/operater/topologija";
 /** MI-POSTAVKE: the network engineer's settings in one place (own, security key, network and security level, IP rules). */
 export const OPERATOR_SETTINGS = "/operater/postavke";
 /** MI-UPUTE: the network engineer's handbook (text only). */
