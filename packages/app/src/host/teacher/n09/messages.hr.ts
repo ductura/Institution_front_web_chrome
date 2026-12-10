@@ -12,7 +12,6 @@ export const n09Messages = {
   error: "Promjene rada trenutačno nije moguće učitati. Pokušajte ponovno.",
   retry: "Pokušaj ponovno",
   empty: "Nema promjena za prikaz: rad još nije započet.",
-  playerTitle: "Reprodukcija",
   controlsLabel: "Kontrole reprodukcije",
   play: "Pokreni",
   stop: "Zaustavi",
@@ -66,8 +65,15 @@ export const n09Messages = {
   eventDelete: "Obrisana veća cjelina",
   eventChars: (chars: string): string => `${chars} odjednom`,
   /** The citation is read from the finished work, so the sentence says so: at the change shown it may not be there yet. */
-  eventCited: (cited: boolean): string => (cited ? "U završnoj verziji odlomka naveden je izvor." : "U završnoj verziji odlomka nije naveden izvor."),
-  eventLater: (later: number): string => (later === 0 ? "Odlomak poslije nije mijenjan." : `Odlomak je poslije mijenjan još ${later} ${pluralHr(later, "put", "puta", "puta")}.`),
+  eventCited: (cited: "yes" | "no" | "gone", many: boolean): string => {
+    if (cited === "gone") return many ? "Ti odlomci nisu u završnoj verziji." : "Odlomak nije u završnoj verziji.";
+    const of = many ? "tih odlomaka" : "odlomka";
+    return cited === "yes" ? `U završnoj verziji ${of} naveden je izvor.` : `U završnoj verziji ${of} nije naveden izvor.`;
+  },
+  eventLater: (later: number, many: boolean): string => {
+    if (later === 0) return many ? "Ti odlomci poslije nisu mijenjani." : "Odlomak poslije nije mijenjan.";
+    return `${many ? "Ti odlomci su" : "Odlomak je"} poslije mijenjan${many ? "i" : ""} još ${later} ${pluralHr(later, "put", "puta", "puta")}.`;
+  },
   eventGo: "Nastavi",
   totalsTitle: "Ovaj rad ukupno",
   totalsSessions: "Sesija",

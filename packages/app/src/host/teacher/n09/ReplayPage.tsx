@@ -203,7 +203,7 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
                 {facts.kind === "delete" ? m.eventDelete : facts.kind === "drop" ? m.eventDrop : m.eventPaste}
               </h2>
               <p className={styles.eventFact}>{m.eventChars(m.chars(facts.chars))}</p>
-              {facts.kind !== "delete" && <p className={styles.eventNote}>{`${m.eventCited(facts.cited)} ${m.eventLater(facts.later)}`}</p>}
+              {facts.kind !== "delete" && <p className={styles.eventNote}>{`${m.eventCited(facts.cited, facts.paragraphs > 1)} ${m.eventLater(facts.later, facts.paragraphs > 1)}`}</p>}
               {/* "Nastavi" only plays on; on the last step there is nothing to play, so it is not shown. */}
               {next !== null && <button ref={goRef} type="button" className="btn" onClick={() => { setStoppedAt(null); setPlaying(true); playRef.current?.focus(); }}>{m.eventGo}</button>}
             </section>
