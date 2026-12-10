@@ -103,22 +103,30 @@ describe("navFor", () => {
     expect(navFor("student").concat(navFor("teacher")).some((item) => item.href === "/ustanova/isvu")).toBe(false);
   });
 
-  // NF-O-STRANICE-PRAVA: the faculty's pages that left the operator's; no item leads to /operater.
+  // NF-O-STRANICE-PRAVA: the faculty's pages that left the operator's; no old /operater address is an item.
   it("gives the administrator the log of actions, the problem reports and the institution's mark, and nobody else", () => {
     const moved = ["/ustanova/dnevnik-radnji", "/ustanova/prijave-problema", "/ustanova/znak-ustanove"];
     expect(navFor("admin").filter((item) => moved.includes(item.href)).map((item) => item.href)).toEqual(moved);
     expect(navFor("student").concat(navFor("teacher")).some((item) => moved.includes(item.href))).toBe(false);
-    expect([...navFor("admin"), ...navFor("teacher"), ...navFor("student")].some((item) => item.href.startsWith("/operater"))).toBe(false);
+    const old = ["/operater/dnevnik-radnji", "/operater/prijave-problema", "/operater/znak-ustanove"];
+    expect([...navFor("admin"), ...navFor("teacher"), ...navFor("student"), ...navFor("operator")].some((item) => old.includes(item.href))).toBe(false);
   });
 
-  // Figma 7. 12.: the operator has a bar of its own, its six places only; the faculty's pages are not on it.
-  it("gives the operator its own flat bar of six places, none of them a faculty page", () => {
+  // QA-ADMIN-VIDI-OPERATER (Toma/Daniel 10. 12.): the administrator has the operator's places too, in Ostalo; a teacher and a student none.
+  it("gives the administrator the operator's seven places in Ostalo, and no teacher or student", () => {
+    expect(navFor("admin").filter((item) => item.href.startsWith("/operater/"))).toEqual(navFor("operator").map((item) => ({ ...item, group: "more" })));
+    expect(navFor("teacher").concat(navFor("student")).some((item) => item.href.startsWith("/operater"))).toBe(false);
+  });
+
+  // Figma 7. 12.: the operator has a bar of its own, its places only (MI-ALATI-WEB added the tools); the faculty's pages are not on it.
+  it("gives the operator its own flat bar of seven places, none of them a faculty page", () => {
     expect(navFor("operator")).toEqual([
       { href: "/operater/mjerila-pilota", label: "Mjerila pilota" },
       { href: "/operater/dogadaji", label: "Događaji sustava" },
       { href: "/operater/sigurnosni-kljuc", label: "Sigurnosni ključ" },
       { href: "/operater/stanje-sustava", label: "Stanje sustava" },
       { href: "/operater/aktivne-sesije", label: "Aktivne sesije" },
+      { href: "/operater/alati", label: "Alati" },
       { href: "/operater/upute", label: "Upute" },
     ]);
     expect(navFor("operator").some((item) => item.group !== undefined || item.href.startsWith("/ustanova"))).toBe(false);
@@ -128,7 +136,8 @@ describe("navFor", () => {
     expect(navFor(null)).toEqual([]);
   });
 
-  // Figma 7. 12.: the administrator's bar is flat, the faculty's places are plain items; only the log, the reports and the mark stay in Ostalo.
+  // Figma 7. 12.: the administrator's bar is flat, the faculty's places are plain items; only the log, the reports and the mark
+  // (and, QA-ADMIN-VIDI-OPERATER, the operator's places) stay in Ostalo.
   it("gives an administrator a flat bar: the overview, users, courses, rules and the faculty's places", () => {
     expect(navFor("admin")).toEqual([
       { href: "/ustanova", label: "Pregled ustanove" },
@@ -146,6 +155,13 @@ describe("navFor", () => {
       { href: "/ustanova/dnevnik-radnji", label: "Dnevnik radnji", group: "more" },
       { href: "/ustanova/prijave-problema", label: "Prijave problema", group: "more" },
       { href: "/ustanova/znak-ustanove", label: "Znak ustanove", group: "more" },
+      { href: "/operater/mjerila-pilota", label: "Mjerila pilota", group: "more" },
+      { href: "/operater/dogadaji", label: "Događaji sustava", group: "more" },
+      { href: "/operater/sigurnosni-kljuc", label: "Sigurnosni ključ", group: "more" },
+      { href: "/operater/stanje-sustava", label: "Stanje sustava", group: "more" },
+      { href: "/operater/aktivne-sesije", label: "Aktivne sesije", group: "more" },
+      { href: "/operater/alati", label: "Alati", group: "more" },
+      { href: "/operater/upute", label: "Upute", group: "more" },
     ]);
     expect(navFor("teacher").concat(navFor("student")).some((item) => item.href.startsWith("/ustanova"))).toBe(false);
   });

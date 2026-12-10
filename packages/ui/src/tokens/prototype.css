@@ -1164,3 +1164,55 @@ body:not(:has(#prijava-kartica, #pocetna-naslov)) {
     border-radius: var(--radius);
   }
 }
+
+/* DIZ-PRESKOCI-MOB: on a phone the shell's bar starts at the top left with the back link, and the skip link of
+   globals.css (byte for byte the Ductus source) would float over it (axe target-size, WEB#1674). There the
+   focused link takes its own row above the bar, in the bar's glass, plain UI face, rim and height, so it reads
+   as the bar's first row and not a loose box. */
+@media (max-width: 640px) {
+  .skip-link:focus {
+    position: static;
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    min-height: var(--target);
+    padding: 0 var(--gutter-r) 0 var(--gutter-l);
+    font-family: var(--font-ui-plain), ui-sans-serif, system-ui, sans-serif;
+    font-weight: 600;
+    color: var(--ink);
+    text-decoration: none;
+    background: var(--glass-fill), var(--glass-bar);
+    border: 0;
+    border-bottom: 1px solid var(--glass-rim);
+    border-radius: 0;
+    box-shadow: var(--glass-sheen);
+    outline-offset: -4px;
+  }
+}
+
+/* DIZ-PRESKOCI-DESK: from the tablet width up the shell's side bar holds the top left, with the brand and the
+   handle that sets the bar's width, so the skip link of globals.css would float over both. Beside a side bar
+   the focused link opens in the top right corner of the content instead, as a glass chip of the bar's face and
+   height; pages without the shell keep the corner of globals.css. */
+@media (min-width: 641px) {
+  body:has([data-mode]:not([data-mode="mobile"])) .skip-link:focus {
+    top: 12px;
+    right: 12px;
+    left: auto;
+    display: inline-flex;
+    align-items: center;
+    box-sizing: border-box;
+    min-height: var(--target);
+    padding: 0 var(--space-4, 16px);
+    font-family: var(--font-ui-plain), ui-sans-serif, system-ui, sans-serif;
+    font-weight: 600;
+    color: var(--ink);
+    text-decoration: none;
+    background: var(--glass-fill), var(--glass-bar);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+    border: 1px solid var(--glass-rim);
+    border-radius: var(--radius-glass);
+    box-shadow: var(--glass-sheen);
+  }
+}

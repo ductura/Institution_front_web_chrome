@@ -33,8 +33,10 @@ import { interviewMessages as studentInterviewText } from "./host/student/interv
 import { facultySettingsMessages } from "./host/admin/faculty-settings/messages.hr";
 import { myRightsMessages } from "./host/public/my-rights/messages.hr";
 import { pilotMetricsMessages } from "./host/operator/pilot-metrics/messages.hr";
-import { LIVE_SESSIONS, movedFromOperator, OPERATOR_GUIDE, PROBLEM_REPORTS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH } from "./host/operator/paths";
+import { LIVE_SESSIONS, movedFromOperator, OPERATOR_GUIDE, OPERATOR_TOOLS, PROBLEM_REPORTS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, SYSTEM_TOPOLOGY } from "./host/operator/paths";
+import { toolsMessages } from "./host/operator/tools/messages.hr";
 import { guideMessages } from "./host/operator/guide/messages.hr";
+import { topologyMessages } from "./host/operator/topology/messages.hr";
 import { liveSessionsMessages } from "./host/operator/sessions-live/messages.hr";
 import { healthMessages } from "./host/operator/health/messages.hr";
 import { eventsMessages } from "./host/operator/events/messages.hr";
@@ -127,7 +129,13 @@ export type Page = {
 
 /** NF-7 OA-1: the operator's own page, the pilot's aggregate measures; the operator's home. */
 export const OPERATOR_HOME = "/operater/mjerila-pilota";
-export { ACTION_LOG, INSTITUTION_BRANDING, LIVE_SESSIONS, MOVED_FROM_OPERATOR, OPERATOR_GUIDE, PROBLEM_REPORTS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH } from "./host/operator/paths";
+export { ACTION_LOG, INSTITUTION_BRANDING, LIVE_SESSIONS, MOVED_FROM_OPERATOR, OPERATOR_GUIDE, OPERATOR_TOOLS, PROBLEM_REPORTS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, SYSTEM_TOPOLOGY } from "./host/operator/paths";
+/**
+ * QA-ADMIN-VIDI-OPERATER (Toma/Daniel 10. 12.): the account kinds that open the pages under /operater. The
+ * faculty's administrator has everything the operator has (plus personal data and the roles, on their own
+ * pages); the operator gains nothing. The server still decides each read: a refusal shows as such.
+ */
+export const OPERATOR_ACCOUNTS: readonly SessionRole[] = ["network_engineer", "institution_admin"];
 /** M1.8: where a refused page leads, with the refusal ("Nemate ovlasti za ovaj prikaz"). */
 export const NO_ACCESS = "/nema-ovlasti?kind=denied";
 /** WEB-OPERATER-POCETNA: the operator's pages have no index of their own; this path forwards to the first one the account may open. */
@@ -155,7 +163,9 @@ const KINDS: Readonly<Record<string, PageKind>> = {
  * reached from it, and "Kako Ductura radi" for everyone.
  */
 export const PAGES: readonly Page[] = [
-  ...ROLES.flatMap((role) => navFor(role).filter((item) => item.href !== STUDENT_DATA_EXPORT_PATH && !item.href.includes("?")).map((item) => ({
+  // QA-ADMIN-VIDI-OPERATER: the /operater places of the administrator's bar are the operator's pages below,
+  // kept by account kind (OPERATOR_ACCOUNTS), never opened by the shell role alone.
+  ...ROLES.flatMap((role) => navFor(role).filter((item) => item.href !== STUDENT_DATA_EXPORT_PATH && !item.href.includes("?") && !item.href.startsWith("/operater/")).map((item) => ({
     path: item.href, label: item.label, kind: KINDS[item.href] ?? "pending", roles: [role], current: item.href,
   }))),
   { path: "/zadatak/[id]", label: t.student.title, kind: "pending", roles: ["student", "teacher"] },
@@ -252,17 +262,21 @@ export const PAGES: readonly Page[] = [
   // NF-7 OA-5: "Moja prava", static help for everyone signed in.
   { path: "/moja-prava", label: myRightsMessages.title, kind: "pending", roles: [], current: "/moja-prava" },
   // WEB-NUZ-OPERATER (NF-7 OA-1, OA-12): the operator's view of the institution, the pilot's aggregates only.
-  { path: OPERATOR_HOME, label: pilotMetricsMessages.title, kind: "pending", roles: [], accounts: ["network_engineer"], current: OPERATOR_HOME },
+  // QA-ADMIN-VIDI-OPERATER: every page under /operater is open to the faculty's administrator too (OPERATOR_ACCOUNTS).
+  { path: OPERATOR_HOME, label: pilotMetricsMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: OPERATOR_HOME },
   // NF-O-STRANICE-PRAVA: the log of actions, the problem reports and the institution's mark (NF-7 OA-3, OA-7,
   // WEB-USTANOVA-ZNAK) are the administrator's pages of the navigation above, no longer the operator's.
-  // F4-PM2-R16 (E2): the operator's own pages: the state of the system, its events and the confirmation by a security key.
-  { path: SYSTEM_HEALTH, label: healthMessages.title, kind: "pending", roles: [], accounts: ["network_engineer"], current: SYSTEM_HEALTH },
-  { path: SYSTEM_EVENTS, label: eventsMessages.title, kind: "pending", roles: [], accounts: ["network_engineer"], current: SYSTEM_EVENTS },
-  { path: SECURITY_KEY, label: securityKeyMessages.title, kind: "pending", roles: [], accounts: ["network_engineer"], current: SECURITY_KEY },
+  // F4-PM2-R16 (E2): the operator's pages: the state of the system, its events and the confirmation by a security key.
+  { path: SYSTEM_HEALTH, label: healthMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: SYSTEM_HEALTH },
+  { path: SYSTEM_TOPOLOGY, label: topologyMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: SYSTEM_TOPOLOGY },
+  { path: SYSTEM_EVENTS, label: eventsMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: SYSTEM_EVENTS },
+  { path: SECURITY_KEY, label: securityKeyMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: SECURITY_KEY },
   // WEB-OP-SESIJE-UZIVO: the live sessions; the operator reads every institution, the administrator only their own (the server decides).
-  { path: LIVE_SESSIONS, label: liveSessionsMessages.title, kind: "pending", roles: [], accounts: ["network_engineer", "institution_admin"], current: LIVE_SESSIONS },
+  { path: LIVE_SESSIONS, label: liveSessionsMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: LIVE_SESSIONS },
+  // MI-ALATI-WEB: the audited tools; the faculty's administrator has all the network engineer has (Daniel 10. 12.), the server decides each run.
+  { path: OPERATOR_TOOLS, label: toolsMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: OPERATOR_TOOLS },
   // MI-UPUTE: the network engineer's handbook, static text.
-  { path: OPERATOR_GUIDE, label: guideMessages.title, kind: "pending", roles: [], accounts: ["network_engineer", "institution_admin"], current: OPERATOR_GUIDE },
+  { path: OPERATOR_GUIDE, label: guideMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: OPERATOR_GUIDE },
   // DAN-1520: the public home page after the owner's concept; public, it is the way in.
   { path: "/naslovnica", label: workText.landing.header.home, kind: "pending", roles: [], public: true },
   { path: "/stanje", label: t.statusPage.pageTitle, kind: "pending", roles: [], public: true },
@@ -323,9 +337,7 @@ export function resolve(
   const moved = movedFromOperator(route);
   if (moved !== null) return { kind: "redirect", to: moved };
   if (route === OPERATOR_INDEX) {
-    if (accounts.includes("network_engineer")) return { kind: "redirect", to: OPERATOR_HOME };
-    if (accounts.includes("institution_admin")) return { kind: "redirect", to: PROBLEM_REPORTS };
-    return { kind: "notFound" };
+    return OPERATOR_ACCOUNTS.some((kind) => accounts.includes(kind)) ? { kind: "redirect", to: OPERATOR_HOME } : { kind: "notFound" };
   }
   const facultyHome = /^\/fakultet\/[a-z0-9-]{2,32}\/(?:zadaci|nastavnik)$/.test(route);
   if (facultyHome && route !== home) {
@@ -344,7 +356,7 @@ export function resolve(
 
 /**
  * Which bar draws a page (Figma 7. 12.): the operator's on the operator's own pages when the account is an
- * operator's; else the role's own (an administrator keeps theirs on the live sessions they share with the operator).
+ * operator's; else the role's own (an administrator keeps theirs on the /operater pages, which it also lists).
  */
 export function barFor(route: string, role: ShellRole | null, accounts: readonly SessionRole[] = []): NavBar | null {
   if (!accounts.includes("network_engineer") || accounts.includes("institution_admin")) return role;
