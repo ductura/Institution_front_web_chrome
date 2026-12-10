@@ -1,5 +1,5 @@
 import {
-  AssistantComingSoon, CheckActionList, AppointmentCalendar, Button, Card, Checkbox, Chip, CodeField, CommandPalette, CommentThread, DatePicker, DateTimeInput, FileInput, ContextMenu, DataTable, Details, Dialog, Drawer, ErrorScreen, FindBar, Fingerprint,
+  AssistantComingSoon, CheckActionList, AppointmentCalendar, Button, Card, Checkbox, Chip, CodeField, CommandPalette, CommentThread, DatePicker, DateTimeInput, FileInput, ContextMenu, DataTable, Details, Dialog, Drawer, EntryScreen, ErrorScreen, FindBar, Fingerprint,
   EditorOnboarding, EditorOutline, ActionRow, EntryList, FieldGrid, FormSection, Notice, OptionGroup, SummaryList, EditorProgress, EditorToolbar, Icon, ICON_NAMES, KeyValueList, ObjectToolbar, PanelTabs, TabCount, Popover, PreviewDialog, RouteLoading, SaveState, SegmentedControl, SearchableList, SearchField, hrCount, highlightMatch, matchesIgnoringDiacritics, Select, ShortcutList, ShortcutListDialog, ShortcutsDialog,
   PillTag, PlaceArt, RailArt, DucturaMark, SideShell, Skeleton, SourceForm, StateTag, Steps, STATE_TAG_STATES, Tag, TextArea, TextField, ToastRegion,
   type Appointment, type AppointmentCalendarLabels, type CommentThreadData, type CommentThreadLabels, type DatePickerLabels, type Command, type DataTableColumn, type FindBarLabels, type IconName, type MenuEntry, type ShortcutGroup, type ShortcutListGroup,
@@ -106,6 +106,11 @@ const sideShell = (role: "student" | "teacher" | null, navId: string, body: Reac
     account={<Button tone="secondary" size="small">Odjava</Button>}>
     {body}
   </SideShell>
+);
+const entryScreen = (phase: "puni" | "zaustavljeno", reason?: string) => (
+  <EntryScreen phase={phase} loadingLabel="Ductura se učitava" slowNote="Učitavanje traje dulje nego inače."
+    stoppedTitle="Ductura je privremeno zaustavljena" stoppedBody="Rad koji ste spremili ostaje spremljen. Pokušajte ponovno kasnije."
+    reasonLabel="Razlog:" reason={reason} />
 );
 
 // The toast region is fixed to the viewport; in the catalogue it sits in the flow.
@@ -615,6 +620,14 @@ export const ENTRIES = {
     greška: () => <ErrorScreen retryLabel={t.auth.retry} homeLabel={t.auth.home} title={t.errorPage.errorTitle} body={t.errorPage.errorBody} onRetry={() => {}} />,
     puno: () => <ErrorScreen retryLabel={t.auth.retry} homeLabel={t.auth.home} title={t.errorPage.notFoundTitle} body={t.errorPage.notFoundBody} />,
     onemogućeno: () => <ErrorScreen retryLabel={t.auth.retry} homeLabel={t.auth.home} title={t.errorPage.errorTitle} body={t.errorPage.errorBody} />,
+  },
+  // DIZ-ULAZ-D: the app's entry screen; it fills while the code arrives and stays, with the reason, when the app is stopped.
+  EntryScreen: {
+    prazno: () => entryScreen("puni"),
+    učitavanje: () => entryScreen("puni"),
+    greška: () => entryScreen("zaustavljeno", "Izmišljeno održavanje baze, do 22:00."),
+    puno: () => entryScreen("puni"),
+    onemogućeno: () => entryScreen("zaustavljeno"),
   },
   RouteLoading: {
     prazno: () => <RouteLoading label={t.workspace.panelLoading} />,
