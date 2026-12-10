@@ -1,13 +1,20 @@
 // @vitest-environment node
 import { Editor } from "@tiptap/core";
+import { TextSelection } from "@tiptap/pm/state";
 import { describe, expect, it, vi } from "vitest";
 
 import { createEditorExtensions, NODE_ID_ATTRIBUTE } from "../editor/schema";
 
-const spy = vi.hoisted(() => ({ calls: 0 }));
+const spy = vi.hoisted(() => ({ calls: 0, probes: 0 }));
 vi.mock("../editor/chapter-numbers", async (original) => {
   const real = await original<typeof import("../editor/chapter-numbers")>();
   return { ...real, numberedHeadings: (...args: Parameters<typeof real.numberedHeadings>) => { spy.calls += 1; return real.numberedHeadings(...args); } };
+});
+
+// Every probe of the outline (and every full read) asks for the heading holding the cursor once.
+vi.mock("../editor/outline", async (original) => {
+  const real = await original<typeof import("../editor/outline")>();
+  return { ...real, currentHeading: (...args: Parameters<typeof real.currentHeading>) => { spy.probes += 1; return real.currentHeading(...args); } };
 });
 
 const { ChapterNumbers, createTocStore, headingPosition } = await import("./index");
@@ -70,6 +77,34 @@ describe("createTocStore: no re-read without a heading change", () => {
     cursorTo(editor, ID(5));
     editor.commands.deleteNode("heading");
     expect(titles().length).toBe(3);
+
+    stop();
+    editor.destroy();
+  });
+
+  it("does not walk the blocks for typing in a paragraph, and still follows the cursor into another chapter (ZEL-WEB-EDITOR-LATENCIJA)", () => {
+    const editor = editorOf(WORK);
+    const store = createTocStore(editor);
+    const stop = store.subscribe(() => {});
+
+    editor.commands.setTextSelection(headingPosition(editor.state, ID(1))! + 8);
+    spy.probes = 0;
+    type(editor, " još");
+    type(editor, " više");
+    expect(spy.probes).toBe(0);
+    expect(store.getSnapshot().currentKey).toBe(ID(1));
+
+    // Typing and moving the cursor in one transaction: the cursor lands in the next chapter.
+    const into = headingPosition(editor.state, ID(4))! + 2;
+    const tr = editor.state.tr.insertText("x");
+    editor.view.dispatch(tr.setSelection(TextSelection.create(tr.doc, into + 1)));
+    expect(spy.probes).toBeGreaterThan(0);
+    expect(store.getSnapshot().currentKey).toBe(ID(3));
+
+    // Typing on in the paragraph of that chapter is skipped again.
+    spy.probes = 0;
+    type(editor, "y");
+    expect(spy.probes).toBe(0);
 
     stop();
     editor.destroy();
