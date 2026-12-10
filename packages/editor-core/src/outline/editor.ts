@@ -10,10 +10,11 @@
 
 import { Extension, type Editor } from "@tiptap/core";
 import { Fragment, type Node as PmNode } from "@tiptap/pm/model";
-import { TextSelection, type EditorState } from "@tiptap/pm/state";
+import { TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 
 import { blockPosition, numberedHeadings } from "../editor/chapter-numbers";
 import { currentHeading } from "../editor/outline";
+import { changesPlainTextOnly } from "../editor/text-only-edit";
 
 import { planChapterMove, type MoveDirection, type PlanHeading } from "./move";
 
@@ -203,26 +204,55 @@ export type TocStore = {
   readonly getSnapshot: () => TocSnapshot;
 };
 
+/** The index of the top-level block holding the cursor; with the blocks unchanged it fixes the current heading. */
+function cursorBlock(state: EditorState): number {
+  return state.doc.resolve(state.selection.from).index(0);
+}
+
+/**
+ * Whether the document went from `probedDoc` to `doc` keeping every heading node and every block place, so the probe
+ * need not walk all blocks again (ZEL-WEB-EDITOR-LATENCIJA: it was a pass over the whole chapter on every key). True
+ * for the same document, or for one transaction from it that only types plain text outside headings.
+ */
+function keepsHeadings(tr: Transaction | undefined, probedDoc: PmNode | null, doc: PmNode): boolean {
+  if (probedDoc === null) return false;
+  if (doc === probedDoc) return true;
+  return tr !== undefined && tr.before === probedDoc && tr.doc === doc
+    && changesPlainTextOnly(tr, (block) => block.type.name === "heading");
+}
+
 export function createTocStore(editor: Editor | null): TocStore {
   if (!editor) return { subscribe: () => () => {}, getSnapshot: () => EMPTY_TOC };
   const take = () => (gone(editor) ? EMPTY_TOC : tocSnapshot(editor.state, editor.isEditable));
   let snapshot = take();
   let probed = gone(editor) ? null : probeOutline(editor.state);
   let probedEditable = editor.isEditable;
+  // The document and the top-level block of the cursor the probe was last checked against.
+  let probedDoc: PmNode | null = probed ? editor.state.doc : null;
+  let probedBlock = probed ? cursorBlock(editor.state) : -1;
   const listeners = new Set<() => void>();
   // One editor subscription for all views: the snapshot is replaced once and
   // every view is told, so a second view never compares against a snapshot
   // the first one already took.
-  const refresh = () => {
+  const refresh = (event?: { transaction?: Transaction }) => {
     // Typing in a paragraph keeps every heading node (same object, same block
     // place) and the chapter holding the cursor: nothing on screen can change,
     // so the numbering is not derived again.
     if (!gone(editor)) {
+      const block = cursorBlock(editor.state);
+      const kept = probed !== null && probedEditable === editor.isEditable && block === probedBlock
+        && keepsHeadings(event?.transaction, probedDoc, editor.state.doc);
+      probedDoc = editor.state.doc;
+      probedBlock = block;
+      if (kept) return;
       const now = probeOutline(editor.state);
       if (probed && probedEditable === editor.isEditable && sameProbe(probed, now)) return;
       probed = now;
       probedEditable = editor.isEditable;
-    } else probed = null;
+    } else {
+      probed = null;
+      probedDoc = null;
+    }
     const next = take();
     if (sameToc(snapshot, next)) return;
     snapshot = next;
