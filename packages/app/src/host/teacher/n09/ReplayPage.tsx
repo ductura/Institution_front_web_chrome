@@ -197,7 +197,7 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
         </div>
         <aside className={styles.side} aria-label={m.sideLabel}>
           {facts !== null && (
-            <section className={`${styles.sideCard} ${styles.event}`} aria-labelledby="rp-event">
+            <section className={`${styles.sideCard} ${styles.event} ${facts.kind === "delete" ? styles.eventDelete : ""}`} aria-labelledby="rp-event">
               <h2 id="rp-event" className={styles.eventKind}>
                 <i aria-hidden="true" className={facts.kind === "delete" ? styles.keyDelete : styles.keyPaste} />
                 {facts.kind === "delete" ? m.eventDelete : facts.kind === "drop" ? m.eventDrop : m.eventPaste}
@@ -231,7 +231,7 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
                       const at = markPercent(steps, mark.index);
                       if (at === null) return null;
                       const label = (mark.kind === "paste" ? m.markPaste : m.markDelete)(mark.index, m.chars(mark.chars));
-                      // The more characters came in at once, the larger the mark (Daniel 10. 12.); its colour stays neutral.
+                      // The more characters came in at once, the larger the mark (Daniel 10. 12.).
                       return (
                         <li key={mark.index} style={{ left: `${at}%`, "--mk": `${markSize(mark.chars)}px` } as CSSProperties}>
                           <button type="button" className={mark.kind === "paste" ? styles.markPaste : styles.markDelete} aria-label={label} title={label}
