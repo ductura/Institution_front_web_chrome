@@ -1,0 +1,11 @@
+{
+  "name": "@ductura/dodatak-libreoffice",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Ductura extension for LibreOffice Writer (.oxt, Python UNO): pairing by code, snapshots and paste facts of the one linked document (PROC-DODATAK-LO)",
+  "type": "module",
+  "scripts": {
+    "build": "python3 -I -B scripts/build_oxt.py",
+    "test": "node --test \"test/*.test.mjs\" && python3 -I -B -m unittest discover -s test -p \"test_*.py\""
+  }
+}
