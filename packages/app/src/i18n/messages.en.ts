@@ -248,7 +248,6 @@ export const exerciseRubricDefaultsEn = {
 export const stageVersionsEn: StageVersionsText = {
   title: "Versions from a file",
   imported: "Imported from a file",
-  format: { docx: "DOCX", odt: "ODT" },
   confirmedAt: (when: string) => `Uploaded ${when}`,
   sharedAt: (when: string) => `Sent for review ${when}`,
   notShared: "Not sent for review",
@@ -262,9 +261,9 @@ export const stageVersionsEn: StageVersionsText = {
   uploadFor: (stage: string) => `Upload a version (.docx, .odt) for the stage: ${stage}`,
   uploading: "Reading the file…",
   previewTitle: "Preview of the version before confirming",
-  previewLead: "This is the text read from the file. The version is saved only when you confirm it.",
+  previewLead: "This is the text read from the file. The version is kept on the server only when you confirm it.",
   confirm: "Confirm version",
-  confirming: "Saving…",
+  confirming: "Confirming…",
   cancel: "Cancel",
   share: "Send for review",
   shareFor: (stage: string, when: string) => `Send for review the version of the stage ${stage} uploaded ${when}`,
@@ -279,7 +278,7 @@ export const stageVersionsEn: StageVersionsText = {
   compareTooLarge: "The versions are too long to compare on this screen.",
   versionOption: (format: string, when: string) => `${format}, uploaded ${when}`,
   notices: {
-    confirmed: "The version has been saved.",
+    confirmed: "The version has been saved on the server.",
     shared: "The version has been sent for review.",
     type: "Only a .docx or .odt file can be uploaded.",
     tooLarge: "The file is larger than 2 MB.",

@@ -29,6 +29,8 @@ type Shared = {
 
 const Versions = createContext<Shared | null>(null);
 
+/** File format names are the same in every language. */
+const FORMAT = { docx: "DOCX", odt: "ODT" } as const;
 const pad = (n: number) => String(n).padStart(2, "0");
 /** Zagreb wall clock, to the minute, the same in both languages. */
 export function minuteText(iso: string): string {
@@ -111,7 +113,7 @@ function Upload({ shared, milestoneId, stage, onNotice }: {
           </>
         )}>
           <p>{t.previewLead}</p>
-          <p><strong>{t.imported}</strong>, {t.format[preview.fileFormat]}</p>
+          <p><strong>{t.imported}</strong>, {FORMAT[preview.fileFormat]}</p>
           <div data-testid="stage-version-preview">
             {preview.blocks.map((block, index) => block.heading
               ? <p key={index}><strong>{block.text}</strong></p>
@@ -129,7 +131,7 @@ function Compare({ shared, versions }: { shared: Shared; versions: readonly Stag
   const [to, setTo] = useState(versions[0]?.versionId ?? "");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ kind: "ready"; comparison: VersionComparison } | { kind: "message"; text: string } | null>(null);
-  const options = versions.map((v) => ({ value: v.versionId, label: t.versionOption(t.format[v.fileFormat], minuteText(v.confirmedMinute)) }));
+  const options = versions.map((v) => ({ value: v.versionId, label: t.versionOption(FORMAT[v.fileFormat], minuteText(v.confirmedMinute)) }));
 
   const run = async () => {
     if (busy) return;
@@ -190,7 +192,7 @@ export function StageVersions({ milestoneId, stage }: { milestoneId: string; sta
         <ul>
           {versions.map((version) => (
             <li key={version.versionId}>
-              <p><strong>{t.imported}</strong>, {t.format[version.fileFormat]}</p>
+              <p><strong>{t.imported}</strong>, {FORMAT[version.fileFormat]}</p>
               <p>{t.confirmedAt(minuteText(version.confirmedMinute))}</p>
               <p>{version.sharedMinute !== null ? t.sharedAt(minuteText(version.sharedMinute)) : t.notShared}</p>
               {student && version.sharedMinute === null ? (

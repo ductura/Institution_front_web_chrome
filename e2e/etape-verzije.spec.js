@@ -124,7 +124,7 @@ if (process.env.DUCTURA_ETAPE_VERZIJE_FIXTURE === '1') test.describe('PROC-KT-WE
       await axe(page);
       if (shots) await page.screenshot({ path: join(shots, `student-pregled-${width}.png`), fullPage: true });
       await dialog.getByRole('button', { name: 'Potvrdi verziju' }).click();
-      await expect(nacrt.getByRole('status')).toHaveText('Verzija je spremljena.');
+      await expect(nacrt.getByRole('status')).toHaveText('Verzija je spremljena na poslužitelju.');
       await expect(nacrt.getByText('Uvezeno iz datoteke', { exact: true })).toHaveCount(3);
 
       await nacrt.getByRole('button', { name: /^Pošalji na pregled verziju etape Nacrt, učitanu 9\. 12\. 2026\./ }).click();

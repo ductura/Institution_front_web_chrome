@@ -3,7 +3,6 @@
 export const stageVersionsHr = {
   title: "Verzije iz datoteke",
   imported: "Uvezeno iz datoteke",
-  format: { docx: "DOCX", odt: "ODT" },
   confirmedAt: (when: string) => `Učitano ${when}`,
   sharedAt: (when: string) => `Poslano na pregled ${when}`,
   notShared: "Nije poslano na pregled",
@@ -34,7 +33,7 @@ export const stageVersionsHr = {
   compareTooLarge: "Verzije su predugačke za usporedbu na ovom zaslonu.",
   versionOption: (format: string, when: string) => `${format}, učitano ${when}`,
   notices: {
-    confirmed: "Verzija je spremljena.",
+    confirmed: "Verzija je spremljena na poslužitelju.",
     shared: "Verzija je poslana na pregled.",
     type: "Može se učitati samo datoteka .docx ili .odt.",
     tooLarge: "Datoteka je veća od 2 MB.",

@@ -101,7 +101,7 @@ describe("StageVersions", () => {
     await act(async () => { button("Potvrdi verziju")!.click(); });
     await settle();
     expect(call.mock.calls.filter((c) => c[0] === "work.milestone-versions.confirm.post")[0]![1]).toMatchObject({ body: { contentSha256: SHA } });
-    expect(host.querySelector("[role=status]")?.textContent).toBe("Verzija je spremljena.");
+    expect(host.querySelector("[role=status]")?.textContent).toBe("Verzija je spremljena na poslužitelju.");
     expect(call.mock.calls.filter((c) => c[0] === "work.milestone-versions.get")).toHaveLength(2);
   });
 
