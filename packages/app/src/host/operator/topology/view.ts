@@ -32,7 +32,7 @@ export function topologyNodes(data: SystemHealth): TopologyNode[] {
   const state: Record<NodeId, NodeState> = {
     web: "ok",
     srv,
-    database: caps?.database ?? data.health.state ?? "unknown",
+    database: caps?.database ?? "unknown",
     queue: caps?.queue ?? "unknown",
     storage: caps?.storage ?? "unknown",
     signing: caps?.signing ?? "unknown",

@@ -33,7 +33,7 @@ const columns: DataTableColumn<TopologyNode>[] = [
   { id: "dependsOn", header: t.dependsOn, cell: dependsOnLabel },
 ];
 
-/** MI-TOPOLOGIJA: components of the system and their state for the network engineer; reads the existing health probes only. */
+/** MI-TOPOLOGIJA: components of the system and their state for the network engineer and the faculty administrator; reads the existing health probes only. */
 export default function TopologyPage() {
   const { role } = useHost();
   const [view, setView] = useState<HealthState>({ kind: "loading" });

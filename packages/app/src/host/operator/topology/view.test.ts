@@ -20,6 +20,7 @@ describe("topologija sustava", () => {
     const nodes = topologyNodes({ health, ready: null, notReady: "not_ready" });
     expect(stateOf(nodes, "aai")).toBe("unknown");
     expect(stateOf(nodes, "storage")).toBe("unknown");
+    expect(stateOf(nodes, "database")).toBe("unknown");
     expect(stateOf(nodes, "srv")).toBe("degraded");
     expect(nodes.find((n) => n.id === "aai")?.stateLabel).toBe("Poslužitelj to ne javlja");
   });
