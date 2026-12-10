@@ -15,7 +15,8 @@ export const courseStagesText = {
   revisionDue: "Rok dorade",
   states: { not_submitted: "Nije predano", submitted: "Predano, čeka nastavnika", revision_requested: "Vraćeno na doradu", approved: "Odobreno" },
   submit: "Predaj etapu",
-  submitFor: (title: string) => `Predaj etapu: ${title}`,
+  // The name starts with the visible text, so it always contains it (WCAG 2.5.3, axe label-content-name-mismatch).
+  submitFor: (visible: string, title: string) => `${visible}: ${title}`,
   resubmit: "Predaj etapu ponovno",
   submitting: "Slanje etape…",
   workLabel: (title: string) => `Etape rada: ${title}`,

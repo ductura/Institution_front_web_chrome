@@ -7,6 +7,7 @@
 import { Extension } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
+import { AddMarkStep, RemoveMarkStep, ReplaceAroundStep, ReplaceStep } from "@tiptap/pm/transform";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 
 import { asAppChange } from "../origin/origin-tracker";
@@ -38,6 +39,14 @@ function blockText(node: PMNode): { text: string; skips: Skip[] } {
   return { text, skips };
 }
 
+/** The hits of one text block at `pos`, or none for a code block's or a non-text block's content (`descendants` contract). */
+function scanTextblock(node: PMNode, pos: number, c: SpellingController, speller: NonNullable<SpellingController["speller"]>, into: SpellHit[]): void {
+  const { text, skips } = blockText(node);
+  for (const h of scanBlock(text, skips, { speller, known: c.knownWords, names: c.names })) {
+    into.push({ ...h, pos: pos + 1 + h.from });
+  }
+}
+
 export function computeHits(doc: PMNode, c: SpellingController, writing: boolean): SpellHit[] {
   const speller = c.speller;
   if (!speller || !c.isOn || !writing) return [];
@@ -45,19 +54,71 @@ export function computeHits(doc: PMNode, c: SpellingController, writing: boolean
   doc.descendants((node, pos) => {
     if (node.type.name === "codeBlock" || node.type.spec.code) return false;
     if (!node.isTextblock) return true;
-    const { text, skips } = blockText(node);
-    for (const h of scanBlock(text, skips, { speller, known: c.knownWords, names: c.names })) {
-      hits.push({ ...h, pos: pos + 1 + h.from });
-    }
+    scanTextblock(node, pos, c, speller, hits);
     return false;
   });
   return hits;
 }
 
+/**
+ * The hits after `tr`, found by scanning only the text blocks the transaction touched (ED-DJELOMICNO-CRTANJE: a scan of
+ * the whole chapter on every key was a third of the time of a key on 30 000 words). The hits of every other block are the
+ * previous ones, moved to their new positions: a block no step touched has the same text, marks and neighbours, and
+ * `scanBlock` reads nothing but the text of its own block. A step this cannot place (anything but a replace or a mark
+ * step) gives `null`: the caller takes the full scan, `computeHits`.
+ */
+export function updateHits(prev: readonly SpellHit[], tr: Transaction, c: SpellingController): { hits: SpellHit[]; ranges: (readonly [number, number])[]; fresh: SpellHit[] } | null {
+  const speller = c.speller;
+  if (!speller || !c.isOn) return null;
+  const touched: [number, number][] = [];
+  for (let i = 0; i < tr.steps.length; i++) {
+    const step = tr.steps[i]!;
+    const rest = tr.mapping.slice(i + 1);
+    const add = (from: number, to: number) => touched.push([rest.map(from, -1), rest.map(to, 1)]);
+    if (step instanceof ReplaceStep || step instanceof ReplaceAroundStep) {
+      tr.mapping.maps[i]!.forEach((_os, _oe, ns, ne) => add(ns, ne));
+    } else if (step instanceof AddMarkStep || step instanceof RemoveMarkStep) {
+      const { from, to } = step as unknown as { from: number; to: number };
+      add(from, to);
+    } else return null;
+  }
+  const doc = tr.doc;
+  const size = doc.content.size;
+  const dirty = new Map<number, PMNode>();
+  for (const [from, to] of touched) {
+    doc.nodesBetween(Math.max(0, Math.min(size, from - 1)), Math.max(0, Math.min(size, to + 1)), (node, pos) => {
+      if (node.type.name === "codeBlock" || node.type.spec.code) return false;
+      if (!node.isTextblock) return true;
+      dirty.set(pos, node);
+      return false;
+    });
+  }
+  const ranges = [...dirty].map(([pos, node]) => [pos, pos + node.nodeSize] as const);
+  const hits: SpellHit[] = [];
+  for (const h of prev) {
+    const mapped = tr.mapping.mapResult(h.pos, 1);
+    if (mapped.deleted) continue;
+    if (ranges.some(([from, to]) => mapped.pos >= from && mapped.pos < to)) continue;
+    hits.push({ ...h, pos: mapped.pos });
+  }
+  const fresh: SpellHit[] = [];
+  for (const [pos, node] of dirty) scanTextblock(node, pos, c, speller, fresh);
+  return { hits: [...hits, ...fresh].sort((x, y) => x.pos - y.pos), ranges, fresh };
+}
+
+const decorationOf = (h: SpellHit) => Decoration.inline(h.pos, h.pos + h.word.length, { class: SPELL_CLASS, "data-spell": "1", style: UNDERLINE });
+
 const build = (doc: PMNode, hits: readonly SpellHit[], writing: boolean): PluginState => ({
   hits, writing,
-  set: DecorationSet.create(doc, hits.map((h) => Decoration.inline(h.pos, h.pos + h.word.length, { class: SPELL_CLASS, "data-spell": "1", style: UNDERLINE }))),
+  set: DecorationSet.create(doc, hits.map(decorationOf)),
 });
+
+/** The state after an edit: the old decorations moved, those of the rescanned blocks replaced by the new ones. */
+function rebuild(prev: PluginState, tr: Transaction, update: NonNullable<ReturnType<typeof updateHits>>): PluginState {
+  let set = prev.set.map(tr.mapping, tr.doc);
+  for (const [from, to] of update.ranges) set = set.remove(set.find(from, to));
+  return { hits: update.hits, writing: prev.writing, set: set.add(tr.doc, update.fresh.map(decorationOf)) };
+}
 
 export type SpellingOptions = { controller: SpellingController | null };
 
@@ -73,6 +134,12 @@ export function spellingPlugin(controller: SpellingController, writing: () => bo
       apply: (tr, prev, _old, next) => {
         const now = writing();
         if (!tr.docChanged && !tr.getMeta(REFRESH) && now === prev.writing) return prev;
+        // A plain edit while writing touches a few blocks: rescan those only. A refresh (dictionary or switch changed) or
+        // a change of `writing` rescans everything.
+        if (tr.docChanged && !tr.getMeta(REFRESH) && now === prev.writing && now) {
+          const update = updateHits(prev.hits, tr, controller);
+          if (update) return rebuild(prev, tr, update);
+        }
         return build(next.doc, computeHits(next.doc, controller, now), now);
       },
     },
