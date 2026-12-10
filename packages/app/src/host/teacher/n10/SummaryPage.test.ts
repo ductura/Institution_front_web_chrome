@@ -83,6 +83,37 @@ describe("N-10 SummaryPage", () => {
     expect(host.textContent).not.toContain("Raspon praznine nije uračunat.");
   });
 
+  it("puts the process strip across the page and the record's limits under the map (Daniel 9. 12.)", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    await act(async () => {
+      root!.render(h(SummaryPage, { port: fakeN10Port(), documentId: "d1", workHref: "/w", signInHref: "/x",
+        map: h("p", { id: "karta" }, "karta"), header: h("p", { id: "gore" }, "gore"), after: h("p", { id: "dolje" }, "dolje") }));
+    });
+    const top = host.querySelector("#gore")!;
+    const panel = host.querySelector('section[aria-labelledby="sm-h"]')!;
+    expect(top.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(top.parentElement!.parentElement).toBe(panel.parentElement);
+    const map = host.querySelector("#karta")!;
+    expect(map.parentElement).toBe(host.querySelector("#dolje")!.parentElement);
+    expect(map.nextElementSibling?.id).toBe("dolje");
+    expect(host.querySelector("[data-record-state]")?.getAttribute("data-record-state")).toBe("has_gaps");
+  });
+
+  it("shows neither strip nor limits before the summary is read", async () => {
+    const never = () => new Promise<never>(() => {});
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    await act(async () => {
+      root!.render(h(SummaryPage, { port: { summary: never, details: never, versions: never }, documentId: "d1", workHref: "/w", signInHref: "/x",
+        header: h("p", { id: "gore" }, "gore"), after: h("p", { id: "dolje" }, "dolje") }));
+    });
+    expect(host.querySelector("#gore")).toBeNull();
+    expect(host.querySelector("#dolje")).toBeNull();
+  });
+
   it("offers the jump only for an anchor the map reports", async () => {
     const host = await show(fakeN10Port(), new Set(["pv-paste-1"]));
     expect([...host.querySelectorAll("section a")].map((b) => b.textContent)).toEqual(["Prikaži mjesto u radu"]);

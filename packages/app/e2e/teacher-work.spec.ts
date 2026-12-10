@@ -100,7 +100,8 @@ test("teacher opens the live text, replay, signed receipt and consultations unde
   await expect(page.getByRole("heading", { name: t.comments.title })).toBeVisible();
   await page.getByText(mentorWorkHr.mentor, { exact: true }).click();
   await expect(page.getByRole("link", { name: mentorWorkHr.receipt, exact: true })).toHaveAttribute("href", `${work}/predaja`);
-  await page.getByRole("link", { name: t.replay.titleTeacher }).click();
+  // Daniel 9. 12.: the replay is linked once, in the N-06 frame's navigation.
+  await page.getByRole("navigation", { name: frame.linksLabel }).getByRole("link", { name: frame.linkReplay, exact: true }).click();
   await expect(page).toHaveURL(`${work}/reprodukcija`);
   await expect(page.getByText(replay.empty)).toBeVisible();
   await page.getByRole("link", { name: consultationMessages.backToWork }).click();

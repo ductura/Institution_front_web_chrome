@@ -1,3 +1,6 @@
 /* Daniel 8. 12.: the summary breathes; each section stands apart, and its text sits clear of its cards. */
 section.roomy { gap: 8px; padding-block: 16px 4px; }
 section.roomy:first-of-type { padding-block-start: 12px; }
+/* Daniel 9. 12.: "Kako je rad nastao" across the whole page above the summary; the map and the record's limits in one column. */
+.span { grid-column: 1 / -1; min-width: 0; }
+.side { min-width: 0; display: grid; gap: 18px; align-content: start; }
