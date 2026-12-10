@@ -1,0 +1,127 @@
+/*
+ * DIZ-ULAZ-D: the entry screen over the whole page. The fill of the D and the number under it share one
+ * registered integer, animated by CSS from 0 to 90 while the code arrives, so the screen moves before any script
+ * runs (the page policy allows no inline script or style). React's mount sets data-ulaz="spremno": the number
+ * runs on to 100 and the screen fades, then the caller removes it.
+ */
+@property --ulaz-p {
+  syntax: "<integer>";
+  inherits: true;
+  initial-value: 0;
+}
+
+.ulaz {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-4);
+  padding: var(--space-6) var(--gutter-r, 16px) var(--space-6) var(--gutter-l, 16px);
+  background: var(--ground);
+  color: var(--ink);
+  font-family: var(--font-ui-plain), ui-sans-serif, system-ui, sans-serif;
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  text-align: center;
+  counter-reset: ulaz var(--ulaz-p);
+  animation: puni 4s cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+}
+
+@keyframes puni {
+  from { --ulaz-p: 0; }
+  to { --ulaz-p: 90; }
+}
+
+.znak {
+  position: relative;
+  width: 96px;
+  height: 96px;
+}
+
+.znak > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.prazno {
+  color: var(--rule-2);
+}
+
+/* The coloured mark shows from the bottom up to the share loaded. */
+.puno {
+  clip-path: inset(calc(100% - var(--ulaz-p) * 1%) 0 0 0);
+}
+
+.posto {
+  margin: 0;
+  min-height: 1lh;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.posto::after {
+  content: counter(ulaz) "\00a0%";
+}
+
+/* Without a script the app never loads; after a long wait the screen says so instead of filling forever. */
+.sporo {
+  margin: 0;
+  max-width: 36ch;
+  color: var(--ink-2);
+  visibility: hidden;
+  animation: sporo 0s 15s forwards;
+}
+
+@keyframes sporo {
+  to { visibility: visible; }
+}
+
+.ulaz[data-ulaz="spremno"] {
+  --ulaz-p: 100;
+  animation: none;
+  opacity: 0;
+  pointer-events: none;
+  transition: --ulaz-p 240ms ease-out, opacity 200ms ease-in 240ms;
+}
+
+.ulaz[data-ulaz="zaustavljeno"] {
+  --ulaz-p: 100;
+  animation: none;
+}
+
+.poruka {
+  display: grid;
+  gap: var(--space-2);
+  max-width: 44ch;
+}
+
+.poruka > h1 {
+  margin: 0;
+  font-size: var(--fs-title-lg);
+}
+
+.poruka > p {
+  margin: 0;
+  color: var(--ink-2);
+}
+
+.poruka strong {
+  color: var(--ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ulaz,
+  .ulaz[data-ulaz="spremno"] {
+    --ulaz-p: 100;
+    animation: none;
+    transition: none;
+  }
+
+  .posto {
+    display: none;
+  }
+}
