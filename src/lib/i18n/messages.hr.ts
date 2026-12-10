@@ -630,7 +630,7 @@ export const hr = {
       introMid: " pokazuje koliko je teksta bilo nakon svake sesije, a ",
       introGold: "zlatom",
       introEnd: " je označeno ono što je zalijepljeno, a ne napisano.",
-      sheetTitle: "Kompostiranje u gradu, završni rad, izmišljeni primjer",
+      sheetTitle: "Ductura u nastavi, završni rad, izmišljeni primjer",
       wordsAfter: " riječi, ",
       sessionsAfter: " sesija",
       chartLabel:
@@ -657,8 +657,8 @@ export const hr = {
       slider: "Sesija",
       sliderText: "{d}, {n} riječi",
       path: "Put",
-      course: "Ekologija grada",
-      work: "Kompostiranje u gradu",
+      course: "Digitalni alati",
+      work: "Ductura u nastavi",
       views: "Pogled",
       student: "Student",
       teacher: "Nastavnik",
@@ -725,7 +725,7 @@ export const hr = {
       pasteShort: "Zalijepi ulomak",
       submittedPrefix: "predano, ",
       excerpt:
-        "Prema podacima gradskih službi, kućanstvo od četiri člana godišnje proizvede oko 300 kilograma biootpada. Ako se taj otpad kompostira na mjestu nastanka, smanjuje se broj odvoza, a dobiveni kompost može se koristiti na gradskim zelenim površinama, u školskim vrtovima i u posudama na balkonima.",
+        "Pisanje je proces oblikovanja teksta kroz više povezanih zadataka, u kojem pisac planira sadržaj, oblikuje nacrt i prerađuje napisano, uz stalno vraćanje na prethodne korake. Ishod procesa je tekst koji se može predati, ali i niz međukoraka koji ostaju vidljivi u bilješkama, nacrtima i inačicama.",
       steps: [
         { title: "Pišete.", text: "Uređivač bez ometanja. Ništa ne ocjenjuje dok pišete i ništa ne iskače." },
         { title: "Ductura bilježi.", text: "Sesije, verzije i zalijepljene ulomke. Kao činjenice, bez procjena." },

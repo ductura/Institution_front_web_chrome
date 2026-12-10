@@ -519,7 +519,7 @@ const en = {
       introMid: " shows how much text there was after each session, and ",
       introGold: "gold",
       introEnd: " marks what was pasted rather than written.",
-      sheetTitle: "Composting in the city, thesis, a made-up example",
+      sheetTitle: "Ductura in the classroom, thesis, a made-up example",
       wordsAfter: " words, ",
       sessionsAfter: " sessions",
       chartLabel:
@@ -546,8 +546,8 @@ const en = {
       slider: "Session",
       sliderText: "{d}, {n} words",
       path: "Path",
-      course: "Urban ecology",
-      work: "Composting in the city",
+      course: "Digital tools",
+      work: "Ductura in the classroom",
       views: "View",
       student: "Student",
       teacher: "Teacher",
@@ -614,7 +614,7 @@ const en = {
       pasteShort: "Paste a passage",
       submittedPrefix: "submitted, ",
       excerpt:
-        "According to the city services, a household of four produces about 300 kilograms of biowaste a year. If that waste is composted where it arises, fewer collections are needed, and the compost can be used on the city's green areas, in school gardens and in pots on balconies.",
+        "Writing is a process of shaping a text through several connected tasks, in which the writer plans the content, forms a draft and revises what has been written, returning constantly to earlier steps. The outcome of the process is a text that can be handed in, but also intermediate steps visible in notes, drafts and versions.",
       steps: [
         { title: "You write.", text: "An editor without distractions. Nothing grades you while you write and nothing pops up." },
         { title: "Ductura records.", text: "Sessions, versions and pasted passages. As facts, without assessments." },
