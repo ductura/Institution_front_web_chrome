@@ -18,6 +18,7 @@ describe("NF-A-PRIJEDLOZI-ROKOVA-WEB: parsing", () => {
     expect(groupedHash("0123456789abcdef".repeat(4))).toBe(Array.from({ length: 8 }, (_, i) => (i % 2 === 0 ? "01234567" : "89abcdef")).join(" "));
     expect(hostOf("https://izmisljeni-fakultet.example.invalid/ispiti")).toBe("izmisljeni-fakultet.example.invalid");
   });
+});
 
 describe("NF-A-PRIJEDLOZI-ROKOVA-WEB: reading", () => {
   it("tells empty, denied, signed out and unavailable apart; an error is never an empty list", async () => {
