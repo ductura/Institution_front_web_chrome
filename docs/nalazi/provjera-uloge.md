@@ -15,7 +15,7 @@ Baza: `main` @ `48c0ce543dbc`. Datum: 10. 12. 2026. Način: Playwright (Chromium
 | Uloga | Prikaz | Stranice | Rezultat |
 | --- | --- | --- | --- |
 | 1. Student, jako uvećana slova | 640 × 400 px i slova 200 % | 11 (student 9, nastavnik 2) | Nema vodoravnog klizanja, nema neimenovanih kontrola, axe bez nalaza. Zaglavlje je tijesno, ali upotrebljivo (`provjera-uloge/u1-*.png`). |
-| 2. Samo tipkovnica | 1280 × 800 | 17 | Svaka stranica ima „Preskoči na sadržaj”, jedan `h1`, jedan `main`, `lang=hr`, svaka stanica Tab ima vidljiv fokus, axe bez nalaza. Vodič prvog posjeta na „Moji zadaci” drži fokus u sebi („Preskoči”, „Dalje”). |
+| 2. Samo tipkovnica | 1280 × 800 | 18 | Stranice imaju „Preskoči na sadržaj” (osim „Moji zadaci” dok je otvoren vodič prvog posjeta), jedan `h1`, jedan `main`, `lang=hr`, svaka stanica Tab ima vidljiv fokus, axe bez nalaza. Vodič prvog posjeta na „Moji zadaci” drži fokus u sebi („Preskoči”, „Dalje”). |
 | 3. Student, 400 px, spora mreža | 400 px, 750 kbit/s, 300 ms | 12 | Nema vodoravnog klizanja, nema malih ciljeva. Vrijeme do upotrebljive stranice 16 do 25 s (nalaz N1). |
 | 4. Nastavnik | 1280 × 800 | 9 | Stranice se otvaraju bez grešaka prikaza, jedan `h1`/`main`. Mali ciljevi (nalaz N2). |
 | 5. Prvi put predaje | 1280 i 400 px | 4 koraka predaje | Samo prikaz koraka, vidi ograničenja. |
@@ -38,7 +38,7 @@ Axe to ne prijavljuje (pravilo `target-size` u profilu nije kritično), ali je n
 
 ## Što je u redu
 
-Nema nalaza axe (WCAG 2.2 A/AA) na 17 stranica (student i nastavnik); fokus je vidljiv na svakoj stanici Tab; nema vodoravnog klizanja pri 640 px ni 400 px; nema kontrola bez imena; naslov kartice postavljen na svakoj stranici.
+Nema nalaza axe (WCAG 2.2 A/AA) na 18 stranica (student i nastavnik); fokus je vidljiv na svakoj stanici Tab; nema vodoravnog klizanja pri 640 px ni 400 px; nema kontrola bez imena; naslov kartice postavljen na svakoj stranici.
 
 ## Zadaci za red (predloženo)
 
