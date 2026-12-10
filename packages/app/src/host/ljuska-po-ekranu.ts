@@ -71,6 +71,7 @@ export const SCREEN_FRAMES: readonly ScreenFrame[] = [
   n("/nastavnik/mentorstva/dnevnik-prakse", "Dnevnik prakse studenata", "side"),
   n("/nastavnik/brz-put", "N-05 Brz put", "side"),
   n("/nastavnik/zbirni", "N-17 Zbirni pregled", "side"),
+  n("/nastavnik/kalendar", "Kalendar nastavnika", "side"),
   n("/nastavnik/kolegiji/[courseId]/zbirno", "N-17 Zbirni pregled", "side"),
   n("/nastavnik/kolegiji/[courseId]/prijenos", courseCopyMessages.title, "side"),
   n("/nastavnik/kolegiji/[courseId]/kako-se-polaze", courseRulesMessages.title, "side"),
