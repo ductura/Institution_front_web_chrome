@@ -1,13 +1,18 @@
 // ED-133: the page gaps on the sheet, as widgets between blocks; the document itself never changes.
+import type { Node as PmNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 
+import { changesPlainTextOnly } from "../../../../../editor-core/src/editor/text-only-edit";
 import type { Block, Break } from "./paged";
 
 export const PAGED_KEY = new PluginKey<Drawn>("ductura-paged");
 export const GAP_CLASS = "ductura-page-gap";
 
 export type Drawn = { readonly breaks: readonly Break[]; readonly pages: number; readonly align: "center" | "right" };
+
+/** The widgets of a drawn state: built once, then moved with the positions while only plain text is typed. */
+const widgetsOf = new WeakMap<Drawn, { readonly set: DecorationSet; readonly doc: PmNode }>();
 
 const NONE: Drawn = { breaks: [], pages: 0, align: "center" };
 
@@ -43,18 +48,25 @@ export function pagedPlugin(): Plugin<Drawn> {
         const next = tr.getMeta(PAGED_KEY) as Drawn | undefined;
         if (next) return next;
         if (!tr.docChanged || was.breaks.length === 0) return was;
-        return { ...was, breaks: was.breaks.map((b) => ({ ...b, pos: tr.mapping.map(b.pos, -1) })) };
+        const moved: Drawn = { ...was, breaks: was.breaks.map((b) => ({ ...b, pos: tr.mapping.map(b.pos, -1) })) };
+        const built = widgetsOf.get(was);
+        if (built && built.doc === tr.before && changesPlainTextOnly(tr)) widgetsOf.set(moved, { set: built.set.map(tr.mapping, tr.doc), doc: tr.doc });
+        return moved;
       },
     },
     props: {
       decorations(state: EditorState) {
         const drawn = PAGED_KEY.getState(state);
         if (!drawn || drawn.pages === 0) return null;
+        const built = widgetsOf.get(drawn);
+        if (built && built.doc === state.doc) return built.set;
         const size = state.doc.content.size;
         const widgets = drawn.breaks.map((b) => Decoration.widget(Math.max(0, Math.min(b.pos, size)),
           () => gapElement(b.page - 1, drawn.align), { side: -1, key: `page-${b.page}`, ignoreSelection: true }));
         widgets.push(Decoration.widget(size, () => gapElement(drawn.pages, drawn.align, document, true), { side: 1, key: "page-end", ignoreSelection: true }));
-        return DecorationSet.create(state.doc, widgets);
+        const set = DecorationSet.create(state.doc, widgets);
+        widgetsOf.set(drawn, { set, doc: state.doc });
+        return set;
       },
     },
   });

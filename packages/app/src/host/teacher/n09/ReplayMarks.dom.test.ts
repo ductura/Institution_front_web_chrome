@@ -69,3 +69,20 @@ describe("N09Player marks", () => {
     expect(shown(host)).toBe(m.sliderValue(total, total));
   });
 });
+
+describe("N09Player sheet", () => {
+  it("outlines the paste being shown with the caret after it, and keeps a wash on it later", async () => {
+    const host = await mount();
+    const pastedText = () => [...host.querySelectorAll("[role=document] [data-origin=pasted]")].map((el) => el.textContent).join("");
+    act(() => marks(host)[0]!.click());
+    expect(host.querySelector("[role=document] ins[data-origin=pasted]")?.textContent).toBe(PASTED);
+    expect(host.querySelectorAll("[role=document] [aria-hidden=true]").length).toBe(1);
+    // The legend under the track says what the warm wash means (the prototype's legend, in place of a note on the sheet).
+    expect(host.textContent).toContain(m.legendPaste);
+
+    press(host.querySelector("[role=group]")!, "End");
+    expect(host.querySelector("[role=document] ins[data-origin=pasted]")).toBeNull();
+    expect(host.querySelector("[role=document] mark[data-origin=pasted]")).not.toBeNull();
+    expect(pastedText()).toBe(PASTED);
+  });
+});

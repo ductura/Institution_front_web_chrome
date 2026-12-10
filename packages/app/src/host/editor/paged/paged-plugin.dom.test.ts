@@ -55,6 +55,22 @@ describe("page gaps", () => {
     view.destroy();
   });
 
+  it("keeps every gap in front of its block through plain typing above and below, and after a split", () => {
+    const view = viewOf();
+    const second = view.state.doc.child(0).nodeSize;
+    view.dispatch(view.state.tr.setMeta(PAGED_KEY, { breaks: [{ pos: second, page: 2 }], pages: 2, align: "center" }));
+    const gapsBefore = () => [...view.dom.querySelectorAll(`.${GAP_CLASS}`)].map((g) => g.nextElementSibling?.textContent ?? "(end)");
+    expect(gapsBefore()).toEqual(["Drugi odlomak.", "(end)"]);
+    for (const ch of "novo") view.dispatch(view.state.tr.insertText(ch, 1));
+    view.dispatch(view.state.tr.insertText("kraj", view.state.doc.content.size - 1));
+    expect(PAGED_KEY.getState(view.state)?.breaks[0]?.pos).toBe(second + 4);
+    expect(gapsBefore()[0]).toBe("Drugi odlomak.");
+    expect(view.dom.querySelectorAll(`.${GAP_CLASS}`)).toHaveLength(2);
+    view.dispatch(view.state.tr.split(3));
+    expect(gapsBefore()[0]).toBe("Drugi odlomak.");
+    view.destroy();
+  });
+
   it("draws nothing before the sheet is measured", () => {
     const view = viewOf();
     expect(view.dom.querySelectorAll(`.${GAP_CLASS}`)).toHaveLength(0);

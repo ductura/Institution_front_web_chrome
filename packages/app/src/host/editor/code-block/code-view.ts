@@ -5,6 +5,7 @@ import type { Node as PmNode, Schema } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView, type NodeView } from "@tiptap/pm/view";
 
+import { changesPlainTextOnly } from "../../../../../editor-core/src/editor/text-only-edit";
 import { highlightRanges, isCodeLanguage, lineCount, type CodeLanguage, type HighlightRange } from "./highlight.ts";
 import { codeBlockHr as t } from "./messages.hr.ts";
 import styles from "./CodeBlock.module.css";
@@ -28,7 +29,7 @@ export type CodeBlockAction = { readonly id: string; readonly label: string; rea
 export type CodeBlockInfo = { readonly pos: number; readonly language: CodeLanguage | null; readonly code: string };
 export type CodeBlockActions = (block: CodeBlockInfo) => readonly CodeBlockAction[];
 
-export const codeViewKey = new PluginKey("ductura-code-block-view");
+export const codeViewKey = new PluginKey<DecorationSet>("ductura-code-block-view");
 
 const rangesCache = new WeakMap<PmNode, HighlightRange[] | null>();
 function rangesOf(node: PmNode): HighlightRange[] | null {
@@ -170,6 +171,11 @@ function drawCodeBlock(initial: PmNode, view: EditorView, getPos: () => number |
 export function codeViewPlugin(actions: () => CodeBlockActions | undefined): Plugin {
   return new Plugin({
     key: codeViewKey,
+    state: {
+      init: (_config, state) => highlightDecorations(state.doc),
+      // Typing plain text outside a code block changes no listing: the decorations only move.
+      apply: (tr, old) => !tr.docChanged ? old : changesPlainTextOnly(tr, (block) => block.type.name === "codeBlock") ? old.map(tr.mapping, tr.doc) : highlightDecorations(tr.doc),
+    },
     view: (view) => {
       let editable = view.editable;
       return {
@@ -182,7 +188,7 @@ export function codeViewPlugin(actions: () => CodeBlockActions | undefined): Plu
     },
     props: {
       nodeViews: { codeBlock: (node, view, getPos, decorations) => drawCodeBlock(node, view, getPos, decorations, actions) },
-      decorations: (state) => highlightDecorations(state.doc),
+      decorations: (state) => codeViewKey.getState(state),
     },
   });
 }
