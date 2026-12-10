@@ -12,6 +12,7 @@ import type { SubmissionsCall } from "../../../../../../src/client/teacher-submi
 import { useHost } from "../../context";
 import { TeacherFrame } from "../shell/TeacherPage";
 import BulkDownload from "./bulk/BulkDownload";
+import ExportActions from "../n17/ExportActions";
 import type { BulkCall } from "./bulk/contract";
 import { GradeGate, useGradeRead } from "./grade/GradeGate";
 import type { GradeCall } from "./grade/contract";
@@ -38,6 +39,8 @@ export function TeacherSubmissionsPage({ assignmentId }: { assignmentId: string 
     <TeacherFrame title={text.pageTitle} lead={text.pageLead}>
       <GradeGate read={grade.read} onRetry={grade.retry}>
         <BulkDownload call={call as unknown as BulkCall} assignmentId={assignmentId} onSignedOut={signIn} />
+        {/* NF-N-IZVOZ-WEB: the status of every student of this assignment as CSV or Excel, with the personal-data note. */}
+        <ExportActions scope="assignment" id={assignmentId} label={text.pageTitle} noteId="predaje-izvoz-napomena" />
       </GradeGate>
       <TeacherSubmissions port={port} assignmentId={assignmentId} names={names} history={history} workHref={workLink} onSignedOut={signIn} />
     </TeacherFrame>
