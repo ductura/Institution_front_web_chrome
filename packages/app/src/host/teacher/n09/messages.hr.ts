@@ -58,4 +58,6 @@ export const n09Messages = {
   legendDelete: "veće brisanje",
   legendSession: "početak sesije",
   pauseAtMarks: "Zastani na oznakama",
+  /** ED-REPRODUKCIJA-VIDEO B: the sheet, facts only. */
+  sheetPasteNote: "Tekst koji je u rad zalijepljen ili ispušten i još je u njemu ima toplu podlogu i točkastu crtu.",
 } as const;

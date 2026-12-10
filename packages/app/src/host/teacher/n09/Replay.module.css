@@ -168,3 +168,45 @@
   padding: 0;
   list-style: none;
 }
+
+/* ED-REPRODUKCIJA-VIDEO B: text still there from a paste or a drop, the paste being shown, and the caret after the change.
+   A wash mixed from --warn, as .inserted mixes --accent, so it reads on either theme of the sheet. */
+.pasted {
+  background: color-mix(in srgb, var(--warn) 22%, transparent);
+  color: inherit;
+  text-decoration: underline dotted var(--warn);
+  text-underline-offset: 3px;
+}
+
+.pasteNow {
+  outline: 2px solid var(--warn);
+  outline-offset: 1px;
+  text-decoration: underline dotted var(--warn);
+  text-underline-offset: 3px;
+}
+
+.caret {
+  display: inline-block;
+  width: 2px;
+  height: 1.15em;
+  margin: 0 -1px;
+  vertical-align: text-bottom;
+  background: var(--ink);
+  animation: caret-blink 1s steps(1) infinite;
+}
+
+@keyframes caret-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .caret {
+    animation: none;
+  }
+}
+
+.sheetNote {
+  margin: 0 0 12px;
+}
