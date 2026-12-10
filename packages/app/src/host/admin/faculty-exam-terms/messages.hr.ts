@@ -8,7 +8,7 @@ export const proposalMessages = {
   denied: "Prijedloge ispitnih rokova vidi samo administrator ustanove.",
   unavailable: "Prijedlozi se trenutačno ne mogu učitati.",
   retry: "Pokušaj ponovno",
-  period: "Razdoblje", kind: "Vrsta", source: "Izvor", sha: "SHA-256 izvora", fetched: "Preuzeto", tool: "Alat", parent: "Pisani dio roka", scope: "Napomena o primjeni",
+  period: "Razdoblje", kind: "Vrsta", source: "Izvor", sha: "SHA-256 izvora", fetched: "Preuzeto", tool: "Alat", partOf: "Pisani dio roka", scope: "Napomena o primjeni",
   writtenWindow: "pisani dio",
   confirm: "Potvrdi rok", reject: "Odbij prijedlog",
   confirmAria: (name: string) => `Potvrdi rok: ${name}`,
@@ -20,5 +20,5 @@ export const proposalMessages = {
   rejectCancel: "Zadrži prijedlog", rejectConfirm: "Odbij i ne upisuj", saving: "Spremanje…",
   gone: "Prijedlog više ne postoji ili je već riješen. Popis je osvježen.",
   conflict: "Prijedlog se ne može potvrditi jer se sukobljava s upisanim rokom. Povucite upisani rok ili odbijte prijedlog.",
-  failed: "Odluka nije spremljena. Pokušajte ponovno.",
+  failed: "Odluka nije zapisana. Pokušajte ponovno.",
 } as const;

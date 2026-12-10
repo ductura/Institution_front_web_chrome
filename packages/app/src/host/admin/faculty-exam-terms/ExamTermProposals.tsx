@@ -62,7 +62,7 @@ export function ExamTermProposals({ call = realCall }: { call?: () => TermsCall 
               <p><strong>{p.name}</strong>, {KIND_LABEL.hr[p.kind]}{p.granularity === "written_window" && <>, {t.writtenWindow}</>}</p>
               <dl>
                 <dt>{t.period}</dt><dd>{rangeText(p.startsOn, p.endsOn, "hr")}</dd>
-                {p.parent !== null && <><dt>{t.parent}</dt><dd>{p.parent.name}</dd></>}
+                {p.partOf !== null && <><dt>{t.partOf}</dt><dd>{p.partOf.name}</dd></>}
                 {p.scopeNote !== null && <><dt>{t.scope}</dt><dd>{p.scopeNote}</dd></>}
                 <dt>{t.source}</dt><dd><a href={p.sourceUrl} rel="noopener noreferrer" target="_blank">{p.sourceUrl}</a></dd>
                 <dt>{t.sha}</dt><dd><code title={p.sourceSha256}>{p.sourceSha256}</code></dd>

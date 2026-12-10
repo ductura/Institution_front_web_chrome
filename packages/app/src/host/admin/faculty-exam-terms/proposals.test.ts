@@ -9,7 +9,7 @@ const answer = (status: number, body: unknown = {}): TermsCall => async () => (s
 describe("NF-A-PRIJEDLOZI-ROKOVA-WEB: parsing", () => {
   it("accepts a complete proposal and a written window with its parent", () => {
     expect(parseProposal(proposal())).toMatchObject({ name: "Zimski redovni rok", sourceSha256: "a".repeat(64) });
-    expect(parseProposal(proposal({ granularity: "written_window", parent: { name: "Redovni rok", startsOn: "2027-01-25" }, scopeNote: "Samo pisani dio" }))).toMatchObject({ parent: { name: "Redovni rok" } });
+    expect(parseProposal(proposal({ granularity: "written_window", parent: { name: "Redovni rok", startsOn: "2027-01-25" }, scopeNote: "Samo pisani dio" }))).toMatchObject({ partOf: { name: "Redovni rok" } });
   });
   it.each([
     [{ proposalId: "nije-uuid" }], [{ sourceSha256: "abc" }], [{ kind: "drugo" }], [{ startsOn: "2027-02-30" }], [{ sourceUrl: "http://nije-https.example.invalid" }], [{ name: "" }], [{ parent: { name: "x" } }],
