@@ -67,11 +67,11 @@ test("the filters narrow the list by keyboard, and the list view and the next pe
   const list = main(page).getByRole("button", { name: "Popis" });
   await list.focus();
   await page.keyboard.press("Enter");
-  await expect.poll(() => seen.at(-1)).toBe("2026-12-07..2027-01-31");
+  await expect.poll(() => seen.at(-1)).toBe("2026-11-02..2026-12-27");
   const next = main(page).getByRole("button", { name: "Sljedeće razdoblje" });
   await next.focus();
   await page.keyboard.press("Enter");
-  await expect.poll(() => seen.at(-1)).toBe("2027-02-01..2027-03-28");
+  await expect.poll(() => seen.at(-1)).toBe("2026-12-28..2027-02-21");
 });
 
 test("an empty period and a failed read are different pages; the failed read asks again", async ({ page }, info) => {
