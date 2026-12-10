@@ -81,6 +81,7 @@ export const pageLabelsHr = {
   systemEvents: "Događaji sustava",
   securityKey: "Sigurnosni ključ",
   liveSessions: "Aktivne sesije",
+  operatorTools: "Alati za dijagnostiku i popravak",
   operatorSettings: "Postavke",
   operatorGuide: "Upute",
   facultySettings: "Postavke fakulteta",
