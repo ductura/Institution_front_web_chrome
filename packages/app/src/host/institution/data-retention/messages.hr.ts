@@ -9,7 +9,7 @@ export const retentionMessages = {
     unavailable: "Podaci trenutačno nisu dostupni. Ništa nije promijenjeno; pokušajte ponovno.",
     invalid: "Poslužitelj nije prihvatio ove vrijednosti. Provjerite polja i pokušajte ponovno.",
     stale: "Zadržavanje je u međuvremenu skinuto ili ne postoji. Popis je ponovno učitan.",
-    releaseForbidden: "Ovo zadržavanje ne možete skinuti. Zadržavanje koje ste sami postavili skida drugi administrator ili operater.",
+    releaseForbidden: "Ovo zadržavanje ne možete skinuti. Zadržavanje koje ste sami postavili skida drugi administrator ili mrežni inženjer.",
     missingSubject: "Predmet s tom oznakom ne postoji. Provjerite vrstu i oznaku predmeta.",
   },
   /** The name of each data class the server knows (LOK-WEB-3), by its key. */
@@ -59,7 +59,7 @@ export const retentionMessages = {
     place: "Postavi zadržavanje",
     placing: "Postavljam…",
     release: "Skini zadržavanje",
-    releaseOwn: "Zadržavanje koje ste sami postavili skida drugi administrator ili operater.",
+    releaseOwn: "Zadržavanje koje ste sami postavili skida drugi administrator ili mrežni inženjer.",
     releaseTitle: (subject: string) => `Skidanje zadržavanja: ${subject}`,
     reason: "Razlog skidanja",
     reasonHint: "Razlog se upisuje u zapis.",
