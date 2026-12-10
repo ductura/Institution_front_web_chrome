@@ -41,6 +41,8 @@ async function server(page: Page, opts: { refuseApproval?: boolean } = {}) {
     role: "teacher", displayName: "Iva Izmišljena", institution: { slug: "izm", displayName: "Izmišljeni fakultet" },
   })));
   await page.route("**/api/v1/teacher/courses", (route) => route.fulfill(json({ courses: [COURSE] })));
+  await page.route(`**/api/v1/courses/${K1}/team/view`, (route) => route.fulfill(json({ role: "holder", holderId: TEACHER, assistants: [], students: [], groups: [] })));
+  await page.route(`**/api/v1/teacher/assignments/${A1}/submissions`, (route) => route.fulfill(json({ submissions: [] })));
   await page.route(`**/api/v1/teacher/assignments/${A1}/overview`, (route) => route.fulfill(json({ students: [student(S1, "Ana"), student(S2, "Iva")] })));
   await page.route(`**/api/v1/teacher/courses/${K1}/students`, (route) => route.fulfill(json({ students: [
     { studentId: S1, givenName: "Ana", familyName: "Izmišljenić", groupName: "Grupa 1", assignments: [{ assignmentId: A1, documentId: null, workState: "not_started" }] },
@@ -96,7 +98,7 @@ test("approval: the request leaves the inbox and the extension shows at once in 
   await expect(inbox(page)).toContainText("Otvorenih zahtjeva: 1");
   const list = page.getByRole("region", { name: "Produljeni rokovi" });
   await expect(list.getByTestId("n13-extension")).toHaveCount(1);
-  await expect(list.getByTestId("n13-extension")).toContainText("novi rok 20. 12. 2099. u 23:59");
+  await expect(list.getByTestId("n13-extension")).toContainText("Novi rok 20. 12. 2099. u 23:59");
   expect(state.decisions).toEqual([{ id: R1, decision: "approve", reasonId: "justified", response: "Dogovoreno." }]);
 });
 
@@ -127,7 +129,8 @@ test("a refused approval keeps the request open and says why; approving needs a 
 
 test("the task card of 'Moji kolegiji' says the open count of the task, and no figure per student", async ({ page }) => {
   await server(page);
-  await page.goto("/aplikacija/nastavnik");
+  await page.goto(`/aplikacija/nastavnik/kolegiji/${K1}`);
+  await page.getByRole("button", { name: "Pojedinosti zadatka: Izmišljeni seminar zahtjeva" }).click();
   const count = page.getByTestId("open-requests");
   await expect(count).toContainText("Otvorenih zahtjeva za produljenje: 2");
   await count.getByRole("link", { name: /Pregledaj zahtjeve za produljenje/ }).click();
