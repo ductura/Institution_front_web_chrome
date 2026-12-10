@@ -1,7 +1,7 @@
 // WEB-2106: the shell of submission steps 2 and 3 (E-8, E-9), the texts as the
 // student prototype and INVENTAR-student give them.
 export const stepsText = {
-  pathSeparator: " · ",
+  pathSeparator: " / ",
   intro: "Popis pokazuje je li sve priloženo. Ne ocjenjuje rad.",
   loadingWork: "Učitavam stanje rada s poslužitelja.",
   loadingRecorded: "Učitavam zabilježene stavke i priloge.",

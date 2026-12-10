@@ -49,7 +49,7 @@ describe("Ispis za konzultacije", () => {
       ...item, thread: { ...item.thread, comments: [deleted, reply] },
     }], nodeOrder);
     expect(consultationText(entries)).toBe([
-      "Ispis za konzultacije", "", "Komentar 1", "„Kućno kompostiranje”", "Student · Primjer: <vrt>.",
+      "Ispis za konzultacije", "", "Komentar 1", "„Kućno kompostiranje”", "Student: Primjer: <vrt>.",
     ].join("\n"));
     expect(consultationEntries([{ ...item, thread: { ...item.thread, comments: [deleted] } }], nodeOrder)).toEqual([]);
   });
