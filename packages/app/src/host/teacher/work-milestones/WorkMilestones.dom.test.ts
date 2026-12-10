@@ -21,6 +21,8 @@ function server(over: Record<string, (input: Input) => unknown> = {}) {
   const due: Record<string, string | null> = { "w1": "2026-12-10T22:59:00.000Z", "w2": "2026-12-10T22:59:00.000Z" };
   const table: Record<string, (input: Input) => unknown> = {
     "teacher.work.get": ({ params }) => ok({ documentId: params!.documentId, assignmentId: "a1" }),
+    // PROC-KT-WEB: no versions from a file in these works.
+    "work.milestone-versions.get": () => ok({ versions: [] }),
     "work.milestones.get": ({ params }) => ok({ milestones: [
       { id: ID1, title: "Nacrt rada", description: "Prva cjelovita verzija.", dueAt: due[params!.documentId], state: "open" },
       { id: ID2, title: "Literatura", description: "", dueAt: null, state: "open" },
