@@ -58,6 +58,15 @@ const ok = (body: unknown) => ({ ok: true, status: 200, body });
 const violations = async (host: HTMLElement) => (await axe.run(host, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] }, rules: { "color-contrast": { enabled: false } } })).violations.map((v) => v.id);
 
 describe("Stranica kolegija", () => {
+  it("opens the extension request under a task still open, never under a submitted one (NF-S-PRODULJ-WEB)", async () => {
+    const host = await page(ok({ course: bare, assignments: [task(T1, "Izmišljeni esej", "in_progress"), task(T2, "Izmišljeni sažetak", "submitted")], passingRules: null }));
+    expect(host.querySelector('button[aria-label="Zahtjev za produljenje roka: Izmišljeni esej"]')).not.toBeNull();
+    expect(host.querySelector('button[aria-label="Zahtjev za produljenje roka: Izmišljeni sažetak"]')).toBeNull();
+    expect(host.querySelector('[data-testid="produljenje-panel"]')).toBeNull();
+    await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="Zahtjev za produljenje roka: Izmišljeni esej"]')!.click());
+    expect(host.querySelectorAll('[data-testid="produljenje-panel"]')).toHaveLength(1);
+  });
+
   it("draws the header, the tasks, the rules and the links of a full answer", async () => {
     const host = await page(ok({ course: full, assignments: [task(T1, "Izmišljeni esej", "in_progress"), task(T2, "Izmišljeni sažetak", "submitted"), task(T3, "Izmišljeni prikaz", "not_started", "2020-03-02T10:00:00.000Z")], passingRules: rules }));
     expect(course).toHaveBeenCalledWith({ params: { courseId: ID }, query: undefined, body: undefined });

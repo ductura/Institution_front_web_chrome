@@ -45,6 +45,7 @@ export const hr = {
       mentoredWorks: "Radovi uz mentora",
       // WEB-17 (A-9): the course summary (N-17), the teacher's fourth place.
       summary: "Zbirni pregled",
+      teacherCalendar: "Kalendar",
       // DIZ-IZBORNIK-ULAZI: the place says what it does; the page /rad keeps its title "Radni prostor".
       workspace: "Nastavi pisati",
       enroll: "Upis u kolegij",

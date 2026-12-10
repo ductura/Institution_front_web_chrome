@@ -152,6 +152,36 @@ test("NF-O-STRANICE-PRAVA: an old /operater address forwards to the page's new o
   expect(seen.filter((call) => /admin-actions|problem-reports|branding/.test(call))).toEqual([]);
 });
 
+test("NF-A-DNEVNIK-IMENA-WEB: names beside the role, filters narrow the rows, and 30 rows are paged 25 + 5", async ({ page }) => {
+  await fakeServer(page, ["institution_admin"]);
+  const many = Array.from({ length: 30 }, (_, n) => ({
+    at: `2026-11-${String(1 + (n % 28)).padStart(2, "0")}T${String(8 + Math.floor(n / 28)).padStart(2, "0")}:00:00.000Z`,
+    actorRole: n % 3 === 0 ? "operator" : "institution_admin", action: n % 2 === 0 ? "rule_published" : "hold_placed",
+    subjectRole: null, outcome: "completed", actorName: n === 0 ? "Đuro Čakić" : n % 5 === 0 ? null : `Izmišljena Osoba ${n}`,
+  }));
+  await answer(page, LOG, 200, { entries: many, truncated: false });
+  await page.goto("/aplikacija/ustanova/dnevnik-radnji");
+  const log = page.getByRole("table", { name: "Radnje administratora i mrežnih inženjera" });
+  await expect(log.getByRole("row")).toHaveCount(26);
+  await expect(page.getByText("Prikazano 1–25 od 30")).toBeVisible();
+  await expect(log).toContainText("Izmišljena Osoba 26 (administrator fakulteta)");
+  expect(await serious(page)).toEqual([]);
+
+  await page.getByRole("button", { name: "Sljedeća stranica" }).click();
+  await expect(log.getByRole("row")).toHaveCount(6);
+  await expect(page.getByText("Stranica 2 od 2")).toBeVisible();
+
+  await page.getByLabel("Ime izvršitelja").fill("djuro");
+  await expect(page.getByText("Nema radnji za odabrane filtre")).toBeVisible();
+  await page.getByLabel("Ime izvršitelja").fill("duro cakic");
+  await expect(log.getByRole("row")).toHaveCount(2);
+  await expect(log).toContainText("Đuro Čakić (operater)");
+  await page.getByRole("button", { name: "Očisti filtre" }).click();
+  await page.getByLabel("Uloga izvršitelja").selectOption("operator");
+  await expect(page.getByText(/Prikazano 1–10 od 10/)).toBeVisible();
+  expect(await serious(page)).toEqual([]);
+});
+
 test("OA-3, OA-7: empty, error with a retry, and no authority are each said in words", async ({ page }) => {
   await fakeServer(page, ["institution_admin"]);
   await answer(page, LOG, 200, { entries: [], truncated: false });

@@ -17,7 +17,7 @@ const DIRS = ["action-log", "problem-reports", "health", "events", "webauthn", "
 
 it("NF-7 OA-3, OA-7: the pages reach the server only through the shared client, in read.ts, and send no form of their own", () => {
   for (const dir of DIRS) {
-    const files = readdirSync(dir).filter((file) => /\.tsx?$/.test(file) && !file.endsWith(".test.ts"));
+    const files = readdirSync(dir).filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file));
     expect(files.length).toBeGreaterThanOrEqual(2);
     expect(files).toContain("read.ts");
     for (const file of files) {

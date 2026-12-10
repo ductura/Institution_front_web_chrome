@@ -1,3 +1,4 @@
+import type { StageVersionsText } from "../host/shared/milestone-versions/messages.hr";
 import type { ExerciseRubricDefaults } from "../host/exercise-rubric/publication";
 import type { publishedExerciseRubricHr } from "../host/student/rubric/messages.hr";
 import type { exercisePublicationHr } from "../host/teacher/work/rubric/messages.hr";
@@ -245,6 +246,52 @@ export const exerciseRubricDefaultsEn = {
   },
   assessments: { 0: "Needs work", 1: "Good", 2: "Very good" },
 } satisfies ExerciseRubricDefaults;
+
+/** PROC-KT-WEB: the versions of a stage brought in from a file (same keys as host/shared/milestone-versions/messages.hr.ts). */
+export const stageVersionsEn: StageVersionsText = {
+  title: "Versions from a file",
+  imported: "Imported from a file",
+  confirmedAt: (when: string) => `Uploaded ${when}`,
+  sharedAt: (when: string) => `Sent for review ${when}`,
+  notShared: "Not sent for review",
+  loading: "Loading versions…",
+  none: "This stage has no versions from a file.",
+  noneShared: "This stage has no versions sent for review.",
+  unavailable: "Versions are not available right now.",
+  signedOut: "Your sign-in has expired. Please sign in again.",
+  retry: "Try again",
+  upload: "Upload a version (.docx, .odt)",
+  uploadFor: (stage: string) => `Upload a version (.docx, .odt) for the stage: ${stage}`,
+  uploading: "Reading the file…",
+  previewTitle: "Preview of the version before confirming",
+  previewLead: "This is the text read from the file. The version is kept on the server only when you confirm it.",
+  confirm: "Confirm version",
+  confirming: "Confirming…",
+  cancel: "Cancel",
+  share: "Send for review",
+  shareFor: (stage: string, when: string) => `Send for review the version of the stage ${stage} uploaded ${when}`,
+  shareNote: "Your teacher sees a version once it is sent. Sending cannot be undone.",
+  sharing: "Sending…",
+  compareTitle: "Comparison of two versions",
+  compareFrom: "First version",
+  compareTo: "Second version",
+  compare: "Compare",
+  comparing: "Comparing…",
+  compareSame: "Choose two different versions.",
+  versionOption: (format: string, when: string) => `${format}, uploaded ${when}`,
+  notices: {
+    confirmed: "The version has been saved on the server.",
+    shared: "The version has been sent for review.",
+    type: "Only a .docx or .odt file can be uploaded.",
+    tooLarge: "The file is larger than 2 MB.",
+    empty: "The file contains no text.",
+    unreadable: "The file cannot be read.",
+    notAllowed: "The work has been submitted, so new versions can no longer be uploaded.",
+    expired: "The preview has expired. Upload the file again.",
+    signedOut: "Your sign-in has expired. Please sign in again.",
+    unavailable: "The action did not succeed right now. Please try again.",
+  },
+};
 
 /** "Suggest questions for the conversation" (PROC-RAZGOVOR-WEB): same keys as `interviewSuggestHr`. */
 export const interviewSuggestEn: InterviewSuggestMessages = {

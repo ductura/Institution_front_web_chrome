@@ -63,6 +63,8 @@ const nav = (t: Messages): Record<NavBar, readonly NavItem[]> => ({
     // WEB-17 (A-9, owner 19. 11. 2026., #2028 c.6997707653): "Zbirni" joins
     // the teacher's navigation; N-17 shows its empty state until its read.
     { href: "/nastavnik/zbirni", label: t.shell.nav.summary },
+    // NF-N-KAL-WEB: the teacher's deadlines, milestones and consultations by week and as a list.
+    { href: "/nastavnik/kalendar", label: t.shell.nav.teacherCalendar },
   ],
   student: [
     { href: "/zadaci", label: t.shell.nav.assignments },

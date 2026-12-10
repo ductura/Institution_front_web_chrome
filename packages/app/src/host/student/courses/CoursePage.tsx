@@ -20,6 +20,7 @@ import { protoDateTime, protoToday } from "../home/format";
 import { leafOf, timeLabels } from "../home/taskCard";
 import { hoursLabel, numberHr, pointsTotal, readCourseLiterature, readCoursePage, thresholdLabel, whenLabel, type CourseAssignment, type CourseHeader, type CoursePageCall, type CoursePageRead, type LiteratureCall, type LiteratureItem, type PassingElement, type PassingRules } from "./courseRead";
 import { coursesText, coursePageText as t } from "./messages.hr";
+import RequestPanel from "./extension-request/RequestPanel";
 import { daysUntil, isNearDays, yearLabel } from "./model";
 import own from "./courses.module.css";
 import page from "./coursePage.module.css";
@@ -95,6 +96,9 @@ function TaskRow({ a, slot, now }: { a: CourseAssignment; slot: number; now: Dat
           aria-label={t.openNamed.replace("{action}", action).replace("{title}", a.title)} aria-describedby={whenId}>{action}</TaskCardLink>
       }
       time={done ? null : timeLeftOf(a.dueAt, now.getTime(), timeLabels)}
+      // NF-S-PRODULJ-WEB: "Zatraži produljenje" opens in place under a task that is still open.
+      details={done ? undefined : <RequestPanel assignmentId={a.assignmentId} kind="extension" dueAt={a.dueAt} />}
+      detailsLabel={done ? undefined : t.requestDetails.replace("{title}", a.title)} detailsId={done ? undefined : `zahtjev-${a.assignmentId}`}
     />
   );
 }

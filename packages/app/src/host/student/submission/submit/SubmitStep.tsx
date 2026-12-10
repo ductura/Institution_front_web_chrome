@@ -11,6 +11,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { goToSignIn } from "../../../../../../../src/client/api";
 import { LoadAlert } from "../../../states/States";
+import RequestPanel, { type RequestPort } from "../../courses/extension-request/RequestPanel";
 import { submitText as t } from "./messages.hr";
 import outcome from "./Outcome.module.css";
 import { clockOf, dayOf } from "../steps/time";
@@ -57,6 +58,8 @@ export type SubmitStepProps = {
   readonly attachedConversations?: AttachedCountRead;
   /** WEB-429-PREDAJA: the session this page is read under (profile.me.get); the server's by default. */
   readonly sessionMark?: PageMarkRead;
+  /** NF-S-PRODULJ-WEB: the calls behind "Zatraži kasnu predaju"; the server's by default, a recorded one in tests. */
+  readonly requestPort?: RequestPort;
 };
 
 /** PD-3 (PR-7): the dialog's sentence from what is true of this submission: the declaration only when confirmed. */
@@ -115,6 +118,8 @@ function Step(props: SubmitStepProps) {
             <>
               <p className="note" id="sb-late" role={closed ? "note" : undefined}>{late_line}</p>
               {closed && <p className="meta">{t.late.forbiddenMeta}</p>}
+              {/* NF-S-PRODULJ-WEB: the student asks for a late submission; an approval makes the exception the step then reads. */}
+              {closed && <RequestPanel assignmentId={assignmentId} kind="late_exception" dueAt={props.dueAt} port={props.requestPort} />}
               {timing.kind === "exception" && <StepKv label={t.late.exceptionDue}>{atOf(timing.until)}</StepKv>}
               {!closed && <p className="note">{t.timeNote}</p>}
             </>
