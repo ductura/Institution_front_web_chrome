@@ -44,6 +44,7 @@ const en = {
       mentoredWorks: "Mentored works",
       // WEB-17 (A-9): the course summary (N-17), the teacher's fourth place.
       summary: "Course summary",
+      teacherCalendar: "Calendar",
       workspace: "Continue writing",
       enroll: "Join a course",
       institution: "Institution overview",

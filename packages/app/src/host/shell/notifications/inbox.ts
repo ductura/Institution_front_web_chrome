@@ -13,7 +13,10 @@ export type InboxKind = (typeof INBOX_KINDS)[number];
 export const QUESTIONNAIRE_KIND = "questionnaire_opened" as const;
 /** The kind of notifications.mentorship-opened.list.get (F4-MEN-R01): its items carry no kind, so the read stamps it. */
 export const MENTORSHIP_KIND = "mentorship_opened" as const;
-export type AnyInboxKind = InboxKind | typeof QUESTIONNAIRE_KIND | typeof MENTORSHIP_KIND;
+/** The kinds of notifications.work-events.list.get (NF-N-OBAV-SRV): what a teacher is told about the students' work. Its page carries no student name, only studentId. */
+export const WORK_EVENT_KINDS = ["submission_received", "revision_sent", "mentorship_requested"] as const;
+export type WorkEventKind = (typeof WORK_EVENT_KINDS)[number];
+export type AnyInboxKind = InboxKind | typeof QUESTIONNAIRE_KIND | typeof MENTORSHIP_KIND | WorkEventKind;
 
 export type InboxItem = {
   readonly id: string;
@@ -28,6 +31,10 @@ export type InboxItem = {
   readonly snoozedUntil: string | null;
   /** False when the server's page does not carry the archive fields (an older contract): the bell then offers no archive, snooze or restore for it. */
   readonly archivable: boolean;
+  /** Teacher lines only: the student the line is about, when the server says so; never guessed. */
+  readonly studentId: string | null;
+  /** The student's name, only when the server returns one (the contract today returns none); else null and the line names no one. */
+  readonly studentName: string | null;
 };
 
 export type InboxRead =
@@ -45,6 +52,8 @@ export type InboxTransport = {
   listQuestionnaires?: (before?: string) => Promise<InboxAnswer>;
   /** The mentorship-opened page (notifications.mentorship-opened.list.get); a stand-in may leave it out. */
   listMentorship?: (before?: string) => Promise<InboxAnswer>;
+  /** The teacher's page (notifications.work-events.list.get); a stand-in may leave it out. */
+  listWorkEvents?: (before?: string) => Promise<InboxAnswer>;
   markRead: (id: string) => Promise<InboxAnswer>;
   /** The server's archive: notifications.archive.post, restore.post, snooze.post (204 each) and muted-kinds.get/put. A stand-in may leave them out. */
   archive?: (id: string) => Promise<InboxAnswer>;
@@ -71,7 +80,10 @@ export function inboxItem(raw: unknown, kinds: readonly string[] = INBOX_KINDS):
   if (!optional(r.archivedAt) || !optional(r.snoozedUntil)) return null;
   // Present (even null) means the server keeps the archive of this line; the mentorship page of an older SRV has neither field.
   const archivable = r.kind !== MENTORSHIP_KIND || "archivedAt" in r || "snoozedUntil" in r;
+  const studentId = typeof r.studentId === "string" && UUID.test(r.studentId) ? r.studentId.toLowerCase() : null;
+  const name = typeof r.studentName === "string" ? r.studentName.trim() : "";
   return {
+    studentId, studentName: name !== "" && name.length <= 200 ? name : null,
     id: r.id.toLowerCase(), kind: r.kind as AnyInboxKind, targetId: r.targetId.toLowerCase(), createdAt: r.createdAt, readAt: r.readAt,
     archivedAt: typeof r.archivedAt === "string" ? r.archivedAt : null, snoozedUntil: typeof r.snoozedUntil === "string" ? r.snoozedUntil : null, archivable,
   };
@@ -87,6 +99,16 @@ export async function readQuestionnaireInbox(transport: InboxTransport, before?:
   const list = transport.listQuestionnaires;
   if (list === undefined) return { kind: "available", items: [], nextBefore: null };
   return readPage(await settle(() => list(before)), [QUESTIONNAIRE_KIND]);
+}
+
+/**
+ * One page of the teacher's notifications; a transport without that route reads as an empty page. A refusal (a student's
+ * session has no such inbox: 403, 404) is "unavailable", which the bell never shows as an error. Never throws.
+ */
+export async function readWorkEventInbox(transport: InboxTransport, before?: string): Promise<InboxRead> {
+  const list = transport.listWorkEvents;
+  if (list === undefined) return { kind: "available", items: [], nextBefore: null };
+  return readPage(await settle(() => list(before)), WORK_EVENT_KINDS);
 }
 
 /** One page of the mentorship notifications; a transport without that route reads as an empty page. Never throws. */
@@ -144,6 +166,7 @@ export async function readUnreadIds(transport: InboxTransport): Promise<string[]
   };
   await Promise.all([
     walk((before) => readInbox(transport, before)), walk((before) => readQuestionnaireInbox(transport, before)), walk((before) => readMentorshipInbox(transport, before)),
+    walk((before) => readWorkEventInbox(transport, before)),
   ]);
   return [...ids];
 }
@@ -201,7 +224,7 @@ function mutedOf(answer: InboxAnswer | null): string[] | null {
   return body.kinds.filter((k): k is string => typeof k === "string");
 }
 
-type MutedKinds = Input<"notifications.muted-kinds.put">["body"]["kinds"];
+type MutedKinds = Input<"notifications.muted-kinds-all.put">["body"]["kinds"];
 
 /** The transport createApi takes (named through ApiOptions: no network primitive is named here). */
 type Fetch = NonNullable<ApiOptions["fetchImpl"]>;
@@ -216,6 +239,7 @@ export function contractInbox(fetchImpl: Fetch = browserTransport): InboxTranspo
     list: (before) => readOp("notifications.list.get", before),
     listQuestionnaires: (before) => readOp("notifications.questionnaires.list.get", before),
     listMentorship: (before) => readOp("notifications.mentorship-opened.list.get", before),
+    listWorkEvents: (before) => readOp("notifications.work-events.list.get", before),
     archive: (id) => step("notifications.archive.post", id),
     restore: (id) => step("notifications.restore.post", id),
     snooze: async (id, until) => {
@@ -223,11 +247,11 @@ export function contractInbox(fetchImpl: Fetch = browserTransport): InboxTranspo
       return result.ok ? { ok: true, body: undefined } : { ok: false, status: result.status };
     },
     mutedKinds: async () => {
-      const result = await createApi({ fetchImpl })("notifications.muted-kinds.get", { params: undefined, query: undefined, body: undefined });
+      const result = await createApi({ fetchImpl })("notifications.muted-kinds-all.get", { params: undefined, query: undefined, body: undefined });
       return result.ok ? { ok: true, body: result.body } : { ok: false, status: result.status };
     },
     setMutedKinds: async (kinds) => {
-      const result = await createApi({ fetchImpl })("notifications.muted-kinds.put", { params: undefined, query: undefined, body: { kinds: kinds as MutedKinds } });
+      const result = await createApi({ fetchImpl })("notifications.muted-kinds-all.put", { params: undefined, query: undefined, body: { kinds: kinds as MutedKinds } });
       return result.ok ? { ok: true, body: result.body } : { ok: false, status: result.status };
     },
     async markRead(id) {
@@ -243,7 +267,7 @@ export function contractInbox(fetchImpl: Fetch = browserTransport): InboxTranspo
     return result.ok ? { ok: true, body: undefined } : { ok: false, status: result.status };
   }
 
-  async function readOp(op: "notifications.list.get" | "notifications.questionnaires.list.get" | "notifications.mentorship-opened.list.get", before: string | undefined): Promise<InboxAnswer> {
+  async function readOp(op: "notifications.list.get" | "notifications.questionnaires.list.get" | "notifications.mentorship-opened.list.get" | "notifications.work-events.list.get", before: string | undefined): Promise<InboxAnswer> {
     let raw: unknown;
     const keep: Fetch = async (input, init) => {
       const response = await fetchImpl(input, init);
@@ -278,5 +302,12 @@ export function inboxRoute(item: Pick<InboxItem, "kind" | "targetId">): string {
       return "/zadaci/upitnici";
     case "mentorship_opened":
       return "/zadaci/mentorstvo";
+    // The teacher's lines: targetId is the assignment (submission_received, revision_sent) or the request (mentorship_requested).
+    // The page names no work id, so revision_sent leads to the assignment's submissions, where the work is opened.
+    case "submission_received":
+    case "revision_sent":
+      return `/nastavnik/zadatak/${id}/predaje`;
+    case "mentorship_requested":
+      return "/nastavnik/mentorstva";
   }
 }
