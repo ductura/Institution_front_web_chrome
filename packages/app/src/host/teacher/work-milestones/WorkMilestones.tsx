@@ -9,6 +9,7 @@ import { workMilestonesMessages as t } from "./messages.hr";
 import { buildDue, dueText, rowsOf, todayZagreb, withDue, type Milestone, type MilestoneRow } from "./model";
 import { readMilestones, saveDue, type Call, type MilestonesRead } from "./port";
 import { approveStage, readStates, requestStageRevision, type ReviewResult, type StageEntry } from "./review";
+import { StageVersions, WorkVersions } from "../../shared/milestone-versions/StageVersions";
 
 const dateLabels = {
   field: t.dateLabel, choose: t.dateChoose, previousMonth: t.datePrevious, nextMonth: t.dateNext,
@@ -83,23 +84,26 @@ export function WorkMilestones({ documentId, call, onSessionEnd }: { documentId:
   return (
     <section aria-label={t.heading}>
       <h2>{t.heading}</h2>
-      <ul>
-        {rows.map((row) => (
-          <li key={row.id}>
-            <h3>{row.title}</h3>
-            {row.description !== "" && <p>{row.description}</p>}
-            <p>{row.due === null ? t.notSet : t.due(row.due)}</p>
-            <Stage entry={states.get(row.id.toLowerCase())} />
-            {states.get(row.id.toLowerCase())?.state === "submitted" ? (
-              <>
-                <Button aria-label={t.approveFor(row.title)} busy={reviewing === row.id} disabled={reviewing !== null} onClick={() => void approve(row)}>{reviewing === row.id ? t.approving : t.approve}</Button>
-                <Button tone="quiet" aria-label={t.askRevisionFor(row.title)} disabled={reviewing !== null} onClick={() => setRevising(row)}>{t.askRevision}</Button>
-              </>
-            ) : null}
-            <Button tone="quiet" aria-label={t.changeFor(row.title)} onClick={() => setEditing(row)}>{t.change}</Button>
-          </li>
-        ))}
-      </ul>
+      <WorkVersions documentId={documentId} call={call} student={false} onSessionEnd={onSessionEnd}>
+        <ul>
+          {rows.map((row) => (
+            <li key={row.id}>
+              <h3>{row.title}</h3>
+              {row.description !== "" && <p>{row.description}</p>}
+              <p>{row.due === null ? t.notSet : t.due(row.due)}</p>
+              <Stage entry={states.get(row.id.toLowerCase())} />
+              {states.get(row.id.toLowerCase())?.state === "submitted" ? (
+                <>
+                  <Button aria-label={t.approveFor(row.title)} busy={reviewing === row.id} disabled={reviewing !== null} onClick={() => void approve(row)}>{reviewing === row.id ? t.approving : t.approve}</Button>
+                  <Button tone="quiet" aria-label={t.askRevisionFor(row.title)} disabled={reviewing !== null} onClick={() => setRevising(row)}>{t.askRevision}</Button>
+                </>
+              ) : null}
+              <Button tone="quiet" aria-label={t.changeFor(row.title)} onClick={() => setEditing(row)}>{t.change}</Button>
+              <StageVersions milestoneId={row.id} stage={row.title} />
+            </li>
+          ))}
+        </ul>
+      </WorkVersions>
       {notice !== null && <p role="alert">{notice}</p>}
       {revising !== null && <RevisionDialog key={revising.id} documentId={documentId} call={call} row={revising}
         onClose={() => setRevising(null)} onSessionEnd={onSessionEnd}

@@ -11,10 +11,11 @@ import { messagesHr as institutionHr } from "../host/institution/messages.hr";
 import { noticeReadText } from "../host/student/notice/messages.hr";
 import { teacherAiLabels } from "../host/teacher/work/ai-attachments/messages.hr";
 import { teacherWorkMessages } from "../host/teacher/work/messages.hr";
+import { stageVersionsHr } from "../host/shared/milestone-versions/messages.hr";
 import { hostText } from "../text";
 import {
   accessDeniedEn, exercisePublicationEn, exerciseRubricDefaultsEn, hostTextEn, institutionEn, noticeReadEn,
-  pageLabelsEn, profileEn, publishedExerciseRubricEn, teacherAiLabelsEn, teacherWorkEn,
+  pageLabelsEn, profileEn, publishedExerciseRubricEn, stageVersionsEn, teacherAiLabelsEn, teacherWorkEn,
 } from "./messages.en";
 import { accessDeniedHr, pageLabelsHr, profileHr } from "./messages.hr";
 
@@ -35,6 +36,7 @@ export const appMessagesHr = {
   exercisePublication: exercisePublicationHr,
   publishedExerciseRubric: publishedExerciseRubricHr,
   exerciseRubricDefaults: { names: consultHr.criteria.names, assessments: consultHr.criteria.assessments },
+  stageVersions: stageVersionsHr,
 };
 
 export const appMessagesEn = {
@@ -49,6 +51,7 @@ export const appMessagesEn = {
   exercisePublication: exercisePublicationEn,
   publishedExerciseRubric: publishedExerciseRubricEn,
   exerciseRubricDefaults: exerciseRubricDefaultsEn,
+  stageVersions: stageVersionsEn,
 };
 
 export type AppMessages = typeof appMessagesHr;
