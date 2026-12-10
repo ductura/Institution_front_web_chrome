@@ -198,10 +198,10 @@ jobs:
       # mobilna emulacija samo na push (baza, main) i na noćnom rasporedu.
       - name: Instalacija preglednika
         if: ${{ github.event_name != 'pull_request' }}
-        run: pnpm exec playwright install --with-deps chromium chrome msedge firefox webkit
+        run: bash scripts/ci/pw-install-deps.sh - install --with-deps chromium chrome msedge firefox webkit
       - name: Instalacija preglednika (pull request, chromium, firefox, webkit)
         if: ${{ github.event_name == 'pull_request' }}
-        run: pnpm exec playwright install --with-deps chromium firefox webkit
+        run: bash scripts/ci/pw-install-deps.sh - install --with-deps chromium firefox webkit
       - name: Funkcionalni testovi
         env:
           DUCTURA_PR_ENGINES: ${{ github.event_name == 'pull_request' }}
@@ -428,7 +428,7 @@ jobs:
           echo "apt cache: $n package file(s)"
       - name: Browser
         if: matrix.browser && steps.pw-cache.outputs.cache-hit != 'true'
-        run: pnpm --filter @ductura/catalog exec playwright install --with-deps chromium
+        run: bash scripts/ci/pw-install-deps.sh @ductura/catalog install --with-deps chromium
       - name: Browser system dependencies (browser cached)
         if: matrix.browser && steps.pw-cache.outputs.cache-hit == 'true'
         run: bash scripts/ci/pw-install-deps.sh @ductura/catalog
@@ -538,7 +538,7 @@ jobs:
           echo "apt cache: $n package file(s)"
       - name: Browser
         if: steps.pw-cache.outputs.cache-hit != 'true'
-        run: pnpm --filter @ductura/catalog exec playwright install --with-deps chromium
+        run: bash scripts/ci/pw-install-deps.sh @ductura/catalog install --with-deps chromium
       - name: Browser system dependencies (browser cached)
         if: steps.pw-cache.outputs.cache-hit == 'true'
         run: bash scripts/ci/pw-install-deps.sh @ductura/catalog
@@ -636,7 +636,7 @@ jobs:
           echo "apt cache: $n package file(s)"
       - name: Browser
         if: steps.pw-cache.outputs.cache-hit != 'true'
-        run: pnpm --filter @ductura/app exec playwright install --with-deps chromium
+        run: bash scripts/ci/pw-install-deps.sh @ductura/app install --with-deps chromium
       - name: Browser system dependencies (browser cached)
         if: steps.pw-cache.outputs.cache-hit == 'true'
         run: bash scripts/ci/pw-install-deps.sh @ductura/app
