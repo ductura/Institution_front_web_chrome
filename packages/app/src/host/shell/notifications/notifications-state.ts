@@ -1,7 +1,7 @@
 import { formatDateTime, type NotificationEntry, type NotificationKind } from "@ductura/ui";
 
-import type { AnyInboxKind, InboxItem, InboxRead } from "./inbox";
-import { deadlineReminderLine, notificationKindText, submissionWithdrawnText } from "./text";
+import { WORK_EVENT_KINDS, type AnyInboxKind, type InboxItem, type InboxRead, type WorkEventKind } from "./inbox";
+import { deadlineReminderLine, notificationKindText, submissionWithdrawnText, teacherKindText, teacherLine } from "./text";
 
 /** "loading" until the first read is in, so the panel does not say "no notifications" before it knows. */
 export type NotificationsState = {
@@ -23,10 +23,12 @@ export function applyRead(state: NotificationsState, read: InboxRead): Notificat
  * The inbox routes read together: newest first. A failed main read is "unavailable" as before; a failed
  * questionnaire or mentorship read keeps the lines of that kind already known, so the bell does not forget them for a hiccup.
  */
-export function applyReads(state: NotificationsState, main: InboxRead, questionnaires: InboxRead, mentorship: InboxRead = { kind: "unavailable" }): NotificationsState {
+export function applyReads(state: NotificationsState, main: InboxRead, questionnaires: InboxRead, mentorship: InboxRead = { kind: "unavailable" }, workEvents: InboxRead = { kind: "unavailable" }): NotificationsState {
   if (main.kind !== "available") return { ...state, status: "unavailable" };
   const keep = (read: InboxRead, kind: AnyInboxKind) => (read.kind === "available" ? read.items : state.items.filter((n) => n.kind === kind));
-  const items = [...main.items, ...keep(questionnaires, "questionnaire_opened"), ...keep(mentorship, "mentorship_opened")]
+  // A teacher page that is refused (a student's session) or fails keeps what is known; for a student that is nothing.
+  const keepWork = workEvents.kind === "available" ? workEvents.items : state.items.filter((n) => (WORK_EVENT_KINDS as readonly string[]).includes(n.kind));
+  const items = [...main.items, ...keep(questionnaires, "questionnaire_opened"), ...keep(mentorship, "mentorship_opened"), ...keepWork]
     .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
   return { ...state, status: "ready", items };
 }
@@ -63,6 +65,7 @@ export const timeOf = (iso: string): string | undefined => (Number.isNaN(Date.pa
 export function textOf(item: InboxItem, deadlines?: Deadlines, withdrawn?: WithdrawnAssignments): string {
   // The line follows the latest state of the submission: a withdrawn one is not "recorded" any more.
   if (item.kind === "submission_recorded" && withdrawn?.has(item.targetId) === true) return submissionWithdrawnText;
+  if (item.kind in teacherKindText) return teacherLine(item.kind as WorkEventKind, item.studentName);
   const known = item.kind === "deadline_reminder" ? deadlines?.get(item.targetId) : undefined;
   if (known === undefined || Number.isNaN(Date.parse(known.dueAt))) return notificationKindText[item.kind];
   return deadlineReminderLine.replace("{title}", known.title).replace("{due}", zagreb(known.dueAt));
@@ -72,6 +75,13 @@ export function textOf(item: InboxItem, deadlines?: Deadlines, withdrawn?: Withd
 export const kindOf: Record<AnyInboxKind, NotificationKind> = {
   assignment_version: "assignment", deadline_reminder: "deadline", comment_posted: "comment", submission_recorded: "submission", course_handover: "course",
   questionnaire_opened: "questionnaire", mentorship_opened: "mentorship",
+  // The bell's own kinds are fixed by @ductura/ui (not this lane): a teacher's line takes the icon of its nearest kind and keeps its own text.
+  submission_received: "submission", revision_sent: "assignment", mentorship_requested: "mentorship",
+};
+
+/** The teacher's server kinds that share a bell kind (muted together, and only for a teacher). */
+export const teacherKindsOf: Partial<Record<NotificationKind, readonly WorkEventKind[]>> = {
+  submission: ["submission_received"], assignment: ["revision_sent"], mentorship: ["mentorship_requested"],
 };
 
 /** The server's muted kind of each of the bell's kinds (the bell's "assignment" is the server's assignment_version). */

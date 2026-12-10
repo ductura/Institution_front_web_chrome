@@ -1,0 +1,158 @@
+// NF-S-PRODULJ-WEB: the student asks for a longer deadline on the page of the course, the teacher approves it on the
+// inbox of the task, and the student then sees the answer and the new deadline. A request is "poslan" only after the
+// server's answer, a waiting one can be withdrawn, and the form has no violation (axe, WCAG 2.2 AA). The server is
+// faked and keeps the state the requests change; every person, course and id is invented.
+import AxeBuilder from "@axe-core/playwright";
+
+import { expect, test, type Page } from "./fixtures/test";
+
+const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d61";
+const A1 = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d71";
+const S1 = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d91";
+const TEACHER = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0da1";
+const REQ = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0db1";
+const EXT = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0dc1";
+const NAME = "Izmišljeni kolegij zahtjeva";
+const TITLE = "Izmišljeni esej";
+const DUE = "2099-12-15T22:59:00.000Z";
+const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
+
+type State = {
+  role: "student" | "teacher"; requests: Record<string, unknown>[]; dueAt: string; filed: unknown[]; withdrawn: string[]; refuseFiling: boolean;
+};
+
+async function server(page: Page): Promise<State> {
+  const state: State = { role: "student", requests: [], dueAt: DUE, filed: [], withdrawn: [], refuseFiling: false };
+  const course = () => ({
+    course: { courseId: COURSE, name: NAME, academicYear: "2026/2027", ects: null, semester: null, status: null, holder: null, hours: [],
+      links: { syllabus: null, merlin: null, studomat: null, examTerms: null }, source: null, retrievedAt: null },
+    assignments: [{ assignmentId: A1, title: TITLE, courseId: COURSE, courseName: NAME, opensAt: "2026-10-01T08:00:00.000Z", dueAt: state.dueAt, workState: "in_progress" }],
+    passingRules: null,
+  });
+  await page.route("**/api/v1/me", (route) => route.fulfill(json(state.role === "student"
+    ? { role: "student", displayName: "Iva Izmišljena", institution: { slug: "izm", displayName: "Izmišljeni fakultet" } }
+    : { role: "teacher", displayName: "Ana Izmišljena", institution: { slug: "izm", displayName: "Izmišljeni fakultet" } })));
+  await page.route("**/api/v1/student/assignments", (route) => route.fulfill(json({ courses: [] })));
+  await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill(json({ assignments: [] })));
+  await page.route("**/api/v1/student/assignment-submissions", (route) => route.fulfill(json({ assignments: [] })));
+  await page.route("**/api/v1/student/enrollments", (route) => route.fulfill(json({ enrollments: [{ courseId: COURSE, courseName: NAME, academicYear: "2026/2027", group: null, enrolledAt: "2026-10-01T08:00:00.000Z" }] })));
+  await page.route(`**/api/v1/student/courses/${COURSE}`, (route) => route.fulfill(json(course())));
+  for (const path of ["notifications/questionnaires", "notifications/mentorship-opened", "notifications"]) {
+    await page.route(`**/api/v1/${path}`, (route) => route.fulfill(json({ notifications: [], nextBefore: null })));
+  }
+  await page.route("**/api/v1/notifications/muted-kinds", (route) => route.fulfill(json({ kinds: [] })));
+
+  // The student's requests.
+  await page.route(`**/api/v1/student/assignments/${A1}/deadline-requests`, async (route) => {
+    if (route.request().method() === "GET") return route.fulfill(json({ requests: state.requests }));
+    const body = route.request().postDataJSON() as { kind: string; proposedAt: string; reason: string };
+    state.filed.push(body);
+    if (state.refuseFiling) return route.fulfill(json({ error: "invalid_input", code: "invalid_input", messageKey: "errors.invalid", status: 422, requestId: REQ }, 422));
+    const made = { id: REQ, kind: body.kind, proposedAt: body.proposedAt, reason: body.reason, state: "pending", response: null, createdAt: "2026-12-10T09:00:00.000Z", decidedAt: null };
+    state.requests = [made];
+    return route.fulfill(json({ request: made }, 201));
+  });
+  await page.route(`**/api/v1/student/assignments/${A1}/deadline-requests/${REQ}`, async (route) => {
+    state.withdrawn.push(REQ);
+    state.requests = state.requests.map((r) => ({ ...r, state: "withdrawn" }));
+    return route.fulfill(json({ request: state.requests[0] }));
+  });
+
+  // The teacher's side, as far as this flow needs it.
+  await page.route("**/api/v1/teacher/courses", (route) => route.fulfill(json({ courses: [{
+    id: COURSE, name: NAME, academicYear: "2026/2027", aiPolicy: "partially_allowed",
+    assignments: [{ id: A1, title: TITLE, workType: "seminar_paper", opensAt: "2026-10-01T06:00:00.000Z", dueAt: DUE, currentVersion: 1, enrolledStudents: 1 }],
+  }] })));
+  await page.route(`**/api/v1/courses/${COURSE}/team/view`, (route) => route.fulfill(json({ role: "holder", holderId: TEACHER, assistants: [], students: [], groups: [] })));
+  await page.route(`**/api/v1/teacher/assignments/${A1}/submissions`, (route) => route.fulfill(json({ submissions: [] })));
+  await page.route(`**/api/v1/teacher/assignments/${A1}/overview`, (route) => route.fulfill(json({ students: [{
+    studentId: S1, givenName: "Iva", familyName: "Izmišljenić", groupName: "Grupa 1", submitted: false, requestedMinute: null, afterDeadline: null, evidenceRecord: null }] })));
+  await page.route(`**/api/v1/teacher/courses/${COURSE}/students`, (route) => route.fulfill(json({ students: [
+    { studentId: S1, givenName: "Iva", familyName: "Izmišljenić", groupName: "Grupa 1", assignments: [{ assignmentId: A1, documentId: null, workState: "not_started" }] }] })));
+  await page.route(`**/api/v1/teacher/assignments/${A1}/deadline-extensions`, (route) => route.request().method() === "GET"
+    ? route.fulfill(json({ extensions: state.dueAt === DUE ? [] : [{ id: EXT, scope: "one", studentId: S1, previousDueAt: DUE, dueAt: state.dueAt, reasonId: "justified", createdBy: TEACHER, createdAt: "2026-12-10T10:00:00.000Z" }] }))
+    : route.fallback());
+  await page.route(`**/api/v1/teacher/assignments/${A1}/late-exceptions`, (route) => route.fulfill(json({ exceptions: [] })));
+  await page.route(`**/api/v1/teacher/assignments/${A1}/deadline-requests`, (route) => route.fulfill(json({ requests: state.requests.map((r) => ({
+    ...r, studentId: S1, decidedBy: null, recordId: null })) })));
+  await page.route(`**/api/v1/teacher/assignments/${A1}/deadline-requests/${REQ}/decision`, async (route) => {
+    const found = state.requests[0] as { proposedAt: string };
+    const decided = { ...found, state: "approved", response: "Dogovoreno.", decidedAt: "2026-12-10T10:00:00.000Z" };
+    state.requests = [decided];
+    state.dueAt = found.proposedAt;
+    return route.fulfill(json({ request: { ...decided, studentId: S1, decidedBy: TEACHER, recordId: EXT } }));
+  });
+  return state;
+}
+
+async function axe(page: Page, include: string) {
+  const results = await new AxeBuilder({ page }).include(include).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+  expect(results.violations.map((v) => v.id)).toEqual([]);
+}
+
+async function openCourse(page: Page) {
+  await page.goto(`/aplikacija/zadaci/kolegiji/${COURSE}`);
+  await page.getByRole("button", { name: `Zahtjev za produljenje roka: ${TITLE}` }).click();
+  return page.getByTestId("produljenje-panel");
+}
+
+async function fillForm(panel: ReturnType<Page["getByTestId"]>, due: string, reason: string) {
+  await panel.getByRole("button", { name: "Zatraži produljenje" }).click();
+  await panel.getByLabel("Predloženi rok").fill(due);
+  await panel.getByLabel("Razlog").fill(reason);
+}
+
+test("the student asks, the teacher approves, the student sees the answer and the new deadline", async ({ page }) => {
+  const state = await server(page);
+  const panel = await openCourse(page);
+  await expect(panel.getByRole("button", { name: "Zatraži produljenje" })).toBeVisible();
+  await fillForm(panel, "20. 12. 2099. 23:59", "Izmišljen razlog: bolest u obitelji.");
+  await axe(page, '[data-testid="produljenje-panel"]');
+  await panel.getByRole("button", { name: "Pošalji zahtjev" }).click();
+
+  await expect(panel.getByTestId("produljenje-poruka")).toContainText("Zahtjev je poslan.");
+  await expect(panel.getByTestId("produljenje-stanje")).toContainText("Zahtjev čeka odgovor nastavnika.");
+  expect(state.filed).toHaveLength(1);
+  expect(state.filed[0]).toMatchObject({ kind: "extension", reason: "Izmišljen razlog: bolest u obitelji." });
+
+  state.role = "teacher";
+  await page.goto(`/aplikacija/nastavnik/zadatak/${A1}/produljenje`);
+  const inbox = page.getByRole("region", { name: "Zahtjevi studenata" });
+  await inbox.getByLabel("Razlog odobrenja").selectOption("justified");
+  await inbox.getByRole("button", { name: "Odobri" }).click();
+  await expect(page.getByTestId("n13-request-note")).toContainText("Zahtjev je odobren.");
+
+  state.role = "student";
+  const again = await openCourse(page);
+  await expect(again.getByTestId("produljenje-stanje")).toContainText("Zahtjev je odobren.");
+  await expect(again.getByTestId("produljenje-stanje")).toContainText("Dogovoreno.");
+  // The new deadline is the one the student proposed (the day depends on the zone the browser runs in).
+  await expect(again.getByTestId("produljenje-stanje")).toContainText(/2[01]\. prosinca 2099\./);
+  await expect(page.getByText(/Rok 2[01]\. prosinca 2099\./).first()).toBeVisible();
+});
+
+test("a waiting request is withdrawn, and 'withdrawn' appears only after the server answered", async ({ page }) => {
+  const state = await server(page);
+  const panel = await openCourse(page);
+  await fillForm(panel, "20. 12. 2099. 23:59", "Izmišljen razlog.");
+  await panel.getByRole("button", { name: "Pošalji zahtjev" }).click();
+  await panel.getByRole("button", { name: "Povuci zahtjev" }).click();
+  await expect(panel.getByTestId("produljenje-poruka")).toContainText("Zahtjev je povučen.");
+  await expect(panel.getByRole("button", { name: "Zatraži produljenje" })).toBeVisible();
+  expect(state.withdrawn).toEqual([REQ]);
+});
+
+test("a refused request is not 'sent' and the form stays; a date before the deadline never leaves the page", async ({ page }) => {
+  const state = await server(page);
+  state.refuseFiling = true;
+  const panel = await openCourse(page);
+  await fillForm(panel, "10. 12. 2099. 12:00", "Izmišljen razlog.");
+  await panel.getByRole("button", { name: "Pošalji zahtjev" }).click();
+  await expect(panel.getByRole("alert")).toContainText("Predloženi rok mora biti nakon trenutačnog roka.");
+  expect(state.filed).toEqual([]);
+  await panel.getByLabel("Predloženi rok").fill("20. 12. 2099. 23:59");
+  await panel.getByRole("button", { name: "Pošalji zahtjev" }).click();
+  await expect(panel.getByTestId("produljenje-poruka")).toContainText("Poslužitelj nije prihvatio zahtjev.");
+  await expect(panel.getByTestId("produljenje-poruka")).not.toContainText("Zahtjev je poslan.");
+  await expect(panel.getByRole("button", { name: "Pošalji zahtjev" })).toBeVisible();
+});

@@ -116,6 +116,11 @@ type Probe = {
 };
 
 test.use({ viewport: { width: 1440, height: 900 } });
+// ZEL-WEB-LATENCIJA-STABILNO: the CI runner has four cores and three workers, so a test of another file (or of this one)
+// running at the same time took CPU from the measured page: the same code measured 11-17 ms one run and 20-28 ms the
+// next on the 30 000+ word chapter. The built-in `-exclusive-` lock starts each test of this file only when no other test
+// runs and starts no other test until it ends, so the gates measure the editor and not its neighbours. The limits stay.
+test.describe.configure({ lock: "-exclusive-" });
 
 /** Opens the long document with the caret at the end of the middle paragraph, after the open has settled. */
 async function openLongDocument(page: Page, commits: { at: number; length: number }[], paragraphs: number = PARAGRAPHS) {

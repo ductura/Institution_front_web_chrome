@@ -73,6 +73,7 @@ export const SCREENS: readonly Screen[] = [
   { name: "nastavnik: mentorstva", path: "/nastavnik/mentorstva", role: "teacher" },
   { name: "nastavnik: dnevnik prakse studenata", path: "/nastavnik/mentorstva/dnevnik-prakse", role: "teacher" },
   { name: "nastavnik: zbirni pregled", path: "/nastavnik/zbirni", role: "teacher" },
+  { name: "nastavnik: kalendar", path: "/nastavnik/kalendar", role: "teacher" },
   { name: "nastavnik: novi zadatak", path: "/nastavnik/zadatak/novi", role: "teacher" },
   { name: "nastavnik: nova verzija zadatka", path: `/nastavnik/zadatak/${A}/uredi`, role: "teacher" },
   { name: "nastavnik: timovi na zadatku", path: `/nastavnik/zadatak/${A}/timovi`, role: "teacher" },

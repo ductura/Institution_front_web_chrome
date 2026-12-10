@@ -1,0 +1,32 @@
+/** Teacher: "Kalendar" (NF-N-KAL-WEB). No colour or count of time carries a meaning here (PRODUCT §5.2, §6.4). */
+export const calendarText = {
+  title: "Kalendar",
+  lead: "Rokovi, etape, konzultacije i produljenja vaših kolegija i mentorstava na jednom mjestu.",
+  loading: "Učitavam kalendar…",
+  unavailable: "Kalendar trenutačno nije dostupan. Pokušajte ponovno.",
+  retry: "Pokušaj ponovno",
+  views: { label: "Prikaz", week: "Po tjednima", list: "Popis" },
+  nav: { label: "Razdoblje", previous: "Prethodno razdoblje", next: "Sljedeće razdoblje", today: "Ovaj tjedan" },
+  filters: {
+    label: "Filtri", course: "Kolegij", allCourses: "Svi kolegiji", noCourse: "Bez kolegija",
+    kind: "Vrsta", allKinds: "Sve vrste",
+  },
+  kinds: {
+    assignment_due: "Rok zadatka",
+    milestone_due: "Etapa zadatka",
+    extension: "Produljenje roka",
+    late_exception: "Iznimka kasne predaje",
+    consultation: "Konzultacije",
+    mentorship_due: "Rok mentoriranog rada",
+    mentorship_milestone: "Etapa mentoriranog rada",
+  },
+  states: { requested: "Zatraženo", countered: "Protuprijedlog", confirmed: "Potvrđeno" },
+  empty: "U ovom razdoblju nema stavki.",
+  emptyFiltered: "Nijedna stavka ne odgovara odabranim filtrima.",
+  weekOf: (from: string, to: string): string => `Tjedan ${from} do ${to}`,
+  listOf: (from: string, to: string): string => `Razdoblje ${from} do ${to}`,
+  at: (time: string): string => `u ${time}`,
+  open: (title: string): string => `Otvori: ${title}`,
+  itemsHeading: "Stavke",
+  resultCount: (n: number): string => (n === 1 ? "1 stavka" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? `${n} stavke` : `${n} stavki`),
+} as const;

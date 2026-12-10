@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import type { InboxItem } from "./inbox";
-import { applyArchive, applyMuted, applyMarked, applyRead, applyReads, entriesOf, INITIAL, textOf, unreadOf } from "./notifications-state";
+import { applyArchive, applyMuted, applyMarked, applyRead, applyReads, entriesOf, INITIAL, kindOf, textOf, unreadOf } from "./notifications-state";
+import { teacherKindText, teacherSettings } from "./text";
 
 const n = (id: string, readAt: string | null, kind: InboxItem["kind"] = "comment_posted"): InboxItem =>
-  ({ id, kind, targetId: "t" + id, createdAt: "2026-11-03T09:14:00.000Z", readAt, archivedAt: null, snoozedUntil: null, archivable: true });
+  ({ id, kind, targetId: "t" + id, createdAt: "2026-11-03T09:14:00.000Z", readAt, archivedAt: null, snoozedUntil: null, archivable: true, studentId: null, studentName: null });
 const page = (items: InboxItem[]) => ({ kind: "available" as const, items, nextBefore: null });
 
 describe("notifications state", () => {
@@ -51,7 +52,7 @@ describe("P-2 deadline reminder", () => {
 });
 
 describe("VIZ-OBAVIJESTI the two routes together", () => {
-  const q = (id: string, createdAt: string): InboxItem => ({ id, kind: "questionnaire_opened", targetId: "q" + id, createdAt, readAt: null, archivedAt: null, snoozedUntil: null, archivable: true });
+  const q = (id: string, createdAt: string): InboxItem => ({ id, kind: "questionnaire_opened", targetId: "q" + id, createdAt, readAt: null, archivedAt: null, snoozedUntil: null, archivable: true, studentId: null, studentName: null });
   it("merges newest first and gives the questionnaire its own icon and route", () => {
     const state = applyReads(INITIAL, page([n("1", null)]), page([q("2", "2026-11-04T09:00:00.000Z")]));
     expect(state.items.map((i) => i.id)).toEqual(["2", "1"]);
@@ -98,5 +99,32 @@ describe("submission_recorded follows the latest submission state", () => {
   it("applies in the bell's entries", () => {
     const [e] = entriesOf(applyRead(INITIAL, page([recorded])), () => "/x", undefined, new Set(["t1"]));
     expect(e!.text).toBe("Predaja je povučena");
+  });
+});
+
+describe("NF-N-OBAV-WEB: the teacher's lines in the state", () => {
+  const t = (id: string, kind: InboxItem["kind"], studentName: string | null = null): InboxItem => ({ ...n(id, null, kind), studentId: null, studentName });
+
+  it("names what happened, and a student only when the server returned the name", () => {
+    expect(textOf(t("1", "submission_received"))).toBe("Student je predao rad");
+    expect(textOf(t("2", "revision_sent"))).toBe("Stigla je dorada");
+    expect(textOf(t("3", "mentorship_requested"))).toBe("Novi zahtjev za mentorstvo");
+    expect(textOf(t("4", "revision_sent", "Izmišljeni Student"))).toBe("Stigla je dorada: Izmišljeni Student");
+  });
+  it("merges the teacher's page newest first, and keeps its lines when that page fails", () => {
+    const old = { ...t("1", "submission_received"), createdAt: "2026-11-03T08:00:00.000Z" };
+    const fresh = { ...t("2", "mentorship_requested"), createdAt: "2026-11-03T10:00:00.000Z" };
+    const main = { kind: "available" as const, items: [n("3", null)], nextBefore: null };
+    const none = { kind: "available" as const, items: [], nextBefore: null };
+    const first = applyReads(INITIAL, main, none, none, { kind: "available", items: [old, fresh], nextBefore: null });
+    expect(first.items.map((i) => i.id)).toEqual(["2", "3", "1"]);
+    expect(applyReads(first, main, none, none, { kind: "unavailable" }).items.map((i) => i.id)).toEqual(["2", "3", "1"]);
+  });
+  it("gives every teacher kind an icon and a text of its own", () => {
+    for (const kind of ["submission_received", "revision_sent", "mentorship_requested"] as const) expect(kindOf[kind]).toBeDefined();
+  });
+  it("keeps the teacher's wording clear of the forbidden terms of PRODUCT §5", () => {
+    const words = Object.values(teacherKindText).join(" ") + Object.values(teacherSettings.kinds).join(" ") + teacherSettings.hint;
+    expect(words).not.toMatch(/sumnj|plagij|kasni|AI|rizik|aktivn|brz|sporo|minut/i);
   });
 });
