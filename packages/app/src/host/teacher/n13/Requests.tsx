@@ -1,0 +1,86 @@
+"use client";
+
+import { useState } from "react";
+import { Button, Card, Select, TextArea } from "@ductura/ui";
+
+import type { DecisionDraft, DecisionOutcome } from "../../../../../../src/client/deadline-requests";
+import { momentHr } from "../n12/model";
+import { n13Messages as t } from "./messages.hr";
+import { kindText, openRequests, type RequestsRead } from "./requests";
+
+const text = t.requests;
+const REASONS = [
+  { value: "justified", label: t.reasons.justified },
+  { value: "technical", label: t.reasons.technical },
+  { value: "agreement", label: t.reasons.agreement },
+] as const;
+
+export type DecideRequest = (requestId: string, draft: DecisionDraft) => Promise<DecisionOutcome>;
+
+function RequestRow({ request, who, decide, disabled }: {
+  request: NonNullable<Exclude<RequestsRead, "unavailable">>[number]; who: string; decide: DecideRequest; disabled: boolean;
+}) {
+  const [reasonId, setReasonId] = useState("");
+  const [response, setResponse] = useState("");
+  const [busy, setBusy] = useState<"approve" | "decline" | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const tooLong = response.trim().length > 500;
+
+  async function send(decision: "approve" | "decline") {
+    if (busy !== null || disabled) return;
+    if (tooLong) return setProblem(text.tooLong);
+    if (decision === "approve" && reasonId === "") return setProblem(text.needReason);
+    setProblem(null);
+    setBusy(decision);
+    try {
+      await decide(request.id, decision === "approve" ? { decision, reasonId, response } : { decision, response });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <li data-testid="n13-request">
+      <Card level={3} title={`${who}, ${kindText(request)}`}>
+        <p className="meta">{`${text.proposed} ${momentHr(request.proposedAt)}, ${text.askedAt} ${momentHr(request.createdAt)}`}</p>
+        <div role="group" aria-label={text.decideRow(who)}>
+          <p className="meta">{text.reasonOf}: {request.reason}</p>
+          <p className="meta">{text.proposedHint}</p>
+          <Select label={text.approveReason} placeholder={text.approveReasonPlaceholder} value={reasonId} options={REASONS.map((r) => ({ ...r }))}
+            onChange={(e) => setReasonId(e.target.value)} />
+          <TextArea label={text.response} hint={text.responseHint} value={response} rows={2} onChange={(e) => setResponse(e.target.value)} />
+          {problem !== null && <p className="note" role="alert">{problem}</p>}
+          <div className="sb-acts">
+            <Button onClick={() => void send("approve")} busy={busy === "approve"}>{busy === "approve" ? text.deciding : text.approve}</Button>
+            <Button tone="secondary" onClick={() => void send("decline")} busy={busy === "decline"}>{busy === "decline" ? text.deciding : text.decline}</Button>
+          </div>
+        </div>
+      </Card>
+    </li>
+  );
+}
+
+/** The open requests of the assignment; a failed read says so with a button, never "Nema otvorenih zahtjeva". */
+export function RequestsInbox({ read, nameOf, decide, onRetry, disabled }: {
+  read: RequestsRead; nameOf: (studentId: string) => string; decide: DecideRequest; onRetry: () => void; disabled: boolean;
+}) {
+  const open = read === null || read === "unavailable" ? [] : openRequests(read);
+  return (
+    <Card level={2} title={text.title}>
+      <p className="note">{text.lead}</p>
+      {read === null ? <p className="note" role="status">{text.loading}</p> : read === "unavailable" ? (
+        <>
+          <p className="note" role="alert">{text.unavailable}</p>
+          <div className="sb-acts"><Button tone="secondary" onClick={onRetry}>{t.retry}</Button></div>
+        </>
+      ) : open.length === 0 ? <p className="note" data-testid="n13-requests-empty">{text.empty}</p> : (
+        <>
+          <p className="meta" data-testid="n13-requests-count">{text.open(open.length)}</p>
+          <ul className="list" aria-label={text.title}>
+            {open.map((r) => <RequestRow key={r.id} request={r} who={nameOf(r.studentId)} decide={decide} disabled={disabled} />)}
+          </ul>
+        </>
+      )}
+    </Card>
+  );
+}

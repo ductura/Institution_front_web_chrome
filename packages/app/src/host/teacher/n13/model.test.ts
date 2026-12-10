@@ -7,8 +7,8 @@ const draft = { scope: "all", studentId: "", dueAt: "2026-11-15T22:59:00.000Z", 
 
 describe("N-13 model", () => {
   it("leads with task, course and the deadline in Zagreb time", () => {
-    expect(leadText(FAKE_DATA.context)).toBe("Zadatak „Lokalni mediji i izborna kampanja”, Kolegij A, rok 8. 11. 2026. u 23:59. Produljenje pokrećete samo Vi; student ga ne traži kroz Ducturu.");
-    expect(leadText({ task: null, course: null, dueAt: null })).toBe("Produljenje pokrećete samo Vi; student ga ne traži kroz Ducturu.");
+    expect(leadText(FAKE_DATA.context)).toBe("Zadatak „Lokalni mediji i izborna kampanja”, Kolegij A, rok 8. 11. 2026. u 23:59. Produljenje bilježite Vi, a student ga može i zatražiti; takve zahtjeve ovdje odobravate ili odbijate.");
+    expect(leadText({ task: null, course: null, dueAt: null })).toBe("Produljenje bilježite Vi, a student ga može i zatražiti; takve zahtjeve ovdje odobravate ili odbijate.");
   });
   it("offers the reason for all only for all students", () => {
     expect(reasonOptions("one").map((o) => o.value)).toEqual(["justified", "technical", "agreement"]);

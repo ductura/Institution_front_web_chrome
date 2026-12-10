@@ -1,6 +1,7 @@
 import type { ExerciseRubricDefaults } from "../host/exercise-rubric/publication";
 import type { publishedExerciseRubricHr } from "../host/student/rubric/messages.hr";
 import type { exercisePublicationHr } from "../host/teacher/work/rubric/messages.hr";
+import type { InterviewSuggestMessages } from "../host/teacher/interview/suggest-messages";
 import type { ProfileMessages } from "./messages.hr";
 
 /**
@@ -242,3 +243,28 @@ export const exerciseRubricDefaultsEn = {
   },
   assessments: { 0: "Needs work", 1: "Good", 2: "Very good" },
 } satisfies ExerciseRubricDefaults;
+
+/** "Suggest questions for the conversation" (PROC-RAZGOVOR-WEB): same keys as `interviewSuggestHr`. */
+export const interviewSuggestEn: InterviewSuggestMessages = {
+  title: "Suggested questions",
+  suggest: "Suggest questions for the conversation",
+  suggesting: "Looking for suggestions…",
+  intro: "The Assistant (AI) can suggest questions for a short conversation about the work's arguments, sources and method. Nothing is stored on the server until you save a question.",
+  tag: "Suggestion from the Assistant (AI)",
+  unreliable: "A suggestion is unreliable: the questions may be wrong or beside the point of the work. Read them and edit them before you save.",
+  truncated: "The work is long, so the suggestion was made from its beginning.",
+  revision: (n: number): string => `The suggestion was made from submitted version ${n}.`,
+  itemLabel: (n: number): string => `Suggestion ${n}`,
+  save: "Save question",
+  discard: "Discard suggestion",
+  discardAll: "Discard all suggestions",
+  empty: "Write the question before you save it.",
+  tooLong: "The question is too long. Shorten it.",
+  none: "There are no suggestions.",
+  saved: "The question is saved on the server.",
+  conflict: "A suggestion is not possible now: the work is not submitted or the institution's limit has been reached.",
+  rejected: "The server did not accept the request.",
+  notFound: "The work was not found.",
+  failed: "The suggestion is not available right now. Try again or add a question yourself.",
+  saveFailed: "The question was not saved on the server. Try again.",
+};

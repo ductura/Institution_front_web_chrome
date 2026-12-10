@@ -5,8 +5,11 @@
 // the text. It is drawn from the one chapter projection (createTocStore), so
 // its numbers are those of the left panel and the export; a line jumps to its
 // heading. It is not part of the text: nothing here edits the work.
-import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Mapping } from "@tiptap/pm/transform";
+import type { Transaction } from "@tiptap/pm/state";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
+import { changesPlainTextOnly } from "../../../../../editor-core/src/editor/text-only-edit";
 import { createTocStore, EMPTY_TOC, goToHeading, type TocEditor } from "../../../../../editor-core/src/outline/index.ts";
 
 import { PageBand } from "../paged/PageBand";
@@ -54,23 +57,41 @@ function samePrikazi(a: SheetTocPrikazi, b: SheetTocPrikazi): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
-/** The tables and figures of the editor's text, read again after every change. */
-function usePrikazi(editor: TocEditor | null): SheetTocPrikazi {
+/** How long typing must pause before the list reads the text again for the new places of its tables and figures. */
+export const PRIKAZI_IDLE_MS = 300;
+
+/**
+ * The tables and figures of the editor's text. A change of structure (a table, figure or listing added, removed or
+ * retitled) reads the text at once. Typing plain text cannot change them, only move them, so a keystroke does not walk
+ * the whole text (ZEL-WEB-EDITOR-LATENCIJA): their places are mapped through the typing until it pauses, then read anew.
+ */
+function usePrikazi(editor: TocEditor | null): { prikazi: SheetTocPrikazi; placeOf: (pos: number) => number } {
   const [prikazi, setPrikazi] = useState<SheetTocPrikazi>(NO_PRIKAZI);
+  const typedSince = useRef(new Mapping());
   useEffect(() => {
+    typedSince.current = new Mapping();
     if (!editor || editor.isDestroyed) { setPrikazi(NO_PRIKAZI); return; }
+    let pending: ReturnType<typeof setTimeout> | undefined;
     const read = () => {
+      if (pending !== undefined) { clearTimeout(pending); pending = undefined; }
       if (editor.isDestroyed) return;
+      typedSince.current = new Mapping();
       const next = sheetPrikazi(editor.state.doc as unknown as PrikazDoc);
       setPrikazi((old) => (samePrikazi(old, next) ? old : next));
     };
     // Only a change of the text can change the tables and figures; a move of the caret does not.
-    const onTransaction = ({ transaction }: { transaction: { docChanged: boolean } }) => { if (transaction.docChanged) read(); };
+    const onTransaction = ({ transaction }: { transaction: Transaction }) => {
+      if (!transaction.docChanged) return;
+      if (!changesPlainTextOnly(transaction)) { read(); return; }
+      typedSince.current.appendMapping(transaction.mapping);
+      if (pending !== undefined) clearTimeout(pending);
+      pending = setTimeout(read, PRIKAZI_IDLE_MS);
+    };
     read();
     editor.on("transaction", onTransaction);
-    return () => { editor.off("transaction", onTransaction); };
+    return () => { editor.off("transaction", onTransaction); if (pending !== undefined) clearTimeout(pending); };
   }, [editor]);
-  return prikazi;
+  return { prikazi, placeOf: (pos) => typedSince.current.map(pos) };
 }
 
 /** The page a place in the text is on, as the paged sheet numbers its feet; null when the sheet is not paged. */
@@ -203,12 +224,12 @@ export function SheetToc({ editor, scope, documentId }: { editor: TocEditor | nu
   const on = useSyncExternalStore(subscribeSheetToc, () => readSheetToc(key), () => false);
   const store = useMemo(() => createTocStore(on ? editor : null), [editor, on]);
   const toc = useSyncExternalStore(store.subscribe, store.getSnapshot, () => EMPTY_TOC);
-  const prikazi = usePrikazi(on ? editor : null);
+  const { prikazi, placeOf } = usePrikazi(on ? editor : null);
   const { pageOf, headings } = usePages(on ? editor : null);
   if (!on) return null;
   const jump = (pos: number) => {
     if (!editor || editor.isDestroyed) return;
-    editor.chain().setNodeSelection(Math.min(pos, editor.state.doc.content.size)).scrollIntoView().focus().run();
+    editor.chain().setNodeSelection(Math.min(placeOf(pos), editor.state.doc.content.size)).scrollIntoView().focus().run();
   };
   return <SheetTocBox lines={toc.entries} prikazi={prikazi} onJump={jump} pageOf={pageOf} headingAt={(k) => headings.get(k)}
     onSelect={(heading) => { if (editor) goToHeading(editor, heading); }} />;
