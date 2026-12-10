@@ -45,7 +45,7 @@ test('NF-A-PRIJEDLOZI-ROKOVA-WEB: administrator potvrđuje jedan prijedlog roka,
   const card = page.locator('[data-exam-term-proposals]');
   await expect(card.getByText(keep)).toBeVisible();
   await expect(card.getByText(drop)).toBeVisible();
-  await expect(card.getByText(sha('a'))).toBeVisible();
+  await expect(card.getByText(sha('a').match(/.{8}/g)!.join(' '))).toBeVisible();
   await axe(page);
 
   await card.getByRole('button', { name: t.confirmAria(keep) }).click();

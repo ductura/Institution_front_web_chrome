@@ -10,7 +10,7 @@ import { rangeText } from "../../editor/left/faculty-exam-terms";
 import { useHost } from "../../context";
 import { KIND_LABEL, type TermsCall } from "./model";
 import { proposalMessages as t } from "./messages.hr";
-import { confirmProposal, readProposals, rejectProposal, shortHash, type Decision, type Proposal, type ProposalList } from "./proposals";
+import { confirmProposal, readProposals, rejectProposal, groupedHash, hostOf, type Decision, type Proposal, type ProposalList } from "./proposals";
 
 const realCall = () => createApi() as unknown as TermsCall;
 const said = (d: Exclude<Decision, { kind: "done" }>) => (d.kind === "gone" ? t.gone : d.kind === "conflict" ? t.conflict : d.kind === "denied" ? t.denied : d.kind === "signedOut" ? t.signedOut : t.failed);
@@ -64,8 +64,8 @@ export function ExamTermProposals({ call = realCall }: { call?: () => TermsCall 
                 <dt>{t.period}</dt><dd>{rangeText(p.startsOn, p.endsOn, "hr")}</dd>
                 {p.partOf !== null && <><dt>{t.partOf}</dt><dd>{p.partOf.name}</dd></>}
                 {p.scopeNote !== null && <><dt>{t.scope}</dt><dd>{p.scopeNote}</dd></>}
-                <dt>{t.source}</dt><dd><a href={p.sourceUrl} rel="noopener noreferrer" target="_blank">{p.sourceUrl}</a></dd>
-                <dt>{t.sha}</dt><dd><code title={p.sourceSha256}>{p.sourceSha256}</code></dd>
+                <dt>{t.source}</dt><dd><a href={p.sourceUrl} title={p.sourceUrl} rel="noopener noreferrer" target="_blank">{hostOf(p.sourceUrl)}</a></dd>
+                <dt>{t.sha}</dt><dd><code title={p.sourceSha256}>{groupedHash(p.sourceSha256)}</code></dd>
                 <dt>{t.tool}</dt><dd>{p.tool}</dd>
               </dl>
               <Button disabled={busy !== null} aria-label={t.confirmAria(p.name)} onClick={() => void decide(p, confirmProposal, t.confirmed(p.name))}>{t.confirm}</Button>

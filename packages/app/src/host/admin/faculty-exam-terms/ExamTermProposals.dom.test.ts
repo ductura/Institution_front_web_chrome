@@ -85,7 +85,7 @@ describe("Prijedlozi ispitnih rokova: stanja", () => {
     expect(text()).toContain("25. 1.–5. 2. 2027.");
     expect(text()).toContain("Redovni rok");
     expect(host!.querySelector("a")?.getAttribute("href")).toBe("https://izmisljeni-fakultet.example.invalid/ispiti");
-    expect(host!.querySelector("code")?.textContent).toBe("a".repeat(64));
+    expect(host!.querySelector("code")?.textContent).toBe(Array(8).fill("aaaaaaaa").join(" "));
   });
 });
 

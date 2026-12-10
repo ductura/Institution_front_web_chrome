@@ -74,5 +74,8 @@ export async function rejectProposal(call: TermsCall, proposalId: string): Promi
   }
 }
 
-/** The first 12 hex characters, grouped by four, for the line; the whole value stays selectable on the page. */
-export const shortHash = (sha: string): string => (sha.slice(0, 12).match(/.{4}/g) ?? []).join(" ");
+/** The whole hash in eight groups of eight, so it breaks into lines at 320 px (WCAG 1.4.10) without losing a character. */
+export const groupedHash = (sha: string): string => (sha.match(/.{8}/g) ?? []).join(" ");
+
+/** The source's host for the link text; the full address stays in the link and its title. */
+export const hostOf = (url: string): string => { try { return new URL(url).host; } catch { return url; } };

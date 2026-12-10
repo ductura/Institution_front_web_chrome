@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { TermsCall } from "./model";
-import { confirmProposal, parseProposal, readProposals, rejectProposal, shortHash } from "./proposals";
+import { hostOf, confirmProposal, parseProposal, readProposals, rejectProposal, groupedHash } from "./proposals";
 
 import { proposal } from "./proposals.fixture";
 const answer = (status: number, body: unknown = {}): TermsCall => async () => (status < 400 ? { ok: true, status, body } : { ok: false, status, code: "x" });
@@ -14,8 +14,10 @@ describe("NF-A-PRIJEDLOZI-ROKOVA-WEB: parsing", () => {
   it.each([
     [{ proposalId: "nije-uuid" }], [{ sourceSha256: "abc" }], [{ kind: "drugo" }], [{ startsOn: "2027-02-30" }], [{ sourceUrl: "http://nije-https.example.invalid" }], [{ name: "" }], [{ parent: { name: "x" } }],
   ])("refuses %j", (over) => expect(parseProposal(proposal(over))).toBeNull());
-  it("shortens the hash in groups of four", () => expect(shortHash("0123456789abcdef".repeat(4))).toBe("0123 4567 89ab"));
-});
+  it("groups the whole hash in eight and shows the source host", () => {
+    expect(groupedHash("0123456789abcdef".repeat(4))).toBe(Array.from({ length: 8 }, (_, i) => (i % 2 === 0 ? "01234567" : "89abcdef")).join(" "));
+    expect(hostOf("https://izmisljeni-fakultet.example.invalid/ispiti")).toBe("izmisljeni-fakultet.example.invalid");
+  });
 
 describe("NF-A-PRIJEDLOZI-ROKOVA-WEB: reading", () => {
   it("tells empty, denied, signed out and unavailable apart; an error is never an empty list", async () => {
