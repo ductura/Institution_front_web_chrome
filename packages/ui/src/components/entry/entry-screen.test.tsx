@@ -28,10 +28,12 @@ describe("entry screen (DIZ-ULAZ-D)", () => {
     expect(html.match(/<svg/g)).toHaveLength(2);
   });
 
-  it("ready, it keeps the status for its last moment", () => {
+  it("ready, it only fades: hidden from assistive technology and no second status", () => {
     const html = render("spremno");
     expect(html).toContain('data-ulaz="spremno"');
-    expect(html).toContain('role="status"');
+    expect(html).toContain('aria-hidden="true"');
+    expect(html).not.toContain('role="status"');
+    expect(html).not.toContain("aria-label=");
   });
 
   it("stopped, it has one h1, the note and the reason, and is no status", () => {
