@@ -2,6 +2,7 @@
 // Test helpers (*.fixture.ts) and tests stay out. block-marker and text-block
 // both define markerRemoval and markerToBlock; those stay internal.
 export * from "./arrow-collapse";
+export { LongChapterWindow } from "./long-chapter-window";
 export { blockMarkerRule } from "./block-marker";
 export * from "./bullet-item";
 export * from "./capture";

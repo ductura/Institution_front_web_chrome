@@ -2,12 +2,13 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { Schema } from "@tiptap/pm/model";
 import { EditorState, Plugin, TextSelection } from "@tiptap/pm/state";
+import { ReplaceStep } from "@tiptap/pm/transform";
 import { DecorationSet } from "@tiptap/pm/view";
 
 import { SpellingController } from "./controller";
 import { createSpeller, loadHrSpeller } from "./engine";
 import { goToNext, menuState, toggleSpelling } from "./commands";
-import { computeHits, hitAt, nextHit, replaceHit, selectHit, spellingKey } from "./plugin";
+import { computeHits, hitAt, nextHit, replaceHit, selectHit, spellingKey, spellingPlugin } from "./plugin";
 import { readSpelling, readWorkIgnored, writeSpelling, writeWorkIgnored } from "./store";
 import { scanBlock, type Speller } from "./words";
 
@@ -192,5 +193,63 @@ describe("goToNext", () => {
     const c = controller();
     c.setEnabled(false);
     expect(goToNext({} as never, c)).toBe("Pravopis nije uključen.");
+  });
+});
+
+describe("the plugin rescans only the blocks an edit touched (ED-DJELOMICNO-CRTANJE)", () => {
+  /** The state of the plugin after each edit must equal the full scan of the new document: hits and decorations. */
+  function check(state: EditorState, c: SpellingController): void {
+    const ps = spellingKey.getState(state)!;
+    const full = computeHits(state.doc, c, true);
+    expect(ps.hits.map((h) => [h.pos, h.word])).toEqual(full.map((h) => [h.pos, h.word]));
+    expect(ps.set.find().map((d) => [d.from, d.to]).sort((a, b) => a[0]! - b[0]!)).toEqual(full.map((h) => [h.pos, h.pos + h.word.length]));
+  }
+
+  it("equals the full scan after typing, deleting, splitting, joining, marking and a pasted block", () => {
+    const c = controller();
+    const blocks = Array.from({ length: 30 }, (_, i) => para(`rad bxd${i} dobar cyd`));
+    let state = EditorState.create({
+      doc: doc(...blocks, schema.node("codeBlock", null, [schema.text("qqq")]), para("rad ", schema.node("cite"), " dzd")),
+      schema, plugins: [spellingPlugin(c, () => true)],
+    });
+    check(state, c);
+    const at = (n: number) => 1 + blocks.slice(0, n).reduce((sum, b) => sum + b.nodeSize, 0);
+    const steps: ((s: EditorState) => ReturnType<EditorState["tr"]["insertText"]>)[] = [
+      (s) => s.tr.insertText("x", at(10) + 3),
+      (s) => s.tr.insertText("rad ", at(4) + 2),
+      (s) => s.tr.delete(at(7) + 1, at(7) + 4),
+      (s) => s.tr.split(at(12) + 5),
+      (s) => s.tr.join(at(20)),
+      (s) => s.tr.addMark(at(3) + 1, at(3) + 6, schema.marks.lang!.create()),
+      (s) => s.tr.removeMark(at(3) + 1, at(3) + 6, schema.marks.lang!),
+      (s) => s.tr.replaceWith(at(15), at(15), [para("zzzz rad"), para("qwq")]),
+      (s) => s.tr.delete(at(1), at(3)),
+      (s) => s.tr.insertText("Q", 1),
+    ];
+    for (const make of steps) {
+      state = state.apply(make(state));
+      check(state, c);
+    }
+  });
+
+  it("scans the touched blocks only", () => {
+    const c = controller();
+    let scanned = 0;
+    const real = c.speller!;
+    c.speller = { correct: (w) => { scanned++; return real.correct(w); }, suggest: (w) => real.suggest(w) };
+    const state = EditorState.create({ doc: doc(...Array.from({ length: 50 }, () => para("rad bxd dobar"))), schema, plugins: [spellingPlugin(c, () => true)] });
+    const before = scanned;
+    expect(before).toBeGreaterThan(0);
+    const next = state.apply(state.tr.insertText("x", 3));
+    expect(scanned - before).toBeLessThanOrEqual(before / 50 + 1);
+    expect(spellingKey.getState(next)!.hits.length).toBe(51); // the typed x also breaks "rad"
+  });
+
+  it("takes the full scan for a step that is neither a replace nor a mark", () => {
+    const c = controller();
+    const state = EditorState.create({ doc: doc(para("rad bxd")), schema, plugins: [spellingPlugin(c, () => true)] });
+    const tr = state.tr.setNodeMarkup(0, schema.nodes.paragraph);
+    expect(tr.steps[0]).not.toBeInstanceOf(ReplaceStep);
+    check(state.apply(tr), c);
   });
 });
