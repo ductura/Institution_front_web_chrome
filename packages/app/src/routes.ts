@@ -34,8 +34,9 @@ import { facultySettingsMessages } from "./host/admin/faculty-settings/messages.
 import { courseOpeningsMessages } from "./host/admin/course-openings/messages.hr";
 import { myRightsMessages } from "./host/public/my-rights/messages.hr";
 import { pilotMetricsMessages } from "./host/operator/pilot-metrics/messages.hr";
-import { LIVE_SESSIONS, movedFromOperator, OPERATOR_GUIDE, OPERATOR_TOOLS, PROBLEM_REPORTS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, SYSTEM_TOPOLOGY } from "./host/operator/paths";
+import { LIVE_SESSIONS, movedFromOperator, OPERATOR_GUIDE, OPERATOR_SETTINGS, OPERATOR_TOOLS, PROBLEM_REPORTS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, SYSTEM_TOPOLOGY } from "./host/operator/paths";
 import { toolsMessages } from "./host/operator/tools/messages.hr";
+import { operatorSettingsMessages } from "./host/operator/settings/messages.hr";
 import { guideMessages } from "./host/operator/guide/messages.hr";
 import { topologyMessages } from "./host/operator/topology/messages.hr";
 import { liveSessionsMessages } from "./host/operator/sessions-live/messages.hr";
@@ -130,7 +131,7 @@ export type Page = {
 
 /** NF-7 OA-1: the operator's own page, the pilot's aggregate measures; the operator's home. */
 export const OPERATOR_HOME = "/operater/mjerila-pilota";
-export { ACTION_LOG, INSTITUTION_BRANDING, LIVE_SESSIONS, MOVED_FROM_OPERATOR, OPERATOR_GUIDE, OPERATOR_TOOLS, PROBLEM_REPORTS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, SYSTEM_TOPOLOGY } from "./host/operator/paths";
+export { ACTION_LOG, INSTITUTION_BRANDING, LIVE_SESSIONS, MOVED_FROM_OPERATOR, OPERATOR_GUIDE, OPERATOR_SETTINGS, OPERATOR_TOOLS, PROBLEM_REPORTS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, SYSTEM_TOPOLOGY } from "./host/operator/paths";
 /**
  * QA-ADMIN-VIDI-OPERATER (Toma/Daniel 10. 12.): the account kinds that open the pages under /operater. The
  * faculty's administrator has everything the operator has (plus personal data and the roles, on their own
@@ -278,6 +279,9 @@ export const PAGES: readonly Page[] = [
   { path: LIVE_SESSIONS, label: liveSessionsMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: LIVE_SESSIONS },
   // MI-ALATI-WEB: the audited tools; the faculty's administrator has all the network engineer has (Daniel 10. 12.), the server decides each run.
   { path: OPERATOR_TOOLS, label: toolsMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: OPERATOR_TOOLS },
+  // MI-POSTAVKE: the network engineer's settings in one place, open to the faculty's administrator as well (Daniel 10. 12.:
+  // the administrator has everything the network engineer has); the server decides each level (404 when not theirs).
+  { path: OPERATOR_SETTINGS, label: operatorSettingsMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: OPERATOR_SETTINGS },
   // MI-UPUTE: the network engineer's handbook, static text.
   { path: OPERATOR_GUIDE, label: guideMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: OPERATOR_GUIDE },
   // DAN-1520: the public home page after the owner's concept; public, it is the way in.
