@@ -1,0 +1,13 @@
+/* ED-DJELOMICNO-CRTANJE: a long chapter (200+ blocks) carries data-long-chapter on the editor root
+   (packages/editor-core long-chapter-window.ts). A paragraph far from the screen is an empty box of the height it had
+   when it was last drawn, so the page keeps its length, the page gaps keep their places and the browser lays out only the
+   blocks on and near the screen and the block with the caret. The box holds no text: find-in-page of the browser finds
+   only the text that is drawn, and a screen reader gets the first words as its name (aria-label). Printing draws everything
+   (the window opens on `beforeprint`). There is no content-visibility here: its remembered height would be the estimate of a
+   block that was never drawn, and the placeholder would take that height. */
+.editor-surface .ProseMirror .long-chapter-placeholder {
+  display: block;
+  box-sizing: border-box;
+  pointer-events: none;
+  user-select: none;
+}
