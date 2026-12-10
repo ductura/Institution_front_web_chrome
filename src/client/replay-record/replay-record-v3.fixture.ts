@@ -45,7 +45,7 @@ export async function buildRecordV3(plans: V3Edit[][]) {
     for (const edit of events) {
       const tr = edit(state);
       state = state.apply(tr);
-      recorder.record(changeOf([tr], "editor", at));
+      recorder.record(changeOf([tr], (edit as { source?: "paste" }).source ?? "editor", at));
       at += 1_000;
       recorder.close();
     }
@@ -75,3 +75,6 @@ export const citeAndFootnote: V3Edit = (state) =>
     .insert(2, v3Schema.nodes.footnote!.create({ text: "Izmišljena bilješka." }));
 
 export const typeAt = (pos: number, value: string): V3Edit => (state) => state.tr.insertText(value, pos);
+
+/** The same insertion recorded as a paste (ED-REPRODUKCIJA-VIDEO). */
+export const pasteAt = (pos: number, value: string): V3Edit => Object.assign(typeAt(pos, value), { source: "paste" as const });
