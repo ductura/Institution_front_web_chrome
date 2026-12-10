@@ -99,7 +99,7 @@ export function WorkMilestones({ documentId, call, onSessionEnd }: { documentId:
                 </>
               ) : null}
               <Button tone="quiet" aria-label={t.changeFor(row.title)} onClick={() => setEditing(row)}>{t.change}</Button>
-              <StageVersions milestoneId={row.id} stage={row.title} />
+              <StageVersions milestoneId={row.id} stage={row.title} level={4} />
             </li>
           ))}
         </ul>

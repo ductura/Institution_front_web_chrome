@@ -49,10 +49,10 @@ describe("StageVersions", () => {
   });
   afterEach(() => { act(() => root?.unmount()); document.body.innerHTML = ""; });
   const settle = async () => { for (let i = 0; i < 10; i += 1) await act(async () => { await Promise.resolve(); }); };
-  const mount = async (call: Call, student: boolean) => {
+  const mount = async (call: Call, student: boolean, level?: 4 | 5) => {
     const host = document.body.appendChild(document.createElement("main"));
     root = createRoot(host);
-    act(() => root!.render(h(WorkVersions, { documentId: W, call, student, children: h("ul", null, h("li", null, h(StageVersions, { milestoneId: M1, stage: "Nacrt" }))) })));
+    act(() => root!.render(h(WorkVersions, { documentId: W, call, student, children: h("ul", null, h("li", null, h(StageVersions, { milestoneId: M1, stage: "Nacrt", level }))) })));
     await settle();
     return host;
   };
@@ -80,6 +80,14 @@ describe("StageVersions", () => {
     expect(button("Pošalji na pregled")).toBeUndefined();
     expect(call.mock.calls.map((c) => c[0])).toEqual(["work.milestone-versions.get"]);
     await clean(host);
+  });
+
+  it("its headings sit one level below the stage's heading: h5 under the student's h4, h4 under the teacher's h3", async () => {
+    const list = [version(V2, "2026-12-08T10:15:00.000Z"), version(V1, "2026-12-07T09:00:00.000Z")];
+    const tags = (host: HTMLElement) => [...host.querySelectorAll("h2, h3, h4, h5, h6")].map((e) => e.tagName);
+    expect(tags(await mount(server(list), true))).toEqual(["H5", "H5"]);
+    act(() => root?.unmount()); document.body.innerHTML = "";
+    expect(tags(await mount(server(list), false, 4))).toEqual(["H4", "H4"]);
   });
 
   it("an empty list says so, in the student's and the teacher's words", async () => {

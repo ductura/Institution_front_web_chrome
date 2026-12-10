@@ -24,7 +24,7 @@ type Shared = {
   readonly student: boolean;
   readonly read: VersionsRead | null;
   readonly reload: () => void;
-  readonly signOut: () => void;
+  readonly sessionEnded: () => void;
 };
 
 const Versions = createContext<Shared | null>(null);
@@ -64,8 +64,8 @@ export function WorkVersions({ documentId, call: given, student, onSessionEnd, c
   }, [call, documentId, attempt]);
   useEffect(() => { if (read?.kind === "signedOut") onSessionEnd?.(); }, [read, onSessionEnd]);
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
-  const signOut = useCallback(() => setRead({ kind: "signedOut" }), []);
-  return <Versions.Provider value={{ documentId, call, student, read, reload, signOut }}>{children}</Versions.Provider>;
+  const sessionEnded = useCallback(() => setRead({ kind: "signedOut" }), []);
+  return <Versions.Provider value={{ documentId, call, student, read, reload, sessionEnded }}>{children}</Versions.Provider>;
 }
 
 function Upload({ shared, milestoneId, stage, onNotice }: {
@@ -86,7 +86,7 @@ function Upload({ shared, milestoneId, stage, onNotice }: {
     setBusy(false);
     if (result.kind === "preview") { setPreview(result.preview); return; }
     onNotice(result.kind);
-    if (result.kind === "signedOut") shared.signOut();
+    if (result.kind === "signedOut") shared.sessionEnded();
   };
   const confirm = async () => {
     if (preview === null || confirming) return;
@@ -95,7 +95,7 @@ function Upload({ shared, milestoneId, stage, onNotice }: {
     setConfirming(false);
     setPreview(null);
     onNotice(result.kind === "done" ? "confirmed" : result.kind);
-    if (result.kind === "signedOut") shared.signOut();
+    if (result.kind === "signedOut") shared.sessionEnded();
     else shared.reload();
   };
 
@@ -125,7 +125,7 @@ function Upload({ shared, milestoneId, stage, onNotice }: {
   );
 }
 
-function Compare({ shared, versions }: { shared: Shared; versions: readonly StageVersion[] }) {
+function Compare({ shared, versions, Heading }: { shared: Shared; versions: readonly StageVersion[]; Heading: HeadingTag }) {
   const t = useLocale().app.stageVersions;
   const [from, setFrom] = useState(versions[1]?.versionId ?? "");
   const [to, setTo] = useState(versions[0]?.versionId ?? "");
@@ -140,13 +140,13 @@ function Compare({ shared, versions }: { shared: Shared; versions: readonly Stag
     const read = await compareVersions(shared.call, shared.documentId, from, to);
     setBusy(false);
     if (read.kind === "ready") setResult(read);
-    else if (read.kind === "signedOut") shared.signOut();
+    else if (read.kind === "signedOut") shared.sessionEnded();
     else setResult({ kind: "message", text: read.kind === "tooLarge" ? t.compareTooLarge : t.notices.unavailable });
   };
 
   return (
     <div>
-      <h5>{t.compareTitle}</h5>
+      <Heading>{t.compareTitle}</Heading>
       <Select label={t.compareFrom} options={options} value={from} onChange={(e) => { setFrom(e.target.value); setResult(null); }} />
       <Select label={t.compareTo} options={options} value={to} onChange={(e) => { setTo(e.target.value); setResult(null); }} />
       <Button tone="quiet" busy={busy} onClick={() => void run()}>{busy ? t.comparing : t.compare}</Button>
@@ -157,7 +157,11 @@ function Compare({ shared, versions }: { shared: Shared; versions: readonly Stag
 }
 
 /** One stage's versions; renders nothing outside a `WorkVersions`. */
-export function StageVersions({ milestoneId, stage }: { milestoneId: string; stage: string }) {
+/** The heading tag one level below the stage's own heading, so the outline does not skip a level (WCAG 1.3.1). */
+type HeadingTag = "h4" | "h5";
+
+export function StageVersions({ milestoneId, stage, level = 5 }: { milestoneId: string; stage: string; level?: 4 | 5 }) {
+  const Heading: HeadingTag = level === 4 ? "h4" : "h5";
   const shared = useContext(Versions);
   const t = useLocale().app.stageVersions;
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -171,14 +175,14 @@ export function StageVersions({ milestoneId, stage }: { milestoneId: string; sta
     const result = await shareVersion(shared.call, shared.documentId, version);
     setSharing(null);
     setNotice(result.kind === "done" ? "shared" : result.kind);
-    if (result.kind === "signedOut") shared.signOut();
+    if (result.kind === "signedOut") shared.sessionEnded();
     else shared.reload();
   };
 
   const versions = read?.kind === "ready" ? versionsOf(read.versions, milestoneId) : [];
   return (
     <section aria-label={`${t.title}: ${stage}`} data-testid={`stage-versions-${milestoneId}`}>
-      <h5>{t.title}</h5>
+      <Heading>{t.title}</Heading>
       {read === null ? <p>{t.loading}</p> : null}
       {read?.kind === "signedOut" ? <p role="alert">{t.signedOut}</p> : null}
       {read?.kind === "unavailable" ? (
@@ -210,7 +214,7 @@ export function StageVersions({ milestoneId, stage }: { milestoneId: string; sta
       ) : null}
       {student && read?.kind === "ready" ? <Upload shared={shared} milestoneId={milestoneId} stage={stage} onNotice={setNotice} /> : null}
       {notice !== null ? <p role={notice === "confirmed" || notice === "shared" ? "status" : "alert"}>{t.notices[notice]}</p> : null}
-      {versions.length > 1 ? <Compare key={versions.map((v) => v.versionId).join()} shared={shared} versions={versions} /> : null}
+      {versions.length > 1 ? <Compare key={versions.map((v) => v.versionId).join()} shared={shared} versions={versions} Heading={Heading} /> : null}
     </section>
   );
 }
