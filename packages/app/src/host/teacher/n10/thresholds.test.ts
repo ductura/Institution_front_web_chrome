@@ -85,10 +85,27 @@ describe("faculty rules: read", () => {
     expect(await reader(Response.json({ comparison: [] })).read()).toEqual({ kind: "ok", rows: [] });
   });
 
-  it("refuses an answer carrying a threshold, a share or an unknown state", async () => {
+  it("keeps only the label when the answer carries X and Y (API 1.252.0, NF-NAS-6-SRV)", async () => {
+    const comparison = [
+      { origin: "pasted_unknown", state: "exceeded", measuredPercent: 12.5, thresholdPercent: 10 },
+      { origin: "typed", state: "in_line", measuredPercent: 10, thresholdPercent: 10 },
+      { origin: "pasted_known", state: "for_review", measuredPercent: 0.1, thresholdPercent: 0 },
+    ];
+    expect(await reader(Response.json({ comparison })).read()).toEqual({
+      kind: "ok",
+      rows: [{ origin: "typed", state: "in_line" }, { origin: "pasted_known", state: "for_review" }, { origin: "pasted_unknown", state: "exceeded" }],
+    });
+  });
+
+  it("refuses an answer with a share outside the contract, a label X and Y contradict, or an unknown state", async () => {
     for (const extra of [
-      { origin: "typed", state: "in_line", thresholdPercent: 10 },
+      { origin: "typed", state: "in_line", thresholdPercent: 120 },
+      { origin: "typed", state: "in_line", measuredPercent: -1 },
+      { origin: "typed", state: "in_line", measuredPercent: "12" },
       { origin: "typed", state: "in_line", percent: 12 },
+      { origin: "typed", state: "in_line", measuredPercent: 12, thresholdPercent: 10 },
+      { origin: "typed", state: "exceeded", measuredPercent: 10, thresholdPercent: 10 },
+      { origin: "typed", state: "for_review", measuredPercent: 3, thresholdPercent: 10 },
       { origin: "typed", state: "suspicious" },
     ]) expect(await reader(Response.json({ comparison: [extra] })).read()).toEqual({ kind: "unavailable" });
     expect(await reader(Response.json({ comparison: [], rank: 1 })).read()).toEqual({ kind: "unavailable" });
