@@ -20,7 +20,7 @@ describe("prijave problema (NF-7 OA-7)", () => {
     expect(calls).toEqual(["GET /api/v1/problem-reports"]);
     expect(reportRows(demo.reports).map((r) => [r.n, r.reference, r.category, r.handler])).toEqual([
       [1, "PR-00000000A2", "Račun i uloge", "administrator fakulteta"],
-      [2, "PR-00000000A1", "Tehnički problem", "operater"],
+      [2, "PR-00000000A1", "Tehnički problem", "mrežni inženjer"],
     ]);
   });
 
