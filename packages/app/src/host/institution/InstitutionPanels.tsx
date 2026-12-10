@@ -12,6 +12,7 @@ import { messagesHr } from "@/lib/i18n/messages.hr";
 import { facultySettingsMessages } from "../admin/faculty-settings/messages.hr";
 import { milestoneTemplateMessages } from "../admin/milestone-template/messages.hr";
 import { thesisOverviewMessages } from "../admin/thesis-overview/messages.hr";
+import { courseOpeningsMessages } from "../admin/course-openings/messages.hr";
 import { workTemplateMessages } from "../admin/work-template/messages.hr";
 import { assignGroupTeacher, createCourseGroup, groupName, MAX_GROUP_NAME, type GroupOutcome } from "./groups";
 import { courseGroupMessages as g, institutionHostMessages as h, newCourseMessages as nc } from "./messages.hr";
@@ -88,6 +89,7 @@ export function SettingsLinks({ base }: { base: string }) {
     { path: "/ustanova/etape", label: milestoneTemplateMessages.title },
     { path: "/ustanova/predlozak-rada", label: workTemplateMessages.title },
     { path: "/ustanova/zavrsni-radovi", label: thesisOverviewMessages.title },
+    { path: "/ustanova/otvaranja-kolegija", label: courseOpeningsMessages.title },
   ];
   return (
     <Card level={2} title={messagesHr.institutionOverview.settings}>

@@ -30,6 +30,8 @@ export async function otvori(page: Page, screen: Screen, scenarij: Scenarij) {
   }
   await page.waitForLoadState("networkidle");
   await expect(page.locator("main").first()).toBeVisible();
+  // DIZ-ULAZ-D: the entry screen leaves the page once React has loaded and the app runs.
+  await expect(page.locator("[data-ulaz]")).toHaveCount(0);
   await expect(page.getByRole("status", { name: /Učitavam|Prijavljujem/ })).toHaveCount(0);
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 }
