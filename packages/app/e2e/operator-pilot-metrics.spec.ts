@@ -94,7 +94,7 @@ test("no measures yet shows the empty state", async ({ page }) => {
 test("the server's refusal is shown as a refusal, without numbers", async ({ page }) => {
   await fakeServer(page, ["network_engineer"], { status: 403, body: { error: "forbidden", code: "forbidden", messageKey: "errors.forbidden", status: 403 } });
   await page.goto(PAGE);
-  await expect(page.locator("main").getByRole("alert")).toHaveText("Za pregled mjerila potreban je operaterski pristup.");
+  await expect(page.locator("main").getByRole("alert")).toHaveText("Za pregled mjerila potreban je pristup mrežnog inženjera.");
   await expect(page.getByRole("table")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Pokušaj ponovno" })).toHaveCount(0);
 });
