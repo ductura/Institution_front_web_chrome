@@ -148,7 +148,7 @@ export const hr = {
       signInTitle: "Imate račun ustanove?",
     },
     previewLabel: "Primjer radnog prostora: list rada i komentar nastavnika, izmišljeni podaci",
-    previewSignature: "DUC · 371.3 · rad 07",
+    previewSignature: "DUC 371.3, rad 07",
     previewTitle: "Gradski promet i održiva mobilnost",
     previewSection: "1. Uvod",
     previewParagraph1:
@@ -271,7 +271,7 @@ export const hr = {
       placeholder: "Počnite pisati prvu rečenicu…",
       sampleText: "Gradovi sve češće mijenjaju pravila prometa.",
       sampleComment: "Suzite na jedan grad i navedite razdoblje.",
-      sampleCommentPlace: "uz odlomak 1 · mentor (izmišljen)",
+      sampleCommentPlace: "uz odlomak 1, mentor (izmišljen)",
       loading: "Učitavam probni prostor…",
     },
     replay: {
@@ -900,7 +900,7 @@ export const hr = {
       due: "Rok: {date} u {time}",
       toolsAllowed: "Dopuštena uporaba alata (FPZG Smjernice, čl. 8)",
       toolsNone: "U ovom zadatku uporaba alata generativne umjetne inteligencije nije dopuštena.",
-      checks: "Provjera oblika · FPZG",
+      checks: "Provjera oblika (FPZG)",
       checksNote: "Provjera pomaže; ništa ne blokira predaju.",
       // M2.10-P02 (DAN-386): the language of the student's work, not of the interface.
       workLanguage: "Jezik rada: {language}",
@@ -916,7 +916,7 @@ export const hr = {
           "Provjera oblika trenutačno nije uključena na ovoj ustanovi. Predaja nije zbog toga ograničena.",
         disabledCause: "Uzrok vidi samo administrator, na zaslonu Pravila fakulteta.",
         checkedSummary:
-          "Provjereno pravila: {count}, verzija paketa {version} · provjereno u {time}",
+          "Provjereno pravila: {count}, verzija paketa {version}, provjereno u {time}",
         findingsHeading: "Odstupanja od pravila",
         goTo: "Idi na: {place}",
         source: "Izvor: {source}",
@@ -1739,7 +1739,7 @@ export const hr = {
     notCovered: "Nije pokriveno",
     ruleCount: "Broj pravila",
     rulesHeading: "Pravila i njihov puni tekst",
-    verbatim: "Doslovni navod · {source}",
+    verbatim: "Doslovni navod: {source}",
     historyHeading: "Povijest verzija",
     historyVersion: "Verzija",
     historyImported: "Uvezeno",

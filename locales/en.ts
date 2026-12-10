@@ -139,7 +139,7 @@ const en = {
       signInTitle: "Do you have an institution account?",
     },
     previewLabel: "Example workspace: a page of the work and a teacher comment, invented data",
-    previewSignature: "DUC · 371.3 · work 07",
+    previewSignature: "DUC 371.3, work 07",
     previewTitle: "Urban transport and sustainable mobility",
     previewSection: "1. Introduction",
     previewParagraph1:
@@ -262,7 +262,7 @@ const en = {
       placeholder: "Start writing your first sentence…",
       sampleText: "Cities change traffic rules more and more often.",
       sampleComment: "Narrow it to one city and state the period.",
-      sampleCommentPlace: "on paragraph 1 · mentor (invented)",
+      sampleCommentPlace: "on paragraph 1, mentor (invented)",
       loading: "Loading the trial space…",
     },
     replay: {
@@ -905,7 +905,7 @@ const en = {
       toolsAllowed: "Permitted use of tools (FPZG Guidelines, Art. 8)",
       toolsNone:
         "The use of generative artificial intelligence tools is not permitted in this assignment.",
-      checks: "Format check · FPZG",
+      checks: "Format check (FPZG)",
       checksNote: "The check is there to help; nothing blocks submission.",
       // M2.10-P02 (DAN-386): the language of the student's work, not of the interface.
       workLanguage: "Language of the work: {language}",
@@ -921,7 +921,7 @@ const en = {
         disabled:
           "The format check is not switched on at this institution right now. Submission is not restricted because of this.",
         disabledCause: "Only the administrator can see the cause, on the Faculty rules screen.",
-        checkedSummary: "Rules checked: {count}, package version {version} · checked at {time}",
+        checkedSummary: "Rules checked: {count}, package version {version}, checked at {time}",
         findingsHeading: "Deviations from the rules",
         goTo: "Go to: {place}",
         source: "Source: {source}",
@@ -1609,7 +1609,7 @@ const en = {
     codeSummary: "First visit, or do you have an assignment code?",
     codeNote:
       "First sign in with AAI@EduHr. You enter the assignment code from your teacher after signing in.",
-    footer: "AAI@EduHr identity · access according to your assigned role",
+    footer: "AAI@EduHr identity, access according to your assigned role",
     helpSummary: "Need help?",
     helpAaiTitle: "Cannot sign in with your AAI@EduHr account?",
     helpAaiBody:
@@ -1744,7 +1744,7 @@ const en = {
     notCovered: "Not covered",
     ruleCount: "Number of rules",
     rulesHeading: "Rules and their full text",
-    verbatim: "Verbatim citation · {source}",
+    verbatim: "Verbatim citation: {source}",
     historyHeading: "Version history",
     historyVersion: "Version",
     historyImported: "Imported",

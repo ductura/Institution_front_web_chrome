@@ -9,7 +9,7 @@ import { messagesHr } from "@/lib/i18n/messages.hr";
 export const dynamic = "force-dynamic";
 
 const t = messagesHr.howItWorks;
-export const metadata = { title: `${t.title} · ${messagesHr.app.name}` };
+export const metadata = { title: `${t.title}, ${messagesHr.app.name}` };
 
 // DAN-431 (M11.10, J-02), WEB-13: "Kako Ductura radi". The page is static and
 // the same for every reader, signed in or not; only the shell follows the
