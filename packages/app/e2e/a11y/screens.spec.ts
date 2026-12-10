@@ -74,7 +74,10 @@ for (const screen of SCREENS) {
       await settle(page);
       await axe(page, info, "dark-400");
     });
-    await test.step("at 400 px the focused skip link covers no control (DIZ-PRESKOCI-MOB)", async () => {
+    await test.step("at 400 px the focused skip link covers no control of the shell's bar (DIZ-PRESKOCI-MOB)", async () => {
+      // Only screens in the shell, whose phone bar the skip link now steps above; the editor lays out its own
+      // workspace and is checked on its own.
+      if (await page.locator("[data-mode]").count() === 0) return;
       await page.evaluate(() => {
         const body = document.body;
         body.tabIndex = -1;
