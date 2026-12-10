@@ -69,6 +69,19 @@ describe("hints plugin typing cost", () => {
     expect(calls).toBe(2);
   });
 
+  it("moves the hint list through several edits only when it is read, to the same positions as moving it at once", () => {
+    const v = mount("Ovo je naravno važno. Ovo je također naravno jasno.");
+    const before = KEY.getState(v.state)?.hints ?? [];
+    expect(before.length).toBeGreaterThan(0);
+    for (const ch of ["a", "b", "c"]) v.dispatch(v.state.tr.insertText(ch, 1));
+    v.dispatch(v.state.tr.insertText("Z", v.state.doc.content.size - 1));
+    expect(calls).toBe(1);
+    const state = KEY.getState(v.state);
+    expect(state?.hints.map((h) => [h.from, h.to])).toEqual(before.map((h) => [h.from + 3, h.to + 3]));
+    expect(state?.hints).toBe(state?.hints);
+    expect(state?.set.find().map((d) => d.from)).toEqual(before.map((h) => h.from + 3));
+  });
+
   it("clears the pending timer when the view is destroyed", () => {
     const v = mount("Prva rečenica.");
     v.dispatch(v.state.tr.insertText("a", 2));

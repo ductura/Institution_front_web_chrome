@@ -44,6 +44,8 @@ const operatorPlaces = (t: Messages): readonly NavItem[] => [
   { href: "/operater/sigurnosni-kljuc", label: t.shell.nav.securityKey },
   { href: "/operater/stanje-sustava", label: t.shell.nav.systemHealth },
   { href: "/operater/aktivne-sesije", label: t.shell.nav.liveSessions },
+  // MI-ALATI-WEB: the audited diagnostic and repair tools.
+  { href: "/operater/alati", label: t.shell.nav.operatorTools },
   { href: "/operater/upute", label: t.shell.nav.operatorGuide },
 ];
 

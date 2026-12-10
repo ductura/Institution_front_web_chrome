@@ -1667,6 +1667,7 @@ export const hr = {
   },
   editor: {
     placeholder: "Počnite pisati…",
+    longChapterBlock: "Odlomak izvan prikaza",
     // 3d-2c2b, owner approved 25 Oct (contract #476 c.6391714810 §3): the
     // server's work differs (CONFLICT, RECOVERY_REQUIRED). ED-08 (NF2-P3): the
     // server has no decision for a conflict yet, so the notice promises none and

@@ -113,19 +113,20 @@ describe("navFor", () => {
   });
 
   // QA-ADMIN-VIDI-OPERATER (Toma/Daniel 10. 12.): the administrator has the operator's places too, in Ostalo; a teacher and a student none.
-  it("gives the administrator the operator's six places in Ostalo, and no teacher or student", () => {
+  it("gives the administrator the operator's seven places in Ostalo, and no teacher or student", () => {
     expect(navFor("admin").filter((item) => item.href.startsWith("/operater/"))).toEqual(navFor("operator").map((item) => ({ ...item, group: "more" })));
     expect(navFor("teacher").concat(navFor("student")).some((item) => item.href.startsWith("/operater"))).toBe(false);
   });
 
-  // Figma 7. 12.: the operator has a bar of its own, its six places only; the faculty's pages are not on it.
-  it("gives the operator its own flat bar of six places, none of them a faculty page", () => {
+  // Figma 7. 12.: the operator has a bar of its own, its places only (MI-ALATI-WEB added the tools); the faculty's pages are not on it.
+  it("gives the operator its own flat bar of seven places, none of them a faculty page", () => {
     expect(navFor("operator")).toEqual([
       { href: "/operater/mjerila-pilota", label: "Mjerila pilota" },
       { href: "/operater/dogadaji", label: "Događaji sustava" },
       { href: "/operater/sigurnosni-kljuc", label: "Sigurnosni ključ" },
       { href: "/operater/stanje-sustava", label: "Stanje sustava" },
       { href: "/operater/aktivne-sesije", label: "Aktivne sesije" },
+      { href: "/operater/alati", label: "Alati" },
       { href: "/operater/upute", label: "Upute" },
     ]);
     expect(navFor("operator").some((item) => item.group !== undefined || item.href.startsWith("/ustanova"))).toBe(false);
@@ -159,6 +160,7 @@ describe("navFor", () => {
       { href: "/operater/sigurnosni-kljuc", label: "Sigurnosni ključ", group: "more" },
       { href: "/operater/stanje-sustava", label: "Stanje sustava", group: "more" },
       { href: "/operater/aktivne-sesije", label: "Aktivne sesije", group: "more" },
+      { href: "/operater/alati", label: "Alati", group: "more" },
       { href: "/operater/upute", label: "Upute", group: "more" },
     ]);
     expect(navFor("teacher").concat(navFor("student")).some((item) => item.href.startsWith("/ustanova"))).toBe(false);
