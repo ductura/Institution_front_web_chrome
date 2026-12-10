@@ -80,7 +80,6 @@ class Dodatak:
         self._sljedeca: float = 0.0  # first snapshot at the first step after binding
         self._ceka_spremanje = False
         self._lijepljenja: list[int] = []
-        self._mjeri_lijepljenje: int | None = None
         self._ne_prije: float = 0.0  # after Ductura did not answer, wait before trying again
 
     # -- state -------------------------------------------------------------------------
@@ -196,12 +195,6 @@ class Dodatak:
             if znakova > 0 and len(self._lijepljenja) < NAJVISE_LIJEPLJENJA_U_REDU:
                 self._lijepljenja.append(znakova)
 
-    def lijepljenje_bez_promjene(self, dokument, prije: int) -> None:
-        """The paste finished later than its command: measure at the next step."""
-        with self._brava:
-            if self._dokument is not None and self._dokument.je_isti(dokument):
-                self._mjeri_lijepljenje = prije
-
     # -- sending (from the worker thread) -------------------------------------------------
 
     def korak(self, sada: float) -> list:
@@ -211,10 +204,6 @@ class Dodatak:
             if self._veza is None or self._dokument is None or sada < self._ne_prije:
                 return poslano
             dokument = self._dokument
-            prije = self._mjeri_lijepljenje
-            self._mjeri_lijepljenje = None
-        if prije is not None:
-            self.zalijepljeno(dokument, tekstovi.duljina(dokument.tekst()) - prije)
         while True:
             with self._brava:
                 if self._veza is None or not self._lijepljenja:

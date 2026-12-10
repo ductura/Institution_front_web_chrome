@@ -138,7 +138,6 @@ class DodatakTest(unittest.TestCase):
         self.upari()
         self.dodatak.stanje(self.drugi)
         self.dodatak.spremljen(self.drugi)
-        self.dodatak.lijepljenje_bez_promjene(self.drugi, 0)
         for sada in (0, 15, INTERVAL_S + 20):
             self.drugi.model.sadrzaj += " još"
             self.dodatak.korak(sada)

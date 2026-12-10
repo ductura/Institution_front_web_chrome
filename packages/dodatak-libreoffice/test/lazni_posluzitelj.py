@@ -23,14 +23,16 @@ class LazniPosluzitelj:
 
     def __init__(self):
         self.zahtjevi: list = []
+        self.istekovi: list = []
         self.kodovi = {KOD}
         self.opozvano = False
         self.dostupan = True
         self.sljedeci: list = []  # answers to give before the normal ones
 
-    def __call__(self, url: str, zaglavlja: dict, tijelo: bytes) -> Odgovor:
+    def __call__(self, url: str, zaglavlja: dict, tijelo: bytes, istek: float) -> Odgovor:
         podaci = json.loads(tijelo.decode("utf-8"))
         self.zahtjevi.append((url, dict(zaglavlja), podaci))
+        self.istekovi.append(istek)
         if not self.dostupan:
             raise OSError("connection refused")
         if self.sljedeci:

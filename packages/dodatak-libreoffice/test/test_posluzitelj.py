@@ -27,6 +27,10 @@ class KlijentTest(unittest.TestCase):
         self.assertNotIn("Authorization", zaglavlja)
         self.assertNotIn("Cookie", zaglavlja)
         self.assertEqual(zaglavlja["Content-Type"], "application/json")
+        # Pairing runs while Writer waits on the dialog: a short timeout (review of #1830).
+        self.assertEqual(self.posluzitelj.istekovi, [5])
+        self.klijent.snimka(TOKEN, "save", "a")
+        self.assertEqual(self.posluzitelj.istekovi, [5, 15])
 
     def test_an_unknown_expired_or_used_code_is_one_answer(self):
         self.assertIs(self.klijent.upari("ZZZZ9999")[0], Ishod.NEPOZNAT_KOD)

@@ -140,12 +140,26 @@ class KomponentaTest(unittest.TestCase):
         self.assertEqual(self.posluzitelj.zapisi()[0], {"kind": "paste", "characters": 23})
         self.assertEqual(len(self.posluzitelj.zapisi()), 2)  # and the first snapshot
 
-    def test_a_paste_that_lands_later_is_measured_at_the_next_step(self):
+    def test_typing_after_a_paste_that_added_no_text_is_never_a_paste(self):
+        # Review of #1830: Ductura does not answer, an image is pasted (no text), the
+        # student types 400 characters; nothing of that may leave as a paste.
         self.upari()
-        self.okvir.naredba(".uno:PasteUnformatted")  # nothing changed yet
-        self.rad.sadrzaj += " kasnije"
+        self.posluzitelj.dostupan = False
+        self.okolina.dodatak.korak(0)  # "čeka": the next try in 30 s
+        self.okvir.naredba(".uno:Paste")  # the document does not get longer
+        self.rad.sadrzaj += "x" * 400
+        self.posluzitelj.dostupan = True
+        self.okolina.dodatak.korak(31)
+        self.okolina.dodatak.korak(200)
+        self.assertEqual([z["kind"] for z in self.posluzitelj.zapisi()], ["snapshot", "snapshot"])
+        self.assertEqual(self.posluzitelj.zapisi()[-1]["text"], "Uvod." + "x" * 400)
+
+    def test_a_paste_over_a_longer_selection_is_no_record(self):
+        self.upari()
+        self.okvir.radnje[".uno:Paste"] = lambda d: setattr(d, "sadrzaj", "Kraće")
+        self.okvir.naredba(".uno:Paste")
         self.okolina.dodatak.korak(0)
-        self.assertEqual(self.posluzitelj.zapisi()[0], {"kind": "paste", "characters": 8})
+        self.assertEqual([z["kind"] for z in self.posluzitelj.zapisi()], ["snapshot"])
 
     def test_a_paste_in_another_document_is_not_seen(self):
         self.upari()

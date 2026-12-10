@@ -21,6 +21,8 @@ from .tekst import NAJVISE_BAJTOVA, NAJVISE_LIJEPLJENJE
 IZVOR = "addin_libreoffice"
 APLIKACIJA = "libreoffice"
 ISTEK_S = 15
+# Pairing runs while the dialog waits in Writer's window: a short timeout, so Writer never hangs long.
+ISTEK_UPARIVANJA_S = 5
 
 _TOKEN = re.compile(r"^[A-Za-z0-9_-]{43}$")
 _UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
@@ -48,8 +50,9 @@ class Odgovor(NamedTuple):
     tijelo: bytes
 
 
-# A transport posts bytes and answers (status, body); it raises OSError when there is no answer.
-Transport = Callable[[str, "dict[str, str]", bytes], Odgovor]
+# A transport posts bytes within a timeout in seconds and answers (status, body); it raises
+# OSError when there is no answer.
+Transport = Callable[[str, "dict[str, str]", bytes, float], Odgovor]
 
 
 class _BezPreusmjeravanja(urllib.request.HTTPRedirectHandler):
@@ -62,10 +65,10 @@ class _BezPreusmjeravanja(urllib.request.HTTPRedirectHandler):
 _OTVARAC = urllib.request.build_opener(_BezPreusmjeravanja())
 
 
-def urllib_transport(url: str, zaglavlja: "dict[str, str]", tijelo: bytes) -> Odgovor:
+def urllib_transport(url: str, zaglavlja: "dict[str, str]", tijelo: bytes, istek: float = ISTEK_S) -> Odgovor:
     zahtjev = urllib.request.Request(url, data=tijelo, headers=zaglavlja, method="POST")
     try:
-        with _OTVARAC.open(zahtjev, timeout=ISTEK_S) as odgovor:
+        with _OTVARAC.open(zahtjev, timeout=istek) as odgovor:
             return Odgovor(odgovor.status, odgovor.read(64 * 1024))
     except urllib.error.HTTPError as greska:
         try:
@@ -103,7 +106,7 @@ class Klijent:
         self.adresa = adresa
         self._transport = transport
 
-    def _posalji(self, putanja: str, tijelo: bytes, token: str | None) -> Odgovor | None:
+    def _posalji(self, putanja: str, tijelo: bytes, token: str | None, istek: float = ISTEK_S) -> Odgovor | None:
         zaglavlja = {
             "Content-Type": "application/json",
             "Accept": "application/json",
@@ -112,13 +115,13 @@ class Klijent:
         if token is not None:
             zaglavlja["Authorization"] = "Bearer " + token
         try:
-            return self._transport(self.adresa + putanja, zaglavlja, tijelo)
+            return self._transport(self.adresa + putanja, zaglavlja, tijelo, istek)
         except (OSError, ValueError):
             return None
 
     def upari(self, kod: str) -> "tuple[Ishod, Uparenje | None]":
         tijelo = json.dumps({"code": kod, "application": APLIKACIJA}).encode("utf-8")
-        odgovor = self._posalji("/api/v1/addin/pair", tijelo, None)
+        odgovor = self._posalji("/api/v1/addin/pair", tijelo, None, ISTEK_UPARIVANJA_S)
         if odgovor is None:
             return Ishod.NEDOSTUPNO, None
         if odgovor.status != 200:

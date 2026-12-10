@@ -161,7 +161,12 @@ class Okolina:
             self._otkvaci()
 
     def lijepljenje(self, model, izvrsi: Callable[[], None]) -> None:
-        """Runs the paste command and counts only how much longer the document became."""
+        """Runs the paste command and counts only how much longer the document became.
+
+        Measured only around the command itself: a paste that adds no text (an image, an
+        empty clipboard, a same-length replacement) is no record, and nothing is measured
+        later, so text the student types afterwards is never counted as pasted.
+        """
         dokument = self._dokument(model)
         if not self.dodatak.je_vezan(dokument):
             izvrsi()
@@ -169,11 +174,9 @@ class Okolina:
         prije = tekstovi.duljina(dokument.tekst())
         izvrsi()
         poslije = tekstovi.duljina(dokument.tekst())
-        if poslije != prije:
+        if poslije > prije:
             self.dodatak.zalijepljeno(dokument, poslije - prije)
-        else:
-            self.dodatak.lijepljenje_bez_promjene(dokument, prije)
-        self._budi.set()
+            self._budi.set()
 
     # -- the worker ----------------------------------------------------------------------------
 
