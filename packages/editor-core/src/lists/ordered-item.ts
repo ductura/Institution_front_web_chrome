@@ -17,6 +17,7 @@ import { Plugin, PluginKey, type Transaction } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 
 import { markerRemoval, markerToBlock } from "../editor/text-block";
+import { changesPlainTextOnly } from "../editor/text-only-edit";
 import { orderedListNumbers } from "./numbering";
 
 export const ORDERED_ITEM = "orderedItem";
@@ -127,7 +128,7 @@ function numbersPlugin(): Plugin<DecorationSet> {
     );
   return new Plugin<DecorationSet>({
     key: numbersKey,
-    state: { init: (_config, state) => build(state.doc), apply: (tr, old) => (tr.docChanged ? build(tr.doc) : old) },
+    state: { init: (_config, state) => build(state.doc), apply: (tr, old) => (!tr.docChanged ? old : changesPlainTextOnly(tr) ? old.map(tr.mapping, tr.doc) : build(tr.doc)) },
     props: { decorations: (state) => numbersKey.getState(state) },
     view: () => {
       installNumberStyle();
