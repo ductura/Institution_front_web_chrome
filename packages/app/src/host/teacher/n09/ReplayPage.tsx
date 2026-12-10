@@ -23,7 +23,7 @@ import {
   DEFAULT_SPEED, followingStep, keyAction, parseSpeed, playable, precedingStep, sessionAt, sessionDate, sessionMinutes, sessionSpans, sourceTag, stepDelay, stepsIn, SPEEDS,
   type Speed,
 } from "./model";
-import { advance, historiesOf, markPercent, marksOf } from "./video";
+import { advance, historiesOf, markPercent, marksOf, playFrom } from "./video";
 import styles from "./Replay.module.css";
 import { workPageStyles as page } from "../n07/WorkPage";
 import stack from "../work/card-stack.module.css";
@@ -93,16 +93,17 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
   useEffect(() => {
     if (!playing) return;
     if (next === null) { setPlaying(false); return; }
-    // A browser draws no faster than about every 16 ms, so a faster speed moves several keys at once, never past a mark.
+    // A browser draws no faster than about every 16 ms. At today's speeds one tick is one key; `count` keeps a faster
+    // speed from outrunning the screen, and even then playback never passes a mark.
     const delay = stepDelay(speed);
     const tick = Math.max(16, delay);
     const timer = setTimeout(() => {
-      const to = steps[advance(steps, place, Math.round(tick / delay), pauseAtMarks ? markAt : null)]!;
+      const to = steps[advance(steps, playFrom(steps, n), Math.round(tick / delay), pauseAtMarks ? markAt : null)]!;
       setN(to);
       if (pauseAtMarks && markAt.has(to)) setPlaying(false);
     }, tick);
     return () => clearTimeout(timer);
-  }, [playing, next, speed, steps, place, pauseAtMarks, markAt]);
+  }, [playing, next, speed, steps, n, pauseAtMarks, markAt]);
 
   const shownId = scoped ?? change?.blockIds[0] ?? null;
   const shownHistory = useMemo(() => (shownId === null ? null : player.paragraphHistory(shownId)), [player, shownId]);
