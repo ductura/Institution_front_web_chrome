@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type CSSProperties } from "react";
+import { useEffect, useRef } from "react";
 import { getStroke } from "perfect-freehand";
 import rough from "roughjs";
 
@@ -86,7 +86,6 @@ export function Institutions({ locale = DEFAULT_INTERFACE_LOCALE }: { locale?: I
                   key={k}
                   className={`${s.still} ${s[k]}`}
                   aria-hidden="true"
-                  style={{ "--u-fs": INSTITUTIONS_STILL[k].fs } as CSSProperties}
                   {...svgOf(k, t.plan)}
                 />
               ))}
@@ -187,7 +186,9 @@ export function Institutions({ locale = DEFAULT_INTERFACE_LOCALE }: { locale?: I
 const NS = "http://www.w3.org/2000/svg";
 const el = (n: string, a: Record<string, string | number> = {}, host?: Element) => {
   const e = document.createElementNS(NS, n);
-  for (const k in a) e.setAttribute(k, String(a[k]));
+  // A style goes through the CSSOM: the page policy (style-src 'self') blocks a style attribute.
+  for (const k in a) if (k === "style") (e as SVGElement).style.cssText = String(a[k]);
+  else e.setAttribute(k, String(a[k]));
   if (host) host.appendChild(e);
   return e;
 };

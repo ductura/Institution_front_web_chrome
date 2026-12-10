@@ -13,6 +13,7 @@ import { DeclarationView, type DeclarationViewProps, type RecordedSummary } from
 import type { SubmissionNote, SubmissionReceipt } from "../../src/client/submission.ts";
 import { VECTOR_9_1 } from "../../src/client/provenance-fake.ts";
 import { WorkspaceTopBarView } from "../../src/components/editor/WorkspaceTopBar.tsx";
+import { SignOutNoticeView } from "../../src/components/shell/SignOutNotice.tsx";
 import { MentorshipRequestsView } from "../../src/components/teacher/MentorshipRequests.tsx";
 import type { ProcessSummaryV1 } from "../../src/components/summary/ProcessSummaryView.tsx";
 import {
@@ -1134,6 +1135,14 @@ export const SCREEN_ENTRIES = {
     onemogućeno: () => <AssignmentOverview assignmentTitle="Izmišljeni esej" rows={[overviewRow(5, { name: null, group: null })]} />,
   },
   // Design alignment 27. 11. 2026. (A2): the one read-error frame of a page, list or card.
+  // QA-ODJAVA: only the sign-out fallback shows it (a tab mark); without the mark the home is as always.
+  SignOutNotice: {
+    prazno: () => <>{page}<SignOutNoticeView shown={false} /></>,
+    učitavanje: () => <>{page}<SignOutNoticeView shown={false} /></>,
+    greška: () => <><SignOutNoticeView shown />{page}</>,
+    puno: () => <><SignOutNoticeView shown />{page}</>,
+    onemogućeno: () => <>{page}<SignOutNoticeView shown={false} /></>,
+  },
   LoadAlert: {
     prazno: () => <LoadAlert>{t.errorPage.errorBody}</LoadAlert>,
     učitavanje: () => <RouteLoading label={t.workspace.panelLoading} />,
