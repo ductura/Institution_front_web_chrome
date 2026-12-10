@@ -269,33 +269,6 @@ button {
 }
 
 /*
- * On a phone the shell's bar starts at the top left with the back link; a floating skip link
- * would lie over it (axe target-size, WEB#1674). There it takes its own row above the bar, in
- * the bar's own glass, type and rim, so it reads as the bar's first row and not a loose box.
- */
-@media (max-width: 640px) {
-  .skip-link:focus {
-    position: static;
-    display: flex;
-    align-items: center;
-    box-sizing: border-box;
-    min-height: var(--target);
-    padding: 0 var(--gutter-r) 0 var(--gutter-l);
-    /* The bar's plain UI face (SideShell .shell), not the page's reading face. */
-    font-family: var(--font-ui-plain), ui-sans-serif, system-ui, sans-serif;
-    font-weight: 600;
-    color: var(--ink);
-    text-decoration: none;
-    background: var(--glass-fill), var(--glass-bar);
-    border: 0;
-    border-bottom: 1px solid var(--glass-rim);
-    border-radius: 0;
-    box-shadow: var(--glass-sheen);
-    outline-offset: -4px;
-  }
-}
-
-/*
  * The skip link moves focus to <main>. An outline there would frame the whole
  * page, so it is dropped on <main> only; every control keeps its own.
  */
