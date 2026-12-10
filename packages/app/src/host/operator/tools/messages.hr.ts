@@ -48,7 +48,7 @@ export const toolsMessages = {
   states: { ok: "odgovara", unreachable: "ne odgovara", not_configured: "nije podešena" } satisfies Record<CheckState, string>,
   latency: "Trajanje provjere",
   milliseconds: (ms: number) => `${ms} ms`,
-  caches: { session_idle_limits: "Ograničenja neaktivnosti sesija" } satisfies Record<CacheName, string>,
+  cacheLabels: { session_idle_limits: "Ograničenja neaktivnosti sesija" } satisfies Record<CacheName, string>,
   entries: (n: number) => `ispražnjeno unosa: ${n}`,
   trailTitle: "Trag pokretanja",
   trailTable: "Pokretanja alata u vašoj ustanovi, najnovija prva",

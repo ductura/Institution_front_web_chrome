@@ -13,7 +13,7 @@ export function resultRows(result: ToolResult): ResultRow[] {
       { id: "latency", label: t.latency, value: t.milliseconds(result.latencyMs) },
     ];
   }
-  return result.cleared.map((entry) => ({ id: entry.cache, label: t.caches[entry.cache], value: t.entries(entry.entries) }));
+  return result.cleared.map((entry) => ({ id: entry.cache, label: t.cacheLabels[entry.cache], value: t.entries(entry.entries) }));
 }
 
 /** One run of the trail in words: a run without an outcome is "not finished", never done. */
