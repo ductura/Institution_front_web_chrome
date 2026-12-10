@@ -24,6 +24,7 @@ function Stage({ item, busy, onSubmit }: { item: StudentMilestone; busy: boolean
   const revisionDue = dueText(item.revisionDueAt);
   const submitted = dueText(item.submittedAt);
   const approved = dueText(item.approvedAt);
+  const visible = busy ? t.submitting : item.state === "revision_requested" ? t.resubmit : t.submit;
   return (
     <li data-testid={`course-stage-${item.id}`} className={css.stage}>
       <h4>{item.title}</h4>
@@ -39,8 +40,8 @@ function Stage({ item, busy, onSubmit }: { item: StudentMilestone; busy: boolean
         </>
       ) : null}
       {maySubmit(item) ? (
-        <Button busy={busy} aria-label={t.submitFor(item.title)} onClick={() => onSubmit(item.id)}>
-          {busy ? t.submitting : item.state === "revision_requested" ? t.resubmit : t.submit}
+        <Button busy={busy} aria-label={t.submitFor(visible, item.title)} onClick={() => onSubmit(item.id)}>
+          {visible}
         </Button>
       ) : null}
       <StageVersions milestoneId={item.id} stage={item.title} />

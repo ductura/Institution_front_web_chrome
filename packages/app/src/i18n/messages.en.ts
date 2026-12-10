@@ -88,6 +88,7 @@ export const pageLabelsEn = {
   systemEvents: "System events",
   securityKey: "Security key",
   liveSessions: "Live sessions",
+  operatorTools: "Diagnostic and repair tools",
   operatorGuide: "Guide",
   facultySettings: "Faculty settings",
   facultyAssistant: "Assistant at the faculty",

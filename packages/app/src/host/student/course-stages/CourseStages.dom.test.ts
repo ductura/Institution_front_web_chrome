@@ -43,7 +43,7 @@ describe("CourseStages", () => {
     const host = await mount(async () => VIEW());
     expect(host.querySelector(`[data-testid=course-stage-${ID2}]`)?.textContent).toContain("Predano, čeka nastavnika");
     expect(byLabel("Predaj etapu: Nacrt")?.textContent).toBe("Predaj etapu");
-    expect(byLabel("Predaj etapu: Uvod")?.textContent).toBe("Predaj etapu ponovno");
+    expect(byLabel("Predaj etapu ponovno: Uvod")?.textContent).toBe("Predaj etapu ponovno");
     expect(byLabel("Predaj etapu: Literatura")).toBeNull();
     expect(host.textContent).toContain("Napomena nastavnika: Dopunite uvod.");
   });
@@ -101,7 +101,7 @@ describe("CourseStages", () => {
 
   it("axe (WCAG A and AA) finds nothing", async () => {
     await mount(async () => VIEW());
-    const r = await axe.run(document.body, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] }, rules: { "color-contrast": { enabled: false } } });
+    const r = await axe.run(document.body, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] }, rules: { "color-contrast": { enabled: false }, "label-content-name-mismatch": { enabled: true } } });
     expect(r.violations.map((v) => v.id)).toEqual([]);
   });
 });
