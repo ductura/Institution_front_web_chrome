@@ -269,6 +269,19 @@ button {
 }
 
 /*
+ * On a phone the shell's bar starts at the top left with the back link; a floating skip link
+ * would lie over it (axe target-size, WEB#1674). There it takes its own row above the bar.
+ */
+@media (max-width: 640px) {
+  .skip-link:focus {
+    position: static;
+    display: block;
+    width: fit-content;
+    margin: 8px;
+  }
+}
+
+/*
  * The skip link moves focus to <main>. An outline there would frame the whole
  * page, so it is dropped on <main> only; every control keeps its own.
  */

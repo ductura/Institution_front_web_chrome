@@ -74,6 +74,35 @@ for (const screen of SCREENS) {
       await settle(page);
       await axe(page, info, "dark-400");
     });
+    await test.step("at 400 px the focused skip link covers no control (DIZ-PRESKOCI-MOB)", async () => {
+      await page.evaluate(() => {
+        const body = document.body;
+        body.tabIndex = -1;
+        body.focus();
+        body.removeAttribute("tabindex");
+        window.scrollTo(0, 0);
+      });
+      await page.keyboard.press("Tab");
+      await expect(page.locator(":focus")).toHaveText("Preskoči na sadržaj");
+      const covered = await page.evaluate(() => {
+        const skip = document.querySelector<HTMLElement>(".skip-link")!.getBoundingClientRect();
+        // Controls a pointer can reach: shown and not taken out of the Tab order (a closed panel's heading is not one).
+        return [...document.querySelectorAll<HTMLElement>("a[href], button, input, select, textarea, [tabindex]:not([tabindex='-1'])")]
+          .filter((el) => !el.classList.contains("skip-link") && el.checkVisibility({ visibilityProperty: true }))
+          .filter((el) => {
+            const r = el.getBoundingClientRect();
+            return r.width > 0 && r.height > 0 &&
+              r.left < skip.right && r.right > skip.left && r.top < skip.bottom && r.bottom > skip.top;
+          })
+          .map((el) => `${el.tagName.toLowerCase()}[${(el.getAttribute("aria-label") ?? el.textContent ?? "").trim().slice(0, 40)}]`);
+      });
+      expect(covered).toEqual([]);
+      await axe(page, info, "dark-400-skip");
+      await page.locator("body").evaluate((body) => {
+        (document.activeElement as HTMLElement | null)?.blur();
+        body.focus();
+      });
+    });
     await test.step("at 320 px no horizontal scrolling (WCAG 1.4.10)", async () => {
       await page.setViewportSize({ width: 320, height: 640 });
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth))
