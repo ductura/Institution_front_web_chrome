@@ -36,7 +36,17 @@ async function signOut(page: Page) {
   await page.getByRole('button', { name: 'Odjava', exact: true }).first().click();
   const dialog = page.getByRole('dialog', { name: 'Odjava' });
   await dialog.getByRole('button', { name: /^Odjavi se/ }).first().click();
-  await expect(page).toHaveURL((url) => url.origin === webOrigin && url.pathname === '/', { timeout: OPEN_MS });
+  // The page must end on the public home "/". Locally the page policy (form-action 'self') refuses the native
+  // follow-up's redirect to the provider's logout, so that POST ends in net::ERR_ABORTED and the QA-ODJAVA
+  // fallback then leaves for "/" (src/client/api.ts, leaveIfFollowRefused). toHaveURL waits through
+  // frame.waitForURL, which gives up on that aborted navigation before the fallback's own one starts
+  // (ZEL-ODJAVA-A10), so the address is read until it is "/", within the same budget.
+  await expect
+    .poll(() => {
+      const url = new URL(page.url());
+      return url.origin === webOrigin && url.pathname === '/';
+    }, { message: 'nakon „Odjavi se” stranica je na javnoj početnoj /', timeout: OPEN_MS })
+    .toBe(true);
 }
 
 test('INT-20: odjava u kartici A, kartica B ne vidi lokalni dnevnik ni opseg kartice A', async ({ browser }) => {
