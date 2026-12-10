@@ -107,6 +107,8 @@ for (const width of [390, 1280]) {
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mjerila pilota");
       const more = page.getByRole("navigation", { name: "Druge stranice operatera" });
       await expect(more.getByRole("link", { name: "Stanje sustava" })).toBeVisible();
+      // MI-POSTAVKE: the home's monitoring panel leads to the settings as well.
+      await expect(more.getByRole("link", { name: "Postavke", exact: true })).toHaveAttribute("href", "/aplikacija/operater/postavke");
       if (width < 800) await page.getByRole("button", { name: "Izbornik" }).click();
       const nav = page.getByRole("navigation", { name: NAV });
       const places = [
