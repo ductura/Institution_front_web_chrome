@@ -7,7 +7,7 @@ import type { ReplayPlayer } from "@/client/replay-record/replay-player";
 import type { SessionMark } from "@/client/session-marks";
 import { blockRuns } from "@/components/shell/manuscript-blocks";
 import SheetFrame from "@/components/shell/SheetFrame";
-import { Block, useReplay } from "@/components/replay/ReplayView";
+import { useReplay } from "@/components/replay/ReplayView";
 import replayStyles from "@/components/replay/ReplayView.module.css";
 import {
   deletedOption, deletedParagraphs, describeChange, fill, gapWords, historyRows, nodeText, paragraphEdits, paragraphOption, replayBlocks,
@@ -20,9 +20,12 @@ import { n09Messages as m } from "./messages.hr";
 import type { ReplaySession } from "@/client/replay";
 
 import {
-  followingStep, keyAction, parseSpeed, playable, precedingStep, sessionAt, sessionDate, sessionMinutes, sessionSpans, sourceTag, stepDelay, stepsIn, SPEEDS,
+  DEFAULT_SPEED, followingStep, keyAction, parseSpeed, playable, precedingStep, sessionAt, sessionDate, sessionMinutes, sessionSpans, sourceTag, stepDelay, stepsIn, SPEEDS,
   type Speed,
 } from "./model";
+import { advance, historiesOf, markPercent, marksOf, pasted, playFrom } from "./video";
+import { originsAt, type Origin } from "./sheet";
+import { SheetBlock } from "./SheetBlock";
 import styles from "./Replay.module.css";
 import { workPageStyles as page } from "../n07/WorkPage";
 import stack from "../work/card-stack.module.css";
@@ -31,18 +34,18 @@ import { useTaskCrumb } from "../n06/task-context";
 const t = messagesHr.replay;
 type Player = Extract<ReplayPlayer, { ok: true }>;
 
-function Text({ nodes, touched, edits, sources }: {
-  nodes: readonly DocumentNodeV3[]; touched: ReadonlySet<string>; edits: ReadonlyMap<string, ParagraphEdit>; sources: readonly unknown[];
+function Text({ nodes, touched, edits, origins, pasteNow, sources }: {
+  nodes: readonly DocumentNodeV3[]; touched: ReadonlySet<string>; edits: ReadonlyMap<string, ParagraphEdit>;
+  origins: ReadonlyMap<string, readonly Origin[] | null>; pasteNow: boolean; sources: readonly unknown[];
 }) {
-  // Nothing is dimmed at the start of the record, nor when no paragraph of this text was touched.
-  const anyTouched = nodes.some((node) => touched.has(node.id));
+  // As in the replay prototype, no paragraph steps back; the touched one is marked for assistive technology only.
   const block = (node: DocumentNodeV3) => (
-    <Block key={node.id} node={node} sources={sources} edit={edits.get(node.id) ?? null}
-      focus={!anyTouched ? "off" : touched.has(node.id) ? "on" : "dim"} />
+    <SheetBlock key={node.id} node={node} sources={sources} edit={edits.get(node.id) ?? null} origins={origins.get(node.id) ?? null} pasteNow={pasteNow}
+      focus={touched.has(node.id) ? "on" : "off"} />
   );
   return (
     <SheetFrame>
-      <div className={`manuscript ${replayStyles.text}`} role="document" aria-label={t.sheetLabel}>
+      <div className={`manuscript ${replayStyles.text} ${styles.sheet}`} role="document" aria-label={t.sheetLabel}>
         {/* blockRuns reads only the block types, which v3 shares with v1. */}
         {blockRuns([...nodes] as DocumentNode[]).map((run) => run.kind === "list" ? <ul key={run.items[0]!.id}>{run.items.map(block)}</ul>
           : run.kind === "quote" ? <blockquote key={run.items[0]!.id}>{run.items.map(block)}</blockquote> : block(run.node))}
@@ -61,7 +64,8 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
   const [n, setN] = useState(player.total);
   const [scoped, setScoped] = useState<string | null>(null);
   const [playing, setPlaying] = useState(false);
-  const [speed, setSpeed] = useState<Speed>(1);
+  const [speed, setSpeed] = useState<Speed>(DEFAULT_SPEED);
+  const [pauseAtMarks, setPauseAtMarks] = useState(true);
   // REPRO-SESIJE-WEB: the number of the one session that is played alone, or null for the whole work.
   const [only, setOnly] = useState<number | null>(null);
 
@@ -82,13 +86,30 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
   const hereSession = sessionAt(spans, n);
   const place = Math.max(0, steps.reduce((p, s, i) => (s <= n ? i : p), 0));
 
+  // ED-REPRODUKCIJA-VIDEO: the paragraph histories are read once; the marks are the pastes and the larger deletions.
+  const histories = useMemo(() => historiesOf(player.entries.flatMap((e) => (e.entry === "change" ? [e.change] : [])), player.paragraphHistory), [player]);
+  const marks = useMemo(() => marksOf(histories), [histories]);
+  const markAt = useMemo(() => new Set(marks.map((mark) => mark.index)), [marks]);
+  const origins = useMemo(
+    () => new Map((nodes ?? []).map((node) => [node.id, originsAt(histories.get(node.id) ?? [], n, nodeText(node))] as const)),
+    [nodes, histories, n],
+  );
+
   const next = followingStep(steps, n);
   useEffect(() => {
     if (!playing) return;
     if (next === null) { setPlaying(false); return; }
-    const timer = setTimeout(() => setN(next), stepDelay(speed));
+    // A browser draws no faster than about every 16 ms. At today's speeds one tick is one key; `count` keeps a faster
+    // speed from outrunning the screen, and even then playback never passes a mark.
+    const delay = stepDelay(speed);
+    const tick = Math.max(16, delay);
+    const timer = setTimeout(() => {
+      const to = steps[advance(steps, playFrom(steps, n), Math.round(tick / delay), pauseAtMarks ? markAt : null)]!;
+      setN(to);
+      if (pauseAtMarks && markAt.has(to)) setPlaying(false);
+    }, tick);
     return () => clearTimeout(timer);
-  }, [playing, next, speed]);
+  }, [playing, next, speed, steps, n, pauseAtMarks, markAt]);
 
   const shownId = scoped ?? change?.blockIds[0] ?? null;
   const shownHistory = useMemo(() => (shownId === null ? null : player.paragraphHistory(shownId)), [player, shownId]);
@@ -180,8 +201,29 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
       {steps.length > 0 && (
         <div className={styles.range}>
           <label htmlFor="rp-r" className={replayStyles.meta}>{m.slider}</label>
-          <input type="range" id="rp-r" min={0} max={steps.length - 1} value={place} aria-valuetext={m.sliderValue(steps[place]!, player.total)}
-            list={spans.length > 0 ? "rp-marks" : undefined} onChange={(e) => seek(steps[e.currentTarget.valueAsNumber] ?? null)} />
+          <div className={styles.track}>
+            <input type="range" id="rp-r" min={0} max={steps.length - 1} value={place} aria-valuetext={m.sliderValue(steps[place]!, player.total)}
+              list={spans.length > 0 ? "rp-marks" : undefined} onChange={(e) => seek(steps[e.currentTarget.valueAsNumber] ?? null)} />
+            {spans.map((s) => {
+              const at = markPercent(steps, steps.find((step) => step >= s.first && step <= s.last) ?? -1);
+              return at === null ? null : <span key={`s${s.number}`} aria-hidden="true" className={styles.tick} style={{ left: `${at}%` }} />;
+            })}
+            {marks.length > 0 && (
+              <ul className={styles.markList} aria-label={m.marksLabel}>
+                {marks.map((mark) => {
+                  const at = markPercent(steps, mark.index);
+                  if (at === null) return null;
+                  const label = (mark.kind === "paste" ? m.markPaste : m.markDelete)(mark.index, m.chars(mark.chars));
+                  return (
+                    <li key={mark.index} style={{ left: `${at}%` }}>
+                      <button type="button" className={mark.kind === "paste" ? styles.markPaste : styles.markDelete} aria-label={label} title={label}
+                        aria-current={mark.index === n ? "step" : undefined} onClick={() => seek(mark.index)} />
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
           {spans.length > 0 && (
             <datalist id="rp-marks" aria-label={m.markersLabel}>
               {spans.flatMap((s) => {
@@ -193,6 +235,15 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
         </div>
       )}
       {spans.length > 0 && <p className={replayStyles.meta}>{m.markersNote(spans.map((s) => `${m.markerLabel(s.number)} (${s.first})`).join(", "))}</p>}
+      <div className={styles.legend}>
+        {marks.length > 0 && <span><i aria-hidden="true" className={styles.keyPaste} />{m.legendPaste}</span>}
+        {marks.some((mark) => mark.kind === "delete") && <span><i aria-hidden="true" className={styles.keyDelete} />{m.legendDelete}</span>}
+        {spans.length > 0 && <span><i aria-hidden="true" className={styles.keySession} />{m.legendSession}</span>}
+        <label className={styles.pause}>
+          <input type="checkbox" checked={pauseAtMarks} onChange={(e) => setPauseAtMarks(e.currentTarget.checked)} />
+          {m.pauseAtMarks}
+        </label>
+      </div>
       {onlySpan !== null && <p className={replayStyles.meta} role="status">{m.sessionOnlyNote(onlySpan.number)}</p>}
       <p aria-live="polite" role="status">
         <b>{m.sliderValue(n, player.total)}</b>
@@ -206,7 +257,8 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
       })}
       </div>
       </Card>
-      <Text nodes={nodes} touched={new Set(n > 0 ? change?.blockIds ?? [] : [])} sources={replaySources(player.documentAt(n))}
+      <Text nodes={nodes} touched={new Set(n > 0 ? change?.blockIds ?? [] : [])} sources={replaySources(player.documentAt(n))} origins={origins}
+        pasteNow={n > 0 && change !== null && pasted(change.source)}
         edits={n > 0 ? paragraphEdits(touchedHistories, n, nodes) : new Map<string, ParagraphEdit>()} />
 
       {shownId !== null && (

@@ -76,16 +76,18 @@ for (const width of [390, 1280]) {
       await answer(page, REPORTS, 200, { truncated: false, reports: [report(1, { category: "account", routedTo: "institution_admin" }), report(2, { status: "resolved" })] });
       await page.goto("/aplikacija/ustanova/dnevnik-radnji");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Dnevnik radnji");
-      const log = page.getByRole("table", { name: "Radnje administratora i operatera" });
+      const log = page.getByRole("table", { name: "Radnje administratora i mrežnih inženjera" });
       await expect(log.getByRole("row")).toHaveCount(3);
       await expect(log.getByRole("row").nth(1)).toContainText("Uloga potvrđena");
       expect(await serious(page)).toEqual([]);
 
-      // The three pages sit in the rail's "Ostalo", which is open on one of them; none leads to /operater.
+      // The three pages sit in the rail's "Ostalo", which is open on one of them; none leads to its old /operater address.
       if (width < 800) await page.getByRole("button", { name: "Izbornik" }).click();
       const nav = page.getByRole("navigation", { name: NAV });
       for (const { label, now } of MOVED) await expect(nav.getByRole("link", { name: label, exact: true })).toHaveAttribute("href", `/aplikacija${now}`);
-      await expect(nav.locator('a[href*="/operater/"]')).toHaveCount(0);
+      for (const { old } of MOVED) await expect(nav.locator(`a[href$="${old}"]`)).toHaveCount(0);
+      // QA-ADMIN-VIDI-OPERATER: the operator's seven places follow in the administrator's "Ostalo".
+      await expect(nav.locator('a[href*="/operater/"]')).toHaveCount(7);
       await nav.getByRole("link", { name: "Prijave problema", exact: true }).click();
       await expect(page).toHaveURL(/\/aplikacija\/ustanova\/prijave-problema$/);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Prijave problema");
@@ -105,7 +107,7 @@ for (const width of [390, 1280]) {
       const seen = await fakeServer(page, ["network_engineer"]);
       await page.goto("/aplikacija/operater/mjerila-pilota");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mjerila pilota");
-      const more = page.getByRole("navigation", { name: "Druge stranice operatera" });
+      const more = page.getByRole("navigation", { name: "Druge stranice mrežnog inženjera" });
       await expect(more.getByRole("link", { name: "Stanje sustava" })).toBeVisible();
       if (width < 800) await page.getByRole("button", { name: "Izbornik" }).click();
       const nav = page.getByRole("navigation", { name: NAV });
@@ -115,6 +117,7 @@ for (const width of [390, 1280]) {
         ["Sigurnosni ključ", "/operater/sigurnosni-kljuc"],
         ["Stanje sustava", "/operater/stanje-sustava"],
         ["Aktivne sesije", "/operater/aktivne-sesije"],
+        ["Alati", "/operater/alati"],
       ] as const;
       for (const [label, path] of places) await expect(nav.getByRole("link", { name: label, exact: true })).toHaveAttribute("href", `/aplikacija${path}`);
       for (const { label } of MOVED) await expect(page.getByRole("link", { name: label, exact: true })).toHaveCount(0);
@@ -156,7 +159,7 @@ test("OA-3, OA-7: empty, error with a retry, and no authority are each said in w
   await page.goto("/aplikacija/ustanova/dnevnik-radnji");
   await expect(page.getByText("Dnevnik radnji trenutačno nije moguće učitati. Pokušajte ponovno.")).toBeVisible();
   await page.getByRole("button", { name: "Pokušaj ponovno" }).click();
-  await expect(page.getByRole("table", { name: "Radnje administratora i operatera" })).toBeVisible();
+  await expect(page.getByRole("table", { name: "Radnje administratora i mrežnih inženjera" })).toBeVisible();
 
   await answer(page, REPORTS, 403, { error: "forbidden" });
   await page.goto("/aplikacija/ustanova/prijave-problema");

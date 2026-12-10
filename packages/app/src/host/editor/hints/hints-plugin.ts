@@ -1,13 +1,15 @@
 // ED-82 / PERF-4: the ProseMirror plugin behind HintsHost. A typed key only maps the hints and their decorations
 // through the transaction (cheap); the full findHints pass runs once the typing pauses, through the REFRESH meta.
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
+import type { Node as PmNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, type EditorState } from "@tiptap/pm/state";
+import type { Mapping } from "@tiptap/pm/transform";
 
 import type { loadTerms } from "../right/pregled-model";
 import { findHints, type Hint, type HintKind } from "./hints-model";
 import styles from "./Hints.module.css";
 
-export type HintsState = { hints: Hint[]; set: DecorationSet; stale: boolean };
+export type HintsState = { readonly hints: Hint[]; set: DecorationSet; stale: boolean };
 export const KEY = new PluginKey<HintsState>("ductusHints");
 export const REFRESH = "ductusHintsRefresh";
 /** Quiet time after the last text change before the hints are found again. */
@@ -30,6 +32,15 @@ function compute(state: EditorState, read: () => Read): HintsState {
   return { hints, set, stale: false };
 }
 
+/**
+ * The state after an edit. The hint list moves along with the edit, but only when somebody reads it (a click on a hint,
+ * the list "Na ovom mjestu"); the decorations move at once. A key then costs the decorations only (PERF-4).
+ */
+function moved(prev: HintsState, mapping: Mapping, doc: PmNode): HintsState {
+  let mapped: Hint[] | undefined;
+  return { get hints() { return mapped ??= mapHints(prev.hints, mapping); }, set: prev.set.map(mapping, doc), stale: true };
+}
+
 /** The hints of the previous text move along with an edit; a hint whose text was removed is dropped until the next pass. */
 function mapHints(hints: Hint[], mapping: { map: (pos: number, assoc?: number) => number }): Hint[] {
   return hints.flatMap((h) => {
@@ -47,7 +58,7 @@ export function hintsPlugin(read: () => Read, editable: () => boolean) {
       apply: (tr, value, _old, state) => {
         if (tr.getMeta(REFRESH)) return compute(state, read);
         if (!tr.docChanged) return value;
-        return { hints: mapHints(value.hints, tr.mapping), set: value.set.map(tr.mapping, tr.doc), stale: true };
+        return moved(value, tr.mapping, tr.doc);
       },
     },
     view: () => {

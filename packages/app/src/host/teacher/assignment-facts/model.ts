@@ -34,6 +34,8 @@ export type AssignmentReads = {
   readonly works: readonly StudentWork[];
   readonly details: ReadonlyMap<string, SubmissionDetail> | null;
   readonly extensions: readonly Extension[] | null;
+  /** NF-S-PRODULJ-NAST-WEB: the number of open requests for a longer deadline or a late submission; null when not read. Absent: not asked. */
+  readonly openRequests?: number | null;
 };
 
 export type RowKind = "submitted" | "writing" | "notSubmitted" | "notOpened";

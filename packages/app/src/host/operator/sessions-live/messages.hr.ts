@@ -19,7 +19,7 @@ export const liveSessionsMessages = {
   institution: "Ustanova",
   roles: {
     institution_admin: "Administrator ustanove",
-    network_engineer: "Operater",
+    network_engineer: "Mrežni inženjer",
     mentor: "Mentor",
     teacher: "Nastavnik",
     student: "Student",
@@ -45,6 +45,6 @@ export const liveSessionsMessages = {
   emptyTitle: "Nema sesija uživo",
   emptyBody: "Trenutačno nijedna sesija nije uživo.",
   announce: "Uživo: {count}",
-  denied: "Za pregled sesija potreban je operaterski pristup ili pristup administratora ustanove.",
+  denied: "Za pregled sesija potreban je pristup mrežnog inženjera ili pristup administratora ustanove.",
   unavailable: "Sesije trenutačno nije moguće učitati. Pokušajte ponovno gumbom Osvježi.",
 } as const;

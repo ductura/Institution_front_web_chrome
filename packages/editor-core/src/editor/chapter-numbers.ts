@@ -27,6 +27,7 @@ import {
 } from "../document/document";
 
 import { NODE_ID_ATTRIBUTE } from "./interop";
+import { changesPlainTextOnly } from "./text-only-edit";
 
 export type NumberedHeading = {
   /** The block id, or null before the identity plugin minted it. */
@@ -108,7 +109,11 @@ export const ChapterNumbers = Extension.create({
         key: chapterNumbersKey,
         state: {
           init: (_config, state) => decorate(state.doc),
-          apply: (tr, previous, _old, state) => (tr.docChanged ? decorate(state.doc) : previous),
+          apply: (tr, previous, _old, state) => {
+            if (!tr.docChanged) return previous;
+            // Typing in a block cannot change a chapter number: the decorations only move.
+            return changesPlainTextOnly(tr) ? previous.map(tr.mapping, tr.doc) : decorate(state.doc);
+          },
         },
         props: {
           decorations: (state) => chapterNumbersKey.getState(state),

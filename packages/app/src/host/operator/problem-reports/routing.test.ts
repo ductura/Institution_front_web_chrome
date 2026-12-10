@@ -15,7 +15,7 @@ describe("routing of problem reports (NF-7 OA-7, Daniel 23. 11. t. 8)", () => {
     const sent = contractCategories();
     expect(sent.length).toBeGreaterThan(0);
     expect([...CATEGORIES].sort()).toEqual([...sent].sort());
-    expect(routingFor("operator").map((row) => row.handler)).toEqual(["operater", "nastavnik", "administrator fakulteta"]);
+    expect(routingFor("operator").map((row) => row.handler)).toEqual(["mrežni inženjer", "nastavnik", "administrator fakulteta"]);
   });
 
   it("marks only the reader's own category", () => {
