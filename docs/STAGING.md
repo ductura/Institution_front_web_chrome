@@ -93,7 +93,7 @@ Daniel 9. 12. 2026.: kod ide na staging sam nakon svakog spajanja u `main`, ali 
 Postavke koje postavlja samo onaj kome Daniel to izričito odobri (Settings → Environments):
 
 1. Environment `staging` (bez obveznih odobravatelja, da deploy ide sam) **obavezno** s „Deployment branches and tags” → „Selected branches and tags” → samo `main`. Bez toga tajne environmenta dobiva i job s bilo koje grane koji navede `environment: staging`. Tajne staviti tek nakon tog ograničenja.
-2. Tajne environmenta `staging`: `VERCEL_TOKEN` (token s pristupom samo timu projekta), `VERCEL_ORG_ID` (`team_…` ili ID osobnog računa), `VERCEL_PROJECT_ID` (`prj_…`).
+2. Tajne environmenta `staging`: `VERCEL_TOKEN` s najmanjim ovlastima: opseg samo tim kojem pripada projekt staginga, a ako Vercel dopušta ograničenje na projekt, samo projekt staginga; s rokom isteka, nikad osobni token cijelog računa; `VERCEL_ORG_ID` (`team_…` ili ID osobnog računa), `VERCEL_PROJECT_ID` (`prj_…`).
 3. Repo tajna `STAGING_URL` već postoji za smoke (§4.6); ista vrijednost, samo podrijetlo `https://host`.
 4. U Vercelu: varijable iz §3 u okruženju **Preview** (staging je preview s aliasom), host iz `STAGING_URL` dodan kao domena tima, Vercel GitHub aplikacija ima pristup ovom repou, zaštita deploya isključena za taj host.
 

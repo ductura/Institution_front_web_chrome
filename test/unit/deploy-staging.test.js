@@ -382,3 +382,19 @@ test('no address is written in the workflow', () => {
   for (const m of code.matchAll(/https?:\/\/[a-z0-9][a-z0-9.-]*\.[a-z]{2,}/gi)) assert.equal(m[0], 'https://api.vercel.com', m[0]);
   assert.doesNotMatch(workflowText, /\.vercel\.app\b|onrender\.com/);
 });
+
+test('the setup steps make the main-only staging environment mandatory and the token least-privilege', () => {
+  const doc = read('docs/STAGING.md');
+  const section = doc.slice(doc.indexOf('## 6. '));
+  assert.ok(doc.includes('## 6. ') && section.length > 0, 'section 6 exists');
+  const step1 = section.split('\n').find((l) => l.startsWith('1. Environment `staging`'));
+  assert.ok(step1, 'step 1 names the environment staging');
+  assert.match(step1, /\*\*obavezno\*\*/);
+  assert.match(step1, /Deployment branches and tags.*Selected branches and tags.*samo `main`/);
+  assert.match(step1, /Tajne staviti tek nakon tog ograničenja/);
+  assert.doesNotMatch(step1, /po želji/i);
+  const step2 = section.split('\n').find((l) => l.startsWith('2. Tajne environmenta `staging`'));
+  assert.match(step2, /`VERCEL_TOKEN` s najmanjim ovlastima/);
+  assert.match(step2, /samo projekt staginga/);
+  assert.match(step2, /rokom isteka/);
+});
