@@ -126,7 +126,9 @@ test("the student asks, the teacher approves, the student sees the answer and th
   const again = await openCourse(page);
   await expect(again.getByTestId("produljenje-stanje")).toContainText("Zahtjev je odobren.");
   await expect(again.getByTestId("produljenje-stanje")).toContainText("Dogovoreno.");
-  await expect(page.getByText("20. prosinca 2099.", { exact: false }).first()).toBeVisible();
+  // The new deadline is the one the student proposed (the day depends on the zone the browser runs in).
+  await expect(again.getByTestId("produljenje-stanje")).toContainText(/2[01]\. prosinca 2099\./);
+  await expect(page.getByText(/Rok 2[01]\. prosinca 2099\./).first()).toBeVisible();
 });
 
 test("a waiting request is withdrawn, and 'withdrawn' appears only after the server answered", async ({ page }) => {
