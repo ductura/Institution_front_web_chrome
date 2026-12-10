@@ -103,6 +103,7 @@ const BY_PATH: readonly (readonly [string, RailIconName])[] = [
   ["/operater/sigurnosni-kljuc", "key"],
   ["/operater/stanje-sustava", "database"],
   ["/operater/aktivne-sesije", "people"],
+  ["/operater/postavke", "settings"],
   ["/profil", "profile"],
   ["/kako-radi", "help"],
   ["/pristupacnost", "a11y"],
