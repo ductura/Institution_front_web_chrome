@@ -75,7 +75,7 @@ export async function readDeclarationBlocks(assignmentId: string, call: Call): P
       ? (body.humanHelp.entries.length === 0 ? t.declaration.helpYes : t.declaration.helpYes + " " + body.humanHelp.entries.map((e) => `${t.declaration.helpKinds[e.kind]}: ${e.text}`).join("; "))
       : t.declaration.helpNo);
     student.push(body.ai.use === "used" ? t.declaration.aiUsed : body.ai.use === "not_used" ? t.declaration.aiNotUsed : t.declaration.aiUnset);
-    for (const tool of body.ai.declaredTools) student.push(`${tool.toolLabel} · ${tool.purposeText} · ${tool.phaseText}`);
+    for (const tool of body.ai.declaredTools) student.push(`${tool.toolLabel}, ${tool.purposeText}, ${tool.phaseText}`);
     return { kind: "ready", value: { recorded, student } };
   } catch {
     return UNAVAILABLE;

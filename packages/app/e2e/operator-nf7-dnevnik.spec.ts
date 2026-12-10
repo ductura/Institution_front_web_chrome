@@ -86,8 +86,8 @@ for (const width of [390, 1280]) {
       const nav = page.getByRole("navigation", { name: NAV });
       for (const { label, now } of MOVED) await expect(nav.getByRole("link", { name: label, exact: true })).toHaveAttribute("href", `/aplikacija${now}`);
       for (const { old } of MOVED) await expect(nav.locator(`a[href$="${old}"]`)).toHaveCount(0);
-      // QA-ADMIN-VIDI-OPERATER: the operator's five places follow in the administrator's "Ostalo".
-      await expect(nav.locator('a[href*="/operater/"]')).toHaveCount(5);
+      // QA-ADMIN-VIDI-OPERATER: the operator's six places follow in the administrator's "Ostalo".
+      await expect(nav.locator('a[href*="/operater/"]')).toHaveCount(6);
       await nav.getByRole("link", { name: "Prijave problema", exact: true }).click();
       await expect(page).toHaveURL(/\/aplikacija\/ustanova\/prijave-problema$/);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Prijave problema");

@@ -44,6 +44,7 @@ const operatorPlaces = (t: Messages): readonly NavItem[] => [
   { href: "/operater/sigurnosni-kljuc", label: t.shell.nav.securityKey },
   { href: "/operater/stanje-sustava", label: t.shell.nav.systemHealth },
   { href: "/operater/aktivne-sesije", label: t.shell.nav.liveSessions },
+  { href: "/operater/upute", label: t.shell.nav.operatorGuide },
 ];
 
 // The labels come from the catalogue of the interface language (D-70, WEB-1804); Croatian by default.

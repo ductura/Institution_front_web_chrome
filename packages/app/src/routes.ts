@@ -33,7 +33,8 @@ import { interviewMessages as studentInterviewText } from "./host/student/interv
 import { facultySettingsMessages } from "./host/admin/faculty-settings/messages.hr";
 import { myRightsMessages } from "./host/public/my-rights/messages.hr";
 import { pilotMetricsMessages } from "./host/operator/pilot-metrics/messages.hr";
-import { LIVE_SESSIONS, movedFromOperator, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH } from "./host/operator/paths";
+import { LIVE_SESSIONS, movedFromOperator, OPERATOR_GUIDE, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH } from "./host/operator/paths";
+import { guideMessages } from "./host/operator/guide/messages.hr";
 import { liveSessionsMessages } from "./host/operator/sessions-live/messages.hr";
 import { healthMessages } from "./host/operator/health/messages.hr";
 import { eventsMessages } from "./host/operator/events/messages.hr";
@@ -126,7 +127,7 @@ export type Page = {
 
 /** NF-7 OA-1: the operator's own page, the pilot's aggregate measures; the operator's home. */
 export const OPERATOR_HOME = "/operater/mjerila-pilota";
-export { ACTION_LOG, INSTITUTION_BRANDING, LIVE_SESSIONS, MOVED_FROM_OPERATOR, PROBLEM_REPORTS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH } from "./host/operator/paths";
+export { ACTION_LOG, INSTITUTION_BRANDING, LIVE_SESSIONS, MOVED_FROM_OPERATOR, OPERATOR_GUIDE, PROBLEM_REPORTS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH } from "./host/operator/paths";
 /**
  * QA-ADMIN-VIDI-OPERATER (Toma/Daniel 10. 12.): the account kinds that open the pages under /operater. The
  * faculty's administrator has everything the operator has (plus personal data and the roles, on their own
@@ -269,6 +270,8 @@ export const PAGES: readonly Page[] = [
   { path: SECURITY_KEY, label: securityKeyMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: SECURITY_KEY },
   // WEB-OP-SESIJE-UZIVO: the live sessions; the operator reads every institution, the administrator only their own (the server decides).
   { path: LIVE_SESSIONS, label: liveSessionsMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: LIVE_SESSIONS },
+  // MI-UPUTE: the network engineer's handbook, static text.
+  { path: OPERATOR_GUIDE, label: guideMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: OPERATOR_GUIDE },
   // DAN-1520: the public home page after the owner's concept; public, it is the way in.
   { path: "/naslovnica", label: workText.landing.header.home, kind: "pending", roles: [], public: true },
   { path: "/stanje", label: t.statusPage.pageTitle, kind: "pending", roles: [], public: true },

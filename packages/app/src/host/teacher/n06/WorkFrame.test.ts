@@ -30,7 +30,7 @@ import WorkFrame from "./WorkFrame";
 let root: Root | null = null;
 let el: HTMLElement | null = null;
 
-async function show(dueAt: string | null, state: Facts["state"] = "nije_predano") {
+async function show(dueAt: string | null, state: Facts["state"] = "nije_predano", below: ReactNode = null) {
   frame.facts = { ...facts, state };
   courses.read.mockResolvedValue(dueAt === null ? null : { course: "Kolegij", title: "Izmišljeni seminar", workType: "seminar_paper", dueAt });
   el = document.createElement("div");
@@ -39,7 +39,7 @@ async function show(dueAt: string | null, state: Facts["state"] = "nije_predano"
   await act(async () => {
     root!.render(
       h(HostContext.Provider, { value: { base: "" } as never },
-        h(WorkFrame, { documentId: "d1", gaps: [], text: h("p", null, "tekst"), aside: h("p", null, "bočno") })),
+        h(WorkFrame, { documentId: "d1", gaps: [], text: h("p", null, "tekst"), aside: h("p", null, "bočno"), below })),
     );
   });
   return el;
@@ -87,6 +87,20 @@ describe("WorkFrame after a revision change (F4-NAS-R16)", () => {
     await act(async () => { frame.onChanged!(); });
     expect(frame.reads).toBe(2);
     expect(view.querySelector("ol")!.textContent).toContain("Zatražena dorada, rok 20. studenoga 2026. u 23:59");
+  });
+});
+
+describe("WorkFrame long cards (below)", () => {
+  it("renders them outside the aside, after it in reading order", async () => {
+    const view = await show(null, "predano", h("p", null, "ispod"));
+    const below = [...view.querySelectorAll("p")].find((p) => p.textContent === "ispod")!;
+    const aside = view.querySelector("aside")!;
+    expect(aside.contains(below)).toBe(false);
+    expect(aside.compareDocumentPosition(below) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+  it("adds no empty wrapper without them", async () => {
+    const aside = (await show(null, "predano")).querySelector("aside")!;
+    expect(aside.nextElementSibling).toBeNull();
   });
 });
 

@@ -9,6 +9,7 @@
 import { browserTransport, SESSION_PATH } from "../../client/api";
 import type { SessionMark } from "../../client/session-marks";
 import { claimDevice } from "../../client/device-forget";
+import { notePagePerson } from "../../client/page-person";
 
 // TODO(ugovor): SRV-JS adds `journalScope` to `profile.me.get` in
 // @ductura/contracts. Until the bumped contract reaches src/client, this local
@@ -70,11 +71,15 @@ export async function readJournalScope(options: ScopeReadOptions = {}): Promise<
     return { kind: "unavailable", offline: true };
   }
   try {
-    if (res.status === 401) return { kind: "signedOut" };
+    if (res.status === 401) {
+      notePagePerson(null);
+      return { kind: "signedOut" };
+    }
     if (res.status !== 200 || !res.headers.get("content-type")?.startsWith("application/json")) return { kind: "unavailable" };
     const body: unknown = await res.json();
     const scope = journalScopeOf(body);
     const tag = sessionTagOf(body);
+    notePagePerson(scope);
     if (scope === null || tag === null) return { kind: "noScope" };
     // SIG-ODJAVA-WEB: the person is known here; their own device notes come back, nobody else's.
     // Another person's notes the storage could not put aside keep the editor closed.

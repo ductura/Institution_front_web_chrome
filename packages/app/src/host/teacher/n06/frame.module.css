@@ -7,22 +7,30 @@
 .acts { display: flex; flex-wrap: wrap; gap: 8px; }
 .two { display: grid; gap: 16px; min-width: 0; }
 .main { min-width: 0; }
-.aside { min-width: 0; display: grid; gap: 16px; align-content: start; }
-.aside > section, .aside > div {
+.aside, .below, .foldBody { min-width: 0; display: grid; gap: 16px; align-content: start; }
+/* WorkFold: a closed group of cards, one line until opened. */
+.fold { min-width: 0; background: var(--card); border: 1px solid var(--rule-2); border-radius: var(--radius); }
+.fold > summary {
+  display: flex; align-items: center; min-height: 44px; padding: 10px 16px; cursor: pointer;
+  font: 600 16px/1.3 var(--ff-ui); color: var(--ink); overflow-wrap: anywhere;
+}
+.fold[open] > summary { border-bottom: 1px solid var(--rule-2); }
+.foldBody { padding: 12px; }
+:is(.aside, .below, .foldBody) > :is(section, div) {
   background: var(--card); border: 1px solid var(--rule-2); border-radius: var(--radius); padding: 0;
   min-width: 0; overflow-wrap: anywhere;
 }
-.aside > section > h2, .aside > div > h2 {
+:is(.aside, .below, .foldBody) > :is(section, div) > h2 {
   margin: 0; padding: 12px 16px; font-size: 19px; border-bottom: 1px solid var(--rule-2);
 }
-.aside > section > :not(h2), .aside > div > :not(h2) { margin-left: 16px; margin-right: 16px; }
+:is(.aside, .below, .foldBody) > :is(section, div) > :not(h2) { margin-left: 16px; margin-right: 16px; }
 /* A full-width search field (the comment bank's) is 100% wide; next to the margins above it would cross the card's edge. */
-.aside > section > [data-fill], .aside > div > [data-fill] { max-width: calc(100% - 32px); }
-.aside > section > h2 + *, .aside > div > h2 + * { margin-top: 14px; }
-.aside > section > :last-child, .aside > div > :last-child { margin-bottom: 16px; }
-.aside > section, .aside > div { display: grid; gap: 12px; }
-.aside article { display: grid; gap: 8px; border: 1px solid var(--rule-2); border-radius: 6px; padding: 10px 12px; background: var(--card); }
-.aside article header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+:is(.aside, .below, .foldBody) > :is(section, div) > [data-fill] { max-width: calc(100% - 32px); }
+:is(.aside, .below, .foldBody) > :is(section, div) > h2 + * { margin-top: 14px; }
+:is(.aside, .below, .foldBody) > :is(section, div) > :last-child { margin-bottom: 16px; }
+:is(.aside, .below, .foldBody) > :is(section, div) { display: grid; gap: 12px; }
+:is(.aside, .below) article { display: grid; gap: 8px; border: 1px solid var(--rule-2); border-radius: 6px; padding: 10px 12px; background: var(--card); }
+:is(.aside, .below) article header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
 /* PRIKAZ-RADA-WEB: header stamp, read-only seal, facts column and bottom bar as the teacher view on the public page. */
 .titleRow { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
 .stamp { font: 500 14px var(--ff-ui); color: var(--ink-2); white-space: nowrap; }
@@ -33,8 +41,6 @@
   font: 500 var(--fs-sm)/1.3 var(--ff-mono); letter-spacing: 1px; color: var(--ink-3);
 }
 .sealIcon { width: 12px; height: 12px; color: var(--accent); }
-.aside > .factsCard { display: block; padding: 0; }
-.aside > .factsCard > * { margin: 0; }
 .status {
   display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin: 16px 0 0; padding: 8px 16px;
   background: var(--hover); border: 1px solid var(--rule-2); border-radius: var(--radius);
@@ -42,6 +48,9 @@
 }
 .status .right { margin-left: auto; color: var(--ink-2); }
 @media (min-width: 1050px) {
-  .two { grid-template-columns: minmax(0, 1fr) 330px; align-items: start; }
+  /* The aside spans both rows; its extra height goes to the second row, so the long cards sit right under the text. */
+  .two { grid-template-columns: minmax(0, 1fr) 330px; grid-template-rows: auto 1fr; align-items: start; }
+  .aside { grid-column: 2; grid-row: 1 / span 2; }
+  .below { grid-column: 1; grid-row: 2; }
 }
 @media (max-width: 640px) { .head h1 { font-size: 20px; } }
