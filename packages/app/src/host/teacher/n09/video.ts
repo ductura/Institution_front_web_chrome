@@ -20,7 +20,7 @@ export const DELETE_MARK_CHARS = 20;
 export const bigPastes = (marks: readonly VideoMark[], above: number | null): Set<number> =>
   new Set(above === null ? [] : marks.filter((mark) => mark.kind === "paste" && mark.chars > above).map((mark) => mark.index));
 
-/** Whether a pasted piece holds a change that is a large paste, by the record's marks. */
+/** Whether a pasted piece is a large paste, by the record's marks. A pasted piece is one change (`sessionPieces`). */
 export const bigPiece = (ends: readonly (readonly [number, number])[], big: ReadonlySet<number>): boolean => ends.some(([index]) => big.has(index));
 
 /** Text the record logs as put in from outside the keyboard: its source is not observed. */
@@ -109,8 +109,8 @@ export function cutAt(piece: Extract<SessionPiece, { ends: unknown }>, n: number
 
 /**
  * The words of one session, changes `first` to `last` in change order: for each change what it took out and then what it put
- * in, white space made single, and the record's gaps where they fall. Neighbouring pieces of one kind in one paragraph are
- * joined, so typing reads as words and not as one letter a piece. No time of any kind: only the order of the changes (D-239).
+ * in, white space made single, and the record's gaps where they fall. Neighbouring typed pieces, and neighbouring deleted
+ * ones, in one paragraph are joined, so typing reads as words and not as one letter a piece; each paste stays its own piece. No time of any kind: only the order of the changes (D-239).
  */
 export function sessionPieces(
   histories: Histories, gaps: readonly { gap: ReplayGap; beforeIndex: number }[], first: number, last: number,
@@ -137,7 +137,8 @@ export function sessionPieces(
     }
     const apart = block !== null && block !== p.block;
     const before = pieces[pieces.length - 1];
-    if (before !== undefined && before.kind === p.kind && !apart) {
+    // A paste is never joined to its neighbour: each piece is one logged paste, so a mark on it speaks of that change alone.
+    if (before !== undefined && before.kind === p.kind && p.kind !== "paste" && !apart) {
       // One space where two would meet, so the ends stay true to the text.
       before.text += before.text.endsWith(" ") && p.text.startsWith(" ") ? p.text.slice(1) : p.text;
       before.last = p.index;

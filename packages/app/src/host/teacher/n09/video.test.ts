@@ -86,11 +86,22 @@ describe("bigPiece", () => {
     change(3, "editor", "x".repeat(206), "", "x".repeat(206), ""),
   ]]]));
 
-  it("is large when one of the piece's changes is a paste of more characters than the threshold given", () => {
+  it("is large when the piece is a paste of more characters than the threshold given", () => {
     const big = bigPastes(marks, 199);
     expect([...big]).toEqual([2]);
     expect(bigPiece([[1, 6]], big)).toBe(false);
-    expect(bigPiece([[1, 6], [2, 206]], big)).toBe(true);
+    expect(bigPiece([[2, 200]], big)).toBe(true);
+  });
+
+  it("leaves a small paste beside a large one unmarked: each paste is its own piece", () => {
+    const histories = new Map([["a", [
+      change(1, "paste", "", "kratko", "", "kratko"),
+      change(2, "paste", "kratko", "x".repeat(200), "", "x".repeat(200)),
+    ]]]);
+    const big = bigPastes(marksOf(histories), 199);
+    const pastes = sessionPieces(histories, [], 1, 2).filter((p) => p.kind === "paste");
+    expect(pastes.map((p) => [p.first, p.last])).toEqual([[1, 1], [2, 2]]);
+    expect(pastes.map((p) => p.kind === "paste" && bigPiece(p.ends, big))).toEqual([false, true]);
   });
 
   it("draws the line where the summary does: a paste of exactly the threshold is not large, and a deletion never is", () => {

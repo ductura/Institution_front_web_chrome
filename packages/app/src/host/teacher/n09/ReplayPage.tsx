@@ -421,8 +421,9 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
           {spans.length > 0 && (
             <p className={styles.barTotals}>
               <span className="visually-hidden">{m.totalsTitle}: </span>
-              <span><b>{spans.length}</b>{m.totalsSessions(spans.length)}</span>
-              <span><b>{player.total}</b>{m.totalsChanges(player.total)}</span>
+              {/* The spaces are in the text, not only in the layout, so a screen reader reads words and not "2sesije". */}
+              <span><b>{spans.length}</b> {m.totalsSessions(spans.length)}</span>{" "}
+              <span><b>{player.total}</b> {m.totalsChanges(player.total)}</span>
             </p>
           )}
           {/* One key for the slider and for the words (Daniel 10. 12.): each mark as it stands on the rail and as it is set in
@@ -632,13 +633,16 @@ export default function ReplayPage({ documentId, session, workHref }: { document
   // logs it). The replay never waits for it: until it lands, and when it does not, no paste is set apart.
   const [above, setAbove] = useState<{ id: string; value: number } | null>(null);
   const replayRead = outcome.kind === "ok";
+  // One read for each work opened: the server logs every read as the teacher's look (PRODUCT §5 rule 17), so reading the
+  // replay again ("Pokušaj ponovno") does not read the summary again. A read that failed may be made once more.
+  const summaryFor = useRef<string | null>(null);
   useEffect(() => {
-    if (!replayRead) return;
-    let live = true;
+    if (!replayRead || summaryFor.current === documentId) return;
+    summaryFor.current = documentId;
     void fetchProcessSummary(documentId, current).then((read) => {
-      if (live && current() && read.kind === "ok") setAbove({ id: documentId, value: read.summary.pastes.listedAboveCharacters });
+      if (read.kind === "ok") { if (current()) setAbove({ id: documentId, value: read.summary.pastes.listedAboveCharacters }); }
+      else if (summaryFor.current === documentId) summaryFor.current = null;
     });
-    return () => { live = false; };
   }, [documentId, replayRead, current]);
   // F4-NAS-R12: the student, the kind of work and the assignment's title under the heading.
   const crumb = useTaskCrumb(documentId);

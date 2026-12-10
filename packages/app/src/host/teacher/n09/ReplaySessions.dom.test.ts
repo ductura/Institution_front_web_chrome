@@ -140,8 +140,7 @@ describe("N09Player sessions", () => {
   it("shows the totals in the bar and keeps the cards under the sessions closed until opened", async () => {
     const host = await mount(SESSIONS);
     const bar = host.querySelector(`[role=group][aria-label="${m.controlsLabel}"]`)!;
-    expect(bar.textContent).toContain(`2${m.totalsSessions(2)}`);
-    expect(bar.textContent).toContain(`3${m.totalsChanges(3)}`);
+    expect(bar.textContent).toContain(`2 ${m.totalsSessions(2)} 3 ${m.totalsChanges(3)}`);
     const folds = [...host.querySelectorAll("details")];
     expect(folds.length).toBeGreaterThanOrEqual(3);
     expect(folds.every((d) => !d.open)).toBe(true);
