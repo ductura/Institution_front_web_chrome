@@ -36,8 +36,12 @@ function MarkOutline({ className }: { className?: string | undefined }) {
  */
 export function EntryScreen({ phase, loadingLabel, slowNote, stoppedTitle, stoppedBody, reasonLabel, reason }: EntryScreenProps) {
   const stopped = phase === "zaustavljeno";
+  const filling = phase === "puni";
+  // Ready, the screen only fades over the page, so it leaves the accessibility tree at once and the page's own
+  // status is the only one.
   return (
-    <div className={styles.ulaz} data-ulaz={phase} role={stopped ? undefined : "status"} aria-label={stopped ? undefined : loadingLabel}>
+    <div className={styles.ulaz} data-ulaz={phase} role={filling ? "status" : undefined} aria-label={filling ? loadingLabel : undefined}
+      aria-hidden={phase === "spremno" ? true : undefined}>
       <div className={styles.znak}>
         <MarkOutline className={styles.prazno} />
         <DucturaMark className={styles.puno} />
