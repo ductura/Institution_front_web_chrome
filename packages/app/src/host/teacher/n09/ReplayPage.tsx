@@ -111,35 +111,78 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
   // (a session passed shows its end, one ahead its start). The teacher can still slide a line by hand; it has no scrollbar.
   const lanesRef = useRef<HTMLOListElement>(null);
   // Which ends of a line have words out of view, so only those edges fade.
-  const markEdges = (line: HTMLElement) => {
-    const more = line.scrollWidth - line.clientWidth;
-    const atStart = line.scrollLeft <= 1;
-    const atEnd = line.scrollLeft >= more - 1;
-    line.dataset.edge = more <= 1 ? "none" : atStart ? "start" : atEnd ? "end" : "middle";
+  // The empty run before and after a line's words: it lets the first and the last word reach the playhead's place.
+  const laneEnds = (line: HTMLElement) => {
+    const lead = line.querySelector<HTMLElement>("[data-lead]")?.offsetWidth ?? 0;
+    const tail = line.querySelector<HTMLElement>("[data-tail]")?.offsetWidth ?? 0;
+    // The words' start at the line's left edge, and their end at its right one (a short line just stays at its start).
+    return { lead, start: lead, end: Math.max(lead, line.scrollWidth - line.clientWidth - tail) };
   };
+  const markEdges = (line: HTMLElement) => {
+    const { start, end } = laneEnds(line);
+    const atStart = line.scrollLeft <= start + 1;
+    const atEnd = line.scrollLeft >= end - 1;
+    line.dataset.edge = atStart && atEnd ? "none" : atStart ? "start" : atEnd ? "end" : "middle";
+  };
+  // A line slid by hand no longer follows the replay, so its playhead goes back into the words, where the change shown is.
+  const lineScrolled = (line: HTMLElement) => {
+    markEdges(line);
+    if (!glide.current.aims.has(line) && Math.abs(line.scrollLeft - Number(line.dataset.aim ?? line.scrollLeft)) > 2) delete line.closest("li")?.dataset.follow;
+  };
+  // The playhead stands still and the words run through it: each line eases toward where the change shown sits under the
+  // playhead's place, frame by frame, so a new step only moves the aim (a smooth scroll started anew each step would stutter).
+  const glide = useRef<{ aims: Map<HTMLElement, number>; frame: number }>({ aims: new Map(), frame: 0 });
+  // The lines are aimed again when the window's width changes, since the playhead's place is a share of the line's width.
+  const [laneWidth, setLaneWidth] = useState(0);
+  useEffect(() => {
+    const resized = () => setLaneWidth(window.innerWidth);
+    window.addEventListener("resize", resized);
+    return () => window.removeEventListener("resize", resized);
+  }, []);
+  useEffect(() => {
+    const g = glide.current;
+    return () => { if (g.frame !== 0) cancelAnimationFrame(g.frame); g.frame = 0; g.aims.clear(); };
+  }, []);
   useEffect(() => {
     const list = lanesRef.current;
     if (list === null) return;
-    const smooth = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === false;
+    const g = glide.current;
+    const eased = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === false && typeof requestAnimationFrame === "function";
+    const step = () => {
+      for (const [line, aim] of g.aims) {
+        const d = aim - line.scrollLeft;
+        if (Math.abs(d) <= 1) { line.scrollLeft = aim; g.aims.delete(line); }
+        else line.scrollLeft += Math.sign(d) * Math.max(1, Math.abs(d) * 0.2);
+        markEdges(line);
+      }
+      g.frame = g.aims.size > 0 ? requestAnimationFrame(step) : 0;
+    };
     for (const line of list.querySelectorAll<HTMLElement>("[data-lane]")) {
       const first = Number(line.dataset.first);
       const last = Number(line.dataset.last);
       const here = line.querySelector<HTMLElement>("[data-here]");
-      // Where the playhead is in the line's own words, whatever the line is laid out against.
-      const at = here === null ? 0 : here.getBoundingClientRect().left - line.getBoundingClientRect().left + line.scrollLeft;
-      let left = n < first ? 0 : n > last || here === null ? line.scrollWidth : at - line.clientWidth * 0.6;
+      const { lead, start, end } = laneEnds(line);
+      // How far the playhead is into the line's own words; slid by that much, it stands where the words began.
+      const into = here === null ? 0 : here.getBoundingClientRect().left - line.getBoundingClientRect().left + line.scrollLeft - lead
+        - (Number.parseFloat(getComputedStyle(line).paddingLeft) || 0);
+      let left = n < first ? start : n > last || here === null ? end : into;
       left = Math.max(0, Math.min(left, line.scrollWidth - line.clientWidth));
-      if (typeof line.scrollTo === "function") line.scrollTo({ left, behavior: smooth ? "smooth" : "auto" });
-      else line.scrollLeft = left;
-      markEdges(line);
+      // While a line follows the replay its playhead is drawn standing still over it (data-follow), not in the moving words.
+      line.dataset.aim = String(left);
+      const lane = line.closest("li");
+      if (lane !== null) lane.dataset.follow = "";
+      if (eased) g.aims.set(line, left);
+      else { line.scrollLeft = left; markEdges(line); }
     }
-  }, [n, laneWords]);
+    if (eased && g.frame === 0 && g.aims.size > 0) g.frame = requestAnimationFrame(step);
+  }, [n, laneWords, laneWidth]);
   // Dragging a line slides it by hand; the next step of the replay brings the change shown back into view.
   const dragLine = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (e.pointerType !== "mouse" || e.button !== 0) return;
     const line = e.currentTarget;
     const x = e.clientX;
     const left = line.scrollLeft;
+    glide.current.aims.delete(line);
     const move = (ev: PointerEvent) => { line.scrollLeft = left - (ev.clientX - x); };
     const stop = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", stop); line.classList.remove(styles.laneDragging ?? ""); };
     line.classList.add(styles.laneDragging ?? "");
@@ -366,7 +409,7 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
               </p>
             </div>
             {/* The marks' motion is for a change the eye can follow: off at the speeds where a change lasts less than it. */}
-            <ol ref={lanesRef} className={styles.laneList} data-motion={!playing || stepDelay(speed) >= 60 ? "full" : "fast"} data-playing={playing ? "true" : "false"}>{spans.map((s) => {
+            <ol ref={lanesRef} className={styles.laneList} data-motion={!playing || stepDelay(speed) >= 120 ? "full" : "fast"} data-playing={playing ? "true" : "false"}>{spans.map((s) => {
               const share = sessionShare(s.first, s.last, n);
               return (
               <li key={s.number} className={styles.lane} data-here={hereSession?.number === s.number ? "" : undefined}
@@ -390,7 +433,8 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
                 {/* A session's words stay on one line that slides with the replay; the teacher slides it by dragging, by a
                     sideways wheel or, after Tab, by the arrow keys. */}
                 <div className={styles.laneText} role="group" aria-label={m.laneWords(s.number)} tabIndex={0}
-                  data-lane="" data-first={s.first} data-last={s.last} onPointerDown={dragLine} onScroll={(e) => markEdges(e.currentTarget)}>
+                  data-lane="" data-first={s.first} data-last={s.last} onPointerDown={dragLine} onScroll={(e) => lineScrolled(e.currentTarget)}>
+                  <span className={styles.laneLead} data-lead="" aria-hidden="true" />
                   {(laneWords.get(s.number) ?? []).map((p) => {
                     const lead = p.apart ? " " : "";
                     if (p.kind === "gap") {
@@ -410,6 +454,7 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
                       </span>
                     );
                   })}
+                  <span className={styles.laneTail} data-tail="" aria-hidden="true" />
                 </div>
               </li>
               );
