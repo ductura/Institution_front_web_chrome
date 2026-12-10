@@ -4,8 +4,10 @@ import type { EvidenceSourceV2 } from "@/domain/forensics/evidence-segment-v2";
 import { sourceLabel } from "@/components/replay/replay-view";
 import { n09Messages as m } from "./messages.hr";
 
-export const SPEEDS = [1, 5, 10, 20] as const;
+// ED-REPRODUKCIJA-VIDEO: the record keeps every key as a change, so playback moves like a video, key by key.
+export const SPEEDS = [1, 2, 4, 8] as const;
 export type Speed = (typeof SPEEDS)[number];
+export const DEFAULT_SPEED: Speed = 2;
 
 /**
  * The record carries no time per change (an event has none, D-24, D-56), so the "real time" mode is not offered here;
@@ -13,10 +15,10 @@ export type Speed = (typeof SPEEDS)[number];
  */
 export const realTimeOffered = false;
 
-/** Milliseconds between two changes while playing (prototype: 900 / speed). */
-export const stepDelay = (speed: Speed): number => 900 / speed;
+/** Milliseconds between two changes while playing: one key at a time, as it was written. */
+export const stepDelay = (speed: Speed): number => 120 / speed;
 
-export const parseSpeed = (value: string): Speed => SPEEDS.find((s) => String(s) === value) ?? 1;
+export const parseSpeed = (value: string): Speed => SPEEDS.find((s) => String(s) === value) ?? DEFAULT_SPEED;
 
 /** The source as the prototype names it; sources it has no word for keep the app's own wording. */
 export function sourceTag(source: EvidenceSourceV2): { text: string; typed: boolean } {
