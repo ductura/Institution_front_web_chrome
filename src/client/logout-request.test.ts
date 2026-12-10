@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { LOGOUT_ALL_PATH, LOGOUT_PATH, logoutAllPath, logoutPath } from "./api";
+import { LOGOUT_ALL_PATH, LOGOUT_PATH, leaveIfFollowRefused, logoutAllPath, logoutPath, SIGNED_OUT_FALLBACK_HREF } from "./api";
 import { LOGOUT_TIMEOUT_MS } from "./logout-hold";
 import { browserSignOutDeps, followLogoutNatively, forgetAfterLogout, forgetOnDevice, postLogout, postLogoutAll, signOutHere, type SignOutDeps } from "./logout-request";
 import { CURRENT_KEY, ENDED_KEY, hasEnded, type CookieJar, type MarkStore } from "./session-marks";
@@ -372,5 +372,78 @@ describe("forgetAfterLogout: the pins leave on every confirmed sign-out", () => 
   it("is called by the editor's own sign-out, only once the route confirmed it", () => {
     const code = readFileSync(new URL("../components/editor/LocalDocument.tsx", import.meta.url), "utf8");
     expect(code).toMatch(/const reached = await postLogout\(\)[^\n]*\n[^\n]*\n\s*if \(reached\) forgetAfterLogout\(\);/);
+  });
+});
+describe("leaveIfFollowRefused: the dialog never stays on \"Odjava…\" (QA-ODJAVA)", () => {
+  function eventDoc() {
+    const target = new EventTarget();
+    const fire = (effectiveDirective: string) => {
+      const event = new Event("securitypolicyviolation");
+      Object.defineProperty(event, "effectiveDirective", { value: effectiveDirective });
+      target.dispatchEvent(event);
+    };
+    return { doc: { addEventListener: target.addEventListener.bind(target) as Document["addEventListener"] }, fire };
+  }
+
+  it("leaves for the public home once the page policy refuses the form's redirect, and says why", () => {
+    const { doc, fire } = eventDoc();
+    const leave = vi.fn();
+    const warn = vi.fn();
+    leaveIfFollowRefused(doc, leave, warn);
+    fire("form-action");
+    expect(leave.mock.calls).toEqual([[SIGNED_OUT_FALLBACK_HREF]]);
+    expect(SIGNED_OUT_FALLBACK_HREF).toBe("/");
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0]?.[0]).toContain("form-action");
+    fire("form-action");
+    expect(leave).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it("ignores a violation of another directive", () => {
+    const { doc, fire } = eventDoc();
+    const leave = vi.fn();
+    const warn = vi.fn();
+    leaveIfFollowRefused(doc, leave, warn);
+    fire("img-src");
+    fire("connect-src");
+    expect(leave).not.toHaveBeenCalled();
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("never cuts a slow but working provider logout short: no refusal, no leaving, however long it takes", () => {
+    vi.useFakeTimers();
+    const { doc } = eventDoc();
+    const leave = vi.fn();
+    leaveIfFollowRefused(doc, leave, vi.fn());
+    vi.advanceTimersByTime(10 * 60_000);
+    expect(leave).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("a document without events arms nothing", () => {
+    const leave = vi.fn();
+    leaveIfFollowRefused({}, leave, vi.fn());
+    expect(leave).not.toHaveBeenCalled();
+  });
+
+  it("followLogoutNatively arms it before the form is sent", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const target = new EventTarget();
+    const order: string[] = [];
+    const addEventListener = ((type: string, listener: EventListener) => {
+      order.push(`listen:${type}`);
+      target.addEventListener(type, listener);
+    }) as Document["addEventListener"];
+    const createElement = () => ({ submit: () => order.push("submit") });
+    vi.stubGlobal("location", { assign: (href: string) => order.push(`assign:${href}`) });
+    vi.stubGlobal("document", { body: { append: () => undefined }, createElement, addEventListener });
+    followLogoutNatively();
+    const event = new Event("securitypolicyviolation");
+    Object.defineProperty(event, "effectiveDirective", { value: "form-action" });
+    target.dispatchEvent(event);
+    expect(order).toEqual(["listen:securitypolicyviolation", "submit", `assign:${SIGNED_OUT_FALLBACK_HREF}`]);
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
   });
 });

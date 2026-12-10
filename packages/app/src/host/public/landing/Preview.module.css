@@ -844,6 +844,11 @@
   transition: width 0.4s var(--opruga);
 }
 
+/* The opening fill, OPENING_GOAL_PERCENT in Preview.tsx (a test keeps them equal); JS sets the width from then on. */
+.goalBar .goalStart {
+  width: 18%;
+}
+
 /* Paste a passage: the word as a link. */
 .paste {
   display: inline-flex;
@@ -1053,6 +1058,27 @@
   border-radius: 4px;
 }
 
+/* The bars' heights (--v) and their order in the rise (--n); a class, not an inline style, for the CSP. */
+.sessions div:nth-child(1) {
+  --v: 0.77;
+  --n: 0;
+}
+
+.sessions div:nth-child(2) {
+  --v: 1;
+  --n: 1;
+}
+
+.sessions div:nth-child(3) {
+  --v: 0.89;
+  --n: 2;
+}
+
+.sessions div:nth-child(4) {
+  --v: 0.44;
+  --n: 3;
+}
+
 .sessions small {
   font-size: 10.5px;
   color: var(--ink-3);
@@ -1157,6 +1183,23 @@
   border-radius: 50%;
   background: var(--p-internal);
   box-shadow: 0 0 0 2px var(--card);
+}
+
+/* The dots' places on the timeline, TIMELINE in Preview.tsx. */
+.dot.at0 {
+  --x: 0;
+}
+
+.dot.at1 {
+  --x: 0.25;
+}
+
+.dot.at2 {
+  --x: 0.75;
+}
+
+.dot.at3 {
+  --x: 1;
 }
 
 .dot.end {

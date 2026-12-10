@@ -124,6 +124,11 @@ export const hr = {
     howItWorksLink: "Kako radi",
     tryEditorLink: "Isprobaj editor",
     forWhomLink: "Za koga",
+    // QA-ODJAVA: shown on the public home only after the sign-out fallback left here (the provider logout was refused).
+    signOutIncomplete: {
+      title: "Odjava iz AAI@EduHr nije dovršena",
+      body: "Odjavljeni ste iz Ducture, ali odjava iz sustava AAI@EduHr u ovom pregledniku nije dovršena. Zatvorite sve prozore preglednika da biste se potpuno odjavili.",
+    },
     eyebrow: "Dnevnik pisanja za seminarske i završne radove",
     title: "Rad se vidi",
     titleAccent: "dok nastaje.",

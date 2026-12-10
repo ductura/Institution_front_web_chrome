@@ -103,6 +103,53 @@
   transition: opacity 0.35s ease;
 }
 
+/* Where each pin stands, PIN_STYLE_HR in How.tsx: a class, since the page policy blocks an inline style. */
+.at1 {
+  --x: 2.2;
+  --y: 96;
+}
+
+.at2 {
+  --x: 34.9;
+  --y: 79;
+}
+
+.at3 {
+  --x: 63.3;
+  --y: 64.2;
+}
+
+.at4 {
+  --x: 87.9;
+  --y: 31;
+}
+
+.at5 {
+  --x: 93.7;
+  --y: 20.7;
+}
+
+/* English marks sit at other heights: pinY("en") in How.tsx (a test keeps them equal). */
+.pin.en1 {
+  --y: 96;
+}
+
+.pin.en2 {
+  --y: 79.01410806001495;
+}
+
+.pin.en3 {
+  --y: 63.894917025913465;
+}
+
+.pin.en4 {
+  --y: 31.057485297228123;
+}
+
+.pin.en5 {
+  --y: 20.7;
+}
+
 .js .pin {
   opacity: 0;
 }
@@ -1035,4 +1082,9 @@
     animation: none;
     opacity: 0;
   }
+}
+
+/* The graphite filter's definitions take no room (GraphiteFilter in How.tsx). */
+.graphiteDefs {
+  position: absolute;
 }

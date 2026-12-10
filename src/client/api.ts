@@ -21,6 +21,7 @@ import type { MigrationOperations } from "./migration-contract-types.generated";
 import { matchesSchema, type Schema } from "./schema-check";
 import { forgetPersonOnDevice } from "./device-forget";
 import { forgetTabData } from "./tab-data";
+import { markSignOutIncomplete } from "./signout-incomplete";
 
 // A binary answer (a file download) names only its description and headers; with no content schema the body
 // is read as no JSON at all, exactly as before (WEB-2004A).
@@ -664,15 +665,46 @@ export const LOGOUT_ALL_PATH = logoutAllPath((openapi as unknown as { paths: Pat
  * ended by then: this tab's unsent work of the person is dropped first,
  * with every other `ductura` key this browser keeps for them (SIG-ODJAVA-WEB).
  */
-export function followLogoutNatively(doc: Pick<Document, "createElement" | "body"> = document): void {
+export function followLogoutNatively(doc: Pick<Document, "createElement" | "body"> & Partial<Pick<Document, "addEventListener">> = document): void {
   forgetTabData();
   forgetPersonOnDevice();
+  leaveIfFollowRefused(doc);
   const form = doc.createElement("form");
   form.method = "post";
   form.action = LOGOUT_PATH;
   form.hidden = true;
   doc.body.append(form);
   form.submit();
+}
+
+/**
+ * QA-ODJAVA: where the page goes when the native follow-up cannot leave it. The session has ended by then.
+ * The public home, where sign-out ends (Daniel 3. 12., as in SignOut.tsx).
+ */
+export const SIGNED_OUT_FALLBACK_HREF = "/";
+
+/**
+ * QA-ODJAVA: the native follow-up redirects to the provider's logout, another origin. Where the page policy's
+ * form-action does not name that origin, the browser refuses the redirect and the page stays on "Odjava…",
+ * though the session has already ended. Only then does the page leave, once, for SIGNED_OUT_FALLBACK_HREF,
+ * and it says why in the console and, with a mark (./signout-incomplete), on the public home. A slow but working provider logout is never cut short: there is no timer.
+ * The policy itself stays as it is. A document without events (no browser) arms nothing.
+ */
+export function leaveIfFollowRefused(
+  doc: Partial<Pick<Document, "addEventListener">>,
+  leave: (href: string) => void = leaveFor,
+  warn: (message: string) => void = (message) => console.warn(message),
+  mark: () => void = markSignOutIncomplete,
+): void {
+  if (doc.addEventListener === undefined) return;
+  let left = false;
+  doc.addEventListener("securitypolicyviolation", (event) => {
+    if ((event as SecurityPolicyViolationEvent).effectiveDirective !== "form-action" || left) return;
+    left = true;
+    warn("Sign-out: the page policy (form-action) refused the redirect to the sign-in provider's logout; leaving for the public home.");
+    mark();
+    leave(SIGNED_OUT_FALLBACK_HREF);
+  });
 }
 
 // ---------------------------------------------------------------------------

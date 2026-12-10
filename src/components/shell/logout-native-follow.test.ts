@@ -32,6 +32,10 @@ const SIGN_OUT = /\b(signOut|signOutHere|postLogout)\(|<(LocalLogout|ShellLogout
 const ALLOWED_EXITS: Readonly<Record<string, readonly string[]>> = {
   "src/components/shell/ShellLogout.tsx": ['window.location.assign("/");'],
   "src/components/editor/LocalDocument.tsx": ['window.location.assign("/");'],
+  // QA-ODJAVA: leaveFor is the one primitive the client's exits go through. The fallback leaves only after the
+  // browser refused the native follow-up (form-action), when the route has already ended the session; it goes
+  // to the public home, where sign-out ends (Daniel 3. 12.), and never replaces the follow-up itself.
+  "src/client/api.ts": ["globalThis.location.assign(href);", "leave(SIGNED_OUT_FALLBACK_HREF);"],
 };
 
 /** What keeps a sign-out from following the route natively; empty when nothing does. */
@@ -42,7 +46,7 @@ function violations(file: string, source: string): string[] {
   for (const line of source.split("\n").map((text) => text.trim())) {
     const handler = /\bafterSignOut\s*=\s*\{?\s*(.*)$/.exec(line);
     if (handler && !/^followLogoutNatively\b/.test(handler[1] ?? "")) found.push(`afterSignOut: ${line}`);
-    if (/\bleaveFor\(\s*["'`]\//.test(line) || /\blocation\.(assign|replace)\(|\blocation\.href\s*=/.test(line)) {
+    if (/\bleaveFor\(\s*["'`]\//.test(line) || /\bleave(For)?\(\s*SIGNED_OUT_FALLBACK_HREF\b/.test(line) || /\blocation\.(assign|replace)\(|\blocation\.href\s*=/.test(line)) {
       const at = allowed.indexOf(line);
       if (at === -1) found.push(`exit: ${line}`);
       else allowed.splice(at, 1);
@@ -54,8 +58,7 @@ function violations(file: string, source: string): string[] {
   return found;
 }
 
-const files = [join(REPO, "src/components"), join(REPO, "packages/app/src")]
-  .flatMap(sources)
+const files = [...[join(REPO, "src/components"), join(REPO, "packages/app/src")].flatMap(sources), join(REPO, "src/client/api.ts")]
   .map((file) => [relative(REPO, file).replaceAll("\\", "/"), readFileSync(file, "utf8")] as const)
   .filter(([, source]) => SIGN_OUT.test(source));
 
@@ -67,6 +70,7 @@ describe("every confirmed sign-out follows the logout route natively (INT-20c)",
       "src/components/shell/ShellSignOut.tsx",
       "src/components/shell/ShellLogout.tsx",
       "src/components/editor/LocalDocument.tsx",
+      "src/client/api.ts",
     ]));
   });
 
@@ -92,6 +96,7 @@ describe("the guard catches what it is for", () => {
     ["location.assign after signOutHere", fixture('if (await signOutHere(null, deps)) { followLogoutNatively(); }\nwindow.location.assign("/");')],
     ["location.href after signOut", fixture('if (await signOut()) { followLogoutNatively(); location.href = "/"; }')],
     ["signOut without the native follow", fixture("if (await signOut()) { done(); }")],
+    ["a signed-out fallback exit nobody listed", fixture("if (await signOut()) { followLogoutNatively(); }\nleave(SIGNED_OUT_FALLBACK_HREF);")],
   ])("%s", (_name, source) => {
     expect(violations("fixture.tsx", source).length).toBeGreaterThan(0);
   });

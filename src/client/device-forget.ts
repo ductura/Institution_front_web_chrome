@@ -63,6 +63,8 @@ export const KEPT_AFTER_SIGN_OUT: readonly string[] = [
   "ductura-traka",
   // The last signed checkpoint of the public evidence log this browser accepted (no personal data).
   "ductura.evidence-log.kept.v1",
+  // QA-ODJAVA: a tab mark set after the sign-out, read once by the public home (./signout-incomplete); no personal data.
+  "ductura:sign-out-incomplete",
   EXIT_COPY_KEY_PREFIX,
   // Notes put aside per person (see PERSONAL_NOTES); the owner mark itself goes at sign-out.
   KEPT_NOTES_PREFIX,
