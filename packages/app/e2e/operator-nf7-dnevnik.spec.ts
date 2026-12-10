@@ -98,8 +98,8 @@ for (const width of [390, 1280]) {
       expect(await serious(page)).toEqual([]);
     });
 
-    // Figma 7. 12.: the operator's own bar of five places; NF-O-STRANICE-PRAVA: no link to a page the server refuses it.
-    test(`NF-O-STRANICE-PRAVA: the operator's bar lists its five places and no link to a page the server refuses it (${width} px, ${colorScheme})`, async ({ page }) => {
+    // Figma 7. 12.: the operator's own bar (MI-ALATI-WEB, MI-POSTAVKE and MI-UPUTE made it eight places); NF-O-STRANICE-PRAVA: no link to a page the server refuses it.
+    test(`NF-O-STRANICE-PRAVA: the operator's bar lists its eight places and no link to a page the server refuses it (${width} px, ${colorScheme})`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await page.emulateMedia({ colorScheme });
       const seen = await fakeServer(page, ["network_engineer"]);
@@ -107,6 +107,8 @@ for (const width of [390, 1280]) {
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mjerila pilota");
       const more = page.getByRole("navigation", { name: "Druge stranice mrežnog inženjera" });
       await expect(more.getByRole("link", { name: "Stanje sustava" })).toBeVisible();
+      // MI-POSTAVKE: the home's monitoring panel leads to the settings as well.
+      await expect(more.getByRole("link", { name: "Postavke", exact: true })).toHaveAttribute("href", "/aplikacija/operater/postavke");
       if (width < 800) await page.getByRole("button", { name: "Izbornik" }).click();
       const nav = page.getByRole("navigation", { name: NAV });
       const places = [
@@ -116,6 +118,8 @@ for (const width of [390, 1280]) {
         ["Stanje sustava", "/operater/stanje-sustava"],
         ["Aktivne sesije", "/operater/aktivne-sesije"],
         ["Alati", "/operater/alati"],
+        ["Postavke", "/operater/postavke"],
+        ["Upute", "/operater/upute"],
       ] as const;
       for (const [label, path] of places) await expect(nav.getByRole("link", { name: label, exact: true })).toHaveAttribute("href", `/aplikacija${path}`);
       for (const { label } of MOVED) await expect(page.getByRole("link", { name: label, exact: true })).toHaveCount(0);

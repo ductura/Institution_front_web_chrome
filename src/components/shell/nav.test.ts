@@ -111,8 +111,8 @@ describe("navFor", () => {
     expect([...navFor("admin"), ...navFor("teacher"), ...navFor("student")].some((item) => item.href.startsWith("/operater"))).toBe(false);
   });
 
-  // Figma 7. 12.: the operator has a bar of its own, its places only (MI-ALATI-WEB added the tools); the faculty's pages are not on it.
-  it("gives the operator its own flat bar of seven places, none of them a faculty page", () => {
+  // Figma 7. 12.: the operator has a bar of its own; the faculty's pages are not on it. MI-ALATI-WEB adds the tools, MI-POSTAVKE the settings, MI-UPUTE the guide.
+  it("gives the operator its own flat bar of eight places, none of them a faculty page", () => {
     expect(navFor("operator")).toEqual([
       { href: "/operater/mjerila-pilota", label: "Mjerila pilota" },
       { href: "/operater/dogadaji", label: "Događaji sustava" },
@@ -120,6 +120,7 @@ describe("navFor", () => {
       { href: "/operater/stanje-sustava", label: "Stanje sustava" },
       { href: "/operater/aktivne-sesije", label: "Aktivne sesije" },
       { href: "/operater/alati", label: "Alati" },
+      { href: "/operater/postavke", label: "Postavke" },
       { href: "/operater/upute", label: "Upute" },
     ]);
     expect(navFor("operator").some((item) => item.group !== undefined || item.href.startsWith("/ustanova"))).toBe(false);

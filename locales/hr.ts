@@ -87,6 +87,7 @@ export const hr = {
       liveSessions: "Aktivne sesije",
       // MI-ALATI-WEB: the audited diagnostic and repair tools.
       operatorTools: "Alati",
+      operatorSettings: "Postavke",
       operatorGuide: "Upute",
     },
     role: { teacher: "Nastavnik", student: "Student", admin: "Administrator" },
