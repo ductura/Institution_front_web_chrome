@@ -70,6 +70,11 @@ describe("N09Player marks", () => {
     expect(host.querySelector("button[data-play]")?.getAttribute("aria-pressed")).toBe("true");
     act(() => [...card.querySelectorAll("button")].find((b) => b.textContent === m.eventGo)?.click());
     expect(host.querySelector("button[data-play]")?.getAttribute("aria-pressed")).toBe("true");
+    // The card goes once playback moves on; the focus is on the play button, so the keys keep working.
+    expect(document.activeElement).toBe(host.querySelector("button[data-play]"));
+    await act(async () => { await vi.advanceTimersByTimeAsync(400); });
+    expect(host.querySelector(`[aria-label="${m.sideLabel}"] section`)).toBeNull();
+    expect(document.activeElement).toBe(host.querySelector("button[data-play]"));
 
     const pause = [...host.querySelectorAll("label")].find((l) => l.textContent === m.pauseAtMarks)!.querySelector("input")!;
     act(() => pause.click());

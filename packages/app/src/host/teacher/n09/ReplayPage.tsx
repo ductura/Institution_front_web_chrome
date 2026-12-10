@@ -1,6 +1,8 @@
 "use client";
 
-import { Card, PageFrame, PageState, SegmentedControl } from "@ductura/ui";
+import { PageFrame, PageState, SegmentedControl } from "@ductura/ui";
+// The editor's serif, so the sheet's text is the editor's (Daniel 10. 12.).
+import "@ductura/ui/editor-fonts.css";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 
 import type { ReplayPlayer } from "@/client/replay-record/replay-player";
@@ -23,10 +25,10 @@ import {
   DEFAULT_SPEED, followingStep, keyAction, parseSpeed, playable, precedingStep, sessionAt, sessionDate, sessionMinutes, sessionSpans, sourceTag, stepDelay, stepsIn, SPEEDS,
   type Speed,
 } from "./model";
-import { advance, historiesOf, markPercent, marksOf, pasted } from "./video";
+import { advance, historiesOf, markPercent, markSize, marksOf, pasted } from "./video";
 import { originsAt, type Origin } from "./sheet";
 import { SheetBlock } from "./SheetBlock";
-import { markFacts, writingMinutes } from "./summary";
+import { markFacts } from "./summary";
 import styles from "./Replay.module.css";
 import { workPageStyles as page } from "../n07/WorkPage";
 import stack from "../work/card-stack.module.css";
@@ -100,7 +102,7 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
   useEffect(() => {
     if (!playing) return;
     if (next === null) { setPlaying(false); return; }
-    // A browser draws no faster than about every 16 ms, so a faster speed moves several keys at once, never past a mark.
+    // One key a tick: the fastest speed is 15 ms a key, about one frame of the browser. advance never moves past a mark.
     const delay = stepDelay(speed);
     const tick = Math.max(16, delay);
     const timer = setTimeout(() => {
@@ -113,6 +115,8 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
   // ED-REPRODUKCIJA-VIDEO C: when playback stops on a mark by itself, "Nastavi" on the mark's card takes the focus.
   const [stoppedAt, setStoppedAt] = useState<number | null>(null);
   const goRef = useRef<HTMLButtonElement>(null);
+  // The card goes with the mark once playback moves on, so "Nastavi" hands the focus to the play button and the keys keep working.
+  const playRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (stoppedAt !== null && stoppedAt === n) goRef.current?.focus();
   }, [stoppedAt, n]);
@@ -200,35 +204,14 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
               <p className={styles.eventFact}>{m.eventChars(m.chars(facts.chars))}</p>
               {facts.kind !== "delete" && <p className={styles.eventNote}>{`${m.eventCited(facts.cited)} ${m.eventLater(facts.later)}`}</p>}
               {/* "Nastavi" only plays on; on the last step there is nothing to play, so it is not shown. */}
-              {next !== null && <button ref={goRef} type="button" className="btn" onClick={() => { setStoppedAt(null); setPlaying(true); }}>{m.eventGo}</button>}
-            </section>
-          )}
-          {/* The totals carry no count of characters by origin (D-127, Rječnik): only the sessions and their minutes. */}
-          {spans.length > 0 && (
-            <section className={styles.sideCard} aria-labelledby="rp-totals">
-              <h2 id="rp-totals" className={styles.sideTitle}>{m.totalsTitle}</h2>
-              <dl className={styles.totals}>
-                <dt>{m.totalsSessions}</dt><dd>{spans.length}</dd>
-                <dt>{m.totalsTime}</dt><dd>{m.writingTime(writingMinutes(spans, sessionMinutes))}</dd>
-              </dl>
-            </section>
-          )}
-          {spans.length > 0 && (
-            <section className={styles.sideCard} aria-labelledby="rp-side-sessions">
-              <h2 id="rp-side-sessions" className={styles.sideTitle}>{m.sideSessionsTitle}</h2>
-              <ul className={styles.sessionList}>{spans.map((s) => (
-                <li key={s.number} aria-current={hereSession?.number === s.number ? "step" : undefined}>
-                  <span>{m.markerLabel(s.number)}<br /><small>{sessionDate(s.startedAt)}</small></span>
-                  <span>{m.sessionLength(sessionMinutes(s))}</span>
-                </li>
-              ))}</ul>
+              {next !== null && <button ref={goRef} type="button" className="btn" onClick={() => { setStoppedAt(null); setPlaying(true); playRef.current?.focus(); }}>{m.eventGo}</button>}
             </section>
           )}
         </aside>
       </div>
       <div className={styles.bar} role="group" aria-label={m.controlsLabel}>
         <div className={styles.barIn}>
-          <button type="button" className={styles.play} data-play aria-pressed={playing} aria-label={playing ? m.stop : m.play} disabled={steps.length === 0} onClick={toggle}>
+          <button ref={playRef} type="button" className={styles.play} data-play aria-pressed={playing} aria-label={playing ? m.stop : m.play} disabled={steps.length === 0} onClick={toggle}>
             <span aria-hidden="true">{playing ? "❚❚" : "▶"}</span>
           </button>
           {steps.length > 0 && (
@@ -247,8 +230,9 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
                       const at = markPercent(steps, mark.index);
                       if (at === null) return null;
                       const label = (mark.kind === "paste" ? m.markPaste : m.markDelete)(mark.index, m.chars(mark.chars));
+                      // The more characters came in at once, the larger the mark (Daniel 10. 12.); its colour stays neutral.
                       return (
-                        <li key={mark.index} style={{ left: `${at}%` }}>
+                        <li key={mark.index} style={{ left: `${at}%`, "--mk": `${markSize(mark.chars)}px` } as CSSProperties}>
                           <button type="button" className={mark.kind === "paste" ? styles.markPaste : styles.markDelete} aria-label={label} title={label}
                             aria-current={mark.index === n ? "step" : undefined} onClick={() => seek(mark.index)} />
                         </li>
@@ -282,7 +266,41 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
           </label>
         </div>
       </div>
-      <Card level={2} title={m.moreTitle}>
+      <p aria-live="polite" role="status" className={styles.status}>
+        <b>{m.sliderValue(n, player.total)}</b>
+        {tag !== null && <>, {m.sourceLead} <span className={replayStyles.srcTag}>{tag.text}</span></>}
+        {here.length > 0 && <>, <span className={replayStyles.srcTag}>{m.sourceGap}</span></>}
+        <span className="visually-hidden"> {spoken}</span>
+      </p>
+      {here.map((g) => {
+        const words = gapWords(g.gap, g.beforeIndex);
+        return <div key={`${g.gap}-${g.beforeIndex}`} className={replayStyles.gap} role="note"><strong>{t.gapTitle}</strong><span>{words.text}</span>{words.note !== null && <span>{words.note}</span>}</div>;
+      })}
+      {/* Under the bar, side by side: the work's totals and its sessions (Daniel 10. 12.). The totals carry no count of
+          characters by origin (D-127, Rječnik): only the sessions and their minutes. */}
+      {spans.length > 0 && (
+        <div className={styles.summary}>
+          <section className={styles.sideCard} aria-labelledby="rp-totals">
+            <h2 id="rp-totals" className={styles.sideTitle}>{m.totalsTitle}</h2>
+            <dl className={styles.totals}>
+              <dt>{m.totalsSessions}</dt><dd>{spans.length}</dd>
+              <dt>{m.totalsChanges}</dt><dd>{player.total}</dd>
+            </dl>
+          </section>
+          <section className={styles.sideCard} aria-labelledby="rp-side-sessions">
+            <h2 id="rp-side-sessions" className={styles.sideTitle}>{m.sideSessionsTitle}</h2>
+            <ul className={styles.sessionList}>{spans.map((s) => (
+              <li key={s.number} aria-current={hereSession?.number === s.number ? "step" : undefined}>
+                <span>{m.markerLabel(s.number)}<br /><small>{sessionDate(s.startedAt)}</small></span>
+                <span>{m.sessionLength(sessionMinutes(s))}</span>
+              </li>
+            ))}</ul>
+          </section>
+        </div>
+      )}
+      {/* The rest of the controls and notes, closed until asked for (Daniel 10. 12.: fewer frames). */}
+      <details className={styles.more}>
+      <summary>{m.moreTitle}</summary>
       <div className={stack.stack}>
       <div className={styles.ctl}>
         <button type="button" className={"btn secondary"} disabled={prev === null} onClick={() => seek(prev)}>{m.previous}</button>
@@ -304,18 +322,8 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
       <p className={replayStyles.meta}>{m.keys}</p>
       {spans.length > 0 && <p className={replayStyles.meta}>{m.markersNote(spans.map((s) => `${m.markerLabel(s.number)} (${s.first})`).join(", "))}</p>}
       {onlySpan !== null && <p className={replayStyles.meta} role="status">{m.sessionOnlyNote(onlySpan.number)}</p>}
-      <p aria-live="polite" role="status">
-        <b>{m.sliderValue(n, player.total)}</b>
-        {tag !== null && <>, {m.sourceLead} <span className={replayStyles.srcTag}>{tag.text}</span></>}
-        {here.length > 0 && <>, <span className={replayStyles.srcTag}>{m.sourceGap}</span></>}
-        <span className="visually-hidden"> {spoken}</span>
-      </p>
-      {here.map((g) => {
-        const words = gapWords(g.gap, g.beforeIndex);
-        return <div key={`${g.gap}-${g.beforeIndex}`} className={replayStyles.gap} role="note"><strong>{t.gapTitle}</strong><span>{words.text}</span>{words.note !== null && <span>{words.note}</span>}</div>;
-      })}
       </div>
-      </Card>
+      </details>
 
       {shownId !== null && (
         <section className={replayStyles.card} aria-labelledby="replay-history">

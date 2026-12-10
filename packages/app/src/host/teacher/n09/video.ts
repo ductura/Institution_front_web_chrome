@@ -66,3 +66,6 @@ export const markPercent = (steps: readonly number[], index: number): number | n
   if (at < 0) return null;
   return steps.length <= 1 ? 0 : (at / (steps.length - 1)) * 100;
 };
+
+/** A mark's size in pixels: 12 for a few characters, growing with the characters that came in at once, 28 at most. */
+export const markSize = (chars: number): number => Math.round(Math.min(28, 12 + 3 * Math.log2(Math.max(1, chars / 20))));

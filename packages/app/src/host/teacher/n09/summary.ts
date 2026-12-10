@@ -1,11 +1,9 @@
 /**
  * ED-REPRODUKCIJA-VIDEO C: the facts beside the sheet, as in the replay prototype. The card of a mark says what the record
- * logs about it and about its paragraph; the totals give the sessions and their minutes, with no count of characters by
- * origin (D-127). Pure, so tested on their own; nothing here judges.
+ * logs about it and about its paragraph. Pure, so tested on their own; nothing here judges.
  */
 import type { DocumentNodeV3 } from "@/domain/document";
 
-import type { SessionSpan } from "./model";
 import type { Histories, VideoMark } from "./video";
 
 export type MarkFacts = {
@@ -28,7 +26,3 @@ export function markFacts(mark: VideoMark, histories: Histories, finalNodes: rea
     later: later.size,
   };
 }
-
-/** The writing time of the record: the sessions' minutes added up; a session shorter than a minute adds none. */
-export const writingMinutes = (spans: readonly SessionSpan[], minutes: (span: SessionSpan) => number | null): number =>
-  spans.reduce((sum, span) => sum + (minutes(span) ?? 0), 0);

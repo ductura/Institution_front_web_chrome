@@ -71,8 +71,7 @@ export const n09Messages = {
   eventGo: "Nastavi",
   totalsTitle: "Ovaj rad ukupno",
   totalsSessions: "Sesija",
-  totalsTime: "Vrijeme pisanja",
-  writingTime: (minutes: number): string => (minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`),
+  totalsChanges: "Promjena",
   sideSessionsTitle: "Sesije",
   moreTitle: "Kontrole i napomene",
 } as const;

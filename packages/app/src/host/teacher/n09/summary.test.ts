@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { ParagraphHistoryEntry } from "@/client/replay-record/replay-player";
 import type { DocumentNodeV3 } from "@/domain/document";
 
-import { markFacts, writingMinutes } from "./summary";
+import { markFacts } from "./summary";
 import { marksOf } from "./video";
 
 type Source = Extract<ParagraphHistoryEntry, { entry: "change" }>["source"];
@@ -35,13 +35,5 @@ describe("markFacts", () => {
   it("names a deletion of many characters", () => {
     const del = marksOf(histories).find((x) => x.kind === "delete")!;
     expect(markFacts(del, histories, [])).toMatchObject({ kind: "delete", chars: [...LONG].length, later: 0 });
-  });
-});
-
-describe("writingMinutes", () => {
-  it("adds the sessions' minutes, a session under a minute adding none", () => {
-    const spans = [{ n: 1 }, { n: 2 }, { n: 3 }] as unknown as Parameters<typeof writingMinutes>[0];
-    const minutes = [41, null, 28];
-    expect(writingMinutes(spans, (s) => minutes[(s as unknown as { n: number }).n - 1]!)).toBe(69);
   });
 });
