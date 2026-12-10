@@ -29,3 +29,5 @@ export const SECURITY_KEY = "/operater/sigurnosni-kljuc";
 export const LIVE_SESSIONS = "/operater/aktivne-sesije";
 /** MI-TOPOLOGIJA: the components of the system and their state, for the operator. */
 export const SYSTEM_TOPOLOGY = "/operater/topologija";
+/** MI-UPUTE: the network engineer's handbook (text only). */
+export const OPERATOR_GUIDE = "/operater/upute";

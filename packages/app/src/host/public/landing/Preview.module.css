@@ -846,7 +846,7 @@
 
 /* The opening fill, OPENING_GOAL_PERCENT in Preview.tsx (a test keeps them equal); JS sets the width from then on. */
 .goalBar .goalStart {
-  width: 13.333333333333334%;
+  width: 18%;
 }
 
 /* Paste a passage: the word as a link. */

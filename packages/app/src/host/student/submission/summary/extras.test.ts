@@ -39,7 +39,7 @@ describe("process summary extras (F4-PRE-R04)", () => {
     const read = await readDeclarationBlocks("a1", call({ "student.declaration-second.get": ok({ payload: { ...body, confirmedAt: "2026-11-05T20:00:00.000Z" }, draft: null }) }));
     expect(read).toEqual({ kind: "ready", value: {
       recorded: ["Izjava se odnosi na verziju 4.", "Izjava je potvrđena 5. 11. 2026. u 21:00."],
-      student: ["Vlastiti rad: potvrđeno.", "Tuđa pomoć: primljena. jezik: Izmišljena lektura.", "Generativna umjetna inteligencija: korištena.", "Alat A · ideje · početak"],
+      student: ["Vlastiti rad: potvrđeno.", "Tuđa pomoć: primljena. jezik: Izmišljena lektura.", "Generativna umjetna inteligencija: korištena.", "Alat A, ideje, početak"],
     } });
     expect(await readDeclarationBlocks("a1", call({ "student.declaration-second.get": ok({ payload: null, draft: null }) }))).toEqual({ kind: "ready", value: null });
   });

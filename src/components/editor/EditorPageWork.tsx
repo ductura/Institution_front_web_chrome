@@ -28,6 +28,7 @@ import { editorHelpHr, messagesHr as t } from "@/lib/i18n/messages.hr";
 import EditorPage, { SheetNote } from "./EditorPage";
 import { openFailureExit, openFailureText, type OpenFailure } from "./open-failure";
 import { readJournalScope, type ScopeRead } from "./EditorPage.scope";
+import { browserOfflineDeps, offlineOpen, rememberOpen, type OfflineOpenDeps } from "./offline-open";
 import EditorToolbar from "./EditorToolbar";
 import type { FootnoteDialogComponent } from "./footnotes/useV3EditorDialogs";
 import EditorCommands from "./commands/EditorCommands";
@@ -135,13 +136,25 @@ const LIVE_READERS: WorkReaders = { readScope: () => readJournalScope(), open: (
  * The scope first, then the work: no valid scope (WEB-14c) opens nothing, not
  * even the evidence session, and the page shows that the work cannot be opened.
  */
-export async function readWork(assignmentId: string, readers: WorkReaders = LIVE_READERS): Promise<OpenRead> {
+export async function readWork(
+  assignmentId: string, readers: WorkReaders = LIVE_READERS, offline: OfflineOpenDeps = browserOfflineDeps(),
+): Promise<OpenRead> {
   const scope = await readers.readScope().catch((): ScopeRead => ({ kind: "unavailable" }));
   // A sign-in without a journal scope cannot open a work: the way out is to sign in again (NF2-P1).
   if (scope.kind === "signedOut" || scope.kind === "noScope") return failed("signedOut");
-  if (scope.kind === "unavailable") return failed(scope.offline ? "offline" : "server");
+  if (scope.kind === "unavailable") {
+    // ED-OFFLINE-OTVORI: no network at all, so the work this person already opened here opens from the journal.
+    const kept = scope.offline ? offlineOpen(assignmentId, offline) : null;
+    if (kept !== null) return { kind: "ready", documentId: kept.documentId, scope: kept.scope, session: kept.session,
+      ...(kept.schemaVersion === undefined ? {} : { schemaVersion: kept.schemaVersion }) };
+    return failed(scope.offline ? "offline" : "server");
+  }
   const outcome = await readers.open(assignmentId).catch((): OpenOutcome => ({ status: "unavailable" }));
-  return openReadOf(outcome, scope.scope, scope.session);
+  const read = openReadOf(outcome, scope.scope, scope.session);
+  if (read.kind === "ready") rememberOpen(assignmentId, {
+    scope: read.scope, documentId: read.documentId, session: read.session,
+    ...(read.schemaVersion === undefined ? {} : { schemaVersion: read.schemaVersion }) }, offline.store);
+  return read;
 }
 
 /**
