@@ -74,7 +74,7 @@ function ActionLogList({ entries, truncated, filter, page, onFilter, onReset, on
   return (
     <Card title={t.entriesTitle} level={2}>
       <div role="search" aria-label={t.filters}>
-        <Select label={t.filterAction} placeholder={t.filterAll} options={actionOptions} value={filter.action} onChange={(event) => onFilter({ action: event.target.value })} />
+        <Select label={t.filterAction} placeholder={t.filterAll} options={actionOptions} value={filter.what} onChange={(event) => onFilter({ what: event.target.value })} />
         <Select label={t.filterRole} placeholder={t.filterAll} options={roleOptions} value={filter.role} onChange={(event) => onFilter({ role: event.target.value })} />
         <TextField label={t.filterName} hint={t.filterNameHint} value={filter.name} onChange={(event) => onFilter({ name: event.target.value })} />
         {isFiltering(filter) && <Button type="button" onClick={onReset}>{t.filterReset}</Button>}

@@ -15,8 +15,8 @@ export type ActionRow = {
   readonly subject: string;
 };
 
-export type ActionFilter = { readonly action: string; readonly role: string; readonly name: string };
-export const NO_FILTER: ActionFilter = { action: "", role: "", name: "" };
+export type ActionFilter = { readonly what: string; readonly role: string; readonly name: string };
+export const NO_FILTER: ActionFilter = { what: "", role: "", name: "" };
 export const PAGE_SIZE = 25;
 
 /** The name as sent, or null when there is none (absent, null or blank): the page then says the role only. */
@@ -42,12 +42,12 @@ export function rowsOf(entries: readonly ActionLogEntry[]): ActionRow[] {
     });
 }
 
-export const isFiltering = (filter: ActionFilter): boolean => filter.action !== "" || filter.role !== "" || filter.name.trim() !== "";
+export const isFiltering = (filter: ActionFilter): boolean => filter.what !== "" || filter.role !== "" || filter.name.trim() !== "";
 
 /** Rows that match every filter that is set; the name filter ignores case and diacritics and never matches a row without a name. */
 export function filterRows(rows: readonly ActionRow[], filter: ActionFilter): ActionRow[] {
   return rows.filter((row) =>
-    (filter.action === "" || row.actionKey === filter.action) &&
+    (filter.what === "" || row.actionKey === filter.what) &&
     (filter.role === "" || row.actorRole === filter.role) &&
     (filter.name.trim() === "" || (row.actorName !== null && matchesIgnoringDiacritics(row.actorName, filter.name))));
 }

@@ -61,9 +61,9 @@ describe("dnevnik radnji (NF-7 OA-3)", () => {
     ]);
     expect(filterRows(rows, NO_FILTER)).toHaveLength(3);
     expect(filterRows(rows, { ...NO_FILTER, name: " duro CAKIC " }).map((r) => r.actorName)).toEqual(["Đuro Čakić"]);
-    expect(filterRows(rows, { ...NO_FILTER, action: "hold_placed" })).toHaveLength(2);
-    expect(filterRows(rows, { action: "hold_placed", role: "operator", name: "" })).toHaveLength(1);
-    expect(filterRows(rows, { action: "hold_placed", role: "operator", name: "a" })).toEqual([]);
+    expect(filterRows(rows, { ...NO_FILTER, what: "hold_placed" })).toHaveLength(2);
+    expect(filterRows(rows, { what: "hold_placed", role: "operator", name: "" })).toHaveLength(1);
+    expect(filterRows(rows, { what: "hold_placed", role: "operator", name: "a" })).toEqual([]);
   });
 
   it("stranice: 25 po stranici, broj izvan raspona se steže, prazan popis je jedna prazna stranica", () => {
