@@ -166,11 +166,11 @@ function Sections({ read, anchors }: { read: Extract<N10Read, { kind: "ready" }>
  * (`map`, N-10 br. 18; not part of this task). "Prikaži mjesto u radu" is offered only for an anchor the map
  * reports in `anchors`. There is no role prop: the summary is the one the student sees (PRODUCT §5 rule 5).
  */
-export default function SummaryPage({ port, documentId, workHref, signInHref, map, anchors = new Set(), task, top = null, after = null }: {
+export default function SummaryPage({ port, documentId, workHref, signInHref, map, anchors = new Set(), task, header = null, after = null }: {
   port: N10Port; documentId: string; workHref: string; signInHref: string; map?: ReactNode; anchors?: ReadonlySet<string>;
   task?: (documentId: string) => Promise<WorkContext | null>;
   /** Daniel 9. 12.: the whole width above the summary ("Kako je rad nastao", moved here from the live work). */
-  top?: ReactNode;
+  header?: ReactNode;
   /** Under the origin map (what the record cannot show). */
   after?: ReactNode;
 }) {
@@ -213,7 +213,7 @@ export default function SummaryPage({ port, documentId, workHref, signInHref, ma
     two = true;
     body = (
       <>
-        {top !== null && <div className={local.span}>{top}</div>}
+        {header !== null && <div className={local.span}>{header}</div>}
         <WorkPanel id="sm-h" title={text.title} stick={two}><Sections read={read} anchors={anchors} /></WorkPanel>
         {after === null ? map ?? <ProvenanceMap documentId={documentId} /> : <div className={local.side}>{map ?? <ProvenanceMap documentId={documentId} />}{after}</div>}
       </>

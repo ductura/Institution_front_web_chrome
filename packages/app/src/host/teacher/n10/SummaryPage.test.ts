@@ -89,7 +89,7 @@ describe("N-10 SummaryPage", () => {
     root = createRoot(host);
     await act(async () => {
       root!.render(h(SummaryPage, { port: fakeN10Port(), documentId: "d1", workHref: "/w", signInHref: "/x",
-        map: h("p", { id: "karta" }, "karta"), top: h("p", { id: "gore" }, "gore"), after: h("p", { id: "dolje" }, "dolje") }));
+        map: h("p", { id: "karta" }, "karta"), header: h("p", { id: "gore" }, "gore"), after: h("p", { id: "dolje" }, "dolje") }));
     });
     const top = host.querySelector("#gore")!;
     const panel = host.querySelector('section[aria-labelledby="sm-h"]')!;
@@ -108,7 +108,7 @@ describe("N-10 SummaryPage", () => {
     root = createRoot(host);
     await act(async () => {
       root!.render(h(SummaryPage, { port: { summary: never, details: never, versions: never }, documentId: "d1", workHref: "/w", signInHref: "/x",
-        top: h("p", { id: "gore" }, "gore"), after: h("p", { id: "dolje" }, "dolje") }));
+        header: h("p", { id: "gore" }, "gore"), after: h("p", { id: "dolje" }, "dolje") }));
     });
     expect(host.querySelector("#gore")).toBeNull();
     expect(host.querySelector("#dolje")).toBeNull();
