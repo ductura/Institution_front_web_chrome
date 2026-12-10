@@ -68,10 +68,10 @@ const PLAY_PATH = "M240,128a15.74,15.74,0,0,1-7.6,13.51L88.32,229.65a16,16,0,0,1
 const PAUSE_PATH ="M216,48V208a16,16,0,0,1-16,16H160a16,16,0,0,1-16-16V48a16,16,0,0,1,16-16h40A16,16,0,0,1,216,48ZM96,32H56A16,16,0,0,0,40,48V208a16,16,0,0,0,16,16H96a16,16,0,0,0,16-16V48A16,16,0,0,0,96,32Z";
 
 /** A card closed until its title is clicked (Daniel 10. 12.: the controls and notes under the sessions take no room until asked for). */
-function Fold({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+function Fold({ id, title, open, children }: { id: string; title: string; open?: boolean; children: ReactNode }) {
   return (
     <section className={styles.fold} aria-labelledby={id}>
-      <details>
+      <details open={open === true ? true : undefined}>
         <summary><h2 id={id} className={styles.foldTitle}>{title}</h2></summary>
         <div className={styles.foldBody}>{children}</div>
       </details>
@@ -539,7 +539,8 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
       </Fold>
 
       {shownId !== null && (
-        <Fold id="replay-history" title={shownOrdinal === null ? t.historyTitleDeleted : fill(t.historyTitle, { k: shownOrdinal })}>
+        // A paragraph the reader chose asks for its history, so the card comes open; otherwise it stays closed.
+        <Fold id="replay-history" open={scoped !== null} title={shownOrdinal === null ? t.historyTitleDeleted : fill(t.historyTitle, { k: shownOrdinal })}>
           {rows.length === 0 ? <p className={replayStyles.meta}>{t.historyNone}</p> : (
             // Scrolls sideways on a narrow screen, so it takes keyboard focus (WCAG 2.1.1).
             <div className={replayStyles.tableWrap} tabIndex={0} role="region" aria-labelledby="replay-history">

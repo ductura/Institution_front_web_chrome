@@ -94,4 +94,59 @@ describe("N09Player sessions", () => {
     expect(host.textContent).not.toContain(m.sessionOnlyNote(1));
     expect(host.querySelector<HTMLInputElement>("#rp-r")!.max).toBe("2");
   });
+
+  it("gives each session its own play button: it starts that session alone, pauses it, and the bar leads back to the whole work", async () => {
+    vi.useFakeTimers();
+    try {
+      const host = await mount(SESSIONS);
+      const lane = (n: number) => [...host.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.getAttribute("aria-label") === m.lanePlay(n) || b.getAttribute("aria-label") === m.laneStop(n))!;
+      expect(lane(1).getAttribute("aria-label")).toBe(m.lanePlay(1));
+      expect(lane(2).getAttribute("aria-label")).toBe(m.lanePlay(2));
+      act(() => lane(1).click());
+      // Session 1 alone, from its first change, and its button now pauses.
+      expect(shown(host)).toBe(m.sliderValue(1, 3));
+      expect(host.querySelector<HTMLInputElement>("#rp-r")!.max).toBe("1");
+      expect(lane(1).getAttribute("aria-label")).toBe(m.laneStop(1));
+      expect(lane(2).getAttribute("aria-label")).toBe(m.lanePlay(2));
+      act(() => lane(1).click());
+      expect(lane(1).getAttribute("aria-label")).toBe(m.lanePlay(1));
+      expect(shown(host)).toBe(m.sliderValue(1, 3));
+      // The note and the way back stand in the bar, outside the folded cards.
+      const bar = host.querySelector(`[role=group][aria-label="${m.controlsLabel}"]`)!;
+      expect(bar.textContent).toContain(m.sessionOnlyNote(1));
+      const back = [...bar.querySelectorAll("button")].find((b) => b.textContent === m.playWhole)!;
+      act(() => back.click());
+      expect(host.textContent).not.toContain(m.sessionOnlyNote(1));
+      expect(host.querySelector<HTMLInputElement>("#rp-r")!.max).toBe("2");
+      // Another session's button moves to that session.
+      act(() => lane(2).click());
+      expect(shown(host)).toBe(m.sliderValue(3, 3));
+      expect(bar.textContent).toContain(m.sessionOnlyNote(2));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("shows the totals in the bar and keeps the cards under the sessions closed until opened", async () => {
+    const host = await mount(SESSIONS);
+    const bar = host.querySelector(`[role=group][aria-label="${m.controlsLabel}"]`)!;
+    expect(bar.textContent).toContain(`2${m.totalsSessions(2)}`);
+    expect(bar.textContent).toContain(`3${m.totalsChanges(3)}`);
+    const folds = [...host.querySelectorAll("details")];
+    expect(folds.length).toBeGreaterThanOrEqual(3);
+    expect(folds.every((d) => !d.open)).toBe(true);
+    // Each closed card keeps its title in the summary and its content inside its section.
+    for (const id of ["rp-more", "replay-scope", "replay-sessions"]) {
+      const title = host.querySelector(`#${id}`)!;
+      expect(title.closest("summary")).not.toBeNull();
+      expect(title.closest("section")!.getAttribute("aria-labelledby")).toBe(id);
+    }
+    expect(host.querySelector("#rp-more")!.closest("section")!.contains(jumpSelect(host))).toBe(true);
+    // Choosing one paragraph asks for its history, so that card comes open.
+    const history = () => host.querySelector("#replay-history")!.closest("details")!;
+    expect(history().open).toBe(false);
+    const one = host.querySelector("#replay-scope")!.closest("section")!.querySelectorAll<HTMLElement>("[role=radio], button")[1]!;
+    act(() => one.click());
+    expect(history().open).toBe(true);
+  });
 });

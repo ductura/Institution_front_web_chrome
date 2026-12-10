@@ -1111,6 +1111,13 @@
   accent-color: var(--accent);
 }
 
+/* Where the key no longer fits beside the totals, the totals and the pause setting share the first row and the key
+   takes the row under them, so the bar stays two rows high. */
+@media (max-width: 1340px) {
+  .barTotals { padding-right: 0; border-right: 0; }
+  .keys { order: 1; flex-basis: 100%; }
+}
+
 @media (max-width: 900px) {
   .stage {
     grid-template-columns: minmax(0, 1fr);
