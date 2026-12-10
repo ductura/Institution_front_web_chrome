@@ -8,7 +8,9 @@ import { appHref } from "@/components/index";
 import { goToSignIn } from "@/client/api";
 
 import { useHost } from "../../context";
+import { ExamTermProposals } from "../faculty-exam-terms/ExamTermProposals";
 import { FacultyExamTermForm } from "../faculty-exam-terms/FacultyExamTermForm";
+import { proposalMessages } from "../faculty-exam-terms/messages.hr";
 import { MESSAGES_HR as examTerms } from "../faculty-exam-terms/model";
 import { facultySettingsMessages as t } from "./messages.hr";
 import { readThesisFormsPart, readThesisSettingsPart, summariseThesisForms, type ThesisSettings } from "./thesis-read";
@@ -176,6 +178,7 @@ export default function FacultySettingsPage() {
         {(value) => <ThesisSettingsBody initial={value} />}
       </Panel>
       <Card level={2} title={examTermsTitle}><FacultyExamTermForm /></Card>
+      <Card level={2} title={proposalMessages.title}><ExamTermProposals /></Card>
       <p><a href={appHref(base, "/ustanova/postavke/asistent")}>{t.assistant.title}</a></p>
     </>
   );

@@ -83,6 +83,7 @@ export const pageLabelsEn = {
   problemReports: "Problem reports",
   institutionBranding: "Institution mark",
   systemHealth: "System state",
+  systemTopology: "System topology",
   systemEvents: "System events",
   securityKey: "Security key",
   liveSessions: "Live sessions",
