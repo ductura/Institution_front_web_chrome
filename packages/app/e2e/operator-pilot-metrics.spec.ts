@@ -108,7 +108,7 @@ test("the administrator opens the page in its own shell, and a refusal of the se
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mjerila pilota");
   await expect(page.getByRole("table", { name: "Zbirna mjerila pilota" })).toBeVisible();
   await page.reload();
-  await expect(page.locator("main").getByRole("alert")).toHaveText("Za pregled mjerila potreban je operaterski pristup.");
+  await expect(page.locator("main").getByRole("alert")).toHaveText("Za pregled mjerila potreban je pristup mrežnog inženjera.");
   await expect(page.getByRole("table")).toHaveCount(0);
   expect(seen.metrics).toBe(2);
 });
