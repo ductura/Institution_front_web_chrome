@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { DeadlineRequest } from "../../../../../../src/client/deadline-requests";
 import { n13Messages as t } from "./messages.hr";
-import { changesLists, decisionNote, kindText, openRequests } from "./requests";
+import { changesLists, decisionNote, kindText, openRequests } from "./requests-api";
 
 const REQ: DeadlineRequest = {
   id: "r-1", studentId: "s-1", kind: "extension", proposedAt: "2026-12-27T22:59:00.000Z", reason: "Izmišljen razlog.", state: "pending",
