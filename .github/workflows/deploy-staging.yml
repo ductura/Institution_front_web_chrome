@@ -171,7 +171,17 @@ jobs:
           [[ "$id" =~ ^dpl_[A-Za-z0-9]+$ ]] || fail "Vercel returned no deployment id"
           echo "::add-mask::$id"
           echo "::add-mask::$(jq -r '.url // "-"' <<< "$created")"
-          [ "$(jq -r '.target // "preview"' <<< "$created")" = "preview" ] || fail "deployment is not a preview"
+          # A deployment that must not stand is cancelled, or deleted when it
+          # is already built, before the job fails.
+          discard() {
+            (vercel PATCH "/v12/deployments/$id/cancel") > /dev/null 2>&1 \
+              || (vercel DELETE "/v13/deployments/$id") > /dev/null 2>&1 \
+              || echo "::warning::could not cancel or delete the deployment"
+          }
+          if [ "$(jq -r '.target // "preview"' <<< "$created")" != "preview" ]; then
+            discard
+            fail "deployment is not a preview"
+          fi
 
           state=""
           for ((i = 0; i < POLL_LIMIT; i++)); do
@@ -182,9 +192,16 @@ jobs:
             esac
             sleep "$POLL_SECONDS"
           done
-          [ "$state" = "READY" ] || fail "staging build ended as $state"
+          case "$state" in
+            READY) ;;
+            ERROR | CANCELED) fail "staging build ended as $state" ;;
+            *) discard; fail "staging build did not finish ($state)" ;;
+          esac
           built="$(jq -r '.meta.githubCommitSha // empty' <<< "$current")"
-          [ "$built" = "$SHA" ] || fail "Vercel built another commit than $SHA"
+          if [ "$built" != "$SHA" ]; then
+            discard
+            fail "Vercel built another commit than $SHA"
+          fi
 
           # A newer head of main deploys on its own; an older build must not
           # take the staging host from it.
@@ -195,6 +212,9 @@ jobs:
           fi
           alias_body="$(jq -cn --arg alias "$host" '{alias: $alias}')"
           vercel POST "/v2/deployments/$id/aliases" "$alias_body" > /dev/null
+          # The staging host now points at exactly this build.
+          aliased="$(vercel GET "/v4/aliases/$host" | jq -r '.deploymentId // empty')"
+          [ "$aliased" = "$id" ] || fail "the staging host does not point at the new build"
 
           # The staging answers on the new build (only the status is printed).
           status=""

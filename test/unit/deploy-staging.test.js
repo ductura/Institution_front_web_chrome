@@ -67,6 +67,9 @@ else if (method === 'GET' && path.startsWith('/v13/deployments/')) {
   const polls = f.polls ?? [{ readyState: 'READY', meta: { githubCommitSha: f.sha } }];
   r = { code: 200, body: polls[Math.min(counter('poll'), polls.length - 1)] };
 } else if (method === 'POST' && path.endsWith('/aliases')) r = f.alias ?? { code: 200, body: { alias: 'x' } };
+else if (method === 'GET' && path.startsWith('/v4/aliases/')) r = { code: 200, body: { deploymentId: f.aliasedId ?? 'dpl_Izmisljeni1' } };
+else if (method === 'PATCH' && path.endsWith('/cancel')) r = f.cancel ?? { code: 200, body: { readyState: 'CANCELED' } };
+else if (method === 'DELETE' && path.startsWith('/v13/deployments/')) r = f.del ?? { code: 200, body: { state: 'DELETED' } };
 else process.exit(7);
 process.stdout.write(JSON.stringify(r.body) + '\\n' + r.code);
 `;
@@ -185,7 +188,9 @@ const deployEnv = (over = {}) => ({
 });
 const deploy = (fake = {}, env = {}) => runScript(deployScript, { sha: SHA, head: SHA, ...fake }, deployEnv(env));
 const vercelCalls = (r) => r.log.filter((c) => c.tool === 'curl' && c.url.startsWith('https://api.vercel.com/'));
-const aliasCalls = (r) => vercelCalls(r).filter((c) => c.url.includes('/aliases'));
+const aliasCalls = (r) => vercelCalls(r).filter((c) => c.method === 'POST' && c.url.includes('/aliases'));
+const cancelCalls = (r) => vercelCalls(r).filter((c) => c.method === 'PATCH' && c.url.includes('/v12/deployments/dpl_Izmisljeni1/cancel'));
+const deleteCalls = (r) => vercelCalls(r).filter((c) => c.method === 'DELETE' && c.url.includes('/v13/deployments/dpl_Izmisljeni1'));
 
 test('deploy: builds the exact commit as a preview, points the staging host at it, checks health', () => {
   const r = deploy({ polls: [{ readyState: 'QUEUED' }, { readyState: 'BUILDING' }, { readyState: 'READY', meta: { githubCommitSha: SHA } }] });
@@ -199,6 +204,8 @@ test('deploy: builds the exact commit as a preview, points the staging host at i
   });
   assert.equal(body.target, undefined, 'never production');
   assert.deepEqual(JSON.parse(aliasCalls(r)[0].data), { alias: HOST });
+  assert.ok(vercelCalls(r).some((c) => c.method === 'GET' && c.url.includes(`/v4/aliases/${HOST}`)), 'alias is read back');
+  assert.equal(cancelCalls(r).length + deleteCalls(r).length, 0, 'a good build is kept');
   assert.ok(r.log.some((c) => c.tool === 'curl' && c.url === `https://${HOST}/api/v1/health`));
   for (const c of vercelCalls(r)) assert.match(c.url, /[?&]teamId=team_Izmisljeni$/);
   assert.match(r.out, new RegExp(`staging runs ${SHA}`));
@@ -246,25 +253,50 @@ for (const name of ['VERCEL_TOKEN', 'VERCEL_ORG_ID', 'VERCEL_PROJECT_ID', 'STAGI
   });
 }
 
-for (const [name, polls] of [
-  ['a failed build', [{ readyState: 'BUILDING' }, { readyState: 'ERROR' }]],
-  ['a cancelled build', [{ readyState: 'CANCELED' }]],
-  ['a build that never finishes', [{ readyState: 'BUILDING' }]],
-  ['a build of another commit', [{ readyState: 'READY', meta: { githubCommitSha: OTHER } }]],
-  ['a build without a commit', [{ readyState: 'READY', meta: {} }]],
+for (const [name, polls, discarded] of [
+  ['a failed build', [{ readyState: 'BUILDING' }, { readyState: 'ERROR' }], false],
+  ['a cancelled build', [{ readyState: 'CANCELED' }], false],
+  ['a build that never finishes', [{ readyState: 'BUILDING' }], true],
+  ['a build of another commit', [{ readyState: 'READY', meta: { githubCommitSha: OTHER } }], true],
+  ['a build without a commit', [{ readyState: 'READY', meta: {} }], true],
 ]) {
-  test(`deploy: ${name} fails and leaves the staging host alone`, () => {
+  test(`deploy: ${name} fails, leaves the staging host alone${discarded ? ' and discards the build' : ''}`, () => {
     const r = deploy({ polls });
     assert.notEqual(r.code, 0);
     assert.equal(aliasCalls(r).length, 0);
+    assert.equal(cancelCalls(r).length, discarded ? 1 : 0);
   });
 }
+
+test('deploy: a built deployment that cannot be cancelled is deleted', () => {
+  const r = deploy({ polls: [{ readyState: 'READY', meta: { githubCommitSha: OTHER } }], cancel: { code: 400, body: { error: { code: 'bad_request' } } } });
+  assert.notEqual(r.code, 0);
+  assert.equal(cancelCalls(r).length, 1);
+  assert.equal(deleteCalls(r).length, 1);
+  assert.match(r.out, /Vercel built another commit/);
+});
+
+test('deploy: a deployment that can be neither cancelled nor deleted still fails, with a warning', () => {
+  const r = deploy({ create: { code: 200, body: { id: 'dpl_Izmisljeni1', target: 'production' } }, cancel: { code: 500, body: {} }, del: { code: 500, body: {} } });
+  assert.notEqual(r.code, 0);
+  assert.match(r.out, /could not cancel or delete the deployment/);
+  assert.match(r.out, /not a preview/);
+});
+
+test('deploy: a staging host that does not point at the new build fails before the health check', () => {
+  const r = deploy({ aliasedId: 'dpl_Drugi' });
+  assert.notEqual(r.code, 0);
+  assert.match(r.out, /does not point at the new build/);
+  assert.ok(!r.log.some((c) => c.tool === 'curl' && c.url.endsWith('/api/v1/health')));
+});
 
 test('deploy: a production deployment is refused', () => {
   const r = deploy({ create: { code: 200, body: { id: 'dpl_Izmisljeni1', target: 'production' } } });
   assert.notEqual(r.code, 0);
   assert.match(r.out, /not a preview/);
   assert.equal(aliasCalls(r).length, 0);
+  assert.equal(cancelCalls(r).length, 1, 'the production deployment is cancelled');
+  assert.ok(!vercelCalls(r).some((c) => c.method === 'GET' && c.url.includes('/v13/deployments/')), 'no polling after the refusal');
 });
 
 test('deploy: a newer main head keeps the staging host on it', () => {
