@@ -1,0 +1,55 @@
+import { describe, expect, it } from "vitest";
+
+import type { TermsCall } from "./model";
+import { confirmProposal, parseProposal, readProposals, rejectProposal, shortHash } from "./proposals";
+
+import { proposal } from "./proposals.fixture";
+const answer = (status: number, body: unknown = {}): TermsCall => async () => (status < 400 ? { ok: true, status, body } : { ok: false, status, code: "x" });
+
+describe("NF-A-PRIJEDLOZI-ROKOVA-WEB: parsing", () => {
+  it("accepts a complete proposal and a written window with its parent", () => {
+    expect(parseProposal(proposal())).toMatchObject({ name: "Zimski redovni rok", sourceSha256: "a".repeat(64) });
+    expect(parseProposal(proposal({ granularity: "written_window", parent: { name: "Redovni rok", startsOn: "2027-01-25" }, scopeNote: "Samo pisani dio" }))).toMatchObject({ parent: { name: "Redovni rok" } });
+  });
+  it.each([
+    [{ proposalId: "nije-uuid" }], [{ sourceSha256: "abc" }], [{ kind: "drugo" }], [{ startsOn: "2027-02-30" }], [{ sourceUrl: "http://nije-https.example.invalid" }], [{ name: "" }], [{ parent: { name: "x" } }],
+  ])("refuses %j", (over) => expect(parseProposal(proposal(over))).toBeNull());
+  it("shortens the hash in groups of four", () => expect(shortHash("0123456789abcdef".repeat(4))).toBe("0123 4567 89ab"));
+});
+
+describe("NF-A-PRIJEDLOZI-ROKOVA-WEB: reading", () => {
+  it("tells empty, denied, signed out and unavailable apart; an error is never an empty list", async () => {
+    expect(await readProposals(answer(200, { proposals: [] }))).toEqual({ kind: "ready", proposals: [] });
+    expect(await readProposals(answer(403))).toEqual({ kind: "denied" });
+    expect(await readProposals(answer(401))).toEqual({ kind: "signedOut" });
+    expect(await readProposals(answer(503))).toEqual({ kind: "unavailable" });
+    expect(await readProposals(answer(200, {}))).toEqual({ kind: "unavailable" });
+    expect(await readProposals(async () => { throw new Error("x"); })).toEqual({ kind: "unavailable" });
+  });
+  it("one malformed row makes the whole read unavailable instead of a shorter list", async () => {
+    expect(await readProposals(answer(200, { proposals: [proposal(), proposal({ sourceSha256: "x" })] }))).toEqual({ kind: "unavailable" });
+  });
+});
+
+describe("NF-A-PRIJEDLOZI-ROKOVA-WEB: decisions", () => {
+  const id = "00000000-0000-4000-8000-000000000001";
+  it("a confirmation needs 200 with a term id", async () => {
+    expect(await confirmProposal(answer(200, { termId: "00000000-0000-4000-8000-0000000000aa" }), id)).toEqual({ kind: "done" });
+    expect(await confirmProposal(answer(200, {}), id)).toEqual({ kind: "unavailable" });
+    expect(await confirmProposal(answer(409), id)).toEqual({ kind: "conflict" });
+    expect(await confirmProposal(answer(404), id)).toEqual({ kind: "gone" });
+    expect(await confirmProposal(answer(403), id)).toEqual({ kind: "denied" });
+  });
+  it("a rejection is only 204; somebody else's or a decided proposal (404) is gone, not rejected", async () => {
+    expect(await rejectProposal(answer(204), id)).toEqual({ kind: "done" });
+    expect(await rejectProposal(answer(404), id)).toEqual({ kind: "gone" });
+    expect(await rejectProposal(answer(409), id)).toEqual({ kind: "conflict" });
+    expect(await rejectProposal(answer(503), id)).toEqual({ kind: "unavailable" });
+    expect(await rejectProposal(async () => { throw new Error("x"); }, id)).toEqual({ kind: "unavailable" });
+  });
+  it("sends the id as the path parameter and no body", async () => {
+    const seen: unknown[] = [];
+    await rejectProposal(async (op, input) => { seen.push(op, input); return { ok: true, status: 204, body: null }; }, id);
+    expect(seen).toEqual(["institution.faculty-exam-term-proposals.reject.post", { params: { proposalId: id } }]);
+  });
+});
