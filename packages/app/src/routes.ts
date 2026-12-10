@@ -31,6 +31,7 @@ import { accessDeniedHr, pageLabelsHr, profileHr } from "./i18n/messages.hr";
 import { originText } from "./host/teacher/provenance/origin-messages.hr";
 import { interviewMessages as studentInterviewText } from "./host/student/interview/messages.hr";
 import { facultySettingsMessages } from "./host/admin/faculty-settings/messages.hr";
+import { courseOpeningsMessages } from "./host/admin/course-openings/messages.hr";
 import { myRightsMessages } from "./host/public/my-rights/messages.hr";
 import { pilotMetricsMessages } from "./host/operator/pilot-metrics/messages.hr";
 import { LIVE_SESSIONS, movedFromOperator, OPERATOR_GUIDE, OPERATOR_TOOLS, PROBLEM_REPORTS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, SYSTEM_TOPOLOGY } from "./host/operator/paths";
@@ -256,6 +257,8 @@ export const PAGES: readonly Page[] = [
   // The faculty's settings, thresholds, milestone and work templates and the thesis list are items of the flat
   // administrator bar (nav.ts); only the assistant's settings (NF-7 OA-9, read only) is reached from the settings page.
   { path: "/ustanova/postavke/asistent", label: facultySettingsMessages.assistant.title, kind: "pending", roles: ["admin"], current: "/ustanova/postavke" },
+  // NF-A-OTVARANJA-WEB: the courses teachers opened, decided by the administrator; reached from the overview's settings links.
+  { path: "/ustanova/otvaranja-kolegija", label: courseOpeningsMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova" },
   // WEB-V22-RUTE: the trial ISVU roster link, for the administrator, the grade export (teacher of the course) and the public entry from Studomat.
   { path: "/nastavnik/kolegiji/[courseId]/isvu-ocjene", label: pageLabelsHr.isvuGrades, kind: "pending", roles: ["teacher"], current: "/nastavnik" },
   { path: "/ulaz/studomat", label: pageLabelsHr.studomatEntry, kind: "pending", roles: [], public: true },

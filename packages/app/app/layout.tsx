@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 
 import { messagesHr as t } from "../../../locales/hr.ts";
 import { THEME_SCRIPT } from "../../../src/components/shell/theme.ts";
+import Ulaz from "../src/host/ulaz/Ulaz";
 
 import { ShellWorker } from "./shell-worker";
 
@@ -29,11 +30,14 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body>
-        {/* WCAG 2.4.1 (VIZ-WCAG N4): the first Tab stop skips the shell's navigation. */}
-        <a className="skip-link" href="#sadrzaj">
-          {t.shell.skipToContent}
-        </a>
-        {children}
+        {/* DIZ-ULAZ-D: the D fills while the code arrives and leaves when React has loaded; stopped, the page stays out. */}
+        <Ulaz>
+          {/* WCAG 2.4.1 (VIZ-WCAG N4): the first Tab stop skips the shell's navigation. */}
+          <a className="skip-link" href="#sadrzaj">
+            {t.shell.skipToContent}
+          </a>
+          {children}
+        </Ulaz>
         {/* NF-S-OFFLINE-WEB-1: the static shell for opening without a network (public/sw.js). */}
         <ShellWorker />
       </body>

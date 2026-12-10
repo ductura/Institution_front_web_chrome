@@ -15,6 +15,7 @@ export { Details, type DetailsProps } from "./components/Details";
 export { Dialog, type DialogProps } from "./components/Dialog";
 export { DiffView, type DiffPart, type DiffViewProps } from "./components/diff-view/DiffView";
 export { Drawer, type DrawerProps, type DrawerSide } from "./components/drawer";
+export { EntryScreen, type EntryPhase, type EntryScreenProps } from "./components/entry/EntryScreen";
 export { ErrorScreen, type ErrorScreenProps } from "./components/ErrorScreen";
 export { PanelTabs, TabCount, type PanelTab, type PanelTabsProps } from "./components/PanelTabs";
 export { SegmentedControl, type SegmentedControlProps, type SegmentedOption } from "./components/segmented/SegmentedControl";
