@@ -55,6 +55,17 @@ export const n17Messages = {
   submissions: "Predaje",
   extension: "Produljenje",
   merlin: "Izvoz za Merlin",
+  // NF-N-IZVOZ-WEB: the status export of one assignment or one course, as CSV or Excel.
+  export: {
+    taskGroup: (title: string): string => `Izvoz stanja predaja: ${title}`,
+    courseGroup: (course: string): string => `Izvoz stanja predaja za kolegij: ${course}`,
+    coursesHeading: "Izvoz po kolegiju",
+    csv: "Preuzmi CSV",
+    excel: "Preuzmi Excel",
+    csvFor: (target: string): string => `Preuzmi CSV: ${target}`,
+    excelFor: (target: string): string => `Preuzmi Excel: ${target}`,
+    notice: "Datoteka sadrži osobne podatke studenata i čuva se po pravilima fakulteta.",
+  },
   courseScope: (course: string): string => `Kolegij: ${course}.`,
   allCourses: "Svi kolegiji",
   none: "nema",
