@@ -27,3 +27,5 @@ export const SYSTEM_EVENTS = "/operater/dogadaji";
 export const SECURITY_KEY = "/operater/sigurnosni-kljuc";
 /** WEB-OP-SESIJE-UZIVO: the live sessions, for the operator (every institution) and the faculty's administrator (their own). */
 export const LIVE_SESSIONS = "/operater/aktivne-sesije";
+/** MI-UPUTE: the network engineer's handbook (text only). */
+export const OPERATOR_GUIDE = "/operater/upute";

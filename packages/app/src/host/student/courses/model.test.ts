@@ -21,7 +21,7 @@ describe("E-3/E-4 model", () => {
   });
   it("joins work kind and mentor for E-3, and says nothing for what the answer lacks (STU-R14)", () => {
     const mentor = { id: "m", givenName: "Iva", familyName: "Izmišljenić" };
-    expect(workMeta({ workType: "essay", mentor })).toBe("Esej · Mentor: Iva Izmišljenić");
+    expect(workMeta({ workType: "essay", mentor })).toBe("Esej, Mentor: Iva Izmišljenić");
     expect(workMeta({ workType: "essay", mentor: null })).toBe("Esej");
     expect(workMeta({ mentor })).toBe("Mentor: Iva Izmišljenić");
     expect(workMeta({ workType: "nepoznato" })).toBeNull();

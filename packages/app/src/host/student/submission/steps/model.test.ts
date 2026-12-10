@@ -22,7 +22,7 @@ describe("stepPanelOf (E-8, E-9)", () => {
 
 describe("pathOf", () => {
   it("joins course and title", () => {
-    expect(pathOf(ready("in_progress"), stepsText.pathSeparator)).toBe("Uvod u povijest umjetnosti · Seminarski rad 1");
+    expect(pathOf(ready("in_progress"), stepsText.pathSeparator)).toBe("Uvod u povijest umjetnosti / Seminarski rad 1");
   });
   it("is empty without a checked work", () => {
     expect(pathOf({ kind: "unavailable" }, stepsText.pathSeparator)).toBe("");
