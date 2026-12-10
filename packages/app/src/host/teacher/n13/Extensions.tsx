@@ -18,7 +18,7 @@ import type { DeadlineExtension } from "../../../../../../src/client/deadline-ex
 import { deadlinePassed, detailText, filterByStudent, studentSeesText, leadText, loadN13, noteOf, reasonOptions, recordN13, submissionWarning, unavailablePort, whoText, type N13Port, type N13Read, type Note } from "./model";
 import { n13Messages as text } from "./messages.hr";
 import { RequestsInbox } from "./Requests";
-import { changesLists, decisionNote, type RequestsRead } from "./requests";
+import { changesLists, decisionNote, type RequestsRead } from "./requests-api";
 
 /**
  * N-13 "Produljenje roka" (WEB-2162): the form (one student or all, the new deadline in Zagreb time, a reason from

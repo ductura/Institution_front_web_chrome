@@ -6,7 +6,7 @@ import { Button, Card, Select, TextArea } from "@ductura/ui";
 import type { DecisionDraft, DecisionOutcome } from "../../../../../../src/client/deadline-requests";
 import { momentHr } from "../n12/model";
 import { n13Messages as t } from "./messages.hr";
-import { kindText, openRequests, type RequestsRead } from "./requests";
+import { kindText, openRequests, type RequestsRead } from "./requests-api";
 
 const text = t.requests;
 const REASONS = [
