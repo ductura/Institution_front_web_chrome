@@ -1,13 +1,12 @@
 /**
  * ED-REPRODUKCIJA-VIDEO C: the facts beside the sheet, as in the replay prototype. The card of a mark says what the record
- * logs about it and about its paragraph; the totals add up the characters put in up to the change shown. Pure, so tested
- * on their own; nothing here judges.
+ * logs about it and about its paragraph; the totals give the sessions and their minutes, with no count of characters by
+ * origin (D-127). Pure, so tested on their own; nothing here judges.
  */
 import type { DocumentNodeV3 } from "@/domain/document";
-import { characters } from "@/components/replay/replay-view";
 
 import type { SessionSpan } from "./model";
-import { pasted, type Histories, type VideoMark } from "./video";
+import type { Histories, VideoMark } from "./video";
 
 export type MarkFacts = {
   kind: "paste" | "drop" | "delete";
@@ -28,20 +27,6 @@ export function markFacts(mark: VideoMark, histories: Histories, finalNodes: rea
     cited: finalNodes.some((node) => mark.blockIds.includes(node.id) && cites(node)),
     later: later.size,
   };
-}
-
-/** The characters put in up to change `n`: typed from the keyboard, and put in from outside it (a paste or a drop). */
-export function totalsAt(histories: Histories, n: number): { typed: number; pasted: number } {
-  let typed = 0;
-  let put = 0;
-  for (const history of histories.values()) {
-    for (const e of history) {
-      if (e.entry !== "change" || e.index > n) continue;
-      if (pasted(e.source)) put += characters(e.inserted);
-      else typed += characters(e.inserted);
-    }
-  }
-  return { typed, pasted: put };
 }
 
 /** The writing time of the record: the sessions' minutes added up; a session shorter than a minute adds none. */

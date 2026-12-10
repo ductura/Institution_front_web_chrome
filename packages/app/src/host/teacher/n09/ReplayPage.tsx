@@ -26,7 +26,7 @@ import {
 import { advance, historiesOf, markPercent, marksOf, pasted } from "./video";
 import { originsAt, type Origin } from "./sheet";
 import { SheetBlock } from "./SheetBlock";
-import { markFacts, totalsAt, writingMinutes } from "./summary";
+import { markFacts, writingMinutes } from "./summary";
 import styles from "./Replay.module.css";
 import { workPageStyles as page } from "../n07/WorkPage";
 import stack from "../work/card-stack.module.css";
@@ -179,7 +179,6 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
   const percent = steps.length <= 1 ? 0 : Math.round((place / (steps.length - 1)) * 100);
   const shownMark = marks.find((mark) => mark.index === n) ?? null;
   const facts = shownMark === null ? null : markFacts(shownMark, histories, finalNodes);
-  const totals = totalsAt(histories, n);
 
   return (
     <div className={`${replayStyles.player} ${styles.video}`} onKeyDown={onKeyDown}>
@@ -199,19 +198,21 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
                 {facts.kind === "delete" ? m.eventDelete : facts.kind === "drop" ? m.eventDrop : m.eventPaste}
               </h2>
               <p className={styles.eventFact}>{m.eventChars(m.chars(facts.chars))}</p>
-              <p className={styles.eventNote}>{facts.kind === "delete" ? m.eventDeleteNote : `${m.eventCited(facts.cited)} ${m.eventLater(facts.later)}`}</p>
-              <button ref={goRef} type="button" className="btn" disabled={next === null} onClick={toggle}>{m.eventGo}</button>
+              {facts.kind !== "delete" && <p className={styles.eventNote}>{`${m.eventCited(facts.cited)} ${m.eventLater(facts.later)}`}</p>}
+              {/* "Nastavi" only plays on; on the last step there is nothing to play, so it is not shown. */}
+              {next !== null && <button ref={goRef} type="button" className="btn" onClick={() => { setStoppedAt(null); setPlaying(true); }}>{m.eventGo}</button>}
             </section>
           )}
-          <section className={styles.sideCard} aria-labelledby="rp-totals">
-            <h2 id="rp-totals" className={styles.sideTitle}>{m.totalsTitle}</h2>
-            <dl className={styles.totals}>
-              {spans.length > 0 && <><dt>{m.totalsSessions}</dt><dd>{spans.length}</dd></>}
-              {spans.length > 0 && <><dt>{m.totalsTime}</dt><dd>{m.writingTime(writingMinutes(spans, sessionMinutes))}</dd></>}
-              <dt>{m.totalsTyped}</dt><dd>{m.chars(totals.typed)}</dd>
-              <dt>{m.totalsPasted}</dt><dd>{m.chars(totals.pasted)}</dd>
-            </dl>
-          </section>
+          {/* The totals carry no count of characters by origin (D-127, Rječnik): only the sessions and their minutes. */}
+          {spans.length > 0 && (
+            <section className={styles.sideCard} aria-labelledby="rp-totals">
+              <h2 id="rp-totals" className={styles.sideTitle}>{m.totalsTitle}</h2>
+              <dl className={styles.totals}>
+                <dt>{m.totalsSessions}</dt><dd>{spans.length}</dd>
+                <dt>{m.totalsTime}</dt><dd>{m.writingTime(writingMinutes(spans, sessionMinutes))}</dd>
+              </dl>
+            </section>
+          )}
           {spans.length > 0 && (
             <section className={styles.sideCard} aria-labelledby="rp-side-sessions">
               <h2 id="rp-side-sessions" className={styles.sideTitle}>{m.sideSessionsTitle}</h2>

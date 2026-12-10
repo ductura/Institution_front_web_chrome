@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { ParagraphHistoryEntry } from "@/client/replay-record/replay-player";
 import type { DocumentNodeV3 } from "@/domain/document";
 
-import { markFacts, totalsAt, writingMinutes } from "./summary";
+import { markFacts, writingMinutes } from "./summary";
 import { marksOf } from "./video";
 
 type Source = Extract<ParagraphHistoryEntry, { entry: "change" }>["source"];
@@ -35,14 +35,6 @@ describe("markFacts", () => {
   it("names a deletion of many characters", () => {
     const del = marksOf(histories).find((x) => x.kind === "delete")!;
     expect(markFacts(del, histories, [])).toMatchObject({ kind: "delete", chars: [...LONG].length, later: 0 });
-  });
-});
-
-describe("totalsAt", () => {
-  it("adds up the typed and the pasted characters up to the change shown", () => {
-    expect(totalsAt(histories, 1)).toEqual({ typed: 2, pasted: 0 });
-    expect(totalsAt(histories, 3)).toEqual({ typed: 2, pasted: [...LONG].length + 9 });
-    expect(totalsAt(histories, 7)).toEqual({ typed: 4, pasted: [...LONG].length + 9 });
   });
 });
 

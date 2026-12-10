@@ -65,6 +65,11 @@ describe("N09Player marks", () => {
     expect(card.textContent).toContain(m.eventPaste);
     expect(card.textContent).toContain(m.eventChars(m.chars([...PASTED].length)));
     expect(document.activeElement?.textContent).toBe(m.eventGo);
+    // "Nastavi" only plays on: pressed while playing, it does not stop playback.
+    act(() => (document.activeElement as HTMLButtonElement).click());
+    expect(host.querySelector("button[data-play]")?.getAttribute("aria-pressed")).toBe("true");
+    act(() => [...card.querySelectorAll("button")].find((b) => b.textContent === m.eventGo)?.click());
+    expect(host.querySelector("button[data-play]")?.getAttribute("aria-pressed")).toBe("true");
 
     const pause = [...host.querySelectorAll("label")].find((l) => l.textContent === m.pauseAtMarks)!.querySelector("input")!;
     act(() => pause.click());
