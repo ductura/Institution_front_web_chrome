@@ -10,7 +10,6 @@ import ProcessTimeline from "./ProcessTimeline";
 import StatusBar from "./StatusBar";
 import type { OutlineEntry } from "./outline-model";
 import WorkOutline from "./WorkOutline";
-import WorkFacts from "./WorkFacts";
 import { RevisionSection } from "../revision";
 import styles from "./frame.module.css";
 import { appHref } from "@/components/shell/nav";
@@ -118,17 +117,14 @@ export default function WorkFrame({ documentId, current = ALWAYS, gaps, deadline
             <div className="banner" role="status"><p>{text.notSubmittedBanner}</p><a href={appHref(base, extensionPath(facts.assignmentId))}>{text.extensionLink}</a></div>
           )}
           {!started ? <p className="note">{text.notStarted}</p> : <>
-            <ProcessTimeline documentId={documentId} summary={summary} replayHref={workPath === "" ? null : appHref(base, `${workPath}/reprodukcija`)} />
+            {/* Daniel 9. 12.: the figures and the share only; the curve, the sessions, the facts and the origin map are on "Sažetak procesa". */}
+            <div id="sazetak-procesa">
+              <ProcessTimeline documentId={documentId} summary={summary} replayHref={workPath === "" ? null : appHref(base, `${workPath}/reprodukcija`)}
+                summaryHref={appHref(base, `${workPath}/sazetak`)} />
+            </div>
             {layout(<>
               <div className={styles.main}>{sheet}</div>
-              <aside className={styles.aside} id="sazetak-procesa">
-                <section className={styles.factsCard} aria-label={text.factsLabel}>
-                  <WorkFacts documentId={documentId} current={current} summary={summary} submittedAt={submitted?.submittedAt ?? null}
-                    replayHref={appHref(base, `${workPath}/reprodukcija`)}
-                    compareHref={isSubmitted(facts) ? appHref(base, `${workPath}/usporedba`) : null} />
-                </section>
-                {aside}
-              </aside>
+              <aside className={styles.aside}>{aside}</aside>
             </>)}
             <StatusBar version={submitted?.version ?? null} words={words} sessions={sessions} />
           </>}

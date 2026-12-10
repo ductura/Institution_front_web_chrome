@@ -6,6 +6,8 @@ import { createTextAnchor } from '../../packages/editor-core/src/document/collab
 import { isNodeId } from '../../packages/editor-core/src/document/document/schema';
 import { teacherCommentsMessages as commentText } from '../../packages/app/src/host/teacher/comments/messages.hr';
 import { fastPathHostText } from '../../packages/app/src/host/teacher/n05/messages.hr';
+import { workFrameMessages } from '../../packages/app/src/host/teacher/n06/messages.hr';
+import { n10Messages } from '../../packages/app/src/host/teacher/n10/messages.hr';
 import { messagesHr as t } from '../../src/lib/i18n/messages.hr';
 import { app, demoTeacherHome, webOrigin } from './stog';
 import { UNCONFIRMED_V2, describePageOnFailure, expectDemoSession, signInDemoStudent, signInThroughPreloader } from './student';
@@ -129,8 +131,13 @@ test('INT-04: nastavnik otvara predaju, pregledava sažetak i komentira, drugi k
     });
 
     await test.step('Pregledaj prikaz učitanog zapisa procesa', async () => {
-      const summary = teacherPage.getByRole('region', { name: t.summary.title });
+      // Daniel 9. 12.: the record's state is on "Sažetak procesa" (N-10), linked from the live work's process strip.
+      await teacherPage.getByRole('link', { name: workFrameMessages.timelineMore, exact: true }).click();
+      await expect(teacherPage).toHaveURL(`${workPath}/sazetak`);
+      const summary = teacherPage.getByRole('region', { name: n10Messages.title });
       await expect(summary.locator('[data-record-state]')).toHaveAttribute('data-record-state', /^(complete|has_gaps)$/);
+      await teacherPage.goto(workPath);
+      await expect(teacherPage).toHaveURL(workPath);
     });
 
     const submittedRevision = await test.step('Pročitaj reviziju predane verzije iz popisa verzija', async () => {

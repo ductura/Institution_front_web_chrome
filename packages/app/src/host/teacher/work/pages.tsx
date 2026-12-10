@@ -17,7 +17,7 @@ import LiveText, { liveStopped, openMarks, useLiveView } from "@/components/teac
 import { liveWorkHref } from "@/components/teacher/LiveWorkFrame";
 import RecordLimits from "@/components/teacher/RecordLimits";
 import { selectedRange, selectInBlock } from "@/components/teacher/selection";
-import { SummaryCardBody, useProcessSummary } from "@/components/teacher/SummaryCard";
+import { useProcessSummary } from "@/components/teacher/SummaryCard";
 import { useComments } from "@/components/teacher/TeacherComments";
 import TeacherComments, { type BankInsertion } from "../comments/TeacherCommentsPanel";
 import ProposalsPanel from "../proposals/ProposalsPanel";
@@ -26,7 +26,6 @@ import { textElementsMessages } from "../text-elements/messages.hr";
 import { elementsOfLive } from "../text-elements/model";
 import { ReadOnlySheetText } from "../../editor/readonly/ReadOnlySheetText";
 import { useTextElements } from "../text-elements/useTextElements";
-import ProvenanceMap from "../provenance/ProvenanceMap";
 import { textBlocksOfDocument } from "../provenance/marked-text";
 import { wordsOf } from "../n06/facts-model";
 import { outlineOf } from "../n06/outline-model";
@@ -41,6 +40,9 @@ import MobileReview from "../mobile-review/MobileReview";
 import { N12Consultations } from "../n12/N12Consultations";
 import { n12Messages as consultationMessages } from "../n12/messages.hr";
 import WorkFrame from "../n06/WorkFrame";
+import WorkFold from "../n06/WorkFold";
+import ProcessTimeline from "../n06/ProcessTimeline";
+import { workFrameMessages as frameText } from "../n06/messages.hr";
 import ReplayPage from "../n09/ReplayPage";
 import { useTeacherRead } from "../../pages";
 import N11Compare from "../n11/Compare";
@@ -51,6 +53,7 @@ import N07ReceiptPage from "../n07/ReceiptPage";
 import SummaryPage from "../n10/SummaryPage";
 import { n10Messages } from "../n10/messages.hr";
 import { n10Port } from "../n10/port";
+import type { N10Port } from "../n10/model";
 import InterviewPage from "../interview/InterviewPage";
 import { interviewMessages } from "../interview/messages.hr";
 import { interviewPort } from "../interview/port";
@@ -141,9 +144,9 @@ function OpenWork({ documentId, path, view, session }: {
       replayHref={`${workHref}${VIEWS.replay.suffix}`} />;
   }
   if (view === "summary") {
-    // N-10 (WEB-2157): the summary as its own page; the origin map (ProvenanceMap) sits beside the text in the live work.
-    return <SummaryPage key={documentId} port={summaryPort} documentId={documentId} workHref={workHref}
-      signInHref={`${workHref}${VIEWS.summary.suffix}`} />;
+    // N-10 (WEB-2157): the summary as its own page. Daniel 9. 12.: the curve, the sessions, the origin map and what the
+    // record cannot show live here; the live work keeps only the figures and the share, with a link to this page.
+    return <ProcessSummaryPage key={documentId} port={summaryPort} documentId={documentId} workHref={workHref} current={current} />;
   }
   if (view === "interview") {
     // N-14 (WEB-1530): the teacher's preparation for a talk about the work.
@@ -169,6 +172,16 @@ function OpenWork({ documentId, path, view, session }: {
   return <SheetOrWork key={documentId} documentId={documentId} path={path} below={milestones} fallback={
     <SlidesOrWork documentId={documentId} path={path} below={milestones}
       fallback={<LiveWork documentId={documentId} workHref={workHref} session={session} />} />} />;
+}
+
+/** N-10 with the whole "Kako je rad nastao" above it and what the record cannot show under the origin map. */
+function ProcessSummaryPage({ port, documentId, workHref, current }: {
+  port: N10Port; documentId: string; workHref: string; current: () => boolean;
+}) {
+  const summary = useProcessSummary(documentId, current, true);
+  return <SummaryPage port={port} documentId={documentId} workHref={workHref} signInHref={`${workHref}${VIEWS.summary.suffix}`}
+    top={<ProcessTimeline documentId={documentId} summary={summary.outcome} replayHref={`${workHref}${VIEWS.replay.suffix}`} />}
+    after={<RecordLimits />} />;
 }
 
 /** The milestone review of a slides or a spreadsheet work; the text work mounts it inside its own page. */
@@ -241,8 +254,7 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
           {!stopped && <ul className={linkStyles.links}>
             <li><a href={`${workHref}${VIEWS.review.suffix}`}>{reviewMessages.entry}</a></li>
             <li><a href={receiptHref}>{VIEWS.receipt.title}</a></li>
-            <li><a href={`${workHref}${VIEWS.replay.suffix}`}>{VIEWS.replay.title}</a></li>
-            <li><a href={`${workHref}${VIEWS.consultations.suffix}`}>{VIEWS.consultations.title}</a></li>
+            {/* Daniel 9. 12.: the replay and the consultations are linked once, in the head. */}
             <N11Entry port={n11Port} documentId={documentId} href={`${workHref}${VIEWS.comparison.suffix}`} />
           </ul>}
         </>}
@@ -268,27 +280,23 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
             {/* ED-130: the text checks; a finding becomes a new comment on its words. */}
             {view.document !== null && <TextChecksCard document={view.document} ready={comments.outcome?.kind === "ok"}
               onComment={(anchor, text) => { setDraft(anchor); setChecked((now) => ({ n: (now?.n ?? 0) + 1, text })); }} />}
-            {/* WEB-1704 (M6.7): deferred comments and the bank; a draft is anchored to the text selected in the work. */}
-            <CommentBank key={`bank:${documentId}`} assignmentId={documentId} drafts={draftCommentsPort} bank={commentBankPort}
-              anchor={placeAnchor(view.document, draft) ? draft : null}
-              onInsert={(inserted) => setInsertion((now) => ({ n: (now?.n ?? 0) + 1, text: inserted }))} />
-            <RubricMarks key={`rubric:${documentId}`} documentId={documentId} call={rubricCall} />
-            <ExerciseRubricPublication key={`publication:${documentId}:${session.tag}`}
-              documentId={documentId} call={rubricCall} current={current} />
-            <WorkMilestones key={`milestones:${documentId}`} documentId={documentId} call={rubricCall} />
-            <ProposalsPanel documentId={documentId} send={proposalsPort} current={current} />
+            {/* The tools used now and then stay closed, so the text and the comments come first. */}
+            <WorkFold summary={frameText.foldTools}>
+              {/* WEB-1704 (M6.7): deferred comments and the bank; a draft is anchored to the text selected in the work. */}
+              <CommentBank key={`bank:${documentId}`} assignmentId={documentId} drafts={draftCommentsPort} bank={commentBankPort}
+                anchor={placeAnchor(view.document, draft) ? draft : null}
+                onInsert={(inserted) => setInsertion((now) => ({ n: (now?.n ?? 0) + 1, text: inserted }))} />
+              <RubricMarks key={`rubric:${documentId}`} documentId={documentId} call={rubricCall} />
+              <ExerciseRubricPublication key={`publication:${documentId}:${session.tag}`}
+                documentId={documentId} call={rubricCall} current={current} />
+              <WorkMilestones key={`milestones:${documentId}`} documentId={documentId} call={rubricCall} />
+              <ProposalsPanel documentId={documentId} send={proposalsPort} current={current} />
+            </WorkFold>
             {/* WEB-1704 (M6.7): changes since the last review, read from the server; marking only with a route. */}
             <ChangesSinceReview key={`changes:${documentId}`} documentId={documentId} port={teacherDetailChangesPort} />
           </>}
         </>}
-        below={<>
-          {!stopped && <>
-            <TeacherBibliographyHost documentId={documentId} submitted={view.submitted} />
-            <SummaryCardBody outcome={summary.outcome} onReload={() => void summary.load()} />
-            <ProvenanceMap documentId={documentId} />
-          </>}
-          <RecordLimits />
-        </>} />
+        below={stopped ? null : <TeacherBibliographyHost documentId={documentId} submitted={view.submitted} />} />
     </MobileReview>
   );
 }

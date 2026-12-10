@@ -154,7 +154,7 @@ function Sections({ read, anchors }: { read: Extract<N10Read, { kind: "ready" }>
       <NotesSection notes={read.notes} />
       {read.thresholds === undefined ? null : <FacultyRules rows={read.thresholds} />}
       <Section title={text.stateTitle}>
-        <p>{hasGaps ? text.stateGaps : text.stateComplete}</p>
+        <p data-record-state={summary.recordState}>{hasGaps ? text.stateGaps : text.stateComplete}</p>
         <p className="meta">{text.stateUnchanged}</p>
       </Section>
     </>
@@ -166,9 +166,13 @@ function Sections({ read, anchors }: { read: Extract<N10Read, { kind: "ready" }>
  * (`map`, N-10 br. 18; not part of this task). "Prikaži mjesto u radu" is offered only for an anchor the map
  * reports in `anchors`. There is no role prop: the summary is the one the student sees (PRODUCT §5 rule 5).
  */
-export default function SummaryPage({ port, documentId, workHref, signInHref, map, anchors = new Set(), task }: {
+export default function SummaryPage({ port, documentId, workHref, signInHref, map, anchors = new Set(), task, top = null, after = null }: {
   port: N10Port; documentId: string; workHref: string; signInHref: string; map?: ReactNode; anchors?: ReadonlySet<string>;
   task?: (documentId: string) => Promise<WorkContext | null>;
+  /** Daniel 9. 12.: the whole width above the summary ("Kako je rad nastao", moved here from the live work). */
+  top?: ReactNode;
+  /** Under the origin map (what the record cannot show). */
+  after?: ReactNode;
 }) {
   // F4-NAS-R12: the student, the kind of work and the assignment's title above the summary.
   const crumb = useTaskCrumb(documentId, task);
@@ -209,8 +213,9 @@ export default function SummaryPage({ port, documentId, workHref, signInHref, ma
     two = true;
     body = (
       <>
+        {top !== null && <div className={local.span}>{top}</div>}
         <WorkPanel id="sm-h" title={text.title} stick={two}><Sections read={read} anchors={anchors} /></WorkPanel>
-        {map ?? <ProvenanceMap documentId={documentId} />}
+        {after === null ? map ?? <ProvenanceMap documentId={documentId} /> : <div className={local.side}>{map ?? <ProvenanceMap documentId={documentId} />}{after}</div>}
       </>
     );
   }
