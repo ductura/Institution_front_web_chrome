@@ -121,7 +121,7 @@ export default function CourseCodes({ courses, here }: { courses: readonly Cours
                     <div className={styles.row}>
                       <div className={styles.text}>
                         <p className={styles.meta}>
-                          {aiLabel}: {policies[course.aiPolicy]} · {assignmentsText(course.assignments.length)}
+                          {aiLabel}: {policies[course.aiPolicy]}, {assignmentsText(course.assignments.length)}
                         </p>
                         {note ? <p className={styles.note} role="status">{noteText(note)}</p> : null}
                       </div>
