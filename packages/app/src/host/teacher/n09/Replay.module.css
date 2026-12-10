@@ -1,9 +1,6 @@
 /* N-09 (WEB-2159) as the replay prototype (ED-REPRODUKCIJA-VIDEO C, Daniel 10. 12.): the sheet with the facts beside it and
    the player bar under it; the rest reuses the replay view's module. The prototype's colours are local custom properties. */
 .video {
-  --rp-paste-line: #d19a2a;
-  --rp-del-mark: #5b8fd0;
-  --rp-del-line: #7aa3d6;
   --rp-tick: #8d8a82;
   --rp-rail: #cfccc3;
 }
@@ -81,12 +78,8 @@
 }
 
 .event {
-  border: 2px solid var(--rp-paste-line);
+  border: 2px solid var(--ink);
   font-size: 15px;
-}
-
-.eventDelete {
-  border-color: var(--rp-del-line);
 }
 
 .eventKind {
@@ -340,22 +333,25 @@
   content: "";
   width: var(--mk, 14px);
   height: var(--mk, 14px);
-  border: 2px solid var(--card);
-  box-shadow: 0 1px 3px rgb(0 0 0 / 30%);
-  border-radius: 50%;
-  background: var(--rp-paste-line);
   box-sizing: border-box;
+  /* Neutral marks (Daniel 10. 12.): the shape tells a paste from a deletion, the size the characters; colour is an Owner queue question. */
+  border: 2px solid var(--ink);
+  background: var(--card);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 30%);
+}
+
+.markPaste::before {
+  border-radius: 50%;
 }
 
 .markDelete::before {
   border-radius: 3px;
-  background: var(--rp-del-mark);
 }
 
 .markPaste[aria-current]::before,
 .markDelete[aria-current]::before {
   transform: scale(1.25);
-  border-color: var(--ink);
+  background: var(--ink);
 }
 
 .markPaste:focus-visible,
@@ -405,17 +401,22 @@
   display: inline-block;
   width: 10px;
   height: 10px;
+  box-sizing: border-box;
+  border: 2px solid var(--ink);
+  background: var(--card);
+}
+
+.keyPaste {
   border-radius: 50%;
-  background: var(--rp-paste-line);
 }
 
 .keyDelete {
   border-radius: 2px;
-  background: var(--rp-del-mark);
 }
 
 .keySession {
   width: 2px;
+  border: 0;
   border-radius: 0;
   background: var(--rp-tick);
 }

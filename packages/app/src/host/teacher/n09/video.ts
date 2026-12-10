@@ -50,6 +50,12 @@ export function historiesOf(
  * Where one tick of playback lands: `count` steps on from place `place` among `steps`, never past the end and, when pausing
  * at marks, never past the next mark, so fast playback still stops on every paste.
  */
+/**
+ * Where playback starts from: the place of the last step at or before change `n`, or -1 when `n` is before the first step
+ * (as after jumping to a session's first change), so the first tick lands on the first step and skips none.
+ */
+export const playFrom = (steps: readonly number[], n: number): number => steps.reduce((at, s, i) => (s <= n ? i : at), -1);
+
 export function advance(steps: readonly number[], place: number, count: number, stopAt: ReadonlySet<number> | null): number {
   const last = steps.length - 1;
   let to = place;

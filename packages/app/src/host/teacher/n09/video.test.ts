@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { ParagraphHistoryEntry } from "@/client/replay-record/replay-player";
 
 import { n09Messages as m } from "./messages.hr";
-import { advance, DELETE_MARK_CHARS, historiesOf, markPercent, markSize, marksOf } from "./video";
+import { advance, DELETE_MARK_CHARS, historiesOf, markPercent, markSize, marksOf, playFrom } from "./video";
 
 type Source = Extract<ParagraphHistoryEntry, { entry: "change" }>["source"];
 const change = (index: number, source: Source, before: string | null, after: string | null, removed: string, inserted: string): ParagraphHistoryEntry =>
@@ -68,6 +68,20 @@ describe("advance", () => {
   it("stops on the next mark when pausing at marks, and leaves a mark it starts on", () => {
     expect(advance(steps, 0, 5, new Set([3]))).toBe(2);
     expect(advance(steps, 2, 5, new Set([3]))).toBe(5);
+  });
+});
+
+describe("playFrom", () => {
+  const steps = [3, 5, 8];
+  it("starts from the last step at or before the change shown", () => {
+    expect(playFrom(steps, 5)).toBe(1);
+    expect(playFrom(steps, 6)).toBe(1);
+    expect(playFrom(steps, 9)).toBe(2);
+  });
+  it("starts before the first step when the change shown is before it, so the first step (a mark too) is not skipped", () => {
+    expect(playFrom(steps, 1)).toBe(-1);
+    expect(steps[advance(steps, playFrom(steps, 1), 1, null)]).toBe(3);
+    expect(steps[advance(steps, playFrom(steps, 1), 1, new Set([3]))]).toBe(3);
   });
 });
 

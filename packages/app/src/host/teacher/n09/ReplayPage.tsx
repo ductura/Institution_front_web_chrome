@@ -25,7 +25,7 @@ import {
   DEFAULT_SPEED, followingStep, keyAction, parseSpeed, playable, precedingStep, sessionAt, sessionDate, sessionMinutes, sessionSpans, sourceTag, stepDelay, stepsIn, SPEEDS,
   type Speed,
 } from "./model";
-import { advance, historiesOf, markPercent, markSize, marksOf, pasted } from "./video";
+import { advance, historiesOf, markPercent, markSize, marksOf, pasted, playFrom } from "./video";
 import { originsAt, type Origin } from "./sheet";
 import { SheetBlock } from "./SheetBlock";
 import { markFacts } from "./summary";
@@ -102,16 +102,17 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
   useEffect(() => {
     if (!playing) return;
     if (next === null) { setPlaying(false); return; }
-    // One key a tick: the fastest speed is 15 ms a key, about one frame of the browser. advance never moves past a mark.
+    // One key a tick: the fastest speed is 15 ms a key, about one frame of the browser. A tick moves on from the step at or
+    // before the change shown (playFrom), so the first step is not skipped, and advance never moves past a mark.
     const delay = stepDelay(speed);
     const tick = Math.max(16, delay);
     const timer = setTimeout(() => {
-      const to = steps[advance(steps, place, Math.round(tick / delay), pauseAtMarks ? markAt : null)]!;
+      const to = steps[advance(steps, playFrom(steps, n), Math.round(tick / delay), pauseAtMarks ? markAt : null)]!;
       setN(to);
       if (pauseAtMarks && markAt.has(to)) { setPlaying(false); setStoppedAt(to); }
     }, tick);
     return () => clearTimeout(timer);
-  }, [playing, next, speed, steps, place, pauseAtMarks, markAt]);
+  }, [playing, next, speed, steps, n, pauseAtMarks, markAt]);
   // ED-REPRODUKCIJA-VIDEO C: when playback stops on a mark by itself, "Nastavi" on the mark's card takes the focus.
   const [stoppedAt, setStoppedAt] = useState<number | null>(null);
   const goRef = useRef<HTMLButtonElement>(null);
@@ -196,7 +197,7 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
         </div>
         <aside className={styles.side} aria-label={m.sideLabel}>
           {facts !== null && (
-            <section className={`${styles.sideCard} ${styles.event} ${facts.kind === "delete" ? styles.eventDelete : ""}`} aria-labelledby="rp-event">
+            <section className={`${styles.sideCard} ${styles.event}`} aria-labelledby="rp-event">
               <h2 id="rp-event" className={styles.eventKind}>
                 <i aria-hidden="true" className={facts.kind === "delete" ? styles.keyDelete : styles.keyPaste} />
                 {facts.kind === "delete" ? m.eventDelete : facts.kind === "drop" ? m.eventDrop : m.eventPaste}
@@ -277,7 +278,7 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
         return <div key={`${g.gap}-${g.beforeIndex}`} className={replayStyles.gap} role="note"><strong>{t.gapTitle}</strong><span>{words.text}</span>{words.note !== null && <span>{words.note}</span>}</div>;
       })}
       {/* Under the bar, side by side: the work's totals and its sessions (Daniel 10. 12.). The totals carry no count of
-          characters by origin (D-127, Rječnik): only the sessions and their minutes. */}
+          characters by origin (D-127, Rječnik): only the count of sessions and of changes. */}
       {spans.length > 0 && (
         <div className={styles.summary}>
           <section className={styles.sideCard} aria-labelledby="rp-totals">
