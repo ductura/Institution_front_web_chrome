@@ -18,8 +18,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  min-width: 46px;
-  min-height: 46px;
+  min-width: 48px;
+  min-height: 48px;
   max-width: 100%;
   box-sizing: border-box;
   padding: 6px 12px;
@@ -50,7 +50,7 @@
   cursor: pointer;
 }
 .option input:focus-visible {
-  outline: var(--focus-width) solid var(--accent);
+  outline: var(--focus-width) solid var(--focus-ring);
   outline-offset: var(--focus-offset);
 }
 .option:has(input:disabled) { color: var(--ink-3); }

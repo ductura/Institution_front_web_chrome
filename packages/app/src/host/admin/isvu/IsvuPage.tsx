@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, DataTable, Dialog, Notice, Select, type DataTableColumn } from "@ductura/ui";
+import { Button, Card, DataTable, Dialog, Notice, Select, type DataTableColumn } from "@ductura/ui";
 import { useEffect, useRef, useState } from "react";
 
 import { appHref } from "@/components/index";
@@ -123,6 +123,8 @@ export default function IsvuPage({ onDenied }: { readonly onDenied?: () => void 
   return (
     <div className={styles.stack}>
       <Notice tone="warn">{m.trialNotice}</Notice>
+      <Card title={t.selectHeading} level={2}>
+      <div className={styles.stack}>
       <p>{t.lead}</p>
       {load === "loading" && <p role="status">{m.loading}</p>}
       {load === "disabled" && <LoadAlert body={m.disabled} />}
@@ -148,29 +150,35 @@ export default function IsvuPage({ onDenied }: { readonly onDenied?: () => void 
               {shown.failure === "expired" && <div className={styles.row}><Button onClick={() => void runPreview()}>{t.newPreview}</Button></div>}
             </div>
           )}
+        </>
+      )}
+      </div>
+      </Card>
+      {load === "ready" && (
+        <>
           {shown.kind === "preview" && (() => {
             const counts = countByStatus(shown.value.rows);
             return (
-              <section aria-label={t.previewHeading} className={styles.stack}>
-                <h2>{t.previewHeading}</h2>
+              <Card title={t.previewHeading} level={2}>
+              <div className={styles.stack}>
                 <ul className={styles.counts}>{countsSummary(counts).map((c) => <li key={c}>{c}</li>)}</ul>
                 <DataTable caption={t.caption} columns={columns} rows={shown.value.rows} rowKey={(r) => `${r.line}:${r.identifier}`} empty={m.empty} />
                 {hasNewStudents(counts)
                   ? <Button onClick={() => { setConfirmError(undefined); setAsking(true); }}>{t.confirm}</Button>
                   : <p role="status">{t.noNew}</p>}
-              </section>
+              </div>
+              </Card>
             );
           })()}
           {result !== null && (
-            <section aria-label={t.resultHeading}>
-              <h2>{t.resultHeading}</h2>
+            <Card title={t.resultHeading} level={2}>
               <ul className={styles.counts}>
                 <li>{t.result.enrolled(result.enrolled)}</li>
                 <li>{t.result.alreadyEnrolled(result.alreadyEnrolled)}</li>
                 <li>{t.result.skipped(result.skipped)}</li>
               </ul>
               {result.alreadyConfirmed && <p role="status">{t.alreadyConfirmed}</p>}
-            </section>
+            </Card>
           )}
           <Dialog open={asking && shown.kind === "preview"} title={t.dialogTitle} dismissible={!confirming}
             onClose={() => setAsking(false)}

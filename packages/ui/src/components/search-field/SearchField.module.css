@@ -67,7 +67,7 @@
   border: 0; background: none; color: var(--ink-2); border-radius: var(--sf-r); cursor: pointer;
 }
 .lens svg { inline-size: var(--sf-ik); block-size: var(--sf-ik); }
-.lens:focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: 2px; }
+.lens:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: 2px; }
 .root[data-size="compact"] { inline-size: var(--sf-h); }
 .root[data-size="compact"] .lens { display: grid; }
 .root[data-size="compact"] .field { padding: 0; gap: 0; overflow: hidden; background: transparent; box-shadow: 0 0 0 1px var(--sf-edge); }
@@ -113,7 +113,7 @@
   font: inherit; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; border-radius: 4px;
 }
 .emptyAction:hover { color: var(--ink); }
-.emptyAction:focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: 2px; }
+.emptyAction:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: 2px; }
 
 @media (prefers-reduced-motion: reduce) {
   .root, .field, .count, .clear, .panel, .input { transition: none !important; animation: none !important; }

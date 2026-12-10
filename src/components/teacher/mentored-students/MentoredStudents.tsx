@@ -26,10 +26,10 @@ function CourseRoster({ course }: { course: TeacherCourse }) {
   return <ul>
     {students.map((student) => <li key={student.studentId}>
       <strong>{[student.givenName, student.familyName].filter(Boolean).join(" ") || t.noName}</strong>
-      {student.groupName && <> · {student.groupName}</>}
+      {student.groupName && <>, {student.groupName}</>}
       {student.assignments.length ? <ul>
         {student.assignments.map((assignment) => <li key={assignment.assignmentId}>
-          {titles.get(assignment.assignmentId) ?? t.assignment} · {t.state[assignment.workState]}
+          {titles.get(assignment.assignmentId) ?? t.assignment}: {t.state[assignment.workState]}
         </li>)}
       </ul> : <p>{t.noAssignments}</p>}
     </li>)}
@@ -54,7 +54,7 @@ export function MentoredStudents({ role }: { role: "student" | "teacher" }) {
     <Button tone="quiet" onClick={() => setSelected(courses[0]?.id)}>{t.title}</Button>
     {course && <Dialog open title={t.title} onClose={close} actions={<Button tone="quiet" onClick={close}>{t.close}</Button>}>
       {courses.length > 1 ? <Select label={t.course} options={courses.map(({ id, name, academicYear }) => ({
-        value: id, label: `${name} · ${academicYear}`,
+        value: id, label: `${name}, ${academicYear}`,
       }))} value={course.id} onChange={(event) => setSelected(event.currentTarget.value)} />
         : <p>{course.name}</p>}
       <CourseRoster key={course.id} course={course} />

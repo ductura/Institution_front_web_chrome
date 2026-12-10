@@ -7,6 +7,7 @@ import { createApi, goToSignIn } from "@/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { formatDateHr } from "../../../../../../src/lib/i18n/hr";
 import { useHost } from "../../context";
+import fields from "../../shared/form/form-fields.module.css";
 import { LoadAlert } from "../../states/States";
 import { qualMaterialsText as t } from "./messages.hr";
 import { checkDraft, countText, KINDS, linesOf, type Draft, type FieldError } from "./model";
@@ -115,13 +116,13 @@ export default function QualMaterialsPage({ call = defaultCall }: { call?: () =>
     <PageFrame title={t.title} lede={t.lead} back={backLink}>
       {note !== null && (note.tone === "alert" ? <p role="alert">{note.text}</p> : <p role="status">{note.text}</p>)}
       <Card level={2} title={t.formTitle}>
-        <form onSubmit={(event) => void send(event)} noValidate>
+        <form className={fields.fields} onSubmit={(event) => void send(event)} noValidate>
           {error?.field === "form" && <p role="alert">{t.errors[error.error]}</p>}
           <TextField label={t.fieldTitle} value={draft.title} busy={busy} error={fieldError("title")} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
           <Select label={t.fieldKind} disabled={busy} error={fieldError("kind")} value={draft.kind} options={KINDS.map((k) => ({ value: k, label: t.kind[k] }))}
             onChange={(e) => setDraft({ ...draft, kind: e.target.value })} />
           <TextArea label={t.fieldText} busy={busy} hint={t.fieldTextHint} value={draft.text} error={fieldError("text")} onChange={(e) => setDraft({ ...draft, text: e.target.value })} />
-          <p><Button type="submit" busy={busy}>{busy ? t.saving : t.save}</Button></p>
+          <div className={fields.actions}><Button type="submit" busy={busy}>{busy ? t.saving : t.save}</Button></div>
         </form>
       </Card>
       <Card level={2} title={t.listTitle}>
@@ -134,7 +135,7 @@ export default function QualMaterialsPage({ call = defaultCall }: { call?: () =>
                 <Tag>{countText(m.charCount, t.charCount)}</Tag>{" "}
                 <Tag tone={m.segmentCount === 0 ? "neutral" : "accent"}>{m.segmentCount === 0 ? t.noSegments : countText(m.segmentCount, t.segmentCount)}</Tag>{" "}
                 {m.locked && <Tag tone="warn">{t.locked}</Tag>}
-                <br /><span>{t.created.replace("{date}", formatDateHr(m.createdOn))}</span>{m.locked && <> · <span>{t.lockedHint}</span></>}
+                <br /><span>{t.created.replace("{date}", formatDateHr(m.createdOn))}</span>{m.locked && <>{" "}<span>{t.lockedHint}</span></>}
                 <br />
                 {openId === m.id ? <span>{t.opened}</span> : (
                   <Button tone="quiet" aria-label={t.openAria.replace("{title}", m.title)} onClick={() => setOpenId(m.id)}>{t.open}</Button>
@@ -206,3 +207,4 @@ function Viewer({ id, call, here, onClose, onGone }: { id: string; call: () => A
     </Card>
   );
 }
+

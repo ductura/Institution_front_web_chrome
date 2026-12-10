@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button, DiffView } from "@ductura/ui";
+import { Card, DiffView, PageFrame, PageState } from "@ductura/ui";
 
 import { goToSignIn } from "../../../../../../src/client/api";
 import {
@@ -9,23 +9,11 @@ import {
   type N11Compare, type N11Port, type N11Version, type N11Versions,
 } from "./model";
 import { n11Messages as text } from "./messages.hr";
-import { Kv, WorkPage, WorkPanel, workPageStyles as styles } from "../n07/WorkPage";
+import { Kv, workPageStyles as styles } from "../n07/WorkPage";
+import stack from "../work/card-stack.module.css";
 import { useTaskCrumb } from "../n06/task-context";
 
-const Lines = ({ message }: { message: string }) => (
-  <><p className="note" role="status">{message}</p><div className="skel w80" /><div className="skel w60" /><div className="skel w40" /></>
-);
-
 const wrap = { whiteSpace: "pre-wrap", overflowWrap: "anywhere" } as const;
-
-function Failure({ message, retry }: { message: string; retry: () => void }) {
-  return (
-    <>
-      <p className="note" role="alert">{message}</p>
-      <div className={styles.acts}><Button tone="secondary" onClick={retry}>{text.retry}</Button></div>
-    </>
-  );
-}
 
 function Result({ port, documentId, from, to, signInHref }: { port: N11Port; documentId: string; from: number; to: number; signInHref: string }) {
   const [read, setRead] = useState<N11Compare | null>(null);
@@ -41,24 +29,25 @@ function Result({ port, documentId, from, to, signInHref }: { port: N11Port; doc
     return () => { live = false; };
   }, [port, documentId, from, to, attempt, signInHref]);
 
-  if (read === null) return <Lines message={text.loadingComparison} />;
-  if (read.kind === "signedOut") return <p role="status">{text.loadingComparison}</p>;
+  if (read === null || read.kind === "signedOut") return <PageState kind="loading" label={text.loadingComparison} />;
   if (read.kind !== "ready") {
-    return <Failure message={read.kind === "notFound" ? text.notFound : text.compareError} retry={() => setAttempt((n) => n + 1)} />;
+    return <PageState kind="error" text={read.kind === "notFound" ? text.notFound : text.compareError} retryLabel={text.retry} onRetry={() => setAttempt((n) => n + 1)} />;
   }
   const { added, removed } = countWords(read.blocks);
   return (
-    <>
-      <Kv label={text.addedLabel}>{text.words(added)}</Kv>
-      <Kv label={text.removedLabel}>{text.words(removed)}</Kv>
-      <p className="meta">{text.wordsNote}</p>
-      {!hasChanges(read.blocks) && <p className="note" role="status">{text.noChanges}</p>}
-      <div className={`sheet ${styles.paper} ${styles.cmp}`}>
-        {diffRows(read.blocks).map((row, index) => row.change === "unchanged"
-          ? <p key={index} style={wrap}>{row.text}</p>
-          : <DiffView key={index} parts={row.change === "changed" ? row.parts : [{ kind: row.change, text: row.text }]} />)}
+    <Card level={2} title={text.resultTitle}>
+      <div className={stack.stack}>
+        <Kv label={text.addedLabel}>{text.words(added)}</Kv>
+        <Kv label={text.removedLabel}>{text.words(removed)}</Kv>
+        <p className="meta">{text.wordsNote}</p>
+        {!hasChanges(read.blocks) && <p className="note" role="status">{text.noChanges}</p>}
+        <div className={`sheet ${styles.paper} ${styles.cmp}`}>
+          {diffRows(read.blocks).map((row, index) => row.change === "unchanged"
+            ? <p key={index} style={wrap}>{row.text}</p>
+            : <DiffView key={index} parts={row.change === "changed" ? row.parts : [{ kind: row.change, text: row.text }]} />)}
+        </div>
       </div>
-    </>
+    </Card>
   );
 }
 
@@ -68,18 +57,22 @@ function Picker({ port, documentId, submitted, replayHref, signInHref }: {
   const [from, setFrom] = useState(defaultFrom(submitted));
   const newest = submitted[0];
   if (newest === undefined || from === null) {
-    return <><p className="note" role="status">{text.empty}</p><a href={replayHref}>{text.emptyAction}</a></>;
+    return <PageState kind="empty" text={text.empty} action={<a href={replayHref}>{text.emptyAction}</a>} />;
   }
   return (
     <>
-      <p><b>{currentLine(newest)}</b></p>
-      <div className="field" style={{ maxWidth: 460 }}>
-        <label htmlFor="f-cmp">{text.selectLabel}</label>
-        <select className="input" id="f-cmp" aria-describedby="f-cmp-hint" value={from} onChange={(e) => setFrom(Number(e.currentTarget.value))}>
-          {olderChoices(submitted).map((v) => <option key={v.revision} value={v.revision}>{optionLabel(v)}</option>)}
-        </select>
-        <span className="meta" id="f-cmp-hint">{text.selectHint}</span>
-      </div>
+      <Card level={2} title={text.pickTitle}>
+        <div className={stack.stack}>
+          <p><b>{currentLine(newest)}</b></p>
+          <div className="field" style={{ maxWidth: 460 }}>
+            <label htmlFor="f-cmp">{text.selectLabel}</label>
+            <select className="input" id="f-cmp" aria-describedby="f-cmp-hint" value={from} onChange={(e) => setFrom(Number(e.currentTarget.value))}>
+              {olderChoices(submitted).map((v) => <option key={v.revision} value={v.revision}>{optionLabel(v)}</option>)}
+            </select>
+            <span className="meta" id="f-cmp-hint">{text.selectHint}</span>
+          </div>
+        </div>
+      </Card>
       <Result key={`${from}:${newest.revision}`} port={port} documentId={documentId} from={from} to={newest.revision} signInHref={signInHref} />
     </>
   );
@@ -107,14 +100,12 @@ export default function N11Compare({ port, documentId, replayHref, signInHref, w
   const crumb = useTaskCrumb(documentId);
   const pending = read === null || read.kind === "signedOut";
   return (
-    <WorkPage back={workHref} backLabel={text.backToWork} crumb={crumb}>
-      <WorkPanel id={read?.kind === "ready" && submittedVersions(read.versions).length > 1 ? "cp-h" : "pg-h"} title={text.title} busy={pending}>
-        {pending && <Lines message={text.loadingVersions} />}
-        {read?.kind === "unavailable" && <Failure message={text.versionsError} retry={() => setAttempt((n) => n + 1)} />}
-        {read?.kind === "ready" && (
-          <Picker key={documentId} port={port} documentId={documentId} submitted={submittedVersions(read.versions)} replayHref={replayHref} signInHref={signInHref} />
-        )}
-      </WorkPanel>
-    </WorkPage>
+    <PageFrame title={text.title} lede={crumb} back={{ href: workHref, label: text.backToWork }}>
+      {pending && <PageState kind="loading" label={text.loadingVersions} />}
+      {read?.kind === "unavailable" && <PageState kind="error" text={text.versionsError} retryLabel={text.retry} onRetry={() => setAttempt((n) => n + 1)} />}
+      {read?.kind === "ready" && (
+        <Picker key={documentId} port={port} documentId={documentId} submitted={submittedVersions(read.versions)} replayHref={replayHref} signInHref={signInHref} />
+      )}
+    </PageFrame>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { Button, Card, DataTable, TextField, PageFrame, type DataTableColumn } from "@ductura/ui";
+import pageStyles from "../operator-page.module.css";
 import { useEffect, useState } from "react";
 
 import { useHost } from "../../context";
@@ -37,7 +38,7 @@ export default function EventsPage() {
   }
 
   return (
-    <section className="page" data-role={role ?? undefined} data-e2="events">
+    <section className={`page ${pageStyles.frame}`} data-role={role ?? undefined} data-e2="events">
       <PageFrame title={t.title} lede={t.lead}>
         {view.kind === "loading" && <Card title={t.eventsTitle} level={2} busy />}
         {view.kind === "denied" && <Card title={t.eventsTitle} level={2} error={t.denied} />}
@@ -49,12 +50,12 @@ export default function EventsPage() {
         )}
         {view.kind === "ready" && view.data.events.length === 0 && <Card title={t.emptyTitle} level={2} center empty={t.emptyBody} />}
         {view.kind === "ready" && view.data.events.length > 0 && (
-          <>
+          <Card title={t.eventsTitle} level={2}>
             <TextField label={t.filter} hint={t.filterHint} value={prefix} onChange={(e) => setPrefix(e.target.value)} />
             <DataTable caption={t.table} columns={columns} rows={visibleEvents(view.data.events, prefix)} rowKey={(row) => String(row.seq)} empty={t.noMatch} />
             {moreFailed && <p role="alert">{t.moreFailed}</p>}
             {view.data.next !== null && <Button tone="secondary" onClick={() => void older(view.data)}>{t.more}</Button>}
-          </>
+          </Card>
         )}
       </PageFrame>
     </section>

@@ -1,7 +1,7 @@
 "use client";
 
-import { Button, Checkbox, DataTable, Select, TextField, type DataTableColumn } from "@ductura/ui";
-import { useCallback, useEffect, useId, useState } from "react";
+import { Button, Card, Checkbox, DataTable, Select, TextField, type DataTableColumn } from "@ductura/ui";
+import { useCallback, useEffect, useState } from "react";
 
 import { appHref } from "@/components/index";
 import { goToSignIn } from "@/client/api";
@@ -25,11 +25,9 @@ const historyColumns: DataTableColumn<TemplateVersion>[] = [
 ];
 
 function Current({ version }: { version: TemplateVersion | null }) {
-  const id = useId();
-  if (version === null) return <section aria-labelledby={id}><h2 id={id}>{t.currentHeading}</h2><p>{t.noVersion}</p></section>;
+  if (version === null) return <Card title={t.currentHeading} level={2}><p>{t.noVersion}</p></Card>;
   return (
-    <section aria-labelledby={id}>
-      <h2 id={id}>{t.currentHeading}</h2>
+    <Card title={t.currentHeading} level={2}>
       <p>{versionLine(version)}</p>
       {version.milestones.length === 0 ? <p>{t.noMilestones}</p> : (
         <ol>
@@ -39,7 +37,7 @@ function Current({ version }: { version: TemplateVersion | null }) {
         </ol>
       )}
       <p>{t.requireFinalStageApproval}: {version.requireFinalStageApproval ? t.yes : t.no}</p>
-    </section>
+    </Card>
   );
 }
 
@@ -47,7 +45,6 @@ function Current({ version }: { version: TemplateVersion | null }) {
 function TemplateForm({ current, onSaved, onStale, onRefused }: {
   current: TemplateVersion | null; onSaved: (n: number) => void; onStale: () => void; onRefused: (kind: "signedOut" | "denied") => void;
 }) {
-  const id = useId();
   const [draft, setDraft] = useState<Draft>(() => draftOf(current));
   const [errors, setErrors] = useState<DraftErrors>({ rows: {} });
   const [busy, setBusy] = useState(false);
@@ -79,8 +76,7 @@ function TemplateForm({ current, onSaved, onStale, onRefused }: {
   ];
   const last = draft.milestones.length - 1;
   return (
-    <section aria-labelledby={`${id}-form`}>
-      <h2 id={`${id}-form`}>{t.formHeading}</h2>
+    <Card title={t.formHeading} level={2}>
       <div role="group" aria-label={t.formHeading}>
         {summary.length > 0 && (
           <div role="alert">
@@ -120,7 +116,7 @@ function TemplateForm({ current, onSaved, onStale, onRefused }: {
       </div>
       {hint !== null && <p role="status">{hint}</p>}
       {failure !== null && <p role="alert">{failure}</p>}
-    </section>
+    </Card>
   );
 }
 
@@ -145,20 +141,19 @@ export default function MilestoneTemplatePage() {
     if (read.kind === "signedOut") goToSignIn(appHref(base, "/ustanova/etape"));
   }, [read, base]);
 
-  if (read.kind === "loading") return <p role="status">{t.loading}</p>;
-  if (read.kind === "signedOut") return <p role="alert">{t.signedOut}</p>;
-  if (read.kind === "denied") return <p role="alert">{t.denied}</p>;
+  if (read.kind === "loading") return <Card title={t.currentHeading} level={2}><p role="status">{t.loading}</p></Card>;
+  if (read.kind === "signedOut") return <Card title={t.currentHeading} level={2}><p role="alert">{t.signedOut}</p></Card>;
+  if (read.kind === "denied") return <Card title={t.currentHeading} level={2}><p role="alert">{t.denied}</p></Card>;
   if (read.kind !== "ready") {
     return (
-      <div>
+      <Card title={t.currentHeading} level={2}>
         <p role="alert">{t.unavailable}</p>
         <Button onClick={() => { setRead({ kind: "loading" }); reload(); }}>{t.retry}</Button>
-      </div>
+      </Card>
     );
   }
   return (
     <>
-      <p>{t.lead}</p>
       {notice !== null && <p role="status">{notice}</p>}
       {stale && <p role="alert">{t.stale}</p>}
       <Current version={read.current} />
@@ -170,13 +165,12 @@ export default function MilestoneTemplatePage() {
         onRefused={(kind) => setRead({ kind })}
       />
       {read.versions.length > 0 && (
-        <section>
-          <h2>{t.historyHeading}</h2>
+        <Card title={t.historyHeading} level={2}>
           <DataTable
             caption={t.historyCaption} columns={historyColumns}
             rows={[...read.versions].sort((a, b) => b.version - a.version)} rowKey={(v) => String(v.version)} empty={t.noVersion}
           />
-        </section>
+        </Card>
       )}
     </>
   );

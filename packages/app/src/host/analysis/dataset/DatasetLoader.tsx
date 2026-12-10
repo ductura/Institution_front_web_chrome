@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, DataTable, TextArea, TextField, type DataTableColumn } from "@ductura/ui";
+import { Button, Card, DataTable, TextArea, TextField, type DataTableColumn } from "@ductura/ui";
 import { useRef, useState } from "react";
 
 import type { Dataset } from "./infer-kinds";
@@ -67,8 +67,8 @@ export function DatasetLoader({ onLoaded, onCleared }: { onLoaded: (dataset: Dat
 
   const refused = state.kind === "refused" ? state : undefined;
   return (
-    <section aria-labelledby="skup-naslov" className={styles.loader}>
-      <h2 id="skup-naslov">{t.title}</h2>
+    <Card title={t.title} level={2}>
+    <div className={styles.loader}>
       <p>{t.lead}</p>
       <TextField label={t.file} hint={t.fileHint} type="file" accept=".csv,.txt,text/csv,text/plain"
         onChange={(event) => { void chooseFile(event.currentTarget.files?.[0]); event.currentTarget.value = ""; }} />
@@ -92,6 +92,7 @@ export function DatasetLoader({ onLoaded, onCleared }: { onLoaded: (dataset: Dat
           <DataTable caption={t.columns} columns={COLUMN_TABLE} rows={state.dataset.columns} rowKey={(column) => column.name} empty={t.columns} />
         </>
       )}
-    </section>
+    </div>
+    </Card>
   );
 }

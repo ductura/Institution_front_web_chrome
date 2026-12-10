@@ -1,4 +1,6 @@
 // N-09 "Reprodukcija rada" (WEB-2159, PARITET N-09): interface text as in the prototype and INVENTAR-nastavnik 3.10.
+import { pluralHr } from "@/lib/i18n/hr";
+
 export const n09Messages = {
   title: "Reprodukcija rada",
   backToWork: "Natrag na rad",
@@ -10,6 +12,7 @@ export const n09Messages = {
   error: "Promjene rada trenutačno nije moguće učitati. Pokušajte ponovno.",
   retry: "Pokušaj ponovno",
   empty: "Nema promjena za prikaz: rad još nije započet.",
+  playerTitle: "Reprodukcija",
   controlsLabel: "Kontrole reprodukcije",
   play: "Pokreni",
   stop: "Zaustavi",
@@ -46,4 +49,13 @@ export const n09Messages = {
   sourceTyped: "utipkano",
   sourcePasted: "zalijepljeno",
   sourceGap: "praznina u zapisu",
+  /** ED-REPRODUKCIJA-VIDEO: the marks on the track, named by their change and characters only. */
+  marksLabel: "Oznake na crti",
+  markPaste: (n: number, chars: string): string => `Zalijepljeno, promjena ${n}, ${chars}`,
+  markDelete: (n: number, chars: string): string => `Veće brisanje, promjena ${n}, ${chars}`,
+  chars: (n: number): string => `${n} ${pluralHr(n, "znak", "znaka", "znakova")}`,
+  legendPaste: "zalijepljeno",
+  legendDelete: "veće brisanje",
+  legendSession: "početak sesije",
+  pauseAtMarks: "Zastani na oznakama",
 } as const;

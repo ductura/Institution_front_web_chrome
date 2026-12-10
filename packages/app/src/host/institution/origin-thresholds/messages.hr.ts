@@ -29,13 +29,12 @@ export const thresholdMessages = {
   strictnessMissing: "Odaberite vrstu praga.",
   strictness,
   strictnessHint: "Iznad strogog praga sažetak piše „prekoračeno”, iznad blagog „za pregled”.",
-  save: "Spremi prag",
+  save: "Spremi",
   remove: "Ukloni prag",
-  // The visible name first (WCAG 2.5.3), then the kind, so the six buttons of each action differ.
-  saveFor: (kind: string) => `Spremi prag – ${kind}`,
+  // The visible name first (WCAG 2.5.3), then the kind, so the six remove buttons differ.
   removeFor: (kind: string) => `Ukloni prag – ${kind}`,
-  reloadFor: (kind: string) => `Ponovno učitaj pragove – ${kind}`,
-  saved: "Prag je spremljen na poslužitelju.",
+  saved: (n: number) => (n === 1 ? "Prag je spremljen na poslužitelju." : `Pragovi su spremljeni na poslužitelju (${n}).`),
+  noChange: "Nema promjena za spremanje.",
   removed: "Prag je uklonjen. Vrsta je opet bez praga.",
   retry: "Pokušaj ponovno",
   reload: "Ponovno učitaj pragove",

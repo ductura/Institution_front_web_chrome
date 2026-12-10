@@ -24,7 +24,7 @@ export default function HowItWorks() {
             <h2 id="kr-biljezi">{t.recorded.heading}</h2>
             <ul className={styles.facts}>
               <li>
-                {t.recorded.changes} <span className={styles.openMark}>{t.recorded.changesConditional}</span>
+                {t.recorded.changes}
               </li>
               <li>{t.recorded.sources}</li>
               <li>{t.recorded.versions}</li>

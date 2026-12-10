@@ -1,0 +1,13 @@
+/* One rhythm for the forms inside cards: the label sits --space-2 above its field (Daniel 9. 12.), the fields --space-3 apart. */
+.fields { display: grid; gap: var(--space-3); min-width: 0; }
+/* The ui fields set a --space-1 gap on their own wrapper; this has the higher specificity and only touches label-over-field wrappers. */
+.fields div:has(> label:first-child + :is(input, select, textarea, div, span)):not(:has(> label > input)) { gap: var(--space-2); }
+/* A group of fields inside a card: its title is the card's, the legend stays for assistive technology. */
+.group { min-width: 0; margin: 0; padding: 0; border: 0; }
+.group > legend { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; padding: 0; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.message { margin: 0; }
+
+/* A sub-group inside a card (one element of a list): a rule above and a quiet title, no frame. */
+.subgroup { min-width: 0; margin: 0; padding: var(--space-3) 0 0; border: 0; border-top: 1px solid var(--rule-2); }
+.subgroup > legend { padding: 0 var(--space-2) 0 0; font-weight: 600; }

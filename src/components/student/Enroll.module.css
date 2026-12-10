@@ -67,7 +67,7 @@
 
 .row input:focus-visible,
 .row button:focus-visible {
-  outline: var(--focus-width) solid var(--accent);
+  outline: var(--focus-width) solid var(--focus-ring);
   outline-offset: var(--focus-offset);
 }
 

@@ -23,9 +23,11 @@ export type AfterSubmissionProps = {
   readonly here: string;
   readonly historyCall?: () => HistoryCall;
   readonly withdrawCall?: () => WithdrawCall;
+  /** Told whenever the history is read: whether the latest event is a withdrawal. */
+  readonly onWithdrawnChange?: (withdrawn: boolean) => void;
 };
 
-export default function AfterSubmission({ assignmentId, deadline, workHref, receiptHref, here, historyCall = defaultHistory, withdrawCall }: AfterSubmissionProps) {
+export default function AfterSubmission({ assignmentId, deadline, workHref, receiptHref, here, historyCall = defaultHistory, withdrawCall, onWithdrawnChange }: AfterSubmissionProps) {
   const [read, setRead] = useState<HistoryRead | null>(null);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -45,6 +47,7 @@ export default function AfterSubmission({ assignmentId, deadline, workHref, rece
     deadline: deadline ?? history?.dueAt ?? null,
     withdrawn: history !== null && lastIsWithdrawal(history.events),
   };
+  useEffect(() => { onWithdrawnChange?.(context.withdrawn); }, [context.withdrawn, onWithdrawnChange]);
   return (
     <>
       <WithdrawSubmission assignmentId={assignmentId} call={withdrawCall} context={context} workHref={workHref}

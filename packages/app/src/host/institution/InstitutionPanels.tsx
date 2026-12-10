@@ -55,7 +55,8 @@ function Waiting({ title }: { title: string }) {
 
 function Failed({ title, message, retry, retryLabel }: { title: string; message: string; retry: () => void; retryLabel: string }) {
   return (
-    <Card level={2} title={title} error={message}>
+    <Card level={2} title={title}>
+      <p role="alert">{message}</p>
       <Button tone="secondary" onClick={retry}>{retryLabel}</Button>
     </Card>
   );
@@ -111,14 +112,14 @@ export function OverviewPanel() {
   };
   const order = ["confirmedTeachers", "teacherCandidates", "teachersWithoutAffiliation", "courses", "students"] as const;
   return (
-    <section aria-label={t.countsLabel}>
+    <Card level={2} title={t.countsLabel}>
       <p>{t.lead}</p>
       <KeyValueList items={order.map((key) => ({
         id: key,
         label: t.counts[key].label,
         value: <>{number.format(counts[key])} <span>{key === "courses" || key === "students" ? notes[key] : t.counts[key].note}</span></>,
       }))} />
-    </section>
+    </Card>
   );
 }
 
@@ -190,41 +191,38 @@ export function UsersPanel() {
         {pending.length === 0 ? undefined : (
           <>
             <p>{t.pending.note}</p>
-            <ul>
+            <TaskCardList label={t.pending.heading}>
               {pending.map((p) => {
                 const name = displayName(p.name, t.unnamed);
                 return (
-                  <li key={p.personId}>
-                    <span>{name}</span>{" "}
-                    {p.revokedAt ? <span>{t.pending.revokedOn} {dateOf(p.revokedAt)}</span> : null}{" "}
-                    <Button size="small" disabled={working} onClick={() => ask("confirm", p.personId, name)}>{t.confirmAction}</Button>
-                  </li>
+                  <TaskCard key={p.personId} as="li" title={name}
+                    meta={p.revokedAt ? <span>{t.pending.revokedOn} {dateOf(p.revokedAt)}</span> : undefined}
+                    action={<Button size="small" disabled={working} onClick={() => ask("confirm", p.personId, name)}>{t.confirmAction}</Button>} />
                 );
               })}
-            </ul>
+            </TaskCardList>
           </>
         )}
       </Card>
 
       <Card level={2} title={t.confirmed.heading} empty={confirmed.length === 0 ? t.confirmed.empty : undefined}>
         {confirmed.length === 0 ? undefined : (
-          <ul>
+          <TaskCardList label={t.confirmed.heading}>
             {confirmed.map((c) => {
               const name = displayName(c.name, t.unnamed);
               return (
-                <li key={c.personId}>
-                  <span>{name}</span>{" "}
-                  <span>{t.confirmed.confirmedOn} {dateOf(c.confirmedAt)}</span>{" "}
-                  {c.forReview ? <Tag>{t.review.mark}</Tag> : null}
-                  {c.forReview ? <p>{t.review.note}</p> : null}
-                  <Button tone="secondary" size="small" disabled={working} onClick={() => ask("revoke", c.personId, name)}>{t.revokeAction}</Button>
-                </li>
+                <TaskCard key={c.personId} as="li" title={name}
+                  meta={<>
+                    <span>{t.confirmed.confirmedOn} {dateOf(c.confirmedAt)}</span>
+                    {c.forReview ? <Tag>{t.review.mark}</Tag> : null}
+                    {c.forReview ? <span>{t.review.note}</span> : null}
+                  </>}
+                  action={<Button tone="secondary" size="small" disabled={working} onClick={() => ask("revoke", c.personId, name)}>{t.revokeAction}</Button>} />
               );
             })}
-          </ul>
+          </TaskCardList>
         )}
       </Card>
-
       <Dialog
         open={open}
         title={copy.title}

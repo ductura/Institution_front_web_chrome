@@ -183,11 +183,11 @@ test("OA-7: a report's state changes only after the server confirms it; a refusa
   await expect(row).toContainText("zaprimljeno");
   status = 403;
   await row.getByRole("button", { name: /Označi riješenom/ }).click();
-  await expect(page.getByText("Nemate ovlasti za promjenu stanja prijave PR-00000000A1.")).toBeVisible();
+  await expect(page.getByText(/^Nemate ovlasti za promjenu stanja prijave br\. 1 od .+\.$/)).toBeVisible();
   await expect(row).toContainText("zaprimljeno");
   status = 200;
   await row.getByRole("button", { name: /Označi riješenom/ }).click();
-  await expect(page.getByText("Stanje prijave PR-00000000A1 je promijenjeno.")).toBeVisible();
+  await expect(page.getByText(/^Stanje prijave br\. 1 od .+ je promijenjeno\.$/)).toBeVisible();
   await expect(row).toContainText("riješeno");
   expect(posts).toEqual([
     { path: "/api/v1/problem-reports/PR-00000000A1/status", body: { status: "resolved" } },

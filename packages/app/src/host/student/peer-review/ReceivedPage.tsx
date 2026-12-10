@@ -1,12 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Card } from "@ductura/ui";
 
 import { createApi, goToSignIn } from "@/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { useHost } from "../../context";
-import { Denied, Lines, Marks, notAnswer } from "./Frame";
+import { Denied, Lines, Marks, notAnswer, PeerFrame } from "./Frame";
 import { peerReviewText as t } from "./messages.hr";
 import { dayLabel, inSentOrder } from "./model";
 import { readReceived, type Read, type ReceivedView } from "./read";
@@ -38,17 +38,18 @@ export default function ReceivedPage({ assignmentId, call = defaultCall }: { ass
   }, [attempt, assignmentId]);
   const retry = useCallback(() => { setRead(null); setAttempt((n) => n + 1); }, []);
 
-  const back = <p><a href={appHref(base, `/zadatak/${encodeURIComponent(assignmentId)}/recenzija`)}><span aria-hidden="true">← </span>{t.received.linkToList}</a></p>;
-  const head = <header><h1>{t.received.title}</h1><p>{t.received.lead}</p></header>;
   if (read?.kind === "denied") return <Denied />;
-  const pending = notAnswer(read, t.received.title, retry);
-  if (pending !== null || read === null || read.kind !== "ok") return <div className="page">{back}{head}{pending}</div>;
+  const frame = (children: ReactNode) => (
+    <PeerFrame title={t.received.title} lede={t.received.lead}
+      back={{ href: appHref(base, `/zadatak/${encodeURIComponent(assignmentId)}/recenzija`), label: t.received.linkToList }}>{children}</PeerFrame>
+  );
+  const pending = notAnswer(read, t.received.review, retry);
+  if (pending !== null || read === null || read.kind !== "ok") return frame(pending);
   const reviews = inSentOrder(read.view.reviews);
 
-  return (
-    <div className="page">
-      {back}{head}
-      {reviews.length === 0 && <Card level={2} title={t.received.title}><Marks anonymous={false} /><p data-testid="received-none">{t.received.none}</p></Card>}
+  return frame(
+    <>
+      {reviews.length === 0 && <Card level={2} title={t.received.review}><Marks anonymous={false} /><p data-testid="received-none">{t.received.none}</p></Card>}
       {reviews.map((review, i) => (
         <Card key={review.reviewId} level={2} title={t.received.review}>
           {i === 0 && <Marks anonymous={false} />}
@@ -69,6 +70,6 @@ export default function ReceivedPage({ assignmentId, call = defaultCall }: { ass
           </div>
         </Card>
       ))}
-    </div>
+    </>,
   );
 }

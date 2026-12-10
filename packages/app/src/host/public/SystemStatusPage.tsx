@@ -1,5 +1,6 @@
 "use client";
 
+import { PageFrame } from "@ductura/ui";
 import { useEffect, useState } from "react";
 
 import { appHref } from "@/components/shell/nav";
@@ -21,13 +22,10 @@ export default function SystemStatusPage() {
 
   return (
     <main id="sadrzaj" tabIndex={-1} className="page">
-      <header>
-        <a href={appHref(base, "/")}>{t.app.name}</a>
-        <h1>{t.statusPage.title}</h1>
-        <p>{t.statusPage.intro}</p>
-      </header>
-      <StatusBoard />
-      <NoticesView notices={STATUS_NOTICES} now={now} />
+      <PageFrame title={t.statusPage.title} lede={t.statusPage.intro} back={{ href: appHref(base, "/"), label: t.app.name }}>
+        <StatusBoard />
+        <NoticesView notices={STATUS_NOTICES} now={now} />
+      </PageFrame>
     </main>
   );
 }

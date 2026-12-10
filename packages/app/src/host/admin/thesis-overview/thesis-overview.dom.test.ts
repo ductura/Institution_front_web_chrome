@@ -191,11 +191,12 @@ describe("Završni i diplomski radovi", () => {
     const second = [...host!.querySelectorAll("button")].filter((b) => b.textContent === "Povjerenstvo")[1]!;
     await act(async () => { second.click(); });
     await settle();
-    const heading = host!.querySelector("section h2") as HTMLElement;
+    const committeeHeading = () => [...host!.querySelectorAll("h2")].find((h) => h.textContent?.startsWith("Povjerenstvo rada:")) ?? null;
+    const heading = committeeHeading() as HTMLElement;
     expect(heading.textContent).toBe("Povjerenstvo rada: Ivo Studentb");
     expect(document.activeElement).toBe(heading);
     await click("Zatvori");
-    expect(host!.querySelector("section h2")).toBeNull();
+    expect(committeeHeading()).toBeNull();
     expect(document.activeElement).toBe(second);
   });
 

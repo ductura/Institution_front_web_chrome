@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, DataTable, Dialog, FileInput, Select, TextArea, type DataTableColumn } from "@ductura/ui";
+import { Button, Card, DataTable, Dialog, FileInput, Select, TextArea, type DataTableColumn } from "@ductura/ui";
 import { useEffect, useRef, useState } from "react";
 
 import { appHref } from "@/components/index";
@@ -141,8 +141,8 @@ export default function CsvImport({ onDenied }: { readonly onDenied?: () => void
   const failureText = (f: Failure): string => (f === "expired" ? m.expired : f === "disabled" ? t.courseNotFound : m.readError);
 
   return (
-    <section aria-label={t.heading} className={styles.stack}>
-      <h2>{t.heading}</h2>
+    <Card title={t.heading} level={2}>
+    <div className={styles.stack}>
       <p>{t.lead}</p>
       {load === "loading" && <p role="status">{m.loading}</p>}
       {(load === "disabled" || load === "expired") && <LoadAlert body={t.loadError} />}
@@ -215,6 +215,7 @@ export default function CsvImport({ onDenied }: { readonly onDenied?: () => void
           </Dialog>
         </>
       )}
-    </section>
+    </div>
+    </Card>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { Button, Card, Dialog, RouteLoading } from "@ductura/ui";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { Button, Card, Dialog, PageFrame, RouteLoading } from "@ductura/ui";
 
 import { createApi, goToSignIn } from "@/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
@@ -74,26 +74,27 @@ export default function TeamPage({ assignmentId, call = defaultCall }: { assignm
     reload();
   }
 
-  const back = <p><a href={appHref(base, `/zadatak/${encodeURIComponent(assignmentId)}`)}><span aria-hidden="true">← </span>{t.back}</a></p>;
-  const head = <header><h1>{t.title}</h1><p>{t.lead}</p></header>;
+  // The shared student frame; card titles differ from the page title so the headings stay distinct.
+  const frame = (children: ReactNode) => (
+    <section className="page" data-role="student">
+      <PageFrame title={t.title} lede={t.lead} back={{ href: appHref(base, `/zadatak/${encodeURIComponent(assignmentId)}`), label: t.back }}>{children}</PageFrame>
+    </section>
+  );
 
-  if (team === null || team.kind === "signedOut") return <div className="page">{back}{head}<RouteLoading label={t.loading} /></div>;
-  if (team.kind === "notFound") return <div className="page">{back}{head}<Card level={2} title={t.title}><LoadAlert body={t.gone} /></Card></div>;
+  if (team === null || team.kind === "signedOut") return frame(<RouteLoading label={t.loading} />);
+  if (team.kind === "notFound") return frame(<Card level={2} title={t.member.title}><LoadAlert body={t.gone} /></Card>);
   if (team.kind === "unavailable") {
-    return (
-      <div className="page">{back}{head}
-        <Card level={2} title={t.title}>
-          <LoadAlert body={t.unavailable} retry={{ label: t.retry, onRetry: retry }} />
-        </Card>
-      </div>
+    return frame(
+      <Card level={2} title={t.member.title}>
+        <LoadAlert body={t.unavailable} retry={{ label: t.retry, onRetry: retry }} />
+      </Card>,
     );
   }
   const view = team.view;
-  return (
-    <div className="page">
-      {back}{head}
+  return frame(
+    <>
       {note !== null && (note.tone === "alert" ? <LoadAlert body={note.text} /> : <p role="status">{note.text}</p>)}
-      {view.state === "disabled" && <Card level={2} title={t.title}><p data-testid="team-disabled">{t.disabled}</p></Card>}
+      {view.state === "disabled" && <Card level={2} title={t.member.title}><p data-testid="team-disabled">{t.disabled}</p></Card>}
       {view.state === "none" && (
         <Card level={2} title={t.none.title}>
           <p>{mayFormTeam(view) ? t.none.choice : t.none.assigned}</p>
@@ -139,6 +140,6 @@ export default function TeamPage({ assignmentId, call = defaultCall }: { assignm
         </Card>
       )}
       {view.state !== "disabled" && <ContributionCard read={contribution} retry={reload} />}
-    </div>
+    </>,
   );
 }

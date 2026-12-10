@@ -20,6 +20,7 @@ export const interviewMessages = {
   failed: "Radnja nije uspjela. Pokušajte ponovno.",
   conflict: "Radnja trenutačno nije moguća (poziv je već poslan ili rad nije predan).",
   rejected: "Poslužitelj nije prihvatio unos.",
+  inviteTitle: "Poziv na razgovor",
   summaryTitle: "1. Sažetak procesa",
   summaryNote: "Isti sažetak vide student i nastavnik; ovdje se samo čita.",
   summaryLink: "Sažetak procesa",

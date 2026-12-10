@@ -6,6 +6,8 @@
 import { notFound } from "next/navigation";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 
+import { Card, PageFrame } from "@ductura/ui";
+
 import { appHref } from "../../../../../../../src/components/index.ts";
 import { assignmentIdOf } from "../../../../../../../src/components/editor/EditorPage.read.ts";
 import { goToSignIn } from "../../../../../../../src/client/api.ts";
@@ -39,20 +41,20 @@ export default function OriginPage({ assignmentId: raw, call = readOrigin, match
   const id = assignmentIdOf(raw);
   const here = id === null ? "" : appHref(base, `/rad/${encodeURIComponent(id)}/podrijetlo`);
   if (read?.kind === "signedOut") goToSignIn(here);
-  const back = id === null ? null : <p><a href={appHref(base, `/rad/${encodeURIComponent(id)}`)}>{t.replay.backToWork}</a></p>;
+  const back = id === null ? undefined : { href: appHref(base, `/rad/${encodeURIComponent(id)}`), label: t.replay.backToWork };
 
   let body: ReactNode;
   if (work === null || (work.kind === "document" && (read === null || read.kind === "signedOut"))) {
-    body = <p role="status">{hostText.loading}</p>;
+    body = <Card level={2} title={originText.compositionHeading}><p role="status">{hostText.loading}</p></Card>;
   } else if (work.kind === "invalid") {
-    body = <p role="status">{t.replay.invalid}</p>;
+    body = <Card level={2} title={originText.compositionHeading}><p role="status">{t.replay.invalid}</p></Card>;
   } else if (work.kind === "notStarted") {
-    body = <p role="status">{t.replay.notStarted}</p>;
+    body = <Card level={2} title={originText.compositionHeading}><p role="status">{t.replay.notStarted}</p></Card>;
   } else if (work.kind !== "document") {
-    body = <p role="alert">{originText.unavailable}</p>;
+    body = <Card level={2} title={originText.compositionHeading}><p role="alert">{originText.unavailable}</p></Card>;
   } else {
     body = <OriginBody read={read} onRetry={retry} documentId={work.documentId} matchCall={matchCall} />;
   }
-  return <div className="page"><h1>{originText.title}</h1>{back}{body}</div>;
+  return <section className="page" data-role="student"><PageFrame title={originText.title} back={back}>{body}</PageFrame></section>;
 }
 

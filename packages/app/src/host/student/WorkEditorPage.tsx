@@ -15,6 +15,7 @@ import { appHref } from "../../../../../src/components/index.ts";
 import EditorPage, { SheetAlert, SheetNote, SheetRetry } from "../../../../../src/components/editor/EditorPage.tsx";
 import { editorWorkRead, frameFailureOf } from "../../../../../src/components/editor/EditorPage.read.ts";
 import EditorPageWork from "../../../../../src/components/editor/EditorPageWork.tsx";
+import { browserOfflineDeps, frameOf, offlineFrame, rememberFrame } from "../../../../../src/components/editor/offline-open.ts";
 import { ReadOnlyMentor } from "../../../../../src/components/editor/mentor/work-state/ReadOnlyMentor.tsx";
 import { readSubmittedWork } from "../../../../../src/components/editor/mentor/work-state/submitted-work-read.ts";
 import StatusBar from "../../../../../src/components/editor/StatusBar.tsx";
@@ -167,13 +168,21 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
     const here = appHref(base, `/rad/${assignmentId}`);
     void (async () => {
       const client = withMentoredAssignments(createApi());
-      const [assignments, work, wordRange] = await Promise.all([
+      const [assignmentsAnswer, workAnswer, wordRange] = await Promise.all([
         client("student.assignments.get", NONE).catch(() => UNREACHED),
         client("student.assignment-work.get", NONE).catch(() => UNREACHED),
         readWordRange(assignmentId),
       ]);
       if (!live) return;
+      // ED-OFFLINE-OTVORI: no network at all, so a work this person already opened here mounts from its kept frame.
+      const offline = browserOfflineDeps();
+      const kept = frameFailureOf(assignmentsAnswer, workAnswer) === "offline" ? offlineFrame(assignmentId, offline) : null;
+      const assignments = kept === null ? assignmentsAnswer : { ok: true, status: 200, body: kept.assignments } as const;
+      const work = kept === null ? workAnswer : { ok: true, status: 200, body: kept.work } as const;
       const read = editorWorkRead(assignmentId, assignments as never, work as never, { refusals: true });
+      if (read.kind === "ready" && kept === null && assignmentsAnswer.ok && workAnswer.ok) {
+        rememberFrame(assignmentId, frameOf(assignmentId, assignmentsAnswer.body, workAnswer.body), offline);
+      }
       if (read.kind === "signedOut") return goToSignIn(here);
       if (read.kind === "noticeFirst") return router.replace(nextPath(base, `/zadatak/${assignmentId}`));
       if (read.kind === "notFound") return setShown({ kind: "notFound" });

@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Checkbox, DataTable, Select, Tag, type DataTableColumn } from "@ductura/ui";
+import { Button, Card, Checkbox, DataTable, Select, Tag, type DataTableColumn } from "@ductura/ui";
 import { useCallback, useEffect, useId, useState } from "react";
 
 import { configMessages as t } from "./messages.config.hr";
@@ -58,8 +58,7 @@ function ConfigForm({ current, versions, onPublished, onStale, onDenied }: {
   const messages = Object.values(errors);
   return (
     <>
-      <section className={styles.section} aria-labelledby={`${ids}-now`}>
-        <h2 id={`${ids}-now`}>{t.currentHeading}</h2>
+      <Card level={2} title={t.currentHeading}>
         {current === null ? <p>{t.noVersion}</p> : (
           <>
             <p className={styles.meta}>
@@ -74,15 +73,13 @@ function ConfigForm({ current, versions, onPublished, onStale, onDenied }: {
             </dl>
           </>
         )}
-      </section>
+      </Card>
       {versions.length > 0 && (
-        <section className={styles.section} aria-labelledby={`${ids}-history`}>
-          <h2 id={`${ids}-history`}>{t.historyHeading}</h2>
+        <Card level={2} title={t.historyHeading}>
           <DataTable caption={t.historyCaption} columns={historyColumns} rows={[...versions].sort((a, b) => b.version - a.version)} rowKey={(v) => String(v.version)} empty={t.noVersion} />
-        </section>
+        </Card>
       )}
-      <section className={styles.section} aria-labelledby={`${ids}-form`}>
-        <h2 id={`${ids}-form`}>{t.formHeading}</h2>
+      <Card level={2} title={t.formHeading}>
         <p>{t.formLead}</p>
         <div role="group" aria-label={t.formHeading} className={styles.form}>
           {messages.length > 0 && (
@@ -129,7 +126,7 @@ function ConfigForm({ current, versions, onPublished, onStale, onDenied }: {
         )}
         {failure !== null && <p role="alert" className={styles.error}>{failure}</p>}
         {errors.form !== undefined && <p role="alert" className={styles.error}>{errors.form}</p>}
-      </section>
+      </Card>
     </>
   );
 }
@@ -148,23 +145,24 @@ export default function ConfigPage() {
     return () => { active = false; };
   }, [attempt]);
 
-  if (read.kind === "loading") return <p role="status">{t.loading}</p>;
-  if (read.kind === "denied") return <p role="alert">{t.denied}</p>;
+  if (read.kind === "loading") return <Card level={2} title={t.title}><p role="status">{t.loading}</p></Card>;
+  if (read.kind === "denied") return <Card level={2} title={t.title}><p role="alert">{t.denied}</p></Card>;
   if (read.kind !== "ready") {
     return (
-      <div>
+      <Card level={2} title={t.title}>
         <p role="alert">{t.unavailable}</p>
         <Button onClick={() => { setRead({ kind: "loading" }); load(); }}>{t.retry}</Button>
-      </div>
+      </Card>
     );
   }
   const current = read.current ?? newestOf(read.versions);
   return (
-    <section aria-label={t.title}>
-      <h2>{t.title}</h2>
-      <p>{t.lead}</p>
-      {notice !== null && <p role="status" className={styles.notice}>{notice}</p>}
-      {staleNotice && <p role="alert" className={styles.notice}>{t.stale}</p>}
+    <>
+      <Card level={2} title={t.title}>
+        <p>{t.lead}</p>
+        {notice !== null && <p role="status" className={styles.notice}>{notice}</p>}
+        {staleNotice && <p role="alert" className={styles.notice}>{t.stale}</p>}
+      </Card>
       {/* keyed by the version in force, so a published or reloaded configuration resets the form */}
       <ConfigForm
         key={current?.version ?? 0}
@@ -174,6 +172,6 @@ export default function ConfigPage() {
         onStale={() => { setNotice(null); setStaleNotice(true); load(); }}
         onDenied={() => setRead({ kind: "denied" })}
       />
-    </section>
+    </>
   );
 }

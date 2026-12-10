@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Button, Card, Select, TaskCard, TaskCardLink, TaskCardList } from "@ductura/ui";
 
 import { messagesHr } from "../../../../../../locales/hr";
@@ -18,8 +18,10 @@ const typeText: Record<string, string> = messagesHr.teacher.assignment.workTypes
  * the student, the work, its stage and its state), "čeka Vas" first. It reads on its own: while it
  * loads or when it fails the works list above stays, and a failure says so with a retry. `now` is for tests.
  */
-export function MyStudents({ works, call, base, now = Date.now }:
-  { works: readonly MentoredWork[]; call: () => OverviewCall; base: string; now?: () => number }) {
+export function MyStudents({ works, call, base, now = Date.now, fallback }:
+  { works: readonly MentoredWork[]; call: () => OverviewCall; base: string; now?: () => number;
+    /** The plain list of the works, shown instead of the cards while the overview cannot be read (a work is never listed twice). */
+    fallback?: ReactNode }) {
   const [progress, setProgress] = useState<ReadonlyMap<string, WorkProgress> | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [type, setType] = useState<MentoredWorkType | "">("");
@@ -53,6 +55,7 @@ export function MyStudents({ works, call, base, now = Date.now }:
             : <TaskCardList label={t.caption}>{shown.map((row) => <StudentCard key={row.key} row={row} base={base} />)}</TaskCardList>}
       </Card>
       {outcome === "none" && <p>{retry}</p>}
+      {outcome === "none" || outcome === "signedOut" ? fallback : null}
     </div>
   );
 }

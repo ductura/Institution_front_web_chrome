@@ -1,40 +1,5 @@
-/* The accessibility statement (WEB-1805): a readable column of sections on the
+/* The accessibility statement (WEB-1805): PageFrame with one Card per section, on the
    page's own tokens; no colour of its own, so contrast is the theme's. */
-/* Each section is a glass card as the Card of @ductura/ui (Moji zadaci, Daniel 4. 12.). */
-.statement section {
-  position: relative;
-  isolation: isolate;
-  padding: var(--space-6);
-  border: 1px solid var(--glass-rim);
-  border-radius: var(--radius-card);
-  background: var(--glass-fill), var(--glass-card);
-  box-shadow: var(--glass-sheen);
-}
-
-.statement section::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  pointer-events: none;
-  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
-}
-
-@media (max-width: 640px) {
-  .statement section {
-    padding: var(--space-4);
-  }
-}
-
-.statement h2 {
-  margin: 0 0 8px;
-  font-family: var(--ff-display);
-  font-size: 24px;
-  line-height: 1.25;
-  font-weight: 500;
-}
-
 .statement h3 {
   margin: 16px 0 4px;
   font-size: 17px;

@@ -43,7 +43,7 @@ export function InstitutionLoading({ context, locale }: { context: InstitutionLo
             </div>
           )}
         </div>
-        <p className={styles.footer} aria-hidden="true">AAI@EduHr · Ductura</p>
+        <p className={styles.footer} aria-hidden="true">AAI@EduHr i Ductura</p>
       </div>
     </main>
   );

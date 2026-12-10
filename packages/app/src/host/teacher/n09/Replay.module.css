@@ -26,6 +26,140 @@
   accent-color: var(--accent);
 }
 
+/* ED-REPRODUKCIJA-VIDEO: the track with its marks; the native slider stays the control, the marks sit over it. */
+.track {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-top: 26px;
+}
+
+.track input {
+  width: 100%;
+}
+
+.tick {
+  position: absolute;
+  top: 26px;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--ink-3);
+  pointer-events: none;
+}
+
+.markList {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.markList li {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+}
+
+.markPaste,
+.markDelete {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.markPaste::before,
+.markDelete::before {
+  content: "";
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--ink);
+  background: var(--card);
+}
+
+.markPaste::before {
+  border-radius: 50%;
+}
+
+.markDelete::before {
+  border-color: var(--ink-2);
+  background: var(--accent-soft);
+}
+
+.markPaste[aria-current]::before,
+.markDelete[aria-current]::before {
+  transform: scale(1.35);
+}
+
+.markPaste:focus-visible,
+.markDelete:focus-visible {
+  outline: var(--focus-width) solid var(--accent);
+  outline-offset: 0;
+  border-radius: 4px;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  color: var(--ink-2);
+}
+
+.legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.keyPaste,
+.keyDelete,
+.keySession {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--ink);
+  background: var(--card);
+}
+
+.keyPaste {
+  border-radius: 50%;
+}
+
+.keyDelete {
+  border-color: var(--ink-2);
+  background: var(--accent-soft);
+}
+
+.keySession {
+  width: 2px;
+  height: 14px;
+  border: 0;
+  background: var(--ink-3);
+}
+
+.pause {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-left: auto;
+  cursor: pointer;
+}
+
+.pause input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
+}
+
 .marks {
   display: flex;
   flex-wrap: wrap;
