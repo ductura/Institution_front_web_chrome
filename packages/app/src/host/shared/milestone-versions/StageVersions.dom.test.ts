@@ -52,7 +52,7 @@ describe("StageVersions", () => {
   const mount = async (call: Call, student: boolean) => {
     const host = document.body.appendChild(document.createElement("main"));
     root = createRoot(host);
-    act(() => root!.render(h(WorkVersions, { documentId: W, call, student }, h("ul", null, h("li", null, h(StageVersions, { milestoneId: M1, stage: "Nacrt" }))))));
+    act(() => root!.render(h(WorkVersions, { documentId: W, call, student, children: h("ul", null, h("li", null, h(StageVersions, { milestoneId: M1, stage: "Nacrt" }))) })));
     await settle();
     return host;
   };
