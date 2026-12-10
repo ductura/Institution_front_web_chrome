@@ -2,6 +2,7 @@ import type { Node as PmNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 
+import { changesPlainTextOnly } from "../../../../../editor-core/src/editor/text-only-edit";
 import { placeBookmarks, type Bookmark } from "./bookmarks";
 import styles from "./ToolbarBookmarks.module.css";
 
@@ -31,6 +32,8 @@ export function bookmarkPlugin() {
       apply(transaction, previous) {
         const update = transaction.getMeta(BOOKMARK_VIEW) as Bookmarks | undefined;
         if (!update && !transaction.docChanged) return previous;
+        // Typing plain text moves no block id: the marked blocks only move with their positions.
+        if (!update && changesPlainTextOnly(transaction)) return { ...previous, decorations: previous.decorations.map(transaction.mapping, transaction.doc) };
         return decorate(transaction.doc, update ?? previous);
       },
     },

@@ -43,7 +43,7 @@
 
 import { Fragment, Slice, type Node as PmNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, type EditorState, type Transaction } from "@tiptap/pm/state";
-import { Mapping, Step, StepResult, type Mappable, type MapResult, type StepMap } from "@tiptap/pm/transform";
+import { AddMarkStep, Mapping, RemoveMarkStep, ReplaceStep, Step, StepResult, type Mappable, type MapResult, type StepMap } from "@tiptap/pm/transform";
 
 import {
   isNodeId,
@@ -97,6 +97,55 @@ function traceOf(tr: Transaction): Trace {
     traces.set(tr, result);
   }
   return result;
+}
+
+/**
+ * True for a transaction that only changes the inline content of single text blocks: every step replaces a range
+ * inside one text block with inline content (typing, deleting a range, a mark), or adds or removes a mark. No block
+ * boundary is crossed or created, so every block keeps its place, its wrapper and its id, nothing is removed and
+ * nothing arrives; the trace of the whole document (every block, per key) would find exactly that (ED-BRZINA-20MS:
+ * on a chapter of 30 000 words it was most of the time of a key). Any other step, such as the id repair, a split, a
+ * join, a paste of blocks or a type change, takes the full trace.
+ */
+function changesTextBlocksOnly(tr: Transaction): boolean {
+  // Only on a document the full trace has already found settled: the first edit of content the editor was opened with
+  // still repairs a missing or repeated id, so it takes the full trace once.
+  if (!settledDocs.has(tr.before) || !stepsChangeTextBlocksOnly(tr)) {
+    return false;
+  }
+  settledDocs.add(tr.doc);
+  return true;
+}
+
+/** Documents for which the full trace found nothing to fix, and those reached from one by text-only edits. */
+const settledDocs = new WeakSet<PmNode>();
+
+function stepsChangeTextBlocksOnly(tr: Transaction): boolean {
+  if (tr.steps.length === 0) {
+    return false;
+  }
+  return tr.steps.every((step, index) => {
+    if (step instanceof AddMarkStep || step instanceof RemoveMarkStep) {
+      return true;
+    }
+    if (!(step instanceof ReplaceStep)) {
+      return false;
+    }
+    const { from, to, slice } = step as ReplaceStep & { from: number; to: number; slice: Slice };
+    const before = tr.docs[index];
+    if (before === undefined || slice.openStart !== 0 || slice.openEnd !== 0) {
+      return false;
+    }
+    const $from = before.resolve(from);
+    if (!$from.parent.isTextblock || !$from.sameParent(before.resolve(to))) {
+      return false;
+    }
+    let inline = true;
+    slice.content.forEach((node) => {
+      inline = inline && node.isInline;
+    });
+    return inline;
+  });
 }
 
 /**
@@ -510,11 +559,18 @@ export function createNodeIdentityPlugin(mint: NodeIdMinter = newNodeId): Plugin
         if (!tr.docChanged) {
           return remembered;
         }
-        return storedLoads.has(tr) ? NOTHING_REMOVED : remember(remembered, tr);
+        if (storedLoads.has(tr)) {
+          return NOTHING_REMOVED;
+        }
+        return changesTextBlocksOnly(tr) ? remembered : remember(remembered, tr);
       },
     },
     appendTransaction(transactions, oldState, newState) {
       if (!transactions.some((tr) => tr.docChanged) || transactions.some((tr) => storedLoads.has(tr))) {
+        return null;
+      }
+      if (transactions.every((tr) => !tr.docChanged || changesTextBlocksOnly(tr))) {
+        settledDocs.add(newState.doc);
         return null;
       }
       let traced: Trace;
@@ -530,7 +586,11 @@ export function createNodeIdentityPlugin(mint: NodeIdMinter = newNodeId): Plugin
       }
       const remembered = identityKey.getState(oldState) ?? NOTHING_REMOVED;
       const fixes = plan(traced, remembered, mint);
-      return fixes.length === 0 ? null : applyFixes(newState.tr, fixes);
+      if (fixes.length === 0) {
+        settledDocs.add(newState.doc);
+        return null;
+      }
+      return applyFixes(newState.tr, fixes);
     },
     props: {
       transformPasted: withoutNodeIds,

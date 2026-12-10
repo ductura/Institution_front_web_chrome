@@ -1545,6 +1545,7 @@ const en = {
     offlineWaiting: "Waiting to be sent: {n}.",
   },
   editor: {
+    longChapterBlock: "Paragraph out of view",
     placeholder: "Start writing…",
     // 3d-2c2b, owner approved 25 Oct (contract #476 c.6391714810 §3): the
     // server's work differs (CONFLICT, RECOVERY_REQUIRED).

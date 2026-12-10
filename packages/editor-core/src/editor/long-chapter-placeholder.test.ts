@@ -1,0 +1,150 @@
+// @vitest-environment jsdom
+import { Editor } from "@tiptap/core";
+import { TextSelection } from "@tiptap/pm/state";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { createEditorExtensions } from "./schema";
+import { LONG_CHAPTER_MIN_BLOCKS, LONG_CHAPTER_PLACEHOLDER_CLASS, LongChapterWindow, longChapterKey } from "./long-chapter-window";
+
+/** ED-DJELOMICNO-CRTANJE: a far paragraph is a placeholder (no text), a realized one is real; the document never changes. Invented text. */
+
+const ID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const LABEL = "Odlomak izvan prikaza";
+
+class FakeObserver {
+  static all: FakeObserver[] = [];
+  constructor(readonly callback: IntersectionObserverCallback) { FakeObserver.all.push(this); }
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+  takeRecords() { return []; }
+}
+
+let editors: Editor[] = [];
+beforeEach(() => {
+  FakeObserver.all = [];
+  vi.stubGlobal("IntersectionObserver", FakeObserver);
+});
+afterEach(() => { editors.forEach((e) => e.destroy()); editors = []; vi.unstubAllGlobals(); });
+
+function editorOf(blocks: number): Editor {
+  const element = document.createElement("div");
+  document.body.append(element);
+  const editor = new Editor({
+    element,
+    extensions: [...createEditorExtensions(), LongChapterWindow.configure({ placeholderLabel: LABEL })],
+    content: {
+      type: "doc",
+      content: Array.from({ length: blocks }, (_, i) => ({
+        type: "paragraph", attrs: { nodeId: ID(i + 1) }, content: [{ type: "text", text: `Izmišljeni odlomak broj ${i}.` }],
+      })),
+    },
+  });
+  editors.push(editor);
+  return editor;
+}
+
+const viewportIs = (editor: Editor, viewport: { lo: number; hi: number } | null) =>
+  editor.view.dispatch(editor.state.tr.setMeta(longChapterKey, { viewport }));
+const placeholders = (editor: Editor) => Array.from(editor.view.dom.querySelectorAll<HTMLElement>(`.${LONG_CHAPTER_PLACEHOLDER_CLASS}`));
+const topBlock = (editor: Editor, index: number) => editor.view.dom.children[index] as HTMLElement;
+
+function caretIn(editor: Editor, index: number): void {
+  let pos = 0;
+  editor.state.doc.forEach((node, _o, i) => { if (i < index) pos += node.nodeSize; });
+  editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, pos + 1)));
+}
+
+describe("long chapter placeholders", () => {
+  it("draws a short document with real paragraphs only", () => {
+    const editor = editorOf(LONG_CHAPTER_MIN_BLOCKS - 1);
+    viewportIs(editor, { lo: 0, hi: 0 });
+    expect(placeholders(editor)).toHaveLength(0);
+    expect(editor.view.dom.querySelectorAll("p")).toHaveLength(LONG_CHAPTER_MIN_BLOCKS - 1);
+  });
+
+  it("draws every paragraph real until the observer reports, then replaces the far ones by empty placeholders", () => {
+    const editor = editorOf(LONG_CHAPTER_MIN_BLOCKS + 50);
+    expect(placeholders(editor)).toHaveLength(0);
+    viewportIs(editor, { lo: 100, hi: 105 });
+    const count = editor.state.doc.childCount;
+    // realized: block 0 (first and caret), 1..3 (near the caret), 100..105 (viewport), the last
+    expect(placeholders(editor)).toHaveLength(count - (1 + 3 + 6 + 1));
+    expect(topBlock(editor, 50).className).toContain(LONG_CHAPTER_PLACEHOLDER_CLASS);
+    expect(topBlock(editor, 50).textContent).toBe("");
+    expect(topBlock(editor, 50).getAttribute("aria-label")).toBe(`${LABEL}: Izmišljeni odlomak broj 50.`);
+    expect(topBlock(editor, 50).getAttribute("contenteditable")).toBe("false");
+    expect(topBlock(editor, 102).tagName).toBe("P");
+    expect(topBlock(editor, 102).textContent).toBe("Izmišljeni odlomak broj 102.");
+  });
+
+  it("turns the placeholder real in the transaction that moves the caret into it, and back when it leaves", () => {
+    const editor = editorOf(LONG_CHAPTER_MIN_BLOCKS + 50);
+    viewportIs(editor, { lo: 0, hi: 0 });
+    expect(topBlock(editor, 150).className).toContain(LONG_CHAPTER_PLACEHOLDER_CLASS);
+    caretIn(editor, 150);
+    expect(topBlock(editor, 150).tagName).toBe("P");
+    expect(topBlock(editor, 153).tagName).toBe("P");
+    expect(topBlock(editor, 154).className).toContain(LONG_CHAPTER_PLACEHOLDER_CLASS);
+    caretIn(editor, 20);
+    expect(topBlock(editor, 150).className).toContain(LONG_CHAPTER_PLACEHOLDER_CLASS);
+  });
+
+  it("types into the caret's block without redrawing the placeholders, and the document keeps all the text", () => {
+    const editor = editorOf(LONG_CHAPTER_MIN_BLOCKS + 50);
+    viewportIs(editor, { lo: 0, hi: 0 });
+    const far = topBlock(editor, 150);
+    const json = JSON.stringify(editor.getJSON());
+    caretIn(editor, 30);
+    editor.view.dispatch(editor.state.tr.insertText("xyz"));
+    expect(topBlock(editor, 150)).toBe(far);
+    expect(editor.state.doc.child(30).textContent).toContain("xyz");
+    expect(JSON.stringify(editor.getJSON())).not.toBe(json);
+    expect(editor.state.doc.textContent).toContain("Izmišljeni odlomak broj 150.");
+  });
+
+  it("copies the text of placeholders in a selection (the clipboard is built from the document)", () => {
+    const editor = editorOf(LONG_CHAPTER_MIN_BLOCKS + 50);
+    viewportIs(editor, { lo: 0, hi: 0 });
+    editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, 1, editor.state.doc.content.size - 1)));
+    const slice = editor.state.selection.content();
+    expect(slice.content.childCount).toBe(editor.state.doc.childCount);
+    expect(slice.content.textBetween(0, slice.content.size, "\n")).toContain("Izmišljeni odlomak broj 150.");
+  });
+
+  it("draws everything again when the viewport is cleared (width change) and keeps no placeholder without an observer", () => {
+    const editor = editorOf(LONG_CHAPTER_MIN_BLOCKS + 50);
+    viewportIs(editor, { lo: 0, hi: 0 });
+    expect(placeholders(editor).length).toBeGreaterThan(0);
+    viewportIs(editor, null);
+    expect(placeholders(editor)).toHaveLength(0);
+    editors.forEach((e) => e.destroy());
+    editors = [];
+    vi.unstubAllGlobals();
+    vi.stubGlobal("IntersectionObserver", undefined);
+    const plain = editorOf(LONG_CHAPTER_MIN_BLOCKS + 50);
+    viewportIs(plain, { lo: 0, hi: 0 });
+    expect(placeholders(plain)).toHaveLength(0);
+  });
+
+  it("reports the blocks the observer sees as the viewport", () => {
+    const editor = editorOf(LONG_CHAPTER_MIN_BLOCKS + 50);
+    viewportIs(editor, { lo: 0, hi: 0 });
+    const observer = FakeObserver.all[FakeObserver.all.length - 1]!;
+    const target = topBlock(editor, 0);
+    const second = topBlock(editor, 160);
+    // block 160 is a placeholder: the observer reports it on the screen, the window follows
+    observer.callback([{ target: second, isIntersecting: true } as unknown as IntersectionObserverEntry, { target, isIntersecting: false } as unknown as IntersectionObserverEntry], observer as unknown as IntersectionObserver);
+    expect(longChapterKey.getState(editor.state)!.viewport).toEqual({ lo: 160, hi: 160 });
+    expect(topBlock(editor, 160).tagName).toBe("P");
+  });
+
+  it("keeps observing after the plugins are reconfigured (registerPlugin recreates the plugin views)", async () => {
+    const editor = editorOf(LONG_CHAPTER_MIN_BLOCKS + 50);
+    editor.view.updateState(editor.state.reconfigure({ plugins: [...editor.state.plugins] }));
+    await Promise.resolve();
+    const observer = FakeObserver.all[FakeObserver.all.length - 1]!;
+    observer.callback([{ target: topBlock(editor, 170), isIntersecting: true } as unknown as IntersectionObserverEntry], observer as unknown as IntersectionObserver);
+    expect(longChapterKey.getState(editor.state)!.viewport).toEqual({ lo: 170, hi: 170 });
+  });
+});
