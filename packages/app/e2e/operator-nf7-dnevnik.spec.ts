@@ -98,8 +98,8 @@ for (const width of [390, 1280]) {
       expect(await serious(page)).toEqual([]);
     });
 
-    // Figma 7. 12.: the operator's own bar of five places; NF-O-STRANICE-PRAVA: no link to a page the server refuses it.
-    test(`NF-O-STRANICE-PRAVA: the operator's bar lists its six places and no link to a page the server refuses it (${width} px, ${colorScheme})`, async ({ page }) => {
+    // Figma 7. 12.: the operator's own bar (MI-POSTAVKE and MI-UPUTE made it seven places); NF-O-STRANICE-PRAVA: no link to a page the server refuses it.
+    test(`NF-O-STRANICE-PRAVA: the operator's bar lists its seven places and no link to a page the server refuses it (${width} px, ${colorScheme})`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await page.emulateMedia({ colorScheme });
       const seen = await fakeServer(page, ["network_engineer"]);
@@ -116,6 +116,7 @@ for (const width of [390, 1280]) {
         ["Stanje sustava", "/operater/stanje-sustava"],
         ["Aktivne sesije", "/operater/aktivne-sesije"],
         ["Postavke", "/operater/postavke"],
+        ["Upute", "/operater/upute"],
       ] as const;
       for (const [label, path] of places) await expect(nav.getByRole("link", { name: label, exact: true })).toHaveAttribute("href", `/aplikacija${path}`);
       for (const { label } of MOVED) await expect(page.getByRole("link", { name: label, exact: true })).toHaveCount(0);

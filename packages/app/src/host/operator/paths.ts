@@ -29,3 +29,5 @@ export const SECURITY_KEY = "/operater/sigurnosni-kljuc";
 export const LIVE_SESSIONS = "/operater/aktivne-sesije";
 /** MI-POSTAVKE: the network engineer's settings in one place (own, security key, network and security level, IP rules). */
 export const OPERATOR_SETTINGS = "/operater/postavke";
+/** MI-UPUTE: the network engineer's handbook (text only). */
+export const OPERATOR_GUIDE = "/operater/upute";

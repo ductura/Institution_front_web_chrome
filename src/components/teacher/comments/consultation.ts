@@ -13,7 +13,7 @@ export function consultationEntries(placed: readonly PlacedThread[], nodeOrder: 
     const position = positions.get(range.nodeId);
     if (position === undefined) return [];
     const messages = thread.comments.flatMap(({ id, role, body, isOwn }) => (
-      body === null ? [] : [{ id, text: `${isOwn ? t.own : t[role]} · ${body}` }]
+      body === null ? [] : [{ id, text: `${isOwn ? t.own : t[role]}: ${body}` }]
     ));
     if (messages.length === 0) return [];
     return [{

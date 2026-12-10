@@ -87,6 +87,7 @@ export const pageLabelsEn = {
   securityKey: "Security key",
   liveSessions: "Live sessions",
   operatorSettings: "Settings",
+  operatorGuide: "Guide",
   facultySettings: "Faculty settings",
   facultyAssistant: "Assistant at the faculty",
   milestoneTemplate: "Milestone template",

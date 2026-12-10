@@ -81,6 +81,7 @@ export const pageLabelsHr = {
   securityKey: "Sigurnosni ključ",
   liveSessions: "Aktivne sesije",
   operatorSettings: "Postavke",
+  operatorGuide: "Upute",
   facultySettings: "Postavke fakulteta",
   facultyAssistant: "Asistent na fakultetu",
   milestoneTemplate: "Predložak etapa",
