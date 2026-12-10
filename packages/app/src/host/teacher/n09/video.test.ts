@@ -4,13 +4,99 @@ import { describe, expect, it } from "vitest";
 import type { ParagraphHistoryEntry } from "@/client/replay-record/replay-player";
 
 import { n09Messages as m } from "./messages.hr";
-import { advance, DELETE_MARK_CHARS, historiesOf, markPercent, markSize, marksOf, playFrom } from "./video";
+import { advance, BIG_PASTE_CHARS, bigPiece, cutAt, DELETE_MARK_CHARS, historiesOf, markPercent, markSize, marksOf, playFrom, sessionPieces, sessionShare } from "./video";
 
 type Source = Extract<ParagraphHistoryEntry, { entry: "change" }>["source"];
 const change = (index: number, source: Source, before: string | null, after: string | null, removed: string, inserted: string): ParagraphHistoryEntry =>
   ({ entry: "change", index, kind: removed !== "" && inserted === "" ? "delete" : "insert", source, before, after, removed, inserted });
 
 const LONG = "Izmišljena rečenica koja je dulja od praga.";
+
+describe("sessionPieces", () => {
+  const short = (p: ReturnType<typeof sessionPieces>) => p.map((x) => (x.kind === "gap" ? [x.kind, x.gap, x.first] : [x.kind, x.text, x.first, x.last, x.apart]));
+
+  it("joins typing into words, keeps what was taken out and what was pasted apart, white space made single", () => {
+    const pieces = sessionPieces(new Map([["a", [
+      change(1, "editor", "", "P", "", "P"),
+      change(2, "editor", "P", "Prvi  red", "", "rvi  red"),
+      change(3, "editor", "Prvi red", "Prvi", " red", ""),
+      change(4, "paste", "Prvi", `Prvi${LONG}`, "", LONG),
+    ]]]), [], 1, 4);
+    expect(short(pieces)).toEqual([
+      ["text", "Prvi red", 1, 2, false],
+      ["delete", " red", 3, 3, false],
+      ["paste", LONG, 4, 4, false],
+    ]);
+  });
+
+  it("puts a replacement's removed words before its new ones, and marks a piece in another paragraph", () => {
+    const pieces = sessionPieces(new Map([
+      ["a", [change(1, "editor", "staro", "novo", "staro", "novo")]],
+      ["b", [change(2, "editor", "", "Drugi", "", "Drugi")]],
+    ]), [], 1, 2);
+    expect(short(pieces)).toEqual([
+      ["delete", "staro", 1, 1, false],
+      ["text", "novo", 1, 1, false],
+      ["text", "Drugi", 2, 2, true],
+    ]);
+  });
+
+  it("keeps only the session's changes, puts the record's gaps where they fall and leaves out white space taken out", () => {
+    const pieces = sessionPieces(new Map([["a", [
+      change(1, "editor", "", "Van", "", "Van"),
+      change(2, "editor", "Van", "Van ", "", " "),
+      change(3, "editor", "Van ", "Van", " ", ""),
+      change(4, "editor", "Van", "Van tu", "", " tu"),
+    ]]]), [{ gap: "resumed", beforeIndex: 4 }, { gap: "not_resumed", beforeIndex: 9 }], 2, 4);
+    expect(short(pieces)).toEqual([
+      ["text", " ", 2, 2, false],
+      ["gap", "resumed", 4],
+      ["text", " tu", 4, 4, false],
+    ]);
+  });
+
+  it("is empty for an empty record", () => {
+    expect(sessionPieces(new Map(), [], 1, 0)).toEqual([]);
+  });
+});
+
+describe("cutAt", () => {
+  const [piece] = sessionPieces(new Map([["a", [
+    change(1, "editor", "", "Prvi", "", "Prvi"),
+    change(2, "editor", "Prvi", "Prvi ", "", " "),
+    change(3, "editor", "Prvi ", "Prvi  red", "", " red"),
+  ]]]), [], 1, 3);
+  const cut = (n: number) => (piece !== undefined && piece.kind !== "gap" ? cutAt(piece, n) : null);
+
+  it("splits a piece into the words passed, the words of the change shown and the words ahead, one space where two met", () => {
+    expect(cut(2)).toEqual({ done: "Prvi", now: " ", ahead: "red" });
+    expect(cut(3)).toEqual({ done: "Prvi ", now: "red", ahead: "" });
+  });
+
+  it("is all ahead before the piece and all done after it", () => {
+    expect(cut(0)).toEqual({ done: "", now: "", ahead: "Prvi red" });
+    expect(cut(9)).toEqual({ done: "Prvi red", now: "", ahead: "" });
+  });
+});
+
+describe("bigPiece", () => {
+  it("is red when one of the piece's changes is a paste of BIG_PASTE_CHARS or more", () => {
+    const big = new Set(marksOf(new Map([["a", [
+      change(1, "paste", "", "kratko", "", "kratko"),
+      change(2, "paste", "kratko", "x".repeat(BIG_PASTE_CHARS), "", "x".repeat(BIG_PASTE_CHARS)),
+    ]]])).filter((x) => x.chars >= BIG_PASTE_CHARS).map((x) => x.index));
+    expect(bigPiece([[1, 6]], big)).toBe(false);
+    expect(bigPiece([[1, 6], [2, 206]], big)).toBe(true);
+  });
+});
+
+describe("sessionShare", () => {
+  it("runs from 0 before a session to 1 at its last change", () => {
+    expect(sessionShare(5, 8, 3)).toBe(0);
+    expect(sessionShare(5, 8, 6)).toBe(0.5);
+    expect(sessionShare(5, 8, 20)).toBe(1);
+  });
+});
 
 describe("marksOf", () => {
   it("marks every paste and drop, and a deletion of many characters, in change order", () => {

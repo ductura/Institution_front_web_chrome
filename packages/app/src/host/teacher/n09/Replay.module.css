@@ -1,24 +1,38 @@
-/* N-09 (WEB-2159) as the replay prototype (ED-REPRODUKCIJA-VIDEO C, Daniel 10. 12.): the sheet with the facts beside it and
-   the player bar under it; the rest reuses the replay view's module. The prototype's colours are local custom properties. */
+/* N-09 (WEB-2159) as the replay prototype (ED-REPRODUKCIJA-VIDEO C, Daniel 10. 12.): the sheet in the middle and the player
+   bar under it, the mark's facts above the bar; the rest reuses the replay view's module. The prototype's colours are local custom properties. */
 .video {
   --rp-paste-line: #d19a2a;
+  --rp-paste-big: #d0473a;
   --rp-del-mark: #5b8fd0;
   --rp-del-line: #7aa3d6;
-  --rp-tick: #8d8a82;
-  --rp-rail: #cfccc3;
+  /* The ground under the bar and the marks' ring: the page's own dark. */
+  --rp-ground: #242422;
+  --rp-ui: var(--font-ui-latin, "Ductura UI"), var(--ff-ui);
+  --rp-display: var(--font-display-latin, "Ductura Display"), Georgia, serif;
 }
 
-/* The page frame is an 832 px column; the replay reaches past it on a wide screen, so the editor's paper fits beside the
-   mark's card. 300 px keeps clear of the side rail of the shell. */
+/* Above the replay: what it is, and the sheet's theme as the app's capsule (DIZAJN-PRAVILA §0, Izbor prikaza). */
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin-bottom: 20px;
+}
+
+.head > p {
+  flex: 1 1 320px;
+  margin: 0;
+}
+
+/* The page frame is an 832 px column; the replay reaches past it on a wide screen, so the editor's paper fits with room
+   for the mark's card at its side. 300 px keeps clear of the side rail of the shell. */
 @media (min-width: 1100px) {
   .video {
     --rp-w: max(100%, min(1180px, calc(100vw - 300px)));
     width: var(--rp-w);
     margin-inline: calc((100% - var(--rp-w)) / 2);
-  }
-
-  .sheetCol :global(.sheet) {
-    min-height: 62vh;
   }
 }
 
@@ -29,90 +43,145 @@
   gap: 8px 12px;
 }
 
-/* Daniel 10. 12.: the sheet is the editor's paper (820 px, its margins and type) on a calm dark ground, with only the
-   mark's card beside it. */
+/* Daniel 10. 12.: the sheet is a page as in Word and the editor's paged view, standing on the page's own ground (no frame
+   around it), always in the middle. The mark's card is a row of the bar, so the page never moves for it. */
 .stage {
   display: grid;
-  grid-template-columns: minmax(0, 820px) 300px;
+  grid-template-columns: minmax(0, 820px);
   justify-content: center;
-  gap: 28px;
-  align-items: start;
-  padding: 40px 32px 48px;
-  border-radius: 12px;
-  background: radial-gradient(ellipse at 40% 0%, #34332f 0%, #22221f 70%);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 5%);
 }
 
 .sheetCol {
   display: flex;
   flex-direction: column;
-  gap: 12px;
   min-width: 0;
 }
 
+/* An A4 page: 21 x 29.7 cm, 2.5 cm margins all round (a percentage padding is a share of the page's width), the page's
+   lift as in the editor and the small corner of its paged view. A longer text grows the page downwards. */
 .sheetCol :global(.sheet) {
+  box-sizing: border-box;
+  width: 100%;
   max-width: 820px;
+  aspect-ratio: 210 / 297;
   margin: 0;
-  padding: 56px 50px 48px;
-  border-radius: 3px;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 40%), 0 22px 50px -14px rgb(0 0 0 / 70%);
+  padding: 11.9%;
+  border-radius: 2px;
+  box-shadow: var(--lift, 0 1px 1px #0007, 0 12px 34px -10px #000a);
 }
 
+/* The mark's card is a row in the bar, over the controls, so it never covers the sheet (Daniel 10. 12.). */
 .side {
-  position: sticky;
-  top: 24px;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
+  padding: 12px 12px 0;
+}
+
+.side:empty {
+  display: none;
 }
 
 .sideCard {
   padding: 18px 20px;
-  border-radius: 10px;
+  border-radius: 14px;
   background: var(--card);
   color: var(--ink);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 10%);
 }
 
 .sideTitle {
   margin: 0 0 10px;
-  font-size: 15px;
-  font-weight: 600;
+  font-family: var(--rp-display);
+  font-size: calc(18px * var(--tz, 1));
+  font-weight: 500;
+  letter-spacing: -0.01em;
 }
 
+/* The mark's card: the kind in the heading face, tinted with the mark's colour on the timeline; the count; the facts
+   under a quiet rule; one action. The card's edge carries the same colour (Daniel 10. 12.). */
 .event {
-  border: 2px solid var(--rp-paste-line);
-  font-size: 15px;
+  --rp-tone: var(--rp-paste-line);
+  padding: 20px 22px 22px;
+  border: 1px solid color-mix(in srgb, var(--rp-tone) 75%, transparent);
+  border-radius: 14px;
+  background: var(--card);
+  color: var(--ink);
+  font-family: var(--rp-ui);
+  box-shadow: 0 18px 40px -18px rgb(0 0 0 / 70%);
 }
 
 .eventDelete {
-  border-color: var(--rp-del-line);
+  --rp-tone: var(--rp-del-line);
 }
 
 .eventKind {
-  display: flex;
-  gap: 8px;
-  align-items: center;
   margin: 0;
-  font-size: 17px;
-  font-weight: 600;
+  color: color-mix(in srgb, var(--rp-tone) 55%, var(--ink));
+  font-family: var(--rp-display);
+  font-size: calc(22px * var(--tz, 1));
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
 }
 
 .eventFact {
-  margin: 8px 0 0;
-  font-size: 16px;
+  margin: 6px 0 0;
+  font-size: calc(15px * var(--tz, 1));
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
 }
 
 .eventNote {
-  margin: 6px 0 14px;
+  margin: 16px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid rgb(250 249 245 / 10%);
   color: var(--ink-2);
-  font-size: 15px;
+  font-size: calc(14px * var(--tz, 1));
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+.event :global(.btn) {
+  width: 100%;
+  margin-top: 18px;
+}
+
+/* In the bar on a wide screen the card reads across: the kind and the count, the facts, then the action. */
+@media (min-width: 901px) {
+  .event {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr) max-content;
+    align-items: center;
+    gap: 2px 28px;
+    padding: 14px 18px;
+    box-shadow: none;
+  }
+
+  .eventKind {
+    grid-area: 1 / 1;
+  }
+
+  .eventFact {
+    grid-area: 2 / 1;
+    margin: 0;
+  }
+
+  .eventNote {
+    grid-area: 1 / 2 / 3 / 3;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .event :global(.btn) {
+    grid-area: 1 / 3 / 3 / 4;
+    width: auto;
+    min-width: 140px;
+    margin: 0;
+  }
 }
 
 /* The totals and the sessions, side by side under the bar. */
 .summary {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  grid-template-columns: minmax(200px, 1fr) minmax(0, 4fr);
   gap: 16px;
   align-items: start;
 }
@@ -163,68 +232,287 @@
   text-align: right;
 }
 
-.sessionList {
+/* The sessions as words only (Daniel 10. 12.): a name column at the left, the session's words at the right, read as text:
+   what was taken out struck through in the deletion's blue, what was pasted under the paste's amber, a gap as a small tag. */
+.lanesCard {
+  /* Progress in the ink, as the player's track; the only colours left are the marks'. */
+  --lane-tone: color-mix(in srgb, var(--ink) 78%, transparent);
+  min-width: 0;
+}
+
+/* The marks shown once, as the words themselves look in the lines. */
+.lanesLegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 0 0 14px;
+  font-family: var(--rp-display);
+  font-size: 14px;
+}
+
+.lanesNote {
+  margin: -4px 0 8px;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+.laneList {
   margin: 0;
   padding: 0;
-  list-style: none;
-  font-size: 15px;
-  columns: 2 220px;
-  column-gap: 24px;
-}
-
-.sessionList li {
-  break-inside: avoid;
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 6px 0;
   border-top: 1px solid var(--raised-rule);
+  list-style: none;
 }
 
-.sessionList li:first-child {
-  border-top: 0;
+/* A session: its name over its one line of words, with room to breathe. */
+/* A session as a region of a multitrack (Daniel 10. 12., as in GarageBand): each its own colour, its name on the region's
+   top strip, its words inside, and the part the replay has played a shade deeper. */
+.lane {
+  --lane-tone: var(--lane-hue);
+  overflow: hidden;
+  margin-top: 12px;
+  border: 1px solid color-mix(in srgb, var(--lane-hue) 55%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--lane-hue) 10%, var(--card));
 }
 
-.sessionList li[aria-current] {
+.laneHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 12px;
+  background: color-mix(in srgb, var(--lane-hue) 30%, transparent);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-family: var(--rp-ui);
+  text-align: left;
+  cursor: pointer;
+}
+
+.laneLabel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 10px;
+  min-width: 0;
+}
+
+.laneName {
+  font-size: 15px;
+  font-weight: 500;
+}
+
+/* The session's number in a ring that fills as the replay goes through the session. */
+.laneRing {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: conic-gradient(var(--lane-tone) calc(var(--p, 0) * 360deg), var(--raised-rule) 0);
+}
+
+.laneRing span {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--card);
+  font-family: var(--rp-ui);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.laneHead small {
+  color: var(--ink-2);
+  font-size: 12.5px;
+}
+
+.laneHead:hover .laneName,
+.laneHead[aria-current] .laneName {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.laneHead[aria-current] .laneName {
   font-weight: 600;
 }
 
-.sessionList small {
-  color: var(--ink-2);
-  font-weight: 400;
+.laneHead:focus-visible,
+.laneText:focus-visible {
+  outline: var(--focus-width) solid var(--accent);
+  outline-offset: 2px;
 }
 
-/* The player bar stays at the bottom of the window while the sheet scrolls. */
+/* A session's words: the paper's face, read as a paragraph on the session's band (the multitrack's region kept behind the
+   letters, Daniel 10. 12.); the band of the session the replay is in is lit. One line per session, like karaoke: it slides
+   with the replay and by hand, with no scrollbar shown; its edges fade where words go on out of view. */
+.laneText {
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  white-space: nowrap;
+  cursor: grab;
+  padding: 12px 14px;
+  /* The played part of the region a shade deeper, as far as the replay has gone through the session. */
+  background: linear-gradient(90deg, color-mix(in srgb, var(--lane-hue) 16%, transparent) calc(var(--p, 0) * 100%), transparent 0);
+  color: var(--ink);
+  font-family: var(--rp-display);
+  font-size: 17px;
+  line-height: 1.9;
+}
+
+/* The line's edges fade only where words go on out of view. */
+.laneText[data-edge="start"] {
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent);
+}
+
+.laneText[data-edge="middle"] {
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 48px, #000 calc(100% - 48px), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 48px, #000 calc(100% - 48px), transparent);
+}
+
+.laneText[data-edge="end"] {
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 48px);
+  mask-image: linear-gradient(90deg, transparent, #000 48px);
+}
+
+.laneText::-webkit-scrollbar {
+  display: none;
+}
+
+.laneDragging {
+  cursor: grabbing;
+  user-select: none;
+}
+
+/* A large paste (BIG_PASTE_CHARS or more at once, Daniel 10. 12.) in red; the text stays in the ink. */
+.piecePaste.piecePasteBig {
+  background: color-mix(in srgb, var(--rp-paste-big) 38%, transparent);
+  box-shadow: inset 0 -2px var(--rp-paste-big);
+}
+
+.pieceDelete {
+  /* Darkened toward the ink so the struck words keep the text contrast (axe). */
+  color: color-mix(in srgb, var(--rp-del-mark) 62%, var(--ink));
+  text-decoration: line-through;
+  text-decoration-color: var(--rp-del-line);
+  text-decoration-thickness: 1.5px;
+}
+
+/* A paste as a highlighter stroke: a soft fill with a firm lower edge, no underline over it. */
+.piecePaste {
+  padding: 1px 0;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--rp-paste-line) 24%, transparent);
+  box-shadow: inset 0 -2px var(--rp-paste-line);
+  color: inherit;
+}
+
+.pieceGap {
+  display: inline-block;
+  padding: 0 7px;
+  border: 1px solid var(--raised-rule);
+  border-radius: 999px;
+  color: var(--ink-2);
+  font-family: var(--rp-ui);
+  font-size: 12px;
+  line-height: 1.6;
+  vertical-align: 1px;
+}
+
+
+/* The playhead after the change shown (as in GarageBand): a line from the region's top to its foot with a head on top; it
+   moves on through the words as the replay plays. */
+.playhead {
+  position: relative;
+  display: inline-block;
+  width: 2px;
+  /* Through the region's whole body: the negative margins give back the padding above and below the words. */
+  height: calc(1.9em + 24px);
+  margin: -12px 2px;
+  background: var(--ink);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--ink) 55%, transparent);
+  vertical-align: middle;
+}
+
+.playhead::before {
+  position: absolute;
+  top: 0;
+  left: -4px;
+  border-top: 6px solid var(--ink);
+  border-inline: 5px solid transparent;
+  content: "";
+}
+
+/* As karaoke: the words ahead of the replay in the secondary ink (still readable, axe), the current change lit. */
+.pieceAhead {
+  color: var(--ink-2);
+}
+
+.pieceAhead.piecePaste {
+  background: none;
+}
+
+/* The change shown: a soft light behind it in the ink's own tone; a paste keeps its colour under it. */
+.pieceNow {
+  border-radius: 3px;
+  background-color: color-mix(in srgb, var(--ink) 16%, transparent);
+  color: var(--ink);
+}
+
+/* The player bar floats at the bottom of the window while the sheet scrolls: a glass panel (DIZAJN-PRAVILA §0, staklo). */
 .bar {
   position: sticky;
-  bottom: 0;
+  bottom: max(12px, env(safe-area-inset-bottom));
   z-index: 2;
-  border-top: 1px solid var(--raised-rule);
-  background: var(--card);
-  box-shadow: 0 -4px 12px rgb(0 0 0 / 12%);
+  margin-top: 24px;
+  border-radius: 16px;
+  background: rgb(36 36 34 / 82%);
+  backdrop-filter: blur(18px);
+  box-shadow: inset 0 0 0 1px rgb(250 249 245 / 8%), 0 18px 40px -16px rgb(0 0 0 / 75%);
+  color: var(--ink);
+  font-family: var(--rp-ui);
 }
 
 .barIn {
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 14px 20px 12px;
+  gap: 18px;
+  padding: 12px 18px 6px;
 }
 
 .play {
   display: grid;
   flex: none;
   place-items: center;
-  width: 54px;
-  height: 54px;
-  padding: 0;
+  width: 48px;
+  height: 48px;
+  padding: 0 0 0 2px;
   border: 0;
   border-radius: 50%;
-  background: var(--ink);
-  color: var(--card);
-  font-size: 20px;
+  background: var(--accent);
+  color: #1d1c1a;
   cursor: pointer;
-  box-shadow: 0 2px 6px rgb(0 0 0 / 20%);
+  transition: transform 120ms cubic-bezier(.2, .8, .2, 1), background-color 150ms;
+}
+
+.play[aria-pressed="true"] {
+  padding-left: 0;
+}
+
+.play:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 82%, #faf9f5);
+}
+
+.play:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
 .play:disabled {
@@ -257,32 +545,34 @@
   appearance: none;
 }
 
+/* The rail is the quiet line of the glass; what has been played is in the text's colour. */
 .track input::-webkit-slider-runnable-track {
-  height: 8px;
-  border-radius: 4px;
-  background: linear-gradient(to right, var(--ink) var(--pct), var(--rp-rail) var(--pct));
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(to right, var(--ink-2) var(--pct), rgb(250 249 245 / 16%) var(--pct));
 }
 
 .track input::-moz-range-track {
-  height: 8px;
-  border-radius: 4px;
-  background: linear-gradient(to right, var(--ink) var(--pct), var(--rp-rail) var(--pct));
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(to right, var(--ink-2) var(--pct), rgb(250 249 245 / 16%) var(--pct));
 }
 
 .track input::-webkit-slider-thumb {
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
   margin-top: -6px;
-  border: 3px solid var(--card);
+  border: 3px solid var(--rp-ground);
   border-radius: 50%;
   background: var(--ink);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 50%);
   appearance: none;
 }
 
 .track input::-moz-range-thumb {
-  width: 14px;
-  height: 14px;
-  border: 2px solid var(--card);
+  width: 12px;
+  height: 12px;
+  border: 3px solid var(--rp-ground);
   border-radius: 50%;
   background: var(--ink);
 }
@@ -295,16 +585,19 @@
 /* The overlay is inset by half the knob, so a mark at 0 % and 100 % sits where the knob does. */
 .overlay {
   position: absolute;
-  inset: 0 10px;
+  inset: 0 9px;
   pointer-events: none;
 }
 
+/* The start of a session: a thin upright line across the rail. */
 .tick {
   position: absolute;
-  top: 10px;
+  top: 13px;
   width: 2px;
-  height: 24px;
-  background: var(--rp-tick);
+  height: 18px;
+  border-radius: 1px;
+  background: rgb(250 249 245 / 45%);
+  transform: translateX(-50%);
 }
 
 .markList {
@@ -340,8 +633,7 @@
   content: "";
   width: var(--mk, 14px);
   height: var(--mk, 14px);
-  border: 2px solid var(--card);
-  box-shadow: 0 1px 3px rgb(0 0 0 / 30%);
+  border: 2px solid var(--rp-ground);
   border-radius: 50%;
   background: var(--rp-paste-line);
   box-sizing: border-box;
@@ -366,31 +658,37 @@
 }
 
 .time {
-  min-width: 108px;
+  min-width: 112px;
   color: var(--ink-2);
-  font-size: 15px;
+  font-size: calc(14px * var(--tz, 1));
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
 
+/* The speed as the capsule's surface (DIZAJN-PRAVILA §0). */
 .speed {
-  padding: 4px 6px;
-  border: 1px solid var(--raised-rule);
-  border-radius: 6px;
-  background: var(--card);
+  height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: rgb(20 20 19 / 35%);
+  box-shadow: inset 0 0 0 1px rgb(250 249 245 / 8%);
   color: var(--ink);
   font: inherit;
-  font-size: 14px;
+  font-size: calc(14px * var(--tz, 1));
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
 }
 
+/* The legend starts under the rail: past the play button (48 px) and the gap (18 px). */
 .legend {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 18px;
-  padding: 0 20px 12px 90px;
-  color: var(--ink-2);
-  font-size: 13px;
+  gap: 6px 20px;
+  padding: 0 18px 12px calc(18px + 48px + 18px);
+  color: var(--ink-3);
+  font-size: calc(13px * var(--tz, 1));
 }
 
 .legend span {
@@ -416,8 +714,8 @@
 
 .keySession {
   width: 2px;
-  border-radius: 0;
-  background: var(--rp-tick);
+  border-radius: 1px;
+  background: rgb(250 249 245 / 45%);
 }
 
 .pause {
@@ -425,7 +723,9 @@
   align-items: center;
   gap: 6px;
   min-height: 24px;
-  font-size: 14px;
+  margin-left: auto;
+  color: var(--ink-2);
+  font-size: calc(13px * var(--tz, 1));
   cursor: pointer;
 }
 
@@ -433,23 +733,26 @@
   accent-color: var(--accent);
 }
 
-@media (max-width: 1100px) {
-  .stage {
-    grid-template-columns: minmax(0, 1fr) 260px;
-    gap: 20px;
-    padding: 28px 20px 36px;
-  }
-}
-
 @media (max-width: 900px) {
   .stage {
     grid-template-columns: minmax(0, 1fr);
-    padding: 16px 12px 24px;
+  }
+
+  .sheetCol :global(.sheet) {
+    aspect-ratio: auto;
+  }
+
+  /* On a phone a floating card would cover the whole sheet, so it opens under the controls inside the bar. */
+  .bar {
+    display: flex;
+    flex-direction: column;
   }
 
   .side {
     position: static;
-    order: -1;
+    order: 1;
+    width: auto;
+    padding: 0 12px 12px;
   }
 
   .sheetCol :global(.sheet) {
@@ -458,6 +761,14 @@
 
   .summary {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .lanesCard {
+    padding-inline: 14px;
+  }
+
+  .laneText {
+    font-size: 16px;
   }
 
   .barIn {
@@ -471,7 +782,11 @@
   }
 
   .legend {
-    padding-left: 16px;
+    padding-left: 12px;
+  }
+
+  .pause {
+    margin-left: 0;
   }
 
   .time {

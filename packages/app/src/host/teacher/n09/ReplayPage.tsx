@@ -3,12 +3,13 @@
 import { PageFrame, PageState, SegmentedControl } from "@ductura/ui";
 // The editor's serif, so the sheet's text is the editor's (Daniel 10. 12.).
 import "@ductura/ui/editor-fonts.css";
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 
 import type { ReplayPlayer } from "@/client/replay-record/replay-player";
 import type { SessionMark } from "@/client/session-marks";
 import { blockRuns } from "@/components/shell/manuscript-blocks";
 import SheetFrame from "@/components/shell/SheetFrame";
+import { setSheetTheme, useSheetTheme } from "@/components/shell/useSheetTheme";
 import { useReplay } from "@/components/replay/ReplayView";
 import replayStyles from "@/components/replay/ReplayView.module.css";
 import {
@@ -25,7 +26,7 @@ import {
   DEFAULT_SPEED, followingStep, keyAction, parseSpeed, playable, precedingStep, sessionAt, sessionDate, sessionMinutes, sessionSpans, sourceTag, stepDelay, stepsIn, SPEEDS,
   type Speed,
 } from "./model";
-import { advance, historiesOf, markPercent, markSize, marksOf, pasted, playFrom } from "./video";
+import { advance, BIG_PASTE_CHARS, bigPiece, cutAt, historiesOf, markPercent, markSize, marksOf, pasted, playFrom, sessionPieces, sessionShare } from "./video";
 import { originsAt, type Origin } from "./sheet";
 import { SheetBlock } from "./SheetBlock";
 import { markFacts } from "./summary";
@@ -35,6 +36,9 @@ import stack from "../work/card-stack.module.css";
 import { useTaskCrumb } from "../n06/task-context";
 
 const t = messagesHr.replay;
+const sw = messagesHr.workspace;
+/** Each session's region colour, in turn (as GarageBand's regions); none is the marks' amber, blue or red. */
+const LANE_HUES = ["#6f9f86", "#8b7fd0", "#4a9db0", "#b07a9c"];
 type Player = Extract<ReplayPlayer, { ok: true }>;
 
 function Text({ nodes, touched, edits, origins, pasteNow, sources }: {
@@ -47,7 +51,8 @@ function Text({ nodes, touched, edits, origins, pasteNow, sources }: {
       focus={touched.has(node.id) ? "on" : "off"} />
   );
   return (
-    <SheetFrame>
+    // The theme switch stands above the replay, not on the sheet (Daniel 10. 12.).
+    <SheetFrame showThemeSwitch={false}>
       <div className={`manuscript ${replayStyles.text} ${styles.sheet}`} role="document" aria-label={t.sheetLabel}>
         {/* blockRuns reads only the block types, which v3 shares with v1. */}
         {blockRuns([...nodes] as DocumentNode[]).map((run) => run.kind === "list" ? <ul key={run.items[0]!.id}>{run.items.map(block)}</ul>
@@ -57,7 +62,10 @@ function Text({ nodes, touched, edits, origins, pasteNow, sources }: {
   );
 }
 
-const ordinalIn = (nodes: readonly DocumentNodeV3[] | null, id: string): number | null => {
+const PLAY_PATH = "M240,128a15.74,15.74,0,0,1-7.6,13.51L88.32,229.65a16,16,0,0,1-16.2.3A15.86,15.86,0,0,1,64,216.13V39.87a15.86,15.86,0,0,1,8.12-13.82,16,16,0,0,1,16.2.3L232.4,114.49A15.74,15.74,0,0,1,240,128Z";
+const PAUSE_PATH ="M216,48V208a16,16,0,0,1-16,16H160a16,16,0,0,1-16-16V48a16,16,0,0,1,16-16h40A16,16,0,0,1,216,48ZM96,32H56A16,16,0,0,0,40,48V208a16,16,0,0,0,16,16H96a16,16,0,0,0,16-16V48A16,16,0,0,0,96,32Z";
+
+const ordinalIn =(nodes: readonly DocumentNodeV3[] | null, id: string): number | null => {
   const i = nodes?.findIndex((node) => node.id === id) ?? -1;
   return i < 0 ? null : i + 1;
 };
@@ -93,6 +101,47 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
   const histories = useMemo(() => historiesOf(player.entries.flatMap((e) => (e.entry === "change" ? [e.change] : [])), player.paragraphHistory), [player]);
   const marks = useMemo(() => marksOf(histories), [histories]);
   const markAt = useMemo(() => new Set(marks.map((mark) => mark.index)), [marks]);
+  const laneWords = useMemo(() => new Map(spans.map((s) => [s.number, sessionPieces(histories, gaps, s.first, s.last)] as const)), [spans, histories, gaps]);
+  // Daniel 10. 12.: a large paste (BIG_PASTE_CHARS or more at once) is red in the sessions' words; only its size, no word on it.
+  const bigPaste = useMemo(() => new Set(marks.filter((mark) => mark.kind === "paste" && mark.chars >= BIG_PASTE_CHARS).map((mark) => mark.index)), [marks]);
+
+  // The sessions' words run on one line each, like karaoke: the line slides by itself so the change shown stays in view
+  // (a session passed shows its end, one ahead its start). The teacher can still slide a line by hand; it has no scrollbar.
+  const lanesRef = useRef<HTMLOListElement>(null);
+  // Which ends of a line have words out of view, so only those edges fade.
+  const markEdges = (line: HTMLElement) => {
+    const more = line.scrollWidth - line.clientWidth;
+    const atStart = line.scrollLeft <= 1;
+    const atEnd = line.scrollLeft >= more - 1;
+    line.dataset.edge = more <= 1 ? "none" : atStart ? "start" : atEnd ? "end" : "middle";
+  };
+  useEffect(() => {
+    const list = lanesRef.current;
+    if (list === null) return;
+    const smooth = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === false;
+    for (const line of list.querySelectorAll<HTMLElement>("[data-lane]")) {
+      const first = Number(line.dataset.first);
+      const last = Number(line.dataset.last);
+      const here = line.querySelector<HTMLElement>("[data-here]");
+      let left = n < first ? 0 : n > last || here === null ? line.scrollWidth : here.offsetLeft - line.clientWidth * 0.6;
+      left = Math.max(0, Math.min(left, line.scrollWidth - line.clientWidth));
+      if (typeof line.scrollTo === "function") line.scrollTo({ left, behavior: smooth ? "smooth" : "auto" });
+      else line.scrollLeft = left;
+      markEdges(line);
+    }
+  }, [n, laneWords]);
+  // Dragging a line slides it by hand; the next step of the replay brings the change shown back into view.
+  const dragLine = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== "mouse" || e.button !== 0) return;
+    const line = e.currentTarget;
+    const x = e.clientX;
+    const left = line.scrollLeft;
+    const move = (ev: PointerEvent) => { line.scrollLeft = left - (ev.clientX - x); };
+    const stop = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", stop); line.classList.remove(styles.laneDragging ?? ""); };
+    line.classList.add(styles.laneDragging ?? "");
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", stop);
+  };
   const origins = useMemo(
     () => new Map((nodes ?? []).map((node) => [node.id, originsAt(histories.get(node.id) ?? [], n, nodeText(node))] as const)),
     [nodes, histories, n],
@@ -184,24 +233,30 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
   const percent = steps.length <= 1 ? 0 : Math.round((place / (steps.length - 1)) * 100);
   const shownMark = marks.find((mark) => mark.index === n) ?? null;
   const facts = shownMark === null ? null : markFacts(shownMark, histories, finalNodes);
+  const theme = useSheetTheme();
 
   return (
     <div className={`${replayStyles.player} ${styles.video}`} onKeyDown={onKeyDown}>
-      {intro !== undefined && <p className={replayStyles.meta}>{intro}</p>}
-      {/* ED-REPRODUKCIJA-VIDEO C: the layout of the replay prototype, the sheet with the facts beside it and the bar under it. */}
+      <div className={styles.head}>
+        {intro !== undefined && <p className={replayStyles.meta}>{intro}</p>}
+        <SegmentedControl slide label={sw.sheetTheme} value={theme}
+          options={[{ value: "dark", label: sw.sheetThemeDark }, { value: "light", label: sw.sheetThemeLight }]}
+          onChange={(v) => setSheetTheme(v === "light" ? "light" : "dark")} />
+      </div>
+      {/* ED-REPRODUKCIJA-VIDEO C: the layout of the replay prototype, the sheet in the middle and the bar under it. */}
       <div className={styles.stage}>
         <div className={styles.sheetCol}>
           <Text nodes={nodes} touched={new Set(n > 0 ? change?.blockIds ?? [] : [])} sources={replaySources(player.documentAt(n))} origins={origins}
             pasteNow={n > 0 && change !== null && pasted(change.source)}
             edits={n > 0 ? paragraphEdits(touchedHistories, n, nodes) : new Map<string, ParagraphEdit>()} />
         </div>
+      </div>
+      <div className={styles.bar} role="group" aria-label={m.controlsLabel}>
+        {/* The mark's card is a row of the bar over the controls, so it never covers the sheet and the sheet never moves. */}
         <aside className={styles.side} aria-label={m.sideLabel}>
           {facts !== null && (
-            <section className={`${styles.sideCard} ${styles.event} ${facts.kind === "delete" ? styles.eventDelete : ""}`} aria-labelledby="rp-event">
-              <h2 id="rp-event" className={styles.eventKind}>
-                <i aria-hidden="true" className={facts.kind === "delete" ? styles.keyDelete : styles.keyPaste} />
-                {facts.kind === "delete" ? m.eventDelete : facts.kind === "drop" ? m.eventDrop : m.eventPaste}
-              </h2>
+            <section className={`${styles.event} ${facts.kind === "delete" ? styles.eventDelete : ""}`} aria-labelledby="rp-event">
+              <h2 id="rp-event" className={styles.eventKind}>{facts.kind === "delete" ? m.eventDelete : facts.kind === "drop" ? m.eventDrop : m.eventPaste}</h2>
               <p className={styles.eventFact}>{m.eventChars(m.chars(facts.chars))}</p>
               {facts.kind !== "delete" && <p className={styles.eventNote}>{`${m.eventCited(facts.cited, facts.paragraphs > 1)} ${m.eventLater(facts.later, facts.paragraphs > 1)}`}</p>}
               {/* "Nastavi" only plays on; on the last step there is nothing to play, so it is not shown. */}
@@ -209,11 +264,12 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
             </section>
           )}
         </aside>
-      </div>
-      <div className={styles.bar} role="group" aria-label={m.controlsLabel}>
         <div className={styles.barIn}>
           <button ref={playRef} type="button" className={styles.play} data-play aria-pressed={playing} aria-label={playing ? m.stop : m.play} disabled={steps.length === 0} onClick={toggle}>
-            <span aria-hidden="true">{playing ? "❚❚" : "▶"}</span>
+            {/* Phosphor play and pause (fill, MIT), drawn in the button's colour. */}
+            <svg aria-hidden="true" viewBox="0 0 256 256" width="22" height="22" fill="currentColor">
+              <path d={playing ? PAUSE_PATH : PLAY_PATH} />
+            </svg>
           </button>
           {steps.length > 0 && (
             <div className={styles.track} style={{ "--pct": `${percent}%` } as CSSProperties}>
@@ -288,14 +344,56 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
               <dt>{m.totalsChanges}</dt><dd>{player.total}</dd>
             </dl>
           </section>
-          <section className={styles.sideCard} aria-labelledby="rp-side-sessions">
+          {/* The sessions as words only (Daniel 10. 12.): one row a session, its words in change order, what was taken out
+              struck through, what the record logs as pasted marked, and the record's gaps where they fall. No time inside a
+              session (D-239): the breaks shown are the sessions themselves and the gaps of the record. */}
+          <section className={`${styles.sideCard} ${styles.lanesCard}`} aria-labelledby="rp-side-sessions">
             <h2 id="rp-side-sessions" className={styles.sideTitle}>{m.sideSessionsTitle}</h2>
-            <ul className={styles.sessionList}>{spans.map((s) => (
-              <li key={s.number} aria-current={hereSession?.number === s.number ? "step" : undefined}>
-                <span>{m.markerLabel(s.number)}<br /><small>{sessionDate(s.startedAt)}</small></span>
-                <span>{m.sessionLength(sessionMinutes(s))}</span>
+            <p className={styles.lanesNote}>{m.lanesNote}</p>
+            <p className={styles.lanesLegend}>
+              <span className="visually-hidden">{m.lanesLegend}: </span>
+              <del className={styles.pieceDelete}>{m.lanesDeleted}</del>{" "}
+              <mark className={styles.piecePaste}>{m.lanesPasted}</mark>{" "}
+              <mark className={`${styles.piecePaste} ${styles.piecePasteBig}`}>{m.lanesPastedBig(BIG_PASTE_CHARS)}</mark>
+            </p>
+            <ol ref={lanesRef} className={styles.laneList}>{spans.map((s) => (
+              <li key={s.number} className={styles.lane}
+                style={{ "--p": sessionShare(s.first, s.last, n), "--lane-hue": LANE_HUES[(s.number - 1) % LANE_HUES.length] } as CSSProperties}>
+                <button type="button" className={styles.laneHead} aria-current={hereSession?.number === s.number ? "step" : undefined} onClick={() => jumpTo(s.number)}>
+                  {/* How far the replay is through the session, as a ring round its number. */}
+                  <span className={styles.laneRing} aria-hidden="true"><span>{s.number}</span></span>
+                  <span className={styles.laneLabel}>
+                    <span className={styles.laneName}>{m.markerLabel(s.number)}</span>
+                    <small>{sessionDate(s.startedAt)}, {m.sessionLength(sessionMinutes(s))}</small>
+                    <span className="visually-hidden">, {m.laneJump}</span>
+                  </span>
+                </button>
+                {/* A session's words stay on one line that slides with the replay; the teacher slides it by dragging, by a
+                    sideways wheel or, after Tab, by the arrow keys. */}
+                <div className={styles.laneText} role="group" aria-label={m.laneWords(s.number)} tabIndex={0}
+                  data-lane="" data-first={s.first} data-last={s.last} onPointerDown={dragLine} onScroll={(e) => markEdges(e.currentTarget)}>
+                  {(laneWords.get(s.number) ?? []).map((p) => {
+                    const lead = p.apart ? " " : "";
+                    if (p.kind === "gap") {
+                      return <span key={`g${p.first}`}>{" "}<span className={`${styles.pieceGap}${p.first > n ? ` ${styles.pieceAhead}` : ""}`}>{t.gapTitle}</span>{" "}</span>;
+                    }
+                    // Read along like karaoke: the words passed full, the change shown lit with the caret after it, the rest faint.
+                    const c = cutAt(p, n);
+                    const Tag = p.kind === "delete" ? "del" : p.kind === "paste" ? "mark" : "span";
+                    const kind = p.kind === "delete" ? styles.pieceDelete
+                      : p.kind === "paste" ? (bigPiece(p.ends, bigPaste) ? `${styles.piecePaste} ${styles.piecePasteBig}` : styles.piecePaste) : undefined;
+                    const cls = (extra?: string) => [kind, extra].filter(Boolean).join(" ") || undefined;
+                    return (
+                      <span key={`${p.kind}${p.first}`}>{lead}
+                        {c.done !== "" && <Tag className={cls()}>{c.done}</Tag>}
+                        {c.now !== "" && <><Tag className={cls(styles.pieceNow)}>{c.now}</Tag><span className={styles.playhead} aria-hidden="true" data-here="" /></>}
+                        {c.ahead !== "" && <Tag className={cls(styles.pieceAhead)}>{c.ahead}</Tag>}
+                      </span>
+                    );
+                  })}
+                </div>
               </li>
-            ))}</ul>
+            ))}</ol>
           </section>
         </div>
       )}

@@ -79,5 +79,13 @@ export const n09Messages = {
   totalsSessions: "Sesija",
   totalsChanges: "Promjena",
   sideSessionsTitle: "Sesije",
+  /** The sessions as lanes (Daniel 10. 12.): across is the order of the changes, not the clock (no time axis inside a session). */
+  lanesNote: "Svaki redak je jedna sesija, a u njemu riječi redom promjena.",
+  lanesLegend: "Oznake",
+  lanesDeleted: "obrisano",
+  lanesPasted: "zalijepljeno",
+  lanesPastedBig: (n: number) => `${n} i više znakova odjednom`,
+  laneJump: "skok na početak sesije",
+  laneWords: (n: number) => `Riječi sesije ${n}`,
   moreTitle: "Kontrole i napomene",
 } as const;
