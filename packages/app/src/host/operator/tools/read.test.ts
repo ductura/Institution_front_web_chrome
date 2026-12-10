@@ -1,19 +1,32 @@
 import { describe, expect, it } from "vitest";
 
 import { NO_ACCESS, OPERATOR_TOOLS, PAGES, resolve } from "../../../routes";
-import { jobIdOf, parseRun, parseTools } from "./contract";
-import { JOB_ID, OTHER_JOB_ID, runBody, TOOL_LIST } from "./fixtures";
-import { readList, readRun, serverToolsSource } from "./read";
+import { parseRunAnswer, parseTools } from "./contract";
+import { list, OLD_RUN, result, run, runAnswer } from "./fixtures";
+import { readList, readRun, RUN_BODY, serverToolsSource } from "./read";
+import { resultRows, trailRow } from "./view";
 
-describe("alati: popis", () => {
-  it("čita popis i izostavlja alat koji stranica ne poznaje i ponovljeni alat", () => {
-    const tools = parseTools({ tools: [...TOOL_LIST.tools, { id: "drop_database", changesState: true, target: "none" }, TOOL_LIST.tools[0]] });
-    expect(tools?.map((tool) => tool.id)).toEqual(["connection_check", "restart_stuck_job", "clear_cache"]);
+describe("alati: katalog i trag", () => {
+  it("čita katalog i trag; nezavršeno pokretanje ostaje nezavršeno", () => {
+    const data = parseTools(list([run("connection_check"), OLD_RUN]));
+    expect(data?.tools.map((tool) => `${tool.tool}:${tool.available}`)).toEqual(["connection_check:true", "cache_clear:true", "stuck_job_restart:false"]);
+    expect(data?.runs.map(trailRow).map((row) => row.outcome)).toEqual(["završeno", "nije završeno"]);
+    expect(trailRow(data!.runs[0]!).count).toBe("baza koje ne odgovaraju: 1");
+    expect(trailRow(data!.runs[1]!).count).toBe("—");
   });
 
-  it("neispravan odgovor je 'nedostupno', nikad prazan popis", () => {
-    expect(parseTools({})).toBeNull();
-    expect(parseTools({ tools: [{ id: "clear_cache", changesState: "yes", target: "none" }] })).toBeNull();
+  it("ime ili adresa uz pokretanje ne prolaze; u tragu je samo oznaka računa", () => {
+    const data = parseTools(list([run("cache_clear", { actorName: "Iva Izmišljena", email: "iva@example.invalid" })]));
+    expect(JSON.stringify(data)).not.toMatch(/Iva|example/);
+    expect(data?.runs[0]?.actorId).toBe("0b6d6f1e-3c1a-4f7e-9a51-2f4a7d3c9e10");
+  });
+
+  it("neispravan odgovor je 'nedostupno', nikad prazna stranica", () => {
+    expect(parseTools({ tools: [], runs: [] })).toBeNull();
+    expect(parseTools(list([], { tools: [{ tool: "drop_database", kind: "repair", available: true }] }))).toBeNull();
+    expect(parseTools(list([run("cache_clear", { actorId: "Iva" })]))).toBeNull();
+    expect(parseTools(list([run("cache_clear", { startedAt: "jučer" })]))).toBeNull();
+    expect(parseTools(list([], { tools: [...list().tools, list().tools[0]] }))).toBeNull();
     expect(readList({ status: 200, body: { tools: "all" } })).toEqual({ kind: "unavailable" });
     expect(readList({ status: 500, body: {} })).toEqual({ kind: "unavailable" });
     expect(readList({ status: 0 })).toEqual({ kind: "unavailable" });
@@ -23,47 +36,46 @@ describe("alati: popis", () => {
     expect(readList({ status: 403, body: {} })).toEqual({ kind: "forbidden" });
     expect(readList({ status: 404, body: {} })).toEqual({ kind: "not_offered" });
     expect(readList({ status: 501, body: {} })).toEqual({ kind: "not_offered" });
-    expect(readList({ status: 200, body: { tools: [] } })).toEqual({ kind: "ready", tools: [] });
+    expect(readList({ status: 200, body: list([]) })).toMatchObject({ kind: "ready", data: { runs: [] } });
   });
 
   it("dok ruta nije u izvatku ugovora, stranica ništa ne šalje i kaže da alati nisu ponuđeni", async () => {
     await expect(serverToolsSource.list()).resolves.toEqual({ kind: "not_offered" });
-    await expect(serverToolsSource.run("clear_cache", null)).resolves.toEqual({ kind: "refused", reason: "not_offered" });
+    await expect(serverToolsSource.run("cache_clear")).resolves.toEqual({ kind: "refused", reason: "not_offered" });
   });
 });
 
-describe("alati: radnja", () => {
-  const asked = { toolId: "restart_stuck_job" as const, targetId: JOB_ID };
-
-  it("potvrđena radnja nosi samo oznake i tehnički kod; ime ili adresa iz odgovora ne prolaze", () => {
-    const run = parseRun(runBody("restart_stuck_job", JOB_ID, { actorName: "Iva Izmišljena", email: "iva@example.invalid" }), asked);
-    expect(run).toEqual({ runId: "run-0001", toolId: "restart_stuck_job", targetId: JOB_ID, outcome: "done", code: null, startedAt: "2026-12-10T08:15:00Z", finishedAt: "2026-12-10T08:15:02Z", logEntryId: "log-7f3a" });
-    expect(JSON.stringify(run)).not.toMatch(/Iva|example/);
+describe("alati: pokretanje", () => {
+  it("tijelo pokretanja je točno potvrda", () => {
+    expect(RUN_BODY).toEqual({ confirm: true });
   });
 
-  it("odgovor o drugom alatu, drugom poslu ili bez upisa u dnevnik nije ova radnja", () => {
-    expect(parseRun(runBody("clear_cache", null), asked)).toBeNull();
-    expect(parseRun(runBody("restart_stuck_job", OTHER_JOB_ID), asked)).toBeNull();
-    expect(parseRun(runBody("restart_stuck_job", JOB_ID, { logEntryId: undefined }), asked)).toBeNull();
-    expect(parseRun(runBody("restart_stuck_job", JOB_ID, { outcome: "maybe" }), asked)).toBeNull();
-    // Free text in place of a code is refused, so no sentence of the server reaches the page.
-    expect(parseRun(runBody("restart_stuck_job", JOB_ID, { code: "Posao je pokrenula Iva" }), asked)).toBeNull();
-    expect(parseRun(runBody("restart_stuck_job", JOB_ID, { finishedAt: "jučer" }), asked)).toBeNull();
+  it("potvrđeno pokretanje nosi ishod, nalaz alata i oznaku; slobodni tekst ne prolazi", () => {
+    const data = parseRunAnswer(runAnswer("connection_check", { note: "Pokrenula Iva" }), "connection_check");
+    expect(data?.run.outcome).toBe("completed");
+    expect(resultRows(data!.result).map((row) => row.value)).toEqual(["odgovara", "ne odgovara", "nije podešena", "412 ms"]);
+    expect(JSON.stringify(data)).not.toMatch(/Iva/);
+    expect(resultRows(parseRunAnswer(runAnswer("cache_clear"), "cache_clear")!.result).map((row) => row.value)).toEqual(["ispražnjeno unosa: 4"]);
   });
 
-  it("tuđi posao je nepostojeći (404), a 5xx ili tišina nikad nisu 'izvršeno'", () => {
-    expect(readRun({ status: 404, body: {} }, asked)).toEqual({ kind: "refused", reason: "not_found" });
-    expect(readRun({ status: 403, body: {} }, asked)).toEqual({ kind: "refused", reason: "forbidden" });
-    expect(readRun({ status: 409, body: {} }, asked)).toEqual({ kind: "refused", reason: "busy" });
-    expect(readRun({ status: 422, body: {} }, asked)).toEqual({ kind: "refused", reason: "invalid_target" });
-    expect(readRun({ status: 500, body: runBody("restart_stuck_job", JOB_ID) }, asked)).toEqual({ kind: "unconfirmed" });
-    expect(readRun({ status: 0 }, asked)).toEqual({ kind: "unconfirmed" });
-    expect(readRun({ status: 200, body: runBody("restart_stuck_job", JOB_ID) }, asked)).toMatchObject({ kind: "confirmed", run: { logEntryId: "log-7f3a" } });
+  it("odgovor o drugom alatu, nezavršeno pokretanje ili nepoznata baza nisu ova radnja", () => {
+    expect(parseRunAnswer(runAnswer("cache_clear"), "connection_check")).toBeNull();
+    expect(parseRunAnswer({ run: run("connection_check"), result: result("cache_clear") }, "connection_check")).toBeNull();
+    expect(parseRunAnswer({ run: run("cache_clear", { outcome: null, finishedAt: null }), result: result("cache_clear") }, "cache_clear")).toBeNull();
+    const odd = { ...result("connection_check"), checks: [{ component: "db.internal", state: "ok" }, { component: "logs_database", state: "ok" }, { component: "legal_database", state: "ok" }] };
+    expect(parseRunAnswer({ run: run("connection_check"), result: odd }, "connection_check")).toBeNull();
+    expect(parseRunAnswer({ run: run("connection_check"), result: { ...result("connection_check"), latencyMs: -1 } }, "connection_check")).toBeNull();
   });
 
-  it("oznaka posla: samo UUID, bez razmaka i velikih slova; sve ostalo se odbija prije zahtjeva", () => {
-    expect(jobIdOf(`  ${JOB_ID.toUpperCase()} `)).toBe(JOB_ID);
-    for (const bad of ["", "123", `${JOB_ID}x`, "3f2b9c1e-0a4d-4e7b-9c55", "../../etc", `${JOB_ID};drop`]) expect(jobIdOf(bad)).toBeNull();
+  it("odbijanja po ugovoru, a 5xx bez upisa ili tišina nikad nisu 'izvršeno'", () => {
+    expect(readRun({ status: 403, body: {} }, "cache_clear")).toEqual({ kind: "refused", reason: "forbidden" });
+    expect(readRun({ status: 404, body: {} }, "cache_clear")).toEqual({ kind: "refused", reason: "not_found" });
+    expect(readRun({ status: 409, body: {} }, "stuck_job_restart")).toEqual({ kind: "refused", reason: "not_runnable" });
+    expect(readRun({ status: 429, body: {} }, "cache_clear")).toEqual({ kind: "refused", reason: "too_many" });
+    expect(readRun({ status: 503, body: {} }, "cache_clear")).toEqual({ kind: "refused", reason: "failed" });
+    expect(readRun({ status: 500, body: runAnswer("cache_clear") }, "cache_clear")).toEqual({ kind: "unconfirmed" });
+    expect(readRun({ status: 0 }, "cache_clear")).toEqual({ kind: "unconfirmed" });
+    expect(readRun({ status: 200, body: runAnswer("cache_clear") }, "cache_clear")).toMatchObject({ kind: "confirmed", data: { run: { outcome: "completed" } } });
   });
 });
 

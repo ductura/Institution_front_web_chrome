@@ -1,22 +1,31 @@
 import { formatDateTime } from "@ductura/ui";
 
-import type { ToolRun } from "./contract";
+import type { ToolResult, ToolRun } from "./contract";
 import { toolsMessages as t } from "./messages.hr";
 
 export type ResultRow = { readonly id: string; readonly label: string; readonly value: string };
 
-/** The confirmed run as label and value pairs: the outcome, its code, the times and the IDs; no person, no free text. */
-export function resultRows(run: ToolRun): ResultRow[] {
-  const rows: ResultRow[] = [
-    { id: "outcome", label: t.outcome, value: t.outcomes[run.outcome] },
-    { id: "code", label: t.code, value: run.code ?? t.noCode },
-  ];
-  if (run.targetId !== null) rows.push({ id: "target", label: t.target, value: run.targetId });
-  rows.push(
-    { id: "started", label: t.started, value: formatDateTime(run.startedAt, "hr") },
-    { id: "finished", label: t.finished, value: formatDateTime(run.finishedAt, "hr") },
-    { id: "runId", label: t.runId, value: run.runId },
-    { id: "logEntry", label: t.logEntry, value: run.logEntryId },
-  );
-  return rows;
+/** What the tool found or did, as label and value pairs; numbers and states only, no person, no free text. */
+export function resultRows(result: ToolResult): ResultRow[] {
+  if (result.tool === "connection_check") {
+    return [
+      ...result.checks.map((check) => ({ id: check.component, label: t.components[check.component], value: t.states[check.state] })),
+      { id: "latency", label: t.latency, value: t.milliseconds(result.latencyMs) },
+    ];
+  }
+  return result.cleared.map((entry) => ({ id: entry.cache, label: t.caches[entry.cache], value: t.entries(entry.entries) }));
+}
+
+/** One run of the trail in words: a run without an outcome is "not finished", never done. */
+export type TrailRow = { readonly id: string; readonly started: string; readonly tool: string; readonly actor: string; readonly outcome: string; readonly count: string };
+
+export function trailRow(run: ToolRun): TrailRow {
+  return {
+    id: run.runId,
+    started: formatDateTime(run.startedAt, "hr"),
+    tool: t.tools[run.tool].name,
+    actor: run.actorId,
+    outcome: run.outcome === null ? t.outcomes.open : t.outcomes[run.outcome],
+    count: run.resultCount === null ? t.noCount : t.countOf[run.tool](run.resultCount),
+  };
 }

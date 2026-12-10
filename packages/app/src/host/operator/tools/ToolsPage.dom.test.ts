@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-// MI-ALATI-WEB as it runs in the browser: react-dom/client over an invented source of answers.
+// MI-ALATI-WEB as it runs in the browser: react-dom/client over an invented source of answers
+// (the shape of Institution_server#1380, network-tools-v1).
 import axe from "axe-core";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -8,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { OPERATOR_TOOLS, PAGES, type Page } from "../../../routes";
 import { HostContext } from "../../context";
 import type { ToolId } from "./contract";
-import { JOB_ID, runBody, TOOL_LIST } from "./fixtures";
+import { list, OLD_RUN, run, runAnswer, RUN_ID } from "./fixtures";
 import { toolsMessages as t } from "./messages.hr";
 import { readList, readRun, type Answer, type ToolsSource } from "./read";
 import ToolsPage from "./ToolsPage";
@@ -21,14 +22,15 @@ let root: Root | null = null;
 let host: HTMLElement | null = null;
 const settle = () => act(async () => { await new Promise((done) => setTimeout(done, 0)); });
 
-/** A source over raw answers, read exactly as the server's will be (readList, readRun); records every run asked. */
-function source(list: Answer, run: (toolId: ToolId, targetId: string | null) => Answer) {
-  const runs: { toolId: ToolId; targetId: string | null }[] = [];
+/** A source over raw answers, read exactly as the server's will be (readList, readRun); records every list read and run. */
+function source(lists: () => Answer, runAnswerOf: (tool: ToolId) => Answer) {
+  const runs: ToolId[] = [];
+  let reads = 0;
   const value: ToolsSource = {
-    list: async () => readList(list),
-    run: async (toolId, targetId) => { runs.push({ toolId, targetId }); return readRun(run(toolId, targetId), { toolId, targetId }); },
+    list: async () => { reads += 1; return readList(lists()); },
+    run: async (tool) => { runs.push(tool); return readRun(runAnswerOf(tool), tool); },
   };
-  return { value, runs };
+  return { value, runs, reads: () => reads };
 }
 
 async function mount(role: "admin" | null, tools?: ToolsSource) {
@@ -54,14 +56,12 @@ const button = (label: string) => [...host!.querySelectorAll("button")].find((b)
 const click = async (label: string) => { await act(async () => { button(label)!.click(); }); await settle(); };
 const dialog = () => host!.querySelector("dialog[open]");
 /** The dialog's own button (its text also holds the hidden busy label). */
-const dialogButton = (label: string) => [...dialog()!.querySelectorAll("button")].find((b) => b.textContent?.startsWith(label))!;
-const type = async (value: string) => {
-  const input = host!.querySelector("input")!;
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+const confirmIn = async (label: string) => {
+  const target = [...dialog()!.querySelectorAll("button")].find((b) => b.textContent?.startsWith(label))!;
+  await act(async () => { target.click(); });
+  await settle();
 };
+const trailRows = () => host!.querySelectorAll("tbody tr").length;
 const audit = async () => {
   const r = await axe.run(host!, { rules: { region: { enabled: false }, "color-contrast": { enabled: false } } });
   expect(r.violations.map((v) => v.id)).toEqual([]);
@@ -78,12 +78,22 @@ describe("Alati za dijagnostiku i popravak", () => {
     await audit();
   });
 
-  it("prije radnje traži potvrdu; odustajanje ne pokreće ništa", async () => {
-    const tools = source({ status: 200, body: TOOL_LIST }, (id, target) => ({ status: 200, body: runBody(id, target) }));
-    await mount(null, tools.value);
+  it("pokazuje katalog i trag; alat koji poslužitelj ne može pokrenuti nema gumb", async () => {
+    await mount(null, source(() => ({ status: 200, body: list() }), () => ({ status: 0 })).value);
     expect(text()).toContain(t.tools.connection_check.name);
-    expect(text()).toContain(t.readOnly);
-    await click(t.tools.clear_cache.run);
+    expect(text()).toContain(t.kinds.diagnostic);
+    expect(button(t.tools.stuck_job_restart.run)).toBeUndefined();
+    expect(text()).toContain(t.notRunnable);
+    expect(trailRows()).toBe(1);
+    expect(text()).toContain(t.outcomes.open);
+    expect(text()).toContain(OLD_RUN.actorId);
+    await audit();
+  });
+
+  it("prije radnje traži potvrdu; odustajanje ne pokreće ništa", async () => {
+    const tools = source(() => ({ status: 200, body: list() }), (tool) => ({ status: 200, body: runAnswer(tool as "cache_clear") }));
+    await mount(null, tools.value);
+    await click(t.tools.cache_clear.run);
     expect(dialog()?.textContent).toContain(t.confirmLog);
     expect(dialog()?.textContent).toContain(t.confirmChanges);
     await audit();
@@ -92,77 +102,62 @@ describe("Alati za dijagnostiku i popravak", () => {
     expect(tools.runs).toEqual([]);
   });
 
-  it("potvrđena radnja pokazuje ishod, oznaku radnje i upis u dnevnik; ime iz odgovora se ne prikazuje", async () => {
-    const tools = source({ status: 200, body: TOOL_LIST }, (id, target) => ({ status: 200, body: runBody(id, target, { actorName: "Iva Izmišljena" }) }));
+  it("potvrđena radnja pokazuje nalaz i oznaku, a trag se ponovno čita; ime iz odgovora se ne prikazuje", async () => {
+    let runs: unknown[] = [OLD_RUN];
+    const tools = source(() => ({ status: 200, body: list(runs) }), () => {
+      runs = [run("connection_check"), OLD_RUN];
+      return { status: 200, body: runAnswer("connection_check", { actorName: "Iva Izmišljena" }) };
+    });
     await mount(null, tools.value);
     await click(t.tools.connection_check.run);
-    const confirm = dialogButton(t.tools.connection_check.run);
-    await act(async () => { confirm.click(); });
-    await settle();
-    expect(tools.runs).toEqual([{ toolId: "connection_check", targetId: null }]);
+    await confirmIn(t.tools.connection_check.run);
+    expect(tools.runs).toEqual(["connection_check"]);
     expect(dialog()).toBeNull();
     const result = host!.querySelector('[data-e2="tool-result"]')!;
-    expect(result.getAttribute("data-outcome")).toBe("done");
-    expect(result.textContent).toContain("all_reachable");
-    expect(result.textContent).toContain("run-0001");
-    expect(result.textContent).toContain("log-7f3a");
+    expect(result.getAttribute("data-outcome")).toBe("completed");
+    expect(result.textContent).toContain("ne odgovara");
+    expect(result.textContent).toContain("412 ms");
+    expect(result.textContent).toContain(RUN_ID);
+    expect(tools.reads()).toBe(2);
+    expect(trailRows()).toBe(2);
     expect(text()).not.toContain("Iva");
-    // The network engineer gets the entry's ID, not a link to the administrator's log.
-    expect(result.querySelector("a")).toBeNull();
     await audit();
   });
 
-  it("administrator ustanove dobiva i poveznicu na dnevnik radnji", async () => {
-    const tools = source({ status: 200, body: TOOL_LIST }, (id, target) => ({ status: 200, body: runBody(id, target) }));
-    await mount("admin", tools.value);
-    await click(t.tools.connection_check.run);
-    const confirm = dialogButton(t.tools.connection_check.run);
-    await act(async () => { confirm.click(); });
-    await settle();
-    expect(host!.querySelector('[data-e2="tool-result"] a')?.getAttribute("href")).toBe("/aplikacija/ustanova/dnevnik-radnji");
+  it("administrator ustanove vidi iste alate i trag", async () => {
+    await mount("admin", source(() => ({ status: 200, body: list() }), () => ({ status: 0 })).value);
+    expect(button(t.tools.connection_check.run)).toBeDefined();
+    expect(trailRows()).toBe(1);
   });
 
-  it("neispravna oznaka posla se odbija prije potvrde; ispravna ide u potvrdu i u zahtjev", async () => {
-    const tools = source({ status: 200, body: TOOL_LIST }, (id, target) => ({ status: 200, body: runBody(id, target) }));
+  it("neuspio alat (503) je u tragu, a nepotvrđena radnja (500) i previše pokretanja (429) ne prikazuju se kao izvršeni", async () => {
+    let status = 503;
+    const tools = source(() => ({ status: 200, body: list() }), (tool) => ({ status, body: runAnswer(tool as "cache_clear") }));
     await mount(null, tools.value);
-    await click(t.tools.restart_stuck_job.run);
-    expect(dialog()).toBeNull();
-    expect(text()).toContain(t.jobIdInvalid);
-    await type("../../etc");
-    await click(t.tools.restart_stuck_job.run);
-    expect(dialog()).toBeNull();
-    await type(JOB_ID.toUpperCase());
-    await click(t.tools.restart_stuck_job.run);
-    expect(dialog()?.textContent).toContain(t.confirmTarget(JOB_ID));
-    const confirm = dialogButton(t.tools.restart_stuck_job.run);
-    await act(async () => { confirm.click(); });
-    await settle();
-    expect(tools.runs).toEqual([{ toolId: "restart_stuck_job", targetId: JOB_ID }]);
-  });
-
-  it("tuđi ili nepostojeći posao (404) i nepotvrđena radnja (500) ne prikazuju se kao izvršeni", async () => {
-    let status = 404;
-    const tools = source({ status: 200, body: TOOL_LIST }, (id, target) => ({ status, body: runBody(id, target) }));
-    await mount(null, tools.value);
-    await type(JOB_ID);
-    await click(t.tools.restart_stuck_job.run);
-    const confirm = () => dialogButton(t.tools.restart_stuck_job.run);
-    await act(async () => { confirm().click(); });
-    await settle();
-    expect(dialog()?.textContent).toContain(t.refused.not_found);
+    await click(t.tools.cache_clear.run);
+    await confirmIn(t.tools.cache_clear.run);
+    expect(dialog()?.textContent).toContain(t.refused.failed);
+    expect(tools.reads()).toBe(2);
+    status = 429;
+    await confirmIn(t.tools.cache_clear.run);
+    expect(dialog()?.textContent).toContain(t.refused.too_many);
     status = 500;
-    await act(async () => { confirm().click(); });
-    await settle();
+    await confirmIn(t.tools.cache_clear.run);
     expect(dialog()?.textContent).toContain(t.unconfirmed);
     expect(host!.querySelector('[data-e2="tool-result"]')).toBeNull();
+    expect(tools.reads()).toBe(2);
   });
 
   it("greška popisa nudi ponovni pokušaj, a 403 kaže da račun nema pravo", async () => {
-    await mount(null, source({ status: 500, body: {} }, () => ({ status: 0 })).value);
+    let status = 500;
+    const tools = source(() => (status === 200 ? { status, body: list() } : { status, body: {} }), () => ({ status: 0 }));
+    await mount(null, tools.value);
     expect(text()).toContain(t.unavailable);
-    expect(button(t.retry)).toBeDefined();
+    status = 200;
+    await click(t.retry);
+    expect(button(t.tools.connection_check.run)).toBeDefined();
     act(() => root?.unmount()); host?.remove();
-    await mount(null, source({ status: 403, body: {} }, () => ({ status: 0 })).value);
+    await mount(null, source(() => ({ status: 403, body: {} }), () => ({ status: 0 })).value);
     expect(text()).toContain(t.forbidden);
     expect(button(t.retry)).toBeUndefined();
   });

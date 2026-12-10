@@ -1,45 +1,43 @@
 "use client";
 
-import { ActionRow, Button, Card, Dialog, KeyValueList, Notice, PageFrame, TextField } from "@ductura/ui";
-import { useEffect, useState } from "react";
+import { ActionRow, Button, Card, DataTable, Dialog, KeyValueList, Notice, PageFrame, type DataTableColumn } from "@ductura/ui";
+import { useCallback, useEffect, useState } from "react";
 
-import { appHref } from "@/components/index";
 import { useHost } from "../../context";
 import pageStyles from "../operator-page.module.css";
-import { ACTION_LOG } from "../paths";
-import { jobIdOf, type ToolEntry, type ToolId, type ToolRun } from "./contract";
+import type { RunData, ToolEntry, ToolId } from "./contract";
 import { toolsMessages as t } from "./messages.hr";
 import { serverToolsSource, type ToolsSource, type ToolsState } from "./read";
-import { resultRows } from "./view";
+import { resultRows, trailRow, type TrailRow } from "./view";
 
-type Pending = { readonly tool: ToolEntry; readonly targetId: string | null };
+const trailColumns: DataTableColumn<TrailRow>[] = [
+  { id: "started", header: t.columns.started, cell: (row) => row.started, rowHeader: true },
+  { id: "tool", header: t.columns.tool, cell: (row) => row.tool },
+  { id: "outcome", header: t.columns.outcome, cell: (row) => row.outcome },
+  { id: "count", header: t.columns.count, cell: (row) => row.count },
+  { id: "actor", header: t.columns.actor, cell: (row) => row.actor },
+  { id: "runId", header: t.columns.runId, cell: (row) => row.id },
+];
 
-/** One tool: what it does, whether it changes anything, its job field when it needs one, its button and its last result. */
-function ToolCard({ tool, result, onAsk, logHref }: { tool: ToolEntry; result: ToolRun | undefined; onAsk: (pending: Pending) => void; logHref: string | null }) {
-  const text = t.tools[tool.id];
-  const [jobId, setJobId] = useState("");
-  const [invalid, setInvalid] = useState(false);
-  const ask = () => {
-    if (tool.target === "none") return onAsk({ tool, targetId: null });
-    const target = jobIdOf(jobId);
-    setInvalid(target === null);
-    if (target !== null) onAsk({ tool, targetId: target });
-  };
+/** One tool: what it does, whether it changes anything, its button (or why it cannot run) and its last confirmed result. */
+function ToolCard({ tool, result, onAsk }: { tool: ToolEntry; result: RunData | undefined; onAsk: (tool: ToolEntry) => void }) {
+  const text = t.tools[tool.tool];
   return (
     <Card title={text.name} level={2}>
       <p>{text.what}</p>
-      <p>{tool.changesState ? t.changesState : t.readOnly}</p>
-      {tool.target === "job" && (
-        <TextField label={t.jobId} hint={t.jobIdHint} value={jobId} invalid={invalid} error={invalid ? t.jobIdInvalid : undefined}
-          onChange={(event) => { setJobId(event.target.value); setInvalid(false); }} autoComplete="off" spellCheck={false} />
-      )}
-      <ActionRow><Button tone={tool.changesState ? "primary" : "secondary"} onClick={ask}>{text.run}</Button></ActionRow>
+      <p>{t.kinds[tool.kind]}</p>
+      {tool.available
+        ? <ActionRow><Button tone={tool.kind === "repair" ? "primary" : "secondary"} onClick={() => onAsk(tool)}>{text.run}</Button></ActionRow>
+        : <p>{t.notRunnable}</p>}
       <div role="status" aria-live="polite">
         {result !== undefined && (
-          <section aria-label={`${t.resultTitle}: ${text.name}`} data-e2="tool-result" data-outcome={result.outcome}>
+          <section aria-label={`${t.resultTitle}: ${text.name}`} data-e2="tool-result" data-outcome={result.run.outcome ?? undefined}>
             <h3>{t.resultTitle}</h3>
-            <KeyValueList items={resultRows(result)} />
-            {logHref !== null && <p><a href={logHref}>{t.openLog}</a></p>}
+            <KeyValueList items={[
+              { id: "outcome", label: t.columns.outcome, value: result.run.outcome === null ? t.outcomes.open : t.outcomes[result.run.outcome] },
+              ...resultRows(result.result),
+              { id: "runId", label: t.columns.runId, value: result.run.runId },
+            ]} />
           </section>
         )}
       </div>
@@ -48,18 +46,18 @@ function ToolCard({ tool, result, onAsk, logHref }: { tool: ToolEntry; result: T
 }
 
 /**
- * MI-ALATI-WEB: the network engineer's (and the faculty administrator's) audited tools. States: loading, not
- * offered, refused, unavailable with a retry, the tools. A run waits for the confirmation in a dialog, then for
- * the server; only a run the server confirmed is shown, with its entry in the log of actions.
+ * MI-ALATI-WEB: the network engineer's (and the faculty administrator's) audited tools and their trail. States:
+ * loading, not offered, refused, unavailable with a retry, the tools. A run waits for the confirmation in a
+ * dialog, then for the server; only a finished run the server confirmed is shown, and the trail is read again.
  */
 export default function ToolsPage({ source = serverToolsSource }: { source?: ToolsSource }) {
-  const { base, role } = useHost();
+  const { role } = useHost();
   const [view, setView] = useState<ToolsState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
-  const [pending, setPending] = useState<Pending | null>(null);
+  const [pending, setPending] = useState<ToolEntry | null>(null);
   const [running, setRunning] = useState(false);
   const [runError, setRunError] = useState<string | undefined>(undefined);
-  const [results, setResults] = useState<Partial<Record<ToolId, ToolRun>>>({});
+  const [results, setResults] = useState<Partial<Record<ToolId, RunData>>>({});
 
   useEffect(() => {
     let active = true;
@@ -67,23 +65,28 @@ export default function ToolsPage({ source = serverToolsSource }: { source?: Too
     return () => { active = false; };
   }, [source, attempt]);
 
+  // After a run the trail is read again in place; a failed re-read keeps what is shown.
+  const refreshTrail = useCallback(() => {
+    void source.list().then((result) => { if (result.kind === "ready") setView(result); }, () => undefined);
+  }, [source]);
+
   const retry = () => { setView({ kind: "loading" }); setAttempt((n) => n + 1); };
   const close = () => { if (!running) { setPending(null); setRunError(undefined); } };
   const confirm = async () => {
     if (pending === null || running) return;
     setRunning(true);
     setRunError(undefined);
-    const answer = await source.run(pending.tool.id, pending.targetId).catch(() => ({ kind: "unconfirmed" as const }));
+    const answer = await source.run(pending.tool).catch(() => ({ kind: "unconfirmed" as const }));
     setRunning(false);
     if (answer.kind === "confirmed") {
-      setResults((all) => ({ ...all, [answer.run.toolId]: answer.run }));
+      setResults((all) => ({ ...all, [answer.data.run.tool]: answer.data }));
       setPending(null);
-      return;
+    } else {
+      setRunError(answer.kind === "refused" ? t.refused[answer.reason] : t.unconfirmed);
     }
-    setRunError(answer.kind === "refused" ? t.refused[answer.reason] : t.unconfirmed);
+    // A confirmed run and a failed one (503) are both in the server's trail.
+    if (answer.kind === "confirmed" || (answer.kind === "refused" && answer.reason === "failed")) refreshTrail();
   };
-  // The log of actions is the faculty administrator's page; the network engineer gets the entry's ID only.
-  const logHref = role === "admin" ? appHref(base, ACTION_LOG) : null;
 
   return (
     <section className={`page ${pageStyles.frame}`} data-role={role ?? undefined} data-e2="operator-tools">
@@ -97,22 +100,28 @@ export default function ToolsPage({ source = serverToolsSource }: { source?: Too
             <Button onClick={retry}>{t.retry}</Button>
           </>
         )}
-        {view.kind === "ready" && view.tools.length === 0 && <Card title={t.listTitle} level={2} empty={t.empty} />}
-        {view.kind === "ready" && view.tools.map((tool) => (
-          <ToolCard key={tool.id} tool={tool} result={results[tool.id]} onAsk={(next) => { setRunError(undefined); setPending(next); }} logHref={logHref} />
-        ))}
+        {view.kind === "ready" && (
+          <>
+            {view.data.tools.map((tool) => (
+              <ToolCard key={tool.tool} tool={tool} result={results[tool.tool]} onAsk={(next) => { setRunError(undefined); setPending(next); }} />
+            ))}
+            <Card title={t.trailTitle} level={2}>
+              <DataTable caption={t.trailTable} columns={trailColumns} rows={view.data.runs.map(trailRow)} rowKey={(row) => row.id} empty={t.trailEmpty} />
+              {view.data.truncated && <p>{t.trailTruncated}</p>}
+            </Card>
+          </>
+        )}
       </PageFrame>
       {pending !== null && (
-        <Dialog open title={t.confirmTitle(t.tools[pending.tool.id].name)} onClose={close} dismissible={!running} error={runError}
+        <Dialog open title={t.confirmTitle(t.tools[pending.tool].name)} onClose={close} dismissible={!running} error={runError}
           actions={(
             <>
               <Button tone="quiet" onClick={close} disabled={running}>{t.cancel}</Button>
-              <Button tone="primary" onClick={() => { void confirm(); }} busy={running} busyLabel={t.running}>{t.tools[pending.tool.id].run}</Button>
+              <Button tone="primary" onClick={() => { void confirm(); }} busy={running} busyLabel={t.running}>{t.tools[pending.tool].run}</Button>
             </>
           )}>
-          <p>{t.tools[pending.tool.id].what}</p>
-          {pending.targetId !== null && <p>{t.confirmTarget(pending.targetId)}</p>}
-          {pending.tool.changesState && <p>{t.confirmChanges}</p>}
+          <p>{t.tools[pending.tool].what}</p>
+          {pending.kind === "repair" && <p>{t.confirmChanges}</p>}
           <p>{t.confirmLog}</p>
         </Dialog>
       )}

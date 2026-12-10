@@ -30,7 +30,7 @@ for (const roles of [["network_engineer"], ["institution_admin"]]) {
     await page.goto("/aplikacija/operater/alati");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Alati za dijagnostiku i popravak");
     await expect(page.getByText(NOT_OFFERED)).toBeVisible();
-    expect(seen.filter((call) => /operator\/tools/.test(call))).toEqual([]);
+    expect(seen.filter((call) => /network-tools/.test(call))).toEqual([]);
     expect(await serious(page)).toEqual([]);
   });
 }
