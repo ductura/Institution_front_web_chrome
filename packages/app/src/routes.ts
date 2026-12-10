@@ -33,8 +33,9 @@ import { interviewMessages as studentInterviewText } from "./host/student/interv
 import { facultySettingsMessages } from "./host/admin/faculty-settings/messages.hr";
 import { myRightsMessages } from "./host/public/my-rights/messages.hr";
 import { pilotMetricsMessages } from "./host/operator/pilot-metrics/messages.hr";
-import { LIVE_SESSIONS, movedFromOperator, OPERATOR_TOOLS, PROBLEM_REPORTS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH } from "./host/operator/paths";
+import { LIVE_SESSIONS, movedFromOperator, OPERATOR_GUIDE, OPERATOR_TOOLS, PROBLEM_REPORTS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH } from "./host/operator/paths";
 import { toolsMessages } from "./host/operator/tools/messages.hr";
+import { guideMessages } from "./host/operator/guide/messages.hr";
 import { liveSessionsMessages } from "./host/operator/sessions-live/messages.hr";
 import { healthMessages } from "./host/operator/health/messages.hr";
 import { eventsMessages } from "./host/operator/events/messages.hr";
@@ -127,7 +128,7 @@ export type Page = {
 
 /** NF-7 OA-1: the operator's own page, the pilot's aggregate measures; the operator's home. */
 export const OPERATOR_HOME = "/operater/mjerila-pilota";
-export { ACTION_LOG, INSTITUTION_BRANDING, LIVE_SESSIONS, MOVED_FROM_OPERATOR, OPERATOR_TOOLS, PROBLEM_REPORTS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH } from "./host/operator/paths";
+export { ACTION_LOG, INSTITUTION_BRANDING, LIVE_SESSIONS, MOVED_FROM_OPERATOR, OPERATOR_GUIDE, OPERATOR_TOOLS, PROBLEM_REPORTS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH } from "./host/operator/paths";
 /** M1.8: where a refused page leads, with the refusal ("Nemate ovlasti za ovaj prikaz"). */
 export const NO_ACCESS = "/nema-ovlasti?kind=denied";
 /** WEB-OPERATER-POCETNA: the operator's pages have no index of their own; this path forwards to the first one the account may open. */
@@ -263,6 +264,8 @@ export const PAGES: readonly Page[] = [
   { path: LIVE_SESSIONS, label: liveSessionsMessages.title, kind: "pending", roles: [], accounts: ["network_engineer", "institution_admin"], current: LIVE_SESSIONS },
   // MI-ALATI-WEB: the audited tools; the faculty's administrator has all the network engineer has (Daniel 10. 12.), the server decides each run.
   { path: OPERATOR_TOOLS, label: toolsMessages.title, kind: "pending", roles: [], accounts: ["network_engineer", "institution_admin"], current: OPERATOR_TOOLS },
+  // MI-UPUTE: the network engineer's handbook, static text.
+  { path: OPERATOR_GUIDE, label: guideMessages.title, kind: "pending", roles: [], accounts: ["network_engineer", "institution_admin"], current: OPERATOR_GUIDE },
   // DAN-1520: the public home page after the owner's concept; public, it is the way in.
   { path: "/naslovnica", label: workText.landing.header.home, kind: "pending", roles: [], public: true },
   { path: "/stanje", label: t.statusPage.pageTitle, kind: "pending", roles: [], public: true },

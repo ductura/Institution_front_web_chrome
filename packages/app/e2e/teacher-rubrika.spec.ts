@@ -4,6 +4,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "./fixtures/test";
 import { skipGuide } from "./fixtures/guide";
+import { openWorkFolds } from "./fixtures/folds";
 import type * as ContractVectors from "../../../src/client/migration-contract-vectors.generated.json";
 
 import type { TeacherCourse } from "../../../src/components/teacher/teacher-courses-read";
@@ -169,6 +170,7 @@ test("the teacher marks levels on a work, without a number, sum or order", async
     response.request().method() === "GET" && new URL(response.url()).pathname === definitionPath && response.status() === 404);
   await page.goto(`/aplikacija/nastavnik/rad/${DOCUMENT}`);
   await ordinaryWork;
+  await openWorkFolds(page);
   await expect(page.getByRole("region", { name: "Objava povratne informacije za vježbu" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Kriteriji ocjenjivanja" })).toBeVisible();
   await expect(page.getByText("Tema rada").first()).toBeVisible();

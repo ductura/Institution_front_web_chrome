@@ -222,9 +222,9 @@ export function ProcessSummaryView({ summary, details }: ProcessSummaryViewProps
         ? h("p", { className: styles.empty }, `${t.pastes.noneListed} `, threshold(listedAbove))
         : list(
             pastes.listed.map((paste) => [
-              `${minuteSpanText(paste.at)} · ${t.pastes.size}: ${count(paste.characters, t.units.characters)} `,
+              `${minuteSpanText(paste.at)}, ${t.pastes.size}: ${count(paste.characters, t.units.characters)} `,
               threshold(listedAbove),
-              ` · ${t.pastes.origins[paste.origin]} `,
+              `, ${t.pastes.origins[paste.origin]} `,
               evidenceKind(pastes.evidenceKind),
             ]),
             "paste",
@@ -245,7 +245,7 @@ export function ProcessSummaryView({ summary, details }: ProcessSummaryViewProps
       transfers.length === 0
         ? h("p", { className: styles.empty }, overview.assistant.none)
         : list(transfers.map((at) => [
-            `${overview.assistant.transfer} · ${minuteSpanText(at)} `,
+            `${overview.assistant.transfer}, ${minuteSpanText(at)} `,
             evidenceKind("observed"),
           ])),
     ),

@@ -39,9 +39,12 @@ function Count({ n }: { n: number }) {
   return <b ref={ref}>{n}</b>;
 }
 
-export default function ProcessTimeline({ documentId, summary, replayHref }: {
+export default function ProcessTimeline({ documentId, summary, replayHref, summaryHref = null }: {
   documentId: string; summary: SummaryOutcome | null; replayHref: string | null;
+  /** Daniel 9. 12.: on the live work page only the figures and the share, with a link to the whole summary there. */
+  summaryHref?: string | null;
 }) {
+  const compact = summaryHref !== null;
   const [composition, setComposition] = useState<OriginComposition | null>(SAMPLE_ON ? sampleComposition : null);
   const [chosen, setChosen] = useState<number | null>(null);
   // Null while the rhythm is off for the work or cannot be read: then neither pauses nor rhythm are shown.
@@ -71,10 +74,11 @@ export default function ProcessTimeline({ documentId, summary, replayHref }: {
   const step = (by: number) => current !== null && setChosen(Math.max(0, Math.min(rows.length - 1, current + by)));
 
   return (
-    <section className={`panel ${styles.timeline}`} aria-labelledby="kako-je-nastao">
+    <section className={`panel ${styles.timeline}${compact ? ` ${styles.compact}` : ""}`} aria-labelledby="kako-je-nastao">
       <header className={styles.head}>
         <h2 id="kako-je-nastao">{text.timeline}</h2>
         {SAMPLE_ON && <p className={styles.sample}>{text.timelineSample}</p>}
+        {compact && <a href={summaryHref}>{text.timelineMore}</a>}
       </header>
       {sum === null ? <p className={styles.muted}>{text.timelineEmpty}</p> : <>
         {/* One board in three rows (Daniel 5. 12., example 5): the figures, the curve, then the session beside the share. */}
@@ -86,9 +90,9 @@ export default function ProcessTimeline({ documentId, summary, replayHref }: {
           <div><dt>{text.statDays(sum.days)}</dt><dd><Count n={sum.days} /></dd></div>
           {sum.perMinute !== null && <div><dt>{text.statSpeed}</dt><dd><Count n={sum.perMinute} /></dd></div>}
         </dl>
-        {curve !== null && <div className={styles.plot}><WorkCurve curve={curve} rows={rows} chosen={current} onChoose={setChosen} replayHref={replayHref} /></div>}
+        {!compact && curve !== null && <div className={styles.plot}><WorkCurve curve={curve} rows={rows} chosen={current} onChoose={setChosen} replayHref={replayHref} /></div>}
         <div className={styles.pair}>
-          {open !== null && (
+          {!compact && open !== null && (
             <section className={styles.detail} aria-labelledby="odabrana-sesija">
               <header className={styles.detailHead}>
                 {/* Announced when the arrows or the curve choose another session. */}
@@ -127,7 +131,7 @@ export default function ProcessTimeline({ documentId, summary, replayHref }: {
           )}
           {composition !== null && shares.length > 0 && (
             <section className={styles.share} aria-labelledby="udio-rada">
-              <h3 id="udio-rada">{text.shareTitle}</h3>
+              <h3 id="udio-rada" className={compact ? "visually-hidden" : undefined}>{text.shareTitle}</h3>
               {typed !== null && typed.codePoints > 0 && <p className={styles.big}><b>{percentText(typed)}</b><span>{text.typedIn}</span></p>}
               <svg className={styles.shareBar} viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true" focusable="false">
                 {shareSegments(composition).map((s) => <rect key={s.kind} data-kind={s.kind} x={s.from} y={0} width={s.width} height={4} />)}
