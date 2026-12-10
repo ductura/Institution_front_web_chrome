@@ -39,6 +39,8 @@ const t = messagesHr.replay;
 const sw = messagesHr.workspace;
 /** Each session's region colour, in turn (as GarageBand's regions); none is the marks' amber, blue or red. */
 const LANE_HUES = ["#6f9f86", "#8b7fd0", "#4a9db0", "#b07a9c"];
+/** The letters a mark is shown on in the key: a type specimen, not a word (hidden from assistive technology). */
+const LEGEND_SAMPLE = "Abc";
 type Player = Extract<ReplayPlayer, { ok: true }>;
 
 function Text({ nodes, touched, edits, origins, pasteNow, sources }: {
@@ -123,7 +125,9 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
       const first = Number(line.dataset.first);
       const last = Number(line.dataset.last);
       const here = line.querySelector<HTMLElement>("[data-here]");
-      let left = n < first ? 0 : n > last || here === null ? line.scrollWidth : here.offsetLeft - line.clientWidth * 0.6;
+      // Where the playhead is in the line's own words, whatever the line is laid out against.
+      const at = here === null ? 0 : here.getBoundingClientRect().left - line.getBoundingClientRect().left + line.scrollLeft;
+      let left = n < first ? 0 : n > last || here === null ? line.scrollWidth : at - line.clientWidth * 0.6;
       left = Math.max(0, Math.min(left, line.scrollWidth - line.clientWidth));
       if (typeof line.scrollTo === "function") line.scrollTo({ left, behavior: smooth ? "smooth" : "auto" });
       else line.scrollLeft = left;
@@ -333,35 +337,50 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
         const words = gapWords(g.gap, g.beforeIndex);
         return <div key={`${g.gap}-${g.beforeIndex}`} className={replayStyles.gap} role="note"><strong>{t.gapTitle}</strong><span>{words.text}</span>{words.note !== null && <span>{words.note}</span>}</div>;
       })}
-      {/* Under the bar, side by side: the work's totals and its sessions (Daniel 10. 12.). The totals carry no count of
+      {/* Under the bar, one under the other: the work's totals as a strip, then its sessions (Daniel 10. 12.). The totals carry no count of
           characters by origin (D-127, Rječnik): only the count of sessions and of changes. */}
       {spans.length > 0 && (
         <div className={styles.summary}>
-          <section className={styles.sideCard} aria-labelledby="rp-totals">
+          <section className={`${styles.sideCard} ${styles.totalsCard}`} aria-labelledby="rp-totals">
             <h2 id="rp-totals" className={styles.sideTitle}>{m.totalsTitle}</h2>
             <dl className={styles.totals}>
-              <dt>{m.totalsSessions}</dt><dd>{spans.length}</dd>
-              <dt>{m.totalsChanges}</dt><dd>{player.total}</dd>
+              <div><dt>{m.totalsSessions}</dt><dd>{spans.length}</dd></div>
+              <div><dt>{m.totalsChanges}</dt><dd>{player.total}</dd></div>
             </dl>
           </section>
           {/* The sessions as words only (Daniel 10. 12.): one row a session, its words in change order, what was taken out
               struck through, what the record logs as pasted marked, and the record's gaps where they fall. No time inside a
               session (D-239): the breaks shown are the sessions themselves and the gaps of the record. */}
           <section className={`${styles.sideCard} ${styles.lanesCard}`} aria-labelledby="rp-side-sessions">
-            <h2 id="rp-side-sessions" className={styles.sideTitle}>{m.sideSessionsTitle}</h2>
-            <p className={styles.lanesNote}>{m.lanesNote}</p>
-            <p className={styles.lanesLegend}>
-              <span className="visually-hidden">{m.lanesLegend}: </span>
-              <del className={styles.pieceDelete}>{m.lanesDeleted}</del>{" "}
-              <mark className={styles.piecePaste}>{m.lanesPasted}</mark>{" "}
-              <mark className={`${styles.piecePaste} ${styles.piecePasteBig}`}>{m.lanesPastedBig(BIG_PASTE_CHARS)}</mark>
-            </p>
-            <ol ref={lanesRef} className={styles.laneList}>{spans.map((s) => (
-              <li key={s.number} className={styles.lane}
-                style={{ "--p": sessionShare(s.first, s.last, n), "--lane-hue": LANE_HUES[(s.number - 1) % LANE_HUES.length] } as CSSProperties}>
+            <div className={styles.lanesTop}>
+              <div>
+                <h2 id="rp-side-sessions" className={styles.sideTitle}>{m.sideSessionsTitle}</h2>
+                <p className={styles.lanesNote}>{m.lanesNote}</p>
+              </div>
+              {/* The key to the marks: each on a sample of the words' own face, its name beside it. */}
+              <p className={styles.lanesLegend}>
+                <span className="visually-hidden">{m.lanesLegend}: </span>
+                <span className={styles.keyItem}><del className={`${styles.keySample} ${styles.pieceDelete}`} aria-hidden="true">{LEGEND_SAMPLE}</del>{m.lanesDeleted}</span>
+                <span className={styles.keyItem}><mark className={`${styles.keySample} ${styles.piecePaste}`} aria-hidden="true">{LEGEND_SAMPLE}</mark>{m.lanesPasted}</span>
+                <span className={styles.keyItem}><mark className={`${styles.keySample} ${styles.piecePaste} ${styles.piecePasteBig}`} aria-hidden="true">{LEGEND_SAMPLE}</mark>{m.lanesPastedBig(BIG_PASTE_CHARS)}</span>
+              </p>
+            </div>
+            {/* The marks' motion is for a change the eye can follow: off at the speeds where a change lasts less than it. */}
+            <ol ref={lanesRef} className={styles.laneList} data-motion={!playing || stepDelay(speed) >= 60 ? "full" : "fast"} data-playing={playing ? "true" : "false"}>{spans.map((s) => {
+              const share = sessionShare(s.first, s.last, n);
+              return (
+              <li key={s.number} className={styles.lane} data-here={hereSession?.number === s.number ? "" : undefined}
+                style={{ "--lane-hue": LANE_HUES[(s.number - 1) % LANE_HUES.length] } as CSSProperties}>
                 <button type="button" className={styles.laneHead} aria-current={hereSession?.number === s.number ? "step" : undefined} onClick={() => jumpTo(s.number)}>
                   {/* How far the replay is through the session, as a ring round its number. */}
-                  <span className={styles.laneRing} aria-hidden="true"><span>{s.number}</span></span>
+                  <span className={styles.laneRing} aria-hidden="true">
+                    <svg viewBox="0 0 34 34" focusable="false">
+                      <circle className={styles.ringTrack} cx="17" cy="17" r="14.5" />
+                      <circle className={styles.ringFill} cx="17" cy="17" r="14.5" pathLength={100} strokeDasharray="100 100"
+                        style={{ strokeDashoffset: 100 - share * 100, opacity: share > 0 ? 1 : 0 }} />
+                    </svg>
+                    <span>{s.number}</span>
+                  </span>
                   <span className={styles.laneLabel}>
                     <span className={styles.laneName}>{m.markerLabel(s.number)}</span>
                     <small>{sessionDate(s.startedAt)}, {m.sessionLength(sessionMinutes(s))}</small>
@@ -386,14 +405,15 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
                     return (
                       <span key={`${p.kind}${p.first}`}>{lead}
                         {c.done !== "" && <Tag className={cls()}>{c.done}</Tag>}
-                        {c.now !== "" && <><Tag className={cls(styles.pieceNow)}>{c.now}</Tag><span className={styles.playhead} aria-hidden="true" data-here="" /></>}
+                        {c.now !== "" && <><Tag key={n} className={cls(styles.pieceNow)}>{c.now}</Tag><span className={styles.playhead} aria-hidden="true" data-here="" /></>}
                         {c.ahead !== "" && <Tag className={cls(styles.pieceAhead)}>{c.ahead}</Tag>}
                       </span>
                     );
                   })}
                 </div>
               </li>
-            ))}</ol>
+              );
+            })}</ol>
           </section>
         </div>
       )}

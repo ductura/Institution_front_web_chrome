@@ -181,9 +181,9 @@
 /* The totals and the sessions, side by side under the bar. */
 .summary {
   display: grid;
-  grid-template-columns: minmax(200px, 1fr) minmax(0, 4fr);
-  gap: 16px;
-  align-items: start;
+  /* One under the other (Daniel 10. 12.): the totals as a slim strip, then the sessions across the whole width. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
 }
 
 .status {
@@ -215,73 +215,138 @@
   margin-bottom: 10px;
 }
 
-.totals {
-  display: grid;
-  grid-template-columns: auto auto;
-  gap: 4px 12px;
+/* The totals as a strip: what it is at the left, each figure large with its name under it at the right. */
+.totalsCard {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 40px;
+  padding: 18px 28px;
+}
+
+.totalsCard .sideTitle {
   margin: 0;
-  font-size: 15px;
+}
+
+.totals {
+  display: flex;
+  gap: 44px;
+  margin: 0;
+}
+
+.totals > div {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
 }
 
 .totals dt {
   color: var(--ink-2);
+  font-family: var(--rp-ui);
+  font-size: 13px;
 }
 
 .totals dd {
   margin: 0;
-  text-align: right;
+  font-family: var(--rp-display);
+  font-size: 28px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
 }
 
-/* The sessions as words only (Daniel 10. 12.): a name column at the left, the session's words at the right, read as text:
-   what was taken out struck through in the deletion's blue, what was pasted under the paste's amber, a gap as a small tag. */
+/* The sessions as words (Daniel 10. 12.): one region a session, its words on one line that follows the replay. The marks are
+   set as an editor sets them, one sign each: a rule through what was taken out, a rule under what was pasted, a doubled rule
+   under a large paste (so the two pastes differ by more than colour). */
 .lanesCard {
-  /* Progress in the ink, as the player's track; the only colours left are the marks'. */
-  --lane-tone: color-mix(in srgb, var(--ink) 78%, transparent);
+  --rp-words: "Ductura Editor Serif", Georgia, serif;
+  /* Toward the ink a little, so the rules hold on the dark card and on the light one. */
+  --rp-tone-paste: color-mix(in srgb, var(--rp-paste-line) 88%, var(--ink));
+  --rp-tone-big: color-mix(in srgb, var(--rp-paste-big) 82%, var(--ink));
+  --rp-tone-del: color-mix(in srgb, var(--rp-del-line) 88%, var(--ink));
+  min-width: 0;
+  padding: 26px 28px 28px;
+}
+
+/* The card's head: what it is at the left, the key to the marks at the right (under it on a narrow screen). */
+.lanesTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 28px;
+  margin-bottom: 22px;
+}
+
+.lanesTop > div {
   min-width: 0;
 }
 
-/* The marks shown once, as the words themselves look in the lines. */
-.lanesLegend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 18px;
-  margin: 0 0 14px;
-  font-family: var(--rp-display);
-  font-size: 14px;
+.lanesTop .sideTitle {
+  margin: 0;
 }
 
 .lanesNote {
-  margin: -4px 0 8px;
+  margin: 6px 0 0;
   color: var(--ink-2);
-  font-size: 14px;
+  font-family: var(--rp-ui);
+  font-size: 13.5px;
+}
+
+/* The key: each mark once on a sample of the words' own face, its name beside it in the interface's face. */
+.lanesLegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  margin: 0;
+  color: var(--ink-2);
+  font-family: var(--rp-ui);
+  font-size: 13px;
+}
+
+.keyItem {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.keySample {
+  color: var(--ink);
+  font-family: var(--rp-words);
+  font-size: 16px;
+  line-height: 1.5;
 }
 
 .laneList {
+  display: grid;
+  gap: 16px;
   margin: 0;
   padding: 0;
-  border-top: 1px solid var(--raised-rule);
   list-style: none;
 }
 
-/* A session: its name over its one line of words, with room to breathe. */
-/* A session as a region of a multitrack (Daniel 10. 12., as in GarageBand): each its own colour, its name on the region's
-   top strip, its words inside, and the part the replay has played a shade deeper. */
+/* A session as a region of a multitrack (Daniel 10. 12.): each its own colour, quiet until the replay is in it. */
 .lane {
-  --lane-tone: var(--lane-hue);
   overflow: hidden;
-  margin-top: 12px;
-  border: 1px solid color-mix(in srgb, var(--lane-hue) 55%, transparent);
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--lane-hue) 10%, var(--card));
+  border: 1px solid color-mix(in srgb, var(--lane-hue) 30%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--lane-hue) 5%, var(--card));
+}
+
+.lane[data-here] {
+  border-color: color-mix(in srgb, var(--lane-hue) 72%, transparent);
+  background: color-mix(in srgb, var(--lane-hue) 11%, var(--card));
 }
 
 .laneHead {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   width: 100%;
-  padding: 7px 12px;
-  background: color-mix(in srgb, var(--lane-hue) 30%, transparent);
+  padding: 18px 22px 4px;
   border: 0;
   background: none;
   color: inherit;
@@ -292,95 +357,118 @@
 }
 
 .laneLabel {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: 10px;
+  display: grid;
+  gap: 1px;
   min-width: 0;
 }
 
 .laneName {
-  font-size: 15px;
+  font-family: var(--rp-display);
+  font-size: 18px;
   font-weight: 500;
-}
-
-/* The session's number in a ring that fills as the replay goes through the session. */
-.laneRing {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: conic-gradient(var(--lane-tone) calc(var(--p, 0) * 360deg), var(--raised-rule) 0);
-}
-
-.laneRing span {
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: var(--card);
-  font-family: var(--rp-ui);
-  font-size: 12px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+  letter-spacing: -0.005em;
 }
 
 .laneHead small {
   color: var(--ink-2);
-  font-size: 12.5px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
 }
 
-.laneHead:hover .laneName,
-.laneHead[aria-current] .laneName {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+/* The session's number in a ring that fills as the replay goes through the session. */
+.laneRing {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
 }
 
+.laneRing svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.ringTrack,
+.ringFill {
+  fill: none;
+  stroke-width: 3;
+}
+
+.ringTrack {
+  stroke: color-mix(in srgb, var(--raised-rule) 50%, transparent);
+}
+
+.ringFill {
+  stroke: var(--lane-hue);
+  stroke-linecap: round;
+}
+
+.laneRing span {
+  position: relative;
+  font-family: var(--rp-ui);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.laneHead:hover .laneRing span,
 .laneHead[aria-current] .laneName {
   font-weight: 600;
+}
+
+.laneHead:hover .ringTrack {
+  stroke: color-mix(in srgb, var(--lane-hue) 55%, transparent);
 }
 
 .laneHead:focus-visible,
 .laneText:focus-visible {
   outline: var(--focus-width) solid var(--accent);
-  outline-offset: 2px;
+  outline-offset: -3px;
+  border-radius: 12px;
 }
 
-/* A session's words: the paper's face, read as a paragraph on the session's band (the multitrack's region kept behind the
-   letters, Daniel 10. 12.); the band of the session the replay is in is lit. One line per session, like karaoke: it slides
-   with the replay and by hand, with no scrollbar shown; its edges fade where words go on out of view. */
+/* A session's words in the face of the paper above, set under the session's name. One line per session, like karaoke: it
+   slides with the replay and by hand, with no scrollbar shown; its edges fade where words go on out of view. */
 .laneText {
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;
   white-space: nowrap;
   cursor: grab;
-  padding: 12px 14px;
-  /* The played part of the region a shade deeper, as far as the replay has gone through the session. */
-  background: linear-gradient(90deg, color-mix(in srgb, var(--lane-hue) 16%, transparent) calc(var(--p, 0) * 100%), transparent 0);
+  padding: 12px 22px 18px 68px;
   color: var(--ink);
-  font-family: var(--rp-display);
-  font-size: 17px;
-  line-height: 1.9;
+  font-family: var(--rp-words);
+  font-size: 18px;
+  line-height: 2;
+}
+
+@media (max-width: 560px) {
+  .laneText {
+    padding-left: 16px;
+  }
 }
 
 /* The line's edges fade only where words go on out of view. */
 .laneText[data-edge="start"] {
-  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent);
-  mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent);
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 56px), transparent);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 56px), transparent);
 }
 
 .laneText[data-edge="middle"] {
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 48px, #000 calc(100% - 48px), transparent);
-  mask-image: linear-gradient(90deg, transparent, #000 48px, #000 calc(100% - 48px), transparent);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 56px, #000 calc(100% - 56px), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 56px, #000 calc(100% - 56px), transparent);
 }
 
 .laneText[data-edge="end"] {
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 48px);
-  mask-image: linear-gradient(90deg, transparent, #000 48px);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 56px);
+  mask-image: linear-gradient(90deg, transparent, #000 56px);
 }
 
 .laneText::-webkit-scrollbar {
@@ -392,79 +480,178 @@
   user-select: none;
 }
 
-/* A large paste (BIG_PASTE_CHARS or more at once, Daniel 10. 12.) in red; the text stays in the ink. */
-.piecePaste.piecePasteBig {
-  background: color-mix(in srgb, var(--rp-paste-big) 38%, transparent);
-  box-shadow: inset 0 -2px var(--rp-paste-big);
-}
-
+/* Taken out: the words stay readable (toward the ink, axe), one rule drawn through them. The rule is a background so it can
+   be drawn across as the replay reaches it. */
 .pieceDelete {
-  /* Darkened toward the ink so the struck words keep the text contrast (axe). */
-  color: color-mix(in srgb, var(--rp-del-mark) 62%, var(--ink));
-  text-decoration: line-through;
-  text-decoration-color: var(--rp-del-line);
-  text-decoration-thickness: 1.5px;
+  background: linear-gradient(var(--rp-tone-del), var(--rp-tone-del)) no-repeat 0 57% / 100% 1.5px;
+  color: color-mix(in srgb, var(--rp-del-mark) 45%, var(--ink));
+  text-decoration: none;
 }
 
-/* A paste as a highlighter stroke: a soft fill with a firm lower edge, no underline over it. */
+/* Pasted: one rule under the words, the text in the ink. */
 .piecePaste {
-  padding: 1px 0;
-  border-radius: 2px;
-  background: color-mix(in srgb, var(--rp-paste-line) 24%, transparent);
-  box-shadow: inset 0 -2px var(--rp-paste-line);
+  padding-bottom: 3px;
+  background: linear-gradient(var(--rp-tone-paste), var(--rp-tone-paste)) no-repeat 0 100% / 100% 2px;
   color: inherit;
 }
 
+/* A large paste (BIG_PASTE_CHARS or more at once, Daniel 10. 12.): the rule doubled and in red, on a faint wash of it. */
+.piecePaste.piecePasteBig {
+  padding-bottom: 6px;
+  border-radius: 3px 3px 0 0;
+  background:
+    linear-gradient(var(--rp-tone-big), var(--rp-tone-big)) no-repeat 0 100% / 100% 2px,
+    linear-gradient(var(--rp-tone-big), var(--rp-tone-big)) no-repeat 0 calc(100% - 4px) / 100% 2px,
+    linear-gradient(color-mix(in srgb, var(--rp-paste-big) 13%, transparent), color-mix(in srgb, var(--rp-paste-big) 13%, transparent)) no-repeat 0 0 / 100% 100%;
+}
+
+/* Where colours are forced the backgrounds go, so the marks fall back to the text's own decorations. */
+@media (forced-colors: active) {
+  .pieceDelete {
+    text-decoration: line-through;
+  }
+
+  .piecePaste {
+    text-decoration: underline;
+  }
+
+  .piecePaste.piecePasteBig {
+    text-decoration: underline double;
+  }
+}
+
+/* A gap of the record, as a small tag in the line. */
 .pieceGap {
   display: inline-block;
-  padding: 0 7px;
-  border: 1px solid var(--raised-rule);
-  border-radius: 999px;
+  padding: 1px 9px;
+  border: 1px dashed color-mix(in srgb, var(--raised-rule) 80%, transparent);
+  border-radius: 7px;
   color: var(--ink-2);
   font-family: var(--rp-ui);
   font-size: 12px;
   line-height: 1.6;
-  vertical-align: 1px;
+  vertical-align: 2px;
 }
 
-
-/* The playhead after the change shown (as in GarageBand): a line from the region's top to its foot with a head on top; it
-   moves on through the words as the replay plays. */
+/* The playhead after the change shown (as in GarageBand): a line through the region's body with a round head; it moves on
+   through the words as the replay plays. */
 .playhead {
   position: relative;
   display: inline-block;
   width: 2px;
-  /* Through the region's whole body: the negative margins give back the padding above and below the words. */
-  height: calc(1.9em + 24px);
-  margin: -12px 2px;
-  background: var(--ink);
-  box-shadow: 0 0 6px color-mix(in srgb, var(--ink) 55%, transparent);
+  /* Through the line's whole body: the negative margins give back the padding above and below the words. */
+  height: calc(2em + 24px);
+  margin: -12px 3px;
+  border-radius: 1px;
+  background: var(--accent);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 60%, transparent);
   vertical-align: middle;
 }
 
 .playhead::before {
   position: absolute;
-  top: 0;
-  left: -4px;
-  border-top: 6px solid var(--ink);
-  border-inline: 5px solid transparent;
+  top: 2px;
+  left: -3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
   content: "";
 }
 
-/* As karaoke: the words ahead of the replay in the secondary ink (still readable, axe), the current change lit. */
+/* As karaoke: the words ahead of the replay in the secondary ink (still readable, axe) with their marks only hinted, the
+   change shown lit. */
 .pieceAhead {
   color: var(--ink-2);
 }
 
-.pieceAhead.piecePaste {
-  background: none;
+.pieceAhead.pieceDelete {
+  background-size: 100% 1px;
+  color: var(--ink-2);
 }
 
-/* The change shown: a soft light behind it in the ink's own tone; a paste keeps its colour under it. */
+.pieceAhead.piecePaste {
+  background-size: 100% 1px;
+}
+
+.pieceAhead.piecePaste.piecePasteBig {
+  background-size: 100% 1px, 100% 1px, 0 0;
+}
+
+/* The change shown: a soft light behind it in the ink's own tone; a mark keeps its rule under it. */
 .pieceNow {
   border-radius: 3px;
-  background-color: color-mix(in srgb, var(--ink) 16%, transparent);
+  background-color: color-mix(in srgb, var(--ink) 14%, transparent);
   color: var(--ink);
+}
+
+/* Motion (Daniel 10. 12.), only where the reader has not asked for less: the change shown comes in as written, a mark's rule
+   is drawn across, the ring and the region ease. At the faster speeds a change lasts less than these do, so the list turns
+   them off there (data-motion). Every animation ends on the resting look; nothing rests dimmed. */
+@media (prefers-reduced-motion: no-preference) {
+  .lane {
+    transition: border-color 320ms ease, background-color 320ms ease;
+  }
+
+  .ringFill {
+    transition: stroke-dashoffset 260ms ease-out, opacity 200ms ease;
+  }
+
+  .ringTrack {
+    transition: stroke 200ms ease;
+  }
+
+  .laneList[data-motion="full"] .pieceNow {
+    animation: rp-write 200ms ease-out both;
+  }
+
+  .laneList[data-motion="full"] .pieceDelete.pieceNow {
+    animation: rp-write 200ms ease-out both, rp-strike 380ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+
+  .laneList[data-motion="full"] .piecePaste.pieceNow {
+    animation: rp-write 200ms ease-out both, rp-under 460ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+
+  .laneList[data-motion="full"] .piecePaste.piecePasteBig.pieceNow {
+    animation: rp-write 200ms ease-out both, rp-under-big 620ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+
+  /* Standing still, the playhead breathes like a caret that waits. */
+  .laneList[data-playing="false"] .playhead {
+    animation: rp-breathe 1.8s ease-in-out infinite;
+  }
+}
+
+@keyframes rp-write {
+  from {
+    background-color: color-mix(in srgb, var(--ink) 34%, transparent);
+    opacity: 0.4;
+  }
+}
+
+@keyframes rp-strike {
+  from {
+    background-size: 0 1.5px;
+  }
+}
+
+@keyframes rp-under {
+  from {
+    background-size: 0 2px;
+  }
+}
+
+@keyframes rp-under-big {
+  from {
+    background-size: 0 2px, 0 2px, 0 100%;
+  }
+}
+
+@keyframes rp-breathe {
+  50% {
+    box-shadow: 0 0 14px 1px color-mix(in srgb, var(--accent) 85%, transparent);
+  }
 }
 
 /* The player bar floats at the bottom of the window while the sheet scrolls: a glass panel (DIZAJN-PRAVILA §0, staklo). */
