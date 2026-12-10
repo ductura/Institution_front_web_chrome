@@ -1,5 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
+import { BLOCK_SHELL_WORKER } from "./e2e/fixtures/shell-worker";
+
 // The host of the institution front on `next start` (#2028 c.6993786629 §1,
 // §3.3). The institution server is faked per test with page.route, so no
 // request leaves the browser; the port is its own, apart from the root e2e.
@@ -29,10 +31,8 @@ export default defineConfig({
   use: {
     baseURL: `http://127.0.0.1:${port}`,
     trace: "retain-on-failure",
-    // NF-S-OFFLINE-WEB-1: the specs fake the institution server with page.route, which does not see the requests of a
-    // page the shell service worker (public/sw.js) controls (Playwright: block workers when routing). The worker's own
-    // spec (e2e/offline-ljuska.spec.ts) allows it and fakes the server on the context as well.
-    serviceWorkers: "block",
+    // NF-S-OFFLINE-WEB-1: no shell worker under page.route fakes (e2e/fixtures/shell-worker.ts).
+    ...BLOCK_SHELL_WORKER,
     // The first-visit guide of the student home (Guide.tsx) covers the page until it is closed; a spec that is
     // not about it starts as a student who has closed it. Guide.dom.test.ts covers the guide itself.
     storageState: {
