@@ -107,11 +107,20 @@ async function shellFile(request) {
   }
 }
 
+/**
+ * A kept copy as a new answer with the same body, status and headers. A kept response still carries the whole
+ * address it was first fetched for, its fragment included, and a worker script takes its own address from the
+ * answer: two workers started from one build file with different fragments would both run as the first one.
+ */
+function sameBytes(kept) {
+  return new Response(kept.body, { status: kept.status, statusText: kept.statusText, headers: kept.headers });
+}
+
 /** A build file: hashed, so the kept copy is the file; else fetched and kept. */
 async function buildFile(request) {
   const cache = await caches.open(SHELL_CACHE);
   const kept = await cache.match(request);
-  if (kept) return kept;
+  if (kept) return sameBytes(kept);
   const response = await fetch(request);
   if (storable(response)) {
     await cache.put(request, response.clone());

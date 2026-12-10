@@ -235,6 +235,31 @@ describe("the shell service worker", () => {
     for (const path of worker.PRECACHE) expect(kept).toContain(path);
   });
 
+  // ZEL-WEB-SISTEM-SPREMANJE: the build starts two workers from one script address with different fragments, and a
+  // worker takes its own address from the answer. A kept answer still carries the address it was first fetched for.
+  it("answers a kept build file as a new answer with the same bytes, not under the address it was first fetched for", async () => {
+    /** A network answer that carries the address it was fetched for, also in its copies, as a browser's does. */
+    const addressed = (response: Response, url: string): Response => {
+      const clone = response.clone.bind(response);
+      Object.defineProperty(response, "url", { value: url });
+      Object.defineProperty(response, "clone", { value: () => addressed(clone(), url) });
+      return response;
+    };
+    const headers = { "content-type": "text/javascript", "content-security-policy": "default-src 'none'", "cache-control": "public, immutable" };
+    const { listeners, requested } = load(async (request) => addressed(basic("radnik", { headers, statusText: "OK" }), request.url));
+    await lifecycle(listeners, "install");
+    const address = at("/aplikacija/_next/static/chunks/radnik.js#prvi");
+    expect((await dispatch(listeners, new Request(address)))!.url).toBe(address);
+    const fetches = requested.length;
+    const kept = await dispatch(listeners, new Request(address));
+    expect(requested.length).toBe(fetches);
+    expect(kept!.url).toBe("");
+    expect(kept!.status).toBe(200);
+    expect(kept!.statusText).toBe("OK");
+    for (const [name, value] of Object.entries(headers)) expect(kept!.headers.get(name), name).toBe(value);
+    expect(await kept!.text()).toBe("radnik");
+  });
+
   it("keeps only a whole same-origin 200 that may be stored", () => {
     const { worker } = load();
     expect(worker.storable(basic("x", { headers: { "cache-control": "public, max-age=31536000, immutable" } }))).toBe(true);
