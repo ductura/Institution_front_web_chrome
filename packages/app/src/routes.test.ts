@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { navFor } from "../../../src/components/shell/nav.ts";
-import { barFor, LIVE_SESSIONS, OPERATOR_GUIDE, MOVED_FROM_OPERATOR, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, SYSTEM_TOPOLOGY, ACTION_LOG, INSTITUTION_BRANDING, baseOf, crumbsOf, parentOf, internalRoute, NO_ACCESS, OPERATOR_HOME, OPERATOR_INDEX, PROBLEM_REPORTS, PAGES, pathMatches, publicPage, resolve, routeOf, shellRole, browserRoute, hostRoute } from "./routes";
+import { barFor, LIVE_SESSIONS, MOVED_FROM_OPERATOR, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, SYSTEM_TOPOLOGY, ACTION_LOG, INSTITUTION_BRANDING, OPERATOR_GUIDE, OPERATOR_TOOLS, baseOf, crumbsOf, parentOf, internalRoute, NO_ACCESS, OPERATOR_HOME, OPERATOR_INDEX, PROBLEM_REPORTS, PAGES, pathMatches, publicPage, resolve, routeOf, shellRole, browserRoute, hostRoute } from "./routes";
 
 describe("baseOf and routeOf", () => {
   it("serves the app under /aplikacija only (D-318)", () => {
@@ -260,7 +260,7 @@ describe("the operator's page (WEB-NUZ-OPERATER, NF-7 OA-1)", () => {
     expect(publicPage(OPERATOR_HOME)).toBeNull();
     expect(internalRoute(`/aplikacija${OPERATOR_HOME}`, "/aplikacija")).toBe(OPERATOR_HOME);
     // The operator's own pages and the live sessions are kept by account kind.
-    expect(PAGES.filter((p) => p.accounts !== undefined).map((p) => p.path)).toEqual([OPERATOR_HOME, SYSTEM_HEALTH, SYSTEM_TOPOLOGY, SYSTEM_EVENTS, SECURITY_KEY, LIVE_SESSIONS, OPERATOR_GUIDE]);
+    expect(PAGES.filter((p) => p.accounts !== undefined).map((p) => p.path)).toEqual([OPERATOR_HOME, SYSTEM_HEALTH, SYSTEM_TOPOLOGY, SYSTEM_EVENTS, SECURITY_KEY, LIVE_SESSIONS, OPERATOR_TOOLS, OPERATOR_GUIDE]);
   });
 });
 
@@ -355,7 +355,7 @@ describe("the faculty's pages that left the operator's (NF-O-STRANICE-PRAVA)", (
 
 describe("barFor (Figma 7. 12.)", () => {
   it("gives the operator's bar on its own pages, when the account is an operator's", () => {
-    for (const path of [OPERATOR_HOME, SYSTEM_HEALTH, SYSTEM_TOPOLOGY, SYSTEM_EVENTS, SECURITY_KEY, LIVE_SESSIONS]) {
+    for (const path of [OPERATOR_HOME, SYSTEM_HEALTH, SYSTEM_TOPOLOGY, SYSTEM_EVENTS, SECURITY_KEY, LIVE_SESSIONS, OPERATOR_TOOLS]) {
       expect(barFor(path, null, ["network_engineer"])).toBe("operator");
     }
   });
@@ -371,8 +371,8 @@ describe("barFor (Figma 7. 12.)", () => {
     }
   });
 
-  it("lists exactly the operator's six places, none of them an /ustanova page", () => {
-    expect(navFor("operator").map((item) => item.href)).toEqual([OPERATOR_HOME, SYSTEM_EVENTS, SECURITY_KEY, SYSTEM_HEALTH, LIVE_SESSIONS, OPERATOR_GUIDE]);
+  it("lists exactly the operator's seven places, none of them an /ustanova page", () => {
+    expect(navFor("operator").map((item) => item.href)).toEqual([OPERATOR_HOME, SYSTEM_EVENTS, SECURITY_KEY, SYSTEM_HEALTH, LIVE_SESSIONS, OPERATOR_TOOLS, OPERATOR_GUIDE]);
     expect(barFor(ACTION_LOG, null, ["network_engineer"])).toBe(null);
   });
 
