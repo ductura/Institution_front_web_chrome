@@ -12,7 +12,7 @@ export type OpeningsRead = Read<{ openings: readonly Opening[]; truncated: boole
 export async function readOpenings(options: ApiOptions = {}): Promise<OpeningsRead> {
   let result: ApiResult<typeof LIST>;
   try {
-    result = await createApi(options)(LIST, { params: undefined, query: undefined, body: undefined });
+    result = await createApi(options)(LIST, { params: undefined, query: {}, body: undefined });
   } catch {
     return { kind: "unavailable" };
   }
