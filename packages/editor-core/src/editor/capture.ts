@@ -268,25 +268,16 @@ async function changeSteps(change: CapturedChange, version: CaptureVersion): Pro
   }
   if (doc.childCount !== change.after.childCount) throw new CaptureError("unsupported_step");
   // v4 holds ids on blocks at any depth (a paragraph in a box, an atom block).
-  // Both trees are walked side by side (child i against child i): `doc.nodeAt(pos)` for every block searched the
-  // children from the start each time, a pass over the whole chapter per block (ZEL-WEB-EDITOR-LATENCIJA). A block
-  // whose peer is missing or of another kind is refused as before; any other difference fails `doc.eq` below.
   const fixes: { pos: number; id: unknown; held: unknown }[] = [];
-  const collect = (after: PmNode, held: PmNode, start: number, deep: boolean): void => {
-    if (held.childCount !== after.childCount) throw new CaptureError("unsupported_step");
-    let pos = start;
-    for (let index = 0; index < after.childCount; index++) {
-      const block = after.child(index);
-      const peer = held.child(index);
-      if (!block.isInline) {
-        if (peer.type !== block.type || peer.nodeSize !== block.nodeSize) throw new CaptureError("unsupported_step");
-        fixes.push({ pos, id: block.attrs.nodeId, held: peer.attrs.nodeId });
-        if (deep) collect(block, peer, pos + 1, true);
-      }
-      pos += block.nodeSize;
-    }
+  const collect = (block: PmNode, pos: number): boolean => {
+    if (block.isInline) return false;
+    const peer = doc.nodeAt(pos);
+    if (!peer || peer.type !== block.type) throw new CaptureError("unsupported_step");
+    fixes.push({ pos, id: block.attrs.nodeId, held: peer.attrs.nodeId });
+    return version === 4;
   };
-  collect(change.after, doc, 0, version === 4);
+  if (version === 4) change.after.descendants(collect);
+  else change.after.forEach((block, pos) => void collect(block, pos));
   for (const { pos, id, held } of fixes) {
     if (held === id) continue;
     if (held !== null || typeof id !== "string") throw new CaptureError("unsupported_step");
