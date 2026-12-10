@@ -3,7 +3,7 @@
 // FUN-ETAPE-PREDAJA-WEB (FUN2-P1): the student's stages of the works of course assignments, mounted on "Moji radovi":
 // the state of each stage, the teacher's note after a return, and "Predaj etapu" for a stage not sent yet or returned.
 // The teacher's side (approve, return for revision) is the section "Međurokovi" of the teacher's work view.
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, Card, PageState } from "@ductura/ui";
 
 import { createApi, goToSignIn } from "@/client/api";
@@ -66,6 +66,8 @@ export default function CourseStages({ here, read = readCourseStages, submit }: 
     return () => { active = false; };
   }, [attempt, read]);
   useEffect(() => { if (view?.kind === "signedOut") goToSignIn(appHref(base, here)); }, [view, base, here]);
+  // A 401 on a work's versions ends the session for the whole page, as the page's own read does.
+  const versionsSessionEnded = useCallback(() => setView({ kind: "signedOut" }), []);
 
   const send = (workId: string, milestoneId: string) => {
     if (sending.current) return;
@@ -97,7 +99,7 @@ export default function CourseStages({ here, read = readCourseStages, submit }: 
             <li key={work.workId}>
               <Card title={work.title}>
                 <p className={css.course}>{work.courseName}</p>
-                <WorkVersions documentId={work.workId} student>
+                <WorkVersions documentId={work.workId} student onSessionEnd={versionsSessionEnded}>
                   <ul aria-label={t.workLabel(work.title)} className={css.stages}>
                     {work.milestones.map((item) => <Stage key={item.id} item={item} busy={busyId === item.id} onSubmit={(id) => send(work.workId, id)} />)}
                   </ul>

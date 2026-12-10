@@ -85,8 +85,8 @@ function Upload({ shared, milestoneId, stage, onNotice }: {
     const result = await uploadVersion(shared.call, shared.documentId, milestoneId, file);
     setBusy(false);
     if (result.kind === "preview") { setPreview(result.preview); return; }
+    if (result.kind === "signedOut") { shared.sessionEnded(); return; }
     onNotice(result.kind);
-    if (result.kind === "signedOut") shared.sessionEnded();
   };
   const confirm = async () => {
     if (preview === null || confirming) return;
@@ -94,9 +94,9 @@ function Upload({ shared, milestoneId, stage, onNotice }: {
     const result = await confirmVersion(shared.call, shared.documentId, preview);
     setConfirming(false);
     setPreview(null);
+    if (result.kind === "signedOut") { shared.sessionEnded(); return; }
     onNotice(result.kind === "done" ? "confirmed" : result.kind);
-    if (result.kind === "signedOut") shared.sessionEnded();
-    else shared.reload();
+    shared.reload();
   };
 
   return (
@@ -141,7 +141,7 @@ function Compare({ shared, versions, Heading }: { shared: Shared; versions: read
     setBusy(false);
     if (read.kind === "ready") setResult(read);
     else if (read.kind === "signedOut") shared.sessionEnded();
-    else setResult({ kind: "message", text: read.kind === "tooLarge" ? t.compareTooLarge : t.notices.unavailable });
+    else setResult({ kind: "message", text: t.notices.unavailable });
   };
 
   return (
@@ -174,9 +174,9 @@ export function StageVersions({ milestoneId, stage, level = 5 }: { milestoneId: 
     setSharing(version.versionId);
     const result = await shareVersion(shared.call, shared.documentId, version);
     setSharing(null);
+    if (result.kind === "signedOut") { shared.sessionEnded(); return; }
     setNotice(result.kind === "done" ? "shared" : result.kind);
-    if (result.kind === "signedOut") shared.sessionEnded();
-    else shared.reload();
+    shared.reload();
   };
 
   const versions = read?.kind === "ready" ? versionsOf(read.versions, milestoneId) : [];

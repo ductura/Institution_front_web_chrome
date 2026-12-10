@@ -37,7 +37,7 @@ export type WriteResult =
 
 export type CompareRead =
   | { readonly kind: "ready"; readonly comparison: VersionComparison }
-  | { readonly kind: "tooLarge" | "signedOut" | "unavailable" };
+  | { readonly kind: "signedOut" | "unavailable" };
 
 const NONE = { query: undefined, body: undefined } as const;
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
@@ -78,7 +78,9 @@ export async function uploadVersion(call: Call, documentId: string, milestoneId:
       return { kind: "unavailable" };
     }
     const body = result.body;
-    if (!same(body.milestoneId, milestoneId) || body.fileFormat !== format) return { kind: "unavailable" };
+    if (!same(body.milestoneId, milestoneId)) return { kind: "unavailable" };
+    // The server read the file as the other format (an .odt renamed .docx): trying again changes nothing.
+    if (body.fileFormat !== format) return { kind: "type" };
     const blocks = body.content.nodes
       .map((node) => ({ heading: node.type === "heading", text: textOf(node) }))
       .filter((block) => block.text.trim() !== "");
@@ -131,7 +133,8 @@ export async function compareVersions(call: Call, documentId: string, from: stri
   if (same(from, to)) return { kind: "unavailable" };
   try {
     const result = await call("work.milestone-versions.compare.get", { params: { documentId }, query: { from, to }, body: undefined });
-    if (!result.ok) return { kind: result.status === 401 ? "signedOut" : result.status === 503 ? "tooLarge" : "unavailable" };
+    // The contract gives 503 only `unavailable`, with no code of its own for a comparison that is too large.
+    if (!result.ok) return { kind: result.status === 401 ? "signedOut" : "unavailable" };
     if (!same(result.body.from, from) || !same(result.body.to, to)) return { kind: "unavailable" };
     return { kind: "ready", comparison: result.body };
   } catch {

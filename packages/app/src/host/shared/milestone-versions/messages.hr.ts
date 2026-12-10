@@ -30,7 +30,6 @@ export const stageVersionsHr = {
   compare: "Usporedi",
   comparing: "Usporedba…",
   compareSame: "Odaberite dvije različite verzije.",
-  compareTooLarge: "Verzije su predugačke za usporedbu na ovom zaslonu.",
   versionOption: (format: string, when: string) => `${format}, učitano ${when}`,
   notices: {
     confirmed: "Verzija je spremljena na poslužitelju.",

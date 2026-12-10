@@ -65,7 +65,7 @@ describe("milestone versions port (PROC-KT-WEB)", () => {
     expect(await at(bad(415, "unsupported_media_type"))).toBe("type");
     expect(await at(bad(500))).toBe("unavailable");
     expect(await at(uploaded([{ type: "paragraph", children: [{ text: "a" }] }], { milestoneId: M2 }))).toBe("unavailable");
-    expect(await at(uploaded([{ type: "paragraph", children: [{ text: "a" }] }], { fileFormat: "odt" }))).toBe("unavailable");
+    expect(await at(uploaded([{ type: "paragraph", children: [{ text: "a" }] }], { fileFormat: "odt" }))).toBe("type");
     expect(await at(uploaded([{ type: "paragraph", children: [{ text: " " }] }]))).toBe("empty");
   });
 
@@ -91,14 +91,14 @@ describe("milestone versions port (PROC-KT-WEB)", () => {
     expect(await shareVersion(stub(ok({ versionId: V2, sharedMinute: "x" })), W, version(V1, M1))).toEqual({ kind: "unavailable" });
   });
 
-  it("compares two different versions only; 503 is too large, a mismatched echo unavailable", async () => {
+  it("compares two different versions only; 503 and a mismatched echo are unavailable", async () => {
     const body = { from: V1, to: V2, blocks: [{ kind: "paragraph", change: "unchanged", text: "a" }] };
     const call = stub(ok(body));
     expect(await compareVersions(call, W, V1, V1)).toEqual({ kind: "unavailable" });
     expect(call).not.toHaveBeenCalled();
     expect(await compareVersions(call, W, V1, V2)).toEqual({ kind: "ready", comparison: body });
     expect(call.mock.calls[0]![1]).toEqual({ params: { documentId: W }, query: { from: V1, to: V2 }, body: undefined });
-    expect(await compareVersions(stub(bad(503)), W, V1, V2)).toEqual({ kind: "tooLarge" });
+    expect(await compareVersions(stub(bad(503)), W, V1, V2)).toEqual({ kind: "unavailable" });
     expect(await compareVersions(stub(ok({ ...body, to: V1 })), W, V1, V2)).toEqual({ kind: "unavailable" });
   });
 

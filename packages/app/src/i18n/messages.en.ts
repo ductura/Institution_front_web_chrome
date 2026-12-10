@@ -275,7 +275,6 @@ export const stageVersionsEn: StageVersionsText = {
   compare: "Compare",
   comparing: "Comparing…",
   compareSame: "Choose two different versions.",
-  compareTooLarge: "The versions are too long to compare on this screen.",
   versionOption: (format: string, when: string) => `${format}, uploaded ${when}`,
   notices: {
     confirmed: "The version has been saved on the server.",
