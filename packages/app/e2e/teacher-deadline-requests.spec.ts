@@ -24,17 +24,18 @@ const COURSE = {
 const student = (studentId: string, givenName: string) => ({
   studentId, givenName, familyName: "Izmišljenić", groupName: "Grupa 1", submitted: false, requestedMinute: null, afterDeadline: null, evidenceRecord: null,
 });
-const request = (id: string, studentId: string, proposedAt: string, over: Record<string, unknown> = {}) => ({
+type Req = { id: string; studentId: string; proposedAt: string; state: string } & Record<string, unknown>;
+const request = (id: string, studentId: string, proposedAt: string, over: Record<string, unknown> = {}): Req => ({
   id, studentId, kind: "extension", proposedAt, reason: `Izmišljen razlog zahtjeva ${id.slice(-2)}.`, state: "pending", response: null,
   decidedBy: null, createdAt: "2026-12-01T09:00:00.000Z", decidedAt: null, recordId: null, ...over,
 });
 
 /** The faked server: a decision turns the request into approved/declined and an approval adds the extension. */
 async function server(page: Page, opts: { refuseApproval?: boolean } = {}) {
-  const state = {
+  const state: { requests: Req[]; extensions: unknown[]; decisions: unknown[] } = {
     requests: [request(R1, S1, "2099-12-20T22:59:00.000Z"), request(R2, S2, "2099-12-22T22:59:00.000Z")],
-    extensions: [] as unknown[],
-    decisions: [] as unknown[],
+    extensions: [],
+    decisions: [],
   };
   await page.route("**/api/v1/me", (route) => route.fulfill(json({
     role: "teacher", displayName: "Iva Izmišljena", institution: { slug: "izm", displayName: "Izmišljeni fakultet" },
