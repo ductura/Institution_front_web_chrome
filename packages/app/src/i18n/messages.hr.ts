@@ -77,6 +77,7 @@ export const pageLabelsHr = {
   problemReports: "Prijave problema",
   institutionBranding: "Znak ustanove",
   systemHealth: "Stanje sustava",
+  systemTopology: "Topologija sustava",
   systemEvents: "Događaji sustava",
   securityKey: "Sigurnosni ključ",
   liveSessions: "Aktivne sesije",
