@@ -115,6 +115,7 @@ export const coursePageText = {
   returned: "vraćeno",
   open: { not_started: "Otvori zadatak", in_progress: "Nastavi pisati", submitted: "Pogledaj", returned: "Pogledaj" },
   openNamed: "{action}: {title}",
+  requestDetails: "Zahtjev za produljenje roka: {title}",
   passing: "Kako se polaže",
   enteredBy: { holder: "nositelj kolegija", teacher: "nastavnik" },
   entered: "Izvor: {who}",
