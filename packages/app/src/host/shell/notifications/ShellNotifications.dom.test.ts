@@ -321,3 +321,57 @@ describe("a recorded submission that was withdrawn", () => {
     expect(document.body.textContent).not.toContain("Predaja je povučena");
   });
 });
+
+describe("NF-N-OBAV-WEB: a teacher's bell", () => {
+  const STUDENT = "b6000000-0000-4000-8000-000000000002";
+  const now = new Date().toISOString().replace(/\.\d+Z$/, ".000Z");
+  const w = (n: number, kind: string, over: Record<string, unknown> = {}) =>
+    ({ id: `00000000-0000-4000-8000-00000000300${n}`, kind, targetId: TARGET, studentId: STUDENT, createdAt: now, readAt: null, archivedAt: null, snoozedUntil: null, ...over });
+  const teacherServer = (notifications: unknown[], status = 200) => {
+    const calls: string[] = [];
+    let muted: string[] = [];
+    const transport: InboxTransport = {
+      list: async () => ({ ok: true, body: { notifications: [], nextBefore: null } }),
+      listWorkEvents: async () => (status === 200 ? { ok: true, body: { notifications, nextBefore: null } } : { ok: false, status }),
+      markRead: async () => ({ ok: true, body: undefined }),
+      mutedKinds: async () => ({ ok: true, body: { kinds: muted } }),
+      setMutedKinds: async (kinds) => { calls.push(`mute ${kinds.join(",")}`); muted = [...kinds]; return { ok: true, body: { kinds: muted } }; },
+    };
+    return { transport, calls };
+  };
+
+  it("shows the three lines with their links and no name the server did not send", async () => {
+    const { transport } = teacherServer([w(1, "submission_received"), w(2, "revision_sent"), w(3, "mentorship_requested")]);
+    await mount(transport, 3);
+    const text = document.body.textContent ?? "";
+    for (const line of ["Student je predao rad", "Stigla je dorada", "Novi zahtjev za mentorstvo"]) expect(text).toContain(line);
+    const hrefs = [...document.querySelectorAll("a")].map((a) => a.getAttribute("href"));
+    expect(hrefs).toContain(`/aplikacija/nastavnik/zadatak/${TARGET}/predaje`);
+    expect(hrefs).toContain("/aplikacija/nastavnik/mentorstva");
+    expect(text).not.toContain(STUDENT);
+  });
+  it("skips an unknown kind without any error line", async () => {
+    const { transport } = teacherServer([w(1, "grade_published"), w(2, "revision_sent")]);
+    await mount(transport, 1);
+    expect(document.body.textContent).toContain("Stigla je dorada");
+    expect(document.body.textContent).not.toMatch(/nisu dostupne|grešk/i);
+  });
+  it("a student's session (the teacher's page refused) shows no error", async () => {
+    const { transport } = teacherServer([], 403);
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    act(() => root!.render(createElement(ShellNotifications, { base: "/aplikacija", transport, owner: "p1" })));
+    await flush();
+    act(() => button("Obavijesti").click());
+    expect(document.body.textContent).not.toMatch(/nisu dostupne|grešk/i);
+  });
+  it("muting the bell's mentorship kind also mutes the teacher's request kind, on the server", async () => {
+    const { transport, calls } = teacherServer([w(1, "mentorship_requested")]);
+    await mount(transport, 1);
+    act(() => button("Mogućnosti: Novi zahtjev za mentorstvo").click());
+    act(() => button("Ne prikazuj mentorstvo").click());
+    await flush();
+    expect(calls).toEqual(["mute mentorship_opened,mentorship_requested"]);
+  });
+});

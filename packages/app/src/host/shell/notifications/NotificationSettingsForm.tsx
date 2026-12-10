@@ -9,13 +9,16 @@ import {
   type NotificationSettings, type NotificationSettingsPort,
 } from "../../../i18n";
 
+import { readMutedKinds, WORK_EVENT_KINDS, writeMutedKinds, type InboxTransport, type WorkEventKind } from "./inbox";
+import { teacherSettings } from "./text";
+
 type Status = { readonly tone: "status" | "alert"; readonly text: string } | null;
 
 /**
  * The in-app notification settings behind their port (M11.5): the same form in the
  * profile and in the window the bell's gear opens (Daniel 3. 12.).
  */
-export function NotificationSettingsForm({ notifications = unavailableNotificationSettings }: { notifications?: NotificationSettingsPort }) {
+export function NotificationSettingsForm({ notifications = unavailableNotificationSettings, teacher }: { notifications?: NotificationSettingsPort; teacher?: InboxTransport }) {
   const p = useLocale().app.profile;
   const [settings, setSettings] = useState<NotificationSettings | "loading" | "unavailable">("loading");
   const [saving, setSaving] = useState(false);
@@ -63,6 +66,56 @@ export function NotificationSettingsForm({ notifications = unavailableNotificati
             {status === null ? null : <p role={status.tone}>{status.text}</p>}
           </form>
         )}
+      {teacher === undefined ? null : <TeacherKinds inbox={teacher} />}
     </>
+  );
+}
+
+/**
+ * The teacher's kinds in the muted set (notifications.muted-kinds-all): a switch is on while the kind is shown. The PUT replaces the
+ * whole set, so the set the server keeps is read first; a switch changes only after the server answers (B-6), never on a guess.
+ */
+function TeacherKinds({ inbox }: { inbox: InboxTransport }) {
+  const [muted, setMuted] = useState<readonly string[] | "loading" | "unavailable">("loading");
+  const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    void readMutedKinds(inbox).then((kept) => { if (live) setMuted(kept ?? "unavailable"); });
+    return () => { live = false; };
+  }, [inbox]);
+
+  const toggle = async (kind: WorkEventKind, shown: boolean) => {
+    setBusy(true);
+    setFailed(false);
+    const kept = await readMutedKinds(inbox);
+    const next = kept === null ? null : await writeMutedKinds(inbox, shown ? kept.filter((k) => k !== kind) : [...new Set([...kept, kind])]);
+    setBusy(false);
+    if (next === null) setFailed(true);
+    else setMuted(next);
+  };
+
+  return (
+    <section aria-labelledby="postavke-obavijesti-nastavnik">
+      <h3 id="postavke-obavijesti-nastavnik">{teacherSettings.heading}</h3>
+      {muted === "loading" ? <p role="status">{teacherSettings.loading}</p>
+        : muted === "unavailable" ? <p role="status">{teacherSettings.unavailable}</p>
+        : (
+          <>
+            <p>{teacherSettings.hint}</p>
+            {WORK_EVENT_KINDS.map((kind) => (
+              <Checkbox
+                key={kind}
+                label={teacherSettings.kinds[kind]}
+                checked={!muted.includes(kind)}
+                disabled={busy}
+                onChange={(event) => void toggle(kind, event.target.checked)}
+              />
+            ))}
+            {failed ? <p role="alert">{teacherSettings.failed}</p> : null}
+          </>
+        )}
+    </section>
   );
 }

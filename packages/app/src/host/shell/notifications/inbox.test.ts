@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import vectors from "../../../../../../src/client/migration-contract-vectors.generated.json" with { type: "json" };
 
-import { archiveStep, contractInbox, inboxItem, inboxRoute, INBOX_KINDS, markInboxRead, readInbox, readMentorshipInbox, readMutedKinds, readQuestionnaireInbox, writeMutedKinds, readUnreadIds, type InboxAnswer, type InboxTransport } from "./inbox";
-import { notificationKindText } from "./text";
+import { archiveStep, contractInbox, inboxItem, inboxRoute, INBOX_KINDS, markInboxRead, readInbox, readMentorshipInbox, readMutedKinds, readQuestionnaireInbox, readWorkEventInbox, WORK_EVENT_KINDS, writeMutedKinds, readUnreadIds, type InboxAnswer, type InboxTransport } from "./inbox";
+import { notificationKindText, teacherLine } from "./text";
 
 // Invented identifiers only.
 const ID = "00000000-0000-4000-8000-000000001701";
@@ -13,7 +13,7 @@ const item = (over: Record<string, unknown> = {}) =>
   ({ id: ID, kind: "assignment_version", targetId: TARGET, createdAt: "2026-11-21T08:00:00.000Z", readAt: null, ...over });
 
 /** What the reader makes of an item: the archive fields filled in. */
-const parsed = (over: Record<string, unknown> = {}) => ({ ...item(over), archivedAt: null, snoozedUntil: null, archivable: true });
+const parsed = (over: Record<string, unknown> = {}) => ({ ...item(over), archivedAt: null, snoozedUntil: null, archivable: true, studentId: null, studentName: null });
 
 const answering = (list: InboxAnswer | (() => Promise<InboxAnswer>), mark: InboxAnswer = { ok: true, body: undefined }): InboxTransport => ({
   list: typeof list === "function" ? list : async () => list,
@@ -46,7 +46,7 @@ describe("P-1 inbox over notifications.list.get", () => {
       expect(inboxItem(item({ kind }))?.kind).toBe(kind);
       expect(notificationKindText[kind]).toMatch(/\S/);
     }
-    expect(new Set(Object.values(notificationKindText)).size).toBe(INBOX_KINDS.length + 2); // + questionnaire_opened, mentorship_opened
+    expect(new Set(Object.values(notificationKindText)).size).toBe(INBOX_KINDS.length + 5); // + questionnaire_opened, mentorship_opened, the teacher's three
   });
   it("leads each kind to its page", () => {
     expect(inboxRoute({ kind: "assignment_version", targetId: TARGET })).toBe(`/zadatak/${TARGET}`);
@@ -179,7 +179,7 @@ describe("WEB-OBAV-ARHIVA-KLIJENT the server's archive", () => {
     const inbox = contractInbox(async (input, init) => {
       const url = new URL(String(input));
       seen.push(`${init?.method ?? "GET"} ${url.pathname}${typeof init?.body === "string" ? ` ${init.body}` : ""}`);
-      return url.pathname.endsWith("/muted-kinds") ? json(200, { kinds: ["comment_posted"] }) : new Response(null, { status: 204 });
+      return url.pathname.includes("/muted-kinds") ? json(200, { kinds: ["comment_posted"] }) : new Response(null, { status: 204 });
     });
     expect(await archiveStep(inbox, "archive", ID)).toEqual({ kind: "done" });
     expect(await archiveStep(inbox, "restore", ID)).toEqual({ kind: "done" });
@@ -190,7 +190,7 @@ describe("WEB-OBAV-ARHIVA-KLIJENT the server's archive", () => {
     expect(seen[0]).toMatch(new RegExp(`^POST /api/v1/notifications/${ID}/archive`));
     expect(seen[1]).toMatch(new RegExp(`^POST /api/v1/notifications/${ID}/restore`));
     expect(seen[2]).toContain(`"until":"${SNOOZE}"`);
-    expect(seen[3]).toMatch(/^PUT .*muted-kinds .*comment_posted/);
+    expect(seen[3]).toMatch(/^PUT .*muted-kinds\/all .*comment_posted/);
   });
 
   it("tells 401, 404, 422 and 503 apart and never throws; a bad id is not sent", async () => {
@@ -217,7 +217,7 @@ describe("WEB-OBAV-ARHIVA-KLIJENT the server's archive", () => {
 
     it("stamps the kind the page does not carry and offers no archive without the fields (older SRV)", async () => {
       const read = await readMentorshipInbox(page([m()]));
-      expect(read.kind === "available" && read.items).toEqual([{ id: ID, kind: "mentorship_opened", targetId: TARGET, createdAt: "2026-12-04T08:00:00.000Z", readAt: null, archivedAt: null, snoozedUntil: null, archivable: false }]);
+      expect(read.kind === "available" && read.items).toEqual([{ id: ID, kind: "mentorship_opened", targetId: TARGET, createdAt: "2026-12-04T08:00:00.000Z", readAt: null, archivedAt: null, snoozedUntil: null, archivable: false, studentId: null, studentName: null }]);
     });
     it("offers the archive once the page carries the fields, and takes the values", async () => {
       const read = await readMentorshipInbox(page([m({ archivedAt: null, snoozedUntil: null }), m({ id: ID2, archivedAt: "2026-12-04T09:00:00.000Z" })]));
@@ -234,5 +234,52 @@ describe("WEB-OBAV-ARHIVA-KLIJENT the server's archive", () => {
       expect(read.kind === "available" && read.items[0]?.kind).toBe("mentorship_opened");
       expect(seen[0]).toMatch(/notifications.*mentorship/);
     });
+  });
+});
+
+const STUDENT = "b6000000-0000-4000-8000-000000000002";
+const work = (over: Record<string, unknown> = {}) => item({ kind: "submission_received", studentId: STUDENT, ...over });
+
+describe("NF-N-OBAV-WEB: the teacher's inbox over notifications.work-events.list.get", () => {
+  const page = (body: unknown): InboxTransport => ({ ...answering({ ok: true, body: undefined }), listWorkEvents: async () => ({ ok: true, body }) });
+
+  it("reads the three kinds and keeps studentId; no name is invented when the server returns none", async () => {
+    const read = await readWorkEventInbox(page({
+      notifications: WORK_EVENT_KINDS.map((kind, i) => work({ kind, id: `00000000-0000-4000-8000-00000000180${i}` })), nextBefore: null,
+    }));
+    expect(read.kind === "available" && read.items.map((i) => [i.kind, i.studentId, i.studentName])).toEqual(
+      WORK_EVENT_KINDS.map((kind) => [kind, STUDENT, null]),
+    );
+  });
+  it("takes a student's name only when the server returns one", async () => {
+    const read = await readWorkEventInbox(page({ notifications: [work({ studentName: "  Izmišljena Studentica " })], nextBefore: null }));
+    expect(read.kind === "available" && read.items[0]?.studentName).toBe("Izmišljena Studentica");
+    expect(teacherLine("submission_received", "Izmišljena Studentica")).toBe("Student je predao rad: Izmišljena Studentica");
+    expect(teacherLine("submission_received", null)).toBe("Student je predao rad");
+  });
+  it("skips a kind it does not know without an error (the rest stays)", async () => {
+    const read = await readWorkEventInbox(page({ notifications: [work({ kind: "grade_published" }), work({ id: ID2, kind: "revision_sent" })], nextBefore: null }));
+    expect(read.kind === "available" && read.items.map((i) => i.id)).toEqual([ID2]);
+  });
+  it("does not take a student kind from the teacher's page", async () => {
+    const read = await readWorkEventInbox(page({ notifications: [item({ kind: "comment_posted" })], nextBefore: null }));
+    expect(read).toEqual({ kind: "available", items: [], nextBefore: null });
+  });
+  it("is unavailable (not an error line) on 403/404, and an empty page without the route", async () => {
+    for (const status of [401, 403, 404, 503]) {
+      expect((await readWorkEventInbox({ ...answering({ ok: true, body: undefined }), listWorkEvents: async () => ({ ok: false, status }) })).kind).not.toBe("available");
+    }
+    expect(await readWorkEventInbox(answering({ ok: true, body: undefined }))).toEqual({ kind: "available", items: [], nextBefore: null });
+  });
+  it("leads each line to its page", () => {
+    expect(inboxRoute({ kind: "submission_received", targetId: TARGET })).toBe(`/nastavnik/zadatak/${TARGET}/predaje`);
+    expect(inboxRoute({ kind: "revision_sent", targetId: TARGET })).toBe(`/nastavnik/zadatak/${TARGET}/predaje`);
+    expect(inboxRoute({ kind: "mentorship_requested", targetId: TARGET })).toBe("/nastavnik/mentorstva");
+  });
+  it("reaches the route only through the generated client (contract vector of the extract)", async () => {
+    const seen: string[] = [];
+    const inbox = contractInbox(async (input) => { seen.push(String(input)); return new Response(JSON.stringify({ notifications: [], nextBefore: null }), { status: 200, headers: { "content-type": "application/json" } }); });
+    await readWorkEventInbox(inbox);
+    expect(seen.map((u) => new URL(u, "http://x").pathname)).toEqual(["/api/v1/notifications/work-events"]);
   });
 });
