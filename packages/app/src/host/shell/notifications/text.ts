@@ -3,6 +3,33 @@ import type { NotificationBellLabels } from "@ductura/ui";
 import type { AnyInboxKind } from "./inbox";
 
 /**
+ * What a teacher is told (NF-N-OBAV-WEB). Plain lines: no ranking, no colour, no claim about behaviour or time (PRODUCT §5).
+ * A name follows only when the server returned one.
+ */
+export const teacherKindText = {
+  submission_received: "Student je predao rad",
+  revision_sent: "Stigla je dorada",
+  mentorship_requested: "Novi zahtjev za mentorstvo",
+} as const;
+
+export const teacherLine = (kind: keyof typeof teacherKindText, studentName: string | null): string =>
+  (studentName === null ? teacherKindText[kind] : `${teacherKindText[kind]}: ${studentName}`);
+
+/** The settings of the muted kinds for a teacher: one switch per kind, on = the lines are shown. */
+export const teacherSettings = {
+  heading: "Obavijesti nastavniku",
+  hint: "Isključena vrsta se više ne prikazuje u zvonu. Vrati se kad je ponovno uključite.",
+  loading: "Učitavanje postavki obavijesti nastavniku",
+  unavailable: "Postavke obavijesti nastavniku trenutačno nisu dostupne.",
+  failed: "Promjena nije spremljena. Pokušajte ponovno.",
+  kinds: {
+    submission_received: "Predaje studenata",
+    revision_sent: "Dorade studenata",
+    mentorship_requested: "Zahtjevi za mentorstvo",
+  },
+} as const;
+
+/**
  * Croatian text of the bell (WEB-1702, P-1/P-2 of NF-1, PD-9). Kept beside the
  * component: the catalogue sections are other lanes'. The contract's item has
  * no title of the assignment, so a line names only what happened.
@@ -15,6 +42,7 @@ export const notificationKindText: Record<AnyInboxKind, string> = {
   course_handover: "Promjena na kolegiju",
   questionnaire_opened: "Otvoren je novi upitnik",
   mentorship_opened: "Nastavnik je otvorio mentorstvo",
+  ...teacherKindText,
 };
 
 /** A recorded submission whose latest state is a withdrawal: the line must not claim it is recorded. */

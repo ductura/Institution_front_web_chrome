@@ -1,0 +1,195 @@
+"use client";
+
+import { Button, Card, DataTable, Dialog, Select, type DataTableColumn } from "@ductura/ui";
+import { useCallback, useEffect, useState } from "react";
+
+import { appHref } from "@/components/index";
+import { goToSignIn } from "@/client/api";
+
+import { useHost } from "../../context";
+import { courseOpeningsMessages as t } from "./messages.hr";
+import { groupByYear, mergeTargets, suggestedTarget, type MergeTarget, type Opening } from "./model";
+import { decide, readOpenings, readTargets, type DecisionOutcome, type OpeningsRead } from "./read";
+
+export const COURSE_OPENINGS_PATH = "/ustanova/otvaranja-kolegija";
+
+const date = new Intl.DateTimeFormat("hr-HR", { dateStyle: "medium", timeZone: "Europe/Zagreb" });
+const fill = (text: string, values: Record<string, string>) => Object.entries(values).reduce((s, [k, v]) => s.replace(`{${k}}`, v), text);
+const nameOf = (o: Opening) => (o.name === "" ? t.unknownCourse : o.name);
+
+type Mode = "keep" | "merge";
+type Targets = { kind: "loading" } | { kind: "ok"; courses: readonly MergeTarget[] } | { kind: "failed" };
+
+/** The confirmation of one decision; a merge first loads the courses of the year and starts on the similar one. */
+function DecisionDialog({ opening, mode, onClose, onOutcome }: {
+  opening: Opening; mode: Mode;
+  onClose: () => void; onOutcome: (outcome: DecisionOutcome) => void;
+}) {
+  const [targets, setTargets] = useState<Targets>(mode === "merge" ? { kind: "loading" } : { kind: "ok", courses: [] });
+  const [target, setTarget] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    if (mode !== "merge") return;
+    let active = true;
+    void readTargets(opening.academicYear).then((read) => {
+      if (!active) return;
+      if (read.kind !== "ok") { setTargets({ kind: "failed" }); return; }
+      // The courses of the year as the server lists them, plus none of the course itself.
+      const choices = mergeTargets(opening.courseId, read.value);
+      setTargets({ kind: "ok", courses: choices });
+      setTarget(suggestedTarget(opening, choices));
+    });
+    return () => { active = false; };
+  }, [mode, opening, attempt]);
+
+  const choices = targets.kind === "ok" ? targets.courses : [];
+  const name = nameOf(opening);
+  const merge = mode === "merge";
+  const ready = !merge || (targets.kind === "ok" && choices.length > 0);
+
+  const confirm = async () => {
+    if (merge && target === "") { setProblem(t.targetRequired); return; }
+    setBusy(true);
+    setProblem(null);
+    const outcome = await decide(opening.courseId, merge ? { resolution: "merged", targetCourseId: target } : { resolution: "kept" });
+    setBusy(false);
+    if (outcome.kind === "decided") { onOutcome(outcome); return; }
+    // 409 and 404 change what the list shows, so the page reads it again; the others stay in the dialog.
+    if (outcome.kind === "conflict" || outcome.kind === "notFound" || outcome.kind === "signedOut") { onOutcome(outcome); return; }
+    setProblem(outcome.kind === "forbidden" ? t.forbidden : outcome.kind === "invalid" ? t.invalid : t.failed);
+  };
+
+  return (
+    <Dialog
+      open title={merge ? t.mergeTitle : t.keepTitle} onClose={onClose} dismissible={!busy} error={problem ?? undefined}
+      actions={<>
+        <Button tone="quiet" disabled={busy} onClick={onClose}>{t.cancel}</Button>
+        <Button tone="primary" busy={busy} disabled={!ready} onClick={() => void confirm()}>{busy ? t.working : merge ? t.mergeConfirm : t.keepConfirm}</Button>
+      </>}
+    >
+      <p>{fill(merge ? t.mergeBody : t.keepBody, { name, year: opening.academicYear })}</p>
+      {merge && targets.kind === "loading" && <p role="status">{t.targetsLoading}</p>}
+      {merge && targets.kind === "failed" && (
+        <>
+          <p role="alert">{t.targetsUnavailable}</p>
+          <Button tone="secondary" onClick={() => { setTargets({ kind: "loading" }); setAttempt((n) => n + 1); }}>{t.retry}</Button>
+        </>
+      )}
+      {merge && targets.kind === "ok" && choices.length === 0 && <p role="status">{t.targetsNone}</p>}
+      {merge && targets.kind === "ok" && choices.length > 0 && (
+        <Select
+          label={t.mergeTarget} placeholder={t.mergeTargetPlaceholder} value={target}
+          options={choices.map((c) => ({ value: c.courseId, label: c.name }))}
+          hint={opening.similarCourseId !== null && target === opening.similarCourseId ? fill(t.suggestion, { name: choices.find((c) => c.courseId === target)?.name ?? "" }) : undefined}
+          onChange={(e) => { setTarget(e.target.value); setProblem(null); }}
+        />
+      )}
+    </Dialog>
+  );
+}
+
+function stateText(o: Opening, names: readonly MergeTarget[]) {
+  if (o.state === "merged") {
+    const into = names.find((c) => c.courseId === o.mergedInto)?.name;
+    return `${t.state.merged}. ${into === undefined ? t.mergedIntoUnknown : fill(t.mergedInto, { name: into })}`;
+  }
+  return t.state[o.state];
+}
+
+function YearCard({ year, openings, names, onAct }: {
+  year: string; openings: readonly Opening[]; names: readonly MergeTarget[]; onAct: (o: Opening, mode: Mode) => void;
+}) {
+  const columns: DataTableColumn<Opening>[] = [
+    { id: "name", header: t.colName, cell: nameOf, rowHeader: true },
+    { id: "opened", header: t.colOpenedAt, cell: (o) => date.format(new Date(o.openedAt)) },
+    { id: "ai", header: t.colAiPolicy, cell: (o) => t.aiPolicy[o.aiPolicy] },
+    {
+      id: "state", header: t.colState,
+      cell: (o) => (
+        <>
+          <span>{stateText(o, names)}</span>
+          {o.resolvedAt !== null && <><br /><span>{fill(t.resolvedAt, { date: date.format(new Date(o.resolvedAt)) })}</span></>}
+        </>
+      ),
+    },
+    {
+      id: "actions", header: t.colActions,
+      cell: (o) => o.state !== "pending" ? null : (
+        <>
+          <Button size="dense" tone="secondary" aria-label={fill(t.keepFor, { name: nameOf(o) })} onClick={() => onAct(o, "keep")}>{t.keep}</Button>
+          <Button size="dense" tone="secondary" aria-label={fill(t.mergeFor, { name: nameOf(o) })} onClick={() => onAct(o, "merge")}>{t.merge}</Button>
+        </>
+      ),
+    },
+  ];
+  return (
+    <Card title={fill(t.yearHeading, { year })} level={2}>
+      <DataTable caption={fill(t.yearCaption, { year })} columns={columns} rows={openings} rowKey={(o) => o.courseId} empty={t.empty} />
+    </Card>
+  );
+}
+
+/**
+ * NF-A-OTVARANJA-WEB: the courses teachers opened, by academic year, with the state the server holds
+ * (pending, kept, merged) and the administrator's two decisions, each after a confirmation. The list is read
+ * again after every answer that changes what it shows (a decision, 409, 404); 403 and 409 are said plainly.
+ */
+export default function CourseOpeningsPage() {
+  const { base } = useHost();
+  const [read, setRead] = useState<OpeningsRead | { kind: "loading" }>({ kind: "loading" });
+  const [attempt, setAttempt] = useState(0);
+  const [dialog, setDialog] = useState<{ opening: Opening; mode: Mode } | null>(null);
+  const [notice, setNotice] = useState<{ tone: "status" | "alert"; text: string } | null>(null);
+  const reload = useCallback(() => setAttempt((n) => n + 1), []);
+
+  useEffect(() => {
+    let active = true;
+    void readOpenings().then((result) => { if (active) setRead(result); });
+    return () => { active = false; };
+  }, [attempt]);
+  useEffect(() => {
+    if (read.kind === "signedOut") goToSignIn(appHref(base, COURSE_OPENINGS_PATH));
+  }, [read, base]);
+
+  if (read.kind === "loading") return <Card title={t.title} level={2}><p role="status">{t.loading}</p></Card>;
+  if (read.kind === "signedOut") return <Card title={t.title} level={2}><p role="alert">{t.signedOut}</p></Card>;
+  if (read.kind === "denied") return <Card title={t.title} level={2}><p role="alert">{t.denied}</p></Card>;
+  if (read.kind !== "ok") {
+    return (
+      <Card title={t.title} level={2}>
+        <p role="alert">{t.unavailable}</p>
+        <Button onClick={() => { setRead({ kind: "loading" }); reload(); }}>{t.retry}</Button>
+      </Card>
+    );
+  }
+
+  const { openings, truncated } = read.value;
+  const names = openings.map((o) => ({ courseId: o.courseId, name: o.name }));
+  const outcome = (opening: Opening, mode: Mode) => (result: DecisionOutcome) => {
+    setDialog(null);
+    if (result.kind === "decided") setNotice({ tone: "status", text: fill(mode === "merge" ? t.merged : t.kept, { name: nameOf(opening) }) });
+    else if (result.kind === "conflict") setNotice({ tone: "alert", text: t.conflict });
+    else if (result.kind === "notFound") setNotice({ tone: "alert", text: t.notFound });
+    else if (result.kind === "signedOut") { setRead({ kind: "signedOut" }); return; }
+    reload();
+  };
+
+  return (
+    <>
+      {notice !== null && <p role={notice.tone}>{notice.text}</p>}
+      {truncated && <p role="status">{t.truncated}</p>}
+      {openings.length === 0 ? <Card title={t.title} level={2}><p>{t.empty}</p></Card> : groupByYear(openings).map((group) => (
+        <YearCard key={group.year} year={group.year} openings={group.openings} names={names} onAct={(opening, mode) => { setNotice(null); setDialog({ opening, mode }); }} />
+      ))}
+      {dialog !== null && (
+        <DecisionDialog
+          key={`${dialog.opening.courseId}:${dialog.mode}`} opening={dialog.opening} mode={dialog.mode}
+          onClose={() => setDialog(null)} onOutcome={outcome(dialog.opening, dialog.mode)}
+        />
+      )}
+    </>
+  );
+}

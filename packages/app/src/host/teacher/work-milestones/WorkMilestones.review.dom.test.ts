@@ -25,6 +25,8 @@ const entry = (id: string, state: string, extra: Record<string, unknown> = {}) =
 function server(states: () => unknown[], over: Record<string, (input: Input) => unknown> = {}) {
   const table: Record<string, (input: Input) => unknown> = {
     "teacher.work.get": ({ params }) => ok({ documentId: params!.documentId, assignmentId: "a1" }),
+    // PROC-KT-WEB: no versions from a file in these works.
+    "work.milestone-versions.get": () => ok({ versions: [] }),
     "work.milestones.get": () => ok({ milestones: [
       { id: ID1, title: "Nacrt rada", description: "Prva verzija.", dueAt: "2026-12-10T22:59:00.000Z", state: "submitted" },
       { id: ID2, title: "Literatura", description: "", dueAt: null, state: "open" },

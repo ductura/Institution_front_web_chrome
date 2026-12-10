@@ -60,6 +60,10 @@
 .component:global(#SideShell) .state dd > div { min-height: 380px; }
 .component:global(#SideShell) aside { position: static; align-self: stretch; height: auto; }
 
+/* DIZ-ULAZ-D: the entry screen covers the window; here it covers only its own cell, one state under another. */
+.component:global(#EntryScreen) .states { grid-template-columns: minmax(0, 1fr); }
+.component:global(#EntryScreen) .state dd { display: block; contain: layout; min-height: 400px; border: 1px solid var(--rule); }
+
 /* VIZ-S4: the step frame and panel draw on --chrome; on the white sheet the ink is dark, so they sit on the paper. */
 .component:global(#StepFrame) .sheet,
 .component:global(#StepPanel) .sheet {

@@ -11,7 +11,7 @@ import type { StagesView } from "./read";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 vi.mock("../../context", () => ({ useHost: () => ({ base: "" }) }));
 const { goToSignIn } = vi.hoisted(() => ({ goToSignIn: vi.fn() }));
-vi.mock("@/client/api", () => ({ createApi: () => ({}), goToSignIn }));
+vi.mock("@/client/api", () => ({ createApi: () => async () => ({ ok: true, status: 200, body: { versions: [] } }), goToSignIn }));
 
 const ID1 = "6f1d3c52-8c1a-4b7e-9d2f-0a1b2c3d4e5f";
 const ID2 = "7a2e4d63-9d2b-4c8f-8e3a-1b2c3d4e5f60";

@@ -7,6 +7,7 @@ import { appHref } from "../../../../../../src/components/index.ts";
 import type { Base } from "../../../bases";
 import { PinButton } from "../../shell/pins/PinButton";
 import { counts, courseSlot, courseStats, groupByCourse, inWeek, matchesFilter, matchesQuery, urgency, type DeskFilter } from "./desk";
+import RequestPanel from "../courses/extension-request/RequestPanel";
 import { useDetails } from "./details";
 import { leafDate, protoDateTime, relativeDateTime, shortDate, shortDateTime } from "./format";
 import { Guide } from "./Guide";
@@ -78,7 +79,7 @@ function Leaf({ dueAt, tone }: { dueAt: string; tone: "late" | "near" | undefine
 }
 
 /** Daniel 4. 12. (9): the instructions under the card, in the reading serif, with the word range. */
-function DetailsPanel({ id, assignmentId }: { id: string; assignmentId: string }) {
+function DetailsPanel({ id, assignmentId, dueAt }: { id: string; assignmentId: string; dueAt: string | null }) {
   const details = useDetails(assignmentId, true);
   return (
     <div className={styles.details} id={id} role="region" aria-live="polite" aria-busy={details.kind === "loading"}>
@@ -88,6 +89,8 @@ function DetailsPanel({ id, assignmentId }: { id: string; assignmentId: string }
           <p className={styles.instructions}>{details.instructions ?? t.detailsNone}</p>
           {details.words === null ? null : <p className={styles.dnote}>{details.words}</p>}
         </>}
+      {/* NF-S-PRODULJ-WEB: "Zatraži produljenje" with the state of the request, for a task still open. */}
+      {dueAt === null ? null : <RequestPanel assignmentId={assignmentId} kind="extension" dueAt={dueAt} />}
     </div>
   );
 }
@@ -153,7 +156,7 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
           aria-describedby={whenId} href={appHref(base, rowRoute(row))}>{label}</a>
         {row.kind === "predano" ? null : <TimeLeft dueAt={row.dueAt} now={now} />}
       </span>
-      {open ? <DetailsPanel id={panelId} assignmentId={row.id} /> : null}
+      {open ? <DetailsPanel id={panelId} assignmentId={row.id} dueAt={row.kind === "predano" ? null : row.dueAt} /> : null}
     </Item>
   );
 }

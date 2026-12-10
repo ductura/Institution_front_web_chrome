@@ -93,6 +93,31 @@ describe("step 4 declaration gate (PIL-K-IZJAVA-VRATA)", () => {
     expect(submitWork).not.toHaveBeenCalled();
   });
 
+  it("offers the late-submission request only on the closed step, and its state comes from the port (NF-S-PRODULJ-WEB)", async () => {
+    const read = vi.fn(async () => ({ kind: "ready", requests: [] }) as const);
+    const requestPort = { read, file: vi.fn(), withdraw: vi.fn() };
+    const mountWith = async (timing: Parameters<typeof SubmitStep>[0]["timing"]) => {
+      const host = document.createElement("div");
+      document.body.append(host);
+      root = createRoot(host);
+      await act(async () => {
+        root?.render(h(SubmitStep, { assignmentId: ASSIGNMENT, title: "Izmišljeni rad", stage: { kind: "closed", dueAt: "2026-11-01T10:00:00.000Z" },
+          dueAt: "2026-11-01T10:00:00.000Z", timing, declarationGate: gateServer(() => CONFIRMED).read, requestPort }));
+      });
+      await settle();
+      return host;
+    };
+    const closed = await mountWith({ kind: "forbidden", dueAt: "2026-11-01T10:00:00.000Z" });
+    expect([...closed.querySelectorAll("button")].some((b) => b.textContent === "Zatraži kasnu predaju")).toBe(true);
+    expect(read).toHaveBeenCalledWith(ASSIGNMENT);
+    act(() => root?.unmount());
+    root = null;
+    read.mockClear();
+    const open = await mountWith(undefined);
+    expect(open.querySelector('[data-testid="produljenje-panel"]')).toBeNull();
+    expect(read).not.toHaveBeenCalled();
+  });
+
   it("a declaration the server holds as confirmed opens sending", async () => {
     submitWork.mockResolvedValue({ kind: "nepoznato" });
     const host = await mount(gateServer(() => CONFIRMED).read);
