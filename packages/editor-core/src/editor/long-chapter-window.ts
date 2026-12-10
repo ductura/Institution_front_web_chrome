@@ -122,9 +122,9 @@ function blockIndex(view: EditorView, watch: Watch): number | null {
 }
 
 function scrollParent(el: HTMLElement): HTMLElement | null {
-  for (let parent = el.parentElement; parent; parent = parent.parentElement) {
-    const overflow = window.getComputedStyle(parent).overflowY;
-    if (overflow === "auto" || overflow === "scroll" || overflow === "overlay") return parent;
+  for (let ancestor = el.parentElement; ancestor; ancestor = ancestor.parentElement) {
+    const overflow = window.getComputedStyle(ancestor).overflowY;
+    if (overflow === "auto" || overflow === "scroll" || overflow === "overlay") return ancestor;
   }
   return null;
 }
