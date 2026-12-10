@@ -36,17 +36,21 @@ async function signOut(page: Page) {
   await page.getByRole('button', { name: 'Odjava', exact: true }).first().click();
   const dialog = page.getByRole('dialog', { name: 'Odjava' });
   await dialog.getByRole('button', { name: /^Odjavi se/ }).first().click();
-  // The page must end on the public home "/". Locally the page policy (form-action 'self') refuses the native
-  // follow-up's redirect to the provider's logout, so that POST ends in net::ERR_ABORTED and the QA-ODJAVA
-  // fallback then leaves for "/" (src/client/api.ts, leaveIfFollowRefused). toHaveURL waits through
-  // frame.waitForURL, which gives up on that aborted navigation before the fallback's own one starts
-  // (ZEL-ODJAVA-A10), so the address is read until it is "/", within the same budget.
+  // The page must end on the public home "/". Locally the native follow-up of the sign-out is refused by the
+  // page policy and ends in net::ERR_ABORTED; the QA-ODJAVA fallback then leaves for "/" (src/client/api.ts,
+  // leaveIfFollowRefused). In the A10 runs toHaveURL failed with the address from before that aborted
+  // navigation although the page went on to "/" (ZEL-ODJAVA-A10), so the address is read until it is "/",
+  // within the same budget.
   await expect
     .poll(() => {
       const url = new URL(page.url());
       return url.origin === webOrigin && url.pathname === '/';
     }, { message: 'nakon „Odjavi se” stranica je na javnoj početnoj /', timeout: OPEN_MS })
     .toBe(true);
+  // "/" renders only for a signed-out visitor (a signed-in one is sent on), so its heading being shown, with the
+  // address still "/", rules out a momentary "/" followed by a way back into the app.
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: OPEN_MS });
+  expect(new URL(page.url()).pathname).toBe('/');
 }
 
 test('INT-20: odjava u kartici A, kartica B ne vidi lokalni dnevnik ni opseg kartice A', async ({ browser }) => {
