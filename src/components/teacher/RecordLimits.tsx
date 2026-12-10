@@ -14,12 +14,15 @@ export default function RecordLimits() {
     <section className={styles.limits}>
       <h2 id="record-limits-title">{t.title}</h2>
       <p>{t.lead}</p>
-      <h3>{t.exampleTitle}</h3>
-      <ul>
-        <li>{t.exampleA}</li>
-        <li>{t.exampleB}</li>
-      </ul>
       <p>{t.conclusion}</p>
+      {/* The two invented histories open on demand; the lead and the conclusion stay in sight. */}
+      <details>
+        <summary>{t.exampleTitle}</summary>
+        <ul>
+          <li>{t.exampleA}</li>
+          <li>{t.exampleB}</li>
+        </ul>
+      </details>
     </section>
   );
 }

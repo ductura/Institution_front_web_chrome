@@ -17,6 +17,8 @@ export const workFrameMessages = {
   linkCompare: "Usporedba verzija",
   linkConsultations: "Konzultacije",
   linkInterview: "Pripremi razgovor",
+  foldTools: "Banka komentara, rubrika, međurokovi i prijedlozi",
+  timelineMore: "Cijeli sažetak procesa",
   prev: "Prethodni rad",
   next: "Sljedeći rad",
   steps: "Drugi radovi",
