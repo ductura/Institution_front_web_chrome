@@ -82,6 +82,7 @@ const en = {
       liveSessions: "Live sessions",
       // MI-ALATI-WEB: the audited diagnostic and repair tools.
       operatorTools: "Tools",
+      operatorSettings: "Settings",
       operatorGuide: "Guide",
     },
     role: { teacher: "Teacher", student: "Student", admin: "Administrator" },

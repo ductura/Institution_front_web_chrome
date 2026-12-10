@@ -5,7 +5,8 @@ import { useEffect, useState, type ReactNode } from "react";
 
 import { appHref } from "@/components/index";
 import { useHost } from "../../context";
-import { LIVE_SESSIONS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, SYSTEM_TOPOLOGY } from "../paths";
+import { LIVE_SESSIONS, OPERATOR_SETTINGS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, SYSTEM_TOPOLOGY } from "../paths";
+import { operatorSettingsMessages } from "../settings/messages.hr";
 import { overviewMessages as t } from "./messages.hr";
 import { readOverview, type Overview, type Part } from "./read";
 import { eventsLine, healthLine, sessionsLine } from "./view";
@@ -52,6 +53,7 @@ export function OverviewPanel({ attempt = 0 }: { attempt?: number }) {
             {link(LIVE_SESSIONS, t.sessions.link)}
             {link(SYSTEM_EVENTS, t.events.link)}
             {link(SECURITY_KEY, t.securityKey)}
+            {link(OPERATOR_SETTINGS, operatorSettingsMessages.title)}
           </nav>
         </>
       )}
