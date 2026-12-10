@@ -136,8 +136,8 @@ test("PG-9: without a seen record it says „Student još nije otvorio”", asyn
 });
 
 for (const width of [360, 1280]) {
+  // Daniel 9. 12.: the origin map left the live work for "Sažetak procesa"; the summary entry checks it there.
   for (const [view, path] of [
-    ["work", `/aplikacija/nastavnik/rad/${documentId}`],
     ["review", review + "?kartica=podrijetlo"],
     ["summary", `/aplikacija/nastavnik/rad/${documentId}/sazetak`],
   ] as const) {

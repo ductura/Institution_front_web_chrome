@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 
 import { expect, test, type Page } from "./fixtures/test";
 import { skipGuide } from "./fixtures/guide";
+import { openWorkFolds } from "./fixtures/folds";
 import { exercisePublicationHr as teacher } from "../src/host/teacher/work/rubric/messages.hr";
 import { publishedExerciseRubricHr as student } from "../src/host/student/rubric/messages.hr";
 
@@ -66,6 +67,7 @@ test("nastavnik izričito objavljuje odabranu razinu i zasebnu poruku", async ({
     }
   });
   await page.goto("/aplikacija/nastavnik/rad/" + DOCUMENT);
+  await openWorkFolds(page);
   await expect(page.getByLabel("Bilješka za kriterij Tema vježbe")).toHaveValue(NOTE);
   const form = page.getByRole("region", { name: teacher.heading });
   const button = form.getByRole("button", { name: teacher.publish });
@@ -102,12 +104,14 @@ test("običan zadatak nema objavu, a privremenu grešku kriterija moguće je pon
   const missing = expectDefinitionResponse(page, DOCUMENT, 404);
   await page.goto("/aplikacija/nastavnik/rad/" + DOCUMENT);
   await missing;
+  await openWorkFolds(page);
   await expect(page.getByLabel("Bilješka za kriterij Tema vježbe")).toHaveValue(NOTE);
   const form = page.getByRole("region", { name: teacher.heading });
   await expect(form).toHaveCount(0);
 
   status = 503;
   await page.reload();
+  await openWorkFolds(page);
   await expect(form.getByText(teacher.unavailable)).toBeVisible();
   expect(await form.getByRole("button", { name: teacher.publish }).count()).toBe(0);
   status = 404;
@@ -147,6 +151,7 @@ test("nastavnik seminarske grupe objavljuje za rad iz svoje grupe", async ({ pag
   });
 
   await page.goto("/aplikacija/nastavnik/rad/" + DOCUMENT);
+  await openWorkFolds(page);
   const form = page.getByRole("region", { name: teacher.heading });
   await expect(form.getByRole("radio", { name: teacher.skip })).toBeChecked();
   const feedback = form.getByLabel(teacher.feedback);
@@ -301,6 +306,7 @@ for (const locale of ["hr", "en"] as const) {
     await page.route("**/api/v1/teacher/works/" + DOCUMENT + definitionPath, (route) =>
       route.fulfill({ json: { version: 0, criteria: [] } }));
     await page.goto("/aplikacija/nastavnik/rad/" + DOCUMENT);
+    await openWorkFolds(page);
     await expect(page.locator("html")).toHaveAttribute("lang", locale);
     const form = page.getByRole("region", { name: copy.teacher, exact: true });
     const first = form.getByRole("group", { name: copy.criterion, exact: true });
