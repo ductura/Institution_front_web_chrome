@@ -91,7 +91,8 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState<Speed>(DEFAULT_SPEED);
   const [pauseAtMarks, setPauseAtMarks] = useState(true);
-  // REPRO-SESIJE-WEB: the number of the one session that is played alone, or null for the whole work.
+  // The number of the one session that plays alone, from its own row, or null. The slider and the bar are always the whole
+  // work's (Daniel 10. 12.): a session alone only bounds where playback runs, it never narrows the slider.
   const [only, setOnly] = useState<number | null>(null);
 
   const finalNodes = useMemo(() => replayBlocks(player.documentAt(player.total)) ?? [], [player]);
@@ -105,9 +106,10 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
   const spans = useMemo(() => sessionSpans(sessions, player.entries.flatMap((e) => (e.entry === "change" ? [e.change] : []))), [sessions, player]);
   const onlySpan = useMemo(() => spans.find((s) => s.number === only) ?? null, [spans, only]);
   const steps = useMemo(
-    () => stepsIn(playable(stepsOf(player.total, scoped === null ? null : player.paragraphHistory(scoped))), onlySpan),
-    [player, scoped, onlySpan],
+    () => playable(stepsOf(player.total, scoped === null ? null : player.paragraphHistory(scoped))),
+    [player, scoped],
   );
+  const playSteps = useMemo(() => stepsIn(steps, onlySpan), [steps, onlySpan]);
   const hereSession = sessionAt(spans, n);
   const place = Math.max(0, steps.reduce((p, s, i) => (s <= n ? i : p), 0));
 
@@ -207,20 +209,22 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
   );
 
   const next = followingStep(steps, n);
+  // Where playback goes on to: inside the session that plays alone, or through the whole work.
+  const playNext = followingStep(playSteps, n);
   useEffect(() => {
     if (!playing) return;
-    if (next === null) { setPlaying(false); return; }
+    if (playNext === null) { setPlaying(false); return; }
     // One key a tick: the fastest speed is 15 ms a key, about one frame of the browser. A tick moves on from the step at or
     // before the change shown (playFrom), so the first step is not skipped, and advance never moves past a mark.
     const delay = stepDelay(speed);
     const tick = Math.max(16, delay);
     const timer = setTimeout(() => {
-      const to = steps[advance(steps, playFrom(steps, n), Math.round(tick / delay), pauseAtMarks ? markAt : null)]!;
+      const to = playSteps[advance(playSteps, playFrom(playSteps, n), Math.round(tick / delay), pauseAtMarks ? markAt : null)]!;
       setN(to);
       if (pauseAtMarks && markAt.has(to)) { setPlaying(false); setStoppedAt(to); }
     }, tick);
     return () => clearTimeout(timer);
-  }, [playing, next, speed, steps, n, pauseAtMarks, markAt]);
+  }, [playing, playNext, speed, playSteps, n, pauseAtMarks, markAt]);
   // ED-REPRODUKCIJA-VIDEO C: when playback stops on a mark by itself, "Nastavi" on the mark's card takes the focus.
   const [stoppedAt, setStoppedAt] = useState<number | null>(null);
   const goRef = useRef<HTMLButtonElement>(null);
@@ -254,7 +258,14 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
     const own = playable(stepsOf(player.total, player.paragraphHistory(id)));
     if (own.length > 0) setN(own.reduce((p, s) => (s <= n ? s : p), own[0]!));
   };
-  const seek = (to: number | null) => { setPlaying(false); setStoppedAt(null); if (to !== null) setN(to); };
+  // A move made on the whole work's controls that leaves the session playing alone ends that session's turn.
+  const seek = (to: number | null) => {
+    setPlaying(false);
+    setStoppedAt(null);
+    if (to === null) return;
+    if (onlySpan !== null && (to < onlySpan.first || to > onlySpan.last)) setOnly(null);
+    setN(to);
+  };
   // The jump to the start of a session leaves the work whole: it moves, it does not narrow.
   const jumpTo = (number: number) => {
     const span = spans.find((s) => s.number === number);
@@ -263,13 +274,6 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
     setOnly(null);
     seek(span.first);
   };
-  const playOnly = (number: number | null) => {
-    setOnly(number);
-    const span = spans.find((s) => s.number === number);
-    if (span === undefined) return;
-    setPlaying(false);
-    setN(span.first);
-  };
   // A session's own play button (Daniel 10. 12.): that session alone, from its start; pressed again it stops and goes on.
   const playSession = (number: number) => {
     const span = spans.find((s) => s.number === number);
@@ -277,16 +281,18 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
     setStoppedAt(null);
     if (only === number && scoped === null) {
       if (playing) { setPlaying(false); return; }
-      if (next !== null && n >= span.first) { setPlaying(true); return; }
+      if (playNext !== null && n >= span.first) { setPlaying(true); return; }
     }
     setScoped(null);
     setOnly(number);
     setN(span.first);
     setPlaying(true);
   };
+  // The large button plays the whole work: it stops whatever plays, and from a stop it goes on through the work.
   const toggle = () => {
     setStoppedAt(null);
     if (playing) { setPlaying(false); return; }
+    setOnly(null);
     if (next === null && steps[0] !== undefined) setN(steps[0]);
     setPlaying(true);
   };
@@ -333,7 +339,7 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
               <p className={styles.eventFact}>{m.eventChars(m.chars(facts.chars))}</p>
               {facts.kind !== "delete" && <p className={styles.eventNote}>{`${m.eventCited(facts.cited, facts.paragraphs > 1)} ${m.eventLater(facts.later, facts.paragraphs > 1)}`}</p>}
               {/* "Nastavi" only plays on; on the last step there is nothing to play, so it is not shown. */}
-              {next !== null && <button ref={goRef} type="button" className="btn" onClick={() => { setStoppedAt(null); setPlaying(true); playRef.current?.focus(); }}>{m.eventGo}</button>}
+              {playNext !== null && <button ref={goRef} type="button" className="btn" onClick={() => { setStoppedAt(null); setPlaying(true); playRef.current?.focus(); }}>{m.eventGo}</button>}
             </section>
           )}
         </aside>
@@ -386,13 +392,6 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
             {SPEEDS.map((s) => <option key={s} value={s}>{`${s}x`}</option>)}
           </select>
         </div>
-        {/* One session played alone narrows the slider to it, so the bar says so and offers the way back to the whole work. */}
-        {onlySpan !== null && (
-          <p className={styles.onlyNote} role="status">
-            {m.sessionOnlyNote(onlySpan.number)}
-            <button type="button" className={styles.onlyBack} onClick={() => setOnly(null)}>{m.playWhole}</button>
-          </p>
-        )}
         <div className={styles.legend}>
           {/* The work's totals sit in the bar with the slider (Daniel 10. 12.). No count of characters by origin (D-127,
               Rječnik): only the count of sessions and of changes. */}
@@ -572,16 +571,6 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
       {spans.length > 0 && (
         <Fold id="replay-sessions" title={m.sessionsTitle}>
           <p className={replayStyles.meta}>{m.sessionsIntro}</p>
-          <div className={replayStyles.row}>
-            <SegmentedControl slide label={m.playScope} value={onlySpan === null ? "whole" : "one"}
-              options={[{ value: "whole", label: m.playWhole }, { value: "one", label: m.playOne }]}
-              onChange={(v) => { if (v === "whole") setOnly(null); else playOnly((hereSession ?? spans[0]!).number); }} />
-            <label className={replayStyles.meta} htmlFor="replay-session">{m.playSession}</label>
-            <select id="replay-session" className={replayStyles.select} value={onlySpan?.number ?? ""} disabled={onlySpan === null}
-              onChange={(e) => playOnly(Number(e.currentTarget.value))}>
-              {spans.map((s) => <option key={s.number} value={s.number}>{m.jumpOption(s.number, sessionDate(s.startedAt))}</option>)}
-            </select>
-          </div>
           <ul className={replayStyles.gapList}>{spans.map((s) => (
             <li key={s.number}>
               <span>{m.sessionRow(s.number, sessionDate(s.startedAt), `${m.sessionLength(sessionMinutes(s))}, ${m.sessionChanges(s.first, s.last)}`)}</span>
