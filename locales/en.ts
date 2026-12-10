@@ -2030,6 +2030,13 @@ const en = {
     errorBody:
       "An unexpected error occurred. Try again; if it happens again, go back to the home page.",
   },
+  offlineScreen: {
+    title: "Offline · Ductura",
+    heading: "No network connection",
+    body: "Ductura cannot reach the server right now, so this page cannot be opened.",
+    kept: "Text you wrote stays saved on this device. When the connection is back, open your work again and sending resumes.",
+    retry: "Try again",
+  },
   statusPage: {
     pageTitle: "System status",
     title: "System status",

@@ -2021,6 +2021,15 @@ export const hr = {
     errorBody:
       "Dogodila se neočekivana greška. Pokušajte ponovno; ako se ponovi, vratite se na početnu.",
   },
+  offlineScreen: {
+    // NF-S-OFFLINE-WEB-1: packages/app/public/offline.html, the static screen the shell service worker shows for a
+    // page that cannot load without a network; a unit test holds the file to these texts.
+    title: "Bez mreže · Ductura",
+    heading: "Nema veze s mrežom",
+    body: "Ductura se trenutačno ne može spojiti s poslužiteljem, pa se ova stranica ne može otvoriti.",
+    kept: "Tekst koji ste napisali ostaje spremljen na uređaju koji koristite. Kad se veza vrati, ponovno otvorite rad i slanje se nastavlja.",
+    retry: "Pokušaj ponovno",
+  },
   statusPage: {
     pageTitle: "Stanje sustava",
     title: "Stanje sustava",

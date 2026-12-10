@@ -8,9 +8,13 @@ import type { ReactNode } from "react";
 import { messagesHr as t } from "../../../locales/hr.ts";
 import { THEME_SCRIPT } from "../../../src/components/shell/theme.ts";
 
+import { ShellWorker } from "./shell-worker";
+
 export const metadata: Metadata = {
   title: t.app.name,
   icons: { icon: { url: "/aplikacija/favicon.svg", type: "image/svg+xml" } },
+  // NF-S-OFFLINE-WEB-1: the app's manifest (public/manifest.webmanifest); the shell worker keeps it.
+  manifest: "/aplikacija/manifest.webmanifest",
 };
 
 // Dark by default (D-188); a kept light choice is set before the body is
@@ -30,6 +34,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           {t.shell.skipToContent}
         </a>
         {children}
+        {/* NF-S-OFFLINE-WEB-1: the static shell for opening without a network (public/sw.js). */}
+        <ShellWorker />
       </body>
     </html>
   );
